@@ -93,7 +93,15 @@ public class SquadMapScreen extends Screen {
         map.localMax = Math.max(fit * WTheme.DEPLOY_MAP_FIT_SLACK, WTheme.DEPLOY_MAP_MIN_BPP * 2);
         double want = first ? (savedScale > 0 ? savedScale : fit) : map.localScale;
         map.localScale = Math.max(map.localMin, Math.min(map.localMax, want));
-        if (first) map.centerOnPlayer();
+        if (first) {
+            // вся карта (зум «вписать») — центр карты матча, как в деплое и Squad; приближенная — на игроке
+            var lp = net.minecraft.client.Minecraft.getInstance().player;
+            if (lp != null && size > 0 && map.localScale >= fit * 0.9) {
+                map.centerOn(lp, ClientData.mapCenterX, ClientData.mapCenterZ);
+            } else {
+                map.centerOnPlayer();
+            }
+        }
     }
 
     @Override
@@ -255,6 +263,9 @@ public class SquadMapScreen extends Screen {
             squadInput.setX(parts[0].x() + Spacing.XS);
             squadInput.setY(ty);
             squadInput.setWidth(Math.max(1, parts[0].w() - 2 * Spacing.XS));
+            // подсказку EditBox ваниль не обрезает — в узком поле она наезжала на кнопку «Создать»
+            Component hint = Component.translatable("gui.pwpwarfare.deploy.squad.name_hint");
+            squadInput.setHint(font.width(hint) <= parts[0].w() - 2 * Spacing.XS ? hint : Component.empty());
             squadInput.setVisible(true);
             createSquadBtn.setX(parts[1].x());
             createSquadBtn.setY(parts[1].y());

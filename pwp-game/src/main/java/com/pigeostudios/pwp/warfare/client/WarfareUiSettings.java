@@ -100,8 +100,12 @@ public final class WarfareUiSettings {
      * Карта из реального мира (тайлы с сервера + дорисовка из загруженных чанков): MapLayers.tiles →
      * MapTileClient. По умолчанию выключено до проверки в игре; выключено — старая PNG-карта.
      */
+    /**
+     * Карта из мира (тайлы с сервера, кэш на диске) — по умолчанию ВКЛ (пункт 9, 26.11.2026); PNG — запасной вариант.
+     * Новый ключ «map.world»: у игроков в настройках сохранено прежнее «map.world_tiles = false».
+     */
     public static final UiSettings.Toggle MAP_WORLD = UiSettings.toggle(
-                    "map.world_tiles", MAP, "gui.pwpwarfare.ui_settings.map.world_tiles", false)
+                    "map.world", MAP, "gui.pwpwarfare.ui_settings.map.world_tiles", true)
             .tooltip("gui.pwpwarfare.ui_settings.map.world_tiles.tip");
 
     // ---------------------------------------------------------------- HUD
