@@ -162,11 +162,14 @@ public final class StagingService {
 
     private static Component teamLabel(String team, WarfareWorldData data) {
         String faction = TeamBalance.BLUE.equalsIgnoreCase(team) ? data.match.blueFaction : data.match.redFaction;
-        String name = faction == null || faction.isEmpty() || "none".equals(faction)
-                ? team
-                : faction.replace('_', ' ').toUpperCase();
-        return Component.literal(name)
-                .withStyle(TeamBalance.BLUE.equalsIgnoreCase(team) ? ChatFormatting.BLUE : ChatFormatting.RED);
+        ChatFormatting color = TeamBalance.BLUE.equalsIgnoreCase(team) ? ChatFormatting.BLUE : ChatFormatting.RED;
+        if (faction == null || faction.isEmpty() || "none".equals(faction))
+            return Component.literal(team).withStyle(color);
+        // клиент переводит id фракции (pwp_core.faction.*); нет ключа — id как раньше
+        return Component.translatableWithFallback(
+                        "pwp_core.faction." + faction.toLowerCase(java.util.Locale.ROOT),
+                        faction.replace('_', ' ').toUpperCase(java.util.Locale.ROOT))
+                .withStyle(color);
     }
 
     /** Записать в команду scoreboard, режим, синхронизация и телепорт в мейн (в ожидании — тоже). */

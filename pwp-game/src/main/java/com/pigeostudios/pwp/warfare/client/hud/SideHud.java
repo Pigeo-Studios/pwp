@@ -273,8 +273,10 @@ public final class SideHud {
         m.vote = ClientData.voteActive;
         if (m.vote) {
             m.voteSeconds = Math.max(0, ClientData.voteTimer);
-            m.blueName = ClientData.customBlueName;
-            m.redName = ClientData.customRedName;
+            m.blueName = com.pwp.coreclient.gui.screens.tabs.LobbyText.faction(ClientData.customBlueName)
+                    .getString();
+            m.redName = com.pwp.coreclient.gui.screens.tabs.LobbyText.faction(ClientData.customRedName)
+                    .getString();
             m.blueReady = ClientData.blueReady;
             m.redReady = ClientData.redReady;
             m.voteRows.clear();

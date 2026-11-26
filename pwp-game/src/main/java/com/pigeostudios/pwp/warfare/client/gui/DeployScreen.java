@@ -1164,7 +1164,9 @@ public class DeployScreen extends Screen {
             String custom = team.contains("BLUE") ? ClientData.customBlueName : ClientData.customRedName;
             values = new Component[] {
                 teamOk
-                        ? Component.literal(custom == null || custom.isEmpty() ? team : custom)
+                        ? (custom == null || custom.isEmpty()
+                                ? Component.literal(team)
+                                : com.pwp.coreclient.gui.screens.tabs.LobbyText.faction(custom))
                         : Component.translatable("gui.pwpwarfare.deploy.step.none"),
                 sq != null ? Component.literal(sq.name) : Component.translatable("gui.pwpwarfare.deploy.step.none"),
                 Component.literal(DeployData.getDisplayName(
