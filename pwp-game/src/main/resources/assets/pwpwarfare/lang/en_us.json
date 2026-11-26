@@ -595,7 +595,7 @@
     "pwpwarfare.admin.match.faction_set": "Faction of %s: %s",
     "pwpwarfare.admin.match.tickets_set": "%s tickets: %s",
     "pwpwarfare.admin.match.paused_title": "GAME PAUSED",
-    "pwpwarfare.admin.match.paused_subtitle": "Players, fire and vehicles are frozen",
+    "pwpwarfare.admin.match.paused_subtitle": "Everything is frozen",
     "pwpwarfare.admin.match.paused_chat": "Game paused by an administrator",
     "pwpwarfare.admin.match.resumed_chat": "Game resumed by an administrator",
     "pwpwarfare.admin.match.blocked_title": "Map layout has errors",

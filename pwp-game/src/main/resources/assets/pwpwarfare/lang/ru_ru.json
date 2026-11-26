@@ -595,7 +595,7 @@
     "pwpwarfare.admin.match.faction_set": "Фракция %s: %s",
     "pwpwarfare.admin.match.tickets_set": "Тикеты %s: %s",
     "pwpwarfare.admin.match.paused_title": "ИГРА НА ПАУЗЕ",
-    "pwpwarfare.admin.match.paused_subtitle": "Игроки, стрельба и техника заморожены",
+    "pwpwarfare.admin.match.paused_subtitle": "Всё заморожено",
     "pwpwarfare.admin.match.paused_chat": "Игра поставлена на паузу администратором",
     "pwpwarfare.admin.match.resumed_chat": "Игра возобновлена администратором",
     "pwpwarfare.admin.match.blocked_title": "В раскладке карты есть ошибки",

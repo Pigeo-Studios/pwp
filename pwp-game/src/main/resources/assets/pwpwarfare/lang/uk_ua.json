@@ -595,7 +595,7 @@
     "pwpwarfare.admin.match.faction_set": "Фракція %s: %s",
     "pwpwarfare.admin.match.tickets_set": "Тікети %s: %s",
     "pwpwarfare.admin.match.paused_title": "ГРУ ПРИЗУПИНЕНО",
-    "pwpwarfare.admin.match.paused_subtitle": "Гравці, стрільба й техніка заморожені",
+    "pwpwarfare.admin.match.paused_subtitle": "Усе заморожено",
     "pwpwarfare.admin.match.paused_chat": "Гру призупинив адміністратор",
     "pwpwarfare.admin.match.resumed_chat": "Гру відновив адміністратор",
     "pwpwarfare.admin.match.blocked_title": "У розкладці мапи є помилки",
