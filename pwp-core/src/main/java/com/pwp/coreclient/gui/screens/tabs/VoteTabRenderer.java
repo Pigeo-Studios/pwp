@@ -321,6 +321,16 @@ public class VoteTabRenderer implements LobbyTabView {
             String name = at(st.modeDisplayNames, i);
             if (name == null) name = id;
             String desc = at(st.modeDescriptions, i);
+            // сервер шлёт подписи строками (рус.); на клиенте — перевод по id режима, если ключ есть
+            if (id != null) {
+                String key = "pwp_core.mode." + id.toLowerCase(java.util.Locale.ROOT);
+                if (net.minecraft.client.resources.language.I18n.exists(key)) {
+                    name = net.minecraft.client.resources.language.I18n.get(key);
+                }
+                if (net.minecraft.client.resources.language.I18n.exists(key + ".desc")) {
+                    desc = net.minecraft.client.resources.language.I18n.get(key + ".desc");
+                }
+            }
             int votes = at(st.modeVoteCounts, i);
             c.label(Component.literal(name != null ? name : "—"));
             c.subtitle(Component.literal(desc != null ? desc : ""))

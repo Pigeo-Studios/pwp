@@ -545,7 +545,7 @@
     "gui.pwpwarfare.kit_skin.loading": "Загрузка скинов…",
     "gui.pwpwarfare.kit_skin.empty_title": "Нет подходящих скинов",
     "gui.pwpwarfare.kit_skin.empty_hint": "Ни один скин каталога не подходит к предмету в этом слоте.",
-    "gui.pwpwarfare.ui_settings.cat.map": "Тактическая карта",
+    "gui.pwpwarfare.ui_settings.cat.map": "Карта",
     "gui.pwpwarfare.ui_settings.cat.hud": "HUD",
     "gui.pwpwarfare.ui_settings.map.marker_opacity": "Прозрачность меток",
     "gui.pwpwarfare.ui_settings.map.marker_opacity.tip": "Приказы отряда, пинги, ромбы и тактические метки на карте.",

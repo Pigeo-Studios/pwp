@@ -545,7 +545,7 @@
     "gui.pwpwarfare.kit_skin.loading": "Loading skins…",
     "gui.pwpwarfare.kit_skin.empty_title": "No matching skins",
     "gui.pwpwarfare.kit_skin.empty_hint": "No catalog skin fits the item in this slot.",
-    "gui.pwpwarfare.ui_settings.cat.map": "Tactical map",
+    "gui.pwpwarfare.ui_settings.cat.map": "Map",
     "gui.pwpwarfare.ui_settings.cat.hud": "HUD",
     "gui.pwpwarfare.ui_settings.map.marker_opacity": "Marker opacity",
     "gui.pwpwarfare.ui_settings.map.marker_opacity.tip": "Squad orders, pings, rhombus and tactical markers on the map.",

@@ -225,7 +225,7 @@ public class PWPUiSettingsScreen extends Screen {
                 height,
                 d,
                 Component.translatable("pwp_core.ui_settings.footer"),
-                Component.literal(UiSettingsFile.path().getFileName().toString()));
+                null); // имя файла настроек игроку не нужно (оно в документации)
         layer.render(g, mouseX, mouseY, partialTick, width, height);
     }
 

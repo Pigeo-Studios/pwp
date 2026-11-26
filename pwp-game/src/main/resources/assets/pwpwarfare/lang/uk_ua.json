@@ -545,7 +545,7 @@
     "gui.pwpwarfare.kit_skin.loading": "Завантаження скінів…",
     "gui.pwpwarfare.kit_skin.empty_title": "Немає відповідних скінів",
     "gui.pwpwarfare.kit_skin.empty_hint": "Жоден скін каталогу не підходить до предмета в цьому слоті.",
-    "gui.pwpwarfare.ui_settings.cat.map": "Тактична карта",
+    "gui.pwpwarfare.ui_settings.cat.map": "Мапа",
     "gui.pwpwarfare.ui_settings.cat.hud": "HUD",
     "gui.pwpwarfare.ui_settings.map.marker_opacity": "Прозорість міток",
     "gui.pwpwarfare.ui_settings.map.marker_opacity.tip": "Накази загону, пінги, ромби й тактичні мітки на карті.",
