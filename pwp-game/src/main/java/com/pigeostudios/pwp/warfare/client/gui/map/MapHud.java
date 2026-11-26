@@ -37,6 +37,24 @@ public final class MapHud {
         UIDraw.gradientV(g, a.bottomStrip(band), clear, shade);
     }
 
+    /** Запретить подписям карты зоны плашек (координаты/зум, шкала масштаба, роза) — до {@code place}. */
+    public static void blockHud(com.pigeostudios.pwp.warfare.map.LabelPlacer labels, Font font, MapView v) {
+        Rect a = v.area();
+        int lh = font.lineHeight + Spacing.XS;
+        // координаты/зум: вторая строка сверху слева, до половины ширины
+        labels.block(a.x() + Spacing.XS + WTheme.MAP_LABEL_COL_W, a.y() + Spacing.XS + lh, a.w() / 2, lh);
+        // шкала масштаба внизу слева
+        int sh = font.lineHeight + 2 * Spacing.XS + WTheme.BAR_H + Spacing.SM;
+        labels.block(a.x(), a.bottom() - sh, WTheme.MAP_SCALE_MAX_PX + 2 * Spacing.SM, sh);
+        // роза в правом верхнем углу
+        int s = Spacing.ICON_SIZE;
+        labels.block(
+                a.right() - s - Spacing.SM - Spacing.XXS,
+                a.y() + Spacing.SM + font.lineHeight + Spacing.XS - Spacing.XXS,
+                s + 2 * Spacing.XXS,
+                s + font.lineHeight + 2 * Spacing.XXS);
+    }
+
     /** Плашка координат: квадрат под курсором (или «--») и зум. */
     public static void readout(GuiGraphics g, Font font, MapView v, int mx, int my) {
         Rect a = v.area();

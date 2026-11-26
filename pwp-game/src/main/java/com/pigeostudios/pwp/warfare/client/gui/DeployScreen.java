@@ -869,17 +869,14 @@ public class DeployScreen extends Screen {
                     o);
             return;
         }
-        int bw = Math.min(createSquadBtn.preferredWidth(), row.w() / 3);
-        int qw = Math.min(quickJoinBtn.preferredWidth(), row.w() / 3);
-        Rect[] parts = Flow.row(row, Spacing.XS, Flow.Justify.START, Flow.flex(1), bw, qw);
-        WDraw.field(g, parts[0], squadInput.isFocused(), o);
-        placeField(squadInput, parts[0]);
-        squadInput.setVisible(true);
+        // узко: без поля названия (имя даст сервер) — две кнопки пополам, подписи целиком
+        squadInput.setVisible(false);
+        Rect[] parts = Flow.row(row, Spacing.XS, Flow.Justify.START, Flow.flex(1), Flow.flex(1));
         createSquadBtn.setVisible(true);
-        createSquadBtn.setBounds(parts[1]);
+        createSquadBtn.setBounds(parts[0]);
         createSquadBtn.render(g, mx, my, 0F);
         quickJoinBtn.setVisible(true);
-        quickJoinBtn.setBounds(parts[2]);
+        quickJoinBtn.setBounds(parts[1]);
         quickJoinBtn.render(g, mx, my, 0F);
     }
 

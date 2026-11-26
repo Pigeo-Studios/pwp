@@ -193,6 +193,8 @@ public class SquadMapRenderer {
         if (p == null) return;
         labels.reset(mapX, mapY, mapWidth, mapHeight);
         MapView v = view(p);
+        // плашки карты (координаты/зум, шкала, роза) рисуются поверх — подписи их обходят
+        MapHud.blockHud(labels, Minecraft.getInstance().font, v);
         double bpp = v.bpp();
         double cx = v.centerX();
         double cz = v.centerZ();
@@ -359,14 +361,23 @@ public class SquadMapRenderer {
                     ? WTheme.TEAM_BLUE
                     : (ringTeam.equals("RED") ? WTheme.TEAM_RED : WTheme.MAP_RING_NEUTRAL);
             MapDraw.progressRing(g, pX, pY, WTheme.MAP_OBJECTIVE_R, owner.equals("NEUTRAL") ? progress : 1F, ringColor);
-            var lf = Minecraft.getInstance().font;
-            Component name = Component.literal(cp.name);
             int r0 = WTheme.MAP_OBJECTIVE_R;
             labels.block(pX - r0, pY - r0, 2 * r0, 2 * r0);
+        }
+        RenderSystem.setShaderColor(1, 1, 1, 1);
+        // подписи — вторым проходом, когда заблокированы значки ВСЕХ точек (иначе значок следующей точки
+        // ложился поверх подписи предыдущей)
+        var lf = Minecraft.getInstance().font;
+        for (var cp : ClientData.allCapturePoints) {
+            Vec3 center = cp.area.getCenter();
+            int pX = toScreenX(center.x, cx);
+            int pY = toScreenZ(center.z, cz);
+            if (!inMap(pX, pY)) continue;
+            Component name = Component.literal(cp.name);
+            int r0 = WTheme.MAP_OBJECTIVE_R;
             var spot = labels.place(pX, pY, r0, MapDraw.labelWidth(lf, name), MapDraw.labelHeight(lf), 1);
             if (spot != null) MapDraw.labelAt(g, lf, name, spot.x(), spot.y(), WTheme.MAP_LABEL_TEXT);
         }
-        RenderSystem.setShaderColor(1, 1, 1, 1);
     }
 
     private ResourceLocation getFlagTexture(String faction) {
