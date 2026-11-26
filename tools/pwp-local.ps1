@@ -80,7 +80,11 @@ Remove-Item Env:NoDefaultCurrentDirectoryInExePath -ErrorAction SilentlyContinue
 $mariadb = "$Local\mariadb\bin\mariadb.exe"
 $env:MYSQL_PWD = (Get-Content "$Local\db_password.txt" -TotalCount 1).Trim()
 function Invoke-Sql([string]$sql) {
-    $out = & $mariadb -h127.0.0.1 -P3306 -uroot --default-character-set=utf8mb4 -N -e $sql 2>$null
+    # PowerShell 5.1 при ErrorActionPreference=Stop превращает любую строку stderr клиента (WARNING про ssl)
+    # в исключение даже с 2>$null — на время вызова только Continue
+    $eap = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    try { $out = & $mariadb -h127.0.0.1 -P3306 -uroot --default-character-set=utf8mb4 -N -e $sql 2>$null }
+    finally { $ErrorActionPreference = $eap }
     return @{ ok = ($LASTEXITCODE -eq 0); out = $out }
 }
 function Import-SqlFile([string]$file) {
