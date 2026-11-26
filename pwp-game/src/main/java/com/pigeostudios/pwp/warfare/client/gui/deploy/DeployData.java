@@ -125,38 +125,6 @@ public class DeployData {
         KIT_GROUP.put("Anti_air", "CREWMAN");
     }
 
-    public static final Map<String, String> KIT_DISPLAY_NAMES = new LinkedHashMap<>();
-
-    static {
-        KIT_DISPLAY_NAMES.put("Officer", "Офицер");
-        KIT_DISPLAY_NAMES.put("Pilot Officer", "Пилот-Офицер");
-        KIT_DISPLAY_NAMES.put("Mechanic Officer", "Офицер-Механик");
-        KIT_DISPLAY_NAMES.put("Scout", "Скаут");
-        KIT_DISPLAY_NAMES.put("LAT", "LAT");
-        KIT_DISPLAY_NAMES.put("HAT", "HAT");
-        KIT_DISPLAY_NAMES.put("Sapper", "Сапёр");
-        KIT_DISPLAY_NAMES.put("Sniper", "Снайпер");
-        KIT_DISPLAY_NAMES.put("Marksman", "Марксман");
-        KIT_DISPLAY_NAMES.put("LMG", "LMG");
-        KIT_DISPLAY_NAMES.put("HMG", "HMG");
-        KIT_DISPLAY_NAMES.put("Rifleman", "Рифлмен");
-        KIT_DISPLAY_NAMES.put("Medic", "Медик");
-        KIT_DISPLAY_NAMES.put("Grenadier", "Гранатомётчик");
-        KIT_DISPLAY_NAMES.put("Assault", "Штурмовик");
-        KIT_DISPLAY_NAMES.put("Pilot", "Пилот");
-        KIT_DISPLAY_NAMES.put("Mechanic", "Механик");
-        KIT_DISPLAY_NAMES.put("Drone Operator", "Дроновод");
-        KIT_DISPLAY_NAMES.put("Anti_air", "анти воздух");
-        KIT_DISPLAY_NAMES.put("COMMANDER", "КОМАНДИР");
-        KIT_DISPLAY_NAMES.put("INFANTRY", "ПЕХОТА");
-        KIT_DISPLAY_NAMES.put("SPECIALIST", "СПЕЦИАЛИСТ");
-        KIT_DISPLAY_NAMES.put("CREWMAN", "ЭКИПАЖ");
-        // Страховка для нестандартных китов с категориями из БД
-        KIT_DISPLAY_NAMES.put("DIRECT_COMBAT", "ПЕХОТА");
-        KIT_DISPLAY_NAMES.put("FIRE_SUPPORT", "ОГНЕВАЯ ПОДДЕРЖКА");
-        KIT_DISPLAY_NAMES.put("SUPPORT", "ПОДДЕРЖКА");
-    }
-
     /**
      * Роль лидера отряда (группа COMMANDER: Officer / Pilot Officer / Mechanic Officer) — без неё у лидера
      * отряд распадается ({@code requireOfficerForSL}). Метка в сетке ролей; формат пакета не меняется.
@@ -165,8 +133,16 @@ public class DeployData {
         return "COMMANDER".equals(KIT_GROUP.get(kitName));
     }
 
+    /**
+     * Имя кита/категории на языке клиента: ключ {@code gui.pwpwarfare.kit.<имя файла иконки>} (например
+     * {@code drone_operator}, {@code direct_combat}); нет ключа — имя из данных как есть.
+     */
     public static String getDisplayName(String en) {
-        return KIT_DISPLAY_NAMES.getOrDefault(en, en);
+        if (en == null || en.isEmpty()) return "";
+        String key = "gui.pwpwarfare.kit." + kitIconFileName(en);
+        return net.minecraft.client.resources.language.I18n.exists(key)
+                ? net.minecraft.client.resources.language.I18n.get(key)
+                : en;
     }
 
     /** Имя файла иконки кита: нижний регистр, только [a-z0-9/._-] (скобки/пробелы → `_`). */

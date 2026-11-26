@@ -207,10 +207,10 @@ public final class WarfareUiFixtures {
         DeployData.deployTimer = 20;
         if (UiGallery.emptyData()) return;
         String[][] kits = {
-            {"Rifleman", "DIRECT_COMBAT"}, {"Squad Leader", "DIRECT_COMBAT"}, {"Medic", "SUPPORT"},
-            {"Engineer", "SUPPORT"}, {"LAT", "SPECIALIST"}, {"HAT", "SPECIALIST"},
+            {"Rifleman", "DIRECT_COMBAT"}, {"Officer", "COMMANDER"}, {"Medic", "SUPPORT"},
+            {"Sapper", "SUPPORT"}, {"LAT", "SPECIALIST"}, {"HAT", "SPECIALIST"},
             {"Machine Gunner", "FIRE_SUPPORT"}, {"Grenadier", "FIRE_SUPPORT"}, {"Marksman", "SPECIALIST"},
-            {"Crewman", "SUPPORT"}, {"Pilot", "SUPPORT"}, {"Drone Operator", "SPECIALIST"}
+            {"Mechanic", "SUPPORT"}, {"Pilot", "SUPPORT"}, {"Drone Operator", "SPECIALIST"}
         };
         for (int i = 0; i < kits.length; i++) {
             boolean avail = i % 4 != 3;

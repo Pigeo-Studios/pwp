@@ -913,6 +913,11 @@ public class DeployScreen extends Screen {
 
     /** EditBox без рамки внутри нарисованного поля: текст по вертикальному центру. */
     private void placeField(EditBox box, Rect field) {
+        // подсказку EditBox ваниль не обрезает: в узком поле она наезжала на соседние кнопки
+        if (box == squadInput) {
+            Component hint = Component.translatable("gui.pwpwarfare.deploy.squad.name_hint");
+            box.setHint(font.width(hint) <= field.w() - 2 * Spacing.XS ? hint : Component.empty());
+        }
         int ty = field.y() + (field.h() - font.lineHeight) / 2 + 1;
         box.setX(field.x() + Spacing.XS);
         box.setY(ty);
