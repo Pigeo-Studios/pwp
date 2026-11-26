@@ -455,7 +455,13 @@ public final class TopHud {
     }
 
     private void invasion(GuiGraphics g, Font font, HudZones z, Model m) {
-        int w = stackWidth(z, WTheme.TOP_PHASE_W);
+        Component label = m.invasionDefender ? INV_SETUP : INV_BLOCKADE;
+        String t = invasionClock.of(m.invasionSeconds);
+        int fixed =
+                HudTheme.PLATE_STRIPE + 2 * HudTheme.PAD_X + WTheme.HUD_ICON + 2 * WTheme.HUD_ICON_GAP + font.width(t);
+        // ширина по содержимому (не больше стека): подпись и таймер не налезают, подпись — с «…», если узко
+        int w = stackWidth(z, Math.max(WTheme.TOP_PHASE_W, fixed + font.width(label)));
+        String labelText = com.pwp.coreclient.ui.layout.TextFit.ellipsize(label.getString(), w - fixed, font::width);
         int h = WHud.plateHeight(font);
         if (!begin(g, z, w, h)) return;
         int accent = m.invasionDefender ? WTheme.HUD_POSITIVE : WTheme.HUD_DANGER;
@@ -464,8 +470,7 @@ public final class TopHud {
         int ty = HudTheme.PAD_Y + 1;
         WHud.icon(g, m.invasionDefender ? WarfareIcon.CLOCK : WarfareIcon.LOCK, tx, ty, WTheme.HUD_ICON, accent);
         tx += WTheme.HUD_ICON + WTheme.HUD_ICON_GAP;
-        UIDraw.text(g, font, m.invasionDefender ? INV_SETUP : INV_BLOCKADE, tx, ty, HudTheme.VALUE, false);
-        String t = invasionClock.of(m.invasionSeconds);
+        UIDraw.text(g, font, Component.literal(labelText), tx, ty, HudTheme.VALUE, false);
         HudDraw.text(g, font, t, w - HudTheme.PAD_X - font.width(t), ty, accent, true);
         HudDraw.end(g);
     }

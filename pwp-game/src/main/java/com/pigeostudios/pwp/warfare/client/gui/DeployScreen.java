@@ -1043,6 +1043,12 @@ public class DeployScreen extends Screen {
         g.pose().translate(0, 0, 200);
         // подписи без наложений (этап 12): выбранная и наведённая — первыми, остальные — куда влезут
         spawnLabels.reset(map.x(), map.y(), map.w(), map.h());
+        // плашки зума/шкалы/розы карты — подписи точек спавна их обходят
+        var viewer = Minecraft.getInstance().player;
+        if (viewer != null) {
+            com.pigeostudios.pwp.warfare.client.gui.map.MapHud.blockHud(
+                    spawnLabels, font, rightMapRenderer.view(viewer));
+        }
         var ordered = new java.util.ArrayList<>(DeployData.spawns);
         ordered.sort(java.util.Comparator.comparingInt(sp -> sp.id().equals(selectedSpawn)
                 ? 0
