@@ -4,7 +4,6 @@ import com.atsuishio.superbwarfare.client.overlay.VehicleMainWeaponHudOverlay;
 import com.atsuishio.superbwarfare.data.gun.GunData;
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
 import com.pigeostudios.pwp.warfare.client.ClientSafetyState;
-import com.pigeostudios.pwp.warfare.client.NotificationFeed;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.world.entity.player.Player;
@@ -41,7 +40,7 @@ public abstract class SbwVehicleHudMixin {
             int b,
             int c,
             CallbackInfo ci) {
-        if (ClientSafetyState.inMainZone || NotificationFeed.hasVisibleEntries()) {
+        if (ClientSafetyState.inMainZone || com.pwp.coreclient.ui.UIToast.hasVisible()) {
             ci.cancel();
         }
     }

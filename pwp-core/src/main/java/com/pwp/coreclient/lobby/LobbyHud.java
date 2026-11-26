@@ -163,7 +163,7 @@ public final class LobbyHud {
     private static void renderHud(GuiGraphics g, int screenW) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.screen != null) return; // тосты поверх экрана рисует onScreenRenderPost
-        UIToast.render(g, screenW);
+        if (!mc.options.hideGui) UIToast.renderHud(g); // в HUD — ярус ленты HudZones (одна система уведомлений)
         if (mc.options.hideGui || !isOnLobby()) return;
         boolean voting = isVotePhase(last.phase);
         Component prep = prepLine(last);

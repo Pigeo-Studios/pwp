@@ -1,7 +1,7 @@
 package com.pigeostudios.pwp.warfare.mixin;
 
+import com.pigeostudios.pwp.warfare.client.ClientNotify;
 import com.pigeostudios.pwp.warfare.client.ClientSafetyState;
-import com.pigeostudios.pwp.warfare.client.NotificationFeed;
 import com.vicmatskiv.pointblank.item.GunItem;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.Entity;
@@ -32,7 +32,7 @@ public abstract class PointblankFireMixin {
             LocalPlayer player, ItemStack stack, Entity target, CallbackInfoReturnable<Boolean> cir) {
         if (ClientSafetyState.inMainZone) {
             cir.setReturnValue(false);
-            NotificationFeed.push("safety.mainzone.blocked", NotificationFeed.SEVERITY_DANGER);
+            ClientNotify.push("safety.mainzone.blocked", ClientNotify.SEVERITY_DANGER);
         }
     }
 }

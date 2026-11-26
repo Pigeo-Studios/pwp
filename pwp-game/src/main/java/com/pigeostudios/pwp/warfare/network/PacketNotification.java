@@ -1,13 +1,13 @@
 package com.pigeostudios.pwp.warfare.network;
 
-import com.pigeostudios.pwp.warfare.client.NotificationFeed;
+import com.pigeostudios.pwp.warfare.client.ClientNotify;
 import java.util.function.Supplier;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraftforge.network.NetworkEvent.Context;
 
 // Единый канал уведомлений (сервер -> клиент): любой текст можно отправить
-// в ленту уведомлений одной строчкой. textKey — ключ из lang, severity —
-// NotificationFeed.SEVERITY_INFO (акцентная полоска) / SEVERITY_DANGER (красная).
+// в единую систему уведомлений (UIToast) одной строчкой. textKey — ключ из lang, severity —
+// ClientNotify.SEVERITY_INFO (акцентная полоска) / SEVERITY_DANGER (красная).
 public class PacketNotification {
     private final String textKey;
     private final byte severity;
@@ -29,7 +29,7 @@ public class PacketNotification {
     public static void handle(PacketNotification msg, Supplier<Context> ctx) {
         ctx.get().enqueueWork(() -> {
             if (ctx.get().getDirection().getReceptionSide().isClient()) {
-                NotificationFeed.push(msg.textKey, msg.severity);
+                ClientNotify.push(msg.textKey, msg.severity);
             }
         });
         ctx.get().setPacketHandled(true);

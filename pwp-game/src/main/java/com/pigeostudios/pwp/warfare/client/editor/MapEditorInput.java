@@ -1,6 +1,6 @@
 package com.pigeostudios.pwp.warfare.client.editor;
 
-import com.pigeostudios.pwp.warfare.client.NotificationFeed;
+import com.pigeostudios.pwp.warfare.client.ClientNotify;
 import com.pigeostudios.pwp.warfare.client.gui.ui.WTheme;
 import com.pwp.api.security.AccessLevel;
 import com.pwp.coreclient.admin.AdminPanel;
@@ -46,7 +46,7 @@ public final class MapEditorInput {
         if (!(hit instanceof BlockHitResult bh) || hit.getType() != HitResult.Type.BLOCK) return;
         BlockPos p = bh.getBlockPos();
         String key = MapEditorSession.worldClick(event.isAttack(), p.getX(), p.getY(), p.getZ(), mc.player.getYRot());
-        if (key != null) NotificationFeed.push(key, NotificationFeed.SEVERITY_INFO);
+        if (key != null) ClientNotify.push(key, ClientNotify.SEVERITY_INFO);
     }
 
     /** Выход с сервера — режим выключается (черновик остаётся до следующего открытия редактора). */

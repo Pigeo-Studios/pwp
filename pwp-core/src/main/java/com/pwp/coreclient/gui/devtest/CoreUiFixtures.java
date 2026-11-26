@@ -122,15 +122,13 @@ public final class CoreUiFixtures {
                         () -> empty() ? emptyLeaderboard() : leaderboard(), uuid -> empty() ? null : profile(), 1));
         UiGallery.register("core.toasts", () -> {
             Screen s = lobby(idle(), LobbyTab.IGRA);
-            com.pwp.coreclient.gui.components.PWPToastManager.clear();
+            com.pwp.coreclient.ui.UIToast.clear();
             String msg = longs() ? LONG_RU : "Голосование за карту началось!";
-            com.pwp.coreclient.gui.components.PWPToastManager.show(
-                    msg, com.pwp.coreclient.gui.components.PWPToastManager.ToastType.INFO);
-            com.pwp.coreclient.gui.components.PWPToastManager.show(
-                    longs() ? LONG_UK : "Скин сохранён",
-                    com.pwp.coreclient.gui.components.PWPToastManager.ToastType.SUCCESS);
-            com.pwp.coreclient.gui.components.PWPToastManager.show(
-                    "Не удалось загрузить профиль", com.pwp.coreclient.gui.components.PWPToastManager.ToastType.ERROR);
+            com.pwp.coreclient.ui.UIToast.show(Component.literal(msg), com.pwp.coreclient.ui.UIToast.Kind.INFO);
+            com.pwp.coreclient.ui.UIToast.show(
+                    Component.literal(longs() ? LONG_UK : "Скин сохранён"), com.pwp.coreclient.ui.UIToast.Kind.SUCCESS);
+            com.pwp.coreclient.ui.UIToast.show(
+                    Component.literal("Не удалось загрузить профиль"), com.pwp.coreclient.ui.UIToast.Kind.ERROR);
             return s;
         });
     }

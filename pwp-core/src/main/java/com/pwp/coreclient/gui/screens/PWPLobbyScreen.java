@@ -1,7 +1,6 @@
 package com.pwp.coreclient.gui.screens;
 
 import com.mojang.blaze3d.platform.NativeImage;
-import com.pwp.coreclient.gui.components.PWPToastManager;
 import com.pwp.coreclient.gui.screens.tabs.LeaderTabRenderer;
 import com.pwp.coreclient.gui.screens.tabs.LobbyBackend;
 import com.pwp.coreclient.gui.screens.tabs.LobbyTab;
@@ -193,7 +192,8 @@ public class PWPLobbyScreen extends Screen {
                         default -> null;
                     };
             if (key != null) {
-                PWPToastManager.show(Component.translatable(key).getString(), PWPToastManager.ToastType.INFO);
+                com.pwp.coreclient.ui.UIToast.show(
+                        Component.translatable(key), com.pwp.coreclient.ui.UIToast.Kind.INFO);
             }
         }
         prevPacketPhase = pkt.phase;
@@ -335,7 +335,6 @@ public class PWPLobbyScreen extends Screen {
                 Component.translatable("pwp_core.lobby.status"),
                 com.pwp.coreclient.lobby.LobbyHud.prepLine(com.pwp.coreclient.lobby.LobbyHud.lastState()));
         renderOpenFade(gui, now);
-        PWPToastManager.render(gui);
     }
 
     /** Смена вкладки: контент проявляется из затемнения (без вспышки на весь экран). */

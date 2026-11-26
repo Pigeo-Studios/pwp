@@ -105,7 +105,7 @@ public final class WarfareUiSettings {
             .tooltip("gui.pwpwarfare.ui_settings.map.world_tiles.tip");
 
     // ---------------------------------------------------------------- HUD
-    // (WarfareOverlay/NotificationFeed/FeedbackMessageBlock)
+    // (WarfareOverlay/UIToast/FeedbackMessageBlock)
 
     /** Размер боковой карты (клавиша карты в бою): WarfareOverlay.renderSideMap. */
     public static final UiSettings.Slider SIDE_MAP_SIZE = UiSettings.slider(
@@ -141,7 +141,7 @@ public final class WarfareUiSettings {
                     "hud.compass", HUD, "gui.pwpwarfare.ui_settings.hud.compass", true)
             .tooltip("gui.pwpwarfare.ui_settings.hud.compass.tip");
 
-    /** Длительность уведомлений ленты: NotificationFeed.push. */
+    /** Длительность уведомлений матча: ClientNotify.push (UIToast). */
     public static final UiSettings.Slider NOTIFY_SECONDS = UiSettings.slider(
                     "hud.notify_seconds",
                     HUD,
@@ -165,7 +165,7 @@ public final class WarfareUiSettings {
                     UiSettings.Format.SECONDS)
             .tooltip("gui.pwpwarfare.ui_settings.hud.feedback_seconds.tip");
 
-    /** Непрозрачность ленты и фидбек-блока: NotificationFeed.drawEntry, FeedbackMessageBlock.onRenderOverlay. */
+    /** Непрозрачность фидбек-блока: FeedbackMessageBlock.onRenderOverlay (плашки уведомлений — Hud.plateOpacity). */
     public static final UiSettings.Slider MESSAGE_OPACITY = UiSettings.slider(
                     "hud.message_opacity",
                     HUD,

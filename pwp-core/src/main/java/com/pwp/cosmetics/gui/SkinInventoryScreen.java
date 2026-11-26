@@ -6,7 +6,6 @@ import com.google.gson.JsonObject;
 import com.pwp.api.security.PwpPermissions;
 import com.pwp.coreclient.PlayerData;
 import com.pwp.coreclient.PlayerData.CosmeticEntry;
-import com.pwp.coreclient.gui.components.PWPToastManager;
 import com.pwp.coreclient.gui.screens.PWPChrome;
 import com.pwp.coreclient.gui.screens.PWPRotatingBackground;
 import com.pwp.coreclient.gui.theme.PWPTheme;
@@ -23,6 +22,7 @@ import com.pwp.coreclient.ui.UIIcon;
 import com.pwp.coreclient.ui.UILayer;
 import com.pwp.coreclient.ui.UIScrollArea;
 import com.pwp.coreclient.ui.UITabs;
+import com.pwp.coreclient.ui.UIToast;
 import com.pwp.coreclient.ui.UITooltip;
 import com.pwp.coreclient.ui.layout.Align;
 import com.pwp.coreclient.ui.layout.Fit;
@@ -302,31 +302,24 @@ public class SkinInventoryScreen extends Screen {
 
     private void toggle(Skin s) {
         if (equipped.contains(s.id())) {
-            PWPToastManager.show(
-                    Component.translatable("pwp_cosmetics.status.unequipping").getString());
+            UIToast.show(Component.translatable("pwp_cosmetics.status.unequipping"), UIToast.Kind.INFO);
             source.equip(s.slot(), s.gunId().isEmpty() ? "ALL" : s.gunId(), "");
         } else if (!owned.contains(s.id()) && !source.admin()) {
-            PWPToastManager.show(
-                    Component.translatable("pwp_cosmetics.status.not_owned").getString(),
-                    PWPToastManager.ToastType.ERROR);
+            UIToast.show(Component.translatable("pwp_cosmetics.status.not_owned"), UIToast.Kind.ERROR);
         } else {
-            PWPToastManager.show(
-                    Component.translatable("pwp_cosmetics.status.equipping").getString());
+            UIToast.show(Component.translatable("pwp_cosmetics.status.equipping"), UIToast.Kind.INFO);
             source.equip(s.slot(), s.id());
         }
     }
 
     private void onEquipResult(CosmeticClientState.Result result) {
         if (result.success()) {
-            PWPToastManager.show(
-                    Component.translatable("pwp_cosmetics.status.done").getString(), PWPToastManager.ToastType.SUCCESS);
+            UIToast.show(Component.translatable("pwp_cosmetics.status.done"), UIToast.Kind.SUCCESS);
             owned = source.owned();
             equipped = source.equipped();
             relayout();
         } else {
-            PWPToastManager.show(
-                    net.minecraft.client.resources.language.I18n.get(result.message()),
-                    PWPToastManager.ToastType.ERROR);
+            UIToast.show(Component.translatable(result.message()), UIToast.Kind.ERROR);
         }
     }
 
@@ -369,7 +362,6 @@ public class SkinInventoryScreen extends Screen {
             UIDraw.text(g, font, hint, hintR.centerX() - font.width(hint) / 2, hintR.y(), PWPTheme.Text.CAPTION, false);
         }
         PWPChrome.footer(g, font, width, height, d, Component.translatable("pwp_core.stats.hint"), null);
-        PWPToastManager.render(g);
     }
 
     @Override
