@@ -14,7 +14,8 @@ param(
     [string]$Lobby = "$env:USERPROFILE\Desktop\PWP-TestLobby\lobby",
     [string]$Local = "$env:USERPROFILE\pwp-local",
     [string]$JavaHome = "C:\Program Files\Java\jdk-17",
-    [switch]$Status   # без окна: напечатать таблицу компонентов и выйти
+    [switch]$Status,   # без окна: напечатать таблицу компонентов и выйти
+    [switch]$AutoStart # режим «Авто» сразу включён: поднять базу → core → лобби и перезапускать упавшее
 )
 $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
@@ -244,6 +245,7 @@ New-Button "Запустить всё" 12 $y 150 {
 }
 New-Button "Остановить всё" 168 $y 150 {
     if ([Windows.Forms.MessageBox]::Show("Остановить матчи, лобби, core и базу?", "PWP", "YesNo", "Question") -ne "Yes") { return }
+    $auto.Checked = $false  # иначе «Авто» тут же поднимет всё обратно
     $rows = Get-Rows
     foreach ($m in @($rows | Where-Object { $_.Id -like "match:*" -and (Test-Port $_.Port) })) { Write-Log (Stop-Component $m -Force) }
     foreach ($id in @("lobby", "core", "db")) {
@@ -261,6 +263,34 @@ New-Button "Проверить контент" 500 $y 170 {
     Write-Log ("`r`n" + ($out -replace "`r?`n", "`r`n"))
 }
 New-Button "README" 676 $y 110 { Start-Process notepad.exe "$repo\README.md" }
+$auto = New-Object Windows.Forms.CheckBox
+$auto.Text = "Авто: держать запущенным"; $auto.Location = New-Object Drawing.Point(796, ($y + 6)); $auto.AutoSize = $true
+$auto.Checked = [bool]$AutoStart
+$auto.Add_CheckedChanged({ if ($auto.Checked) { Write-Log "Авто включено: база → core → лобби поднимаются сами, упавшее перезапускается" } else { Write-Log "Авто выключено" } })
+$form.Controls.Add($auto)
+
+# Сторож «Авто»: раз в 10 с поднимает выключенное по порядку зависимостей. После запуска компонент не трогается
+# своё время (лобби — Forge, ~2 мин). Больше 5 перезапусков за 15 мин — значит, падает сам: «Авто» выключается.
+$script:autoNext = @{}; $script:autoHistory = @{}; $script:autoTick = 0
+$autoWait = @{ db = 60; core = 90; lobby = 240 }
+function Invoke-AutoGuard {
+    $now = Get-Date
+    foreach ($id in @("db", "core", "lobby")) {
+        $r = Get-Rows | Where-Object Id -eq $id
+        if (Test-Port $r.Port) { continue }
+        if ($script:autoNext[$id] -and $now -lt $script:autoNext[$id]) { return }  # ещё стартует — ждём, дальше не идём
+        $recent = @($script:autoHistory[$id] | Where-Object { $_ -gt $now.AddMinutes(-15) })
+        if ($recent.Count -ge 5) {
+            $auto.Checked = $false
+            Write-Log "Авто: $($r.Name) упал 5 раз за 15 мин — авто выключено, смотрите «Лог»"
+            return
+        }
+        $script:autoHistory[$id] = $recent + $now
+        $script:autoNext[$id] = $now.AddSeconds($autoWait[$id])
+        Write-Log ("Авто: " + (Start-Component $r))
+        return  # следующий — когда этот поднимется
+    }
+}
 
 # ряд 3: консоль лобби
 $y = 328
@@ -284,7 +314,11 @@ $box.Add_KeyDown({ if ($_.KeyCode -eq "Enter") { & $runBox; $_.SuppressKeyPress 
 
 $timer = New-Object Windows.Forms.Timer
 $timer.Interval = 2000
-$timer.Add_Tick({ Update-Grid })
+$timer.Add_Tick({
+    Update-Grid
+    $script:autoTick++
+    if ($auto.Checked -and ($script:autoTick % 5 -eq 1)) { Invoke-AutoGuard }
+})
 $form.Add_Shown({ Update-Grid; $timer.Start(); Write-Log "Готово. Выберите строку и действие. Матчи создаёт лобби — они появятся в таблице сами." })
 $form.Add_FormClosed({ $timer.Stop() })
 [void]$form.ShowDialog()
