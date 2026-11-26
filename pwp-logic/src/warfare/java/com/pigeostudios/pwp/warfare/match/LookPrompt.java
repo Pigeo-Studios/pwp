@@ -113,9 +113,7 @@ public final class LookPrompt {
                     ? (c.reviveItem() ? Prompt.of("revive", Key.HOLD_USE) : Prompt.info("take_medkit"))
                     : Prompt.info("downed").alt("call_medic", Key.TACTICAL);
                 // лопата в руке, прицел не на постройке: что делают кнопки (как в Squad)
-            case NONE -> c.shovel()
-                    ? Prompt.of("shovel_idle", Key.HOLD_USE).alt("shovel_dismantle", Key.HOLD_ATTACK)
-                    : null;
+            case NONE -> c.shovel() ? Prompt.of("build", Key.HOLD_USE).alt("shovel_dismantle", Key.HOLD_ATTACK) : null;
         };
     }
 }

@@ -50,6 +50,11 @@ public final class LookPromptHud {
 
     private static LookPrompt.Prompt prompt;
     private static int materials = -1;
+    /** Боеприпасы ФОБа под прицелом (-1 — не ФОБ). */
+    private static int ammo = -1;
+    /** Под прицелом ящик боеприпасов (иначе — стройматериалов). */
+    private static boolean ammoCrate;
+
     private static Component status;
     private static int statusColor;
 
@@ -64,6 +69,8 @@ public final class LookPromptHud {
         prompt = null;
         status = null;
         materials = -1;
+        ammo = -1;
+        ammoCrate = false;
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null || mc.screen != null || !WHud.hudVisible()) return;
         if (mc.player.isSpectator() || ClientPlacementHandler.isPlacing()) return;
@@ -117,6 +124,7 @@ public final class LookPromptHud {
             Entity en = eh.getEntity();
             if (en instanceof SupplyCrateEntity crate) {
                 materials = crate.getMaterials();
+                ammoCrate = crate.isAmmoCrate();
                 return LookPrompt.Target.SUPPLY_CRATE;
             }
             if (en instanceof Player p) {
@@ -139,7 +147,10 @@ public final class LookPromptHud {
         boolean built = EntrenchingToolItem.isConstructed(state);
         if (state.is(ModBlocks.HUB_BLOCK.get())) {
             if (!built) return own ? LookPrompt.Target.OWN_BLUEPRINT : LookPrompt.Target.ENEMY_STRUCTURE;
-            if (be instanceof HubBlockEntity hub && own) materials = hub.getMaterials();
+            if (be instanceof HubBlockEntity hub && own) {
+                materials = hub.getMaterials();
+                ammo = hub.getAmmo();
+            }
             return own ? LookPrompt.Target.OWN_FOB : LookPrompt.Target.ENEMY_FOB;
         }
         if (!own) return LookPrompt.Target.ENEMY_STRUCTURE;
@@ -179,6 +190,13 @@ public final class LookPromptHud {
         };
     }
 
+    /** Клавиша доп. действия: у кнопок мыши — коротко («ЛКМ»), без «держать» (плашка не влезала). */
+    static Component altKey(Minecraft mc, LookPrompt.Key k) {
+        if (k == LookPrompt.Key.HOLD_ATTACK) return mc.options.keyAttack.getTranslatedKeyMessage();
+        if (k == LookPrompt.Key.HOLD_USE) return mc.options.keyUse.getTranslatedKeyMessage();
+        return key(mc, k);
+    }
+
     /** Иконка мыши для удержания ПКМ/ЛКМ, если действие назначено на кнопку мыши (иначе null). */
     static WarfareIcon mouseIcon(Minecraft mc, LookPrompt.Key k) {
         if (k == LookPrompt.Key.HOLD_USE
@@ -202,12 +220,17 @@ public final class LookPromptHud {
     static Component title(Minecraft mc, LookPrompt.Prompt pr, int mats) {
         net.minecraft.network.chat.MutableComponent t = p(pr.action()).copy();
         if (pr.altAction() != null) {
-            t.append(Component.translatable("gui.pwpwarfare.prompt.alt", key(mc, pr.altKey()), p(pr.altAction())));
+            t.append(Component.translatable("gui.pwpwarfare.prompt.alt", altKey(mc, pr.altKey()), p(pr.altAction())));
         }
         if (pr.alt2Action() != null) {
             t.append(Component.translatable("gui.pwpwarfare.prompt.alt", key(mc, pr.alt2Key()), p(pr.alt2Action())));
         }
-        if (pr.materials() && mats >= 0) t.append(Component.translatable("gui.pwpwarfare.prompt.materials", mats));
+        if (pr.materials() && mats >= 0) {
+            // ФОБ — оба пула; ящик — его вид (стройка или боеприпасы)
+            if (ammo >= 0) t.append(Component.translatable("gui.pwpwarfare.prompt.fob_points", mats, ammo));
+            else if (ammoCrate) t.append(Component.translatable("gui.pwpwarfare.prompt.crate_ammo", mats));
+            else t.append(Component.translatable("gui.pwpwarfare.prompt.materials", mats));
+        }
         return t;
     }
 
