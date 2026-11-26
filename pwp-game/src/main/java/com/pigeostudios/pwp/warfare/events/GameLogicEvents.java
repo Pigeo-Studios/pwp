@@ -661,12 +661,8 @@ public class GameLogicEvents {
                                             data.match.gameMode != null ? data.match.gameMode : "AAS");
 
                             for (ServerPlayer p : level.players()) {
-                                String pTeam = p.getTeam() != null
-                                        ? p.getTeam().getName().toUpperCase()
-                                        : "";
-                                boolean isSetupAttacker = data.match.invasionSetupActive
-                                        && !pTeam.equalsIgnoreCase(data.match.invasionDefender);
-                                if (!isSetupAttacker) {
+                                // кит на GO выдаётся всем, и атакующим в подготовке (как в Squad)
+                                {
                                     String pending = WarfareData.of(p).getString(WarfareKeys.PENDING_KIT);
                                     String current = WarfareData.of(p).getString(WarfareKeys.CURRENT_KIT);
                                     String kitToApply = !pending.isEmpty() ? pending : current;

@@ -791,7 +791,6 @@
     "pwpwarfare.take_kit.no_team": "Choose a team first",
     "pwpwarfare.take_kit.dead": "Alive players only — use deploy",
     "pwpwarfare.take_kit.not_in_main": "Only in your own main base",
-    "pwpwarfare.take_kit.setup": "Unavailable to attackers during setup",
     "pwpwarfare.take_kit.no_role": "Pick a role first",
     "pwpwarfare.staging.one_minute": "[PWP] The match starts in 1 minute!",
     "pwpwarfare.staging.thirty_seconds": "[PWP] The match starts in 30 seconds!",

@@ -791,7 +791,6 @@
     "pwpwarfare.take_kit.no_team": "Сначала выберите команду",
     "pwpwarfare.take_kit.dead": "Только для живых — используйте деплой",
     "pwpwarfare.take_kit.not_in_main": "Только в своей главной базе",
-    "pwpwarfare.take_kit.setup": "Недоступно атакующим во время подготовки",
     "pwpwarfare.take_kit.no_role": "Сначала выберите роль",
     "pwpwarfare.staging.one_minute": "[PWP] Матч начнётся через 1 минуту!",
     "pwpwarfare.staging.thirty_seconds": "[PWP] Матч начнётся через 30 секунд!",

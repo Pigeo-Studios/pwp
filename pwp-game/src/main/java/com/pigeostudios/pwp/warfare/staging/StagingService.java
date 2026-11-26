@@ -259,9 +259,8 @@ public final class StagingService {
         if (team.isEmpty()) return "pwpwarfare.take_kit.no_team";
         if (player.isSpectator() || !player.isAlive() || downed(player)) return "pwpwarfare.take_kit.dead";
         if (!inOwnMain(player, data)) return "pwpwarfare.take_kit.not_in_main";
-        if (data.match.invasionSetupActive && !team.equalsIgnoreCase(data.match.invasionDefender)) {
-            return "pwpwarfare.take_kit.setup";
-        }
+        // как в Squad: атакующие экипируются в мейне во время подготовки (их держит MainZoneGuard, огонь в мейне
+        // закрыт)
         String pending = WarfareData.of(player).getString(WarfareKeys.PENDING_KIT);
         String current = WarfareData.of(player).getString(WarfareKeys.CURRENT_KIT);
         boolean hasRole = !pending.isEmpty() || (!current.isEmpty() && !"Unassigned".equals(current));

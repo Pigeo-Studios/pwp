@@ -206,14 +206,8 @@ public record PacketRespawnRequest(String type) implements Net.C2S {
                 }
 
                 if (data.match.isGameStarted) {
-                    String pTeam = player.getTeam() != null
-                            ? player.getTeam().getName().toUpperCase()
-                            : "";
-                    boolean isSetupAttacker =
-                            data.match.invasionSetupActive && !pTeam.equalsIgnoreCase(data.match.invasionDefender);
-                    if (!isSetupAttacker) {
-                        ResupplyHandler.applyKitOnSpawn(player, data);
-                    }
+                    // и атакующим в подготовке Invasion (как в Squad) — их держит мейн
+                    ResupplyHandler.applyKitOnSpawn(player, data);
                 }
             } else {
                 player.sendSystemMessage(Component.translatable("pwpwarfare.msg.spawn.unavailable")

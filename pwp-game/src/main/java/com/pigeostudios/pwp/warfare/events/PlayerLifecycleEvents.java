@@ -143,14 +143,7 @@ public final class PlayerLifecycleEvents {
             ServerLevel level = newPlayer.serverLevel();
             WarfareWorldData data = WarfareWorldData.get(level);
             if (data.match.isGameStarted) {
-                String pTeam = newPlayer.getTeam() != null
-                        ? newPlayer.getTeam().getName().toUpperCase()
-                        : "";
-                boolean isSetupAttacker =
-                        data.match.invasionSetupActive && !pTeam.equalsIgnoreCase(data.match.invasionDefender);
-                if (!isSetupAttacker) {
-                    ResupplyHandler.applyKitOnSpawn(newPlayer, data);
-                }
+                ResupplyHandler.applyKitOnSpawn(newPlayer, data); // и атакующим в подготовке (как в Squad)
             }
         }
     }
@@ -285,15 +278,8 @@ public final class PlayerLifecycleEvents {
             com.pigeostudios.pwp.warfare.server.TacticalActions.forget(player);
             ServerLevel level = player.serverLevel();
             WarfareWorldData data = WarfareWorldData.get(level);
-            if (data.match.isGameStarted) {
-                String team =
-                        player.getTeam() != null ? player.getTeam().getName().toUpperCase() : "";
-                boolean isSetupAttacker =
-                        data.match.invasionSetupActive && !team.equalsIgnoreCase(data.match.invasionDefender);
-                if (!isSetupAttacker) {
-                    return;
-                }
-            }
+            // перезаход в идущий бой сохраняет кит и отряд (в подготовке Invasion — тоже, как в Squad)
+            if (data.match.isGameStarted) return;
 
             SquadActions.leaveCurrentSquad(player, data);
             WarfareData.of(player).putString(WarfareKeys.CURRENT_KIT, "Unassigned");

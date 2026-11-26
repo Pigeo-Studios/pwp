@@ -105,9 +105,7 @@ public record PacketSelectKit(String kitName, Map<String, Integer> slotSelection
             return;
         }
         PacketHandler.sendToAllClients(player.serverLevel(), data);
-        String pTeam = player.getTeam() != null ? player.getTeam().getName().toUpperCase() : "";
-        boolean isReserved = !data.match.isGameStarted
-                || (data.match.invasionSetupActive && !pTeam.equalsIgnoreCase(data.match.invasionDefender));
+        boolean isReserved = !data.match.isGameStarted;
         String key = isReserved ? "pwpwarfare.message.kit_reserved" : "pwpwarfare.message.kit_selected";
         player.sendSystemMessage(Component.translatable(key, kitName).withStyle(ChatFormatting.YELLOW));
     }
