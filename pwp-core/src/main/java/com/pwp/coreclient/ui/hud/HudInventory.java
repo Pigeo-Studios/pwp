@@ -34,6 +34,8 @@ public final class HudInventory {
     private static final Component TITLE = Component.translatable("pwp_core.inventory.title");
     private static final Component ARMOR = Component.translatable("pwp_core.inventory.armor");
     private static final Component CRAFTING = Component.translatable("pwp_core.inventory.crafting");
+    /** Кнопка Curios в левом верхнем углу куклы (≈10 px) — подпись брони её обходит. */
+    private static final int CURIOS_BUTTON_W = 12;
 
     /** Кэш прямоугольников панели/шапки: пересоздаются только при смене размеров (без аллокаций в кадре). */
     private static Rect panel;
@@ -91,16 +93,11 @@ public final class HudInventory {
         if (dx2 > dx1 && dy2 > dy1) {
             g.fill(dx1, dy1, dx2, dy2, HudTheme.INV_DOLL_BG);
             HudDraw.frame(g, dx1, dy1, dx2 - dx1, dy2 - dy1, HudTheme.INV_DOLL_BORDER);
-            int lx = dx1 + HudTheme.INV_GAP;
-            int maxW = dx2 - lx - HudTheme.INV_GAP;
-            UIDraw.text(
-                    g,
-                    font,
-                    UIDraw.ellipsize(font, ARMOR, maxW),
-                    lx,
-                    dy1 + HudTheme.INV_GAP,
-                    HudTheme.INV_LABEL,
-                    false);
+            // справа сверху: в левом верхнем углу рамки куклы мод Curios рисует свою кнопку (наезжала на «Б»)
+            int maxW = dx2 - dx1 - 2 * HudTheme.INV_GAP - CURIOS_BUTTON_W;
+            Component armor = UIDraw.ellipsize(font, ARMOR, Math.max(0, maxW));
+            int lx = dx2 - HudTheme.INV_GAP - font.width(armor);
+            UIDraw.text(g, font, armor, lx, dy1 + HudTheme.INV_GAP, HudTheme.INV_LABEL, false);
         }
 
         // Подпись «Крафт» над сеткой 2x2 (на месте ванильной подписи).

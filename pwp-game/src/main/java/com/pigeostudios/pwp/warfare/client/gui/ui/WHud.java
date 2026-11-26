@@ -284,8 +284,19 @@ public final class WHud {
             icon(g, icon, tx, ty, HudTheme.ICON, UIDraw.fade(accent, o));
             tx += HudTheme.ICON + HudTheme.ICON_GAP;
         }
-        if (label != null) UIDraw.text(g, font, label, tx, ty, UIDraw.fade(HudTheme.LABEL, o), false);
         int vw = value == null ? 0 : font.width(value);
+        if (label != null) {
+            // подпись — в место до значения (на узкой колонке «Припасы» налезали на «2/4»)
+            int room = w - HudTheme.PAD_X - vw - HudTheme.ICON_GAP - tx;
+            UIDraw.text(
+                    g,
+                    font,
+                    UIDraw.ellipsize(font, label, Math.max(0, room)),
+                    tx,
+                    ty,
+                    UIDraw.fade(HudTheme.LABEL, o),
+                    false);
+        }
         HudDraw.text(g, font, value, w - HudTheme.PAD_X - vw, ty, UIDraw.fade(valueColor, o), true);
         if (frac >= 0F) {
             int fw = Math.round((w - 2) * Math.min(1F, frac));
