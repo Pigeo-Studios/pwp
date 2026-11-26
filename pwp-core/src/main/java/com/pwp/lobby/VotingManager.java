@@ -84,6 +84,7 @@ public class VotingManager {
         String current = votes.get(playerUuid);
         if (mapName.equals(current)) return false;
         votes.put(playerUuid, mapName);
+        lastVoteAt = GameClock.realMillis();
 
         int total = votes.size();
         int online = MatchAllocator.getLobbyPlayerCount();
@@ -94,9 +95,19 @@ public class VotingManager {
         return true;
     }
 
+    /** Время последнего голоса (досрочный конец, {@link com.pwp.api.lobby.VoteEarlyEnd}). */
+    private static long lastVoteAt;
+
     public static void tick() {
         if (!active || finished) return;
         long now = GameClock.realMillis();
+        if (com.pwp.api.lobby.VoteEarlyEnd.shouldEnd(
+                votes.size(), MatchAllocator.getLobbyPlayerCount(), lastVoteAt, now)) {
+            log.info("Все игроки лобби проголосовали за карту — голосование завершено досрочно");
+            lastVoteAt = 0;
+            finishVoting();
+            return;
+        }
         long elapsed = now - voteStartTime;
         int remaining = voteDurationSec - (int) (elapsed / 1000);
 

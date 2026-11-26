@@ -778,7 +778,7 @@ public class LobbyMod {
                             ctx.getSource().sendFailure(Component.translatable("pwp_lobby.msg.cmd.no_vote"));
                             return 0;
                         }))
-                        // /pwp server prewarm on|off — предпрогрев матч-сервера (этап 5, по умолчанию выкл.)
+                        // /pwp server prewarm on|off — предпрогрев матч-сервера (этап 5, по умолчанию вкл.)
                         .then(Commands.literal("prewarm")
                                 .then(Commands.literal("on").executes(ctx -> {
                                     ServerConfig.setPrewarm(
@@ -1086,12 +1086,21 @@ public class LobbyMod {
         String current = modeVotes.get(playerUuid);
         if (modeName.equals(current)) return;
         modeVotes.put(playerUuid, modeName);
+        modeLastVoteAt = GameClock.realMillis();
         broadcastLobbyState();
     }
+
+    private static long modeLastVoteAt;
 
     private static void tickModeVote() {
         if (!modeVoteActive || modeVoteFinished) return;
         long now = GameClock.realMillis();
+        if (com.pwp.api.lobby.VoteEarlyEnd.shouldEnd(
+                modeVotes.size(), MatchAllocator.getLobbyPlayerCount(), modeLastVoteAt, now)) {
+            modeLastVoteAt = 0;
+            finishModeVote();
+            return;
+        }
         long elapsed = now - modeVoteStartTime;
         int remaining = modeVoteDurationSec - (int) (elapsed / 1000);
 

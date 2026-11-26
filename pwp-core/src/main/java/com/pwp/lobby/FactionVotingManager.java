@@ -56,11 +56,20 @@ public class FactionVotingManager {
         if (!availableFactions.subList(0, 3).contains(blueFaction)) return;
         if (!availableFactions.subList(3, 6).contains(redFaction)) return;
         votes.put(uuid, new String[] {blueFaction, redFaction});
+        lastVoteAt = GameClock.realMillis();
         LobbyMod.broadcastLobbyState();
     }
 
+    private static long lastVoteAt;
+
     public static void tick() {
         if (!active || finished) return;
+        if (com.pwp.api.lobby.VoteEarlyEnd.shouldEnd(
+                votes.size(), MatchAllocator.getLobbyPlayerCount(), lastVoteAt, GameClock.realMillis())) {
+            lastVoteAt = 0;
+            finishFactionVote();
+            return;
+        }
         long elapsed = GameClock.realMillis() - startTime;
         if (elapsed >= durationSec * 1000L) finishFactionVote();
     }
