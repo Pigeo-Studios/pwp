@@ -1,0 +1,13 @@
+name = "Общевойсковая"
+# режимы и размеры карт через запятую; пусто — любые
+modes = ""
+map_sizes = "MEDIUM,LARGE"
+vehicles = [
+  { role = "SUPPLY", vehicleName = "supply", count = 2, respawnSeconds = 0 },
+  { role = "TRANSPORT", vehicleName = "transport", count = 2, respawnSeconds = 0 },
+  { role = "MRAP", vehicleName = "mrap", count = 2, respawnSeconds = 0 },
+  { role = "APC", vehicleName = "apc", count = 1, respawnSeconds = 0 },
+  { role = "IFV", vehicleName = "ifv", count = 1, respawnSeconds = 0 },
+  { role = "TANK", vehicleName = "tank", count = 1, respawnSeconds = 0 },
+  { role = "AA", vehicleName = "aa", count = 1, respawnSeconds = 0 },
+]

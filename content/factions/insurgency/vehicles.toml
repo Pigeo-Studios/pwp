@@ -1,0 +1,134 @@
+# Пул техники фракции: одна запись = одна машина роли (vehicle_name — роль в нижнем регистре).
+
+[[vehicle]]
+name = "supply"
+display = "Урал (снабжение)"
+vehicle_id = "fcp:ural"
+yaw = 0
+respawn = 90
+initial = 1
+category = "SUPPLY"
+inventory = [
+  { slot = 0, item = { id = "pwpwarfare:blue_supply_marker", Count = 1 } },
+  { slot = 1, item = { id = "superbwarfare:large_battery_pack", Count = 1, tag = { Energy = 20000000 } } },
+]
+
+[[vehicle]]
+name = "transport"
+display = "Toyota Hilux"
+vehicle_id = "fcp:toyota_hilux"
+yaw = 0
+respawn = 60
+initial = 1
+category = "TRANSPORT"
+inventory = [
+  { slot = 0, item = { id = "pwpwarfare:blue_infantry_vehicle", Count = 1 } },
+  { slot = 1, item = { id = "superbwarfare:large_battery_pack", Count = 1, tag = { Energy = 20000000 } } },
+]
+
+[[vehicle]]
+name = "mrap"
+display = "УАЗ с ДШК"
+vehicle_id = "fcp:uaz_dshka"
+yaw = 0
+respawn = 120
+initial = 1
+category = "MRAP"
+inventory = [
+  { slot = 0, item = { id = "pwpwarfare:blue_combat_vehicle", Count = 1 } },
+  { slot = 1, item = { id = "superbwarfare:large_battery_pack", Count = 1, tag = { Energy = 20000000 } } },
+  { slot = 2, item = { id = "superbwarfare:large_battery_pack", Count = 1, tag = { Energy = 20000000 } } },
+  { slot = 3, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
+  { slot = 4, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
+  { slot = 5, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
+  { slot = 6, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
+  { slot = 7, item = { id = "superbwarfare:rifle_ammo", Count = 44 } },
+]
+
+[[vehicle]]
+name = "apc"
+display = "БМП-1"
+vehicle_id = "fcp:bmp1"
+yaw = 0
+respawn = 180
+initial = 1
+category = "APC"
+inventory = [
+  { slot = 0, item = { id = "pwpwarfare:blue_apc", Count = 1 } },
+  { slot = 1, item = { id = "superbwarfare:large_battery_pack", Count = 1, tag = { Energy = 20000000 } } },
+  { slot = 2, item = { id = "superbwarfare:large_battery_pack", Count = 1, tag = { Energy = 20000000 } } },
+  { slot = 3, item = { id = "superbwarfare:small_shell_ap", Count = 20 } },
+  { slot = 4, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
+  { slot = 5, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
+  { slot = 6, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
+  { slot = 7, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
+  { slot = 8, item = { id = "superbwarfare:rifle_ammo", Count = 44 } },
+  { slot = 9, item = { id = "superbwarfare:medium_anti_ground_missile", Count = 1 } },
+  { slot = 10, item = { id = "superbwarfare:medium_anti_ground_missile", Count = 1 } },
+]
+
+[[vehicle]]
+name = "ifv"
+display = "Техничка с БМП"
+vehicle_id = "fcp:toyota_hilux_bmp"
+yaw = 0
+respawn = 240
+initial = 60
+category = "IFV"
+inventory = [
+  { slot = 0, item = { id = "pwpwarfare:blue_apc", Count = 1 } },
+  { slot = 1, item = { id = "superbwarfare:large_battery_pack", Count = 1, tag = { Energy = 20000000 } } },
+  { slot = 2, item = { id = "superbwarfare:large_battery_pack", Count = 1, tag = { Energy = 20000000 } } },
+  { slot = 3, item = { id = "superbwarfare:small_shell_ap", Count = 20 } },
+  { slot = 4, item = { id = "superbwarfare:small_shell_he", Count = 20 } },
+  { slot = 5, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
+  { slot = 6, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
+  { slot = 7, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
+  { slot = 8, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
+  { slot = 9, item = { id = "superbwarfare:rifle_ammo", Count = 44 } },
+]
+
+[[vehicle]]
+name = "tank"
+display = "T-72AV"
+vehicle_id = "fcp:t72av"
+yaw = 0
+respawn = 360
+initial = 120
+category = "TANK"
+inventory = [
+  { slot = 0, item = { id = "pwpwarfare:blue_tank", Count = 1 } },
+  { slot = 1, item = { id = "superbwarfare:large_battery_pack", Count = 1, tag = { Energy = 20000000 } } },
+  { slot = 2, item = { id = "superbwarfare:large_battery_pack", Count = 1, tag = { Energy = 20000000 } } },
+  { slot = 3, item = { id = "superbwarfare:small_shell_ap", Count = 10 } },
+  { slot = 4, item = { id = "superbwarfare:small_shell_he", Count = 10 } },
+  { slot = 5, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
+  { slot = 6, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
+  { slot = 7, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
+  { slot = 8, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
+  { slot = 9, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
+  { slot = 10, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
+  { slot = 11, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
+  { slot = 12, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
+  { slot = 13, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
+  { slot = 14, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
+  { slot = 15, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
+  { slot = 16, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
+  { slot = 17, item = { id = "superbwarfare:rifle_ammo", Count = 32 } },
+]
+
+[[vehicle]]
+name = "aa"
+display = "ЗУ-23 на Wuling"
+vehicle_id = "dragonrise_reforge:wlhgzu23"
+yaw = 0
+respawn = 300
+initial = 90
+category = "AA"
+inventory = [
+  { slot = 0, item = { id = "pwpwarfare:blue_apc", Count = 1 } },
+  { slot = 1, item = { id = "superbwarfare:large_battery_pack", Count = 1, tag = { Energy = 20000000 } } },
+  { slot = 2, item = { id = "superbwarfare:large_battery_pack", Count = 1, tag = { Energy = 20000000 } } },
+  { slot = 3, item = { id = "superbwarfare:small_shell_ap", Count = 64 } },
+  { slot = 4, item = { id = "superbwarfare:small_shell_ap", Count = 56 } },
+]

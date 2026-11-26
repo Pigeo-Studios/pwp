@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+# content/ — источник китов/техники/дивизий (tools/pwp_content.py). Этот генератор — только для массовой
+# перегенерации: после него `py -3 tools/pwp_content.py export`, иначе doctor/check покажут расхождение.
 """
 Генератор китов PWP (Squad-адаптация v2).
 Дизайн: docs/KITS_SQUAD_DESIGN.md

@@ -1,0 +1,116 @@
+kitName = "Scout"
+category = "SUPPORT"
+description = "Россия · Разведчик — глаза отряда — разведывательный дрон и скрытное продвижение · Оружие: АКС-74У"
+leaderOnly = false
+maxPerTeam = 4
+maxPerSquad = 1
+minSquadPlayers = 0
+slotSkins = {}
+
+[[items]]
+slot = 0
+resupply = false
+saveNbt = true
+item = { id = "tacz:modern_kinetic_gun", Count = 1, tag = { HasBulletInBarrel = 1, GunId = "maxstuff:aks74u", GunFireMode = "AUTO", GunCurrentAmmoCount = 30 } }
+
+[[items]]
+slot = 1
+resupply = false
+saveNbt = true
+item = { id = "tacz:modern_kinetic_gun", Count = 1, tag = { HasBulletInBarrel = 1, GunId = "maxstuff:glock_18c", GunFireMode = "SEMI", GunCurrentAmmoCount = 17 } }
+
+[[items]]
+slot = 2
+resupply = true
+saveNbt = false
+item = { id = "superbwarfare:rgo_grenade", Count = 2 }
+
+[[items]]
+slot = 3
+resupply = true
+saveNbt = false
+item = { id = "superbwarfare:m18_smoke_grenade", Count = 2, tag = { Color = 11546150 } }
+
+[[items]]
+slot = 4
+resupply = true
+saveNbt = false
+item = { id = "pwp_medicine:bandage", Count = 2 }
+
+[[items]]
+slot = 5
+resupply = true
+saveNbt = false
+item = { id = "uncomplicatedfpv:mavic_drone_no_drop", Count = 1 }
+
+[[items]]
+slot = 6
+resupply = false
+saveNbt = false
+item = { id = "superbwarfare:monitor", Count = 1 }
+
+[[items]]
+slot = 7
+resupply = false
+saveNbt = false
+item = { id = "pwpwarfare:entrenching_tool", Count = 1 }
+
+[[items]]
+slot = 8
+resupply = false
+saveNbt = false
+item = { id = "lrtactical:melee", Count = 1, tag = { MeleeWeaponId = "cs2_wt:karambit" } }
+
+[[items]]
+slot = 9
+resupply = false
+saveNbt = false
+item = { id = "warbornrenewed:binocular", Count = 1 }
+
+[[items]]
+slot = 10
+resupply = true
+saveNbt = false
+item = { id = "tacz:ammo", Count = 60, tag = { AmmoId = "tacz:545x39" } }
+
+[[items]]
+slot = 11
+resupply = true
+saveNbt = false
+item = { id = "tacz:ammo", Count = 60, tag = { AmmoId = "tacz:545x39" } }
+
+[[items]]
+slot = 12
+resupply = true
+saveNbt = false
+item = { id = "tacz:ammo", Count = 60, tag = { AmmoId = "tacz:545x39" } }
+
+[[items]]
+slot = 13
+resupply = true
+saveNbt = false
+item = { id = "tacz:ammo", Count = 60, tag = { AmmoId = "tacz:545x39" } }
+
+[[items]]
+slot = 14
+resupply = true
+saveNbt = false
+item = { id = "tacz:ammo", Count = 60, tag = { AmmoId = "tacz:9mm" } }
+
+[[items]]
+slot = 36
+resupply = false
+saveNbt = false
+item = { id = "survival_instinct:military_boots", Count = 1, tag = { Damage = 0, HideFlags = 2 } }
+
+[[items]]
+slot = 37
+resupply = false
+saveNbt = false
+item = { id = "survival_instinct:military_leggings", Count = 1, tag = { Damage = 0, HideFlags = 2 } }
+
+[[items]]
+slot = 39
+resupply = false
+saveNbt = false
+item = { id = "warbornrenewed:6b47-emr", Count = 1, tag = { Damage = 0, HideFlags = 2 } }

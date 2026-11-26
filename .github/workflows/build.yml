@@ -31,6 +31,11 @@ jobs:
             mods/curios-forge-5.14.1+1.20.1.jar
             mods/voicechat-forge-1.20.1-2.6.20.jar
 
+      # content/ (TOML) должен собираться в maps/ байт в байт — правка maps/ мимо content/ ломает сборку
+      - name: Контент content/ == maps/
+        shell: bash
+        run: python tools/pwp_content.py check
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

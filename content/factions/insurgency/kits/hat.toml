@@ -1,0 +1,128 @@
+kitName = "HAT"
+category = "SPECIALIST"
+description = "Инсургенты · ХАТ — охота на технику — тяжёлая труба с кумулятивными боеприпасами · Оружие: АК-47 + РПГ-7В2"
+leaderOnly = false
+maxPerTeam = 2
+maxPerSquad = 1
+minSquadPlayers = 3
+slotSkins = {}
+
+[[items]]
+slot = 0
+resupply = false
+saveNbt = true
+item = { id = "tacz:modern_kinetic_gun", Count = 1, tag = { HasBulletInBarrel = 1, GunId = "tacz:ak47", GunFireMode = "AUTO", GunCurrentAmmoCount = 30 } }
+
+[[items]]
+slot = 2
+resupply = true
+saveNbt = false
+item = { id = "superbwarfare:rgo_grenade", Count = 2 }
+
+[[items]]
+slot = 3
+resupply = false
+saveNbt = false
+item = { id = "pointblank:fcl_rpg7v2", Count = 1 }
+
+[[items]]
+slot = 4
+resupply = true
+saveNbt = false
+item = { id = "superbwarfare:m18_smoke_grenade", Count = 2, tag = { Color = 11546150 } }
+
+[[items]]
+slot = 5
+resupply = true
+saveNbt = false
+item = { id = "pwp_medicine:bandage", Count = 2 }
+
+[[items]]
+slot = 6
+resupply = true
+saveNbt = false
+item = { id = "pointblank:fcl_rpg7v2_og7v", Count = 1 }
+
+[[items]]
+slot = 7
+resupply = true
+saveNbt = false
+item = { id = "pointblank:fcl_rpg7v2_pg7vm", Count = 1 }
+
+[[items]]
+slot = 8
+resupply = true
+saveNbt = false
+item = { id = "pointblank:fcl_rpg7v2_pg7vr", Count = 1 }
+
+[[items]]
+slot = 9
+resupply = false
+saveNbt = false
+item = { id = "pointblank:fcl_pgo7", Count = 1 }
+
+[[items]]
+slot = 10
+resupply = false
+saveNbt = false
+item = { id = "lrtactical:melee", Count = 1, tag = { MeleeWeaponId = "cs2_wt:stiletto" } }
+
+[[items]]
+slot = 11
+resupply = false
+saveNbt = false
+item = { id = "pwpwarfare:entrenching_tool", Count = 1 }
+
+[[items]]
+slot = 12
+resupply = false
+saveNbt = false
+item = { id = "warbornrenewed:binocular", Count = 1 }
+
+[[items]]
+slot = 13
+resupply = true
+saveNbt = false
+item = { id = "tacz:ammo", Count = 60, tag = { AmmoId = "tacz:762x39" } }
+
+[[items]]
+slot = 14
+resupply = true
+saveNbt = false
+item = { id = "tacz:ammo", Count = 60, tag = { AmmoId = "tacz:762x39" } }
+
+[[items]]
+slot = 15
+resupply = true
+saveNbt = false
+item = { id = "tacz:ammo", Count = 60, tag = { AmmoId = "tacz:762x39" } }
+
+[[items]]
+slot = 16
+resupply = true
+saveNbt = false
+item = { id = "tacz:ammo", Count = 60, tag = { AmmoId = "tacz:762x39" } }
+
+[[items]]
+slot = 36
+resupply = false
+saveNbt = false
+item = { id = "survival_instinct:military_boots", Count = 1, tag = { Damage = 0, HideFlags = 2 } }
+
+[[items]]
+slot = 37
+resupply = false
+saveNbt = false
+item = { id = "survival_instinct:military_leggings", Count = 1, tag = { Damage = 0, HideFlags = 2 } }
+
+[[items]]
+slot = 38
+resupply = false
+saveNbt = false
+item = { id = "warbornrenewed:iotv-black", Count = 1, tag = { Damage = 0, HideFlags = 2 } }
+
+[[items]]
+slot = 39
+resupply = false
+saveNbt = false
+item = { id = "warbornrenewed:pastgt-black", Count = 1, tag = { Damage = 0, HideFlags = 2 } }

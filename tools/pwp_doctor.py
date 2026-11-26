@@ -9,6 +9,7 @@
             маркеры/предметы в багажнике зарегистрированы.
   * divisions — maps/vehicles/divisions.sql: каждая машина дивизии есть в пуле фракции (иначе DivisionPlan
             молча её пропускает), роль совпадает.
+  * content — content/ (TOML) собирается в maps/ байт в байт (tools/pwp_content.py check): правка мимо content/ — ошибка.
   * maps  — maps/<карта>/map_config.json: фракции карты имеют киты и пул, роли слотов техники покрыты пулом.
 
 Запуск: py -3 tools/pwp_doctor.py   (код выхода 1, если есть ошибки)
@@ -165,6 +166,17 @@ def check_item(area, where, item_id, tag, regs, guns_ref):
     gun = tag.get("GunId") if isinstance(tag, dict) else None
     if gun and guns_ref and gun not in guns_ref:
         err(area, f"оружия {gun} нет ни в одном ганпаке Pwpfiles — игрок получит пустой ствол", where)
+
+
+# ------------------------------------------------------------------ content
+def check_content():
+    import pwp_content
+
+    try:
+        for p in pwp_content.check():
+            err("content", p)
+    except pwp_content.ContentError as e:
+        err("content", str(e))
 
 
 # ------------------------------------------------------------------ kits
@@ -367,6 +379,7 @@ def main():
         return list_displays()
     regs = registered_names()
     check_lang()
+    check_content()
     kit_roles = check_kits(regs)
     pools = check_vehicles(regs)
     check_divisions(pools)

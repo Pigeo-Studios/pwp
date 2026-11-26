@@ -22,7 +22,8 @@ M — карта, H — шпаргалка.
 | `pwp-logic` | чистая логика без Minecraft + быстрые тесты (`gradlew :pwp-logic:test`), компилируется внутрь модов |
 | `core-service` | HTTP API + MySQL: игроки, экономика, киты, техника, дивизии, карты, античит (`core-service/gradlew shadowJar`) |
 | `bots/`, `pwp-scheduler/` | Telegram/Discord-боты и шедулер серверов (Python) |
-| `maps/` | конфиги карт, киты (`maps/kits`), техника и дивизии (`maps/vehicles`) |
+| `content/` | **исходники** китов, пулов техники и дивизий фракций (TOML); `py -3 tools/pwp_content.py build` собирает их в `maps/` |
+| `maps/` | конфиги карт; собранные киты (`maps/kits`), техника и дивизии (`maps/vehicles`) — руками не править |
 
 На клиенте, лобби и матч-серверах лежат **одни и те же 3 jar**.
 
@@ -149,9 +150,9 @@ powershell -ExecutionPolicy Bypass -File tools\pwp-local.ps1 -Build -Start
 4. **«Для старта».** Красных замечаний быть не должно: с ними матч не стартует, жёлтые допустимы.
    - «Применить на этот матч» — чтобы попробовать сразу;
    - «Сохранить навсегда» (OWNER) — раскладка уходит в core-service и подгружается на каждом старте.
-5. Готово: карта появится в голосовании лобби. Техника выставится по дивизиям фракций. Стартовые дивизии
-   создаются так: `py -3 tools/generate_divisions.py`, затем импорт `maps\vehicles\divisions.sql` в БД через
-   `cmd /c "mysql ... < ..."`.
+5. Готово: карта появится в голосовании лобби. Техника выставится по дивизиям фракций. Дивизии — файлы
+   `content\factions\<фракция>\divisions\*.toml`; после правки `py -3 tools/pwp_content.py build`, затем импорт
+   `maps\vehicles\divisions.sql` в БД через `cmd /c "mysql ... < ..."`.
 
 ## Сборка и тесты
 

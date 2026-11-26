@@ -1,0 +1,9 @@
+name = "Лёгкая пехота"
+# режимы и размеры карт через запятую; пусто — любые
+modes = ""
+map_sizes = "SMALL,MEDIUM"
+vehicles = [
+  { role = "SUPPLY", vehicleName = "supply", count = 1, respawnSeconds = 0 },
+  { role = "TRANSPORT", vehicleName = "transport", count = 2, respawnSeconds = 0 },
+  { role = "MRAP", vehicleName = "mrap", count = 2, respawnSeconds = 0 },
+]

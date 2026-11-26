@@ -1,0 +1,140 @@
+kitName = "HMG"
+category = "SPECIALIST"
+description = "НАТО · Тяжёлый пулемёт — тяжёлая огневая точка — крупный калибр против брони и укреплений · Оружие: LWMMG · Альтернативы: оптика"
+leaderOnly = false
+maxPerTeam = 2
+maxPerSquad = 1
+minSquadPlayers = 2
+slotSkins = { 41 = ["__ALT__PRIMARY"] }
+
+[[items]]
+slot = 0
+resupply = false
+saveNbt = true
+item = { id = "tacz:modern_kinetic_gun", Count = 1, tag = { HasBulletInBarrel = 1, GunId = "rfp:lwmmg", GunFireMode = "AUTO", GunCurrentAmmoCount = 75, AttachmentMUZZLE = { id = "tacz:attachment", Count = 1, tag = { AttachmentId = "tacz:muzzle_compensator_trident" } } } }
+
+[[items]]
+slot = 1
+resupply = false
+saveNbt = true
+item = { id = "tacz:modern_kinetic_gun", Count = 1, tag = { HasBulletInBarrel = 1, GunId = "tacz:p320", GunFireMode = "SEMI", GunCurrentAmmoCount = 12 } }
+
+[[items]]
+slot = 2
+resupply = true
+saveNbt = false
+item = { id = "lrtactical:throwable", Count = 2, tag = { ThrowableId = "lrtactical:m67" } }
+
+[[items]]
+slot = 3
+resupply = true
+saveNbt = false
+item = { id = "superbwarfare:m18_smoke_grenade", Count = 2, tag = { Color = 11546150 } }
+
+[[items]]
+slot = 4
+resupply = true
+saveNbt = false
+item = { id = "pwp_medicine:bandage", Count = 2 }
+
+[[items]]
+slot = 7
+resupply = false
+saveNbt = false
+item = { id = "pwpwarfare:entrenching_tool", Count = 1 }
+
+[[items]]
+slot = 8
+resupply = false
+saveNbt = false
+item = { id = "lrtactical:melee", Count = 1, tag = { MeleeWeaponId = "cs2_wt:m9" } }
+
+[[items]]
+slot = 9
+resupply = false
+saveNbt = false
+item = { id = "warbornrenewed:binocular", Count = 1 }
+
+[[items]]
+slot = 10
+resupply = true
+saveNbt = false
+item = { id = "tacz:ammo", Count = 60, tag = { AmmoId = "rfp:nm338" } }
+
+[[items]]
+slot = 11
+resupply = true
+saveNbt = false
+item = { id = "tacz:ammo", Count = 60, tag = { AmmoId = "rfp:nm338" } }
+
+[[items]]
+slot = 12
+resupply = true
+saveNbt = false
+item = { id = "tacz:ammo", Count = 60, tag = { AmmoId = "rfp:nm338" } }
+
+[[items]]
+slot = 13
+resupply = true
+saveNbt = false
+item = { id = "tacz:ammo", Count = 60, tag = { AmmoId = "rfp:nm338" } }
+
+[[items]]
+slot = 14
+resupply = true
+saveNbt = false
+item = { id = "tacz:ammo", Count = 60, tag = { AmmoId = "rfp:nm338" } }
+
+[[items]]
+slot = 15
+resupply = true
+saveNbt = false
+item = { id = "tacz:ammo", Count = 60, tag = { AmmoId = "rfp:nm338" } }
+
+[[items]]
+slot = 16
+resupply = true
+saveNbt = false
+item = { id = "tacz:ammo", Count = 60, tag = { AmmoId = "rfp:nm338" } }
+
+[[items]]
+slot = 17
+resupply = true
+saveNbt = false
+item = { id = "tacz:ammo", Count = 60, tag = { AmmoId = "rfp:nm338" } }
+
+[[items]]
+slot = 18
+resupply = true
+saveNbt = false
+item = { id = "tacz:ammo", Count = 60, tag = { AmmoId = "tacz:45acp" } }
+
+[[items]]
+slot = 36
+resupply = false
+saveNbt = false
+item = { id = "survival_instinct:military_boots", Count = 1, tag = { Damage = 0, HideFlags = 2 } }
+
+[[items]]
+slot = 37
+resupply = false
+saveNbt = false
+item = { id = "survival_instinct:military_leggings", Count = 1, tag = { Damage = 0, HideFlags = 2 } }
+
+[[items]]
+slot = 38
+resupply = false
+saveNbt = false
+item = { id = "warbornrenewed:nato-wood-chestplate", Count = 1, tag = { Damage = 0, HideFlags = 2 } }
+
+[[items]]
+slot = 39
+resupply = false
+saveNbt = false
+item = { id = "warbornrenewed:nato-wood-helmet", Count = 1, tag = { Damage = 0, HideFlags = 2 } }
+
+[[items]]
+slot = 41
+resupply = false
+saveNbt = true
+item = { id = "tacz:modern_kinetic_gun", Count = 1, tag = { HasBulletInBarrel = 1, GunId = "rfp:lwmmg", GunFireMode = "AUTO", GunCurrentAmmoCount = 75, display = { Name = "{\"text\":\"LWMMG (Optic)\"}" }, AttachmentSCOPE = { id = "tacz:attachment", Count = 1, tag = { AttachmentId = "tacz:scope_acog_ta31" } }, AttachmentMUZZLE = { id = "tacz:attachment", Count = 1, tag = { AttachmentId = "tacz:muzzle_compensator_trident" } } } }

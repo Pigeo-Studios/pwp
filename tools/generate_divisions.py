@@ -1,4 +1,6 @@
 # -*- coding: utf-8 -*-
+# content/ — источник китов/техники/дивизий (tools/pwp_content.py). Этот генератор — только для массовой
+# перегенерации: после него `py -3 tools/pwp_content.py export`, иначе doctor/check покажут расхождение.
 # Генератор стартовых дивизий (составов) фракций — этап 6 ROADMAP.
 # Пишет maps/vehicles/divisions.sql для таблицы faction_divisions (core-service создаёт её сам при старте).
 # Машины берутся из пулов tools/generate_vehicle_pools.py (vehicle_name = роль в нижнем регистре).
