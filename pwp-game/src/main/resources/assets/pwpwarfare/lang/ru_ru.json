@@ -329,6 +329,7 @@
     "gui.pwpwarfare.deploy.team.allies": "Союзники",
     "gui.pwpwarfare.deploy.team.enemies": "Противник",
     "gui.pwpwarfare.deploy.team.no_players": "Нет игроков",
+    "gui.pwpwarfare.deploy.squads.mine": "Отряд: %s (%s)",
     "gui.pwpwarfare.deploy.squads.empty": "Отрядов пока нет",
     "gui.pwpwarfare.deploy.squads.empty_hint": "Создайте отряд ниже или дождитесь командира.",
     "gui.pwpwarfare.deploy.map.no_world": "Карта доступна в матче",

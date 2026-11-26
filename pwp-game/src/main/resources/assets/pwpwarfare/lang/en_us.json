@@ -329,6 +329,7 @@
     "gui.pwpwarfare.deploy.team.allies": "Allies",
     "gui.pwpwarfare.deploy.team.enemies": "Enemies",
     "gui.pwpwarfare.deploy.team.no_players": "No players",
+    "gui.pwpwarfare.deploy.squads.mine": "Squad: %s (%s)",
     "gui.pwpwarfare.deploy.squads.empty": "No squads yet",
     "gui.pwpwarfare.deploy.squads.empty_hint": "Create a squad below or wait for a leader.",
     "gui.pwpwarfare.deploy.map.no_world": "Map is available in a match",

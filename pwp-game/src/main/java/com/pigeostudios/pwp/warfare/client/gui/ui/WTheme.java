@@ -105,6 +105,16 @@ public final class WTheme {
 
     public static final int DEPLOY_CTA_MIN_W = 130;
     public static final int DEPLOY_CTA_MAX_W = 240;
+    /** Ширина контента деплоя, с которой есть колонка отрядов с чатом (иначе — две колонки). */
+    public static final int DEPLOY_WIDE_MIN_W = 560;
+    /** Ширина ячейки шага внизу деплоя, меньше которой показывается только текущий шаг. */
+    public static final int DEPLOY_STEP_CELL_MIN_W = 110;
+    /** Высота центральной колонки, с которой под картой есть список точек спавна. */
+    public static final int DEPLOY_SPAWNS_MIN_CENTER_H = 170;
+    /** Высота правой колонки, с которой под ролями есть панель снаряжения. */
+    public static final int DEPLOY_LOADOUT_MIN_RIGHT_H = 180;
+    /** Ширина низа правой колонки, с которой рядом со снаряжением есть кукла. */
+    public static final int DEPLOY_PORTRAIT_MIN_W = 150;
     /** Точки спавна на карте деплоя: радиус кольца, выбранной, зона клика (px). */
     public static final int DEPLOY_SPAWN_RING_R = 8;
 

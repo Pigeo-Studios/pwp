@@ -11,7 +11,6 @@ import com.pwp.coreclient.gui.theme.PWPTheme.Spacing;
 import com.pwp.coreclient.ui.UIDraw;
 import com.pwp.coreclient.ui.UIIcon;
 import com.pwp.coreclient.ui.UITooltip;
-import com.pwp.coreclient.ui.layout.Grid;
 import com.pwp.coreclient.ui.layout.Rect;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -27,8 +26,8 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 
 /**
- * Сетка ролей деплоя: секции по категориям (иконка и цвет категории), ячейки с иконкой кита,
- * занятостью «N/M» и замком недоступного кита. Лимиты/доступность — как пришли с сервера
+ * Список ролей деплоя (как в Squad): секции по категориям (иконка и цвет категории), строка роли — иконка
+ * кита, название, занятость «N/M» справа и, у недоступной, причина второй строкой (замок). Лимиты/доступность — как пришли с сервера
  * ({@link DeployData.KitRecord#available()} / {@code reason()}), сама сетка ничего не считает.
  * Причина недоступности и описание роли — в тултипе.
  *
@@ -62,28 +61,32 @@ public class RoleGrid {
         return cats;
     }
 
+    /** Высота строки роли: одна строка текста или две (причина недоступности / «нужна лидеру»). */
+    private static int rowH(Font font, DeployData.KitRecord k) {
+        boolean two = (!k.available() && !k.reason().isEmpty()) || DeployData.isLeaderRole(k.name());
+        int text = two ? 2 * font.lineHeight + 1 : font.lineHeight;
+        return Math.max(Spacing.ICON_SIZE, text) + 2 * Spacing.XXS + 1;
+    }
+
     private Layout layout(Rect area, Font font) {
         int gap = Spacing.XXS;
-        int cols =
-                Grid.columnsFor(area.w() - WTheme.SCROLLBAR_W - gap, WTheme.ROLE_CELL_MIN, gap, WTheme.ROLE_COLS_MAX);
-        int cellW = (area.w() - WTheme.SCROLLBAR_W - gap - (cols - 1) * gap) / Math.max(1, cols);
-        int cell = Math.max(WTheme.ROLE_CELL_MIN, Math.min(WTheme.ROLE_CELL_MAX, cellW));
+        int w = area.w() - WTheme.SCROLLBAR_W - gap;
         int titleH = font.lineHeight + Spacing.XXS;
         List<Section> sections = new ArrayList<>();
         List<Cell> cells = new ArrayList<>();
         int y = area.y() - scroll.offset();
         int top = y;
         for (var e : categories().entrySet()) {
-            sections.add(new Section(e.getKey(), Rect.of(area.x(), y, area.w() - WTheme.SCROLLBAR_W - gap, titleH)));
+            sections.add(new Section(e.getKey(), Rect.of(area.x(), y, w, titleH)));
             y += titleH + Spacing.XXS;
-            List<DeployData.KitRecord> list = e.getValue();
-            Rect gridArea =
-                    Rect.of(area.x(), y, cols * cell + (cols - 1) * gap, Grid.height(list.size(), cols, cell, gap));
-            Rect[] rects = Grid.cells(gridArea, list.size(), cols, cell, gap);
-            for (int i = 0; i < rects.length; i++) cells.add(new Cell(list.get(i), rects[i]));
-            y += gridArea.h() + Spacing.SM;
+            for (DeployData.KitRecord k : e.getValue()) {
+                int h = rowH(font, k);
+                cells.add(new Cell(k, Rect.of(area.x(), y, w, h)));
+                y += h + gap;
+            }
+            y += Spacing.XS;
         }
-        return new Layout(sections, cells, Math.max(0, y - top - Spacing.SM));
+        return new Layout(sections, cells, Math.max(0, y - top - Spacing.XS));
     }
 
     public void render(GuiGraphics g, Rect area, int mx, int my, String selectedKit, float o) {
@@ -178,70 +181,63 @@ public class RoleGrid {
 
         UIIcon ci = UIIcon.forRoleCategory(kit.category());
         int catColor = ci != null ? ci.roleColor() : Colors.ACCENT;
-        // цветная засечка категории в правом верхнем углу
-        UIDraw.rect(
-                g, Rect.of(r.right() - Spacing.XS - 1, r.y() + 1, Spacing.XS, Spacing.XXS), UIDraw.fade(catColor, o));
+        // цветная полоса категории слева
+        UIDraw.rect(g, Rect.of(r.x(), r.y() + 1, Spacing.XXS, r.h() - 2), UIDraw.fade(catColor, o));
 
-        boolean showCount = kit.maxInTeam() > 0 && r.h() >= WTheme.ROLE_CELL_MIN + Spacing.XS;
-        int countH = showCount ? font.lineHeight : 0;
-        int is = Math.max(Spacing.ICON_SIZE, Math.min(r.w(), r.h() - countH) - 2 * Spacing.XS);
-        is = is >= Spacing.ICON_SIZE_LG
-                ? Spacing.ICON_SIZE_LG
-                : (is >= Spacing.ICON_SIZE_MED ? Spacing.ICON_SIZE_MED : Spacing.ICON_SIZE);
-        int ix = r.centerX() - is / 2;
-        int iy = r.y() + Math.max(Spacing.XXS, (r.h() - countH - is) / 2);
-        int tint = avail ? Colors.lerp(PWPTheme.Text.BODY, PWPTheme.Colors.TEXT_ACCENT, s) : Colors.TEXT_DIM;
+        int is = Spacing.ICON_SIZE;
+        int ix = r.x() + Spacing.XXS + Spacing.XS;
+        int iy = r.y() + (r.h() - is) / 2;
         ResourceLocation tex = kitIcon(kit.name());
-        if (tex != null) {
-            int size = is;
-            UIDraw.blitTinted(
-                    g,
-                    UIDraw.fade(avail ? 0xFFFFFFFF : Colors.TEXT_SECONDARY, o),
-                    () -> g.blit(tex, ix, iy, 0, 0, size, size, size, size));
-        } else if (ci != null) {
-            UIDraw.icon(g, ci, ix, iy, is, UIDraw.fade(avail ? catColor : Colors.TEXT_DIM, o));
-        } else {
-            String dn = DeployData.getDisplayName(kit.name());
-            UIDraw.centered(
-                    g,
-                    font,
-                    Component.literal(dn.isEmpty() ? "?" : dn.substring(0, 1)),
-                    r.centerX(),
-                    iy + is / 2,
-                    UIDraw.fade(tint, o));
-        }
         if (!avail) {
-            UIDraw.rect(g, r.inset(1), UIDraw.fade(WTheme.DISABLED_VEIL, o));
-            WDraw.icon(
-                    g,
-                    WarfareIcon.LOCK,
-                    r.x() + Spacing.XXS,
-                    r.y() + Spacing.XXS,
-                    WTheme.ICON_SMALL,
-                    UIDraw.fade(WTheme.STATUS_BAD, o));
+            WDraw.icon(g, WarfareIcon.LOCK, ix, iy, is, UIDraw.fade(WTheme.STATUS_BAD, o));
+        } else if (tex != null) {
+            UIDraw.blitTinted(g, UIDraw.fade(0xFFFFFFFF, o), () -> g.blit(tex, ix, iy, 0, 0, is, is, is, is));
+        } else if (ci != null) {
+            UIDraw.icon(g, ci, ix, iy, is, UIDraw.fade(catColor, o));
         }
-        if (avail && DeployData.isLeaderRole(kit.name())) {
-            // «нужна лидеру»: короткая метка в левом верхнем углу (там же замок у недоступных)
-            UIDraw.text(
-                    g,
-                    font,
-                    Component.translatable("gui.pwpwarfare.deploy.roles.leader_tag"),
-                    r.x() + Spacing.XXS + 1,
-                    r.y() + Spacing.XXS + 1,
-                    UIDraw.fade(Colors.TEXT_ACCENT, o),
-                    true);
-        }
-        if (showCount) {
+
+        // справа — занятость «N/M» (красным, если мест нет)
+        int right = r.right() - Spacing.XS;
+        if (kit.maxInTeam() > 0) {
             boolean full = kit.inTeamCount() >= kit.maxInTeam();
-            Component cnt = Component.literal(kit.inTeamCount() + "/" + kit.maxInTeam());
+            String cnt = kit.inTeamCount() + "/" + kit.maxInTeam();
             int cw = font.width(cnt);
             UIDraw.text(
                     g,
                     font,
-                    cnt,
-                    r.centerX() - cw / 2,
-                    r.bottom() - font.lineHeight - 1,
+                    Component.literal(cnt),
+                    right - cw,
+                    r.y() + Spacing.XXS + 1,
                     UIDraw.fade(full ? WTheme.STATUS_BAD : PWPTheme.Text.MUTED, o),
+                    false);
+            right -= cw + Spacing.XS;
+        }
+        int tx = ix + is + Spacing.XS;
+        int tw = Math.max(0, right - tx);
+        int tint = avail ? Colors.lerp(PWPTheme.Text.BODY, PWPTheme.Colors.TEXT_ACCENT, s) : Colors.TEXT_DIM;
+        String name =
+                com.pwp.coreclient.ui.layout.TextFit.ellipsize(DeployData.getDisplayName(kit.name()), tw, font::width);
+        UIDraw.text(g, font, Component.literal(name), tx, r.y() + Spacing.XXS + 1, UIDraw.fade(tint, o), false);
+
+        Component sub = null;
+        int subColor = PWPTheme.Text.MUTED;
+        if (!avail && !kit.reason().isEmpty()) {
+            sub = com.pigeostudios.pwp.warfare.network.KitReasonText.of(kit.reason());
+            subColor = WTheme.STATUS_BAD;
+        } else if (DeployData.isLeaderRole(kit.name())) {
+            sub = Component.translatable("gui.pwpwarfare.deploy.roles.leader_needed");
+            subColor = Colors.TEXT_ACCENT;
+        }
+        if (sub != null) {
+            int sw = Math.max(0, r.right() - Spacing.XS - tx);
+            String line = com.pwp.coreclient.ui.layout.TextFit.ellipsize(sub.getString(), sw, font::width);
+            UIDraw.text(
+                    g,
+                    font,
+                    Component.literal(line),
+                    tx,
+                    r.y() + Spacing.XXS + 2 + font.lineHeight,
+                    UIDraw.fade(subColor, o),
                     false);
         }
     }

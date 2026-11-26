@@ -342,51 +342,80 @@ public class DeployScreen extends Screen {
 
         Rect content = Rect.of(
                 margin, top.bottom() + WTheme.GAP, width - 2 * margin, bottom.y() - top.bottom() - 2 * WTheme.GAP);
-        // колонки «как в Squad»: отряды | карта + точки | роли + снаряжение
-        Rect[] cols = Flow.row(
-                content,
-                WTheme.GAP,
-                Flow.Justify.START,
-                Flow.flex(Math.round(WTheme.DEPLOY_SQ_SQUADS_WEIGHT)),
-                Flow.flex(Math.round(WTheme.DEPLOY_SQ_MAP_WEIGHT)),
-                Flow.flex(Math.round(WTheme.DEPLOY_SQ_RIGHT_WEIGHT)));
         int headerH = WDraw.headerHeight(height);
-
-        // отряды: [кнопка «стать командиром»] список … [создать отряд] [чат]
-        Rect squads = cols[0];
-        Rect sqIn = squads.inset(Spacing.XS, headerH + Spacing.XS, Spacing.XS, Spacing.XS);
-        int chatH = Math.max(WTheme.DEPLOY_CHAT_MIN_H, Math.round(sqIn.h() * WTheme.DEPLOY_CHAT_FRACTION));
         boolean noSquad = mySquadId < 0;
-        int createH = noSquad ? WTheme.FIELD_H + Spacing.XS : 0;
-        Rect[] sq = Flow.column(sqIn, Spacing.XS, Flow.Justify.START, Flow.flex(1), createH, chatH);
-        Rect squadList = sq[0];
-        Rect applyCmd = Rect.of(
-                squadList.x(),
-                squadList.y() + Spacing.XXS,
-                Math.min(squadList.w(), Spacing.BUTTON_WIDTH),
-                WTheme.SMALL_BUTTON_H + Spacing.XXS);
-        Rect createRow = sq[1].withHeight(Math.min(sq[1].h(), WTheme.FIELD_H));
-        Rect chat = sq[2];
+        Rect zero = Rect.of(content.x(), content.y(), 0, 0);
+        Rect squads, squadList, applyCmd, createRow, chat, center, right;
+        if (content.w() >= WTheme.DEPLOY_WIDE_MIN_W) {
+            // широкий экран — колонки «как в Squad»: отряды (+чат) | карта + точки | роли + снаряжение
+            Rect[] cols = Flow.row(
+                    content,
+                    WTheme.GAP,
+                    Flow.Justify.START,
+                    Flow.flex(Math.round(WTheme.DEPLOY_SQ_SQUADS_WEIGHT)),
+                    Flow.flex(Math.round(WTheme.DEPLOY_SQ_MAP_WEIGHT)),
+                    Flow.flex(Math.round(WTheme.DEPLOY_SQ_RIGHT_WEIGHT)));
+            squads = cols[0];
+            Rect sqIn = squads.inset(Spacing.XS, headerH + Spacing.XS, Spacing.XS, Spacing.XS);
+            int chatH = Math.max(WTheme.DEPLOY_CHAT_MIN_H, Math.round(sqIn.h() * WTheme.DEPLOY_CHAT_FRACTION));
+            int createH = noSquad ? WTheme.FIELD_H + Spacing.XS : 0;
+            Rect[] sq = Flow.column(sqIn, Spacing.XS, Flow.Justify.START, Flow.flex(1), createH, chatH);
+            squadList = sq[0];
+            applyCmd = Rect.of(
+                    squadList.x(),
+                    squadList.y() + Spacing.XXS,
+                    Math.min(squadList.w(), Spacing.BUTTON_WIDTH),
+                    WTheme.SMALL_BUTTON_H + Spacing.XXS);
+            createRow = sq[1].withHeight(Math.min(sq[1].h(), WTheme.FIELD_H));
+            chat = sq[2];
+            center = cols[1];
+            right = cols[2];
+        } else {
+            // узкий экран (1280x720 при GUI 3): карта слева, справа строка отряда и список ролей;
+            // список отрядов и чат — на широком экране (чат — T, состав — вкладка «Команды»)
+            Rect[] cols = Flow.row(content, WTheme.GAP, Flow.Justify.START, Flow.flex(3), Flow.flex(2));
+            center = cols[0];
+            Rect[] rr = Flow.column(cols[1], WTheme.GAP, Flow.Justify.START, WTheme.FIELD_H, Flow.flex(1));
+            squads = zero;
+            squadList = zero;
+            applyCmd = zero;
+            chat = zero;
+            createRow = rr[0];
+            right = rr[1];
+        }
 
-        // центр: карта (главный элемент) и под ней список точек спавна
-        Rect center = cols[1];
-        int spawnsH = Math.round(center.h() * WTheme.DEPLOY_SQ_SPAWNS_FRACTION);
-        Rect[] cc = Flow.column(center, WTheme.GAP, Flow.Justify.START, Flow.flex(1), spawnsH);
+        // карта (главный элемент) и под ней список точек спавна (если по высоте есть место)
+        int spawnsH = center.h() >= WTheme.DEPLOY_SPAWNS_MIN_CENTER_H
+                ? Math.round(center.h() * WTheme.DEPLOY_SQ_SPAWNS_FRACTION)
+                : 0;
+        Rect[] cc = Flow.column(center, spawnsH > 0 ? WTheme.GAP : 0, Flow.Justify.START, Flow.flex(1), spawnsH);
         Rect mapPanel = cc[0];
         Rect map = mapPanel.inset(Spacing.XS, headerH + Spacing.XS, Spacing.XS, Spacing.XS);
 
-        // справа: роли сверху, снизу снаряжение (альтернативы) + кукла
-        Rect right = cols[2];
-        int rolesH = Math.round(right.h() * WTheme.DEPLOY_SQ_ROLES_FRACTION);
-        Rect[] rc = Flow.column(right, WTheme.GAP, Flow.Justify.START, rolesH, Flow.flex(1));
-        Rect[] lp = Flow.row(rc[1], WTheme.GAP, Flow.Justify.START, Flow.flex(24), Flow.flex(16));
+        // справа: роли сверху, снизу снаряжение (+ кукла, если широко); низкий экран — только роли
+        Rect roles = right;
+        Rect loadoutR = zero;
+        Rect portraitR = zero;
+        if (right.h() >= WTheme.DEPLOY_LOADOUT_MIN_RIGHT_H) {
+            int rolesH = Math.round(right.h() * WTheme.DEPLOY_SQ_ROLES_FRACTION);
+            Rect[] rc = Flow.column(right, WTheme.GAP, Flow.Justify.START, rolesH, Flow.flex(1));
+            roles = rc[0];
+            if (rc[1].w() >= WTheme.DEPLOY_PORTRAIT_MIN_W) {
+                Rect[] lp = Flow.row(rc[1], WTheme.GAP, Flow.Justify.START, Flow.flex(24), Flow.flex(16));
+                loadoutR = lp[0];
+                portraitR = lp[1];
+            } else {
+                loadoutR = rc[1];
+            }
+        }
 
         // низ: шаги «точка → роль → снаряжение» + подсказка, крупная кнопка деплоя справа
-        int bw = Fit.fraction(
-                width,
-                WTheme.DEPLOY_CTA_FRACTION,
-                WTheme.DEPLOY_CTA_MIN_W,
-                Math.min(WTheme.DEPLOY_CTA_MAX_W, width / 2));
+        int bw = Math.min(
+                Math.max(
+                        Fit.fraction(
+                                width, WTheme.DEPLOY_CTA_FRACTION, WTheme.DEPLOY_CTA_MIN_W, WTheme.DEPLOY_CTA_MAX_W),
+                        selectSpawnBtn != null ? selectSpawnBtn.preferredWidth() : 0),
+                width * 2 / 5);
         Rect btnArea = bottom.inset(margin, Spacing.XS, margin, Spacing.XS);
         Rect deployButton = btnArea.rightStrip(bw);
         Rect timerBar = Rect.of(deployButton.x(), deployButton.bottom() - WTheme.BAR_H, deployButton.w(), WTheme.BAR_H);
@@ -403,11 +432,11 @@ public class DeployScreen extends Screen {
                 applyCmd,
                 createRow,
                 chat,
-                rc[0],
+                roles,
                 cc[1],
                 right,
-                lp[0],
-                lp[1],
+                loadoutR,
+                portraitR,
                 mapPanel,
                 map,
                 steps,
@@ -544,16 +573,18 @@ public class DeployScreen extends Screen {
                     null,
                     o);
             roles.render(g, rc, mx, my, selectedKit, o);
-            Rect sc = WDraw.panel(
-                    g,
-                    font,
-                    l.spawns(),
-                    headerH,
-                    WarfareIcon.SPAWN_MAIN,
-                    Component.translatable("gui.pwpwarfare.deploy.spawn.title"),
-                    Component.literal(String.valueOf(DeployData.spawns.size())),
-                    o);
-            spawns.render(g, sc, mx, my, selectedSpawn, o);
+            Rect sc = l.spawns().h() <= 0
+                    ? null
+                    : WDraw.panel(
+                            g,
+                            font,
+                            l.spawns(),
+                            headerH,
+                            WarfareIcon.SPAWN_MAIN,
+                            Component.translatable("gui.pwpwarfare.deploy.spawn.title"),
+                            Component.literal(String.valueOf(DeployData.spawns.size())),
+                            o);
+            if (sc != null) spawns.render(g, sc, mx, my, selectedSpawn, o);
             renderRight(g, l, mx, my, pt, o);
             renderBottom(g, l, mx, my, o);
         }
@@ -690,6 +721,10 @@ public class DeployScreen extends Screen {
     }
 
     private void renderSquadColumn(GuiGraphics g, Layout l, int mx, int my, float o) {
+        if (l.squads().w() <= 0) {
+            renderSquadCompact(g, l, mx, my, o);
+            return;
+        }
         WDraw.panel(
                 g,
                 font,
@@ -796,6 +831,58 @@ public class DeployScreen extends Screen {
         chatInput.setVisible(true);
     }
 
+    /** Узкий экран: одна строка — «Отряд: имя (N)» или поле + «Создать» + «Вступить». */
+    private void renderSquadCompact(GuiGraphics g, Layout l, int mx, int my, float o) {
+        chatInput.setVisible(false);
+        applyCmdBtn.setVisible(false);
+        Rect row = l.createRow();
+        if (mySquadId >= 0) {
+            squadInput.setVisible(false);
+            createSquadBtn.setVisible(false);
+            quickJoinBtn.setVisible(false);
+            String name = "?";
+            int members = 0;
+            for (var sq : DeployData.squads) {
+                if (sq.id() == mySquadId) {
+                    name = sq.name();
+                    members = sq.members().size();
+                }
+            }
+            WDraw.well(g, row, o);
+            int is = WTheme.ICON_SMALL;
+            WDraw.icon(
+                    g,
+                    WarfareIcon.SQUAD,
+                    row.x() + Spacing.XS,
+                    row.centerY() - is / 2,
+                    is,
+                    UIDraw.fade(PWPTheme.Text.ACCENT, o));
+            Component t = Component.translatable("gui.pwpwarfare.deploy.squads.mine", name, members);
+            WDraw.text(
+                    g,
+                    font,
+                    t,
+                    row.inset(is + 2 * Spacing.XS, 0, Spacing.XS, 0),
+                    Align.START,
+                    PWPTheme.Text.BODY,
+                    false,
+                    o);
+            return;
+        }
+        int bw = Math.min(createSquadBtn.preferredWidth(), row.w() / 3);
+        int qw = Math.min(quickJoinBtn.preferredWidth(), row.w() / 3);
+        Rect[] parts = Flow.row(row, Spacing.XS, Flow.Justify.START, Flow.flex(1), bw, qw);
+        WDraw.field(g, parts[0], squadInput.isFocused(), o);
+        placeField(squadInput, parts[0]);
+        squadInput.setVisible(true);
+        createSquadBtn.setVisible(true);
+        createSquadBtn.setBounds(parts[1]);
+        createSquadBtn.render(g, mx, my, 0F);
+        quickJoinBtn.setVisible(true);
+        quickJoinBtn.setBounds(parts[2]);
+        quickJoinBtn.render(g, mx, my, 0F);
+    }
+
     private static boolean applyCmdVisible() {
         return Minecraft.getInstance().player != null && SquadUIHelper.isApplyCmdVisible();
     }
@@ -851,6 +938,14 @@ public class DeployScreen extends Screen {
     private void renderRight(GuiGraphics g, Layout l, int mx, int my, float pt, float o) {
         int headerH = WDraw.headerHeight(height);
         Component controls = Component.translatable("gui.pwpwarfare.deploy.map.controls");
+        // подсказка управления в шапке — только если влезает рядом с заголовком (иначе наезжала на него)
+        if (font.width(Component.translatable("gui.pwpwarfare.deploy.map.title"))
+                        + font.width(controls)
+                        + WTheme.ICON_ROW
+                        + 4 * Spacing.SM
+                > l.mapPanel().w()) {
+            controls = null;
+        }
         if (Minecraft.getInstance().player == null || Minecraft.getInstance().level == null) {
             Rect c = WDraw.panel(
                     g,
@@ -894,7 +989,8 @@ public class DeployScreen extends Screen {
                         o);
             }
         }
-        // справа внизу: снаряжение (альтернативы) + кукла в выбранном ките
+        // справа внизу: снаряжение (альтернативы) + кукла в выбранном ките (если есть место)
+        if (l.loadout().h() <= 0) return;
         Rect lc = WDraw.panel(
                 g,
                 font,
@@ -905,6 +1001,7 @@ public class DeployScreen extends Screen {
                 null,
                 o);
         loadout.render(g, lc, mx, my, selectedKit, o);
+        if (l.portrait().w() <= 0) return;
         UIDraw.glass(g, l.portrait(), o, false);
         Rect pa = l.portrait().inset(Spacing.XS);
         portrait.render(g, pa, mx, my, getSelectedWeapon(), getSelectedArmor(), o);
@@ -1090,8 +1187,33 @@ public class DeployScreen extends Screen {
             lines = Flow.column(area, Spacing.XXS, Flow.Justify.CENTER, lh + Spacing.XXS, lh);
         }
         final Component[] shownValues = values;
-        Rect[] cells = Flow.row(lines[0], Spacing.SM, Flow.Justify.START, Flow.flex(1), Flow.flex(1), Flow.flex(1));
         int dot = WTheme.DEPLOY_STEP_DOT;
+        if (lines[0].w() < 3 * WTheme.DEPLOY_STEP_CELL_MIN_W) {
+            // узко: три точки-номера и текст только текущего (первого невыполненного) шага
+            int cur = 0;
+            while (cur < done.length - 1 && done[cur]) cur++;
+            int x = lines[0].x();
+            for (int i = 0; i < done.length; i++) {
+                boolean prevOk = i == 0 || done[i - 1];
+                int col =
+                        done[i] ? WTheme.DEPLOY_STEP_DONE : prevOk ? WTheme.DEPLOY_STEP_TODO : WTheme.DEPLOY_STEP_IDLE;
+                Rect d = Rect.of(x, lines[0].centerY() - dot / 2, dot, dot);
+                UIDraw.rect(g, d, UIDraw.fade(Colors.multiplyAlpha(col, 0.25F), o));
+                UIDraw.outline(g, d, UIDraw.fade(col, o));
+                WDraw.text(g, font, Component.literal(String.valueOf(i + 1)), d.outset(1), Align.CENTER, col, false, o);
+                x = d.right() + Spacing.XXS;
+            }
+            int valueColor = done[cur] ? PWPTheme.Text.HEADING : WTheme.DEPLOY_STEP_TODO;
+            Component t = Component.translatable(stepKeys[cur])
+                    .append(Component.literal(": ").withStyle(st -> st.withColor(PWPTheme.Text.MUTED)))
+                    .append(shownValues[cur].copy().withStyle(st -> st.withColor(valueColor)));
+            Rect tr =
+                    Rect.of(x + Spacing.XS, lines[0].y(), Math.max(0, lines[0].right() - x - Spacing.XS), lines[0].h());
+            WDraw.text(g, font, t, tr, Align.START, valueColor, false, o);
+        }
+        Rect[] cells = lines[0].w() < 3 * WTheme.DEPLOY_STEP_CELL_MIN_W
+                ? new Rect[0]
+                : Flow.row(lines[0], Spacing.SM, Flow.Justify.START, Flow.flex(1), Flow.flex(1), Flow.flex(1));
         for (int i = 0; i < cells.length; i++) {
             Rect c = cells[i];
             boolean prevOk = i == 0 || done[i - 1];

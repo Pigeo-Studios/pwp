@@ -329,6 +329,7 @@
     "gui.pwpwarfare.deploy.team.allies": "Союзники",
     "gui.pwpwarfare.deploy.team.enemies": "Супротивник",
     "gui.pwpwarfare.deploy.team.no_players": "Немає гравців",
+    "gui.pwpwarfare.deploy.squads.mine": "Загін: %s (%s)",
     "gui.pwpwarfare.deploy.squads.empty": "Загонів поки немає",
     "gui.pwpwarfare.deploy.squads.empty_hint": "Створіть загін нижче або дочекайтеся командира.",
     "gui.pwpwarfare.deploy.map.no_world": "Мапа доступна в матчі",

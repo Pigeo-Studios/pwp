@@ -135,7 +135,7 @@ public final class UIToast {
         long now = UIAnim.REAL_TIME.getAsLong();
         Font font = Minecraft.getInstance().font;
         int maxW = Math.min(Spacing.TOAST_MAX_W, screenW - 2 * Spacing.SM);
-        int y = Spacing.SM;
+        int y = Spacing.TOAST_TOP; // под шапкой экранов PWP (вкладки лобби, заголовок панели)
         Iterator<Entry> it = ENTRIES.iterator();
         while (it.hasNext()) {
             Entry e = it.next();
