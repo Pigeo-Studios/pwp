@@ -70,6 +70,12 @@ def check_lang():
             if f.stem in langs:
                 try:
                     langs[f.stem].update(read_json(f))
+                    # дубль ключа: молча побеждает последний — правка первого не видна в игре
+                    seen = []
+                    json.loads(f.read_text(encoding="utf-8-sig"), object_pairs_hook=lambda p: seen.extend(k for k, _ in p) or dict(p))
+                    dups = sorted({k for k in seen if seen.count(k) > 1})
+                    if dups:
+                        err("lang", f"{f.relative_to(ROOT)}: ключ задан дважды — {', '.join(dups[:5])}")
                 except ValueError as e:
                     err("lang", f"{f.relative_to(ROOT)}: битый JSON ({e})")
         used = {}
