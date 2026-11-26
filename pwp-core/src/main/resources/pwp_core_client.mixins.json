@@ -17,7 +17,8 @@
     "AbstractContainerScreenAccessor",
     "InventoryScreenMixin",
     "ContainerScreenBgMixin",
-    "AbstractContainerScreenMixin"
+    "AbstractContainerScreenMixin",
+    "ToastComponentMixin"
   ],
   "injectors": {
     "defaultRequire": 1
