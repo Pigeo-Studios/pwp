@@ -103,6 +103,7 @@ public class ClientEvents {
     public static void onClientLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
         MarkerClientCache.clear();
         ClientData.activeMarkers.clear();
+        ClientData.matchSynced = false;
         Minecraft mc = Minecraft.getInstance();
         String nick = mc.player != null ? mc.player.getScoreboardName() : "";
         LauncherStatusReporter.onDisconnect(nick);

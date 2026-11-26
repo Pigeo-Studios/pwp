@@ -264,6 +264,7 @@ public class ClientHooks {
     }
 
     public static void handleSyncGameData(PacketSyncGameData msg) {
+        ClientData.matchSynced = true;
         ClientData.BLUE_TICKETS = msg.blueTickets;
         ClientData.RED_TICKETS = msg.redTickets;
         ClientData.BLUE_PLAYER_COUNT = msg.bluePlayerCount;

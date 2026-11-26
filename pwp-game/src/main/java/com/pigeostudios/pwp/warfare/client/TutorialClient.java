@@ -48,7 +48,12 @@ public final class TutorialClient {
 
     /** Обучение идёт — обычные подсказки тех же шагов (команда/отряд/роль) молчат, чтобы не дублировать. */
     public static boolean active() {
-        return WarfareUiSettings.TUTORIAL.get() && tutorial != null && !tutorial.done();
+        // в лобби из шагов обучения ничего не сделать (нет команд/отрядов/китов) — только на матч-сервере
+        return WarfareUiSettings.TUTORIAL.get()
+                && tutorial != null
+                && !tutorial.done()
+                && ClientData.matchSynced
+                && !com.pwp.coreclient.lobby.LobbyHud.isOnLobby();
     }
 
     /** Обучение только что пройдено (для разовой поздравительной подсказки). */
@@ -67,7 +72,7 @@ public final class TutorialClient {
             tutorial = new Tutorial(loadStep(owner));
             justFinished = false;
         }
-        if (tutorial.done() || !WarfareUiSettings.TUTORIAL.get()) return;
+        if (!active()) return;
         Step before = tutorial.step();
         Step now = tutorial.update(snapshot(p));
         if (now != before) {

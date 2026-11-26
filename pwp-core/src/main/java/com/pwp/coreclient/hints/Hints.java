@@ -97,12 +97,13 @@ public final class Hints {
 
     private static void onRegisterOverlays(RegisterGuiOverlaysEvent e) {
         e.registerAboveAll("pwp_hints", (gui, g, pt, w, h) -> {
-            if (Minecraft.getInstance().screen == null && !Minecraft.getInstance().options.hideGui) render(g, w, h);
+            if (Minecraft.getInstance().screen == null && !Minecraft.getInstance().options.hideGui)
+                render(g, w, h, true);
         });
     }
 
     private static void onScreenRenderPost(ScreenEvent.Render.Post e) {
-        render(e.getGuiGraphics(), e.getScreen().width, e.getScreen().height);
+        render(e.getGuiGraphics(), e.getScreen().width, e.getScreen().height, false);
     }
 
     private static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut e) {
@@ -153,8 +154,15 @@ public final class Hints {
         }
     }
 
-    /** Плашка справа сверху: иконка «i», до двух строк, плавное появление/исчезание. */
-    private static synchronized void render(GuiGraphics g, int w, int h) {
+    /**
+     * Плашка справа сверху: иконка «i», текст с переносом по ширине, плавное появление/исчезание. В HUD
+     * ({@code inHud}) — блок правого стека {@link com.pwp.coreclient.ui.hud.HudZones} (ширина колонки, до
+     * {@link #HUD_LINES} строк; не влезло — не рисуется, но не накладывается); поверх экранов — как раньше.
+     */
+    /** Строк текста подсказки в HUD (поверх экранов — 2). */
+    private static final int HUD_LINES = 4;
+
+    private static synchronized void render(GuiGraphics g, int w, int h, boolean inHud) {
         if (shownId == null) return;
         long t = System.currentTimeMillis() - fadeStart;
         float a = Math.min(1F, t / (float) FADE_MS);
@@ -166,9 +174,14 @@ public final class Hints {
             }
         }
         Font font = Minecraft.getInstance().font;
-        int maxW = Math.min(Spacing.HINT_MAX_W, w / 3);
+        com.pwp.coreclient.ui.hud.HudZones z = inHud ? com.pwp.coreclient.ui.hud.Hud.zones() : null;
+        Rect col = z != null ? z.rightColumn() : null;
+        int maxW = col != null
+                ? Math.min(col.w(), Spacing.HINT_MAX_W + Spacing.HINT_MAX_W / 4)
+                : Math.min(Spacing.HINT_MAX_W, w / 3);
         int is = Spacing.ICON_SIZE;
-        List<FormattedCharSequence> lines = UIDraw.wrap(font, shownText, maxW - is - 3 * Spacing.SM, 2);
+        List<FormattedCharSequence> lines =
+                UIDraw.wrap(font, shownText, maxW - is - 3 * Spacing.SM, col != null ? HUD_LINES : 2);
         if (lines.isEmpty()) return;
         int textW = 0;
         for (FormattedCharSequence l : lines) textW = Math.max(textW, font.width(l));
@@ -176,7 +189,14 @@ public final class Hints {
         int boxH = Math.max(is, UIDraw.linesHeight(font, lines.size())) + 2 * Spacing.SM;
         // мягкий въезд справа на несколько пикселей
         int slide = Math.round((1F - a) * Spacing.MD);
-        Rect r = Rect.of(w - boxW - Spacing.MD + slide, Spacing.HINT_TOP, boxW, boxH);
+        Rect r;
+        if (col != null) {
+            int y = z.right().next(boxH);
+            if (y == com.pwp.coreclient.ui.hud.HudZones.Stack.NONE) return; // места нет — лучше скрыть, чем наложить
+            r = Rect.of(col.right() - boxW + slide, y, boxW, boxH);
+        } else {
+            r = Rect.of(w - boxW - Spacing.MD + slide, Spacing.HINT_TOP, boxW, boxH);
+        }
         UIDraw.glass(g, r, a, false);
         UIDraw.accentBar(g, r.x(), r.y(), r.h(), Spacing.ACCENT_BAR, UIDraw.fade(PWPTheme.Colors.ACCENT, a));
         UIDraw.icon(g, UIIcon.INFO, r.x() + Spacing.SM, r.y() + Spacing.SM, is, UIDraw.fade(PWPTheme.Text.ACCENT, a));

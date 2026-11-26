@@ -83,6 +83,9 @@ public class ClientData {
     public static boolean isMapOpen = false;
     public static float mapTransition = 0.0F;
     public static boolean isGameStarted = false;
+    /** С этого сервера пришёл синк матча (PacketSyncGameData); сбрасывается при выходе. */
+    public static boolean matchSynced = false;
+
     public static boolean isInsidePoint = false;
     public static String pointName = "";
     public static String pointOwner = "NEUTRAL";
