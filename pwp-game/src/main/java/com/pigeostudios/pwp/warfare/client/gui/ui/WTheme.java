@@ -21,7 +21,7 @@ public final class WTheme {
     // ------------------------------------------------------------ текстуры
     public static final ResourceLocation ICONS = new ResourceLocation("pwpwarfare", "textures/gui/ui/icons.png");
     public static final int ICONS_W = 128;
-    public static final int ICONS_H = 64;
+    public static final int ICONS_H = 80;
     public static final int ICON_CELL = 16;
 
     // ------------------------------------------------------------ общие размеры

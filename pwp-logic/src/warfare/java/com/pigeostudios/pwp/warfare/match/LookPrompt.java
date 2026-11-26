@@ -29,6 +29,8 @@ public final class LookPrompt {
     public enum Key {
         USE,
         HOLD_USE,
+        /** Удерживать атаку (ЛКМ) — лопата: разобрать/подкопать. */
+        HOLD_ATTACK,
         SHIFT_USE,
         VEHICLE_MENU,
         TACTICAL
@@ -94,21 +96,26 @@ public final class LookPrompt {
                     : Prompt.of("enter", Key.USE).alt("rearm", Key.SHIFT_USE).alt("vehicle_actions", Key.VEHICLE_MENU);
             case ENEMY_VEHICLE -> Prompt.info("enemy_vehicle").asWarn();
             case OWN_FOB -> (c.shovel()
-                            ? Prompt.of("dismantle", Key.HOLD_USE)
+                            ? Prompt.of("dismantle", Key.HOLD_ATTACK)
                             : c.emptyHand() ? Prompt.of("fob_supply", Key.USE) : Prompt.info("free_hand"))
                     .withMaterials();
-            case ENEMY_FOB -> (c.shovel() ? Prompt.of("dig_fob", Key.HOLD_USE) : Prompt.info("need_shovel_dig"))
+            case ENEMY_FOB -> (c.shovel() ? Prompt.of("dig_fob", Key.HOLD_ATTACK) : Prompt.info("need_shovel_dig"))
                     .asWarn();
             case OWN_BLUEPRINT -> c.shovel() ? Prompt.of("build", Key.HOLD_USE) : Prompt.info("need_shovel_build");
-            case OWN_STRUCTURE -> c.shovel() ? Prompt.of("dismantle", Key.HOLD_USE) : null;
-            case ENEMY_STRUCTURE -> c.shovel() ? Prompt.of("dig", Key.HOLD_USE).asWarn() : null;
+            case OWN_STRUCTURE -> c.shovel() ? Prompt.of("dismantle", Key.HOLD_ATTACK) : null;
+            case ENEMY_STRUCTURE -> c.shovel()
+                    ? Prompt.of("dig", Key.HOLD_ATTACK).asWarn()
+                    : null;
             case SUPPLY_CRATE -> Prompt.of("crate_supply", Key.USE).withMaterials();
             case AMMO_BAG -> Prompt.of("take_ammo", Key.USE).alt("pick_up", Key.SHIFT_USE);
             case MAIN_SUPPLY -> Prompt.info("main_supply");
             case DOWNED_ALLY -> c.medic()
                     ? (c.reviveItem() ? Prompt.of("revive", Key.HOLD_USE) : Prompt.info("take_medkit"))
                     : Prompt.info("downed").alt("call_medic", Key.TACTICAL);
-            case NONE -> null;
+                // лопата в руке, прицел не на постройке: что делают кнопки (как в Squad)
+            case NONE -> c.shovel()
+                    ? Prompt.of("shovel_idle", Key.HOLD_USE).alt("shovel_dismantle", Key.HOLD_ATTACK)
+                    : null;
         };
     }
 }

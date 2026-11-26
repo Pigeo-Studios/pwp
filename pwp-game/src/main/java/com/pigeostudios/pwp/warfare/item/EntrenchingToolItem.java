@@ -94,6 +94,18 @@ public class EntrenchingToolItem extends Item implements GeoItem {
         if (hit.getType() == Type.BLOCK) {
             BlockState state = level.getBlockState(((BlockHitResult) hit).getBlockPos());
             if (isWarfareConstruction(state)) {
+                BlockEntity tbe = level.getBlockEntity(((BlockHitResult) hit).getBlockPos());
+                String team = player.getTeam() != null ? player.getTeam().getName() : "NEUTRAL";
+                String st = getStructureTeam(tbe);
+                boolean enemy = !st.equals("NEUTRAL") && !st.equalsIgnoreCase(team) && !player.isCreative();
+                if (com.pigeostudios.pwp.warfare.build.ShovelRules.onUse(isConstructed(state), enemy)
+                        != com.pigeostudios.pwp.warfare.build.ShovelRules.Action.BUILD) {
+                    // ПКМ строит только свой каркас; разборка/подкоп — ЛКМ (ShovelService)
+                    if (!level.isClientSide && player instanceof net.minecraft.server.level.ServerPlayer sp) {
+                        com.pigeostudios.pwp.warfare.util.PlayerFeedback.info(sp, "gui.pwpwarfare.prompt.use_lmb");
+                    }
+                    return InteractionResultHolder.pass(itemstack);
+                }
                 if (!level.isClientSide) {
                     long id = this.getOrAssignID(itemstack, level);
                     this.triggerAnim(player, id, "ShovelController", "dig");
@@ -158,35 +170,8 @@ public class EntrenchingToolItem extends Item implements GeoItem {
                             this.addProgressToBE(be, player);
                         }
                     } else {
-                        int elapsed = this.getUseDuration(stack) - count;
-                        if (elapsed % 20 == 10) {
-                            level.playSound(
-                                    null,
-                                    player.getX(),
-                                    player.getY(),
-                                    player.getZ(),
-                                    (SoundEvent) ModSounds.SHOVEL_DIG.get(),
-                                    SoundSource.PLAYERS,
-                                    1.0F,
-                                    1.0F);
-                            ((ServerLevel) level)
-                                    .sendParticles(
-                                            new BlockParticleOption(ParticleTypes.BLOCK, state),
-                                            pos.getX() + 0.5,
-                                            pos.getY() + 1.1,
-                                            pos.getZ() + 0.5,
-                                            12,
-                                            0.2,
-                                            0.2,
-                                            0.2,
-                                            0.1);
-                        }
-
-                        if (player.isCreative()) {
-                            this.addCreativeDismantleProgressToBE(be);
-                        } else {
-                            this.addDismantleProgressToBE(be, isEnemy);
-                        }
+                        // готовая постройка: ПКМ больше не разбирает (ShovelRules.onUse) — это ЛКМ
+                        this.stopDigging(player, stack);
                     }
                 } else {
                     this.stopDigging(player, stack);
@@ -315,7 +300,8 @@ public class EntrenchingToolItem extends Item implements GeoItem {
         }
     }
 
-    private void addDismantleProgressToBE(BlockEntity be, boolean isEnemy) {
+    /** Шаг разборки/подкопа (ЛКМ лопатой — ShovelService, раз в тик удержания). */
+    public static void addDismantleProgressToBE(BlockEntity be, boolean isEnemy) {
         if (be instanceof WallBlockEntity b) {
             b.addDismantleProgress(isEnemy);
         } else if (be instanceof BarbedWireBlockEntity b) {
@@ -327,7 +313,7 @@ public class EntrenchingToolItem extends Item implements GeoItem {
         }
     }
 
-    private void addCreativeDismantleProgressToBE(BlockEntity be) {
+    public static void addCreativeDismantleProgressToBE(BlockEntity be) {
         if (be instanceof WallBlockEntity b) {
             b.addCreativeDismantleProgress();
         } else if (be instanceof BarbedWireBlockEntity b) {

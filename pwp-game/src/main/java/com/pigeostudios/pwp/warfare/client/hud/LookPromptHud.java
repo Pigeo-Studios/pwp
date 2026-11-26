@@ -1,5 +1,6 @@
 package com.pigeostudios.pwp.warfare.client.hud;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.pigeostudios.pwp.warfare.block.AmmoBagBlock;
 import com.pigeostudios.pwp.warfare.block.HubBlockEntity;
 import com.pigeostudios.pwp.warfare.block.MainSupplyBlock;
@@ -169,11 +170,28 @@ public final class LookPromptHud {
         return switch (k) {
             case USE -> use;
             case HOLD_USE -> Component.translatable("gui.pwpwarfare.prompt.key.hold", use);
+            case HOLD_ATTACK -> Component.translatable(
+                    "gui.pwpwarfare.prompt.key.hold", mc.options.keyAttack.getTranslatedKeyMessage());
             case SHIFT_USE -> Component.translatable(
                     "gui.pwpwarfare.prompt.key.combo", mc.options.keyShift.getTranslatedKeyMessage(), use);
             case VEHICLE_MENU -> ModKeyBindings.VEHICLE_MENU_KEY.getTranslatedKeyMessage();
             case TACTICAL -> ModKeyBindings.TACTICAL_KEY.getTranslatedKeyMessage();
         };
+    }
+
+    /** Иконка мыши для удержания ПКМ/ЛКМ, если действие назначено на кнопку мыши (иначе null). */
+    static WarfareIcon mouseIcon(Minecraft mc, LookPrompt.Key k) {
+        if (k == LookPrompt.Key.HOLD_USE
+                && mc.options.keyUse.getKey().getType() == InputConstants.Type.MOUSE
+                && mc.options.keyUse.getKey().getValue() == 1) {
+            return WarfareIcon.MOUSE_RIGHT;
+        }
+        if (k == LookPrompt.Key.HOLD_ATTACK
+                && mc.options.keyAttack.getKey().getType() == InputConstants.Type.MOUSE
+                && mc.options.keyAttack.getKey().getValue() == 0) {
+            return WarfareIcon.MOUSE_LEFT;
+        }
+        return null;
     }
 
     private static Component p(String suffix) {
@@ -212,13 +230,22 @@ public final class LookPromptHud {
             return;
         }
         int accent = prompt.warn() ? WTheme.HUD_DANGER : PWPTheme.Colors.ACCENT;
+        // кнопка мыши — иконкой (ПКМ/ЛКМ), справа только «держать»; клавиатура — подписью клавиши
+        WarfareIcon icon = mouseIcon(mc, prompt.key());
+        String keyText = prompt.key() == null
+                ? ""
+                : icon != null
+                        ? Component.translatable("gui.pwpwarfare.prompt.key.hold_icon")
+                                .getString()
+                        : key(mc, prompt.key()).getString();
+        if (icon == null) icon = prompt.warn() ? WarfareIcon.TARGET : WarfareIcon.MARKER;
         WHud.contextPlate(
                 e.getGuiGraphics(),
                 PWPTheme.Fonts.display(),
                 WHud.CTX_LOOK_AT,
-                prompt.warn() ? WarfareIcon.TARGET : WarfareIcon.MARKER,
+                icon,
                 title(mc, prompt, materials),
-                prompt.key() == null ? "" : key(mc, prompt.key()).getString(),
+                keyText,
                 accent,
                 -1F,
                 accent,

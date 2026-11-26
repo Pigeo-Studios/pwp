@@ -7,13 +7,14 @@
 силуэты 16x16, цвет задаётся при рисовании через shader color — WarfareIcon / WDraw.icon).
 Результат детерминирован.
 
-Выход: pwp-game/src/main/resources/assets/pwpwarfare/textures/gui/ui/icons.png  (128x64, 8x4)
+Выход: pwp-game/src/main/resources/assets/pwpwarfare/textures/gui/ui/icons.png  (128x80, 8x5)
 
 Раскладка (индекс = col + row*8) — ДОЛЖНА совпадать с client/gui/ui/WarfareIcon.java:
    0 SPAWN_MAIN  1 SPAWN_RALLY  2 SPAWN_FOB  3 LOCK     4 CLOCK   5 MAP     6 SQUAD   7 CHAT
    8 RULES       9 TEAM        10 TICKET    11 DEPLOY  12 PERSON  13 BACKPACK 14 COMPASS 15 TARGET
   16 WALL       17 WIRE        18 SHIELD    19 GUN     20 CRATE   21 RADIO  22 MARKER  23 PATH
   24 EDIT       25 PLUS        26 MINUS     27 STAR    28 GRID    29 LAYERS 30 TRASH   31 VEHICLE
+  32 MOUSE_LEFT 33 MOUSE_RIGHT 34 HAMMER    35 AMMO    36 SHOVEL  37 WRENCH 38 FLAG    39 EYE
 
 Запуск: py -3 tools/generate_warfare_ui_textures.py
 """
@@ -196,13 +197,57 @@ def vehicle():
                  circle(4.5, 12.5, 2.2), circle(12, 12.5, 2.2))
 
 
+def _mouse_body(r):
+    # капсула мыши: полукруги сверху/снизу + прямоугольник
+    return union(rect(8 - r, 6, 8 + r, 10.5), circle(8, 6, r), circle(8, 10.5, r))
+
+
+def mouse(left):
+    """Мышь: активная кнопка залита целиком, остальное — контур (подсказки ЛКМ/ПКМ у прицела)."""
+    outer, inner = _mouse_body(5.4), _mouse_body(4.0)
+    outline = minus(outer, inner)
+    divider = union(rect(7.3, 0, 8.7, 7.2), rect(2, 6.2, 14, 7.4))
+    side = rect(0, 0, 7.3, 6.2) if left else rect(8.7, 0, 16, 6.2)
+    button = minus(inner, minus(rect(0, 0, 16, 16), side))
+    return union(outline, divider, button)
+
+
+def hammer():  # очки стройки («молоточки»)
+    return union(rect(2, 2.5, 12, 6.5), rect(11, 3.5, 14, 5.5), rect(6, 6.5, 8.6, 15))
+
+
+def ammo():  # боеприпасы: три патрона с острыми пулями
+    parts = []
+    for x in (2.2, 6.6, 11.0):
+        parts += [rect(x, 7.5, x + 2.8, 14.5), poly((x, 7.5), (x + 1.4, 3), (x + 2.8, 7.5))]
+    return union(*parts)
+
+
+def shovel():
+    return union(rect(5.5, 1, 10.5, 2.6), rect(7.2, 2.6, 8.8, 9.5),
+                 poly((4.5, 9), (11.5, 9), (11.5, 12.5), (8, 15.5), (4.5, 12.5)))
+
+
+def wrench():
+    return union(line(3.5, 12.5, 10, 6, 2.4), minus(circle(11.5, 4.5, 3.4), circle(12.6, 3.4, 1.8)))
+
+
+def flag_icon():
+    return union(rect(3, 1.5, 4.6, 15), poly((4.6, 2), (13.5, 4.5), (4.6, 8.5)))
+
+
+def eye():
+    return union(minus(union(poly((1, 8), (8, 3.5), (15, 8), (8, 12.5))), circle(8, 8, 3)), circle(8, 8, 1.7))
+
+
 ICONS = [
     spawn_main(), spawn_rally(), spawn_fob(), lock(), clock(), map_icon(), squad(), chat(),
     rules(), team(), ticket(), deploy(), person(), backpack(), compass(), target(),
     wall(), wire(), shield(), gun(), crate(), radio(), marker(), path(),
     edit(), plus(), minus_icon(), star(), grid(), layers(), trash(), vehicle(),
+    mouse(True), mouse(False), hammer(), ammo(), shovel(), wrench(), flag_icon(), eye(),
 ]
-COLS, ROWS = 8, 4
+COLS, ROWS = 8, 5
 
 
 def atlas():

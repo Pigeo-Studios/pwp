@@ -19,7 +19,8 @@ class LookPromptTest {
         assertEquals("dismantle", LookPrompt.of(Target.OWN_FOB, SHOVEL).action());
         assertNull(LookPrompt.of(Target.OWN_FOB, new Context(false, false, false, false))
                 .key());
-        assertEquals(Key.HOLD_USE, LookPrompt.of(Target.ENEMY_FOB, SHOVEL).key());
+        assertEquals(Key.HOLD_ATTACK, LookPrompt.of(Target.ENEMY_FOB, SHOVEL).key());
+        assertEquals(Key.HOLD_ATTACK, LookPrompt.of(Target.OWN_FOB, SHOVEL).key());
         assertNull(LookPrompt.of(Target.ENEMY_FOB, EMPTY).key());
     }
 
@@ -30,6 +31,20 @@ class LookPromptTest {
                 "need_shovel_build", LookPrompt.of(Target.OWN_BLUEPRINT, EMPTY).action());
         assertNull(LookPrompt.of(Target.OWN_STRUCTURE, EMPTY));
         assertEquals("dig", LookPrompt.of(Target.ENEMY_STRUCTURE, SHOVEL).action());
+        // как в Squad: ПКМ — строить каркас, ЛКМ — разобрать свою / подкопать вражескую постройку
+        assertEquals(Key.HOLD_USE, LookPrompt.of(Target.OWN_BLUEPRINT, SHOVEL).key());
+        assertEquals(
+                Key.HOLD_ATTACK, LookPrompt.of(Target.OWN_STRUCTURE, SHOVEL).key());
+        assertEquals(
+                Key.HOLD_ATTACK, LookPrompt.of(Target.ENEMY_STRUCTURE, SHOVEL).key());
+    }
+
+    @Test
+    void shovelInHandShowsBothButtons() {
+        var idle = LookPrompt.of(Target.NONE, SHOVEL);
+        assertNotNull(idle);
+        assertEquals(Key.HOLD_USE, idle.key());
+        assertEquals(Key.HOLD_ATTACK, idle.altKey());
     }
 
     @Test
