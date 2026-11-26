@@ -151,8 +151,9 @@ powershell -ExecutionPolicy Bypass -File tools\pwp-local.ps1 -Build -Start
    - «Применить на этот матч» — чтобы попробовать сразу;
    - «Сохранить навсегда» (OWNER) — раскладка уходит в core-service и подгружается на каждом старте.
 5. Готово: карта появится в голосовании лобби. Техника выставится по дивизиям фракций. Дивизии — файлы
-   `content\factions\<фракция>\divisions\*.toml`; после правки `py -3 tools/pwp_content.py build`, затем импорт
-   `maps\vehicles\divisions.sql` в БД через `cmd /c "mysql ... < ..."`.
+   `content\factions\<фракция>\divisions\*.toml`; после правки `py -3 tools/pwp_content.py build`, затем в core:
+   `$env:PWP_CORE_KEY="<ключ>"; py -3 tools/pwp_content.py push` (план) и `push --apply` (отправить). Без core —
+   импорт `maps\vehicles\divisions.sql` через `cmd /c "mysql ... < ..."`. Правки из F6 забрать в репо — `pull`.
 
 ## Сборка и тесты
 

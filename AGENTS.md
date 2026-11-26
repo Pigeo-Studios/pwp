@@ -38,7 +38,8 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 - `gradlew :pwp-logic:test` — после каждого шага чистой логики.
 - reobf гарантирует сама сборка (`jar` → `reobfJar` → проверка SRG); готовые jar — `py -3 tools/check_reobf.py`.
 - Киты, пулы техники, дивизии — исходники в `content/factions/<ф>/` (TOML); `py -3 tools/pwp_content.py build` → `maps/`
-  (`check` — сверка байт, есть в doctor и CI). `maps/kits`, `maps/vehicles/*.sql` руками не править; старые генераторы
+  (`check` — сверка байт, есть в doctor и CI); в core — `push` (план, `--apply` отправляет), из core — `pull`; ключ — только
+  `PWP_CORE_KEY` из окружения. `maps/kits`, `maps/vehicles/*.sql` руками не править; старые генераторы
   `tools/generate_*.py` — только для массовой перегенерации, после них `pwp_content.py export`.
 - Контент без игры — `py -3 tools/pwp_doctor.py` (киты, оружие по ганпакам, пулы, дивизии, карты, lang); `--displays` — display стволов для скинов.
 - Деплой: `tools\pwp-server.ps1 -Build -Server <лобби>,<match_template>` (старые jar → `mods_backup_<дата>`). Полный локальный стенд — `tools\pwp-local.ps1 -Build -Start`, панель управления — `tools\pwp-control.cmd`.

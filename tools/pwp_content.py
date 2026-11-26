@@ -14,14 +14,29 @@ maps/vehicles/divisions.sql. Сборка детерминирована: тот
   py -3 tools/pwp_content.py export   — maps/ → content/ (разовый переезд или после старых генераторов)
   py -3 tools/pwp_content.py build    — content/ → maps/
   py -3 tools/pwp_content.py check    — собрать в память и сравнить с maps/ побайтно (код 1 при расхождении)
+  py -3 tools/pwp_content.py push [--apply] [--prune] [--faction F]
+                                      — content/ → core: без --apply только показывает разницу
+  py -3 tools/pwp_content.py pull [--prune] [--faction F]
+                                      — core → content/ (+ build): переписывает только изменённое
+
+push/pull: адрес core — PWP_CORE_URL (по умолчанию http://127.0.0.1:8080), API-ключ — переменная окружения
+PWP_CORE_KEY (в репо и в вывод ключ не попадает). Сравнение — по смыслу (MySQL JSON переставляет ключи):
+одинаковое не отправляется и не переписывается. Удаление лишнего (в core при push, в content/ при pull) — только
+с --prune. pull переписывает vehicles.toml фракции целиком, если в пуле что-то поменялось (комментарии в нём
+пропадут).
 
 Кит/дивизия без строки в faction.toml попадает в конец, по имени файла. Правило: правишь content/, потом build.
 """
 
 import json
+import os
 import re
 import sys
+import time
 import tomllib
+import urllib.error
+import urllib.parse
+import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -32,6 +47,8 @@ OUT_VEH_SQL = MAPS / "vehicles" / "import.sql"
 OUT_DIV_SQL = MAPS / "vehicles" / "divisions.sql"
 
 KIT_FIELDS = ("kitName", "category", "description", "leaderOnly", "maxPerTeam", "maxPerSquad", "minSquadPlayers")
+VEH_FIELDS = ("name", "display", "vehicle_id", "yaw", "respawn", "initial", "category", "inventory")
+DIV_FIELDS = ("name", "modes", "map_sizes", "vehicles")
 VEH_HEADER = [
     "SET NAMES utf8mb4;",
     "-- PWP: пулы техники фракций (Squad-стиль, одна машина на роль)",
@@ -74,6 +91,24 @@ class ContentError(Exception):
     pass
 
 
+def rel(p: Path) -> str:
+    return p.relative_to(ROOT).as_posix()
+
+
+# ------------------------------------------------------------------ модель
+# Модель контента — то, что лежит в content/, уже прочитанное:
+#   {"meta": {kit_factions, vehicle_factions, division_factions},
+#    "factions": {ф: {"kits": [(файл, кит)], "vehicles": [машина], "divisions": [(id, дивизия)]}}}
+# кит — поля KIT_FIELDS + slotSkins (dict) + items (list); машина — VEH_FIELDS; дивизия — DIV_FIELDS.
+def empty_faction() -> dict:
+    return {"kits": [], "vehicles": [], "divisions": []}
+
+
+def faction_names(model) -> list[str]:
+    m = model["meta"]
+    return list(dict.fromkeys([*m["kit_factions"], *m["vehicle_factions"], *m["division_factions"], *model["factions"]]))
+
+
 # ------------------------------------------------------------------ TOML (запись)
 _BARE = re.compile(r"^[A-Za-z0-9_-]+$")
 
@@ -92,6 +127,8 @@ def t_val(v) -> str:
         return "true" if v else "false"
     if isinstance(v, int):
         return str(v)
+    if isinstance(v, float):
+        return repr(v) if v != int(v) else str(int(v))
     if isinstance(v, str):
         return t_str(v)
     if isinstance(v, list):
@@ -107,6 +144,62 @@ def t_inline_list(name: str, items) -> list[str]:
     if not items:
         return [f"{name} = []"]
     return [f"{name} = ["] + [f"  {t_val(x)}," for x in items] + ["]"]
+
+
+def write(path: Path, lines: list[str]):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+
+
+def kit_lines(k: dict) -> list[str]:
+    lines = [f"{key} = {t_val(k[key])}" for key in KIT_FIELDS]
+    lines.append(f"slotSkins = {t_val(k['slotSkins'])}")
+    for it in k["items"]:
+        lines += ["", "[[items]]"] + [f"{t_key(key)} = {t_val(v)}" for key, v in it.items()]
+    return lines
+
+
+def vehicles_lines(vehicles: list[dict]) -> list[str]:
+    lines = ["# Пул техники фракции: одна запись = одна машина роли (vehicle_name — роль в нижнем регистре)."]
+    for v in vehicles:
+        lines += ["", "[[vehicle]]"] + [f"{key} = {t_val(v[key])}" for key in VEH_FIELDS if key != "inventory"]
+        lines += t_inline_list("inventory", v["inventory"])
+    return lines
+
+
+def division_lines(d: dict) -> list[str]:
+    return [f"name = {t_str(d['name'])}",
+            "# режимы и размеры карт через запятую; пусто — любые",
+            f"modes = {t_str(d['modes'])}", f"map_sizes = {t_str(d['map_sizes'])}",
+            *t_inline_list("vehicles", d["vehicles"])]
+
+
+def write_meta(meta: dict):
+    write(CONTENT / "content.toml", [
+        "# Порядок фракций в собранных файлах maps/ (tools/pwp_content.py build). Новая фракция — добавить сюда.",
+        *(f"{k} = {t_val(meta[k])}" for k in ("kit_factions", "vehicle_factions", "division_factions")),
+    ])
+
+
+def write_faction_order(f: str, fac: dict):
+    write(CONTENT / "factions" / f / "faction.toml", [
+        "# Порядок китов и дивизий в собранных файлах (имена файлов без .toml).",
+        *t_inline_list("kits", [s for s, _ in fac["kits"]]),
+        *t_inline_list("divisions", [s for s, _ in fac["divisions"]]),
+    ])
+
+
+def write_all(model):
+    write_meta(model["meta"])
+    for f, fac in model["factions"].items():
+        fdir = CONTENT / "factions" / f
+        for stem, k in fac["kits"]:
+            write(fdir / "kits" / f"{stem}.toml", kit_lines(k))
+        if fac["vehicles"]:
+            write(fdir / "vehicles.toml", vehicles_lines(fac["vehicles"]))
+        for stem, d in fac["divisions"]:
+            write(fdir / "divisions" / f"{stem}.toml", division_lines(d))
+        write_faction_order(f, fac)
 
 
 # ------------------------------------------------------------------ SQL
@@ -133,90 +226,67 @@ def slug(name: str) -> str:
     return s
 
 
-def write(path: Path, lines: list[str]):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+def kit_from_api(k: dict) -> dict:
+    """Кит в форме KitDefinition (items/slotSkins — JSON-строки) → кит модели."""
+    return {**{key: k[key] for key in KIT_FIELDS},
+            "slotSkins": json.loads(k.get("slotSkins") or "{}"),
+            "items": json.loads(k.get("items") or "[]")}
 
 
-def export():
-    kit_factions = [r[0] for r in sql_rows(OUT_KITS_SQL)]
-    kit_factions = list(dict.fromkeys(kit_factions))
+def parse_maps() -> dict:
     veh_rows = sql_rows(OUT_VEH_SQL)
     div_rows = sql_rows(OUT_DIV_SQL) if OUT_DIV_SQL.exists() else []
-    veh_factions = list(dict.fromkeys(r[0] for r in veh_rows))
-    div_factions = list(dict.fromkeys(r[0] for r in div_rows))
-    factions = list(dict.fromkeys(kit_factions + veh_factions + div_factions))
-
-    write(CONTENT / "content.toml", [
-        "# Порядок фракций в собранных файлах maps/ (tools/pwp_content.py build). Новая фракция — добавить сюда.",
-        f"kit_factions = {t_val(kit_factions)}",
-        f"vehicle_factions = {t_val(veh_factions)}",
-        f"division_factions = {t_val(div_factions)}",
-    ])
-
-    for f in factions:
-        fdir = CONTENT / "factions" / f
-        kit_order, div_order = [], []
+    meta = {
+        "kit_factions": list(dict.fromkeys(r[0] for r in sql_rows(OUT_KITS_SQL))),
+        "vehicle_factions": list(dict.fromkeys(r[0] for r in veh_rows)),
+        "division_factions": list(dict.fromkeys(r[0] for r in div_rows)),
+    }
+    model = {"meta": meta, "factions": {}}
+    for f in faction_names(model):
+        fac = model["factions"].setdefault(f, empty_faction())
         kits_json = MAPS / "kits" / f"{f}.json"
         if kits_json.exists():
             for k in json.loads(kits_json.read_text(encoding="utf-8")):
                 if k["faction"] != f:
                     raise ContentError(f"{kits_json.name}: кит {k['kitName']} фракции {k['faction']}")
-                file = slug(k["kitName"])
-                kit_order.append(file)
-                lines = [f"{key} = {t_val(k[key])}" for key in KIT_FIELDS]
-                lines.append(f"slotSkins = {t_val(json.loads(k['slotSkins']))}")
-                for it in json.loads(k["items"]):
-                    lines.append("")
-                    lines.append("[[items]]")
-                    lines += [f"{t_key(key)} = {t_val(v)}" for key, v in it.items()]
-                write(fdir / "kits" / f"{file}.toml", lines)
-
-        vehicles = [r for r in veh_rows if r[0] == f]
-        if vehicles:
-            lines = ["# Пул техники фракции: одна запись = одна машина роли (vehicle_name — роль в нижнем регистре)."]
-            for r in vehicles:
+                fac["kits"].append((slug(k["kitName"]), kit_from_api(k)))
+        for r in veh_rows:
+            if r[0] == f:
                 _, name, display, veh_id, yaw, respawn, initial, category, inv = r
-                lines += ["", "[[vehicle]]", f"name = {t_str(name)}", f"display = {t_str(display)}",
-                          f"vehicle_id = {t_str(veh_id)}", f"yaw = {int(yaw)}", f"respawn = {int(respawn)}",
-                          f"initial = {int(initial)}", f"category = {t_str(category)}"]
-                lines += t_inline_list("inventory", json.loads(inv))
-            write(fdir / "vehicles.toml", lines)
-
-        for r in (r for r in div_rows if r[0] == f):
-            _, div_id, display, modes, sizes, vehicles_json, updated = r
-            if updated != "UNIX_TIMESTAMP() * 1000":
-                raise ContentError(f"дивизия {f}/{div_id}: updated_at «{updated}» — ожидалось UNIX_TIMESTAMP() * 1000")
-            div_order.append(div_id)
-            lines = [f"name = {t_str(display)}",
-                     "# режимы и размеры карт через запятую; пусто — любые",
-                     f"modes = {t_str(modes)}", f"map_sizes = {t_str(sizes)}"]
-            lines += t_inline_list("vehicles", json.loads(vehicles_json))
-            write(fdir / "divisions" / f"{div_id}.toml", lines)
-
-        write(fdir / "faction.toml", [
-            "# Порядок китов и дивизий в собранных файлах (имена файлов без .toml).",
-            *t_inline_list("kits", kit_order),
-            *t_inline_list("divisions", div_order),
-        ])
-    print(f"OK export: {len(factions)} фракций -> {CONTENT.relative_to(ROOT)}")
+                fac["vehicles"].append({"name": name, "display": display, "vehicle_id": veh_id, "yaw": int(yaw),
+                                        "respawn": int(respawn), "initial": int(initial), "category": category,
+                                        "inventory": json.loads(inv)})
+        for r in div_rows:
+            if r[0] == f:
+                _, div_id, display, modes, sizes, vehicles_json, updated = r
+                if updated != "UNIX_TIMESTAMP() * 1000":
+                    raise ContentError(f"дивизия {f}/{div_id}: updated_at «{updated}» — ожидалось UNIX_TIMESTAMP() * 1000")
+                fac["divisions"].append((div_id, {"name": display, "modes": modes, "map_sizes": sizes,
+                                                  "vehicles": json.loads(vehicles_json)}))
+    return model
 
 
-# ------------------------------------------------------------------ build: content/ → байты
+def export():
+    model = parse_maps()
+    write_all(model)
+    print(f"OK export: {len(model['factions'])} фракций -> {rel(CONTENT)}")
+
+
+# ------------------------------------------------------------------ чтение content/
 def load(path: Path) -> dict:
     try:
         return tomllib.loads(path.read_text(encoding="utf-8"))
     except tomllib.TOMLDecodeError as e:
-        raise ContentError(f"{path.relative_to(ROOT)}: {e}") from e
+        raise ContentError(f"{rel(path)}: {e}") from e
 
 
 def ordered(folder: Path, order: list[str], what: str) -> list[Path]:
     files = {p.stem: p for p in folder.glob("*.toml")} if folder.is_dir() else {}
     missing = [n for n in order if n not in files]
     if missing:
-        raise ContentError(f"{folder.relative_to(ROOT)}: в faction.toml есть {what} без файла: {missing}")
+        raise ContentError(f"{rel(folder)}: в faction.toml есть {what} без файла: {missing}")
     if len(set(order)) != len(order):
-        raise ContentError(f"{folder.relative_to(ROOT)}: {what} повторяются в faction.toml")
+        raise ContentError(f"{rel(folder)}: {what} повторяются в faction.toml")
     return [files[n] for n in order] + [files[n] for n in sorted(files) if n not in order]
 
 
@@ -226,31 +296,52 @@ def require(d: dict, keys, where: str):
         raise ContentError(f"{where}: нет полей {miss}")
 
 
-def build() -> dict[Path, bytes]:
+def load_content() -> dict:
     meta = load(CONTENT / "content.toml")
-    out: dict[Path, bytes] = {}
-
-    def faction_meta(f):
-        p = CONTENT / "factions" / f / "faction.toml"
-        return load(p) if p.exists() else {}
-
-    kit_values = []
-    for f in meta.get("kit_factions", []):
+    meta = {k: list(meta.get(k, [])) for k in ("kit_factions", "vehicle_factions", "division_factions")}
+    model = {"meta": meta, "factions": {}}
+    for f in faction_names(model):
         fdir = CONTENT / "factions" / f
-        kits = []
-        for p in ordered(fdir / "kits", faction_meta(f).get("kits", []), "киты"):
+        order = load(fdir / "faction.toml") if (fdir / "faction.toml").exists() else {}
+        fac = model["factions"].setdefault(f, empty_faction())
+        for p in ordered(fdir / "kits", order.get("kits", []), "киты"):
             d = load(p)
-            where = str(p.relative_to(ROOT))
-            require(d, (*KIT_FIELDS, "slotSkins"), where)
-            kits.append({
-                "faction": f,
-                **{k: d[k] for k in KIT_FIELDS},
-                "items": json.dumps(d.get("items", []), ensure_ascii=False),
-                "slotSkins": json.dumps(d["slotSkins"]),
-            })
-        names = [k["kitName"] for k in kits]
+            require(d, (*KIT_FIELDS, "slotSkins"), rel(p))
+            fac["kits"].append((p.stem, {**{k: d[k] for k in KIT_FIELDS}, "slotSkins": d["slotSkins"],
+                                         "items": d.get("items", [])}))
+        names = [k["kitName"] for _, k in fac["kits"]]
         if len(set(names)) != len(names):
             raise ContentError(f"{f}: имена китов повторяются")
+        vp = fdir / "vehicles.toml"
+        if vp.exists():
+            for i, v in enumerate(load(vp).get("vehicle", [])):
+                require(v, VEH_FIELDS, f"{rel(vp)} [[vehicle]] #{i + 1}")
+                fac["vehicles"].append({k: v[k] for k in VEH_FIELDS})
+            vnames = [v["name"] for v in fac["vehicles"]]
+            if len(set(vnames)) != len(vnames):
+                raise ContentError(f"{rel(vp)}: name машин повторяются")
+        elif f in meta["vehicle_factions"]:
+            raise ContentError(f"фракция {f} в vehicle_factions, а {rel(vp)} нет")
+        for p in ordered(fdir / "divisions", order.get("divisions", []), "дивизии"):
+            d = load(p)
+            require(d, DIV_FIELDS, rel(p))
+            fac["divisions"].append((p.stem, {k: d[k] for k in DIV_FIELDS}))
+    return model
+
+
+# ------------------------------------------------------------------ build: модель → байты maps/
+def kit_to_api(f: str, k: dict) -> dict:
+    return {"faction": f, **{key: k[key] for key in KIT_FIELDS},
+            "items": json.dumps(k["items"], ensure_ascii=False), "slotSkins": json.dumps(k["slotSkins"])}
+
+
+def render(model) -> dict[Path, bytes]:
+    meta, facs = model["meta"], model["factions"]
+    out: dict[Path, bytes] = {}
+
+    kit_values = []
+    for f in meta["kit_factions"]:
+        kits = [kit_to_api(f, k) for _, k in facs[f]["kits"]]
         out[MAPS / "kits" / f"{f}.json"] = json.dumps(kits, ensure_ascii=False, indent=2).encode("utf-8")
         for k in kits:
             kit_values.append(
@@ -261,32 +352,20 @@ def build() -> dict[Path, bytes]:
     out[OUT_KITS_SQL] = "\n".join([*KITS_SQL_HEADER, ",\n".join(kit_values), KITS_SQL_FOOTER]).encode("utf-8")
 
     veh_values = []
-    for f in meta.get("vehicle_factions", []):
-        p = CONTENT / "factions" / f / "vehicles.toml"
-        if not p.exists():
-            raise ContentError(f"фракция {f} в vehicle_factions, а {p.relative_to(ROOT)} нет")
-        seen = set()
-        for i, v in enumerate(load(p).get("vehicle", [])):
-            where = f"{p.relative_to(ROOT)} [[vehicle]] #{i + 1}"
-            require(v, ("name", "display", "vehicle_id", "yaw", "respawn", "initial", "category", "inventory"), where)
-            if v["name"] in seen:
-                raise ContentError(f"{where}: name «{v['name']}» повторяется")
-            seen.add(v["name"])
+    for f in meta["vehicle_factions"]:
+        for v in facs[f]["vehicles"]:
             inv = json.dumps(v["inventory"], ensure_ascii=False)
             veh_values.append(
                 f"({sql_str(f)}, {sql_str(v['name'])}, {sql_str(v['display'])}, {sql_str(v['vehicle_id'])}, "
-                f"{v['yaw']}, {v['respawn']}, {v['initial']}, {sql_str(v['category'])}, {sql_str(inv)})"
+                f"{t_val(v['yaw'])}, {v['respawn']}, {v['initial']}, {sql_str(v['category'])}, {sql_str(inv)})"
             )
     out[OUT_VEH_SQL] = ("\n".join([*VEH_HEADER, ",\n".join(veh_values) + VEH_FOOTER]) + "\n").encode("utf-8")
 
     div_values = []
-    for f in meta.get("division_factions", []):
-        fdir = CONTENT / "factions" / f
-        for p in ordered(fdir / "divisions", faction_meta(f).get("divisions", []), "дивизии"):
-            d = load(p)
-            require(d, ("name", "modes", "map_sizes", "vehicles"), str(p.relative_to(ROOT)))
+    for f in meta["division_factions"]:
+        for div_id, d in facs[f]["divisions"]:
             div_values.append("(" + ", ".join([
-                sql_str(f), sql_str(p.stem), sql_str(d["name"]), sql_str(d["modes"]), sql_str(d["map_sizes"]),
+                sql_str(f), sql_str(div_id), sql_str(d["name"]), sql_str(d["modes"]), sql_str(d["map_sizes"]),
                 sql_str(json.dumps(d["vehicles"], ensure_ascii=False)), "UNIX_TIMESTAMP() * 1000",
             ]) + ")")
     if div_values:
@@ -294,25 +373,272 @@ def build() -> dict[Path, bytes]:
     return out
 
 
+def build() -> dict[Path, bytes]:
+    return render(load_content())
+
+
+def write_maps(files: dict[Path, bytes]):
+    for path, data in files.items():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+
+
 def check() -> list[str]:
     """Пусто — maps/ совпадает со сборкой content/ байт в байт."""
     problems = []
     files = build()
     for path, data in files.items():
-        rel = path.relative_to(ROOT).as_posix()
         if not path.exists():
-            problems.append(f"{rel}: нет файла (py -3 tools/pwp_content.py build)")
+            problems.append(f"{rel(path)}: нет файла (py -3 tools/pwp_content.py build)")
         elif path.read_bytes().replace(b"\r\n", b"\n") != data:  # CRLF — git autocrlf на Windows, в репо LF
-            problems.append(f"{rel}: отличается от сборки content/ (правка мимо content/? build или export)")
+            problems.append(f"{rel(path)}: отличается от сборки content/ (правка мимо content/? build или export)")
     for path in sorted((MAPS / "kits").glob("*.json")):
         if path not in files:
-            problems.append(f"{path.relative_to(ROOT).as_posix()}: фракции нет в content/content.toml kit_factions")
+            problems.append(f"{rel(path)}: фракции нет в content/content.toml kit_factions")
     return problems
 
 
+# ------------------------------------------------------------------ core: push / pull
+class Core:
+    def __init__(self):
+        self.url = (os.environ.get("PWP_CORE_URL") or "http://127.0.0.1:8080").rstrip("/")
+        self.key = os.environ.get("PWP_CORE_KEY") or ""
+        if not self.key:
+            raise ContentError("нет API-ключа: задайте переменную окружения PWP_CORE_KEY")
+
+    def call(self, method: str, path: str, body=None):
+        data = None if body is None else json.dumps(body, ensure_ascii=False).encode("utf-8")
+        for attempt in range(12):
+            req = urllib.request.Request(self.url + path, data=data, method=method, headers={
+                "Authorization": "Bearer " + self.key, "Content-Type": "application/json; charset=utf-8"})
+            try:
+                with urllib.request.urlopen(req, timeout=30) as r:
+                    resp = json.loads(r.read().decode("utf-8"))
+            except urllib.error.HTTPError as e:
+                if e.code == 429 and attempt < 11:  # лимит запросов ключа в минуту — ждём окно
+                    time.sleep(5)
+                    continue
+                raise ContentError(f"{method} {path}: HTTP {e.code} {e.read().decode('utf-8', 'replace')[:200]}") from e
+            except urllib.error.URLError as e:
+                raise ContentError(f"core недоступен ({self.url}): {e.reason}") from e
+            if not resp.get("success"):
+                raise ContentError(f"{method} {path}: {resp.get('error')}")
+            return resp.get("data")
+        raise ContentError(f"{method} {path}: лимит запросов")
+
+
+def q(s: str) -> str:
+    return urllib.parse.quote(s, safe="")
+
+
+def fetch_remote(core: Core, factions: list[str]) -> dict:
+    """Содержимое core в форме модели (порядок — как отдаёт core, по имени)."""
+    factions = list(dict.fromkeys([*factions, *(core.call("GET", "/api/v1/kits/factions") or [])]))
+    model = {"meta": {"kit_factions": [], "vehicle_factions": [], "division_factions": []}, "factions": {}}
+    for f in factions:
+        fac = model["factions"].setdefault(f, empty_faction())
+        for k in core.call("GET", f"/api/v1/kits/faction/{q(f)}") or []:
+            fac["kits"].append((slug(k["kitName"]), kit_from_api(k)))
+        for v in core.call("GET", f"/api/v1/factions/{q(f)}/vehicles") or []:
+            inv = v.get("inventory")
+            yaw = v.get("yaw") or 0
+            fac["vehicles"].append({
+                "name": v["vehicleName"], "display": v.get("displayName") or "", "vehicle_id": v.get("vehicleId") or "",
+                "yaw": int(yaw) if float(yaw) == int(yaw) else float(yaw), "respawn": v.get("respawnTime", 0),
+                "initial": v.get("initialTime", 0), "category": v.get("category") or "",
+                "inventory": json.loads(inv) if isinstance(inv, str) else (inv or [])})
+        for d in core.call("GET", f"/api/v1/factions/{q(f)}/divisions") or []:
+            fac["divisions"].append((d["divisionId"], {"name": d.get("displayName") or "", "modes": d.get("modes") or "",
+                                                       "map_sizes": d.get("mapSizes") or "",
+                                                       "vehicles": d.get("vehicles") or []}))
+        for kind, key in (("kit_factions", "kits"), ("vehicle_factions", "vehicles"), ("division_factions", "divisions")):
+            if fac[key]:
+                model["meta"][kind].append(f)
+    return model
+
+
+def entries(fac: dict) -> dict[tuple[str, str], object]:
+    """(вид, имя) → запись; имя — kitName / name машины / id дивизии."""
+    out = {("kit", k["kitName"]): k for _, k in fac["kits"]}
+    out.update({("vehicle", v["name"]): v for v in fac["vehicles"]})
+    out.update({("division", s): d for s, d in fac["divisions"]})
+    return out
+
+
+def same(a, b) -> bool:
+    # dict == dict не зависит от порядка ключей; yaw 0 == 0.0
+    return a == b
+
+
+def diff(src: dict, dst: dict, only: str | None):
+    """[(знак, фракция, вид, имя)] — что поменять в dst, чтобы он совпал с src. + новое, ~ изменённое, - лишнее."""
+    out = []
+    for f in sorted(set(src["factions"]) | set(dst["factions"])):
+        if only and f != only:
+            continue
+        a = entries(src["factions"].get(f, empty_faction()))
+        b = entries(dst["factions"].get(f, empty_faction()))
+        for key in a:
+            if key not in b:
+                out.append(("+", f, *key))
+            elif not same(a[key], b[key]):
+                out.append(("~", f, *key))
+        out += [("-", f, *key) for key in b if key not in a]
+    return out
+
+
+def print_diff(changes, prune: bool, where: str):
+    for sign, f, kind, name in changes:
+        tail = "" if sign != "-" or prune else f"  (в {where} останется: удаление только с --prune)"
+        print(f"{sign} {kind} {f}/{name}{tail}")
+    if not changes:
+        print(f"Нет разницы: {where} совпадает с content/")
+
+
+def push(apply: bool, prune: bool, only: str | None) -> int:
+    local = load_content()
+    if only and only not in local["factions"]:
+        raise ContentError(f"фракции {only} нет в content/")
+    core = Core()
+    remote = fetch_remote(core, list(local["factions"]))
+    changes = diff(local, remote, only)
+    print_diff(changes, prune, "core")
+    if not apply:
+        if changes:
+            print("Это план. Отправить: push --apply" + (" --prune" if any(c[0] == "-" for c in changes) else ""))
+        return 0
+    sent = 0
+    for f in sorted({c[1] for c in changes}):
+        fac = local["factions"].get(f, empty_faction())
+        mine = [c for c in changes if c[1] == f]
+        kits = {k["kitName"]: k for _, k in fac["kits"]}
+        vehs = {v["name"]: v for v in fac["vehicles"]}
+        divs = dict(fac["divisions"])
+        bulk = [kit_to_api(f, kits[n]) for s, _, kind, n in mine if kind == "kit" and s != "-"]
+        if bulk:
+            core.call("POST", f"/api/v1/kits/faction/{q(f)}/bulk", bulk)
+            sent += len(bulk)
+        for s, _, kind, n in mine:
+            if s == "-":
+                if prune:
+                    path = {"kit": f"/api/v1/kits/faction/{q(f)}/{q(n)}",
+                            "vehicle": f"/api/v1/factions/{q(f)}/vehicles/{q(n)}",
+                            "division": f"/api/v1/factions/{q(f)}/divisions/{q(n)}"}[kind]
+                    core.call("DELETE", path)
+                    sent += 1
+            elif kind == "vehicle":
+                v = vehs[n]
+                core.call("PUT", f"/api/v1/factions/{q(f)}/vehicles/{q(n)}", {
+                    "displayName": v["display"], "vehicleId": v["vehicle_id"], "yaw": v["yaw"],
+                    "respawnTime": v["respawn"], "initialTime": v["initial"], "category": v["category"],
+                    "inventory": json.dumps(v["inventory"], ensure_ascii=False)})
+                sent += 1
+            elif kind == "division":
+                d = divs[n]
+                core.call("PUT", f"/api/v1/factions/{q(f)}/divisions/{q(n)}", {
+                    "displayName": d["name"], "modes": d["modes"], "mapSizes": d["map_sizes"], "vehicles": d["vehicles"]})
+                sent += 1
+    print(f"OK push: записей отправлено {sent}")
+    return 0
+
+
+def pull(prune: bool, only: str | None) -> int:
+    local = load_content()
+    core = Core()
+    remote = fetch_remote(core, list(local["factions"]))
+    changes = diff(remote, local, only)
+    print_diff(changes, prune, "content/")
+    if not changes:
+        return 0
+    meta = local["meta"]
+    for f in sorted({c[1] for c in changes}):
+        fdir = CONTENT / "factions" / f
+        fac = local["factions"].setdefault(f, empty_faction())
+        rfac = remote["factions"].get(f, empty_faction())
+        rkits = {k["kitName"]: (s, k) for s, k in rfac["kits"]}
+        rvehs = {v["name"]: v for v in rfac["vehicles"]}
+        rdivs = dict(rfac["divisions"])
+        vehicles_changed = order_changed = False
+        for sign, _, kind, n in (c for c in changes if c[1] == f):
+            if kind == "kit":
+                idx = next((i for i, (_, k) in enumerate(fac["kits"]) if k["kitName"] == n), None)
+                if sign == "-":
+                    if prune:
+                        (fdir / "kits" / f"{fac['kits'][idx][0]}.toml").unlink()
+                        del fac["kits"][idx]
+                        order_changed = True
+                    continue
+                stem, k = rkits[n]
+                if idx is None:
+                    if any(s == stem for s, _ in fac["kits"]):
+                        raise ContentError(f"{f}: кит «{n}» даёт файл {stem}.toml, а он уже занят другим китом")
+                    fac["kits"].append((stem, k))
+                    order_changed = True
+                else:
+                    stem = fac["kits"][idx][0]
+                    fac["kits"][idx] = (stem, k)
+                write(fdir / "kits" / f"{stem}.toml", kit_lines(k))
+            elif kind == "vehicle":
+                idx = next((i for i, v in enumerate(fac["vehicles"]) if v["name"] == n), None)
+                if sign == "-":
+                    if prune:
+                        del fac["vehicles"][idx]
+                        vehicles_changed = True
+                elif idx is None:
+                    fac["vehicles"].append(rvehs[n])
+                    vehicles_changed = True
+                else:
+                    fac["vehicles"][idx] = rvehs[n]
+                    vehicles_changed = True
+            else:
+                idx = next((i for i, (s, _) in enumerate(fac["divisions"]) if s == n), None)
+                if sign == "-":
+                    if prune:
+                        (fdir / "divisions" / f"{n}.toml").unlink()
+                        del fac["divisions"][idx]
+                        order_changed = True
+                    continue
+                if idx is None:
+                    fac["divisions"].append((n, rdivs[n]))
+                    order_changed = True
+                else:
+                    fac["divisions"][idx] = (n, rdivs[n])
+                write(fdir / "divisions" / f"{n}.toml", division_lines(rdivs[n]))
+        if vehicles_changed:
+            if fac["vehicles"]:
+                write(fdir / "vehicles.toml", vehicles_lines(fac["vehicles"]))
+            elif (fdir / "vehicles.toml").exists():
+                (fdir / "vehicles.toml").unlink()
+        if order_changed or not (fdir / "faction.toml").exists():
+            write_faction_order(f, fac)
+        for kind, key in (("kit_factions", "kits"), ("vehicle_factions", "vehicles"), ("division_factions", "divisions")):
+            if fac[key] and f not in meta[kind]:
+                meta[kind].append(f)
+            elif not fac[key] and f in meta[kind]:
+                meta[kind].remove(f)
+    write_meta(meta)
+    write_maps(build())
+    print("OK pull: content/ обновлён, maps/ пересобран — проверьте git diff и закоммитьте")
+    return 0
+
+
+# ------------------------------------------------------------------ CLI
 def main(argv) -> int:
-    cmd = argv[1] if len(argv) > 1 else ""
+    args = argv[1:]
+    cmd = args[0] if args else ""
+    flags = set(a for a in args[1:] if a.startswith("--"))
+    only = None
+    if "--faction" in args:
+        i = args.index("--faction")
+        if i + 1 >= len(args):
+            print("ERROR --faction без имени")
+            return 2
+        only = args[i + 1].lower()
+        flags.discard("--faction")
+    unknown = flags - {"--apply", "--prune"}
     try:
+        if unknown:
+            raise ContentError(f"неизвестные флаги: {sorted(unknown)}")
         if cmd == "export":
             export()
             problems = check()
@@ -321,9 +647,7 @@ def main(argv) -> int:
             return 1 if problems else 0
         if cmd == "build":
             files = build()
-            for path, data in files.items():
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_bytes(data)
+            write_maps(files)
             print(f"OK build: {len(files)} файлов в maps/")
             return 0
         if cmd == "check":
@@ -332,6 +656,10 @@ def main(argv) -> int:
                 print("ERROR", p)
             print("OK content/ == maps/" if not problems else f"Итог: расхождений {len(problems)}")
             return 1 if problems else 0
+        if cmd == "push":
+            return push("--apply" in flags, "--prune" in flags, only)
+        if cmd == "pull":
+            return pull("--prune" in flags, only)
     except ContentError as e:
         print("ERROR", e)
         return 1
