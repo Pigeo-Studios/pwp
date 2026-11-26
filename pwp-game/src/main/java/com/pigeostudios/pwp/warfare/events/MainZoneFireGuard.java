@@ -63,17 +63,22 @@ public class MainZoneFireGuard {
         return false;
     }
 
-    // Можно ли стрелять: false — если серверный игрок в мейн-зоне.
+    // Можно ли стрелять: false — если серверный игрок в мейн-зоне или матч на паузе (MatchPauseGuard).
     // Читает готовый флаг из persistentData (никаких обходов зон на выстрел).
     // На клиенте всегда true (ServerPlayer там не бывает), поэтому миксины,
     // зарегистрированные на обеих сторонах, на клиенте безопасно no-op.
     public static boolean isFireBlocked(Entity shooter) {
-        return shooter instanceof ServerPlayer sp && WarfareData.of(sp).getBoolean(ZONE_STATE_TAG);
+        return shooter instanceof ServerPlayer sp
+                && (WarfareData.of(sp).getBoolean(ZONE_STATE_TAG) || MatchPauseGuard.isFrozen(sp));
     }
 
     // Отправляет клиенту сигнал «выстрел заблокирован» не чаще раза в 3 секунды
     public static void notifyBlocked(ServerPlayer player) {
         if (player == null || player.level() == null) return;
+        if (MatchPauseGuard.isFrozen(player)) {
+            com.pigeostudios.pwp.warfare.util.PlayerFeedback.deny(player, "pwpwarfare.pause.denied");
+            return;
+        }
         long now = GameClock.worldTicks(player.level());
         long last = WarfareData.of(player).getLong(BLOCK_MSG_TAG);
         if (now - last >= BLOCK_MSG_INTERVAL) {

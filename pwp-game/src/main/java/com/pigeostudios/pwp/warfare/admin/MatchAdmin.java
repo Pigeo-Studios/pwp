@@ -69,12 +69,27 @@ public final class MatchAdmin {
         return GameLogicEvents.startGameCountdown(level, force).blocked() ? ERR_LAYOUT_BLOCKED : null;
     }
 
-    /** «Пропустить ожидание»: конец фазы ожидания сразу, со стартом отсчёта (та же проверка раскладки). */
+    /**
+     * «Пропустить фазу»: ожидание → отсчёт сразу (та же проверка раскладки); отсчёт → бой через секунду;
+     * подготовка Invasion → атака через секунду (обычные сообщения тикера). Иначе — причина отказа.
+     */
     public static String skipWaiting(ServerLevel level, boolean force) {
         WarfareWorldData data = WarfareWorldData.get(level);
-        if (!data.match.waitingActive) return ERR_NOT_WAITING;
-        if (gate(force).blocked()) return ERR_LAYOUT_BLOCKED;
-        return start(level, force);
+        if (data.match.waitingActive) {
+            if (gate(force).blocked()) return ERR_LAYOUT_BLOCKED;
+            return start(level, force);
+        }
+        if (data.match.countdownActive) {
+            data.match.countdownTicks = Math.min(data.match.countdownTicks, 1);
+            data.setDirty();
+            return null;
+        }
+        if (data.match.invasionSetupActive) {
+            data.match.invasionSetupTimer = Math.min(data.match.invasionSetupTimer, 1);
+            data.setDirty();
+            return null;
+        }
+        return ERR_NOT_WAITING;
     }
 
     /**
@@ -129,6 +144,7 @@ public final class MatchAdmin {
     public static boolean togglePause(ServerLevel level) {
         WarfareWorldData data = WarfareWorldData.get(level);
         data.match.isPaused = !data.match.isPaused;
+        com.pigeostudios.pwp.warfare.events.MatchPauseGuard.clearAnchors();
         data.setDirty();
         PacketHandler.sendToAllClients(level, data);
         Scoreboard scoreboard = level.getScoreboard();
