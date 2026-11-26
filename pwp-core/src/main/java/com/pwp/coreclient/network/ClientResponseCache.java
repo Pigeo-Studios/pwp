@@ -8,6 +8,9 @@ public class ClientResponseCache {
     public static volatile JsonArray factionsData = null;
     public static volatile JsonArray factionVehiclesData = null;
     public static volatile JsonObject factionVehicleDetail = null;
+    /** Маркер «core не ответил» в ответе данных (вкладка показывает «нет связи», а не загрузку). */
+    public static final String ERROR_KEY = "_pwpError";
+
     public static volatile JsonObject leaderboardData = null;
     /**
      * Слушатель ответов на админ-действия (PacketAction): получает {@code {action, success, error}}

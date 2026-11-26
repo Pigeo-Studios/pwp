@@ -64,7 +64,10 @@ public final class ClientDataResponses {
                 }
                 case "leaderboard": {
                     JsonObject json = GSON.fromJson(data, JsonObject.class);
-                    ClientResponseCache.leaderboardData = json.has("data") ? json.getAsJsonObject("data") : null;
+                    // без "data" — core не ответил: вкладка покажет «нет связи», а не вечную загрузку
+                    JsonObject err = new JsonObject();
+                    err.addProperty(ClientResponseCache.ERROR_KEY, true);
+                    ClientResponseCache.leaderboardData = json.has("data") ? json.getAsJsonObject("data") : err;
                     break;
                 }
                 case "factions": {

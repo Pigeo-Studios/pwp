@@ -50,6 +50,8 @@ public class BanEnforcer {
         List<PlayerRef> one = new ArrayList<>();
         one.add(new PlayerRef(player.getStringUUID(), player.getGameProfile().getName(), safeIp(player)));
         ServerThread.thenOnServer(fetchKicks(one), server, kicks -> kickAll(server, kicks));
+        // ник в БД = ник в игре (профиль, лидеры, сайт); ответ не нужен, сбой — в лог CoreApi
+        CoreApi.registerPlayer(player.getStringUUID(), player.getGameProfile().getName());
     }
 
     private static java.util.concurrent.CompletableFuture<List<Kick>> fetchKicks(List<PlayerRef> players) {

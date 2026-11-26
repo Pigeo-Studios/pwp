@@ -36,8 +36,13 @@ public class LeaderTabRenderer implements LobbyTabView {
 
     public enum State {
         LOADING,
-        LOADED
+        LOADED,
+        /** Сервер статистики (core) не ответил: ответ без данных или нет ответа {@link #TIMEOUT_MS}. */
+        UNAVAILABLE
     }
+
+    private static final long TIMEOUT_MS = 8000;
+    private long requestedAt;
 
     private static final String[] CAT_KEYS = {
         "score", "kills", "kd", "wins", "winrate", "captures", "damage", "healing", "playtime"
@@ -118,6 +123,7 @@ public class LeaderTabRenderer implements LobbyTabView {
 
     public void requestData(String orderBy, int page) {
         state = State.LOADING;
+        requestedAt = System.currentTimeMillis();
         entries.clear();
         table.setItems(entries);
         backend.requestLeaderboard(orderBy, page);
@@ -126,7 +132,15 @@ public class LeaderTabRenderer implements LobbyTabView {
     public void tick() {
         if (state != State.LOADING) return;
         JsonObject data = source.get();
-        if (data == null) return;
+        if (data == null) {
+            if (System.currentTimeMillis() - requestedAt > TIMEOUT_MS) state = State.UNAVAILABLE;
+            return;
+        }
+        if (data.has(ClientResponseCache.ERROR_KEY)) {
+            state = State.UNAVAILABLE;
+            consumeSource.run();
+            return;
+        }
         JsonArray players = data.has("players") ? data.getAsJsonArray("players") : new JsonArray();
         entries.clear();
         for (JsonElement e : players) entries.add(new Entry(e.getAsJsonObject()));
@@ -253,6 +267,17 @@ public class LeaderTabRenderer implements LobbyTabView {
         float fade = UIMath.stagger(System.currentTimeMillis() - shownAt, 0, 0, 0, Animations.ENTER);
         if (state == State.LOADING) {
             UIDraw.emptyState(g, font, area, UIIcon.INFO, Component.translatable("pwp_core.ui.loading"), null, fade);
+            return;
+        }
+        if (state == State.UNAVAILABLE) {
+            UIDraw.emptyState(
+                    g,
+                    font,
+                    area,
+                    UIIcon.INFO,
+                    Component.translatable("pwp_core.lobby.leaders.unavailable"),
+                    Component.translatable("pwp_core.profile.unavailable_hint"),
+                    fade);
             return;
         }
         if (entries.isEmpty()) {

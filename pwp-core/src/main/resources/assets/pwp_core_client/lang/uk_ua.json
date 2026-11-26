@@ -118,6 +118,7 @@
     "pwp_core.lobby.status.maintenance": "Обслуговування",
     "pwp_core.lobby.status.reconnect": "Перепідключення",
     "pwp_core.lobby.status.voting": "Голосування",
+    "pwp_core.lobby.leaders.unavailable": "НЕМАЄ ЗВ'ЯЗКУ З СЕРВЕРОМ СТАТИСТИКИ",
     "pwp_core.lobby.leaders.empty": "НЕМАЄ ДАНИХ",
     "pwp_core.lobby.leaders.empty_hint": "Таблиця лідерів поки порожня",
     "pwp_core.lobby.leaders.top": "ЛІДЕР · %s",

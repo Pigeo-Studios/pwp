@@ -118,6 +118,7 @@
     "pwp_core.lobby.status.maintenance": "Maintenance",
     "pwp_core.lobby.status.reconnect": "Reconnect",
     "pwp_core.lobby.status.voting": "Voting",
+    "pwp_core.lobby.leaders.unavailable": "NO CONNECTION TO STATS SERVER",
     "pwp_core.lobby.leaders.empty": "NO DATA",
     "pwp_core.lobby.leaders.empty_hint": "The leaderboard is still empty",
     "pwp_core.lobby.leaders.top": "TOP · %s",

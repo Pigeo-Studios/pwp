@@ -75,6 +75,11 @@ public final class CoreApi {
 
     // ====== PLAYER ======
 
+    /** Игрок вошёл: создать запись или обновить ник (без лаунчера ник в БД оставался «unknown»). */
+    public static CompletableFuture<JsonObject> registerPlayer(String uuid, String nickname) {
+        return post("/api/v1/player/create", map("uuid", uuid, "nickname", nickname));
+    }
+
     public static CompletableFuture<JsonObject> loadPlayer(String uuid) {
         return post("/api/v1/player/load", map("uuid", uuid));
     }
