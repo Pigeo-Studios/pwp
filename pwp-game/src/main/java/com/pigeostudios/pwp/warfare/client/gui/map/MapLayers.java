@@ -60,11 +60,11 @@ public final class MapLayers {
      */
     public static void tiles(GuiGraphics g, MapView v) {
         if (MapTileClient.enabled()) {
-            // карта никогда не чёрная: снизу вверх — топо-заглушка, старый PNG карты (если есть),
-            // грубый обзор зоны, детальные тайлы (fade-in)
+            // карта из мира: топо-заглушка → обзор всей зоны → детальные тайлы (fade-in). Старый PNG — только
+            // запасной вариант, когда данных мира нет совсем (раньше он лежал под тайлами и был виден вместо них)
             placeholder(g, v, System.currentTimeMillis());
-            if (legacyPngExists()) legacyPng(g, v);
-            MapTileClient.draw(g, v);
+            boolean drew = MapTileClient.draw(g, v);
+            if (!drew && legacyPngExists()) legacyPng(g, v);
             return;
         }
         legacyPng(g, v);

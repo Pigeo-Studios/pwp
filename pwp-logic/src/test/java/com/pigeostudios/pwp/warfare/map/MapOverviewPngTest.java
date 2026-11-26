@@ -122,6 +122,8 @@ class MapOverviewPngTest {
         assertEquals(3, MapOverview.levelFor(12, 12, 512)); // 3072 блоков -> 384 px
         assertTrue(12 * MapOverview.tilePx(3) <= 512);
         assertEquals(MapOverview.MAX_LEVEL, MapOverview.levelFor(100_000, 1, 512));
+        // карта 11x11 тайлов (takmachka) — обзор 4 блока на пиксель, не 8
+        assertEquals(2, MapOverview.levelFor(11, 11, MapOverview.MAX_SIDE));
     }
 
     @Test

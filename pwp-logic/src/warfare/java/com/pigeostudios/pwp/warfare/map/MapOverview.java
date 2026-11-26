@@ -13,7 +13,8 @@ public final class MapOverview {
     private MapOverview() {}
 
     /** Максимальная сторона обзора в пикселях (512 — 1 ответ DataResponse с запасом). */
-    public static final int MAX_SIDE = 512;
+    /** 768: обзор карты 11x11 тайлов — 4 блока на пиксель (было 512 → 8 бл/пикс, выглядело как старая картинка). */
+    public static final int MAX_SIDE = 768;
     /** Самый грубый уровень (1 px = 256 блоков, один пиксель на тайл). */
     public static final int MAX_LEVEL = 8;
 

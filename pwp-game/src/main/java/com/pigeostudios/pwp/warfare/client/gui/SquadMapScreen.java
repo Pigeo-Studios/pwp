@@ -256,9 +256,13 @@ public class SquadMapScreen extends Screen {
 
         Rect row = l.createRow();
         if (row.h() > 0) {
-            int bw = Math.min(createSquadBtn.getWidth(), row.w() / 2);
-            Rect[] parts = Flow.row(row, Spacing.XS, Flow.Justify.START, Flow.flex(1), bw);
-            WDraw.field(g, parts[0], squadInput.isFocused(), 1F);
+            int bw = Math.min(font.width(createSquadBtn.getMessage()) + 3 * Spacing.SM, row.w());
+            // узкая колонка: поле не влезает рядом — кнопка во всю ширину (имя отряда даст сервер)
+            boolean field = row.w() - bw >= 3 * Spacing.XXL;
+            Rect[] parts = field
+                    ? Flow.row(row, Spacing.XS, Flow.Justify.START, Flow.flex(1), bw)
+                    : new Rect[] {Rect.of(row.x(), row.y(), 0, row.h()), row};
+            if (field) WDraw.field(g, parts[0], squadInput.isFocused(), 1F);
             int ty = parts[0].y() + (parts[0].h() - font.lineHeight) / 2 + 1;
             squadInput.setX(parts[0].x() + Spacing.XS);
             squadInput.setY(ty);
@@ -266,7 +270,7 @@ public class SquadMapScreen extends Screen {
             // подсказку EditBox ваниль не обрезает — в узком поле она наезжала на кнопку «Создать»
             Component hint = Component.translatable("gui.pwpwarfare.deploy.squad.name_hint");
             squadInput.setHint(font.width(hint) <= parts[0].w() - 2 * Spacing.XS ? hint : Component.empty());
-            squadInput.setVisible(true);
+            squadInput.setVisible(field);
             createSquadBtn.setX(parts[1].x());
             createSquadBtn.setY(parts[1].y());
             createSquadBtn.setWidth(parts[1].w());
