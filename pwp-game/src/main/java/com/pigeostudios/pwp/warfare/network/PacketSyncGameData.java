@@ -234,6 +234,7 @@ public class PacketSyncGameData {
             b.writeUtf(h.dimension);
             b.writeBoolean(h.isBlocked);
             b.writeInt(h.materials);
+            b.writeInt(h.ammo);
         });
         buf.writeCollection(msg.vehicleStations, (b, s) -> {
             b.writeBlockPos(s.pos);
@@ -332,6 +333,7 @@ public class PacketSyncGameData {
                     new WarfareWorldData.HubInfo(b.readBlockPos(), b.readUtf(), b.readBoolean(), b.readUtf());
             h.isBlocked = b.readBoolean();
             h.materials = b.readInt();
+            h.ammo = b.readInt();
             return h;
         });
         List<WarfareWorldData.VehicleStationInfo> sL =

@@ -1139,8 +1139,9 @@ public class GameLogicEvents {
                 }
 
                 if (level.getBlockEntity(hub.pos) instanceof HubBlockEntity hubBe
-                        && hub.materials != hubBe.getMaterials()) {
+                        && (hub.materials != hubBe.getMaterials() || hub.ammo != hubBe.getAmmo())) {
                     hub.materials = hubBe.getMaterials();
+                    hub.ammo = hubBe.getAmmo();
                     changed = true;
                 }
             }

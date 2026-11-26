@@ -1,11 +1,9 @@
 package com.pigeostudios.pwp.warfare.network;
 
 import com.pigeostudios.pwp.warfare.block.HubBlockEntity;
-import com.pigeostudios.pwp.warfare.config.WarfareConfig;
 import com.pigeostudios.pwp.warfare.data.state.WarfareData;
 import com.pigeostudios.pwp.warfare.data.state.WarfareKeys;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
-import com.pwp.api.time.GameClock;
 import java.util.function.Supplier;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -56,66 +54,26 @@ public class PacketRequestAmmo {
                                 boolean hasPending = !pendingKit.isEmpty();
                                 String targetKit = hasPending ? pendingKit : currentKitName;
                                 if (!targetKit.isEmpty() && !targetKit.equals("Unassigned")) {
-                                    long lastFobUse = WarfareData.of(player).getLong(WarfareKeys.LAST_FOB_RESUPPLY);
-                                    long currentTime = GameClock.worldTicks(player.level());
-                                    if (!player.isCreative() && currentTime < lastFobUse + 1200L) {
-                                        long secondsLeft = (lastFobUse + 1200L - currentTime) / 20L;
-                                        player.sendSystemMessage(
-                                                Component.translatable("pwpwarfare.msg.resupply.cooldown", secondsLeft)
-                                                        .withStyle(ChatFormatting.RED));
-                                        return;
-                                    }
-
-                                    cost = (Integer) WarfareConfig.HUB_RESUPPLY_COST.get();
-                                    if (!player.isCreative() && hub.getMaterials() < cost) {
-                                        player.sendSystemMessage(
-                                                Component.translatable("pwpwarfare.msg.resupply.not_enough", cost)
-                                                        .withStyle(ChatFormatting.RED));
-                                        return;
-                                    }
-
                                     WarfareWorldData data = WarfareWorldData.get(player.serverLevel());
                                     if (hasPending) {
+                                        // смена роли на ФОБе — как пополнение по цене новой роли
+                                        int pc = com.pigeostudios.pwp.warfare.build.FobSupply.roleCost(pendingKit);
+                                        if (!player.isCreative() && hub.getAmmo() < pc) {
+                                            com.pigeostudios.pwp.warfare.util.PlayerFeedback.deny(
+                                                    player, "pwpwarfare.msg.resupply.not_enough", pc);
+                                            return;
+                                        }
                                         ResupplyHandler.tryApplyPendingKit(player, data);
-                                        if (!player.isCreative()) {
-                                            hub.consumeMaterials(cost);
-                                            WarfareData.of(player).putLong(WarfareKeys.LAST_FOB_RESUPPLY, currentTime);
-                                        }
-
-                                        player.level()
-                                                .sendBlockUpdated(msg.pos, hub.getBlockState(), hub.getBlockState(), 3);
+                                        if (!player.isCreative()) hub.consumeAmmo(pc);
                                         player.sendSystemMessage(
-                                                Component.translatable("pwpwarfare.msg.resupply.kit_new", cost)
+                                                Component.translatable("pwpwarfare.msg.resupply.kit_new", pc)
                                                         .withStyle(ChatFormatting.GREEN));
-                                    } else {
-                                        String t = player.getTeam() != null
-                                                ? player.getTeam().getName().toUpperCase()
-                                                : "NEUTRAL";
-                                        WarfareWorldData.KitInfo kit = t.equals("BLUE")
-                                                ? data.blueKits.get(currentKitName)
-                                                : data.redKits.get(currentKitName);
-                                        if (kit != null) {
-                                            if (ResupplyHandler.resupplyPlayer(player, kit, false)) {
-                                                if (!player.isCreative()) {
-                                                    hub.consumeMaterials(cost);
-                                                    WarfareData.of(player)
-                                                            .putLong(WarfareKeys.LAST_FOB_RESUPPLY, currentTime);
-                                                }
-
-                                                player.level()
-                                                        .sendBlockUpdated(
-                                                                msg.pos, hub.getBlockState(), hub.getBlockState(), 3);
-                                                player.sendSystemMessage(Component.translatable(
-                                                                "pwpwarfare.msg.resupply.kit_resupplied", cost)
-                                                        .withStyle(ChatFormatting.GREEN));
-                                            } else {
-                                                player.sendSystemMessage(
-                                                        Component.translatable("pwpwarfare.msg.ammo.full")
-                                                                .withStyle(ChatFormatting.YELLOW));
-                                            }
-                                        }
+                                        return;
                                     }
-
+                                    // как в Squad: без кулдауна, цена по роли, частично — если боеприпасов мало
+                                    var r = ResupplyHandler.refillKit(player, hub.getAmmo());
+                                    if (r.denyKey() == null && r.spend() > 0) hub.consumeAmmo(r.spend());
+                                    ResupplyHandler.tellRefill(player, r);
                                     return;
                                 }
 
@@ -143,10 +101,9 @@ public class PacketRequestAmmo {
                             return;
                         }
 
-                        if (!player.isCreative() && hub.getMaterials() < cost) {
-                            player.sendSystemMessage(
-                                    Component.translatable("pwpwarfare.msg.resupply.not_enough_build", cost)
-                                            .withStyle(ChatFormatting.RED));
+                        if (!player.isCreative() && hub.getAmmo() < cost) {
+                            com.pigeostudios.pwp.warfare.util.PlayerFeedback.deny(
+                                    player, "pwpwarfare.msg.resupply.not_enough", cost);
                             return;
                         }
 
@@ -185,7 +142,7 @@ public class PacketRequestAmmo {
 
                         if (success) {
                             if (!player.isCreative()) {
-                                hub.consumeMaterials(cost);
+                                hub.consumeAmmo(cost);
                                 hub.setCooldown(msg.type, cooldownTime);
                             }
 

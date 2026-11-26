@@ -97,7 +97,6 @@ public class ClientData {
     public static int pointCaptureRate = 0;
     public static List<WarfareWorldData.CapturePoint> allCapturePoints = new ArrayList<>();
     public static Map<String, MapPlayerInfo> mapPlayers = new HashMap<>();
-    public static long lastFobResupplyTime = 0L;
     public static List<WarfareWorldData.ActiveStrike> activeStrikes = new ArrayList<>();
     public static BlockPos blueArtPos = BlockPos.ZERO;
     public static BlockPos redArtPos = BlockPos.ZERO;

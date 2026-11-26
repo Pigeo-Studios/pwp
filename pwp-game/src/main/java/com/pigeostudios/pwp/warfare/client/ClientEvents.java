@@ -505,7 +505,8 @@ public class ClientEvents {
                 if (event.getAction() == 1
                         && ModKeyBindings.DROP_SUPPLY_KEY.matches(event.getKey(), event.getScanCode())
                         && mc.player.getVehicle() != null) {
-                    PacketHandler.INSTANCE.sendToServer(new PacketDropCrate());
+                    PacketHandler.INSTANCE.sendToServer(
+                            new PacketDropCrate(net.minecraft.client.gui.screens.Screen.hasShiftDown()));
                 }
 
                 if (event.getAction() == 1

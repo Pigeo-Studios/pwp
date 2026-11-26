@@ -14,10 +14,23 @@ import net.minecraftforge.network.NetworkEvent.Context;
 // Пакет сброса ящика снабжения из грузовика снабжения
 // Отправляется водителем грузовика при нажатии кнопки сброса
 public class PacketDropCrate {
-    public static void encode(PacketDropCrate msg, FriendlyByteBuf buf) {}
+    /** true — ящик боеприпасов (Shift + клавиша сброса), false — очков стройки. */
+    private final boolean ammo;
+
+    public PacketDropCrate() {
+        this(false);
+    }
+
+    public PacketDropCrate(boolean ammo) {
+        this.ammo = ammo;
+    }
+
+    public static void encode(PacketDropCrate msg, FriendlyByteBuf buf) {
+        buf.writeBoolean(msg.ammo);
+    }
 
     public static PacketDropCrate decode(FriendlyByteBuf buf) {
-        return new PacketDropCrate();
+        return new PacketDropCrate(buf.readBoolean());
     }
 
     // Проверяет, находится ли игрок в грузовике снабжения, и создаёт ящик
@@ -47,11 +60,14 @@ public class PacketDropCrate {
                         double x = vehicle.getX() + Math.sin(yawRad) * 2.5;
                         double z = vehicle.getZ() - Math.cos(yawRad) * 2.5;
                         double y = vehicle.getY() + 1.5;
-                        SupplyCrateEntity crate =
-                                new SupplyCrateEntity(player.level(), x, y, z, team, player.getUUID());
+                        SupplyCrateEntity crate = new SupplyCrateEntity(player.level(), x, y, z, team, player.getUUID())
+                                .ammoKind(msg.ammo);
                         player.level().addFreshEntity(crate);
                         player.displayClientMessage(
-                                Component.translatable("pwpwarfare.msg.crate.dropped")
+                                Component.translatable(
+                                                msg.ammo
+                                                        ? "pwpwarfare.msg.crate.dropped_ammo"
+                                                        : "pwpwarfare.msg.crate.dropped")
                                         .withStyle(ChatFormatting.YELLOW),
                                 true);
                     } else {

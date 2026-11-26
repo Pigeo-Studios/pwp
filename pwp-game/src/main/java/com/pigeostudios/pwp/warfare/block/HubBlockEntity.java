@@ -30,7 +30,10 @@ public class HubBlockEntity extends BlockEntity {
     private int activeDiggers = 0;
     private String teamOwner = "NEUTRAL";
     // Количество строительных материалов (до 3000)
-    private int constructionMaterials = 200;
+    /** Очки стройки («молоточки», NBT «Materials» — прежнее имя). */
+    private int constructionMaterials = com.pigeostudios.pwp.warfare.build.FobSupply.START;
+    /** Боеприпасы ФОБа (пополнение кита, мины, ПТУР) — отдельный пул (пункт 8, как в Squad). */
+    private int ammoPoints = com.pigeostudios.pwp.warfare.build.FobSupply.START;
     // Кулдаун спауна АГС-30 (тики)
     public int cooldownAGS = 0;
     // Кулдаун спауна M2 Browning (тики)
@@ -125,11 +128,31 @@ public class HubBlockEntity extends BlockEntity {
     }
 
     public void addMaterials(int amount) {
-        this.constructionMaterials += amount;
-        if (this.constructionMaterials > 3000) {
-            this.constructionMaterials = 3000;
-        }
+        this.constructionMaterials =
+                com.pigeostudios.pwp.warfare.build.FobSupply.add(this.constructionMaterials, amount);
 
+        this.setChanged();
+        if (this.level != null && !this.level.isClientSide) {
+            this.syncHubMaterials();
+            this.level.sendBlockUpdated(this.worldPosition, this.getBlockState(), this.getBlockState(), 3);
+        }
+    }
+
+    public int getAmmo() {
+        return this.ammoPoints;
+    }
+
+    public void consumeAmmo(int amount) {
+        this.ammoPoints = Math.max(0, this.ammoPoints - Math.max(0, amount));
+        this.setChanged();
+        if (this.level != null && !this.level.isClientSide) {
+            this.syncHubMaterials();
+            this.level.sendBlockUpdated(this.worldPosition, this.getBlockState(), this.getBlockState(), 3);
+        }
+    }
+
+    public void addAmmo(int amount) {
+        this.ammoPoints = com.pigeostudios.pwp.warfare.build.FobSupply.add(this.ammoPoints, amount);
         this.setChanged();
         if (this.level != null && !this.level.isClientSide) {
             this.syncHubMaterials();
@@ -143,6 +166,7 @@ public class HubBlockEntity extends BlockEntity {
             for (WarfareWorldData.HubInfo h : data.structures.hubs) {
                 if (h.pos.equals(this.worldPosition)) {
                     h.materials = this.constructionMaterials;
+                    h.ammo = this.ammoPoints;
                     data.setDirty();
                     break;
                 }
@@ -383,6 +407,7 @@ public class HubBlockEntity extends BlockEntity {
         tag.putInt("BuildProgress", this.currentProgress);
         tag.putString("TeamOwner", this.teamOwner);
         tag.putInt("Materials", this.constructionMaterials);
+        tag.putInt("Ammo", this.ammoPoints);
         tag.putInt("CooldownAGS", this.cooldownAGS);
         tag.putInt("CooldownM2", this.cooldownM2);
         tag.putInt("CooldownMortar", this.cooldownMortar);
@@ -399,6 +424,9 @@ public class HubBlockEntity extends BlockEntity {
 
         if (tag.contains("Materials")) {
             this.constructionMaterials = tag.getInt("Materials");
+        }
+        if (tag.contains("Ammo")) {
+            this.ammoPoints = tag.getInt("Ammo");
         }
 
         if (tag.contains("CooldownAGS")) {

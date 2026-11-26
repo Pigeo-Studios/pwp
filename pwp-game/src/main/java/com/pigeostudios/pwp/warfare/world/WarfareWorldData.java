@@ -729,6 +729,8 @@ public class WarfareWorldData extends SavedData {
         public String dimension;
         public boolean isBlocked;
         public int materials;
+        /** Боеприпасы ФОБа (отдельно от очков стройки). */
+        public int ammo;
 
         public HubInfo(BlockPos pos, String team, boolean constructed, String dimension) {
             this.pos = pos;
@@ -746,6 +748,7 @@ public class WarfareWorldData extends SavedData {
             tag.putBoolean("Constructed", this.constructed);
             tag.putString("Dimension", this.dimension != null ? this.dimension : "minecraft:overworld");
             tag.putInt("Materials", this.materials);
+            tag.putInt("Ammo", this.ammo);
             return tag;
         }
 
@@ -757,6 +760,9 @@ public class WarfareWorldData extends SavedData {
             WarfareWorldData.HubInfo h = new WarfareWorldData.HubInfo(p, t, c, d);
             if (tag.contains("Materials")) {
                 h.materials = tag.getInt("Materials");
+            }
+            if (tag.contains("Ammo")) {
+                h.ammo = tag.getInt("Ammo");
             }
 
             return h;

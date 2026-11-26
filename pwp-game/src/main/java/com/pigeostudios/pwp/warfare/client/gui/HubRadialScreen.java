@@ -28,7 +28,8 @@ public class HubRadialScreen extends SupplyRadialScreen {
 
     @Override
     protected int materials() {
-        return hub == null ? 0 : hub.getMaterials();
+        // снабжение у ФОБа тратит боеприпасы (стройка — отдельный пул)
+        return hub == null ? 0 : hub.getAmmo();
     }
 
     @Override
@@ -48,6 +49,7 @@ public class HubRadialScreen extends SupplyRadialScreen {
 
     @Override
     protected Component centerInfo() {
-        return Component.translatable("gui.pwpwarfare.radial.materials", materials());
+        return Component.translatable(
+                "gui.pwpwarfare.radial.fob_points", hub == null ? 0 : hub.getMaterials(), materials());
     }
 }

@@ -1,11 +1,7 @@
 package com.pigeostudios.pwp.warfare.network;
 
 import com.pigeostudios.pwp.warfare.config.WarfareConfig;
-import com.pigeostudios.pwp.warfare.data.state.WarfareData;
-import com.pigeostudios.pwp.warfare.data.state.WarfareKeys;
 import com.pigeostudios.pwp.warfare.entity.SupplyCrateEntity;
-import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
-import com.pwp.api.time.GameClock;
 import java.util.function.Supplier;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.FriendlyByteBuf;
@@ -45,6 +41,12 @@ public class PacketRequestCrateAmmo {
             if (player != null) {
                 if (player.level().getEntity(msg.entityId) instanceof SupplyCrateEntity crate) {
                     if (!(player.distanceToSqr(crate) > 64.0)) {
+                        if (!crate.isAmmoCrate()) {
+                            // ящик стройматериалов — для ФОБа и стройки, не для патронов
+                            com.pigeostudios.pwp.warfare.util.PlayerFeedback.deny(
+                                    player, "pwpwarfare.msg.crate.build_only");
+                            return;
+                        }
                         int cost = 0;
                         switch (msg.type) {
                             case 0:
@@ -58,46 +60,12 @@ public class PacketRequestCrateAmmo {
                         }
 
                         if (msg.type == 0) {
-                            String kitName = WarfareData.of(player).getString(WarfareKeys.CURRENT_KIT);
-                            if (kitName.isEmpty()) {
-                                player.sendSystemMessage(Component.translatable("pwpwarfare.msg.kit.not_equipped")
-                                        .withStyle(ChatFormatting.RED));
-                            } else {
-                                long lastFobUse = WarfareData.of(player).getLong(WarfareKeys.LAST_FOB_RESUPPLY);
-                                long currentTime = GameClock.worldTicks(player.level());
-                                if (!player.isCreative() && currentTime < lastFobUse + 1200L) {
-                                    player.sendSystemMessage(
-                                            Component.translatable("pwpwarfare.msg.resupply.kit_cooldown")
-                                                    .withStyle(ChatFormatting.RED));
-                                } else if (!player.isCreative() && crate.getMaterials() < cost) {
-                                    player.sendSystemMessage(
-                                            Component.translatable("pwpwarfare.msg.resupply.crate_not_enough", cost)
-                                                    .withStyle(ChatFormatting.RED));
-                                } else {
-                                    WarfareWorldData data = WarfareWorldData.get(player.serverLevel());
-                                    String t = player.getTeam() != null
-                                            ? player.getTeam().getName().toUpperCase()
-                                            : "NEUTRAL";
-                                    WarfareWorldData.KitInfo kit =
-                                            t.equals("BLUE") ? data.blueKits.get(kitName) : data.redKits.get(kitName);
-                                    if (kit != null) {
-                                        if (ResupplyHandler.resupplyPlayer(player, kit, false)) {
-                                            if (!player.isCreative()) {
-                                                crate.setMaterials(crate.getMaterials() - cost);
-                                                WarfareData.of(player)
-                                                        .putLong(WarfareKeys.LAST_FOB_RESUPPLY, currentTime);
-                                            }
-
-                                            player.sendSystemMessage(Component.translatable(
-                                                            "pwpwarfare.msg.resupply.kit_resupplied", cost)
-                                                    .withStyle(ChatFormatting.GREEN));
-                                        } else {
-                                            player.sendSystemMessage(Component.translatable("pwpwarfare.msg.ammo.full")
-                                                    .withStyle(ChatFormatting.YELLOW));
-                                        }
-                                    }
-                                }
+                            // как в Squad: цена по роли, частично — если в ящике мало
+                            var r = ResupplyHandler.refillKit(player, crate.getMaterials());
+                            if (r.denyKey() == null && r.spend() > 0) {
+                                crate.setMaterials(Math.max(0, crate.getMaterials() - r.spend()));
                             }
+                            ResupplyHandler.tellRefill(player, r);
                         } else if (!player.isCreative() && crate.getMaterials() < cost) {
                             player.sendSystemMessage(
                                     Component.translatable("pwpwarfare.msg.resupply.crate_not_enough", cost)

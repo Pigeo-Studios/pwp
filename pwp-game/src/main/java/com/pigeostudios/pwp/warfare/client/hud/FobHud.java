@@ -14,13 +14,14 @@ import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
 import net.minecraftforge.common.MinecraftForge;
 
 /**
- * Плашка «ФОБ: N мат.» в стеке низ-лево (этап 17c, как в Squad): пока игрок в радиусе стройки своего ФОБа, видно,
- * сколько материалов на стройку и снабжение. Красная — меньше цены самой дешёвой стены. Данные — те же
- * {@code clientHubs}, что у радиалки стройки ({@link BuildRadialScreen#nearFobMaterials}).
+ * Плашки ФОБа в стеке низ-лево (как в Squad): пока игрок в радиусе стройки своего ФОБа — «Стройка N» (молоток;
+ * красная — меньше цены самой дешёвой стены) и «Патроны N» (красная — меньше цены пополнения стрелка). Данные — те
+ * же {@code clientHubs}, что у радиалки стройки ({@link BuildRadialScreen#nearFob}).
  */
 @OnlyIn(Dist.CLIENT)
 public final class FobHud {
-    private static final Component LABEL = Component.translatable("gui.pwpwarfare.hud.fob");
+    private static final Component BUILD = Component.translatable("gui.pwpwarfare.hud.fob_build");
+    private static final Component AMMO = Component.translatable("gui.pwpwarfare.hud.fob_ammo");
 
     private FobHud() {}
 
@@ -33,16 +34,22 @@ public final class FobHud {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.player.isSpectator() || !WHud.hudVisible()) return;
         if (com.pwp.coreclient.lobby.LobbyHud.isOnLobby()) return;
-        int m = BuildRadialScreen.nearFobMaterials();
-        if (m < 0) return;
-        boolean low = m < com.pigeostudios.pwp.warfare.build.Structure.WALL_1X1.cost;
+        var hub = BuildRadialScreen.nearFob();
+        if (hub == null) return;
+        boolean lowAmmo = hub.ammo < com.pigeostudios.pwp.warfare.build.FobSupply.roleCost("Rifleman");
+        plate(e, WarfareIcon.AMMO, AMMO, hub.ammo, lowAmmo);
+        boolean lowBuild = hub.materials < com.pigeostudios.pwp.warfare.build.Structure.WALL_1X1.cost;
+        plate(e, WarfareIcon.HAMMER, BUILD, hub.materials, lowBuild);
+    }
+
+    private static void plate(RenderGuiOverlayEvent.Post e, WarfareIcon icon, Component label, int value, boolean low) {
         WHud.stackPlate(
                 e.getGuiGraphics(),
                 PWPTheme.Fonts.display(),
                 WHud.zones().bottomLeftStack(),
-                WarfareIcon.SPAWN_FOB,
-                LABEL,
-                String.valueOf(m),
+                icon,
+                label,
+                String.valueOf(value),
                 low ? WTheme.HUD_DANGER : WTheme.HUD_VALUE,
                 -1F,
                 low ? WTheme.HUD_DANGER : PWPTheme.Colors.ACCENT,

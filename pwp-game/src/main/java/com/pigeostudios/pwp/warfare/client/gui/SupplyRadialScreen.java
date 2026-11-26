@@ -1,12 +1,9 @@
 package com.pigeostudios.pwp.warfare.client.gui;
 
 import com.pigeostudios.pwp.warfare.client.ClientData;
-import com.pigeostudios.pwp.warfare.client.gui.ui.WTheme;
 import com.pigeostudios.pwp.warfare.client.gui.ui.WarfareIcon;
 import com.pigeostudios.pwp.warfare.client.gui.ui.WarfareRadialScreen;
-import com.pigeostudios.pwp.warfare.config.WarfareConfig;
 import java.util.List;
-import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
@@ -23,7 +20,6 @@ abstract class SupplyRadialScreen extends WarfareRadialScreen {
     static final int SECTOR_TOW = 4;
     static final int MORTAR_COST = 20;
     static final int TOW_COST = 50;
-    private static final long AMMO_COOLDOWN_MS = 60_000L;
 
     protected SupplyRadialScreen(Component title) {
         super(title);
@@ -49,13 +45,6 @@ abstract class SupplyRadialScreen extends WarfareRadialScreen {
         onClose();
     }
 
-    private static int ammoCooldownTicks() {
-        var mc = Minecraft.getInstance();
-        long elapsed = System.currentTimeMillis() - ClientData.lastFobResupplyTime;
-        boolean creative = mc.player != null && mc.player.isCreative();
-        return elapsed < AMMO_COOLDOWN_MS && !creative ? (int) ((AMMO_COOLDOWN_MS - elapsed) / 50L) : 0;
-    }
-
     static Component cost(int c) {
         return Component.translatable("gui.pwpwarfare.radial.cost", c);
     }
@@ -79,19 +68,13 @@ abstract class SupplyRadialScreen extends WarfareRadialScreen {
         // источник исчез — закрыть (как раньше), пункты этого кадра всё равно отдать: пустой список радиалка не рисует
         if (!refresh()) onClose();
         int m = materials();
-        int cost = WarfareConfig.HUB_RESUPPLY_COST.get();
-        int cdAmmo = ammoCooldownTicks();
-        boolean creative = Minecraft.getInstance().player != null
-                && Minecraft.getInstance().player.isCreative();
+        // цена по роли (как на сервере, FobSupply.roleCost); меньше — пополнение частичное
+        int cost = com.pigeostudios.pwp.warfare.build.FobSupply.roleCost(ClientData.myCurrentKit);
         Component resupplyLabel = Component.translatable("gui.pwpwarfare.radial.item.resupply");
-        Entry resupply = cdAmmo > 0
-                ? new Entry(resupplyLabel, WarfareIcon.CRATE, cooldown(cdAmmo), WTheme.STATUS_BAD, true, null)
-                : Entry.of(resupplyLabel, WarfareIcon.CRATE, () -> {
-                            if (m >= cost || creative) ClientData.lastFobResupplyTime = System.currentTimeMillis();
-                            request(SECTOR_AMMO);
-                        })
-                        .detail(cost(cost))
-                        .warn(m < cost);
+        // без кулдауна (как в Squad): цену задаёт роль, при нехватке — частичное пополнение
+        Entry resupply = Entry.of(resupplyLabel, WarfareIcon.CRATE, () -> request(SECTOR_AMMO))
+                .detail(cost(cost))
+                .warn(m < cost);
         return List.of(
                 resupply,
                 gun("mortar", SECTOR_MORTAR, MORTAR_COST, mortarCooldownTicks()),

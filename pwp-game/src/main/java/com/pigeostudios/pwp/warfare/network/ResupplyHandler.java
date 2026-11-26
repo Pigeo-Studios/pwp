@@ -154,70 +154,123 @@ public class ResupplyHandler {
 
     // Пополняет недостающие предметы экипировки по флагам resupplyFlags
     public static boolean resupplyPlayer(ServerPlayer player, WarfareWorldData.KitInfo kit, boolean isAmmoBagSource) {
+        return resupplyPlayer(player, kit, isAmmoBagSource, 1.0);
+    }
+
+    /**
+     * Пополнить кит на долю {@code fraction} недостающего (1 — всё; частичное пополнение ФОБа/ящика, когда
+     * боеприпасов меньше цены роли — {@link com.pigeostudios.pwp.warfare.build.FobSupply#give}).
+     */
+    public static boolean resupplyPlayer(
+            ServerPlayer player, WarfareWorldData.KitInfo kit, boolean isAmmoBagSource, double fraction) {
         boolean gaveSomething = false;
         Inventory pInv = player.getInventory();
-        List<ItemStack> processedItems = new ArrayList<>();
-
-        for (int i = 0; i < 49; i++) {
-            if (kit.resupplyFlags[i]) {
-                ItemStack targetStack = (ItemStack) kit.inventory.get(i);
-                if (!targetStack.isEmpty() && (!isAmmoBagSource || targetStack.getItem() != ModItems.AMMO_BAG.get())) {
-                    boolean alreadyProcessed = false;
-
-                    for (ItemStack processed : processedItems) {
-                        if (ItemStack.isSameItemSameTags(processed, targetStack)) {
-                            alreadyProcessed = true;
-                            break;
-                        }
-                    }
-
-                    if (!alreadyProcessed) {
-                        processedItems.add(targetStack);
-                        int totalKitNeeds = 0;
-
-                        for (int k = 0; k < 49; k++) {
-                            if (kit.resupplyFlags[k]) {
-                                ItemStack kStack = (ItemStack) kit.inventory.get(k);
-                                if (ItemStack.isSameItemSameTags(kStack, targetStack)) {
-                                    totalKitNeeds += kStack.getCount();
-                                }
-                            }
-                        }
-
-                        int totalPlayerHas = 0;
-
-                        for (int j = 0; j < pInv.getContainerSize(); j++) {
-                            ItemStack s = pInv.getItem(j);
-                            if (ItemStack.isSameItemSameTags(s, targetStack)) {
-                                totalPlayerHas += s.getCount();
-                            }
-                        }
-
-                        if (ModList.get().isLoaded("curios")) {
-                            totalPlayerHas += countInCurios(player, targetStack);
-                        }
-
-                        int deficit = totalKitNeeds - totalPlayerHas;
-                        if (deficit > 0) {
-                            gaveSomething = true;
-
-                            while (deficit > 0) {
-                                int toGive = Math.min(deficit, targetStack.getMaxStackSize());
-                                ItemStack addStack = targetStack.copy();
-                                addStack.setCount(toGive);
-                                if (!pInv.add(addStack)) {
-                                    player.drop(addStack, false);
-                                }
-
-                                deficit -= toGive;
-                            }
-                        }
-                    }
+        for (int[] d : deficits(player, kit, isAmmoBagSource)) {
+            ItemStack targetStack = kit.inventory.get(d[0]);
+            int deficit = com.pigeostudios.pwp.warfare.build.FobSupply.give(d[1], fraction);
+            if (deficit <= 0) continue;
+            gaveSomething = true;
+            while (deficit > 0) {
+                int toGive = Math.min(deficit, targetStack.getMaxStackSize());
+                ItemStack addStack = targetStack.copy();
+                addStack.setCount(toGive);
+                if (!pInv.add(addStack)) {
+                    player.drop(addStack, false);
                 }
+                deficit -= toGive;
             }
         }
-
         return gaveSomething;
+    }
+
+    /** Недостающее и всего (в единицах) пополняемого снаряжения кита: {@code [missing, total]}. */
+    public static int[] missingUnits(ServerPlayer player, WarfareWorldData.KitInfo kit, boolean isAmmoBagSource) {
+        int missing = 0;
+        int total = 0;
+        for (int[] d : deficits(player, kit, isAmmoBagSource)) {
+            missing += Math.max(0, d[1]);
+            total += d[2];
+        }
+        return new int[] {missing, total};
+    }
+
+    /** По каждому уникальному пополняемому предмету кита: {слот кита, нехватка, нужно по киту}. */
+    private static List<int[]> deficits(ServerPlayer player, WarfareWorldData.KitInfo kit, boolean isAmmoBagSource) {
+        List<int[]> out = new ArrayList<>();
+        Inventory pInv = player.getInventory();
+        List<ItemStack> processedItems = new ArrayList<>();
+        for (int i = 0; i < 49; i++) {
+            if (!kit.resupplyFlags[i]) continue;
+            ItemStack targetStack = kit.inventory.get(i);
+            if (targetStack.isEmpty() || (isAmmoBagSource && targetStack.getItem() == ModItems.AMMO_BAG.get())) {
+                continue;
+            }
+            boolean alreadyProcessed = false;
+            for (ItemStack processed : processedItems) {
+                if (ItemStack.isSameItemSameTags(processed, targetStack)) {
+                    alreadyProcessed = true;
+                    break;
+                }
+            }
+            if (alreadyProcessed) continue;
+            processedItems.add(targetStack);
+            int totalKitNeeds = 0;
+            for (int k = 0; k < 49; k++) {
+                if (kit.resupplyFlags[k] && ItemStack.isSameItemSameTags(kit.inventory.get(k), targetStack)) {
+                    totalKitNeeds += kit.inventory.get(k).getCount();
+                }
+            }
+            int totalPlayerHas = 0;
+            for (int j = 0; j < pInv.getContainerSize(); j++) {
+                ItemStack st = pInv.getItem(j);
+                if (ItemStack.isSameItemSameTags(st, targetStack)) totalPlayerHas += st.getCount();
+            }
+            if (ModList.get().isLoaded("curios")) totalPlayerHas += countInCurios(player, targetStack);
+            out.add(new int[] {i, totalKitNeeds - totalPlayerHas, totalKitNeeds});
+        }
+        return out;
+    }
+
+    /**
+     * Пополнение кита за боеприпасы (ФОБ, ящик боеприпасов): цена по роли, частично, если очков мало
+     * ({@link com.pigeostudios.pwp.warfare.build.FobSupply#refill}). Сам выдаёт предметы; списать
+     * {@code spend()} — вызывающему. Нет кита — отказ с причиной.
+     */
+    public static com.pigeostudios.pwp.warfare.build.FobSupply.Refill refillKit(ServerPlayer player, int available) {
+        String kitName = WarfareData.of(player).getString(WarfareKeys.CURRENT_KIT);
+        WarfareWorldData data = WarfareWorldData.get(player.serverLevel());
+        String t = player.getTeam() != null ? player.getTeam().getName().toUpperCase() : "NEUTRAL";
+        WarfareWorldData.KitInfo kit = kitName.isEmpty() || kitName.equals("Unassigned")
+                ? null
+                : t.equals("BLUE") ? data.blueKits.get(kitName) : data.redKits.get(kitName);
+        if (kit == null) {
+            return new com.pigeostudios.pwp.warfare.build.FobSupply.Refill(0, 0, "pwpwarfare.msg.kit.not_equipped");
+        }
+        int[] mu = missingUnits(player, kit, false);
+        var r = com.pigeostudios.pwp.warfare.build.FobSupply.refill(
+                mu[0],
+                mu[1],
+                com.pigeostudios.pwp.warfare.build.FobSupply.roleCost(kitName),
+                available,
+                player.isCreative());
+        if (r.denyKey() == null) resupplyPlayer(player, kit, false, r.fraction());
+        return r;
+    }
+
+    /** Сообщение игроку по итогу пополнения (полное / частичное / отказ). */
+    public static void tellRefill(ServerPlayer player, com.pigeostudios.pwp.warfare.build.FobSupply.Refill r) {
+        if (r.denyKey() != null) {
+            com.pigeostudios.pwp.warfare.util.PlayerFeedback.deny(player, r.denyKey());
+        } else if (r.fraction() < 1) {
+            com.pigeostudios.pwp.warfare.util.PlayerFeedback.info(
+                    player, "pwpwarfare.msg.resupply.partial", r.spend(), Math.round(r.fraction() * 100));
+        } else {
+            player.displayClientMessage(
+                    net.minecraft.network.chat.Component.translatable(
+                                    "pwpwarfare.msg.resupply.kit_resupplied", r.spend())
+                            .withStyle(net.minecraft.ChatFormatting.GREEN),
+                    true);
+        }
     }
 
     private static int countInCurios(ServerPlayer player, ItemStack target) {

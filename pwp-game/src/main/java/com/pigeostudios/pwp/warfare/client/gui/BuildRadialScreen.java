@@ -58,18 +58,30 @@ public class BuildRadialScreen extends WarfareRadialScreen {
 
     /** Материалы ближайшего своего ФОБа в радиусе стройки; -1 — ФОБа рядом нет (материалы не известны). */
     public static int nearFobMaterials() {
+        WarfareWorldData.HubInfo h = nearFob();
+        return h == null ? -1 : h.materials;
+    }
+
+    /** Боеприпасы ближайшего своего ФОБа в радиусе стройки; -1 — не у ФОБа. */
+    public static int nearFobAmmo() {
+        WarfareWorldData.HubInfo h = nearFob();
+        return h == null ? -1 : h.ammo;
+    }
+
+    /** Ближайший свой ФОБ в радиусе стройки (null — нет). */
+    public static WarfareWorldData.HubInfo nearFob() {
         var p = Minecraft.getInstance().player;
-        if (p == null || p.getTeam() == null) return -1;
+        if (p == null || p.getTeam() == null) return null;
         String team = p.getTeam().getName();
         double r2 = Math.pow(WarfareConfig.HUB_BUILD_RADIUS.get(), 2);
-        int best = -1;
+        WarfareWorldData.HubInfo best = null;
         double bestD = Double.MAX_VALUE;
         for (WarfareWorldData.HubInfo h : ClientData.clientHubs) {
             if (h.pos == null || !h.team.equalsIgnoreCase(team)) continue;
             double d = h.pos.distToCenterSqr(p.position());
             if (d <= r2 && d < bestD) {
                 bestD = d;
-                best = h.materials;
+                best = h;
             }
         }
         return best;

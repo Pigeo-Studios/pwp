@@ -747,7 +747,7 @@ public class PacketBuildRequest {
             if ((crate.getTeamOwner().equalsIgnoreCase(team)
                             || crate.getTeamOwner().equals("NEUTRAL"))
                     && crate.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= maxCrateSq) {
-                totalMaterials += crate.getMaterials();
+                if (!crate.isAmmoCrate()) totalMaterials += crate.getMaterials();
             }
         }
 
@@ -771,7 +771,7 @@ public class PacketBuildRequest {
             if ((crate.getTeamOwner().equalsIgnoreCase(team)
                             || crate.getTeamOwner().equals("NEUTRAL"))
                     && crate.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= maxCrateSq) {
-                int cMats = crate.getMaterials();
+                int cMats = crate.isAmmoCrate() ? 0 : crate.getMaterials();
                 int take = Math.min(cMats, remainingToDeduct);
                 crate.setMaterials(cMats - take);
                 remainingToDeduct -= take;

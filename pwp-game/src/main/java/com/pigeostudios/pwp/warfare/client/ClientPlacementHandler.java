@@ -446,7 +446,7 @@ public class ClientPlacementHandler {
                             || crate.getTeamOwner().equals("NEUTRAL"))
                     && crate.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= maxDistSqCrate) {
                 isInRange = true;
-                totalMaterials += crate.getMaterials();
+                if (!crate.isAmmoCrate()) totalMaterials += crate.getMaterials();
             }
         }
 

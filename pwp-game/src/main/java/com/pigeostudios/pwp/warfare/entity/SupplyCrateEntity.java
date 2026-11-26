@@ -52,6 +52,10 @@ import net.minecraftforge.registries.ForgeRegistries;
 public class SupplyCrateEntity extends Entity {
     private static final EntityDataAccessor<Integer> MATERIALS =
             SynchedEntityData.defineId(SupplyCrateEntity.class, EntityDataSerializers.INT);
+    /** Вид ящика: true — боеприпасы ФОБа, false — очки стройки (пункт 8, как в Squad). */
+    private static final EntityDataAccessor<Boolean> AMMO_KIND =
+            SynchedEntityData.defineId(SupplyCrateEntity.class, EntityDataSerializers.BOOLEAN);
+
     private static final EntityDataAccessor<String> TEAM_OWNER =
             SynchedEntityData.defineId(SupplyCrateEntity.class, EntityDataSerializers.STRING);
     private boolean hasResupplied = false;
@@ -73,6 +77,7 @@ public class SupplyCrateEntity extends Entity {
 
     protected void defineSynchedData() {
         this.entityData.define(MATERIALS, 50);
+        this.entityData.define(AMMO_KIND, false);
         this.entityData.define(TEAM_OWNER, "NEUTRAL");
     }
 
@@ -82,6 +87,15 @@ public class SupplyCrateEntity extends Entity {
 
     public void setMaterials(int amount) {
         this.entityData.set(MATERIALS, amount);
+    }
+
+    public boolean isAmmoCrate() {
+        return this.entityData.get(AMMO_KIND);
+    }
+
+    public SupplyCrateEntity ammoKind(boolean ammo) {
+        this.entityData.set(AMMO_KIND, ammo);
+        return this;
     }
 
     public String getTeamOwner() {
@@ -358,8 +372,10 @@ public class SupplyCrateEntity extends Entity {
                                 data.setDirty();
                             }
 
-                            hub.addMaterials(this.getMaterials());
+                            if (this.isAmmoCrate()) hub.addAmmo(this.getMaterials());
+                            else hub.addMaterials(this.getMaterials());
                             hubInfo.materials = hub.getMaterials();
+                            hubInfo.ammo = hub.getAmmo();
                             data.setDirty();
                             this.hasResupplied = true;
                             if (this.ownerId != null) {
@@ -370,7 +386,10 @@ public class SupplyCrateEntity extends Entity {
                                             : ChatFormatting.RED;
                                     player.displayClientMessage(
                                             Component.translatable(
-                                                            "pwpwarfare.msg.crate.fob_resupplied", this.getMaterials())
+                                                            this.isAmmoCrate()
+                                                                    ? "pwpwarfare.msg.crate.fob_resupplied_ammo"
+                                                                    : "pwpwarfare.msg.crate.fob_resupplied",
+                                                            this.getMaterials())
                                                     .withStyle(color),
                                             true);
                                     if (player instanceof net.minecraft.server.level.ServerPlayer sp) {
@@ -414,6 +433,7 @@ public class SupplyCrateEntity extends Entity {
     protected void readAdditionalSaveData(CompoundTag tag) {
         this.setTeamOwner(tag.getString("Team"));
         this.setMaterials(tag.getInt("Materials"));
+        this.ammoKind(tag.getBoolean("AmmoCrate"));
         this.hasResupplied = tag.getBoolean("HasResupplied");
         if (tag.hasUUID("Owner")) {
             this.ownerId = tag.getUUID("Owner");
@@ -427,6 +447,7 @@ public class SupplyCrateEntity extends Entity {
     protected void addAdditionalSaveData(CompoundTag tag) {
         tag.putString("Team", this.getTeamOwner());
         tag.putInt("Materials", this.getMaterials());
+        tag.putBoolean("AmmoCrate", this.isAmmoCrate());
         tag.putBoolean("HasResupplied", this.hasResupplied);
         if (this.ownerId != null) {
             tag.putUUID("Owner", this.ownerId);
