@@ -322,11 +322,14 @@ public class ServerManager {
 
     /** Отчёт матч-сервера ({@link MatchHandoff#STATUS_FILE}); null — ещё нет/читается в момент записи. */
     public static MatchHandoff.Status readStatus(int serverId) {
-        Path dir = getServerDirectory(serverId);
-        if (dir == null) return null;
-        Path f = dir.resolve(MatchHandoff.STATUS_FILE);
+        ServerInstance si = servers.get(serverId);
+        // пока шаблон копируется, в папке может лежать статус ПРОШЛОГО матча (лобби убили, папка осталась):
+        // читать только после запуска процесса и только файл, записанный после создания этого матча
+        if (si == null || si.process == null) return null;
+        Path f = si.directory.resolve(MatchHandoff.STATUS_FILE);
         if (!Files.isRegularFile(f)) return null;
         try {
+            if (Files.getLastModifiedTime(f).toMillis() < si.createdAt) return null;
             return MatchHandoff.Status.fromJson(
                     com.google.gson.JsonParser.parseString(Files.readString(f)).getAsJsonObject());
         } catch (IOException | RuntimeException e) {

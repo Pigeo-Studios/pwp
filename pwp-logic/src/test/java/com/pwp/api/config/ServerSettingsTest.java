@@ -20,7 +20,7 @@ class ServerSettingsTest {
         assertEquals("../PWP-Server/match_template", d.matchTemplate());
         assertEquals(25566, d.basePort());
         assertEquals(LobbySettings.DEFAULT, d.lobby());
-        assertFalse(d.prewarm());
+        assertTrue(d.prewarm());
         assertEquals(ServerSettings.Role.AUTO, d.role());
     }
 
@@ -63,7 +63,7 @@ class ServerSettingsTest {
         ServerSettings s = ServerSettings.fromJson(o, w);
         assertEquals(ServerSettings.Role.AUTO, s.role());
         assertEquals(LobbySettings.DEFAULT.minPlayers(), s.lobby().minPlayers());
-        assertFalse(s.prewarm());
+        assertEquals(ServerSettings.DEFAULT.prewarm(), s.prewarm());
         assertEquals(25566, s.basePort());
         assertEquals("", s.mapsDir());
         assertEquals(5, w.size(), w.toString());

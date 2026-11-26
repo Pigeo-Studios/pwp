@@ -396,7 +396,8 @@ public class MatchAllocator {
         MatchHandoff.Status st = ServerManager.readStatus(mi.serverId);
         boolean booted = ServerManager.isBooted(mi.serverId);
         // старый jar матча без статус-файла: «Done» в логе = загружен, настройки (шли до запуска) применены
-        boolean applied = st != null ? st.settingsApplied() : booted && cycle.delivered();
+        // переброс — только когда сервер реально принимает игроков («Done» в логе = порт слушает)
+        boolean applied = booted && (st != null ? st.settingsApplied() : cycle.delivered());
         String srvErr = st != null && st.stage() == MatchHandoff.Stage.ERROR ? st.error() : null;
         lastObserved = new LobbyCycle.Observed(
                 ServerManager.isAlive(mi.serverId),

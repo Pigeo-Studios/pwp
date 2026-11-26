@@ -50,6 +50,8 @@ public final class TransferHosts {
             CoreServerMod.log.warn(
                     "Не удалось получить IP игрока {}", player.getGameProfile().getName(), e);
         }
+        // игрок на той же машине (локальный стенд): LAN-адрес может быть закрыт брандмауэром — только loopback
+        if (ip != null && ip.startsWith("127.")) return "127.0.0.1";
         if (isPrivateIp(ip)) {
             return getLanHost();
         }

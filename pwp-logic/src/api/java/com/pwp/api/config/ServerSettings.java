@@ -13,7 +13,7 @@ import java.util.Locale;
  * <pre>
  * {
  *   "role": "auto",                       // auto | lobby | match; auto — папка match_* = матч, иначе лобби
- *   "lobby": {"autostart": true, "maxMatches": 2, "minPlayers": 1, "prewarm": false},
+ *   "lobby": {"autostart": true, "maxMatches": 2, "minPlayers": 1, "prewarm": true},
  *   "matchServers": {"template": "../PWP-Server/match_template", "basePort": 25566},
  *   "mapsDir": "",                        // пусто — авто: ../maps, ../PWP-Server/maps, maps
  *   "community": {...}                    // правила публичного сервера, см. CommunitySettings
@@ -54,7 +54,7 @@ public record ServerSettings(
     public static final ServerSettings DEFAULT = new ServerSettings(
             Role.AUTO,
             LobbySettings.DEFAULT,
-            false,
+            true, // предпрогрев: матч поднимается сразу по выбору карты (проверено в игре 26.11.2026)
             "../PWP-Server/match_template",
             25566,
             "",

@@ -80,7 +80,7 @@ powershell -ExecutionPolicy Bypass -File tools\pwp-local.ps1 -Build -Start
 ```json
 {
   "role": "auto",
-  "lobby": { "autostart": true, "maxMatches": 2, "minPlayers": 1, "prewarm": false },
+  "lobby": { "autostart": true, "maxMatches": 2, "minPlayers": 1, "prewarm": true },
   "matchServers": { "template": "../PWP-Server/match_template", "basePort": 25566 },
   "mapsDir": ""
 }

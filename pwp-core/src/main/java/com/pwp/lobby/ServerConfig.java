@@ -21,11 +21,11 @@ public final class ServerConfig {
     private static volatile LobbySettings onDisk = LobbySettings.DEFAULT;
     /**
      * Предпрогрев матч-сервера (этап 5): поднимать сервер сразу после выбора карты. Отдельный ключ файла
-     * (не поле LobbySettings — тот уходит пакетом админ-панели), по умолчанию ВЫКЛ до проверки в игре.
+     * (не поле LobbySettings — тот уходит пакетом админ-панели), по умолчанию ВКЛ.
      */
-    private static volatile boolean prewarm = false;
+    private static volatile boolean prewarm = true;
 
-    private static volatile boolean prewarmOnDisk = false;
+    private static volatile boolean prewarmOnDisk = true;
 
     public static boolean isPrewarm() {
         return prewarm;
