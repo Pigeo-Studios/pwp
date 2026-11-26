@@ -49,6 +49,25 @@ public final class WarfareAdminTabs {
                 UIIcon.CLOSE,
                 true,
                 n -> new PlayerAdminPackets.Leader(n, false));
+        // аудит 10: отряд и техника игрока
+        addPlayerAction(
+                PlayerAdminPackets.SQUAD_KICK,
+                "squad_kick",
+                UIIcon.CLOSE,
+                true,
+                n -> new PlayerAdminPackets.PlayerOp(PlayerAdminPackets.SQUAD_KICK, n));
+        addPlayerAction(
+                PlayerAdminPackets.SQUAD_DISBAND,
+                "squad_disband",
+                UIIcon.CLOSE,
+                true,
+                n -> new PlayerAdminPackets.PlayerOp(PlayerAdminPackets.SQUAD_DISBAND, n));
+        addPlayerAction(
+                PlayerAdminPackets.DISMOUNT,
+                "dismount",
+                UIIcon.BACK,
+                false,
+                n -> new PlayerAdminPackets.PlayerOp(PlayerAdminPackets.DISMOUNT, n));
         AdminPanel.registerTab(
                 "match",
                 "pwpwarfare.admin.tab.match",

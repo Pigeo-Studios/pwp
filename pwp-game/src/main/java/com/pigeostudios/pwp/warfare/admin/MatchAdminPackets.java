@@ -253,11 +253,40 @@ public final class MatchAdminPackets {
     // ---------- 19.11.2026 (протокол 7): рестарт, продление ожидания, победа, перезагрузка ----------
 
     public static final String RESTART = "match.restart";
+    /** Аудит 10: завершить матч (итоги по тикетам) и вернуть всех в лобби — там выбирается новая карта/режим. */
+    public static final String TO_LOBBY = "match.toLobby";
+
     public static final String EXTEND_WAITING = "match.extendWaiting";
     public static final String FORCE_WIN = "match.forceWin";
     public static final String RELOAD_CONFIG = "match.reloadConfig";
     public static final String RELOAD_FACTION_DATA = "match.reloadFactionData";
     public static final String SET_DIVISION = "match.setDivision";
+
+    public record ToLobby() implements Net.C2S {
+        public static void encode(ToLobby m, FriendlyByteBuf b) {}
+
+        public static ToLobby decode(FriendlyByteBuf b) {
+            return new ToLobby();
+        }
+
+        @Override
+        public void handle(ServerPlayer s) {
+            run(s, this, TO_LOBBY, AccessLevel.ADMIN, () -> {
+                if (com.pigeostudios.pwp.warfare.events.GameLogicEvents.returningToLobby()) {
+                    return MatchAdmin.ERR_RETURNING;
+                }
+                com.pigeostudios.pwp.warfare.server.MatchShutdown.stopGracefully(s.server);
+                return null;
+            });
+        }
+    }
+
+    /** Протокол 12 — в самый конец канала (после PlayerAdminPackets.registerV12). */
+    public static int registerV12(net.minecraftforge.network.simple.SimpleChannel ch, int id) {
+        return new Net.Registrar(ch, id)
+                .c2s(ToLobby.class, ToLobby::encode, ToLobby::decode)
+                .nextId();
+    }
 
     public record Restart() implements Net.C2S {
         public static void encode(Restart m, FriendlyByteBuf b) {}

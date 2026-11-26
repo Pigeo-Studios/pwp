@@ -304,6 +304,13 @@ public class ModerationTab implements AdminTab {
                                 UIIcon.CLOSE,
                                 false,
                                 n -> new ModerationAction.VoiceMute(n, MUTE_MINUTES[mute], reasonStr())))
+                .buttons(button(
+                        host,
+                        "chat_mute",
+                        UIButton.Style.DARK,
+                        UIIcon.CLOSE,
+                        false,
+                        n -> new ModerationAction.ChatMute(n, MUTE_MINUTES[mute], reasonStr())))
                 .control(
                         Component.translatable("pwp_core.admin.mod.ban_duration"),
                         new UIChoice(

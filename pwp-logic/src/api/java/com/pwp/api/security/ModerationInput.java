@@ -74,6 +74,11 @@ public final class ModerationInput {
         return "pwpwarfare voicemute " + name + " " + minutes + " " + cleanText(reason, "-");
     }
 
+    /** Мут текстового чата (core {@code /pwpmute}). */
+    public static String chatMute(String name, int minutes, String reason) {
+        return "pwpmute " + name + " " + minutes + " " + cleanText(reason, "-");
+    }
+
     /** team — BLUE/RED (уже проверено). */
     public static String teamJoin(String name, String team) {
         return "pwpwarfare teamjoin " + team.toLowerCase(java.util.Locale.ROOT) + " " + name;

@@ -37,6 +37,18 @@ public final class ChatGuard {
      */
     public static String filter(ServerPlayer player, String message) {
         if (message == null) return null;
+        Long until = MUTED.get(player.getUUID());
+        if (until != null) {
+            long left = until - GameClock.realMillis();
+            if (left > 0) {
+                player.displayClientMessage(
+                        Component.translatable("pwp_core.chat.muted", Math.max(1, (left + 59_999) / 60_000))
+                                .withStyle(ChatFormatting.RED),
+                        true);
+                return null;
+            }
+            MUTED.remove(player.getUUID());
+        }
         CommunitySettings c = ServerRole.settings().community();
         if (!PwpPermissions.has(player, AccessLevel.MODERATOR)) {
             String deny = RATE.check(player.getStringUUID(), message, GameClock.realMillis(), c.chatMessagesPer5s());
@@ -51,6 +63,13 @@ public final class ChatGuard {
             LOG.info(
                     "Чат: у {} скрыто слово по фильтру", player.getGameProfile().getName());
         return r.text();
+    }
+
+    /** Мут чата до момента (настенное время); живёт на этом сервере до рестарта (история — в core). */
+    private static final java.util.Map<java.util.UUID, Long> MUTED = new java.util.concurrent.ConcurrentHashMap<>();
+
+    public static void mute(java.util.UUID player, int minutes) {
+        MUTED.put(player, GameClock.realMillis() + minutes * 60_000L);
     }
 
     public static void forget(ServerPlayer player) {

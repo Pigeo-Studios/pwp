@@ -166,11 +166,12 @@ public class MatchAdminTab implements AdminTab {
                         stop)
                 .buttons(
                         confirmed("restart", UIIcon.REPLAY, MatchAdminPackets.RESTART, new MatchAdminPackets.Restart()),
-                        action(
-                                "extend_waiting",
-                                UIButton.Style.DARK,
-                                UIIcon.PLAY,
-                                () -> send(MatchAdminPackets.EXTEND_WAITING, new MatchAdminPackets.ExtendWaiting())))
+                        confirmed("to_lobby", UIIcon.BACK, MatchAdminPackets.TO_LOBBY, new MatchAdminPackets.ToLobby()))
+                .buttons(action(
+                        "extend_waiting",
+                        UIButton.Style.DARK,
+                        UIIcon.PLAY,
+                        () -> send(MatchAdminPackets.EXTEND_WAITING, new MatchAdminPackets.ExtendWaiting())))
                 .buttons(
                         confirmed(
                                 "win_blue",

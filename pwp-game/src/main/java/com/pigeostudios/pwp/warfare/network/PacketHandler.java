@@ -378,6 +378,9 @@ public class PacketHandler {
         id = com.pigeostudios.pwp.warfare.server.TacticalActions.register(INSTANCE, id);
         // 12 (26.11.2026): ЛКМ лопатой — разобрать свою / подкопать вражескую постройку
         id = com.pigeostudios.pwp.warfare.server.ShovelService.register(INSTANCE, id);
+        // 12: админ-панель — из отряда / распустить отряд / высадить из техники (аудит 10)
+        id = com.pigeostudios.pwp.warfare.admin.PlayerAdminPackets.registerV12(INSTANCE, id);
+        id = com.pigeostudios.pwp.warfare.admin.MatchAdminPackets.registerV12(INSTANCE, id);
     }
 
     private static String getFactionName(String currentFaction, boolean isBlue) {

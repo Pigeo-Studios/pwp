@@ -33,6 +33,11 @@ public final class PlayerAdminPackets {
     public static final String RESET_COOLDOWNS = "player.resetCooldowns";
     public static final String GIVE_LEADER = "player.giveLeader";
     public static final String TAKE_LEADER = "player.takeLeader";
+    /** Аудит 10: удалить из отряда, распустить отряд игрока, высадить из техники. */
+    public static final String SQUAD_KICK = "player.squadKick";
+
+    public static final String SQUAD_DISBAND = "player.squadDisband";
+    public static final String DISMOUNT = "player.dismount";
 
     static final String E = "pwpwarfare.admin.player.error.";
     static final String ERR_OFFLINE = "pwp_core.admin.mod.error.offline";
@@ -45,7 +50,9 @@ public final class PlayerAdminPackets {
 
     /** commonSetup warfare: поля игрока и объявление кнопок. */
     public static void registerData() {
-        for (String id : new String[] {RESET_KIT, RESET_COOLDOWNS, GIVE_LEADER, TAKE_LEADER}) {
+        for (String id :
+                new String[] {RESET_KIT, RESET_COOLDOWNS, GIVE_LEADER, TAKE_LEADER, SQUAD_KICK, SQUAD_DISBAND, DISMOUNT
+                }) {
             ModerationAction.declareAction(id);
         }
         ModerationAction.addPlayerInfo((pl, o) -> {
@@ -138,6 +145,45 @@ public final class PlayerAdminPackets {
         return null;
     }
 
+    /** Удалить из отряда (как добровольный выход: кит и снаряжение сбрасываются, лидерство переходит). */
+    static String squadKick(ServerPlayer admin, ServerPlayer t) {
+        WarfareWorldData data = WarfareWorldData.get(t.serverLevel());
+        if (SquadActions.getPlayerSquad(t.getScoreboardName(), data) == null) return ERR_NO_SQUAD;
+        SquadActions.leaveCurrentSquad(t, data);
+        PacketHandler.syncSquadsAll(data.squadRegistry.squads);
+        notifyTarget(t, "pwpwarfare.admin.player.squad_kicked_you");
+        return null;
+    }
+
+    /** Распустить отряд игрока: все онлайн-бойцы выходят, отряд удаляется. */
+    static String squadDisband(ServerPlayer admin, ServerPlayer t) {
+        WarfareWorldData data = WarfareWorldData.get(t.serverLevel());
+        WarfareWorldData.Squad s = SquadActions.getPlayerSquad(t.getScoreboardName(), data);
+        if (s == null) return ERR_NO_SQUAD;
+        for (String m : new java.util.ArrayList<>(s.members)) {
+            ServerPlayer p = t.server.getPlayerList().getPlayerByName(m);
+            if (p != null) {
+                SquadActions.leaveCurrentSquad(p, data);
+                notifyTarget(p, "pwpwarfare.admin.player.squad_disbanded_you");
+            }
+        }
+        data.squadRegistry.squads.remove(s);
+        if (s.id == data.squadRegistry.blueCMDId) data.squadRegistry.blueCMDId = -1;
+        if (s.id == data.squadRegistry.redCMDId) data.squadRegistry.redCMDId = -1;
+        data.setDirty();
+        PacketHandler.syncSquadsAll(data.squadRegistry.squads);
+        PacketHandler.sendToAllClients(t.serverLevel(), data);
+        return null;
+    }
+
+    /** Высадить из техники (зависшая/захваченная машина, AFK водитель). */
+    static String dismount(ServerPlayer admin, ServerPlayer t) {
+        if (t.getVehicle() == null) return E + "not_in_vehicle";
+        t.stopRiding();
+        notifyTarget(t, "pwpwarfare.admin.player.dismounted_you");
+        return null;
+    }
+
     private static void setLeader(ServerPlayer p, WarfareWorldData.Squad s, WarfareWorldData data) {
         s.leader = p.getScoreboardName();
         SquadActions.updatePlayerTags(p, s.id, true);
@@ -215,6 +261,40 @@ public final class PlayerAdminPackets {
         public void handle(ServerPlayer s) {
             run(s, give ? GIVE_LEADER : TAKE_LEADER, target, t -> give ? giveLeader(s, t) : takeLeader(s, t));
         }
+    }
+
+    /** Действие над игроком по id (аудит 10): {@link #SQUAD_KICK}, {@link #SQUAD_DISBAND}, {@link #DISMOUNT}. */
+    public record PlayerOp(String action, String target) implements Net.C2S {
+        public static void encode(PlayerOp m, FriendlyByteBuf b) {
+            b.writeUtf(m.action, 32);
+            b.writeUtf(m.target, 16);
+        }
+
+        public static PlayerOp decode(FriendlyByteBuf b) {
+            return new PlayerOp(b.readUtf(32), b.readUtf(16));
+        }
+
+        @Override
+        public String validate() {
+            String v = Validate.oneOf("action", action, SQUAD_KICK, SQUAD_DISBAND, DISMOUNT);
+            return v != null ? v : Validate.text("target", target, 16);
+        }
+
+        @Override
+        public void handle(ServerPlayer s) {
+            run(s, action, target, t -> switch (action) {
+                case SQUAD_KICK -> squadKick(s, t);
+                case SQUAD_DISBAND -> squadDisband(s, t);
+                default -> dismount(s, t);
+            });
+        }
+    }
+
+    /** Протокол 12 — в самый конец канала (после ЛКМ лопатой). */
+    public static int registerV12(net.minecraftforge.network.simple.SimpleChannel ch, int id) {
+        return new Net.Registrar(ch, id)
+                .c2s(PlayerOp.class, PlayerOp::encode, PlayerOp::decode)
+                .nextId();
     }
 
     /** Регистрация в канале warfare — В КОНЕЦ списка. */

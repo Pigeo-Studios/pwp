@@ -72,6 +72,18 @@ public final class CommunityCommands {
                                                 .toString()))))
                 .then(Commands.literal("clear").executes(ctx -> trySkin(ctx.getSource(), ""))));
 
+        // мут текстового чата (кнопка «Мут чата» в F6 → ModerationAction.ChatMute); op 2+
+        d.register(Commands.literal("pwpmute")
+                .requires(s -> s.hasPermission(2))
+                .then(Commands.argument("player", net.minecraft.commands.arguments.EntityArgument.player())
+                        .then(Commands.argument(
+                                        "minutes",
+                                        com.mojang.brigadier.arguments.IntegerArgumentType.integer(
+                                                1, com.pwp.api.security.ModerationInput.MUTE_MINUTES_MAX))
+                                .executes(ctx -> mute(ctx.getSource(), ctx, ""))
+                                .then(Commands.argument("reason", StringArgumentType.greedyString())
+                                        .executes(ctx -> mute(
+                                                ctx.getSource(), ctx, StringArgumentType.getString(ctx, "reason")))))));
         d.register(Commands.literal("pwpchat")
                 .requires(s -> s.hasPermission(2))
                 .then(Commands.literal("reload").executes(ctx -> {
@@ -79,6 +91,27 @@ public final class CommunityCommands {
                     ctx.getSource().sendSuccess(() -> Component.translatable("pwp_core.chat.reloaded", n), true);
                     return n;
                 })));
+    }
+
+    private static int mute(
+            CommandSourceStack src, com.mojang.brigadier.context.CommandContext<CommandSourceStack> ctx, String reason)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer t = net.minecraft.commands.arguments.EntityArgument.getPlayer(ctx, "player");
+        int minutes = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "minutes");
+        ChatGuard.mute(t.getUUID(), minutes);
+        t.sendSystemMessage(Component.translatable("pwp_core.chat.muted_you", minutes, reason.isEmpty() ? "-" : reason)
+                .withStyle(net.minecraft.ChatFormatting.RED));
+        com.pwp.coreclient.network.data.AdminAudit.recordSource(
+                src,
+                "chat.mute",
+                t.getGameProfile().getName() + " " + minutes + "m",
+                com.pwp.api.admin.AuditTrail.Result.OK,
+                null);
+        src.sendSuccess(
+                () -> Component.translatable(
+                        "pwp_core.chat.muted_ok", t.getGameProfile().getName(), minutes),
+                true);
+        return 1;
     }
 
     private static int trySkin(CommandSourceStack src, String display) {

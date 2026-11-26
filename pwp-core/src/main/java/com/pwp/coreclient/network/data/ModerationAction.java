@@ -39,6 +39,9 @@ public final class ModerationAction {
     public static final String BAN = "mod.ban";
     public static final String WARN = "mod.warn";
     public static final String VOICE_MUTE = "mod.voiceMute";
+    /** Мут текстового чата (аудит 10). */
+    public static final String CHAT_MUTE = "mod.chatMute";
+
     public static final String TEAM_JOIN = "mod.teamJoin";
     public static final String CLEAR_TEAMKILL = "mod.clearTeamkill";
 
@@ -145,6 +148,38 @@ public final class ModerationAction {
                     reason,
                     minutes,
                     () -> ModerationInput.voiceMute(target, minutes, reason));
+        }
+    }
+
+    public record ChatMute(String target, int minutes, String reason) implements Net.C2S {
+        public static void encode(ChatMute m, FriendlyByteBuf b) {
+            b.writeUtf(m.target, 16);
+            b.writeVarInt(m.minutes);
+            b.writeUtf(m.reason, ModerationInput.TEXT_MAX);
+        }
+
+        public static ChatMute decode(FriendlyByteBuf b) {
+            return new ChatMute(b.readUtf(16), b.readVarInt(), b.readUtf(ModerationInput.TEXT_MAX));
+        }
+
+        @Override
+        public String validate() {
+            return Validate.first(
+                    Validate.range("minutes", minutes, 1, ModerationInput.MUTE_MINUTES_MAX),
+                    Validate.optionalText("reason", reason, ModerationInput.TEXT_MAX));
+        }
+
+        @Override
+        public void handle(ServerPlayer sender) {
+            run(
+                    sender,
+                    CHAT_MUTE,
+                    target,
+                    true,
+                    "MUTE",
+                    reason,
+                    minutes,
+                    () -> ModerationInput.chatMute(target, minutes, reason));
         }
     }
 
