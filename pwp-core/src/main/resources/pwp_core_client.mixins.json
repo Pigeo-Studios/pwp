@@ -18,7 +18,8 @@
     "InventoryScreenMixin",
     "ContainerScreenBgMixin",
     "AbstractContainerScreenMixin",
-    "ToastComponentMixin"
+    "ToastComponentMixin",
+    "ConnectionTimeoutMixin"
   ],
   "injectors": {
     "defaultRequire": 1

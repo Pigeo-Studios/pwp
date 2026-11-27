@@ -14,6 +14,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 public class ServerManager {
+    /** {@code -Dforge.readTimeout} матч-серверов: сколько сервер ждёт клиента при входе (ваниль/Forge — 30 с). */
+    private static final int READ_TIMEOUT_SEC = 120;
 
     private static final Logger log = LoggerFactory.getLogger(ServerManager.class);
 
@@ -215,6 +217,12 @@ public class ServerManager {
                         "cmd.exe", "/c", "start", title, "/D", dir, "/WAIT", "cmd", "/c", "run.bat", "nogui");
                 pb.directory(sDir);
                 pb.environment().put("JAVA_HOME", System.getProperty("java.home"));
+                // таймаут входа на матч: Forge-рукопожатие с полной сборкой дольше ванильных 30 с (клиент — миксин)
+                String jdkOpts = pb.environment().getOrDefault("JDK_JAVA_OPTIONS", "");
+                if (!jdkOpts.contains("forge.readTimeout")) {
+                    pb.environment()
+                            .put("JDK_JAVA_OPTIONS", (jdkOpts + " -Dforge.readTimeout=" + READ_TIMEOUT_SEC).trim());
+                }
 
                 instance.process = pb.start();
                 log.info("Match server {} started on port {} (map: {})", serverId, port, mapName);
