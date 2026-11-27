@@ -40,14 +40,17 @@ public class TeamSelectionScreen extends PWPSelectionScreen {
     public TeamSelectionScreen() {
         super(
                 Component.translatable("gui.pwpwarfare.team_select.title").getString(),
-                null,
+                // подсказка — строкой под заголовком: место резервирует сетка (раньше рисовалась снизу и ложилась
+                // на карточку «АВТО», когда та переносилась во второй ряд на узком экране)
+                hint().getString(),
                 List.of("BLUE", "RED", "AUTO"),
                 TeamSelectionScreen::renderTeamCard,
                 TeamSelectionScreen::onTeamSelected,
                 -1,
-                130,
+                // три карточки в ряд и на окне 854×480 (GUI 427, поле 25): 3×112 + 2×12 = 360
+                112,
                 140,
-                16,
+                12,
                 TeamSelectionScreen::isTeamDisabled,
                 true);
     }
@@ -65,19 +68,20 @@ public class TeamSelectionScreen extends PWPSelectionScreen {
         return com.pigeostudios.pwp.warfare.client.ClientStaging.hasTeam();
     }
 
+    private static Component hint() {
+        return Component.translatable(
+                "gui.pwpwarfare.team_select.hint",
+                com.pigeostudios.pwp.warfare.client.ModKeyBindings.OPEN_SQUAD_MENU_KEY.getTranslatedKeyMessage());
+    }
+
     @Override
-    public void render(GuiGraphics gui, int mouseX, int mouseY, float partialTick) {
-        super.render(gui, mouseX, mouseY, partialTick);
-        var font = PWPTheme.Fonts.display();
-        Component line = error != null
-                ? error
-                : Component.translatable(
-                        "gui.pwpwarfare.team_select.hint",
-                        com.pigeostudios.pwp.warfare.client.ModKeyBindings.OPEN_SQUAD_MENU_KEY
-                                .getTranslatedKeyMessage());
-        int color = error != null ? PWPTheme.Text.DANGER : PWPTheme.Text.MUTED;
-        int y = height - PWPTheme.Spacing.XXL - font.lineHeight;
-        gui.drawString(font, line, (width - font.width(line)) / 2, y, color, true);
+    protected Component instructionText() {
+        return error != null ? error : super.instructionText();
+    }
+
+    @Override
+    protected int instructionColor() {
+        return error != null ? PWPTheme.Text.DANGER : super.instructionColor();
     }
 
     private static boolean isTeamDisabled(int index) {
@@ -199,12 +203,18 @@ public class TeamSelectionScreen extends PWPSelectionScreen {
         PacketHandler.INSTANCE.sendToServer(new PacketTeamSelect(team));
     }
 
+    /**
+     * Фракция из lang ({@code pwp_core.faction.<id>}: «ЧВК», «Россия»); сервер шлёт «своё имя» = id фракции заглавными —
+     * его не показываем. Настоящее своё имя команды (без фракции, BLUEFOR из конфига) — как есть.
+     */
     private static String formatFactionName(String faction, String customName) {
-        if (customName != null && !customName.isEmpty()) return customName;
-        if (faction != null && !faction.equals("none") && !faction.equals("bluefor") && !faction.equals("redfor")) {
-            return faction.replace("_", " ").toUpperCase();
+        boolean hasFaction = faction != null && !faction.isEmpty() && !faction.equals("none");
+        if (customName != null && !customName.isEmpty() && !(hasFaction && customName.equalsIgnoreCase(faction))) {
+            return customName;
         }
-        return faction != null ? faction.toUpperCase() : "";
+        return hasFaction
+                ? com.pwp.coreclient.gui.screens.tabs.LobbyText.faction(faction).getString()
+                : "";
     }
 
     private static ResourceLocation getFlagTexture(String faction) {

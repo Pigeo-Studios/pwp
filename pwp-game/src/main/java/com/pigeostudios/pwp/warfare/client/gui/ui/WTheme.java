@@ -234,6 +234,10 @@ public final class WTheme {
 
     public static final int MAP_LABEL_BORDER = 0x26FFFFFF;
     public static final int MAP_LABEL_TEXT = 0xFFE2E4E6;
+    /** Флаг точки на карте: тон нейтрального полотна и рамка любого флага. */
+    public static final int MAP_FLAG_NEUTRAL = 0xFF9EA3A8;
+
+    public static final int MAP_FLAG_BORDER = 0xFF1C1E21;
     /** Площадка техники без машины на карте (этап 16b): размер значка и тусклость. */
     public static final int MAP_PAD_ICON = 10;
 

@@ -224,6 +224,18 @@ public class PWPSelectionScreen extends Screen {
         }
     }
 
+    /**
+     * Строка под заголовком (место под неё резервирует {@code instruction} конструктора — сетка карточек на неё не
+     * ложится). Наследник может подменить текст, например ошибкой последнего выбора.
+     */
+    protected Component instructionText() {
+        return Component.literal(instruction == null ? "" : instruction);
+    }
+
+    protected int instructionColor() {
+        return PWPTheme.Text.MUTED;
+    }
+
     private boolean isDisabled(int i) {
         return disabledPredicate != null && disabledPredicate.test(i);
     }
@@ -261,10 +273,10 @@ public class PWPSelectionScreen extends Screen {
             UIDraw.lines(
                     gui,
                     font,
-                    UIDraw.wrap(font, Component.literal(instruction), instructionR.w(), 2),
+                    UIDraw.wrap(font, instructionText(), instructionR.w(), 2),
                     instructionR,
                     true,
-                    UIDraw.fade(PWPTheme.Text.MUTED, fade),
+                    UIDraw.fade(instructionColor(), fade),
                     false);
         }
 

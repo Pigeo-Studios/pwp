@@ -96,7 +96,7 @@ public class PlayTabRenderer implements LobbyTabView {
         if (pkt.phase == LobbyStatePacket.PHASE_MATCH_STARTING || pkt.phase == LobbyStatePacket.PHASE_MATCH_PLAYING) {
             matches.add(new MatchEntry(
                     pkt.matchMapDisplay != null ? pkt.matchMapDisplay : "—",
-                    pkt.matchModeDisplay != null ? pkt.matchModeDisplay : "",
+                    VoteTabRenderer.modeLabel(pkt.matchModeDisplay),
                     pkt.matchElapsed,
                     pkt.matchPlayers,
                     pkt.matchMaxPlayers,

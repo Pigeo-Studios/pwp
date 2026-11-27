@@ -312,6 +312,17 @@ public class VoteTabRenderer implements LobbyTabView {
         }
     }
 
+    /** Подпись режима с сервера (id или англ. имя) → перевод {@code pwp_core.mode.<id>}; не нашли — как есть. */
+    static String modeLabel(String raw) {
+        if (raw == null || raw.isBlank()) return "";
+        var m = com.pwp.api.match.GameModes.byIdOrName(raw);
+        if (m == null) return raw;
+        String key = "pwp_core.mode." + m.id();
+        return net.minecraft.client.resources.language.I18n.exists(key)
+                ? net.minecraft.client.resources.language.I18n.get(key)
+                : raw;
+    }
+
     private void updateModes() {
         int total = 0;
         for (int i = 0; i < cards.size(); i++) total += at(st.modeVoteCounts, i);
@@ -665,7 +676,9 @@ public class VoteTabRenderer implements LobbyTabView {
         List<Component[]> rows = new ArrayList<>();
         rows.add(new Component[] {Component.translatable("pwp_core.lobby.match.map"), text(st.matchMapDisplay)});
         if (notBlank(st.matchModeDisplay)) {
-            rows.add(new Component[] {Component.translatable("pwp_core.lobby.match.mode"), text(st.matchModeDisplay)});
+            rows.add(new Component[] {
+                Component.translatable("pwp_core.lobby.match.mode"), text(modeLabel(st.matchModeDisplay))
+            });
         }
         if (notBlank(st.matchBlueFaction)) {
             rows.add(new Component[] {

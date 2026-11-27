@@ -345,6 +345,11 @@ public class SquadMapRenderer {
                     useTint = true;
                 }
             }
+            if (!useTint && flagTex == FLAG_NEUTRAL) {
+                // нейтральная точка: серый флаг (белое полотно читалось как пустая подпись)
+                tintColor = WTheme.MAP_FLAG_NEUTRAL;
+                useTint = true;
+            }
             float r = 1, g2 = 1, b = 1;
             if (useTint) {
                 r = (tintColor >> 16 & 0xFF) / 255f;
@@ -356,6 +361,7 @@ public class SquadMapRenderer {
             g.blit(flagTex, pX - 8, pY - 4, 16, 9, 0, 0, 64, 36, 64, 36);
             setFilter(flagTex, false);
             RenderSystem.setShaderColor(1, 1, 1, 1);
+            UIDraw.outline(g, Rect.of(pX - 9, pY - 5, 18, 11), UIDraw.fade(WTheme.MAP_FLAG_BORDER, alpha));
             // кольцо прогресса захвата цветом захватывающей/владеющей команды + подпись-плашка
             String ringTeam = !capTeam.equals("NONE") && !capTeam.equals("NEUTRAL") ? capTeam : owner;
             int ringColor = ringTeam.equals("BLUE")
@@ -584,24 +590,11 @@ public class SquadMapRenderer {
         }
     }
 
-    /** Русское имя фракции для подписей (null — нет фракции). */
+    /** Имя фракции для подписей — из lang ({@code pwp_core.faction.<id>}), иначе id заглавными; null — нет фракции. */
     public static String factionName(String f) {
         if (f == null || f.isEmpty() || "none".equals(f)) return null;
-        return switch (f.toLowerCase()) {
-            case "usa" -> "\u0421\u0428\u0410";
-            case "russia", "russian" -> "\u0420\u043E\u0441\u0441\u0438\u044F";
-            case "british",
-                    "uk",
-                    "gb" -> "\u0412\u0435\u043B\u0438\u043A\u043E\u0431\u0440\u0438\u0442\u0430\u043D\u0438\u044F";
-            case "militia" -> "\u041E\u043F\u043E\u043B\u0447\u0435\u043D\u0438\u0435";
-            case "insurgent", "insurgents" -> "\u041F\u043E\u0432\u0441\u0442\u0430\u043D\u0446\u044B";
-            case "middle_eastern_alliance", "mea" -> "\u0411\u041B\u0412";
-            case "canada", "ca" -> "\u041A\u0430\u043D\u0430\u0434\u0430";
-            case "australia", "au" -> "\u0410\u0432\u0441\u0442\u0440\u0430\u043B\u0438\u044F";
-            case "germany", "de" -> "\u0413\u0435\u0440\u043C\u0430\u043D\u0438\u044F";
-            case "turkey", "tr" -> "\u0422\u0443\u0440\u0446\u0438\u044F";
-            default -> f.toUpperCase();
-        };
+        return Component.translatableWithFallback("pwp_core.faction." + f.toLowerCase(), f.toUpperCase())
+                .getString();
     }
 
     /** Своя техника — зелёный значок, чужая (видит только наблюдатель) — красный; без команды синие — «свои». */

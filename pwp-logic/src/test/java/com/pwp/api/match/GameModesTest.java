@@ -22,6 +22,15 @@ class GameModesTest {
     }
 
     @Test
+    void byIdOrName() {
+        assertEquals(GameModes.AAS, GameModes.byIdOrName("Advance and Secure"));
+        assertEquals(GameModes.INVASION, GameModes.byIdOrName("INVASION"));
+        assertEquals(GameModes.INVASION, GameModes.byIdOrName(" invasion "));
+        assertNull(GameModes.byIdOrName("Неизвестный"));
+        assertNull(GameModes.byIdOrName(null));
+    }
+
+    @Test
     void aasChainAsBefore() {
         List<PointState> all = List.of(a("NEUTRAL"), b("NEUTRAL"), c("NEUTRAL"));
         assertTrue(GameModes.canCapture(GameModes.AAS, all.get(0), "BLUE", all, "RED"));

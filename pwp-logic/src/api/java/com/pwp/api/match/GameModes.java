@@ -110,6 +110,18 @@ public final class GameModes {
         return null;
     }
 
+    /**
+     * Режим по id или по английскому имени ({@code "Advance and Secure"}, «INVASION») — так подпись режима приходит из
+     * лобби/match_status; неизвестный — null. Клиент по id берёт перевод {@code pwp_core.mode.<id>}.
+     */
+    public static Mode byIdOrName(String s) {
+        Mode m = byId(s);
+        if (m != null || s == null) return m;
+        String k = s.trim();
+        for (Mode x : ALL) if (x.displayName().equalsIgnoreCase(k)) return x;
+        return null;
+    }
+
     /** Режим по id; неизвестный/пустой — AAS (как прежнее поведение по умолчанию). */
     public static Mode orAas(String id) {
         Mode m = byId(id);
