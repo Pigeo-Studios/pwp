@@ -1446,7 +1446,11 @@ public class DeployScreen extends Screen {
             // ── СНАРЯЖЕНИЕ (альтернативы) и КУКЛА ──
             if (l.loadout().contains(mx, my)) {
                 Rect lc = l.loadout().inset(Spacing.XS, headerH + Spacing.XS, Spacing.XS, Spacing.XS);
-                return loadout.mouseClicked(mx, my, btn, lc, selectedKit);
+                if (loadout.mouseClicked(mx, my, btn, lc, selectedKit)) {
+                    // выбор варианта — серверу сразу (до деплоя тоже уходит; так сервер всегда знает текущий)
+                    if (!preview) send(new PacketSelectKit(selectedKit, DeployData.getSlotSelections(selectedKit)));
+                }
+                return true;
             }
             if (btn == 0 && portrait.startDrag(l.portrait(), mx, my)) return true;
 

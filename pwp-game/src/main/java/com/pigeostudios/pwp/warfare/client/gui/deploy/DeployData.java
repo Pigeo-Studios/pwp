@@ -71,7 +71,6 @@ public class DeployData {
     public static String playerName = "";
     public static String selectedSpawn = "";
     public static int deployTimer = 18;
-    public static Map<String, Set<String>> expandedSlots = new HashMap<>();
     public static Map<String, Map<String, Integer>> slotSelections = new HashMap<>();
     public static Map<String, Long> animStart = new HashMap<>();
     public static Map<String, Boolean> animDir = new HashMap<>(); // true=expanding
@@ -313,23 +312,5 @@ public class DeployData {
 
     public static Map<String, Integer> getSlotSelections(String kitName) {
         return slotSelections.getOrDefault(kitName, Map.of());
-    }
-
-    public static boolean isSlotExpanded(String kitName, String slotLabel) {
-        return expandedSlots.getOrDefault(kitName, Set.of()).contains(slotLabel);
-    }
-
-    public static void setSlotExpanded(String kitName, String slotLabel, boolean expanded) {
-        expandedSlots.computeIfAbsent(kitName, k -> new HashSet<>());
-        var set = expandedSlots.get(kitName);
-        if (expanded) set.add(slotLabel);
-        else set.remove(slotLabel);
-    }
-
-    public static void toggleSlotExpanded(String kitName, String slotLabel) {
-        expandedSlots.computeIfAbsent(kitName, k -> new HashSet<>());
-        var set = expandedSlots.get(kitName);
-        if (set.contains(slotLabel)) set.remove(slotLabel);
-        else set.add(slotLabel);
     }
 }

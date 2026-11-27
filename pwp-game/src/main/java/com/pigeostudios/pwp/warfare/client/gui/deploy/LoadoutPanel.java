@@ -22,30 +22,24 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 
 /**
- * Снаряжение выбранного кита: слоты (СТВОЛ/ВТОРИЧКА/ГРАНАТЫ/СПЕЦ) плашкой с предметом,
- * альтернативы раскрываются при наведении (или закреплены кликом), рюкзак — рядом иконок,
- * внизу — описание роли. Поведение кликов прежнее: клик по плашке закрепляет/переключает
- * раскрытие, клик по альтернативе — выбор (DeployData.setSelectedIndex).
+ * Снаряжение выбранного кита, как экран роли в Squad: слоты (СТВОЛ/ВТОРИЧКА/ГРАНАТЫ/СПЕЦ) плашкой «ствол · вариант»,
+ * под слотом с вариантами — всегда видимая строка кнопок «Мушка / Коллиматор / Оптика» (иконка + подпись), выбранная
+ * подсвечена; узко — кнопки столбиком. Рюкзак — рядом иконок, внизу — описание роли. Раньше варианты прятались в
+ * выпадающий список, который раскрывался при наведении (панель прыгала) или кликом по плашке.
  *
- * <p>Раскладка — одна функция {@link #layout} (зависит от позиции мыши: раскрытие по наведению),
- * общая для рисования и клика.
+ * <p>Раскладка — одна функция {@link #layout}, общая для рисования и клика.
  */
 @OnlyIn(Dist.CLIENT)
 public class LoadoutPanel {
     private record Alt(int index, Rect rect) {}
 
-    private record SlotRow(
-            DeployData.LoadoutSlot slot,
-            Rect label,
-            Rect bar,
-            Rect region,
-            List<Alt> alts,
-            boolean expanded,
-            boolean manual) {}
+    private record SlotRow(DeployData.LoadoutSlot slot, Rect label, Rect bar, List<Alt> alts, boolean column) {}
+
+    /** Минимальная ширина кнопки варианта в строке; уже — кнопки столбиком. */
+    private static final int CHIP_MIN_W = 52;
 
     private record Layout(DeployData.KitRecord kit, Rect title, List<SlotRow> rows, Rect description) {}
 
-    private final AnimMap expand = new AnimMap();
     private final AnimMap hover = new AnimMap();
 
     private static Optional<DeployData.KitRecord> kit(String name) {
@@ -60,7 +54,7 @@ public class LoadoutPanel {
         };
     }
 
-    private Layout layout(Rect area, String selectedKit, double mx, double my) {
+    private Layout layout(Rect area, String selectedKit) {
         var ko = kit(selectedKit);
         if (ko.isEmpty()) return null;
         DeployData.KitRecord kit = ko.get();
@@ -74,20 +68,31 @@ public class LoadoutPanel {
             y = bar.bottom() + WTheme.SLOT_GAP;
             boolean pack = slot.label().equals("BACKPACK");
             boolean hasAlt = !pack && slot.hasAlternatives();
-            int altsH = hasAlt ? slot.options().size() * (WTheme.SLOT_ALT_H + 1) + Spacing.XXS : 0;
-            Rect region = Rect.of(area.x(), label.y(), area.w(), bar.bottom() - label.y() + altsH);
-            boolean manual = hasAlt && DeployData.isSlotExpanded(kit.name(), slot.label());
-            boolean expanded = hasAlt && (manual || region.contains(mx, my));
             List<Alt> alts = new ArrayList<>();
-            if (expanded) {
+            boolean column = false;
+            if (hasAlt) {
+                int n = slot.options().size();
+                int gap = Spacing.XXS;
+                int chipW = (area.w() - gap * (n - 1)) / n;
+                column = chipW < CHIP_MIN_W;
                 int ay = bar.bottom() + 1;
-                for (int i = 0; i < slot.options().size(); i++) {
-                    alts.add(new Alt(i, Rect.of(area.x() + Spacing.SM, ay, area.w() - Spacing.SM, WTheme.SLOT_ALT_H)));
+                if (column) {
+                    for (int i = 0; i < n; i++) {
+                        alts.add(new Alt(
+                                i, Rect.of(area.x() + Spacing.SM, ay, area.w() - Spacing.SM, WTheme.SLOT_ALT_H)));
+                        ay += WTheme.SLOT_ALT_H + 1;
+                    }
+                } else {
+                    for (int i = 0; i < n; i++) {
+                        int cx = area.x() + i * (chipW + gap);
+                        int w = i == n - 1 ? area.right() - cx : chipW;
+                        alts.add(new Alt(i, Rect.of(cx, ay, w, WTheme.SLOT_ALT_H)));
+                    }
                     ay += WTheme.SLOT_ALT_H + 1;
                 }
-                y = ay + Spacing.XXS + WTheme.SLOT_GAP;
+                y = ay + WTheme.SLOT_GAP;
             }
-            rows.add(new SlotRow(slot, label, bar, region, alts, expanded, manual));
+            rows.add(new SlotRow(slot, label, bar, alts, column));
         }
         Rect desc = Rect.of(area.x(), y + Spacing.XS, area.w(), Math.max(0, area.bottom() - y - Spacing.XS));
         return new Layout(kit, title, rows, desc);
@@ -95,7 +100,7 @@ public class LoadoutPanel {
 
     public void render(GuiGraphics g, Rect area, int mx, int my, String selectedKit, float o) {
         Font font = Minecraft.getInstance().font;
-        Layout l = layout(area, selectedKit, mx, my);
+        Layout l = layout(area, selectedKit);
         if (l == null) {
             WDraw.emptyState(
                     g,
@@ -189,23 +194,10 @@ public class LoadoutPanel {
         boolean hasAlt = slot.hasAlternatives();
         int sel = selected(kit, slot);
         DeployData.LoadoutOption opt = slot.options().get(sel);
-        float hv = hover.get(key, hasAlt && bar.contains(mx, my));
-        float ex = expand.get(key, row.expanded());
-        WDraw.tile(g, bar, hv, row.manual() ? 1F : ex * 0.5F, 1F, o);
+        WDraw.tile(g, bar, 0F, 0F, 1F, o);
         int iy = bar.centerY() - WTheme.ITEM_SIZE / 2;
         g.renderFakeItem(opt.stack(), bar.x() + Spacing.XS + Spacing.ACCENT_BAR, iy);
         int right = bar.right() - Spacing.XS;
-        if (hasAlt) {
-            WarfareIcon arrow = row.expanded() ? WarfareIcon.MINUS : WarfareIcon.PLUS;
-            WDraw.icon(
-                    g,
-                    arrow,
-                    right - WTheme.ICON_SMALL,
-                    bar.centerY() - WTheme.ICON_SMALL / 2,
-                    WTheme.ICON_SMALL,
-                    UIDraw.fade(Colors.lerp(PWPTheme.Text.MUTED, Colors.ACCENT, Math.max(hv, ex)), o));
-            right -= WTheme.ICON_SMALL + Spacing.XS;
-        }
         int count = opt.stack().getCount();
         if (count > 0 && (slot.label().equals("PRIMARY") || slot.label().equals("SECONDARY"))) {
             Component c = Component.literal("×" + count);
@@ -231,26 +223,33 @@ public class LoadoutPanel {
                 false,
                 o);
 
-        if (!row.alts().isEmpty()) {
-            float a = o * ex;
-            for (Alt alt : row.alts()) {
-                Rect r = alt.rect();
-                boolean isSel = alt.index() == sel;
-                float ah = hover.get(key + "#" + alt.index(), r.contains(mx, my));
-                WDraw.tile(g, r, ah, isSel ? 1F : 0F, 1F, a);
-                DeployData.LoadoutOption ao = slot.options().get(alt.index());
-                g.renderFakeItem(ao.stack(), r.x() + Spacing.XS, r.centerY() - WTheme.ITEM_SIZE / 2);
-                int atx = r.x() + Spacing.XS + WTheme.ITEM_SIZE + Spacing.XS;
-                WDraw.text(
-                        g,
-                        font,
-                        variantLabel(ao),
-                        Rect.of(atx, r.y(), r.right() - atx - Spacing.XS, r.h()),
-                        Align.START,
-                        isSel ? PWPTheme.Colors.TEXT_ACCENT : PWPTheme.Text.BODY,
-                        false,
-                        a);
+        for (Alt alt : row.alts()) {
+            Rect r = alt.rect();
+            boolean isSel = alt.index() == sel;
+            float ah = hover.get(key + "#" + alt.index(), r.contains(mx, my));
+            WDraw.tile(g, r, ah, isSel ? 1F : 0F, 1F, o);
+            if (isSel) {
+                UIDraw.accentBarH(g, r.x(), r.bottom() - 1, r.w(), 1, UIDraw.fade(Colors.ACCENT, o));
             }
+            DeployData.LoadoutOption ao = slot.options().get(alt.index());
+            Component label = variantLabel(ao);
+            int iconW = WTheme.ITEM_SIZE + Spacing.XXS;
+            // иконка — если влезает вместе с подписью (в узкой кнопке строки — только подпись)
+            boolean icon = row.column() || r.w() >= iconW + font.width(label) + 2 * Spacing.XS;
+            int atx = r.x() + Spacing.XS;
+            if (icon) {
+                g.renderFakeItem(ao.stack(), atx - Spacing.XXS, r.centerY() - WTheme.ITEM_SIZE / 2);
+                atx += iconW;
+            }
+            WDraw.text(
+                    g,
+                    font,
+                    label,
+                    Rect.of(atx, r.y(), r.right() - atx - Spacing.XXS, r.h()),
+                    row.column() || icon ? Align.START : Align.CENTER,
+                    isSel ? PWPTheme.Colors.TEXT_ACCENT : PWPTheme.Text.BODY,
+                    false,
+                    o);
         }
     }
 
@@ -293,30 +292,19 @@ public class LoadoutPanel {
         return Math.max(0, Math.min(slot.options().size() - 1, sel));
     }
 
+    /** Клик по кнопке варианта — выбор; true — выбор сменился (экран шлёт его серверу). */
     public boolean mouseClicked(double mx, double my, int btn, Rect area, String selectedKit) {
         if (btn != 0) return false;
-        Layout l = layout(area, selectedKit, mx, my);
+        Layout l = layout(area, selectedKit);
         if (l == null) return false;
         String kitName = l.kit().name();
         for (SlotRow row : l.rows()) {
-            String label = row.slot().label();
             for (Alt alt : row.alts()) {
                 if (alt.rect().contains(mx, my)) {
-                    DeployData.setSelectedIndex(kitName, label, alt.index());
-                    if (!row.manual()) DeployData.setSlotExpanded(kitName, label, true);
+                    if (DeployData.getSelectedIndex(kitName, row.slot().label()) == alt.index()) return false;
+                    DeployData.setSelectedIndex(kitName, row.slot().label(), alt.index());
                     return true;
                 }
-            }
-            boolean hasAlt = !label.equals("BACKPACK") && row.slot().hasAlternatives();
-            Rect head = Rect.of(
-                    row.label().x(),
-                    row.label().y(),
-                    row.bar().w(),
-                    row.bar().bottom() - row.label().y());
-            if (hasAlt && head.contains(mx, my)) {
-                if (row.manual()) DeployData.toggleSlotExpanded(kitName, label);
-                else DeployData.setSlotExpanded(kitName, label, true);
-                return true;
             }
         }
         return false;

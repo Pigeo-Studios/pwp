@@ -266,7 +266,6 @@ public class RoleGrid {
             if (r.y() < area.y() || r.bottom() > area.bottom()) continue;
             if (r.contains(mx, my)) {
                 if (c.kit().available()) {
-                    DeployData.expandedSlots.clear();
                     return c.kit().name();
                 }
                 return "";
