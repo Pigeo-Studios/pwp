@@ -58,8 +58,5 @@ public class SupplyTruckMarkerItem extends Item {
 
         tooltip.add(Component.translatable("pwpwarfare.msg.item.marker_penalty", this.penalty)
                 .withStyle(ChatFormatting.RED));
-        tooltip.add(Component.literal("thank exactly")
-                .withStyle(ChatFormatting.DARK_PURPLE)
-                .withStyle(ChatFormatting.ITALIC));
     }
 }

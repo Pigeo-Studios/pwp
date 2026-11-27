@@ -1295,7 +1295,8 @@ public class GameLogicEvents {
                 if (winnerName.isEmpty()) winnerName = "RED TEAM";
             }
 
-            String subText = (blueWon ? data.match.blueTickets : data.match.redTickets) + " tickets remaining";
+            // остаток тикетов числом — подпись на языке клиента собирает VictoryScreen
+            String subText = String.valueOf(blueWon ? data.match.blueTickets : data.match.redTickets);
 
             for (net.minecraft.server.level.ServerPlayer player : level.players()) {
                 String uuid = player.getStringUUID();

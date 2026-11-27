@@ -133,12 +133,9 @@ public class PWPTheme {
         public static final int SIZE_HUGE = 24;
         public static final int SIZE_TITLE = 32;
 
-        public static final net.minecraft.resources.ResourceLocation DISPLAY_ID =
-                new net.minecraft.resources.ResourceLocation("pwp_core_client", "display");
-
         /**
-         * Шрифт заголовков/HUD — ванильный mc.font. TTF-шрифт {@link #DISPLAY_ID} (Inter 9px)
-         * в игре нечитаем; в проде его и раньше никто не видел: старый код искал
+         * Шрифт заголовков/HUD — ванильный mc.font. TTF-шрифт Inter 9px (удалён 27.11.2026: битый путь в
+         * font/display.json давал ошибку загрузки ресурсов) в игре нечитаем; в проде его и раньше никто не видел: старый код искал
          * {@code Minecraft.fontManager} рефлексией по mojmap-имени, в SRG поля нет —
          * всегда срабатывал фолбэк на mc.font, а исключение каждый кадр забивало лог
          * (инцидент 16.11.2026). Точка оставлена, чтобы 350 вызовов не трогать.

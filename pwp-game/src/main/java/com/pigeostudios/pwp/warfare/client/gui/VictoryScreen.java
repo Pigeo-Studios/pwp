@@ -155,8 +155,24 @@ public class VictoryScreen extends Screen {
         if (statRows == 0) statsR = Rect.of(0, 0, 0, 0);
     }
 
+    /** Победитель: фракция из lang («ЧВК», «Россия»), иначе имя с сервера (своё имя команды). */
     private Component winText() {
-        return Component.translatable("gui.pwpwarfare.victory.winner", winnerName);
+        boolean faction = winnerFaction != null
+                && !winnerFaction.isEmpty()
+                && !winnerFaction.equals("none")
+                && !winnerFaction.equals("bluefor")
+                && !winnerFaction.equals("redfor");
+        Object name = faction ? com.pwp.coreclient.gui.screens.tabs.LobbyText.faction(winnerFaction) : winnerName;
+        return Component.translatable("gui.pwpwarfare.victory.winner", name);
+    }
+
+    /** Подзаголовок: сервер шлёт остаток тикетов числом — подпись на языке клиента; иначе строка как есть. */
+    private Component subLine() {
+        if (subText == null || subText.isEmpty()) return Component.empty();
+        if (subText.chars().allMatch(Character::isDigit)) {
+            return Component.translatable("gui.pwpwarfare.victory.tickets_left", subText);
+        }
+        return Component.literal(subText);
     }
 
     @Override
@@ -187,7 +203,7 @@ public class VictoryScreen extends Screen {
                     titleScale,
                     UIDraw.fade(PWPTheme.Text.HEADING, content),
                     true);
-            Component sub = UIDraw.ellipsize(font, Component.literal(subText != null ? subText : ""), subR.w());
+            Component sub = UIDraw.ellipsize(font, subLine(), subR.w());
             UIDraw.text(
                     g,
                     font,

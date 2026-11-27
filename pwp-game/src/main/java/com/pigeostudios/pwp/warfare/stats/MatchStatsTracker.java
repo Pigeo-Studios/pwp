@@ -178,6 +178,12 @@ public class MatchStatsTracker {
 
     // ====== ФИНАЛИЗАЦИЯ МАТЧА ======
 
+    /**
+     * Итоги матча на экране до возврата всех в лобби (было 180 с — 3 минуты стоять; в Squad экран итогов ~минута).
+     * Лобби запускает новое голосование, когда матч-сервер остановлен, — короче ожидание у всех.
+     */
+    public static final int END_SCREEN_SECONDS = 45;
+
     public void finalizeMatch(String winner, int blueScore, int redScore) {
         if (!active) return;
         active = false;
@@ -232,7 +238,7 @@ public class MatchStatsTracker {
         saver.setDaemon(true);
         saver.start();
 
-        scheduleServerShutdown(180);
+        scheduleServerShutdown(END_SCREEN_SECONDS);
         reset();
     }
 

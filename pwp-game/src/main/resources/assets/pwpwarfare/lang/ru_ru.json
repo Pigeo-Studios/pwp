@@ -500,6 +500,7 @@
     "gui.pwpwarfare.skin_list.delete": "Удалить",
     "gui.pwpwarfare.skin_list.edit": "Изменить",
     "gui.pwpwarfare.victory.winner": "%s — победа!",
+    "gui.pwpwarfare.victory.tickets_left": "Осталось тикетов: %s",
     "gui.pwpwarfare.victory.stats": "ВАШ МАТЧ",
     "gui.pwpwarfare.victory.stat.kills": "Убийств",
     "gui.pwpwarfare.victory.stat.deaths": "Смертей",
