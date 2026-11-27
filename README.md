@@ -22,7 +22,7 @@ M — карта, H — шпаргалка.
 | `pwp-logic` | чистая логика без Minecraft + быстрые тесты (`gradlew :pwp-logic:test`), компилируется внутрь модов |
 | `core-service` | HTTP API + MySQL: игроки, экономика, киты, техника, дивизии, карты, античит (`core-service/gradlew shadowJar`) |
 | `bots/`, `pwp-scheduler/` | Telegram/Discord-боты и шедулер серверов (Python) |
-| `content/` | **исходники** китов, пулов техники и дивизий фракций (TOML); `py -3 tools/pwp_content.py build` собирает их в `maps/` |
+| `content/` | **исходники** китов, пулов техники и дивизий фракций (TOML); кит = шаблон роли (`roles/`) + ствол (`guns.toml`) + снаряжение фракции (`gear.toml`); `py -3 tools/pwp_content.py build` собирает их в `maps/` |
 | `maps/` | конфиги карт; собранные киты (`maps/kits`), техника и дивизии (`maps/vehicles`) — руками не править |
 
 На клиенте, лобби и матч-серверах лежат **одни и те же 3 jar**.

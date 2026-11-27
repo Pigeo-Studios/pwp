@@ -1,0 +1,130 @@
+# Шаблон роли «hat»: кит фракции — role = "hat" + primary = { gun = … } + отличия в [slots].
+# "$x" — из gear.toml фракции или из кита; { use = "primary", scope = …, label = … } — вариант основного ствола.
+kitName = "HAT"
+category = "SPECIALIST"
+description = "{faction} · ХАТ — охота на технику — тяжёлая труба с кумулятивными боеприпасами · Оружие: {primary} + Карл Густав M4 · Альтернативы: ред-дот"
+leaderOnly = false
+maxPerTeam = 2
+maxPerSquad = 1
+minSquadPlayers = 3
+slotSkins = { 41 = ["__ALT__PRIMARY"] }
+
+[[items]]
+slot = 0
+resupply = false
+saveNbt = true
+item = "$primary"
+
+[[items]]
+slot = 2
+resupply = true
+saveNbt = false
+item = "$frag"
+
+[[items]]
+slot = 3
+resupply = false
+saveNbt = false
+item = { id = "pointblank:fcl_carlgustafm4", Count = 1 }
+
+[[items]]
+slot = 4
+resupply = true
+saveNbt = false
+item = { id = "superbwarfare:m18_smoke_grenade", Count = 2, tag = { Color = 11546150 } }
+
+[[items]]
+slot = 5
+resupply = true
+saveNbt = false
+item = { id = "pwp_medicine:bandage", Count = 2 }
+
+[[items]]
+slot = 6
+resupply = true
+saveNbt = false
+item = { id = "pointblank:fcl_carlgustaf_heat551crs", Count = 1 }
+
+[[items]]
+slot = 7
+resupply = true
+saveNbt = false
+item = { id = "pointblank:fcl_carlgustaf_hedp502", Count = 1 }
+
+[[items]]
+slot = 8
+resupply = false
+saveNbt = false
+item = "$knife"
+
+[[items]]
+slot = 9
+resupply = false
+saveNbt = false
+item = { id = "pointblank:fcl_carlgustaf_scope", Count = 1 }
+
+[[items]]
+slot = 10
+resupply = false
+saveNbt = false
+item = { id = "pwpwarfare:entrenching_tool", Count = 1 }
+
+[[items]]
+slot = 11
+resupply = false
+saveNbt = false
+item = { id = "warbornrenewed:binocular", Count = 1 }
+
+[[items]]
+slot = 12
+resupply = true
+saveNbt = false
+item = { ammo = "$primary", Count = 60 }
+
+[[items]]
+slot = 13
+resupply = true
+saveNbt = false
+item = { ammo = "$primary", Count = 60 }
+
+[[items]]
+slot = 14
+resupply = true
+saveNbt = false
+item = { ammo = "$primary", Count = 60 }
+
+[[items]]
+slot = 15
+resupply = true
+saveNbt = false
+item = { ammo = "$primary", Count = 60 }
+
+[[items]]
+slot = 36
+resupply = false
+saveNbt = false
+item = { id = "survival_instinct:military_boots", Count = 1, tag = { Damage = 0, HideFlags = 2 } }
+
+[[items]]
+slot = 37
+resupply = false
+saveNbt = false
+item = { id = "survival_instinct:military_leggings", Count = 1, tag = { Damage = 0, HideFlags = 2 } }
+
+[[items]]
+slot = 38
+resupply = false
+saveNbt = false
+item = "$vest"
+
+[[items]]
+slot = 39
+resupply = false
+saveNbt = false
+item = "$helmet"
+
+[[items]]
+slot = 41
+resupply = false
+saveNbt = true
+item = { use = "primary", scope = "$reddot", label = "Red Dot" }

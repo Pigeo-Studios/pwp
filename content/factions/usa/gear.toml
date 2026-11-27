@@ -1,0 +1,20 @@
+# Снаряжение фракции для шаблонов ролей content/roles: в шаблоне — "$имя", в описании — {имя}.
+# Прицелы — id обвеса TaCZ; в ките их можно переопределить своей строкой.
+faction = "США"
+frag = { id = "lrtactical:throwable", Count = 2, tag = { ThrowableId = "lrtactical:m67" } }
+knife = { id = "lrtactical:melee", Count = 1, tag = { MeleeWeaponId = "cs2_wt:bayonet" } }
+knife_officer = { id = "lrtactical:melee", Count = 1, tag = { MeleeWeaponId = "cs2_wt:bayoauto" } }
+helmet = { id = "warbornrenewed:opscore-multicam", Count = 1, tag = { Damage = 0, HideFlags = 2 } }
+vest = { id = "warbornrenewed:jpc", Count = 1, tag = { Damage = 0, HideFlags = 2 } }
+helmet_officer = { id = "warbornrenewed:gpngv-nato-wood", Count = 1, tag = { Damage = 0, HideFlags = 2 } }
+pistol = { gun = "m17" }
+reddot = "tacz:sight_t2"
+optic = "tacz:scope_acog_ta31"
+assault_scope = "tacz:sight_exp3"
+grenadier_scope = "tacz:sight_t2"
+lmg_scope = "tacz:sight_coyote"
+marksman_scope = "tacz:scope_acog_ta31"
+sniper_scope = "tacz:scope_qmk152"
+scout_scope = "gucci_attachments:scope_holosun"
+drone_scope = "tacz:sight_t2"
+sapper_scope = "tacz:sight_t2"

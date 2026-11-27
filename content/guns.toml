@@ -1,0 +1,296 @@
+# Каталог стволов TaCZ для шаблонов китов (tools/pwp_content.py): в ките gun = "<ключ>".
+# name — подпись (описание кита, «M4A1 (Red Dot)»), ammo — патрон, mag — магазин, mode — режим огня.
+
+[ai_awp]
+id = "maxstuff:ai_awp"
+name = "AWP"
+ammo = "tacz:308"
+mag = 10
+mode = "SEMI"
+
+[cz75]
+id = "tacz:cz75"
+name = "CZ-75"
+ammo = "tacz:9mm"
+mag = 16
+mode = "SEMI"
+
+[fn_evolys]
+id = "tacz:fn_evolys"
+name = "FN Evolys"
+ammo = "tacz:308"
+mag = 75
+mode = "AUTO"
+
+[g36]
+id = "maxstuff:g36"
+name = "G36K"
+ammo = "tacz:556x45"
+mag = 30
+mode = "AUTO"
+
+[hk416c]
+id = "maxstuff:hk416c"
+name = "HK416"
+ammo = "tacz:556x45"
+mag = 30
+mode = "AUTO"
+
+[hk416d]
+id = "tacz:hk416d"
+name = "HK416D"
+ammo = "tacz:556x45"
+mag = 30
+mode = "AUTO"
+
+[hk417]
+id = "maxstuff:hk417"
+name = "HK417"
+ammo = "tacz:308"
+mag = 20
+mode = "AUTO"
+
+[kar98]
+id = "tacz:kar98"
+name = "Kar98k"
+ammo = "tacz:792x57"
+mag = 4
+mode = "SEMI"
+
+[lwmmg]
+id = "rfp:lwmmg"
+name = "LWMMG"
+ammo = "rfp:nm338"
+mag = 75
+mode = "AUTO"
+
+[m17]
+id = "maxstuff:m17"
+name = "M17"
+ammo = "tacz:9mm"
+mag = 17
+mode = "SEMI"
+
+[m249]
+id = "tacz:m249"
+name = "M249 SAW"
+ammo = "tacz:556x45"
+mag = 75
+mode = "AUTO"
+
+[m320t]
+id = "maxstuff:m320t"
+name = "M320"
+ammo = "tacz:40mm"
+mag = 1
+mode = "SEMI"
+
+[m4a1]
+id = "tacz:m4a1"
+name = "M4A1"
+ammo = "tacz:556x45"
+mag = 30
+mode = "AUTO"
+
+[m700]
+id = "tacz:m700"
+name = "M700"
+ammo = "tacz:30_06"
+mag = 5
+mode = "SEMI"
+
+[m95]
+id = "tacz:m95"
+name = "M95"
+ammo = "tacz:50bmg"
+mag = 5
+mode = "SEMI"
+
+[mg43]
+id = "rfp:mg43"
+name = "MG-43"
+ammo = "tacz:308"
+mag = 100
+mode = "AUTO"
+
+[mk11]
+id = "maxstuff:mk11"
+name = "MK11"
+ammo = "tacz:308"
+mag = 20
+mode = "SEMI"
+
+[mk14]
+id = "tacz:mk14"
+name = "Mk14 EBR"
+ammo = "tacz:308"
+mag = 10
+mode = "SEMI"
+
+[mk18]
+id = "maxstuff:mk18"
+name = "MK18 MOD"
+ammo = "tacz:556x45"
+mag = 30
+mode = "AUTO"
+
+[mk47]
+id = "maxstuff:mk47"
+name = "MK47"
+ammo = "tacz:762x39"
+mag = 30
+mode = "AUTO"
+
+[hk_mp5a5]
+id = "tacz:hk_mp5a5"
+name = "MP5A5"
+ammo = "tacz:9mm"
+mag = 30
+mode = "AUTO"
+
+[mp7]
+id = "maxstuff:mp7"
+name = "MP7"
+ammo = "tacz:46x30"
+mag = 40
+mode = "AUTO"
+
+[msr]
+id = "maxstuff:msr"
+name = "MSR"
+ammo = "tacz:30_06"
+mag = 7
+mode = "SEMI"
+
+[p320]
+id = "tacz:p320"
+name = "P320"
+ammo = "tacz:45acp"
+mag = 12
+mode = "SEMI"
+
+[6p41bp]
+id = "rfp:6p41bp"
+name = "PKP 6П41"
+ammo = "tacz:762x54"
+mag = 100
+mode = "AUTO"
+
+[scar_l]
+id = "tacz:scar_l"
+name = "SCAR-L"
+ammo = "tacz:556x45"
+mag = 30
+mode = "AUTO"
+
+[z15_a]
+id = "maxstuff:z15_a"
+name = "Z-15"
+ammo = "tacz:545x39"
+mag = 30
+mode = "AUTO"
+
+[ak12]
+id = "maxstuff:ak12"
+name = "АК-12"
+ammo = "tacz:545x39"
+mag = 30
+mode = "AUTO"
+
+[ak47]
+id = "tacz:ak47"
+name = "АК-47"
+ammo = "tacz:762x39"
+mag = 30
+mode = "AUTO"
+
+[ak74m]
+id = "maxstuff:ak74m"
+name = "АК-74М"
+ammo = "tacz:545x39"
+mag = 30
+mode = "AUTO"
+
+[aks74u]
+id = "maxstuff:aks74u"
+name = "АКС-74У"
+ammo = "tacz:545x39"
+mag = 30
+mode = "AUTO"
+
+[vector9]
+id = "maxstuff:vector9"
+name = "Вектор"
+ammo = "tacz:9mm"
+mag = 24
+mode = "AUTO"
+
+[glock_17]
+id = "tacz:glock_17"
+name = "Глок-17"
+ammo = "tacz:9mm"
+mag = 17
+mode = "SEMI"
+
+[glock_18c]
+id = "maxstuff:glock_18c"
+name = "Глок-18"
+ammo = "tacz:9mm"
+mag = 17
+mode = "SEMI"
+
+[pkp]
+id = "cib:pkp"
+name = "ПКП"
+ammo = "tacz:762x54"
+mag = 70
+mode = "AUTO"
+
+[ppsh41]
+id = "cib:ppsh41"
+name = "ППШ-41"
+ammo = "tacz:762x25"
+mag = 20
+mode = "AUTO"
+
+[rpk]
+id = "tacz:rpk"
+name = "РПК"
+ammo = "tacz:762x39"
+mag = 40
+mode = "AUTO"
+
+[rpk16]
+id = "maxstuff:rpk16"
+name = "РПК-16"
+ammo = "tacz:545x39"
+mag = 40
+mode = "AUTO"
+
+[sv98]
+id = "cib:sv98"
+name = "СВ-98"
+ammo = "tacz:762x54"
+mag = 10
+mode = "SEMI"
+
+[svd]
+id = "cib:svd"
+name = "СВД"
+ammo = "tacz:762x54"
+mag = 10
+mode = "SEMI"
+
+[sks_wooden]
+id = "maxstuff:sks_wooden"
+name = "СКС"
+ammo = "tacz:762x39"
+mag = 9
+mode = "SEMI"
+
+[type56]
+id = "cib:type56"
+name = "Тип-56"
+ammo = "tacz:762x39"
+mag = 30
+mode = "AUTO"

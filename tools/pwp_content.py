@@ -3,7 +3,11 @@
 Раскладка content/:
   content/content.toml                         — порядок фракций в собранных файлах
   content/factions/<ф>/faction.toml            — порядок китов и дивизий фракции
-  content/factions/<ф>/kits/<кит>.toml         — один кит (поля как у KitDefinition, items — [[items]])
+  content/factions/<ф>/kits/<кит>.toml         — один кит: role = "<шаблон>" + отличия (см. «шаблоны ролей»)
+                                                 или полный (поля как у KitDefinition, items — [[items]])
+  content/roles/<роль>.toml                    — шаблон роли: поля кита + [[items]] с "$переменными"
+  content/factions/<ф>/gear.toml               — снаряжение фракции для шаблонов (гранаты, нож, броня, прицелы)
+  content/guns.toml                            — каталог стволов TaCZ (id, имя, патрон, магазин, режим)
   content/factions/<ф>/vehicles.toml           — пул техники фракции ([[vehicle]])
   content/factions/<ф>/divisions/<id>.toml     — одна дивизия
 
@@ -14,6 +18,7 @@ maps/vehicles/divisions.sql. Сборка детерминирована: тот
   py -3 tools/pwp_content.py export   — maps/ → content/ (разовый переезд или после старых генераторов)
   py -3 tools/pwp_content.py build    — content/ → maps/
   py -3 tools/pwp_content.py check    — собрать в память и сравнить с maps/ побайтно (код 1 при расхождении)
+  py -3 tools/pwp_content.py compact  — полные киты → «кит в 5 строк» по шаблонам content/roles (где совпадает)
   py -3 tools/pwp_content.py push [--apply] [--prune] [--faction F]
                                       — content/ → core: без --apply только показывает разницу
   py -3 tools/pwp_content.py pull [--prune] [--faction F]
@@ -194,7 +199,7 @@ def write_all(model):
     for f, fac in model["factions"].items():
         fdir = CONTENT / "factions" / f
         for stem, k in fac["kits"]:
-            write(fdir / "kits" / f"{stem}.toml", kit_lines(k))
+            write(fdir / "kits" / f"{stem}.toml", kit_file_lines(f, stem, k))
         if fac["vehicles"]:
             write(fdir / "vehicles.toml", vehicles_lines(fac["vehicles"]))
         for stem, d in fac["divisions"]:
@@ -296,16 +301,294 @@ def require(d: dict, keys, where: str):
         raise ContentError(f"{where}: нет полей {miss}")
 
 
+# ------------------------------------------------------------------ шаблоны ролей («кит в 5 строк»)
+# Кит с полем role разворачивается из content/roles/<role>.toml. Имена "$x" ищутся в ките, потом в
+# content/factions/<ф>/gear.toml. Формы значений в items:
+#   "$x"                                   — значение переменной x
+#   { use = "x", Count = 1 }               — копия x с заменой полей
+#   { gun = "ak74m", scope = "$reddot", muzzle, grip, stock, label = "Red Dot", title, mag, mode }
+#                                          — ствол TaCZ из content/guns.toml (label → «АК-74М (Red Dot)»)
+#   { ammo = "$primary", Count = 60 }      — патроны ствола (или ammo = "tacz:9mm")
+# В описании и имени кита {x} — подпись переменной (у ствола — его name). [slots] в ките: "14" = false убирает
+# слот шаблона, "14" = { item = … } заменяет (resupply/saveNbt — из шаблона, если не заданы).
+KIT_RESERVED = {"role", "slots", "slotSkins", *KIT_FIELDS}
+ATTACH = (("scope", "AttachmentSCOPE"), ("muzzle", "AttachmentMUZZLE"), ("grip", "AttachmentGRIP"),
+          ("stock", "AttachmentSTOCK"))
+GUN_KEYS = {"gun", "mag", "mode", "label", "title", *(k for k, _ in ATTACH)}
+_PLACE = re.compile(r"\{([A-Za-z_][A-Za-z0-9_]*)\}")
+
+
+class Expander:
+    def __init__(self, guns: dict, scopes: list[dict], where: str):
+        self.guns, self.scopes, self.where = guns, scopes, where
+
+    def var(self, name: str, seen=()):
+        if name in seen:
+            raise ContentError(f"{self.where}: переменная ${name} ссылается сама на себя")
+        for s in self.scopes:
+            if name in s:
+                return self.resolve(s[name], (*seen, name))
+        raise ContentError(f"{self.where}: нет переменной ${name} (ни в ките, ни в gear.toml фракции)")
+
+    def resolve(self, v, seen=()):
+        """Подставить $x и use — без разворота стволов (спека ствола остаётся спекой)."""
+        if isinstance(v, str) and v.startswith("$"):
+            return self.var(v[1:], seen)
+        if isinstance(v, dict):
+            if "use" in v:
+                base = self.var(v["use"], seen)
+                if not isinstance(base, dict):
+                    raise ContentError(f"{self.where}: use = \"{v['use']}\" — не таблица")
+                return {**base, **{k: self.resolve(x, seen) for k, x in v.items() if k != "use"}}
+            return {k: self.resolve(x, seen) for k, x in v.items()}
+        if isinstance(v, list):
+            return [self.resolve(x, seen) for x in v]
+        return v
+
+    def gun(self, key: str) -> dict:
+        if key not in self.guns:
+            raise ContentError(f"{self.where}: ствола «{key}» нет в content/guns.toml")
+        return self.guns[key]
+
+    def item(self, v):
+        """Значение → предмет (dict id/Count/tag), стволы и патроны развёрнуты."""
+        v = self.resolve(v)
+        if isinstance(v, dict) and "gun" in v:
+            extra = set(v) - GUN_KEYS
+            if extra:
+                raise ContentError(f"{self.where}: у ствола лишние поля {sorted(extra)}")
+            g = self.gun(v["gun"])
+            tag = {"HasBulletInBarrel": 1, "GunId": g["id"], "GunFireMode": v.get("mode", g["mode"]),
+                   "GunCurrentAmmoCount": v.get("mag", g["mag"])}
+            title = v.get("title") or (f"{g['name']} ({v['label']})" if v.get("label") else None)
+            if title:
+                tag["display"] = {"Name": '{"text":"%s"}' % title}
+            for k, nbt in ATTACH:
+                if v.get(k):
+                    tag[nbt] = {"id": "tacz:attachment", "Count": 1, "tag": {"AttachmentId": v[k]}}
+            return {"id": "tacz:modern_kinetic_gun", "Count": 1, "tag": tag}
+        if isinstance(v, dict) and "ammo" in v:
+            a = v["ammo"]
+            ammo_id = self.gun(a["gun"])["ammo"] if isinstance(a, dict) else a
+            return {"id": "tacz:ammo", "Count": v.get("Count", 1), "tag": {"AmmoId": ammo_id}}
+        return v
+
+    def text(self, s):
+        if not isinstance(s, str):
+            return s
+
+        def sub(m):
+            x = self.var(m.group(1))
+            return self.gun(x["gun"])["name"] if isinstance(x, dict) and "gun" in x else str(x)
+
+        return _PLACE.sub(sub, s)
+
+
+def load_guns() -> dict:
+    p = CONTENT / "guns.toml"
+    guns = load(p) if p.exists() else {}
+    for k, g in guns.items():
+        require(g, ("id", "name", "ammo", "mag", "mode"), f"{rel(p)} [{k}]")
+    return guns
+
+
+def load_roles() -> dict:
+    roles = {}
+    for p in sorted((CONTENT / "roles").glob("*.toml")):
+        d = load(p)
+        require(d, (*KIT_FIELDS, "slotSkins", "items"), rel(p))
+        roles[p.stem] = d
+    return roles
+
+
+def expand_kit(d: dict, role: dict, gear: dict, guns: dict, where: str) -> dict:
+    """Компактный кит (role + переменные + [slots]) → полный кит модели."""
+    kvars = {k: v for k, v in d.items() if k not in KIT_RESERVED}
+    ex = Expander(guns, [kvars, gear], where)
+    items = {it["slot"]: dict(it) for it in role["items"]}
+    for s, o in (d.get("slots") or {}).items():
+        if not str(s).isdigit():
+            raise ContentError(f"{where}: [slots] ключ «{s}» — не номер слота")
+        s = int(s)
+        if o is False:
+            items.pop(s, None)
+        elif isinstance(o, dict) and "item" in o:
+            base = items.get(s, {})
+            items[s] = {"slot": s, "resupply": o.get("resupply", base.get("resupply", False)),
+                        "saveNbt": o.get("saveNbt", base.get("saveNbt", False)), "item": o["item"]}
+        else:
+            raise ContentError(f"{where}: [slots] {s} — false или {{ item = … }}")
+    out = {k: ex.text(d.get(k, role[k])) for k in KIT_FIELDS}
+    out["slotSkins"] = d.get("slotSkins", role["slotSkins"])
+    out["items"] = [{"slot": s, "resupply": it["resupply"], "saveNbt": it["saveNbt"], "item": ex.item(it["item"])}
+                    for s, it in sorted(items.items())]
+    return out
+
+
+def gun_spec(item: dict, guns: dict, by_id: dict):
+    """Предмет-ствол → спека { gun = … }, если она разворачивается ровно в него; иначе None."""
+    tag = item.get("tag") or {}
+    if item.get("id") != "tacz:modern_kinetic_gun" or tag.get("GunId") not in by_id:
+        return None
+    key = by_id[tag["GunId"]]
+    g = guns[key]
+    spec = {"gun": key}
+    if tag.get("GunFireMode") != g["mode"]:
+        spec["mode"] = tag.get("GunFireMode")
+    if tag.get("GunCurrentAmmoCount") != g["mag"]:
+        spec["mag"] = tag.get("GunCurrentAmmoCount")
+    name = (tag.get("display") or {}).get("Name")
+    if name:
+        m = re.fullmatch(r'\{"text":"(.*)"\}', name)
+        if not m:
+            return None
+        t = m.group(1)
+        lm = re.fullmatch(re.escape(g["name"]) + r" \((.+)\)", t)
+        spec.update({"label": lm.group(1)} if lm else {"title": t})
+    for k, nbt in ATTACH:
+        if nbt in tag:
+            spec[k] = ((tag[nbt] or {}).get("tag") or {}).get("AttachmentId")
+    ex = Expander(guns, [], "")
+    try:
+        return spec if json.dumps(ex.item(spec), ensure_ascii=False) == json.dumps(item, ensure_ascii=False) else None
+    except ContentError:
+        return None
+
+
+def compact_kit(kit: dict, role_name: str, role: dict, gear: dict, guns: dict, where: str):
+    """Полный кит → компактный (dict для kit_compact_lines), если развёртка совпадает байт в байт; иначе None."""
+    by_id = {g["id"]: k for k, g in guns.items()}
+    tmpl_vars = []
+
+    def walk(v):
+        if isinstance(v, str) and v.startswith("$"):
+            tmpl_vars.append(v[1:])
+        elif isinstance(v, dict):
+            if "use" in v:
+                tmpl_vars.append(v["use"])
+            for x in v.values():
+                walk(x)
+        elif isinstance(v, list):
+            for x in v:
+                walk(x)
+
+    for it in role["items"]:
+        walk(it["item"])
+    have = {it["slot"]: it for it in kit["items"]}
+    kvars = {}
+    for name in dict.fromkeys(tmpl_vars):
+        if name in gear:
+            continue
+        src = next((it for it in role["items"] if it["item"] == f"${name}" and it["slot"] in have), None)
+        if src is None:
+            continue  # не выводится из кита: слоты с ней уйдут в [slots], проверка ниже это подтвердит
+        got = have[src["slot"]]["item"]
+        kvars[name] = gun_spec(got, guns, by_id) or got
+    ex = Expander(guns, [kvars, gear], where)
+    out = {"role": role_name}
+    for k in KIT_FIELDS:
+        try:
+            same_text = ex.text(role[k]) == kit[k]
+        except ContentError:
+            same_text = False
+        if not same_text:
+            out[k] = kit[k]
+    if kit["slotSkins"] != role["slotSkins"]:
+        out["slotSkins"] = kit["slotSkins"]
+    out.update(kvars)
+    slots = {}
+    tmpl = {it["slot"]: it for it in role["items"]}
+    for s, it in tmpl.items():
+        if s not in have:
+            slots[str(s)] = False
+            continue
+        mine = have[s]
+        try:
+            same_item = json.dumps(ex.item(it["item"]), ensure_ascii=False) == json.dumps(mine["item"], ensure_ascii=False)
+        except ContentError:
+            same_item = False
+        if not (same_item and mine["resupply"] == it["resupply"] and mine["saveNbt"] == it["saveNbt"]):
+            slots[str(s)] = slot_override(mine, it, ex, gear, guns, by_id)
+    for s, mine in have.items():
+        if s not in tmpl:
+            slots[str(s)] = slot_override(mine, None, ex, gear, guns, by_id)
+    if slots:
+        out["slots"] = dict(sorted(slots.items(), key=lambda kv: int(kv[0])))
+    try:
+        back = expand_kit(out, role, gear, guns, where)
+    except ContentError:
+        return None
+    if json.dumps(back, ensure_ascii=False) != json.dumps(kit, ensure_ascii=False):
+        return None
+    return out
+
+
+def slot_override(mine: dict, tmpl, ex: Expander, gear: dict, guns, by_id) -> dict:
+    o = {}
+    if tmpl is None or mine["resupply"] != tmpl["resupply"]:
+        o["resupply"] = mine["resupply"]
+    if tmpl is None or mine["saveNbt"] != tmpl["saveNbt"]:
+        o["saveNbt"] = mine["saveNbt"]
+    o["item"] = short_item(mine["item"], ex, gear, guns, by_id)
+    return o
+
+
+def short_item(item: dict, ex: Expander, gear: dict, guns, by_id):
+    """Самая короткая запись предмета: "$x" из gear, патроны ствола, спека ствола — или как есть."""
+    want = json.dumps(item, ensure_ascii=False)
+    cands = [f"${k}" for k in gear]
+    if item.get("id") == "tacz:ammo":
+        cands += [{"ammo": f"${k}", "Count": item.get("Count")} for k in ("primary", *gear)]
+    for c in cands:
+        try:
+            if json.dumps(ex.item(c), ensure_ascii=False) == want:
+                return c
+        except (ContentError, KeyError, TypeError):
+            continue
+    if item.get("id") == "tacz:modern_kinetic_gun":
+        tag = item.get("tag") or {}
+        base = ex.resolve("$primary") if any(s is not None and "primary" in s for s in ex.scopes) else None
+        if isinstance(base, dict) and base.get("gun") and tag.get("GunId") == guns[base["gun"]]["id"]:
+            spec = gun_spec(item, guns, by_id)
+            if spec:
+                alt = {"use": "primary", **{k: v for k, v in spec.items() if base.get(k) != v}}
+                alt.update({k: "" for k in base if k not in spec})
+                try:
+                    if json.dumps(ex.item(alt), ensure_ascii=False) == want:
+                        return alt
+                except ContentError:
+                    pass
+    return gun_spec(item, guns, by_id) or item
+
+
+def kit_compact_lines(c: dict) -> list[str]:
+    lines = [f"role = {t_str(c['role'])}"]
+    lines += [f"{t_key(k)} = {t_val(v)}" for k, v in c.items() if k not in ("role", "slots")]
+    if c.get("slots"):
+        lines += ["", "[slots]"] + [f"{k} = {t_val(v)}" for k, v in c["slots"].items()]
+    return lines
+
+
 def load_content() -> dict:
     meta = load(CONTENT / "content.toml")
     meta = {k: list(meta.get(k, [])) for k in ("kit_factions", "vehicle_factions", "division_factions")}
-    model = {"meta": meta, "factions": {}}
+    model = {"meta": meta, "factions": {}, "compact": set()}
+    guns, roles = load_guns(), load_roles()
     for f in faction_names(model):
         fdir = CONTENT / "factions" / f
         order = load(fdir / "faction.toml") if (fdir / "faction.toml").exists() else {}
+        gear = load(fdir / "gear.toml") if (fdir / "gear.toml").exists() else {}
         fac = model["factions"].setdefault(f, empty_faction())
         for p in ordered(fdir / "kits", order.get("kits", []), "киты"):
             d = load(p)
+            if "role" in d:
+                if "items" in d:
+                    raise ContentError(f"{rel(p)}: role и [[items]] вместе — либо шаблон, либо полный кит")
+                if d["role"] not in roles:
+                    raise ContentError(f"{rel(p)}: шаблона content/roles/{d['role']}.toml нет")
+                fac["kits"].append((p.stem, expand_kit(d, roles[d["role"]], gear, guns, rel(p))))
+                model["compact"].add((f, p.stem))
+                continue
             require(d, (*KIT_FIELDS, "slotSkins"), rel(p))
             fac["kits"].append((p.stem, {**{k: d[k] for k in KIT_FIELDS}, "slotSkins": d["slotSkins"],
                                          "items": d.get("items", [])}))
@@ -542,6 +825,40 @@ def push(apply: bool, prune: bool, only: str | None) -> int:
     return 0
 
 
+def kit_file_lines(f: str, stem: str, k: dict) -> list[str]:
+    """Строки файла кита: компактно по шаблону роли (content/roles/<stem>.toml), если развёртка совпадает, иначе полностью."""
+    roles = load_roles()
+    if stem in roles:
+        gear_p = CONTENT / "factions" / f / "gear.toml"
+        gear = load(gear_p) if gear_p.exists() else {}
+        c = compact_kit(k, stem, roles[stem], gear, load_guns(), f"{f}/{stem}")
+        if c is not None:
+            return kit_compact_lines(c)
+    return kit_lines(k)
+
+
+def compact_all() -> int:
+    """Переписать полные киты в компактные там, где есть шаблон роли и развёртка совпадает байт в байт."""
+    model = load_content()
+    done = kept = 0
+    for f, fac in model["factions"].items():
+        for stem, k in fac["kits"]:
+            if (f, stem) in model["compact"]:
+                continue
+            lines = kit_file_lines(f, stem, k)
+            if lines[0].startswith("role = "):
+                write(CONTENT / "factions" / f / "kits" / f"{stem}.toml", lines)
+                done += 1
+            else:
+                kept += 1
+                print(f"  полный: {f}/{stem}")
+    problems = check()
+    for p in problems:
+        print("ERROR", p)
+    print(f"OK compact: по шаблону {done}, осталось полными {kept}")
+    return 1 if problems else 0
+
+
 def pull(prune: bool, only: str | None) -> int:
     local = load_content()
     core = Core()
@@ -577,7 +894,7 @@ def pull(prune: bool, only: str | None) -> int:
                 else:
                     stem = fac["kits"][idx][0]
                     fac["kits"][idx] = (stem, k)
-                write(fdir / "kits" / f"{stem}.toml", kit_lines(k))
+                write(fdir / "kits" / f"{stem}.toml", kit_file_lines(f, stem, k))
             elif kind == "vehicle":
                 idx = next((i for i, v in enumerate(fac["vehicles"]) if v["name"] == n), None)
                 if sign == "-":
@@ -656,6 +973,8 @@ def main(argv) -> int:
                 print("ERROR", p)
             print("OK content/ == maps/" if not problems else f"Итог: расхождений {len(problems)}")
             return 1 if problems else 0
+        if cmd == "compact":
+            return compact_all()
         if cmd == "push":
             return push("--apply" in flags, "--prune" in flags, only)
         if cmd == "pull":

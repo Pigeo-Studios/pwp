@@ -1,0 +1,130 @@
+# Шаблон роли «lmg»: кит фракции — role = "lmg" + primary = { gun = … } + отличия в [slots].
+# "$x" — из gear.toml фракции или из кита; { use = "primary", scope = …, label = … } — вариант основного ствола.
+kitName = "LMG"
+category = "DIRECT_COMBAT"
+description = "{faction} · Пулемётчик — подавляющий огонь — длинная очередь держит противника в укрытии · Оружие: {primary} · Альтернативы: оптика"
+leaderOnly = false
+maxPerTeam = 4
+maxPerSquad = 1
+minSquadPlayers = 0
+slotSkins = { 41 = ["__ALT__PRIMARY"] }
+
+[[items]]
+slot = 0
+resupply = false
+saveNbt = true
+item = "$primary"
+
+[[items]]
+slot = 1
+resupply = false
+saveNbt = true
+item = "$pistol"
+
+[[items]]
+slot = 2
+resupply = true
+saveNbt = false
+item = "$frag"
+
+[[items]]
+slot = 3
+resupply = true
+saveNbt = false
+item = { id = "superbwarfare:m18_smoke_grenade", Count = 2, tag = { Color = 11546150 } }
+
+[[items]]
+slot = 4
+resupply = true
+saveNbt = false
+item = { id = "pwp_medicine:bandage", Count = 2 }
+
+[[items]]
+slot = 7
+resupply = false
+saveNbt = false
+item = { id = "pwpwarfare:entrenching_tool", Count = 1 }
+
+[[items]]
+slot = 8
+resupply = false
+saveNbt = false
+item = "$knife"
+
+[[items]]
+slot = 9
+resupply = false
+saveNbt = false
+item = { id = "warbornrenewed:binocular", Count = 1 }
+
+[[items]]
+slot = 10
+resupply = true
+saveNbt = false
+item = { ammo = "$primary", Count = 60 }
+
+[[items]]
+slot = 11
+resupply = true
+saveNbt = false
+item = { ammo = "$primary", Count = 60 }
+
+[[items]]
+slot = 12
+resupply = true
+saveNbt = false
+item = { ammo = "$primary", Count = 60 }
+
+[[items]]
+slot = 13
+resupply = true
+saveNbt = false
+item = { ammo = "$primary", Count = 60 }
+
+[[items]]
+slot = 14
+resupply = true
+saveNbt = false
+item = { ammo = "$primary", Count = 60 }
+
+[[items]]
+slot = 15
+resupply = true
+saveNbt = false
+item = { ammo = "$primary", Count = 60 }
+
+[[items]]
+slot = 16
+resupply = true
+saveNbt = false
+item = { ammo = "$pistol", Count = 60 }
+
+[[items]]
+slot = 36
+resupply = false
+saveNbt = false
+item = { id = "survival_instinct:military_boots", Count = 1, tag = { Damage = 0, HideFlags = 2 } }
+
+[[items]]
+slot = 37
+resupply = false
+saveNbt = false
+item = { id = "survival_instinct:military_leggings", Count = 1, tag = { Damage = 0, HideFlags = 2 } }
+
+[[items]]
+slot = 38
+resupply = false
+saveNbt = false
+item = "$vest"
+
+[[items]]
+slot = 39
+resupply = false
+saveNbt = false
+item = "$helmet"
+
+[[items]]
+slot = 41
+resupply = false
+saveNbt = true
+item = { use = "primary", scope = "$lmg_scope", label = "Optic" }

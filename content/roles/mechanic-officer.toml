@@ -1,0 +1,118 @@
+# Шаблон роли «mechanic-officer»: кит фракции — role = "mechanic-officer" + primary = { gun = … } + отличия в [slots].
+# "$x" — из gear.toml фракции или из кита; { use = "primary", scope = …, label = … } — вариант основного ствола.
+kitName = "Mechanic Officer"
+category = "SUPPORT"
+description = "{faction} · Механик-офицер — руководит ремонтами — лидер экипажей и ремзоны · Оружие: {primary}"
+leaderOnly = true
+maxPerTeam = 3
+maxPerSquad = 1
+minSquadPlayers = 0
+slotSkins = {}
+
+[[items]]
+slot = 0
+resupply = false
+saveNbt = true
+item = "$primary"
+
+[[items]]
+slot = 1
+resupply = false
+saveNbt = true
+item = "$pistol"
+
+[[items]]
+slot = 2
+resupply = true
+saveNbt = false
+item = "$frag"
+
+[[items]]
+slot = 3
+resupply = true
+saveNbt = false
+item = { id = "superbwarfare:m18_smoke_grenade", Count = 2, tag = { Color = 11546150 } }
+
+[[items]]
+slot = 4
+resupply = true
+saveNbt = false
+item = { id = "pwp_medicine:bandage", Count = 2 }
+
+[[items]]
+slot = 5
+resupply = false
+saveNbt = true
+item = { id = "superbwarfare:repair_tool", Count = 1, tag = { Energy = 100000 } }
+
+[[items]]
+slot = 6
+resupply = false
+saveNbt = false
+item = { id = "pwpwarfare:squad_leader_radio", Count = 1 }
+
+[[items]]
+slot = 7
+resupply = true
+saveNbt = false
+item = { id = "superbwarfare:m18_smoke_grenade", Count = 2, tag = { Color = 11546150 } }
+
+[[items]]
+slot = 8
+resupply = false
+saveNbt = false
+item = "$knife_officer"
+
+[[items]]
+slot = 9
+resupply = false
+saveNbt = false
+item = { id = "warbornrenewed:binocular", Count = 1 }
+
+[[items]]
+slot = 10
+resupply = true
+saveNbt = false
+item = { ammo = "$primary", Count = 60 }
+
+[[items]]
+slot = 11
+resupply = true
+saveNbt = false
+item = { ammo = "$primary", Count = 60 }
+
+[[items]]
+slot = 12
+resupply = true
+saveNbt = false
+item = { ammo = "$primary", Count = 60 }
+
+[[items]]
+slot = 13
+resupply = true
+saveNbt = false
+item = { ammo = "$pistol", Count = 60 }
+
+[[items]]
+slot = 36
+resupply = false
+saveNbt = false
+item = { id = "survival_instinct:military_boots", Count = 1, tag = { Damage = 0, HideFlags = 2 } }
+
+[[items]]
+slot = 37
+resupply = false
+saveNbt = false
+item = { id = "survival_instinct:military_leggings", Count = 1, tag = { Damage = 0, HideFlags = 2 } }
+
+[[items]]
+slot = 38
+resupply = false
+saveNbt = false
+item = "$vest"
+
+[[items]]
+slot = 39
+resupply = false
+saveNbt = false
+item = "$helmet_officer"

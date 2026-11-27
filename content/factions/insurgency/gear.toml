@@ -1,0 +1,10 @@
+# Снаряжение фракции для шаблонов ролей content/roles: в шаблоне — "$имя", в описании — {имя}.
+# Прицелы — id обвеса TaCZ; в ките их можно переопределить своей строкой.
+faction = "Инсургенты"
+frag = { id = "superbwarfare:rgo_grenade", Count = 2 }
+knife = { id = "lrtactical:melee", Count = 1, tag = { MeleeWeaponId = "cs2_wt:stiletto" } }
+knife_officer = { id = "lrtactical:melee", Count = 1, tag = { MeleeWeaponId = "cs2_wt:stiletto" } }
+helmet = { id = "warbornrenewed:pastgt-black", Count = 1, tag = { Damage = 0, HideFlags = 2 } }
+vest = { id = "warbornrenewed:iotv-black", Count = 1, tag = { Damage = 0, HideFlags = 2 } }
+helmet_officer = { id = "warbornrenewed:pastgt-black", Count = 1, tag = { Damage = 0, HideFlags = 2 } }
+pistol = { gun = "cz75" }

@@ -1,0 +1,112 @@
+# Шаблон роли «sniper»: кит фракции — role = "sniper" + primary = { gun = … } + отличия в [slots].
+# "$x" — из gear.toml фракции или из кита; { use = "primary", scope = …, label = … } — вариант основного ствола.
+kitName = "Sniper"
+category = "SPECIALIST"
+description = "{faction} · Снайпер — одна пуля — одна цель — работает из глубокого тыла · Оружие: {primary}"
+leaderOnly = false
+maxPerTeam = 2
+maxPerSquad = 1
+minSquadPlayers = 0
+slotSkins = {}
+
+[[items]]
+slot = 0
+resupply = false
+saveNbt = true
+item = "$primary"
+
+[[items]]
+slot = 1
+resupply = false
+saveNbt = true
+item = "$pistol"
+
+[[items]]
+slot = 2
+resupply = true
+saveNbt = false
+item = { use = "frag", Count = 1 }
+
+[[items]]
+slot = 3
+resupply = true
+saveNbt = false
+item = { id = "superbwarfare:claymore_mine", Count = 1 }
+
+[[items]]
+slot = 4
+resupply = true
+saveNbt = false
+item = { id = "superbwarfare:m18_smoke_grenade", Count = 2, tag = { Color = 11546150 } }
+
+[[items]]
+slot = 5
+resupply = true
+saveNbt = false
+item = { id = "pwp_medicine:bandage", Count = 2 }
+
+[[items]]
+slot = 7
+resupply = false
+saveNbt = false
+item = { id = "pwpwarfare:entrenching_tool", Count = 1 }
+
+[[items]]
+slot = 8
+resupply = false
+saveNbt = false
+item = "$knife"
+
+[[items]]
+slot = 9
+resupply = false
+saveNbt = false
+item = { id = "warbornrenewed:binocular", Count = 1 }
+
+[[items]]
+slot = 10
+resupply = true
+saveNbt = false
+item = { ammo = "$primary", Count = 60 }
+
+[[items]]
+slot = 11
+resupply = true
+saveNbt = false
+item = { ammo = "$primary", Count = 60 }
+
+[[items]]
+slot = 12
+resupply = true
+saveNbt = false
+item = { ammo = "$pistol", Count = 60 }
+
+[[items]]
+slot = 36
+resupply = false
+saveNbt = false
+item = { id = "survival_instinct:military_boots", Count = 1, tag = { Damage = 0, HideFlags = 2 } }
+
+[[items]]
+slot = 37
+resupply = false
+saveNbt = false
+item = { id = "survival_instinct:military_leggings", Count = 1, tag = { Damage = 0, HideFlags = 2 } }
+
+[[items]]
+slot = 42
+resupply = false
+saveNbt = false
+item = { id = "warbornrenewed:ghillie-helmet-desert", Count = 1, tag = { Damage = 0, HideFlags = 2 } }
+
+[[items]]
+slot = 44
+resupply = false
+saveNbt = false
+item = { id = "warbornrenewed:ghillie-body-desert", Count = 1, tag = { Damage = 0, HideFlags = 2 } }
+
+[[items]]
+slot = 46
+resupply = false
+saveNbt = false
+item = { id = "warbornrenewed:ghillie-legs-desert", Count = 1, tag = { Damage = 0, HideFlags = 2 } }
