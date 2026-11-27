@@ -56,6 +56,9 @@ public final class TopHud {
 
     private static final Component INV_SETUP = Component.translatable(HUD + "invasion.setup_label");
     private static final Component INV_BLOCKADE = Component.translatable(HUD + "invasion.blockade_label");
+    /** Короткая подпись подготовки защитников — когда полная не влезает в верхний столбец (узкий экран). */
+    private static final Component INV_SETUP_SHORT = Component.translatable(HUD + "invasion.setup_label_short");
+
     private static final Component ST_LOCKED = Component.translatable(HUD + "point.blocked");
     private static final Component ST_CONTESTED = Component.translatable(HUD + "point.state.contested");
     private static final Component ST_CAPTURING = Component.translatable(HUD + "point.state.capturing");
@@ -454,24 +457,35 @@ public final class TopHud {
         return true;
     }
 
+    /**
+     * Фаза Invasion после GO: защитникам — «Подготовка защитников», атакующим — «Блокада» + таймер. Узкий верхний
+     * столбец (окно 854×480, крупный GUI): полная подпись → короткая → таймер второй строкой → «…».
+     */
     private void invasion(GuiGraphics g, Font font, HudZones z, Model m) {
-        Component label = m.invasionDefender ? INV_SETUP : INV_BLOCKADE;
         String t = invasionClock.of(m.invasionSeconds);
-        int fixed =
-                HudTheme.PLATE_STRIPE + 2 * HudTheme.PAD_X + WTheme.HUD_ICON + 2 * WTheme.HUD_ICON_GAP + font.width(t);
-        // ширина по содержимому (не больше стека): подпись и таймер не налезают, подпись — с «…», если узко
-        int w = stackWidth(z, Math.max(WTheme.TOP_PHASE_W, fixed + font.width(label)));
-        String labelText = com.pwp.coreclient.ui.layout.TextFit.ellipsize(label.getString(), w - fixed, font::width);
-        int h = WHud.plateHeight(font);
+        int pad = HudTheme.PLATE_STRIPE + 2 * HudTheme.PAD_X;
+        int iconW = WTheme.HUD_ICON + WTheme.HUD_ICON_GAP;
+        int timerW = WTheme.HUD_ICON_GAP + font.width(t);
+        int avail = stackWidth(z, Integer.MAX_VALUE);
+        String labelText = (m.invasionDefender ? INV_SETUP : INV_BLOCKADE).getString();
+        if (m.invasionDefender && pad + iconW + font.width(labelText) + timerW > avail) {
+            labelText = INV_SETUP_SHORT.getString();
+        }
+        boolean twoLines = pad + iconW + font.width(labelText) + timerW > avail;
+        int lineW = pad + iconW + font.width(labelText) + (twoLines ? 0 : timerW);
+        int w = stackWidth(z, Math.max(WTheme.TOP_PHASE_W, lineW));
+        labelText = com.pwp.coreclient.ui.layout.TextFit.ellipsize(
+                labelText, w - pad - iconW - (twoLines ? 0 : timerW), font::width);
+        int h = WHud.plateHeight(font) + (twoLines ? font.lineHeight : 0);
         if (!begin(g, z, w, h)) return;
         int accent = m.invasionDefender ? WTheme.HUD_POSITIVE : WTheme.HUD_DANGER;
         HudDraw.plate(g, 0, 0, w, h, accent, 1F);
         int tx = HudTheme.PLATE_STRIPE + HudTheme.PAD_X;
         int ty = HudTheme.PAD_Y + 1;
         WHud.icon(g, m.invasionDefender ? WarfareIcon.CLOCK : WarfareIcon.LOCK, tx, ty, WTheme.HUD_ICON, accent);
-        tx += WTheme.HUD_ICON + WTheme.HUD_ICON_GAP;
-        UIDraw.text(g, font, Component.literal(labelText), tx, ty, HudTheme.VALUE, false);
-        HudDraw.text(g, font, t, w - HudTheme.PAD_X - font.width(t), ty, accent, true);
+        UIDraw.text(g, font, Component.literal(labelText), tx + iconW, ty, HudTheme.VALUE, false);
+        int timerY = twoLines ? ty + font.lineHeight : ty;
+        HudDraw.text(g, font, t, w - HudTheme.PAD_X - font.width(t), timerY, accent, true);
         HudDraw.end(g);
     }
 

@@ -921,6 +921,7 @@
     "gui.pwpwarfare.hud.compass.w": "W",
     "gui.pwpwarfare.hud.compass.nw": "NW",
     "gui.pwpwarfare.hud.invasion.setup_label": "DEFENDER PREP",
+    "gui.pwpwarfare.hud.invasion.setup_label_short": "PREP",
     "gui.pwpwarfare.hud.invasion.blockade_label": "BLOCKADE",
     "gui.pwpwarfare.hud.point.state.contested": "CONTESTED",
     "gui.pwpwarfare.hud.point.state.capturing": "CAPTURING",

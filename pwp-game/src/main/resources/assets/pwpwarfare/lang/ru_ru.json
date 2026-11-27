@@ -921,6 +921,7 @@
     "gui.pwpwarfare.hud.compass.w": "З",
     "gui.pwpwarfare.hud.compass.nw": "СЗ",
     "gui.pwpwarfare.hud.invasion.setup_label": "ПОДГОТОВКА ЗАЩИТНИКОВ",
+    "gui.pwpwarfare.hud.invasion.setup_label_short": "ПОДГОТОВКА",
     "gui.pwpwarfare.hud.invasion.blockade_label": "БЛОКАДА",
     "gui.pwpwarfare.hud.point.state.contested": "ОСПАРИВАЕТСЯ",
     "gui.pwpwarfare.hud.point.state.capturing": "ЗАХВАТ",
