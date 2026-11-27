@@ -90,7 +90,7 @@ public class PWPUiGalleryScreen extends Screen {
         Rect[] items = Grid.cells(Rect.of(0, 0, contentW, 0), ids.size(), cols, btnH, gap);
         for (int i = 0; i < ids.size(); i++) {
             String id = ids.get(i);
-            UIButton b = new UIButton(Component.literal(id), () -> UiGallery.open(id))
+            UIButton b = new UIButton(Component.literal(id), () -> UiGallery.openFromGallery(id))
                     .style(UIButton.Style.PRIMARY)
                     .align(Align.START)
                     .selected(id.equals(UiGallery.lastOpened()));

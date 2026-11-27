@@ -97,8 +97,10 @@ public final class HudPreviewScreen extends Screen {
 
     private static final int CENTER_PHASES = 3;
     private static final int DRONE_TOTAL_TICKS = 80;
-    private static final float MARKER_DX = 0.18F;
-    private static final float MARKER_DY = -0.12F;
+    /** Маркер мира фикстуры — справа-снизу от прицела, вне колонок HUD (раньше ложился на панель голосования CMD). */
+    private static final float MARKER_DX = 0.08F;
+
+    private static final float MARKER_DY = 0.10F;
     private static final float MS_PER_TICK = 50F;
     /** Сколько HP цель теряет за фазу кольца HP (до красной зоны). */
     private static final float TARGET_HP_DRAIN = 0.85F;

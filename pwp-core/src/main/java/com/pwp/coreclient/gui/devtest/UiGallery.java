@@ -97,9 +97,50 @@ public final class UiGallery {
             return false;
         }
         lastOpened = id;
+        openedFromGallery = null;
         Minecraft.getInstance().setScreen(screen);
         LOG.info("[PWPUI] opened {}", id);
         return true;
+    }
+
+    /** Экран, открытый кнопкой галереи: его закрытие (Esc) без мира возвращает в галерею, а не в главное меню. */
+    private static Screen openedFromGallery;
+
+    /** Открыть из галереи: по Esc — назад в галерею. */
+    public static boolean openFromGallery(String id) {
+        if (!open(id)) return false;
+        openedFromGallery = Minecraft.getInstance().screen;
+        return true;
+    }
+
+    /**
+     * Экран стенда закрывается без мира (новый экран — null/главное меню): вернуть галерею. Подписка —
+     * {@code CoreClientEvents}/{@link GalleryReturn}.
+     */
+    static Screen redirectOnClose(Screen current, Screen next) {
+        if (openedFromGallery == null || current != openedFromGallery) return null;
+        if (Minecraft.getInstance().level != null) return null;
+        boolean toMenu = next == null
+                || next instanceof net.minecraft.client.gui.screens.TitleScreen
+                || next instanceof com.pwp.coreclient.gui.screens.PWPMainMenuScreen;
+        if (!toMenu) return null;
+        openedFromGallery = null;
+        return new PWPUiGalleryScreen();
+    }
+
+    /** Возврат в галерею по Esc (только с включённым стендом). */
+    @net.minecraftforge.fml.common.Mod.EventBusSubscriber(
+            modid = "pwpcore",
+            value = net.minecraftforge.api.distmarker.Dist.CLIENT)
+    public static final class GalleryReturn {
+        private GalleryReturn() {}
+
+        @net.minecraftforge.eventbus.api.SubscribeEvent
+        public static void onOpening(net.minecraftforge.client.event.ScreenEvent.Opening e) {
+            if (!enabled()) return;
+            Screen to = redirectOnClose(e.getCurrentScreen(), e.getNewScreen());
+            if (to != null) e.setNewScreen(to);
+        }
     }
 
     /** Открыть следующий после последнего открытого (по кругу); возвращает id или null. */

@@ -472,18 +472,23 @@ public final class TopHud {
             labelText = INV_SETUP_SHORT.getString();
         }
         boolean twoLines = pad + iconW + font.width(labelText) + timerW > avail;
-        int lineW = pad + iconW + font.width(labelText) + (twoLines ? 0 : timerW);
+        // и в две строки не влезает со значком — без значка (цвет плашки и таймер всё равно отличают сторону)
+        boolean showIcon = !twoLines || pad + iconW + font.width(labelText) <= avail;
+        int icon = showIcon ? iconW : 0;
+        int lineW = pad + icon + font.width(labelText) + (twoLines ? 0 : timerW);
         int w = stackWidth(z, Math.max(WTheme.TOP_PHASE_W, lineW));
         labelText = com.pwp.coreclient.ui.layout.TextFit.ellipsize(
-                labelText, w - pad - iconW - (twoLines ? 0 : timerW), font::width);
+                labelText, w - pad - icon - (twoLines ? 0 : timerW), font::width);
         int h = WHud.plateHeight(font) + (twoLines ? font.lineHeight : 0);
         if (!begin(g, z, w, h)) return;
         int accent = m.invasionDefender ? WTheme.HUD_POSITIVE : WTheme.HUD_DANGER;
         HudDraw.plate(g, 0, 0, w, h, accent, 1F);
         int tx = HudTheme.PLATE_STRIPE + HudTheme.PAD_X;
         int ty = HudTheme.PAD_Y + 1;
-        WHud.icon(g, m.invasionDefender ? WarfareIcon.CLOCK : WarfareIcon.LOCK, tx, ty, WTheme.HUD_ICON, accent);
-        UIDraw.text(g, font, Component.literal(labelText), tx + iconW, ty, HudTheme.VALUE, false);
+        if (showIcon) {
+            WHud.icon(g, m.invasionDefender ? WarfareIcon.CLOCK : WarfareIcon.LOCK, tx, ty, WTheme.HUD_ICON, accent);
+        }
+        UIDraw.text(g, font, Component.literal(labelText), tx + icon, ty, HudTheme.VALUE, false);
         int timerY = twoLines ? ty + font.lineHeight : ty;
         HudDraw.text(g, font, t, w - HudTheme.PAD_X - font.width(t), timerY, accent, true);
         HudDraw.end(g);

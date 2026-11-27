@@ -41,6 +41,10 @@ public final class MapHud {
     public static void blockHud(com.pigeostudios.pwp.warfare.map.LabelPlacer labels, Font font, MapView v) {
         Rect a = v.area();
         int lh = font.lineHeight + Spacing.XS;
+        // буквы и цифры сетки (MapLayers.labels): полоса сверху и колонка слева — подписи их обходят
+        int gridH = Spacing.XXS + font.lineHeight + Spacing.XXS;
+        labels.block(a.x(), a.y(), a.w(), gridH);
+        labels.block(a.x(), a.y(), Spacing.XXS + font.width("00") + 2 * Spacing.XS, a.h());
         // координаты/зум: вторая строка сверху слева, до половины ширины
         labels.block(a.x() + Spacing.XS + WTheme.MAP_LABEL_COL_W, a.y() + Spacing.XS + lh, a.w() / 2, lh);
         // шкала масштаба внизу слева
