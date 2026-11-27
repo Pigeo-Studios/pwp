@@ -74,9 +74,17 @@ public class ClientPlacementHandler {
         structureId = -1;
     }
 
+    /**
+     * Esc отменяет установку постройки (меню паузы не открывается). Меню паузы PWP подменяет ванильное с наивысшим
+     * приоритетом ({@code ClientScreenHandler}), поэтому сюда приходит уже {@code PWPPauseScreen}: раньше проверка
+     * только на ванильный {@link PauseScreen} не срабатывала никогда — голограмма «зависала», ЛКМ крутил её вместо
+     * действия, выйти можно было лишь сменой предмета (жалоба 28.11.2026: «постройка зависла, рация командира»).
+     */
     @SubscribeEvent
     public static void onScreenOpen(Opening event) {
-        if (isPlacing && event.getScreen() instanceof PauseScreen) {
+        if (!isPlacing) return;
+        if (event.getScreen() instanceof PauseScreen
+                || event.getScreen() instanceof com.pwp.coreclient.gui.screens.PWPPauseScreen) {
             event.setCanceled(true);
             stopPlacing();
         }

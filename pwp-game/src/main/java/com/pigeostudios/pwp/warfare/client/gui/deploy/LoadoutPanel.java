@@ -4,6 +4,7 @@ import com.pigeostudios.pwp.warfare.client.gui.ui.AnimMap;
 import com.pigeostudios.pwp.warfare.client.gui.ui.WDraw;
 import com.pigeostudios.pwp.warfare.client.gui.ui.WTheme;
 import com.pigeostudios.pwp.warfare.client.gui.ui.WarfareIcon;
+import com.pigeostudios.pwp.warfare.kit.LoadoutVariant;
 import com.pwp.coreclient.gui.theme.PWPTheme;
 import com.pwp.coreclient.gui.theme.PWPTheme.Colors;
 import com.pwp.coreclient.gui.theme.PWPTheme.Spacing;
@@ -223,7 +224,7 @@ public class LoadoutPanel {
         WDraw.text(
                 g,
                 font,
-                Component.literal(opt.name()),
+                barLabel(slot, opt),
                 Rect.of(tx, bar.y(), right - tx, bar.h()),
                 Align.START,
                 PWPTheme.Text.BODY,
@@ -243,7 +244,7 @@ public class LoadoutPanel {
                 WDraw.text(
                         g,
                         font,
-                        Component.literal(ao.name()),
+                        variantLabel(ao),
                         Rect.of(atx, r.y(), r.right() - atx - Spacing.XS, r.h()),
                         Align.START,
                         isSel ? PWPTheme.Colors.TEXT_ACCENT : PWPTheme.Text.BODY,
@@ -251,6 +252,39 @@ public class LoadoutPanel {
                         a);
             }
         }
+    }
+
+    /** id обвеса в слоте ствола TaCZ ({@code AttachmentSCOPE}/{@code AttachmentMUZZLE}) или null. */
+    private static String attachment(net.minecraft.world.item.ItemStack st, String nbt) {
+        var tag = st.getTag();
+        if (tag == null || !tag.contains(nbt)) return null;
+        var att = tag.getCompound(nbt).getCompound("tag");
+        return att.contains("AttachmentId") ? att.getString("AttachmentId") : null;
+    }
+
+    /**
+     * Подпись варианта ствола, как в Squad: «Мушка / Коллиматор / Оптика / Глушитель» ({@link LoadoutVariant});
+     * не распознали — имя предмета. Раньше варианты были подписаны вразнобой: «G36-C», «G36K (Red Dot)», «G36K (Optic)».
+     */
+    static Component variantLabel(DeployData.LoadoutOption opt) {
+        var kind = LoadoutVariant.of(
+                opt.name(), attachment(opt.stack(), "AttachmentSCOPE"), attachment(opt.stack(), "AttachmentMUZZLE"));
+        String key = LoadoutVariant.langKey(kind);
+        return key == null ? Component.literal(opt.name()) : Component.translatable(key);
+    }
+
+    /** Плашка слота с вариантами: «ствол · вариант» (имя без приписки), без вариантов — имя предмета. */
+    static Component barLabel(DeployData.LoadoutSlot slot, DeployData.LoadoutOption opt) {
+        if (!slot.hasAlternatives()) return Component.literal(opt.name());
+        // одно имя ствола на все варианты — берём у первого с припиской, иначе у самого предмета
+        String base = LoadoutVariant.baseName(opt.name());
+        for (var o : slot.options()) {
+            if (!o.name().equals(LoadoutVariant.baseName(o.name()))) {
+                base = LoadoutVariant.baseName(o.name());
+                break;
+            }
+        }
+        return Component.literal(base + "  · ").append(variantLabel(opt));
     }
 
     private static int selected(DeployData.KitRecord kit, DeployData.LoadoutSlot slot) {

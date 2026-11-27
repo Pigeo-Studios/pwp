@@ -100,7 +100,14 @@ public class DeployScreen extends Screen {
             Rect map,
             Rect steps,
             Rect deployButton,
-            Rect timerBar) {}
+            Rect timerBar,
+            Rect panelSwitch) {}
+
+    /**
+     * Низкий экран (снаряжению не хватает места под ролями): справа переключатель «Роли | Снаряжение», как экран
+     * роли в Squad — выбрал роль, видишь её снаряжение и варианты ствола. Раньше альтернативы там не выбирались вовсе.
+     */
+    private boolean compactLoadout;
 
     private final SquadMapRenderer rightMapRenderer = new SquadMapRenderer();
     private final SquadContextMenu mapCtx = new SquadContextMenu();
@@ -396,7 +403,17 @@ public class DeployScreen extends Screen {
         Rect roles = right;
         Rect loadoutR = zero;
         Rect portraitR = zero;
-        if (right.h() >= WTheme.DEPLOY_LOADOUT_MIN_RIGHT_H) {
+        Rect panelSwitch = zero;
+        if (right.h() < WTheme.DEPLOY_LOADOUT_MIN_RIGHT_H) {
+            Rect[] sw = Flow.column(right, Spacing.XXS, Flow.Justify.START, WTheme.SMALL_BUTTON_H, Flow.flex(1));
+            panelSwitch = sw[0];
+            if (compactLoadout) {
+                roles = sw[1].withHeight(0);
+                loadoutR = sw[1];
+            } else {
+                roles = sw[1];
+            }
+        } else {
             int rolesH = Math.round(right.h() * WTheme.DEPLOY_SQ_ROLES_FRACTION);
             Rect[] rc = Flow.column(right, WTheme.GAP, Flow.Justify.START, rolesH, Flow.flex(1));
             roles = rc[0];
@@ -441,7 +458,38 @@ public class DeployScreen extends Screen {
                 map,
                 steps,
                 deployButton,
-                timerBar);
+                timerBar,
+                panelSwitch);
+    }
+
+    /** Половины переключателя «Роли | Снаряжение» (низкий экран). */
+    private static Rect[] switchHalves(Rect r) {
+        return Flow.row(r, Spacing.XXS, Flow.Justify.START, Flow.flex(1), Flow.flex(1));
+    }
+
+    private void renderPanelSwitch(GuiGraphics g, Layout l, int mx, int my, float o) {
+        if (l.panelSwitch().h() <= 0) return;
+        Rect[] h = switchHalves(l.panelSwitch());
+        Component[] labels = {
+            Component.translatable("gui.pwpwarfare.deploy.roles.title"),
+            Component.translatable("gui.pwpwarfare.deploy.loadout.panel")
+        };
+        for (int i = 0; i < 2; i++) {
+            boolean active = (i == 1) == compactLoadout;
+            boolean over = h[i].contains(mx, my);
+            UIDraw.glass(g, h[i], o, active || over);
+            if (active) {
+                UIDraw.accentBarH(g, h[i].x(), h[i].bottom() - 1, h[i].w(), 1, UIDraw.fade(PWPTheme.Colors.ACCENT, o));
+            }
+            Component t = UIDraw.ellipsize(font, labels[i], h[i].w() - 2 * Spacing.XXS);
+            UIDraw.centered(
+                    g,
+                    font,
+                    t,
+                    h[i].centerX(),
+                    h[i].centerY(),
+                    UIDraw.fade(active ? PWPTheme.Text.HEADING : PWPTheme.Text.MUTED, o));
+        }
     }
 
     private Component tabLabel(int i) {
@@ -563,16 +611,19 @@ public class DeployScreen extends Screen {
             renderSquadColumn(g, l, mx, my, o);
             int headerH = WDraw.headerHeight(height);
             spawns.externalHover = mapHoverSpawn;
-            Rect rc = WDraw.panel(
-                    g,
-                    font,
-                    l.roles(),
-                    headerH,
-                    WarfareIcon.PERSON,
-                    Component.translatable("gui.pwpwarfare.deploy.roles.title"),
-                    null,
-                    o);
-            roles.render(g, rc, mx, my, selectedKit, o);
+            renderPanelSwitch(g, l, mx, my, o);
+            if (l.roles().h() > 0) {
+                Rect rc = WDraw.panel(
+                        g,
+                        font,
+                        l.roles(),
+                        headerH,
+                        WarfareIcon.PERSON,
+                        Component.translatable("gui.pwpwarfare.deploy.roles.title"),
+                        null,
+                        o);
+                roles.render(g, rc, mx, my, selectedKit, o);
+            }
             Rect sc = l.spawns().h() <= 0
                     ? null
                     : WDraw.panel(
@@ -674,7 +725,10 @@ public class DeployScreen extends Screen {
         String team = getPlayerTeam().toUpperCase();
         boolean isBlue = team.contains("BLUE");
         String faction = isBlue ? ClientData.BLUE_FACTION : ClientData.RED_FACTION;
-        String customName = isBlue ? ClientData.customBlueName : ClientData.customRedName;
+        // фракция из lang («Украина»); своё имя команды — только если фракции нет (сервер шлёт id фракции заглавными)
+        String customName = faction != null && !faction.isEmpty() && !faction.equals("none")
+                ? com.pwp.coreclient.gui.screens.tabs.LobbyText.faction(faction).getString()
+                : (isBlue ? ClientData.customBlueName : ClientData.customRedName);
         int tickets = isBlue ? ClientData.BLUE_TICKETS : ClientData.RED_TICKETS;
         Component tk = Component.literal(String.valueOf(tickets));
         int tkW = WTheme.ICON_ROW + Spacing.XXS + font.width(tk);
@@ -1361,12 +1415,23 @@ public class DeployScreen extends Screen {
             }
 
             int headerH = WDraw.headerHeight(height);
+            // ── ПЕРЕКЛЮЧАТЕЛЬ «Роли | Снаряжение» (низкий экран) ──
+            if (btn == 0 && l.panelSwitch().contains(mx, my)) {
+                Rect[] h = switchHalves(l.panelSwitch());
+                compactLoadout = h[1].contains(mx, my);
+                return true;
+            }
             // ── РОЛИ ──
-            String kit = roles.mouseClicked(
-                    mx, my, btn, l.roles().inset(Spacing.XS, headerH + Spacing.XS, Spacing.XS, Spacing.XS));
+            String kit = l.roles().h() <= 0
+                    ? null
+                    : roles.mouseClicked(
+                            mx, my, btn, l.roles().inset(Spacing.XS, headerH + Spacing.XS, Spacing.XS, Spacing.XS));
+            if (kit != null && kit.isEmpty()) return true; // недоступная роль — причина уже в строке, пакет не нужен
             if (kit != null) {
                 selectedKit = kit;
                 send(new PacketSelectKit(kit, DeployData.getSlotSelections(kit)));
+                // как в Squad: выбрал роль — сразу её снаряжение и варианты ствола
+                if (l.panelSwitch().h() > 0 && !kit.isEmpty()) compactLoadout = true;
                 return true;
             }
 

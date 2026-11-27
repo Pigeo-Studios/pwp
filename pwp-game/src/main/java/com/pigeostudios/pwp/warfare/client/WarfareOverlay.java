@@ -148,7 +148,7 @@ public class WarfareOverlay {
     private static void renderPlacementHints(GuiGraphics gui, Minecraft mc, int width, int height) {
         if (ClientPlacementHandler.isPlacing()) {
             int uiWidth = 140;
-            int uiHeight = 44;
+            int uiHeight = 56;
             int xStart = (width - uiWidth) / 2;
             int yStart = height - uiHeight - 60;
             WHud.contextReserve(yStart); // ярус занят — контекстная плашка встанет выше
@@ -182,6 +182,14 @@ public class WarfareOverlay {
                     -1,
                     true);
             gui.blit(ICON_CONFIRM, xStart + uiWidth - 20, row2Y, 0.0F, 0.0F, 12, 12, 12, 12);
+            // выход из режима стройки (раньше не подсказывался — и Esc не работал, «зависшая» голограмма)
+            gui.drawString(
+                    PWPTheme.Fonts.display(),
+                    I18n.get("gui.pwpwarfare.hud.build_cancel"),
+                    xStart + 8,
+                    yStart + 44,
+                    -5592406,
+                    true);
             RenderSystem.disableBlend();
         }
     }

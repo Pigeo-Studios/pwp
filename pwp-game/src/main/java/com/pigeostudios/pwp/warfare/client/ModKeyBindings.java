@@ -17,7 +17,8 @@ public class ModKeyBindings {
     public static final KeyMapping OPEN_SQUAD_MENU_KEY = new KeyMapping(
             "key.pwpwarfare.open_squad_menu", KeyConflictContext.IN_GAME, Type.KEYSYM, 75, "key.categories.pwpwarfare");
     public static final KeyMapping SHOW_MAP_KEY = new KeyMapping(
-            "key.pwpwarfare.show_map", KeyConflictContext.IN_GAME, Type.KEYSYM, 258, "key.categories.pwpwarfare");
+            // Caps Lock, как быстрая карта в Squad: Tab — табло (раньше 258 = Tab и конфликт со списком игроков)
+            "key.pwpwarfare.show_map", KeyConflictContext.IN_GAME, Type.KEYSYM, 280, "key.categories.pwpwarfare");
     public static final KeyMapping SHOW_NICKNAMES_KEY = new KeyMapping(
             "key.pwpwarfare.show_nicknames",
             KeyConflictContext.UNIVERSAL,

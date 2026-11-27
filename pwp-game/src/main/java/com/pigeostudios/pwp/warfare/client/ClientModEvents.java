@@ -51,6 +51,7 @@ public class ClientModEvents {
         WarfareHubEntries.register();
         // табло по Tab (этап 15)
         com.pigeostudios.pwp.warfare.client.hud.ScoreboardOverlay.init();
+        com.pwp.coreclient.gui.controls.KeyDefaultsMigration.init();
         // выносливость и раскачка прицела (этап 15)
         com.pigeostudios.pwp.warfare.client.hud.StaminaClient.init();
         com.pigeostudios.pwp.warfare.client.hud.FobHud.init();
