@@ -261,6 +261,8 @@ public final class MatchAdmin {
             if (amount > 50) data.match.playedRedSiren = false;
         }
         sync(level, data);
+        // 0 тикетов в бою — конец матча сразу (раньше висело до следующей смерти/захвата)
+        if (data.match.isGameStarted && amount == 0) GameLogicEvents.checkGameOver(level, data);
         return null;
     }
 

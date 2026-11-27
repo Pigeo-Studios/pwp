@@ -179,10 +179,11 @@ public class MatchStatsTracker {
     // ====== ФИНАЛИЗАЦИЯ МАТЧА ======
 
     /**
-     * Итоги матча на экране до возврата всех в лобби (было 180 с — 3 минуты стоять; в Squad экран итогов ~минута).
-     * Лобби запускает новое голосование, когда матч-сервер остановлен, — короче ожидание у всех.
+     * Итоги матча на экране до возврата всех в лобби. Один срок на оба пути: победа ({@code executeVictory} →
+     * {@code MatchShutdown.schedule}) и остановка лобби/сторожем ({@link #scheduleServerShutdown}). Раньше победа
+     * выключала через 15 с, а второй поток ждал 180 с впустую.
      */
-    public static final int END_SCREEN_SECONDS = 45;
+    public static final int END_SCREEN_SECONDS = 30;
 
     public void finalizeMatch(String winner, int blueScore, int redScore) {
         if (!active) return;
@@ -352,6 +353,10 @@ public class MatchStatsTracker {
         MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
         if (server == null) {
             log.error("scheduleServerShutdown: no server!");
+            return;
+        }
+        if (com.pigeostudios.pwp.warfare.server.MatchShutdown.returningToLobby()) {
+            log.info("scheduleServerShutdown: возврат в лобби уже запланирован (победа) — второй таймер не нужен");
             return;
         }
         log.info("scheduleServerShutdown: scheduling in {}s", delaySeconds);

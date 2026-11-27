@@ -1395,7 +1395,8 @@ public class GameLogicEvents {
             }
         }
 
-        com.pigeostudios.pwp.warfare.server.MatchShutdown.schedule(level.getServer(), 300);
+        com.pigeostudios.pwp.warfare.server.MatchShutdown.schedule(
+                level.getServer(), MatchStatsTracker.END_SCREEN_SECONDS * 20);
     }
 
     static String formatFactionName(String faction) {
