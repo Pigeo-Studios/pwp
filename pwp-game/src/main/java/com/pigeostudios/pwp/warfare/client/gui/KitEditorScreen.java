@@ -3,6 +3,7 @@ package com.pigeostudios.pwp.warfare.client.gui;
 import com.pigeostudios.pwp.warfare.client.gui.ui.WDraw;
 import com.pigeostudios.pwp.warfare.client.gui.ui.WTheme;
 import com.pigeostudios.pwp.warfare.client.gui.ui.WarfareIcon;
+import com.pigeostudios.pwp.warfare.kit.KitAltSlots;
 import com.pigeostudios.pwp.warfare.menu.KitEditorMenu;
 import com.pigeostudios.pwp.warfare.network.PacketHandler;
 import com.pigeostudios.pwp.warfare.network.PacketSaveFactionKit;
@@ -30,7 +31,9 @@ import net.minecraft.world.inventory.Slot;
  *
  * <p>Раскладка (координаты от угла панели, слоты — из меню): шапка 0..16, настройки 18..82
  * (имя/категория, описание, «только лидер» + скины, лимиты), кит 86..160 (рюкзак 9-35 + хотбар
- * 0-8 с метками), броня 164, альтернативы 41-48 справа, инвентарь игрока 180..254, легенда снизу.
+ * 0-8, над 1–4 — назначение), броня 164, справа — варианты для деплоя по рядам «Ствол», «Вторичка»/«Спец»,
+ * «Гранаты» ({@link KitAltSlots}: у слота своё назначение, метки ставятся при сохранении), инвентарь игрока
+ * 180..254, легенда снизу.
  */
 public class KitEditorScreen extends AbstractContainerScreen<KitEditorMenu> {
 
@@ -39,7 +42,6 @@ public class KitEditorScreen extends AbstractContainerScreen<KitEditorMenu> {
     private final UILayer layer = new UILayer();
     private UIButton leaderButton;
 
-    private static final String ALT_PREFIX = "__ALT__";
     private static final String[] ALT_CATS = {"PRIMARY", "SECONDARY", "THROWABLE", "SPECIAL", "BACKPACK"};
     private static final int[] TAG_COLORS = {
         WTheme.KIT_TAG_PRIMARY,
@@ -48,14 +50,13 @@ public class KitEditorScreen extends AbstractContainerScreen<KitEditorMenu> {
         WTheme.KIT_TAG_SPECIAL,
         WTheme.KIT_TAG_BACKPACK
     };
-    private static final int BACKPACK = 4;
 
     // Строки настроек (y от верха панели)
     private static final int ROW_NAME = WTheme.CONTAINER_HEADER_H + Spacing.XS;
     private static final int ROW_DESC = ROW_NAME + WTheme.FIELD_H + Spacing.XXS;
     private static final int ROW_FLAGS = ROW_DESC + WTheme.FIELD_H + Spacing.XXS;
     private static final int ROW_LIMITS = ROW_FLAGS + WTheme.FIELD_H + Spacing.XXS;
-    /** Правая колонка (альтернативы, подписи): от этого x до правого края панели. */
+    /** Правая колонка (варианты, подписи): от этого x до правого края панели. */
     private static final int RIGHT_COL_X = 172;
 
     public KitEditorScreen(KitEditorMenu menu, Inventory inv, Component title) {
@@ -164,9 +165,8 @@ public class KitEditorScreen extends AbstractContainerScreen<KitEditorMenu> {
         renderBackground(gui);
         super.render(gui, mx, my, pt);
 
-        // Метки категорий над слотами хотбара (0-8) и альтернатив (41-48) — поверх предметов
-        for (int si = 0; si < 9; si++) renderTag(gui, si);
-        for (int si = 41; si <= 48 && si < menu.slots.size(); si++) renderTag(gui, si);
+        // назначение слотов 1–4 хотбара (ствол, вторичка, гранаты, спец) — поверх предметов
+        for (int si = 0; si < 4; si++) renderTag(gui, si);
 
         // Пометки пополнения / сохранения NBT
         for (Slot slot : menu.slots) {
@@ -246,16 +246,22 @@ public class KitEditorScreen extends AbstractContainerScreen<KitEditorMenu> {
                 WTheme.ITEM_SIZE);
         WDraw.section(gui, font, armorRow, tr("armor"), PWPTheme.Text.ACCENT, 1F);
 
-        Slot firstAlt = menu.slots.get(41);
-        int altBottom = y + menu.slots.get(48).y + WTheme.ITEM_SIZE + Spacing.XS;
-        Rect altRow =
-                Rect.of(x + RIGHT_COL_X, altBottom, imageWidth - RIGHT_COL_X - pad, font.lineHeight + Spacing.XXS);
-        WDraw.section(gui, font, altRow, tr("alternatives"), PWPTheme.Text.ACCENT, 1F);
+        // варианты для деплоя: подпись ряда над его слотами, цвет — как у базового слота
+        int altLeft = x + KitEditorMenu.ALT_COL_X;
+        altCaption(gui, altLeft, KitEditorMenu.ALT_ROW_Y[0], "PRIMARY", imageWidth - KitEditorMenu.ALT_COL_X - pad);
+        altCaption(gui, altLeft, KitEditorMenu.ALT_ROW_Y[1], "SECONDARY", 2 * KitEditorMenu.ALT_PITCH);
+        altCaption(
+                gui,
+                x + KitEditorMenu.altX(47),
+                KitEditorMenu.ALT_ROW_Y[1],
+                "SPECIAL",
+                imageWidth - KitEditorMenu.altX(47) - pad);
+        altCaption(gui, altLeft, KitEditorMenu.ALT_ROW_Y[2], "THROWABLE", imageWidth - KitEditorMenu.ALT_COL_X - pad);
         UIDraw.vline(
                 gui,
-                x + firstAlt.x - Spacing.XS,
-                y + firstAlt.y - WTheme.SLOT_TAG_H,
-                altBottom,
+                altLeft - Spacing.XS,
+                y + KitEditorMenu.ALT_ROW_Y[0] - WTheme.SLOT_TAG_H - 1,
+                y + KitEditorMenu.ALT_ROW_Y[2] + WTheme.ITEM_SIZE,
                 PWPTheme.Styles.Glass.HEADER_DIVIDER);
 
         Slot firstInv = menu.slots.get(49);
@@ -301,30 +307,27 @@ public class KitEditorScreen extends AbstractContainerScreen<KitEditorMenu> {
                 1F);
     }
 
-    /** Метка категории над слотом: 0-3 — фиксированные PR/SE/TH/SP, остальные — по ALT-маркеру. */
+    /** Назначение слота хотбара 0–3 (ствол/вторичка/гранаты/спец) — метка над слотом. */
     private void renderTag(GuiGraphics gui, int si) {
         Slot s = menu.slots.get(si);
         int sx = leftPos + s.x, sy = topPos + s.y;
-        int cat = tagCategory(si);
-        Component lbl = si < 4
-                ? Component.translatable("gui.pwpwarfare.kit_editor.slot." + si)
-                : Component.translatable("gui.pwpwarfare.kit_editor.tag." + ALT_CATS[cat].toLowerCase());
-        int color = TAG_COLORS[cat];
+        Component lbl = Component.translatable("gui.pwpwarfare.kit_editor.slot." + si);
+        int color = TAG_COLORS[si];
         Rect r = Rect.of(sx - 1, sy - WTheme.SLOT_TAG_H, font.width(lbl) + Spacing.XS, WTheme.SLOT_TAG_H);
         UIDraw.rect(gui, r, WTheme.SLOT_TAG_BG);
-        if (si >= 4) UIDraw.outline(gui, r, color);
-        else UIDraw.hline(gui, r.x(), r.right(), r.bottom() - 1, color);
+        UIDraw.hline(gui, r.x(), r.right(), r.bottom() - 1, color);
         UIDraw.text(gui, font, lbl, r.x() + Spacing.XXS, r.y(), color, false);
     }
 
-    private int tagCategory(int si) {
-        if (si < 4) return si;
-        String alt = getAltCategory(si);
-        if (alt != null) {
-            for (int i = 0; i < ALT_CATS.length; i++) if (ALT_CATS[i].equals(alt)) return i;
-        }
-        // Без ALT-маркера: в хотбаре оружие считается основным, остальное — рюкзак
-        return si <= 8 && isWeaponSlot(si) ? 0 : BACKPACK;
+    /** Подпись ряда вариантов над слотами (верх слотов — {@code rowY} от верха панели). */
+    private void altCaption(GuiGraphics gui, int x, int rowY, String cat, int w) {
+        int idx = java.util.Arrays.asList(ALT_CATS).indexOf(cat);
+        Component lbl = Component.translatable("gui.pwpwarfare.kit_editor.variants." + cat.toLowerCase());
+        int color = TAG_COLORS[idx];
+        int ty = topPos + rowY - WTheme.SLOT_TAG_H - 1;
+        Component fit = UIDraw.ellipsize(font, lbl, w);
+        UIDraw.text(gui, font, fit, x - 1, ty, color, false);
+        UIDraw.hline(gui, x - 1, x - 1 + Math.min(w, font.width(fit)), ty + font.lineHeight - 1, color);
     }
 
     @Override
@@ -333,6 +336,9 @@ public class KitEditorScreen extends AbstractContainerScreen<KitEditorMenu> {
     // ================================================================ действия
 
     private void saveKit() {
+        // метки вариантов — по назначению слота (KitAltSlots), не вручную
+        KitAltSlots.applyMarkers(
+                menu.slotSkins, s -> !menu.kitInventory.getItem(s).isEmpty());
         menu.maxPerTeam = Parse.intOr(maxTeamBox.getValue(), menu.maxPerTeam);
         menu.maxPerSquad = Parse.intOr(maxSquadBox.getValue(), menu.maxPerSquad);
         menu.minSquadPlayers = Parse.intOr(minPlayersBox.getValue(), menu.minSquadPlayers);
@@ -380,19 +386,6 @@ public class KitEditorScreen extends AbstractContainerScreen<KitEditorMenu> {
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
         if (layer.mouseClicked(mx, my, button)) return true;
-        if (button == 0) {
-            // Клик по метке категории над слотами 4-8 и 41-48 (правая панель) — следующая категория
-            for (int si = 4; si <= 48; si++) {
-                if (si == 9) si = 41;
-                if (si >= menu.slots.size()) break;
-                Slot s = menu.slots.get(si);
-                int slx = leftPos + s.x - 2, sly = topPos + s.y - 8;
-                if (mx >= slx && mx <= slx + 16 && my >= sly && my <= sly + 10) {
-                    cycleAltCategory(si);
-                    return true;
-                }
-            }
-        }
         if (button == 2) {
             Slot slot = hoveredSlot;
             if (slot != null && slot.container == menu.kitInventory) {
@@ -411,52 +404,5 @@ public class KitEditorScreen extends AbstractContainerScreen<KitEditorMenu> {
     public boolean mouseReleased(double mx, double my, int button) {
         layer.mouseReleased(mx, my, button);
         return super.mouseReleased(mx, my, button);
-    }
-
-    private String getAltCategory(int slot) {
-        java.util.List<String> skins = menu.slotSkins.get(slot);
-        if (skins != null) {
-            for (String cat : ALT_CATS) {
-                if (skins.contains(ALT_PREFIX + cat)) return cat;
-            }
-        }
-        return null;
-    }
-
-    private void cycleAltCategory(int slot) {
-        String cur = getAltCategory(slot);
-        int idx = 0;
-        if (cur != null) {
-            for (int i = 0; i < ALT_CATS.length; i++) {
-                if (ALT_CATS[i].equals(cur)) {
-                    idx = i;
-                    break;
-                }
-            }
-        }
-        idx = (idx + 1) % ALT_CATS.length;
-        java.util.List<String> list = new java.util.ArrayList<>();
-        list.add(ALT_PREFIX + ALT_CATS[idx]);
-        menu.slotSkins.put(slot, list);
-    }
-
-    private boolean isWeaponSlot(int slot) {
-        net.minecraft.world.item.ItemStack stack = menu.kitInventory.getItem(slot);
-        if (stack.isEmpty()) return false;
-        var item = stack.getItem();
-        String id = item.getDescriptionId();
-        return id.contains("gun")
-                || id.contains("rifle")
-                || id.contains("pistol")
-                || id.contains("smg")
-                || id.contains("shotgun")
-                || id.contains("sniper")
-                || id.contains("lmg")
-                || id.contains("rocket")
-                || id.contains("launcher")
-                || id.contains("sword")
-                || id.contains("axe")
-                || item instanceof net.minecraft.world.item.SwordItem
-                || item instanceof net.minecraft.world.item.AxeItem;
     }
 }

@@ -1,0 +1,57 @@
+package com.pigeostudios.pwp.warfare.kit;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Варианты снаряжения в ките (выбор в деплое, как в Squad): у каждого слота вариантов — своё постоянное назначение,
+ * без ручных меток. 41–44 — варианты ствола (слот 0), 45–46 — вторички (1), 47 — спец-оружия (3), 48 — гранат (2).
+ * Метка {@code __ALT__<КАТЕГОРИЯ>} в {@code slotSkins} ставится сама при сохранении (её читают деплой и сервер), в
+ * слотах 4–8 меток нет — это рюкзак. Раньше категорию выбирали кликом по букве над слотом (P/S/T/X/B) по кругу.
+ */
+public final class KitAltSlots {
+    private KitAltSlots() {}
+
+    public static final String PREFIX = "__ALT__";
+    public static final int FIRST = 41;
+    public static final int LAST = 48;
+
+    /** Категория варианта по слоту; не слот вариантов — null. */
+    public static String category(int slot) {
+        if (slot >= 41 && slot <= 44) return "PRIMARY";
+        if (slot == 45 || slot == 46) return "SECONDARY";
+        if (slot == 47) return "SPECIAL";
+        if (slot == 48) return "THROWABLE";
+        return null;
+    }
+
+    /** Базовый слот хотбара, который вариант заменяет в деплое (0 — ствол, 1 — вторичка, 2 — гранаты, 3 — спец). */
+    public static int baseSlot(String category) {
+        return switch (category) {
+            case "PRIMARY" -> 0;
+            case "SECONDARY" -> 1;
+            case "THROWABLE" -> 2;
+            case "SPECIAL" -> 3;
+            default -> -1;
+        };
+    }
+
+    /**
+     * Проставить метки перед сохранением: в занятых слотах 41–48 — метка по назначению, в пустых и в 4–8 — убрать.
+     * Остальное в списке слота (id скинов) не трогается.
+     *
+     * @param occupied слот → есть предмет
+     */
+    public static void applyMarkers(Map<Integer, List<String>> slotSkins, java.util.function.IntPredicate occupied) {
+        for (int slot = 4; slot <= LAST; slot++) {
+            if (slot == 9) slot = FIRST;
+            List<String> list = new ArrayList<>(slotSkins.getOrDefault(slot, List.of()));
+            list.removeIf(s -> s.startsWith(PREFIX));
+            String cat = category(slot);
+            if (cat != null && occupied.test(slot)) list.add(0, PREFIX + cat);
+            if (list.isEmpty()) slotSkins.remove(slot);
+            else slotSkins.put(slot, list);
+        }
+    }
+}

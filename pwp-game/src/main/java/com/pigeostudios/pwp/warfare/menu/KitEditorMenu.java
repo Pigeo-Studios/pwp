@@ -1,6 +1,7 @@
 package com.pigeostudios.pwp.warfare.menu;
 
 import com.mojang.datafixers.util.Pair;
+import com.pigeostudios.pwp.warfare.kit.KitAltSlots;
 import java.util.*;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
@@ -131,13 +132,9 @@ public class KitEditorMenu extends AbstractContainerMenu {
             }
         });
 
-        // Extra 41-48 (ПРОЧЕЕ) — right panel, 4 columns x 2 rows
-        int exX = 176;
-        for (int row = 0; row < 2; row++) {
-            for (int col = 0; col < 4; col++) {
-                int idx = 41 + row * 4 + col;
-                this.addSlot(new Slot(kitInv, idx, exX + col * 20, 98 + row * 24));
-            }
+        // Варианты для деплоя (KitAltSlots) — справа, по рядам: ствол 41–44 | вторичка 45–46 + спец 47 | гранаты 48
+        for (int idx = KitAltSlots.FIRST; idx <= KitAltSlots.LAST; idx++) {
+            this.addSlot(new Slot(kitInv, idx, altX(idx), altY(idx)));
         }
 
         for (int i = 0; i < 3; i++) {
@@ -149,6 +146,26 @@ public class KitEditorMenu extends AbstractContainerMenu {
         for (int i = 0; i < 9; i++) {
             this.addSlot(new Slot(playerInv, i, 8 + i * 18, 238));
         }
+    }
+
+    /** Левый край колонки вариантов и шаг слотов в ней (общие с экраном — подписи рядов). */
+    public static final int ALT_COL_X = 176;
+
+    public static final int ALT_PITCH = 20;
+    /** Верх рядов вариантов: подпись ряда, под ней слоты. */
+    public static final int[] ALT_ROW_Y = {95, 124, 153};
+
+    public static int altX(int idx) {
+        if (idx <= 44) return ALT_COL_X + (idx - 41) * ALT_PITCH;
+        if (idx <= 46) return ALT_COL_X + (idx - 45) * ALT_PITCH;
+        if (idx == 47) return ALT_COL_X + 2 * ALT_PITCH + 4;
+        return ALT_COL_X;
+    }
+
+    public static int altY(int idx) {
+        if (idx <= 44) return ALT_ROW_Y[0];
+        if (idx <= 47) return ALT_ROW_Y[1];
+        return ALT_ROW_Y[2];
     }
 
     public boolean stillValid(Player p) {
