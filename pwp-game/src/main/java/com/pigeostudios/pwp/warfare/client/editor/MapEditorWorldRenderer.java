@@ -96,7 +96,10 @@ public final class MapEditorWorldRenderer {
             double x = v.pos().x() + 0.5;
             double y = v.pos().y();
             double z = v.pos().z() + 0.5;
-            box(pose, vc, new AABB(x - 1.5, y, z - 1.5, x + 1.5, y + 2, z + 1.5), c);
+            // площадка (этап 16b): та же рамка, по которой сервер проверяет «площадка занята»
+            var pad = com.pigeostudios.pwp.warfare.vehicles.VehicleCategory.padSize(
+                    v.role(), com.pigeostudios.pwp.warfare.layout.LayoutEdits.slotSize(v));
+            box(pose, vc, new AABB(x - pad.half, y, z - pad.half, x + pad.half, y + 1 + pad.height, z + pad.half), c);
             // стрелка направления (yaw Minecraft: 0 = +Z, 90 = -X)
             double rad = Math.toRadians(v.effYaw());
             line(pose, vc, x, y + 1, z, x - Math.sin(rad) * 3, y + 1, z + Math.cos(rad) * 3, c);

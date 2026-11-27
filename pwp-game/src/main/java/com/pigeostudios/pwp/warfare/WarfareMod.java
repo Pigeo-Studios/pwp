@@ -326,15 +326,7 @@ public class WarfareMod {
             }
 
             for (MapLayout.VehicleSlot slot : layout.vehicleSlots()) {
-                data.addConfigVehicleSpawner(
-                        slot.team().name(),
-                        slot.role(),
-                        slot.vehicleName(),
-                        slot.pos().x(),
-                        slot.pos().y(),
-                        slot.pos().z(),
-                        slot.effYaw(),
-                        slot.effFixed());
+                data.addConfigVehicleSpawner(slot);
             }
 
             if (data.match.hideDeathMessages) {

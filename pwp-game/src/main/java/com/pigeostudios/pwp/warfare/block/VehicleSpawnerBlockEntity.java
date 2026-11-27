@@ -1,29 +1,21 @@
 package com.pigeostudios.pwp.warfare.block;
 
-import com.pigeostudios.pwp.warfare.config.WarfareConfig;
 import com.pigeostudios.pwp.warfare.data.FactionVehicleData;
-import com.pigeostudios.pwp.warfare.data.state.WarfareData;
-import com.pigeostudios.pwp.warfare.data.state.WarfareKeys;
 import com.pigeostudios.pwp.warfare.item.SupplyTruckMarkerItem;
 import com.pigeostudios.pwp.warfare.item.VehicleMarkerItem;
 import com.pigeostudios.pwp.warfare.menu.VehicleSpawnerMenu;
-import com.pigeostudios.pwp.warfare.network.PacketHandler;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import com.pwp.api.time.GameClock;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -32,11 +24,9 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.items.IItemHandler;
 import net.minecraftforge.items.IItemHandlerModifiable;
 import net.minecraftforge.items.ItemStackHandler;
-import net.minecraftforge.registries.ForgeRegistries;
 import org.jetbrains.annotations.Nullable;
 
 // Сущность блока спаунера техники
@@ -195,109 +185,15 @@ public class VehicleSpawnerBlockEntity extends BlockEntity implements MenuProvid
         }
     }
 
-    // Создаёт транспортное средство с настройками из инвентаря спаунера
+    // Создаёт транспортное средство с настройками из инвентаря спаунера (общий код с площадкой техники, этап 16b)
     private void spawnVehicle() {
-        if (this.level != null && !this.level.isClientSide) {
-            if (this.vehicleIdString != null && !this.vehicleIdString.trim().isEmpty()) {
-                ResourceLocation resLoc = ResourceLocation.tryParse(this.vehicleIdString);
-                if (resLoc != null) {
-                    EntityType<?> type = (EntityType<?>) ForgeRegistries.ENTITY_TYPES.getValue(resLoc);
-                    if (type != null) {
-                        Entity entity = type.create(this.level);
-                        if (entity != null) {
-                            entity.setPos(
-                                    this.worldPosition.getX() + 0.5,
-                                    this.worldPosition.getY() + 1.5,
-                                    this.worldPosition.getZ() + 0.5);
-                            WarfareData.of(entity).putLong(WarfareKeys.SPAWNER_POS, this.worldPosition.asLong());
-                            entity.setYRot(this.vehicleYaw);
-                            entity.setYHeadRot(this.vehicleYaw);
-                            String vTeam = "NEUTRAL";
-                            String vType = "DEFAULT";
-                            int penalty = 0;
-                            int maxMats = 0;
-                            ItemStack modifierStack = this.inventory.getStackInSlot(0);
-                            if (!modifierStack.isEmpty()) {
-                                if (modifierStack.getItem() instanceof VehicleMarkerItem marker) {
-                                    vTeam = marker.getTeam();
-                                    vType = marker.getType();
-                                    penalty = marker.getPenalty();
-                                    maxMats = marker.getMaxMats();
-                                } else if (modifierStack.getItem() instanceof SupplyTruckMarkerItem supply) {
-                                    vTeam = supply.getTeam();
-                                    vType = supply.getVehicleType();
-                                    penalty = supply.getPenalty();
-                                    maxMats = supply.getMaxMats();
-                                    WarfareData.of(entity).putBoolean(WarfareKeys.IS_SUPPLY_TRUCK, true);
-                                    WarfareData.of(entity).putInt(WarfareKeys.SUPPLY_AMMO, (Integer)
-                                            WarfareConfig.SUPPLY_TRUCK_CRATES.get());
-                                }
-                            }
-
-                            WarfareData.of(entity).putString(WarfareKeys.VEHICLE_TEAM, vTeam);
-                            WarfareData.of(entity).putString(WarfareKeys.VEHICLE_TYPE, vType);
-                            WarfareData.of(entity).putBoolean(WarfareKeys.FRESH_VEHICLE, true);
-                            WarfareData.of(entity).putInt(WarfareKeys.TICKET_PENALTY, penalty);
-                            if (maxMats > 0) {
-                                WarfareData.of(entity).putInt(WarfareKeys.VEHICLE_MAX_MATS, maxMats);
-                                WarfareData.of(entity).putInt(WarfareKeys.VEHICLE_MATS, maxMats);
-                            }
-
-                            // Сохраняем начальный лоудаут техники для станции пополнения (Vehicle Station)
-                            ListTag loadoutTag = new ListTag();
-                            for (int i = 0; i < 32; i++) {
-                                ItemStack contentStack = this.inventory.getStackInSlot(i + 1);
-                                if (contentStack.isEmpty()) {
-                                    continue;
-                                }
-                                CompoundTag itemTag = new CompoundTag();
-                                itemTag.putByte("Slot", (byte) i);
-                                contentStack.save(itemTag);
-                                loadoutTag.add(itemTag);
-                            }
-                            WarfareData.of(entity).put(WarfareKeys.INITIAL_LOADOUT, loadoutTag);
-
-                            WarfareWorldData worldData = WarfareWorldData.get((ServerLevel) this.level);
-                            worldData.vehicles.markedVehicles.removeIf(
-                                    v -> v.spawnerPos != null && v.spawnerPos.equals(this.worldPosition));
-                            worldData.vehicles.markedVehicles.add(new WarfareWorldData.VehicleRecord(
-                                    entity.getUUID(),
-                                    vTeam,
-                                    vType,
-                                    entity.getX(),
-                                    entity.getY(),
-                                    entity.getZ(),
-                                    entity.getYRot(),
-                                    this.worldPosition,
-                                    penalty));
-                            worldData.setDirty();
-                            PacketHandler.sendToAllClients((ServerLevel) this.level, worldData);
-                            entity.getCapability(ForgeCapabilities.ITEM_HANDLER).ifPresent(handler -> {
-                                // Не больше слотов, чем у самой техники: у части машин 9 слотов,
-                                // запись в слот 9+ — ArrayIndexOutOfBounds и краш сервера (16.11.2026).
-                                int slots = Math.min(32, handler.getSlots());
-                                for (int i = 0; i < slots; i++) {
-                                    ItemStack contentStack = this.inventory.getStackInSlot(i + 1);
-                                    if (!contentStack.isEmpty()
-                                            && handler instanceof IItemHandlerModifiable modifiable) {
-                                        modifiable.setStackInSlot(i, contentStack.copy());
-                                    }
-                                }
-                            });
-                            if (entity instanceof LivingEntity living) {
-                                living.setHealth(living.getMaxHealth());
-                            }
-
-                            WarfareData.of(entity)
-                                    .putLong(WarfareKeys.SPAWN_GRACE_TICK, GameClock.worldTicks(this.level));
-                            this.level.addFreshEntity(entity);
-                            this.lastVehicleUUID = entity.getUUID();
-                            this.hasSpawnedOnce = true;
-                            this.setChanged();
-                        }
-                    }
-                }
-            }
+        if (!(this.level instanceof ServerLevel sl)) return;
+        Entity entity = com.pigeostudios.pwp.warfare.server.VehicleSpawning.spawn(
+                sl, this.worldPosition, this.vehicleYaw, this.vehicleIdString, this.inventory::getStackInSlot, "");
+        if (entity != null) {
+            this.lastVehicleUUID = entity.getUUID();
+            this.hasSpawnedOnce = true;
+            this.setChanged();
         }
     }
 

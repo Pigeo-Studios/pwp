@@ -212,6 +212,7 @@ public class SquadMapRenderer {
         renderMainBases(g, cx, cz, bpp);
         renderArtilleryZones(g, cx, cz, bpp);
         renderStructures(g, cx, cz, bpp);
+        renderVehiclePads(g, cx, cz, bpp);
         renderVehicles(g, cx, cz, bpp);
         renderAllPlayers(g, p, cx, cz, bpp);
         renderSquadMarkerLogic(g, cx, cz, bpp);
@@ -568,7 +569,7 @@ public class SquadMapRenderer {
             int sx = toScreenX(record.x, cx);
             int sy = toScreenZ(record.z, cz);
             if (!inMap(sx, sy)) continue;
-            ResourceLocation icon = VEHICLE_ICONS.getOrDefault(record.type, VEHICLE_ICONS.get("DEFAULT"));
+            ResourceLocation icon = vehicleIcon(record.type, record.category, friendly(record.team, myTeam));
             setFilter(icon, true);
             g.pose().pushPose();
             g.pose().translate(sx, sy, 150);
@@ -601,6 +602,77 @@ public class SquadMapRenderer {
             case "turkey", "tr" -> "\u0422\u0443\u0440\u0446\u0438\u044F";
             default -> f.toUpperCase();
         };
+    }
+
+    /** Своя техника — зелёный значок, чужая (видит только наблюдатель) — красный; без команды синие — «свои». */
+    static boolean friendly(String team, String myTeam) {
+        if ("NEUTRAL".equals(myTeam)) return "BLUE".equalsIgnoreCase(team);
+        return team != null && team.equalsIgnoreCase(myTeam);
+    }
+
+    private static final Map<String, ResourceLocation> CATEGORY_ICONS = new HashMap<>();
+
+    /** Значок машины на карте: по категории пула (ПВО, БМП, танк… как в Squad), иначе по маркеру (тип). */
+    public static ResourceLocation vehicleIcon(String type, String category, boolean friendly) {
+        String icon = com.pigeostudios.pwp.warfare.vehicles.VehicleCategory.icon(category, friendly);
+        if (icon == null) return vehicleIcon(type);
+        return CATEGORY_ICONS.computeIfAbsent(
+                icon, k -> new ResourceLocation("pwpwarfare", "textures/gui/map_icons/" + k + ".png"));
+    }
+
+    /**
+     * Площадки своей техники (этап 16b, как в Squad): где машины нет — тусклый значок и таймер выезда, «занято», если
+     * время вышло, а площадку загородили. Наблюдателю — обе команды (сервер шлёт врагу только свои площадки).
+     */
+    private void renderVehiclePads(GuiGraphics g, double cx, double cz, double bpp) {
+        if (ClientData.clientSpawners == null || ClientData.clientSpawners.isEmpty()) return;
+        Minecraft mc = Minecraft.getInstance();
+        String myTeam = "NEUTRAL";
+        if (mc.player.getTeam() != null) {
+            String name = mc.player.getTeam().getName().toUpperCase();
+            if (name.contains("BLUE")) myTeam = "BLUE";
+            else if (name.contains("RED")) myTeam = "RED";
+        }
+        boolean isObserver = mc.player.isCreative() || mc.player.isSpectator();
+        long now = mc.level != null ? mc.level.getGameTime() : 0L;
+        int half = WTheme.MAP_PAD_ICON / 2;
+        record PadLabel(int x, int y, Component text, boolean blocked) {}
+        List<PadLabel> pending = new ArrayList<>();
+        for (var s : ClientData.clientSpawners) {
+            if (s.isAlive || s.pos == null) continue;
+            if (!s.team.equalsIgnoreCase(myTeam) && !isObserver) continue;
+            long secs = com.pigeostudios.pwp.warfare.vehicles.PadTimer.secondsLeft(s.targetSpawnTick, now);
+            Component text;
+            if (s.blocked) text = Component.translatable("gui.pwpwarfare.map.vehicle.pad_blocked");
+            else if (secs > 0) text = Component.literal(com.pigeostudios.pwp.warfare.vehicles.PadTimer.format(secs));
+            else continue; // таймер не идёт (до ожидания) или выезд вот-вот
+            int sx = toScreenX(s.pos.getX() + 0.5, cx);
+            int sy = toScreenZ(s.pos.getZ() + 0.5, cz);
+            if (!inMap(sx, sy)) continue;
+            ResourceLocation icon = vehicleIcon(s.type, s.category, friendly(s.team, myTeam));
+            setFilter(icon, true);
+            g.pose().pushPose();
+            g.pose().translate(0, 0, 140);
+            UIDraw.blitTinted(
+                    g,
+                    WTheme.MAP_PAD_TINT,
+                    () -> g.blit(icon, sx - half, sy - half, 2 * half, 2 * half, 0, 0, 16, 16, 16, 16));
+            g.pose().popPose();
+            setFilter(icon, false);
+            labels.block(sx - half, sy - half, 2 * half, 2 * half);
+            pending.add(new PadLabel(sx, sy, text, s.blocked));
+        }
+        // подписи — вторым проходом, когда заблокированы значки всех площадок
+        var lf = mc.font;
+        for (PadLabel p : pending) {
+            var spot = labels.place(p.x(), p.y(), half, MapDraw.labelWidth(lf, p.text()), MapDraw.labelHeight(lf), 1);
+            if (spot == null) continue;
+            g.pose().pushPose();
+            g.pose().translate(0, 0, 145);
+            MapDraw.labelAt(
+                    g, lf, p.text(), spot.x(), spot.y(), p.blocked() ? WTheme.STATUS_WARN : WTheme.MAP_LABEL_TEXT);
+            g.pose().popPose();
+        }
     }
 
     /** Иконка типа техники для легенды/карты (DEFAULT — если тип неизвестен). */

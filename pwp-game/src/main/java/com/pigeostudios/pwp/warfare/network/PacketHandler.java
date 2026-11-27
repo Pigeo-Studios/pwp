@@ -36,7 +36,7 @@ public class PacketHandler {
      * 4 — PacketRespawnRequest/PacketSelectKit переведены на сеть v2 (старые регистрации удалены,
      * новые — в конце списка).
      */
-    private static final String PROTOCOL_VERSION = "12";
+    private static final String PROTOCOL_VERSION = "13";
 
     public static final SimpleChannel INSTANCE = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("pwpwarfare:main"),
@@ -455,6 +455,12 @@ public class PacketHandler {
     public static void syncSquadsAll(List<WarfareWorldData.Squad> squads) {
         MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
         if (server != null) syncSquads(server.getPlayerList().getPlayers(), squads);
+    }
+
+    /** Площадки/спавнеры техники с таймерами — только своей команды (наблюдателю — все), как в Squad. */
+    public static void syncSpawners(Collection<ServerPlayer> targets, List<WarfareWorldData.SpawnerInfo> spawners) {
+        List<WarfareWorldData.SpawnerInfo> copy = new ArrayList<>(spawners);
+        sendByViewer(targets, key -> new PacketSyncSpawners(visibleTo(copy, s -> s.team, key)));
     }
 
     public static void syncSquadsTo(ServerPlayer player, List<WarfareWorldData.Squad> squads) {

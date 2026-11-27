@@ -1,7 +1,6 @@
 package com.pigeostudios.pwp.warfare.entity;
 
 import com.pigeostudios.pwp.warfare.block.HubBlockEntity;
-import com.pigeostudios.pwp.warfare.block.VehicleSpawnerBlockEntity;
 import com.pigeostudios.pwp.warfare.client.ClientHooks;
 import com.pigeostudios.pwp.warfare.config.WarfareConfig;
 import com.pigeostudios.pwp.warfare.data.state.WarfareData;
@@ -255,8 +254,10 @@ public class SupplyCrateEntity extends Entity {
 
                 long spawnerPosLong = WarfareData.of(vehicle).getLong(WarfareKeys.SPAWNER_POS);
                 BlockPos spawnerPos = BlockPos.of(spawnerPosLong);
-                if (this.level().isLoaded(spawnerPos)
-                        && this.level().getBlockEntity(spawnerPos) instanceof VehicleSpawnerBlockEntity spawner) {
+                var loadout = this.level() instanceof ServerLevel sl
+                        ? com.pigeostudios.pwp.warfare.server.VehiclePadService.loadout(sl, spawnerPos)
+                        : null;
+                if (loadout != null) {
                     vehicle.getCapability(ForgeCapabilities.ITEM_HANDLER).ifPresent(vehInv -> {
                         if (vehInv instanceof IItemHandlerModifiable modifiable) {
                             for (int i = 0; i < vehInv.getSlots(); i++) {
@@ -267,7 +268,7 @@ public class SupplyCrateEntity extends Entity {
                         int slotsToCopy = 32;
 
                         for (int i = 0; i < slotsToCopy && i < vehInv.getSlots(); i++) {
-                            ItemStack sourceStack = spawner.inventory.getStackInSlot(i + 1);
+                            ItemStack sourceStack = loadout.apply(i + 1);
                             if (!sourceStack.isEmpty()) {
                                 insertItem(vehInv, i, sourceStack.copy());
                             }

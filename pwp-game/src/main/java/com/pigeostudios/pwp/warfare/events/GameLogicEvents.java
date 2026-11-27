@@ -21,7 +21,6 @@ import com.pigeostudios.pwp.warfare.network.PacketNotification;
 import com.pigeostudios.pwp.warfare.network.PacketOpenVictoryScreen;
 import com.pigeostudios.pwp.warfare.network.PacketSyncMapPlayers;
 import com.pigeostudios.pwp.warfare.network.PacketSyncPoint;
-import com.pigeostudios.pwp.warfare.network.PacketSyncSpawners;
 import com.pigeostudios.pwp.warfare.network.ResupplyHandler;
 import com.pigeostudios.pwp.warfare.sound.ModSounds;
 import com.pigeostudios.pwp.warfare.squad.SquadActions;
@@ -752,8 +751,15 @@ public class GameLogicEvents {
                         validateAndSync(level, false, blueIsBleeding, redIsBleeding);
                     }
 
+                    if (globalTick % com.pigeostudios.pwp.warfare.server.VehiclePadService.PERIOD == 0) {
+                        // площадки техники (этап 16b): таймеры, «занято», выезд
+                        com.pigeostudios.pwp.warfare.server.VehiclePadService.tick(level, data);
+                    }
+
                     if (globalTick % 20 == 0) {
+                        // старые блоки-спавнеры (вне слотов карты); площадки обновляет VehiclePadService
                         for (WarfareWorldData.SpawnerInfo info : data.vehicles.spawnerInfos) {
+                            if (data.vehicles.pads.containsKey(info.pos)) continue;
                             info.isAlive = data.vehicles.markedVehicles.stream()
                                     .anyMatch(v -> v.spawnerPos != null && v.spawnerPos.equals(info.pos));
                             if (level.getBlockEntity(info.pos) instanceof VehicleSpawnerBlockEntity spawner) {
@@ -761,9 +767,8 @@ public class GameLogicEvents {
                                 info.hasSpawnedOnce = spawner.hasSpawnedOnce;
                             }
                         }
-                        PacketHandler.INSTANCE.send(
-                                PacketDistributor.DIMENSION.with(level::dimension),
-                                new PacketSyncSpawners(new java.util.ArrayList<>(data.vehicles.spawnerInfos)));
+                        // таймеры техники — только своей команде (наблюдателю — все)
+                        PacketHandler.syncSpawners(level.players(), data.vehicles.spawnerInfos);
                     }
 
                     if (data.match.countdownActive && data.match.countdownTicks == 1) {

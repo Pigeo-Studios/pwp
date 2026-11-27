@@ -220,16 +220,9 @@ public final class MapLayoutService {
         }
         data.vehicles.configVehicleSpawners.clear();
         data.vehicles.pendingVehicleSpawners.clear();
+        data.vehicles.pads.keySet().removeIf(p -> !keep.contains(p)); // площадки снятых слотов (этап 16b)
         for (MapLayout.VehicleSlot s : layout.vehicleSlots()) {
-            data.addConfigVehicleSpawner(
-                    s.team().name(),
-                    s.role(),
-                    s.vehicleName(),
-                    s.pos().x(),
-                    s.pos().y(),
-                    s.pos().z(),
-                    s.effYaw(),
-                    s.effFixed());
+            data.addConfigVehicleSpawner(s);
         }
 
         data.setDirty();

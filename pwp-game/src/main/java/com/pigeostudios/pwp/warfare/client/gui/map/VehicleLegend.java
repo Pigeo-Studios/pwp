@@ -5,6 +5,7 @@ import com.pigeostudios.pwp.warfare.client.gui.SquadMapRenderer;
 import com.pigeostudios.pwp.warfare.client.gui.ui.AnimMap;
 import com.pigeostudios.pwp.warfare.client.gui.ui.WDraw;
 import com.pigeostudios.pwp.warfare.client.gui.ui.WTheme;
+import com.pigeostudios.pwp.warfare.vehicles.VehicleCategory;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import com.pwp.coreclient.gui.theme.PWPTheme;
 import com.pwp.coreclient.gui.theme.PWPTheme.Colors;
@@ -20,6 +21,7 @@ import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.api.distmarker.Dist;
@@ -34,7 +36,21 @@ import net.minecraftforge.api.distmarker.OnlyIn;
 public final class VehicleLegend {
     private final AnimMap hover = new AnimMap();
 
-    private record Group(String team, String type, int alive, int total, boolean allSpawned) {}
+    /** Группа легенды: категория пула (площадки 16b) или, у старых спавнеров, тип по маркеру. */
+    private record Group(String team, String type, String category, int alive, int total, boolean allSpawned) {
+        String key() {
+            return category.isEmpty() ? type : category;
+        }
+
+        Component label() {
+            String k = VehicleCategory.langKey(category);
+            return k != null && I18n.exists(k) ? Component.translatable(k) : Component.literal(type);
+        }
+    }
+
+    private static String keyOf(WarfareWorldData.SpawnerInfo s) {
+        return s.category == null || s.category.isEmpty() ? s.type : s.category;
+    }
 
     private static List<Group> groups() {
         List<Group> out = new ArrayList<>();
@@ -42,16 +58,25 @@ public final class VehicleLegend {
         for (String team : new String[] {"BLUE", "RED"}) {
             Map<String, int[]> counts = new LinkedHashMap<>();
             Map<String, Boolean> spawned = new LinkedHashMap<>();
+            Map<String, WarfareWorldData.SpawnerInfo> first = new LinkedHashMap<>();
             for (WarfareWorldData.SpawnerInfo s : ClientData.clientSpawners) {
                 if (!s.team.equalsIgnoreCase(team)) continue;
-                int[] c = counts.computeIfAbsent(s.type, k -> new int[2]);
+                String key = keyOf(s);
+                first.putIfAbsent(key, s);
+                int[] c = counts.computeIfAbsent(key, k -> new int[2]);
                 c[1]++;
                 if (s.isAlive) c[0]++;
-                spawned.merge(s.type, s.hasSpawnedOnce, Boolean::logicalAnd);
+                spawned.merge(key, s.hasSpawnedOnce, Boolean::logicalAnd);
             }
             for (var e : counts.entrySet()) {
+                var f = first.get(e.getKey());
                 out.add(new Group(
-                        team, e.getKey(), e.getValue()[0], e.getValue()[1], spawned.getOrDefault(e.getKey(), false)));
+                        team,
+                        f.type,
+                        f.category == null ? "" : f.category,
+                        e.getValue()[0],
+                        e.getValue()[1],
+                        spawned.getOrDefault(e.getKey(), false)));
             }
         }
         return out;
@@ -89,9 +114,16 @@ public final class VehicleLegend {
             y += rh + 1;
             if (r.y() > area.bottom()) continue;
             boolean over = area.contains(mx, my) && r.contains(mx, my);
-            float h = hover.get(gr.team() + gr.type(), over);
+            float h = hover.get(gr.team() + gr.key(), over);
             if (h > 0.01F) UIDraw.rect(g, r, UIDraw.fade(WTheme.ROW_HOVER, h));
-            ResourceLocation icon = SquadMapRenderer.vehicleIcon(gr.type());
+            String myTeam = Minecraft.getInstance().player != null
+                            && Minecraft.getInstance().player.getTeam() != null
+                    ? Minecraft.getInstance().player.getTeam().getName()
+                    : "";
+            ResourceLocation icon = SquadMapRenderer.vehicleIcon(
+                    gr.type(),
+                    gr.category(),
+                    myTeam.isEmpty() ? gr.team().equals("BLUE") : gr.team().equalsIgnoreCase(myTeam));
             int is = WTheme.ICON_ROW - 2;
             UIDraw.blitTinted(
                     g,
@@ -108,7 +140,7 @@ public final class VehicleLegend {
             WDraw.text(
                     g,
                     font,
-                    Component.literal(gr.type()),
+                    gr.label(),
                     Rect.of(tx, r.y(), r.right() - tx - cw - Spacing.XS, r.h()),
                     Align.START,
                     PWPTheme.Text.BODY,
@@ -127,11 +159,13 @@ public final class VehicleLegend {
         long now = mc.level != null ? mc.level.getGameTime() : 0;
         List<Component> lines = new ArrayList<>();
         boolean neverSpawned = false;
+        boolean blocked = false;
         int alive = 0;
         List<String> timers = new ArrayList<>();
         for (WarfareWorldData.SpawnerInfo s : ClientData.clientSpawners) {
-            if (!s.team.equalsIgnoreCase(gr.team()) || !s.type.equals(gr.type())) continue;
+            if (!s.team.equalsIgnoreCase(gr.team()) || !keyOf(s).equals(gr.key())) continue;
             if (s.isAlive) alive++;
+            if (s.blocked && myTeam.equalsIgnoreCase(gr.team())) blocked = true;
             if (!s.hasSpawnedOnce) neverSpawned = true;
             if (myTeam.equalsIgnoreCase(gr.team()) && !s.isAlive && s.targetSpawnTick > now) {
                 long sec = (s.targetSpawnTick - now) / 20;
@@ -148,9 +182,12 @@ public final class VehicleLegend {
         lines.add(Component.translatable("gui.pwpwarfare.map.vehicle.ready", alive)
                 .withStyle(st -> st.withColor(Colors.SUCCESS_LIGHT)));
         if (neverSpawned) lines.add(Component.translatable("gui.pwpwarfare.map.vehicle.not_spawned"));
+        if (blocked)
+            lines.add(Component.translatable("gui.pwpwarfare.map.vehicle.pad_blocked_hint")
+                    .withStyle(st -> st.withColor(Colors.WARNING)));
         int max = WTheme.LEGEND_TIMER_LINES;
         for (int i = 0; i < Math.min(max, timers.size()); i++) lines.add(Component.literal(timers.get(i)));
         if (timers.size() > max) lines.add(Component.literal("…"));
-        return new UITooltip.Content(Component.literal(gr.type()), lines);
+        return new UITooltip.Content(gr.label(), lines);
     }
 }

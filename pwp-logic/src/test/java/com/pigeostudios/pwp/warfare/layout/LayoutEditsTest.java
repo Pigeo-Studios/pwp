@@ -142,6 +142,20 @@ class LayoutEditsTest {
         l = LayoutEdits.moveSlot(l, 2, new Pos(10, 11, 12));
         assertEquals(10, l.vehicleSlots().get(2).pos().x());
         assertEquals(0f, LayoutEdits.normYaw(Float.NaN));
+        // размер площадки (этап 16b): по кругу, в extra и обратно через кодек
+        assertEquals("", LayoutEdits.slotSize(l.vehicleSlots().get(0)));
+        assertEquals("S", LayoutEdits.nextPadSize(""));
+        assertEquals("", LayoutEdits.nextPadSize("HELI"));
+        l = LayoutEdits.setSlotSize(l, 0, "heli");
+        assertEquals("HELI", LayoutEdits.slotSize(l.vehicleSlots().get(0)));
+        assertEquals(
+                "HELI",
+                LayoutEdits.slotSize(MapLayoutCodec.read(MapLayoutCodec.write(l))
+                        .layout()
+                        .vehicleSlots()
+                        .get(0)));
+        l = LayoutEdits.setSlotSize(l, 0, "");
+        assertEquals("", LayoutEdits.slotSize(l.vehicleSlots().get(0)));
     }
 
     @Test

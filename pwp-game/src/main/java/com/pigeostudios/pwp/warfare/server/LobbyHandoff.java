@@ -169,6 +169,7 @@ public final class LobbyHandoff {
         // слоты техники добавляются заново (applyMapConfig их только дописывает)
         data.vehicles.configVehicleSpawners.clear();
         data.vehicles.pendingVehicleSpawners.clear();
+        data.vehicles.pads.clear();
         WarfareMod.applyMapConfig(level);
         MapLayoutService.onServerStarted(level);
         settingsApplied = data.match.configApplied;

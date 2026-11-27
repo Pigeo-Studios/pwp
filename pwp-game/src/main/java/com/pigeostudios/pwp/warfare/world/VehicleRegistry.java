@@ -22,6 +22,16 @@ public final class VehicleRegistry {
 
     public com.pigeostudios.pwp.warfare.vehicles.Division redDivision;
     public List<ConfigVehicleSpawner> pendingVehicleSpawners = new ArrayList<>();
+    /**
+     * Площадки техники (этап 16b) по позиции слота: машина, таймер, БК. В NBT не пишутся — строятся из map_config и
+     * пула при каждом старте/смене раскладки (как {@link #configVehicleSpawners}).
+     */
+    public final Map<net.minecraft.core.BlockPos, VehiclePad> pads = new LinkedHashMap<>();
+
+    /** Площадка слота по позиции; null — нет (тогда смотрят старый блок-спавнер). */
+    public VehiclePad padAt(net.minecraft.core.BlockPos pos) {
+        return pos == null ? null : pads.get(pos);
+    }
 
     /** Пишет свои ключи в корень тега WarfareWorldData (формат прежний). */
     public void save(CompoundTag tag) {

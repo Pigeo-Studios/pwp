@@ -24,7 +24,7 @@
 ## 0. Деплой (3 jar вместо 12)
 - [ ] `tools\pwp-server.ps1 -Build -Server <лобби>,<match_template>`: в `mods/` ровно `pwp-core-2.0.0`, `pwp-game-2.0.0`, `sbwchunkload-2.2.1` + чужие моды; старые `pwp-*.jar` в `mods_backup_<дата>`. То же в клиентском `mods` (Pwpfiles).
 - [ ] Сервер и клиент стартуют без `NoClassDefFoundError`/«Missing registry entries»/«duplicate mod»; в логе одна строка о моде `pwpcore` и одна `pwpwarfare`.
-- [ ] Старый клиент получает отказ «несовпадение версий канала», не краш (каналы `pwpwarfare:main` = **12**, `pwp_core_client:network` = **10**).
+- [ ] Старый клиент получает отказ «несовпадение версий канала», не краш (каналы `pwpwarfare:main` = **13**, `pwp_core_client:network` = **10**).
 - [ ] Старый мир/карта грузится: блоки PWP (спавнеры, хабы, ФОБ) на месте; бинты/аптечки в старых китах выдаются (`pwp_medicine:*`).
 - [ ] В `config/` лобби появился `pwp-server.json`: значения `lobby` = прежние из `pwp_lobby.json`; старый файл не удалён. В F6 → «Лобби» «Сохранить навсегда» пишет в новый файл.
 - [ ] Конфиги бывших модов читаются с прежними именами: правка `serverconfig/pwplimit-server.toml` на лету доходит до клиента (кулдаун прыжка), `pwpblast.toml`, `pwp_medicine-common.toml`.

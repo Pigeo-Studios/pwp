@@ -288,6 +288,28 @@ public class MapEditorScreen extends Screen {
                         });
                 rb.label(Component.translatable("pwpwarfare.editor.prop.role", role.isEmpty() ? "—" : role));
                 y += rowH;
+                // размер площадки (этап 16b): по ней проверяется «площадка занята»; авто — по роли
+                String size = LayoutEdits.slotSize(s);
+                UIButton sb = button(
+                        Rect.of(area.x(), y, area.w(), WTheme.SMALL_BUTTON_H),
+                        "pwpwarfare.editor.prop.pad_size",
+                        null,
+                        () -> {
+                            MapLayout.VehicleSlot cur =
+                                    MapEditorSession.draft().vehicleSlots().get(sel.index());
+                            MapEditorSession.edit(x -> LayoutEdits.setSlotSize(
+                                    x, sel.index(), LayoutEdits.nextPadSize(LayoutEdits.slotSize(cur))));
+                            rebuildWidgets();
+                        });
+                sb.label(Component.translatable(
+                        "pwpwarfare.editor.prop.pad_size",
+                        size.isEmpty()
+                                ? Component.translatable(
+                                        "pwpwarfare.editor.prop.pad_size_auto",
+                                        com.pigeostudios.pwp.warfare.vehicles.VehicleCategory.padSize(role, null)
+                                                .name())
+                                : Component.literal(size)));
+                y += rowH;
                 y = field(
                         area,
                         y,

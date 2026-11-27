@@ -133,9 +133,10 @@ public class MainSupplyBlockEntity extends BlockEntity {
 
                                 long spawnerPosLong = WarfareData.of(vehicle).getLong(WarfareKeys.SPAWNER_POS);
                                 BlockPos spawnerPos = BlockPos.of(spawnerPosLong);
-                                if (level.isLoaded(spawnerPos)
-                                        && level.getBlockEntity(spawnerPos)
-                                                instanceof VehicleSpawnerBlockEntity spawner) {
+                                var loadout = level instanceof ServerLevel sl
+                                        ? com.pigeostudios.pwp.warfare.server.VehiclePadService.loadout(sl, spawnerPos)
+                                        : null;
+                                if (loadout != null) {
                                     vehicle.getCapability(ForgeCapabilities.ITEM_HANDLER)
                                             .ifPresent(vehInv -> {
                                                 if (vehInv instanceof IItemHandlerModifiable modifiable) {
@@ -147,7 +148,7 @@ public class MainSupplyBlockEntity extends BlockEntity {
                                                 int slotsToCopy = 32;
 
                                                 for (int i = 0; i < slotsToCopy && i < vehInv.getSlots(); i++) {
-                                                    ItemStack sourceStack = spawner.inventory.getStackInSlot(i + 1);
+                                                    ItemStack sourceStack = loadout.apply(i + 1);
                                                     if (!sourceStack.isEmpty()) {
                                                         insertItem(vehInv, i, sourceStack.copy());
                                                     }

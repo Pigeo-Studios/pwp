@@ -5,8 +5,8 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mojang.logging.LogUtils;
-import com.pigeostudios.pwp.warfare.block.VehicleSpawnerBlockEntity;
 import com.pigeostudios.pwp.warfare.data.FactionVehicleData;
+import com.pigeostudios.pwp.warfare.vehicles.VehicleCategory;
 import java.util.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
@@ -208,35 +208,41 @@ public class WarfareWorldData extends SavedData {
         this.vehicles.configVehicleSpawners.add(spawner);
     }
 
+    /** Слот техники раскладки карты → площадка (размер — поле {@code size} слота в map_config, иначе по роли). */
+    public void addConfigVehicleSpawner(com.pigeostudios.pwp.warfare.layout.MapLayout.VehicleSlot s) {
+        addConfigVehicleSpawner(
+                s.team().name(),
+                s.role(),
+                s.vehicleName(),
+                s.pos().x(),
+                s.pos().y(),
+                s.pos().z(),
+                s.effYaw(),
+                s.effFixed());
+        var extra = s.extra();
+        if (extra.has("size") && extra.get("size").isJsonPrimitive()) {
+            this.vehicles.configVehicleSpawners.get(this.vehicles.configVehicleSpawners.size() - 1).size =
+                    extra.get("size").getAsString();
+        }
+    }
+
     // Слоты, чей чанк на момент старта матча не был загружен — доустанавливаются
     // retryPendingVehicleSpawners() по мере прогрузки чанков (ретрай в тике GameLogicEvents)
 
     public void fillVehicleSpawnersFromFactionDefaults(ServerLevel level) {
+        // площадки (этап 16b) не ждут чанк: блока нет, машину выставит VehiclePadService, когда чанк прогрузится
         this.vehicles.pendingVehicleSpawners.clear();
-
+        Set<BlockPos> keep = new HashSet<>();
         for (ConfigVehicleSpawner cfg : this.vehicles.configVehicleSpawners) {
-            BlockPos pos = new BlockPos(cfg.x, cfg.y, cfg.z);
-            if (!level.isLoaded(pos)) {
-                // Чанк ещё не прогружен — не теряем слот, дождёмся загрузки
-                this.vehicles.pendingVehicleSpawners.add(cfg);
-                continue;
-            }
+            keep.add(new BlockPos(cfg.x, cfg.y, cfg.z));
             applyConfigVehicleSpawner(cfg, level);
         }
+        this.vehicles.pads.keySet().removeIf(p -> !keep.contains(p));
     }
 
-    // Доустанавливает спавнеры, пропущенные на старте матча из-за незагруженного чанка
+    /** Совместимость: раньше доустанавливал блоки в незагруженных чанках; площадкам это не нужно. */
     public void retryPendingVehicleSpawners(ServerLevel level) {
-        if (this.vehicles.pendingVehicleSpawners.isEmpty()) return;
-        var it = this.vehicles.pendingVehicleSpawners.iterator();
-        while (it.hasNext()) {
-            ConfigVehicleSpawner cfg = it.next();
-            if (level.isLoaded(new BlockPos(cfg.x, cfg.y, cfg.z))) {
-                applyConfigVehicleSpawner(cfg, level);
-                it.remove();
-            }
-        }
-        if (!this.vehicles.pendingVehicleSpawners.isEmpty()) setDirty();
+        this.vehicles.pendingVehicleSpawners.clear();
     }
 
     /**
@@ -326,45 +332,24 @@ public class WarfareWorldData extends SavedData {
         var pick =
                 index < picks.size() ? picks.get(index) : com.pigeostudios.pwp.warfare.vehicles.DivisionPlan.Pick.EMPTY;
         FactionVehicleData veh = pick.vehicleName() == null ? null : factionData.get(pick.vehicleName());
+        VehiclePad pad = this.vehicles.pads.get(pos);
+        if (pad == null) {
+            pad = new VehiclePad(pos, cfg.team.toUpperCase(), cfg.role, VehicleCategory.padSize(cfg.role, cfg.size));
+            this.vehicles.pads.put(pos, pad);
+        }
         if (veh == null) {
-            // в составе дивизии нет машины для этого слота — уже стоящий спавнер гасим (пустой id = не спавнит)
-            if (division != null
-                    && !cfg.fixed
-                    && level.getBlockEntity(pos) instanceof VehicleSpawnerBlockEntity spawner) {
-                spawner.vehicleName = "";
-                spawner.vehicleIdString = "";
-                spawner.setChanged();
-            }
+            // в составе дивизии нет машины для этого слота — площадка пустая (не спавнит)
+            if (division != null && !cfg.fixed) pad.clear();
             return;
         }
-
         // Имя машины, выбранной по роли, фиксируем в конфиге (стабильный выбор)
         String effectiveVehicleName =
                 (cfg.vehicleName != null && !cfg.vehicleName.isEmpty()) ? cfg.vehicleName : veh.vehicleName;
-
-        var be = level.getBlockEntity(pos);
-        if (be instanceof VehicleSpawnerBlockEntity spawner) {
-            if (!cfg.fixed) {
-                spawner.vehicleName = effectiveVehicleName;
-                spawner.loadDefaultsFromFactionVehicle(veh);
-                if (cfg.yaw != 0) spawner.vehicleYaw = cfg.yaw;
-                if (pick.respawnSeconds() > 0) spawner.respawnTimeSettings = pick.respawnSeconds();
-            }
-        } else {
-            level.setBlock(
-                    pos,
-                    com.pigeostudios.pwp.warfare.block.ModBlocks.VEHICLE_SPAWNER_BLOCK
-                            .get()
-                            .defaultBlockState(),
-                    3);
-            be = level.getBlockEntity(pos);
-            if (be instanceof VehicleSpawnerBlockEntity spawner) {
-                spawner.vehicleName = effectiveVehicleName;
-                spawner.loadDefaultsFromFactionVehicle(veh);
-                if (cfg.yaw != 0) spawner.vehicleYaw = cfg.yaw;
-                if (pick.respawnSeconds() > 0) spawner.respawnTimeSettings = pick.respawnSeconds();
-            }
-        }
+        boolean changed = !effectiveVehicleName.equals(pad.vehicleName);
+        pad.load(veh, effectiveVehicleName);
+        if (cfg.yaw != 0) pad.yaw = cfg.yaw;
+        if (pick.respawnSeconds() > 0) pad.respawnSec = pick.respawnSeconds();
+        if (changed) pad.timer.reset();
     }
 
     public record MarkerSnapshot(
@@ -1353,6 +1338,8 @@ public class WarfareWorldData extends SavedData {
         public int x, y, z;
         public float yaw;
         public boolean fixed;
+        /** Размер площадки S/M/L/HELI из map_config; "" — по роли. */
+        public String size = "";
     }
 
     public static class VehicleRecord {
@@ -1365,6 +1352,8 @@ public class WarfareWorldData extends SavedData {
         public float yaw;
         public BlockPos spawnerPos;
         public int ticketPenalty;
+        /** Категория пула (TRANSPORT, IFV, AA…) — значок на карте; "" — значок по маркеру {@link #type}. */
+        public String category = "";
 
         public VehicleRecord(
                 UUID uuid,
@@ -1397,6 +1386,7 @@ public class WarfareWorldData extends SavedData {
             tag.putDouble("Z", this.z);
             tag.putFloat("Yaw", this.yaw);
             tag.putInt("TicketPenalty", this.ticketPenalty);
+            if (!this.category.isEmpty()) tag.putString("Category", this.category);
             if (this.spawnerPos != null) {
                 tag.putLong("SpawnerPos", this.spawnerPos.asLong());
             }
@@ -1406,7 +1396,7 @@ public class WarfareWorldData extends SavedData {
 
         public static WarfareWorldData.VehicleRecord load(CompoundTag tag) {
             BlockPos sPos = tag.contains("SpawnerPos") ? BlockPos.of(tag.getLong("SpawnerPos")) : null;
-            return new WarfareWorldData.VehicleRecord(
+            WarfareWorldData.VehicleRecord r = new WarfareWorldData.VehicleRecord(
                     tag.getUUID("UUID"),
                     tag.getString("Team"),
                     tag.getString("Type"),
@@ -1416,6 +1406,8 @@ public class WarfareWorldData extends SavedData {
                     tag.getFloat("Yaw"),
                     sPos,
                     tag.getInt("TicketPenalty"));
+            r.category = tag.getString("Category");
+            return r;
         }
     }
 
@@ -1428,6 +1420,11 @@ public class WarfareWorldData extends SavedData {
         public long targetSpawnTick;
         public boolean isAlive;
         public boolean hasSpawnedOnce;
+        /** Категория пула (значок), имя машины пула, «время вышло, площадка занята» — площадки этапа 16b. */
+        public String category = "";
+
+        public String vehicleName = "";
+        public boolean blocked;
 
         public SpawnerInfo(
                 BlockPos pos,

@@ -385,6 +385,7 @@ public final class MatchAdmin {
         // слоты техники добавляются заново (applyMapConfig их только дописывает) — как в LobbyHandoff
         data.vehicles.configVehicleSpawners.clear();
         data.vehicles.pendingVehicleSpawners.clear();
+        data.vehicles.pads.clear();
         com.pigeostudios.pwp.warfare.WarfareMod.applyMapConfig(level);
         com.pigeostudios.pwp.warfare.server.map.MapLayoutService.onServerStarted(level);
         if (!data.match.configApplied) return ERR_APPLY_FAILED;

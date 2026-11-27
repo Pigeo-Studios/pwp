@@ -293,6 +293,33 @@ public final class LayoutEdits {
                         s.extra()));
     }
 
+    /** Порядок размеров площадки в редакторе: "" (по роли) → S → M → L → HELI → "". */
+    private static final String[] PAD_SIZES = {"", "S", "M", "L", "HELI"};
+
+    /** Размер площадки слота (поле {@code size} в map_config, этап 16b); "" — по роли слота. */
+    public static String slotSize(VehicleSlot s) {
+        var e = s.extra();
+        return e.has("size") && e.get("size").isJsonPrimitive() ? e.get("size").getAsString() : "";
+    }
+
+    /** Следующий размер по кругу для кнопки редактора. */
+    public static String nextPadSize(String cur) {
+        for (int i = 0; i < PAD_SIZES.length; i++) {
+            if (PAD_SIZES[i].equalsIgnoreCase(cur == null ? "" : cur)) return PAD_SIZES[(i + 1) % PAD_SIZES.length];
+        }
+        return PAD_SIZES[0];
+    }
+
+    /** Задать размер площадки; пусто — ключ {@code size} убирается (размер по роли). */
+    public static MapLayout setSlotSize(MapLayout l, int index, String size) {
+        VehicleSlot s = l.vehicleSlots().get(index);
+        var extra = s.extra();
+        if (size == null || size.isBlank()) extra.remove("size");
+        else extra.addProperty("size", size.trim().toUpperCase(java.util.Locale.ROOT));
+        return replaceSlot(
+                l, index, new VehicleSlot(s.team(), s.role(), s.vehicleName(), s.pos(), s.yaw(), s.fixed(), extra));
+    }
+
     private static MapLayout replaceSlot(MapLayout l, int index, VehicleSlot s) {
         List<VehicleSlot> v = new ArrayList<>(l.vehicleSlots());
         v.set(index, s);

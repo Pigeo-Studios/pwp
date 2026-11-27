@@ -234,6 +234,10 @@ public final class WTheme {
 
     public static final int MAP_LABEL_BORDER = 0x26FFFFFF;
     public static final int MAP_LABEL_TEXT = 0xFFE2E4E6;
+    /** Площадка техники без машины на карте (этап 16b): размер значка и тусклость. */
+    public static final int MAP_PAD_ICON = 10;
+
+    public static final int MAP_PAD_TINT = 0x99FFFFFF;
     /** Карта грузится (MapLayers.placeholder/loading): тёмно-зелёный топо-фон, шум, шиммер, полоса. */
     public static final int MAP_LOADING_BG = 0xFF17221B;
 

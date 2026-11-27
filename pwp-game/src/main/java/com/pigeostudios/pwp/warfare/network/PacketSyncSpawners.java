@@ -26,12 +26,15 @@ public class PacketSyncSpawners {
             b.writeLong(s.targetSpawnTick);
             b.writeBoolean(s.isAlive);
             b.writeBoolean(s.hasSpawnedOnce);
+            b.writeUtf(s.category == null ? "" : s.category);
+            b.writeUtf(s.vehicleName == null ? "" : s.vehicleName);
+            b.writeBoolean(s.blocked);
         });
     }
 
     public static PacketSyncSpawners decode(FriendlyByteBuf buf) {
         return new PacketSyncSpawners(buf.readList(b -> {
-            return new WarfareWorldData.SpawnerInfo(
+            WarfareWorldData.SpawnerInfo s = new WarfareWorldData.SpawnerInfo(
                     b.readBlockPos(),
                     b.readUtf(),
                     b.readUtf(),
@@ -40,6 +43,10 @@ public class PacketSyncSpawners {
                     b.readLong(),
                     b.readBoolean(),
                     b.readBoolean());
+            s.category = b.readUtf();
+            s.vehicleName = b.readUtf();
+            s.blocked = b.readBoolean();
+            return s;
         }));
     }
 
