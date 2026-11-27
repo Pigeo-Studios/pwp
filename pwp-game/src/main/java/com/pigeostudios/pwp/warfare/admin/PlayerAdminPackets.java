@@ -38,6 +38,8 @@ public final class PlayerAdminPackets {
 
     public static final String SQUAD_DISBAND = "player.squadDisband";
     public static final String DISMOUNT = "player.dismount";
+    /** Снять командира команды (как AdminDemoteCommander в Squad): отряд остаётся, командования у команды нет. */
+    public static final String DEMOTE_CMD = "player.demoteCommander";
 
     static final String E = "pwpwarfare.admin.player.error.";
     static final String ERR_OFFLINE = "pwp_core.admin.mod.error.offline";
@@ -50,9 +52,9 @@ public final class PlayerAdminPackets {
 
     /** commonSetup warfare: поля игрока и объявление кнопок. */
     public static void registerData() {
-        for (String id :
-                new String[] {RESET_KIT, RESET_COOLDOWNS, GIVE_LEADER, TAKE_LEADER, SQUAD_KICK, SQUAD_DISBAND, DISMOUNT
-                }) {
+        for (String id : new String[] {
+            RESET_KIT, RESET_COOLDOWNS, GIVE_LEADER, TAKE_LEADER, SQUAD_KICK, SQUAD_DISBAND, DISMOUNT, DEMOTE_CMD
+        }) {
             ModerationAction.declareAction(id);
         }
         ModerationAction.addPlayerInfo((pl, o) -> {
@@ -176,6 +178,23 @@ public final class PlayerAdminPackets {
         return null;
     }
 
+    /** Снять командира: отряд игрока перестаёт быть командным (CMD), команда без командира до новых выборов. */
+    static String demoteCommander(ServerPlayer admin, ServerPlayer t) {
+        WarfareWorldData data = WarfareWorldData.get(t.serverLevel());
+        WarfareWorldData.Squad s = SquadActions.getPlayerSquad(t.getScoreboardName(), data);
+        if (s == null) return ERR_NO_SQUAD;
+        boolean blue = s.id == data.squadRegistry.blueCMDId;
+        boolean red = s.id == data.squadRegistry.redCMDId;
+        if (!blue && !red) return E + "not_commander";
+        if (blue) data.squadRegistry.blueCMDId = -1;
+        if (red) data.squadRegistry.redCMDId = -1;
+        data.setDirty();
+        notifyTarget(t, "pwpwarfare.admin.player.commander_demoted_you");
+        PacketHandler.syncSquadsAll(data.squadRegistry.squads);
+        PacketHandler.sendToAllClients(t.serverLevel(), data);
+        return null;
+    }
+
     /** Высадить из техники (зависшая/захваченная машина, AFK водитель). */
     static String dismount(ServerPlayer admin, ServerPlayer t) {
         if (t.getVehicle() == null) return E + "not_in_vehicle";
@@ -276,7 +295,7 @@ public final class PlayerAdminPackets {
 
         @Override
         public String validate() {
-            String v = Validate.oneOf("action", action, SQUAD_KICK, SQUAD_DISBAND, DISMOUNT);
+            String v = Validate.oneOf("action", action, SQUAD_KICK, SQUAD_DISBAND, DISMOUNT, DEMOTE_CMD);
             return v != null ? v : Validate.text("target", target, 16);
         }
 
@@ -285,6 +304,7 @@ public final class PlayerAdminPackets {
             run(s, action, target, t -> switch (action) {
                 case SQUAD_KICK -> squadKick(s, t);
                 case SQUAD_DISBAND -> squadDisband(s, t);
+                case DEMOTE_CMD -> demoteCommander(s, t);
                 default -> dismount(s, t);
             });
         }

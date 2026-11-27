@@ -217,9 +217,14 @@ public final class MatchAdmin {
         String f = AdminInput.faction(faction);
         if (f == null) return ERR_BAD_FACTION;
         WarfareWorldData data = WarfareWorldData.get(level);
+        String before = t.equals("BLUE") ? data.match.blueFaction : data.match.redFaction;
         if (t.equals("BLUE")) data.match.blueFaction = f;
         else data.match.redFaction = f;
         sync(level, data);
+        // киты и пул техники новой фракции — сразу (раньше менялось только имя до «Перезагрузить данные фракций»)
+        if (!f.equalsIgnoreCase(before) && com.pwp.api.core.CoreApi.isConfigured()) {
+            com.pigeostudios.pwp.warfare.server.FactionDataLoader.start(level, data);
+        }
         return null;
     }
 

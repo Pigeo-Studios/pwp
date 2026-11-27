@@ -333,6 +333,27 @@ public final class ModerationAction {
     /** Прежний режим игры модератора, ушедшего в наблюдение (до повторного нажатия / выхода). */
     private static final Map<UUID, GameType> SPECTATE_PREV = new ConcurrentHashMap<>();
 
+    /** Где стоял модератор до наблюдения: возврат «в своё тело», как админ-камера Squad. */
+    private record Anchor(
+            net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dim,
+            double x,
+            double y,
+            double z,
+            float yRot,
+            float xRot) {}
+
+    private static final Map<UUID, Anchor> SPECTATE_FROM = new ConcurrentHashMap<>();
+
+    private static void returnFromSpectate(ServerPlayer p, GameType prev) {
+        p.setCamera(p);
+        Anchor a = SPECTATE_FROM.remove(p.getUUID());
+        if (a != null) {
+            var lvl = p.server.getLevel(a.dim());
+            if (lvl != null) p.teleportTo(lvl, a.x(), a.y(), a.z(), a.yRot(), a.xRot());
+        }
+        p.setGameMode(prev);
+    }
+
     /** Телепорт модератора к игроку (в его измерение). */
     public record Teleport(String target) implements Net.C2S {
         public static void encode(Teleport m, FriendlyByteBuf b) {
@@ -373,14 +394,22 @@ public final class ModerationAction {
             AdminAction.runLocal(sender, SPECTATE, AccessLevel.MODERATOR, target, () -> {
                 GameType prev = SPECTATE_PREV.remove(sender.getUUID());
                 if (prev != null) {
-                    sender.setCamera(sender);
-                    sender.setGameMode(prev);
+                    returnFromSpectate(sender, prev);
                     return null;
                 }
                 ServerPlayer t = online(sender, target);
                 if (t == null) return ERR_OFFLINE;
                 if (t == sender) return ERR_SELF;
                 SPECTATE_PREV.put(sender.getUUID(), sender.gameMode.getGameModeForPlayer());
+                SPECTATE_FROM.put(
+                        sender.getUUID(),
+                        new Anchor(
+                                sender.level().dimension(),
+                                sender.getX(),
+                                sender.getY(),
+                                sender.getZ(),
+                                sender.getYRot(),
+                                sender.getXRot()));
                 sender.setGameMode(GameType.SPECTATOR);
                 sender.teleportTo(t.serverLevel(), t.getX(), t.getY(), t.getZ(), t.getYRot(), t.getXRot());
                 sender.setCamera(t);
@@ -392,7 +421,7 @@ public final class ModerationAction {
     /** Выход модератора в режиме наблюдения: вернуть прежний режим до сохранения игрока. */
     public static void onLogout(ServerPlayer player) {
         GameType prev = SPECTATE_PREV.remove(player.getUUID());
-        if (prev != null) player.setGameMode(prev);
+        if (prev != null) returnFromSpectate(player, prev);
     }
 
     private static ServerPlayer online(ServerPlayer sender, String name) {

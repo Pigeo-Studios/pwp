@@ -142,7 +142,7 @@ public final class ScoreboardOverlay {
         Rect panel = Rect.of(x, y, w, maxH);
         // заголовок: команды, тикеты, режим
         UIDraw.glass(g, panel, 0.92F, true);
-        String mode = state == null ? "" : str(state, "mode").toUpperCase(java.util.Locale.ROOT);
+        String mode = state == null ? "" : modeName(str(state, "mode"));
         Component title = Component.translatable(
                 "gui.pwpwarfare.scoreboard.title",
                 faction(myTeam),
@@ -163,12 +163,14 @@ public final class ScoreboardOverlay {
             return;
         }
         int colGap = 8;
-        int leftW = (w - colGap) * 62 / 100;
+        // модератор-наблюдатель (сервер шлёт обе команды полностью) — две равные подробные колонки
+        boolean observer = com.pigeostudios.pwp.warfare.match.TeamVisibility.ALL.equals(str(state, "viewer"));
+        int leftW = (w - colGap) * (observer ? 50 : 62) / 100;
         int rightW = w - colGap - leftW;
         int top = y + headerH + 4;
         int bottom = y + maxH - 4;
         drawTeam(g, font, rows(myTeam), x + 4, top, leftW - 4, bottom, lh, me, true, myTeam);
-        drawTeam(g, font, rows(enemy), x + leftW + colGap, top, rightW - 4, bottom, lh, me, false, enemy);
+        drawTeam(g, font, rows(enemy), x + leftW + colGap, top, rightW - 4, bottom, lh, me, observer, enemy);
     }
 
     /** Своя команда — отряды и подробности; враг — ники и очки (сервер подробностей не шлёт). */
@@ -198,9 +200,9 @@ public final class ScoreboardOverlay {
             int mc = PWPTheme.Text.MUTED;
             text(g, font, Component.translatable("gui.pwpwarfare.scoreboard.player"), x + 2, y, mc);
             text(g, font, Component.translatable("gui.pwpwarfare.scoreboard.role"), cRole, y, mc);
-            text(g, font, Component.literal("У"), cK, y, mc);
-            text(g, font, Component.literal("С"), cD, y, mc);
-            text(g, font, Component.literal("О"), cR, y, mc);
+            text(g, font, Component.translatable("gui.pwpwarfare.scoreboard.kills_short"), cK, y, mc);
+            text(g, font, Component.translatable("gui.pwpwarfare.scoreboard.deaths_short"), cD, y, mc);
+            text(g, font, Component.translatable("gui.pwpwarfare.scoreboard.revives_short"), cR, y, mc);
             text(g, font, Component.literal("ms"), cPing, y, mc);
         }
         text(g, font, Component.translatable("gui.pwpwarfare.scoreboard.score"), cScore, y, PWPTheme.Text.MUTED);
@@ -236,7 +238,13 @@ public final class ScoreboardOverlay {
                             g,
                             font,
                             UIDraw.ellipsize(
-                                    font, Component.literal(r.role().isEmpty() ? "—" : r.role()), cK - cRole - 6),
+                                    font,
+                                    Component.literal(
+                                            r.role().isEmpty()
+                                                    ? "—"
+                                                    : com.pigeostudios.pwp.warfare.client.gui.deploy.DeployData
+                                                            .getDisplayName(r.role())),
+                                    cK - cRole - 6),
                             cRole,
                             y,
                             PWPTheme.Text.MUTED);
@@ -292,9 +300,23 @@ public final class ScoreboardOverlay {
         UIDraw.text(g, font, c, x, y, color, false);
     }
 
+    /** Фракция команды из lang («ЧВК», «Россия»); нет фракции — «Синие»/«Красные». */
     private static String faction(String team) {
         String f = state == null ? "" : str(state, team.equals("BLUE") ? "blueFaction" : "redFaction");
-        return f.isEmpty() ? team : f.toUpperCase(java.util.Locale.ROOT);
+        if (f.isEmpty() || f.equals("none")) {
+            return Component.translatable(
+                            team.equals("BLUE") ? "gui.pwpwarfare.map.team_blue" : "gui.pwpwarfare.map.team_red")
+                    .getString();
+        }
+        return com.pwp.coreclient.gui.screens.tabs.LobbyText.faction(f).getString();
+    }
+
+    /** Режим из lang ({@code pwp_core.mode.<id>}: «Наступление»), иначе id заглавными. */
+    private static String modeName(String id) {
+        if (id.isEmpty()) return "";
+        return Component.translatableWithFallback(
+                        "pwp_core.mode." + id.toLowerCase(java.util.Locale.ROOT), id.toUpperCase(java.util.Locale.ROOT))
+                .getString();
     }
 
     private static int tickets(String team) {

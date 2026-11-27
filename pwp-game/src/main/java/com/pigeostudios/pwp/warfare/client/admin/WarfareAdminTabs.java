@@ -63,6 +63,12 @@ public final class WarfareAdminTabs {
                 true,
                 n -> new PlayerAdminPackets.PlayerOp(PlayerAdminPackets.SQUAD_DISBAND, n));
         addPlayerAction(
+                PlayerAdminPackets.DEMOTE_CMD,
+                "demote_commander",
+                UIIcon.CLOSE,
+                true,
+                n -> new PlayerAdminPackets.PlayerOp(PlayerAdminPackets.DEMOTE_CMD, n));
+        addPlayerAction(
                 PlayerAdminPackets.DISMOUNT,
                 "dismount",
                 UIIcon.BACK,
