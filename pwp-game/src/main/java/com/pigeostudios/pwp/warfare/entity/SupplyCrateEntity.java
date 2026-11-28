@@ -3,13 +3,9 @@ package com.pigeostudios.pwp.warfare.entity;
 import com.pigeostudios.pwp.warfare.block.HubBlockEntity;
 import com.pigeostudios.pwp.warfare.client.ClientHooks;
 import com.pigeostudios.pwp.warfare.config.WarfareConfig;
-import com.pigeostudios.pwp.warfare.data.state.WarfareData;
-import com.pigeostudios.pwp.warfare.data.state.WarfareKeys;
 import com.pigeostudios.pwp.warfare.network.PacketHandler;
 import com.pigeostudios.pwp.warfare.network.PacketVehicleStatus;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
-import com.pwp.api.time.GameClock;
-import java.util.List;
 import java.util.UUID;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -21,7 +17,6 @@ import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.DamageTypeTags;
@@ -30,21 +25,13 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.phys.AABB;
 import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.fml.DistExecutor;
-import net.minecraftforge.items.IItemHandler;
-import net.minecraftforge.items.IItemHandlerModifiable;
 import net.minecraftforge.network.NetworkHooks;
 import net.minecraftforge.network.PacketDistributor;
-import net.minecraftforge.registries.ForgeRegistries;
 
 // Сущность ящика снабжения
 // Сбрасывается с техники снабжения, пополняет запасы FOB и ремонтирует технику
@@ -59,7 +46,6 @@ public class SupplyCrateEntity extends Entity {
             SynchedEntityData.defineId(SupplyCrateEntity.class, EntityDataSerializers.STRING);
     private boolean hasResupplied = false;
     private UUID ownerId = null;
-    private UUID currentTargetUUID = null;
 
     public SupplyCrateEntity(EntityType<?> type, Level level) {
         super(type, level);
@@ -169,10 +155,8 @@ public class SupplyCrateEntity extends Entity {
             this.setDeltaMovement(this.getDeltaMovement().scale(friction));
             if (!this.level().isClientSide) {
                 if (!this.hasResupplied && this.tickCount > 20 && this.tickCount % 20 == 0 && this.onGround()) {
+                    // ящик (сброс командира) разгружается в ФОБ рядом; технику больше не чинит — только станция
                     this.supplyNearbyHub();
-                    if (!this.isRemoved()) {
-                        this.supplyNearbyVehicle();
-                    }
                 }
 
                 if (this.tickCount > 6000) {
@@ -182,170 +166,12 @@ public class SupplyCrateEntity extends Entity {
         }
     }
 
-    // Поиск ближайшей техники для пополнения запасов
-    private void supplyNearbyVehicle() {
-        ServerLevel level = (ServerLevel) this.level();
-        if (this.currentTargetUUID != null) {
-            Entity target = level.getEntity(this.currentTargetUUID);
-            if (target != null && target.isAlive() && !(target.distanceTo(this) > 15.0)) {
-                this.processVehicleLogic(target);
-            } else {
-                if (target != null) {
-                    WarfareData.of(target).putInt(WarfareKeys.CRATE_TIMER, 0);
-                }
-
-                this.currentTargetUUID = null;
-            }
-        } else {
-            AABB searchArea = this.getBoundingBox().inflate(10.0);
-            List<Entity> vehicles = level.getEntities(
-                    this, searchArea, e -> e.isAlive() && WarfareData.of(e).contains(WarfareKeys.VEHICLE_TEAM));
-            vehicles.sort((e1, e2) -> {
-                boolean p1 = !e1.getPassengers().isEmpty();
-                boolean p2 = !e2.getPassengers().isEmpty();
-                if (p1 && !p2) {
-                    return -1;
-                } else {
-                    return !p1 && p2 ? 1 : 0;
-                }
-            });
-
-            for (Entity vehicle : vehicles) {
-                String vTeam = WarfareData.of(vehicle).getString(WarfareKeys.VEHICLE_TEAM);
-                if (this.getTeamOwner().equals("NEUTRAL")
-                        || vTeam.isEmpty()
-                        || vTeam.equalsIgnoreCase(this.getTeamOwner())) {
-                    boolean needsService = false;
-                    if (WarfareData.of(vehicle).contains(WarfareKeys.SPAWNER_POS)) {
-                        if (vehicle instanceof LivingEntity living && living.getHealth() < living.getMaxHealth()) {
-                            needsService = true;
-                        }
-
-                        if (!WarfareData.of(vehicle).getBoolean(WarfareKeys.IS_SUPPLY_TRUCK)) {
-                            needsService = true;
-                        }
-                    }
-
-                    if (needsService) {
-                        this.currentTargetUUID = vehicle.getUUID();
-                        WarfareData.of(vehicle).putInt(WarfareKeys.CRATE_TIMER, 0);
-                        sendMessageToPassengers(
-                                vehicle,
-                                Component.translatable("pwpwarfare.msg.crate.connecting"),
-                                ChatFormatting.YELLOW);
-                        return;
-                    }
-                }
-            }
-        }
-    }
-
-    // Обработка пополнения для конкретной техники
-    private void processVehicleLogic(Entity vehicle) {
-        int timer = WarfareData.of(vehicle).getInt(WarfareKeys.CRATE_TIMER);
-        timer++;
-        int timeToWait = 30;
-        if (timer >= timeToWait) {
-            boolean actionDone = false;
-            if (WarfareData.of(vehicle).contains(WarfareKeys.SPAWNER_POS)) {
-                if (vehicle instanceof LivingEntity living) {
-                    living.setHealth(living.getMaxHealth());
-                }
-
-                long spawnerPosLong = WarfareData.of(vehicle).getLong(WarfareKeys.SPAWNER_POS);
-                BlockPos spawnerPos = BlockPos.of(spawnerPosLong);
-                var loadout = this.level() instanceof ServerLevel sl
-                        ? com.pigeostudios.pwp.warfare.server.VehiclePadService.loadout(sl, spawnerPos)
-                        : null;
-                if (loadout != null) {
-                    vehicle.getCapability(ForgeCapabilities.ITEM_HANDLER).ifPresent(vehInv -> {
-                        if (vehInv instanceof IItemHandlerModifiable modifiable) {
-                            for (int i = 0; i < vehInv.getSlots(); i++) {
-                                modifiable.setStackInSlot(i, ItemStack.EMPTY);
-                            }
-                        }
-
-                        int slotsToCopy = 32;
-
-                        for (int i = 0; i < slotsToCopy && i < vehInv.getSlots(); i++) {
-                            ItemStack sourceStack = loadout.apply(i + 1);
-                            if (!sourceStack.isEmpty()) {
-                                insertItem(vehInv, i, sourceStack.copy());
-                            }
-                        }
-
-                        Item batteryItem = (Item) ForgeRegistries.ITEMS.getValue(
-                                new ResourceLocation("superbwarfare", "large_battery_pack"));
-                        if (batteryItem != null) {
-                            for (int i = 0; i < vehInv.getSlots(); i++) {
-                                if (vehInv.getStackInSlot(i).isEmpty()) {
-                                    ItemStack battery = new ItemStack(batteryItem);
-                                    // Полный заряд (ёмкость large_battery_pack = 20 000 000)
-                                    battery.getOrCreateTag().putInt("Energy", 20000000);
-                                    insertItem(vehInv, i, battery);
-                                    break;
-                                }
-                            }
-                        }
-                    });
-                }
-
-                WarfareData.of(vehicle)
-                        .putLong(WarfareKeys.NEXT_SUPPLY_TIME, GameClock.worldTicks(this.level()) + 600L);
-                sendMessageToPassengers(
-                        vehicle, Component.translatable("pwpwarfare.msg.crate.vehicle_restored"), ChatFormatting.GREEN);
-                actionDone = true;
-            }
-
-            if (actionDone) {
-                if (this.level() instanceof ServerLevel serverLevel) {
-                    serverLevel.sendParticles(
-                            ParticleTypes.HAPPY_VILLAGER,
-                            vehicle.getX(),
-                            vehicle.getY() + 1.5,
-                            vehicle.getZ(),
-                            20,
-                            1.0,
-                            1.0,
-                            1.0,
-                            0.1);
-                }
-
-                WarfareData.of(vehicle).putInt(WarfareKeys.CRATE_TIMER, 0);
-                this.hasResupplied = true;
-                this.destroyCrate();
-            } else {
-                WarfareData.of(vehicle).putInt(WarfareKeys.CRATE_TIMER, 0);
-                this.currentTargetUUID = null;
-            }
-        } else {
-            WarfareData.of(vehicle).putInt(WarfareKeys.CRATE_TIMER, timer);
-            sendVehicleStatus(vehicle, PacketVehicleStatus.KIND_CRATE_RESUPPLY, timeToWait - timer);
-        }
-    }
-
     // Статус техники в HUD вместо спама в actionbar
     private static void sendVehicleStatus(Entity vehicle, int kind, int secondsLeft) {
         PacketVehicleStatus pkt = new PacketVehicleStatus(vehicle.getId(), kind, secondsLeft);
         for (Entity passenger : vehicle.getPassengers()) {
             if (passenger instanceof ServerPlayer sp) {
                 PacketHandler.INSTANCE.send(PacketDistributor.PLAYER.with(() -> sp), pkt);
-            }
-        }
-    }
-
-    private static void insertItem(IItemHandler handler, int slot, ItemStack stack) {
-        if (handler instanceof IItemHandlerModifiable modifiable) {
-            modifiable.setStackInSlot(slot, stack);
-        } else {
-            handler.insertItem(slot, stack, false);
-        }
-    }
-
-    private static void sendMessageToPassengers(Entity vehicle, Component msg, ChatFormatting color) {
-        for (Entity passenger : vehicle.getPassengers()) {
-            if (passenger instanceof Player player) {
-                player.displayClientMessage(msg.copy().withStyle(color), true);
             }
         }
     }
@@ -439,10 +265,6 @@ public class SupplyCrateEntity extends Entity {
         if (tag.hasUUID("Owner")) {
             this.ownerId = tag.getUUID("Owner");
         }
-
-        if (tag.hasUUID("Target")) {
-            this.currentTargetUUID = tag.getUUID("Target");
-        }
     }
 
     protected void addAdditionalSaveData(CompoundTag tag) {
@@ -452,10 +274,6 @@ public class SupplyCrateEntity extends Entity {
         tag.putBoolean("HasResupplied", this.hasResupplied);
         if (this.ownerId != null) {
             tag.putUUID("Owner", this.ownerId);
-        }
-
-        if (this.currentTargetUUID != null) {
-            tag.putUUID("Target", this.currentTargetUUID);
         }
     }
 

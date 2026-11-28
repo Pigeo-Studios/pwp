@@ -68,7 +68,7 @@ public class WarfareConfig {
     public static final BooleanValue AUTO_GIVE_SL_RADIO =
             BUILDER.comment("Automatically give radio to new Squad Leaders").define("autoGiveSlRadio", false);
     public static final BooleanValue HUB_PLACEMENT_REQUIRES_CRATE = BUILDER.comment(
-                    "Does placing a FOB require a Supply Crate nearby? (Consumes the crate, crate gives 0 mats to FOB)")
+                    "Does placing a FOB radio require your logistics truck within 30 blocks? (like Squad)")
             .define("hubPlacementRequiresCrate", true);
     public static final IntValue MAX_DOWNED_TIME_SECONDS = BUILDER.comment(
                     "Max time in downed state before bleeding out (seconds)")
@@ -107,11 +107,11 @@ public class WarfareConfig {
     public static final IntValue RALLY_BLOCK_RADIUS = BUILDER.defineInRange("rallyBlockRadius", 40, 5, 200);
     public static final IntValue HUB_SOUND_RADIUS = BUILDER.defineInRange("hubSoundRadius", 15, 1, 128);
     public static final IntValue HUB_BUILD_RADIUS = BUILDER.defineInRange("hubBuildRadius", 50, 10, 200);
-    public static final IntValue CRATE_BUILD_RADIUS = BUILDER.defineInRange("crateBuildRadius", 50, 5, 200);
     public static final IntValue HUB_BLOCK_ENEMY_COUNT = BUILDER.defineInRange("hubBlockEnemyCount", 3, 1, 20);
     public static final IntValue RALLY_BLOCK_ENEMY_COUNT = BUILDER.defineInRange("rallyBlockEnemyCount", 1, 1, 20);
-    public static final IntValue SUPPLY_TRUCK_CRATES =
-            BUILDER.comment("Max supply crates in a truck").defineInRange("supplyTruckCrates", 2, 1, 20);
+    public static final IntValue SUPPLY_TRUCK_CAPACITY = BUILDER.comment(
+                    "Logistics truck capacity: construction + ammo points in one tank (spawns half/half), like Squad")
+            .defineInRange("supplyTruckCapacity", 1000, 100, 10000);
     public static final IntValue SUPPLY_CRATE_MATERIALS =
             BUILDER.comment("Materials per dropped supply crate").defineInRange("supplyCrateMaterials", 50, 10, 1000);
     public static final ConfigValue<String> BLUE_TEAM_CUSTOM_NAME = BUILDER.define("blueTeamCustomName", "BLUEFOR");

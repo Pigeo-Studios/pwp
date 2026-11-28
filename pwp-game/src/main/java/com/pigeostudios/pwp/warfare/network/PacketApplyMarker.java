@@ -1,6 +1,5 @@
 package com.pigeostudios.pwp.warfare.network;
 
-import com.pigeostudios.pwp.warfare.config.WarfareConfig;
 import com.pigeostudios.pwp.warfare.data.state.WarfareData;
 import com.pigeostudios.pwp.warfare.data.state.WarfareKeys;
 import com.pigeostudios.pwp.warfare.item.SupplyTruckMarkerItem;
@@ -66,15 +65,13 @@ public class PacketApplyMarker {
                         WarfareData.of(target).putString(WarfareKeys.VEHICLE_TYPE, type);
                         WarfareData.of(target).putInt(WarfareKeys.TICKET_PENALTY, penalty);
                         if (isSupply) {
-                            WarfareData.of(target).putBoolean(WarfareKeys.IS_SUPPLY_TRUCK, true);
-                            WarfareData.of(target)
-                                    .putInt(WarfareKeys.SUPPLY_AMMO, (Integer) WarfareConfig.SUPPLY_TRUCK_CRATES.get());
+                            com.pigeostudios.pwp.warfare.server.LogisticsService.initTruck(target);
                         } else {
                             WarfareData.of(target).remove(WarfareKeys.IS_SUPPLY_TRUCK);
-                            WarfareData.of(target).remove(WarfareKeys.SUPPLY_AMMO);
+                            WarfareData.of(target).remove(WarfareKeys.VEHICLE_BUILD);
                         }
 
-                        if (maxMats > 0) {
+                        if (maxMats > 0 && !isSupply) {
                             WarfareData.of(target).putInt(WarfareKeys.VEHICLE_MAX_MATS, maxMats);
                             WarfareData.of(target).putInt(WarfareKeys.VEHICLE_MATS, maxMats);
                         }

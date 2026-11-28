@@ -10,10 +10,8 @@ import net.minecraftforge.fml.common.Mod.EventBusSubscriber;
 import net.minecraftforge.fml.common.Mod.EventBusSubscriber.Bus;
 
 @EventBusSubscriber(modid = "pwpwarfare", value = Dist.CLIENT, bus = Bus.MOD)
-// Регистрация клавиш мода: карта, меню отряда, пинг, сброс припасов
+// Регистрация клавиш мода: карта, меню отряда, пинг (логистика — меню техники J)
 public class ModKeyBindings {
-    public static final KeyMapping DROP_SUPPLY_KEY = new KeyMapping(
-            "key.pwpwarfare.drop_supply", KeyConflictContext.IN_GAME, Type.KEYSYM, 88, "key.categories.pwpwarfare");
     public static final KeyMapping OPEN_SQUAD_MENU_KEY = new KeyMapping(
             "key.pwpwarfare.open_squad_menu", KeyConflictContext.IN_GAME, Type.KEYSYM, 75, "key.categories.pwpwarfare");
     public static final KeyMapping SHOW_MAP_KEY = new KeyMapping(
@@ -85,7 +83,6 @@ public class ModKeyBindings {
         event.register(VEHICLE_MENU_KEY);
         event.register(TACTICAL_KEY);
         event.register(HELP_KEY);
-        event.register(DROP_SUPPLY_KEY);
         event.register(OPEN_SQUAD_MENU_KEY);
         event.register(SHOW_MAP_KEY);
         event.register(SHOW_NICKNAMES_KEY);

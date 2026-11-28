@@ -7,7 +7,6 @@ import com.pigeostudios.pwp.warfare.block.BarbedWireBlockEntity;
 import com.pigeostudios.pwp.warfare.block.HubBlock;
 import com.pigeostudios.pwp.warfare.block.HubBlockEntity;
 import com.pigeostudios.pwp.warfare.block.M2ConstructionBlockEntity;
-import com.pigeostudios.pwp.warfare.block.MainSupplyBlock;
 import com.pigeostudios.pwp.warfare.block.MortarConstructionBlockEntity;
 import com.pigeostudios.pwp.warfare.block.RebConstructionBlockEntity;
 import com.pigeostudios.pwp.warfare.block.TOWConstructionBlockEntity;
@@ -21,7 +20,6 @@ import com.pigeostudios.pwp.warfare.client.gui.ui.WTheme;
 import com.pigeostudios.pwp.warfare.client.gui.ui.WarfareIcon;
 import com.pigeostudios.pwp.warfare.client.hud.SideHud;
 import com.pigeostudios.pwp.warfare.client.hud.TopHud;
-import com.pigeostudios.pwp.warfare.config.WarfareConfig;
 import com.pigeostudios.pwp.warfare.data.state.WarfareData;
 import com.pigeostudios.pwp.warfare.data.state.WarfareKeys;
 import com.pigeostudios.pwp.warfare.entity.AGS30Entity;
@@ -31,7 +29,6 @@ import com.pwp.coreclient.gui.theme.PWPTheme;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.resources.language.I18n;
-import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
@@ -90,9 +87,6 @@ public class WarfareOverlay {
     private static final Component BUILD_DISMANTLING = Component.translatable(HUD + "build.dismantling");
     private static final Component BUILD_ENEMY = Component.translatable(HUD + "build.enemy");
     private static final Component BUILD_FINISHED = Component.translatable(HUD + "build.finished");
-    private static final Component SUPPLY_LABEL = Component.translatable(HUD + "supply.label");
-    private static final WHud.Fmt VALUE_OF_SUPPLY = new WHud.Fmt(HUD + "value_of");
-    private static final Component SUPPLY_LOADING = Component.translatable(HUD + "supply.loading");
     private static final Component AMMO_LABEL = Component.translatable(HUD + "ammo.label");
     private static final WHud.Fmt VALUE_OF_AMMO = new WHud.Fmt(HUD + "value_of");
 
@@ -139,7 +133,6 @@ public class WarfareOverlay {
         ClientStaging.renderHud(gui, width);
 
         renderVehicleAmmo(gui, mc, width, height);
-        renderSupplyTruckInfo(gui, mc, width, height);
         renderPlacementHints(gui, mc, width, height);
         // подсказки при наведении — LookPromptHud (единая плашка); Build Mode резервирует низ-центр, стройка — над ним
         renderBuildProgress(gui);
@@ -330,73 +323,6 @@ public class WarfareOverlay {
                 buildProgress,
                 accent,
                 1.0F);
-    }
-
-    private static long chargeScanTick = Long.MIN_VALUE;
-    private static boolean chargeScanResult;
-
-    private static void renderSupplyTruckInfo(GuiGraphics gui, Minecraft mc, int width, int height) {
-        Entity ridingEntity = mc.player.getVehicle();
-        if (ridingEntity != null) {
-            Entity supplyTruck = getSupplyTruckEntity(ridingEntity);
-            if (supplyTruck != null) {
-                int crates = WarfareData.of(supplyTruck).getInt(WarfareKeys.SUPPLY_AMMO);
-                int maxCrates = (Integer) WarfareConfig.SUPPLY_TRUCK_CRATES.get();
-                boolean isCharging = false;
-                if (crates < maxCrates && ClientData.clientTickCounter == chargeScanTick) {
-                    isCharging = chargeScanResult;
-                } else if (crates < maxCrates) {
-                    BlockPos vPos = supplyTruck.blockPosition();
-
-                    for (BlockPos pos : BlockPos.betweenClosed(vPos.offset(-5, -2, -5), vPos.offset(5, 2, 5))) {
-                        if (mc.level.getBlockState(pos).getBlock() instanceof MainSupplyBlock) {
-                            isCharging = true;
-                            break;
-                        }
-                    }
-                    // скан 11x5x11 блоков — раз в клиентский тик, а не в каждый кадр
-                    chargeScanTick = ClientData.clientTickCounter;
-                    chargeScanResult = isCharging;
-                }
-
-                VALUE_OF_SUPPLY.of(crates, maxCrates);
-                boolean empty = crates == 0;
-                var stack = WHud.zones().bottomRightStack();
-                WHud.stackPlate(
-                        gui,
-                        PWPTheme.Fonts.display(),
-                        stack,
-                        WarfareIcon.CRATE,
-                        SUPPLY_LABEL,
-                        VALUE_OF_SUPPLY.string(),
-                        empty ? WTheme.HUD_DANGER : WTheme.HUD_VALUE,
-                        maxCrates > 0 ? (float) crates / maxCrates : -1.0F,
-                        empty ? WTheme.HUD_DANGER : PWPTheme.Colors.ACCENT,
-                        1.0F);
-                if (isCharging) {
-                    WHud.stackPlate(
-                            gui,
-                            PWPTheme.Fonts.display(),
-                            stack,
-                            WarfareIcon.PLUS,
-                            SUPPLY_LOADING,
-                            null,
-                            WTheme.HUD_POSITIVE,
-                            -1.0F,
-                            WTheme.HUD_POSITIVE,
-                            1.0F);
-                }
-            }
-        }
-    }
-
-    private static Entity getSupplyTruckEntity(Entity entity) {
-        if (WarfareData.of(entity).getBoolean(WarfareKeys.IS_SUPPLY_TRUCK)) {
-            return entity;
-        }
-
-        Entity parent = entity.getVehicle();
-        return parent != null && WarfareData.of(parent).getBoolean(WarfareKeys.IS_SUPPLY_TRUCK) ? parent : null;
     }
 
     private static void renderVehicleAmmo(GuiGraphics gui, Minecraft mc, int width, int height) {

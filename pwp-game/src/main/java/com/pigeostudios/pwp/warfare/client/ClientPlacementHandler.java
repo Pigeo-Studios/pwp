@@ -14,12 +14,10 @@ import com.pigeostudios.pwp.warfare.block.TOWConstructionBlock;
 import com.pigeostudios.pwp.warfare.block.VehicleStationBlock;
 import com.pigeostudios.pwp.warfare.block.WallBlock;
 import com.pigeostudios.pwp.warfare.config.WarfareConfig;
-import com.pigeostudios.pwp.warfare.entity.SupplyCrateEntity;
 import com.pigeostudios.pwp.warfare.item.ModItems;
 import com.pigeostudios.pwp.warfare.network.PacketBuildRequest;
 import com.pigeostudios.pwp.warfare.network.PacketHandler;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
-import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.PauseScreen;
@@ -31,7 +29,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.HitResult.Type;
@@ -351,20 +348,7 @@ public class ClientPlacementHandler {
             playerTeam = mc.player.getTeam().getName();
         }
 
-        if (structureId == 14
-                && (Boolean) WarfareConfig.HUB_PLACEMENT_REQUIRES_CRATE.get()
-                && !mc.player.isCreative()) {
-            double crateRad = 50.0;
-            AABB area = new AABB(pos).inflate(crateRad);
-            List<SupplyCrateEntity> nearbyCrates = mc.level.getEntitiesOfClass(SupplyCrateEntity.class, area);
-            String team = playerTeam;
-            boolean hasValidCrate = nearbyCrates.stream()
-                    .anyMatch(c -> c.getTeamOwner().equals("NEUTRAL")
-                            || c.getTeamOwner().equalsIgnoreCase(team));
-            if (!hasValidCrate) {
-                return false;
-            }
-        }
+        // радио ФОБа: свой грузовик рядом проверяет сервер (данных машины у клиента нет)
 
         int cost = 5;
         if (structureId == 11) {
@@ -426,8 +410,6 @@ public class ClientPlacementHandler {
         String currentDimension = mc.level.dimension().location().toString();
         int hubRadius = (Integer) WarfareConfig.HUB_BUILD_RADIUS.get();
         double maxDistSqHub = hubRadius * hubRadius;
-        int crateRadius = (Integer) WarfareConfig.CRATE_BUILD_RADIUS.get();
-        double maxDistSqCrate = crateRadius * crateRadius;
         int totalMaterials = 0;
         boolean isInRange = false;
         if (ClientData.clientHubs != null) {
@@ -444,17 +426,6 @@ public class ClientPlacementHandler {
                         }
                     }
                 }
-            }
-        }
-
-        AABB searchArea = new AABB(pos).inflate(crateRadius);
-
-        for (SupplyCrateEntity crate : mc.level.getEntitiesOfClass(SupplyCrateEntity.class, searchArea)) {
-            if ((crate.getTeamOwner().equalsIgnoreCase(playerTeam)
-                            || crate.getTeamOwner().equals("NEUTRAL"))
-                    && crate.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= maxDistSqCrate) {
-                isInRange = true;
-                if (!crate.isAmmoCrate()) totalMaterials += crate.getMaterials();
             }
         }
 

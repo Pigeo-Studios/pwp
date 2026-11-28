@@ -12,10 +12,8 @@ import com.pigeostudios.pwp.warfare.block.TOWConstructionBlockEntity;
 import com.pigeostudios.pwp.warfare.config.WarfareConfig;
 import com.pigeostudios.pwp.warfare.data.state.WarfareData;
 import com.pigeostudios.pwp.warfare.data.state.WarfareKeys;
-import com.pigeostudios.pwp.warfare.entity.SupplyCrateEntity;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import com.pwp.api.time.GameClock;
-import java.util.List;
 import java.util.function.Supplier;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -163,24 +161,22 @@ public class PacketRadioAction {
                 }
             }
 
+            // как в Squad: радио ставят у своей логистики (грузовик в 30 блоках), ящик больше не нужен
             if ((Boolean) WarfareConfig.HUB_PLACEMENT_REQUIRES_CRATE.get() && !player.isCreative()) {
-                double crateCheckRad = 50.0;
-                AABB area = new AABB(targetPos).inflate(crateCheckRad);
-                List<SupplyCrateEntity> crates = level.getEntitiesOfClass(SupplyCrateEntity.class, area);
-                SupplyCrateEntity targetCrate = crates.stream()
-                        .filter(c -> c.getTeamOwner().equals("NEUTRAL")
-                                || c.getTeamOwner().equalsIgnoreCase(playerTeam))
-                        .findFirst()
-                        .orElse(null);
-                if (targetCrate == null) {
-                    player.sendSystemMessage(Component.translatable("pwpwarfare.msg.radio.fob_need_crate")
+                AABB area = new AABB(targetPos).inflate(30.0);
+                boolean truck = !level.getEntities(
+                                (net.minecraft.world.entity.Entity) null,
+                                area,
+                                e -> com.pigeostudios.pwp.warfare.server.LogisticsService.isTruck(e)
+                                        && WarfareData.of(e)
+                                                .getString(WarfareKeys.VEHICLE_TEAM)
+                                                .equalsIgnoreCase(playerTeam))
+                        .isEmpty();
+                if (!truck) {
+                    player.sendSystemMessage(Component.translatable("pwpwarfare.msg.radio.fob_need_truck")
                             .withStyle(ChatFormatting.RED));
                     return;
                 }
-
-                targetCrate.discard();
-                player.sendSystemMessage(Component.translatable("pwpwarfare.msg.radio.fob_crate_used")
-                        .withStyle(ChatFormatting.YELLOW));
             }
 
             level.setBlock(targetPos, ((Block) ModBlocks.HUB_BLOCK.get()).defaultBlockState(), 3);

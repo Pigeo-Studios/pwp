@@ -28,7 +28,11 @@ public final class VehicleActions {
         APPROVE,
         DENY,
         REARM,
-        ROLES;
+        ROLES,
+        UNLOAD_BUILD,
+        UNLOAD_AMMO,
+        LOAD_BUILD,
+        LOAD_AMMO;
 
         public String id() {
             return name().toLowerCase(Locale.ROOT);
@@ -105,6 +109,23 @@ public final class VehicleActions {
         if (!ownTeam) return out;
         if (hasPool) out.add(Action.REARM);
         out.add(Action.ROLES);
+        return out;
+    }
+
+    /**
+     * Логистика (как в Squad): выгрузить в свой ФОБ рядом; загрузить — на мейне или с ФОБа. Любому бойцу команды.
+     */
+    public static List<Action> logistics(boolean ownTeam, boolean truck, boolean nearFob, boolean inMain) {
+        List<Action> out = new ArrayList<>();
+        if (!ownTeam || !truck) return out;
+        if (nearFob) {
+            out.add(Action.UNLOAD_BUILD);
+            out.add(Action.UNLOAD_AMMO);
+        }
+        if (nearFob || inMain) {
+            out.add(Action.LOAD_BUILD);
+            out.add(Action.LOAD_AMMO);
+        }
         return out;
     }
 

@@ -56,7 +56,6 @@ public final class WarfareKeys {
     public static final WarfareKey<Long> MAIN_ZONE_EXIT_TICK = reg(WarfareKey.longKey(PREFIX + "MainZoneExitTick"));
     public static final WarfareKey<Boolean> IN_MAIN_ZONE = reg(WarfareKey.bool(PREFIX + "InMainZone"));
     public static final WarfareKey<Long> BLOCK_MSG_TICK = reg(WarfareKey.longKey(PREFIX + "BlockMsgTick"));
-    public static final WarfareKey<Integer> SUPPLY_AMMO = reg(WarfareKey.integer(PREFIX + "SupplyAmmo"));
     public static final WarfareKey<Integer> CRATE_TIMER = reg(WarfareKey.integer(PREFIX + "CrateTimer"));
 
     // ===== Техника (сущности техники; часть — у игроков-водителей) =====
@@ -64,6 +63,9 @@ public final class WarfareKeys {
     public static final WarfareKey<String> VEHICLE_TYPE = reg(WarfareKey.string(PREFIX + "VehicleType"));
     public static final WarfareKey<Integer> VEHICLE_MATS = reg(WarfareKey.integer(PREFIX + "VehicleMats"));
     public static final WarfareKey<Integer> VEHICLE_MAX_MATS = reg(WarfareKey.integer(PREFIX + "VehicleMaxMats"));
+    /** Логистика: запас стройки в машине (боеприпасы — {@link #VEHICLE_MATS}, общий потолок — {@link #VEHICLE_MAX_MATS}). */
+    public static final WarfareKey<Integer> VEHICLE_BUILD = reg(WarfareKey.integer(PREFIX + "VehicleBuild"));
+
     public static final WarfareKey<Long> SPAWNER_POS = reg(WarfareKey.longKey(PREFIX + "SpawnerPos"));
     public static final WarfareKey<Long> SPAWN_GRACE_TICK = reg(WarfareKey.longKey(PREFIX + "SpawnGraceTick"));
     public static final WarfareKey<Boolean> IS_SUPPLY_TRUCK = reg(WarfareKey.bool(PREFIX + "IsSupplyTruck"));
@@ -72,7 +74,6 @@ public final class WarfareKeys {
     public static final WarfareKey<String> LAST_DAMAGER = reg(WarfareKey.string(PREFIX + "LastDamager"));
     public static final WarfareKey<Integer> LAST_VEHICLE_ID = reg(WarfareKey.integer(PREFIX + "LastVehicleId"));
     public static final WarfareKey<Integer> REPAIR_TIMER = reg(WarfareKey.integer(PREFIX + "RepairTimer"));
-    public static final WarfareKey<Integer> TRUCK_RELOAD_TIMER = reg(WarfareKey.integer(PREFIX + "TruckReloadTimer"));
     public static final WarfareKey<Integer> DRIVE_KICK_TIMER = reg(WarfareKey.integer(PREFIX + "DriveKickTimer"));
     public static final WarfareKey<Integer> BOARDING_GRACE = reg(WarfareKey.integer(PREFIX + "BoardingGrace"));
 

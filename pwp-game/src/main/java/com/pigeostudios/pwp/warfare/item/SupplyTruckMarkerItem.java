@@ -49,8 +49,9 @@ public class SupplyTruckMarkerItem extends Item {
                 .withStyle(color));
         tooltip.add(Component.translatable("pwpwarfare.msg.item.marker_type", this.vehicleType)
                 .withStyle(ChatFormatting.GRAY));
-        tooltip.add(Component.translatable("pwpwarfare.msg.item.truck_crates", WarfareConfig.SUPPLY_TRUCK_CRATES.get())
-                .withStyle(ChatFormatting.YELLOW));
+        tooltip.add(
+                Component.translatable("pwpwarfare.msg.item.truck_capacity", WarfareConfig.SUPPLY_TRUCK_CAPACITY.get())
+                        .withStyle(ChatFormatting.YELLOW));
         if (this.maxMats > 0) {
             tooltip.add(Component.translatable("pwpwarfare.msg.item.marker_mats", this.maxMats)
                     .withStyle(ChatFormatting.YELLOW));

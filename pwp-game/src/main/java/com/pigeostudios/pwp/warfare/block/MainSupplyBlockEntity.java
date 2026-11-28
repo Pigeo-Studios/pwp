@@ -82,41 +82,22 @@ public class MainSupplyBlockEntity extends BlockEntity {
                     int statusKind = 0;
                     int statusSeconds = 0;
                     long lastSeenTime = WarfareData.of(vehicle).getLong(WarfareKeys.LAST_SUPPLY_TIME);
-                    if (WarfareData.of(vehicle).contains(WarfareKeys.VEHICLE_MAX_MATS)) {
+                    // запас машины: логистика — по шагам до половины стройки и патронов, прочие — сразу полный
+                    if (com.pigeostudios.pwp.warfare.server.LogisticsService.isTruck(vehicle)) {
+                        if (com.pigeostudios.pwp.warfare.server.LogisticsService.topUpAtMain(vehicle)) {
+                            statusKind = PacketVehicleStatus.KIND_LOADING_CRATE;
+                            statusSeconds = 1;
+                        }
+                    } else if (WarfareData.of(vehicle).contains(WarfareKeys.VEHICLE_MAX_MATS)) {
                         int maxMats = WarfareData.of(vehicle).getInt(WarfareKeys.VEHICLE_MAX_MATS);
                         WarfareData.of(vehicle).putInt(WarfareKeys.VEHICLE_MATS, maxMats);
                     }
 
                     if (currentTime - lastSeenTime > 200L) {
                         WarfareData.of(vehicle).putInt(WarfareKeys.REPAIR_TIMER, 0);
-                        WarfareData.of(vehicle).putInt(WarfareKeys.TRUCK_RELOAD_TIMER, 0);
                     }
 
                     WarfareData.of(vehicle).putLong(WarfareKeys.LAST_SUPPLY_TIME, currentTime);
-                    if (WarfareData.of(vehicle).getBoolean(WarfareKeys.IS_SUPPLY_TRUCK)) {
-                        int currentAmmo = WarfareData.of(vehicle).getInt(WarfareKeys.SUPPLY_AMMO);
-                        int maxCrates = (Integer) WarfareConfig.SUPPLY_TRUCK_CRATES.get();
-                        if (currentAmmo < maxCrates) {
-                            int supplyTimer = WarfareData.of(vehicle).getInt(WarfareKeys.TRUCK_RELOAD_TIMER);
-                            if (++supplyTimer >= 15) {
-                                WarfareData.of(vehicle).putInt(WarfareKeys.SUPPLY_AMMO, currentAmmo + 1);
-                                WarfareData.of(vehicle).putInt(WarfareKeys.TRUCK_RELOAD_TIMER, 0);
-                                sendChatMessageToPassengers(
-                                        vehicle,
-                                        Component.translatable(
-                                                "pwpwarfare.msg.supply.crate_loaded", currentAmmo + 1, maxCrates),
-                                        ChatFormatting.GOLD);
-                                spawnEffects(level, vehicle);
-                            } else {
-                                WarfareData.of(vehicle).putInt(WarfareKeys.TRUCK_RELOAD_TIMER, supplyTimer);
-                                statusKind = PacketVehicleStatus.KIND_LOADING_CRATE;
-                                statusSeconds = 15 - supplyTimer;
-                            }
-                        } else {
-                            WarfareData.of(vehicle).putInt(WarfareKeys.TRUCK_RELOAD_TIMER, 0);
-                        }
-                    }
-
                     if (WarfareData.of(vehicle).contains(WarfareKeys.SPAWNER_POS)) {
                         long nextSupplyTime = WarfareData.of(vehicle).getLong(WarfareKeys.NEXT_SUPPLY_TIME);
                         if (currentTime < nextSupplyTime) {

@@ -1,6 +1,5 @@
 package com.pigeostudios.pwp.warfare.server;
 
-import com.pigeostudios.pwp.warfare.config.WarfareConfig;
 import com.pigeostudios.pwp.warfare.data.state.WarfareData;
 import com.pigeostudios.pwp.warfare.data.state.WarfareKeys;
 import com.pigeostudios.pwp.warfare.item.SupplyTruckMarkerItem;
@@ -74,9 +73,8 @@ public final class VehicleSpawning {
                 vType = supply.getVehicleType();
                 penalty = supply.getPenalty();
                 maxMats = supply.getMaxMats();
-                WarfareData.of(entity).putBoolean(WarfareKeys.IS_SUPPLY_TRUCK, true);
-                WarfareData.of(entity)
-                        .putInt(WarfareKeys.SUPPLY_AMMO, (Integer) WarfareConfig.SUPPLY_TRUCK_CRATES.get());
+                LogisticsService.initTruck(entity);
+                maxMats = 0; // запас грузовика задаёт LogisticsService
             }
         }
         WarfareData.of(entity).putString(WarfareKeys.VEHICLE_TEAM, vTeam);

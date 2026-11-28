@@ -1,0 +1,25 @@
+package com.pigeostudios.pwp.warfare.build;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import org.junit.jupiter.api.Test;
+
+class TruckSupplyTest {
+
+    @Test
+    void unloadLimitedByStepHaveAndFobRoom() {
+        assertEquals(250, TruckSupply.unload(500, 0));
+        assertEquals(100, TruckSupply.unload(100, 0));
+        assertEquals(50, TruckSupply.unload(500, FobSupply.CAP - 50));
+        assertEquals(0, TruckSupply.unload(500, FobSupply.CAP));
+    }
+
+    @Test
+    void loadLimitedByRoomAndSource() {
+        assertEquals(250, TruckSupply.load(0, 0, 1000, Integer.MAX_VALUE));
+        assertEquals(100, TruckSupply.load(500, 400, 1000, Integer.MAX_VALUE));
+        assertEquals(30, TruckSupply.load(0, 0, 1000, 30));
+        assertEquals(0, TruckSupply.load(600, 400, 1000, 999));
+        assertEquals(500, TruckSupply.half(1000));
+    }
+}

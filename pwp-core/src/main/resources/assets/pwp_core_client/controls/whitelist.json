@@ -94,7 +94,6 @@
         {"id": "key.pwpwarfare.help", "category": "interface", "order": 5},
         {"id": "key.pwpwarfare.vehicle_menu", "category": "vehicles", "order": 5},
         {"id": "key.pwpwarfare.place_ping", "category": "squad", "order": 20},
-        {"id": "key.pwpwarfare.drop_supply", "category": "squad", "order": 30},
         {"id": "key.pwpwarfare.show_nicknames", "category": "squad", "order": 40, "hintKey": "pwp_core.controls.hint.hold"},
         {"id": "key.chat", "category": "squad", "order": 50},
         {"id": "key.pwpwarfare.vote_start_yes", "category": "squad", "order": 60},

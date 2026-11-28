@@ -19,7 +19,6 @@ import com.pigeostudios.pwp.warfare.build.StructureRules;
 import com.pigeostudios.pwp.warfare.config.WarfareConfig;
 import com.pigeostudios.pwp.warfare.data.state.WarfareData;
 import com.pigeostudios.pwp.warfare.data.state.WarfareKeys;
-import com.pigeostudios.pwp.warfare.entity.SupplyCrateEntity;
 import com.pigeostudios.pwp.warfare.item.ModItems;
 import com.pigeostudios.pwp.warfare.util.PlayerFeedback;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
@@ -739,18 +738,7 @@ public class PacketBuildRequest {
             }
         }
 
-        int crateRadius = (Integer) WarfareConfig.CRATE_BUILD_RADIUS.get();
-        double maxCrateSq = crateRadius * crateRadius;
-        AABB searchArea = new AABB(pos).inflate(crateRadius);
-
-        for (SupplyCrateEntity crate : level.getEntitiesOfClass(SupplyCrateEntity.class, searchArea)) {
-            if ((crate.getTeamOwner().equalsIgnoreCase(team)
-                            || crate.getTeamOwner().equals("NEUTRAL"))
-                    && crate.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= maxCrateSq) {
-                if (!crate.isAmmoCrate()) totalMaterials += crate.getMaterials();
-            }
-        }
-
+        // как в Squad: строят только из стройки ФОБа (ящики больше не мини-ФОБ)
         return totalMaterials >= cost;
     }
 
@@ -759,25 +747,6 @@ public class PacketBuildRequest {
         int remainingToDeduct = cost;
         WarfareWorldData data = WarfareWorldData.get(level);
         String currentDim = level.dimension().location().toString();
-        int crateRadius = (Integer) WarfareConfig.CRATE_BUILD_RADIUS.get();
-        double maxCrateSq = crateRadius * crateRadius;
-        AABB searchArea = new AABB(pos).inflate(crateRadius);
-
-        for (SupplyCrateEntity crate : level.getEntitiesOfClass(SupplyCrateEntity.class, searchArea)) {
-            if (remainingToDeduct <= 0) {
-                break;
-            }
-
-            if ((crate.getTeamOwner().equalsIgnoreCase(team)
-                            || crate.getTeamOwner().equals("NEUTRAL"))
-                    && crate.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= maxCrateSq) {
-                int cMats = crate.isAmmoCrate() ? 0 : crate.getMaterials();
-                int take = Math.min(cMats, remainingToDeduct);
-                crate.setMaterials(cMats - take);
-                remainingToDeduct -= take;
-            }
-        }
-
         if (remainingToDeduct > 0) {
             int hubRadius = (Integer) WarfareConfig.HUB_BUILD_RADIUS.get();
             double maxHubSq = hubRadius * hubRadius;

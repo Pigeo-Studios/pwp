@@ -22,7 +22,6 @@ import com.pigeostudios.pwp.warfare.network.PacketApplyMarker;
 import com.pigeostudios.pwp.warfare.network.PacketCMDVote;
 import com.pigeostudios.pwp.warfare.network.PacketConfirmArtStrike;
 import com.pigeostudios.pwp.warfare.network.PacketDebugFill;
-import com.pigeostudios.pwp.warfare.network.PacketDropCrate;
 import com.pigeostudios.pwp.warfare.network.PacketHandler;
 import com.pigeostudios.pwp.warfare.network.PacketPlacePing;
 import com.pigeostudios.pwp.warfare.network.PacketToggleAim;
@@ -500,13 +499,6 @@ public class ClientEvents {
                         PacketHandler.INSTANCE.sendToServer(new PacketVoteAction(false));
                         return;
                     }
-                }
-
-                if (event.getAction() == 1
-                        && ModKeyBindings.DROP_SUPPLY_KEY.matches(event.getKey(), event.getScanCode())
-                        && mc.player.getVehicle() != null) {
-                    PacketHandler.INSTANCE.sendToServer(
-                            new PacketDropCrate(net.minecraft.client.gui.screens.Screen.hasShiftDown()));
                 }
 
                 if (event.getAction() == 1

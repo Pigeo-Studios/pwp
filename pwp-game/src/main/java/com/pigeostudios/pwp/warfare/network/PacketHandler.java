@@ -36,7 +36,7 @@ public class PacketHandler {
      * 4 — PacketRespawnRequest/PacketSelectKit переведены на сеть v2 (старые регистрации удалены,
      * новые — в конце списка).
      */
-    private static final String PROTOCOL_VERSION = "15";
+    private static final String PROTOCOL_VERSION = "16";
 
     public static final SimpleChannel INSTANCE = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("pwpwarfare:main"),
@@ -89,8 +89,6 @@ public class PacketHandler {
                 PacketRequestAmmo::encode,
                 PacketRequestAmmo::decode,
                 PacketRequestAmmo::handle);
-        INSTANCE.registerMessage(
-                id++, PacketDropCrate.class, PacketDropCrate::encode, PacketDropCrate::decode, PacketDropCrate::handle);
         INSTANCE.registerMessage(
                 id++,
                 PacketUpdateSpawner.class,

@@ -88,6 +88,10 @@ public class VehicleRadialScreen extends WarfareRadialScreen {
         };
     }
 
+    private int num(String k) {
+        return state.has(k) ? state.get(k).getAsInt() : 0;
+    }
+
     /** Смена роли у машины: экран ролей (бронетехника — любая, прочая — экипаж). */
     private void openRoles() {
         com.pigeostudios.pwp.warfare.build.RoleSource.Kind k;
@@ -116,6 +120,14 @@ public class VehicleRadialScreen extends WarfareRadialScreen {
         JsonArray requests = state.getAsJsonArray("requests");
         for (var el : actions) {
             switch (el.getAsString()) {
+                case "unload_build" -> out.add(Entry.of(t("unload_build"), WarfareIcon.HAMMER, act("unload_build", ""))
+                        .detail(t("truck_build", num("build"), num("cap"))));
+                case "unload_ammo" -> out.add(Entry.of(t("unload_ammo"), WarfareIcon.AMMO, act("unload_ammo", ""))
+                        .detail(t("truck_ammo", num("ammo"), num("cap"))));
+                case "load_build" -> out.add(Entry.of(t("load_build"), WarfareIcon.HAMMER, act("load_build", ""))
+                        .detail(t("truck_build", num("build"), num("cap"))));
+                case "load_ammo" -> out.add(Entry.of(t("load_ammo"), WarfareIcon.AMMO, act("load_ammo", ""))
+                        .detail(t("truck_ammo", num("ammo"), num("cap"))));
                 case "rearm" -> out.add(Entry.of(t("rearm"), WarfareIcon.AMMO, act("rearm", ""))
                         .detail(t("mats", state.has("mats") ? state.get("mats").getAsInt() : 0)));
                 case "roles" -> out.add(Entry.of(t("roles"), WarfareIcon.PERSON, this::openRoles));
