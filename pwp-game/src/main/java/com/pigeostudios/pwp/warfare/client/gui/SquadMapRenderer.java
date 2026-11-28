@@ -575,7 +575,11 @@ public class SquadMapRenderer {
             int sx = toScreenX(record.x, cx);
             int sy = toScreenZ(record.z, cz);
             if (!inMap(sx, sy)) continue;
-            ResourceLocation icon = vehicleIcon(record.type, record.category, friendly(record.team, myTeam));
+            boolean own = friendly(record.team, myTeam);
+            ResourceLocation icon = vehicleIcon(record.type, record.category, own);
+            // подложка: значок читается на любом фоне карты (раньше — мелкий глиф прямо по траве/крышам)
+            float bs = WarfareUiSettings.MAP_ICON_SCALE.get();
+            iconBackdrop(g, sx, sy, Math.round(8 * bs), own ? 0xFF5FBF5F : 0xFFD05050, 140);
             setFilter(icon, true);
             g.pose().pushPose();
             g.pose().translate(sx, sy, 150);
@@ -588,6 +592,15 @@ public class SquadMapRenderer {
             g.pose().popPose();
             setFilter(icon, false);
         }
+    }
+
+    /** Тёмная подложка с рамкой {@code border} под значком карты (полуразмер {@code half}). */
+    private static void iconBackdrop(GuiGraphics g, int x, int y, int half, int border, float z) {
+        g.pose().pushPose();
+        g.pose().translate(0, 0, z);
+        g.fill(x - half - 1, y - half - 1, x + half + 1, y + half + 1, border);
+        g.fill(x - half, y - half, x + half, y + half, 0xCC101418);
+        g.pose().popPose();
     }
 
     /** Имя фракции для подписей — из lang ({@code pwp_core.faction.<id>}), иначе id заглавными; null — нет фракции. */
@@ -1167,6 +1180,15 @@ public class SquadMapRenderer {
             float alpha;
             if (t < 0.2f) alpha = 1.0f;
             else alpha = Math.max(0, 1.0f - (float) Math.pow((t - 0.2f) / 0.8f, 1.5f));
+            if ("enemy".equals(m.team) && alpha > 0.05F) {
+                iconBackdrop(
+                        g,
+                        px,
+                        py,
+                        Math.round(11 * WarfareUiSettings.MAP_ICON_SCALE.get()),
+                        ((int) (0xFF * alpha) << 24) | 0xD05050,
+                        0);
+            }
             RenderSystem.enableBlend();
             RenderSystem.setShaderColor(1, 1, 1, markerAlpha(alpha * 0.9F));
             pushIconScale(g, px, py);
