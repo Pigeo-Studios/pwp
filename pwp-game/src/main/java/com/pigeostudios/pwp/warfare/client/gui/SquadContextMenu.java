@@ -77,11 +77,14 @@ public class SquadContextMenu {
         ITEMS.put(
                 "team",
                 List.of(
+                        // приказы отряда — та же система, что Y → «Приказы» (звено лидера/FTL, метка в мире)
+                        new Item("order_move", "gui.pwpwarfare.map.menu.order_move"),
+                        new Item("order_attack", "gui.pwpwarfare.map.menu.order_attack"),
+                        new Item("order_defend", "gui.pwpwarfare.map.menu.order_defend"),
+                        new Item("order_build", "gui.pwpwarfare.map.menu.order_build"),
                         new Item("player_self", "gui.pwpwarfare.map.menu.move_mark"),
-                        new Item("hat", "gui.pwpwarfare.map.menu.attack"),
-                        new Item("rally", "gui.pwpwarfare.map.menu.rally"),
-                        new Item("fob", "gui.pwpwarfare.map.menu.build"),
-                        new Item("infantry", "gui.pwpwarfare.map.menu.observe"),
+                        new Item("art_request", "gui.pwpwarfare.map.menu.art_request"),
+                        // разведметки команды — общая система с метками врага и споттингом
                         new Item("fob_m", "gui.pwpwarfare.map.menu.fob"),
                         new Item("hab_m", "gui.pwpwarfare.map.menu.hab"),
                         new Item("mortar_m", "gui.pwpwarfare.map.menu.mortar"),
@@ -735,8 +738,13 @@ public class SquadContextMenu {
             String rawId = it.id();
             if (rawId.endsWith("_m")) rawId = rawId.substring(0, rawId.length() - 2);
             String iconFile = "player_self".equals(rawId) ? "player_self" : rawId;
-            ResourceLocation ii =
-                    new ResourceLocation("pwpwarfare", "textures/gui/map_icons/" + iconFile + eg.color + ".png");
+            // приказы отряда и запрос арты — свои значки (не зависят от цвета группы)
+            ResourceLocation ii = rawId.startsWith("order_")
+                    ? new ResourceLocation("pwpwarfare", "textures/gui/map_icons/marker_" + rawId.substring(6) + ".png")
+                    : "art_request".equals(rawId)
+                            ? new ResourceLocation("pwpwarfare", "textures/gui/map_icons/artillery_request_marker.png")
+                            : new ResourceLocation(
+                                    "pwpwarfare", "textures/gui/map_icons/" + iconFile + eg.color + ".png");
             g.blit(ii, sp[0] + PAD, sy + 2, 0, 0, ICON, ICON, ICON, ICON);
             int itxtCol = ho ? PWPTheme.Text.HEADING : PWPTheme.Text.MUTED;
             g.drawString(f, it.text(), sp[0] + PAD + ICON + 4, sy + 4, itxtCol, false);

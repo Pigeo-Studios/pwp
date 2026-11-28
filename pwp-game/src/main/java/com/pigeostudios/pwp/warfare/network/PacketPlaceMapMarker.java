@@ -85,12 +85,8 @@ public class PacketPlaceMapMarker {
 
                     data.setDirty();
                     PacketHandler.sendToAllClients(level, data);
-                } else {
-                    data.markers.activeMarkers.add(new WarfareWorldData.MapMarker(
-                            new BlockPos(msg.x, 64, msg.z), msg.type, team, GameClock.worldTicks(level) + 3600L));
-                    data.setDirty();
-                    PacketHandler.sendToAllClients(level, data);
                 }
+                // прочие метки — MarkerManager (ПКМ на карте); здесь только запрос арты
             }
         });
         ctx.get().setPacketHandled(true);

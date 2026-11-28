@@ -35,13 +35,29 @@ public class SquadMarkerRadialScreen extends WarfareRadialScreen {
         };
     }
 
+    /** Разведметка карты (MarkerManager): видимость team/enemy. */
+    private Runnable intel(String scope, String icon) {
+        return () -> {
+            PacketHandler.INSTANCE.sendToServer(new com.pigeostudios.pwp.warfare.network.PacketPlaceMarker(
+                    scope, scope, icon, new net.minecraft.core.BlockPos(targetX, 64, targetZ)));
+            Minecraft.getInstance().setScreen(previousScreen);
+        };
+    }
+
     @Override
     protected List<Entry> entries() {
         if (currentLayer == 0) {
             return List.of(
-                    Entry.of(Component.translatable("gui.pwpwarfare.radial.item.team"), WarfareIcon.TEAM, send(4))
+                    // разведметки — та же система, что ПКМ на карте и споттинг (видны команде, гаснут сами)
+                    Entry.of(
+                                    Component.translatable("gui.pwpwarfare.radial.item.team"),
+                                    WarfareIcon.TEAM,
+                                    intel("team", "infantry"))
                             .accent(WTheme.MARKER_TEAM),
-                    Entry.of(Component.translatable("gui.pwpwarfare.radial.item.enemy"), WarfareIcon.TARGET, send(5))
+                    Entry.of(
+                                    Component.translatable("gui.pwpwarfare.radial.item.enemy"),
+                                    WarfareIcon.TARGET,
+                                    intel("enemy", "infantry"))
                             .accent(WTheme.MARKER_ENEMY),
                     Entry.of(
                                     Component.translatable("gui.pwpwarfare.radial.item.squad"),

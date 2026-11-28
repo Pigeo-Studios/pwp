@@ -444,7 +444,24 @@ public class SquadMapScreen extends Screen {
                 String ability = !"cmd_top".equals(cat)
                         ? null
                         : com.pigeostudios.pwp.warfare.client.CommanderClient.abilityOfMapIcon(icon);
-                if (ability != null) {
+                if ("team".equals(cat) && icon.startsWith("order_")) {
+                    // приказ отряда (движение/атака/оборона/стройка) — одна система с Y → «Приказы»
+                    int type =
+                            switch (icon) {
+                                case "order_attack" -> 1;
+                                case "order_defend" -> 2;
+                                case "order_build" -> 3;
+                                default -> 0;
+                            };
+                    PacketHandler.INSTANCE.sendToServer(
+                            new com.pigeostudios.pwp.warfare.network.PacketSquadMarker(wx2, wz2, type));
+                    ctx.close();
+                } else if ("team".equals(cat) && "art_request".equals(icon)) {
+                    // запрос арты лидером — командир получает окно «подтвердить / отклонить»
+                    PacketHandler.INSTANCE.sendToServer(new com.pigeostudios.pwp.warfare.network.PacketPlaceMapMarker(
+                            wx2, wz2, "Artillery Request"));
+                    ctx.close();
+                } else if (ability != null) {
                     PacketHandler.INSTANCE.sendToServer(
                             new com.pigeostudios.pwp.warfare.server.CommanderAbilities.Use(ability, wx2, wz2));
                     ctx.close();
