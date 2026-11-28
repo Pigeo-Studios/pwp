@@ -127,7 +127,11 @@ public class MainSupplyBlockEntity extends BlockEntity {
                         } else {
                             int repairTimer = WarfareData.of(vehicle).getInt(WarfareKeys.REPAIR_TIMER);
                             if (++repairTimer >= 30) {
-                                if (vehicle instanceof LivingEntity living) {
+                                // машины SBW — не LivingEntity: раньше ремонт на мейне их не чинил
+                                if (vehicle
+                                        instanceof com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity ve) {
+                                    ve.setHealth(ve.getMaxHealth());
+                                } else if (vehicle instanceof LivingEntity living) {
                                     living.setHealth(living.getMaxHealth());
                                 }
 

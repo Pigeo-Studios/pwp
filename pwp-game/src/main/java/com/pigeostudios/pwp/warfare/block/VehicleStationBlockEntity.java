@@ -246,9 +246,31 @@ public class VehicleStationBlockEntity extends BlockEntity {
                 continue;
             }
 
+            // как в Squad: ремонт — за стройку ФОБа, пополнение БК — за боеприпасы; в мейне бесплатно
+            HubBlockEntity pool = com.pigeostudios.pwp.warfare.events.MainZoneFireGuard.inAnyMainZone(vehicle)
+                    ? null
+                    : nearestHub(level, pos, entity.teamOwner);
+            boolean free = pool == null && com.pigeostudios.pwp.warfare.events.MainZoneFireGuard.inAnyMainZone(vehicle);
+            if (pool == null && !free) {
+                sendActionBar(p, Component.translatable("pwpwarfare.message.station_no_fob"), ChatFormatting.RED);
+                continue;
+            }
+            boolean repaired = repair(vehicle, pool, free);
+
             boolean didAmmoUpdate = false;
             int shownCurrent = -1;
             int shownMax = -1;
+            boolean canRearm = free || pool.getAmmo() >= REARM_STEP_COST;
+            if (!canRearm) {
+                sendActionBar(
+                        p,
+                        Component.translatable(
+                                repaired
+                                        ? "pwpwarfare.message.station_repairing"
+                                        : "pwpwarfare.message.station_no_ammo"),
+                        repaired ? ChatFormatting.YELLOW : ChatFormatting.RED);
+                continue;
+            }
 
             if (vehicle instanceof M2BrowningEntity m2) {
                 int cur = m2.getAmmoCount();
@@ -269,6 +291,9 @@ public class VehicleStationBlockEntity extends BlockEntity {
             }
 
             LoadoutResult loadoutResult = resupplyFromLoadout(vehicle);
+            if (!free && (didAmmoUpdate || (loadoutResult != null && loadoutResult.changed))) {
+                pool.consumeAmmo(REARM_STEP_COST);
+            }
             if (loadoutResult != null && loadoutResult.targetTotal > 0) {
                 didAmmoUpdate = didAmmoUpdate || loadoutResult.changed;
                 if (shownMax == -1) {
@@ -303,7 +328,7 @@ public class VehicleStationBlockEntity extends BlockEntity {
                 continue;
             }
 
-            if (didAmmoUpdate || repairedMags[0]) {
+            if (didAmmoUpdate || repairedMags[0] || repaired) {
                 sendActionBar(
                         p,
                         Component.translatable("pwpwarfare.message.station_resupplying_generic"),
@@ -313,6 +338,49 @@ public class VehicleStationBlockEntity extends BlockEntity {
 
             sendActionBar(p, Component.translatable("pwpwarfare.message.station_ammo_full"), ChatFormatting.GREEN);
         }
+    }
+
+    /** Боеприпасы ФОБа за один шаг пополнения БК (раз в секунду, ~1% боекомплекта каждого слота). */
+    static final int REARM_STEP_COST = 2;
+
+    /** Здоровья за секунду ремонта на станции. */
+    static final float REPAIR_HP_PER_SECOND = 20F;
+
+    /** Ближайший построенный ФОБ своей команды в радиусе стройки — он платит за ремонт и БК. */
+    private static HubBlockEntity nearestHub(Level level, BlockPos pos, String team) {
+        WarfareWorldData data = WarfareWorldData.get((ServerLevel) level);
+        double r = WarfareConfig.HUB_BUILD_RADIUS.get();
+        HubBlockEntity best = null;
+        double bestD = r * r;
+        for (WarfareWorldData.HubInfo h : data.structures.hubs) {
+            if (!h.constructed || h.team == null || !h.team.equalsIgnoreCase(team)) continue;
+            double d = h.pos.distSqr(pos);
+            if (d <= bestD && level.getBlockEntity(h.pos) instanceof HubBlockEntity hub) {
+                best = hub;
+                bestD = d;
+            }
+        }
+        return best;
+    }
+
+    /** Ремонт машины SBW: до {@link #REPAIR_HP_PER_SECOND} в секунду, за стройку ФОБа (частично при нехватке). */
+    private static boolean repair(Entity vehicle, HubBlockEntity pool, boolean free) {
+        if (!(vehicle instanceof com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity ve)) return false;
+        float missing = ve.getMaxHealth() - ve.getHealth();
+        if (missing <= 0.01F) return false;
+        float heal = Math.min(missing, REPAIR_HP_PER_SECOND);
+        if (!free) {
+            int cost = com.pigeostudios.pwp.warfare.build.FobSupply.repairCost(heal);
+            int have = pool.getMaterials();
+            if (have <= 0) return false;
+            if (have < cost) {
+                heal = com.pigeostudios.pwp.warfare.build.FobSupply.repairFor(have);
+                cost = have;
+            }
+            pool.consumeMaterials(cost);
+        }
+        ve.setHealth(Math.min(ve.getMaxHealth(), ve.getHealth() + heal));
+        return true;
     }
 
     // Восстановление лоудаута техники из сохранённого при спавне списка
