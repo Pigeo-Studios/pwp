@@ -81,7 +81,8 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 - Новые таблицы — `CREATE TABLE IF NOT EXISTS` в `DatabaseManager` (+ `.sql` в `core-service/sql`). **Удалять таблицы/данные — только с «ок» владельца.** Импорт SQL с кириллицей — `cmd /c "mysql … < file.sql"`, не PowerShell-пайп.
 
 ### Данные и состояние
-- Состояние PWP у игроков и сущностей — только `WarfareData.of(entity)` + ключи `WarfareKeys` (имя ключа = имя в NBT, не менять). Что переживает смерть — `PlayerCloneRules`.
+- Состояние PWP у игроков и сущностей — только `WarfareData.of(entity)` + ключи `WarfareKeys` (имя ключа = имя в NBT, не менять). Что переживает смерть — `PlayerCloneRules`; данные мёртвого до респавна держит `PlayerWarfareData` (capability Forge отключает через секунду после смерти).
+- **`WarfareData` на клиент не синхронизируется** (ни игрока, ни машин): на клиенте — только `ClientData` и пакеты (`ClientData.mySquad`, `myCurrentKit`, `DOWNED_PLAYERS`; нок в общем коде — `Downed.is`). Нужны данные машины в GUI — тип `DataRequests` (как `vehicleActions`).
 - Мир матча — реестры `WarfareWorldData` (`match`, `squadRegistry`, `structures`, `markers`, `vehicles`, `mapEdit`); новое поле — в свой реестр вместе с save/load.
 - Конфиг сервера — `config/pwp-server.json` (`ServerSettings` + `CommunitySettings`, доступ `ServerRole.settings()`): роль, лобби, шаблон матчей, папка карт, правила публичного сервера (`community`). Баланс боя — Forge-TOML (`pwpwarfare-common.toml`).
 - Права: `PwpPermissions.has(player, AccessLevel)` — PLAYER < MODERATOR < ADMIN < OWNER (op 2–3 = ADMIN, op 4 = OWNER, либо роль в БД). Проверка — на сервере в каждом пакете; `isCreative()` правом не является.
@@ -104,7 +105,10 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 - Чат — только через `ChatGuard.filter` (фильтр `config/pwp_chat_filter.txt` + антиспам + мут `/pwpmute`); новый канал чата обязан идти через него.
 - Уведомления игроку — одна система `UIToast` (на экранах — справа сверху, в HUD — ярус ленты `HudZones.feed()`); сервер → клиент — `PacketNotification` (ключ lang). Своих тостов/лент не заводить.
 - Пауза матча — `MatchPauseGuard` (всё замерло на сервере); огонь блокируется через `MainZoneFireGuard.isFireBlocked` (мейн-зона и пауза).
-- Ресурсы ФОБа — `FobSupply` (pwp-logic): «Стройка» (`HubBlockEntity.getMaterials`) и «Патроны» (`getAmmo`) раздельно; пополнение кита — `ResupplyHandler.refillKit`. Лопата — `ShovelRules` (ПКМ строит, ЛКМ разбирает/подкапывает, `ShovelService`).
+- Ресурсы ФОБа — `FobSupply` (pwp-logic): «Стройка» (`HubBlockEntity.getMaterials`) и «Патроны» (`getAmmo`) раздельно, новый ФОБ с нуля; пополнение кита — `ResupplyHandler.refillKit`. Лопата — `ShovelRules` (ПКМ строит, ЛКМ разбирает/подкапывает, `ShovelService`).
+- Логистика — `LogisticsService` + `TruckSupply`: бак грузовика (`VEHICLE_BUILD` + `VEHICLE_MATS` ≤ `VEHICLE_MAX_MATS`), выгрузка/загрузка — пункты меню техники J; радио ставят у своего грузовика. Ящик (`SupplyCrateEntity`) — только сброс командира.
+- Смена роли живым — `RoleChangeService` (+ `RoleSource`); мешок патронов — `AmmoBagService`; станция техники — `VehicleStationBlockEntity` (ремонт за стройку, БК за патроны); брошенная техника — `VehicleAbandonService`.
+- Способности командира — `CommanderAbilities` (+ `CommanderRules`, готовность — тип данных `commanderState`); артналёт и подтверждение запроса лидера — одна способность. Таймер возрождения проверяет сервер (`PacketRespawnRequest`, `RespawnTimerMixin`).
 - Жалобы — `ReportService.report/auto`; история наказаний — `CoreApi.recordPunishment`.
 - Подключение игрока к матчу из лобби — только `MatchAllocator.connectOrQueue` (очередь + резервные слоты).
 - Техника на карте — площадки слотов (`VehiclePad` в `VehicleRegistry.pads`, тик `VehiclePadService`, таймер `PadTimer`, размер и значок — `VehicleCategory`); выставление машины — только `VehicleSpawning.spawn` (его же зовёт старый блок-спавнер). Таймеры техники клиентам — `PacketHandler.syncSpawners` (только своей команде).
