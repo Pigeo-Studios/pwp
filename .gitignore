@@ -1,6 +1,8 @@
 # Gradle
 .gradle/
 build/
+# пакет «build» в исходниках (pwp-logic: FobSupply, постройки, лопата) — не вывод сборки
+!**/src/**/build/
 bin/
 
 # IDE
