@@ -1116,6 +1116,8 @@
     "pwpwarfare.msg.resupply.heavy_done": "Heavy ammo resupplied! The crate was used up.",
     "pwpwarfare.msg.spawn.deny_teamkill": "Deploy unavailable: teamkill penalty",
     "pwpwarfare.msg.spawn.deny_alive": "You're already on the field: deploy is only available after death",
+    "pwpwarfare.msg.spawn.wait": "Deploy available in %s s",
+    "pwpwarfare.msg.vehicle.abandoned_returned": "Vehicle %s was abandoned (%s s without crew or friendlies nearby) — returned to the pool, its pad will respawn it",
     "pwpwarfare.msg.spawn.rally_threat": "Can't spawn: the squad rally is UNDER THREAT!",
     "pwpwarfare.msg.spawn.rally_other_dim": "The rally is in another dimension!",
     "pwpwarfare.msg.spawn.rally_destroyed": "The rally was destroyed!",

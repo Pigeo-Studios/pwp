@@ -1116,6 +1116,8 @@
     "pwpwarfare.msg.resupply.heavy_done": "Тяжёлый БК пополнен! Ящик израсходован.",
     "pwpwarfare.msg.spawn.deny_teamkill": "Деплой недоступен: наказание за тимкилл",
     "pwpwarfare.msg.spawn.deny_alive": "Вы уже на поле — деплой доступен только после смерти",
+    "pwpwarfare.msg.spawn.wait": "Деплой через %s с",
+    "pwpwarfare.msg.vehicle.abandoned_returned": "Техника %s брошена (%s с без экипажа и своих рядом) — возвращена в пул, площадка ставит новую по таймеру",
     "pwpwarfare.msg.spawn.rally_threat": "Спавн невозможен: рали отряда ПОД УГРОЗОЙ!",
     "pwpwarfare.msg.spawn.rally_other_dim": "Рали в другом измерении!",
     "pwpwarfare.msg.spawn.rally_destroyed": "Рали уничтожено!",

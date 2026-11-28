@@ -756,6 +756,11 @@ public class GameLogicEvents {
                         com.pigeostudios.pwp.warfare.server.VehiclePadService.tick(level, data);
                     }
 
+                    if (globalTick % 20 == 0 && data.match.isGameStarted) {
+                        // брошенная техника → обратно в пул (как в Squad)
+                        com.pigeostudios.pwp.warfare.server.VehicleAbandonService.tick(level, data);
+                    }
+
                     if (globalTick % 20 == 0) {
                         // старые блоки-спавнеры (вне слотов карты); площадки обновляет VehiclePadService
                         for (WarfareWorldData.SpawnerInfo info : data.vehicles.spawnerInfos) {

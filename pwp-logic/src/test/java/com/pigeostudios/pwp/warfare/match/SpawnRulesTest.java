@@ -62,4 +62,14 @@ class SpawnRulesTest {
     void teamKillSpectatorIsDenied() {
         assertNotNull(SpawnRules.denyReason(new PlayerState(false, true, false, true)));
     }
+
+    @Test
+    void respawnTimerCountedOnServer() {
+        // смерть на тике 1000, таймер 10 с, запас 1 с: ждать до тика 1180
+        assertEquals(9, SpawnRules.respawnSecondsLeft(1000, 1000, 10));
+        assertEquals(1, SpawnRules.respawnSecondsLeft(1000, 1179, 10));
+        assertEquals(0, SpawnRules.respawnSecondsLeft(1000, 1180, 10));
+        assertEquals(0, SpawnRules.respawnSecondsLeft(-1, 5, 10)); // не умирал — ожидание старта
+        assertEquals(0, SpawnRules.respawnSecondsLeft(1000, 1000, 0));
+    }
 }

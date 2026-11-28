@@ -176,6 +176,13 @@ public class WarfareConfig {
     public static final IntValue FOB_DESTROY_PENALTY = BUILDER.comment(
                     "Tickets lost when a team's FOB is destroyed by the enemy (was hardcoded 30)")
             .defineInRange("fobDestroyPenalty", 30, 0, 1000);
+    public static final IntValue VEHICLE_ABANDON_SECONDS = BUILDER.comment(
+                    "Abandoned vehicle (no crew, no friendly within vehicleAbandonRadius, outside mains) returns to its pad"
+                            + " pool after this many seconds, like in Squad; 0 = off")
+            .defineInRange("vehicleAbandonSeconds", 180, 0, 3600);
+    public static final IntValue VEHICLE_ABANDON_RADIUS = BUILDER.comment(
+                    "Blocks: a friendly player this close keeps the vehicle from being abandoned")
+            .defineInRange("vehicleAbandonRadius", 100, 8, 1000);
     public static final BooleanValue BLOCK_START_ON_LAYOUT_ERRORS = BUILDER.comment(
                     "Block match start (all paths) while the map layout validator reports ERRORs;"
                             + " admins can still force-start from the admin panel or with /pwpwarfare gamestart true force")

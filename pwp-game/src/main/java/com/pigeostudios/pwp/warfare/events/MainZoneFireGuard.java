@@ -47,6 +47,11 @@ public class MainZoneFireGuard {
 
     private MainZoneFireGuard() {}
 
+    /** Сущность в любой мейн-зоне (брошенная техника в мейне не возвращается в пул). */
+    public static boolean inAnyMainZone(Entity entity) {
+        return isInMainZone(entity);
+    }
+
     // Расчёт состояния «в мейн-зоне» по координатам. Вызывается ТОЛЬКО тикером
     // (раз в полсекунды) и при логине — результат пишется в persistentData флаг.
     // В горячих путях (каждый выстрел) зоны не пересчитываются — там читается флаг.

@@ -66,12 +66,42 @@ public record PacketRespawnRequest(String type) implements Net.C2S {
             player.sendSystemMessage(Component.translatable(denied).withStyle(ChatFormatting.RED));
             return;
         }
+        // таймер возрождения — на сервере (нок = «сдаться», его не держим)
+        int left = respawnSecondsLeft(player);
+        if (left > 0) {
+            com.pigeostudios.pwp.warfare.util.PlayerFeedback.deny(player, "pwpwarfare.msg.spawn.wait", left);
+            return;
+        }
         process(player, type);
     }
 
-    /** Забыть игрока в антиспаме (выход с сервера). */
+    /** Сколько секунд игроку ещё ждать деплоя (0 — можно); нок и креатив не ждут. */
+    public static int respawnSecondsLeft(ServerPlayer player) {
+        if (WarfareData.of(player).getBoolean(WarfareKeys.IS_DOWNED) || player.isCreative()) return 0;
+        WarfareWorldData data = WarfareWorldData.get(player.serverLevel());
+        return SpawnRules.respawnSecondsLeft(
+                DIED_AT.getOrDefault(player.getUUID(), -1L),
+                com.pwp.api.time.GameClock.serverTicks(player.server),
+                data.match.respawnTimer);
+    }
+
+    /** Ванильное «возродиться» (RespawnTimerMixin): мёртвый игрок не встаёт раньше таймера. */
+    public static boolean respawnBlocked(ServerPlayer player) {
+        return player.isDeadOrDying() && respawnSecondsLeft(player) > 0;
+    }
+
+    /** Момент смерти игрока (serverTicks) — для таймера возрождения. */
+    private static final java.util.Map<java.util.UUID, Long> DIED_AT = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Запомнить смерть игрока (зовёт обработчик смерти). */
+    public static void recordDeath(ServerPlayer player) {
+        DIED_AT.put(player.getUUID(), com.pwp.api.time.GameClock.serverTicks(player.server));
+    }
+
+    /** Забыть игрока в антиспаме и таймере возрождения (выход с сервера). */
     public static void forget(java.util.UUID player) {
         GUARD.forget(player);
+        DIED_AT.remove(player);
     }
 
     /**

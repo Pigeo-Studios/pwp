@@ -193,6 +193,8 @@ public final class PlayerLifecycleEvents {
                 }
 
                 MatchStatsTracker.get().recordDeath(victim);
+                // отсчёт таймера возрождения — с момента смерти на сервере
+                com.pigeostudios.pwp.warfare.network.PacketRespawnRequest.recordDeath(victim);
                 processEntityLoss(victim);
                 WarfareData.of(victim).putBoolean(WarfareKeys.IS_DOWNED, false);
                 if (WarfareData.of(victim).getBoolean(WarfareKeys.GIVING_UP)) {

@@ -60,6 +60,19 @@ public final class SpawnRules {
         return Long.parseLong(s);
     }
 
+    /** Запас на задержку сети: клиент начинает отсчёт чуть позже смерти на сервере. */
+    public static final int RESPAWN_TOLERANCE_TICKS = 20;
+
+    /**
+     * Сколько секунд ещё ждать деплоя после смерти (таймер возрождения матча). Раньше отсчёт вёл только клиент —
+     * изменённый клиент мог возрождаться сразу. {@code diedAtTick < 0} — смерти не было (ожидание старта), 0.
+     */
+    public static int respawnSecondsLeft(long diedAtTick, long nowTick, int timerSeconds) {
+        if (diedAtTick < 0 || timerSeconds <= 0) return 0;
+        long left = diedAtTick + timerSeconds * 20L - RESPAWN_TOLERANCE_TICKS - nowTick;
+        return left <= 0 ? 0 : (int) ((left + 19) / 20);
+    }
+
     /**
      * Состояние игрока в момент запроса деплоя.
      *
