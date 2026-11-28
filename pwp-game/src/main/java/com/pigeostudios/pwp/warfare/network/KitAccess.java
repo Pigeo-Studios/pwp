@@ -30,6 +30,16 @@ public final class KitAccess {
         return null;
     }
 
+    /**
+     * Имя кита для сообщения игроку: клиент переводит {@code gui.pwpwarfare.kit.<id>} (как в деплое), нет ключа —
+     * id из данных. Раньше в чат уходил голый id («Officer», «LMG»).
+     */
+    public static net.minecraft.network.chat.Component displayName(String kitName) {
+        String id = kitName.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9._/-]", "_");
+        id = id.replaceAll("_+", "_").replaceAll("^_|_$", "");
+        return net.minecraft.network.chat.Component.translatableWithFallback("gui.pwpwarfare.kit." + id, kitName);
+    }
+
     public static WarfareWorldData.Squad squadOf(String playerName, WarfareWorldData data) {
         for (WarfareWorldData.Squad s : data.squadRegistry.squads) {
             if (s.members.contains(playerName)) return s;

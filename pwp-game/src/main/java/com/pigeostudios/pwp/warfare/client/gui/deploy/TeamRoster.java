@@ -124,7 +124,10 @@ public class TeamRoster {
         WDraw.text(
                 g,
                 font,
-                Component.literal(name == null ? "" : name),
+                // фракция на языке клиента (как на экране выбора команды); нет фракции — имя из данных
+                Component.literal(java.util.Objects.requireNonNullElse(
+                        com.pigeostudios.pwp.warfare.client.gui.SquadMapRenderer.factionName(faction),
+                        name == null ? "" : name)),
                 Rect.of(tx, fac.y(), fac.right() - tx, fac.h()),
                 Align.START,
                 teamColor,

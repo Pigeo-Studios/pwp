@@ -43,9 +43,19 @@ public final class PlayerWarfareData extends WarfareData {
     /** Миграция persistentData уже выполнена для этого объекта (в NBT не пишется). */
     private boolean migrated;
 
+    /**
+     * Данные по сущности игрока, пока она жива в памяти. Нужно для мёртвого игрока: через секунду после смерти
+     * vanilla удаляет сущность ({@code tickDeath → remove(KILLED)}), Forge инвалидирует capability, а игрок ещё
+     * сидит в экране деплоя — без этой карты сервер видел пустые данные (отряд распускался «без кита лидера»,
+     * выбор роли до респавна терялся). Слабые ключи — запись уходит вместе с сущностью.
+     */
+    private static final java.util.Map<Player, PlayerWarfareData> BY_PLAYER =
+            java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
     /** Данные игрока. Если capability нет (не должно случаться) — пустой отвязанный объект. */
     public static PlayerWarfareData of(Player player) {
         PlayerWarfareData data = player.getCapability(CAPABILITY).orElse(null);
+        if (data == null) data = BY_PLAYER.get(player);
         if (data == null) {
             LogOnce.warn(LOG, "no-cap", "У игрока нет capability PlayerWarfareData — данные не сохранятся", null);
             data = new PlayerWarfareData();
@@ -99,8 +109,10 @@ public final class PlayerWarfareData extends WarfareData {
 
         @SubscribeEvent
         public static void attach(AttachCapabilitiesEvent<Entity> event) {
-            if (event.getObject() instanceof Player) {
-                event.addCapability(ID, new Provider());
+            if (event.getObject() instanceof Player player) {
+                Provider provider = new Provider();
+                event.addCapability(ID, provider);
+                BY_PLAYER.put(player, provider.data);
             }
         }
 

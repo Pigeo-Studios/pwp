@@ -79,9 +79,11 @@ public record PacketSelectKit(String kitName, Map<String, Integer> slotSelection
         WarfareWorldData.KitInfo kit = kits != null ? kits.get(kitName) : null;
         String reason = kit == null ? KitReasonText.NOT_FOUND : KitAccess.unavailableReason(player, data, kitName, kit);
         if (reason != null) {
-            player.sendSystemMessage(
-                    Component.translatable("pwpwarfare.message.kit_unavailable", kitName, KitReasonText.of(reason))
-                            .withStyle(ChatFormatting.RED));
+            player.sendSystemMessage(Component.translatable(
+                            "pwpwarfare.message.kit_unavailable",
+                            KitAccess.displayName(kitName),
+                            KitReasonText.of(reason))
+                    .withStyle(ChatFormatting.RED));
             if (kits != null) PacketRequestKitMenu.sendKitMenu(player, data);
             return;
         }
@@ -100,13 +102,15 @@ public record PacketSelectKit(String kitName, Map<String, Integer> slotSelection
         KitUtil.syncMyKit(player);
         // Стейджинг (решение 1): живой в своём мейне получает кит сразу, стрельба в мейне и так закрыта
         if (com.pigeostudios.pwp.warfare.staging.StagingService.issueOnSelect(player, data)) {
-            player.sendSystemMessage(Component.translatable("pwpwarfare.message.kit_issued", kitName)
-                    .withStyle(ChatFormatting.GREEN));
+            player.sendSystemMessage(
+                    Component.translatable("pwpwarfare.message.kit_issued", KitAccess.displayName(kitName))
+                            .withStyle(ChatFormatting.GREEN));
             return;
         }
         PacketHandler.sendToAllClients(player.serverLevel(), data);
         boolean isReserved = !data.match.isGameStarted;
         String key = isReserved ? "pwpwarfare.message.kit_reserved" : "pwpwarfare.message.kit_selected";
-        player.sendSystemMessage(Component.translatable(key, kitName).withStyle(ChatFormatting.YELLOW));
+        player.sendSystemMessage(
+                Component.translatable(key, KitAccess.displayName(kitName)).withStyle(ChatFormatting.YELLOW));
     }
 }
