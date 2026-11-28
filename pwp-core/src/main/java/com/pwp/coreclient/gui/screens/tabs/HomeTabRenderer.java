@@ -1,0 +1,560 @@
+package com.pwp.coreclient.gui.screens.tabs;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import com.pwp.coreclient.PlayerData;
+import com.pwp.coreclient.gui.screens.PWPLobbyScreen;
+import com.pwp.coreclient.gui.theme.PWPTheme;
+import com.pwp.coreclient.gui.theme.PWPTheme.Animations;
+import com.pwp.coreclient.gui.theme.PWPTheme.Colors;
+import com.pwp.coreclient.gui.theme.PWPTheme.Spacing;
+import com.pwp.coreclient.lobby.LobbyHome;
+import com.pwp.coreclient.network.ClientResponseCache;
+import com.pwp.coreclient.network.LobbyStatePacket;
+import com.pwp.coreclient.ui.UIButton;
+import com.pwp.coreclient.ui.UIDraw;
+import com.pwp.coreclient.ui.UIIcon;
+import com.pwp.coreclient.ui.UILayer;
+import com.pwp.coreclient.ui.UIMath;
+import com.pwp.coreclient.ui.UIProgressBar;
+import com.pwp.coreclient.ui.layout.Rect;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.function.Supplier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+
+/**
+ * Вкладка «Главная» лобби — что происходит сейчас и одно главное действие:
+ *
+ * <ul>
+ *   <li>слева крупно — «Сейчас» ({@link LobbyHome}): полоса шагов «Игроки › Карта › Режим › Стороны › Бой», заголовок
+ *       этапа, подробности (сбор игроков с полосой, таймер и явка голосования, карта/стороны/тикеты матча) и кнопка
+ *       «ГОЛОСОВАТЬ» / «ВОЙТИ В МАТЧ»; под ней — остальные матчи (вкладка «Игра» карточками);
+ *   <li>справа — мой профиль коротко (уровень, K/D, победы, матчи), топ-5 лидеров и «Меню PWP».
+ * </ul>
+ *
+ * Раньше первой была вкладка «Игра»: во время сбора и голосования — пустое «Нет активных матчей», а что делать дальше,
+ * было видно только мелкой строкой в подвале. Данные — только LobbyStatePacket и ответы DataRequest.
+ */
+public class HomeTabRenderer implements LobbyTabView {
+    /** Ширина, с которой колонки идут рядом; уже — правая колонка скрыта (подробности — на своих вкладках). */
+    private static final int TWO_COLUMNS_MIN_W = 340;
+
+    private static final int TOP_LEADERS = 5;
+
+    private final PlayTabRenderer matches;
+    private final Consumer<LobbyTab> goTo;
+    private final Runnable openHub;
+    private LobbyBackend backend = LobbyBackend.NETWORK;
+    private Function<String, JsonObject> profileSource = uuid -> {
+        PlayerData.CachedProfile cp = PlayerData.get(java.util.UUID.fromString(uuid));
+        return cp != null ? cp.data : null;
+    };
+    private Supplier<JsonObject> leaderSource = () -> ClientResponseCache.leaderboardData;
+    private Supplier<String> myUuid = () -> {
+        var p = Minecraft.getInstance().player;
+        return p != null ? p.getStringUUID() : null;
+    };
+
+    private LobbyStatePacket state;
+    private JsonObject profile;
+    private final List<String[]> leaders = new ArrayList<>();
+    private boolean requested;
+
+    private final UILayer layer = new UILayer();
+    private final UIButton action = new UIButton(Component.empty(), this::onAction);
+    private final UIButton profileBtn;
+    private final UIButton leadersBtn;
+    private final UIButton hubBtn;
+    private final UIProgressBar bar = new UIProgressBar(0, 0, 0, 0);
+
+    private Rect area = Rect.of(0, 0, 0, 0);
+    private Rect hero = area, list = area, side = area, profileR = area, leadersR = area;
+    private long shownAt = System.currentTimeMillis();
+
+    public HomeTabRenderer(PlayTabRenderer matches, Consumer<LobbyTab> goTo, Runnable openHub) {
+        this.matches = matches;
+        this.goTo = goTo;
+        this.openHub = openHub;
+        profileBtn = new UIButton(tr("profile.more"), () -> goTo.accept(LobbyTab.PROFIL)).style(UIButton.Style.GHOST);
+        leadersBtn = new UIButton(tr("leaders.more"), () -> goTo.accept(LobbyTab.LIDERY)).style(UIButton.Style.GHOST);
+        hubBtn = new UIButton(tr("hub"), openHub).icon(UIIcon.SETTINGS).style(UIButton.Style.DARK);
+        action.style(UIButton.Style.ACCENT);
+        bar.color(Colors.ACCENT);
+    }
+
+    public void setBackend(LobbyBackend backend) {
+        this.backend = backend;
+    }
+
+    /** Тест-стенд: профиль, лидеры и свой uuid — из фикстур. */
+    public void setPreviewSources(
+            Function<String, JsonObject> profile, Supplier<JsonObject> leaders, Supplier<String> uuid) {
+        this.profileSource = profile;
+        this.leaderSource = leaders;
+        this.myUuid = uuid;
+    }
+
+    public void applyState(LobbyStatePacket pkt) {
+        boolean othersBefore = state != null && state.matchCount > 0;
+        state = pkt;
+        // список матчей появился/исчез — герой меняет высоту
+        if (othersBefore != (pkt.matchCount > 0) && area.w() > 0) layout(area);
+        else updateAction();
+    }
+
+    private static Component tr(String key, Object... args) {
+        return Component.translatable("pwp_core.lobby.home." + key, args);
+    }
+
+    // ================================================================ раскладка
+
+    @Override
+    public void layout(Rect area) {
+        this.area = area;
+        layer.clear();
+        int gap = Spacing.SM;
+        boolean two = area.w() >= TWO_COLUMNS_MIN_W;
+        int sideW = two ? Math.max(130, Math.round(area.w() * 0.32F)) : 0;
+        Rect left = two ? area.withWidth(area.w() - sideW - gap) : area;
+        side = two ? Rect.of(left.right() + gap, area.y(), sideW, area.h()) : Rect.of(0, 0, 0, 0);
+        boolean others = state != null && state.matchCount > 0;
+        int heroH = others ? Math.max(96, Math.round(left.h() * 0.58F)) : left.h();
+        hero = left.withHeight(Math.min(left.h(), heroH));
+        list = Rect.of(left.x(), hero.bottom() + gap, left.w(), Math.max(0, left.bottom() - hero.bottom() - gap));
+        if (list.h() >= 48) matches.layout(list);
+
+        Font font = PWPTheme.Fonts.display();
+        int btnH = Math.min(Spacing.BUTTON_HEIGHT, font.lineHeight + 2 * Spacing.XS + 2);
+        int pad = Spacing.SM;
+        int aw = Math.min(hero.w() - 2 * pad, Math.max(110, action.preferredWidth()));
+        action.setBounds(Rect.of(hero.right() - pad - aw, hero.bottom() - pad - btnH, aw, btnH));
+        layer.add(action);
+        bar.setBounds(Rect.of(hero.x() + pad, hero.bottom() - pad - btnH - Spacing.XS - 4, hero.w() - 2 * pad, 4));
+        layer.add(bar);
+
+        if (two) {
+            Rect hub = Rect.of(side.x(), side.bottom() - btnH, side.w(), btnH);
+            hubBtn.setBounds(hub);
+            layer.add(hubBtn);
+            int rest = hub.y() - gap - side.y();
+            profileR = Rect.of(side.x(), side.y(), side.w(), Math.min(rest / 2, 74));
+            leadersR = Rect.of(side.x(), profileR.bottom() + gap, side.w(), hub.y() - gap - profileR.bottom() - gap);
+            int linkW = Math.max(font.width(profileBtn.label()), font.width(leadersBtn.label())) + Spacing.SM;
+            int linkH = font.lineHeight + Spacing.XXS * 2;
+            profileBtn.setBounds(
+                    Rect.of(profileR.right() - linkW - Spacing.XXS, profileR.y() + Spacing.XXS, linkW, linkH));
+            leadersBtn.setBounds(
+                    Rect.of(leadersR.right() - linkW - Spacing.XXS, leadersR.y() + Spacing.XXS, linkW, linkH));
+            layer.add(profileBtn);
+            layer.add(leadersBtn);
+        }
+        updateAction();
+    }
+
+    @Override
+    public void onShow() {
+        shownAt = System.currentTimeMillis();
+        requestSideData();
+    }
+
+    /** Профиль и лидеры — один раз за показ (ответы кэшируются на клиенте). */
+    private void requestSideData() {
+        backend.requestProfile();
+        backend.requestLeaderboard("score", 1);
+        requested = true;
+    }
+
+    public void tick() {
+        if (!requested) requestSideData();
+        String uuid = myUuid.get();
+        if (uuid != null) {
+            JsonObject p = profileSource.apply(uuid);
+            if (p != null) profile = p;
+        }
+        JsonObject lb = leaderSource.get();
+        if (lb != null && lb.has("players")) readLeaders(lb.getAsJsonArray("players"));
+    }
+
+    private void readLeaders(JsonArray arr) {
+        List<String[]> rows = new ArrayList<>();
+        for (int i = 0; i < arr.size() && rows.size() < 100; i++) {
+            if (!arr.get(i).isJsonObject()) continue;
+            JsonObject o = arr.get(i).getAsJsonObject();
+            JsonObject p = o.has("player") ? o.getAsJsonObject("player") : o;
+            JsonObject s = o.has("stats") ? o.getAsJsonObject("stats") : o;
+            int score = i(s, "kills") * 100
+                    + i(s, "vehicleKills") * 150
+                    + i(s, "captures") * 200
+                    + i(s, "revives") * 75
+                    + i(s, "healingDone");
+            rows.add(new String[] {p.has("nickname") ? p.get("nickname").getAsString() : "—", String.valueOf(score)});
+        }
+        // та же формула очков, что во вкладке «Лидеры»
+        rows.sort((a, b) -> Integer.compare(Integer.parseInt(b[1]), Integer.parseInt(a[1])));
+        leaders.clear();
+        leaders.addAll(rows.subList(0, Math.min(TOP_LEADERS, rows.size())));
+    }
+
+    private static int i(JsonObject o, String k) {
+        return o != null && o.has(k) && o.get(k).isJsonPrimitive() ? o.get(k).getAsInt() : 0;
+    }
+
+    // ================================================================ действие
+
+    private LobbyHome.View view() {
+        if (state == null) return LobbyHome.of(LobbyHome.PHASE_IDLE, 0, false, 0, 0, false);
+        boolean voted =
+                switch (state.phase) {
+                    case LobbyStatePacket.PHASE_MAP_VOTE -> state.myMapVote >= 0;
+                    case LobbyStatePacket.PHASE_MODE_VOTE -> state.myModeVote >= 0;
+                    case LobbyStatePacket.PHASE_FACTION_VOTE -> state.myFaction1 >= 0 || state.myFaction2 >= 0;
+                    default -> false;
+                };
+        return LobbyHome.of(
+                state.phase,
+                state.prepState,
+                voted,
+                state.onlinePlayers,
+                state.minPlayers,
+                state.matchCanJoin && state.matchServerId >= 0);
+    }
+
+    private void updateAction() {
+        LobbyHome.View v = view();
+        action.setVisible(v.action() != LobbyHome.Action.NONE);
+        action.label(
+                switch (v.action()) {
+                    case JOIN -> tr("join");
+                    case VOTE -> v.hero() == LobbyHome.Hero.VOTED ? tr("change_vote") : tr("vote");
+                    default -> Component.empty();
+                });
+        action.icon(v.action() == LobbyHome.Action.JOIN ? UIIcon.PLAY : null);
+        boolean players = v.hero() == LobbyHome.Hero.WAITING_PLAYERS;
+        boolean prep = state != null
+                && (state.prepState == LobbyStatePacket.PREP_PREPARING
+                        || state.prepState == LobbyStatePacket.PREP_FINISHING);
+        bar.setVisible(players || prep);
+        if (players) bar.progress(LobbyHome.playersProgress(state.onlinePlayers, state.minPlayers), true);
+        else if (prep) bar.progress(state.prepPercent / 100F, true);
+    }
+
+    private void onAction() {
+        LobbyHome.View v = view();
+        if (v.action() == LobbyHome.Action.VOTE) goTo.accept(LobbyTab.GOLOSOVANIE);
+        else if (v.action() == LobbyHome.Action.JOIN && state != null) backend.joinMatch(state.matchServerId);
+    }
+
+    // ================================================================ рисование
+
+    @Override
+    public void render(GuiGraphics g, int mx, int my, float pt) {
+        Font font = PWPTheme.Fonts.display();
+        float fade = UIMath.stagger(System.currentTimeMillis() - shownAt, 0, 0, 0, Animations.ENTER);
+        updateAction();
+        renderHero(g, font, fade);
+        if (list.h() >= 48 && state != null && state.matchCount > 0) matches.render(g, mx, my, pt);
+        if (side.w() > 0) {
+            renderProfile(g, font, fade);
+            renderLeaders(g, font, fade);
+        }
+        var win = Minecraft.getInstance().getWindow();
+        layer.render(g, mx, my, pt, win.getGuiScaledWidth(), win.getGuiScaledHeight());
+    }
+
+    private void renderHero(GuiGraphics g, Font font, float fade) {
+        UIDraw.glass(g, hero, fade, false);
+        LobbyHome.View v = view();
+        int pad = Spacing.SM;
+        Rect in = hero.inset(pad);
+        int y = in.y();
+        y = renderSteps(g, font, in, y, v.step(), fade) + Spacing.XS;
+
+        // заголовок этапа: крупно, если влезает
+        Component title = heroTitle(v);
+        int scale = in.w() >= font.width(title) * 2 && hero.h() >= 110 ? 2 : 1;
+        int titleColor = v.hero() == LobbyHome.Hero.FAILED ? PWPTheme.Text.DANGER : PWPTheme.Text.ACCENT;
+        UIDraw.textScaled(
+                g,
+                font,
+                UIDraw.ellipsize(font, title, in.w() / scale),
+                in.x(),
+                y,
+                scale,
+                UIDraw.fade(titleColor, fade),
+                true);
+        y += font.lineHeight * scale + Spacing.XS;
+
+        // картинка карты слева от подробностей (матч)
+        int tx = in.x();
+        boolean match = state != null
+                && (state.phase == LobbyStatePacket.PHASE_MATCH_STARTING
+                        || state.phase == LobbyStatePacket.PHASE_MATCH_PLAYING);
+        int detailsBottom =
+                action.isVisible() || bar.isVisible() ? Math.min(action.y(), bar.y()) - Spacing.XS : in.bottom();
+        if (match) {
+            ResourceLocation img = PWPLobbyScreen.getTexture("preview", state.matchWorldPath, "match_");
+            int side = Math.min(detailsBottom - y, in.w() / 3);
+            if (img != null && side >= 24) {
+                UIDraw.image(g, img, Rect.of(in.x(), y, side, side), UIDraw.fade(0xFFFFFFFF, fade));
+                UIDraw.outline(g, Rect.of(in.x(), y, side, side), UIDraw.fade(Colors.ACCENT_DIM, fade));
+                tx += side + Spacing.SM;
+            }
+        }
+        int ly = y;
+        for (Component line : heroLines(v)) {
+            if (ly + font.lineHeight > detailsBottom) break;
+            UIDraw.text(
+                    g,
+                    font,
+                    UIDraw.ellipsize(font, line, in.right() - tx),
+                    tx,
+                    ly,
+                    UIDraw.fade(PWPTheme.Text.BODY, fade),
+                    false);
+            ly += font.lineHeight + PWPTheme.Text.LINE_GAP;
+        }
+        // подпись под полосой прогресса — слева от кнопки
+        if (bar.isVisible()) {
+            Component cap = v.hero() == LobbyHome.Hero.WAITING_PLAYERS
+                    ? tr("players_bar", state.onlinePlayers, state.minPlayers)
+                    : tr("prep_bar", state.prepPercent);
+            int capY = bar.y() + bar.height() + Spacing.XXS;
+            int capW = (action.isVisible() ? action.x() : in.right()) - in.x() - Spacing.XS;
+            if (capY + font.lineHeight <= hero.bottom()) {
+                UIDraw.text(
+                        g,
+                        font,
+                        UIDraw.ellipsize(font, cap, capW),
+                        in.x(),
+                        capY,
+                        UIDraw.fade(PWPTheme.Text.MUTED, fade),
+                        false);
+            }
+        }
+    }
+
+    /** Полоса шагов: пройденные — серые, текущий — акцент, будущие — тусклые. Возвращает низ строки. */
+    private int renderSteps(GuiGraphics g, Font font, Rect in, int y, LobbyHome.Step current, float fade) {
+        LobbyHome.Step[] steps = LobbyHome.Step.values();
+        Component sep = Component.literal(" › ");
+        int total = 0;
+        for (int i = 0; i < steps.length; i++) {
+            total += font.width(stepName(steps[i])) + (i > 0 ? font.width(sep) : 0);
+        }
+        if (total > in.w()) {
+            // узко — только «Шаг N из 5 · Имя»
+            Component c = tr("step_of", current.ordinal() + 1, steps.length, stepName(current));
+            UIDraw.text(
+                    g,
+                    font,
+                    UIDraw.ellipsize(font, c, in.w()),
+                    in.x(),
+                    y,
+                    UIDraw.fade(PWPTheme.Text.MUTED, fade),
+                    false);
+            return y + font.lineHeight;
+        }
+        int x = in.x();
+        for (int i = 0; i < steps.length; i++) {
+            if (i > 0) {
+                UIDraw.text(g, font, sep, x, y, UIDraw.fade(Colors.TEXT_DIM, fade), false);
+                x += font.width(sep);
+            }
+            int c = i < current.ordinal()
+                    ? Colors.TEXT_SECONDARY
+                    : i == current.ordinal() ? Colors.TEXT_ACCENT : Colors.TEXT_DIM;
+            Component name = stepName(steps[i]);
+            UIDraw.text(g, font, name, x, y, UIDraw.fade(c, fade), false);
+            if (i == current.ordinal()) {
+                UIDraw.accentBarH(g, x, y + font.lineHeight, font.width(name), 1, UIDraw.fade(Colors.ACCENT, fade));
+            }
+            x += font.width(name);
+        }
+        return y + font.lineHeight + 1;
+    }
+
+    private static Component stepName(LobbyHome.Step s) {
+        return tr("step." + s.name().toLowerCase());
+    }
+
+    private Component heroTitle(LobbyHome.View v) {
+        return switch (v.hero()) {
+            case VOTE_NOW, VOTED -> tr(
+                    "title.vote_" + v.step().name().toLowerCase(), LobbyText.clock(state.remainingSeconds));
+            default -> tr("title." + v.hero().name().toLowerCase());
+        };
+    }
+
+    private List<Component> heroLines(LobbyHome.View v) {
+        List<Component> out = new ArrayList<>();
+        if (state == null) {
+            out.add(tr("connecting"));
+            return out;
+        }
+        switch (v.hero()) {
+            case WAITING_PLAYERS -> out.add(tr("waiting_hint", state.minPlayers - state.onlinePlayers));
+            case READY -> {
+                // запуск матчей закрыт владельцем (core): причина — свободный текст из core
+                if (!state.canStartNewMatch) {
+                    out.add(tr("blocked"));
+                    if (state.policyReason != null && !state.policyReason.isBlank()) {
+                        out.add(Component.literal(state.policyReason));
+                    }
+                } else out.add(tr("ready_hint"));
+            }
+            case VOTE_NOW, VOTED -> {
+                out.add(Component.translatable("pwp_core.lobby.vote.turnout", state.totalVotes, state.onlinePlayers));
+                if (state.leadingName != null && !state.leadingName.isBlank()) {
+                    out.add(Component.translatable("pwp_core.lobby.vote.leading", leadingLabel(state.leadingName)));
+                }
+                out.add(v.hero() == LobbyHome.Hero.VOTED ? tr("voted_hint") : tr("vote_hint"));
+            }
+            case STARTING, JOIN, MATCH_CLOSED -> {
+                String map = state.matchMapDisplay != null ? state.matchMapDisplay : "—";
+                String mode = VoteTabRenderer.modeLabel(state.matchModeDisplay);
+                out.add(Component.literal(mode.isBlank() ? map : map + " · " + mode));
+                if (state.matchBlueFaction != null && !state.matchBlueFaction.isBlank()) {
+                    out.add(Component.translatable(
+                            "pwp_core.lobby.versus",
+                            LobbyText.faction(state.matchBlueFaction),
+                            LobbyText.faction(state.matchRedFaction)));
+                }
+                if (v.hero() != LobbyHome.Hero.STARTING) {
+                    out.add(tr(
+                            "match_line",
+                            state.matchBlueTickets,
+                            state.matchRedTickets,
+                            LobbyText.clock(state.matchElapsed),
+                            state.matchPlayers,
+                            state.matchMaxPlayers));
+                } else {
+                    out.add(Component.translatable(
+                            "pwp_core.lobby.match.players", state.matchPlayers, state.matchMaxPlayers));
+                }
+                if (v.hero() == LobbyHome.Hero.MATCH_CLOSED) out.add(tr("closed_hint"));
+            }
+            case FAILED -> {
+                Component prep = com.pwp.coreclient.lobby.LobbyHud.prepLine(state);
+                if (prep != null) out.add(prep);
+                out.add(tr("failed_hint"));
+            }
+        }
+        // подготовка сервера идёт параллельно голосованию — одной строкой (полоса — у сбора игроков)
+        if (v.hero() != LobbyHome.Hero.FAILED && v.hero() != LobbyHome.Hero.WAITING_PLAYERS) {
+            Component prep = com.pwp.coreclient.lobby.LobbyHud.prepLine(state);
+            if (prep != null && !bar.isVisible())
+                out.add(prep.copy().withStyle(s -> s.withColor(Colors.TEXT_SECONDARY)));
+        }
+        return out;
+    }
+
+    /** Лидер голосования: режим — подписью режима, фракции — из lang, карта — как есть. */
+    private Component leadingLabel(String raw) {
+        if (state.phase == LobbyStatePacket.PHASE_MODE_VOTE) return Component.literal(VoteTabRenderer.modeLabel(raw));
+        return Component.literal(raw);
+    }
+
+    private void renderProfile(GuiGraphics g, Font font, float fade) {
+        UIDraw.glass(g, profileR, fade, false);
+        Rect in = profileR.inset(Spacing.SM - 2);
+        UIDraw.icon(g, UIIcon.PROFILE, in.x(), in.y(), font.lineHeight, UIDraw.fade(Colors.ACCENT, fade));
+        int hx = in.x() + font.lineHeight + Spacing.XS;
+        if (profile == null) {
+            UIDraw.text(g, font, tr("profile.title"), hx, in.y(), UIDraw.fade(PWPTheme.Text.HEADING, fade), false);
+            UIDraw.text(
+                    g,
+                    font,
+                    Component.translatable("pwp_core.gui.loading_profile"),
+                    in.x(),
+                    in.y() + font.lineHeight + Spacing.XS,
+                    UIDraw.fade(PWPTheme.Text.MUTED, fade),
+                    false);
+            return;
+        }
+        JsonObject player = profile.has("player") ? profile.getAsJsonObject("player") : null;
+        JsonObject st = profile.has("stats") ? profile.getAsJsonObject("stats") : profile;
+        String nick = player != null && player.has("nickname")
+                ? player.get("nickname").getAsString()
+                : "—";
+        int maxNick = profileBtn.x() - hx - Spacing.XS;
+        UIDraw.text(
+                g,
+                font,
+                UIDraw.ellipsize(font, Component.literal(nick), maxNick),
+                hx,
+                in.y(),
+                UIDraw.fade(PWPTheme.Text.HEADING, fade),
+                false);
+        int kills = i(st, "kills"), deaths = i(st, "deaths"), played = i(st, "matchesPlayed"), wins = i(st, "wins");
+        Component[][] rows = {
+            {tr("profile.level"), Component.literal(String.valueOf(i(profile, "level")))},
+            {Component.literal("K/D"), Component.literal(String.format("%.2f", LobbyHome.kd(kills, deaths)))},
+            {tr("profile.wins"), Component.literal(wins + " · " + LobbyHome.winrate(wins, played) + "%")},
+            {tr("profile.matches"), Component.literal(String.valueOf(played))}
+        };
+        int y = in.y() + font.lineHeight + Spacing.XS;
+        for (Component[] r : rows) {
+            if (y + font.lineHeight > in.bottom() + 1) break;
+            UIDraw.keyValue(g, font, Rect.of(in.x(), y, in.w(), font.lineHeight), r[0], r[1], fade);
+            y += font.lineHeight + 1;
+        }
+    }
+
+    private void renderLeaders(GuiGraphics g, Font font, float fade) {
+        if (leadersR.h() < font.lineHeight * 2) return;
+        UIDraw.glass(g, leadersR, fade, false);
+        Rect in = leadersR.inset(Spacing.SM - 2);
+        UIDraw.text(g, font, tr("leaders.title"), in.x(), in.y(), UIDraw.fade(PWPTheme.Text.HEADING, fade), false);
+        int y = in.y() + font.lineHeight + Spacing.XS;
+        if (leaders.isEmpty()) {
+            UIDraw.text(
+                    g,
+                    font,
+                    UIDraw.ellipsize(font, Component.translatable("pwp_core.lobby.leaders.empty_hint"), in.w()),
+                    in.x(),
+                    y,
+                    UIDraw.fade(PWPTheme.Text.MUTED, fade),
+                    false);
+            return;
+        }
+        for (int k = 0; k < leaders.size(); k++) {
+            if (y + font.lineHeight > in.bottom() + 1) break;
+            String[] r = leaders.get(k);
+            int c = k == 0 ? Colors.TEXT_ACCENT : PWPTheme.Text.BODY;
+            UIDraw.keyValue(
+                    g,
+                    font,
+                    Rect.of(in.x(), y, in.w(), font.lineHeight),
+                    Component.literal((k + 1) + ". " + r[0]).withStyle(s -> s.withColor(c)),
+                    Component.literal(r[1]),
+                    fade);
+            y += font.lineHeight + 1;
+        }
+    }
+
+    // ================================================================ ввод
+
+    @Override
+    public boolean mouseClicked(double mx, double my, int button) {
+        if (layer.mouseClicked(mx, my, button)) return true;
+        return list.h() >= 48 && state != null && state.matchCount > 0 && matches.mouseClicked(mx, my, button);
+    }
+
+    @Override
+    public boolean mouseReleased(double mx, double my, int button) {
+        layer.mouseReleased(mx, my, button);
+        return matches.mouseReleased(mx, my, button);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mx, double my, double delta) {
+        return matches.mouseScrolled(mx, my, delta);
+    }
+}

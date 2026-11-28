@@ -1,6 +1,7 @@
 package com.pwp.coreclient.gui.screens;
 
 import com.mojang.blaze3d.platform.NativeImage;
+import com.pwp.coreclient.gui.screens.tabs.HomeTabRenderer;
 import com.pwp.coreclient.gui.screens.tabs.LeaderTabRenderer;
 import com.pwp.coreclient.gui.screens.tabs.LobbyBackend;
 import com.pwp.coreclient.gui.screens.tabs.LobbyTab;
@@ -44,7 +45,7 @@ public class PWPLobbyScreen extends Screen {
     private static final Map<String, ResourceLocation> imageCache = new HashMap<>();
 
     private static final String[] TAB_KEYS = {
-        "pwp_core.lobby.tab.play", "pwp_core.lobby.tab.vote", "pwp_core.lobby.tab.leaders", "pwp_core.lobby.tab.profile"
+        "pwp_core.lobby.tab.home", "pwp_core.lobby.tab.vote", "pwp_core.lobby.tab.leaders", "pwp_core.lobby.tab.profile"
     };
     private static final long OPEN_FADE_MS = 200;
 
@@ -58,6 +59,8 @@ public class PWPLobbyScreen extends Screen {
     private final VoteTabRenderer voteTab = new VoteTabRenderer();
     private final LeaderTabRenderer leaderTab = new LeaderTabRenderer();
     private final ProfileTabRenderer profileTab = new ProfileTabRenderer();
+    /** Первая вкладка — «Главная»: что сейчас, главное действие, матчи (playTab), профиль и лидеры коротко. */
+    private final HomeTabRenderer homeTab = new HomeTabRenderer(playTab, this::switchTab, this::openHub);
 
     private LobbyStatePacket lastState;
     private int onlinePlayers = 0;
@@ -104,6 +107,11 @@ public class PWPLobbyScreen extends Screen {
         s.preview = true;
         s.previewUuid = "00000000-0000-0000-0000-000000000000";
         s.playTab.setBackend(LobbyBackend.PREVIEW);
+        s.homeTab.setBackend(LobbyBackend.PREVIEW);
+        s.homeTab.setPreviewSources(
+                profile != null ? profile : uuid -> null,
+                leaderboard != null ? leaderboard : () -> null,
+                () -> s.previewUuid);
         s.voteTab.setBackend(LobbyBackend.PREVIEW);
         s.leaderTab.setBackend(LobbyBackend.PREVIEW);
         s.profileTab.setBackend(LobbyBackend.PREVIEW);
@@ -180,6 +188,7 @@ public class PWPLobbyScreen extends Screen {
         lastState = pkt;
         onlinePlayers = pkt.onlinePlayers;
         playTab.applyState(pkt);
+        homeTab.applyState(pkt);
         voteTab.applyState(pkt);
 
         // Тост — только если игрок уже сидит в GUI (иначе экран откроется сам и тост будет дублем)
@@ -293,11 +302,16 @@ public class PWPLobbyScreen extends Screen {
     }
 
     private LobbyTabView[] views() {
-        return new LobbyTabView[] {playTab, voteTab, leaderTab, profileTab};
+        return new LobbyTabView[] {homeTab, voteTab, leaderTab, profileTab};
     }
 
     private LobbyTabView view() {
         return views()[currentTab.ordinal()];
+    }
+
+    /** «Меню PWP» (настройки, косметика, «Как играть» и т. д.) поверх лобби; Esc возвращает сюда. */
+    private void openHub() {
+        Minecraft.getInstance().setScreen(preview ? PWPHubScreen.preview() : new PWPHubScreen(this));
     }
 
     private void switchTab(LobbyTab newTab) {
@@ -359,6 +373,7 @@ public class PWPLobbyScreen extends Screen {
     @Override
     public void tick() {
         super.tick();
+        homeTab.tick();
         leaderTab.tick();
         profileTab.tick();
     }
