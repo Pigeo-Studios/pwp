@@ -41,6 +41,21 @@ class KitAltSlotsTest {
     }
 
     @Test
+    void issues() {
+        Map<Integer, String> items = new HashMap<>();
+        Map<Integer, String> guns = new HashMap<>();
+        items.put(0, "tacz:modern_kinetic_gun");
+        guns.put(0, "tacz:m4a1");
+        items.put(41, "tacz:modern_kinetic_gun");
+        guns.put(41, "tacz:m4a1"); // тот же ствол с прицелом — норма
+        items.put(42, "tacz:modern_kinetic_gun");
+        guns.put(42, "tacz:ak47"); // другой ствол
+        items.put(45, "tacz:modern_kinetic_gun"); // вторички в слоте 1 нет
+        var out = KitAltSlots.issues(items::get, guns::get);
+        assertEquals(List.of(new KitAltSlots.Issue(42, "other_gun"), new KitAltSlots.Issue(45, "no_base")), out);
+    }
+
+    @Test
     void existingKitsUnchanged() {
         // киты из content/: варианты ствола в 41–42 с меткой PRIMARY — после сохранения то же самое
         Map<Integer, List<String>> skins = new HashMap<>();

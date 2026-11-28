@@ -37,6 +37,38 @@ public final class KitAltSlots {
         };
     }
 
+    /** Замечание редактора к варианту: слот варианта и ключ lang {@code gui.pwpwarfare.kit_editor.issue.<key>}. */
+    public record Issue(int slot, String key) {}
+
+    /**
+     * Что в вариантах, скорее всего, ошибка (редактор подсвечивает, сохранять не мешает):
+     * {@code no_base} — вариант есть, а основного слота нет (в деплое вариант не к чему приложить);
+     * {@code other_gun} — вариант ствола — другой ствол, а не тот же с другим прицелом (как в Squad варианты — обвесы).
+     *
+     * @param itemId слот → id предмета (пусто — нет)
+     * @param gunId слот → GunId TaCZ (пусто — не ствол TaCZ)
+     */
+    public static List<Issue> issues(
+            java.util.function.IntFunction<String> itemId, java.util.function.IntFunction<String> gunId) {
+        List<Issue> out = new ArrayList<>();
+        for (int slot = FIRST; slot <= LAST; slot++) {
+            if (blank(itemId.apply(slot))) continue;
+            int base = baseSlot(category(slot));
+            if (blank(itemId.apply(base))) {
+                out.add(new Issue(slot, "no_base"));
+                continue;
+            }
+            String bg = gunId.apply(base);
+            String ag = gunId.apply(slot);
+            if (!blank(bg) && !blank(ag) && !bg.equals(ag)) out.add(new Issue(slot, "other_gun"));
+        }
+        return out;
+    }
+
+    private static boolean blank(String s) {
+        return s == null || s.isEmpty();
+    }
+
     /**
      * Проставить метки перед сохранением: в занятых слотах 41–48 — метка по назначению, в пустых и в 4–8 — убрать.
      * Остальное в списке слота (id скинов) не трогается.

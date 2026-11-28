@@ -182,7 +182,86 @@ public class KitEditorScreen extends AbstractContainerScreen<KitEditorMenu> {
             }
         }
 
+        // замечания к вариантам: рамка у слота + строка над подсказкой внизу
+        java.util.List<KitAltSlots.Issue> issues = KitAltSlots.issues(this::itemId, this::gunId);
+        for (KitAltSlots.Issue is : issues) {
+            Slot s = menu.slots.get(is.slot());
+            UIDraw.outline(
+                    gui,
+                    Rect.of(leftPos + s.x - 1, topPos + s.y - 1, WTheme.SLOT_WELL, WTheme.SLOT_WELL),
+                    WTheme.STATUS_WARN);
+        }
+        if (!issues.isEmpty()) {
+            int lastY = topPos + menu.slots.get(menu.slots.size() - 1).y + WTheme.ITEM_SIZE + Spacing.XS;
+            Component warn = Component.translatable(
+                    "gui.pwpwarfare.kit_editor.issue." + issues.get(0).key());
+            if (issues.size() > 1) warn = warn.copy().append(" (+" + (issues.size() - 1) + ")");
+            int pad = Spacing.XS + Spacing.XXS;
+            UIDraw.rect(
+                    gui,
+                    Rect.of(leftPos + pad, lastY, imageWidth - 2 * pad, font.lineHeight + Spacing.XXS),
+                    WTheme.SLOT_TAG_BG);
+            UIDraw.text(
+                    gui,
+                    font,
+                    UIDraw.ellipsize(font, warn, imageWidth - 2 * pad - Spacing.XS),
+                    leftPos + pad + Spacing.XXS,
+                    lastY + 1,
+                    WTheme.STATUS_WARN,
+                    false);
+        }
+
+        // пустой слот варианта — подсказка, что сюда класть (у предмета её добавляет getTooltipFromContainerItem)
+        if (hoveredSlot != null
+                && hoveredSlot.container == menu.kitInventory
+                && !hoveredSlot.hasItem()
+                && KitAltSlots.category(hoveredSlot.getContainerSlot()) != null) {
+            gui.renderComponentTooltip(font, altHelp(hoveredSlot.getContainerSlot()), mx, my);
+        }
         renderTooltip(gui, mx, my);
+    }
+
+    /** id предмета в слоте кита ("" — пусто). */
+    private String itemId(int slot) {
+        var st = menu.kitInventory.getItem(slot);
+        return st.isEmpty()
+                ? ""
+                : net.minecraftforge.registries.ForgeRegistries.ITEMS
+                        .getKey(st.getItem())
+                        .toString();
+    }
+
+    /** GunId ствола TaCZ в слоте кита ("" — не ствол). */
+    private String gunId(int slot) {
+        var tag = menu.kitInventory.getItem(slot).getTag();
+        return tag != null && tag.contains("GunId") ? tag.getString("GunId") : "";
+    }
+
+    /** Строки подсказки слота варианта: что за ряд, что заменяет в деплое, что класть. */
+    private java.util.List<Component> altHelp(int slot) {
+        String cat = KitAltSlots.category(slot).toLowerCase();
+        java.util.List<Component> lines = new java.util.ArrayList<>();
+        lines.add(Component.translatable("gui.pwpwarfare.kit_editor.variants." + cat)
+                .withStyle(st -> st.withColor(PWPTheme.Colors.ACCENT)));
+        lines.add(Component.translatable(
+                "gui.pwpwarfare.kit_editor.variant_help",
+                Component.translatable(
+                        "gui.pwpwarfare.kit_editor.slot." + KitAltSlots.baseSlot(KitAltSlots.category(slot)))));
+        if (cat.equals("primary") || cat.equals("secondary")) {
+            lines.add(Component.translatable("gui.pwpwarfare.kit_editor.variant_help_gun"));
+        }
+        return lines;
+    }
+
+    @Override
+    protected java.util.List<Component> getTooltipFromContainerItem(net.minecraft.world.item.ItemStack stack) {
+        java.util.List<Component> lines = new java.util.ArrayList<>(super.getTooltipFromContainerItem(stack));
+        if (hoveredSlot != null
+                && hoveredSlot.container == menu.kitInventory
+                && KitAltSlots.category(hoveredSlot.getContainerSlot()) != null) {
+            lines.addAll(altHelp(hoveredSlot.getContainerSlot()));
+        }
+        return lines;
     }
 
     @Override

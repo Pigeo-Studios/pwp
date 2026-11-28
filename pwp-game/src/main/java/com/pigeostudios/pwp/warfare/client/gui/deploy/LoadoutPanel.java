@@ -9,6 +9,7 @@ import com.pwp.coreclient.gui.theme.PWPTheme;
 import com.pwp.coreclient.gui.theme.PWPTheme.Colors;
 import com.pwp.coreclient.gui.theme.PWPTheme.Spacing;
 import com.pwp.coreclient.ui.UIDraw;
+import com.pwp.coreclient.ui.UITooltip;
 import com.pwp.coreclient.ui.layout.Align;
 import com.pwp.coreclient.ui.layout.Rect;
 import java.util.ArrayList;
@@ -41,6 +42,10 @@ public class LoadoutPanel {
     private record Layout(DeployData.KitRecord kit, Rect title, List<SlotRow> rows, Rect description) {}
 
     private final AnimMap hover = new AnimMap();
+    /** Наведённый вариант/плашка («кит:слот#индекс») и с какого момента — подсказка после задержки UITooltip. */
+    private String hoverKey;
+
+    private long hoverSince;
 
     private static Optional<DeployData.KitRecord> kit(String name) {
         return DeployData.kits.stream().filter(k -> k.name().equals(name)).findFirst();
@@ -149,6 +154,7 @@ public class LoadoutPanel {
                 o);
 
         for (SlotRow row : l.rows()) renderSlot(g, font, kit, row, mx, my, o);
+        renderTooltip(g, kit, l, mx, my, o);
 
         Rect d = l.description();
         if (d.h() > font.lineHeight * 2
@@ -232,7 +238,7 @@ public class LoadoutPanel {
                 UIDraw.accentBarH(g, r.x(), r.bottom() - 1, r.w(), 1, UIDraw.fade(Colors.ACCENT, o));
             }
             DeployData.LoadoutOption ao = slot.options().get(alt.index());
-            Component label = variantLabel(ao);
+            Component label = variantLabel(slot, alt.index());
             int iconW = WTheme.ITEM_SIZE + Spacing.XXS;
             // иконка — если влезает вместе с подписью (в узкой кнопке строки — только подпись)
             boolean icon = row.column() || r.w() >= iconW + font.width(label) + 2 * Spacing.XS;
@@ -251,6 +257,98 @@ public class LoadoutPanel {
                     false,
                     o);
         }
+    }
+
+    /**
+     * Подсказка наведённого варианта или плашки слота: полное имя ствола и обвесы (прицел, дульное, рукоять, приклад) —
+     * чем варианты отличаются, а под ней «ЛКМ — выбрать» / «Выбрано».
+     */
+    private void renderTooltip(GuiGraphics g, DeployData.KitRecord kit, Layout l, int mx, int my, float o) {
+        String key = null;
+        DeployData.LoadoutOption opt = null;
+        boolean selected = false;
+        boolean choosable = false;
+        for (SlotRow row : l.rows()) {
+            DeployData.LoadoutSlot slot = row.slot();
+            if (slot.label().equals("BACKPACK")) continue;
+            int sel = selected(kit, slot);
+            if (row.bar().contains(mx, my)) {
+                key = kit.name() + ":" + slot.label() + "#bar";
+                opt = slot.options().get(sel);
+                selected = true;
+            }
+            for (Alt alt : row.alts()) {
+                if (alt.rect().contains(mx, my)) {
+                    key = kit.name() + ":" + slot.label() + "#" + alt.index();
+                    opt = slot.options().get(alt.index());
+                    selected = alt.index() == sel;
+                    choosable = true;
+                }
+            }
+        }
+        if (key == null || !key.equals(hoverKey)) hoverSince = System.currentTimeMillis();
+        hoverKey = key;
+        if (opt == null || System.currentTimeMillis() - hoverSince < UITooltip.delayMs()) return;
+        List<Component> lines = new ArrayList<>();
+        String[][] parts = {
+            {"AttachmentSCOPE", "scope"},
+            {"AttachmentMUZZLE", "muzzle"},
+            {"AttachmentGRIP", "grip"},
+            {"AttachmentSTOCK", "stock"}
+        };
+        for (String[] p : parts) {
+            Component name = attachmentName(opt.stack(), p[0]);
+            if (name != null) {
+                lines.add(Component.translatable("gui.pwpwarfare.deploy.variant.tip." + p[1], name));
+            }
+        }
+        if (lines.isEmpty()
+                && opt.stack().getTag() != null
+                && opt.stack().getTag().contains("GunId")) {
+            lines.add(Component.translatable("gui.pwpwarfare.deploy.variant.tip.no_attachments"));
+        }
+        if (choosable) {
+            int pickColor = selected ? Colors.SUCCESS_LIGHT : Colors.TEXT_ACCENT;
+            lines.add(Component.translatable(
+                            selected
+                                    ? "gui.pwpwarfare.deploy.variant.tip.selected"
+                                    : "gui.pwpwarfare.deploy.variant.tip.pick")
+                    .withStyle(st -> st.withColor(pickColor)));
+        }
+        var mc = Minecraft.getInstance();
+        UITooltip.render(
+                g,
+                new UITooltip.Content(opt.stack().getHoverName(), lines),
+                mx,
+                my,
+                mc.getWindow().getGuiScaledWidth(),
+                mc.getWindow().getGuiScaledHeight(),
+                o);
+    }
+
+    /** Имя обвеса TaCZ в слоте ствола (предмет обвеса из NBT ствола, имя — от самого мода) или null. */
+    private static Component attachmentName(net.minecraft.world.item.ItemStack gun, String nbt) {
+        var tag = gun.getTag();
+        if (tag == null || !tag.contains(nbt)) return null;
+        var att = net.minecraft.world.item.ItemStack.of(tag.getCompound(nbt));
+        return att.isEmpty() ? null : att.getHoverName();
+    }
+
+    /**
+     * Подпись варианта в строке кнопок: тип (Мушка/Коллиматор/Оптика…), а если в слоте два варианта одного типа —
+     * ещё и имя прицела («Оптика · ACOG»), чтобы кнопки не были одинаковыми.
+     */
+    static Component variantLabel(DeployData.LoadoutSlot slot, int index) {
+        DeployData.LoadoutOption opt = slot.options().get(index);
+        Component base = variantLabel(opt);
+        String text = base.getString();
+        int same = 0;
+        for (var o : slot.options()) if (variantLabel(o).getString().equals(text)) same++;
+        if (same < 2) return base;
+        Component scope = attachmentName(opt.stack(), "AttachmentSCOPE");
+        return scope != null
+                ? base.copy().append(" · ").append(scope)
+                : base.copy().append(" " + (index + 1));
     }
 
     /** id обвеса в слоте ствола TaCZ ({@code AttachmentSCOPE}/{@code AttachmentMUZZLE}) или null. */
@@ -283,7 +381,8 @@ public class LoadoutPanel {
                 break;
             }
         }
-        return Component.literal(base + "  · ").append(variantLabel(opt));
+        return Component.literal(base + "  · ")
+                .append(variantLabel(slot, slot.options().indexOf(opt)));
     }
 
     private static int selected(DeployData.KitRecord kit, DeployData.LoadoutSlot slot) {
