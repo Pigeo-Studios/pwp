@@ -25,4 +25,12 @@ class TruckSupplyTest {
         assertEquals(0, TruckSupply.load(600, 400, 1000, 999));
         assertEquals(500, TruckSupply.half(1000));
     }
+
+    @Test
+    void stepsTowardsTargetAtRate() {
+        assertEquals(50, TruckSupply.stepTowards(0, 250, 50));
+        assertEquals(250, TruckSupply.stepTowards(230, 250, 50));
+        assertEquals(450, TruckSupply.stepTowards(500, 250, 50));
+        assertEquals(250, TruckSupply.stepTowards(250, 250, 50));
+    }
 }

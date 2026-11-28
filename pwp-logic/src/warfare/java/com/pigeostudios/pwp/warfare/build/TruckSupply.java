@@ -14,6 +14,17 @@ public final class TruckSupply {
     /** Сколько переносит одно нажатие «Выгрузить / Загрузить». */
     public static final int STEP = 250;
 
+    /** Скорость переноса, очков в секунду (как удержание в Squad: 250 — за 5 с). */
+    public static final int RATE_PER_SECOND = 50;
+
+    /** Шаг к цели: не больше {@code rate} за раз, в обе стороны. */
+    public static int stepTowards(int current, int target, int rate) {
+        int r = Math.max(0, rate);
+        if (current < target) return Math.min(target, current + r);
+        if (current > target) return Math.max(target, current - r);
+        return current;
+    }
+
     /** Расклады загрузки на мейне — доля стройки, %. */
     public static final int[] SPLITS = {100, 75, 50, 25, 0};
 

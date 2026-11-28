@@ -91,6 +91,7 @@ public class WarfareMod {
             com.pigeostudios.pwp.warfare.server.VehicleActionService.register();
             com.pigeostudios.pwp.warfare.server.CommanderAbilities.init();
             com.pigeostudios.pwp.warfare.server.CommanderAbilities.registerData();
+            com.pigeostudios.pwp.warfare.server.LogisticsService.init();
             com.pigeostudios.pwp.warfare.server.StaminaServer.init();
             com.pigeostudios.pwp.warfare.admin.PlayerAdminPackets.registerData();
             com.pigeostudios.pwp.warfare.admin.MapEditorPackets.registerData();

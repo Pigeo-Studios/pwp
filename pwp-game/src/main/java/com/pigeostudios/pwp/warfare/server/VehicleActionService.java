@@ -203,19 +203,17 @@ public final class VehicleActionService {
                 PlayerFeedback.deny(p, "pwpwarfare.vehicle_menu.error.not_allowed");
                 return;
             }
-            if (a == Action.UNLOAD_ALL) {
-                LogisticsService.unloadAll(p, v);
-                return;
-            }
-            if (a == Action.LOAD_SPLIT) {
-                LogisticsService.loadSplit(p, v, com.pwp.api.util.Parse.intOr(target, 50));
-                return;
-            }
-            LogisticsService.transfer(
-                    p,
-                    v,
-                    a == Action.UNLOAD_BUILD || a == Action.LOAD_BUILD,
-                    a == Action.UNLOAD_BUILD || a == Action.UNLOAD_AMMO);
+            // перенос идёт во времени (LogisticsService): тот же пункт ещё раз — отмена
+            LogisticsService.Job job =
+                    switch (a) {
+                        case UNLOAD_BUILD -> LogisticsService.Job.UNLOAD_BUILD;
+                        case UNLOAD_AMMO -> LogisticsService.Job.UNLOAD_AMMO;
+                        case UNLOAD_ALL -> LogisticsService.Job.UNLOAD_ALL;
+                        case LOAD_BUILD -> LogisticsService.Job.LOAD_BUILD;
+                        case LOAD_AMMO -> LogisticsService.Job.LOAD_AMMO;
+                        default -> LogisticsService.Job.SPLIT;
+                    };
+            LogisticsService.start(p, v, job, com.pwp.api.util.Parse.intOr(target, 50));
             return;
         }
         if (a == Action.REARM || a == Action.ROLES) {

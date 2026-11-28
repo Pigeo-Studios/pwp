@@ -48,26 +48,6 @@ public final class LogisticsService {
         return WarfareData.of(v).getInt(WarfareKeys.VEHICLE_MAX_MATS);
     }
 
-    /** Загрузка на мейне: расклад, который выбрал игрок ({@code buildPercent} — доля стройки). */
-    public static void loadSplit(ServerPlayer p, Entity v, int buildPercent) {
-        if (!isTruck(v)) return;
-        if (!MainZoneFireGuard.inAnyMainZone(v)) {
-            PlayerFeedback.deny(p, "pwpwarfare.msg.logistics.split_main_only");
-            return;
-        }
-        int cap = capacity(v);
-        int b = TruckSupply.splitBuild(cap, buildPercent);
-        WarfareData.of(v).putInt(WarfareKeys.VEHICLE_BUILD, b);
-        WarfareData.of(v).putInt(WarfareKeys.VEHICLE_MATS, cap - b);
-        PlayerFeedback.info(p, "pwpwarfare.msg.logistics.loaded_split", b, cap - b);
-    }
-
-    /** Выгрузить в ФОБ всё: стройку и боеприпасы. */
-    public static void unloadAll(ServerPlayer p, Entity v) {
-        transfer(p, v, true, true);
-        transfer(p, v, false, true);
-    }
-
     /** Ближайший построенный ФОБ своей команды в радиусе стройки от машины; null — нет. */
     public static HubBlockEntity nearbyFob(ServerLevel level, Entity v, String team) {
         WarfareWorldData data = WarfareWorldData.get(level);
@@ -93,57 +73,160 @@ public final class LogisticsService {
         return new boolean[] {fob, fob, main};
     }
 
+    // ================================================================ перенос во времени (как удержание в Squad)
+
+    /** Что делает задача переноса. */
+    public enum Job {
+        UNLOAD_BUILD,
+        UNLOAD_AMMO,
+        UNLOAD_ALL,
+        LOAD_BUILD,
+        LOAD_AMMO,
+        SPLIT
+    }
+
+    /** Задача переноса у машины: идёт по {@link TruckSupply#RATE_PER_SECOND} в секунду, пока цель не достигнута. */
+    private static final class Task {
+        final Job job;
+        final java.util.UUID player;
+        final net.minecraft.world.phys.Vec3 start;
+        final ServerLevel level;
+        int remaining; // LOAD_*: сколько ещё забрать
+        int targetBuild, targetAmmo; // SPLIT
+        int moved;
+
+        Task(Job job, ServerPlayer p, Entity v) {
+            this.job = job;
+            this.player = p.getUUID();
+            this.start = v.position();
+            this.level = p.serverLevel();
+        }
+    }
+
+    private static final java.util.Map<Integer, Task> TASKS = new java.util.HashMap<>();
+
+    public static void init() {
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(LogisticsService::onTick);
+    }
+
     /**
-     * Выгрузить / загрузить один шаг. {@code buildPool} — стройка (иначе боеприпасы), {@code unload} — в ФОБ (иначе
-     * в машину).
+     * Начать перенос (пункт меню техники). Тот же пункт ещё раз — отмена; другой пункт — заменяет текущий.
+     * {@code buildPercent} — только для {@link Job#SPLIT}.
      */
-    public static void transfer(ServerPlayer p, Entity v, boolean buildPool, boolean unload) {
+    public static synchronized void start(ServerPlayer p, Entity v, Job job, int buildPercent) {
         if (!isTruck(v)) return;
-        ServerLevel level = p.serverLevel();
+        Task cur = TASKS.get(v.getId());
+        if (cur != null && cur.job == job) {
+            TASKS.remove(v.getId());
+            PlayerFeedback.info(p, "pwpwarfare.msg.logistics.cancelled", cur.moved, build(v), ammo(v));
+            return;
+        }
         String team = WarfareData.of(v).getString(WarfareKeys.VEHICLE_TEAM);
-        HubBlockEntity fob = nearbyFob(level, v, team);
         boolean main = MainZoneFireGuard.inAnyMainZone(v);
-        var key = buildPool ? WarfareKeys.VEHICLE_BUILD : WarfareKeys.VEHICLE_MATS;
+        boolean fob = nearbyFob(p.serverLevel(), v, team) != null;
+        if (job == Job.SPLIT && !main) {
+            PlayerFeedback.deny(p, "pwpwarfare.msg.logistics.split_main_only");
+            return;
+        }
+        if (job != Job.SPLIT && !fob) {
+            PlayerFeedback.deny(p, "pwpwarfare.msg.logistics.no_fob");
+            return;
+        }
+        Task t = new Task(job, p, v);
+        if (job == Job.LOAD_BUILD || job == Job.LOAD_AMMO) t.remaining = TruckSupply.STEP;
+        if (job == Job.SPLIT) {
+            int cap = capacity(v);
+            t.targetBuild = TruckSupply.splitBuild(cap, buildPercent);
+            t.targetAmmo = cap - t.targetBuild;
+        }
+        TASKS.put(v.getId(), t);
+        progress(p, t, v);
+    }
+
+    private static void onTick(net.minecraftforge.event.TickEvent.ServerTickEvent e) {
+        if (e.phase != net.minecraftforge.event.TickEvent.Phase.END) return;
+        if (com.pwp.api.time.GameClock.serverTicks(e.getServer()) % 20 != 0) return;
+        synchronized (LogisticsService.class) {
+            if (TASKS.isEmpty()) return;
+            var it = TASKS.entrySet().iterator();
+            while (it.hasNext()) {
+                var en = it.next();
+                Task t = en.getValue();
+                Entity v = t.level.getEntity(en.getKey());
+                ServerPlayer p = e.getServer().getPlayerList().getPlayer(t.player);
+                String stop = v == null || !v.isAlive() ? "pwpwarfare.msg.logistics.cancelled" : step(t, v);
+                if (stop == null) {
+                    if (p != null) progress(p, t, v);
+                    continue;
+                }
+                it.remove();
+                if (p != null) {
+                    if (v != null) PlayerFeedback.info(p, stop, t.moved, build(v), ammo(v));
+                    else PlayerFeedback.info(p, stop, t.moved, 0, 0);
+                }
+            }
+        }
+    }
+
+    /** Один шаг задачи; null — продолжаем, иначе ключ итогового сообщения (args: перенесено, стройка, патроны). */
+    private static String step(Task t, Entity v) {
+        if (v.position().distanceToSqr(t.start) > 9) return "pwpwarfare.msg.logistics.moved";
         WarfareData d = WarfareData.of(v);
+        int rate = TruckSupply.RATE_PER_SECOND;
+        if (t.job == Job.SPLIT) {
+            if (!MainZoneFireGuard.inAnyMainZone(v)) return "pwpwarfare.msg.logistics.moved";
+            int b = build(v), a = ammo(v);
+            // сначала уменьшаем то, чего больше цели (освобождаем бак), затем добираем недостающее
+            int nb = b > t.targetBuild ? TruckSupply.stepTowards(b, t.targetBuild, rate) : b;
+            int na = a > t.targetAmmo ? TruckSupply.stepTowards(a, t.targetAmmo, rate) : a;
+            int room = capacity(v) - nb - na;
+            if (nb < t.targetBuild) nb = Math.min(TruckSupply.stepTowards(nb, t.targetBuild, rate), nb + room);
+            room = capacity(v) - nb - na;
+            if (na < t.targetAmmo) na = Math.min(TruckSupply.stepTowards(na, t.targetAmmo, rate), na + room);
+            t.moved += Math.abs(nb - b) + Math.abs(na - a);
+            d.putInt(WarfareKeys.VEHICLE_BUILD, nb);
+            d.putInt(WarfareKeys.VEHICLE_MATS, na);
+            return nb == t.targetBuild && na == t.targetAmmo ? "pwpwarfare.msg.logistics.done" : null;
+        }
+        String team = d.getString(WarfareKeys.VEHICLE_TEAM);
+        HubBlockEntity fob = nearbyFob(t.level, v, team);
+        if (fob == null) return "pwpwarfare.msg.logistics.no_fob";
+        boolean unload = t.job == Job.UNLOAD_BUILD || t.job == Job.UNLOAD_AMMO || t.job == Job.UNLOAD_ALL;
         if (unload) {
-            if (fob == null) {
-                PlayerFeedback.deny(p, "pwpwarfare.msg.logistics.no_fob");
-                return;
-            }
-            int pool = buildPool ? fob.getMaterials() : fob.getAmmo();
-            int n = TruckSupply.unload(d.getInt(key), pool);
-            if (n <= 0) {
-                PlayerFeedback.deny(
-                        p, d.getInt(key) <= 0 ? "pwpwarfare.msg.logistics.empty" : "pwpwarfare.msg.logistics.fob_full");
-                return;
-            }
+            boolean buildPool = t.job == Job.UNLOAD_BUILD || (t.job == Job.UNLOAD_ALL && build(v) > 0);
+            var key = buildPool ? WarfareKeys.VEHICLE_BUILD : WarfareKeys.VEHICLE_MATS;
+            int n = Math.min(rate, TruckSupply.unload(d.getInt(key), buildPool ? fob.getMaterials() : fob.getAmmo()));
+            if (n <= 0) return "pwpwarfare.msg.logistics.done";
             d.putInt(key, d.getInt(key) - n);
             if (buildPool) fob.addMaterials(n);
             else fob.addAmmo(n);
-            PlayerFeedback.info(
-                    p,
-                    buildPool ? "pwpwarfare.msg.logistics.unloaded_build" : "pwpwarfare.msg.logistics.unloaded_ammo",
-                    n);
-            return;
+            t.moved += n;
+            return null;
         }
-        int available;
-        if (main) available = Integer.MAX_VALUE;
-        else if (fob != null) available = buildPool ? fob.getMaterials() : fob.getAmmo();
-        else {
-            PlayerFeedback.deny(p, "pwpwarfare.msg.logistics.no_source");
-            return;
-        }
-        int n = TruckSupply.load(build(v), ammo(v), capacity(v), available);
-        if (n <= 0) {
-            PlayerFeedback.deny(p, "pwpwarfare.msg.logistics.truck_full");
-            return;
-        }
+        boolean buildPool = t.job == Job.LOAD_BUILD;
+        var key = buildPool ? WarfareKeys.VEHICLE_BUILD : WarfareKeys.VEHICLE_MATS;
+        int available = buildPool ? fob.getMaterials() : fob.getAmmo();
+        int n = Math.min(Math.min(rate, t.remaining), TruckSupply.load(build(v), ammo(v), capacity(v), available));
+        if (n <= 0) return "pwpwarfare.msg.logistics.done";
         d.putInt(key, d.getInt(key) + n);
-        if (!main && fob != null) {
-            if (buildPool) fob.consumeMaterials(n);
-            else fob.consumeAmmo(n);
-        }
-        PlayerFeedback.info(
-                p, buildPool ? "pwpwarfare.msg.logistics.loaded_build" : "pwpwarfare.msg.logistics.loaded_ammo", n);
+        if (buildPool) fob.consumeMaterials(n);
+        else fob.consumeAmmo(n);
+        t.remaining -= n;
+        t.moved += n;
+        return t.remaining <= 0 ? "pwpwarfare.msg.logistics.done" : null;
+    }
+
+    /** Строка над хотбаром: что идёт и сколько сейчас в машине. */
+    private static void progress(ServerPlayer p, Task t, Entity v) {
+        p.displayClientMessage(
+                net.minecraft.network.chat.Component.translatable(
+                                "pwpwarfare.msg.logistics.progress",
+                                net.minecraft.network.chat.Component.translatable("pwpwarfare.msg.logistics.job."
+                                        + t.job.name().toLowerCase(java.util.Locale.ROOT)),
+                                build(v),
+                                ammo(v),
+                                capacity(v))
+                        .withStyle(net.minecraft.ChatFormatting.YELLOW),
+                true);
     }
 }
