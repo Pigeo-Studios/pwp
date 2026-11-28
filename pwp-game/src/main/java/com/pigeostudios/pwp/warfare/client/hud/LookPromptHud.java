@@ -91,9 +91,7 @@ public final class LookPromptHud {
         String key =
                 switch (st.kind) {
                     case PacketVehicleStatus.KIND_REARMING -> "gui.pwpwarfare.hud.veh.rearming";
-                    case PacketVehicleStatus.KIND_LOADING_CRATE -> "gui.pwpwarfare.hud.veh.loading_crate";
                     case PacketVehicleStatus.KIND_REARM_COOLDOWN -> "gui.pwpwarfare.hud.veh.rearm_cooldown";
-                    case PacketVehicleStatus.KIND_CRATE_RESUPPLY -> "gui.pwpwarfare.hud.veh.crate_resupply";
                     default -> null;
                 };
         if (key == null) return;

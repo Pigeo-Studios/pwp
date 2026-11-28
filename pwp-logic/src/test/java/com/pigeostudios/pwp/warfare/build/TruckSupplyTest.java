@@ -7,9 +7,12 @@ import org.junit.jupiter.api.Test;
 class TruckSupplyTest {
 
     @Test
-    void unloadLimitedByStepHaveAndFobRoom() {
-        assertEquals(250, TruckSupply.unload(500, 0));
+    void unloadAllThatFits() {
+        assertEquals(500, TruckSupply.unload(500, 0));
         assertEquals(100, TruckSupply.unload(100, 0));
+        assertEquals(750, TruckSupply.splitBuild(1000, 75));
+        assertEquals(0, TruckSupply.splitBuild(1000, -5));
+        assertEquals(1000, TruckSupply.splitBuild(1000, 140));
         assertEquals(50, TruckSupply.unload(500, FobSupply.CAP - 50));
         assertEquals(0, TruckSupply.unload(500, FobSupply.CAP));
     }

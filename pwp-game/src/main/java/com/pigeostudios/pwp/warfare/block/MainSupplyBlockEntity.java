@@ -82,13 +82,9 @@ public class MainSupplyBlockEntity extends BlockEntity {
                     int statusKind = 0;
                     int statusSeconds = 0;
                     long lastSeenTime = WarfareData.of(vehicle).getLong(WarfareKeys.LAST_SUPPLY_TIME);
-                    // запас машины: логистика — по шагам до половины стройки и патронов, прочие — сразу полный
-                    if (com.pigeostudios.pwp.warfare.server.LogisticsService.isTruck(vehicle)) {
-                        if (com.pigeostudios.pwp.warfare.server.LogisticsService.topUpAtMain(vehicle)) {
-                            statusKind = PacketVehicleStatus.KIND_LOADING_CRATE;
-                            statusSeconds = 1;
-                        }
-                    } else if (WarfareData.of(vehicle).contains(WarfareKeys.VEHICLE_MAX_MATS)) {
+                    // запас машины: логистику игрок грузит сам (меню J, расклад на выбор), прочие — сразу полный
+                    if (!com.pigeostudios.pwp.warfare.server.LogisticsService.isTruck(vehicle)
+                            && WarfareData.of(vehicle).contains(WarfareKeys.VEHICLE_MAX_MATS)) {
                         int maxMats = WarfareData.of(vehicle).getInt(WarfareKeys.VEHICLE_MAX_MATS);
                         WarfareData.of(vehicle).putInt(WarfareKeys.VEHICLE_MATS, maxMats);
                     }

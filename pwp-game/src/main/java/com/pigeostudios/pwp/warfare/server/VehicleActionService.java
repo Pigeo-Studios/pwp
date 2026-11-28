@@ -193,9 +193,22 @@ public final class VehicleActionService {
             return;
         }
         VehicleActions.State s = state(p, v);
-        if (a == Action.UNLOAD_BUILD || a == Action.UNLOAD_AMMO || a == Action.LOAD_BUILD || a == Action.LOAD_AMMO) {
+        if (a == Action.UNLOAD_BUILD
+                || a == Action.UNLOAD_AMMO
+                || a == Action.LOAD_BUILD
+                || a == Action.LOAD_AMMO
+                || a == Action.UNLOAD_ALL
+                || a == Action.LOAD_SPLIT) {
             if (!s.ownTeam() || !LogisticsService.isTruck(v)) {
                 PlayerFeedback.deny(p, "pwpwarfare.vehicle_menu.error.not_allowed");
+                return;
+            }
+            if (a == Action.UNLOAD_ALL) {
+                LogisticsService.unloadAll(p, v);
+                return;
+            }
+            if (a == Action.LOAD_SPLIT) {
+                LogisticsService.loadSplit(p, v, com.pwp.api.util.Parse.intOr(target, 50));
                 return;
             }
             LogisticsService.transfer(
@@ -238,7 +251,7 @@ public final class VehicleActionService {
                 PlayerFeedback.info(p, "pwpwarfare.vehicle_menu.unlocked");
             }
             case REQUEST_DRIVE -> PacketVehicleDriveRequest.handleRequest(p, entityId);
-            case REARM, ROLES, UNLOAD_BUILD, UNLOAD_AMMO, LOAD_BUILD, LOAD_AMMO -> {}
+            case REARM, ROLES, UNLOAD_BUILD, UNLOAD_AMMO, LOAD_BUILD, LOAD_AMMO, UNLOAD_ALL, LOAD_SPLIT -> {}
             case APPROVE, DENY -> {
                 UUID who = parseUuid(target);
                 boolean known = who != null

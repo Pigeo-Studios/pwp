@@ -120,6 +120,19 @@ public class VehicleRadialScreen extends WarfareRadialScreen {
         JsonArray requests = state.getAsJsonArray("requests");
         for (var el : actions) {
             switch (el.getAsString()) {
+                case "load_split" -> {
+                    // на мейне — расклад на выбор: больше стройки или больше патронов
+                    for (int pct : com.pigeostudios.pwp.warfare.build.TruckSupply.SPLITS) {
+                        int b = com.pigeostudios.pwp.warfare.build.TruckSupply.splitBuild(num("cap"), pct);
+                        out.add(Entry.of(
+                                        t("split." + pct),
+                                        pct >= 50 ? WarfareIcon.HAMMER : WarfareIcon.AMMO,
+                                        act("load_split", String.valueOf(pct)))
+                                .detail(t("split_detail", b, num("cap") - b)));
+                    }
+                }
+                case "unload_all" -> out.add(Entry.of(t("unload_all"), WarfareIcon.CRATE, act("unload_all", ""))
+                        .detail(t("split_detail", num("build"), num("ammo"))));
                 case "unload_build" -> out.add(Entry.of(t("unload_build"), WarfareIcon.HAMMER, act("unload_build", ""))
                         .detail(t("truck_build", num("build"), num("cap"))));
                 case "unload_ammo" -> out.add(Entry.of(t("unload_ammo"), WarfareIcon.AMMO, act("unload_ammo", ""))

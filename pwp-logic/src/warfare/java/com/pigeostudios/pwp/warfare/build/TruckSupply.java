@@ -2,8 +2,8 @@ package com.pigeostudios.pwp.warfare.build;
 
 /**
  * Запас логистической машины (как в Squad): один бак на стройку и боеприпасы ({@code build + ammo <= capacity}),
- * машина выходит пополам. Выгрузка — в ФОБ своей команды в радиусе стройки, загрузка — на мейне (бесплатно, из
- * бесконечного запаса) или с ФОБа (перенос между ФОБами). Одно нажатие в меню переносит {@link #STEP}.
+ * машина выходит пополам. На мейне игрок сам выбирает расклад ({@link #SPLITS}: всё стройкой … всё патронами), у
+ * своего ФОБа выгружает сразу всё (сколько влезет) и может забрать с ФОБа по {@link #STEP} (перенос между ФОБами).
  */
 public final class TruckSupply {
     private TruckSupply() {}
@@ -14,10 +14,19 @@ public final class TruckSupply {
     /** Сколько переносит одно нажатие «Выгрузить / Загрузить». */
     public static final int STEP = 250;
 
-    /** Сколько выгрузить из машины ({@code have}) в ФОБ с пулом {@code fobPool} (потолок {@link FobSupply#CAP}). */
+    /** Расклады загрузки на мейне — доля стройки, %. */
+    public static final int[] SPLITS = {100, 75, 50, 25, 0};
+
+    /** Сколько выгрузить из машины ({@code have}) в ФОБ с пулом {@code fobPool}: всё, что влезет до {@link FobSupply#CAP}. */
     public static int unload(int have, int fobPool) {
         int room = Math.max(0, FobSupply.CAP - Math.max(0, fobPool));
-        return Math.max(0, Math.min(Math.min(STEP, have), room));
+        return Math.max(0, Math.min(have, room));
+    }
+
+    /** Стройка при раскладе {@code buildPercent} (остальное — боеприпасы); процент обрезается до 0..100. */
+    public static int splitBuild(int capacity, int buildPercent) {
+        int p = Math.max(0, Math.min(100, buildPercent));
+        return Math.max(0, capacity) * p / 100;
     }
 
     /**

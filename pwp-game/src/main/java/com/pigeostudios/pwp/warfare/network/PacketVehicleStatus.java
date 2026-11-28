@@ -11,9 +11,7 @@ import net.minecraftforge.network.NetworkEvent.Context;
 public class PacketVehicleStatus {
     public static final int KIND_NONE = 0;
     public static final int KIND_REARMING = 1;
-    public static final int KIND_LOADING_CRATE = 2;
     public static final int KIND_REARM_COOLDOWN = 3;
-    public static final int KIND_CRATE_RESUPPLY = 4;
 
     private final int entityId;
     private final int kind;

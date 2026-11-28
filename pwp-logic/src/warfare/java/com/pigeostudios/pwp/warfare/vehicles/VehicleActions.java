@@ -32,7 +32,9 @@ public final class VehicleActions {
         UNLOAD_BUILD,
         UNLOAD_AMMO,
         LOAD_BUILD,
-        LOAD_AMMO;
+        LOAD_AMMO,
+        UNLOAD_ALL,
+        LOAD_SPLIT;
 
         public String id() {
             return name().toLowerCase(Locale.ROOT);
@@ -113,16 +115,20 @@ public final class VehicleActions {
     }
 
     /**
-     * Логистика (как в Squad): выгрузить в свой ФОБ рядом; загрузить — на мейне или с ФОБа. Любому бойцу команды.
+     * Логистика (как в Squad), любому бойцу команды: у своего ФОБа — выгрузить стройку / патроны / всё и забрать с
+     * ФОБа; на мейне — загрузить расклад на выбор ({@link Action#LOAD_SPLIT}: всё стройкой … всё патронами).
      */
     public static List<Action> logistics(boolean ownTeam, boolean truck, boolean nearFob, boolean inMain) {
         List<Action> out = new ArrayList<>();
         if (!ownTeam || !truck) return out;
+        if (inMain) {
+            out.add(Action.LOAD_SPLIT);
+            return out;
+        }
         if (nearFob) {
             out.add(Action.UNLOAD_BUILD);
             out.add(Action.UNLOAD_AMMO);
-        }
-        if (nearFob || inMain) {
+            out.add(Action.UNLOAD_ALL);
             out.add(Action.LOAD_BUILD);
             out.add(Action.LOAD_AMMO);
         }

@@ -48,24 +48,24 @@ public final class LogisticsService {
         return WarfareData.of(v).getInt(WarfareKeys.VEHICLE_MAX_MATS);
     }
 
-    /**
-     * Мейн пополняет грузовик (раз в секунду): сначала до половины стройку, затем боеприпасы; свой расклад сверх
-     * половины — пунктом «Загрузить». true — что-то добавлено.
-     */
-    public static boolean topUpAtMain(Entity v) {
-        if (!isTruck(v)) return false;
-        int cap = capacity(v), half = TruckSupply.half(cap);
-        int b = build(v), a = ammo(v);
-        int step = TruckSupply.STEP / 2;
-        if (b < half) {
-            WarfareData.of(v).putInt(WarfareKeys.VEHICLE_BUILD, b + Math.min(step, Math.min(half - b, cap - b - a)));
-            return true;
+    /** Загрузка на мейне: расклад, который выбрал игрок ({@code buildPercent} — доля стройки). */
+    public static void loadSplit(ServerPlayer p, Entity v, int buildPercent) {
+        if (!isTruck(v)) return;
+        if (!MainZoneFireGuard.inAnyMainZone(v)) {
+            PlayerFeedback.deny(p, "pwpwarfare.msg.logistics.split_main_only");
+            return;
         }
-        if (a < half && b + a < cap) {
-            WarfareData.of(v).putInt(WarfareKeys.VEHICLE_MATS, a + Math.min(step, Math.min(half - a, cap - b - a)));
-            return true;
-        }
-        return false;
+        int cap = capacity(v);
+        int b = TruckSupply.splitBuild(cap, buildPercent);
+        WarfareData.of(v).putInt(WarfareKeys.VEHICLE_BUILD, b);
+        WarfareData.of(v).putInt(WarfareKeys.VEHICLE_MATS, cap - b);
+        PlayerFeedback.info(p, "pwpwarfare.msg.logistics.loaded_split", b, cap - b);
+    }
+
+    /** Выгрузить в ФОБ всё: стройку и боеприпасы. */
+    public static void unloadAll(ServerPlayer p, Entity v) {
+        transfer(p, v, true, true);
+        transfer(p, v, false, true);
     }
 
     /** Ближайший построенный ФОБ своей команды в радиусе стройки от машины; null — нет. */

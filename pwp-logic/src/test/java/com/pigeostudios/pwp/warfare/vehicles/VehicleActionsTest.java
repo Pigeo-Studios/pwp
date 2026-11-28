@@ -107,10 +107,9 @@ class VehicleActionsTest {
         assertTrue(VehicleActions.logistics(true, false, true, true).isEmpty());
         assertTrue(VehicleActions.logistics(false, true, true, true).isEmpty());
         org.junit.jupiter.api.Assertions.assertEquals(
-                java.util.List.of(VehicleActions.Action.LOAD_BUILD, VehicleActions.Action.LOAD_AMMO),
-                VehicleActions.logistics(true, true, false, true));
+                java.util.List.of(VehicleActions.Action.LOAD_SPLIT), VehicleActions.logistics(true, true, false, true));
         org.junit.jupiter.api.Assertions.assertEquals(
-                4, VehicleActions.logistics(true, true, true, false).size());
+                5, VehicleActions.logistics(true, true, true, false).size());
         assertTrue(VehicleActions.logistics(true, true, false, false).isEmpty());
     }
 }
