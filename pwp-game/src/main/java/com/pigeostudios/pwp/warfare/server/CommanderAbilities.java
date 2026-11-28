@@ -36,8 +36,11 @@ import org.slf4j.LoggerFactory;
  *   <li>UAV — враги в радиусе видны на карте команды 30 с (добавляются в рассылку игроков карты только этой
  *       команде — {@link #revealedFor});
  *   <li>Сброс снабжения — ящик снабжения ({@link SupplyCrateEntity}) падает в точку;
- *   <li>CAS — через 8 с подлёта серия разрывов вдоль линии взгляда командира (ландшафт не ломается).
+ *   <li>CAS — через 8 с подлёта серия разрывов вдоль линии взгляда командира (ландшафт не ломается);
+ *   <li>Артналёт — удар {@code ArtilleryTicker} по точке; подтверждение запроса лидера отряда идёт сюда же.
  * </ul>
+ *
+ * <p>Состояние для меню (командир ли, сколько до готовности) — тип данных {@link #DATA_TYPE}.
  */
 public final class CommanderAbilities {
     private static final Logger LOG = LoggerFactory.getLogger(CommanderAbilities.class);
@@ -54,6 +57,39 @@ public final class CommanderAbilities {
     private static final List<Blast> BLASTS = new ArrayList<>();
 
     private CommanderAbilities() {}
+
+    /** Данные для меню командира: {commander, abilities:{UAV:сек,…}} (0 — готова). */
+    public static final String DATA_TYPE = "commanderState";
+
+    public static void registerData() {
+        com.pwp.coreclient.network.data.DataRequests.register(
+                DATA_TYPE, new com.pwp.coreclient.network.data.DataRequests.Handler() {
+                    @Override
+                    public java.util.concurrent.CompletableFuture<com.google.gson.JsonObject> fetch(
+                            ServerPlayer p, com.google.gson.JsonObject q) {
+                        return com.pwp.coreclient.network.data.DataRequests.empty();
+                    }
+
+                    @Override
+                    public String toJson(ServerPlayer p, com.google.gson.JsonObject q, com.google.gson.JsonObject r) {
+                        return state(p).toString();
+                    }
+                });
+    }
+
+    static synchronized com.google.gson.JsonObject state(ServerPlayer p) {
+        com.google.gson.JsonObject o = new com.google.gson.JsonObject();
+        String team = p.getTeam() == null ? "" : p.getTeam().getName().toUpperCase(java.util.Locale.ROOT);
+        WarfareWorldData data = WarfareWorldData.get(p.serverLevel());
+        o.addProperty("commander", (team.equals("BLUE") || team.equals("RED")) && isCommander(p, data, team));
+        com.google.gson.JsonObject ab = new com.google.gson.JsonObject();
+        long now = GameClock.serverTicks(p.server);
+        for (CommanderRules.Ability a : CommanderRules.Ability.values()) {
+            ab.addProperty(a.name(), (COOLDOWNS.remaining(team, a, now) + 19) / 20);
+        }
+        o.add("abilities", ab);
+        return o;
+    }
 
     public static void init() {
         MinecraftForge.EVENT_BUS.addListener(CommanderAbilities::onTick);
@@ -92,7 +128,7 @@ public final class CommanderAbilities {
         return cmd != -1 && mySquad == cmd && sl;
     }
 
-    static synchronized String use(ServerPlayer p, CommanderRules.Ability a, int x, int z) {
+    public static synchronized String use(ServerPlayer p, CommanderRules.Ability a, int x, int z) {
         String team = p.getTeam() == null ? "" : p.getTeam().getName().toUpperCase(java.util.Locale.ROOT);
         if (!team.equals("BLUE") && !team.equals("RED")) return "pwpwarfare.cmd.error.no_team";
         ServerLevel level = p.serverLevel();
@@ -115,6 +151,11 @@ public final class CommanderAbilities {
             case SUPPLY -> {
                 int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
                 level.addFreshEntity(new SupplyCrateEntity(level, x + 0.5, y + 12, z + 0.5, team, p.getUUID()));
+            }
+            case ARTILLERY -> {
+                data.match.activeStrikes.add(new WarfareWorldData.ActiveStrike(new BlockPos(x, 64, z), team));
+                data.setDirty();
+                com.pigeostudios.pwp.warfare.network.PacketHandler.sendToAllClients(level, data);
             }
             case CAS -> {
                 double[][] pts = CommanderRules.casLine(x + 0.5, z + 0.5, p.getYRot() + 180F, a.radius, CAS_SHELLS);

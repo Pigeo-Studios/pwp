@@ -443,12 +443,7 @@ public class SquadMapScreen extends Screen {
                 int wx2 = toWorldX(mx), wz2 = toWorldZ(my);
                 String ability = !"cmd_top".equals(cat)
                         ? null
-                        : switch (icon) {
-                            case "drone" -> "UAV";
-                            case "transport_helo" -> "SUPPLY";
-                            case "attack_helo" -> "CAS";
-                            default -> null;
-                        };
+                        : com.pigeostudios.pwp.warfare.client.CommanderClient.abilityOfMapIcon(icon);
                 if (ability != null) {
                     PacketHandler.INSTANCE.sendToServer(
                             new com.pigeostudios.pwp.warfare.server.CommanderAbilities.Use(ability, wx2, wz2));

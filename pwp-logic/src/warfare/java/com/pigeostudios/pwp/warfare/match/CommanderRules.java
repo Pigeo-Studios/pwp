@@ -11,14 +11,17 @@ import java.util.Map;
  * <ul>
  *   <li>{@link Ability#UAV} — разведка с воздуха: враги в радиусе видны на карте команды {@code durationTicks};
  *   <li>{@link Ability#SUPPLY} — сброс ящика снабжения в точку;
- *   <li>{@link Ability#CAS} — авиаудар: серия мощных разрывов вдоль точки после подлёта.
+ *   <li>{@link Ability#CAS} — авиаудар: серия мощных разрывов вдоль точки после подлёта;
+ *   <li>{@link Ability#ARTILLERY} — артналёт по точке (снаряды по кругу, {@code ArtilleryTicker}); запрос лидера
+ *       отряда («Запрос арты» на карте) командир подтверждает этой же способностью — один кулдаун.
  * </ul>
  */
 public final class CommanderRules {
     public enum Ability {
         UAV(20 * 180, 20 * 30, 120),
         SUPPLY(20 * 240, 0, 0),
-        CAS(20 * 420, 20 * 8, 25);
+        CAS(20 * 420, 20 * 8, 25),
+        ARTILLERY(20 * 600, 0, 0);
 
         /** Кулдаун на команду, тиков. */
         public final int cooldownTicks;

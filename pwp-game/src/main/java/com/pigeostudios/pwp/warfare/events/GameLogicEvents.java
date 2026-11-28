@@ -776,13 +776,6 @@ public class GameLogicEvents {
                         PacketHandler.syncSpawners(level.players(), data.vehicles.spawnerInfos);
                     }
 
-                    if (data.match.countdownActive && data.match.countdownTicks == 1) {
-                        long cdTicks =
-                                ((Integer) WarfareConfig.ART_STRIKE_COOLDOWN_MINUTES.get()).intValue() * 60L * 20L;
-                        data.match.blueArtStrikeCD = GameClock.worldTicks(level) + cdTicks;
-                        data.match.redArtStrikeCD = GameClock.worldTicks(level) + cdTicks;
-                    }
-
                     if (data.match.blueArtRequest != null) {
                         data.match.blueArtRequest.timer--;
                         if (data.match.blueArtRequest.timer <= 0) {

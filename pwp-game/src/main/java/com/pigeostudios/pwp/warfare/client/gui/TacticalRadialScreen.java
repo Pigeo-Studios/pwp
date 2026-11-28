@@ -154,19 +154,31 @@ public class TacticalRadialScreen extends WarfareRadialScreen {
             this.at = at;
         }
 
+        @Override
+        protected void init() {
+            super.init();
+            com.pigeostudios.pwp.warfare.client.CommanderClient.request();
+        }
+
+        /** Пункт способности: подпись «готово» / «через м:сс» (красным — ещё на кулдауне). */
         private Entry use(String ability, String key, WarfareIcon icon) {
+            boolean ready = com.pigeostudios.pwp.warfare.client.CommanderClient.secondsLeft(ability) <= 0;
             return Entry.of(Component.translatable(key), icon, () -> {
-                PacketHandler.INSTANCE.sendToServer(new CommanderAbilities.Use(ability, at.getX(), at.getZ()));
-                onClose();
-            });
+                        PacketHandler.INSTANCE.sendToServer(new CommanderAbilities.Use(ability, at.getX(), at.getZ()));
+                        onClose();
+                    })
+                    .detail(Component.literal(com.pigeostudios.pwp.warfare.client.CommanderClient.readyText(ability)))
+                    .warn(!ready);
         }
 
         @Override
         protected List<Entry> entries() {
             return List.of(
-                    use("uav", "gui.pwpwarfare.map.menu.cmd_uav", WarfareIcon.COMPASS),
-                    use("supply", "gui.pwpwarfare.map.menu.cmd_supply", WarfareIcon.CRATE),
-                    use("cas", "gui.pwpwarfare.map.menu.cmd_cas", WarfareIcon.TARGET)
+                    use("UAV", "gui.pwpwarfare.map.menu.cmd_uav", WarfareIcon.COMPASS),
+                    use("SUPPLY", "gui.pwpwarfare.map.menu.cmd_supply", WarfareIcon.CRATE),
+                    use("ARTILLERY", "gui.pwpwarfare.map.menu.cmd_artillery", WarfareIcon.TARGET)
+                            .accent(WTheme.HUD_DANGER),
+                    use("CAS", "gui.pwpwarfare.map.menu.cmd_cas", WarfareIcon.TARGET)
                             .accent(WTheme.HUD_DANGER));
         }
 

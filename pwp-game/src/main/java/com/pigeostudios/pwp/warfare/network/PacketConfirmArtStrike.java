@@ -4,9 +4,7 @@ import com.pigeostudios.pwp.warfare.data.state.WarfareData;
 import com.pigeostudios.pwp.warfare.data.state.WarfareKeys;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import java.util.function.Supplier;
-import net.minecraft.ChatFormatting;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.network.NetworkEvent.Context;
@@ -46,15 +44,16 @@ public class PacketConfirmArtStrike {
                             team.equals("BLUE") ? data.match.blueArtRequest : data.match.redArtRequest;
                     if (request != null) {
                         if (msg.accept) {
-                            data.match.activeStrikes.add(new WarfareWorldData.ActiveStrike(request.pos, team));
-                            // только своей команде (раньше слышал весь сервер, включая врага)
-                            Component msgText = Component.translatable("pwpwarfare.art.confirmed")
-                                    .withStyle(ChatFormatting.DARK_RED, ChatFormatting.BOLD);
-                            for (ServerPlayer p :
-                                    level.getServer().getPlayerList().getPlayers()) {
-                                if (p.getTeam() != null && p.getTeam().getName().equalsIgnoreCase(team)) {
-                                    p.sendSystemMessage(msgText);
-                                }
+                            // одна точка: способность командира «Артналёт» (кулдаун, сообщение команде)
+                            String err = com.pigeostudios.pwp.warfare.server.CommanderAbilities.use(
+                                    player,
+                                    com.pigeostudios.pwp.warfare.match.CommanderRules.Ability.ARTILLERY,
+                                    request.pos.getX(),
+                                    request.pos.getZ());
+                            if (err != null) {
+                                // на кулдауне/далеко — запрос остаётся, командир ответит позже
+                                if (!err.isEmpty()) com.pigeostudios.pwp.warfare.util.PlayerFeedback.deny(player, err);
+                                return;
                             }
                         }
 

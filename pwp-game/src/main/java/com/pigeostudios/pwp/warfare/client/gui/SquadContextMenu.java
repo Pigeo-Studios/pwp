@@ -51,7 +51,15 @@ public class SquadContextMenu {
     record Item(String id, String label) {
         /** Подпись: ключ перевода (gui.*) или готовая строка (имя отряда). */
         String text() {
-            return label.startsWith("gui.") ? Component.translatable(label).getString() : label;
+            String base =
+                    label.startsWith("gui.") ? Component.translatable(label).getString() : label;
+            // способности командира — с готовностью («Авиаудар · 3:20» / «· готово»)
+            String ability = label.startsWith("gui.pwpwarfare.map.menu.cmd_")
+                    ? com.pigeostudios.pwp.warfare.client.CommanderClient.abilityOfMapIcon(id)
+                    : null;
+            return ability == null
+                    ? base
+                    : base + " · " + com.pigeostudios.pwp.warfare.client.CommanderClient.readyText(ability);
         }
     }
 
@@ -95,7 +103,8 @@ public class SquadContextMenu {
                         // способности командира (этап 15): разведка, сброс снабжения, авиаудар
                         new Item("drone", "gui.pwpwarfare.map.menu.cmd_uav"),
                         new Item("transport_helo", "gui.pwpwarfare.map.menu.cmd_supply"),
-                        new Item("attack_helo", "gui.pwpwarfare.map.menu.cmd_cas")));
+                        new Item("attack_helo", "gui.pwpwarfare.map.menu.cmd_cas"),
+                        new Item("mortar", "gui.pwpwarfare.map.menu.cmd_artillery")));
     }
 
     private static final List<ColGroup> ENEMY_COLS = List.of(
@@ -136,6 +145,7 @@ public class SquadContextMenu {
     }
 
     public void open(int mx, int my, boolean isCMD, BiConsumer<String, String> callback) {
+        if (isCMD) com.pigeostudios.pwp.warfare.client.CommanderClient.request();
         open(mx, my, isCMD, callback, null);
     }
 

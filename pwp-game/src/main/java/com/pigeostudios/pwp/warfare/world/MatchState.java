@@ -8,8 +8,6 @@ import net.minecraft.nbt.*;
 /** Состояние матча: тикеты, режим, фазы (ожидание/голосование/отсчёт), точки захвата, спавны мейнов, настройки карты и правил, арт-удары. Часть {@link WarfareWorldData}. */
 public final class MatchState {
     public List<WarfareWorldData.CapturePoint> capturePoints = new ArrayList<>();
-    public long blueArtStrikeCD = 0L;
-    public long redArtStrikeCD = 0L;
     public String shapeType = "CUBE";
     public int lockDurationMinutes = 0;
     public long lockedUntilTick = 0L;
@@ -96,8 +94,6 @@ public final class MatchState {
         tag.putInt("WaitingTimer", this.waitingTimer);
         tag.putBoolean("InvasionSetupActive", this.invasionSetupActive);
         tag.putInt("InvasionSetupTimer", this.invasionSetupTimer);
-        tag.putLong("BlueArtCD", this.blueArtStrikeCD);
-        tag.putLong("RedArtCD", this.redArtStrikeCD);
         CompoundTag blueSpawnsTag = new CompoundTag();
         this.blueSpawns.forEach((dim, pos) -> blueSpawnsTag.putLong(dim, pos.asLong()));
         tag.put("BlueSpawnsMap", blueSpawnsTag);
@@ -179,8 +175,6 @@ public final class MatchState {
         this.waitingTimer = tag.contains("WaitingTimer") ? tag.getInt("WaitingTimer") : 0;
         this.invasionSetupActive = tag.contains("InvasionSetupActive") && tag.getBoolean("InvasionSetupActive");
         this.invasionSetupTimer = tag.contains("InvasionSetupTimer") ? tag.getInt("InvasionSetupTimer") : 300;
-        this.blueArtStrikeCD = tag.getLong("BlueArtCD");
-        this.redArtStrikeCD = tag.getLong("RedArtCD");
         if (tag.contains("BlueSpawnsMap")) {
             CompoundTag map = tag.getCompound("BlueSpawnsMap");
 

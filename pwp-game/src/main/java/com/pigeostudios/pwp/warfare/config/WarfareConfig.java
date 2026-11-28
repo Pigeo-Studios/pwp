@@ -97,9 +97,6 @@ public class WarfareConfig {
     public static final IntValue RESPAWN_COMMAND_COOLDOWN_SECONDS = BUILDER.comment(
                     "Cooldown for /pwp respawn command in seconds")
             .defineInRange("respawnCommandCooldown", 240, 0, 3600);
-    public static final IntValue ART_STRIKE_COOLDOWN_MINUTES = BUILDER.comment(
-                    "Cooldown for Artillery Strike in minutes")
-            .defineInRange("artStrikeCooldownMinutes", 30, 1, 120);
     public static final IntValue ART_STRIKE_RADIUS =
             BUILDER.comment("Artillery strike impact radius").defineInRange("artStrikeRadius", 20, 5, 100);
     public static final IntValue MIN_HUB_DISTANCE = BUILDER.defineInRange("minHubDistance", 150, 0, 10000);

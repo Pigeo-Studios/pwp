@@ -59,6 +59,7 @@ public class ClientModEvents {
         com.pigeostudios.pwp.warfare.client.hud.KeyHelpOverlay.init();
         com.pigeostudios.pwp.warfare.client.hud.SuppressionClient.init();
         com.pigeostudios.pwp.warfare.client.gui.VehicleRadialScreen.register();
+        CommanderClient.register();
         com.pigeostudios.pwp.warfare.client.gui.TacticalRadialScreen.register();
         // админ-панель core-client: вкладки «Матч» и «Карта»
         com.pigeostudios.pwp.warfare.client.admin.WarfareAdminTabs.register();
