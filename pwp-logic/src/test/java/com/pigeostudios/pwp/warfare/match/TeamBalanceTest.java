@@ -40,4 +40,12 @@ class TeamBalanceTest {
             }
         }
     }
+
+    @org.junit.jupiter.api.Test
+    void switchCooldown() {
+        org.junit.jupiter.api.Assertions.assertEquals(0, TeamBalance.switchSecondsLeft(0, 5_000));
+        org.junit.jupiter.api.Assertions.assertEquals(300, TeamBalance.switchSecondsLeft(1_000, 1_000));
+        org.junit.jupiter.api.Assertions.assertEquals(1, TeamBalance.switchSecondsLeft(1_000, 300_500));
+        org.junit.jupiter.api.Assertions.assertEquals(0, TeamBalance.switchSecondsLeft(1_000, 301_000));
+    }
 }

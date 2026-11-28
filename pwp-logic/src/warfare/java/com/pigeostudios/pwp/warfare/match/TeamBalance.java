@@ -8,6 +8,16 @@ public final class TeamBalance {
     /** Команда считается переполненной, если в ней уже на столько больше игроков, чем в другой. */
     public static final int MAX_DIFF = 2;
 
+    /** После смены команды в идущем бою — столько секунд нельзя сменить её снова (как в Squad: без «прыжков»). */
+    public static final int SWITCH_COOLDOWN_SECONDS = 300;
+
+    /** Секунд до следующей смены команды; {@code lastSwitchMs <= 0} — не менял. */
+    public static int switchSecondsLeft(long lastSwitchMs, long nowMs) {
+        if (lastSwitchMs <= 0) return 0;
+        long left = lastSwitchMs + SWITCH_COOLDOWN_SECONDS * 1000L - nowMs;
+        return left <= 0 ? 0 : (int) ((left + 999) / 1000);
+    }
+
     public static final String BLUE = "Blue";
     public static final String RED = "Red";
 

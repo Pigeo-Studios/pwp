@@ -835,6 +835,8 @@
     "pwpwarfare.team.result.joined": "Ви в команді %s",
     "pwpwarfare.team.result.same": "Ви вже в цій команді",
     "pwpwarfare.team.result.full": "Команда переповнена — оберіть іншу або «АВТО»",
+    "pwpwarfare.team.result.cooldown": "Команду змінити поки не можна — нещодавно вже змінювали",
+    "pwpwarfare.team.switch_cooldown": "Змінити команду знову можна через %s с",
     "pwpwarfare.team.result.bad": "Невідома команда",
     "pwpwarfare.team.auto_assigned": "Ви в команді %s. Змінити — меню %s, вкладка «Команди»",
     "pwpwarfare.team.choose": "Оберіть команду — %s",
