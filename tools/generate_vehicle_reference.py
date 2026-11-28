@@ -2,18 +2,19 @@
 # Генератор справочника техники: SBW / VVP / FCP / DragonRise / SBW-EW.
 # Читает lang-файлы (entity.*) модов из Pwpfiles, пишет docs/VEHICLES_REFERENCE.md.
 # Запуск: py -3 tools/generate_vehicle_reference.py
-import zipfile, json, os
+import zipfile, json, os, glob
 
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MODS = os.path.join(BASE, "..", "Pwpfiles", "mods")
 OUT = os.path.join(BASE, "docs", "VEHICLES_REFERENCE.md")
 
+# Маски имён: версии модов меняются, берётся единственный подходящий jar
 JARS = [
-    ("superbwarfare", "superbwarfare-0.8.9-final-mc1.20.1-6effe4385-all.jar"),
-    ("vvp", "vvp-beta-1.20.1-0.2.1.jar"),
-    ("fcp", "fcp-1.1.0.jar"),
-    ("dragonrise_reforge", "[SBW089]dragonrise_reforge-1.4.1.01-hotfix1.jar"),
-    ("sbw_ew_addon", "sbw_ew_addon-1.0.4.jar"),
+    ("superbwarfare", "superbwarfare-*.jar"),
+    ("vvp", "vvp-*.jar"),
+    ("fcp", "fcp-*.jar"),
+    ("dragonrise_reforge", "*dragonrise_reforge-*.jar"),
+    ("sbw_ew_addon", "sbw_ew_addon-*.jar"),
 ]
 
 # Не-техника: снаряды, мины, дроны, стационарные орудия, декор и т.п.
@@ -61,7 +62,8 @@ def main():
     mods_dir = os.path.normpath(MODS)
     rows = []  # (modid, entity_id, display_name)
     for modid, jar_name in JARS:
-        jar_path = os.path.join(mods_dir, jar_name)
+        found = glob.glob(os.path.join(glob.escape(mods_dir), jar_name))
+        jar_path = found[0] if len(found) == 1 else os.path.join(mods_dir, jar_name)
         lang_path = f"assets/{modid}/lang/en_us.json"
         if not os.path.exists(jar_path):
             rows.append((modid, "MISSING_JAR", jar_path))

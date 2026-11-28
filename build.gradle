@@ -60,10 +60,16 @@ def findProdModJars() {
         'curios-forge-5.14.1+1.20.1.jar',
         'voicechat-forge-1.20.1-2.6.20.jar',
         // Таргеты sbwchunkload (instanceof-проверки на их классы)
-        'superbwarfare-0.8.9-final-mc1.20.1-6effe4385-all.jar',
-        'pointblank-forge-1.20.1-1.11.1.jar'
+        'superbwarfare-*.jar',
+        'pointblank-forge-1.20.1-*.jar'
     ]
-    def jars = names.collect { new File(pwpfiles, "mods/${it}") }
+    // Маска '*' — имя jar меняется с версией мода (SBW): берём единственный подходящий
+    def jars = names.collect { n ->
+        if (!n.contains('*')) return new File(pwpfiles, "mods/${n}")
+        def found = fileTree("${pwpfiles}/mods") { include n }.files
+        if (found.size() != 1) throw new GradleException("Нужен ровно один ${n} в ${pwpfiles}/mods, найдено: ${found*.name}")
+        return found.first()
+    }
     jars.each { if (!it.isFile()) throw new GradleException("Отсутствует прод-жарник-библиотека: ${it}") }
     return jars
 }

@@ -16,7 +16,7 @@ inventory = [
 [[vehicle]]
 name = "transport"
 display = "Хамви (транспорт)"
-vehicle_id = "fcp:la_humvee"
+vehicle_id = "fcp:hmmwv_soft_top"
 yaw = 0
 respawn = 60
 initial = 1
@@ -227,8 +227,8 @@ inventory = [
 
 [[vehicle]]
 name = "heli_transport"
-display = "UH-1 Huey"
-vehicle_id = "fcp:huey"
+display = "UH-60 Black Hawk"
+vehicle_id = "fcp:uh60"
 yaw = 0
 respawn = 180
 initial = 1
