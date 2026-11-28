@@ -107,6 +107,10 @@ public class ModBlocks {
                             new Block[] {(Block) AGS_AMMO_STACK_BLOCK.get(), (Block) M2_AMMO_STACK_BLOCK.get()})
                     .build(null));
 
+    public static final RegistryObject<BlockEntityType<AmmoBagBlockEntity>> AMMO_BAG_BE = BLOCK_ENTITIES.register(
+            "ammo_bag_be", () -> Builder.of(AmmoBagBlockEntity::new, new Block[] {(Block) AMMO_BAG_BLOCK.get()})
+                    .build(null));
+
     // Регистрирует все блоки и сущности блоков в шине событий
     public static void register(IEventBus bus) {
         BLOCKS.register(bus);

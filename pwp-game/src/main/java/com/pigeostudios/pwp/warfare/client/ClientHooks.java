@@ -178,6 +178,10 @@ public class ClientHooks {
         Minecraft.getInstance().setScreen(new HubRadialScreen(pos));
     }
 
+    public static void openAmmoBagMenu(BlockPos pos) {
+        Minecraft.getInstance().setScreen(new com.pigeostudios.pwp.warfare.client.gui.AmmoBagRadialScreen(pos));
+    }
+
     public static void openCrateMenu(int entityId) {
         Minecraft.getInstance().setScreen(new CrateRadialScreen(entityId));
     }

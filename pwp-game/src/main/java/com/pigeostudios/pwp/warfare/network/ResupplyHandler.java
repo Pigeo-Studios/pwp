@@ -237,6 +237,12 @@ public class ResupplyHandler {
      * {@code spend()} — вызывающему. Нет кита — отказ с причиной.
      */
     public static com.pigeostudios.pwp.warfare.build.FobSupply.Refill refillKit(ServerPlayer player, int available) {
+        return refillKit(player, available, false);
+    }
+
+    /** То же; {@code fromBag} — источник мешок стрелка: сам мешок из него не выдаётся. */
+    public static com.pigeostudios.pwp.warfare.build.FobSupply.Refill refillKit(
+            ServerPlayer player, int available, boolean fromBag) {
         String kitName = WarfareData.of(player).getString(WarfareKeys.CURRENT_KIT);
         WarfareWorldData data = WarfareWorldData.get(player.serverLevel());
         String t = player.getTeam() != null ? player.getTeam().getName().toUpperCase() : "NEUTRAL";
@@ -246,14 +252,14 @@ public class ResupplyHandler {
         if (kit == null) {
             return new com.pigeostudios.pwp.warfare.build.FobSupply.Refill(0, 0, "pwpwarfare.msg.kit.not_equipped");
         }
-        int[] mu = missingUnits(player, kit, false);
+        int[] mu = missingUnits(player, kit, fromBag);
         var r = com.pigeostudios.pwp.warfare.build.FobSupply.refill(
                 mu[0],
                 mu[1],
                 com.pigeostudios.pwp.warfare.build.FobSupply.roleCost(kitName),
                 available,
                 player.isCreative());
-        if (r.denyKey() == null) resupplyPlayer(player, kit, false, r.fraction());
+        if (r.denyKey() == null) resupplyPlayer(player, kit, fromBag, r.fraction());
         return r;
     }
 

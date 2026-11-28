@@ -51,7 +51,8 @@ class LookPromptTest {
     void vehicleAndAmmoHaveSecondAction() {
         var v = LookPrompt.of(Target.OWN_VEHICLE, EMPTY);
         assertEquals(Key.VEHICLE_MENU, v.alt2Key());
-        assertEquals(Key.SHIFT_USE, LookPrompt.of(Target.AMMO_BAG, EMPTY).altKey());
+        // мешок — одно действие: ПКМ открывает круговое меню «Пополнить / Забрать»
+        assertEquals(Key.USE, LookPrompt.of(Target.AMMO_BAG, EMPTY).key());
     }
 
     @Test

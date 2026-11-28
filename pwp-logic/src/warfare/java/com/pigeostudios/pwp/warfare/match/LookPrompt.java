@@ -107,7 +107,7 @@ public final class LookPrompt {
                     ? Prompt.of("dig", Key.HOLD_ATTACK).asWarn()
                     : null;
             case SUPPLY_CRATE -> Prompt.of("crate_supply", Key.USE).withMaterials();
-            case AMMO_BAG -> Prompt.of("take_ammo", Key.USE).alt("pick_up", Key.SHIFT_USE);
+            case AMMO_BAG -> Prompt.of("bag_menu", Key.USE);
             case MAIN_SUPPLY -> Prompt.info("main_supply");
             case DOWNED_ALLY -> c.medic()
                     ? (c.reviveItem() ? Prompt.of("revive", Key.HOLD_USE) : Prompt.info("take_medkit"))

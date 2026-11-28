@@ -1,0 +1,81 @@
+package com.pigeostudios.pwp.warfare.block;
+
+import com.pigeostudios.pwp.warfare.build.FobSupply;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockState;
+
+/**
+ * Мешок с патронами стрелка (как в Squad): хозяин, команда и запас очков боеприпасов ({@link FobSupply#BAG_POINTS}).
+ * Состояние уходит клиенту (меню показывает запас и можно ли забрать). Действия — {@code AmmoBagService}.
+ */
+public class AmmoBagBlockEntity extends BlockEntity {
+    private UUID owner;
+    private String team = "";
+    private int points = FobSupply.BAG_POINTS;
+
+    public AmmoBagBlockEntity(BlockPos pos, BlockState state) {
+        super((BlockEntityType) ModBlocks.AMMO_BAG_BE.get(), pos, state);
+    }
+
+    public void init(UUID owner, String team, int points) {
+        this.owner = owner;
+        this.team = team == null ? "" : team;
+        this.points = Math.max(0, Math.min(FobSupply.BAG_POINTS, points));
+        changed();
+    }
+
+    public UUID owner() {
+        return owner;
+    }
+
+    public String team() {
+        return team;
+    }
+
+    public int points() {
+        return points;
+    }
+
+    public void spend(int amount) {
+        points = Math.max(0, points - Math.max(0, amount));
+        changed();
+    }
+
+    private void changed() {
+        setChanged();
+        if (level != null) level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+    }
+
+    @Override
+    protected void saveAdditional(CompoundTag tag) {
+        super.saveAdditional(tag);
+        if (owner != null) tag.putUUID("Owner", owner);
+        tag.putString("Team", team);
+        tag.putInt("Points", points);
+    }
+
+    @Override
+    public void load(CompoundTag tag) {
+        super.load(tag);
+        owner = tag.hasUUID("Owner") ? tag.getUUID("Owner") : null;
+        team = tag.getString("Team");
+        points = tag.contains("Points") ? tag.getInt("Points") : FobSupply.BAG_POINTS;
+    }
+
+    @Override
+    public CompoundTag getUpdateTag() {
+        return saveWithoutMetadata();
+    }
+
+    @Override
+    public Packet<ClientGamePacketListener> getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
+    }
+}

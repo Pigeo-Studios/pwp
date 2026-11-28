@@ -36,7 +36,7 @@ public class PacketHandler {
      * 4 — PacketRespawnRequest/PacketSelectKit переведены на сеть v2 (старые регистрации удалены,
      * новые — в конце списка).
      */
-    private static final String PROTOCOL_VERSION = "13";
+    private static final String PROTOCOL_VERSION = "14";
 
     public static final SimpleChannel INSTANCE = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("pwpwarfare:main"),
@@ -381,6 +381,8 @@ public class PacketHandler {
         // 12: админ-панель — из отряда / распустить отряд / высадить из техники (аудит 10)
         id = com.pigeostudios.pwp.warfare.admin.PlayerAdminPackets.registerV12(INSTANCE, id);
         id = com.pigeostudios.pwp.warfare.admin.MatchAdminPackets.registerV12(INSTANCE, id);
+        // 14 (28.11.2026): мешок с патронами — круговое меню «Пополнить / Забрать»
+        id = com.pigeostudios.pwp.warfare.server.AmmoBagService.register(INSTANCE, id);
     }
 
     private static String getFactionName(String currentFaction, boolean isBlue) {
