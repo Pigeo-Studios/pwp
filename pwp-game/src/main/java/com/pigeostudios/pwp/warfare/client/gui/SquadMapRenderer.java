@@ -82,7 +82,7 @@ public class SquadMapRenderer {
     }
 
     private static final Map<String, ResourceLocation> MAP_ICONS_CACHE = new HashMap<>();
-    private static final Map<String, ResourceLocation> TEX = new HashMap<>();
+    private static final Map<String, ResourceLocation> TEX = new java.util.concurrent.ConcurrentHashMap<>();
 
     private static final ResourceLocation MATS_ICON = new ResourceLocation("pwpwarfare", "textures/gui/mats_icon.png");
     private static final ResourceLocation MARKER_MOVE =
@@ -1497,6 +1497,11 @@ public class SquadMapRenderer {
     }
 
     private ResourceLocation icon(String type, String team) {
+        return markerIcon(type, team);
+    }
+
+    /** Текстура метки карты: враг — «_r», команда — «_y», отряд — «_g» (та же в мире, WorldMarkersHud). */
+    public static ResourceLocation markerIcon(String type, String team) {
         String s = "enemy".equals(team) ? "_r" : "team".equals(team) ? "_y" : "_g";
         return TEX.computeIfAbsent(
                 type + s, k -> new ResourceLocation("pwpwarfare", "textures/gui/map_icons/" + k + ".png"));
