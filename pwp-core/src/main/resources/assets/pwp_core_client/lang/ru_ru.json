@@ -441,6 +441,7 @@
     "pwp_core.controls.category.interface": "Интерфейс",
     "pwp_core.controls.advanced": "Дополнительно",
     "pwp_core.controls.hint.lean": "Наклон из-за укрытия (Tactical Movement).",
+    "pwp_core.controls.hint.free_look": "Держите — оглядеться, не поворачивая ствол (как в Squad)",
     "pwp_core.controls.hint.lean_alt": "Второй мод наклонов (Leaning or Not). Назначьте только один из двух наклонов.",
     "pwp_core.controls.hint.hold": "Удерживайте, чтобы видеть ники союзников рядом.",
     "pwp_core.controls.hint.proximity_ptt": "Голос рядом: слышат игроки поблизости.",

@@ -441,6 +441,7 @@
     "pwp_core.controls.category.interface": "Інтерфейс",
     "pwp_core.controls.advanced": "Додатково",
     "pwp_core.controls.hint.lean": "Нахил з-за укриття (Tactical Movement).",
+    "pwp_core.controls.hint.free_look": "Тримайте — роззирнутися, не повертаючи зброю (як у Squad)",
     "pwp_core.controls.hint.lean_alt": "Другий мод нахилів (Leaning or Not). Призначте лише один з двох нахилів.",
     "pwp_core.controls.hint.hold": "Утримуйте, щоб бачити ніки союзників поруч.",
     "pwp_core.controls.hint.proximity_ptt": "Голос поруч: чують гравці неподалік.",

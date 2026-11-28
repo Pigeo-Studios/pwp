@@ -1339,6 +1339,7 @@
     "pwpwarfare.admin.match.mode.raas": "RAAS",
     "pwpwarfare.admin.match.mode.training": "Стрельбище",
     "key.pwpwarfare.vehicle_menu": "Действия с техникой",
+    "key.pwpwarfare.free_look": "Свободный обзор",
     "gui.pwpwarfare.vehicle_menu.title": "Техника",
     "gui.pwpwarfare.vehicle_menu.loading": "Загрузка…",
     "gui.pwpwarfare.vehicle_menu.none": "Нет действий",

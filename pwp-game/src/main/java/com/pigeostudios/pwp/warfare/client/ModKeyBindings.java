@@ -73,8 +73,13 @@ public class ModKeyBindings {
     public static final KeyMapping VEHICLE_MENU_KEY = new KeyMapping(
             "key.pwpwarfare.vehicle_menu", KeyConflictContext.IN_GAME, Type.KEYSYM, 74, "key.categories.pwpwarfare");
 
+    /** Свободный обзор (как в Squad): держать — камера отдельно от ствола. По умолчанию левый Alt. */
+    public static final KeyMapping FREE_LOOK_KEY = new KeyMapping(
+            "key.pwpwarfare.free_look", KeyConflictContext.IN_GAME, Type.KEYSYM, 342, "key.categories.pwpwarfare");
+
     @SubscribeEvent
     public static void registerKeys(RegisterKeyMappingsEvent event) {
+        event.register(FREE_LOOK_KEY);
         event.register(OPEN_MAP_KEY);
         event.register(DEBUG_FILL_KEY);
         event.register(VEHICLE_MENU_KEY);

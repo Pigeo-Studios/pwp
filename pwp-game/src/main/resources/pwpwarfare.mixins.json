@@ -12,6 +12,7 @@
   ],
   "client": [
      "PlayerModelMixin",
+    "EntityTurnMixin",
     "FirstPersonArmFixMixin",
     "MouseSensitivityMixin",
     "PointblankFireMixin",

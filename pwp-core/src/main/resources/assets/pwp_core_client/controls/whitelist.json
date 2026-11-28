@@ -19,6 +19,7 @@
         {"id": "key.jump", "category": "movement", "order": 50},
         {"id": "key.sprint", "category": "movement", "order": 60},
         {"id": "key.sneak", "category": "movement", "order": 70},
+        {"id": "key.pwpwarfare.free_look", "category": "movement", "order": 75, "hintKey": "pwp_core.controls.hint.free_look"},
         {"id": "key.tactical.leanleft", "category": "movement", "order": 80, "hintKey": "pwp_core.controls.hint.lean"},
         {"id": "key.tactical.leanright", "category": "movement", "order": 90, "hintKey": "pwp_core.controls.hint.lean"},
         {"id": "key.leaningornot.lean_left", "category": "movement", "order": 100, "advanced": true, "hintKey": "pwp_core.controls.hint.lean_alt"},

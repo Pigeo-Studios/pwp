@@ -441,6 +441,7 @@
     "pwp_core.controls.category.interface": "Interface",
     "pwp_core.controls.advanced": "Advanced",
     "pwp_core.controls.hint.lean": "Lean around cover (Tactical Movement).",
+    "pwp_core.controls.hint.free_look": "Hold to look around without turning your weapon (like in Squad)",
     "pwp_core.controls.hint.lean_alt": "Second lean mod (Leaning or Not). Bind only one of the two leans.",
     "pwp_core.controls.hint.hold": "Hold to show names of nearby teammates.",
     "pwp_core.controls.hint.proximity_ptt": "Local voice: players nearby hear you.",
