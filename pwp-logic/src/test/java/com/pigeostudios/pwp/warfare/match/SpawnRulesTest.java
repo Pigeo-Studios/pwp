@@ -72,4 +72,17 @@ class SpawnRulesTest {
         assertEquals(0, SpawnRules.respawnSecondsLeft(-1, 5, 10)); // не умирал — ожидание старта
         assertEquals(0, SpawnRules.respawnSecondsLeft(1000, 1000, 0));
     }
+
+    @Test
+    void spawnWaves() {
+        assertEquals(0, SpawnRules.waveSecondsLeft(0, 0));
+        assertEquals(0, SpawnRules.waveSecondsLeft(SpawnRules.WAVE_WINDOW_TICKS - 1, 0));
+        assertEquals(18, SpawnRules.waveSecondsLeft(SpawnRules.WAVE_WINDOW_TICKS + 1, 0)); // 359 тиков
+        assertEquals(1, SpawnRules.waveSecondsLeft(SpawnRules.WAVE_TICKS - 5, 0));
+        // запас сервера: чуть до и чуть после окна — ещё можно
+        assertEquals(0, SpawnRules.waveSecondsLeft(SpawnRules.WAVE_TICKS - 5, 10));
+        assertEquals(0, SpawnRules.waveSecondsLeft(SpawnRules.WAVE_WINDOW_TICKS + 5, 10));
+        org.junit.jupiter.api.Assertions.assertTrue(SpawnRules.waved(SpawnRules.SpawnType.Kind.HUB));
+        org.junit.jupiter.api.Assertions.assertFalse(SpawnRules.waved(SpawnRules.SpawnType.Kind.MAIN));
+    }
 }

@@ -60,6 +60,28 @@ public final class SpawnRules {
         return Long.parseLong(s);
     }
 
+    /**
+     * Волны возрождения (как в Squad): у ралли и ФОБа деплой идёт волнами каждые {@link #WAVE_TICKS} по игровому
+     * времени мира (оно одинаково на клиенте и сервере), окно волны — {@link #WAVE_WINDOW_TICKS}; мейн — без волн.
+     */
+    public static final int WAVE_TICKS = 20 * 20;
+
+    public static final int WAVE_WINDOW_TICKS = 40;
+
+    /** Волны действуют для этого вида спавна. */
+    public static boolean waved(SpawnType.Kind kind) {
+        return kind == SpawnType.Kind.RALLY || kind == SpawnType.Kind.HUB;
+    }
+
+    /** Секунд до ближайшей волны (0 — сейчас окно волны). {@code toleranceTicks} — запас сети на сервере. */
+    public static int waveSecondsLeft(long gameTime, int toleranceTicks) {
+        long phase = Math.floorMod(gameTime, (long) WAVE_TICKS);
+        if (phase < WAVE_WINDOW_TICKS + toleranceTicks) return 0;
+        if (phase >= WAVE_TICKS - toleranceTicks) return 0;
+        long left = WAVE_TICKS - phase;
+        return (int) ((left + 19) / 20);
+    }
+
     /** Запас на задержку сети: клиент начинает отсчёт чуть позже смерти на сервере. */
     public static final int RESPAWN_TOLERANCE_TICKS = 20;
 

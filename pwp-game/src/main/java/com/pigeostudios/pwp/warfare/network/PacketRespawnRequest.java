@@ -72,8 +72,28 @@ public record PacketRespawnRequest(String type) implements Net.C2S {
             com.pigeostudios.pwp.warfare.util.PlayerFeedback.deny(player, "pwpwarfare.msg.spawn.wait", left);
             return;
         }
+        // волны у ралли и ФОБа (как в Squad): клиент ставит деплой в очередь и шлёт в окно волны
+        SpawnRules.SpawnType st = SpawnRules.parse(type);
+        if (st != null
+                && SpawnRules.waved(st.kind())
+                && !player.isCreative()
+                && !WarfareData.of(player).getBoolean(WarfareKeys.IS_DOWNED)) {
+            int wave = SpawnRules.waveSecondsLeft(player.serverLevel().getGameTime(), WAVE_TOLERANCE_TICKS);
+            if (wave > 0) {
+                WAVE_BLOCKED.put(player.getUUID(), com.pwp.api.time.GameClock.serverTicks(player.server));
+                com.pigeostudios.pwp.warfare.util.PlayerFeedback.deny(player, "pwpwarfare.msg.spawn.wave", wave);
+                return;
+            }
+        }
         process(player, type);
     }
+
+    /** Запас на сеть при проверке окна волны, тиков. */
+    private static final int WAVE_TOLERANCE_TICKS = 10;
+
+    /** Отказ по волне: ванильное «возродиться» следом в том же пакете тоже не пропускаем. */
+    private static final java.util.Map<java.util.UUID, Long> WAVE_BLOCKED =
+            new java.util.concurrent.ConcurrentHashMap<>();
 
     /** Сколько секунд игроку ещё ждать деплоя (0 — можно); нок и креатив не ждут. */
     public static int respawnSecondsLeft(ServerPlayer player) {
@@ -87,7 +107,10 @@ public record PacketRespawnRequest(String type) implements Net.C2S {
 
     /** Ванильное «возродиться» (RespawnTimerMixin): мёртвый игрок не встаёт раньше таймера. */
     public static boolean respawnBlocked(ServerPlayer player) {
-        return player.isDeadOrDying() && respawnSecondsLeft(player) > 0;
+        if (!player.isDeadOrDying()) return false;
+        Long w = WAVE_BLOCKED.get(player.getUUID());
+        if (w != null && com.pwp.api.time.GameClock.serverTicks(player.server) - w < 40) return true;
+        return respawnSecondsLeft(player) > 0;
     }
 
     /** Момент смерти игрока (serverTicks) — для таймера возрождения. */
@@ -102,6 +125,7 @@ public record PacketRespawnRequest(String type) implements Net.C2S {
     public static void forget(java.util.UUID player) {
         GUARD.forget(player);
         DIED_AT.remove(player);
+        WAVE_BLOCKED.remove(player);
     }
 
     /**

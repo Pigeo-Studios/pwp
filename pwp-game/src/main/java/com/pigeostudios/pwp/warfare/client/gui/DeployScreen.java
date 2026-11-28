@@ -568,9 +568,34 @@ public class DeployScreen extends Screen {
             selectSpawnBtn.setEnabled(false);
             selectSpawnBtn.label(Component.translatable("gui.pwpwarfare.deploy.button.pick_spawn"));
         } else {
-            selectSpawnBtn.setEnabled(true);
-            selectSpawnBtn.label(Component.translatable("gui.pwpwarfare.deploy.button.respawn"));
+            int wave = waveSecondsLeft();
+            if (wave > 0) {
+                // волна ралли/ФОБа ещё не пришла: нажатие ставит в очередь, деплой уйдёт сам в окно волны
+                selectSpawnBtn.setEnabled(true);
+                selectSpawnBtn.label(Component.translatable(
+                        waveQueued ? "gui.pwpwarfare.deploy.button.wave_queued" : "gui.pwpwarfare.deploy.button.wave",
+                        mmss(wave)));
+            } else {
+                selectSpawnBtn.setEnabled(true);
+                selectSpawnBtn.label(Component.translatable("gui.pwpwarfare.deploy.button.respawn"));
+                if (waveQueued) {
+                    waveQueued = false;
+                    doDeploy();
+                }
+            }
         }
+    }
+
+    /** Нажал «Деплой» до волны — уйдёт сам, когда откроется окно. */
+    private boolean waveQueued;
+
+    /** Секунд до волны выбранной точки (ралли/ФОБ; мейн и творческий — 0). */
+    private int waveSecondsLeft() {
+        var mc = Minecraft.getInstance();
+        if (mc.level == null || mc.player == null || mc.player.isCreative()) return 0;
+        var st = com.pigeostudios.pwp.warfare.match.SpawnRules.parse(selectedSpawn);
+        if (st == null || !com.pigeostudios.pwp.warfare.match.SpawnRules.waved(st.kind())) return 0;
+        return com.pigeostudios.pwp.warfare.match.SpawnRules.waveSecondsLeft(mc.level.getGameTime(), 0);
     }
 
     // ══════════════════ РИСОВАНИЕ ══════════════════
@@ -1823,6 +1848,10 @@ public class DeployScreen extends Screen {
             return;
         }
         if (selectedSpawn.isEmpty() || preview) return;
+        if (waveSecondsLeft() > 0) {
+            waveQueued = !waveQueued; // повторное нажатие — снять очередь
+            return;
+        }
         send(new PacketSelectKit(selectedKit, DeployData.getSlotSelections(selectedKit)));
         send(new PacketRespawnRequest(selectedSpawn));
         Minecraft.getInstance().player.respawn();
