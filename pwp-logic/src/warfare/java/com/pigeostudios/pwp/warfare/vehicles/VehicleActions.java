@@ -13,7 +13,9 @@ import java.util.Locale;
  *   <li>{@link Action#RELEASE} — лидер отряда-владельца снимает закрепление (и замок);
  *   <li>{@link Action#LOCK}/{@link Action#UNLOCK} — «только мой отряд»: чужие не садятся даже пассажирами;
  *   <li>{@link Action#REQUEST_DRIVE} — не-лидер просит разрешения водить новую машину специалиста;
- *   <li>{@link Action#APPROVE}/{@link Action#DENY} — лидер отвечает на запросы своего отряда.
+ *   <li>{@link Action#APPROVE}/{@link Action#DENY} — лидер отвечает на запросы своего отряда;
+ *   <li>{@link Action#REARM} — пополнить кит из запаса машины (у кого он есть — логистика), как в Squad;
+ *   <li>{@link Action#ROLES} — сменить роль у машины (бронетехника — любая, прочая — экипаж; экран на клиенте).
  * </ul>
  */
 public final class VehicleActions {
@@ -24,7 +26,9 @@ public final class VehicleActions {
         UNLOCK,
         REQUEST_DRIVE,
         APPROVE,
-        DENY;
+        DENY,
+        REARM,
+        ROLES;
 
         public String id() {
             return name().toLowerCase(Locale.ROOT);
@@ -89,6 +93,18 @@ public final class VehicleActions {
         } else if (s.needsPermission() && (!s.claimed() || s.mine())) {
             out.add(Action.REQUEST_DRIVE);
         }
+        return out;
+    }
+
+    /**
+     * Снабжение у своей машины — любому бойцу команды, отряд не нужен: смена роли — всегда, пополнение — если у машины
+     * есть запас боеприпасов.
+     */
+    public static List<Action> supply(boolean ownTeam, boolean hasPool) {
+        List<Action> out = new ArrayList<>();
+        if (!ownTeam) return out;
+        if (hasPool) out.add(Action.REARM);
+        out.add(Action.ROLES);
         return out;
     }
 

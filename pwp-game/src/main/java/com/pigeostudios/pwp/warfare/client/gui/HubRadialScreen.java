@@ -43,6 +43,11 @@ public class HubRadialScreen extends SupplyRadialScreen {
     }
 
     @Override
+    protected com.pigeostudios.pwp.warfare.build.RoleSource.Kind roleSource() {
+        return com.pigeostudios.pwp.warfare.build.RoleSource.Kind.FOB;
+    }
+
+    @Override
     protected void send(int sector) {
         PacketHandler.INSTANCE.sendToServer(new PacketRequestAmmo(hubPos, sector));
     }

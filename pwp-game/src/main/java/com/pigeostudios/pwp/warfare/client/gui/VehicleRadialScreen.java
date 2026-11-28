@@ -88,6 +88,19 @@ public class VehicleRadialScreen extends WarfareRadialScreen {
         };
     }
 
+    /** Смена роли у машины: экран ролей (бронетехника — любая, прочая — экипаж). */
+    private void openRoles() {
+        com.pigeostudios.pwp.warfare.build.RoleSource.Kind k;
+        try {
+            k = com.pigeostudios.pwp.warfare.build.RoleSource.Kind.valueOf(
+                    state.has("roleSource") ? state.get("roleSource").getAsString() : "VEHICLE");
+        } catch (IllegalArgumentException e) {
+            k = com.pigeostudios.pwp.warfare.build.RoleSource.Kind.VEHICLE;
+        }
+        boolean paid = state.has("pool") && state.get("pool").getAsBoolean();
+        net.minecraft.client.Minecraft.getInstance().setScreen(new RoleChangeScreen(k, paid));
+    }
+
     private static Component t(String key, Object... args) {
         return Component.translatable("gui.pwpwarfare.vehicle_menu." + key, args);
     }
@@ -103,6 +116,9 @@ public class VehicleRadialScreen extends WarfareRadialScreen {
         JsonArray requests = state.getAsJsonArray("requests");
         for (var el : actions) {
             switch (el.getAsString()) {
+                case "rearm" -> out.add(Entry.of(t("rearm"), WarfareIcon.AMMO, act("rearm", ""))
+                        .detail(t("mats", state.has("mats") ? state.get("mats").getAsInt() : 0)));
+                case "roles" -> out.add(Entry.of(t("roles"), WarfareIcon.PERSON, this::openRoles));
                 case "claim" -> out.add(Entry.of(t("claim"), WarfareIcon.SQUAD, act("claim", "")));
                 case "lock" -> out.add(
                         Entry.of(t("lock"), WarfareIcon.LOCK, act("lock", "")).detail(t("lock.detail")));

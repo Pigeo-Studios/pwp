@@ -11,6 +11,7 @@ import net.minecraft.network.chat.Component;
 public class CrateRadialScreen extends SupplyRadialScreen {
     private final int entityId;
     private int materials;
+    private boolean ammoCrate;
 
     public CrateRadialScreen(int entityId) {
         super(Component.translatable("gui.pwpwarfare.radial.crate_supply"));
@@ -23,12 +24,19 @@ public class CrateRadialScreen extends SupplyRadialScreen {
         if (level == null) return true;
         if (!(level.getEntity(entityId) instanceof SupplyCrateEntity crate)) return false;
         materials = crate.getMaterials();
+        ammoCrate = crate.isAmmoCrate();
         return true;
     }
 
     @Override
     protected int materials() {
         return materials;
+    }
+
+    @Override
+    protected com.pigeostudios.pwp.warfare.build.RoleSource.Kind roleSource() {
+        // как в Squad: роль меняют у ящика боеприпасов (у ящика стройки — нет)
+        return ammoCrate ? com.pigeostudios.pwp.warfare.build.RoleSource.Kind.AMMO_CRATE : null;
     }
 
     @Override

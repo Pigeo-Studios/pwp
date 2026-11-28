@@ -40,6 +40,11 @@ abstract class SupplyRadialScreen extends WarfareRadialScreen {
 
     protected abstract void send(int sector);
 
+    /** Где меняем роль (ФОБ / ящик боеприпасов); null — смена роли здесь недоступна. */
+    protected com.pigeostudios.pwp.warfare.build.RoleSource.Kind roleSource() {
+        return null;
+    }
+
     private void request(int sector) {
         send(sector);
         onClose();
@@ -75,9 +80,18 @@ abstract class SupplyRadialScreen extends WarfareRadialScreen {
         Entry resupply = Entry.of(resupplyLabel, WarfareIcon.CRATE, () -> request(SECTOR_AMMO))
                 .detail(cost(cost))
                 .warn(m < cost);
-        return List.of(
-                resupply,
-                gun("mortar", SECTOR_MORTAR, MORTAR_COST, mortarCooldownTicks()),
-                gun("tow", SECTOR_TOW, TOW_COST, towCooldownTicks()));
+        java.util.List<Entry> out = new java.util.ArrayList<>();
+        out.add(resupply);
+        var src = roleSource();
+        if (src != null) {
+            // смена роли как в Squad: новая роль полной, платишь разницу с остатком снаряжения
+            out.add(Entry.of(
+                    Component.translatable("gui.pwpwarfare.radial.item.change_role"),
+                    WarfareIcon.PERSON,
+                    () -> net.minecraft.client.Minecraft.getInstance().setScreen(new RoleChangeScreen(src, true))));
+        }
+        out.add(gun("mortar", SECTOR_MORTAR, MORTAR_COST, mortarCooldownTicks()));
+        out.add(gun("tow", SECTOR_TOW, TOW_COST, towCooldownTicks()));
+        return out;
     }
 }

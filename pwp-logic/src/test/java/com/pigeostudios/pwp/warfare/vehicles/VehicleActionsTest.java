@@ -91,4 +91,14 @@ class VehicleActionsTest {
         r.forgetPlayer("p1");
         assertEquals(0, r.vehicles());
     }
+
+    @Test
+    void supplyForAnyTeammate() {
+        assertTrue(VehicleActions.supply(false, true).isEmpty());
+        org.junit.jupiter.api.Assertions.assertEquals(
+                java.util.List.of(VehicleActions.Action.REARM, VehicleActions.Action.ROLES),
+                VehicleActions.supply(true, true));
+        org.junit.jupiter.api.Assertions.assertEquals(
+                java.util.List.of(VehicleActions.Action.ROLES), VehicleActions.supply(true, false));
+    }
 }

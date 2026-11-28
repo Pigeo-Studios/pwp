@@ -50,7 +50,8 @@ class LookPromptTest {
     @Test
     void vehicleAndAmmoHaveSecondAction() {
         var v = LookPrompt.of(Target.OWN_VEHICLE, EMPTY);
-        assertEquals(Key.VEHICLE_MENU, v.alt2Key());
+        // пополнение и смена роли — в меню техники (J), отдельного Shift+ПКМ больше нет
+        assertEquals(Key.VEHICLE_MENU, v.altKey());
         // мешок — одно действие: ПКМ открывает круговое меню «Пополнить / Забрать»
         assertEquals(Key.USE, LookPrompt.of(Target.AMMO_BAG, EMPTY).key());
     }
@@ -75,8 +76,7 @@ class LookPromptTest {
     void centralizedVehicleHints() {
         var own = LookPrompt.of(Target.OWN_VEHICLE, EMPTY);
         assertEquals("enter", own.action());
-        assertEquals(Key.SHIFT_USE, own.altKey()); // прежняя подсказка «Шифт+ПКМ — пополнить БК»
-        assertEquals(Key.VEHICLE_MENU, own.alt2Key());
+        assertEquals(Key.VEHICLE_MENU, own.altKey()); // пополнение — в меню техники (J)
         var noKit = LookPrompt.of(Target.OWN_VEHICLE, new Context(false, true, false, false, true));
         assertEquals("need_crew_kit", noKit.action());
         assertNull(noKit.key());

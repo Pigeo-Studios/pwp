@@ -31,7 +31,6 @@ public final class LookPrompt {
         HOLD_USE,
         /** Удерживать атаку (ЛКМ) — лопата: разобрать/подкопать. */
         HOLD_ATTACK,
-        SHIFT_USE,
         VEHICLE_MENU,
         TACTICAL
     }
@@ -92,8 +91,10 @@ public final class LookPrompt {
     public static Prompt of(Target t, Context c) {
         return switch (t) {
             case OWN_VEHICLE -> c.crewKitMissing()
-                    ? Prompt.info("need_crew_kit").alt("rearm", Key.SHIFT_USE).asWarn()
-                    : Prompt.of("enter", Key.USE).alt("rearm", Key.SHIFT_USE).alt("vehicle_actions", Key.VEHICLE_MENU);
+                    ? Prompt.info("need_crew_kit")
+                            .alt("vehicle_actions", Key.VEHICLE_MENU)
+                            .asWarn()
+                    : Prompt.of("enter", Key.USE).alt("vehicle_actions", Key.VEHICLE_MENU);
             case ENEMY_VEHICLE -> Prompt.info("enemy_vehicle").asWarn();
             case OWN_FOB -> (c.shovel()
                             ? Prompt.of("dismantle", Key.HOLD_ATTACK)

@@ -183,8 +183,6 @@ public final class LookPromptHud {
             case HOLD_USE -> Component.translatable("gui.pwpwarfare.prompt.key.hold", use);
             case HOLD_ATTACK -> Component.translatable(
                     "gui.pwpwarfare.prompt.key.hold", mc.options.keyAttack.getTranslatedKeyMessage());
-            case SHIFT_USE -> Component.translatable(
-                    "gui.pwpwarfare.prompt.key.combo", mc.options.keyShift.getTranslatedKeyMessage(), use);
             case VEHICLE_MENU -> ModKeyBindings.VEHICLE_MENU_KEY.getTranslatedKeyMessage();
             case TACTICAL -> ModKeyBindings.TACTICAL_KEY.getTranslatedKeyMessage();
         };

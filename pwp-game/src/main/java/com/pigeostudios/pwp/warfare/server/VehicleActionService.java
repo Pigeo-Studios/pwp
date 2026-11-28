@@ -60,7 +60,14 @@ public final class VehicleActionService {
         Entity v = vehicle(p, entityId);
         if (v != null) {
             VehicleActions.State s = state(p, v);
+            for (Action a : VehicleActions.supply(s.ownTeam(), hasPool(v))) actions.add(a.id());
             for (Action a : VehicleActions.available(s)) actions.add(a.id());
+            o.addProperty("mats", WarfareData.of(v).getInt(WarfareKeys.VEHICLE_MATS));
+            o.addProperty("pool", hasPool(v));
+            o.addProperty(
+                    "roleSource",
+                    com.pigeostudios.pwp.warfare.build.RoleSource.ofVehicle(category(p, v))
+                            .name());
             if (s.squadLeader()) {
                 for (DriveRequests.Request r : pendingForLeader(p, v)) {
                     JsonObject e = new JsonObject();
@@ -74,6 +81,29 @@ public final class VehicleActionService {
         o.add("actions", actions);
         o.add("requests", requests);
         return o;
+    }
+
+    /** У машины есть свой запас боеприпасов (логистика): из него пополняют кит и меняют роль. */
+    public static boolean hasPool(Entity v) {
+        return WarfareData.of(v).contains(WarfareKeys.VEHICLE_MAX_MATS);
+    }
+
+    /** Категория пула машины ("" — неизвестна). */
+    public static String category(ServerPlayer p, Entity v) {
+        for (var rec : WarfareWorldData.get(p.serverLevel()).vehicles.markedVehicles) {
+            if (v.getUUID().equals(rec.uuid)) return rec.category == null ? "" : rec.category;
+        }
+        return "";
+    }
+
+    /** Пополнить кит из запаса машины (как у ФОБа: цена роли, частично при нехватке). */
+    static void rearm(ServerPlayer p, Entity v) {
+        WarfareData d = WarfareData.of(v);
+        var r = com.pigeostudios.pwp.warfare.network.ResupplyHandler.refillKit(p, d.getInt(WarfareKeys.VEHICLE_MATS));
+        com.pigeostudios.pwp.warfare.network.ResupplyHandler.tellRefill(p, r);
+        if (r.denyKey() == null && r.spend() > 0) {
+            d.putInt(WarfareKeys.VEHICLE_MATS, Math.max(0, d.getInt(WarfareKeys.VEHICLE_MATS) - r.spend()));
+        }
     }
 
     /** Машина своей стороны рядом с игроком (или под ним); иначе null. */
@@ -152,6 +182,13 @@ public final class VehicleActionService {
             return;
         }
         VehicleActions.State s = state(p, v);
+        if (a == Action.REARM || a == Action.ROLES) {
+            // смена роли — экран на клиенте (RoleChangeService); здесь — только пополнение
+            if (a == Action.REARM
+                    && VehicleActions.supply(s.ownTeam(), hasPool(v)).contains(a)) rearm(p, v);
+            else if (a == Action.REARM) PlayerFeedback.deny(p, "pwpwarfare.vehicle_menu.error.not_allowed");
+            return;
+        }
         if (!VehicleActions.allowed(s, a)) {
             PlayerFeedback.deny(p, "pwpwarfare.vehicle_menu.error.not_allowed");
             return;
@@ -178,6 +215,7 @@ public final class VehicleActionService {
                 PlayerFeedback.info(p, "pwpwarfare.vehicle_menu.unlocked");
             }
             case REQUEST_DRIVE -> PacketVehicleDriveRequest.handleRequest(p, entityId);
+            case REARM, ROLES -> {}
             case APPROVE, DENY -> {
                 UUID who = parseUuid(target);
                 boolean known = who != null
