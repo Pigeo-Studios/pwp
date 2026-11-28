@@ -23,11 +23,12 @@
 -keep class com.pwp.coreclient.mixin.** { *; }
 -keep class com.pigeostudios.pwp.warfare.mixin.** { *; }
 -keep class com.pwp.blastprotection.mixin.** { *; }
--keep class com.pigeostudios.sbwchunkload.mixin.** { *; }
 # Публичный API sbwchunkload v2: сторонние моды компилируются против
 # ProjectileTracker.register + ProjectileProfile — переименовывать нельзя
 -keep class com.pigeostudios.sbwchunkload.api.** { *; }
 -keep class com.pigeostudios.sbwchunkload.classifier.ProjectileProfile { *; }
+# sbwchunkload 2.4.x: DroneTracker.register — публичный вход для дронов в обход событий
+-keep class com.pigeostudios.sbwchunkload.drone.DroneTracker { public *; }
 
 # ------------------------------------------------------------
 # 2. Точки входа Forge (@Mod) — классы модов

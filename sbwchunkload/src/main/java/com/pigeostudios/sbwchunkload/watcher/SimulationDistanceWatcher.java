@@ -5,21 +5,26 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 /**
- * Следит за simulation-distance сервера и сообщает актуальный уровень
- * тикета в ChunkTicketManager. Отдельный сервис: ни Tracker, ни TicketManager
- * сами конфиг сервера не читают.
+ * Watches the server simulation distance and reports the effective ticket
+ * level to {@link ChunkTicketManager}. A separate service: neither the tracker
+ * nor the ticket manager reads the server config itself.
  *
- * Уровень тикета = min(3, simulationDistance). КЛЮЧЕВОЕ: сущности в 1.20.1
- * тикаются только в чанках с distance <= simulationDistance — уровень выше
- * дал бы загруженный, но «мёртвый» чанк (инцидент 05.08.2026: лобби с
- * sim=2 и level 3). Первый вызов выполняется на 1-м тике (иначе первые
- * выстрелы получили бы уровень -1), дальше — раз в 100 тиков.
+ * <p>Ticket distance = min(3, simulationDistance), and 3 when the value is 0
+ * (unknown). {@code addRegionTicket} stores {@code 33 - distance} as the ticket
+ * level, and chunks tick entities at level &lt;= 31, so distance 1 would load a
+ * chunk without ticking it. The integrated server reports simulation-distance 0
+ * (dedicated-only field), which is why 0 must fall back to the verified value 3
+ * instead of being clamped to 1. The first call happens on the first tick
+ * (otherwise the first shots would get level -1), then every 100 ticks.</p>
  */
 @Mod.EventBusSubscriber(modid = "sbwchunkload", bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class SimulationDistanceWatcher {
-    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(SimulationDistanceWatcher.class);
+
+    private static final Logger LOGGER = LogManager.getLogger("sbwchunkload");
 
     private static int ticketLevel = -1;
     private static int lastSimulationDistance = -1;
@@ -32,19 +37,19 @@ public final class SimulationDistanceWatcher {
         if (event.phase != TickEvent.Phase.END) return;
 
         MinecraftServer server = event.getServer();
-        int tick = server.getTickCount();
-
         if (ticketLevel >= 0 && ++counter % 100 != 0) return;
 
         int simDistance = server.getPlayerList().getSimulationDistance();
-        int level = Math.min(3, Math.max(1, simDistance));
+        // 0 means "not reported" (integrated server), not "no simulation".
+        // Level 1 would map to ticket level 32 = loaded but NOT entity-ticking.
+        int level = simDistance <= 0 ? 3 : Math.min(3, Math.max(1, simDistance));
         if (level != ticketLevel || simDistance != lastSimulationDistance) {
             lastSimulationDistance = simDistance;
             ticketLevel = level;
-            LOG.info("ticketLevel={} (simulationDistance={})", ticketLevel, simDistance);
+            LOGGER.info("[sbwchunkload] ticketLevel={} (simulationDistance={})", ticketLevel, simDistance);
         }
-        for (var entry : server.getAllLevels()) {
-            ChunkTicketManager.of(entry).setTicketLevel(ticketLevel);
+        for (var levelEntry : server.getAllLevels()) {
+            ChunkTicketManager.of(levelEntry).setTicketLevel(ticketLevel);
         }
     }
 }

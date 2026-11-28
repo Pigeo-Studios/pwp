@@ -4,19 +4,17 @@ license="All Rights Reserved"
 
 [[mods]]
 modId="sbwchunkload"
-version="2.2.0"
+version="2.4.1"
 displayName="[SBW] Projectile Chunk Loading"
 credits="PWP"
 authors="PWP"
+displayTest="IGNORE_ALL_VERSION"
 description='''
-    Server-side addon: forces SuperbWarfare projectiles (NURS rockets,
-    auto-cannon shells, bombs, RPG rockets) and PointBlank (FCL) rocket
-    entities (RPG-7V2, AT4, M72, SMAW, Carl Gustaf) to keep their
-    trajectory chunks loaded, preventing them from freezing in unloaded
-    terrain. Configured via server config (sbwchunkload-server.toml).
+    Server-side addon: keeps Superb Warfare projectiles ticking across unloaded
+    chunks, plus airborne SBW drones (uncomplicated-fpv, PWP). TaCZ and PointBlank are detected at runtime and are strictly
+    OPTIONAL - they are not required dependencies and are never bundled.
+    Configure with the server config or /sbwchunkload commands.
     '''
-[[mixins]]
-config="sbwchunkload.mixins.json"
 
 [[dependencies.sbwchunkload]]
 modId="minecraft"
@@ -32,16 +30,11 @@ versionRange="[47,)"
 ordering="NONE"
 side="BOTH"
 
+# The only mod dependency. TaCZ and PointBlank are intentionally absent:
+# Forge must never report them as required, even when they are installed.
 [[dependencies.sbwchunkload]]
 modId="superbwarfare"
 mandatory=true
 versionRange="[0.8.9,)"
-ordering="NONE"
-side="SERVER"
-
-[[dependencies.sbwchunkload]]
-modId="pointblank"
-mandatory=true
-versionRange="[1.11,)"
 ordering="NONE"
 side="SERVER"

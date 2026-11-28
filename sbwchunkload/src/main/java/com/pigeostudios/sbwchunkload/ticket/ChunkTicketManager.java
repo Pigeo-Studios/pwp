@@ -1,53 +1,68 @@
 package com.pigeostudios.sbwchunkload.ticket;
 
 import com.pigeostudios.sbwchunkload.config.ChunkLoadingConfig;
-import java.util.HashMap;
 import java.util.Map;
+import java.util.WeakHashMap;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.world.level.ChunkPos;
 
 /**
- * Единственное место, которое знает про Minecraft-тикеты. Tracker/Corridor
- * не имеют понятия, КАК чанки загружаются — они лишь говорят
- * ensureLoaded(chunk) / refresh(chunk) / release(chunk).
+ * The only place that knows about Minecraft tickets. Tracker/Corridor have no
+ * idea HOW chunks are loaded — they only call ensureLoaded / refresh / release.
  *
- * Механика:
- * - Свой TicketType<Integer> (НЕ PORTAL! Ticket.compareTo при равных типе и
- *   уровне сравнивает значения — ванильные портальные тикеты типизированы
- *   BlockPos, сравнение Integer с BlockPos = ClassCastException, краш матч-
- *   сервера 05.08.2026). Чужие типы не доходят до сравнения значений.
- * - Общее значение на чанк (константа мода): N снарядов в одном чанке =
- *   1 запись тикета. Повторный addRegionTicket с тем же value продлевает
- *   существующий тикет, а не плодит новые.
- * - Уровень тикета = min(3, simulationDistance) — сущности в 1.20.1 тикаются
- *   только в чанках с distance <= simulationDistance; уровень выше = чанк
- *   загружен, но снаряд не тикается (инцидент 05.08.2026).
- * - Smart-проверка isPositionEntityTicking, НЕ isLoaded: между view и sim
- *   чанки загружены, но сущности в них не тикаются (инцидент 05.08.2026).
- * - World border: тикеты ЗА границей мира не ставятся — иначе ваниль
- *   генерирует чанки до бесконечности за снарядом, летящим за границу
- *   (источник «снаряд летит почти бесконечно»).
- * - Освобождение по TTL: removeRegionTicket не вызывается никогда — при
- *   refCount=0 продление прекращается, ванильный тикет умирает сам за ~5 сек.
- * - Лимит активных тикетов (maxActiveTickets): защита от взрывного роста
- *   уникальных чанков при массовой стрельбе вдаль.
+ * <p>Mechanics:</p>
+ * <ul>
+ *   <li>Own {@code TicketType<Integer>} (NOT PORTAL! Comparing equal types and
+ *       levels compares values; vanilla portal tickets are typed as BlockPos,
+ *       comparing Integer with BlockPos throws ClassCastException — match
+ *       server crash on 05.08.2026).</li>
+ *   <li>Shared value per chunk: N projectiles in one chunk = one ticket record.
+ *       Re-adding the same value extends the existing ticket instead of
+ *       creating a new one.</li>
+ *   <li>Ticket level = min(3, simulationDistance): in 1.20.1 entities only tick
+ *       in chunks with distance &lt;= simulationDistance. A higher level would
+ *       leave the chunk loaded but "dead" (incident 05.08.2026).</li>
+ *   <li>Smart check uses {@code isPositionEntityTicking}, NOT {@code isLoaded}:
+ *       between view and simulation distance chunks are loaded but entities do
+ *       not tick.</li>
+ *   <li>World border: no tickets outside the border, otherwise vanilla keeps
+ *       generating chunks forever behind a projectile flying out of the world.</li>
+ *   <li>Release is immediate: when refCount reaches 0 the region ticket is
+ *       removed with {@code removeRegionTicket}, so {@code /sbwcl off} really
+ *       unloads the chunks. The type also has a 100-tick timeout as a safety
+ *       net for tickets that are never refreshed again (a ticket with timeout
+ *       {@code 0} would stay forever).</li>
+ *   <li>{@code maxActiveTickets} limits the number of unique ticket chunks.</li>
+ * </ul>
+ *
+ * <p>All mutating methods are synchronized because the public registration API
+ * can be used from a mod thread while the server thread ticks.</p>
  */
 public final class ChunkTicketManager {
 
-    /** Общее значение тикета — одна запись на чанк при любой плотности огня. */
-    private static final Object SHARED_TICKET_VALUE = 0x5B7C;
+    /** Shared ticket value — one record per chunk at any fire density. */
+    private static final int SHARED_TICKET_VALUE = 0x5B7C;
+
+    /**
+     * Safety net: if a ticket is never refreshed again it disappears by itself.
+     * {@code TicketType.create(name, comparator)} uses timeout 0 = NEVER, which
+     * would force-load every touched chunk until the server restarts. 100 ticks
+     * (5 s) is far longer than the slowest refresh interval (4 ticks).
+     */
+    private static final int TICKET_TIMEOUT_TICKS = 100;
 
     private static final TicketType<Integer> PROJECTILE_TICKET_TYPE =
-            TicketType.create("sbwchunkload:projectile", Integer::compareTo);
+            TicketType.create("sbwchunkload:projectile", Integer::compareTo, TICKET_TIMEOUT_TICKS);
 
     private final TicketCache cache = new TicketCache();
 
-    /** Уровень тикета (задаётся SimulationDistanceWatcher'ом). */
-    private int ticketLevel = 3;
+    /** Ticket level (set by SimulationDistanceWatcher). */
+    private volatile int ticketLevel = 3;
 
-    /** Счётчики для debug. */
+    /** Debug counters (written under the manager lock, read for diagnostics only). */
     private long totalRefreshes = 0;
 
     private long totalSkipsSmart = 0;
@@ -55,17 +70,19 @@ public final class ChunkTicketManager {
     private long totalSkipsBorder = 0;
     private long totalSkipsLimit = 0;
 
-    private static final Map<ServerLevel, ChunkTicketManager> INSTANCES = new HashMap<>();
+    // Managers do not retain their ServerLevel; weak keys allow unloaded dimensions to be collected.
+    // Guarded by the class lock in of(); hot paths cache the manager in ProjectileState.
+    private static final Map<ServerLevel, ChunkTicketManager> INSTANCES = new WeakHashMap<>();
 
     private ChunkTicketManager() {}
 
-    /** Менеджер на уровень (тикеты ставятся в чанк-кэш уровня). */
-    public static ChunkTicketManager of(ServerLevel level) {
-        return INSTANCES.computeIfAbsent(level, l -> new ChunkTicketManager());
+    /** Manager per level (tickets are placed in that level's chunk source). */
+    public static synchronized ChunkTicketManager of(ServerLevel level) {
+        return INSTANCES.computeIfAbsent(level, ignored -> new ChunkTicketManager());
     }
 
-    /** Уровень тикета: min(3, simulationDistance). */
-    public void setTicketLevel(int ticketLevel) {
+    /** Ticket level: min(3, simulationDistance). */
+    public synchronized void setTicketLevel(int ticketLevel) {
         this.ticketLevel = Math.min(3, Math.max(1, ticketLevel));
     }
 
@@ -74,32 +91,50 @@ public final class ChunkTicketManager {
     }
 
     /**
-     * Гарантирует, что чанк держится тикетом. Вызывается для НОВЫХ чанков
-     * коридора. Повторные вызовы из разных снарядов лишь увеличивают
-     * refCount — тикет один.
+     * Ensures the chunk is held by a ticket. Called for NEW chunks of a
+     * corridor. Repeated calls from different projectiles only increase
+     * refCount — there is still one ticket.
      */
-    public void ensureLoaded(ServerLevel level, long chunkKey, int tick) {
-        // Smart-режим: чанк уже тикается — тикет не нужен вообще.
-        if (ChunkLoadingConfig.SMART_CHUNK_LOADING.get()
-                && level.isPositionEntityTicking(new ChunkPos(chunkKey).getWorldPosition())) {
+    public synchronized void ensureLoaded(ServerLevel level, long chunkKey, int tick) {
+        acquire(level, chunkKey, tick);
+    }
+
+    /**
+     * Takes one reference on the chunk and makes sure the ticket is placed.
+     *
+     * @return {@code true} if a reference was taken (the caller must release
+     *         it later), {@code false} if the chunk was skipped (smart / border /
+     *         limit) and nothing must be released for it.
+     */
+    private boolean acquire(ServerLevel level, long chunkKey, int tick) {
+        TicketEntry existing = cache.get(chunkKey);
+        boolean active = existing != null && existing.refCount > 0;
+
+        // Smart mode: the chunk already entity-ticks on its own - no ticket
+        // needed. 2.4.1: never skip a chunk that ticks because of OUR ticket;
+        // the new projectile must share that ticket, otherwise it is removed
+        // as soon as the first projectile leaves.
+        if (!active
+                && ChunkLoadingConfig.SMART_CHUNK_LOADING.get()
+                && level.isPositionEntityTicking(chunkOrigin(chunkKey))) {
             totalSkipsSmart++;
-            return;
+            return false;
         }
-        // World border: за границей тикеты не ставим (бесконечная генерация).
-        if (!isWithinBorder(level, chunkKey)) {
+        // World border: no tickets outside the border (infinite generation).
+        if (!active && !isWithinBorder(level, chunkKey)) {
             totalSkipsBorder++;
-            return;
+            return false;
         }
 
-        TicketEntry entry = cache.getOrCreate(chunkKey, tick);
+        TicketEntry entry = existing != null ? existing : cache.getOrCreate(chunkKey, tick);
 
-        // Активация (новая запись или «воскрешение» спящей): под лимитом
-        // активных тикетов. Спящий тикет ванили, возможно, уже умер —
-        // ставим заново без оглядки на дедуп.
+        // Activation (new entry or waking a sleeping one): respect the active
+        // ticket limit. A sleeping vanilla ticket may already be dead — place
+        // it again without the dedup delay.
         if (entry.refCount == 0) {
             if (cache.activeCount() >= ChunkLoadingConfig.MAX_ACTIVE_TICKETS.get()) {
                 totalSkipsLimit++;
-                return;
+                return false;
             }
             entry.refCount = 1;
             entry.expirationTick = -1;
@@ -109,71 +144,210 @@ public final class ChunkTicketManager {
             entry.refCount++;
         }
 
-        // Дедуп продлений: на один чанк не чаще ticketIntervalTicks.
+        // Refresh dedup: at most once per ticketIntervalTicks per chunk.
         int interval = ChunkLoadingConfig.TICKET_INTERVAL_TICKS.get();
         if (tick - entry.lastRefresh < interval) {
             totalSkipsDedup++;
-            return;
+            return true;
         }
 
         refreshTicket(level, entry, tick);
+        return true;
     }
 
     /**
-     * Продлевает тикет на чанк БЕЗ изменения refCount. Вызывается для чанков,
-     * которые уже покрыты коридором снаряда (retained при пересчёте коридора
-     * и при «ничего не изменилось»). Если записи нет или она «спит» — переходит
-     * в ensureLoaded (восстановление).
+     * Applies a projectile corridor in one lock (2.4.1).
+     *
+     * <p>{@code held} is the sorted set of chunks this projectile currently
+     * holds a reference on; {@code corridor} is the sorted set it wants now.
+     * Held chunks that left the corridor are released, held chunks still in it
+     * are refreshed, new (or previously skipped) chunks are acquired. Only
+     * chunks this projectile actually took a reference on are ever released,
+     * so a smart-skipped chunk can no longer steal another projectile's
+     * reference.</p>
+     *
+     * @return the new sorted held set
      */
-    public void refresh(ServerLevel level, long chunkKey, int tick) {
+    public synchronized long[] applyCorridor(ServerLevel level, long[] held, long[] corridor, int tick) {
+        long[] out = new long[corridor.length];
+        int n = 0;
+        int i = 0;
+        for (long key : corridor) {
+            while (i < held.length && held[i] < key) {
+                release(level, held[i++], tick);
+            }
+            boolean wasHeld = i < held.length && held[i] == key;
+            if (wasHeld) i++;
+            if (wasHeld ? refreshHeld(level, key, tick) : acquire(level, key, tick)) {
+                out[n++] = key;
+            }
+        }
+        while (i < held.length) {
+            release(level, held[i++], tick);
+        }
+        return n == out.length ? out : java.util.Arrays.copyOf(out, n);
+    }
+
+    /** Refreshes a chunk the caller holds a reference on; re-acquires if the record vanished. */
+    private boolean refreshHeld(ServerLevel level, long chunkKey, int tick) {
+        TicketEntry entry = cache.get(chunkKey);
+        if (entry == null || entry.refCount <= 0) {
+            return acquire(level, chunkKey, tick);
+        }
+        int interval = ChunkLoadingConfig.TICKET_INTERVAL_TICKS.get();
+        if (tick - entry.lastRefresh < interval) {
+            totalSkipsDedup++;
+            return true;
+        }
+        if (!isWithinBorder(level, chunkKey)) {
+            totalSkipsBorder++;
+            return true; // still our reference; released when the corridor moves on
+        }
+        refreshTicket(level, entry, tick);
+        return true;
+    }
+
+    /**
+     * Extends the ticket on a chunk WITHOUT changing refCount. Called for
+     * chunks already covered by the projectile corridor (retained on corridor
+     * recalculation and when nothing changed). If there is no record or it is
+     * sleeping, falls back to ensureLoaded (recovery).
+     */
+    public synchronized void refresh(ServerLevel level, long chunkKey, int tick) {
         TicketEntry entry = cache.get(chunkKey);
         if (entry == null || entry.refCount == 0) {
             ensureLoaded(level, chunkKey, tick);
             return;
         }
-        // Коридор смотрит вперёд: чанк может оказаться за границей, даже когда
-        // сам снаряд ещё в пределах — тикет за границу не продлеваем.
-        if (!isWithinBorder(level, chunkKey)) {
-            totalSkipsBorder++;
-            return;
-        }
+        // Dedup first: it is a plain int compare, the border check is not.
         int interval = ChunkLoadingConfig.TICKET_INTERVAL_TICKS.get();
         if (tick - entry.lastRefresh < interval) {
             totalSkipsDedup++;
             return;
         }
+        // The corridor looks ahead: a chunk may be outside the border even
+        // when the projectile itself is still inside.
+        if (!isWithinBorder(level, chunkKey)) {
+            totalSkipsBorder++;
+            return;
+        }
         refreshTicket(level, entry, tick);
     }
 
+    /** Batch {@link #release}: one lock acquisition for the whole corridor. */
+    public synchronized void releaseAll(ServerLevel level, long[] chunkKeys, int tick) {
+        for (long chunkKey : chunkKeys) {
+            release(level, chunkKey, tick);
+        }
+    }
+
     /**
-     * Снаряд покинул чанк (или умер): ссылка снимается. При refCount=0
-     * запись «засыпает» — продление прекращается, тикет умирает сам.
+     * The projectile left the chunk (or died): drop one reference. At
+     * refCount=0 the vanilla ticket is removed immediately, so turning the mod
+     * off really unloads the chunks instead of waiting for a timeout.
      */
-    public void release(long chunkKey, int tick) {
+    public synchronized void release(ServerLevel level, long chunkKey, int tick) {
         TicketEntry entry = cache.get(chunkKey);
         if (entry == null || entry.refCount <= 0) return;
         entry.refCount--;
         if (entry.refCount == 0) {
             entry.expirationTick = tick;
             cache.decrementActive();
+            removeTicket(level, entry);
         }
     }
 
-    /** World border: чанк внутри границы мира? */
+    /**
+     * Removes every ticket owned by this mod and clears the cache. Used by the
+     * master switch: /sbwcl off must not leave chunks force-loaded.
+     */
+    public synchronized void releaseAllTickets(ServerLevel level) {
+        if (cache.isEmpty()) return;
+        for (TicketEntry entry : cache.snapshot()) {
+            removeTicket(level, entry);
+        }
+        cache.clear();
+    }
+
+    /**
+     * Diagnostic load probe used by {@code /sbwcl test}: places a real ticket
+     * on a chunk WITHOUT the smart/dedup/limit shortcuts, so the command can
+     * prove whether the ticket mechanism actually loads a chunk.
+     */
+    public synchronized void probeLoad(ServerLevel level, long chunkKey, int tick) {
+        TicketEntry entry = cache.getOrCreate(chunkKey, tick);
+        if (entry.refCount == 0) {
+            cache.incrementActive();
+        }
+        entry.refCount++;
+        entry.expirationTick = -1;
+        refreshTicket(level, entry, tick);
+    }
+
+    /** Releases the probe reference taken by {@link #probeLoad}. */
+    public synchronized void probeRelease(ServerLevel level, long chunkKey, int tick) {
+        release(level, chunkKey, tick);
+    }
+
+    /** How many chunk tickets are currently placed in this level. */
+    public int activeCount() {
+        return cache.activeCount();
+    }
+
+    /** How many ticketed chunks are entity-ticking right now (live proof). */
+    public synchronized int tickingCount(ServerLevel level) {
+        int ticking = 0;
+        for (TicketEntry entry : cache.snapshot()) {
+            if (entry.refCount <= 0) continue;
+            if (level.isPositionEntityTicking(chunkOrigin(entry.chunkKey))) {
+                ticking++;
+            }
+        }
+        return ticking;
+    }
+
+    /** World border: is the chunk inside the world border? */
     private static boolean isWithinBorder(ServerLevel level, long chunkKey) {
-        return level.getWorldBorder().isWithinBounds(new ChunkPos(chunkKey).getWorldPosition());
+        return level.getWorldBorder()
+                .isWithinBounds((double) (ChunkPos.getX(chunkKey) << 4), (double) (ChunkPos.getZ(chunkKey) << 4));
+    }
+
+    /** Block origin of a chunk key: one BlockPos instead of ChunkPos + BlockPos. */
+    private static BlockPos chunkOrigin(long chunkKey) {
+        return new BlockPos(ChunkPos.getX(chunkKey) << 4, 0, ChunkPos.getZ(chunkKey) << 4);
     }
 
     private void refreshTicket(ServerLevel level, TicketEntry entry, int tick) {
         ServerChunkCache chunkSource = level.getChunkSource();
         ChunkPos pos = new ChunkPos(entry.chunkKey);
-        chunkSource.addRegionTicket(PROJECTILE_TICKET_TYPE, pos, ticketLevel, (Integer) SHARED_TICKET_VALUE);
+        // Simulation distance changed while the ticket was alive: drop the
+        // old-level ticket now instead of leaving it to the 100-tick timeout.
+        if (entry.ticketLevel >= 0 && entry.ticketLevel != ticketLevel) {
+            chunkSource.removeRegionTicket(PROJECTILE_TICKET_TYPE, pos, entry.ticketLevel, SHARED_TICKET_VALUE);
+        }
+        chunkSource.addRegionTicket(PROJECTILE_TICKET_TYPE, pos, ticketLevel, SHARED_TICKET_VALUE);
+        entry.ticketLevel = ticketLevel;
         entry.lastRefresh = tick;
         totalRefreshes++;
     }
 
-    /** Ежедневная чистка спящих записей. */
-    public void cleanup(int tick) {
+    /**
+     * Removes the vanilla ticket created by {@link #refreshTicket}. The exact
+     * level used when the ticket was added must be repeated (Ticket equality
+     * includes the level), otherwise the removal silently does nothing.
+     */
+    private void removeTicket(ServerLevel level, TicketEntry entry) {
+        // ticketLevel < 0: no vanilla ticket is placed for this record (sleeping
+        // entry or already removed) - nothing to remove.
+        if (entry.ticketLevel < 0) return;
+        level.getChunkSource()
+                .removeRegionTicket(
+                        PROJECTILE_TICKET_TYPE, new ChunkPos(entry.chunkKey), entry.ticketLevel, SHARED_TICKET_VALUE);
+        entry.ticketLevel = -1;
+    }
+
+    /** Periodic cleanup of sleeping records. */
+    public synchronized void cleanup(int tick) {
         cache.cleanup(tick, ChunkLoadingConfig.TICKET_TTL_TICKS.get());
     }
 
@@ -181,7 +355,38 @@ public final class ChunkTicketManager {
         return cache;
     }
 
-    // ===== Debug-статистика =====
+    // ===== Tester tools =====
+
+    /** Keys of every chunk currently held by this mod (refCount &gt; 0). */
+    public synchronized long[] heldChunks() {
+        long[] keys = new long[cache.activeCount()];
+        int n = 0;
+        for (TicketEntry entry : cache.snapshot()) {
+            if (entry.refCount > 0 && n < keys.length) keys[n++] = entry.chunkKey;
+        }
+        return n == keys.length ? keys : java.util.Arrays.copyOf(keys, n);
+    }
+
+    /**
+     * {@code {refCount, ticketLevel}} for one chunk, or {@code null} when this
+     * mod has no record for it. ticketLevel -1 = no vanilla ticket placed.
+     */
+    public synchronized int[] chunkInfo(long chunkKey) {
+        TicketEntry entry = cache.get(chunkKey);
+        if (entry == null) return null;
+        return new int[] {entry.refCount, entry.ticketLevel};
+    }
+
+    /** Resets the debug counters below. */
+    public synchronized void resetStats() {
+        totalRefreshes = 0;
+        totalSkipsSmart = 0;
+        totalSkipsDedup = 0;
+        totalSkipsBorder = 0;
+        totalSkipsLimit = 0;
+    }
+
+    // ===== Debug statistics =====
 
     public long totalRefreshes() {
         return totalRefreshes;

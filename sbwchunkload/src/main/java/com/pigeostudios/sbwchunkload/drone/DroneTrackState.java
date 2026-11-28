@@ -4,16 +4,16 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 
 /**
- * Состояние отслеживаемого дрона: уровень (для освобождения тикетов
- * после смерти сущности) и текущий чанк-коридор под тикетами.
- * Чистое состояние — никакой логики тикетов и чанков.
+ * Состояние отслеживаемого дрона: уровень (для освобождения тикетов после
+ * смерти сущности) и отсортированный набор чанков, на которые дрон взял ссылку
+ * в {@code ChunkTicketManager.applyCorridor}. Чистое состояние — без логики.
  */
 public final class DroneTrackState {
 
     private final int entityId;
     private final ServerLevel level;
-    private long[] corridor = new long[0];
-    /** Сколько интервалов подряд дрон стоит на земле без управления. */
+    private long[] held = new long[0];
+    /** Сколько обновлений подряд дрон стоит на земле без управления. */
     private int groundTicks = 0;
 
     public DroneTrackState(Entity entity, ServerLevel level) {
@@ -30,13 +30,13 @@ public final class DroneTrackState {
         return level;
     }
 
-    /** Текущий коридор: чанки (toLong), покрытые тикетами от имени дрона. */
-    public long[] corridor() {
-        return corridor;
+    /** Чанки (ChunkPos.toLong, по возрастанию), на которых дрон держит ссылку. */
+    public long[] held() {
+        return held;
     }
 
-    public void setCorridor(long[] corridor) {
-        this.corridor = corridor;
+    public void setHeld(long[] held) {
+        this.held = held;
     }
 
     public int groundTicks() {

@@ -1,65 +1,67 @@
 package com.pigeostudios.sbwchunkload.corridor;
 
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
-
 /**
  * Логика коридора снаряда: старый список чанков -> новый список чанков.
  * Считает, что ушло, что добавилось и что осталось. Чистая математика над
  * long[]-ключами ChunkPos — приложение тикетов делает ChunkTicketManager
  * через Tracker.
+ *
+ * <p>2.4.1: оба коридора приходят из {@link ChunkRasterizer} уже
+ * отсортированными и без дублей, поэтому diff — один линейный проход
+ * слиянием без HashSet и без боксинга {@code Long}.</p>
  */
 public final class ChunkCorridor {
 
+    private static final long[] EMPTY = new long[0];
+
     private ChunkCorridor() {}
 
-    /** Сравнивает старый и новый коридоры. */
+    /**
+     * Сравнивает старый и новый коридоры. Оба массива должны быть
+     * отсортированы по возрастанию и не содержать дублей.
+     */
     public static ChunkCorridorDiff diff(long[] oldCorridor, long[] newCorridor) {
-        Set<Long> oldSet = toSet(oldCorridor);
-        Set<Long> newSet = toSet(newCorridor);
-
-        long[] added = subtract(newSet, oldSet);
-        long[] removed = subtract(oldSet, newSet);
-        long[] retained = intersect(oldSet, newSet);
-
-        return new ChunkCorridorDiff(added, retained, removed);
-    }
-
-    private static Set<Long> toSet(long[] corridor) {
-        Set<Long> set = new HashSet<>();
-        for (long key : corridor) {
-            set.add(key);
+        if (oldCorridor.length == 0) {
+            return new ChunkCorridorDiff(newCorridor, EMPTY, EMPTY);
         }
-        return set;
-    }
+        if (newCorridor.length == 0) {
+            return new ChunkCorridorDiff(EMPTY, EMPTY, oldCorridor);
+        }
 
-    private static long[] subtract(Set<Long> from, Set<Long> what) {
-        List<Long> result = new ArrayList<>();
-        for (Long key : from) {
-            if (!what.contains(key)) {
-                result.add(key);
+        long[] added = new long[newCorridor.length];
+        long[] retained = new long[Math.min(oldCorridor.length, newCorridor.length)];
+        long[] removed = new long[oldCorridor.length];
+        int a = 0, r = 0, d = 0;
+
+        int i = 0, j = 0;
+        while (i < oldCorridor.length && j < newCorridor.length) {
+            long o = oldCorridor[i];
+            long n = newCorridor[j];
+            if (o == n) {
+                retained[r++] = o;
+                i++;
+                j++;
+            } else if (o < n) {
+                removed[d++] = o;
+                i++;
+            } else {
+                added[a++] = n;
+                j++;
             }
         }
-        return toArray(result);
+        while (i < oldCorridor.length) removed[d++] = oldCorridor[i++];
+        while (j < newCorridor.length) added[a++] = newCorridor[j++];
+
+        return new ChunkCorridorDiff(trim(added, a), trim(retained, r), trim(removed, d));
     }
 
-    private static long[] intersect(Set<Long> a, Set<Long> b) {
-        List<Long> result = new ArrayList<>();
-        for (Long key : a) {
-            if (b.contains(key)) {
-                result.add(key);
-            }
-        }
-        return toArray(result);
+    /** Binary search in a sorted corridor. */
+    public static boolean contains(long[] corridor, long chunkKey) {
+        return java.util.Arrays.binarySearch(corridor, chunkKey) >= 0;
     }
 
-    private static long[] toArray(List<Long> list) {
-        long[] result = new long[list.size()];
-        for (int i = 0; i < list.size(); i++) {
-            result[i] = list.get(i);
-        }
-        return result;
+    private static long[] trim(long[] array, int length) {
+        if (length == 0) return EMPTY;
+        return length == array.length ? array : java.util.Arrays.copyOf(array, length);
     }
 }

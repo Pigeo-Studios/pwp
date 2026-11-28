@@ -45,4 +45,10 @@ public final class TimingWheel {
         }
         return total;
     }
+
+    public void clear() {
+        for (UpdateBucket bucket : buckets) {
+            bucket.clear();
+        }
+    }
 }

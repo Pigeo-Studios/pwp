@@ -1,114 +1,53 @@
 package com.pigeostudios.sbwchunkload.classifier;
 
-import com.pigeostudios.sbwchunkload.config.ChunkLoadingConfig;
-
 /**
- * Профиль поведения снаряда. Вся логика «как часто обновлять и как далеко
- * смотреть вперёд» лежит здесь — Tracker/Corridor/TicketManager ничего об
- * этом не знают.
+ * Профиль поведения снаряда: как часто обновлять и как далеко смотреть
+ * вперёд. Значения — часть внутренней логики, а не пользовательские
+ * настройки: они подобраны под скорости снарядов SBW/TaCZ/PointBlank.
  *
- * Значения интервалов и упреждений читаются из конфига в рантайме
- * (ForgeConfigSpec перезагружается без перекомпиляции — серверная команда
- * /reload или правка toml + перезапуск).
+ * <p>В конфиге остались только понятные вещи (упреждение, ширина коридора,
+ * лимиты). Двенадцать отдельных ключей (bullet, rocket, heavy, ballistic)
+ * удалены как лишний шум.</p>
  */
 public enum ProjectileProfile {
 
-    /** Быстрые линейные: SBW-пули (ProjectileEntity), тазеры — ~24 блока/тик. */
-    FAST_LINEAR {
-        @Override
-        public int refreshInterval() {
-            return ChunkLoadingConfig.BULLET_INTERVAL.get();
-        }
+    /** Быстрые линейные: SBW-пули, тазеры, TaCZ-пули — ~24 блока/тик. */
+    FAST_LINEAR(1, 24, 128),
 
-        @Override
-        public int minimumLookahead() {
-            return ChunkLoadingConfig.BULLET_MIN_LOOKAHEAD.get();
-        }
-
-        @Override
-        public int maximumLookahead() {
-            return ChunkLoadingConfig.BULLET_MAX_LOOKAHEAD.get();
-        }
-    },
-
-    /** Медленные линейные: pointblank/FCL-ракеты, ПТУРы, НУРС. */
-    SLOW_LINEAR {
-        @Override
-        public int refreshInterval() {
-            return ChunkLoadingConfig.ROCKET_INTERVAL.get();
-        }
-
-        @Override
-        public int minimumLookahead() {
-            return ChunkLoadingConfig.ROCKET_MIN_LOOKAHEAD.get();
-        }
-
-        @Override
-        public int maximumLookahead() {
-            return ChunkLoadingConfig.ROCKET_MAX_LOOKAHEAD.get();
-        }
-    },
+    /** Медленные линейные: ракеты, ПТУРы, НУРС. */
+    SLOW_LINEAR(4, 16, 96),
 
     /** Тяжёлые снаряды автопушек/пушек: быстрые, но крупные. */
-    HEAVY {
-        @Override
-        public int refreshInterval() {
-            return ChunkLoadingConfig.HEAVY_INTERVAL.get();
-        }
-
-        @Override
-        public int minimumLookahead() {
-            return ChunkLoadingConfig.HEAVY_MIN_LOOKAHEAD.get();
-        }
-
-        @Override
-        public int maximumLookahead() {
-            return ChunkLoadingConfig.HEAVY_MAX_LOOKAHEAD.get();
-        }
-    },
+    HEAVY(2, 24, 128),
 
     /** Бомбы/падающее вооружение: медленные, часто с гравитацией. */
-    BALLISTIC {
-        @Override
-        public int refreshInterval() {
-            return ChunkLoadingConfig.BALLISTIC_INTERVAL.get();
-        }
+    BALLISTIC(3, 16, 64),
 
-        @Override
-        public int minimumLookahead() {
-            return ChunkLoadingConfig.BALLISTIC_MIN_LOOKAHEAD.get();
-        }
+    /** Не летит (клейморы, мины и пр.): не трекается. */
+    STATIC(Integer.MAX_VALUE, 0, 0);
 
-        @Override
-        public int maximumLookahead() {
-            return ChunkLoadingConfig.BALLISTIC_MAX_LOOKAHEAD.get();
-        }
-    },
+    private final int refreshInterval;
+    private final int minimumLookahead;
+    private final int maximumLookahead;
 
-    /** Не летит (клейморы, мины и пр.): не трекается, только классифицируется. */
-    STATIC {
-        @Override
-        public int refreshInterval() {
-            return Integer.MAX_VALUE;
-        }
-
-        @Override
-        public int minimumLookahead() {
-            return 0;
-        }
-
-        @Override
-        public int maximumLookahead() {
-            return 0;
-        }
-    };
+    ProjectileProfile(int refreshInterval, int minimumLookahead, int maximumLookahead) {
+        this.refreshInterval = refreshInterval;
+        this.minimumLookahead = minimumLookahead;
+        this.maximumLookahead = maximumLookahead;
+    }
 
     /** Через сколько тиков обновлять снаряд этого профиля. */
-    public abstract int refreshInterval();
+    public int refreshInterval() {
+        return refreshInterval;
+    }
 
     /** Минимальное упреждение в блоках. */
-    public abstract int minimumLookahead();
+    public int minimumLookahead() {
+        return minimumLookahead;
+    }
 
     /** Максимальное упреждение в блоках. */
-    public abstract int maximumLookahead();
+    public int maximumLookahead() {
+        return maximumLookahead;
+    }
 }

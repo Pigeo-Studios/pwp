@@ -4,20 +4,28 @@ import com.pigeostudios.sbwchunkload.classifier.ProjectileClassifier;
 import com.pigeostudios.sbwchunkload.classifier.ProjectileProfile;
 import com.pigeostudios.sbwchunkload.config.ChunkLoadingConfig;
 import com.pigeostudios.sbwchunkload.corridor.ChunkCorridor;
-import com.pigeostudios.sbwchunkload.corridor.ChunkCorridorDiff;
 import com.pigeostudios.sbwchunkload.corridor.ChunkRasterizer;
 import com.pigeostudios.sbwchunkload.scheduler.TimingWheel;
 import com.pigeostudios.sbwchunkload.state.ProjectileState;
 import com.pigeostudios.sbwchunkload.ticket.ChunkTicketManager;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
-import net.minecraft.core.BlockPos;
+import java.util.concurrent.atomic.AtomicLong;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.EntityJoinLevelEvent;
+import net.minecraftforge.event.entity.EntityLeaveLevelEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 /**
  * Публичный API трекинга снарядов. Единственные обязанности:
@@ -28,32 +36,49 @@ import net.minecraftforge.fml.common.Mod;
  * без миксинов — register(entity) с автоклассификацией или
  * register(entity, profile) с явным профилем.
  *
- * Поток: регистрация приходит из миксина ServerLevel.addFreshEntity (server
- * thread); API публичный — внутренние мапы конкурентные.
+ * Поток: регистрация приходит из Forge EntityJoinLevelEvent (server thread);
+ * API публичный — внутренние мапы конкурентные.
  */
 @Mod.EventBusSubscriber(modid = "sbwchunkload", bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class ProjectileTracker {
 
-    /** entityId -> состояние (WeakReference внутри — память не держим). */
-    private static final ConcurrentMap<Integer, ProjectileState> TRACKED = new ConcurrentHashMap<>();
+    private static final Logger LOGGER = LogManager.getLogger("sbwchunkload");
+
+    /** UUID -> state. Numeric entity IDs are only unique inside one level. */
+    private static final ConcurrentMap<UUID, ProjectileState> TRACKED = new ConcurrentHashMap<>();
 
     /** Расписание обновлений: 1 бакет в тик, снаряды сами говорят «через N тиков». */
     private static final TimingWheel WHEEL = new TimingWheel();
 
     private static int cleanupCounter = 0;
-    private static long updatesProcessed = 0;
-    private static long updatesSkipped = 0;
-    private static long removals = 0;
-    private static long limitSkips = 0;
-    private static long droppedBorder = 0;
-    private static long droppedDistance = 0;
-    private static long droppedAge = 0;
-    private static long droppedStationary = 0;
+
+    /**
+     * True once everything was released after the master switch went off.
+     * 2.4.0 called releaseAll() on EVERY tick while disabled (a snapshot of
+     * every ticket cache per dimension, 20 times a second); now it runs once.
+     */
+    private static boolean releasedWhileDisabled = false;
+
+    private static final AtomicLong UPDATES_PROCESSED = new AtomicLong();
+    private static final AtomicLong UPDATES_SKIPPED = new AtomicLong();
+    private static final AtomicLong REMOVALS = new AtomicLong();
+    private static final AtomicLong LIMIT_SKIPS = new AtomicLong();
+    private static final AtomicLong DROPPED_BORDER = new AtomicLong();
+    private static final AtomicLong DROPPED_DISTANCE = new AtomicLong();
+    private static final AtomicLong DROPPED_AGE = new AtomicLong();
+    private static final AtomicLong DROPPED_STATIONARY = new AtomicLong();
+    private static final AtomicLong REGISTRATIONS = new AtomicLong();
+
+    /** Last tracked projectile, shown by /sbwcl status ("did it ever see one?"). */
+    private static volatile String lastProjectileName;
+
+    private static volatile int lastProjectileTick = Integer.MIN_VALUE / 2;
 
     /** Причины снятия снаряда с трекинга (для debug). */
     private enum DropCause {
         NONE,
         REMOVED,
+        DISABLED,
         BORDER,
         DISTANCE,
         AGE,
@@ -66,7 +91,12 @@ public final class ProjectileTracker {
 
     /** Регистрирует снаряд с автоматической классификацией профиля. */
     public static void register(Entity entity) {
-        register(entity, ProjectileClassifier.classify(entity));
+        if (entity == null) return;
+        ProjectileClassifier.Kind kind = ProjectileClassifier.kindOf(entity);
+        // Vanilla arrows, snowballs and other unrelated projectiles are not tracked.
+        if (kind == ProjectileClassifier.Kind.UNSUPPORTED) return;
+        if (!ProjectileClassifier.isEnabled(kind)) return;
+        register(entity, ProjectileClassifier.profile(entity, kind));
     }
 
     /**
@@ -78,16 +108,20 @@ public final class ProjectileTracker {
         if (entity == null || profile == null) return;
         if (!(entity.level() instanceof ServerLevel serverLevel)) return;
         if (profile == ProjectileProfile.STATIC) return;
+        if (TRACKED.containsKey(entity.getUUID())) return;
 
         // Защита от спама: лимит одновременно трекаемых снарядов.
         if (TRACKED.size() >= ChunkLoadingConfig.MAX_TRACKED_PROJECTILES.get()) {
-            limitSkips++;
+            LIMIT_SKIPS.incrementAndGet();
             return;
         }
 
         int tick = serverLevel.getServer().getTickCount();
         ProjectileState state = new ProjectileState(entity, serverLevel, profile, tick);
-        TRACKED.put(entity.getId(), state);
+        if (TRACKED.putIfAbsent(entity.getUUID(), state) != null) return;
+        REGISTRATIONS.incrementAndGet();
+        lastProjectileName = simpleName(entity);
+        lastProjectileTick = tick;
         // Немедленный первый коридор: пуля может умереть раньше первого
         // расписания, а ракете прогревать путь вперёд выгодно уже со спавна.
         update(state, serverLevel, tick, true);
@@ -97,39 +131,93 @@ public final class ProjectileTracker {
     /** Снимает снаряд с трекинга (вызывается и при смерти сущности). */
     public static void unregister(Entity entity) {
         if (entity == null) return;
-        ProjectileState state = TRACKED.remove(entity.getId());
+        ProjectileState state = TRACKED.remove(entity.getUUID());
         if (state != null) {
             releaseCorridor(state, state.level().getServer().getTickCount());
-            removals++;
+            REMOVALS.incrementAndGet();
         }
     }
 
     // ===== Цикл =====
 
+    /**
+     * Единственная точка входа для снарядов, добавленных в мир. Forge
+     * вызывает это событие на сервере для любого addFreshEntity, включая
+     * SBW, TaCZ, PointBlank и их аддоны. Клиентская сторона игнорируется.
+     */
+    @SubscribeEvent
+    public static void onEntityJoinLevel(EntityJoinLevelEvent event) {
+        Level level = event.getLevel();
+        if (!(level instanceof ServerLevel)) return;
+        Entity entity = event.getEntity();
+        if (entity.level() != level) return;
+        if (!ProjectileClassifier.isPotentialProjectile(entity)) return;
+        register(entity);
+    }
+
+    /**
+     * Releases the corridor as soon as an entity leaves the level (death,
+     * dimension change, chunk unload) instead of waiting for the next update.
+     */
+    @SubscribeEvent
+    public static void onEntityLeaveLevel(EntityLeaveLevelEvent event) {
+        if (!(event.getLevel() instanceof ServerLevel)) return;
+        unregister(event.getEntity());
+    }
+
     @SubscribeEvent
     public static void onServerTick(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
 
+        int tick = event.getServer().getTickCount();
+        if (++cleanupCounter >= 100) {
+            cleanupCounter = 0;
+            for (ServerLevel level : event.getServer().getAllLevels()) {
+                ChunkTicketManager.of(level).cleanup(tick);
+            }
+        }
+
+        if (tick % 200 == 0 && ChunkLoadingConfig.DEBUG.get()) {
+            LOGGER.info(
+                    "[sbwchunkload] tracked={} scheduled={} processed={} skipped={} removals={} "
+                            + "limitSkips={} dropped(border/distance/age/stationary)={}/{}/{}/{}",
+                    TRACKED.size(),
+                    WHEEL.scheduledCount(),
+                    UPDATES_PROCESSED.get(),
+                    UPDATES_SKIPPED.get(),
+                    REMOVALS.get(),
+                    LIMIT_SKIPS.get(),
+                    DROPPED_BORDER.get(),
+                    DROPPED_DISTANCE.get(),
+                    DROPPED_AGE.get(),
+                    DROPPED_STATIONARY.get());
+        }
+
         if (!ChunkLoadingConfig.ENABLED.get()) {
-            if (!TRACKED.isEmpty()) {
-                TRACKED.clear();
+            if (!releasedWhileDisabled) {
+                releaseAll(event.getServer());
+                releasedWhileDisabled = true;
             }
             return;
         }
+        releasedWhileDisabled = false;
         if (TRACKED.isEmpty()) return;
-
-        int tick = event.getServer().getTickCount();
 
         // Обрабатываем ровно один бакет: только те снаряды, которым пора.
         var bucket = WHEEL.bucketFor(tick);
         ProjectileState state;
         while ((state = bucket.poll()) != null) {
             // Состояние уже снято (перерегистрация/мусорный дубль) — пропуск.
-            if (TRACKED.get(state.entityId()) != state) continue;
+            if (TRACKED.get(state.entityUuid()) != state) continue;
 
             Entity entity = state.entityRef().get();
             if (entity == null || entity.isRemoved() || entity.level().isClientSide) {
                 drop(state, tick, DropCause.REMOVED);
+                continue;
+            }
+            // Per-integration toggles also stop already-running projectiles.
+            if (!ProjectileClassifier.isEnabled(entity)) {
+                drop(state, tick, DropCause.DISABLED);
                 continue;
             }
             if (entity.level() instanceof ServerLevel serverLevel) {
@@ -142,14 +230,20 @@ public final class ProjectileTracker {
             }
             scheduleNext(state, state.profile(), tick);
         }
+    }
 
-        // Чистка кэша тикетов (спящие записи по TTL).
-        if (++cleanupCounter >= 100) {
-            cleanupCounter = 0;
-            for (ServerLevel level : event.getServer().getAllLevels()) {
-                ChunkTicketManager.of(level).cleanup(tick);
-            }
+    /**
+     * Emergency release used by the command layer when the master switch is
+     * turned off: drops tracking AND removes every vanilla ticket this mod
+     * placed in every loaded dimension, so chunks really unload even if a
+     * tracking entry was lost. Server thread only.
+     */
+    public static void releaseAll(MinecraftServer server) {
+        for (ServerLevel level : server.getAllLevels()) {
+            ChunkTicketManager.of(level).releaseAllTickets(level);
         }
+        TRACKED.clear();
+        WHEEL.clear();
     }
 
     // ===== Внутренняя логика =====
@@ -163,14 +257,14 @@ public final class ProjectileTracker {
 
         // World border: снаряд за границей мира — трек не нужен (чанки за
         // границей всё равно не грузятся, снаряд там замирает как раньше).
-        if (!level.getWorldBorder().isWithinBounds(BlockPos.containing(pos))) {
+        if (!level.getWorldBorder().isWithinBounds(pos.x, pos.z)) {
             return DropCause.BORDER;
         }
 
         // Лимит дальности от точки спавна (по XZ).
         double dx = pos.x - state.spawnPos().x;
         double dz = pos.z - state.spawnPos().z;
-        double maxDist = ChunkLoadingConfig.MAX_TRACK_DISTANCE_BLOCKS.get();
+        double maxDist = ChunkLoadingConfig.MAX_TRACK_DISTANCE_BLOCKS.get(); // int -> double
         if (dx * dx + dz * dz > maxDist * maxDist) {
             return DropCause.DISTANCE;
         }
@@ -180,8 +274,8 @@ public final class ProjectileTracker {
             return DropCause.AGE;
         }
 
-        // Стационарный детект: лежащие гранаты (M18 дымит 30+ сек), зависшие
-        // ракеты и дроны держали бы тикет на один чанк вечно.
+        // Stationary detection prevents landed grenades and stuck rockets
+        // from keeping a chunk ticket alive indefinitely.
         if (entity.getDeltaMovement().lengthSqr() < 0.0001) {
             int stationary = state.stationaryTicks() + 1;
             state.setStationaryTicks(stationary);
@@ -197,13 +291,13 @@ public final class ProjectileTracker {
     /** Снимает снаряд: тикеты коридора отпускаются, state удаляется. */
     private static void drop(ProjectileState state, int tick, DropCause cause) {
         releaseCorridor(state, tick);
-        TRACKED.remove(state.entityId());
-        removals++;
+        TRACKED.remove(state.entityUuid(), state);
+        REMOVALS.incrementAndGet();
         switch (cause) {
-            case BORDER -> droppedBorder++;
-            case DISTANCE -> droppedDistance++;
-            case AGE -> droppedAge++;
-            case STATIONARY -> droppedStationary++;
+            case BORDER -> DROPPED_BORDER.incrementAndGet();
+            case DISTANCE -> DROPPED_DISTANCE.incrementAndGet();
+            case AGE -> DROPPED_AGE.incrementAndGet();
+            case STATIONARY -> DROPPED_STATIONARY.incrementAndGet();
             default -> {}
         }
     }
@@ -217,43 +311,30 @@ public final class ProjectileTracker {
         Vec3 position = entity.position();
         double speed = velocity.length();
 
-        ChunkTicketManager ticketManager = ChunkTicketManager.of(level);
+        ChunkTicketManager ticketManager = state.ticketManager();
 
         // Smart-update: пересчёт коридора только если что-то реально
         // изменилось. Иначе — простое продление существующих тикетов.
         boolean needsRecalc = force
                 || currentChunk != state.lastChunk()
-                || !contains(state.corridor(), currentChunk) // снаряд вылетел из коридора
+                || !ChunkCorridor.contains(state.corridor(), currentChunk) // снаряд вылетел из коридора
                 || speedChanged(speed, state.lastVelocity().length())
                 || directionChanged(state.lastVelocity(), velocity);
 
         if (!needsRecalc) {
             // Ничего не изменилось: продлить тикеты текущего коридора
             // (дедуп продлений внутри TicketManager, refCount не трогаем).
-            for (long chunkKey : state.corridor()) {
-                ticketManager.refresh(level, chunkKey, tick);
-            }
-            updatesSkipped++;
-            state.updateSnapshot(entity);
+            state.setHeld(ticketManager.applyCorridor(level, state.held(), state.corridor(), tick));
+            UPDATES_SKIPPED.incrementAndGet();
+            state.updateSnapshot(currentChunk, velocity);
             return;
         }
-        updatesProcessed++;
+        UPDATES_PROCESSED.incrementAndGet();
 
         long[] newCorridor = buildCorridor(state, position, velocity, speed, tick);
-        ChunkCorridorDiff diff = ChunkCorridor.diff(state.corridor(), newCorridor);
-
-        for (long chunkKey : diff.removed()) {
-            ticketManager.release(chunkKey, tick);
-        }
-        for (long chunkKey : diff.retained()) {
-            ticketManager.refresh(level, chunkKey, tick);
-        }
-        for (long chunkKey : diff.added()) {
-            ticketManager.ensureLoaded(level, chunkKey, tick);
-        }
-
+        state.setHeld(ticketManager.applyCorridor(level, state.held(), newCorridor, tick));
         state.setCorridor(newCorridor);
-        state.updateSnapshot(entity);
+        state.updateSnapshot(currentChunk, velocity);
     }
 
     /** Коридор от текущей позиции до упреждённой точки. */
@@ -264,7 +345,7 @@ public final class ProjectileTracker {
             target = position;
         } else {
             int lookahead = lookahead(state.profile(), speed);
-            target = position.add(velocity.normalize().scale(lookahead));
+            target = position.add(velocity.scale(lookahead / speed)); // == normalize().scale(), one Vec3 less
         }
         return ChunkRasterizer.buildCorridor(position, target, ChunkLoadingConfig.CORRIDOR_WIDTH.get());
     }
@@ -289,25 +370,22 @@ public final class ProjectileTracker {
     }
 
     private static boolean directionChanged(Vec3 oldVelocity, Vec3 newVelocity) {
-        if (oldVelocity.lengthSqr() < 0.0001 || newVelocity.lengthSqr() < 0.0001) {
-            return oldVelocity.lengthSqr() != newVelocity.lengthSqr();
+        double oldSqr = oldVelocity.lengthSqr();
+        double newSqr = newVelocity.lengthSqr();
+        if (oldSqr < 0.0001 || newSqr < 0.0001) {
+            return oldSqr != newSqr;
         }
-        double cos = oldVelocity.normalize().dot(newVelocity.normalize());
+        // cos = a.b / (|a||b|) without allocating two normalized vectors.
+        double cos = oldVelocity.dot(newVelocity) / Math.sqrt(oldSqr * newSqr);
         // Угол > 20 градусов (cos < cos(20°) ~ 0.94)
         return cos < 0.94;
     }
 
-    private static boolean contains(long[] corridor, long chunkKey) {
-        for (long key : corridor) {
-            if (key == chunkKey) return true;
-        }
-        return false;
-    }
-
     private static void releaseCorridor(ProjectileState state, int tick) {
-        for (long chunkKey : state.corridor()) {
-            ChunkTicketManager.of(state.level()).release(chunkKey, tick);
-        }
+        long[] held = state.held();
+        if (held.length == 0) return;
+        state.setHeld(new long[0]);
+        state.ticketManager().releaseAll(state.level(), held, tick);
     }
 
     private static void scheduleNext(ProjectileState state, ProjectileProfile profile, int tick) {
@@ -315,6 +393,24 @@ public final class ProjectileTracker {
     }
 
     // ===== Статистика для debug =====
+
+    /** Copy of the currently tracked projectile states (tester tools, server thread). */
+    public static List<ProjectileState> trackedSnapshot() {
+        return new ArrayList<>(TRACKED.values());
+    }
+
+    /** Resets every counter shown by /sbwcl stats (tracking itself is untouched). */
+    public static void resetStats() {
+        UPDATES_PROCESSED.set(0);
+        UPDATES_SKIPPED.set(0);
+        REMOVALS.set(0);
+        LIMIT_SKIPS.set(0);
+        DROPPED_BORDER.set(0);
+        DROPPED_DISTANCE.set(0);
+        DROPPED_AGE.set(0);
+        DROPPED_STATIONARY.set(0);
+        REGISTRATIONS.set(0);
+    }
 
     public static int trackedCount() {
         return TRACKED.size();
@@ -325,34 +421,57 @@ public final class ProjectileTracker {
     }
 
     public static long updatesProcessed() {
-        return updatesProcessed;
+        return UPDATES_PROCESSED.get();
     }
 
     public static long updatesSkipped() {
-        return updatesSkipped;
+        return UPDATES_SKIPPED.get();
     }
 
     public static long removals() {
-        return removals;
+        return REMOVALS.get();
     }
 
     public static long limitSkips() {
-        return limitSkips;
+        return LIMIT_SKIPS.get();
     }
 
     public static long droppedBorder() {
-        return droppedBorder;
+        return DROPPED_BORDER.get();
     }
 
     public static long droppedDistance() {
-        return droppedDistance;
+        return DROPPED_DISTANCE.get();
     }
 
     public static long droppedAge() {
-        return droppedAge;
+        return DROPPED_AGE.get();
     }
 
     public static long droppedStationary() {
-        return droppedStationary;
+        return DROPPED_STATIONARY.get();
+    }
+
+    /** Total number of projectiles accepted for tracking since server start. */
+    public static long totalRegistered() {
+        return REGISTRATIONS.get();
+    }
+
+    /** Simple class name of the last tracked projectile, or {@code null}. */
+    public static String lastProjectileName() {
+        return lastProjectileName;
+    }
+
+    /** Server tick of the last tracked projectile (may be far in the past). */
+    public static int lastProjectileTick() {
+        return lastProjectileTick;
+    }
+
+    private static String simpleName(Entity entity) {
+        String name = entity.getClass().getSimpleName();
+        if (name == null || name.isEmpty()) {
+            name = entity.getType().toString();
+        }
+        return name;
     }
 }

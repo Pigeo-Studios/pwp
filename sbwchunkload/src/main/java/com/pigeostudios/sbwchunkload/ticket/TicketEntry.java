@@ -17,6 +17,13 @@ public final class TicketEntry {
     /** Последний тик, когда реально вызывался addRegionTicket (дедуп продлений). */
     int lastRefresh;
 
+    /**
+     * Ticket level used when the ticket was placed. Stored per entry because
+     * simulation distance (and therefore the level) can change while a ticket
+     * is alive; removal must use the same level that was added.
+     */
+    int ticketLevel = -1;
+
     /** Тик, когда refCount упал до 0 (-1 = активен, чанк ещё держится). */
     int expirationTick = -1;
 

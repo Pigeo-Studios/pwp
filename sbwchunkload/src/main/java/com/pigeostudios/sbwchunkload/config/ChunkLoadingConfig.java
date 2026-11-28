@@ -1,20 +1,20 @@
 package com.pigeostudios.sbwchunkload.config;
 
+import java.util.List;
 import net.minecraftforge.common.ForgeConfigSpec;
 
 /**
  * Серверный конфиг (world/serverconfig/sbwchunkload-server.toml).
  *
- * Ключи, существовавшие до рефакторинга 2.0.0, сохранены БЕЗ изменений
- * (enabled, trackPointblankProjectiles, trackSbwProjectiles,
- * smartChunkLoading, adaptiveLookahead, ticketIntervalTicks, lookaheadBlocks) —
- * чтобы прод-серверы не сбросили настройки при обновлении. Новые ключи:
- * профильные интервалы/упреждения, ticketTTL, predictionMultiplier,
- * corridorWidth, debug.
+ * <p>Для обычного игрока здесь есть только три вещи, которые реально нужно
+ * трогать: включение, режим нагрузки (команда /sbwcl mode) и отладка.
+ * Остальные ключи — защиты и тонкая настройка; их можно не открывать.</p>
  *
- * scanIntervalTicks и projectileLookaheadBlocks удалены: интервалы обновления
- * и упреждения теперь определяются профилем снаряда (см. ProjectileProfile),
- * а не глобальным сканом.
+ * <p>Интервалы обновления и упреждения по профилям снарядов (пули, ракеты,
+ * тяжёлые снаряды, бомбы) больше не вынесены в конфиг: это внутренняя
+ * реализация {@link com.pigeostudios.sbwchunkload.classifier.ProjectileProfile}.
+ * Двенадцать ключей (bullet, rocket, heavy, ballistic) удалены как лишний
+ * шум, поведение по умолчанию не изменилось.</p>
  */
 public class ChunkLoadingConfig {
 
@@ -31,6 +31,36 @@ public class ChunkLoadingConfig {
                     "Track PointBlank (FCL) projectile entities: RPG-7V2, RPG-26, M72, AT4,",
                     "SMAW, Carl Gustaf rockets etc. (anything implementing ProjectileLike)")
             .define("trackPointblankProjectiles", true);
+
+    /** Трекинг TaCZ bullets (optional integration, no hard dependency). */
+    public static final ForgeConfigSpec.BooleanValue TRACK_TACZ = BUILDER.comment(
+                    "Track TaCZ 1.20.1 kinetic bullets (EntityKineticBullet and subclasses).",
+                    "TaCZ is optional: if the mod is absent this setting does nothing.")
+            .define("trackTaczProjectiles", true);
+
+    /** Трекинг дополнительных снарядов аддонов. */
+    public static final ForgeConfigSpec.BooleanValue TRACK_EXTRA_PROJECTILES = BUILDER.comment(
+                    "Track projectiles listed in extraProjectileClasses or matching",
+                    "extraProjectilePackagePrefixes. Disable this if you only want built-in integrations.")
+            .define("trackExtraProjectiles", true);
+
+    /** Явный список классов снарядов аддонов. */
+    public static final ForgeConfigSpec.ConfigValue<List<? extends String>> EXTRA_PROJECTILE_CLASSES = BUILDER.comment(
+                    "Fully qualified class names of additional projectile entities (addons).",
+                    "Example: [\"com.example.gunmod.entity.MyBullet\"]",
+                    "Subclasses of the listed classes are tracked too.")
+            .defineListAllowEmpty("extraProjectileClasses", List.of(), o -> o instanceof String);
+
+    /** Префиксы пакетов снарядов аддонов. */
+    public static final ForgeConfigSpec.ConfigValue<List<? extends String>> EXTRA_PROJECTILE_PREFIXES = BUILDER.comment(
+                    "Package prefixes used as a fallback for addon projectiles.",
+                    "Only entities that extend net.minecraft.world.entity.projectile.Projectile",
+                    "are classified through a prefix. Default covers PointBlank/FCL and TaCZ forks.",
+                    "Example: [\"com.example.gunmod.entity.\"]")
+            .defineListAllowEmpty(
+                    "extraProjectilePackagePrefixes",
+                    List.of("com.vicmatskiv.pointblank.", "com.tacz.guns.entity."),
+                    o -> o instanceof String);
 
     /** Трекинг SBW-снарядов. */
     public static final ForgeConfigSpec.BooleanValue TRACK_SBW = BUILDER.comment(
@@ -64,11 +94,11 @@ public class ChunkLoadingConfig {
                     "With adaptiveLookahead=true this is the minimum for SLOW_LINEAR/BALLISTIC.")
             .defineInRange("lookaheadBlocks", 16, 4, 128);
 
-    /** ТТЛ тикет-записи в кэше (тикеты ванили умирают сами ~5 сек без продления). */
+    /** ТТЛ записи в кэше. Сам тикет снимается сразу, запись живёт для дедупликации. */
     public static final ForgeConfigSpec.IntValue TICKET_TTL_TICKS = BUILDER.comment(
                     "How long a TicketEntry with refCount=0 stays in the cache before being dropped.",
-                    "Vanilla region tickets expire by themselves ~5s after the last refresh,",
-                    "so a dropped entry means the chunk gets unloaded soon anyway.")
+                    "The vanilla region ticket itself is removed immediately when refCount reaches 0;",
+                    "the cache record is kept only to deduplicate future tickets for the same chunk.")
             .defineInRange("ticketTTLTicks", 200, 40, 1200);
 
     /** Множитель упреждения: скорость x интервал x predictionMultiplier. */
@@ -99,7 +129,7 @@ public class ChunkLoadingConfig {
     /** Максимальное время трека (тики). */
     public static final ForgeConfigSpec.IntValue MAX_TRACK_AGE_TICKS = BUILDER.comment(
                     "Hard cap: how long one projectile may be tracked (ticks), even if it is still",
-                    "inside the distance cap (drifting drones, circling guided missiles).")
+                    "inside the distance cap (for example, circling guided missiles).")
             .defineInRange("maxTrackAgeTicks", 1200, 100, 72000);
 
     /** Максимум одновременно трекаемых снарядов. */
@@ -116,78 +146,16 @@ public class ChunkLoadingConfig {
 
     /** Стационарный детект: сколько обновлений подряд скорость ~0, чтобы снять снаряд. */
     public static final ForgeConfigSpec.IntValue STATIONARY_THRESHOLD = BUILDER.comment(
-                    "Stationary drop: after this many consecutive updates with ~zero speed the",
-                    "projectile is dropped (landed grenades, hovering drones, stuck rockets).",
-                    "Grenades lie on the ground for 30+ seconds and would hold a ticket forever.")
+                    "Stationary drop: after this many consecutive updates with near-zero speed the",
+                    "projectile is dropped (landed grenades and stuck rockets).")
             .defineInRange("stationaryThresholdUpdates", 10, 2, 100);
 
-    // ===== Профильные настройки (FAST_LINEAR = пули, SLOW_LINEAR = ракеты, HEAVY = снаряды) =====
+    // ===== Дроны (PWP): SBW DroneEntity и наследники (uncomplicated-fpv FPV/Mavic, дроны PWP) =====
 
-    /** Интервал обновления пуль (тики). */
-    public static final ForgeConfigSpec.IntValue BULLET_INTERVAL = BUILDER.comment(
-                    "Bullets (FAST_LINEAR): update interval in ticks - bullets fly ~24 blocks/tick,",
-                    "so they MUST be updated every tick or they outfly the loaded corridor")
-            .defineInRange("bullet.interval", 1, 1, 5);
-
-    /** Минимум упреждения пуль. */
-    public static final ForgeConfigSpec.IntValue BULLET_MIN_LOOKAHEAD =
-            BUILDER.comment("Bullets: minimum lookahead (blocks)").defineInRange("bullet.minimumLookahead", 24, 8, 128);
-
-    /** Максимум упреждения пуль. */
-    public static final ForgeConfigSpec.IntValue BULLET_MAX_LOOKAHEAD = BUILDER.comment(
-                    "Bullets: maximum lookahead (blocks)")
-            .defineInRange("bullet.maximumLookahead", 128, 16, 256);
-
-    /** Интервал обновления ракет (тики). */
-    public static final ForgeConfigSpec.IntValue ROCKET_INTERVAL = BUILDER.comment(
-                    "Rockets/guided missiles (SLOW_LINEAR): update interval in ticks")
-            .defineInRange("rocket.interval", 4, 1, 20);
-
-    /** Минимум упреждения ракет. */
-    public static final ForgeConfigSpec.IntValue ROCKET_MIN_LOOKAHEAD =
-            BUILDER.comment("Rockets: minimum lookahead (blocks)").defineInRange("rocket.minimumLookahead", 16, 4, 128);
-
-    /** Максимум упреждения ракет. */
-    public static final ForgeConfigSpec.IntValue ROCKET_MAX_LOOKAHEAD = BUILDER.comment(
-                    "Rockets: maximum lookahead (blocks)")
-            .defineInRange("rocket.maximumLookahead", 96, 16, 256);
-
-    /** Интервал обновления тяжёлых снарядов (тики). */
-    public static final ForgeConfigSpec.IntValue HEAVY_INTERVAL = BUILDER.comment(
-                    "Heavy shells/auto-cannon rounds (HEAVY): update interval in ticks")
-            .defineInRange("heavy.interval", 2, 1, 10);
-
-    /** Минимум упреждения тяжёлых снарядов. */
-    public static final ForgeConfigSpec.IntValue HEAVY_MIN_LOOKAHEAD = BUILDER.comment(
-                    "Heavy shells: minimum lookahead (blocks)")
-            .defineInRange("heavy.minimumLookahead", 24, 8, 128);
-
-    /** Максимум упреждения тяжёлых снарядов. */
-    public static final ForgeConfigSpec.IntValue HEAVY_MAX_LOOKAHEAD = BUILDER.comment(
-                    "Heavy shells: maximum lookahead (blocks)")
-            .defineInRange("heavy.maximumLookahead", 128, 16, 256);
-
-    /** Интервал обновления бомб (тики). */
-    public static final ForgeConfigSpec.IntValue BALLISTIC_INTERVAL = BUILDER.comment(
-                    "Bombs/dropped ordnance (BALLISTIC): update interval in ticks")
-            .defineInRange("ballistic.interval", 3, 1, 20);
-
-    /** Минимум упреждения бомб. */
-    public static final ForgeConfigSpec.IntValue BALLISTIC_MIN_LOOKAHEAD = BUILDER.comment(
-                    "Bombs: minimum lookahead (blocks)")
-            .defineInRange("ballistic.minimumLookahead", 16, 4, 128);
-
-    /** Максимум упреждения бомб. */
-    public static final ForgeConfigSpec.IntValue BALLISTIC_MAX_LOOKAHEAD = BUILDER.comment(
-                    "Bombs: maximum lookahead (blocks)")
-            .defineInRange("ballistic.maximumLookahead", 64, 16, 256);
-
-    // ===== Дроны (v2.1): SBW-совместимые DroneEntity (uncomplicated-fpv FPV/Mavic и т.п.) =====
-
-    /** Трекинг дронов. */
+    /** Трекинг дронов: чанки дрона В ВОЗДУХЕ остаются entity-ticking. */
     public static final ForgeConfigSpec.BooleanValue TRACK_DRONES = BUILDER.comment(
-                    "Track SuperbWarfare-compatible drone entities (uncomplicated-fpv FPV/Mavic,",
-                    "SBW drones): keep their chunks loaded while AIRBORNE so the operator's",
+                    "Track Superb Warfare drone entities and subclasses (uncomplicated-fpv FPV/Mavic,",
+                    "PWP drones): keep their chunks loaded while AIRBORNE so the operator's",
                     "signal link does not silently die at the edge of the loaded area.")
             .define("trackDrones", true);
 

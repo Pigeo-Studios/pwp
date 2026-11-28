@@ -1,7 +1,9 @@
 package com.pigeostudios.sbwchunkload.state;
 
 import com.pigeostudios.sbwchunkload.classifier.ProjectileProfile;
+import com.pigeostudios.sbwchunkload.ticket.ChunkTicketManager;
 import java.lang.ref.WeakReference;
+import java.util.UUID;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
@@ -21,10 +23,13 @@ public final class ProjectileState {
     /** Мягкая ссылка на сущность (не держит её в памяти). */
     private final WeakReference<Entity> entityRef;
 
-    private final int entityId;
+    private final UUID entityUuid;
 
     /** Уровень, в котором летит снаряд (для освобождения тикетов после GC). */
     private final ServerLevel level;
+
+    /** Ticket manager of {@link #level}, cached to avoid a locked map lookup per update. */
+    private final ChunkTicketManager ticketManager;
 
     private final ProjectileProfile profile;
 
@@ -34,6 +39,9 @@ public final class ProjectileState {
 
     /** Текущий коридор: чанки (toLong), покрытые тикетами от имени этого снаряда. */
     private long[] corridor = new long[0];
+
+    /** Sorted subset of the corridor this projectile holds a ticket reference on. */
+    private long[] held = new long[0];
 
     /** Точка спавна (для лимита дальности трека). */
     private final Vec3 spawnPos;
@@ -46,8 +54,9 @@ public final class ProjectileState {
 
     public ProjectileState(Entity entity, ServerLevel level, ProjectileProfile profile, int tick) {
         this.entityRef = new WeakReference<>(entity);
-        this.entityId = entity.getId();
+        this.entityUuid = entity.getUUID();
         this.level = level;
+        this.ticketManager = ChunkTicketManager.of(level);
         this.profile = profile;
         this.lastVelocity = entity.getDeltaMovement();
         this.lastChunk = entity.chunkPosition().toLong();
@@ -59,13 +68,18 @@ public final class ProjectileState {
         return entityRef;
     }
 
-    public int entityId() {
-        return entityId;
+    /** Globally unique key: numeric entity IDs can collide between dimensions. */
+    public UUID entityUuid() {
+        return entityUuid;
     }
 
     /** Уровень, в котором летит снаряд. */
     public ServerLevel level() {
         return level;
+    }
+
+    public ChunkTicketManager ticketManager() {
+        return ticketManager;
     }
 
     public ProjectileProfile profile() {
@@ -88,6 +102,14 @@ public final class ProjectileState {
         this.corridor = corridor;
     }
 
+    public long[] held() {
+        return held;
+    }
+
+    public void setHeld(long[] held) {
+        this.held = held;
+    }
+
     /** Точка спавна (лимит дальности трека). */
     public Vec3 spawnPos() {
         return spawnPos;
@@ -108,8 +130,8 @@ public final class ProjectileState {
     }
 
     /** Обновляет скорость/чанк после обработки. */
-    public void updateSnapshot(Entity entity) {
-        this.lastVelocity = entity.getDeltaMovement();
-        this.lastChunk = entity.chunkPosition().toLong();
+    public void updateSnapshot(long chunk, Vec3 velocity) {
+        this.lastVelocity = velocity;
+        this.lastChunk = chunk;
     }
 }

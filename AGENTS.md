@@ -116,7 +116,7 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 - Модуль с миксинами — плагин `org.spongepowered.mixin` + `annotationProcessor mixin:0.8.5:processor` + guard на refmap в jar.
 - Не `@Invoker` на генерик-методы, унаследованные подклассами; доступ к полям — `@Accessor`, не `@Shadow`; инжект в унаследованный метод — с owner-квалификацией.
 - На чужие моды (SBW/pointblank/TaCZ) — `remap = false`, таргет через compileOnly прод-жарник. Лучше — единая точка на vanilla (`ServerLevel.addFreshEntity` + `instanceof`) вместо миксина в чужой класс.
-- `sbwchunkload`: уровень тикета `min(3, simulationDistance)`; свой `TicketType<Integer>`; проверка `isPositionEntityTicking`; сборка только с reobf.
+- `sbwchunkload` (2.4.x) — без миксинов: снаряды и дроны ловятся `EntityJoinLevelEvent`/`EntityLeaveLevelEvent`; уровень тикета `min(3, simulationDistance)`; свой `TicketType<Integer>` с таймаутом; тикеты — только через `ChunkTicketManager.applyCorridor/releaseAll` (каждый трек держит свой набор чанков); проверка `isPositionEntityTicking`; TaCZ/PointBlank — рефлексией (опциональны); SBW — compileOnly `superbwarfare-*.jar` из Pwpfiles; сборка только с reobf.
 
 ## Античит (лаунчер + core)
 - Java-агент никогда не кикает сам: репортит в core и кикает только по ответу `{action: kick}`. Seed-маркеры — телеметрия; кик — правила из БД с severity ≥ `anticheat.banSeverity` (по умолчанию 100 = только отчёты).

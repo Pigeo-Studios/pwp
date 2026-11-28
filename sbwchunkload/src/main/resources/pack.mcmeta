@@ -1,6 +1,6 @@
 {
   "pack": {
-    "description": "SBW & PointBlank Projectile Chunk Loading",
+    "description": "SBW projectiles + optional TaCZ/PointBlank chunk loading",
     "pack_format": 15
   }
 }
