@@ -49,7 +49,11 @@ public final class KeyHelpOverlay {
                                             .keyPlayerList
                                             .getTranslatedKeyMessage(),
                                     "scoreboard"))),
-            new Section("vehicle", List.of(new Row(k(ModKeyBindings.VEHICLE_MENU_KEY), "vehicle_menu"))),
+            new Section(
+                    "vehicle",
+                    List.of(
+                            new Row(k(ModKeyBindings.VEHICLE_MENU_KEY), "vehicle_menu"),
+                            new Row(k(ModKeyBindings.FREE_LOOK_KEY), "free_look"))),
             new Section(
                     "build",
                     List.of(

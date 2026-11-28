@@ -49,9 +49,11 @@ public class RadioRadialScreen extends WarfareRadialScreen {
         List<Entry> out = new java.util.ArrayList<>();
         out.add(rally);
         out.add(Entry.of(Component.translatable("gui.pwpwarfare.radial.item.fob"), WarfareIcon.SPAWN_FOB, () -> {
-            PacketHandler.INSTANCE.sendToServer(new PacketRadioAction(14));
-            onClose();
-        }));
+                    PacketHandler.INSTANCE.sendToServer(new PacketRadioAction(14));
+                    onClose();
+                })
+                // как в Squad: радио ставят у своего грузовика снабжения, ФОБ начинается с нуля
+                .detail(Component.translatable("gui.pwpwarfare.radial.fob_detail")));
         for (com.pigeostudios.pwp.warfare.build.Structure.Category c :
                 com.pigeostudios.pwp.warfare.build.Structure.Category.values()) {
             out.add(Entry.of(

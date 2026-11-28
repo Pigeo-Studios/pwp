@@ -1,0 +1,83 @@
+package com.pigeostudios.pwp.warfare.client;
+
+import com.pigeostudios.pwp.warfare.client.gui.ui.WHud;
+import com.pigeostudios.pwp.warfare.client.gui.ui.WTheme;
+import com.pigeostudios.pwp.warfare.client.gui.ui.WarfareIcon;
+import com.pwp.coreclient.gui.theme.PWPTheme;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
+
+/**
+ * Груз логистики в HUD: пока сидишь в грузовике, сервер раз в секунду присылает его запас и где он стоит
+ * ({@code LogisticsService.Cargo}). Плашка «Стройка N · Патроны N» с полосой заполнения и подсказка, что делать:
+ * у ФОБа — «J — выгрузить», на мейне — «J — выбрать загрузку», в поле — «к своему ФОБу».
+ */
+@OnlyIn(Dist.CLIENT)
+public final class ClientLogistics {
+    private ClientLogistics() {}
+
+    public static final int WHERE_FIELD = 0;
+    public static final int WHERE_FOB = 1;
+    public static final int WHERE_MAIN = 2;
+
+    private static int entityId = -1;
+    private static int build, ammo, cap, where;
+    private static boolean busy;
+    private static long receivedAt;
+
+    public static void onCargo(int id, int b, int a, int c, int w, boolean working) {
+        entityId = id;
+        build = b;
+        ammo = a;
+        cap = c;
+        where = w;
+        busy = working;
+        receivedAt = System.currentTimeMillis();
+    }
+
+    /** Нарисовать плашки груза, если сидим в этом грузовике и данные свежие. */
+    public static void render(GuiGraphics g) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || System.currentTimeMillis() - receivedAt > 3000) return;
+        var root = mc.player.getRootVehicle();
+        if (root == mc.player || root.getId() != entityId) return;
+        var font = PWPTheme.Fonts.display();
+        var stack = WHud.zones().bottomRightStack();
+        boolean empty = build + ammo <= 0;
+        WHud.stackPlate(
+                g,
+                font,
+                stack,
+                WarfareIcon.CRATE,
+                Component.translatable("gui.pwpwarfare.hud.cargo.label"),
+                Component.translatable("gui.pwpwarfare.hud.cargo.value", build, ammo)
+                        .getString(),
+                empty ? WTheme.HUD_DANGER : WTheme.HUD_VALUE,
+                cap > 0 ? (build + ammo) / (float) cap : -1F,
+                empty ? WTheme.HUD_DANGER : PWPTheme.Colors.ACCENT,
+                1F);
+        String hint = busy
+                ? "busy"
+                : switch (where) {
+                    case WHERE_FOB -> "fob";
+                    case WHERE_MAIN -> "main";
+                    default -> empty ? "empty" : "field";
+                };
+        WHud.stackPlate(
+                g,
+                font,
+                stack,
+                busy ? WarfareIcon.CLOCK : WarfareIcon.VEHICLE,
+                Component.translatable(
+                        "gui.pwpwarfare.hud.cargo.hint." + hint,
+                        ModKeyBindings.VEHICLE_MENU_KEY.getTranslatedKeyMessage()),
+                null,
+                WTheme.HUD_VALUE,
+                -1F,
+                where == WHERE_FIELD && !busy ? PWPTheme.Colors.ACCENT : WTheme.HUD_POSITIVE,
+                1F);
+    }
+}

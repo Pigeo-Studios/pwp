@@ -132,6 +132,7 @@ public class WarfareOverlay {
         // этап 4 (gameplay-setup): «ПОДГОТОВКА · М:СС» + плашка канала рации
         ClientStaging.renderHud(gui, width);
 
+        ClientLogistics.render(gui); // груз грузовика и подсказка, что делать
         renderVehicleAmmo(gui, mc, width, height);
         renderPlacementHints(gui, mc, width, height);
         // подсказки при наведении — LookPromptHud (единая плашка); Build Mode резервирует низ-центр, стройка — над ним

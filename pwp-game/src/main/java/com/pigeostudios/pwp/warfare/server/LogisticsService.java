@@ -105,6 +105,55 @@ public final class LogisticsService {
 
     private static final java.util.Map<Integer, Task> TASKS = new java.util.HashMap<>();
 
+    /** Груз грузовика сидящим в нём (раз в секунду): запас, ёмкость, где стоит (0 поле, 1 ФОБ, 2 мейн), идёт ли перенос. */
+    public record Cargo(int entityId, int build, int ammo, int cap, int where, boolean busy)
+            implements com.pwp.api.net.Net.S2C {
+        public static void encode(Cargo m, net.minecraft.network.FriendlyByteBuf b) {
+            b.writeVarInt(m.entityId);
+            b.writeVarInt(m.build);
+            b.writeVarInt(m.ammo);
+            b.writeVarInt(m.cap);
+            b.writeByte(m.where);
+            b.writeBoolean(m.busy);
+        }
+
+        public static Cargo decode(net.minecraft.network.FriendlyByteBuf b) {
+            return new Cargo(
+                    b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readByte(), b.readBoolean());
+        }
+
+        @Override
+        public void handleClient() {
+            com.pigeostudios.pwp.warfare.client.ClientLogistics.onCargo(entityId, build, ammo, cap, where, busy);
+        }
+    }
+
+    public static int register(net.minecraftforge.network.simple.SimpleChannel ch, int id) {
+        return new com.pwp.api.net.Net.Registrar(ch, id)
+                .s2c(Cargo.class, Cargo::encode, Cargo::decode)
+                .nextId();
+    }
+
+    /** Разослать груз сидящим в грузовиках. */
+    private static void sendCargo(net.minecraft.server.MinecraftServer server) {
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+            Entity root = p.getRootVehicle();
+            if (root == p || !isTruck(root)) continue;
+            String team = WarfareData.of(root).getString(WarfareKeys.VEHICLE_TEAM);
+            int where =
+                    MainZoneFireGuard.inAnyMainZone(root) ? 2 : nearbyFob(p.serverLevel(), root, team) != null ? 1 : 0;
+            com.pigeostudios.pwp.warfare.network.PacketHandler.INSTANCE.send(
+                    net.minecraftforge.network.PacketDistributor.PLAYER.with(() -> p),
+                    new Cargo(
+                            root.getId(),
+                            build(root),
+                            ammo(root),
+                            capacity(root),
+                            where,
+                            TASKS.containsKey(root.getId())));
+        }
+    }
+
     public static void init() {
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(LogisticsService::onTick);
     }
@@ -147,6 +196,7 @@ public final class LogisticsService {
         if (e.phase != net.minecraftforge.event.TickEvent.Phase.END) return;
         if (com.pwp.api.time.GameClock.serverTicks(e.getServer()) % 20 != 0) return;
         synchronized (LogisticsService.class) {
+            sendCargo(e.getServer());
             if (TASKS.isEmpty()) return;
             var it = TASKS.entrySet().iterator();
             while (it.hasNext()) {
