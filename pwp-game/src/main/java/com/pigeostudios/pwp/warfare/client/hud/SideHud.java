@@ -6,8 +6,6 @@ import com.pigeostudios.pwp.warfare.client.WarfareOverlay;
 import com.pigeostudios.pwp.warfare.client.gui.ui.WHud;
 import com.pigeostudios.pwp.warfare.client.gui.ui.WTheme;
 import com.pigeostudios.pwp.warfare.client.gui.ui.WarfareIcon;
-import com.pigeostudios.pwp.warfare.data.state.WarfareData;
-import com.pigeostudios.pwp.warfare.data.state.WarfareKeys;
 import com.pigeostudios.pwp.warfare.network.MapPlayerInfo;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import com.pwp.coreclient.ui.UIDamp;
@@ -315,10 +313,12 @@ public final class SideHud {
             String requester = blue ? ClientData.blueArtReqName : ClientData.redArtReqName;
             BlockPos pos = blue ? ClientData.blueArtPos : ClientData.redArtPos;
             if (timer > 0 && requester != null && !requester.isEmpty() && pos != null) {
-                int squad = WarfareData.of(me).getInt(WarfareKeys.SQUAD_ID);
-                boolean leader = WarfareData.of(me).getBoolean(WarfareKeys.IS_SQUAD_LEADER);
+                // отряд — из синхронизированного списка: данные игрока клиенту не приходят (раньше окно запроса
+                // арты настоящему командиру не показывалось никогда — только в творческом)
+                var sq = ClientData.mySquad(me.getScoreboardName());
                 int cmdSquad = blue ? ClientData.blueCMDId : ClientData.redCMDId;
-                if (me.isCreative() || leader && squad != -1 && squad == cmdSquad) {
+                boolean leader = sq != null && me.getScoreboardName().equals(sq.leader);
+                if (me.isCreative() || leader && sq.id == cmdSquad) {
                     m.art = true;
                     m.artFrom = requester;
                     m.artX = pos.getX();

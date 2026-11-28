@@ -32,6 +32,18 @@ public class ClientData {
     public static int BLUE_PLAYER_COUNT = 0;
     public static int RED_PLAYER_COUNT = 0;
     public static List<WarfareWorldData.Squad> clientSquads = new ArrayList<>();
+
+    /**
+     * Свой отряд по синхронизированному списку отрядов (null — без отряда). Данные игрока (SQUAD_ID, IS_SQUAD_LEADER)
+     * на клиент не приходят — читать их на клиенте нельзя.
+     */
+    public static WarfareWorldData.Squad mySquad(String myName) {
+        for (WarfareWorldData.Squad s : clientSquads) {
+            if (s.members.contains(myName)) return s;
+        }
+        return null;
+    }
+
     public static List<WarfareWorldData.HubInfo> clientHubs = new ArrayList<>();
     public static List<WarfareWorldData.VehicleStationInfo> clientvehicleStations = new ArrayList<>();
     public static String BLUE_FACTION = "none";

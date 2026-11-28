@@ -15,8 +15,6 @@ import com.pigeostudios.pwp.warfare.client.gui.ui.SquadList;
 import com.pigeostudios.pwp.warfare.client.gui.ui.WDraw;
 import com.pigeostudios.pwp.warfare.client.gui.ui.WTheme;
 import com.pigeostudios.pwp.warfare.client.gui.ui.WarfareIcon;
-import com.pigeostudios.pwp.warfare.data.state.WarfareData;
-import com.pigeostudios.pwp.warfare.data.state.WarfareKeys;
 import com.pigeostudios.pwp.warfare.network.PacketHandler;
 import com.pigeostudios.pwp.warfare.network.PacketPlaceMarker;
 import com.pigeostudios.pwp.warfare.network.PacketPlacePath;
@@ -239,10 +237,9 @@ public class DeployScreen extends Screen {
         }
         lastSquadCount = ClientData.clientSquads.size();
 
-        String pen = WarfareData.of(p).getString(WarfareKeys.PENDING_KIT);
-        String cur = WarfareData.of(p).getString(WarfareKeys.CURRENT_KIT);
-        if (!pen.isEmpty()) selectedKit = pen;
-        else if (!cur.isEmpty()) selectedKit = cur;
+        // кит — из ClientData (данные игрока клиенту не приходят; раньше здесь читались всегда пустые ключи)
+        String cur = ClientData.myCurrentKit;
+        if (cur != null && !cur.isEmpty() && !"Unassigned".equals(cur)) selectedKit = cur;
         // Фолбэк: isSelected из серверных данных
         if (selectedKit.equals("Rifleman")) {
             for (var dto : ClientData.availableKits) {
