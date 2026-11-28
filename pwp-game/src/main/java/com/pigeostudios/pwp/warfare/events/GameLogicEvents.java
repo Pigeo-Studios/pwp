@@ -1515,7 +1515,6 @@ public class GameLogicEvents {
                     .filter(p -> !p.getScoreboardName().equals(candidateName))
                     .toList();
             int totalVoters = otherSLs.size();
-            int needed = totalVoters > 0 ? (int) Math.ceil(totalVoters / 2.0) : 1;
             long yes = votesMap.entrySet().stream()
                     .filter(e -> server.getPlayerList().getPlayer(e.getKey()) != null)
                     .filter(Entry::getValue)
@@ -1524,8 +1523,10 @@ public class GameLogicEvents {
                     .filter(e -> server.getPlayerList().getPlayer(e.getKey()) != null)
                     .filter(e -> !e.getValue())
                     .count();
-            boolean win = totalVoters > 0 && yes >= needed;
-            boolean fail = totalVoters > 0 && no >= totalVoters || timer <= 0;
+            // CommanderVote: один лидер — сразу командир; по таймеру проходит, если «за» не меньше «против»
+            var decision = com.pigeostudios.pwp.warfare.match.CommanderVote.decide(totalVoters, yes, no, timer <= 0);
+            boolean win = decision == com.pigeostudios.pwp.warfare.match.CommanderVote.Result.WIN;
+            boolean fail = decision == com.pigeostudios.pwp.warfare.match.CommanderVote.Result.FAIL;
             if (win || fail) {
                 if (win) {
                     if (isBlue) {

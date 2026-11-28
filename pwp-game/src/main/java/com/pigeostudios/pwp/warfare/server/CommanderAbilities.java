@@ -46,6 +46,9 @@ public final class CommanderAbilities {
     private static final Logger LOG = LoggerFactory.getLogger(CommanderAbilities.class);
     private static final CommanderRules.Cooldowns COOLDOWNS = new CommanderRules.Cooldowns();
     private static final float CAS_POWER = 5.5F;
+    /** Боеприпасов в ящике сброса командира. */
+    private static final int SUPPLY_DROP_AMMO = 300;
+
     private static final int CAS_SHELLS = 6;
     private static final int CAS_INTERVAL = 6;
 
@@ -150,7 +153,11 @@ public final class CommanderAbilities {
             case UAV -> REVEALS.add(new Reveal(team, x + 0.5, z + 0.5, a.radius, now + a.durationTicks));
             case SUPPLY -> {
                 int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
-                level.addFreshEntity(new SupplyCrateEntity(level, x + 0.5, y + 12, z + 0.5, team, p.getUUID()));
+                // ящик боеприпасов: пополнить кит и сменить роль в любой точке (рядом с ФОБом — разгрузится в него)
+                SupplyCrateEntity crate =
+                        new SupplyCrateEntity(level, x + 0.5, y + 12, z + 0.5, team, p.getUUID()).ammoKind(true);
+                crate.setMaterials(SUPPLY_DROP_AMMO);
+                level.addFreshEntity(crate);
             }
             case ARTILLERY -> {
                 data.match.activeStrikes.add(new WarfareWorldData.ActiveStrike(new BlockPos(x, 64, z), team));
