@@ -74,8 +74,10 @@ public final class KeyHelpOverlay {
         if (!e.getOverlay().id().equals(VanillaGuiOverlay.CHAT_PANEL.id())) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.screen != null || !ModKeyBindings.HELP_KEY.isDown()) return;
-        // H — ещё и запуск мотора FCP (удержание): за рулём такой машины шпаргалку не открывать
-        if (mc.player.getVehicle() != null
+        // игрок вернул шпаргалку на клавишу мотора FCP (удержание) — за рулём такой машины её не открывать
+        if (fcpEngineKey(mc) != null
+                && fcpEngineKey(mc).getKey().equals(ModKeyBindings.HELP_KEY.getKey())
+                && mc.player.getVehicle() != null
                 && mc.player.getVehicle().getFirstPassenger() == mc.player
                 && com.pigeostudios.pwp.warfare.vehicles.FcpEngine.applies(mc.player.getVehicle())) return;
         if (!WHud.hudVisible()) return;
@@ -84,6 +86,15 @@ public final class KeyHelpOverlay {
                 PWPTheme.Fonts.display(),
                 e.getWindow().getGuiScaledWidth(),
                 e.getWindow().getGuiScaledHeight());
+    }
+
+    private static net.minecraft.client.KeyMapping fcpEngine;
+
+    private static net.minecraft.client.KeyMapping fcpEngineKey(Minecraft mc) {
+        if (fcpEngine == null) {
+            for (var k : mc.options.keyMappings) if ("key.fcp.engine_toggle".equals(k.getName())) fcpEngine = k;
+        }
+        return fcpEngine;
     }
 
     static void render(GuiGraphics g, Font f, int sw, int sh) {

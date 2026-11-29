@@ -7,6 +7,7 @@ import com.pigeostudios.pwp.warfare.client.ModKeyBindings;
 import com.pigeostudios.pwp.warfare.client.gui.ui.WTheme;
 import com.pigeostudios.pwp.warfare.client.gui.ui.WarfareIcon;
 import com.pigeostudios.pwp.warfare.client.gui.ui.WarfareRadialScreen;
+import com.pigeostudios.pwp.warfare.client.gui.ui.WarfareRadialScreen.Hold;
 import com.pigeostudios.pwp.warfare.network.PacketHandler;
 import com.pigeostudios.pwp.warfare.server.VehicleActionService;
 import com.pwp.coreclient.network.data.ClientDataResponses;
@@ -36,6 +37,11 @@ public class VehicleRadialScreen extends WarfareRadialScreen {
 
     private final int entityId;
     private JsonObject state;
+    private int ticks;
+    /** Удержание «Запустить двигатель»: одно на экран (entries() пересобирается каждый кадр). */
+    private final EngineHold engineHold = new EngineHold();
+    /** Тик, когда мотор завёлся (закрыть меню чуть позже, чтобы было видно 100%); -1 — нет. */
+    private int doneAt = -1;
 
     public VehicleRadialScreen(int entityId) {
         super(Component.translatable("gui.pwpwarfare.vehicle_menu.title"));
@@ -75,10 +81,107 @@ public class VehicleRadialScreen extends WarfareRadialScreen {
     @Override
     protected void init() {
         super.init();
+        requestState();
+    }
+
+    private void requestState() {
         JsonObject q = new JsonObject();
         q.addProperty("entityId", entityId);
         com.pwp.coreclient.network.PacketHandler.INSTANCE.sendToServer(
                 new DataRequest(VehicleActionService.DATA_TYPE, q.toString()));
+    }
+
+    /** Пока идёт запуск мотора — состояние с сервера чаще (STARTING → RUNNING), иначе раз в секунду. */
+    @Override
+    public void tick() {
+        super.tick();
+        ticks++;
+        boolean starting = engineHold.pressed || "starting".equals(engineItem());
+        if (ticks % (starting ? 4 : 20) == 0) requestState();
+        if (engineHold.pressed && "stop".equals(engineItem()) && doneAt < 0) doneAt = ticks;
+        if (doneAt >= 0 && ticks - doneAt >= 8) onClose();
+    }
+
+    private JsonObject engine() {
+        return state != null && state.has("engine") ? state.getAsJsonObject("engine") : null;
+    }
+
+    private String engineItem() {
+        JsonObject e = engine();
+        return e == null ? "" : e.get("item").getAsString();
+    }
+
+    /**
+     * Запуск мотора удержанием ЛКМ: сервер держит запуск FCP, пока игрок держит пункт; прогресс — с сервера (по
+     * тикам удержания, 100% — когда FCP сказал «работает»), между ответами — плавно по своему таймеру, но не выше.
+     */
+    private final class EngineHold implements Hold {
+        boolean pressed;
+        long startedMs;
+
+        @Override
+        public void start() {
+            pressed = true;
+            startedMs = System.currentTimeMillis();
+            PacketHandler.INSTANCE.sendToServer(new VehicleActionService.Act(entityId, "engine", ""));
+            requestState();
+        }
+
+        @Override
+        public void cancel() {
+            if (!pressed) return;
+            pressed = false;
+            if (!"stop".equals(engineItem()))
+                PacketHandler.INSTANCE.sendToServer(new VehicleActionService.Act(entityId, "engine_cancel", ""));
+        }
+
+        @Override
+        public float progress() {
+            JsonObject e = engine();
+            if (e == null) return 0F;
+            if ("stop".equals(engineItem())) return 1F;
+            float server = e.get("progress").getAsFloat();
+            if (!pressed) return server;
+            int t = Math.max(1, e.get("ticks").getAsInt());
+            float local = (System.currentTimeMillis() - startedMs) / (t * 50F);
+            return Math.max(server, Math.min(0.95F, local));
+        }
+
+        @Override
+        public boolean done() {
+            return "stop".equals(engineItem()) && pressed;
+        }
+    }
+
+    /** Раздел «Двигатель» — первым пунктом (как в Squad, у водителя всегда). */
+    private void engineEntry(List<Entry> out) {
+        JsonObject e = engine();
+        if (e == null) return;
+        int secs = Math.max(1, Math.round(e.get("ticks").getAsInt() / 20F));
+        switch (engineItem()) {
+            case "start", "starting" -> out.add(Entry.hold(t("engine"), WarfareIcon.VEHICLE, engineHold)
+                    .detail(
+                            "starting".equals(engineItem()) && engineHold.pressed
+                                    ? t("engine.starting_detail")
+                                    : t("engine.hold_detail", secs))
+                    .accent(WTheme.STATUS_OK));
+            case "stop" -> {
+                boolean canStop = e.has("canStop") && e.get("canStop").getAsBoolean();
+                if (doneAt >= 0) out.add(disabled(t("engine.running"), t("engine.started_detail")));
+                else if (canStop)
+                    out.add(Entry.of(t("engine.stop"), WarfareIcon.VEHICLE, act("engine_stop", ""))
+                            .detail(t("engine.running_detail"))
+                            .accent(WTheme.STATUS_WARN));
+                else out.add(disabled(t("engine.running"), t("engine.no_stop_detail")));
+            }
+            case "auto" -> out.add(disabled(t("engine"), t("engine.auto_detail")));
+            case "not_driver" -> out.add(disabled(t("engine"), t("engine.not_driver_detail")));
+            default -> {}
+        }
+    }
+
+    private static Entry disabled(Component label, Component reason) {
+        return new Entry(label, WarfareIcon.VEHICLE, reason, WTheme.HUD_VALUE, false, null);
     }
 
     private Runnable act(String action, String target) {
@@ -118,6 +221,7 @@ public class VehicleRadialScreen extends WarfareRadialScreen {
         }
         JsonArray actions = state.getAsJsonArray("actions");
         JsonArray requests = state.getAsJsonArray("requests");
+        engineEntry(out);
         for (var el : actions) {
             switch (el.getAsString()) {
                 case "load_split" -> {
@@ -144,7 +248,6 @@ public class VehicleRadialScreen extends WarfareRadialScreen {
                 case "rearm" -> out.add(Entry.of(t("rearm"), WarfareIcon.AMMO, act("rearm", ""))
                         .detail(t("mats", state.has("mats") ? state.get("mats").getAsInt() : 0)));
                 case "roles" -> out.add(Entry.of(t("roles"), WarfareIcon.PERSON, this::openRoles));
-                case "engine" -> out.add(Entry.of(t("engine"), WarfareIcon.VEHICLE, act("engine", "")));
                 case "claim" -> out.add(Entry.of(t("claim"), WarfareIcon.SQUAD, act("claim", "")));
                 case "lock" -> out.add(
                         Entry.of(t("lock"), WarfareIcon.LOCK, act("lock", "")).detail(t("lock.detail")));

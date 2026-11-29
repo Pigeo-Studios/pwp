@@ -130,6 +130,7 @@ class VehicleActionsTest {
         var grunt = new State(true, false, 1, 5, true, false, false, false, false, 0, false);
         assertFalse(VehicleActions.available(grunt).contains(VehicleActions.Action.RELEASE));
         var driver = new State(true, false, 0, 0, false, false, false, false, false, 0, true);
-        assertEquals(java.util.List.of(VehicleActions.Action.ENGINE), VehicleActions.available(driver));
+        // мотор — отдельный раздел радиалки (EngineMenu), не в общих пунктах
+        assertFalse(VehicleActions.available(driver).contains(VehicleActions.Action.ENGINE));
     }
 }

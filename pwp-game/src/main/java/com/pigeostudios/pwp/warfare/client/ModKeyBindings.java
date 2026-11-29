@@ -60,8 +60,13 @@ public class ModKeyBindings {
             "key.categories.pwpwarfare");
 
     /** Шпаргалка клавиш (этап 17i): держать — список всех функций PWP. По умолчанию H. */
+    /** Шпаргалка — F4 (H занят запуском мотора FCP, осмотром TaCZ и SBW). */
     public static final KeyMapping HELP_KEY = new KeyMapping(
-            "key.pwpwarfare.help", KeyConflictContext.IN_GAME, Type.KEYSYM, 72, "key.categories.pwpwarfare");
+            "key.pwpwarfare.help",
+            KeyConflictContext.IN_GAME,
+            Type.KEYSYM,
+            org.lwjgl.glfw.GLFW.GLFW_KEY_F4,
+            "key.categories.pwpwarfare");
 
     /** Тактическая радиалка — коммо-роза как в Squad (этап 17d): всё по роли. По умолчанию Y. */
     public static final KeyMapping TACTICAL_KEY = new KeyMapping(

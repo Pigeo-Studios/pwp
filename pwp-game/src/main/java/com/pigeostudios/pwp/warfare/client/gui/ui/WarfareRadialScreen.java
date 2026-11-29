@@ -48,27 +48,54 @@ public abstract class WarfareRadialScreen extends Screen {
      * @param accent цвет иконки/акцента пункта
      * @param warn красная подсветка (кулдаун/нет материалов), но клик проходит (как раньше)
      * @param action действие; null — пункт выключен (клик поглощается, меню не закрывается)
+     * @param hold пункт «удерживать» (запуск мотора и т.п.): кольцо прогресса, отпустил — отмена; null — обычный клик
      */
     public record Entry(
-            Component label, WarfareIcon icon, Component detail, int accent, boolean warn, Runnable action) {
+            Component label, WarfareIcon icon, Component detail, int accent, boolean warn, Runnable action, Hold hold) {
+        public Entry(Component label, WarfareIcon icon, Component detail, int accent, boolean warn, Runnable action) {
+            this(label, icon, detail, accent, warn, action, null);
+        }
+
         public static Entry of(Component label, WarfareIcon icon, Runnable action) {
             return new Entry(label, icon, null, Colors.ACCENT, false, action);
         }
 
+        /** Пункт с удержанием ЛКМ (см. {@link Hold}). */
+        public static Entry hold(Component label, WarfareIcon icon, Hold hold) {
+            return new Entry(label, icon, null, Colors.ACCENT, false, null, hold);
+        }
+
         public Entry detail(Component d) {
-            return new Entry(label, icon, d, accent, warn, action);
+            return new Entry(label, icon, d, accent, warn, action, hold);
         }
 
         public Entry accent(int c) {
-            return new Entry(label, icon, detail, c, warn, action);
+            return new Entry(label, icon, detail, c, warn, action, hold);
         }
 
         public Entry warn(boolean w) {
-            return new Entry(label, icon, detail, accent, w, action);
+            return new Entry(label, icon, detail, accent, w, action, hold);
         }
 
         public boolean enabled() {
-            return action != null;
+            return action != null || hold != null;
+        }
+    }
+
+    /**
+     * Пункт с удержанием: ЛКМ зажата на пункте — {@link #start}, отпустил или увёл курсор до конца — {@link #cancel}.
+     * Прогресс ({@link #progress}, 0..1) — от источника правды (сервер), меню рисует кольцо по сектору и в центре.
+     */
+    public interface Hold {
+        void start();
+
+        void cancel();
+
+        float progress();
+
+        /** Удержание закончено (действие выполнено) — меню перестаёт считать его активным. */
+        default boolean done() {
+            return progress() >= 1F;
         }
     }
 
@@ -79,6 +106,10 @@ public abstract class WarfareRadialScreen extends Screen {
     private boolean switching;
     /** Тест-стенд: клики по пунктам ничего не выполняют (никаких пакетов). */
     private boolean preview;
+    /** Индекс удерживаемого пункта (-1 — нет). */
+    private int holding = -1;
+
+    private Hold activeHold;
 
     protected WarfareRadialScreen(Component title) {
         super(title);
@@ -261,9 +292,42 @@ public abstract class WarfareRadialScreen extends Screen {
             arc(g, cx(), cy(), r0, r0 + 1, a0, a1, UIDraw.fade(Styles.Glass.HIGHLIGHT, a));
             int edge = e.warn() ? WTheme.STATUS_BAD : (e.enabled() ? e.accent() : Colors.TEXT_DIM);
             if (h > 0.01F) arc(g, cx(), cy(), grow - WTheme.RADIAL_EDGE, grow, a0, a1, UIDraw.fade(edge, a * h));
+            if (e.hold() != null && i == holding) {
+                // прогресс удержания — полоса по внешнему краю сектора
+                float p = Math.max(0F, Math.min(1F, e.hold().progress()));
+                arc(g, cx(), cy(), grow + 1, grow + 1 + WTheme.RADIAL_HOLD_W, a0, a1, UIDraw.fade(0x66000000, a));
+                if (p > 0F)
+                    arc(
+                            g,
+                            cx(),
+                            cy(),
+                            grow + 1,
+                            grow + 1 + WTheme.RADIAL_HOLD_W,
+                            a0,
+                            a0 + (a1 - a0) * p,
+                            UIDraw.fade(e.accent(), a));
+            }
             drawLabel(g, e, c, step, r0, grow, h, a);
         }
         drawCenter(g, list, hov, r0, a);
+        tickHold(list, hov);
+    }
+
+    /** Удержание: курсор ушёл с пункта — отмена; действие закончилось — сброс. */
+    private void tickHold(List<Entry> list, int hov) {
+        if (activeHold == null) return;
+        if (activeHold.done()) {
+            activeHold = null;
+            holding = -1;
+            return;
+        }
+        if (hov != holding || holding >= list.size() || list.get(holding).hold() == null) cancelHold();
+    }
+
+    private void cancelHold() {
+        if (activeHold != null) activeHold.cancel();
+        activeHold = null;
+        holding = -1;
     }
 
     private void drawLabel(
@@ -321,6 +385,21 @@ public abstract class WarfareRadialScreen extends Screen {
                 360,
                 UIDraw.fade(Colors.lerp(Styles.Radial.CENTER, Styles.Radial.SECTOR_HOVER, ch), a));
         arc(g, cx(), cy(), cr - 1, cr, 0, 360, UIDraw.fade(Colors.lerp(Styles.Glass.BORDER, Colors.ACCENT, ch), a));
+        if (activeHold != null && holding >= 0 && holding < list.size()) {
+            float p = Math.max(0F, Math.min(1F, activeHold.progress()));
+            float w = WTheme.RADIAL_HOLD_W + 1;
+            arc(g, cx(), cy(), cr - w - 1, cr - 1, 0, 360, UIDraw.fade(0x55000000, a));
+            if (p > 0F)
+                arc(
+                        g,
+                        cx(),
+                        cy(),
+                        cr - w - 1,
+                        cr - 1,
+                        0,
+                        360.0 * p,
+                        UIDraw.fade(list.get(holding).accent(), a));
+        }
         Component main;
         Component sub = centerInfo();
         int mainColor = Styles.Radial.TEXT;
@@ -398,11 +477,31 @@ public abstract class WarfareRadialScreen extends Screen {
             }
             if (h >= 0) {
                 Entry e = list.get(h);
-                if (e.action() != null) e.action().run();
+                if (e.hold() != null) {
+                    cancelHold();
+                    holding = h;
+                    activeHold = e.hold();
+                    activeHold.start();
+                } else if (e.action() != null) e.action().run();
                 return true;
             }
         }
         if (button == 1 && onBack()) return true;
         return super.mouseClicked(mx, my, button);
+    }
+
+    @Override
+    public boolean mouseReleased(double mx, double my, int button) {
+        if (button == 0 && activeHold != null) {
+            if (!activeHold.done()) cancelHold();
+            return true;
+        }
+        return super.mouseReleased(mx, my, button);
+    }
+
+    @Override
+    public void removed() {
+        cancelHold();
+        super.removed();
     }
 }

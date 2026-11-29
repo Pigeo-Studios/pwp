@@ -198,6 +198,9 @@ public final class WTheme {
     public static final int RADIAL_SCRIM_BOTTOM = 0x8005070A;
     public static final int RADIAL_RING_SHADOW = 0x66000000;
     /** Цвета категорий тактических маркеров/приказов. */
+    /** Толщина полосы прогресса удержания пункта радиалки (запуск мотора). */
+    public static final int RADIAL_HOLD_W = 3;
+
     public static final int MARKER_TEAM = Colors.SUCCESS_LIGHT;
 
     public static final int MARKER_ENEMY = PWPTheme.Text.DANGER;

@@ -90,6 +90,16 @@ public final class VehicleActionService {
                 }
             }
             o.addProperty("locked", s.locked());
+            // раздел «Двигатель» (как в Squad — у водителя всегда): пункт, прогресс запуска, время запуска
+            var engine = EngineStartService.item(p, v);
+            if (engine != com.pigeostudios.pwp.warfare.vehicles.EngineMenu.Item.NONE) {
+                JsonObject e = new JsonObject();
+                e.addProperty("item", engine.id());
+                e.addProperty("progress", EngineStartService.progress(p, v));
+                e.addProperty("ticks", EngineStartService.startTicks(v));
+                e.addProperty("canStop", com.pigeostudios.pwp.warfare.vehicles.FcpEngine.canStop(v));
+                o.add("engine", e);
+            }
         }
         o.add("actions", actions);
         o.add("requests", requests);
@@ -215,6 +225,15 @@ public final class VehicleActionService {
             adminRemove(p, v, a == Action.ADMIN_RESPAWN);
             return;
         }
+        if (a == Action.ENGINE || a == Action.ENGINE_STOP || a == Action.ENGINE_CANCEL) {
+            // раздел «Двигатель» — свои правила (EngineMenu), водителю любой команды
+            switch (a) {
+                case ENGINE -> EngineStartService.start(p, v);
+                case ENGINE_STOP -> EngineStartService.stop(p, v);
+                default -> EngineStartService.cancel(p, v);
+            }
+            return;
+        }
         VehicleActions.State s = state(p, v);
         if (a == Action.UNLOAD_BUILD
                 || a == Action.UNLOAD_AMMO
@@ -252,7 +271,7 @@ public final class VehicleActionService {
         }
         WarfareData d = WarfareData.of(v);
         switch (a) {
-            case ENGINE -> EngineStartService.start(p, v);
+            case ENGINE, ENGINE_STOP, ENGINE_CANCEL -> {}
             case CLAIM -> {
                 d.putInt(WarfareKeys.VEHICLE_CLAIM_SQUAD, WarfareData.of(p).getInt(WarfareKeys.SQUAD_ID));
                 // учёт для лимита — сразу, не ждать синхронизации записей раз в 5 тиков

@@ -15,11 +15,12 @@ public final class FcpEngine {
     private static final Logger LOG = LoggerFactory.getLogger(FcpEngine.class);
 
     public static final byte OFF = 0;
+    public static final byte STARTING = 1;
     public static final byte RUNNING = 2;
 
     private static boolean resolved;
     private static Class<?> vehicleClass;
-    private static Method appliesTo, state, holdStart, startTicks;
+    private static Method appliesTo, state, holdStart, startTicks, stop;
 
     private FcpEngine() {}
 
@@ -33,6 +34,12 @@ public final class FcpEngine {
             state = ctl.getMethod("state", vehicleClass);
             holdStart = ctl.getMethod("holdStart", vehicleClass);
             startTicks = ctl.getMethod("startTicks", vehicleClass);
+            try {
+                stop = ctl.getMethod("stop", vehicleClass);
+            } catch (NoSuchMethodException e) {
+                stop = null; // старый FCP без «заглушить» — пункт будет выключен
+                LOG.info("FCP: EngineControl.stop не найден — «Заглушить» из меню J недоступно");
+            }
         } catch (ClassNotFoundException e) {
             appliesTo = null; // FCP не установлен — нормально
         } catch (ReflectiveOperationException | LinkageError e) {
@@ -71,6 +78,21 @@ public final class FcpEngine {
             holdStart.invoke(null, v);
         } catch (ReflectiveOperationException | RuntimeException e) {
             LogOnce.warn(LOG, "fcp-hold", "FCP holdStart failed", e);
+        }
+    }
+
+    /** FCP умеет глушить мотор (метод {@code stop}). */
+    public static boolean canStop(Entity v) {
+        return applies(v) && stop != null;
+    }
+
+    /** Заглушить мотор; только сервер. */
+    public static void stop(Entity v) {
+        if (!canStop(v)) return;
+        try {
+            stop.invoke(null, v);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            LogOnce.warn(LOG, "fcp-stop", "FCP stop failed", e);
         }
     }
 

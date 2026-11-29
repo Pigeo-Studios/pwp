@@ -17,7 +17,7 @@ import org.slf4j.LoggerFactory;
  * табло ({@code key.playerlist}), быстрая карта — Caps Lock, смена ствола аддона TaCZ с Tab снимается (иначе Tab ещё и
  * меняет оружие). Версия 2 — свободный обзор на левом Alt: пошаговый наклон Leaning or Not ({@code left_alt}, A/D уходят
  * в наклон — движение «замирает», камера копит крен) снимается, высадка SBW с Alt уходит на F (как «выйти из техники»
- * в Squad). Флаг {@code config/pwp_keys_migrated.txt}: после неё ручную настройку игрока не трогаем.
+ * в Squad), шпаргалка PWP — с H (запуск мотора FCP) на F4. Флаг {@code config/pwp_keys_migrated.txt}: после неё ручную настройку игрока не трогаем.
  */
 @OnlyIn(Dist.CLIENT)
 public final class KeyDefaultsMigration {
@@ -56,6 +56,11 @@ public final class KeyDefaultsMigration {
                 changed |= move(find(mc, "key.leaningornot.left_alt"), alt, InputConstants.UNKNOWN);
                 changed |= move(find(mc, "key.superbwarfare.dismount"), alt, InputConstants.getKey("key.keyboard.f"));
             }
+            // шпаргалка PWP уходит с H (там запуск мотора FCP, осмотр TaCZ) на F4
+            changed |= move(
+                    find(mc, "key.pwpwarfare.help"),
+                    InputConstants.getKey("key.keyboard.h"),
+                    InputConstants.getKey("key.keyboard.f4"));
             if (changed) {
                 KeyMapping.resetMapping();
                 mc.options.save();

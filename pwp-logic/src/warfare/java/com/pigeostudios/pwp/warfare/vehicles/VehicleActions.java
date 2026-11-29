@@ -22,8 +22,12 @@ public final class VehicleActions {
     public enum Action {
         CLAIM,
         RELEASE,
-        /** Водитель: запустить двигатель FCP (удержание за игрока на сервере, как клавиша FCP). */
+        /** Водитель: запустить двигатель FCP — удержание пункта (раздел {@link EngineMenu}, не {@link #available}). */
         ENGINE,
+        /** Водитель: заглушить работающий мотор FCP. */
+        ENGINE_STOP,
+        /** Водитель отпустил пункт до конца запуска — отмена. */
+        ENGINE_CANCEL,
         LOCK,
         UNLOCK,
         REQUEST_DRIVE,
@@ -69,7 +73,7 @@ public final class VehicleActions {
      * @param pendingRequests есть запросы на вождение от отряда этого лидера
      * @param commander игрок — командир своей команды (открепляет любую машину команды, как в Squad)
      * @param squadClaims сколько машин уже закреплено за отрядом игрока
-     * @param engineOff игрок — водитель, у машины двигатель FCP и он заглушен
+     * @param engineOff игрок — водитель, у машины двигатель FCP и он заглушен (мотор — раздел {@link EngineMenu})
      */
     public record State(
             boolean ownTeam,
@@ -122,7 +126,6 @@ public final class VehicleActions {
     public static List<Action> available(State s) {
         List<Action> out = new ArrayList<>();
         if (!s.ownTeam()) return out;
-        if (s.engineOff()) out.add(Action.ENGINE);
         if (s.playerSquad() == 0 && !s.commander()) return out;
         if (s.squadLeader() && s.playerSquad() != 0) {
             if (!s.claimed() && VehicleClaim.canClaimMore(s.squadClaims())) out.add(Action.CLAIM);
