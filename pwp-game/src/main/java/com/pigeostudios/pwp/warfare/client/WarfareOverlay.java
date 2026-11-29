@@ -133,6 +133,7 @@ public class WarfareOverlay {
         ClientStaging.renderHud(gui, width);
 
         ClientLogistics.render(gui); // груз грузовика и подсказка, что делать
+        ClientVehicleSeats.render(gui); // место в технике и как пересесть (как в Squad)
         renderVehicleAmmo(gui, mc, width, height);
         renderPlacementHints(gui, mc, width, height);
         // подсказки при наведении — LookPromptHud (единая плашка); Build Mode резервирует низ-центр, стройка — над ним

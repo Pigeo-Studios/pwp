@@ -404,6 +404,9 @@ public class DownedHandler {
         player.setHealth(2.0F);
         player.setPose(Pose.STANDING);
         PacketHandler.syncDowned(player, false);
+        // как в Squad: поднятый — «ранен» (1 сердце, регенерации нет, повторный нок вскоре — смерть)
+        com.pigeostudios.pwp.warfare.util.PlayerFeedback.info(
+                player, "pwpwarfare.revive.wounded", WarfareConfig.REVIVE_COOLDOWN_SECONDS.get());
     }
 
     /**
