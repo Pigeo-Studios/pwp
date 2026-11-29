@@ -119,6 +119,8 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 - Таймауты входа (Forge-рукопожатие дольше 30 с): клиент — `ConnectionTimeoutMixin`, сервер — `ServerLoginTimeoutMixin` и `-Dforge.readTimeout` (матчам ставит `ServerManager`).
 - Сторож матча — `MatchWatchdog`; AFK — `AfkTicker`/`AfkWatch`; тимкилл — `TeamkillLadder`; закрепление техники — `VehicleClaim` (лимит на отряд), резерв слота площадки — `PadReserve`.
 - Убрать машину без последствий боя (админ, возврат брошенной) — `VehicleActionService.removeQuietly`: голый `discard()` = `DISCARDED`, снимает тикеты и высыпает груз.
+- Удары командира — снаряды SBW по `StrikeArc` (`StrikeShells`), звук и дрон разведки — `AbilityEffects`; разбор установок-сущностей лопатой — `Emplacements` (метка при постройке); прогрузка всей карты — `MapPregen` (флаг `data/pwp_map_pregen.txt`).
+- Совместимость DragonRise со SBW 0.8.9.2 — `DamageModifierCompatMixin` (старый `custom(Function2)`); обновляешь SBW или DragonRise — проверь урон по их машинам.
 - Мотор FCP — только `FcpEngine` (рефлексия, FCP необязателен); раздел «Двигатель» меню J — правило `EngineMenu` (pwp-logic), сервер `EngineStartService` (удержание пункта = `WarfareRadialScreen.Entry.hold`).
 - Выход с сервера посреди боя — смерть (`LeaveRules`, `PlayerLifecycleEvents.onPlayerLoggedOut`); время маршрутов карты — `PathLife` (тики мира с обеих сторон).
 - Краш-отчёты матча лобби копирует в `crash-reports/match_NN-<время>/` до удаления папки матча (`ServerManager.archiveCrashReports`).

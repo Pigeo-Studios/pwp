@@ -1685,9 +1685,21 @@ public class SquadMapRenderer {
         if (!isDraggingMap || btn != 0) return false;
         panX -= (mx - lastMouseX) * effectiveScale();
         panZ -= (my - lastMouseY) * effectiveScale();
+        clampPan();
         lastMouseX = mx;
         lastMouseY = my;
         return true;
+    }
+
+    /** Центр вида — не дальше края зоны карты (раньше карту утаскивали в чёрную пустоту, квадрат «?0»). */
+    private void clampPan() {
+        var p = Minecraft.getInstance().player;
+        if (p == null || ClientData.mapSizeBlocks <= 0) return;
+        double h = ClientData.mapSizeBlocks / 2.0;
+        double cx = Math.max(ClientData.mapCenterX - h, Math.min(ClientData.mapCenterX + h, p.getX() + panX));
+        double cz = Math.max(ClientData.mapCenterZ - h, Math.min(ClientData.mapCenterZ + h, p.getZ() + panZ));
+        panX = cx - p.getX();
+        panZ = cz - p.getZ();
     }
 
     public boolean mouseScrolled(double mx, double my, double delta) {
@@ -1700,6 +1712,7 @@ public class SquadMapRenderer {
             panX += (mx - cxs) * (localScale - ns);
             panZ += (my - cys) * (localScale - ns);
             localScale = ns;
+            clampPan();
             return true;
         }
         ClientData.zoomMap(delta);
