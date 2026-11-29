@@ -1,0 +1,45 @@
+name: Баг
+description: Что-то работает не так в игре, на сервере или в core-service
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: Что случилось
+      description: Что делали, что ожидали, что увидели вместо этого.
+      placeholder: "Командир у ХАБа нажал «Авиаудар» → отказ «Поддержку вызывают у ХАБа»…"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Как повторить
+      placeholder: |
+        1. Карта, режим, сторона
+        2. Роль / кит
+        3. Действие
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Где
+      options:
+        - Клиент (игра)
+        - Матч-сервер
+        - Лобби
+        - core-service / сайт
+        - Лаунчер / сборка
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Версия / коммит
+      placeholder: "rewrite/unified @ a4cacf8a, протокол 18"
+  - type: textarea
+    id: logs
+    attributes:
+      label: Логи
+      description: Строки из logs/latest.log сервера или клиента, crash-report. Без IP, паролей и ключей.
+      render: text

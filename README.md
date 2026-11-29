@@ -1,5 +1,7 @@
 # PWP — «Squad в Minecraft»
 
+[![build](https://github.com/Pigeo-Studios/pwp/actions/workflows/build.yml/badge.svg?branch=rewrite/unified)](https://github.com/Pigeo-Studios/pwp/actions/workflows/build.yml)
+
 Тактический командный шутер на Forge 1.20.1 (Java 17): команды, отряды и лидеры, ФОБы и ралли, тикеты,
 точки захвата, медицина, техника по дивизиям фракций. Режимы: **AAS**, **RAAS**, **Invasion**, малая **«Стычка»** под
 небольшой онлайн и **«Стрельбище»** для тренировки. Клавиши: K — отряд и деплой, Y — тактическое меню, J — техника,
@@ -10,6 +12,8 @@ M — карта, H — шпаргалка.
 | План, этапы, что сделано | [`docs/ROADMAP.md`](docs/ROADMAP.md) |
 | Что проверить в игре | [`docs/TEST_CHECKLIST.md`](docs/TEST_CHECKLIST.md) |
 | Правила кода для агентов и людей | [`AGENTS.md`](AGENTS.md) |
+| Как прислать PR (ветка, проверки, коммиты) | [`CONTRIBUTING.md`](CONTRIBUTING.md) |
+| Сверка с Squad: что есть, чего нет | [`docs/SQUAD_PARITY.md`](docs/SQUAD_PARITY.md) |
 | Гайды для игроков | [`guide/`](guide/) |
 
 ## Из чего состоит

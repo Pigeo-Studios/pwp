@@ -1,0 +1,21 @@
+name: Идея / механика
+description: Новая механика или улучшение (по умолчанию — как в актуальном Squad)
+labels: [enhancement]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: Что сделать
+      description: Что должно появиться у игрока, лидера, командира или админа.
+    validations:
+      required: true
+  - type: textarea
+    id: squad
+    attributes:
+      label: Как это в Squad
+      description: Как механика работает в актуальном Squad (ссылка на вики или патчноут — плюс). Если в Squad нет — почему нужно PWP.
+  - type: textarea
+    id: notes
+    attributes:
+      label: Подробности
+      description: Клавиши, тексты, баланс, на каком экране (новые экраны — карточкой в «Меню PWP»).

@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: План и что уже сделано
+    url: https://github.com/Pigeo-Studios/pwp/blob/rewrite/unified/docs/ROADMAP.md
+    about: Проверьте ROADMAP и SQUAD_PARITY — возможно, задача уже в плане.
