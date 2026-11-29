@@ -215,8 +215,18 @@ public class ServerManager {
                 String dir = serverDir.toAbsolutePath().toString();
                 File sDir = serverDir.toFile();
 
-                ProcessBuilder pb = new ProcessBuilder(
-                        "cmd.exe", "/c", "start", title, "/D", dir, "/WAIT", "cmd", "/c", "run.bat", "nogui");
+                ProcessBuilder pb;
+                if (WINDOWS) {
+                    pb = new ProcessBuilder(
+                            "cmd.exe", "/c", "start", title, "/D", dir, "/WAIT", "cmd", "/c", "run.bat", "nogui");
+                } else {
+                    // Linux (VPS): run.sh Forge-установщика; консоль — в logs/console.log, лог игры пишет сам сервер
+                    pb = new ProcessBuilder("bash", "run.sh", "nogui");
+                    Files.createDirectories(serverDir.resolve("logs"));
+                    pb.redirectErrorStream(true);
+                    pb.redirectOutput(ProcessBuilder.Redirect.appendTo(
+                            serverDir.resolve("logs/console.log").toFile()));
+                }
                 pb.directory(sDir);
                 pb.environment().put("JAVA_HOME", System.getProperty("java.home"));
                 // таймаут входа на матч: Forge-рукопожатие с полной сборкой дольше ванильных 30 с (клиент — миксин)
@@ -478,8 +488,26 @@ public class ServerManager {
         log.info("Generated superbwarfare-server.toml for {}", levelName);
     }
 
+    /** Windows — robocopy/cmd; иначе (Linux VPS) — run.sh, копирование средствами Java, fuser. */
+    static final boolean WINDOWS =
+            System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).startsWith("windows");
+
+    /** Каталоги шаблона, которые в матч не копируются: бэкапы jar от {@code pwp-server.ps1} (сотни МБ на матч). */
+    static boolean skipOnCopy(String dirName) {
+        return dirName.startsWith("mods_backup_");
+    }
+
     /** Убить процесс, слушающий порт (зомби матч-сервер от прошлого запуска). */
     private static void killPort(int port) {
+        if (!WINDOWS) {
+            try {
+                Process p = new ProcessBuilder("sh", "-c", "fuser -k " + port + "/tcp || true").start();
+                p.waitFor(30, TimeUnit.SECONDS);
+            } catch (Exception e) {
+                log.warn("Failed to free port {}: {}", port, e.getMessage());
+            }
+            return;
+        }
         try {
             ProcessBuilder pb = new ProcessBuilder(
                     "cmd.exe",
@@ -496,10 +524,28 @@ public class ServerManager {
 
     private static void robocopy(Path source, Path target) throws IOException {
         Files.createDirectories(target);
+        if (!WINDOWS) {
+            copyTree(source, target);
+            return;
+        }
         String src = source.toAbsolutePath() + "\\";
         String dst = target.toAbsolutePath() + "\\";
         ProcessBuilder pb = new ProcessBuilder(
-                "cmd.exe", "/c", "robocopy", src, dst, "/E", "/MT:2", "/NFL", "/NDL", "/NJH", "/NJS", "/R:0", "/W:0");
+                "cmd.exe",
+                "/c",
+                "robocopy",
+                src,
+                dst,
+                "/E",
+                "/XD",
+                "mods_backup_*",
+                "/MT:2",
+                "/NFL",
+                "/NDL",
+                "/NJH",
+                "/NJS",
+                "/R:0",
+                "/W:0");
         Process p = pb.start();
         try (BufferedReader br = new BufferedReader(new InputStreamReader(p.getInputStream()))) {
             while (br.readLine() != null) {}
@@ -542,5 +588,30 @@ public class ServerManager {
         } catch (java.io.IOException e) {
             log.warn("Иконку мира {} не удалось убрать: {}", icon, e.getMessage());
         }
+    }
+
+    /** Копия дерева без robocopy (Linux): существующие файлы перезаписываются, бэкапы шаблона пропускаются. */
+    static void copyTree(Path source, Path target) throws IOException {
+        Files.walkFileTree(source, new java.nio.file.SimpleFileVisitor<>() {
+            @Override
+            public java.nio.file.FileVisitResult preVisitDirectory(
+                    Path d, java.nio.file.attribute.BasicFileAttributes a) throws IOException {
+                if (!d.equals(source) && skipOnCopy(d.getFileName().toString()))
+                    return java.nio.file.FileVisitResult.SKIP_SUBTREE;
+                Files.createDirectories(target.resolve(source.relativize(d).toString()));
+                return java.nio.file.FileVisitResult.CONTINUE;
+            }
+
+            @Override
+            public java.nio.file.FileVisitResult visitFile(Path f, java.nio.file.attribute.BasicFileAttributes a)
+                    throws IOException {
+                Files.copy(
+                        f,
+                        target.resolve(source.relativize(f).toString()),
+                        StandardCopyOption.REPLACE_EXISTING,
+                        StandardCopyOption.COPY_ATTRIBUTES);
+                return java.nio.file.FileVisitResult.CONTINUE;
+            }
+        });
     }
 }
