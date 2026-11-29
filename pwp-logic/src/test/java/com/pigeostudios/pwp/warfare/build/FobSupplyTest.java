@@ -86,4 +86,12 @@ class FobSupplyTest {
         assertEquals(5, FobSupply.repairCost(50));
         assertEquals(50F, FobSupply.repairFor(5));
     }
+
+    @org.junit.jupiter.api.Test
+    void spawnCostsAmmoNotBuild() {
+        org.junit.jupiter.api.Assertions.assertNull(FobSupply.spawnDeny(true, 30, 30));
+        org.junit.jupiter.api.Assertions.assertEquals(
+                "pwpwarfare.msg.spawn.fob_no_ammo", FobSupply.spawnDeny(true, 0, 30));
+        org.junit.jupiter.api.Assertions.assertNull(FobSupply.spawnDeny(false, 0, 30));
+    }
 }

@@ -86,7 +86,6 @@ public class SquadMapRenderer {
     private static final Map<String, ResourceLocation> MAP_ICONS_CACHE = new HashMap<>();
     private static final Map<String, ResourceLocation> TEX = new java.util.concurrent.ConcurrentHashMap<>();
 
-    private static final ResourceLocation MATS_ICON = new ResourceLocation("pwpwarfare", "textures/gui/mats_icon.png");
     private static final ResourceLocation MARKER_MOVE =
             new ResourceLocation("pwpwarfare", "textures/gui/map_icons/marker_move.png");
     private static final ResourceLocation MARKER_ATTACK =
@@ -504,29 +503,9 @@ public class SquadMapRenderer {
                 g.blit(hubTex, -6, -6, 12, 12, 0, 0, 16, 16, 16, 16);
                 g.pose().popPose();
                 setFilter(hubTex, false);
-                String matsText = String.valueOf(hub.materials);
-                int matsW = PWPTheme.Fonts.display().width(matsText);
                 labels.block((int) sx - 6, (int) sy - 6, 12, 12);
-                var matsSpot = labels.place((int) sx, (int) sy, 6, matsW + 12, 10, 2);
-                if (matsSpot == null) continue;
-                int matsX = matsSpot.x() + 1;
-                int matsY = matsSpot.y() + 1;
-                g.pose().pushPose();
-                g.pose().translate(0, 0, 165);
-                RenderSystem.setShaderColor(1, 1, 1, 1);
-                UIDraw.rect(g, Rect.of(matsX - 1, matsY - 1, matsW + 12, 10), WTheme.MAP_LABEL_BG);
-                setFilter(MATS_ICON, true);
-                g.blit(MATS_ICON, matsX, matsY, 8, 8, 0, 0, 16, 16, 16, 16);
-                setFilter(MATS_ICON, false);
-                UIDraw.text(
-                        g,
-                        Minecraft.getInstance().font,
-                        Component.literal(matsText),
-                        matsX + 10,
-                        matsY,
-                        WTheme.MAP_MATS_TEXT,
-                        false);
-                g.pose().popPose();
+                // стройка и патроны ФОБа (как в Squad: два запаса, логистика возит оба)
+                supplyLabel(g, (int) sx, (int) sy, hub.materials, hub.ammo);
             }
         }
 
@@ -620,16 +599,38 @@ public class SquadMapRenderer {
                 g.drawString(font, n, bx + 1, by, 0xFFFFFFFF, false);
                 g.pose().popPose();
             }
+            if (own && record.truck) supplyLabel(g, sx, sy, record.cargoBuild, record.cargoAmmo);
             if (Math.abs(mx - sx) <= half && Math.abs(my - sy) <= half) hoveredVehicle = record;
         }
+    }
+
+    /** Подпись «молоток N · патроны M» у ФОБа/грузовика (с раскладкой подписей карты). */
+    private void supplyLabel(GuiGraphics g, int x, int y, int build, int ammo) {
+        var font = Minecraft.getInstance().font;
+        String b = String.valueOf(build), a = String.valueOf(ammo);
+        int w = 9 + font.width(b) + 4 + 9 + font.width(a) + 2;
+        var spot = labels.place(x, y, 6, w, 10, 2);
+        if (spot == null) return;
+        int lx = spot.x() + 1, ly = spot.y() + 1;
+        g.pose().pushPose();
+        g.pose().translate(0, 0, 165);
+        UIDraw.rect(g, Rect.of(lx - 1, ly - 1, w, 10), WTheme.MAP_LABEL_BG);
+        com.pigeostudios.pwp.warfare.client.gui.ui.WHud.icon(
+                g, com.pigeostudios.pwp.warfare.client.gui.ui.WarfareIcon.HAMMER, lx, ly, 8, WTheme.MAP_MATS_TEXT);
+        UIDraw.text(g, font, Component.literal(b), lx + 9, ly, WTheme.MAP_MATS_TEXT, false);
+        int ax = lx + 9 + font.width(b) + 4;
+        com.pigeostudios.pwp.warfare.client.gui.ui.WHud.icon(
+                g, com.pigeostudios.pwp.warfare.client.gui.ui.WarfareIcon.AMMO, ax, ly, 8, WTheme.STATUS_WARN);
+        UIDraw.text(g, font, Component.literal(a), ax + 9, ly, WTheme.STATUS_WARN, false);
+        g.pose().popPose();
     }
 
     /**
      * Значок с тёмным контуром в 1 пиксель (4 смещённые чёрные копии под цветной): читается на траве и крышах без
      * квадратной подложки. {@code size} — сторона на экране, {@code uw/uh} — область текстуры, {@code tex} — её размер.
      */
-    static void silhouette(GuiGraphics g, ResourceLocation icon, int x, int y, int size, int u, int v, int uw, int tex,
-            float alpha) {
+    static void silhouette(
+            GuiGraphics g, ResourceLocation icon, int x, int y, int size, int u, int v, int uw, int tex, float alpha) {
         if (alpha <= 0.01F) return;
         RenderSystem.enableBlend();
         RenderSystem.setShaderColor(0F, 0F, 0F, alpha * 0.85F);
@@ -722,7 +723,8 @@ public class SquadMapRenderer {
                 g.drawString(font, n, bx + 1, by, 0xFFFFFFFF, false);
                 g.pose().popPose();
             }
-            if (s.team.equalsIgnoreCase(myTeam) && Math.abs(mx - sx) <= half && Math.abs(my - sy) <= half) hoveredPad = s;
+            if (s.team.equalsIgnoreCase(myTeam) && Math.abs(mx - sx) <= half && Math.abs(my - sy) <= half)
+                hoveredPad = s;
             pending.add(new PadLabel(sx, sy, text, s.blocked));
         }
         // подписи — вторым проходом, когда заблокированы значки всех площадок
@@ -1325,7 +1327,9 @@ public class SquadMapRenderer {
     private void drawPath(GuiGraphics g, double cx, double cz) {
         pathOpacity = WarfareUiSettings.MAP_PATH_OPACITY.get();
         // истёкшие маршруты сервера — убрать из кэша (раньше копились до конца матча)
-        long nowTick = Minecraft.getInstance().level != null ? Minecraft.getInstance().level.getGameTime() : 0L;
+        long nowTick = Minecraft.getInstance().level != null
+                ? Minecraft.getInstance().level.getGameTime()
+                : 0L;
         com.pigeostudios.pwp.warfare.client.PathCache.serverPaths
                 .values()
                 .removeIf(sp -> com.pigeostudios.pwp.warfare.map.PathLife.expired(sp.createdAt(), nowTick));

@@ -108,4 +108,13 @@ public final class FobSupply {
         if (fraction >= 1) return deficit;
         return Math.max(1, (int) Math.floor(deficit * fraction));
     }
+
+    /**
+     * Спавн на ФОБе стоит патронов (пул «Патроны»), как в Squad: раньше списывалась «Стройка», а окно деплоя её же и
+     * проверяло — при нуле патронов «всё ок», потом «нет материалов». null — можно, иначе ключ lang отказа.
+     */
+    public static String spawnDeny(boolean costs, int ammo, int cost) {
+        if (!costs || cost <= 0) return null;
+        return ammo >= cost ? null : "pwpwarfare.msg.spawn.fob_no_ammo";
+    }
 }

@@ -257,7 +257,8 @@ public final class VehicleActionService {
                 d.putInt(WarfareKeys.VEHICLE_CLAIM_SQUAD, WarfareData.of(p).getInt(WarfareKeys.SQUAD_ID));
                 // учёт для лимита — сразу, не ждать синхронизации записей раз в 5 тиков
                 for (var r : WarfareWorldData.get(p.serverLevel()).vehicles.markedVehicles) {
-                    if (r.uuid.equals(v.getUUID())) r.claimSquad = WarfareData.of(p).getInt(WarfareKeys.SQUAD_ID);
+                    if (r.uuid.equals(v.getUUID()))
+                        r.claimSquad = WarfareData.of(p).getInt(WarfareKeys.SQUAD_ID);
                 }
                 d.putString(WarfareKeys.VEHICLE_CLAIM_TEAM, team(p));
                 PlayerFeedback.info(p, "pwpwarfare.vehicle_menu.claimed");
@@ -356,7 +357,8 @@ public final class VehicleActionService {
         v.getCapability(net.minecraftforge.common.capabilities.ForgeCapabilities.ITEM_HANDLER)
                 .ifPresent(h -> {
                     if (h instanceof net.minecraftforge.items.IItemHandlerModifiable m) {
-                        for (int i = 0; i < m.getSlots(); i++) m.setStackInSlot(i, net.minecraft.world.item.ItemStack.EMPTY);
+                        for (int i = 0; i < m.getSlots(); i++)
+                            m.setStackInSlot(i, net.minecraft.world.item.ItemStack.EMPTY);
                     }
                 });
         v.discard();

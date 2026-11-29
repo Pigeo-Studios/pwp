@@ -1,7 +1,7 @@
 package com.pigeostudios.pwp.warfare.client;
 
-import com.pigeostudios.pwp.warfare.look.FreeLook;
 import com.mojang.blaze3d.platform.InputConstants;
+import com.pigeostudios.pwp.warfare.look.FreeLook;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;

@@ -60,7 +60,9 @@ public class SpawnPanel {
     }
 
     public static boolean blocked(DeployData.SpawnPoint sp) {
-        return sp.status() == DeployData.SpawnStatus.BLOCKED || sp.status() == DeployData.SpawnStatus.DESTROYED;
+        return sp.status() == DeployData.SpawnStatus.BLOCKED
+                || sp.status() == DeployData.SpawnStatus.DESTROYED
+                || sp.status() == DeployData.SpawnStatus.NO_AMMO;
     }
 
     public static WarfareIcon typeIcon(String id) {
@@ -78,7 +80,7 @@ public class SpawnPanel {
         return switch (st) {
             case SAFE, HEALTHY -> WTheme.STATUS_OK;
             case COOLDOWN -> WTheme.STATUS_WARN;
-            case BLOCKED, DESTROYED -> WTheme.STATUS_BAD;
+            case BLOCKED, DESTROYED, NO_AMMO -> WTheme.STATUS_BAD;
         };
     }
 
@@ -147,7 +149,12 @@ public class SpawnPanel {
         Component info = pillFits ? Component.empty() : status.copy();
         if (sp.supplies() > 0) {
             if (!info.getString().isEmpty()) info = info.copy().append("  •  ");
-            info = info.copy().append(Component.translatable("gui.pwpwarfare.deploy.spawn.supplies", sp.supplies()));
+            info = info.copy()
+                    .append(Component.translatable(
+                            sp.id().startsWith("HUB")
+                                    ? "gui.pwpwarfare.deploy.spawn.ammo"
+                                    : "gui.pwpwarfare.deploy.spawn.supplies",
+                            sp.supplies()));
         }
         if (sp.distance() > 0) {
             if (!info.getString().isEmpty()) info = info.copy().append("  •  ");

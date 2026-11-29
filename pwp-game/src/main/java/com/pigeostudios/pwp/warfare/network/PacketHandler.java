@@ -387,6 +387,8 @@ public class PacketHandler {
         id = com.pigeostudios.pwp.warfare.server.LogisticsService.register(INSTANCE, id);
         // 19 (29.11.2026): резерв слота площадки за отрядом (ПКМ по площадке на карте) + номер отряда в синхронизации
         id = com.pigeostudios.pwp.warfare.server.VehiclePadService.register(INSTANCE, id);
+        // 19: админ-телепорт с тактической карты (ПКМ → «Телепорт сюда»)
+        id = com.pigeostudios.pwp.warfare.admin.MapTeleport.register(INSTANCE, id);
     }
 
     private static String getFactionName(String currentFaction, boolean isBlue) {

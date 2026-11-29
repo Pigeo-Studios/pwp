@@ -221,15 +221,16 @@ public record PacketRespawnRequest(String type) implements Net.C2S {
                                 return;
                             }
 
-                            if (hubBe.getMaterials() < spawnCost) {
-                                player.sendSystemMessage(Component.translatable(
-                                                "pwpwarfare.msg.spawn.fob_no_mats", hubBe.getMaterials(), spawnCost)
-                                        .withStyle(ChatFormatting.RED));
+                            String deny = com.pigeostudios.pwp.warfare.build.FobSupply.spawnDeny(
+                                    true, hubBe.getAmmo(), spawnCost);
+                            if (deny != null) {
+                                com.pigeostudios.pwp.warfare.util.PlayerFeedback.deny(
+                                        player, deny, hubBe.getAmmo(), spawnCost);
                                 return;
                             }
 
-                            hubBe.consumeMaterials(spawnCost);
-                            h.materials = hubBe.getMaterials();
+                            hubBe.consumeAmmo(spawnCost);
+                            h.ammo = hubBe.getAmmo();
                             data.setDirty();
                             PacketHandler.sendToAllClients(level, data);
                         }

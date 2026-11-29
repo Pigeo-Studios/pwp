@@ -71,7 +71,8 @@ public class TeamSelectionScreen extends PWPSelectionScreen {
     private static Component hint() {
         return Component.translatable(
                 "gui.pwpwarfare.team_select.hint",
-                com.pwp.coreclient.ui.KeyNames.of(com.pigeostudios.pwp.warfare.client.ModKeyBindings.OPEN_SQUAD_MENU_KEY));
+                com.pwp.coreclient.ui.KeyNames.of(
+                        com.pigeostudios.pwp.warfare.client.ModKeyBindings.OPEN_SQUAD_MENU_KEY));
     }
 
     @Override

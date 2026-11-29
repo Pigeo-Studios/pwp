@@ -600,6 +600,7 @@ public final class WTheme {
     public static final float DEATH_VIGNETTE_CLEAR = 0.35F;
     /** Дымка поверх размытого мира (без блюра — {@link #DEATH_BG}). */
     public static final int DEATH_BG_BLURRED = Colors.withAlpha(PWPTheme.Colors.BACKGROUND, 0x99);
+
     public static final int DEATH_TITLE = PWPTheme.Text.DANGER;
     public static final int DEATH_SUB = PWPTheme.Text.MUTED;
     /** Заголовок увеличен в целое число раз (пиксельный шрифт остаётся чётким). */

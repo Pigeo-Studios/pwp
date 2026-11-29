@@ -38,6 +38,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.resources.language.I18n;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -543,8 +544,25 @@ public class SquadMapScreen extends Screen {
                     return true;
                 }
             }
-            if (p != null && !SquadUIHelper.isSquadLeaderOrFTL(p)) return true;
+            boolean leader = p != null && SquadUIHelper.isSquadLeaderOrFTL(p);
             boolean cmd = p != null && isPlayerCMD(p);
+            if (com.pwp.coreclient.admin.AdminPanel.level().ordinal()
+                    >= com.pwp.api.security.AccessLevel.ADMIN.ordinal()) {
+                // админ: «Телепорт сюда» (сервер ставит на поверхность) и, если он лидер, — обычное меню меток
+                List<String> opts = new java.util.ArrayList<>();
+                opts.add(I18n.get("gui.pwpwarfare.map.admin.teleport_here"));
+                if (leader) opts.add(I18n.get("gui.pwpwarfare.map.admin.markers"));
+                int cx = (int) mx, cy = (int) my;
+                contextMenu.show(cx, cy, opts, i -> {
+                    if (i == 0) {
+                        PacketHandler.INSTANCE.sendToServer(
+                                new com.pigeostudios.pwp.warfare.admin.MapTeleport.Request(wx, wz));
+                        onClose();
+                    } else if (i == 1) ctx.open(cx, cy, cmd, pathCb);
+                });
+                return true;
+            }
+            if (!leader) return true;
             ctx.open((int) mx, (int) my, cmd, pathCb);
             return true;
         }
@@ -745,9 +763,7 @@ public class SquadMapScreen extends Screen {
             double sx = mX + mMapW / 2.0 + (sp.pos().getX() - cx) / bpp;
             double sy = mY + mMapH / 2.0 + (sp.pos().getZ() - cz) / bpp;
             double d = Math.sqrt((mx - sx) * (mx - sx) + (my - sy) * (my - sy));
-            if (d < bestD
-                    && sp.status() != DeployData.SpawnStatus.BLOCKED
-                    && sp.status() != DeployData.SpawnStatus.DESTROYED) {
+            if (d < bestD && !com.pigeostudios.pwp.warfare.client.gui.deploy.SpawnPanel.blocked(sp)) {
                 bestD = d;
                 best = sp.id();
             }

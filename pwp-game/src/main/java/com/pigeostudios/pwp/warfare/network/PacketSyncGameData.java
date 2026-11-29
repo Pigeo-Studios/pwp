@@ -228,6 +228,9 @@ public class PacketSyncGameData {
             b.writeInt(v.ticketPenalty);
             b.writeUtf(v.category == null ? "" : v.category);
             b.writeVarInt(v.claimSquad);
+            b.writeBoolean(v.truck);
+            b.writeVarInt(v.cargoBuild);
+            b.writeVarInt(v.cargoAmmo);
         });
         buf.writeCollection(msg.hubs, (b, h) -> {
             b.writeBlockPos(h.pos);
@@ -333,6 +336,9 @@ public class PacketSyncGameData {
                     b.readInt());
             v.category = b.readUtf();
             v.claimSquad = b.readVarInt();
+            v.truck = b.readBoolean();
+            v.cargoBuild = b.readVarInt();
+            v.cargoAmmo = b.readVarInt();
             return v;
         });
         List<WarfareWorldData.HubInfo> hL = buf.readList(b -> {

@@ -334,7 +334,8 @@ public abstract class WarfareRadialScreen extends Screen {
         int total = mainLines.size() + (sub != null ? 1 : 0);
         int y = cy() - total * (font.lineHeight + 1) / 2;
         for (String line : mainLines) {
-            UIDraw.text(g, font, Component.literal(line), cx() - font.width(line) / 2, y, UIDraw.fade(mainColor, a), true);
+            UIDraw.text(
+                    g, font, Component.literal(line), cx() - font.width(line) / 2, y, UIDraw.fade(mainColor, a), true);
             y += font.lineHeight + 1;
         }
         y -= font.lineHeight + 1;

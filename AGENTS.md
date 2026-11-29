@@ -98,6 +98,8 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 - Экраны с `EditBox`: Esc обрабатывать до делегирования в поле. Экраны в превью (`/pwpui`, `-Dpwp.uitest=true`) не шлют пакетов — сеть через слой «источник данных».
 - Текст игроку — только ключи lang (`en_us`/`ru_ru`/`uk_ua`), аргументы `%s`, цвет `withStyle`, §-коды запрещены. Новый ключ — сразу во все три языка (`tools/pwp_doctor.py` проверяет).
 - Клавиши — `KeyMapping` (переназначаемые); важная клавиша — в `assets/pwp_core_client/controls/whitelist.json`.
+- Клавиша в подсказке — только `KeyNames.of(KeyMapping)` (латиница по коду GLFW, мышь — ЛКМ/ПКМ), не `getTranslatedKeyMessage`.
+- Точка мира на экране — `ScreenProjection` с FOV кадра `RenderedFov.get()`, не `options.fov()`.
 
 ### Игровые системы — точки входа
 - Доступность кита — только `KitAccess.unavailableReason` (→ `KitLimits`); кит игрока — `KitUtil.getEffectiveKit`; синхронизация — `KitUtil.syncMyKit`.
@@ -114,7 +116,11 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 - Подключение игрока к матчу из лобби — только `MatchAllocator.connectOrQueue` (очередь + резервные слоты).
 - Техника на карте — площадки слотов (`VehiclePad` в `VehicleRegistry.pads`, тик `VehiclePadService`, таймер `PadTimer`, размер и значок — `VehicleCategory`); выставление машины — только `VehicleSpawning.spawn` (его же зовёт старый блок-спавнер). Таймеры техники клиентам — `PacketHandler.syncSpawners` (только своей команде).
 - Таймауты входа (Forge-рукопожатие дольше 30 с): клиент — `ConnectionTimeoutMixin`, сервер — `ServerLoginTimeoutMixin` и `-Dforge.readTimeout` (матчам ставит `ServerManager`).
-- Сторож матча — `MatchWatchdog`; AFK — `AfkTicker`/`AfkWatch`; тимкилл — `TeamkillLadder`; закрепление техники — `VehicleClaim`.
+- Сторож матча — `MatchWatchdog`; AFK — `AfkTicker`/`AfkWatch`; тимкилл — `TeamkillLadder`; закрепление техники — `VehicleClaim` (лимит на отряд), резерв слота площадки — `PadReserve`.
+- Убрать машину без последствий боя (админ, возврат брошенной) — `VehicleActionService.removeQuietly`: голый `discard()` = `DISCARDED`, снимает тикеты и высыпает груз.
+- Мотор FCP — только `FcpEngine` (рефлексия, FCP необязателен); запуск из меню J — `EngineStartService`.
+- Выход с сервера посреди боя — смерть (`LeaveRules`, `PlayerLifecycleEvents.onPlayerLoggedOut`); время маршрутов карты — `PathLife` (тики мира с обеих сторон).
+- Краш-отчёты матча лобби копирует в `crash-reports/match_NN-<время>/` до удаления папки матча (`ServerManager.archiveCrashReports`).
 
 ## Mixins
 - Конфиги в `<mod>.mixins.json` (с `refmap`), код в пакетах `mixin`; клиентский — `@OnlyIn(Dist.CLIENT)`, серверный — секция `server`.

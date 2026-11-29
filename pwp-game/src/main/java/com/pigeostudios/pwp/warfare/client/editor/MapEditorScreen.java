@@ -191,8 +191,16 @@ public class MapEditorScreen extends Screen {
         comment.setHint(Component.translatable("pwpwarfare.editor.comment.hint"));
         addRenderableWidget(comment);
         int y = bottom.y() + WTheme.FIELD_H + WTheme.GAP;
-        button(Rect.of(bottom.x(), y, bottom.w(), bh), "pwpwarfare.editor.apply_match", null, this::applyMatch)
+        UIButton match = button(
+                        Rect.of(bottom.x(), y, bottom.w(), bh), "pwpwarfare.editor.apply_match", null, this::applyMatch)
                 .style(UIButton.Style.PRIMARY);
+        // «только этот матч» — мир матча (SavedData), до его конца; «в карту» — версия раскладки для всех следующих
+        // матчей. Во время боя сервер правку матча не примет (точки сбросили бы захват) — кнопка сразу объясняет
+        match.tooltip(com.pwp.coreclient.ui.UITooltip.Content.of(Component.translatable(
+                MapEditorSession.matchRunning()
+                        ? "pwpwarfare.editor.error.match_running"
+                        : "pwpwarfare.editor.apply_match.tip")));
+        if (MapEditorSession.matchRunning()) match.setEnabled(false);
         UIButton persist = button(
                 Rect.of(bottom.x(), y + bh + WTheme.GAP, (bottom.w() - WTheme.GAP) * 2 / 3, bh),
                 "pwpwarfare.editor.save_permanent",
@@ -202,6 +210,9 @@ public class MapEditorScreen extends Screen {
             persist.setEnabled(false);
             persist.tooltip(com.pwp.coreclient.ui.UITooltip.Content.of(Component.translatable(
                     MapEditorSession.canPersist() ? "pwpwarfare.editor.no_core" : "pwpwarfare.editor.owner_only")));
+        } else {
+            persist.tooltip(com.pwp.coreclient.ui.UITooltip.Content.of(
+                    Component.translatable("pwpwarfare.editor.save_permanent.tip")));
         }
         int rx = bottom.x() + (bottom.w() - WTheme.GAP) * 2 / 3 + WTheme.GAP;
         button(

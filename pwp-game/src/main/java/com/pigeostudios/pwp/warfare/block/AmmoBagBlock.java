@@ -1,6 +1,5 @@
 package com.pigeostudios.pwp.warfare.block;
 
-import com.pigeostudios.pwp.warfare.build.FobSupply;
 import com.pigeostudios.pwp.warfare.server.AmmoBagService;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
@@ -93,9 +92,7 @@ public class AmmoBagBlock extends Block implements EntityBlock {
             Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
         super.setPlacedBy(level, pos, state, placer, stack);
         if (level.isClientSide || !(placer instanceof ServerPlayer p)) return;
-        int points = stack.getTag() != null && stack.getTag().contains(ITEM_POINTS)
-                ? stack.getTag().getInt(ITEM_POINTS)
-                : FobSupply.BAG_POINTS;
+        int points = com.pigeostudios.pwp.warfare.item.AmmoBagItem.points(stack);
         if (level.getBlockEntity(pos) instanceof AmmoBagBlockEntity bag) {
             bag.init(p.getUUID(), p.getTeam() != null ? p.getTeam().getName().toUpperCase() : "", points);
         }

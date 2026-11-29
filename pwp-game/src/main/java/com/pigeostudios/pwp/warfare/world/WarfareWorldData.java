@@ -1356,6 +1356,10 @@ public class WarfareWorldData extends SavedData {
         public String category = "";
         /** Отряд, за которым закреплена машина (0 — свободна); не сохраняется — обновляет тик, уходит в синк. */
         public int claimSquad;
+        /** Груз логистики (стройка / патроны) — для карты; не сохраняется, берётся с машины раз в 5 тиков. */
+        public int cargoBuild, cargoAmmo;
+        /** Машина — грузовик логистики (на карте подпись груза). */
+        public boolean truck;
 
         public VehicleRecord(
                 UUID uuid,

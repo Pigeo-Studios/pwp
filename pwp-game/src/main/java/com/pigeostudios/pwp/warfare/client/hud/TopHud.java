@@ -256,7 +256,10 @@ public final class TopHud {
             if (a0 <= 0F && a1 <= 0F) continue;
             Rect band = Rect.of(sx0, 0, sx1 - sx0, h - 1);
             UIDraw.gradientH(
-                    g, band, UIDraw.fade(WTheme.TOP_COMPASS_BG, a0 * bgO), UIDraw.fade(WTheme.TOP_COMPASS_BG, a1 * bgO));
+                    g,
+                    band,
+                    UIDraw.fade(WTheme.TOP_COMPASS_BG, a0 * bgO),
+                    UIDraw.fade(WTheme.TOP_COMPASS_BG, a1 * bgO));
             UIDraw.gradientH(
                     g,
                     Rect.of(sx0, h - 1, sx1 - sx0, 1),

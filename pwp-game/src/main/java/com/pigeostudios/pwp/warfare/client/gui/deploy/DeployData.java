@@ -15,7 +15,9 @@ public class DeployData {
         COOLDOWN,
         BLOCKED,
         DESTROYED,
-        HEALTHY
+        HEALTHY,
+        /** ФОБ без патронов на спавн — выбрать нельзя. */
+        NO_AMMO
     }
 
     public record SpawnPoint(String id, String name, BlockPos pos, SpawnStatus status, int supplies, int distance) {}

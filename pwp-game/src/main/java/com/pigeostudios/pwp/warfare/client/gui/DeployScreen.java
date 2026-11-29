@@ -211,12 +211,17 @@ public class DeployScreen extends Screen {
             String id = "HUB:" + hub.pos.getX() + ":" + hub.pos.getY() + ":" + hub.pos.getZ();
             var st = hub.isBlocked
                     ? DeployData.SpawnStatus.BLOCKED
-                    : (ClientData.serverHubSpawnCosts && hub.materials < ClientData.serverHubSpawnCostAmount
-                            ? DeployData.SpawnStatus.COOLDOWN
+                    : (com.pigeostudios.pwp.warfare.build.FobSupply.spawnDeny(
+                                            ClientData.serverHubSpawnCosts,
+                                            hub.ammo,
+                                            ClientData.serverHubSpawnCostAmount)
+                                    != null
+                            ? DeployData.SpawnStatus.NO_AMMO
                             : DeployData.SpawnStatus.SAFE);
             int dh = (int) Math.sqrt(hub.pos.distSqr(pp));
+            // в карточке — патроны ФОБа: ими платят за спавн (стройка — для построек)
             DeployData.spawns.add(new DeployData.SpawnPoint(
-                    id, tr("gui.pwpwarfare.deploy.spawn.fob", hi), hub.pos, st, hub.materials, dh));
+                    id, tr("gui.pwpwarfare.deploy.spawn.fob", hi), hub.pos, st, hub.ammo, dh));
             hi++;
         }
 
@@ -1693,8 +1698,7 @@ public class DeployScreen extends Screen {
             double sx = mcx + (sp.pos().getX() - cx) / bpp;
             double sy = mcy + (sp.pos().getZ() - cz) / bpp;
             double d = Math.sqrt((mx - sx) * (mx - sx) + (my - sy) * (my - sy));
-            boolean blocked =
-                    sp.status() == DeployData.SpawnStatus.BLOCKED || sp.status() == DeployData.SpawnStatus.DESTROYED;
+            boolean blocked = com.pigeostudios.pwp.warfare.client.gui.deploy.SpawnPanel.blocked(sp);
             if (d < bestD && !blocked) {
                 bestD = d;
                 best = sp.id();

@@ -525,7 +525,8 @@ public class InteractionEvents {
         if (!event.isMounting() || event.getLevel().isClientSide()) return;
         if (!(event.getEntityMounting() instanceof ServerPlayer player)) return;
         Entity vehicle = event.getEntityBeingMounted();
-        if (!WarfareData.of(vehicle).contains(WarfareKeys.VEHICLE_TEAM) || !vehicle.getPassengers().isEmpty()) return;
+        if (!WarfareData.of(vehicle).contains(WarfareKeys.VEHICLE_TEAM)
+                || !vehicle.getPassengers().isEmpty()) return;
         WarfareWorldData data = WarfareWorldData.get(player.serverLevel());
         if (data.match.isGameStarted) return;
         if (com.pwp.api.security.PwpPermissions.has(player, com.pwp.api.security.AccessLevel.MODERATOR)) return;

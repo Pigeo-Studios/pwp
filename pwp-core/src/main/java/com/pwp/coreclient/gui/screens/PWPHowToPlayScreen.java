@@ -114,8 +114,9 @@ public class PWPHowToPlayScreen extends Screen {
         String lastCat = "";
         for (KeyMapping k : keys) {
             if (y + rowH >= list.y() && y <= list.bottom()) {
-                Component key =
-                        k.isUnbound() ? Component.translatable("pwp_core.howto.unbound") : com.pwp.coreclient.ui.KeyNames.of(k);
+                Component key = k.isUnbound()
+                        ? Component.translatable("pwp_core.howto.unbound")
+                        : com.pwp.coreclient.ui.KeyNames.of(k);
                 int kw = Math.min(font.width(key), list.w() / 3);
                 Component name =
                         UIDraw.ellipsize(font, Component.translatable(k.getName()), list.w() - kw - Spacing.SM);

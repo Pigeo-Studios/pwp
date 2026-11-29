@@ -56,8 +56,8 @@ public final class VehiclePadService {
             boolean occupied = !loaded || (!isAlive && occupied(level, pad));
             PadTimer.Action a = pad.timer.step(now, active, isAlive, occupied, pad.initialSec, pad.respawnSec);
             if (a == PadTimer.Action.SPAWN) {
-                Entity spawned = VehicleSpawning.spawn(
-                        level, pad.pos, pad.yaw, pad.vehicleId, pad.inventory::get, pad.category);
+                Entity spawned =
+                        VehicleSpawning.spawn(level, pad.pos, pad.yaw, pad.vehicleId, pad.inventory::get, pad.category);
                 pad.timer.spawned(); // не вышло (нет сущности) — повтор по таймеру респавна, лог в VehicleSpawning
                 if (spawned != null) applyReserve(data, pad, spawned);
             }
@@ -192,7 +192,8 @@ public final class VehiclePadService {
         com.pigeostudios.pwp.warfare.network.PacketHandler.syncSpawners(
                 new java.util.ArrayList<>(p.server.getPlayerList().getPlayers()), data.vehicles.spawnerInfos);
         var sq = squadOf(data, team, r.squad());
-        if (sq != null) com.pigeostudios.pwp.warfare.util.PlayerFeedback.info(p, "pwpwarfare.msg.pad.reserved", sq.name);
+        if (sq != null)
+            com.pigeostudios.pwp.warfare.util.PlayerFeedback.info(p, "pwpwarfare.msg.pad.reserved", sq.name);
         else com.pigeostudios.pwp.warfare.util.PlayerFeedback.info(p, "pwpwarfare.msg.pad.unreserved");
     }
 

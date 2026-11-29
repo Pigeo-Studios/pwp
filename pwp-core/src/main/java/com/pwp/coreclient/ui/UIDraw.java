@@ -150,7 +150,9 @@ public final class UIDraw {
             float ty = Math.abs(dy) < 1e-6F ? Float.MAX_VALUE : cy / Math.abs(dy);
             float t = Math.min(tx, ty);
             buf.vertex(m, cx + dx * t, cy + dy * t, 0).color(r, gr, b, al).endVertex();
-            buf.vertex(m, cx + dx * cx * clear, cy + dy * cy * clear, 0).color(r, gr, b, 0F).endVertex();
+            buf.vertex(m, cx + dx * cx * clear, cy + dy * cy * clear, 0)
+                    .color(r, gr, b, 0F)
+                    .endVertex();
         }
         com.mojang.blaze3d.vertex.Tesselator.getInstance().end();
         RenderSystem.disableBlend();

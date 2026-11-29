@@ -64,8 +64,6 @@ public class WarfareOverlay {
     private static final ResourceLocation FLAG_INSURGENCY =
             new ResourceLocation("pwpwarfare", "textures/gui/flags/insurgency.png");
     private static final ResourceLocation FLAG_PMC = new ResourceLocation("pwpwarfare", "textures/gui/flags/pmc.png");
-    private static final ResourceLocation VIGNETTE_TEXTURE =
-            new ResourceLocation("pwpwarfare", "textures/misc/vignette.png");
     private static SquadMapRenderer HUD_SIDE_MAP;
     private static final ResourceLocation MOUSE_LEFT = new ResourceLocation("pwpwarfare", "textures/gui/dig_icon.png");
     private static final ResourceLocation MOUSE_RIGHT =
@@ -102,14 +100,9 @@ public class WarfareOverlay {
                 boolean hud = WHud.hudVisible();
                 if (hud) renderHud(gui, mc, width, height, event.getPartialTick());
                 if (WarfareData.of(mc.player).getBoolean(WarfareKeys.IS_DOWNED)) {
+                    // нок: мягкая радиальная красная виньетка (растянутая текстура давала ступени по краям)
                     RenderSystem.disableDepthTest();
-                    RenderSystem.depthMask(false);
-                    RenderSystem.enableBlend();
-                    RenderSystem.defaultBlendFunc();
-                    RenderSystem.setShaderColor(0.5F, 0.0F, 0.0F, 0.9F);
-                    gui.blit(VIGNETTE_TEXTURE, 0, 0, 0.0F, 0.0F, width, height, width, height);
-                    RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-                    RenderSystem.depthMask(true);
+                    com.pwp.coreclient.ui.UIDraw.radialVignette(gui, width, height, 0xE6800000, 0.3F);
                     RenderSystem.enableDepthTest();
                 }
 
@@ -133,6 +126,7 @@ public class WarfareOverlay {
         ClientStaging.renderHud(gui, width);
 
         ClientLogistics.render(gui); // груз грузовика и подсказка, что делать
+        com.pigeostudios.pwp.warfare.client.hud.AmmoBagHud.render(gui); // остаток мешка с патронами в руке
         ClientVehicleSeats.render(gui); // место в технике и как пересесть (как в Squad)
         renderVehicleAmmo(gui, mc, width, height);
         renderPlacementHints(gui, mc, width, height);
@@ -144,7 +138,8 @@ public class WarfareOverlay {
         if (ClientPlacementHandler.isPlacing()) {
             String cancel = I18n.get(
                     "gui.pwpwarfare.hud.build_cancel",
-                    com.pwp.coreclient.ui.KeyNames.of(ModKeyBindings.TACTICAL_KEY).getString());
+                    com.pwp.coreclient.ui.KeyNames.of(ModKeyBindings.TACTICAL_KEY)
+                            .getString());
             // ширина — под самую длинную строку (отмена длиннее «Повернуть/Поставить»)
             int uiWidth = Math.max(140, PWPTheme.Fonts.display().width(cancel) + 16);
             int uiHeight = 56;
@@ -182,13 +177,7 @@ public class WarfareOverlay {
                     true);
             gui.blit(ICON_CONFIRM, xStart + uiWidth - 20, row2Y, 0.0F, 0.0F, 12, 12, 12, 12);
             // выход из режима стройки (раньше не подсказывался — и Esc не работал, «зависшая» голограмма)
-            gui.drawString(
-                    PWPTheme.Fonts.display(),
-                    cancel,
-                    xStart + 8,
-                    yStart + 44,
-                    -5592406,
-                    true);
+            gui.drawString(PWPTheme.Fonts.display(), cancel, xStart + 8, yStart + 44, -5592406, true);
             RenderSystem.disableBlend();
         }
     }

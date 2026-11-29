@@ -4,7 +4,6 @@ import static com.pigeostudios.pwp.warfare.events.GameLogicEvents.*;
 import static com.pigeostudios.pwp.warfare.events.PlayerItemEvents.*;
 import static com.pigeostudios.pwp.warfare.events.VehicleLossEvents.*;
 
-import com.pigeostudios.pwp.warfare.config.WarfareConfig;
 import com.pigeostudios.pwp.warfare.data.state.PlayerWarfareData;
 import com.pigeostudios.pwp.warfare.data.state.WarfareData;
 import com.pigeostudios.pwp.warfare.data.state.WarfareKeys;
@@ -280,8 +279,28 @@ public final class PlayerLifecycleEvents {
             com.pigeostudios.pwp.warfare.server.TacticalActions.forget(player);
             ServerLevel level = player.serverLevel();
             WarfareWorldData data = WarfareWorldData.get(level);
-            // перезаход в идущий бой сохраняет кит и отряд (в подготовке Invasion — тоже, как в Squad)
-            if (data.match.isGameStarted) return;
+            if (data.match.isGameStarted) {
+                // перезаход в идущий бой сохраняет отряд; вышел живым или в ноке — это смерть с потерей тикета
+                // (как в Squad): при возврате — экран смерти и деплой
+                String team = com.pigeostudios.pwp.warfare.util.Teams.of(player);
+                boolean dies = com.pigeostudios.pwp.warfare.match.LeaveRules.countsAsDeath(
+                        true,
+                        com.pigeostudios.pwp.warfare.server.MatchShutdown.returningToLobby()
+                                || !player.server.isRunning(),
+                        player.isAlive(),
+                        player.isSpectator() || player.isCreative(),
+                        team.equalsIgnoreCase("BLUE") || team.equalsIgnoreCase("RED"),
+                        com.pigeostudios.pwp.warfare.staging.StagingService.inOwnMain(player, data));
+                if (dies) {
+                    if (WarfareData.of(player).getBoolean(WarfareKeys.IS_DOWNED)) {
+                        DownedHandler.forceGiveUp(player);
+                    } else {
+                        WarfareData.of(player).putBoolean(WarfareKeys.GIVING_UP, true);
+                        player.kill();
+                    }
+                }
+                return;
+            }
 
             SquadActions.leaveCurrentSquad(player, data);
             WarfareData.of(player).putString(WarfareKeys.CURRENT_KIT, "Unassigned");
@@ -292,43 +311,5 @@ public final class PlayerLifecycleEvents {
             data.setDirty();
             PacketHandler.syncSquadsAll(data.squadRegistry.squads);
         }
-    }
-
-    public static void leaveCurrentSquad(ServerPlayer player, WarfareWorldData data) {
-        String pName = player.getScoreboardName();
-
-        for (WarfareWorldData.Squad s : data.squadRegistry.squads) {
-            if (s.members.contains(pName)) {
-                s.members.remove(pName);
-                if (s.leader.equals(pName)) {
-                    SquadActions.removeRadio(player);
-                    if (!s.members.isEmpty()) {
-                        s.leader = s.members.get(0);
-                        ServerPlayer newLeader = player.server.getPlayerList().getPlayerByName(s.leader);
-                        if (newLeader != null) {
-                            SquadActions.updatePlayerTags(newLeader, s.id, true);
-                            if ((Boolean) WarfareConfig.AUTO_GIVE_SL_RADIO.get()) {
-                                SquadActions.giveRadio(newLeader);
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        data.squadRegistry.squads.removeIf(sx -> sx.members.isEmpty());
-        data.setDirty();
-        PacketHandler.sendToAllClients(player.serverLevel(), data);
-        WarfareData.of(player).putString(WarfareKeys.CURRENT_KIT, "Unassigned");
-        WarfareData.of(player).putString(WarfareKeys.PENDING_KIT, "");
-        player.getInventory().clearContent();
-        ResupplyHandler.clearCurios(player);
-        player.inventoryMenu.broadcastChanges();
-        player.containerMenu.broadcastChanges();
-        SquadActions.removePlayerTags(player);
-        player.displayClientMessage(
-                Component.translatable("pwpwarfare.msg.squad.left_kit_cleared").withStyle(ChatFormatting.YELLOW), true);
-        data.setDirty();
-        PacketHandler.sendToAllClients(player.serverLevel(), data);
     }
 }

@@ -340,6 +340,20 @@ public class GameLogicEvents {
                                         record.claimSquad = claim;
                                         needsSync = true;
                                     }
+                                    boolean truck =
+                                            com.pigeostudios.pwp.warfare.server.LogisticsService.isTruck(vEntity);
+                                    int cb = truck
+                                            ? com.pigeostudios.pwp.warfare.server.LogisticsService.build(vEntity)
+                                            : 0;
+                                    int ca = truck
+                                            ? com.pigeostudios.pwp.warfare.server.LogisticsService.ammo(vEntity)
+                                            : 0;
+                                    if (record.truck != truck || record.cargoBuild != cb || record.cargoAmmo != ca) {
+                                        record.truck = truck;
+                                        record.cargoBuild = cb;
+                                        record.cargoAmmo = ca;
+                                        needsSync = true;
+                                    }
                                     if (record.x != vEntity.getX() || record.yaw != currentYaw) {
                                         record.x = vEntity.getX();
                                         record.y = vEntity.getY();

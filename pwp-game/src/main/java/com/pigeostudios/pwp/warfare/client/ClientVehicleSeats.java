@@ -4,6 +4,7 @@ import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
 import com.pigeostudios.pwp.warfare.client.gui.ui.WHud;
 import com.pigeostudios.pwp.warfare.client.gui.ui.WTheme;
 import com.pigeostudios.pwp.warfare.client.gui.ui.WarfareIcon;
+import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import com.pwp.coreclient.gui.theme.PWPTheme;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -26,6 +27,7 @@ public final class ClientVehicleSeats {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || !(mc.player.getVehicle() instanceof VehicleEntity v)) return;
         engineHint(g, mc, v);
+        fobHint(g, mc, v);
         int max = v.getMaxPassengers();
         if (max <= 1) return;
         int mine = v.getSeatIndex(mc.player);
@@ -71,12 +73,10 @@ public final class ClientVehicleSeats {
      */
     private static void engineHint(GuiGraphics g, Minecraft mc, VehicleEntity v) {
         if (v.getFirstPassenger() != mc.player) return;
-        if (com.pigeostudios.pwp.warfare.vehicles.FcpEngine.state(v) != com.pigeostudios.pwp.warfare.vehicles.FcpEngine.OFF)
-            return;
+        if (com.pigeostudios.pwp.warfare.vehicles.FcpEngine.state(v)
+                != com.pigeostudios.pwp.warfare.vehicles.FcpEngine.OFF) return;
         if (fcpEngine == null) fcpEngine = byName(mc, "key.fcp.engine_toggle");
-        Component hold = fcpEngine != null
-                ? com.pwp.coreclient.ui.KeyNames.of(fcpEngine)
-                : Component.literal("?");
+        Component hold = fcpEngine != null ? com.pwp.coreclient.ui.KeyNames.of(fcpEngine) : Component.literal("?");
         WHud.stackPlate(
                 g,
                 PWPTheme.Fonts.display(),
@@ -90,6 +90,45 @@ public final class ClientVehicleSeats {
                 WTheme.STATUS_WARN,
                 -1F,
                 WTheme.STATUS_WARN,
+                1F);
+    }
+
+    /**
+     * В грузовике логистики у своего ФОБа — как перекинуть запас: меню техники J (выгрузить стройку/патроны или
+     * забрать с ФОБа). Раньше перекидку у ФОБа не находили (плейтест 29.11).
+     */
+    private static void fobHint(GuiGraphics g, Minecraft mc, VehicleEntity v) {
+        WarfareWorldData.VehicleRecord rec = null;
+        for (var r : ClientData.clientVehicles) {
+            if (v.getUUID().equals(r.uuid)) {
+                rec = r;
+                break;
+            }
+        }
+        if (rec == null || !rec.truck) return;
+        String team = mc.player.getTeam() == null ? "" : mc.player.getTeam().getName();
+        double r = com.pigeostudios.pwp.warfare.config.WarfareConfig.HUB_BUILD_RADIUS.get();
+        boolean near = false;
+        for (var h : ClientData.clientHubs) {
+            if (h.constructed && h.team.equalsIgnoreCase(team) && h.pos.distToCenterSqr(v.position()) <= r * r) {
+                near = true;
+                break;
+            }
+        }
+        if (!near) return;
+        WHud.stackPlate(
+                g,
+                PWPTheme.Fonts.display(),
+                WHud.zones().bottomRightStack(),
+                WarfareIcon.CRATE,
+                Component.translatable(
+                        "gui.pwpwarfare.hud.truck.fob_hint",
+                        com.pwp.coreclient.ui.KeyNames.of(ModKeyBindings.VEHICLE_MENU_KEY)),
+                Component.translatable("gui.pwpwarfare.hud.truck.cargo", rec.cargoBuild, rec.cargoAmmo)
+                        .getString(),
+                WTheme.HUD_VALUE,
+                -1F,
+                WTheme.HUD_POSITIVE,
                 1F);
     }
 

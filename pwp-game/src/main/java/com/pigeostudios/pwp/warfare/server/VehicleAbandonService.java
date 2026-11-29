@@ -38,7 +38,6 @@ public final class VehicleAbandonService {
         return !UNLOADED_RETURNED.isEmpty() && UNLOADED_RETURNED.remove(e.getUUID());
     }
 
-
     @net.minecraftforge.eventbus.api.SubscribeEvent
     public static void onJoin(net.minecraftforge.event.entity.EntityJoinLevelEvent e) {
         if (e.getLevel().isClientSide() || !rejectReturned(e.getEntity())) return;

@@ -389,8 +389,8 @@ public class ServerManager {
         Path reports = si.directory.resolve("crash-reports");
         if (!Files.isDirectory(reports)) return;
         try (var list = Files.list(reports)) {
-            List<Path> files = list.filter(p -> p.toFile().lastModified() >= si.createdAt)
-                    .toList();
+            List<Path> files =
+                    list.filter(p -> p.toFile().lastModified() >= si.createdAt).toList();
             if (files.isEmpty()) return;
             String stamp = new java.text.SimpleDateFormat("yyyyMMdd-HHmmss").format(new Date(GameClock.realMillis()));
             Path dest = Paths.get("crash-reports", si.directory.getFileName() + "-" + stamp);
@@ -417,7 +417,8 @@ public class ServerManager {
             boolean inStack = false;
             for (String line : lines) {
                 if (line.startsWith("Description:")) log.warn("CRASH[{}]: {}", serverId, line);
-                if (line.startsWith("Thread: Server thread") || line.startsWith("java.") && printed == 0) inStack = true;
+                if (line.startsWith("Thread: Server thread") || line.startsWith("java.") && printed == 0)
+                    inStack = true;
                 if (inStack) {
                     log.warn("CRASH[{}]: {}", serverId, line);
                     if (++printed >= 40 || line.isBlank()) inStack = false;
