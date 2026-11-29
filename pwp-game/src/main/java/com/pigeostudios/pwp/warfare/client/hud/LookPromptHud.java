@@ -212,14 +212,26 @@ public final class LookPromptHud {
         return Component.translatable("gui.pwpwarfare.prompt." + suffix);
     }
 
-    /** «Действие · клавиша — действие · …» и, если нужно, «· Материалы: N». */
+    /** «[клавиша] действие» — клавиша цветом акцента ПЕРЕД действием (раньше главная клавиша стояла справа в конце). */
+    static net.minecraft.network.chat.MutableComponent keyed(Component key, Component action, int accent) {
+        return Component.translatable(
+                "gui.pwpwarfare.prompt.keyed",
+                Component.literal("[").append(key).append("]").withStyle(s -> s.withColor(accent)),
+                action);
+    }
+
+    /** «[ПКМ] Сесть · [J] Меню техники · …» и, если нужно, «· Материалы: N». */
     static Component title(Minecraft mc, LookPrompt.Prompt pr, int mats) {
-        net.minecraft.network.chat.MutableComponent t = p(pr.action()).copy();
+        int accent = pr.warn() ? WTheme.HUD_DANGER : PWPTheme.Colors.ACCENT;
+        net.minecraft.network.chat.MutableComponent t =
+                pr.key() == null ? p(pr.action()).copy() : keyed(key(mc, pr.key()), p(pr.action()), accent);
         if (pr.altAction() != null) {
-            t.append(Component.translatable("gui.pwpwarfare.prompt.alt", altKey(mc, pr.altKey()), p(pr.altAction())));
+            t.append(Component.translatable("gui.pwpwarfare.prompt.sep"))
+                    .append(keyed(altKey(mc, pr.altKey()), p(pr.altAction()), accent));
         }
         if (pr.alt2Action() != null) {
-            t.append(Component.translatable("gui.pwpwarfare.prompt.alt", key(mc, pr.alt2Key()), p(pr.alt2Action())));
+            t.append(Component.translatable("gui.pwpwarfare.prompt.sep"))
+                    .append(keyed(key(mc, pr.alt2Key()), p(pr.alt2Action()), accent));
         }
         if (pr.materials() && mats >= 0) {
             // ФОБ — оба пула; ящик — его вид (стройка или боеприпасы)
@@ -249,14 +261,8 @@ public final class LookPromptHud {
             return;
         }
         int accent = prompt.warn() ? WTheme.HUD_DANGER : PWPTheme.Colors.ACCENT;
-        // кнопка мыши — иконкой (ПКМ/ЛКМ), справа только «держать»; клавиатура — подписью клавиши
-        WarfareIcon icon = mouseIcon(mc, prompt.key());
-        String keyText = prompt.key() == null
-                ? ""
-                : icon != null
-                        ? Component.translatable("gui.pwpwarfare.prompt.key.hold_icon")
-                                .getString()
-                        : key(mc, prompt.key()).getString();
+        // клавиши — в тексте перед каждым действием; иконка — мышь (ПКМ/ЛКМ) или метка
+        WarfareIcon icon = prompt.key() == null ? null : mouseIcon(mc, prompt.key());
         if (icon == null) icon = prompt.warn() ? WarfareIcon.TARGET : WarfareIcon.MARKER;
         WHud.contextPlate(
                 e.getGuiGraphics(),
@@ -264,7 +270,7 @@ public final class LookPromptHud {
                 WHud.CTX_LOOK_AT,
                 icon,
                 title(mc, prompt, materials),
-                keyText,
+                "",
                 accent,
                 -1F,
                 accent,

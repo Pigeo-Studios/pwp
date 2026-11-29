@@ -72,6 +72,8 @@ public class PWPContextMenu {
     public void render(GuiGraphics gui, int mx, int my) {
         if (!visible || options == null) return;
         Rect r = Rect.of(x, y, w, h);
+        // плотная подложка: сквозь стекло просвечивали ники и подписи карты
+        UIDraw.rect(gui, r, PWPTheme.Styles.Tooltip.BG | 0xFF000000);
         UIDraw.glass(gui, r, 1F, true);
         var font = PWPTheme.Fonts.display();
         for (int i = 0; i < options.size(); i++) {

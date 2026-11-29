@@ -112,7 +112,14 @@ public final class WHud {
         int y = tier.place(z.u(HudTheme.CONTEXT_H));
         if (y == HudZones.ContextTier.NONE) return false;
         float s = z.scale();
-        int w = Math.min(HudTheme.CONTEXT_W, Math.round(tier.area().w() / s));
+        // ширина по тексту (не уже CONTEXT_W), но в пределах яруса — подсказки не режутся троеточием
+        int need = HudTheme.PLATE_STRIPE
+                + 2 * HudTheme.PAD_X
+                + (icon != null ? HudTheme.ICON + HudTheme.ICON_GAP : 0)
+                + (title != null ? font.width(title) : 0)
+                + (value == null || value.isEmpty() ? 0 : font.width(value) + 2 * HudTheme.PAD_X);
+        int w = Math.min(
+                Math.max(HudTheme.CONTEXT_W, need), Math.round(tier.area().w() / s));
         int h = HudTheme.CONTEXT_H;
         HudDraw.begin(g, tier.area().centerX() - w * s / 2F, y, s);
         HudDraw.plate(g, 0, 0, w, h, accent, o);
