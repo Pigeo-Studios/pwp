@@ -19,13 +19,16 @@ import org.slf4j.LoggerFactory;
  * в наклон — движение «замирает», камера копит крен) снимается, высадка SBW с Alt уходит на F (как «выйти из техники»
  * в Squad), шпаргалка PWP — с H (запуск мотора FCP) на F4. Версия 3 — барражирование SBW с J (меню техники) на L,
  * ванильные «Достижения» с L сняты. Версия 4 — переключение шейдеров Iris снято с K (меню отряда), с M (карта) — выключение микрофона
- * (на «,») и тактическая карта SBW. Флаг {@code config/pwp_keys_migrated.txt}: после неё ручную настройку игрока не трогаем.
+ * (на «,») и тактическая карта SBW. Версия 5 — один набор наклона (Tactical Movement на Q/E, наклон Leaning or Not
+ * снят), клавиши голоса и раций PWP (V, B, G) ничем больше не заняты (ближний бой TaCZ/SBW, смена прицела, группа SVC,
+ * Curios, режим огня PointBlank сняты; режим огня TaCZ — на X, как в Squad), с R снята перезагрузка шейдеров Iris и
+ * уклонение ParCool, с N — выключение голосового чата целиком, с H/C/X — лишние привязки других модов. Флаг {@code config/pwp_keys_migrated.txt}: после неё ручную настройку игрока не трогаем.
  */
 @OnlyIn(Dist.CLIENT)
 public final class KeyDefaultsMigration {
     private static final Logger LOG = LoggerFactory.getLogger(KeyDefaultsMigration.class);
     /** Версия правки: новая правка — новое число (флаг хранит последнюю применённую). */
-    private static final String VERSION = "4";
+    private static final String VERSION = "5";
 
     private static boolean done;
 
@@ -83,6 +86,7 @@ public final class KeyDefaultsMigration {
                 changed |=
                         move(find(mc, "key.superbwarfare.toggle_tactical_map"), map.getKey(), InputConstants.UNKNOWN);
             }
+            changed |= version5(mc);
             if (changed) {
                 KeyMapping.resetMapping();
                 mc.options.save();
@@ -92,6 +96,61 @@ public final class KeyDefaultsMigration {
         } catch (Exception ex) {
             LOG.warn("Правка клавиш по умолчанию не применилась", ex);
         }
+    }
+
+    /** Версия 5: один набор наклона и чистые клавиши голоса/раций (снимается только совпадающая привязка). */
+    private static boolean version5(Minecraft mc) {
+        boolean changed = false;
+        InputConstants.Key none = InputConstants.UNKNOWN;
+        // наклон: Tactical Movement (Q/E) остаётся, Leaning or Not на тех же клавишах снимается
+        changed |= unbindIfSame(mc, "key.leaningornot.lean_left", "key.tactical.leanleft");
+        changed |= unbindIfSame(mc, "key.leaningornot.lean_right", "key.tactical.leanright");
+        // G — командная рация: группа SVC, Curios; режим огня TaCZ — на X (освобождаем X от рывка экзоскелета)
+        KeyMapping command = find(mc, "key.pwpwarfare.command_ptt");
+        if (command != null && !command.isUnbound()) {
+            InputConstants.Key g = command.getKey();
+            InputConstants.Key x = InputConstants.getKey("key.keyboard.x");
+            changed |= move(find(mc, "key.voice_chat_group"), g, none);
+            changed |= move(find(mc, "key.curios.open.desc"), g, none);
+            if (find(mc, "key.tacz.fire_select.desc") != null
+                    && find(mc, "key.tacz.fire_select.desc").getKey().equals(g)) {
+                changed |= move(find(mc, "key.survival_instinct.exo_suit_dash"), x, none);
+                changed |= move(find(mc, "key.tacz.fire_select.desc"), g, x);
+            }
+        }
+        // B — рация отряда
+        KeyMapping squad = find(mc, "key.pwpwarfare.squad_ptt");
+        if (squad != null && !squad.isUnbound()) {
+            changed |= move(find(mc, "key.pointblack.firemode"), squad.getKey(), none);
+            changed |= move(find(mc, "key.warbornrenewed.reb_backpack_toggle"), squad.getKey(), none);
+        }
+        // V — голос рядом
+        KeyMapping voice = find(mc, "key.voice_chat");
+        if (voice != null && !voice.isUnbound()) {
+            for (String id : new String[] {
+                "key.tacz.melee.desc", "key.superbwarfare.melee", "key.tacz.zoom.desc", "key.pointblack.scope_switch"
+            }) changed |= move(find(mc, id), voice.getKey(), none);
+        }
+        // R — перезарядка: перезагрузка шейдеров и уклонение не должны срабатывать вместе с ней
+        InputConstants.Key r = InputConstants.getKey("key.keyboard.r");
+        changed |= move(find(mc, "iris.keybind.reload"), r, none);
+        changed |= move(find(mc, "key.parcool.Dodge"), r, none);
+        // N — выключение голосового чата целиком (случайно — и игрок «немой» весь матч)
+        changed |= move(find(mc, "key.disable_voice_chat"), InputConstants.getKey("key.keyboard.n"), none);
+        // H — запуск мотора и шпаргалка: скрытие иконок и TCT Core; C/X — панели хотбара творчества
+        InputConstants.Key h = InputConstants.getKey("key.keyboard.h");
+        changed |= move(find(mc, "key.hide_icons"), h, none);
+        changed |= move(find(mc, "key.tctcore.tc_tcore_key"), h, none);
+        changed |= move(find(mc, "key.saveToolbarActivator"), InputConstants.getKey("key.keyboard.c"), none);
+        changed |= move(find(mc, "key.loadToolbarActivator"), InputConstants.getKey("key.keyboard.x"), none);
+        return changed;
+    }
+
+    /** Снять {@code id}, если он стоит на той же клавише, что и {@code keep}. */
+    private static boolean unbindIfSame(Minecraft mc, String id, String keep) {
+        KeyMapping k = find(mc, keep);
+        if (k == null || k.isUnbound()) return false;
+        return move(find(mc, id), k.getKey(), InputConstants.UNKNOWN);
     }
 
     private static boolean move(KeyMapping k, InputConstants.Key from, InputConstants.Key to) {
