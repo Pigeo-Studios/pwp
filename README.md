@@ -136,11 +136,11 @@ powershell -ExecutionPolicy Bypass -File tools\pwp-local.ps1 -Build -Start
 powershell -ExecutionPolicy Bypass -File tools\pwp-prism.ps1 -Build
 ```
 
-- Появится инстанс **PWP-dev**; кнопка «Играть» в меню идёт на `127.0.0.1` — локальный стенд `tools\pwp-local.ps1 -Start`
+- Обновится (или появится) инстанс **1.20.1** — один на стенд, в него же кладёт jar `tools\pwp-local.ps1`; кнопка «Играть» в меню идёт на `127.0.0.1` — локальный стенд `tools\pwp-local.ps1 -Start`
   (другой адрес — `-ServerHost`). Вход — офлайн-аккаунтом Prism.
 - Повторный запуск обновляет только изменившиеся jar; свои настройки не перетираются (`-ForceConfig` — взять config из
   Pwpfiles). Лишние jar уходят в `mods_removed_<дата>`.
-- `-Zip` — ещё и `build\prism\PWP-dev.zip`: в Prism «Добавить экземпляр» → «Импорт» → этот файл (передать тестеру).
+- `-Zip` — ещё и `build\prism\1.20.1.zip`: в Prism «Добавить экземпляр» → «Импорт» → этот файл (передать тестеру).
 - Это инстанс для стенда: на прод входят только через лаунчер PWP (сессия и античит-агент), клиента античита в нём нет.
 
 ## Карта за 10 минут

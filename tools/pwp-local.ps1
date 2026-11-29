@@ -23,6 +23,7 @@ param(
     [string]$Lobby = "$env:USERPROFILE\Desktop\PWP-TestLobby\lobby",
     [string]$Template = "",
     [string]$Local = "$env:USERPROFILE\pwp-local",
+    # клиент стенда — тот же инстанс Prism, что обновляет tools\pwp-prism.ps1 (-Name, по умолчанию 1.20.1)
     [string]$Client = "$env:APPDATA\PrismLauncher\instances\1.20.1\minecraft",
     [string]$JavaHome = "C:\Program Files\Java\jdk-17"
 )

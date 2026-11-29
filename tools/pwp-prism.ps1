@@ -3,7 +3,8 @@
   PWP: инстанс Prism Launcher для разработки и теста на локальном стенде — одной командой.
 
 .DESCRIPTION
-  Создаёт (или обновляет) инстанс Prism с той же сборкой, что у игроков:
+  Создаёт (или обновляет) инстанс Prism «1.20.1» — тот же, в который кладёт jar tools\pwp-local.ps1 (второй инстанс
+  не заводить) — с той же сборкой, что у игроков:
     - Minecraft 1.20.1 + Forge той же версии, что в установщике Pwpfiles (forge-installer.jar);
     - моды из Pwpfiles\mods (кроме клиента античита — он работает только с лаунчером PWP) + 3 jar PWP из build\libs (pwp-core, pwp-game, sbwchunkload);
     - config, ганпаки tacz, pointblank, ресурспаки, шейдеры, options.txt из Pwpfiles — только недостающие файлы
@@ -22,7 +23,8 @@
   powershell -ExecutionPolicy Bypass -File tools\pwp-prism.ps1 -Zip
 #>
 param(
-    [string]$Name = "PWP-dev",
+    # один инстанс на стенд — «1.20.1»: в него же кладёт jar tools\pwp-local.ps1 (параметр -Client)
+    [string]$Name = "1.20.1",
     [string]$Instances = "$env:APPDATA\PrismLauncher\instances",
     [string]$Pwpfiles = "",
     [string]$ServerHost = "127.0.0.1",
