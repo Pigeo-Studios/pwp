@@ -25,6 +25,13 @@ public final class VehicleAbandon {
         return prevSince < 0 ? now : prevSince;
     }
 
+    /** Машина у своей площадки (в блоках) — не брошена, даже если чанк выгружен и рядом никого. */
+    public static final double PAD_RADIUS = 12.0;
+
+    public static boolean parkedAtPad(double distSqToPad) {
+        return distSqToPad <= PAD_RADIUS * PAD_RADIUS;
+    }
+
     public static Action step(long since, long now, long limitTicks) {
         if (since < 0 || limitTicks <= 0) return Action.KEEP;
         return now - since >= limitTicks ? Action.RETURN : Action.KEEP;

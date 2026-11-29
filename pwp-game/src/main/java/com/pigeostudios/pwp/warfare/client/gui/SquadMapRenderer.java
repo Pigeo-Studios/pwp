@@ -214,7 +214,7 @@ public class SquadMapRenderer {
         renderMainBases(g, cx, cz, bpp);
         renderArtilleryZones(g, cx, cz, bpp);
         renderStructures(g, cx, cz, bpp);
-        renderVehiclePads(g, cx, cz, bpp);
+        renderVehiclePads(g, cx, cz, bpp, mx, my);
         hoveredVehicle = null;
         renderVehicles(g, cx, cz, bpp, mx, my);
         renderAllPlayers(g, p, cx, cz, bpp);
@@ -669,7 +669,11 @@ public class SquadMapRenderer {
      * Площадки своей техники (этап 16b, как в Squad): где машины нет — тусклый значок и таймер выезда, «занято», если
      * время вышло, а площадку загородили. Наблюдателю — обе команды (сервер шлёт врагу только свои площадки).
      */
-    private void renderVehiclePads(GuiGraphics g, double cx, double cz, double bpp) {
+    /** Площадка своей команды под курсором (последний кадр) — ПКМ резервирует слот за отрядом. */
+    public WarfareWorldData.SpawnerInfo hoveredPad;
+
+    private void renderVehiclePads(GuiGraphics g, double cx, double cz, double bpp, int mx, int my) {
+        hoveredPad = null;
         if (ClientData.clientSpawners == null || ClientData.clientSpawners.isEmpty()) return;
         Minecraft mc = Minecraft.getInstance();
         String myTeam = "NEUTRAL";
@@ -705,6 +709,20 @@ public class SquadMapRenderer {
             g.pose().popPose();
             setFilter(icon, false);
             labels.block(sx - half, sy - half, 2 * half, 2 * half);
+            if (s.reservedSquad != 0) {
+                // номер отряда, за которым зарезервирован слот, — в углу значка, как у закреплённой машины
+                var font = mc.font;
+                String n = String.valueOf(s.reservedSquad);
+                int w = font.width(n) + 2;
+                int bx = sx + half - w + 2, by = sy - half - 3;
+                g.pose().pushPose();
+                g.pose().translate(0, 0, 160);
+                g.fill(bx - 1, by - 1, bx + w + 1, by + font.lineHeight, 0xFF4A8FE0);
+                g.fill(bx, by, bx + w, by + font.lineHeight - 1, 0xEE101418);
+                g.drawString(font, n, bx + 1, by, 0xFFFFFFFF, false);
+                g.pose().popPose();
+            }
+            if (s.team.equalsIgnoreCase(myTeam) && Math.abs(mx - sx) <= half && Math.abs(my - sy) <= half) hoveredPad = s;
             pending.add(new PadLabel(sx, sy, text, s.blocked));
         }
         // подписи — вторым проходом, когда заблокированы значки всех площадок

@@ -22,6 +22,8 @@ public final class VehicleActions {
     public enum Action {
         CLAIM,
         RELEASE,
+        /** Водитель: запустить двигатель FCP (удержание за игрока на сервере, как клавиша FCP). */
+        ENGINE,
         LOCK,
         UNLOCK,
         REQUEST_DRIVE,
@@ -65,6 +67,9 @@ public final class VehicleActions {
      * @param locked «только мой отряд» включено
      * @param needsPermission машина специалиста ещё не выезжала — водить можно только с разрешения лидера
      * @param pendingRequests есть запросы на вождение от отряда этого лидера
+     * @param commander игрок — командир своей команды (открепляет любую машину команды, как в Squad)
+     * @param squadClaims сколько машин уже закреплено за отрядом игрока
+     * @param engineOff игрок — водитель, у машины двигатель FCP и он заглушен
      */
     public record State(
             boolean ownTeam,
@@ -74,7 +79,34 @@ public final class VehicleActions {
             boolean claimAlive,
             boolean locked,
             boolean needsPermission,
-            boolean pendingRequests) {
+            boolean pendingRequests,
+            boolean commander,
+            int squadClaims,
+            boolean engineOff) {
+        /** Без командира, счёта закреплений и мотора (старые вызовы и тесты). */
+        public State(
+                boolean ownTeam,
+                boolean squadLeader,
+                int playerSquad,
+                int claimSquad,
+                boolean claimAlive,
+                boolean locked,
+                boolean needsPermission,
+                boolean pendingRequests) {
+            this(
+                    ownTeam,
+                    squadLeader,
+                    playerSquad,
+                    claimSquad,
+                    claimAlive,
+                    locked,
+                    needsPermission,
+                    pendingRequests,
+                    false,
+                    0,
+                    false);
+        }
+
         boolean claimed() {
             return claimSquad != 0 && claimAlive;
         }
@@ -89,9 +121,11 @@ public final class VehicleActions {
     /** Доступные действия в порядке пунктов радиалки (сверху по часовой). */
     public static List<Action> available(State s) {
         List<Action> out = new ArrayList<>();
-        if (!s.ownTeam() || s.playerSquad() == 0) return out;
-        if (s.squadLeader()) {
-            if (!s.claimed()) out.add(Action.CLAIM);
+        if (!s.ownTeam()) return out;
+        if (s.engineOff()) out.add(Action.ENGINE);
+        if (s.playerSquad() == 0 && !s.commander()) return out;
+        if (s.squadLeader() && s.playerSquad() != 0) {
+            if (!s.claimed() && VehicleClaim.canClaimMore(s.squadClaims())) out.add(Action.CLAIM);
             if (s.mine()) {
                 out.add(s.locked() ? Action.UNLOCK : Action.LOCK);
                 out.add(Action.RELEASE);
@@ -100,9 +134,11 @@ public final class VehicleActions {
                 out.add(Action.APPROVE);
                 out.add(Action.DENY);
             }
-        } else if (s.needsPermission() && (!s.claimed() || s.mine())) {
+        } else if (s.playerSquad() != 0 && s.needsPermission() && (!s.claimed() || s.mine())) {
             out.add(Action.REQUEST_DRIVE);
         }
+        // командир снимает чужое закрепление (машина простаивает у отряда, нужна другому)
+        if (s.commander() && s.claimed() && !(s.squadLeader() && s.mine())) out.add(Action.RELEASE);
         return out;
     }
 

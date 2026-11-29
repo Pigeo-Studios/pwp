@@ -17,9 +17,11 @@ import net.minecraft.world.entity.Entity;
 /**
  * Брошенная техника возвращается в пул ({@link VehicleAbandon}): без экипажа, без своих в радиусе
  * {@code vehicleAbandonRadius}, вне мейнов — через {@code vehicleAbandonSeconds}. Машина убирается без потери тикетов,
- * площадка ({@link VehiclePadService}) видит пропажу и запускает таймер выезда. Команде — уведомление. Тик — раз в
+ * площадка ({@link VehiclePadService}) видит пропажу и запускает таймер выезда. Машина в выгруженном чанке тоже
+ * считается брошенной (там нет ни экипажа, ни своих) и не появляется при загрузке чанка ({@link #rejectReturned}). Команде — уведомление. Тик — раз в
  * секунду из {@code GameLogicEvents}, пока идёт бой.
  */
+@net.minecraftforge.fml.common.Mod.EventBusSubscriber(modid = "pwpwarfare")
 public final class VehicleAbandonService {
     private VehicleAbandonService() {}
 
@@ -27,6 +29,23 @@ public final class VehicleAbandonService {
     private static final Map<UUID, Long> SINCE = new HashMap<>();
     /** Машины, о которых команду уже предупредили (сбрасывается, когда машина перестала быть брошенной). */
     private static final java.util.Set<UUID> WARNED = new java.util.HashSet<>();
+
+    /** Машины, возвращённые в пул, пока их чанк был выгружен: при загрузке не появляются (площадка уже выставила новую). */
+    private static final java.util.Set<UUID> UNLOADED_RETURNED = new java.util.HashSet<>();
+
+    /** Из {@code EntityJoinLevelEvent}: true — сущность — уже возвращённая в пул машина, в мир её не пускать. */
+    public static boolean rejectReturned(Entity e) {
+        return !UNLOADED_RETURNED.isEmpty() && UNLOADED_RETURNED.remove(e.getUUID());
+    }
+
+
+    @net.minecraftforge.eventbus.api.SubscribeEvent
+    public static void onJoin(net.minecraftforge.event.entity.EntityJoinLevelEvent e) {
+        if (e.getLevel().isClientSide() || !rejectReturned(e.getEntity())) return;
+        Entity v = e.getEntity();
+        // отменять вход загруженной с диска сущности ненадёжно — убрать следующим тиком, без тикетов и груза
+        v.getServer().execute(() -> VehicleActionService.removeQuietly(v));
+    }
 
     public static void tick(ServerLevel level, WarfareWorldData data) {
         int seconds = WarfareConfig.VEHICLE_ABANDON_SECONDS.get();
@@ -42,10 +61,11 @@ public final class VehicleAbandonService {
         for (var rec : new ArrayList<>(data.vehicles.markedVehicles)) {
             if (rec.uuid == null || rec.spawnerPos == null) continue; // вне площадок (поставлена админом) — не трогаем
             Entity e = level.getEntity(rec.uuid);
-            if (e == null || !e.isAlive()) continue; // чанк не загружен или уже уничтожена — решит VehicleLossEvents
-            boolean crewed = !e.getPassengers().isEmpty();
-            boolean friendlyNear = friendlyNear(level, e, rec.team, r);
-            boolean inMain = MainZoneFireGuard.inAnyMainZone(e);
+            if (e != null && !e.isAlive()) continue; // уничтожена — решит VehicleLossEvents
+            // чанк выгружен (угнали на край карты, водитель вышел с сервера): там нет ни экипажа, ни своих — брошена
+            boolean crewed = e != null && !e.getPassengers().isEmpty();
+            boolean friendlyNear = e != null && friendlyNear(level, e, rec.team, r);
+            boolean inMain = e != null ? MainZoneFireGuard.inAnyMainZone(e) : unloadedSafe(data, rec);
             long since = VehicleAbandon.since(SINCE.getOrDefault(rec.uuid, -1L), now, crewed, friendlyNear, inMain);
             if (VehicleAbandon.step(since, now, limit) == VehicleAbandon.Action.RETURN) {
                 returnToPool(level, data, rec, e);
@@ -69,6 +89,15 @@ public final class VehicleAbandonService {
         WARNED.retainAll(seen.keySet());
     }
 
+    /** Выгруженная машина по последней известной позиции: в мейне или стоит у своей площадки — не брошена. */
+    private static boolean unloadedSafe(WarfareWorldData data, WarfareWorldData.VehicleRecord rec) {
+        double dx = rec.x - (rec.spawnerPos.getX() + 0.5), dz = rec.z - (rec.spawnerPos.getZ() + 0.5);
+        if (VehicleAbandon.parkedAtPad(dx * dx + dz * dz)) return true;
+        var pos = new net.minecraft.world.phys.Vec3(rec.x, rec.y, rec.z);
+        for (var zone : data.structures.mainZones) if (zone.isInside(pos)) return true;
+        return false;
+    }
+
     private static boolean friendlyNear(ServerLevel level, Entity vehicle, String team, double r) {
         double r2 = r * r;
         for (ServerPlayer p : level.players()) {
@@ -83,7 +112,8 @@ public final class VehicleAbandonService {
             ServerLevel level, WarfareWorldData data, WarfareWorldData.VehicleRecord rec, Entity e) {
         data.vehicles.markedVehicles.removeIf(v -> v.uuid.equals(rec.uuid));
         data.removeApprovedDrivers(rec.uuid);
-        e.discard();
+        if (e != null) VehicleActionService.removeQuietly(e); // без тикетов и без высыпанного груза
+        else UNLOADED_RETURNED.add(rec.uuid); // уберётся при загрузке чанка (onJoin)
         data.setDirty();
         PacketHandler.sendToAllClients(level, data);
         tellTeam(

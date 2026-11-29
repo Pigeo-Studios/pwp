@@ -120,4 +120,16 @@ class VehicleActionsTest {
         assertEquals(List.of(Action.ADMIN_RETURN), VehicleActions.admin(true, false), "без площадки — только в пул");
         assertFalse(VehicleActions.allowed(sl(3, 0, false, false), Action.ADMIN_RETURN), "лидеру — нет");
     }
+
+    @Test
+    void claimLimitCommanderAndEngine() {
+        var atLimit = new State(true, true, 3, 0, false, false, false, false, false, VehicleClaim.MAX_PER_SQUAD, false);
+        assertFalse(VehicleActions.available(atLimit).contains(VehicleActions.Action.CLAIM));
+        var cmd = new State(true, true, 1, 5, true, false, false, false, true, 0, false);
+        assertTrue(VehicleActions.available(cmd).contains(VehicleActions.Action.RELEASE));
+        var grunt = new State(true, false, 1, 5, true, false, false, false, false, 0, false);
+        assertFalse(VehicleActions.available(grunt).contains(VehicleActions.Action.RELEASE));
+        var driver = new State(true, false, 0, 0, false, false, false, false, false, 0, true);
+        assertEquals(java.util.List.of(VehicleActions.Action.ENGINE), VehicleActions.available(driver));
+    }
 }

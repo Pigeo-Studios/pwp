@@ -145,6 +145,10 @@ public final class VehicleActionService {
         boolean fresh = WarfareData.of(v).getBoolean(WarfareKeys.FRESH_VEHICLE)
                 && PacketVehicleDriveRequest.needsLeaderPermission(v);
         boolean pending = leader && !pendingForLeader(p, v).isEmpty();
+        boolean driverEngineOff = p.getVehicle() == v
+                && v.getFirstPassenger() == p
+                && com.pigeostudios.pwp.warfare.vehicles.FcpEngine.state(v)
+                        == com.pigeostudios.pwp.warfare.vehicles.FcpEngine.OFF;
         return new VehicleActions.State(
                 !team.isEmpty() && team.equalsIgnoreCase(vTeam),
                 leader,
@@ -154,7 +158,20 @@ public final class VehicleActionService {
                 alive,
                 WarfareData.of(v).getBoolean(WarfareKeys.VEHICLE_LOCKED),
                 fresh,
-                pending);
+                pending,
+                !team.isEmpty() && PathManager.isTeamCMD(p, team),
+                claimsOf(data, team, mySquad, v.getUUID()),
+                driverEngineOff);
+    }
+
+    /** Сколько живых машин команды закреплено за отрядом (кроме {@code except}) — лимит {@code VehicleClaim}. */
+    public static int claimsOf(WarfareWorldData data, String team, int squad, UUID except) {
+        if (squad == 0) return 0;
+        int n = 0;
+        for (var r : data.vehicles.markedVehicles) {
+            if (r.claimSquad == squad && r.team != null && r.team.equalsIgnoreCase(team) && !r.uuid.equals(except)) n++;
+        }
+        return n;
     }
 
     /** Запросы на машину от игроков отряда этого лидера. */
@@ -235,8 +252,13 @@ public final class VehicleActionService {
         }
         WarfareData d = WarfareData.of(v);
         switch (a) {
+            case ENGINE -> EngineStartService.start(p, v);
             case CLAIM -> {
                 d.putInt(WarfareKeys.VEHICLE_CLAIM_SQUAD, WarfareData.of(p).getInt(WarfareKeys.SQUAD_ID));
+                // учёт для лимита — сразу, не ждать синхронизации записей раз в 5 тиков
+                for (var r : WarfareWorldData.get(p.serverLevel()).vehicles.markedVehicles) {
+                    if (r.uuid.equals(v.getUUID())) r.claimSquad = WarfareData.of(p).getInt(WarfareKeys.SQUAD_ID);
+                }
                 d.putString(WarfareKeys.VEHICLE_CLAIM_TEAM, team(p));
                 PlayerFeedback.info(p, "pwpwarfare.vehicle_menu.claimed");
             }
@@ -305,7 +327,7 @@ public final class VehicleActionService {
                     v.ejectPassengers();
                     data.vehicles.markedVehicles.removeIf(r -> r.uuid.equals(v.getUUID()));
                     data.removeApprovedDrivers(v.getUUID());
-                    v.discard();
+                    removeQuietly(v);
                     if (respawnNow) pad.timer.forceNow(GameClock.worldTicks(level));
                     data.setDirty();
                     com.pigeostudios.pwp.warfare.network.PacketHandler.sendToAllClients(level, data);
@@ -316,6 +338,28 @@ public final class VehicleActionService {
                                     : "pwpwarfare.vehicle_menu.admin.returned");
                     return null;
                 });
+    }
+
+    /**
+     * Убрать машину без последствий боя: {@code discard()} — это {@code RemovalReason.DISCARDED}, его
+     * {@code shouldDestroy()} = true, и {@link com.pigeostudios.pwp.warfare.events.VehicleLossEvents} снимал тикеты
+     * как за потерю, а SBW высыпал груз на землю. Перед удалением — без штрафа и последнего урона, груз и запас
+     * логистики очищаются (машина уходит в пул целиком).
+     */
+    static void removeQuietly(Entity v) {
+        WarfareData d = WarfareData.of(v);
+        d.remove(WarfareKeys.TICKET_PENALTY);
+        d.remove(WarfareKeys.LAST_DAMAGER);
+        d.remove(WarfareKeys.VEHICLE_MATS);
+        d.remove(WarfareKeys.VEHICLE_BUILD);
+        if (v instanceof net.minecraft.world.Container c) c.clearContent();
+        v.getCapability(net.minecraftforge.common.capabilities.ForgeCapabilities.ITEM_HANDLER)
+                .ifPresent(h -> {
+                    if (h instanceof net.minecraftforge.items.IItemHandlerModifiable m) {
+                        for (int i = 0; i < m.getSlots(); i++) m.setStackInSlot(i, net.minecraft.world.item.ItemStack.EMPTY);
+                    }
+                });
+        v.discard();
     }
 
     private static UUID parseUuid(String s) {

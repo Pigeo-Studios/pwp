@@ -516,6 +516,23 @@ public class InteractionEvents {
      * {@link com.pigeostudios.pwp.warfare.vehicles.VehicleClaim#decideSeat}. Идёт после проверки кита/разрешения
      * лидера (HIGHEST), отменённую посадку не трогает.
      */
+    /**
+     * До начала боя (ожидание/отсчёт) техника стоит в мейне, как в Squad, но за руль сесть нельзя — раньше на ней
+     * уезжали до старта (плейтест 29.11). Пассажиром — можно; модератор+ — всегда.
+     */
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onMountBeforeStart(EntityMountEvent event) {
+        if (!event.isMounting() || event.getLevel().isClientSide()) return;
+        if (!(event.getEntityMounting() instanceof ServerPlayer player)) return;
+        Entity vehicle = event.getEntityBeingMounted();
+        if (!WarfareData.of(vehicle).contains(WarfareKeys.VEHICLE_TEAM) || !vehicle.getPassengers().isEmpty()) return;
+        WarfareWorldData data = WarfareWorldData.get(player.serverLevel());
+        if (data.match.isGameStarted) return;
+        if (com.pwp.api.security.PwpPermissions.has(player, com.pwp.api.security.AccessLevel.MODERATOR)) return;
+        event.setCanceled(true);
+        com.pigeostudios.pwp.warfare.util.PlayerFeedback.deny(player, "pwpwarfare.msg.vehicle.before_start");
+    }
+
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void onMountClaim(EntityMountEvent event) {
         if (!event.isMounting() || event.getLevel().isClientSide()) return;
@@ -543,9 +560,21 @@ public class InteractionEvents {
         // isCreative() правом не является (AGENTS.md): водить чужую закреплённую машину — только модератор+
         boolean staff = com.pwp.api.security.PwpPermissions.has(player, com.pwp.api.security.AccessLevel.MODERATOR);
         boolean locked = WarfareData.of(vehicle).getBoolean(WarfareKeys.VEHICLE_LOCKED);
+        int squadClaims = com.pigeostudios.pwp.warfare.server.VehicleActionService.claimsOf(
+                data, team, mySquad, vehicle.getUUID());
         var decision = com.pigeostudios.pwp.warfare.vehicles.VehicleClaim.decideSeat(
-                claim, owner != null, mine, staff, locked, driver);
+                claim, owner != null, mine, staff, locked, driver, squadClaims);
         if (decision == com.pigeostudios.pwp.warfare.vehicles.VehicleClaim.Decision.CLAIM && !autoClaim) return;
+        if (driver
+                && autoClaim
+                && mine > 0
+                && (claim == 0 || owner == null)
+                && !com.pigeostudios.pwp.warfare.vehicles.VehicleClaim.canClaimMore(squadClaims)) {
+            com.pigeostudios.pwp.warfare.util.PlayerFeedback.info(
+                    player,
+                    "pwpwarfare.msg.vehicle.claim_limit",
+                    com.pigeostudios.pwp.warfare.vehicles.VehicleClaim.MAX_PER_SQUAD);
+        }
         switch (decision) {
             case DENY -> {
                 event.setCanceled(true);
@@ -557,6 +586,7 @@ public class InteractionEvents {
             case CLAIM -> {
                 WarfareData.of(vehicle).putInt(WarfareKeys.VEHICLE_CLAIM_SQUAD, mySquad);
                 WarfareData.of(vehicle).putString(WarfareKeys.VEHICLE_CLAIM_TEAM, team);
+                for (var r : data.vehicles.markedVehicles) if (r.uuid.equals(vehicle.getUUID())) r.claimSquad = mySquad;
                 String squadName = data.squadRegistry.squads.stream()
                         .filter(s -> s.id == mySquad && s.team.equalsIgnoreCase(team))
                         .map(s -> s.name)

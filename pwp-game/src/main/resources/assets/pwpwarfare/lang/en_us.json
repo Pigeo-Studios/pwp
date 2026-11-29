@@ -1508,5 +1508,19 @@
     "gui.pwpwarfare.prompt.need_crew_kit": "Needs Mechanic/Pilot kit",
     "gui.pwpwarfare.prompt.enemy_vehicle": "Enemy vehicle",
     "gui.pwpwarfare.prompt.main_supply": "Main supply — vehicles nearby rearm, players heal",
-    "gui.pwpwarfare.hud.build_cancelled": "Placement cancelled"
+    "gui.pwpwarfare.hud.build_cancelled": "Placement cancelled",
+    "gui.pwpwarfare.vehicle_menu.engine": "Start engine",
+    "pwpwarfare.vehicle_menu.engine.starting": "Starting the engine — stay in the driver seat",
+    "pwpwarfare.vehicle_menu.engine.driver_only": "Only the driver can start a stopped engine",
+    "pwpwarfare.msg.vehicle.claim_limit": "Your squad already holds %s vehicles — this one is not claimed",
+    "gui.pwpwarfare.hud.engine.hint": "Engine off: hold [%s] or menu [%s]",
+    "pwpwarfare.cmd.error.paused": "The match is paused",
+    "pwpwarfare.msg.vehicle.before_start": "Vehicles can be driven once the match starts",
+    "pwpwarfare.msg.pad.not_found": "No vehicle slot of your team here",
+    "pwpwarfare.msg.pad.leaders_only": "Only squad leaders and the commander reserve vehicle slots",
+    "pwpwarfare.msg.pad.reserved_other": "This slot is reserved by another squad",
+    "pwpwarfare.msg.pad.limit": "Your squad already holds the maximum of vehicles",
+    "pwpwarfare.msg.pad.reserved": "Slot reserved for squad %s — the vehicle will be theirs on spawn",
+    "pwpwarfare.msg.pad.unreserved": "Slot reservation removed",
+    "gui.pwpwarfare.map.vehicle.pad_reserve_hint": "RMB — reserve for a squad"
 }

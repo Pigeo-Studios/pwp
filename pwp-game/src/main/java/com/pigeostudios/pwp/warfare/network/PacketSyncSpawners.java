@@ -29,6 +29,7 @@ public class PacketSyncSpawners {
             b.writeUtf(s.category == null ? "" : s.category);
             b.writeUtf(s.vehicleName == null ? "" : s.vehicleName);
             b.writeBoolean(s.blocked);
+            b.writeVarInt(s.reservedSquad);
         });
     }
 
@@ -46,6 +47,7 @@ public class PacketSyncSpawners {
             s.category = b.readUtf();
             s.vehicleName = b.readUtf();
             s.blocked = b.readBoolean();
+            s.reservedSquad = b.readVarInt();
             return s;
         }));
     }

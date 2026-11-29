@@ -159,6 +159,8 @@ public final class CommanderAbilities {
         ServerLevel level = p.serverLevel();
         WarfareWorldData data = WarfareWorldData.get(level);
         if (!data.match.isGameStarted) return "pwpwarfare.cmd.error.not_started";
+        // пауза матча (MatchPauseGuard): всё замерло — артналёт/снабжение тоже
+        if (com.pigeostudios.pwp.warfare.events.MatchPauseGuard.isPaused(level)) return "pwpwarfare.cmd.error.paused";
         if (!isCommander(p, data, team)) return "pwpwarfare.cmd.error.not_commander";
         String where = CommanderRules.callDenyReason(
                 com.pigeostudios.pwp.warfare.staging.StagingService.inOwnMain(p, data),

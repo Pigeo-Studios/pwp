@@ -20,6 +20,25 @@ public final class VehicleClaim {
     private VehicleClaim() {}
 
     /**
+     * Сколько машин отряд держит закреплёнными одновременно. Раньше — без предела: отряд закреплял каждую машину, за
+     * руль которой садился, и техника «бесконечно» висела на одном отряде (плейтест 29.11).
+     */
+    public static final int MAX_PER_SQUAD = 2;
+
+    public static boolean canClaimMore(int squadClaims) {
+        return squadClaims < MAX_PER_SQUAD;
+    }
+
+    /**
+     * Посадка водителем с учётом лимита: отряд у предела — машина не закрепляется, но водить её можно.
+     */
+    public static Decision decide(
+            int claimSquad, boolean claimSquadAlive, int playerSquad, boolean staff, int squadClaims) {
+        Decision d = decide(claimSquad, claimSquadAlive, playerSquad, staff);
+        return d == Decision.CLAIM && !canClaimMore(squadClaims) ? Decision.ALLOW : d;
+    }
+
+    /**
      * @param claimSquad id отряда-владельца, 0 — не закреплена
      * @param claimSquadAlive отряд-владелец ещё существует в той же команде
      * @param playerSquad id отряда игрока, 0 — без отряда
@@ -39,7 +58,18 @@ public final class VehicleClaim {
      */
     public static Decision decideSeat(
             int claimSquad, boolean claimSquadAlive, int playerSquad, boolean staff, boolean locked, boolean driver) {
-        if (driver) return decide(claimSquad, claimSquadAlive, playerSquad, staff);
+        return decideSeat(claimSquad, claimSquadAlive, playerSquad, staff, locked, driver, 0);
+    }
+
+    public static Decision decideSeat(
+            int claimSquad,
+            boolean claimSquadAlive,
+            int playerSquad,
+            boolean staff,
+            boolean locked,
+            boolean driver,
+            int squadClaims) {
+        if (driver) return decide(claimSquad, claimSquadAlive, playerSquad, staff, squadClaims);
         boolean claimed = claimSquad != 0 && claimSquadAlive;
         if (locked && claimed && playerSquad != claimSquad && !staff) return Decision.DENY;
         return Decision.ALLOW;

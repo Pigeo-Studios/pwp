@@ -144,6 +144,7 @@ public class VehicleRadialScreen extends WarfareRadialScreen {
                 case "rearm" -> out.add(Entry.of(t("rearm"), WarfareIcon.AMMO, act("rearm", ""))
                         .detail(t("mats", state.has("mats") ? state.get("mats").getAsInt() : 0)));
                 case "roles" -> out.add(Entry.of(t("roles"), WarfareIcon.PERSON, this::openRoles));
+                case "engine" -> out.add(Entry.of(t("engine"), WarfareIcon.VEHICLE, act("engine", "")));
                 case "claim" -> out.add(Entry.of(t("claim"), WarfareIcon.SQUAD, act("claim", "")));
                 case "lock" -> out.add(
                         Entry.of(t("lock"), WarfareIcon.LOCK, act("lock", "")).detail(t("lock.detail")));

@@ -28,6 +28,8 @@ public final class VehiclePad {
     public int initialSec = 60;
     public final NonNullList<ItemStack> inventory = NonNullList.withSize(33, ItemStack.EMPTY);
     public final PadTimer timer = new PadTimer();
+    /** Резерв слота за отрядом команды площадки ({@code PadReserve}); 0 — нет. Снимается при выезде. */
+    public int reservedSquad;
 
     public VehiclePad(BlockPos pos, String team, String category, VehicleCategory.PadSize size) {
         this.pos = pos;

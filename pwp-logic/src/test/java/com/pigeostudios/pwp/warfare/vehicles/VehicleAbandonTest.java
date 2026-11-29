@@ -34,4 +34,10 @@ class VehicleAbandonTest {
         assertEquals(false, VehicleAbandon.shouldWarn(-1, 20 * 130, limit, false), "не брошена");
         assertEquals(true, VehicleAbandon.shouldWarn(0, 0, 20 * 30, false), "срок короче минуты — сразу");
     }
+
+    @org.junit.jupiter.api.Test
+    void parkedAtPadIsNotAbandoned() {
+        org.junit.jupiter.api.Assertions.assertTrue(VehicleAbandon.parkedAtPad(10 * 10));
+        org.junit.jupiter.api.Assertions.assertFalse(VehicleAbandon.parkedAtPad(40 * 40));
+    }
 }

@@ -27,4 +27,12 @@ class VehicleClaimTest {
         assertEquals(CLAIM, VehicleClaim.decide(3, false, 4, false));
         assertEquals(ALLOW, VehicleClaim.decide(3, false, 0, false));
     }
+
+    @Test
+    void squadAtLimitDrivesWithoutClaiming() {
+        assertEquals(CLAIM, VehicleClaim.decide(0, false, 3, false, VehicleClaim.MAX_PER_SQUAD - 1));
+        assertEquals(ALLOW, VehicleClaim.decide(0, false, 3, false, VehicleClaim.MAX_PER_SQUAD));
+        assertEquals(ALLOW, VehicleClaim.decide(3, true, 3, false, VehicleClaim.MAX_PER_SQUAD));
+        assertEquals(DENY, VehicleClaim.decide(3, true, 4, false, 0));
+    }
 }

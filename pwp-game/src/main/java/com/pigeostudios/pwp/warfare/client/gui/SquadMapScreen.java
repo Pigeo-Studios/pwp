@@ -192,6 +192,8 @@ public class SquadMapScreen extends Screen {
         renderBottomBar(g, l);
         if (!ctx.visible && !contextMenu.isVisible() && map.hoveredVehicle != null && map.isMouseOver(mx, my))
             UITooltip.render(g, vehicleTip(map.hoveredVehicle), mx, my, width, height, 1F);
+        else if (!ctx.visible && !contextMenu.isVisible() && map.hoveredPad != null && map.isMouseOver(mx, my))
+            UITooltip.render(g, padTip(map.hoveredPad), mx, my, width, height, 1F);
         if (ctx.visible) ctx.render(g, mx, my);
         if (contextMenu.isVisible()) contextMenu.render(g, mx, my);
         if (pathActive || map.casAim != null) {
@@ -215,6 +217,22 @@ public class SquadMapScreen extends Screen {
     }
 
     /** Тултип значка машины: тип (категория пула) и за каким отрядом закреплена. */
+    private static UITooltip.Content padTip(com.pigeostudios.pwp.warfare.world.WarfareWorldData.SpawnerInfo s) {
+        String key = com.pigeostudios.pwp.warfare.vehicles.VehicleCategory.langKey(s.category);
+        Component title = s.vehicleName != null && !s.vehicleName.isEmpty()
+                ? Component.literal(s.vehicleName)
+                : key != null ? Component.translatable(key) : Component.literal(s.type);
+        List<Component> lines = new java.util.ArrayList<>();
+        if (s.reservedSquad != 0) {
+            lines.add(Component.translatable("gui.pwpwarfare.map.vehicle.claimed_by", s.reservedSquad, ""));
+        }
+        LocalPlayer lp = Minecraft.getInstance().player;
+        if (lp != null && (SquadUIHelper.isSquadLeaderOrFTL(lp) || isPlayerCMD(lp))) {
+            lines.add(Component.translatable("gui.pwpwarfare.map.vehicle.pad_reserve_hint"));
+        }
+        return new UITooltip.Content(title, lines);
+    }
+
     private static UITooltip.Content vehicleTip(com.pigeostudios.pwp.warfare.world.WarfareWorldData.VehicleRecord r) {
         String key = com.pigeostudios.pwp.warfare.vehicles.VehicleCategory.langKey(r.category);
         Component title = key != null ? Component.translatable(key) : Component.literal(r.type);
@@ -464,6 +482,15 @@ public class SquadMapScreen extends Screen {
             return map.mouseClicked(mx, my, btn);
         }
 
+        if (btn == 1 && map.hoveredPad != null) {
+            LocalPlayer lp = Minecraft.getInstance().player;
+            if (lp != null && (SquadUIHelper.isSquadLeaderOrFTL(lp) || isPlayerCMD(lp))) {
+                // резерв слота площадки за отрядом (как в Squad — техника за отрядом до выезда); право решает сервер
+                PacketHandler.INSTANCE.sendToServer(
+                        new com.pigeostudios.pwp.warfare.server.VehiclePadService.Reserve(map.hoveredPad.pos));
+                return true;
+            }
+        }
         if (btn == 1) {
             LocalPlayer p = Minecraft.getInstance().player;
             BiConsumer<String, String> pathCb = (cat, icon) -> {

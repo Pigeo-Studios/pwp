@@ -83,6 +83,15 @@ public class PacketVehicleDriveAnswer {
         if (accept) {
             data.addApprovedDriver(vehicleUUID, requesterUUID);
             WarfareData.of(vehicle).remove(WarfareKeys.FRESH_VEHICLE);
+            // одобренная лидером машина — сразу за отрядом (если свободна и лимит позволяет), чтобы её не увели
+            int squad = WarfareData.of(slPlayer).getInt(WarfareKeys.SQUAD_ID);
+            if (WarfareData.of(vehicle).getInt(WarfareKeys.VEHICLE_CLAIM_SQUAD) == 0
+                    && com.pigeostudios.pwp.warfare.vehicles.VehicleClaim.canClaimMore(
+                            com.pigeostudios.pwp.warfare.server.VehicleActionService.claimsOf(
+                                    data, slTeam, squad, vehicleUUID))) {
+                WarfareData.of(vehicle).putInt(WarfareKeys.VEHICLE_CLAIM_SQUAD, squad);
+                WarfareData.of(vehicle).putString(WarfareKeys.VEHICLE_CLAIM_TEAM, slTeam);
+            }
             requester.displayClientMessage(
                     Component.translatable("pwpwarfare.msg.drive.accepted").withStyle(ChatFormatting.GREEN), true);
         } else {

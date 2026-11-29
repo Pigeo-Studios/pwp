@@ -56,8 +56,10 @@ public final class VehiclePadService {
             boolean occupied = !loaded || (!isAlive && occupied(level, pad));
             PadTimer.Action a = pad.timer.step(now, active, isAlive, occupied, pad.initialSec, pad.respawnSec);
             if (a == PadTimer.Action.SPAWN) {
-                VehicleSpawning.spawn(level, pad.pos, pad.yaw, pad.vehicleId, pad.inventory::get, pad.category);
+                Entity spawned = VehicleSpawning.spawn(
+                        level, pad.pos, pad.yaw, pad.vehicleId, pad.inventory::get, pad.category);
                 pad.timer.spawned(); // не вышло (нет сущности) — повтор по таймеру респавна, лог в VehicleSpawning
+                if (spawned != null) applyReserve(data, pad, spawned);
             }
         }
         refreshInfos(data, alive);
@@ -131,7 +133,94 @@ public final class VehiclePadService {
             info.category = pad.category;
             info.vehicleName = pad.vehicleName;
             info.blocked = pad.timer.blocked();
+            if (pad.reservedSquad != 0 && squadOf(data, pad.team, pad.reservedSquad) == null) pad.reservedSquad = 0;
+            info.reservedSquad = pad.reservedSquad;
             infos.add(info);
         }
+    }
+
+    /** Выехавшая машина зарезервированного слота — сразу за отрядом (если он жив); резерв снят. */
+    private static void applyReserve(WarfareWorldData data, VehiclePad pad, Entity v) {
+        int squad = pad.reservedSquad;
+        pad.reservedSquad = 0;
+        if (squad == 0 || squadOf(data, pad.team, squad) == null) return;
+        com.pigeostudios.pwp.warfare.data.state.WarfareData.of(v)
+                .putInt(com.pigeostudios.pwp.warfare.data.state.WarfareKeys.VEHICLE_CLAIM_SQUAD, squad);
+        com.pigeostudios.pwp.warfare.data.state.WarfareData.of(v)
+                .putString(com.pigeostudios.pwp.warfare.data.state.WarfareKeys.VEHICLE_CLAIM_TEAM, pad.team);
+        for (var r : data.vehicles.markedVehicles) if (r.uuid.equals(v.getUUID())) r.claimSquad = squad;
+    }
+
+    private static WarfareWorldData.Squad squadOf(WarfareWorldData data, String team, int id) {
+        for (var s : data.squadRegistry.squads) if (s.id == id && s.team.equalsIgnoreCase(team)) return s;
+        return null;
+    }
+
+    /** ПКМ по площадке на карте: резерв слота ({@link com.pigeostudios.pwp.warfare.vehicles.PadReserve}). */
+    static void reserve(net.minecraft.server.level.ServerPlayer p, BlockPos pos) {
+        WarfareWorldData data = WarfareWorldData.get(p.serverLevel());
+        VehiclePad pad = data.vehicles.padAt(pos);
+        String team = com.pigeostudios.pwp.warfare.util.Teams.of(p);
+        if (pad == null || team.isEmpty() || !pad.team.equalsIgnoreCase(team)) {
+            com.pigeostudios.pwp.warfare.util.PlayerFeedback.deny(p, "pwpwarfare.msg.pad.not_found");
+            return;
+        }
+        boolean commander = PathManager.isTeamCMD(p, team);
+        int cmdId = team.toUpperCase(java.util.Locale.ROOT).contains("BLUE")
+                ? data.squadRegistry.blueCMDId
+                : data.squadRegistry.redCMDId;
+        List<Integer> squads = data.squadRegistry.squads.stream()
+                .filter(s -> s.team.equalsIgnoreCase(team) && s.id != cmdId)
+                .map(s -> s.id)
+                .sorted()
+                .toList();
+        var wd = com.pigeostudios.pwp.warfare.data.state.WarfareData.of(p);
+        int mySquad = wd.getInt(com.pigeostudios.pwp.warfare.data.state.WarfareKeys.SQUAD_ID);
+        boolean leader = wd.getBoolean(com.pigeostudios.pwp.warfare.data.state.WarfareKeys.IS_SQUAD_LEADER);
+        int claims = VehicleActionService.claimsOf(data, team, mySquad, null);
+        for (VehiclePad other : data.vehicles.pads.values()) {
+            if (other != pad && other.reservedSquad == mySquad && other.team.equalsIgnoreCase(team)) claims++;
+        }
+        var r = com.pigeostudios.pwp.warfare.vehicles.PadReserve.click(
+                pad.reservedSquad, squads, commander, mySquad, leader, claims);
+        if (r.denied()) {
+            com.pigeostudios.pwp.warfare.util.PlayerFeedback.deny(p, r.denyKey());
+            return;
+        }
+        pad.reservedSquad = r.squad();
+        refreshInfos(data, aliveSet(data));
+        com.pigeostudios.pwp.warfare.network.PacketHandler.syncSpawners(
+                new java.util.ArrayList<>(p.server.getPlayerList().getPlayers()), data.vehicles.spawnerInfos);
+        var sq = squadOf(data, team, r.squad());
+        if (sq != null) com.pigeostudios.pwp.warfare.util.PlayerFeedback.info(p, "pwpwarfare.msg.pad.reserved", sq.name);
+        else com.pigeostudios.pwp.warfare.util.PlayerFeedback.info(p, "pwpwarfare.msg.pad.unreserved");
+    }
+
+    private static Set<BlockPos> aliveSet(WarfareWorldData data) {
+        Set<BlockPos> alive = new HashSet<>();
+        for (var v : data.vehicles.markedVehicles) if (v.spawnerPos != null) alive.add(v.spawnerPos);
+        return alive;
+    }
+
+    /** C2S: резерв слота площадки — только позиция, право и отряд сервер решает сам. */
+    public record Reserve(BlockPos pos) implements com.pwp.api.net.Net.C2S {
+        public static void encode(Reserve m, net.minecraft.network.FriendlyByteBuf b) {
+            b.writeBlockPos(m.pos);
+        }
+
+        public static Reserve decode(net.minecraft.network.FriendlyByteBuf b) {
+            return new Reserve(b.readBlockPos());
+        }
+
+        @Override
+        public void handle(net.minecraft.server.level.ServerPlayer sender) {
+            reserve(sender, pos);
+        }
+    }
+
+    public static int register(net.minecraftforge.network.simple.SimpleChannel ch, int id) {
+        return new com.pwp.api.net.Net.Registrar(ch, id)
+                .c2s(Reserve.class, Reserve::encode, Reserve::decode)
+                .nextId();
     }
 }

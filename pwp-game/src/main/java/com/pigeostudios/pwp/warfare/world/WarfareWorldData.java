@@ -1427,6 +1427,8 @@ public class WarfareWorldData extends SavedData {
 
         public String vehicleName = "";
         public boolean blocked;
+        /** Слот зарезервирован за отрядом (номер), 0 — нет. */
+        public int reservedSquad;
 
         public SpawnerInfo(
                 BlockPos pos,

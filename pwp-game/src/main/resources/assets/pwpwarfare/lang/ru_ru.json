@@ -1508,5 +1508,19 @@
     "gui.pwpwarfare.prompt.need_crew_kit": "Нужен кит Механик/Пилот",
     "gui.pwpwarfare.prompt.enemy_vehicle": "Вражеская техника",
     "gui.pwpwarfare.prompt.main_supply": "Главный склад — техника рядом пополняется, игроки лечатся",
-    "gui.pwpwarfare.hud.build_cancelled": "Установка отменена"
+    "gui.pwpwarfare.hud.build_cancelled": "Установка отменена",
+    "gui.pwpwarfare.vehicle_menu.engine": "Запустить двигатель",
+    "pwpwarfare.vehicle_menu.engine.starting": "Запуск двигателя — оставайтесь на месте водителя",
+    "pwpwarfare.vehicle_menu.engine.driver_only": "Запустить заглушённый двигатель может только водитель",
+    "pwpwarfare.msg.vehicle.claim_limit": "За отрядом уже закреплено %s машины — эта не закреплена",
+    "gui.pwpwarfare.hud.engine.hint": "Мотор заглушен: держите [%s] или меню [%s]",
+    "pwpwarfare.cmd.error.paused": "Матч на паузе",
+    "pwpwarfare.msg.vehicle.before_start": "Водить технику можно после начала матча",
+    "pwpwarfare.msg.pad.not_found": "Здесь нет слота техники вашей команды",
+    "pwpwarfare.msg.pad.leaders_only": "Резервировать слоты техники могут лидеры отрядов и командир",
+    "pwpwarfare.msg.pad.reserved_other": "Слот зарезервирован другим отрядом",
+    "pwpwarfare.msg.pad.limit": "За отрядом уже максимум техники",
+    "pwpwarfare.msg.pad.reserved": "Слот закреплён за отрядом %s — машина выедет уже за ним",
+    "pwpwarfare.msg.pad.unreserved": "Резерв слота снят",
+    "gui.pwpwarfare.map.vehicle.pad_reserve_hint": "ПКМ — закрепить за отрядом"
 }

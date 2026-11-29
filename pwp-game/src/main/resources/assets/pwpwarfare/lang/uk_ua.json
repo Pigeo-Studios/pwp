@@ -1508,5 +1508,19 @@
     "gui.pwpwarfare.prompt.need_crew_kit": "Потрібен кіт Механік/Пілот",
     "gui.pwpwarfare.prompt.enemy_vehicle": "Ворожа техніка",
     "gui.pwpwarfare.prompt.main_supply": "Головний склад — техніка поруч поповнюється, гравці лікуються",
-    "gui.pwpwarfare.hud.build_cancelled": "Встановлення скасовано"
+    "gui.pwpwarfare.hud.build_cancelled": "Встановлення скасовано",
+    "gui.pwpwarfare.vehicle_menu.engine": "Запустити двигун",
+    "pwpwarfare.vehicle_menu.engine.starting": "Запуск двигуна — залишайтеся на місці водія",
+    "pwpwarfare.vehicle_menu.engine.driver_only": "Запустити заглушений двигун може лише водій",
+    "pwpwarfare.msg.vehicle.claim_limit": "За загоном уже закріплено %s машини — ця не закріплена",
+    "gui.pwpwarfare.hud.engine.hint": "Мотор заглушено: тримайте [%s] або меню [%s]",
+    "pwpwarfare.cmd.error.paused": "Матч на паузі",
+    "pwpwarfare.msg.vehicle.before_start": "Водити техніку можна після початку матчу",
+    "pwpwarfare.msg.pad.not_found": "Тут немає слота техніки вашої команди",
+    "pwpwarfare.msg.pad.leaders_only": "Резервувати слоти техніки можуть лідери загонів і командир",
+    "pwpwarfare.msg.pad.reserved_other": "Слот зарезервовано іншим загоном",
+    "pwpwarfare.msg.pad.limit": "За загоном уже максимум техніки",
+    "pwpwarfare.msg.pad.reserved": "Слот закріплено за загоном %s — машина виїде вже за ним",
+    "pwpwarfare.msg.pad.unreserved": "Резерв слота знято",
+    "gui.pwpwarfare.map.vehicle.pad_reserve_hint": "ПКМ — закріпити за загоном"
 }
