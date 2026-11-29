@@ -172,6 +172,8 @@
     "pwp_core.mode.raas.desc": "Like AAS, but the point chain is different every match.",
     "pwp_core.mode.training": "Range",
     "pwp_core.mode.training.desc": "Training: any role without limits, tickets are not spent.",
+    "pwp_core.mode.micro": "Micro",
+    "pwp_core.mode.micro.desc": "Up to 20 players on a small area: no vehicles, any points, short match.",
     "pwp_core.lobby.leaders.unavailable": "NO CONNECTION TO STATS SERVER",
     "pwp_core.lobby.leaders.empty": "NO DATA",
     "pwp_core.lobby.leaders.empty_hint": "The leaderboard is still empty",

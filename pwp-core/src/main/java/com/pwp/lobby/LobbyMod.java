@@ -1201,7 +1201,16 @@ public class LobbyMod {
         }
 
         int patternIndex = -1;
-        if (map.capturePointPatterns != null && !map.capturePointPatterns.isEmpty()) {
+        // режим может объявить свой паттерн точек (map_config.modes.<режим>.pattern) — у «Микро» малый участок
+        String modePattern = map.modes != null && map.modes.get(modeId) != null ? map.modes.get(modeId).pattern : null;
+        if (modePattern != null && map.capturePointPatterns != null) {
+            for (int i = 0; i < map.capturePointPatterns.size(); i++)
+                if (modePattern.equalsIgnoreCase(map.capturePointPatterns.get(i).name)) patternIndex = i;
+            if (patternIndex < 0) log.warn("Mode {}: pattern '{}' not found in {}", modeId, modePattern, map.name);
+        }
+        if (patternIndex >= 0) {
+            broadcastPwp(ChatFormatting.GRAY, "pwp_lobby.msg.pattern_chosen", modePattern);
+        } else if (map.capturePointPatterns != null && !map.capturePointPatterns.isEmpty()) {
             patternIndex = new Random().nextInt(map.capturePointPatterns.size());
             broadcastPwp(
                     ChatFormatting.GRAY,

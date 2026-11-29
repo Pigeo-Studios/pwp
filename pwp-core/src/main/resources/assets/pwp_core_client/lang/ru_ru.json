@@ -172,6 +172,8 @@
     "pwp_core.mode.raas.desc": "Как AAS, но цепочка точек каждый матч своя.",
     "pwp_core.mode.training": "Стрельбище",
     "pwp_core.mode.training.desc": "Тренировка: любые роли без лимитов, тикеты не тратятся.",
+    "pwp_core.mode.micro": "Микро",
+    "pwp_core.mode.micro.desc": "До 20 игроков на малом участке: без техники, любые точки, короткий матч.",
     "pwp_core.lobby.leaders.unavailable": "НЕТ СВЯЗИ С СЕРВЕРОМ СТАТИСТИКИ",
     "pwp_core.lobby.leaders.empty": "НЕТ ДАННЫХ",
     "pwp_core.lobby.leaders.empty_hint": "Таблица лидеров пока пуста",

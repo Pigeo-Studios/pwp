@@ -32,6 +32,8 @@ public class MapConfig {
         public int attackerTickets = 300;
         public int defenderTickets = 1400;
         public int captureBonus = 100;
+        /** Имя паттерна точек ({@code capturePointPatterns}) для режима — у «Микро» малый участок карты; null — любой. */
+        public String pattern;
     }
 
     public static class CapturePointPattern {

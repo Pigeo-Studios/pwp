@@ -82,4 +82,19 @@ class GameModesTest {
         assertEquals(GameModes.SMALL_MODE_MIN_TICKETS, GameModes.ticketsFor("skirmish", 120));
         assertEquals(500, GameModes.ticketsFor("unknown", 500));
     }
+
+    @Test
+    void microModeIsSmallAndCapped() {
+        assertEquals(GameModes.MICRO, GameModes.byId("MICRO"));
+        assertFalse(GameModes.MICRO.vehicles());
+        assertEquals(
+                List.of(GameModes.AAS, GameModes.INVASION, GameModes.RAAS, GameModes.MICRO),
+                GameModes.votable(Set.of("micro")));
+        assertEquals(20, GameModes.playerCap("micro", 80));
+        assertEquals(16, GameModes.playerCap("micro", 16));
+        assertEquals(20, GameModes.playerCap("micro", 0));
+        assertEquals(80, GameModes.playerCap("aas", 80));
+        assertEquals(240, GameModes.ticketsFor("micro", 960));
+        assertEquals(GameModes.SMALL_MODE_MIN_TICKETS, GameModes.ticketsFor("micro", 200));
+    }
 }

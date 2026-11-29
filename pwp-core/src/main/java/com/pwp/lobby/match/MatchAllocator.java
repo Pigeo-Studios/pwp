@@ -316,6 +316,8 @@ public class MatchAllocator {
         mi.redTickets = s.redTickets();
         mi.mode = s.mode();
         mi.modeDisplayName = com.pwp.api.match.GameModes.orAas(s.mode()).displayName();
+        // «Микро» — не больше 20 игроков: очередь и резерв лобби считают от этого лимита
+        mi.maxPlayers = com.pwp.api.match.GameModes.playerCap(s.mode(), mi.maxPlayers);
         mi.phase = MatchPhase.STARTING;
     }
 

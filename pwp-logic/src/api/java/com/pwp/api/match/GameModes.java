@@ -17,6 +17,8 @@ import java.util.Locale;
  *       Предлагается в голосовании, только если карта объявила его в {@code modes} map_config.
  *   <li>{@code raas} — Random AAS: как AAS, но цепочка точек каждый матч новая (по одной точке из каждого «слоя»
  *       между мейнами, см. {@code RaasChain}); одна карта — разные бои.
+ *   <li>{@code micro} — «Микро»: до {@link #MICRO_MAX_PLAYERS} игроков (5 на 5 … 10 на 10), без техники, любые точки,
+ *       четверть тикетов; карта объявляет {@code modes.micro} и может задать свой малый набор точек ({@code pattern}).
  *   <li>{@code training} — «Стрельбище»: тренировка без счёта — тикеты не тратятся, лимиты ролей сняты, быстрый
  *       респаун. Только если карта объявила {@code modes.training}.
  * </ul>
@@ -81,7 +83,29 @@ public final class GameModes {
             true,
             true);
 
-    private static final List<Mode> ALL = List.of(AAS, INVASION, SKIRMISH, RAAS, TRAINING);
+    public static final Mode MICRO = new Mode(
+            "micro",
+            "МИКРО",
+            "Микро-бой до 20 игроков на малом участке карты: без техники, любые точки, короткий матч.",
+            Order.FREE,
+            false,
+            true);
+
+    private static final List<Mode> ALL = List.of(AAS, INVASION, SKIRMISH, RAAS, TRAINING, MICRO);
+
+    /** Лимит игроков матча «Микро» (обе команды вместе). */
+    public static final int MICRO_MAX_PLAYERS = 20;
+
+    /** Микро-режим: малый матч с лимитом игроков. */
+    public static boolean isMicro(String id) {
+        return MICRO.id().equalsIgnoreCase(id == null ? "" : id.trim());
+    }
+
+    /** Лимит игроков матча: у «Микро» — не больше {@link #MICRO_MAX_PLAYERS}, остальные — как в карте. */
+    public static int playerCap(String modeId, int mapMaxPlayers) {
+        if (!isMicro(modeId)) return mapMaxPlayers;
+        return mapMaxPlayers <= 0 ? MICRO_MAX_PLAYERS : Math.min(mapMaxPlayers, MICRO_MAX_PLAYERS);
+    }
 
     /** Тренировка: без счёта и лимитов ролей. */
     public static boolean isTraining(String id) {
@@ -138,6 +162,7 @@ public final class GameModes {
     public static int ticketsFor(String modeId, int mapTickets) {
         Mode m = orAas(modeId);
         if (m.vehicles()) return mapTickets;
+        if (m == MICRO) return Math.max(SMALL_MODE_MIN_TICKETS, mapTickets / 4);
         return Math.max(SMALL_MODE_MIN_TICKETS, mapTickets / 2);
     }
 

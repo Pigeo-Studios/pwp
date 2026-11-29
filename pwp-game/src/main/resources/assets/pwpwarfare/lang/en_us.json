@@ -1400,6 +1400,7 @@
     "gui.pwpwarfare.hud.stamina": "Stamina",
     "pwpwarfare.admin.match.mode.raas": "RAAS",
     "pwpwarfare.admin.match.mode.training": "Training range",
+    "pwpwarfare.admin.match.mode.micro": "Micro",
     "key.pwpwarfare.vehicle_menu": "Vehicle actions",
     "key.pwpwarfare.free_look": "Free look",
     "gui.pwpwarfare.vehicle_menu.title": "Vehicle",
