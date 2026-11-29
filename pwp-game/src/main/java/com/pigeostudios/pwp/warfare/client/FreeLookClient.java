@@ -92,8 +92,31 @@ public final class FreeLookClient {
         }
     }
 
+    /** Тело (не камера) этого кадра — руки в обзоре держатся по нему. */
+    private static float bodyPitch;
+
+    /** Поворот рук уже применён в этом кадре (событие рук идёт на каждую руку с общей позой). */
+    private static boolean handsTurned;
+
+    /**
+     * Руки и оружие в обзоре остаются по направлению тела, как в Squad: камера смотрит в сторону, ствол — вперёд. Поза
+     * рук рисуется в пространстве камеры, поэтому доворачиваем её на разницу «камера − тело»: Rx(камера)·Ry(Δрысканья)·
+     * Rx(−тело). Высший приоритет — до TaCZ/PointBlank, которые рисуют оружие в этом же событии.
+     */
+    @SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.HIGHEST)
+    public static void onRenderHand(net.minecraftforge.client.event.RenderHandEvent event) {
+        if (handsTurned || offset.isZero()) return;
+        handsTurned = true;
+        var pose = event.getPoseStack();
+        pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(bodyPitch + offset.pitch()));
+        pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(offset.yaw()));
+        pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(-bodyPitch));
+    }
+
     @SubscribeEvent
     public static void onCameraAngles(ViewportEvent.ComputeCameraAngles event) {
+        handsTurned = false;
+        bodyPitch = (float) event.getPitch();
         long now = System.nanoTime();
         float ticks = Math.min(20F, (now - lastFrameNanos) / 50_000_000F);
         lastFrameNanos = now;

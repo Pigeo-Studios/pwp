@@ -21,7 +21,6 @@ public class MovementHandler {
     private float currentTilt = 0.0f;
     private float prevTilt = 0.0f;
     private float landingStun = 0.0f;
-    private float swayTime = 0.0f;
     private boolean wasInAir = false;
     private int hotbarTimer = 0;
     private int lastSelectedSlot = -1;
@@ -121,18 +120,13 @@ public class MovementHandler {
                 renderSlide);
     }
 
-    // onCameraSetup: наклон камеры и тряска от усталости
+    // onCameraSetup: наклон камеры (крен на прицел не влияет). Тряски усталости здесь больше нет: она качала только
+    // картинку, а TaCZ стреляет по настоящему взгляду — пуля уходила мимо видимого прицела. Раскачка после бега —
+    // StaminaClient (двигает сам взгляд, прицел и пуля совпадают).
     @SubscribeEvent
     public void onCameraSetup(ViewportEvent.ComputeCameraAngles event) {
         float pt = (float) event.getPartialTick();
         event.setRoll(event.getRoll() + Mth.lerp(pt, this.prevTilt, this.currentTilt));
-        this.swayTime += pt * 0.035f;
-        if (this.fatigue > 0.01f) {
-            float amp = this.fatigue * 0.8f;
-            event.setYaw(event.getYaw() + (float) (Math.sin(this.swayTime) + Math.sin(this.swayTime * 0.45f)) * amp);
-            event.setPitch(event.getPitch()
-                    + (float) (Math.cos(this.swayTime * 0.65f) + Math.cos(this.swayTime * 0.25f)) * (amp * 0.5f));
-        }
     }
 
     // onFOVUpdate: изменение FOV от скорости

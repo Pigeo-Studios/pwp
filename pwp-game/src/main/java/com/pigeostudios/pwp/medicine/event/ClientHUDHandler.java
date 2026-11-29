@@ -22,7 +22,6 @@ import net.minecraft.world.scores.Team;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderGuiEvent;
 import net.minecraftforge.client.event.RenderGuiOverlayEvent;
-import net.minecraftforge.client.event.ViewportEvent;
 import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -47,20 +46,36 @@ public class ClientHUDHandler {
     /** Место баннера кровотечения в левом стеке HUD на этот кадр (занято в RenderGuiEvent.Pre). */
     private static int bleedY = WHud.SIDE_NONE;
 
+    /** Смещение взгляда от ранения прошлого тика — применяется разницей, без накопления (как StaminaClient). */
+    private static float woundYaw, woundPitch;
+
+    /**
+     * Раскачка от ранения (HP ≤ 10) — двигает настоящий взгляд игрока, а не только картинку камеры: TaCZ стреляет по
+     * взгляду, и при «картинной» тряске пуля уходила мимо видимого прицела.
+     */
     @SubscribeEvent
-    public static void onCameraSetup(ViewportEvent.ComputeCameraAngles event) {
+    public static void onClientTick(net.minecraftforge.event.TickEvent.ClientTickEvent event) {
+        if (event.phase != net.minecraftforge.event.TickEvent.Phase.END) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.isPaused()) {
+            woundYaw = woundPitch = 0F;
             return;
         }
         float hp = mc.player.getHealth();
-        if (hp <= 10.0f) {
-            float ticks = (float) mc.player.tickCount + (float) event.getPartialTick();
+        float yaw = 0F, pitch = 0F;
+        if (hp <= 10.0f && mc.player.isAlive() && mc.screen == null) {
+            float ticks = (float) mc.player.tickCount;
             float intensity = hp <= 6.0f ? 2.2f : 0.7f;
             float speed = hp <= 6.0f ? 0.12f : 0.07f;
-            event.setYaw(event.getYaw() + (float) Math.sin(ticks * speed) * intensity);
-            event.setPitch(event.getPitch() + (float) Math.cos(ticks * speed * 0.6f) * intensity);
+            yaw = (float) Math.sin(ticks * speed) * intensity;
+            pitch = (float) Math.cos(ticks * speed * 0.6f) * intensity;
         }
+        if (yaw != woundYaw || pitch != woundPitch) {
+            mc.player.setYRot(mc.player.getYRot() + (yaw - woundYaw));
+            mc.player.setXRot(Math.max(-90F, Math.min(90F, mc.player.getXRot() + (pitch - woundPitch))));
+        }
+        woundYaw = yaw;
+        woundPitch = pitch;
     }
 
     @SubscribeEvent
