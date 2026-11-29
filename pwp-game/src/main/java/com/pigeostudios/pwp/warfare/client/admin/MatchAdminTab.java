@@ -184,6 +184,14 @@ public class MatchAdminTab implements AdminTab {
                                 MatchAdminPackets.FORCE_WIN,
                                 new MatchAdminPackets.ForceWin("RED")))
                 .gap()
+                .section(Component.translatable("pwpwarfare.admin.map_pregen.section"))
+                .value(Component.translatable("pwpwarfare.admin.map_pregen.state"), this::pregenText)
+                .buttons(confirmed(
+                        "map_pregen",
+                        UIIcon.REPLAY,
+                        MatchAdminPackets.MAP_PREGEN,
+                        new MatchAdminPackets.MapPregenStart()))
+                .gap()
                 .section(Component.translatable("pwpwarfare.admin.match.reload"))
                 .value(Component.translatable("pwpwarfare.admin.match.last_reload"), this::reportText)
                 .value(Component.translatable("pwpwarfare.admin.match.faction_data"), this::factionDataText)
@@ -284,6 +292,24 @@ public class MatchAdminTab implements AdminTab {
                         new UIModal(label, Component.translatable("pwpwarfare.admin.match." + id + "_confirm"))
                                 .button(Component.translatable("pwp_core.ui.cancel"), UIButton.Style.DARK, null)
                                 .button(label, UIButton.Style.DANGER, () -> send(actionId, packet))));
+    }
+
+    /** Прогрузка карты: «идёт — N% (done/total)» / «готова» / «не прогружена». */
+    private Component pregenText() {
+        if (data == null
+                || !data.raw.has("mapPregen")
+                || !data.raw.get("mapPregen").isJsonObject()) return Component.literal("—");
+        JsonObject p = data.raw.getAsJsonObject("mapPregen");
+        if (p.has("running") && p.get("running").getAsBoolean())
+            return Component.translatable(
+                    "pwpwarfare.admin.map_pregen.running",
+                    p.get("percent").getAsInt(),
+                    p.get("done").getAsInt(),
+                    p.get("total").getAsInt());
+        return Component.translatable(
+                p.has("ready") && p.get("ready").getAsBoolean()
+                        ? "pwpwarfare.admin.map_pregen.ready"
+                        : "pwpwarfare.admin.map_pregen.not_ready");
     }
 
     /** Итог последней перезагрузки map_config (с сервера, уже переведён). */

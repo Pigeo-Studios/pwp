@@ -442,6 +442,7 @@ public final class MatchAdmin {
         AdminInput.Phase phase = AdminInput.phase(
                 m.isPaused, m.countdownActive, m.invasionSetupActive, m.waitingActive, m.voteActive, m.isGameStarted);
         o.addProperty("phase", phase.name());
+        o.add("mapPregen", com.pigeostudios.pwp.warfare.server.map.MapPregen.status(level));
         int timer =
                 switch (phase) {
                     case WAITING -> m.waitingTimer;

@@ -391,6 +391,8 @@ public class PacketHandler {
         id = com.pigeostudios.pwp.warfare.admin.MapTeleport.register(INSTANCE, id);
         // 20 (29.11.2026): ЛКМ лопатой по установке-сущности (миномёт, ПТРК, РЭБ, пулемёты) — разбор/подкоп
         id = com.pigeostudios.pwp.warfare.server.Emplacements.register(INSTANCE, id);
+        // 20: админ — прогрузить всю карту (чанки зоны и тайлы)
+        id = com.pigeostudios.pwp.warfare.admin.MatchAdminPackets.registerV20(INSTANCE, id);
     }
 
     private static String getFactionName(String currentFaction, boolean isBlue) {

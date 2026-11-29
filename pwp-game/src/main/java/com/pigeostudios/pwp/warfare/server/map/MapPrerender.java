@@ -71,6 +71,12 @@ public final class MapPrerender {
         reset();
     }
 
+    /** Зона прогружена заново (MapPregen) — пересобрать очередь тайлов на ближайшем тике. */
+    public static void invalidate() {
+        zoneSig = null;
+        tickCounter = ZONE_CHECK_TICKS;
+    }
+
     private static void reset() {
         QUEUE.clear();
         TO_SNAPSHOT.clear();

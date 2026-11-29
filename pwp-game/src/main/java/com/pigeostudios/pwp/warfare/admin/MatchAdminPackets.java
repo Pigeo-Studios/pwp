@@ -29,6 +29,7 @@ public final class MatchAdminPackets {
     public static final String SET_FACTION = "match.setFaction";
     public static final String SET_TICKETS = "match.setTickets";
     public static final String SET_WAITING = "match.setWaiting";
+    public static final String MAP_PREGEN = "match.mapPregen";
 
     private MatchAdminPackets() {}
 
@@ -279,6 +280,30 @@ public final class MatchAdminPackets {
                 return null;
             });
         }
+    }
+
+    /** Прогрузить всю карту (чанки зоны, затем тайлы) — MapPregen. */
+    public record MapPregenStart() implements Net.C2S {
+        public static void encode(MapPregenStart m, FriendlyByteBuf b) {}
+
+        public static MapPregenStart decode(FriendlyByteBuf b) {
+            return new MapPregenStart();
+        }
+
+        @Override
+        public void handle(ServerPlayer s) {
+            run(s, this, MAP_PREGEN, AccessLevel.ADMIN, () -> {
+                String err = com.pigeostudios.pwp.warfare.server.map.MapPregen.start(s.serverLevel());
+                return err; // null — запущено (ответ «OK» и статус во вкладке)
+            });
+        }
+    }
+
+    /** Протокол 20 — в самый конец канала. */
+    public static int registerV20(net.minecraftforge.network.simple.SimpleChannel ch, int id) {
+        return new Net.Registrar(ch, id)
+                .c2s(MapPregenStart.class, MapPregenStart::encode, MapPregenStart::decode)
+                .nextId();
     }
 
     /** Протокол 12 — в самый конец канала (после PlayerAdminPackets.registerV12). */
