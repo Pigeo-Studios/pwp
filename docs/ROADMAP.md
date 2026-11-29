@@ -113,7 +113,7 @@
   убраны несовместимые `sbw_ew_addon` 1.1.1, `taczadditions` 1.3.6, MCSP 1.0.10. В git Pwpfiles и на прод — после решения по FCP.
   Пул техники: `maps/vehicles/import.sql` в БД (США: Хамви `fcp:hmmwv_soft_top`, UH-60).
 - **Деплой:** `tools\pwp-server.ps1 -Build -Server <лобби>,<match_template>` — 3 jar на лобби, шаблон матча и клиентов. Протоколы
-  warfare = 16, core = 10: старый клиент не войдёт — обновить всех через лаунчер. В `config/pwp-server.json` лобби
+  warfare = 18, core = 10: старый клиент не войдёт — обновить всех через лаунчер. В `config/pwp-server.json` лобби
   поставить `"prewarm": true` (в старом файле записано `false`).
 - **Лобби:** в `user_jvm_args.txt` лобби добавить `-Dforge.readTimeout=120` (матч-серверам его ставит само лобби): иначе
   игрок на слабом ПК может вылететь по таймауту при входе.
