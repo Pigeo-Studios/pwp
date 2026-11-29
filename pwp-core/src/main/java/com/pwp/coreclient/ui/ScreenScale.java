@@ -29,23 +29,24 @@ public final class ScreenScale {
         return n.startsWith("com.pwp.") || n.startsWith("com.pigeostudios.");
     }
 
-    private static double baseScale(Minecraft mc) {
-        return mc.getWindow().calculateScale(mc.options.guiScale().get(), mc.isEnforceUnicode());
-    }
-
-    /** Масштаб окна под экран {@code s}: дробный для PWP при ползунке &lt; 100%, иначе обычный. */
-    private static double wanted(Minecraft mc, Screen s) {
-        double base = baseScale(mc);
-        float k = CoreUiSettings.SCREEN_SCALE.get();
-        if (!isPwp(s) || k >= 0.999F) return base;
-        return Math.max(1.0, base * k);
-    }
+    /** Масштаб окна до нашей правки (NaN — окно в своём масштабе, мы ничего не меняли). */
+    private static double natural = Double.NaN;
 
     @SubscribeEvent
     public static void onInit(ScreenEvent.Init.Pre e) {
         Minecraft mc = Minecraft.getInstance();
         Window w = mc.getWindow();
-        double target = wanted(mc, e.getScreen());
+        float k = CoreUiSettings.SCREEN_SCALE.get();
+        boolean shrink = isPwp(e.getScreen()) && k < 0.999F;
+        double target;
+        if (shrink) {
+            if (Double.isNaN(natural)) natural = w.getGuiScale();
+            target = Math.max(1.0, natural * k);
+        } else {
+            if (Double.isNaN(natural)) return; // ползунок 100% или не наш экран — масштаб окна не трогаем
+            target = natural;
+            natural = Double.NaN;
+        }
         if (Math.abs(w.getGuiScale() - target) < 1e-6) return;
         w.setGuiScale(target);
         // размеры экрана уже записаны из прежнего масштаба — перезаписать до init() экрана
@@ -55,18 +56,22 @@ public final class ScreenScale {
 
     @SubscribeEvent
     public static void onClientTick(TickEvent.ClientTickEvent e) {
-        if (e.phase != TickEvent.Phase.END) return;
+        if (e.phase != TickEvent.Phase.END || Double.isNaN(natural)) return;
         Minecraft mc = Minecraft.getInstance();
-        if (mc.getWindow() == null || mc.options == null) return;
-        // экран закрыт (HUD) или сменился без init — вернуть обычный масштаб
         if (isPwp(mc.screen)) return;
-        double base = baseScale(mc);
-        if (Math.abs(mc.getWindow().getGuiScale() - base) > 1e-6) mc.getWindow().setGuiScale(base);
+        // экран PWP закрыт (HUD) — вернуть масштаб окна, какой был
+        mc.getWindow().setGuiScale(natural);
+        natural = Double.NaN;
     }
 
     /** Ползунок сдвинули при открытом экране — пересобрать экран в новом масштабе. */
     public static void reapply() {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.screen != null && isPwp(mc.screen)) mc.execute(mc::resizeDisplay);
+        if (mc.screen == null || !isPwp(mc.screen)) return;
+        mc.execute(() -> {
+            // resizeDisplay вернёт окну обычный масштаб и пересоберёт экран — наш onInit применит новый ползунок
+            natural = Double.NaN;
+            mc.resizeDisplay();
+        });
     }
 }
