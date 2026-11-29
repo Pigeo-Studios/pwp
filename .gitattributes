@@ -1,0 +1,5 @@
+
+# скрипты и службы VPS — только LF (bash/systemd на Linux)
+tools/vps/*.sh text eol=lf
+tools/vps/*.service text eol=lf
+tools/vps/*.timer text eol=lf
