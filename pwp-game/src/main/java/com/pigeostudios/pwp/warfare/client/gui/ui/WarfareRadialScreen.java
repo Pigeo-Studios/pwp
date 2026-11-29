@@ -220,7 +220,10 @@ public abstract class WarfareRadialScreen extends Screen {
             String l = e.label().getString();
             need = Math.max(need, RadialLayout.need(font.width(l), longestWord(l), LABEL_LINES));
         }
-        return RadialLayout.outerFor(need, 360.0 / n, WTheme.RADIAL_INNER_RATIO, 0F, Float.MAX_VALUE);
+        float byChord = RadialLayout.outerFor(need, 360.0 / n, WTheme.RADIAL_INNER_RATIO, 0F, Float.MAX_VALUE);
+        // боковые секторы (от 3 пунктов): подпись поперёк кольца — кольцо не тоньше её
+        if (n < 3) return byChord;
+        return Math.max(byChord, RadialLayout.outerForRing(need, WTheme.RADIAL_INNER_RATIO, 0F, Float.MAX_VALUE));
     }
 
     private int longestWord(String s) {
@@ -336,9 +339,12 @@ public abstract class WarfareRadialScreen extends Screen {
         float mid = (r0 + r1) / 2F;
         int lx = cx() + (int) Math.round(Math.sin(rad) * mid);
         int ly = cy() - (int) Math.round(Math.cos(rad) * mid);
-        int maxW = RadialLayout.labelWidth(mid, step, r1 - r0);
         boolean big = r1 - r0 >= WTheme.RADIAL_BIG_ICON_MIN;
         int is = big ? Spacing.ICON_SIZE_MED : Spacing.ICON_SIZE;
+        // ширина — с учётом угла сектора и высоты блока: подпись не упирается в кромку сектора
+        int estH = (e.icon() != null ? is + Spacing.XXS : 0)
+                + (LABEL_LINES + (e.detail() != null ? 1 : 0)) * (font.lineHeight + 1);
+        int maxW = RadialLayout.labelWidthAt(mid, step, r1 - r0, centerDeg, estH);
         List<String> label = TextFit.wrap(e.label().getString(), maxW, LABEL_LINES, font::width);
         int lines = label.size() + (e.detail() != null ? 1 : 0);
         int blockH = (e.icon() != null ? is + Spacing.XXS : 0) + lines * (font.lineHeight + 1);

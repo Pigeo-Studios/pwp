@@ -25,6 +25,42 @@ public final class RadialLayout {
         return (int) Math.floor(Math.max(1, Math.min(chord, byRing)));
     }
 
+    /** Доля толщины кольца, отданная подписи по радиусу (зазор до кромки сектора). */
+    public static final double RING_USE = 0.92;
+
+    /** Подпись уже этого не сжимается (одно короткое слово всё равно встаёт). */
+    public static final int MIN_LABEL_W = 24;
+
+    /**
+     * Ширина подписи с учётом угла сектора и высоты блока (иконка + строки): горизонтальный текст у боковых
+     * секторов идёт поперёк кольца и не должен вылезать за его кромки, у диагональных — углы блока не выходят за
+     * хорду на внутреннем краю блока (плейтест 29.11: «Командир: авиаудар» упиралась в кромку сектора).
+     *
+     * @param angleDeg направление на центр сектора (0 — вверх, по часовой)
+     * @param blockH высота блока подписи, px
+     */
+    public static int labelWidthAt(double mid, double stepDeg, double ring, double angleDeg, double blockH) {
+        double base = labelWidth(mid, stepDeg, ring);
+        double a = Math.toRadians(angleDeg);
+        double c = Math.abs(Math.cos(a)), sn = Math.abs(Math.sin(a));
+        double w = base;
+        // поперёк кольца: w·sin + h·cos ≤ толщина кольца
+        if (sn > 1e-3) w = Math.min(w, (ring * RING_USE - blockH * c) / sn);
+        // вдоль хорды на внутреннем краю блока: w·cos + h·sin ≤ хорда
+        if (stepDeg < 180 && c > 1e-3) {
+            double r = Math.max(1, mid - blockH / 2);
+            double chord = 2 * r * Math.sin(Math.toRadians(stepDeg / 2)) * CHORD_USE;
+            w = Math.min(w, (chord - blockH * sn) / c);
+        }
+        return (int) Math.floor(Math.max(Math.min(MIN_LABEL_W, base), w));
+    }
+
+    /** Внешний радиус, при котором подпись шириной {@code need} встаёт поперёк кольца бокового сектора. */
+    public static float outerForRing(int need, double innerRatio, float min, float max) {
+        double r = need / ((1 - innerRatio) * RING_USE);
+        return (float) Math.max(min, Math.min(max, Math.ceil(r)));
+    }
+
     /**
      * Внешний радиус, при котором подпись шириной {@code need} влезает в сектор; {@code innerRatio} — внутренний
      * радиус / внешний. Результат — в [{@code min}, {@code max}].

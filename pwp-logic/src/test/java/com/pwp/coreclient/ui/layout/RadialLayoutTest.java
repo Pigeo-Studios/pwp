@@ -34,4 +34,20 @@ class RadialLayoutTest {
         assertEquals(50, RadialLayout.need(60, 50, 2));
         assertEquals(40, RadialLayout.need(80, 20, 2));
     }
+
+    @Test
+    void sideSectorLabelStaysInsideRing() {
+        // 6 пунктов, кольцо 38..100: боковой сектор (90°) — текст поперёк кольца, не шире его толщины
+        int side = RadialLayout.labelWidthAt(69, 60, 62, 90, 30);
+        assertTrue(side <= 62 * RadialLayout.RING_USE, "не вылезает за кромку кольца");
+        // верхний сектор — по хорде на внутреннем краю блока, уже прежней ширины по среднему радиусу
+        int top = RadialLayout.labelWidthAt(69, 60, 62, 0, 30);
+        assertTrue(top <= RadialLayout.labelWidth(69, 60, 62));
+        // диагональ: углы блока внутри и хорды, и кольца
+        int diag = RadialLayout.labelWidthAt(69, 60, 62, 45, 30);
+        double c = Math.cos(Math.toRadians(45));
+        assertTrue(diag * c + 30 * c <= 62 * RadialLayout.RING_USE + 1);
+        // кольцо под подпись шириной 57 — растёт
+        assertTrue(RadialLayout.outerForRing(57, 0.38, 64, 400) * (1 - 0.38) * RadialLayout.RING_USE >= 57);
+    }
 }
