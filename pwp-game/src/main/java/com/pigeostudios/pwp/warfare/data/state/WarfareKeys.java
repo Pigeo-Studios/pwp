@@ -108,6 +108,9 @@ public final class WarfareKeys {
     /** Замок «только мой отряд» (этап 17a): чужие не садятся даже пассажирами, пока отряд-владелец жив. */
     public static final WarfareKey<Boolean> VEHICLE_LOCKED = reg(WarfareKey.bool(PREFIX + "VehicleLocked"));
 
+    /** Служебная сущность PWP (снаряд удара командира, ящик снабжения) — защита мейна её не стирает. */
+    public static final WarfareKey<Boolean> MAIN_ZONE_EXEMPT = reg(WarfareKey.bool(PREFIX + "MainZoneExempt"));
+
     public static final WarfareKey<Integer> DRONE_FALLBACK_TICKS =
             reg(WarfareKey.integer(PREFIX + "DroneFallbackTicks"));
 

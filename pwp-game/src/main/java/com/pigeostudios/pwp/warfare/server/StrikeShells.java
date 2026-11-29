@@ -1,5 +1,7 @@
 package com.pigeostudios.pwp.warfare.server;
 
+import com.pigeostudios.pwp.warfare.data.state.WarfareData;
+import com.pigeostudios.pwp.warfare.data.state.WarfareKeys;
 import com.pigeostudios.pwp.warfare.match.StrikeArc;
 import com.pwp.api.util.LogOnce;
 import java.util.ArrayList;
@@ -49,9 +51,10 @@ public final class StrikeShells {
 
     /** Снаряд артиллерии в точку поверхности (x, y, z) — дугой со стороны {@code from} (свой мейн; null — с севера). */
     public static void artillery(ServerLevel level, double x, double y, double z, BlockPos from) {
-        // прямо от мейна (точка возрождения команды): дуга через всю карту, чанки по пути держит sbwchunkload
+        // от мейна (точка возрождения команды), но над его постройками (Y ≥ 200): дуга через всю карту,
+        // чанки по пути держит sbwchunkload
         StrikeArc arc = from != null
-                ? StrikeArc.from(from.getX() + 0.5, from.getY() + 3, from.getZ() + 0.5, x, y, z)
+                ? StrikeArc.fromMain(from.getX() + 0.5, from.getY(), from.getZ() + 0.5, x, y, z)
                 : StrikeArc.plan(
                         x,
                         y,
@@ -98,11 +101,15 @@ public final class StrikeShells {
             tag.putFloat("Damage", damage);
             tag.putFloat("ExplosionDamage", damage);
             tag.putFloat("Radius", radius);
+            // время жизни снаряда SBW (Life, по умолчанию 400 тиков) — с запасом на весь полёт
+            tag.putInt("Life", arc.ticks() + 200);
             e.load(tag);
         } catch (RuntimeException ex) {
             LogOnce.warn(LOG, "strike-nbt", "Снаряд удара: не удалось задать урон SBW", ex);
         }
         place(e, arc, t0);
+        // защита мейна стирает чужие сущности в зоне — снаряд удара стартует над мейном и не должен пропасть
+        WarfareData.of(e).putBoolean(WarfareKeys.MAIN_ZONE_EXEMPT, true);
         level.addFreshEntity(e);
         GUIDED.add(new Guided(e, arc, t0));
     }

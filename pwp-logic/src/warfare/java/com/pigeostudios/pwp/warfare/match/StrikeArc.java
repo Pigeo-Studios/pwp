@@ -37,6 +37,17 @@ public record StrikeArc(double sx, double sy, double sz, double vx, double vy0, 
     public static final int ART_MIN_TICKS = 80, ART_MAX_TICKS = 260;
     public static final double ART_APEX_MIN = 120, ART_APEX_MAX = 220;
 
+    /**
+     * Безопасная высота старта мины над мейном (мировой Y): ниже — снаряд рождался внутри здания мейна и врезался в
+     * крышу (или его стирала защита мейна).
+     */
+    public static final double ART_SAFE_START_Y = 200;
+
+    /** Дуга из мейна в цель: старт над точкой мейна не ниже {@link #ART_SAFE_START_Y} (вне построек мейна). */
+    public static StrikeArc fromMain(double mx, double my, double mz, double tx, double ty, double tz) {
+        return from(mx, Math.max(my + 3, ART_SAFE_START_Y), mz, tx, ty, tz);
+    }
+
     /** Высота начала захода авиаудара над целью: не ниже {@link #CAS_MIN_Y}. */
     public static double casStartUp(double targetY) {
         return Math.max(CAS_START_UP, CAS_MIN_Y - targetY);

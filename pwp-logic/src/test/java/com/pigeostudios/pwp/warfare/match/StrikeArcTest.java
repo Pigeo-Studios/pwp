@@ -65,4 +65,17 @@ class StrikeArcTest {
         assertEquals(StrikeArc.CAS_MIN_Y - 64, StrikeArc.casStartUp(64), 1e-9);
         assertEquals(StrikeArc.CAS_START_UP, StrikeArc.casStartUp(250), 1e-9);
     }
+
+    @Test
+    void artilleryFromMainStartsAboveMainBuildings() {
+        // мейн на Y 70 (здание до ~Y 100): мина стартует не ниже безопасной высоты и приходит ровно в цель
+        StrikeArc a = StrikeArc.fromMain(-400, 70, 0, 300, 64, 50);
+        assertTrue(a.y(0) >= StrikeArc.ART_SAFE_START_Y, "старт над мейном");
+        assertEquals(300, a.x(a.ticks()), 1e-9);
+        assertEquals(64, a.y(a.ticks()), 1e-6);
+        assertEquals(50, a.z(a.ticks()), 1e-9);
+        assertTrue(a.ticks() <= StrikeArc.ART_MAX_TICKS);
+        // мейн на горе выше безопасной высоты — старт над ним
+        assertEquals(253, StrikeArc.fromMain(0, 250, 0, 500, 64, 0).y(0), 1e-9);
+    }
 }

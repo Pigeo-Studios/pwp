@@ -206,6 +206,8 @@ public final class CommanderAbilities {
                         // сброс с вертолёта: падает с высоты — виден и долетает за несколько секунд
                         new SupplyCrateEntity(level, x + 0.5, y + 70, z + 0.5, team, p.getUUID()).ammoKind(true);
                 crate.setMaterials(SUPPLY_DROP_AMMO);
+                // сброс у своего мейна — защита мейна ящик не стирает
+                WarfareData.of(crate).putBoolean(WarfareKeys.MAIN_ZONE_EXEMPT, true);
                 level.addFreshEntity(crate);
                 AbilityEffects.heli(level, x + 0.5, y, z + 0.5);
             }

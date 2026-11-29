@@ -178,7 +178,8 @@ public final class MainZoneGuard {
                             }
                         } else if (!(entity instanceof PartEntity)
                                 && !(entity instanceof Display)
-                                && !(entity instanceof ItemEntity)) {
+                                && !(entity instanceof ItemEntity)
+                                && !WarfareData.of(entity).getBoolean(WarfareKeys.MAIN_ZONE_EXEMPT)) {
                             entity.discard();
                         }
                     }
