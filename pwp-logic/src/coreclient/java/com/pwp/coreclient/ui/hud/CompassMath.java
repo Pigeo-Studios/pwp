@@ -78,6 +78,18 @@ public final class CompassMath {
      * Прозрачность у края ленты: 1 в середине, плавно (smoothstep) к 0 на краю. {@code frac} —
      * |смещение| / полуширина (0 — центр, 1 — край).
      */
+    /**
+     * Подпись у плашки азимута: не исчезает рывком на краю плашки, а гаснет на полосе {@code soft} пикселей перед
+     * ней (0 — под плашкой).
+     */
+    public static float chipFade(float off, float chipHalf, float soft) {
+        float d = Math.abs(off) - chipHalf;
+        if (Float.isNaN(d) || d <= 0F) return 0F;
+        if (soft <= 0F || d >= soft) return 1F;
+        float t = d / soft;
+        return t * t * (3F - 2F * t);
+    }
+
     public static float edgeFade(float frac) {
         float f = Math.abs(frac);
         if (Float.isNaN(f) || f >= 1F) return 0F;

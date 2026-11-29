@@ -1,0 +1,37 @@
+package com.pwp.coreclient.ui.layout;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import org.junit.jupiter.api.Test;
+
+class RadialLayoutTest {
+    @Test
+    void manySectorsLimitedByChord() {
+        // 8 пунктов, радиусы 38..100: хорда на среднем радиусе 69 при 45° ≈ 52.8 × 0.86
+        int w = RadialLayout.labelWidth(69, 45, 62);
+        assertTrue(w < 62 * 1.5, "старая формула давала шире сектора");
+        assertEquals(45, w);
+    }
+
+    @Test
+    void fewSectorsLimitedByRing() {
+        assertEquals((int) Math.floor(40 * RadialLayout.RING_SPAN), RadialLayout.labelWidth(100, 180, 40));
+        assertEquals((int) Math.floor(40 * RadialLayout.RING_SPAN), RadialLayout.labelWidth(100, 120, 40));
+    }
+
+    @Test
+    void outerGrowsUntilLabelFits() {
+        float r = RadialLayout.outerFor(70, 45, 0.38, 64, 400);
+        double mid = r * (1 + 0.38) / 2;
+        assertTrue(RadialLayout.labelWidth(mid, 45, r * (1 - 0.38)) >= 69);
+        assertEquals(64F, RadialLayout.outerFor(10, 45, 0.38, 64, 400));
+        assertEquals(150F, RadialLayout.outerFor(1000, 45, 0.38, 64, 150));
+    }
+
+    @Test
+    void needCoversLongestWord() {
+        assertEquals(50, RadialLayout.need(60, 50, 2));
+        assertEquals(40, RadialLayout.need(80, 20, 2));
+    }
+}

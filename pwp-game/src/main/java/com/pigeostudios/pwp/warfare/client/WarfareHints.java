@@ -23,7 +23,7 @@ public final class WarfareHints {
     }
 
     private static Component k(net.minecraft.client.KeyMapping key) {
-        return key.getTranslatedKeyMessage();
+        return com.pwp.coreclient.ui.KeyNames.of(key);
     }
 
     public static void register() {

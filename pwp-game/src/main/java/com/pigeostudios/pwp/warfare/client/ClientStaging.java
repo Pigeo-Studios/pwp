@@ -144,8 +144,8 @@ public final class ClientStaging {
                     : Component.translatable(
                             "gui.pwpwarfare.staging.bar",
                             mmss(secondsLeft()),
-                            ModKeyBindings.OPEN_SQUAD_MENU_KEY.getTranslatedKeyMessage(),
-                            ModKeyBindings.OPEN_MAP_KEY.getTranslatedKeyMessage());
+                            com.pwp.coreclient.ui.KeyNames.of(ModKeyBindings.OPEN_SQUAD_MENU_KEY),
+                            com.pwp.coreclient.ui.KeyNames.of(ModKeyBindings.OPEN_MAP_KEY));
             y = bar(g, font, w, y, text, true) + Spacing.XS;
         }
         PacketVoiceChannelState.Channel ch = ClientData.currentVoiceChannel;

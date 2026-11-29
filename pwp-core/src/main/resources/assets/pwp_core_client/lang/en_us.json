@@ -663,5 +663,9 @@
     "pwp_core.news.tag.news": "News",
     "pwp_core.news.tag.update": "Update",
     "pwp_core.news.tag.event": "Event",
-    "pwp_core.news.tag.maintenance": "Maintenance"
+    "pwp_core.news.tag.maintenance": "Maintenance",
+    "pwp_core.key.unbound": "Not bound",
+    "pwp_core.key.mouse.left": "LMB",
+    "pwp_core.key.mouse.right": "RMB",
+    "pwp_core.key.mouse.middle": "MMB"
 }

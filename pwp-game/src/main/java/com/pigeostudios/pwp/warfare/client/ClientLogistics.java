@@ -73,7 +73,7 @@ public final class ClientLogistics {
                 busy ? WarfareIcon.CLOCK : WarfareIcon.VEHICLE,
                 Component.translatable(
                         "gui.pwpwarfare.hud.cargo.hint." + hint,
-                        ModKeyBindings.VEHICLE_MENU_KEY.getTranslatedKeyMessage()),
+                        com.pwp.coreclient.ui.KeyNames.of(ModKeyBindings.VEHICLE_MENU_KEY)),
                 null,
                 WTheme.HUD_VALUE,
                 -1F,

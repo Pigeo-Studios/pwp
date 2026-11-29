@@ -64,7 +64,7 @@ public final class LiveControlsSource implements ControlsSource {
                     km.getName(),
                     Component.translatable(km.getName()).getString(),
                     mod,
-                    km.getTranslatedKeyMessage().getString(),
+                    com.pwp.coreclient.ui.KeyNames.of(km).getString(),
                     km.isDefault(),
                     KeyAdapters.toInput(km.getKey(), km.getKeyModifier()),
                     KeyAdapters.contextId(km.getKeyConflictContext())));

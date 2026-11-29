@@ -110,7 +110,7 @@ public class UIRadialMenu extends UIWidget {
             int lx = cx() + (int) Math.round(Math.sin(rad) * mid);
             int ly = cy() - (int) Math.round(Math.cos(rad) * mid);
             int textColor = a.enabled() ? Styles.Radial.TEXT : Styles.Radial.TEXT_DISABLED;
-            int maxW = (int) Math.max(Spacing.XXL, (r1 - r0) * 1.4);
+            int maxW = com.pwp.coreclient.ui.layout.RadialLayout.labelWidth(mid, step, r1 - r0);
             if (a.icon() != null) {
                 int s = Spacing.ICON_SIZE;
                 g.blit(a.icon(), lx - s / 2, ly - s, 0, 0, s, s, s, s);

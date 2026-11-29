@@ -142,7 +142,11 @@ public class WarfareOverlay {
 
     private static void renderPlacementHints(GuiGraphics gui, Minecraft mc, int width, int height) {
         if (ClientPlacementHandler.isPlacing()) {
-            int uiWidth = 140;
+            String cancel = I18n.get(
+                    "gui.pwpwarfare.hud.build_cancel",
+                    com.pwp.coreclient.ui.KeyNames.of(ModKeyBindings.TACTICAL_KEY).getString());
+            // ширина — под самую длинную строку (отмена длиннее «Повернуть/Поставить»)
+            int uiWidth = Math.max(140, PWPTheme.Fonts.display().width(cancel) + 16);
             int uiHeight = 56;
             int xStart = (width - uiWidth) / 2;
             int yStart = height - uiHeight - 60;
@@ -180,7 +184,7 @@ public class WarfareOverlay {
             // выход из режима стройки (раньше не подсказывался — и Esc не работал, «зависшая» голограмма)
             gui.drawString(
                     PWPTheme.Fonts.display(),
-                    I18n.get("gui.pwpwarfare.hud.build_cancel"),
+                    cancel,
                     xStart + 8,
                     yStart + 44,
                     -5592406,

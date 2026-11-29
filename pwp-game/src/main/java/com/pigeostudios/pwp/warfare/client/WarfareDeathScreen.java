@@ -9,10 +9,12 @@ import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.renderer.PostChain;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.network.chat.Component;
 
 /**
- * Экран смерти матча в стиле кита: тёмный фон, красная виньетка, крупный заголовок «Вы мертвы»,
+ * Экран смерти матча в стиле кита: размытый мир под тёмной дымкой, мягкая радиальная красная виньетка, крупный заголовок «Вы мертвы»,
  * акцентная линия и подпись «открывается меню развёртывания». Поведение прежнее: 1 с заголовок, 1 с
  * фейд, затем {@link DeployScreen}; игрок ожил — экран закрывается. Таймер — {@code
  * ClientData.deathFadeStartTime} (его же читают ClientEvents).
@@ -21,6 +23,7 @@ import net.minecraft.network.chat.Component;
  * идёт по кругу.
  */
 public class WarfareDeathScreen extends Screen {
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(WarfareDeathScreen.class);
     private static final Component TITLE = Component.translatable("gui.pwpwarfare.death.title");
     private static final Component SUBTITLE = Component.translatable("gui.pwpwarfare.death.redeploy");
 
@@ -44,9 +47,56 @@ public class WarfareDeathScreen extends Screen {
         return new WarfareDeathScreen(true);
     }
 
+    /** Блюр мира за экраном (ванильный {@code shaders/post/blur.json}, как размытие фона в Squad). */
+    private PostChain blur;
+
+    private boolean blurFailed;
+    private int blurW, blurH;
+
+    private void drawBlur(float pt) {
+        if (blurFailed) return;
+        Minecraft mc = Minecraft.getInstance();
+        try {
+            if (blur == null) {
+                blur = new PostChain(
+                        mc.getTextureManager(),
+                        mc.getResourceManager(),
+                        mc.getMainRenderTarget(),
+                        new ResourceLocation("shaders/post/blur.json"));
+            }
+            int w = mc.getWindow().getWidth(), h = mc.getWindow().getHeight();
+            if (w != blurW || h != blurH) {
+                blur.resize(w, h);
+                blurW = w;
+                blurH = h;
+            }
+            com.mojang.blaze3d.systems.RenderSystem.disableBlend();
+            com.mojang.blaze3d.systems.RenderSystem.disableDepthTest();
+            blur.process(pt);
+            mc.getMainRenderTarget().bindWrite(false);
+        } catch (Exception | LinkageError e) {
+            // шейдер-паки (Oculus) и старые драйверы: без блюра, но экран работает
+            blurFailed = true;
+            closeBlur();
+            com.pwp.api.util.LogOnce.warn(LOG, "death-blur", "Death screen blur unavailable", e);
+        }
+    }
+
+    private void closeBlur() {
+        if (blur != null) blur.close();
+        blur = null;
+    }
+
+    @Override
+    public void removed() {
+        closeBlur();
+        super.removed();
+    }
+
     @Override
     public void render(GuiGraphics gui, int mx, int my, float pt) {
-        gui.fill(0, 0, width, height, WTheme.DEATH_BG);
+        drawBlur(pt);
+        gui.fill(0, 0, width, height, blurFailed ? WTheme.DEATH_BG : WTheme.DEATH_BG_BLURRED);
 
         if (preview) {
             long t = (Util.getMillis() - previewStart) % WTheme.DEATH_PREVIEW_CYCLE_MS;
@@ -90,7 +140,7 @@ public class WarfareDeathScreen extends Screen {
 
     private void drawTitle(GuiGraphics g, float a) {
         if (a <= 0F) return;
-        UIDraw.vignette(g, width, height, UIDraw.fade(WTheme.DEATH_VIGNETTE, a), WTheme.DEATH_VIGNETTE_FRACTION);
+        UIDraw.radialVignette(g, width, height, UIDraw.fade(WTheme.DEATH_VIGNETTE, a), WTheme.DEATH_VIGNETTE_CLEAR);
         int scale = WTheme.DEATH_TITLE_SCALE;
         int lh = font.lineHeight;
         int titleW = font.width(TITLE) * scale;

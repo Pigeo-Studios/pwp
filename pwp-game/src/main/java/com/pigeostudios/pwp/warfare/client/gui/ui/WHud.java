@@ -615,7 +615,7 @@ public final class WHud {
                 m1 = first.getKeyModifier();
                 m2 = second.getKeyModifier();
                 component =
-                        Component.translatable(key, first.getTranslatedKeyMessage(), second.getTranslatedKeyMessage());
+                        Component.translatable(key, com.pwp.coreclient.ui.KeyNames.of(first), com.pwp.coreclient.ui.KeyNames.of(second));
                 string = null;
             }
             return component;

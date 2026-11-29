@@ -27,13 +27,32 @@ public final class FreeLook {
     }
 
     /**
-     * Добавить поворот мыши (уже в градусах, как {@code Entity.turn} ×0.15). Горизонталь — в пределах ±{@link
-     * #MAX_YAW}, вертикаль — так, чтобы итоговый наклон камеры ({@code basePitch + pitch}) остался в [-90, 90].
+     * Направление камеры в обзоре — абсолютные углы, а не «взгляд игрока + смещение». Иначе мод, который тянет тело за
+     * камерой (бег ParCool, техника), даёт петлю: камера = тело + смещение → тело догоняет → камера уходит дальше, и
+     * обзор «разгоняется» без мыши (жалоба плейтеста 29.11, бег с Ctrl).
      */
-    public static Offset turn(Offset o, float dYaw, float dPitch, float basePitch) {
-        float yaw = clamp(o.yaw() + dYaw, -MAX_YAW, MAX_YAW);
-        float pitch = clamp(basePitch + o.pitch() + dPitch, -90F, 90F) - basePitch;
-        return new Offset(yaw, pitch);
+    public record View(float yaw, float pitch) {}
+
+    /**
+     * Поворот мыши в обзоре: горизонталь — в пределах ±{@link #MAX_YAW} от тела ({@code bodyYaw}), вертикаль — [-90,
+     * 90].
+     */
+    public static View turn(View v, float dYaw, float dPitch, float bodyYaw) {
+        float rel = clamp(wrap(v.yaw() + dYaw - bodyYaw), -MAX_YAW, MAX_YAW);
+        return new View(bodyYaw + rel, clamp(v.pitch() + dPitch, -90F, 90F));
+    }
+
+    /** Камера относительно тела — для плавного возврата {@link #release} после отпускания клавиши. */
+    public static Offset offsetOf(View v, float bodyYaw, float bodyPitch) {
+        return new Offset(wrap(v.yaw() - bodyYaw), v.pitch() - bodyPitch);
+    }
+
+    /** Угол в (-180, 180]. */
+    public static float wrap(float deg) {
+        float d = deg % 360F;
+        if (d > 180F) d -= 360F;
+        if (d <= -180F) d += 360F;
+        return d;
     }
 
     /** Возврат к стволу за {@code ticks} (дробные — кадры между тиками); ноль — {@link Offset#ZERO}. */

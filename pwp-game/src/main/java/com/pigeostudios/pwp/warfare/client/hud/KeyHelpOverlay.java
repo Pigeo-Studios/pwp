@@ -26,7 +26,7 @@ public final class KeyHelpOverlay {
     private record Section(String title, List<Row> rows) {}
 
     private static Supplier<Component> k(net.minecraft.client.KeyMapping m) {
-        return m::getTranslatedKeyMessage;
+        return () -> com.pwp.coreclient.ui.KeyNames.of(m);
     }
 
     private static Supplier<Component> text(String key) {
@@ -44,10 +44,8 @@ public final class KeyHelpOverlay {
                             new Row(k(ModKeyBindings.COMMAND_PTT_KEY), "command_radio"),
                             new Row(k(ModKeyBindings.PLACE_PING_KEY), "ping"),
                             new Row(
-                                    () -> Minecraft.getInstance()
-                                            .options
-                                            .keyPlayerList
-                                            .getTranslatedKeyMessage(),
+                                    () -> com.pwp.coreclient.ui.KeyNames.of(
+                                            Minecraft.getInstance().options.keyPlayerList),
                                     "scoreboard"))),
             new Section(
                     "vehicle",

@@ -523,7 +523,10 @@ public class ClientEvents {
                     mc.setScreen(new SquadMapScreen());
                 }
 
-                if (ModKeyBindings.SHOW_MAP_KEY.matches(event.getKey(), event.getScanCode())) {
+                // быстрая карта: своя клавиша (Caps Lock) и Tab вместе с табло — карту по Tab игроки ждут по
+                // привычке (плейтест 29.11), табло при этом сдвигается левее карты (ScoreboardOverlay)
+                if (ModKeyBindings.SHOW_MAP_KEY.matches(event.getKey(), event.getScanCode())
+                        || mc.options.keyPlayerList.matches(event.getKey(), event.getScanCode())) {
                     if (event.getAction() == 1) {
                         ClientData.isMapOpen = true;
                     } else if (event.getAction() == 0) {

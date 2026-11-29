@@ -4,7 +4,7 @@ import java.util.Locale;
 
 /**
  * Категория техники пула ({@code category} в content/…/vehicles.toml и роль слота карты): размер площадки и значок на
- * карте. Значки — {@code textures/gui/map_icons/<база>_g.png} (своя) / {@code _r.png} (чужая, видит только наблюдатель).
+ * карте. Значки — {@code textures/gui/map_icons/<база>_g.png} (своя, синяя) / {@code _r.png} (чужая, видит только наблюдатель).
  */
 public final class VehicleCategory {
     private VehicleCategory() {}
@@ -63,6 +63,7 @@ public final class VehicleCategory {
             case "AA" -> "aaa";
             case "HELI_TRANSPORT" -> "transport_helo";
             case "HELI_ATTACK" -> "attack_helo";
+            case "MOTORCYCLE" -> "motorbike";
             default -> null;
         };
     }

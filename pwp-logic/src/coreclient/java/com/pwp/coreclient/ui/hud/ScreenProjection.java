@@ -1,17 +1,20 @@
 package com.pwp.coreclient.ui.hud;
 
 /**
- * Проекция точки мира на GUI-экран для HUD-маркеров (этап 5: маркер над дроном). Та же формула,
- * что была в {@code DroneDeployOverlay.projectToScreen}: «вправо» = вперёд × вверх, полуугол =
- * настройка FOV / 2 в пределах 30..110°. Без аллокаций: результат — в изменяемый объект ({@link
+ * Проекция точки мира на GUI-экран для HUD-маркеров (этап 5: маркер над дроном). «Вправо» = вперёд × вверх; FOV —
+ * вертикальный (как у Minecraft) и тот, с которым кадр реально нарисован (бег, прицел, эффекты), а не настройка:
+ * иначе метки «едут» за камерой. Пиксели квадратные — один масштаб {@code (h/2)/tan} по обеим осям (раньше по X
+ * брался {@code w/2}, и метка уезжала вбок при повороте). Без аллокаций: результат — в изменяемый объект ({@link
  * #x}, {@link #y}, {@link #visible}).
  */
 public final class ScreenProjection {
     /** Ближе этого (вдоль взгляда) — точка «за камерой», маркер не рисуется. */
     public static final double NEAR = 0.05;
 
-    public static final double HALF_FOV_MIN = 30.0;
-    public static final double HALF_FOV_MAX = 110.0;
+    /** Пределы полуугла: прицел сужает FOV до единиц градусов, больше 85° вертикали не бывает. */
+    public static final double HALF_FOV_MIN = 0.5;
+
+    public static final double HALF_FOV_MAX = 85.0;
 
     public int x;
     public int y;
@@ -19,7 +22,7 @@ public final class ScreenProjection {
 
     /**
      * Спроецировать {@code (rx, ry, rz)} — точку относительно камеры; {@code l*}/{@code u*} —
-     * единичные векторы камеры «вперёд»/«вверх»; {@code fovDeg} — настройка FOV; {@code w,h} —
+     * единичные векторы камеры «вперёд»/«вверх»; {@code fovDeg} — вертикальный FOV кадра; {@code w,h} —
      * GUI-размер экрана.
      *
      * @return {@link #visible}
@@ -47,11 +50,11 @@ public final class ScreenProjection {
         double sy = (double) lz * ux - (double) lx * uz;
         double sz = (double) lx * uy - (double) ly * ux;
         double half = Math.toRadians(Math.max(HALF_FOV_MIN, Math.min(HALF_FOV_MAX, fovDeg / 2.0)));
-        double tan = Math.tan(half);
+        double scale = (h / 2.0) / Math.tan(half);
         double right = rx * sx + ry * sy + rz * sz;
         double upDist = rx * ux + ry * uy + rz * uz;
-        x = (int) (w / 2.0 + (right / forward) * (w / 2.0) / tan);
-        y = (int) (h / 2.0 - (upDist / forward) * (h / 2.0) / tan);
+        x = (int) Math.round(w / 2.0 + (right / forward) * scale);
+        y = (int) Math.round(h / 2.0 - (upDist / forward) * scale);
         visible = true;
         return true;
     }

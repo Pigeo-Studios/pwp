@@ -372,11 +372,60 @@ public class ServerManager {
             }
             if (si.process.isAlive()) si.process.destroyForcibly();
         }
+        archiveCrashReports(si);
         try {
             deleteDirectory(si.directory);
             log.info("Cleaned up {}", si.directory.getFileName());
         } catch (IOException ignored) {
             log.warn("ServerManager.stopServer: исключение", ignored);
+        }
+    }
+
+    /**
+     * Краш-отчёты матча переживают очистку его папки: {@code crash-reports/match_NN-<время>/} лобби (отчёты +
+     * latest.log/debug.log). Раньше отчёт watchdog удалялся вместе с match_NN, и причину зависания было не найти.
+     */
+    private static void archiveCrashReports(ServerInstance si) {
+        Path reports = si.directory.resolve("crash-reports");
+        if (!Files.isDirectory(reports)) return;
+        try (var list = Files.list(reports)) {
+            List<Path> files = list.filter(p -> p.toFile().lastModified() >= si.createdAt)
+                    .toList();
+            if (files.isEmpty()) return;
+            String stamp = new java.text.SimpleDateFormat("yyyyMMdd-HHmmss").format(new Date(GameClock.realMillis()));
+            Path dest = Paths.get("crash-reports", si.directory.getFileName() + "-" + stamp);
+            Files.createDirectories(dest);
+            for (Path f : files) {
+                Files.copy(f, dest.resolve(f.getFileName()), StandardCopyOption.REPLACE_EXISTING);
+                logCrashSummary(si.serverId, f);
+            }
+            for (String name : new String[] {"latest.log", "debug.log"}) {
+                Path log = si.directory.resolve("logs").resolve(name);
+                if (Files.isRegularFile(log)) Files.copy(log, dest.resolve(name), StandardCopyOption.REPLACE_EXISTING);
+            }
+            log.warn("Match {} crash reports saved to {}", si.serverId, dest.toAbsolutePath());
+        } catch (IOException | UncheckedIOException e) {
+            log.warn("Cannot archive crash reports of match {}", si.serverId, e);
+        }
+    }
+
+    /** Описание и стек главного потока из краш-отчёта — сразу в лог лобби (до 40 строк). */
+    private static void logCrashSummary(int serverId, Path report) {
+        try {
+            List<String> lines = Files.readAllLines(report, java.nio.charset.StandardCharsets.ISO_8859_1);
+            int printed = 0;
+            boolean inStack = false;
+            for (String line : lines) {
+                if (line.startsWith("Description:")) log.warn("CRASH[{}]: {}", serverId, line);
+                if (line.startsWith("Thread: Server thread") || line.startsWith("java.") && printed == 0) inStack = true;
+                if (inStack) {
+                    log.warn("CRASH[{}]: {}", serverId, line);
+                    if (++printed >= 40 || line.isBlank()) inStack = false;
+                    if (printed >= 40) break;
+                }
+            }
+        } catch (IOException e) {
+            log.warn("Cannot read crash report {}", report, e);
         }
     }
 

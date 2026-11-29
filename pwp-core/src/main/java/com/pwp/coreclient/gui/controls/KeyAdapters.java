@@ -79,11 +79,11 @@ public final class KeyAdapters {
         return KeyInput.Modifier.NONE;
     }
 
-    /** Подпись назначения, как {@code KeyMapping.getTranslatedKeyMessage} у Forge. */
+    /** Подпись назначения — как в подсказках ({@link com.pwp.coreclient.ui.KeyNames}: латиницей). */
     public static Component label(KeyInput in) {
         InputConstants.Key key = toKey(in);
         KeyModifier m = fromModifier(in == null ? null : in.modifier());
-        return m.getCombinedName(key, key::getDisplayName);
+        return m.getCombinedName(key, () -> com.pwp.coreclient.ui.KeyNames.of(key));
     }
 
     /** id группы контекста для чистой модели; свои контексты модов — по имени класса. */

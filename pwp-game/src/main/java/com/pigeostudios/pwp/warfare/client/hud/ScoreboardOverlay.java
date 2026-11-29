@@ -133,8 +133,12 @@ public final class ScoreboardOverlay {
         if (!myTeam.equals("RED")) myTeam = "BLUE";
         String enemy = myTeam.equals("BLUE") ? "RED" : "BLUE";
 
-        int w = Math.min(sw - 24, 620);
-        int x = (sw - w) / 2;
+        // по Tab справа открыта быстрая карта — табло занимает место слева от неё
+        int area = com.pigeostudios.pwp.warfare.client.ClientData.isMapOpen
+                ? Math.max(sw / 2, com.pigeostudios.pwp.warfare.client.WarfareOverlay.sideMapX(sw, sh) - 6)
+                : sw;
+        int w = Math.min(area - 24, 620);
+        int x = (area - w) / 2;
         int y = Math.max(8, sh / 10);
         int lh = font.lineHeight + 2;
         int maxH = sh - y - 12;

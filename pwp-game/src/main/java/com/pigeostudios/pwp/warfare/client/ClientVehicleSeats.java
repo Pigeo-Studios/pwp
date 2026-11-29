@@ -53,7 +53,7 @@ public final class ClientVehicleSeats {
                     font,
                     stack,
                     WarfareIcon.PERSON,
-                    Component.translatable("gui.pwpwarfare.hud.seat.hint", key.getTranslatedKeyMessage(), max),
+                    Component.translatable("gui.pwpwarfare.hud.seat.hint", com.pwp.coreclient.ui.KeyNames.of(key), max),
                     null,
                     WTheme.HUD_VALUE,
                     -1F,

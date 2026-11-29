@@ -232,7 +232,7 @@ public class AdminPanelScreen extends Screen implements AdminTab.Host {
                 height,
                 d,
                 Component.translatable(context.preview() ? "pwp_core.admin.footer.preview" : "pwp_core.admin.footer"),
-                Component.translatable("pwp_core.admin.hint", AdminPanel.ADMIN_KEY.getTranslatedKeyMessage()));
+                Component.translatable("pwp_core.admin.hint", com.pwp.coreclient.ui.KeyNames.of(AdminPanel.ADMIN_KEY)));
         layer.render(g, mouseX, mouseY, partialTick, width, height);
     }
 

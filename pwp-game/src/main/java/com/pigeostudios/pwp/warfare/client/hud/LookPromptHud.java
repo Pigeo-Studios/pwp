@@ -175,21 +175,21 @@ public final class LookPromptHud {
     }
 
     static Component key(Minecraft mc, LookPrompt.Key k) {
-        Component use = mc.options.keyUse.getTranslatedKeyMessage();
+        Component use = com.pwp.coreclient.ui.KeyNames.of(mc.options.keyUse);
         return switch (k) {
             case USE -> use;
             case HOLD_USE -> Component.translatable("gui.pwpwarfare.prompt.key.hold", use);
             case HOLD_ATTACK -> Component.translatable(
-                    "gui.pwpwarfare.prompt.key.hold", mc.options.keyAttack.getTranslatedKeyMessage());
-            case VEHICLE_MENU -> ModKeyBindings.VEHICLE_MENU_KEY.getTranslatedKeyMessage();
-            case TACTICAL -> ModKeyBindings.TACTICAL_KEY.getTranslatedKeyMessage();
+                    "gui.pwpwarfare.prompt.key.hold", com.pwp.coreclient.ui.KeyNames.of(mc.options.keyAttack));
+            case VEHICLE_MENU -> com.pwp.coreclient.ui.KeyNames.of(ModKeyBindings.VEHICLE_MENU_KEY);
+            case TACTICAL -> com.pwp.coreclient.ui.KeyNames.of(ModKeyBindings.TACTICAL_KEY);
         };
     }
 
     /** Клавиша доп. действия: у кнопок мыши — коротко («ЛКМ»), без «держать» (плашка не влезала). */
     static Component altKey(Minecraft mc, LookPrompt.Key k) {
-        if (k == LookPrompt.Key.HOLD_ATTACK) return mc.options.keyAttack.getTranslatedKeyMessage();
-        if (k == LookPrompt.Key.HOLD_USE) return mc.options.keyUse.getTranslatedKeyMessage();
+        if (k == LookPrompt.Key.HOLD_ATTACK) return com.pwp.coreclient.ui.KeyNames.of(mc.options.keyAttack);
+        if (k == LookPrompt.Key.HOLD_USE) return com.pwp.coreclient.ui.KeyNames.of(mc.options.keyUse);
         return key(mc, k);
     }
 

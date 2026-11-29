@@ -70,7 +70,7 @@ public class PacketPlacePath {
             String team = p.getTeam() != null ? p.getTeam().getName() : "";
             if (team.isEmpty() || msg.type.length() > 32 || msg.points.size() > 256) return;
             PacketPlacePath safe = new PacketPlacePath(msg.pathId, team, msg.type, msg.squadNum, msg.points);
-            PathManager.add(safe);
+            PathManager.add(p, safe);
             PathManager.broadcastToTeam(p, safe);
         });
         ctx.get().setPacketHandled(true);

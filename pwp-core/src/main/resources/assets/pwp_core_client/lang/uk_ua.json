@@ -663,5 +663,9 @@
     "pwp_core.news.tag.news": "Новина",
     "pwp_core.news.tag.update": "Оновлення",
     "pwp_core.news.tag.event": "Подія",
-    "pwp_core.news.tag.maintenance": "Тех. роботи"
+    "pwp_core.news.tag.maintenance": "Тех. роботи",
+    "pwp_core.key.unbound": "Не призначена",
+    "pwp_core.key.mouse.left": "ЛКМ",
+    "pwp_core.key.mouse.right": "ПКМ",
+    "pwp_core.key.mouse.middle": "СКМ"
 }

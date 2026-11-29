@@ -107,4 +107,12 @@ class CompassMathTest {
         assertEquals("000", CompassMath.bearingText(359.7F)); // округление 360 -> 000
         assertSame(CompassMath.bearingText(90F), CompassMath.bearingText(90.1F));
     }
+
+    @Test
+    void chipFadeIsSmoothNearBearingChip() {
+        org.junit.jupiter.api.Assertions.assertEquals(0F, CompassMath.chipFade(5F, 10F, 6F));
+        org.junit.jupiter.api.Assertions.assertEquals(1F, CompassMath.chipFade(-20F, 10F, 6F));
+        float mid = CompassMath.chipFade(13F, 10F, 6F);
+        org.junit.jupiter.api.Assertions.assertTrue(mid > 0.3F && mid < 0.7F);
+    }
 }

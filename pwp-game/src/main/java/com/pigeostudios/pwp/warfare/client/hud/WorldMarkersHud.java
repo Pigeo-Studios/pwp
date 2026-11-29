@@ -59,7 +59,7 @@ public final class WorldMarkersHud {
         Vector3f up = cam.getUpVector();
         int w = mc.getWindow().getGuiScaledWidth();
         int h = mc.getWindow().getGuiScaledHeight();
-        double fov = mc.options.fov().get();
+        double fov = RenderedFov.get();
 
         // приказы своего отряда (лидер и звенья — как на карте)
         WarfareWorldData.Squad squad = mySquad(mc);

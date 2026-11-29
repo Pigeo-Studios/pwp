@@ -244,16 +244,24 @@ public final class TopHud {
         float halfRange = range / 2F;
         float heading = CompassMath.bearing(m.yaw);
 
-        // подложка: полосы с фейдом к краям (мягкие края без текстуры)
+        // подложка: градиент альфы к краям — в каждом отрезке цвет плавно идёт от альфы его левого края к альфе
+        // правого (раньше каждая полоса была одной альфы — видимые ступеньки)
         float bgO = Hud.plateOpacity();
         int slices = WTheme.TOP_COMPASS_SLICES;
         for (int i = 0; i < slices; i++) {
             int sx0 = x0 + cw * i / slices;
             int sx1 = x0 + cw * (i + 1) / slices;
-            float a = CompassMath.edgeFade(((sx0 + sx1) / 2F - cx) / half);
-            if (a <= 0F) continue;
-            g.fill(sx0, 0, sx1, h, UIDraw.fade(WTheme.TOP_COMPASS_BG, a * bgO));
-            g.fill(sx0, h - 1, sx1, h, UIDraw.fade(WTheme.TOP_COMPASS_LINE, a));
+            float a0 = CompassMath.edgeFade((sx0 - cx) / half);
+            float a1 = CompassMath.edgeFade((sx1 - cx) / half);
+            if (a0 <= 0F && a1 <= 0F) continue;
+            Rect band = Rect.of(sx0, 0, sx1 - sx0, h - 1);
+            UIDraw.gradientH(
+                    g, band, UIDraw.fade(WTheme.TOP_COMPASS_BG, a0 * bgO), UIDraw.fade(WTheme.TOP_COMPASS_BG, a1 * bgO));
+            UIDraw.gradientH(
+                    g,
+                    Rect.of(sx0, h - 1, sx1 - sx0, 1),
+                    UIDraw.fade(WTheme.TOP_COMPASS_LINE, a0),
+                    UIDraw.fade(WTheme.TOP_COMPASS_LINE, a1));
         }
 
         // деления 5° / 15°
@@ -282,8 +290,8 @@ public final class TopHud {
         for (int d = major; d <= heading + halfRange; d += CompassMath.MAJOR_STEP) {
             if (CompassMath.cardinalIndex(d) >= 0) continue;
             float off = CompassMath.offset(d - heading, cw, range);
-            if (Math.abs(off) < chipHalf) continue; // под плашкой азимута
-            float a = CompassMath.edgeFade(off / half);
+            float a = CompassMath.edgeFade(off / half) * CompassMath.chipFade(off, chipHalf, chipHalf * 0.6F);
+            if (a <= 0.01F) continue; // под плашкой азимута
             String t = CompassMath.degreeText(d);
             int tx = Math.round((cx + off) / ns) - font.width(t) / 2;
             HudDraw.text(g, font, t, tx, 0, UIDraw.fade(WTheme.TOP_NUMBER, a), false);
@@ -293,8 +301,8 @@ public final class TopHud {
             int ci = CompassMath.cardinalIndex(d);
             if (ci < 0) continue;
             float off = CompassMath.offset(d - heading, cw, range);
-            if (Math.abs(off) < chipHalf) continue;
-            float a = CompassMath.edgeFade(off / half);
+            float a = CompassMath.edgeFade(off / half) * CompassMath.chipFade(off, chipHalf, chipHalf * 0.6F);
+            if (a <= 0.01F) continue;
             String t = cardinals[ci];
             HudDraw.text(
                     g,

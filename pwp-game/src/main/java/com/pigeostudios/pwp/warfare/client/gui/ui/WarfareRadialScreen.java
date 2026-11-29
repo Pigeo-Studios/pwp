@@ -12,7 +12,9 @@ import com.pwp.coreclient.gui.theme.PWPTheme.Spacing;
 import com.pwp.coreclient.gui.theme.PWPTheme.Styles;
 import com.pwp.coreclient.ui.UIAnim;
 import com.pwp.coreclient.ui.UIDraw;
+import com.pwp.coreclient.ui.layout.RadialLayout;
 import com.pwp.coreclient.ui.layout.Rect;
+import com.pwp.coreclient.ui.layout.TextFit;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
@@ -162,12 +164,37 @@ public abstract class WarfareRadialScreen extends Screen {
         return height / 2;
     }
 
+    /** Внешний радиус под текущие подписи (пересчитывается каждый кадр в {@link #render}). */
+    private float fitOuter;
+
     private float outer() {
         float base = Math.max(
                 WTheme.RADIAL_OUTER_MIN,
                 Math.min(WTheme.RADIAL_OUTER_MAX, Math.min(width, height) * WTheme.RADIAL_OUTER_FRACTION));
-        return Math.min(base, Math.min(width, height) / 2F - Spacing.SM);
+        float limit = Math.min(width, height) / 2F - Spacing.SM - WTheme.RADIAL_GROW;
+        return Math.min(Math.max(base, fitOuter), limit);
     }
+
+    /** Радиус, при котором самая длинная подпись встаёт в 2 строки (деталь — в 1) внутри своего сектора. */
+    private float fitFor(List<Entry> list) {
+        int n = list.size();
+        if (n == 0) return 0F;
+        int need = 0;
+        for (Entry e : list) {
+            String l = e.label().getString();
+            need = Math.max(need, RadialLayout.need(font.width(l), longestWord(l), LABEL_LINES));
+            if (e.detail() != null) need = Math.max(need, font.width(e.detail()));
+        }
+        return RadialLayout.outerFor(need, 360.0 / n, WTheme.RADIAL_INNER_RATIO, 0F, Float.MAX_VALUE);
+    }
+
+    private int longestWord(String s) {
+        int w = 0;
+        for (String word : s.split(" +")) w = Math.max(w, font.width(word));
+        return w;
+    }
+
+    private static final int LABEL_LINES = 2;
 
     private float inner() {
         return outer() * WTheme.RADIAL_INNER_RATIO;
@@ -192,6 +219,7 @@ public abstract class WarfareRadialScreen extends Screen {
     public void render(GuiGraphics g, int mx, int my, float pt) {
         List<Entry> list = entries();
         int n = list.size();
+        fitOuter = fitFor(list);
         while (hover.size() < n) hover.add(new UIAnim(0F, PWPTheme.Animations.DURATION_FAST, UIAnim.EASE_OUT_CUBIC));
         float a = open.value();
 
@@ -227,20 +255,22 @@ public abstract class WarfareRadialScreen extends Screen {
             arc(g, cx(), cy(), r0, r0 + 1, a0, a1, UIDraw.fade(Styles.Glass.HIGHLIGHT, a));
             int edge = e.warn() ? WTheme.STATUS_BAD : (e.enabled() ? e.accent() : Colors.TEXT_DIM);
             if (h > 0.01F) arc(g, cx(), cy(), grow - WTheme.RADIAL_EDGE, grow, a0, a1, UIDraw.fade(edge, a * h));
-            drawLabel(g, e, c, r0, grow, h, a);
+            drawLabel(g, e, c, step, r0, grow, h, a);
         }
         drawCenter(g, list, hov, r0, a);
     }
 
-    private void drawLabel(GuiGraphics g, Entry e, double centerDeg, float r0, float r1, float h, float a) {
+    private void drawLabel(
+            GuiGraphics g, Entry e, double centerDeg, double step, float r0, float r1, float h, float a) {
         double rad = Math.toRadians(centerDeg);
         float mid = (r0 + r1) / 2F;
         int lx = cx() + (int) Math.round(Math.sin(rad) * mid);
         int ly = cy() - (int) Math.round(Math.cos(rad) * mid);
-        int maxW = (int) Math.max(Spacing.XXL, (r1 - r0) * 1.5F);
+        int maxW = RadialLayout.labelWidth(mid, step, r1 - r0);
         boolean big = r1 - r0 >= WTheme.RADIAL_BIG_ICON_MIN;
         int is = big ? Spacing.ICON_SIZE_MED : Spacing.ICON_SIZE;
-        int lines = 1 + (e.detail() != null ? 1 : 0);
+        List<String> label = TextFit.wrap(e.label().getString(), maxW, LABEL_LINES, font::width);
+        int lines = label.size() + (e.detail() != null ? 1 : 0);
         int blockH = (e.icon() != null ? is + Spacing.XXS : 0) + lines * (font.lineHeight + 1);
         int y = ly - blockH / 2;
         int iconColor = !e.enabled()
@@ -253,10 +283,13 @@ public abstract class WarfareRadialScreen extends Screen {
         int text = e.enabled()
                 ? Colors.lerp(Styles.Radial.TEXT, Styles.Control.TEXT_HOVER, h)
                 : Styles.Radial.TEXT_DISABLED;
-        Component label = UIDraw.ellipsize(font, e.label(), maxW);
-        UIDraw.text(g, font, label, lx - font.width(label) / 2, y, UIDraw.fade(text, a), true);
-        if (e.detail() != null) {
+        var style = e.label().getStyle();
+        for (int i = 0; i < label.size(); i++) {
+            Component line = Component.literal(label.get(i)).withStyle(style);
+            UIDraw.text(g, font, line, lx - font.width(line) / 2, y, UIDraw.fade(text, a), true);
             y += font.lineHeight + 1;
+        }
+        if (e.detail() != null) {
             Component d = UIDraw.ellipsize(font, e.detail(), maxW);
             UIDraw.text(
                     g,
@@ -295,10 +328,16 @@ public abstract class WarfareRadialScreen extends Screen {
         } else {
             main = centerText();
         }
-        int maxW = (int) (cr * 2) - Spacing.XS;
-        Component m = UIDraw.ellipsize(font, main, maxW);
-        int y = cy() - (sub != null ? font.lineHeight : font.lineHeight / 2);
-        UIDraw.text(g, font, m, cx() - font.width(m) / 2, y, UIDraw.fade(mainColor, a), true);
+        // вписанный в круг центра прямоугольник: ширина ≈ √2·r
+        int maxW = (int) (cr * 1.41F) - Spacing.XXS;
+        List<String> mainLines = TextFit.wrap(main.getString(), maxW, LABEL_LINES, font::width);
+        int total = mainLines.size() + (sub != null ? 1 : 0);
+        int y = cy() - total * (font.lineHeight + 1) / 2;
+        for (String line : mainLines) {
+            UIDraw.text(g, font, Component.literal(line), cx() - font.width(line) / 2, y, UIDraw.fade(mainColor, a), true);
+            y += font.lineHeight + 1;
+        }
+        y -= font.lineHeight + 1;
         if (sub != null) {
             Component s = UIDraw.ellipsize(font, sub, maxW);
             UIDraw.text(

@@ -593,18 +593,16 @@ public class SquadMapRenderer {
             if (!inMap(sx, sy)) continue;
             boolean own = friendly(record.team, myTeam);
             ResourceLocation icon = vehicleIcon(record.type, record.category, own);
-            // подложка: значок читается на любом фоне карты (раньше — мелкий глиф прямо по траве/крышам)
+            // силуэт по категории с тёмным контуром — читается на любом фоне (раньше — квадрат с цветной рамкой)
             float bs = WarfareUiSettings.MAP_ICON_SCALE.get();
-            iconBackdrop(g, sx, sy, Math.round(8 * bs), own ? 0xFF5FBF5F : 0xFFD05050, 140);
             setFilter(icon, true);
             g.pose().pushPose();
             g.pose().translate(sx, sy, 150);
             if (!record.type.equals("Mine")) g.pose().mulPose(Axis.ZP.rotationDegrees(record.yaw + 180));
             float vs = WarfareUiSettings.MAP_ICON_SCALE.get();
             g.pose().scale(vs, vs, 1F);
-            RenderSystem.setShaderColor(1, 1, 1, 1);
             RenderSystem.enableBlend();
-            g.blit(icon, -6, -6, 12, 12, 0, 0, 16, 16, 16, 16);
+            silhouette(g, icon, -6, -6, 12, 0, 0, 16, 16, 1F);
             g.pose().popPose();
             setFilter(icon, false);
             int half = Math.round(8 * bs);
@@ -617,7 +615,7 @@ public class SquadMapRenderer {
                 int bx = sx + half - w + 2, by = sy - half - 3;
                 g.pose().pushPose();
                 g.pose().translate(0, 0, 160);
-                g.fill(bx - 1, by - 1, bx + w + 1, by + font.lineHeight, own ? 0xFF5FBF5F : 0xFFD05050);
+                g.fill(bx - 1, by - 1, bx + w + 1, by + font.lineHeight, own ? 0xFF4A8FE0 : 0xFFD05050);
                 g.fill(bx, by, bx + w, by + font.lineHeight - 1, 0xEE101418);
                 g.drawString(font, n, bx + 1, by, 0xFFFFFFFF, false);
                 g.pose().popPose();
@@ -626,13 +624,22 @@ public class SquadMapRenderer {
         }
     }
 
-    /** Тёмная подложка с рамкой {@code border} под значком карты (полуразмер {@code half}). */
-    private static void iconBackdrop(GuiGraphics g, int x, int y, int half, int border, float z) {
-        g.pose().pushPose();
-        g.pose().translate(0, 0, z);
-        g.fill(x - half - 1, y - half - 1, x + half + 1, y + half + 1, border);
-        g.fill(x - half, y - half, x + half, y + half, 0xCC101418);
-        g.pose().popPose();
+    /**
+     * Значок с тёмным контуром в 1 пиксель (4 смещённые чёрные копии под цветной): читается на траве и крышах без
+     * квадратной подложки. {@code size} — сторона на экране, {@code uw/uh} — область текстуры, {@code tex} — её размер.
+     */
+    static void silhouette(GuiGraphics g, ResourceLocation icon, int x, int y, int size, int u, int v, int uw, int tex,
+            float alpha) {
+        if (alpha <= 0.01F) return;
+        RenderSystem.enableBlend();
+        RenderSystem.setShaderColor(0F, 0F, 0F, alpha * 0.85F);
+        g.blit(icon, x - 1, y, size, size, u, v, uw, uw, tex, tex);
+        g.blit(icon, x + 1, y, size, size, u, v, uw, uw, tex, tex);
+        g.blit(icon, x, y - 1, size, size, u, v, uw, uw, tex, tex);
+        g.blit(icon, x, y + 1, size, size, u, v, uw, uw, tex, tex);
+        RenderSystem.setShaderColor(1F, 1F, 1F, alpha);
+        g.blit(icon, x, y, size, size, u, v, uw, uw, tex, tex);
+        RenderSystem.setShaderColor(1F, 1F, 1F, 1F);
     }
 
     /** Имя фракции для подписей — из lang ({@code pwp_core.faction.<id>}), иначе id заглавными; null — нет фракции. */
@@ -642,7 +649,7 @@ public class SquadMapRenderer {
                 .getString();
     }
 
-    /** Своя техника — зелёный значок, чужая (видит только наблюдатель) — красный; без команды синие — «свои». */
+    /** Своя техника — синий значок (как в Squad), чужая (видит только наблюдатель) — красный; без команды синие — «свои». */
     static boolean friendly(String team, String myTeam) {
         if ("NEUTRAL".equals(myTeam)) return "BLUE".equalsIgnoreCase(team);
         return team != null && team.equalsIgnoreCase(myTeam);
@@ -1237,19 +1244,11 @@ public class SquadMapRenderer {
             float alpha;
             if (t < 0.2f) alpha = 1.0f;
             else alpha = Math.max(0, 1.0f - (float) Math.pow((t - 0.2f) / 0.8f, 1.5f));
-            if ("enemy".equals(m.team) && alpha > 0.05F) {
-                iconBackdrop(
-                        g,
-                        px,
-                        py,
-                        Math.round(11 * WarfareUiSettings.MAP_ICON_SCALE.get()),
-                        ((int) (0xFF * alpha) << 24) | 0xD05050,
-                        0);
-            }
+            // враг — красный значок с тёмным контуром, как свои (раньше — красная рамка-квадрат вокруг)
             RenderSystem.enableBlend();
-            RenderSystem.setShaderColor(1, 1, 1, markerAlpha(alpha * 0.9F));
             pushIconScale(g, px, py);
-            g.blit(icon(m.iconType, m.team), px - 10, py - 10, 0, 0, 20, 20, 20, 20);
+            ResourceLocation mi = icon(m.iconType, m.team);
+            silhouette(g, mi, px - 10, py - 10, 20, 0, 0, 20, 20, markerAlpha(alpha * 0.9F));
             g.pose().popPose();
             RenderSystem.setShaderColor(1, 1, 1, 1);
             if (("hat".equals(m.iconType) || "rally".equals(m.iconType)) && "squad".equals(m.team)) {
@@ -1299,14 +1298,7 @@ public class SquadMapRenderer {
             }
         }
         if (created == null || created <= 0) return 1.0f;
-        float elapsed = now - created;
-        float maxTicks = 12000f;
-        if (elapsed > maxTicks) {
-            return 0f;
-        }
-        float t = elapsed / maxTicks;
-        if (t < 0.2f) return 1.0f;
-        return Math.max(0, 1.0f - (float) Math.pow((t - 0.2f) / 0.8f, 1.5f));
+        return com.pigeostudios.pwp.warfare.map.PathLife.alpha(now - created);
     }
 
     /** Прозрачность путей (настройка «Прозрачность путей»); вне drawPath — 1 (превью). */
@@ -1314,13 +1306,17 @@ public class SquadMapRenderer {
 
     private void drawPath(GuiGraphics g, double cx, double cz) {
         pathOpacity = WarfareUiSettings.MAP_PATH_OPACITY.get();
+        // истёкшие маршруты сервера — убрать из кэша (раньше копились до конца матча)
+        long nowTick = Minecraft.getInstance().level != null ? Minecraft.getInstance().level.getGameTime() : 0L;
+        com.pigeostudios.pwp.warfare.client.PathCache.serverPaths
+                .values()
+                .removeIf(sp -> com.pigeostudios.pwp.warfare.map.PathLife.expired(sp.createdAt(), nowTick));
         pathFadeAlpha = 1.0f;
         drawGroup(g, cx, cz, pathGroups(), 0xFF44FF44);
         drawGroup(g, cx, cz, pathGroupsRed(), 0xFFFF4444);
         drawGroup(g, cx, cz, pathGroupsYellow(), 0xFFFFDD00);
         drawSquadPaths(g, cx, cz);
-        // Server-synced paths (no animation, full visibility)
-        pathFadeAlpha = 1.0F;
+        // маршруты с сервера: без анимации, гаснут по времени (PathLife)
         float savedAnim = pathAnimProgress;
         pathAnimProgress = 1.0F;
         for (var entry : com.pigeostudios.pwp.warfare.client.PathCache.serverPaths.entrySet()) {
@@ -1395,8 +1391,8 @@ public class SquadMapRenderer {
                 float angle = (float) Math.toDegrees(Math.atan2(ly2 - (int) ly1, lx2 - (int) lx1));
                 pose.mulPose(Axis.ZP.rotationDegrees(angle));
                 float clen = (float) Math.hypot(lx2 - lx1, ly2 - ly1);
-                g.fill(0, -1, (int) clen, 2, UIDraw.fade(0x66000000, pathOpacity));
-                g.fill(0, 0, (int) clen, 1, UIDraw.fade(lineCol, pathOpacity));
+                g.fill(0, -1, (int) clen, 2, UIDraw.fade(0x66000000, pathOpacity * pathFadeAlpha));
+                g.fill(0, 0, (int) clen, 1, UIDraw.fade(lineCol, pathOpacity * pathFadeAlpha));
                 pose.popPose();
                 if (t < 1) break;
             }
@@ -1523,8 +1519,9 @@ public class SquadMapRenderer {
         pose.translate(x1, y1, 200);
         float angle = (float) Math.toDegrees(Math.atan2(dy, dx));
         pose.mulPose(Axis.ZP.rotationDegrees(angle));
-        g.fill(0, -1, (int) len, 2, UIDraw.fade(0x66000000, pathOpacity));
-        g.fill(0, 0, (int) len, 1, UIDraw.fade(col, pathOpacity));
+        float a = pathOpacity * pathFadeAlpha;
+        g.fill(0, -1, (int) len, 2, UIDraw.fade(0x66000000, a));
+        g.fill(0, 0, (int) len, 1, UIDraw.fade(col, a));
         pose.popPose();
     }
 

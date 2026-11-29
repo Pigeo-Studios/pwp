@@ -1266,7 +1266,7 @@
     "gui.pwpwarfare.hud.build_mode": "Build Mode",
     "gui.pwpwarfare.hud.build_rotate": "Rotate",
     "gui.pwpwarfare.hud.build_confirm": "Confirm",
-    "gui.pwpwarfare.hud.build_cancel": "Esc — cancel",
+    "gui.pwpwarfare.hud.build_cancel": "Cancel: Esc, switch slot or %s",
     "gui.pwpwarfare.hud.veh.rearming": "Rearming: %ss",
     "gui.pwpwarfare.hud.veh.rearm_cooldown": "Rearm cooldown: %ss",
     "pwpwarfare.msg.build.too_far": "Too far away — come closer to build (8 blocks max)",
@@ -1465,7 +1465,7 @@
     "gui.pwpwarfare.prompt.blueprint_lmb": "Frame — build with RMB",
     "gui.pwpwarfare.prompt.key.hold": "hold %s",
     "gui.pwpwarfare.prompt.enter": "Get in",
-    "gui.pwpwarfare.prompt.vehicle_actions": "actions",
+    "gui.pwpwarfare.prompt.vehicle_actions": "vehicle menu: seats, claim, engine",
     "gui.pwpwarfare.prompt.dismantle": "Dismantle",
     "gui.pwpwarfare.prompt.fob_supply": "FOB supply",
     "gui.pwpwarfare.prompt.free_hand": "Empty your hand to open FOB supply",
@@ -1507,5 +1507,6 @@
     "gui.pwpwarfare.prompt.materials": " · Materials: %s",
     "gui.pwpwarfare.prompt.need_crew_kit": "Needs Mechanic/Pilot kit",
     "gui.pwpwarfare.prompt.enemy_vehicle": "Enemy vehicle",
-    "gui.pwpwarfare.prompt.main_supply": "Main supply — vehicles nearby rearm, players heal"
+    "gui.pwpwarfare.prompt.main_supply": "Main supply — vehicles nearby rearm, players heal",
+    "gui.pwpwarfare.hud.build_cancelled": "Placement cancelled"
 }

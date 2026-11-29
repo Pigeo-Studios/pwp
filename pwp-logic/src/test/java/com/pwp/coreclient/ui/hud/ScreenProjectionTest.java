@@ -21,10 +21,10 @@ class ScreenProjectionTest {
     @Test
     void rightAndUpMoveMarkerRightAndUp() {
         ScreenProjection p = new ScreenProjection();
-        // полуугол 45° (fov 90): tan = 1 → x = 240 + 0.2 * 240
+        // полуугол 45° (fov 90): tan = 1, масштаб h/2 = 135 по обеим осям → x = 240 + 0.2·135, y = 135 − 0.3·135
         p.project(2, 3, -10, LX, LY, LZ, UX, UY, UZ, 90, 480, 270);
-        assertEquals(288, p.x);
-        assertTrue(p.y < 135);
+        assertEquals(267, p.x);
+        assertEquals(95, p.y);
     }
 
     @Test
@@ -37,12 +37,18 @@ class ScreenProjectionTest {
     }
 
     @Test
-    void halfFovIsClampedLikeBefore() {
-        ScreenProjection a = new ScreenProjection();
-        ScreenProjection b = new ScreenProjection();
-        // fov 30 и 60 → полуугол упирается в минимум 30°: одна и та же точка экрана
-        a.project(1, 0, -10, LX, LY, LZ, UX, UY, UZ, 30, 480, 270);
-        b.project(1, 0, -10, LX, LY, LZ, UX, UY, UZ, 60, 480, 270);
-        assertEquals(a.x, b.x);
+    void sameAngleGivesSamePixelOffsetOnBothAxes() {
+        ScreenProjection p = new ScreenProjection();
+        p.project(1, 1, -10, LX, LY, LZ, UX, UY, UZ, 70, 480, 270);
+        assertEquals(p.x - 240, 135 - p.y);
+    }
+
+    @Test
+    void narrowScopeFovMagnifies() {
+        ScreenProjection wide = new ScreenProjection();
+        ScreenProjection scope = new ScreenProjection();
+        wide.project(0.2, 0, -10, LX, LY, LZ, UX, UY, UZ, 70, 480, 270);
+        scope.project(0.2, 0, -10, LX, LY, LZ, UX, UY, UZ, 10, 480, 270);
+        assertTrue(scope.x - 240 > 5 * (wide.x - 240));
     }
 }

@@ -85,7 +85,7 @@ public final class CenterHud {
                 up.x(),
                 up.y(),
                 up.z(),
-                mc.options.fov().get(),
+                RenderedFov.get(),
                 mc.getWindow().getGuiScaledWidth(),
                 mc.getWindow().getGuiScaledHeight());
         m.markerX = proj.x;

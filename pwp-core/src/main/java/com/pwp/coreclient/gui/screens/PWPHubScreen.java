@@ -100,7 +100,7 @@ public class PWPHubScreen extends Screen {
                         .subtitle(Component.translatable(e.descKey()))
                         .icon(e.icon(), PWPTheme.Colors.ACCENT);
                 KeyMapping k = e.key().get();
-                if (k != null && !k.isUnbound()) card.badge(k.getTranslatedKeyMessage());
+                if (k != null && !k.isUnbound()) card.badge(com.pwp.coreclient.ui.KeyNames.of(k));
                 scroll.place(card, cells[i]);
             }
             y += h + Spacing.LG;

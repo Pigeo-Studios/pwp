@@ -132,7 +132,7 @@ public final class LobbyHud {
     }
 
     public static Component keyName() {
-        return LOBBY_KEY.getTranslatedKeyMessage();
+        return com.pwp.coreclient.ui.KeyNames.of(LOBBY_KEY);
     }
 
     private static boolean isVotePhase(int phase) {

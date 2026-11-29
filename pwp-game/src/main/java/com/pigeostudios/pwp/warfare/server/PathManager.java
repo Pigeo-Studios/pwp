@@ -1,5 +1,6 @@
 package com.pigeostudios.pwp.warfare.server;
 
+import com.pigeostudios.pwp.warfare.map.PathLife;
 import com.pigeostudios.pwp.warfare.network.PacketHandler;
 import com.pigeostudios.pwp.warfare.network.PacketPlacePath;
 import com.pigeostudios.pwp.warfare.network.PacketRemovePath;
@@ -19,19 +20,24 @@ public class PathManager {
 
     private static final List<StoredPath> all = new ArrayList<>();
 
-    public static void add(PacketPlacePath msg) {
-        long now = 0;
-        MinecraftServer s = ServerLifecycleHooks.getCurrentServer();
-        if (s != null) now = GameClock.serverTicks(s);
-        all.add(new StoredPath(msg.pathId, "", msg.team, msg.type, msg.squadNum, msg.points, now));
-    }
-
-    public static void setOwner(UUID pathId, String owner) {
-        for (int i = 0; i < all.size(); i++) {
-            var s = all.get(i);
-            if (s.id.equals(pathId))
-                all.set(i, new StoredPath(s.id, owner, s.team, s.type, s.squadNum, s.points, s.createdAt));
-        }
+    /**
+     * Новый маршрут игрока: время — тики мира (как у клиента, {@link PathLife}); тот же автор, тип и отряд — старый
+     * маршрут снимается у команды; истёкшие — выбрасываются.
+     */
+    public static void add(ServerPlayer player, PacketPlacePath msg) {
+        long now = GameClock.worldTicks(player.serverLevel());
+        String owner = player.getScoreboardName();
+        List<UUID> removed = new ArrayList<>();
+        all.removeIf(old -> {
+            boolean drop = PathLife.expired(old.createdAt(), now)
+                    || (old.team().equalsIgnoreCase(msg.team)
+                            && PathLife.replaces(
+                                    owner, msg.type, msg.squadNum, old.owner(), old.type(), old.squadNum()));
+            if (drop) removed.add(old.id());
+            return drop;
+        });
+        for (UUID id : removed) broadcastRemovalToTeam(player, id);
+        all.add(new StoredPath(msg.pathId, owner, msg.team, msg.type, msg.squadNum, msg.points, now));
     }
 
     public static void removeById(UUID id) {
@@ -48,11 +54,11 @@ public class PathManager {
 
     public static void broadcastToTeam(ServerPlayer player, PacketPlacePath msg) {
         String teamName = player.getTeam() != null ? player.getTeam().getName() : "";
-        setOwner(msg.pathId, player.getScoreboardName());
         MinecraftServer s = ServerLifecycleHooks.getCurrentServer();
         if (s == null) return;
-        long now = GameClock.serverTicks(s);
-        PacketSyncPath sync = new PacketSyncPath(msg.pathId, msg.team, msg.type, msg.squadNum, now, msg.points);
+        StoredPath stored = findById(msg.pathId);
+        long created = stored != null ? stored.createdAt() : GameClock.worldTicks(player.serverLevel());
+        PacketSyncPath sync = new PacketSyncPath(msg.pathId, msg.team, msg.type, msg.squadNum, created, msg.points);
         for (ServerPlayer p : s.getPlayerList().getPlayers()) {
             String pt = p.getTeam() != null ? p.getTeam().getName() : "";
             if (pt.equalsIgnoreCase(teamName))
@@ -85,6 +91,8 @@ public class PathManager {
 
     public static void syncToPlayer(ServerPlayer player) {
         String teamName = player.getTeam() != null ? player.getTeam().getName() : "";
+        long now = GameClock.worldTicks(player.serverLevel());
+        all.removeIf(p -> PathLife.expired(p.createdAt(), now));
         for (StoredPath p : all) {
             if (p.team().equalsIgnoreCase(teamName)) {
                 PacketHandler.INSTANCE.send(

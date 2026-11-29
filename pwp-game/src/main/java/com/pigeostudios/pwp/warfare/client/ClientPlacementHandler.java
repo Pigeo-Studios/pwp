@@ -49,6 +49,8 @@ public class ClientPlacementHandler {
     private static boolean isPlacing = false;
     private static int structureId = -1;
     private static float rotationY = 0.0F;
+    /** Слот хотбара на момент выбора постройки: смена слота отменяет установку (как в Squad). */
+    private static int startSlot = -1;
 
     public static boolean isPlacing() {
         return isPlacing;
@@ -63,12 +65,35 @@ public class ClientPlacementHandler {
             rotationY = 0.0F;
         }
 
-        Minecraft.getInstance().setScreen(null);
+        Minecraft mc = Minecraft.getInstance();
+        startSlot = mc.player != null ? mc.player.getInventory().selected : -1;
+        mc.setScreen(null);
     }
 
     public static void stopPlacing() {
         isPlacing = false;
         structureId = -1;
+        startSlot = -1;
+    }
+
+    /** Отмена без Esc: смена слота, смерть/нок, выход из мира. */
+    @SubscribeEvent
+    public static void onClientTick(net.minecraftforge.event.TickEvent.ClientTickEvent e) {
+        if (!isPlacing || e.phase != net.minecraftforge.event.TickEvent.Phase.END) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || !mc.player.isAlive() || com.pigeostudios.pwp.warfare.util.Downed.is(mc.player)) {
+            stopPlacing();
+            return;
+        }
+        if (startSlot >= 0 && mc.player.getInventory().selected != startSlot) cancelWithNotice(mc);
+    }
+
+    private static void cancelWithNotice(Minecraft mc) {
+        stopPlacing();
+        if (mc.player != null) {
+            mc.player.displayClientMessage(
+                    Component.translatable("gui.pwpwarfare.hud.build_cancelled").withStyle(ChatFormatting.GRAY), true);
+        }
     }
 
     /**
@@ -84,6 +109,12 @@ public class ClientPlacementHandler {
                 || event.getScreen() instanceof com.pwp.coreclient.gui.screens.PWPPauseScreen) {
             event.setCanceled(true);
             stopPlacing();
+            return;
+        }
+        // повторное нажатие клавиши стройки (тактическая радиалка / рация) — выйти из установки, а не открыть меню
+        if (event.getScreen() instanceof com.pigeostudios.pwp.warfare.client.gui.ui.WarfareRadialScreen) {
+            event.setCanceled(true);
+            cancelWithNotice(Minecraft.getInstance());
         }
     }
 

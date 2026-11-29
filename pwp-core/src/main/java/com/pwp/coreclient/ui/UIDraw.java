@@ -115,6 +115,47 @@ public final class UIDraw {
         gradientH(g, Rect.of(w - band, 0, band, h), clear, edge);
     }
 
+    /**
+     * Мягкая радиальная виньетка: от эллипса {@code clear} (доля полуосей экрана, внутри — прозрачно) цвет плавно
+     * густеет до краёв экрана. Одна полоса треугольников с интерполяцией цвета — без полос и «углов» четырёх
+     * линейных градиентов {@link #vignette}.
+     */
+    public static void radialVignette(GuiGraphics g, int w, int h, int edge, float clear) {
+        if (Colors.alpha(edge) == 0 || w <= 0 || h <= 0) return;
+        var m = g.pose().last().pose();
+        float cx = w / 2F, cy = h / 2F;
+        float r = Colors.red(edge) / 255F, gr = Colors.green(edge) / 255F, b = Colors.blue(edge) / 255F;
+        float al = Colors.alpha(edge) / 255F;
+        int steps = 96;
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        RenderSystem.setShader(net.minecraft.client.renderer.GameRenderer::getPositionColorShader);
+        var buf = com.mojang.blaze3d.vertex.Tesselator.getInstance().getBuilder();
+        buf.begin(
+                com.mojang.blaze3d.vertex.VertexFormat.Mode.TRIANGLE_STRIP,
+                com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_COLOR);
+        // углы экрана — точные вершины, иначе хорды срезают их и в углах остаётся светлый треугольник
+        double[] angles = new double[steps + 5];
+        for (int i = 0; i <= steps; i++) angles[i] = Math.PI * 2 * i / steps;
+        double c = Math.atan2(cy, cx);
+        angles[steps + 1] = c;
+        angles[steps + 2] = Math.PI - c;
+        angles[steps + 3] = Math.PI + c;
+        angles[steps + 4] = Math.PI * 2 - c;
+        java.util.Arrays.sort(angles);
+        for (double ang : angles) {
+            float dx = (float) Math.cos(ang), dy = (float) Math.sin(ang);
+            // луч из центра до края экрана
+            float tx = Math.abs(dx) < 1e-6F ? Float.MAX_VALUE : cx / Math.abs(dx);
+            float ty = Math.abs(dy) < 1e-6F ? Float.MAX_VALUE : cy / Math.abs(dy);
+            float t = Math.min(tx, ty);
+            buf.vertex(m, cx + dx * t, cy + dy * t, 0).color(r, gr, b, al).endVertex();
+            buf.vertex(m, cx + dx * cx * clear, cy + dy * cy * clear, 0).color(r, gr, b, 0F).endVertex();
+        }
+        com.mojang.blaze3d.vertex.Tesselator.getInstance().end();
+        RenderSystem.disableBlend();
+    }
+
     // ================================================================ текстуры
 
     /** Выполнить рисование текстур с тинтом ARGB (shader color) и смешиванием. */
