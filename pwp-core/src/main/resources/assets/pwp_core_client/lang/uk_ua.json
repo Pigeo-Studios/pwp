@@ -271,6 +271,8 @@
     "pwp_core.ui_settings.tooltip_delay.tip": "Скільки тримати курсор, перш ніж з'явиться підказка.",
     "pwp_core.ui_settings.backdrop_fx": "Шум і скан-лінії",
     "pwp_core.ui_settings.backdrop_fx.tip": "Зерно на панелях і смуги розгортки на фоні меню.",
+    "pwp_core.ui_settings.screen_scale": "Розмір екранів PWP",
+    "pwp_core.ui_settings.screen_scale.tip": "Зменшує меню, лобі, карту й адмінку PWP, не змінюючи «Масштаб інтерфейсу» Minecraft, — текст вміщується.",
     "pwp_core.ui_settings.on": "Увімк",
     "pwp_core.ui_settings.off": "Вимк",
     "pwp_core.ui_settings.reset_category": "Скинути розділ",

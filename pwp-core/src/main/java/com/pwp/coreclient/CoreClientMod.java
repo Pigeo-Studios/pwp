@@ -29,6 +29,8 @@ public class CoreClientMod {
             // настройки интерфейса: свои регистрируем сразу, файл читаем до открытия экранов
             // (настройки модов, зарегистрированные позже, подхватят значения из файла)
             com.pwp.coreclient.settings.CoreUiSettings.init();
+            com.pwp.coreclient.settings.CoreUiSettings.SCREEN_SCALE.onChange(
+                    com.pwp.coreclient.ui.ScreenScale::reapply);
             // подсказки «что дальше» (этап 4): реестр + выключатель в «Интерфейсе», до загрузки файла настроек
             com.pwp.coreclient.hints.Hints.init(FMLJavaModLoadingContext.get().getModEventBus());
             com.pwp.coreclient.hints.CoreHints.register();

@@ -271,6 +271,8 @@
     "pwp_core.ui_settings.tooltip_delay.tip": "How long to hover before a tooltip appears.",
     "pwp_core.ui_settings.backdrop_fx": "Noise and scanlines",
     "pwp_core.ui_settings.backdrop_fx.tip": "Film grain on panels and scanlines over menu backgrounds.",
+    "pwp_core.ui_settings.screen_scale": "PWP screen size",
+    "pwp_core.ui_settings.screen_scale.tip": "Shrinks PWP menus, lobby, map and admin panel without changing the Minecraft GUI scale, so text fits.",
     "pwp_core.ui_settings.on": "On",
     "pwp_core.ui_settings.off": "Off",
     "pwp_core.ui_settings.reset_category": "Reset section",

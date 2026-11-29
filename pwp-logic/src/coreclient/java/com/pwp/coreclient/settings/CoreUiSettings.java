@@ -50,6 +50,21 @@ public final class CoreUiSettings {
                     "core.backdrop_fx", INTERFACE, "pwp_core.ui_settings.backdrop_fx", true)
             .tooltip("pwp_core.ui_settings.backdrop_fx.tip");
 
+    /**
+     * Размер экранов PWP (меню, лобби, карта, админка) отдельно от «Масштаба интерфейса» Minecraft: меньше — экран
+     * рисуется мельче и подписи влезают ({@code ScreenScale}).
+     */
+    public static final UiSettings.Slider SCREEN_SCALE = UiSettings.slider(
+                    "core.screen_scale",
+                    INTERFACE,
+                    "pwp_core.ui_settings.screen_scale",
+                    0.5F,
+                    1F,
+                    0.05F,
+                    1F,
+                    UiSettings.Format.PERCENT)
+            .tooltip("pwp_core.ui_settings.screen_scale.tip");
+
     /** Категория HUD (warfare добавляет в неё свои настройки — тот же id «hud»). */
     public static final UiSettings.Category HUD = UiSettings.category("hud", "pwp_core.ui_settings.cat.hud", 110);
 
