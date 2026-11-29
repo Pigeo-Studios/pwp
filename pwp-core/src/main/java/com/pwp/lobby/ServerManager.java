@@ -129,6 +129,8 @@ public class ServerManager {
                 instance.phase = "config";
                 instance.phaseStartedAt = GameClock.realMillis();
 
+                dropOversizedWorldIcon(serverDir.resolve(mapName));
+
                 // файлы канала лобби↔матч из шаблона/прошлого запуска не должны «дожить» до этого матча
                 Files.deleteIfExists(serverDir.resolve(MatchHandoff.SETTINGS_FILE));
                 Files.deleteIfExists(serverDir.resolve(MatchHandoff.STATUS_FILE));
@@ -517,6 +519,28 @@ public class ServerManager {
     private static void deleteDirectory(Path dir) throws IOException {
         if (Files.exists(dir)) {
             Files.walk(dir).sorted(Comparator.reverseOrder()).map(Path::toFile).forEach(File::delete);
+        }
+    }
+
+    /**
+     * Иконка мира карты (icon.png) — снимок редактора 2532×2016: ванильный сервер принимает только 64×64 и пишет в лог
+     * «Couldn't load server icon» со стеком. Такую иконку из копии мира матча убираем (в списке серверов — без иконки).
+     */
+    static void dropOversizedWorldIcon(Path worldDir) {
+        Path icon = worldDir.resolve("icon.png");
+        if (!Files.isRegularFile(icon)) return;
+        try (var in = Files.newInputStream(icon)) {
+            byte[] h = in.readNBytes(24);
+            int w = h.length < 24 ? -1 : java.nio.ByteBuffer.wrap(h, 16, 8).getInt();
+            int ht = h.length < 24 ? -1 : java.nio.ByteBuffer.wrap(h, 20, 4).getInt();
+            if (w == 64 && ht == 64) return;
+        } catch (java.io.IOException e) {
+            log.warn("Иконка мира {} не читается: {}", icon, e.getMessage());
+        }
+        try {
+            Files.deleteIfExists(icon);
+        } catch (java.io.IOException e) {
+            log.warn("Иконку мира {} не удалось убрать: {}", icon, e.getMessage());
         }
     }
 }
