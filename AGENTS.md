@@ -2,7 +2,7 @@
 
 PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings, UTF-8). Командная тактика: тикеты, точки
 захвата, отряды, ФОБы/ралли, медицина, техника по дивизиям фракций, прогрессия и косметика. Режимы — реестр
-`com.pwp.api.match.GameModes` (AAS, Invasion, «Стычка»).
+`com.pwp.api.match.GameModes` (AAS, RAAS, Invasion, «Стычка», «Стрельбище», «Микро» до 20 игроков).
 
 | Что | Где |
 |---|---|
@@ -10,6 +10,7 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 | Что проверить в игре | `docs/TEST_CHECKLIST.md` |
 | Запуск беты (владельцу) | `docs/LAUNCH_PLAN.md` |
 | Сервер одной командой, карта за 10 минут, правила `community` | `README.md` |
+| Развёртка на Linux-VPS (службы, бэкап БД, выкладка) | `docs/VPS_DEPLOY.md`, `tools/vps/` |
 
 История решений и инцидентов — в git (`git log`, старые версии этого файла). Здесь только то, что нужно соблюдать.
 
@@ -47,6 +48,8 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 - Контент без игры — `py -3 tools/pwp_doctor.py` (киты, оружие по ганпакам, пулы, дивизии, карты, lang); `--displays` — display стволов для скинов.
 - Клиент для стенда — один Prism-инстанс `1.20.1`: `tools\pwp-prism.ps1 [-Build] [-Zip]` (Forge и моды как у игроков, сервер `127.0.0.1`), jar туда же кладёт `pwp-local.ps1`; второй инстанс не заводить; на прод — только лаунчер PWP.
 - Деплой: `tools\pwp-server.ps1 -Build -Server <лобби>,<match_template>` (старые jar → `mods_backup_<дата>`). Полный локальный стенд — `tools\pwp-local.ps1 -Build -Start`, панель управления — `tools\pwp-control.cmd`.
+- Лобби запускает матчи и на Windows (`cmd start` + robocopy), и на Linux (`run.sh`, копия на Java, `fuser`) — `ServerManager`;
+  `mods_backup_*` шаблона в матч не копируются. VPS — `tools\vps\upload.ps1 -Target pwp@<IP> -Build`.
 - JDK 17: `-Dorg.gradle.java.home=<JDK17>`; Pwpfiles по умолчанию `../Pwpfiles` (или `PWPFILES_DIR`). Новый compileOnly-жарник — добавить в sparse-checkout CI (`.github/workflows/build.yml`).
 - Обфускация релиза — `gradlew obfuscatePwpMods` (`proguard.pro`). Добавил `Class.forName`/рефлексию или Gson-маппинг POJO по именам полей — **добавь keep в `proguard.pro`**. Миксин-пакеты, `@Mod`, enum, `voicechat` уже в keep.
 - Лаунчер (отдельный репо): сборка только `npm run tauri build` (голый `cargo build` даёт exe, открывающий localhost). Ганпаки zip — не PowerShell `Compress-Archive` (пути с `\` ломают TaCZ).
@@ -108,6 +111,8 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 - Скины стволов — `WeaponSkin` (`slotType=WEAPON`, `weaponTag=GunId`, `modelPath=display:<id>`) → `WeaponSkinService` ставит TaCZ `GunDisplayId` + `PwpSkin`. GunId скин не меняет никогда.
 - Чат — только через `ChatGuard.filter` (фильтр `config/pwp_chat_filter.txt` + антиспам + мут `/pwpmute`); новый канал чата обязан идти через него.
 - Уведомления игроку — одна система `UIToast` (на экранах — справа сверху, в HUD — ярус ленты `HudZones.feed()`); сервер → клиент — `PacketNotification` (ключ lang). Своих тостов/лент не заводить.
+- Мейн-зона (`MainZoneGuard`) стирает в мейне всё, кроме игроков, техники PWP, предметов и Display; служебная сущность
+  PWP, которой там жить (снаряд удара, ящик сброса), — метка `WarfareKeys.MAIN_ZONE_EXEMPT` при создании.
 - Пауза матча — `MatchPauseGuard` (всё замерло на сервере); огонь блокируется через `MainZoneFireGuard.isFireBlocked` (мейн-зона и пауза).
 - Ресурсы ФОБа — `FobSupply` (pwp-logic): «Стройка» (`HubBlockEntity.getMaterials`) и «Патроны» (`getAmmo`) раздельно, новый ФОБ с нуля; пополнение кита — `ResupplyHandler.refillKit`. Лопата — `ShovelRules` (ПКМ строит, ЛКМ разбирает/подкапывает, `ShovelService`).
 - Логистика — `LogisticsService` + `TruckSupply`: бак грузовика (`VEHICLE_BUILD` + `VEHICLE_MATS` ≤ `VEHICLE_MAX_MATS`), выгрузка/загрузка — пункты меню техники J; радио ставят у своего грузовика. Ящик (`SupplyCrateEntity`) — только сброс командира.

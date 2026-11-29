@@ -1,0 +1,19 @@
+[Unit]
+Description=PWP lobby (Forge 1.20.1) — сам поднимает матч-серверы из /opt/pwp/PWP-Server/match_template
+After=network-online.target pwp-core.service
+Wants=pwp-core.service
+
+[Service]
+User=pwp
+WorkingDirectory=/opt/pwp/lobby
+# таймаут Forge-рукопожатия (матчам его ставит само лобби)
+Environment=JDK_JAVA_OPTIONS=-Dforge.readTimeout=120
+ExecStart=/bin/bash /opt/pwp/lobby/run.sh nogui
+# лобби останавливается командой stop через RCON (см. VPS_DEPLOY.md); systemd ждёт до 2 мин
+TimeoutStopSec=120
+KillMode=mixed
+Restart=on-failure
+RestartSec=15
+
+[Install]
+WantedBy=multi-user.target

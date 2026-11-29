@@ -1,0 +1,14 @@
+[Unit]
+Description=PWP core-service (HTTP API + MySQL)
+After=network-online.target mariadb.service
+Requires=mariadb.service
+
+[Service]
+User=pwp
+WorkingDirectory=/opt/pwp/core
+ExecStart=/usr/bin/java -Xmx1G -jar /opt/pwp/core/core-service.jar /opt/pwp/core/config.json
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
