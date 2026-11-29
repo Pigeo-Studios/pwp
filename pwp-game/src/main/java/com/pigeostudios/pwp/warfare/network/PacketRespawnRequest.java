@@ -133,12 +133,17 @@ public record PacketRespawnRequest(String type) implements Net.C2S {
      * отложенного деплоя (состояние проверено при откладывании и сверено со снимком).
      */
     public static void process(ServerPlayer player, String type) {
+        process(player, type, false);
+    }
+
+    /** @param withoutKit деплой без кита — киты не загрузились вовремя, кит выдаст FactionDataLoader после загрузки */
+    public static void process(ServerPlayer player, String type, boolean withoutKit) {
         {
             if (WarfareData.of(player).getBoolean(WarfareKeys.IS_DOWNED)) {
                 DownedHandler.forceGiveUp(player);
                 return;
             }
-            if (!FactionDataLoader.kitsReady(FactionDataLoader.teamOf(player))) {
+            if (!withoutKit && !FactionDataLoader.kitsReady(FactionDataLoader.teamOf(player))) {
                 // Киты команды ещё грузятся из core-service — деплой выполнится после загрузки
                 FactionDataLoader.deferDeploy(player, type);
                 return;
@@ -260,7 +265,7 @@ public record PacketRespawnRequest(String type) implements Net.C2S {
                     player.setGameMode(GameType.SURVIVAL);
                 }
 
-                if (data.match.isGameStarted) {
+                if (data.match.isGameStarted && !withoutKit) {
                     // и атакующим в подготовке Invasion (как в Squad) — их держит мейн
                     ResupplyHandler.applyKitOnSpawn(player, data);
                 }

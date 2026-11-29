@@ -1184,6 +1184,7 @@
     "pwpwarfare.msg.deploy.cancel_kit": "Вибір кіта змінено — натисніть «Деплой» знову",
     "pwpwarfare.msg.deploy.match_restarted": "Матч перезапущено — натисніть «Деплой» знову",
     "pwpwarfare.msg.deploy.loading_kits": "Завантаження кітів…",
+    "pwpwarfare.msg.deploy.kit_later": "Спорядження ще вантажиться — видамо, щойно завантажиться",
     "pwpwarfare.msg.drive.accepted": "✅ Вашу заявку на керування технікою прийнято!",
     "pwpwarfare.msg.drive.denied": "❌ Заявку відхилено. Повтор через 5 хвилин.",
     "pwpwarfare.msg.drive.approve_button": "[ПРИЙНЯТИ ✅]",
@@ -1551,6 +1552,7 @@
     "pwpwarfare.editor.save_permanent.tip": "Нова версія розкладки карти для всіх наступних матчів (власник)",
     "gui.pwpwarfare.map.admin.teleport_here": "Телепорт сюди",
     "gui.pwpwarfare.map.admin.markers": "Мітки й накази…",
+    "gui.pwpwarfare.map.admin.teleport_btn": "Адмін: телепорт сюди (%s, %s)",
     "pwpwarfare.admin.map.teleport.no_ground": "Там немає землі, куди стати",
     "gui.pwpwarfare.hud.truck.fob_hint": "Біля ФОБу: [%s] — вивантажити або забрати. У кузові: будівництво %s, набої %s",
     "gui.pwpwarfare.hud.truck.cargo": "Будівництво %s · Набої %s"

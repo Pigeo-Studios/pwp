@@ -5,6 +5,7 @@ import com.pigeostudios.pwp.warfare.data.state.WarfareData;
 import com.pigeostudios.pwp.warfare.data.state.WarfareKeys;
 import com.pigeostudios.pwp.warfare.network.PacketHandler;
 import com.pigeostudios.pwp.warfare.network.PacketRespawnRequest;
+import com.pigeostudios.pwp.warfare.network.ResupplyHandler;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import com.pwp.api.core.CoreApi;
 import com.pwp.api.time.GameClock;
@@ -74,6 +75,15 @@ public final class FactionDataLoader {
     private static final Map<Team, Map<Kind, Slot>> SLOTS = new EnumMap<>(Team.class);
     /** Отложенные деплои: игрок → снимок состояния в момент отложения. */
     private static final Map<UUID, DeferredDeploy> PENDING_DEPLOYS = new LinkedHashMap<>();
+    /** Когда (тик сервера) игрок встал в ожидание китов — дольше {@link #DEPLOY_WAIT_TICKS} не держим. */
+    private static final Map<UUID, Long> PENDING_SINCE = new java.util.HashMap<>();
+    /** Задеплоены без кита (core не ответил) — кит выдать, когда киты команды загрузятся. */
+    private static final java.util.Set<UUID> KIT_LATER = new java.util.HashSet<>();
+    /**
+     * Сколько ждать китов перед деплоем без них: раньше ожидание было бессрочным, и при недоступном core игрок
+     * оставался там, куда его поставил ванильный респавн (точка мира 0 0).
+     */
+    static final long DEPLOY_WAIT_TICKS = 200L;
 
     private static ServerLevel level;
 
@@ -94,6 +104,8 @@ public final class FactionDataLoader {
             }
         }
         PENDING_DEPLOYS.clear();
+        PENDING_SINCE.clear();
+        KIT_LATER.clear();
         put(Team.BLUE, data.match.blueFaction);
         put(Team.RED, data.match.redFaction);
         long now = GameClock.serverTicks(serverLevel.getServer());
@@ -141,12 +153,14 @@ public final class FactionDataLoader {
      */
     public static void deferDeploy(ServerPlayer player, String spawnType) {
         PENDING_DEPLOYS.put(player.getUUID(), snapshot(player, spawnType));
+        PENDING_SINCE.putIfAbsent(player.getUUID(), GameClock.serverTicks(player.server));
         player.displayClientMessage(
                 Component.translatable("pwpwarfare.msg.deploy.loading_kits").withStyle(ChatFormatting.YELLOW), true);
     }
 
     /** Отменить ожидание (смена кита/команды). Нет ожидания — ничего не делает. */
     public static void cancelDeploy(ServerPlayer player, String reason) {
+        PENDING_SINCE.remove(player.getUUID());
         if (PENDING_DEPLOYS.remove(player.getUUID()) != null) {
             player.displayClientMessage(Component.translatable(reason).withStyle(ChatFormatting.YELLOW), true);
         }
@@ -163,7 +177,34 @@ public final class FactionDataLoader {
     public static void onServerTick(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END || SLOTS.isEmpty()) return;
         MinecraftServer server = event.getServer();
-        if (GameClock.serverTicks(server) % 20 == 0) tryLoads(server);
+        if (GameClock.serverTicks(server) % 20 == 0) {
+            tryLoads(server);
+            deployOverdue(server);
+        }
+    }
+
+    /** Ожидавшие китов дольше {@link #DEPLOY_WAIT_TICKS} — деплой на выбранную точку без кита (кит — после загрузки). */
+    private static void deployOverdue(MinecraftServer server) {
+        long now = GameClock.serverTicks(server);
+        var it = PENDING_DEPLOYS.entrySet().iterator();
+        while (it.hasNext()) {
+            var e = it.next();
+            Long since = PENDING_SINCE.get(e.getKey());
+            if (since != null && now - since < DEPLOY_WAIT_TICKS) continue;
+            it.remove();
+            PENDING_SINCE.remove(e.getKey());
+            ServerPlayer p = server.getPlayerList().getPlayer(e.getKey());
+            if (p == null || p.hasDisconnected()) continue;
+            String reason = e.getValue().cancelReason(snapshot(p, e.getValue().spawnType()));
+            if (reason != null) {
+                p.displayClientMessage(Component.translatable(reason).withStyle(ChatFormatting.YELLOW), true);
+                continue;
+            }
+            KIT_LATER.add(p.getUUID());
+            p.displayClientMessage(
+                    Component.translatable("pwpwarfare.msg.deploy.kit_later").withStyle(ChatFormatting.YELLOW), true);
+            PacketRespawnRequest.process(p, e.getValue().spawnType(), true);
+        }
     }
 
     /**
@@ -176,11 +217,15 @@ public final class FactionDataLoader {
         level = null;
         SLOTS.clear();
         PENDING_DEPLOYS.clear();
+        PENDING_SINCE.clear();
+        KIT_LATER.clear();
     }
 
     @SubscribeEvent
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         PENDING_DEPLOYS.remove(event.getEntity().getUUID());
+        PENDING_SINCE.remove(event.getEntity().getUUID());
+        KIT_LATER.remove(event.getEntity().getUUID());
         PacketRespawnRequest.forget(event.getEntity().getUUID());
     }
 
@@ -269,6 +314,18 @@ public final class FactionDataLoader {
      * проверяются там заново, кит берётся текущий.
      */
     private static void flushDeploys(MinecraftServer server, Team team) {
+        // задеплоенные без кита — выдать кит сейчас
+        for (var kit = KIT_LATER.iterator(); kit.hasNext(); ) {
+            ServerPlayer p = server.getPlayerList().getPlayer(kit.next());
+            if (p == null || p.hasDisconnected()) {
+                kit.remove();
+                continue;
+            }
+            if (parse(teamOf(p)) != team) continue;
+            kit.remove();
+            if (p.isAlive() && !p.isSpectator())
+                ResupplyHandler.applyKitOnSpawn(p, WarfareWorldData.get(p.serverLevel()));
+        }
         var it = PENDING_DEPLOYS.entrySet().iterator();
         while (it.hasNext()) {
             var e = it.next();
@@ -280,6 +337,7 @@ public final class FactionDataLoader {
             DeferredDeploy waiting = e.getValue();
             if (parse(waiting.team()) != team) continue;
             it.remove();
+            PENDING_SINCE.remove(e.getKey());
             String reason = waiting.cancelReason(snapshot(p, waiting.spawnType()));
             if (reason != null) {
                 p.displayClientMessage(Component.translatable(reason).withStyle(ChatFormatting.YELLOW), true);

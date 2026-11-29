@@ -1184,6 +1184,7 @@
     "pwpwarfare.msg.deploy.cancel_kit": "Выбор кита изменён — нажмите «Деплой» снова",
     "pwpwarfare.msg.deploy.match_restarted": "Матч перезапущен — нажмите «Деплой» снова",
     "pwpwarfare.msg.deploy.loading_kits": "Загрузка китов…",
+    "pwpwarfare.msg.deploy.kit_later": "Снаряжение ещё грузится — выдадим, как только загрузится",
     "pwpwarfare.msg.drive.accepted": "✅ Ваша заявка на управление техникой принята!",
     "pwpwarfare.msg.drive.denied": "❌ Заявка отклонена. Повтор через 5 минут.",
     "pwpwarfare.msg.drive.approve_button": "[ПРИНЯТЬ ✅]",
@@ -1551,6 +1552,7 @@
     "pwpwarfare.editor.save_permanent.tip": "Новая версия раскладки карты для всех следующих матчей (владелец)",
     "gui.pwpwarfare.map.admin.teleport_here": "Телепорт сюда",
     "gui.pwpwarfare.map.admin.markers": "Метки и приказы…",
+    "gui.pwpwarfare.map.admin.teleport_btn": "Админ: телепорт сюда (%s, %s)",
     "pwpwarfare.admin.map.teleport.no_ground": "Там нет земли, куда встать",
     "gui.pwpwarfare.hud.truck.fob_hint": "У ФОБа: [%s] — выгрузить или забрать. В кузове: стройка %s, патроны %s",
     "gui.pwpwarfare.hud.truck.cargo": "Стройка %s · Патроны %s"
