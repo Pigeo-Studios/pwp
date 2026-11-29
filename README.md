@@ -1,6 +1,6 @@
 # PWP — «Squad в Minecraft»
 
-[![build](https://github.com/Pigeo-Studios/pwp/actions/workflows/build.yml/badge.svg?branch=rewrite/unified)](https://github.com/Pigeo-Studios/pwp/actions/workflows/build.yml)
+[![build](https://github.com/Pigeo-Studios/pwp/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/Pigeo-Studios/pwp/actions/workflows/build.yml)
 
 Тактический командный шутер на Forge 1.20.1 (Java 17): команды, отряды и лидеры, ФОБы и ралли, тикеты,
 точки захвата, медицина, техника по дивизиям фракций. Режимы: **AAS**, **RAAS**, **Invasion**, малая **«Стычка»** под

@@ -36,7 +36,7 @@ body:
     id: version
     attributes:
       label: Версия / коммит
-      placeholder: "rewrite/unified @ a4cacf8a, протокол 18"
+      placeholder: "main @ a4cacf8a, протокол 18"
   - type: textarea
     id: logs
     attributes:
