@@ -202,10 +202,16 @@ public final class WTheme {
 
     public static final int MARKER_ENEMY = PWPTheme.Text.DANGER;
     public static final int MARKER_SQUAD = 0xFFE8D25A;
-    public static final int ORDER_MOVE = Colors.SUCCESS_LIGHT;
-    public static final int ORDER_ATTACK = Colors.ACCENT;
-    public static final int ORDER_DEFEND = 0xFF6F9BD8;
-    public static final int ORDER_BUILD = 0xFFD86F9B;
+    /** Приказы отряду (как в Squad — тёплая жёлто-оранжевая гамма; различаются значком). Радиалка Y и карта. */
+    public static final int ORDER_MOVE = 0xFFF2D24E;
+
+    public static final int ORDER_ATTACK = 0xFFF0843C;
+    public static final int ORDER_DEFEND = 0xFFE8B04A;
+    public static final int ORDER_BUILD = 0xFFD99A5E;
+    /** Приказы звеньев Bravo/Charlie — цвет значков marker_*_bravo/_charlie (линия и дистанция в тон). */
+    public static final int ORDER_BRAVO = 0xFFFF9F55;
+
+    public static final int ORDER_CHARLIE = 0xFFD2CD98;
 
     // ------------------------------------------------------------ тактическая карта
     public static final int MAP_BG = 0xFF101411;
@@ -242,6 +248,12 @@ public final class WTheme {
     public static final int MAP_PAD_ICON = 10;
 
     public static final int MAP_PAD_TINT = 0x99FFFFFF;
+    /** Закреплённая за отрядом техника / резерв слота (как в Squad): кольцо вокруг силуэта и бейдж номера отряда. */
+    public static final int MAP_CLAIM_RING = 0xFFF2C14E;
+
+    public static final int MAP_CLAIM_RING_MINE = 0xFF7CD67C;
+    public static final int MAP_CLAIM_BACKDROP = 0x99060809;
+    public static final float MAP_CLAIM_BADGE_SCALE = 0.75F;
     /** Карта грузится (MapLayers.placeholder/loading): тёмно-зелёный топо-фон, шум, шиммер, полоса. */
     public static final int MAP_LOADING_BG = 0xFF17221B;
 

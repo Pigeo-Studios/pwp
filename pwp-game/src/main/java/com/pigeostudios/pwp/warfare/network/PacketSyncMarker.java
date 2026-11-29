@@ -26,7 +26,7 @@ public class PacketSyncMarker {
         this.pos = m.pos;
         this.ownerUUID = m.ownerUUID;
         MinecraftServer s = ServerLifecycleHooks.getCurrentServer();
-        long now = s != null ? GameClock.serverTicks(s) : 0;
+        long now = s != null && s.overworld() != null ? GameClock.worldTicks(s.overworld()) : 0;
         long elapsed = Math.min(6000, now - m.createdAt);
         this.remainingTicks = Math.max(0, 6000 - elapsed);
     }

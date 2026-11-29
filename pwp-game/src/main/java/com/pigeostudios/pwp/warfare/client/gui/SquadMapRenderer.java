@@ -114,8 +114,13 @@ public class SquadMapRenderer {
             new ResourceLocation("pwpwarfare", "textures/gui/map_icons/player_circle.png");
     private static final ResourceLocation ICON_PLUS =
             new ResourceLocation("pwpwarfare", "textures/gui/map_icons/medic_plus.png");
-    private static final ResourceLocation ICON_SELF =
+    /** Белая стрелка — наконечник маршрутов (красится цветом маршрута). */
+    private static final ResourceLocation ICON_ARROW =
             new ResourceLocation("pwpwarfare", "textures/gui/map_icons/player_self.png");
+    /** Своя стрелка — в цвете «своих». */
+    private static final ResourceLocation ICON_SELF =
+            new ResourceLocation("pwpwarfare", "textures/gui/map_icons/player_self_g.png");
+
     private static final ResourceLocation ICON_COMPASS =
             new ResourceLocation("pwpwarfare", "textures/gui/map_icons/compass.png");
     private static final ResourceLocation ICON_OBJ_ATTACK =
@@ -572,36 +577,59 @@ public class SquadMapRenderer {
             if (!inMap(sx, sy)) continue;
             boolean own = friendly(record.team, myTeam);
             ResourceLocation icon = vehicleIcon(record.type, record.category, own);
+            float vs = WarfareUiSettings.MAP_ICON_SCALE.get();
+            int half = Math.round(6 * vs);
+            var sq = claimSquad(record);
+            // закреплена (как в Squad): кольцо вокруг силуэта — силуэт категории остаётся главным
+            if (sq != null) claimRing(g, sx, sy, half, mine(sq), 148);
             // силуэт по категории с тёмным контуром — читается на любом фоне (раньше — квадрат с цветной рамкой)
-            float bs = WarfareUiSettings.MAP_ICON_SCALE.get();
             setFilter(icon, true);
             g.pose().pushPose();
             g.pose().translate(sx, sy, 150);
             if (!record.type.equals("Mine")) g.pose().mulPose(Axis.ZP.rotationDegrees(record.yaw + 180));
-            float vs = WarfareUiSettings.MAP_ICON_SCALE.get();
             g.pose().scale(vs, vs, 1F);
             RenderSystem.enableBlend();
             silhouette(g, icon, -6, -6, 12, 0, 0, 16, 16, 1F);
             g.pose().popPose();
             setFilter(icon, false);
-            int half = Math.round(8 * bs);
-            // номер отряда-владельца в углу значка, как в Squad
-            var sq = claimSquad(record);
-            if (sq != null) {
-                var font = mc.font;
-                String n = String.valueOf(sq.id);
-                int w = font.width(n) + 2;
-                int bx = sx + half - w + 2, by = sy - half - 3;
-                g.pose().pushPose();
-                g.pose().translate(0, 0, 160);
-                g.fill(bx - 1, by - 1, bx + w + 1, by + font.lineHeight, own ? 0xFF4A8FE0 : 0xFFD05050);
-                g.fill(bx, by, bx + w, by + font.lineHeight - 1, 0xEE101418);
-                g.drawString(font, n, bx + 1, by, 0xFFFFFFFF, false);
-                g.pose().popPose();
-            }
+            labels.block(sx - half - 2, sy - half - 2, 2 * half + 4, 2 * half + 4);
+            // номер отряда — маленький бейдж снаружи у нижнего правого края, силуэт не перекрывает
+            if (sq != null) claimBadge(g, sx, sy, half, SquadUIHelper.displayNumber(sq), mine(sq));
             if (own && record.truck) supplyLabel(g, sx, sy, record.cargoBuild, record.cargoAmmo);
-            if (Math.abs(mx - sx) <= half && Math.abs(my - sy) <= half) hoveredVehicle = record;
+            if (Math.abs(mx - sx) <= half + 2 && Math.abs(my - sy) <= half + 2) hoveredVehicle = record;
         }
+    }
+
+    private static boolean mine(WarfareWorldData.Squad sq) {
+        return sq != null && sq == SquadUIHelper.mySquad();
+    }
+
+    /** Кольцо «закреплена за отрядом» вокруг значка техники/площадки (тёмная подложка + цветной обод). */
+    static void claimRing(GuiGraphics g, int x, int y, int half, boolean mine, int z) {
+        float r = half + 2.5F;
+        g.pose().pushPose();
+        g.pose().translate(0, 0, z);
+        MapDraw.arc(g, x, y, 0F, r, 0, 360, WTheme.MAP_CLAIM_BACKDROP);
+        MapDraw.arc(g, x, y, r - 1.25F, r + 0.25F, 0, 360, mine ? WTheme.MAP_CLAIM_RING_MINE : WTheme.MAP_CLAIM_RING);
+        g.pose().popPose();
+    }
+
+    /** Бейдж номера отряда у нижнего правого края кольца (мелкий шрифт, не перекрывает силуэт). */
+    static void claimBadge(GuiGraphics g, int x, int y, int half, int num, boolean mine) {
+        if (num <= 0) return;
+        var font = Minecraft.getInstance().font;
+        String n = String.valueOf(num);
+        float sc = WTheme.MAP_CLAIM_BADGE_SCALE;
+        int w = font.width(n) + 3, h = font.lineHeight + 1;
+        float bx = x + half + 1, by = y + half - h * sc * 0.4F;
+        g.pose().pushPose();
+        g.pose().translate(bx, by, 160);
+        g.pose().scale(sc, sc, 1F);
+        int ring = mine ? WTheme.MAP_CLAIM_RING_MINE : WTheme.MAP_CLAIM_RING;
+        g.fill(-1, -1, w + 1, h + 1, ring);
+        g.fill(0, 0, w, h, 0xF0101418);
+        g.drawString(font, n, 2, 1, 0xFFFFFFFF, false);
+        g.pose().popPose();
     }
 
     /** Подпись «молоток N · патроны M» у ФОБа/грузовика (с раскладкой подписей карты). */
@@ -698,6 +726,7 @@ public class SquadMapRenderer {
             Component text;
             if (s.blocked) text = Component.translatable("gui.pwpwarfare.map.vehicle.pad_blocked");
             else if (secs > 0) text = Component.literal(com.pigeostudios.pwp.warfare.vehicles.PadTimer.format(secs));
+            else if (s.reservedSquad != 0) text = null; // резерв виден и без таймера
             else continue; // таймер не идёт (до ожидания) или выезд вот-вот
             int sx = toScreenX(s.pos.getX() + 0.5, cx);
             int sy = toScreenZ(s.pos.getZ() + 0.5, cz);
@@ -714,21 +743,16 @@ public class SquadMapRenderer {
             setFilter(icon, false);
             labels.block(sx - half, sy - half, 2 * half, 2 * half);
             if (s.reservedSquad != 0) {
-                // номер отряда, за которым зарезервирован слот, — в углу значка, как у закреплённой машины
-                var font = mc.font;
-                String n = String.valueOf(s.reservedSquad);
-                int w = font.width(n) + 2;
-                int bx = sx + half - w + 2, by = sy - half - 3;
-                g.pose().pushPose();
-                g.pose().translate(0, 0, 160);
-                g.fill(bx - 1, by - 1, bx + w + 1, by + font.lineHeight, 0xFF4A8FE0);
-                g.fill(bx, by, bx + w, by + font.lineHeight - 1, 0xEE101418);
-                g.drawString(font, n, bx + 1, by, 0xFFFFFFFF, false);
-                g.pose().popPose();
+                // слот зарезервирован за отрядом — кольцо и бейдж, как у закреплённой машины
+                int num = SquadUIHelper.displayNumber(s.reservedSquad, s.team);
+                var own = SquadUIHelper.mySquad();
+                boolean mineSq = own != null && own.id == s.reservedSquad && own.team.equalsIgnoreCase(s.team);
+                claimRing(g, sx, sy, half, mineSq, 138);
+                claimBadge(g, sx, sy, half, num, mineSq);
             }
             if (s.team.equalsIgnoreCase(myTeam) && Math.abs(mx - sx) <= half && Math.abs(my - sy) <= half)
                 hoveredPad = s;
-            pending.add(new PadLabel(sx, sy, text, s.blocked));
+            if (text != null) pending.add(new PadLabel(sx, sy, text, s.blocked));
         }
         // подписи — вторым проходом, когда заблокированы значки всех площадок
         var lf = mc.font;
@@ -866,8 +890,8 @@ public class SquadMapRenderer {
         g.pose().mulPose(Axis.ZP.rotationDegrees(self.getYRot() + 180));
         float selfScale = WarfareUiSettings.MAP_ICON_SCALE.get();
         g.pose().scale(selfScale, selfScale, 1F);
-        if (mySquadId != -1) RenderSystem.setShaderColor(0, 1, 0, 1);
-        else RenderSystem.setShaderColor(1, 1, 1, 1);
+        // своя стрелка — синяя, как остальные «свои» (текстура _g уже в цвете команды, без перекраски)
+        RenderSystem.setShaderColor(1, 1, 1, 1);
         g.blit(ICON_SELF, -5, -5, 10, 10, 0, 0, 16, 16, 16, 16);
         RenderSystem.setShaderColor(1, 1, 1, 1);
         g.pose().popPose();
@@ -922,7 +946,7 @@ public class SquadMapRenderer {
                     bpp,
                     mySquad.bravoMarker,
                     getBravoMarkerIcon(mySquad.bravoMarker.type),
-                    -65281,
+                    WTheme.ORDER_BRAVO,
                     mySquad.bravoMarker.type != 0);
         if (mySquad.charlieMarker != null && mySquad.charlieMarker.type != 6)
             drawMapMarkerAndLine(
@@ -932,7 +956,7 @@ public class SquadMapRenderer {
                     bpp,
                     mySquad.charlieMarker,
                     getCharlieMarkerIcon(mySquad.charlieMarker.type),
-                    -16711766,
+                    WTheme.ORDER_CHARLIE,
                     mySquad.charlieMarker.type != 0);
         // командир, как в Squad, видит приказы всех отрядов своей команды (без линии к себе, с номером отряда);
         // лидеры и бойцы — только свой отряд
@@ -953,7 +977,7 @@ public class SquadMapRenderer {
                     false);
             int sx = toScreenX(s.marker.x, cx), sy = toScreenZ(s.marker.z, cz);
             if (!inMap(sx, sy)) continue;
-            String n = String.valueOf(s.id);
+            String n = String.valueOf(SquadUIHelper.displayNumber(s));
             g.pose().pushPose();
             g.pose().translate(0, 0, 600);
             g.drawString(font, n, sx + 7, sy - 9, 0xFFFFFFFF, true);
@@ -1009,12 +1033,12 @@ public class SquadMapRenderer {
 
     private int getSquadMarkerColor(int type) {
         return switch (type) {
-            case 1 -> -22016;
-            case 2 -> -11184641;
-            case 3 -> -43521;
+            case 1 -> WTheme.ORDER_ATTACK;
+            case 2 -> WTheme.ORDER_DEFEND;
+            case 3 -> WTheme.ORDER_BUILD;
             case 4 -> -1;
             case 5 -> -65536;
-            default -> -11141291;
+            default -> WTheme.ORDER_MOVE;
         };
     }
 
@@ -1262,11 +1286,9 @@ public class SquadMapRenderer {
         for (var m : com.pigeostudios.pwp.warfare.client.MarkerClientCache.getAll()) {
             int px = toScreenX(m.pos.getX() + 0.5, cx), py = toScreenZ(m.pos.getZ() + 0.5, cz);
             if (!inMap(px, py)) continue;
-            float maxTicks = "enemy".equals(m.team) ? 6000f : 12000f;
-            float t = (now - m.createdAt) / maxTicks;
-            float alpha;
-            if (t < 0.2f) alpha = 1.0f;
-            else alpha = Math.max(0, 1.0f - (float) Math.pow((t - 0.2f) / 0.8f, 1.5f));
+            // та же кривая, что у меток в мире (WorldMarkersHud) и срок сервера (MarkerManager)
+            float alpha = m.getAlpha(now);
+            if (alpha <= 0F) continue;
             // враг — красный значок с тёмным контуром, как свои (раньше — красная рамка-квадрат вокруг)
             RenderSystem.enableBlend();
             pushIconScale(g, px, py);
@@ -1449,7 +1471,7 @@ public class SquadMapRenderer {
                     float eAngle = (float) Math.toDegrees(Math.atan2(edy, edx)) + 90;
                     pose.mulPose(Axis.ZP.rotationDegrees(eAngle));
                     RenderSystem.setShaderColor(r, gr, b, 0.9F * pathFadeAlpha * pathOpacity);
-                    g.blit(ICON_SELF, -9, -9, 18, 18, 0, 0, 16, 16, 16, 16);
+                    g.blit(ICON_ARROW, -9, -9, 18, 18, 0, 0, 16, 16, 16, 16);
                     RenderSystem.setShaderColor(1, 1, 1, 1);
                     pose.popPose();
                 }
@@ -1528,7 +1550,7 @@ public class SquadMapRenderer {
                     float eAngle = (float) Math.toDegrees(Math.atan2(edy, edx)) + 90;
                     pose.mulPose(Axis.ZP.rotationDegrees(eAngle));
                     RenderSystem.setShaderColor(r, gr2, b, 0.9F * pathFadeAlpha * pathOpacity);
-                    g.blit(ICON_SELF, -8, -8, 16, 16, 0, 0, 16, 16, 16, 16);
+                    g.blit(ICON_ARROW, -8, -8, 16, 16, 0, 0, 16, 16, 16, 16);
                     RenderSystem.setShaderColor(1, 1, 1, 1);
                     pose.popPose();
                 }

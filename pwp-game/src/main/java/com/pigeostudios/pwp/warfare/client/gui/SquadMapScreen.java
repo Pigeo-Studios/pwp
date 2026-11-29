@@ -16,6 +16,7 @@ import com.pigeostudios.pwp.warfare.network.PacketRequestCMD;
 import com.pigeostudios.pwp.warfare.squad.SquadPackets;
 import com.pigeostudios.pwp.warfare.world.MapMarker;
 import com.pigeostudios.pwp.warfare.world.PathPoint;
+import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import com.pwp.api.util.Parse;
 import com.pwp.coreclient.gui.components.PWPButton;
 import com.pwp.coreclient.gui.components.PWPContextMenu;
@@ -221,15 +222,20 @@ public class SquadMapScreen extends Screen {
         super.render(g, mx, my, pt);
     }
 
-    /** Тултип значка машины: тип (категория пула) и за каким отрядом закреплена. */
+    /** Тултип площадки: имя машины пула (или категория), категория, за каким отрядом зарезервирован слот. */
     private static UITooltip.Content padTip(com.pigeostudios.pwp.warfare.world.WarfareWorldData.SpawnerInfo s) {
         String key = com.pigeostudios.pwp.warfare.vehicles.VehicleCategory.langKey(s.category);
-        Component title = s.vehicleName != null && !s.vehicleName.isEmpty()
+        boolean named = s.vehicleName != null && !s.vehicleName.isEmpty();
+        Component title = named
                 ? Component.literal(s.vehicleName)
                 : key != null ? Component.translatable(key) : Component.literal(s.type);
         List<Component> lines = new java.util.ArrayList<>();
+        if (named && key != null) lines.add(Component.translatable(key));
         if (s.reservedSquad != 0) {
-            lines.add(Component.translatable("gui.pwpwarfare.map.vehicle.claimed_by", s.reservedSquad, ""));
+            WarfareWorldData.Squad sq = null;
+            for (var q : ClientData.clientSquads)
+                if (q.id == s.reservedSquad && q.team != null && q.team.equalsIgnoreCase(s.team)) sq = q;
+            lines.add(claimLine(sq, s.reservedSquad, "reserved"));
         }
         LocalPlayer lp = Minecraft.getInstance().player;
         if (lp != null && (SquadUIHelper.isSquadLeaderOrFTL(lp) || isPlayerCMD(lp))) {
@@ -238,14 +244,39 @@ public class SquadMapScreen extends Screen {
         return new UITooltip.Content(title, lines);
     }
 
-    private static UITooltip.Content vehicleTip(com.pigeostudios.pwp.warfare.world.WarfareWorldData.VehicleRecord r) {
+    /** Тултип значка машины: имя машины пула, категория и за каким отрядом закреплена («Отряд N · имя»). */
+    private static UITooltip.Content vehicleTip(WarfareWorldData.VehicleRecord r) {
         String key = com.pigeostudios.pwp.warfare.vehicles.VehicleCategory.langKey(r.category);
-        Component title = key != null ? Component.translatable(key) : Component.literal(r.type);
+        String name = vehicleName(r);
+        Component category = key != null ? Component.translatable(key) : Component.literal(r.type);
+        Component title = name != null ? Component.literal(name) : category;
+        List<Component> lines = new java.util.ArrayList<>();
+        if (name != null) lines.add(category);
         var sq = SquadMapRenderer.claimSquad(r);
-        Component line = sq != null
-                ? Component.translatable("gui.pwpwarfare.map.vehicle.claimed_by", sq.id, sq.name == null ? "" : sq.name)
-                : Component.translatable("gui.pwpwarfare.map.vehicle.unclaimed");
-        return new UITooltip.Content(title, List.of(line));
+        lines.add(
+                sq != null
+                        ? claimLine(sq, r.claimSquad, "claimed")
+                        : Component.translatable("gui.pwpwarfare.map.vehicle.unclaimed"));
+        return new UITooltip.Content(title, lines);
+    }
+
+    /** Имя машины пула — с площадки, с которой она выехала (null — неизвестно). */
+    static String vehicleName(WarfareWorldData.VehicleRecord r) {
+        if (r.spawnerPos == null || ClientData.clientSpawners == null) return null;
+        for (var s : ClientData.clientSpawners) {
+            if (r.spawnerPos.equals(s.pos) && s.vehicleName != null && !s.vehicleName.isEmpty()) return s.vehicleName;
+        }
+        return null;
+    }
+
+    /** «Закреплена: отряд N · имя» — номер как в списке отрядов, не внутренний id. */
+    static Component claimLine(WarfareWorldData.Squad sq, int rawId, String kind) {
+        int num = sq != null ? SquadUIHelper.displayNumber(sq) : 0;
+        Object shown = num > 0 ? num : rawId;
+        String name = sq != null && sq.name != null ? sq.name : "";
+        return name.isEmpty()
+                ? Component.translatable("gui.pwpwarfare.map.vehicle." + kind + "_num", shown)
+                : Component.translatable("gui.pwpwarfare.map.vehicle." + kind + "_by", shown, name);
     }
 
     private Layout layout() {

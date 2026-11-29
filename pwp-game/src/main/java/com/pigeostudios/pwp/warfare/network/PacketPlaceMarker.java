@@ -61,8 +61,8 @@ public class PacketPlaceMarker {
                 PlayerFeedback.deny(p, "pwpwarfare.msg.marker.no_team");
                 return;
             }
-            // время маркеров — серверные тики (MarkerManager.onTick считает возраст в них же)
-            long tick = GameClock.serverTicks(p.getServer());
+            // время меток — тики мира: метки сохраняются в SavedData, а клиент считает возраст по level.getGameTime()
+            long tick = GameClock.worldTicks(p.serverLevel());
             MapMarker m =
                     new MapMarker(UUID.randomUUID(), scope, msg.category, msg.iconType, msg.pos, p.getUUID(), tick);
             MarkerManager.add(m, ownerTeam);

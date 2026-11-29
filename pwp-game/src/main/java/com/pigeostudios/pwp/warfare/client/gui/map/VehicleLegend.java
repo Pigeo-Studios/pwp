@@ -2,6 +2,7 @@ package com.pigeostudios.pwp.warfare.client.gui.map;
 
 import com.pigeostudios.pwp.warfare.client.ClientData;
 import com.pigeostudios.pwp.warfare.client.gui.SquadMapRenderer;
+import com.pigeostudios.pwp.warfare.client.gui.SquadUIHelper;
 import com.pigeostudios.pwp.warfare.client.gui.ui.AnimMap;
 import com.pigeostudios.pwp.warfare.client.gui.ui.WDraw;
 import com.pigeostudios.pwp.warfare.client.gui.ui.WTheme;
@@ -82,6 +83,54 @@ public final class VehicleLegend {
         return out;
     }
 
+    /** Номера отрядов (как в списке), держащих машины/слоты группы: закреплённые машины и резервы площадок. */
+    private static List<Integer> holders(Group gr) {
+        List<Integer> out = new ArrayList<>();
+        for (WarfareWorldData.SpawnerInfo s : ClientData.clientSpawners) {
+            if (!s.team.equalsIgnoreCase(gr.team()) || !keyOf(s).equals(gr.key())) continue;
+            int id = s.reservedSquad;
+            if (s.isAlive && ClientData.clientVehicles != null) {
+                for (var r : ClientData.clientVehicles) {
+                    if (s.pos != null && s.pos.equals(r.spawnerPos) && r.claimSquad != 0) id = r.claimSquad;
+                }
+            }
+            if (id == 0) continue;
+            int num = SquadUIHelper.displayNumber(id, gr.team());
+            if (num > 0 && !out.contains(num)) out.add(num);
+        }
+        out.sort(null);
+        return out;
+    }
+
+    /** Строки тултипа «машина — кто держит» по каждой площадке группы. */
+    private static void holderLines(Group gr, List<Component> lines) {
+        for (WarfareWorldData.SpawnerInfo s : ClientData.clientSpawners) {
+            if (!s.team.equalsIgnoreCase(gr.team()) || !keyOf(s).equals(gr.key())) continue;
+            WarfareWorldData.Squad sq = null;
+            boolean vehicle = false;
+            int id = s.reservedSquad;
+            if (s.isAlive && ClientData.clientVehicles != null) {
+                for (var r : ClientData.clientVehicles) {
+                    if (s.pos != null && s.pos.equals(r.spawnerPos) && r.claimSquad != 0) {
+                        id = r.claimSquad;
+                        vehicle = true;
+                    }
+                }
+            }
+            if (id == 0) continue;
+            for (var q : ClientData.clientSquads)
+                if (q.id == id && q.team != null && q.team.equalsIgnoreCase(s.team)) sq = q;
+            int num = sq != null ? SquadUIHelper.displayNumber(sq) : id;
+            String name = sq != null && sq.name != null ? sq.name : "";
+            String kind = vehicle ? "claimed" : "reserved";
+            Component who = name.isEmpty()
+                    ? Component.translatable("gui.pwpwarfare.map.vehicle." + kind + "_num", num)
+                    : Component.translatable("gui.pwpwarfare.map.vehicle." + kind + "_by", num, name);
+            String vn = s.vehicleName != null && !s.vehicleName.isEmpty() ? s.vehicleName + " — " : "";
+            lines.add(Component.literal(vn).append(who).withStyle(st -> st.withColor(WTheme.MAP_CLAIM_RING)));
+        }
+    }
+
     public static boolean isEmpty() {
         return ClientData.clientSpawners == null || ClientData.clientSpawners.isEmpty();
     }
@@ -136,12 +185,26 @@ public final class VehicleLegend {
                     : (gr.alive() < gr.total() ? WTheme.STATUS_WARN : WTheme.STATUS_OK);
             UIDraw.text(
                     g, font, cnt, r.right() - cw - Spacing.XXS, r.centerY() - font.lineHeight / 2 + 1, color, false);
+            // кто держит (номера отрядов) — бейджем перед счётчиком, как на значке карты
+            int right = r.right() - cw - Spacing.XXS - Spacing.XS;
+            List<Integer> hold = holders(gr);
+            if (!hold.isEmpty()) {
+                StringBuilder sb = new StringBuilder();
+                for (int n : hold) sb.append(sb.length() == 0 ? "" : ",").append(n);
+                Component hc = Component.literal(sb.toString());
+                int hw = font.width(hc) + 4;
+                int bx = right - hw, by = r.centerY() - font.lineHeight / 2;
+                UIDraw.rect(g, Rect.of(bx - 1, by - 1, hw + 2, font.lineHeight + 2), WTheme.MAP_CLAIM_RING);
+                UIDraw.rect(g, Rect.of(bx, by, hw, font.lineHeight), 0xF0101418);
+                UIDraw.text(g, font, hc, bx + 2, by + 1, 0xFFFFFFFF, false);
+                right = bx - Spacing.XS;
+            }
             int tx = r.x() + Spacing.XXS + is + Spacing.XS;
             WDraw.text(
                     g,
                     font,
                     gr.label(),
-                    Rect.of(tx, r.y(), r.right() - tx - cw - Spacing.XS, r.h()),
+                    Rect.of(tx, r.y(), right - tx, r.h()),
                     Align.START,
                     PWPTheme.Text.BODY,
                     false,
@@ -185,6 +248,7 @@ public final class VehicleLegend {
         if (blocked)
             lines.add(Component.translatable("gui.pwpwarfare.map.vehicle.pad_blocked_hint")
                     .withStyle(st -> st.withColor(Colors.WARNING)));
+        if (myTeam.equalsIgnoreCase(gr.team()) || myTeam.isEmpty()) holderLines(gr, lines);
         int max = WTheme.LEGEND_TIMER_LINES;
         for (int i = 0; i < Math.min(max, timers.size()); i++) lines.add(Component.literal(timers.get(i)));
         if (timers.size() > max) lines.add(Component.literal("…"));

@@ -98,8 +98,9 @@ public class MarkerManager {
     public static void onTick(TickEvent.ServerTickEvent e) {
         if (e.phase != TickEvent.Phase.END) return;
         MinecraftServer s = ServerLifecycleHooks.getCurrentServer();
-        if (s == null || GameClock.serverTicks(s) % 20 != 0) return;
-        long now = GameClock.serverTicks(s);
+        if (s == null || GameClock.serverTicks(s) % 20 != 0 || s.overworld() == null) return;
+        // возраст меток — в тиках мира (как createdAt и клиентский level.getGameTime())
+        long now = GameClock.worldTicks(s.overworld());
         boolean changed = false;
         var it = all.iterator();
         while (it.hasNext()) {

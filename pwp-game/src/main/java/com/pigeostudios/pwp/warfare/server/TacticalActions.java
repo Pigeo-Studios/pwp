@@ -71,7 +71,13 @@ public final class TacticalActions {
         BlockPos pos = hit.getBlockPos().relative(hit.getDirection());
         // тот же вид, что «враг» с карты (SquadMapScreen.place): видимость enemy, категория enemy, пехота
         MapMarker m = new MapMarker(
-                UUID.randomUUID(), "enemy", "enemy", "infantry", pos, p.getUUID(), GameClock.serverTicks(p.server));
+                UUID.randomUUID(),
+                "enemy",
+                "enemy",
+                "infantry",
+                pos,
+                p.getUUID(),
+                GameClock.worldTicks(p.serverLevel()));
         MarkerManager.add(m, team);
         MarkerManager.broadcastToTeam(p, m);
         PlayerFeedback.info(p, "pwpwarfare.tactical.spotted");
