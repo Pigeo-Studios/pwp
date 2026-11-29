@@ -17,13 +17,14 @@ import org.slf4j.LoggerFactory;
  * табло ({@code key.playerlist}), быстрая карта — Caps Lock, смена ствола аддона TaCZ с Tab снимается (иначе Tab ещё и
  * меняет оружие). Версия 2 — свободный обзор на левом Alt: пошаговый наклон Leaning or Not ({@code left_alt}, A/D уходят
  * в наклон — движение «замирает», камера копит крен) снимается, высадка SBW с Alt уходит на F (как «выйти из техники»
- * в Squad), шпаргалка PWP — с H (запуск мотора FCP) на F4. Флаг {@code config/pwp_keys_migrated.txt}: после неё ручную настройку игрока не трогаем.
+ * в Squad), шпаргалка PWP — с H (запуск мотора FCP) на F4. Версия 3 — барражирование SBW с J (меню техники) на L,
+ * ванильные «Достижения» с L сняты. Флаг {@code config/pwp_keys_migrated.txt}: после неё ручную настройку игрока не трогаем.
  */
 @OnlyIn(Dist.CLIENT)
 public final class KeyDefaultsMigration {
     private static final Logger LOG = LoggerFactory.getLogger(KeyDefaultsMigration.class);
     /** Версия правки: новая правка — новое число (флаг хранит последнюю применённую). */
-    private static final String VERSION = "2";
+    private static final String VERSION = "3";
 
     private static boolean done;
 
@@ -61,6 +62,13 @@ public final class KeyDefaultsMigration {
                     find(mc, "key.pwpwarfare.help"),
                     InputConstants.getKey("key.keyboard.h"),
                     InputConstants.getKey("key.keyboard.f4"));
+            // версия 3: в самолёте J перехватывали «Настройки барражирования» SBW — меню техники PWP не открывалось
+            KeyMapping vehicleMenu = find(mc, "key.pwpwarfare.vehicle_menu");
+            if (vehicleMenu != null && !vehicleMenu.isUnbound()) {
+                InputConstants.Key l = InputConstants.getKey("key.keyboard.l");
+                changed |= move(find(mc, "key.advancements"), l, InputConstants.UNKNOWN);
+                changed |= move(find(mc, "key.superbwarfare.loiter_config"), vehicleMenu.getKey(), l);
+            }
             if (changed) {
                 KeyMapping.resetMapping();
                 mc.options.save();

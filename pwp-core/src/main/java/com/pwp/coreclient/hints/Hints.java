@@ -160,7 +160,7 @@ public final class Hints {
      * {@link #HUD_LINES} строк; не влезло — не рисуется, но не накладывается); поверх экранов — как раньше.
      */
     /** Строк текста подсказки в HUD (поверх экранов — 2). */
-    private static final int HUD_LINES = 4;
+    private static final int HUD_LINES = 6; // 4 не хватало подсказке обучения «Захватите точку…»
 
     private static synchronized void render(GuiGraphics g, int w, int h, boolean inHud) {
         if (shownId == null) return;
