@@ -15,13 +15,15 @@ import org.slf4j.LoggerFactory;
 /**
  * Разовая правка клавиш у уже установленных клиентов (раньше всё сохранялось с конфликтами на Tab): как в Squad, Tab —
  * табло ({@code key.playerlist}), быстрая карта — Caps Lock, смена ствола аддона TaCZ с Tab снимается (иначе Tab ещё и
- * меняет оружие). Флаг {@code config/pwp_keys_migrated.txt}: после неё ручную настройку игрока не трогаем.
+ * меняет оружие). Версия 2 — свободный обзор на левом Alt: пошаговый наклон Leaning or Not ({@code left_alt}, A/D уходят
+ * в наклон — движение «замирает», камера копит крен) снимается, высадка SBW с Alt уходит на F (как «выйти из техники»
+ * в Squad). Флаг {@code config/pwp_keys_migrated.txt}: после неё ручную настройку игрока не трогаем.
  */
 @OnlyIn(Dist.CLIENT)
 public final class KeyDefaultsMigration {
     private static final Logger LOG = LoggerFactory.getLogger(KeyDefaultsMigration.class);
     /** Версия правки: новая правка — новое число (флаг хранит последнюю применённую). */
-    private static final String VERSION = "1";
+    private static final String VERSION = "2";
 
     private static boolean done;
 
@@ -38,15 +40,21 @@ public final class KeyDefaultsMigration {
         done = true;
         Path flag = mc.gameDirectory.toPath().resolve("config").resolve("pwp_keys_migrated.txt");
         try {
-            if (Files.isRegularFile(flag)
-                    && VERSION.equals(Files.readString(flag).trim())) return;
+            String applied = Files.isRegularFile(flag) ? Files.readString(flag).trim() : "";
+            if (VERSION.equals(applied)) return;
             boolean changed = false;
             KeyMapping list = find(mc, "key.playerlist");
             InputConstants.Key tab = InputConstants.getKey("key.keyboard.tab");
-            if (list != null && list.getKey().equals(tab)) {
+            if (!"1".equals(applied) && list != null && list.getKey().equals(tab)) {
                 changed |=
                         move(find(mc, "key.pwpwarfare.show_map"), tab, InputConstants.getKey("key.keyboard.caps.lock"));
                 changed |= move(find(mc, "key.taczaddon.switch_gun.desc"), tab, InputConstants.UNKNOWN);
+            }
+            KeyMapping freeLook = find(mc, "key.pwpwarfare.free_look");
+            if (freeLook != null && !freeLook.isUnbound()) {
+                InputConstants.Key alt = freeLook.getKey();
+                changed |= move(find(mc, "key.leaningornot.left_alt"), alt, InputConstants.UNKNOWN);
+                changed |= move(find(mc, "key.superbwarfare.dismount"), alt, InputConstants.getKey("key.keyboard.f"));
             }
             if (changed) {
                 KeyMapping.resetMapping();
@@ -62,7 +70,7 @@ public final class KeyDefaultsMigration {
     private static boolean move(KeyMapping k, InputConstants.Key from, InputConstants.Key to) {
         if (k == null || !k.getKey().equals(from)) return false;
         k.setKey(to);
-        LOG.info("Клавиша {}: {} → {} (Tab — табло, как в Squad)", k.getName(), from.getName(), to.getName());
+        LOG.info("Клавиша {}: {} → {} (раскладка как в Squad)", k.getName(), from.getName(), to.getName());
         return true;
     }
 

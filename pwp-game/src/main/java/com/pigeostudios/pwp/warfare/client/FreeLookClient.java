@@ -74,6 +74,22 @@ public final class FreeLookClient {
             if (key.getType() != InputConstants.Type.KEYSYM || key.getValue() < 0) continue;
             k.setDown(InputConstants.isKeyDown(window, key.getValue()));
         }
+        releaseSharedBindings(o);
+    }
+
+    /**
+     * Пока обзор активен, чужие привязки на той же клавише (пошаговый наклон Leaning or Not, высадка SBW и т.п., если
+     * игрок вернул их на Alt) не срабатывают: обзор — единственное действие клавиши.
+     */
+    private static void releaseSharedBindings(Options o) {
+        InputConstants.Key own = ModKeyBindings.FREE_LOOK_KEY.getKey();
+        for (KeyMapping k : o.keyMappings) {
+            if (k == ModKeyBindings.FREE_LOOK_KEY || !k.getKey().equals(own)) continue;
+            k.setDown(false);
+            while (k.consumeClick()) {
+                // сбросить накопленные нажатия
+            }
+        }
     }
 
     @SubscribeEvent
