@@ -219,8 +219,8 @@ public class SquadContextMenu {
         var items = ITEMS.get(g.id);
         if (items == null) return null;
         return switch (g.id) {
-            case "team" -> new int[] {gx - SUB_W - MENU_GAP, gy - PAD};
-            case "cmd_top" -> new int[] {gx - SUB_W / 2, gy - 19 - items.size() * SUB_ROW - PAD * 2};
+            case "team" -> new int[] {gx - listW(g.id) - MENU_GAP, gy - PAD};
+            case "cmd_top" -> new int[] {gx - listW(g.id) / 2, gy - 19 - items.size() * SUB_ROW - PAD * 2};
             default -> new int[] {0, 0};
         };
     }
@@ -231,7 +231,21 @@ public class SquadContextMenu {
             var items = getSquadItems();
             return Math.min(items.size(), SQ_PER_ROW) * (CIR_SIZE + CIR_GAP) + PAD * 2;
         }
-        return SUB_W;
+        return listW(id);
+    }
+
+    /**
+     * Ширина списка по самой длинной подписи (не меньше SUB_W): способности командира с готовностью («Командир:
+     * разведка с воздуха · 3:20») вылезали за рамку фиксированных 130 px.
+     */
+    private int listW(String id) {
+        var items = ITEMS.get(id);
+        var f = Minecraft.getInstance().font;
+        if (items == null || f == null) return SUB_W;
+        int max = 0;
+        for (var it : items) max = Math.max(max, f.width(it.text()));
+        int screen = Minecraft.getInstance().getWindow().getGuiScaledWidth();
+        return Math.min(Math.max(SUB_W, PAD + ICON + 4 + max + PAD * 2), Math.max(SUB_W, screen - 2 * MENU_GAP));
     }
 
     private int panelH(String id) {
@@ -366,7 +380,7 @@ public class SquadContextMenu {
                         if (items != null) {
                             int sy = sp[1] + PAD;
                             for (int i = 0; i < items.size(); i++) {
-                                if (mx >= sp[0] && mx <= sp[0] + SUB_W && my >= sy && my <= sy + SUB_ROW) {
+                                if (mx >= sp[0] && mx <= sp[0] + listW(g.id) && my >= sy && my <= sy + SUB_ROW) {
                                     hoverRow = i;
                                     if (found == null) found = g.id;
                                     break;

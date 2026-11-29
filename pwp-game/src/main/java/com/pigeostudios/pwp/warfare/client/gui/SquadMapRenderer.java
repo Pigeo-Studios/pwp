@@ -1446,17 +1446,22 @@ public class SquadMapRenderer {
 
             if (pathAnimProgress > 0.05F) {
                 int sx = (int) segX[0], sy = (int) segY[0];
+                // без смешивания альфа шейдера игнорируется — наконечник был плотным при любом ползунке
+                RenderSystem.enableBlend();
+                RenderSystem.defaultBlendFunc();
                 RenderSystem.setShaderColor(r, gr, b, 0.9F * pathFadeAlpha * pathOpacity);
                 g.blit(ICON_CIRCLE, sx - 9, sy - 9, 18, 18, 0, 0, 16, 16, 16, 16);
                 RenderSystem.setShaderColor(1, 1, 1, 1);
                 String numStr = String.valueOf(squadNum);
                 int tw = font.width(numStr);
                 int tx = sx - tw / 2, ty = sy - 4;
-                g.drawString(font, numStr, tx - 1, ty, 0xFF000000, false);
-                g.drawString(font, numStr, tx + 1, ty, 0xFF000000, false);
-                g.drawString(font, numStr, tx, ty - 1, 0xFF000000, false);
-                g.drawString(font, numStr, tx, ty + 1, 0xFF000000, false);
-                g.drawString(font, numStr, tx, ty, 0xFFFFFFFF, false);
+                float na = Math.max(0.05F, pathFadeAlpha * pathOpacity);
+                int outline = UIDraw.fade(0xFF000000, na), white = UIDraw.fade(0xFFFFFFFF, na);
+                g.drawString(font, numStr, tx - 1, ty, outline, false);
+                g.drawString(font, numStr, tx + 1, ty, outline, false);
+                g.drawString(font, numStr, tx, ty - 1, outline, false);
+                g.drawString(font, numStr, tx, ty + 1, outline, false);
+                g.drawString(font, numStr, tx, ty, white, false);
             }
 
             if (pathAnimProgress > 0.8F) {
@@ -1470,8 +1475,11 @@ public class SquadMapRenderer {
                     pose.translate(ex2, ey2, 200);
                     float eAngle = (float) Math.toDegrees(Math.atan2(edy, edx)) + 90;
                     pose.mulPose(Axis.ZP.rotationDegrees(eAngle));
+                    // без смешивания альфа шейдера игнорируется — наконечник был плотным при любом ползунке
+                    RenderSystem.enableBlend();
+                    RenderSystem.defaultBlendFunc();
                     RenderSystem.setShaderColor(r, gr, b, 0.9F * pathFadeAlpha * pathOpacity);
-                    g.blit(ICON_ARROW, -9, -9, 18, 18, 0, 0, 16, 16, 16, 16);
+                    g.blit(ICON_ARROW, -7, -7, 14, 14, 0, 0, 16, 16, 16, 16);
                     RenderSystem.setShaderColor(1, 1, 1, 1);
                     pose.popPose();
                 }
@@ -1532,6 +1540,9 @@ public class SquadMapRenderer {
             // Start circle (appears at progress > 5% of first segment)
             if (pathAnimProgress > 0.05F) {
                 int sx = (int) segX[0], sy = (int) segY[0];
+                // без смешивания альфа шейдера игнорируется — наконечник был плотным при любом ползунке
+                RenderSystem.enableBlend();
+                RenderSystem.defaultBlendFunc();
                 RenderSystem.setShaderColor(r, gr2, b, 0.9F * pathFadeAlpha * pathOpacity);
                 g.blit(ICON_CIRCLE, sx - 8, sy - 8, 16, 16, 0, 0, 16, 16, 16, 16);
                 RenderSystem.setShaderColor(1, 1, 1, 1);
@@ -1549,8 +1560,11 @@ public class SquadMapRenderer {
                     pose.translate(ex2, ey2, 200);
                     float eAngle = (float) Math.toDegrees(Math.atan2(edy, edx)) + 90;
                     pose.mulPose(Axis.ZP.rotationDegrees(eAngle));
+                    // без смешивания альфа шейдера игнорируется — наконечник был плотным при любом ползунке
+                    RenderSystem.enableBlend();
+                    RenderSystem.defaultBlendFunc();
                     RenderSystem.setShaderColor(r, gr2, b, 0.9F * pathFadeAlpha * pathOpacity);
-                    g.blit(ICON_ARROW, -8, -8, 16, 16, 0, 0, 16, 16, 16, 16);
+                    g.blit(ICON_ARROW, -7, -7, 14, 14, 0, 0, 16, 16, 16, 16);
                     RenderSystem.setShaderColor(1, 1, 1, 1);
                     pose.popPose();
                 }
@@ -1624,11 +1638,11 @@ public class SquadMapRenderer {
         return Math.max(1, d - 50) + "-" + (d + 50) + "m";
     }
 
-    private int toScreenX(double wx, double cx) {
+    public int toScreenX(double wx, double cx) {
         return (int) (mapX + mapWidth / 2.0 + (wx - cx) / effectiveScale());
     }
 
-    private int toScreenZ(double wz, double cz) {
+    public int toScreenZ(double wz, double cz) {
         return (int) (mapY + mapHeight / 2.0 + (wz - cz) / effectiveScale());
     }
 

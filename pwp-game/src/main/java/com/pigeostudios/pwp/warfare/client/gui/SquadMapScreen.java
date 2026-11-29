@@ -39,7 +39,6 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.resources.language.I18n;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -202,6 +201,7 @@ public class SquadMapScreen extends Screen {
         if (ctx.visible) ctx.render(g, mx, my);
         if (contextMenu.isVisible()) contextMenu.render(g, mx, my);
         g.pose().popPose();
+        renderAdminTp(g, mx, my);
         if (pathActive || map.casAim != null) {
             Rect hint =
                     l.map().bottomStrip(font.lineHeight + Spacing.SM).inset(Spacing.XXL, 0, Spacing.XXL, Spacing.XS);
@@ -460,8 +460,57 @@ public class SquadMapScreen extends Screen {
         super.mouseMoved(mx, my);
     }
 
+    /** Точка «Телепорт сюда» админа (мир x, z) после ПКМ по карте; null — кнопки нет. */
+    private int[] adminTp;
+
+    private Rect adminTpRect = Rect.of(0, 0, 0, 0);
+
+    /** Кнопка админа «Телепорт сюда» — маленькая плашка в нижнем левом углу карты и крестик на точке. */
+    private void renderAdminTp(GuiGraphics g, int mx, int my) {
+        if (adminTp == null) return;
+        LocalPlayer p = Minecraft.getInstance().player;
+        if (p == null) return;
+        int tx = map.toScreenX(adminTp[0] + 0.5, map.getCenterX(p));
+        int ty = map.toScreenZ(adminTp[1] + 0.5, map.getCenterZ(p));
+        Component label = Component.translatable("gui.pwpwarfare.map.admin.teleport_btn", adminTp[0], adminTp[1]);
+        Rect m = layout().map();
+        int w = font.width(label) + 2 * Spacing.SM + 2, h = font.lineHeight + 2 * Spacing.XS;
+        adminTpRect = Rect.of(m.x() + Spacing.SM, m.bottom() - h - Spacing.SM - font.lineHeight - Spacing.XS, w, h);
+        boolean hover = adminTpRect.contains(mx, my);
+        g.pose().pushPose();
+        g.pose().translate(0, 0, 690);
+        if (map.inMap(tx, ty)) {
+            g.fill(tx - 4, ty, tx + 5, ty + 1, WTheme.STATUS_WARN);
+            g.fill(tx, ty - 4, tx + 1, ty + 5, WTheme.STATUS_WARN);
+        }
+        UIDraw.rect(g, adminTpRect, PWPTheme.Styles.Tooltip.BG | 0xFF000000);
+        UIDraw.rect(
+                g,
+                Rect.of(adminTpRect.x(), adminTpRect.y(), 2, adminTpRect.h()),
+                hover ? WTheme.STATUS_WARN : PWPTheme.Colors.ACCENT);
+        UIDraw.text(
+                g,
+                font,
+                label,
+                adminTpRect.x() + Spacing.SM + 2,
+                adminTpRect.y() + Spacing.XS + 1,
+                hover ? PWPTheme.Styles.Control.TEXT_HOVER : PWPTheme.Styles.Control.TEXT,
+                false);
+        g.pose().popPose();
+    }
+
     @Override
     public boolean mouseClicked(double mx, double my, int btn) {
+        if (adminTp != null) {
+            if (btn == 0 && adminTpRect.contains(mx, my)) {
+                PacketHandler.INSTANCE.sendToServer(
+                        new com.pigeostudios.pwp.warfare.admin.MapTeleport.Request(adminTp[0], adminTp[1]));
+                adminTp = null;
+                onClose();
+                return true;
+            }
+            adminTp = null;
+        }
         if (ctx.visible) return ctx.mouseClicked(mx, my, btn);
         if (contextMenu.isVisible()) {
             contextMenu.mouseClicked(mx, my, btn);
@@ -583,18 +632,9 @@ public class SquadMapScreen extends Screen {
             boolean cmd = p != null && isPlayerCMD(p);
             if (com.pwp.coreclient.admin.AdminPanel.level().ordinal()
                     >= com.pwp.api.security.AccessLevel.ADMIN.ordinal()) {
-                // админ: «Телепорт сюда» (сервер ставит на поверхность) и, если он лидер, — обычное меню меток
-                List<String> opts = new java.util.ArrayList<>();
-                opts.add(I18n.get("gui.pwpwarfare.map.admin.teleport_here"));
-                if (leader) opts.add(I18n.get("gui.pwpwarfare.map.admin.markers"));
-                int cx = (int) mx, cy = (int) my;
-                contextMenu.show(cx, cy, opts, i -> {
-                    if (i == 0) {
-                        PacketHandler.INSTANCE.sendToServer(
-                                new com.pigeostudios.pwp.warfare.admin.MapTeleport.Request(wx, wz));
-                        onClose();
-                    } else if (i == 1) ctx.open(cx, cy, cmd, pathCb);
-                });
+                // админ: метки — сразу обычным меню (если он лидер), телепорт — отдельная кнопка внизу карты
+                adminTp = new int[] {wx, wz};
+                if (leader) ctx.open((int) mx, (int) my, cmd, pathCb);
                 return true;
             }
             if (!leader) return true;
@@ -623,6 +663,7 @@ public class SquadMapScreen extends Screen {
     @Override
     public boolean keyPressed(int k, int sc, int mod) {
         if (k == 256 || k == 50) {
+            adminTp = null;
             if (ctx.visible) {
                 ctx.close();
                 return true;
