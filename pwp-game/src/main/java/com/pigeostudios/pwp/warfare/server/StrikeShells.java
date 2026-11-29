@@ -117,6 +117,8 @@ public final class StrikeShells {
             tag.putFloat("Damage", damage);
             tag.putFloat("ExplosionDamage", damage);
             tag.putFloat("Radius", radius);
+            // как в Squad: удар бьёт людей и технику, рельеф цел (взрыв SBW иначе выбивает воронки в земле)
+            tag.putBoolean("ExplosionDestroy", false);
             // время жизни снаряда SBW (Life, по умолчанию 400 тиков) — с запасом на весь полёт
             tag.putInt("Life", arc.ticks() + 200);
             // владелец снаряда — командир: SBW берёт виновника взрыва из getOwner(), убийства засчитываются ему
