@@ -186,7 +186,8 @@ public final class CommanderAbilities {
         }
         COOLDOWNS.tryUse(team, a, now);
         // квадрат карты считает клиент (знает начало сетки) — в сообщении координаты
-        String kp = x + ", " + z;
+        String kp = com.pigeostudios.pwp.warfare.map.MapGrid.kpKeypad(
+                x + 0.5, z + 0.5, data.match.mapCenterX, data.match.mapCenterZ, data.match.mapSizeBlocks);
         switch (a) {
             case UAV -> {
                 Reveal r = new Reveal(team, x + 0.5, z + 0.5, a.radius, now + a.durationTicks);
@@ -202,7 +203,8 @@ public final class CommanderAbilities {
                 int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
                 // ящик боеприпасов: пополнить кит и сменить роль в любой точке (рядом с ФОБом — разгрузится в него)
                 SupplyCrateEntity crate =
-                        new SupplyCrateEntity(level, x + 0.5, y + 12, z + 0.5, team, p.getUUID()).ammoKind(true);
+                        // сброс с вертолёта: падает с высоты — виден и долетает за несколько секунд
+                        new SupplyCrateEntity(level, x + 0.5, y + 70, z + 0.5, team, p.getUUID()).ammoKind(true);
                 crate.setMaterials(SUPPLY_DROP_AMMO);
                 level.addFreshEntity(crate);
                 AbilityEffects.heli(level, x + 0.5, y, z + 0.5);

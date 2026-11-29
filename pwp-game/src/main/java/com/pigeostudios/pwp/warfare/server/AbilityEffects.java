@@ -38,6 +38,8 @@ public final class AbilityEffects {
     private static final double DRONE_UP = 38, DRONE_CIRCLE = 22;
 
     private static final int DRONE_LAP = 400;
+    /** Гул дрона повторяется чаще длины звука — без пауз «жужит-затих» (было раз в 2 с). */
+    private static final int DRONE_SOUND_EVERY = 12;
 
     /** Слышимость: громкость ×16 блоков. */
     private static final float DRONE_VOLUME = 5F, JET_VOLUME = 12F, HELI_VOLUME = 7F, SHELL_VOLUME = 4F;
@@ -130,7 +132,7 @@ public final class AbilityEffects {
                 u.e.setPos(nx, u.cy, nz);
                 u.e.setYRot((float) Math.toDegrees(a) + 180F);
                 u.e.hurtMarked = true;
-                if (u.t % 40 == 0 && u.e.level() instanceof ServerLevel sl)
+                if (u.t % DRONE_SOUND_EVERY == 0 && u.e.level() instanceof ServerLevel sl)
                     play(sl, DRONE_SOUND, nx, u.cy, nz, DRONE_VOLUME);
             }
             return over;

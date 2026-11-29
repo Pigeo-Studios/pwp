@@ -18,13 +18,14 @@ import org.slf4j.LoggerFactory;
  * меняет оружие). Версия 2 — свободный обзор на левом Alt: пошаговый наклон Leaning or Not ({@code left_alt}, A/D уходят
  * в наклон — движение «замирает», камера копит крен) снимается, высадка SBW с Alt уходит на F (как «выйти из техники»
  * в Squad), шпаргалка PWP — с H (запуск мотора FCP) на F4. Версия 3 — барражирование SBW с J (меню техники) на L,
- * ванильные «Достижения» с L сняты. Флаг {@code config/pwp_keys_migrated.txt}: после неё ручную настройку игрока не трогаем.
+ * ванильные «Достижения» с L сняты. Версия 4 — переключение шейдеров Iris снято с K (меню отряда), с M (карта) — выключение микрофона
+ * (на «,») и тактическая карта SBW. Флаг {@code config/pwp_keys_migrated.txt}: после неё ручную настройку игрока не трогаем.
  */
 @OnlyIn(Dist.CLIENT)
 public final class KeyDefaultsMigration {
     private static final Logger LOG = LoggerFactory.getLogger(KeyDefaultsMigration.class);
     /** Версия правки: новая правка — новое число (флаг хранит последнюю применённую). */
-    private static final String VERSION = "3";
+    private static final String VERSION = "4";
 
     private static boolean done;
 
@@ -68,6 +69,19 @@ public final class KeyDefaultsMigration {
                 InputConstants.Key l = InputConstants.getKey("key.keyboard.l");
                 changed |= move(find(mc, "key.advancements"), l, InputConstants.UNKNOWN);
                 changed |= move(find(mc, "key.superbwarfare.loiter_config"), vehicleMenu.getKey(), l);
+            }
+            // версия 4: K (меню отряда и роли) перехватывало переключение шейдеров Iris
+            KeyMapping squadMenu = find(mc, "key.pwpwarfare.open_squad_menu");
+            if (squadMenu != null && !squadMenu.isUnbound()) {
+                changed |= move(find(mc, "iris.keybind.toggleShaders"), squadMenu.getKey(), InputConstants.UNKNOWN);
+            }
+            // и M (карта PWP) открывала ещё и голосовой чат / тактическую карту SBW
+            KeyMapping map = find(mc, "key.pwpwarfare.open_map");
+            if (map != null && !map.isUnbound()) {
+                changed |= move(
+                        find(mc, "key.mute_microphone"), map.getKey(), InputConstants.getKey("key.keyboard.comma"));
+                changed |=
+                        move(find(mc, "key.superbwarfare.toggle_tactical_map"), map.getKey(), InputConstants.UNKNOWN);
             }
             if (changed) {
                 KeyMapping.resetMapping();

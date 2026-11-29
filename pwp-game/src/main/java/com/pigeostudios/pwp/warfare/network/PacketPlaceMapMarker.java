@@ -77,7 +77,13 @@ public class PacketPlaceMapMarker {
                             if (WarfareData.of(p).getBoolean(WarfareKeys.IS_SQUAD_LEADER)
                                     || pSqId == cmdId && cmdId != -1) {
                                 p.sendSystemMessage(Component.translatable(
-                                                "pwpwarfare.msg.marker.artillery_requested", msg.x, msg.z)
+                                                "pwpwarfare.msg.marker.artillery_requested",
+                                                com.pigeostudios.pwp.warfare.map.MapGrid.kpKeypad(
+                                                        msg.x + 0.5,
+                                                        msg.z + 0.5,
+                                                        data.match.mapCenterX,
+                                                        data.match.mapCenterZ,
+                                                        data.match.mapSizeBlocks))
                                         .withStyle(ChatFormatting.GOLD));
                             }
                         }

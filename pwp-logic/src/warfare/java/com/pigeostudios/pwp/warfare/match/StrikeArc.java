@@ -23,11 +23,42 @@ public record StrikeArc(double sx, double sy, double sz, double vx, double vy0, 
     public static final double ART_SPEED_H = 1.6;
     public static final double ART_START_UP = 20;
     public static final double ART_GRAVITY = 0.05;
-    /** Ракеты авиаудара: пологое пикирование по направлению захода. */
-    public static final int CAS_TICKS = 40;
+    /** Авиаудар: пикирование по направлению захода с высоты не ниже {@link #CAS_MIN_Y} (над домами). */
+    public static final int CAS_TICKS = 50;
 
-    public static final double CAS_SPEED_H = 2.5;
+    public static final double CAS_SPEED_H = 3.5;
     public static final double CAS_START_UP = 45;
+    /** Минимальная высота начала захода (мировой Y) — снаряды не цепляют высотки. */
+    public static final double CAS_MIN_Y = 262;
+
+    /** Артиллерия от мейна: скорость по горизонтали (блок/тик), пределы времени полёта, высота дуги. */
+    public static final double ART_FROM_SPEED = 7.0;
+
+    public static final int ART_MIN_TICKS = 80, ART_MAX_TICKS = 260;
+    public static final double ART_APEX_MIN = 120, ART_APEX_MAX = 220;
+
+    /** Высота начала захода авиаудара над целью: не ниже {@link #CAS_MIN_Y}. */
+    public static double casStartUp(double targetY) {
+        return Math.max(CAS_START_UP, CAS_MIN_Y - targetY);
+    }
+
+    /**
+     * Дуга из точки старта (мейн) в цель: время полёта по дальности ({@link #ART_FROM_SPEED}, в пределах), высота
+     * дуги над верхней из двух точек — от дальности ({@link #ART_APEX_MIN}..{@link #ART_APEX_MAX}).
+     */
+    public static StrikeArc from(double sx, double sy, double sz, double tx, double ty, double tz) {
+        double dist = Math.hypot(tx - sx, tz - sz);
+        int t = (int) Math.max(ART_MIN_TICKS, Math.min(ART_MAX_TICKS, Math.round(dist / ART_FROM_SPEED)));
+        double apex = Math.max(ART_APEX_MIN, Math.min(ART_APEX_MAX, ART_APEX_MIN + dist / 20.0));
+        double top = Math.max(sy, ty) + apex;
+        // y(t) = sy + vy0·t − g·t²/2; вершина top в момент τ, приход в ty в момент t: g, vy0 из двух условий
+        double a = top - sy, b = top - ty;
+        double ra = Math.sqrt(a), rb = Math.sqrt(b);
+        double tau = t * ra / (ra + rb);
+        double g = 2 * a / (tau * tau);
+        double vy0 = g * tau;
+        return new StrikeArc(sx, sy, sz, (tx - sx) / t, vy0, (tz - sz) / t, g, t);
+    }
 
     /**
      * @param tx цель X

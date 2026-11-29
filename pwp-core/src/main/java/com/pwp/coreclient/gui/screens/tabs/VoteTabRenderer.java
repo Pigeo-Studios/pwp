@@ -349,8 +349,8 @@ public class VoteTabRenderer implements LobbyTabView {
                     .marked(i == votMode)
                     .share(total > 0 ? votes / (float) total : 0F, Styles.Loader.FILL);
             c.selected(i == selMode);
-            ResourceLocation img =
-                    "invasion".equalsIgnoreCase(id) ? MODE_INVASION : "aas".equalsIgnoreCase(id) ? MODE_AAS : null;
+            // RAAS, «Стычка» и прочие варианты захвата точек — значок AAS (у RAAS карточка была без значка)
+            ResourceLocation img = "invasion".equalsIgnoreCase(id) ? MODE_INVASION : MODE_AAS;
             c.image(img, 1, 1);
             c.tooltip(tooltip(name, desc, 0));
         }

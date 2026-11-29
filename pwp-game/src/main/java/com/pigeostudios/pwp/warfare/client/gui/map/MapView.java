@@ -37,32 +37,24 @@ public record MapView(Rect area, double centerX, double centerZ, double bpp) {
         return centerZ + (sy - (area.y() + area.h() / 2.0)) * bpp;
     }
 
-    /** Мировые X/Z начала сетки (кратно CELL, от угла карты матча). */
+    /** Мировые X/Z начала сетки (кратно CELL, от угла карты матча) — {@code MapGrid}. */
     public static long gridOriginX() {
-        return Math.floorDiv((long) (ClientData.mapCenterX - ClientData.mapSizeBlocks / 2.0), CELL) * CELL;
+        return com.pigeostudios.pwp.warfare.map.MapGrid.origin(ClientData.mapCenterX, ClientData.mapSizeBlocks);
     }
 
     public static long gridOriginZ() {
-        return Math.floorDiv((long) (ClientData.mapCenterZ - ClientData.mapSizeBlocks / 2.0), CELL) * CELL;
+        return com.pigeostudios.pwp.warfare.map.MapGrid.origin(ClientData.mapCenterZ, ClientData.mapSizeBlocks);
     }
 
     /** Колонка сетки буквами: 0 → A, 25 → Z, 26 → AA; отрицательная — «?». */
     public static String column(long n) {
-        if (n < 0) return "?";
-        var sb = new StringBuilder();
-        while (true) {
-            sb.insert(0, (char) ('A' + (int) (n % 26)));
-            if (n < 26) break;
-            n = n / 26 - 1;
-        }
-        return sb.toString();
+        return com.pigeostudios.pwp.warfare.map.MapGrid.column(n);
     }
 
     /** Квадрат карты (KP) точки мира, напр. «C4». */
     public static String kp(double wx, double wz) {
-        long col = Math.floorDiv((long) wx - gridOriginX(), CELL);
-        long row = Math.floorDiv((long) wz - gridOriginZ(), CELL) + 1;
-        return column(col) + row;
+        return com.pigeostudios.pwp.warfare.map.MapGrid.kp(
+                wx, wz, ClientData.mapCenterX, ClientData.mapCenterZ, ClientData.mapSizeBlocks);
     }
 
     /**

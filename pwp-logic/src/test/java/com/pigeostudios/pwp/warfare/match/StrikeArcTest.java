@@ -47,4 +47,22 @@ class StrikeArcTest {
         assertEquals(0, a.z(20), 1e-9);
         assertTrue(a.sz() < 0);
     }
+
+    @Test
+    void artilleryFromMainLandsOnTarget() {
+        StrikeArc a = StrikeArc.from(-1000, 70, -900, 200, 64, 300);
+        assertEquals(-1000, a.x(0), 1e-9);
+        assertEquals(70, a.y(0), 1e-9);
+        assertEquals(200, a.x(a.ticks()), 1e-6);
+        assertEquals(64, a.y(a.ticks()), 1e-6);
+        assertEquals(300, a.z(a.ticks()), 1e-6);
+        assertTrue(a.ticks() <= StrikeArc.ART_MAX_TICKS && a.ticks() >= StrikeArc.ART_MIN_TICKS);
+        assertTrue(a.apexAboveStart() >= StrikeArc.ART_APEX_MIN - 1e-6, "высокая дуга от мейна");
+    }
+
+    @Test
+    void casStartsAboveBuildings() {
+        assertEquals(StrikeArc.CAS_MIN_Y - 64, StrikeArc.casStartUp(64), 1e-9);
+        assertEquals(StrikeArc.CAS_START_UP, StrikeArc.casStartUp(250), 1e-9);
+    }
 }

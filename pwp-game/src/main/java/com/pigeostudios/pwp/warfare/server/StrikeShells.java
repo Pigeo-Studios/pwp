@@ -33,12 +33,13 @@ public final class StrikeShells {
     private static final int RELEASE_BEFORE = 3;
 
     private static final ResourceLocation MORTAR_SHELL = new ResourceLocation("superbwarfare", "mortar_shell");
-    private static final ResourceLocation ROCKET = new ResourceLocation("superbwarfare", "medium_rocket");
+    /** Авиаудар — тяжёлый снаряд (снаряд танковой пушки SBW, фугасный); средние ракеты были слабыми. */
+    private static final ResourceLocation ROCKET = new ResourceLocation("superbwarfare", "cannon_shell");
 
     /** Урон и радиус взрыва (NBT снаряда SBW: ExplosionDamage / Radius). */
     static final float ART_DAMAGE = 140F, ART_RADIUS = 9F;
 
-    static final float CAS_DAMAGE = 100F, CAS_RADIUS = 7F;
+    static final float CAS_DAMAGE = 260F, CAS_RADIUS = 11F;
 
     private record Guided(Entity e, StrikeArc arc, int t) {}
 
@@ -48,18 +49,19 @@ public final class StrikeShells {
 
     /** Снаряд артиллерии в точку поверхности (x, y, z) — дугой со стороны {@code from} (свой мейн; null — с севера). */
     public static void artillery(ServerLevel level, double x, double y, double z, BlockPos from) {
-        double dx = from == null ? 0 : x - from.getX();
-        double dz = from == null ? 0 : z - from.getZ();
-        StrikeArc arc = StrikeArc.plan(
-                x,
-                y,
-                z,
-                dx,
-                dz,
-                StrikeArc.ART_SPEED_H,
-                StrikeArc.ART_START_UP,
-                StrikeArc.ART_GRAVITY,
-                StrikeArc.ART_TICKS);
+        // прямо от мейна (точка возрождения команды): дуга через всю карту, чанки по пути держит sbwchunkload
+        StrikeArc arc = from != null
+                ? StrikeArc.from(from.getX() + 0.5, from.getY() + 3, from.getZ() + 0.5, x, y, z)
+                : StrikeArc.plan(
+                        x,
+                        y,
+                        z,
+                        0,
+                        0,
+                        StrikeArc.ART_SPEED_H,
+                        StrikeArc.ART_START_UP,
+                        StrikeArc.ART_GRAVITY,
+                        StrikeArc.ART_TICKS);
         launch(level, MORTAR_SHELL, arc, ART_DAMAGE, ART_RADIUS, x, y, z, 4.0F);
     }
 
@@ -67,8 +69,8 @@ public final class StrikeShells {
     public static void rocket(ServerLevel level, double x, double y, double z, double azimuth) {
         double[] d = StrikeArc.dirOfAzimuth(azimuth);
         StrikeArc arc = StrikeArc.plan(
-                x, y, z, d[0], d[1], StrikeArc.CAS_SPEED_H, StrikeArc.CAS_START_UP, 0, StrikeArc.CAS_TICKS);
-        launch(level, ROCKET, arc, CAS_DAMAGE, CAS_RADIUS, x, y, z, 5.5F);
+                x, y, z, d[0], d[1], StrikeArc.CAS_SPEED_H, StrikeArc.casStartUp(y), 0, StrikeArc.CAS_TICKS);
+        launch(level, ROCKET, arc, CAS_DAMAGE, CAS_RADIUS, x, y, z, 6.5F);
     }
 
     private static void launch(

@@ -20,7 +20,7 @@ public final class CommanderRules {
     public enum Ability {
         UAV(20 * 180, 20 * 30, 120),
         SUPPLY(20 * 240, 0, 0),
-        CAS(20 * 420, 20 * 8, 25),
+        CAS(20 * 420, 20 * 15, 25),
         ARTILLERY(20 * 600, 0, 0);
 
         /** Кулдаун на команду, тиков. */
