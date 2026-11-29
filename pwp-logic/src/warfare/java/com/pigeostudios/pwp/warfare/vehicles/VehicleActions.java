@@ -28,6 +28,12 @@ public final class VehicleActions {
         ENGINE_STOP,
         /** Водитель отпустил пункт до конца запуска — отмена. */
         ENGINE_CANCEL,
+        /** Сесть в машину пунктом меню (правила посадки — обычные), {@link PassengerRules#canEnter}. */
+        ENTER,
+        /** Лидер: высадить пассажира (цель — uuid), {@link PassengerRules#canManage}. */
+        EJECT,
+        /** Лидер: пересадить пассажира на свободное место. */
+        MOVE_SEAT,
         LOCK,
         UNLOCK,
         REQUEST_DRIVE,

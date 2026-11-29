@@ -90,6 +90,29 @@ public final class VehicleActionService {
                 }
             }
             o.addProperty("locked", s.locked());
+            // «Сесть» и раздел «Пассажиры» (лидер в машине своего отряда)
+            boolean in = p.getVehicle() != null && p.getVehicle().getRootVehicle() == v;
+            int free = freeSeats(v);
+            o.addProperty("free", free);
+            if (com.pigeostudios.pwp.warfare.vehicles.PassengerRules.canEnter(s.ownTeam(), in, free))
+                actions.add(Action.ENTER.id());
+            if (com.pigeostudios.pwp.warfare.vehicles.PassengerRules.canManage(
+                    s.ownTeam(),
+                    s.squadLeader(),
+                    s.claimSquad() != 0 && s.claimAlive() && s.playerSquad() == s.claimSquad(),
+                    s.claimSquad() != 0 && s.claimAlive(),
+                    in)) {
+                JsonArray ps = new JsonArray();
+                for (Entity pass : v.getPassengers()) {
+                    if (pass == p || !(pass instanceof ServerPlayer sp)) continue;
+                    JsonObject e = new JsonObject();
+                    e.addProperty("uuid", sp.getStringUUID());
+                    e.addProperty("name", sp.getGameProfile().getName());
+                    e.addProperty("seat", seatOf(v, sp) + 1);
+                    ps.add(e);
+                }
+                o.add("passengers", ps);
+            }
             // раздел «Двигатель» (как в Squad — у водителя всегда): пункт, прогресс запуска, время запуска
             var engine = EngineStartService.item(p, v);
             if (engine != com.pigeostudios.pwp.warfare.vehicles.EngineMenu.Item.NONE) {
@@ -174,6 +197,81 @@ public final class VehicleActionService {
                 driverEngineOff);
     }
 
+    /** Свободных мест в машине (SBW — по числу мест, прочее — одно место без пассажиров). */
+    static int freeSeats(Entity v) {
+        int max = v instanceof com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity ve
+                ? ve.getMaxPassengers()
+                : 1;
+        return Math.max(0, max - v.getPassengers().size());
+    }
+
+    static int seatOf(Entity v, Entity passenger) {
+        return v instanceof com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity ve
+                ? ve.getSeatIndex(passenger)
+                : v.getPassengers().indexOf(passenger);
+    }
+
+    /** «Сесть» / «Высадить» / «Пересадить» (решение — PassengerRules, посадка — обычные правила EntityMountEvent). */
+    static void passengers(ServerPlayer p, Entity v, Action a, String target) {
+        VehicleActions.State s = state(p, v);
+        boolean in = p.getVehicle() != null && p.getVehicle().getRootVehicle() == v;
+        if (a == Action.ENTER) {
+            if (!com.pigeostudios.pwp.warfare.vehicles.PassengerRules.canEnter(s.ownTeam(), in, freeSeats(v))) {
+                PlayerFeedback.deny(
+                        p, s.ownTeam() ? "pwpwarfare.vehicle_menu.enter.full" : "pwpwarfare.msg.vehicle.enemy");
+                return;
+            }
+            // кит экипажа, закрепление, замок, «до старта за руль нельзя» — проверит EntityMountEvent (с причиной)
+            if (!p.startRiding(v)) PlayerFeedback.deny(p, "pwpwarfare.vehicle_menu.enter.failed");
+            return;
+        }
+        boolean mine = s.claimSquad() != 0 && s.claimAlive() && s.playerSquad() == s.claimSquad();
+        if (!com.pigeostudios.pwp.warfare.vehicles.PassengerRules.canManage(
+                s.ownTeam(), s.squadLeader(), mine, s.claimSquad() != 0 && s.claimAlive(), in)) {
+            PlayerFeedback.deny(p, "pwpwarfare.vehicle_menu.error.not_allowed");
+            return;
+        }
+        UUID who = parseUuid(target);
+        ServerPlayer passenger = null;
+        for (Entity e : v.getPassengers())
+            if (e instanceof ServerPlayer sp && sp.getUUID().equals(who) && sp != p) passenger = sp;
+        if (passenger == null) {
+            PlayerFeedback.deny(p, "pwpwarfare.vehicle_menu.passenger.gone");
+            return;
+        }
+        if (a == Action.EJECT) {
+            passenger.stopRiding();
+            PlayerFeedback.info(
+                    passenger,
+                    "pwpwarfare.vehicle_menu.passenger.ejected_you",
+                    p.getGameProfile().getName());
+            PlayerFeedback.info(
+                    p,
+                    "pwpwarfare.vehicle_menu.passenger.ejected",
+                    passenger.getGameProfile().getName());
+            return;
+        }
+        if (!(v instanceof com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity ve)) {
+            PlayerFeedback.deny(p, "pwpwarfare.vehicle_menu.passenger.no_seats");
+            return;
+        }
+        boolean[] occupied = new boolean[ve.getMaxPassengers()];
+        for (Entity e : v.getPassengers()) {
+            int i = ve.getSeatIndex(e);
+            if (i >= 0 && i < occupied.length) occupied[i] = true;
+        }
+        int seat = com.pigeostudios.pwp.warfare.vehicles.PassengerRules.freeSeat(occupied);
+        if (seat < 0 || !ve.changeSeat(passenger, seat)) {
+            PlayerFeedback.deny(p, "pwpwarfare.vehicle_menu.passenger.no_seats");
+            return;
+        }
+        PlayerFeedback.info(
+                p,
+                "pwpwarfare.vehicle_menu.passenger.moved",
+                passenger.getGameProfile().getName(),
+                seat + 1);
+    }
+
     /** Сколько живых машин команды закреплено за отрядом (кроме {@code except}) — лимит {@code VehicleClaim}. */
     public static int claimsOf(WarfareWorldData data, String team, int squad, UUID except) {
         if (squad == 0) return 0;
@@ -225,6 +323,10 @@ public final class VehicleActionService {
             adminRemove(p, v, a == Action.ADMIN_RESPAWN);
             return;
         }
+        if (a == Action.ENTER || a == Action.EJECT || a == Action.MOVE_SEAT) {
+            passengers(p, v, a, target);
+            return;
+        }
         if (a == Action.ENGINE || a == Action.ENGINE_STOP || a == Action.ENGINE_CANCEL) {
             // раздел «Двигатель» — свои правила (EngineMenu), водителю любой команды
             switch (a) {
@@ -271,7 +373,7 @@ public final class VehicleActionService {
         }
         WarfareData d = WarfareData.of(v);
         switch (a) {
-            case ENGINE, ENGINE_STOP, ENGINE_CANCEL -> {}
+            case ENGINE, ENGINE_STOP, ENGINE_CANCEL, ENTER, EJECT, MOVE_SEAT -> {}
             case CLAIM -> {
                 d.putInt(WarfareKeys.VEHICLE_CLAIM_SQUAD, WarfareData.of(p).getInt(WarfareKeys.SQUAD_ID));
                 // учёт для лимита — сразу, не ждать синхронизации записей раз в 5 тиков

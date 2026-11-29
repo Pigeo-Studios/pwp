@@ -248,6 +248,9 @@ public class VehicleRadialScreen extends WarfareRadialScreen {
                 case "rearm" -> out.add(Entry.of(t("rearm"), WarfareIcon.AMMO, act("rearm", ""))
                         .detail(t("mats", state.has("mats") ? state.get("mats").getAsInt() : 0)));
                 case "roles" -> out.add(Entry.of(t("roles"), WarfareIcon.PERSON, this::openRoles));
+                case "enter" -> out.add(Entry.of(t("enter"), WarfareIcon.VEHICLE, act("enter", ""))
+                        .detail(t("enter.detail", num("free")))
+                        .accent(WTheme.STATUS_OK));
                 case "claim" -> out.add(Entry.of(t("claim"), WarfareIcon.SQUAD, act("claim", "")));
                 case "lock" -> out.add(
                         Entry.of(t("lock"), WarfareIcon.LOCK, act("lock", "")).detail(t("lock.detail")));
@@ -262,6 +265,20 @@ public class VehicleRadialScreen extends WarfareRadialScreen {
                                 .detail(t("admin.respawn.detail"))
                                 .accent(WTheme.HUD_DANGER));
                 default -> {}
+            }
+        }
+        // раздел «Пассажиры» лидера: высадить / пересадить каждого (до MAX_REQUESTS человек — радиалка не резиновая)
+        if (state.has("passengers")) {
+            int n = 0;
+            for (var el : state.getAsJsonArray("passengers")) {
+                if (n++ >= MAX_REQUESTS) break;
+                JsonObject ps = el.getAsJsonObject();
+                String uuid = ps.get("uuid").getAsString();
+                String name = ps.get("name").getAsString();
+                out.add(Entry.of(t("passenger.move", name), WarfareIcon.PERSON, act("move_seat", uuid))
+                        .detail(t("passenger.seat", ps.get("seat").getAsInt())));
+                out.add(Entry.of(t("passenger.eject", name), WarfareIcon.MINUS, act("eject", uuid))
+                        .accent(WTheme.HUD_DANGER));
             }
         }
         boolean answers = false;
