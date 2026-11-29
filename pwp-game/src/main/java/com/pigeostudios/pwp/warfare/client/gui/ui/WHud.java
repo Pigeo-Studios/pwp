@@ -306,6 +306,39 @@ public final class WHud {
         return true;
     }
 
+    /** Плашка-подсказка: строк переноса не больше этого (дальше — троеточие). */
+    public static final int HINT_MAX_LINES = 3;
+
+    /**
+     * Плашка-подсказка в стеке: текст переносится по словам в ширину стека (до {@link #HINT_MAX_LINES} строк), а не
+     * режется троеточием в одну строку, как у {@link #stackPlate}. Иконка — цветом акцента, текст — значением.
+     */
+    public static boolean hintPlate(
+            GuiGraphics g, Font font, HudZones.Stack stack, WarfareIcon icon, Component text, int accent, float o) {
+        HudZones z = zones();
+        float s = z.scale();
+        int w = Math.round(stack.area().w() / s);
+        int tx = HudTheme.PLATE_STRIPE + HudTheme.PAD_X + (icon != null ? HudTheme.ICON + HudTheme.ICON_GAP : 0);
+        int room = Math.max(1, w - HudTheme.PAD_X - tx);
+        java.util.List<String> lines =
+                com.pwp.coreclient.ui.layout.TextFit.wrap(text.getString(), room, HINT_MAX_LINES, font::width);
+        int lh = font.lineHeight + 1;
+        int h = Math.max(plateHeight(font), lines.size() * lh + 2 * WTheme.HUD_PLATE_PAD_Y);
+        int y = stack.next(z.u(h));
+        if (y == HudZones.Stack.NONE || o <= 0F) return false;
+        HudDraw.begin(g, stack.area().x(), y, s);
+        HudDraw.plate(g, 0, 0, w, h, accent, o);
+        int ty = HudTheme.PAD_Y + 1;
+        if (icon != null)
+            icon(g, icon, HudTheme.PLATE_STRIPE + HudTheme.PAD_X, ty, HudTheme.ICON, UIDraw.fade(accent, o));
+        for (String line : lines) {
+            HudDraw.text(g, font, line, tx, ty, UIDraw.fade(HudTheme.VALUE, o), true);
+            ty += lh;
+        }
+        HudDraw.end(g);
+        return true;
+    }
+
     // ================================================================ текст
 
     /** Строка с защитой альфы (&lt; 4 у ванильного шрифта = непрозрачный текст — пропускаем). */

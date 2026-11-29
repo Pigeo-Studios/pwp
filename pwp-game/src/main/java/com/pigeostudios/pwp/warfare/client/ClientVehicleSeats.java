@@ -34,7 +34,7 @@ public final class ClientVehicleSeats {
         if (mine < 0) return;
         int taken = v.getPassengers().size();
         var font = PWPTheme.Fonts.display();
-        var stack = WHud.zones().bottomRightStack();
+        var stack = vehicleStack();
         Component role = Component.translatable(
                 mine == 0 ? "gui.pwpwarfare.hud.seat.driver" : "gui.pwpwarfare.hud.seat.passenger");
         WHud.stackPlate(
@@ -51,18 +51,23 @@ public final class ClientVehicleSeats {
                 1F);
         KeyMapping key = changeSeatKey(mc);
         if (key != null && taken < max) {
-            WHud.stackPlate(
+            WHud.hintPlate(
                     g,
                     font,
                     stack,
                     WarfareIcon.PERSON,
                     Component.translatable("gui.pwpwarfare.hud.seat.hint", com.pwp.coreclient.ui.KeyNames.of(key), max),
-                    null,
-                    WTheme.HUD_VALUE,
-                    -1F,
                     WTheme.HUD_POSITIVE,
                     1F);
         }
+    }
+
+    /**
+     * Плашки техники — в правой колонке HUD: справа снизу в машине свой HUD SBW (боекомплект, режим огня), наши плашки
+     * его перекрывали и резались по ширине.
+     */
+    public static com.pwp.coreclient.ui.hud.HudZones.Stack vehicleStack() {
+        return WHud.zones().right();
     }
 
     private static KeyMapping fcpEngine;
@@ -77,18 +82,15 @@ public final class ClientVehicleSeats {
                 != com.pigeostudios.pwp.warfare.vehicles.FcpEngine.OFF) return;
         if (fcpEngine == null) fcpEngine = byName(mc, "key.fcp.engine_toggle");
         Component hold = fcpEngine != null ? com.pwp.coreclient.ui.KeyNames.of(fcpEngine) : Component.literal("?");
-        WHud.stackPlate(
+        WHud.hintPlate(
                 g,
                 PWPTheme.Fonts.display(),
-                WHud.zones().bottomRightStack(),
+                vehicleStack(),
                 WarfareIcon.VEHICLE,
                 Component.translatable(
                         "gui.pwpwarfare.hud.engine.hint",
-                        hold,
-                        com.pwp.coreclient.ui.KeyNames.of(ModKeyBindings.VEHICLE_MENU_KEY)),
-                null,
-                WTheme.STATUS_WARN,
-                -1F,
+                        com.pwp.coreclient.ui.KeyNames.of(ModKeyBindings.VEHICLE_MENU_KEY),
+                        hold),
                 WTheme.STATUS_WARN,
                 1F);
     }
@@ -98,6 +100,7 @@ public final class ClientVehicleSeats {
      * забрать с ФОБа). Раньше перекидку у ФОБа не находили (плейтест 29.11).
      */
     private static void fobHint(GuiGraphics g, Minecraft mc, VehicleEntity v) {
+        if (ClientLogistics.showing(mc)) return; // плашки груза уже подсказывают, что делать у ФОБа
         WarfareWorldData.VehicleRecord rec = null;
         for (var r : ClientData.clientVehicles) {
             if (v.getUUID().equals(r.uuid)) {
@@ -116,18 +119,16 @@ public final class ClientVehicleSeats {
             }
         }
         if (!near) return;
-        WHud.stackPlate(
+        WHud.hintPlate(
                 g,
                 PWPTheme.Fonts.display(),
-                WHud.zones().bottomRightStack(),
+                vehicleStack(),
                 WarfareIcon.CRATE,
                 Component.translatable(
                         "gui.pwpwarfare.hud.truck.fob_hint",
-                        com.pwp.coreclient.ui.KeyNames.of(ModKeyBindings.VEHICLE_MENU_KEY)),
-                Component.translatable("gui.pwpwarfare.hud.truck.cargo", rec.cargoBuild, rec.cargoAmmo)
-                        .getString(),
-                WTheme.HUD_VALUE,
-                -1F,
+                        com.pwp.coreclient.ui.KeyNames.of(ModKeyBindings.VEHICLE_MENU_KEY),
+                        rec.cargoBuild,
+                        rec.cargoAmmo),
                 WTheme.HUD_POSITIVE,
                 1F);
     }

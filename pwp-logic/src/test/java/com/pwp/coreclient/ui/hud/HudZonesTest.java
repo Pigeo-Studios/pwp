@@ -307,4 +307,15 @@ class HudZonesTest {
         z.beginFrame();
         assertEquals(b.area().h(), b.remaining());
     }
+
+    @Test
+    void stackEdgeForScoreboard() {
+        HudZones.Stack st = new HudZones.Stack(Rect.of(0, 10, 100, 200), false, 4);
+        assertTrue(st.isEmpty());
+        st.next(30);
+        assertFalse(st.isEmpty());
+        assertEquals(40, st.edge(), "табло встаёт ниже плашки голосования");
+        st.reset();
+        assertTrue(st.isEmpty());
+    }
 }

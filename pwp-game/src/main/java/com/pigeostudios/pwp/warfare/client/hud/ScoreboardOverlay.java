@@ -145,6 +145,10 @@ public final class ScoreboardOverlay {
         int w = Math.min(area - 24, 620);
         int x = (area - w) / 2;
         int y = Math.max(8, sh / 10);
+        // плашка голосования / кровотечения слева сверху — табло под ней, если колонки пересекаются
+        var zones = com.pigeostudios.pwp.warfare.client.gui.ui.WHud.zones();
+        if (SideHud.topLeftBottom() > 0 && x < zones.leftColumn().right())
+            y = Math.max(y, SideHud.topLeftBottom() + com.pwp.coreclient.ui.hud.HudZones.GAP * 2);
         int lh = font.lineHeight + 2;
         int maxH = sh - y - 12;
         int headerH = lh + 6;

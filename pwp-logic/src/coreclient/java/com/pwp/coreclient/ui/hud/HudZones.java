@@ -444,6 +444,16 @@ public final class HudZones {
             empty = true;
         }
 
+        /** Ничего не занято с последнего {@link #reset}. */
+        public boolean isEmpty() {
+            return empty;
+        }
+
+        /** Край занятого: у стека сверху вниз — низ последнего блока, снизу вверх — его верх. */
+        public int edge() {
+            return cursor;
+        }
+
         /** Влезет ли блок высотой {@code h}. */
         public boolean fits(int h) {
             if (h < 0 || area.w() <= 0) return false;

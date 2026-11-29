@@ -406,6 +406,13 @@ public final class SideHud {
      * Нарисовать боковые стеки (стеки уже сброшены за кадр; баннер кровотечения, если есть, уже
      * занял верх левого стека в {@code RenderGuiEvent.Pre}).
      */
+    /** Низ верхней группы левого стека (кровотечение, голосование) прошлого кадра; 0 — пусто. Табло Tab — ниже. */
+    private static int topLeftBottom;
+
+    public static int topLeftBottom() {
+        return topLeftBottom;
+    }
+
     public void render(GuiGraphics g, Font font, HudZones z, Model m) {
         long dt = frame.dtMs();
         voteSlide = slide(voteSlide, m.vote, dt);
@@ -418,6 +425,7 @@ public final class SideHud {
         HudZones.Stack spill = m.mapOpen ? left : null;
 
         if (voteSlide > 0F) startVote(g, font, z, left, null, m, voteSlide);
+        topLeftBottom = left.isEmpty() ? 0 : left.edge();
         if (cmdSlide > 0F) cmdVote(g, font, z, right, spill, m, cmdSlide);
         if (artSlide > 0F) art(g, font, z, right, spill, m, artSlide);
         if (m.medic) medic(g, font, z, right, spill, m);

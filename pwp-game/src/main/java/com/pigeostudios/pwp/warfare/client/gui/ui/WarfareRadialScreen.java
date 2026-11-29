@@ -436,6 +436,34 @@ public abstract class WarfareRadialScreen extends Screen {
                     true);
             y += font.lineHeight + 1;
         }
+        // не влезло в центр — целиком плашкой под кольцом (причина отказа должна читаться полностью)
+        if (sub != null && TextFit.wrap(sub.getString(), maxW, 0, font::width).size() > CENTER_SUB_LINES)
+            drawReasonPlate(g, sub, a);
+    }
+
+    private void drawReasonPlate(GuiGraphics g, Component text, float a) {
+        int maxW = Math.min(width - 2 * Spacing.SM, (int) (outer() * 2F));
+        List<String> lines = TextFit.wrap(text.getString(), maxW - 2 * Spacing.SM, 4, font::width);
+        int w = 0;
+        for (String l : lines) w = Math.max(w, font.width(l));
+        w += 2 * Spacing.SM;
+        int h = lines.size() * (font.lineHeight + 1) + 2 * Spacing.XS;
+        int top = (int) (cy() + outer() + WTheme.RADIAL_GROW + Spacing.SM);
+        if (top + h > height - Spacing.XS) top = height - Spacing.XS - h;
+        Rect r = Rect.of(cx() - w / 2, top, w, h);
+        UIDraw.rect(g, r, UIDraw.fade(PWPTheme.Styles.Tooltip.BG, a));
+        int y = r.y() + Spacing.XS;
+        for (String l : lines) {
+            UIDraw.text(
+                    g,
+                    font,
+                    Component.literal(l),
+                    cx() - font.width(l) / 2,
+                    y,
+                    UIDraw.fade(PWPTheme.Colors.TEXT_ACCENT, a),
+                    true);
+            y += font.lineHeight + 1;
+        }
     }
 
     /** Кольцевой сектор [a0, a1] (градусы от «вверх» по часовой) — triangle strip. */

@@ -38,6 +38,13 @@ public final class ClientLogistics {
         receivedAt = System.currentTimeMillis();
     }
 
+    /** Плашки груза сейчас на экране (свежие данные этого грузовика) — своя подсказка у ФОБа уже есть. */
+    public static boolean showing(Minecraft mc) {
+        if (mc.player == null || System.currentTimeMillis() - receivedAt > 3000) return false;
+        var root = mc.player.getRootVehicle();
+        return root != mc.player && root.getId() == entityId;
+    }
+
     /** Нарисовать плашки груза, если сидим в этом грузовике и данные свежие. */
     public static void render(GuiGraphics g) {
         Minecraft mc = Minecraft.getInstance();
@@ -45,7 +52,7 @@ public final class ClientLogistics {
         var root = mc.player.getRootVehicle();
         if (root == mc.player || root.getId() != entityId) return;
         var font = PWPTheme.Fonts.display();
-        var stack = WHud.zones().bottomRightStack();
+        var stack = ClientVehicleSeats.vehicleStack();
         boolean empty = build + ammo <= 0;
         WHud.stackPlate(
                 g,
@@ -66,7 +73,7 @@ public final class ClientLogistics {
                     case WHERE_MAIN -> "main";
                     default -> empty ? "empty" : "field";
                 };
-        WHud.stackPlate(
+        WHud.hintPlate(
                 g,
                 font,
                 stack,
@@ -74,9 +81,6 @@ public final class ClientLogistics {
                 Component.translatable(
                         "gui.pwpwarfare.hud.cargo.hint." + hint,
                         com.pwp.coreclient.ui.KeyNames.of(ModKeyBindings.VEHICLE_MENU_KEY)),
-                null,
-                WTheme.HUD_VALUE,
-                -1F,
                 where == WHERE_FIELD && !busy ? PWPTheme.Colors.ACCENT : WTheme.HUD_POSITIVE,
                 1F);
     }
