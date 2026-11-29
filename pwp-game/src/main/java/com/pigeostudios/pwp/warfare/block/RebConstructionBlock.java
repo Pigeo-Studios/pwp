@@ -128,6 +128,13 @@ public class RebConstructionBlock extends BaseEntityBlock {
         reb.setYRot(yaw);
         WarfareData.of(reb).putString(WarfareKeys.VEHICLE_TEAM, team);
         WarfareData.of(reb).putString(WarfareKeys.VEHICLE_TYPE, mini ? "REB_MINI" : "REB");
+        com.pigeostudios.pwp.warfare.server.Emplacements.tag(
+                reb,
+                team,
+                mini ? "REB_MINI" : "REB",
+                mini
+                        ? com.pigeostudios.pwp.warfare.config.WarfareConfig.REB_MINI_BUILD_COST.get()
+                        : com.pigeostudios.pwp.warfare.config.WarfareConfig.REB_BUILD_COST.get());
         level.addFreshEntity(reb);
         level.removeBlock(pos, false);
     }

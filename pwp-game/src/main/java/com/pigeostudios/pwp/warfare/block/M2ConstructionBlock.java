@@ -88,6 +88,8 @@ public class M2ConstructionBlock extends BaseEntityBlock {
         gun.setYRot(yaw);
         gun.setTurretYaw(yaw);
         gun.setHasMagazine(false);
+        com.pigeostudios.pwp.warfare.server.Emplacements.tag(
+                gun, level.getBlockEntity(pos) instanceof M2ConstructionBlockEntity cbe ? cbe.getTeam() : "", "M2", 0);
         level.addFreshEntity(gun);
         level.removeBlock(pos, false);
     }

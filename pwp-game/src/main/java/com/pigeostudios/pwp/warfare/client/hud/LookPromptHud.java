@@ -213,7 +213,7 @@ public final class LookPromptHud {
     }
 
     /** «[клавиша] действие» — клавиша цветом акцента ПЕРЕД действием (раньше главная клавиша стояла справа в конце). */
-    static net.minecraft.network.chat.MutableComponent keyed(Component key, Component action, int accent) {
+    public static net.minecraft.network.chat.MutableComponent keyed(Component key, Component action, int accent) {
         return Component.translatable(
                 "gui.pwpwarfare.prompt.keyed",
                 Component.literal("[").append(key).append("]").withStyle(s -> s.withColor(accent)),
@@ -243,9 +243,9 @@ public final class LookPromptHud {
     }
 
     private static void onHud(RenderGuiOverlayEvent.Post e) {
-        if ((prompt == null && status == null) || !e.getOverlay().id().equals(VanillaGuiOverlay.CHAT_PANEL.id()))
-            return;
+        if (!e.getOverlay().id().equals(VanillaGuiOverlay.CHAT_PANEL.id())) return;
         Minecraft mc = Minecraft.getInstance();
+        if (prompt == null && status == null) return;
         if (status != null) {
             WHud.contextPlate(
                     e.getGuiGraphics(),

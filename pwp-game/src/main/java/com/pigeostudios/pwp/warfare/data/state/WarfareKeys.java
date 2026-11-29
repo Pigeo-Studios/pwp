@@ -61,6 +61,11 @@ public final class WarfareKeys {
     // ===== Техника (сущности техники; часть — у игроков-водителей) =====
     public static final WarfareKey<String> VEHICLE_TEAM = reg(WarfareKey.string(PREFIX + "VehicleTeam"));
     public static final WarfareKey<String> VEHICLE_TYPE = reg(WarfareKey.string(PREFIX + "VehicleType"));
+    /** Установка, построенная лопатой (вид: MORTAR, TOW, REB, M2, AGS…) — разбирается ЛКМ лопатой (Emplacements). */
+    public static final WarfareKey<String> EMPLACEMENT = reg(WarfareKey.string(PREFIX + "Emplacement"));
+    /** Цена установки в стройке (половина возвращается в ФОБ при разборе своей). */
+    public static final WarfareKey<Integer> EMPLACEMENT_COST = reg(WarfareKey.integer(PREFIX + "EmplacementCost"));
+
     public static final WarfareKey<Integer> VEHICLE_MATS = reg(WarfareKey.integer(PREFIX + "VehicleMats"));
     public static final WarfareKey<Integer> VEHICLE_MAX_MATS = reg(WarfareKey.integer(PREFIX + "VehicleMaxMats"));
     /** Логистика: запас стройки в машине (боеприпасы — {@link #VEHICLE_MATS}, общий потолок — {@link #VEHICLE_MAX_MATS}). */

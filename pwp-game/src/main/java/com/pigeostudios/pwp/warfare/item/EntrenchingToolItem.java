@@ -15,6 +15,7 @@ import com.pigeostudios.pwp.warfare.block.VehicleStationBlockEntity;
 import com.pigeostudios.pwp.warfare.block.WallBlock;
 import com.pigeostudios.pwp.warfare.block.WallBlockEntity;
 import com.pigeostudios.pwp.warfare.client.ClientItemExtensions;
+import com.pigeostudios.pwp.warfare.config.WarfareConfig;
 import com.pigeostudios.pwp.warfare.sound.ModSounds;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
@@ -98,8 +99,9 @@ public class EntrenchingToolItem extends Item implements GeoItem {
                 String team = player.getTeam() != null ? player.getTeam().getName() : "NEUTRAL";
                 String st = getStructureTeam(tbe);
                 boolean enemy = !st.equals("NEUTRAL") && !st.equalsIgnoreCase(team) && !player.isCreative();
-                if (com.pigeostudios.pwp.warfare.build.ShovelRules.onUse(isConstructed(state), enemy)
-                        != com.pigeostudios.pwp.warfare.build.ShovelRules.Action.BUILD) {
+                var useAct = com.pigeostudios.pwp.warfare.build.ShovelRules.onUse(
+                        isConstructed(state), enemy, isDismantling(tbe));
+                if (useAct == com.pigeostudios.pwp.warfare.build.ShovelRules.Action.NONE) {
                     // ПКМ строит только свой каркас; разборка/подкоп — ЛКМ (ShovelService)
                     if (!level.isClientSide && player instanceof net.minecraft.server.level.ServerPlayer sp) {
                         com.pigeostudios.pwp.warfare.util.PlayerFeedback.info(sp, "gui.pwpwarfare.prompt.use_lmb");
@@ -169,8 +171,25 @@ public class EntrenchingToolItem extends Item implements GeoItem {
                         } else {
                             this.addProgressToBE(be, player);
                         }
+                    } else if (!isEnemy && isDismantling(be)) {
+                        // своя постройка, которую начали разбирать, — досыпаем обратно (как в Squad)
+                        int elapsed = this.getUseDuration(stack) - count;
+                        if (elapsed % 20 == 10) {
+                            level.playSound(
+                                    null,
+                                    player.getX(),
+                                    player.getY(),
+                                    player.getZ(),
+                                    (SoundEvent) ModSounds.SHOVEL_DIG.get(),
+                                    SoundSource.PLAYERS,
+                                    1.0F,
+                                    1.0F);
+                        }
+                        float mult = ((Double) WarfareConfig.DIGGING_SPEED_MULTIPLIER.get()).floatValue();
+                        undoDismantle(be, player.isCreative() ? 50 : Math.max(1, (int) Math.ceil(mult)));
+                        if (!isDismantling(be)) this.stopDigging(player, stack);
                     } else {
-                        // готовая постройка: ПКМ больше не разбирает (ShovelRules.onUse) — это ЛКМ
+                        // готовая целая постройка: ПКМ не разбирает (ShovelRules.onUse) — это ЛКМ
                         this.stopDigging(player, stack);
                     }
                 } else {
@@ -301,6 +320,23 @@ public class EntrenchingToolItem extends Item implements GeoItem {
     }
 
     /** Шаг разборки/подкопа (ЛКМ лопатой — ShovelService, раз в тик удержания). */
+    /** Постройку начали разбирать, и разбор не закончен. */
+    public static boolean isDismantling(BlockEntity be) {
+        if (be instanceof WallBlockEntity b) return b.isDismantling();
+        if (be instanceof BarbedWireBlockEntity b) return b.isDismantling();
+        if (be instanceof HubBlockEntity b) return b.isDismantling();
+        if (be instanceof VehicleStationBlockEntity b) return b.isDismantling();
+        return false;
+    }
+
+    /** Досыпать обратно частично разобранную постройку. */
+    public static void undoDismantle(BlockEntity be, int amount) {
+        if (be instanceof WallBlockEntity b) b.undoDismantle(amount);
+        else if (be instanceof BarbedWireBlockEntity b) b.undoDismantle(amount);
+        else if (be instanceof HubBlockEntity b) b.undoDismantle(amount);
+        else if (be instanceof VehicleStationBlockEntity b) b.undoDismantle(amount);
+    }
+
     public static void addDismantleProgressToBE(BlockEntity be, boolean isEnemy) {
         if (be instanceof WallBlockEntity b) {
             b.addDismantleProgress(isEnemy);

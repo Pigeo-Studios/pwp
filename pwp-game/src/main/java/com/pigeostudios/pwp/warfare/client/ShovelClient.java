@@ -33,6 +33,16 @@ public final class ShovelClient {
         if (e.phase != TickEvent.Phase.END) return;
         Minecraft mc = Minecraft.getInstance();
         if (!mc.options.keyAttack.isDown() || mc.player == null || mc.player.isUsingItem()) return;
+        // установка-сущность (миномёт, ПТРК, РЭБ, пулемёт): метку видит только сервер — он и решает, разбирать ли
+        if (mc.player.getMainHandItem().getItem() instanceof EntrenchingToolItem
+                && mc.screen == null
+                && mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult eh
+                && !(eh.getEntity() instanceof net.minecraft.world.entity.player.Player)) {
+            PacketHandler.INSTANCE.sendToServer(new com.pigeostudios.pwp.warfare.server.Emplacements.Dig(
+                    eh.getEntity().getId()));
+            if (mc.player.tickCount % 6 == 0) mc.player.swing(InteractionHand.MAIN_HAND);
+            return;
+        }
         BlockHitResult bh = target(mc);
         if (bh == null) return;
         PacketHandler.INSTANCE.sendToServer(new ShovelService.Dig(bh.getBlockPos()));

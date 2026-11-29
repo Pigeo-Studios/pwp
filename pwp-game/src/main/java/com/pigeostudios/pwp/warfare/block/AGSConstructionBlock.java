@@ -89,6 +89,11 @@ public class AGSConstructionBlock extends BaseEntityBlock {
         gun.setYRot(yaw);
         gun.setTurretYaw(0.0F);
         gun.setHasMagazine(false);
+        com.pigeostudios.pwp.warfare.server.Emplacements.tag(
+                gun,
+                level.getBlockEntity(pos) instanceof AGSConstructionBlockEntity cbe ? cbe.getTeam() : "",
+                "AGS",
+                0);
         level.addFreshEntity(gun);
         level.removeBlock(pos, false);
     }

@@ -66,6 +66,17 @@ public class HubBlockEntity extends BlockEntity {
         }
     }
 
+    /** Досыпать обратно: прогресс разбора уменьшается; true — было что досыпать. */
+    public boolean undoDismantle(int amount) {
+        if (this.dismantleProgress <= 0) return false;
+        this.dismantleProgress = Math.max(0, this.dismantleProgress - amount);
+        this.setChanged();
+        if (this.level != null)
+            this.level.sendBlockUpdated(this.worldPosition, this.getBlockState(), this.getBlockState(), 3);
+
+        return true;
+    }
+
     public void addDismantleProgress(boolean isEnemy) {
         if (this.dismantleProgress < 2400) {
             this.activeDiggers++;

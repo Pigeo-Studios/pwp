@@ -13,6 +13,8 @@ public final class ShovelRules {
         DISMANTLE,
         /** Подкапывать вражескую постройку. */
         DIG,
+        /** Досыпать обратно свою постройку, которую начали разбирать (как в Squad: разбор не необратим). */
+        REPAIR,
         NONE
     }
 
@@ -20,7 +22,17 @@ public final class ShovelRules {
 
     /** Удержание ПКМ: строится только свой каркас. */
     public static Action onUse(boolean constructed, boolean enemy) {
-        return !constructed && !enemy ? Action.BUILD : Action.NONE;
+        return onUse(constructed, enemy, false);
+    }
+
+    /**
+     * Удержание ПКМ: свой каркас — строить; своя готовая, но частично разобранная ({@code dismantling}) — досыпать
+     * обратно; остальное — ничего (разбор и подкоп — ЛКМ).
+     */
+    public static Action onUse(boolean constructed, boolean enemy, boolean dismantling) {
+        if (enemy) return Action.NONE;
+        if (!constructed) return Action.BUILD;
+        return dismantling ? Action.REPAIR : Action.NONE;
     }
 
     /** Удержание ЛКМ: готовая постройка — разобрать свою / подкопать вражескую; каркас ЛКМ не трогается. */

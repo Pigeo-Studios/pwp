@@ -27,4 +27,12 @@ class ShovelRulesTest {
         assertEquals(Action.NONE, ShovelRules.onAttack(false, false));
         assertEquals(Action.NONE, ShovelRules.onAttack(false, true));
     }
+
+    @org.junit.jupiter.api.Test
+    void repairPartlyDismantled() {
+        org.junit.jupiter.api.Assertions.assertEquals(ShovelRules.Action.REPAIR, ShovelRules.onUse(true, false, true));
+        org.junit.jupiter.api.Assertions.assertEquals(ShovelRules.Action.NONE, ShovelRules.onUse(true, false, false));
+        org.junit.jupiter.api.Assertions.assertEquals(ShovelRules.Action.NONE, ShovelRules.onUse(true, true, true));
+        org.junit.jupiter.api.Assertions.assertEquals(ShovelRules.Action.BUILD, ShovelRules.onUse(false, false, true));
+    }
 }

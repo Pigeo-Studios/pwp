@@ -114,6 +114,26 @@ public class WallBlockEntity extends BlockEntity {
         }
     }
 
+    /** Досыпать обратно: прогресс разбора уменьшается; true — было что досыпать. */
+    public boolean undoDismantle(int amount) {
+        if (this.dismantleProgress <= 0) return false;
+        this.dismantleProgress = Math.max(0, this.dismantleProgress - amount);
+        this.setChanged();
+        if (this.level != null)
+            this.level.sendBlockUpdated(this.worldPosition, this.getBlockState(), this.getBlockState(), 3);
+        // стена из нескольких блоков разбирается вместе — и досыпается вместе
+        if (!this.isUpdatingLinked && this.isMultiWall && this.level != null) {
+            this.isUpdatingLinked = true;
+            for (BlockPos link : this.linkedWalls) {
+                if (!link.equals(this.worldPosition)
+                        && this.level.isLoaded(link)
+                        && this.level.getBlockEntity(link) instanceof WallBlockEntity w) w.undoDismantle(amount);
+            }
+            this.isUpdatingLinked = false;
+        }
+        return true;
+    }
+
     public void addDismantleProgress(boolean isEnemy) {
         if (this.dismantleProgress < this.getMaxProgress()) {
             this.activeDiggers++;

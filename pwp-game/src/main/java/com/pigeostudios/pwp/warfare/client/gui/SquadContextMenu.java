@@ -153,8 +153,10 @@ public class SquadContextMenu {
     }
 
     public void open(int mx, int my, boolean isCMD, BiConsumer<String, String> callback, Runnable deleteCb) {
-        x = mx;
-        y = my;
+        // кружки групп (±65 по X, ±48 по Y, радиус ~19) — целиком на экране; точка метки берётся из клика, не отсюда
+        var win = Minecraft.getInstance().getWindow();
+        x = Math.max(GROUP_REACH_X, Math.min(mx, win.getGuiScaledWidth() - GROUP_REACH_X));
+        y = Math.max(GROUP_REACH_Y, Math.min(my, win.getGuiScaledHeight() - GROUP_REACH_Y));
         visible = true;
         activeGroup = null;
         expanded = null;
@@ -202,7 +204,30 @@ public class SquadContextMenu {
     private int cmdIdForRender = -1;
 
     // ───── Panel pos ─────
+    /** Позиция панели группы, прижатая к краям экрана (у края карты список не влезал целиком). */
     private int[] sp(Group g) {
+        int[] p = spRaw(g);
+        if (p == null) return null;
+        var win = Minecraft.getInstance().getWindow();
+        int sw = win.getGuiScaledWidth(), sh = win.getGuiScaledHeight();
+        int pw = panelW(g.id), ph = panelH(g.id);
+        if ("enemy".equals(g.id)) pw += enemySubReserve();
+        p[0] = Math.max(EDGE, Math.min(p[0], sw - pw - EDGE));
+        p[1] = Math.max(EDGE, Math.min(p[1], sh - ph - EDGE));
+        return p;
+    }
+
+    private static final int EDGE = 2;
+    private static final int GROUP_REACH_X = 88, GROUP_REACH_Y = 70;
+
+    /** Запас справа под выпадающие колонки вражеских меток (самая широкая колонка). */
+    private int enemySubReserve() {
+        int w = 0;
+        for (int c = 0; c < ENEMY_COLS.size(); c++) w = Math.max(w, getSubPanelWidth(c));
+        return Math.max(0, w - (ENEMY_COLS_TOTAL - 1) * ENEMY_HEADER_COL_W);
+    }
+
+    private int[] spRaw(Group g) {
         if (expanded == null || !g.id.equals(expanded)) return null;
         int gx = x + g.dx, gy = y + g.dy;
         if ("enemy".equals(g.id)) {

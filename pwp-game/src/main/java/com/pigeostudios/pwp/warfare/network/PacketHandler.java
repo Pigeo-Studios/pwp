@@ -36,7 +36,7 @@ public class PacketHandler {
      * 4 — PacketRespawnRequest/PacketSelectKit переведены на сеть v2 (старые регистрации удалены,
      * новые — в конце списка).
      */
-    private static final String PROTOCOL_VERSION = "19";
+    private static final String PROTOCOL_VERSION = "20";
 
     public static final SimpleChannel INSTANCE = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("pwpwarfare:main"),
@@ -389,6 +389,8 @@ public class PacketHandler {
         id = com.pigeostudios.pwp.warfare.server.VehiclePadService.register(INSTANCE, id);
         // 19: админ-телепорт с тактической карты (ПКМ → «Телепорт сюда»)
         id = com.pigeostudios.pwp.warfare.admin.MapTeleport.register(INSTANCE, id);
+        // 20 (29.11.2026): ЛКМ лопатой по установке-сущности (миномёт, ПТРК, РЭБ, пулемёты) — разбор/подкоп
+        id = com.pigeostudios.pwp.warfare.server.Emplacements.register(INSTANCE, id);
     }
 
     private static String getFactionName(String currentFaction, boolean isBlue) {

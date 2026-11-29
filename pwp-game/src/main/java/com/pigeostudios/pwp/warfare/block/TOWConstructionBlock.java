@@ -98,6 +98,11 @@ public class TOWConstructionBlock extends BaseEntityBlock {
             if (entity != null) {
                 entity.setPos(x, y, z);
                 entity.setYRot(yaw);
+                com.pigeostudios.pwp.warfare.server.Emplacements.tag(
+                        entity,
+                        level.getBlockEntity(pos) instanceof TOWConstructionBlockEntity cbe ? cbe.getTeam() : "",
+                        "TOW",
+                        com.pigeostudios.pwp.warfare.build.Structure.TOW.cost);
                 level.addFreshEntity(entity);
             } else {
                 LOG.error("Не удалось создать сущность superbwarfare:tow");

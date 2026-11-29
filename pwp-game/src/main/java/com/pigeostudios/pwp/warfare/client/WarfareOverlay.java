@@ -26,9 +26,9 @@ import com.pigeostudios.pwp.warfare.entity.AGS30Entity;
 import com.pigeostudios.pwp.warfare.entity.M2BrowningEntity;
 import com.pigeostudios.pwp.warfare.item.ModItems;
 import com.pwp.coreclient.gui.theme.PWPTheme;
+import com.pwp.coreclient.ui.UIDraw;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
@@ -65,13 +65,6 @@ public class WarfareOverlay {
             new ResourceLocation("pwpwarfare", "textures/gui/flags/insurgency.png");
     private static final ResourceLocation FLAG_PMC = new ResourceLocation("pwpwarfare", "textures/gui/flags/pmc.png");
     private static SquadMapRenderer HUD_SIDE_MAP;
-    private static final ResourceLocation MOUSE_LEFT = new ResourceLocation("pwpwarfare", "textures/gui/dig_icon.png");
-    private static final ResourceLocation MOUSE_RIGHT =
-            new ResourceLocation("pwpwarfare", "textures/gui/build_icon.png");
-    private static final ResourceLocation ICON_ROTATE =
-            new ResourceLocation("pwpwarfare", "textures/gui/icon_rotate.png");
-    private static final ResourceLocation ICON_CONFIRM =
-            new ResourceLocation("pwpwarfare", "textures/gui/icon_confirm.png");
 
     // ------------------------------------------------------------ строки HUD (lang, кэш компонентов)
     private static final String HUD = "gui.pwpwarfare.hud.";
@@ -134,52 +127,44 @@ public class WarfareOverlay {
         renderBuildProgress(gui);
     }
 
+    /**
+     * Режим стройки (голограмма постройки): та же плашка HUD, что у подсказки при взгляде — заголовок, «[ПКМ] Поставить
+     * · [ЛКМ] Повернуть» (клавиши перед действием) и как выйти. Раньше — своя рамка с иконками мыши справа от текста и
+     * «ПКМ/ЛКМ» только картинками.
+     */
     private static void renderPlacementHints(GuiGraphics gui, Minecraft mc, int width, int height) {
-        if (ClientPlacementHandler.isPlacing()) {
-            String cancel = I18n.get(
-                    "gui.pwpwarfare.hud.build_cancel",
-                    com.pwp.coreclient.ui.KeyNames.of(ModKeyBindings.TACTICAL_KEY)
-                            .getString());
-            // ширина — под самую длинную строку (отмена длиннее «Повернуть/Поставить»)
-            int uiWidth = Math.max(140, PWPTheme.Fonts.display().width(cancel) + 16);
-            int uiHeight = 56;
-            int xStart = (width - uiWidth) / 2;
-            int yStart = height - uiHeight - 60;
-            WHud.contextReserve(yStart); // ярус занят — контекстная плашка встанет выше
-            int goldLight = -10496;
-            gui.fill(xStart, yStart, xStart + uiWidth, yStart + uiHeight, -1879048192);
-            gui.fill(xStart, yStart, xStart + 2, yStart + uiHeight, goldLight);
-            gui.drawCenteredString(
-                    PWPTheme.Fonts.display(),
-                    I18n.get("gui.pwpwarfare.hud.build_mode"),
-                    xStart + uiWidth / 2,
-                    yStart + 4,
-                    goldLight);
-            RenderSystem.enableBlend();
-            int row1Y = yStart + 16;
-            gui.blit(MOUSE_LEFT, xStart + 8, row1Y, 0.0F, 0.0F, 12, 12, 12, 12);
-            gui.drawString(
-                    PWPTheme.Fonts.display(),
-                    I18n.get("gui.pwpwarfare.hud.build_rotate"),
-                    xStart + 26,
-                    row1Y + 2,
-                    -1,
-                    true);
-            gui.blit(ICON_ROTATE, xStart + uiWidth - 20, row1Y, 0.0F, 0.0F, 12, 12, 12, 12);
-            int row2Y = yStart + 30;
-            gui.blit(MOUSE_RIGHT, xStart + 8, row2Y, 0.0F, 0.0F, 12, 12, 12, 12);
-            gui.drawString(
-                    PWPTheme.Fonts.display(),
-                    I18n.get("gui.pwpwarfare.hud.build_confirm"),
-                    xStart + 26,
-                    row2Y + 2,
-                    -1,
-                    true);
-            gui.blit(ICON_CONFIRM, xStart + uiWidth - 20, row2Y, 0.0F, 0.0F, 12, 12, 12, 12);
-            // выход из режима стройки (раньше не подсказывался — и Esc не работал, «зависшая» голограмма)
-            gui.drawString(PWPTheme.Fonts.display(), cancel, xStart + 8, yStart + 44, -5592406, true);
-            RenderSystem.disableBlend();
-        }
+        if (!ClientPlacementHandler.isPlacing()) return;
+        var font = PWPTheme.Fonts.display();
+        int accent = PWPTheme.Colors.ACCENT;
+        Component title = Component.translatable("gui.pwpwarfare.hud.build_mode");
+        Component keys = com.pigeostudios.pwp.warfare.client.hud.LookPromptHud.keyed(
+                        com.pwp.coreclient.ui.KeyNames.of(mc.options.keyUse),
+                        Component.translatable("gui.pwpwarfare.hud.build_confirm"),
+                        accent)
+                .append(Component.translatable("gui.pwpwarfare.prompt.sep"))
+                .append(com.pigeostudios.pwp.warfare.client.hud.LookPromptHud.keyed(
+                        com.pwp.coreclient.ui.KeyNames.of(mc.options.keyAttack),
+                        Component.translatable("gui.pwpwarfare.hud.build_rotate"),
+                        accent));
+        Component cancel = Component.translatable(
+                "gui.pwpwarfare.hud.build_cancel", com.pwp.coreclient.ui.KeyNames.of(ModKeyBindings.TACTICAL_KEY));
+        var z = WHud.zones();
+        float s = z.scale();
+        int lh = font.lineHeight + 2;
+        int pad = com.pwp.coreclient.ui.hud.HudTheme.PLATE_STRIPE + com.pwp.coreclient.ui.hud.HudTheme.PAD_X;
+        int w = Math.max(font.width(title), Math.max(font.width(keys), font.width(cancel)))
+                + pad
+                + com.pwp.coreclient.ui.hud.HudTheme.PAD_X;
+        int h = 3 * lh + 2 * com.pwp.coreclient.ui.hud.HudTheme.PAD_Y;
+        int y = Math.round(height - (h + 60) * s);
+        WHud.contextReserve(y); // ярус занят — контекстная плашка встанет выше
+        com.pwp.coreclient.ui.hud.HudDraw.begin(gui, width / 2F - w * s / 2F, y, s);
+        com.pwp.coreclient.ui.hud.HudDraw.plate(gui, 0, 0, w, h, accent, 1F);
+        int ty = com.pwp.coreclient.ui.hud.HudTheme.PAD_Y + 1;
+        UIDraw.text(gui, font, title, pad, ty, accent, true);
+        UIDraw.text(gui, font, keys, pad, ty + lh, com.pwp.coreclient.ui.hud.HudTheme.VALUE, true);
+        UIDraw.text(gui, font, cancel, pad, ty + 2 * lh, com.pwp.coreclient.ui.hud.HudTheme.LABEL, true);
+        com.pwp.coreclient.ui.hud.HudDraw.end(gui);
     }
 
     // ------------------------------------------------------------ прогресс стройки (контекстный ярус)
