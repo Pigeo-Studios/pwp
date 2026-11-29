@@ -25,6 +25,7 @@ jobs:
           sparse-checkout: |
             mods/tacz-*1.20.1-*.jar
             mods/superbwarfare-*.jar
+            mods/kotlinforforge-*-all.jar
             mods/pointblank-forge-1.20.1-1.11.1.jar
             mods/uncomplicated-fpv-*.jar
             mods/geckolib-forge-1.20.1-4.8.4.jar

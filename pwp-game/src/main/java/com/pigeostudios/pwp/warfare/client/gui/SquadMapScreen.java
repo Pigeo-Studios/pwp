@@ -475,7 +475,8 @@ public class SquadMapScreen extends Screen {
         Component label = Component.translatable("gui.pwpwarfare.map.admin.teleport_btn", adminTp[0], adminTp[1]);
         Rect m = layout().map();
         int w = font.width(label) + 2 * Spacing.SM + 2, h = font.lineHeight + 2 * Spacing.XS;
-        adminTpRect = Rect.of(m.x() + Spacing.SM, m.bottom() - h - Spacing.SM - font.lineHeight - Spacing.XS, w, h);
+        // над масштабной линейкой (она в нижнем левом углу карты)
+        adminTpRect = Rect.of(m.x() + Spacing.SM, m.bottom() - h - 3 * font.lineHeight - Spacing.SM, w, h);
         boolean hover = adminTpRect.contains(mx, my);
         g.pose().pushPose();
         g.pose().translate(0, 0, 690);

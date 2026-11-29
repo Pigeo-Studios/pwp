@@ -208,11 +208,16 @@ public final class ScoreboardOverlay {
         int cR = cPing - font.width("00") - 8;
         int cD = cR - font.width("00") - 8;
         int cK = cD - font.width("00") - 8;
-        int cRole = x + w * 42 / 100;
+        // роль — левее колонок счёта (узкое табло при открытой карте: «Роль» налезала на «У/С/О»);
+        // совсем узко — без колонки роли, ник до счёта
+        Component roleHead = Component.translatable("gui.pwpwarfare.scoreboard.role");
+        int cRole = Math.min(x + w * 42 / 100, cK - font.width(roleHead) - 8);
+        boolean showRole = cRole - x >= font.width("  WWWWWWWW");
+        if (!showRole) cRole = cK - 4;
         if (detailed) {
             int mc = PWPTheme.Text.MUTED;
             text(g, font, Component.translatable("gui.pwpwarfare.scoreboard.player"), x + 2, y, mc);
-            text(g, font, Component.translatable("gui.pwpwarfare.scoreboard.role"), cRole, y, mc);
+            if (showRole) text(g, font, roleHead, cRole, y, mc);
             text(g, font, Component.translatable("gui.pwpwarfare.scoreboard.kills_short"), cK, y, mc);
             text(g, font, Component.translatable("gui.pwpwarfare.scoreboard.deaths_short"), cD, y, mc);
             text(g, font, Component.translatable("gui.pwpwarfare.scoreboard.revives_short"), cR, y, mc);
@@ -247,20 +252,21 @@ public final class ScoreboardOverlay {
                             : r.downed() ? PWPTheme.Text.DANGER : PWPTheme.Text.BODY;
                     String name = (r.leader() ? "★ " : "  ") + r.name();
                     text(g, font, UIDraw.ellipsize(font, Component.literal(name), cRole - x - 6), x + 2, y, c);
-                    text(
-                            g,
-                            font,
-                            UIDraw.ellipsize(
-                                    font,
-                                    Component.literal(
-                                            r.role().isEmpty()
-                                                    ? "—"
-                                                    : com.pigeostudios.pwp.warfare.client.gui.deploy.DeployData
-                                                            .getDisplayName(r.role())),
-                                    cK - cRole - 6),
-                            cRole,
-                            y,
-                            PWPTheme.Text.MUTED);
+                    if (showRole)
+                        text(
+                                g,
+                                font,
+                                UIDraw.ellipsize(
+                                        font,
+                                        Component.literal(
+                                                r.role().isEmpty()
+                                                        ? "—"
+                                                        : com.pigeostudios.pwp.warfare.client.gui.deploy.DeployData
+                                                                .getDisplayName(r.role())),
+                                        cK - cRole - 6),
+                                cRole,
+                                y,
+                                PWPTheme.Text.MUTED);
                     text(g, font, Component.literal(String.valueOf(r.k())), cK, y, c);
                     text(g, font, Component.literal(String.valueOf(r.d())), cD, y, c);
                     text(g, font, Component.literal(String.valueOf(r.r())), cR, y, c);

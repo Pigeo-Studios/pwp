@@ -125,6 +125,8 @@ dependencies {
     }
     compileOnly prodJar('tacz-*1.20.1-*.jar')
     compileOnly prodJar('superbwarfare-*.jar')
+    // kotlin.jvm.functions.Function2 — переходник API SBW для DragonRise (DamageModifierCompatMixin)
+    compileOnly prodJar('kotlinforforge-*-all.jar')
     compileOnly prodJar('pointblank-forge-1.20.1-*.jar')
     compileOnly prodJar('uncomplicated-fpv-*.jar')
 

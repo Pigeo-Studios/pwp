@@ -33,8 +33,9 @@ public final class PWPLoadingView {
     private final PWPTipsWidget tips = new PWPTipsWidget();
 
     /** Ширина кнопки под панелью по её подписи. */
+    /** Ширина кнопки под подпись и значок (без запаса под значок «Вернуться в меню» резалась троеточием). */
     public static int buttonWidth(Font font, Component label) {
-        return Math.max(Spacing.BUTTON_WIDTH, font.width(label) + 2 * Spacing.LG);
+        return Math.max(Spacing.BUTTON_WIDTH, font.width(label) + 2 * Spacing.LG + Spacing.ICON_SIZE + Spacing.SM);
     }
 
     public static int buttonHeight(Fit.Density d) {

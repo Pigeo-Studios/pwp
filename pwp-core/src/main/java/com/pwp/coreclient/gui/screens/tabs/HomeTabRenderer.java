@@ -146,7 +146,8 @@ public class HomeTabRenderer implements LobbyTabView {
             int rest = hub.y() - gap - side.y();
             profileR = Rect.of(side.x(), side.y(), side.w(), Math.min(rest / 2, 74));
             leadersR = Rect.of(side.x(), profileR.bottom() + gap, side.w(), hub.y() - gap - profileR.bottom() - gap);
-            int linkW = Math.max(font.width(profileBtn.label()), font.width(leadersBtn.label())) + Spacing.SM;
+            int linkW = Math.max(font.width(profileBtn.label()), font.width(leadersBtn.label()))
+                    + 2 * Spacing.LG; // запас под поля кнопки — «Профиль ›» резался
             int linkH = font.lineHeight + Spacing.XXS * 2;
             profileBtn.setBounds(
                     Rect.of(profileR.right() - linkW - Spacing.XXS, profileR.y() + Spacing.XXS, linkW, linkH));
