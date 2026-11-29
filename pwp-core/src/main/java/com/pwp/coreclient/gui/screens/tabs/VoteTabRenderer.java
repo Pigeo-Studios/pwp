@@ -15,6 +15,7 @@ import com.pwp.coreclient.ui.UILayer;
 import com.pwp.coreclient.ui.UIMath;
 import com.pwp.coreclient.ui.UIProgressBar;
 import com.pwp.coreclient.ui.UIScrollArea;
+import com.pwp.coreclient.ui.UIToast;
 import com.pwp.coreclient.ui.UITooltip;
 import com.pwp.coreclient.ui.layout.Align;
 import com.pwp.coreclient.ui.layout.Flow;
@@ -522,6 +523,9 @@ public class VoteTabRenderer implements LobbyTabView {
             UIDraw.text(g, font, left, titleRight - lw, titleR.y(), UIDraw.fade(PWPTheme.Text.CAPTION, fade), false);
             titleRight -= lw + Spacing.SM;
         }
+        // таймер с подписью «ОСТАЛОСЬ» — тосты справа сверху его не закрывают (плейтест 29.11)
+        UIToast.avoid(Rect.of(
+                titleRight, titleR.y() - Spacing.XXS, titleR.right() - titleRight, font.lineHeight + 2 * Spacing.XXS));
         UIDraw.sectionTitle(
                 g, font, titleR.withWidth(titleRight - titleR.x()), phaseTitle(), PWPTheme.Text.HEADING, fade);
 

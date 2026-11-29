@@ -130,6 +130,18 @@ public final class UIToast {
         ENTRIES.clear();
     }
 
+    /** Прямоугольники экрана, которые тосты обходят в этом кадре (таймер голосования и т.п.); сброс после отрисовки. */
+    private static final List<Rect> AVOID = new ArrayList<>();
+
+    /**
+     * Экран просит не закрывать область (например, таймер в правом верхнем углу): тосты этого кадра встанут ниже неё.
+     * Звать каждый кадр из отрисовки экрана.
+     */
+    public static void avoid(Rect r) {
+        if (AVOID.size() > 32) AVOID.clear(); // кадр без отрисовки тостов — не копить
+        if (r != null && r.w() > 0 && r.h() > 0) AVOID.add(r);
+    }
+
     /** Поверх экрана: справа сверху, каждый кадр. */
     public static void render(GuiGraphics g, int screenW) {
         long now = UIAnim.REAL_TIME.getAsLong();
@@ -150,9 +162,21 @@ public final class UIToast {
             int w = textW + textInset() + Spacing.SM;
             int h = Math.max(Spacing.ICON_SIZE, UIDraw.linesHeight(font, lines.size())) + 2 * Spacing.XS + 2;
             Rect r = Rect.of(screenW - Spacing.SM - Math.round(w * t), y, w, h);
+            // обойти занятые экраном области: сдвинуть тост (и всю стопку ниже) под них
+            for (boolean moved = true; moved; ) {
+                moved = false;
+                for (Rect a : AVOID) {
+                    if (r.intersects(a)) {
+                        y = a.bottom() + Spacing.XS;
+                        r = Rect.of(r.x(), y, w, h);
+                        moved = true;
+                    }
+                }
+            }
             plate(g, font, r, e.kind, lines, t);
             y += Math.round((h + Spacing.XS) * t);
         }
+        AVOID.clear();
     }
 
     /** В HUD (без экрана): ярус ленты HudZones, масштаб HUD. Гейт F1 — на вызывающем. */
