@@ -150,6 +150,13 @@ public class VehicleRadialScreen extends WarfareRadialScreen {
                 case "unlock" -> out.add(Entry.of(t("unlock"), WarfareIcon.LOCK, act("unlock", "")));
                 case "release" -> out.add(Entry.of(t("release"), WarfareIcon.MINUS, act("release", "")));
                 case "request_drive" -> out.add(Entry.of(t("request"), WarfareIcon.VEHICLE, act("request_drive", "")));
+                case "admin_return" -> out.add(Entry.of(t("admin.return"), WarfareIcon.TRASH, act("admin_return", ""))
+                        .detail(t("admin.return.detail"))
+                        .accent(WTheme.HUD_DANGER));
+                case "admin_respawn" -> out.add(
+                        Entry.of(t("admin.respawn"), WarfareIcon.VEHICLE, act("admin_respawn", ""))
+                                .detail(t("admin.respawn.detail"))
+                                .accent(WTheme.HUD_DANGER));
                 default -> {}
             }
         }

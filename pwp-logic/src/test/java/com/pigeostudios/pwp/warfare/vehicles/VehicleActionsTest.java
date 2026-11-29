@@ -112,4 +112,12 @@ class VehicleActionsTest {
                 5, VehicleActions.logistics(true, true, true, false).size());
         assertTrue(VehicleActions.logistics(true, true, false, false).isEmpty());
     }
+
+    @Test
+    void adminItemsOnlyForStaff() {
+        assertEquals(List.of(), VehicleActions.admin(false, true));
+        assertEquals(List.of(Action.ADMIN_RETURN, Action.ADMIN_RESPAWN), VehicleActions.admin(true, true));
+        assertEquals(List.of(Action.ADMIN_RETURN), VehicleActions.admin(true, false), "без площадки — только в пул");
+        assertFalse(VehicleActions.allowed(sl(3, 0, false, false), Action.ADMIN_RETURN), "лидеру — нет");
+    }
 }

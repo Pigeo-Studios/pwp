@@ -81,4 +81,15 @@ class PadTimerTest {
         assertNull(VehicleCategory.icon("", true));
         assertEquals("pwpwarfare.vehicle.category.heli_attack", VehicleCategory.langKey("HELI_ATTACK"));
     }
+
+    @Test
+    void adminRespawnSpawnsAtOnce() {
+        PadTimer t = new PadTimer();
+        t.step(0, true, false, false, 0, 600);
+        t.spawned();
+        t.forceNow(1000); // админ убрал машину — новая сразу, а не через 600 с
+        assertEquals(Action.SPAWN, t.step(1000, true, false, false, 0, 600));
+        t.forceNow(2000);
+        assertEquals(Action.BLOCKED, t.step(2000, true, false, true, 0, 600), "занято — ждём, как обычно");
+    }
 }

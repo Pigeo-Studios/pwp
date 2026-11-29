@@ -57,6 +57,12 @@ public final class PadTimer {
         targetTick = 0L;
     }
 
+    /** Админ «пересоздать сразу»: таймер выезда — уже сейчас (площадка занята — ждём, как обычно). */
+    public void forceNow(long now) {
+        targetTick = Math.max(1L, now);
+        hasSpawnedOnce = true;
+    }
+
     public void reset() {
         targetTick = 0L;
         hasSpawnedOnce = false;

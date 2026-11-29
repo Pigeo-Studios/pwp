@@ -91,6 +91,18 @@ public final class CommanderRules {
         return "pwpwarfare.cmd.error.no_hab";
     }
 
+    /**
+     * Куда можно применить способность (мейны защищены, как в Squad): артналёт и авиаудар — ни в какой мейн, сброс —
+     * не во вражеский; разведка — куда угодно. Возвращает ключ lang отказа или null.
+     */
+    public static String targetDenyReason(Ability a, boolean targetInOwnMain, boolean targetInEnemyMain) {
+        return switch (a) {
+            case ARTILLERY, CAS -> targetInOwnMain || targetInEnemyMain ? "pwpwarfare.cmd.error.main_target" : null;
+            case SUPPLY -> targetInEnemyMain ? "pwpwarfare.cmd.error.main_target" : null;
+            case UAV -> null;
+        };
+    }
+
     /** Ближе этого (блоки) к центру удара направление не задано — берётся от командира к цели. */
     public static final double CAS_AIM_MIN = 3.0;
 

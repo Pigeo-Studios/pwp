@@ -132,6 +132,15 @@ public final class CommanderAbilities {
         return cmd != -1 && mySquad == cmd && sl;
     }
 
+    /** Команда, чей мейн накрывает колонку (x,z); null — вне мейнов. Высота — середина зоны (колонка целиком). */
+    private static String mainTeamAt(WarfareWorldData data, double x, double z) {
+        for (WarfareWorldData.MainProtectionZone zone : data.structures.mainZones) {
+            double y = (zone.area.minY + zone.area.maxY) / 2.0;
+            if (zone.isInside(new net.minecraft.world.phys.Vec3(x, y, z))) return zone.team;
+        }
+        return null;
+    }
+
     /** Квадрат расстояния до ближайшего достроенного ХАБа своей команды в том же измерении (∞ — нет). */
     private static double nearestHabDistSq(ServerPlayer p, WarfareWorldData data, String team) {
         String dim = p.level().dimension().location().toString();
@@ -163,6 +172,17 @@ public final class CommanderAbilities {
         }
         BlockPos column = new BlockPos(x, 0, z);
         if (!level.isLoaded(column)) return "pwpwarfare.cmd.error.far";
+        // мейны защищены, как в Squad: у авиаудара проверяется вся линия разрывов
+        double casYaw = CommanderRules.casHeading(heading, p.getX(), p.getZ(), x + 0.5, z + 0.5);
+        double[][] targets = a == CommanderRules.Ability.CAS
+                ? CommanderRules.casLine(x + 0.5, z + 0.5, casYaw, a.radius, CAS_SHELLS)
+                : new double[][] {{x + 0.5, z + 0.5}};
+        for (double[] t : targets) {
+            String mainTeam = mainTeamAt(data, t[0], t[1]);
+            String deny = CommanderRules.targetDenyReason(
+                    a, team.equalsIgnoreCase(mainTeam), mainTeam != null && !team.equalsIgnoreCase(mainTeam));
+            if (deny != null) return deny;
+        }
         COOLDOWNS.tryUse(team, a, now);
         // квадрат карты считает клиент (знает начало сетки) — в сообщении координаты
         String kp = x + ", " + z;
@@ -182,10 +202,9 @@ public final class CommanderAbilities {
                 com.pigeostudios.pwp.warfare.network.PacketHandler.sendToAllClients(level, data);
             }
             case CAS -> {
-                double yaw = CommanderRules.casHeading(heading, p.getX(), p.getZ(), x + 0.5, z + 0.5);
-                double[][] pts = CommanderRules.casLine(x + 0.5, z + 0.5, yaw, a.radius, CAS_SHELLS);
-                for (int i = 0; i < pts.length; i++) {
-                    BLASTS.add(new Blast(level, pts[i][0], pts[i][1], now + a.durationTicks + (long) i * CAS_INTERVAL));
+                for (int i = 0; i < targets.length; i++) {
+                    BLASTS.add(new Blast(
+                            level, targets[i][0], targets[i][1], now + a.durationTicks + (long) i * CAS_INTERVAL));
                 }
             }
         }

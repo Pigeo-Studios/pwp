@@ -34,7 +34,11 @@ public final class VehicleActions {
         LOAD_BUILD,
         LOAD_AMMO,
         UNLOAD_ALL,
-        LOAD_SPLIT;
+        LOAD_SPLIT,
+        /** Админ: убрать машину в пул (площадка ставит новую по таймеру респавна), без тикетов. */
+        ADMIN_RETURN,
+        /** Админ: убрать машину и сразу выставить новую на её площадке. */
+        ADMIN_RESPAWN;
 
         public String id() {
             return name().toLowerCase(Locale.ROOT);
@@ -132,6 +136,18 @@ public final class VehicleActions {
             out.add(Action.LOAD_BUILD);
             out.add(Action.LOAD_AMMO);
         }
+        return out;
+    }
+
+    /**
+     * Админ-пункты (уровень ADMIN+ проверяет сервер): убрать в пул — любую машину PWP; пересоздать сразу — только
+     * машину с площадкой (иначе её некому выставить заново).
+     */
+    public static List<Action> admin(boolean staff, boolean hasPad) {
+        List<Action> out = new ArrayList<>();
+        if (!staff) return out;
+        out.add(Action.ADMIN_RETURN);
+        if (hasPad) out.add(Action.ADMIN_RESPAWN);
         return out;
     }
 

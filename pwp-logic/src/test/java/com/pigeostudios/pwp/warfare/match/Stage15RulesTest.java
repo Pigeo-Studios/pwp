@@ -54,6 +54,19 @@ class Stage15RulesTest {
     }
 
     @Test
+    void strikesNeverHitMains() {
+        var k = "pwpwarfare.cmd.error.main_target";
+        assertEquals(k, CommanderRules.targetDenyReason(CommanderRules.Ability.CAS, false, true));
+        assertEquals(k, CommanderRules.targetDenyReason(CommanderRules.Ability.ARTILLERY, true, false));
+        assertNull(CommanderRules.targetDenyReason(CommanderRules.Ability.ARTILLERY, false, false));
+        assertNull(
+                CommanderRules.targetDenyReason(CommanderRules.Ability.SUPPLY, true, false),
+                "сброс в свой мейн — можно");
+        assertEquals(k, CommanderRules.targetDenyReason(CommanderRules.Ability.SUPPLY, false, true));
+        assertNull(CommanderRules.targetDenyReason(CommanderRules.Ability.UAV, false, true));
+    }
+
+    @Test
     void casHeadingChosenOnMapOrFromCommander() {
         assertEquals(0, CommanderRules.bearing(0, 0, 0, -10), 1e-9, "на север");
         assertEquals(90, CommanderRules.bearing(0, 0, 10, 0), 1e-9, "на восток");

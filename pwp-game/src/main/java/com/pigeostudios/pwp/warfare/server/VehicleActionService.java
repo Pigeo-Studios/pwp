@@ -73,6 +73,8 @@ public final class VehicleActionService {
             }
             for (Action a : VehicleActions.supply(s.ownTeam(), hasPool(v))) actions.add(a.id());
             for (Action a : VehicleActions.available(s)) actions.add(a.id());
+            boolean staff = com.pwp.api.security.PwpPermissions.has(p, com.pwp.api.security.AccessLevel.ADMIN);
+            for (Action a : VehicleActions.admin(staff, padOf(p, v) != null)) actions.add(a.id());
             o.addProperty("mats", WarfareData.of(v).getInt(WarfareKeys.VEHICLE_MATS));
             o.addProperty("pool", hasPool(v));
             o.addProperty(
@@ -192,6 +194,10 @@ public final class VehicleActionService {
             PlayerFeedback.deny(p, "pwpwarfare.vehicle_menu.error.far");
             return;
         }
+        if (a == Action.ADMIN_RETURN || a == Action.ADMIN_RESPAWN) {
+            adminRemove(p, v, a == Action.ADMIN_RESPAWN);
+            return;
+        }
         VehicleActions.State s = state(p, v);
         if (a == Action.UNLOAD_BUILD
                 || a == Action.UNLOAD_AMMO
@@ -249,7 +255,16 @@ public final class VehicleActionService {
                 PlayerFeedback.info(p, "pwpwarfare.vehicle_menu.unlocked");
             }
             case REQUEST_DRIVE -> PacketVehicleDriveRequest.handleRequest(p, entityId);
-            case REARM, ROLES, UNLOAD_BUILD, UNLOAD_AMMO, LOAD_BUILD, LOAD_AMMO, UNLOAD_ALL, LOAD_SPLIT -> {}
+            case REARM,
+                    ROLES,
+                    UNLOAD_BUILD,
+                    UNLOAD_AMMO,
+                    LOAD_BUILD,
+                    LOAD_AMMO,
+                    UNLOAD_ALL,
+                    LOAD_SPLIT,
+                    ADMIN_RETURN,
+                    ADMIN_RESPAWN -> {}
             case APPROVE, DENY -> {
                 UUID who = parseUuid(target);
                 boolean known = who != null
@@ -262,6 +277,45 @@ public final class VehicleActionService {
                 PacketVehicleDriveAnswer.handleAnswer(p, a == Action.APPROVE, entityId, who);
             }
         }
+    }
+
+    /** Площадка, с которой выехала машина; null — машина вне площадок (поставлена вручную). */
+    static com.pigeostudios.pwp.warfare.world.VehiclePad padOf(ServerPlayer p, Entity v) {
+        WarfareWorldData data = WarfareWorldData.get(p.serverLevel());
+        for (var rec : data.vehicles.markedVehicles) {
+            if (v.getUUID().equals(rec.uuid) && rec.spawnerPos != null) return data.vehicles.padAt(rec.spawnerPos);
+        }
+        return null;
+    }
+
+    /**
+     * Админ: убрать машину (экипаж высаживается, тикеты не снимаются) — в пул по таймеру респавна площадки или
+     * {@code respawnNow} — новая на той же площадке сразу. Через {@code AdminAction} — с записью в аудит.
+     */
+    static void adminRemove(ServerPlayer p, Entity v, boolean respawnNow) {
+        String action = respawnNow ? "vehicle.respawn" : "vehicle.return";
+        var level = p.serverLevel();
+        String details = v.getType().toShortString() + " " + v.getStringUUID() + " @"
+                + v.blockPosition().toShortString();
+        com.pwp.coreclient.network.data.AdminAction.runLocal(
+                p, action, com.pwp.api.security.AccessLevel.ADMIN, details, () -> {
+                    WarfareWorldData data = WarfareWorldData.get(level);
+                    var pad = padOf(p, v);
+                    if (respawnNow && pad == null) return "pwpwarfare.vehicle_menu.admin.no_pad";
+                    v.ejectPassengers();
+                    data.vehicles.markedVehicles.removeIf(r -> r.uuid.equals(v.getUUID()));
+                    data.removeApprovedDrivers(v.getUUID());
+                    v.discard();
+                    if (respawnNow) pad.timer.forceNow(GameClock.worldTicks(level));
+                    data.setDirty();
+                    com.pigeostudios.pwp.warfare.network.PacketHandler.sendToAllClients(level, data);
+                    PlayerFeedback.info(
+                            p,
+                            respawnNow
+                                    ? "pwpwarfare.vehicle_menu.admin.respawned"
+                                    : "pwpwarfare.vehicle_menu.admin.returned");
+                    return null;
+                });
     }
 
     private static UUID parseUuid(String s) {

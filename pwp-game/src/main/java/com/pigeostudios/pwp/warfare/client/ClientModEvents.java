@@ -45,6 +45,8 @@ public class ClientModEvents {
     public static void onClientSetup(FMLClientSetupEvent event) {
         // настройки карты/HUD в реестре интерфейса core-client (значения из файла применятся сами)
         WarfareUiSettings.init();
+        // окно согласия FCP — выключателем самого FCP (разрешение автора, 29.11)
+        FcpNoticeOff.init();
         // этап 4: подсказки «что дальше» матча (реестр core-client, выключатель — в настройках интерфейса)
         WarfareHints.register();
         // «Меню PWP» (этап 11): деплой, карта, редакторы контента
