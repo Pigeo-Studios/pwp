@@ -54,7 +54,7 @@ public final class CommanderAbilities {
     record Reveal(String team, double x, double z, int radius, long until) {}
 
     /** Ракета авиаудара: точка цели, курс захода, когда пускать (долетает за {@link StrikeArc#CAS_TICKS}). */
-    private record Blast(ServerLevel level, double x, double z, double azimuth, long at) {}
+    private record Blast(ServerLevel level, double x, double z, double azimuth, long at, boolean first) {}
 
     private static final List<Reveal> REVEALS = new ArrayList<>();
     private static final List<Blast> BLASTS = new ArrayList<>();
@@ -188,7 +188,16 @@ public final class CommanderAbilities {
         // квадрат карты считает клиент (знает начало сетки) — в сообщении координаты
         String kp = x + ", " + z;
         switch (a) {
-            case UAV -> REVEALS.add(new Reveal(team, x + 0.5, z + 0.5, a.radius, now + a.durationTicks));
+            case UAV -> {
+                Reveal r = new Reveal(team, x + 0.5, z + 0.5, a.radius, now + a.durationTicks);
+                REVEALS.add(r);
+                // дрон кружит над районом и гудит — враг слышит и может сбить (тогда разведка снимается)
+                AbilityEffects.uav(level, x + 0.5, z + 0.5, now, now + a.durationTicks, () -> {
+                    synchronized (CommanderAbilities.class) {
+                        REVEALS.remove(r);
+                    }
+                });
+            }
             case SUPPLY -> {
                 int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
                 // ящик боеприпасов: пополнить кит и сменить роль в любой точке (рядом с ФОБом — разгрузится в него)
@@ -196,6 +205,7 @@ public final class CommanderAbilities {
                         new SupplyCrateEntity(level, x + 0.5, y + 12, z + 0.5, team, p.getUUID()).ammoKind(true);
                 crate.setMaterials(SUPPLY_DROP_AMMO);
                 level.addFreshEntity(crate);
+                AbilityEffects.heli(level, x + 0.5, y, z + 0.5);
             }
             case ARTILLERY -> {
                 data.match.activeStrikes.add(new WarfareWorldData.ActiveStrike(new BlockPos(x, 64, z), team));
@@ -212,7 +222,8 @@ public final class CommanderAbilities {
                             now
                                     + Math.max(
                                             0, a.durationTicks - com.pigeostudios.pwp.warfare.match.StrikeArc.CAS_TICKS)
-                                    + (long) i * CAS_INTERVAL));
+                                    + (long) i * CAS_INTERVAL,
+                            i == 0));
                 }
             }
         }
@@ -242,6 +253,7 @@ public final class CommanderAbilities {
                     int y = b.level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, bx, bz);
                     // ракета SBW пикированием по курсу захода (прилёт видно и слышно, урон всем в радиусе)
                     StrikeShells.rocket(b.level, b.x, y, b.z, b.azimuth);
+                    if (b.first) AbilityEffects.jet(b.level, b.x, y, b.z); // рёв штурмовика на заходе
                 } catch (RuntimeException ex) {
                     LogOnce.warn(LOG, "cas-blast", "Разрыв авиаудара не удался", ex);
                 }

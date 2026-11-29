@@ -124,6 +124,13 @@ public final class StrikeShells {
             // разорвался или пора отпустить — дальше SBW сам
             if (!g.e().isAlive() || t >= g.arc().ticks() - RELEASE_BEFORE) continue;
             place(g.e(), g.arc(), t);
+            // свист мины за 1,5 с до разрыва — слышно в районе цели
+            if (g.arc().gravity() > 0 && t == g.arc().ticks() - 30 && g.e().level() instanceof ServerLevel sl)
+                AbilityEffects.shell(
+                        sl,
+                        g.arc().x(g.arc().ticks()),
+                        g.arc().y(g.arc().ticks()),
+                        g.arc().z(g.arc().ticks()));
             next.add(new Guided(g.e(), g.arc(), t));
         }
         GUIDED.clear();
