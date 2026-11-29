@@ -74,6 +74,10 @@ public final class KeyHelpOverlay {
         if (!e.getOverlay().id().equals(VanillaGuiOverlay.CHAT_PANEL.id())) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.screen != null || !ModKeyBindings.HELP_KEY.isDown()) return;
+        // H — ещё и запуск мотора FCP (удержание): за рулём такой машины шпаргалку не открывать
+        if (mc.player.getVehicle() != null
+                && mc.player.getVehicle().getFirstPassenger() == mc.player
+                && com.pigeostudios.pwp.warfare.vehicles.FcpEngine.applies(mc.player.getVehicle())) return;
         if (!WHud.hudVisible()) return;
         render(
                 e.getGuiGraphics(),

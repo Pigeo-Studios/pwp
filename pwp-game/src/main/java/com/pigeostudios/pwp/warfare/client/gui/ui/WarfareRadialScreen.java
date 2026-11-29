@@ -171,11 +171,16 @@ public abstract class WarfareRadialScreen extends Screen {
         float base = Math.max(
                 WTheme.RADIAL_OUTER_MIN,
                 Math.min(WTheme.RADIAL_OUTER_MAX, Math.min(width, height) * WTheme.RADIAL_OUTER_FRACTION));
-        float limit = Math.min(width, height) / 2F - Spacing.SM - WTheme.RADIAL_GROW;
+        // рост под текст — не больше чем в 1.35 раза от обычного предела, и в пределах экрана
+        float limit = Math.min(
+                Math.min(width, height) / 2F - Spacing.SM - WTheme.RADIAL_GROW, WTheme.RADIAL_OUTER_MAX * 1.35F);
         return Math.min(Math.max(base, fitOuter), limit);
     }
 
-    /** Радиус, при котором самая длинная подпись встаёт в 2 строки (деталь — в 1) внутри своего сектора. */
+    /**
+     * Радиус, при котором самая длинная подпись встаёт в 2 строки внутри своего сектора. Вторая строка (стоимость,
+     * причина отказа) радиус не раздувает — она сокращается, полностью видна в центре при наведении.
+     */
     private float fitFor(List<Entry> list) {
         int n = list.size();
         if (n == 0) return 0F;
@@ -183,7 +188,6 @@ public abstract class WarfareRadialScreen extends Screen {
         for (Entry e : list) {
             String l = e.label().getString();
             need = Math.max(need, RadialLayout.need(font.width(l), longestWord(l), LABEL_LINES));
-            if (e.detail() != null) need = Math.max(need, font.width(e.detail()));
         }
         return RadialLayout.outerFor(need, 360.0 / n, WTheme.RADIAL_INNER_RATIO, 0F, Float.MAX_VALUE);
     }
@@ -321,9 +325,9 @@ public abstract class WarfareRadialScreen extends Screen {
         if (hov >= 0 && hov < list.size()) {
             Entry e = list.get(hov);
             main = e.label();
-            if (!e.enabled() && e.detail() != null) {
-                sub = e.detail();
-                mainColor = Styles.Radial.TEXT_DISABLED;
+            if (e.detail() != null) {
+                sub = e.detail(); // в секторе она сокращена — здесь целиком
+                if (!e.enabled()) mainColor = Styles.Radial.TEXT_DISABLED;
             }
         } else {
             main = centerText();
@@ -331,24 +335,24 @@ public abstract class WarfareRadialScreen extends Screen {
         // вписанный в круг центра прямоугольник: ширина ≈ √2·r
         int maxW = (int) (cr * 1.41F) - Spacing.XXS;
         List<String> mainLines = TextFit.wrap(main.getString(), maxW, LABEL_LINES, font::width);
-        int total = mainLines.size() + (sub != null ? 1 : 0);
+        List<String> subLines = sub == null ? List.of() : TextFit.wrap(sub.getString(), maxW, LABEL_LINES, font::width);
+        int total = mainLines.size() + subLines.size();
         int y = cy() - total * (font.lineHeight + 1) / 2;
         for (String line : mainLines) {
             UIDraw.text(
                     g, font, Component.literal(line), cx() - font.width(line) / 2, y, UIDraw.fade(mainColor, a), true);
             y += font.lineHeight + 1;
         }
-        y -= font.lineHeight + 1;
-        if (sub != null) {
-            Component s = UIDraw.ellipsize(font, sub, maxW);
+        for (String line : subLines) {
             UIDraw.text(
                     g,
                     font,
-                    s,
-                    cx() - font.width(s) / 2,
-                    y + font.lineHeight + 1,
+                    Component.literal(line),
+                    cx() - font.width(line) / 2,
+                    y,
                     UIDraw.fade(PWPTheme.Colors.TEXT_ACCENT, a),
                     true);
+            y += font.lineHeight + 1;
         }
     }
 

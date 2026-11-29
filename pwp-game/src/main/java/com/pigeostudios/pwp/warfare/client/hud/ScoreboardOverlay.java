@@ -45,7 +45,12 @@ public final class ScoreboardOverlay {
 
     public static void init() {
         MinecraftForge.EVENT_BUS.addListener(ScoreboardOverlay::onTick);
-        MinecraftForge.EVENT_BUS.addListener(ScoreboardOverlay::onOverlay);
+        // раньше limit/ClientEvents, который гасит ванильный список игроков в выживании: иначе табло не рисовалось
+        MinecraftForge.EVENT_BUS.addListener(
+                net.minecraftforge.eventbus.api.EventPriority.HIGH,
+                false,
+                RenderGuiOverlayEvent.Pre.class,
+                ScoreboardOverlay::onOverlay);
         ClientDataResponses.listen((type, json) -> {
             if (!ScoreboardData.TYPE.equals(type)) return;
             try {

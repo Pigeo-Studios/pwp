@@ -1464,7 +1464,7 @@
     "gui.pwpwarfare.prompt.blueprint_lmb": "Каркас — стройте ПКМ",
     "gui.pwpwarfare.prompt.key.hold": "держать %s",
     "gui.pwpwarfare.prompt.enter": "Сесть",
-    "gui.pwpwarfare.prompt.vehicle_actions": "меню техники: места, закрепление, мотор",
+    "gui.pwpwarfare.prompt.vehicle_actions": "меню техники",
     "gui.pwpwarfare.prompt.dismantle": "Разобрать",
     "gui.pwpwarfare.prompt.fob_supply": "Снабжение ФОБа",
     "gui.pwpwarfare.prompt.free_hand": "Уберите предмет из руки — снабжение ФОБа",

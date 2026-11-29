@@ -195,8 +195,12 @@ public class SquadMapScreen extends Screen {
             UITooltip.render(g, vehicleTip(map.hoveredVehicle), mx, my, width, height, 1F);
         else if (!ctx.visible && !contextMenu.isVisible() && map.hoveredPad != null && map.isMouseOver(mx, my))
             UITooltip.render(g, padTip(map.hoveredPad), mx, my, width, height, 1F);
+        // меню — поверх подписей карты (ники игроков — z 600)
+        g.pose().pushPose();
+        g.pose().translate(0, 0, 700);
         if (ctx.visible) ctx.render(g, mx, my);
         if (contextMenu.isVisible()) contextMenu.render(g, mx, my);
+        g.pose().popPose();
         if (pathActive || map.casAim != null) {
             Rect hint =
                     l.map().bottomStrip(font.lineHeight + Spacing.SM).inset(Spacing.XXL, 0, Spacing.XXL, Spacing.XS);

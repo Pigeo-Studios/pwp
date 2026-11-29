@@ -1464,7 +1464,7 @@
     "gui.pwpwarfare.prompt.blueprint_lmb": "Frame — build with RMB",
     "gui.pwpwarfare.prompt.key.hold": "hold %s",
     "gui.pwpwarfare.prompt.enter": "Get in",
-    "gui.pwpwarfare.prompt.vehicle_actions": "vehicle menu: seats, claim, engine",
+    "gui.pwpwarfare.prompt.vehicle_actions": "vehicle menu",
     "gui.pwpwarfare.prompt.dismantle": "Dismantle",
     "gui.pwpwarfare.prompt.fob_supply": "FOB supply",
     "gui.pwpwarfare.prompt.free_hand": "Empty your hand to open FOB supply",
