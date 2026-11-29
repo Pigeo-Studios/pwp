@@ -21,7 +21,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.TickEvent;
@@ -46,7 +45,6 @@ import org.slf4j.LoggerFactory;
 public final class CommanderAbilities {
     private static final Logger LOG = LoggerFactory.getLogger(CommanderAbilities.class);
     private static final CommanderRules.Cooldowns COOLDOWNS = new CommanderRules.Cooldowns();
-    private static final float CAS_POWER = 5.5F;
     /** Боеприпасов в ящике сброса командира. */
     private static final int SUPPLY_DROP_AMMO = 300;
 
@@ -55,7 +53,8 @@ public final class CommanderAbilities {
 
     record Reveal(String team, double x, double z, int radius, long until) {}
 
-    private record Blast(ServerLevel level, double x, double z, long at) {}
+    /** Ракета авиаудара: точка цели, курс захода, когда пускать (долетает за {@link StrikeArc#CAS_TICKS}). */
+    private record Blast(ServerLevel level, double x, double z, double azimuth, long at) {}
 
     private static final List<Reveal> REVEALS = new ArrayList<>();
     private static final List<Blast> BLASTS = new ArrayList<>();
@@ -206,7 +205,14 @@ public final class CommanderAbilities {
             case CAS -> {
                 for (int i = 0; i < targets.length; i++) {
                     BLASTS.add(new Blast(
-                            level, targets[i][0], targets[i][1], now + a.durationTicks + (long) i * CAS_INTERVAL));
+                            level,
+                            targets[i][0],
+                            targets[i][1],
+                            casYaw,
+                            now
+                                    + Math.max(
+                                            0, a.durationTicks - com.pigeostudios.pwp.warfare.match.StrikeArc.CAS_TICKS)
+                                    + (long) i * CAS_INTERVAL));
                 }
             }
         }
@@ -233,8 +239,9 @@ public final class CommanderAbilities {
                 int bz = (int) Math.floor(b.z);
                 if (!b.level.isLoaded(new BlockPos(bx, 0, bz))) continue;
                 try {
-                    int y = b.level.getHeight(Heightmap.Types.MOTION_BLOCKING, bx, bz);
-                    b.level.explode(null, b.x, y + 0.5, b.z, CAS_POWER, Level.ExplosionInteraction.NONE);
+                    int y = b.level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, bx, bz);
+                    // ракета SBW пикированием по курсу захода (прилёт видно и слышно, урон всем в радиусе)
+                    StrikeShells.rocket(b.level, b.x, y, b.z, b.azimuth);
                 } catch (RuntimeException ex) {
                     LogOnce.warn(LOG, "cas-blast", "Разрыв авиаудара не удался", ex);
                 }

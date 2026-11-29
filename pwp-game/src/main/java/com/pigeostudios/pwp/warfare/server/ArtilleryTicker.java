@@ -9,7 +9,6 @@ import java.util.Iterator;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -29,7 +28,6 @@ import org.slf4j.LoggerFactory;
 @EventBusSubscriber(modid = "pwpwarfare")
 public final class ArtilleryTicker {
     private static final Logger LOG = LoggerFactory.getLogger(ArtilleryTicker.class);
-    private static final float SHELL_POWER = 4.0F;
 
     private ArtilleryTicker() {}
 
@@ -53,7 +51,7 @@ public final class ArtilleryTicker {
             if (s.pos == null || s.ticksLeft > CombatRules.STRIKE_TOTAL_TICKS) {
                 s.ticksLeft = Math.min(Math.max(s.ticksLeft, 0), CombatRules.STRIKE_TOTAL_TICKS);
             }
-            if (s.pos != null && CombatRules.shellFires(s.ticksLeft)) fireShell(level, s.pos, radius);
+            if (s.pos != null && CombatRules.shellFires(s.ticksLeft)) fireShell(level, data, s, radius);
             s.ticksLeft--;
             if (s.ticksLeft <= 0 || s.pos == null) {
                 it.remove();
@@ -66,15 +64,22 @@ public final class ArtilleryTicker {
         }
     }
 
-    private static void fireShell(ServerLevel level, BlockPos center, int radius) {
+    private static void fireShell(
+            ServerLevel level, WarfareWorldData data, WarfareWorldData.ActiveStrike s, int radius) {
+        BlockPos center = s.pos;
         double[] d = CombatRules.shellOffset(level.random.nextDouble(), level.random.nextDouble(), radius);
         int x = center.getX() + (int) Math.round(d[0]);
         int z = center.getZ() + (int) Math.round(d[1]);
         BlockPos column = new BlockPos(x, center.getY(), z);
         if (!level.isLoaded(column)) return; // чанк не загружен — снаряд «ушёл в молоко», чанки не грузим
         try {
-            int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
-            level.explode(null, x + 0.5, y + 0.5, z + 0.5, SHELL_POWER, Level.ExplosionInteraction.NONE);
+            int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+            // настоящий снаряд SBW дугой со стороны своего мейна (прилёт видно и слышно, урон всем)
+            var mains = "RED".equalsIgnoreCase(s.team) ? data.match.redSpawns : data.match.blueSpawns;
+            BlockPos main = mains == null
+                    ? null
+                    : mains.get(level.dimension().location().toString());
+            StrikeShells.artillery(level, x + 0.5, y, z + 0.5, main);
         } catch (RuntimeException e) {
             LogOnce.warn(LOG, "art-shell", "Разрыв снаряда артиллерии не удался", e);
         }
