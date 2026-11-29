@@ -153,6 +153,11 @@ public final class PlayerLifecycleEvents {
             Entity entity = event.getEntity();
             if (entity instanceof ServerPlayer victim) {
                 Entity sourceEntity = event.getSource().getEntity();
+                // снаряд с владельцем-игроком (удар командира, мина) — убийство владельца
+                if (sourceEntity instanceof net.minecraft.world.entity.projectile.Projectile proj
+                        && proj.getOwner() instanceof ServerPlayer owner) sourceEntity = owner;
+                boolean byStrike = com.pigeostudios.pwp.warfare.server.StrikeShells.isStrike(
+                        event.getSource().getDirectEntity());
                 String weapon = event.getSource().getMsgId();
 
                 // Прямое убийство игроком
@@ -161,7 +166,7 @@ public final class PlayerLifecycleEvents {
                             && victim.getTeam() != null
                             && killer.getTeam().isAlliedTo(victim.getTeam());
 
-                    if (!WarfareData.of(victim).getBoolean(WarfareKeys.IS_DOWNED) && isTeamkill) {
+                    if (!WarfareData.of(victim).getBoolean(WarfareKeys.IS_DOWNED) && isTeamkill && !byStrike) {
                         DownedHandler.handleTeamkill(killer);
                     }
 

@@ -508,6 +508,8 @@ public class WarfareWorldData extends SavedData {
         public String team;
         public int stage = 0;
         public int ticksLeft;
+        /** Кто вызвал удар (командир): снаряды — его, убийства засчитываются ему; null — неизвестно. */
+        public java.util.UUID owner;
 
         public ActiveStrike(BlockPos p, String t) {
             this.pos = p;

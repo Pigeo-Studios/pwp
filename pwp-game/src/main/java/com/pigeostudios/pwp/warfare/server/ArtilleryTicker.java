@@ -79,7 +79,7 @@ public final class ArtilleryTicker {
             BlockPos main = mains == null
                     ? null
                     : mains.get(level.dimension().location().toString());
-            StrikeShells.artillery(level, x + 0.5, y, z + 0.5, main);
+            StrikeShells.artillery(level, x + 0.5, y, z + 0.5, main, s.owner);
         } catch (RuntimeException e) {
             LogOnce.warn(LOG, "art-shell", "Разрыв снаряда артиллерии не удался", e);
         }

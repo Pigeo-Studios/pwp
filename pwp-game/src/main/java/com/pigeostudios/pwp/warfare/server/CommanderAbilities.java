@@ -54,7 +54,8 @@ public final class CommanderAbilities {
     record Reveal(String team, double x, double z, int radius, long until) {}
 
     /** Ракета авиаудара: точка цели, курс захода, когда пускать (долетает за {@link StrikeArc#CAS_TICKS}). */
-    private record Blast(ServerLevel level, double x, double z, double azimuth, long at, boolean first) {}
+    private record Blast(
+            ServerLevel level, double x, double z, double azimuth, long at, boolean first, java.util.UUID owner) {}
 
     private static final List<Reveal> REVEALS = new ArrayList<>();
     private static final List<Blast> BLASTS = new ArrayList<>();
@@ -245,7 +246,9 @@ public final class CommanderAbilities {
                 AbilityEffects.heli(level, x + 0.5, y, z + 0.5);
             }
             case ARTILLERY -> {
-                data.match.activeStrikes.add(new WarfareWorldData.ActiveStrike(new BlockPos(x, 64, z), team));
+                WarfareWorldData.ActiveStrike strike = new WarfareWorldData.ActiveStrike(new BlockPos(x, 64, z), team);
+                strike.owner = p.getUUID(); // мины — от командира: убийства ему
+                data.match.activeStrikes.add(strike);
                 data.setDirty();
                 com.pigeostudios.pwp.warfare.network.PacketHandler.sendToAllClients(level, data);
             }
@@ -260,7 +263,8 @@ public final class CommanderAbilities {
                                     + Math.max(
                                             0, a.durationTicks - com.pigeostudios.pwp.warfare.match.StrikeArc.CAS_TICKS)
                                     + (long) i * CAS_INTERVAL,
-                            i == 0));
+                            i == 0,
+                            p.getUUID()));
                 }
             }
         }
@@ -288,7 +292,7 @@ public final class CommanderAbilities {
                 try {
                     int y = b.level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, bx, bz);
                     // ракета SBW пикированием по курсу захода (прилёт видно и слышно, урон всем в радиусе)
-                    StrikeShells.rocket(b.level, b.x, y, b.z, b.azimuth);
+                    StrikeShells.rocket(b.level, b.x, y, b.z, b.azimuth, b.owner);
                     if (b.first) AbilityEffects.jet(b.level, b.x, y, b.z); // рёв штурмовика на заходе
                 } catch (RuntimeException ex) {
                     LogOnce.warn(LOG, "cas-blast", "Разрыв авиаудара не удался", ex);

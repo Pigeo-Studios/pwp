@@ -73,7 +73,9 @@ public class DownedHandler {
                                 WarfareData.of(player).putString(WarfareKeys.KNOCKED_BY, attacker.getScoreboardName());
                                 if (attacker.getTeam() != null
                                         && player.getTeam() != null
-                                        && attacker.getTeam().isAlliedTo(player.getTeam())) {
+                                        && attacker.getTeam().isAlliedTo(player.getTeam())
+                                        && !com.pigeostudios.pwp.warfare.server.StrikeShells.isStrike(
+                                                event.getSource().getDirectEntity())) {
                                     handleTeamkill(attacker);
                                 }
                             }

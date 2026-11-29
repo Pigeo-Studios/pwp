@@ -134,6 +134,7 @@ public final class MatchState {
             sTag.putString("Team", s.team);
             sTag.putInt("Stage", s.stage);
             sTag.putInt("Ticks", s.ticksLeft);
+            if (s.owner != null) sTag.putUUID("Owner", s.owner);
             artList.add(sTag);
         }
 
@@ -230,6 +231,7 @@ public final class MatchState {
                         new WarfareWorldData.ActiveStrike(BlockPos.of(sTag.getLong("Pos")), sTag.getString("Team"));
                 s.stage = sTag.getInt("Stage");
                 s.ticksLeft = sTag.getInt("Ticks");
+                if (sTag.hasUUID("Owner")) s.owner = sTag.getUUID("Owner");
                 this.activeStrikes.add(s);
             }
         }

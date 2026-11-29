@@ -47,10 +47,25 @@ public final class StrikeShells {
 
     private static final List<Guided> GUIDED = new ArrayList<>();
 
+    /** Снаряды ударов командира (UUID → до какого серверного тика помнить): их тимкилл — не повод для лестницы. */
+    private static final java.util.Map<java.util.UUID, Long> STRIKE_IDS = new java.util.HashMap<>();
+
+    private static long now(ServerLevel level) {
+        return com.pwp.api.time.GameClock.serverTicks(level.getServer());
+    }
+
+    /**
+     * Урон нанёс снаряд удара командира ({@code direct} — прямой источник урона). Свои под ударом — тимкилл в статистике
+     * командира, но без лестницы тимкиллов (бан за удар по зоне, где оказались свои, — перебор).
+     */
+    public static boolean isStrike(Entity direct) {
+        return direct != null && STRIKE_IDS.containsKey(direct.getUUID());
+    }
+
     private StrikeShells() {}
 
     /** Снаряд артиллерии в точку поверхности (x, y, z) — дугой со стороны {@code from} (свой мейн; null — с севера). */
-    public static void artillery(ServerLevel level, double x, double y, double z, BlockPos from) {
+    public static void artillery(ServerLevel level, double x, double y, double z, BlockPos from, java.util.UUID owner) {
         // от мейна (точка возрождения команды), но над его постройками (Y ≥ 200): дуга через всю карту,
         // чанки по пути держит sbwchunkload
         StrikeArc arc = from != null
@@ -65,15 +80,15 @@ public final class StrikeShells {
                         StrikeArc.ART_START_UP,
                         StrikeArc.ART_GRAVITY,
                         StrikeArc.ART_TICKS);
-        launch(level, MORTAR_SHELL, arc, ART_DAMAGE, ART_RADIUS, x, y, z, 4.0F);
+        launch(level, MORTAR_SHELL, arc, ART_DAMAGE, ART_RADIUS, x, y, z, 4.0F, owner);
     }
 
     /** Ракета авиаудара в точку — пологим пикированием по курсу захода {@code azimuth} (0 — север). */
-    public static void rocket(ServerLevel level, double x, double y, double z, double azimuth) {
+    public static void rocket(ServerLevel level, double x, double y, double z, double azimuth, java.util.UUID owner) {
         double[] d = StrikeArc.dirOfAzimuth(azimuth);
         StrikeArc arc = StrikeArc.plan(
                 x, y, z, d[0], d[1], StrikeArc.CAS_SPEED_H, StrikeArc.casStartUp(y), 0, StrikeArc.CAS_TICKS);
-        launch(level, ROCKET, arc, CAS_DAMAGE, CAS_RADIUS, x, y, z, 6.5F);
+        launch(level, ROCKET, arc, CAS_DAMAGE, CAS_RADIUS, x, y, z, 6.5F, owner);
     }
 
     private static void launch(
@@ -85,7 +100,8 @@ public final class StrikeShells {
             double x,
             double y,
             double z,
-            float fallbackPower) {
+            float fallbackPower,
+            java.util.UUID owner) {
         EntityType<?> type = ForgeRegistries.ENTITY_TYPES.getValue(id);
         Entity e = type == null || !ForgeRegistries.ENTITY_TYPES.containsKey(id) ? null : type.create(level);
         if (e == null) {
@@ -103,6 +119,8 @@ public final class StrikeShells {
             tag.putFloat("Radius", radius);
             // время жизни снаряда SBW (Life, по умолчанию 400 тиков) — с запасом на весь полёт
             tag.putInt("Life", arc.ticks() + 200);
+            // владелец снаряда — командир: SBW берёт виновника взрыва из getOwner(), убийства засчитываются ему
+            if (owner != null) tag.putUUID("Owner", owner);
             e.load(tag);
         } catch (RuntimeException ex) {
             LogOnce.warn(LOG, "strike-nbt", "Снаряд удара: не удалось задать урон SBW", ex);
@@ -111,6 +129,7 @@ public final class StrikeShells {
         // защита мейна стирает чужие сущности в зоне — снаряд удара стартует над мейном и не должен пропасть
         WarfareData.of(e).putBoolean(WarfareKeys.MAIN_ZONE_EXEMPT, true);
         level.addFreshEntity(e);
+        STRIKE_IDS.put(e.getUUID(), now(level) + arc.ticks() + 600L);
         GUIDED.add(new Guided(e, arc, t0));
     }
 
@@ -126,7 +145,12 @@ public final class StrikeShells {
 
     @SubscribeEvent
     public static void onTick(TickEvent.ServerTickEvent event) {
-        if (event.phase != TickEvent.Phase.END || GUIDED.isEmpty()) return;
+        if (event.phase != TickEvent.Phase.END) return;
+        if (!STRIKE_IDS.isEmpty()) {
+            long t = com.pwp.api.time.GameClock.serverTicks(event.getServer());
+            STRIKE_IDS.values().removeIf(until -> until < t);
+        }
+        if (GUIDED.isEmpty()) return;
         List<Guided> next = new ArrayList<>(GUIDED.size());
         for (Guided g : GUIDED) {
             int t = g.t() + 1;
@@ -149,5 +173,6 @@ public final class StrikeShells {
     @SubscribeEvent
     public static void onStopped(net.minecraftforge.event.server.ServerStoppedEvent event) {
         GUIDED.clear();
+        STRIKE_IDS.clear();
     }
 }
