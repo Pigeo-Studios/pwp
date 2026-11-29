@@ -40,4 +40,11 @@ class VehicleAbandonTest {
         org.junit.jupiter.api.Assertions.assertTrue(VehicleAbandon.parkedAtPad(10 * 10));
         org.junit.jupiter.api.Assertions.assertFalse(VehicleAbandon.parkedAtPad(40 * 40));
     }
+
+    @Test
+    void anyPlayerNearbyKeepsVehicle() {
+        // враг у машины (идёт бой) — тоже не брошена: подойти к ней может быть нельзя
+        assertEquals(-1L, VehicleAbandon.since(50, 100, false, true, false));
+        assertEquals(10, VehicleAbandon.DEFAULT_MINUTES);
+    }
 }

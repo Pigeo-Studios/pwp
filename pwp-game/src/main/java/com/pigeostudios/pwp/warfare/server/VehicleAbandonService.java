@@ -15,8 +15,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 
 /**
- * Брошенная техника возвращается в пул ({@link VehicleAbandon}): без экипажа, без своих в радиусе
- * {@code vehicleAbandonRadius}, вне мейнов — через {@code vehicleAbandonSeconds}. Машина убирается без потери тикетов,
+ * Брошенная техника возвращается в пул ({@link VehicleAbandon}): без экипажа, без игроков (своих и врагов) в радиусе
+ * {@code vehicleAbandonRadius}, вне мейнов — через {@code vehicleAbandonMinutes}. Машина убирается без потери тикетов,
  * площадка ({@link VehiclePadService}) видит пропажу и запускает таймер выезда. Машина в выгруженном чанке тоже
  * считается брошенной (там нет ни экипажа, ни своих) и не появляется при загрузке чанка ({@link #rejectReturned}). Команде — уведомление. Тик — раз в
  * секунду из {@code GameLogicEvents}, пока идёт бой.
@@ -47,7 +47,7 @@ public final class VehicleAbandonService {
     }
 
     public static void tick(ServerLevel level, WarfareWorldData data) {
-        int seconds = WarfareConfig.VEHICLE_ABANDON_SECONDS.get();
+        int seconds = WarfareConfig.VEHICLE_ABANDON_MINUTES.get() * 60;
         if (seconds <= 0) {
             SINCE.clear();
             WARNED.clear();
@@ -63,9 +63,10 @@ public final class VehicleAbandonService {
             if (e != null && !e.isAlive()) continue; // уничтожена — решит VehicleLossEvents
             // чанк выгружен (угнали на край карты, водитель вышел с сервера): там нет ни экипажа, ни своих — брошена
             boolean crewed = e != null && !e.getPassengers().isEmpty();
-            boolean friendlyNear = e != null && friendlyNear(level, e, rec.team, r);
+            // любой игрок рядом (свой или враг — идёт бой) держит машину
+            boolean playersNear = e != null && playersNear(level, e, r);
             boolean inMain = e != null ? MainZoneFireGuard.inAnyMainZone(e) : unloadedSafe(data, rec);
-            long since = VehicleAbandon.since(SINCE.getOrDefault(rec.uuid, -1L), now, crewed, friendlyNear, inMain);
+            long since = VehicleAbandon.since(SINCE.getOrDefault(rec.uuid, -1L), now, crewed, playersNear, inMain);
             if (VehicleAbandon.step(since, now, limit) == VehicleAbandon.Action.RETURN) {
                 returnToPool(level, data, rec, e);
                 continue;
@@ -97,11 +98,10 @@ public final class VehicleAbandonService {
         return false;
     }
 
-    private static boolean friendlyNear(ServerLevel level, Entity vehicle, String team, double r) {
+    private static boolean playersNear(ServerLevel level, Entity vehicle, double r) {
         double r2 = r * r;
         for (ServerPlayer p : level.players()) {
             if (p.isSpectator() || !p.isAlive() || p.getTeam() == null) continue;
-            if (!p.getTeam().getName().equalsIgnoreCase(team)) continue;
             if (p.distanceToSqr(vehicle) <= r2) return true;
         }
         return false;
@@ -121,7 +121,7 @@ public final class VehicleAbandonService {
                 net.minecraft.network.chat.Component.translatable(
                                 "pwpwarfare.msg.vehicle.abandoned_returned",
                                 kind(rec),
-                                WarfareConfig.VEHICLE_ABANDON_SECONDS.get())
+                                WarfareConfig.VEHICLE_ABANDON_MINUTES.get())
                         .withStyle(net.minecraft.ChatFormatting.YELLOW));
     }
 

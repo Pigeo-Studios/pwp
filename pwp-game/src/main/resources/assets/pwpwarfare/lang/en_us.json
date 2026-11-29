@@ -1175,7 +1175,7 @@
     "pwpwarfare.msg.spawn.deny_teamkill": "Deploy unavailable: teamkill penalty",
     "pwpwarfare.msg.spawn.deny_alive": "You're already on the field: deploy is only available after death",
     "pwpwarfare.msg.spawn.wait": "Deploy available in %s s",
-    "pwpwarfare.msg.vehicle.abandoned_returned": "Vehicle %s was abandoned (%s s without crew or friendlies nearby) — returned to the pool, its pad will respawn it",
+    "pwpwarfare.msg.vehicle.abandoned_returned": "Vehicle %s was abandoned (%s min without crew or anyone nearby) — returned to the pool, its pad will respawn it",
     "pwpwarfare.msg.vehicle.abandoned_warn": "Vehicle %s is abandoned — it returns to the pool in %s s. Get in or stay near it to keep it",
     "pwpwarfare.msg.spawn.rally_threat": "Can't spawn: the squad rally is UNDER THREAT!",
     "pwpwarfare.msg.spawn.rally_other_dim": "The rally is in another dimension!",

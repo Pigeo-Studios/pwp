@@ -1,7 +1,8 @@
 package com.pigeostudios.pwp.warfare.vehicles;
 
 /**
- * Брошенная техника (как в Squad): машина без экипажа, рядом с которой нет своих и которая стоит вне мейна, через
+ * Брошенная техника (как в Squad): машина без экипажа, рядом с которой нет игроков (своих или врагов — рядом идёт бой,
+ * подойти к машине может быть нельзя, 29.11) и которая стоит вне мейна, через
  * {@code limitTicks} возвращается в пул — площадка снова отсчитывает таймер выезда. Раньше брошенная машина навсегда
  * держала слот «занятым». Тикеты за возврат не снимаются (машину не уничтожил враг).
  *
@@ -19,11 +20,14 @@ public final class VehicleAbandon {
     }
 
     /** Новая метка «брошена с»: не брошена — сброс, брошена впервые — сейчас, иначе прежняя. */
-    public static long since(long prevSince, long now, boolean crewed, boolean friendlyNear, boolean inMain) {
-        boolean abandoned = !crewed && !friendlyNear && !inMain;
+    public static long since(long prevSince, long now, boolean crewed, boolean playersNear, boolean inMain) {
+        boolean abandoned = !crewed && !playersNear && !inMain;
         if (!abandoned) return -1L;
         return prevSince < 0 ? now : prevSince;
     }
+
+    /** Срок по умолчанию, минут: 3 минуты (прежний) уводили машину посреди боя. */
+    public static final int DEFAULT_MINUTES = 10;
 
     /** Машина у своей площадки (в блоках) — не брошена, даже если чанк выгружен и рядом никого. */
     public static final double PAD_RADIUS = 12.0;

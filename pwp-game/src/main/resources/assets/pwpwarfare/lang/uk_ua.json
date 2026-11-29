@@ -1175,7 +1175,7 @@
     "pwpwarfare.msg.spawn.deny_teamkill": "Деплой недоступний: покарання за тімкіл",
     "pwpwarfare.msg.spawn.deny_alive": "Ви вже на полі — деплой доступний лише після смерті",
     "pwpwarfare.msg.spawn.wait": "Деплой через %s с",
-    "pwpwarfare.msg.vehicle.abandoned_returned": "Техніку %s покинуто (%s с без екіпажу і своїх поруч) — повернуто в пул, майданчик поставить нову за таймером",
+    "pwpwarfare.msg.vehicle.abandoned_returned": "Техніку %s покинуто (%s хв без екіпажу і людей поруч) — повернуто в пул, майданчик поставить нову за таймером",
     "pwpwarfare.msg.vehicle.abandoned_warn": "Техніка %s покинута — через %s с повернеться в пул. Сядьте в неї або будьте поруч, щоб залишити",
     "pwpwarfare.msg.spawn.rally_threat": "Спавн неможливий: ралі загону ПІД ЗАГРОЗОЮ!",
     "pwpwarfare.msg.spawn.rally_other_dim": "Ралі в іншому вимірі!",
