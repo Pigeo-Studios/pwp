@@ -204,7 +204,11 @@ public class SquadMapScreen extends Screen {
         renderAdminTp(g, mx, my);
         if (pathActive || map.casAim != null) {
             Rect hint =
-                    l.map().bottomStrip(font.lineHeight + Spacing.SM).inset(Spacing.XXL, 0, Spacing.XXL, Spacing.XS);
+                    // над линейкой масштаба (нижний левый угол карты) — подсказка на неё налезала
+                    l.map()
+                            .bottomStrip(font.lineHeight + Spacing.SM)
+                            .translate(0, -(font.lineHeight + 2 * Spacing.SM))
+                            .inset(Spacing.XXL, 0, Spacing.XXL, Spacing.XS);
             UIDraw.rect(g, hint, PWPTheme.Styles.Tooltip.BG);
             WDraw.text(
                     g,

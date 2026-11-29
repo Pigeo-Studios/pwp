@@ -331,7 +331,11 @@ public class SquadContextMenu {
         hoverCol = -1;
         hoverRow = -1;
 
+        // курсор над раскрытой панелью — она главнее кружка другой группы под ней (список командира у края
+        // карты накрывал кружок «Отряд»: по пути к пункту раскрывалась чужая панель, клик уходил не туда)
+        boolean overPanel = isOverPanel(mx, my);
         for (var g : GROUPS) {
+            if (overPanel) break;
             if (("cmd_top".equals(g.id) || "cmd_squads".equals(g.id)) && !isCMD) continue;
             int gx = x + g.dx, gy = y + g.dy;
             if (Math.abs(mx - gx) < 18 && Math.abs(my - gy) < 18) {

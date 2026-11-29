@@ -119,7 +119,11 @@ public final class WHud {
                 + (title != null ? font.width(title) : 0)
                 + (value == null || value.isEmpty() ? 0 : font.width(value) + 2 * HudTheme.PAD_X);
         int w = Math.min(
-                Math.max(HudTheme.CONTEXT_W, need), Math.round(tier.area().w() / s));
+                Math.max(HudTheme.CONTEXT_W, need),
+                Math.round(
+                        net.minecraft.client.Minecraft.getInstance().getWindow().getGuiScaledWidth()
+                                * 0.7F
+                                / s)); // шире яруса, но не шире 70% экрана
         int h = HudTheme.CONTEXT_H;
         HudDraw.begin(g, tier.area().centerX() - w * s / 2F, y, s);
         HudDraw.plate(g, 0, 0, w, h, accent, o);
@@ -314,7 +318,7 @@ public final class WHud {
     }
 
     /** Плашка-подсказка: строк переноса не больше этого (дальше — троеточие). */
-    public static final int HINT_MAX_LINES = 3;
+    public static final int HINT_MAX_LINES = 4;
 
     /**
      * Плашка-подсказка в стеке: текст переносится по словам в ширину стека (до {@link #HINT_MAX_LINES} строк), а не
