@@ -68,6 +68,23 @@ public final class VehicleCategory {
         };
     }
 
+    /**
+     * Категория по старому типу маркера машины (APC, TANK, «Supply Truck»…) — для машин без категории пула; иначе
+     * значок искался по несуществующему {@code default.png}. Неизвестное — лёгкая машина.
+     */
+    public static String ofLegacyType(String type) {
+        String t = norm(type);
+        if (t.contains("SUPPLY")) return "SUPPLY";
+        if (t.contains("CAS HELI") || t.equals("ATTACK HELICOPTER")) return "HELI_ATTACK";
+        if (t.contains("HELI")) return "HELI_TRANSPORT";
+        if (t.equals("TANK")) return "TANK";
+        if (t.equals("APC")) return "APC";
+        if (t.contains("COMBAT VEHICLE") || t.contains("INFANTRY VEHICLE") || t.equals("SPG")) return "IFV";
+        if (t.contains("ZU")) return "AA";
+        if (t.contains("MOTORCYCLE")) return "MOTORCYCLE";
+        return "MRAP";
+    }
+
     /** Значок: своя — {@code _g}, чужая — {@code _r}. */
     public static String icon(String category, boolean friendly) {
         String base = iconBase(category);

@@ -666,8 +666,10 @@ public class SquadContextMenu {
             int iy = py + i * ENEMY_ITEM_H;
             boolean ho = hoverCol == expandedEnemyCol && hoverRow == i;
             row(g, Rect.of(px + 1, iy, pwSub - 2, ENEMY_ITEM_H), ho);
-            ResourceLocation ii =
-                    new ResourceLocation("pwpwarfare", "textures/gui/map_icons/" + it.id() + eg.color + ".png");
+            ResourceLocation ii = new ResourceLocation(
+                    "pwpwarfare",
+                    "textures/gui/map_icons/" + com.pigeostudios.pwp.warfare.map.MapIcons.file(it.id(), eg.color)
+                            + ".png");
             g.blit(ii, px + 2, iy + 1, 0, 0, ICON, ICON, ICON, ICON);
             int itxtCol = ho ? PWPTheme.Text.HEADING : PWPTheme.Text.MUTED;
             g.drawString(f, it.text(), px + ICON + 5, iy + 3, itxtCol, false);
@@ -739,12 +741,10 @@ public class SquadContextMenu {
             if (rawId.endsWith("_m")) rawId = rawId.substring(0, rawId.length() - 2);
             String iconFile = "player_self".equals(rawId) ? "player_self" : rawId;
             // приказы отряда и запрос арты — свои значки (не зависят от цвета группы)
-            ResourceLocation ii = rawId.startsWith("order_")
-                    ? new ResourceLocation("pwpwarfare", "textures/gui/map_icons/marker_" + rawId.substring(6) + ".png")
-                    : "art_request".equals(rawId)
-                            ? new ResourceLocation("pwpwarfare", "textures/gui/map_icons/artillery_request_marker.png")
-                            : new ResourceLocation(
-                                    "pwpwarfare", "textures/gui/map_icons/" + iconFile + eg.color + ".png");
+            ResourceLocation ii = new ResourceLocation(
+                    "pwpwarfare",
+                    "textures/gui/map_icons/" + com.pigeostudios.pwp.warfare.map.MapIcons.file(iconFile, eg.color)
+                            + ".png");
             g.blit(ii, sp[0] + PAD, sy + 2, 0, 0, ICON, ICON, ICON, ICON);
             int itxtCol = ho ? PWPTheme.Text.HEADING : PWPTheme.Text.MUTED;
             g.drawString(f, it.text(), sp[0] + PAD + ICON + 4, sy + 4, itxtCol, false);

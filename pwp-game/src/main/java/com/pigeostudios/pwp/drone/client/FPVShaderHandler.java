@@ -31,7 +31,7 @@ public class FPVShaderHandler {
         try {
             ResourceManager resMgr = mc.getResourceManager();
             RenderTarget target = mc.getMainRenderTarget();
-            ResourceLocation loc = new ResourceLocation("pwpdrone", "shaders/post/fpv");
+            ResourceLocation loc = new ResourceLocation("pwpdrone", "shaders/post/fpv.json");
             shader = new PostChain(mc.getTextureManager(), resMgr, target, loc);
             if (shader != null) {
                 shader.resize(mc.getWindow().getWidth(), mc.getWindow().getHeight());

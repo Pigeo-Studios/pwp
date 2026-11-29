@@ -13,4 +13,12 @@ class VehicleCategoryTest {
         assertEquals("motorbike_g", VehicleCategory.icon("MOTORCYCLE", true));
         assertNull(VehicleCategory.icon("", true));
     }
+
+    @Test
+    void legacyTypesGetCategoryIcons() {
+        assertEquals("logistic_g", VehicleCategory.icon(VehicleCategory.ofLegacyType("Supply Truck"), true));
+        assertEquals("tank_r", VehicleCategory.icon(VehicleCategory.ofLegacyType("TANK"), false));
+        assertEquals("attack_helo_g", VehicleCategory.icon(VehicleCategory.ofLegacyType("CAS Helicopter"), true));
+        assertEquals("light_veh_g", VehicleCategory.icon(VehicleCategory.ofLegacyType("DEFAULT"), true));
+    }
 }

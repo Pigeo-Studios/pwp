@@ -661,7 +661,10 @@ public class SquadMapRenderer {
     /** Значок машины на карте: по категории пула (ПВО, БМП, танк… как в Squad), иначе по маркеру (тип). */
     public static ResourceLocation vehicleIcon(String type, String category, boolean friendly) {
         String icon = com.pigeostudios.pwp.warfare.vehicles.VehicleCategory.icon(category, friendly);
-        if (icon == null) return vehicleIcon(type);
+        if (icon == null) {
+            icon = com.pigeostudios.pwp.warfare.vehicles.VehicleCategory.icon(
+                    com.pigeostudios.pwp.warfare.vehicles.VehicleCategory.ofLegacyType(type), friendly);
+        }
         return CATEGORY_ICONS.computeIfAbsent(
                 icon, k -> new ResourceLocation("pwpwarfare", "textures/gui/map_icons/" + k + ".png"));
     }
@@ -1621,9 +1624,10 @@ public class SquadMapRenderer {
 
     /** Текстура метки карты: враг — «_r», команда — «_y», отряд — «_g» (та же в мире, WorldMarkersHud). */
     public static ResourceLocation markerIcon(String type, String team) {
-        String s = "enemy".equals(team) ? "_r" : "team".equals(team) ? "_y" : "_g";
+        String file = com.pigeostudios.pwp.warfare.map.MapIcons.file(
+                type, com.pigeostudios.pwp.warfare.map.MapIcons.suffix(team));
         return TEX.computeIfAbsent(
-                type + s, k -> new ResourceLocation("pwpwarfare", "textures/gui/map_icons/" + k + ".png"));
+                file, k -> new ResourceLocation("pwpwarfare", "textures/gui/map_icons/" + k + ".png"));
     }
 
     public boolean mouseClicked(double mx, double my, int btn) {
@@ -1682,7 +1686,7 @@ public class SquadMapRenderer {
         VEHICLE_ICONS.put(
                 "Supply Helicopter",
                 new ResourceLocation("pwpwarfare", "textures/gui/map_icons/supply_helicopter.png"));
-        VEHICLE_ICONS.put("DEFAULT", new ResourceLocation("pwpwarfare", "textures/gui/map_icons/default.png"));
+        VEHICLE_ICONS.put("DEFAULT", new ResourceLocation("pwpwarfare", "textures/gui/map_icons/light_veh_g.png"));
         VEHICLE_ICONS.put("Static ZU", new ResourceLocation("pwpwarfare", "textures/gui/map_icons/static_zu.png"));
         VEHICLE_ICONS.put("Mobile ZU", new ResourceLocation("pwpwarfare", "textures/gui/map_icons/mobile_zu.png"));
         VEHICLE_ICONS.put("BOAT", new ResourceLocation("pwpwarfare", "textures/gui/map_icons/boat.png"));
