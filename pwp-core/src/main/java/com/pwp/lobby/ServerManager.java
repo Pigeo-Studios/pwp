@@ -263,6 +263,13 @@ public class ServerManager {
                 } catch (Exception ignored) {
                     log.warn("ServerManager.tick: исключение", ignored);
                 }
+                // exit 0 после загрузки — штатная остановка (stop, конец матча), не падение: без хвоста лога
+                if (exitCode == 0 && si.booted) {
+                    log.info("Server {} stopped normally (exitCode=0)", si.serverId);
+                    si.failed = true;
+                    si.error = "stopped";
+                    continue;
+                }
                 log.warn("Server {} process died prematurely (exitCode={})", si.serverId, exitCode);
                 // Read last lines of match server log for diagnostics
                 Path logFile = si.directory.resolve("logs/latest.log");
