@@ -185,6 +185,39 @@ public final class CommanderAbilities {
             if (deny != null) return deny;
         }
         COOLDOWNS.tryUse(team, a, now);
+        fire(p, level, data, team, a, x, z, casYaw, targets, now);
+        return null;
+    }
+
+    /**
+     * Админ-проверка удара (команда {@code /pwpwarfare strike}): без условий командира, ХАБа, мейнов и кулдауна — чтобы
+     * увидеть прилёт сразу. Матч должен идти (иначе тикеры ударов не работают). null — запущено, иначе ключ ошибки.
+     */
+    public static synchronized String adminFire(
+            ServerPlayer p, CommanderRules.Ability a, String team, int x, int z, float heading) {
+        ServerLevel level = p.serverLevel();
+        WarfareWorldData data = WarfareWorldData.get(level);
+        if (!data.match.isGameStarted) return "pwpwarfare.cmd.error.not_started";
+        if (!level.isLoaded(new BlockPos(x, 0, z))) return "pwpwarfare.cmd.error.far";
+        double casYaw = CommanderRules.casHeading(heading, p.getX(), p.getZ(), x + 0.5, z + 0.5);
+        double[][] targets = a == CommanderRules.Ability.CAS
+                ? CommanderRules.casLine(x + 0.5, z + 0.5, casYaw, a.radius, CAS_SHELLS)
+                : new double[][] {{x + 0.5, z + 0.5}};
+        fire(p, level, data, team, a, x, z, casYaw, targets, GameClock.serverTicks(p.server));
+        return null;
+    }
+
+    private static void fire(
+            ServerPlayer p,
+            ServerLevel level,
+            WarfareWorldData data,
+            String team,
+            CommanderRules.Ability a,
+            int x,
+            int z,
+            double casYaw,
+            double[][] targets,
+            long now) {
         // квадрат карты считает клиент (знает начало сетки) — в сообщении координаты
         String kp = com.pigeostudios.pwp.warfare.map.MapGrid.kpKeypad(
                 x + 0.5, z + 0.5, data.match.mapCenterX, data.match.mapCenterZ, data.match.mapSizeBlocks);
@@ -237,7 +270,6 @@ public final class CommanderAbilities {
             if (o.getTeam() != null && o.getTeam().getName().equalsIgnoreCase(team)) o.sendSystemMessage(msg);
         }
         LOG.info("Командир {} ({}) применил {} в {}", p.getGameProfile().getName(), team, a, kp);
-        return null;
     }
 
     private static void onTick(TickEvent.ServerTickEvent e) {

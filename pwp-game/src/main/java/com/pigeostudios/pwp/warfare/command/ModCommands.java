@@ -865,6 +865,22 @@ public class ModCommands {
 
         dispatcher.register(Commands.literal("pwpwarfare")
                 .requires(s -> s.hasPermission(2))
+                // проверка удара командира без кулдауна и условий: /pwpwarfare strike artillery|cas|supply|uav <x> <z>
+                .then(Commands.literal("strike")
+                        .then(Commands.argument("ability", StringArgumentType.word())
+                                .suggests((c, b) -> net.minecraft.commands.SharedSuggestionProvider.suggest(
+                                        java.util.Arrays.stream(
+                                                        com.pigeostudios.pwp.warfare.match.CommanderRules.Ability
+                                                                .values())
+                                                .map(v -> v.name().toLowerCase(java.util.Locale.ROOT)),
+                                        b))
+                                .then(Commands.argument("x", IntegerArgumentType.integer())
+                                        .then(Commands.argument("z", IntegerArgumentType.integer())
+                                                .executes(ctx -> adminStrike(
+                                                        (CommandSourceStack) ctx.getSource(),
+                                                        StringArgumentType.getString(ctx, "ability"),
+                                                        IntegerArgumentType.getInteger(ctx, "x"),
+                                                        IntegerArgumentType.getInteger(ctx, "z")))))))
                 .then(Commands.literal("makecmd")
                         .then(Commands.argument("squadId", IntegerArgumentType.integer())
                                 .executes(ctx -> forceSetCMD(
@@ -972,5 +988,38 @@ public class ModCommands {
                                                     slPlayer, accept, vehicleId, playerUUID);
                                             return 1;
                                         })))));
+    }
+
+    /** {@code /pwpwarfare strike}: удар от имени команды админа (нет команды — BLUE), без кулдауна; пишется в аудит. */
+    static int adminStrike(CommandSourceStack src, String ability, int x, int z) {
+        ServerPlayer p = src.getPlayer();
+        if (p == null) {
+            src.sendFailure(Component.translatable("pwpwarfare.admin.strike.need_player"));
+            return 0;
+        }
+        com.pigeostudios.pwp.warfare.match.CommanderRules.Ability a;
+        try {
+            a = com.pigeostudios.pwp.warfare.match.CommanderRules.Ability.valueOf(
+                    ability.toUpperCase(java.util.Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            src.sendFailure(Component.translatable("pwpwarfare.admin.strike.unknown", ability));
+            return 0;
+        }
+        String team = p.getTeam() == null ? "BLUE" : p.getTeam().getName().toUpperCase(java.util.Locale.ROOT);
+        if (!team.equals("RED")) team = "BLUE";
+        String err = com.pigeostudios.pwp.warfare.server.CommanderAbilities.adminFire(p, a, team, x, z, p.getYRot());
+        String details = a + " " + team + " @ " + x + " " + z;
+        com.pwp.coreclient.network.data.AdminAudit.recordSource(
+                src,
+                "match.strike",
+                details,
+                err == null ? com.pwp.api.admin.AuditTrail.Result.OK : com.pwp.api.admin.AuditTrail.Result.FAILED,
+                err);
+        if (err != null) {
+            src.sendFailure(Component.translatable(err));
+            return 0;
+        }
+        src.sendSuccess(() -> Component.translatable("pwpwarfare.admin.strike.ok", details), true);
+        return 1;
     }
 }
