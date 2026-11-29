@@ -199,6 +199,8 @@ public abstract class WarfareRadialScreen extends Screen {
     }
 
     private static final int LABEL_LINES = 2;
+    /** Причина/стоимость в центре — до 3 строк (в секторе она сокращена). */
+    private static final int CENTER_SUB_LINES = 3;
 
     private float inner() {
         return outer() * WTheme.RADIAL_INNER_RATIO;
@@ -335,7 +337,8 @@ public abstract class WarfareRadialScreen extends Screen {
         // вписанный в круг центра прямоугольник: ширина ≈ √2·r
         int maxW = (int) (cr * 1.41F) - Spacing.XXS;
         List<String> mainLines = TextFit.wrap(main.getString(), maxW, LABEL_LINES, font::width);
-        List<String> subLines = sub == null ? List.of() : TextFit.wrap(sub.getString(), maxW, LABEL_LINES, font::width);
+        List<String> subLines =
+                sub == null ? List.of() : TextFit.wrap(sub.getString(), maxW, CENTER_SUB_LINES, font::width);
         int total = mainLines.size() + subLines.size();
         int y = cy() - total * (font.lineHeight + 1) / 2;
         for (String line : mainLines) {
