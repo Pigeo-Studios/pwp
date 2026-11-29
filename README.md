@@ -127,6 +127,22 @@ powershell -ExecutionPolicy Bypass -File tools\pwp-local.ps1 -Build -Start
 
 Боты: в `bots/config.py` задаются чаты для жалоб — `TG_REPORTS_CHAT_ID` и `DISCORD_REPORTS_CHANNEL_ID`. Роль после привязки — `DISCORD_LINKED_ROLE_ID`, по желанию.
 
+## Клиент в Prism Launcher (для разработки)
+
+Инстанс Prism с той же сборкой, что у игроков (Forge из установщика Pwpfiles, моды Pwpfiles + свежие jar PWP, конфиги
+и ганпаки), — одной командой:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\pwp-prism.ps1 -Build
+```
+
+- Появится инстанс **PWP-dev**; кнопка «Играть» в меню идёт на `127.0.0.1` — локальный стенд `tools\pwp-local.ps1 -Start`
+  (другой адрес — `-ServerHost`). Вход — офлайн-аккаунтом Prism.
+- Повторный запуск обновляет только изменившиеся jar; свои настройки не перетираются (`-ForceConfig` — взять config из
+  Pwpfiles). Лишние jar уходят в `mods_removed_<дата>`.
+- `-Zip` — ещё и `build\prism\PWP-dev.zip`: в Prism «Добавить экземпляр» → «Импорт» → этот файл (передать тестеру).
+- Это инстанс для стенда: на прод входят только через лаунчер PWP (сессия и античит-агент), клиента античита в нём нет.
+
 ## Карта за 10 минут
 
 1. **Мир.** Содержимое папки мира (`level.dat`, `region/`…) положи прямо в `maps/<имя>/` на машине лобби, рядом

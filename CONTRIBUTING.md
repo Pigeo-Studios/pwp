@@ -31,5 +31,6 @@ py -3 tools/pwp_doctor.py
 
 ## Проверка в игре
 
-Локальный стенд одной командой: `tools\pwp-local.ps1 -Build -Start` (MariaDB → core-service → лобби → матч). Что
+Локальный стенд одной командой: `tools\pwp-local.ps1 -Build -Start` (MariaDB → core-service → лобби → матч), клиент —
+инстанс Prism `tools\pwp-prism.ps1 -Build` (появится «PWP-dev», «Играть» идёт на стенд). Что
 проверено — отметить `[x]` в [`docs/TEST_CHECKLIST.md`](docs/TEST_CHECKLIST.md).
