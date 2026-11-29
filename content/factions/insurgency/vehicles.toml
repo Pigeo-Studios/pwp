@@ -119,8 +119,8 @@ inventory = [
 
 [[vehicle]]
 name = "aa"
-display = "ЗУ-23 на Wuling"
-vehicle_id = "dragonrise_reforge:wlhgzu23"
+display = "Hilux с ЗУ-23"
+vehicle_id = "fcp:toyota_hilux_zu23"
 yaw = 0
 respawn = 300
 initial = 90
