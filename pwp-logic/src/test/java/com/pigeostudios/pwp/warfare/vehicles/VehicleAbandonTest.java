@@ -24,4 +24,14 @@ class VehicleAbandonTest {
         assertEquals(180, VehicleAbandon.secondsLeft(0, 0, 3600));
         assertEquals(0, VehicleAbandon.secondsLeft(-1, 0, 3600));
     }
+
+    @Test
+    void warnsOnceAMinuteBeforeReturn() {
+        long limit = 3600; // 180 с
+        assertEquals(false, VehicleAbandon.shouldWarn(0, 20 * 100, limit, false), "до возврата 80 с — рано");
+        assertEquals(true, VehicleAbandon.shouldWarn(0, 20 * 120, limit, false), "ровно минута — предупредить");
+        assertEquals(false, VehicleAbandon.shouldWarn(0, 20 * 130, limit, true), "уже предупредили");
+        assertEquals(false, VehicleAbandon.shouldWarn(-1, 20 * 130, limit, false), "не брошена");
+        assertEquals(true, VehicleAbandon.shouldWarn(0, 0, 20 * 30, false), "срок короче минуты — сразу");
+    }
 }

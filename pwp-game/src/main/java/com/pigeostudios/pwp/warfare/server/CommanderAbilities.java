@@ -36,7 +36,8 @@ import org.slf4j.LoggerFactory;
  *   <li>UAV — враги в радиусе видны на карте команды 30 с (добавляются в рассылку игроков карты только этой
  *       команде — {@link #revealedFor});
  *   <li>Сброс снабжения — ящик снабжения ({@link SupplyCrateEntity}) падает в точку;
- *   <li>CAS — через 8 с подлёта серия разрывов вдоль линии взгляда командира (ландшафт не ломается);
+ *   <li>CAS — через 8 с подлёта серия разрывов вдоль линии; направление захода командир выбирает на карте
+ *       (второй клик), без выбора — от командира к цели ({@link CommanderRules#casHeading}); ландшафт не ломается;
  *   <li>Артналёт — удар {@code ArtilleryTicker} по точке; подтверждение запроса лидера отряда идёт сюда же.
  * </ul>
  *
@@ -131,13 +132,29 @@ public final class CommanderAbilities {
         return cmd != -1 && mySquad == cmd && sl;
     }
 
-    public static synchronized String use(ServerPlayer p, CommanderRules.Ability a, int x, int z) {
+    /** Квадрат расстояния до ближайшего достроенного ХАБа своей команды в том же измерении (∞ — нет). */
+    private static double nearestHabDistSq(ServerPlayer p, WarfareWorldData data, String team) {
+        String dim = p.level().dimension().location().toString();
+        double best = Double.POSITIVE_INFINITY;
+        for (WarfareWorldData.HubInfo h : data.structures.hubs) {
+            if (!h.constructed || h.team == null || !h.team.equalsIgnoreCase(team)) continue;
+            if (h.dimension != null && !h.dimension.isEmpty() && !h.dimension.equals(dim)) continue;
+            best = Math.min(best, p.distanceToSqr(h.pos.getX() + 0.5, p.getY(), h.pos.getZ() + 0.5));
+        }
+        return best;
+    }
+
+    public static synchronized String use(ServerPlayer p, CommanderRules.Ability a, int x, int z, float heading) {
         String team = p.getTeam() == null ? "" : p.getTeam().getName().toUpperCase(java.util.Locale.ROOT);
         if (!team.equals("BLUE") && !team.equals("RED")) return "pwpwarfare.cmd.error.no_team";
         ServerLevel level = p.serverLevel();
         WarfareWorldData data = WarfareWorldData.get(level);
         if (!data.match.isGameStarted) return "pwpwarfare.cmd.error.not_started";
         if (!isCommander(p, data, team)) return "pwpwarfare.cmd.error.not_commander";
+        String where = CommanderRules.callDenyReason(
+                com.pigeostudios.pwp.warfare.staging.StagingService.inOwnMain(p, data),
+                nearestHabDistSq(p, data, team));
+        if (where != null) return where;
         long now = GameClock.serverTicks(p.server);
         long left = COOLDOWNS.remaining(team, a, now);
         if (left > 0) {
@@ -165,7 +182,8 @@ public final class CommanderAbilities {
                 com.pigeostudios.pwp.warfare.network.PacketHandler.sendToAllClients(level, data);
             }
             case CAS -> {
-                double[][] pts = CommanderRules.casLine(x + 0.5, z + 0.5, p.getYRot() + 180F, a.radius, CAS_SHELLS);
+                double yaw = CommanderRules.casHeading(heading, p.getX(), p.getZ(), x + 0.5, z + 0.5);
+                double[][] pts = CommanderRules.casLine(x + 0.5, z + 0.5, yaw, a.radius, CAS_SHELLS);
                 for (int i = 0; i < pts.length; i++) {
                     BLASTS.add(new Blast(level, pts[i][0], pts[i][1], now + a.durationTicks + (long) i * CAS_INTERVAL));
                 }
@@ -203,28 +221,37 @@ public final class CommanderAbilities {
         }
     }
 
-    /** C2S: способность командира в точке карты. */
-    public record Use(String ability, int x, int z) implements Net.C2S {
+    /**
+     * C2S: способность командира в точке карты. {@code heading} — азимут захода авиаудара (0 — север, по часовой),
+     * NaN — не выбран (протокол 18).
+     */
+    public record Use(String ability, int x, int z, float heading) implements Net.C2S {
+        public Use(String ability, int x, int z) {
+            this(ability, x, z, Float.NaN);
+        }
+
         public static void encode(Use m, FriendlyByteBuf b) {
             b.writeUtf(m.ability, 16);
             b.writeVarInt(m.x);
             b.writeVarInt(m.z);
+            b.writeFloat(m.heading);
         }
 
         public static Use decode(FriendlyByteBuf b) {
-            return new Use(b.readUtf(16), b.readVarInt(), b.readVarInt());
+            return new Use(b.readUtf(16), b.readVarInt(), b.readVarInt(), b.readFloat());
         }
 
         @Override
         public String validate() {
             if (CommanderRules.Ability.parse(ability) == null) return "ability: " + ability;
+            if (Float.isInfinite(heading)) return "heading: " + heading;
             return Validate.first(
                     Validate.range("x", x, -30_000_000, 30_000_000), Validate.range("z", z, -30_000_000, 30_000_000));
         }
 
         @Override
         public void handle(ServerPlayer sender) {
-            String err = use(sender, CommanderRules.Ability.parse(ability), x, z);
+            String err = use(sender, CommanderRules.Ability.parse(ability), x, z, heading);
             if (err != null && !err.isEmpty()) PlayerFeedback.deny(sender, err);
         }
     }

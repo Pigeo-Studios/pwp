@@ -1354,6 +1354,8 @@ public class WarfareWorldData extends SavedData {
         public int ticketPenalty;
         /** Категория пула (TRANSPORT, IFV, AA…) — значок на карте; "" — значок по маркеру {@link #type}. */
         public String category = "";
+        /** Отряд, за которым закреплена машина (0 — свободна); не сохраняется — обновляет тик, уходит в синк. */
+        public int claimSquad;
 
         public VehicleRecord(
                 UUID uuid,

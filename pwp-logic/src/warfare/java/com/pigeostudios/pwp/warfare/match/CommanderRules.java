@@ -77,8 +77,46 @@ public final class CommanderRules {
         return dx * dx + dz * dz <= (double) radius * radius;
     }
 
+    /** Радиус (блоки) у своего достроенного ХАБа, где командир может применять способности, как в Squad (~30 м). */
+    public static final int HAB_RADIUS = 30;
+
     /**
-     * Точки авиаудара: {@code count} разрывов вдоль линии длиной {@code 2·radius} через центр по направлению
+     * Откуда командир может вызывать поддержку (как в Squad: у своего достроенного ХАБа; в PWP — ещё в своём
+     * мейне). {@code nearestHabDistSq} — квадрат расстояния до ближайшего своего достроенного ХАБа
+     * ({@code Double.POSITIVE_INFINITY} — нет ни одного). Возвращает ключ lang отказа или null.
+     */
+    public static String callDenyReason(boolean inOwnMain, double nearestHabDistSq) {
+        if (inOwnMain) return null;
+        if (nearestHabDistSq <= (double) HAB_RADIUS * HAB_RADIUS) return null;
+        return "pwpwarfare.cmd.error.no_hab";
+    }
+
+    /** Ближе этого (блоки) к центру удара направление не задано — берётся от командира к цели. */
+    public static final double CAS_AIM_MIN = 3.0;
+
+    /** Азимут из (fx,fz) в (tx,tz): 0 — на север (−Z), по часовой; совпадение точек — 0. */
+    public static double bearing(double fx, double fz, double tx, double tz) {
+        double dx = tx - fx;
+        double dz = tz - fz;
+        if (dx == 0 && dz == 0) return 0;
+        double deg = Math.toDegrees(Math.atan2(dx, -dz));
+        return deg < 0 ? deg + 360 : deg;
+    }
+
+    /**
+     * Направление захода авиаудара, как в Squad — выбирает командир на карте. {@code requested} — азимут из
+     * пакета (NaN — не задан): тогда самолёт летит от командира (px,pz) к цели (cx,cz).
+     */
+    public static double casHeading(float requested, double px, double pz, double cx, double cz) {
+        if (Float.isFinite(requested)) {
+            double h = requested % 360;
+            return h < 0 ? h + 360 : h;
+        }
+        return bearing(px, pz, cx, cz);
+    }
+
+    /**
+     * Точки авиаудара:{@code count} разрывов вдоль линии длиной {@code 2·radius} через центр по направлению
      * {@code yawDeg} (0 — на север, по часовой). Возвращает пары (x, z).
      */
     public static double[][] casLine(double cx, double cz, double yawDeg, int radius, int count) {

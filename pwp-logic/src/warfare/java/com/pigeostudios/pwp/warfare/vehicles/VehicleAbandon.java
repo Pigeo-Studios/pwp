@@ -30,6 +30,19 @@ public final class VehicleAbandon {
         return now - since >= limitTicks ? Action.RETURN : Action.KEEP;
     }
 
+    /** За сколько секунд до возврата предупредить команду (как в Squad — «машина брошена»). */
+    public static final int WARN_SECONDS = 60;
+
+    /**
+     * Пора предупредить команду: машина брошена, до возврата осталось не больше {@link #WARN_SECONDS} и
+     * предупреждения по этой машине ещё не было (его снимает возврат экипажа/своих — метка «брошена с» сбрасывается).
+     */
+    public static boolean shouldWarn(long since, long now, long limitTicks, boolean alreadyWarned) {
+        if (alreadyWarned || since < 0 || limitTicks <= 0) return false;
+        int left = secondsLeft(since, now, limitTicks);
+        return left > 0 && left <= WARN_SECONDS;
+    }
+
     /** Секунд до возврата (для предупреждения), 0 — не брошена или уже пора. */
     public static int secondsLeft(long since, long now, long limitTicks) {
         if (since < 0) return 0;

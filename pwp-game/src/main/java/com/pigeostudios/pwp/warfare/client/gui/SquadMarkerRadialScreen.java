@@ -73,6 +73,11 @@ public class SquadMarkerRadialScreen extends WarfareRadialScreen {
                 Entry.of(Component.translatable("gui.pwpwarfare.radial.item.attack"), WarfareIcon.TARGET, send(1))
                         .accent(WTheme.ORDER_ATTACK),
                 Entry.of(Component.translatable("gui.pwpwarfare.radial.item.defend"), WarfareIcon.SHIELD, send(2))
-                        .accent(WTheme.ORDER_DEFEND));
+                        .accent(WTheme.ORDER_DEFEND),
+                // как в Squad: приказ снимается одной кнопкой, не ждёт 5 минут до угасания
+                Entry.of(
+                        Component.translatable("gui.pwpwarfare.radial.item.clear_order"),
+                        WarfareIcon.TRASH,
+                        send(PacketSquadMarker.CLEAR)));
     }
 }

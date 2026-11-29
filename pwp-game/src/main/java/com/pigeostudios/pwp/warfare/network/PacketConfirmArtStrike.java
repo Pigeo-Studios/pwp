@@ -49,7 +49,8 @@ public class PacketConfirmArtStrike {
                                     player,
                                     com.pigeostudios.pwp.warfare.match.CommanderRules.Ability.ARTILLERY,
                                     request.pos.getX(),
-                                    request.pos.getZ());
+                                    request.pos.getZ(),
+                                    Float.NaN);
                             if (err != null) {
                                 // на кулдауне/далеко — запрос остаётся, командир ответит позже
                                 if (!err.isEmpty()) com.pigeostudios.pwp.warfare.util.PlayerFeedback.deny(player, err);

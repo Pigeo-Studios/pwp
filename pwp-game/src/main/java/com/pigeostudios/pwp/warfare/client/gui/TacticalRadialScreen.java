@@ -164,7 +164,11 @@ public class TacticalRadialScreen extends WarfareRadialScreen {
         private Entry use(String ability, String key, WarfareIcon icon) {
             boolean ready = com.pigeostudios.pwp.warfare.client.CommanderClient.secondsLeft(ability) <= 0;
             return Entry.of(Component.translatable(key), icon, () -> {
-                        PacketHandler.INSTANCE.sendToServer(new CommanderAbilities.Use(ability, at.getX(), at.getZ()));
+                        // из мира: авиаудар заходит туда, куда смотрит командир (MC-рысканье 0 — юг → азимут +180)
+                        var self = Minecraft.getInstance().player;
+                        float heading = self == null ? Float.NaN : self.getYRot() + 180F;
+                        PacketHandler.INSTANCE.sendToServer(
+                                new CommanderAbilities.Use(ability, at.getX(), at.getZ(), heading));
                         onClose();
                     })
                     .detail(Component.literal(com.pigeostudios.pwp.warfare.client.CommanderClient.readyText(ability)))

@@ -335,6 +335,11 @@ public class GameLogicEvents {
                                 Entity vEntity = level.getEntity(record.uuid);
                                 if (vEntity != null && vEntity.isAlive()) {
                                     float currentYaw = vEntity.getYRot();
+                                    int claim = WarfareData.of(vEntity).getInt(WarfareKeys.VEHICLE_CLAIM_SQUAD);
+                                    if (record.claimSquad != claim) {
+                                        record.claimSquad = claim;
+                                        needsSync = true;
+                                    }
                                     if (record.x != vEntity.getX() || record.yaw != currentYaw) {
                                         record.x = vEntity.getX();
                                         record.y = vEntity.getY();

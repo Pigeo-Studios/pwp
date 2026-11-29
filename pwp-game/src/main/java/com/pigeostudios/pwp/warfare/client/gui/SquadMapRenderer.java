@@ -64,6 +64,8 @@ public class SquadMapRenderer {
     private boolean isDraggingMap;
     private double lastMouseX, lastMouseY;
     public PathPoint previewStart, previewEnd;
+    /** Прицеливание авиаудара командиром: центр (x,z) и азимут захода; null — не идёт. */
+    public double[] casAim;
 
     public List<List<PathPoint>> pathGroups() {
         return com.pigeostudios.pwp.warfare.client.PathCache.groups;
@@ -213,7 +215,8 @@ public class SquadMapRenderer {
         renderArtilleryZones(g, cx, cz, bpp);
         renderStructures(g, cx, cz, bpp);
         renderVehiclePads(g, cx, cz, bpp);
-        renderVehicles(g, cx, cz, bpp);
+        hoveredVehicle = null;
+        renderVehicles(g, cx, cz, bpp, mx, my);
         renderAllPlayers(g, p, cx, cz, bpp);
         renderSquadMarkerLogic(g, cx, cz, bpp);
         renderTacticalMarkers(g, cx, cz, bpp);
@@ -222,6 +225,7 @@ public class SquadMapRenderer {
         drawMarkers(g, cx, cz);
         drawPath(g, cx, cz);
         drawPreview(g, cx, cz);
+        drawCasAim(g, cx, cz);
 
         MapLayers.noMap(g, font, v);
         MapLayers.loading(g, font, v);
@@ -560,7 +564,19 @@ public class SquadMapRenderer {
         }
     }
 
-    private void renderVehicles(GuiGraphics g, double cx, double cz, double bpp) {
+    /** Машина под курсором (последний кадр) — экран карты показывает тултип: тип и отряд-владелец. */
+    public WarfareWorldData.VehicleRecord hoveredVehicle;
+
+    /** Отряд своей команды по id (null — нет такого: машина свободна или отряд распался). */
+    public static WarfareWorldData.Squad claimSquad(WarfareWorldData.VehicleRecord r) {
+        if (r == null || r.claimSquad == 0) return null;
+        for (var s : ClientData.clientSquads) {
+            if (s.id == r.claimSquad && s.team != null && s.team.equalsIgnoreCase(r.team)) return s;
+        }
+        return null;
+    }
+
+    private void renderVehicles(GuiGraphics g, double cx, double cz, double bpp, int mx, int my) {
         if (ClientData.clientVehicles == null || ClientData.clientVehicles.isEmpty()) return;
         Minecraft mc = Minecraft.getInstance();
         String myTeam = "NEUTRAL";
@@ -591,6 +607,22 @@ public class SquadMapRenderer {
             g.blit(icon, -6, -6, 12, 12, 0, 0, 16, 16, 16, 16);
             g.pose().popPose();
             setFilter(icon, false);
+            int half = Math.round(8 * bs);
+            // номер отряда-владельца в углу значка, как в Squad
+            var sq = claimSquad(record);
+            if (sq != null) {
+                var font = mc.font;
+                String n = String.valueOf(sq.id);
+                int w = font.width(n) + 2;
+                int bx = sx + half - w + 2, by = sy - half - 3;
+                g.pose().pushPose();
+                g.pose().translate(0, 0, 160);
+                g.fill(bx - 1, by - 1, bx + w + 1, by + font.lineHeight, own ? 0xFF5FBF5F : 0xFFD05050);
+                g.fill(bx, by, bx + w, by + font.lineHeight - 1, 0xEE101418);
+                g.drawString(font, n, bx + 1, by, 0xFFFFFFFF, false);
+                g.pose().popPose();
+            }
+            if (Math.abs(mx - sx) <= half && Math.abs(my - sy) <= half) hoveredVehicle = record;
         }
     }
 
@@ -872,6 +904,31 @@ public class SquadMapRenderer {
                     getCharlieMarkerIcon(mySquad.charlieMarker.type),
                     -16711766,
                     mySquad.charlieMarker.type != 0);
+        // командир, как в Squad, видит приказы всех отрядов своей команды (без линии к себе, с номером отряда);
+        // лидеры и бойцы — только свой отряд
+        int cmdId = "RED".equalsIgnoreCase(mySquad.team) ? ClientData.redCMDId : ClientData.blueCMDId;
+        if (cmdId == -1 || mySquad.id != cmdId || !myName.equals(mySquad.leader)) return;
+        var font = Minecraft.getInstance().font;
+        for (var s : ClientData.clientSquads) {
+            if (s == mySquad || s.marker == null || s.marker.type == 6) continue;
+            if (s.team == null || !s.team.equalsIgnoreCase(mySquad.team)) continue;
+            drawMapMarkerAndLine(
+                    g,
+                    cx,
+                    cz,
+                    bpp,
+                    s.marker,
+                    getSquadMarkerIcon(s.marker.type),
+                    getSquadMarkerColor(s.marker.type),
+                    false);
+            int sx = toScreenX(s.marker.x, cx), sy = toScreenZ(s.marker.z, cz);
+            if (!inMap(sx, sy)) continue;
+            String n = String.valueOf(s.id);
+            g.pose().pushPose();
+            g.pose().translate(0, 0, 600);
+            g.drawString(font, n, sx + 7, sy - 9, 0xFFFFFFFF, true);
+            g.pose().popPose();
+        }
     }
 
     private void drawMapMarkerAndLine(
@@ -1469,6 +1526,27 @@ public class SquadMapRenderer {
         g.fill(0, -1, (int) len, 2, UIDraw.fade(0x66000000, pathOpacity));
         g.fill(0, 0, (int) len, 1, UIDraw.fade(col, pathOpacity));
         pose.popPose();
+    }
+
+    /** Линия авиаудара: точки разрывов и стрелка захода (как в Squad — направление выбирает командир). */
+    private void drawCasAim(GuiGraphics g, double cx, double cz) {
+        if (casAim == null) return;
+        var a = com.pigeostudios.pwp.warfare.match.CommanderRules.Ability.CAS;
+        double[][] pts =
+                com.pigeostudios.pwp.warfare.match.CommanderRules.casLine(casAim[0], casAim[1], casAim[2], a.radius, 6);
+        int x1 = toScreenX(pts[0][0], cx), y1 = toScreenZ(pts[0][1], cz);
+        int x2 = toScreenX(pts[pts.length - 1][0], cx), y2 = toScreenZ(pts[pts.length - 1][1], cz);
+        drawPathLine(g, x1, y1, x2, y2, 0xFFFF5544);
+        for (double[] p : pts) {
+            int px = toScreenX(p[0], cx), py = toScreenZ(p[1], cz);
+            g.fill(px - 2, py - 2, px + 2, py + 2, 0xFFFF5544);
+        }
+        // стрелка на конце линии
+        double ang = Math.atan2(y2 - y1, x2 - x1);
+        for (int s = -1; s <= 1; s += 2) {
+            double b = ang + Math.PI + s * Math.toRadians(30);
+            drawPathLine(g, x2, y2, (int) (x2 + Math.cos(b) * 8), (int) (y2 + Math.sin(b) * 8), 0xFFFF5544);
+        }
     }
 
     private void drawPreview(GuiGraphics g, double cx, double cz) {

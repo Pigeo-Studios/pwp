@@ -11,6 +11,9 @@ import net.minecraftforge.network.NetworkEvent.Context;
 // Пакет размещения маркера отряда на карте
 // Отправляется лидерами отделений для указания позиций
 public class PacketSquadMarker {
+    /** Тип «снять приказ»: убирает приказ своего звена (лидер — и путевые ромбы). */
+    public static final int CLEAR = -1;
+
     private final int x;
     private final int z;
     private final int type;
@@ -35,7 +38,9 @@ public class PacketSquadMarker {
     public static void handle(PacketSquadMarker msg, Supplier<Context> ctx) {
         ctx.get().enqueueWork(() -> {
             ServerPlayer player = ctx.get().getSender();
-            if (player != null) {
+            // 0..3 — двигаться/атаковать/оборонять/строить, 6 — ромб, -1 — снять приказ; прочее — битый ввод
+            boolean known = msg.type == CLEAR || (msg.type >= 0 && msg.type <= 3) || msg.type == 6;
+            if (player != null && known) {
                 ServerLevel level = player.serverLevel();
                 WarfareWorldData data = WarfareWorldData.get(level);
                 long expiry = GameClock.worldTicks(level) + 6000L;
@@ -44,7 +49,10 @@ public class PacketSquadMarker {
                 for (WarfareWorldData.Squad s : data.squadRegistry.squads) {
                     if (s.members.contains(pName)) {
                         if (s.leader.equals(pName)) {
-                            if (msg.type == 6) {
+                            if (msg.type == CLEAR) {
+                                s.marker = null;
+                                s.rhombusMarkers.clear();
+                            } else if (msg.type == 6) {
                                 if (s.rhombusMarkers.size() >= 5) {
                                     s.rhombusMarkers.remove(0);
                                 }
@@ -55,7 +63,9 @@ public class PacketSquadMarker {
                                 s.marker = new WarfareWorldData.SquadMarker(msg.x, 64, msg.z, msg.type, expiry, false);
                             }
                         } else if (s.bravoLeader.equals(pName)) {
-                            if (msg.type != 6) {
+                            if (msg.type == CLEAR) {
+                                s.bravoMarker = null;
+                            } else if (msg.type != 6) {
                                 s.bravoMarker =
                                         new WarfareWorldData.SquadMarker(msg.x, 64, msg.z, msg.type, expiry, false);
                             }
@@ -64,7 +74,9 @@ public class PacketSquadMarker {
                                 break;
                             }
 
-                            if (msg.type != 6) {
+                            if (msg.type == CLEAR) {
+                                s.charlieMarker = null;
+                            } else if (msg.type != 6) {
                                 s.charlieMarker =
                                         new WarfareWorldData.SquadMarker(msg.x, 64, msg.z, msg.type, expiry, false);
                             }

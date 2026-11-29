@@ -46,6 +46,30 @@ class Stage15RulesTest {
     }
 
     @Test
+    void commanderCallsOnlyFromHabOrMain() {
+        assertNull(CommanderRules.callDenyReason(true, Double.POSITIVE_INFINITY), "в мейне — можно");
+        assertNull(CommanderRules.callDenyReason(false, 30 * 30), "на границе радиуса ХАБа — можно");
+        assertEquals("pwpwarfare.cmd.error.no_hab", CommanderRules.callDenyReason(false, 31 * 31));
+        assertEquals("pwpwarfare.cmd.error.no_hab", CommanderRules.callDenyReason(false, Double.POSITIVE_INFINITY));
+    }
+
+    @Test
+    void casHeadingChosenOnMapOrFromCommander() {
+        assertEquals(0, CommanderRules.bearing(0, 0, 0, -10), 1e-9, "на север");
+        assertEquals(90, CommanderRules.bearing(0, 0, 10, 0), 1e-9, "на восток");
+        assertEquals(180, CommanderRules.bearing(0, 0, 0, 10), 1e-9);
+        assertEquals(270, CommanderRules.bearing(0, 0, -10, 0), 1e-9);
+        // выбрано на карте — как есть (по модулю 360)
+        assertEquals(45, CommanderRules.casHeading(45F, 999, 999, 0, 0), 1e-9);
+        assertEquals(350, CommanderRules.casHeading(-10F, 0, 0, 0, 0), 1e-9);
+        // не выбрано — от командира к цели: командир южнее цели → летим на север
+        assertEquals(0, CommanderRules.casHeading(Float.NaN, 0, 100, 0, 0), 1e-9);
+        double[][] line = CommanderRules.casLine(0, 0, CommanderRules.casHeading(Float.NaN, 0, 100, 0, 0), 25, 2);
+        assertEquals(25, line[0][1], 1e-9, "первый разрыв — со стороны командира");
+        assertEquals(-25, line[1][1], 1e-9);
+    }
+
+    @Test
     void staminaDrainsRecoversAndSways() {
         Stamina s = new Stamina();
         assertEquals(0F, s.sway());

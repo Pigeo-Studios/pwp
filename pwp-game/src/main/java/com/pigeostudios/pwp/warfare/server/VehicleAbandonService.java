@@ -25,11 +25,14 @@ public final class VehicleAbandonService {
 
     /** Машина → «брошена с» (worldTicks); в памяти — после перезапуска отсчёт начнётся заново. */
     private static final Map<UUID, Long> SINCE = new HashMap<>();
+    /** Машины, о которых команду уже предупредили (сбрасывается, когда машина перестала быть брошенной). */
+    private static final java.util.Set<UUID> WARNED = new java.util.HashSet<>();
 
     public static void tick(ServerLevel level, WarfareWorldData data) {
         int seconds = WarfareConfig.VEHICLE_ABANDON_SECONDS.get();
         if (seconds <= 0) {
             SINCE.clear();
+            WARNED.clear();
             return;
         }
         long limit = seconds * 20L;
@@ -48,10 +51,22 @@ public final class VehicleAbandonService {
                 returnToPool(level, data, rec, e);
                 continue;
             }
+            if (VehicleAbandon.shouldWarn(since, now, limit, WARNED.contains(rec.uuid))) {
+                WARNED.add(rec.uuid);
+                tellTeam(
+                        level,
+                        rec.team,
+                        net.minecraft.network.chat.Component.translatable(
+                                        "pwpwarfare.msg.vehicle.abandoned_warn",
+                                        kind(rec),
+                                        VehicleAbandon.secondsLeft(since, now, limit))
+                                .withStyle(net.minecraft.ChatFormatting.GOLD));
+            }
             if (since >= 0) seen.put(rec.uuid, since);
         }
         SINCE.clear();
         SINCE.putAll(seen);
+        WARNED.retainAll(seen.keySet());
     }
 
     private static boolean friendlyNear(ServerLevel level, Entity vehicle, String team, double r) {
@@ -71,15 +86,23 @@ public final class VehicleAbandonService {
         e.discard();
         data.setDirty();
         PacketHandler.sendToAllClients(level, data);
-        String kind = rec.type != null && !rec.type.isEmpty() ? rec.type : "?";
-        for (ServerPlayer p : new ArrayList<>(level.players())) {
-            if (p.getTeam() != null && p.getTeam().getName().equalsIgnoreCase(rec.team)) {
-                p.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
+        tellTeam(
+                level,
+                rec.team,
+                net.minecraft.network.chat.Component.translatable(
                                 "pwpwarfare.msg.vehicle.abandoned_returned",
-                                kind,
+                                kind(rec),
                                 WarfareConfig.VEHICLE_ABANDON_SECONDS.get())
                         .withStyle(net.minecraft.ChatFormatting.YELLOW));
-            }
+    }
+
+    private static String kind(WarfareWorldData.VehicleRecord rec) {
+        return rec.type != null && !rec.type.isEmpty() ? rec.type : "?";
+    }
+
+    private static void tellTeam(ServerLevel level, String team, net.minecraft.network.chat.Component msg) {
+        for (ServerPlayer p : new ArrayList<>(level.players())) {
+            if (p.getTeam() != null && p.getTeam().getName().equalsIgnoreCase(team)) p.sendSystemMessage(msg);
         }
     }
 }

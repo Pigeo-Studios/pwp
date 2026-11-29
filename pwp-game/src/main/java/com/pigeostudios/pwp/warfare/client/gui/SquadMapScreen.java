@@ -190,16 +190,21 @@ public class SquadMapScreen extends Screen {
         map.render(g, mx, my, pt);
         renderRightPanel(g, l, mx, my);
         renderBottomBar(g, l);
+        if (!ctx.visible && !contextMenu.isVisible() && map.hoveredVehicle != null && map.isMouseOver(mx, my))
+            UITooltip.render(g, vehicleTip(map.hoveredVehicle), mx, my, width, height, 1F);
         if (ctx.visible) ctx.render(g, mx, my);
         if (contextMenu.isVisible()) contextMenu.render(g, mx, my);
-        if (pathActive) {
+        if (pathActive || map.casAim != null) {
             Rect hint =
                     l.map().bottomStrip(font.lineHeight + Spacing.SM).inset(Spacing.XXL, 0, Spacing.XXL, Spacing.XS);
             UIDraw.rect(g, hint, PWPTheme.Styles.Tooltip.BG);
             WDraw.text(
                     g,
                     font,
-                    Component.translatable("gui.pwpwarfare.deploy.map.path_hint"),
+                    Component.translatable(
+                            map.casAim != null
+                                    ? "gui.pwpwarfare.map.cas_aim_hint"
+                                    : "gui.pwpwarfare.deploy.map.path_hint"),
                     hint,
                     Align.CENTER,
                     WTheme.STATUS_OK,
@@ -207,6 +212,17 @@ public class SquadMapScreen extends Screen {
                     1F);
         }
         super.render(g, mx, my, pt);
+    }
+
+    /** Тултип значка машины: тип (категория пула) и за каким отрядом закреплена. */
+    private static UITooltip.Content vehicleTip(com.pigeostudios.pwp.warfare.world.WarfareWorldData.VehicleRecord r) {
+        String key = com.pigeostudios.pwp.warfare.vehicles.VehicleCategory.langKey(r.category);
+        Component title = key != null ? Component.translatable(key) : Component.literal(r.type);
+        var sq = SquadMapRenderer.claimSquad(r);
+        Component line = sq != null
+                ? Component.translatable("gui.pwpwarfare.map.vehicle.claimed_by", sq.id, sq.name == null ? "" : sq.name)
+                : Component.translatable("gui.pwpwarfare.map.vehicle.unclaimed");
+        return new UITooltip.Content(title, List.of(line));
     }
 
     private Layout layout() {
@@ -384,6 +400,7 @@ public class SquadMapScreen extends Screen {
 
     @Override
     public void mouseMoved(double mx, double my) {
+        if (map.casAim != null && map.inMap(mx, my)) map.casAim[2] = casHeadingAt(mx, my);
         if (pathActive && map.previewStart != null && map.inMap(mx, my))
             map.previewEnd = new PathPoint(toWorldX(mx), toWorldZ(my));
         super.mouseMoved(mx, my);
@@ -408,6 +425,16 @@ public class SquadMapScreen extends Screen {
             return true;
         }
 
+        if (map.casAim != null) {
+            double[] aim = map.casAim;
+            map.casAim = null;
+            if (btn == 0 && map.isMouseOver(mx, my)) {
+                aim[2] = casHeadingAt(aim, mx, my);
+                PacketHandler.INSTANCE.sendToServer(new com.pigeostudios.pwp.warfare.server.CommanderAbilities.Use(
+                        "CAS", (int) Math.floor(aim[0]), (int) Math.floor(aim[1]), (float) aim[2]));
+            }
+            return true;
+        }
         if (!map.isMouseOver(mx, my)) return super.mouseClicked(mx, my, btn);
         int wx = toWorldX(mx), wz = toWorldZ(my);
 
@@ -460,6 +487,10 @@ public class SquadMapScreen extends Screen {
                     // запрос арты лидером — командир получает окно «подтвердить / отклонить»
                     PacketHandler.INSTANCE.sendToServer(new com.pigeostudios.pwp.warfare.network.PacketPlaceMapMarker(
                             wx2, wz2, "Artillery Request"));
+                    ctx.close();
+                } else if ("CAS".equals(ability)) {
+                    // авиаудар: второй клик на карте задаёт направление захода (как в Squad)
+                    map.casAim = new double[] {wx2 + 0.5, wz2 + 0.5, defaultCasHeading(wx2 + 0.5, wz2 + 0.5)};
                     ctx.close();
                 } else if (ability != null) {
                     PacketHandler.INSTANCE.sendToServer(
@@ -518,6 +549,10 @@ public class SquadMapScreen extends Screen {
             }
             if (contextMenu.isVisible()) {
                 contextMenu.hide();
+                return true;
+            }
+            if (map.casAim != null) {
+                map.casAim = null;
                 return true;
             }
             if (pathActive) {
@@ -698,6 +733,29 @@ public class SquadMapScreen extends Screen {
         if (parent instanceof com.pigeostudios.pwp.warfare.client.gui.DeployScreen)
             ((com.pigeostudios.pwp.warfare.client.gui.DeployScreen) parent).selectedSpawn = spawnId;
         Minecraft.getInstance().setScreen(parent);
+    }
+
+    private double casHeadingAt(double mx, double my) {
+        return map.casAim == null ? 0 : casHeadingAt(map.casAim, mx, my);
+    }
+
+    /** Азимут захода авиаудара от центра к курсору; у самого центра — от командира к цели. */
+    private double casHeadingAt(double[] aim, double mx, double my) {
+        LocalPlayer p = Minecraft.getInstance().player;
+        if (p == null) return aim[2];
+        double wx = map.getCenterX(p) + (mx - (mX + mMapW / 2.0)) * map.getBlocksPerPixel();
+        double wz = map.getCenterZ(p) + (my - (mY + mMapH / 2.0)) * map.getBlocksPerPixel();
+        double dx = wx - aim[0], dz = wz - aim[1];
+        double min = com.pigeostudios.pwp.warfare.match.CommanderRules.CAS_AIM_MIN;
+        if (dx * dx + dz * dz < min * min) return defaultCasHeading(aim[0], aim[1]);
+        return com.pigeostudios.pwp.warfare.match.CommanderRules.bearing(aim[0], aim[1], wx, wz);
+    }
+
+    private static double defaultCasHeading(double tx, double tz) {
+        LocalPlayer p = Minecraft.getInstance().player;
+        return p == null
+                ? 0
+                : com.pigeostudios.pwp.warfare.match.CommanderRules.casHeading(Float.NaN, p.getX(), p.getZ(), tx, tz);
     }
 
     private int toWorldX(double mx) {
