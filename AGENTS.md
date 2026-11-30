@@ -192,7 +192,8 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
   наложение — `ModeLayout.apply` (pwp-logic) в `WarfareMod.applyMapConfig`; паттерн режима закреплён за ним
   (`ModePatterns.choose`: AAS его не получит). Спавн без `y` — на поверхности (`WarfareMod.spawnPos`). Версия раскладки
   из БД участок режима не перетирает, «навсегда» его не сохранить (`MapLayoutState.modeLayout`).
-- Техника — во всех режимах, кроме «Разминки» (`Mode.vehicles`, тест `ModeLayoutTest`: у каждой команды ≥1 площадка).
+- Техника — во всех режимах (`Mode.vehicles`, тест `ModeLayoutTest`: у каждой команды ≥1 площадка); «Разминка» — 2 MRAP +
+  транспорт в мейне и своя граница участка (`modes.warmup.mapBounds`, ~1,1 км), без снабжения (ФОБ без грузовика).
   Малый режим («Плацдарм», «Стычка», «Разминка» — `GameModes.isSmall`): ближе ралли/ФОБы, ожидание ≤ 90 с —
   `SmallModeRules`, лёгкая дивизия — `DivisionPlan.sizeFor`. ФОБ без грузовика и с запасом 500/500 — только если у
   команды нет площадки с машиной снабжения (`VehicleRegistry.teamHasLogistics`), не по режиму. Убыль тикетов —

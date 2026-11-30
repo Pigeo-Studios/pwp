@@ -243,7 +243,7 @@ public final class MatchAdmin {
         if (t.equals("BLUE")) data.match.blueDivision = id;
         else data.match.redDivision = id;
         data.chooseDivision(t);
-        // режим без техники (Разминка) — площадки не заполнять (как StagingService.tickVehicles)
+        // режим без техники — площадки не заполнять (как StagingService.tickVehicles)
         if (!data.match.isGameStarted && com.pwp.api.match.GameModes.hasVehicles(data.match.gameMode))
             data.fillVehicleSpawnersFromFactionDefaults(level);
         sync(level, data);

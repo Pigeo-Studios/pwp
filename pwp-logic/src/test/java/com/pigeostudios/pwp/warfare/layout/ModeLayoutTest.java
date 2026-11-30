@@ -206,10 +206,10 @@ class ModeLayoutTest {
         }
     }
 
-    // ---------- техника во всех режимах, кроме разминки (решение владельца 30.11.2026) ----------
+    // ---------- техника во всех режимах (решение владельца 30.11.2026) ----------
 
     @Test
-    void everyModeButWarmupHasPadsForBothTeams() throws IOException {
+    void everyModeHasPadsForBothTeams() throws IOException {
         for (Path cfg : maps()) {
             JsonObject map = read(cfg);
             for (GameModes.Mode mode : GameModes.all()) {
@@ -222,9 +222,44 @@ class ModeLayoutTest {
                     long pads =
                             l.vehicleSlots().stream().filter(s -> s.team() == t).count();
                     if (mode.vehicles()) assertTrue(pads >= 1, cfg + " " + mode.id() + " " + t + ": нет площадок");
-                    else assertEquals(0, pads, cfg + " " + mode.id() + " " + t + ": в разминке площадок нет");
+                    else assertEquals(0, pads, cfg + " " + mode.id() + " " + t + ": режим без техники");
                 }
             }
+        }
+    }
+
+    /**
+     * Разминка (1–5 игроков): пара лёгких машин на команду в своём мейне, без снабжения (ФОБ без грузовика —
+     * {@code VehicleRegistry.teamHasLogistics}); граница участка вмещает мейны и точку с запасом, но не вся карта.
+     */
+    @Test
+    void warmupHasFewLightPadsAndOwnBorder() throws IOException {
+        for (Path cfg : maps()) {
+            JsonObject map = read(cfg);
+            if (!map.has("modes") || !map.getAsJsonObject("modes").has("warmup")) continue;
+            MapLayout l = MapLayoutCodec.read(matchRoot(map, "warmup")).layout();
+            for (Team t : Team.values()) {
+                List<MapLayout.VehicleSlot> pads =
+                        l.vehicleSlots().stream().filter(s -> s.team() == t).toList();
+                assertTrue(pads.size() <= 4, cfg + " " + t + ": в разминке много техники");
+                MapLayout.MainZoneDef main = l.mainOf(t);
+                for (MapLayout.VehicleSlot s : pads) {
+                    assertTrue(
+                            java.util.Set.of("MRAP", "TRANSPORT").contains(s.role()),
+                            cfg + " " + t + ": в разминке только лёгкие машины, а не " + s.role());
+                    assertTrue(main.containsXZ(s.pos().x(), s.pos().z()), cfg + " " + t + ": площадка вне мейна " + s);
+                }
+            }
+            MapLayout.Border b = l.border();
+            assertNotNull(b, cfg + ": у разминки своя граница");
+            assertTrue(b.complete());
+            assertTrue(b.sizeBlocks() >= 800 && b.sizeBlocks() <= 1600, cfg + ": граница разминки " + b.sizeBlocks());
+            for (Team t : Team.values()) {
+                Box m = l.mainOf(t).box();
+                assertTrue(b.containsXZ(m.minX() - 100, m.minZ() - 100), cfg + " " + t + ": мейн у края границы");
+                assertTrue(b.containsXZ(m.maxX() + 100, m.maxZ() + 100), cfg + " " + t + ": мейн у края границы");
+            }
+            assertTrue(b.containsBox(l.points().get(0).box()), cfg + ": точка вне границы");
         }
     }
 

@@ -53,7 +53,7 @@ class GameModesTest {
     void skirmishAnyOrder() {
         List<PointState> all = List.of(a("NEUTRAL"), b("NEUTRAL"), c("RED"));
         for (PointState p : all) assertTrue(GameModes.canCapture(GameModes.SKIRMISH, p, "BLUE", all, "RED"));
-        assertTrue(GameModes.SKIRMISH.vehicles(), "техника во всех режимах, кроме разминки");
+        assertTrue(GameModes.SKIRMISH.vehicles(), "техника во всех режимах");
         assertTrue(GameModes.SKIRMISH.small());
     }
 
@@ -122,9 +122,9 @@ class GameModesTest {
     }
 
     @Test
-    void vehiclesInEveryModeButWarmup() {
+    void vehiclesInEveryMode() {
         for (GameModes.Mode m : GameModes.all()) {
-            assertEquals(m != GameModes.WARMUP, m.vehicles(), m.id());
+            assertTrue(m.vehicles(), m.id() + ": техника во всех режимах (в разминке — пара лёгких машин)");
             assertEquals(m.vehicles(), GameModes.hasVehicles(m.id()));
         }
         assertTrue(GameModes.hasVehicles(null), "неизвестный режим — как AAS");
