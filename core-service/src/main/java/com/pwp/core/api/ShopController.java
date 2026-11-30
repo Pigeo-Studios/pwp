@@ -13,7 +13,7 @@ public class ShopController {
         });
 
         // Покупка за Coins из игрового магазина (этап 8 ROADMAP). Только игровой сервер (AccessPolicy): игрок
-        // нажимает «Купить» в игре, сервер проверяет его и шлёт uuid. Реальные деньги — /donate/process.
+        // нажимает «Купить» в игре, сервер проверяет его и шлёт uuid. Реальные деньги не принимаются (/donate/process отключён, docs/MONETIZATION.md).
         app.post("/api/v1/shop/buy", ctx -> {
             BuyRequest req = ctx.bodyAsClass(BuyRequest.class);
             if (req == null || req.uuid == null || req.skinId == null

@@ -18,7 +18,7 @@ import net.minecraft.server.level.ServerPlayer;
  * Игровой магазин за Coins (этап 8 ROADMAP). Тип данных {@code shop}: товары {@code /api/v1/shop} + баланс +
  * «уже куплено» из инвентаря косметики. Покупка — C2S {@link Buy}: игрок шлёт только skinId, сервер сам
  * подставляет его uuid и зовёт атомарную покупку core-service ({@code POST /api/v1/shop/buy}, списание и выдача
- * одной транзакцией). Реальные деньги в игре не принимаются — только сайт/лаунчер ({@code /donate/process}).
+ * одной транзакцией). Реальные деньги не принимаются нигде ({@code /donate/process} отключён).
  */
 public final class ShopData {
     public static final String TYPE = "shop";

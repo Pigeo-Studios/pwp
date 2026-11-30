@@ -1,0 +1,19 @@
+{
+  "_comment": "Скопируй в config.json (он не в git). Ключ API — переменная окружения PWP_CORE_KEY, не сюда. mode: schedule | evening | always",
+  "core_api_url": "http://127.0.0.1:8080",
+  "mode": "evening",
+  "evening": { "start": "19:00", "end": "23:00", "weekend_end": "01:00" },
+  "status_dir": "../bots",
+  "start_command": "",
+  "stop_command": "",
+  "check_interval": 5,
+  "schedule": {
+    "monday":    [{ "start": "19:00", "end": "23:00" }],
+    "tuesday":   [{ "start": "19:00", "end": "23:00" }],
+    "wednesday": [{ "start": "19:00", "end": "23:00" }],
+    "thursday":  [{ "start": "19:00", "end": "23:00" }],
+    "friday":    [{ "start": "19:00", "end": "01:00" }],
+    "saturday":  [{ "start": "14:00", "end": "17:00" }, { "start": "19:00", "end": "01:00" }],
+    "sunday":    [{ "start": "14:00", "end": "17:00" }, { "start": "18:00", "end": "01:00" }]
+  }
+}

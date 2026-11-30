@@ -14,8 +14,36 @@ def msk_now():
     return datetime.now(timezone.utc) + MSK
 
 
+# Режим вечера: каждый день одно окно (по умолчанию 19:00–23:00 МСК, в пятницу и выходные — до 01:00).
+EVENING_DEFAULT = {"start": "19:00", "end": "23:00", "weekend_end": "01:00"}
+DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+
+
+def evening_schedule(ev):
+    ev = {**EVENING_DEFAULT, **(ev or {})}
+    out = {}
+    for d in DAYS:
+        end = ev["weekend_end"] if d in ("friday", "saturday", "sunday") else ev["end"]
+        out[d] = [{"start": ev["start"], "end": end}]
+    return out
+
+
 def load_config():
-    return json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
+    """config.json (не в git) поверх значений по умолчанию; ключ API — из окружения PWP_CORE_KEY."""
+    cfg = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
+    cfg.setdefault("core_api_url", "http://127.0.0.1:8080")
+    env_key = os.environ.get("PWP_CORE_KEY")
+    if env_key:
+        cfg["core_api_key"] = env_key
+    # Пути — относительно репозитория, если не заданы: боты читают scheduler_status.json из bots/
+    cfg.setdefault("status_dir", str(BASE.parent / "bots"))
+    mode = cfg.get("mode", "schedule")
+    if mode == "evening":
+        cfg["schedule"] = evening_schedule(cfg.get("evening"))
+    elif mode == "always":
+        cfg["schedule"] = {d: [{"start": "00:00", "end": "00:00"}] for d in DAYS}
+    cfg.setdefault("schedule", {})
+    return cfg
 
 
 def parse_time(tstr, base):
@@ -45,7 +73,8 @@ def is_server_process_alive():
             shell=True, timeout=5,
         )
         return r.returncode == 0
-    except Exception:
+    except Exception as e:
+        print(f"[SCHEDULER] netstat failed: {e}", file=sys.stderr)
         return False
 
 
@@ -54,18 +83,24 @@ def start_server(cfg):
         'taskkill /f /fi "WINDOWTITLE eq PWP Minecraft Server" 2>nul',
         shell=True, timeout=5, capture_output=True,
     )
-    cmd = cfg["start_command"]
+    cmd = cfg.get("start_command")
+    if not cmd:
+        print("[SCHEDULER] start_command не задан в config.json — запуск пропущен", file=sys.stderr)
+        return
     print(f"[SCHEDULER] Starting: {cmd}")
     subprocess.Popen(cmd, shell=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 def stop_server(cfg):
-    cmd = cfg["stop_command"]
+    cmd = cfg.get("stop_command")
+    if not cmd:
+        print("[SCHEDULER] stop_command не задан в config.json — остановка пропущена", file=sys.stderr)
+        return
     print(f"[SCHEDULER] Stopping: {cmd}")
     try:
         subprocess.run(cmd, shell=True, timeout=10)
-    except Exception:
-        pass
+    except Exception as e:
+        print(f"[SCHEDULER] stop failed: {e}", file=sys.stderr)
 
 
 def get_online_count(cfg):
@@ -73,12 +108,13 @@ def get_online_count(cfg):
         api = cfg["core_api_url"]
         req = Request(
             f"{api}/api/v1/network/status",
-            headers={"Authorization": f"Bearer {cfg['core_api_key']}"},
+            headers={"Authorization": f"Bearer {cfg.get('core_api_key', '')}"},
         )
         with urlopen(req, timeout=3) as r:
             data = json.loads(r.read())
         return data.get("data", {}).get("online", 0)
-    except Exception:
+    except Exception as e:
+        print(f"[SCHEDULER] online check failed: {e}", file=sys.stderr)
         return 0
 
 
@@ -153,11 +189,13 @@ def format_next(start, end, now):
 
 def main():
     cfg = load_config()
-    bots_dir = Path(cfg["message_id_file"]).parent
-    status_file = bots_dir / "scheduler_status.json"
+    status_dir = Path(cfg["status_dir"])
+    if not status_dir.is_absolute():
+        status_dir = (BASE / status_dir).resolve()
+    status_file = status_dir / "scheduler_status.json"
     interval = cfg.get("check_interval", 5)
 
-    print(f"[SCHEDULER] Started. Check interval: {interval}s")
+    print(f"[SCHEDULER] Started. Mode: {cfg.get('mode', 'schedule')}, check interval: {interval}s")
 
     last_state = None
     start_attempt_time = None

@@ -76,3 +76,6 @@ bots/reports_state.json
 bots/notify_subs.json
 # секреты core-service: пароль БД и ключи — только локально
 core-service/config.json
+
+# Шедулер: настоящий конфиг с ключами — только локально (пример — config.example.json)
+pwp-scheduler/config.json
