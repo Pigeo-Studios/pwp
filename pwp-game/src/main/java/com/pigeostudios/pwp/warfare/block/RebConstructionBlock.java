@@ -135,6 +135,7 @@ public class RebConstructionBlock extends BaseEntityBlock {
                 mini
                         ? com.pigeostudios.pwp.warfare.config.WarfareConfig.REB_MINI_BUILD_COST.get()
                         : com.pigeostudios.pwp.warfare.config.WarfareConfig.REB_BUILD_COST.get());
+        com.pigeostudios.pwp.warfare.stats.BuildCredit.completedAs(level, pos, reb); // очки стройки (этап 4)
         level.addFreshEntity(reb);
         level.removeBlock(pos, false);
     }

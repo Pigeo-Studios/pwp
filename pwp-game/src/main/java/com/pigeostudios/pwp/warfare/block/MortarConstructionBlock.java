@@ -103,6 +103,7 @@ public class MortarConstructionBlock extends BaseEntityBlock {
                         level.getBlockEntity(pos) instanceof MortarConstructionBlockEntity cbe ? cbe.getTeam() : "",
                         "MORTAR",
                         com.pigeostudios.pwp.warfare.build.Structure.MORTAR.cost);
+                com.pigeostudios.pwp.warfare.stats.BuildCredit.completedAs(level, pos, entity); // очки стройки (этап 4)
                 level.addFreshEntity(entity);
             } else {
                 LOG.error("Не удалось создать сущность superbwarfare:mortar");

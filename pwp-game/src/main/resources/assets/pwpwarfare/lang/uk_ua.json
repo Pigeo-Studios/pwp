@@ -1596,5 +1596,15 @@
     "gui.pwpwarfare.map.admin.teleport_btn": "Адмін: телепорт сюди (%s, %s)",
     "pwpwarfare.admin.map.teleport.no_ground": "Там немає землі, куди стати",
     "gui.pwpwarfare.hud.truck.fob_hint": "Біля ФОБу: [%s] — вивантажити або забрати. У кузові: будівництво %s, набої %s",
-    "gui.pwpwarfare.hud.truck.cargo": "Будівництво %s · Набої %s"
+    "gui.pwpwarfare.hud.truck.cargo": "Будівництво %s · Набої %s",
+    "pwpwarfare.xp.gain": "+%s XP · %s",
+    "pwpwarfare.xp.reason.kill": "Вбивство",
+    "pwpwarfare.xp.reason.assist": "Допомога у вбивстві",
+    "pwpwarfare.xp.reason.revive": "Піднято союзника",
+    "pwpwarfare.xp.reason.capture": "Захоплення точки",
+    "pwpwarfare.xp.reason.vehicle": "Знищено техніку",
+    "pwpwarfare.xp.reason.supply": "Підвіз",
+    "pwpwarfare.xp.reason.heal": "Лікування",
+    "pwpwarfare.xp.reason.build": "Будівництво",
+    "pwpwarfare.xp.reason.teamkill": "Тімкіл"
 }

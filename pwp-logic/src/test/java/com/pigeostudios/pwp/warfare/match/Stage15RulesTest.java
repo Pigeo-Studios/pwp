@@ -11,12 +11,17 @@ import org.junit.jupiter.api.Test;
 class Stage15RulesTest {
     @Test
     void scoreCountsTeamworkNotOnlyKills() {
-        assertEquals(0, ScoreRules.score(0, 0, 0, 0, 0, 0));
-        assertEquals(10 + 30 + 25 + 30 + 10, ScoreRules.score(1, 2, 1, 1, 250, 0));
+        assertEquals(0, ScoreRules.score(counters(0, 0, 0, 0, 0, 0)));
+        // 1 убийство, 2 подъёма, 1 захват, 1 машина, 250 снабжения (= 2 полные сотни)
+        assertEquals(10 + 30 + 25 + 30 + 4, ScoreRules.score(counters(1, 2, 1, 1, 250, 0)));
         // медик без убийств может обогнать стрелка
-        assertTrue(ScoreRules.score(0, 5, 0, 0, 0, 0) > ScoreRules.score(5, 0, 0, 0, 0, 0));
-        assertEquals(0, ScoreRules.score(0, 0, 0, 0, 0, 3), "тимкиллы не уводят в минус");
-        assertEquals(10, ScoreRules.score(3, 0, 0, 0, 0, 1));
+        assertTrue(ScoreRules.score(counters(0, 5, 0, 0, 0, 0)) > ScoreRules.score(counters(5, 0, 0, 0, 0, 0)));
+        assertEquals(0, ScoreRules.score(counters(0, 0, 0, 0, 0, 3)), "тимкиллы не уводят в минус");
+        assertEquals(10, ScoreRules.score(counters(3, 0, 0, 0, 0, 1)));
+    }
+
+    private static ScoreRules.Counters counters(int k, int rev, int cap, int veh, int sup, int tk) {
+        return new ScoreRules.Counters(k, 0, rev, cap, veh, sup, 0, 0, tk);
     }
 
     @Test

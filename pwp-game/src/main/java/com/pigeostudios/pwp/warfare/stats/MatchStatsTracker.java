@@ -6,6 +6,10 @@ import com.google.gson.JsonObject;
 import com.pigeostudios.pwp.warfare.config.WarfareConfig;
 import com.pigeostudios.pwp.warfare.data.state.WarfareData;
 import com.pigeostudios.pwp.warfare.data.state.WarfareKeys;
+import com.pigeostudios.pwp.warfare.match.HealCredit;
+import com.pigeostudios.pwp.warfare.match.ScoreRules;
+import com.pigeostudios.pwp.warfare.match.ScoreRules.Category;
+import com.pigeostudios.pwp.warfare.match.XpRules;
 import com.pwp.api.core.CoreApi;
 import com.pwp.api.time.GameClock;
 import com.pwp.coreclient.network.ConnectToServerPacket;
@@ -19,6 +23,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.server.ServerLifecycleHooks;
 import org.slf4j.Logger;
@@ -56,8 +61,10 @@ public class MatchStatsTracker {
         this.startedAt = GameClock.realMillis();
         this.active = true;
         AssistTracker.clear();
+        BuildCredit.clear();
         this.players.clear();
         this.killFeed.clear();
+        this.destroyedVehicles.clear();
         log.info("Match stats tracking started: {} ({})", mapName, mode);
     }
 
@@ -90,9 +97,13 @@ public class MatchStatsTracker {
 
         k.recordKill();
         v.recordDeath();
+        award(killer, k, Category.KILL);
         for (java.util.UUID helper : AssistTracker.takeAssists(victim, killer.getUUID())) {
             PlayerMatchStats h = players.get(helper.toString());
-            if (h != null) h.assists++;
+            if (h != null) {
+                h.assists++;
+                award(killer.server.getPlayerList().getPlayer(helper), h, Category.ASSIST);
+            }
         }
 
         if (distance > k.longestKill) k.longestKill = distance;
@@ -105,33 +116,49 @@ public class MatchStatsTracker {
                 distance);
     }
 
+    /**
+     * Тимкилл: убийце — {@link ScoreRules#TEAMKILL} через счётчик (убийства врагов не трогаем), жертве — только смерть
+     * (очков жертва не теряет, этап 10 ROADMAP).
+     */
     public void recordTeamKill(ServerPlayer killer, ServerPlayer victim) {
         if (!active) return;
         PlayerMatchStats k = getOrCreate(killer);
         PlayerMatchStats v = getOrCreate(victim);
 
-        k.kills--;
-        k.score -= 50;
-        v.deaths++;
-        v.score -= 25;
+        v.recordDeath();
         k.recordTeamKillStat();
 
         log.warn("TEAMKILL: {} → {}", killer.getScoreboardName(), victim.getScoreboardName());
     }
 
+    /** Смерть без убийцы-игрока (падение, техника без водителя, кровотечение без врага рядом). */
+    public void recordDeathOnly(ServerPlayer victim) {
+        if (!active) return;
+        getOrCreate(victim).recordDeath();
+    }
+
     public void recordCapture(ServerPlayer player) {
         if (!active) return;
-        getOrCreate(player).recordCapture();
+        PlayerMatchStats s = getOrCreate(player);
+        s.recordCapture();
+        award(player, s, Category.CAPTURE);
     }
 
+    /** Подъём союзника из нока (канал медика или бинт). */
     public void recordRevive(ServerPlayer medic) {
         if (!active) return;
-        getOrCreate(medic).recordRevive();
+        PlayerMatchStats s = getOrCreate(medic);
+        s.recordRevive();
+        award(medic, s, Category.REVIVE);
     }
 
-    public void recordVehicleKill(ServerPlayer killer) {
+    /** Враг убит техникой (водитель): убийство для очков, отдельный счётчик «убито техникой» для профиля. */
+    public void recordVehicleKill(ServerPlayer killer, ServerPlayer victim) {
         if (!active) return;
-        getOrCreate(killer).recordVehicleKill();
+        PlayerMatchStats s = getOrCreate(killer);
+        s.recordVehicleKill();
+        getOrCreate(victim).recordDeath();
+        award(killer, s, Category.KILL);
     }
 
     public void recordDamage(ServerPlayer dealer, double damage) {
@@ -139,24 +166,109 @@ public class MatchStatsTracker {
         getOrCreate(dealer).recordDamage(damage);
     }
 
-    public void recordHealing(ServerPlayer healer, double amount) {
-        if (!active) return;
-        getOrCreate(healer).recordHealing(amount);
+    /**
+     * Лечение бинтом/аптечкой: в зачёт только раненый союзник и реально восстановленное HP ({@link HealCredit}).
+     * Плашка «+XP · Лечение» — одна раз в {@link XpRules#HEAL_TOAST_TICKS} ({@link #tick}).
+     */
+    public void recordHealing(ServerPlayer healer, Player target, double before, double after) {
+        if (!active || healer == null || target == null) return;
+        boolean ally = healer.getTeam() != null && healer.getTeam().isAlliedTo(target.getTeam());
+        double hp = HealCredit.credited(healer == target, ally, before, after);
+        if (hp <= 0) return;
+        PlayerMatchStats s = getOrCreate(healer);
+        s.healingDone += hp;
+        s.healPending = true;
     }
 
+    /** Уничтоженные машины этого матча: три пути уничтожения (обломок, смерть, уход из мира) не дублируют зачёт. */
+    private final java.util.Set<UUID> destroyedVehicles = new java.util.HashSet<>();
+
+    /** Уничтожил вражескую машину (свою — не в зачёт); одна машина засчитывается один раз. */
     public void recordVehicleDestroyed(ServerPlayer destroyer, Entity vehicle) {
         if (!active) return;
+        String vTeam = WarfareData.of(vehicle).getString(WarfareKeys.VEHICLE_TEAM);
+        String pTeam = destroyer.getTeam() != null ? destroyer.getTeam().getName() : "";
+        if (vTeam.isEmpty() || vTeam.equalsIgnoreCase(pTeam)) return;
+        if (!destroyedVehicles.add(vehicle.getUUID())) return;
         String vType = WarfareData.of(vehicle).getString(WarfareKeys.VEHICLE_TYPE);
         boolean isAir = vType.equalsIgnoreCase("HELICOPTER")
                 || vType.toUpperCase().contains("CAS")
                 || vType.equalsIgnoreCase("Supply Helicopter");
-        getOrCreate(destroyer).recordVehicleDestroyed(isAir);
+        PlayerMatchStats s = getOrCreate(destroyer);
+        s.recordVehicleDestroyed(isAir);
+        award(destroyer, s, Category.VEHICLE);
         log.info("{} destroyed {} ({})", destroyer.getScoreboardName(), vType, isAir ? "AIR" : "GROUND");
     }
 
+    /** Засчитанный подвоз в свой ФОБ (грузовик — {@code SupplyCredit}, ящик командира — целиком). */
     public void recordSuppliesDelivered(ServerPlayer deliverer, int amount) {
+        if (!active || amount <= 0) return;
+        PlayerMatchStats s = getOrCreate(deliverer);
+        s.suppliesDelivered += amount;
+        award(deliverer, s, Category.SUPPLY);
+    }
+
+    /**
+     * Работа лопатой засчитана (постройку достроили, {@code ticks} > 0) или снята (свою разобрали, {@code ticks} < 0).
+     * Игрок не в сети — счётчик меняется без плашки.
+     */
+    public void recordBuildWork(MinecraftServer server, String uuid, int ticks) {
+        if (!active || ticks == 0) return;
+        ServerPlayer p;
+        try {
+            p = server == null ? null : server.getPlayerList().getPlayer(UUID.fromString(uuid));
+        } catch (IllegalArgumentException e) {
+            log.warn("Стройка: некорректный uuid {}", uuid);
+            return;
+        }
+        PlayerMatchStats s = p != null ? getOrCreate(p) : players.get(uuid);
+        if (s == null) return;
+        s.buildTicks = Math.max(0, s.buildTicks + ticks);
+        if (ticks > 0) award(p, s, Category.BUILD);
+    }
+
+    // ====== «+XP» и сэмплер ролей ======
+
+    /** Прирост очков категории → плашка «+N XP · причина» игроку (если он в сети). */
+    private static void award(ServerPlayer p, PlayerMatchStats s, Category c) {
+        int pts = s.feed.take(c, s.counters().get(c));
+        if (pts <= 0 || p == null) return;
+        com.pigeostudios.pwp.warfare.network.PacketHandler.INSTANCE.send(
+                PacketDistributor.PLAYER.with(() -> p),
+                new RewardPackets.XpGain((int) XpRules.eventXp(pts), c.reasonKey()));
+    }
+
+    /**
+     * Раз в тик сервера ({@link MatchStatsEvents}): раз в секунду — секунда текущей роли каждому живому игроку команды
+     * (роль в итогах — где играл дольше) и актуальная команда (смена команды в бою); раз в
+     * {@link XpRules#HEAL_TOAST_TICKS} — накопленное лечение одной плашкой.
+     */
+    public void tick(MinecraftServer server) {
         if (!active) return;
-        getOrCreate(deliverer).suppliesDelivered += amount;
+        long t = GameClock.serverTicks(server);
+        if (t % 20 == 0) {
+            for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+                if (p.isSpectator() || !p.isAlive() || p.getTeam() == null) continue;
+                String team = p.getTeam().getName().toUpperCase(java.util.Locale.ROOT);
+                if (!team.equals("BLUE") && !team.equals("RED")) continue;
+                PlayerMatchStats s = getOrCreate(p);
+                s.team = team;
+                s.roleTime.add(WarfareData.of(p).getString(WarfareKeys.CURRENT_KIT), 1);
+            }
+        }
+        if (t % XpRules.HEAL_TOAST_TICKS == 0) {
+            for (PlayerMatchStats s : players.values()) {
+                if (!s.healPending) continue;
+                s.healPending = false;
+                ServerPlayer p = null;
+                try {
+                    p = server.getPlayerList().getPlayer(UUID.fromString(s.uuid));
+                } catch (IllegalArgumentException e) {
+                    log.warn("Лечение: некорректный uuid {}", s.uuid);
+                }
+                award(p, s, Category.HEAL);
+            }
+        }
     }
 
     // Survival time tracking
@@ -213,7 +325,8 @@ public class MatchStatsTracker {
             p.addProperty("team", ps.team);
             p.addProperty("kills", ps.kills);
             p.addProperty("deaths", ps.deaths);
-            p.addProperty("score", ps.score);
+            p.addProperty("assists", ps.assists);
+            p.addProperty("score", ps.score());
             p.addProperty("vehicleKills", ps.vehicleKills);
             p.addProperty("captures", ps.captures);
             p.addProperty("revives", ps.revives);
@@ -221,7 +334,7 @@ public class MatchStatsTracker {
             p.addProperty("healingDone", ps.healingDone);
             p.addProperty("suppliesDelivered", ps.suppliesDelivered);
             p.addProperty("longestKill", ps.longestKill);
-            p.addProperty("role", ps.role != null ? ps.role : "");
+            p.addProperty("role", ps.finalRole());
             p.addProperty("squadId", ps.squadId);
             p.addProperty("wasSquadLeader", ps.wasSquadLeader);
             p.addProperty("vehiclesDestroyed", ps.vehiclesDestroyed);
@@ -261,6 +374,10 @@ public class MatchStatsTracker {
 
                     boolean isWin = ps.team.equals(winner);
 
+                    // XP — правила pwp-logic (XpRules: очки ScoreRules × 5 + минуты + исход), Coins — core
+                    // (reward_config); core не ответил — запасные Coins тоже из XpRules.
+                    int score = ps.score();
+                    xp = XpRules.matchXp(score, durationSec / 60, isWin);
                     try {
                         JsonObject rewardResult = CoreApi.await(CoreApi.calculateRewards(
                                 ps.uuid,
@@ -276,7 +393,6 @@ public class MatchStatsTracker {
 
                         if (rewardResult != null && rewardResult.has("data")) {
                             JsonObject data = rewardResult.getAsJsonObject("data");
-                            xp = data.get("xp").getAsLong();
                             coins = data.get("coins").getAsLong();
                         } else {
                             throw new Exception("API returned null, using fallback");
@@ -286,20 +402,7 @@ public class MatchStatsTracker {
                                 "Награды для {} рассчитаны локально (core-service не ответил): {}",
                                 ps.nickname,
                                 e.getMessage());
-                        xp = ps.kills * 50L
-                                + ps.vehicleKills * 150L
-                                + ps.captures * 100L
-                                + ps.revives * 75L
-                                + ps.assists * 25L
-                                + durationSec / 60 * 10L;
-                        coins = ps.kills * 10L + ps.vehicleKills * 30L + ps.captures * 25L + ps.revives * 15L;
-                        if (isWin) {
-                            xp += 200;
-                            coins += 50;
-                        } else {
-                            xp += 100;
-                            coins += 20;
-                        }
+                        coins = XpRules.fallbackCoins(score, isWin);
                     }
 
                     sendRewards(ps.uuid, xp, coins, ps.assists);
@@ -310,6 +413,7 @@ public class MatchStatsTracker {
                     JsonObject statsDelta = new JsonObject();
                     statsDelta.addProperty("kills", ps.kills);
                     statsDelta.addProperty("deaths", ps.deaths);
+                    statsDelta.addProperty("assists", ps.assists);
                     statsDelta.addProperty("wins", isWin ? 1 : 0);
                     statsDelta.addProperty("losses", isWin ? 0 : 1);
                     statsDelta.addProperty("playtimeSeconds", durationSec);

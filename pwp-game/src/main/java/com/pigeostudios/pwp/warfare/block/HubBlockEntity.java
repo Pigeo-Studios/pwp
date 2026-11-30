@@ -241,6 +241,7 @@ public class HubBlockEntity extends BlockEntity {
 
                 if (entity.currentProgress >= 2400) {
                     entity.currentProgress = 2400;
+                    com.pigeostudios.pwp.warfare.stats.BuildCredit.completed(level, pos); // очки стройки (этап 4)
                     level.setBlock(
                             pos,
                             (BlockState) ((BlockState) state.setValue(HubBlock.CONSTRUCTED, true))
@@ -360,6 +361,7 @@ public class HubBlockEntity extends BlockEntity {
 
             if (this.dismantleMultiplier >= 1.0F) {
                 this.wasDismantled = true;
+                com.pigeostudios.pwp.warfare.stats.BuildCredit.dismantledByOwnTeam(level, pos);
                 if (!hubTeam.equals("NEUTRAL")) {
                     int penalty = 10;
                     if (hubTeam.equalsIgnoreCase("BLUE")) {

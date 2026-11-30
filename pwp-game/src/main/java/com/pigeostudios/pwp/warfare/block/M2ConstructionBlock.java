@@ -90,6 +90,7 @@ public class M2ConstructionBlock extends BaseEntityBlock {
         gun.setHasMagazine(false);
         com.pigeostudios.pwp.warfare.server.Emplacements.tag(
                 gun, level.getBlockEntity(pos) instanceof M2ConstructionBlockEntity cbe ? cbe.getTeam() : "", "M2", 0);
+        com.pigeostudios.pwp.warfare.stats.BuildCredit.completedAs(level, pos, gun); // очки стройки (этап 4)
         level.addFreshEntity(gun);
         level.removeBlock(pos, false);
     }

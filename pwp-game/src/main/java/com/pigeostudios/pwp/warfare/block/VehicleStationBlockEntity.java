@@ -188,6 +188,7 @@ public class VehicleStationBlockEntity extends BlockEntity {
 
             if (entity.currentProgress >= MAX_PROGRESS) {
                 entity.currentProgress = MAX_PROGRESS;
+                com.pigeostudios.pwp.warfare.stats.BuildCredit.completed(level, pos); // очки стройки (этап 4)
                 level.setBlock(
                         pos,
                         (BlockState) ((BlockState) state.setValue(VehicleStationBlock.CONSTRUCTED, true))
@@ -454,6 +455,8 @@ public class VehicleStationBlockEntity extends BlockEntity {
     // Завершение разборки: возврат 50 материалов в ближайший хаб команды и удаление
     private void handleDismantleComplete(Level level, BlockPos pos, BlockState state) {
         if (level.getBlockState(pos).isAir()) return;
+        if (this.dismantleMultiplier >= 1.0F)
+            com.pigeostudios.pwp.warfare.stats.BuildCredit.dismantledByOwnTeam(level, pos);
         if (this.dismantleMultiplier >= 1.0F && level instanceof ServerLevel serverLevel) {
             WarfareWorldData data = WarfareWorldData.get(serverLevel);
             BlockPos nearestHub = null;

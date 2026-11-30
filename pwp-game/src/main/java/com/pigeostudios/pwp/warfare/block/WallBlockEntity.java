@@ -250,6 +250,7 @@ public class WallBlockEntity extends BlockEntity {
                     int max = entity.getMaxProgress();
                     if (entity.currentProgress >= max) {
                         entity.currentProgress = max;
+                        com.pigeostudios.pwp.warfare.stats.BuildCredit.completed(level, pos); // очки стройки (этап 4)
                         if (!entity.transformTo.isEmpty()) {
                             Block target = ForgeRegistries.BLOCKS.getValue(new ResourceLocation(entity.transformTo));
                             if (target != null) {
@@ -348,6 +349,12 @@ public class WallBlockEntity extends BlockEntity {
 
     private void handleDismantleComplete(Level level, BlockPos pos, BlockState state) {
         if (level.getBlockState(pos).isAir()) return;
+        if (this.dismantleMultiplier >= 1.0F) {
+            // свою разобрали свои — очки стройки за неё снимаются («построил-разобрал» не фармится)
+            com.pigeostudios.pwp.warfare.stats.BuildCredit.dismantledByOwnTeam(level, pos);
+            for (BlockPos link : this.linkedWalls)
+                com.pigeostudios.pwp.warfare.stats.BuildCredit.dismantledByOwnTeam(level, link);
+        }
         if (this.isMultiWall && !this.linkedWalls.isEmpty()) {
             for (BlockPos linkPos : this.linkedWalls) {
                 if (!linkPos.equals(this.worldPosition)

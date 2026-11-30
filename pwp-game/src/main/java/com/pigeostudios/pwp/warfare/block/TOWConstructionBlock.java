@@ -103,6 +103,7 @@ public class TOWConstructionBlock extends BaseEntityBlock {
                         level.getBlockEntity(pos) instanceof TOWConstructionBlockEntity cbe ? cbe.getTeam() : "",
                         "TOW",
                         com.pigeostudios.pwp.warfare.build.Structure.TOW.cost);
+                com.pigeostudios.pwp.warfare.stats.BuildCredit.completedAs(level, pos, entity); // очки стройки (этап 4)
                 level.addFreshEntity(entity);
             } else {
                 LOG.error("Не удалось создать сущность superbwarfare:tow");

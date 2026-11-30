@@ -105,7 +105,13 @@ public class BandageItem extends Item implements GeoItem {
             Player player = (Player) pEntityLiving;
             Player target = this.getTargetPlayer(player);
             Player toHeal = target != null ? target : player;
-            if (target != null && com.pigeostudios.pwp.warfare.util.Downed.is(target)) {
+            if (target != null
+                    && com.pigeostudios.pwp.warfare.util.Downed.is(target)
+                    && (player.getTeam() == null || !player.getTeam().isAlliedTo(target.getTeam()))) {
+                // за время перевязки взгляд ушёл на врага в ноке — не поднимаем (как отказ в use)
+                player.sendSystemMessage(Component.translatable("pwp_medicine.msg.cannot_revive_enemy")
+                        .withStyle(net.minecraft.ChatFormatting.RED));
+            } else if (target != null && com.pigeostudios.pwp.warfare.util.Downed.is(target)) {
                 com.pigeostudios.pwp.warfare.events.DownedHandler.revivePlayer(
                         (net.minecraft.server.level.ServerPlayer) target);
                 com.pigeostudios.pwp.warfare.stats.MatchStatsTracker.get()
@@ -119,7 +125,7 @@ public class BandageItem extends Item implements GeoItem {
                     toHeal.setHealth(currentHealth + healed);
                     if (player instanceof net.minecraft.server.level.ServerPlayer sp) {
                         com.pigeostudios.pwp.warfare.stats.MatchStatsTracker.get()
-                                .recordHealing(sp, healed);
+                                .recordHealing(sp, toHeal, currentHealth, toHeal.getHealth());
                     }
                 }
             }

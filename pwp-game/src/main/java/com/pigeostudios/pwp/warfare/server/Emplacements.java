@@ -111,6 +111,7 @@ public final class Emplacements {
         if (ticks < need) return;
         PROGRESS.remove(e.getUUID());
         int refund = enemy ? 0 : WarfareData.of(e).getInt(WarfareKeys.EMPLACEMENT_COST) / 2;
+        if (!enemy) com.pigeostudios.pwp.warfare.stats.BuildCredit.dismantledByOwnTeam(e);
         e.discard();
         if (refund > 0 && refundToFob(level, p, team, refund)) {
             PlayerFeedback.info(p, "pwpwarfare.emplacement.refunded", refund);

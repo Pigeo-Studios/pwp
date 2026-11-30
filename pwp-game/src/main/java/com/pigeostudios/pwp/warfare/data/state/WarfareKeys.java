@@ -70,6 +70,8 @@ public final class WarfareKeys {
     public static final WarfareKey<Integer> VEHICLE_MAX_MATS = reg(WarfareKey.integer(PREFIX + "VehicleMaxMats"));
     /** Логистика: запас стройки в машине (боеприпасы — {@link #VEHICLE_MATS}, общий потолок — {@link #VEHICLE_MAX_MATS}). */
     public static final WarfareKey<Integer> VEHICLE_BUILD = reg(WarfareKey.integer(PREFIX + "VehicleBuild"));
+    /** Логистика: сколько в баке взято с ФОБа — при выгрузке не засчитывается в подвоз ({@code SupplyCredit}). */
+    public static final WarfareKey<Integer> VEHICLE_FOB_LOADED = reg(WarfareKey.integer(PREFIX + "VehicleFobLoaded"));
 
     public static final WarfareKey<Long> SPAWNER_POS = reg(WarfareKey.longKey(PREFIX + "SpawnerPos"));
     public static final WarfareKey<Long> SPAWN_GRACE_TICK = reg(WarfareKey.longKey(PREFIX + "SpawnGraceTick"));

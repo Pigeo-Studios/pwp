@@ -1,6 +1,7 @@
 package com.pigeostudios.pwp.warfare.server;
 
 import com.pigeostudios.pwp.warfare.block.HubBlockEntity;
+import com.pigeostudios.pwp.warfare.build.SupplyCredit;
 import com.pigeostudios.pwp.warfare.build.TruckSupply;
 import com.pigeostudios.pwp.warfare.config.WarfareConfig;
 import com.pigeostudios.pwp.warfare.data.state.WarfareData;
@@ -236,6 +237,9 @@ public final class LogisticsService {
             t.moved += Math.abs(nb - b) + Math.abs(na - a);
             d.putInt(WarfareKeys.VEHICLE_BUILD, nb);
             d.putInt(WarfareKeys.VEHICLE_MATS, na);
+            d.putInt(
+                    WarfareKeys.VEHICLE_FOB_LOADED,
+                    SupplyCredit.afterMainSplit(d.getInt(WarfareKeys.VEHICLE_FOB_LOADED), nb + na));
             return nb == t.targetBuild && na == t.targetAmmo ? "pwpwarfare.msg.logistics.done" : null;
         }
         String team = d.getString(WarfareKeys.VEHICLE_TEAM);
@@ -251,6 +255,12 @@ public final class LogisticsService {
             if (buildPool) fob.addMaterials(n);
             else fob.addAmmo(n);
             t.moved += n;
+            // подвоз в зачёт — только привезённое с мейна (взятое с ФОБа помечено и не считается)
+            SupplyCredit.Unload u = SupplyCredit.unload(n, d.getInt(WarfareKeys.VEHICLE_FOB_LOADED));
+            d.putInt(WarfareKeys.VEHICLE_FOB_LOADED, u.fobLoadedLeft());
+            ServerPlayer p = t.level.getServer().getPlayerList().getPlayer(t.player);
+            if (p != null && u.credited() > 0)
+                com.pigeostudios.pwp.warfare.stats.MatchStatsTracker.get().recordSuppliesDelivered(p, u.credited());
             return null;
         }
         boolean buildPool = t.job == Job.LOAD_BUILD;
@@ -261,6 +271,9 @@ public final class LogisticsService {
         d.putInt(key, d.getInt(key) + n);
         if (buildPool) fob.consumeMaterials(n);
         else fob.consumeAmmo(n);
+        d.putInt(
+                WarfareKeys.VEHICLE_FOB_LOADED,
+                SupplyCredit.loadFromFob(d.getInt(WarfareKeys.VEHICLE_FOB_LOADED), n, build(v) + ammo(v)));
         t.remaining -= n;
         t.moved += n;
         return t.remaining <= 0 ? "pwpwarfare.msg.logistics.done" : null;

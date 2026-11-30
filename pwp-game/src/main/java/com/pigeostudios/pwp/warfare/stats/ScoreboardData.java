@@ -56,11 +56,7 @@ public final class ScoreboardData {
             PlayerMatchStats s = stats.isActive() ? stats.getAllPlayers().get(p.getStringUUID()) : null;
             JsonObject e = new JsonObject();
             e.addProperty("name", p.getGameProfile().getName());
-            int score = s == null
-                    ? 0
-                    : ScoreRules.score(
-                            s.kills, s.revives, s.captures, s.vehiclesDestroyed, s.suppliesDelivered, s.teamKills);
-            e.addProperty("score", score);
+            e.addProperty("score", s == null ? 0 : s.score()); // одна формула ScoreRules — как в итогах
             if (full) {
                 int squadId = WarfareData.of(p).getInt(WarfareKeys.SQUAD_ID);
                 WarfareWorldData.Squad squad = null;

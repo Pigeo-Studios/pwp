@@ -1596,5 +1596,15 @@
     "gui.pwpwarfare.map.admin.teleport_btn": "Админ: телепорт сюда (%s, %s)",
     "pwpwarfare.admin.map.teleport.no_ground": "Там нет земли, куда встать",
     "gui.pwpwarfare.hud.truck.fob_hint": "У ФОБа: [%s] — выгрузить или забрать. В кузове: стройка %s, патроны %s",
-    "gui.pwpwarfare.hud.truck.cargo": "Стройка %s · Патроны %s"
+    "gui.pwpwarfare.hud.truck.cargo": "Стройка %s · Патроны %s",
+    "pwpwarfare.xp.gain": "+%s XP · %s",
+    "pwpwarfare.xp.reason.kill": "Убийство",
+    "pwpwarfare.xp.reason.assist": "Помощь в убийстве",
+    "pwpwarfare.xp.reason.revive": "Подъём союзника",
+    "pwpwarfare.xp.reason.capture": "Захват точки",
+    "pwpwarfare.xp.reason.vehicle": "Уничтожена техника",
+    "pwpwarfare.xp.reason.supply": "Подвоз",
+    "pwpwarfare.xp.reason.heal": "Лечение",
+    "pwpwarfare.xp.reason.build": "Стройка",
+    "pwpwarfare.xp.reason.teamkill": "Тимкилл"
 }

@@ -1028,7 +1028,9 @@ public class GameLogicEvents {
                     float baseSpeed = 1.0F / (point.captureTimeMinutes * 60 * 20);
                     String oldOwner = point.owner;
                     handleTeamInfluence(point, dominantTeam, multiplier, baseSpeed, data, level);
-                    if (!point.owner.equals(oldOwner)) {
+                    // захват — когда точка стала нашей (нейтрализация вражеской очков не даёт: иначе одна точка
+                    // засчитывалась бы дважды — «враг → нейтральная» и «нейтральная → наша»)
+                    if (!point.owner.equals(oldOwner) && point.owner.equalsIgnoreCase(dominantTeam)) {
                         for (ServerPlayer p : playersInBox) {
                             if (p.isAlive()
                                     && !p.isSpectator()
@@ -1368,7 +1370,7 @@ public class GameLogicEvents {
                                     ps.captures,
                                     ps.revives,
                                     0,
-                                    ps.score,
+                                    ps.score(),
                                     matchDurationSec));
                 }
             }

@@ -170,6 +170,8 @@ public class EntrenchingToolItem extends Item implements GeoItem {
                             this.addCreativeProgressToBE(be, 50);
                         } else {
                             this.addProgressToBE(be, player);
+                            if (player instanceof net.minecraft.server.level.ServerPlayer sp)
+                                com.pigeostudios.pwp.warfare.stats.BuildCredit.work(sp, pos); // очки — по достройке
                         }
                     } else if (!isEnemy && isDismantling(be)) {
                         // своя постройка, которую начали разбирать, — досыпаем обратно (как в Squad)

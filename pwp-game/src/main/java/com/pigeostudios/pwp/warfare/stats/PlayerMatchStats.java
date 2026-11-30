@@ -1,5 +1,13 @@
 package com.pigeostudios.pwp.warfare.stats;
 
+import com.pigeostudios.pwp.warfare.match.RoleTime;
+import com.pigeostudios.pwp.warfare.match.ScoreRules;
+import com.pigeostudios.pwp.warfare.match.XpRules;
+
+/**
+ * Счётчики игрока за матч. Очков здесь нет: счёт — функция счётчиков {@link ScoreRules#score} (табло, итоги, XP), см.
+ * {@link #score()}.
+ */
 public class PlayerMatchStats {
 
     public String uuid;
@@ -8,18 +16,24 @@ public class PlayerMatchStats {
 
     public int kills;
     public int deaths;
-    public int score;
 
     public int vehicleKills;
     public int captures;
     public int revives;
     public int assists;
     public double damageDealt;
+    /** HP, реально восстановленные раненым союзникам ({@code HealCredit}). */
     public double healingDone;
+    /** Засчитанный подвоз в свой ФОБ ({@code SupplyCredit}: взятое с ФОБа не считается). */
     public int suppliesDelivered;
+    /** Тики работы лопатой на достроенных постройках ({@code BuildCredit}). */
+    public int buildTicks;
+
     public double longestKill;
 
+    /** Роль при первом появлении в матче; в итоги уходит {@link #finalRole()} — где играл дольше. */
     public String role;
+
     public int squadId;
     public boolean wasSquadLeader;
 
@@ -34,6 +48,15 @@ public class PlayerMatchStats {
 
     public long survivalTime;
 
+    /** Секунды живым по ролям (сэмплер {@link MatchStatsTracker#tick}). */
+    final RoleTime roleTime = new RoleTime();
+
+    /** Сколько очков по категориям уже показано во «+XP». */
+    final XpRules.Feed feed = new XpRules.Feed();
+
+    /** Есть непоказанное лечение (плашка — раз в {@link XpRules#HEAL_TOAST_TICKS}). */
+    boolean healPending;
+
     public PlayerMatchStats(String uuid, String nickname, String team) {
         this.uuid = uuid;
         this.nickname = nickname;
@@ -44,7 +67,6 @@ public class PlayerMatchStats {
         kills++;
         killStreak++;
         if (killStreak > bestKillStreak) bestKillStreak = killStreak;
-        score += 100;
     }
 
     public void recordDeath() {
@@ -54,34 +76,50 @@ public class PlayerMatchStats {
 
     public void recordCapture() {
         captures++;
-        score += 200;
     }
 
     public void recordRevive() {
         revives++;
-        score += 75;
     }
 
     public void recordVehicleKill() {
         vehicleKills++;
-        score += 150;
     }
 
     public void recordDamage(double dmg) {
         damageDealt += dmg;
     }
 
-    public void recordHealing(double heal) {
-        healingDone += heal;
-    }
-
     public void recordVehicleDestroyed(boolean isAir) {
         vehiclesDestroyed++;
         if (isAir) airVehiclesDestroyed++;
-        score += 100;
     }
 
     public void recordTeamKillStat() {
         teamKills++;
+    }
+
+    /** Счётчики для {@link ScoreRules}: убийства врагов — свои и техникой. */
+    public ScoreRules.Counters counters() {
+        return new ScoreRules.Counters(
+                kills + vehicleKills,
+                assists,
+                revives,
+                captures,
+                vehiclesDestroyed,
+                suppliesDelivered,
+                healingDone,
+                buildTicks,
+                teamKills);
+    }
+
+    /** Очки матча — одна формула для табло, итогов и XP. */
+    public int score() {
+        return ScoreRules.score(counters());
+    }
+
+    /** Роль, на которой игрок провёл больше всего времени живым; нет данных — роль при входе. */
+    public String finalRole() {
+        return roleTime.longest(role != null ? role : "");
     }
 }

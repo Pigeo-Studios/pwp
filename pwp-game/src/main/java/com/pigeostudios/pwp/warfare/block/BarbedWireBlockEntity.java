@@ -199,6 +199,7 @@ public class BarbedWireBlockEntity extends BlockEntity {
 
                     if (entity.currentProgress >= 1200) {
                         entity.currentProgress = 1200;
+                        com.pigeostudios.pwp.warfare.stats.BuildCredit.completed(level, pos); // очки стройки (этап 4)
                         level.setBlock(
                                 pos,
                                 (BlockState) ((BlockState) state.setValue(BarbedWireBlock.CONSTRUCTED, true))
@@ -270,6 +271,11 @@ public class BarbedWireBlockEntity extends BlockEntity {
 
     private void handleDismantleComplete(Level level, BlockPos pos, BlockState state) {
         if (level.getBlockState(pos).isAir()) return;
+        if (this.dismantleMultiplier >= 1.0F) {
+            com.pigeostudios.pwp.warfare.stats.BuildCredit.dismantledByOwnTeam(level, pos);
+            for (BlockPos link : this.linkedWires)
+                com.pigeostudios.pwp.warfare.stats.BuildCredit.dismantledByOwnTeam(level, link);
+        }
         if (this.isMultiWire && !this.linkedWires.isEmpty()) {
             for (BlockPos linkPos : this.linkedWires) {
                 if (!linkPos.equals(this.worldPosition)

@@ -94,6 +94,7 @@ public class AGSConstructionBlock extends BaseEntityBlock {
                 level.getBlockEntity(pos) instanceof AGSConstructionBlockEntity cbe ? cbe.getTeam() : "",
                 "AGS",
                 0);
+        com.pigeostudios.pwp.warfare.stats.BuildCredit.completedAs(level, pos, gun); // очки стройки (этап 4)
         level.addFreshEntity(gun);
         level.removeBlock(pos, false);
     }

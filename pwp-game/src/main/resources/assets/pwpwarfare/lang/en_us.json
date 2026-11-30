@@ -1596,5 +1596,15 @@
     "gui.pwpwarfare.map.admin.teleport_btn": "Admin: teleport here (%s, %s)",
     "pwpwarfare.admin.map.teleport.no_ground": "No ground there to stand on",
     "gui.pwpwarfare.hud.truck.fob_hint": "At FOB: [%s] — unload or take supplies. Cargo: build %s, ammo %s",
-    "gui.pwpwarfare.hud.truck.cargo": "Build %s · Ammo %s"
+    "gui.pwpwarfare.hud.truck.cargo": "Build %s · Ammo %s",
+    "pwpwarfare.xp.gain": "+%s XP · %s",
+    "pwpwarfare.xp.reason.kill": "Kill",
+    "pwpwarfare.xp.reason.assist": "Kill assist",
+    "pwpwarfare.xp.reason.revive": "Ally revived",
+    "pwpwarfare.xp.reason.capture": "Point captured",
+    "pwpwarfare.xp.reason.vehicle": "Vehicle destroyed",
+    "pwpwarfare.xp.reason.supply": "Supplies delivered",
+    "pwpwarfare.xp.reason.heal": "Healing",
+    "pwpwarfare.xp.reason.build": "Construction",
+    "pwpwarfare.xp.reason.teamkill": "Teamkill"
 }

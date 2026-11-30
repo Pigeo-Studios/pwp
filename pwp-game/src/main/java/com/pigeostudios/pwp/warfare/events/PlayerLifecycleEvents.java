@@ -160,7 +160,8 @@ public final class PlayerLifecycleEvents {
 
                 // Прямое убийство игроком
                 if (sourceEntity instanceof ServerPlayer killer) {
-                    boolean isTeamkill = killer.getTeam() != null
+                    boolean isTeamkill = killer != victim
+                            && killer.getTeam() != null
                             && victim.getTeam() != null
                             && killer.getTeam().isAlliedTo(victim.getTeam());
 
@@ -168,7 +169,9 @@ public final class PlayerLifecycleEvents {
                         DownedHandler.handleTeamkill(killer);
                     }
 
-                    if (isTeamkill) {
+                    if (killer == victim) {
+                        MatchStatsTracker.get().recordDeathOnly(victim); // свой взрыв — не тимкилл
+                    } else if (isTeamkill) {
                         MatchStatsTracker.get().recordTeamKill(killer, victim);
                     } else {
                         double dist = killer.distanceTo(victim);
@@ -178,19 +181,30 @@ public final class PlayerLifecycleEvents {
                     // Убийство техникой
                 } else if (sourceEntity != null && WarfareData.of(sourceEntity).contains(WarfareKeys.VEHICLE_TEAM)) {
                     List<Entity> passengers = sourceEntity.getPassengers();
-                    if (!passengers.isEmpty() && passengers.get(0) instanceof ServerPlayer driver) {
-                        MatchStatsTracker.get().recordVehicleKill(driver);
+                    String vTeam = WarfareData.of(sourceEntity).getString(WarfareKeys.VEHICLE_TEAM);
+                    boolean enemyVehicle = victim.getTeam() == null
+                            || !victim.getTeam().getName().equalsIgnoreCase(vTeam);
+                    if (enemyVehicle
+                            && !passengers.isEmpty()
+                            && passengers.get(0) instanceof ServerPlayer driver
+                            && driver != victim) {
+                        MatchStatsTracker.get().recordVehicleKill(driver, victim);
+                    } else {
+                        MatchStatsTracker.get().recordDeathOnly(victim);
                     }
-                    // Record victim death for vehicle kills
-                    MatchStatsTracker.get().recordDeath(victim);
-                    MatchStatsTracker.get().getOrCreate(victim).recordDeath();
 
                     // Смерть через downed system (forceGiveUp/bleed out)
                 } else {
                     net.minecraft.world.entity.LivingEntity lastAttacker = victim.getLastHurtByMob();
-                    if (lastAttacker instanceof ServerPlayer killer && killer.isAlive()) {
+                    boolean enemyAttacker = lastAttacker instanceof ServerPlayer a
+                            && a != victim
+                            && (a.getTeam() == null || !a.getTeam().isAlliedTo(victim.getTeam()));
+                    if (enemyAttacker && lastAttacker instanceof ServerPlayer killer && killer.isAlive()) {
                         double dist = killer.distanceTo(victim);
                         MatchStatsTracker.get().recordKill(killer, victim, "knockout", dist);
+                    } else {
+                        // свой «добил» ранением или врага рядом нет — только смерть (не убийство и не очки)
+                        MatchStatsTracker.get().recordDeathOnly(victim);
                     }
                 }
 

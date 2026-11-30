@@ -68,9 +68,11 @@ public class MedkitItem extends Item implements GeoItem {
             int applyTime = PWPConfig.MEDKIT_APPLY_TIME.get();
             int used = this.getUseDuration(stack) - count;
             if (used > 0 && used % applyTime == 0 && toHeal.getHealth() < toHeal.getMaxHealth()) {
+                float before = toHeal.getHealth();
                 toHeal.heal(2.0f);
                 if (player instanceof net.minecraft.server.level.ServerPlayer sp) {
-                    com.pigeostudios.pwp.warfare.stats.MatchStatsTracker.get().recordHealing(sp, 2.0f);
+                    com.pigeostudios.pwp.warfare.stats.MatchStatsTracker.get()
+                            .recordHealing(sp, toHeal, before, toHeal.getHealth());
                 }
                 level.playSound(
                         null,

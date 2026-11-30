@@ -36,7 +36,7 @@ public class PacketHandler {
      * 4 — PacketRespawnRequest/PacketSelectKit переведены на сеть v2 (старые регистрации удалены,
      * новые — в конце списка).
      */
-    private static final String PROTOCOL_VERSION = "20";
+    private static final String PROTOCOL_VERSION = "21";
 
     public static final SimpleChannel INSTANCE = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("pwpwarfare:main"),
@@ -393,6 +393,8 @@ public class PacketHandler {
         id = com.pigeostudios.pwp.warfare.server.Emplacements.register(INSTANCE, id);
         // 20: админ — прогрузить всю карту (чанки зоны и тайлы)
         id = com.pigeostudios.pwp.warfare.admin.MatchAdminPackets.registerV20(INSTANCE, id);
+        // 21 (30.11.2026): «+XP · причина» на событие матча (этап 4 «Честный вклад»)
+        id = com.pigeostudios.pwp.warfare.stats.RewardPackets.registerV21(INSTANCE, id);
     }
 
     private static String getFactionName(String currentFaction, boolean isBlue) {
