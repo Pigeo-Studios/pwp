@@ -180,9 +180,9 @@ footer{border-top:1px solid var(--line);color:var(--muted);font:12px var(--mono)
     <h2 class="reveal">Что в игре</h2>
     <div class="grid reveal">
       <div class="card"><b>Отряды и роли</b><span class="muted">Лидер отряда — офицер: ставит метки и ралли, строит ФОБ. Остальные — стрелок, медик, пулемётчик, гранатомётчик и другие роли фракции.</span></div>
-      <div class="card"><b>Малый онлайн</b><span class="muted">1–5 игроков — разминка на одной точке, с 6 — бой «Микро» на участке карты без техники. ФОБ в малых режимах ставится без грузовика.</span></div>
+      <div class="card"><b>Малый онлайн</b><span class="muted">1–5 игроков — разминка на одной точке, с 6 — бой «Плацдарм» на участке карты: грузовик снабжения и лёгкая техника. Больше народу — большие режимы.</span></div>
       <div class="card"><b>Честный вклад</b><span class="muted">Опыт дают не только убийства: подъём раненых, захват, подвоз и стройка. Задания недели — всем одни.</span></div>
-      <div class="card"><b>Техника</b><span class="muted">В больших режимах — транспорт, БТР, танки и вертолёты по дивизиям фракций; машиной управляет отряд, который её занял.</span></div>
+      <div class="card"><b>Техника</b><span class="muted">В каждом бою, кроме разминки: в «Плацдарме» — грузовик и MRAP, в больших режимах — БТР, танки и вертолёты по дивизиям фракций.</span></div>
     </div>
   </section>
 
@@ -250,7 +250,7 @@ const api = async p => { try { const r = await fetch('/api/v1/public/' + p); con
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = String(text); if (cls) e.className = cls; return e; };
 const date = ms => ms ? new Date(ms).toLocaleDateString('ru-RU') : 'навсегда';
 const REDUCED = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const MODES = {aas: 'Наступление', raas: 'RAAS', invasion: 'Вторжение', skirmish: 'Стычка', micro: 'Микро', warmup: 'Разминка', training: 'Стрельбище'};
+const MODES = {aas: 'Наступление', raas: 'RAAS', invasion: 'Вторжение', skirmish: 'Стычка', micro: 'Плацдарм', warmup: 'Разминка', training: 'Стрельбище'};
 const ROLES = {rifleman: 'Стрелок', medic: 'Медик', officer: 'Офицер', squadleader: 'Офицер', lat: 'Лёгкий ПТ', hat: 'Тяжёлый ПТ', lmg: 'Пулемётчик', hmg: 'Тяжёлый пулемётчик', grenadier: 'Гренадёр', marksman: 'Марксман', sniper: 'Снайпер', sapper: 'Сапёр', scout: 'Разведчик', assault: 'Штурмовик', antiair: 'ПВО', droneoperator: 'Оператор дронов', mechanic: 'Механик', mechanicofficer: 'Командир экипажа', pilot: 'Пилот', pilotofficer: 'Командир пилотов'};
 const modeName = m => MODES[String(m || '').toLowerCase()] || m || '';
 const roleName = r => ROLES[String(r || '').toLowerCase().replace(/[^a-z]/g, '')] || r || '—';
@@ -352,8 +352,8 @@ async function loadSeeding() {
   $('homeNeed').textContent = d.online + ' / ' + g.target;
   const text = {
     START: 'До старта голосования не хватает ' + players(g.need) + '.',
-    MICRO: 'До боя «Микро» не хватает ' + players(g.need) + '. Пока — разминка на одной точке.',
-    FULL: 'До большого режима с техникой не хватает ' + players(g.need) + '. Сейчас играем «Микро».'
+    MICRO: 'До боя «Плацдарм» не хватает ' + players(g.need) + '. Пока — разминка на одной точке.',
+    FULL: 'До большого режима не хватает ' + players(g.need) + '. Сейчас играем «Плацдарм».'
   };
   $('homeGoal').textContent = text[g.kind] || '';
 }
