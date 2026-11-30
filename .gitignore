@@ -82,4 +82,4 @@ core-service/config.json
 pwp-scheduler/config.json
 
 # Кадры экранов «было/стало» (игровой работник), в git не идут
-screens/
+/screens/
