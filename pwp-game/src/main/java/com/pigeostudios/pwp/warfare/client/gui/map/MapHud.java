@@ -59,12 +59,17 @@ public final class MapHud {
                 s + font.lineHeight + 2 * Spacing.XXS);
     }
 
-    /** Плашка координат: квадрат под курсором (или «--») и зум. */
+    /** Плашка координат: квадрат под курсором и (на широкой карте) зум; курсор не над картой — не рисуется. */
     public static void readout(GuiGraphics g, Font font, MapView v, int mx, int my) {
         Rect a = v.area();
-        String kp = a.contains(mx, my) ? MapView.kp(v.worldX(mx), v.worldZ(my)) : "--";
-        Component t = Component.literal(kp + "  ")
-                .append(Component.translatable("gui.pwpwarfare.map.zoom", String.format("%.1f", v.bpp())));
+        // только под курсором: без него «-- Зум 22.6» висела поверх значка игрока на малой карте меню K (GUI 3–4)
+        if (!a.contains(mx, my)) return;
+        String kp = MapView.kp(v.worldX(mx), v.worldZ(my));
+        Component t = Component.literal(kp);
+        // зум — только на широкой карте: на малой плашка короче и не закрывает метки
+        if (a.w() >= WTheme.MAP_SCALE_MAX_PX * 3)
+            t = Component.literal(kp + "  ")
+                    .append(Component.translatable("gui.pwpwarfare.map.zoom", String.format("%.1f", v.bpp())));
         int lh = font.lineHeight + Spacing.XS;
         int w = font.width(t) + WTheme.ICON_SMALL + 3 * Spacing.XS;
         Rect r = Rect.of(

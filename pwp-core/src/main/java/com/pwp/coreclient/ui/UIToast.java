@@ -146,6 +146,10 @@ public final class UIToast {
     public static void render(GuiGraphics g, int screenW) {
         long now = UIAnim.REAL_TIME.getAsLong();
         Font font = Minecraft.getInstance().font;
+        // ширина экрана могла остаться от другого масштаба («Размер экранов PWP», автооткрытие лобби в тот же кадр):
+        // тост «Началось голосование — [J]» уезжал за правый край при GUI 3 — берём меньшую из ширин окна и экрана
+        int winW = Minecraft.getInstance().getWindow().getGuiScaledWidth();
+        if (winW > 0) screenW = Math.min(screenW, winW);
         int maxW = Math.min(Spacing.TOAST_MAX_W, screenW - 2 * Spacing.SM);
         int y = Spacing.TOAST_TOP; // под шапкой экранов PWP (вкладки лобби, заголовок панели)
         Iterator<Entry> it = ENTRIES.iterator();
@@ -161,7 +165,7 @@ public final class UIToast {
             for (FormattedCharSequence l : lines) textW = Math.max(textW, font.width(l));
             int w = textW + textInset() + Spacing.SM;
             int h = Math.max(Spacing.ICON_SIZE, UIDraw.linesHeight(font, lines.size())) + 2 * Spacing.XS + 2;
-            Rect r = Rect.of(screenW - Spacing.SM - Math.round(w * t), y, w, h);
+            Rect r = Rect.of(Math.max(Spacing.SM, screenW - Spacing.SM - Math.round(w * t)), y, w, h);
             // обойти занятые экраном области: сдвинуть тост (и всю стопку ниже) под них
             for (boolean moved = true; moved; ) {
                 moved = false;

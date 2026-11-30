@@ -95,10 +95,13 @@ public class LauncherStatusReporter {
             }
             conn.getResponseCode(); // дождаться ответа, чтобы соединение завершилось
             conn.disconnect();
-        } catch (Exception ignored) {
-            PWP_LOG.warn(
-                    "LauncherStatusReporter.post: исключение (Лаунчер не запущен или порт занят — не критично)",
-                    ignored);
+        } catch (Exception e) {
+            // без лаунчера (стенд, Prism) отказ соединения — норма: одна строка без стека, а не 12 WARN со стеком
+            com.pwp.api.util.LogOnce.warnBrief(
+                    PWP_LOG,
+                    "launcher-status",
+                    "LauncherStatusReporter: лаунчер не отвечает (не запущен или порт занят — не критично)",
+                    e);
         }
     }
 

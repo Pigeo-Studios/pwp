@@ -19,4 +19,14 @@ public final class LogOnce {
             log.warn(message + " (дальнейшие повторы не логируются)", error);
         }
     }
+
+    /**
+     * То же без стектрейса — для ожидаемых сбоев окружения (нет лаунчера, порт закрыт): причина одной строкой
+     * ({@code error.toString()}), стек тут ничего не объясняет.
+     */
+    public static void warnBrief(Logger log, String key, String message, Throwable error) {
+        if (SEEN.add(key)) {
+            log.warn("{}: {} (дальнейшие повторы не логируются)", message, String.valueOf(error));
+        }
+    }
 }

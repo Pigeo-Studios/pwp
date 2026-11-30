@@ -233,6 +233,8 @@ public abstract class WarfareRadialScreen extends Screen {
     }
 
     private static final int LABEL_LINES = 2;
+    /** Мельче этого подпись сектора не ужимается (дальше — перенос по буквам, как раньше). */
+    private static final float LABEL_MIN_SCALE = 0.6F;
     /** Причина/стоимость в центре — до 3 строк (в секторе она сокращена). */
     private static final int CENTER_SUB_LINES = 3;
 
@@ -345,9 +347,15 @@ public abstract class WarfareRadialScreen extends Screen {
         int estH = (e.icon() != null ? is + Spacing.XXS : 0)
                 + (LABEL_LINES + (e.detail() != null ? 1 : 0)) * (font.lineHeight + 1);
         int maxW = RadialLayout.labelWidthAt(mid, step, r1 - r0, centerDeg, estH);
-        List<String> label = TextFit.wrap(e.label().getString(), maxW, LABEL_LINES, font::width);
-        int lines = label.size() + (e.detail() != null ? 1 : 0);
-        int blockH = (e.icon() != null ? is + Spacing.XXS : 0) + lines * (font.lineHeight + 1);
+        // слово шире сектора (GUI 4: «Тактика», «Приказы») — подпись мельче, а не «Тактик / а» по буквам
+        String raw = e.label().getString();
+        int lw = longestWord(raw);
+        float sc = lw > maxW ? Math.max(LABEL_MIN_SCALE, maxW / (float) lw) : 1F;
+        List<String> label = TextFit.wrap(raw, Math.round(maxW / sc), LABEL_LINES, font::width);
+        int lineH = Math.round((font.lineHeight + 1) * sc);
+        int blockH = (e.icon() != null ? is + Spacing.XXS : 0)
+                + label.size() * lineH
+                + (e.detail() != null ? font.lineHeight + 1 : 0);
         int y = ly - blockH / 2;
         int iconColor = !e.enabled()
                 ? Colors.TEXT_DIM
@@ -362,8 +370,16 @@ public abstract class WarfareRadialScreen extends Screen {
         var style = e.label().getStyle();
         for (int i = 0; i < label.size(); i++) {
             Component line = Component.literal(label.get(i)).withStyle(style);
-            UIDraw.text(g, font, line, lx - font.width(line) / 2, y, UIDraw.fade(text, a), true);
-            y += font.lineHeight + 1;
+            if (sc >= 0.999F) {
+                UIDraw.text(g, font, line, lx - font.width(line) / 2, y, UIDraw.fade(text, a), true);
+            } else {
+                g.pose().pushPose();
+                g.pose().translate(lx - font.width(line) * sc / 2F, y, 0);
+                g.pose().scale(sc, sc, 1F);
+                UIDraw.text(g, font, line, 0, 0, UIDraw.fade(text, a), true);
+                g.pose().popPose();
+            }
+            y += lineH;
         }
         if (e.detail() != null) {
             Component d = UIDraw.ellipsize(font, e.detail(), maxW);
