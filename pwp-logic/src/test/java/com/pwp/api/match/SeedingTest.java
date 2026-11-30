@@ -56,6 +56,32 @@ class SeedingTest {
     }
 
     @Test
+    void microVotableUpToTwentyRegardlessOfSeeding() {
+        java.util.Set<String> declared = java.util.Set.of("micro");
+        List<GameModes.Mode> votable = GameModes.votable(declared);
+        assertTrue(votable.contains(GameModes.MICRO));
+        // сидинг выключен: «Плацдарм» вместе с большими режимами при онлайне ≤ 20
+        for (int online : new int[] {1, 6, 12, GameModes.MICRO_MAX_PLAYERS}) {
+            assertEquals(votable, Seeding.modes(votable, declared, online, 0), "online " + online);
+        }
+        // сидинг включён, но онлайн выше порога — тоже вместе с большими
+        assertEquals(votable, Seeding.modes(votable, declared, 15, 12));
+        // больше 20 — без «Плацдарма» (лимит матча отрезал бы часть лобби)
+        List<GameModes.Mode> big = Seeding.modes(votable, declared, GameModes.MICRO_MAX_PLAYERS + 1, 0);
+        assertFalse(big.contains(GameModes.MICRO));
+        assertEquals(List.of(GameModes.AAS, GameModes.INVASION, GameModes.RAAS), big);
+        // и при сидинге с высоким порогом: малых не осталось — большие, а не пустой список
+        assertEquals(big, Seeding.modes(votable, declared, 25, 30));
+    }
+
+    @Test
+    void microOnlyMapKeepsMicroAboveCap() {
+        List<GameModes.Mode> onlyMicro = List.of(GameModes.MICRO);
+        assertEquals(onlyMicro, Seeding.withinPlayerCap(onlyMicro, 40));
+        assertEquals(onlyMicro, Seeding.modes(onlyMicro, 40, 0));
+    }
+
+    @Test
     void warmupEndsAtSixPlayers() {
         assertFalse(Seeding.warmupOver("warmup", 5));
         assertTrue(Seeding.warmupOver("warmup", 6));

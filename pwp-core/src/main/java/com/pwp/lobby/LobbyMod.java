@@ -61,19 +61,19 @@ public class LobbyMod {
         var server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
         int online = server == null ? 0 : server.getPlayerCount();
         int below = com.pwp.api.ServerRole.settings().community().seedingBelow();
+        // «Плацдарм» — до 20 игроков: при большем онлайне его нет в голосовании (Seeding.withinPlayerCap)
         var seeded = com.pwp.api.match.Seeding.modes(modes, declared, online, below);
-        if (seeded != modes) {
-            if (seeded.size() == 1 && seeded.get(0) == com.pwp.api.match.GameModes.WARMUP) {
-                broadcastPwp(
-                        ChatFormatting.AQUA,
-                        "pwp_lobby.msg.seeding_warmup",
-                        online,
-                        com.pwp.api.match.Seeding.WARMUP_BELOW);
-            } else {
-                broadcastPwp(ChatFormatting.AQUA, "pwp_lobby.msg.seeding", online, below);
-            }
-            modes = seeded;
+        if (seeded.size() == 1 && seeded.get(0) == com.pwp.api.match.GameModes.WARMUP) {
+            broadcastPwp(
+                    ChatFormatting.AQUA,
+                    "pwp_lobby.msg.seeding_warmup",
+                    online,
+                    com.pwp.api.match.Seeding.WARMUP_BELOW);
+        } else if (com.pwp.api.match.Seeding.active(online, below)
+                && !seeded.equals(com.pwp.api.match.Seeding.withinPlayerCap(modes, online))) {
+            broadcastPwp(ChatFormatting.AQUA, "pwp_lobby.msg.seeding", online, below);
         }
+        modes = seeded;
         MODE_NAMES = modes.stream().map(com.pwp.api.match.GameModes.Mode::id).toArray(String[]::new);
         MODE_DISPLAY_NAMES = modes.stream()
                 .map(com.pwp.api.match.GameModes.Mode::displayName)

@@ -12,6 +12,10 @@ import java.util.List;
  * <p>Ниже {@link #WARMUP_BELOW} игроков (1–5) — «Разминка» ({@link GameModes#WARMUP}), если карта её объявила:
  * в бою 2 на 2 точки и тикеты не играют. Как только в разминке {@link #WARMUP_BELOW} игроков, она кончается
  * ({@link #warmupOver}) и лобби голосует за обычный бой. {@code seedingBelow = 0} выключает и разминку.
+ *
+ * <p>«Плацдарм» ({@link GameModes#MICRO}) — бой до {@link GameModes#MICRO_MAX_PLAYERS} игроков: в голосовании он есть
+ * при онлайне не больше этого лимита, если карта его объявила, независимо от сидинга; при большем онлайне его нет
+ * (лимит матча отрезал бы часть лобби), если остаётся хоть один другой режим.
  */
 public final class Seeding {
     /** С этого онлайна — настоящий бой («Плацдарм»), ниже — разминка. */
@@ -24,10 +28,23 @@ public final class Seeding {
     }
 
     public static List<GameModes.Mode> modes(List<GameModes.Mode> votable, int online, int seedingBelow) {
-        if (!active(online, seedingBelow)) return votable;
+        List<GameModes.Mode> base = withinPlayerCap(votable, online);
+        if (!active(online, seedingBelow)) return base;
         List<GameModes.Mode> small = new ArrayList<>();
-        for (GameModes.Mode m : votable) if (m.small()) small.add(m);
-        return small.isEmpty() ? votable : List.copyOf(small);
+        for (GameModes.Mode m : base) if (m.small()) small.add(m);
+        return small.isEmpty() ? base : List.copyOf(small);
+    }
+
+    /**
+     * Режимы, в которые влезает онлайн: «Плацдарм» — только при онлайне не больше {@link
+     * GameModes#MICRO_MAX_PLAYERS}. Без «Плацдарма» не остаётся ничего — список как есть (лучше малый бой, чем
+     * никакого).
+     */
+    public static List<GameModes.Mode> withinPlayerCap(List<GameModes.Mode> votable, int online) {
+        if (online <= GameModes.MICRO_MAX_PLAYERS || !votable.contains(GameModes.MICRO)) return votable;
+        List<GameModes.Mode> out = new ArrayList<>(votable);
+        out.remove(GameModes.MICRO);
+        return out.isEmpty() ? votable : List.copyOf(out);
     }
 
     /**
