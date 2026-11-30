@@ -120,7 +120,8 @@ public final class MainZoneGuard {
                                     int ticks = WarfareData.of(player).getInt(WarfareKeys.MAIN_ZONE_TIMER);
                                     if (++ticks >= 200) {
                                         WarfareData.of(player).remove(WarfareKeys.MAIN_ZONE_TIMER);
-                                        player.kill();
+                                        // «чем убит» — «Зона базы противника», а не «Ранение»
+                                        com.pigeostudios.pwp.warfare.server.DeathInfoService.killInEnemyMain(player);
                                     } else {
                                         WarfareData.of(player).putInt(WarfareKeys.MAIN_ZONE_TIMER, ticks);
                                         if (ticks % 20 == 0) {

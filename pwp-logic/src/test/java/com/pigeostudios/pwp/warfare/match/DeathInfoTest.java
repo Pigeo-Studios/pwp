@@ -24,6 +24,19 @@ class DeathInfoTest {
     }
 
     @Test
+    void enemyMainZoneHasOwnCause() {
+        // зона мейна противника убивает «kill()» без стрелка — своя причина, а не «Ранение» (OTHER)
+        assertEquals(Cause.ENEMY_MAIN, DeathInfo.classify(true, false, false, false, false, false, false));
+        assertEquals(Cause.OTHER, DeathInfo.classify(false, false, false, false, false, false, false));
+        // номер в пакете — в конце (старый клиент получит OTHER, а не чужую причину)
+        assertEquals(Cause.values().length - 1, Cause.ENEMY_MAIN.ordinal());
+        assertEquals(Cause.ENEMY_MAIN, Cause.of(Cause.ENEMY_MAIN.ordinal()));
+        assertFalse(DeathInfo.showBearing(Cause.ENEMY_MAIN));
+        assertFalse(DeathInfo.showWeapon(Cause.ENEMY_MAIN));
+        assertFalse(DeathInfo.revealName(Cause.ENEMY_MAIN, true));
+    }
+
+    @Test
     void visibilityEnemyIsAnonymous() {
         // враг: без ника, но оружие и направление — как метка «враг здесь»
         assertFalse(DeathInfo.revealName(Cause.WEAPON, false));

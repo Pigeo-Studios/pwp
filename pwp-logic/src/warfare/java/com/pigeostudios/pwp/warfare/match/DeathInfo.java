@@ -27,7 +27,9 @@ public final class DeathInfo {
         /** Свой взрыв / сам себя. */
         SELF,
         /** Прочее (утонул, огонь, неизвестно). */
-        OTHER;
+        OTHER,
+        /** Зона мейна противника (10 с внутри — смерть, {@code MainZoneGuard}). */
+        ENEMY_MAIN;
 
         public static Cause of(int ordinal) {
             Cause[] all = values();
@@ -47,6 +49,24 @@ public final class DeathInfo {
      */
     public static Cause classify(
             boolean fall, boolean explosion, boolean strike, boolean hasAttacker, boolean self, boolean vehicle) {
+        return classify(false, fall, explosion, strike, hasAttacker, self, vehicle);
+    }
+
+    /**
+     * То же с зоной мейна противника: её убийство ({@code MainZoneGuard}) — без стрелка и с уроном «убит», раньше
+     * экран смерти показывал «Ранение» (финальная проверка 30.11).
+     *
+     * @param enemyMain убит зоной мейна противника
+     */
+    public static Cause classify(
+            boolean enemyMain,
+            boolean fall,
+            boolean explosion,
+            boolean strike,
+            boolean hasAttacker,
+            boolean self,
+            boolean vehicle) {
+        if (enemyMain) return Cause.ENEMY_MAIN;
         if (strike) return Cause.STRIKE;
         if (hasAttacker && self) return Cause.SELF;
         if (hasAttacker && vehicle) return Cause.VEHICLE;

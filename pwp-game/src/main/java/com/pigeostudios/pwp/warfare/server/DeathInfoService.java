@@ -32,6 +32,22 @@ public final class DeathInfoService {
                 .nextId();
     }
 
+    /** Игроки, которых сейчас убивает зона мейна противника (на время вызова {@link #killInEnemyMain}). */
+    private static final java.util.Set<java.util.UUID> ENEMY_MAIN_KILLS = new java.util.HashSet<>();
+
+    /**
+     * Убить игрока зоной мейна противника ({@code MainZoneGuard}): смерть идёт тем же вызовом {@code kill()}, и
+     * {@link #build} на {@code LivingDeathEvent} видит причину {@link DeathInfo.Cause#ENEMY_MAIN}, а не «Ранение».
+     */
+    public static void killInEnemyMain(ServerPlayer player) {
+        ENEMY_MAIN_KILLS.add(player.getUUID());
+        try {
+            player.kill();
+        } finally {
+            ENEMY_MAIN_KILLS.remove(player.getUUID());
+        }
+    }
+
     /** Собрать и отправить жертве. Исключения не роняют урон (данные экрана — не повод сорвать нок). */
     public static void send(ServerPlayer victim, DamageSource src) {
         if (victim == null || src == null) return;
@@ -61,6 +77,7 @@ public final class DeathInfoService {
                 direct != null && !(direct instanceof Projectile) && !(direct instanceof LivingEntity) ? direct : null;
         boolean vehicle = ride != null || ram != null;
         DeathInfo.Cause cause = DeathInfo.classify(
+                ENEMY_MAIN_KILLS.contains(victim.getUUID()),
                 src.is(DamageTypeTags.IS_FALL),
                 src.is(DamageTypeTags.IS_EXPLOSION),
                 strike,

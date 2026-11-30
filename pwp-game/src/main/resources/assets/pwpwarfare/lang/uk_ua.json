@@ -1314,6 +1314,7 @@
     "gui.pwpwarfare.death.info.cause.fall": "Падіння",
     "gui.pwpwarfare.death.info.cause.self": "Власний вибух",
     "gui.pwpwarfare.death.info.cause.other": "Поранення",
+    "gui.pwpwarfare.death.info.cause.enemy_main": "Зона бази противника",
     "gui.pwpwarfare.death.info.teamkill": "Свій: %s",
     "gui.pwpwarfare.death.info.where": "%s м · %s, %s",
     "gui.pwpwarfare.death.info.compass.0": "Пн",

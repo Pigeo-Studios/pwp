@@ -1314,6 +1314,7 @@
     "gui.pwpwarfare.death.info.cause.fall": "Fall",
     "gui.pwpwarfare.death.info.cause.self": "Own explosion",
     "gui.pwpwarfare.death.info.cause.other": "Wounds",
+    "gui.pwpwarfare.death.info.cause.enemy_main": "Enemy main zone",
     "gui.pwpwarfare.death.info.teamkill": "Friendly: %s",
     "gui.pwpwarfare.death.info.where": "%s m · %s, %s",
     "gui.pwpwarfare.death.info.compass.0": "N",
