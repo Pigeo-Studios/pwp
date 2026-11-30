@@ -65,7 +65,7 @@ public final class VehicleActionService {
                     ? LogisticsService.context(
                             p.serverLevel(), v, WarfareData.of(v).getString(WarfareKeys.VEHICLE_TEAM))
                     : new boolean[] {false, false, false};
-            for (Action a : VehicleActions.logistics(s.ownTeam(), truck, ctx[0], ctx[2])) actions.add(a.id());
+            for (Action a : VehicleActions.logistics(s.ownTeam(), truck, ctx[0], ctx[1], ctx[2])) actions.add(a.id());
             if (truck) {
                 o.addProperty("build", LogisticsService.build(v));
                 o.addProperty("ammo", LogisticsService.ammo(v));

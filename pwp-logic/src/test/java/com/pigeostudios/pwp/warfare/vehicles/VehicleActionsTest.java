@@ -114,6 +114,20 @@ class VehicleActionsTest {
     }
 
     @Test
+    void unbuiltFobAcceptsUnloadOnly() {
+        // как в Squad: у радио до достройки выгружают, забрать с него нечего
+        org.junit.jupiter.api.Assertions.assertEquals(
+                java.util.List.of(
+                        VehicleActions.Action.UNLOAD_BUILD,
+                        VehicleActions.Action.UNLOAD_AMMO,
+                        VehicleActions.Action.UNLOAD_ALL),
+                VehicleActions.logistics(true, true, true, false, false));
+        org.junit.jupiter.api.Assertions.assertEquals(
+                5, VehicleActions.logistics(true, true, true, true, false).size());
+        assertTrue(VehicleActions.logistics(false, true, true, false, false).isEmpty());
+    }
+
+    @Test
     void adminItemsOnlyForStaff() {
         assertEquals(List.of(), VehicleActions.admin(false, true));
         assertEquals(List.of(Action.ADMIN_RETURN, Action.ADMIN_RESPAWN), VehicleActions.admin(true, true));

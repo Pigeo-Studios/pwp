@@ -51,13 +51,21 @@ public final class LogisticsService {
 
     /** Ближайший построенный ФОБ своей команды в радиусе стройки от машины; null — нет. */
     public static HubBlockEntity nearbyFob(ServerLevel level, Entity v, String team) {
+        return nearbyFob(level, v, team, false);
+    }
+
+    /**
+     * Ближайший ФОБ своей команды в радиусе стройки от машины; {@code unbuilt} — и недостроенный (как в Squad:
+     * логистику выгружают у радио сразу, ещё до достройки лопатой). null — нет.
+     */
+    public static HubBlockEntity nearbyFob(ServerLevel level, Entity v, String team, boolean unbuilt) {
         WarfareWorldData data = WarfareWorldData.get(level);
         double r = WarfareConfig.HUB_BUILD_RADIUS.get();
         String dim = level.dimension().location().toString();
         HubBlockEntity best = null;
         double bestD = r * r;
         for (WarfareWorldData.HubInfo h : data.structures.hubs) {
-            if (!h.constructed || !team.equalsIgnoreCase(h.team) || !dim.equals(h.dimension)) continue;
+            if ((!h.constructed && !unbuilt) || !team.equalsIgnoreCase(h.team) || !dim.equals(h.dimension)) continue;
             double d = h.pos.getCenter().distanceToSqr(v.position());
             if (d <= bestD && level.getBlockEntity(h.pos) instanceof HubBlockEntity hub) {
                 best = hub;
@@ -67,11 +75,19 @@ public final class LogisticsService {
         return best;
     }
 
-    /** Что можно сделать с грузовиком здесь: [выгрузить, загрузить с ФОБа, загрузить на мейне]. */
+    /**
+     * Что можно сделать с грузовиком здесь: [выгрузить (у своего ФОБа, и недостроенного), забрать с ФОБа (только
+     * достроенного), загрузить на мейне].
+     */
     public static boolean[] context(ServerLevel level, Entity v, String team) {
         boolean main = MainZoneFireGuard.inAnyMainZone(v);
-        boolean fob = nearbyFob(level, v, team) != null;
-        return new boolean[] {fob, fob, main};
+        boolean anyFob = nearbyFob(level, v, team, true) != null;
+        boolean builtFob = anyFob && nearbyFob(level, v, team) != null;
+        return new boolean[] {anyFob, builtFob, main};
+    }
+
+    private static boolean unloads(Job job) {
+        return job == Job.UNLOAD_BUILD || job == Job.UNLOAD_AMMO || job == Job.UNLOAD_ALL;
     }
 
     // ================================================================ перенос во времени (как удержание в Squad)
@@ -141,8 +157,10 @@ public final class LogisticsService {
             Entity root = p.getRootVehicle();
             if (root == p || !isTruck(root)) continue;
             String team = WarfareData.of(root).getString(WarfareKeys.VEHICLE_TEAM);
-            int where =
-                    MainZoneFireGuard.inAnyMainZone(root) ? 2 : nearbyFob(p.serverLevel(), root, team) != null ? 1 : 0;
+            // у своего ФОБа (и недостроенного: выгружать можно сразу) — подсказка «выгрузить»
+            int where = MainZoneFireGuard.inAnyMainZone(root)
+                    ? 2
+                    : nearbyFob(p.serverLevel(), root, team, true) != null ? 1 : 0;
             com.pigeostudios.pwp.warfare.network.PacketHandler.INSTANCE.send(
                     net.minecraftforge.network.PacketDistributor.PLAYER.with(() -> p),
                     new Cargo(
@@ -173,14 +191,21 @@ public final class LogisticsService {
         }
         String team = WarfareData.of(v).getString(WarfareKeys.VEHICLE_TEAM);
         boolean main = MainZoneFireGuard.inAnyMainZone(v);
-        boolean fob = nearbyFob(p.serverLevel(), v, team) != null;
         if (job == Job.SPLIT && !main) {
             PlayerFeedback.deny(p, "pwpwarfare.msg.logistics.split_main_only");
             return;
         }
-        if (job != Job.SPLIT && !fob) {
-            PlayerFeedback.deny(p, "pwpwarfare.msg.logistics.no_fob");
-            return;
+        if (job != Job.SPLIT) {
+            // выгрузка — и у недостроенного ФОБа (как в Squad), забрать — только с достроенного
+            boolean anyFob = nearbyFob(p.serverLevel(), v, team, true) != null;
+            if (!anyFob) {
+                PlayerFeedback.deny(p, "pwpwarfare.msg.logistics.no_fob");
+                return;
+            }
+            if (!unloads(job) && nearbyFob(p.serverLevel(), v, team) == null) {
+                PlayerFeedback.deny(p, "pwpwarfare.msg.logistics.fob_not_built");
+                return;
+            }
         }
         Task t = new Task(job, p, v);
         if (job == Job.LOAD_BUILD || job == Job.LOAD_AMMO) t.remaining = TruckSupply.STEP;
@@ -243,9 +268,9 @@ public final class LogisticsService {
             return nb == t.targetBuild && na == t.targetAmmo ? "pwpwarfare.msg.logistics.done" : null;
         }
         String team = d.getString(WarfareKeys.VEHICLE_TEAM);
-        HubBlockEntity fob = nearbyFob(t.level, v, team);
+        boolean unload = unloads(t.job);
+        HubBlockEntity fob = nearbyFob(t.level, v, team, unload);
         if (fob == null) return "pwpwarfare.msg.logistics.no_fob";
-        boolean unload = t.job == Job.UNLOAD_BUILD || t.job == Job.UNLOAD_AMMO || t.job == Job.UNLOAD_ALL;
         if (unload) {
             boolean buildPool = t.job == Job.UNLOAD_BUILD || (t.job == Job.UNLOAD_ALL && build(v) > 0);
             var key = buildPool ? WarfareKeys.VEHICLE_BUILD : WarfareKeys.VEHICLE_MATS;

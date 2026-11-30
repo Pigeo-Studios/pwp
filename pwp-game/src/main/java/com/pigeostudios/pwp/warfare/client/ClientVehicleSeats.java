@@ -111,11 +111,13 @@ public final class ClientVehicleSeats {
         if (rec == null || !rec.truck) return;
         String team = mc.player.getTeam() == null ? "" : mc.player.getTeam().getName();
         double r = com.pigeostudios.pwp.warfare.config.WarfareConfig.HUB_BUILD_RADIUS.get();
+        // недостроенный ФОБ тоже: как в Squad, логистику выгружают у радио сразу (забрать — только с достроенного)
         boolean near = false;
+        boolean built = false;
         for (var h : ClientData.clientHubs) {
-            if (h.constructed && h.team.equalsIgnoreCase(team) && h.pos.distToCenterSqr(v.position()) <= r * r) {
+            if (h.team.equalsIgnoreCase(team) && h.pos.distToCenterSqr(v.position()) <= r * r) {
                 near = true;
-                break;
+                built |= h.constructed;
             }
         }
         if (!near) return;
@@ -125,7 +127,7 @@ public final class ClientVehicleSeats {
                 vehicleStack(),
                 WarfareIcon.CRATE,
                 Component.translatable(
-                        "gui.pwpwarfare.hud.truck.fob_hint",
+                        built ? "gui.pwpwarfare.hud.truck.fob_hint" : "gui.pwpwarfare.hud.truck.fob_hint_unbuilt",
                         com.pwp.coreclient.ui.KeyNames.of(ModKeyBindings.VEHICLE_MENU_KEY),
                         rec.cargoBuild,
                         rec.cargoAmmo),

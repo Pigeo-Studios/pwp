@@ -164,10 +164,20 @@ public final class VehicleActions {
     }
 
     /**
-     * Логистика (как в Squad), любому бойцу команды: у своего ФОБа — выгрузить стройку / патроны / всё и забрать с
-     * ФОБа; на мейне — загрузить расклад на выбор ({@link Action#LOAD_SPLIT}: всё стройкой … всё патронами).
+     * Логистика (как в Squad), любому бойцу команды: у своего достроенного ФОБа — выгрузить стройку / патроны / всё и
+     * забрать с ФОБа; на мейне — загрузить расклад на выбор ({@link Action#LOAD_SPLIT}: всё стройкой … всё патронами).
      */
     public static List<Action> logistics(boolean ownTeam, boolean truck, boolean nearFob, boolean inMain) {
+        return logistics(ownTeam, truck, nearFob, nearFob, inMain);
+    }
+
+    /**
+     * То же с недостроенным ФОБом: как в Squad, логистику выгружают у радио сразу ({@code nearFob} — свой ФОБ рядом,
+     * хоть недостроенный), а забрать запас можно только с достроенного ({@code fobBuilt}). Финальная проверка 30.11:
+     * у недостроенного ФОБа меню J было пустым, и игрок не понимал, что делать.
+     */
+    public static List<Action> logistics(
+            boolean ownTeam, boolean truck, boolean nearFob, boolean fobBuilt, boolean inMain) {
         List<Action> out = new ArrayList<>();
         if (!ownTeam || !truck) return out;
         if (inMain) {
@@ -178,8 +188,10 @@ public final class VehicleActions {
             out.add(Action.UNLOAD_BUILD);
             out.add(Action.UNLOAD_AMMO);
             out.add(Action.UNLOAD_ALL);
-            out.add(Action.LOAD_BUILD);
-            out.add(Action.LOAD_AMMO);
+            if (fobBuilt) {
+                out.add(Action.LOAD_BUILD);
+                out.add(Action.LOAD_AMMO);
+            }
         }
         return out;
     }
