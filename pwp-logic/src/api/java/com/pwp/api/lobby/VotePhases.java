@@ -32,7 +32,7 @@ public final class VotePhases {
 
     /**
      * Победитель голосования за режим: больше всего голосов, иначе (нет голосов) — первый из предложенных
-     * (раньше — всегда AAS, даже когда его не предлагали: сидинг «Микро» без голосов давал AAS).
+     * (раньше — всегда AAS, даже когда его не предлагали: сидинг «Плацдарм» без голосов давал AAS).
      */
     public static String modeWinner(java.util.Map<String, Integer> counts, List<String> offered) {
         String best = null;

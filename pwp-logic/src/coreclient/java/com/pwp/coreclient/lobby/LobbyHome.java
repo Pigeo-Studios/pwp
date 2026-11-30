@@ -103,7 +103,7 @@ public final class LobbyHome {
         NONE,
         /** До автостарта голосования. */
         START,
-        /** Идёт разминка: до настоящего боя «Микро». */
+        /** Идёт разминка: до настоящего боя «Плацдарм». */
         MICRO,
         /** Только малые режимы (сидинг): до больших режимов с техникой. */
         FULL
@@ -113,13 +113,13 @@ public final class LobbyHome {
     public record Goal(GoalKind kind, int need, int target) {}
 
     /**
-     * Что показать «ждём N игроков» (этап 5 беты): до старта голосования, до «Микро» (разминка при 1–5) или до
+     * Что показать «ждём N игроков» (этап 5 беты): до старта голосования, до «Плацдарм» (разминка при 1–5) или до
      * больших режимов (сидинг). Числа — как у сервера ({@code com.pwp.api.match.Seeding}).
      *
      * @param online игроков в лобби
      * @param minPlayers нужно для автостарта голосования (0 — неизвестно)
      * @param seedingBelow порог сидинга {@code community.seedingBelow} (0 — выключен, -1 — неизвестен)
-     * @param warmupBelow с этого онлайна — «Микро», ниже — разминка ({@code Seeding.WARMUP_BELOW})
+     * @param warmupBelow с этого онлайна — «Плацдарм», ниже — разминка ({@code Seeding.WARMUP_BELOW})
      */
     public static Goal goal(int online, int minPlayers, int seedingBelow, int warmupBelow) {
         // одно правило с сайтом и ботом-призывом (этап 9): com.pwp.api.progress.SeedingGoal

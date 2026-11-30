@@ -38,7 +38,7 @@ class SeedingTest {
         for (int online = 1; online < Seeding.WARMUP_BELOW; online++) {
             assertEquals(List.of(GameModes.WARMUP), Seeding.modes(microMap, declared, online, 12), "online " + online);
         }
-        // с 6 игроков — «Микро» (сидинг: только малые режимы)
+        // с 6 игроков — «Плацдарм» (сидинг: только малые режимы)
         assertEquals(List.of(GameModes.MICRO), Seeding.modes(microMap, declared, 6, 12));
         assertEquals(List.of(GameModes.MICRO), Seeding.modes(microMap, declared, 11, 12));
         // 12+ — всё, кроме разминки

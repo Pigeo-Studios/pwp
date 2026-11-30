@@ -528,7 +528,7 @@ public class HomeTabRenderer implements LobbyTabView {
             out.add(tr("connecting"));
             return out;
         }
-        // «ждём N игроков»: до старта голосования, до «Микро» (разминка) или до больших режимов (сидинг)
+        // «ждём N игроков»: до старта голосования, до «Плацдарм» (разминка) или до больших режимов (сидинг)
         LobbyHome.Goal goal = LobbyHome.goal(state.onlinePlayers, state.minPlayers, seedingBelow, warmupBelow);
         switch (v.hero()) {
             case WAITING_PLAYERS -> {

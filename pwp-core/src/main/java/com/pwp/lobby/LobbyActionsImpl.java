@@ -19,7 +19,7 @@ final class LobbyActionsImpl implements LobbyActions {
     static final String ADMIN_TYPE = "adminLobby";
 
     /**
-     * Тип {@code lobbySeeding}: сколько игроков нужно до старта голосования, до «Микро» и до больших режимов (главная
+     * Тип {@code lobbySeeding}: сколько игроков нужно до старта голосования, до «Плацдарм» и до больших режимов (главная
      * лобби, этап 5 беты). Только числа порогов и онлайн — без ников; формат пакета лобби не меняется.
      */
     public static final String SEEDING_TYPE = "lobbySeeding";

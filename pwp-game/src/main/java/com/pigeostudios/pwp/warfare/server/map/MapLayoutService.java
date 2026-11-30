@@ -94,7 +94,7 @@ public final class MapLayoutService {
         String map = mapName();
         if (!coreAvailable() || map.isEmpty()) return;
         if (MapLayoutState.modeLayout()) {
-            // участок режима («Микро») — версия карты из БД вернула бы мейны и точки всей карты
+            // участок режима («Плацдарм») — версия карты из БД вернула бы мейны и точки всей карты
             LOG.info("[MapLayout] mode has its own layout — core-service version for {} not applied", map);
             return;
         }

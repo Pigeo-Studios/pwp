@@ -688,7 +688,7 @@ public class GameLogicEvents {
                                 .filter(p -> p.owner.equalsIgnoreCase("RED"))
                                 .count();
 
-                        // правило убыли — TicketBleed: «Микро»/«Стычка» — больше точек у врага; AAS/RAAS — как
+                        // правило убыли — TicketBleed: «Плацдарм»/«Стычка» — больше точек у врага; AAS/RAAS — как
                         // раньше; Invasion, стрельбище, разминка — нет
                         var bleed = com.pigeostudios.pwp.warfare.match.TicketBleed.bleeding(
                                 data.match.gameMode, (int) blueOwned, (int) redOwned, totalPoints);

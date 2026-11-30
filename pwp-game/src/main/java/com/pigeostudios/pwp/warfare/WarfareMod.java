@@ -196,7 +196,7 @@ public class WarfareMod {
             String content = Files.readString(configPath);
             Gson gson = new Gson();
             JsonObject fileRoot = gson.fromJson(content, JsonObject.class);
-            // своя раскладка режима (modes.<режим>: мейны «Микро» рядом с участком) — поверх раскладки карты
+            // своя раскладка режима (modes.<режим>: мейны «Плацдарм» рядом с участком) — поверх раскладки карты
             JsonObject root = com.pigeostudios.pwp.warfare.layout.ModeLayout.apply(fileRoot);
             boolean modeLayout = com.pigeostudios.pwp.warfare.layout.ModeLayout.hasOwnLayout(fileRoot);
             MapLayoutState.setModeLayout(modeLayout);
@@ -460,7 +460,7 @@ public class WarfareMod {
     }
 
     /**
-     * Позиция спавна мейна. Y задан — как в map_config; не задан (спавн режима «Микро», выведенный из мейна) — первый
+     * Позиция спавна мейна. Y задан — как в map_config; не задан (спавн режима «Плацдарм», выведенный из мейна) — первый
      * свободный блок над поверхностью (чанк грузится сразу; без мира — {@link MapLayout.TeamSpawn#DEFAULT_Y}).
      */
     public static BlockPos spawnPos(ServerLevel level, MapLayout.TeamSpawn spawn) {

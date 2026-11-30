@@ -26,7 +26,7 @@ class VotePhasesTest {
 
     @Test
     void modeWinnerWithoutVotesIsFirstOffered() {
-        // сидинг предложил только «Микро», никто не голосовал — раньше выходил AAS
+        // сидинг предложил только «Плацдарм», никто не голосовал — раньше выходил AAS
         assertEquals("micro", VotePhases.modeWinner(Map.of(), List.of("micro")));
         assertEquals("raas", VotePhases.modeWinner(Map.of("aas", 1, "raas", 3), List.of("aas", "invasion", "raas")));
         // ничья — раньше в списке

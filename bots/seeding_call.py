@@ -81,7 +81,7 @@ def format_text(data, html=False):
     target = int(battle.get("target", 0))
     need = max(0, target - online)
     b = ("<b>", "</b>") if html else ("**", "**")
-    what = "до боя «Микро»" if goal.get("kind") == "MICRO" else "до боя"
+    what = "до боя «Плацдарм»" if goal.get("kind") == "MICRO" else "до боя"
     line = f"Нас уже {b[0]}{online} из {target}{b[1]} — {what} не хватает {_players(need)}.\n"
     line += "Заходи: лаунчер PWP → «Играть»."
     return line

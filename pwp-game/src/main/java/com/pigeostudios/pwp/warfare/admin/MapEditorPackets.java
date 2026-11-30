@@ -193,7 +193,7 @@ public final class MapEditorPackets {
                 return;
             }
             if (MapLayoutState.modeLayout()) {
-                // мейны участка «Микро» стали бы мейнами карты во всех режимах
+                // мейны участка «Плацдарм» стали бы мейнами карты во всех режимах
                 AdminAction.reply(s, SAVE_PERMANENT, false, MapLayoutService.ERR_MODE_LAYOUT);
                 return;
             }

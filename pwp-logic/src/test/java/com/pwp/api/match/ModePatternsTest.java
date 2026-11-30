@@ -31,7 +31,7 @@ class ModePatternsTest {
 
     @Test
     void onlyReservedPatternsMeanCapturePoints() {
-        // у takmachka паттерны только у «Микро» и «Разминки»: AAS берёт обычные capturePoints
+        // у takmachka паттерны только у «Плацдарм» и «Разминки»: AAS берёт обычные capturePoints
         assertEquals(-1, ModePatterns.choose("aas", List.of("micro", "warmup"), RESERVED, new Random(0)));
         assertEquals(-1, ModePatterns.choose("aas", List.of(), RESERVED, new Random(0)));
         assertEquals(-1, ModePatterns.choose("aas", null, RESERVED, new Random(0)));

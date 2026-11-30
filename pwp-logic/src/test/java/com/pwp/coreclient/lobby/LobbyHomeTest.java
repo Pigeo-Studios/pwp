@@ -13,7 +13,7 @@ class LobbyHomeTest {
     void goalCountsPlayersToStartMicroAndFull() {
         // 1 из 2 — до старта голосования
         assertEquals(new LobbyHome.Goal(LobbyHome.GoalKind.START, 1, 2), LobbyHome.goal(1, 2, 12, 6));
-        // 3 онлайн, разминка до 6 — ещё 3 до «Микро»
+        // 3 онлайн, разминка до 6 — ещё 3 до «Плацдарм»
         assertEquals(new LobbyHome.Goal(LobbyHome.GoalKind.MICRO, 3, 6), LobbyHome.goal(3, 2, 12, 6));
         // 8 онлайн, сидинг до 12 — ещё 4 до больших режимов
         assertEquals(new LobbyHome.Goal(LobbyHome.GoalKind.FULL, 4, 12), LobbyHome.goal(8, 2, 12, 6));
