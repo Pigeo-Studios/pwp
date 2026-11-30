@@ -39,6 +39,7 @@ public class PlayerController {
             profile.level = xp != null ? xp.level : 1;
             profile.prestige = xp != null ? xp.prestige : 0;
             profile.cosmetics = cosmetics;
+            PlayerRepository.fillBadge(profile, uuid); // этап 8: титул и нашивка у ника
             ctx.json(ApiResponse.ok(profile));
         });
 
@@ -80,6 +81,7 @@ public class PlayerController {
             profile.level = xp != null ? xp.level : 1;
             profile.prestige = xp != null ? xp.prestige : 0;
             profile.cosmetics = cosmetics;
+            PlayerRepository.fillBadge(profile, uuid); // этап 8: титул и нашивка у ника
             ctx.json(ApiResponse.ok(profile));
         });
 

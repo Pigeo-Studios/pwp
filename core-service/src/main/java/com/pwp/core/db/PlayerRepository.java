@@ -184,6 +184,24 @@ public class PlayerRepository {
         return s == null ? "" : s;
     }
 
+    /** Надетые титул и нашивка одного игрока — в профиль (лобби показывает их у ника). */
+    public static void fillBadge(PlayerProfile pp, String uuid) throws SQLException {
+        String sql = "SELECT ct.skin_id AS title_id, st.name AS title_name, cp.skin_id AS patch_id, "
+                + "sp.model_path AS patch_model FROM players p " + BADGE_JOINS + "WHERE p.uuid = ?";
+        try (Connection c = DatabaseManager.getConnection();
+             PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, uuid);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    pp.title = nz(rs.getString("title_id"));
+                    pp.titleName = nz(rs.getString("title_name"));
+                    pp.patch = com.pwp.api.cosmetics.CosmeticRules.patchIcon(
+                            nz(rs.getString("patch_id")), rs.getString("patch_model"));
+                }
+            }
+        }
+    }
+
     public static List<PlayerProfile> getLeaderboard(String orderBy, int limit, int offset) throws SQLException {
         String column = ORDER_BY_COLUMNS.getOrDefault(orderBy, "ps.kills");
         String sql = "SELECT p.uuid, p.nickname, ps.kills, ps.deaths, ps.assists, ps.wins, ps.losses, " +
