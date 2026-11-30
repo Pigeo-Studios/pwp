@@ -114,20 +114,38 @@ public final class ClientStaging {
         return n.equals(s.leader) || n.equals(s.bravoLeader) || n.equals(s.charlieLeader);
     }
 
-    /** Ответ сервера на выбор команды: экран закрывается и открывается меню K только при успехе. */
-    public static void onTeamResult(boolean ok, String key, String team) {
+    /**
+     * Конец кулдауна смены команды по часам клиента (только для показа: решает сервер). Ставит ответ сервера —
+     * отказ с остатком или смена в бою (новый полный кулдаун).
+     */
+    private static long switchCooldownUntil;
+
+    /** Секунд до конца кулдауна смены команды (0 — нет), по последнему ответу сервера. */
+    public static int switchCooldownLeft() {
+        long left = switchCooldownUntil - System.currentTimeMillis();
+        return left <= 0 ? 0 : (int) ((left + 999) / 1000);
+    }
+
+    /**
+     * Ответ сервера на выбор команды: экран закрывается и открывается меню K только при успехе. Отказ — с причиной на
+     * экране: в меню K плашка над экраном перекрыта (экшенбар HUD под полноэкранным меню не виден — стенд 30.11:
+     * повторная смена отклонялась «молча»), поэтому тост и строка у кнопки «Сменить команду» с секундами.
+     */
+    public static void onTeamResult(boolean ok, String key, String team, int cooldownSeconds) {
         Minecraft mc = Minecraft.getInstance();
         ClientData.teamSelectSent = false;
+        if (cooldownSeconds > 0) switchCooldownUntil = System.currentTimeMillis() + cooldownSeconds * 1000L;
+        Component reason = !ok && cooldownSeconds > 0
+                ? Component.translatable("pwpwarfare.team.switch_cooldown", cooldownSeconds)
+                : Component.translatable(key);
         if (mc.screen instanceof TeamSelectionScreen ts) {
             if (ok) mc.setScreen(new DeployScreen());
-            else ts.showError(Component.translatable(key));
+            else ts.showError(reason);
         } else if (mc.screen instanceof DeployScreen ds) {
             if (ok) ds.populateData();
-            else if (mc.player != null) {
-                mc.player.displayClientMessage(Component.translatable(key).withStyle(ChatFormatting.RED), true);
-            }
+            else com.pwp.coreclient.ui.UIToast.show(key, reason, com.pwp.coreclient.ui.UIToast.Kind.ERROR, 5000L);
         } else if (!ok && mc.player != null) {
-            mc.player.displayClientMessage(Component.translatable(key).withStyle(ChatFormatting.RED), true);
+            mc.player.displayClientMessage(reason.copy().withStyle(ChatFormatting.RED), true);
         }
     }
 

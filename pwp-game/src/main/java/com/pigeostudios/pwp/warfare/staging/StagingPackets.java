@@ -65,20 +65,21 @@ public final class StagingPackets {
     }
 
     /** Ответ на выбор команды: экран закрывается только при ok, иначе показывает ошибку у себя. */
-    public record TeamResult(boolean ok, String messageKey, String team) implements Net.S2C {
+    public record TeamResult(boolean ok, String messageKey, String team, int cooldownSeconds) implements Net.S2C {
         public static void encode(TeamResult m, FriendlyByteBuf b) {
             b.writeBoolean(m.ok);
             b.writeUtf(m.messageKey, MAX_KEY);
             b.writeUtf(m.team, MAX_TEAM);
+            b.writeVarInt(Math.max(0, m.cooldownSeconds));
         }
 
         public static TeamResult decode(FriendlyByteBuf b) {
-            return new TeamResult(b.readBoolean(), b.readUtf(MAX_KEY), b.readUtf(MAX_TEAM));
+            return new TeamResult(b.readBoolean(), b.readUtf(MAX_KEY), b.readUtf(MAX_TEAM), b.readVarInt());
         }
 
         @Override
         public void handleClient() {
-            com.pigeostudios.pwp.warfare.client.ClientStaging.onTeamResult(ok, messageKey, team);
+            com.pigeostudios.pwp.warfare.client.ClientStaging.onTeamResult(ok, messageKey, team, cooldownSeconds);
         }
     }
 

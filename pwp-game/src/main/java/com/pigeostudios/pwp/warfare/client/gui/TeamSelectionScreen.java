@@ -62,6 +62,12 @@ public class TeamSelectionScreen extends PWPSelectionScreen {
         this.error = c;
     }
 
+    /** Флаг 80 px и поля: при GUI 4 три карточки встают в один ряд этой ширины (иначе «АВТО» — за нижним краем). */
+    @Override
+    protected int minCardWidth() {
+        return 80 + 2 * PWPTheme.Spacing.SM;
+    }
+
     /** Без команды экран не закрывается (Esc) — иначе тупик до следующего sync-пакета. */
     @Override
     public boolean shouldCloseOnEsc() {

@@ -121,9 +121,12 @@ public final class StagingService {
             com.pigeostudios.pwp.warfare.util.PlayerFeedback.deny(
                     player, "pwpwarfare.team.switch_cooldown", cooldownLeft);
         }
+        // секунды кулдауна смены клиенту: отказ — сколько осталось, смена в бою — новый полный (меню K покажет причину)
+        int cooldownForClient = v == TeamBalance.Verdict.COOLDOWN ? cooldownLeft : 0;
         if (v == TeamBalance.Verdict.OK) {
             if (TeamBalance.startsCooldown(current, data.match.isGameStarted)) {
                 LAST_SWITCH.put(player.getUUID(), com.pwp.api.time.GameClock.realMillis());
+                if (!player.isCreative()) cooldownForClient = TeamBalance.SWITCH_COOLDOWN_SECONDS;
             }
             if (!matchConfigured(player.serverLevel(), data)) {
                 com.pwp.api.util.LogOnce.warn(
@@ -148,7 +151,8 @@ public final class StagingService {
         boolean ok = v == TeamBalance.Verdict.OK || v == TeamBalance.Verdict.SAME;
         String shown = target != null ? target : teamOf(player);
         PacketHandler.INSTANCE.send(
-                PacketDistributor.PLAYER.with(() -> player), new StagingPackets.TeamResult(ok, result, shown));
+                PacketDistributor.PLAYER.with(() -> player),
+                new StagingPackets.TeamResult(ok, result, shown, cooldownForClient));
         if (RESULT_JOINED.equals(result)) {
             player.sendSystemMessage(Component.translatable(result, teamLabel(target, data))
                     .withStyle(TeamBalance.BLUE.equals(target) ? ChatFormatting.BLUE : ChatFormatting.RED));

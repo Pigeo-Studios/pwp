@@ -701,12 +701,30 @@ public class DeployScreen extends Screen {
             roster.render(g, l.content(), getPlayerTeam(), mx, my, o);
             switchTeamBtn.setVisible(com.pigeostudios.pwp.warfare.client.ClientStaging.hasTeam());
             if (switchTeamBtn.isVisible()) {
-                String lock = switchLockReason();
+                Component lock = switchLockReason();
                 switchTeamBtn.setEnabled(lock == null);
-                switchTeamBtn.tooltip(
-                        lock == null ? null : com.pwp.coreclient.ui.UITooltip.Content.of(Component.translatable(lock)));
-                switchTeamBtn.setBounds(l.deployButton());
+                switchTeamBtn.tooltip(lock == null ? null : com.pwp.coreclient.ui.UITooltip.Content.of(lock));
+                Rect sb = l.deployButton();
+                switchTeamBtn.setBounds(sb);
                 switchTeamBtn.render(g, mx, my, 0F);
+                // причина видна без наведения: слева от кнопки, красным, до двух строк (кулдаун — с секундами)
+                if (lock != null) {
+                    Rect why = Rect.of(
+                            l.content().x(),
+                            sb.y(),
+                            Math.max(0, sb.x() - Spacing.SM - l.content().x()),
+                            sb.h());
+                    var lines = UIDraw.wrap(font, lock, why.w(), 2);
+                    int lh = UIDraw.linesHeight(font, lines.size());
+                    UIDraw.lines(
+                            g,
+                            font,
+                            lines,
+                            Rect.of(why.x(), why.centerY() - lh / 2, why.w(), lh),
+                            false,
+                            PWPTheme.Text.DANGER,
+                            false);
+                }
             }
         } else if (activeTab == TAB_RULES) {
             Rect c = WDraw.panel(
@@ -829,7 +847,9 @@ public class DeployScreen extends Screen {
         Rect close = closeRect(l);
         closeBtn.setBounds(close);
         closeBtn.render(g, mx, my, 0F);
-        // тосты справа сверху не закрывают «Закрыть» и главную кнопку (FINDINGS: тосты поверх главных кнопок)
+        // тосты справа сверху не закрывают шапку меню (вкладки, «Закрыть»), главную кнопку и строку «Создать / В ОТРЯД»
+        // (её avoid — где она рисуется); стенд 30.11: «Вы вошли в мейн-зону» лёг на заголовок и кнопки при GUI 3–4
+        com.pwp.coreclient.ui.UIToast.avoid(top);
         com.pwp.coreclient.ui.UIToast.avoid(close.outset(Spacing.XXS));
         com.pwp.coreclient.ui.UIToast.avoid(l.deployButton().outset(Spacing.XXS));
         Rect right = Rect.of(rightStart, top.y(), Math.max(0, close.x() - Spacing.SM - rightStart), top.h());
@@ -940,6 +960,7 @@ public class DeployScreen extends Screen {
             quickJoinBtn.setVisible(true);
             quickJoinBtn.setBounds(parts[2]);
             quickJoinBtn.render(g, mx, my, 0F);
+            com.pwp.coreclient.ui.UIToast.avoid(row.outset(Spacing.XXS));
         } else {
             squadInput.setVisible(false);
             createSquadBtn.setVisible(false);
@@ -1052,6 +1073,7 @@ public class DeployScreen extends Screen {
         quickJoinBtn.setVisible(true);
         quickJoinBtn.setBounds(parts[1]);
         quickJoinBtn.render(g, mx, my, 0F);
+        com.pwp.coreclient.ui.UIToast.avoid(row.outset(Spacing.XXS));
     }
 
     /** Узкий экран (GUI 3–4): колонки отрядов и чата нет. */
@@ -2032,26 +2054,29 @@ public class DeployScreen extends Screen {
     }
 
     /**
-     * Почему сменить команду нельзя (ключ lang) или null — то же правило, что на сервере
+     * Почему сменить команду нельзя (текст причины, кулдаун — с секундами) или null — то же правило, что на сервере
      * ({@link com.pigeostudios.pwp.warfare.match.TeamBalance#check}); счётчики ClientData — вместе с собой.
      */
-    private String switchLockReason() {
+    private Component switchLockReason() {
         String my = getPlayerTeam();
         boolean blue = my.toUpperCase().contains("BLUE");
         String target = blue ? "Red" : "Blue";
         int blueOthers = ClientData.BLUE_PLAYER_COUNT - (blue ? 1 : 0);
         int redOthers = ClientData.RED_PLAYER_COUNT - (blue ? 0 : 1);
-        // кулдаун смены знает только сервер (0 здесь): кнопка активна, отказ с секундами придёт от сервера
+        // кулдаун решает сервер; клиент знает остаток из его последнего ответа (отказ или смена в бою) — секунды тикают
+        int cooldown = com.pigeostudios.pwp.warfare.client.ClientStaging.switchCooldownLeft();
         var v = com.pigeostudios.pwp.warfare.match.TeamBalance.check(
                 blue ? "Blue" : "Red",
                 target,
                 ClientData.isGameStarted,
                 Math.max(0, blueOthers),
                 Math.max(0, redOthers),
-                0);
-        return v == com.pigeostudios.pwp.warfare.match.TeamBalance.Verdict.OK
-                ? null
-                : "pwpwarfare.team.result." + v.name().toLowerCase(java.util.Locale.ROOT);
+                cooldown);
+        if (v == com.pigeostudios.pwp.warfare.match.TeamBalance.Verdict.OK) return null;
+        if (v == com.pigeostudios.pwp.warfare.match.TeamBalance.Verdict.COOLDOWN) {
+            return Component.translatable("pwpwarfare.team.switch_cooldown", cooldown);
+        }
+        return Component.translatable("pwpwarfare.team.result." + v.name().toLowerCase(java.util.Locale.ROOT));
     }
 
     /** Смена команды из меню K: на другую команду (своя — сервер ничего не делает). */

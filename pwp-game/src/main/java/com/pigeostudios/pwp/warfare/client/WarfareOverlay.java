@@ -116,9 +116,12 @@ public class WarfareOverlay {
             TOP.render(gui, PWPTheme.Fonts.display(), WHud.zones(), TOP_MODEL);
         }
         // боковые стеки (этап 4): голосования, арта, раненые у медика, голос; кровотечение
-        // (pwp-medicine) заняло верх левого стека ещё в RenderGuiEvent.Pre
-        SideHud.fromClient(SIDE_MODEL, mc);
-        SIDE.render(gui, PWPTheme.Fonts.display(), WHud.zones(), SIDE_MODEL);
+        // (pwp-medicine) заняло верх левого стека ещё в RenderGuiEvent.Pre. Под экраном выбора команды не рисуются:
+        // плашка «СТАРТ МАТЧА» просвечивала из-под карточек команд (стенд 30.11, GUI 4) — у экрана свой таймер
+        if (!(mc.screen instanceof com.pigeostudios.pwp.warfare.client.gui.TeamSelectionScreen)) {
+            SideHud.fromClient(SIDE_MODEL, mc);
+            SIDE.render(gui, PWPTheme.Fonts.display(), WHud.zones(), SIDE_MODEL);
+        }
         // этап 4 (gameplay-setup): «ПОДГОТОВКА · М:СС» + плашка канала рации
         ClientStaging.renderHud(gui, width);
 

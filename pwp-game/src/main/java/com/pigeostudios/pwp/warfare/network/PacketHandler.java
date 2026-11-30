@@ -36,7 +36,8 @@ public class PacketHandler {
      * 4 — PacketRespawnRequest/PacketSelectKit переведены на сеть v2 (старые регистрации удалены,
      * новые — в конце списка).
      */
-    private static final String PROTOCOL_VERSION = "22";
+    // 23 — в TeamResult секунды кулдауна смены команды (причина с секундами в меню K)
+    private static final String PROTOCOL_VERSION = "23";
 
     public static final SimpleChannel INSTANCE = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("pwpwarfare:main"),

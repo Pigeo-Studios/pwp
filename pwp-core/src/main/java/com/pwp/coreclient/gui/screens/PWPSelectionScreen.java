@@ -197,8 +197,9 @@ public class PWPSelectionScreen extends Screen {
 
         // сетка карточек фиксированного размера (наследник рисует содержимое под него)
         int n = items.size();
-        int w = Math.min(cardW, body.w());
-        int cols = Math.min(Math.max(1, n), Grid.columnsFor(body.w(), w, gap, Spacing.SELECTION_MAX_COLS));
+        int[] fit = Grid.fitCards(body.w(), body.h(), n, cardW, minCardWidth(), cardH, gap, Spacing.SELECTION_MAX_COLS);
+        int cols = fit[0];
+        int w = fit[1];
         int rows = n == 0 ? 0 : (n + cols - 1) / cols;
         int gridW = cols * w + (cols - 1) * gap;
         int gridH = Grid.height(n, cols, cardH, gap);
@@ -222,6 +223,14 @@ public class PWPSelectionScreen extends Screen {
             confirmBtn.setEnabled(selectedIndex >= 0);
             layer.add(confirmBtn);
         }
+    }
+
+    /**
+     * Наименьшая ширина карточки, при которой её содержимое ещё помещается: при нехватке высоты карточки сужаются до
+     * неё, чтобы встать в один ряд ({@link Grid#fitCards}). По умолчанию — без сужения.
+     */
+    protected int minCardWidth() {
+        return cardW;
     }
 
     /**
@@ -290,6 +299,7 @@ public class PWPSelectionScreen extends Screen {
             float o =
                     UIMath.stagger(elapsed, i, Animations.STAGGER_NORMAL, Animations.STAGGER_NORMAL, Animations.ENTER);
             renderCardFrame(gui, r, h, s, disabled, o);
+            com.pwp.coreclient.ui.UIToast.avoid(r.outset(Spacing.XXS));
             if (o >= 1F) {
                 cardRenderer.accept(
                         gui,
@@ -311,6 +321,8 @@ public class PWPSelectionScreen extends Screen {
                     UIDraw.fade(PWPTheme.Text.CAPTION, fade),
                     false);
         }
+        if (confirmBtn != null)
+            com.pwp.coreclient.ui.UIToast.avoid(confirmBtn.bounds().outset(Spacing.XXS));
         layer.render(gui, mouseX, mouseY, partialTick, width, height);
     }
 
