@@ -137,7 +137,16 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
   только карта и компас; правила — `WorldMarks` (pwp-logic), рендер в мире — один `WorldMarkersHud` (мировые
   координаты, не HUD-проекция). Ставят только SL/FTL — `MarkerManager.canPlace`.
 - Жалобы — `ReportService.report/auto`; история наказаний — `CoreApi.recordPunishment`.
-- Очки матча — только `ScoreRules` (pwp-logic) от счётчиков `PlayerMatchStats` (табло, итоги, `match_players.score`); XP за матч и за событие — `XpRules` (очки × 5 + минуты + исход; Coins — core). «+XP · причина» — `MatchStatsTracker.award` → `RewardPackets.XpGain` → `ClientXpToast` (UIToast `XP`), своих тостов не заводить. Анти-фарм: лечение — `HealCredit`, подвоз — `SupplyCredit` (ключ машины `VEHICLE_FOB_LOADED`), стройка — `BuildCredit` (новая постройка: `completed` при достройке, `dismantledByOwnTeam` при разборе своей). Роль в итогах — `RoleTime` (где дольше живым). Трекер включается на GO; бой из сохранённого мира подхватывает `MatchStatsEvents`; награды на экран победы уходят до сохранения в core (`persistResults`). Кэш профилей `PlayerData` сбрасывается при смене сервера (`PlayerDataReset`).
+- «Баг или идея» — карточка `PWPFeedbackScreen` → `ProgressData.SendFeedback` → `FeedbackService.submit` (кулдаун,
+  координаты, карта/режим через `FeedbackService.matchContext`, версии, хвост лога) → core `player_feedback` → боты
+  (`reports_feed.poll_feedback`). Лог чистится дважды — `FeedbackRules` (pwp-logic): клиенту не доверяем.
+- Уровень, задания недели, «Основатель», воронка, D1/D7 — правила в `pwp-logic/src/progress/java` (`LevelCurve`,
+  `WeeklyQuests`, `FounderAward`, `Funnel`, `Retention`); эти исходники компилируют pwp-core И core-service — одна формула.
+  Прогресс заданий начисляет core при записи матча (`MatchController` → `QuestService.applyMatch`), не клиент. Показ:
+  тип `weeklyQuests` (карточка «Задания», слот лобби `LobbyProgressPanel`), после матча — тип `matchProgress`.
+- Воронка новичка — только сервер: `FunnelEvents.record` (шаг раз за сессию лобби/за матч, пачкой в core); лобби —
+  вход и голоса, матч — `MatchFunnel` (раз в секунду по состоянию). Метрики — `/api/v1/admin/metrics/funnel|retention`.
+- Очки матча — только `ScoreRules` (pwp-logic) от счётчиков `PlayerMatchStats` (табло, итоги, `match_players.score`); XP за матч и за событие — `XpRules` (очки × 5 + минуты + исход; Coins — core). «+XP · причина» — `MatchStatsTracker.award` → `RewardPackets.XpGain` → `ClientXpToast` (UIToast `XP`), своих тостов не заводить. Анти-фарм: лечение — `HealCredit`, подвоз — `SupplyCredit` (ключ машины `VEHICLE_FOB_LOADED`), стройка — `BuildCredit` (новая постройка: `completed` при достройке, `dismantledByOwnTeam` при разборе своей). Роль в итогах — `RoleTime` (где дольше живым). Экран итогов: вклад и «лучшие по ролям» — тип `matchSummary` (`MatchSummary`, `MatchHighlights`), уровень и задания — `matchProgress`; блоки — `InfoBlock` в прокрутке (текст переносится, без «…»). Трекер включается на GO; бой из сохранённого мира подхватывает `MatchStatsEvents`; награды на экран победы уходят до сохранения в core (`persistResults`). Кэш профилей `PlayerData` сбрасывается при смене сервера (`PlayerDataReset`).
 - Подключение игрока к матчу из лобби — только `MatchAllocator.connectOrQueue` (очередь + резервные слоты).
 - Команда при входе — выбор игрока (экран команды, автоназначения нет); правило выбора/смены — `TeamBalance.check`
   (как в Squad: сменить — до и после старта боя, только в меньшую; в бою после смены — кулдаун 5 мин), сервер —
