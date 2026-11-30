@@ -128,6 +128,7 @@ public final class CosmeticService {
                 .thenCombine(SkinCatalog.defs(), (profile, defs) -> {
                     // часы на сервере — из того же профиля (строка «Командир отряда: N ч»)
                     com.pwp.api.core.PlayerHours.putFromProfile(playerUuid, profile);
+                    com.pwp.api.core.PlayerRoleTime.putFromProfile(playerUuid, profile); // ранги ролей
                     return new Loaded(cosmeticsOf(profile), defs);
                 });
         // Игрок мог выйти, пока шёл HTTP: тогда при следующем входе загрузка повторится

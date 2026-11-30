@@ -524,6 +524,21 @@ public final class SquadActions {
         return com.pwp.api.core.PlayerHours.hours(leader.getUUID());
     }
 
+    /** Ранги текущих ролей бойцов отряда (ник → уровень ≥ {@code RoleRank.BADGE_FROM}) для списка отряда. */
+    public static net.minecraft.nbt.CompoundTag memberRanks(WarfareWorldData.Squad s) {
+        net.minecraft.nbt.CompoundTag out = new net.minecraft.nbt.CompoundTag();
+        MinecraftServer server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+        if (server == null || s == null) return out;
+        for (String m : s.members) {
+            ServerPlayer p = server.getPlayerList().getPlayerByName(m);
+            if (p == null) continue;
+            int rank = com.pwp.api.core.PlayerRoleTime.badge(
+                    p.getUUID(), WarfareData.of(p).getString(WarfareKeys.CURRENT_KIT));
+            if (rank > 0) out.putInt(m, rank);
+        }
+        return out;
+    }
+
     /** Тост бойцу по имени (звено: назначен, добавлен, убран, передано). Офлайн — молча. */
     static void notifyMember(MinecraftServer server, String name, String key) {
         if (server == null || name == null || name.isEmpty()) return;

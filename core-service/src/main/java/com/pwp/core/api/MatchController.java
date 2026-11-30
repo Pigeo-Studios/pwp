@@ -41,8 +41,28 @@ public class MatchController {
             } catch (RuntimeException e) {
                 LOG.warn("Косметика по матчу {} не выдана: {}", matchId, e.getMessage());
             }
+            // фича 9 AAS: время ролями → ранги ролей (сбой матч не отменяет)
+            addRoleTime(match, matchId);
             ctx.json(ApiResponse.ok(new MatchSavedResponse(matchId, players)));
         });
+    }
+
+    /** Секунды ролей игроков матча в {@code player_role_time}; роль — только известный ключ, не больше 4 ч за матч. */
+    static void addRoleTime(MatchResult match, long matchId) {
+        if (match == null || match.players == null) return;
+        for (com.pwp.core.model.MatchPlayer p : match.players) {
+            if (!QuestService.played(p) || p.roleSeconds == null) continue;
+            for (Map.Entry<String, Long> e : p.roleSeconds.entrySet()) {
+                String role = com.pwp.api.progress.RoleRank.roleKey(e.getKey());
+                long secs = e.getValue() == null ? 0 : Math.min(4 * 3600L, e.getValue());
+                if (role.isEmpty() || secs <= 0) continue;
+                try {
+                    com.pwp.core.db.RoleTimeRepository.add(p.uuid, role, secs);
+                } catch (Exception ex) {
+                    LOG.warn("Время роли {} игрока {} (матч {}) не записано: {}", role, p.uuid, matchId, ex.getMessage());
+                }
+            }
+        }
     }
 
     static String founderUntil() {

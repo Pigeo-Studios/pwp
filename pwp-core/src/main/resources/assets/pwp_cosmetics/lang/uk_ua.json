@@ -148,5 +148,12 @@
     "pwp_cosmetics.admin.error.slot": "Слот: ствол, титул або нашивка",
     "pwp_cosmetics.admin.error.target": "Гравця не знайдено (нік — як у базі core, або uuid)",
     "pwp_cosmetics.admin.error.skin": "Предмета з таким ID немає в каталозі",
-    "pwp_cosmetics.admin.from_hand": "З руки"
+    "pwp_cosmetics.admin.from_hand": "З руки",
+    "pwp_cosmetics.ranks.open": "Ранги ролей",
+    "pwp_cosmetics.ranks.title": "Ранги ролей",
+    "pwp_cosmetics.ranks.block": "Ваші ролі",
+    "pwp_cosmetics.ranks.hint": "Ранг зростає від часу гри роллю (1 очко за 10 хвилин, до %s рангу — близько 23 годин). Знак рангу бачить своя команда біля ніка в Tab і в списку загону; бонусів у бою немає.",
+    "pwp_cosmetics.ranks.none": "Поки немає зіграних ролей — ранги з'являться після першого матчу",
+    "pwp_cosmetics.ranks.value": "ранг %s · %s год",
+    "pwp_cosmetics.ranks.max": "ранг %s (найвищий) · %s год"
 }

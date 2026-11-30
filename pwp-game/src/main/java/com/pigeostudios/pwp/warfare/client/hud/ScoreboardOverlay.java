@@ -363,12 +363,10 @@ public final class ScoreboardOverlay {
                     Component full = Component.literal(name);
                     JsonObject b = r.badge();
                     String patch = com.pwp.cosmetics.client.CosmeticBadges.str(b, "patch");
-                    int badgeW = com.pwp.cosmetics.client.CosmeticBadges.width(
-                            font,
-                            com.pwp.cosmetics.client.CosmeticBadges.str(b, "title"),
-                            com.pwp.cosmetics.client.CosmeticBadges.str(b, "titleName"),
-                            patch);
-                    int patchW = com.pwp.cosmetics.client.CosmeticBadges.width(font, "", "", patch);
+                    // ранг роли, нашивка и титул — одной шириной (ранг и нашивка не режутся)
+                    int badgeW = com.pwp.cosmetics.client.CosmeticBadges.width(font, b);
+                    int rankW = com.pwp.cosmetics.client.CosmeticBadges.rankOf(b) > 0 ? font.lineHeight + 3 : 0;
+                    int patchW = rankW + com.pwp.cosmetics.client.CosmeticBadges.width(font, "", "", patch);
                     int minBadge = patchW + (patchW > 0 ? 3 : 0) + font.width("WWWWW");
                     var fit = com.pwp.coreclient.ui.layout.NameBadgeFit.fit(
                             nameW, font.width(full), badgeW, minBadge, BADGE_GAP);

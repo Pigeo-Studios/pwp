@@ -159,6 +159,9 @@ public class SkinInventoryScreen extends Screen {
     private boolean ok = true;
     private long coins = -1;
     private int level = 1, revives, supplies, squadWins;
+    /** Ранги ролей (фича 9 AAS): роль → секунды из ответа {@code arsenal}. */
+    private final java.util.Map<String, Long> roleTime = new java.util.LinkedHashMap<>();
+
     private Rect gridR = Rect.of(0, 0, 0, 0);
     private Rect panelR = gridR;
     private Rect infoR = gridR;
@@ -209,7 +212,20 @@ public class SkinInventoryScreen extends Screen {
         tabs.setBounds(col[0].align(tabsW, tabH, Align.START, Align.STRETCH));
         tabs.select(filter, false);
         layer.add(tabs);
-        infoR = Rect.of(col[0].x() + tabsW + Spacing.SM, col[0].y(), col[0].w() - tabsW - Spacing.SM, tabH);
+        // «Ранги ролей» (фича 9 AAS) — справа в строке вкладок, текст счётчика — левее
+        UIButton ranks = new UIButton(
+                        Component.translatable("pwp_cosmetics.ranks.open"),
+                        () -> net.minecraft.client.Minecraft.getInstance()
+                                .setScreen(new RoleRanksScreen(this, roleTime)))
+                .style(UIButton.Style.DARK);
+        int rankW = Math.min(ranks.preferredWidth(), Math.max(0, col[0].w() - tabsW - 2 * Spacing.SM) / 2);
+        int infoW = col[0].w() - tabsW - Spacing.SM;
+        if (rankW >= Spacing.XXL) {
+            ranks.setBounds(Rect.of(col[0].right() - rankW, col[0].y(), rankW, tabH));
+            layer.add(ranks);
+            infoW -= rankW + Spacing.SM;
+        }
+        infoR = Rect.of(col[0].x() + tabsW + Spacing.SM, col[0].y(), Math.max(0, infoW), tabH);
 
         int panelW = Math.max(120, Math.min(240, area.w() * 2 / 5));
         Rect[] split = Flow.row(col[2], Spacing.SM, Flow.Justify.START, Flow.flex(1), panelW);
@@ -308,6 +324,13 @@ public class SkinInventoryScreen extends Screen {
         revives = (int) num(o, "revives", 0);
         supplies = (int) num(o, "supplies", 0);
         squadWins = (int) num(o, "squadWins", 0);
+        roleTime.clear();
+        if (o.has("roleTime") && o.get("roleTime").isJsonObject()) {
+            for (var e : o.getAsJsonObject("roleTime").entrySet()) {
+                if (e.getValue().isJsonPrimitive())
+                    roleTime.put(e.getKey(), e.getValue().getAsLong());
+            }
+        }
         all = parse(o);
         if (selection() == null) {
             List<Item> f = filtered();

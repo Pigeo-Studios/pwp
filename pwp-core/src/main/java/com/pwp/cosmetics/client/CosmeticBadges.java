@@ -76,10 +76,61 @@ public final class CosmeticBadges {
         return used;
     }
 
-    /** То же по JSON строки игрока ({@code title}, {@code titleName}, {@code patch}). */
+    /**
+     * То же по JSON строки игрока ({@code rank}, {@code title}, {@code titleName}, {@code patch}): ранг роли (фича 9
+     * AAS) — первым, затем нашивка и титул.
+     */
     public static int draw(GuiGraphics g, Font font, int x, int y, JsonObject player, int maxW, int color) {
         if (player == null) return 0;
-        return draw(g, font, x, y, str(player, "title"), str(player, "titleName"), str(player, "patch"), maxW, color);
+        int used = 0;
+        int rank = rankOf(player);
+        int size = font.lineHeight;
+        if (rank > 0 && maxW >= size) {
+            rank(g, rank, x, y - 1, size);
+            used = size;
+        }
+        int start = used == 0 ? 0 : used + GAP;
+        int rest = draw(
+                g,
+                font,
+                x + start,
+                y,
+                str(player, "title"),
+                str(player, "titleName"),
+                str(player, "patch"),
+                maxW - start,
+                color);
+        return rest == 0 ? used : start + rest;
+    }
+
+    /** Ширина значков строки игрока: ранг роли, нашивка, титул. */
+    public static int width(Font font, JsonObject player) {
+        if (player == null) return 0;
+        int rest = width(font, str(player, "title"), str(player, "titleName"), str(player, "patch"));
+        int rank = rankOf(player) > 0 ? font.lineHeight : 0;
+        return rank == 0 ? rest : rank + (rest == 0 ? 0 : GAP + rest);
+    }
+
+    /** Уровень ранга роли из строки игрока (0 — значка нет). */
+    public static int rankOf(JsonObject player) {
+        if (player == null || !player.has("rank") || !player.get("rank").isJsonPrimitive()) return 0;
+        int r = player.get("rank").getAsInt();
+        return r >= com.pwp.api.progress.RoleRank.BADGE_FROM && r <= com.pwp.api.progress.RoleRank.MAX_LEVEL ? r : 0;
+    }
+
+    public static ResourceLocation rankTexture(int level) {
+        return new ResourceLocation("pwp_cosmetics", "textures/rank/rank_" + level + ".png");
+    }
+
+    /** Значок ранга роли квадратом {@code size} (текстура 48 px — со сглаживанием, без «лесенки»). */
+    public static void rank(GuiGraphics g, int level, int x, int y, int size) {
+        if (level < 1 || level > com.pwp.api.progress.RoleRank.MAX_LEVEL || size <= 0) return;
+        ResourceLocation tex = rankTexture(level);
+        net.minecraft.client.Minecraft.getInstance()
+                .getTextureManager()
+                .getTexture(tex)
+                .setFilter(true, false);
+        UIDraw.image(g, tex, Rect.of(x, y, size, size), 0xFFFFFFFF);
     }
 
     /** Ширина, которую займут нашивка и титул (для раскладки колонок). */

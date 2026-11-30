@@ -27,6 +27,9 @@ public class PacketSyncSquads {
             int hours = com.pigeostudios.pwp.warfare.squad.SquadActions.leaderHours(s);
             if (hours >= 0) t.putInt("LeaderHours", hours);
             t.remove("RallyOwner"); // uuid поставившего ралли клиенту не нужен
+            // ранги ролей бойцов (фича 9 AAS) — список отряда видит только своя команда
+            CompoundTag ranks = com.pigeostudios.pwp.warfare.squad.SquadActions.memberRanks(s);
+            if (!ranks.isEmpty()) t.put("Ranks", ranks);
             list.add(t);
         }
 

@@ -40,6 +40,11 @@ public class PlayerController {
             profile.prestige = xp != null ? xp.prestige : 0;
             profile.cosmetics = cosmetics;
             PlayerRepository.fillBadge(profile, uuid); // этап 8: титул и нашивка у ника
+            try {
+                profile.roleTime = com.pwp.core.db.RoleTimeRepository.byPlayer(uuid); // ранги ролей (фича 9 AAS)
+            } catch (java.sql.SQLException e) {
+                profile.roleTime = java.util.Map.of();
+            }
             ctx.json(ApiResponse.ok(profile));
         });
 
@@ -82,6 +87,11 @@ public class PlayerController {
             profile.prestige = xp != null ? xp.prestige : 0;
             profile.cosmetics = cosmetics;
             PlayerRepository.fillBadge(profile, uuid); // этап 8: титул и нашивка у ника
+            try {
+                profile.roleTime = com.pwp.core.db.RoleTimeRepository.byPlayer(uuid); // ранги ролей (фича 9 AAS)
+            } catch (java.sql.SQLException e) {
+                profile.roleTime = java.util.Map.of();
+            }
             ctx.json(ApiResponse.ok(profile));
         });
 

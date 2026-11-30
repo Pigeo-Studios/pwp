@@ -17,6 +17,11 @@ public final class RoleTime {
         seconds.merge(role, secs, Long::sum);
     }
 
+    /** Все роли матча с секундами (порядок набора) — в запись матча для рангов ролей. */
+    public Map<String, Long> all() {
+        return java.util.Collections.unmodifiableMap(seconds);
+    }
+
     public long secondsOn(String role) {
         return seconds.getOrDefault(role, 0L);
     }

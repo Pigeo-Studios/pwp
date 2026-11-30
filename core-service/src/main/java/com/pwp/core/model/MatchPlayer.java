@@ -24,4 +24,6 @@ public class MatchPlayer {
     public int headshots;
     /** Очки подвоза и стройки по ScoreRules (сервер матча) — для задания недели «логистика». */
     public int logisticsPoints;
+    /** Секунды живым на каждой роли за матч (ключ — {@code RoleRank.roleKey}) — ранги ролей; боты не шлют. */
+    public java.util.Map<String, Long> roleSeconds;
 }

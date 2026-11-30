@@ -501,6 +501,13 @@ public class DatabaseManager {
                 + "FOREIGN KEY (player_uuid) REFERENCES players(uuid) ON DELETE SET NULL, "
                 + "INDEX idx_ac_shot (created_at))",
 
+                // время игры ролями (ранги ролей, фича 9 AAS) — то же, что sql/migration_add_player_role_time.sql
+                "CREATE TABLE IF NOT EXISTS player_role_time ("
+                + "player_uuid VARCHAR(36) NOT NULL, "
+                + "role VARCHAR(32) NOT NULL, "
+                + "seconds BIGINT NOT NULL DEFAULT 0, "
+                + "PRIMARY KEY (player_uuid, role))",
+
                 // дивизии (составы) фракций, этап 6 ROADMAP — то же, что sql/migration_add_faction_divisions.sql
                 "CREATE TABLE IF NOT EXISTS faction_divisions ("
                 + "id BIGINT AUTO_INCREMENT PRIMARY KEY, "

@@ -148,5 +148,12 @@
     "pwp_cosmetics.admin.error.slot": "Slot: weapon, title or patch",
     "pwp_cosmetics.admin.error.target": "Player not found (nickname as in core, or uuid)",
     "pwp_cosmetics.admin.error.skin": "No catalog item with this ID",
-    "pwp_cosmetics.admin.from_hand": "From hand"
+    "pwp_cosmetics.admin.from_hand": "From hand",
+    "pwp_cosmetics.ranks.open": "Role ranks",
+    "pwp_cosmetics.ranks.title": "Role ranks",
+    "pwp_cosmetics.ranks.block": "Your roles",
+    "pwp_cosmetics.ranks.hint": "Rank grows with time played in a role (1 point per 10 minutes, about 23 hours to rank %s). Your team sees the rank badge by your name in Tab and the squad list; no combat bonuses.",
+    "pwp_cosmetics.ranks.none": "No roles played yet — ranks appear after your first match",
+    "pwp_cosmetics.ranks.value": "rank %s · %s h",
+    "pwp_cosmetics.ranks.max": "rank %s (max) · %s h"
 }

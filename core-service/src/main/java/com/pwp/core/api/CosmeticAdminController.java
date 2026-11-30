@@ -54,6 +54,8 @@ public class CosmeticAdminController {
             o.put("revives", m.revives());
             o.put("supplies", m.supplies());
             o.put("squadWins", m.squadWins());
+            // ранги ролей (фича 9 AAS): роль → секунды; уровень считает клиент по RoleRank
+            o.put("roleTime", com.pwp.core.db.RoleTimeRepository.byPlayer(uuid));
             ctx.json(ApiResponse.ok(o));
         });
 

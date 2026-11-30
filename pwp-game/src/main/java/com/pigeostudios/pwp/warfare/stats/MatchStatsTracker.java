@@ -571,6 +571,17 @@ public class MatchStatsTracker {
             p.addProperty("survivalTime", ps.survivalTime);
             // задание недели «логистика» (этап 6): очки подвоза и стройки по ScoreRules — считает сервер матча
             p.addProperty("logisticsPoints", ps.logisticsPoints());
+            // ранги ролей (фича 9 AAS): секунды живым на ролях, ключ без фракции; ботам рангов нет
+            if (!botIds.contains(ps.uuid)) {
+                JsonObject rs = new JsonObject();
+                java.util.Map<String, Long> merged = new java.util.LinkedHashMap<>();
+                ps.roleTime.all().forEach((kit, secs) -> {
+                    String role = com.pwp.api.progress.RoleRank.roleKey(kit);
+                    if (!role.isEmpty()) merged.merge(role, secs, Long::sum);
+                });
+                merged.forEach(rs::addProperty);
+                p.add("roleSeconds", rs);
+            }
             playersArr.add(p);
         }
         match.add("players", playersArr);

@@ -17,4 +17,6 @@ public class PlayerProfile {
 
     public String titleName;
     public String patch;
+    /** Ранги ролей (фича 9 AAS): роль → секунды игры ей; уровень — RoleRank. */
+    public java.util.Map<String, Long> roleTime;
 }

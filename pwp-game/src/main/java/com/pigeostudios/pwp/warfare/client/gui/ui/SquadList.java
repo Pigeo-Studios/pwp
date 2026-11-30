@@ -249,6 +249,13 @@ public final class SquadList {
                     g, 0xFFFFFFFF, () -> g.blit(tex, r.x() + Spacing.XS, r.centerY() - is / 2, 0, 0, is, is, is, is));
             x += is + Spacing.XS;
         }
+        // ранг роли бойца (фича 9 AAS) — перед ником
+        int rank = sq.memberRanks.getOrDefault(member, 0);
+        if (rank > 0) {
+            int rs = font.lineHeight;
+            com.pwp.cosmetics.client.CosmeticBadges.rank(g, rank, x, r.centerY() - rs / 2, rs);
+            x += rs + Spacing.XXS;
+        }
         int right = r.right() - Spacing.XXS;
         if (member.equals(sq.leader)) {
             WDraw.icon(

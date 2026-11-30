@@ -146,7 +146,11 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
   по инвентарю (`ClientStaging.isEquipped`), а не по выбранной роли (`hasKit` = PendingKit ?: CurrentKit).
 - Причина недоступности роли игроку — `KitReasonText.withHint` (причина + `pwpwarfare.kit.hint.<код>`); новая причина
   в `KitLimits.Reason` — сразу ключи reason и hint во все три языка.
-- Дивизии и пулы техники — `Division`/`DivisionPlan` (pwp-logic) + `WarfareWorldData.applyDivisions`.
+- Дивизии и пулы техники — `Division`/`DivisionPlan` (pwp-logic) + `WarfareWorldData.applyDivisions`. Параметры дивизии
+  (лимит ФОБов, прибавка к сбросу, стартовые тикеты; 0 — по умолчанию) — `Division.Params`, у команды —
+  `WarfareWorldData.divisionParams(team)`; новое поле дивизии — TOML (`DIV_OPTIONAL` в `pwp_content.py`), колонка
+  `faction_divisions`, `DivisionController`, `Division.toJson/fromJson`. «Наша против вражеской» — тип `divisionMatchup`
+  (`DivisionMatchup`, без тикетов врага), карточка «Дивизии».
 - Скины стволов — `WeaponSkin` (`slotType=WEAPON`, `weaponTag=GunId`, `modelPath=display:<id>`) → `WeaponSkinService` ставит TaCZ `GunDisplayId` + `PwpSkin`. GunId скин не меняет никогда; предмет кита скин не подменяет (свой display — `docs/WEAPON_SKINS.md`).
 - Косметика (этап 8, без денег): правила — `CosmeticRules` (`pwp-logic/src/progress`, общие с core: титулы/нашивки за уровень и
   мастерство, «как получить», цены по редкости, проверка админ-формы); выдача — core `CosmeticAwards` (запись матча, XP,
@@ -155,6 +159,10 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
   (сервер) в ответах, прошедших видимость (Tab — только своей команде); рисовать — только `CosmeticBadges.draw`
   (рядом с ником — раскладка `NameBadgeFit`: ник не режется ради титула, не влезают — титул второй строкой).
   Значки нашивок — `tools/generate_patch_icons.py` (список = `CosmeticRules.PATCH_ICONS`). Поле ввода в UI-ките — `UITextField`.
+- Ранги ролей: формула — `RoleRank` (pwp-logic `src/progress`, общая с core), ключ роли — `RoleRank.roleKey(кит)`;
+  мод шлёт `roleSeconds` в записи матча (не ботов) → core `player_role_time` (`RoleTimeRepository`), профиль и
+  `arsenal` отдают `roleTime`; на сервере — `PlayerRoleTime.badge`, в строке игрока — поле `rank` (только своей
+  команде), рисует `CosmeticBadges.draw/rank`; значки — `tools/generate_rank_icons.py`.
 - Визуалы основателя («демон»: крылья, нимб, печать, частицы, перелив ника в Tab) — только OWNER в креативе (`FounderFx`,
   pwp-logic); кто горит — сервер `FounderService` → `FounderFxPacket`, рисует клиент (`FounderLayer`, `FounderFxClient`).
   Крылья — Icarus с разрешения автора, авторы в `textures/founder/CREDITS.md`; текстуры — `tools/generate_founder_fx.py`.

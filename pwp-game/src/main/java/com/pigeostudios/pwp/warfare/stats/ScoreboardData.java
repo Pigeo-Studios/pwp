@@ -78,6 +78,10 @@ public final class ScoreboardData {
                 e.addProperty("assists", s == null ? 0 : s.assists);
                 e.addProperty("downed", WarfareData.of(p).getBoolean(WarfareKeys.IS_DOWNED));
                 com.pwp.cosmetics.CosmeticLooks.write(e, com.pwp.cosmetics.CosmeticLooks.of(p.getUUID()));
+                // ранг текущей роли (фича 9 AAS) — как титул, только своей команде
+                int rank = com.pwp.api.core.PlayerRoleTime.badge(
+                        p.getUUID(), WarfareData.of(p).getString(WarfareKeys.CURRENT_KIT));
+                if (rank > 0) e.addProperty("rank", rank);
                 // основатель в креативе — ник переливается огнём (только в подробностях, как титул)
                 if (com.pwp.cosmetics.FounderService.active(p.getUUID())) e.addProperty("founder", true);
             }
