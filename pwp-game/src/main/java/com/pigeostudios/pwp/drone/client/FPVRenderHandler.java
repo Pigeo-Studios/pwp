@@ -12,8 +12,12 @@ import net.minecraftforge.fml.common.Mod;
 @Mod.EventBusSubscriber(modid = "pwpwarfare", value = Dist.CLIENT)
 public class FPVRenderHandler {
 
+    /**
+     * Помехи FPV — на картинку мира до HUD (как ванильный пост-эффект): в {@code Post} шейдер ложился поверх
+     * всего HUD, в том числе HUD дрона SBW, и затирал его шумом.
+     */
     @SubscribeEvent
-    public static void onGuiPost(RenderGuiEvent.Post event) {
+    public static void onGuiPre(RenderGuiEvent.Pre event) {
         if (!FPVState.isInFPV()) {
             FPVShaderHandler.reset();
             return;

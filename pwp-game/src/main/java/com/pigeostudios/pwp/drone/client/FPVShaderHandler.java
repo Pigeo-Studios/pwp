@@ -67,7 +67,8 @@ public class FPVShaderHandler {
             setUniform("Dist", dist);
 
             shader.process(partialTick);
-            mc.getMainRenderTarget().bindWrite(false);
+            // дальше рисуется HUD — основной буфер с его вьюпортом, как после postEffect в GameRenderer
+            mc.getMainRenderTarget().bindWrite(true);
         } catch (Exception e) {
             LOG.warn("FPV-шейдер: ошибка рендера, шейдер отключён", e);
             loaded = false;
