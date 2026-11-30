@@ -233,7 +233,7 @@ public final class MatchAdmin {
 
     /**
      * Дивизия команды (этап 6 ROADMAP). Действует сразу, если дивизии фракции уже загружены: до GO пустые
-     * слоты перевыставляются, стоящая техника доживает до своего респавна.
+     * слоты перевыставляются (только в режиме с техникой), стоящая техника доживает до своего респавна.
      */
     public static String setDivision(ServerLevel level, String team, String division) {
         String t = AdminInput.team(team);
@@ -243,7 +243,9 @@ public final class MatchAdmin {
         if (t.equals("BLUE")) data.match.blueDivision = id;
         else data.match.redDivision = id;
         data.chooseDivision(t);
-        if (!data.match.isGameStarted) data.fillVehicleSpawnersFromFactionDefaults(level);
+        // режим без техники (Разминка) — площадки не заполнять (как StagingService.tickVehicles)
+        if (!data.match.isGameStarted && com.pwp.api.match.GameModes.hasVehicles(data.match.gameMode))
+            data.fillVehicleSpawnersFromFactionDefaults(level);
         sync(level, data);
         return null;
     }
