@@ -114,6 +114,8 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 - Только `GuiGraphics` и UI-кит `com.pwp.coreclient.ui` (`UIButton`, `UICard`, `UIScrollArea`, `AdminForm`, …) + лейаут `ui/layout` (`Rect`, `Flow`, `Grid`, `TextFit`). Цвета/отступы — `PWPTheme` (warfare — `WTheme` поверх). Публичный API кита меняется только добавлением.
 - **Новый экран игрока или админа — карточка в «Меню PWP»** (`PwpHub.register`, lang `pwp_core.hub.<id>.title/.desc`; core — `CoreHubEntries`, warfare — `WarfareHubEntries`). Не новая кнопка паузы, не предмет, не команда (команда — только фолбэк).
 - HUD — только зоны `Hud.zones()`/`HudZones` (перекрытий нет по построению, тест на разрешения); гейт `WHud.hudVisible()`.
+  Ванильный чат рисуется на z+50: `Hud.onChatPost` сбрасывает глубину, HUD PWP — поверх чата (рисовать после `CHAT_PANEL`);
+  низ чата — над HP/БК (`HudZones.chatBottom`).
 - Подсказка-текст в HUD — `WHud.hintPlate` (перенос строк), не `stackPlate` с `null`-значением (режет троеточием).
   Отказ `PlayerFeedback` (экшенбар → `FeedbackMessageBlock`) переносится в ширину низа-центра, /title ужимает `TitleFit`.
   Табло Tab — колонки только через `ScoreboardLayout` (pwp-logic, тест на окнах и GUI 2/3/4). Плашки в технике — `ClientVehicleSeats.vehicleStack()` (справа снизу HUD SBW). Номер отряда игроку — `SquadUIHelper.displayNumber`, не `squad.id`.
@@ -213,6 +215,9 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 - Разбор установок-сущностей лопатой — `Emplacements` (метка при постройке); прогрузка всей карты — `MapPregen` (флаг `data/pwp_map_pregen.txt`).
 - Совместимость со SBW 0.8.9.2: vvp — `VvpCompat`, DragonRise — `DamageModifierCompatMixin`; обновляешь SBW, vvp или DragonRise — проверь урон по их машинам.
 - Мотор FCP — только `FcpEngine` (рефлексия, FCP необязателен); раздел «Двигатель» меню J — правило `EngineMenu` (pwp-logic), сервер `EngineStartService` (удержание пункта = `WarfareRadialScreen.Entry.hold`).
+- Рация B/G — `RadioPtt` (клавиши опрашиваются раз в тик: автоповтор и кнопки мыши) шлёт канал и сам открывает микрофон
+  SVC (`SvcRadioPttMixin`: SVC читает свою PTT сырым GLFW, `KeyMapping.setDown` на ней бесполезен); маршрут голоса и
+  строки «кто говорит» — `WarfareVoicechatPlugin`.
 - Выносливость одна — `Stamina` (pwp-logic): клиент `StaminaClient` (на нуле бег не включается — `SprintBlockMixin`, не гасить бег в конце тика: руки дёргаются), сервер `StaminaServer`. ParCool — только анимации и перелазы: его выносливость держит полной и полоску прячет `ParCoolStaminaOff`.
 - Раскачка прицела (усталость, подавление, ранение) — одна кривая `AimSway` (pwp-logic), применяет `AimSwayClient`
   каждый кадр по настоящему взгляду (TaCZ стреляет по повороту на сервере). Не крутить камеру в `ComputeCameraAngles`

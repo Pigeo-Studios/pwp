@@ -20,11 +20,9 @@ import com.pigeostudios.pwp.warfare.network.PacketHandler;
 import com.pigeostudios.pwp.warfare.network.PacketPlacePing;
 import com.pigeostudios.pwp.warfare.network.PacketToggleAim;
 import com.pigeostudios.pwp.warfare.network.PacketVehicleShoot;
-import com.pigeostudios.pwp.warfare.network.PacketVoiceChannelState;
 import com.pigeostudios.pwp.warfare.network.PacketVoteAction;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.DeathScreen;
 import net.minecraft.client.gui.screens.Screen;
@@ -61,8 +59,6 @@ import org.lwjgl.glfw.GLFW;
 // Обработчик клиентских событий Forge: ввод с клавиатуры/мыши,
 // FOV (метки в мире — WorldMarkersHud) и обработка камеры при нокауте
 public class ClientEvents {
-    private static boolean lastSquadState = false;
-    private static boolean lastCommandState = false;
     private static float downedCameraProgress = 0.0F;
     private static float initialPitchOnFall = 0.0F;
     private static boolean wasDownedLastFrame = false;
@@ -147,12 +143,9 @@ public class ClientEvents {
                         }
                     }
                 }
-
-                if (ClientData.currentVoiceChannel != PacketVoiceChannelState.Channel.LOCAL) {
-                    KeyMapping svc = getSvcPttKey();
-                    if (svc != null) svc.setDown(true);
-                }
             }
+            // рация B/G: канал на сервер + микрофон SVC (без игрока — сброс на «рядом» без пакета)
+            RadioPtt.tick(mc);
         }
     }
 
@@ -296,28 +289,6 @@ public class ClientEvents {
     public static void onKeyInput(Key event) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player != null) {
-            if (ModKeyBindings.SQUAD_PTT_KEY.matches(event.getKey(), event.getScanCode())) {
-                boolean pressed = event.getAction() == 1;
-                if (!pressed) {
-                    KeyMapping svc = getSvcPttKey();
-                    if (svc != null) svc.setDown(false);
-                }
-                PacketHandler.INSTANCE.sendToServer(new PacketVoiceChannelState(
-                        pressed ? PacketVoiceChannelState.Channel.SQUAD : PacketVoiceChannelState.Channel.LOCAL));
-                ClientData.currentVoiceChannel =
-                        pressed ? PacketVoiceChannelState.Channel.SQUAD : PacketVoiceChannelState.Channel.LOCAL;
-            }
-            if (ModKeyBindings.COMMAND_PTT_KEY.matches(event.getKey(), event.getScanCode())) {
-                boolean pressed = event.getAction() == 1;
-                if (!pressed) {
-                    KeyMapping svc = getSvcPttKey();
-                    if (svc != null) svc.setDown(false);
-                }
-                PacketHandler.INSTANCE.sendToServer(new PacketVoiceChannelState(
-                        pressed ? PacketVoiceChannelState.Channel.COMMAND : PacketVoiceChannelState.Channel.LOCAL));
-                ClientData.currentVoiceChannel =
-                        pressed ? PacketVoiceChannelState.Channel.COMMAND : PacketVoiceChannelState.Channel.LOCAL;
-            }
             if (event.getAction() == 1 && ModKeyBindings.ART_CONFIRM_KEY.matches(event.getKey(), event.getScanCode())) {
                 PacketHandler.INSTANCE.sendToServer(new PacketConfirmArtStrike(true));
             }
@@ -476,21 +447,5 @@ public class ClientEvents {
                 }
             }
         }
-    }
-
-    private static KeyMapping svcPttKey = null;
-    private static boolean svcPttSearched = false;
-
-    private static KeyMapping getSvcPttKey() {
-        if (!svcPttSearched) {
-            svcPttSearched = true;
-            for (KeyMapping k : Minecraft.getInstance().options.keyMappings) {
-                if (k.getName().equals("key.push_to_talk")) {
-                    svcPttKey = k;
-                    break;
-                }
-            }
-        }
-        return svcPttKey;
     }
 }
