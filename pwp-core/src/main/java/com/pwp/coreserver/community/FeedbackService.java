@@ -2,12 +2,12 @@ package com.pwp.coreserver.community;
 
 import com.google.gson.JsonObject;
 import com.pwp.api.core.CoreApi;
+import com.pwp.api.feedback.FeedbackLimits;
 import com.pwp.api.feedback.FeedbackRules;
-import com.pwp.api.security.AccessLevel;
-import com.pwp.api.security.PwpPermissions;
 import com.pwp.api.time.GameClock;
 import com.pwp.api.util.ServerThread;
 import com.pwp.coreclient.network.data.DataRequests;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -24,14 +24,16 @@ import org.slf4j.LoggerFactory;
  * «Баг или идея» из игры (этап 7). Игрок пишет вид и текст в карточке «Меню PWP», клиент прикладывает хвост своего
  * лога (уже почищенный), а сервер сам добавляет координаты, карту/режим ({@link #matchContext} — его ставит warfare),
  * версии модов и ещё раз чистит лог ({@link FeedbackRules#clean}). Запись — в core ({@code player_feedback}), оттуда
- * сообщения забирают боты TG/Discord (как жалобы). Не чаще раза в {@link FeedbackRules#COOLDOWN_MINUTES} мин;
- * отказ — с причиной (ответ {@code feedbackResult} экрану и строка в чат).
+ * сообщения забирают боты TG/Discord (как жалобы). Частоту ({@link FeedbackLimits}: кулдаун и лимит за сутки) решает
+ * core по БД — лимит переживает перезапуск и смену сервера; здесь — только быстрый кулдаун в памяти, чтобы не
+ * дёргать core. Модераторам лимит тот же. Отказ — с причиной (ответ {@code feedbackResult} экрану и строка в чат).
  */
 public final class FeedbackService {
     private static final Logger LOG = LoggerFactory.getLogger(FeedbackService.class);
 
     public static final String SENT = "pwp_core.feedback.sent";
     public static final String ERR_COOLDOWN = "pwp_core.feedback.error.cooldown";
+    public static final String ERR_DAILY = "pwp_core.feedback.error.daily";
     public static final String ERR_CORE = "pwp_core.feedback.error.core";
 
     /** Карта и режим матча для сообщения (warfare); в лобби — null. */
@@ -49,10 +51,10 @@ public final class FeedbackService {
             return;
         }
         long now = GameClock.realMillis();
-        boolean staff = PwpPermissions.has(p, AccessLevel.MODERATOR);
-        long wait = staff ? 0 : FeedbackRules.waitSeconds(LAST.get(p.getStringUUID()), now);
-        if (wait > 0) {
-            reply(p, false, ERR_COOLDOWN, String.valueOf((wait + 59) / 60));
+        Long last = LAST.get(p.getStringUUID());
+        FeedbackLimits.Wait wait = FeedbackLimits.check(last == null ? List.of() : List.of(last), now);
+        if (!wait.allowed()) {
+            replyWait(p, wait);
             return;
         }
         if (!CoreApi.isConfigured()) {
@@ -74,11 +76,29 @@ public final class FeedbackService {
                         true,
                         SENT,
                         d != null && d.has("id") ? "#" + d.get("id").getAsString() : "");
+            } else if (rateLimited(resp) != null) {
+                replyWait(online, rateLimited(resp)); // лимит core (другой сервер, сутки) — кулдаун тут не сбрасываем
             } else {
                 LAST.remove(online.getStringUUID()); // не записалось — можно повторить сразу
                 reply(online, false, ERR_CORE, "");
             }
         });
+    }
+
+    /** Отказ core по частоте ({@code error: rate_limited}) или null. */
+    static FeedbackLimits.Wait rateLimited(JsonObject resp) {
+        if (resp == null
+                || !resp.has("error")
+                || !resp.get("error").isJsonPrimitive()
+                || !"rate_limited".equals(resp.get("error").getAsString())) return null;
+        JsonObject d = CoreApi.dataObject(resp);
+        long sec = d != null && d.has("seconds") ? d.get("seconds").getAsLong() : 60;
+        boolean daily = d != null && d.has("daily") && d.get("daily").getAsBoolean();
+        return new FeedbackLimits.Wait(Math.max(1, sec), daily);
+    }
+
+    private static void replyWait(ServerPlayer p, FeedbackLimits.Wait w) {
+        reply(p, false, w.daily() ? ERR_DAILY : ERR_COOLDOWN, String.valueOf(w.displayAmount()));
     }
 
     static JsonObject build(ServerPlayer p, String kind, String text, String clientLog) {

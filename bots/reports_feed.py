@@ -80,9 +80,17 @@ def format_text(r, html=False):
 FEEDBACK_KINDS = {"bug": "Баг", "idea": "Идея"}
 
 
-def format_feedback(r, html=False):
+# потолок сообщения: Discord — 2000 символов, Telegram — 4096 (после разбора HTML); с запасом
+DISCORD_LIMIT = 1900
+TELEGRAM_LIMIT = 3900
+
+
+def format_feedback(r, html=False, limit=None):
     """«Баг или идея»: вид, автор, сервер, карта/режим, координаты, версии, текст. Хвост лога в чат не идёт —
-    его отдаёт core: GET /api/v1/admin/feedback/<id> (ключ админа или веб-модерация)."""
+    его отдаёт core: GET /api/v1/admin/feedback/<id> (ключ админа или веб-модерация).
+    Текст игрока (до 2000 символов) обрезается так, чтобы сообщение влезло в лимит мессенджера."""
+    if limit is None:
+        limit = TELEGRAM_LIMIT if html else DISCORD_LIMIT
     kind = FEEDBACK_KINDS.get(r.get("kind", ""), r.get("kind", ""))
     b = ("<b>", "</b>") if html else ("**", "**")
     place = " · ".join(x for x in (r.get("map"), r.get("mode")) if x)
@@ -93,10 +101,18 @@ def format_feedback(r, html=False):
         line += f"\nКоординаты: {_esc(r.get('pos'), html)}"
     if r.get("versions"):
         line += f"\nВерсии: {_esc(r.get('versions'), html)}"
-    line += f"\n«{_esc((r.get('text') or '').strip(), html)}»"
-    if r.get("hasLog"):
-        line += f"\nЛог клиента: /api/v1/admin/feedback/{r.get('id')}"
-    return line
+    tail = f"\nЛог клиента: /api/v1/admin/feedback/{r.get('id')}" if r.get("hasLog") else ""
+    text = (r.get("text") or "").strip()
+    room = limit - len(line) - len(tail) - 3  # перенос и «»
+    body = _esc(text, html)
+    if len(body) > room:
+        cut = f"… (полностью: /api/v1/admin/feedback/{r.get('id')})"
+        keep = max(0, room - len(cut))
+        # режем исходный текст, а не экранированный: «&amp;» и «\*» не рвутся пополам
+        while keep > 0 and len(_esc(text[:keep], html)) > room - len(cut):
+            keep -= 1
+        body = _esc(text[:keep], html) + cut
+    return line + f"\n«{body}»" + tail
 
 
 def _esc(s, html):

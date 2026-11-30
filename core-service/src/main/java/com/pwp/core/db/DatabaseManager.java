@@ -561,12 +561,13 @@ public class DatabaseManager {
                 + "mode VARCHAR(32) NOT NULL DEFAULT '', "
                 + "pos VARCHAR(64) NOT NULL DEFAULT '', "
                 + "versions VARCHAR(255) NOT NULL DEFAULT '', "
-                + "text VARCHAR(600) NOT NULL, "
+                + "text TEXT NOT NULL, "
                 + "log_tail MEDIUMTEXT, "
                 + "status VARCHAR(8) NOT NULL DEFAULT 'open', "
                 + "created_at BIGINT NOT NULL, "
                 + "closed_at BIGINT NOT NULL DEFAULT 0, "
-                + "INDEX idx_feedback_status (status, id))",
+                + "INDEX idx_feedback_status (status, id), "
+                + "INDEX idx_feedback_uuid (uuid, created_at))",
 
                 // этап 7: воронка новичка — события шагов (пишут серверы лобби и матча)
                 "CREATE TABLE IF NOT EXISTS funnel_events ("
@@ -581,6 +582,9 @@ public class DatabaseManager {
             for (String sql : launcherTables) {
                 try { s.execute(sql); } catch (Exception ignored) { migrationFailed(ignored); }
             }
+            // «Баг или идея»: текст до 2000 символов (было VARCHAR(600)) и лимит частоты по uuid (FeedbackLimits)
+            try { s.execute("ALTER TABLE player_feedback MODIFY text TEXT NOT NULL"); } catch (Exception e) { migrationFailed(e); }
+            try { s.execute("ALTER TABLE player_feedback ADD INDEX idx_feedback_uuid (uuid, created_at)"); } catch (Exception e) { migrationFailed(e); }
 
             // ── Миграции античита для существующих БД ──
             migrateAddColumn(s, "anticheat_blacklist", "hash",

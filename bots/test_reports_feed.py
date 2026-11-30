@@ -1,0 +1,42 @@
+"""Тесты ленты «Баг или идея»: длинный текст влезает в лимит Discord/Telegram. Запуск: py -m pytest bots/test_reports_feed.py"""
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import reports_feed  # noqa: E402
+
+
+def item(text):
+    return {"id": 7, "kind": "idea", "name": "Steve", "server": "match_01", "map": "gorodok", "mode": "aas",
+            "pos": "1 64 2 overworld", "versions": "pwpcore 1.0", "text": text, "hasLog": True}
+
+
+class FormatFeedbackTest(unittest.TestCase):
+    def test_short_text_whole(self):
+        out = reports_feed.format_feedback(item("Добавить ночной режим карты"))
+        self.assertIn("«Добавить ночной режим карты»", out)
+        self.assertNotIn("полностью", out)
+
+    def test_long_text_fits_discord(self):
+        out = reports_feed.format_feedback(item("я" * 2000))
+        self.assertLessEqual(len(out), reports_feed.DISCORD_LIMIT)
+        self.assertIn("полностью: /api/v1/admin/feedback/7", out)
+        self.assertTrue(out.endswith("/api/v1/admin/feedback/7"))
+
+    def test_long_text_fits_telegram_html(self):
+        out = reports_feed.format_feedback(item("<&>" * 700), html=True)
+        self.assertLessEqual(len(out), reports_feed.TELEGRAM_LIMIT)
+        self.assertNotIn("<&", out)
+        # экранирование не разорвано посередине
+        body = out.split("«", 1)[1].split("…", 1)[0]
+        self.assertTrue(body.endswith("&gt;") or body.endswith("&lt;") or body.endswith("&amp;"))
+
+    def test_2000_fits_telegram_whole(self):
+        out = reports_feed.format_feedback(item("я" * 2000), html=True)
+        self.assertIn("я" * 2000, out)
+
+
+if __name__ == "__main__":
+    unittest.main()

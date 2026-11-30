@@ -36,9 +36,17 @@ class ProgressControllerTest {
         assertEquals("Карта\nне открывается", f.text, "перенос строки в тексте сохраняется");
         assertEquals("line", f.log);
         var big = ProgressController.parseFeedback(j("{\"kind\":\"idea\",\"uuid\":\"" + ME
-                + "\",\"name\":\"Steve\",\"text\":\"" + "x".repeat(900) + "\",\"log\":\"" + "y".repeat(50_000) + "\"}"));
-        assertEquals(600, big.text.length());
+                + "\",\"name\":\"Steve\",\"text\":\"" + "x".repeat(ProgressController.MAX_TEXT + 300) + "\",\"log\":\"" + "y".repeat(50_000) + "\"}"));
+        assertEquals(ProgressController.MAX_TEXT, big.text.length());
         assertEquals(ProgressController.MAX_LOG, big.log.length());
+    }
+
+    @Test
+    void feedbackRateLimitCarriesWait() {
+        var r = ProgressController.rateLimited(new com.pwp.api.feedback.FeedbackLimits.Wait(90, true));
+        assertEquals(false, r.success);
+        assertEquals("rate_limited", r.error);
+        assertEquals(java.util.Map.of("seconds", 90L, "daily", true), r.data);
     }
 
     @Test

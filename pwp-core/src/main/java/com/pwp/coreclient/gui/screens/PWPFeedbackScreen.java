@@ -94,7 +94,7 @@ public class PWPFeedbackScreen extends Screen {
         layer.add(new UIChoice(this::kindText, dd -> kind = Math.floorMod(kind + dd, FeedbackRules.KINDS.size())))
                 .setBounds(kindRow[0]);
         String keep = box != null ? box.getValue() : text;
-        // счётчик «0/500» ваниль рисует под полем (y + высота + 4): место под него — внутри своей строки, иначе он
+        // счётчик «0/2000» ваниль рисует под полем (y + высота + 4): место под него — внутри своей строки, иначе он
         // ложился на подпись «К сообщению сами добавятся…» (стенд 30.11, GUI 3)
         int counterH = font.lineHeight + 4;
         box = new MultiLineEditBox(

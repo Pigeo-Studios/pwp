@@ -9,7 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** «Баг или идея»: хвост лога без секретов, проверка текста, кулдаун. */
+/** «Баг или идея»: хвост лога без секретов, проверка текста (частота — FeedbackLimitsTest). */
 class FeedbackRulesTest {
 
     private static String r(String s) {
@@ -108,15 +108,8 @@ class FeedbackRulesTest {
         assertNull(FeedbackRules.textError("IDEA", "Добавить ночной режим карты"));
         assertEquals("pwp_core.feedback.error.kind", FeedbackRules.textError("spam", "достаточно длинный текст"));
         assertEquals("pwp_core.feedback.error.short", FeedbackRules.textError("bug", "  коротко  "));
-        assertEquals("pwp_core.feedback.error.long", FeedbackRules.textError("bug", "x".repeat(501)));
-    }
-
-    @Test
-    void cooldown() {
-        assertEquals(0, FeedbackRules.waitSeconds(null, 1000));
-        long last = 1_000_000;
-        assertEquals(300, FeedbackRules.waitSeconds(last, last));
-        assertEquals(1, FeedbackRules.waitSeconds(last, last + 299_500));
-        assertEquals(0, FeedbackRules.waitSeconds(last, last + 300_000));
+        assertNull(FeedbackRules.textError("idea", "я".repeat(FeedbackRules.MAX_TEXT)));
+        assertEquals(
+                "pwp_core.feedback.error.long", FeedbackRules.textError("bug", "x".repeat(FeedbackRules.MAX_TEXT + 1)));
     }
 }

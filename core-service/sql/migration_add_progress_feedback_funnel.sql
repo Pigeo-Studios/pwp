@@ -22,12 +22,13 @@ CREATE TABLE IF NOT EXISTS player_feedback (
     mode VARCHAR(32) NOT NULL DEFAULT '',
     pos VARCHAR(64) NOT NULL DEFAULT '',
     versions VARCHAR(255) NOT NULL DEFAULT '',
-    text VARCHAR(600) NOT NULL,
+    text TEXT NOT NULL,
     log_tail MEDIUMTEXT,                   -- последние ~200 строк лога клиента без токенов/ключей/IP
     status VARCHAR(8) NOT NULL DEFAULT 'open',
     created_at BIGINT NOT NULL,
     closed_at BIGINT NOT NULL DEFAULT 0,
-    INDEX idx_feedback_status (status, id)
+    INDEX idx_feedback_status (status, id),
+    INDEX idx_feedback_uuid (uuid, created_at)
 );
 
 CREATE TABLE IF NOT EXISTS funnel_events (

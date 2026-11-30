@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.pwp.api.feedback.FeedbackLimits;
 import com.pwp.api.progress.Funnel;
 import com.pwp.api.progress.Retention;
 import com.pwp.api.progress.WeeklyQuests;
@@ -36,7 +37,8 @@ import java.util.regex.Pattern;
  *
  * <ul>
  *   <li>{@code GET  /api/v1/quests/{uuid}} — задания недели, уровень, «Основатель» (сессия — только свой uuid)
- *   <li>{@code POST /api/v1/feedback} (только сервер) {kind, uuid, name, server, map, mode, pos, versions, text, log}
+ *   <li>{@code POST /api/v1/feedback} (только сервер) {kind, uuid, name, server, map, mode, pos, versions, text, log};
+ *       лимит частоты {@link FeedbackLimits} — отказ {@code {success:false, error:"rate_limited", data:{seconds, daily}}}
  *   <li>{@code GET  /api/v1/admin/feedback?status=open|closed|all&after=&limit=} — без лога ({@code hasLog})
  *   <li>{@code GET  /api/v1/admin/feedback/{id}} — с хвостом лога; {@code POST /api/v1/admin/feedback/{id}/close}
  *   <li>{@code POST /api/v1/metrics/events} (только сервер) {server, events: [{uuid, step, at}]}
@@ -49,6 +51,10 @@ public class ProgressController {
     static final Pattern NAME = Pattern.compile("[A-Za-z0-9_]{1,16}");
     static final int MAX_FEEDBACK_BODY = 64 * 1024;
     static final int MAX_LOG = 40_000;
+    /** Текст сообщения: с запасом к лимиту игрока (сервер мода сам проверяет {@link FeedbackLimits#MAX_TEXT}). */
+    static final int MAX_TEXT = FeedbackLimits.MAX_TEXT + 100;
+    static final String FEEDBACK_RATE_LIMITED = "rate_limited";
+    private static final Object FEEDBACK_LOCK = new Object();
     static final int MAX_EVENTS = 500;
     static final long DAY_MS = 86_400_000L;
     private static final DateTimeFormatter ENDED_AT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
@@ -62,8 +68,18 @@ public class ProgressController {
 
         app.post("/api/v1/feedback", ctx -> {
             ProgressRepository.Feedback f = parseFeedback(body(ctx.body(), MAX_FEEDBACK_BODY));
-            f.createdAt = System.currentTimeMillis();
-            f.id = ProgressRepository.addFeedback(f);
+            // лимит частоты — по БД: переживает перезапуск и смену сервера (каждый матч — новый процесс)
+            synchronized (FEEDBACK_LOCK) {
+                long now = System.currentTimeMillis();
+                FeedbackLimits.Wait w = FeedbackLimits.check(
+                        ProgressRepository.feedbackTimes(f.uuid, now - FeedbackLimits.DAY_MS), now);
+                if (!w.allowed()) {
+                    ctx.json(rateLimited(w));
+                    return;
+                }
+                f.createdAt = now;
+                f.id = ProgressRepository.addFeedback(f);
+            }
             ctx.json(ApiResponse.ok(Map.of("id", f.id)));
         });
 
@@ -144,6 +160,16 @@ public class ProgressController {
         if (!norm(uuid).equals(norm(own))) throw new ForbiddenResponse("foreign uuid");
     }
 
+    /**
+     * Отказ по частоте — 200 с {@code success:false}: серверу мода нужны {@code data.seconds}/{@code data.daily}
+     * для текста игроку (не-200 CoreApi отдаёт как null — «core недоступен»).
+     */
+    static ApiResponse rateLimited(FeedbackLimits.Wait w) {
+        ApiResponse r = ApiResponse.error(FEEDBACK_RATE_LIMITED);
+        r.data = Map.of("seconds", w.seconds(), "daily", w.daily());
+        return r;
+    }
+
     static ProgressRepository.Feedback parseFeedback(JsonObject o) {
         ProgressRepository.Feedback f = new ProgressRepository.Feedback();
         f.kind = str(o, "kind").trim().toLowerCase(Locale.ROOT);
@@ -155,7 +181,7 @@ public class ProgressController {
         f.mode = clip(str(o, "mode"), 32);
         f.pos = clip(str(o, "pos"), 64);
         f.versions = clip(str(o, "versions"), 255);
-        f.text = clip(str(o, "text"), 600);
+        f.text = clip(str(o, "text"), MAX_TEXT);
         if (f.text.length() < 3) throw new BadRequestResponse("text too short");
         String log = str(o, "log");
         f.log = log.length() > MAX_LOG ? log.substring(log.length() - MAX_LOG) : log;

@@ -19,10 +19,10 @@ public final class FeedbackRules {
     public static final String IDEA = "idea";
     public static final List<String> KINDS = List.of(BUG, IDEA);
 
-    /** Текст игрока: от 10 до 500 символов. */
-    public static final int MIN_TEXT = 10;
+    /** Текст игрока — {@link FeedbackLimits} (общие с core). */
+    public static final int MIN_TEXT = FeedbackLimits.MIN_TEXT;
 
-    public static final int MAX_TEXT = 500;
+    public static final int MAX_TEXT = FeedbackLimits.MAX_TEXT;
 
     /** Строк лога с клиента (последние). */
     public static final int LOG_LINES = 200;
@@ -31,13 +31,10 @@ public final class FeedbackRules {
     public static final int MAX_LINE = 300;
 
     /**
-     * Хвост лога целиком, байт UTF-8 (≈ 200 строк по 120): пакет клиент → сервер у Minecraft не больше 32 КиБ,
-     * вместе с текстом игрока и служебными полями.
+     * Хвост лога целиком, байт UTF-8 (≈ 160 строк по 120): пакет клиент → сервер у Minecraft не больше 32 КиБ,
+     * вместе с текстом игрока (до {@link #MAX_TEXT} символов — до ~6 КиБ кириллицей) и служебными полями.
      */
-    public static final int MAX_LOG_BYTES = 24_000;
-
-    /** Не чаще одного сообщения в столько минут с игрока (модератору — без ограничения). */
-    public static final int COOLDOWN_MINUTES = 5;
+    public static final int MAX_LOG_BYTES = 20_000;
 
     public static final String REDACTED = "<скрыто>";
 
@@ -159,12 +156,5 @@ public final class FeedbackRules {
         if (t.length() < MIN_TEXT) return "pwp_core.feedback.error.short";
         if (t.length() > MAX_TEXT) return "pwp_core.feedback.error.long";
         return null;
-    }
-
-    /** Кулдаун: сколько секунд ждать (0 — можно), если прошлое сообщение было в {@code lastMs}. */
-    public static long waitSeconds(Long lastMs, long nowMs) {
-        if (lastMs == null) return 0;
-        long left = lastMs + COOLDOWN_MINUTES * 60_000L - nowMs;
-        return left <= 0 ? 0 : (left + 999) / 1000;
     }
 }

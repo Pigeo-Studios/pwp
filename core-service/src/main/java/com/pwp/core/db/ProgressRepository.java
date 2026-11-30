@@ -127,6 +127,21 @@ public final class ProgressRepository {
         }
     }
 
+    /** Время сообщений игрока не раньше {@code since} — для лимита частоты ({@code FeedbackLimits}). */
+    public static List<Long> feedbackTimes(String uuid, long since) throws SQLException {
+        List<Long> out = new ArrayList<>();
+        try (Connection c = DatabaseManager.getConnection();
+                PreparedStatement ps = c.prepareStatement(
+                        "SELECT created_at FROM player_feedback WHERE uuid = ? AND created_at > ?")) {
+            ps.setString(1, uuid);
+            ps.setLong(2, since);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) out.add(rs.getLong(1));
+            }
+        }
+        return out;
+    }
+
     /** Список (новые id больше {@code after}, по возрастанию id); {@code status} null — все; лог не читается. */
     public static List<Feedback> feedback(String status, long after, int limit) throws SQLException {
         String sql = "SELECT id, kind, uuid, name, server, map_name, mode, pos, versions, text, status, created_at,"

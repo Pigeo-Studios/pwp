@@ -56,7 +56,7 @@ public final class ReportService {
         long now = GameClock.realMillis();
         long cd = ServerRole.settings().community().reportCooldownSeconds() * 1000L;
         Long last = LAST.get(reporter.getStringUUID());
-        if (last != null && now - last < cd && !PwpPermissions.has(reporter, AccessLevel.MODERATOR)) {
+        if (last != null && now - last < cd) { // кулдаун для всех, включая модераторов
             return ERR_COOLDOWN;
         }
         LAST.put(reporter.getStringUUID(), now);
