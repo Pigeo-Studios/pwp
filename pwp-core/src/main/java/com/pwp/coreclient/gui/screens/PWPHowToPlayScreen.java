@@ -170,32 +170,53 @@ public class PWPHowToPlayScreen extends Screen {
                 PWPTheme.Text.HEADING,
                 1F);
         Rect list = v[1].inset(Spacing.SM);
-        int rowH = font.lineHeight + Spacing.XS;
-        double max = Math.max(0, keys.size() * rowH - list.h());
+        // строки переносом (до 3 строк названия, до 2 — клавиши), высота строки — по тексту; при GUI 4 было
+        // «Свободный об… / Alt сле…» троеточием. Колонка прокручивается колесом (keysScroll).
+        int step = font.lineHeight + PWPTheme.Text.LINE_GAP;
+        List<KeyRow> rows = new java.util.ArrayList<>(keys.size());
+        int total = 0;
+        for (KeyMapping k : keys) {
+            Component key = k.isUnbound()
+                    ? Component.translatable("pwp_core.howto.unbound")
+                    : com.pwp.coreclient.ui.KeyNames.of(k);
+            int kw = Math.min(font.width(key), list.w() / 3);
+            List<FormattedCharSequence> keyLines = UIDraw.wrap(font, key, Math.max(1, kw), 2);
+            List<FormattedCharSequence> nameLines =
+                    UIDraw.wrap(font, Component.translatable(k.getName()), Math.max(1, list.w() - kw - Spacing.SM), 3);
+            int h = Math.max(1, Math.max(keyLines.size(), nameLines.size())) * step
+                    - PWPTheme.Text.LINE_GAP
+                    + Spacing.XS;
+            rows.add(new KeyRow(nameLines, keyLines, h, k.isUnbound()));
+            total += h;
+        }
+        double max = Math.max(0, total - list.h());
         keysScroll = Math.max(0, Math.min(keysScroll, max));
         g.enableScissor(list.x(), list.y(), list.right(), list.bottom());
         int y = list.y() - (int) keysScroll;
         String lastCat = "";
-        for (KeyMapping k : keys) {
-            if (y + rowH >= list.y() && y <= list.bottom()) {
-                Component key = k.isUnbound()
-                        ? Component.translatable("pwp_core.howto.unbound")
-                        : com.pwp.coreclient.ui.KeyNames.of(k);
-                int kw = Math.min(font.width(key), list.w() / 3);
-                Component name =
-                        UIDraw.ellipsize(font, Component.translatable(k.getName()), list.w() - kw - Spacing.SM);
-                UIDraw.text(g, font, name, list.x(), y, PWPTheme.Text.BODY, false);
-                UIDraw.text(
-                        g,
-                        font,
-                        UIDraw.ellipsize(font, key, kw),
-                        list.right() - kw,
-                        y,
-                        k.isUnbound() ? PWPTheme.Text.MUTED : PWPTheme.Text.ACCENT,
-                        false);
+        for (int i = 0; i < rows.size(); i++) {
+            KeyRow r = rows.get(i);
+            if (y + r.h() >= list.y() && y <= list.bottom()) {
+                int ny = y;
+                for (FormattedCharSequence line : r.name()) {
+                    UIDraw.text(g, font, line, list.x(), ny, PWPTheme.Text.BODY, false);
+                    ny += step;
+                }
+                int ky = y;
+                for (FormattedCharSequence line : r.key()) {
+                    UIDraw.text(
+                            g,
+                            font,
+                            line,
+                            list.right() - font.width(line),
+                            ky,
+                            r.unbound() ? PWPTheme.Text.MUTED : PWPTheme.Text.ACCENT,
+                            false);
+                    ky += step;
+                }
             }
-            lastCat = k.getCategory();
-            y += rowH;
+            lastCat = keys.get(i).getCategory();
+            y += r.h();
         }
         g.disableScissor();
         if (keys.isEmpty() && lastCat.isEmpty()) {
@@ -209,6 +230,9 @@ public class PWPHowToPlayScreen extends Screen {
                     1F);
         }
     }
+
+    /** Строка колонки клавиш: название и клавиша переносом, высота по большему. */
+    private record KeyRow(List<FormattedCharSequence> name, List<FormattedCharSequence> key, int h, boolean unbound) {}
 
     /** Карточки в прокрутке: одна или две колонки, высота каждой — по тексту (раньше не влезшие не рисовались). */
     private void layoutCards(int headerH) {
