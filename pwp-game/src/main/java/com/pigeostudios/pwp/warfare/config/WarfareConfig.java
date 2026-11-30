@@ -173,6 +173,9 @@ public class WarfareConfig {
     public static final IntValue FOB_DESTROY_PENALTY = BUILDER.comment(
                     "Tickets lost when a team's FOB is destroyed by the enemy (was hardcoded 30)")
             .defineInRange("fobDestroyPenalty", 30, 0, 1000);
+    public static final IntValue FOB_HEALTH = BUILDER.comment(
+                    "FOB radio hit points against explosions and bullets (shovel digging is separate)")
+            .defineInRange("fobHealth", 1000, 100, 100000);
     /** Новый ключ в минутах (29.11): прежний vehicleAbandonSeconds = 180 записан в конфигах серверов и не читается. */
     public static final IntValue VEHICLE_ABANDON_MINUTES = BUILDER.comment(
                     "Abandoned vehicle (no crew, no player of any team within vehicleAbandonRadius, outside mains) returns"

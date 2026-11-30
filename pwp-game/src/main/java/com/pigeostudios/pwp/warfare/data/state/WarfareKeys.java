@@ -36,6 +36,7 @@ public final class WarfareKeys {
     public static final WarfareKey<Float> DOWNED_YAW = reg(WarfareKey.floatKey(PREFIX + "DownedYaw"));
     public static final WarfareKey<Float> DOWNED_PITCH = reg(WarfareKey.floatKey(PREFIX + "DownedPitch"));
     public static final WarfareKey<String> KNOCKED_BY = reg(WarfareKey.string(PREFIX + "KnockedBy"));
+    public static final WarfareKey<Double> KNOCKED_DISTANCE = reg(WarfareKey.doubleKey(PREFIX + "KnockedDistance"));
     public static final WarfareKey<Long> LAST_REVIVE_TIME = reg(WarfareKey.longKey(PREFIX + "LastReviveTime"));
     public static final WarfareKey<Long> LAST_MEDIC_SHOUT = reg(WarfareKey.longKey(PREFIX + "LastMedicShout"));
     public static final WarfareKey<Long> LAST_MEDIC_SHOUT_TIME_MS =
@@ -65,6 +66,8 @@ public final class WarfareKeys {
     public static final WarfareKey<String> EMPLACEMENT = reg(WarfareKey.string(PREFIX + "Emplacement"));
     /** Цена установки в стройке (половина возвращается в ФОБ при разборе своей). */
     public static final WarfareKey<Integer> EMPLACEMENT_COST = reg(WarfareKey.integer(PREFIX + "EmplacementCost"));
+    /** Мина прикопана лопатой ({@code MineBurialService}) — только картинка. */
+    public static final WarfareKey<Boolean> MINE_BURIED = reg(WarfareKey.bool(PREFIX + "MineBuried"));
 
     public static final WarfareKey<Integer> VEHICLE_MATS = reg(WarfareKey.integer(PREFIX + "VehicleMats"));
     public static final WarfareKey<Integer> VEHICLE_MAX_MATS = reg(WarfareKey.integer(PREFIX + "VehicleMaxMats"));

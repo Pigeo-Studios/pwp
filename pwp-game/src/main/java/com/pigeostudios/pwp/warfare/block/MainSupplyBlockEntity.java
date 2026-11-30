@@ -79,6 +79,8 @@ public class MainSupplyBlockEntity extends BlockEntity {
                 long currentTime = GameClock.worldTicks(level);
 
                 for (Entity vehicle : nearbyEntities) {
+                    // остов не чинится и не пополняется
+                    if (com.pigeostudios.pwp.warfare.events.VehicleLossEvents.isWreck(vehicle)) continue;
                     int statusKind = 0;
                     int statusSeconds = 0;
                     long lastSeenTime = WarfareData.of(vehicle).getLong(WarfareKeys.LAST_SUPPLY_TIME);

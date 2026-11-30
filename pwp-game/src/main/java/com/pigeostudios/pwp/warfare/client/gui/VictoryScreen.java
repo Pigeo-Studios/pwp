@@ -6,8 +6,12 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.pigeostudios.pwp.warfare.client.ClientData;
 import com.pigeostudios.pwp.warfare.client.MatchEndClient;
+import com.pigeostudios.pwp.warfare.match.VictoryDegree;
+import com.pigeostudios.pwp.warfare.network.PacketOpenVictoryScreen;
+import com.pigeostudios.pwp.warfare.sound.ModSounds;
 import com.pigeostudios.pwp.warfare.stats.MatchStatsTracker;
 import com.pwp.api.progress.LevelCurve;
+import com.pwp.coreclient.gui.animations.Easing;
 import com.pwp.coreclient.gui.theme.PWPTheme;
 import com.pwp.coreclient.gui.theme.PWPTheme.Colors;
 import com.pwp.coreclient.gui.theme.PWPTheme.Spacing;
@@ -26,15 +30,19 @@ import com.pwp.coreclient.ui.layout.Rect;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FormattedCharSequence;
 import org.lwjgl.glfw.GLFW;
 
 /**
- * Итоги матча (этап 5 беты): флаг и «<команда> — победа!», под ними прокрутка блоков — мой вклад (очки по категориям
+ * Итоги матча (этап 5 беты): личный вердикт «ПОБЕДА» / «ПОРАЖЕНИЕ» с ударной анимацией и звуком, степень победы
+ * ({@code VictoryDegree} — считает сервер), флаг победителя против приглушённого флага проигравших и
+ * «<команда> — победа!», под ними прокрутка блоков — мой вклад (очки по категориям
  * {@code ScoreRules}, XP, Coins), лучшие по ролям (стрелок, медик, логист, лидер — с сервера), уровень «было → стало»
  * и задания недели; внизу — отсчёт до возврата в лобби и что будет дальше. Текст не режется троеточием: строки
  * переносятся, блоки — в {@link UIScrollArea}, при GUI 2–4 читается всё.
@@ -61,11 +69,18 @@ public class VictoryScreen extends Screen {
     private final int matchVehicleKills, matchVehiclesDestroyed, matchAirVehiclesDestroyed;
     private final int matchCaptures, matchRevives, matchScore;
     private final int matchDurationSec;
+    /** Код степени победы (сервер), исход для меня (PacketOpenVictoryScreen.OUTCOME_*), флаг проигравших. */
+    private String degree = "";
+
+    private byte outcome = 0;
+    private String loserFaction = "";
+    private static final long VERDICT_MS = 650;
     private final UILayer layer = new UILayer();
     private final List<InfoBlock> blocks = new ArrayList<>();
     private UIScrollArea area;
     private UIButton continueButton;
-    private Rect flagR = Rect.of(0, 0, 0, 0), titleR = flagR, subR = flagR, bodyR = flagR, footR = flagR;
+    private Rect flagR = Rect.of(0, 0, 0, 0), titleR = flagR, degreeR = flagR, subR = flagR, bodyR = flagR;
+    private Rect footR = flagR;
     private int titleScale = 2;
     private boolean leaving;
     private int dataKey = Integer.MIN_VALUE;
@@ -105,6 +120,26 @@ public class VictoryScreen extends Screen {
         ProgressClient.resetMatch();
     }
 
+    /** Исход для этого игрока и степень победы (с сервера); звук — победы или поражения. */
+    public VictoryScreen withOutcome(String degree, byte outcome, String loserFaction) {
+        this.degree = degree == null ? "" : degree;
+        this.outcome = outcome;
+        this.loserFaction = loserFaction == null ? "" : loserFaction;
+        var sound = outcome == PacketOpenVictoryScreen.OUTCOME_LOSE
+                ? ModSounds.MATCH_DEFEAT.get()
+                : ModSounds.MATCH_VICTORY.get();
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, 1.0F, 1.0F));
+        return this;
+    }
+
+    private boolean won() {
+        return outcome == PacketOpenVictoryScreen.OUTCOME_WIN;
+    }
+
+    private boolean lost() {
+        return outcome == PacketOpenVictoryScreen.OUTCOME_LOSE;
+    }
+
     /** Тест-стенд {@code /pwpui}: пример итогов, наград и прогресса без сервера. */
     public VictoryScreen withSampleData() {
         MatchEndClient.summary = JsonParser.parseString("{\"returnIn\":30,\"winner\":\"BLUE\",\"me\":{\"score\":215,"
@@ -142,8 +177,10 @@ public class VictoryScreen extends Screen {
         Rect screen = Rect.of(m, m, width - 2 * m, height - 2 * m);
         int lh = font.lineHeight;
         boolean compact = height < 300;
-        Component win = winText();
-        titleScale = font.width(win) * 2 <= screen.w() && !compact ? 2 : 1;
+        Component win = verdictText();
+        int ww = font.width(win);
+        titleScale = compact ? (ww * 2 <= screen.w() ? 2 : 1) : ww * 4 <= screen.w() ? 4 : ww * 3 <= screen.w() ? 3 : 2;
+        if (ww * titleScale > screen.w()) titleScale = 1;
         int flagH = compact ? 0 : height < 400 ? Spacing.XL : Spacing.HUGE;
         int btnH = compact ? Spacing.BUTTON_SMALL_HEIGHT : Spacing.BUTTON_HEIGHT;
         int footH = UIDraw.linesHeight(font, footLines(screen.w()).size());
@@ -157,6 +194,8 @@ public class VictoryScreen extends Screen {
                 flagH > 0 ? Spacing.SM : 0,
                 (lh - 1) * titleScale,
                 Spacing.XS,
+                lh,
+                Spacing.XXS,
                 subH,
                 Spacing.SM,
                 Flow.flex(1),
@@ -164,12 +203,13 @@ public class VictoryScreen extends Screen {
                 footH,
                 Spacing.XS,
                 btnH);
-        flagR = col[0].align(flagH * 16 / 9, col[0].h(), Align.CENTER, Align.STRETCH);
+        flagR = col[0];
         titleR = col[2];
-        subR = col[4];
-        bodyR = col[6].align(
-                Math.min(screen.w(), 2 * Spacing.VICTORY_PANEL_MAX_W), col[6].h(), Align.CENTER, Align.STRETCH);
-        footR = col[8];
+        degreeR = col[4];
+        subR = col[6];
+        bodyR = col[8].align(
+                Math.min(screen.w(), 2 * Spacing.VICTORY_PANEL_MAX_W), col[8].h(), Align.CENTER, Align.STRETCH);
+        footR = col[10];
         area = layer.add(new UIScrollArea());
         area.setBounds(bodyR);
         blocks.clear();
@@ -183,7 +223,7 @@ public class VictoryScreen extends Screen {
                         .style(UIButton.Style.ACCENT)
                         .icon(UIIcon.PLAY));
         int bw = Math.min(screen.w(), Math.max(Spacing.BUTTON_WIDTH, continueButton.preferredWidth()));
-        continueButton.setBounds(col[10].align(bw, btnH, Align.CENTER, Align.STRETCH));
+        continueButton.setBounds(col[12].align(bw, btnH, Align.CENTER, Align.STRETCH));
         continueButton.setEnabled(false);
     }
 
@@ -431,13 +471,34 @@ public class VictoryScreen extends Screen {
         return Component.translatable("gui.pwpwarfare.victory.winner", name);
     }
 
-    /** Подзаголовок: остаток тикетов (сервер шлёт числом) — подпись на языке клиента; иначе строка как есть. */
+    /** Крупно: «ПОБЕДА» / «ПОРАЖЕНИЕ» для бойца; наблюдателю — «<команда> — победа!». */
+    private Component verdictText() {
+        if (won()) return Component.translatable("gui.pwpwarfare.victory.verdict.win");
+        if (lost()) return Component.translatable("gui.pwpwarfare.victory.verdict.lose");
+        return winText();
+    }
+
+    /** Степень: «Сокрушительная победа» / «Разгром»… (код с сервера); неизвестна — пусто. */
+    private Component degreeText() {
+        VictoryDegree d = VictoryDegree.fromCode(degree);
+        if (d == VictoryDegree.NONE) return Component.empty();
+        return Component.translatable("pwpwarfare.victory.degree." + d.code() + (lost() ? ".lose" : ".win"));
+    }
+
+    /** Подзаголовок: кто победил (бойцу) и остаток тикетов победителя (сервер шлёт числом). */
     private Component subLine() {
-        if (subText == null || subText.isEmpty()) return Component.empty();
-        if (subText.chars().allMatch(Character::isDigit)) {
-            return Component.translatable("gui.pwpwarfare.victory.tickets_left", subText);
+        Component tickets = Component.empty();
+        if (subText != null && !subText.isEmpty()) {
+            tickets = subText.chars().allMatch(Character::isDigit)
+                    ? Component.translatable("gui.pwpwarfare.victory.tickets_left", subText)
+                    : Component.literal(subText);
         }
-        return Component.literal(subText);
+        if (won() || lost()) {
+            return tickets.getString().isEmpty()
+                    ? winText()
+                    : winText().copy().append("  ·  ").append(tickets);
+        }
+        return tickets;
     }
 
     @Override
@@ -454,9 +515,11 @@ public class VictoryScreen extends Screen {
         long elapsed = System.currentTimeMillis() - openTime;
         float bg = UIMath.stagger(elapsed, 0, 0, 0, BG_MS);
         float content = UIMath.stagger(elapsed, 0, CONTENT_DELAY_MS, 0, CONTENT_MS);
-        int team = isBlueWinner ? Colors.TEAM_BLUE : Colors.TEAM_RED;
+        int team = won() ? Colors.ACCENT : lost() ? LOSE_COLOR : isBlueWinner ? Colors.TEAM_BLUE : Colors.TEAM_RED;
         if (bg > 0F) {
             UIBackdrop.overlay(g, width, height, UIBackdrop.Shade.NONE);
+            // поражение — мир за экраном темнее и холоднее
+            if (lost()) UIDraw.rect(g, Rect.of(0, 0, width, height), UIDraw.fade(0x60100808, bg));
             // плашка возврата — поверх плотного затемнения: мир без снаряжения за ней не нужен
             if (leaving) UIDraw.rect(g, Rect.of(0, 0, width, height), PWPTheme.Styles.Glass.BG_STRONG);
             Rect band = Rect.of(0, titleR.y() - Spacing.SM, width, subR.bottom() - titleR.y() + 2 * Spacing.SM);
@@ -469,16 +532,19 @@ public class VictoryScreen extends Screen {
             return;
         }
         if (content > 0.01F) {
-            if (flagR.h() > 0) renderFlag(g, flagR, content, team);
-            Component win = winText();
-            List<FormattedCharSequence> title = UIDraw.wrap(font, win, titleR.w() / titleScale, 1);
-            FormattedCharSequence line = title.isEmpty() ? win.getVisualOrderText() : title.get(0);
-            int tw = font.width(line) * titleScale;
-            g.pose().pushPose();
-            g.pose().translate(titleR.centerX() - tw / 2F, titleR.y(), 0);
-            g.pose().scale(titleScale, titleScale, 1F);
-            UIDraw.text(g, font, line, 0, 0, UIDraw.fade(PWPTheme.Text.HEADING, content), true);
-            g.pose().popPose();
+            if (flagR.h() > 0) renderFlags(g, flagR, content, team);
+            renderVerdict(g, elapsed);
+            Component deg = degreeText();
+            if (!deg.getString().isEmpty()) {
+                float da = UIMath.stagger(elapsed, 0, CONTENT_DELAY_MS + VERDICT_MS, 0, 400);
+                UIDraw.centered(
+                        g,
+                        font,
+                        deg,
+                        degreeR.centerX(),
+                        degreeR.centerY(),
+                        UIDraw.fade(lost() ? 0xFFD08A7A : Colors.TEXT_ACCENT, da));
+            }
             UIDraw.lines(
                     g,
                     font,
@@ -542,13 +608,66 @@ public class VictoryScreen extends Screen {
         }
     }
 
-    private void renderFlag(GuiGraphics g, Rect r, float o, int team) {
-        UIDraw.shadow(g, r, o);
+    /** Цвет полосы и подсветки при поражении — приглушённый красный. */
+    private static final int LOSE_COLOR = 0xFF8A2E2E;
+
+    /**
+     * Вердикт с ударом: влетает крупнее (×1,6 → ×1) с проявлением; у победы — проблеск по буквам. В конце масштаб
+     * целый — пиксельный шрифт остаётся чётким.
+     */
+    private void renderVerdict(GuiGraphics g, long elapsed) {
+        float k = UIMath.stagger(elapsed, 0, CONTENT_DELAY_MS, 0, VERDICT_MS);
+        if (k <= 0F) return;
+        Component win = verdictText();
+        List<FormattedCharSequence> title = UIDraw.wrap(font, win, titleR.w() / titleScale, 1);
+        FormattedCharSequence line = title.isEmpty() ? win.getVisualOrderText() : title.get(0);
+        float punch = 1F + (1F - Easing.easeOutBack(k)) * 0.6F;
+        float s = titleScale * punch;
+        float tw = font.width(line) * s;
+        float th = (font.lineHeight - 1) * s;
+        int color = won() ? Colors.TEXT_ACCENT : lost() ? 0xFFE0DCD8 : PWPTheme.Text.HEADING;
+        g.pose().pushPose();
+        g.pose().translate(titleR.centerX() - tw / 2F, titleR.centerY() - th / 2F, 0);
+        g.pose().scale(s, s, 1F);
+        UIDraw.text(g, font, line, 0, 0, UIDraw.fade(color, Math.min(1F, k * 1.6F)), true);
+        g.pose().popPose();
+        float sweep = UIMath.stagger(elapsed, 0, CONTENT_DELAY_MS + VERDICT_MS, 0, 700);
+        if (won() && sweep > 0F && sweep < 1F) {
+            int left = Math.round(titleR.centerX() - tw / 2F);
+            int right = Math.round(titleR.centerX() + tw / 2F);
+            int bw = Math.max(8, titleR.h());
+            int x = Math.round(left - bw + sweep * (right - left + bw));
+            g.enableScissor(left, titleR.y(), right, titleR.bottom());
+            UIDraw.gradientH(g, Rect.of(x, titleR.y(), bw / 2, titleR.h()), 0x00FFFFFF, 0x50FFFFFF);
+            UIDraw.gradientH(g, Rect.of(x + bw / 2, titleR.y(), bw - bw / 2, titleR.h()), 0x50FFFFFF, 0x00FFFFFF);
+            g.disableScissor();
+        }
+    }
+
+    /** Флаг победителя (крупно, с подсветкой) против флага проигравших (меньше, приглушён). */
+    private void renderFlags(GuiGraphics g, Rect row, float o, int team) {
+        int h = row.h();
+        int w = h * 16 / 9;
+        ResourceLocation loser = flag(loserFaction);
+        int lh = Math.round(h * 0.62F);
+        int lw = lh * 16 / 9;
+        Component vs = Component.translatable("pwpwarfare.intro.vs");
+        int gap = Spacing.MD * 2 + font.width(vs);
+        int total = loser != null ? w + gap + lw : w;
+        Rect win = Rect.of(row.centerX() - total / 2, row.y(), w, h);
+        UIDraw.rect(g, win.outset(3), UIDraw.fade(Colors.withAlpha(team, 0x50), o));
+        UIDraw.shadow(g, win, o);
         ResourceLocation tex = flag(winnerFaction);
-        if (tex != null) UIDraw.image(g, tex, r, UIDraw.fade(0xFFFFFFFF, o));
-        else UIDraw.rect(g, r, UIDraw.fade(team, o));
-        UIDraw.outline(g, r.outset(1), UIDraw.fade(PWPTheme.Styles.Glass.FRAME_TINT, o));
-        UIDraw.rect(g, Rect.of(r.x(), r.bottom() + Spacing.XXS, r.w(), Spacing.ACCENT_BAR), UIDraw.fade(team, o));
+        if (tex != null) UIDraw.image(g, tex, win, UIDraw.fade(0xFFFFFFFF, o));
+        else UIDraw.rect(g, win, UIDraw.fade(team, o));
+        UIDraw.outline(g, win.outset(1), UIDraw.fade(PWPTheme.Styles.Glass.FRAME_TINT, o));
+        UIDraw.rect(g, Rect.of(win.x(), win.bottom() + Spacing.XXS, win.w(), Spacing.ACCENT_BAR), UIDraw.fade(team, o));
+        if (loser == null) return;
+        UIDraw.centered(g, font, vs, win.right() + gap / 2, row.centerY(), UIDraw.fade(PWPTheme.Text.MUTED, o));
+        Rect lr = Rect.of(win.right() + gap, row.centerY() - lh / 2, lw, lh);
+        UIDraw.image(g, loser, lr, UIDraw.fade(0xFF8A8A8A, o * 0.75F));
+        UIDraw.rect(g, lr, UIDraw.fade(0x50000000, o));
+        UIDraw.outline(g, lr.outset(1), UIDraw.fade(0x40FFFFFF, o));
     }
 
     /** «17 мин 4 с» на языке клиента (было латиницей «17m 4s»). */

@@ -77,6 +77,17 @@ public final class CommanderRules {
         return dx * dx + dz * dz <= (double) radius * radius;
     }
 
+    /** Дрон разведки: обычная высота над землёй в центре, запас над самой высокой преградой на круге и потолок. */
+    public static final int UAV_UP = 38, UAV_CLEARANCE = 10, UAV_CEILING = 256;
+
+    /**
+     * Высота полёта дрона разведки: над ровным местом — {@link #UAV_UP} над центром, а если на круге есть здание или
+     * гора выше — поднимается над ними, но не выше {@link #UAV_CEILING}. Аргументы — первая свободная высота столбца.
+     */
+    public static int uavAltitude(int centerGround, int highestOnPath) {
+        return Math.min(Math.max(centerGround + UAV_UP, highestOnPath + UAV_CLEARANCE), UAV_CEILING);
+    }
+
     /** Радиус (блоки) у своего достроенного ХАБа, где командир может применять способности, как в Squad (~30 м). */
     public static final int HAB_RADIUS = 30;
 

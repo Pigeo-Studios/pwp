@@ -121,6 +121,7 @@ public class CoreApplication {
         new MapLayoutController(app);
         new SecurityController(app, config);
         new CommunityController(app);
+        new ReportController(app);
         new PublicController(app);
         new NewsController(app);
         new ProgressController(app);

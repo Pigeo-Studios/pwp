@@ -57,6 +57,8 @@ public final class LookPromptHud {
 
     private static Component status;
     private static int statusColor;
+    /** Прочность радио ФОБа под прицелом, %; 100 — не показываем. */
+    private static int fobHealth = 100;
 
     private LookPromptHud() {}
 
@@ -71,6 +73,7 @@ public final class LookPromptHud {
         materials = -1;
         ammo = -1;
         ammoCrate = false;
+        fobHealth = 100;
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null || mc.screen != null || !WHud.hudVisible()) return;
         if (mc.player.isSpectator() || ClientPlacementHandler.isPlacing()) return;
@@ -114,6 +117,18 @@ public final class LookPromptHud {
         return null;
     }
 
+    /** Своя мина: есть в списке техники своей команды (TM-62) или её ставил сам или сокомандник. */
+    private static boolean ownMine(Minecraft mc, Entity en, String my) {
+        WarfareWorldData.VehicleRecord r = vehicleRecord(en);
+        if (r != null) return r.team.equalsIgnoreCase(my);
+        if (!(en instanceof net.minecraft.world.entity.OwnableEntity o) || o.getOwnerUUID() == null) return false;
+        if (o.getOwnerUUID().equals(mc.player.getUUID())) return true;
+        var info = mc.getConnection() == null ? null : mc.getConnection().getPlayerInfo(o.getOwnerUUID());
+        if (info == null) return false;
+        var team = mc.level.getScoreboard().getPlayersTeam(info.getProfile().getName());
+        return team != null && team.getName().equalsIgnoreCase(my);
+    }
+
     static LookPrompt.Target target(Minecraft mc) {
         HitResult hit = mc.hitResult;
         if (hit == null || hit.getType() == HitResult.Type.MISS) return LookPrompt.Target.NONE;
@@ -131,6 +146,13 @@ public final class LookPromptHud {
                         ? LookPrompt.Target.DOWNED_ALLY
                         : LookPrompt.Target.NONE;
             }
+            // мины: подсказка только своей команде, про вражескую молчим
+            if (com.pigeostudios.pwp.warfare.server.MineBurialService.kindOf(en) != null) {
+                if (!ownMine(mc, en, my)) return LookPrompt.Target.NONE;
+                return com.pigeostudios.pwp.warfare.client.ClientMineBurial.isBuried(en)
+                        ? LookPrompt.Target.OWN_MINE_BURIED
+                        : LookPrompt.Target.OWN_MINE;
+            }
             WarfareWorldData.VehicleRecord r = vehicleRecord(en);
             if (r == null) return LookPrompt.Target.NONE;
             return mine(r.team, my) ? LookPrompt.Target.OWN_VEHICLE : LookPrompt.Target.ENEMY_VEHICLE;
@@ -144,6 +166,7 @@ public final class LookPromptHud {
         boolean own = mine(EntrenchingToolItem.getStructureTeam(be), my);
         boolean built = EntrenchingToolItem.isConstructed(state);
         if (state.is(ModBlocks.HUB_BLOCK.get())) {
+            if (be instanceof HubBlockEntity hub) fobHealth = hub.getHealthPercent();
             if (!built) return own ? LookPrompt.Target.OWN_BLUEPRINT : LookPrompt.Target.ENEMY_STRUCTURE;
             if (be instanceof HubBlockEntity hub && own) {
                 materials = hub.getMaterials();
@@ -239,6 +262,7 @@ public final class LookPromptHud {
             else if (ammoCrate) t.append(Component.translatable("gui.pwpwarfare.prompt.crate_ammo", mats));
             else t.append(Component.translatable("gui.pwpwarfare.prompt.materials", mats));
         }
+        if (fobHealth < 100) t.append(Component.translatable("gui.pwpwarfare.prompt.fob_health", fobHealth));
         return t;
     }
 

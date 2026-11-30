@@ -396,24 +396,28 @@ public class ClientHooks {
             int matchRevives,
             int matchHeadshots,
             int matchScore,
-            int matchDurationSec) {
+            int matchDurationSec,
+            String degree,
+            byte outcome,
+            String loserFaction) {
         ClientData.resetMatchRewards();
         Minecraft.getInstance()
                 .setScreen(new VictoryScreen(
-                        winnerName,
-                        winnerFaction,
-                        subText,
-                        isBlueWinner,
-                        matchKills,
-                        matchDeaths,
-                        matchVehicleKills,
-                        matchVehiclesDestroyed,
-                        matchAirVehiclesDestroyed,
-                        matchCaptures,
-                        matchRevives,
-                        matchHeadshots,
-                        matchScore,
-                        matchDurationSec));
+                                winnerName,
+                                winnerFaction,
+                                subText,
+                                isBlueWinner,
+                                matchKills,
+                                matchDeaths,
+                                matchVehicleKills,
+                                matchVehiclesDestroyed,
+                                matchAirVehiclesDestroyed,
+                                matchCaptures,
+                                matchRevives,
+                                matchHeadshots,
+                                matchScore,
+                                matchDurationSec)
+                        .withOutcome(degree, outcome, loserFaction));
     }
 
     public static void openSkinInventory() {

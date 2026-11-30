@@ -21,8 +21,8 @@ public final class MatchWatchdogTicker {
     private static final Logger LOG = LoggerFactory.getLogger(MatchWatchdogTicker.class);
     private static final long MIN = 60_000L;
     private static MatchWatchdog watchdog;
-    /** Разминка уже отправлена в лобби (один раз за матч). */
-    private static boolean warmupEnded;
+    /** Ещё несколько минут разминки после того, как набралось на бой (один раз за матч). */
+    private static final com.pwp.api.match.WarmupCountdown WARMUP = new com.pwp.api.match.WarmupCountdown();
 
     private MatchWatchdogTicker() {}
 
@@ -36,27 +36,17 @@ public final class MatchWatchdogTicker {
         }
         ServerLevel level = server.overworld();
         WarfareWorldData data = WarfareWorldData.get(level);
-        if (!warmupEnded
-                && !MatchShutdown.returningToLobby()
+        if (!MatchShutdown.returningToLobby()
                 && !LobbyHandoff.isAwaitingSettings()
-                && com.pwp.api.match.Seeding.warmupOver(data.match.gameMode, server.getPlayerCount())) {
-            // разминка набрала 6 игроков: итог без победителя → все в лобби → голосование за настоящий бой
-            warmupEnded = true;
-            LOG.info("Разминка: {} игроков — матч завершается, лобби запустит обычный бой", server.getPlayerCount());
-            server.getPlayerList()
-                    .broadcastSystemMessage(
-                            net.minecraft.network.chat.Component.translatable(
-                                            "pwpwarfare.match.warmup_over", server.getPlayerCount())
-                                    .withStyle(net.minecraft.ChatFormatting.GOLD),
-                            false);
-            MatchShutdown.stopGracefully(server);
+                && com.pwp.api.match.GameModes.isWarmup(data.match.gameMode)
+                && tickWarmup(server, data.match.isGameStarted)) {
             return;
         }
         MatchStatsTracker tracker = MatchStatsTracker.get();
         boolean battle = data.match.isGameStarted && tracker.isActive();
         MatchWatchdog.Action action = watchdog.step(new MatchWatchdog.Input(
                 GameClock.realMillis(),
-                server.getPlayerCount(),
+                com.pwp.api.bot.Bots.realCount(server),
                 LobbyHandoff.isAwaitingSettings(),
                 MatchShutdown.returningToLobby(),
                 battle,
@@ -78,5 +68,54 @@ public final class MatchWatchdogTicker {
                 GameLogicEvents.forceVictory(level, data, blue);
             }
         }
+    }
+
+    /** Разминка набрала на бой: отсчёт с уведомлениями, в конце — все в лобби. true — матч завершён. */
+    private static boolean tickWarmup(MinecraftServer server, boolean battle) {
+        int online = com.pwp.api.bot.Bots.slotCount(server);
+        var step = WARMUP.step(
+                GameClock.serverTicks(server),
+                battle,
+                com.pwp.api.match.Seeding.warmupOver(com.pwp.api.match.GameModes.WARMUP.id(), online));
+        String time = com.pwp.api.match.WarmupCountdown.clock(step.secondsLeft());
+        switch (step.event()) {
+            case NONE -> {}
+            case STARTED -> {
+                LOG.info("Разминка: {} игроков — конец через {}", online, time);
+                announce(server, "pwpwarfare.match.warmup_countdown", online, time);
+                toast("pwpwarfare.notify.warmup_countdown");
+            }
+            case REMINDER -> {
+                announce(server, "pwpwarfare.match.warmup_left", time);
+                if (step.secondsLeft() > 30) toast("pwpwarfare.notify.warmup_soon");
+            }
+            case CANCELLED -> {
+                LOG.info("Разминка: {} игроков — отсчёт отменён", online);
+                announce(server, "pwpwarfare.match.warmup_cancelled", com.pwp.api.match.Seeding.WARMUP_BELOW);
+            }
+            case FINISHED -> {
+                // итог без победителя → все в лобби → голосование за настоящий бой
+                LOG.info("Разминка окончена ({} игроков): лобби запустит обычный бой", online);
+                announce(server, "pwpwarfare.match.warmup_over");
+                toast("pwpwarfare.notify.warmup_over");
+                MatchShutdown.stopGracefully(server);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static void announce(MinecraftServer server, String key, Object... args) {
+        server.getPlayerList()
+                .broadcastSystemMessage(
+                        net.minecraft.network.chat.Component.translatable(key, args)
+                                .withStyle(net.minecraft.ChatFormatting.GOLD),
+                        false);
+    }
+
+    private static void toast(String key) {
+        com.pigeostudios.pwp.warfare.network.PacketHandler.INSTANCE.send(
+                net.minecraftforge.network.PacketDistributor.ALL.noArg(),
+                new com.pigeostudios.pwp.warfare.network.PacketNotification(key, (byte) 0));
     }
 }

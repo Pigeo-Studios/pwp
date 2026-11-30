@@ -9,6 +9,7 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
+import org.lwjgl.glfw.GLFW;
 
 /**
  * Однострочное поле ввода UI-кита (обёртка над ванильным {@link EditBox} в оформлении {@code Styles.Input}) — ставится
@@ -48,6 +49,14 @@ public class UITextField extends UIWidget {
         return this;
     }
 
+    private Runnable onEnter;
+
+    /** Что делать по Enter, пока поле в фокусе (чат: отправить реплику). */
+    public UITextField onEnter(Runnable action) {
+        this.onEnter = action;
+        return this;
+    }
+
     public boolean isFocused() {
         return focused == this;
     }
@@ -72,6 +81,10 @@ public class UITextField extends UIWidget {
     public static boolean keyPressedFocused(int keyCode, int scanCode, int modifiers) {
         UITextField f = focused;
         if (f == null || !f.isVisible() || !f.isEnabled()) return false;
+        if (f.onEnter != null && (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER)) {
+            f.onEnter.run();
+            return true;
+        }
         return f.box.keyPressed(keyCode, scanCode, modifiers) || f.box.canConsumeInput();
     }
 

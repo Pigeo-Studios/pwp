@@ -16,7 +16,7 @@ public class PacketHandler {
     // 3 — этап 2: сеть v2 (DataRequest/DataResponse, AdminAction.*), удалены мёртвые Vote*/JoinMatchPacket
     // 4: LobbyStatePacket.minPlayers (этап 4); 5: LobbyStatePacket.prepState/prepPercent/prepError (этап 5)
     // 8 (25.11.2026): слияние в pwp-core — пакеты косметики (бывший канал pwp_cosmetics:main) в конце
-    private static final String PROTOCOL_VERSION = "12";
+    private static final String PROTOCOL_VERSION = "15";
     public static final SimpleChannel INSTANCE = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(CoreClientMod.MODID, "network"),
             () -> PROTOCOL_VERSION,
@@ -109,10 +109,6 @@ public class PacketHandler {
                         com.pwp.coreclient.network.data.ReportData.Send.class,
                         com.pwp.coreclient.network.data.ReportData.Send::encode,
                         com.pwp.coreclient.network.data.ReportData.Send::decode)
-                .c2s(
-                        com.pwp.coreclient.network.data.ReportData.Close.class,
-                        com.pwp.coreclient.network.data.ReportData.Close::encode,
-                        com.pwp.coreclient.network.data.ReportData.Close::decode)
                 .nextId();
         // 10 (26.11.2026): мут текстового чата из F6 (аудит админ-панели)
         id = new Net.Registrar(INSTANCE, id)
@@ -138,6 +134,48 @@ public class PacketHandler {
                         com.pwp.coreclient.network.data.CosmeticAdmin.Grant.class,
                         com.pwp.coreclient.network.data.CosmeticAdmin.Grant::encode,
                         com.pwp.coreclient.network.data.CosmeticAdmin.Grant::decode)
+                .nextId();
+        // 13 (30.11.2026): обращения — «позвать админа», дописка, взять в работу, ответить, закрыть с вердиктом
+        // (старое закрытие по одной жалобе убрано)
+        id = new Net.Registrar(INSTANCE, id)
+                .c2s(
+                        com.pwp.coreclient.network.data.ReportData.Help.class,
+                        com.pwp.coreclient.network.data.ReportData.Help::encode,
+                        com.pwp.coreclient.network.data.ReportData.Help::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.ReportData.Follow.class,
+                        com.pwp.coreclient.network.data.ReportData.Follow::encode,
+                        com.pwp.coreclient.network.data.ReportData.Follow::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.ReportData.Claim.class,
+                        com.pwp.coreclient.network.data.ReportData.Claim::encode,
+                        com.pwp.coreclient.network.data.ReportData.Claim::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.ReportData.Reply.class,
+                        com.pwp.coreclient.network.data.ReportData.Reply::encode,
+                        com.pwp.coreclient.network.data.ReportData.Reply::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.ReportData.Resolve.class,
+                        com.pwp.coreclient.network.data.ReportData.Resolve::encode,
+                        com.pwp.coreclient.network.data.ReportData.Resolve::decode)
+                .nextId();
+        // 14 (30.11.2026): визуалы основателя — у кого горят крылья, нимб и печать
+        id = new Net.Registrar(INSTANCE, id)
+                .s2c(
+                        com.pwp.cosmetics.network.FounderFxPacket.class,
+                        com.pwp.cosmetics.network.FounderFxPacket::encode,
+                        com.pwp.cosmetics.network.FounderFxPacket::decode)
+                .nextId();
+        // 15 (30.11.2026): «Баг или идея» со связью; ответ и статус от админа
+        id = new Net.Registrar(INSTANCE, id)
+                .c2s(
+                        com.pwp.coreclient.network.data.FeedbackData.Answer.class,
+                        com.pwp.coreclient.network.data.FeedbackData.Answer::encode,
+                        com.pwp.coreclient.network.data.FeedbackData.Answer::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.FeedbackData.Follow.class,
+                        com.pwp.coreclient.network.data.FeedbackData.Follow::encode,
+                        com.pwp.coreclient.network.data.FeedbackData.Follow::decode)
                 .nextId();
     }
 }

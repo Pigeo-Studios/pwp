@@ -42,6 +42,7 @@ public final class AfkTicker {
         for (ServerPlayer p : java.util.List.copyOf(server.getPlayerList().getPlayers())) {
             String id = p.getStringUUID();
             GameType mode = p.gameMode.getGameModeForPlayer();
+            if (com.pwp.api.bot.Bots.isBot(p)) continue;
             if (mode == GameType.SPECTATOR
                     || mode == GameType.CREATIVE
                     || PwpPermissions.has(p, AccessLevel.MODERATOR)) {

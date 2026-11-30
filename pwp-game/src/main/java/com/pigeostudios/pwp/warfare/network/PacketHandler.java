@@ -37,7 +37,9 @@ public class PacketHandler {
      * новые — в конце списка).
      */
     // 23 — в TeamResult секунды кулдауна смены команды (причина с секундами в меню K)
-    private static final String PROTOCOL_VERSION = "23";
+    // 24 — прикапывание мин (MineBurialService)
+    // 25 — наблюдение модератора (ObserverPackets)
+    private static final String PROTOCOL_VERSION = "26";
 
     public static final SimpleChannel INSTANCE = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("pwpwarfare:main"),
@@ -399,6 +401,14 @@ public class PacketHandler {
         // 22 (30.11.2026, этап 10 беты): «чем убит» жертве; приглашение в отряд (лидер → игрок, ответ)
         id = com.pigeostudios.pwp.warfare.server.DeathInfoService.register(INSTANCE, id);
         id = com.pigeostudios.pwp.warfare.squad.SquadInviteService.register(INSTANCE, id);
+        // болванчики: вкладка «Боты» админ-панели (только C2S, старым клиентам не мешает)
+        id = com.pigeostudios.pwp.warfare.bots.BotPackets.register(INSTANCE, id);
+        // 24: удержание ПКМ лопатой по мине — прикопать; клиентам — «эта мина прикопана»
+        id = com.pigeostudios.pwp.warfare.server.MineBurialService.register(INSTANCE, id);
+        // 25 (30.11.2026): наблюдение модератора — подписка, камера, кадр игроков, пути пуль
+        id = com.pigeostudios.pwp.warfare.observe.ObserverPackets.register(INSTANCE, id);
+        // 26 (30.11.2026): заставка старта боя (кто против кого, дивизии, режим и карта)
+        id = com.pigeostudios.pwp.warfare.server.MatchIntroService.register(INSTANCE, id);
     }
 
     private static String getFactionName(String currentFaction, boolean isBlue) {
@@ -453,6 +463,18 @@ public class PacketHandler {
                 com.pwp.api.security.PwpPermissions.has(p, com.pwp.api.security.AccessLevel.MODERATOR));
     }
 
+    /**
+     * Строка в чат только команде {@code team} и модераторам-наблюдателям (как в Squad: о своих потерях — ФОБ,
+     * ралли, тикеты, отряд — враг не узнаёт). Команда пустая/нейтральная — всем. Пишется и в консоль сервера.
+     */
+    public static void tellTeam(MinecraftServer server, String team, net.minecraft.network.chat.Component msg) {
+        if (server == null || msg == null || com.pwp.api.bot.Bots.quiet()) return;
+        server.sendSystemMessage(msg);
+        for (ServerPlayer p : List.copyOf(server.getPlayerList().getPlayers())) {
+            if (p.connection != null && TeamVisibility.visible(team, viewerKey(p))) p.sendSystemMessage(msg);
+        }
+    }
+
     /** SyncGameData — каждому игроку версия его команды. */
     public static void sendSync(
             Collection<ServerPlayer> targets,
@@ -461,7 +483,22 @@ public class PacketHandler {
             boolean redBleed,
             boolean bBlocked,
             boolean rBlocked) {
+        for (ServerPlayer p : targets) syncedAs.put(p.getUUID(), viewerKey(p));
         sendByViewer(targets, key -> createSyncPacket(data, blueBleed, redBleed, bBlocked, rBlocked, key));
+    }
+
+    /** Ключ видимости, с которым игроку в последний раз уходил SyncGameData. */
+    private static final Map<UUID, String> syncedAs = new HashMap<>();
+
+    /**
+     * Сменил ли кто-то команду или режим наблюдателя после последней синхронизации: пакет шлётся только при
+     * изменениях матча, а в нём лишь свои тикеты и метки — без досылки игрок остался бы со старыми.
+     */
+    public static boolean viewersChanged(Collection<ServerPlayer> players) {
+        for (ServerPlayer p : players) {
+            if (!viewerKey(p).equals(syncedAs.get(p.getUUID()))) return true;
+        }
+        return false;
     }
 
     /** Отряды — только своей команды (наблюдателю — все). */
@@ -576,8 +613,9 @@ public class PacketHandler {
             }
         }
         return new PacketSyncGameData(
-                data.match.blueTickets,
-                data.match.redTickets,
+                // тикеты врага — разведданные: клиенту уходят только свои (наблюдателю — обе команды)
+                TeamVisibility.tickets("BLUE", data.match.blueTickets, viewer),
+                TeamVisibility.tickets("RED", data.match.redTickets, viewer),
                 blueCount,
                 redCount,
                 hasBlue,

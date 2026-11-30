@@ -326,7 +326,7 @@ public class EntrenchingToolItem extends Item implements GeoItem {
     public static boolean isDismantling(BlockEntity be) {
         if (be instanceof WallBlockEntity b) return b.isDismantling();
         if (be instanceof BarbedWireBlockEntity b) return b.isDismantling();
-        if (be instanceof HubBlockEntity b) return b.isDismantling();
+        if (be instanceof HubBlockEntity b) return b.isDismantling() || b.isDamaged();
         if (be instanceof VehicleStationBlockEntity b) return b.isDismantling();
         return false;
     }

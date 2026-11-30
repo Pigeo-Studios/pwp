@@ -44,9 +44,10 @@ import net.minecraftforge.registries.ForgeRegistries;
 public class DownedHandler {
     @SubscribeEvent
     public static void onPlayerHurt(LivingHurtEvent event) {
-        if (!event.getEntity().level().isClientSide
-                && event.getEntity() instanceof ServerPlayer
-                && event.getSource().getEntity() instanceof ServerPlayer) {
+        // хозяин мины/C4 — и когда он уже погиб (сам урон тогда приходит без атакующего)
+        ServerPlayer culprit = com.pigeostudios.pwp.warfare.util.DamageOwner.of(
+                event.getSource(), event.getEntity().getServer());
+        if (!event.getEntity().level().isClientSide && event.getEntity() instanceof ServerPlayer && culprit != null) {
             WarfareWorldData data =
                     WarfareWorldData.get((ServerLevel) event.getEntity().level());
             if (!data.match.isGameStarted || data.match.isPaused) {
@@ -55,12 +56,11 @@ public class DownedHandler {
             }
         }
         // Track damage dealt by a player to any living entity
-        if (event.getSource().getEntity() instanceof ServerPlayer attacker
-                && event.getSource().getEntity() != event.getEntity()) {
-            MatchStatsTracker.get().recordDamage(attacker, event.getAmount());
+        if (culprit != null && culprit != event.getEntity()) {
+            MatchStatsTracker.get().recordDamage(culprit, event.getAmount());
             // Tag vehicles with last damager for destruction tracking
             if (WarfareData.of(event.getEntity()).contains(WarfareKeys.TICKET_PENALTY)) {
-                WarfareData.of(event.getEntity()).putString(WarfareKeys.LAST_DAMAGER, attacker.getStringUUID());
+                WarfareData.of(event.getEntity()).putString(WarfareKeys.LAST_DAMAGER, culprit.getStringUUID());
             }
         }
 
@@ -69,14 +69,16 @@ public class DownedHandler {
                 if (!event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
                     if (!WarfareData.of(player).getBoolean(WarfareKeys.GIVING_UP)) {
                         if (WarfareData.of(player).getBoolean(WarfareKeys.IS_DOWNED)) {
-                            if (event.getSource().getEntity() instanceof ServerPlayer attacker) {
-                                WarfareData.of(player).putString(WarfareKeys.KNOCKED_BY, attacker.getScoreboardName());
-                                if (attacker.getTeam() != null
+                            if (culprit != null) {
+                                rememberKnocker(
+                                        player, culprit, event.getSource().getDirectEntity());
+                                if (culprit.getTeam() != null
                                         && player.getTeam() != null
-                                        && attacker.getTeam().isAlliedTo(player.getTeam())
+                                        && culprit.getTeam().isAlliedTo(player.getTeam())
                                         && !com.pigeostudios.pwp.warfare.server.StrikeShells.isStrike(
-                                                event.getSource().getDirectEntity())) {
-                                    handleTeamkill(attacker);
+                                                event.getSource().getDirectEntity())
+                                        && !com.pwp.api.bot.Bots.isBot(player)) {
+                                    handleTeamkill(culprit);
                                 }
                             }
                             if (event.getAmount() >= player.getHealth()) {
@@ -99,13 +101,15 @@ public class DownedHandler {
 
                                 event.setCanceled(true);
                                 if (event.getSource().getEntity() instanceof Player attackingPlayer) {
-                                    WarfareData.of(player)
-                                            .putString(WarfareKeys.KNOCKED_BY, attackingPlayer.getScoreboardName());
+                                    rememberKnocker(
+                                            player,
+                                            attackingPlayer,
+                                            event.getSource().getDirectEntity());
                                 } else if (player.getLastHurtByMob() instanceof Player lastAttacker) {
-                                    WarfareData.of(player)
-                                            .putString(WarfareKeys.KNOCKED_BY, lastAttacker.getScoreboardName());
+                                    rememberKnocker(player, lastAttacker, null);
                                 } else {
                                     WarfareData.of(player).remove(WarfareKeys.KNOCKED_BY);
+                                    WarfareData.of(player).remove(WarfareKeys.KNOCKED_DISTANCE);
                                 }
 
                                 // «чем ранен» на экран нока и деплоя (этап 10): враг — без ника
@@ -117,6 +121,16 @@ public class DownedHandler {
                 }
             }
         }
+    }
+
+    /** Кто нокнул и с какого расстояния: к моменту сдачи стрелок может быть мёртв или уже на другом конце карты. */
+    private static void rememberKnocker(
+            ServerPlayer victim, Player attacker, net.minecraft.world.entity.Entity direct) {
+        WarfareData.of(victim).putString(WarfareKeys.KNOCKED_BY, attacker.getScoreboardName());
+        double distance = com.pigeostudios.pwp.warfare.util.DamageOwner.isCharge(direct)
+                ? 0 // мина: где хозяин — не дальность выстрела
+                : attacker.distanceTo(victim);
+        WarfareData.of(victim).putDouble(WarfareKeys.KNOCKED_DISTANCE, distance);
     }
 
     // Перевод игрока в состояние «ранен»
@@ -268,6 +282,8 @@ public class DownedHandler {
 
     // Оживление игрока из состояния «ранен»
     public static void handleTeamkill(ServerPlayer attacker) {
+        // болванчика наказывать некого и незачем
+        if (com.pwp.api.bot.Bots.isBot(attacker)) return;
         int teamKills = WarfareData.of(attacker).getInt(WarfareKeys.TEAM_KILLS) + 1;
         WarfareData.of(attacker).putInt(WarfareKeys.TEAM_KILLS, teamKills);
 
@@ -403,6 +419,7 @@ public class DownedHandler {
     public static void revivePlayer(ServerPlayer player) {
         WarfareData.of(player).putBoolean(WarfareKeys.IS_DOWNED, false);
         WarfareData.of(player).remove(WarfareKeys.DOWNED_TICK);
+        WarfareData.of(player).remove(WarfareKeys.KNOCKED_DISTANCE);
         WarfareData.of(player).remove(WarfareKeys.GIVING_UP);
         WarfareData.of(player).putLong(WarfareKeys.LAST_REVIVE_TIME, GameClock.worldTicks(player.level()));
         player.setHealth(2.0F);

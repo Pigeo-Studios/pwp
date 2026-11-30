@@ -1,0 +1,88 @@
+plugins {
+    id 'net.minecraftforge.gradle' version '[6.0.16,6.2)'
+}
+
+// Форк uncomplicated-fpv (автор lava_frai, разрешение на декомпиляцию и переделку получено владельцем PWP).
+// modid, id предметов/сущностей, ассеты, NBT и ключи конфига — как у оригинала: киты и миры не ломаются.
+// Отдельный мод без зависимости от pwp-core (как sbwchunkload); правила PWP подключаются через DroneLinkPolicy.
+
+group = 'ru.lavafrai.uncomplicatedfpv'
+version = '1.1.1-pwp'
+base.archivesName = 'uncomplicated-fpv'
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(17)
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.compilerArgs += ['-Xmaxerrs', '5000']
+}
+
+minecraft {
+    mappings channel: 'official', version: '1.20.1'
+}
+
+def pwpfiles = System.getenv('PWPFILES_DIR') ?: "${rootProject.rootDir}/../Pwpfiles"
+def prodJar = { String mask ->
+    def found = fileTree("${pwpfiles}/mods") { include mask }.files
+    if (found.size() != 1) throw new GradleException("Нужен ровно один ${mask} в ${pwpfiles}/mods, найдено: ${found*.name}")
+    return files(found)
+}
+
+repositories {
+    mavenCentral()
+    // Прод-jar модов из Pwpfiles для fg.deobf ("pwpfiles:<имя>:<версия>" → <имя>-<версия>.jar)
+    flatDir { dirs "${pwpfiles}/mods" }
+    maven { url = "https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/" }
+    maven { url = "https://maven.theillusivec4.top/" }
+}
+
+dependencies {
+    minecraft 'net.minecraftforge:forge:1.20.1-47.3.0'
+
+    implementation fg.deobf("software.bernie.geckolib:geckolib-forge-1.20.1:4.8.4")
+    // Curios — рюкзак РЭБ Warborn (необязателен, проверка по наличию мода)
+    compileOnly fg.deobf("top.theillusivec4.curios:curios-forge:5.14.1+1.20.1")
+    // SBW — база дронов (DroneEntity), монитор, ключи; в jar не кладётся. Через fg.deobf: прод-jar в SRG-именах,
+    // а дроны переопределяют и вызывают super у ванильных методов SBW (readAdditionalSaveData и т.п.) —
+    // по SRG-jar javac видит только абстрактный метод Entity. reobf на выходе вернёт SRG-имена.
+    def sbwFile = prodJar('superbwarfare-*.jar').singleFile
+    def sbwVersion = sbwFile.name.replaceFirst(/^superbwarfare-/, '').replaceFirst(/\.jar$/, '')
+    compileOnly fg.deobf("pwpfiles:superbwarfare:${sbwVersion}")
+    // SBW написан на Kotlin: его API тянет kotlin-stdlib (в сборке игроков есть kotlinforforge)
+    compileOnly prodJar('kotlinforforge-*-all.jar')
+
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+test {
+    useJUnitPlatform()
+}
+
+jar {
+    manifest {
+        attributes([
+                "Specification-Title"     : "uncomplicatedfpv",
+                "Specification-Vendor"    : "lava_frai, pigeostudios",
+                "Specification-Version"   : "1",
+                "Implementation-Title"    : "uncomplicated-fpv",
+                "Implementation-Version"  : project.version,
+                "Implementation-Vendor"   : "lava_frai, pigeostudios",
+        ])
+    }
+}
+
+tasks.named('jar') {
+    doLast {
+        // Деплой копирует все uncomplicated-fpv-*.jar — оставляем только свежий
+        def built = archiveFile.get().asFile
+        fileTree('build/libs') { include 'uncomplicated-fpv-*.jar' }.each { f ->
+            if (!f.canonicalPath.equalsIgnoreCase(built.canonicalPath)) {
+                f.delete()
+                println "Removed stale jar: ${f.name}"
+            }
+        }
+    }
+}

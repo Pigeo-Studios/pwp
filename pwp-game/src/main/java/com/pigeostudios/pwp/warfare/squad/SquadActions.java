@@ -4,7 +4,9 @@ import com.pigeostudios.pwp.warfare.config.WarfareConfig;
 import com.pigeostudios.pwp.warfare.data.state.WarfareData;
 import com.pigeostudios.pwp.warfare.data.state.WarfareKeys;
 import com.pigeostudios.pwp.warfare.item.ModItems;
+import com.pigeostudios.pwp.warfare.match.FireteamRules;
 import com.pigeostudios.pwp.warfare.network.PacketHandler;
+import com.pigeostudios.pwp.warfare.network.PacketNotification;
 import com.pigeostudios.pwp.warfare.network.PacketRequestKitMenu;
 import com.pigeostudios.pwp.warfare.network.ResupplyHandler;
 import com.pigeostudios.pwp.warfare.util.PlayerFeedback;
@@ -12,9 +14,11 @@ import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import java.util.ArrayList;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ItemLike;
+import net.minecraftforge.network.PacketDistributor;
 
 // Пакет управления отрядом: создание, вступление, выход, кик, повышение, блокировка
 // Содержит всю логику работы с отделениями игроков
@@ -152,6 +156,12 @@ public final class SquadActions {
                 updatePlayerTags(player, s.id, false);
                 player.sendSystemMessage(Component.translatable("pwpwarfare.msg.squad.joined", s.name)
                         .withStyle(ChatFormatting.GREEN));
+                int hours = leaderHours(s);
+                if (hours >= 0 && !s.leader.equals(pName)) {
+                    player.sendSystemMessage(
+                            Component.translatable("pwpwarfare.msg.squad.leader_hours", s.leader, hours)
+                                    .withStyle(ChatFormatting.GRAY));
+                }
                 PacketRequestKitMenu.sendKitMenu(player, data);
                 break;
             }
@@ -185,6 +195,55 @@ public final class SquadActions {
         });
     }
 
+    /** Болванчик ({@code bots}): в отряд из одних болванчиков своей команды со свободным местом, иначе новый. */
+    public static void joinBotSquad(ServerPlayer bot) {
+        perform(bot, (pl, d, n, t) -> {
+            if (getPlayerSquad(n, d) != null) return;
+            for (WarfareWorldData.Squad s : d.squadRegistry.squads) {
+                if (s.team.equalsIgnoreCase(t)
+                        && s.members.size() < com.pigeostudios.pwp.warfare.match.SquadPick.MAX_MEMBERS
+                        && s.members.stream().allMatch(com.pigeostudios.pwp.warfare.bots.BotRules::isBotName)) {
+                    join(pl, d, n, t, s.id, true);
+                    return;
+                }
+            }
+            create(pl, d, n, t, 0, "");
+        });
+    }
+
+    /** Болванчикам в «суете»: в любой открытый чужой отряд своей команды — как нажал бы игрок. */
+    public static void joinAnyOpenSquad(ServerPlayer bot, int index) {
+        perform(bot, (pl, d, n, t) -> {
+            var open = d.squadRegistry.squads.stream()
+                    .filter(s -> s.team.equalsIgnoreCase(t) && !s.isLocked && !s.members.contains(n))
+                    .filter(s -> s.members.size() < com.pigeostudios.pwp.warfare.match.SquadPick.MAX_MEMBERS)
+                    .toList();
+            if (!open.isEmpty()) join(pl, d, n, t, open.get(index % open.size()).id, false);
+        });
+    }
+
+    /** Нажать «вступить» в отряд {@code squadId}, как игрок: замок и полный отряд — отказ с причиной. */
+    public static void joinAsPlayer(ServerPlayer player, int squadId) {
+        perform(player, (pl, d, n, t) -> join(pl, d, n, t, squadId, false));
+    }
+
+    /** Выйти из отряда (болванчики): сохранение и синхронизация, как у действия из меню. */
+    public static void leaveOwn(ServerPlayer bot) {
+        perform(bot, (pl, d, n, t) -> leaveCurrentSquad(pl, d));
+    }
+
+    /** Свой новый отряд, если игрок ещё не в отряде (админ зовёт болванчиков «ко мне в отряд»). */
+    public static void createOwn(ServerPlayer player) {
+        perform(player, (pl, d, n, t) -> {
+            if (getPlayerSquad(n, d) == null) create(pl, d, n, t, 0, "");
+        });
+    }
+
+    /** Вступить в отряд по решению админа: замок не мешает, полный отряд — отказ. */
+    public static void joinInvited(ServerPlayer player, int squadId) {
+        perform(player, (pl, d, n, t) -> join(pl, d, n, t, squadId, true));
+    }
+
     /** Действие отряда #2 (бывший PacketSquadAction action=2). */
     static void leave(
             ServerPlayer player, WarfareWorldData data, String pName, String pTeam, int squadId, String stringData) {
@@ -214,8 +273,12 @@ public final class SquadActions {
                     && targetEntity == null
                     && targetSquad.members.contains(pName);
             if ((isLeaderKicking || isKickingOfflineLeader) && targetSquad.members.remove(targetName)) {
+                // исключённый уходит и из звена (раньше оставался командиром звена)
+                passFireteamLead(player.server, targetSquad, targetName);
+                targetSquad.removeFromFireteams(targetName);
                 if (targetName.equals(targetSquad.leader) && !targetSquad.members.isEmpty()) {
                     targetSquad.leader = targetSquad.members.get(0);
+                    leaderLeavesFireteam(player.server, targetSquad);
                     ServerPlayer newLeader = player.server.getPlayerList().getPlayerByName(targetSquad.leader);
                     if (newLeader != null) {
                         updatePlayerTags(newLeader, targetSquad.id, true);
@@ -244,9 +307,9 @@ public final class SquadActions {
                         ? Component.translatable(
                                 "pwpwarfare.msg.squad.offline_leader_removed", targetName, targetSquad.name)
                         : Component.translatable("pwpwarfare.msg.squad.member_kicked", targetName, targetSquad.name);
-                player.server
-                        .getPlayerList()
-                        .broadcastSystemMessage(text.copy().withStyle(ChatFormatting.YELLOW), false);
+                // как в Squad: состав отряда — дело своей команды
+                PacketHandler.tellTeam(
+                        player.server, targetSquad.team, text.copy().withStyle(ChatFormatting.YELLOW));
             }
         }
     }
@@ -313,13 +376,18 @@ public final class SquadActions {
                     && !mySquad.leader.equals(target)
                     && !mySquad.charlieLeader.equals(target)) {
                 mySquad.removeFromFireteams(target);
+                String previous = mySquad.bravoLeader;
                 mySquad.bravoLeader = target;
+                if (!previous.isEmpty() && !previous.equals(target) && !previous.equals(pName)) {
+                    notifyMember(player.server, previous, "pwpwarfare.notify.ft.lead_taken");
+                }
                 if (!mySquad.bravoMembers.contains(target)) {
                     mySquad.bravoMembers.add(target);
                 }
 
                 player.sendSystemMessage(Component.translatable("pwpwarfare.msg.squad.ftl_bravo", target)
                         .withStyle(ChatFormatting.GOLD));
+                if (!target.equals(pName)) notifyMember(player.server, target, "pwpwarfare.notify.ft.bravo_leader");
             }
         }
     }
@@ -334,13 +402,18 @@ public final class SquadActions {
                     && !mySquad.leader.equals(target)
                     && !mySquad.bravoLeader.equals(target)) {
                 mySquad.removeFromFireteams(target);
+                String previous = mySquad.charlieLeader;
                 mySquad.charlieLeader = target;
+                if (!previous.isEmpty() && !previous.equals(target) && !previous.equals(pName)) {
+                    notifyMember(player.server, previous, "pwpwarfare.notify.ft.lead_taken");
+                }
                 if (!mySquad.charlieMembers.contains(target)) {
                     mySquad.charlieMembers.add(target);
                 }
 
                 player.sendSystemMessage(Component.translatable("pwpwarfare.msg.squad.ftl_charlie", target)
                         .withStyle(ChatFormatting.GOLD));
+                if (!target.equals(pName)) notifyMember(player.server, target, "pwpwarfare.notify.ft.charlie_leader");
             }
         }
     }
@@ -352,8 +425,10 @@ public final class SquadActions {
         if (mySquad != null && (mySquad.leader.equals(pName) || mySquad.bravoLeader.equals(pName))) {
             String target = stringData;
             if (mySquad.members.contains(target) && !mySquad.leader.equals(target)) {
+                passFireteamLead(player.server, mySquad, target);
                 mySquad.removeFromFireteams(target);
                 mySquad.bravoMembers.add(target);
+                if (!target.equals(pName)) notifyMember(player.server, target, "pwpwarfare.notify.ft.bravo_added");
             }
         }
     }
@@ -365,8 +440,10 @@ public final class SquadActions {
         if (mySquad != null && (mySquad.leader.equals(pName) || mySquad.charlieLeader.equals(pName))) {
             String target = stringData;
             if (mySquad.members.contains(target) && !mySquad.leader.equals(target)) {
+                passFireteamLead(player.server, mySquad, target);
                 mySquad.removeFromFireteams(target);
                 mySquad.charlieMembers.add(target);
+                if (!target.equals(pName)) notifyMember(player.server, target, "pwpwarfare.notify.ft.charlie_added");
             }
         }
     }
@@ -380,8 +457,10 @@ public final class SquadActions {
             boolean canRemove = mySquad.leader.equals(pName)
                     || mySquad.bravoLeader.equals(pName) && mySquad.bravoMembers.contains(target)
                     || mySquad.charlieLeader.equals(pName) && mySquad.charlieMembers.contains(target);
-            if (canRemove) {
+            if (canRemove && (mySquad.bravoMembers.contains(target) || mySquad.charlieMembers.contains(target))) {
+                passFireteamLead(player.server, mySquad, target);
                 mySquad.removeFromFireteams(target);
+                if (!target.equals(pName)) notifyMember(player.server, target, "pwpwarfare.notify.ft.removed");
             }
         }
     }
@@ -433,6 +512,49 @@ public final class SquadActions {
         return "Squad " + (data.squadRegistry.squads.size() + 1);
     }
 
+    /**
+     * Часы лидера отряда на сервере ({@code PlayerHours} из профиля core) или -1: лидер офлайн, бот, core был
+     * недоступен — строки просто нет.
+     */
+    public static int leaderHours(WarfareWorldData.Squad s) {
+        MinecraftServer server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+        if (server == null || s == null || s.leader == null || s.leader.isEmpty()) return -1;
+        ServerPlayer leader = server.getPlayerList().getPlayerByName(s.leader);
+        if (leader == null || com.pwp.api.bot.Bots.isBot(leader)) return -1;
+        return com.pwp.api.core.PlayerHours.hours(leader.getUUID());
+    }
+
+    /** Тост бойцу по имени (звено: назначен, добавлен, убран, передано). Офлайн — молча. */
+    static void notifyMember(MinecraftServer server, String name, String key) {
+        if (server == null || name == null || name.isEmpty()) return;
+        ServerPlayer p = server.getPlayerList().getPlayerByName(name);
+        if (p == null || p.connection == null) return;
+        PacketHandler.INSTANCE.send(PacketDistributor.PLAYER.with(() -> p), new PacketNotification(key, (byte) 0));
+    }
+
+    /**
+     * {@code gone} перестаёт командовать звеном (ушёл, исключён, переведён, стал командиром отряда): звено переходит
+     * следующему бойцу этого звена ({@code FireteamRules}), новому командиру — тост. Не командир звена — ничего.
+     */
+    static void passFireteamLead(MinecraftServer server, WarfareWorldData.Squad s, String gone) {
+        if (s.bravoLeader.equals(gone)) {
+            String next = FireteamRules.nextLeader(s.bravoMembers, gone, s.leader);
+            s.bravoLeader = next != null ? next : "";
+            if (next != null) notifyMember(server, next, "pwpwarfare.notify.ft.bravo_passed");
+        }
+        if (s.charlieLeader.equals(gone)) {
+            String next = FireteamRules.nextLeader(s.charlieMembers, gone, s.leader);
+            s.charlieLeader = next != null ? next : "";
+            if (next != null) notifyMember(server, next, "pwpwarfare.notify.ft.charlie_passed");
+        }
+    }
+
+    /** Новый командир отряда (унаследовал) не остаётся в звене: его звено — следующему бойцу. */
+    private static void leaderLeavesFireteam(MinecraftServer server, WarfareWorldData.Squad s) {
+        passFireteamLead(server, s, s.leader);
+        s.removeFromFireteams(s.leader);
+    }
+
     public static WarfareWorldData.Squad getPlayerSquad(String playerName, WarfareWorldData data) {
         for (WarfareWorldData.Squad s : data.squadRegistry.squads) {
             if (s.members.contains(playerName)) {
@@ -450,6 +572,7 @@ public final class SquadActions {
         for (WarfareWorldData.Squad s : data.squadRegistry.squads) {
             if (s.members.contains(pName)) {
                 s.members.remove(pName);
+                passFireteamLead(player.server, s, pName);
                 s.removeFromFireteams(pName);
                 String pTeam =
                         player.getTeam() != null ? player.getTeam().getName().toUpperCase() : "NEUTRAL";
@@ -471,13 +594,14 @@ public final class SquadActions {
                 if (voteCancelled) {
                     Component cancelMsg = Component.translatable("pwpwarfare.msg.cmd.cancelled_left", pName)
                             .withStyle(ChatFormatting.RED);
-                    player.server.getPlayerList().broadcastSystemMessage(cancelMsg, false);
+                    PacketHandler.tellTeam(player.server, pTeam, cancelMsg);
                 }
 
                 if (s.leader.equals(pName)) {
                     removeRadio(player);
                     if (!s.members.isEmpty()) {
                         s.leader = s.members.get(0);
+                        leaderLeavesFireteam(player.server, s);
                         ServerPlayer newLeader = player.server.getPlayerList().getPlayerByName(s.leader);
                         if (newLeader != null) {
                             updatePlayerTags(newLeader, s.id, true);

@@ -1,5 +1,7 @@
 package com.pwp.core.db;
 
+import com.pwp.api.feedback.FeedbackStatus;
+import com.pwp.api.moderation.TicketRules;
 import com.pwp.api.progress.FounderAward;
 import java.sql.Connection;
 import java.sql.Date;
@@ -100,14 +102,22 @@ public final class ProgressRepository {
         public long id;
         public String kind = "", uuid = "", name = "", server = "", map = "", mode = "", pos = "", versions = "";
         public String text = "", log = "", status = "open";
-        public long createdAt, closedAt;
+        /** Связь автора бага ({@code FeedbackContact}). */
+        public String contact = "";
+        public long createdAt, closedAt, updatedAt;
     }
+
+    private static final String COLUMNS = "id, kind, uuid, name, server, map_name, mode, pos, versions, text, status,"
+            + " created_at, closed_at, contact, updated_at";
+
+    /** Незаконченные: новые, в работе, в планах ({@code FeedbackStatus.finished() == false}). */
+    private static final String UNFINISHED = "status IN ('open', 'work', 'planned')";
 
     public static long addFeedback(Feedback f) throws SQLException {
         try (Connection c = DatabaseManager.getConnection();
                 PreparedStatement ps = c.prepareStatement(
                         "INSERT INTO player_feedback (kind, uuid, name, server, map_name, mode, pos, versions, text,"
-                                + " log_tail, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                                + " log_tail, created_at, contact) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                         java.sql.Statement.RETURN_GENERATED_KEYS)) {
             ps.setString(1, f.kind);
             ps.setString(2, f.uuid);
@@ -120,6 +130,7 @@ public final class ProgressRepository {
             ps.setString(9, f.text);
             ps.setString(10, f.log);
             ps.setLong(11, f.createdAt);
+            ps.setString(12, f.contact);
             ps.executeUpdate();
             try (ResultSet k = ps.getGeneratedKeys()) {
                 return k.next() ? k.getLong(1) : 0;
@@ -142,35 +153,60 @@ public final class ProgressRepository {
         return out;
     }
 
-    /** Список (новые id больше {@code after}, по возрастанию id); {@code status} null — все; лог не читается. */
-    public static List<Feedback> feedback(String status, long after, int limit) throws SQLException {
-        String sql = "SELECT id, kind, uuid, name, server, map_name, mode, pos, versions, text, status, created_at,"
-                + " closed_at, CHAR_LENGTH(log_tail) AS log_len FROM player_feedback WHERE id > ?"
-                + (status == null ? "" : " AND status = ?")
-                + " ORDER BY id ASC LIMIT ?";
-        List<Feedback> out = new ArrayList<>();
+    /**
+     * Список с id больше {@code after}; лог не читается.
+     *
+     * @param status {@code open} — незаконченные, {@code closed} — законченные, null — все
+     * @param newest true — новые сверху (админ-экраны), false — по возрастанию id (курсор ботов)
+     */
+    public static List<Feedback> feedback(String status, long after, int limit, boolean newest) throws SQLException {
         try (Connection c = DatabaseManager.getConnection();
-                PreparedStatement ps = c.prepareStatement(sql)) {
-            int i = 1;
-            ps.setLong(i++, after);
-            if (status != null) ps.setString(i++, status);
-            ps.setInt(i, limit);
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    Feedback f = read(rs);
-                    f.log = rs.getInt("log_len") > 0 ? null : "";
-                    out.add(f);
-                }
+                PreparedStatement ps = c.prepareStatement(feedbackSql(status, newest))) {
+            ps.setLong(1, after);
+            ps.setInt(2, limit);
+            return readList(ps);
+        }
+    }
+
+    static String feedbackSql(String status, boolean newest) {
+        String filter = status == null ? "" : " AND " + ("open".equals(status) ? "" : "NOT ") + UNFINISHED;
+        return "SELECT " + COLUMNS + ", CHAR_LENGTH(log_tail) AS log_len FROM player_feedback WHERE id > ?" + filter
+                + " ORDER BY id " + (newest ? "DESC" : "ASC") + " LIMIT ?";
+    }
+
+    /** Последние сообщения одного игрока («Мои сообщения»), новые сверху. */
+    public static List<Feedback> feedbackBy(String uuid, int limit) throws SQLException {
+        try (Connection c = DatabaseManager.getConnection();
+                PreparedStatement ps = c.prepareStatement("SELECT " + COLUMNS
+                        + ", CHAR_LENGTH(log_tail) AS log_len FROM player_feedback WHERE uuid = ?"
+                        + " ORDER BY id DESC LIMIT ?")) {
+            ps.setString(1, uuid);
+            ps.setInt(2, limit);
+            return readList(ps);
+        }
+    }
+
+    private static List<Feedback> readList(PreparedStatement ps) throws SQLException {
+        List<Feedback> out = new ArrayList<>();
+        try (ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                Feedback f = read(rs);
+                f.log = rs.getInt("log_len") > 0 ? null : "";
+                out.add(f);
             }
         }
         return out;
     }
 
     public static Feedback feedbackById(long id) throws SQLException {
-        try (Connection c = DatabaseManager.getConnection();
-                PreparedStatement ps = c.prepareStatement(
-                        "SELECT id, kind, uuid, name, server, map_name, mode, pos, versions, text, status, created_at,"
-                                + " closed_at, log_tail FROM player_feedback WHERE id = ?")) {
+        try (Connection c = DatabaseManager.getConnection()) {
+            return byId(c, id);
+        }
+    }
+
+    private static Feedback byId(Connection c, long id) throws SQLException {
+        try (PreparedStatement ps =
+                c.prepareStatement("SELECT " + COLUMNS + ", log_tail FROM player_feedback WHERE id = ?")) {
             ps.setLong(1, id);
             try (ResultSet rs = ps.executeQuery()) {
                 if (!rs.next()) return null;
@@ -182,13 +218,120 @@ public final class ProgressRepository {
         }
     }
 
+    /** Закрыть молча: игрок увидит статус в «Моих сообщениях», уведомления нет. */
     public static boolean closeFeedback(long id, long now) throws SQLException {
         try (Connection c = DatabaseManager.getConnection();
                 PreparedStatement ps = c.prepareStatement(
-                        "UPDATE player_feedback SET status = 'closed', closed_at = ? WHERE id = ? AND status = 'open'")) {
+                        "UPDATE player_feedback SET status = 'closed', closed_at = ?, updated_at = ? WHERE id = ? AND "
+                                + UNFINISHED)) {
+            ps.setLong(1, now);
+            ps.setLong(2, now);
+            ps.setLong(3, id);
+            return ps.executeUpdate() > 0;
+        }
+    }
+
+    /** Реплика переписки; {@code status} не пуст — этой репликой админ сменил статус. */
+    public record Message(long feedbackId, String author, boolean staff, String text, String status, long at) {}
+
+    public static Map<Long, List<Message>> feedbackMessages(java.util.Collection<Long> ids) throws SQLException {
+        Map<Long, List<Message>> out = new LinkedHashMap<>();
+        if (ids.isEmpty()) return out;
+        String sql = "SELECT * FROM feedback_messages WHERE feedback_id IN ("
+                + String.join(",", java.util.Collections.nCopies(ids.size(), "?")) + ") ORDER BY id";
+        try (Connection c = DatabaseManager.getConnection();
+                PreparedStatement ps = c.prepareStatement(sql)) {
+            int i = 1;
+            for (long id : ids) ps.setLong(i++, id);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Message m = new Message(rs.getLong("feedback_id"), rs.getString("author_name"),
+                            rs.getInt("staff") != 0, rs.getString("text"), rs.getString("status"),
+                            rs.getLong("created_at"));
+                    out.computeIfAbsent(m.feedbackId(), k -> new ArrayList<>()).add(m);
+                }
+            }
+        }
+        return out;
+    }
+
+    private static void addMessage(Connection c, Message m) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("INSERT INTO feedback_messages "
+                + "(feedback_id, author_name, staff, text, status, created_at) VALUES (?, ?, ?, ?, ?, ?)")) {
+            ps.setLong(1, m.feedbackId());
+            ps.setString(2, m.author());
+            ps.setInt(3, m.staff() ? 1 : 0);
+            ps.setString(4, m.text());
+            ps.setString(5, m.status());
+            ps.setLong(6, m.at());
+            ps.executeUpdate();
+        }
+    }
+
+    private static void touch(Connection c, long id, long now) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("UPDATE player_feedback SET updated_at = ? WHERE id = ?")) {
             ps.setLong(1, now);
             ps.setLong(2, id);
-            return ps.executeUpdate() > 0;
+            ps.executeUpdate();
+        }
+    }
+
+    public enum Update {
+        OK,
+        NOT_FOUND,
+        NOTHING,
+        CLOSED,
+        LIMIT
+    }
+
+    /** Игрок дописывает в свой незаконченный баг или идею (не больше {@code TicketRules.MESSAGES_MAX} реплик). */
+    public static synchronized Update playerMessage(long id, String uuid, String name, String text, long now)
+            throws SQLException {
+        try (Connection c = DatabaseManager.getConnection()) {
+            Feedback f = byId(c, id);
+            if (f == null || !f.uuid.equals(uuid)) return Update.NOT_FOUND;
+            FeedbackStatus s = FeedbackStatus.parse(f.status);
+            if (s == null || s.finished()) return Update.CLOSED;
+            try (PreparedStatement ps =
+                    c.prepareStatement("SELECT COUNT(*) FROM feedback_messages WHERE feedback_id = ?")) {
+                ps.setLong(1, id);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next() && rs.getInt(1) >= TicketRules.MESSAGES_MAX) return Update.LIMIT;
+                }
+            }
+            addMessage(c, new Message(id, name, false, text, "", now));
+            touch(c, id, now);
+            return Update.OK;
+        }
+    }
+
+    /**
+     * Админ меняет статус и/или отвечает: реплика в переписку и уведомление автору ({@code player_inbox}).
+     *
+     * @param status новый статус или null — оставить
+     * @param reply ответ игроку или "" — без ответа
+     */
+    public static synchronized Update updateFeedback(long id, String by, FeedbackStatus status, String reply, long now)
+            throws SQLException {
+        try (Connection c = DatabaseManager.getConnection()) {
+            Feedback f = byId(c, id);
+            if (f == null) return Update.NOT_FOUND;
+            boolean changed = status != null && !status.code().equals(f.status);
+            if (!changed && reply.isEmpty()) return Update.NOTHING;
+            String next = changed ? status.code() : f.status;
+            FeedbackStatus parsed = FeedbackStatus.parse(next);
+            long closedAt = parsed != null && parsed.finished() ? (changed ? now : f.closedAt) : 0;
+            try (PreparedStatement ps = c.prepareStatement(
+                    "UPDATE player_feedback SET status = ?, closed_at = ?, updated_at = ? WHERE id = ?")) {
+                ps.setString(1, next);
+                ps.setLong(2, closedAt);
+                ps.setLong(3, now);
+                ps.setLong(4, id);
+                ps.executeUpdate();
+            }
+            addMessage(c, new Message(id, by, true, reply, changed ? next : "", now));
+            ReportRepository.addInbox(c, f.uuid, id, f.kind, "", by, changed ? next : "", reply, now);
+            return Update.OK;
         }
     }
 
@@ -207,6 +350,8 @@ public final class ProgressRepository {
         f.status = rs.getString("status");
         f.createdAt = rs.getLong("created_at");
         f.closedAt = rs.getLong("closed_at");
+        f.contact = rs.getString("contact");
+        f.updatedAt = rs.getLong("updated_at");
         return f;
     }
 

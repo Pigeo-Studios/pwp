@@ -43,10 +43,12 @@ public final class AccessPolicy {
             p("(PUT|DELETE) /api/v1/factions/[^/]+/divisions/[^/]+"),
             p("POST /api/v1/shop/buy"),
             p("POST /api/v1/reports"),
+            p("POST /api/v1/reports/[^/]+/message"),
             p("POST /api/v1/punishments"),
             p("POST /api/v1/discord/(code|link)"),
             // этап 7 беты: «Баг или идея» и события воронки пишут только игровые серверы
             p("POST /api/v1/feedback"),
+            p("POST /api/v1/feedback/[^/]+/message"),
             p("POST /api/v1/metrics/events"));
 
     static final List<String> UUID_FIELDS = List.of("uuid", "playerUuid", "player_uuid", "targetUuid", "target_uuid");

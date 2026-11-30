@@ -42,6 +42,27 @@ class ProgressControllerTest {
     }
 
     @Test
+    void feedbackContactIsCheckedAndOptional() {
+        String head = "{\"kind\":\"bug\",\"uuid\":\"" + ME + "\",\"name\":\"Steve\",\"text\":\"сломалось\"";
+        assertEquals("tg:pigeo_dev",
+                ProgressController.parseFeedback(j(head + ",\"contact\":\"tg:pigeo_dev\"}")).contact);
+        assertEquals("", ProgressController.parseFeedback(j(head + "}")).contact);
+        assertThrows(BadRequestResponse.class,
+                () -> ProgressController.parseFeedback(j(head + ",\"contact\":\"javascript:x\"}")));
+    }
+
+    @Test
+    void feedbackAnswerNeedsStatusOrReply() {
+        var a = ProgressController.parseAnswer(j("{\"by\":\"web\",\"status\":\"work\"}"));
+        assertEquals(com.pwp.api.feedback.FeedbackStatus.WORK, a.status());
+        assertEquals("", a.reply());
+        assertEquals("admin", ProgressController.parseAnswer(j("{\"reply\":\"смотрим\"}")).by());
+        assertThrows(BadRequestResponse.class, () -> ProgressController.parseAnswer(j("{}")));
+        assertThrows(BadRequestResponse.class, () -> ProgressController.parseAnswer(j("{\"status\":\"open\"}")));
+        assertThrows(BadRequestResponse.class, () -> ProgressController.parseAnswer(j("{\"status\":\"x\"}")));
+    }
+
+    @Test
     void feedbackRateLimitCarriesWait() {
         var r = ProgressController.rateLimited(new com.pwp.api.feedback.FeedbackLimits.Wait(90, true));
         assertEquals(false, r.success);

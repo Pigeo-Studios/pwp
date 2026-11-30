@@ -32,8 +32,8 @@ import org.joml.Matrix4f;
  * враг) — только на карте ({@link WorldMarks#inWorld}).
  *
  * <p>Рисуется в мировых координатах (билборд, постоянный экранный размер), а не проекцией на HUD: проекция по вектору
- * камеры не учитывала покачивание вида, и значок «плыл» за камерой. Глобальная modelview на время рисования —
- * единичная (иначе поворот камеры применяется дважды). Приказ звена видят лидер отряда и само звено
+ * камеры не учитывала покачивание вида, и значок «плыл» за камерой. Стадии и матрицы — см. {@link
+ * #onRenderLevel}. Приказ звена видят лидер отряда и само звено
  * ({@link WorldMarks#seesFireteamMark}). Гейт — {@link WHud#hudVisible}.
  */
 @OnlyIn(Dist.CLIENT)
@@ -47,6 +47,8 @@ public final class WorldMarkersHud {
     private static final float HALF = 8F;
     /** Масштаб на блок дистанции при FOV 70 — значок около 12 px GUI на любом расстоянии. */
     private static final float SCALE_PER_BLOCK = 0.0032F;
+    /** Дальномер относительно значка: шрифт 9 px против значка 16 — без увеличения цифры мелкие. */
+    private static final float TEXT_SCALE = 1.35F;
 
     private static final ResourceLocation[] ORDER = icons("");
     private static final ResourceLocation[] ORDER_BRAVO = icons("_bravo");
@@ -65,11 +67,26 @@ public final class WorldMarkersHud {
         };
     }
 
+    /** Поворот камеры этого кадра — снят в AFTER_WEATHER, рисуем по нему в AFTER_LEVEL. */
+    private static final Matrix4f VIEW = new Matrix4f();
+
+    private static boolean viewReady;
+
+    /**
+     * Две стадии одного кадра. Рисовать в AFTER_WEATHER нельзя: при «Фантастической» графике там включён слой погоды,
+     * и при сведении слоёв текст и значок без глубины уходят под блоки. AFTER_LEVEL рисует прямо в кадр, уже собранный
+     * целиком, но Forge 47.x отдаёт туда PoseStack проекции (с покачиванием), а не камеры, поэтому поворот камеры
+     * берём из AFTER_WEATHER того же кадра.
+     */
     @SubscribeEvent
     public static void onRenderLevel(RenderLevelStageEvent e) {
-        // Не AFTER_LEVEL: Forge 47.x отдаёт туда PoseStack проекции (с покачиванием), а не камеры — значки разлетаются.
-        // В AFTER_WEATHER PoseStack — поворот камеры, но тот же поворот уже вписан в глобальную modelview (см. ниже).
-        if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_WEATHER) return;
+        if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_WEATHER) {
+            VIEW.set(e.getPoseStack().last().pose());
+            viewReady = true;
+            return;
+        }
+        if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL || !viewReady) return;
+        viewReady = false;
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null || mc.options.hideGui || !WHud.hudVisible()) return;
         String me = mc.player.getScoreboardName();
@@ -88,9 +105,8 @@ public final class WorldMarkersHud {
                 WorldMarks.seesFireteamMark(sl, squad.charlieMembers.contains(me) || me.equals(squad.charlieLeader));
         long now = mc.level.getGameTime();
 
-        // Поворот камеры уже в PoseStack события. В части стадий (AFTER_WEATHER, облака) Minecraft вписывает его ещё
-        // и в глобальную modelview — тогда поворот применяется дважды и значок едет за взглядом. Рисуем с чистой
-        // modelview, чтобы результат не зависел от стадии.
+        // Поворот камеры — только в VIEW. Глобальная modelview должна быть единичной: в части стадий (AFTER_WEATHER,
+        // облака) Minecraft вписывает туда тот же поворот, и он применился бы дважды — значок ехал бы за взглядом.
         PoseStack modelView = RenderSystem.getModelViewStack();
         modelView.pushPose();
         modelView.setIdentity();
@@ -110,7 +126,9 @@ public final class WorldMarkersHud {
             boolean bravo,
             boolean charlie,
             long now) {
-        Ctx c = new Ctx(mc, e.getPoseStack(), e.getCamera().getPosition());
+        PoseStack view = new PoseStack();
+        view.last().pose().set(VIEW);
+        Ctx c = new Ctx(mc, view, e.getCamera().getPosition());
         // приказы: лидера отряда — всему отряду, звеньев — лидеру отряда и звену
         order(c, squad.marker, ORDER, now);
         if (bravo) order(c, squad.bravoMarker, ORDER_BRAVO, now);
@@ -190,12 +208,25 @@ public final class WorldMarkersHud {
         RenderSystem.enableDepthTest();
 
         if (WorldMarks.rangefinder(kind)) {
+            // дальномер крупнее значка-подписи и на плотной подложке — читается на траве и на небе
+            ps.pushPose();
+            ps.scale(TEXT_SCALE, TEXT_SCALE, TEXT_SCALE);
             String d = (int) Math.round(dist) + "m";
             int tw = c.font.width(d);
             int color = (Math.max(4, ai) << 24) | 0xFFFFFF;
-            int bg = ((int) (a * 0x60) << 24);
+            int bg = ((int) (a * 0xB0) << 24);
             c.font.drawInBatch(
-                    d, -tw / 2F, HALF + 1F, color, false, m, c.buffers, Font.DisplayMode.SEE_THROUGH, bg, 0xF000F0);
+                    d,
+                    -tw / 2F,
+                    (HALF + 2F) / TEXT_SCALE,
+                    color,
+                    false,
+                    ps.last().pose(),
+                    c.buffers,
+                    Font.DisplayMode.SEE_THROUGH,
+                    bg,
+                    0xF000F0);
+            ps.popPose();
         }
         ps.popPose();
     }

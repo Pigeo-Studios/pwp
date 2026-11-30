@@ -47,11 +47,17 @@ public final class WarfareAdminFixtures {
                         6,
                         4820,
                         1834)
-                .withSampleData());
+                .withSampleData()
+                .withOutcome("crushing", (byte) 1, "russia"));
+        UiGallery.register("warfare.victory.lose", () -> new VictoryScreen(
+                        s("Россия"), "russia", "37", false, 5, 9, 0, 0, 0, 1, 2, 0, 310, 1620)
+                .withSampleData()
+                .withOutcome("pyrrhic", (byte) 2, "ukraine"));
         UiGallery.register(
                 "warfare.victory.red",
                 () -> new VictoryScreen(
                         s("Россия"), "russia", s("Все точки захвачены"), false, 0, 0, 0, 0, 0, 0, 0, 0, 0, 45));
+        UiGallery.register("warfare.intro", com.pigeostudios.pwp.warfare.client.MatchIntroOverlay::previewScreen);
         UiGallery.register("warfare.downed", () -> DownedScreen.preview(90));
         UiGallery.register("warfare.downed.critical", () -> DownedScreen.preview(12));
         UiGallery.register("warfare.admin.config", () -> new WarfareConfigScreen(null).asPreview());

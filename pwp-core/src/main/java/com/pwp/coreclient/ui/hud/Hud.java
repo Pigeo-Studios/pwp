@@ -1,13 +1,18 @@
 package com.pwp.coreclient.ui.hud;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.pwp.coreclient.settings.CoreUiSettings;
 import net.minecraft.client.Minecraft;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraftforge.client.event.CustomizeGuiOverlayEvent;
 import net.minecraftforge.client.event.RenderGuiEvent;
+import net.minecraftforge.client.event.RenderGuiOverlayEvent;
+import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
+import org.lwjgl.opengl.GL11;
 
 /**
  * Общая точка HUD матча для всех модов (этап 2): зоны текущего экрана с масштабом из настройки
@@ -19,7 +24,7 @@ import net.minecraftforge.fml.common.Mod;
  *   <li>{@code RenderGuiEvent.Pre} HIGHEST — здесь {@link HudZones#beginFrame()};
  *   <li>{@code RenderGuiEvent.Pre} NORMAL — элементы контекстного яруса делают {@code offer}, баннер кровотечения
  *       pwp-medicine занимает верх левого стека (раньше всех боковых панелей);
- *   <li>{@code RenderGuiOverlayEvent.Post(CHAT_PANEL)}: HIGH — HP/броня pwp-limits (низ стека
+ *   <li>{@code RenderGuiOverlayEvent.Post(CHAT_PANEL)}: HIGHEST — сброс глубины (HUD поверх чата), HIGH — HP/броня pwp-limits (низ стека
  *       низ-лево), NORMAL — warfare (БК, припасы, старые look-at резервируют ярус, стройка), LOW —
  *       канал дрона;
  *   <li>{@code RenderGuiEvent.Post} — пациент (pwp-medicine).
@@ -54,5 +59,23 @@ public final class Hud {
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onRenderGuiPre(RenderGuiEvent.Pre event) {
         zones().beginFrame();
+    }
+
+    /**
+     * Ванильный чат рисует строки на z+50 с тестом глубины, а HUD PWP — после него на z=0: там, где фон
+     * чата, плашки (подсказки над хотбаром, лента, HP) «обрезались». Раньше всех обработчиков
+     * {@code Post(CHAT_PANEL)} сбрасываем глубину — HUD PWP ложится поверх чата.
+     */
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onChatPost(RenderGuiOverlayEvent.Post event) {
+        if (event.getOverlay() != VanillaGuiOverlay.CHAT_PANEL.type()) return;
+        event.getGuiGraphics().flush();
+        RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
+    }
+
+    /** Низ чата — над стеком HP/БК ({@link HudZones#chatBottom}), чтобы плашки не закрывали строку. */
+    @SubscribeEvent
+    public static void onChatPosition(CustomizeGuiOverlayEvent.Chat event) {
+        event.setPosY(zones().chatBottom(event.getPosY()));
     }
 }

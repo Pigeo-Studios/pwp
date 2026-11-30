@@ -1124,6 +1124,9 @@ public class WarfareWorldData extends SavedData {
         public String charlieLeader = "";
         public List<String> bravoMembers = new ArrayList<>();
         public List<String> charlieMembers = new ArrayList<>();
+        /** Только на клиенте: часы лидера на сервере (из пакета отрядов, не сохраняется); -1 — неизвестно. */
+        public int leaderHours = -1;
+
         public WarfareWorldData.SquadMarker bravoMarker = null;
         public WarfareWorldData.SquadMarker charlieMarker = null;
         public BlockPos bravoPingPos = null;
@@ -1231,6 +1234,7 @@ public class WarfareWorldData extends SavedData {
             WarfareWorldData.Squad s =
                     new WarfareWorldData.Squad(tag.getInt("ID"), tag.getString("Name"), tag.getString("Team"), l, dim);
             s.rallyExpiryTick = tag.getLong("RallyExpiry");
+            s.leaderHours = tag.contains("LeaderHours") ? tag.getInt("LeaderHours") : -1;
             s.slNoOfficerSince = tag.getLong("SLNoOfficerSince");
             s.isRallyBlocked = tag.getBoolean("RallyBlocked");
             if (tag.contains("NextRallyAvailable")) {

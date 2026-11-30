@@ -40,6 +40,13 @@ class LookPromptTest {
     }
 
     @Test
+    void ownMineIsBuriedWithShovel() {
+        assertEquals(Key.HOLD_USE, LookPrompt.of(Target.OWN_MINE, SHOVEL).key());
+        assertEquals("need_shovel_bury", LookPrompt.of(Target.OWN_MINE, EMPTY).action());
+        assertNull(LookPrompt.of(Target.OWN_MINE_BURIED, SHOVEL).key());
+    }
+
+    @Test
     void shovelInHandShowsBothButtons() {
         var idle = LookPrompt.of(Target.NONE, SHOVEL);
         assertNotNull(idle);

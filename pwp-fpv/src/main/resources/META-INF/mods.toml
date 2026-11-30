@@ -1,0 +1,39 @@
+modLoader = "javafml"
+loaderVersion = "[47,)"
+license = "All-Rights-Reserved"
+
+[[mods]]
+modId = "uncomplicatedfpv"
+version = "1.1.1-pwp"
+displayName = "Uncomplicated fpv (PWP)"
+authors = "lava_frai; PWP fork — pigeostudios"
+credits = "Original mod by lava_frai. PWP fork with author's permission: longer link range, faster signal model, OSD response."
+description = '''Simple mod with uncomplicated fpv drones. PWP fork.'''
+
+[[dependencies."uncomplicatedfpv"]]
+modId = "forge"
+mandatory = true
+versionRange = "[47,)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies."uncomplicatedfpv"]]
+modId = "minecraft"
+mandatory = true
+versionRange = "[1.20.1,1.21)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies."uncomplicatedfpv"]]
+modId = "superbwarfare"
+mandatory = true
+versionRange = "[0.8.8,0.9.0)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies."uncomplicatedfpv"]]
+modId = "geckolib"
+mandatory = true
+versionRange = "[4,)"
+ordering = "NONE"
+side = "BOTH"

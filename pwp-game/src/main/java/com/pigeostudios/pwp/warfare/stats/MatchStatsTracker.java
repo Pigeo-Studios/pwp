@@ -38,6 +38,12 @@ public class MatchStatsTracker {
     private String mode;
     private long startedAt;
     private boolean active;
+    /** В матче участвовали болванчики: без записи их статистики в core не пишется ничего. */
+    private boolean testMatch;
+    /** Пишется ли тестовый матч (с болванчиками) целиком — настройка вкладки «Боты», снята на момент итогов. */
+    private boolean saveBots;
+    /** uuid болванчиков этого матча: в сохранение и награды не идут. */
+    private final java.util.Set<String> botIds = new java.util.HashSet<>();
 
     private MatchStatsTracker() {}
 
@@ -60,6 +66,8 @@ public class MatchStatsTracker {
         this.players.clear();
         this.killFeed.clear();
         this.destroyedVehicles.clear();
+        this.testMatch = false;
+        this.botIds.clear();
         log.info("Match stats tracking started: {} ({})", mapName, mode);
     }
 
@@ -76,6 +84,11 @@ public class MatchStatsTracker {
         String nickname = player.getScoreboardName();
         String team = player.getTeam() != null ? player.getTeam().getName().toUpperCase() : "NONE";
 
+        if (com.pwp.api.bot.Bots.isBot(player)) {
+            testMatch = true;
+            botIds.add(uuid);
+        }
+
         return players.computeIfAbsent(uuid, k -> {
             PlayerMatchStats s = new PlayerMatchStats(uuid, nickname, team);
             s.role = WarfareData.of(player).getString(WarfareKeys.CURRENT_KIT);
@@ -83,6 +96,12 @@ public class MatchStatsTracker {
             s.wasSquadLeader = WarfareData.of(player).getBoolean(WarfareKeys.IS_SQUAD_LEADER);
             return s;
         });
+    }
+
+    /** Болванчика убрали: из табло и итогов тоже. */
+    public void forget(String uuid) {
+        // статистика болванчиков пишется — его вклад остаётся в матче, как у вышедшего человека
+        if (!com.pigeostudios.pwp.warfare.bots.BotService.settings().saveStats()) players.remove(uuid);
     }
 
     public void recordKill(ServerPlayer killer, ServerPlayer victim, String weapon, double distance) {
@@ -309,6 +328,7 @@ public class MatchStatsTracker {
 
     public void finalizeMatch(String winner, int blueScore, int redScore) {
         if (!active) return;
+        saveBots = com.pigeostudios.pwp.warfare.bots.BotService.settings().saveStats();
         active = false;
         finalizedOnce = true;
 
@@ -331,6 +351,7 @@ public class MatchStatsTracker {
 
         JsonArray playersArr = new JsonArray();
         for (PlayerMatchStats ps : this.players.values()) {
+            if (!saveBots && botIds.contains(ps.uuid)) continue;
             JsonObject p = new JsonObject();
             p.addProperty("uuid", ps.uuid);
             p.addProperty("team", ps.team);
@@ -386,9 +407,11 @@ public class MatchStatsTracker {
      * победы так и показывал «…». Сохранение — у каждого игрока своё (сбой одного не обрывает остальных).
      */
     private void persistResults(JsonObject match, String winner, int durationSec) {
-        boolean core = CoreApi.isConfigured();
+        // матч с болванчиками — как без core: награды на экран, ничего не сохраняется
+        boolean core = CoreApi.isConfigured() && (!testMatch || saveBots);
         Map<String, long[]> rewards = new HashMap<>();
         for (PlayerMatchStats ps : this.players.values()) {
+            if (!saveBots && botIds.contains(ps.uuid)) continue;
             boolean isWin = ps.team.equals(winner);
             int score = ps.score();
             long xp = XpRules.matchXp(score, durationSec / 60, isWin);
@@ -398,17 +421,26 @@ public class MatchStatsTracker {
             sendRewards(ps.uuid, xp, coins, ps.assists);
         }
         if (!core) {
-            log.info("Core API не настроен — матч и статистика не сохраняются (награды показаны)");
-            for (PlayerMatchStats ps : this.players.values())
-                MatchSummary.sendOffline(ps.uuid, rewards.get(ps.uuid)[0]);
+            log.info(
+                    testMatch
+                            ? "Тестовый матч (были болванчики) — матч и статистика не сохраняются (награды показаны)"
+                            : "Core API не настроен — матч и статистика не сохраняются (награды показаны)");
+            for (var reward : rewards.entrySet()) MatchSummary.sendOffline(reward.getKey(), reward.getValue()[0]);
             return;
         }
         log.info("Saving match result to Core API...");
+        // болванчики должны быть в БД игроков раньше матча с их участием
+        for (PlayerMatchStats ps : this.players.values()) {
+            if (botIds.contains(ps.uuid)) CoreApi.await(CoreApi.registerPlayer(ps.uuid, ps.nickname));
+        }
         JsonObject response = CoreApi.await(CoreApi.saveMatch(match));
         if (response != null) log.info("Match saved successfully");
         else log.warn("Could not save match result (Core API may be down)");
         // задания недели и «Основатель» начисляет core при записи матча (этап 6): ответ — по игрокам
         JsonObject questsByPlayer = MatchSummary.questsByPlayer(response);
+        // разминка и стрельбище в статистику игрока не идут (XP, Coins и задания — идут)
+        boolean countStats =
+                com.pwp.api.progress.StatModes.counts(match.get("mode").getAsString());
 
         for (PlayerMatchStats ps : this.players.values()) {
             try {
@@ -420,6 +452,8 @@ public class MatchStatsTracker {
                 // уровень «было → стало» и задания — на экран итогов (этап 5–6)
                 MatchSummary.sendProgress(ps.uuid, xp, xpResp, questsByPlayer);
                 CoreApi.await(CoreApi.checkRank(ps.uuid));
+                log.info("{} earned {} XP and {} Coins", ps.nickname, xp, coins);
+                if (!countStats) continue;
 
                 JsonObject statsDelta = new JsonObject();
                 statsDelta.addProperty("kills", ps.kills);
@@ -455,7 +489,6 @@ public class MatchStatsTracker {
                 } else {
                     log.warn("Статистика {} не сохранена (core не ответил)", ps.nickname);
                 }
-                log.info("{} earned {} XP and {} Coins", ps.nickname, xp, coins);
             } catch (Exception e) {
                 log.error("Failed to save match data for {}: {}", ps.nickname, e.getMessage(), e);
             }

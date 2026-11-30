@@ -36,6 +36,8 @@ public class CoreClientMod {
             com.pwp.coreclient.hints.CoreHints.register();
             // «Меню PWP» (этап 11): одно место для всех экранов
             com.pwp.coreclient.hub.CoreHubEntries.register();
+            // обращения: тосты о новых и об ответах, данные экрана «Сообщество»
+            com.pwp.coreclient.gui.screens.TicketNotices.init();
             // этапы 5–7 беты: кэш заданий/уровня, прогресс после матча, ответ «Баг или идея»
             com.pwp.coreclient.progress.ProgressClient.init();
             // правая колонка «Главной» лобби: уровень и задания недели (слот HomeTabRenderer.sideSlot)
@@ -56,6 +58,8 @@ public class CoreClientMod {
             com.pwp.coreclient.network.data.NewsData.registerData();
             // этап 6 беты: задания недели (тип weeklyQuests)
             com.pwp.coreclient.network.data.ProgressData.registerData();
+            // «Баг или идея»: свои сообщения игрока и очередь админа (типы myFeedback, adminFeedback)
+            com.pwp.coreclient.network.data.FeedbackData.registerData();
             // этап 8 беты: Арсенал (тип arsenal) — своя и доступная косметика, «как получить»
             com.pwp.cosmetics.ArsenalData.registerData();
         });

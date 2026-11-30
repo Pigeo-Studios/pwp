@@ -77,14 +77,16 @@ public class RallyPointBlock extends BaseEntityBlock {
                 int penalty = 10;
                 if (rallyTeam.equals("BLUE")) {
                     data.match.blueTickets = Math.max(0, data.match.blueTickets - penalty);
-                    this.broadcastMessage(
+                    tellTeam(
                             serverLevel,
+                            "BLUE",
                             Component.translatable("pwpwarfare.msg.rally.dismantled.blue", 10),
                             ChatFormatting.BLUE);
                 } else if (rallyTeam.equals("RED")) {
                     data.match.redTickets = Math.max(0, data.match.redTickets - penalty);
-                    this.broadcastMessage(
+                    tellTeam(
                             serverLevel,
+                            "RED",
                             Component.translatable("pwpwarfare.msg.rally.dismantled.red", 10),
                             ChatFormatting.RED);
                 }
@@ -115,14 +117,16 @@ public class RallyPointBlock extends BaseEntityBlock {
                 int penalty = 20;
                 if (state.getBlock() == ModBlocks.BLUE_RALLY_BLOCK.get()) {
                     data.match.blueTickets = Math.max(0, data.match.blueTickets - penalty);
-                    this.broadcastMessage(
+                    tellTeam(
                             serverLevel,
+                            "BLUE",
                             Component.translatable("pwpwarfare.msg.rally.destroyed.blue", penalty),
                             ChatFormatting.BLUE);
                 } else if (state.getBlock() == ModBlocks.RED_RALLY_BLOCK.get()) {
                     data.match.redTickets = Math.max(0, data.match.redTickets - penalty);
-                    this.broadcastMessage(
+                    tellTeam(
                             serverLevel,
+                            "RED",
                             Component.translatable("pwpwarfare.msg.rally.destroyed.red", penalty),
                             ChatFormatting.RED);
                 }
@@ -135,7 +139,8 @@ public class RallyPointBlock extends BaseEntityBlock {
         super.onRemove(state, level, pos, newState, isMoving);
     }
 
-    private void broadcastMessage(ServerLevel level, Component text, ChatFormatting color) {
-        level.getServer().getPlayerList().broadcastSystemMessage(text.copy().withStyle(color), false);
+    // Потери (ФОБ, ралли, тикеты) — только своей команде и наблюдателям: враг о них не узнаёт
+    private static void tellTeam(ServerLevel level, String team, Component text, ChatFormatting color) {
+        PacketHandler.tellTeam(level.getServer(), team, text.copy().withStyle(color));
     }
 }

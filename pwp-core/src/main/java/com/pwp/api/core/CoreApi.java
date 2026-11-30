@@ -13,6 +13,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.Collection;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutorService;
@@ -343,18 +344,70 @@ public final class CoreApi {
 
     // ====== ПУБЛИЧНЫЙ СЕРВЕР — этап 10 ROADMAP (жалобы, наказания, Discord) ======
 
-    /** Жалоба игрока (только сервер): {@code {data: {id}}}. */
+    /**
+     * Обращение игрока — жалоба или просьба о помощи (только сервер): {@code {data: {id, result: create|merge}}} или
+     * {@code error} с кодом отказа ({@code limit_*}).
+     */
     public static CompletableFuture<JsonObject> sendReport(JsonObject report) {
         return post("/api/v1/reports", report);
     }
 
-    /** Жалобы для F6/ботов: status open|closed|all, после id {@code after}. */
-    public static CompletableFuture<JsonObject> listReports(String status, long after, int limit) {
-        return get("/api/v1/admin/reports?status=" + enc(status) + "&after=" + after + "&limit=" + limit);
+    /** Обращения с перепиской для F6: status open|closed|all, новые сверху. */
+    public static CompletableFuture<JsonObject> listReports(String status, int limit) {
+        return get("/api/v1/admin/reports?status=" + enc(status) + "&after=0&limit=" + limit + "&messages=1");
     }
 
-    public static CompletableFuture<JsonObject> closeReport(long id, String by) {
-        return post("/api/v1/admin/reports/" + id + "/close", map("by", by));
+    /** Закрыть пачкой с вердиктом; авторы получат итог и ответ. */
+    public static CompletableFuture<JsonObject> resolveReports(
+            Collection<Long> ids, String by, String verdict, String reply) {
+        JsonObject o = reportAction(ids, by);
+        o.addProperty("verdict", verdict);
+        o.addProperty("reply", reply);
+        return post("/api/v1/admin/reports/resolve", o);
+    }
+
+    public static CompletableFuture<JsonObject> replyReports(Collection<Long> ids, String by, String text) {
+        JsonObject o = reportAction(ids, by);
+        o.addProperty("text", text);
+        return post("/api/v1/admin/reports/reply", o);
+    }
+
+    /** «Беру в работу»; {@code by} пустой — отпустить. */
+    public static CompletableFuture<JsonObject> claimReports(Collection<Long> ids, String by) {
+        return post("/api/v1/admin/reports/claim", reportAction(ids, by));
+    }
+
+    private static JsonObject reportAction(Collection<Long> ids, String by) {
+        JsonObject o = new JsonObject();
+        JsonArray a = new JsonArray();
+        ids.forEach(a::add);
+        o.add("ids", a);
+        o.addProperty("by", by);
+        return o;
+    }
+
+    /** Игрок дописывает в своё открытое обращение (только сервер). */
+    public static CompletableFuture<JsonObject> reportMessage(long id, String uuid, String name, String text) {
+        return post("/api/v1/reports/" + id + "/message", map("uuid", uuid, "name", name, "text", text));
+    }
+
+    /** Последние обращения автора с перепиской. */
+    public static CompletableFuture<JsonObject> reportsBy(String uuid) {
+        return get("/api/v1/admin/reports/by-reporter/" + enc(uuid));
+    }
+
+    /** Сколько на игрока жаловались: {@code {data: {open, closed, action}}}. */
+    public static CompletableFuture<JsonObject> reportTarget(String uuid) {
+        return get("/api/v1/admin/reports/target/" + enc(uuid));
+    }
+
+    /** Непрочитанные ответы игрокам онлайн (выданное помечается доставленным). */
+    public static CompletableFuture<JsonObject> claimInbox(Collection<String> uuids) {
+        JsonObject o = new JsonObject();
+        JsonArray a = new JsonArray();
+        uuids.forEach(a::add);
+        o.add("uuids", a);
+        return post("/api/v1/admin/inbox/claim", o);
     }
 
     /** Запись в историю наказаний: type KICK|WARN|MUTE|TEAMKILL|AFK; minutes может быть null. */
@@ -392,6 +445,26 @@ public final class CoreApi {
     /** «Баг или идея» (только сервер): {@code {kind, uuid, name, server, map, mode, pos, versions, text, log}}. */
     public static CompletableFuture<JsonObject> sendFeedback(JsonObject feedback) {
         return post("/api/v1/feedback", feedback);
+    }
+
+    /** Сообщения игроков для админа, новые сверху; {@code status} — open (незаконченные) или closed. */
+    public static CompletableFuture<JsonObject> listFeedback(String status, int limit) {
+        return get("/api/v1/admin/feedback?newest=1&status=" + enc(status) + "&limit=" + limit);
+    }
+
+    /** Свои баги и идеи игрока со статусами и ответами. */
+    public static CompletableFuture<JsonObject> feedbackBy(String uuid) {
+        return get("/api/v1/admin/feedback/by-player/" + enc(uuid));
+    }
+
+    /** Игрок дописывает в свой баг или идею (только сервер). */
+    public static CompletableFuture<JsonObject> feedbackMessage(long id, String uuid, String name, String text) {
+        return post("/api/v1/feedback/" + id + "/message", map("uuid", uuid, "name", name, "text", text));
+    }
+
+    /** Статус ({@code ""} — не менять) и/или ответ автору ({@code ""} — без ответа). */
+    public static CompletableFuture<JsonObject> answerFeedback(long id, String by, String status, String reply) {
+        return post("/api/v1/admin/feedback/" + id + "/update", map("by", by, "status", status, "reply", reply));
     }
 
     /** События воронки пачкой (только сервер): {@code {server, events: [{uuid, step, at}]}}. */

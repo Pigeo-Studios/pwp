@@ -327,6 +327,7 @@ public class SquadMapScreen extends Screen {
         g.enableScissor(list.x(), list.y(), list.right(), list.bottom());
         SquadList.render(g, list, inset, mx, my, expandedSquads);
         g.disableScissor();
+        SquadList.renderTooltip(g, mx, my);
 
         Rect row = l.createRow();
         if (row.h() > 0) {
@@ -386,7 +387,7 @@ public class SquadMapScreen extends Screen {
         ResourceLocation flag = TeamRoster.flag(blue ? ClientData.BLUE_FACTION : ClientData.RED_FACTION);
         long elapsed =
                 ClientData.matchStartTime > 0 ? (System.currentTimeMillis() - ClientData.matchStartTime) / 1000 : 0;
-        Component tk = Component.literal(String.valueOf(tickets));
+        Component tk = Component.literal(com.pigeostudios.pwp.warfare.match.TeamVisibility.ticketsText(tickets));
         Component timer = Component.literal(String.format("%d:%02d", elapsed / 60, elapsed % 60));
         int fw = flag != null ? WTheme.FLAG_W + Spacing.SM : 0;
         int total = fw

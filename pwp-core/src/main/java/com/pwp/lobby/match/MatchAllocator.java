@@ -485,6 +485,11 @@ public class MatchAllocator {
     }
 
     private static void connectPlayerToMatch(ServerPlayer player, MatchInfo mi, String host) {
+        // болванчику подключаться нечем: его перенесёт на матч-сервер сервис болванчиков
+        if (com.pwp.api.bot.Bots.isBot(player)) {
+            com.pwp.api.bot.Bots.requestTransfer(player, mi.serverId);
+            return;
+        }
         // адрес хоста в чат не пишем (светит LAN-адрес) — только карта
         player.sendSystemMessage(
                 Component.translatable("pwp_core.lobby.transfer", mi.displayName != null ? mi.displayName : mi.mapName)

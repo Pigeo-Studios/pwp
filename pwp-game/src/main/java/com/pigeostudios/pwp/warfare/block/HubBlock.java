@@ -103,14 +103,16 @@ public class HubBlock extends BaseEntityBlock {
                 int penalty = WarfareConfig.FOB_DISMANTLE_PENALTY.get();
                 if (hubTeam.equalsIgnoreCase("BLUE")) {
                     data.match.blueTickets = Math.max(0, data.match.blueTickets - penalty);
-                    this.broadcastMessage(
+                    tellTeam(
                             serverLevel,
+                            "BLUE",
                             Component.translatable("pwpwarfare.msg.fob.dismantled.blue", penalty),
                             ChatFormatting.BLUE);
                 } else if (hubTeam.equalsIgnoreCase("RED")) {
                     data.match.redTickets = Math.max(0, data.match.redTickets - penalty);
-                    this.broadcastMessage(
+                    tellTeam(
                             serverLevel,
+                            "RED",
                             Component.translatable("pwpwarfare.msg.fob.dismantled.red", penalty),
                             ChatFormatting.RED);
                 }
@@ -136,14 +138,16 @@ public class HubBlock extends BaseEntityBlock {
                     int penalty = WarfareConfig.FOB_DESTROY_PENALTY.get();
                     if (hubTeam.equalsIgnoreCase("BLUE")) {
                         data.match.blueTickets = Math.max(0, data.match.blueTickets - penalty);
-                        this.broadcastMessage(
+                        tellTeam(
                                 serverLevel,
+                                "BLUE",
                                 Component.translatable("pwpwarfare.msg.fob.destroyed.blue", penalty),
                                 ChatFormatting.BLUE);
                     } else if (hubTeam.equalsIgnoreCase("RED")) {
                         data.match.redTickets = Math.max(0, data.match.redTickets - penalty);
-                        this.broadcastMessage(
+                        tellTeam(
                                 serverLevel,
+                                "RED",
                                 Component.translatable("pwpwarfare.msg.fob.destroyed.red", penalty),
                                 ChatFormatting.RED);
                     }
@@ -159,9 +163,9 @@ public class HubBlock extends BaseEntityBlock {
         super.onRemove(state, level, pos, newState, isMoving);
     }
 
-    // Отправляет сообщение всем игрокам на сервере
-    private void broadcastMessage(ServerLevel level, Component text, ChatFormatting color) {
-        level.getServer().getPlayerList().broadcastSystemMessage(text.copy().withStyle(color), false);
+    // Потери (ФОБ, ралли, тикеты) — только своей команде и наблюдателям: враг о них не узнаёт
+    private static void tellTeam(ServerLevel level, String team, Component text, ChatFormatting color) {
+        PacketHandler.tellTeam(level.getServer(), team, text.copy().withStyle(color));
     }
 
     public float getDestroySpeed(BlockState state, BlockGetter level, BlockPos pos) {

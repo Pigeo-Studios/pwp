@@ -22,7 +22,11 @@ public class PacketSyncSquads {
         ListTag list = new ListTag();
 
         for (WarfareWorldData.Squad s : squads) {
-            list.add(s.save());
+            CompoundTag t = s.save();
+            // часы лидера на сервере — подсказка в списке отрядов (в мир не пишутся)
+            int hours = com.pigeostudios.pwp.warfare.squad.SquadActions.leaderHours(s);
+            if (hours >= 0) t.putInt("LeaderHours", hours);
+            list.add(t);
         }
 
         this.data.put("List", list);

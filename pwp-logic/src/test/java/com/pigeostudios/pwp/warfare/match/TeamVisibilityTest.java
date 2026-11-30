@@ -37,6 +37,16 @@ class TeamVisibilityTest {
     }
 
     @Test
+    void enemyTicketsNeverReachThePlayer() {
+        assertEquals(412, TeamVisibility.tickets("BLUE", 412, "BLUE"));
+        assertEquals(TeamVisibility.HIDDEN_TICKETS, TeamVisibility.tickets("RED", 388, "BLUE"));
+        assertEquals(TeamVisibility.HIDDEN_TICKETS, TeamVisibility.tickets("BLUE", 412, TeamVisibility.NONE));
+        assertEquals(388, TeamVisibility.tickets("RED", 388, TeamVisibility.ALL));
+        assertEquals("—", TeamVisibility.ticketsText(TeamVisibility.HIDDEN_TICKETS));
+        assertEquals("0", TeamVisibility.ticketsText(0));
+    }
+
+    @Test
     void onlyStaffObserversSeeEverything() {
         // модератор в спектаторе — всё; наказанный тимкиллер в спектаторе — только своя команда
         assertEquals(TeamVisibility.ALL, TeamVisibility.viewerKey("Blue", true, true));

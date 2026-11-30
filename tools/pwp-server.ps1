@@ -4,9 +4,10 @@
 
 .DESCRIPTION
   1. -Build: gradlew build (моды + тесты; reobf-гарантия внутри сборки).
-  2. Берёт 3 jar: pwp-core, pwp-game, sbwchunkload (по одному свежему из build/libs).
+  2. Берёт 4 jar: pwp-core, pwp-game, sbwchunkload, uncomplicated-fpv (форк, модуль pwp-fpv) — по одному свежему из build/libs.
   3. В каждой папке -Server: старые jar PWP (в т.ч. 11 бывших модов до слияния 25.11.2026) ПЕРЕНОСИТ
-     в mods_backup_<дата> (не удаляет), кладёт новые 3 jar.
+     в mods_backup_<дата> (не удаляет), кладёт новые 3 jar; map_config.json карт — из репозитория maps\
+     (в папки карт, которые ищет лобби; старый — в maps_backup_<дата>).
   4. -Start: запускает run.bat первой папки (обычно лобби) в отдельном окне.
 
 .EXAMPLE
@@ -40,7 +41,8 @@ function Get-OneJar([string]$module, [string]$prefix) {
 $new = @(
     (Get-OneJar "pwp-core" "pwp-core"),
     (Get-OneJar "pwp-game" "pwp-game"),
-    (Get-OneJar "sbwchunkload" "sbwchunkload")
+    (Get-OneJar "sbwchunkload" "sbwchunkload"),
+    (Get-OneJar "pwp-fpv" "uncomplicated-fpv")
 )
 
 $py = Get-Command py -ErrorAction SilentlyContinue
@@ -57,8 +59,33 @@ if ($py) {
 # Все имена jar PWP: текущие 3 + бывшие моды до слияния (их нужно убрать, иначе дубли modid → краш)
 $legacy = @("pwp-api-", "pwp-core-client-", "pwp-core-server-", "pwp-lobby-", "pwp-cosmetics-", "pwp-warfare-",
     "pwp-medicine-", "pwp-movement-", "pwp-limits-", "pwp-blast-protection-", "pwp-drone-",
-    "pwp-core-", "pwp-game-", "sbwchunkload-")
+    "pwp-core-", "pwp-game-", "sbwchunkload-",
+    # дроны: оригинал uncomplicated-fpv-1.0.x заменяет форк из pwp-fpv (тот же modid — два jar = краш)
+    "uncomplicated-fpv-")
 $stamp = Get-Date -Format "yyyyMMdd_HHmmss"
+
+# map_config.json карт — из репозитория (maps\<карта>\) в папку карт сервера, иначе лобби отдаёт матчу старую
+# раскладку (30.11.2026: «Разминка» без техники и границы). Папки карт — те же, что ищет лобби (LobbyMod:
+# maps, ..\maps, ..\PWP-Server\maps); кладём только в уже существующие и только карты, которые там есть.
+# Миры (region) не трогаем; отличающийся старый конфиг -> maps_backup_<дата>\<карта>\.
+function Sync-MapConfigs([string]$dir) {
+    $roots = @("maps", "..\maps", "..\PWP-Server\maps") | ForEach-Object { Join-Path $dir $_ } |
+        Where-Object { Test-Path -LiteralPath $_ -PathType Container } |
+        ForEach-Object { (Resolve-Path -LiteralPath $_).Path } | Select-Object -Unique
+    foreach ($root in $roots) {
+        foreach ($m in @(Get-ChildItem -LiteralPath $root -Directory)) {
+            $src = Join-Path $repo "maps\$($m.Name)\map_config.json"
+            $dst = Join-Path $m.FullName "map_config.json"
+            if (-not (Test-Path -LiteralPath $src) -or -not (Test-Path -LiteralPath $dst)) { continue }
+            if ((Get-FileHash -LiteralPath $src).Hash -eq (Get-FileHash -LiteralPath $dst).Hash) { continue }
+            $backup = Join-Path (Split-Path -Parent $root) "maps_backup_$stamp\$($m.Name)"
+            New-Item -ItemType Directory -Force -Path $backup | Out-Null
+            Copy-Item -LiteralPath $dst -Destination $backup
+            Copy-Item -LiteralPath $src -Destination $dst
+            Write-Host "  $root : map_config $($m.Name) обновлён (старый -> $backup)"
+        }
+    }
+}
 
 foreach ($dir in $Server) {
     $mods = Join-Path $dir "mods"
@@ -73,6 +100,7 @@ foreach ($dir in $Server) {
     }
     foreach ($j in $new) { Copy-Item -LiteralPath $j.FullName -Destination $mods }
     Write-Host "  $dir : положены $($new.Name -join ', ')"
+    Sync-MapConfigs $dir
 }
 
 if ($Start) {

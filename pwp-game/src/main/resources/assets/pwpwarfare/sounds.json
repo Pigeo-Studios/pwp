@@ -165,5 +165,32 @@
 
   "pmc_scream_1": { "category": "player", "sounds": ["pwpwarfare:pmc/scream_1"] },
   "pmc_scream_2": { "category": "player", "sounds": ["pwpwarfare:pmc/scream_2"] },
-  "pmc_scream_3": { "category": "player", "sounds": ["pwpwarfare:pmc/scream_3"] }
+  "pmc_scream_3": { "category": "player", "sounds": ["pwpwarfare:pmc/scream_3"] },
+  "match_start": {
+    "category": "master",
+    "sounds": [
+      {
+        "name": "pwpwarfare:match/match_start",
+        "stream": false
+      }
+    ]
+  },
+  "match_victory": {
+    "category": "master",
+    "sounds": [
+      {
+        "name": "pwpwarfare:match/match_victory",
+        "stream": false
+      }
+    ]
+  },
+  "match_defeat": {
+    "category": "master",
+    "sounds": [
+      {
+        "name": "pwpwarfare:match/match_defeat",
+        "stream": false
+      }
+    ]
+  }
 }

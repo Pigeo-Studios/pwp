@@ -26,7 +26,8 @@ public final class AssistTracker {
     public static void onHurt(LivingHurtEvent event) {
         if (event.isCanceled() || event.getAmount() <= 0) return;
         if (!(event.getEntity() instanceof ServerPlayer victim)) return;
-        if (!(event.getSource().getEntity() instanceof ServerPlayer attacker) || attacker == victim) return;
+        ServerPlayer attacker = com.pigeostudios.pwp.warfare.util.DamageOwner.of(event.getSource(), victim.server);
+        if (attacker == null || attacker == victim) return;
         if (victim.getTeam() != null && victim.getTeam().isAlliedTo(attacker.getTeam())) return; // по своим — не ассист
         DAMAGE.computeIfAbsent(victim.getUUID(), k -> new HashMap<>())
                 .put(attacker.getUUID(), GameClock.serverTicks(victim.server));

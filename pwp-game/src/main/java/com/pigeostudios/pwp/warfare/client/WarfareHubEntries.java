@@ -60,6 +60,15 @@ public final class WarfareHubEntries {
                 WarfareHubEntries::inMatch,
                 () -> ModKeyBindings.OPEN_MAP_KEY);
 
+        // наблюдение модератора: трассеры, камера за игроком (права проверяет сервер)
+        PwpHub.register(
+                PwpHub.Section.ADMIN,
+                "observer",
+                15,
+                UIIcon.SPECIALIST,
+                com.pigeostudios.pwp.warfare.client.observe.ObserverScreen::new,
+                () -> inMatch() && AdminPanel.hasAccess(),
+                () -> com.pigeostudios.pwp.warfare.client.observe.ObserverClient.MENU_KEY);
         PwpHub.register(
                 PwpHub.Section.ADMIN,
                 "kits_faction",

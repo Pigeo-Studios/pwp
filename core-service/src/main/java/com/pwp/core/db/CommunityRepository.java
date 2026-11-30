@@ -7,93 +7,11 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Публичный сервер (этап 10 ROADMAP): жалобы игроков ({@code player_reports}), история наказаний для
+ * Публичный сервер (этап 10 ROADMAP; жалобы — {@link ReportRepository}): история наказаний для
  * админ-панели ({@code punishment_history} — таблица старая, писали только баны), привязка Discord
  * ({@code discord_links}) и публичный банлист для сайта. Таблицы создаёт {@code DatabaseManager}.
  */
 public class CommunityRepository {
-
-    // ---------------------------------------------------------------- жалобы
-
-    public static class Report {
-        public long id;
-        public String server;
-        public String reporterUuid;
-        public String reporterName;
-        public String targetUuid;
-        public String targetName;
-        public String reason;
-        public String details;
-        public String status;
-        public String handledBy;
-        public long createdAt;
-        public long closedAt;
-    }
-
-    public static long addReport(Report r) throws SQLException {
-        String sql = "INSERT INTO player_reports (server, reporter_uuid, reporter_name, target_uuid, target_name, "
-                + "reason, details, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'open', ?)";
-        try (Connection c = DatabaseManager.getConnection();
-             PreparedStatement ps = c.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
-            ps.setString(1, r.server);
-            ps.setString(2, r.reporterUuid);
-            ps.setString(3, r.reporterName);
-            ps.setString(4, r.targetUuid);
-            ps.setString(5, r.targetName);
-            ps.setString(6, r.reason);
-            ps.setString(7, r.details);
-            ps.setLong(8, r.createdAt);
-            ps.executeUpdate();
-            try (ResultSet k = ps.getGeneratedKeys()) {
-                return k.next() ? k.getLong(1) : 0;
-            }
-        }
-    }
-
-    /** Жалобы со статусом {@code status} (null — все) и id больше {@code afterId}, новые сверху. */
-    public static List<Report> reports(String status, long afterId, int limit) throws SQLException {
-        String sql = "SELECT * FROM player_reports WHERE id > ?" + (status == null ? "" : " AND status = ?")
-                + " ORDER BY id DESC LIMIT ?";
-        List<Report> out = new ArrayList<>();
-        try (Connection c = DatabaseManager.getConnection();
-             PreparedStatement ps = c.prepareStatement(sql)) {
-            int i = 1;
-            ps.setLong(i++, afterId);
-            if (status != null) ps.setString(i++, status);
-            ps.setInt(i, limit);
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    Report r = new Report();
-                    r.id = rs.getLong("id");
-                    r.server = rs.getString("server");
-                    r.reporterUuid = rs.getString("reporter_uuid");
-                    r.reporterName = rs.getString("reporter_name");
-                    r.targetUuid = rs.getString("target_uuid");
-                    r.targetName = rs.getString("target_name");
-                    r.reason = rs.getString("reason");
-                    r.details = rs.getString("details");
-                    r.status = rs.getString("status");
-                    r.handledBy = rs.getString("handled_by");
-                    r.createdAt = rs.getLong("created_at");
-                    r.closedAt = rs.getLong("closed_at");
-                    out.add(r);
-                }
-            }
-        }
-        return out;
-    }
-
-    public static boolean closeReport(long id, String by, long now) throws SQLException {
-        String sql = "UPDATE player_reports SET status = 'closed', handled_by = ?, closed_at = ? "
-                + "WHERE id = ? AND status = 'open'";
-        try (Connection c = DatabaseManager.getConnection();
-             PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setString(1, by);
-            ps.setLong(2, now);
-            ps.setLong(3, id);
-            return ps.executeUpdate() > 0;
-        }
-    }
 
     // ---------------------------------------------------------------- наказания
 

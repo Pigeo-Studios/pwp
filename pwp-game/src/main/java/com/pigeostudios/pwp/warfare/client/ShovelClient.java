@@ -32,6 +32,7 @@ public final class ShovelClient {
     public static void onClientTick(TickEvent.ClientTickEvent e) {
         if (e.phase != TickEvent.Phase.END) return;
         Minecraft mc = Minecraft.getInstance();
+        buryMine(mc);
         if (!mc.options.keyAttack.isDown() || mc.player == null || mc.player.isUsingItem()) return;
         // установка-сущность (миномёт, ПТРК, РЭБ, пулемёт): метку видит только сервер — он и решает, разбирать ли
         if (mc.player.getMainHandItem().getItem() instanceof EntrenchingToolItem
@@ -46,6 +47,22 @@ public final class ShovelClient {
         BlockHitResult bh = target(mc);
         if (bh == null) return;
         PacketHandler.INSTANCE.sendToServer(new ShovelService.Dig(bh.getBlockPos()));
+        if (mc.player.tickCount % 6 == 0) mc.player.swing(InteractionHand.MAIN_HAND);
+    }
+
+    /**
+     * Удержание ПКМ лопатой по мине — прикопать. Ванильный ПКМ по мине забирает её только с Shift, поэтому с Shift
+     * не шлём; чья мина и можно ли — решает сервер.
+     */
+    private static void buryMine(Minecraft mc) {
+        if (mc.player == null || mc.screen != null || !mc.options.keyUse.isDown() || mc.player.isShiftKeyDown()) return;
+        if (!(mc.player.getMainHandItem().getItem() instanceof EntrenchingToolItem)) return;
+        if (!(mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult eh)) return;
+        var mine = eh.getEntity();
+        if (com.pigeostudios.pwp.warfare.server.MineBurialService.kindOf(mine) == null
+                || ClientMineBurial.isBuried(mine)) return;
+        PacketHandler.INSTANCE.sendToServer(
+                new com.pigeostudios.pwp.warfare.server.MineBurialService.Dig(mine.getId()));
         if (mc.player.tickCount % 6 == 0) mc.player.swing(InteractionHand.MAIN_HAND);
     }
 

@@ -81,7 +81,7 @@ public final class PlayerLifecycleEvents {
     public static void onPlayerLoggedIn(PlayerLoggedInEvent event) {
         if (!event.getEntity().level().isClientSide) {
             ServerPlayer player = (ServerPlayer) event.getEntity();
-            CosmeticService.loadForPlayer(player);
+            if (!com.pwp.api.bot.Bots.isBot(player)) CosmeticService.loadForPlayer(player);
             PacketHandler.broadcastPlayerSkin(player);
             ServerLevel level = player.serverLevel();
             WarfareWorldData data = WarfareWorldData.get(level);
@@ -160,9 +160,10 @@ public final class PlayerLifecycleEvents {
                 if (!WarfareData.of(victim).getBoolean(WarfareKeys.GIVING_UP))
                     com.pigeostudios.pwp.warfare.server.DeathInfoService.send(victim, event.getSource());
                 Entity sourceEntity = event.getSource().getEntity();
-                // снаряд с владельцем-игроком (удар командира, мина) — убийство владельца
-                if (sourceEntity instanceof net.minecraft.world.entity.projectile.Projectile proj
-                        && proj.getOwner() instanceof ServerPlayer owner) sourceEntity = owner;
+                // снаряд (удар командира), мина, C4 — убийство хозяина, даже если он уже погиб
+                ServerPlayer culprit =
+                        com.pigeostudios.pwp.warfare.util.DamageOwner.of(event.getSource(), victim.server);
+                if (culprit != null) sourceEntity = culprit;
                 boolean byStrike = com.pigeostudios.pwp.warfare.server.StrikeShells.isStrike(
                         event.getSource().getDirectEntity());
                 String weapon = event.getSource().getMsgId();
@@ -174,7 +175,11 @@ public final class PlayerLifecycleEvents {
                             && victim.getTeam() != null
                             && killer.getTeam().isAlliedTo(victim.getTeam());
 
-                    if (!WarfareData.of(victim).getBoolean(WarfareKeys.IS_DOWNED) && isTeamkill && !byStrike) {
+                    // за своего болванчика не наказывают: на них проверяют урон и медицину
+                    if (!WarfareData.of(victim).getBoolean(WarfareKeys.IS_DOWNED)
+                            && isTeamkill
+                            && !byStrike
+                            && !com.pwp.api.bot.Bots.isBot(victim)) {
                         DownedHandler.handleTeamkill(killer);
                     }
 
@@ -183,7 +188,11 @@ public final class PlayerLifecycleEvents {
                     } else if (isTeamkill) {
                         MatchStatsTracker.get().recordTeamKill(killer, victim);
                     } else {
-                        double dist = killer.distanceTo(victim);
+                        // мина: где сейчас хозяин — не дальность выстрела (не идёт в «самое дальнее убийство»)
+                        double dist = com.pigeostudios.pwp.warfare.util.DamageOwner.isCharge(
+                                        event.getSource().getDirectEntity())
+                                ? 0
+                                : killer.distanceTo(victim);
                         MatchStatsTracker.get().recordKill(killer, victim, weapon, dist);
                     }
 
@@ -210,8 +219,11 @@ public final class PlayerLifecycleEvents {
                     boolean enemyAttacker = lastAttacker instanceof ServerPlayer a
                             && a != victim
                             && (a.getTeam() == null || !a.getTeam().isAlliedTo(victim.getTeam()));
-                    if (enemyAttacker && lastAttacker instanceof ServerPlayer killer && killer.isAlive()) {
-                        double dist = killer.distanceTo(victim);
+                    if (enemyAttacker && lastAttacker instanceof ServerPlayer killer) {
+                        // как в Squad: нокнул — убийство твоё, даже если сам уже погиб; дальность — с момента нока
+                        double dist = WarfareData.of(victim).contains(WarfareKeys.KNOCKED_DISTANCE)
+                                ? WarfareData.of(victim).getDouble(WarfareKeys.KNOCKED_DISTANCE)
+                                : killer.isAlive() ? killer.distanceTo(victim) : 0;
                         MatchStatsTracker.get().recordKill(killer, victim, "knockout", dist);
                     } else {
                         // свой «добил» ранением или врага рядом нет — только смерть (не убийство и не очки)
@@ -307,7 +319,8 @@ public final class PlayerLifecycleEvents {
             com.pigeostudios.pwp.warfare.server.TacticalActions.forget(player);
             ServerLevel level = player.serverLevel();
             WarfareWorldData data = WarfareWorldData.get(level);
-            if (data.match.isGameStarted) {
+            // убранный болванчик не «вышел из боя»: без тикета, отряд и кит — как до старта
+            if (data.match.isGameStarted && !com.pwp.api.bot.Bots.isBot(player)) {
                 // перезаход в идущий бой сохраняет отряд; вышел живым или в ноке — это смерть с потерей тикета
                 // (как в Squad): при возврате — экран смерти и деплой
                 String team = com.pigeostudios.pwp.warfare.util.Teams.of(player);

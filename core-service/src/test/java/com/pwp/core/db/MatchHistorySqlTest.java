@@ -23,7 +23,23 @@ class MatchHistorySqlTest {
                 ProgressRepository.markSavedSql(id),
                 PublicStatsRepository.recentMatchesSql(id),
                 PublicStatsRepository.recentPlayersSql(id),
-                PublicStatsRepository.lastMatchesSql(id));
+                PublicStatsRepository.lastMatchesSql(id),
+                PublicStatsRepository.roleCountsSql(id));
+    }
+
+    /** Разминка и стрельбище не идут в статистику; удержание (D1/D7) их считает — человек играл. */
+    @Test
+    void warmupIsNotInStats() {
+        String filter = "NOT IN ('training', 'warmup')";
+        for (String sql : List.of(
+                PublicStatsRepository.matchCountSql(),
+                PublicStatsRepository.recentMatchesSql("match_id"),
+                PublicStatsRepository.recentPlayersSql("match_id"),
+                PublicStatsRepository.lastMatchesSql("match_id"),
+                PublicStatsRepository.roleCountsSql("match_id"))) {
+            assertTrue(sql.contains(filter), sql);
+        }
+        assertFalse(ProgressRepository.playedMatchesSql("match_id").contains(filter));
     }
 
     @Test

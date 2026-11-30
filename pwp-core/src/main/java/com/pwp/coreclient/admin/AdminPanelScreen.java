@@ -13,6 +13,7 @@ import com.pwp.coreclient.ui.UIDraw;
 import com.pwp.coreclient.ui.UIIcon;
 import com.pwp.coreclient.ui.UILayer;
 import com.pwp.coreclient.ui.UIModal;
+import com.pwp.coreclient.ui.UITextField;
 import com.pwp.coreclient.ui.UIToast;
 import com.pwp.coreclient.ui.UITooltip;
 import com.pwp.coreclient.ui.UIWidget;
@@ -86,7 +87,8 @@ public class AdminPanelScreen extends Screen implements AdminTab.Host {
         int m = d == Fit.Density.COMPACT ? Spacing.SM : PWPChrome.margin(width);
         int top = PWPChrome.topBarHeight(d);
         int footer = PWPChrome.footerHeight(d);
-        int pw = Math.min(Spacing.SETTINGS_MAX_W, width - 2 * m);
+        AdminTab shown = selected < tabs.size() ? tabs.get(selected) : null;
+        int pw = shown != null && shown.wide() ? width - 2 * m : Math.min(Spacing.SETTINGS_MAX_W, width - 2 * m);
         panel = Rect.of((width - pw) / 2, top + m / 2, pw, height - top - footer - m);
         int headerH = d == Fit.Density.COMPACT ? Spacing.PANEL_HEADER_COMPACT : Spacing.PANEL_HEADER;
         int pad = d == Fit.Density.COMPACT ? Spacing.XS : Spacing.SM;
@@ -136,6 +138,7 @@ public class AdminPanelScreen extends Screen implements AdminTab.Host {
     private void selectTab(int idx) {
         if (idx == selected) return;
         selected = idx;
+        UITextField.clearFocus();
         rebuildWidgets();
         AdminTab t = current();
         if (t != null) t.onShown();
@@ -248,11 +251,31 @@ public class AdminPanelScreen extends Screen implements AdminTab.Host {
 
     @Override
     public void onClose() {
+        UITextField.clearFocus();
         Minecraft.getInstance().setScreen(parent);
     }
 
     @Override
+    public void tick() {
+        UITextField.tickFocused();
+    }
+
+    @Override
+    public boolean charTyped(char c, int modifiers) {
+        if (!layer.hasModal() && UITextField.charTypedFocused(c, modifiers)) return true;
+        return super.charTyped(c, modifiers);
+    }
+
+    @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        // поле ввода: Esc сначала снимает фокус, остальное (в т.ч. клавиша панели) уходит в текст
+        if (!layer.hasModal() && UITextField.hasFocus()) {
+            if (keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) {
+                UITextField.clearFocus();
+                return true;
+            }
+            if (UITextField.keyPressedFocused(keyCode, scanCode, modifiers)) return true;
+        }
         if (layer.keyPressed(keyCode, scanCode, modifiers)) return true;
         if (!layer.hasModal() && AdminPanel.ADMIN_KEY.matches(keyCode, scanCode)) {
             onClose();

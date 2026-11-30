@@ -52,6 +52,12 @@ public class UIScrollList<T> extends UIWidget {
         return selectedIndex >= 0 && selectedIndex < items.size() ? items.get(selectedIndex) : null;
     }
 
+    /** Выбрать строку программно (после обновления данных); вне диапазона — снять выбор. {@code onSelect} не зовётся. */
+    public UIScrollList<T> select(int index) {
+        selectedIndex = index >= 0 && index < items.size() ? index : -1;
+        return this;
+    }
+
     private int contentHeight() {
         return items.size() * rowHeight;
     }

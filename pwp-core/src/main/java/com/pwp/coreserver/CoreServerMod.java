@@ -30,6 +30,8 @@ public class CoreServerMod {
             MinecraftForge.EVENT_BUS.addListener(this::onLogout);
             com.pwp.coreserver.community.ReservedSlots.init();
             new BanEnforcer();
+            // ответы модераторов на обращения — игрокам онлайн
+            MinecraftForge.EVENT_BUS.register(new com.pwp.coreserver.community.TicketInbox());
             log.info("PWP Core Server initialized");
         } else {
             log.info("PWP Core Server loaded on client — skipping server setup");

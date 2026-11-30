@@ -400,22 +400,44 @@ public final class ModerationAction {
                 ServerPlayer t = online(sender, target);
                 if (t == null) return ERR_OFFLINE;
                 if (t == sender) return ERR_SELF;
-                SPECTATE_PREV.put(sender.getUUID(), sender.gameMode.getGameModeForPlayer());
-                SPECTATE_FROM.put(
-                        sender.getUUID(),
-                        new Anchor(
-                                sender.level().dimension(),
-                                sender.getX(),
-                                sender.getY(),
-                                sender.getZ(),
-                                sender.getYRot(),
-                                sender.getXRot()));
-                sender.setGameMode(GameType.SPECTATOR);
+                enter(sender);
                 sender.teleportTo(t.serverLevel(), t.getX(), t.getY(), t.getZ(), t.getYRot(), t.getXRot());
                 sender.setCamera(t);
                 return null;
             });
         }
+    }
+
+    /**
+     * Смотреть камерой игрока без переключателя: войти в наблюдение, если ещё нет, и перейти к нему; пустой ник —
+     * свободная камера. null — успех, иначе ключ причины.
+     */
+    public static String watch(ServerPlayer sender, String target) {
+        ServerPlayer t = target.isEmpty() ? null : online(sender, target);
+        if (!target.isEmpty() && t == null) return ERR_OFFLINE;
+        if (t == sender) return ERR_SELF;
+        if (!SPECTATE_PREV.containsKey(sender.getUUID())) enter(sender);
+        sender.setCamera(sender);
+        if (t != null) {
+            sender.teleportTo(t.serverLevel(), t.getX(), t.getY(), t.getZ(), t.getYRot(), t.getXRot());
+            sender.setCamera(t);
+        }
+        return null;
+    }
+
+    /** Запомнить режим и место и стать наблюдателем. */
+    private static void enter(ServerPlayer sender) {
+        SPECTATE_PREV.put(sender.getUUID(), sender.gameMode.getGameModeForPlayer());
+        SPECTATE_FROM.put(
+                sender.getUUID(),
+                new Anchor(
+                        sender.level().dimension(),
+                        sender.getX(),
+                        sender.getY(),
+                        sender.getZ(),
+                        sender.getYRot(),
+                        sender.getXRot()));
+        sender.setGameMode(GameType.SPECTATOR);
     }
 
     /** Выход модератора в режиме наблюдения: вернуть прежний режим до сохранения игрока. */

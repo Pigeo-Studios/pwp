@@ -69,11 +69,15 @@ def format_text(r, html=False):
     reason = REASONS.get(r.get("reason", ""), r.get("reason", ""))
     details = (r.get("details") or "").strip()
     b = ("<b>", "</b>") if html else ("**", "**")
-    line = f"🚨 Жалоба #{r.get('id')}: {b[0]}{_esc(r.get('target'), html)}{b[1]} — {reason}\n"
-    line += f"от {_esc(r.get('reporter'), html)} · сервер {_esc(r.get('server'), html)}"
+    if r.get("kind") == "help":
+        line = f"🆘 Зовут админа #{r.get('id')}: {b[0]}{_esc(r.get('reporter'), html)}{b[1]}"
+        line += f" · сервер {_esc(r.get('server'), html)}"
+    else:
+        line = f"🚨 Жалоба #{r.get('id')}: {b[0]}{_esc(r.get('target'), html)}{b[1]} — {reason}\n"
+        line += f"от {_esc(r.get('reporter'), html)} · сервер {_esc(r.get('server'), html)}"
     if details:
         line += f"\n«{_esc(details, html)}»"
-    line += "\nРазобрать: в игре F6 → «Жалобы»"
+    line += "\nРазобрать: в игре F6 → «Обращения»"
     return line
 
 
@@ -101,7 +105,12 @@ def format_feedback(r, html=False, limit=None):
         line += f"\nКоординаты: {_esc(r.get('pos'), html)}"
     if r.get("versions"):
         line += f"\nВерсии: {_esc(r.get('versions'), html)}"
-    tail = f"\nЛог клиента: /api/v1/admin/feedback/{r.get('id')}" if r.get("hasLog") else ""
+    contact = _contact(r.get("contact"))
+    if contact:
+        line += f"\nСвязь: {_esc(contact, html)}"
+    tail = "\nОтветить: в игре F6 → «Обращения» или веб-модерация"
+    if r.get("hasLog"):
+        tail += f"\nЛог клиента: /api/v1/admin/feedback/{r.get('id')}"
     text = (r.get("text") or "").strip()
     room = limit - len(line) - len(tail) - 3  # перенос и «»
     body = _esc(text, html)
@@ -113,6 +122,16 @@ def format_feedback(r, html=False, limit=None):
             keep -= 1
         body = _esc(text[:keep], html) + cut
     return line + f"\n«{body}»" + tail
+
+
+def _contact(packed):
+    """«tg:ник» / «ds:ник» → подпись для чата; пусто — связи нет."""
+    kind, _, nick = str(packed or "").partition(":")
+    if not nick:
+        return ""
+    if kind == "tg":
+        return f"Telegram @{nick}"
+    return f"Discord {nick}" if kind == "ds" else ""
 
 
 def _esc(s, html):

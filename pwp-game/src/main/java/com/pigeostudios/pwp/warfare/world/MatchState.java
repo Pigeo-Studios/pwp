@@ -16,6 +16,10 @@ public final class MatchState {
     public Map<String, BlockPos> neutralSpawns = new HashMap<>();
     public int blueTickets = 800;
     public int redTickets = 800;
+    /** Тикеты команд на GO боя (степень победы — доля от них; дивизия может их поменять). 0 — неизвестно. */
+    public int blueStartTickets = 0;
+
+    public int redStartTickets = 0;
     public int respawnTimer = 10;
     public int deathTicketCost = 2;
     public String blueFaction = "none";
@@ -63,6 +67,8 @@ public final class MatchState {
     public void save(CompoundTag tag) {
         tag.putInt("BlueTickets", this.blueTickets);
         tag.putInt("RedTickets", this.redTickets);
+        tag.putInt("BlueStartTickets", this.blueStartTickets);
+        tag.putInt("RedStartTickets", this.redStartTickets);
         tag.putInt("RespawnTimer", this.respawnTimer);
         tag.putInt("DeathTicketCost", this.deathTicketCost);
         tag.putString("BlueFaction", this.blueFaction);
@@ -145,6 +151,8 @@ public final class MatchState {
     public void load(CompoundTag tag) {
         this.blueTickets = tag.getInt("BlueTickets");
         this.redTickets = tag.getInt("RedTickets");
+        this.blueStartTickets = tag.getInt("BlueStartTickets");
+        this.redStartTickets = tag.getInt("RedStartTickets");
         this.respawnTimer = tag.getInt("RespawnTimer");
         this.deathTicketCost = tag.getInt("DeathTicketCost");
         this.blueFaction = tag.getString("BlueFaction");

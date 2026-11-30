@@ -115,7 +115,6 @@ dependencies {
 
     // Прод-жарники чужих модов для компиляции (compileOnly, в jar не кладутся):
     // tacz — GunShootEvent (предохранитель мейн-зоны), SBW/pointblank — миксины на стрельбу,
-    // uncomplicated-fpv — дроны FPV/Mavic (деплой-система)
     def pwpfiles = System.getenv('PWPFILES_DIR') ?: "${rootProject.rootDir}/../Pwpfiles"
     // Имена файлов меняются с версиями модов — берём по маске (ровно один jar на мод, см. проверку ниже)
     def prodJar = { String mask ->
@@ -128,7 +127,8 @@ dependencies {
     // kotlin.jvm.functions.Function2 — переходник API SBW для DragonRise (DamageModifierCompatMixin)
     compileOnly prodJar('kotlinforforge-*-all.jar')
     compileOnly prodJar('pointblank-forge-1.20.1-*.jar')
-    compileOnly prodJar('uncomplicated-fpv-*.jar')
+    // uncomplicated-fpv — форк в репо (модуль pwp-fpv): API DroneLinkPolicy, дроны для деплоя
+    compileOnly project(':pwp-fpv')
 
 
     annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'

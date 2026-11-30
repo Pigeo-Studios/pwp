@@ -147,7 +147,7 @@ public final class AdminPanel {
                 "pwp_core.admin.tab.reports",
                 15,
                 AccessLevel.MODERATOR,
-                c -> c.preview() ? new ReportsTab(ReportsTab.fixture(UiGallery.emptyData())) : new ReportsTab(),
+                AdminPanel::tickets,
                 c -> c.has(AdminInfo.FEATURE_MODERATION));
         registerTab(
                 "server",
@@ -167,6 +167,15 @@ public final class AdminPanel {
                         c.atLeast(AccessLevel.OWNER),
                         c.preview() ? LobbyAdminTab.fixture(UiGallery.emptyData()) : null),
                 c -> c.has(AdminInfo.FEATURE_LOBBY));
+    }
+
+    /** «Обращения»: жалобы и помощь — модераторам, баги и идеи (там связь игроков) — ADMIN+. */
+    private static AdminTab tickets(Context c) {
+        boolean admin = c.atLeast(AccessLevel.ADMIN);
+        if (!c.preview()) return new TicketsTab(new ReportsTab(), admin ? new FeedbackTab() : null);
+        boolean empty = UiGallery.emptyData();
+        return new TicketsTab(
+                new ReportsTab(ReportsTab.fixture(empty)), admin ? new FeedbackTab(FeedbackTab.fixture(empty)) : null);
     }
 
     /** Уровень доступа, сообщённый сервером. */

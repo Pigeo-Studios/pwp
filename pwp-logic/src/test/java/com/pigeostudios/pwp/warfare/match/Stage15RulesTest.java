@@ -51,6 +51,13 @@ class Stage15RulesTest {
     }
 
     @Test
+    void uavFliesAboveObstacles() {
+        assertEquals(102, CommanderRules.uavAltitude(64, 70), "ровное место — обычная высота");
+        assertEquals(160, CommanderRules.uavAltitude(64, 150), "башня на круге — выше неё");
+        assertEquals(256, CommanderRules.uavAltitude(64, 300), "не выше потолка");
+    }
+
+    @Test
     void commanderCallsOnlyFromHabOrMain() {
         assertNull(CommanderRules.callDenyReason(true, Double.POSITIVE_INFINITY), "в мейне — можно");
         assertNull(CommanderRules.callDenyReason(false, 30 * 30), "на границе радиуса ХАБа — можно");

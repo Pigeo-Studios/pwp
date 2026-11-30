@@ -4,7 +4,7 @@
 
 .DESCRIPTION
   1. -Build: моды (gradlew build) + core-service (shadowJar).
-  2. Кладёт 3 jar (pwp-core, pwp-game, sbwchunkload) в лобби, шаблон матча и (если задан -Client) в клиент;
+  2. Кладёт 4 jar (pwp-core, pwp-game, sbwchunkload, uncomplicated-fpv) в лобби, шаблон матча и (если задан -Client) в клиент;
      старые jar PWP переносятся в mods_backup_<дата> (tools\pwp-server.ps1).
   3. MariaDB: запуск, если порт 3306 свободен; БД pwp_core создаётся и наполняется из репо ОДИН раз
      (схема, скины, техника, киты). Ничего не удаляется.

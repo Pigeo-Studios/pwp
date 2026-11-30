@@ -1,5 +1,6 @@
 package com.pigeostudios.pwp.warfare.block;
 
+import com.pigeostudios.pwp.warfare.build.FobDamage;
 import com.pigeostudios.pwp.warfare.client.ClientHooks;
 import com.pigeostudios.pwp.warfare.config.WarfareConfig;
 import com.pigeostudios.pwp.warfare.network.PacketHandler;
@@ -46,6 +47,10 @@ public class HubBlockEntity extends BlockEntity {
     private int dismantleProgress = 0;
     private float dismantleMultiplier = 1.0F;
     private Object clientSoundRef = null;
+    /** Полученный урон от взрывов и пуль (NBT «Damage»), чинится лопатой. */
+    private float damageTaken = 0F;
+    /** Остаток прочности в процентах — клиенту (конфиг прочности у него может отличаться). */
+    private int healthPercent = 100;
 
     public HubBlockEntity(BlockPos pos, BlockState state) {
         super((BlockEntityType) ModBlocks.HUB_BE.get(), pos, state);
@@ -66,15 +71,51 @@ public class HubBlockEntity extends BlockEntity {
         }
     }
 
-    /** Досыпать обратно: прогресс разбора уменьшается; true — было что досыпать. */
+    /** Досыпать обратно: сначала разбор, потом урон от огня; true — было что чинить. */
     public boolean undoDismantle(int amount) {
-        if (this.dismantleProgress <= 0) return false;
-        this.dismantleProgress = Math.max(0, this.dismantleProgress - amount);
+        boolean sync = true;
+        if (this.dismantleProgress > 0) {
+            this.dismantleProgress = Math.max(0, this.dismantleProgress - amount);
+        } else if (this.damageTaken > 0) {
+            int max = WarfareConfig.FOB_HEALTH.get();
+            float before = this.damageTaken;
+            this.damageTaken = FobDamage.repair(before, amount, max);
+            this.healthPercent = FobDamage.percent(this.damageTaken, max);
+            sync = FobDamage.needsSync(before, this.damageTaken, max);
+        } else {
+            return false;
+        }
         this.setChanged();
-        if (this.level != null)
+        if (sync && this.level != null)
             this.level.sendBlockUpdated(this.worldPosition, this.getBlockState(), this.getBlockState(), 3);
 
         return true;
+    }
+
+    /** Урон от взрыва или пули; на нуле радио уничтожено (штраф и сообщение — {@code HubBlock.onRemove}). */
+    public void takeDamage(ServerLevel level, float amount) {
+        if (amount <= 0 || this.isRemoved()) return;
+        int max = WarfareConfig.FOB_HEALTH.get();
+        float before = this.damageTaken;
+        this.damageTaken = before + amount;
+        this.healthPercent = FobDamage.percent(this.damageTaken, max);
+        this.setChanged();
+        if (this.damageTaken >= max) {
+            level.destroyBlock(this.worldPosition, false);
+            return;
+        }
+        if (FobDamage.needsSync(before, this.damageTaken, max)) {
+            level.sendBlockUpdated(this.worldPosition, this.getBlockState(), this.getBlockState(), 3);
+        }
+        this.alertUnderFire(level);
+    }
+
+    public int getHealthPercent() {
+        return this.healthPercent;
+    }
+
+    public boolean isDamaged() {
+        return this.healthPercent < 100;
     }
 
     public void addDismantleProgress(boolean isEnemy) {
@@ -335,10 +376,30 @@ public class HubBlockEntity extends BlockEntity {
         long now = GameClock.serverTicks(level.getServer());
         if (now - this.lastDigAlert < DIG_ALERT_TICKS) return;
         this.lastDigAlert = now;
-        String team = this.getTeam();
         int percent = Math.min(100, this.dismantleProgress * 100 / 2400);
-        Component msg = Component.translatable("pwpwarfare.msg.fob.under_attack", pos.getX(), pos.getZ(), percent)
-                .withStyle(ChatFormatting.RED);
+        this.alertTeam(
+                level, Component.translatable("pwpwarfare.msg.fob.under_attack", pos.getX(), pos.getZ(), percent));
+    }
+
+    /** Последняя тревога «ФОБ под огнём» (серверные тики, в памяти). */
+    private long lastFireAlert = Long.MIN_VALUE;
+
+    private void alertUnderFire(ServerLevel level) {
+        long now = GameClock.serverTicks(level.getServer());
+        if (this.lastFireAlert != Long.MIN_VALUE && now - this.lastFireAlert < DIG_ALERT_TICKS) return;
+        this.lastFireAlert = now;
+        this.alertTeam(
+                level,
+                Component.translatable(
+                        "pwpwarfare.msg.fob.under_fire",
+                        this.worldPosition.getX(),
+                        this.worldPosition.getZ(),
+                        this.healthPercent));
+    }
+
+    private void alertTeam(ServerLevel level, net.minecraft.network.chat.MutableComponent text) {
+        String team = this.getTeam();
+        Component msg = text.withStyle(ChatFormatting.RED);
         for (net.minecraft.server.level.ServerPlayer p :
                 level.getServer().getPlayerList().getPlayers()) {
             if (p.getTeam() != null && p.getTeam().getName().equalsIgnoreCase(team)) {
@@ -366,14 +427,16 @@ public class HubBlockEntity extends BlockEntity {
                     int penalty = 10;
                     if (hubTeam.equalsIgnoreCase("BLUE")) {
                         data.match.blueTickets = Math.max(0, data.match.blueTickets - penalty);
-                        broadcastMessage(
+                        tellTeam(
                                 serverLevel,
+                                "BLUE",
                                 Component.translatable("pwpwarfare.msg.fob.dismantled.blue", penalty),
                                 ChatFormatting.BLUE);
                     } else if (hubTeam.equalsIgnoreCase("RED")) {
                         data.match.redTickets = Math.max(0, data.match.redTickets - penalty);
-                        broadcastMessage(
+                        tellTeam(
                                 serverLevel,
+                                "RED",
                                 Component.translatable("pwpwarfare.msg.fob.dismantled.red", penalty),
                                 ChatFormatting.RED);
                     }
@@ -386,8 +449,9 @@ public class HubBlockEntity extends BlockEntity {
         level.destroyBlock(pos, false);
     }
 
-    private static void broadcastMessage(ServerLevel level, Component text, ChatFormatting color) {
-        level.getServer().getPlayerList().broadcastSystemMessage(text.copy().withStyle(color), false);
+    // Потери (ФОБ, ралли, тикеты) — только своей команде и наблюдателям: враг о них не узнаёт
+    private static void tellTeam(ServerLevel level, String team, Component text, ChatFormatting color) {
+        PacketHandler.tellTeam(level.getServer(), team, text.copy().withStyle(color));
     }
 
     public void setRemoved() {
@@ -426,6 +490,8 @@ public class HubBlockEntity extends BlockEntity {
         tag.putInt("CooldownMortar", this.cooldownMortar);
         tag.putInt("CooldownTOW", this.cooldownTOW);
         tag.putInt("DismantleProgress", this.dismantleProgress);
+        tag.putFloat("Damage", this.damageTaken);
+        tag.putInt("HealthPercent", this.healthPercent);
     }
 
     public void load(CompoundTag tag) {
@@ -460,6 +526,11 @@ public class HubBlockEntity extends BlockEntity {
 
         if (tag.contains("DismantleProgress")) {
             this.dismantleProgress = tag.getInt("DismantleProgress");
+        }
+
+        if (tag.contains("HealthPercent")) {
+            this.damageTaken = tag.getFloat("Damage");
+            this.healthPercent = tag.getInt("HealthPercent");
         }
     }
 

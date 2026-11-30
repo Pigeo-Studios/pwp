@@ -28,6 +28,11 @@ public class ModSounds {
     public static final RegistryObject<SoundEvent> M2_SHOOT = registerSoundEvent("m2_shoot");
     public static final RegistryObject<SoundEvent> SHOVEL_DIG = registerSoundEvent("shovel_dig");
     public static final RegistryObject<SoundEvent> STATION_IDLE = registerSoundEvent("station_idle");
+    /** Заставка старта боя и экран итогов (свой синтез — tools/generate_match_sounds.py). */
+    public static final RegistryObject<SoundEvent> MATCH_START = registerSoundEvent("match_start");
+
+    public static final RegistryObject<SoundEvent> MATCH_VICTORY = registerSoundEvent("match_victory");
+    public static final RegistryObject<SoundEvent> MATCH_DEFEAT = registerSoundEvent("match_defeat");
     public static final Map<String, List<RegistryObject<SoundEvent>>> FACTION_SCREAMS = new HashMap<>();
 
     private static RegistryObject<SoundEvent> registerSoundEvent(String name) {

@@ -82,10 +82,13 @@ public class WarfareMod {
     private void commonSetup(FMLCommonSetupEvent event) {
         event.enqueueWork(() -> {
             PacketHandler.register();
+            // Правила связи дронов uncomplicated-fpv (деплой, мейн-зона) — через API мода, без миксина
+            com.pigeostudios.pwp.warfare.server.DroneLinkRules.install();
             // Типы запросов данных warfare — в единой системе core-client
             com.pigeostudios.pwp.warfare.network.WarfareDataRequests.register();
             // админ-панель: тип adminMatch + разделы match/map
             com.pigeostudios.pwp.warfare.admin.MatchAdminPackets.registerData();
+            com.pigeostudios.pwp.warfare.bots.BotPackets.registerData();
             com.pigeostudios.pwp.warfare.admin.DivisionAdmin.registerData();
             com.pigeostudios.pwp.warfare.stats.ScoreboardData.register();
             com.pigeostudios.pwp.warfare.server.VehicleActionService.register();
@@ -117,6 +120,7 @@ public class WarfareMod {
     @SubscribeEvent
     public void onRegisterCommands(RegisterCommandsEvent event) {
         ModCommands.register(event.getDispatcher());
+        com.pigeostudios.pwp.warfare.command.BotCommands.register(event.getDispatcher());
     }
 
     /** map_config матча: {@code <level-name>/map_config.json} → {@code world/} → корень; null — нет. */

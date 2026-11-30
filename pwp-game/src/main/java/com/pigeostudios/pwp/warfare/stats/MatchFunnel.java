@@ -27,7 +27,7 @@ final class MatchFunnel {
         WarfareWorldData data = WarfareWorldData.get(server.overworld());
         boolean started = data.match.isGameStarted;
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
-            if (p.isSpectator() || p.getTeam() == null) continue;
+            if (p.isSpectator() || p.getTeam() == null || com.pwp.api.bot.Bots.isBot(p)) continue;
             String team = p.getTeam().getName().toUpperCase(Locale.ROOT);
             if (!team.equals("BLUE") && !team.equals("RED")) continue;
             FunnelEvents.record(p.getUUID(), Funnel.Step.TEAM);

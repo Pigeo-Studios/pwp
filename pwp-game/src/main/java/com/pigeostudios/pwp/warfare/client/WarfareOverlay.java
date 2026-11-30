@@ -416,7 +416,7 @@ public class WarfareOverlay {
         int tickets = team.equals("BLUE") ? ClientData.BLUE_TICKETS : (team.equals("RED") ? ClientData.RED_TICKETS : 0);
         String faction =
                 team.equals("BLUE") ? ClientData.BLUE_FACTION : (team.equals("RED") ? ClientData.RED_FACTION : "none");
-        String tText = String.valueOf(tickets);
+        String tText = com.pigeostudios.pwp.warfare.match.TeamVisibility.ticketsText(tickets);
         int flagW = 22;
         int flagH = 13;
         int iconSize = 12;

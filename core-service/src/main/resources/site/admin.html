@@ -43,6 +43,8 @@ th{color:var(--muted);background:var(--panel2);font-weight:600}
 .ok{color:var(--ok)}.err{color:var(--bad)}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin-bottom:10px}
 section{display:none}section.on{display:block}
+.bubble{margin:4px 0;padding:6px 10px;border-radius:8px;max-width:80%;width:fit-content;background:var(--panel2);white-space:pre-wrap;overflow-wrap:anywhere}
+.bubble.staff{margin-left:auto;background:#24342a}
 </style>
 </head>
 <body>
@@ -64,8 +66,9 @@ section{display:none}section.on{display:block}
   <div class="msg" id="msg"></div>
 
   <section id="reports" class="on">
-    <div class="row"><select id="rStatus"><option value="open">Открытые</option><option value="closed">Закрытые</option><option value="all">Все</option></select><button id="rLoad">Обновить</button></div>
-    <div class="tbl" style="margin-top:10px"><table><thead><tr><th>#</th><th>Когда</th><th>Сервер</th><th>На кого</th><th>Причина</th><th>От кого</th><th>Подробности</th><th></th></tr></thead><tbody id="rBody"></tbody></table></div>
+    <div class="row"><select id="rStatus"><option value="open">Открытые</option><option value="closed">Закрытые</option><option value="all">Все</option></select><button id="rLoad">Обновить</button>
+      <span class="muted">Жалобы на одного игрока склеены в одно дело. Ответ получат все его авторы.</span></div>
+    <div id="rList" style="margin-top:10px"></div>
   </section>
 
   <section id="bans">
@@ -101,9 +104,11 @@ section{display:none}section.on{display:block}
   </section>
 
   <section id="feedback">
-    <div class="row"><select id="fStatus"><option value="open">Открытые</option><option value="closed">Закрытые</option><option value="all">Все</option></select><button id="fLoad">Обновить</button></div>
-    <div class="tbl" style="margin-top:10px"><table><thead><tr><th>#</th><th>Когда</th><th>Вид</th><th>От кого</th><th>Сервер · карта · режим</th><th>Координаты</th><th>Текст</th><th></th></tr></thead><tbody id="fBody"></tbody></table></div>
-    <div class="card" id="fLogBox" style="display:none;margin-top:10px"><div class="muted" id="fLogHead"></div><pre id="fLog" style="white-space:pre-wrap;max-height:420px;overflow:auto"></pre></div>
+    <div class="row"><select id="fStatus"><option value="open">Открытые</option><option value="closed">Закрытые</option><option value="all">Все</option></select>
+      <select id="fKind"><option value="">Баги и идеи</option><option value="bug">Только баги</option><option value="idea">Только идеи</option></select>
+      <button id="fLoad">Обновить</button>
+      <span class="muted">Статус и ответ игрок получит уведомлением и увидит в игре: «Баг или идея» → «Мои сообщения».</span></div>
+    <div id="fList" style="margin-top:10px"></div>
   </section>
 
   <section id="metrics">
@@ -148,24 +153,84 @@ document.querySelector('.tabs').onclick = e => {
 };
 $('go').onclick = () => { token = $('tok').value.trim(); try { sessionStorage.setItem('pwpTok', token); } catch (e) {} say('', true); loadReports(); };
 
-async function loadReports() {
-  const d = await call('GET', '/api/v1/admin/reports?status=' + $('rStatus').value + '&limit=200');
-  const body = $('rBody'); body.replaceChildren();
-  if (!d) return;
-  if (!d.length) { const tr = el('tr'); const td = el('td', 'Жалоб нет', 'muted'); td.colSpan = 8; tr.append(td); body.append(tr); return; }
-  for (const r of d) {
-    const tr = el('tr');
-    const act = el('td');
-    if (r.status === 'open') {
-      const close = el('button', 'Закрыть'); close.onclick = async () => { if (await call('POST', '/api/v1/admin/reports/' + r.id + '/close', { by: 'web' })) { say('Жалоба #' + r.id + ' закрыта', true); loadReports(); } };
-      act.append(close);
-    } else act.append(el('span', 'закрыта' + (r.handledBy ? ' (' + r.handledBy + ')' : ''), 'muted'));
-    const ban = el('button', 'Бан', 'bad'); ban.style.marginLeft = '6px';
-    ban.onclick = () => { $('bUuid').value = r.targetUuid || ''; $('bReason').value = (REASONS[r.reason] || r.reason) + ' (жалоба #' + r.id + ')'; document.querySelector('.tabs [data-t=bans]').click(); };
-    act.append(ban);
-    tr.append(el('td', r.id), el('td', when(r.createdAt)), el('td', r.server), el('td', r.target), el('td', REASONS[r.reason] || r.reason), el('td', r.reporter), el('td', r.details || '—'), act);
-    body.append(tr);
+const VERDICTS = {action: 'Меры приняты', clean: 'Нет нарушения', unclear: 'Мало данных', answered: 'Помогли', rejected: 'Отклонено'};
+// общее для жалоб и багов: реплика переписки (игрок слева, админ справа) и черновики ответов, переживающие обновление
+function said(author, at, text, staff) {
+  const line = el('div', author + (at ? ' · ' + when(at) : '') + ': ' + text, 'bubble' + (staff ? ' staff' : ''));
+  return line;
+}
+const drafts = new Map();
+function replyBox(key, hint) {
+  const input = el('textarea'); input.rows = 2; input.maxLength = 200; input.placeholder = hint;
+  input.style.cssText = 'width:100%;margin:8px 0';
+  input.value = drafts.get(key) || '';
+  input.oninput = () => drafts.set(key, input.value);
+  return input;
+}
+function reportCard(group) {
+  const first = group[0];
+  const help = first.kind === 'help';
+  const ids = group.map(r => r.id);
+  const open = first.status === 'open';
+  const card = el('div', null, 'card');
+  const head = el('div', null, 'row');
+  head.append(el('b', help ? 'Помощь #' + first.id + ': ' + first.reporter : 'Жалоба на ' + first.target + (group.length > 1 ? ' ×' + group.length : '')),
+    el('span', open ? 'открыта' : 'закрыта' + (VERDICTS[first.verdict] ? ': ' + VERDICTS[first.verdict] : ''), open ? 'err' : 'ok'),
+    el('span', first.server + ' · ' + when(first.createdAt), 'muted'));
+  card.append(head);
+  const talk = [];
+  for (const r of group) {
+    const reason = help ? '' : (REASONS[r.reason] || r.reason);
+    const text = [reason, r.details].filter(Boolean).join(': ') + (r.hits > 1 ? ' (повторов: ' + r.hits + ')' : '');
+    talk.push({author: r.reporter, at: r.createdAt, text: text || '—', staff: false});
+    for (const m of r.messages || []) talk.push({author: m.author, at: m.at, text: m.text, staff: m.staff});
   }
+  // ответ на дело уходит в каждую жалобу — показываем один раз
+  const seen = new Set();
+  for (const m of talk.sort((a, b) => a.at - b.at)) {
+    const k = m.staff ? m.author + '|' + m.text + '|' + m.at : null;
+    if (k && seen.has(k)) continue;
+    if (k) seen.add(k);
+    card.append(said(m.author, m.at, m.text, m.staff));
+  }
+  const act = el('div', null, 'row');
+  if (open) {
+    const key = 'r' + first.id;
+    const input = replyBox(key, 'Ответ игроку (уйдёт по кнопке «Ответить» или вместе с решением)');
+    card.append(input);
+    const done = async (path, payload, text) => { if (await call('POST', path, payload)) { drafts.delete(key); say(text, true); loadReports(); } };
+    const rep = el('button', 'Ответить', 'acc');
+    rep.onclick = () => {
+      const text = input.value.trim();
+      if (!text) { say('Напишите ответ', false); input.focus(); return; }
+      done('/api/v1/admin/reports/reply', {ids, by: 'web', text}, 'Ответ отправлен');
+    };
+    act.append(rep);
+    for (const v of help ? ['answered', 'rejected'] : ['action', 'clean', 'unclear']) {
+      const b = el('button', VERDICTS[v]);
+      b.onclick = () => done('/api/v1/admin/reports/resolve', {ids, by: 'web', verdict: v, reply: input.value.trim()}, 'Закрыто: ' + ids.length);
+      act.append(b);
+    }
+  } else if (first.handledBy) act.append(el('span', 'закрыл ' + first.handledBy, 'muted'));
+  if (!help) {
+    const ban = el('button', 'Бан', 'bad');
+    ban.onclick = () => { $('bUuid').value = first.targetUuid || ''; $('bReason').value = (REASONS[first.reason] || first.reason) + ' (жалоба #' + first.id + ')'; document.querySelector('.tabs [data-t=bans]').click(); };
+    act.append(ban);
+  }
+  card.append(act);
+  return card;
+}
+async function loadReports() {
+  const d = await call('GET', '/api/v1/admin/reports?messages=1&limit=200&status=' + $('rStatus').value);
+  const box = $('rList'); box.replaceChildren();
+  if (!d) return;
+  if (!d.length) { box.append(el('div', 'Жалоб нет', 'muted')); return; }
+  // жалобы на одного игрока — одно дело; просьбы о помощи — сверху
+  const key = r => r.kind === 'help' ? 'help:' + r.id : (r.targetUuid || r.target) + ':' + r.status;
+  const groups = new Map();
+  for (const r of d) { const k = key(r); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(r); }
+  const list = [...groups.values()].sort((a, b) => (b[0].kind === 'help') - (a[0].kind === 'help') || b.length - a.length);
+  for (const group of list) box.append(reportCard(group));
 }
 $('rLoad').onclick = loadReports;
 $('rStatus').onchange = loadReports;
@@ -243,37 +308,76 @@ $('nSave').onclick = async () => {
 
 // ===== «Баг или идея» из игры (этап 7 беты): вывод только textContent =====
 const KINDS = {bug: 'Баг', idea: 'Идея'};
-async function loadFeedback() {
-  const d = await call('GET', '/api/v1/admin/feedback?status=' + $('fStatus').value + '&limit=200');
-  const body = $('fBody'); body.replaceChildren();
-  if (!d) return;
-  if (!d.length) { const tr = el('tr'); const td = el('td', 'Сообщений нет', 'muted'); td.colSpan = 8; tr.append(td); body.append(tr); return; }
-  for (const f of d.slice().reverse()) {
-    const tr = el('tr');
-    const act = el('td');
-    if (f.hasLog) {
-      const log = el('button', 'Лог'); log.onclick = () => showFeedbackLog(f.id);
-      act.append(log);
-    }
-    if (f.status === 'open') {
-      const close = el('button', 'Закрыть'); close.style.marginLeft = '6px';
-      close.onclick = async () => { if (await call('POST', '/api/v1/admin/feedback/' + f.id + '/close')) { say('Сообщение #' + f.id + ' закрыто', true); loadFeedback(); } };
-      act.append(close);
-    } else act.append(el('span', ' закрыто', 'muted'));
-    const where = [f.server, f.map, f.mode].filter(Boolean).join(' · ');
-    tr.append(el('td', f.id), el('td', when(f.createdAt)), el('td', KINDS[f.kind] || f.kind), el('td', f.name), el('td', where || '—'), el('td', f.pos || '—'), el('td', f.text), act);
-    body.append(tr);
-  }
+const FSTATUS = {open: 'новое', work: 'в работе', planned: 'в планах', done: 'сделано', declined: 'не будем', closed: 'закрыто'};
+const FSET = {work: 'В работу', planned: 'В планы', done: 'Сделано', declined: 'Не будем'};
+function contactNode(packed) {
+  const m = /^(tg|ds):(.+)$/.exec(packed || '');
+  if (!m) return null;
+  const box = el('div'); box.append(el('span', (m[1] === 'tg' ? 'Telegram: ' : 'Discord: '), 'muted'));
+  if (m[1] === 'tg' && /^[A-Za-z0-9_]+$/.test(m[2])) {
+    const a = el('a', '@' + m[2]); a.href = 'https://t.me/' + m[2]; a.target = '_blank'; a.rel = 'noopener'; a.style.color = 'var(--acc)'; box.append(a);
+  } else box.append(el('b', m[2]));
+  const copy = el('button', 'Копировать'); copy.style.marginLeft = '8px';
+  copy.onclick = () => navigator.clipboard.writeText(m[2]).then(() => say('Скопировано: ' + m[2], true), () => say('Не удалось скопировать', false));
+  box.append(copy);
+  return box;
 }
-async function showFeedbackLog(id) {
-  const f = await call('GET', '/api/v1/admin/feedback/' + id);
-  if (!f) return;
-  $('fLogBox').style.display = '';
-  $('fLogHead').textContent = '#' + f.id + ' · ' + (f.name || '') + ' · ' + (f.versions || '');
-  $('fLog').textContent = f.log || '(лог пуст)';
+function feedbackCard(f) {
+  const card = el('div', null, 'card');
+  const head = el('div', null, 'row');
+  head.append(el('b', (KINDS[f.kind] || f.kind) + ' #' + f.id), el('span', FSTATUS[f.status] || f.status, f.status === 'open' ? 'err' : 'ok'),
+    el('span', f.name + ' · ' + when(f.createdAt), 'muted'));
+  card.append(head);
+  card.append(said(f.name, f.createdAt, f.text, false));
+  const contact = contactNode(f.contact); if (contact) card.append(contact);
+  const where = [f.server, f.map, f.mode, f.pos].filter(Boolean).join(' · ');
+  if (where) card.append(el('div', where, 'muted'));
+  for (const m of f.messages || []) {
+    const text = [m.status ? 'статус: ' + (FSTATUS[m.status] || m.status) : '', m.text].filter(Boolean).join(' — ');
+    card.append(said(m.author, m.at, text, m.staff));
+  }
+  const input = replyBox('f' + f.id, 'Ответ игроку (уйдёт по кнопке «Ответить» или вместе со статусом)');
+  card.append(input);
+  const act = el('div', null, 'row');
+  const send = async status => {
+    const reply = input.value.trim();
+    if (!status && !reply) { say('Напишите ответ', false); input.focus(); return; }
+    if (await call('POST', '/api/v1/admin/feedback/' + f.id + '/update', { by: 'web', status, reply })) {
+      drafts.delete('f' + f.id); say('#' + f.id + ': отправлено игроку', true); loadFeedback();
+    }
+  };
+  const reply = el('button', 'Ответить', 'acc'); reply.onclick = () => send('');
+  act.append(reply);
+  for (const [code, label] of Object.entries(FSET)) {
+    if (code === f.status) continue;
+    const b = el('button', label); b.onclick = () => send(code); act.append(b);
+  }
+  if (f.hasLog) {
+    const log = el('button', 'Лог');
+    const pre = el('pre'); pre.style.cssText = 'white-space:pre-wrap;max-height:420px;overflow:auto;display:none';
+    log.onclick = async () => {
+      if (pre.style.display !== 'none') { pre.style.display = 'none'; return; }
+      const full = await call('GET', '/api/v1/admin/feedback/' + f.id);
+      if (!full) return;
+      pre.textContent = (full.versions || '') + '\n' + (full.log || '(лог пуст)');
+      pre.style.display = '';
+    };
+    act.append(log); card.append(act, pre);
+  } else card.append(act);
+  return card;
+}
+async function loadFeedback() {
+  const d = await call('GET', '/api/v1/admin/feedback?newest=1&limit=200&status=' + $('fStatus').value);
+  const box = $('fList'); box.replaceChildren();
+  if (!d) return;
+  const kind = $('fKind').value;
+  const items = d.filter(f => !kind || f.kind === kind);
+  if (!items.length) { box.append(el('div', 'Сообщений нет', 'muted')); return; }
+  for (const f of items) box.append(feedbackCard(f));
 }
 $('fLoad').onclick = loadFeedback;
 $('fStatus').onchange = loadFeedback;
+$('fKind').onchange = loadFeedback;
 
 // ===== Метрики беты: воронка и D1/D7 =====
 const STEPS = {lobby: 'Вход в лобби', vote: 'Голосование', team: 'Выбрал команду', squad: 'Вступил в отряд', kit: 'Взял кит', deploy: 'Вышел в бой'};

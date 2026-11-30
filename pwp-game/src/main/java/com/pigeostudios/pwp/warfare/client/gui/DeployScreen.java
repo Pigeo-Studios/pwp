@@ -861,7 +861,7 @@ public class DeployScreen extends Screen {
                 ? com.pwp.coreclient.gui.screens.tabs.LobbyText.faction(faction).getString()
                 : (isBlue ? ClientData.customBlueName : ClientData.customRedName);
         int tickets = isBlue ? ClientData.BLUE_TICKETS : ClientData.RED_TICKETS;
-        Component tk = Component.literal(String.valueOf(tickets));
+        Component tk = Component.literal(com.pigeostudios.pwp.warfare.match.TeamVisibility.ticketsText(tickets));
         int tkW = WTheme.ICON_ROW + Spacing.XXS + font.width(tk);
         int x = right.right() - tkW;
         if (right.w() >= tkW) {
@@ -935,6 +935,7 @@ public class DeployScreen extends Screen {
             g.enableScissor(list.x(), list.y(), list.right(), list.bottom());
             SquadList.render(g, list, squadInset(l, applyVisible), mx, my, expandedSquads);
             g.disableScissor();
+            SquadList.renderTooltip(g, mx, my);
         }
         if (applyVisible) {
             applyCmdBtn.setBounds(l.applyCmd());

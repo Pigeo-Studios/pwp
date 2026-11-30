@@ -4,7 +4,10 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.pwp.api.feedback.FeedbackContact;
 import com.pwp.api.feedback.FeedbackLimits;
+import com.pwp.api.feedback.FeedbackStatus;
+import com.pwp.api.moderation.TicketRules;
 import com.pwp.api.progress.Funnel;
 import com.pwp.api.progress.Retention;
 import com.pwp.api.progress.WeeklyQuests;
@@ -37,9 +40,15 @@ import java.util.regex.Pattern;
  *
  * <ul>
  *   <li>{@code GET  /api/v1/quests/{uuid}} — задания недели, уровень, «Основатель» (сессия — только свой uuid)
- *   <li>{@code POST /api/v1/feedback} (только сервер) {kind, uuid, name, server, map, mode, pos, versions, text, log};
+ *   <li>{@code POST /api/v1/feedback} (только сервер) {kind, uuid, name, server, map, mode, pos, versions, text, log,
+ *       contact?};
  *       лимит частоты {@link FeedbackLimits} — отказ {@code {success:false, error:"rate_limited", data:{seconds, daily}}}
- *   <li>{@code GET  /api/v1/admin/feedback?status=open|closed|all&after=&limit=} — без лога ({@code hasLog})
+ *   <li>{@code GET  /api/v1/admin/feedback?status=open|closed|all&after=&limit=&newest=1} — без лога
+ *       ({@code hasLog}); {@code open} — незаконченные (новые, в работе, в планах)
+ *   <li>{@code GET  /api/v1/admin/feedback/by-player/{uuid}} — свои сообщения игрока (спрашивает игровой сервер)
+ *   <li>{@code POST /api/v1/admin/feedback/{id}/update} {by, status?, reply?} — статус и/или ответ, игроку уведомление
+ *   <li>{@code POST /api/v1/feedback/{id}/message} (только сервер) {uuid, name, text} — игрок дописывает; все списки
+ *       отдают переписку в {@code messages}
  *   <li>{@code GET  /api/v1/admin/feedback/{id}} — с хвостом лога; {@code POST /api/v1/admin/feedback/{id}/close}
  *   <li>{@code POST /api/v1/metrics/events} (только сервер) {server, events: [{uuid, step, at}]}
  *   <li>{@code GET  /api/v1/admin/metrics/funnel?days=7} — уникальные игроки по шагам за период
@@ -56,6 +65,7 @@ public class ProgressController {
     static final String FEEDBACK_RATE_LIMITED = "rate_limited";
     private static final Object FEEDBACK_LOCK = new Object();
     static final int MAX_EVENTS = 500;
+    private static final int MY_LIMIT = 15;
     static final long DAY_MS = 86_400_000L;
     private static final DateTimeFormatter ENDED_AT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
@@ -83,20 +93,42 @@ public class ProgressController {
             ctx.json(ApiResponse.ok(Map.of("id", f.id)));
         });
 
+        app.post("/api/v1/feedback/{id}/message", ctx -> {
+            long id = parseLong(ctx.pathParam("id"), -1);
+            if (id <= 0) throw new BadRequestResponse("bad id");
+            JsonObject o = body(ctx.body(), MAX_FEEDBACK_BODY);
+            String text = TicketRules.clean(str(o, "text"), TicketRules.TEXT_MAX);
+            if (text.isEmpty()) throw new BadRequestResponse("empty text");
+            switch (ProgressRepository.playerMessage(
+                    id, uuid(str(o, "uuid")), name(str(o, "name")), text, System.currentTimeMillis())) {
+                case OK -> ctx.json(ApiResponse.ok("added"));
+                case LIMIT -> ctx.json(ApiResponse.error(TicketRules.Decision.LIMIT_MESSAGES.code()));
+                default -> ctx.json(ApiResponse.error("closed"));
+            }
+        });
+
         app.get("/api/v1/admin/feedback", ctx -> {
             String st = ctx.queryParam("status");
             String status = st == null || st.isBlank() ? "open" : st.toLowerCase(Locale.ROOT);
             if (!Set.of("open", "closed", "all").contains(status)) throw new BadRequestResponse("bad status");
             long after = parseLong(ctx.queryParam("after"), 0);
             int limit = (int) Math.max(1, Math.min(200, parseLong(ctx.queryParam("limit"), 50)));
-            List<Map<String, Object>> out = new ArrayList<>();
-            for (ProgressRepository.Feedback f :
-                    ProgressRepository.feedback("all".equals(status) ? null : status, after, limit)) {
-                Map<String, Object> m = view(f);
-                m.put("hasLog", f.log == null);
-                out.add(m);
+            ctx.json(ApiResponse.ok(list(ProgressRepository.feedback(
+                    "all".equals(status) ? null : status, after, limit, "1".equals(ctx.queryParam("newest"))))));
+        });
+
+        app.get("/api/v1/admin/feedback/by-player/{uuid}", ctx ->
+                ctx.json(ApiResponse.ok(list(ProgressRepository.feedbackBy(uuid(ctx.pathParam("uuid")), MY_LIMIT)))));
+
+        app.post("/api/v1/admin/feedback/{id}/update", ctx -> {
+            long id = parseLong(ctx.pathParam("id"), -1);
+            if (id <= 0) throw new BadRequestResponse("bad id");
+            Answer a = parseAnswer(body(ctx.body(), MAX_FEEDBACK_BODY));
+            switch (ProgressRepository.updateFeedback(id, a.by(), a.status(), a.reply(), System.currentTimeMillis())) {
+                case OK -> ctx.json(ApiResponse.ok("updated"));
+                case NOT_FOUND -> ctx.json(ApiResponse.error("not found"));
+                default -> ctx.json(ApiResponse.error("nothing to change"));
             }
-            ctx.json(ApiResponse.ok(out));
         });
 
         app.get("/api/v1/admin/feedback/{id}", ctx -> {
@@ -109,6 +141,7 @@ public class ProgressController {
             }
             Map<String, Object> m = view(f);
             m.put("log", f.log);
+            m.put("messages", messages(ProgressRepository.feedbackMessages(List.of(f.id)).get(f.id)));
             ctx.json(ApiResponse.ok(m));
         });
 
@@ -185,7 +218,51 @@ public class ProgressController {
         if (f.text.length() < 3) throw new BadRequestResponse("text too short");
         String log = str(o, "log");
         f.log = log.length() > MAX_LOG ? log.substring(log.length() - MAX_LOG) : log;
+        // обязательность связи для бага проверяет сервер мода; здесь — только формат (старый сервер шлёт без неё)
+        String contact = str(o, "contact");
+        if (!contact.isEmpty() && !FeedbackContact.valid(contact)) throw new BadRequestResponse("bad contact");
+        f.contact = contact;
         return f;
+    }
+
+    private static List<Map<String, Object>> list(List<ProgressRepository.Feedback> rows)
+            throws java.sql.SQLException {
+        Map<Long, List<ProgressRepository.Message>> talk =
+                ProgressRepository.feedbackMessages(rows.stream().map(f -> f.id).toList());
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (ProgressRepository.Feedback f : rows) {
+            Map<String, Object> m = view(f);
+            m.put("hasLog", f.log == null);
+            m.put("messages", messages(talk.get(f.id)));
+            out.add(m);
+        }
+        return out;
+    }
+
+    private static List<Map<String, Object>> messages(List<ProgressRepository.Message> talk) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        if (talk == null) return out;
+        for (ProgressRepository.Message m : talk) {
+            out.add(Map.of("author", m.author(), "staff", m.staff(), "text", m.text(), "status", m.status(),
+                    "at", m.at()));
+        }
+        return out;
+    }
+
+    /** Действие админа: кто, новый статус (null — не менять) и ответ игроку ("" — без ответа). */
+    record Answer(String by, FeedbackStatus status, String reply) {}
+
+    static Answer parseAnswer(JsonObject o) {
+        String code = str(o, "status");
+        FeedbackStatus status = null;
+        if (!code.isEmpty()) {
+            status = FeedbackStatus.parse(code);
+            if (status == null || !status.settable()) throw new BadRequestResponse("bad status");
+        }
+        String reply = TicketRules.clean(str(o, "reply"), TicketRules.TEXT_MAX);
+        if (status == null && reply.isEmpty()) throw new BadRequestResponse("nothing to change");
+        String by = clip(str(o, "by"), 32);
+        return new Answer(by.isEmpty() ? "admin" : by, status, reply);
     }
 
     static List<ProgressRepository.FunnelEvent> parseEvents(JsonObject o, long now) {
@@ -286,6 +363,8 @@ public class ProgressController {
         m.put("status", f.status);
         m.put("createdAt", f.createdAt);
         m.put("closedAt", f.closedAt);
+        m.put("contact", f.contact);
+        m.put("updatedAt", f.updatedAt);
         return m;
     }
 

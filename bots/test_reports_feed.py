@@ -19,6 +19,12 @@ class FormatFeedbackTest(unittest.TestCase):
         self.assertIn("«Добавить ночной режим карты»", out)
         self.assertNotIn("полностью", out)
 
+    def test_contact_and_answer_hint(self):
+        out = reports_feed.format_feedback(dict(item("Пропал звук рации"), contact="tg:steve_pwp"))
+        self.assertIn("Связь: Telegram @", out)
+        self.assertIn("Ответить: в игре F6", out)
+        self.assertNotIn("Связь", reports_feed.format_feedback(item("Без связи")))
+
     def test_long_text_fits_discord(self):
         out = reports_feed.format_feedback(item("я" * 2000))
         self.assertLessEqual(len(out), reports_feed.DISCORD_LIMIT)
@@ -37,6 +43,15 @@ class FormatFeedbackTest(unittest.TestCase):
         out = reports_feed.format_feedback(item("я" * 2000), html=True)
         self.assertIn("я" * 2000, out)
 
+
+
+class HelpRequestText(unittest.TestCase):
+    def test_help_has_no_target(self):
+        r = {"id": 3, "kind": "help", "reporter": "Kate", "server": "lobby", "details": "застряла", "reason": "help"}
+        out = reports_feed.format_text(r)
+        self.assertIn("Зовут админа #3", out)
+        self.assertIn("застряла", out)
+        self.assertNotIn("Жалоба", out)
 
 if __name__ == "__main__":
     unittest.main()

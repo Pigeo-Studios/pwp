@@ -26,6 +26,11 @@ public class FactionVotingManager {
         return votes.get(uuid);
     }
 
+    /** Фракции идущего голосования: первые три — за синих, следующие три — за красных. */
+    public static List<String> choices() {
+        return List.copyOf(availableFactions);
+    }
+
     public static boolean isActive() {
         return active;
     }

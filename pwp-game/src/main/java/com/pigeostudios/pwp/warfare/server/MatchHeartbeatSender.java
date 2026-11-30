@@ -42,7 +42,8 @@ public class MatchHeartbeatSender {
             if (level == null) return;
 
             WarfareWorldData data = WarfareWorldData.get(level);
-            int online = server.getPlayerList().getPlayers().size();
+            // с болванчиками, если они занимают слоты: по этому числу лобби ставит людей в очередь
+            int online = com.pwp.api.bot.Bots.slotCount(server);
             int port = server.getPort();
             if (port <= 0) port = 25565;
 

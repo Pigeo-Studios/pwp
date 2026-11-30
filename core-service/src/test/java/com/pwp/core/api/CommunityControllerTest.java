@@ -44,8 +44,30 @@ class CommunityControllerTest {
     }
 
     @Test
+    void helpRequestNeedsTextButNoTarget() {
+        var r = CommunityController.parseReport(json("{\"kind\":\"help\",\"server\":\"lobby\",\"reporterUuid\":\"" + A
+                + "\",\"reporterName\":\"Steve\",\"details\":\"застрял в блоке\"}"));
+        assertEquals("help", r.kind);
+        assertEquals("help", r.reason);
+        assertEquals("", r.targetUuid);
+        assertThrows(BadRequestResponse.class, () -> CommunityController.parseReport(json("{\"kind\":\"help\",\"reporterUuid\":\""
+                + A + "\",\"reporterName\":\"Steve\"}")));
+    }
+
+    @Test
+    void resolveNeedsIdsAndKnownVerdict() {
+        assertEquals(List.of(3L, 4L), ReportController.ids(json("{\"ids\":[3,4,3,-1,\"x\"]}")));
+        assertThrows(BadRequestResponse.class, () -> ReportController.ids(json("{\"ids\":[]}")));
+        assertEquals("clean", ReportController.verdict(json("{\"verdict\":\"clean\"}"), true));
+        assertEquals("", ReportController.verdict(json("{}"), false));
+        assertThrows(BadRequestResponse.class, () -> ReportController.verdict(json("{}"), true));
+        assertThrows(BadRequestResponse.class, () -> ReportController.verdict(json("{\"verdict\":\"ban\"}"), false));
+    }
+
+    @Test
     void writesAreServerOnly() {
         assertTrue(AccessPolicy.serverOnly("POST", "/api/v1/reports"));
+        assertTrue(AccessPolicy.serverOnly("POST", "/api/v1/reports/7/message"));
         assertTrue(AccessPolicy.serverOnly("POST", "/api/v1/punishments"));
         assertTrue(AccessPolicy.serverOnly("POST", "/api/v1/discord/code"));
         assertTrue(AccessPolicy.serverOnly("POST", "/api/v1/discord/link"));

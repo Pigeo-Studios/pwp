@@ -49,7 +49,6 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -298,6 +297,9 @@ public class GameLogicEvents {
                         }
                     }
 
+                    // каждый тик: остов SBW жив как сущность, а чанк под ним может выгрузиться раньше редкой проверки
+                    VehicleLossEvents.settleWrecks(level, data);
+
                     if (globalTick % 2 == 0) {
                         List<MapPlayerInfo> allPlayersInfo = buildPlayerInfo(level.players(), data);
                         long nowTicks = com.pwp.api.time.GameClock.serverTicks(level.getServer());
@@ -386,62 +388,6 @@ public class GameLogicEvents {
                             if (changed) {
                                 data.setDirty();
                                 PacketHandler.sendToAllClients(level, data);
-                            }
-                        }
-
-                        if (globalTick % 40 == 0) {
-                            List<Entity> wrecksToProcess = new ArrayList<>();
-                            for (WarfareWorldData.VehicleRecord record : data.vehicles.markedVehicles) {
-                                Entity vehicle = level.getEntity(record.uuid);
-                                if (vehicle != null
-                                        && vehicle.isAlive()
-                                        && !(vehicle instanceof LivingEntity)
-                                        && WarfareData.of(vehicle).contains(WarfareKeys.TICKET_PENALTY)) {
-                                    float health = getVehicleHealth(vehicle);
-                                    if (health <= 0.0F) {
-                                        wrecksToProcess.add(vehicle);
-                                    }
-                                }
-                            }
-                            for (Entity wreck : wrecksToProcess) {
-                                ServerPlayer destroyer = null;
-                                if (!(wreck instanceof LivingEntity)) {
-                                    // Priority 1: WARFARE_LastDamager NBT tag (from ProjectileImpactEvent or
-                                    // LivingHurtEvent)
-                                    if (WarfareData.of(wreck).contains(WarfareKeys.LAST_DAMAGER)) {
-                                        String lastUuid = WarfareData.of(wreck).getString(WarfareKeys.LAST_DAMAGER);
-                                        Entity lp = level.getEntity(java.util.UUID.fromString(lastUuid));
-                                        if (lp instanceof ServerPlayer sp) destroyer = sp;
-                                    }
-                                    // Priority 2: getLastDamageSource via reflection (for non-LivingEntity mod
-                                    // vehicles)
-                                    if (destroyer == null) {
-                                        try {
-                                            Object lastSrc = wreck.getClass()
-                                                    .getMethod("getLastDamageSource")
-                                                    .invoke(wreck);
-                                            if (lastSrc instanceof net.minecraft.world.damagesource.DamageSource ds) {
-                                                Entity srcEnt = ds.getEntity();
-                                                if (srcEnt instanceof ServerPlayer sp) destroyer = sp;
-                                                else if (srcEnt
-                                                                instanceof
-                                                                net.minecraft.world.entity.projectile.Projectile
-                                                                proj
-                                                        && proj.getOwner() instanceof ServerPlayer sp) destroyer = sp;
-                                            }
-                                        } catch (Exception ignored) {
-                                            com.pwp.api.util.LogOnce.warn(
-                                                    LOGGER,
-                                                    "GameLogicEvents:487",
-                                                    "GameLogicEvents.onServerTick: исключение",
-                                                    ignored);
-                                        }
-                                    }
-                                    if (destroyer != null) {
-                                        MatchStatsTracker.get().recordVehicleDestroyed(destroyer, wreck);
-                                    }
-                                }
-                                processWreckLoss(wreck, data, level);
                             }
                         }
                     }
@@ -579,25 +525,24 @@ public class GameLogicEvents {
                             // Маркеры и пути стейджинга НЕ стираются на GO (решение 2) — чистка в начале
                             // ожидания нового матча (WarfareMod, вместе со сбросом голосов)
                             data.match.isGameStarted = true;
+                            // степень победы — доля от тикетов на GO (VictoryDegree)
+                            data.match.blueStartTickets = data.match.blueTickets;
+                            data.match.redStartTickets = data.match.redTickets;
 
                             if ("invasion".equals(data.match.gameMode)) {
                                 data.match.invasionSetupActive = true;
-                                sendTitleToLevel(
-                                        level,
-                                        Component.translatable("pwpwarfare.msg.invasion.setup_title"),
-                                        ChatFormatting.GOLD);
-                            } else {
-                                sendTitleToLevel(
-                                        level,
-                                        Component.translatable("pwpwarfare.msg.match.go_title"),
-                                        ChatFormatting.GREEN);
                             }
+                            // заставка «кто против кого» с басовым ударом вместо /title «В бой!»
+                            // (Invasion — со строкой «Подготовка обороны»)
+                            com.pigeostudios.pwp.warfare.server.MatchIntroService.send(level, data);
                             if (com.pwp.api.match.GameModes.isWarmup(data.match.gameMode)) {
                                 // новичку сразу ясно, что это не настоящий бой и когда он начнётся
                                 broadcastMessage(
                                         level,
                                         Component.translatable(
-                                                "pwpwarfare.match.warmup_info", com.pwp.api.match.Seeding.WARMUP_BELOW),
+                                                "pwpwarfare.match.warmup_info",
+                                                com.pwp.api.match.Seeding.WARMUP_BELOW,
+                                                com.pwp.api.match.WarmupCountdown.MINUTES),
                                         ChatFormatting.GOLD);
                             }
 
@@ -716,7 +661,8 @@ public class GameLogicEvents {
                     }
 
                     if (globalTick % 20 == 0) {
-                        validateAndSync(level, false, blueIsBleeding, redIsBleeding);
+                        validateAndSync(
+                                level, PacketHandler.viewersChanged(level.players()), blueIsBleeding, redIsBleeding);
                     }
 
                     if (globalTick % com.pigeostudios.pwp.warfare.server.VehiclePadService.PERIOD == 0) {
@@ -775,12 +721,18 @@ public class GameLogicEvents {
 
     /** [игроков, голосов «за»] команды в измерении матча. */
     static int[] teamVotes(ServerLevel level, String teamName, WarfareWorldData data) {
-        int size = 0, yes = 0;
+        int size = 0, yes = 0, bots = 0;
         for (ServerPlayer p : level.players()) {
             if (p.getTeam() == null || !p.getTeam().getName().equalsIgnoreCase(teamName)) continue;
+            if (com.pwp.api.bot.Bots.isBot(p)) {
+                bots++;
+                continue;
+            }
             size++;
             if (data.match.votes.getOrDefault(p.getUUID(), false)) yes++;
         }
+        // болванчики не голосуют и живым не мешают; команда из одних болванчиков считается готовой
+        if (size == 0 && bots > 0) return new int[] {bots, bots};
         return new int[] {size, yes};
     }
 
@@ -1279,10 +1231,24 @@ public class GameLogicEvents {
 
             // остаток тикетов числом — подпись на языке клиента собирает VictoryScreen
             String subText = String.valueOf(blueWon ? data.match.blueTickets : data.match.redTickets);
+            // степень победы считает сервер: клиенту — только код, без тикетов врага
+            String degree = com.pigeostudios.pwp.warfare.match.VictoryDegree.of(
+                            blueWon ? data.match.blueTickets : data.match.redTickets,
+                            blueWon ? data.match.blueStartTickets : data.match.redStartTickets,
+                            com.pwp.api.match.GameModes.UNLIMITED_TICKETS)
+                    .code();
+            String loserFaction = blueWon ? data.match.redFaction : data.match.blueFaction;
 
             for (net.minecraft.server.level.ServerPlayer player : level.players()) {
                 String uuid = player.getStringUUID();
                 com.pigeostudios.pwp.warfare.stats.PlayerMatchStats ps = matchStatsSnapshot.get(uuid);
+                String myTeam = com.pigeostudios.pwp.warfare.match.TeamVisibility.normalize(
+                        player.getTeam() != null ? player.getTeam().getName() : null);
+                byte outcome = myTeam == null
+                        ? PacketOpenVictoryScreen.OUTCOME_NONE
+                        : myTeam.equals(winner)
+                                ? PacketOpenVictoryScreen.OUTCOME_WIN
+                                : PacketOpenVictoryScreen.OUTCOME_LOSE;
                 if (ps == null) {
                     PacketHandler.INSTANCE.send(
                             PacketDistributor.PLAYER.with(() -> player),
@@ -1300,7 +1266,10 @@ public class GameLogicEvents {
                                     0,
                                     0,
                                     0,
-                                    matchDurationSec));
+                                    matchDurationSec,
+                                    degree,
+                                    outcome,
+                                    loserFaction));
                 } else {
                     PacketHandler.INSTANCE.send(
                             PacketDistributor.PLAYER.with(() -> player),
@@ -1318,7 +1287,10 @@ public class GameLogicEvents {
                                     ps.revives,
                                     0,
                                     ps.score(),
-                                    matchDurationSec));
+                                    matchDurationSec,
+                                    degree,
+                                    outcome,
+                                    loserFaction));
                 }
             }
         } catch (Exception e) {

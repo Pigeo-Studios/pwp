@@ -220,8 +220,8 @@ public class VehicleStationBlockEntity extends BlockEntity {
 
         for (Player p : nearbyPlayers) {
             Entity vehicle = p.getVehicle();
-            if (vehicle == null) {
-                continue;
+            if (vehicle == null || com.pigeostudios.pwp.warfare.events.VehicleLossEvents.isWreck(vehicle)) {
+                continue; // остов не чинится и не пополняется
             }
 
             if (vehicle instanceof SupplyCrateEntity) {

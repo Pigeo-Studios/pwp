@@ -8,6 +8,7 @@ import com.pigeostudios.pwp.warfare.client.gui.ui.WHud;
 import com.pigeostudios.pwp.warfare.client.gui.ui.WTheme;
 import com.pigeostudios.pwp.warfare.client.gui.ui.WarfareIcon;
 import com.pigeostudios.pwp.warfare.hud.CaptureBar;
+import com.pigeostudios.pwp.warfare.match.TeamVisibility;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import com.pwp.coreclient.gui.theme.PWPTheme.Colors;
 import com.pwp.coreclient.ui.UIDamp;
@@ -371,9 +372,14 @@ public final class TopHud {
         int total = 2 * tw + WTheme.TOP_TIMER_W + 2 * gap;
         int x = bw / 2 - total / 2;
         int h = WTheme.TOP_SCORE_H;
-        blueShown = tween(blueShown, m.blueTickets, dt);
-        redShown = tween(redShown, m.redTickets, dt);
-        ticket(g, font, x, y, tw, h, false, blueNum.of(Math.round(blueShown)), m.blueBleeding, m.blueFaction);
+        // чужие тикеты сервер не шлёт (креатив/спектатор без прав модератора): прочерк, без плавной смены
+        boolean blueHidden = m.blueTickets == TeamVisibility.HIDDEN_TICKETS;
+        boolean redHidden = m.redTickets == TeamVisibility.HIDDEN_TICKETS;
+        blueShown = blueHidden ? Float.NaN : tween(blueShown, m.blueTickets, dt);
+        redShown = redHidden ? Float.NaN : tween(redShown, m.redTickets, dt);
+        String blueText = blueHidden ? TeamVisibility.ticketsText(m.blueTickets) : blueNum.of(Math.round(blueShown));
+        String redText = redHidden ? TeamVisibility.ticketsText(m.redTickets) : redNum.of(Math.round(redShown));
+        ticket(g, font, x, y, tw, h, false, blueText, m.blueBleeding, m.blueFaction);
         int tx = x + tw + gap;
         HudDraw.plateBg(g, tx, y, WTheme.TOP_TIMER_W, h, 1F);
         String clock = matchClock.of(Math.max(0, m.matchSeconds));
@@ -383,17 +389,7 @@ public final class TopHud {
         int timerColor = m.matchSeconds < 0 ? HudTheme.LABEL : HudTheme.VALUE;
         WHud.icon(g, WarfareIcon.CLOCK, cx, y + (h - WTheme.HUD_ICON) / 2, WTheme.HUD_ICON, HudTheme.LABEL);
         HudDraw.text(g, font, clock, cx + iw, ty, timerColor, false);
-        ticket(
-                g,
-                font,
-                tx + WTheme.TOP_TIMER_W + gap,
-                y,
-                tw,
-                h,
-                true,
-                redNum.of(Math.round(redShown)),
-                m.redBleeding,
-                m.redFaction);
+        ticket(g, font, tx + WTheme.TOP_TIMER_W + gap, y, tw, h, true, redText, m.redBleeding, m.redFaction);
     }
 
     private static float tween(float shown, int target, long dt) {

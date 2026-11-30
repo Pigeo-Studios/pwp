@@ -252,6 +252,18 @@ public class DatabaseManager {
             // Migration: add accountId as permanent player identity
             try { s.execute("ALTER TABLE players ADD COLUMN id BIGINT AUTO_INCREMENT UNIQUE FIRST"); } catch (Exception ignored) { migrationFailed(ignored); }
 
+            // Миграция: обращения вместо одиночных жалоб (просьбы о помощи, склейка повторов, вердикт)
+            for (String sql : new String[] {
+                "ALTER TABLE player_reports ADD COLUMN kind VARCHAR(8) NOT NULL DEFAULT 'report'",
+                "ALTER TABLE player_reports ADD COLUMN hits INT NOT NULL DEFAULT 1",
+                "ALTER TABLE player_reports ADD COLUMN updated_at BIGINT NOT NULL DEFAULT 0",
+                "ALTER TABLE player_reports ADD COLUMN claimed_by VARCHAR(32) NOT NULL DEFAULT ''",
+                "ALTER TABLE player_reports ADD COLUMN verdict VARCHAR(16) NOT NULL DEFAULT ''",
+                "ALTER TABLE player_reports ADD INDEX idx_reports_reporter (reporter_uuid, id)"
+            }) {
+                try { s.execute(sql); } catch (Exception ignored) { migrationFailed(ignored); }
+            }
+
             // Миграция: скин машины пула (SkinId SBW/FCP) — content/factions/<ф>/vehicles.toml, поле skin
             try { s.execute("ALTER TABLE faction_vehicles ADD COLUMN skin VARCHAR(64) NOT NULL DEFAULT '' AFTER category"); } catch (Exception ignored) { migrationFailed(ignored); }
             // Миграция: новости — разослать ли ботами в Telegram и Discord (пульт PWP, bots/news_feed.py)
@@ -534,8 +546,36 @@ public class DatabaseManager {
                 + "handled_by VARCHAR(32) DEFAULT NULL, "
                 + "created_at BIGINT NOT NULL, "
                 + "closed_at BIGINT NOT NULL DEFAULT 0, "
+                + "kind VARCHAR(8) NOT NULL DEFAULT 'report', "
+                + "hits INT NOT NULL DEFAULT 1, "
+                + "updated_at BIGINT NOT NULL DEFAULT 0, "
+                + "claimed_by VARCHAR(32) NOT NULL DEFAULT '', "
+                + "verdict VARCHAR(16) NOT NULL DEFAULT '', "
                 + "INDEX idx_reports_status (status, id), "
+                + "INDEX idx_reports_reporter (reporter_uuid, id), "
                 + "INDEX idx_reports_target (target_uuid))",
+
+                // переписка по обращению и ответы, ждущие игрока — то же, что sql/migration_add_report_tickets.sql
+                "CREATE TABLE IF NOT EXISTS report_messages ("
+                + "id BIGINT AUTO_INCREMENT PRIMARY KEY, "
+                + "report_id BIGINT NOT NULL, "
+                + "author_name VARCHAR(32) NOT NULL, "
+                + "staff TINYINT NOT NULL DEFAULT 0, "
+                + "text VARCHAR(300) NOT NULL, "
+                + "created_at BIGINT NOT NULL, "
+                + "INDEX idx_report_messages (report_id, id))",
+                "CREATE TABLE IF NOT EXISTS player_inbox ("
+                + "id BIGINT AUTO_INCREMENT PRIMARY KEY, "
+                + "uuid VARCHAR(36) NOT NULL, "
+                + "report_id BIGINT NOT NULL, "
+                + "kind VARCHAR(8) NOT NULL, "
+                + "subject VARCHAR(16) NOT NULL DEFAULT '', "
+                + "author VARCHAR(32) NOT NULL DEFAULT '', "
+                + "verdict VARCHAR(16) NOT NULL DEFAULT '', "
+                + "text VARCHAR(300) NOT NULL DEFAULT '', "
+                + "created_at BIGINT NOT NULL, "
+                + "delivered_at BIGINT NOT NULL DEFAULT 0, "
+                + "INDEX idx_inbox_wait (delivered_at, uuid))",
 
                 // привязка Discord-аккаунта (этап 10d): один Discord — один игрок
                 "CREATE TABLE IF NOT EXISTS discord_links ("
@@ -574,6 +614,17 @@ public class DatabaseManager {
                 + "INDEX idx_feedback_status (status, id), "
                 + "INDEX idx_feedback_uuid (uuid, created_at))",
 
+                // переписка по багу или идее: реплики игрока и админа, смена статуса (status не пуст)
+                "CREATE TABLE IF NOT EXISTS feedback_messages ("
+                + "id BIGINT AUTO_INCREMENT PRIMARY KEY, "
+                + "feedback_id BIGINT NOT NULL, "
+                + "author_name VARCHAR(32) NOT NULL, "
+                + "staff TINYINT NOT NULL DEFAULT 0, "
+                + "text VARCHAR(300) NOT NULL DEFAULT '', "
+                + "status VARCHAR(8) NOT NULL DEFAULT '', "
+                + "created_at BIGINT NOT NULL, "
+                + "INDEX idx_feedback_messages (feedback_id, id))",
+
                 // этап 7: воронка новичка — события шагов (пишут серверы лобби и матча)
                 "CREATE TABLE IF NOT EXISTS funnel_events ("
                 + "id BIGINT AUTO_INCREMENT PRIMARY KEY, "
@@ -590,6 +641,13 @@ public class DatabaseManager {
             // «Баг или идея»: текст до 2000 символов (было VARCHAR(600)) и лимит частоты по uuid (FeedbackLimits)
             try { s.execute("ALTER TABLE player_feedback MODIFY text TEXT NOT NULL"); } catch (Exception e) { migrationFailed(e); }
             try { s.execute("ALTER TABLE player_feedback ADD INDEX idx_feedback_uuid (uuid, created_at)"); } catch (Exception e) { migrationFailed(e); }
+
+            // «Баг или идея»: связь автора и время изменения; переписка — feedback_messages
+            // (sql/migration_add_feedback_replies.sql)
+            migrateAddColumn(s, "player_feedback", "contact",
+                "ALTER TABLE player_feedback ADD COLUMN contact VARCHAR(48) NOT NULL DEFAULT ''");
+            migrateAddColumn(s, "player_feedback", "updated_at",
+                "ALTER TABLE player_feedback ADD COLUMN updated_at BIGINT NOT NULL DEFAULT 0");
 
             // ── Миграции античита для существующих БД ──
             migrateAddColumn(s, "anticheat_blacklist", "hash",

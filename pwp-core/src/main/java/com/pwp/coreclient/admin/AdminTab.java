@@ -17,6 +17,11 @@ public interface AdminTab {
     /** Разложить виджеты в области {@code area} (координаты экрана) через {@code host.add}. */
     void init(Host host, Rect area);
 
+    /** Вкладке нужна вся ширина окна (две колонки «список — подробности»). */
+    default boolean wide() {
+        return false;
+    }
+
     /** Фон/тексты вкладки под виджетами (виджеты рисует слой экрана). */
     default void render(GuiGraphics g, Font font, Rect area, int mouseX, int mouseY, float partialTick) {}
 

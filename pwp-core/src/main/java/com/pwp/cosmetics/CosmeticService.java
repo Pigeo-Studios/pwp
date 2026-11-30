@@ -125,7 +125,11 @@ public final class CosmeticService {
     public static void loadForPlayer(ServerPlayer player) {
         UUID playerUuid = player.getUUID();
         CompletableFuture<Loaded> flow = CoreApi.loadPlayer(playerUuid.toString())
-                .thenCombine(SkinCatalog.defs(), (profile, defs) -> new Loaded(cosmeticsOf(profile), defs));
+                .thenCombine(SkinCatalog.defs(), (profile, defs) -> {
+                    // часы на сервере — из того же профиля (строка «Командир отряда: N ч»)
+                    com.pwp.api.core.PlayerHours.putFromProfile(playerUuid, profile);
+                    return new Loaded(cosmeticsOf(profile), defs);
+                });
         // Игрок мог выйти, пока шёл HTTP: тогда при следующем входе загрузка повторится
         ServerThread.thenForPlayer(flow, player, (online, loaded) -> {
             if (loaded.cosmetics == null) return; // core-service недоступен — экипировку не трогаем

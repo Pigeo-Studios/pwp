@@ -8,6 +8,8 @@ import com.pigeostudios.pwp.warfare.data.state.WarfareData;
 import com.pigeostudios.pwp.warfare.data.state.WarfareKeys;
 import com.pigeostudios.pwp.warfare.stats.MatchStatsTracker;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -120,6 +122,67 @@ public final class VehicleLossEvents {
                 }
             }
         }
+    }
+
+    /**
+     * Остов SBW: сущность остаётся в мире ({@code isAlive}), но машины уже нет — не ремонтировать, не держать на карте.
+     */
+    public static boolean isWreck(Entity entity) {
+        return entity instanceof com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity v
+                && (v.isWreck() || v.getHealth() <= 0.0F);
+    }
+
+    /** Сущность из списка меток уничтожена: остов SBW или машина другого мода без здоровья. */
+    private static boolean destroyed(Entity entity) {
+        if (entity instanceof LivingEntity) return false;
+        if (entity instanceof com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity) return isWreck(entity);
+        return getVehicleHealth(entity) <= 0.0F;
+    }
+
+    /** Машины с карты, ставшие остовом: потеря (тикеты, статистика), метка снимается, площадка запускает таймер. */
+    static void settleWrecks(ServerLevel level, WarfareWorldData data) {
+        List<Entity> wrecks = new ArrayList<>();
+        for (WarfareWorldData.VehicleRecord record : data.vehicles.markedVehicles) {
+            Entity vehicle = level.getEntity(record.uuid);
+            // мины в списке меток — не техника, у них нет здоровья машины
+            if (vehicle != null && vehicle.isAlive() && !"Mine".equals(record.type) && destroyed(vehicle)) {
+                wrecks.add(vehicle);
+            }
+        }
+        for (Entity wreck : wrecks) {
+            if (!WarfareData.of(wreck).contains(WarfareKeys.TICKET_PENALTY)) {
+                // потеря уже учтена, а метка осталась
+                data.vehicles.markedVehicles.removeIf(v -> v.uuid.equals(wreck.getUUID()));
+                data.removeApprovedDrivers(wreck.getUUID());
+                data.setDirty();
+                sendSyncPacket(level, data);
+                continue;
+            }
+            ServerPlayer destroyer = wreckDestroyer(level, wreck);
+            if (destroyer != null) {
+                MatchStatsTracker.get().recordVehicleDestroyed(destroyer, wreck);
+            }
+            processWreckLoss(wreck, data, level);
+        }
+    }
+
+    /** Кто добил: метка {@code LAST_DAMAGER}, иначе последний источник урона самой машины. */
+    private static ServerPlayer wreckDestroyer(ServerLevel level, Entity wreck) {
+        if (WarfareData.of(wreck).contains(WarfareKeys.LAST_DAMAGER)) {
+            String lastUuid = WarfareData.of(wreck).getString(WarfareKeys.LAST_DAMAGER);
+            if (level.getEntity(java.util.UUID.fromString(lastUuid)) instanceof ServerPlayer sp) return sp;
+        }
+        try {
+            Object lastSrc = wreck.getClass().getMethod("getLastDamageSource").invoke(wreck);
+            if (lastSrc instanceof net.minecraft.world.damagesource.DamageSource ds) {
+                // и TM-62 погибшего сапёра
+                ServerPlayer culprit = com.pigeostudios.pwp.warfare.util.DamageOwner.of(ds, level.getServer());
+                if (culprit != null) return culprit;
+            }
+        } catch (Exception e) {
+            com.pwp.api.util.LogOnce.warn(LOGGER, "VehicleLossEvents:destroyer", "Кто добил машину: исключение", e);
+        }
+        return null;
     }
 
     static float getVehicleHealth(Entity entity) {

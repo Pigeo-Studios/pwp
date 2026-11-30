@@ -37,6 +37,7 @@ public final class ReservedSlots {
 
     private static void onLogin(PlayerEvent.PlayerLoggedInEvent e) {
         if (!(e.getEntity() instanceof ServerPlayer p) || !ServerRole.isMatchServer()) return;
+        if (com.pwp.api.bot.Bots.isBot(p)) return;
         if (ServerRole.settings().community().reservedSlots() <= 0) return;
         synchronized (PENDING) {
             PENDING.put(p.getUUID(), GameClock.serverTicks(p.server) + CHECK_DELAY_TICKS);
@@ -57,6 +58,7 @@ public final class ReservedSlots {
                 ServerPlayer p = server.getPlayerList().getPlayer(en.getKey());
                 if (p == null || PwpPermissions.has(p, AccessLevel.MODERATOR)) continue;
                 long regular = server.getPlayerList().getPlayers().stream()
+                        .filter(com.pwp.api.bot.Bots::occupiesSlot)
                         .filter(o -> !PwpPermissions.has(o, AccessLevel.MODERATOR))
                         .count();
                 if (regular > publicCap) {

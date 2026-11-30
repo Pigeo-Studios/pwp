@@ -137,14 +137,7 @@ public final class StagingService {
                                 + " (раскладка не применена?)",
                         null);
             }
-            FactionDataLoader.cancelDeploy(player, "pwpwarfare.msg.deploy.cancel_team");
-            SquadActions.leaveCurrentSquad(player, data);
-            WarfareData.of(player).putString(WarfareKeys.CURRENT_KIT, "Unassigned");
-            WarfareData.of(player).remove(WarfareKeys.PENDING_KIT);
-            player.getInventory().clearContent();
-            ResupplyHandler.clearCurios(player);
-            player.inventoryMenu.broadcastChanges();
-            com.pigeostudios.pwp.warfare.events.KitUtil.syncMyKit(player);
+            leaveForNewTeam(player, data);
             applyTeam(player, data, target);
             result = RESULT_JOINED;
         }
@@ -158,6 +151,31 @@ public final class StagingService {
                     .withStyle(TeamBalance.BLUE.equals(target) ? ChatFormatting.BLUE : ChatFormatting.RED));
         }
         return result;
+    }
+
+    /**
+     * Команда без проверки баланса — только болванчикам по заказу админа («10 синих» должно давать 10 синих).
+     * {@code requested}: BLUE, RED или AUTO (в меньшую).
+     */
+    public static void assignTeam(ServerPlayer player, String requested) {
+        int[] c = counts(player);
+        String target = TeamBalance.resolve(requested, c[0], c[1]);
+        if (target == null || target.equalsIgnoreCase(teamOf(player))) return;
+        WarfareWorldData data = WarfareWorldData.get(player.serverLevel());
+        leaveForNewTeam(player, data);
+        applyTeam(player, data, target);
+    }
+
+    /** Смена команды: отряд, роль и снаряжение прежней команды не переезжают. */
+    private static void leaveForNewTeam(ServerPlayer player, WarfareWorldData data) {
+        FactionDataLoader.cancelDeploy(player, "pwpwarfare.msg.deploy.cancel_team");
+        SquadActions.leaveCurrentSquad(player, data);
+        WarfareData.of(player).putString(WarfareKeys.CURRENT_KIT, "Unassigned");
+        WarfareData.of(player).remove(WarfareKeys.PENDING_KIT);
+        player.getInventory().clearContent();
+        ResupplyHandler.clearCurios(player);
+        player.inventoryMenu.broadcastChanges();
+        com.pigeostudios.pwp.warfare.events.KitUtil.syncMyKit(player);
     }
 
     private static Component teamLabel(String team, WarfareWorldData data) {

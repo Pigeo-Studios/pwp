@@ -47,6 +47,23 @@ class KitLimitsTest {
     }
 
     @Test
+    void warmupHasNoSquadMinimum() {
+        // «Разминка» при 1–5 игроках: HAT/снайпер (от 6) и LMG (от 4) доступны и без отряда
+        assertEquals(0, KitLimits.minSquadFor("warmup", 6));
+        assertEquals(0, KitLimits.minSquadFor("WARMUP", 4));
+        assertNull(
+                KitLimits.unavailableReason(in(-1, 1, KitLimits.minSquadFor("warmup", 6), "SPECIALIST", 0, 0, -1, 0)));
+        // лимит на отряд в «Разминке» остаётся
+        assertEquals(
+                "Squad Full (1/1)",
+                KitLimits.unavailableReason(in(-1, 1, KitLimits.minSquadFor("warmup", 6), "SPECIALIST", 0, 1, 2, 0)));
+        // в обычных режимах — как было
+        assertEquals(6, KitLimits.minSquadFor("aas", 6));
+        assertEquals(4, KitLimits.minSquadFor("micro", 4));
+        assertEquals(4, KitLimits.minSquadFor(null, 4));
+    }
+
+    @Test
     void minSquadPlayers() {
         assertEquals("Need 4 players in Squad", KitLimits.unavailableReason(in(-1, 0, 4, "SPECIALIST", 0, 0, -1, 0)));
         assertEquals("Need 4 players in Squad", KitLimits.unavailableReason(in(-1, 0, 4, "SPECIALIST", 0, 0, 3, 0)));

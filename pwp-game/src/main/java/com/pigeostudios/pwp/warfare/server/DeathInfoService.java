@@ -68,6 +68,9 @@ public final class DeathInfoService {
         if (attacker instanceof Projectile p && p.getOwner() != null) attacker = p.getOwner();
         if (attacker == null && direct instanceof Projectile p && p.getOwner() != null) attacker = p.getOwner();
         ServerPlayer shooter = attacker instanceof ServerPlayer sp ? sp : null;
+        // мина/C4: хозяин не там, откуда прилетело, — «взрыв» без стороны и оружия (ник — только своего)
+        boolean charge = com.pigeostudios.pwp.warfare.util.DamageOwner.isCharge(direct);
+        if (charge) shooter = com.pigeostudios.pwp.warfare.util.DamageOwner.of(src, victim.server);
 
         boolean strike = StrikeShells.isStrike(direct);
         boolean self = shooter == victim;
@@ -84,6 +87,7 @@ public final class DeathInfoService {
                 shooter != null,
                 self,
                 vehicle);
+        if (charge && !self && cause != DeathInfo.Cause.ENEMY_MAIN) cause = DeathInfo.Cause.EXPLOSION;
 
         Component weapon = Component.empty();
         if (DeathInfo.showWeapon(cause) && shooter != null) {
@@ -100,7 +104,8 @@ public final class DeathInfoService {
                 && shooter.getTeam() != null
                 && victim.getTeam() != null
                 && shooter.getTeam().isAlliedTo(victim.getTeam());
-        String killer = shooter != null && DeathInfo.revealName(cause, sameTeam) ? shooter.getScoreboardName() : "";
+        boolean revealName = DeathInfo.revealName(cause, sameTeam) || (charge && sameTeam);
+        String killer = shooter != null && revealName ? shooter.getScoreboardName() : "";
         int meters = -1;
         int bearing = -1;
         if (shooter != null && DeathInfo.showBearing(cause)) {

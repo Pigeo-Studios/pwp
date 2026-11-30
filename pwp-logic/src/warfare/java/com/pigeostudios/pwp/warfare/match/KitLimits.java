@@ -1,5 +1,6 @@
 package com.pigeostudios.pwp.warfare.match;
 
+import com.pwp.api.match.GameModes;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -63,6 +64,15 @@ public final class KitLimits {
             String kitName, int maxPerTeam, int maxPerSquad, int minSquadPlayers, boolean leaderOnly) {
         Rule r = kitName == null ? null : SQUAD_RULES.get(kitName);
         return r != null ? r : new Rule(maxPerTeam, maxPerSquad, minSquadPlayers, leaderOnly);
+    }
+
+    /**
+     * Минимум игроков в отряде для роли в режиме матча. «Разминка» идёт при 1–5 игроках на сервере — отряд из 4–6
+     * там не собрать, и половина ролей была бы закрыта навсегда: требования нет. Лимиты на команду и на отряд,
+     * «только лидер» и огневая поддержка остаются.
+     */
+    public static int minSquadFor(String mode, int minSquad) {
+        return GameModes.isWarmup(mode) ? 0 : minSquad;
     }
 
     /**

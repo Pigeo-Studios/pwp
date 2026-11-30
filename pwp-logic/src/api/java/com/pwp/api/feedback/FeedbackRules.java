@@ -149,6 +149,12 @@ public final class FeedbackRules {
         return tail(List.of(log.split("\\R", -1)));
     }
 
+    /** К багу нужна связь ({@link FeedbackContact}), к идее — нет: null — годится, иначе ключ lang отказа. */
+    public static String contactError(String kind, String contact) {
+        if (!BUG.equalsIgnoreCase(kind)) return null;
+        return FeedbackContact.valid(contact) ? null : "pwp_core.feedback.error.contact";
+    }
+
     /** Текст игрока: null — годится, иначе ключ lang причины отказа. */
     public static String textError(String kind, String text) {
         if (kind == null || !KINDS.contains(kind.toLowerCase(Locale.ROOT))) return "pwp_core.feedback.error.kind";

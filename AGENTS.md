@@ -18,18 +18,19 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 
 ## Структура
 
-Три мода — одинаковый набор на клиенте, лобби и матч-серверах:
+Четыре мода — одинаковый набор на клиенте, лобби и матч-серверах:
 
 | jar | modid | Состав (пакеты) |
 |---|---|---|
 | `pwp-core` | `pwpcore` | `com.pwp.api` (общее), `com.pwp.coreclient` (UI, сеть, админ-панель, меню), `com.pwp.coreserver` (ключ core, баны, `community`: жалобы/чат/резерв), `com.pwp.lobby` (только на лобби), `com.pwp.cosmetics`. Один `@Mod` — `com.pwp.api.PwpCoreMod` |
-| `pwp-game` | `pwpwarfare` | `com.pigeostudios.pwp.warfare` (матч), `.medicine`, `.limits`, `.movement`, `.drone`, `com.pwp.blastprotection`. Один `@Mod` — `WarfareMod` |
+| `pwp-game` | `pwpwarfare` | `com.pigeostudios.pwp.warfare` (матч), `.medicine`, `.limits`, `.movement`, `com.pwp.blastprotection`. Один `@Mod` — `WarfareMod` |
 | `sbwchunkload` | `sbwchunkload` | серверный аддон SBW: чанки для снарядов и дронов |
+| `uncomplicated-fpv` (модуль `pwp-fpv`) | `uncomplicatedfpv` | форк мода дронов lava_frai на Java (`ru.lavafrai.uncomplicatedfpv`, разрешение автора): FPV/Mavic, РЭБ, Шахед. id/ассеты/NBT как у оригинала; без зависимости от pwp-core; журнал — `pwp-fpv/MODLOG.md` |
 
 - `pwp-logic` — чистая логика без Minecraft (JUnit 5, `gradlew :pwp-logic:test` ~3 с). Не jar: `src/api`+`src/coreclient` компилируются в pwp-core, `src/warfare` — в pwp-game. Импорты `net.minecraft`/`net.minecraftforge`/`io.netty` там запрещены; Gson — compileOnly. **Новая логика с правилами — сюда, с тестами.**
 - `core-service` — HTTP API + MySQL (Javalin), свой Gradle (`core-service/gradlew shadowJar`), тесты `core-service/src/test`.
 - `bots/` (TG/Discord, `py run.py`), `pwp-scheduler/` (расписание сервера), `maps/` (карты, киты, техника, дивизии), `tools/` (генераторы, проверки, запуск), `guide/` (гайды игрокам).
-- **Неймспейсы не менялись при слиянии:** реестры `pwpwarfare:*`, `pwp_medicine:*`; ассеты/lang `pwp_core_client`, `pwp_lobby`, `pwp_cosmetics`, `pwp_medicine`, `pwpdrone`, `pwpwarfare`. Строка `"pwp_core_client"` — неймспейс, не modid.
+- **Неймспейсы не менялись при слиянии:** реестры `pwpwarfare:*`, `pwp_medicine:*`; ассеты/lang `pwp_core_client`, `pwp_lobby`, `pwp_cosmetics`, `pwp_medicine`, `pwpwarfare`. Строка `"pwp_core_client"` — неймспейс, не modid.
 - `@Mod.EventBusSubscriber(modid = …)` — только `pwpcore` (в pwp-core) или `pwpwarfare` (в pwp-game), иначе Forge молча не подпишет класс.
 - Forge-конфиги бывших модов — с прежними именами файлов (`pwp_medicine-common.toml`, `pwplimit-server.toml`, `pwpblast.toml`).
 
@@ -52,7 +53,7 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 - Экран ранней загрузки клиента (окно Forge, где грузятся моды) — мод SimpleCustomEarlyLoading; фоны, APNG-анимации и конфиг
   (`config/simple-custom-early-loading*`, провайдер в `config/fml.toml`) собирает `tools\pwp-loading-screen.ps1 [-Prism]`
   в Pwpfiles из фонов меню (`textures/gui/bg`); руками не править, игрокам — через `gen.ps1` → `file_manifests`.
-- Деплой: `tools\pwp-server.ps1 -Build -Server <лобби>,<match_template>` (старые jar → `mods_backup_<дата>`). Полный локальный стенд — `tools\pwp-local.ps1 -Build -Start`; пульт управления — ярлык «PWP Панель» →
+- Деплой: `tools\pwp-server.ps1 -Build -Server <лобби>,<match_template>` (старые jar → `mods_backup_<дата>`; `map_config.json` карт — из репо `maps\` в папки карт лобби, старый → `maps_backup_<дата>`). Полный локальный стенд — `tools\pwp-local.ps1 -Build -Start`; пульт управления — ярлык «PWP Панель» →
   `tools\pwp-control.ps1` → `tools\panel\pwp_panel.py` (stdlib Python, веб-окно Edge, `127.0.0.1:8765`, токен в заголовке):
   серверы запускает без окон с выводом в `pwp-local\panel\logs`, секреты в браузер не отдаёт, настройки пишет с копией в
   `pwp-local\panel\backups`; новая настройка/часть стенда — схема или запись в `pwp_panel.py`, подписи TOML — `labels_ru.json`.
@@ -73,6 +74,8 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 - Клиенту не доверять: C→S несёт только идентификаторы/намерение, сервер сам проверяет право и сам строит предметы/состояние.
 - Отказ действия игрока — всегда с причиной (`PlayerFeedback.deny/info`, ключ lang). Молча — только для заведомо битого ввода.
 - Кик/`disconnect()` в цикле по `getPlayerList().getPlayers()` — только по копии списка: на серверном потоке игрок удаляется сразу (CME).
+- Строка в чат о потерях и делах команды (ФОБ, ралли, тикеты, отряд) — только `PacketHandler.tellTeam` (своим и
+  модератору-наблюдателю), не `broadcastSystemMessage`.
 
 ### Сеть
 - Новый пакет — сеть v2: record `Net.C2S` (с `validate()`) / `Net.S2C`, регистрация через `Net.Registrar` **в конец** канала. Один пакет = одно действие. Большие строки S→C — `Payloads.writeLarge`.
@@ -118,7 +121,9 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
   низ чата — над HP/БК (`HudZones.chatBottom`).
 - Подсказка-текст в HUD — `WHud.hintPlate` (перенос строк), не `stackPlate` с `null`-значением (режет троеточием).
   Отказ `PlayerFeedback` (экшенбар → `FeedbackMessageBlock`) переносится в ширину низа-центра, /title ужимает `TitleFit`.
-  Табло Tab — колонки только через `ScoreboardLayout` (pwp-logic, тест на окнах и GUI 2/3/4). Плашки в технике — `ClientVehicleSeats.vehicleStack()` (справа снизу HUD SBW). Номер отряда игроку — `SquadUIHelper.displayNumber`, не `squad.id`.
+  Табло Tab — колонки только через `ScoreboardLayout` (pwp-logic, тест на окнах и GUI 2/3/4); про врага `ScoreboardData`
+  шлёт только ник и пинг (ни очков, ни тикетов). Тикеты врага клиенту не уходят вообще (`TeamVisibility.tickets`
+  → `HIDDEN_TICKETS`, на экране — `ticketsText`); сменилась команда/наблюдение — досылает `PacketHandler.viewersChanged`. Плашки в технике — `ClientVehicleSeats.vehicleStack()` (справа снизу HUD SBW). Номер отряда игроку — `SquadUIHelper.displayNumber`, не `squad.id`.
 - Имя карты и режима игроку — `MatchNames` (warfare-клиент: `gui.pwpwarfare.map.name.<id>`, `pwp_core.mode.<id>`), не id.
 - «Главная» лобби — `HomeTabRenderer`: «ждём N игроков» до старта/«Плацдарма»/больших режимов — `LobbyHome.goal`, пороги —
   тип `DataRequests` `lobbySeeding`; карточка в правую колонку (задания, уровень) — `HomeTabRenderer.sideSlot`.
@@ -128,11 +133,12 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 - Клавиши — `KeyMapping` (переназначаемые); важная клавиша — в `assets/pwp_core_client/controls/whitelist.json`.
 - Клавиша в подсказке — только `KeyNames.of(KeyMapping)` (латиница по коду GLFW, мышь — ЛКМ/ПКМ), не `getTranslatedKeyMessage`.
 - Точка мира на экране — `ScreenProjection` с FOV кадра `RenderedFov.get()`, не `options.fov()`.
-- Рисуешь в мире (`RenderLevelStageEvent`): не `AFTER_LEVEL` (Forge 47.x отдаёт туда PoseStack проекции, не камеры);
-  в `AFTER_WEATHER` поворот камеры уже и в глобальной modelview — сбрось её в единичную на время рисования (как `WorldMarkersHud`).
+- Рисуешь в мире поверх всего (`RenderLevelStageEvent`) — как `WorldMarkersHud`: PoseStack камеры снять в `AFTER_WEATHER`,
+  рисовать в `AFTER_LEVEL` с единичной глобальной modelview. В `AFTER_LEVEL` Forge 47.x отдаёт PoseStack проекции, не камеры;
+  в `AFTER_WEATHER` поворот камеры уже и в modelview (дважды), а при «Фантастической» графике это слой погоды — без глубины уходит под блоки.
 
 ### Игровые системы — точки входа
-- Доступность кита — только `KitAccess.unavailableReason` (→ `KitLimits`); кит игрока — `KitUtil.getEffectiveKit`; синхронизация — `KitUtil.syncMyKit` (сбросил `CURRENT_KIT` — синхронизируй, иначе клиент «видит» кит).
+- Доступность кита — только `KitAccess.unavailableReason` (→ `KitLimits`; минимум отряда по режиму — `KitLimits.minSquadFor`, в «Разминке» его нет); кит игрока — `KitUtil.getEffectiveKit`; синхронизация — `KitUtil.syncMyKit` (сбросил `CURRENT_KIT` — синхронизируй, иначе клиент «видит» кит).
 - Лидер отряда — только роль лидера (`KitLimits` причина `leader_kit`, роль — `KitAccess.leaderKitFor`); стал лидером
   (создал, повышен, унаследовал) — `SquadActions.onBecameLeader`. Рекомендованная роль — `RoleAdvice` (в `sendKitMenu`
   как «выбранная», пока своей нет); «Быстро в отряд» — `SquadPick`; готовность команд к досрочному старту — `ReadyRules`.
@@ -149,6 +155,9 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
   (сервер) в ответах, прошедших видимость (Tab — только своей команде); рисовать — только `CosmeticBadges.draw`
   (рядом с ником — раскладка `NameBadgeFit`: ник не режется ради титула, не влезают — титул второй строкой).
   Значки нашивок — `tools/generate_patch_icons.py` (список = `CosmeticRules.PATCH_ICONS`). Поле ввода в UI-ките — `UITextField`.
+- Визуалы основателя («демон»: крылья, нимб, печать, частицы, перелив ника в Tab) — только OWNER в креативе (`FounderFx`,
+  pwp-logic); кто горит — сервер `FounderService` → `FounderFxPacket`, рисует клиент (`FounderLayer`, `FounderFxClient`).
+  Крылья — Icarus с разрешения автора, авторы в `textures/founder/CREDITS.md`; текстуры — `tools/generate_founder_fx.py`.
 - Чат — только через `ChatGuard.filter` (фильтр `config/pwp_chat_filter.txt` + антиспам + мут `/pwpmute`); новый канал чата обязан идти через него.
 - Уведомления игроку — одна система `UIToast` (на экранах — справа сверху, в HUD — ярус ленты `HudZones.feed()`); сервер → клиент — `PacketNotification` (ключ lang). Своих тостов/лент не заводить.
 - Мейн-зона (`MainZoneGuard`) стирает в мейне всё, кроме игроков, техники PWP, предметов и Display; служебная сущность
@@ -156,6 +165,8 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 - Размер экранов PWP отдельно от GUI Minecraft — `ScreenScale` (настройка `core.screen_scale`); экраны — классы
   `com.pwp.*`/`com.pigeostudios.*`.
 - Пауза матча — `MatchPauseGuard` (всё замерло на сервере); огонь блокируется через `MainZoneFireGuard.isFireBlocked` (мейн-зона и пауза).
+- Прочность радио ФОБа под огнём — `FobDamage` (pwp-logic), события `FobDamageEvents` (взрывы по `ExplosionEvent.Start`,
+  пули TaCZ/SBW); HP — `fobHealth` в Forge-TOML, своя команда не бьёт, чинят ПКМ лопатой; взрывом блок не сносится.
 - Ресурсы ФОБа — `FobSupply` (pwp-logic): «Стройка» (`HubBlockEntity.getMaterials`) и «Патроны» (`getAmmo`) раздельно, новый ФОБ с нуля (без логистики у команды — `SmallModeRules.fobStartSupply`); пополнение кита — `ResupplyHandler.refillKit`. Лопата — `ShovelRules` (ПКМ строит, ЛКМ разбирает/подкапывает, `ShovelService`).
 - Логистика — `LogisticsService` + `TruckSupply`: бак грузовика (`VEHICLE_BUILD` + `VEHICLE_MATS` ≤ `VEHICLE_MAX_MATS`), выгрузка/загрузка — пункты меню техники J; радио ставят у своего грузовика, не в мейне и не ближе 30 блоков к своему (`FobPlacement`); выгружают и у недостроенного ФОБа, забирают — только с достроенного (`VehicleActions.logistics(…, fobBuilt, …)`). Ящик (`SupplyCrateEntity`) — только сброс командира.
 - Смена роли живым — `RoleChangeService` (+ `RoleSource`); мешок патронов — `AmmoBagService`; станция техники — `VehicleStationBlockEntity` (ремонт за стройку, БК за патроны); брошенная техника — `VehicleAbandonService`.
@@ -164,15 +175,31 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 - Метки: приказы отряда/звена и пинги — в мире и на карте (дальномер только у приказа), метки карты и «враг здесь» —
   только карта и компас; правила — `WorldMarks` (pwp-logic), рендер в мире — один `WorldMarkersHud` (мировые
   координаты, не HUD-проекция). Ставят только SL/FTL — `MarkerManager.canPlace`.
-- Жалобы — `ReportService.report/auto`; история наказаний — `CoreApi.recordPunishment`.
+- Обращения (жалобы и «позвать админа») — `ReportService.report/help/followUp/auto` → core `ReportController`. Антиспам и
+  склейка повторов — только `TicketRules` (pwp-logic `src/progress`, общие с core: одно открытое обращение автора на
+  игрока). Очередь F6 → «Обращения» → «Жалобы» группирует `ReportCases` (одно дело на нарушителя), подсказка наказания —
+  `ModerationAdvice`; ответы авторам — core `player_inbox` → `TicketInbox` (опрос на любом сервере). История
+  наказаний — `CoreApi.recordPunishment`.
+- Наблюдение модератора (трассеры, рамки, пути пуль, камера за игроком) — сервер `warfare/observe/ObserverService`
+  (счётчики — `ShotBook`, pwp-logic), клиент `client/observe`. Позиции и пули шлются только при `viewerKey == ALL`
+  и правах MODERATOR+: любой новый поток «всё про всех» — через ту же проверку, иначе это wallhack.
 - «До боя не хватает N» — одно правило `SeedingGoal` (pwp-logic `src/progress`: лобби `LobbyHome.goal`, core
   `GET /api/v1/public/seeding`, бот); пороги лобби уходят в core в heartbeat (`Heartbeat.seeding`). Призыв бота —
   `bots/seeding_call.py` (каналы `DISCORD_CALL_CHANNEL_ID`/`TG_CALL_CHAT_ID`, пусто — выключено).
 - «Чем убит» — правило `DeathInfo` (pwp-logic, видимость: врагу без ника), сервер `DeathInfoService.send` (нок и смерть
   без нока), клиент `ClientDeathInfo.line()` (нок, экран смерти, плашка над картой меню K). Своё убийство без стрелка
   (как зона мейна — `DeathInfoService.killInEnemyMain`) — своя причина в конец `DeathInfo.Cause`, не «Ранение».
+- Кто нанёс урон — `DamageOwner.of` (warfare `util`), не `getSource().getEntity()`: мины и C4 SBW не `Projectile`, а
+  хозяина-покойника SBW не находит. Новый заряд SBW — его id в `DamageOwner.CHARGES`.
 - Приглашение в отряд — `SquadInvites` (pwp-logic) + `SquadInviteService` (книга в памяти, 60 с); вступление мимо замка —
   только `SquadActions.join(…, invited = true)`.
+- Звено: кто-то перестал командовать звеном (ушёл, исключён, переведён, унаследовал отряд) — `SquadActions.passFireteamLead`
+  (правило `FireteamRules`), бойцу — тост `notifyMember`. Часы лидера на сервере — `PlayerHours` (из профиля core при входе,
+  без отдельного запроса) → `SquadActions.leaderHours` → тег `LeaderHours` в пакете отрядов.
+- Степень победы — `VictoryDegree` (pwp-logic) от тикетов на GO (`MatchState.blue/redStartTickets`), считает сервер в
+  `executeVictory`, клиенту — только код в `PacketOpenVictoryScreen`. Заставка старта боя — `MatchIntroService.send` на GO
+  → `MatchIntroOverlay` (вместо /title); значок дивизии — `DivisionIcon` (PNG из `tools/generate_division_icons.py`),
+  звуки начала и конца матча — `ModSounds.MATCH_*` (`tools/generate_match_sounds.py`, нужен ffmpeg).
 - Возврат в лобби после матча — только `MatchShutdown.schedule` (`MatchStatsTracker.scheduleServerShutdown` зовёт его).
 - Публичная статистика сайта — `PublicStats.aggregate` (сборка без SQL, тест `PublicStatsTest`, кэш 60 с) + `PublicStatsRepository`;
   uuid наружу не отдаётся, ник — только в рекордах. Новый график — поле в `aggregate`, рисунок — своя функция `draw*` сайта.
@@ -182,6 +209,11 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 - «Баг или идея» — карточка `PWPFeedbackScreen` → `ProgressData.SendFeedback` → `FeedbackService.submit` (кулдаун,
   координаты, карта/режим через `FeedbackService.matchContext`, версии, хвост лога) → core `player_feedback` → боты
   (`reports_feed.poll_feedback`). Лог чистится дважды — `FeedbackRules` (pwp-logic): клиенту не доверяем.
+  У бага обязательна связь Telegram/Discord (`FeedbackContact`, видят только админы). Статусы — `FeedbackStatus`,
+  переписка — `feedback_messages`; ответ/статус (`FeedbackData.Answer`, веб-модерация) уходит автору через `player_inbox`.
+- Все обращения — одним видом: у админа вкладка F6 «Обращения» (`TicketsTab`: `ReportsTab` + `FeedbackTab`, баги —
+  ADMIN+), у игрока «Мои обращения» (`MyTicketsPane`, общая для «Сообщества» и «Бага или идеи»). Переписка рисуется
+  только `UIChat` (реплики — `TicketBubbles`), в веб-модерации — те же карточки с пузырями.
 - Уровень, задания недели, «Основатель», воронка, D1/D7 — правила в `pwp-logic/src/progress/java` (`LevelCurve`,
   `WeeklyQuests`, `FounderAward`, `Funnel`, `Retention`); эти исходники компилируют pwp-core И core-service — одна формула.
   Прогресс заданий начисляет core при записи матча (`MatchController` → `QuestService.applyMatch`), не клиент. Показ:
@@ -195,7 +227,10 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
   `StagingService.selectTeam`.
 - Голосования лобби — `VotePhases` (карта 60 / режим 30 / стороны 30 с; один вариант — фаза пропускается); режимы
   голосования — `GameModes.votable` («Стычки» и «Разминки» там нет) + сидинг `Seeding.modes` (1–5 игроков —
-  «Разминка», если карта объявила `modes.warmup`; с 6 разминка кончается — `MatchWatchdogTicker`). «Плацдарм» — при
+  «Разминка», если карта объявила `modes.warmup`; с 6 она идёт ещё 5 мин боя и кончается — `WarmupCountdown`,
+  `MatchWatchdogTicker`). Разминка и стрельбище не идут в статистику (`StatModes`: мод не шлёт `saveStats`, core
+  отсеивает их из сайта и истории), XP/Coins/задания — идут; новый запрос по `match_history` для статистики — с
+  `PublicStatsRepository.countedMode`. «Плацдарм» — при
   онлайне ≤ 20 (`Seeding.withinPlayerCap`); подсказка «Главной» — `LobbyHome.goal(…, warmup, micro)` по режимам,
   объявленным картами (тип `lobbySeeding`), чтобы не обещать режим, которого сидинг не выберет.
 - Своя раскладка режима — `modes.<режим>` в `map_config` (`pattern` + `mainZones`/`spawns`/`mapBounds`/`vehicleSpawners`),
@@ -214,9 +249,30 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
   слотов своих ролей по кругу). Скин машины — поле `skin` пула (SkinId SBW/FCP) → `VehicleSpawning.applySkin`.
 - Таймауты входа (Forge-рукопожатие дольше 30 с): клиент — `ConnectionTimeoutMixin`, сервер — `ServerLoginTimeoutMixin` и `-Dforge.readTimeout` (матчам ставит `ServerManager`).
 - Сторож матча — `MatchWatchdog`; AFK — `AfkTicker`/`AfkWatch` (в «Разминке» кика нет); тимкилл — `TeamkillLadder`; закрепление техники — `VehicleClaim` (лимит на отряд), резерв слота площадки — `PadReserve`.
+- Уничтоженная машина SBW остаётся остовом (`isAlive`, флаг `isWreck`): проверка — `VehicleLossEvents.isWreck`, не
+  `isAlive`; метку снимает `settleWrecks` (каждый тик), остов не чинят и не пополняют; груз и лут обломков стирает
+  `SbwVehicleWreckMixin` (обновил SBW — проверь, что подбитая машина ничего не роняет).
 - Убрать машину без последствий боя (админ, возврат брошенной) — `VehicleActionService.removeQuietly`: голый `discard()` = `DISCARDED`, снимает тикеты и высыпает груз.
+- Прикапывание мин (удержание ПКМ лопатой) — `MineBurial` (pwp-logic) + `MineBurialService`: меняется только картинка
+  (`MineBurialOffsetMixin`, клочки грунта `ClientMineBurial`), сущность не двигать — мины SBW срабатывают по хитбоксу;
+  только TM-62 и BLU-43 (Claymore стоит над землёй); обновил SBW — проверь высоту их моделей (`Kind.sink`).
 - Разбор установок-сущностей лопатой — `Emplacements` (метка при постройке); прогрузка всей карты — `MapPregen` (флаг `data/pwp_map_pregen.txt`).
 - Совместимость со SBW 0.8.9.2: vvp — `VvpCompat`, DragonRise — `DamageModifierCompatMixin`; обновляешь SBW, vvp или DragonRise — проверь урон по их машинам.
+- Дроны uncomplicated-fpv — свой модуль `pwp-fpv` (оригинальный jar не ставить: тот же modid, деплой-скрипты его
+  убирают). Правила матча — API мода `DroneLinkPolicy` (в PWP — `DroneLinkRules`: деплой, мейн-зона), не миксины на
+  мод. Дальность/сигнал — `uncomplicatedfpv-server.toml` (`link_range_blocks` — где связь рвётся в поле), вертикаль —
+  `VerticalFlight`, батарея OSD — `BatteryModel` (тесты `gradlew :pwp-fpv:test`); монитор SBW и HUD — `MonitorViewHandler`.
+  SBW в модуле — через `fg.deobf` из `Pwpfiles/mods` (по SRG-jar не компилируется `super` у переопределений SBW).
+- Камера дрона дальше своих чанков — аддон `sbw_mavic_extender` (переносит центр прогруза клиента на дрон); чанки
+  оператора на выходе бережёт `MavicChunkReturnMixin` + `DroneViewChunks` — обновляешь аддон, проверь его методы
+  `setCenter`/`forget`/`resendSquare`.
+- Болванчики (тестовые игроки лобби и матча; вкладка «Боты» админ-панели, фолбэк `/pwpbot`) — `BotService`/`BotBrain`,
+  приказы `BotOrders`, взгляд и стрельба `BotGaze`, «суета» `BotChaos`, переброс лобби ↔ матч `BotTravel` (файлы `pwp_bots_*.json`), правила —
+  `BotRules`/`BotSteering`/`BotHandoff` (pwp-logic). Это `ServerPlayer` с `BotConnection` (тикает сервис), действуют теми
+  же путями, что и люди; ответ сервера боту — `Bots.takeReply` (отчёт «кому отказано»). Касается людей (core, баны,
+  AFK, воронка, наказания, роли, сторож пустого матча) — пропускай `Bots.isBot`; считает занятые места (онлайн,
+  очередь, резерв, сидинг) — `Bots.slotCount`/`occupiesSlot`. Матч с ботами пишется в core (боты — игроки
+  `BOT_NN`) только при включённой «Писать статистику в базу».
 - Мотор FCP — только `FcpEngine` (рефлексия, FCP необязателен); раздел «Двигатель» меню J — правило `EngineMenu` (pwp-logic), сервер `EngineStartService` (удержание пункта = `WarfareRadialScreen.Entry.hold`).
 - Рация B/G — `RadioPtt` (клавиши опрашиваются раз в тик: автоповтор и кнопки мыши) шлёт канал и сам открывает микрофон
   SVC (`SvcRadioPttMixin`: SVC читает свою PTT сырым GLFW, `KeyMapping.setDown` на ней бесполезен); маршрут голоса и

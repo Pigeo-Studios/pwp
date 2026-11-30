@@ -11,6 +11,7 @@ import com.pwp.coreclient.gui.theme.PWPTheme;
 import com.pwp.coreclient.gui.theme.PWPTheme.Colors;
 import com.pwp.coreclient.gui.theme.PWPTheme.Spacing;
 import com.pwp.coreclient.ui.UIDraw;
+import com.pwp.coreclient.ui.UITooltip;
 import com.pwp.coreclient.ui.layout.Align;
 import com.pwp.coreclient.ui.layout.Rect;
 import java.util.ArrayList;
@@ -124,6 +125,7 @@ public final class SquadList {
         int cmdId = myTeam.contains("BLUE") ? ClientData.blueCMDId : ClientData.redCMDId;
         String me = mc.player.getScoreboardName();
         int idx = 0;
+        UITooltip.Content tip = null;
         for (Row row : layout(area, topInset, expanded, font)) {
             Rect r = row.rect();
             if (r.bottom() < area.y() || r.y() > area.bottom()) {
@@ -131,9 +133,18 @@ public final class SquadList {
                 continue;
             }
             WarfareWorldData.Squad sq = row.squad();
+            boolean hovered = r.contains(mx, my) && area.contains(mx, my);
             if (row.member() != null) {
                 renderMember(g, font, r, sq, row.member(), me);
+                if (hovered && row.member().equals(sq.leader)) tip = leaderTip(sq);
                 continue;
+            }
+            // строка отряда (не кнопки замка, раскрытия и действия) — подсказка о лидере
+            if (hovered
+                    && !row.lock().contains(mx, my)
+                    && !row.arrow().contains(mx, my)
+                    && !row.action().contains(mx, my)) {
+                tip = leaderTip(sq);
             }
             idx++;
             boolean cmd = sq.id == cmdId && cmdId != -1;
@@ -182,6 +193,29 @@ public final class SquadList {
                     Colors.lerp(open ? Colors.ACCENT : PWPTheme.Text.MUTED, PWPTheme.Text.HEADING, ah));
             if (row.act() != Act.NONE) renderAction(g, font, row, mx, my);
         }
+        hoverTip = tip;
+    }
+
+    /** Подсказка под курсором из последнего {@link #render} — рисовать после {@code disableScissor}. */
+    private static UITooltip.Content hoverTip;
+
+    public static void renderTooltip(GuiGraphics g, int mx, int my) {
+        UITooltip.Content tip = hoverTip;
+        hoverTip = null;
+        if (tip == null) return;
+        g.pose().pushPose();
+        g.pose().translate(0, 0, 400);
+        UITooltip.render(g, tip, mx, my, g.guiWidth(), g.guiHeight(), 1F);
+        g.pose().popPose();
+    }
+
+    /** Подсказка у лидера: «Командир отряда: ник · N ч на сервере» (часы — с сервера, неизвестны — без них). */
+    private static UITooltip.Content leaderTip(WarfareWorldData.Squad sq) {
+        if (sq.leader == null || sq.leader.isEmpty()) return null;
+        Component title = Component.translatable("gui.pwpwarfare.squad.leader_tip", sq.leader);
+        if (sq.leaderHours < 0) return UITooltip.Content.of(title);
+        return new UITooltip.Content(
+                title, List.of(Component.translatable("gui.pwpwarfare.squad.leader_hours", sq.leaderHours)));
     }
 
     private static void renderAction(GuiGraphics g, Font font, Row row, int mx, int my) {

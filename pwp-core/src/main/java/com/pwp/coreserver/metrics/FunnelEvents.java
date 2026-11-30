@@ -47,6 +47,7 @@ public final class FunnelEvents {
     /** Шаг игрока; повтор в той же сессии/матче — без записи. Без ключа core — ничего. */
     public static void record(UUID uuid, Funnel.Step step) {
         if (uuid == null || step == null || !CoreApi.isConfigured()) return;
+        if (com.pwp.api.bot.Bots.isBot(uuid)) return;
         if (!SEEN.add(uuid + "|" + step.id())) return;
         JsonObject e = new JsonObject();
         e.addProperty("uuid", uuid.toString());

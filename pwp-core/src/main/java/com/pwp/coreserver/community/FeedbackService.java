@@ -4,6 +4,7 @@ import com.google.gson.JsonObject;
 import com.pwp.api.core.CoreApi;
 import com.pwp.api.feedback.FeedbackLimits;
 import com.pwp.api.feedback.FeedbackRules;
+import com.pwp.api.moderation.TicketRules;
 import com.pwp.api.time.GameClock;
 import com.pwp.api.util.ServerThread;
 import com.pwp.coreclient.network.data.DataRequests;
@@ -43,9 +44,10 @@ public final class FeedbackService {
 
     private FeedbackService() {}
 
-    public static void submit(ServerPlayer p, String kind, String text, String clientLog) {
+    public static void submit(ServerPlayer p, String kind, String text, String clientLog, String contact) {
         String k = kind == null ? "" : kind.toLowerCase(Locale.ROOT);
         String err = FeedbackRules.textError(k, text);
+        if (err == null) err = FeedbackRules.contactError(k, contact);
         if (err != null) {
             reply(p, false, err, "");
             return;
@@ -63,6 +65,8 @@ public final class FeedbackService {
         }
         LAST.put(p.getStringUUID(), now);
         JsonObject o = build(p, k, text.strip(), clientLog);
+        // связь — только у бага; в лог сервера не пишется
+        o.addProperty("contact", FeedbackRules.BUG.equals(k) ? contact : "");
         LOG.info(
                 "Баг/идея от {}: {} ({} символов лога)",
                 p.getGameProfile().getName(),
@@ -83,6 +87,45 @@ public final class FeedbackService {
                 reply(online, false, ERR_CORE, "");
             }
         });
+    }
+
+    private static final long MESSAGE_COOLDOWN_MS = 10_000L;
+    private static final Map<String, Long> LAST_MESSAGE = new ConcurrentHashMap<>();
+
+    /** Дописка игрока в свой баг или идею. */
+    public static void followUp(ServerPlayer p, long id, String text) {
+        String clean = TicketRules.clean(text, TicketRules.TEXT_MAX);
+        if (clean.isEmpty()) return;
+        long now = GameClock.realMillis();
+        Long last = LAST_MESSAGE.get(p.getStringUUID());
+        if (last != null && now - last < MESSAGE_COOLDOWN_MS) {
+            say(p, "pwp_core.report.error.cooldown", ChatFormatting.RED);
+            return;
+        }
+        LAST_MESSAGE.put(p.getStringUUID(), now);
+        String name = p.getGameProfile().getName();
+        ServerThread.thenForPlayer(CoreApi.feedbackMessage(id, p.getStringUUID(), name, clean), p, (online, resp) -> {
+            if (CoreApi.isSuccess(resp)) {
+                say(online, "pwp_core.ticket.message_sent", ChatFormatting.GREEN);
+                ReportService.notifyStaff(
+                        online.server,
+                        Component.translatable("pwp_core.feedback.staff_message", "#" + id, name, clean),
+                        name);
+                return;
+            }
+            LAST_MESSAGE.remove(online.getStringUUID());
+            String code = resp != null && resp.has("error") ? resp.get("error").getAsString() : "";
+            say(
+                    online,
+                    "closed".equals(code)
+                            ? "pwp_core.report.error.closed"
+                            : TicketRules.Decision.parse(code) != null ? "pwp_core.report.error." + code : ERR_CORE,
+                    ChatFormatting.RED);
+        });
+    }
+
+    private static void say(ServerPlayer p, String key, ChatFormatting color) {
+        p.sendSystemMessage(Component.translatable(key).withStyle(color));
     }
 
     /** Отказ core по частоте ({@code error: rate_limited}) или null. */

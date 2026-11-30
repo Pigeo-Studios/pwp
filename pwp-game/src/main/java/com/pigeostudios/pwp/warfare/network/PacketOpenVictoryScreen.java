@@ -22,6 +22,16 @@ public class PacketOpenVictoryScreen {
     public final int matchHeadshots;
     public final int matchScore;
     public final int matchDurationSec;
+    /** Код {@code VictoryDegree} (сервер считает сам: тикеты врага клиенту не уходят). */
+    public final String degree;
+    /** Для этого игрока: 1 — победа, 2 — поражение, 0 — без команды (наблюдатель). */
+    public final byte outcome;
+    /** Фракция проигравших — второй флаг на экране итогов. */
+    public final String loserFaction;
+
+    public static final byte OUTCOME_NONE = 0;
+    public static final byte OUTCOME_WIN = 1;
+    public static final byte OUTCOME_LOSE = 2;
 
     public PacketOpenVictoryScreen(
             String winnerName,
@@ -37,7 +47,10 @@ public class PacketOpenVictoryScreen {
             int matchRevives,
             int matchHeadshots,
             int matchScore,
-            int matchDurationSec) {
+            int matchDurationSec,
+            String degree,
+            byte outcome,
+            String loserFaction) {
         this.winnerName = winnerName;
         this.winnerFaction = winnerFaction;
         this.subText = subText;
@@ -52,6 +65,9 @@ public class PacketOpenVictoryScreen {
         this.matchHeadshots = matchHeadshots;
         this.matchScore = matchScore;
         this.matchDurationSec = matchDurationSec;
+        this.degree = degree != null ? degree : "";
+        this.outcome = outcome;
+        this.loserFaction = loserFaction != null ? loserFaction : "";
     }
 
     public static void encode(PacketOpenVictoryScreen msg, FriendlyByteBuf buf) {
@@ -69,6 +85,9 @@ public class PacketOpenVictoryScreen {
         buf.writeInt(msg.matchHeadshots);
         buf.writeInt(msg.matchScore);
         buf.writeInt(msg.matchDurationSec);
+        buf.writeUtf(msg.degree, 32);
+        buf.writeByte(msg.outcome);
+        buf.writeUtf(msg.loserFaction, 64);
     }
 
     public static PacketOpenVictoryScreen decode(FriendlyByteBuf buf) {
@@ -86,7 +105,10 @@ public class PacketOpenVictoryScreen {
                 buf.readInt(),
                 buf.readInt(),
                 buf.readInt(),
-                buf.readInt());
+                buf.readInt(),
+                buf.readUtf(32),
+                buf.readByte(),
+                buf.readUtf(64));
     }
 
     public static void handle(PacketOpenVictoryScreen msg, Supplier<Context> ctx) {
@@ -107,7 +129,10 @@ public class PacketOpenVictoryScreen {
                                 msg.matchRevives,
                                 msg.matchHeadshots,
                                 msg.matchScore,
-                                msg.matchDurationSec)));
+                                msg.matchDurationSec,
+                                msg.degree,
+                                msg.outcome,
+                                msg.loserFaction)));
         ctx.get().setPacketHandled(true);
     }
 }

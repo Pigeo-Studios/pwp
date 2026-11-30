@@ -4,12 +4,16 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.pwp.api.core.CoreApi;
+import com.pwp.api.moderation.TicketRules;
 import com.pwp.api.net.Net;
 import com.pwp.api.net.Validate;
 import com.pwp.api.security.AccessLevel;
 import com.pwp.api.security.PwpPermissions;
 import com.pwp.api.util.ServerThread;
 import com.pwp.coreserver.community.ReportService;
+import com.pwp.coreserver.community.TicketInbox;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.FriendlyByteBuf;
@@ -17,57 +21,135 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
- * Жалобы и история наказаний для GUI (этап 10a).
+ * Обращения (жалобы и «позвать админа») и история наказаний для GUI.
  *
  * <ul>
- *   <li>C2S {@link Send} — жалоба игрока (экран «Пожаловаться» в паузе): ник, причина из списка, подробности
- *   <li>тип {@code adminReports} (MODERATOR+) — открытые жалобы из core; core недоступен — с этого сервера
- *   <li>C2S {@link Close} (MODERATOR+) — закрыть жалобу
+ *   <li>C2S {@link Send}/{@link Help}/{@link Follow} — игрок: жалоба, просьба о помощи, дописка в своё обращение
+ *   <li>C2S {@link Claim}/{@link Reply}/{@link Resolve} (MODERATOR+) — взять в работу, ответить, закрыть с вердиктом
+ *   <li>тип {@code adminReports} (MODERATOR+, q {@code status}) — очередь с перепиской; core недоступен — этот сервер
+ *   <li>тип {@code adminReportTarget} (MODERATOR+, q {@code uuid}) — наказания и прошлые жалобы на игрока
+ *   <li>тип {@code myTickets} — свои обращения с ответами; тип {@code reportTargets} — на кого можно пожаловаться
  *   <li>тип {@code adminPlayerHistory} (MODERATOR+, q {@code name}) — история наказаний игрока онлайн
  * </ul>
  */
 public final class ReportData {
     public static final String REPORTS_TYPE = "adminReports";
+    public static final String TARGET_TYPE = "adminReportTarget";
+    public static final String MINE_TYPE = "myTickets";
+    public static final String TARGETS_TYPE = "reportTargets";
     public static final String HISTORY_TYPE = "adminPlayerHistory";
-    public static final String ACTION_CLOSE = "report.close";
+    public static final String ACTION_CLAIM = "report.claim";
+    public static final String ACTION_REPLY = "report.reply";
+    public static final String ACTION_RESOLVE = "report.resolve";
+    private static final int IDS_MAX = 100;
+    private static final int QUEUE_LIMIT = 200;
 
     private ReportData() {}
+
+    private static boolean staff(ServerPlayer p) {
+        return PwpPermissions.has(p, AccessLevel.MODERATOR);
+    }
+
+    private static JsonObject denied() {
+        JsonObject o = new JsonObject();
+        o.addProperty("error", AdminAction.ERR_NO_PERMISSION);
+        return o;
+    }
+
+    private static boolean array(JsonObject r) {
+        return CoreApi.isSuccess(r) && r.has("data") && r.get("data").isJsonArray();
+    }
 
     public static void registerData() {
         DataRequests.register(REPORTS_TYPE, new DataRequests.Handler() {
             @Override
             public CompletableFuture<JsonObject> fetch(ServerPlayer p, JsonObject q) {
-                if (!PwpPermissions.has(p, AccessLevel.MODERATOR)) return DataRequests.empty();
-                return CoreApi.listReports("open", 0, 50);
+                if (!staff(p)) return DataRequests.empty();
+                String status = "closed".equals(DataRequests.str(q, "status", "open")) ? "closed" : "open";
+                return CoreApi.listReports(status, QUEUE_LIMIT);
+            }
+
+            @Override
+            public String toJson(ServerPlayer p, JsonObject q, JsonObject r) {
+                if (!staff(p)) return denied().toString();
+                JsonObject o = new JsonObject();
+                o.addProperty("me", p.getGameProfile().getName());
+                o.addProperty("status", DataRequests.str(q, "status", "open"));
+                JsonArray online = new JsonArray();
+                p.server
+                        .getPlayerList()
+                        .getPlayers()
+                        .forEach(pl -> online.add(pl.getGameProfile().getName()));
+                o.add("online", online);
+                if (array(r)) {
+                    o.addProperty("source", "core");
+                    o.add("tickets", r.getAsJsonArray("data"));
+                } else {
+                    o.addProperty("source", "local");
+                    o.add("tickets", localTickets());
+                }
+                return o.toString();
+            }
+        });
+
+        DataRequests.register(TARGET_TYPE, new DataRequests.Handler() {
+            @Override
+            public CompletableFuture<JsonObject> fetch(ServerPlayer p, JsonObject q) {
+                String uuid = DataRequests.str(q, "uuid", "");
+                if (!staff(p) || !uuid.matches("[0-9a-fA-F-]{32,36}")) return DataRequests.empty();
+                return CoreApi.getPunishments(uuid).thenCombine(CoreApi.reportTarget(uuid), (history, counts) -> {
+                    JsonObject o = new JsonObject();
+                    if (array(history)) o.add("history", history.get("data"));
+                    if (CoreApi.isSuccess(counts) && counts.has("data")) o.add("counts", counts.get("data"));
+                    return o;
+                });
+            }
+
+            @Override
+            public String toJson(ServerPlayer p, JsonObject q, JsonObject r) {
+                if (!staff(p)) return denied().toString();
+                JsonObject o = r == null ? new JsonObject() : r;
+                o.addProperty("uuid", DataRequests.str(q, "uuid", ""));
+                return o.toString();
+            }
+        });
+
+        DataRequests.register(MINE_TYPE, new DataRequests.Handler() {
+            @Override
+            public CompletableFuture<JsonObject> fetch(ServerPlayer p, JsonObject q) {
+                return CoreApi.reportsBy(p.getStringUUID());
             }
 
             @Override
             public String toJson(ServerPlayer p, JsonObject q, JsonObject r) {
                 JsonObject o = new JsonObject();
-                if (!PwpPermissions.has(p, AccessLevel.MODERATOR)) {
-                    o.addProperty("error", AdminAction.ERR_NO_PERMISSION);
-                    return o.toString();
+                o.addProperty("staff", ReportService.staffOnline(p.server));
+                if (array(r)) o.add("tickets", r.getAsJsonArray("data"));
+                else o.addProperty("error", AdminAction.ERR_CORE_DOWN);
+                return o.toString();
+            }
+        });
+
+        DataRequests.register(TARGETS_TYPE, new DataRequests.Handler() {
+            @Override
+            public CompletableFuture<JsonObject> fetch(ServerPlayer p, JsonObject q) {
+                return DataRequests.empty();
+            }
+
+            @Override
+            public String toJson(ServerPlayer p, JsonObject q, JsonObject r) {
+                JsonObject o = new JsonObject();
+                JsonArray online = new JsonArray();
+                for (ServerPlayer pl : p.server.getPlayerList().getPlayers()) {
+                    if (pl != p) online.add(pl.getGameProfile().getName());
                 }
-                if (CoreApi.isSuccess(r) && r.has("data") && r.get("data").isJsonArray()) {
-                    o.addProperty("source", "core");
-                    o.add("reports", r.getAsJsonArray("data"));
-                } else {
-                    o.addProperty("source", "local");
-                    JsonArray local = new JsonArray();
-                    for (JsonElement e : ReportService.local()) {
-                        JsonObject l = e.getAsJsonObject();
-                        JsonObject x = new JsonObject();
-                        x.addProperty("id", 0);
-                        x.add("server", l.get("server"));
-                        x.add("reporter", l.get("reporterName"));
-                        x.add("target", l.get("targetName"));
-                        x.add("reason", l.get("reason"));
-                        x.add("details", l.get("details"));
-                        x.add("createdAt", l.get("createdAt"));
-                        local.add(x);
-                    }
-                    o.add("reports", local);
+                JsonArray left = new JsonArray();
+                for (ReportService.Left l : ReportService.recentlyLeft()) {
+                    if (p.server.getPlayerList().getPlayerByName(l.name()) == null) left.add(l.name());
                 }
+                o.add("online", online);
+                o.add("left", left);
+                o.addProperty("staff", ReportService.staffOnline(p.server));
                 return o.toString();
             }
         });
@@ -75,7 +157,7 @@ public final class ReportData {
         DataRequests.register(HISTORY_TYPE, new DataRequests.Handler() {
             @Override
             public CompletableFuture<JsonObject> fetch(ServerPlayer p, JsonObject q) {
-                if (!PwpPermissions.has(p, AccessLevel.MODERATOR)) return DataRequests.empty();
+                if (!staff(p)) return DataRequests.empty();
                 ServerPlayer target = p.server.getPlayerList().getPlayerByName(DataRequests.str(q, "name", ""));
                 return target == null ? DataRequests.empty() : CoreApi.getPunishments(target.getStringUUID());
             }
@@ -84,11 +166,9 @@ public final class ReportData {
             public String toJson(ServerPlayer p, JsonObject q, JsonObject r) {
                 JsonObject o = new JsonObject();
                 o.addProperty("name", DataRequests.str(q, "name", ""));
-                if (!PwpPermissions.has(p, AccessLevel.MODERATOR)) {
+                if (!staff(p)) {
                     o.addProperty("error", AdminAction.ERR_NO_PERMISSION);
-                } else if (CoreApi.isSuccess(r)
-                        && r.has("data")
-                        && r.get("data").isJsonArray()) {
+                } else if (array(r)) {
                     o.add("items", r.getAsJsonArray("data"));
                 } else {
                     o.addProperty("error", AdminAction.ERR_CORE_DOWN);
@@ -98,16 +178,42 @@ public final class ReportData {
         });
     }
 
+    /** Обращения из памяти сервера в том же виде, что отдаёт core (номер 0 — действия с ними недоступны). */
+    private static JsonArray localTickets() {
+        JsonArray out = new JsonArray();
+        for (JsonElement e : ReportService.local()) {
+            JsonObject l = e.getAsJsonObject();
+            JsonObject x = new JsonObject();
+            x.addProperty("id", 0);
+            x.add("kind", l.get("kind"));
+            x.add("server", l.get("server"));
+            x.add("reporter", l.get("reporterName"));
+            x.add("reporterUuid", l.get("reporterUuid"));
+            x.add("target", l.get("targetName"));
+            x.add("targetUuid", l.get("targetUuid"));
+            x.add("reason", l.get("reason"));
+            x.add("details", l.get("details"));
+            x.add("createdAt", l.get("createdAt"));
+            x.addProperty("status", "open");
+            out.add(x);
+        }
+        return out;
+    }
+
+    private static void sayError(ServerPlayer sender, String key) {
+        if (key != null) sender.sendSystemMessage(Component.translatable(key).withStyle(ChatFormatting.RED));
+    }
+
     /** Жалоба: ник цели, причина (из {@link ReportService#REASONS}), подробности (необязательно). */
     public record Send(String target, String reason, String details) implements Net.C2S {
         public static void encode(Send m, FriendlyByteBuf b) {
             b.writeUtf(m.target, 16);
             b.writeUtf(m.reason, 24);
-            b.writeUtf(m.details, 200);
+            b.writeUtf(m.details, TicketRules.TEXT_MAX);
         }
 
         public static Send decode(FriendlyByteBuf b) {
-            return new Send(b.readUtf(16), b.readUtf(24), b.readUtf(200));
+            return new Send(b.readUtf(16), b.readUtf(24), b.readUtf(TicketRules.TEXT_MAX));
         }
 
         @Override
@@ -115,41 +221,182 @@ public final class ReportData {
             return Validate.first(
                     Validate.id("target", target, 16),
                     Validate.oneOf("reason", reason, ReportService.REASONS.toArray(String[]::new)),
-                    Validate.optionalText("details", details, 200));
+                    Validate.optionalText("details", details, TicketRules.TEXT_MAX));
         }
 
         @Override
         public void handle(ServerPlayer sender) {
-            String err = ReportService.report(sender, target, reason, details);
-            if (err != null)
-                sender.sendSystemMessage(Component.translatable(err).withStyle(ChatFormatting.RED));
+            sayError(sender, ReportService.report(sender, target, reason, details));
         }
     }
 
-    /** Закрыть жалобу (MODERATOR+). */
-    public record Close(long id) implements Net.C2S {
-        public static void encode(Close m, FriendlyByteBuf b) {
-            b.writeVarLong(m.id);
+    /** «Позвать админа». */
+    public record Help(String text) implements Net.C2S {
+        public static void encode(Help m, FriendlyByteBuf b) {
+            b.writeUtf(m.text, TicketRules.TEXT_MAX);
         }
 
-        public static Close decode(FriendlyByteBuf b) {
-            return new Close(b.readVarLong());
+        public static Help decode(FriendlyByteBuf b) {
+            return new Help(b.readUtf(TicketRules.TEXT_MAX));
         }
 
         @Override
         public String validate() {
-            return id > 0 ? null : "id: " + id;
+            return Validate.text("text", text, TicketRules.TEXT_MAX);
         }
 
         @Override
         public void handle(ServerPlayer sender) {
-            AdminAction.runLocal(sender, ACTION_CLOSE, AccessLevel.MODERATOR, "#" + id, () -> {
-                ServerThread.thenForPlayer(
-                        CoreApi.closeReport(id, sender.getGameProfile().getName()),
-                        sender,
-                        (online, resp) -> DataRequests.refresh(online, REPORTS_TYPE));
-                return null;
+            sayError(sender, ReportService.help(sender, text));
+        }
+    }
+
+    /** Игрок дописывает в своё обращение. */
+    public record Follow(long id, String text) implements Net.C2S {
+        public static void encode(Follow m, FriendlyByteBuf b) {
+            b.writeVarLong(m.id);
+            b.writeUtf(m.text, TicketRules.TEXT_MAX);
+        }
+
+        public static Follow decode(FriendlyByteBuf b) {
+            return new Follow(b.readVarLong(), b.readUtf(TicketRules.TEXT_MAX));
+        }
+
+        @Override
+        public String validate() {
+            return id > 0 ? Validate.text("text", text, TicketRules.TEXT_MAX) : "id: " + id;
+        }
+
+        @Override
+        public void handle(ServerPlayer sender) {
+            sayError(sender, ReportService.followUp(sender, id, text));
+        }
+    }
+
+    private static void writeIds(FriendlyByteBuf b, List<Long> ids) {
+        b.writeVarInt(ids.size());
+        ids.forEach(b::writeVarLong);
+    }
+
+    private static List<Long> readIds(FriendlyByteBuf b) {
+        int n = b.readVarInt();
+        if (n < 0 || n > IDS_MAX) throw new IllegalArgumentException("ids: " + n);
+        List<Long> out = new ArrayList<>(n);
+        for (int i = 0; i < n; i++) out.add(b.readVarLong());
+        return out;
+    }
+
+    private static String checkIds(List<Long> ids) {
+        if (ids.isEmpty() || ids.size() > IDS_MAX) return "ids: " + ids.size();
+        for (long id : ids) if (id <= 0) return "id: " + id;
+        return null;
+    }
+
+    /** Общий путь действий модератора: права и аудит → core в фоне → обновить очередь, об ошибке — сказать. */
+    private static void act(
+            ServerPlayer sender,
+            String action,
+            String details,
+            String status,
+            java.util.function.Supplier<CompletableFuture<JsonObject>> call) {
+        AdminAction.runLocal(sender, action, AccessLevel.MODERATOR, details, () -> {
+            ServerThread.thenForPlayer(call.get(), sender, (online, resp) -> {
+                if (!CoreApi.isSuccess(resp)) {
+                    JsonObject o = new JsonObject();
+                    o.addProperty("action", action);
+                    o.addProperty("success", false);
+                    o.addProperty("error", AdminAction.ERR_CORE_DOWN);
+                    DataRequests.send(online, DataRequests.ACTION_RESULT, o.toString());
+                    return;
+                }
+                TicketInbox.soon();
+                DataRequests.refresh(online, status);
             });
+            return null;
+        });
+    }
+
+    /** Взять дело в работу ({@code take}) или отпустить. */
+    public record Claim(List<Long> ids, boolean take) implements Net.C2S {
+        public static void encode(Claim m, FriendlyByteBuf b) {
+            writeIds(b, m.ids);
+            b.writeBoolean(m.take);
+        }
+
+        public static Claim decode(FriendlyByteBuf b) {
+            return new Claim(readIds(b), b.readBoolean());
+        }
+
+        @Override
+        public String validate() {
+            return checkIds(ids);
+        }
+
+        @Override
+        public void handle(ServerPlayer sender) {
+            String by = take ? sender.getGameProfile().getName() : "";
+            act(
+                    sender,
+                    ACTION_CLAIM,
+                    ids + (take ? " take" : " release"),
+                    REPORTS_TYPE,
+                    () -> CoreApi.claimReports(ids, by));
+        }
+    }
+
+    /** Ответ всем авторам дела, дело остаётся открытым. */
+    public record Reply(List<Long> ids, String text) implements Net.C2S {
+        public static void encode(Reply m, FriendlyByteBuf b) {
+            writeIds(b, m.ids);
+            b.writeUtf(m.text, TicketRules.TEXT_MAX);
+        }
+
+        public static Reply decode(FriendlyByteBuf b) {
+            return new Reply(readIds(b), b.readUtf(TicketRules.TEXT_MAX));
+        }
+
+        @Override
+        public String validate() {
+            return Validate.first(checkIds(ids), Validate.text("text", text, TicketRules.TEXT_MAX));
+        }
+
+        @Override
+        public void handle(ServerPlayer sender) {
+            act(
+                    sender,
+                    ACTION_REPLY,
+                    ids + " " + text,
+                    REPORTS_TYPE,
+                    () -> CoreApi.replyReports(ids, sender.getGameProfile().getName(), text));
+        }
+    }
+
+    /** Закрыть дело целиком с вердиктом и (необязательно) словом авторам. */
+    public record Resolve(List<Long> ids, String verdict, String text) implements Net.C2S {
+        public static void encode(Resolve m, FriendlyByteBuf b) {
+            writeIds(b, m.ids);
+            b.writeUtf(m.verdict, 16);
+            b.writeUtf(m.text, TicketRules.TEXT_MAX);
+        }
+
+        public static Resolve decode(FriendlyByteBuf b) {
+            return new Resolve(readIds(b), b.readUtf(16), b.readUtf(TicketRules.TEXT_MAX));
+        }
+
+        @Override
+        public String validate() {
+            if (TicketRules.Verdict.parse(verdict) == null) return "verdict: " + verdict;
+            return Validate.first(checkIds(ids), Validate.optionalText("text", text, TicketRules.TEXT_MAX));
+        }
+
+        @Override
+        public void handle(ServerPlayer sender) {
+            act(
+                    sender,
+                    ACTION_RESOLVE,
+                    ids + " " + verdict + " " + text,
+                    REPORTS_TYPE,
+                    () -> CoreApi.resolveReports(ids, sender.getGameProfile().getName(), verdict, text));
         }
     }
 }

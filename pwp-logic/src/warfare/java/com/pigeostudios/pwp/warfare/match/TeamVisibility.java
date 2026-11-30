@@ -38,6 +38,19 @@ public final class TeamVisibility {
         return owner.equals(viewerKey);
     }
 
+    /** Значение «тикеты зрителю не видны» в пакете состояния матча: настоящие тикеты таким не бывают. */
+    public static final int HIDDEN_TICKETS = Integer.MIN_VALUE;
+
+    /** Тикеты команды {@code ownerTeam} для зрителя: свои и наблюдателю — как есть, чужие — {@link #HIDDEN_TICKETS}. */
+    public static int tickets(String ownerTeam, int tickets, String viewerKey) {
+        return visible(ownerTeam, viewerKey) ? tickets : HIDDEN_TICKETS;
+    }
+
+    /** Надпись тикетов на клиенте: скрытые — прочерк. */
+    public static String ticketsText(int tickets) {
+        return tickets == HIDDEN_TICKETS ? "—" : Integer.toString(tickets);
+    }
+
     /** "BLUE"/"RED" или null для пустого, "NEUTRAL", "NONE" и прочего. */
     public static String normalize(String team) {
         if (team == null) return null;

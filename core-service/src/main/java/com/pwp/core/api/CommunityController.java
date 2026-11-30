@@ -3,19 +3,18 @@ package com.pwp.core.api;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.pwp.api.moderation.TicketRules;
 import com.pwp.core.auth.LinkCodes;
 import com.pwp.core.backup.BackupService;
 import com.pwp.core.db.CommunityRepository;
 import com.pwp.core.db.PlayerRepository;
 import com.pwp.core.db.PunishmentRepository;
+import com.pwp.core.db.ReportRepository;
 import com.pwp.core.model.ApiResponse;
 import com.pwp.core.model.Player;
 import io.javalin.Javalin;
 import io.javalin.http.BadRequestResponse;
 import java.security.SecureRandom;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -26,9 +25,7 @@ import java.util.regex.Pattern;
  * API-ключу ({@code AccessPolicy.SERVER_ONLY}); {@code /api/v1/admin/*} проверяет общий {@code verifyAdmin}.
  *
  * <ul>
- *   <li>{@code POST /api/v1/reports} {server, reporterUuid, reporterName, targetUuid, targetName, reason, details}
- *   <li>{@code GET  /api/v1/admin/reports?status=open|closed|all&after=<id>&limit=} — для F6 и ботов
- *   <li>{@code POST /api/v1/admin/reports/{id}/close} {by}
+ *   <li>жалобы и просьбы о помощи — {@link ReportController}
  *   <li>{@code POST /api/v1/punishments} {uuid, type, reason, adminUuid, minutes} — кик/варн/мут/тимкилл
  *   <li>{@code GET  /api/v1/admin/player/{uuid}/punishments}
  *   <li>{@code POST /api/v1/discord/code} {uuid} → {code, ttlSeconds}; {@code POST /api/v1/discord/link} {code, discordId}
@@ -46,47 +43,6 @@ public class CommunityController {
     static final LinkCodes CODES = new LinkCodes(new SecureRandom());
 
     public CommunityController(Javalin app) {
-        app.post("/api/v1/reports", ctx -> {
-            CommunityRepository.Report r = parseReport(body(ctx.body()));
-            r.createdAt = System.currentTimeMillis();
-            r.id = CommunityRepository.addReport(r);
-            ctx.json(ApiResponse.ok(Map.of("id", r.id)));
-        });
-
-        app.get("/api/v1/admin/reports", ctx -> {
-            String st = ctx.queryParam("status");
-            String status = st == null || st.isBlank() ? "open" : st.toLowerCase(Locale.ROOT);
-            if (!Set.of("open", "closed", "all").contains(status)) throw new BadRequestResponse("bad status");
-            long after = parseLong(ctx.queryParam("after"), 0);
-            int limit = (int) Math.max(1, Math.min(200, parseLong(ctx.queryParam("limit"), 50)));
-            List<Map<String, Object>> out = new ArrayList<>();
-            for (CommunityRepository.Report r : CommunityRepository.reports("all".equals(status) ? null : status, after, limit)) {
-                Map<String, Object> m = new LinkedHashMap<>();
-                m.put("id", r.id);
-                m.put("server", r.server);
-                m.put("reporter", r.reporterName);
-                m.put("target", r.targetName);
-                m.put("targetUuid", r.targetUuid);
-                m.put("reason", r.reason);
-                m.put("details", r.details);
-                m.put("status", r.status);
-                m.put("handledBy", r.handledBy);
-                m.put("createdAt", r.createdAt);
-                m.put("closedAt", r.closedAt);
-                out.add(m);
-            }
-            ctx.json(ApiResponse.ok(out));
-        });
-
-        app.post("/api/v1/admin/reports/{id}/close", ctx -> {
-            long id = parseLong(ctx.pathParam("id"), -1);
-            if (id <= 0) throw new BadRequestResponse("bad id");
-            JsonObject o = body(ctx.body().isBlank() ? "{}" : ctx.body());
-            String by = clip(str(o, "by"), 32);
-            boolean ok = CommunityRepository.closeReport(id, by.isEmpty() ? "admin" : by, System.currentTimeMillis());
-            ctx.json(ok ? ApiResponse.ok("closed") : ApiResponse.error("report not found or already closed"));
-        });
-
         app.post("/api/v1/punishments", ctx -> {
             JsonObject o = body(ctx.body());
             String uuid = uuid(str(o, "uuid"));
@@ -147,21 +103,28 @@ public class CommunityController {
         });
     }
 
-    static CommunityRepository.Report parseReport(JsonObject o) {
-        CommunityRepository.Report r = new CommunityRepository.Report();
+    static ReportRepository.Report parseReport(JsonObject o) {
+        ReportRepository.Report r = new ReportRepository.Report();
         r.server = clip(str(o, "server"), 64);
         r.reporterUuid = uuid(str(o, "reporterUuid"));
         r.reporterName = name(str(o, "reporterName"));
+        r.details = clip(str(o, "details"), 300);
+        if (TicketRules.HELP.equals(str(o, "kind"))) {
+            // просьба о помощи — не на кого-то: цели нет, причина одна
+            r.kind = TicketRules.HELP;
+            r.reason = TicketRules.HELP_REASON;
+            if (r.details.isEmpty()) throw new BadRequestResponse("empty help");
+            return r;
+        }
         r.targetUuid = uuid(str(o, "targetUuid"));
         r.targetName = name(str(o, "targetName"));
         r.reason = str(o, "reason").trim().toLowerCase(Locale.ROOT);
         if (!Pattern.matches("[a-z_]{1,24}", r.reason)) throw new BadRequestResponse("bad reason");
-        r.details = clip(str(o, "details"), 300);
         if (r.reporterUuid.equalsIgnoreCase(r.targetUuid)) throw new BadRequestResponse("self report");
         return r;
     }
 
-    private static JsonObject body(String raw) {
+    static JsonObject body(String raw) {
         if (raw == null || raw.length() > MAX_BODY) throw new BadRequestResponse("body too large");
         JsonElement e;
         try {

@@ -7,9 +7,15 @@
   "mixins": [
      "SbwFireMixin",
      "SbwVehicleEffectsMixin",
-     "DroneConnectMixin",
+     "SbwVehicleWreckMixin",
+     "MavicChunkReturnMixin",
      "RespawnTimerMixin",
-     "DamageModifierCompatMixin"
+     "BotPlayerListMixin",
+     "BotChunkSendMixin",
+     "BotAdvancementsMixin",
+     "PlayerAdvancementsAccessor",
+     "DamageModifierCompatMixin",
+     "ExplosionAccessor"
   ],
   "client": [
      "PlayerModelMixin",
@@ -22,7 +28,8 @@
     "SbwAmmoBarMixin",
     "RenderTargetDepthCopyMixin",
     "SprintBlockMixin",
-    "SvcRadioPttMixin"
+    "SvcRadioPttMixin",
+    "MineBurialOffsetMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -23,7 +23,10 @@ public final class LookPrompt {
         SUPPLY_CRATE,
         AMMO_BAG,
         MAIN_SUPPLY,
-        DOWNED_ALLY
+        DOWNED_ALLY,
+        /** Своя мина, которую ещё можно прикопать. */
+        OWN_MINE,
+        OWN_MINE_BURIED
     }
 
     public enum Key {
@@ -110,6 +113,8 @@ public final class LookPrompt {
             case SUPPLY_CRATE -> Prompt.of("crate_supply", Key.USE).withMaterials();
             case AMMO_BAG -> Prompt.of("bag_menu", Key.USE);
             case MAIN_SUPPLY -> Prompt.info("main_supply");
+            case OWN_MINE -> c.shovel() ? Prompt.of("bury_mine", Key.HOLD_USE) : Prompt.info("need_shovel_bury");
+            case OWN_MINE_BURIED -> Prompt.info("mine_buried");
             case DOWNED_ALLY -> c.medic()
                     ? (c.reviveItem() ? Prompt.of("revive", Key.HOLD_USE) : Prompt.info("take_medkit"))
                     : Prompt.info("downed").alt("call_medic", Key.TACTICAL);

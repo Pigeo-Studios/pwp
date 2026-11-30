@@ -37,8 +37,10 @@ public class BanEnforcer {
         if (server == null || server.getPlayerList().getPlayers().isEmpty()) return;
         List<PlayerRef> players = new ArrayList<>();
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+            if (com.pwp.api.bot.Bots.isBot(p)) continue;
             players.add(new PlayerRef(p.getStringUUID(), p.getGameProfile().getName(), safeIp(p)));
         }
+        if (players.isEmpty()) return; // на сервере одни болванчики — спрашивать не о ком
         ServerThread.thenOnServer(fetchKicks(players), server, kicks -> kickAll(server, kicks));
     }
 
@@ -46,6 +48,8 @@ public class BanEnforcer {
     public void onPlayerLoggedIn(PlayerLoggedInEvent event) {
         if (event.getEntity().level().isClientSide) return;
         ServerPlayer player = (ServerPlayer) event.getEntity();
+        // болванчик не должен попасть в БД игроков
+        if (com.pwp.api.bot.Bots.isBot(player)) return;
         MinecraftServer server = player.server;
         List<PlayerRef> one = new ArrayList<>();
         one.add(new PlayerRef(player.getStringUUID(), player.getGameProfile().getName(), safeIp(player)));

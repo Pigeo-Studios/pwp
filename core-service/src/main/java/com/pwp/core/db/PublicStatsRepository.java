@@ -1,5 +1,6 @@
 package com.pwp.core.db;
 
+import com.pwp.api.progress.StatModes;
 import com.pwp.core.api.PublicStats;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -27,7 +28,7 @@ public final class PublicStatsRepository {
             try (ResultSet rs = s.executeQuery("SELECT COUNT(*) FROM players")) {
                 m.put("players", rs.next() ? rs.getLong(1) : 0);
             }
-            try (ResultSet rs = s.executeQuery("SELECT COUNT(*) FROM match_history")) {
+            try (ResultSet rs = s.executeQuery(matchCountSql())) {
                 m.put("matches", rs.next() ? rs.getLong(1) : 0);
             }
             try (ResultSet rs = s.executeQuery("SELECT COALESCE(SUM(kills),0), COALESCE(SUM(revives),0),"
@@ -43,10 +44,19 @@ public final class PublicStatsRepository {
         return m;
     }
 
+    /** Условие «матч идёт в статистику» ({@link StatModes}): разминка и стрельбище — нет. */
+    static String countedMode(String column) {
+        return "COALESCE(" + column + ", '') NOT IN ('" + String.join("', '", StatModes.NO_STATS) + "')";
+    }
+
+    static String matchCountSql() {
+        return "SELECT COUNT(*) FROM match_history WHERE " + countedMode("mode");
+    }
+
     // Запросы с ключом match_history: имя колонки — MatchHistorySchema (match_id или старое id)
     static String recentMatchesSql(String idColumn) {
         return "SELECT " + idColumn + ", saved_at, ended_at, mode, map_name, winner, duration_seconds FROM match_history"
-                + " WHERE saved_at >= ? OR (saved_at = 0 AND ended_at >= ?)";
+                + " WHERE (saved_at >= ? OR (saved_at = 0 AND ended_at >= ?)) AND " + countedMode("mode");
     }
 
     static String recentPlayersSql(String idColumn) {
@@ -54,14 +64,21 @@ public final class PublicStatsRepository {
                 + " mp.score, mp.longest_kill, mp.deaths, mp.shots_fired, mp.shots_hit, mp.headshots FROM match_players mp"
                 + " JOIN match_history mh ON mh." + idColumn + " = mp.match_id"
                 + " LEFT JOIN players p ON p.uuid = mp.uuid"
-                + " WHERE mh.saved_at >= ? OR (mh.saved_at = 0 AND mh.ended_at >= ?)";
+                + " WHERE (mh.saved_at >= ? OR (mh.saved_at = 0 AND mh.ended_at >= ?)) AND " + countedMode("mh.mode");
+    }
+
+    static String roleCountsSql(String idColumn) {
+        return "SELECT mp.role, COUNT(*) FROM match_players mp JOIN match_history mh ON mh." + idColumn
+                + " = mp.match_id WHERE mp.uuid = ? AND mp.role <> '' AND " + countedMode("mh.mode")
+                + " GROUP BY mp.role";
     }
 
     static String lastMatchesSql(String idColumn) {
         return "SELECT mh.map_name, mh.mode, mh.winner, mh.ended_at,"
                 + " mh.duration_seconds, mp.team, mp.kills, mp.deaths, mp.assists, mp.score, mp.revives,"
                 + " mp.captures, mp.role FROM match_players mp JOIN match_history mh ON mh." + idColumn
-                + " = mp.match_id WHERE mp.uuid = ? ORDER BY mh." + idColumn + " DESC LIMIT ?";
+                + " = mp.match_id WHERE mp.uuid = ? AND " + countedMode("mh.mode")
+                + " ORDER BY mh." + idColumn + " DESC LIMIT ?";
     }
 
     /** Матчи примерно за {@code days} дней (с запасом сутки — день считает {@link PublicStats#dayOf}). */
@@ -118,8 +135,7 @@ public final class PublicStatsRepository {
     public static Map<String, Integer> roleCounts(String uuid) throws SQLException {
         Map<String, Integer> out = new HashMap<>();
         try (Connection c = DatabaseManager.getConnection();
-                PreparedStatement ps = c.prepareStatement(
-                        "SELECT role, COUNT(*) FROM match_players WHERE uuid = ? AND role <> '' GROUP BY role")) {
+                PreparedStatement ps = c.prepareStatement(roleCountsSql(MatchHistorySchema.id()))) {
             ps.setString(1, uuid);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) out.put(rs.getString(1), rs.getInt(2));

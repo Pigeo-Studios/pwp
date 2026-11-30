@@ -135,7 +135,8 @@ public final class KitAccess {
                 kitName,
                 rule.perTeam(),
                 rule.perSquad(),
-                rule.minSquad(),
+                // «Разминка» (1–5 игроков): без минимума отряда, иначе половина ролей недоступна
+                KitLimits.minSquadFor(data.match.gameMode, rule.minSquad()),
                 kit.category,
                 rule.leaderOnly(),
                 isLeader(player, data),

@@ -42,6 +42,7 @@ public final class AccessSync {
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         PwpPermissions.forget(player.getUUID());
+        if (com.pwp.api.bot.Bots.isBot(player)) return;
         push(player);
         fetchRole(player);
     }
@@ -76,7 +77,7 @@ public final class AccessSync {
         boolean refresh = t % ROLE_REFRESH_TICKS == 0;
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
             pushIfChanged(p);
-            if (refresh) fetchRole(p);
+            if (refresh && !com.pwp.api.bot.Bots.isBot(p)) fetchRole(p);
         }
     }
 

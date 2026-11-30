@@ -260,6 +260,20 @@ class HudZonesTest {
     }
 
     @Test
+    void chatBottomStaysAboveBottomLeftStack() {
+        for (int[] s : SCREENS) {
+            for (float sc : SCALES) {
+                HudZones z = HudZones.layout(s[0], s[1], sc);
+                int chat = z.chatBottom(s[1] - 40); // ванильный низ чата
+                assertTrue(chat <= z.bottomLeft().y() - z.u(HudZones.GAP), "чат над HP/БК " + s[0] + "x" + s[1]);
+                assertTrue(chat <= s[1] - 40, "чат не ниже ванилы");
+            }
+        }
+        HudZones z = HudZones.layout(960, 540, 1F);
+        assertEquals(100, z.chatBottom(100), "поднятый выше чат не трогаем");
+    }
+
+    @Test
     void contextPlaceInTierOrAboveReservedOrHidden() {
         HudZones z = HudZones.layout(960, 540, 1F);
         HudZones.ContextTier t = z.contextTier();

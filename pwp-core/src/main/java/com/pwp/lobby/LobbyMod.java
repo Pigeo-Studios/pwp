@@ -77,7 +77,7 @@ public class LobbyMod {
         var modes = com.pwp.api.match.GameModes.votable(declared);
         // сидинг (этап 10b): мало игроков в лобби — только малые режимы, если карта их объявила; 1–5 — разминка
         var server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
-        int online = server == null ? 0 : server.getPlayerCount();
+        int online = server == null ? 0 : com.pwp.api.bot.Bots.slotCount(server);
         int below = com.pwp.api.ServerRole.settings().community().seedingBelow();
         // «Плацдарм» — до 20 игроков: при большем онлайне его нет в голосовании (Seeding.withinPlayerCap)
         var seeded = com.pwp.api.match.Seeding.modes(modes, declared, online, below);
@@ -86,7 +86,8 @@ public class LobbyMod {
                     ChatFormatting.AQUA,
                     "pwp_lobby.msg.seeding_warmup",
                     online,
-                    com.pwp.api.match.Seeding.WARMUP_BELOW);
+                    com.pwp.api.match.Seeding.WARMUP_BELOW,
+                    com.pwp.api.match.WarmupCountdown.MINUTES);
         } else if (com.pwp.api.match.Seeding.active(online, below)
                 && !seeded.equals(com.pwp.api.match.Seeding.withinPlayerCap(modes, online))) {
             broadcastPwp(ChatFormatting.AQUA, "pwp_lobby.msg.seeding", online, below);
@@ -543,12 +544,14 @@ public class LobbyMod {
         String name = player.getScoreboardName();
 
         MatchAllocator.playerJoined(uuid);
-        // воронка (этап 7): вход в лобби — начало новой сессии игрока
+        // воронка (этап 7): вход в лобби — начало новой сессии игрока (болванчиков record() пропускает)
         com.pwp.coreserver.metrics.FunnelEvents.newSession(player.getUUID());
         com.pwp.coreserver.metrics.FunnelEvents.record(player.getUUID(), com.pwp.api.progress.Funnel.Step.LOBBY);
         int online = MatchAllocator.getLobbyPlayerCount();
 
-        broadcastPwp(ChatFormatting.WHITE, "pwp_lobby.msg.player_joined", name, online);
+        if (!com.pwp.api.bot.Bots.isBot(player)) {
+            broadcastPwp(ChatFormatting.WHITE, "pwp_lobby.msg.player_joined", name, online);
+        }
 
         // Сразу отправляем актуальное состояние новому игроку
         sendLobbyStateToPlayer(player);
@@ -1300,6 +1303,11 @@ public class LobbyMod {
         }
         broadcastLobbyState();
         return any;
+    }
+
+    /** Режимы идущего голосования (сервис болванчиков голосует из них). */
+    public static String[] modeChoices() {
+        return MODE_NAMES.clone();
     }
 
     public static boolean isModeVoteActive() {

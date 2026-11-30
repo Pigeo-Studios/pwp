@@ -2,6 +2,7 @@ package com.pwp.coreclient.network.data;
 
 import com.google.gson.JsonObject;
 import com.pwp.api.core.CoreApi;
+import com.pwp.api.feedback.FeedbackContact;
 import com.pwp.api.feedback.FeedbackRules;
 import com.pwp.api.net.Net;
 import com.pwp.api.net.Validate;
@@ -18,7 +19,7 @@ import net.minecraft.server.level.ServerPlayer;
  *   <li>тип {@link #QUESTS_TYPE} — задания недели, уровень и «Основатель» игрока из core ({@code {ok, data}};
  *       core недоступен — {@code {ok: false}});
  *   <li>тип {@link #MATCH_PROGRESS_TYPE} — только от сервера после итогов матча (уровень «было → стало», задания);
- *   <li>C2S {@link SendFeedback} — вид, текст и хвост клиентского лога (сервер чистит его ещё раз и сам добавляет
+ *   <li>C2S {@link SendFeedback} — вид, текст, связь (для бага) и хвост клиентского лога (сервер чистит его ещё раз и сам добавляет
  *       координаты, карту, версии — {@link FeedbackService}).
  * </ul>
  */
@@ -51,19 +52,23 @@ public final class ProgressData {
     /** Байт хвоста лога в пакете (с запасом под текст: пакет клиент → сервер у Minecraft ≤ 32 КиБ). */
     static final int MAX_LOG_WIRE = FeedbackRules.MAX_LOG_BYTES + 512;
 
-    /** «Баг или идея»: {@code kind} — bug | idea, текст игрока, хвост лога клиента (почищенный). */
-    public record SendFeedback(String kind, String text, String log) implements Net.C2S {
+    /**
+     * «Баг или идея»: {@code kind} — bug | idea, текст игрока, хвост лога клиента (почищенный), связь
+     * {@code tg:ник} / {@code ds:ник} (у идеи — пусто).
+     */
+    public record SendFeedback(String kind, String text, String log, String contact) implements Net.C2S {
         public static void encode(SendFeedback m, FriendlyByteBuf b) {
             b.writeUtf(m.kind, 8);
             b.writeUtf(m.text, FeedbackRules.MAX_TEXT + 100);
             b.writeByteArray(fit(m.log));
+            b.writeUtf(m.contact, FeedbackContact.MAX_INPUT);
         }
 
         public static SendFeedback decode(FriendlyByteBuf b) {
             String kind = b.readUtf(8);
             String text = b.readUtf(FeedbackRules.MAX_TEXT + 100);
             String log = new String(b.readByteArray(MAX_LOG_WIRE), StandardCharsets.UTF_8);
-            return new SendFeedback(kind, text, log);
+            return new SendFeedback(kind, text, log, b.readUtf(FeedbackContact.MAX_INPUT));
         }
 
         /** Хвост лога в лимит пакета: лишнее отрезается с начала (свежие строки — в конце). */
@@ -79,12 +84,13 @@ public final class ProgressData {
         public String validate() {
             return Validate.first(
                     Validate.oneOf("kind", kind, FeedbackRules.KINDS.toArray(String[]::new)),
-                    Validate.optionalText("text", text, FeedbackRules.MAX_TEXT + 100));
+                    Validate.optionalText("text", text, FeedbackRules.MAX_TEXT + 100),
+                    Validate.optionalText("contact", contact, FeedbackContact.MAX_INPUT));
         }
 
         @Override
         public void handle(ServerPlayer sender) {
-            FeedbackService.submit(sender, kind, text, log);
+            FeedbackService.submit(sender, kind, text, log, contact);
         }
     }
 }

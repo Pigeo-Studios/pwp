@@ -92,6 +92,13 @@ public final class WarfareAdminTabs {
                 c -> new DivisionAdminTab(c.preview() ? DivisionAdminTab.fixture(UiGallery.emptyData()) : null),
                 c -> c.has(AdminInfo.FEATURE_MATCH));
         AdminPanel.registerTab(
+                "bots",
+                "pwpwarfare.admin.tab.bots",
+                45,
+                AccessLevel.ADMIN,
+                c -> new BotAdminTab(),
+                c -> c.has(AdminInfo.FEATURE_MATCH));
+        AdminPanel.registerTab(
                 "map",
                 "pwpwarfare.admin.tab.map",
                 40,

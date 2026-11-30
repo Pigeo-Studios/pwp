@@ -472,8 +472,16 @@ public final class VehicleActionService {
         WarfareData d = WarfareData.of(v);
         d.remove(WarfareKeys.TICKET_PENALTY);
         d.remove(WarfareKeys.LAST_DAMAGER);
+        emptyCargo(v);
+        v.discard();
+    }
+
+    /** Груз, БК и запас логистики машины — в никуда: SBW высыпает инвентарь на землю при удалении. */
+    public static void emptyCargo(Entity v) {
+        WarfareData d = WarfareData.of(v);
         d.remove(WarfareKeys.VEHICLE_MATS);
         d.remove(WarfareKeys.VEHICLE_BUILD);
+        d.remove(WarfareKeys.INITIAL_LOADOUT);
         if (v instanceof net.minecraft.world.Container c) c.clearContent();
         v.getCapability(net.minecraftforge.common.capabilities.ForgeCapabilities.ITEM_HANDLER)
                 .ifPresent(h -> {
@@ -482,7 +490,6 @@ public final class VehicleActionService {
                             m.setStackInSlot(i, net.minecraft.world.item.ItemStack.EMPTY);
                     }
                 });
-        v.discard();
     }
 
     private static UUID parseUuid(String s) {

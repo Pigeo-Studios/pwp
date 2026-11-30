@@ -84,7 +84,8 @@ public class MatchRepository {
             PreparedStatement ps = c.prepareStatement(
                     "SELECT map_name, mode, team_blue_score, team_red_score, " +
                     "winner, duration_seconds, started_at, ended_at " +
-                    "FROM match_history ORDER BY ended_at DESC LIMIT 1");
+                    "FROM match_history WHERE " + PublicStatsRepository.countedMode("mode") +
+                    " ORDER BY ended_at DESC LIMIT 1");
             ResultSet rs = ps.executeQuery();
             if (!rs.next()) return null;
             MatchResult m = new MatchResult();
