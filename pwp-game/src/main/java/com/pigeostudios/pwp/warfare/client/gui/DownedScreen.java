@@ -114,7 +114,8 @@ public class DownedScreen extends Screen {
                 g, width, height, PWPTheme.Styles.Backdrop.VIGNETTE, PWPTheme.Styles.Backdrop.VIGNETTE_FRACTION);
 
         long remaining = Math.max(0, maxSeconds() - (now - screenOpenTime) / 1000);
-        Component badge = Component.literal(remaining + "s");
+        // М:СС без единиц: раньше «178s» в шапке и «178с» ниже — одно и то же разными буквами
+        Component badge = Component.literal(String.format("%d:%02d", remaining / 60, remaining % 60));
         WDraw.panel(g, font, panel, WDraw.headerHeight(height), WarfareIcon.SHIELD, title, badge, 1F);
         UIDraw.accentBar(g, panel.x(), panel.y(), panel.h(), Spacing.ACCENT_BAR, UIDraw.fade(Colors.DANGER, pulse));
 

@@ -144,6 +144,31 @@ public final class WarfareHints {
                 false,
                 () -> TutorialClient.showing(Tutorial.Step.CAPTURE) && inWorldNoScreen(),
                 () -> step(Tutorial.Step.CAPTURE, k(ModKeyBindings.OPEN_MAP_KEY)));
+        // шаги-пояснения боя (этап 5 беты): медик и нок, метки лидера, ралли, снабжение
+        Hints.register(
+                "tutorial.medic",
+                104,
+                false,
+                () -> TutorialClient.showing(Tutorial.Step.MEDIC) && inWorldNoScreen(),
+                () -> step(Tutorial.Step.MEDIC));
+        Hints.register(
+                "tutorial.marks",
+                103,
+                false,
+                () -> TutorialClient.showing(Tutorial.Step.MARKS) && inWorldNoScreen(),
+                () -> step(Tutorial.Step.MARKS, k(ModKeyBindings.OPEN_MAP_KEY)));
+        Hints.register(
+                "tutorial.rally",
+                102,
+                false,
+                () -> TutorialClient.showing(Tutorial.Step.RALLY) && inWorldNoScreen(),
+                () -> step(Tutorial.Step.RALLY, k(ModKeyBindings.TACTICAL_KEY)));
+        Hints.register(
+                "tutorial.supply",
+                101,
+                false,
+                () -> TutorialClient.showing(Tutorial.Step.SUPPLY) && inWorldNoScreen(),
+                () -> step(Tutorial.Step.SUPPLY));
         Hints.register(
                 "tutorial.done",
                 105,

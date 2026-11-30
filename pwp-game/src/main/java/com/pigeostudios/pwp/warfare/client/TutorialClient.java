@@ -38,6 +38,12 @@ public final class TutorialClient {
     private static UUID owner;
     private static boolean justFinished;
     private static int tickCounter;
+    /** Когда показан текущий шаг (мс) — для шагов-пояснений. */
+    private static long stepSince = System.currentTimeMillis();
+    /** Игрок был в ноке, пока шло обучение (шаг «медик» засчитан). */
+    private static boolean sawDowned;
+    /** Дальше этого от спавна своего мейна — точно вне мейна (страховка, если состояние зоны не пришло). */
+    private static final double FAR_FROM_MAIN = 200.0;
 
     private TutorialClient() {}
 
@@ -53,7 +59,22 @@ public final class TutorialClient {
                 && tutorial != null
                 && !tutorial.done()
                 && ClientData.matchSynced
-                && !com.pwp.coreclient.lobby.LobbyHud.isOnLobby();
+                && !com.pwp.coreclient.lobby.LobbyHud.isOnLobby()
+                && !matchOver();
+    }
+
+    /**
+     * Бой кончился (победа, итоги): команда есть, а боя и ожидания нет — подсказка обучения не висит поверх итогов.
+     * Шаги до деплоя (команда, отряд, роль) идут в ожидании и так не прячутся.
+     */
+    private static boolean matchOver() {
+        if (Minecraft.getInstance().screen instanceof com.pigeostudios.pwp.warfare.client.gui.VictoryScreen)
+            return true;
+        return tutorial.step().ordinal() >= Step.DEPLOY.ordinal()
+                && ClientStaging.hasTeam()
+                && !ClientData.isGameStarted
+                && !ClientStaging.isWaiting()
+                && !ClientStaging.isCountdown();
     }
 
     /** Обучение только что пройдено (для разовой поздравительной подсказки). */
@@ -71,14 +92,32 @@ public final class TutorialClient {
             owner = p.getUUID();
             tutorial = new Tutorial(loadStep(owner));
             justFinished = false;
+            stepSince = System.currentTimeMillis();
         }
-        if (!active()) return;
+        if (!active()) {
+            stepSince = System.currentTimeMillis(); // время пояснения идёт только пока оно показывается
+            return;
+        }
+        if (ClientData.DOWNED_PLAYERS.contains(p.getId())) sawDowned = true;
         Step before = tutorial.step();
         Step now = tutorial.update(snapshot(p));
         if (now != before) {
             saveStep(owner, now);
+            stepSince = System.currentTimeMillis();
             if (now == Step.DONE) justFinished = true;
         }
+    }
+
+    /** Живой вне своего мейна: по состоянию зоны с сервера или по расстоянию до спавна мейна. */
+    private static boolean outsideMain(LocalPlayer p) {
+        if (!ClientSafetyState.inMainZone) return true;
+        String team = p.getTeam() != null ? p.getTeam().getName() : "";
+        var spawns = "Blue".equalsIgnoreCase(team)
+                ? ClientData.blueSpawns
+                : "Red".equalsIgnoreCase(team) ? ClientData.redSpawns : null;
+        if (spawns == null) return false;
+        var main = spawns.get(p.level().dimension().location().toString());
+        return main != null && main.distToCenterSqr(p.position()) > FAR_FROM_MAIN * FAR_FROM_MAIN;
     }
 
     private static Tutorial.Snapshot snapshot(LocalPlayer p) {
@@ -93,13 +132,17 @@ public final class TutorialClient {
                 }
             }
         }
+        boolean screenFree = Minecraft.getInstance().screen == null;
         return new Tutorial.Snapshot(
                 ClientStaging.hasTeam(),
                 ClientStaging.mySquad() != null,
                 ClientStaging.hasKit(),
                 battle,
-                alive && !ClientSafetyState.inMainZone,
-                onPoint);
+                alive && outsideMain(p),
+                onPoint,
+                screenFree ? (int) ((System.currentTimeMillis() - stepSince) / 1000L) : 0,
+                sawDowned,
+                !ClientData.activeMarkers.isEmpty());
     }
 
     // ───────────────────────────── файл прогресса ─────────────────────────────

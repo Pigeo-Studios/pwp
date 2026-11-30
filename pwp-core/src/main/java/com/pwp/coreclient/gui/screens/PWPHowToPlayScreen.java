@@ -6,6 +6,7 @@ import com.pwp.coreclient.ui.UIButton;
 import com.pwp.coreclient.ui.UIDraw;
 import com.pwp.coreclient.ui.UIIcon;
 import com.pwp.coreclient.ui.UILayer;
+import com.pwp.coreclient.ui.UIScrollArea;
 import com.pwp.coreclient.ui.layout.Fit;
 import com.pwp.coreclient.ui.layout.Flow;
 import com.pwp.coreclient.ui.layout.Rect;
@@ -23,17 +24,66 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 
 /**
- * «Как играть» (этап 4): слева — клавиши PWP из РЕАЛЬНЫХ KeyMapping (категории {@code key.categories.pwp*},
- * подпись — {@code getTranslatedKeyMessage}, т.е. как переназначил игрок), справа — шесть карточек цикла
- * матча (лобби → ожидание → отряд и роль → деплой → точки и тикеты → связь). Открывается из главного
- * меню и паузы. Тест-стенд: {@code /pwpui open core.howto}.
+ * «Как играть» (этап 4, переписано на этапе 5 беты): слева — клавиши PWP из РЕАЛЬНЫХ KeyMapping (категории
+ * {@code key.categories.pwp*}, подпись — {@code KeyNames.of}, т.е. как переназначил игрок; админские и отладочные
+ * клавиши игроку не показываются), справа — карточки пути новичка (лобби → команда → отряд и роль → деплой → точки →
+ * нок и медик → снабжение → связь) в прокрутке {@link UIScrollArea}: текст целиком, без обрезки. Жаргон объяснён в
+ * тексте (Офицер = лидер отряда, ралли, ФОБ). Открывается из главного меню и паузы. Тест-стенд:
+ * {@code /pwpui open core.howto}.
  */
 @OnlyIn(Dist.CLIENT)
 public class PWPHowToPlayScreen extends Screen {
-    private static final String[] CARDS = {"lobby", "staging", "squad", "deploy", "points", "comms"};
+    private static final String[] CARDS = {"lobby", "staging", "squad", "deploy", "points", "medic", "supply", "comms"};
     private static final UIIcon[] CARD_ICONS = {
-        UIIcon.SERVER, UIIcon.PLAY, UIIcon.INFO, UIIcon.PLAY, UIIcon.INFO, UIIcon.INFO
+        UIIcon.SERVER, UIIcon.PLAY, UIIcon.INFO, UIIcon.PLAY, UIIcon.INFO, UIIcon.INFO, UIIcon.INFO, UIIcon.INFO
     };
+
+    /** Клавиши, которые игроку в «Как играть» не нужны: админ-панель, отладка, голосования без GUI, ответы на арту. */
+    private static final String[] HIDDEN_KEYS = {"admin", "debug", "vote_", "art_confirm", "art_deny"};
+
+    /** Карточка цикла матча: значок, заголовок, текст целиком (высота — по числу строк). */
+    private static final class Card extends com.pwp.coreclient.ui.UIWidget {
+        private final UIIcon icon;
+        private final Component title;
+        private final List<FormattedCharSequence> lines;
+
+        Card(UIIcon icon, Component title, List<FormattedCharSequence> lines) {
+            super(0, 0, 0, 0);
+            this.icon = icon;
+            this.title = title;
+            this.lines = lines;
+        }
+
+        static int height(Font font, int lineCount) {
+            return Spacing.ICON_SIZE + Spacing.SM + UIDraw.linesHeight(font, lineCount) + Spacing.SM;
+        }
+
+        @Override
+        public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+            Font font = PWPTheme.Fonts.display();
+            Rect c = Rect.of(x, y, width, height);
+            UIDraw.rect(g, c, PWPTheme.Styles.Glass.HEADER_BOTTOM);
+            UIDraw.accentBar(g, c.x(), c.y(), c.h(), Spacing.ACCENT_BAR, PWPTheme.Colors.ACCENT);
+            int is = Spacing.ICON_SIZE;
+            UIDraw.icon(g, icon, c.x() + Spacing.SM, c.y() + Spacing.XS, is, PWPTheme.Text.ACCENT);
+            UIDraw.text(
+                    g,
+                    font,
+                    UIDraw.ellipsize(font, title, c.w() - is - 3 * Spacing.SM),
+                    c.x() + is + 2 * Spacing.SM,
+                    c.y() + Spacing.XS + (is - font.lineHeight) / 2 + 1,
+                    PWPTheme.Text.HEADING,
+                    true);
+            Rect body = Rect.of(
+                    c.x() + Spacing.SM,
+                    c.y() + is + Spacing.SM,
+                    c.w() - 2 * Spacing.SM,
+                    UIDraw.linesHeight(font, lines.size()));
+            UIDraw.lines(g, font, lines, body, false, PWPTheme.Text.BODY, false);
+        }
+    }
+
+    private final UIScrollArea cardsScroll = new UIScrollArea();
 
     private final Screen parent;
     private final UILayer layer = new UILayer();
@@ -53,7 +103,10 @@ public class PWPHowToPlayScreen extends Screen {
         Minecraft mc = Minecraft.getInstance();
         List<KeyMapping> list = new ArrayList<>();
         for (KeyMapping k : mc.options.keyMappings) {
-            if (k.getCategory().startsWith("key.categories.pwp")) list.add(k);
+            if (!k.getCategory().startsWith("key.categories.pwp")) continue;
+            boolean hidden = false;
+            for (String h : HIDDEN_KEYS) hidden |= k.getName().contains(h);
+            if (!hidden) list.add(k);
         }
         list.sort(Comparator.comparing(KeyMapping::getCategory).thenComparing(KeyMapping::getName));
         keys = list;
@@ -68,6 +121,7 @@ public class PWPHowToPlayScreen extends Screen {
         Rect[] cols = Flow.row(v[0], Spacing.SM, Flow.Justify.START, keysW, Flow.flex(1));
         keysPanel = cols[0];
         cardsPanel = cols[1];
+        layoutCards(d == Fit.Density.COMPACT ? Spacing.PANEL_HEADER_COMPACT : Spacing.PANEL_HEADER);
         int bw = Math.min(Spacing.BUTTON_WIDTH, v[1].w());
         layer.add(new UIButton(
                                 Component.translatable("pwp_core.howto.controls"),
@@ -146,47 +200,41 @@ public class PWPHowToPlayScreen extends Screen {
         }
     }
 
+    /** Карточки в прокрутке: одна или две колонки, высота каждой — по тексту (раньше не влезшие не рисовались). */
+    private void layoutCards(int headerH) {
+        Font font = PWPTheme.Fonts.display();
+        Rect[] v = Flow.column(cardsPanel, 0, Flow.Justify.START, headerH, Flow.flex(1));
+        Rect area = v[1].inset(Spacing.SM);
+        cardsScroll.clear();
+        cardsScroll.setBounds(area);
+        int cols = area.w() >= 2 * Spacing.HINT_MAX_W ? 2 : 1;
+        // ширина под скроллбар — заранее (контент почти всегда выше окна при GUI 3–4)
+        int contentW = area.w() - Spacing.SCROLLBAR_WIDTH - Spacing.XS;
+        int cardW = (contentW - (cols - 1) * Spacing.SM) / cols;
+        int[] colY = new int[cols];
+        for (int i = 0; i < CARDS.length; i++) {
+            int col = cols == 1 ? 0 : (colY[0] <= colY[1] ? 0 : 1);
+            List<FormattedCharSequence> lines = UIDraw.wrap(
+                    font,
+                    Component.translatable("pwp_core.howto.card." + CARDS[i] + ".body"),
+                    cardW - 2 * Spacing.SM,
+                    0);
+            Component t = Component.literal((i + 1) + ". ")
+                    .append(Component.translatable("pwp_core.howto.card." + CARDS[i] + ".title"));
+            int h = Card.height(font, lines.size());
+            cardsScroll.place(
+                    new Card(CARD_ICONS[i], t, lines), Rect.of(col * (cardW + Spacing.SM), colY[col], cardW, h));
+            colY[col] += h + Spacing.SM;
+        }
+        layer.add(cardsScroll);
+    }
+
     private void renderCards(GuiGraphics g, Font font, int headerH) {
         UIDraw.glass(g, cardsPanel, 1F, false);
         Rect[] v = Flow.column(cardsPanel, 0, Flow.Justify.START, headerH, Flow.flex(1));
         UIDraw.header(
                 g, font, v[0], UIIcon.PLAY, Component.translatable("pwp_core.howto.cycle"), PWPTheme.Text.HEADING, 1F);
-        Rect area = v[1].inset(Spacing.SM);
-        int cols = area.w() >= 2 * Spacing.HINT_MAX_W ? 2 : 1;
-        int rows = (CARDS.length + cols - 1) / cols;
-        int cardH = Math.max(Spacing.HOWTO_CARD_H, (area.h() - (rows - 1) * Spacing.SM) / rows);
-        int cardW = (area.w() - (cols - 1) * Spacing.SM) / cols;
-        for (int i = 0; i < CARDS.length; i++) {
-            Rect c = Rect.of(
-                    area.x() + (i % cols) * (cardW + Spacing.SM),
-                    area.y() + (i / cols) * (cardH + Spacing.SM),
-                    cardW,
-                    cardH);
-            if (c.bottom() > area.bottom() + Spacing.SM) break;
-            UIDraw.rect(g, c, PWPTheme.Styles.Glass.HEADER_BOTTOM);
-            UIDraw.accentBar(g, c.x(), c.y(), c.h(), Spacing.ACCENT_BAR, PWPTheme.Colors.ACCENT);
-            int is = Spacing.ICON_SIZE;
-            UIDraw.icon(g, CARD_ICONS[i], c.x() + Spacing.SM, c.y() + Spacing.XS, is, PWPTheme.Text.ACCENT);
-            Component t = Component.literal((i + 1) + ". ")
-                    .append(Component.translatable("pwp_core.howto.card." + CARDS[i] + ".title"));
-            UIDraw.text(
-                    g,
-                    font,
-                    UIDraw.ellipsize(font, t, c.w() - is - 3 * Spacing.SM),
-                    c.x() + is + 2 * Spacing.SM,
-                    c.y() + Spacing.XS + (is - font.lineHeight) / 2 + 1,
-                    PWPTheme.Text.HEADING,
-                    true);
-            Rect body = Rect.of(
-                    c.x() + Spacing.SM,
-                    c.y() + is + Spacing.SM,
-                    c.w() - 2 * Spacing.SM,
-                    c.h() - is - Spacing.SM - Spacing.XS);
-            int maxLines = Math.max(1, body.h() / (font.lineHeight + 1));
-            List<FormattedCharSequence> lines = UIDraw.wrap(
-                    font, Component.translatable("pwp_core.howto.card." + CARDS[i] + ".body"), body.w(), maxLines);
-            UIDraw.lines(g, font, lines, body, false, PWPTheme.Text.BODY, false);
-        }
+        // сами карточки рисует cardsScroll в слое (layer.render)
     }
 
     @Override
@@ -195,6 +243,7 @@ public class PWPHowToPlayScreen extends Screen {
             keysScroll -= delta * (font.lineHeight + Spacing.XS) * 2;
             return true;
         }
+        if (cardsScroll.mouseScrolled(mx, my, delta)) return true;
         return super.mouseScrolled(mx, my, delta);
     }
 

@@ -125,15 +125,14 @@ public final class SquadActions {
             ServerPlayer player, WarfareWorldData data, String pName, String pTeam, int squadId, String stringData) {
         for (WarfareWorldData.Squad s : data.squadRegistry.squads) {
             if (s.id == squadId && s.team.equalsIgnoreCase(pTeam)) {
+                // отказ — плашкой над хотбаром (видна и в меню K), с подсказкой, что сделать
                 if (s.isLocked && !player.isCreative()) {
-                    player.sendSystemMessage(Component.translatable("pwpwarfare.msg.squad.locked")
-                            .withStyle(ChatFormatting.RED));
+                    PlayerFeedback.deny(player, "pwpwarfare.msg.squad.locked");
                     return;
                 }
 
-                if (s.members.size() >= 9) {
-                    player.sendSystemMessage(
-                            Component.translatable("pwpwarfare.msg.squad.full").withStyle(ChatFormatting.RED));
+                if (s.members.size() >= com.pigeostudios.pwp.warfare.match.SquadPick.MAX_MEMBERS) {
+                    PlayerFeedback.deny(player, "pwpwarfare.msg.squad.full");
                     return;
                 }
 

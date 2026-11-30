@@ -74,7 +74,18 @@ public class VehicleRadialScreen extends WarfareRadialScreen {
         if (!ModKeyBindings.VEHICLE_MENU_KEY.matches(e.getKey(), e.getScanCode())) return;
         Entity target = mc.player.getVehicle();
         if (target == null && mc.hitResult instanceof EntityHitResult hit) target = hit.getEntity();
-        if (target == null) return;
+        if (target == null) {
+            // пешком без техники перед собой — не молчать: что сделать (в лобби та же клавиша — меню лобби)
+            if (!com.pwp.coreclient.lobby.LobbyHud.isOnLobby()) {
+                mc.player.displayClientMessage(
+                        net.minecraft.network.chat.Component.translatable(
+                                        "gui.pwpwarfare.vehicle_menu.no_vehicle",
+                                        com.pwp.coreclient.ui.KeyNames.of(ModKeyBindings.VEHICLE_MENU_KEY))
+                                .withStyle(net.minecraft.ChatFormatting.YELLOW),
+                        true);
+            }
+            return;
+        }
         mc.setScreen(new VehicleRadialScreen(target.getRootVehicle().getId()));
     }
 
