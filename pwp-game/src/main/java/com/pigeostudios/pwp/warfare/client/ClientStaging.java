@@ -79,6 +79,23 @@ public final class ClientStaging {
         return k != null && !k.isEmpty() && !"Unassigned".equals(k);
     }
 
+    /**
+     * Снаряжение уже на игроке: в инвентаре есть что-то кроме рации лидера. {@link #hasKit()} — выбранная роль
+     * (сервер шлёт PendingKit ?: CurrentKit), она есть и до выдачи предметов; поэтому «Взять снаряжение» смотрит сюда.
+     * Раньше после стирания кита (роспуск отряда) клиент думал, что кит есть, и кнопка не появлялась.
+     */
+    public static boolean isEquipped() {
+        var p = Minecraft.getInstance().player;
+        if (p == null) return false;
+        var radio = com.pigeostudios.pwp.warfare.item.ModItems.SQUAD_LEADER_RADIO.get();
+        var inv = p.getInventory();
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            var st = inv.getItem(i);
+            if (!st.isEmpty() && st.getItem() != radio) return true;
+        }
+        return false;
+    }
+
     public static WarfareWorldData.Squad mySquad() {
         var p = Minecraft.getInstance().player;
         if (p == null) return null;

@@ -79,6 +79,9 @@ public class ClientEvents {
         MarkerClientCache.clear();
         ClientData.activeMarkers.clear();
         ClientData.matchSynced = false;
+        // роль прошлого сервера не переносится на следующий (лобби → матч → лобби): сервер пришлёт свою при входе
+        ClientData.myCurrentKit = "Unassigned";
+        ClientData.availableKits = new java.util.ArrayList<>();
         Minecraft mc = Minecraft.getInstance();
         String nick = mc.player != null ? mc.player.getScoreboardName() : "";
         LauncherStatusReporter.onDisconnect(nick);

@@ -82,7 +82,7 @@ public record PacketSelectKit(String kitName, Map<String, Integer> slotSelection
             player.sendSystemMessage(Component.translatable(
                             "pwpwarfare.message.kit_unavailable",
                             KitAccess.displayName(kitName),
-                            KitReasonText.of(reason))
+                            KitReasonText.withHint(reason))
                     .withStyle(ChatFormatting.RED));
             if (kits != null) PacketRequestKitMenu.sendKitMenu(player, data);
             return;

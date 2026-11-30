@@ -83,9 +83,15 @@ public final class PlayerLifecycleEvents {
             ServerPlayer player = (ServerPlayer) event.getEntity();
             CosmeticService.loadForPlayer(player);
             PacketHandler.broadcastPlayerSkin(player);
-            KitUtil.syncMyKit(player);
             ServerLevel level = player.serverLevel();
             WarfareWorldData data = WarfareWorldData.get(level);
+            String loginTeam = player.getTeam() != null ? player.getTeam().getName() : "";
+            if (!loginTeam.equalsIgnoreCase("Blue") && !loginTeam.equalsIgnoreCase("Red")) {
+                // без команды роль из прошлого матча (данные игрока в мире-шаблоне) не переносится: выбор заново
+                WarfareData.of(player).putString(WarfareKeys.CURRENT_KIT, "Unassigned");
+                WarfareData.of(player).remove(WarfareKeys.PENDING_KIT);
+            }
+            KitUtil.syncMyKit(player);
             sendSyncPacket(level, data);
             PacketHandler.syncSquadsTo(player, data.squadRegistry.squads);
             PacketHandler.syncDowned(player, false);
@@ -95,9 +101,9 @@ public final class PlayerLifecycleEvents {
             String teamName = player.getTeam() != null ? player.getTeam().getName() : "";
             if (!teamName.equalsIgnoreCase("Blue") && !teamName.equalsIgnoreCase("Red")) {
                 player.setGameMode(GameType.ADVENTURE);
-                player.sendSystemMessage(Component.translatable(
-                                "pwpwarfare.team.choose", Component.keybind("key.pwpwarfare.open_squad_menu"))
-                        .withStyle(ChatFormatting.GOLD));
+                // экран выбора команды открывается сам (ClientStaging), клавиша в тексте не нужна
+                player.sendSystemMessage(
+                        Component.translatable("pwpwarfare.team.choose").withStyle(ChatFormatting.GOLD));
             }
             StagingPackets.sendState(player, data);
             if (!data.match.isGameStarted

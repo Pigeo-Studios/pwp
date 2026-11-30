@@ -404,7 +404,7 @@ public class ResupplyHandler {
         player.sendSystemMessage(Component.translatable(
                         "pwpwarfare.message.kit_unavailable_spawn",
                         KitAccess.displayName(kitName),
-                        KitReasonText.of(reason))
+                        KitReasonText.withHint(reason))
                 .withStyle(ChatFormatting.RED));
         WarfareWorldData.KitInfo unassigned = kits.get(KitAccess.UNASSIGNED);
         if (unassigned != null) {

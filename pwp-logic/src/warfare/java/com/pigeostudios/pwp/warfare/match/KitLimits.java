@@ -78,6 +78,8 @@ public final class KitLimits {
      * @param squadCount сколько ДРУГИХ игроков отряда уже заняли роль
      * @param squadSize размер отряда игрока, -1 — не в отряде
      * @param fireSupportInSquad ролей FIRE_SUPPORT у других участников отряда
+     * @param leaderKitRequired лидер отряда берёт только роль лидера (как в Squad: лидер — только кит лидера);
+     *     сервер ставит true, если у команды есть роль лидера и включено {@code requireOfficerForSL}
      */
     public record Input(
             String kitName,
@@ -90,7 +92,36 @@ public final class KitLimits {
             int teamCount,
             int squadCount,
             int squadSize,
-            int fireSupportInSquad) {}
+            int fireSupportInSquad,
+            boolean leaderKitRequired) {
+        /** Без правила «лидер — только кит лидера» (прежняя сигнатура). */
+        public Input(
+                String kitName,
+                int maxPerTeam,
+                int maxPerSquad,
+                int minSquadPlayers,
+                String category,
+                boolean leaderOnly,
+                boolean isLeader,
+                int teamCount,
+                int squadCount,
+                int squadSize,
+                int fireSupportInSquad) {
+            this(
+                    kitName,
+                    maxPerTeam,
+                    maxPerSquad,
+                    minSquadPlayers,
+                    category,
+                    leaderOnly,
+                    isLeader,
+                    teamCount,
+                    squadCount,
+                    squadSize,
+                    fireSupportInSquad,
+                    false);
+        }
+    }
 
     /** null — роль доступна, иначе причина по-английски (лог, тесты; игроку — {@link #reasonOf} + lang). */
     public static String unavailableReason(Input in) {
@@ -114,6 +145,7 @@ public final class KitLimits {
         public String english() {
             return switch (code) {
                 case "leader_only" -> "Squad Leader only";
+                case "leader_kit" -> "Squad Leader takes the leader kit";
                 case "disabled" -> "Role Disabled";
                 case "team_full" -> "Team Full (" + args[0] + "/" + args[1] + ")";
                 case "squad_full" -> "Squad Full (" + args[0] + "/" + args[1] + ")";
@@ -141,6 +173,7 @@ public final class KitLimits {
     public static Reason reasonOf(Input in) {
         if (UNASSIGNED.equals(in.kitName())) return null;
         if (in.leaderOnly() && !in.isLeader()) return new Reason("leader_only");
+        if (in.leaderKitRequired() && in.isLeader() && !in.leaderOnly()) return new Reason("leader_kit");
         if (in.maxPerTeam() == 0) return new Reason("disabled");
         if (in.maxPerTeam() > 0 && in.teamCount() >= in.maxPerTeam()) {
             return new Reason("team_full", in.teamCount(), in.maxPerTeam());
@@ -155,6 +188,18 @@ public final class KitLimits {
             return new Reason("fire_support", MAX_FIRE_SUPPORT_PER_SQUAD);
         }
         return null;
+    }
+
+    /** Предпочтительная роль лидера отряда — обычный «Офицер» (не пилот/механик). */
+    public static final String OFFICER = "Officer";
+
+    /**
+     * Роль лидера по умолчанию из ролей команды, помеченных «только лидер»: {@link #OFFICER}, если есть, иначе первая
+     * по порядку; null — у команды нет роли лидера.
+     */
+    public static String leaderKit(List<String> leaderOnlyKits) {
+        if (leaderOnlyKits == null || leaderOnlyKits.isEmpty()) return null;
+        return leaderOnlyKits.contains(OFFICER) ? OFFICER : leaderOnlyKits.get(0);
     }
 
     /** true — роль FIRE_SUPPORT взять нельзя: в отряде уже максимум таких ролей. */

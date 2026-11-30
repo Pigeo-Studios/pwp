@@ -48,6 +48,11 @@ public class RoleGrid {
     private final Map<String, Boolean> iconExists = new HashMap<>();
     private String hoveredKit;
     private long hoverSince;
+    /** Рекомендованная роль (RoleAdvice с сервера), пока у игрока нет своей; null — нет. */
+    public String recommended;
+
+    /** Больше строк подписи под именем роли не нужно: причина + подсказка влезают в 3 строки и при GUI 4. */
+    private static final int MAX_SUB_LINES = 3;
 
     public void scroll(double delta) {
         scroll.wheel(delta);
@@ -61,10 +66,50 @@ public class RoleGrid {
         return cats;
     }
 
-    /** Высота строки роли: одна строка текста или две (причина недоступности / «нужна лидеру»). */
-    private static int rowH(Font font, DeployData.KitRecord k) {
-        boolean two = (!k.available() && !k.reason().isEmpty()) || DeployData.isLeaderRole(k.name());
-        int text = two ? 2 * font.lineHeight + 1 : font.lineHeight;
+    /** Ширина подписи под именем роли в строке шириной {@code rowW} (иконка слева, поля). */
+    private static int subWidth(int rowW) {
+        return Math.max(0, rowW - (Spacing.XXS + Spacing.XS + Spacing.ICON_SIZE + Spacing.XS) - Spacing.XS);
+    }
+
+    /** Фраза «что делаешь» стандартной роли ({@code gui.pwpwarfare.role.<id>.what}; вариант «X (…)» — по X); null. */
+    public static Component whatYouDo(String kitName) {
+        String base = kitName.contains(" (") ? kitName.substring(0, kitName.indexOf(" (")) : kitName;
+        String key = "gui.pwpwarfare.role." + DeployData.kitIconFileName(base) + ".what";
+        return net.minecraft.client.resources.language.I18n.exists(key) ? Component.translatable(key) : null;
+    }
+
+    /** Подпись под именем роли: причина с подсказкой (недоступна), «рекомендуем» или «что делаешь»; цвет — в [0]. */
+    private Component subText(DeployData.KitRecord k, int[] color) {
+        if (!k.available() && !k.reason().isEmpty()) {
+            color[0] = WTheme.STATUS_BAD;
+            return com.pigeostudios.pwp.warfare.network.KitReasonText.withHint(k.reason());
+        }
+        Component what = whatYouDo(k.name());
+        if (k.available() && k.name().equals(recommended)) {
+            color[0] = Colors.TEXT_ACCENT;
+            return what != null
+                    ? Component.translatable("gui.pwpwarfare.deploy.roles.recommended_what", what)
+                    : Component.translatable("gui.pwpwarfare.deploy.roles.recommended");
+        }
+        if (DeployData.isLeaderRole(k.name())) {
+            color[0] = Colors.TEXT_ACCENT;
+            return what != null ? what : Component.translatable("gui.pwpwarfare.deploy.roles.leader_needed");
+        }
+        color[0] = PWPTheme.Text.MUTED;
+        return what;
+    }
+
+    /** Строки подписи с переносом (без троеточия, пока влезает в {@link #MAX_SUB_LINES}). */
+    private List<String> subLines(Font font, DeployData.KitRecord k, int rowW, int[] color) {
+        Component sub = subText(k, color);
+        if (sub == null) return List.of();
+        return com.pwp.coreclient.ui.layout.TextFit.wrap(sub.getString(), subWidth(rowW), MAX_SUB_LINES, font::width);
+    }
+
+    /** Высота строки роли: имя + строки подписи (причина недоступности с подсказкой, «что делаешь»). */
+    private int rowH(Font font, DeployData.KitRecord k, int rowW) {
+        int lines = 1 + subLines(font, k, rowW, new int[1]).size();
+        int text = lines * font.lineHeight + (lines - 1);
         return Math.max(Spacing.ICON_SIZE, text) + 2 * Spacing.XXS + 1;
     }
 
@@ -80,7 +125,7 @@ public class RoleGrid {
             sections.add(new Section(e.getKey(), Rect.of(area.x(), y, w, titleH)));
             y += titleH + Spacing.XXS;
             for (DeployData.KitRecord k : e.getValue()) {
-                int h = rowH(font, k);
+                int h = rowH(font, k, w);
                 cells.add(new Cell(k, Rect.of(area.x(), y, w, h)));
                 y += h + gap;
             }
@@ -153,6 +198,19 @@ public class RoleGrid {
                 lines.add(Component.translatable("gui.pwpwarfare.deploy.roles.leader_needed")
                         .withStyle(s -> s.withColor(Colors.TEXT_ACCENT)));
             }
+            Component what = whatYouDo(hovKit.name());
+            if (what != null) lines.add(what);
+            // чем стреляешь: основное оружие роли (первый вариант слота PRIMARY)
+            for (DeployData.LoadoutSlot slot : hovKit.loadout()) {
+                if ("PRIMARY".equals(slot.label()) && !slot.options().isEmpty()) {
+                    var st = slot.getSelected().stack();
+                    Component gun =
+                            st.isEmpty() ? Component.literal(slot.getSelected().name()) : st.getHoverName();
+                    lines.add(Component.translatable("gui.pwpwarfare.deploy.roles.weapon", gun)
+                            .withStyle(s -> s.withColor(PWPTheme.Text.MUTED)));
+                    break;
+                }
+            }
             if (hovKit.maxInTeam() > 0) {
                 lines.add(Component.translatable(
                         "gui.pwpwarfare.deploy.roles.occupancy", hovKit.inTeamCount(), hovKit.maxInTeam()));
@@ -219,26 +277,12 @@ public class RoleGrid {
                 com.pwp.coreclient.ui.layout.TextFit.ellipsize(DeployData.getDisplayName(kit.name()), tw, font::width);
         UIDraw.text(g, font, Component.literal(name), tx, r.y() + Spacing.XXS + 1, UIDraw.fade(tint, o), false);
 
-        Component sub = null;
-        int subColor = PWPTheme.Text.MUTED;
-        if (!avail && !kit.reason().isEmpty()) {
-            sub = com.pigeostudios.pwp.warfare.network.KitReasonText.of(kit.reason());
-            subColor = WTheme.STATUS_BAD;
-        } else if (DeployData.isLeaderRole(kit.name())) {
-            sub = Component.translatable("gui.pwpwarfare.deploy.roles.leader_needed");
-            subColor = Colors.TEXT_ACCENT;
-        }
-        if (sub != null) {
-            int sw = Math.max(0, r.right() - Spacing.XS - tx);
-            String line = com.pwp.coreclient.ui.layout.TextFit.ellipsize(sub.getString(), sw, font::width);
-            UIDraw.text(
-                    g,
-                    font,
-                    Component.literal(line),
-                    tx,
-                    r.y() + Spacing.XXS + 2 + font.lineHeight,
-                    UIDraw.fade(subColor, o),
-                    false);
+        // подпись с переносом строк: причина недоступности целиком с подсказкой «что сделать» (GUI 4 — тоже)
+        int[] subColor = {PWPTheme.Text.MUTED};
+        int ly = r.y() + Spacing.XXS + 2 + font.lineHeight;
+        for (String line : subLines(font, kit, r.w(), subColor)) {
+            UIDraw.text(g, font, Component.literal(line), tx, ly, UIDraw.fade(subColor[0], o), false);
+            ly += font.lineHeight + 1;
         }
     }
 

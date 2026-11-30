@@ -2,6 +2,7 @@ package com.pigeostudios.pwp.warfare.network;
 
 import com.pigeostudios.pwp.warfare.data.state.WarfareData;
 import com.pigeostudios.pwp.warfare.data.state.WarfareKeys;
+import com.pigeostudios.pwp.warfare.events.KitUtil;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -75,6 +76,25 @@ public class PacketRequestKitMenu {
                 }
                 dtoList.add(dto);
             }
+        }
+
+        // Своей роли нет — выбранной приходит рекомендованная (RoleAdvice): лидеру — роль лидера, бойцу — медик, если
+        // в отряде его нет, иначе стрелок. Формат пакета прежний: клиент берёт выбранную роль как свою по умолчанию.
+        String own = KitUtil.getEffectiveKit(player);
+        if (own == null || own.isEmpty() || KitAccess.UNASSIGNED.equals(own)) {
+            List<com.pigeostudios.pwp.warfare.match.RoleAdvice.Option> options = new ArrayList<>();
+            for (PacketOpenPlayerKitMenu.KitDTO dto : dtoList) {
+                options.add(new com.pigeostudios.pwp.warfare.match.RoleAdvice.Option(
+                        dto.name, dto.available, KitAccess.leaderOnly(dto.name, kits.get(dto.name))));
+            }
+            List<String> squadKits = new ArrayList<>();
+            for (var h : others) if (h.sameSquad()) squadKits.add(h.effectiveKit());
+            String rec = com.pigeostudios.pwp.warfare.match.RoleAdvice.recommend(
+                    KitAccess.isSquadLeader(player, data),
+                    KitAccess.squadOf(player.getScoreboardName(), data) != null,
+                    options,
+                    squadKits);
+            for (PacketOpenPlayerKitMenu.KitDTO dto : dtoList) dto.isSelected = dto.name.equals(rec);
         }
 
         // Attach player's saved slot selections for persistent UI state

@@ -141,6 +141,7 @@ public final class StagingService {
             player.getInventory().clearContent();
             ResupplyHandler.clearCurios(player);
             player.inventoryMenu.broadcastChanges();
+            com.pigeostudios.pwp.warfare.events.KitUtil.syncMyKit(player);
             applyTeam(player, data, target);
             result = RESULT_JOINED;
         }

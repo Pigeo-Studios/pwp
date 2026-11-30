@@ -130,6 +130,11 @@ public class DeployScreen extends Screen {
 
     String selectedSpawn = "";
     String selectedKit = "Rifleman";
+    /** Игрок сам выбрал роль в списке: рекомендация сервера её больше не перебивает (пока роль доступна). */
+    private boolean kitPickedByUser;
+    /** Рекомендованная сервером роль (RoleAdvice), пока своей роли нет; null — нет рекомендации. */
+    private String recommendedKit;
+
     final Set<Integer> expandedSquads = new HashSet<>();
     int activeTab = TAB_DEPLOY;
     private boolean kitsRequested;
@@ -245,15 +250,20 @@ public class DeployScreen extends Screen {
         // кит — из ClientData (данные игрока клиенту не приходят; раньше здесь читались всегда пустые ключи)
         String cur = ClientData.myCurrentKit;
         if (cur != null && !cur.isEmpty() && !"Unassigned".equals(cur)) selectedKit = cur;
-        // Фолбэк: isSelected из серверных данных
-        if (selectedKit.equals("Rifleman")) {
-            for (var dto : ClientData.availableKits) {
-                if (dto.isSelected) {
-                    selectedKit = dto.name;
-                    break;
-                }
+        // Своей роли нет — выбранной сервер присылает рекомендованную (RoleAdvice: лидеру — Офицер, бойцу — роль,
+        // которой не хватает отряду). Она становится выбранной, пока игрок сам не выбрал доступную роль.
+        recommendedKit = null;
+        String serverSelected = null;
+        for (var dto : ClientData.availableKits) {
+            if (dto.isSelected) {
+                serverSelected = dto.name;
+                break;
             }
         }
+        if (!com.pigeostudios.pwp.warfare.client.ClientStaging.hasKit()) recommendedKit = serverSelected;
+        var current = kitRecord();
+        boolean currentOk = current.isPresent() && current.get().available();
+        if (serverSelected != null && !(kitPickedByUser && currentOk)) selectedKit = serverSelected;
     }
 
     /** Тест-стенд: открыть на вкладке (0 команды, 1 деплой, 2 правила) с выбранными китом/точкой. */
@@ -552,18 +562,48 @@ public class DeployScreen extends Screen {
         updateDeployButton();
     }
 
-    /** Подпись/доступность кнопки деплоя (как раньше: жив / ждать / выбрать точку / возродиться). */
+    /**
+     * Шаг живого игрока ({@link com.pigeostudios.pwp.warfare.match.DeployGuide}): команда → отряд → роль → снаряжение
+     * → бой. По нему — главная кнопка и строка «что сейчас делать».
+     */
+    private com.pigeostudios.pwp.warfare.match.DeployGuide.Step guideStep() {
+        var p = Minecraft.getInstance().player;
+        var kit = kitRecord();
+        boolean roleOk = kit.isPresent() && kit.get().available() && !"Unassigned".equals(selectedKit);
+        return com.pigeostudios.pwp.warfare.match.DeployGuide.next(
+                p != null && !p.isSpectator() && com.pigeostudios.pwp.warfare.client.ClientStaging.hasTeam(),
+                com.pigeostudios.pwp.warfare.client.ClientStaging.mySquad() != null,
+                roleOk,
+                com.pigeostudios.pwp.warfare.client.ClientStaging.isEquipped(),
+                com.pigeostudios.pwp.warfare.client.ClientSafetyState.inMainZone,
+                com.pigeostudios.pwp.warfare.client.ClientStaging.isWaiting()
+                        || com.pigeostudios.pwp.warfare.client.ClientStaging.isCountdown());
+    }
+
+    /** Подпись/доступность кнопки деплоя: живому — главное действие шага, мёртвому — ждать / точка / деплой. */
     private void updateDeployButton() {
         var p = Minecraft.getInstance().player;
         if (p == null || selectSpawnBtn == null) return;
         applyCmdBtn.setVisible(applyCmdVisible());
         boolean dead = p.isDeadOrDying() || ClientData.DOWNED_PLAYERS.contains(p.getId());
         if (!dead) {
-            boolean take = canTakeKit();
-            selectSpawnBtn.setEnabled(take);
+            var step = guideStep();
+            var action = com.pigeostudios.pwp.warfare.match.DeployGuide.action(step);
+            selectSpawnBtn.setEnabled(action != com.pigeostudios.pwp.warfare.match.DeployGuide.Action.NONE);
             selectSpawnBtn.label(Component.translatable(
-                    take ? "gui.pwpwarfare.deploy.button.take_kit" : "gui.pwpwarfare.deploy.button.alive"));
+                    switch (step) {
+                        case SQUAD -> "gui.pwpwarfare.deploy.button.join_squad";
+                        case ROLE -> "gui.pwpwarfare.deploy.button.pick_role";
+                        case TAKE_KIT -> "gui.pwpwarfare.deploy.button.take_kit";
+                        case GO_MAIN -> "gui.pwpwarfare.deploy.button.go_main";
+                        case WAIT_START, FIGHT -> "gui.pwpwarfare.deploy.button.to_battle";
+                        default -> "gui.pwpwarfare.deploy.button.alive";
+                    }));
             return;
+        }
+        // одна точка возрождения (обычно мейн) — выбрана сама: на шаг меньше после смерти
+        if (selectedSpawn.isEmpty() && DeployData.spawns.size() == 1 && !preview) {
+            selectSpawn(DeployData.spawns.get(0).id());
         }
         int s = secondsLeft();
         if (s > 0) {
@@ -653,6 +693,7 @@ public class DeployScreen extends Screen {
                         Component.translatable("gui.pwpwarfare.deploy.roles.title"),
                         null,
                         o);
+                roles.recommended = recommendedKit;
                 roles.render(g, rc, mx, my, selectedKit, o);
             }
             Rect sc = l.spawns().h() <= 0
@@ -1182,21 +1223,33 @@ public class DeployScreen extends Screen {
         var kit = kitRecord();
         DeployData.SpawnPoint sp = spawnById(selectedSpawn);
         if (!dead) {
-            colorOut[0] = WTheme.DEPLOY_STEP_IDLE;
-            if (canTakeKit()) {
-                colorOut[0] = WTheme.DEPLOY_STEP_TODO;
+            // одна строка «что сейчас делать» — по шагу DeployGuide
+            var step = guideStep();
+            colorOut[0] = switch (step) {
+                case WAIT_START, FIGHT -> WTheme.DEPLOY_STEP_DONE;
+                default -> WTheme.DEPLOY_STEP_TODO;
+            };
+            if (step == com.pigeostudios.pwp.warfare.match.DeployGuide.Step.ROLE
+                    && kit.isPresent()
+                    && !kit.get().available()
+                    && !kit.get().reason().isEmpty()) {
                 return Component.translatable(
-                        "gui.pwpwarfare.deploy.hint.take_kit",
-                        Component.translatable("gui.pwpwarfare.deploy.button.take_kit"));
+                        "gui.pwpwarfare.deploy.hint.kit_reason",
+                        com.pigeostudios.pwp.warfare.network.KitReasonText.withHint(
+                                kit.get().reason()));
             }
-            if (com.pigeostudios.pwp.warfare.client.ClientStaging.isWaiting()) {
-                colorOut[0] = PWPTheme.Text.BODY;
-                return Component.translatable(
-                        "gui.pwpwarfare.deploy.hint.staging",
+            String key = "gui.pwpwarfare.deploy.guide." + step.name().toLowerCase(java.util.Locale.ROOT);
+            return switch (step) {
+                case SQUAD -> Component.translatable(
+                        key, Component.translatable("gui.pwpwarfare.deploy.button.join_squad"));
+                case TAKE_KIT -> Component.translatable(
+                        key, Component.translatable("gui.pwpwarfare.deploy.button.take_kit"));
+                case WAIT_START -> Component.translatable(
+                        key,
                         com.pigeostudios.pwp.warfare.client.ClientStaging.mmss(
                                 com.pigeostudios.pwp.warfare.client.ClientStaging.secondsLeft()));
-            }
-            return Component.translatable("gui.pwpwarfare.deploy.hint.alive");
+                default -> Component.translatable(key);
+            };
         }
         if (kit.isPresent() && !kit.get().available()) {
             String reason = kit.get().reason();
@@ -1204,7 +1257,7 @@ public class DeployScreen extends Screen {
                     ? Component.translatable("gui.pwpwarfare.deploy.hint.kit_unavailable")
                     : Component.translatable(
                             "gui.pwpwarfare.deploy.hint.kit_reason",
-                            com.pigeostudios.pwp.warfare.network.KitReasonText.of(reason));
+                            com.pigeostudios.pwp.warfare.network.KitReasonText.withHint(reason));
         }
         if (sp == null) return Component.translatable("gui.pwpwarfare.deploy.hint.pick_spawn");
         if (SpawnPanel.blocked(sp)) return Component.translatable("gui.pwpwarfare.deploy.hint.spawn_blocked");
@@ -1460,6 +1513,7 @@ public class DeployScreen extends Screen {
             if (kit != null && kit.isEmpty()) return true; // недоступная роль — причина уже в строке, пакет не нужен
             if (kit != null) {
                 selectedKit = kit;
+                kitPickedByUser = true;
                 send(new PacketSelectKit(kit, DeployData.getSlotSelections(kit)));
                 // как в Squad: выбрал роль — сразу её снаряжение и варианты ствола
                 if (l.panelSwitch().h() > 0 && !kit.isEmpty()) compactLoadout = true;
@@ -1825,18 +1879,12 @@ public class DeployScreen extends Screen {
     }
 
     /**
-     * Живой, в мейн-зоне (клиентское зеркало; сервер проверит СВОЙ мейн), без кита, роль выбрана —
-     * кнопка деплоя становится «ВЗЯТЬ СНАРЯЖЕНИЕ». Это не деплой: SpawnRules не участвуют.
+     * Живой, в мейн-зоне (клиентское зеркало; сервер проверит СВОЙ мейн), в отряде, без снаряжения, роль выбрана —
+     * кнопка деплоя становится «ВЗЯТЬ СНАРЯЖЕНИЕ». Это не деплой: SpawnRules не участвуют. Без снаряжения — по
+     * инвентарю ({@code ClientStaging.isEquipped}), а не по выбранной роли: живой без кита в мейне всегда может его взять.
      */
     private boolean canTakeKit() {
-        var p = Minecraft.getInstance().player;
-        if (p == null || p.isSpectator() || !com.pigeostudios.pwp.warfare.client.ClientStaging.hasTeam()) return false;
-        var kit = kitRecord();
-        return com.pigeostudios.pwp.warfare.client.ClientSafetyState.inMainZone
-                && !com.pigeostudios.pwp.warfare.client.ClientStaging.hasKit()
-                && kit.isPresent()
-                && kit.get().available()
-                && !"Unassigned".equals(selectedKit);
+        return guideStep() == com.pigeostudios.pwp.warfare.match.DeployGuide.Step.TAKE_KIT;
     }
 
     /**
@@ -1872,9 +1920,15 @@ public class DeployScreen extends Screen {
         var self = Minecraft.getInstance().player;
         boolean alive = self != null && !self.isDeadOrDying() && !ClientData.DOWNED_PLAYERS.contains(self.getId());
         if (alive) {
-            if (canTakeKit() && !preview) {
-                send(new PacketSelectKit(selectedKit, DeployData.getSlotSelections(selectedKit)));
-                send(new com.pigeostudios.pwp.warfare.staging.StagingPackets.TakeKit());
+            if (preview) return;
+            switch (com.pigeostudios.pwp.warfare.match.DeployGuide.action(guideStep())) {
+                case QUICK_JOIN -> send(new com.pigeostudios.pwp.warfare.staging.StagingPackets.QuickJoinSquad());
+                case TAKE_KIT -> {
+                    send(new PacketSelectKit(selectedKit, DeployData.getSlotSelections(selectedKit)));
+                    send(new com.pigeostudios.pwp.warfare.staging.StagingPackets.TakeKit());
+                }
+                case CLOSE -> onClose();
+                default -> {}
             }
             return;
         }

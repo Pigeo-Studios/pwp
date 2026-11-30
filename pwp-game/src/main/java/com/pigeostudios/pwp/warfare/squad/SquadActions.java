@@ -116,6 +116,7 @@ public final class SquadActions {
 
         player.sendSystemMessage(Component.translatable("pwpwarfare.msg.squad.created", finalName)
                 .withStyle(ChatFormatting.GOLD));
+        onBecameLeader(player, data);
         PacketRequestKitMenu.sendKitMenu(player, data);
     }
 
@@ -159,13 +160,17 @@ public final class SquadActions {
                 return;
             }
             String dim = pl.level().dimension().location().toString();
-            WarfareWorldData.Squad best = null;
+            java.util.List<com.pigeostudios.pwp.warfare.match.SquadPick.Squad> cand = new ArrayList<>();
             for (WarfareWorldData.Squad s : d.squadRegistry.squads) {
-                if (!s.team.equalsIgnoreCase(t) || s.isLocked || s.members.size() >= 9) continue;
-                if (s.dimension != null && !s.dimension.equals(dim)) continue;
-                if (best == null || s.id < best.id) best = s;
+                cand.add(new com.pigeostudios.pwp.warfare.match.SquadPick.Squad(
+                        s.id,
+                        s.team.equalsIgnoreCase(t),
+                        s.dimension == null || s.dimension.equals(dim),
+                        s.isLocked && !pl.isCreative(),
+                        s.members.size()));
             }
-            if (best != null) join(pl, d, n, t, best.id, "");
+            int best = com.pigeostudios.pwp.warfare.match.SquadPick.pick(cand);
+            if (best >= 0) join(pl, d, n, t, best, "");
             else create(pl, d, n, t, 0, "");
         });
     }
@@ -210,6 +215,7 @@ public final class SquadActions {
 
                         newLeader.sendSystemMessage(Component.translatable("pwpwarfare.msg.squad.new_leader_offline")
                                 .withStyle(ChatFormatting.GOLD));
+                        onBecameLeader(newLeader, data);
                         PacketRequestKitMenu.sendKitMenu(newLeader, data);
                     }
                 }
@@ -249,6 +255,7 @@ public final class SquadActions {
 
                 mySquad.leader = targetName;
                 updatePlayerTags(player, mySquad.id, false);
+                onSteppedDown(player);
                 ServerPlayer target = player.server.getPlayerList().getPlayerByName(targetName);
                 if (target != null) {
                     updatePlayerTags(target, mySquad.id, true);
@@ -261,6 +268,7 @@ public final class SquadActions {
                             Component.translatable("pwpwarfare.msg.squad.promoted_you")
                                     .withStyle(ChatFormatting.GOLD),
                             true);
+                    onBecameLeader(target, data);
                     PacketRequestKitMenu.sendKitMenu(target, data);
                 }
 
@@ -428,6 +436,11 @@ public final class SquadActions {
     // Выход игрока из текущего отряда: очистка данных, назначение нового лидера
     public static void leaveCurrentSquad(ServerPlayer player, WarfareWorldData data) {
         String pName = player.getScoreboardName();
+        // не в отряде — выходить не из чего: снаряжение не трогаем (раньше «Создать отряд» стирало уже взятый кит)
+        if (getPlayerSquad(pName, data) == null) {
+            removePlayerTags(player);
+            return;
+        }
 
         for (WarfareWorldData.Squad s : data.squadRegistry.squads) {
             if (s.members.contains(pName)) {
@@ -466,6 +479,8 @@ public final class SquadActions {
                             if ((Boolean) WarfareConfig.AUTO_GIVE_SL_RADIO.get()) {
                                 giveRadio(newLeader);
                             }
+                            onBecameLeader(newLeader, data);
+                            PacketRequestKitMenu.sendKitMenu(newLeader, data);
                         }
                     } else {
                         if (s.id == data.squadRegistry.blueCMDId) {
@@ -489,6 +504,8 @@ public final class SquadActions {
         player.inventoryMenu.broadcastChanges();
         player.containerMenu.broadcastChanges();
         removePlayerTags(player);
+        // клиент должен узнать, что кита больше нет (иначе «Взять снаряжение» не появлялось — ловушка FINDINGS)
+        com.pigeostudios.pwp.warfare.events.KitUtil.syncMyKit(player);
         if (!data.match.isGameStarted) {
             player.displayClientMessage(
                     Component.translatable("pwpwarfare.msg.squad.left_pregame").withStyle(ChatFormatting.YELLOW), true);
@@ -501,6 +518,52 @@ public final class SquadActions {
 
         data.setDirty();
         PacketHandler.sendToAllClients(player.serverLevel(), data);
+    }
+
+    /**
+     * Игрок стал лидером отряда (создал, повышен, унаследовал). Как в Squad, лидер берёт только роль лидера: она сразу
+     * ставится ожидающей ({@code PENDING_KIT}), а живым в своей главной базе — выдаётся сразу. Раньше лидер оставался
+     * со «Стрелком», через 2 минуты отряд распускался, а кит всех участников стирался.
+     */
+    public static void onBecameLeader(ServerPlayer player, WarfareWorldData data) {
+        if (player == null || player.isCreative()) return;
+        String kit = com.pigeostudios.pwp.warfare.network.KitAccess.leaderKitFor(player, data);
+        if (kit == null) return;
+        var kits = com.pigeostudios.pwp.warfare.network.KitAccess.teamKits(player, data);
+        String effective = com.pigeostudios.pwp.warfare.events.KitUtil.getEffectiveKit(player);
+        if (kits != null && com.pigeostudios.pwp.warfare.network.KitAccess.leaderOnly(effective, kits.get(effective))) {
+            return; // уже роль лидера (Офицер, командир пилотов или экипажа)
+        }
+        WarfareData.of(player).putString(WarfareKeys.PENDING_KIT, kit);
+        com.pigeostudios.pwp.warfare.events.KitUtil.syncMyKit(player);
+        boolean canIssue = player.isAlive()
+                && !player.isSpectator()
+                && !WarfareData.of(player).getBoolean(WarfareKeys.IS_DOWNED)
+                && com.pigeostudios.pwp.warfare.staging.StagingService.inOwnMain(player, data);
+        if (canIssue) {
+            ResupplyHandler.tryApplyPendingKit(player, data);
+            PlayerFeedback.info(
+                    player,
+                    "pwpwarfare.squad.leader_kit_issued",
+                    com.pigeostudios.pwp.warfare.network.KitAccess.displayName(kit));
+        } else {
+            PlayerFeedback.info(
+                    player,
+                    "pwpwarfare.squad.leader_kit_pending",
+                    com.pigeostudios.pwp.warfare.network.KitAccess.displayName(kit));
+        }
+    }
+
+    /** Бывший лидер: ожидающая роль лидера ему больше не положена — выбор роли заново (рекомендация в меню). */
+    static void onSteppedDown(ServerPlayer player) {
+        if (player == null) return;
+        WarfareWorldData data = WarfareWorldData.get(player.serverLevel());
+        var kits = com.pigeostudios.pwp.warfare.network.KitAccess.teamKits(player, data);
+        String pending = WarfareData.of(player).getString(WarfareKeys.PENDING_KIT);
+        if (kits != null && com.pigeostudios.pwp.warfare.network.KitAccess.leaderOnly(pending, kits.get(pending))) {
+            WarfareData.of(player).remove(WarfareKeys.PENDING_KIT);
+            com.pigeostudios.pwp.warfare.events.KitUtil.syncMyKit(player);
+        }
     }
 
     // Выдаёт игроку радиостанцию, если её ещё нет в инвентаре

@@ -158,7 +158,10 @@ public final class RoleChangeService {
         String reason = KitAccess.unavailableReason(p, data, kitName, kit);
         if (reason != null) {
             PlayerFeedback.deny(
-                    p, "pwpwarfare.message.kit_unavailable", KitAccess.displayName(kitName), KitReasonText.of(reason));
+                    p,
+                    "pwpwarfare.message.kit_unavailable",
+                    KitAccess.displayName(kitName),
+                    KitReasonText.withHint(reason));
             return;
         }
         int value = 0;

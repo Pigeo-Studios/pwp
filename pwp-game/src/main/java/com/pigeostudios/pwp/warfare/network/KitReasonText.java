@@ -21,4 +21,19 @@ public final class KitReasonText {
         Object[] args = Arrays.copyOfRange(parts, 1, parts.length);
         return Component.translatable(parts[0], args);
     }
+
+    /** Префикс ключей подсказки «что сделать» к причине: {@code pwpwarfare.kit.hint.<code>}. */
+    public static final String HINT_PREFIX = "pwpwarfare.kit.hint.";
+
+    /**
+     * Причина и что с ней делать (этап 5 беты: «нужно 2 в отряде — позовите друга или вступите в отряд побольше»).
+     * Ключ подсказки есть для каждой причины {@link KitLimits.Reason}; чужой текст — без подсказки.
+     */
+    public static Component withHint(String reason) {
+        String[] parts = KitLimits.Reason.decode(reason);
+        Component base = of(reason);
+        if (parts == null) return base;
+        String code = parts[0].substring(KitLimits.Reason.KEY_PREFIX.length());
+        return base.copy().append(" — ").append(Component.translatable(HINT_PREFIX + code));
+    }
 }

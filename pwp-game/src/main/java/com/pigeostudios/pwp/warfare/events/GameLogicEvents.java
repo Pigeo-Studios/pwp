@@ -17,13 +17,11 @@ import com.pigeostudios.pwp.warfare.match.CaptureLogic;
 import com.pigeostudios.pwp.warfare.network.MapPlayerInfo;
 import com.pigeostudios.pwp.warfare.network.PacketCaptureNotification;
 import com.pigeostudios.pwp.warfare.network.PacketHandler;
-import com.pigeostudios.pwp.warfare.network.PacketNotification;
 import com.pigeostudios.pwp.warfare.network.PacketOpenVictoryScreen;
 import com.pigeostudios.pwp.warfare.network.PacketSyncMapPlayers;
 import com.pigeostudios.pwp.warfare.network.PacketSyncPoint;
 import com.pigeostudios.pwp.warfare.network.ResupplyHandler;
 import com.pigeostudios.pwp.warfare.sound.ModSounds;
-import com.pigeostudios.pwp.warfare.squad.SquadActions;
 import com.pigeostudios.pwp.warfare.staging.StagingPackets;
 import com.pigeostudios.pwp.warfare.staging.StagingService;
 import com.pigeostudios.pwp.warfare.stats.MatchStatsTracker;
@@ -231,7 +229,9 @@ public class GameLogicEvents {
                             }
                         }
 
-                        boolean allReady = data.match.blueReady && data.match.redReady && anyTeamPlayers(level);
+                        // пустая команда не готова; одна команда стартует досрочно только в режимах без счёта
+                        // (разминка/стрельбище) — ReadyRules
+                        boolean allReady = earlyStartReady(level, data);
                         if (allReady || (!data.match.waitingActive && data.match.voteTimer <= 0)) {
                             data.match.voteActive = false;
                             data.setDirty();
@@ -473,82 +473,15 @@ public class GameLogicEvents {
                     }
 
                     if (globalTick % 400 == 0 && (Boolean) WarfareConfig.REQUIRE_OFFICER_FOR_SL.get()) {
+                        // Как в Squad: лидер отряда — только с ролью лидера. Раньше лидеру без Офицера через 2 мин
+                        // распускали отряд и стирали кит всем участникам (ловушка новичка: «БЫСТРО» → лидер со
+                        // «Стрелком» → живой в мейне без оружия). Теперь роль лидера ставится ожидающей сама
+                        // (SquadActions.onBecameLeader), а в главной базе выдаётся сразу; отряд не распускается.
                         for (WarfareWorldData.Squad squad : new ArrayList<>(data.squadRegistry.squads)) {
                             ServerPlayer leader = server.getPlayerList().getPlayerByName(squad.leader);
-                            if (leader != null) {
-                                if (leader.isCreative()) {
-                                    squad.slNoOfficerSince = -1L;
-                                } else {
-                                    String current = WarfareData.of(leader).getString(WarfareKeys.CURRENT_KIT);
-                                    String pending = WarfareData.of(leader).getString(WarfareKeys.PENDING_KIT);
-                                    String kitName = !pending.isEmpty() ? pending : current;
-                                    boolean hasCommandKit = false;
-                                    if (!kitName.isEmpty() && !kitName.equals("Unassigned")) {
-                                        String team = squad.team.toUpperCase();
-                                        WarfareWorldData.KitInfo kitInfo = team.equals("BLUE")
-                                                ? data.blueKits.get(kitName)
-                                                : data.redKits.get(kitName);
-                                        if (kitInfo != null && kitInfo.isLeaderOnly) {
-                                            hasCommandKit = true;
-                                        }
-                                    }
-
-                                    if (hasCommandKit) {
-                                        squad.slNoOfficerSince = -1L;
-                                    } else {
-                                        if (squad.slNoOfficerSince == -1L) {
-                                            squad.slNoOfficerSince = GameClock.worldTicks(level);
-                                        }
-
-                                        long remaining = 2400L - (GameClock.worldTicks(level) - squad.slNoOfficerSince);
-                                        if (remaining > 0L) {
-                                            // Предупреждение лидеру — в ленту уведомлений (раз в секунду, дедик на
-                                            // клиенте)
-                                            if (GameClock.worldTicks(level) % 20L == 0L) {
-                                                PacketHandler.INSTANCE.send(
-                                                        PacketDistributor.PLAYER.with(() -> leader),
-                                                        new PacketNotification("squad.leader_kit_warning", (byte) 0));
-                                            }
-                                        } else {
-                                            // рассылка на языке каждого игрока (раньше — английский литерал)
-                                            level.getServer()
-                                                    .getPlayerList()
-                                                    .broadcastSystemMessage(
-                                                            Component.translatable(
-                                                                            "squad.disbanded_broadcast", squad.name)
-                                                                    .withStyle(ChatFormatting.RED),
-                                                            false);
-
-                                            for (String memberName : new ArrayList<>(squad.members)) {
-                                                ServerPlayer m =
-                                                        server.getPlayerList().getPlayerByName(memberName);
-                                                if (m != null) {
-                                                    // Важное событие отряда — плашка в ленте уведомлений
-                                                    PacketHandler.INSTANCE.send(
-                                                            PacketDistributor.PLAYER.with(() -> m),
-                                                            new PacketNotification("squad.disbanded_leader", (byte) 1));
-                                                    WarfareData.of(m).putString(WarfareKeys.CURRENT_KIT, "Unassigned");
-                                                    WarfareData.of(m).remove(WarfareKeys.PENDING_KIT);
-                                                    WarfareData.of(m).remove(WarfareKeys.SQUAD_ID);
-                                                    WarfareData.of(m).remove(WarfareKeys.IS_SQUAD_LEADER);
-                                                    SquadActions.removeRadio(m);
-                                                    m.getInventory().clearContent();
-                                                    ResupplyHandler.clearCurios(m);
-                                                    m.inventoryMenu.broadcastChanges();
-                                                    m.containerMenu.broadcastChanges();
-                                                    m.displayClientMessage(
-                                                            Component.translatable("squad.disbanded_no_officer")
-                                                                    .withStyle(ChatFormatting.RED),
-                                                            true);
-                                                }
-                                            }
-
-                                            data.squadRegistry.squads.remove(squad);
-                                            data.setDirty();
-                                            PacketHandler.syncSquadsAll(data.squadRegistry.squads);
-                                        }
-                                    }
-                                }
+                            squad.slNoOfficerSince = -1L;
+                            if (leader != null && !leader.isCreative()) {
+                                com.pigeostudios.pwp.warfare.squad.SquadActions.onBecameLeader(leader, data);
                             }
                         }
                     }
@@ -840,21 +773,35 @@ public class GameLogicEvents {
         }
     }
 
-    static boolean isTeamReady(ServerLevel level, String teamName, WarfareWorldData data) {
-        List<ServerPlayer> allPlayers = level.players();
-        if (allPlayers.isEmpty()) return false;
-        List<ServerPlayer> teamPlayers = allPlayers.stream()
-                .filter(p -> p.getTeam() != null && p.getTeam().getName().equalsIgnoreCase(teamName))
-                .toList();
-        if (teamPlayers.isEmpty()) {
-            return true;
+    /** [игроков, голосов «за»] команды в измерении матча. */
+    static int[] teamVotes(ServerLevel level, String teamName, WarfareWorldData data) {
+        int size = 0, yes = 0;
+        for (ServerPlayer p : level.players()) {
+            if (p.getTeam() == null || !p.getTeam().getName().equalsIgnoreCase(teamName)) continue;
+            size++;
+            if (data.match.votes.getOrDefault(p.getUUID(), false)) yes++;
         }
+        return new int[] {size, yes};
+    }
 
-        long yesVotes = teamPlayers.stream()
-                .filter(p -> data.match.votes.getOrDefault(p.getUUID(), false))
-                .count();
-        float percent = (float) yesVotes / teamPlayers.size() * 100.0F;
-        return percent >= ((Integer) WarfareConfig.VOTE_REQUIRED_PERCENTAGE.get()).intValue();
+    /** Команда готова ({@link com.pigeostudios.pwp.warfare.match.ReadyRules#teamReady}): пустая — не готова. */
+    static boolean isTeamReady(ServerLevel level, String teamName, WarfareWorldData data) {
+        int[] v = teamVotes(level, teamName, data);
+        return com.pigeostudios.pwp.warfare.match.ReadyRules.teamReady(
+                v[0], v[1], (Integer) WarfareConfig.VOTE_REQUIRED_PERCENTAGE.get());
+    }
+
+    /** Досрочный старт ожидания по голосованию «готовы» ({@link com.pigeostudios.pwp.warfare.match.ReadyRules}). */
+    static boolean earlyStartReady(ServerLevel level, WarfareWorldData data) {
+        int[] b = teamVotes(level, "Blue", data);
+        int[] r = teamVotes(level, "Red", data);
+        return com.pigeostudios.pwp.warfare.match.ReadyRules.earlyStart(
+                b[0],
+                b[1],
+                r[0],
+                r[1],
+                (Integer) WarfareConfig.VOTE_REQUIRED_PERCENTAGE.get(),
+                com.pwp.api.match.GameModes.isUnscored(data.match.gameMode));
     }
 
     static List<MapPlayerInfo> buildPlayerInfo(List<ServerPlayer> players, WarfareWorldData data) {
@@ -1412,6 +1359,7 @@ public class GameLogicEvents {
                 ResupplyHandler.clearCurios(player);
                 player.inventoryMenu.broadcastChanges();
                 player.containerMenu.broadcastChanges();
+                KitUtil.syncMyKit(player);
                 String pTeam =
                         player.getTeam() != null ? player.getTeam().getName().toUpperCase() : "NEUTRAL";
                 BlockPos spawnPos = null;
@@ -1461,14 +1409,6 @@ public class GameLogicEvents {
     static void broadcastTranslatable(ServerLevel level, String key, ChatFormatting color) {
         Component c = Component.translatable(key).withStyle(color);
         for (ServerPlayer p : level.players()) p.sendSystemMessage(c);
-    }
-
-    /** Есть ли хоть один игрок в командах (пустой сервер не «готов» к досрочному старту). */
-    static boolean anyTeamPlayers(ServerLevel level) {
-        for (ServerPlayer p : level.players()) {
-            if (!StagingService.teamOf(p).isEmpty()) return true;
-        }
-        return false;
     }
 
     static void broadcastMessage(ServerLevel level, Component text, ChatFormatting color) {

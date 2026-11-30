@@ -55,6 +55,39 @@ public final class KitAccess {
         return WarfareData.of(player).getBoolean(WarfareKeys.IS_SQUAD_LEADER);
     }
 
+    /** Лидер отряда по реестру (без креатива): на него действует «лидер — только кит лидера». */
+    public static boolean isSquadLeader(ServerPlayer player, WarfareWorldData data) {
+        WarfareWorldData.Squad squad = squadOf(player.getScoreboardName(), data);
+        return squad != null && squad.leader.equals(player.getScoreboardName());
+    }
+
+    /** Роль «только лидер» по лимитам PWP ({@link KitLimits#SQUAD_RULES}) или по полю кита. */
+    public static boolean leaderOnly(String kitName, WarfareWorldData.KitInfo kit) {
+        if (kit == null) return false;
+        return KitLimits.ruleOf(kitName, kit.maxPerTeam, kit.maxPerSquad, kit.minSquadPlayers, kit.isLeaderOnly)
+                .leaderOnly();
+    }
+
+    /**
+     * Роль лидера для команды игрока (как в Squad, лидер отряда берёт только её): «Офицер», иначе первая роль «только
+     * лидер» в порядке меню; null — у команды такой роли нет или правило {@code requireOfficerForSL} выключено.
+     */
+    public static String leaderKitFor(ServerPlayer player, WarfareWorldData data) {
+        if (!(Boolean) com.pigeostudios.pwp.warfare.config.WarfareConfig.REQUIRE_OFFICER_FOR_SL.get()) return null;
+        Map<String, WarfareWorldData.KitInfo> kits = teamKits(player, data);
+        if (kits == null) return null;
+        List<String> leader = new ArrayList<>();
+        for (String base : WarfareWorldData.KIT_NAMES) {
+            if (leaderOnly(base, kits.get(base)) && kits.get(base).maxPerTeam != 0) leader.add(base);
+        }
+        for (var e : kits.entrySet()) {
+            if (!leader.contains(e.getKey()) && leaderOnly(e.getKey(), e.getValue()) && e.getValue().maxPerTeam != 0) {
+                leader.add(e.getKey());
+            }
+        }
+        return KitLimits.leaderKit(leader);
+    }
+
     /** Другие онлайн-игроки команды игрока с их CurrentKit/PendingKit. */
     public static List<KitLimits.Holder> others(ServerPlayer player, WarfareWorldData data) {
         List<KitLimits.Holder> out = new ArrayList<>();
@@ -109,7 +142,9 @@ public final class KitAccess {
                 occ.team(),
                 occ.squad(),
                 mySquad == null ? -1 : mySquad.members.size(),
-                fireSupport));
+                fireSupport,
+                // лидер отряда (не креатив) — только роль лидера, если она у команды есть (как в Squad)
+                !player.isCreative() && isSquadLeader(player, data) && leaderKitFor(player, data) != null));
         // Игроку уходит ключ lang + аргументы ({@code key|a|b}); текст — KitReasonText.of
         return r == null ? null : r.encoded();
     }
