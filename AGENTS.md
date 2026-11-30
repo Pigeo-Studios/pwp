@@ -14,7 +14,7 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 
 История решений и инцидентов — в git (`git log`, старые версии этого файла). Здесь только то, что нужно соблюдать.
 
-Ветка работы — `main` (с 29.11.2026; крупная работа — своя ветка от неё, слитая ветка удаляется, её конец — тег `archive/<ветка>`).
+Ветка работы — `main`; крупная работа — своя ветка от неё, слитая удаляется (конец — тег `archive/<ветка>`).
 
 ## Структура
 
@@ -40,8 +40,7 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 - reobf гарантирует сама сборка (`jar` → `reobfJar` → проверка SRG); готовые jar — `py -3 tools/check_reobf.py`.
 - Киты, пулы техники, дивизии — исходники в `content/factions/<ф>/` (TOML); `py -3 tools/pwp_content.py build` → `maps/`
   (`check` — сверка байт, есть в doctor и CI); в core — `push` (план, `--apply` отправляет), из core — `pull`; ключ — только
-  `PWP_CORE_KEY` из окружения. `maps/kits`, `maps/vehicles/*.sql` руками не править; старые генераторы
-  `tools/generate_*.py` — только для массовой перегенерации, после них `pwp_content.py export`.
+  `PWP_CORE_KEY` из окружения. `maps/kits`, `maps/vehicles/*.sql` руками не править.
 - Кит — «в 5 строк»: `role = "<шаблон content/roles>"` + `primary = { gun = "<ключ content/guns.toml>" }` + отличия в
   `[slots]`; общее фракции (гранаты, нож, броня, прицелы, пистолет) — `content/factions/<ф>/gear.toml`. Правишь роль для
   всех фракций — шаблон; после — `build`. `export`/`pull`/`compact` пишут кит компактно, если развёртка совпадает байт в байт.
@@ -70,7 +69,7 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 
 ### Сеть
 - Новый пакет — сеть v2: record `Net.C2S` (с `validate()`) / `Net.S2C`, регистрация через `Net.Registrar` **в конец** канала. Один пакет = одно действие. Большие строки S→C — `Payloads.writeLarge`.
-- Каналы: `pwpwarfare:main`=13, `pwp_core_client:network`=10. Удаление/перестановка/новый пакет, без которого старый клиент сломается, — поднять `PROTOCOL_VERSION`.
+- Каналы `pwpwarfare:main` и `pwp_core_client:network`: удаление/перестановка/новый пакет, без которого старый клиент сломается, — поднять `PROTOCOL_VERSION`.
 - Данные для GUI — тип в `DataRequests.register`, не новый пакет.
 - Все `Packet*` warfare обязаны быть в `PacketHandler.register()` (иначе краш при первой отправке).
 
@@ -116,16 +115,14 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 - Уведомления игроку — одна система `UIToast` (на экранах — справа сверху, в HUD — ярус ленты `HudZones.feed()`); сервер → клиент — `PacketNotification` (ключ lang). Своих тостов/лент не заводить.
 - Мейн-зона (`MainZoneGuard`) стирает в мейне всё, кроме игроков, техники PWP, предметов и Display; служебная сущность
   PWP, которой там жить (снаряд удара, ящик сброса), — метка `WarfareKeys.MAIN_ZONE_EXEMPT` при создании.
-- Удары командира: владелец снаряда — командир (`ActiveStrike.owner`, NBT `Owner`), тимкилл ударом — без лестницы
-  (`StrikeShells.isStrike`); проверка удара без кулдауна — `/pwpwarfare strike <способность> <x> <z>`.
-- Совместимость vvp со SBW 0.8.9.2 — `VvpCompat` (снимает сломанный обработчик vvp, только если метод недоступен).
 - Размер экранов PWP отдельно от GUI Minecraft — `ScreenScale` (настройка `core.screen_scale`); экраны — классы
   `com.pwp.*`/`com.pigeostudios.*`.
 - Пауза матча — `MatchPauseGuard` (всё замерло на сервере); огонь блокируется через `MainZoneFireGuard.isFireBlocked` (мейн-зона и пауза).
 - Ресурсы ФОБа — `FobSupply` (pwp-logic): «Стройка» (`HubBlockEntity.getMaterials`) и «Патроны» (`getAmmo`) раздельно, новый ФОБ с нуля; пополнение кита — `ResupplyHandler.refillKit`. Лопата — `ShovelRules` (ПКМ строит, ЛКМ разбирает/подкапывает, `ShovelService`).
 - Логистика — `LogisticsService` + `TruckSupply`: бак грузовика (`VEHICLE_BUILD` + `VEHICLE_MATS` ≤ `VEHICLE_MAX_MATS`), выгрузка/загрузка — пункты меню техники J; радио ставят у своего грузовика. Ящик (`SupplyCrateEntity`) — только сброс командира.
 - Смена роли живым — `RoleChangeService` (+ `RoleSource`); мешок патронов — `AmmoBagService`; станция техники — `VehicleStationBlockEntity` (ремонт за стройку, БК за патроны); брошенная техника — `VehicleAbandonService`.
-- Способности командира — `CommanderAbilities` (+ `CommanderRules`, готовность — тип данных `commanderState`); артналёт и подтверждение запроса лидера — одна способность. Таймер возрождения проверяет сервер (`PacketRespawnRequest`, `RespawnTimerMixin`).
+- Способности командира — `CommanderAbilities` (+ `CommanderRules`, готовность — тип данных `commanderState`); артналёт и подтверждение запроса лидера — одна способность. Удары — снаряды SBW по `StrikeArc` (`StrikeShells`), звук и дрон разведки — `AbilityEffects`; владелец снаряда — командир (`ActiveStrike.owner`), тимкилл ударом (`StrikeShells.isStrike`) — без лестницы; проверка без кулдауна — `/pwpwarfare strike <способность> <x> <z>`.
+- Таймер возрождения проверяет сервер (`PacketRespawnRequest`, `RespawnTimerMixin`).
 - Жалобы — `ReportService.report/auto`; история наказаний — `CoreApi.recordPunishment`.
 - Подключение игрока к матчу из лобби — только `MatchAllocator.connectOrQueue` (очередь + резервные слоты).
 - Техника на карте — площадки слотов (`VehiclePad` в `VehicleRegistry.pads`, тик `VehiclePadService`, таймер `PadTimer`, размер и значок — `VehicleCategory`); выставление машины — только `VehicleSpawning.spawn` (его же зовёт старый блок-спавнер). Таймеры техники клиентам — `PacketHandler.syncSpawners` (только своей команде).
@@ -134,8 +131,8 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 - Таймауты входа (Forge-рукопожатие дольше 30 с): клиент — `ConnectionTimeoutMixin`, сервер — `ServerLoginTimeoutMixin` и `-Dforge.readTimeout` (матчам ставит `ServerManager`).
 - Сторож матча — `MatchWatchdog`; AFK — `AfkTicker`/`AfkWatch`; тимкилл — `TeamkillLadder`; закрепление техники — `VehicleClaim` (лимит на отряд), резерв слота площадки — `PadReserve`.
 - Убрать машину без последствий боя (админ, возврат брошенной) — `VehicleActionService.removeQuietly`: голый `discard()` = `DISCARDED`, снимает тикеты и высыпает груз.
-- Удары командира — снаряды SBW по `StrikeArc` (`StrikeShells`), звук и дрон разведки — `AbilityEffects`; разбор установок-сущностей лопатой — `Emplacements` (метка при постройке); прогрузка всей карты — `MapPregen` (флаг `data/pwp_map_pregen.txt`).
-- Совместимость DragonRise со SBW 0.8.9.2 — `DamageModifierCompatMixin` (старый `custom(Function2)`); обновляешь SBW или DragonRise — проверь урон по их машинам.
+- Разбор установок-сущностей лопатой — `Emplacements` (метка при постройке); прогрузка всей карты — `MapPregen` (флаг `data/pwp_map_pregen.txt`).
+- Совместимость со SBW 0.8.9.2: vvp — `VvpCompat`, DragonRise — `DamageModifierCompatMixin`; обновляешь SBW, vvp или DragonRise — проверь урон по их машинам.
 - Мотор FCP — только `FcpEngine` (рефлексия, FCP необязателен); раздел «Двигатель» меню J — правило `EngineMenu` (pwp-logic), сервер `EngineStartService` (удержание пункта = `WarfareRadialScreen.Entry.hold`).
 - Выход с сервера посреди боя — смерть (`LeaveRules`, `PlayerLifecycleEvents.onPlayerLoggedOut`); время маршрутов карты — `PathLife` (тики мира с обеих сторон).
 - Краш-отчёты матча лобби копирует в `crash-reports/match_NN-<время>/` до удаления папки матча (`ServerManager.archiveCrashReports`).
@@ -145,7 +142,7 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 - Модуль с миксинами — плагин `org.spongepowered.mixin` + `annotationProcessor mixin:0.8.5:processor` + guard на refmap в jar.
 - Не `@Invoker` на генерик-методы, унаследованные подклассами; доступ к полям — `@Accessor`, не `@Shadow`; инжект в унаследованный метод — с owner-квалификацией.
 - На чужие моды (SBW/pointblank/TaCZ) — `remap = false`, таргет через compileOnly прод-жарник. Лучше — единая точка на vanilla (`ServerLevel.addFreshEntity` + `instanceof`) вместо миксина в чужой класс.
-- `sbwchunkload` (2.4.x) — без миксинов: снаряды и дроны ловятся `EntityJoinLevelEvent`/`EntityLeaveLevelEvent`; уровень тикета `min(3, simulationDistance)`; свой `TicketType<Integer>` с таймаутом; тикеты — только через `ChunkTicketManager.applyCorridor/releaseAll` (каждый трек держит свой набор чанков); проверка `isPositionEntityTicking`; TaCZ/PointBlank — рефлексией (опциональны); SBW — compileOnly `superbwarfare-*.jar` из Pwpfiles; сборка только с reobf.
+- `sbwchunkload` (2.4.x) — без миксинов: снаряды и дроны ловятся `EntityJoinLevelEvent`/`EntityLeaveLevelEvent`; уровень тикета `min(3, simulationDistance)`; свой `TicketType<Integer>` с таймаутом; тикеты — только через `ChunkTicketManager.applyCorridor/releaseAll` (каждый трек держит свой набор чанков); проверка `isPositionEntityTicking`; TaCZ/PointBlank — рефлексией (опциональны); SBW — compileOnly из Pwpfiles.
 
 ## Античит (лаунчер + core)
 - Java-агент никогда не кикает сам: репортит в core и кикает только по ответу `{action: kick}`. Seed-маркеры — телеметрия; кик — правила из БД с severity ≥ `anticheat.banSeverity` (по умолчанию 100 = только отчёты).
@@ -155,7 +152,6 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 - `explosionoverhaul.mixins.json` в корне.
 - Секреты: не коммитить, не логировать, не выводить (`core-service/config.json`, API-ключ в `build.bat`/`start.bat`, `bots/config.py`).
 - Рабочий стол пользователя: `.bat`, `Desktop\PWP-Server` (живой сервер), прод, содержимое Pwpfiles — без явного запроса.
-- Модульные `README.md` могут отставать — истина в коде.
 
 ## Этот файл
 - Нашёл важное, чего тут нет (новая точка входа, правило сборки, конвенция), — допиши коротко, в нужный раздел.
