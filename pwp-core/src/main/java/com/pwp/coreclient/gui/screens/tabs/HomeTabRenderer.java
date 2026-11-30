@@ -8,6 +8,7 @@ import com.pwp.coreclient.gui.theme.PWPTheme;
 import com.pwp.coreclient.gui.theme.PWPTheme.Animations;
 import com.pwp.coreclient.gui.theme.PWPTheme.Colors;
 import com.pwp.coreclient.gui.theme.PWPTheme.Spacing;
+import com.pwp.coreclient.gui.theme.PWPTheme.Styles;
 import com.pwp.coreclient.lobby.HomeSideLayout;
 import com.pwp.coreclient.lobby.LobbyHome;
 import com.pwp.coreclient.network.ClientResponseCache;
@@ -35,10 +36,12 @@ import net.minecraft.resources.ResourceLocation;
  *
  * <ul>
  *   <li>слева крупно — «Сейчас» ({@link LobbyHome}): полоса шагов «Игроки › Карта › Режим › Стороны › Бой», заголовок
- *       этапа, подробности (сбор игроков с полосой, таймер и явка голосования, карта/стороны/тикеты матча) и кнопка
- *       «ГОЛОСОВАТЬ» / «ВОЙТИ В МАТЧ»; под ней — остальные матчи (вкладка «Игра» карточками);
- *   <li>справа — мой профиль коротко (уровень, K/D, победы, матчи), задания недели, топ-5 лидеров (если хватает
- *       высоты — {@link HomeSideLayout}) и «Меню PWP».
+ *       этапа, подробности (сбор игроков с полосой, таймер и явка голосования, карта/стороны/тикеты матча) и один
+ *       главный шаг крупно: кнопка «ГОЛОСОВАТЬ» / «В БОЙ» или, если нажать нечего, плашка с причиной («Нужно ещё
+ *       игроков: 3», «Сервер готовится · 40%»); под героем — остальные матчи (вкладка «Игра» карточками);
+ *   <li>справа — мой профиль коротко (уровень, K/D, победы, матчи), задания недели, топ-5 лидеров и «Меню PWP»
+ *       ({@link HomeSideLayout}); мало высоты (GUI 4) — профиль сжимается до строки-сводки, задания до «ещё N»,
+ *       а лидеры остаются хотя бы первой строкой, а не пропадают молча.
  * </ul>
  *
  * Раньше первой была вкладка «Игра»: во время сбора и голосования — пустое «Нет активных матчей», а что делать дальше,
@@ -52,6 +55,11 @@ public class HomeTabRenderer implements LobbyTabView {
 
     /** Профиль целиком: заголовок, ник и четыре строки. */
     private static final int PROFILE_PREF_H = 86;
+
+    /** С такой высоты героя главная кнопка — высокая, с подписью x2. */
+    private static final int MAIN_TALL_HERO_H = 120;
+
+    private static final int MAIN_MIN_W = 120;
 
     /**
      * Точка встраивания карточки в правую колонку «Главной» — между профилем и лидерами (этапы 6–7: «Задания недели и
@@ -110,7 +118,7 @@ public class HomeTabRenderer implements LobbyTabView {
     private boolean requested;
 
     private final UILayer layer = new UILayer();
-    private final UIButton action = new UIButton(Component.empty(), this::onAction);
+    private final UIButton action = new BigButton(this::onAction);
     private final UIButton profileBtn;
     private final UIButton leadersBtn;
     private final UIButton hubBtn;
@@ -118,6 +126,9 @@ public class HomeTabRenderer implements LobbyTabView {
 
     private Rect area = Rect.of(0, 0, 0, 0);
     private Rect hero = area, list = area, side = area, profileR = area, leadersR = area, slotR = area;
+    /** Место главного шага: кнопка («ГОЛОСОВАТЬ» / «В БОЙ») или плашка «чего ждём», если нажать нечего. */
+    private Rect mainR = area;
+
     private long shownAt = System.currentTimeMillis();
 
     public HomeTabRenderer(PlayTabRenderer matches, Consumer<LobbyTab> goTo, Runnable openHub) {
@@ -192,17 +203,23 @@ public class HomeTabRenderer implements LobbyTabView {
         Font font = PWPTheme.Fonts.display();
         int btnH = Math.min(Spacing.BUTTON_HEIGHT, font.lineHeight + 2 * Spacing.XS + 2);
         int pad = Spacing.SM;
-        int aw = Math.min(hero.w() - 2 * pad, Math.max(110, action.preferredWidth()));
-        action.setBounds(Rect.of(hero.right() - pad - aw, hero.bottom() - pad - btnH, aw, btnH));
+        // главный шаг — крупно: высокая кнопка с подписью x2 и шириной почти в половину героя (раньше «ИГРАТЬ»
+        // мелкой серой кнопкой в углу); низкий герой (GUI 4 со списком матчей) — обычная высота
+        int mainH = hero.h() >= MAIN_TALL_HERO_H
+                ? Math.max(Spacing.BUTTON_HEIGHT, 2 * font.lineHeight + 2 * Spacing.XS)
+                : btnH;
+        int aw = Math.min(hero.w() - 2 * pad, Math.max(MAIN_MIN_W, Math.round((hero.w() - 2 * pad) * 0.48F)));
+        mainR = Rect.of(hero.right() - pad - aw, hero.bottom() - pad - mainH, aw, mainH);
+        action.setBounds(mainR);
         layer.add(action);
-        bar.setBounds(Rect.of(hero.x() + pad, hero.bottom() - pad - btnH - Spacing.XS - 4, hero.w() - 2 * pad, 4));
+        bar.setBounds(Rect.of(hero.x() + pad, mainR.y() - Spacing.XS - 4, hero.w() - 2 * pad, 4));
         layer.add(bar);
 
         if (two) {
             Rect hub = Rect.of(side.x(), side.bottom() - btnH, side.w(), btnH);
             hubBtn.setBounds(hub);
             layer.add(hubBtn);
-            // профиль, задания и лидеры делят место над кнопкой без перекрытий (GUI 3–4: лидеры уходят — есть вкладка)
+            // профиль, задания и лидеры делят место над кнопкой без перекрытий
             int lh = font.lineHeight;
             int cardPad = 2 * (Spacing.SM - 2);
             int profileMin = cardPad + 2 * (lh + Spacing.XXS) + 2 * (lh + 1);
@@ -211,6 +228,25 @@ public class HomeTabRenderer implements LobbyTabView {
             int slotMin = slotPref > 0 ? Math.max(1, sideSlot.minHeight(side.w())) : 0;
             HomeSideLayout.Parts parts = HomeSideLayout.split(
                     side.h(), gap, btnH, PROFILE_PREF_H, profileMin, slotPref, slotMin, leadersMin);
+            if (parts.leadersH() == 0) {
+                // GUI 4: «Лидеры» не пропадают молча — профиль сжимается до строки-сводки, задания — до «ещё N»,
+                // лидерам остаётся хотя бы заголовок и первая строка
+                int profileShort = cardPad + 2 * (lh + Spacing.XXS) + (lh + 1);
+                int leadersShort = cardPad + lh + Spacing.XS + (lh + 1);
+                int avail = side.h() - btnH - gap;
+                int slotCap = slotPref > 0 ? avail - profileShort - 2 * gap - leadersShort : 0;
+                if (slotPref == 0 || slotCap >= slotMin) {
+                    parts = HomeSideLayout.split(
+                            side.h(),
+                            gap,
+                            btnH,
+                            profileShort,
+                            profileShort,
+                            slotPref > 0 ? Math.min(slotPref, slotCap) : 0,
+                            slotMin,
+                            leadersShort);
+                }
+            }
             // ник отдельной строкой во всю ширину (раньше «Anquin…» рядом с «Профиль ›» при GUI 3–4)
             profileR = Rect.of(side.x(), side.y(), side.w(), parts.profileH());
             slotR = Rect.of(side.x(), side.y() + parts.slotY(), side.w(), parts.slotH());
@@ -303,18 +339,16 @@ public class HomeTabRenderer implements LobbyTabView {
 
     private void updateAction() {
         LobbyHome.View v = view();
-        // одна главная кнопка: «ИГРАТЬ» (неактивна, пока ждём игроков или сервер), «ГОЛОСОВАТЬ» в голосовании
-        boolean waiting = v.hero() == LobbyHome.Hero.WAITING_PLAYERS
-                || v.hero() == LobbyHome.Hero.READY
-                || (v.hero() == LobbyHome.Hero.STARTING && v.action() == LobbyHome.Action.NONE);
-        action.setVisible(v.action() != LobbyHome.Action.NONE || waiting);
+        // один главный шаг: «ГОЛОСОВАТЬ» / «В БОЙ» — кнопкой; нажать нечего — плашка с причиной (waitReason)
+        // на том же месте (раньше — неактивная «ИГРАТЬ» без объяснения)
+        action.setVisible(v.action() != LobbyHome.Action.NONE);
         action.setEnabled(v.action() != LobbyHome.Action.NONE);
         action.label(
                 switch (v.action()) {
                     case VOTE -> v.hero() == LobbyHome.Hero.VOTED ? tr("change_vote") : tr("vote");
-                    default -> tr("play");
+                    default -> tr("join");
                 });
-        action.icon(v.action() == LobbyHome.Action.VOTE ? null : UIIcon.PLAY);
+        action.icon(v.action() == LobbyHome.Action.VOTE ? UIIcon.CHECK : UIIcon.PLAY);
         boolean players = v.hero() == LobbyHome.Hero.WAITING_PLAYERS;
         boolean prep = state != null
                 && (state.prepState == LobbyStatePacket.PREP_PREPARING
@@ -322,6 +356,56 @@ public class HomeTabRenderer implements LobbyTabView {
         bar.setVisible(players || prep);
         if (players) bar.progress(LobbyHome.playersProgress(state.onlinePlayers, state.minPlayers), true);
         else if (prep) bar.progress(state.prepPercent / 100F, true);
+    }
+
+    /** Плашка вместо кнопки: чего ждём и почему нажать нечего; null — плашки нет (есть кнопка). */
+    private Component waitReason(LobbyHome.View v) {
+        if (v.action() != LobbyHome.Action.NONE || state == null) return null;
+        return switch (v.hero()) {
+            case WAITING_PLAYERS -> tr("btn.wait_players", Math.max(0, state.minPlayers - state.onlinePlayers));
+            case READY -> state.canStartNewMatch ? tr("btn.ready") : tr("btn.blocked");
+            case STARTING -> tr("btn.starting", state.prepPercent);
+            case MATCH_CLOSED -> tr("btn.full");
+            case FAILED -> tr("btn.failed");
+            default -> null;
+        };
+    }
+
+    private static UIIcon waitIcon(LobbyHome.View v) {
+        return switch (v.hero()) {
+            case FAILED, MATCH_CLOSED -> UIIcon.WARNING;
+            case STARTING -> UIIcon.SERVER;
+            default -> UIIcon.INFO;
+        };
+    }
+
+    /** Плашка «чего ждём»: стекло, рамка, значок и причина светлым текстом (читается, в отличие от серой кнопки). */
+    private void renderWaitPlate(GuiGraphics g, Font font, Component reason, UIIcon icon, float fade) {
+        Rect r = mainR;
+        if (r.w() <= 0 || r.h() <= 0) return;
+        UIDraw.rect(g, r, UIDraw.fade(Styles.Control.BG, fade));
+        UIDraw.outline(g, r, UIDraw.fade(Styles.Control.BORDER, fade));
+        Rect in = r.inset(Spacing.SM, 0);
+        int is = Spacing.ICON_SIZE;
+        boolean showIcon = in.h() >= is && in.w() > 4 * is;
+        int iconBlock = showIcon ? is + Spacing.SM : 0;
+        int maxLines = in.h() >= 2 * font.lineHeight + 4 ? 2 : 1;
+        var lines = UIDraw.wrap(font, reason, Math.max(1, in.w() - iconBlock), maxLines);
+        int textW = 0;
+        for (var l : lines) textW = Math.max(textW, font.width(l));
+        int x = in.x() + Math.max(0, (in.w() - iconBlock - textW) / 2);
+        if (showIcon) {
+            UIDraw.icon(g, icon, x, in.y() + (in.h() - is) / 2, is, UIDraw.fade(PWPTheme.Text.CAPTION, fade));
+        }
+        int blockH = UIDraw.linesHeight(font, lines.size());
+        UIDraw.lines(
+                g,
+                font,
+                lines,
+                Rect.of(x + iconBlock, in.y() + (in.h() - blockH) / 2 + 1, textW, blockH),
+                false,
+                UIDraw.fade(PWPTheme.Text.BODY, fade),
+                false);
     }
 
     private void onAction() {
@@ -376,8 +460,9 @@ public class HomeTabRenderer implements LobbyTabView {
         boolean match = state != null
                 && (state.phase == LobbyStatePacket.PHASE_MATCH_STARTING
                         || state.phase == LobbyStatePacket.PHASE_MATCH_PLAYING);
-        int detailsBottom =
-                action.isVisible() || bar.isVisible() ? Math.min(action.y(), bar.y()) - Spacing.XS : in.bottom();
+        Component reason = waitReason(v);
+        boolean mainShown = action.isVisible() || reason != null;
+        int detailsBottom = mainShown || bar.isVisible() ? Math.min(mainR.y(), bar.y()) - Spacing.XS : in.bottom();
         if (match) {
             ResourceLocation img = PWPLobbyScreen.getTexture("preview", state.matchWorldPath, "match_");
             int side = Math.min(detailsBottom - y, in.w() / 3);
@@ -399,13 +484,14 @@ public class HomeTabRenderer implements LobbyTabView {
         // свободное место героя — карта и режим (раньше пустая панель): картинка карты, имя, режим и его описание
         if (!match)
             renderPreview(g, font, Rect.of(in.x(), ly + Spacing.XS, in.w(), detailsBottom - ly - Spacing.XS), fade);
+        if (reason != null) renderWaitPlate(g, font, reason, waitIcon(v), fade);
         // подпись под полосой прогресса — слева от кнопки
         if (bar.isVisible()) {
             Component cap = v.hero() == LobbyHome.Hero.WAITING_PLAYERS
                     ? tr("players_bar", state.onlinePlayers, state.minPlayers)
                     : tr("prep_bar", state.prepPercent);
             int capY = bar.y() + bar.height() + Spacing.XXS;
-            int capW = (action.isVisible() ? action.x() : in.right()) - in.x() - Spacing.XS;
+            int capW = (mainShown ? mainR.x() : in.right()) - in.x() - Spacing.XS;
             if (capY + font.lineHeight <= hero.bottom()) {
                 UIDraw.text(
                         g,
@@ -557,27 +643,28 @@ public class HomeTabRenderer implements LobbyTabView {
                     UIDraw.ellipsize(font, c, in.w()),
                     in.x(),
                     y,
-                    UIDraw.fade(PWPTheme.Text.MUTED, fade),
+                    UIDraw.fade(PWPTheme.Text.ACCENT, fade),
                     false);
             return y + font.lineHeight;
         }
+        // контрастнее, чем было (пройденные и будущие почти сливались с фоном): пройденные — светлые, текущий —
+        // акцент с тенью и подчёркиванием 2 px, будущие — серые, но читаемые
         int x = in.x();
         for (int i = 0; i < steps.length; i++) {
             if (i > 0) {
-                UIDraw.text(g, font, sep, x, y, UIDraw.fade(Colors.TEXT_DIM, fade), false);
+                UIDraw.text(g, font, sep, x, y, UIDraw.fade(PWPTheme.Text.CAPTION, fade), false);
                 x += font.width(sep);
             }
-            int c = i < current.ordinal()
-                    ? Colors.TEXT_SECONDARY
-                    : i == current.ordinal() ? Colors.TEXT_ACCENT : Colors.TEXT_DIM;
+            boolean now = i == current.ordinal();
+            int c = i < current.ordinal() ? PWPTheme.Text.BODY : now ? Colors.TEXT_ACCENT : PWPTheme.Text.CAPTION;
             Component name = stepName(steps[i]);
-            UIDraw.text(g, font, name, x, y, UIDraw.fade(c, fade), false);
-            if (i == current.ordinal()) {
-                UIDraw.accentBarH(g, x, y + font.lineHeight, font.width(name), 1, UIDraw.fade(Colors.ACCENT, fade));
+            UIDraw.text(g, font, name, x, y, UIDraw.fade(c, fade), now);
+            if (now) {
+                UIDraw.accentBarH(g, x, y + font.lineHeight, font.width(name), 2, UIDraw.fade(Colors.ACCENT, fade));
             }
             x += font.width(name);
         }
-        return y + font.lineHeight + 1;
+        return y + font.lineHeight + 2;
     }
 
     private static Component stepName(LobbyHome.Step s) {
@@ -717,6 +804,24 @@ public class HomeTabRenderer implements LobbyTabView {
             {tr("profile.matches"), Component.literal(String.valueOf(played))}
         };
         int y = nickY + font.lineHeight + Spacing.XXS;
+        int fit = Math.max(0, (in.bottom() + 1 - y) / (font.lineHeight + 1));
+        if (fit < rows.length && fit > 0) {
+            // мало высоты (GUI 4): одна строка-сводка вместо двух первых строк и обрыва
+            Component sum = tr(
+                    "profile.short",
+                    i(profile, "level"),
+                    String.format("%.2f", LobbyHome.kd(kills, deaths)),
+                    LobbyHome.winrate(wins, played));
+            UIDraw.text(
+                    g,
+                    font,
+                    UIDraw.ellipsize(font, sum, in.w()),
+                    in.x(),
+                    y,
+                    UIDraw.fade(PWPTheme.Text.BODY, fade),
+                    false);
+            return;
+        }
         for (Component[] r : rows) {
             if (y + font.lineHeight > in.bottom() + 1) break;
             UIDraw.keyValue(g, font, Rect.of(in.x(), y, in.w(), font.lineHeight), r[0], r[1], fade);
@@ -753,6 +858,42 @@ public class HomeTabRenderer implements LobbyTabView {
                     tr("leaders.points", r[1]),
                     fade);
             y += font.lineHeight + 1;
+        }
+    }
+
+    /**
+     * Главная кнопка «Главной»: подпись x2 (пиксельный шрифт целым масштабом — чёткий), если кнопка высокая и
+     * подпись помещается; иначе — как обычная {@link UIButton}.
+     */
+    private static final class BigButton extends UIButton {
+        BigButton(Runnable onPress) {
+            super(Component.empty(), onPress);
+        }
+
+        @Override
+        protected void renderContent(GuiGraphics g, int textColor) {
+            Font font = PWPTheme.Fonts.display();
+            int lh = font.lineHeight;
+            Rect b = bounds();
+            int is = Spacing.ICON_SIZE;
+            int iconBlock = icon != null ? is + Spacing.SM : 0;
+            int tw = font.width(label) * 2;
+            if (b.h() < 2 * lh + 2 * Spacing.XS || tw + iconBlock + 2 * Spacing.MD > b.w()) {
+                super.renderContent(g, textColor);
+                return;
+            }
+            int cx = b.x() + (b.w() - tw - iconBlock) / 2;
+            int top = b.y() + contentShift;
+            if (icon != null) UIDraw.icon(g, icon, cx, top + (b.h() - is) / 2, is, contentIconColor);
+            UIDraw.textScaled(
+                    g,
+                    font,
+                    label,
+                    cx + iconBlock,
+                    top + (b.h() - 2 * lh) / 2 + 1,
+                    2,
+                    textColor,
+                    style != Style.ACCENT);
         }
     }
 

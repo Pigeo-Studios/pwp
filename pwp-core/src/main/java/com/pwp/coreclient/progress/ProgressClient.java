@@ -77,6 +77,8 @@ public final class ProgressClient {
     }
 
     public static void requestWeekly() {
+        // без соединения (превью «Главной» лобби в галерее) — не спрашивать: sendToServer падает с NPE
+        if (net.minecraft.client.Minecraft.getInstance().getConnection() == null) return;
         weeklyState = State.LOADING;
         version++;
         PacketHandler.INSTANCE.sendToServer(new DataRequest(ProgressData.QUESTS_TYPE, ""));

@@ -216,14 +216,27 @@ public abstract class WarfareRadialScreen extends Screen {
         int n = list.size();
         if (n == 0) return 0F;
         int need = 0;
-        for (Entry e : list) {
+        double step = 360.0 / n;
+        // самое длинное слово каждого пункта — на его месте, с высотой блока, как в drawLabel: иначе у боковых секторов
+        // слово рвалось по буквам («Логисти / ка») при свободном месте на экране (UX-аудит 30.11)
+        float byWord = 0F;
+        for (int i = 0; i < n; i++) {
+            Entry e = list.get(i);
             String l = e.label().getString();
             need = Math.max(need, RadialLayout.need(font.width(l), longestWord(l), LABEL_LINES));
+            int blockH = (e.icon() != null ? Spacing.ICON_SIZE_MED + Spacing.XXS : 0)
+                    + (LABEL_LINES + (e.detail() != null ? 1 : 0)) * (font.lineHeight + 1);
+            byWord = Math.max(
+                    byWord,
+                    RadialLayout.outerForLabel(
+                            longestWord(l), step, i * step, blockH, WTheme.RADIAL_INNER_RATIO, 0F, 4096F));
         }
-        float byChord = RadialLayout.outerFor(need, 360.0 / n, WTheme.RADIAL_INNER_RATIO, 0F, Float.MAX_VALUE);
+        float byChord = RadialLayout.outerFor(need, step, WTheme.RADIAL_INNER_RATIO, 0F, Float.MAX_VALUE);
         // боковые секторы (от 3 пунктов): подпись поперёк кольца — кольцо не тоньше её
-        if (n < 3) return byChord;
-        return Math.max(byChord, RadialLayout.outerForRing(need, WTheme.RADIAL_INNER_RATIO, 0F, Float.MAX_VALUE));
+        if (n < 3) return Math.max(byChord, byWord);
+        return Math.max(
+                Math.max(byChord, byWord),
+                RadialLayout.outerForRing(need, WTheme.RADIAL_INNER_RATIO, 0F, Float.MAX_VALUE));
     }
 
     private int longestWord(String s) {

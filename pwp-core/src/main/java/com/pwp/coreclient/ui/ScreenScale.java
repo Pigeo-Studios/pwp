@@ -64,6 +64,14 @@ public final class ScreenScale {
         natural = Double.NaN;
     }
 
+    /**
+     * Забыть запомненный масштаб окна: «Масштаб интерфейса» Minecraft сменили при открытом экране PWP (автосъёмка
+     * стенда) — следующий {@code resizeDisplay} возьмёт новый обычный масштаб, а не прежний.
+     */
+    public static void forget() {
+        natural = Double.NaN;
+    }
+
     /** Ползунок сдвинули при открытом экране — пересобрать экран в новом масштабе. */
     public static void reapply() {
         Minecraft mc = Minecraft.getInstance();

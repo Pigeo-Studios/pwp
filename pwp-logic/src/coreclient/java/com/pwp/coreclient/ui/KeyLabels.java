@@ -24,6 +24,9 @@ public final class KeyLabels {
             case 92 -> "\\";
             case 93 -> "]";
             case 96 -> "`";
+                // коротко: «Page Up: ПОДТВЕРДИТЬ | Pag…» не влезала в карточку запроса арты (UX-аудит 30.11)
+            case 266 -> "PgUp";
+            case 267 -> "PgDn";
             default -> null;
         };
     }

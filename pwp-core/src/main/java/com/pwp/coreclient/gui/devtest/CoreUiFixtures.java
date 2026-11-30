@@ -111,6 +111,11 @@ public final class CoreUiFixtures {
         UiGallery.register("core.lobby.idle", () -> lobby(idle(), LobbyTab.GOLOSOVANIE));
         UiGallery.register("core.lobby.match", () -> lobby(match(), LobbyTab.GOLOSOVANIE));
         UiGallery.register("core.lobby.play", () -> lobby(match(), LobbyTab.IGRA));
+        // состояния главного шага: можно войти в бой (кнопка и на «Главной», и на «Голосовании»), ждём игроков
+        UiGallery.register("core.lobby.play_join", () -> lobby(matchJoinable(), LobbyTab.IGRA));
+        UiGallery.register("core.lobby.match_join", () -> lobby(matchJoinable(), LobbyTab.GOLOSOVANIE));
+        UiGallery.register("core.lobby.home_waiting", () -> lobby(waitingPlayers(), LobbyTab.IGRA));
+        UiGallery.register("core.lobby.home_vote", () -> lobby(voteMap(), LobbyTab.IGRA));
         UiGallery.register("core.lobby.leaders", () -> lobby(idle(), LobbyTab.LIDERY));
         UiGallery.register("core.lobby.profile", () -> lobby(idle(), LobbyTab.PROFIL));
         UiGallery.register("core.selection", CoreUiFixtures::selection);
@@ -226,8 +231,27 @@ public final class CoreUiFixtures {
         return f.build();
     }
 
-    private static LobbyStatePacket match() {
+    /** Матч идёт и в него можно войти: «В БОЙ» на «Главной», «ПОДКЛЮЧИТЬСЯ» на «Голосовании». */
+    private static LobbyStatePacket matchJoinable() {
+        return match(true);
+    }
+
+    /** Сбор игроков: на «Главной» вместо кнопки — плашка «Нужно ещё игроков: N». */
+    private static LobbyStatePacket waitingPlayers() {
         LobbyStateFixture f = new LobbyStateFixture();
+        f.onlinePlayers = empty() ? 0 : 2;
+        LobbyStatePacket p = f.build();
+        p.minPlayers = 6;
+        return p;
+    }
+
+    private static LobbyStatePacket match() {
+        return match(false);
+    }
+
+    private static LobbyStatePacket match(boolean canJoin) {
+        LobbyStateFixture f = new LobbyStateFixture();
+        f.matchCanJoin = canJoin;
         f.phase = LobbyStatePacket.PHASE_MATCH_PLAYING;
         f.matchMapDisplay = name("Такмачка", 0);
         f.matchModeDisplay = name("Advance and Secure", 1);
@@ -280,7 +304,8 @@ public final class CoreUiFixtures {
             JsonObject p = new JsonObject();
             JsonObject player = new JsonObject();
             player.addProperty("nickname", longs() ? "Очень_Длинный_Ник_Игрока_" + i : nicks[i % nicks.length] + i);
-            player.addProperty("uuid", "00000000-0000-0000-0000-0000000000" + String.format("%02d", i));
+            // нулевой uuid (свой в превью лобби) — у седьмого: полоса «Вы: №7» и подсвеченная строка не на первом месте
+            player.addProperty("uuid", "00000000-0000-0000-0000-" + String.format("%012d", (i + 34) % 40));
             JsonObject s = new JsonObject();
             s.addProperty("kills", 900 - i * 17);
             s.addProperty("deaths", 300 + i * 3);

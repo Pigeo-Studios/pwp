@@ -20,9 +20,11 @@ public final class WTheme {
 
     // ------------------------------------------------------------ текстуры
     public static final ResourceLocation ICONS = new ResourceLocation("pwpwarfare", "textures/gui/ui/icons.png");
-    public static final int ICONS_W = 128;
-    public static final int ICONS_H = 80;
-    public static final int ICON_CELL = 16;
+    /** Атлас 256x224: ячейки 32x32 текселя (8x7); экранный размер задаёт вызов, ячейка — плотность. */
+    public static final int ICONS_W = 256;
+
+    public static final int ICONS_H = 224;
+    public static final int ICON_CELL = 32;
 
     // ------------------------------------------------------------ общие размеры
     /** Внешнее поле экрана (доля ширины, с пределами). */

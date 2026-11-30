@@ -12,11 +12,18 @@ GuiGraphics.setColor (shader color), поэтому палитра меняет�
   scanlines.png  64x64  — тайл скан-лайнов (каждая 2-я строка чёрная, низкая альфа)
   frame.png      32x32  — 9-slice рамка (угол 6): 1px линия + уголки-скобы; центр пустой
   shadow.png     32x32  — 9-slice мягкая тень (угол 12), края однородны вдоль длины
-  icons.png      128x32 — атлас иконок 16x16 (8x2), белые силуэты под shader color
+  icons.png      256x128 — атлас иконок 32x32 (8x4), белые силуэты под shader color
+
+Иконки описаны векторно в «дизайн-сетке» 16x16 (координаты 0..16), растеризуются в ячейку CELL=32
+с суперсэмплингом: на экране иконка того же размера (16/24 GUI-пикселя), но текселей вдвое больше —
+края ровнее, детали читаются. Линии в дизайн-сетке — не тоньше 1.5 (3 текселя): при уменьшении
+32 -> 16 (GUI 1-2, nearest) силуэт не рассыпается. Край — мягкая альфа по покрытию (узкая полоса).
 
 Раскладка атласа (индекс = col + row*8) — ДОЛЖНА совпадать с ui/UIIcon.java:
   0 PLAY  1 PROFILE  2 SETTINGS  3 QUIT  4 SINGLEPLAYER  5 WARNING  6 BACK  7 REPLAY
   8 DIRECT_COMBAT  9 FIRE_SUPPORT  10 SPECIALIST  11 SUPPORT  12 INFO  13 CHECK  14 CLOSE  15 SERVER
+  16 KEYBOARD  17 MODS  18 SLIDERS  19 CHAT  20 BUG  21 COIN  22 STAR  23 MAP
+  24 NEWS  25 SHIELD
 
 Виньетка текстурой НЕ делается: при nearest-фильтрации GUI растянутая виньетка даёт
 ступени — она рисуется градиентами (UIDraw.vignette).
@@ -34,8 +41,9 @@ OUT = os.path.join(
     BASE, "pwp-core", "src", "main", "resources", "assets", "pwp_core_client", "textures", "gui", "ui"
 )
 
-CELL = 16
-SUPERSAMPLE = 4  # 4x4 сэмплов на пиксель, порог покрытия 50% — чёткий пиксель-силуэт
+UNIT = 16  # дизайн-сетка: все фигуры заданы в координатах 0..16
+CELL = 32  # тексели ячейки атласа (PWPTheme.Textures.ICON_CELL / WTheme.ICON_CELL)
+SUPERSAMPLE = 6  # 6x6 сэмплов на тексель
 
 
 # ---------------------------------------------------------------- PNG
@@ -211,12 +219,19 @@ def burst():
 
 
 def rocket():
+    """Ракета: оживальный нос, иллюминатор, стабилизаторы, пламя."""
     return union(
-        poly((8, 0.8), (5, 5), (11, 5)),          # нос
-        rect(5, 5, 11, 11.5),                      # корпус
-        poly((5, 8.5), (2, 13.5), (5, 12)),        # стабилизатор левый
-        poly((11, 8.5), (14, 13.5), (11, 12)),     # стабилизатор правый
-        rect(6.5, 12.5, 9.5, 15),                  # сопло
+        minus(
+            union(
+                poly((6.2, 4.6), (6.6, 3), (7.3, 1.6), (8, 0.7), (8.7, 1.6), (9.4, 3), (9.8, 4.6)),  # нос
+                rect(6.2, 4.5, 9.8, 11.6),  # корпус
+            ),
+            circle(8, 6.4, 1.1),  # иллюминатор
+        ),
+        poly((6.2, 7.8), (2.8, 12.2), (2.8, 14.2), (6.2, 12)),  # стабилизатор левый
+        poly((9.8, 7.8), (13.2, 12.2), (13.2, 14.2), (9.8, 12)),  # стабилизатор правый
+        rect(6.9, 11.5, 9.1, 13),  # сопло
+        poly((6.9, 13.7), (9.1, 13.7), (8, 15.8)),  # пламя
     )
 
 
@@ -310,30 +325,97 @@ def sliders():
     )
 
 
+def chat():
+    """Облачко реплики с тремя точками: обращения, переписка с админами."""
+    body = union(rect(1.5, 3, 14.5, 10.5), rect(2.5, 2, 13.5, 11.5))
+    tail = poly((3.5, 10.5), (3.5, 15), (8, 10.5))
+    dots = [rect(3.6 + i * 3.4, 5.8, 5.4 + i * 3.4, 7.6) for i in range(3)]
+    return minus(union(body, tail), *dots)
+
+
+def bug():
+    """Жук: баг-репорт."""
+    body = lambda x, y: ((x - 8) / 4.4) ** 2 + ((y - 9.6) / 5.2) ** 2 <= 1
+    head = circle(8, 3.6, 2.4)
+    legs = union(
+        rect(0.8, 6.2, 4, 7.8), rect(12, 6.2, 15.2, 7.8),
+        rect(0.8, 9.4, 4, 11), rect(12, 9.4, 15.2, 11),
+        rect(1.5, 12.6, 4.6, 14.2), rect(11.4, 12.6, 14.5, 14.2),
+    )
+    return minus(union(body, head, legs), rect(7.4, 6.6, 8.6, 14.6))
+
+
+def coin():
+    """Монета с прорезью: магазин, Coins."""
+    return union(ring(8, 8, 5.8, 7.4), minus(circle(8, 8, 4.4), rect(7.1, 5, 8.9, 11)))
+
+
+def star():
+    """Пятиконечная звезда: задания, уровень."""
+    pts = []
+    for i in range(10):
+        ang = math.pi * 2 * i / 10 - math.pi / 2
+        r = 7.6 if i % 2 == 0 else 3.2
+        pts.append((8 + r * math.cos(ang), 8.6 + r * math.sin(ang)))
+    return poly(*pts)
+
+
+def folded_map():
+    """Сложенная карта (три панели): тактическая карта."""
+    sheet = poly((0.8, 3), (5.5, 1.2), (10.5, 3), (15.2, 1.2), (15.2, 13), (10.5, 14.8), (5.5, 13), (0.8, 14.8))
+    return minus(sheet, rect(4.9, 2.6, 6.1, 12.6), rect(9.9, 3.4, 11.1, 13.4))
+
+
+def news():
+    """Газета: рамка, заголовок, фото и строки — новости."""
+    return union(
+        minus(rect(1, 2, 15, 14), rect(2.4, 3.4, 13.6, 12.6)),
+        rect(3.6, 4.6, 12.4, 6.4),
+        rect(3.6, 7.8, 7.4, 11.4),
+        rect(8.6, 7.8, 12.4, 8.8), rect(8.6, 10.4, 12.4, 11.4),
+    )
+
+
+def shield():
+    """Щит с полосой: дивизии."""
+    s = poly((8, 0.8), (14.6, 3), (14, 9.2), (8, 15.2), (2, 9.2), (1.4, 3))
+    return minus(s, rect(7.3, 3.2, 8.7, 12.6))
+
+
 ICONS = [
     play(), profile(), gear(), power(), flag(), warning(), arrow_back(), record(),
     crosshair(), burst(), rocket(), cross(), info(), check(), close(), server(),
-    keyboard(), mods(), sliders(),
+    keyboard(), mods(), sliders(), chat(), bug(), coin(), star(), folded_map(),
+    news(), shield(),
 ]
 
 
-def rasterize(shape):
-    cell = blank(CELL, CELL)
+def coverage_alpha(cov):
+    """Покрытие 0..1 -> альфа: узкая мягкая кромка (19..81% покрытия), остальное — чисто 0 или 255."""
+    a = (cov - 0.5) * 1.6 + 0.5
+    return int(round(255 * max(0.0, min(1.0, a))))
+
+
+def rasterize(shape, cell=CELL, color=(255, 255, 255)):
+    """Фигура в координатах дизайн-сетки UNIT -> ячейка cell x cell (альфа по покрытию)."""
+    px = blank(cell, cell)
     n = SUPERSAMPLE
-    for y in range(CELL):
-        for x in range(CELL):
+    k = UNIT / cell
+    for y in range(cell):
+        for x in range(cell):
             hits = 0
             for sy in range(n):
                 for sx in range(n):
-                    if shape(x + (sx + 0.5) / n, y + (sy + 0.5) / n):
+                    if shape((x + (sx + 0.5) / n) * k, (y + (sy + 0.5) / n) * k):
                         hits += 1
-            if hits * 2 >= n * n:
-                cell[y][x] = (255, 255, 255, 255)
-    return cell
+            a = coverage_alpha(hits / (n * n))
+            if a:
+                px[y][x] = (color[0], color[1], color[2], a)
+    return px
 
 
 def icons():
-    cols, rows = 8, 3
+    cols, rows = 8, 4
     px = blank(cols * CELL, rows * CELL)
     for i, shape in enumerate(ICONS):
         cell = rasterize(shape)
@@ -351,7 +433,7 @@ def main():
         "scanlines.png": (64, 64, scanlines()),
         "frame.png": (32, 32, frame()),
         "shadow.png": (32, 32, shadow()),
-        "icons.png": (128, 48, icons()),
+        "icons.png": (8 * CELL, 4 * CELL, icons()),
     }
     for name, (w, h, px) in outputs.items():
         path = os.path.join(OUT, name)
@@ -361,8 +443,8 @@ def main():
     atlas = outputs["icons.png"][2]
     for i in range(len(ICONS)):
         ox, oy = (i % 8) * CELL, (i // 8) * CELL
-        filled = sum(1 for y in range(CELL) for x in range(CELL) if atlas[oy + y][ox + x][3])
-        assert 20 < filled < CELL * CELL - 20, f"иконка {i}: {filled} px"
+        filled = sum(1 for y in range(CELL) for x in range(CELL) if atlas[oy + y][ox + x][3] >= 128)
+        assert CELL * CELL // 12 < filled < CELL * CELL * 11 // 12, f"иконка {i}: {filled} px"
     print("OK icons:", len(ICONS))
 
 

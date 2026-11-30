@@ -47,6 +47,10 @@ import org.lwjgl.glfw.GLFW;
  * и задания недели; внизу — отсчёт до возврата в лобби и что будет дальше. Текст не режется троеточием: строки
  * переносятся, блоки — в {@link UIScrollArea}, при GUI 2–4 читается всё.
  *
+ * <p>Перед блоками — сцена «Твой вклад» ({@link ContributionReelView}, расписание — ContributionReel в pwp-logic):
+ * категории очков вылетают от слабой к главной со звуком, итог докручивается, карточки улетают в «Мой вклад».
+ * Клик/пробел/Enter — пропустить. Галерея: {@code warfare.victory.reel_top|total|out} — застывшие моменты.
+ *
  * <p>«Продолжить» не выкидывает в пустой мир без снаряжения (сервер переносит всех в лобби через
  * {@link MatchStatsTracker#END_SCREEN_SECONDS} с): экран остаётся плашкой «Возвращаемся в лобби…» с отсчётом.
  * Если переноса нет дольше {@link #STUCK_GRACE_MS} после срока — экран можно закрыть.
@@ -84,6 +88,12 @@ public class VictoryScreen extends Screen {
     private int titleScale = 2;
     private boolean leaving;
     private int dataKey = Integer.MIN_VALUE;
+    /** Сцена «Твой вклад» (после вердикта; карточки улетают в блок «Мой вклад»). */
+    private final ContributionReelView reel = new ContributionReelView(Minecraft.getInstance().font);
+    /** Превью галереи: застыть на моменте сцены («top», «total», «out»); null — живая сцена. */
+    private String reelMoment;
+    /** Пауза после вердикта перед сценой. */
+    private static final long REEL_DELAY_MS = 250;
 
     public VictoryScreen(
             String winnerName,
@@ -168,6 +178,45 @@ public class VictoryScreen extends Screen {
         return this;
     }
 
+    /** Тест-стенд: застыть на моменте сцены вклада — «top» (посадка главной), «total» (итог), «out» (улёт). */
+    public VictoryScreen withReelMoment(String moment) {
+        this.reelMoment = moment;
+        return this;
+    }
+
+    /** Данные итогов пришли — построить и запустить сцену вклада (один раз). */
+    private void feedReel() {
+        if (reel.hasData()) return;
+        JsonObject me = obj(MatchEndClient.summary, "me");
+        if (me == null) return;
+        reel.setData(me, num(me, "score"));
+        if (!reel.hasData()) return;
+        var plan = com.pigeostudios.pwp.warfare.stats.ContributionReel.plan(reelItems(me), num(me, "score"));
+        if (reelMoment != null && !plan.isEmpty()) {
+            var last = plan.cards().get(plan.cards().size() - 1);
+            reel.freezeAt(
+                    switch (reelMoment) {
+                        case "total" -> plan.totalEndMs() + 120;
+                        case "out" -> plan.outStartMs()
+                                + com.pigeostudios.pwp.warfare.stats.ContributionReel.OUT_MS / 2;
+                        default -> last.landMs() + 140;
+                    });
+            return;
+        }
+        reel.startAt(Math.max(System.currentTimeMillis(), openTime + CONTENT_DELAY_MS + VERDICT_MS + REEL_DELAY_MS));
+    }
+
+    private static List<com.pigeostudios.pwp.warfare.stats.ContributionReel.Item> reelItems(JsonObject me) {
+        List<com.pigeostudios.pwp.warfare.stats.ContributionReel.Item> items = new ArrayList<>();
+        if (me == null || !me.has("cats")) return items;
+        for (JsonElement e : me.getAsJsonArray("cats")) {
+            JsonObject c = e.getAsJsonObject();
+            items.add(new com.pigeostudios.pwp.warfare.stats.ContributionReel.Item(
+                    c.get("id").getAsString(), num(c, "count"), num(c, "points")));
+        }
+        return items;
+    }
+
     // ===================================================== раскладка
 
     @Override
@@ -247,6 +296,7 @@ public class VictoryScreen extends Screen {
             int y = 0;
             for (InfoBlock b : blocks) {
                 int h = b.measure(cw);
+                if (b == blocks.get(0)) mineLocal = Rect.of(0, y, cw, h);
                 area.place(b, Rect.of(0, y, cw, h));
                 y += h + gap;
             }
@@ -254,8 +304,12 @@ public class VictoryScreen extends Screen {
         dataKey = dataKey();
     }
 
+    /** Где блок «Мой вклад» в контенте прокрутки — цель полёта карточек сцены вклада. */
+    private Rect mineLocal = Rect.of(0, 0, 0, 0);
+
     private void placeColumn(int x, int w, int first, int second) {
         int h1 = blocks.get(first).measure(w);
+        if (first == 0) mineLocal = Rect.of(x, 0, w, h1);
         area.place(blocks.get(first), Rect.of(x, 0, w, h1));
         area.place(
                 blocks.get(second),
@@ -335,7 +389,7 @@ public class VictoryScreen extends Screen {
         return rows;
     }
 
-    private static boolean countable(String id) {
+    static boolean countable(String id) {
         return switch (id) {
             case "kill",
                     "assist",
@@ -516,6 +570,7 @@ public class VictoryScreen extends Screen {
 
     @Override
     public void tick() {
+        feedReel();
         if (area != null && dataKey != dataKey()) layoutBlocks();
         if (leaving && stuck() && continueButton != null) {
             continueButton.setVisible(true);
@@ -575,10 +630,21 @@ public class VictoryScreen extends Screen {
                     UIDraw.fade(PWPTheme.Text.CAPTION, content),
                     false);
         }
-        area.setAppearance(content, 0, 0);
+        // пока идёт сцена вклада — блоки (и полоса прокрутки) спрятаны; проявляются, когда карточки влетают в «Мой
+        // вклад»
+        long now = System.currentTimeMillis();
+        float blocksA = reel.blocksAlpha(now);
+        area.setAppearance(content * blocksA, 0, 0);
+        for (InfoBlock b : blocks) b.setAppearance(content * blocksA, 0, 0);
         if (content >= 1F && !continueButton.isEnabled()) continueButton.setEnabled(true);
         continueButton.setAppearance(content, 0, 0);
         layer.render(g, mx, my, pt, width, height);
+        if (reel.active(now)) {
+            // блок во время сцены не рисуется (его экранная рамка не обновляется) — цель из раскладки, прокрутка в
+            // начале
+            Rect target = mineLocal.w() > 0 ? mineLocal.translate(bodyR.x(), bodyR.y()) : bodyR;
+            reel.render(g, bodyR, target, now, width, height);
+        }
     }
 
     /** После «Продолжить»: не пустой мир, а плашка «Возвращаемся в лобби…» с отсчётом. */
@@ -705,6 +771,12 @@ public class VictoryScreen extends Screen {
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        // пробел/Enter — пропустить сцену вклада
+        if ((keyCode == GLFW.GLFW_KEY_SPACE || keyCode == GLFW.GLFW_KEY_ENTER)
+                && reel.active(System.currentTimeMillis())) {
+            reel.skip();
+            return true;
+        }
         // Esc — как «Продолжить»: не в пустой мир, а «Возвращаемся в лобби…»
         if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
             if (leaving && stuck()) super.onClose();
@@ -718,6 +790,11 @@ public class VictoryScreen extends Screen {
     public boolean mouseClicked(double mx, double my, int button) {
         if (leaving) {
             if (stuck() && continueButton.isMouseOver(mx, my)) return continueButton.mouseClicked(mx, my, button);
+            return true;
+        }
+        // клик во время сцены вклада — пропустить её (кнопки под сценой не нажимаются случайно)
+        if (reel.active(System.currentTimeMillis())) {
+            reel.skip();
             return true;
         }
         if (layer.mouseClicked(mx, my, button)) return true;

@@ -34,6 +34,14 @@ public interface AdminTab {
     /** Вкладку открыли (выбрали или открыли панель на ней) — хорошее место для первого запроса. */
     default void onShown() {}
 
+    /**
+     * Символ с клавиатуры, когда ни одно поле не в фокусе и нет модального окна (вкладка «Игроки»: набор ника сразу в
+     * поиск). true — символ съеден.
+     */
+    default boolean charTyped(char c, int modifiers) {
+        return false;
+    }
+
     /** Что экран панели даёт вкладке. */
     interface Host {
         <T extends UIWidget> T add(T widget);

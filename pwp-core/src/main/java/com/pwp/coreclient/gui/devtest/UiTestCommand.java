@@ -31,6 +31,7 @@ public final class UiTestCommand {
         initialized = true;
         CoreUiFixtures.registerAll();
         MinecraftForge.EVENT_BUS.addListener(UiTestCommand::onRegister);
+        UiGalleryShooter.init();
         LOG.info("[PWPUI] UI test bench enabled ({} screens)", UiGallery.ids().size());
     }
 

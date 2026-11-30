@@ -4,6 +4,8 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.pwp.api.cosmetics.CosmeticRules;
+import com.pwp.api.util.LogOnce;
+import com.pwp.coreclient.cosmetics.Showcase;
 import com.pwp.coreclient.gui.screens.PWPChrome;
 import com.pwp.coreclient.gui.screens.PWPRotatingBackground;
 import com.pwp.coreclient.gui.theme.PWPTheme;
@@ -21,43 +23,54 @@ import com.pwp.coreclient.ui.UIDraw;
 import com.pwp.coreclient.ui.UIIcon;
 import com.pwp.coreclient.ui.UILayer;
 import com.pwp.coreclient.ui.UIScrollArea;
-import com.pwp.coreclient.ui.UITabs;
 import com.pwp.coreclient.ui.UIToast;
 import com.pwp.coreclient.ui.UITooltip;
-import com.pwp.coreclient.ui.layout.Align;
 import com.pwp.coreclient.ui.layout.Fit;
 import com.pwp.coreclient.ui.layout.Flow;
 import com.pwp.coreclient.ui.layout.Grid;
+import com.pwp.coreclient.ui.layout.NameBadgeFit;
 import com.pwp.coreclient.ui.layout.Rect;
 import com.pwp.cosmetics.CosmeticsMod;
 import com.pwp.cosmetics.client.CosmeticBadges;
 import com.pwp.cosmetics.client.CosmeticClientState;
 import com.pwp.cosmetics.network.PacketCosmeticEquip;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
 import java.util.function.BiConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
- * «Арсенал» (этап 8 беты, «Меню PWP» → Профиль): своя и доступная косметика — скины стволов, титулы, нашивки.
- * Слева сетка с фильтром, справа крупный предпросмотр выбранного (ствол — сама модель TaCZ с display скина; титул и
- * нашивка — строка табло «как увидят другие»), строка «как получить» с прогрессом и одна кнопка: «Надеть»/«Снять»,
- * «Купить за Coins» или «Ещё не получено». Данные — тип {@code arsenal} ({@code ArsenalData}), «Надеть» — прежний
- * {@link PacketCosmeticEquip} (владение проверяет сервер), «Купить» — {@link ShopData.Buy} (баланс — core).
- * Скин меняет только вид: предмет кита и GunId не трогаются никогда.
+ * «Арсенал» — одна витрина косметики (этап 8 беты, «Меню PWP» → Профиль): скины стволов, титулы, нашивки и покупка за
+ * Coins. Бывший отдельный «Магазин» — вкладка «Купить» здесь же (карточка «Магазин» открывает её, {@link #shop}).
  *
- * <p>Данные идут через {@link Source}: в игре — {@link #NETWORK}, в тест-стенде UI — фикстура ({@link #preview}).
+ * <p>Слева — плитки с крупным превью (ствол — модель TaCZ в этом скине, титул — текстом цвета редкости, нашивка —
+ * значком), названием в 2–3 строки, полосой редкости и бейджем состояния (надето / получено / цена / замок с
+ * прогрессом); порядок — {@link Showcase#order}. Сверху — вкладки с числом предметов и баланс Coins. Справа — панель
+ * выбранного: превью, название, чипы редкости и слота, «как получить» с прогрессом, «так вас видят другие»
+ * ({@link CosmeticBadges#draw} + {@link NameBadgeFit}) и одна главная кнопка по {@link Showcase.State}.
+ *
+ * <p>Данные — тип {@code arsenal} ({@code ArsenalData}), «Надеть» — {@link PacketCosmeticEquip} (владение проверяет
+ * сервер), «Купить» — {@link ShopData.Buy} (баланс и цена — core). Скин меняет только вид: предмет кита и GunId не
+ * трогаются никогда. Данные идут через {@link Source}: в игре — {@link #NETWORK}, в тест-стенде UI — фикстура.
  */
 @OnlyIn(Dist.CLIENT)
 public class SkinInventoryScreen extends Screen {
+    private static final Logger LOG = LoggerFactory.getLogger(SkinInventoryScreen.class);
 
     /** Источник данных и действий экрана. */
     public interface Source {
@@ -91,6 +104,7 @@ public class SkinInventoryScreen extends Screen {
                     try {
                         last = JsonParser.parseString(json).getAsJsonObject();
                     } catch (RuntimeException e) {
+                        LOG.warn("Арсенал: не разобран ответ сервера", e);
                         last = new JsonObject();
                     }
                 });
@@ -131,9 +145,24 @@ public class SkinInventoryScreen extends Screen {
         }
     };
 
-    private static final String[] FILTERS = {"ALL", CosmeticRules.WEAPON, CosmeticRules.TITLE, CosmeticRules.PATCH};
+    /** Вкладки витрины. {@code SHOP} — «Купить»: продаётся за Coins и ещё не куплено (бывший «Магазин»). */
+    public enum Filter {
+        ALL,
+        SHOP,
+        WEAPON,
+        TITLE,
+        PATCH;
 
-    /** Предмет сетки (из ответа core). */
+        boolean accepts(Item it) {
+            return switch (this) {
+                case ALL -> true;
+                case SHOP -> it.buyable();
+                default -> it.slot().equals(name());
+            };
+        }
+    }
+
+    /** Предмет витрины (из ответа core). */
     record Item(
             String id,
             String name,
@@ -147,12 +176,25 @@ public class SkinInventoryScreen extends Screen {
             boolean equipped,
             String how,
             int howN,
-            ItemStack icon) {}
+            ItemStack icon) {
+        boolean buyable() {
+            return !owned && price > 0;
+        }
+    }
 
+    /** Плитка не уже этого (2–3 строки названия по-русски без переносов посреди слова). */
+    private static final int CARD_MIN_W = 76;
+
+    private static final int CARD_MAX_COLS = 8;
+    private static final int CARD_NAME_MAX_LINES = 3;
+    private static final int PREVIEW_MIN = 32;
+    private static final int PREVIEW_MAX = 88;
+
+    private final Screen parent;
     private final Source source;
     private final UILayer layer = new UILayer();
     private final UIScrollArea grid = new UIScrollArea();
-    private int filter;
+    private Filter filter;
     private List<Item> all = new ArrayList<>();
     private String selected = "";
     private boolean waiting;
@@ -160,25 +202,44 @@ public class SkinInventoryScreen extends Screen {
     private long coins = -1;
     private int level = 1, revives, supplies, squadWins;
     /** Ранги ролей (фича 9 AAS): роль → секунды из ответа {@code arsenal}. */
-    private final java.util.Map<String, Long> roleTime = new java.util.LinkedHashMap<>();
+    private final Map<String, Long> roleTime = new LinkedHashMap<>();
 
-    private Rect gridR = Rect.of(0, 0, 0, 0);
-    private Rect panelR = gridR;
-    private Rect infoR = gridR;
-    private Rect buttonR = gridR;
+    private Rect headerR = Rect.of(0, 0, 0, 0);
+    private Rect gridR = headerR;
+    private Rect panelR = headerR;
+    private Rect buttonR = headerR;
+    private Rect pillR = headerR;
+    /** Верх панели (превью, название, чипы) — тосты его обходят; считается при отрисовке панели. */
+    private Rect panelHeadR = headerR;
 
     public SkinInventoryScreen() {
-        this(NETWORK);
+        this(null, NETWORK, Filter.ALL);
     }
 
-    private SkinInventoryScreen(Source source) {
+    /** Из «Меню PWP»: Esc возвращает в меню. */
+    public SkinInventoryScreen(Screen parent) {
+        this(parent, NETWORK, Filter.ALL);
+    }
+
+    private SkinInventoryScreen(Screen parent, Source source, Filter filter) {
         super(Component.translatable("pwp_cosmetics.arsenal.title"));
+        this.parent = parent;
         this.source = source;
+        this.filter = filter;
+    }
+
+    /** Карточка «Магазин»: тот же Арсенал на вкладке «Купить». */
+    public static SkinInventoryScreen shop(Screen parent) {
+        return new SkinInventoryScreen(parent, NETWORK, Filter.SHOP);
     }
 
     /** Тест-стенд UI: данные из фикстуры, ничего не уходит в сеть. */
     public static SkinInventoryScreen preview(Source fixture) {
-        return new SkinInventoryScreen(fixture);
+        return preview(fixture, Filter.ALL);
+    }
+
+    public static SkinInventoryScreen preview(Source fixture, Filter filter) {
+        return new SkinInventoryScreen(null, fixture, filter);
     }
 
     @Override
@@ -193,106 +254,210 @@ public class SkinInventoryScreen extends Screen {
         source.request();
     }
 
+    // ================================================================ раскладка
+
     private void relayout() {
         layer.clear();
         grid.clear();
+        Font font = PWPTheme.Fonts.display();
         Fit.Density d = PWPChrome.density(width, height);
         int m = PWPChrome.margin(width);
         int top = PWPChrome.topBarHeight(d) + (d == Fit.Density.COMPACT ? Spacing.XS : Spacing.SM);
-        int tabH = d.pick(Spacing.LOBBY_TAB_H, Spacing.LOBBY_TAB_H, Spacing.LOBBY_TAB_H_LARGE);
+        int chipH = d.pick(Spacing.LOBBY_TAB_H, Spacing.LOBBY_TAB_H, Spacing.LOBBY_TAB_H_LARGE);
         Rect area = Rect.of(m, top, width - 2 * m, height - top - PWPChrome.footerHeight(d) - Spacing.SM);
-        Rect[] col = Flow.column(area, 0, Flow.Justify.START, tabH, Spacing.SM, Flow.flex(1));
-        List<Component> labels = new ArrayList<>();
-        for (String f : FILTERS) labels.add(Component.translatable("pwp_cosmetics.filter." + f));
-        UITabs tabs = new UITabs(0, 0, 0, labels, i -> {
-            filter = i;
-            relayout();
-        });
-        int tabsW = Math.min(col[0].w() * 3 / 5, tabs.preferredWidth());
-        tabs.setBounds(col[0].align(tabsW, tabH, Align.START, Align.STRETCH));
-        tabs.select(filter, false);
-        layer.add(tabs);
-        // «Ранги ролей» (фича 9 AAS) — справа в строке вкладок, текст счётчика — левее
-        UIButton ranks = new UIButton(
-                        Component.translatable("pwp_cosmetics.ranks.open"),
-                        () -> net.minecraft.client.Minecraft.getInstance()
-                                .setScreen(new RoleRanksScreen(this, roleTime)))
-                .style(UIButton.Style.DARK);
-        int rankW = Math.min(ranks.preferredWidth(), Math.max(0, col[0].w() - tabsW - 2 * Spacing.SM) / 2);
-        int infoW = col[0].w() - tabsW - Spacing.SM;
-        if (rankW >= Spacing.XXL) {
-            ranks.setBounds(Rect.of(col[0].right() - rankW, col[0].y(), rankW, tabH));
-            layer.add(ranks);
-            infoW -= rankW + Spacing.SM;
-        }
-        infoR = Rect.of(col[0].x() + tabsW + Spacing.SM, col[0].y(), Math.max(0, infoW), tabH);
 
-        int panelW = Math.max(120, Math.min(240, area.w() * 2 / 5));
-        Rect[] split = Flow.row(col[2], Spacing.SM, Flow.Justify.START, Flow.flex(1), panelW);
+        // справа в шапке: баланс Coins (заметно) и «Ранги ролей» (фича 9 AAS)
+        int pillW = Spacing.ICON_SIZE + Spacing.XS + font.width(coinsLabel()) + 2 * Spacing.SM;
+        UIButton ranks = new UIButton(Component.translatable("pwp_cosmetics.ranks.open"), () -> Minecraft.getInstance()
+                        .setScreen(new RoleRanksScreen(this, roleTime)))
+                .style(UIButton.Style.DARK)
+                .icon(UIIcon.STAR);
+        if (pillW + Spacing.SM + ranks.preferredWidth() > area.w() / 2) {
+            // узко: только значок, подпись — в подсказке
+            ranks.label(Component.empty());
+            ranks.tooltip(UITooltip.Content.of(Component.translatable("pwp_cosmetics.ranks.open")));
+        }
+        int ranksW = ranks.preferredWidth();
+        Rect ranksR = Rect.of(area.right() - ranksW, area.y(), ranksW, chipH);
+        ranks.setBounds(ranksR);
+        layer.add(ranks);
+        pillR = Rect.of(ranksR.x() - Spacing.SM - pillW, area.y(), pillW, chipH);
+
+        // вкладки-чипы с числом предметов: ширина по подписи, не влезли — второй ряд (ничего не режется)
+        int chipsW = Math.max(0, pillR.x() - Spacing.SM - area.x());
+        int cx = 0;
+        int row = 0;
+        for (Filter f : Filter.values()) {
+            Component label = filterLabel(f);
+            int w = Math.min(chipsW, font.width(label) + 2 * Spacing.SM + Spacing.XS);
+            if (cx > 0 && cx + w > chipsW) {
+                row++;
+                cx = 0;
+            }
+            Filter target = f;
+            UIButton chip = new UIButton(label, () -> setFilter(target))
+                    .style(UIButton.Style.DARK)
+                    .selected(f == filter);
+            chip.setBounds(Rect.of(area.x() + cx, area.y() + row * (chipH + Spacing.XS), w, chipH));
+            layer.add(chip);
+            cx += w + Spacing.XS;
+        }
+        int headerH = (row + 1) * chipH + row * Spacing.XS;
+        headerR = Rect.of(area.x(), area.y(), area.w(), headerH);
+
+        Rect body = area.below(headerH, Spacing.SM);
+        int panelW = body.w() < 360 ? body.w() * 45 / 100 : Math.max(160, Math.min(240, body.w() * 36 / 100));
+        Rect[] split = Flow.row(body, Spacing.SM, Flow.Justify.START, Flow.flex(1), panelW);
         gridR = split[0];
         panelR = split[1];
         grid.setBounds(gridR);
         layer.add(grid);
+        layoutCards(font);
 
-        List<Item> shown = filtered();
-        int tile = Spacing.SKIN_TILE;
+        Item sel = selection();
+        int btnH = d == Fit.Density.COMPACT ? Spacing.BUTTON_SMALL_HEIGHT : Spacing.BUTTON_HEIGHT;
+        Rect in = panelR.inset(Spacing.SM);
+        buttonR = Rect.of(in.x(), in.bottom() - btnH, in.w(), btnH);
+        if (sel != null) layer.add(actionButton(sel, font)).setBounds(buttonR);
+    }
+
+    /** Плитки витрины в прокрутке: колонки по ширине, высота — под самое длинное название (до 3 строк). */
+    private void layoutCards(Font font) {
+        List<Item> shown = shown();
         int gap = Spacing.XS;
-        int cols = Grid.columnsFor(gridR.w(), tile, gap, Spacing.SKIN_MAX_COLS);
-        int gridW = cols * tile + (cols - 1) * gap;
-        int contentW = grid.contentWidth(Grid.height(shown.size(), cols, tile, gap));
-        Rect[] cells = Grid.cells(
-                Rect.of(Math.max(0, (contentW - gridW) / 2), 0, Math.min(gridW, contentW), 0),
-                shown.size(),
-                cols,
-                tile,
-                gap);
+        int contentW = gridR.w();
+        int[] geo = cardGeometry(font, shown, contentW, gap);
+        int needW = grid.contentWidth(Grid.height(shown.size(), geo[0], geo[2], gap));
+        if (needW != contentW) {
+            contentW = needW;
+            geo = cardGeometry(font, shown, contentW, gap);
+        }
+        Rect[] cells = Grid.cells(Rect.of(0, 0, contentW, 0), shown.size(), geo[0], geo[2], gap);
         for (int i = 0; i < shown.size(); i++) {
             Item it = shown.get(i);
-            Tile t = new Tile(it, it.id().equals(selected), () -> {
+            Card c = new Card(it, it.id().equals(selected), geo[1], geo[3], state(it), cardHow(it), () -> {
                 selected = it.id();
                 relayout();
             });
-            t.tooltip(UITooltip.Content.of(name(it)));
-            grid.place(t, cells[i]);
+            c.tooltip(new UITooltip.Content(name(it), List.of(stateLine(it))));
+            grid.place(c, cells[i]);
         }
-
-        Item sel = selection();
-        int btnH = Spacing.BUTTON_SMALL_HEIGHT;
-        Rect in = panelR.inset(Spacing.SM);
-        buttonR = Rect.of(in.x(), in.bottom() - btnH, in.w(), btnH);
-        if (sel != null) layer.add(actionButton(sel)).setBounds(buttonR);
     }
 
-    /** Одна кнопка действия для выбранного: снять / надеть / купить / ещё не получено. */
-    private UIButton actionButton(Item it) {
-        if (it.owned()) {
-            return new UIButton(
-                            Component.translatable(
-                                    it.equipped() ? "pwp_cosmetics.arsenal.unequip" : "pwp_cosmetics.arsenal.equip"),
-                            () -> toggle(it))
-                    .style(it.equipped() ? UIButton.Style.DARK : UIButton.Style.ACCENT)
-                    .icon(UIIcon.CHECK);
+    /** {колонки, строк названия, высота плитки, высота превью}. */
+    private static int[] cardGeometry(Font font, List<Item> shown, int contentW, int gap) {
+        int cols = Grid.columnsFor(contentW, CARD_MIN_W, gap, CARD_MAX_COLS);
+        int cellW = Math.max(1, (contentW - (cols - 1) * gap) / cols);
+        int textW = cellW - 2 * Spacing.XS;
+        int lines = 1;
+        for (Item it : shown) {
+            lines = Math.max(
+                    lines,
+                    Math.min(
+                            CARD_NAME_MAX_LINES,
+                            font.split(name(it), Math.max(1, textW)).size()));
         }
-        if (it.price() > 0) {
-            UIButton b = new UIButton(Component.translatable("pwp_cosmetics.arsenal.buy", it.price()), () -> buy(it))
+        int preview = Math.max(PREVIEW_MIN, Math.min(48, cellW / 2));
+        int h = Spacing.ACCENT_BAR
+                + Spacing.XS
+                + preview
+                + Spacing.XS
+                + UIDraw.linesHeight(font, lines)
+                + Spacing.XS
+                + font.lineHeight
+                + 2
+                + Spacing.XS;
+        return new int[] {cols, lines, h, preview};
+    }
+
+    private void setFilter(Filter f) {
+        if (f == filter) return;
+        filter = f;
+        List<Item> s = shown();
+        if (s.stream().noneMatch(it -> it.id().equals(selected)))
+            selected = s.isEmpty() ? selected : s.get(0).id();
+        relayout();
+    }
+
+    private Component filterLabel(Filter f) {
+        int count = 0;
+        for (Item it : all) if (f.accepts(it)) count++;
+        int color = (count == 0 ? Styles.Control.TEXT_DISABLED : PWPTheme.Text.CAPTION) & 0xFFFFFF;
+        return Component.translatable("pwp_cosmetics.filter." + f.name())
+                .append(Component.literal("  " + count).withStyle(s -> s.withColor(color)));
+    }
+
+    private Component coinsLabel() {
+        Component n = Component.literal(coins < 0 ? "—" : fmt(coins))
+                .withStyle(s -> s.withColor(PWPTheme.Text.ACCENT & 0xFFFFFF));
+        return Component.translatable("pwp_cosmetics.arsenal.coins", n);
+    }
+
+    /** Одна главная кнопка по состоянию выбранного предмета. */
+    private UIButton actionButton(Item it, Font font) {
+        return switch (state(it)) {
+            case EQUIPPED -> new UIButton(Component.translatable("pwp_cosmetics.arsenal.unequip"), () -> toggle(it))
+                    .style(UIButton.Style.DARK)
+                    .icon(UIIcon.CLOSE);
+            case OWNED -> new UIButton(Component.translatable("pwp_cosmetics.arsenal.equip"), () -> toggle(it))
                     .style(UIButton.Style.ACCENT)
-                    .icon(UIIcon.PLAY);
-            boolean enough = coins < 0 || coins >= it.price();
-            b.setEnabled(enough);
-            if (!enough) {
-                b.tooltip(UITooltip.Content.of(Component.translatable("pwp_cosmetics.arsenal.no_coins", it.price())));
+                    .icon(UIIcon.CHECK);
+            case AFFORDABLE -> new UIButton(
+                            Component.translatable("pwp_cosmetics.arsenal.buy", fmt(it.price())), () -> buy(it))
+                    .style(UIButton.Style.ACCENT)
+                    .icon(UIIcon.COIN);
+            case EXPENSIVE -> disabled(
+                    new UIButton(
+                                    Component.translatable(
+                                            "pwp_cosmetics.arsenal.need", fmt(Showcase.need(it.price(), coins))),
+                                    () -> {})
+                            .style(UIButton.Style.DARK)
+                            .icon(UIIcon.COIN),
+                    Component.translatable("pwp_core.shop.donate_hint"));
+            case LOCKED -> {
+                Component label = Component.translatable("pwp_cosmetics.arsenal.how_button", shortHow(it));
+                // длинное «как получить» в узкой панели — короткая подпись, полный текст над кнопкой и в подсказке
+                if (font.width(label) + 2 * Spacing.SM + 2 > buttonR.w()) {
+                    label = Component.translatable("pwp_cosmetics.arsenal.locked");
+                }
+                yield disabled(new UIButton(label, () -> {}).style(UIButton.Style.GHOST), how(it));
             }
-            return b;
-        }
-        UIButton b = new UIButton(Component.translatable("pwp_cosmetics.arsenal.locked"), () -> {})
-                .style(UIButton.Style.GHOST);
+        };
+    }
+
+    private static UIButton disabled(UIButton b, Component why) {
         b.setEnabled(false);
+        b.tooltip(UITooltip.Content.of(why));
         return b;
     }
 
-    private List<Item> filtered() {
+    // ================================================================ данные
+
+    private Showcase.State state(Item it) {
+        return Showcase.state(it.owned(), it.equipped(), it.price(), coins);
+    }
+
+    /** Текущее значение дорожки «как получить» (-1 — дорожки нет). */
+    private int progressValue(Item it) {
+        return switch (it.how()) {
+            case "level" -> level;
+            case "medic" -> revives;
+            case "logistics" -> supplies;
+            case "leader" -> squadWins;
+            default -> -1;
+        };
+    }
+
+    private double progressShare(Item it) {
+        int cur = progressValue(it);
+        return cur < 0 ? 0D : Showcase.progress(cur, it.howN());
+    }
+
+    /** Предметы вкладки в порядке витрины. */
+    private List<Item> shown() {
         List<Item> out = new ArrayList<>();
-        for (Item it : all) if (filter == 0 || it.slot().equals(FILTERS[filter])) out.add(it);
+        for (Item it : all) if (filter.accepts(it)) out.add(it);
+        out.sort(Showcase.order(this::state, this::progressShare));
         return out;
     }
 
@@ -333,8 +498,10 @@ public class SkinInventoryScreen extends Screen {
         }
         all = parse(o);
         if (selection() == null) {
-            List<Item> f = filtered();
-            selected = f.isEmpty() ? "" : f.get(0).id();
+            List<Item> s = shown();
+            selected = s.isEmpty()
+                    ? (all.isEmpty() ? "" : all.get(0).id())
+                    : s.get(0).id();
         }
     }
 
@@ -367,15 +534,47 @@ public class SkinInventoryScreen extends Screen {
         return out;
     }
 
-    /** Ствол TaCZ с GunId и display скина — его рисует сам TaCZ (иконка плитки и крупный предпросмотр). */
+    /**
+     * Ствол TaCZ с GunId и display скина — его рисует сам TaCZ (плитка и крупное превью). Ствола нет в индексе
+     * клиента (ганпак не загружен, главное меню до входа на сервер, опечатка в GunId) — пусто: рисуется значок слота,
+     * а не пурпурно-чёрная «missing texture», которую TaCZ даёт для неизвестного ствола.
+     */
     private static ItemStack gunIcon(com.pwp.api.cosmetics.WeaponSkin w) {
         var item = net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(
-                net.minecraft.resources.ResourceLocation.tryParse("tacz:modern_kinetic_gun"));
+                ResourceLocation.tryParse("tacz:modern_kinetic_gun"));
         if (item == null || item == net.minecraft.world.item.Items.AIR) return ItemStack.EMPTY;
+        if (!TaczGuns.known(w.gunId())) return ItemStack.EMPTY;
         ItemStack st = new ItemStack(item);
         st.getOrCreateTag().putString("GunId", w.gunId());
         st.getOrCreateTag().putString(com.pwp.api.cosmetics.WeaponSkin.DISPLAY_TAG, w.displayId());
         return st;
+    }
+
+    /** Есть ли ствол в клиентском индексе TaCZ ({@code TimelessAPI.getClientGunIndex}; TaCZ необязателен — рефлексия). */
+    private static final class TaczGuns {
+        private static java.lang.reflect.Method index;
+        private static boolean resolved;
+
+        static boolean known(String gunId) {
+            if (!resolved) {
+                resolved = true;
+                try {
+                    index = Class.forName("com.tacz.guns.api.TimelessAPI")
+                            .getMethod("getClientGunIndex", ResourceLocation.class);
+                } catch (ReflectiveOperationException | LinkageError e) {
+                    LOG.warn("Арсенал: нет TimelessAPI.getClientGunIndex — стволы рисуются без проверки индекса", e);
+                }
+            }
+            if (index == null) return true;
+            ResourceLocation rl = ResourceLocation.tryParse(gunId == null ? "" : gunId);
+            if (rl == null) return false;
+            try {
+                return index.invoke(null, rl) instanceof Optional<?> o && o.isPresent();
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                LogOnce.warn(LOG, "arsenal.gunIndex", "Арсенал: индекс стволов TaCZ не прочитан", e);
+                return false;
+            }
+        }
     }
 
     /** Имя для экрана: тексты заработанных — из lang, остальное — из каталога. */
@@ -387,9 +586,9 @@ public class SkinInventoryScreen extends Screen {
         return Component.literal(fb);
     }
 
-    /** «Как получить» и прогресс по дорожке (null — прогресса нет). */
-    private Component how(Item it) {
-        String n = String.format(java.util.Locale.ROOT, "%,d", it.howN()).replace(',', ' ');
+    /** «Как получить» полностью (панель, подсказка). */
+    private static Component how(Item it) {
+        String n = fmt(it.howN());
         return switch (it.how()) {
             case "level", "medic", "logistics", "leader", "price" -> Component.translatable(
                     "pwp_cosmetics.how." + it.how(), n);
@@ -398,23 +597,54 @@ public class SkinInventoryScreen extends Screen {
         };
     }
 
+    /** «Как получить» коротко — для главной кнопки («Как получить: уровень 10»). */
+    private static Component shortHow(Item it) {
+        String n = fmt(it.howN());
+        return switch (it.how()) {
+            case "level", "medic", "logistics", "leader" -> Component.translatable(
+                    "pwp_cosmetics.short." + it.how(), n);
+            case "founder", "quest" -> Component.translatable("pwp_cosmetics.short." + it.how());
+            default -> Component.translatable("pwp_cosmetics.short.special");
+        };
+    }
+
+    /** Коротко для плитки закрытого предмета: «Ур. 10», «42%» по дорожке мастерства, «Задание», «Бета», «Событие». */
+    private Component cardHow(Item it) {
+        return switch (it.how()) {
+            case "level" -> Component.translatable("pwp_cosmetics.card.level", fmt(it.howN()));
+            case "medic", "logistics", "leader" -> Component.literal(
+                    Showcase.percent(Math.max(0, progressValue(it)), it.howN()) + "%");
+            case "quest" -> Component.translatable("pwp_cosmetics.card.quest");
+            case "founder" -> Component.translatable("pwp_cosmetics.card.founder");
+            default -> Component.translatable("pwp_cosmetics.card.special");
+        };
+    }
+
+    /** Строка состояния для подсказки плитки. */
+    private Component stateLine(Item it) {
+        return switch (state(it)) {
+            case EQUIPPED -> Component.translatable("pwp_cosmetics.equipped");
+            case OWNED -> Component.translatable("pwp_cosmetics.state.owned");
+            case AFFORDABLE -> Component.translatable("pwp_cosmetics.arsenal.buy", fmt(it.price()));
+            case EXPENSIVE -> Component.translatable(
+                    "pwp_cosmetics.arsenal.need", fmt(Showcase.need(it.price(), coins)));
+            case LOCKED -> how(it);
+        };
+    }
+
     private Component progress(Item it) {
         if (it.owned()) return null;
-        int cur =
-                switch (it.how()) {
-                    case "level" -> level;
-                    case "medic" -> revives;
-                    case "logistics" -> supplies;
-                    case "leader" -> squadWins;
-                    default -> -1;
-                };
+        int cur = progressValue(it);
         if (cur < 0) return null;
-        return Component.translatable(
-                "pwp_cosmetics.how.progress",
-                String.format(java.util.Locale.ROOT, "%,d", Math.min(cur, it.howN()))
-                        .replace(',', ' '),
-                String.format(java.util.Locale.ROOT, "%,d", it.howN()).replace(',', ' '));
+        return Component.translatable("pwp_cosmetics.how.progress", fmt(Math.min(cur, it.howN())), fmt(it.howN()));
     }
+
+    /** Число с пробелами между тысячами («10 000»), как в остальных экранах PWP. */
+    static String fmt(long n) {
+        return String.format(Locale.ROOT, "%,d", n).replace(',', ' ');
+    }
+
+    // ================================================================ действия
 
     private void toggle(Item it) {
         String role = CosmeticRules.WEAPON.equals(it.slot()) && it.equipped() ? it.gunId() : "ALL";
@@ -426,9 +656,11 @@ public class SkinInventoryScreen extends Screen {
     }
 
     private void buy(Item it) {
+        UIToast.show(Component.translatable("pwp_core.shop.buying", name(it)), UIToast.Kind.INFO);
         source.buy(it.id(), (success, err) -> {
             if (success) {
                 UIToast.show(Component.translatable("pwp_cosmetics.arsenal.bought", name(it)), UIToast.Kind.SUCCESS);
+                selected = it.id(); // купленное остаётся в панели — сразу «Надеть»
                 refresh();
             } else {
                 UIToast.show(
@@ -457,6 +689,12 @@ public class SkinInventoryScreen extends Screen {
         };
     }
 
+    /** Цвет текста редкости на тёмном фоне (цвета редкости темы — для полос, текстом они тусклые). */
+    static int rarityText(String rarity) {
+        int c = rarityColor(rarity);
+        return c == Colors.RARITY_COMMON ? PWPTheme.Text.HEADING : Colors.lerp(c, 0xFFFFFFFF, 0.3F);
+    }
+
     // ================================================================ рисование
 
     @Override
@@ -466,8 +704,9 @@ public class SkinInventoryScreen extends Screen {
         Font font = PWPTheme.Fonts.display();
         Fit.Density d = PWPChrome.density(width, height);
         PWPChrome.topBar(g, font, width, d, 1F, this.title);
-        renderInfo(g, font);
+        renderCoins(g, font);
         UIDraw.glass(g, panelR, 1F, false);
+        renderPanel(g, font);
         layer.render(g, mx, my, pt, width, height);
         if (waiting && all.isEmpty()) {
             UIDraw.emptyState(g, font, gridR, UIIcon.INFO, Component.translatable("pwp_core.ui.loading"), null, 1F);
@@ -480,124 +719,320 @@ public class SkinInventoryScreen extends Screen {
                     Component.translatable("pwp_cosmetics.arsenal.unavailable"),
                     null,
                     1F);
-        } else if (filtered().isEmpty()) {
+        } else if (shown().isEmpty()) {
+            boolean shop = filter == Filter.SHOP;
             UIDraw.emptyState(
                     g,
                     font,
                     gridR,
-                    UIIcon.PROFILE,
-                    Component.translatable("gui.pwp_cosmetics.skin_inventory.empty"),
-                    Component.translatable("pwp_cosmetics.empty_hint"),
+                    shop ? UIIcon.COIN : UIIcon.PROFILE,
+                    Component.translatable(shop ? "pwp_core.shop.empty" : "pwp_cosmetics.arsenal.empty"),
+                    Component.translatable(shop ? "pwp_core.shop.donate_hint" : "pwp_cosmetics.arsenal.empty_hint"),
                     1F);
         }
-        renderPanel(g, font);
         PWPChrome.footer(g, font, width, height, d, Component.translatable("pwp_cosmetics.arsenal.visibility"), null);
+        // тосты справа сверху не закрывают шапку (вкладки, баланс, «Ранги ролей»), верх панели и главную кнопку
+        UIToast.avoid(headerR.outset(Spacing.XXS));
+        UIToast.avoid(panelHeadR);
+        UIToast.avoid(buttonR.outset(Spacing.XXS));
     }
 
-    private void renderInfo(GuiGraphics g, Font font) {
-        int owned = 0;
-        for (Item it : all) if (it.owned()) owned++;
-        Component info = coins < 0
-                ? Component.translatable("pwp_cosmetics.arsenal.count", owned, all.size())
-                : Component.translatable("pwp_cosmetics.arsenal.coins", coins)
-                        .append("  ·  ")
-                        .append(Component.translatable("pwp_cosmetics.arsenal.count", owned, all.size()));
-        Component shown = UIDraw.ellipsize(font, info, infoR.w());
-        UIDraw.text(
-                g,
-                font,
-                shown,
-                infoR.right() - font.width(shown),
-                infoR.y() + (infoR.h() - font.lineHeight) / 2 + 1,
+    /** Баланс Coins плашкой в шапке: монета + число акцентом. */
+    private void renderCoins(GuiGraphics g, Font font) {
+        if (pillR.w() <= 0) return;
+        UIDraw.rect(g, pillR, Styles.Control.BG);
+        UIDraw.outline(g, pillR, Colors.withAlpha(Colors.ACCENT, 0x99));
+        int is = Spacing.ICON_SIZE;
+        UIDraw.icon(g, UIIcon.COIN, pillR.x() + Spacing.SM, pillR.centerY() - is / 2, is, PWPTheme.Text.ACCENT);
+        int tx = pillR.x() + Spacing.SM + is + Spacing.XS;
+        Component t = UIDraw.ellipsize(font, coinsLabel(), pillR.right() - Spacing.SM - tx);
+        UIDraw.text(g, font, t, tx, pillR.y() + (pillR.h() - font.lineHeight) / 2 + 1, PWPTheme.Text.HEADING, true);
+    }
+
+    /** Чип-тег: текст и цвета. */
+    private record Chip(Component text, int color, int bg, int border) {}
+
+    private List<Chip> chips(Item it) {
+        int rc = rarityColor(it.rarity());
+        List<Chip> out = new ArrayList<>();
+        out.add(new Chip(
+                Component.translatableWithFallback("pwp_cosmetics.rarity." + it.rarity(), it.rarity()),
+                rarityText(it.rarity()),
+                Colors.withAlpha(rc, 0x44),
+                Colors.withAlpha(rc, 0xCC)));
+        out.add(new Chip(
+                Component.translatableWithFallback("pwp_cosmetics.slot." + it.slot(), it.slot()),
                 PWPTheme.Text.MUTED,
-                false);
+                Styles.Control.BG,
+                Styles.Control.BORDER));
+        switch (state(it)) {
+            case EQUIPPED -> out.add(new Chip(
+                    Component.literal("✔ ").append(Component.translatable("pwp_cosmetics.equipped")),
+                    PWPTheme.Text.HEADING,
+                    Colors.withAlpha(Colors.SUCCESS, 0xAA),
+                    Colors.SUCCESS));
+            case OWNED -> out.add(new Chip(
+                    Component.translatable("pwp_cosmetics.state.owned"),
+                    PWPTheme.Text.BODY,
+                    Styles.Control.BG,
+                    Styles.Control.BORDER));
+            case AFFORDABLE, EXPENSIVE -> out.add(new Chip(
+                    Component.translatable("pwp_cosmetics.state.for_sale"),
+                    PWPTheme.Text.ACCENT,
+                    Colors.withAlpha(Colors.ACCENT, 0x2A),
+                    Colors.withAlpha(Colors.ACCENT, 0x99)));
+            case LOCKED -> out.add(new Chip(
+                    Component.translatable("pwp_cosmetics.state.locked"),
+                    PWPTheme.Text.CAPTION,
+                    Styles.Control.BG,
+                    Styles.Control.BORDER));
+        }
+        return out;
+    }
+
+    /** Чипы с переносом по ширине (рисует, если {@code g != null}); высота занятого. */
+    private static int flowChips(GuiGraphics g, Font font, List<Chip> chips, int x, int y, int maxW) {
+        int h = font.lineHeight + 3;
+        int cx = 0;
+        int rows = 1;
+        for (Chip c : chips) {
+            Component t = UIDraw.ellipsize(font, c.text(), Math.max(0, maxW - 2 * Spacing.XS));
+            int w = font.width(t) + 2 * Spacing.XS;
+            if (cx > 0 && cx + w > maxW) {
+                rows++;
+                cx = 0;
+            }
+            if (g != null) {
+                Rect r = Rect.of(x + cx, y + (rows - 1) * (h + Spacing.XXS), w, h);
+                UIDraw.rect(g, r, c.bg());
+                UIDraw.outline(g, r, c.border());
+                UIDraw.text(g, font, t, r.x() + Spacing.XS, r.y() + 2, c.color(), false);
+            }
+            cx += w + Spacing.XXS;
+        }
+        return rows * h + (rows - 1) * Spacing.XXS;
     }
 
     private void renderPanel(GuiGraphics g, Font font) {
         Rect in = panelR.inset(Spacing.SM);
         Item it = selection();
+        panelHeadR = Rect.of(0, 0, 0, 0);
         if (it == null) {
-            UIDraw.emptyState(g, font, in, UIIcon.INFO, Component.translatable("pwp_cosmetics.arsenal.pick"), null, 1F);
+            if (!all.isEmpty()) {
+                UIDraw.emptyState(
+                        g, font, in, UIIcon.INFO, Component.translatable("pwp_cosmetics.arsenal.pick"), null, 1F);
+            }
             return;
         }
         int lh = font.lineHeight;
-        int y = in.y();
-        UIDraw.text(g, font, UIDraw.ellipsize(font, name(it), in.w()), in.x(), y, PWPTheme.Text.HEADING, true);
-        y += lh + Spacing.XXS;
-        Component cap = Component.translatable("pwp_cosmetics.rarity." + it.rarity())
-                .append("  ·  ")
-                .append(Component.translatable("pwp_cosmetics.slot." + it.slot()));
-        UIDraw.text(g, font, UIDraw.ellipsize(font, cap, in.w()), in.x(), y, rarityColor(it.rarity()), false);
-        y += lh + Spacing.XS;
+        Showcase.State st = state(it);
+        int bottom = buttonR.y() - Spacing.SM;
+        // над кнопкой: откуда брать Coins (когда не хватает)
+        List<FormattedCharSequence> note = st == Showcase.State.EXPENSIVE
+                ? UIDraw.wrap(font, Component.translatable("pwp_core.shop.donate_hint"), in.w(), 3)
+                : List.of();
+        int noteH = UIDraw.linesHeight(font, note.size());
+        if (noteH > 0) bottom -= noteH + Spacing.XS;
 
-        // снизу вверх: кнопка, прогресс, «как получить»
-        int bottom = buttonR.y() - Spacing.XS;
+        // размеры текстовых блоков — превью получает остаток
+        List<FormattedCharSequence> nameLines = UIDraw.wrap(font, name(it), in.w(), 3);
+        List<Chip> chips = chips(it);
+        int chipsH = flowChips(null, font, chips, in.x(), 0, in.w());
+        List<FormattedCharSequence> howLines = UIDraw.wrap(font, how(it), in.w(), 4);
         Component prog = progress(it);
+        int howH = UIDraw.linesHeight(font, howLines.size()) + (prog != null ? Spacing.XXS + lh + Spacing.XXS + 3 : 0);
+        boolean seenAs = !CosmeticRules.WEAPON.equals(it.slot());
+        List<FormattedCharSequence> hint =
+                seenAs ? List.of() : UIDraw.wrap(font, Component.translatable("pwp_cosmetics.hint.weapon"), in.w(), 3);
+        SeenRow seen = seenAs ? seenRow(font, it, in.w()) : null;
+        int extraH = seenAs ? lh + Spacing.XXS + seen.h() : UIDraw.linesHeight(font, hint.size());
+        int textH = UIDraw.linesHeight(font, nameLines.size()) + Spacing.XS + chipsH + Spacing.SM + howH;
+        int avail = bottom - in.y();
+        int prev = Math.min(PREVIEW_MAX, avail - textH - Spacing.SM - (extraH > 0 ? Spacing.SM + extraH : 0));
+        if (prev < PREVIEW_MIN && extraH > 0) {
+            extraH = 0; // мало места (GUI 4): «как видят другие» уступает превью
+            prev = Math.min(PREVIEW_MAX, avail - textH - Spacing.SM);
+        }
+        if (prev < PREVIEW_MIN) prev = 0;
+
+        g.enableScissor(panelR.x(), in.y(), panelR.right(), bottom + 1);
+        int y = in.y();
+        if (prev > 0) {
+            renderBigPreview(g, font, it, Rect.of(in.x(), y, in.w(), prev));
+            y += prev + Spacing.SM;
+        }
+        UIDraw.lines(g, font, nameLines, Rect.of(in.x(), y, in.w(), 3 * (lh + 2)), false, PWPTheme.Text.HEADING, true);
+        y += UIDraw.linesHeight(font, nameLines.size()) + Spacing.XS;
+        flowChips(g, font, chips, in.x(), y, in.w());
+        y += chipsH;
+        panelHeadR = Rect.of(panelR.x(), panelR.y(), panelR.w(), Math.max(0, y - panelR.y()));
+        y += Spacing.SM;
+        UIDraw.lines(
+                g,
+                font,
+                howLines,
+                Rect.of(in.x(), y, in.w(), UIDraw.linesHeight(font, howLines.size())),
+                false,
+                PWPTheme.Text.BODY,
+                false);
+        y += UIDraw.linesHeight(font, howLines.size());
         if (prog != null) {
-            bottom -= lh;
-            UIDraw.text(g, font, UIDraw.ellipsize(font, prog, in.w()), in.x(), bottom, PWPTheme.Text.ACCENT, false);
-            bottom -= Spacing.XXS;
+            y += Spacing.XXS;
+            UIDraw.text(g, font, UIDraw.ellipsize(font, prog, in.w()), in.x(), y, PWPTheme.Text.ACCENT, false);
+            y += lh + Spacing.XXS;
+            Rect bar = Rect.of(in.x(), y, in.w(), 3);
+            UIDraw.rect(g, bar, Styles.Loader.TRACK);
+            int fill = (int) Math.round(in.w() * progressShare(it));
+            if (fill > 0) UIDraw.rect(g, bar.withWidth(fill), Colors.ACCENT);
+            y += 3;
         }
-        List<FormattedCharSequence> howLines = UIDraw.wrap(font, how(it), in.w(), 3);
-        bottom -= howLines.size() * lh;
-        for (int i = 0; i < howLines.size(); i++) {
-            g.drawString(font, howLines.get(i), in.x(), bottom + i * lh, PWPTheme.Text.BODY, false);
+        if (extraH > 0) {
+            y += Spacing.SM;
+            if (seenAs) {
+                renderSeenAs(g, font, in, y, seen);
+            } else {
+                UIDraw.lines(
+                        g,
+                        font,
+                        hint,
+                        Rect.of(in.x(), y, in.w(), UIDraw.linesHeight(font, hint.size())),
+                        false,
+                        PWPTheme.Text.CAPTION,
+                        false);
+            }
         }
-        Rect box = Rect.of(in.x(), y, in.w(), Math.max(0, bottom - Spacing.XS - y));
-        if (box.h() >= lh) renderPreview(g, font, it, box);
+        g.disableScissor();
+        if (noteH > 0) {
+            UIDraw.lines(
+                    g,
+                    font,
+                    note,
+                    Rect.of(in.x(), buttonR.y() - Spacing.SM - noteH, in.w(), noteH),
+                    false,
+                    PWPTheme.Text.CAPTION,
+                    false);
+        }
     }
 
-    /** Крупный предпросмотр: ствол — модель в этом скине; титул/нашивка — как в табло у других. */
-    private void renderPreview(GuiGraphics g, Font font, Item it, Rect box) {
-        UIDraw.rect(g, box, Styles.Input.BG);
-        UIDraw.outline(g, box, Styles.Input.BORDER);
-        if (CosmeticRules.WEAPON.equals(it.slot())) {
-            if (it.icon().isEmpty()) return;
-            int s = Math.max(1, Math.min(4, Math.min(box.w(), box.h()) / Spacing.ICON_SIZE));
-            g.pose().pushPose();
-            g.pose().translate(box.centerX() - 8F * s, box.y() + box.h() / 2F - 8F * s, 0);
-            g.pose().scale(s, s, 1F);
-            g.renderItem(it.icon(), 0, 0);
-            g.pose().popPose();
-            return;
-        }
+    /** Строка «как видят другие»: ник целиком, значки рядом или второй строкой ({@link NameBadgeFit}). */
+    private record SeenRow(
+            Component nick, String titleId, String titleName, String patch, NameBadgeFit.Fit fit, int h) {}
+
+    private SeenRow seenRow(Font font, Item it, int w) {
+        // выбранное + надетое во втором слоте: так строка выглядит в табло после «Надеть»
+        Item title = CosmeticRules.TITLE.equals(it.slot()) ? it : equippedOf(CosmeticRules.TITLE);
+        Item patch = CosmeticRules.PATCH.equals(it.slot()) ? it : equippedOf(CosmeticRules.PATCH);
+        String tId = title == null ? "" : title.id();
+        String tName = title == null ? "" : title.name();
+        String pIcon = patch == null ? "" : patch.patch();
+        Component nick = Component.literal(source.myName());
+        int room = w - 2 * Spacing.XS;
         int lh = font.lineHeight;
-        int y = box.y() + Spacing.XS;
-        if (CosmeticRules.PATCH.equals(it.slot()) && box.h() >= 2 * Spacing.ICON_SIZE + 3 * lh) {
-            int s = 2 * Spacing.ICON_SIZE;
-            CosmeticBadges.patch(g, it.patch(), box.centerX() - s / 2, y, s);
-            y += s + Spacing.XS;
-        }
+        int minBadge = lh + 3 + font.width("Абв…");
+        NameBadgeFit.Fit fit = NameBadgeFit.fit(
+                room, font.width(nick), CosmeticBadges.width(font, tId, tName, pIcon), minBadge, Spacing.XS);
+        int h = (fit.secondLine() ? 2 * lh + Spacing.XXS : lh) + 4;
+        return new SeenRow(nick, tId, tName, pIcon, fit, h);
+    }
+
+    private static void renderSeenAs(GuiGraphics g, Font font, Rect in, int y, SeenRow s) {
+        int lh = font.lineHeight;
         UIDraw.text(
                 g,
                 font,
-                UIDraw.ellipsize(
-                        font, Component.translatable("pwp_cosmetics.arsenal.seen_as"), box.w() - 2 * Spacing.XS),
-                box.x() + Spacing.XS,
+                UIDraw.ellipsize(font, Component.translatable("pwp_cosmetics.arsenal.seen_as"), in.w()),
+                in.x(),
                 y,
                 PWPTheme.Text.CAPTION,
                 false);
         y += lh + Spacing.XXS;
-        // строка табло: ник, нашивка, титул (выбранное + надетое во втором слоте)
-        Item title = CosmeticRules.TITLE.equals(it.slot()) ? it : equippedOf(CosmeticRules.TITLE);
-        Item patch = CosmeticRules.PATCH.equals(it.slot()) ? it : equippedOf(CosmeticRules.PATCH);
-        Rect row = Rect.of(box.x() + Spacing.XS, y - 1, box.w() - 2 * Spacing.XS, lh + 2);
-        if (row.bottom() > box.bottom()) return;
-        UIDraw.rect(g, row, Styles.Control.BG_DISABLED);
-        Component nick = UIDraw.ellipsize(font, Component.literal(source.myName()), row.w() / 2);
-        UIDraw.text(g, font, nick, row.x() + Spacing.XXS, y, PWPTheme.Colors.TEXT_ACCENT, false);
-        int bx = row.x() + Spacing.XXS + font.width(nick) + Spacing.XS;
+        Rect row = Rect.of(in.x(), y, in.w(), s.h());
+        UIDraw.rect(g, row, Styles.Input.BG);
+        UIDraw.outline(g, row, Styles.Input.BORDER);
+        int x = row.x() + Spacing.XS;
+        int ty = row.y() + 2;
+        Component nick = UIDraw.ellipsize(font, s.nick(), s.fit().nameMax());
+        UIDraw.text(g, font, nick, x, ty, PWPTheme.Colors.TEXT_ACCENT, false);
+        if (s.fit().badgeMax() <= 0) return;
+        int bx = s.fit().secondLine() ? x : x + font.width(nick) + Spacing.XS;
+        int by = s.fit().secondLine() ? ty + lh + Spacing.XXS : ty;
         CosmeticBadges.draw(
                 g,
                 font,
                 bx,
-                y,
-                title == null ? "" : title.id(),
-                title == null ? "" : title.name(),
-                patch == null ? "" : patch.patch(),
-                row.right() - bx,
-                PWPTheme.Text.MUTED);
+                by,
+                s.titleId(),
+                s.titleName(),
+                s.patch(),
+                s.fit().badgeMax(),
+                CosmeticBadges.defaultColor());
     }
+
+    /** Крупное превью панели: подложка цвета редкости, ствол / нашивка / титул. */
+    private static void renderBigPreview(GuiGraphics g, Font font, Item it, Rect box) {
+        int rc = rarityColor(it.rarity());
+        UIDraw.gradientV(g, box, Colors.withAlpha(rc, 0x40), Colors.withAlpha(rc, 0x0C));
+        UIDraw.outline(g, box, Colors.withAlpha(rc, 0x99));
+        drawPreview(g, font, it, box.inset(Spacing.XS), true, false, 1F);
+    }
+
+    /**
+     * Превью предмета в {@code box}: ствол — модель TaCZ (целый масштаб), нашивка — PNG кратно 16 px, титул — текстом
+     * цвета редкости (крупно, если влезает). Нет модели/значка — значок слота цвета редкости (никогда не «missing
+     * texture»). {@code dim} — закрытый предмет (приглушённо).
+     */
+    static void drawPreview(GuiGraphics g, Font font, Item it, Rect box, boolean big, boolean dim, float o) {
+        if (box.w() <= 0 || box.h() <= 0) return;
+        int rc = rarityText(it.rarity());
+        int tint = UIDraw.fade(dim ? Colors.lerp(rc, 0xFF000000, 0.45F) : rc, o);
+        if (CosmeticRules.TITLE.equals(it.slot())) {
+            Component t = name(it);
+            int tw = font.width(t);
+            if (big && tw * 2 <= box.w() && box.h() >= 2 * font.lineHeight + 4) {
+                UIDraw.textScaled(g, font, t, box.centerX() - tw, box.centerY() - font.lineHeight + 1, 2, tint, true);
+            } else {
+                List<FormattedCharSequence> lines =
+                        UIDraw.wrap(font, t, box.w(), Math.max(1, box.h() / (font.lineHeight + 2)));
+                int h = UIDraw.linesHeight(font, lines.size());
+                UIDraw.lines(g, font, lines, Rect.of(box.x(), box.centerY() - h / 2, box.w(), h), true, tint, true);
+            }
+            return;
+        }
+        int side = Math.min(box.w(), box.h());
+        if (dim) g.setColor(0.5F, 0.5F, 0.5F, o);
+        try {
+            if (CosmeticRules.WEAPON.equals(it.slot()) && !it.icon().isEmpty()) {
+                int s = Math.max(1, Math.min(big ? 5 : 3, side / 16));
+                g.pose().pushPose();
+                g.pose().translate(box.centerX() - 8F * s, box.centerY() - 8F * s, 0);
+                g.pose().scale(s, s, 1F);
+                g.renderItem(it.icon(), 0, 0);
+                g.pose().popPose();
+                return;
+            }
+            if (CosmeticRules.PATCH.equals(it.slot()) && !it.patch().isEmpty()) {
+                int s = 16 * Math.max(1, Math.min(big ? 4 : 2, side / 16));
+                CosmeticBadges.patch(g, it.patch(), box.centerX() - s / 2, box.centerY() - s / 2, s);
+                return;
+            }
+        } finally {
+            if (dim) g.setColor(1F, 1F, 1F, 1F);
+        }
+        // запасной значок слота (ствол без индекса TaCZ, нашивка без PNG)
+        UIIcon icon = CosmeticRules.WEAPON.equals(it.slot()) ? UIIcon.DIRECT_COMBAT : UIIcon.SHIELD;
+        int s = 16 * Math.max(1, Math.min(big ? 3 : 2, side / 16));
+        UIDraw.icon(g, icon, box.centerX() - s / 2, box.centerY() - s / 2, s, tint);
+    }
+
+    /** Замочек 7×8 px (в атласе иконок замка нет). */
+    static void lock(GuiGraphics g, int x, int y, int color) {
+        UIDraw.rect(g, Rect.of(x + 2, y, 3, 1), color);
+        UIDraw.rect(g, Rect.of(x + 1, y + 1, 1, 3), color);
+        UIDraw.rect(g, Rect.of(x + 5, y + 1, 1, 3), color);
+        UIDraw.rect(g, Rect.of(x, y + 3, 7, 5), color);
+    }
+
+    // ================================================================ ввод
 
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
@@ -624,6 +1059,11 @@ public class SkinInventoryScreen extends Screen {
     }
 
     @Override
+    public void onClose() {
+        Minecraft.getInstance().setScreen(parent);
+    }
+
+    @Override
     public boolean isPauseScreen() {
         return false;
     }
@@ -636,17 +1076,36 @@ public class SkinInventoryScreen extends Screen {
         try {
             return o.has(k) && o.get(k).isJsonPrimitive() ? o.get(k).getAsLong() : def;
         } catch (NumberFormatException e) {
+            LOG.warn("Арсенал: поле {} не число", k, e);
             return def;
         }
     }
 
-    /** Плитка: иконка (ствол / нашивка / значок титула), полоса редкости, галочка «надето», серость «не получено». */
-    private static final class Tile extends UIButton {
+    /**
+     * Плитка витрины: полоса редкости сверху, превью, название (перенос, без «…» до 3 строк), внизу бейдж состояния —
+     * «✔ Надето», «Получено», монета + цена (красная, если не хватает), замок + прогресс/«как получить».
+     */
+    private static final class Card extends UIButton {
         private final Item item;
+        private final int nameLines;
+        private final int previewH;
+        private final Showcase.State st;
+        private final Component lockedText;
 
-        Tile(Item item, boolean sel, Runnable onPress) {
+        Card(
+                Item item,
+                boolean sel,
+                int nameLines,
+                int previewH,
+                Showcase.State st,
+                Component lockedText,
+                Runnable onPress) {
             super(Component.empty(), onPress);
             this.item = item;
+            this.nameLines = nameLines;
+            this.previewH = previewH;
+            this.st = st;
+            this.lockedText = lockedText;
             style(Style.DARK);
             selected(sel);
         }
@@ -654,38 +1113,111 @@ public class SkinInventoryScreen extends Screen {
         @Override
         protected void renderContent(GuiGraphics g, int textColor) {
             Rect r = bounds();
-            boolean access = item.owned();
+            Font font = font();
+            float o = opacity;
+            boolean dim = st == Showcase.State.LOCKED;
             int rarity = rarityColor(item.rarity());
             UIDraw.rect(
                     g,
-                    r.inset(Spacing.HAIRLINE).bottomStrip(Spacing.ACCENT_BAR),
-                    UIDraw.fade(access ? rarity : Styles.Control.BORDER_DISABLED, opacity));
-            int ix = r.x() + (r.w() - Spacing.ICON_SIZE) / 2;
-            int iy = r.y() + (r.h() - Spacing.ICON_SIZE) / 2 + contentShift - 1;
-            if (!access) g.setColor(0.55F, 0.55F, 0.55F, 1F);
-            if (!item.icon().isEmpty()) {
-                g.renderItem(item.icon(), ix, iy);
-            } else if (!item.patch().isEmpty()) {
-                CosmeticBadges.patch(g, item.patch(), ix, iy, Spacing.ICON_SIZE);
-            } else {
-                UIDraw.icon(g, UIIcon.PROFILE, ix, iy, Spacing.ICON_SIZE, UIDraw.fade(rarity, opacity));
-            }
-            if (!access) g.setColor(1F, 1F, 1F, 1F);
-            if (item.equipped()) {
-                // галочка «надето» поверх иконки предмета (renderItem рисует на z ~150)
+                    Rect.of(r.x() + 1, r.y() + 1, r.w() - 2, Spacing.ACCENT_BAR),
+                    UIDraw.fade(dim ? Colors.withAlpha(rarity, 0x77) : rarity, o));
+            int y = r.y() + Spacing.ACCENT_BAR + Spacing.XS + contentShift;
+            Rect pv = Rect.of(r.x() + Spacing.XS, y, r.w() - 2 * Spacing.XS, previewH);
+            UIDraw.rect(g, pv, UIDraw.fade(Colors.withAlpha(rarity, dim ? 0x14 : 0x26), o));
+            drawPreview(g, font, item, pv, false, dim, o);
+            if (st == Showcase.State.EQUIPPED) {
+                // галочка «надето» поверх модели (renderItem рисует на z ~150)
                 g.pose().pushPose();
                 g.pose().translate(0, 0, 200);
-                UIDraw.rect(g, Rect.of(r.right() - 9, r.y() + 1, 8, 8), UIDraw.fade(Colors.SUCCESS, opacity));
+                Rect b = Rect.of(pv.right() - 10, pv.y() + 1, 9, 9);
+                UIDraw.rect(g, b, UIDraw.fade(Colors.SUCCESS, o));
                 UIDraw.text(
                         g,
-                        font(),
+                        font,
                         Component.literal("✔"),
-                        r.right() - 8,
-                        r.y() + 1,
-                        UIDraw.fade(PWPTheme.Text.HEADING, opacity),
+                        b.x() + 1,
+                        b.y() + 1,
+                        UIDraw.fade(PWPTheme.Text.HEADING, o),
                         false);
                 g.pose().popPose();
             }
+            y += previewH + Spacing.XS;
+            List<FormattedCharSequence> lines = UIDraw.wrap(font, name(item), r.w() - 2 * Spacing.XS, nameLines);
+            UIDraw.lines(
+                    g,
+                    font,
+                    lines,
+                    Rect.of(r.x() + Spacing.XS, y, r.w() - 2 * Spacing.XS, UIDraw.linesHeight(font, nameLines)),
+                    true,
+                    UIDraw.fade(dim ? PWPTheme.Text.MUTED : PWPTheme.Text.HEADING, o),
+                    !dim);
+            int bh = font.lineHeight + 1;
+            renderBadge(
+                    g, font, Rect.of(r.x() + Spacing.XS, r.bottom() - Spacing.XS - bh, r.w() - 2 * Spacing.XS, bh), o);
+        }
+
+        /** Нижняя строка плитки — состояние. */
+        private void renderBadge(GuiGraphics g, Font font, Rect row, float o) {
+            int ty = row.y() + 1;
+            switch (st) {
+                case EQUIPPED -> {
+                    Component t = UIDraw.ellipsize(
+                            font,
+                            Component.literal("✔ ").append(Component.translatable("pwp_cosmetics.equipped")),
+                            row.w() - 2 * Spacing.XS);
+                    int w = font.width(t) + 2 * Spacing.XS;
+                    Rect chip = Rect.of(row.centerX() - w / 2, row.y() - 1, w, row.h() + 1);
+                    UIDraw.rect(g, chip, UIDraw.fade(Colors.withAlpha(Colors.SUCCESS, 0xCC), o));
+                    UIDraw.text(g, font, t, chip.x() + Spacing.XS, ty, UIDraw.fade(PWPTheme.Text.HEADING, o), false);
+                }
+                case OWNED -> centered(
+                        g,
+                        font,
+                        Component.translatable("pwp_cosmetics.state.owned"),
+                        row,
+                        0,
+                        PWPTheme.Text.MUTED,
+                        o,
+                        null);
+                case AFFORDABLE, EXPENSIVE -> centered(
+                        g,
+                        font,
+                        Component.literal(fmt(item.price())),
+                        row,
+                        font.lineHeight + 1,
+                        st == Showcase.State.AFFORDABLE ? PWPTheme.Text.ACCENT : PWPTheme.Text.DANGER,
+                        o,
+                        (x, y) -> UIDraw.icon(
+                                g, UIIcon.COIN, x, y - 1, font.lineHeight, UIDraw.fade(PWPTheme.Text.ACCENT, o)));
+                case LOCKED -> centered(
+                        g,
+                        font,
+                        lockedText,
+                        row,
+                        7 + Spacing.XXS,
+                        PWPTheme.Text.CAPTION,
+                        o,
+                        (x, y) -> lock(g, x, y, UIDraw.fade(PWPTheme.Text.CAPTION, o)));
+            }
+        }
+
+        /** Текст по центру строки, с значком слева шириной {@code iconW} (рисует {@code icon} в (x, y) значка). */
+        private static void centered(
+                GuiGraphics g,
+                Font font,
+                Component text,
+                Rect row,
+                int iconW,
+                int color,
+                float o,
+                java.util.function.BiConsumer<Integer, Integer> icon) {
+            int gap = iconW > 0 ? Spacing.XXS : 0;
+            Component t = UIDraw.ellipsize(font, text, Math.max(0, row.w() - iconW - gap));
+            int w = iconW + gap + font.width(t);
+            int x = row.centerX() - w / 2;
+            int ty = row.y() + 1;
+            if (icon != null) icon.accept(x, ty);
+            UIDraw.text(g, font, t, x + iconW + gap, ty, UIDraw.fade(color, o), false);
         }
     }
 }

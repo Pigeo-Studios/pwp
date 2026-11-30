@@ -21,6 +21,11 @@ public final class CosmeticsUiFixtures {
         UiGallery.register("cosmetics.admin", CosmeticAdminScreen::preview);
     }
 
+    /** «Магазин» — тот же Арсенал на вкладке «Купить» (галерея {@code core.shop}). */
+    public static net.minecraft.client.gui.screens.Screen shop() {
+        return SkinInventoryScreen.preview(source(1500), SkinInventoryScreen.Filter.SHOP);
+    }
+
     private static JsonObject item(
             String id,
             String name,
@@ -55,13 +60,15 @@ public final class CosmeticsUiFixtures {
         if (!UiGallery.emptyData()) {
             items.add(item("title_founder", "", "TITLE", "LEGENDARY", "", "", 0, true, true, "founder", 0));
             items.add(item("patch_medic_1", "", "PATCH", "COMMON", "", "", 0, true, true, "medic", 25));
+            // стволы — из ганпака TaCZ по умолчанию (раньше «cib:ak74» — такого GunId нет). В галерее без мира
+            // индекс TaCZ пуст — плитка рисует значок слота, а не «missing texture»
             items.add(item(
-                    "ak74_gold",
-                    "AK-74 «Золото»",
+                    "ak47_gold",
+                    "AK-47 «Золото»",
                     "WEAPON",
                     "RARE",
-                    "cib:ak74",
-                    "display:cib:ak74_display",
+                    "tacz:ak47",
+                    "display:tacz:ak47_display",
                     2000,
                     true,
                     false,
@@ -79,6 +86,18 @@ public final class CosmeticsUiFixtures {
                     false,
                     "price",
                     5000));
+            items.add(item(
+                    "hk416d_urban",
+                    "HK416D «Город»",
+                    "WEAPON",
+                    "RARE",
+                    "tacz:hk416d",
+                    "display:tacz:hk416d_display",
+                    1200,
+                    false,
+                    false,
+                    "price",
+                    1200));
             items.add(item("title_level_5", "", "TITLE", "COMMON", "", "", 0, true, false, "level", 5));
             items.add(item("title_level_10", "", "TITLE", "COMMON", "", "", 0, false, false, "level", 10));
             items.add(item("title_medic", "", "TITLE", "EPIC", "", "", 0, false, false, "medic", 300));

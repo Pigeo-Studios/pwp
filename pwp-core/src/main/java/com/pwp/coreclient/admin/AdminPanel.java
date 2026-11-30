@@ -138,9 +138,7 @@ public final class AdminPanel {
                 "pwp_core.admin.tab.moderation",
                 10,
                 AccessLevel.MODERATOR,
-                c -> c.preview()
-                        ? new ModerationTab(ModerationTab.fixture(UiGallery.emptyData()))
-                        : new ModerationTab(),
+                c -> new ModerationTab(c.level(), c.preview() ? ModerationTab.fixture(UiGallery.emptyData()) : null),
                 c -> c.has(AdminInfo.FEATURE_MODERATION));
         registerTab(
                 "reports",
@@ -279,6 +277,8 @@ public final class AdminPanel {
         features = Set.of();
         openOnReply = false;
         lastRefresh = 0L;
+        // «вышли недавно» вкладки «Игроки» — про прошлый сервер
+        ModerationTab.forget();
     }
 
     private static void onData(String type, String json) {

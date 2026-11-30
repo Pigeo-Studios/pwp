@@ -41,7 +41,7 @@ import org.slf4j.LoggerFactory;
 
 /**
  * «Сообщество» из паузы и «Меню PWP»: жалоба на игрока (список с поиском, причина, подробности), «позвать админа» и
- * «мои обращения» с перепиской ({@link MyTicketsPane}); внизу — привязка Discord и магазин. Тест-стенд: {@code /pwpui open core.community}
+ * «мои обращения» с перепиской ({@link MyTicketsPane}). Тест-стенд: {@code /pwpui open core.community}
  * (без пакетов).
  */
 @OnlyIn(Dist.CLIENT)
@@ -143,24 +143,13 @@ public class PWPCommunityScreen extends Screen {
         else if (tab == TAB_HELP) initHelp(content);
         else mine.build(content, layer, this::rebuildWidgets);
 
+        // внизу только «Готово», как у «Бага или идеи»: магазин и привязка Discord — карточки «Профиля» в «Меню PWP»
         int bw = Math.min(Spacing.BUTTON_WIDTH, w / 3);
-        Rect[] foot = Flow.row(v[1], Spacing.SM, Flow.Justify.START, bw, bw, Flow.flex(1), bw);
-        add(
-                new UIButton(Component.translatable("pwp_core.community.link"), this::link)
-                        .style(UIButton.Style.DARK)
-                        .icon(UIIcon.PROFILE),
-                foot[0]);
-        add(
-                new UIButton(Component.translatable("pwp_core.pause.shop"), () -> Minecraft.getInstance()
-                                .setScreen(preview ? PWPShopScreen.preview(false) : new PWPShopScreen(this)))
-                        .style(UIButton.Style.DARK)
-                        .icon(UIIcon.PROFILE),
-                foot[1]);
         add(
                 new UIButton(Component.translatable("pwp_core.ui_settings.done"), this::onClose)
                         .style(UIButton.Style.ACCENT)
                         .icon(UIIcon.CHECK),
-                foot[3]);
+                Flow.row(v[1], Spacing.SM, Flow.Justify.START, Flow.flex(1), bw)[1]);
     }
 
     // ---------------------------------------------------------------- жалоба
@@ -323,16 +312,6 @@ public class PWPCommunityScreen extends Screen {
     private void sent(Component text) {
         status = text;
         statusColor = PWPTheme.Text.ACCENT;
-    }
-
-    private void link() {
-        Minecraft mc = Minecraft.getInstance();
-        if (preview) {
-            LOG.info("[PWPUI] community: /link (preview — без команды)");
-        } else if (mc.getConnection() != null) {
-            mc.getConnection().sendCommand("link");
-        }
-        sent(Component.translatable("pwp_core.community.link_status"));
     }
 
     void onData(String type, JsonObject o) {

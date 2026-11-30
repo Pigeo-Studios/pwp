@@ -736,7 +736,7 @@ public final class SideHud {
         float o = 1F;
         beginPanel(g, z, w, slide);
         HudDraw.plate(g, 0, 0, w, fixed, WTheme.HUD_DANGER, o);
-        header(g, font, w, WarfareIcon.TARGET, ART_TITLE, artText.title, null, HudTheme.VALUE, WTheme.HUD_DANGER, o);
+        header(g, font, w, WarfareIcon.ARTILLERY, ART_TITLE, artText.title, null, HudTheme.VALUE, WTheme.HUD_DANGER, o);
         int y = headH(font);
         artFrom.of(m.artFrom);
         line(g, font, artText.lines[0], artFrom.string(), y, w, HudTheme.VALUE, o);

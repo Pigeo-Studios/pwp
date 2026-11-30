@@ -129,7 +129,13 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
   тип `DataRequests` `lobbySeeding`; карточка в правую колонку (задания, уровень) — `HomeTabRenderer.sideSlot`.
 - Подписи на картах — через `map/LabelPlacer` (`reset` → `block` иконок → `place`), а не голым `drawString`.
 - Экраны с `EditBox`: Esc обрабатывать до делегирования в поле. Экраны в превью (`/pwpui`, `-Dpwp.uitest=true`) не шлют пакетов — сеть через слой «источник данных».
+- Снимки «до/после» всей галереи — `UiGalleryShooter` (`-Dpwp.uitest.shoot=all|<префиксы>`, `.combos=ru_ru:3,en_us:3`,
+  `.dir`, `.quit`; кадры в `screenshots/<dir>/<язык>/`), разбор — `docs/UI_AUDIT.md`. В JvmArgs Prism значение — в кавычках
+  (иначе Prism режет по запятым).
 - Текст игроку — только ключи lang (`en_us`/`ru_ru`/`uk_ua`), аргументы `%s`, цвет `withStyle`, §-коды запрещены. Новый ключ — сразу во все три языка (`tools/pwp_doctor.py` проверяет).
+- Иконки — процедурные силуэты, ячейка 32 px на прежний экранный размер: UI-кит `tools/generate_ui_textures.py`
+  (порядок = `UIIcon`), warfare `tools/generate_warfare_ui_textures.py` (= `WarfareIcon`), роли `tools/generate_kit_icons.py`;
+  новая иконка — в конец списка, у разных предметов разные силуэты.
 - Клавиши — `KeyMapping` (переназначаемые); важная клавиша — в `assets/pwp_core_client/controls/whitelist.json`.
 - Клавиша в подсказке — только `KeyNames.of(KeyMapping)` (латиница по коду GLFW, мышь — ЛКМ/ПКМ), не `getTranslatedKeyMessage`.
 - Точка мира на экране — `ScreenProjection` с FOV кадра `RenderedFov.get()`, не `options.fov()`.
@@ -154,7 +160,8 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 - Скины стволов — `WeaponSkin` (`slotType=WEAPON`, `weaponTag=GunId`, `modelPath=display:<id>`) → `WeaponSkinService` ставит TaCZ `GunDisplayId` + `PwpSkin`. GunId скин не меняет никогда; предмет кита скин не подменяет (свой display — `docs/WEAPON_SKINS.md`).
 - Косметика (этап 8, без денег): правила — `CosmeticRules` (`pwp-logic/src/progress`, общие с core: титулы/нашивки за уровень и
   мастерство, «как получить», цены по редкости, проверка админ-формы); выдача — core `CosmeticAwards` (запись матча, XP,
-  `grantQuestReward` для заданий); «Арсенал» игрока — `SkinInventoryScreen` + тип `arsenal`; админ-выдача — карточка
+  `grantQuestReward` для заданий); «Арсенал» игрока — `SkinInventoryScreen` + тип `arsenal`, одна витрина с покупкой
+  («Магазин» — её вкладка «Купить», `PWPShopScreen.open`; состояние/кнопка/порядок плиток — `Showcase`, pwp-logic); админ-выдача — карточка
   «Косметика» (`CosmeticAdminScreen` → `CosmeticAdmin` → `/api/v1/admin/cosmetics/*`). Что видят другие — `CosmeticLooks`
   (сервер) в ответах, прошедших видимость (Tab — только своей команде); рисовать — только `CosmeticBadges.draw`
   (рядом с ником — раскладка `NameBadgeFit`: ник не режется ради титула, не влезают — титул второй строкой).

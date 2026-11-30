@@ -192,5 +192,50 @@
         "stream": false
       }
     ]
+  },
+  "reel_whoosh": {
+    "category": "master",
+    "sounds": [
+      {
+        "name": "pwpwarfare:match/reel_whoosh",
+        "stream": false
+      }
+    ]
+  },
+  "reel_land": {
+    "category": "master",
+    "sounds": [
+      {
+        "name": "pwpwarfare:match/reel_land",
+        "stream": false
+      }
+    ]
+  },
+  "reel_top": {
+    "category": "master",
+    "sounds": [
+      {
+        "name": "pwpwarfare:match/reel_top",
+        "stream": false
+      }
+    ]
+  },
+  "reel_count": {
+    "category": "master",
+    "sounds": [
+      {
+        "name": "pwpwarfare:match/reel_count",
+        "stream": false
+      }
+    ]
+  },
+  "reel_total": {
+    "category": "master",
+    "sounds": [
+      {
+        "name": "pwpwarfare:match/reel_total",
+        "stream": false
+      }
+    ]
   }
 }

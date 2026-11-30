@@ -82,13 +82,14 @@ public class DownedScreen extends Screen {
         allyR = col[2];
         barR = col[4];
         bleedR = col[6];
-        Rect[] buttons = Flow.row(col[8], Spacing.SM, Flow.Justify.START, Flow.flex(1), Flow.flex(1));
-        UIButton giveUp = new UIButton(Component.translatable("gui.pwpwarfare.downed.give_up"), () -> {
-                    if (!preview) PacketHandler.INSTANCE.sendToServer(new PacketDownedAction(1));
-                    onClose();
-                })
-                .style(UIButton.Style.DANGER)
+        // главное — «Позвать медика» (шире, акцент); «Сдаться» приглушена и просит второй клик: случайный клик
+        // мимо медика стоил жизни (UX-аудит 30.11)
+        Rect[] buttons = Flow.row(col[8], Spacing.SM, Flow.Justify.START, Flow.flex(2), Flow.flex(3));
+        giveUpArmedUntil = 0L;
+        UIButton giveUp = new UIButton(Component.translatable("gui.pwpwarfare.downed.give_up"), this::giveUp)
+                .style(UIButton.Style.DARK)
                 .icon(UIIcon.CLOSE);
+        giveUpButton = giveUp;
         giveUp.setBounds(buttons[0]);
         callMedicButton = new UIButton(Component.translatable("gui.pwpwarfare.downed.call_medic"), () -> {
                     long now = System.currentTimeMillis();
@@ -104,6 +105,25 @@ public class DownedScreen extends Screen {
         layer.add(callMedicButton);
     }
 
+    /** Окно подтверждения «Сдаться»: второй клик в пределах — сдаться, позже — снова просит подтвердить. */
+    private static final long GIVE_UP_CONFIRM_MS = 3000L;
+
+    private UIButton giveUpButton;
+    private long giveUpArmedUntil;
+
+    private void giveUp() {
+        long now = System.currentTimeMillis();
+        if (now > giveUpArmedUntil) {
+            giveUpArmedUntil = now + GIVE_UP_CONFIRM_MS;
+            giveUpButton
+                    .label(Component.translatable("gui.pwpwarfare.downed.give_up_confirm"))
+                    .style(UIButton.Style.DANGER);
+            return;
+        }
+        if (!preview) PacketHandler.INSTANCE.sendToServer(new PacketDownedAction(1));
+        onClose();
+    }
+
     private int maxSeconds() {
         return preview ? previewMaxSeconds : WarfareConfig.MAX_DOWNED_TIME_SECONDS.get();
     }
@@ -111,6 +131,12 @@ public class DownedScreen extends Screen {
     @Override
     public void render(GuiGraphics g, int mx, int my, float pt) {
         long now = System.currentTimeMillis();
+        if (giveUpArmedUntil > 0L && now > giveUpArmedUntil && giveUpButton != null) {
+            giveUpArmedUntil = 0L;
+            giveUpButton
+                    .label(Component.translatable("gui.pwpwarfare.downed.give_up"))
+                    .style(UIButton.Style.DARK);
+        }
         float pulse = 0.75F + 0.25F * (float) Math.sin((now - screenOpenTime) * 0.005);
         UIDraw.vignette(
                 g, width, height, UIDraw.fade(Colors.withAlpha(Colors.DANGER, 0xB0), pulse), Spacing.DOWNED_VIGNETTE);

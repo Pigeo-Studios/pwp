@@ -55,7 +55,7 @@ public final class WarfareHubEntries {
                 PwpHub.Section.PLAY,
                 "map",
                 30,
-                UIIcon.SPECIALIST,
+                UIIcon.MAP,
                 p -> new SquadMapScreen(),
                 WarfareHubEntries::inMatch,
                 () -> ModKeyBindings.OPEN_MAP_KEY);
@@ -64,7 +64,7 @@ public final class WarfareHubEntries {
                 PwpHub.Section.PLAY,
                 "divisions",
                 35,
-                UIIcon.FIRE_SUPPORT,
+                UIIcon.SHIELD,
                 p -> new com.pigeostudios.pwp.warfare.client.gui.DivisionMatchupScreen(p),
                 WarfareHubEntries::inMatch,
                 null);

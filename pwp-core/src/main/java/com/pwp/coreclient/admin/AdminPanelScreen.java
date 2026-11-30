@@ -263,6 +263,8 @@ public class AdminPanelScreen extends Screen implements AdminTab.Host {
     @Override
     public boolean charTyped(char c, int modifiers) {
         if (!layer.hasModal() && UITextField.charTypedFocused(c, modifiers)) return true;
+        AdminTab t = current();
+        if (!layer.hasModal() && !UITextField.hasFocus() && t != null && t.charTyped(c, modifiers)) return true;
         return super.charTyped(c, modifiers);
     }
 

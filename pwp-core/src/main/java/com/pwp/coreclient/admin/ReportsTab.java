@@ -243,7 +243,8 @@ public class ReportsTab implements AdminTab {
             targetUuid = "";
             select(current());
         }
-        int leftW = Math.max(110, Math.min(220, area.w() * 34 / 100));
+        // не уже 136: иначе «Открытые» и «Закрытые» обрезаются в маленьком окне
+        int leftW = Math.max(136, Math.min(220, area.w() * 34 / 100));
         Rect[] cols = Flow.row(area, Spacing.SM, Flow.Justify.START, leftW, Flow.flex(1));
         initList(host, cols[0]);
         initDetails(host, cols[1]);

@@ -49,6 +49,27 @@ public final class WarfareAdminFixtures {
                         1834)
                 .withSampleData()
                 .withOutcome("crushing", (byte) 1, "russia"));
+        // сцена «Твой вклад», застывшая на ключевых моментах (живая — в warfare.victory)
+        for (String moment : new String[] {"top", "total", "out"}) {
+            UiGallery.register("warfare.victory.reel_" + moment, () -> new VictoryScreen(
+                            s("Украина"),
+                            "ukraine",
+                            s("Противник потерял все тикеты"),
+                            true,
+                            23,
+                            7,
+                            2,
+                            1,
+                            1,
+                            4,
+                            9,
+                            6,
+                            4820,
+                            1834)
+                    .withSampleData()
+                    .withReelMoment(moment)
+                    .withOutcome("crushing", (byte) 1, "russia"));
+        }
         UiGallery.register("warfare.victory.lose", () -> new VictoryScreen(
                         s("Россия"), "russia", "37", false, 5, 9, 0, 0, 0, 1, 2, 0, 310, 1620)
                 .withSampleData()

@@ -4,7 +4,7 @@ import com.pwp.coreclient.gui.theme.PWPTheme.Styles;
 import com.pwp.coreclient.gui.theme.PWPTheme.Textures;
 
 /**
- * Иконки атласа {@code textures/gui/ui/icons.png} (16x16, белые силуэты — цвет задаётся при
+ * Иконки атласа {@code textures/gui/ui/icons.png} (ячейки 32x32, белые силуэты — цвет задаётся при
  * рисовании через {@link UIDraw#icon}). Порядок = индекс ячейки; ДОЛЖЕН совпадать с
  * {@code tools/generate_ui_textures.py} (список ICONS).
  */
@@ -27,7 +27,18 @@ public enum UIIcon {
     SERVER,
     KEYBOARD,
     MODS,
-    SLIDERS;
+    SLIDERS,
+    /** Облачко реплики: обращения, переписка с админами. */
+    CHAT,
+    BUG,
+    /** Монета: магазин, Coins. */
+    COIN,
+    /** Звезда: задания и уровень. */
+    STAR,
+    MAP,
+    NEWS,
+    /** Щит: дивизии. */
+    SHIELD;
 
     private static final int COLUMNS = Textures.ICONS_W / Textures.ICON_CELL;
 

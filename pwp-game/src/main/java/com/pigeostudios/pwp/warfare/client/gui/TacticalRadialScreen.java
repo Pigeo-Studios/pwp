@@ -178,11 +178,11 @@ public class TacticalRadialScreen extends WarfareRadialScreen {
         @Override
         protected List<Entry> entries() {
             return List.of(
-                    use("UAV", "gui.pwpwarfare.map.menu.cmd_uav", WarfareIcon.COMPASS),
+                    use("UAV", "gui.pwpwarfare.map.menu.cmd_uav", WarfareIcon.UAV),
                     use("SUPPLY", "gui.pwpwarfare.map.menu.cmd_supply", WarfareIcon.CRATE),
-                    use("ARTILLERY", "gui.pwpwarfare.map.menu.cmd_artillery", WarfareIcon.TARGET)
+                    use("ARTILLERY", "gui.pwpwarfare.map.menu.cmd_artillery", WarfareIcon.ARTILLERY)
                             .accent(WTheme.HUD_DANGER),
-                    use("CAS", "gui.pwpwarfare.map.menu.cmd_cas", WarfareIcon.TARGET)
+                    use("CAS", "gui.pwpwarfare.map.menu.cmd_cas", WarfareIcon.CAS)
                             .accent(WTheme.HUD_DANGER));
         }
 

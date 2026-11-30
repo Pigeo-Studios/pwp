@@ -58,12 +58,9 @@ abstract class SupplyRadialScreen extends WarfareRadialScreen {
         return Component.translatable("gui.pwpwarfare.radial.cooldown", ticks / 20);
     }
 
-    private Entry gun(String item, int sector, int cost, int cd) {
+    private Entry gun(String item, WarfareIcon icon, int sector, int cost, int cd) {
         int m = materials();
-        return Entry.of(
-                        Component.translatable("gui.pwpwarfare.radial.item." + item),
-                        WarfareIcon.TARGET,
-                        () -> request(sector))
+        return Entry.of(Component.translatable("gui.pwpwarfare.radial.item." + item), icon, () -> request(sector))
                 .detail(cd > 0 ? cooldown(cd) : cost(cost))
                 .warn(cd > 0 || m < cost);
     }
@@ -90,8 +87,8 @@ abstract class SupplyRadialScreen extends WarfareRadialScreen {
                     WarfareIcon.PERSON,
                     () -> net.minecraft.client.Minecraft.getInstance().setScreen(new RoleChangeScreen(src, true))));
         }
-        out.add(gun("mortar", SECTOR_MORTAR, MORTAR_COST, mortarCooldownTicks()));
-        out.add(gun("tow", SECTOR_TOW, TOW_COST, towCooldownTicks()));
+        out.add(gun("mortar", WarfareIcon.MORTAR, SECTOR_MORTAR, MORTAR_COST, mortarCooldownTicks()));
+        out.add(gun("tow", WarfareIcon.ATGM, SECTOR_TOW, TOW_COST, towCooldownTicks()));
         return out;
     }
 }

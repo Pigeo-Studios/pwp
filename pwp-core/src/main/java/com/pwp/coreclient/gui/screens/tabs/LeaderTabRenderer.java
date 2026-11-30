@@ -27,8 +27,9 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 
 /**
- * Вкладка «Лидеры»: карточка лидера (кроме тесных экранов), переключатель категории
- * (кнопки-«пилюли», если влезают в строку, иначе «‹ КАТЕГОРИЯ ›»), таблица с прокруткой.
+ * Вкладка «Лидеры»: полоса «Вы: №N» (если я есть в ответе core — он отдаёт только верх таблицы; баннер «ЛИДЕР»
+ * дублировал строку №1 и убран), переключатель метрики (кнопки-«пилюли»: активная — заливкой акцента, остальные —
+ * светлым текстом; не влезают в строку — «‹ МЕТРИКА ›»), таблица с прокруткой.
  * Колонки фиксированной ширины (#, значение, K/D, Win%) + гибкое имя; на узком экране
  * K/D и Win% скрываются. Своя строка подсвечена. Данные — ответ DataRequest "leaderboard".
  */
@@ -103,6 +104,11 @@ public class LeaderTabRenderer implements LobbyTabView {
     private Supplier<JsonObject> source = () -> ClientResponseCache.leaderboardData;
 
     private Runnable consumeSource = () -> ClientResponseCache.leaderboardData = null;
+    /** Свой uuid — подсветка строки и полоса «Вы: №N»; в тест-стенде — из фикстуры. */
+    private Supplier<String> myUuid = () -> {
+        var p = Minecraft.getInstance().player;
+        return p != null ? p.getStringUUID() : null;
+    };
 
     private State state = State.LOADING;
     private final List<Entry> entries = new ArrayList<>();
@@ -125,6 +131,22 @@ public class LeaderTabRenderer implements LobbyTabView {
     public void setPreviewSource(Supplier<JsonObject> source) {
         this.source = source;
         this.consumeSource = () -> {};
+    }
+
+    /** Тест-стенд: «свой» uuid (в игре — текущий игрок). */
+    public void setMyUuid(Supplier<String> uuid) {
+        this.myUuid = uuid;
+    }
+
+    private boolean isMe(Entry e) {
+        String me = myUuid.get();
+        return me != null && !e.uuid.isEmpty() && e.uuid.equalsIgnoreCase(me);
+    }
+
+    /** Мой индекс в текущей сортировке; нет в ответе (core отдаёт только верх таблицы) — -1. */
+    private int myIndex() {
+        for (int i = 0; i < entries.size(); i++) if (isMe(entries.get(i))) return i;
+        return -1;
     }
 
     public void requestData(String orderBy, int page) {
@@ -153,6 +175,8 @@ public class LeaderTabRenderer implements LobbyTabView {
         state = State.LOADED;
         consumeSource.run();
         sortBy(sortCat);
+        // полоса «Вы: №N» — только если я есть в ответе; иначе её место отдаётся таблице
+        if ((myIndex() >= 0) != (topR.h() > 0) && area.w() > 0) rebuild();
     }
 
     private void sortBy(int cat) {
@@ -172,7 +196,10 @@ public class LeaderTabRenderer implements LobbyTabView {
         }
         Collections.sort(entries);
         table.setItems(entries);
-        for (int i = 0; i < pills.size(); i++) pills.get(i).selected(i == cat);
+        // активная метрика — заливкой акцента, остальные — светлым текстом на стекле (раньше GHOST сливался с фоном)
+        for (int i = 0; i < pills.size(); i++) {
+            pills.get(i).style(i == cat ? UIButton.Style.ACCENT : UIButton.Style.DARK);
+        }
         if (catLabel != null) catLabel.label(catName(cat));
     }
 
@@ -199,14 +226,16 @@ public class LeaderTabRenderer implements LobbyTabView {
         catLabel = null;
         Font font = PWPTheme.Fonts.display();
         boolean compact = area.h() < Spacing.LOBBY_COMPACT_H;
-        int topH = compact ? 0 : Spacing.LEADER_TOP_H;
-        int pillH = Spacing.LEADER_PILL_H;
+        // вместо баннера «ЛИДЕР» (дубль строки №1) — полоса «Вы: №N», если я есть в ответе
+        boolean me = state == State.LOADED && myIndex() >= 0;
+        int topH = me ? font.lineHeight + 2 * Spacing.XS + 2 : 0;
+        int pillH = Math.max(Spacing.LEADER_PILL_H, font.lineHeight + 2 * Spacing.XS);
         Rect[] col = Flow.column(
                 area,
                 0,
                 Flow.Justify.START,
                 topH,
-                compact ? 0 : Spacing.SM,
+                me ? (compact ? Spacing.XS : Spacing.SM) : 0,
                 pillH,
                 Spacing.SM,
                 font.lineHeight,
@@ -221,12 +250,12 @@ public class LeaderTabRenderer implements LobbyTabView {
         int[] widths = new int[CAT_KEYS.length];
         for (int i = 0; i < CAT_KEYS.length; i++) widths[i] = font.width(catName(i)) + 2 * Spacing.SM;
         if (Flow.naturalLength(Spacing.XXS, widths) <= pillRow.w()) {
-            Rect[] cells = Flow.row(pillRow, Spacing.XXS, Flow.Justify.CENTER, widths);
+            // слева, по краю таблицы (раньше по центру — «сдвинуты вправо»)
+            Rect[] cells = Flow.row(pillRow, Spacing.XXS, Flow.Justify.START, widths);
             for (int i = 0; i < CAT_KEYS.length; i++) {
                 final int cat = i;
                 UIButton b = new UIButton(catName(i), () -> sortBy(cat))
-                        .style(UIButton.Style.GHOST)
-                        .selected(i == sortCat);
+                        .style(i == sortCat ? UIButton.Style.ACCENT : UIButton.Style.DARK);
                 b.setBounds(cells[i]);
                 pills.add(layer.add(b));
             }
@@ -239,8 +268,7 @@ public class LeaderTabRenderer implements LobbyTabView {
             UIButton next = new UIButton(Component.literal("›"), () -> sortBy((sortCat + 1) % CAT_KEYS.length))
                     .style(UIButton.Style.DARK);
             catLabel = new UIButton(catName(sortCat), () -> sortBy((sortCat + 1) % CAT_KEYS.length))
-                    .style(UIButton.Style.GHOST)
-                    .selected(true);
+                    .style(UIButton.Style.ACCENT);
             prev.setBounds(cells[0]);
             catLabel.setBounds(cells[1]);
             next.setBounds(cells[2]);
@@ -297,14 +325,17 @@ public class LeaderTabRenderer implements LobbyTabView {
                     fade);
             return;
         }
-        if (topR.h() > 0) renderTop(g, font, entries.get(0), fade);
+        int mine = myIndex();
+        if (topR.h() > 0 && mine >= 0) renderMe(g, font, mine, entries.get(mine), fade);
         renderHeader(g, font, fade);
         var win = Minecraft.getInstance().getWindow();
         layer.render(g, mx, my, pt, win.getGuiScaledWidth(), win.getGuiScaledHeight());
     }
 
-    private void renderTop(GuiGraphics g, Font font, Entry top, float fade) {
-        UIDraw.glass(g, topR, fade, false);
+    /** Полоса «Вы: №N · метрика: значение» — где я в таблице по выбранной метрике (строка в таблице — подсвечена). */
+    private void renderMe(GuiGraphics g, Font font, int index, Entry me, float fade) {
+        UIDraw.rect(g, topR, UIDraw.fade(Styles.Control.BG_SELECTED, fade));
+        UIDraw.outline(g, topR, UIDraw.fade(Colors.ACCENT_DIM, fade));
         UIDraw.accentBar(
                 g,
                 topR.x(),
@@ -312,49 +343,40 @@ public class LeaderTabRenderer implements LobbyTabView {
                 topR.h(),
                 Spacing.ACCENT_BAR_SELECTED,
                 UIDraw.fade(Styles.Control.ACCENT_BAR, fade));
-        Rect in = topR.inset(Spacing.SM + Spacing.ACCENT_BAR_SELECTED, Spacing.XS, Spacing.SM, Spacing.XS);
-        int lh = font.lineHeight;
-        Rect[] rows = Flow.column(in, Spacing.XXS, Flow.Justify.CENTER, lh, lh, lh);
-        Component caption = Component.translatable("pwp_core.lobby.leaders.top", catName(sortCat));
+        Rect in = topR.inset(Spacing.SM + Spacing.ACCENT_BAR_SELECTED, 0, Spacing.SM, 0);
+        int ty = in.y() + (in.h() - font.lineHeight) / 2 + 1;
+        Component value = Component.translatable(
+                "pwp_core.lobby.leaders.you_value", catName(sortCat), formatCatValue(sortCat, me));
+        int vw = Math.min(font.width(value), in.w() / 2);
         UIDraw.text(
                 g,
                 font,
-                UIDraw.ellipsize(font, caption, in.w()),
-                in.x(),
-                rows[0].y(),
+                UIDraw.ellipsize(font, value, vw),
+                in.right() - vw,
+                ty,
                 UIDraw.fade(PWPTheme.Text.ACCENT, fade),
-                false);
-        Component value = Component.literal(formatCatValue(sortCat, top));
-        int vw = font.width(value);
-        UIDraw.text(g, font, value, in.right() - vw, rows[1].y(), UIDraw.fade(PWPTheme.Text.ACCENT, fade), true);
-        int nameRoom = in.w() - vw - Spacing.SM;
-        int patchW = top.patch.isEmpty() ? 0 : lh + Spacing.XS;
-        Component topName = UIDraw.ellipsize(font, Component.literal(top.name), nameRoom - patchW);
-        UIDraw.text(g, font, topName, in.x(), rows[1].y(), UIDraw.fade(PWPTheme.Text.HEADING, fade), true);
-        int tbx = in.x() + font.width(topName) + Spacing.XS;
-        com.pwp.cosmetics.client.CosmeticBadges.draw(
-                g,
-                font,
-                tbx,
-                rows[1].y(),
-                top.title,
-                top.titleName,
-                top.patch,
-                in.x() + nameRoom - tbx,
-                UIDraw.fade(PWPTheme.Text.MUTED, fade));
-        Component detail = Component.translatable("pwp_core.lobby.leaders.detail", top.kills, top.wins, top.winrate());
-        UIDraw.text(
-                g,
-                font,
-                UIDraw.ellipsize(font, detail, in.w()),
-                in.x(),
-                rows[2].y(),
-                UIDraw.fade(PWPTheme.Text.MUTED, fade),
-                false);
+                true);
+        Component rank = Component.translatable("pwp_core.lobby.leaders.you", index + 1);
+        int room = in.w() - vw - Spacing.SM;
+        Component shownRank = UIDraw.ellipsize(font, rank, room);
+        UIDraw.text(g, font, shownRank, in.x(), ty, UIDraw.fade(PWPTheme.Text.ACCENT, fade), true);
+        int nx = in.x() + font.width(shownRank) + Spacing.SM;
+        if (in.x() + room - nx > font.width("…") * 3) {
+            UIDraw.text(
+                    g,
+                    font,
+                    UIDraw.ellipsize(font, Component.literal(me.name), in.x() + room - nx),
+                    nx,
+                    ty,
+                    UIDraw.fade(PWPTheme.Text.HEADING, fade),
+                    false);
+        }
     }
 
     private void renderHeader(GuiGraphics g, Font font, float fade) {
-        Rect[] c = columns(headerR.withWidth(bodyR.w() - Spacing.SCROLLBAR_WIDTH - Spacing.XXS));
+        // ширина — как у строк таблицы (полоса прокрутки — только когда строки не влезают), иначе K/D и Win% «гуляют»
+        boolean scrolls = entries.size() * Spacing.LEADER_ROW_H > bodyR.h();
+        Rect[] c = columns(headerR.withWidth(bodyR.w() - (scrolls ? Spacing.SCROLLBAR_WIDTH + Spacing.XXS : 0)));
         int color = UIDraw.fade(PWPTheme.Text.CAPTION, fade);
         UIDraw.text(g, font, Component.literal("#"), c[0].x(), headerR.y(), color, false);
         UIDraw.text(
@@ -382,11 +404,11 @@ public class LeaderTabRenderer implements LobbyTabView {
         Font font = PWPTheme.Fonts.display();
         int index = entries.indexOf(e);
         Rect row = Rect.of(x, y, w, h);
-        var player = Minecraft.getInstance().player;
-        boolean me = player != null && !e.uuid.isEmpty() && e.uuid.equals(player.getStringUUID());
+        boolean me = isMe(e);
         if (me) {
             UIDraw.rect(g, row, Styles.Control.BG_SELECTED);
-            UIDraw.accentBar(g, x, y, h, Spacing.ACCENT_BAR, Styles.Control.ACCENT_BAR);
+            UIDraw.outline(g, row, Colors.ACCENT_DIM);
+            UIDraw.accentBar(g, x, y, h, Spacing.ACCENT_BAR_SELECTED, Styles.Control.ACCENT_BAR);
         } else if (hovered) {
             UIDraw.rect(g, row, Styles.Control.BG_HOVER);
         } else if (index % 2 == 0) {

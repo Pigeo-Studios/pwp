@@ -109,7 +109,13 @@ public class UITextField extends UIWidget {
         int ty = y + (height - font.lineHeight) / 2 + 1;
         box.setX(tx);
         box.setY(ty);
-        box.setWidth(Math.max(1, width - 2 * Spacing.XS));
+        int inner = Math.max(1, width - 2 * Spacing.XS);
+        if (box.getWidth() != inner) {
+            box.setWidth(inner);
+            // значение задано до раскладки (ширина 0) — ванильное поле прокручено за свой конец и выглядит пустым
+            box.moveCursorToStart();
+            box.moveCursorToEnd();
+        }
         box.setEditable(enabled);
         if (box.getValue().isEmpty() && !on) {
             UIDraw.text(

@@ -5,6 +5,7 @@ import com.pwp.api.feedback.FeedbackContact;
 import com.pwp.api.feedback.FeedbackRules;
 import com.pwp.coreclient.gui.theme.PWPTheme;
 import com.pwp.coreclient.gui.theme.PWPTheme.Spacing;
+import com.pwp.coreclient.gui.theme.PWPTheme.Styles;
 import com.pwp.coreclient.network.PacketHandler;
 import com.pwp.coreclient.network.data.ProgressData;
 import com.pwp.coreclient.progress.ProgressClient;
@@ -341,6 +342,13 @@ public class PWPFeedbackScreen extends Screen {
             UIDraw.lines(g, font, UIDraw.wrap(font, infoText(), info.w(), 0), info, false, PWPTheme.Text.MUTED, false);
         }
         super.render(g, mouseX, mouseY, partialTick);
+        // белую рамку ванильного поля перекрываем рамкой UI-кита — как у остальных полей ввода
+        if (box != null) {
+            UIDraw.outline(
+                    g,
+                    Rect.of(box.getX(), box.getY(), box.getWidth(), box.getHeight()),
+                    box.isFocused() ? Styles.Input.BORDER_FOCUS : Styles.Input.BORDER);
+        }
         layer.render(g, mouseX, mouseY, partialTick, width, height);
         // ответ сервера — строкой под панелью, как у «Сообщества»
         if (tab == TAB_WRITE && !statusText.getString().isEmpty()) {

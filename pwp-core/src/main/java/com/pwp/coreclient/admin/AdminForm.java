@@ -88,6 +88,18 @@ public final class AdminForm {
         return this;
     }
 
+    /** Свой рисунок на всю ширину ряда высотой {@code height} (сводка состояния, плитки). */
+    public AdminForm draw(int height, BiConsumer<GuiGraphics, Rect> draw) {
+        rows.add(new Row(height, (area, r) -> area.place(new Line(draw), r)));
+        return this;
+    }
+
+    /** Виджет на всю ширину ряда высотой {@code height} (главная кнопка вкладки). */
+    public AdminForm widget(int height, UIWidget widget) {
+        rows.add(new Row(height, (area, r) -> area.place(widget, r)));
+        return this;
+    }
+
     /** Узкий разделитель. */
     public AdminForm gap() {
         rows.add(new Row(Spacing.SM, (area, r) -> {}));

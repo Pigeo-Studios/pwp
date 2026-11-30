@@ -116,6 +116,7 @@ public class PWPLobbyScreen extends Screen {
         s.leaderTab.setBackend(LobbyBackend.PREVIEW);
         s.profileTab.setBackend(LobbyBackend.PREVIEW);
         s.leaderTab.setPreviewSource(leaderboard != null ? leaderboard : () -> null);
+        s.leaderTab.setMyUuid(() -> s.previewUuid);
         s.profileTab.setPreviewSource(profile != null ? profile : uuid -> null);
         s.applyState(state, false);
         if (tab != null) {

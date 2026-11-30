@@ -64,6 +64,11 @@ public final class ScoreboardOverlay {
         });
     }
 
+    /** Табло матча сейчас на экране (Tab в матче): HUD верха и боков под ним не рисуется. */
+    public static boolean isOpen() {
+        return active();
+    }
+
     private static boolean active() {
         Minecraft mc = Minecraft.getInstance();
         return mc.player != null

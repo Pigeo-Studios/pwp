@@ -161,6 +161,7 @@ public final class UiGallery {
     public static void autoOpenOnce() {
         if (autoOpened || !enabled()) return;
         autoOpened = true;
+        UiGalleryShooter.startIfRequested();
         String id = System.getProperty("pwp.uitest.open");
         if (id == null || id.isBlank()) return;
         Minecraft.getInstance().tell(() -> {

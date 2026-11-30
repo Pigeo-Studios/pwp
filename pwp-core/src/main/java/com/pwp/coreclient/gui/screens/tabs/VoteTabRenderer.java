@@ -36,6 +36,10 @@ import net.minecraft.resources.ResourceLocation;
  * ожидание, итоги (поля result* пакета), идёт матч. Сверху — заголовок, таймер в колонке
  * фиксированной ширины, «проголосовало X из Y» с полосой {@link UIProgressBar}, лидер.
  *
+ * <p>Карточки карт и режимов крупные (превью/значок на всю высоту, высота — сколько даёт область), счётчик голосов
+ * крупно в своей колонке ({@link VoteCard}), мой голос — галочка, рамка акцента и «Ваш голос: …» рядом с явкой. Идёт
+ * матч — панель с картой и кнопка «ПОДКЛЮЧИТЬСЯ» (тот же {@link LobbyBackend#joinMatch}, что на «Главной»).
+ *
  * <p>Клик по карточке — выбор (selected + акцентная полоса), кнопка «Голосовать» отправляет
  * прежние команды ({@code votemap / votemode / votefaction / pwp}) через {@link LobbyBackend}.
  * Голос игрока (галочка у счётчика) — из пакета (myMapVote...), после клика — сразу локально,
@@ -70,6 +74,19 @@ public class VoteTabRenderer implements LobbyTabView {
     private final UIProgressBar turnout = new UIProgressBar(0, 0, 0, 0);
     private UIButton voteButton;
     private UIButton newVoteButton;
+    /** Идёт матч: «ПОДКЛЮЧИТЬСЯ» прямо здесь (раньше — «откройте вкладку ГЛАВНАЯ»); тот же вызов, что на «Главной». */
+    private UIButton joinButton;
+
+    /** Крупная карточка карты/режима: превью + название + описание + счётчик — не уже этого. */
+    private static final int BIG_CARD_MIN_W = 200;
+
+    private static final int BIG_CARD_MAX_W = 360;
+    /** Карточки растут до этой высоты, пока хватает места (раньше — плашки 40 px в верхней пятой экрана). */
+    private static final int BIG_CARD_MAX_H = 112;
+
+    private static final int FACTION_CARD_MAX_H = 44;
+    private static final int FACTION_COL_W = 300;
+    private static final int MATCH_PANEL_MAX_W = 420;
 
     private Rect area = Rect.of(0, 0, 0, 0);
     private Rect titleR = area, infoR = area, bodyR = area;
@@ -161,6 +178,7 @@ public class VoteTabRenderer implements LobbyTabView {
         layer.clear();
         grid.clear();
         cards.clear();
+        joinButton = null;
         Font font = font();
         int lh = font.lineHeight;
         int btnH = buttonHeight();
@@ -223,25 +241,52 @@ public class VoteTabRenderer implements LobbyTabView {
                 newVoteButton.setBounds(col[4].align(bw, btnH, Align.CENTER, Align.STRETCH));
                 layer.add(newVoteButton);
             }
+            if (phase == Phase.MATCH) {
+                // место — под панелью матча (ставит renderMatch каждый кадр: высота панели зависит от строк)
+                joinButton = new UIButton(Component.translatable("pwp_core.lobby.match.join"), this::joinMatch)
+                        .style(UIButton.Style.ACCENT)
+                        .icon(UIIcon.PLAY);
+                joinButton.setBounds(Rect.of(bodyR.x(), bodyR.y(), 0, 0));
+                layer.add(joinButton);
+            }
         }
         update();
     }
 
-    /** Карточки карт/режимов: сетка по ширине, карточки не шире VOTE_CARD_MAX_W, по центру. */
+    private boolean canJoin() {
+        return st != null && st.matchCanJoin && st.matchServerId >= 0;
+    }
+
+    private void joinMatch() {
+        if (canJoin()) backend.joinMatch(st.matchServerId);
+    }
+
+    /**
+     * Карточки карт/режимов: крупные (превью карты / значок режима на всю высоту карточки), сетка по ширине — карточка
+     * не уже {@link #BIG_CARD_MIN_W}; высота — сколько даёт область (до {@link #BIG_CARD_MAX_H}), не меньше нужного под
+     * описание целиком; по центру.
+     */
     private void buildOptions() {
         int n = optionCount();
         if (n == 0) return;
         int gap = Spacing.GRID_GAP;
-        int cardH = compact() ? Spacing.VOTE_CARD_H : Spacing.VOTE_CARD_H_LARGE;
-        int cols = Math.min(n, Grid.columnsFor(bodyR.w(), Spacing.VOTE_CARD_MIN_W, gap, Spacing.VOTE_CARD_MAX_COLS));
+        int minH = compact() ? Spacing.VOTE_CARD_H : Spacing.VOTE_CARD_H_LARGE;
+        // описание режима — правило, по которому голосуют: целиком (до 4 строк), а не «…теряет тике…» (UX-аудит 30.11);
+        // у карты — «Украина против Россия» в 2 строки; места под карточками хватает
+        minH = Math.max(minH, com.pwp.coreclient.ui.UICard.preferredHeight(phase == Phase.MODE ? 4 : 2));
+        int cols = Math.min(n, Grid.columnsFor(bodyR.w(), BIG_CARD_MIN_W, gap, Spacing.VOTE_CARD_MAX_COLS));
+        if (n == 4 && cols == 3) cols = 2; // 2×2 ровнее, чем «три и одна»
+        int rows = (n + cols - 1) / cols;
+        int fitH = (bodyR.h() - (rows - 1) * gap) / Math.max(1, rows);
+        int cardH = Math.max(minH, Math.min(BIG_CARD_MAX_H, fitH));
         int contentW = grid.contentWidth(Grid.height(n, cols, cardH, gap));
-        int gridW = Math.min(contentW, cols * Spacing.VOTE_CARD_MAX_W + (cols - 1) * gap);
+        int gridW = Math.min(contentW, cols * BIG_CARD_MAX_W + (cols - 1) * gap);
         Rect inner = Rect.of((contentW - gridW) / 2, 0, gridW, Grid.height(n, cols, cardH, gap));
         Rect[] cells = Grid.cells(inner, n, cols, cardH, gap);
-        int badgeW = font().width("999");
         for (int i = 0; i < n; i++) {
             final int idx = i;
-            UICard c = new UICard(Component.empty(), () -> select(idx)).badgeWidth(badgeW);
+            VoteCard c = new VoteCard(() -> select(idx));
+            if (phase == Phase.MAP) c.icon(UIIcon.MAP); // нет превью карты — значок, а не пустое место
             cards.add(grid.place(c, cells[i]));
         }
     }
@@ -249,18 +294,18 @@ public class VoteTabRenderer implements LobbyTabView {
     /** Две колонки команд по 3 карточки фракций. */
     private void buildFactions(Rect labelsR) {
         int gap = Spacing.MD;
-        int cardH = Spacing.FACTION_CARD_H;
+        // карточки фракций — тоже крупнее, сколько даёт высота (флаг больше, счётчик заметнее)
+        int cardH = Math.max(Spacing.FACTION_CARD_H, Math.min(FACTION_CARD_MAX_H, (bodyR.h() - 2 * Spacing.XS) / 3));
         int colH = 3 * cardH + 2 * Spacing.XS;
         int contentW = grid.contentWidth(colH);
-        int colW = Math.min((contentW - gap) / 2, Spacing.FACTION_COL_MAX_W);
+        int colW = Math.min((contentW - gap) / 2, FACTION_COL_W);
         Rect[] cols = Flow.row(Rect.of(0, 0, contentW, colH), gap, Flow.Justify.CENTER, colW, colW);
-        int badgeW = font().width("999");
         for (int team = 0; team < 2; team++) {
             teamLabelR[team] = Rect.of(bodyR.x() + cols[team].x(), labelsR.y(), cols[team].w(), font().lineHeight);
             Rect[] rows = Flow.column(cols[team], Spacing.XS, Flow.Justify.START, cardH, cardH, cardH);
             for (int r = 0; r < 3; r++) {
                 final int t = team, row = r;
-                UICard c = new UICard(Component.empty(), () -> selectFaction(t, row)).badgeWidth(badgeW);
+                VoteCard c = new VoteCard(() -> selectFaction(t, row));
                 cards.add(grid.place(c, rows[r]));
             }
         }
@@ -288,7 +333,10 @@ public class VoteTabRenderer implements LobbyTabView {
                     };
             // подсказка прямо на кнопке: что сделать, чтобы голос ушёл (раньше неактивная «ГОЛОСОВАТЬ» без пояснений)
             String key;
+            // уже проголосовал в обеих колонках — «голос принят», а не «выберите сторону» при стоящих галочках
+            boolean votedAll = phase != Phase.FACTION || (votF1 >= 0 && votF2 >= 0);
             if (canVote) key = voted ? "pwp_core.lobby.vote.change" : "pwp_core.lobby.vote.submit";
+            else if (voted && votedAll) key = "pwp_core.lobby.vote.accepted";
             else if (phase == Phase.FACTION && (selF1 < 0 || selF2 < 0)) key = "pwp_core.lobby.vote.pick_both";
             else if (voted) key = "pwp_core.lobby.vote.accepted";
             else key = "pwp_core.lobby.vote.click_card";
@@ -311,10 +359,8 @@ public class VoteTabRenderer implements LobbyTabView {
                     ? Component.translatable("pwp_core.lobby.versus", LobbyText.faction(blue), LobbyText.faction(red))
                     : Component.literal(desc != null ? desc : "");
             c.label(Component.literal(name != null ? name : "—"));
-            c.subtitle(sub)
-                    .badge(Component.literal(String.valueOf(votes)))
-                    .marked(i == votMap)
-                    .share(total > 0 ? votes / (float) total : 0F, Styles.Loader.FILL);
+            ((VoteCard) c).votes(votes, i == votMap);
+            c.subtitle(sub).share(total > 0 ? votes / (float) total : 0F, Styles.Loader.FILL);
             c.selected(i == selMap);
             ResourceLocation preview = PWPLobbyScreen.getTexture("preview", at(st.worldPaths, i), "vote_");
             c.image(preview, 1, 1);
@@ -354,9 +400,8 @@ public class VoteTabRenderer implements LobbyTabView {
             }
             int votes = at(st.modeVoteCounts, i);
             c.label(Component.literal(name != null ? name : "—"));
+            ((VoteCard) c).votes(votes, i == votMode);
             c.subtitle(Component.literal(desc != null ? desc : ""))
-                    .badge(Component.literal(String.valueOf(votes)))
-                    .marked(i == votMode)
                     .share(total > 0 ? votes / (float) total : 0F, Styles.Loader.FILL);
             c.selected(i == selMode);
             // свой значок у каждого режима (ModeIcons); размер файла — по высоте карточки
@@ -380,9 +425,8 @@ public class VoteTabRenderer implements LobbyTabView {
                 boolean present = id != null && !id.isBlank();
                 int v = at(votes, r);
                 c.label(LobbyText.faction(id));
-                c.badge(Component.literal(String.valueOf(v)))
-                        .marked(r == vot)
-                        .share(total > 0 ? v / (float) total : 0F, color)
+                ((VoteCard) c).votes(v, r == vot);
+                c.share(total > 0 ? v / (float) total : 0F, color)
                         .image(present ? LobbyText.flag(id) : null, LobbyText.FLAG_W, LobbyText.FLAG_H);
                 c.selected(r == sel);
                 c.setEnabled(present);
@@ -543,7 +587,15 @@ public class VoteTabRenderer implements LobbyTabView {
 
         if (st == null) return;
         Component votes = Component.translatable("pwp_core.lobby.vote.turnout", st.totalVotes, st.onlinePlayers);
-        int vw = Math.min(font.width(votes), infoR.w() / 2);
+        Component mine = myChoice();
+        if (mine != null) {
+            // свой голос — словами рядом с явкой (на карточке — галочка, рамка и счётчик акцентом)
+            votes = votes.copy()
+                    .append("  ·  ")
+                    .append(Component.translatable("pwp_core.lobby.vote.your_choice", mine)
+                            .withStyle(s -> s.withColor(Colors.TEXT_ACCENT)));
+        }
+        int vw = Math.min(font.width(votes), notBlank(st.leadingName) ? infoR.w() * 2 / 3 : infoR.w());
         UIDraw.text(
                 g,
                 font,
@@ -564,6 +616,27 @@ public class VoteTabRenderer implements LobbyTabView {
                     UIDraw.fade(PWPTheme.Text.MUTED, fade),
                     false);
         }
+    }
+
+    /** Мой голос в текущей фазе словами (карта / режим / «сторона против стороны»); не голосовал — null. */
+    private Component myChoice() {
+        return switch (phase) {
+            case MAP -> {
+                String n = at(st.mapDisplayNames, votMap);
+                if (n == null) n = at(st.mapNames, votMap);
+                yield n != null ? Component.literal(n) : null;
+            }
+            case MODE -> votMode >= 0 && at(st.modeNames, votMode) != null
+                    ? Component.literal(modeLabel(at(st.modeNames, votMode)))
+                    : null;
+            case FACTION -> votF1 >= 0 && votF2 >= 0
+                    ? Component.translatable(
+                            "pwp_core.lobby.versus",
+                            LobbyText.faction(at(st.team1Factions, votF1)),
+                            LobbyText.faction(at(st.team2Factions, votF2)))
+                    : null;
+            default -> null;
+        };
     }
 
     private void renderTeamLabels(GuiGraphics g, Font font, float fade) {
@@ -731,29 +804,55 @@ public class VoteTabRenderer implements LobbyTabView {
                 });
             }
         }
-        Component hint = Component.translatable(
-                starting ? "pwp_core.lobby.match.hint_starting" : "pwp_core.lobby.match.hint_playing");
+        boolean join = canJoin();
+        // подсказка — только когда кнопки нет: готовится сервер или вход закрыт
+        Component hint = join
+                ? null
+                : Component.translatable(
+                        starting ? "pwp_core.lobby.match.hint_starting" : "pwp_core.lobby.home.closed_hint");
         int pad = Spacing.SM;
-        int pw = Math.min(bodyR.w(), Spacing.INFO_PANEL_MAX_W);
-        var hintLines = UIDraw.wrap(font, hint, pw - 2 * pad, 2);
-        int ph = 2 * pad + rows.size() * lh + Spacing.XS + UIDraw.linesHeight(font, hintLines.size());
-        Rect panel = bodyR.align(pw, Math.min(ph, bodyR.h()), Align.CENTER, Align.START);
+        int pw = Math.min(bodyR.w(), MATCH_PANEL_MAX_W);
+        int rowsH = rows.size() * lh - Spacing.XS;
+        ResourceLocation img = PWPLobbyScreen.getTexture("preview", st.matchWorldPath, "match_");
+        int side = img != null ? Math.min(rowsH, (pw - 2 * pad) / 3) : 0;
+        int textX = side >= 24 ? side + Spacing.SM : 0;
+        var hintLines = hint != null
+                ? UIDraw.wrap(font, hint, pw - 2 * pad, 2)
+                : List.<net.minecraft.util.FormattedCharSequence>of();
+        int ph = 2 * pad + rowsH + (hintLines.isEmpty() ? 0 : Spacing.SM + UIDraw.linesHeight(font, hintLines.size()));
+        int btnH = buttonHeight();
+        int btnRoom = joinButton != null && join ? Spacing.SM + btnH : 0;
+        Rect panel = bodyR.align(pw, Math.min(ph, Math.max(0, bodyR.h() - btnRoom)), Align.CENTER, Align.START);
         UIDraw.glass(g, panel, fade, false);
         Rect in = panel.inset(pad);
+        if (side >= 24) {
+            Rect ir = Rect.of(in.x(), in.y(), side, side);
+            UIDraw.image(g, img, ir, UIDraw.fade(0xFFFFFFFF, fade));
+            UIDraw.outline(g, ir, UIDraw.fade(Colors.ACCENT_DIM, fade));
+        }
         int y = in.y();
         for (Component[] row : rows) {
             if (y + font.lineHeight > in.bottom()) break;
-            UIDraw.keyValue(g, font, Rect.of(in.x(), y, in.w(), font.lineHeight), row[0], row[1], fade);
+            UIDraw.keyValue(g, font, Rect.of(in.x() + textX, y, in.w() - textX, font.lineHeight), row[0], row[1], fade);
             y += lh;
         }
         UIDraw.lines(
                 g,
                 font,
                 hintLines,
-                Rect.of(in.x(), y + Spacing.XS, in.w(), in.bottom() - y),
+                Rect.of(
+                        in.x(),
+                        in.y() + rowsH + Spacing.SM,
+                        in.w(),
+                        Math.max(0, in.bottom() - in.y() - rowsH - Spacing.SM)),
                 false,
-                UIDraw.fade(PWPTheme.Text.CAPTION, fade),
+                UIDraw.fade(PWPTheme.Text.BODY, fade),
                 false);
+        if (joinButton != null) {
+            joinButton.setVisible(join);
+            joinButton.setEnabled(join);
+            joinButton.setBounds(Rect.of(panel.x(), panel.bottom() + Spacing.SM, panel.w(), btnH));
+        }
     }
 
     // ================================================================ ввод
@@ -775,5 +874,73 @@ public class VoteTabRenderer implements LobbyTabView {
 
     private static Font font() {
         return PWPTheme.Fonts.display();
+    }
+
+    /**
+     * Карточка голосования: счётчик голосов крупно (x2, если хватает высоты) в своей колонке справа, акцентом — у
+     * «моего» варианта; мой голос — ещё и галочка с рамкой акцента. Раньше счётчик был мелкой серой цифрой.
+     */
+    private static final class VoteCard extends UICard {
+        private int votes;
+        private boolean mine;
+        private boolean hasImage;
+        private int imageW = 1, imageH = 1;
+        private final int countW;
+
+        VoteCard(Runnable onPress) {
+            super(Component.empty(), onPress);
+            countW = 2 * font().width("999");
+            badgeWidth(countW); // колонка под счётчик — его рисует renderContent, бейдж UICard пуст
+        }
+
+        void votes(int votes, boolean mine) {
+            this.votes = votes;
+            this.mine = mine;
+            marked(mine);
+        }
+
+        @Override
+        public UICard image(ResourceLocation image, int w, int h) {
+            hasImage = image != null;
+            imageW = Math.max(1, w);
+            imageH = Math.max(1, h);
+            return super.image(image, w, h);
+        }
+
+        @Override
+        protected void renderContent(GuiGraphics g, int textColor) {
+            super.renderContent(g, textColor);
+            Font font = font();
+            int lh = font.lineHeight;
+            Rect b = bounds();
+            Rect inner = b.inset(Spacing.SM + Spacing.ACCENT_BAR_SELECTED, Spacing.XS, Spacing.SM, Spacing.XS)
+                    .translate(0, contentShift);
+            // та же проверка, что у UICard: колонка счётчика есть, только если остаётся место тексту
+            int x = inner.x();
+            if (hasImage && inner.h() >= Spacing.ICON_SIZE) {
+                int iw = Math.max(1, inner.h() * imageW / imageH);
+                if (iw < inner.w() / 3) x += iw + Spacing.SM;
+            } else if (icon != null && inner.h() >= Spacing.ICON_SIZE && inner.w() > 3 * Spacing.ICON_SIZE) {
+                x += Spacing.ICON_SIZE + Spacing.SM;
+            }
+            int markW = mine ? Spacing.ICON_SIZE + Spacing.XXS : 0;
+            if (countW + markW >= (inner.right() - x) / 2) return;
+            Component count = Component.literal(String.valueOf(votes));
+            int scale = inner.h() >= 2 * lh + Spacing.XS && font.width(count) * 2 <= countW ? 2 : 1;
+            int color = !enabled
+                    ? Styles.Control.TEXT_DISABLED
+                    : mine || selected ? Colors.TEXT_ACCENT : PWPTheme.Text.BODY;
+            int cw = font.width(count) * scale;
+            UIDraw.textScaled(
+                    g,
+                    font,
+                    count,
+                    inner.right() - cw,
+                    inner.y() + (inner.h() - lh * scale) / 2 + 1,
+                    scale,
+                    UIDraw.fade(color, opacity),
+                    true);
+            if (mine) UIDraw.outline(g, b, UIDraw.fade(Colors.ACCENT, opacity));
+        }
     }
 }

@@ -55,6 +55,22 @@ public final class RadialLayout {
         return (int) Math.floor(Math.max(Math.min(MIN_LABEL_W, base), w));
     }
 
+    /**
+     * Наименьший внешний радиус, при котором {@link #labelWidthAt} сектора даёт подписи не меньше {@code need} — та же
+     * формула, что при рисовании, с высотой блока. Без неё {@link #outerForRing} не учитывал иконку и строки: у боковых
+     * секторов шести-семи пунктов («Логистика», «Оборона») слово рвалось по буквам при свободном месте на экране
+     * (UX-аудит 30.11). Результат — в [{@code min}, {@code max}].
+     */
+    public static float outerForLabel(
+            int need, double stepDeg, double angleDeg, double blockH, double innerRatio, float min, float max) {
+        for (float r = Math.max(1F, (float) Math.ceil(min)); r < max; r += 1F) {
+            double ring = r * (1 - innerRatio);
+            double mid = r * (1 + innerRatio) / 2;
+            if (labelWidthAt(mid, stepDeg, ring, angleDeg, blockH) >= need) return r;
+        }
+        return max;
+    }
+
     /** Внешний радиус, при котором подпись шириной {@code need} встаёт поперёк кольца бокового сектора. */
     public static float outerForRing(int need, double innerRatio, float min, float max) {
         double r = need / ((1 - innerRatio) * RING_USE);

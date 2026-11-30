@@ -852,6 +852,11 @@ public class DeployScreen extends Screen {
         com.pwp.coreclient.ui.UIToast.avoid(top);
         com.pwp.coreclient.ui.UIToast.avoid(close.outset(Spacing.XXS));
         com.pwp.coreclient.ui.UIToast.avoid(l.deployButton().outset(Spacing.XXS));
+        // и заголовок колонки «Роли» (бой на стенде 30.11: тост мейн-зоны закрыл его в момент выбора роли)
+        if (l.roles().h() > 0) {
+            com.pwp.coreclient.ui.UIToast.avoid(
+                    Rect.of(l.roles().x(), l.roles().y(), l.roles().w(), WDraw.headerHeight(height)));
+        }
         Rect right = Rect.of(rightStart, top.y(), Math.max(0, close.x() - Spacing.SM - rightStart), top.h());
         String team = getPlayerTeam().toUpperCase();
         boolean isBlue = team.contains("BLUE");
@@ -952,9 +957,19 @@ public class DeployScreen extends Screen {
             int bw = Math.min(createSquadBtn.preferredWidth(), row.w() / 3);
             int qw = Math.min(quickJoinBtn.preferredWidth(), row.w() / 3);
             Rect[] parts = Flow.row(row, Spacing.XS, Flow.Justify.START, Flow.flex(1), bw, qw);
-            WDraw.field(g, parts[0], squadInput.isFocused(), o);
-            placeField(squadInput, parts[0]);
-            squadInput.setVisible(true);
+            // колонка уже кнопок с полем — без поля (имя даст сервер), две кнопки пополам: раньше «Соз…» и «В О…»
+            // (UX-аудит 30.11)
+            boolean roomy =
+                    row.w() >= createSquadBtn.preferredWidth() + quickJoinBtn.preferredWidth() + 2 * Spacing.XS + 48;
+            if (!roomy) {
+                squadInput.setVisible(false);
+                Rect[] two = Flow.row(row, Spacing.XS, Flow.Justify.START, Flow.flex(1), Flow.flex(1));
+                parts = new Rect[] {Rect.of(row.x(), row.y(), 0, 0), two[0], two[1]};
+            } else {
+                WDraw.field(g, parts[0], squadInput.isFocused(), o);
+                placeField(squadInput, parts[0]);
+                squadInput.setVisible(true);
+            }
             createSquadBtn.setVisible(true);
             createSquadBtn.setBounds(parts[1]);
             createSquadBtn.render(g, mx, my, 0F);

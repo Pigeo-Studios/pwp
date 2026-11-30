@@ -255,7 +255,10 @@ public final class UIDraw {
                 tint);
     }
 
-    /** Иконка атласа, окрашенная в {@code color}. size 16 — 1:1, кратные — чётко. */
+    /**
+     * Иконка атласа, окрашенная в {@code color}. Ячейка 32 текселя рисуется в {@code size} GUI-пикселей:
+     * size 16 при GUI 2 — 1:1, крупнее — с запасом текселей.
+     */
     public static void icon(GuiGraphics g, UIIcon icon, int x, int y, int size, int color) {
         if (icon == null || size <= 0) return;
         int cell = Textures.ICON_CELL;

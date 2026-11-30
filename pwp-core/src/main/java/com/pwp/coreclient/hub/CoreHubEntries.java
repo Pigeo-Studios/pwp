@@ -45,23 +45,38 @@ public final class CoreHubEntries {
                 PwpHub.Section.COMMUNITY,
                 "news",
                 5,
-                UIIcon.INFO,
+                UIIcon.NEWS,
                 com.pwp.coreclient.gui.screens.PWPNewsScreen::new,
                 null,
                 null);
 
         // ПРОФИЛЬ
         PwpHub.register(PwpHub.Section.PROFILE, "stats", 10, UIIcon.PROFILE, p -> new StatsScreen(), null, null);
+        // Арсенал и Магазин — одна витрина: «Магазин» открывает её на вкладке «Купить»
+        PwpHub.register(PwpHub.Section.PROFILE, "arsenal", 20, UIIcon.SPECIALIST, SkinInventoryScreen::new, null, null);
         PwpHub.register(
-                PwpHub.Section.PROFILE, "arsenal", 20, UIIcon.SPECIALIST, p -> new SkinInventoryScreen(), null, null);
+                PwpHub.Section.PROFILE, "shop", 30, UIIcon.COIN, PWPShopScreen::open, CoreHubEntries::online, null);
+        // привязка Discord — действие: меню закрывается, чтобы код в чате было видно (раньше кнопка внизу «Сообщества»,
+        // где чат закрыт самим экраном)
         PwpHub.register(
-                PwpHub.Section.PROFILE, "shop", 30, UIIcon.CHECK, PWPShopScreen::new, CoreHubEntries::online, null);
+                PwpHub.Section.PROFILE,
+                "discord",
+                40,
+                UIIcon.CHAT,
+                p -> {
+                    Minecraft mc = Minecraft.getInstance();
+                    mc.setScreen(null);
+                    if (mc.getConnection() != null) mc.getConnection().sendCommand("link");
+                    return null;
+                },
+                CoreHubEntries::online,
+                null);
         // этап 6 беты: уровень и задания недели
         PwpHub.register(
                 PwpHub.Section.PROFILE,
                 "quests",
                 15,
-                UIIcon.CHECK,
+                UIIcon.STAR,
                 com.pwp.coreclient.gui.screens.PWPQuestsScreen::new,
                 CoreHubEntries::online,
                 null);
@@ -80,7 +95,7 @@ public final class CoreHubEntries {
                 PwpHub.Section.COMMUNITY,
                 "feedback",
                 20,
-                UIIcon.WARNING,
+                UIIcon.BUG,
                 com.pwp.coreclient.gui.screens.PWPFeedbackScreen::new,
                 CoreHubEntries::online,
                 null);

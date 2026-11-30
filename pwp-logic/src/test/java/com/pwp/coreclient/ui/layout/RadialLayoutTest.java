@@ -50,4 +50,17 @@ class RadialLayoutTest {
         // кольцо под подпись шириной 57 — растёт
         assertTrue(RadialLayout.outerForRing(57, 0.38, 64, 400) * (1 - 0.38) * RadialLayout.RING_USE >= 57);
     }
+
+    @Test
+    void outerForLabelCountsBlockHeight() {
+        // 6 пунктов, сектор на 60°, подпись «Логистика» ~54 px под иконкой и двумя строками (блок 48 px)
+        float ringOnly = RadialLayout.outerForRing(54, 0.38, 64, 400);
+        float withBlock = RadialLayout.outerForLabel(54, 60, 60, 48, 0.38, 64, 400);
+        assertTrue(withBlock > ringOnly, "высота блока требует кольца больше");
+        double mid = withBlock * (1 + 0.38) / 2;
+        assertTrue(RadialLayout.labelWidthAt(mid, 60, withBlock * (1 - 0.38), 60, 48) >= 54, "слово влезает целиком");
+        // предел соблюдается, короткое слово — минимум
+        assertEquals(120F, RadialLayout.outerForLabel(500, 60, 60, 48, 0.38, 64, 120));
+        assertEquals(64F, RadialLayout.outerForLabel(10, 60, 0, 20, 0.38, 64, 400));
+    }
 }

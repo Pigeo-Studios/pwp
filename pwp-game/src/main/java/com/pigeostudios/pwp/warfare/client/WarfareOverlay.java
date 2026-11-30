@@ -111,14 +111,17 @@ public class WarfareOverlay {
         // верх (этап 3): компас, тикеты + таймер, таймер Invasion, точка захвата, баннер захвата
         // в мире лобби верха матча нет: тикеты и таймер без данных показывали мусор («1111110272 | 00:00»), компас
         // уходил под плашку голосования (LobbyHud)
-        if (!com.pwp.coreclient.lobby.LobbyHud.isOnLobby()) {
+        // под табло (Tab) верх и бока не рисуются: плашки «РАНЕНЫЕ СОЮЗНИКИ» и «Централ… УДЕРЖАНА» ложились поверх его
+        // шапки (бой на стенде 30.11, GUI 4); тикеты и время табло показывает само
+        boolean scoreboard = com.pigeostudios.pwp.warfare.client.hud.ScoreboardOverlay.isOpen();
+        if (!com.pwp.coreclient.lobby.LobbyHud.isOnLobby() && !scoreboard) {
             TopHud.fromClient(TOP_MODEL, mc, partialTick);
             TOP.render(gui, PWPTheme.Fonts.display(), WHud.zones(), TOP_MODEL);
         }
         // боковые стеки (этап 4): голосования, арта, раненые у медика, голос; кровотечение
         // (pwp-medicine) заняло верх левого стека ещё в RenderGuiEvent.Pre. Под экраном выбора команды не рисуются:
         // плашка «СТАРТ МАТЧА» просвечивала из-под карточек команд (стенд 30.11, GUI 4) — у экрана свой таймер
-        if (!(mc.screen instanceof com.pigeostudios.pwp.warfare.client.gui.TeamSelectionScreen)) {
+        if (!scoreboard && !(mc.screen instanceof com.pigeostudios.pwp.warfare.client.gui.TeamSelectionScreen)) {
             SideHud.fromClient(SIDE_MODEL, mc);
             SIDE.render(gui, PWPTheme.Fonts.display(), WHud.zones(), SIDE_MODEL);
         }

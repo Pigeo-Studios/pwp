@@ -42,11 +42,20 @@ public class BuildRadialScreen extends WarfareRadialScreen {
     }
 
     private static WarfareIcon icon(Structure s) {
+        // у каждой постройки свой силуэт: в колесе выбирают за долю секунды
         return switch (s) {
-            case BUNKER, EMBRASURE -> WarfareIcon.SHIELD;
-            case MORTAR, TOW -> WarfareIcon.TARGET;
-            case REB, REB_MINI -> WarfareIcon.RADIO;
-            default -> icon(s.category);
+            case WALL_1X1 -> WarfareIcon.WALL_1X1;
+            case WALL_2X2 -> WarfareIcon.WALL_2X2;
+            case WALL_3X3 -> WarfareIcon.WALL_3X3;
+            case EMBRASURE -> WarfareIcon.EMBRASURE;
+            case BUNKER -> WarfareIcon.BUNKER;
+            case WIRE -> WarfareIcon.WIRE;
+            case WALL_WIRE -> WarfareIcon.WALL_WIRE;
+            case MORTAR -> WarfareIcon.MORTAR;
+            case TOW -> WarfareIcon.ATGM;
+            case REB -> WarfareIcon.REB;
+            case REB_MINI -> WarfareIcon.REB_MINI;
+            case VEHICLE_STATION -> WarfareIcon.VEHICLE_STATION;
         };
     }
 

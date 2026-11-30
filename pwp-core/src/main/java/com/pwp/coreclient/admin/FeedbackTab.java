@@ -188,7 +188,8 @@ public class FeedbackTab implements AdminTab {
     public void init(Host host, Rect area) {
         this.host = host;
         backend = host.backend();
-        int leftW = Math.max(110, Math.min(220, area.w() * 34 / 100));
+        // не уже 136: иначе «Открытые» и «Закрытые» обрезаются в маленьком окне
+        int leftW = Math.max(136, Math.min(220, area.w() * 34 / 100));
         Rect[] cols = Flow.row(area, Spacing.SM, Flow.Justify.START, leftW, Flow.flex(1));
         initList(cols[0]);
         initDetails(cols[1]);
@@ -255,8 +256,25 @@ public class FeedbackTab implements AdminTab {
             host.add(none);
             return;
         }
+        UIButton copy = button(
+                "copy", () -> Minecraft.getInstance().keyboardHandler.setClipboard(FeedbackContact.nick(e.contact())));
+        copy.setEnabled(!FeedbackContact.type(e.contact()).isEmpty());
+        // залит только текущий статус: постоянная заливка «Сделано» читалась как «уже выбрано»
+        List<UIButton> end = new ArrayList<>();
+        end.add(new UIButton(Component.translatable("pwp_core.admin.reports.send"), () -> answer(e, ""))
+                .style(UIButton.Style.DARK));
+        for (FeedbackStatus s : FeedbackStatus.values()) {
+            if (!s.settable()) continue;
+            boolean now = s.code().equals(e.status());
+            end.add(button("set." + s.code(), () -> answer(e, s.code()))
+                    .style(now ? UIButton.Style.ACCENT : UIButton.Style.DARK)
+                    .selected(now));
+        }
+        // крупный интерфейс: пять кнопок в ряд превращаются в «В р…» — тогда по две в ряду
+        boolean wide = fits(end, r.w());
         int bh = Spacing.BUTTON_SMALL_HEIGHT;
-        int actionsH = 3 * bh + 2 * Spacing.XXS;
+        int rows = wide ? 3 : 4;
+        int actionsH = rows * bh + (rows - 1) * Spacing.XXS;
         Rect[] v = Flow.column(r, Spacing.XS, Flow.Justify.START, Flow.flex(1), actionsH);
 
         // сверху сведения (не больше двух пятых), под ними переписка
@@ -274,12 +292,10 @@ public class FeedbackTab implements AdminTab {
 
         // тот же порядок, что у жалоб: действия с человеком, поле ответа с шаблонами, «Ответить» и решения
         int y = v[1].y();
-        UIButton copy = button(
-                "copy", () -> Minecraft.getInstance().keyboardHandler.setClipboard(FeedbackContact.nick(e.contact())));
-        copy.setEnabled(!FeedbackContact.type(e.contact()).isEmpty());
-        row(Rect.of(r.x(), y, r.w(), bh), copy);
-        y += bh + Spacing.XXS;
-
+        if (wide) {
+            row(Rect.of(r.x(), y, r.w(), bh), copy);
+            y += bh + Spacing.XXS;
+        }
         Rect[] input = Flow.row(
                 Rect.of(r.x(), y, r.w(), bh), Spacing.XS, Flow.Justify.START, Flow.flex(1), Math.max(60, r.w() / 4));
         place(reply, input[0]);
@@ -296,16 +312,24 @@ public class FeedbackTab implements AdminTab {
                 input[1]);
         y += bh + Spacing.XXS;
 
-        List<UIButton> end = new ArrayList<>();
-        end.add(new UIButton(Component.translatable("pwp_core.admin.reports.send"), () -> answer(e, ""))
-                .style(UIButton.Style.DARK));
-        for (FeedbackStatus s : FeedbackStatus.values()) {
-            if (!s.settable()) continue;
-            end.add(button("set." + s.code(), () -> answer(e, s.code()))
-                    .style(s == FeedbackStatus.DONE ? UIButton.Style.ACCENT : UIButton.Style.DARK)
-                    .selected(s.code().equals(e.status())));
+        if (wide) {
+            row(Rect.of(r.x(), y, r.w(), bh), end.toArray(UIButton[]::new));
+            return;
         }
-        row(Rect.of(r.x(), y, r.w(), bh), end.toArray(UIButton[]::new));
+        // «Ответить» и «Скопировать связь», ниже статусы парами
+        end.add(1, copy);
+        for (int i = 0; i + 1 < end.size(); i += 2) {
+            row(Rect.of(r.x(), y, r.w(), bh), end.get(i), end.get(i + 1));
+            y += bh + Spacing.XXS;
+        }
+    }
+
+    /** Влезают ли подписи, если кнопки поделят ширину поровну. */
+    private static boolean fits(List<UIButton> buttons, int width) {
+        Font font = Minecraft.getInstance().font;
+        int each = (width - (buttons.size() - 1) * Spacing.XS) / buttons.size();
+        for (UIButton b : buttons) if (font.width(b.label()) + 2 * Spacing.XS > each) return false;
+        return true;
     }
 
     /** Статус ({@code ""} — только ответ) вместе с тем, что набрано в поле ответа. */

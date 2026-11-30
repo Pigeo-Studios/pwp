@@ -55,6 +55,8 @@ public class UITabs extends UIWidget {
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        // тосты экрана обходят вкладки (раньше закрывали «ПРОФИЛЬ» лобби — UX-аудит 30.11)
+        UIToast.avoid(bounds());
         int tw = tabWidth();
         for (int i = 0; i < labels.size(); i++) {
             int tx = x + i * tw;

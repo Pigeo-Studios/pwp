@@ -33,6 +33,13 @@ public class ModSounds {
 
     public static final RegistryObject<SoundEvent> MATCH_VICTORY = registerSoundEvent("match_victory");
     public static final RegistryObject<SoundEvent> MATCH_DEFEAT = registerSoundEvent("match_defeat");
+    /** Сцена «Твой вклад» на итогах (ContributionReel): пролёт, посадка, главный вклад, счётчик, итог. */
+    public static final RegistryObject<SoundEvent> REEL_WHOOSH = registerSoundEvent("reel_whoosh");
+
+    public static final RegistryObject<SoundEvent> REEL_LAND = registerSoundEvent("reel_land");
+    public static final RegistryObject<SoundEvent> REEL_TOP = registerSoundEvent("reel_top");
+    public static final RegistryObject<SoundEvent> REEL_COUNT = registerSoundEvent("reel_count");
+    public static final RegistryObject<SoundEvent> REEL_TOTAL = registerSoundEvent("reel_total");
     public static final Map<String, List<RegistryObject<SoundEvent>>> FACTION_SCREAMS = new HashMap<>();
 
     private static RegistryObject<SoundEvent> registerSoundEvent(String name) {

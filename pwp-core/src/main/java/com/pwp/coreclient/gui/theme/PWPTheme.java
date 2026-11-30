@@ -465,12 +465,15 @@ public class PWPTheme {
         public static final net.minecraft.resources.ResourceLocation SHADOW = ui("shadow");
 
         public static final int SHADOW_SIZE = 32;
-        /** Атлас иконок 128x32 (ячейки 16x16), индексы — ui.UIIcon. */
+        /**
+         * Атлас иконок 256x128 (ячейки 32x32 текселя, 8x4), индексы — ui.UIIcon. Экранный размер иконки
+         * задаёт вызов (16/24 GUI-пикселя), ячейка — только плотность текселей.
+         */
         public static final net.minecraft.resources.ResourceLocation ICONS = ui("icons");
 
-        public static final int ICONS_W = 128;
-        public static final int ICONS_H = 48;
-        public static final int ICON_CELL = 16;
+        public static final int ICONS_W = 256;
+        public static final int ICONS_H = 128;
+        public static final int ICON_CELL = 32;
 
         private Textures() {}
     }

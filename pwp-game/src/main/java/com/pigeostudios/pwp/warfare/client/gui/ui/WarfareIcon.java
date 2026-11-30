@@ -4,7 +4,7 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 
 /**
- * Иконки атласа {@code assets/pwpwarfare/textures/gui/ui/icons.png} (128x80, ячейки 16x16, белые
+ * Иконки атласа {@code assets/pwpwarfare/textures/gui/ui/icons.png} (256x224, ячейки 32x32, белые
  * силуэты — цвет задаётся при рисовании, {@link WDraw#icon}). Порядок = индекс ячейки; ДОЛЖЕН
  * совпадать со списком ICONS в {@code tools/generate_warfare_ui_textures.py}.
  */
@@ -52,7 +52,33 @@ public enum WarfareIcon {
     SHOVEL,
     WRENCH,
     FLAG,
-    EYE;
+    EYE,
+    // постройки и способности — у каждой свой силуэт (радиалки стройки, снабжения, командира)
+    /** Миномёт: труба под углом на плите с двуногой. */
+    MORTAR,
+    /** ПТРК: пусковая труба с ракетой на треноге. */
+    ATGM,
+    /** РЭБ: мачта с антеннами на коробе, по две волны в стороны. */
+    REB,
+    /** Мини-РЭБ: маленький блок с короткой антенной. */
+    REB_MINI,
+    /** Бункер: купол со смотровой щелью. */
+    BUNKER,
+    /** Бойница: зубчатая стена со стволом из амбразуры. */
+    EMBRASURE,
+    /** Стена с колючкой: кладка со спиралью сверху. */
+    WALL_WIRE,
+    WALL_1X1,
+    WALL_2X2,
+    WALL_3X3,
+    /** Станция техники: ангар с гаечным ключом. */
+    VEHICLE_STATION,
+    /** Дрон разведки командира (квадрокоптер). */
+    UAV,
+    /** Артналёт: падающий снаряд и разрыв. */
+    ARTILLERY,
+    /** Штурмовик (CAS): реактивный самолёт сверху. */
+    CAS;
 
     private static final int COLUMNS = WTheme.ICONS_W / WTheme.ICON_CELL;
 
