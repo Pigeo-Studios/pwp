@@ -100,6 +100,9 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 - **Новый экран игрока или админа — карточка в «Меню PWP»** (`PwpHub.register`, lang `pwp_core.hub.<id>.title/.desc`; core — `CoreHubEntries`, warfare — `WarfareHubEntries`). Не новая кнопка паузы, не предмет, не команда (команда — только фолбэк).
 - HUD — только зоны `Hud.zones()`/`HudZones` (перекрытий нет по построению, тест на разрешения); гейт `WHud.hudVisible()`.
 - Подсказка-текст в HUD — `WHud.hintPlate` (перенос строк), не `stackPlate` с `null`-значением (режет троеточием). Плашки в технике — `ClientVehicleSeats.vehicleStack()` (справа снизу HUD SBW). Номер отряда игроку — `SquadUIHelper.displayNumber`, не `squad.id`.
+- Имя карты и режима игроку — `MatchNames` (warfare-клиент: `gui.pwpwarfare.map.name.<id>`, `pwp_core.mode.<id>`), не id.
+- «Главная» лобби — `HomeTabRenderer`: «ждём N игроков» до старта/«Микро»/больших режимов — `LobbyHome.goal`, пороги —
+  тип `DataRequests` `lobbySeeding`; карточка в правую колонку (задания, уровень) — `HomeTabRenderer.sideSlot`.
 - Подписи на картах — через `map/LabelPlacer` (`reset` → `block` иконок → `place`), а не голым `drawString`.
 - Экраны с `EditBox`: Esc обрабатывать до делегирования в поле. Экраны в превью (`/pwpui`, `-Dpwp.uitest=true`) не шлют пакетов — сеть через слой «источник данных».
 - Текст игроку — только ключи lang (`en_us`/`ru_ru`/`uk_ua`), аргументы `%s`, цвет `withStyle`, §-коды запрещены. Новый ключ — сразу во все три языка (`tools/pwp_doctor.py` проверяет).
@@ -108,7 +111,14 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 - Точка мира на экране — `ScreenProjection` с FOV кадра `RenderedFov.get()`, не `options.fov()`.
 
 ### Игровые системы — точки входа
-- Доступность кита — только `KitAccess.unavailableReason` (→ `KitLimits`); кит игрока — `KitUtil.getEffectiveKit`; синхронизация — `KitUtil.syncMyKit`.
+- Доступность кита — только `KitAccess.unavailableReason` (→ `KitLimits`); кит игрока — `KitUtil.getEffectiveKit`; синхронизация — `KitUtil.syncMyKit` (сбросил `CURRENT_KIT` — синхронизируй, иначе клиент «видит» кит).
+- Лидер отряда — только роль лидера (`KitLimits` причина `leader_kit`, роль — `KitAccess.leaderKitFor`); стал лидером
+  (создал, повышен, унаследовал) — `SquadActions.onBecameLeader`. Рекомендованная роль — `RoleAdvice` (в `sendKitMenu`
+  как «выбранная», пока своей нет); «Быстро в отряд» — `SquadPick`; готовность команд к досрочному старту — `ReadyRules`.
+- Меню K живому: главная кнопка и строка «что сейчас делать» — шаг `DeployGuide` (pwp-logic); «Взять снаряжение» —
+  по инвентарю (`ClientStaging.isEquipped`), а не по выбранной роли (`hasKit` = PendingKit ?: CurrentKit).
+- Причина недоступности роли игроку — `KitReasonText.withHint` (причина + `pwpwarfare.kit.hint.<код>`); новая причина
+  в `KitLimits.Reason` — сразу ключи reason и hint во все три языка.
 - Дивизии и пулы техники — `Division`/`DivisionPlan` (pwp-logic) + `WarfareWorldData.applyDivisions`.
 - Скины стволов — `WeaponSkin` (`slotType=WEAPON`, `weaponTag=GunId`, `modelPath=display:<id>`) → `WeaponSkinService` ставит TaCZ `GunDisplayId` + `PwpSkin`. GunId скин не меняет никогда.
 - Чат — только через `ChatGuard.filter` (фильтр `config/pwp_chat_filter.txt` + антиспам + мут `/pwpmute`); новый канал чата обязан идти через него.
