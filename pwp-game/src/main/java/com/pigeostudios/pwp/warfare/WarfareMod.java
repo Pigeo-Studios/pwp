@@ -195,7 +195,12 @@ public class WarfareMod {
         try {
             String content = Files.readString(configPath);
             Gson gson = new Gson();
-            JsonObject root = gson.fromJson(content, JsonObject.class);
+            JsonObject fileRoot = gson.fromJson(content, JsonObject.class);
+            // своя раскладка режима (modes.<режим>: мейны «Микро» рядом с участком) — поверх раскладки карты
+            JsonObject root = com.pigeostudios.pwp.warfare.layout.ModeLayout.apply(fileRoot);
+            boolean modeLayout = com.pigeostudios.pwp.warfare.layout.ModeLayout.hasOwnLayout(fileRoot);
+            MapLayoutState.setModeLayout(modeLayout);
+            if (modeLayout) LOGGER.info("[MapLayout] mode {} has its own layout (modes section)", root.get("mode"));
 
             if (root.has("teams")) {
                 JsonObject teams = root.getAsJsonObject("teams");
@@ -303,11 +308,11 @@ public class WarfareMod {
                         data.match.capturePoints.size());
             }
 
-            // Спавн мейна: teams.*.spawn, иначе выведен из центра мейн-зоны (Y — дефолт 64, см. SPAWN_DERIVED)
+            // Спавн мейна: teams.*.spawn, иначе выведен из центра мейн-зоны; без Y — на поверхности (spawnPos)
             for (Team team : Team.values()) {
                 MapLayout.TeamSpawn spawn = layout.spawn(team);
                 if (spawn == null) continue;
-                BlockPos pos = new BlockPos(spawn.x(), spawn.effY(), spawn.z());
+                BlockPos pos = spawnPos(level, spawn);
                 if (team == Team.BLUE) {
                     data.match.blueSpawns.put(spawn.effDimension(), pos);
                 } else {
@@ -383,12 +388,14 @@ public class WarfareMod {
                 if (pointsFromConfig) applyRaasChain(data);
                 else LOGGER.warn("RAAS: точки не из map_config — цепочка как в AAS (перенесите точки в map_config)");
             }
-            // «Стрельбище» (этап 15): без счёта — тикеты не кончаются, смерть бесплатна, быстрый респаун
-            if (com.pwp.api.match.GameModes.isTraining(mode)) {
-                data.match.blueTickets = 9999;
-                data.match.redTickets = 9999;
+            // «Стрельбище» (этап 15) и «Разминка»: без счёта — тикеты не кончаются, смерть бесплатна, быстрый респаун
+            if (com.pwp.api.match.GameModes.isUnscored(mode)) {
+                data.match.blueTickets = com.pwp.api.match.GameModes.UNLIMITED_TICKETS;
+                data.match.redTickets = com.pwp.api.match.GameModes.UNLIMITED_TICKETS;
                 data.match.deathTicketCost = 0;
-                data.match.respawnTimer = com.pwp.api.match.GameModes.TRAINING_RESPAWN_SECONDS;
+                data.match.respawnTimer = com.pwp.api.match.GameModes.isWarmup(mode)
+                        ? com.pwp.api.match.GameModes.WARMUP_RESPAWN_SECONDS
+                        : com.pwp.api.match.GameModes.TRAINING_RESPAWN_SECONDS;
             }
             if (mode.equals("invasion") && !data.match.capturePoints.isEmpty()) {
                 String defender = root.has("invasionDefender")
@@ -429,7 +436,9 @@ public class WarfareMod {
             }
             // Фаза ожидания (стейджинг, этап 4): таймер + голосование «готовы» сразу (решение 4)
             data.match.waitingActive = true;
-            data.match.waitingTimer = WarfareConfig.WAITING_PHASE_SECONDS.get();
+            // малый режим (малый онлайн) — ожидание не дольше 90 с (SmallModeRules)
+            data.match.waitingTimer = com.pigeostudios.pwp.warfare.match.SmallModeRules.waitingSeconds(
+                    mode, WarfareConfig.WAITING_PHASE_SECONDS.get());
             data.match.voteActive = true;
             data.match.voteTimer = data.match.waitingTimer;
             data.match.blueReady = false;
@@ -448,6 +457,28 @@ public class WarfareMod {
         } catch (IOException e) {
             LOGGER.error("Failed to read map_config.json", e);
         }
+    }
+
+    /**
+     * Позиция спавна мейна. Y задан — как в map_config; не задан (спавн режима «Микро», выведенный из мейна) — первый
+     * свободный блок над поверхностью (чанк грузится сразу; без мира — {@link MapLayout.TeamSpawn#DEFAULT_Y}).
+     */
+    public static BlockPos spawnPos(ServerLevel level, MapLayout.TeamSpawn spawn) {
+        if (spawn.y() != null) return new BlockPos(spawn.x(), spawn.y(), spawn.z());
+        ServerLevel target = level;
+        net.minecraft.resources.ResourceLocation dim =
+                net.minecraft.resources.ResourceLocation.tryParse(spawn.effDimension());
+        if (dim != null && level.getServer() != null) {
+            ServerLevel l = level.getServer()
+                    .getLevel(net.minecraft.resources.ResourceKey.create(
+                            net.minecraft.core.registries.Registries.DIMENSION, dim));
+            if (l != null) target = l;
+        }
+        target.getChunk(spawn.x() >> 4, spawn.z() >> 4);
+        int y = target.getHeight(
+                net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, spawn.x(), spawn.z());
+        if (y <= target.getMinBuildHeight()) y = MapLayout.TeamSpawn.DEFAULT_Y;
+        return new BlockPos(spawn.x(), y, spawn.z());
     }
 
     /** Устаревшие ключи map_config ({@link MapConfigLegacy}) — WARN один раз за запуск сервера. */

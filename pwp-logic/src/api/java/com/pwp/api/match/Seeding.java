@@ -1,14 +1,22 @@
 package com.pwp.api.match;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 
 /**
  * Сидинг (этап 10 ROADMAP): при малом онлайне сервер не должен запускать большой бой на пол-команды. Онлайн
- * лобби меньше {@code seedingBelow} — в голосовании остаются только малые режимы (без техники, как «Стычка»),
+ * лобби меньше {@code seedingBelow} — в голосовании остаются только малые режимы (без техники, как «Микро»),
  * если карта их объявила; иначе список не меняется (лучше обычный бой, чем никакого).
+ *
+ * <p>Ниже {@link #WARMUP_BELOW} игроков (1–5) — «Разминка» ({@link GameModes#WARMUP}), если карта её объявила:
+ * в бою 2 на 2 точки и тикеты не играют. Как только в разминке {@link #WARMUP_BELOW} игроков, она кончается
+ * ({@link #warmupOver}) и лобби голосует за обычный бой. {@code seedingBelow = 0} выключает и разминку.
  */
 public final class Seeding {
+    /** С этого онлайна — настоящий бой («Микро»), ниже — разминка. */
+    public static final int WARMUP_BELOW = 6;
+
     private Seeding() {}
 
     public static boolean active(int online, int seedingBelow) {
@@ -20,5 +28,27 @@ public final class Seeding {
         List<GameModes.Mode> small = new ArrayList<>();
         for (GameModes.Mode m : votable) if (!m.vehicles()) small.add(m);
         return small.isEmpty() ? votable : List.copyOf(small);
+    }
+
+    /**
+     * Режимы голосования с учётом разминки: онлайн меньше {@link #WARMUP_BELOW} и карта объявила
+     * {@code modes.warmup} — только разминка; иначе — {@link #modes(List, int, int)}.
+     */
+    public static List<GameModes.Mode> modes(
+            List<GameModes.Mode> votable, Collection<String> mapModes, int online, int seedingBelow) {
+        if (warmupTier(online, seedingBelow) && GameModes.declared(mapModes, GameModes.WARMUP)) {
+            return List.of(GameModes.WARMUP);
+        }
+        return modes(votable, online, seedingBelow);
+    }
+
+    /** Онлайн разминки (сидинг включён и игроков меньше {@link #WARMUP_BELOW}). */
+    public static boolean warmupTier(int online, int seedingBelow) {
+        return seedingBelow > 0 && online < Math.min(WARMUP_BELOW, seedingBelow);
+    }
+
+    /** Разминка набрала игроков на бой — пора в лобби за настоящим матчем. */
+    public static boolean warmupOver(String modeId, int online) {
+        return GameModes.isWarmup(modeId) && online >= WARMUP_BELOW;
     }
 }

@@ -20,7 +20,22 @@ public final class MapLayoutState {
     /** Явная раскладка до авто-вывода (база для редактора и для слияния версий, этап 3); null — не загружалась. */
     private static volatile MapLayout explicit;
 
+    /** У режима матча своя раскладка ({@code modes.<режим>}, {@link com.pigeostudios.pwp.warfare.layout.ModeLayout}). */
+    private static volatile boolean modeLayout;
+
     private MapLayoutState() {}
+
+    public static void setModeLayout(boolean own) {
+        modeLayout = own;
+    }
+
+    /**
+     * Раскладка — участок режима, а не карты: версия «навсегда» из БД её не перетирает, а сохранить её «навсегда»
+     * нельзя (стала бы раскладкой карты для всех режимов).
+     */
+    public static boolean modeLayout() {
+        return modeLayout;
+    }
 
     public static void set(MapLayout resolved, List<Issue> found, String from) {
         layout = resolved;

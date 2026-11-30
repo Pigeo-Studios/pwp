@@ -659,6 +659,14 @@ public class GameLogicEvents {
                                         Component.translatable("pwpwarfare.msg.match.go_title"),
                                         ChatFormatting.GREEN);
                             }
+                            if (com.pwp.api.match.GameModes.isWarmup(data.match.gameMode)) {
+                                // новичку сразу ясно, что это не настоящий бой и когда он начнётся
+                                broadcastMessage(
+                                        level,
+                                        Component.translatable(
+                                                "pwpwarfare.match.warmup_info", com.pwp.api.match.Seeding.WARMUP_BELOW),
+                                        ChatFormatting.GOLD);
+                            }
 
                             data.setDirty();
 
@@ -747,14 +755,13 @@ public class GameLogicEvents {
                                 .filter(p -> p.owner.equalsIgnoreCase("RED"))
                                 .count();
 
-                        if ("invasion".equals(data.match.gameMode)) {
-                            // No ticket bleed in INVASION for either team
-                            blueIsBleeding = false;
-                            redIsBleeding = false;
-                        } else {
-                            // Standard AAS bleed
-                            blueIsBleeding = blueOwned == 0L && redOwned >= totalPoints - 1 && totalPoints > 0;
-                            redIsBleeding = redOwned == 0L && blueOwned >= totalPoints - 1 && totalPoints > 0;
+                        // правило убыли — TicketBleed: «Микро»/«Стычка» — больше точек у врага; AAS/RAAS — как
+                        // раньше; Invasion, стрельбище, разминка — нет
+                        var bleed = com.pigeostudios.pwp.warfare.match.TicketBleed.bleeding(
+                                data.match.gameMode, (int) blueOwned, (int) redOwned, totalPoints);
+                        blueIsBleeding = bleed == com.pigeostudios.pwp.warfare.match.TicketBleed.Side.BLUE;
+                        redIsBleeding = bleed == com.pigeostudios.pwp.warfare.match.TicketBleed.Side.RED;
+                        {
                             if (globalTick % 40 == 0) {
                                 boolean changed = false;
                                 if (blueIsBleeding) {

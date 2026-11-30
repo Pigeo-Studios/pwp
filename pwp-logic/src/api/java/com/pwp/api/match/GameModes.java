@@ -13,12 +13,15 @@ import java.util.Locale;
  * <ul>
  *   <li>{@code aas} — Advance and Secure: точки по цепочке приоритетов, техника есть;
  *   <li>{@code invasion} — защитник держит все точки, атакующий берёт по цепочке;
- *   <li>{@code skirmish} — «Стычка» для малого онлайна и маленьких карт: любая точка в любом порядке, без техники.
- *       Предлагается в голосовании, только если карта объявила его в {@code modes} map_config.
+ *   <li>{@code skirmish} — «Стычка»: любая точка в любом порядке, без техники. В голосовании лобби не
+ *       предлагается (30.11.2026: малый онлайн играет «Микро»), режим остаётся для админки и старых карт.
  *   <li>{@code raas} — Random AAS: как AAS, но цепочка точек каждый матч новая (по одной точке из каждого «слоя»
  *       между мейнами, см. {@code RaasChain}); одна карта — разные бои.
  *   <li>{@code micro} — «Микро»: до {@link #MICRO_MAX_PLAYERS} игроков (5 на 5 … 10 на 10), без техники, любые точки,
  *       четверть тикетов; карта объявляет {@code modes.micro} и может задать свой малый набор точек ({@code pattern}).
+ *   <li>{@code warmup} — «Разминка» при 1–5 игроках ({@link Seeding#WARMUP_BELOW}): одна точка, без тикетов,
+ *       быстрый респаун, без AFK-кика. В голосовании нет — её выбирает сидинг, если карта объявила
+ *       {@code modes.warmup}; с {@link Seeding#WARMUP_BELOW} игроков матч кончается и лобби запускает обычный.
  *   <li>{@code training} — «Стрельбище»: тренировка без счёта — тикеты не тратятся, лимиты ролей сняты, быстрый
  *       респаун. Только если карта объявила {@code modes.training}.
  * </ul>
@@ -91,7 +94,19 @@ public final class GameModes {
             false,
             true);
 
-    private static final List<Mode> ALL = List.of(AAS, INVASION, SKIRMISH, RAAS, TRAINING, MICRO);
+    public static final Mode WARMUP = new Mode(
+            "warmup",
+            "РАЗМИНКА",
+            "Разминка, пока игроков мало: одна точка, тикеты не тратятся, быстрый респаун. Наберётся 6 игроков —"
+                    + " начнётся настоящий бой.",
+            Order.FREE,
+            false,
+            true);
+
+    private static final List<Mode> ALL = List.of(AAS, INVASION, SKIRMISH, RAAS, TRAINING, MICRO, WARMUP);
+
+    /** Режимы, которые лобби не выносит на голосование: «Стычка» (заменена «Микро»), «Разминку» выбирает сидинг. */
+    private static final List<Mode> NOT_VOTED = List.of(SKIRMISH, WARMUP);
 
     /** Лимит игроков матча «Микро» (обе команды вместе). */
     public static final int MICRO_MAX_PLAYERS = 20;
@@ -120,6 +135,27 @@ public final class GameModes {
     /** Респаун в тренировке, секунд. */
     public static final int TRAINING_RESPAWN_SECONDS = 3;
 
+    /** Разминка: одна точка, без тикетов и AFK-кика. */
+    public static boolean isWarmup(String id) {
+        return WARMUP.id().equalsIgnoreCase(id == null ? "" : id.trim());
+    }
+
+    /** Респаун в разминке, секунд. */
+    public static final int WARMUP_RESPAWN_SECONDS = 5;
+
+    /** Тикеты в режимах без счёта (стрельбище, разминка) — не кончаются. */
+    public static final int UNLIMITED_TICKETS = 9999;
+
+    /** Режим без счёта: тикеты не тратятся, бой не кончается по тикетам (стрельбище, разминка). */
+    public static boolean isUnscored(String id) {
+        return isTraining(id) || isWarmup(id);
+    }
+
+    /** Малый режим без техники и логистики («Микро», «Стычка», «Разминка»): ФОБ без грузовика, короткое ожидание. */
+    public static boolean isSmall(String id) {
+        return !orAas(id).vehicles();
+    }
+
     private GameModes() {}
 
     public static List<Mode> all() {
@@ -146,6 +182,13 @@ public final class GameModes {
         return null;
     }
 
+    /** Карта объявила режим в {@code map_config.modes} (регистр не важен). */
+    public static boolean declared(Collection<String> mapModes, Mode mode) {
+        if (mapModes == null || mode == null) return false;
+        for (String s : mapModes) if (mode.id().equalsIgnoreCase(s)) return true;
+        return false;
+    }
+
     /** Режим по id; неизвестный/пустой — AAS (как прежнее поведение по умолчанию). */
     public static Mode orAas(String id) {
         Mode m = byId(id);
@@ -166,10 +209,14 @@ public final class GameModes {
         return Math.max(SMALL_MODE_MIN_TICKETS, mapTickets / 2);
     }
 
-    /** Режимы голосования для карты: все не-optIn + optIn, объявленные картой ({@code map_config.modes}). */
+    /**
+     * Режимы голосования для карты: все не-optIn + optIn, объявленные картой ({@code map_config.modes}); «Стычки» и
+     * «Разминки» в голосовании нет ({@link #NOT_VOTED}).
+     */
     public static List<Mode> votable(Collection<String> mapModes) {
         List<Mode> out = new ArrayList<>();
         for (Mode m : ALL) {
+            if (NOT_VOTED.contains(m)) continue;
             if (!m.optIn()) {
                 out.add(m);
                 continue;

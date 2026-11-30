@@ -21,6 +21,8 @@ public final class MatchWatchdogTicker {
     private static final Logger LOG = LoggerFactory.getLogger(MatchWatchdogTicker.class);
     private static final long MIN = 60_000L;
     private static MatchWatchdog watchdog;
+    /** Разминка уже отправлена в лобби (один раз за матч). */
+    private static boolean warmupEnded;
 
     private MatchWatchdogTicker() {}
 
@@ -34,6 +36,22 @@ public final class MatchWatchdogTicker {
         }
         ServerLevel level = server.overworld();
         WarfareWorldData data = WarfareWorldData.get(level);
+        if (!warmupEnded
+                && !MatchShutdown.returningToLobby()
+                && !LobbyHandoff.isAwaitingSettings()
+                && com.pwp.api.match.Seeding.warmupOver(data.match.gameMode, server.getPlayerCount())) {
+            // разминка набрала 6 игроков: итог без победителя → все в лобби → голосование за настоящий бой
+            warmupEnded = true;
+            LOG.info("Разминка: {} игроков — матч завершается, лобби запустит обычный бой", server.getPlayerCount());
+            server.getPlayerList()
+                    .broadcastSystemMessage(
+                            net.minecraft.network.chat.Component.translatable(
+                                            "pwpwarfare.match.warmup_over", server.getPlayerCount())
+                                    .withStyle(net.minecraft.ChatFormatting.GOLD),
+                            false);
+            MatchShutdown.stopGracefully(server);
+            return;
+        }
         MatchStatsTracker tracker = MatchStatsTracker.get();
         boolean battle = data.match.isGameStarted && tracker.isActive();
         MatchWatchdog.Action action = watchdog.step(new MatchWatchdog.Input(

@@ -17,6 +17,48 @@
             "defenderTickets": 1400,
             "captureBonus": 100,
             "setupPhaseSeconds": 300
+        },
+        "micro": {
+            "pattern": "micro",
+            "mainZones": [
+                {
+                    "team": "BLUE",
+                    "shape": "cylinder",
+                    "pos1": { "x": 210, "y": -64, "z": -760 },
+                    "pos2": { "x": 290, "y": 200, "z": -680 }
+                },
+                {
+                    "team": "RED",
+                    "shape": "cylinder",
+                    "pos1": { "x": 500, "y": -64, "z": 530 },
+                    "pos2": { "x": 580, "y": 200, "z": 610 }
+                }
+            ],
+            "spawns": {
+                "BLUE": { "dimension": "minecraft:overworld", "x": 250, "z": -720 },
+                "RED": { "dimension": "minecraft:overworld", "x": 540, "z": 570 }
+            }
+        },
+        "warmup": {
+            "pattern": "warmup",
+            "mainZones": [
+                {
+                    "team": "BLUE",
+                    "shape": "cylinder",
+                    "pos1": { "x": -60, "y": -64, "z": -300 },
+                    "pos2": { "x": 20, "y": 200, "z": -220 }
+                },
+                {
+                    "team": "RED",
+                    "shape": "cylinder",
+                    "pos1": { "x": 600, "y": -64, "z": -140 },
+                    "pos2": { "x": 680, "y": 200, "z": -60 }
+                }
+            ],
+            "spawns": {
+                "BLUE": { "dimension": "minecraft:overworld", "x": -20, "z": -260 },
+                "RED": { "dimension": "minecraft:overworld", "x": 640, "z": -100 }
+            }
         }
     },
 
@@ -171,6 +213,79 @@
             "ticketPenalty": 60,
             "captureDeduction": 0,
             "lockDurationMinutes": 0
+        }
+    ],
+
+    "capturePointPatterns": [
+        {
+            "name": "micro",
+            "points": [
+                {
+                    "name": "Северная часть города",
+                    "shape": "cylinder",
+                    "pos1": { "x": 371, "y": -64, "z": -522 },
+                    "pos2": { "x": 467, "y": 100, "z": -426 },
+                    "bluePriority": 1,
+                    "redPriority": 4,
+                    "captureTimeMinutes": 2,
+                    "ticketPenalty": 60,
+                    "captureDeduction": 0,
+                    "lockDurationMinutes": 0
+                },
+                {
+                    "name": "Центральная площадь",
+                    "shape": "cylinder",
+                    "pos1": { "x": 285, "y": -64, "z": -292 },
+                    "pos2": { "x": 381, "y": 100, "z": -196 },
+                    "bluePriority": 2,
+                    "redPriority": 3,
+                    "captureTimeMinutes": 3,
+                    "ticketPenalty": 80,
+                    "captureDeduction": 0,
+                    "lockDurationMinutes": 0
+                },
+                {
+                    "name": "Южная часть города",
+                    "shape": "cylinder",
+                    "pos1": { "x": 356, "y": -64, "z": -2 },
+                    "pos2": { "x": 452, "y": 100, "z": 94 },
+                    "bluePriority": 3,
+                    "redPriority": 2,
+                    "captureTimeMinutes": 2,
+                    "ticketPenalty": 60,
+                    "captureDeduction": 0,
+                    "lockDurationMinutes": 0
+                },
+                {
+                    "name": "Malaya Takmachka",
+                    "shape": "cylinder",
+                    "pos1": { "x": 483, "y": -64, "z": 229 },
+                    "pos2": { "x": 547, "y": 100, "z": 293 },
+                    "bluePriority": 4,
+                    "redPriority": 1,
+                    "captureTimeMinutes": 2,
+                    "ticketPenalty": 60,
+                    "captureDeduction": 0,
+                    "lockDurationMinutes": 0
+                }
+            ]
+        },
+        {
+            "name": "warmup",
+            "points": [
+                {
+                    "name": "Центральная площадь",
+                    "shape": "cylinder",
+                    "pos1": { "x": 285, "y": -64, "z": -292 },
+                    "pos2": { "x": 381, "y": 100, "z": -196 },
+                    "bluePriority": 1,
+                    "redPriority": 1,
+                    "captureTimeMinutes": 3,
+                    "ticketPenalty": 80,
+                    "captureDeduction": 0,
+                    "lockDurationMinutes": 0
+                }
+            ]
         }
     ],
 

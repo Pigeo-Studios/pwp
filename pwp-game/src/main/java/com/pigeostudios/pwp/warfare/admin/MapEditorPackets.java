@@ -192,6 +192,11 @@ public final class MapEditorPackets {
                 AdminAction.reply(s, SAVE_PERMANENT, false, MapLayoutService.ERR_BAD_JSON);
                 return;
             }
+            if (MapLayoutState.modeLayout()) {
+                // мейны участка «Микро» стали бы мейнами карты во всех режимах
+                AdminAction.reply(s, SAVE_PERMANENT, false, MapLayoutService.ERR_MODE_LAYOUT);
+                return;
+            }
             if (!MapLayoutService.coreAvailable()) {
                 AdminAction.reply(s, SAVE_PERMANENT, false, MapLayoutService.ERR_CORE);
                 return;

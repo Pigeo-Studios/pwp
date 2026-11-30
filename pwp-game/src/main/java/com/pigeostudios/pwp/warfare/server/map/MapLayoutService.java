@@ -49,6 +49,7 @@ public final class MapLayoutService {
     public static final String ERR_TOO_LARGE = E + "too_large";
     public static final String ERR_MATCH_RUNNING = E + "match_running";
     public static final String ERR_CORE = E + "core";
+    public static final String ERR_MODE_LAYOUT = E + "mode_layout";
 
     /** Версия из БД, применённая на этом запуске (id; 0 — нет). */
     private static volatile long appliedVersionId;
@@ -92,6 +93,11 @@ public final class MapLayoutService {
         }
         String map = mapName();
         if (!coreAvailable() || map.isEmpty()) return;
+        if (MapLayoutState.modeLayout()) {
+            // участок режима («Микро») — версия карты из БД вернула бы мейны и точки всей карты
+            LOG.info("[MapLayout] mode has its own layout — core-service version for {} not applied", map);
+            return;
+        }
         ServerThread.thenOnServer(CoreApi.getLatestMapLayout(map), level.getServer(), resp -> {
             JsonObject version = data(resp);
             if (version == null) {
@@ -202,7 +208,7 @@ public final class MapLayoutService {
         for (Team team : Team.values()) {
             MapLayout.TeamSpawn spawn = layout.spawn(team);
             if (spawn == null) continue;
-            BlockPos pos = new BlockPos(spawn.x(), spawn.effY(), spawn.z());
+            BlockPos pos = WarfareMod.spawnPos(level, spawn);
             (team == Team.BLUE ? data.match.blueSpawns : data.match.redSpawns).put(spawn.effDimension(), pos);
         }
 

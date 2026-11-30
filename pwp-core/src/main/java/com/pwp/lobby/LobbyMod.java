@@ -45,8 +45,8 @@ public class LobbyMod {
     private static long modeVoteLastTimerBroadcast = 0;
     private static int modeVoteLastBroadcastedRemaining = -1;
 
-    // Режимы голосования — из реестра GameModes (этап 7 ROADMAP): всегда AAS/Invasion, «Стычка» — если карта
-    // объявила её в modes своего map_config (маленькие карты под малый онлайн)
+    // Режимы голосования — из реестра GameModes (этап 7 ROADMAP): AAS/Invasion/RAAS + объявленные картой в modes
+    // map_config («Микро», «Стрельбище»); «Стычки» в голосовании нет, «Разминку» ставит сидинг (1–5 игроков)
     private static String[] MODE_NAMES = {"aas", "invasion"};
     private static String[] MODE_DISPLAY_NAMES = {"Advance and Secure", "INVASION"};
     private static String[] MODE_DESCRIPTIONS = {
@@ -55,14 +55,23 @@ public class LobbyMod {
 
     /** Режимы голосования для карты (вызывается перед голосованием за режим). */
     private static void setModesFor(MapConfig map) {
-        var modes = com.pwp.api.match.GameModes.votable(map == null || map.modes == null ? null : map.modes.keySet());
-        // сидинг (этап 10b): мало игроков в лобби — только малые режимы, если карта их объявила
+        var declared = map == null || map.modes == null ? null : map.modes.keySet();
+        var modes = com.pwp.api.match.GameModes.votable(declared);
+        // сидинг (этап 10b): мало игроков в лобби — только малые режимы, если карта их объявила; 1–5 — разминка
         var server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
         int online = server == null ? 0 : server.getPlayerCount();
         int below = com.pwp.api.ServerRole.settings().community().seedingBelow();
-        var seeded = com.pwp.api.match.Seeding.modes(modes, online, below);
+        var seeded = com.pwp.api.match.Seeding.modes(modes, declared, online, below);
         if (seeded != modes) {
-            broadcastPwp(ChatFormatting.AQUA, "pwp_lobby.msg.seeding", online, below);
+            if (seeded.size() == 1 && seeded.get(0) == com.pwp.api.match.GameModes.WARMUP) {
+                broadcastPwp(
+                        ChatFormatting.AQUA,
+                        "pwp_lobby.msg.seeding_warmup",
+                        online,
+                        com.pwp.api.match.Seeding.WARMUP_BELOW);
+            } else {
+                broadcastPwp(ChatFormatting.AQUA, "pwp_lobby.msg.seeding", online, below);
+            }
             modes = seeded;
         }
         MODE_NAMES = modes.stream().map(com.pwp.api.match.GameModes.Mode::id).toArray(String[]::new);
@@ -1067,6 +1076,13 @@ public class LobbyMod {
         modeVoteLastTimerBroadcast = 0;
         modeVoteLastBroadcastedRemaining = -1;
 
+        if (MODE_NAMES.length == 1) {
+            // один режим (сидинг: «Разминка»/«Микро») — голосовать не за что, как с одной картой
+            log.info("Mode vote skipped: single mode {}", MODE_NAMES[0]);
+            finishModeVote();
+            return;
+        }
+
         String modeList = String.join(", ", MODE_DISPLAY_NAMES);
         broadcastPwp(ChatFormatting.WHITE, "pwp_lobby.msg.mode_vote_started", modeList);
         serverBroadcast(Component.translatable("pwp_lobby.msg.mode_vote_hint").withStyle(ChatFormatting.GRAY));
@@ -1076,13 +1092,6 @@ public class LobbyMod {
     public static void voteMode(UUID playerUuid, String modeName) {
         if (!modeVoteActive || modeVoteFinished) return;
         boolean valid = false;
-        if (MODE_NAMES.length == 1) {
-            // один режим (сидинг: «Разминка»/«Микро») — голосовать не за что, как с одной картой
-            log.info("Mode vote skipped: single mode {}", MODE_NAMES[0]);
-            finishModeVote();
-            return;
-        }
-
         for (String m : MODE_NAMES) {
             if (m.equals(modeName)) {
                 valid = true;
@@ -1205,22 +1214,23 @@ public class LobbyMod {
             }
         }
 
-        int patternIndex = -1;
-        // режим может объявить свой паттерн точек (map_config.modes.<режим>.pattern) — у «Микро» малый участок
-        String modePattern = map.modes != null && map.modes.get(modeId) != null ? map.modes.get(modeId).pattern : null;
-        if (modePattern != null && map.capturePointPatterns != null) {
-            for (int i = 0; i < map.capturePointPatterns.size(); i++)
-                if (modePattern.equalsIgnoreCase(map.capturePointPatterns.get(i).name)) patternIndex = i;
-            if (patternIndex < 0) log.warn("Mode {}: pattern '{}' not found in {}", modeId, modePattern, map.name);
+        // паттерн точек: свой у режима (map_config.modes.<режим>.pattern — участок «Микро», точка «Разминки»),
+        // иначе случайный из незакреплённых за режимами (ModePatterns); -1 — capturePoints карты
+        List<String> patternNames = new ArrayList<>();
+        if (map.capturePointPatterns != null) for (var p : map.capturePointPatterns) patternNames.add(p.name);
+        Map<String, String> modePatterns = new HashMap<>();
+        if (map.modes != null) {
+            map.modes.forEach((id, cfg) -> {
+                if (cfg != null && cfg.pattern != null) modePatterns.put(id, cfg.pattern);
+            });
+        }
+        int patternIndex = com.pwp.api.match.ModePatterns.choose(modeId, patternNames, modePatterns, new Random());
+        String own = com.pwp.api.match.ModePatterns.ownPattern(modeId, modePatterns);
+        if (own != null && (patternIndex < 0 || !own.equalsIgnoreCase(patternNames.get(patternIndex)))) {
+            log.warn("Mode {}: pattern '{}' not found in {}", modeId, own, map.name);
         }
         if (patternIndex >= 0) {
-            broadcastPwp(ChatFormatting.GRAY, "pwp_lobby.msg.pattern_chosen", modePattern);
-        } else if (map.capturePointPatterns != null && !map.capturePointPatterns.isEmpty()) {
-            patternIndex = new Random().nextInt(map.capturePointPatterns.size());
-            broadcastPwp(
-                    ChatFormatting.GRAY,
-                    "pwp_lobby.msg.pattern_chosen",
-                    map.capturePointPatterns.get(patternIndex).name);
+            broadcastPwp(ChatFormatting.GRAY, "pwp_lobby.msg.pattern_chosen", patternNames.get(patternIndex));
         }
 
         String err = MatchAllocator.startMatch(

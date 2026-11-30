@@ -19,7 +19,8 @@ import org.slf4j.LoggerFactory;
  * Кик за AFK в матче (этап 10a): раз в секунду позиция и поворот головы каждого игрока → {@link AfkWatch}.
  * Порог — {@code community.afkKickMinutes} в {@code pwp-server.json} (0 — выключено), за
  * {@code afkWarnSeconds} — предупреждение. Не трогаем модераторов и выше, наблюдателей и креатив (админы,
- * камера). Только матч-серверы: в лобби ждать голосования — нормально. Кик записывается в историю (AFK).
+ * камера). Только матч-серверы: в лобби ждать голосования — нормально; в «Разминке» кика нет. Кик записывается
+ * в историю (AFK).
  */
 public final class AfkTicker {
     private static final Logger LOG = LoggerFactory.getLogger(AfkTicker.class);
@@ -32,6 +33,9 @@ public final class AfkTicker {
         CommunitySettings c = ServerRole.settings().community();
         int kick = c.afkKickMinutes() * 60;
         if (kick <= 0) return;
+        // разминка (1–5 игроков): ждать остальных у компьютера не обязательно — без AFK-кика
+        String matchMode = com.pigeostudios.pwp.warfare.world.WarfareWorldData.get(server.overworld()).match.gameMode;
+        if (com.pwp.api.match.GameModes.isWarmup(matchMode)) return;
         long now = GameClock.realMillis();
         // копия: disconnect() на серверном потоке сразу убирает игрока из списка (executeBlocking →
         // handleDisconnection), обход живого списка дал бы ConcurrentModificationException

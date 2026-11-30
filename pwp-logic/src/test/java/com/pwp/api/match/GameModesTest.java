@@ -62,9 +62,11 @@ class GameModesTest {
         assertNull(GameModes.byId("tdm"));
         assertEquals(GameModes.AAS, GameModes.orAas(null));
         assertEquals(List.of(GameModes.AAS, GameModes.INVASION, GameModes.RAAS), GameModes.votable(null));
+        // «Стычка» в голосовании не предлагается, даже если карта её объявила (30.11.2026: малый онлайн — «Микро»)
         assertEquals(
-                List.of(GameModes.AAS, GameModes.INVASION, GameModes.SKIRMISH, GameModes.RAAS),
+                List.of(GameModes.AAS, GameModes.INVASION, GameModes.RAAS),
                 GameModes.votable(Set.of("invasion", "SKIRMISH")));
+        assertEquals(GameModes.SKIRMISH, GameModes.byId("skirmish"), "режим остаётся в реестре");
         // стрельбище — только если карта объявила
         assertEquals(
                 List.of(GameModes.AAS, GameModes.INVASION, GameModes.RAAS, GameModes.TRAINING),
@@ -96,5 +98,24 @@ class GameModesTest {
         assertEquals(80, GameModes.playerCap("aas", 80));
         assertEquals(240, GameModes.ticketsFor("micro", 960));
         assertEquals(GameModes.SMALL_MODE_MIN_TICKETS, GameModes.ticketsFor("micro", 200));
+    }
+
+    @Test
+    void warmupIsNeverVotedAndUnscored() {
+        assertEquals(GameModes.WARMUP, GameModes.byId("Warmup"));
+        assertEquals(
+                List.of(GameModes.AAS, GameModes.INVASION, GameModes.RAAS, GameModes.MICRO),
+                GameModes.votable(Set.of("warmup", "micro")));
+        assertTrue(GameModes.isWarmup(" warmup"));
+        assertTrue(GameModes.isUnscored("warmup"));
+        assertTrue(GameModes.isUnscored("training"));
+        assertFalse(GameModes.isUnscored("micro"));
+        assertTrue(GameModes.isSmall("micro"));
+        assertTrue(GameModes.isSmall("warmup"));
+        assertTrue(GameModes.isSmall("skirmish"));
+        assertFalse(GameModes.isSmall("aas"));
+        assertFalse(GameModes.isSmall(null), "неизвестный режим — как AAS");
+        assertTrue(GameModes.declared(Set.of("WARMUP"), GameModes.WARMUP));
+        assertFalse(GameModes.declared(null, GameModes.WARMUP));
     }
 }

@@ -23,15 +23,19 @@ public final class LayoutValidator {
     /** Минимум точек для матча. */
     public static final int MIN_POINTS = 2;
 
+    /** Минимум точек режима: «Разминке» хватает одной. */
+    public static int minPoints(String mode) {
+        return com.pwp.api.match.GameModes.isWarmup(mode) ? 1 : MIN_POINTS;
+    }
+
     private LayoutValidator() {}
 
     public static List<Issue> validate(MapLayout l) {
         List<Issue> out = new ArrayList<>();
         Border border = l.border();
 
-        if (l.mode() != null
-                && !MapLayout.MODE_AAS.equalsIgnoreCase(l.mode())
-                && !MapLayout.MODE_INVASION.equalsIgnoreCase(l.mode())) {
+        // режимы — реестр GameModes (micro, raas… — не «неизвестные»)
+        if (l.mode() != null && com.pwp.api.match.GameModes.byId(l.mode()) == null) {
             out.add(Issue.of(Issue.Code.UNKNOWN_MODE, l.mode(), "game treats it as aas"));
         }
         if (border != null && !border.complete()) {
@@ -65,8 +69,9 @@ public final class LayoutValidator {
 
         // --- точки ---
         List<CapturePointDef> pts = l.points();
-        if (pts.size() < MIN_POINTS) {
-            out.add(Issue.of(Issue.Code.TOO_FEW_POINTS, "", pts.size() + " < " + MIN_POINTS));
+        int minPoints = minPoints(l.mode());
+        if (pts.size() < minPoints) {
+            out.add(Issue.of(Issue.Code.TOO_FEW_POINTS, "", pts.size() + " < " + minPoints));
         }
         Map<String, Integer> seen = new HashMap<>();
         for (CapturePointDef p : pts) {
