@@ -440,6 +440,7 @@ class Stand:
         self.auto_hist = {}
         self.auto_at = 0
         self.events = []  # лента событий для «Обзора»
+        self.busy = set()  # идёт перезапуск — «Авто» ждёт
 
     # ------------------------------------------------------------- события
     def event(self, text, level="info"):
@@ -579,6 +580,8 @@ class Stand:
         name = SVC[sid]["name"] if sid in SVC else sid
         if self.is_up(sid):
             return False, f"{name}: уже работает"
+        if self.starting.get(sid, 0) > time.time() and self.spawned.get(sid) and proc_info(self.spawned[sid]):
+            return False, f"{name}: уже запускается"
         if sid == "db":
             exe = MARIADB_BIN / "mariadbd.exe"
             ini = LOCAL / "data" / "my.ini"
@@ -663,24 +666,31 @@ class Stand:
         return True, f"{name}: остановка…"
 
     def restart(self, sid):
+        if sid in self.busy:
+            return False, f"{SVC.get(sid, {}).get('name', sid)}: перезапуск уже идёт"
+        self.busy.add(sid)  # «Авто» не трогает, пока идёт перезапуск (иначе — второй экземпляр на тот же порт)
+
         def run():
-            ok, msg = self.stop(sid)
-            if not ok:
-                self.event(f"Перезапуск не удался: {msg}", "error")
-                return
-            for _ in range(180):
+            try:
+                ok, msg = self.stop(sid)
+                if not ok:
+                    self.event(f"Перезапуск не удался: {msg}", "error")
+                    return
+                for _ in range(180):
+                    time.sleep(1)
+                    ports = listening_ports()
+                    port = (SVC.get(sid) or {}).get("port")
+                    if port and port not in ports:
+                        break
+                    if not port and not Pids.get(sid):
+                        break
                 time.sleep(1)
-                ports = listening_ports()
-                port = (SVC.get(sid) or {}).get("port")
-                if port and port not in ports:
-                    break
-                if not port and not Pids.get(sid):
-                    break
-            time.sleep(1)
-            self.collect()
-            ok, msg = self.start(sid)
-            if not ok:
-                self.event(f"Перезапуск: {msg}", "error")
+                self.collect()
+                ok, msg = self.start(sid)
+                if not ok:
+                    self.event(f"Перезапуск: {msg}", "error")
+            finally:
+                self.busy.discard(sid)
 
         threading.Thread(target=run, daemon=True).start()
         return True, f"{SVC.get(sid, {}).get('name', sid)}: перезапуск…"
@@ -763,7 +773,7 @@ class Stand:
         for sid in ("db", "core", "lobby"):
             if state.get(sid) == "up":
                 continue
-            if state.get(sid) in ("starting", "stopping") or self.auto_next.get(sid, 0) > now:
+            if state.get(sid) in ("starting", "stopping") or sid in self.busy or self.auto_next.get(sid, 0) > now:
                 return
             recent = [t for t in self.auto_hist.get(sid, []) if t > now - 900]
             if len(recent) >= 5:
@@ -2035,6 +2045,111 @@ def site_info():
     return out
 
 
+# ===================================================================== новости (core → сайт, лаунчер, игра, боты)
+NEWS_TAGS = ["news", "update", "event", "maintenance"]
+
+
+def core_key():
+    """Ключ admin-API core: PWP_CORE_KEY из окружения, иначе — ключ локального стенда из его core-config.json.
+    В браузер ключ не уходит никогда."""
+    k = os.environ.get("PWP_CORE_KEY", "").strip()
+    if k:
+        return k, "PWP_CORE_KEY"
+    cfg = read_json(LOCAL / "core-config.json", {}) or {}
+    keys = (cfg.get("api") or {}).get("keys") or []
+    if keys and CORE_URL.startswith("http://127.0.0.1"):
+        return str(keys[0]), "ключ стенда (core-config.json)"
+    return None, None
+
+
+def core_admin(method, path, body=None, timeout=8):
+    key, _ = core_key()
+    if not key:
+        raise RuntimeError("Нет ключа core: задайте переменную окружения PWP_CORE_KEY")
+    data = json.dumps(body, ensure_ascii=False).encode("utf-8") if body is not None else None
+    req = urllib.request.Request(CORE_URL + path, data=data, method=method, headers={
+        "Authorization": "Bearer " + key, "Content-Type": "application/json", "User-Agent": "pwp-panel"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return json.loads(r.read().decode("utf-8") or "{}")
+    except urllib.error.HTTPError as e:
+        try:
+            msg = json.loads(e.read().decode("utf-8", errors="replace"))
+            msg = msg.get("error") or msg.get("title") or msg.get("message") or str(msg)
+        except ValueError:
+            msg = e.reason
+        raise RuntimeError(f"core ответил {e.code}: {msg}") from None
+    except OSError as e:
+        raise RuntimeError(f"core недоступен: {e}") from None
+
+
+def bots_news_channels():
+    """Куда боты разошлют новость — только да/нет по bots/config.py (сами id и токены не читаем наружу)."""
+    f = REPO / "bots" / "config.py"
+    if not f.exists():
+        return {"configured": False, "tg": False, "discord": False}
+    text = f.read_text(encoding="utf-8", errors="replace")
+
+    def has(*names):
+        for n in names:
+            m = re.search(rf"^\s*{n}\s*=\s*(.+)$", text, re.M)
+            if m and re.sub(r"[\s'\"#].*$", "", m.group(1).strip().strip("'\"")) not in ("", "0", "None"):
+                return True
+        return False
+
+    return {"configured": True, "tg": has("TG_NEWS_CHAT_ID", "TG_CALL_CHAT_ID"),
+            "discord": has("DISCORD_NEWS_POST_CHANNEL_ID", "NEWS_CHANNEL_ID", "DISCORD_CALL_CHANNEL_ID")}
+
+
+def news_list():
+    if 8080 not in listening_ports():
+        return {"up": False, "items": [], "bots": bots_news_channels()}
+    _, src = core_key()
+    res = core_admin("GET", "/api/v1/admin/news")
+    return {"up": True, "items": res.get("data") or [], "keySource": src, "bots": bots_news_channels(),
+            "botsRunning": STAND.is_up("bots")}
+
+
+def news_save(b):
+    title = str(b.get("title", "")).strip()
+    body = str(b.get("body", "")).strip()
+    tag = str(b.get("tag", "news"))
+    image = str(b.get("imageUrl", "")).strip()
+    errors = {}
+    if not 1 <= len(title) <= 120:
+        errors["title"] = "заголовок — от 1 до 120 символов"
+    if not 1 <= len(body) <= 8000:
+        errors["body"] = "текст — от 1 до 8000 символов"
+    if tag not in NEWS_TAGS:
+        errors["tag"] = "нет такого раздела"
+    if image and (len(image) > 255 or not image.startswith(("https://", "http://"))):
+        errors["imageUrl"] = "картинка — ссылка https://…"
+    if errors:
+        return {"ok": False, "errors": errors, "error": "Проверьте поля"}
+    payload = {"title": title, "body": body, "tag": tag, "imageUrl": image, "pinned": bool(b.get("pinned")),
+               "published": b.get("published", True) is not False, "notifyTg": b.get("notifyTg", True) is not False,
+               "notifyDiscord": b.get("notifyDiscord", True) is not False}
+    nid = b.get("id")
+    if nid:
+        core_admin("PUT", f"/api/v1/admin/news/{int(nid)}", payload)
+        STAND.event(f"Новость изменена: «{title}»", "ok")
+        return {"ok": True, "message": "Новость обновлена (на сайте и в лаунчере — сразу; боты повторно не шлют)", "id": int(nid)}
+    res = core_admin("POST", "/api/v1/admin/news", payload)
+    new_id = res.get("data")
+    where = ["сайт", "лаунчер", "игра"]
+    bots = bots_news_channels()
+    later = []  # куда уйдёт, только когда боты настроены и запущены
+    for flag, key, name in (("notifyTg", "tg", "Telegram"), ("notifyDiscord", "discord", "Discord")):
+        if not (payload["published"] and payload[flag]):
+            continue
+        (where if bots.get(key) and STAND.is_up("bots") else later).append(name)
+    STAND.event(f"Новость опубликована: «{title}» → {', '.join(where)}", "ok")
+    msg = "Опубликовано: " + ", ".join(where) if payload["published"] else "Сохранено скрытой (видна только в пульте)"
+    if later:
+        msg += f". {' и '.join(later)} — как только запустятся боты с каналом (сами разошлют)"
+    return {"ok": True, "message": msg, "id": new_id}
+
+
 # ===================================================================== HTTP
 TOKEN = secrets.token_urlsafe(24)
 LAST_SEEN = [time.time()]
@@ -2097,7 +2212,7 @@ class Handler(BaseHTTPRequestHandler):
         if method == "GET" and path in ("/", "/index.html"):
             html = (WEB / "index.html").read_text(encoding="utf-8").replace("{{TOKEN}}", TOKEN)
             return self.send(200, html, CTYPES[".html"], {
-                "Content-Security-Policy": "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
+                "Content-Security-Policy": "default-src 'self'; img-src 'self' data: https: http:; style-src 'self' 'unsafe-inline'; "
                                            "script-src 'self'; connect-src 'self'; frame-ancestors 'none'"})
         if method == "GET" and path.startswith("/web/"):
             f = (WEB / path[5:]).resolve()
@@ -2257,6 +2372,10 @@ class Handler(BaseHTTPRequestHandler):
             return settings_backups(q.get("id", ""))
         if path == "/api/settings/restore" and method == "POST":
             return settings_restore(b.get("id", ""), b.get("name", ""))
+        if path == "/api/news":
+            return news_list()
+        if path == "/api/news/save" and method == "POST":
+            return news_save(b)
         if path == "/api/folders":
             return {k: str(v) for k, v in folders().items()}
         if path == "/api/quit" and method == "POST":
