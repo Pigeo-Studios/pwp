@@ -49,6 +49,9 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
   Лимиты стандартных ролей — `KitLimits.SQUAD_RULES` (шаблоны повторяют, тест `KitSquadRulesTest`).
 - Контент без игры — `py -3 tools/pwp_doctor.py` (киты, оружие по ганпакам, пулы, дивизии, карты, lang); `--displays` — display стволов для скинов.
 - Клиент для стенда — один Prism-инстанс `1.20.1`: `tools\pwp-prism.ps1 [-Build] [-Zip]` (Forge и моды как у игроков, сервер `127.0.0.1`), jar туда же кладёт `pwp-local.ps1`; второй инстанс не заводить; на прод — только лаунчер PWP.
+- Экран ранней загрузки клиента (окно Forge, где грузятся моды) — мод SimpleCustomEarlyLoading; фоны, APNG-анимации и конфиг
+  (`config/simple-custom-early-loading*`, провайдер в `config/fml.toml`) собирает `tools\pwp-loading-screen.ps1 [-Prism]`
+  в Pwpfiles из фонов меню (`textures/gui/bg`); руками не править, игрокам — через `gen.ps1` → `file_manifests`.
 - Деплой: `tools\pwp-server.ps1 -Build -Server <лобби>,<match_template>` (старые jar → `mods_backup_<дата>`). Полный локальный стенд — `tools\pwp-local.ps1 -Build -Start`; пульт управления — ярлык «PWP Панель» →
   `tools\pwp-control.ps1` → `tools\panel\pwp_panel.py` (stdlib Python, веб-окно Edge, `127.0.0.1:8765`, токен в заголовке):
   серверы запускает без окон с выводом в `pwp-local\panel\logs`, секреты в браузер не отдаёт, настройки пишет с копией в
