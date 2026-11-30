@@ -91,17 +91,20 @@ public final class VehicleLossEvents {
                             if (vTeam.equalsIgnoreCase("BLUE")) {
                                 data.match.blueTickets = Math.max(0, data.match.blueTickets - penalty);
                                 ticketsChanged = true;
-                                broadcastMessage(
-                                        level,
-                                        Component.translatable("pwpwarfare.msg.vehicle.lost.blue", vType, penalty),
-                                        ChatFormatting.BLUE);
+                                // потеря техники с тикетами — только своей команде (как ФОБ и ралли)
+                                com.pigeostudios.pwp.warfare.network.PacketHandler.tellTeam(
+                                        level.getServer(),
+                                        "BLUE",
+                                        Component.translatable("pwpwarfare.msg.vehicle.lost.blue", vType, penalty)
+                                                .withStyle(ChatFormatting.BLUE));
                             } else if (vTeam.equalsIgnoreCase("RED")) {
                                 data.match.redTickets = Math.max(0, data.match.redTickets - penalty);
                                 ticketsChanged = true;
-                                broadcastMessage(
-                                        level,
-                                        Component.translatable("pwpwarfare.msg.vehicle.lost.red", vType, penalty),
-                                        ChatFormatting.RED);
+                                com.pigeostudios.pwp.warfare.network.PacketHandler.tellTeam(
+                                        level.getServer(),
+                                        "RED",
+                                        Component.translatable("pwpwarfare.msg.vehicle.lost.red", vType, penalty)
+                                                .withStyle(ChatFormatting.RED));
                             }
                         }
                     }
@@ -223,17 +226,19 @@ public final class VehicleLossEvents {
                 if (vTeam.equalsIgnoreCase("BLUE")) {
                     data.match.blueTickets = Math.max(0, data.match.blueTickets - penalty);
                     ticketsChanged = true;
-                    broadcastMessage(
-                            level,
-                            Component.translatable("pwpwarfare.msg.vehicle.lost.blue", vType, penalty),
-                            ChatFormatting.BLUE);
+                    com.pigeostudios.pwp.warfare.network.PacketHandler.tellTeam(
+                            level.getServer(),
+                            "BLUE",
+                            Component.translatable("pwpwarfare.msg.vehicle.lost.blue", vType, penalty)
+                                    .withStyle(ChatFormatting.BLUE));
                 } else if (vTeam.equalsIgnoreCase("RED")) {
                     data.match.redTickets = Math.max(0, data.match.redTickets - penalty);
                     ticketsChanged = true;
-                    broadcastMessage(
-                            level,
-                            Component.translatable("pwpwarfare.msg.vehicle.lost.red", vType, penalty),
-                            ChatFormatting.RED);
+                    com.pigeostudios.pwp.warfare.network.PacketHandler.tellTeam(
+                            level.getServer(),
+                            "RED",
+                            Component.translatable("pwpwarfare.msg.vehicle.lost.red", vType, penalty)
+                                    .withStyle(ChatFormatting.RED));
                 }
                 if (ticketsChanged || markerRemoved) {
                     if (ticketsChanged) {

@@ -282,7 +282,8 @@ public class HubBlockEntity extends BlockEntity {
 
                 if (entity.currentProgress >= 2400) {
                     entity.currentProgress = 2400;
-                    com.pigeostudios.pwp.warfare.stats.BuildCredit.completed(level, pos); // очки стройки (этап 4)
+                    // очки стройки (этап 4) и «ФОБ достроен» строителям и поставившему радио
+                    com.pigeostudios.pwp.warfare.stats.BuildCredit.completedFob(level, pos, hubOwner(level, pos));
                     level.setBlock(
                             pos,
                             (BlockState) ((BlockState) state.setValue(HubBlock.CONSTRUCTED, true))
@@ -423,6 +424,7 @@ public class HubBlockEntity extends BlockEntity {
             if (this.dismantleMultiplier >= 1.0F) {
                 this.wasDismantled = true;
                 com.pigeostudios.pwp.warfare.stats.BuildCredit.dismantledByOwnTeam(level, pos);
+                com.pigeostudios.pwp.warfare.stats.MatchStatsTracker.get().forgetStructure(level, pos);
                 if (!hubTeam.equals("NEUTRAL")) {
                     int penalty = 10;
                     if (hubTeam.equalsIgnoreCase("BLUE")) {
@@ -450,6 +452,15 @@ public class HubBlockEntity extends BlockEntity {
     }
 
     // Потери (ФОБ, ралли, тикеты) — только своей команде и наблюдателям: враг о них не узнаёт
+    /** Кто поставил радио (uuid из реестра ФОБов) или "". */
+    static String hubOwner(Level level, BlockPos pos) {
+        if (!(level instanceof ServerLevel sl)) return "";
+        for (WarfareWorldData.HubInfo h : WarfareWorldData.get(sl).structures.hubs) {
+            if (h.pos.equals(pos)) return h.owner == null ? "" : h.owner;
+        }
+        return "";
+    }
+
     private static void tellTeam(ServerLevel level, String team, Component text, ChatFormatting color) {
         PacketHandler.tellTeam(level.getServer(), team, text.copy().withStyle(color));
     }

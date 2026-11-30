@@ -8,17 +8,24 @@ import com.pigeostudios.pwp.warfare.data.state.WarfareKeys;
 import com.pigeostudios.pwp.warfare.match.HealCredit;
 import com.pigeostudios.pwp.warfare.match.ScoreRules;
 import com.pigeostudios.pwp.warfare.match.ScoreRules.Category;
+import com.pigeostudios.pwp.warfare.match.TeamPlay;
 import com.pigeostudios.pwp.warfare.match.XpRules;
+import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import com.pwp.api.core.CoreApi;
 import com.pwp.api.time.GameClock;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
 import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.server.ServerLifecycleHooks;
 import org.slf4j.Logger;
@@ -68,6 +75,7 @@ public class MatchStatsTracker {
         this.destroyedVehicles.clear();
         this.testMatch = false;
         this.botIds.clear();
+        resetTeamPlay();
         log.info("Match stats tracking started: {} ({})", mapName, mode);
     }
 
@@ -211,6 +219,11 @@ public class MatchStatsTracker {
         PlayerMatchStats s = getOrCreate(destroyer);
         s.recordVehicleDestroyed(isAir);
         award(destroyer, s, Category.VEHICLE);
+        // помощь в уничтожении: били эту машину за 30 с до гибели (не добивший, не своя команда)
+        long now = GameClock.serverTicks(destroyer.server);
+        for (String helper : vehicleHits.assistants(vehicle.getStringUUID(), vTeam, destroyer.getStringUUID(), now)) {
+            credit(destroyer.server, helper, Category.VEHICLE_ASSIST, h -> h.vehicleAssists++);
+        }
         log.info("{} destroyed {} ({})", destroyer.getScoreboardName(), vType, isAir ? "AIR" : "GROUND");
     }
 
@@ -241,6 +254,187 @@ public class MatchStatsTracker {
         if (ticks > 0) award(p, s, Category.BUILD);
     }
 
+    // ====== командная игра (фича 1 AAS): когда засчитывать — TeamPlay, очки — ScoreRules ======
+
+    private TeamPlay.Once fobOnce = new TeamPlay.Once();
+    private TeamPlay.Cooldown rallyCd = new TeamPlay.Cooldown(TeamPlay.RALLY_COOLDOWN);
+    private TeamPlay.Spawns spawns = new TeamPlay.Spawns();
+    private TeamPlay.Attackers attackers = new TeamPlay.Attackers();
+    private TeamPlay.DefendClock defend = new TeamPlay.DefendClock();
+    private TeamPlay.Rides rides = new TeamPlay.Rides();
+    private TeamPlay.VehicleHits vehicleHits = new TeamPlay.VehicleHits();
+    /** Здоровье отмеченных машин на прошлом опросе — урон видно по его падению ({@link #pollVehicleDamage}). */
+    private final Map<UUID, Float> vehicleHealth = new HashMap<>();
+
+    private void resetTeamPlay() {
+        fobOnce = new TeamPlay.Once();
+        rallyCd = new TeamPlay.Cooldown(TeamPlay.RALLY_COOLDOWN);
+        spawns = new TeamPlay.Spawns();
+        attackers = new TeamPlay.Attackers();
+        defend = new TeamPlay.DefendClock();
+        rides = new TeamPlay.Rides();
+        vehicleHits = new TeamPlay.VehicleHits();
+        vehicleHealth.clear();
+    }
+
+    /** Счётчик игрока по uuid (+1) и плашка «+XP», если он в сети; вышедшему — без плашки. */
+    private void credit(
+            MinecraftServer server, String uuid, Category c, java.util.function.Consumer<PlayerMatchStats> inc) {
+        if (!active || uuid == null || uuid.isEmpty()) return;
+        ServerPlayer p = null;
+        try {
+            p = server == null ? null : server.getPlayerList().getPlayer(UUID.fromString(uuid));
+        } catch (IllegalArgumentException e) {
+            log.warn("Командная игра: некорректный uuid {}", uuid);
+            return;
+        }
+        PlayerMatchStats s = p != null ? getOrCreate(p) : players.get(uuid);
+        if (s == null) return;
+        inc.accept(s);
+        award(p, s, c);
+    }
+
+    /** Свой ФОБ достроен: строителю (и поставившему радио) — раз на место и игрока. */
+    public void recordFobBuilt(MinecraftServer server, String uuid, String place) {
+        if (!active || !fobOnce.first(place + "|" + uuid)) return;
+        credit(server, uuid, Category.FOB_BUILT, s -> s.fobsBuilt++);
+    }
+
+    /** Поставил ралли — не чаще раза в 2 минуты. */
+    public void recordRallyPlaced(ServerPlayer p) {
+        if (!active || p == null || !rallyCd.take(p.getStringUUID(), GameClock.serverTicks(p.server))) return;
+        credit(p.server, p.getStringUUID(), Category.RALLY_PLACED, s -> s.ralliesPlaced++);
+    }
+
+    /** Союзник появился на ФОБе/ралли {@code ownerUuid}: владельцу очко (не за себя, раз в 30 с с игрока). */
+    public void recordSpawnOn(ServerPlayer spawner, String ownerUuid) {
+        if (!active || spawner == null) return;
+        if (!spawns.credit(ownerUuid, spawner.getStringUUID(), GameClock.serverTicks(spawner.server))) return;
+        credit(spawner.server, ownerUuid, Category.SPAWN_ON, s -> s.spawnsOn++);
+    }
+
+    /** Ключ постройки для учёта атакующих: измерение и блок. */
+    public static String structureKey(Level level, BlockPos pos) {
+        return level.dimension().location() + "|" + pos.asLong();
+    }
+
+    /** Кто-то бьёт ФОБ или ралли (взрыв, пуля, подкоп лопатой, руками) — запомнить последнего. */
+    public void recordStructureHit(Level level, BlockPos pos, ServerPlayer attacker) {
+        if (!active || attacker == null || attacker.getTeam() == null) return;
+        attackers.hit(
+                structureKey(level, pos),
+                attacker.getStringUUID(),
+                attacker.getTeam().getName(),
+                GameClock.serverTicks(attacker.server));
+    }
+
+    /** ФОБ (или ралли) команды {@code ownerTeam} погиб не от своего разбора: последнему врагу — очки. */
+    public void recordStructureKilled(Level level, BlockPos pos, String ownerTeam, boolean fob) {
+        MinecraftServer server = level.getServer();
+        if (!active || server == null) return;
+        String killer = attackers.killer(structureKey(level, pos), ownerTeam, GameClock.serverTicks(server));
+        if (killer == null) return;
+        if (fob) credit(server, killer, Category.FOB_KILL, s -> s.fobKills++);
+        else credit(server, killer, Category.RALLY_KILL, s -> s.rallyKills++);
+    }
+
+    /** Свою постройку разобрали свои — память об атакующих не нужна. */
+    public void forgetStructure(Level level, BlockPos pos) {
+        attackers.forget(structureKey(level, pos));
+    }
+
+    /** Сел в технику PWP: точка посадки пассажира. */
+    public void recordBoard(ServerPlayer passenger) {
+        if (!active || passenger == null) return;
+        rides.board(passenger.getStringUUID(), passenger.getX(), passenger.getZ());
+    }
+
+    /** Вышел из техники: водителю очко за подвоз, если высадил далеко от посадки. */
+    public void recordExit(ServerPlayer passenger, ServerPlayer driver) {
+        if (!active || passenger == null) return;
+        boolean sameTeam = driver != null
+                && passenger.getTeam() != null
+                && passenger.getTeam().isAlliedTo(driver.getTeam());
+        String d = driver == null ? null : driver.getStringUUID();
+        long now = GameClock.serverTicks(passenger.server);
+        if (rides.exit(passenger.getStringUUID(), d, sameTeam, passenger.getX(), passenger.getZ(), now)) {
+            credit(passenger.server, d, Category.TRANSPORT, s -> s.transports++);
+        }
+    }
+
+    /**
+     * Раз в 10 тиков: урон по отмеченной технике — по падению здоровья и последнему источнику урона машины
+     * ({@code DamageOwner}); нужен для «помощи в уничтожении». Миксина в SBW нет.
+     */
+    void pollVehicleDamage(MinecraftServer server) {
+        ServerLevel level = server.overworld();
+        WarfareWorldData data = WarfareWorldData.get(level);
+        long now = GameClock.serverTicks(server);
+        java.util.Set<UUID> alive = new java.util.HashSet<>();
+        for (WarfareWorldData.VehicleRecord r : data.vehicles.markedVehicles) {
+            if ("Mine".equals(r.type)) continue;
+            Entity v = level.getEntity(r.uuid);
+            if (v == null || !v.isAlive()) continue;
+            alive.add(r.uuid);
+            float hp = vehicleHp(v);
+            Float was = vehicleHealth.put(r.uuid, hp);
+            if (was == null || hp >= was) continue;
+            ServerPlayer culprit = lastCulprit(v, server);
+            if (culprit != null && culprit.getTeam() != null) {
+                vehicleHits.hit(
+                        v.getStringUUID(),
+                        culprit.getStringUUID(),
+                        culprit.getTeam().getName(),
+                        now);
+            }
+        }
+        vehicleHealth.keySet().retainAll(alive);
+    }
+
+    private static float vehicleHp(Entity v) {
+        if (v instanceof com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity sbw) return sbw.getHealth();
+        return Float.MAX_VALUE;
+    }
+
+    private static ServerPlayer lastCulprit(Entity v, MinecraftServer server) {
+        try {
+            Object src = v.getClass().getMethod("getLastDamageSource").invoke(v);
+            if (src instanceof net.minecraft.world.damagesource.DamageSource ds) {
+                return com.pigeostudios.pwp.warfare.util.DamageOwner.of(ds, server);
+            }
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            com.pwp.api.util.LogOnce.warn(log, "MatchStatsTracker:lastCulprit", "Источник урона машины: исключение", e);
+        }
+        return null;
+    }
+
+    /**
+     * Раз в секунду: защита своей точки под угрозой (на точке своей команды есть живой враг) — каждые 30 с без
+     * простоя дают очко ({@link TeamPlay.DefendClock}).
+     */
+    private void defendTick(MinecraftServer server, long nowSec) {
+        ServerLevel level = server.overworld();
+        WarfareWorldData data = WarfareWorldData.get(level);
+        if (!data.match.isGameStarted || data.match.isPaused) return;
+        for (WarfareWorldData.CapturePoint point : data.match.capturePoints) {
+            String owner = point.owner;
+            if (owner == null || owner.equals("NEUTRAL")) continue;
+            List<ServerPlayer> in = new ArrayList<>();
+            boolean enemy = false;
+            for (ServerPlayer p : level.getEntitiesOfClass(ServerPlayer.class, point.area)) {
+                if (!p.isAlive() || p.isSpectator() || p.getTeam() == null || !point.isInside(p.position())) continue;
+                if (WarfareData.of(p).getBoolean(WarfareKeys.IS_DOWNED)) continue;
+                if (p.getTeam().getName().equalsIgnoreCase(owner)) in.add(p);
+                else enemy = true;
+            }
+            for (ServerPlayer p : in) {
+                if (defend.tick(p.getStringUUID(), nowSec, enemy, p.getX(), p.getZ(), p.getYRot(), p.getXRot())) {
+                    credit(server, p.getStringUUID(), Category.DEFEND, s -> s.defends++);
+                }
+            }
+        }
+    }
+
     // ====== «+XP» и сэмплер ролей ======
 
     /** Прирост очков категории → плашка «+N XP · причина» игроку (если он в сети). */
@@ -260,6 +454,8 @@ public class MatchStatsTracker {
     public void tick(MinecraftServer server) {
         if (!active) return;
         long t = GameClock.serverTicks(server);
+        if (t % 10 == 0) pollVehicleDamage(server);
+        if (t % 20 == 0) defendTick(server, t / 20);
         if (t % 20 == 0) {
             for (ServerPlayer p : server.getPlayerList().getPlayers()) {
                 if (p.isSpectator() || !p.isAlive() || p.getTeam() == null) continue;

@@ -26,6 +26,7 @@ public class PacketSyncSquads {
             // часы лидера на сервере — подсказка в списке отрядов (в мир не пишутся)
             int hours = com.pigeostudios.pwp.warfare.squad.SquadActions.leaderHours(s);
             if (hours >= 0) t.putInt("LeaderHours", hours);
+            t.remove("RallyOwner"); // uuid поставившего ралли клиенту не нужен
             list.add(t);
         }
 

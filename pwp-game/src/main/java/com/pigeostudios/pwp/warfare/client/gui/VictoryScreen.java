@@ -337,7 +337,20 @@ public class VictoryScreen extends Screen {
 
     private static boolean countable(String id) {
         return switch (id) {
-            case "kill", "assist", "revive", "capture", "vehicle", "teamkill" -> true;
+            case "kill",
+                    "assist",
+                    "revive",
+                    "capture",
+                    "vehicle",
+                    "teamkill",
+                    "fob_built",
+                    "rally_placed",
+                    "spawn_on",
+                    "fob_kill",
+                    "rally_kill",
+                    "defend",
+                    "transport",
+                    "vehicle_assist" -> true;
             default -> false;
         };
     }

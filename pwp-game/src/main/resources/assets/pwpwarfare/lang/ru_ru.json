@@ -1856,5 +1856,13 @@
     "pwpwarfare.victory.degree.decisive.lose": "Полное поражение",
     "pwpwarfare.victory.degree.crushing.win": "Сокрушительная победа",
     "pwpwarfare.victory.degree.crushing.lose": "Разгром",
-    "pwpwarfare.intro.vs": "VS"
+    "pwpwarfare.intro.vs": "VS",
+    "pwpwarfare.xp.reason.fob_built": "ФОБ построен",
+    "pwpwarfare.xp.reason.rally_placed": "Ралли поставлено",
+    "pwpwarfare.xp.reason.spawn_on": "Союзник появился на вашей точке",
+    "pwpwarfare.xp.reason.fob_kill": "Вражеский ФОБ разрушен",
+    "pwpwarfare.xp.reason.rally_kill": "Вражеское ралли разрушено",
+    "pwpwarfare.xp.reason.defend": "Оборона точки",
+    "pwpwarfare.xp.reason.transport": "Подвоз бойцов",
+    "pwpwarfare.xp.reason.vehicle_assist": "Помощь в уничтожении техники"
 }

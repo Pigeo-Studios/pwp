@@ -68,6 +68,10 @@ public final class ShovelService {
             case DISMANTLE, DIG -> {
                 if (p.isCreative()) EntrenchingToolItem.addCreativeDismantleProgressToBE(be);
                 else EntrenchingToolItem.addDismantleProgressToBE(be, enemy);
+                // подкоп вражеского радио — для очков «ФОБ разрушен»
+                if (enemy && be instanceof com.pigeostudios.pwp.warfare.block.HubBlockEntity) {
+                    com.pigeostudios.pwp.warfare.stats.MatchStatsTracker.get().recordStructureHit(level, pos, p);
+                }
                 if (now % 20 == 10) effects(level, p, pos, state);
             }
             default -> PlayerFeedback.info(p, "gui.pwpwarfare.prompt.blueprint_lmb");

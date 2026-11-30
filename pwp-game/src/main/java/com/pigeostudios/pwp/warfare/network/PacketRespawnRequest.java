@@ -154,6 +154,8 @@ public record PacketRespawnRequest(String type) implements Net.C2S {
             ResourceKey<Level> targetDimension = level.dimension();
             String currentDim = level.dimension().location().toString();
             boolean useCustomSpawn = false;
+            // владелец ралли/ФОБа, на котором появился боец (очко «союзник появился на твоём»), "" — мейн
+            String spawnOwner = "";
             String team = "NEUTRAL";
             if (player.getTeam() != null) {
                 team = player.getTeam().getName().equalsIgnoreCase("Blue") ? "BLUE" : "RED";
@@ -200,6 +202,8 @@ public record PacketRespawnRequest(String type) implements Net.C2S {
                         targetPos = mainSpawns.get(currentDim);
                         player.sendSystemMessage(Component.translatable("pwpwarfare.msg.spawn.rally_blocked")
                                 .withStyle(ChatFormatting.YELLOW));
+                    } else {
+                        spawnOwner = mySquad.rallyOwner;
                     }
                 }
             } else if (spawn.kind() == SpawnRules.SpawnType.Kind.HUB) {
@@ -246,6 +250,8 @@ public record PacketRespawnRequest(String type) implements Net.C2S {
                             targetPos = mainSpawns.get(currentDim);
                             player.sendSystemMessage(Component.translatable("pwpwarfare.msg.spawn.fob_blocked")
                                     .withStyle(ChatFormatting.YELLOW));
+                        } else {
+                            spawnOwner = h.owner;
                         }
                         break;
                     }
@@ -268,6 +274,9 @@ public record PacketRespawnRequest(String type) implements Net.C2S {
                 if (data.match.isGameStarted && !withoutKit) {
                     // и атакующим в подготовке Invasion (как в Squad) — их держит мейн
                     ResupplyHandler.applyKitOnSpawn(player, data);
+                }
+                if (data.match.isGameStarted && spawnOwner != null && !spawnOwner.isEmpty()) {
+                    com.pigeostudios.pwp.warfare.stats.MatchStatsTracker.get().recordSpawnOn(player, spawnOwner);
                 }
             } else {
                 player.sendSystemMessage(Component.translatable("pwpwarfare.msg.spawn.unavailable")

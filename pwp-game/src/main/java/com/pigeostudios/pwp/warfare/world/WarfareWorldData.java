@@ -747,6 +747,8 @@ public class WarfareWorldData extends SavedData {
         public int materials;
         /** Боеприпасы ФОБа (отдельно от очков стройки). */
         public int ammo;
+        /** Кто поставил радио (uuid): очки «союзник появился на твоём ФОБе» и «ФОБ достроен». */
+        public String owner = "";
 
         public HubInfo(BlockPos pos, String team, boolean constructed, String dimension) {
             this.pos = pos;
@@ -765,6 +767,7 @@ public class WarfareWorldData extends SavedData {
             tag.putString("Dimension", this.dimension != null ? this.dimension : "minecraft:overworld");
             tag.putInt("Materials", this.materials);
             tag.putInt("Ammo", this.ammo);
+            if (this.owner != null && !this.owner.isEmpty()) tag.putString("Owner", this.owner);
             return tag;
         }
 
@@ -780,6 +783,7 @@ public class WarfareWorldData extends SavedData {
             if (tag.contains("Ammo")) {
                 h.ammo = tag.getInt("Ammo");
             }
+            h.owner = tag.getString("Owner");
 
             return h;
         }
@@ -1117,6 +1121,9 @@ public class WarfareWorldData extends SavedData {
         public String leader;
         public boolean isLocked = false;
         public BlockPos rallyPos = null;
+        /** Кто поставил ралли (uuid): очко «союзник появился на твоём ралли». */
+        public String rallyOwner = "";
+
         public String dimension;
         public String rallyDimension;
         public List<String> members = new ArrayList<>();
@@ -1171,6 +1178,7 @@ public class WarfareWorldData extends SavedData {
             if (this.rallyPos != null) {
                 tag.putLong("RallyPos", this.rallyPos.asLong());
                 tag.putString("RallyDim", this.rallyDimension != null ? this.rallyDimension : "minecraft:overworld");
+                if (this.rallyOwner != null && !this.rallyOwner.isEmpty()) tag.putString("RallyOwner", this.rallyOwner);
             }
 
             tag.putString("BravoLeader", this.bravoLeader);
@@ -1253,6 +1261,7 @@ public class WarfareWorldData extends SavedData {
             if (tag.contains("RallyPos")) {
                 s.rallyPos = BlockPos.of(tag.getLong("RallyPos"));
                 s.rallyDimension = tag.contains("RallyDim") ? tag.getString("RallyDim") : dim;
+                s.rallyOwner = tag.getString("RallyOwner");
             }
 
             s.bravoLeader = tag.getString("BravoLeader");

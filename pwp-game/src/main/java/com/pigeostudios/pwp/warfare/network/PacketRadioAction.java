@@ -216,8 +216,10 @@ public class PacketRadioAction {
                 level.sendBlockUpdated(targetPos, level.getBlockState(targetPos), level.getBlockState(targetPos), 3);
             }
 
-            data.structures.hubs.add(new WarfareWorldData.HubInfo(
-                    targetPos, playerTeam, false, level.dimension().location().toString()));
+            WarfareWorldData.HubInfo placed = new WarfareWorldData.HubInfo(
+                    targetPos, playerTeam, false, level.dimension().location().toString());
+            placed.owner = player.getStringUUID();
+            data.structures.hubs.add(placed);
             // без логистики запас привезти некому — новый ФОБ сразу с запасом одного грузовика
             int start = com.pigeostudios.pwp.warfare.match.SmallModeRules.fobStartSupply(logistics);
             if (start > 0 && level.getBlockEntity(targetPos) instanceof HubBlockEntity hub) {
@@ -347,7 +349,9 @@ public class PacketRadioAction {
         }
 
         squad.rallyPos = pos;
+        squad.rallyOwner = player.getStringUUID();
         squad.rallyDimension = level.dimension().location().toString();
+        com.pigeostudios.pwp.warfare.stats.MatchStatsTracker.get().recordRallyPlaced(player);
         squad.rallyExpiryTick = GameClock.worldTicks(level) + 12000L;
         if (be instanceof RallyPointBlockEntity rbe) {
             rbe.setExpiryTick(squad.rallyExpiryTick);

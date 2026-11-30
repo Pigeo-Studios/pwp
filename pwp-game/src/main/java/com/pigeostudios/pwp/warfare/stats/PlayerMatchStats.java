@@ -47,6 +47,15 @@ public class PlayerMatchStats {
     public int vehiclesDestroyed;
     public int airVehiclesDestroyed;
     public int teamKills;
+    // командная игра (фича 1 AAS): штуки, очки — ScoreRules
+    public int fobsBuilt;
+    public int ralliesPlaced;
+    public int spawnsOn;
+    public int fobKills;
+    public int rallyKills;
+    public int defends;
+    public int transports;
+    public int vehicleAssists;
 
     public long survivalTime;
 
@@ -112,7 +121,9 @@ public class PlayerMatchStats {
                 suppliesDelivered,
                 healingDone,
                 buildTicks,
-                teamKills);
+                teamKills,
+                new ScoreRules.TeamCounts(
+                        fobsBuilt, ralliesPlaced, spawnsOn, fobKills, rallyKills, defends, transports, vehicleAssists));
     }
 
     /** Очки матча — одна формула для табло, итогов и XP. */

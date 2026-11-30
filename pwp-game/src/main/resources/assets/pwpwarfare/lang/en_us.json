@@ -1856,5 +1856,13 @@
     "pwpwarfare.victory.degree.decisive.lose": "Decisive defeat",
     "pwpwarfare.victory.degree.crushing.win": "Crushing victory",
     "pwpwarfare.victory.degree.crushing.lose": "Rout",
-    "pwpwarfare.intro.vs": "VS"
+    "pwpwarfare.intro.vs": "VS",
+    "pwpwarfare.xp.reason.fob_built": "FOB built",
+    "pwpwarfare.xp.reason.rally_placed": "Rally placed",
+    "pwpwarfare.xp.reason.spawn_on": "Ally spawned on your point",
+    "pwpwarfare.xp.reason.fob_kill": "Enemy FOB destroyed",
+    "pwpwarfare.xp.reason.rally_kill": "Enemy rally destroyed",
+    "pwpwarfare.xp.reason.defend": "Defending the point",
+    "pwpwarfare.xp.reason.transport": "Troop transport",
+    "pwpwarfare.xp.reason.vehicle_assist": "Vehicle kill assist"
 }

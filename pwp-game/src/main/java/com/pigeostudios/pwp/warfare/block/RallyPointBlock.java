@@ -69,6 +69,10 @@ public class RallyPointBlock extends BaseEntityBlock {
             } else if (state.getBlock() == ModBlocks.RED_RALLY_BLOCK.get()) {
                 rallyTeam = "RED";
             }
+            if (!rallyTeam.equals(breakerTeam) && player instanceof net.minecraft.server.level.ServerPlayer sp) {
+                // враг ломает ралли руками — для очков «ралли разрушено»
+                com.pigeostudios.pwp.warfare.stats.MatchStatsTracker.get().recordStructureHit(level, pos, sp);
+            }
             if (rallyTeam.equals(breakerTeam)) {
                 rallyBe.wasDismantled = true;
                 rallyBe.setChanged();
@@ -115,6 +119,9 @@ public class RallyPointBlock extends BaseEntityBlock {
             WarfareWorldData data = WarfareWorldData.get(serverLevel);
             if (!rallyBe.isDecay && !rallyBe.wasDismantled) {
                 int penalty = 20;
+                String owner = state.getBlock() == ModBlocks.BLUE_RALLY_BLOCK.get() ? "BLUE" : "RED";
+                com.pigeostudios.pwp.warfare.stats.MatchStatsTracker.get()
+                        .recordStructureKilled(serverLevel, pos, owner, false);
                 if (state.getBlock() == ModBlocks.BLUE_RALLY_BLOCK.get()) {
                     data.match.blueTickets = Math.max(0, data.match.blueTickets - penalty);
                     tellTeam(

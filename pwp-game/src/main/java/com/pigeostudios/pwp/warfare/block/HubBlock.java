@@ -135,6 +135,9 @@ public class HubBlock extends BaseEntityBlock {
             if ((Boolean) state.getValue(CONSTRUCTED)) {
                 String hubTeam = hub.getTeam();
                 if (!hub.wasDismantled && !hubTeam.equals("NEUTRAL")) {
+                    // врагу, разрушившему ФОБ, — только «+XP» (тикеты ему не видны)
+                    com.pigeostudios.pwp.warfare.stats.MatchStatsTracker.get()
+                            .recordStructureKilled(serverLevel, pos, hubTeam, true);
                     int penalty = WarfareConfig.FOB_DESTROY_PENALTY.get();
                     if (hubTeam.equalsIgnoreCase("BLUE")) {
                         data.match.blueTickets = Math.max(0, data.match.blueTickets - penalty);

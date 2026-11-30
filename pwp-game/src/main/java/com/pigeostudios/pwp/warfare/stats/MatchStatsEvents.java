@@ -30,6 +30,30 @@ public final class MatchStatsEvents {
         t.tick(e.getServer());
     }
 
+    /**
+     * Подвоз людей (очко TRANSPORT водителю): посадка в технику PWP запоминает точку, высадка далеко от неё — очко
+     * водителю (первый пассажир машины, не сам высаживающийся). Отменённые посадки сюда не приходят.
+     */
+    @SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.LOWEST)
+    public static void onMount(net.minecraftforge.event.entity.EntityMountEvent e) {
+        if (e.getLevel().isClientSide()) return;
+        if (!(e.getEntityMounting() instanceof net.minecraft.server.level.ServerPlayer p)) return;
+        net.minecraft.world.entity.Entity vehicle = e.getEntityBeingMounted();
+        if (vehicle == null
+                || !com.pigeostudios.pwp.warfare.data.state.WarfareData.of(vehicle)
+                        .contains(com.pigeostudios.pwp.warfare.data.state.WarfareKeys.VEHICLE_TEAM)) return;
+        MatchStatsTracker t = MatchStatsTracker.get();
+        if (e.isMounting()) {
+            t.recordBoard(p);
+        } else if (e.isDismounting()) {
+            net.minecraft.server.level.ServerPlayer driver =
+                    vehicle.getFirstPassenger() instanceof net.minecraft.server.level.ServerPlayer d && d != p
+                            ? d
+                            : null;
+            t.recordExit(p, driver);
+        }
+    }
+
     /** Матч-сервер: карта и режим в «Баг или идея» (этап 7); на лобби — «lobby». */
     @SubscribeEvent
     public static void onServerStarted(net.minecraftforge.event.server.ServerStartedEvent e) {
