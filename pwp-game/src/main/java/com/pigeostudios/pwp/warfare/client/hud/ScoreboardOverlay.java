@@ -216,7 +216,8 @@ public final class ScoreboardOverlay {
     }
 
     private static String roleName(Row r) {
-        return r.role().isEmpty()
+        // «Unassigned» — служебное имя «без роли» (CURRENT_KIT), игроку его не показываем
+        return r.role().isEmpty() || "Unassigned".equals(r.role())
                 ? "—"
                 : com.pigeostudios.pwp.warfare.client.gui.deploy.DeployData.getDisplayName(r.role());
     }
