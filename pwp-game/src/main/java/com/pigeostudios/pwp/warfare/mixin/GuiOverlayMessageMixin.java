@@ -26,4 +26,15 @@ public abstract class GuiOverlayMessageMixin {
         FeedbackMessageBlock.show(component);
         ci.cancel();
     }
+
+    // Заголовок/подзаголовок (/title) — только запомнить текст: TitleFit ужимает блок по ширине экрана
+    @Inject(method = "setTitle(Lnet/minecraft/network/chat/Component;)V", at = @At("HEAD"))
+    private void pwp$captureTitle(Component component, CallbackInfo ci) {
+        com.pigeostudios.pwp.warfare.client.TitleFit.onTitle(component);
+    }
+
+    @Inject(method = "setSubtitle(Lnet/minecraft/network/chat/Component;)V", at = @At("HEAD"))
+    private void pwp$captureSubtitle(Component component, CallbackInfo ci) {
+        com.pigeostudios.pwp.warfare.client.TitleFit.onSubtitle(component);
+    }
 }

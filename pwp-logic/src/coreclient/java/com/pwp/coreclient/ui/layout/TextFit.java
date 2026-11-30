@@ -15,6 +15,19 @@ public final class TextFit {
     private TextFit() {}
 
     /**
+     * Масштаб, при котором блок ширины {@code contentWidth} влезает в {@code maxWidth}: 1 — влезает как есть, иначе
+     * меньше 1 (не меньше {@link #MIN_SCALE}, чтобы текст оставался читаемым). Для текста, который нельзя перенести
+     * (заголовок экрана /title).
+     */
+    public static float fitScale(int contentWidth, int maxWidth) {
+        if (contentWidth <= 0 || contentWidth <= maxWidth) return 1F;
+        return Math.max(MIN_SCALE, Math.max(0, maxWidth) / (float) contentWidth);
+    }
+
+    /** Меньше этого {@link #fitScale} не ужимает. */
+    public static final float MIN_SCALE = 0.25F;
+
+    /**
      * Строка, укладывающаяся в {@code maxWidth}: как есть, либо самый длинный префикс + «…»
      * (хвостовые пробелы перед «…» срезаются). Если не влезает даже «…» — пустая строка.
      */
