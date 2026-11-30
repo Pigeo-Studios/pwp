@@ -10,7 +10,9 @@ import java.util.regex.Pattern;
 /**
  * «Баг или идея» из игры (этап 7): вид, текст и хвост клиентского лога. Лог чистится ДВАЖДЫ — на клиенте перед
  * отправкой и на сервере перед записью в core (клиенту не доверяем): без токенов, ключей, паролей, IP, почты и
- * имени пользователя Windows в путях.
+ * имени пользователя Windows в путях. Ресурсные id {@code namespace:path} ({@code minecraft:textures/…png}) не
+ * трогаются: по ним ищут битую текстуру/модель (от них защищены только «похожие на ключ» hex/base64/JWT; токен
+ * после {@code token=}, почта и адреса режутся и внутри).
  */
 public final class FeedbackRules {
     public static final String BUG = "bug";
@@ -41,20 +43,16 @@ public final class FeedbackRules {
 
     private FeedbackRules() {}
 
+    /** Секреты по ключу и адреса: режутся везде, в т.ч. внутри ресурсных id. */
     private static final Pattern[] SECRETS = {
-        // --accessToken XXX, --uuid XXX и т.п. в командной строке лаунчера
-        Pattern.compile("(?i)(--?(?:access_?token|accesstoken|session|password|token|uuid|xuid|clientid)[ =])\\S+"),
+        // --accessToken XXX, --uuid XXX, --username XXX и т.п. в командной строке лаунчера
+        Pattern.compile(
+                "(?i)(--?(?:access_?token|accesstoken|session|password|token|uuid|xuid|clientid|username)[ =])\\S+"),
         // token=…, "apiKey": "…", Authorization: Bearer …
         Pattern.compile(
                 "(?i)((?:access_?token|refresh_?token|api_?key|apikey|secret|password|passwd|pwd|token|session_?key"
                         + "|hmac|auth|authorization|key)\\\"?\\s*[:=]\\s*\\\"?)(?:bearer\\s+)?[^\\s\\\",;&]+"),
         Pattern.compile("(?i)(bearer\\s+)[A-Za-z0-9._~+/=-]+"),
-        // JWT
-        Pattern.compile("()eyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}"),
-        // длинные hex/base64-подобные строки (ключи, хеши сессий)
-        Pattern.compile("()(?<![A-Za-z0-9])[A-Fa-f0-9]{32,}(?![A-Za-z0-9])"),
-        // (с цифрой: пути классов «com/pwp/…» в стектрейсе цифр обычно не содержат и остаются)
-        Pattern.compile("()(?<![A-Za-z0-9+/])(?=[A-Za-z0-9+/_-]*\\d)[A-Za-z0-9+/_-]{40,}={0,2}(?![A-Za-z0-9+/])"),
         // почта
         Pattern.compile("()[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}"),
         // IPv4 (с портом) и IPv6
@@ -64,6 +62,30 @@ public final class FeedbackRules {
                 + "|(?:[0-9A-Fa-f]{1,4}:)*[0-9A-Fa-f]{0,4}::(?:[0-9A-Fa-f]{1,4}:)*[0-9A-Fa-f]{1,4})(?![0-9A-Za-z:])"),
     };
 
+    /** «Похоже на ключ» по виду строки — ресурсные id от этих шаблонов защищены ({@link #RESOURCE_ID}). */
+    private static final Pattern[] BLOBS = {
+        // JWT
+        Pattern.compile("()eyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}"),
+        // длинные hex/base64-подобные строки (ключи, хеши сессий)
+        Pattern.compile("()(?<![A-Za-z0-9])[A-Fa-f0-9]{32,}(?![A-Za-z0-9])"),
+        // (с цифрой: пути классов «com/pwp/…» в стектрейсе цифр обычно не содержат и остаются)
+        Pattern.compile("()(?<![A-Za-z0-9+/])(?=[A-Za-z0-9+/_-]*\\d)[A-Za-z0-9+/_-]{40,}={0,2}(?![A-Za-z0-9+/])"),
+    };
+
+    /**
+     * Ресурсный id Minecraft {@code namespace:path} — как у ResourceLocation, только строчные: namespace
+     * {@code [a-z0-9_.-]} не короче 2 и с буквой (не диск «c:», не IP с портом), path не с «/» (не URL «http://»).
+     */
+    private static final Pattern RESOURCE_ID = Pattern.compile(
+            "(?<![A-Za-z0-9_.:/\\\\-])(?=[a-z0-9_.-]*[a-z])[a-z0-9_.-]{2,}:[a-z0-9_.-][a-z0-9_./-]*(?![A-Za-z0-9_./:\\\\-])");
+
+    private static final Pattern HEX_PATH = Pattern.compile("[0-9a-f]{32,}");
+
+    /** Скобки заглушки защищённого id: управляющие символы из строки уже убраны — с текстом лога не спутать. */
+    private static final char HOLD_OPEN = '\u0001';
+
+    private static final char HOLD_CLOSE = '\u0002';
+
     /** Имя пользователя в путях (с пробелами): C:\Users\<имя>\…, /home/<имя>/…, /Users/<имя>/…. */
     private static final Pattern USER_PATH = Pattern.compile("(?i)([\\\\/](?:users|home)[\\\\/])[^\\\\/\"']+");
 
@@ -72,6 +94,24 @@ public final class FeedbackRules {
         if (line == null) return "";
         String s = line.replaceAll("[\\p{Cntrl}&&[^\t]]", " ");
         for (Pattern p : SECRETS) s = replaceKeepingPrefix(p, s);
+        // ресурсные id (minecraft:textures/…png) прячутся от «похожих на ключ» шаблонов и возвращаются как были
+        List<String> held = new ArrayList<>();
+        Matcher rm = RESOURCE_ID.matcher(s);
+        StringBuilder hb = new StringBuilder();
+        while (rm.find()) {
+            String id = rm.group();
+            // «sid:<32+ hex>» — ключ, а не ресурс: без защиты
+            if (HEX_PATH.matcher(id.substring(id.indexOf(':') + 1)).matches()) {
+                rm.appendReplacement(hb, Matcher.quoteReplacement(id));
+                continue;
+            }
+            rm.appendReplacement(hb, Matcher.quoteReplacement(HOLD_OPEN + Integer.toString(held.size()) + HOLD_CLOSE));
+            held.add(id);
+        }
+        rm.appendTail(hb);
+        s = hb.toString();
+        for (Pattern p : BLOBS) s = replaceKeepingPrefix(p, s);
+        for (int i = 0; i < held.size(); i++) s = s.replace(HOLD_OPEN + Integer.toString(i) + HOLD_CLOSE, held.get(i));
         s = USER_PATH.matcher(s).replaceAll("$1" + Matcher.quoteReplacement("<user>"));
         return s.length() > MAX_LINE ? s.substring(0, MAX_LINE) + "…" : s;
     }
