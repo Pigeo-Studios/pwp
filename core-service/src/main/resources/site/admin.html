@@ -5,12 +5,28 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>PWP Модерация</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#0e1113;--panel:#161a1d;--panel2:#1c2125;--line:#2a3035;--text:#e4e6e8;--muted:#8d969c;--acc:#c9a227;--ok:#57b607;--bad:#ed4040}
+/* та же тактическая палитра, что у главной сайта (этап 11) */
+:root{--bg:#121411;--panel:#1c2019;--panel2:#232821;--line:#343a2e;--text:#e3e4d8;--muted:#9a9f8c;--acc:#ff7a1a;--olive:#5f6b3a;--olive2:#7d8a4c;--khaki:#b9a97a;--ok:#8fbf3f;--bad:#e5483d;--mono:"JetBrains Mono",ui-monospace,Consolas,monospace}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 .wrap{max-width:1100px;margin:0 auto;padding:16px}
-h1{font-size:22px;margin:4px 0 14px}
+h1,h3{font-family:"Black Ops One",Impact,sans-serif;font-weight:400;letter-spacing:.05em}
+h1{font-size:24px;margin:4px 0 14px}
+.fbars{display:grid;gap:6px;margin:10px 0}
+.fbar{display:grid;grid-template-columns:minmax(110px,26%) 1fr 110px;gap:10px;align-items:center}
+.fbar .t{height:22px;background:var(--panel2);border:1px solid var(--line);overflow:hidden}
+.fbar .t i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--olive),var(--olive2));transition:width .8s ease}
+.fbar:first-child .t i{background:linear-gradient(90deg,#c25a10,var(--acc))}
+.fbar .n{font-family:var(--mono);text-align:right}
+.rtiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin:10px 0}
+.rtile{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--acc);padding:12px 14px}
+.rtile .k{font:700 12px/1 var(--mono);letter-spacing:.14em;color:var(--khaki)}
+.rtile .v{font:700 34px/1.2 var(--mono)}
+@media (prefers-reduced-motion:reduce){.fbar .t i{transition:none}}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 input,select,textarea{background:var(--panel2);border:1px solid var(--line);color:var(--text);padding:8px 10px;border-radius:6px;font:inherit}
 button{background:var(--panel2);border:1px solid var(--line);color:var(--text);padding:7px 12px;border-radius:6px;cursor:pointer;font:inherit}
@@ -94,9 +110,11 @@ section{display:none}section.on{display:block}
     <div class="row"><label>Период, дней <input id="mDays" type="number" min="1" max="365" value="7" style="width:70px"></label><button id="mLoad">Обновить</button></div>
     <h3>Воронка новичка</h3>
     <div class="muted">Уникальные игроки за период: «дошли» — сделали шаг хоть раз; «по порядку» — сделали шаг и все предыдущие (голосование — необязательный шаг: его нет, когда вариант один).</div>
+    <div class="fbars" id="mFunnelBars"></div>
     <div class="tbl" style="margin-top:6px"><table><thead><tr><th>Шаг</th><th>Дошли</th><th>По порядку</th><th>От лобби</th></tr></thead><tbody id="mFunnel"></tbody></table></div>
     <h3>Удержание D1 / D7</h3>
     <div class="muted">Доля игроков, сыгравших матч ровно на 1-й / 7-й день после первого захода (дни по Москве; в когорту — только те, у кого этот день уже прошёл). Когорта — первый заход за последние N дней (для D7 берите период от 14).</div>
+    <div class="rtiles" id="mRetTiles"></div>
     <div class="tbl" style="margin-top:6px"><table><thead><tr><th></th><th>Когорта</th><th>Вернулись</th><th>Доля</th></tr></thead><tbody id="mRet"></tbody></table></div>
     <div class="muted" id="mNew"></div>
   </section>
@@ -264,8 +282,17 @@ async function loadMetrics() {
   const days = Math.max(1, Math.min(365, parseInt($('mDays').value, 10) || 7));
   const f = await call('GET', '/api/v1/admin/metrics/funnel?days=' + days);
   const fb = $('mFunnel'); fb.replaceChildren();
+  const bars = $('mFunnelBars'); bars.replaceChildren();
   if (f) {
     const base = f.steps.length ? f.steps[0].reached : 0;
+    // столбчатая воронка: ширина — «по порядку» от лобби
+    for (const s of f.steps) {
+      const row = el('div', null, 'fbar'); const t = el('div', null, 't'); const fill = el('i'); t.append(fill);
+      row.append(el('div', STEPS[s.step] || s.step), t, el('div', s.funnel + (base ? ' · ' + pct(s.funnel / base) : ''), 'n'));
+      bars.append(row);
+      const w = base ? Math.round(100 * s.funnel / base) + '%' : '0';
+      requestAnimationFrame(() => requestAnimationFrame(() => { fill.style.width = w; }));
+    }
     for (const s of f.steps) {
       const tr = el('tr');
       tr.append(el('td', STEPS[s.step] || s.step), el('td', s.reached), el('td', s.funnel), el('td', base ? pct(s.funnel / base) : '—'));
@@ -274,9 +301,13 @@ async function loadMetrics() {
   }
   const r = await call('GET', '/api/v1/admin/metrics/retention?days=' + Math.max(days, 14));
   const rb = $('mRet'); rb.replaceChildren();
+  const tiles = $('mRetTiles'); tiles.replaceChildren();
   if (r) {
     for (const k of ['d1', 'd7']) {
       const x = r[k]; const tr = el('tr');
+      const tile = el('div', null, 'rtile');
+      tile.append(el('div', k.toUpperCase(), 'k'), el('div', x.cohort ? pct(x.rate) : '—', 'v'), el('div', x.returned + ' из ' + x.cohort, 'muted'));
+      tiles.append(tile);
       tr.append(el('td', k.toUpperCase()), el('td', x.cohort), el('td', x.returned), el('td', x.cohort ? pct(x.rate) : '—'));
       rb.append(tr);
     }

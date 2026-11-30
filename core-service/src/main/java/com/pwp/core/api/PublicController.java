@@ -23,11 +23,16 @@ import java.util.Set;
  *   <li>{@code GET /api/v1/public/top?by=kd|kills|wins|playtime&limit=} — таблица лидеров
  *   <li>{@code GET /api/v1/public/player/{nickname}} — профиль игрока
  *   <li>{@code GET /api/v1/public/bans} — активные баны (ник, причина, до)
+ *   <li>{@code GET /api/v1/public/stats?days=7|30} — итоги сервера, онлайн и пик, график матчей/игроков по дням,
+ *       популярные режимы и роли (этап 11, кэш 60 с)
  *   <li>{@code GET /api/v1/public/seeding} — «до боя не хватает N»: онлайн сети, пороги лобби, идущий матч (этап 9)
  * </ul>
  */
 public class PublicController {
     private static final Set<String> ORDER = Set.of("kd", "kills", "wins", "playtime");
+    /** Агрегаты сайта и страницы игроков — не чаще раза в минуту на ключ (этап 11). */
+    static final PublicStats.Cached CACHE = new PublicStats.Cached(PublicStats.TTL_MS, System::currentTimeMillis);
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(PublicController.class);
 
     public PublicController(Javalin app) {
         app.get("/api/v1/public/online", ctx -> {
@@ -38,6 +43,20 @@ public class PublicController {
         });
 
         app.get("/api/v1/public/seeding", ctx -> ctx.json(ApiResponse.ok(NetworkController.publicSeeding())));
+
+        app.get("/api/v1/public/stats", ctx -> {
+            int days = "7".equals(ctx.queryParam("days")) ? 7 : 30;
+            Map<String, Object> m = CACHE.get("stats:" + days, () -> loadStats(days));
+            if (m == null) {
+                ctx.status(503).json(ApiResponse.error("stats unavailable"));
+                return;
+            }
+            // онлайн — живой, не из кэша
+            Map<String, Object> out = new LinkedHashMap<>(m);
+            out.put("online", NetworkController.publicTotalOnline());
+            out.put("peak", Math.max(NetworkController.recordOnline(), NetworkController.publicTotalOnline()));
+            ctx.json(ApiResponse.ok(out));
+        });
 
         app.get("/api/v1/public/top", ctx -> {
             String by = ctx.queryParam("by");
@@ -72,6 +91,10 @@ public class PublicController {
             m.put("lastJoin", p.lastJoin);
             m.put("rankKd", PlayerRepository.getPlayerRank(p.uuid, "kd"));
             m.put("banned", p.isBanned && !PlayerRepository.isBanExpired(p));
+            m.put("suppliesDelivered", s == null ? 0 : s.suppliesDelivered);
+            // этап 11: уровень, любимая роль, последние матчи, титул и нашивка (кэш 60 с на игрока)
+            Map<String, Object> extra = CACHE.get("player:" + p.uuid, () -> loadPlayerExtra(p.uuid));
+            if (extra != null) m.putAll(extra);
             ctx.json(ApiResponse.ok(m));
         });
 
@@ -85,6 +108,47 @@ public class PublicController {
             m.put("discordUrl", s == null ? "" : s.discordUrl);
             ctx.json(ApiResponse.ok(m));
         });
+    }
+
+    private static Map<String, Object> loadStats(int days) {
+        try {
+            java.time.LocalDate today = java.time.LocalDate.now(PublicStats.MSK);
+            java.time.LocalDate from = today.minusDays(days);
+            long sinceMs = from.atStartOfDay(PublicStats.MSK).toInstant().toEpochMilli();
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("totals", com.pwp.core.db.PublicStatsRepository.totals());
+            m.putAll(PublicStats.aggregate(
+                    com.pwp.core.db.PublicStatsRepository.recentMatches(sinceMs, from.toString()),
+                    com.pwp.core.db.PublicStatsRepository.recentPlayers(sinceMs, from.toString()),
+                    today,
+                    days));
+            return m;
+        } catch (Exception e) {
+            LOG.warn("Публичная статистика: не удалось посчитать", e);
+            return null;
+        }
+    }
+
+    private static Map<String, Object> loadPlayerExtra(String uuid) {
+        try {
+            Map<String, Object> m = new LinkedHashMap<>();
+            com.pwp.core.db.XpRepository.XpData xp = com.pwp.core.db.XpRepository.get(uuid);
+            int level = xp == null ? com.pwp.api.progress.LevelCurve.FIRST_LEVEL : xp.level;
+            long inLevel = xp == null ? 0 : xp.xp;
+            long cost = com.pwp.api.progress.LevelCurve.cost(level);
+            m.put("level", level);
+            m.put("prestige", xp == null ? 0 : xp.prestige);
+            m.put("xp", inLevel);
+            m.put("xpNext", cost);
+            m.put("levelProgress", PublicStats.levelProgress(inLevel, cost));
+            m.put("favoriteRole", PublicStats.favorite(com.pwp.core.db.PublicStatsRepository.roleCounts(uuid)));
+            m.put("lastMatches", com.pwp.core.db.PublicStatsRepository.lastMatches(uuid, 10));
+            m.putAll(com.pwp.core.db.PublicStatsRepository.badges(uuid));
+            return m;
+        } catch (Exception e) {
+            LOG.warn("Публичный профиль: не удалось дополнить", e);
+            return null;
+        }
     }
 
     private static Map<String, Object> stats(String nickname, PlayerStats s) {
