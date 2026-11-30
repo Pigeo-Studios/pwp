@@ -1,9 +1,2 @@
 role = "hat"
-description = "Россия · ХАТ — охота на технику — тяжёлая труба с кумулятивными боеприпасами · Оружие: АК-74М + РПГ-7В2 · Альтернативы: ред-дот"
 primary = { gun = "ak74m" }
-
-[slots]
-3 = { item = { id = "pointblank:fcl_rpg7v2", Count = 1 } }
-6 = { item = { id = "pointblank:fcl_rpg7v2_pg7vm", Count = 1 } }
-7 = { item = { id = "pointblank:fcl_rpg7v2_pg7vr", Count = 1 } }
-9 = { item = { id = "pointblank:fcl_pgo7", Count = 1 } }

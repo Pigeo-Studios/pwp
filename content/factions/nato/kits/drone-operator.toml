@@ -1,6 +1,2 @@
 role = "drone-operator"
-primary = { gun = "mp7", scope = "tacz:sight_t2" }
-
-[slots]
-14 = { item = { ammo = "$pistol", Count = 60 } }
-15 = false
+primary = { gun = "mp7" }

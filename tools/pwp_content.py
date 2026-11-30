@@ -309,18 +309,25 @@ def require(d: dict, keys, where: str):
 #   { gun = "ak74m", scope = "$reddot", muzzle, grip, stock, label = "Red Dot", title, mag, mode }
 #                                          — ствол TaCZ из content/guns.toml (label → «АК-74М (Red Dot)»)
 #   { ammo = "$primary", Count = 60 }      — патроны ствола (или ammo = "tacz:9mm")
+#   { ammo = "$primary", mags = 8 }        — 8 запасных магазинов ствола (Count = mags × mag ствола)
+# Патроны сверх стопки TaCZ (content/ammo.toml) раскладываются в следующие слоты: слот 10 с 8 магазинами .308
+# по 20 = 160 → 10: 48, 11: 48, 12: 48, 13: 16. Занятый следующий слот — ошибка сборки.
+# label из латиницы и «_» (reddot, optic, suppressed…) — ключ lang pwpwarfare.kit.alt.<label> («%s (коллиматор)»).
 # В описании и имени кита {x} — подпись переменной (у ствола — его name). [slots] в ките: "14" = false убирает
 # слот шаблона, "14" = { item = … } заменяет (resupply/saveNbt — из шаблона, если не заданы).
 KIT_RESERVED = {"role", "slots", "slotSkins", *KIT_FIELDS}
 ATTACH = (("scope", "AttachmentSCOPE"), ("muzzle", "AttachmentMUZZLE"), ("grip", "AttachmentGRIP"),
           ("stock", "AttachmentSTOCK"))
 GUN_KEYS = {"gun", "mag", "mode", "label", "title", *(k for k, _ in ATTACH)}
+_LABEL_KEY = re.compile(r"[a-z][a-z0-9_]*")
+ALT_LANG = "pwpwarfare.kit.alt."
 _PLACE = re.compile(r"\{([A-Za-z_][A-Za-z0-9_]*)\}")
 
 
 class Expander:
-    def __init__(self, guns: dict, scopes: list[dict], where: str):
+    def __init__(self, guns: dict, scopes: list[dict], where: str, stacks: dict | None = None):
         self.guns, self.scopes, self.where = guns, scopes, where
+        self.stacks = stacks or {}
 
     def var(self, name: str, seen=()):
         if name in seen:
@@ -360,9 +367,14 @@ class Expander:
             g = self.gun(v["gun"])
             tag = {"HasBulletInBarrel": 1, "GunId": g["id"], "GunFireMode": v.get("mode", g["mode"]),
                    "GunCurrentAmmoCount": v.get("mag", g["mag"])}
-            title = v.get("title") or (f"{g['name']} ({v['label']})" if v.get("label") else None)
-            if title:
-                tag["display"] = {"Name": '{"text":"%s"}' % title}
+            label = v.get("label")
+            if not v.get("title") and label and _LABEL_KEY.fullmatch(label):
+                tag["display"] = {"Name": json.dumps({"translate": ALT_LANG + label, "with": [g["name"]]},
+                                                     ensure_ascii=False, separators=(",", ":"))}
+            else:
+                title = v.get("title") or (f"{g['name']} ({label})" if label else None)
+                if title:
+                    tag["display"] = {"Name": '{"text":"%s"}' % title}
             for k, nbt in ATTACH:
                 if v.get(k):
                     tag[nbt] = {"id": "tacz:attachment", "Count": 1, "tag": {"AttachmentId": v[k]}}
@@ -370,7 +382,14 @@ class Expander:
         if isinstance(v, dict) and "ammo" in v:
             a = v["ammo"]
             ammo_id = self.gun(a["gun"])["ammo"] if isinstance(a, dict) else a
-            return {"id": "tacz:ammo", "Count": v.get("Count", 1), "tag": {"AmmoId": ammo_id}}
+            count = v.get("Count", 1)
+            if "mags" in v:
+                if not isinstance(a, dict):
+                    raise ContentError(f"{self.where}: mags — только у патронов ствола (ammo = \"$primary\")")
+                if "Count" in v:
+                    raise ContentError(f"{self.where}: у патронов и mags, и Count — оставь одно")
+                count = int(v["mags"]) * int(a.get("mag", self.gun(a["gun"])["mag"]))
+            return {"id": "tacz:ammo", "Count": count, "tag": {"AmmoId": ammo_id}}
         return v
 
     def text(self, s):
@@ -382,6 +401,36 @@ class Expander:
             return self.gun(x["gun"])["name"] if isinstance(x, dict) and "gun" in x else str(x)
 
         return _PLACE.sub(sub, s)
+
+
+def load_stacks() -> dict:
+    """Размер стопки патронов TaCZ по AmmoId (content/ammo.toml; сверяет с ганпаками pwp_doctor)."""
+    p = CONTENT / "ammo.toml"
+    return dict(load(p).get("stack", {})) if p.exists() else {}
+
+
+def split_stacks(items: dict, stacks: dict, where: str) -> dict:
+    """Патроны TaCZ сверх стопки — в следующие слоты подряд (слоты 0–35, броню и альты не трогает)."""
+    out = dict(items)
+    for s in sorted(items):
+        it = out.get(s)
+        if not it or not isinstance(it["item"], dict) or it["item"].get("id") != "tacz:ammo":
+            continue
+        ammo = it["item"]["tag"]["AmmoId"]
+        size, count = stacks.get(ammo), it["item"]["Count"]
+        if not size or count <= size:
+            continue
+        nxt = s
+        while count > 0:
+            if nxt != s:
+                if nxt > 35 or nxt in out:
+                    raise ContentError(f"{where}: патронам {ammo} ({it['item']['Count']}) не хватает слотов "
+                                       f"после {s} — слот {nxt} занят")
+            out[nxt] = {**it, "slot": nxt, "item": {**it["item"], "Count": min(size, count),
+                                                     "tag": dict(it["item"]["tag"])}}
+            count -= size
+            nxt += 1
+    return out
 
 
 def load_guns() -> dict:
@@ -401,10 +450,10 @@ def load_roles() -> dict:
     return roles
 
 
-def expand_kit(d: dict, role: dict, gear: dict, guns: dict, where: str) -> dict:
+def expand_kit(d: dict, role: dict, gear: dict, guns: dict, where: str, stacks: dict | None = None) -> dict:
     """Компактный кит (role + переменные + [slots]) → полный кит модели."""
     kvars = {k: v for k, v in d.items() if k not in KIT_RESERVED}
-    ex = Expander(guns, [kvars, gear], where)
+    ex = Expander(guns, [kvars, gear], where, stacks)
     items = {it["slot"]: dict(it) for it in role["items"]}
     for s, o in (d.get("slots") or {}).items():
         if not str(s).isdigit():
@@ -420,8 +469,9 @@ def expand_kit(d: dict, role: dict, gear: dict, guns: dict, where: str) -> dict:
             raise ContentError(f"{where}: [slots] {s} — false или {{ item = … }}")
     out = {k: ex.text(d.get(k, role[k])) for k in KIT_FIELDS}
     out["slotSkins"] = d.get("slotSkins", role["slotSkins"])
-    out["items"] = [{"slot": s, "resupply": it["resupply"], "saveNbt": it["saveNbt"], "item": ex.item(it["item"])}
-                    for s, it in sorted(items.items())]
+    built = {s: {"slot": s, "resupply": it["resupply"], "saveNbt": it["saveNbt"], "item": ex.item(it["item"])}
+             for s, it in items.items()}
+    out["items"] = [it for _, it in sorted(split_stacks(built, ex.stacks, where).items())]
     return out
 
 
@@ -515,7 +565,7 @@ def compact_kit(kit: dict, role_name: str, role: dict, gear: dict, guns: dict, w
     if slots:
         out["slots"] = dict(sorted(slots.items(), key=lambda kv: int(kv[0])))
     try:
-        back = expand_kit(out, role, gear, guns, where)
+        back = expand_kit(out, role, gear, guns, where, load_stacks())
     except ContentError:
         return None
     if json.dumps(back, ensure_ascii=False) != json.dumps(kit, ensure_ascii=False):
@@ -573,7 +623,7 @@ def load_content() -> dict:
     meta = load(CONTENT / "content.toml")
     meta = {k: list(meta.get(k, [])) for k in ("kit_factions", "vehicle_factions", "division_factions")}
     model = {"meta": meta, "factions": {}, "compact": set()}
-    guns, roles = load_guns(), load_roles()
+    guns, roles, stacks = load_guns(), load_roles(), load_stacks()
     for f in faction_names(model):
         fdir = CONTENT / "factions" / f
         order = load(fdir / "faction.toml") if (fdir / "faction.toml").exists() else {}
@@ -586,7 +636,7 @@ def load_content() -> dict:
                     raise ContentError(f"{rel(p)}: role и [[items]] вместе — либо шаблон, либо полный кит")
                 if d["role"] not in roles:
                     raise ContentError(f"{rel(p)}: шаблона content/roles/{d['role']}.toml нет")
-                fac["kits"].append((p.stem, expand_kit(d, roles[d["role"]], gear, guns, rel(p))))
+                fac["kits"].append((p.stem, expand_kit(d, roles[d["role"]], gear, guns, rel(p), stacks)))
                 model["compact"].add((f, p.stem))
                 continue
             require(d, (*KIT_FIELDS, "slotSkins"), rel(p))

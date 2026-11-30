@@ -1,8 +1,9 @@
-# Шаблон роли «rifleman»: кит фракции — role = "rifleman" + primary = { gun = … } + отличия в [slots].
-# "$x" — из gear.toml фракции или из кита; { use = "primary", scope = …, label = … } — вариант основного ствола.
+# Шаблон роли «rifleman»: кит фракции — role = "rifleman" + primary = { gun = … } + отличия.
+# "$x" — из gear.toml фракции или из кита; патроны — { ammo = …, mags = N } (запасные магазины, стопки
+# TaCZ раскладываются по следующим слотам). Лимиты — KitLimits.SQUAD_RULES (pwp-logic, тест сверяет).
 kitName = "Rifleman"
 category = "DIRECT_COMBAT"
-description = "{faction} · Стрелок — основа отряда — держит линию огня и снабжает бойцов патронами · Оружие: {primary} · Альтернативы: ред-дот, оптика"
+description = "{faction} · Стрелок — основа отряда: держит линию и раздаёт патроны из мешка · Оружие: {primary} · Альтернативы: коллиматор, оптика"
 leaderOnly = false
 maxPerTeam = -1
 maxPerSquad = -1
@@ -25,13 +26,13 @@ item = "$frag"
 slot = 3
 resupply = true
 saveNbt = false
-item = { id = "superbwarfare:m18_smoke_grenade", Count = 2, tag = { Color = 11546150 } }
+item = { use = "smoke", Count = 2 }
 
 [[items]]
 slot = 4
 resupply = true
 saveNbt = false
-item = { id = "pwp_medicine:bandage", Count = 2 }
+item = "$bandage"
 
 [[items]]
 slot = 5
@@ -61,25 +62,7 @@ item = { id = "warbornrenewed:binocular", Count = 1 }
 slot = 10
 resupply = true
 saveNbt = false
-item = { ammo = "$primary", Count = 60 }
-
-[[items]]
-slot = 11
-resupply = true
-saveNbt = false
-item = { ammo = "$primary", Count = 60 }
-
-[[items]]
-slot = 12
-resupply = true
-saveNbt = false
-item = { ammo = "$primary", Count = 60 }
-
-[[items]]
-slot = 13
-resupply = true
-saveNbt = false
-item = { ammo = "$primary", Count = 60 }
+item = { ammo = "$primary", mags = 8 }
 
 [[items]]
 slot = 36
@@ -109,10 +92,10 @@ item = "$helmet"
 slot = 41
 resupply = false
 saveNbt = true
-item = { use = "primary", scope = "$reddot", label = "Red Dot" }
+item = { use = "primary", scope = "$reddot", label = "reddot" }
 
 [[items]]
 slot = 42
 resupply = false
 saveNbt = true
-item = { use = "primary", scope = "$optic", label = "Optic" }
+item = { use = "primary", scope = "$optic", label = "optic" }

@@ -220,6 +220,96 @@ def check_kits(regs) -> dict[str, int]:
     return roles
 
 
+def gunpack_data():
+    """Из ганпаков: GunId → (патрон, магазин), AmmoId → размер стопки. Пусто — ганпаков нет."""
+    import zipfile
+    rx_i = re.compile(r"data/([a-z0-9_]+)/index/(guns|ammo)/([a-z0-9_]+)\.json$")
+    rx_d = re.compile(r"data/([a-z0-9_]+)/data/guns/([a-z0-9_]+)\.json$")
+    index, data, stacks = {}, {}, {}
+
+    def js(raw):
+        try:
+            return json.loads(re.sub(r"(?m)^\s*//.*$", "", raw.decode("utf-8", "replace")))
+        except ValueError:
+            return {}
+
+    def take(name, read):
+        name = name.replace("\\", "/")
+        m = rx_i.search(name)
+        if m:
+            key = f"{m.group(1)}:{m.group(3)}"
+            if m.group(2) == "ammo":
+                stacks[key] = js(read()).get("stack_size")
+            else:
+                index[key] = js(read()).get("data", key)
+            return
+        m = rx_d.search(name)
+        if m:
+            data[f"{m.group(1)}:{m.group(2)}"] = read()
+
+    tacz = PWPFILES / "tacz"
+    if tacz.exists():
+        for f in tacz.iterdir():
+            if f.suffix == ".zip" and "1.1.7" not in f.name:  # дубль CIBR для старого TaCZ
+                with zipfile.ZipFile(f) as z:
+                    for n in z.namelist():
+                        take(n, lambda n=n, z=z: z.read(n))
+            elif f.is_dir():
+                for q in f.rglob("*.json"):
+                    take(str(q.relative_to(f)), q.read_bytes)
+    guns = {}
+    for gid, d in index.items():
+        d = d if ":" in str(d) else gid
+        j = js(data[d]) if d in data else {}
+        if j.get("ammo"):
+            guns[gid] = (j["ammo"], j.get("ammo_amount"))
+    return guns, stacks
+
+
+def check_ammo():
+    """guns.toml и патроны китов против ганпаков: патрон и магазин ствола, стопки, патрон без своего ствола."""
+    import tomllib
+    pack_guns, pack_stacks = gunpack_data()
+    if not pack_guns:
+        return
+    cat = tomllib.loads((ROOT / "content/guns.toml").read_text(encoding="utf-8"))
+    for key, g in cat.items():
+        pg = pack_guns.get(g["id"])
+        if pg is None:
+            continue  # данных ствола нет (data лежит иначе) — существование проверяет check_kits
+        if pg[0] != g["ammo"]:
+            err("guns", f"[{key}] патрон {g['ammo']}, а ствол {g['id']} берёт {pg[0]}", "content/guns.toml")
+        if pg[1] and pg[1] != g["mag"]:
+            warn("guns", f"[{key}] магазин {g['mag']}, в ганпаке {pg[1]}", "content/guns.toml")
+    stacks_p = ROOT / "content/ammo.toml"
+    mine = tomllib.loads(stacks_p.read_text(encoding="utf-8")).get("stack", {}) if stacks_p.exists() else {}
+    for a, n in mine.items():
+        if pack_stacks.get(a) not in (None, n):
+            err("guns", f"стопка {a} = {n}, в ганпаке {pack_stacks[a]}", "content/ammo.toml")
+    gun_ammo = {g["id"]: g["ammo"] for g in cat.values()}
+    for f in sorted((ROOT / "maps/kits").glob("*.json")):
+        for k in read_json(f):
+            where = f"{f.stem}/{k.get('kitName')}"
+            items = json.loads(k.get("items") or "[]")
+            calibers = set()
+            walk_items([i.get("item") for i in items], lambda iid, tag: calibers.add(
+                gun_ammo.get(tag.get("GunId"), (pack_guns.get(tag.get("GunId")) or ("",))[0]))
+                if isinstance(tag, dict) and tag.get("GunId") else None)
+            for i in items:
+                it = i.get("item") or {}
+                iid = it.get("id", "")
+                if iid.startswith("pointblank:"):
+                    err("kits", f"предмет PointBlank {iid} в слоте {i.get('slot')} — трубы только SBW/vvp", where)
+                if iid != "tacz:ammo":
+                    continue
+                a, n = (it.get("tag") or {}).get("AmmoId"), it.get("Count", 1)
+                if a not in calibers:
+                    err("kits", f"патрон {a} (слот {i.get('slot')}) не подходит ни к одному стволу кита", where)
+                lim = pack_stacks.get(a) or mine.get(a)
+                if lim and n > lim:
+                    err("kits", f"патронов {a} {n} в слоте {i.get('slot')} — больше стопки {lim}", where)
+
+
 # ------------------------------------------------------------------ SQL
 def sql_rows(path: Path):
     """Кортежи VALUES (...) из INSERT: строки '...' (с '' и \\'), числа, выражения как текст."""
@@ -387,6 +477,7 @@ def main():
     check_lang()
     check_content()
     kit_roles = check_kits(regs)
+    check_ammo()
     pools = check_vehicles(regs)
     check_divisions(pools)
     check_maps(kit_roles, pools)

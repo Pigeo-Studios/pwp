@@ -1,7 +1,2 @@
 role = "sniper"
 primary = { gun = "sv98", scope = "tacz:scope_standard_8x" }
-
-[slots]
-42 = { item = { id = "warbornrenewed:ghillie-helmet-winter", Count = 1, tag = { Damage = 0, HideFlags = 2 } } }
-44 = { item = { id = "warbornrenewed:ghillie-body-winter", Count = 1, tag = { Damage = 0, HideFlags = 2 } } }
-46 = { item = { id = "warbornrenewed:ghillie-legs-winter", Count = 1, tag = { Damage = 0, HideFlags = 2 } } }

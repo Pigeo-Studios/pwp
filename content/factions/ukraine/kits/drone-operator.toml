@@ -1,2 +1,2 @@
 role = "drone-operator"
-primary = { gun = "z15_a", scope = "tacz:sight_okp7" }
+primary = { gun = "z15_a" }

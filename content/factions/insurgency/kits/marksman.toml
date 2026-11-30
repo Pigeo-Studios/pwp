@@ -1,7 +1,2 @@
 role = "marksman"
-description = "Инсургенты · Марксман — точные выстрелы на дистанции — прикрывает отряд с дальней позиции · Оружие: СКС"
-slotSkins = {}
 primary = { gun = "sks_wooden", scope = "tacz:scope_elcan_4x" }
-
-[slots]
-41 = false

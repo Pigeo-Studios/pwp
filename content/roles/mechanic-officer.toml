@@ -1,8 +1,9 @@
-# Шаблон роли «mechanic-officer»: кит фракции — role = "mechanic-officer" + primary = { gun = … } + отличия в [slots].
-# "$x" — из gear.toml фракции или из кита; { use = "primary", scope = …, label = … } — вариант основного ствола.
+# Шаблон роли «mechanic-officer»: кит фракции — role = "mechanic-officer" + primary = { gun = … } + отличия.
+# "$x" — из gear.toml фракции или из кита; патроны — { ammo = …, mags = N } (запасные магазины, стопки
+# TaCZ раскладываются по следующим слотам). Лимиты — KitLimits.SQUAD_RULES (pwp-logic, тест сверяет).
 kitName = "Mechanic Officer"
 category = "SUPPORT"
-description = "{faction} · Механик-офицер — руководит ремонтами — лидер экипажей и ремзоны · Оружие: {primary}"
+description = "{faction} · Командир экипажа — ведёт отряд бронетехники, рация и ремонт · Оружие: {primary}"
 leaderOnly = true
 maxPerTeam = 3
 maxPerSquad = 1
@@ -25,24 +26,24 @@ item = "$pistol"
 slot = 2
 resupply = true
 saveNbt = false
-item = "$frag"
+item = { use = "frag", Count = 1 }
 
 [[items]]
 slot = 3
 resupply = true
 saveNbt = false
-item = { id = "superbwarfare:m18_smoke_grenade", Count = 2, tag = { Color = 11546150 } }
+item = { use = "smoke", Count = 1 }
 
 [[items]]
 slot = 4
 resupply = true
 saveNbt = false
-item = { id = "pwp_medicine:bandage", Count = 2 }
+item = "$bandage"
 
 [[items]]
 slot = 5
 resupply = false
-saveNbt = true
+saveNbt = false
 item = { id = "superbwarfare:repair_tool", Count = 1, tag = { Energy = 100000 } }
 
 [[items]]
@@ -53,9 +54,9 @@ item = { id = "pwpwarfare:squad_leader_radio", Count = 1 }
 
 [[items]]
 slot = 7
-resupply = true
+resupply = false
 saveNbt = false
-item = { id = "superbwarfare:m18_smoke_grenade", Count = 2, tag = { Color = 11546150 } }
+item = { id = "pwpwarfare:entrenching_tool", Count = 1 }
 
 [[items]]
 slot = 8
@@ -73,25 +74,13 @@ item = { id = "warbornrenewed:binocular", Count = 1 }
 slot = 10
 resupply = true
 saveNbt = false
-item = { ammo = "$primary", Count = 60 }
+item = { ammo = "$primary", mags = 3 }
 
 [[items]]
-slot = 11
+slot = 20
 resupply = true
 saveNbt = false
-item = { ammo = "$primary", Count = 60 }
-
-[[items]]
-slot = 12
-resupply = true
-saveNbt = false
-item = { ammo = "$primary", Count = 60 }
-
-[[items]]
-slot = 13
-resupply = true
-saveNbt = false
-item = { ammo = "$pistol", Count = 60 }
+item = { ammo = "$pistol", mags = 2 }
 
 [[items]]
 slot = 36

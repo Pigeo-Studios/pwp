@@ -8,13 +8,26 @@ helmet = { id = "warbornrenewed:opscore-multicam", Count = 1, tag = { Damage = 0
 vest = { id = "warbornrenewed:jpc", Count = 1, tag = { Damage = 0, HideFlags = 2 } }
 helmet_officer = { id = "warbornrenewed:gpngv-nato-wood", Count = 1, tag = { Damage = 0, HideFlags = 2 } }
 pistol = { gun = "m17" }
+lmg_scope = "tacz:sight_coyote"
+# Переделка китов 30.11.2026: общее снаряжение ролей (дым, бинты, трубы SBW, мины, маскхалат).
+smoke = { id = "superbwarfare:m18_smoke_grenade", Count = 1, tag = { Color = 16383998 } }
+smoke_color = { id = "superbwarfare:m18_smoke_grenade", Count = 2, tag = { Color = 11546150 } }
+bandage = { id = "pwp_medicine:bandage", Count = 2 }
+medic_bandage = { id = "pwp_medicine:bandage", Count = 10 }
+gl = { gun = "m320t" }
+lat_launcher = { id = "vvp:at4", Count = 1, tag = { GunData = { Ammo = 1 } } }
+lat_rocket = { id = "superbwarfare:rpg_rocket_standard", Count = 1 }
+suppressor = "tacz:muzzle_silencer_phantom_s1"
+lmg_mags = 4
+hmg_mags = 3
+sapper_c4 = { id = "superbwarfare:c4_bomb", Count = 2, tag = { Control = 1 } }
+hat_launcher = { id = "superbwarfare:javelin", Count = 1, tag = { GunData = { Ammo = 1 } } }
+hat_round = { id = "superbwarfare:javelin_missile", Count = 1 }
+hat_name = "Javelin"
+sapper_mine = { id = "superbwarfare:claymore_mine", Count = 2 }
+sapper_mine2 = { id = "superbwarfare:blu_43_mine", Count = 2 }
+ghillie_helmet = { id = "warbornrenewed:ghillie-helmet-desert", Count = 1, tag = { Damage = 0, HideFlags = 2 } }
+ghillie_body = { id = "warbornrenewed:ghillie-body-desert", Count = 1, tag = { Damage = 0, HideFlags = 2 } }
+ghillie_legs = { id = "warbornrenewed:ghillie-legs-desert", Count = 1, tag = { Damage = 0, HideFlags = 2 } }
 reddot = "tacz:sight_t2"
 optic = "tacz:scope_acog_ta31"
-assault_scope = "tacz:sight_exp3"
-grenadier_scope = "tacz:sight_t2"
-lmg_scope = "tacz:sight_coyote"
-marksman_scope = "tacz:scope_acog_ta31"
-sniper_scope = "tacz:scope_qmk152"
-scout_scope = "gucci_attachments:scope_holosun"
-drone_scope = "tacz:sight_t2"
-sapper_scope = "tacz:sight_t2"

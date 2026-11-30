@@ -1,6 +1,2 @@
 role = "lat"
 primary = { gun = "ak47" }
-
-[slots]
-3 = { item = { id = "pointblank:fcl_rpg26", Count = 1 } }
-6 = { item = { id = "pointblank:fcl_rpg26_rocket", Count = 1 } }

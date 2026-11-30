@@ -2,5 +2,4 @@ role = "pilot-officer"
 primary = { gun = "ppsh41" }
 
 [slots]
-38 = false
 39 = false

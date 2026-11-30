@@ -1,2 +1,2 @@
 role = "scout"
-primary = { gun = "mk18", scope = "gucci_attachments:scope_holosun", muzzle = "tacz:muzzle_silencer_phantom_s1", grip = "gucci_attachments:grip_vert6", stock = "tacz:stock_carbon_bone_c5" }
+primary = { gun = "mk18", scope = "gucci_attachments:scope_holosun" }

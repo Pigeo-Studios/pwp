@@ -1,11 +1,2 @@
 role = "sapper"
-primary = { gun = "ppsh41" }
-
-[slots]
-3 = { item = { id = "superbwarfare:tm_62", Count = 1 } }
-6 = { item = { id = "superbwarfare:lunge_mine", Count = 2 } }
-11 = { resupply = true, saveNbt = false, item = { ammo = "$primary", Count = 60 } }
-14 = { item = { ammo = "$pistol", Count = 60 } }
-15 = false
-16 = false
-33 = { item = { id = "superbwarfare:c4_bomb", Count = 1, tag = { Control = 1 } } }
+primary = { gun = "aks74u" }

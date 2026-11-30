@@ -1,7 +1,2 @@
 role = "anti-air"
 primary = { gun = "mp7" }
-
-[slots]
-3 = { item = { id = "superbwarfare:igla_9k38", Count = 1, tag = { Perks = {}, GunData = { UUID = [4102253981, 1097351705, 2190584882, 4078771150], Ammo = 1 }, Attachments = {} } } }
-13 = { item = { ammo = "$pistol", Count = 60 } }
-14 = false

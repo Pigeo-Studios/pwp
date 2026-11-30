@@ -1,13 +1,14 @@
-# Шаблон роли «grenadier»: кит фракции — role = "grenadier" + primary = { gun = … } + отличия в [slots].
-# "$x" — из gear.toml фракции или из кита; { use = "primary", scope = …, label = … } — вариант основного ствола.
+# Шаблон роли «grenadier»: кит фракции — role = "grenadier" + primary = { gun = … } + отличия.
+# "$x" — из gear.toml фракции или из кита; патроны — { ammo = …, mags = N } (запасные магазины, стопки
+# TaCZ раскладываются по следующим слотам). Лимиты — KitLimits.SQUAD_RULES (pwp-logic, тест сверяет).
 kitName = "Grenadier"
 category = "FIRE_SUPPORT"
-description = "{faction} · Гренадёр — 40-мм поддержка — накрывает позиции противника из гранатомёта · Оружие: {primary} + M320"
+description = "{faction} · Гренадёр — 40-мм гранаты по пехоте за укрытиями · Оружие: {primary} + {gl} · Альтернативы: коллиматор, оптика"
 leaderOnly = false
-maxPerTeam = 4
+maxPerTeam = -1
 maxPerSquad = 1
-minSquadPlayers = 0
-slotSkins = {}
+minSquadPlayers = 4
+slotSkins = { 41 = ["__ALT__PRIMARY"], 42 = ["__ALT__PRIMARY"] }
 
 [[items]]
 slot = 0
@@ -19,31 +20,25 @@ item = "$primary"
 slot = 2
 resupply = true
 saveNbt = false
-item = "$frag"
+item = { use = "frag", Count = 1 }
 
 [[items]]
 slot = 3
 resupply = false
 saveNbt = true
-item = { id = "tacz:modern_kinetic_gun", Count = 1, tag = { HasBulletInBarrel = 1, GunId = "maxstuff:m320t", GunFireMode = "SEMI", GunCurrentAmmoCount = 1 } }
+item = "$gl"
 
 [[items]]
 slot = 4
 resupply = true
 saveNbt = false
-item = { id = "superbwarfare:m18_smoke_grenade", Count = 2, tag = { Color = 11546150 } }
+item = { use = "smoke", Count = 1 }
 
 [[items]]
 slot = 5
 resupply = true
 saveNbt = false
-item = { id = "pwp_medicine:bandage", Count = 2 }
-
-[[items]]
-slot = 6
-resupply = true
-saveNbt = false
-item = { id = "tacz:ammo", Count = 10, tag = { AmmoId = "tacz:40mm" } }
+item = "$bandage"
 
 [[items]]
 slot = 7
@@ -67,25 +62,13 @@ item = { id = "warbornrenewed:binocular", Count = 1 }
 slot = 10
 resupply = true
 saveNbt = false
-item = { ammo = "$primary", Count = 60 }
+item = { ammo = "$primary", mags = 6 }
 
 [[items]]
-slot = 11
+slot = 24
 resupply = true
 saveNbt = false
-item = { ammo = "$primary", Count = 60 }
-
-[[items]]
-slot = 12
-resupply = true
-saveNbt = false
-item = { ammo = "$primary", Count = 60 }
-
-[[items]]
-slot = 13
-resupply = true
-saveNbt = false
-item = { ammo = "$primary", Count = 60 }
+item = { ammo = "$gl", mags = 8 }
 
 [[items]]
 slot = 36
@@ -110,3 +93,15 @@ slot = 39
 resupply = false
 saveNbt = false
 item = "$helmet"
+
+[[items]]
+slot = 41
+resupply = false
+saveNbt = true
+item = { use = "primary", scope = "$reddot", label = "reddot" }
+
+[[items]]
+slot = 42
+resupply = false
+saveNbt = true
+item = { use = "primary", scope = "$optic", label = "optic" }

@@ -31,8 +31,8 @@ public final class FobSupply {
         if (k.contains("sapper")) return 35;
         if (k.contains("lmg") || k.contains("hmg") || k.contains("grenadier")) return 30;
         if (k.contains("sniper") || k.contains("marksman")) return 25;
-        if (k.contains("medic") || k.contains("officer")) return 15;
-        return 20;
+        if (k.contains("medic") || k.contains("officer")) return 20;
+        return 15;
     }
 
     /**

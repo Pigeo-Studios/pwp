@@ -1,7 +1,2 @@
 role = "sniper"
-primary = { gun = "kar98", scope = "tacz:scope_98k" }
-
-[slots]
-42 = { item = { id = "warbornrenewed:ghillie-helmet-jungle", Count = 1, tag = { Damage = 0, HideFlags = 2 } } }
-44 = { item = { id = "warbornrenewed:ghillie-body-jungle", Count = 1, tag = { Damage = 0, HideFlags = 2 } } }
-46 = { item = { id = "warbornrenewed:ghillie-legs-jungle", Count = 1, tag = { Damage = 0, HideFlags = 2 } } }
+primary = { gun = "svd_dragunov", scope = "tacz:scope_standard_8x" }

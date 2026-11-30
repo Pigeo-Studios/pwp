@@ -1,12 +1,13 @@
-# Шаблон роли «hat»: кит фракции — role = "hat" + primary = { gun = … } + отличия в [slots].
-# "$x" — из gear.toml фракции или из кита; { use = "primary", scope = …, label = … } — вариант основного ствола.
+# Шаблон роли «hat»: кит фракции — role = "hat" + primary = { gun = … } + отличия.
+# "$x" — из gear.toml фракции или из кита; патроны — { ammo = …, mags = N } (запасные магазины, стопки
+# TaCZ раскладываются по следующим слотам). Лимиты — KitLimits.SQUAD_RULES (pwp-logic, тест сверяет).
 kitName = "HAT"
 category = "SPECIALIST"
-description = "{faction} · ХАТ — охота на технику — тяжёлая труба с кумулятивными боеприпасами · Оружие: {primary} + Карл Густав M4 · Альтернативы: ред-дот"
+description = "{faction} · Тяжёлый противотанкист — охота на танки и БМП · Оружие: {primary} + {hat_name} · Альтернативы: коллиматор"
 leaderOnly = false
 maxPerTeam = 2
 maxPerSquad = 1
-minSquadPlayers = 3
+minSquadPlayers = 6
 slotSkins = { 41 = ["__ALT__PRIMARY"] }
 
 [[items]]
@@ -19,37 +20,37 @@ item = "$primary"
 slot = 2
 resupply = true
 saveNbt = false
-item = "$frag"
+item = { use = "frag", Count = 1 }
 
 [[items]]
 slot = 3
 resupply = false
 saveNbt = false
-item = { id = "pointblank:fcl_carlgustafm4", Count = 1 }
+item = "$hat_launcher"
 
 [[items]]
 slot = 4
 resupply = true
 saveNbt = false
-item = { id = "superbwarfare:m18_smoke_grenade", Count = 2, tag = { Color = 11546150 } }
+item = { use = "smoke", Count = 1 }
 
 [[items]]
 slot = 5
 resupply = true
 saveNbt = false
-item = { id = "pwp_medicine:bandage", Count = 2 }
+item = "$bandage"
 
 [[items]]
 slot = 6
 resupply = true
 saveNbt = false
-item = { id = "pointblank:fcl_carlgustaf_heat551crs", Count = 1 }
+item = "$hat_round"
 
 [[items]]
 slot = 7
-resupply = true
+resupply = false
 saveNbt = false
-item = { id = "pointblank:fcl_carlgustaf_hedp502", Count = 1 }
+item = { id = "pwpwarfare:entrenching_tool", Count = 1 }
 
 [[items]]
 slot = 8
@@ -61,43 +62,19 @@ item = "$knife"
 slot = 9
 resupply = false
 saveNbt = false
-item = { id = "pointblank:fcl_carlgustaf_scope", Count = 1 }
-
-[[items]]
-slot = 10
-resupply = false
-saveNbt = false
-item = { id = "pwpwarfare:entrenching_tool", Count = 1 }
-
-[[items]]
-slot = 11
-resupply = false
-saveNbt = false
 item = { id = "warbornrenewed:binocular", Count = 1 }
 
 [[items]]
-slot = 12
+slot = 10
 resupply = true
 saveNbt = false
-item = { ammo = "$primary", Count = 60 }
+item = { ammo = "$primary", mags = 4 }
 
 [[items]]
-slot = 13
+slot = 28
 resupply = true
 saveNbt = false
-item = { ammo = "$primary", Count = 60 }
-
-[[items]]
-slot = 14
-resupply = true
-saveNbt = false
-item = { ammo = "$primary", Count = 60 }
-
-[[items]]
-slot = 15
-resupply = true
-saveNbt = false
-item = { ammo = "$primary", Count = 60 }
+item = "$hat_round2"
 
 [[items]]
 slot = 36
@@ -127,4 +104,4 @@ item = "$helmet"
 slot = 41
 resupply = false
 saveNbt = true
-item = { use = "primary", scope = "$reddot", label = "Red Dot" }
+item = { use = "primary", scope = "$reddot", label = "reddot" }

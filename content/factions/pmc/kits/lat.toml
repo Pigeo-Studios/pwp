@@ -1,7 +1,2 @@
 role = "lat"
-description = "ЧВК · ЛАТ — лёгкая противотанковая — одноразовая труба против лёгкой техники · Оружие: HK416 + M72 LAW"
-primary = { gun = "hk416c", muzzle = "tacz:muzzle_compensator_trident", grip = "gucci_attachments:grip_vert6", stock = "tacz:oem_stock_tactical" }
-
-[slots]
-3 = { item = { id = "pointblank:fcl_m72", Count = 1 } }
-6 = { item = { id = "pointblank:fcl_m72_rocket", Count = 1 } }
+primary = { gun = "hk416c" }

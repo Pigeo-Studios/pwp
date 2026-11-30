@@ -1,6 +1,2 @@
 role = "sapper"
-primary = { gun = "aks74u", scope = "tacz:sight_okp7" }
-
-[slots]
-3 = { item = { id = "superbwarfare:tm_62", Count = 3 } }
-6 = false
+primary = { gun = "aks74u" }

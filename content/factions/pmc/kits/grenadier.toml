@@ -1,2 +1,2 @@
 role = "grenadier"
-primary = { gun = "hk416c", scope = "tacz:sight_t2", muzzle = "tacz:muzzle_compensator_trident", grip = "gucci_attachments:grip_vert6", stock = "tacz:oem_stock_tactical" }
+primary = { gun = "hk416c" }

@@ -1,2 +1,2 @@
 role = "assault"
-primary = { gun = "ak12", scope = "rfp:1p87", muzzle = "tacz:muzzle_silencer_phantom_s1" }
+primary = { gun = "ak12", scope = "tacz:sight_okp7" }

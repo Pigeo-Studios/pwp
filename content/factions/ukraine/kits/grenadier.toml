@@ -1,2 +1,2 @@
 role = "grenadier"
-primary = { gun = "ak74m", scope = "tacz:sight_okp7" }
+primary = { gun = "ak74" }

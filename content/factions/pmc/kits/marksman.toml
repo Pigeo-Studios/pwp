@@ -1,5 +1,2 @@
 role = "marksman"
-primary = { gun = "mk11", scope = "tacz:scope_lpvo_1_6" }
-
-[slots]
-41 = { item = { use = "primary", label = "Suppressed", muzzle = "tacz:muzzle_silencer_phantom_s1" } }
+primary = { gun = "mk14", scope = "tacz:scope_lpvo_1_6" }

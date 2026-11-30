@@ -1,8 +1,9 @@
-# Шаблон роли «mechanic»: кит фракции — role = "mechanic" + primary = { gun = … } + отличия в [slots].
-# "$x" — из gear.toml фракции или из кита; { use = "primary", scope = …, label = … } — вариант основного ствола.
+# Шаблон роли «mechanic»: кит фракции — role = "mechanic" + primary = { gun = … } + отличия.
+# "$x" — из gear.toml фракции или из кита; патроны — { ammo = …, mags = N } (запасные магазины, стопки
+# TaCZ раскладываются по следующим слотам). Лимиты — KitLimits.SQUAD_RULES (pwp-logic, тест сверяет).
 kitName = "Mechanic"
 category = "SUPPORT"
-description = "{faction} · Механик — ремонт техники — чинит и обслуживает машины на поле боя · Оружие: {primary}"
+description = "{faction} · Механик-водитель — экипаж бронетехники, ремонт в поле · Оружие: {primary}"
 leaderOnly = false
 maxPerTeam = 4
 maxPerSquad = 1
@@ -25,24 +26,24 @@ item = "$pistol"
 slot = 2
 resupply = true
 saveNbt = false
-item = "$frag"
+item = { use = "frag", Count = 1 }
 
 [[items]]
 slot = 3
 resupply = true
 saveNbt = false
-item = { id = "superbwarfare:m18_smoke_grenade", Count = 2, tag = { Color = 11546150 } }
+item = { use = "smoke", Count = 1 }
 
 [[items]]
 slot = 4
 resupply = true
 saveNbt = false
-item = { id = "pwp_medicine:bandage", Count = 2 }
+item = "$bandage"
 
 [[items]]
 slot = 5
 resupply = false
-saveNbt = true
+saveNbt = false
 item = { id = "superbwarfare:repair_tool", Count = 1, tag = { Energy = 100000 } }
 
 [[items]]
@@ -61,25 +62,13 @@ item = "$knife"
 slot = 10
 resupply = true
 saveNbt = false
-item = { ammo = "$primary", Count = 60 }
+item = { ammo = "$primary", mags = 3 }
 
 [[items]]
-slot = 11
+slot = 20
 resupply = true
 saveNbt = false
-item = { ammo = "$primary", Count = 60 }
-
-[[items]]
-slot = 12
-resupply = true
-saveNbt = false
-item = { ammo = "$primary", Count = 60 }
-
-[[items]]
-slot = 13
-resupply = true
-saveNbt = false
-item = { ammo = "$pistol", Count = 60 }
+item = { ammo = "$pistol", mags = 2 }
 
 [[items]]
 slot = 36

@@ -1,2 +1,3 @@
 role = "lmg"
-primary = { gun = "m249", muzzle = "tacz:muzzle_compensator_trident", grip = "gucci_attachments:grip_bipod1" }
+primary = { gun = "negev" }
+lmg_scope = "tacz:sight_coyote"

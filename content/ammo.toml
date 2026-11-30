@@ -1,0 +1,24 @@
+# Размер стопки патронов TaCZ (index/ammo/<id>.json → stack_size в ганпаках Pwpfiles/tacz).
+# pwp_content.py раскладывает патроны кита сверх стопки по следующим слотам; pwp_doctor сверяет числа с ганпаками.
+[stack]
+"tacz:9mm" = 60
+"tacz:45acp" = 60
+"tacz:46x30" = 60
+"tacz:57x28" = 60
+"tacz:545x39" = 60
+"tacz:556x45" = 60
+"tacz:58x42" = 60
+"tacz:762x25" = 60
+"tacz:762x39" = 60
+"tacz:762x54" = 60
+"tacz:308" = 48
+"tacz:30_06" = 36
+"tacz:338" = 30
+"tacz:50bmg" = 30
+"tacz:792x57" = 36
+"tacz:40mm" = 6
+"tacz:12g" = 36
+"tacz:rpg_rocket" = 6
+"rfp:nm338" = 60
+"rfp:762x54r" = 60
+"rfp:127x108" = 30

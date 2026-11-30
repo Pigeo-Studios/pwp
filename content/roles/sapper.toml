@@ -1,13 +1,14 @@
-# Шаблон роли «sapper»: кит фракции — role = "sapper" + primary = { gun = … } + отличия в [slots].
-# "$x" — из gear.toml фракции или из кита; { use = "primary", scope = …, label = … } — вариант основного ствола.
+# Шаблон роли «sapper»: кит фракции — role = "sapper" + primary = { gun = … } + отличия.
+# "$x" — из gear.toml фракции или из кита; патроны — { ammo = …, mags = N } (запасные магазины, стопки
+# TaCZ раскладываются по следующим слотам). Лимиты — KitLimits.SQUAD_RULES (pwp-logic, тест сверяет).
 kitName = "Sapper"
 category = "SPECIALIST"
-description = "{faction} · Сапёр — мины и подрывы — ставит мины и сносит вражеские постройки · Оружие: {primary}"
+description = "{faction} · Сапёр — мины, C4 и разбор укреплений; чинит технику · Оружие: {primary} · Альтернативы: коллиматор, оптика"
 leaderOnly = false
-maxPerTeam = 2
+maxPerTeam = -1
 maxPerSquad = 1
-minSquadPlayers = 2
-slotSkins = {}
+minSquadPlayers = 4
+slotSkins = { 41 = ["__ALT__PRIMARY"], 42 = ["__ALT__PRIMARY"] }
 
 [[items]]
 slot = 0
@@ -25,31 +26,31 @@ item = "$pistol"
 slot = 2
 resupply = true
 saveNbt = false
-item = "$frag"
+item = { use = "frag", Count = 1 }
 
 [[items]]
 slot = 3
 resupply = true
 saveNbt = false
-item = { id = "superbwarfare:claymore_mine", Count = 2 }
+item = "$sapper_mine"
 
 [[items]]
 slot = 4
 resupply = true
 saveNbt = false
-item = { id = "superbwarfare:m18_smoke_grenade", Count = 2, tag = { Color = 11546150 } }
+item = { use = "smoke", Count = 1 }
 
 [[items]]
 slot = 5
 resupply = true
 saveNbt = false
-item = { id = "pwp_medicine:bandage", Count = 2 }
+item = "$bandage"
 
 [[items]]
 slot = 6
 resupply = true
 saveNbt = false
-item = { id = "superbwarfare:blu_43_mine", Count = 2 }
+item = "$sapper_mine2"
 
 [[items]]
 slot = 7
@@ -71,51 +72,33 @@ item = { id = "superbwarfare:detonator", Count = 1 }
 
 [[items]]
 slot = 10
+resupply = true
+saveNbt = false
+item = { ammo = "$primary", mags = 5 }
+
+[[items]]
+slot = 20
+resupply = true
+saveNbt = false
+item = { ammo = "$pistol", mags = 2 }
+
+[[items]]
+slot = 28
 resupply = false
 saveNbt = false
 item = { id = "warbornrenewed:binocular", Count = 1 }
 
 [[items]]
-slot = 11
+slot = 29
 resupply = false
-saveNbt = true
+saveNbt = false
 item = { id = "superbwarfare:repair_tool", Count = 1, tag = { Energy = 100000 } }
-
-[[items]]
-slot = 12
-resupply = true
-saveNbt = false
-item = { ammo = "$primary", Count = 60 }
-
-[[items]]
-slot = 13
-resupply = true
-saveNbt = false
-item = { ammo = "$primary", Count = 60 }
-
-[[items]]
-slot = 14
-resupply = true
-saveNbt = false
-item = { ammo = "$primary", Count = 60 }
-
-[[items]]
-slot = 15
-resupply = true
-saveNbt = false
-item = { ammo = "$primary", Count = 60 }
-
-[[items]]
-slot = 16
-resupply = true
-saveNbt = false
-item = { id = "tacz:ammo", Count = 60, tag = { AmmoId = "tacz:9mm" } }
 
 [[items]]
 slot = 33
 resupply = true
-saveNbt = true
-item = { id = "superbwarfare:c4_bomb", Count = 2, tag = { Control = 1 } }
+saveNbt = false
+item = "$sapper_c4"
 
 [[items]]
 slot = 36
@@ -140,3 +123,15 @@ slot = 39
 resupply = false
 saveNbt = false
 item = "$helmet"
+
+[[items]]
+slot = 41
+resupply = false
+saveNbt = true
+item = { use = "primary", scope = "$reddot", label = "reddot" }
+
+[[items]]
+slot = 42
+resupply = false
+saveNbt = true
+item = { use = "primary", scope = "$optic", label = "optic" }

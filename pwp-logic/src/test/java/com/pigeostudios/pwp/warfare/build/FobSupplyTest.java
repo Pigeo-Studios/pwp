@@ -19,8 +19,33 @@ class FobSupplyTest {
     void heavyRolesCostMore() {
         assertTrue(FobSupply.roleCost("HAT") > FobSupply.roleCost("LAT"));
         assertTrue(FobSupply.roleCost("LAT") > FobSupply.roleCost("Rifleman"));
-        assertTrue(FobSupply.roleCost("Medic") < FobSupply.roleCost("Rifleman"));
-        assertEquals(20, FobSupply.roleCost(null));
+        assertTrue(FobSupply.roleCost("Medic") >= FobSupply.roleCost("Rifleman")); // медик/офицер ≥ остальные
+        assertEquals(15, FobSupply.roleCost(null));
+    }
+
+    @Test
+    void costOrderAsSquad() {
+        // HAT > LAT/ПВО > сапёр > пулемёты/гренадёр > снайпер/марксман > медик/офицер ≥ остальные
+        String[][] order = {
+            {"HAT"},
+            {"LAT", "Anti_air"},
+            {"Sapper"},
+            {"LMG", "HMG", "Grenadier"},
+            {"Sniper", "Marksman"},
+            {"Medic", "Officer"},
+            {"Rifleman", "Scout", "Pilot"}
+        };
+        for (int i = 0; i + 1 < order.length; i++) {
+            for (String hi : order[i]) {
+                for (String lo : order[i + 1]) {
+                    if (i + 2 == order.length) {
+                        assertTrue(FobSupply.roleCost(hi) >= FobSupply.roleCost(lo), hi + " >= " + lo);
+                    } else {
+                        assertTrue(FobSupply.roleCost(hi) > FobSupply.roleCost(lo), hi + " > " + lo);
+                    }
+                }
+            }
+        }
     }
 
     @Test

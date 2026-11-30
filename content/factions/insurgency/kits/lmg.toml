@@ -1,7 +1,4 @@
 role = "lmg"
-description = "Инсургенты · Пулемётчик — подавляющий огонь — длинная очередь держит противника в укрытии · Оружие: РПК"
-slotSkins = {}
 primary = { gun = "rpk", muzzle = "tacz:muzzle_compensator_trident", grip = "gucci_attachments:grip_bipod1" }
-
-[slots]
-41 = false
+lmg_mags = 6
+lmg_scope = "rfp:1p87"

@@ -1,2 +1,5 @@
 role = "hat"
-primary = { gun = "hk416c", muzzle = "tacz:muzzle_compensator_trident", grip = "gucci_attachments:grip_vert6", stock = "tacz:oem_stock_tactical" }
+primary = { gun = "hk416c" }
+
+[slots]
+28 = false

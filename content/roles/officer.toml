@@ -1,10 +1,11 @@
-# Шаблон роли «officer»: кит фракции — role = "officer" + primary = { gun = … } + отличия в [slots].
-# "$x" — из gear.toml фракции или из кита; { use = "primary", scope = …, label = … } — вариант основного ствола.
+# Шаблон роли «officer»: кит фракции — role = "officer" + primary = { gun = … } + отличия.
+# "$x" — из gear.toml фракции или из кита; патроны — { ammo = …, mags = N } (запасные магазины, стопки
+# TaCZ раскладываются по следующим слотам). Лимиты — KitLimits.SQUAD_RULES (pwp-logic, тест сверяет).
 kitName = "Officer"
 category = "SUPPORT"
-description = "{faction} · Офицер — командир отряда — ставит рали, держит рацию и вызывает арту · Оружие: {primary} · Альтернативы: ред-дот, оптика"
+description = "{faction} · Лидер отряда — ралли, рация, метки и вызов арты; цветной дым — ориентир · Оружие: {primary} · Альтернативы: коллиматор, оптика"
 leaderOnly = true
-maxPerTeam = 6
+maxPerTeam = -1
 maxPerSquad = 1
 minSquadPlayers = 0
 slotSkins = { 41 = ["__ALT__PRIMARY"], 42 = ["__ALT__PRIMARY"] }
@@ -25,19 +26,19 @@ item = "$pistol"
 slot = 2
 resupply = true
 saveNbt = false
-item = "$frag"
+item = { use = "frag", Count = 1 }
 
 [[items]]
 slot = 3
 resupply = true
 saveNbt = false
-item = { id = "superbwarfare:m18_smoke_grenade", Count = 2, tag = { Color = 11546150 } }
+item = { use = "smoke", Count = 2 }
 
 [[items]]
 slot = 4
 resupply = true
 saveNbt = false
-item = { id = "superbwarfare:m18_smoke_grenade", Count = 2, tag = { Color = 11546150 } }
+item = "$bandage"
 
 [[items]]
 slot = 5
@@ -48,14 +49,14 @@ item = { id = "pwpwarfare:squad_leader_radio", Count = 1 }
 [[items]]
 slot = 6
 resupply = false
-saveNbt = true
+saveNbt = false
 item = { id = "superbwarfare:artillery_indicator", Count = 1 }
 
 [[items]]
 slot = 7
-resupply = true
+resupply = false
 saveNbt = false
-item = { id = "pwp_medicine:bandage", Count = 2 }
+item = { id = "pwpwarfare:entrenching_tool", Count = 1 }
 
 [[items]]
 slot = 8
@@ -73,31 +74,19 @@ item = { id = "warbornrenewed:binocular", Count = 1 }
 slot = 10
 resupply = true
 saveNbt = false
-item = { ammo = "$primary", Count = 60 }
+item = { ammo = "$primary", mags = 6 }
 
 [[items]]
-slot = 11
+slot = 20
 resupply = true
 saveNbt = false
-item = { ammo = "$primary", Count = 60 }
+item = { ammo = "$pistol", mags = 2 }
 
 [[items]]
-slot = 12
+slot = 28
 resupply = true
 saveNbt = false
-item = { ammo = "$primary", Count = 60 }
-
-[[items]]
-slot = 13
-resupply = true
-saveNbt = false
-item = { ammo = "$primary", Count = 60 }
-
-[[items]]
-slot = 14
-resupply = true
-saveNbt = false
-item = { ammo = "$pistol", Count = 60 }
+item = "$smoke_color"
 
 [[items]]
 slot = 36
@@ -127,10 +116,10 @@ item = "$helmet_officer"
 slot = 41
 resupply = false
 saveNbt = true
-item = { use = "primary", scope = "$reddot", label = "Red Dot" }
+item = { use = "primary", scope = "$reddot", label = "reddot" }
 
 [[items]]
 slot = 42
 resupply = false
 saveNbt = true
-item = { use = "primary", scope = "$optic", label = "Optic" }
+item = { use = "primary", scope = "$optic", label = "optic" }

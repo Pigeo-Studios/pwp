@@ -1,2 +1,2 @@
 role = "mechanic-officer"
-primary = { gun = "vector9", muzzle = "maxstuff:supressed_brake", grip = "maxstuff:a3_grip" }
+primary = { gun = "vector9" }

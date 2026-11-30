@@ -96,13 +96,15 @@ public final class KitAccess {
                     return info != null ? info.category : "";
                 })
                 : 0;
+        KitLimits.Rule rule =
+                KitLimits.ruleOf(kitName, kit.maxPerTeam, kit.maxPerSquad, kit.minSquadPlayers, kit.isLeaderOnly);
         KitLimits.Reason r = KitLimits.reasonOf(new KitLimits.Input(
                 kitName,
-                kit.maxPerTeam,
-                kit.maxPerSquad,
-                kit.minSquadPlayers,
+                rule.perTeam(),
+                rule.perSquad(),
+                rule.minSquad(),
                 kit.category,
-                kit.isLeaderOnly,
+                rule.leaderOnly(),
                 isLeader(player, data),
                 occ.team(),
                 occ.squad(),

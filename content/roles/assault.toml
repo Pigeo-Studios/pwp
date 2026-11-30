@@ -1,13 +1,14 @@
-# Шаблон роли «assault»: кит фракции — role = "assault" + primary = { gun = … } + отличия в [slots].
-# "$x" — из gear.toml фракции или из кита; { use = "primary", scope = …, label = … } — вариант основного ствола.
+# Шаблон роли «assault»: кит фракции — role = "assault" + primary = { gun = … } + отличия.
+# "$x" — из gear.toml фракции или из кита; патроны — { ammo = …, mags = N } (запасные магазины, стопки
+# TaCZ раскладываются по следующим слотам). Лимиты — KitLimits.SQUAD_RULES (pwp-logic, тест сверяет).
 kitName = "Assault"
 category = "DIRECT_COMBAT"
-description = "{faction} · Штурмовик — штурм в первом эшелоне — прорывает оборону противника в ближнем бою · Оружие: {primary}"
+description = "{faction} · Штурмовик — ближний бой и зачистка зданий · Оружие: {primary} · Альтернативы: оптика"
 leaderOnly = false
 maxPerTeam = 6
 maxPerSquad = 1
 minSquadPlayers = 0
-slotSkins = {}
+slotSkins = { 41 = ["__ALT__PRIMARY"] }
 
 [[items]]
 slot = 0
@@ -31,13 +32,13 @@ item = "$frag"
 slot = 3
 resupply = true
 saveNbt = false
-item = { id = "superbwarfare:m18_smoke_grenade", Count = 2, tag = { Color = 11546150 } }
+item = { use = "smoke", Count = 1 }
 
 [[items]]
 slot = 4
 resupply = true
 saveNbt = false
-item = { id = "pwp_medicine:bandage", Count = 2 }
+item = "$bandage"
 
 [[items]]
 slot = 7
@@ -61,31 +62,13 @@ item = { id = "warbornrenewed:binocular", Count = 1 }
 slot = 10
 resupply = true
 saveNbt = false
-item = { ammo = "$primary", Count = 60 }
+item = { ammo = "$primary", mags = 7 }
 
 [[items]]
-slot = 11
+slot = 20
 resupply = true
 saveNbt = false
-item = { ammo = "$primary", Count = 60 }
-
-[[items]]
-slot = 12
-resupply = true
-saveNbt = false
-item = { ammo = "$primary", Count = 60 }
-
-[[items]]
-slot = 13
-resupply = true
-saveNbt = false
-item = { ammo = "$primary", Count = 60 }
-
-[[items]]
-slot = 14
-resupply = true
-saveNbt = false
-item = { ammo = "$pistol", Count = 60 }
+item = { ammo = "$pistol", mags = 2 }
 
 [[items]]
 slot = 36
@@ -110,3 +93,9 @@ slot = 39
 resupply = false
 saveNbt = false
 item = "$helmet"
+
+[[items]]
+slot = 41
+resupply = false
+saveNbt = true
+item = { use = "primary", scope = "$optic", label = "optic" }

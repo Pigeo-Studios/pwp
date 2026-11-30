@@ -1,9 +1,5 @@
 role = "hat"
-description = "НАТО · ХАТ — охота на технику — тяжёлая труба с кумулятивными боеприпасами · Оружие: G36K + SMAW · Альтернативы: ред-дот"
-primary = { gun = "g36", muzzle = "tacz:muzzle_compensator_trident", grip = "gucci_attachments:grip_vert6" }
+primary = { gun = "g36" }
 
 [slots]
-3 = { item = { id = "pointblank:fcl_smaw", Count = 1 } }
-6 = { item = { id = "pointblank:fcl_smaw_heaa", Count = 1 } }
-7 = { item = { id = "pointblank:fcl_smaw_hedm", Count = 1 } }
-9 = { item = { id = "pointblank:fcl_smaw_scope", Count = 1 } }
+28 = false

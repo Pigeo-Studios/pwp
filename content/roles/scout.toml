@@ -1,13 +1,14 @@
-# Шаблон роли «scout»: кит фракции — role = "scout" + primary = { gun = … } + отличия в [slots].
-# "$x" — из gear.toml фракции или из кита; { use = "primary", scope = …, label = … } — вариант основного ствола.
+# Шаблон роли «scout»: кит фракции — role = "scout" + primary = { gun = … } + отличия.
+# "$x" — из gear.toml фракции или из кита; патроны — { ammo = …, mags = N } (запасные магазины, стопки
+# TaCZ раскладываются по следующим слотам). Лимиты — KitLimits.SQUAD_RULES (pwp-logic, тест сверяет).
 kitName = "Scout"
 category = "SUPPORT"
-description = "{faction} · Разведчик — глаза отряда — разведывательный дрон и скрытное продвижение · Оружие: {primary}"
+description = "{faction} · Разведчик — дрон-наблюдатель и метки для отряда · Оружие: {primary} · Альтернативы: оптика"
 leaderOnly = false
 maxPerTeam = 4
 maxPerSquad = 1
 minSquadPlayers = 0
-slotSkins = {}
+slotSkins = { 41 = ["__ALT__PRIMARY"] }
 
 [[items]]
 slot = 0
@@ -25,19 +26,19 @@ item = "$pistol"
 slot = 2
 resupply = true
 saveNbt = false
-item = "$frag"
+item = { use = "frag", Count = 1 }
 
 [[items]]
 slot = 3
 resupply = true
 saveNbt = false
-item = { id = "superbwarfare:m18_smoke_grenade", Count = 2, tag = { Color = 11546150 } }
+item = { use = "smoke", Count = 1 }
 
 [[items]]
 slot = 4
 resupply = true
 saveNbt = false
-item = { id = "pwp_medicine:bandage", Count = 2 }
+item = "$bandage"
 
 [[items]]
 slot = 5
@@ -73,31 +74,13 @@ item = { id = "warbornrenewed:binocular", Count = 1 }
 slot = 10
 resupply = true
 saveNbt = false
-item = { ammo = "$primary", Count = 60 }
+item = { ammo = "$primary", mags = 5 }
 
 [[items]]
-slot = 11
+slot = 20
 resupply = true
 saveNbt = false
-item = { ammo = "$primary", Count = 60 }
-
-[[items]]
-slot = 12
-resupply = true
-saveNbt = false
-item = { ammo = "$primary", Count = 60 }
-
-[[items]]
-slot = 13
-resupply = true
-saveNbt = false
-item = { ammo = "$primary", Count = 60 }
-
-[[items]]
-slot = 14
-resupply = true
-saveNbt = false
-item = { id = "tacz:ammo", Count = 60, tag = { AmmoId = "tacz:9mm" } }
+item = { ammo = "$pistol", mags = 2 }
 
 [[items]]
 slot = 36
@@ -112,7 +95,19 @@ saveNbt = false
 item = { id = "survival_instinct:military_leggings", Count = 1, tag = { Damage = 0, HideFlags = 2 } }
 
 [[items]]
+slot = 38
+resupply = false
+saveNbt = false
+item = "$vest"
+
+[[items]]
 slot = 39
 resupply = false
 saveNbt = false
 item = "$helmet"
+
+[[items]]
+slot = 41
+resupply = false
+saveNbt = true
+item = { use = "primary", scope = "$optic", label = "optic" }

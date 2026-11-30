@@ -1,7 +1,2 @@
 role = "medic"
-description = "Инсургенты · Медик — спасает жизни — бинты, аптечка и подъём бойцов с земли · Оружие: АК-47"
-slotSkins = {}
 primary = { gun = "ak47" }
-
-[slots]
-41 = false

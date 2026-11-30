@@ -1,6 +1,2 @@
 role = "sapper"
-primary = { gun = "mp7", scope = "tacz:sight_t2", muzzle = "tacz:muzzle_silencer_phantom_s1" }
-
-[slots]
-15 = { item = { ammo = "$pistol", Count = 60 } }
-16 = false
+primary = { gun = "mp7", muzzle = "tacz:muzzle_silencer_phantom_s1" }

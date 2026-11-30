@@ -1,5 +1,2 @@
 role = "scout"
-primary = { gun = "vector9", scope = "gucci_attachments:scope_holosun", muzzle = "maxstuff:supressed_brake", grip = "maxstuff:a3_grip" }
-
-[slots]
-14 = false
+primary = { gun = "vector9", scope = "gucci_attachments:scope_holosun", muzzle = "maxstuff:supressed_brake" }

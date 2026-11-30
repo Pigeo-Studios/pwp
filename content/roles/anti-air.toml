@@ -1,12 +1,13 @@
-# Шаблон роли «anti-air»: кит фракции — role = "anti-air" + primary = { gun = … } + отличия в [slots].
-# "$x" — из gear.toml фракции или из кита; { use = "primary", scope = …, label = … } — вариант основного ствола.
+# Шаблон роли «anti-air»: кит фракции — role = "anti-air" + primary = { gun = … } + отличия.
+# "$x" — из gear.toml фракции или из кита; патроны — { ammo = …, mags = N } (запасные магазины, стопки
+# TaCZ раскладываются по следующим слотам). Лимиты — KitLimits.SQUAD_RULES (pwp-logic, тест сверяет).
 kitName = "Anti_air"
 category = "SUPPORT"
-description = "{faction} · ПВО — защита неба — ПЗРК сбивает вражескую воздушную технику · Оружие: {primary} + Игла"
+description = "{faction} · ПВО — переносной комплекс Игла против вертолётов и дронов · Оружие: {primary} + Игла"
 leaderOnly = false
 maxPerTeam = 2
 maxPerSquad = 1
-minSquadPlayers = 2
+minSquadPlayers = 4
 slotSkins = {}
 
 [[items]]
@@ -25,25 +26,37 @@ item = "$pistol"
 slot = 2
 resupply = true
 saveNbt = false
-item = "$frag"
+item = { use = "frag", Count = 1 }
 
 [[items]]
 slot = 3
 resupply = false
-saveNbt = true
-item = { id = "superbwarfare:igla_9k38", Count = 1, tag = { Perks = {}, GunData = { UUID = [733561444, 619266666, 2571723700, 1854742522], Ammo = 1 }, Attachments = {} } }
+saveNbt = false
+item = { id = "superbwarfare:igla_9k38", Count = 1, tag = { GunData = { Ammo = 1 } } }
 
 [[items]]
 slot = 4
 resupply = true
 saveNbt = false
-item = { id = "superbwarfare:m18_smoke_grenade", Count = 2, tag = { Color = 11546150 } }
+item = { use = "smoke", Count = 1 }
 
 [[items]]
 slot = 5
 resupply = true
 saveNbt = false
-item = { id = "pwp_medicine:bandage", Count = 2 }
+item = "$bandage"
+
+[[items]]
+slot = 6
+resupply = true
+saveNbt = false
+item = { id = "superbwarfare:medium_anti_air_missile", Count = 2 }
+
+[[items]]
+slot = 7
+resupply = false
+saveNbt = false
+item = { id = "pwpwarfare:entrenching_tool", Count = 1 }
 
 [[items]]
 slot = 8
@@ -53,39 +66,21 @@ item = "$knife"
 
 [[items]]
 slot = 9
-resupply = true
+resupply = false
 saveNbt = false
-item = { id = "superbwarfare:medium_anti_air_missile", Count = 2 }
+item = { id = "warbornrenewed:binocular", Count = 1 }
 
 [[items]]
 slot = 10
 resupply = true
 saveNbt = false
-item = { ammo = "$primary", Count = 60 }
+item = { ammo = "$primary", mags = 4 }
 
 [[items]]
-slot = 11
+slot = 20
 resupply = true
 saveNbt = false
-item = { ammo = "$primary", Count = 60 }
-
-[[items]]
-slot = 12
-resupply = true
-saveNbt = false
-item = { ammo = "$primary", Count = 60 }
-
-[[items]]
-slot = 13
-resupply = true
-saveNbt = false
-item = { ammo = "$primary", Count = 60 }
-
-[[items]]
-slot = 14
-resupply = true
-saveNbt = false
-item = { id = "tacz:ammo", Count = 60, tag = { AmmoId = "tacz:9mm" } }
+item = { ammo = "$pistol", mags = 2 }
 
 [[items]]
 slot = 36
@@ -98,6 +93,12 @@ slot = 37
 resupply = false
 saveNbt = false
 item = { id = "survival_instinct:military_leggings", Count = 1, tag = { Damage = 0, HideFlags = 2 } }
+
+[[items]]
+slot = 38
+resupply = false
+saveNbt = false
+item = "$vest"
 
 [[items]]
 slot = 39

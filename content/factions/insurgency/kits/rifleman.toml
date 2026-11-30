@@ -1,12 +1,8 @@
 role = "rifleman"
-description = "Инсургенты · Стрелок — основа отряда — держит линию огня и снабжает бойцов патронами · Оружие: АК-47"
-slotSkins = {}
 primary = { gun = "ak47" }
 
 [slots]
-1 = { resupply = false, saveNbt = true, item = "$pistol" }
-14 = { resupply = true, saveNbt = false, item = { ammo = "$pistol", Count = 60 } }
+1 = { item = "$pistol", saveNbt = true }
+20 = { item = { ammo = "$pistol", mags = 2 }, resupply = true }
 38 = false
 39 = false
-41 = false
-42 = false

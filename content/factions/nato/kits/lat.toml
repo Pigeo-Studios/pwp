@@ -1,7 +1,2 @@
 role = "lat"
-description = "НАТО · ЛАТ — лёгкая противотанковая — одноразовая труба против лёгкой техники · Оружие: G36K + M72 LAW"
-primary = { gun = "g36", muzzle = "tacz:muzzle_compensator_trident", grip = "gucci_attachments:grip_vert6" }
-
-[slots]
-3 = { item = { id = "pointblank:fcl_m72", Count = 1 } }
-6 = { item = { id = "pointblank:fcl_m72_rocket", Count = 1 } }
+primary = { gun = "g36" }

@@ -294,3 +294,45 @@ name = "Тип-56"
 ammo = "tacz:762x39"
 mag = 30
 mode = "AUTO"
+
+[ak74]
+id = "maxstuff:ak74"
+name = "АК-74"
+ammo = "tacz:545x39"
+mag = 30
+mode = "AUTO"
+
+[rpk74m]
+id = "maxstuff:rpk_74m"
+name = "РПК-74М"
+ammo = "tacz:545x39"
+mag = 40
+mode = "AUTO"
+
+[ai_awm]
+id = "tacz:ai_awp"
+name = "AI AWM .338"
+ammo = "tacz:338"
+mag = 5
+mode = "SEMI"
+
+[mg3]
+id = "cib:mg3"
+name = "MG3"
+ammo = "tacz:308"
+mag = 65
+mode = "AUTO"
+
+[negev]
+id = "cib:negev"
+name = "Negev"
+ammo = "tacz:556x45"
+mag = 65
+mode = "AUTO"
+
+[svd_dragunov]
+id = "maxstuff:dragonuv_svd"
+name = "СВД"
+ammo = "tacz:762x54"
+mag = 10
+mode = "SEMI"

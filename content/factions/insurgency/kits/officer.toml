@@ -1,8 +1,2 @@
 role = "officer"
-description = "Инсургенты · Офицер — командир отряда — ставит рали, держит рацию и вызывает арту · Оружие: АК-47"
-slotSkins = {}
-primary = { gun = "ak47", scope = "rfp:1p87" }
-
-[slots]
-41 = false
-42 = false
+primary = { gun = "ak47" }

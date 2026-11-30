@@ -1,6 +1,2 @@
 role = "scout"
-primary = { gun = "mp7", scope = "gucci_attachments:scope_holosun", muzzle = "tacz:muzzle_silencer_phantom_s1" }
-
-[slots]
-13 = { item = { ammo = "$pistol", Count = 60 } }
-14 = false
+primary = { gun = "hk416d", scope = "gucci_attachments:scope_holosun" }

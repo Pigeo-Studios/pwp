@@ -1,12 +1,13 @@
-# Шаблон роли «drone-operator»: кит фракции — role = "drone-operator" + primary = { gun = … } + отличия в [slots].
-# "$x" — из gear.toml фракции или из кита; { use = "primary", scope = …, label = … } — вариант основного ствола.
+# Шаблон роли «drone-operator»: кит фракции — role = "drone-operator" + primary = { gun = … } + отличия.
+# "$x" — из gear.toml фракции или из кита; патроны — { ammo = …, mags = N } (запасные магазины, стопки
+# TaCZ раскладываются по следующим слотам). Лимиты — KitLimits.SQUAD_RULES (pwp-logic, тест сверяет).
 kitName = "Drone Operator"
 category = "SUPPORT"
-description = "{faction} · Оператор дрона — разведка с воздуха — FPV-камикадзе и мавик со сбросом · Оружие: {primary}"
+description = "{faction} · Оператор дронов — FPV-удары и сброс с Мавика · Оружие: {primary}"
 leaderOnly = false
 maxPerTeam = 2
 maxPerSquad = 1
-minSquadPlayers = 2
+minSquadPlayers = 4
 slotSkins = {}
 
 [[items]]
@@ -25,19 +26,19 @@ item = "$pistol"
 slot = 2
 resupply = true
 saveNbt = false
-item = "$frag"
+item = { use = "frag", Count = 1 }
 
 [[items]]
 slot = 3
 resupply = true
 saveNbt = false
-item = { id = "superbwarfare:m18_smoke_grenade", Count = 2, tag = { Color = 11546150 } }
+item = { use = "smoke", Count = 1 }
 
 [[items]]
 slot = 4
 resupply = true
 saveNbt = false
-item = { id = "pwp_medicine:bandage", Count = 2 }
+item = "$bandage"
 
 [[items]]
 slot = 5
@@ -55,55 +56,37 @@ item = { id = "uncomplicatedfpv:mavic_drone_with_drop", Count = 1 }
 slot = 7
 resupply = false
 saveNbt = false
-item = { id = "superbwarfare:monitor", Count = 1 }
+item = { id = "pwpwarfare:entrenching_tool", Count = 1 }
 
 [[items]]
 slot = 8
 resupply = false
 saveNbt = false
-item = { id = "pwpwarfare:entrenching_tool", Count = 1 }
+item = "$knife"
 
 [[items]]
 slot = 9
 resupply = false
 saveNbt = false
-item = "$knife"
+item = { id = "superbwarfare:monitor", Count = 1 }
 
 [[items]]
 slot = 10
+resupply = true
+saveNbt = false
+item = { ammo = "$primary", mags = 4 }
+
+[[items]]
+slot = 20
+resupply = true
+saveNbt = false
+item = { ammo = "$pistol", mags = 2 }
+
+[[items]]
+slot = 28
 resupply = false
 saveNbt = false
 item = { id = "pwpwarfare:drone_ammo_pouch", Count = 2 }
-
-[[items]]
-slot = 11
-resupply = true
-saveNbt = false
-item = { ammo = "$primary", Count = 60 }
-
-[[items]]
-slot = 12
-resupply = true
-saveNbt = false
-item = { ammo = "$primary", Count = 60 }
-
-[[items]]
-slot = 13
-resupply = true
-saveNbt = false
-item = { ammo = "$primary", Count = 60 }
-
-[[items]]
-slot = 14
-resupply = true
-saveNbt = false
-item = { ammo = "$primary", Count = 60 }
-
-[[items]]
-slot = 15
-resupply = true
-saveNbt = false
-item = { id = "tacz:ammo", Count = 60, tag = { AmmoId = "tacz:9mm" } }
 
 [[items]]
 slot = 36

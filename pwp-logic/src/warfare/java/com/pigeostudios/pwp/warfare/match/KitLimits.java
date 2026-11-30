@@ -1,6 +1,7 @@
 package com.pigeostudios.pwp.warfare.match;
 
 import java.util.List;
+import java.util.Map;
 import java.util.function.Function;
 
 /**
@@ -23,6 +24,45 @@ public final class KitLimits {
     public static final String UNASSIGNED = "Unassigned";
 
     private KitLimits() {}
+
+    /**
+     * Лимит стандартной роли (как в Squad v8+): на команду (&lt;0 — без лимита), на отряд (&lt;=0 — без лимита),
+     * минимум игроков в отряде, только лидер.
+     */
+    public record Rule(int perTeam, int perSquad, int minSquad, boolean leaderOnly) {}
+
+    /**
+     * Лимиты стандартных ролей PWP по имени кита — единственный источник чисел: шаблоны {@code content/roles}
+     * повторяют их (тест {@code KitLimitsTest} сверяет), а сервер берёт отсюда, даже если кит в core правили руками.
+     * Свои киты (не из таблицы) живут по своим полям.
+     */
+    public static final Map<String, Rule> SQUAD_RULES = Map.ofEntries(
+            Map.entry("Rifleman", new Rule(-1, -1, 0, false)),
+            Map.entry("Medic", new Rule(-1, 2, 0, false)),
+            Map.entry("Officer", new Rule(-1, 1, 0, true)),
+            Map.entry("Assault", new Rule(6, 1, 0, false)),
+            Map.entry("Grenadier", new Rule(-1, 1, 4, false)),
+            Map.entry("LMG", new Rule(-1, 1, 4, false)),
+            Map.entry("LAT", new Rule(-1, 1, 4, false)),
+            Map.entry("Sapper", new Rule(-1, 1, 4, false)),
+            Map.entry("HMG", new Rule(2, 1, 4, false)),
+            Map.entry("HAT", new Rule(2, 1, 6, false)),
+            Map.entry("Marksman", new Rule(-1, 1, 6, false)),
+            Map.entry("Sniper", new Rule(1, 1, 6, false)),
+            Map.entry("Scout", new Rule(4, 1, 0, false)),
+            Map.entry("Anti_air", new Rule(2, 1, 4, false)),
+            Map.entry("Drone Operator", new Rule(2, 1, 4, false)),
+            Map.entry("Mechanic", new Rule(4, 1, 0, false)),
+            Map.entry("Mechanic Officer", new Rule(3, 1, 0, true)),
+            Map.entry("Pilot", new Rule(3, 1, 0, false)),
+            Map.entry("Pilot Officer", new Rule(3, 1, 0, true)));
+
+    /** Лимит роли: из {@link #SQUAD_RULES} для стандартной, иначе — поля самого кита. */
+    public static Rule ruleOf(
+            String kitName, int maxPerTeam, int maxPerSquad, int minSquadPlayers, boolean leaderOnly) {
+        Rule r = kitName == null ? null : SQUAD_RULES.get(kitName);
+        return r != null ? r : new Rule(maxPerTeam, maxPerSquad, minSquadPlayers, leaderOnly);
+    }
 
     /**
      * Входные данные проверки.

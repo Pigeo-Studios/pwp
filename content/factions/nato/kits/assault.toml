@@ -1,2 +1,2 @@
 role = "assault"
-primary = { gun = "scar_l", scope = "tacz:scope_acog_ta31", muzzle = "tacz:muzzle_silencer_phantom_s1", grip = "gucci_attachments:grip_vert6", stock = "tacz:stock_carbon_bone_c5" }
+primary = { gun = "scar_l", scope = "tacz:sight_exp3" }
