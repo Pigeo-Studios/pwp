@@ -491,6 +491,11 @@ public class MatchStatsTracker {
         return -1;
     }
 
+    /**
+     * Возврат всех в лобби и остановка сервера через {@code delaySeconds} — один механизм на все пути
+     * ({@link com.pigeostudios.pwp.warfare.server.MatchShutdown}: тики главного потока, перенос, через 2 с halt).
+     * Раньше здесь был свой поток {@code PWPMatchShutdown}, и после победы шли два таймера.
+     */
     public static void scheduleServerShutdown(int delaySeconds) {
         MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
         if (server == null) {
@@ -498,56 +503,11 @@ public class MatchStatsTracker {
             return;
         }
         if (com.pigeostudios.pwp.warfare.server.MatchShutdown.returningToLobby()) {
-            log.info("scheduleServerShutdown: возврат в лобби уже запланирован (победа) — второй таймер не нужен");
+            log.info("scheduleServerShutdown: возврат в лобби уже запланирован");
             return;
         }
-        log.info("scheduleServerShutdown: scheduling in {}s", delaySeconds);
-        new Thread(
-                        () -> {
-                            try {
-                                log.info("Shutdown thread sleeping {}s...", delaySeconds);
-                                Thread.sleep((long) delaySeconds * 1000L);
-                                log.info("Shutdown delay complete, transferring players...");
-                                server.execute(() -> {
-                                    try {
-                                        for (ServerPlayer player :
-                                                server.getPlayerList().getPlayers()) {
-                                            // Локальные игроки получают LAN-адрес лобби, внешние — домен
-                                            String host = TransferHosts.resolveTransferHost(player);
-                                            player.sendSystemMessage(
-                                                    Component.translatable("pwpwarfare.match.return_to_lobby")
-                                                            .withStyle(net.minecraft.ChatFormatting.YELLOW),
-                                                    false);
-                                            PacketHandler.INSTANCE.send(
-                                                    PacketDistributor.PLAYER.with(() -> player),
-                                                    new ConnectToServerPacket(host, WarfareConfig.LOBBY_PORT.get()));
-                                        }
-                                    } catch (Exception ex) {
-                                        log.warn("Transfer failed, halting anyway: {}", ex.getMessage());
-                                    }
-                                });
-                                // 2 с клиентам на переход — ждём ЗДЕСЬ, в фоновом потоке. Раньше
-                                // Thread.sleep(2000) стоял внутри server.execute и вешал главный поток.
-                                Thread.sleep(2000);
-                                server.execute(() -> {
-                                    try {
-                                        server.halt(false);
-                                    } catch (Exception ex) {
-                                        log.error("Failed to halt server: {}", ex.getMessage());
-                                    }
-                                });
-                            } catch (InterruptedException e) {
-                                log.warn("Shutdown delay interrupted, halting immediately");
-                                Thread.currentThread().interrupt();
-                                try {
-                                    server.halt(false);
-                                } catch (Exception ignored) {
-                                    log.warn("MatchStatsTracker.scheduleServerShutdown: исключение", ignored);
-                                }
-                            }
-                        },
-                        "PWPMatchShutdown")
-                .start();
+        log.info("scheduleServerShutdown: возврат в лобби через {} с", delaySeconds);
+        com.pigeostudios.pwp.warfare.server.MatchShutdown.schedule(server, delaySeconds * 20);
     }
 
     public long getStartedAt() {

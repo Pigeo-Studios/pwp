@@ -17,25 +17,36 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Выключение матч-сервера после матча: таймер «вернуть всех в лобби и halt» (экран победы 15 с) и
- * сигнал остановки от лобби ({@code stop.signal}, проверка раз в секунду). Вынесено из
- * {@code GameLogicEvents.onServerTick} без изменений логики (M5, 19.11.2026).
+ * Выключение матч-сервера после матча — ЕДИНСТВЕННЫЙ таймер возврата в лобби: «перенести всех в лобби, через
+ * {@link #HALT_AFTER_TRANSFER_TICKS} — halt» (экран итогов {@code MatchStatsTracker.END_SCREEN_SECONDS}) и сигнал
+ * остановки от лобби ({@code stop.signal}, проверка раз в секунду). Раньше победа запускала два таймера: этот и
+ * поток {@code PWPMatchShutdown} из {@code MatchStatsTracker.scheduleServerShutdown} ({@code finalizeMatch}
+ * вызывался до {@link #schedule}, и проверка «уже запланировано» не срабатывала). Теперь
+ * {@code scheduleServerShutdown} лишь ставит этот таймер. Тикает на главном потоке и в паузе матча.
  */
 public final class MatchShutdown {
     private static final Logger LOGGER = LoggerFactory.getLogger(MatchShutdown.class);
+    /** Клиентам на переход в лобби до halt (раньше поток ждал 2 с, этот таймер — 0). */
+    static final int HALT_AFTER_TRANSFER_TICKS = 40;
+
     private static int timer = -1;
+    private static int haltTimer = -1;
     private static MinecraftServer target = null;
 
     private MatchShutdown() {}
 
-    /** Через {@code ticks} тиков перенести всех в лобби и остановить сервер. */
+    /**
+     * Через {@code ticks} тиков перенести всех в лобби и через {@link #HALT_AFTER_TRANSFER_TICKS} остановить сервер.
+     * Уже запланировано — срок не продлевается (повторный вызов с итогов матча ничего не меняет).
+     */
     public static void schedule(MinecraftServer server, int ticks) {
-        timer = ticks;
+        if (returningToLobby()) return;
+        timer = Math.max(1, ticks);
         target = server;
     }
 
     public static boolean returningToLobby() {
-        return timer > 0;
+        return timer > 0 || haltTimer > 0;
     }
 
     /** Каждый тик сервера (END), из {@code GameLogicEvents.onServerTick}. */
@@ -55,6 +66,12 @@ public final class MatchShutdown {
                             net.minecraftforge.network.PacketDistributor.PLAYER.with(() -> player),
                             new ConnectToServerPacket(lobbyHost, lobbyPort));
                 }
+                haltTimer = HALT_AFTER_TRANSFER_TICKS;
+            }
+        } else if (haltTimer > 0) {
+            haltTimer--;
+            if (haltTimer == 0 && target != null) {
+                LOGGER.info("Возврат в лобби: игроки перенесены, сервер останавливается");
                 target.halt(false);
                 target = null;
             }
@@ -92,9 +109,8 @@ public final class MatchShutdown {
             MatchStatsTracker tracker = MatchStatsTracker.get();
             if (tracker.isActive()) {
                 tracker.finalizeMatch("NONE", matchData.match.blueTickets, matchData.match.redTickets);
-            } else if (timer <= 0) {
-                timer = 10;
-                target = srv;
+            } else {
+                schedule(srv, 10);
             }
         }
     }
