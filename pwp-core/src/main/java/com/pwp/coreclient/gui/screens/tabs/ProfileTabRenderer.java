@@ -110,6 +110,7 @@ public class ProfileTabRenderer implements LobbyTabView {
                         "kills", "" + kills,
                         "deaths", "" + deaths,
                         "kd", String.format("%.2f", deaths > 0 ? kills / (double) deaths : (double) kills),
+                        "assists", "" + i(st, "assists"),
                         "revives", "" + i(st, "revives"),
                         "vehicle_kills", "" + i(st, "vehicleKills"),
                         "captures", "" + i(st, "captures"),

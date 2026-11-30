@@ -673,5 +673,6 @@
     "pwp_core.key.unbound": "Не призначена",
     "pwp_core.key.mouse.left": "ЛКМ",
     "pwp_core.key.mouse.right": "ПКМ",
-    "pwp_core.key.mouse.middle": "СКМ"
+    "pwp_core.key.mouse.middle": "СКМ",
+    "pwp_core.profile.stat.assists": "Допомога"
 }

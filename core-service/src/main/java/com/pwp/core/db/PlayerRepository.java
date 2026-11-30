@@ -98,6 +98,7 @@ public class PlayerRepository {
         ensurePlayerExists(uuid);
         String sql = "UPDATE player_stats SET "
                 + "kills = kills + ?, deaths = deaths + ?, "
+                + "assists = assists + ?, "
                 + "wins = wins + ?, losses = losses + ?, "
                 + "playtime_seconds = playtime_seconds + ?, "
                 + "shots_fired = shots_fired + ?, shots_hit = shots_hit + ?, "
@@ -120,36 +121,39 @@ public class PlayerRepository {
                 + "WHERE uuid = ?";
         try (Connection c = DatabaseManager.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setInt(1, delta.kills);
-            ps.setInt(2, delta.deaths);
-            ps.setInt(3, delta.wins);
-            ps.setInt(4, delta.losses);
-            ps.setLong(5, delta.playtimeSeconds);
-            ps.setInt(6, delta.shotsFired);
-            ps.setInt(7, delta.shotsHit);
-            ps.setInt(8, delta.revives);
-            ps.setInt(9, delta.vehicleKills);
-            ps.setInt(10, delta.captures);
-            ps.setDouble(11, delta.damageDealt);
-            ps.setDouble(12, delta.healingDone);
-            ps.setInt(13, delta.suppliesDelivered);
-            ps.setDouble(14, delta.longestKill);
-            ps.setInt(15, delta.bestKillStreak);
-            ps.setInt(16, delta.matchesPlayed);
-            ps.setInt(17, delta.vehiclesDestroyed);
-            ps.setInt(18, delta.airVehiclesDestroyed);
-            ps.setInt(19, delta.teamKills);
-            ps.setInt(20, delta.wins);  // current_win_streak trigger
-            ps.setInt(21, delta.wins);  // best_win_streak trigger
-            ps.setLong(22, delta.survivalTime);
-            ps.setInt(23, delta.headshots);
-            ps.setString(24, uuid);
+            int i = 1;
+            ps.setInt(i++, delta.kills);
+            ps.setInt(i++, delta.deaths);
+            ps.setInt(i++, delta.assists);
+            ps.setInt(i++, delta.wins);
+            ps.setInt(i++, delta.losses);
+            ps.setLong(i++, delta.playtimeSeconds);
+            ps.setInt(i++, delta.shotsFired);
+            ps.setInt(i++, delta.shotsHit);
+            ps.setInt(i++, delta.revives);
+            ps.setInt(i++, delta.vehicleKills);
+            ps.setInt(i++, delta.captures);
+            ps.setDouble(i++, delta.damageDealt);
+            ps.setDouble(i++, delta.healingDone);
+            ps.setInt(i++, delta.suppliesDelivered);
+            ps.setDouble(i++, delta.longestKill);
+            ps.setInt(i++, delta.bestKillStreak);
+            ps.setInt(i++, delta.matchesPlayed);
+            ps.setInt(i++, delta.vehiclesDestroyed);
+            ps.setInt(i++, delta.airVehiclesDestroyed);
+            ps.setInt(i++, delta.teamKills);
+            ps.setInt(i++, delta.wins);  // current_win_streak trigger
+            ps.setInt(i++, delta.wins);  // best_win_streak trigger
+            ps.setLong(i++, delta.survivalTime);
+            ps.setInt(i++, delta.headshots);
+            ps.setString(i, uuid);
             ps.executeUpdate();
         }
     }
 
     private static final Map<String, String> ORDER_BY_COLUMNS = Map.ofEntries(
         Map.entry("kills", "ps.kills"),
+        Map.entry("assists", "ps.assists"),
         Map.entry("deaths", "ps.deaths"),
         Map.entry("wins", "ps.wins"),
         Map.entry("winrate", "(ps.wins / GREATEST(ps.wins + ps.losses, 1))"),
@@ -169,7 +173,7 @@ public class PlayerRepository {
 
     public static List<PlayerProfile> getLeaderboard(String orderBy, int limit, int offset) throws SQLException {
         String column = ORDER_BY_COLUMNS.getOrDefault(orderBy, "ps.kills");
-        String sql = "SELECT p.uuid, p.nickname, ps.kills, ps.deaths, ps.wins, ps.losses, " +
+        String sql = "SELECT p.uuid, p.nickname, ps.kills, ps.deaths, ps.assists, ps.wins, ps.losses, " +
                 "ps.playtime_seconds, ps.vehicle_kills, ps.captures, ps.damage_dealt, ps.healing_done, " +
                 "ps.vehicles_destroyed, ps.air_vehicles_destroyed, " +
                 "ps.team_kills, ps.headshots, ps.supplies_delivered, ps.longest_kill, ps.best_kill_streak, " +
@@ -938,6 +942,7 @@ public class PlayerRepository {
         s.uuid = rs.getString("uuid");
         s.kills = rs.getInt("kills");
         s.deaths = rs.getInt("deaths");
+        s.assists = rs.getInt("assists");
         s.wins = rs.getInt("wins");
         s.losses = rs.getInt("losses");
         s.playtimeSeconds = rs.getLong("playtime_seconds");

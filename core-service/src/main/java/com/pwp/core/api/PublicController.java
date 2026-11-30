@@ -89,6 +89,7 @@ public class PublicController {
         m.put("nickname", nickname);
         m.put("kills", s.kills);
         m.put("deaths", s.deaths);
+        m.put("assists", s.assists);
         m.put("kd", s.getKd());
         m.put("wins", s.wins);
         m.put("losses", s.losses);

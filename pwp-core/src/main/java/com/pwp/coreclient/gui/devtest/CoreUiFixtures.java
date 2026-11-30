@@ -332,6 +332,7 @@ public final class CoreUiFixtures {
         };
         int[] vals = {1532, 611, 214, 37, 188, 23, 4, 51, 9, 2_345_678, 98_765, 1203, 144, 81, 63, 512_340, 11, 3};
         for (int i = 0; i < keys.length; i++) s.addProperty(keys[i], vals[i]);
+        s.addProperty("assists", 402);
         s.addProperty("longestKill", 1245.6);
         root.add("stats", s);
         return root;

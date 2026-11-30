@@ -4,6 +4,8 @@ public class PlayerStats {
     public String uuid;
     public int kills;
     public int deaths;
+    /** Помощь в убийстве (урон по врагу, которого добил другой) — мод шлёт с этапа 4. */
+    public int assists;
     public int wins;
     public int losses;
     public long playtimeSeconds;

@@ -232,7 +232,7 @@ async function findPlayer(nick) {
   if (p.banned) card.append(el('div', 'Заблокирован', 'red'));
   card.append(el('div', 'Место в топе по K/D: ' + (p.rankKd || '—') + (p.firstJoin ? ' · в игре с ' + new Date(String(p.firstJoin).replace(' ', 'T')).toLocaleDateString('ru-RU') : ''), 'muted'));
   const st = el('div', null, 'stats');
-  const items = [['K/D', Number(p.kd).toFixed(2)], ['Убийства', p.kills], ['Смерти', p.deaths], ['Победы', p.wins], ['Поражения', p.losses], ['Матчи', p.matches], ['Оживления', p.revives], ['Захваты', p.captures], ['Уничтожено техники', p.vehiclesDestroyed], ['Часов в игре', p.playtimeHours]];
+  const items = [['K/D', Number(p.kd).toFixed(2)], ['Убийства', p.kills], ['Помощь', p.assists ?? 0], ['Смерти', p.deaths], ['Победы', p.wins], ['Поражения', p.losses], ['Матчи', p.matches], ['Оживления', p.revives], ['Захваты', p.captures], ['Уничтожено техники', p.vehiclesDestroyed], ['Часов в игре', p.playtimeHours]];
   for (const [k, v] of items) { const c = el('div', null, 'card'); c.append(el('div', k, 'muted'), el('div', v, 'big')); st.append(c); }
   card.append(st); out.append(card);
 }

@@ -673,5 +673,6 @@
     "pwp_core.key.unbound": "Not bound",
     "pwp_core.key.mouse.left": "LMB",
     "pwp_core.key.mouse.right": "RMB",
-    "pwp_core.key.mouse.middle": "MMB"
+    "pwp_core.key.mouse.middle": "MMB",
+    "pwp_core.profile.stat.assists": "Assists"
 }

@@ -62,6 +62,7 @@ public class DatabaseManager {
             "CREATE TABLE IF NOT EXISTS player_stats ("
             + "uuid VARCHAR(36) PRIMARY KEY,"
             + "kills INT NOT NULL DEFAULT 0, deaths INT NOT NULL DEFAULT 0,"
+            + "assists INT NOT NULL DEFAULT 0,"
             + "wins INT NOT NULL DEFAULT 0, losses INT NOT NULL DEFAULT 0,"
             + "playtime_seconds BIGINT NOT NULL DEFAULT 0,"
             + "shots_fired INT NOT NULL DEFAULT 0, shots_hit INT NOT NULL DEFAULT 0,"
@@ -265,6 +266,8 @@ public class DatabaseManager {
                 "ALTER TABLE player_stats ADD COLUMN best_win_streak INT NOT NULL DEFAULT 0",
                 "ALTER TABLE player_stats ADD COLUMN survival_time BIGINT NOT NULL DEFAULT 0",
                 "ALTER TABLE player_stats ADD COLUMN headshots INT NOT NULL DEFAULT 0",
+                // этап 4: ассисты в профиль и топы (match_players.assists был, в player_stats — нет)
+                "ALTER TABLE player_stats ADD COLUMN assists INT NOT NULL DEFAULT 0",
                 "ALTER TABLE match_players ADD COLUMN assists INT NOT NULL DEFAULT 0",
                 "ALTER TABLE match_players ADD COLUMN vehicle_kills INT NOT NULL DEFAULT 0",
                 "ALTER TABLE match_players ADD COLUMN captures INT NOT NULL DEFAULT 0",
