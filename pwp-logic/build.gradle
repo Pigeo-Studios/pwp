@@ -25,7 +25,7 @@ repositories {
 sourceSets {
     main {
         java {
-            srcDirs = ['src/api/java', 'src/warfare/java', 'src/coreclient/java']
+            srcDirs = ['src/api/java', 'src/warfare/java', 'src/coreclient/java', 'src/progress/java']
         }
     }
 }

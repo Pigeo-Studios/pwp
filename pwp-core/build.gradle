@@ -124,6 +124,8 @@ repositories {
 // Чистая логика из pwp-logic компилируется внутрь jar (тесты — там)
 sourceSets.main.java.srcDir '../pwp-logic/src/api/java'
 sourceSets.main.java.srcDir '../pwp-logic/src/coreclient/java'
+// правила прогресса (уровень, задания недели, «Основатель», воронка) — те же исходники компилирует core-service
+sourceSets.main.java.srcDir '../pwp-logic/src/progress/java'
 
 dependencies {
     minecraft 'net.minecraftforge:forge:1.20.1-47.3.0'
