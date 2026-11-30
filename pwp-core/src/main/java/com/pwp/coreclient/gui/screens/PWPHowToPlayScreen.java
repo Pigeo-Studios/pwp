@@ -33,9 +33,17 @@ import net.minecraftforge.api.distmarker.OnlyIn;
  */
 @OnlyIn(Dist.CLIENT)
 public class PWPHowToPlayScreen extends Screen {
-    private static final String[] CARDS = {"lobby", "staging", "squad", "deploy", "points", "medic", "supply", "comms"};
+    private static final String[] CARDS = {"lobby", "staging", "squad", "deploy", "points", "medic", "supply", "progress", "comms"};
     private static final UIIcon[] CARD_ICONS = {
-        UIIcon.SERVER, UIIcon.PLAY, UIIcon.INFO, UIIcon.PLAY, UIIcon.INFO, UIIcon.INFO, UIIcon.INFO, UIIcon.INFO
+        UIIcon.SERVER,
+        UIIcon.PLAY,
+        UIIcon.INFO,
+        UIIcon.PLAY,
+        UIIcon.INFO,
+        UIIcon.INFO,
+        UIIcon.INFO,
+        UIIcon.CHECK,
+        UIIcon.INFO
     };
 
     /** Клавиши, которые игроку в «Как играть» не нужны: админ-панель, отладка, голосования без GUI, ответы на арту. */
