@@ -79,3 +79,6 @@ core-service/config.json
 
 # Шедулер: настоящий конфиг с ключами — только локально (пример — config.example.json)
 pwp-scheduler/config.json
+
+# Кадры экранов «было/стало» (игровой работник), в git не идут
+screens/
