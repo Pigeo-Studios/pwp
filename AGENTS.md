@@ -101,7 +101,9 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 - Только `GuiGraphics` и UI-кит `com.pwp.coreclient.ui` (`UIButton`, `UICard`, `UIScrollArea`, `AdminForm`, …) + лейаут `ui/layout` (`Rect`, `Flow`, `Grid`, `TextFit`). Цвета/отступы — `PWPTheme` (warfare — `WTheme` поверх). Публичный API кита меняется только добавлением.
 - **Новый экран игрока или админа — карточка в «Меню PWP»** (`PwpHub.register`, lang `pwp_core.hub.<id>.title/.desc`; core — `CoreHubEntries`, warfare — `WarfareHubEntries`). Не новая кнопка паузы, не предмет, не команда (команда — только фолбэк).
 - HUD — только зоны `Hud.zones()`/`HudZones` (перекрытий нет по построению, тест на разрешения); гейт `WHud.hudVisible()`.
-- Подсказка-текст в HUD — `WHud.hintPlate` (перенос строк), не `stackPlate` с `null`-значением (режет троеточием). Плашки в технике — `ClientVehicleSeats.vehicleStack()` (справа снизу HUD SBW). Номер отряда игроку — `SquadUIHelper.displayNumber`, не `squad.id`.
+- Подсказка-текст в HUD — `WHud.hintPlate` (перенос строк), не `stackPlate` с `null`-значением (режет троеточием).
+  Отказ `PlayerFeedback` (экшенбар → `FeedbackMessageBlock`) переносится в ширину низа-центра, /title ужимает `TitleFit`.
+  Табло Tab — колонки только через `ScoreboardLayout` (pwp-logic, тест на окнах и GUI 2/3/4). Плашки в технике — `ClientVehicleSeats.vehicleStack()` (справа снизу HUD SBW). Номер отряда игроку — `SquadUIHelper.displayNumber`, не `squad.id`.
 - Имя карты и режима игроку — `MatchNames` (warfare-клиент: `gui.pwpwarfare.map.name.<id>`, `pwp_core.mode.<id>`), не id.
 - «Главная» лобби — `HomeTabRenderer`: «ждём N игроков» до старта/«Плацдарма»/больших режимов — `LobbyHome.goal`, пороги —
   тип `DataRequests` `lobbySeeding`; карточка в правую колонку (задания, уровень) — `HomeTabRenderer.sideSlot`.
