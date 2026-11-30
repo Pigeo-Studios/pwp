@@ -460,6 +460,24 @@ public class ServerManager {
         return true;
     }
 
+    /**
+     * Процесс матча загрузился и сам вышел с кодом 0 (опустел и остановился, {@code stop}) — не падение: лобби
+     * пишет «матч завершён», а не «ошибка сервера».
+     */
+    public static boolean stoppedNormally(int serverId) {
+        ServerInstance si = servers.get(serverId);
+        if (si == null || !si.booted) return false;
+        if ("stopped".equals(si.error)) return true;
+        Process p = si.process;
+        if (p == null || p.isAlive()) return false;
+        try {
+            return p.exitValue() == 0;
+        } catch (IllegalThreadStateException e) {
+            log.warn("ServerManager.stoppedNormally: процесс {} ещё жив", serverId, e);
+            return false;
+        }
+    }
+
     public static boolean isBooted(int serverId) {
         ServerInstance si = servers.get(serverId);
         return si != null && si.booted;

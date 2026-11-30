@@ -127,6 +127,7 @@
     "pwp_lobby.msg.settings_chosen": "Match settings selected (%s vs %s, %s)",
     "pwp_lobby.msg.match_launching": "Launching a match on %s...",
     "pwp_lobby.msg.match_crashed": "Match %s was aborted due to a server error!",
+    "pwp_lobby.msg.match_ended_empty": "Match %s has ended: all players left.",
     "pwp_lobby.msg.match_stopping": "Stopping match %s...",
     "pwp_lobby.msg.match_ended": "Match %s is over. Head back to the lobby!",
     "pwp_lobby.msg.no_match_to_join": "No active match to join",

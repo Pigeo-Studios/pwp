@@ -517,8 +517,14 @@ public class MatchAllocator {
             }
 
             if (!ServerManager.isAlive(mi.serverId)) {
-                log.warn("Match {} server is dead, cleaning up", mi.serverId);
-                LobbyMod.broadcastPwp(ChatFormatting.RED, "pwp_lobby.msg.match_crashed", mi.displayName);
+                // exit 0 после загрузки — матч-сервер остановился штатно (последний игрок вышел), не «ошибка»
+                if (ServerManager.stoppedNormally(mi.serverId)) {
+                    log.info("Match {} server stopped normally (exitCode=0), cleaning up", mi.serverId);
+                    LobbyMod.broadcastPwp(ChatFormatting.GRAY, "pwp_lobby.msg.match_ended_empty", mi.displayName);
+                } else {
+                    log.warn("Match {} server is dead, cleaning up", mi.serverId);
+                    LobbyMod.broadcastPwp(ChatFormatting.RED, "pwp_lobby.msg.match_crashed", mi.displayName);
+                }
                 matchEnded(mi.serverId);
             }
         }

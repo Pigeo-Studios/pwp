@@ -65,6 +65,7 @@
     "pwp_lobby.msg.settings_chosen": "Налаштування матчу обрано (%s vs %s, %s)",
     "pwp_lobby.msg.match_launching": "Запуск матчу на карті %s...",
     "pwp_lobby.msg.match_crashed": "Матч %s перервано через помилку сервера!",
+    "pwp_lobby.msg.match_ended_empty": "Матч %s завершено: усі гравці вийшли.",
     "pwp_lobby.msg.match_stopping": "Зупинка матчу %s...",
     "pwp_lobby.msg.match_ended": "Матч %s завершено. Повертайтеся в лобі!",
     "pwp_lobby.msg.no_match_to_join": "Немає активного матчу для підключення",
