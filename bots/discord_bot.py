@@ -6,6 +6,7 @@ from discord.ext import commands
 import config
 import reports_feed
 import seeding_call
+import news_feed
 
 BASE = Path(__file__).parent.resolve()
 CMDS = BASE / config.COMMANDS_DIR
@@ -590,7 +591,33 @@ async def seeding_call_loop():
         await asyncio.sleep(seeding_call.POLL_SECONDS)
 
 
+async def news_post_loop():
+    """Новости core (пульт PWP / веб-модерация) → канал Discord красивым embed. Каналы — см. news_feed.py."""
+    await bot.wait_until_ready()
+    channel_id = int(getattr(config, "DISCORD_NEWS_POST_CHANNEL_ID", 0) or getattr(config, "NEWS_CHANNEL_ID", 0)
+                     or getattr(config, "DISCORD_CALL_CHANNEL_ID", 0) or 0)
+    if not channel_id:
+        print("[DS] канал новостей не задан — рассылка новостей в Discord выключена")
+        return
+    site = getattr(config, "SITE_URL", "")
+
+    async def send(n):
+        ch = bot.get_channel(channel_id)
+        if ch is None:
+            raise RuntimeError(f"канал {channel_id} не найден")
+        await ch.send(embed=discord.Embed.from_dict(news_feed.format_discord(n, site)))
+        print(f"[DS] новость разослана: {n.get('title')}")
+
+    while not bot.is_closed():
+        try:
+            await news_feed.tick("discord", lambda: news_feed.fetch_public(api_get), send, "notifyDiscord")
+        except Exception as e:
+            print(f"[DS] news loop error: {e}")
+        await asyncio.sleep(news_feed.POLL_SECONDS)
+
+
 async def start(shared_state):
+    asyncio.create_task(news_post_loop())
     asyncio.create_task(reports_loop())
     asyncio.create_task(seeding_call_loop())
     asyncio.create_task(process_commands())

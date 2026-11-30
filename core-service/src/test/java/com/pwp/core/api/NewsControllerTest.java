@@ -23,6 +23,15 @@ class NewsControllerTest {
         assertTrue(n.published());
         assertFalse(n.pinned());
         assertEquals("", n.imageUrl());
+        assertTrue(n.notifyTg(), "рассылка ботами по умолчанию включена");
+        assertTrue(n.notifyDiscord());
+    }
+
+    @Test
+    void notifyFlagsCanBeTurnedOff() {
+        var n = NewsController.parse(j("{\"title\":\"t\",\"body\":\"b\",\"notifyTg\":false,\"notifyDiscord\":false}"));
+        assertFalse(n.notifyTg());
+        assertFalse(n.notifyDiscord());
     }
 
     @Test

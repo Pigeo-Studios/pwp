@@ -5,6 +5,7 @@ from telegram.ext import Application, CommandHandler, MessageHandler, CallbackQu
 import config
 import reports_feed
 import seeding_call
+import news_feed
 from auth_handlers import handle_callback, handle_message, handle_command_start, handle_command_myid, handle_command_login, handle_command_logout, handle_command_register
 from auth_handlers.utils import launcher_sign
 from auth_handlers.screens.notify import subscribers as notify_subscribers
@@ -113,7 +114,7 @@ async def start(shared_state=None):
     print(f"[Telegram] @{me.username} (Pigeo Studios) ready")
 
     try:
-        await asyncio.gather(process_commands(), notify_loop(), reports_loop(), seeding_call_loop())
+        await asyncio.gather(process_commands(), notify_loop(), reports_loop(), seeding_call_loop(), news_loop())
     finally:
         await app.updater.stop()
         await app.stop()
@@ -169,6 +170,25 @@ async def seeding_call_loop():
         except Exception as e:
             print(f"[TG] seeding call error: {e}")
         await asyncio.sleep(seeding_call.POLL_SECONDS)
+
+async def news_loop():
+    """Новости core (пульт PWP / веб-модерация) → чат Telegram (HTML, картинка превью). Каналы — см. news_feed.py."""
+    chat_id = int(getattr(config, "TG_NEWS_CHAT_ID", 0) or getattr(config, "TG_CALL_CHAT_ID", 0) or 0)
+    if not chat_id:
+        print("[TG] чат новостей не задан — рассылка новостей в Telegram выключена")
+        return
+    site = getattr(config, "SITE_URL", "")
+
+    async def send(n):
+        await app.bot.send_message(chat_id=chat_id, text=news_feed.format_telegram(n, site), parse_mode="HTML")
+        print(f"[TG] новость разослана: {n.get('title')}")
+
+    while True:
+        try:
+            await news_feed.tick("telegram", lambda: news_feed.fetch_public(_api_get), send, "notifyTg")
+        except Exception as e:
+            print(f"[TG] news loop error: {e}")
+        await asyncio.sleep(news_feed.POLL_SECONDS)
 
 async def notify_loop():
     """Рассылка подписчикам уведомлений о старте игр (флаги шедулера)."""

@@ -16,6 +16,8 @@ import java.util.Set;
  *   <li>{@code GET /api/v1/admin/news} — все (и скрытые) — веб-модерация;
  *   <li>{@code POST /api/v1/admin/news} — создать; {@code PUT /api/v1/admin/news/{id}} — изменить или скрыть
  *       ({@code published=false}). Удаления нет: скрытая новость остаётся в БД.
+ *   <li>{@code notifyTg}/{@code notifyDiscord} (по умолчанию true) — боты разошлют новость в Telegram и Discord
+ *       (bots/news_feed.py; публикует пульт PWP — tools/panel).
  * </ul>
  *
  * Права {@code /api/v1/admin/*} — общий {@code verifyAdmin} (CoreApplication). Тексты сайт выводит только через
@@ -93,6 +95,9 @@ public class NewsController {
         }
         boolean pinned = o.has("pinned") && o.get("pinned").getAsBoolean();
         boolean published = !o.has("published") || o.get("published").getAsBoolean();
-        return new NewsRepository.News(title, body, tag, image, pinned, published);
+        // рассылка ботами (bots/news_feed.py): по умолчанию — да, снимается галочкой в пульте или модерации
+        boolean notifyTg = !o.has("notifyTg") || o.get("notifyTg").getAsBoolean();
+        boolean notifyDiscord = !o.has("notifyDiscord") || o.get("notifyDiscord").getAsBoolean();
+        return new NewsRepository.News(title, body, tag, image, pinned, published, notifyTg, notifyDiscord);
     }
 }

@@ -254,6 +254,9 @@ public class DatabaseManager {
 
             // Миграция: скин машины пула (SkinId SBW/FCP) — content/factions/<ф>/vehicles.toml, поле skin
             try { s.execute("ALTER TABLE faction_vehicles ADD COLUMN skin VARCHAR(64) NOT NULL DEFAULT '' AFTER category"); } catch (Exception ignored) { migrationFailed(ignored); }
+            // Миграция: новости — разослать ли ботами в Telegram и Discord (пульт PWP, bots/news_feed.py)
+            try { s.execute("ALTER TABLE news ADD COLUMN notify_tg TINYINT NOT NULL DEFAULT 1 AFTER published"); } catch (Exception ignored) { migrationFailed(ignored); }
+            try { s.execute("ALTER TABLE news ADD COLUMN notify_discord TINYINT NOT NULL DEFAULT 1 AFTER notify_tg"); } catch (Exception ignored) { migrationFailed(ignored); }
 
             // Migration: add missing columns to player_stats (safe, ignores duplicates)
             String[] migrations = {
@@ -510,6 +513,8 @@ public class DatabaseManager {
                 + "image_url VARCHAR(255) NOT NULL DEFAULT '', "
                 + "pinned TINYINT NOT NULL DEFAULT 0, "
                 + "published TINYINT NOT NULL DEFAULT 1, "
+                + "notify_tg TINYINT NOT NULL DEFAULT 1, "
+                + "notify_discord TINYINT NOT NULL DEFAULT 1, "
                 + "author VARCHAR(32) NOT NULL DEFAULT '', "
                 + "created_at BIGINT NOT NULL, "
                 + "updated_at BIGINT NOT NULL, "
