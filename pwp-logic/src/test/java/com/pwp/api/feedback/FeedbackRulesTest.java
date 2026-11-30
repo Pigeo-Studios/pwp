@@ -53,13 +53,16 @@ class FeedbackRulesTest {
     /** Стенд 30.11: «minecraft:&lt;скрыто&gt;.png» — путь текстуры съедал шаблон base64 (40+ символов с цифрой). */
     @Test
     void resourceIdsStay() {
-        String tex = "[Render thread/WARN]: Missing texture minecraft:textures/entity/player/wide/steve_skin_variant_2.png";
+        String tex =
+                "[Render thread/WARN]: Missing texture minecraft:textures/entity/player/wide/steve_skin_variant_2.png";
         assertEquals(tex, r(tex));
         String model = "Unable to load model: 'pwpwarfare:item/weapons/rifle_ak74m_scope_variant_1x4#inventory'";
         assertTrue(r(model).contains("pwpwarfare:item/weapons/rifle_ak74m_scope_variant_1x4"), r(model));
         String skin = "Downloading minecraft:skins/0123456789abcdef0123456789abcdef01234567";
         assertEquals(skin, r(skin));
-        assertEquals("tacz:ak47 and pwp_core_client:textures/gui/hub/icon_12.png", r("tacz:ak47 and pwp_core_client:textures/gui/hub/icon_12.png"));
+        assertEquals(
+                "tacz:ak47 and pwp_core_client:textures/gui/hub/icon_12.png",
+                r("tacz:ak47 and pwp_core_client:textures/gui/hub/icon_12.png"));
     }
 
     @Test
@@ -68,7 +71,8 @@ class FeedbackRulesTest {
         assertFalse(r("token:abcdef1234567890").contains("abcdef1234"));
         assertFalse(r("server localhost:8080 and 127.0.0.1:8080").contains("127.0.0.1"));
         assertFalse(r("sid:0123456789abcdef0123456789abcdef").contains("0123456789abcdef0123"));
-        assertFalse(r("GET http://example.org/AbCdEf0123456789AbCdEf0123456789AbCdEf0123").contains("AbCdEf0123456789AbCd"));
+        assertFalse(r("GET http://example.org/AbCdEf0123456789AbCdEf0123456789AbCdEf0123")
+                .contains("AbCdEf0123456789AbCd"));
         assertFalse(r("--username Ivan --version 1.20.1").contains("Ivan"));
         String p = r("Loading c:/users/ivan/appdata/.minecraft/mods");
         assertFalse(p.contains("ivan"), p);
