@@ -42,6 +42,8 @@ section{display:none}section.on{display:block}
     <button data-t="bans">Баны</button>
     <button data-t="backup">Бэкап БД</button>
     <button data-t="news">Новости</button>
+    <button data-t="feedback">Баги и идеи</button>
+    <button data-t="metrics">Метрики</button>
   </div>
   <div class="msg" id="msg"></div>
 
@@ -81,6 +83,23 @@ section{display:none}section.on{display:block}
     <div class="card" id="bkInfo">загрузка…</div>
     <div class="row"><button id="bkLoad">Обновить</button><button class="acc" id="bkRun">Снять бэкап сейчас</button></div>
   </section>
+
+  <section id="feedback">
+    <div class="row"><select id="fStatus"><option value="open">Открытые</option><option value="closed">Закрытые</option><option value="all">Все</option></select><button id="fLoad">Обновить</button></div>
+    <div class="tbl" style="margin-top:10px"><table><thead><tr><th>#</th><th>Когда</th><th>Вид</th><th>От кого</th><th>Сервер · карта · режим</th><th>Координаты</th><th>Текст</th><th></th></tr></thead><tbody id="fBody"></tbody></table></div>
+    <div class="card" id="fLogBox" style="display:none;margin-top:10px"><div class="muted" id="fLogHead"></div><pre id="fLog" style="white-space:pre-wrap;max-height:420px;overflow:auto"></pre></div>
+  </section>
+
+  <section id="metrics">
+    <div class="row"><label>Период, дней <input id="mDays" type="number" min="1" max="365" value="7" style="width:70px"></label><button id="mLoad">Обновить</button></div>
+    <h3>Воронка новичка</h3>
+    <div class="muted">Уникальные игроки за период: «дошли» — сделали шаг хоть раз; «по порядку» — сделали шаг и все предыдущие (голосование — необязательный шаг: его нет, когда вариант один).</div>
+    <div class="tbl" style="margin-top:6px"><table><thead><tr><th>Шаг</th><th>Дошли</th><th>По порядку</th><th>От лобби</th></tr></thead><tbody id="mFunnel"></tbody></table></div>
+    <h3>Удержание D1 / D7</h3>
+    <div class="muted">Доля игроков, сыгравших матч ровно на 1-й / 7-й день после первого захода (дни по Москве; в когорту — только те, у кого этот день уже прошёл). Когорта — первый заход за последние N дней (для D7 берите период от 14).</div>
+    <div class="tbl" style="margin-top:6px"><table><thead><tr><th></th><th>Когорта</th><th>Вернулись</th><th>Доля</th></tr></thead><tbody id="mRet"></tbody></table></div>
+    <div class="muted" id="mNew"></div>
+  </section>
 </div>
 <script>
 'use strict';
@@ -107,7 +126,7 @@ document.querySelector('.tabs').onclick = e => {
   const t = e.target.dataset.t; if (!t) return;
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
   document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === t));
-  ({reports: loadReports, bans: loadBans, backup: loadBackup, news: loadNews})[t]();
+  ({reports: loadReports, bans: loadBans, backup: loadBackup, news: loadNews, feedback: loadFeedback, metrics: loadMetrics})[t]();
 };
 $('go').onclick = () => { token = $('tok').value.trim(); try { sessionStorage.setItem('pwpTok', token); } catch (e) {} say('', true); loadReports(); };
 
@@ -203,6 +222,68 @@ $('nSave').onclick = async () => {
   const ok = editing ? await call('PUT', '/api/v1/admin/news/' + editing, newsBody(true)) : await call('POST', '/api/v1/admin/news', newsBody(true));
   if (ok) { say(editing ? 'Сохранено' : 'Опубликовано', true); newsForm(null); loadNews(); }
 };
+
+// ===== «Баг или идея» из игры (этап 7 беты): вывод только textContent =====
+const KINDS = {bug: 'Баг', idea: 'Идея'};
+async function loadFeedback() {
+  const d = await call('GET', '/api/v1/admin/feedback?status=' + $('fStatus').value + '&limit=200');
+  const body = $('fBody'); body.replaceChildren();
+  if (!d) return;
+  if (!d.length) { const tr = el('tr'); const td = el('td', 'Сообщений нет', 'muted'); td.colSpan = 8; tr.append(td); body.append(tr); return; }
+  for (const f of d.slice().reverse()) {
+    const tr = el('tr');
+    const act = el('td');
+    if (f.hasLog) {
+      const log = el('button', 'Лог'); log.onclick = () => showFeedbackLog(f.id);
+      act.append(log);
+    }
+    if (f.status === 'open') {
+      const close = el('button', 'Закрыть'); close.style.marginLeft = '6px';
+      close.onclick = async () => { if (await call('POST', '/api/v1/admin/feedback/' + f.id + '/close')) { say('Сообщение #' + f.id + ' закрыто', true); loadFeedback(); } };
+      act.append(close);
+    } else act.append(el('span', ' закрыто', 'muted'));
+    const where = [f.server, f.map, f.mode].filter(Boolean).join(' · ');
+    tr.append(el('td', f.id), el('td', when(f.createdAt)), el('td', KINDS[f.kind] || f.kind), el('td', f.name), el('td', where || '—'), el('td', f.pos || '—'), el('td', f.text), act);
+    body.append(tr);
+  }
+}
+async function showFeedbackLog(id) {
+  const f = await call('GET', '/api/v1/admin/feedback/' + id);
+  if (!f) return;
+  $('fLogBox').style.display = '';
+  $('fLogHead').textContent = '#' + f.id + ' · ' + (f.name || '') + ' · ' + (f.versions || '');
+  $('fLog').textContent = f.log || '(лог пуст)';
+}
+$('fLoad').onclick = loadFeedback;
+$('fStatus').onchange = loadFeedback;
+
+// ===== Метрики беты: воронка и D1/D7 =====
+const STEPS = {lobby: 'Вход в лобби', vote: 'Голосование', team: 'Выбрал команду', squad: 'Вступил в отряд', kit: 'Взял кит', deploy: 'Вышел в бой'};
+const pct = x => (Math.round(x * 1000) / 10) + '%';
+async function loadMetrics() {
+  const days = Math.max(1, Math.min(365, parseInt($('mDays').value, 10) || 7));
+  const f = await call('GET', '/api/v1/admin/metrics/funnel?days=' + days);
+  const fb = $('mFunnel'); fb.replaceChildren();
+  if (f) {
+    const base = f.steps.length ? f.steps[0].reached : 0;
+    for (const s of f.steps) {
+      const tr = el('tr');
+      tr.append(el('td', STEPS[s.step] || s.step), el('td', s.reached), el('td', s.funnel), el('td', base ? pct(s.funnel / base) : '—'));
+      fb.append(tr);
+    }
+  }
+  const r = await call('GET', '/api/v1/admin/metrics/retention?days=' + Math.max(days, 14));
+  const rb = $('mRet'); rb.replaceChildren();
+  if (r) {
+    for (const k of ['d1', 'd7']) {
+      const x = r[k]; const tr = el('tr');
+      tr.append(el('td', k.toUpperCase()), el('td', x.cohort), el('td', x.returned), el('td', x.cohort ? pct(x.rate) : '—'));
+      rb.append(tr);
+    }
+    $('mNew').textContent = 'Новых игроков с ' + r.from + ' по ' + r.to + ': ' + r.newPlayers;
+  }
+}
+$('mLoad').onclick = loadMetrics;
 
 if (token) loadReports();
 </script>

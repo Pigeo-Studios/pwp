@@ -138,6 +138,9 @@ async def reports_loop():
         try:
             for r in await reports_feed.poll_new("telegram", _api_get):
                 await app.bot.send_message(chat_id=chat_id, text=reports_feed.format_text(r, html=True), parse_mode="HTML")
+            # этап 7 беты: «Баг или идея» из игры — в тот же чат
+            for r in await reports_feed.poll_feedback("telegram", _api_get):
+                await app.bot.send_message(chat_id=chat_id, text=reports_feed.format_feedback(r, html=True), parse_mode="HTML")
         except Exception as e:
             print(f"[TG] reports loop error: {e}")
         await asyncio.sleep(30)

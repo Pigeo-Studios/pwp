@@ -123,6 +123,7 @@ public class CoreApplication {
         new CommunityController(app);
         new PublicController(app);
         new NewsController(app);
+        new ProgressController(app);
         com.pwp.core.backup.BackupService.start(config.backup, config.database);
 
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
@@ -218,7 +219,15 @@ public class CoreApplication {
         public AnticheatConfig anticheat = new AnticheatConfig();
         public BackupConfig backup = new BackupConfig();
         public SiteConfig site = new SiteConfig();
+        public BetaConfig beta = new BetaConfig();
+    }
 
+    /**
+     * Закрытая бета (этап 6): {@code founderUntil} — последний день беты {@code yyyy-MM-dd} (по Москве, включительно);
+     * пока не прошёл, каждый сыгравший матч получает титул «Основатель» ({@code FounderAward}). Пусто — не выдаётся.
+     */
+    public static class BetaConfig {
+        public String founderUntil = "";
     }
 
     /** Античит-конфигурация. Пустой p5Secret = P5 выключен (fail-open). */

@@ -30,6 +30,15 @@ class AccessPolicyTest {
     }
 
     @Test
+    void feedbackAndFunnelAreServerOnlyQuestsReadable() {
+        assertTrue(AccessPolicy.serverOnly("POST", "/api/v1/feedback"));
+        assertTrue(AccessPolicy.serverOnly("POST", "/api/v1/metrics/events"));
+        assertFalse(AccessPolicy.serverOnly("GET", "/api/v1/quests/" + ME));
+        // чтение чужих заданий сессией режет сам хэндлер (ProgressController.ownOnly), политика GET не трогает
+        assertNull(AccessPolicy.denyReason("GET", "/api/v1/quests/" + ME, null, ME));
+    }
+
+    @Test
     void readsAndOwnActionsAreAllowed() {
         assertFalse(AccessPolicy.serverOnly("GET", "/api/v1/kits/faction/usa/Rifleman"));
         assertFalse(AccessPolicy.serverOnly("POST", "/api/v1/currency/spend"));

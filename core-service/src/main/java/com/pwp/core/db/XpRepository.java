@@ -58,14 +58,13 @@ public class XpRepository {
             rs.close();
             ps.close();
 
-            long xpForNext = level * 1000L;
-            boolean leveledUp = false;
-            while (newXp >= xpForNext) {
-                newXp -= xpForNext;
-                level++;
-                xpForNext = level * 1000L;
-                leveledUp = true;
-            }
+            // одна кривая с модами: pwp-logic LevelCurve (уровень N → N × 1000 XP)
+            com.pwp.api.progress.LevelCurve.Level next =
+                    com.pwp.api.progress.LevelCurve.add(new com.pwp.api.progress.LevelCurve.Level(level, newXp), 0);
+            boolean leveledUp = next.level() != level;
+            newXp = next.xp();
+            level = next.level();
+            long xpForNext = next.cost();
 
             if (leveledUp) {
                 ps = c.prepareStatement("UPDATE player_xp SET xp = ?, level = ? WHERE uuid = ?");

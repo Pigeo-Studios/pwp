@@ -37,9 +37,18 @@ def _save(data):
 
 async def poll_new(bot_key, api_get):
     """Новые открытые жалобы (старые сверху). api_get(path) -> dict | None."""
+    return await _poll(bot_key, api_get, "/api/v1/admin/reports")
+
+
+async def poll_feedback(bot_key, api_get):
+    """Новые «Баг или идея» из игры (этап 7 беты): свой курсор в reports_state.json (<бот>:feedback)."""
+    return await _poll(bot_key + ":feedback", api_get, "/api/v1/admin/feedback")
+
+
+async def _poll(bot_key, api_get, path):
     state = _load()
     last = state.get(bot_key)
-    resp = await api_get(f"/api/v1/admin/reports?status=open&after={int(last or 0)}&limit=50")
+    resp = await api_get(f"{path}?status=open&after={int(last or 0)}&limit=50")
     if not resp or not resp.get("success"):
         return []
     items = resp.get("data") or []
@@ -65,6 +74,28 @@ def format_text(r, html=False):
     if details:
         line += f"\n«{_esc(details, html)}»"
     line += "\nРазобрать: в игре F6 → «Жалобы»"
+    return line
+
+
+FEEDBACK_KINDS = {"bug": "Баг", "idea": "Идея"}
+
+
+def format_feedback(r, html=False):
+    """«Баг или идея»: вид, автор, сервер, карта/режим, координаты, версии, текст. Хвост лога в чат не идёт —
+    его отдаёт core: GET /api/v1/admin/feedback/<id> (ключ админа или веб-модерация)."""
+    kind = FEEDBACK_KINDS.get(r.get("kind", ""), r.get("kind", ""))
+    b = ("<b>", "</b>") if html else ("**", "**")
+    place = " · ".join(x for x in (r.get("map"), r.get("mode")) if x)
+    line = f"[{kind} #{r.get('id')}] от {b[0]}{_esc(r.get('name'), html)}{b[1]} · сервер {_esc(r.get('server'), html)}"
+    if place:
+        line += f" · {_esc(place, html)}"
+    if r.get("pos"):
+        line += f"\nКоординаты: {_esc(r.get('pos'), html)}"
+    if r.get("versions"):
+        line += f"\nВерсии: {_esc(r.get('versions'), html)}"
+    line += f"\n«{_esc((r.get('text') or '').strip(), html)}»"
+    if r.get("hasLog"):
+        line += f"\nЛог клиента: /api/v1/admin/feedback/{r.get('id')}"
     return line
 
 

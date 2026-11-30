@@ -531,7 +531,46 @@ public class DatabaseManager {
                 + "uuid VARCHAR(36) PRIMARY KEY, "
                 + "discord_id VARCHAR(25) NOT NULL, "
                 + "linked_at BIGINT NOT NULL, "
-                + "UNIQUE KEY uq_discord_id (discord_id))"
+                + "UNIQUE KEY uq_discord_id (discord_id))",
+
+                // этап 6 беты: задания недели — прогресс по игроку (sql/migration_add_progress_feedback_funnel.sql)
+                "CREATE TABLE IF NOT EXISTS weekly_quest_progress ("
+                + "uuid VARCHAR(36) NOT NULL, "
+                + "week_start DATE NOT NULL, "
+                + "quest_id VARCHAR(24) NOT NULL, "
+                + "progress INT NOT NULL DEFAULT 0, "
+                + "target INT NOT NULL DEFAULT 0, "
+                + "completed_at BIGINT NOT NULL DEFAULT 0, "
+                + "updated_at BIGINT NOT NULL DEFAULT 0, "
+                + "PRIMARY KEY (uuid, week_start, quest_id))",
+
+                // этап 7: «Баг или идея» из игры (хвост лога уже без секретов — чистят клиент и сервер)
+                "CREATE TABLE IF NOT EXISTS player_feedback ("
+                + "id BIGINT AUTO_INCREMENT PRIMARY KEY, "
+                + "kind VARCHAR(8) NOT NULL, "
+                + "uuid VARCHAR(36) NOT NULL, "
+                + "name VARCHAR(16) NOT NULL, "
+                + "server VARCHAR(64) NOT NULL DEFAULT '', "
+                + "map_name VARCHAR(64) NOT NULL DEFAULT '', "
+                + "mode VARCHAR(32) NOT NULL DEFAULT '', "
+                + "pos VARCHAR(64) NOT NULL DEFAULT '', "
+                + "versions VARCHAR(255) NOT NULL DEFAULT '', "
+                + "text VARCHAR(600) NOT NULL, "
+                + "log_tail MEDIUMTEXT, "
+                + "status VARCHAR(8) NOT NULL DEFAULT 'open', "
+                + "created_at BIGINT NOT NULL, "
+                + "closed_at BIGINT NOT NULL DEFAULT 0, "
+                + "INDEX idx_feedback_status (status, id))",
+
+                // этап 7: воронка новичка — события шагов (пишут серверы лобби и матча)
+                "CREATE TABLE IF NOT EXISTS funnel_events ("
+                + "id BIGINT AUTO_INCREMENT PRIMARY KEY, "
+                + "uuid VARCHAR(36) NOT NULL, "
+                + "step VARCHAR(16) NOT NULL, "
+                + "server VARCHAR(64) NOT NULL DEFAULT '', "
+                + "created_at BIGINT NOT NULL, "
+                + "INDEX idx_funnel_time (created_at), "
+                + "INDEX idx_funnel_uuid (uuid))"
             };
             for (String sql : launcherTables) {
                 try { s.execute(sql); } catch (Exception ignored) { migrationFailed(ignored); }
@@ -546,6 +585,9 @@ public class DatabaseManager {
                 "ALTER TABLE anticheat_sessions ADD COLUMN revoked TINYINT NOT NULL DEFAULT 0 AFTER last_heartbeat");
             migrateAddColumn(s, "anticheat_detections", "details",
                 "ALTER TABLE anticheat_detections ADD COLUMN details TEXT AFTER signature");
+            // этап 7 (D1/D7): когда матч записан в core — ended_at в match_history строкой времени сервера матча
+            migrateAddColumn(s, "match_history", "saved_at",
+                "ALTER TABLE match_history ADD COLUMN saved_at BIGINT NOT NULL DEFAULT 0");
             // скины стволов (этап 11): role = GunId TaCZ ("cib:ak74", "maxstuff:m320t") — 32 символов мало;
             // расширение колонки, данные не трогаются; повторный запуск — no-op
             try { s.execute("ALTER TABLE player_equipment MODIFY role VARCHAR(96) NOT NULL DEFAULT 'ALL'"); }

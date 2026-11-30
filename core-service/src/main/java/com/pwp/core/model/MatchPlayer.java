@@ -22,4 +22,6 @@ public class MatchPlayer {
     public int vehiclesDestroyed;
     public int airVehiclesDestroyed;
     public int headshots;
+    /** Очки подвоза и стройки по ScoreRules (сервер матча) — для задания недели «логистика». */
+    public int logisticsPoints;
 }

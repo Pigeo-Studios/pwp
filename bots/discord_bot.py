@@ -559,6 +559,9 @@ async def reports_loop():
             if ch:
                 for r in await reports_feed.poll_new("discord", api_get):
                     await _send_retry(ch, reports_feed.format_text(r))
+                # этап 7 беты: «Баг или идея» из игры — в тот же канал
+                for r in await reports_feed.poll_feedback("discord", api_get):
+                    await _send_retry(ch, reports_feed.format_feedback(r))
         except Exception as e:
             print(f"[DS] reports loop error: {e}")
         await asyncio.sleep(30)
