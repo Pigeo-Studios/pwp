@@ -323,8 +323,15 @@ public class VictoryScreen extends Screen {
             JsonObject b = e.getAsJsonObject();
             String award = b.get("award").getAsString();
             boolean me = b.has("me") && b.get("me").getAsBoolean();
-            Component value = Component.translatable(
-                    "pwp_core.victory.best_value." + award, b.get("name").getAsString(), num(b, "value"));
+            Component name = Component.literal(b.get("name").getAsString());
+            String titleId = com.pwp.cosmetics.client.CosmeticBadges.str(b, "title");
+            if (!titleId.isEmpty())
+                name = name.copy()
+                        .append(" «")
+                        .append(com.pwp.cosmetics.client.CosmeticBadges.title(
+                                titleId, com.pwp.cosmetics.client.CosmeticBadges.str(b, "titleName")))
+                        .append("»");
+            Component value = Component.translatable("pwp_core.victory.best_value." + award, name, num(b, "value"));
             rows.add(new InfoBlock.Row(
                     Component.translatable("pwp_core.victory.best." + award),
                     value,
