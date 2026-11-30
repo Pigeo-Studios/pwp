@@ -281,6 +281,38 @@ input:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px rgba(255,1
 .facts{display:grid;gap:8px;flex:1;min-width:160px}
 .fact{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dashed var(--line);padding-bottom:6px;font-size:14px;color:var(--muted)}
 .fact b{font:700 15px var(--mono);color:var(--text);white-space:nowrap}
+/* состояние серверов */
+.hostbar{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:12px}
+.hb{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-width:0}
+.hb .k{font:700 10px/1.2 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.hb .v{font:700 18px/1.3 var(--mono);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hb .v small{font-size:12px;color:var(--muted);font-weight:500}
+.gauge{height:6px;border-radius:999px;background:var(--panel3);margin-top:7px;overflow:hidden}
+.gauge i{display:block;height:100%;border-radius:999px;background:var(--ok);transition:width .8s var(--ease),background .3s}
+.gauge i.warn{background:var(--acc)}.gauge i.crit{background:var(--bad)}
+.srvgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr));gap:12px}
+.srv{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--ok);border-radius:8px;padding:14px 16px;min-width:0}
+.srv.lag{border-left-color:var(--acc)}.srv.bad,.srv.down{border-left-color:var(--bad)}.srv.nodata{border-left-color:var(--line2)}
+.srv .top{display:flex;align-items:center;gap:8px;min-width:0}
+.srv .nm{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.srv .st{margin-left:auto;flex:none;font:700 10px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;padding:4px 6px;border-radius:3px;color:#10140c;background:var(--ok)}
+.srv.lag .st{background:var(--acc)}.srv.bad .st,.srv.down .st{background:var(--bad);color:#fff}.srv.nodata .st{background:var(--line2);color:var(--text)}
+.srv .sub{color:var(--muted);font-size:13px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.srv .main{display:flex;align-items:baseline;gap:14px;margin-top:8px;flex-wrap:wrap}
+.srv .tps{font:700 40px/1 var(--mono);color:var(--ok)}.srv.lag .tps{color:var(--acc)}.srv.bad .tps,.srv.down .tps{color:var(--bad)}.srv.nodata .tps{color:var(--muted)}
+.srv .tps small{font-size:13px;color:var(--muted);margin-left:4px;font-weight:500}
+.srv .mspt{font:13px var(--mono);color:var(--muted)}.srv .mspt b{color:var(--text)}
+.srv .meters{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;font:12px var(--mono);color:var(--muted)}
+.srv .meters b{color:var(--text)}
+.spark{display:block;width:100%;height:64px;margin-top:10px;border-radius:5px;background:#141812}
+.spark .ln{fill:none;stroke:var(--ok);stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.spark .ar{fill:rgba(143,191,63,.12)}
+.spark .hp{fill:none;stroke:var(--khaki);stroke-width:1.2;stroke-dasharray:3 3;opacity:.75;vector-effect:non-scaling-stroke}
+.spark .th{stroke:var(--acc);stroke-width:1;stroke-dasharray:2 4;opacity:.6;vector-effect:non-scaling-stroke}
+.spark .lo{fill:var(--bad)}
+.srv .facts{margin-top:10px;gap:6px}.srv .fact{font-size:13px}.srv .fact b{font-size:13px}
+.sparkax{display:flex;justify-content:space-between;font:10px var(--mono);color:var(--dim);margin-top:3px}
+.hnote{margin:12px 0 0}
 /* тепловая карта часов */
 .heat{display:grid;grid-template-columns:24px repeat(24,minmax(0,1fr));gap:3px;font:10px/1 var(--mono);color:var(--dim);align-items:center}
 .heat .c{aspect-ratio:1;border-radius:3px;background:rgba(138,154,82,.07);animation:pop .45s var(--ease) both}
@@ -653,6 +685,13 @@ footer{border-top:1px solid var(--line);color:var(--muted);padding:34px 0 40px;f
     <div class="intel reveal" id="intel"><span class="tag">ОСОБЫЙ ОТДЕЛ</span><span class="txt" id="intelText" aria-live="polite"></span>
       <button class="btn sm ghost" id="intelNext" aria-label="Следующий факт">ещё</button></div>
 
+    <div class="card br sblock reveal" id="health"><div class="chead"><b>Состояние серверов</b><span class="sp"></span>
+      <span class="muted small" id="healthCap">загрузка…</span></div>
+      <div class="hostbar" id="hostBox"></div>
+      <div class="srvgrid" id="srvBox"></div>
+      <p class="muted small hnote">TPS — тиков в секунду (норма 20; ниже 18 — просадка, ниже 15 — лаг). MSPT — мс на тик (норма до 50).
+        Стабильность — доля замеров за час с TPS ≥ 18. График — час: линия — минимум TPS за минуту, пунктир — память.</p></div>
+
     <div class="card br sblock reveal"><div class="chead"><b>Активность по дням</b><span class="sp"></span>
       <span class="legend"><i class="lg-m"></i>бои <i class="lg-p"></i>бойцы</span></div>
       <div class="chartwrap" id="chartBox"></div><div class="tip" id="chartTip" hidden></div></div>
@@ -660,7 +699,7 @@ footer{border-top:1px solid var(--line);color:var(--muted);padding:34px 0 40px;f
     <div class="sgrid sblock">
       <div class="card br reveal"><div class="chead"><b>Пульс фронта</b><span class="sp"></span><span class="muted small" id="pulseCap"></span></div>
         <div id="pulseBox"></div></div>
-      <div class="card br reveal d1"><b>Стабильность</b><div id="stabBox"></div></div>
+      <div class="card br reveal d1"><b>Регулярность боёв</b><div id="stabBox"></div></div>
     </div>
 
     <div class="sgrid sblock">
@@ -921,7 +960,7 @@ function show(hash) {
   if (name === 'online') loadOnline();
   if (name === 'top') loadTop(currentBy);
   if (name === 'bans') loadBans();
-  if (name === 'stats') loadStats(statDays);
+  if (name === 'stats') { loadStats(statDays); loadHealth(); }
   if (name === 'player') {
     const nick = arg ? decodeURIComponent(arg) : getMe();
     if (nick) { $('pNick').value = nick; findPlayer(nick); }
@@ -1461,6 +1500,105 @@ function typeIntel() {
   tick();
 }
 $('intelNext').onclick = typeIntel;
+
+// ===== состояние серверов (GET /api/v1/public/health, журнал core за час; опрос раз в 10 с, пока открыта статистика) =====
+const ST_NAME = {ok: 'норма', lag: 'просадка', bad: 'лаг', down: 'нет связи', nodata: 'нет данных'};
+const dur = sec => { if (sec == null) return '—'; const d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600), m = Math.floor(sec % 3600 / 60);
+  return d ? d + ' д ' + h + ' ч' : h ? h + ' ч ' + m + ' мин' : m ? m + ' мин' : sec + ' с'; };
+const gb = mb => mb >= 1024 ? (mb / 1024).toFixed(1).replace('.', ',') + ' ГБ' : Math.round(mb) + ' МБ';
+const dec = v => v == null ? '—' : String(v).replace('.', ',');
+const level = (p, warn, crit) => p >= crit ? 'crit' : p >= warn ? 'warn' : '';
+function gauge(p, warn, crit) {
+  const g = el('div', null, 'gauge'), i = el('i', null, level(p, warn, crit));
+  i.style.width = Math.max(0, Math.min(100, p)) + '%'; g.append(i); return g;
+}
+function hostTile(k, v, sub, p, warn, crit) {
+  const t = el('div', null, 'hb'), val = el('div', v, 'v');
+  if (sub) val.append(' ', el('small', sub));
+  t.append(el('div', k, 'k'), val);
+  if (p != null) t.append(gauge(p, warn, crit));
+  return t;
+}
+// подпись сервера: лобби; бой — номер, карта и режим из /public/online (имя сервера служебное)
+function srvTitle(s, info) {
+  if (s.kind === 'lobby' || s.role === 'lobby') return ['Лобби', 'голосование и сбор отрядов'];
+  if (s.role === 'reserve') return ['Запасной сервер', 'прогрет, ждёт следующего боя'];
+  const n = (String(s.name).match(/(\d+)$/) || [])[1];
+  const title = s.kind === 'match' ? 'Бой' + (n ? ' №' + Number(n) : '') : s.name;
+  return [title, info && info.map ? mapName(info.map) + ' · ' + modeName(info.mode) : 'подготовка'];
+}
+// график за час: TPS 0–20 (линия и заливка; разрыв — минута без связи), порог нормы, heap пунктиром
+function spark(h, okTps) {
+  const W = 300, H = 64, tpsArr = h.tps || [], n = tpsArr.length || 60;
+  const x = i => (i + .5) * W / n, y = v => H - 4 - (H - 10) * Math.min(20, v) / 20, yh = v => H - 4 - (H - 10) * Math.min(100, v) / 100;
+  const s = svg('svg', {viewBox: '0 0 ' + W + ' ' + H, class: 'spark', preserveAspectRatio: 'none', role: 'img', 'aria-label': 'TPS за последний час'});
+  s.append(svg('line', {x1: 0, x2: W, y1: y(okTps), y2: y(okTps), class: 'th'}));
+  const seg = (arr, f) => { const parts = []; let cur = [];
+    arr.forEach((v, i) => { if (v == null) { if (cur.length) parts.push(cur); cur = []; } else cur.push([x(i), f(v)]); });
+    if (cur.length) parts.push(cur); return parts; };
+  const line = p => p.map((q, i) => (i ? 'L' : 'M') + q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join(' ');
+  for (const p of seg(tpsArr, y)) {
+    const d = line(p);
+    s.append(svg('path', {d: d + ' L' + p[p.length - 1][0].toFixed(1) + ' ' + H + ' L' + p[0][0].toFixed(1) + ' ' + H + ' Z', class: 'ar'}));
+    s.append(svg('path', {d: p.length > 1 ? d : d + ' l1.5 0', class: 'ln'}));
+  }
+  tpsArr.forEach((v, i) => { if (v != null && v < okTps) s.append(svg('circle', {cx: x(i), cy: y(v), r: 2.2, class: 'lo'})); });
+  for (const p of seg(h.heap || [], yh)) s.append(svg('path', {d: p.length > 1 ? line(p) : line(p) + ' l1.5 0', class: 'hp'}));
+  return s;
+}
+function srvCard(s, info, okTps) {
+  const c = el('div', null, 'srv ' + s.status);
+  const [title, sub] = srvTitle(s, info);
+  const top = el('div', null, 'top'); top.append(el('span', title, 'nm'), el('span', ST_NAME[s.status] || s.status, 'st'));
+  c.append(top, el('div', s.status === 'down' ? 'молчит ' + dur(s.silentSec) + ' · ' + sub : sub, 'sub'));
+  const main = el('div', null, 'main'), tps = el('div', dec(s.tps), 'tps');
+  tps.append(el('small', 'TPS'));
+  const ms = el('div', null, 'mspt');
+  ms.append(el('b', dec(s.mspt)), ' мс/тик · ', el('b', s.online || 0), ' ' + plural(s.online || 0, 'игрок', 'игрока', 'игроков'));
+  main.append(tps, ms); c.append(main);
+  const meters = el('div', null, 'meters');
+  const mem = el('div'); mem.append('Память ', el('b', s.heapMaxMb > 0 ? gb(s.heapUsedMb) + ' / ' + gb(s.heapMaxMb) : '—'));
+  if (s.heapMaxMb > 0) mem.append(gauge(100 * s.heapUsedMb / s.heapMaxMb, 75, 90));
+  const cpu = el('div'); cpu.append('CPU ', el('b', s.cpu != null ? Math.round(s.cpu) + '%' : '—'));
+  if (s.cpu != null) cpu.append(gauge(s.cpu, 60, 85));
+  meters.append(mem, cpu); c.append(meters);
+  if (s.history) {
+    c.append(spark(s.history, okTps));
+    const ax = el('div', null, 'sparkax'); ax.append(el('span', '−60 мин'), el('span', 'TPS · память'), el('span', 'сейчас')); c.append(ax);
+  }
+  const facts = el('div', null, 'facts');
+  const fact = (k, v) => { const f = el('div', null, 'fact'); f.append(el('span', k), el('b', v)); facts.append(f); };
+  fact('Стабильность за час', s.stability != null ? s.stability + '%' : '—');
+  fact('Мин. / сред. TPS', dec(s.minTps) + ' / ' + dec(s.avgTps));
+  fact('Просадок / обрывов связи', (s.dips || 0) + ' / ' + (s.gaps || 0));
+  fact('Аптайм', s.status === 'down' ? 'лежит' : dur(s.uptimeSec));
+  c.append(facts);
+  return c;
+}
+let healthTimer = 0;
+async function loadHealth() {
+  clearTimeout(healthTimer);
+  const [d, on] = await Promise.all([api('health'), api('online')]);
+  if (current === 'stats') healthTimer = setTimeout(loadHealth, 10000);
+  const host = $('hostBox'), box = $('srvBox');
+  if (!d) {
+    $('healthCap').textContent = 'core не отвечает';
+    host.replaceChildren();
+    box.replaceChildren(quiet('Нет связи с core', 'Сайт не может узнать состояние серверов — core перезапускается или лежит.'));
+    return;
+  }
+  $('healthCap').textContent = 'обновлено ' + new Date(d.now).toLocaleTimeString('ru-RU') + ' · раз в 10 с';
+  const h = d.host || {};
+  host.replaceChildren(
+    hostTile('CPU машины', h.cpu != null ? Math.round(h.cpu) + '%' : '—', h.cores ? h.cores + ' ' + plural(h.cores, 'ядро', 'ядра', 'ядер') : '', h.cpu, 60, 85),
+    hostTile('RAM машины', h.ramTotalMb ? gb(h.ramUsedMb) : '—', h.ramTotalMb ? 'из ' + gb(h.ramTotalMb) : '', h.ramTotalMb ? 100 * h.ramUsedMb / h.ramTotalMb : null, 80, 92),
+    hostTile('Core и БД', d.db ? 'в строю' : 'БД недоступна', 'аптайм ' + dur(h.coreUptimeSec), null),
+    hostTile('Память core', gb(h.coreHeapUsedMb || 0), 'из ' + gb(h.coreHeapMaxMb || 0), h.coreHeapMaxMb ? 100 * h.coreHeapUsedMb / h.coreHeapMaxMb : null, 75, 90));
+  const info = {}; for (const s of (on && on.servers) || []) info[s.name] = s;
+  const list = d.servers || [];
+  if (!list.length) { box.replaceChildren(quiet('Серверы молчат', 'За последний час ни лобби, ни бои не достучались до core.')); return; }
+  box.replaceChildren(...list.map(s => srvCard(s, info[s.name], d.okTps || 18)));
+}
 
 async function loadStats(days) {
   const changedDays = days !== statDays;

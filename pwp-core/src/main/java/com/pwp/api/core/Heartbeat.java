@@ -7,6 +7,7 @@ import com.google.gson.JsonObject;
  * лобби без активного матча шлёт только server/online.
  */
 public final class Heartbeat {
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(Heartbeat.class);
     private final String server;
     private final int online;
     private int port;
@@ -22,7 +23,8 @@ public final class Heartbeat {
 
     /**
      * Производительность сервера для дашборда core ({@code /admin/dashboard}): средний MSPT
-     * ({@code MinecraftServer.getAverageTickTime()}), TPS из него и heap JVM.
+     * ({@code MinecraftServer.getAverageTickTime()}), TPS из него, heap JVM, CPU процесса (% всей машины) и аптайм
+     * JVM. По ним core строит «Состояние серверов» сайта ({@code /api/v1/public/health}).
      */
     public Heartbeat perf(double avgTickMs) {
         JsonObject p = new JsonObject();
@@ -32,8 +34,27 @@ public final class Heartbeat {
         Runtime rt = Runtime.getRuntime();
         p.addProperty("heapUsedMb", (rt.totalMemory() - rt.freeMemory()) >> 20);
         p.addProperty("heapMaxMb", rt.maxMemory() >> 20);
+        double cpu = processCpu();
+        if (cpu >= 0) p.addProperty("cpu", Math.round(cpu * 10.0) / 10.0);
+        p.addProperty(
+                "uptimeSec",
+                java.lang.management.ManagementFactory.getRuntimeMXBean().getUptime() / 1000);
         this.perf = p;
         return this;
+    }
+
+    /** CPU процесса, % всей машины; -1 — JVM не отдаёт (модуль jdk.management недоступен). */
+    static double processCpu() {
+        try {
+            if (java.lang.management.ManagementFactory.getOperatingSystemMXBean()
+                    instanceof com.sun.management.OperatingSystemMXBean os) {
+                double v = os.getProcessCpuLoad();
+                return v >= 0 ? v * 100.0 : -1;
+            }
+        } catch (RuntimeException | LinkageError e) {
+            com.pwp.api.util.LogOnce.warn(LOG, "heartbeat.cpu", "CPU процесса недоступен", e);
+        }
+        return -1;
     }
 
     /** Порт матч-сервера — лобби сверяет по нему матч. */

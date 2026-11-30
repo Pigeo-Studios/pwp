@@ -176,6 +176,9 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 - Возврат в лобби после матча — только `MatchShutdown.schedule` (`MatchStatsTracker.scheduleServerShutdown` зовёт его).
 - Публичная статистика сайта — `PublicStats.aggregate` (сборка без SQL, тест `PublicStatsTest`, кэш 60 с) + `PublicStatsRepository`;
   uuid наружу не отдаётся, ник — только в рекордах. Новый график — поле в `aggregate`, рисунок — своя функция `draw*` сайта.
+- «Состояние серверов» сайта — `GET /api/v1/public/health`: журнал heartbeat'ов за час в памяти core `ServerHealth`
+  (статус, стабильность, просадки, обрывы, поминутная история; тест `ServerHealthTest`) + нагрузка машины `HostLoad`;
+  данные шлёт `Heartbeat.perf` (TPS/MSPT, heap, CPU процесса, аптайм). Новая метрика — поле в `perf` и в `ServerHealth.Sample`.
 - «Баг или идея» — карточка `PWPFeedbackScreen` → `ProgressData.SendFeedback` → `FeedbackService.submit` (кулдаун,
   координаты, карта/режим через `FeedbackService.matchContext`, версии, хвост лога) → core `player_feedback` → боты
   (`reports_feed.poll_feedback`). Лог чистится дважды — `FeedbackRules` (pwp-logic): клиенту не доверяем.

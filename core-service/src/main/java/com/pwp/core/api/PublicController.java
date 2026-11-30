@@ -26,6 +26,8 @@ import java.util.Set;
  *   <li>{@code GET /api/v1/public/stats?days=7|30} — итоги сервера, онлайн и пик, график матчей/игроков по дням,
  *       популярные режимы и роли (этап 11, кэш 60 с)
  *   <li>{@code GET /api/v1/public/site} — ссылки сайта (лаунчер, Discord, Telegram, бот) и текст расписания
+ *   <li>{@code GET /api/v1/public/health} — состояние серверов за час: TPS, MSPT, heap, CPU, стабильность, обрывы;
+ *       нагрузка машины и связь core с БД (без IP и портов)
  *   <li>{@code GET /api/v1/public/seeding} — «до боя не хватает N»: онлайн сети, пороги лобби, идущий матч (этап 9)
  * </ul>
  */
@@ -42,6 +44,8 @@ public class PublicController {
             m.put("servers", NetworkController.publicServers());
             ctx.json(ApiResponse.ok(m));
         });
+
+        app.get("/api/v1/public/health", ctx -> ctx.json(ApiResponse.ok(health(System.currentTimeMillis()))));
 
         app.get("/api/v1/public/seeding", ctx -> ctx.json(ApiResponse.ok(NetworkController.publicSeeding())));
 
@@ -214,5 +218,37 @@ public class PublicController {
         m.put("vehiclesDestroyed", s.vehiclesDestroyed);
         m.put("playtimeHours", s.playtimeSeconds / 3600);
         return m;
+    }
+
+    private static volatile long dbCheckedAt;
+    private static volatile boolean dbOk;
+
+    /** Состояние для сайта: серверы ({@code ServerHealth}), машина ({@code HostLoad}), БД — проверка не чаще 15 с. */
+    static Map<String, Object> health(long now) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("now", now);
+        m.put("okTps", com.pwp.core.metrics.ServerHealth.OK_TPS);
+        m.put("badTps", com.pwp.core.metrics.ServerHealth.BAD_TPS);
+        List<Map<String, Object>> servers = com.pwp.core.metrics.ServerHealth.INSTANCE.snapshot(now);
+        for (Map<String, Object> s : servers) {
+            String role = NetworkController.publicRole(String.valueOf(s.get("name")));
+            if (role != null) s.put("role", role);
+        }
+        m.put("servers", servers);
+        m.put("host", com.pwp.core.metrics.HostLoad.snapshot(now));
+        m.put("db", dbAlive(now));
+        return m;
+    }
+
+    private static boolean dbAlive(long now) {
+        if (now - dbCheckedAt < 15_000L) return dbOk;
+        dbCheckedAt = now;
+        try (var c = com.pwp.core.db.DatabaseManager.getDataSource().getConnection()) {
+            dbOk = c.isValid(2);
+        } catch (java.sql.SQLException | RuntimeException e) {
+            LOG.warn("Проверка БД для /public/health не прошла", e);
+            dbOk = false;
+        }
+        return dbOk;
     }
 }

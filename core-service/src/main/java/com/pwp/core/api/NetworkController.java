@@ -33,6 +33,11 @@ public class NetworkController {
             }
             com.pwp.core.metrics.Metrics.recordServer(
                     req.server, req.online, req.mspt, req.tps, req.heapUsedMb, req.heapMaxMb);
+            long nowMs = System.currentTimeMillis();
+            com.pwp.core.metrics.ServerHealth.INSTANCE.record(req.server, new com.pwp.core.metrics.ServerHealth.Sample(
+                    nowMs, req.online, req.tps, req.mspt, req.heapUsedMb, req.heapMaxMb,
+                    req.cpu == null ? -1 : req.cpu), req.uptimeSec);
+            com.pwp.core.metrics.HostLoad.sample(nowMs);
             heartbeats.put(req.server, new ServerHeartbeat(req.server, req.online, req.ip, req.port,
                     req.mapName, req.mode, req.blueFaction, req.redFaction,
                     req.blueScore, req.redScore, req.phase, req.maxPlayers,
@@ -243,6 +248,17 @@ public class NetworkController {
         return out;
     }
 
+    /**
+     * Роль сервера для «Состояния серверов» сайта: {@code lobby}, {@code reserve} (прогрет, ждёт настроек лобби —
+     * {@link PublicServerView#isReserve}) или {@code match}; null — heartbeat'а нет.
+     */
+    static String publicRole(String server) {
+        ServerHeartbeat h = server == null ? null : heartbeats.get(server);
+        if (h == null) return null;
+        if (PublicServerView.isLobby(h.seedingBelow)) return "lobby";
+        return PublicServerView.isReserve(h.prepStage, h.prepSettingsApplied) ? "reserve" : "match";
+    }
+
     static int publicTotalOnline() {
         return currentTotalOnline();
     }
@@ -335,6 +351,9 @@ public class NetworkController {
         public double tps;
         public long heapUsedMb;
         public long heapMaxMb;
+        // CPU процесса сервера, % от всей машины, и аптайм его JVM (с 30.11.2026; у старых — null/0)
+        public Double cpu;
+        public long uptimeSec;
         // пороги сбора игроков (этап 9; шлёт только лобби, у матчей и старых серверов — null)
         public Integer minPlayers;
         public Integer seedingBelow;

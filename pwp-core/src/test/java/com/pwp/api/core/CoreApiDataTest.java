@@ -44,6 +44,21 @@ class CoreApiDataTest {
     }
 
     @Test
+    void heartbeatPerfFields() {
+        // 25 мс на тик — 20 TPS (потолок), 100 мс — 10 TPS; аптайм и heap есть всегда, CPU — если JVM отдаёт
+        JsonObject ok = new Heartbeat("lobby", 1).perf(25).toJson();
+        assertEquals(20.0, ok.get("tps").getAsDouble());
+        assertEquals(25.0, ok.get("mspt").getAsDouble());
+        assertTrue(ok.has("uptimeSec"));
+        assertTrue(ok.get("heapMaxMb").getAsLong() > 0);
+        assertEquals(
+                10.0, new Heartbeat("lobby", 1).perf(100).toJson().get("tps").getAsDouble());
+        assertEquals(
+                0.0,
+                new Heartbeat("lobby", 1).perf(Double.NaN).toJson().get("tps").getAsDouble());
+    }
+
+    @Test
     void responseHelpers() {
         JsonObject ok =
                 JsonParser.parseString("{\"success\":true,\"data\":{\"a\":1}}").getAsJsonObject();
