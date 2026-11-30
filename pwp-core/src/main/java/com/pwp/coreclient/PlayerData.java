@@ -28,6 +28,15 @@ public class PlayerData {
         cache.remove(uuid);
     }
 
+    /**
+     * Сброс при смене сервера ({@link PlayerDataReset}). Экраны лобби читают кэш сразу после запроса профиля, и
+     * старая запись (из прошлого захода в лобби) показывалась как ответ: после матча «Матчи/Победы» не менялись,
+     * пока клиент не перезапустят.
+     */
+    public static void clear() {
+        cache.clear();
+    }
+
     public static class CachedProfile {
         public JsonObject data;
         public long loadedAt;

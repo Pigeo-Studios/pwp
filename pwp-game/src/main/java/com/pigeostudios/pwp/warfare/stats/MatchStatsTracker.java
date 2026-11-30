@@ -297,9 +297,17 @@ public class MatchStatsTracker {
      */
     public static final int END_SCREEN_SECONDS = 30;
 
+    /** Итоги матча уже подведены в этом процессе (матч = сервер): страховка {@link MatchStatsEvents} не подхватывает бой. */
+    private static volatile boolean finalizedOnce;
+
+    public static boolean finalizedOnce() {
+        return finalizedOnce;
+    }
+
     public void finalizeMatch(String winner, int blueScore, int redScore) {
         if (!active) return;
         active = false;
+        finalizedOnce = true;
 
         long endedAt = GameClock.realMillis();
         int durationSec = (int) ((endedAt - startedAt) / 1000);
@@ -356,101 +364,107 @@ public class MatchStatsTracker {
         reset();
     }
 
-    /** Отправка матча, наград и статистики игроков в core-service. Только фоновый поток. */
+    /**
+     * Награды на экран победы, затем матч и статистика игроков в core-service. Только фоновый поток.
+     *
+     * <p>Награды — первыми и без ожидания сохранений: XP считается здесь же ({@link XpRules}), Coins — один запрос core
+     * на игрока (нет ответа или core не настроен — {@link XpRules#fallbackCoins}). Раньше пакет наград уходил только
+     * после сохранения матча и пяти запросов на каждого предыдущего игрока, а без ключа core — не уходил вовсе: экран
+     * победы так и показывал «…». Сохранение — у каждого игрока своё (сбой одного не обрывает остальных).
+     */
     private void persistResults(JsonObject match, String winner, int durationSec) {
-        if (com.pwp.api.core.CoreApi.isConfigured()) {
-            log.info("Saving match result to Core API...");
-            try {
-                JsonObject response = CoreApi.await(CoreApi.saveMatch(match));
-                if (response != null) {
-                    log.info("Match saved successfully");
-                } else {
-                    log.warn("Could not save match result (Core API may be down)");
-                }
-
-                for (PlayerMatchStats ps : this.players.values()) {
-                    long xp = 0;
-                    long coins = 0;
-
-                    boolean isWin = ps.team.equals(winner);
-
-                    // XP — правила pwp-logic (XpRules: очки ScoreRules × 5 + минуты + исход), Coins — core
-                    // (reward_config); core не ответил — запасные Coins тоже из XpRules.
-                    int score = ps.score();
-                    xp = XpRules.matchXp(score, durationSec / 60, isWin);
-                    try {
-                        JsonObject rewardResult = CoreApi.await(CoreApi.calculateRewards(
-                                ps.uuid,
-                                ps.team,
-                                winner,
-                                ps.kills,
-                                ps.assists,
-                                ps.vehicleKills,
-                                ps.captures,
-                                ps.revives,
-                                0,
-                                durationSec / 60));
-
-                        if (rewardResult != null && rewardResult.has("data")) {
-                            JsonObject data = rewardResult.getAsJsonObject("data");
-                            coins = data.get("coins").getAsLong();
-                        } else {
-                            throw new Exception("API returned null, using fallback");
-                        }
-                    } catch (Exception e) {
-                        log.warn(
-                                "Награды для {} рассчитаны локально (core-service не ответил): {}",
-                                ps.nickname,
-                                e.getMessage());
-                        coins = XpRules.fallbackCoins(score, isWin);
-                    }
-
-                    sendRewards(ps.uuid, xp, coins, ps.assists);
-                    CoreApi.await(CoreApi.addXp(ps.uuid, xp, "MATCH"));
-                    CoreApi.await(CoreApi.addCurrency(ps.uuid, coins, "MATCH_REWARD"));
-                    CoreApi.await(CoreApi.checkRank(ps.uuid));
-
-                    JsonObject statsDelta = new JsonObject();
-                    statsDelta.addProperty("kills", ps.kills);
-                    statsDelta.addProperty("deaths", ps.deaths);
-                    statsDelta.addProperty("assists", ps.assists);
-                    statsDelta.addProperty("wins", isWin ? 1 : 0);
-                    statsDelta.addProperty("losses", isWin ? 0 : 1);
-                    statsDelta.addProperty("playtimeSeconds", durationSec);
-                    statsDelta.addProperty("revives", ps.revives);
-                    statsDelta.addProperty("vehicleKills", ps.vehicleKills);
-                    statsDelta.addProperty("captures", ps.captures);
-                    statsDelta.addProperty("damageDealt", ps.damageDealt);
-                    statsDelta.addProperty("healingDone", ps.healingDone);
-                    statsDelta.addProperty("suppliesDelivered", ps.suppliesDelivered);
-                    statsDelta.addProperty("longestKill", ps.longestKill);
-                    statsDelta.addProperty("bestKillStreak", ps.bestKillStreak);
-                    statsDelta.addProperty("matchesPlayed", 1);
-                    statsDelta.addProperty("survivalTime", ps.survivalTime);
-                    statsDelta.addProperty("vehiclesDestroyed", ps.vehiclesDestroyed);
-                    statsDelta.addProperty("airVehiclesDestroyed", ps.airVehiclesDestroyed);
-                    statsDelta.addProperty("teamKills", ps.teamKills);
-                    JsonObject saveResult = CoreApi.await(CoreApi.saveStats(ps.uuid, statsDelta));
-                    if (saveResult != null) {
-                        log.info(
-                                "Stats saved for {}: {}k/{}d/{}v/{}vd/{}ad/{}pt",
-                                ps.nickname,
-                                ps.kills,
-                                ps.deaths,
-                                ps.vehicleKills,
-                                ps.vehiclesDestroyed,
-                                ps.airVehiclesDestroyed,
-                                durationSec);
-                    }
-
-                    log.info("{} earned {} XP and {} Coins", ps.nickname, xp, coins);
-                }
-            } catch (Exception e) {
-                log.error("Failed to save match data: {}", e.getMessage(), e);
-            }
-        } else {
-            log.info("pwp_core_client not installed, skipping match save");
+        boolean core = CoreApi.isConfigured();
+        Map<String, long[]> rewards = new HashMap<>();
+        for (PlayerMatchStats ps : this.players.values()) {
+            boolean isWin = ps.team.equals(winner);
+            int score = ps.score();
+            long xp = XpRules.matchXp(score, durationSec / 60, isWin);
+            long coins = core ? coinsFromCore(ps, winner, durationSec) : -1;
+            if (coins < 0) coins = XpRules.fallbackCoins(score, isWin);
+            rewards.put(ps.uuid, new long[] {xp, coins});
+            sendRewards(ps.uuid, xp, coins, ps.assists);
         }
+        if (!core) {
+            log.info("Core API не настроен — матч и статистика не сохраняются (награды показаны)");
+            return;
+        }
+        log.info("Saving match result to Core API...");
+        JsonObject response = CoreApi.await(CoreApi.saveMatch(match));
+        if (response != null) log.info("Match saved successfully");
+        else log.warn("Could not save match result (Core API may be down)");
+
+        for (PlayerMatchStats ps : this.players.values()) {
+            try {
+                boolean isWin = ps.team.equals(winner);
+                long xp = rewards.get(ps.uuid)[0];
+                long coins = rewards.get(ps.uuid)[1];
+                if (xp > 0) CoreApi.await(CoreApi.addXp(ps.uuid, xp, "MATCH"));
+                if (coins > 0) CoreApi.await(CoreApi.addCurrency(ps.uuid, coins, "MATCH_REWARD"));
+                CoreApi.await(CoreApi.checkRank(ps.uuid));
+
+                JsonObject statsDelta = new JsonObject();
+                statsDelta.addProperty("kills", ps.kills);
+                statsDelta.addProperty("deaths", ps.deaths);
+                statsDelta.addProperty("assists", ps.assists);
+                statsDelta.addProperty("wins", isWin ? 1 : 0);
+                statsDelta.addProperty("losses", isWin ? 0 : 1);
+                statsDelta.addProperty("playtimeSeconds", durationSec);
+                statsDelta.addProperty("revives", ps.revives);
+                statsDelta.addProperty("vehicleKills", ps.vehicleKills);
+                statsDelta.addProperty("captures", ps.captures);
+                statsDelta.addProperty("damageDealt", ps.damageDealt);
+                statsDelta.addProperty("healingDone", ps.healingDone);
+                statsDelta.addProperty("suppliesDelivered", ps.suppliesDelivered);
+                statsDelta.addProperty("longestKill", ps.longestKill);
+                statsDelta.addProperty("bestKillStreak", ps.bestKillStreak);
+                statsDelta.addProperty("matchesPlayed", 1);
+                statsDelta.addProperty("survivalTime", ps.survivalTime);
+                statsDelta.addProperty("vehiclesDestroyed", ps.vehiclesDestroyed);
+                statsDelta.addProperty("airVehiclesDestroyed", ps.airVehiclesDestroyed);
+                statsDelta.addProperty("teamKills", ps.teamKills);
+                JsonObject saveResult = CoreApi.await(CoreApi.saveStats(ps.uuid, statsDelta));
+                if (saveResult != null) {
+                    log.info(
+                            "Stats saved for {}: {}k/{}d/{}a/{}v/{}vd/{}pt",
+                            ps.nickname,
+                            ps.kills,
+                            ps.deaths,
+                            ps.assists,
+                            ps.vehicleKills,
+                            ps.vehiclesDestroyed,
+                            durationSec);
+                } else {
+                    log.warn("Статистика {} не сохранена (core не ответил)", ps.nickname);
+                }
+                log.info("{} earned {} XP and {} Coins", ps.nickname, xp, coins);
+            } catch (Exception e) {
+                log.error("Failed to save match data for {}: {}", ps.nickname, e.getMessage(), e);
+            }
+        }
+    }
+
+    /** Coins за матч по reward_config core; -1 — core не ответил. */
+    private static long coinsFromCore(PlayerMatchStats ps, String winner, int durationSec) {
+        try {
+            JsonObject r = CoreApi.await(CoreApi.calculateRewards(
+                    ps.uuid,
+                    ps.team,
+                    winner,
+                    ps.kills,
+                    ps.assists,
+                    ps.vehicleKills,
+                    ps.captures,
+                    ps.revives,
+                    0,
+                    durationSec / 60));
+            if (r != null && r.has("data"))
+                return Math.max(0, r.getAsJsonObject("data").get("coins").getAsLong());
+        } catch (RuntimeException e) {
+            log.warn("Coins для {}: core ответил не так ({}), считаем локально", ps.nickname, e.toString());
+            return -1;
+        }
+        log.warn("Coins для {} рассчитаны локально (core-service не ответил)", ps.nickname);
+        return -1;
     }
 
     public static void scheduleServerShutdown(int delaySeconds) {

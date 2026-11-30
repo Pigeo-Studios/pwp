@@ -195,7 +195,9 @@ public final class PlayerLifecycleEvents {
 
                     // Смерть через downed system (forceGiveUp/bleed out)
                 } else {
-                    net.minecraft.world.entity.LivingEntity lastAttacker = victim.getLastHurtByMob();
+                    // getKillCredit: сдался/истёк кровью — forceGiveUp ставит нокнувшего врага в lastHurtByPlayer
+                    // (lastHurtByMob через 5 с после попадания уже стёрт ванилой)
+                    net.minecraft.world.entity.LivingEntity lastAttacker = victim.getKillCredit();
                     boolean enemyAttacker = lastAttacker instanceof ServerPlayer a
                             && a != victim
                             && (a.getTeam() == null || !a.getTeam().isAlliedTo(victim.getTeam()));
