@@ -217,11 +217,11 @@ public class ServerManager {
 
                 ProcessBuilder pb;
                 if (WINDOWS) {
-                    pb = new ProcessBuilder(
-                            "cmd.exe", "/c", "start", title, "/D", dir, "/WAIT", "cmd", "/c", "run.bat", "nogui");
+                    // .\run.bat — явным путём: при NoDefaultCurrentDirectoryInExePath голое run.bat не находится
+                    pb = new ProcessBuilder(com.pwp.api.lobby.MatchLaunch.windows(title, dir));
                 } else {
                     // Linux (VPS): run.sh Forge-установщика; консоль — в logs/console.log, лог игры пишет сам сервер
-                    pb = new ProcessBuilder("bash", "run.sh", "nogui");
+                    pb = new ProcessBuilder(com.pwp.api.lobby.MatchLaunch.linux());
                     Files.createDirectories(serverDir.resolve("logs"));
                     pb.redirectErrorStream(true);
                     pb.redirectOutput(ProcessBuilder.Redirect.appendTo(
