@@ -22,6 +22,9 @@ public interface LobbyBackend {
 
     void requestProfile();
 
+    /** Запрос данных GUI по типу {@code DataRequests} без параметров (превью — ничего). */
+    default void requestData(String type) {}
+
     /** Реальная сеть — поведение прежнее. */
     LobbyBackend NETWORK = new LobbyBackend() {
         @Override
@@ -48,6 +51,11 @@ public interface LobbyBackend {
         @Override
         public void requestProfile() {
             PacketHandler.INSTANCE.sendToServer(new DataRequest("profile", ""));
+        }
+
+        @Override
+        public void requestData(String type) {
+            PacketHandler.INSTANCE.sendToServer(new DataRequest(type, ""));
         }
     };
 

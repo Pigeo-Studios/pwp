@@ -48,6 +48,31 @@ public class HomeTabRenderer implements LobbyTabView {
 
     private static final int TOP_LEADERS = 5;
 
+    /**
+     * Точка встраивания карточки в правую колонку «Главной» — между профилем и лидерами (этапы 6–7: «Задания недели и
+     * уровень»). null — места не занимает. Звать только с клиентского потока.
+     */
+    public interface SideSlot {
+        /** Высота карточки при ширине колонки {@code w}; 0 — не показывать. */
+        int height(int w);
+
+        void render(GuiGraphics g, Rect r, int mx, int my, float fade);
+
+        default boolean mouseClicked(double mx, double my, int button) {
+            return false;
+        }
+    }
+
+    public static SideSlot sideSlot;
+
+    /** Пороги сбора игроков с сервера (тип {@code lobbySeeding}); -1 — ещё не пришли. */
+    private static volatile int seedingBelow = -1;
+
+    private static volatile int warmupBelow = 6;
+    private static boolean seedingListening;
+    private long seedingAskedAt;
+    private static final long SEEDING_REFRESH_MS = 5000L;
+
     private final PlayTabRenderer matches;
     private final Consumer<LobbyTab> goTo;
     private final Runnable openHub;
@@ -75,7 +100,7 @@ public class HomeTabRenderer implements LobbyTabView {
     private final UIProgressBar bar = new UIProgressBar(0, 0, 0, 0);
 
     private Rect area = Rect.of(0, 0, 0, 0);
-    private Rect hero = area, list = area, side = area, profileR = area, leadersR = area;
+    private Rect hero = area, list = area, side = area, profileR = area, leadersR = area, slotR = area;
     private long shownAt = System.currentTimeMillis();
 
     public HomeTabRenderer(PlayTabRenderer matches, Consumer<LobbyTab> goTo, Runnable openHub) {
@@ -87,6 +112,20 @@ public class HomeTabRenderer implements LobbyTabView {
         hubBtn = new UIButton(tr("hub"), openHub).icon(UIIcon.SETTINGS).style(UIButton.Style.DARK);
         action.style(UIButton.Style.ACCENT);
         bar.color(Colors.ACCENT);
+        if (!seedingListening) {
+            seedingListening = true;
+            com.pwp.coreclient.network.data.ClientDataResponses.listen((type, json) -> {
+                if (!"lobbySeeding".equals(type)) return;
+                try {
+                    JsonObject o = com.google.gson.JsonParser.parseString(json).getAsJsonObject();
+                    if (o.has("seedingBelow"))
+                        seedingBelow = o.get("seedingBelow").getAsInt();
+                    if (o.has("warmupBelow")) warmupBelow = o.get("warmupBelow").getAsInt();
+                } catch (RuntimeException e) {
+                    org.slf4j.LoggerFactory.getLogger(HomeTabRenderer.class).warn("lobbySeeding: не разобран ответ", e);
+                }
+            });
+        }
     }
 
     public void setBackend(LobbyBackend backend) {
@@ -144,8 +183,11 @@ public class HomeTabRenderer implements LobbyTabView {
             hubBtn.setBounds(hub);
             layer.add(hubBtn);
             int rest = hub.y() - gap - side.y();
-            profileR = Rect.of(side.x(), side.y(), side.w(), Math.min(rest / 2, 74));
-            leadersR = Rect.of(side.x(), profileR.bottom() + gap, side.w(), hub.y() - gap - profileR.bottom() - gap);
+            // ник отдельной строкой во всю ширину (раньше «Anquin…» рядом с «Профиль ›» при GUI 3–4)
+            profileR = Rect.of(side.x(), side.y(), side.w(), Math.min(rest / 2, 86));
+            int slotH = sideSlot != null ? Math.max(0, sideSlot.height(side.w())) : 0;
+            slotR = Rect.of(side.x(), profileR.bottom() + (slotH > 0 ? gap : 0), side.w(), slotH);
+            leadersR = Rect.of(side.x(), slotR.bottom() + gap, side.w(), hub.y() - gap - slotR.bottom() - gap);
             int linkW = Math.max(font.width(profileBtn.label()), font.width(leadersBtn.label()))
                     + 2 * Spacing.LG; // запас под поля кнопки — «Профиль ›» резался
             int linkH = font.lineHeight + Spacing.XXS * 2;
@@ -174,6 +216,11 @@ public class HomeTabRenderer implements LobbyTabView {
 
     public void tick() {
         if (!requested) requestSideData();
+        long now = System.currentTimeMillis();
+        if (now - seedingAskedAt > SEEDING_REFRESH_MS) {
+            seedingAskedAt = now;
+            backend.requestData("lobbySeeding");
+        }
         String uuid = myUuid.get();
         if (uuid != null) {
             JsonObject p = profileSource.apply(uuid);
@@ -229,14 +276,18 @@ public class HomeTabRenderer implements LobbyTabView {
 
     private void updateAction() {
         LobbyHome.View v = view();
-        action.setVisible(v.action() != LobbyHome.Action.NONE);
+        // одна главная кнопка: «ИГРАТЬ» (неактивна, пока ждём игроков или сервер), «ГОЛОСОВАТЬ» в голосовании
+        boolean waiting = v.hero() == LobbyHome.Hero.WAITING_PLAYERS
+                || v.hero() == LobbyHome.Hero.READY
+                || (v.hero() == LobbyHome.Hero.STARTING && v.action() == LobbyHome.Action.NONE);
+        action.setVisible(v.action() != LobbyHome.Action.NONE || waiting);
+        action.setEnabled(v.action() != LobbyHome.Action.NONE);
         action.label(
                 switch (v.action()) {
-                    case JOIN -> tr("join");
                     case VOTE -> v.hero() == LobbyHome.Hero.VOTED ? tr("change_vote") : tr("vote");
-                    default -> Component.empty();
+                    default -> tr("play");
                 });
-        action.icon(v.action() == LobbyHome.Action.JOIN ? UIIcon.PLAY : null);
+        action.icon(v.action() == LobbyHome.Action.VOTE ? null : UIIcon.PLAY);
         boolean players = v.hero() == LobbyHome.Hero.WAITING_PLAYERS;
         boolean prep = state != null
                 && (state.prepState == LobbyStatePacket.PREP_PREPARING
@@ -263,6 +314,7 @@ public class HomeTabRenderer implements LobbyTabView {
         if (list.h() >= 48 && state != null && state.matchCount > 0) matches.render(g, mx, my, pt);
         if (side.w() > 0) {
             renderProfile(g, font, fade);
+            if (sideSlot != null && slotR.h() > 0) sideSlot.render(g, slotR, mx, my, fade);
             renderLeaders(g, font, fade);
         }
         var win = Minecraft.getInstance().getWindow();
@@ -310,17 +362,16 @@ public class HomeTabRenderer implements LobbyTabView {
         }
         int ly = y;
         for (Component line : heroLines(v)) {
-            if (ly + font.lineHeight > detailsBottom) break;
-            UIDraw.text(
-                    g,
-                    font,
-                    UIDraw.ellipsize(font, line, in.right() - tx),
-                    tx,
-                    ly,
-                    UIDraw.fade(PWPTheme.Text.BODY, fade),
-                    false);
-            ly += font.lineHeight + PWPTheme.Text.LINE_GAP;
+            // строки с переносом (раньше резались троеточием при GUI 3–4)
+            for (var part : UIDraw.wrap(font, line, in.right() - tx, 2)) {
+                if (ly + font.lineHeight > detailsBottom) break;
+                g.drawString(font, part, tx, ly, UIDraw.fade(PWPTheme.Text.BODY, fade), false);
+                ly += font.lineHeight + PWPTheme.Text.LINE_GAP;
+            }
         }
+        // свободное место героя — карта и режим (раньше пустая панель): картинка карты, имя, режим и его описание
+        if (!match)
+            renderPreview(g, font, Rect.of(in.x(), ly + Spacing.XS, in.w(), detailsBottom - ly - Spacing.XS), fade);
         // подпись под полосой прогресса — слева от кнопки
         if (bar.isVisible()) {
             Component cap = v.hero() == LobbyHome.Hero.WAITING_PLAYERS
@@ -337,6 +388,84 @@ public class HomeTabRenderer implements LobbyTabView {
                         capY,
                         UIDraw.fade(PWPTheme.Text.MUTED, fade),
                         false);
+            }
+        }
+    }
+
+    /** Индекс максимума (первый при равенстве); пусто — -1. */
+    private static int argmax(int[] a) {
+        int best = -1;
+        if (a == null) return best;
+        for (int i = 0; i < a.length; i++) if (best < 0 || a[i] > a[best]) best = i;
+        return best;
+    }
+
+    private static int indexOf(String[] a, String v) {
+        if (a == null || v == null) return -1;
+        for (int i = 0; i < a.length; i++) if (v.equalsIgnoreCase(a[i])) return i;
+        return -1;
+    }
+
+    private static String at(String[] a, int i) {
+        return a != null && i >= 0 && i < a.length ? a[i] : null;
+    }
+
+    /**
+     * Карта и режим текущего этапа: в голосовании за карту — лидирующая карта (или моя), за режим — лидирующий режим,
+     * дальше — итог голосования. Новичку видно, где и во что будет бой.
+     */
+    private void renderPreview(GuiGraphics g, Font font, Rect r, float fade) {
+        if (state == null || r.h() < font.lineHeight * 2 || r.w() < 60) return;
+        int mapIdx = state.phase == LobbyStatePacket.PHASE_MAP_VOTE
+                ? (state.myMapVote >= 0 ? state.myMapVote : argmax(state.voteCounts))
+                : indexOf(state.mapNames, state.resultMap);
+        String mapName = at(state.mapDisplayNames, mapIdx);
+        if (mapName == null) mapName = at(state.mapNames, mapIdx);
+        if (mapName == null && state.resultMap != null && !state.resultMap.isBlank()) mapName = state.resultMap;
+        String modeId = state.phase == LobbyStatePacket.PHASE_MODE_VOTE
+                ? at(state.modeNames, state.myModeVote >= 0 ? state.myModeVote : argmax(state.modeVoteCounts))
+                : state.resultMode;
+        if (mapName == null && (modeId == null || modeId.isBlank())) return;
+        int x = r.x();
+        ResourceLocation img =
+                mapIdx >= 0 ? PWPLobbyScreen.getTexture("preview", at(state.worldPaths, mapIdx), "map_") : null;
+        int side = Math.min(r.h(), r.w() / 3);
+        if (img != null && side >= 24) {
+            UIDraw.image(g, img, Rect.of(x, r.y(), side, side), UIDraw.fade(0xFFFFFFFF, fade));
+            UIDraw.outline(g, Rect.of(x, r.y(), side, side), UIDraw.fade(Colors.ACCENT_DIM, fade));
+            x += side + Spacing.SM;
+        }
+        int w = r.right() - x;
+        int y = r.y();
+        if (mapName != null) {
+            UIDraw.text(
+                    g,
+                    font,
+                    UIDraw.ellipsize(font, tr("preview.map", mapName), w),
+                    x,
+                    y,
+                    UIDraw.fade(PWPTheme.Text.HEADING, fade),
+                    false);
+            y += font.lineHeight + PWPTheme.Text.LINE_GAP;
+        }
+        if (modeId != null && !modeId.isBlank()) {
+            String id = modeId.toLowerCase(java.util.Locale.ROOT);
+            UIDraw.text(
+                    g,
+                    font,
+                    UIDraw.ellipsize(font, tr("preview.mode", VoteTabRenderer.modeLabel(modeId)), w),
+                    x,
+                    y,
+                    UIDraw.fade(PWPTheme.Text.ACCENT, fade),
+                    false);
+            y += font.lineHeight + PWPTheme.Text.LINE_GAP;
+            String descKey = "pwp_core.mode." + id + ".desc";
+            if (net.minecraft.client.resources.language.I18n.exists(descKey)) {
+                int maxLines = Math.max(1, (r.bottom() - y) / (font.lineHeight + PWPTheme.Text.LINE_GAP));
+                for (var part : UIDraw.wrap(font, Component.translatable(descKey), w, maxLines)) {
+                    g.drawString(font, part, x, y, UIDraw.fade(PWPTheme.Text.MUTED, fade), false);
+                    y += font.lineHeight + PWPTheme.Text.LINE_GAP;
+                }
             }
         }
     }
@@ -399,8 +528,13 @@ public class HomeTabRenderer implements LobbyTabView {
             out.add(tr("connecting"));
             return out;
         }
+        // «ждём N игроков»: до старта голосования, до «Микро» (разминка) или до больших режимов (сидинг)
+        LobbyHome.Goal goal = LobbyHome.goal(state.onlinePlayers, state.minPlayers, seedingBelow, warmupBelow);
         switch (v.hero()) {
-            case WAITING_PLAYERS -> out.add(tr("waiting_hint", state.minPlayers - state.onlinePlayers));
+            case WAITING_PLAYERS -> {
+                out.add(tr("waiting_hint", state.minPlayers - state.onlinePlayers));
+                out.add(tr("how_it_works"));
+            }
             case READY -> {
                 // запуск матчей закрыт владельцем (core): причина — свободный текст из core
                 if (!state.canStartNewMatch) {
@@ -409,6 +543,7 @@ public class HomeTabRenderer implements LobbyTabView {
                         out.add(Component.literal(state.policyReason));
                     }
                 } else out.add(tr("ready_hint"));
+                out.add(tr("how_it_works"));
             }
             case VOTE_NOW, VOTED -> {
                 out.add(Component.translatable("pwp_core.lobby.vote.turnout", state.totalVotes, state.onlinePlayers));
@@ -445,6 +580,13 @@ public class HomeTabRenderer implements LobbyTabView {
                 Component prep = com.pwp.coreclient.lobby.LobbyHud.prepLine(state);
                 if (prep != null) out.add(prep);
                 out.add(tr("failed_hint"));
+            }
+        }
+        if (goal.kind() == LobbyHome.GoalKind.MICRO || goal.kind() == LobbyHome.GoalKind.FULL) {
+            if (v.hero() != LobbyHome.Hero.JOIN && v.hero() != LobbyHome.Hero.MATCH_CLOSED) {
+                out.add(tr("goal." + goal.kind().name().toLowerCase(java.util.Locale.ROOT), goal.need())
+                        .copy()
+                        .withStyle(s -> s.withColor(Colors.TEXT_ACCENT)));
             }
         }
         // подготовка сервера идёт параллельно голосованию — одной строкой (полоса — у сбора игроков)
@@ -484,13 +626,14 @@ public class HomeTabRenderer implements LobbyTabView {
         String nick = player != null && player.has("nickname")
                 ? player.get("nickname").getAsString()
                 : "—";
-        int maxNick = profileBtn.x() - hx - Spacing.XS;
+        UIDraw.text(g, font, tr("profile.title"), hx, in.y(), UIDraw.fade(PWPTheme.Text.CAPTION, fade), false);
+        int nickY = in.y() + font.lineHeight + Spacing.XXS;
         UIDraw.text(
                 g,
                 font,
-                UIDraw.ellipsize(font, Component.literal(nick), maxNick),
-                hx,
-                in.y(),
+                UIDraw.ellipsize(font, Component.literal(nick), in.w()),
+                in.x(),
+                nickY,
                 UIDraw.fade(PWPTheme.Text.HEADING, fade),
                 false);
         int kills = i(st, "kills"), deaths = i(st, "deaths"), played = i(st, "matchesPlayed"), wins = i(st, "wins");
@@ -500,7 +643,7 @@ public class HomeTabRenderer implements LobbyTabView {
             {tr("profile.wins"), Component.literal(wins + " · " + LobbyHome.winrate(wins, played) + "%")},
             {tr("profile.matches"), Component.literal(String.valueOf(played))}
         };
-        int y = in.y() + font.lineHeight + Spacing.XS;
+        int y = nickY + font.lineHeight + Spacing.XXS;
         for (Component[] r : rows) {
             if (y + font.lineHeight > in.bottom() + 1) break;
             UIDraw.keyValue(g, font, Rect.of(in.x(), y, in.w(), font.lineHeight), r[0], r[1], fade);
@@ -534,7 +677,7 @@ public class HomeTabRenderer implements LobbyTabView {
                     font,
                     Rect.of(in.x(), y, in.w(), font.lineHeight),
                     Component.literal((k + 1) + ". " + r[0]).withStyle(s -> s.withColor(c)),
-                    Component.literal(r[1]),
+                    tr("leaders.points", r[1]),
                     fade);
             y += font.lineHeight + 1;
         }
@@ -545,6 +688,9 @@ public class HomeTabRenderer implements LobbyTabView {
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
         if (layer.mouseClicked(mx, my, button)) return true;
+        if (sideSlot != null && slotR.h() > 0 && slotR.contains(mx, my) && sideSlot.mouseClicked(mx, my, button)) {
+            return true;
+        }
         return list.h() >= 48 && state != null && state.matchCount > 0 && matches.mouseClicked(mx, my, button);
     }
 

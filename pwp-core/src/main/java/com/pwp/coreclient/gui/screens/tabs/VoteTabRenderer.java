@@ -198,7 +198,16 @@ public class VoteTabRenderer implements LobbyTabView {
             voteButton = new UIButton(Component.translatable("pwp_core.lobby.vote.submit"), this::vote)
                     .style(UIButton.Style.ACCENT)
                     .icon(UIIcon.CHECK);
-            int bw = Math.min(col[9].w(), Math.max(Spacing.BUTTON_WIDTH + Spacing.XXL, voteButton.preferredWidth()));
+            // ширина — по самой длинной подписи (подсказка «выберите сторону в каждой колонке» не режется)
+            int longest = voteButton.preferredWidth();
+            for (String k : new String[] {"pwp_core.lobby.vote.pick_both", "pwp_core.lobby.vote.click_card"}) {
+                longest = Math.max(
+                        longest,
+                        new UIButton(Component.translatable(k), () -> {})
+                                .icon(UIIcon.CHECK)
+                                .preferredWidth());
+            }
+            int bw = Math.min(col[9].w(), Math.max(Spacing.BUTTON_WIDTH + Spacing.XXL, longest));
             voteButton.setBounds(col[9].align(bw, btnH, Align.CENTER, Align.STRETCH));
             layer.add(voteButton);
             if (phase == Phase.FACTION) buildFactions(labelsR);
@@ -282,8 +291,13 @@ public class VoteTabRenderer implements LobbyTabView {
                         case FACTION -> votF1 >= 0 || votF2 >= 0;
                         default -> false;
                     };
-            voteButton.label(
-                    Component.translatable(voted ? "pwp_core.lobby.vote.change" : "pwp_core.lobby.vote.submit"));
+            // подсказка прямо на кнопке: что сделать, чтобы голос ушёл (раньше неактивная «ГОЛОСОВАТЬ» без пояснений)
+            String key;
+            if (canVote) key = voted ? "pwp_core.lobby.vote.change" : "pwp_core.lobby.vote.submit";
+            else if (phase == Phase.FACTION && (selF1 < 0 || selF2 < 0)) key = "pwp_core.lobby.vote.pick_both";
+            else if (voted) key = "pwp_core.lobby.vote.accepted";
+            else key = "pwp_core.lobby.vote.click_card";
+            voteButton.label(Component.translatable(key));
             voteButton.setEnabled(canVote);
         }
     }
@@ -391,16 +405,20 @@ public class VoteTabRenderer implements LobbyTabView {
 
     // ================================================================ действия
 
+    /** Голос одним кликом по карточке (этап 5 беты): выбрал — голос ушёл; кнопка нужна только чтобы передумать. */
     private void select(int idx) {
         if (phase == Phase.MAP) selMap = idx;
         else if (phase == Phase.MODE) selMode = idx;
-        update();
+        if (canVote()) vote();
+        else update();
     }
 
+    /** Стороны: голос уходит сам, как только выбрано в обеих колонках; до этого кнопка подсказывает. */
     private void selectFaction(int team, int row) {
         if (team == 0) selF1 = row;
         else selF2 = row;
-        update();
+        if (canVote()) vote();
+        else update();
     }
 
     /** Правила те же, что раньше: голос только при новом выборе; фракции — обе стороны. */

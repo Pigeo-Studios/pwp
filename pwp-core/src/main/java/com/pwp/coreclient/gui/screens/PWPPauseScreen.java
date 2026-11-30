@@ -172,6 +172,8 @@ public class PWPPauseScreen extends Screen {
                     "pwp_core.pause.world",
                     mc.getSingleplayerServer().getWorldData().getLevelName());
         }
+        // в лобби — «Вы в лобби PWP» (раньше имя записи в списке серверов: «Сервер: PWP Match»)
+        if (com.pwp.coreclient.lobby.LobbyHud.isOnLobby()) return Component.translatable("pwp_core.pause.where_lobby");
         ServerData sd = mc.getCurrentServer();
         if (sd != null) return Component.translatable("pwp_core.main_menu.server", sd.name);
         return Component.empty();
@@ -191,7 +193,10 @@ public class PWPPauseScreen extends Screen {
                                 Component.translatable(
                                         mc.isLocalServer()
                                                 ? "pwp_core.pause.disconnect_confirm.local"
-                                                : "pwp_core.pause.disconnect_confirm.remote"))
+                                                // в лобби отряда нет — свой текст (раньше «Отряд продолжит бой»)
+                                                : com.pwp.coreclient.lobby.LobbyHud.isOnLobby()
+                                                        ? "pwp_core.pause.disconnect_confirm.lobby"
+                                                        : "pwp_core.pause.disconnect_confirm.remote"))
                         .button(Component.translatable("pwp_core.ui.cancel"), UIButton.Style.DARK, null)
                         .button(disconnect.label(), UIButton.Style.DANGER, this::doDisconnect),
                 width,

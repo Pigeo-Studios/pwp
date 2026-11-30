@@ -10,6 +10,22 @@ import org.junit.jupiter.api.Test;
 class LobbyHomeTest {
 
     @Test
+    void goalCountsPlayersToStartMicroAndFull() {
+        // 1 из 2 — до старта голосования
+        assertEquals(new LobbyHome.Goal(LobbyHome.GoalKind.START, 1, 2), LobbyHome.goal(1, 2, 12, 6));
+        // 3 онлайн, разминка до 6 — ещё 3 до «Микро»
+        assertEquals(new LobbyHome.Goal(LobbyHome.GoalKind.MICRO, 3, 6), LobbyHome.goal(3, 2, 12, 6));
+        // 8 онлайн, сидинг до 12 — ещё 4 до больших режимов
+        assertEquals(new LobbyHome.Goal(LobbyHome.GoalKind.FULL, 4, 12), LobbyHome.goal(8, 2, 12, 6));
+        assertEquals(LobbyHome.GoalKind.NONE, LobbyHome.goal(12, 2, 12, 6).kind());
+        // сидинг выключен или неизвестен — только старт
+        assertEquals(LobbyHome.GoalKind.NONE, LobbyHome.goal(3, 2, 0, 6).kind());
+        assertEquals(LobbyHome.GoalKind.NONE, LobbyHome.goal(3, 2, -1, 6).kind());
+        // порог сидинга ниже порога разминки — разминка до него
+        assertEquals(new LobbyHome.Goal(LobbyHome.GoalKind.MICRO, 1, 4), LobbyHome.goal(3, 2, 4, 6));
+    }
+
+    @Test
     void idleWaitsForPlayersUntilMinimum() {
         var v = LobbyHome.of(LobbyHome.PHASE_IDLE, 0, false, 1, 4, false);
         assertEquals(Hero.WAITING_PLAYERS, v.hero());

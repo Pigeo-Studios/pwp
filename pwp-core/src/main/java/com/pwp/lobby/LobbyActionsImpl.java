@@ -18,6 +18,12 @@ final class LobbyActionsImpl implements LobbyActions {
     /** Тип данных вкладки «Лобби» (клиент: {@code LobbyAdminTab.TYPE}). */
     static final String ADMIN_TYPE = "adminLobby";
 
+    /**
+     * Тип {@code lobbySeeding}: сколько игроков нужно до старта голосования, до «Микро» и до больших режимов (главная
+     * лобби, этап 5 беты). Только числа порогов и онлайн — без ников; формат пакета лобби не меняется.
+     */
+    public static final String SEEDING_TYPE = "lobbySeeding";
+
     @Override
     public void joinMatchById(int matchId, ServerPlayer player) {
         MatchAllocator.joinMatchById(matchId, player);
@@ -49,6 +55,24 @@ final class LobbyActionsImpl implements LobbyActions {
 
     /** Тип {@code adminLobby}: состояние лобби для админ-панели (не-админу — только ошибка). */
     static void registerData() {
+        DataRequests.register(SEEDING_TYPE, new DataRequests.Handler() {
+            @Override
+            public CompletableFuture<JsonObject> fetch(ServerPlayer p, JsonObject q) {
+                return DataRequests.empty();
+            }
+
+            @Override
+            public String toJson(ServerPlayer p, JsonObject q, JsonObject r) {
+                JsonObject o = new JsonObject();
+                o.addProperty("online", MatchAllocator.getLobbyPlayerCount());
+                o.addProperty("minPlayers", MatchAllocator.getMinPlayers());
+                o.addProperty(
+                        "seedingBelow",
+                        com.pwp.api.ServerRole.settings().community().seedingBelow());
+                o.addProperty("warmupBelow", com.pwp.api.match.Seeding.WARMUP_BELOW);
+                return o.toString();
+            }
+        });
         DataRequests.register(ADMIN_TYPE, new DataRequests.Handler() {
             @Override
             public CompletableFuture<JsonObject> fetch(ServerPlayer p, JsonObject q) {

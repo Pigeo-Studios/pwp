@@ -109,8 +109,12 @@ public class WarfareOverlay {
     /** HUD-элементы под общим гейтом {@link WHud#hudVisible()}. */
     private static void renderHud(GuiGraphics gui, Minecraft mc, int width, int height, float partialTick) {
         // верх (этап 3): компас, тикеты + таймер, таймер Invasion, точка захвата, баннер захвата
-        TopHud.fromClient(TOP_MODEL, mc, partialTick);
-        TOP.render(gui, PWPTheme.Fonts.display(), WHud.zones(), TOP_MODEL);
+        // в мире лобби верха матча нет: тикеты и таймер без данных показывали мусор («1111110272 | 00:00»), компас
+        // уходил под плашку голосования (LobbyHud)
+        if (!com.pwp.coreclient.lobby.LobbyHud.isOnLobby()) {
+            TopHud.fromClient(TOP_MODEL, mc, partialTick);
+            TOP.render(gui, PWPTheme.Fonts.display(), WHud.zones(), TOP_MODEL);
+        }
         // боковые стеки (этап 4): голосования, арта, раненые у медика, голос; кровотечение
         // (pwp-medicine) заняло верх левого стека ещё в RenderGuiEvent.Pre
         SideHud.fromClient(SIDE_MODEL, mc);

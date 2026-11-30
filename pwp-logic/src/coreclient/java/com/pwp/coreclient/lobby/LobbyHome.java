@@ -97,6 +97,41 @@ public final class LobbyHome {
         };
     }
 
+    /** Цель сбора игроков на главной лобби: чего ждём и сколько ещё нужно. */
+    public enum GoalKind {
+        /** Ничего не ждём (игроков хватает на любой бой). */
+        NONE,
+        /** До автостарта голосования. */
+        START,
+        /** Идёт разминка: до настоящего боя «Микро». */
+        MICRO,
+        /** Только малые режимы (сидинг): до больших режимов с техникой. */
+        FULL
+    }
+
+    /** Цель: вид, сколько игроков ещё нужно, сколько всего нужно. */
+    public record Goal(GoalKind kind, int need, int target) {}
+
+    /**
+     * Что показать «ждём N игроков» (этап 5 беты): до старта голосования, до «Микро» (разминка при 1–5) или до
+     * больших режимов (сидинг). Числа — как у сервера ({@code com.pwp.api.match.Seeding}).
+     *
+     * @param online игроков в лобби
+     * @param minPlayers нужно для автостарта голосования (0 — неизвестно)
+     * @param seedingBelow порог сидинга {@code community.seedingBelow} (0 — выключен, -1 — неизвестен)
+     * @param warmupBelow с этого онлайна — «Микро», ниже — разминка ({@code Seeding.WARMUP_BELOW})
+     */
+    public static Goal goal(int online, int minPlayers, int seedingBelow, int warmupBelow) {
+        int on = Math.max(0, online);
+        if (minPlayers > 0 && on < minPlayers) return new Goal(GoalKind.START, minPlayers - on, minPlayers);
+        if (seedingBelow > 0) {
+            int micro = Math.min(Math.max(1, warmupBelow), seedingBelow);
+            if (on < micro) return new Goal(GoalKind.MICRO, micro - on, micro);
+            if (on < seedingBelow) return new Goal(GoalKind.FULL, seedingBelow - on, seedingBelow);
+        }
+        return new Goal(GoalKind.NONE, 0, 0);
+    }
+
     /** Доля сбора игроков 0..1 (minPlayers ≤ 0 — 1). */
     public static float playersProgress(int online, int minPlayers) {
         if (minPlayers <= 0) return 1F;

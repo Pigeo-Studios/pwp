@@ -67,14 +67,17 @@ public class UIModal extends UIWidget {
 
     private void layoutButtons() {
         int gap = Spacing.SM;
-        int total = 0;
-        for (UIButton b : buttons) total += b.width() + gap;
-        total -= gap;
+        int n = buttons.size();
+        if (n == 0) return;
+        // кнопки не шире рамки окна: на узком окне (GUI 4) делят ширину поровну (раньше вылезали за края)
+        int avail = Math.max(0, width - 2 * Spacing.PANEL_PADDING);
+        int bw = Math.min(Spacing.BUTTON_WIDTH, (avail - gap * (n - 1)) / n);
+        int total = bw * n + gap * (n - 1);
         int bx = x + (width - total) / 2;
         int by = y + height - Spacing.PANEL_PADDING - Spacing.BUTTON_HEIGHT;
         for (UIButton b : buttons) {
-            b.setBounds(bx, by, b.width(), Spacing.BUTTON_HEIGHT);
-            bx += b.width() + gap;
+            b.setBounds(bx, by, bw, Spacing.BUTTON_HEIGHT);
+            bx += bw + gap;
         }
     }
 
