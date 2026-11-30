@@ -7,4 +7,6 @@ vehicles = [
   { role = "TRANSPORT", vehicleName = "transport", count = 3, respawnSeconds = 0 },
   { role = "MRAP", vehicleName = "mrap", count = 3, respawnSeconds = 0 },
   { role = "APC", vehicleName = "apc", count = 1, respawnSeconds = 0 },
+  { role = "HELI_TRANSPORT", vehicleName = "heli_transport", count = 1, respawnSeconds = 0 },
+  { role = "CAS_FIGHTER", vehicleName = "cas_fighter", count = 1, respawnSeconds = 0 },
 ]
