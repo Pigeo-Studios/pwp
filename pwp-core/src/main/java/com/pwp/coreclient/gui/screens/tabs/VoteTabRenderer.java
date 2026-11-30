@@ -55,11 +55,6 @@ public class VoteTabRenderer implements LobbyTabView {
     /** Блокировка «Нового голосования» сразу после показа итогов (мс). */
     private static final long FINISHED_LOCK_MS = 600;
 
-    private static final ResourceLocation MODE_AAS =
-            new ResourceLocation("pwp_core_client", "textures/gui/modes/aas.png");
-    private static final ResourceLocation MODE_INVASION =
-            new ResourceLocation("pwp_core_client", "textures/gui/modes/invasion.png");
-
     private LobbyBackend backend = LobbyBackend.NETWORK;
     private LobbyStatePacket st;
     private Phase phase = Phase.IDLE;
@@ -364,9 +359,8 @@ public class VoteTabRenderer implements LobbyTabView {
                     .marked(i == votMode)
                     .share(total > 0 ? votes / (float) total : 0F, Styles.Loader.FILL);
             c.selected(i == selMode);
-            // RAAS, «Стычка» и прочие варианты захвата точек — значок AAS (у RAAS карточка была без значка)
-            ResourceLocation img = "invasion".equalsIgnoreCase(id) ? MODE_INVASION : MODE_AAS;
-            c.image(img, 1, 1);
+            // свой значок у каждого режима (ModeIcons); размер файла — по высоте карточки
+            c.image(com.pwp.coreclient.gui.ModeIcons.of(id, c.height()), 1, 1);
             c.tooltip(tooltip(name, desc, 0));
         }
     }
@@ -628,7 +622,8 @@ public class VoteTabRenderer implements LobbyTabView {
                 "pwp_core.lobby.result.mode",
                 modeName(st.resultMode),
                 Component.translatable("pwp_core.lobby.result.votes", st.resultModeVotes),
-                stagger(elapsed, 1));
+                stagger(elapsed, 1),
+                notBlank(st.resultMode) ? st.resultMode : null);
         renderResult(
                 g,
                 font,
@@ -655,12 +650,31 @@ public class VoteTabRenderer implements LobbyTabView {
 
     private void renderResult(
             GuiGraphics g, Font font, Rect r, String captionKey, Component value, Component votes, float o) {
+        renderResult(g, font, r, captionKey, value, votes, o, null);
+    }
+
+    /** Плитка итога; {@code modeIcon} — id режима: значок слева на всю высоту текста (null — без значка). */
+    private void renderResult(
+            GuiGraphics g,
+            Font font,
+            Rect r,
+            String captionKey,
+            Component value,
+            Component votes,
+            float o,
+            String modeIcon) {
         if (o <= 0F || r.h() <= 0) return;
         Rect tile = r.translate(0, Math.round((1F - o) * Animations.ENTER_SLIDE));
         UIDraw.glass(g, tile, o, false);
         UIDraw.accentBar(
                 g, tile.x(), tile.y(), tile.h(), Spacing.ACCENT_BAR, UIDraw.fade(Styles.Control.ACCENT_BAR, o));
         Rect in = tile.inset(Spacing.SM + Spacing.ACCENT_BAR, Spacing.XS, Spacing.SM, Spacing.XS);
+        int side = Math.min(in.h(), 3 * font.lineHeight + 2 * Spacing.XXS);
+        if (modeIcon != null && side >= font.lineHeight && side < in.w() / 3) {
+            Rect icon = Rect.of(in.x(), in.y() + (in.h() - side) / 2, side, side);
+            UIDraw.image(g, com.pwp.coreclient.gui.ModeIcons.of(modeIcon, side), icon, UIDraw.fade(0xFFFFFFFF, o));
+            in = in.inset(side + Spacing.SM, 0, 0, 0);
+        }
         int lh = font.lineHeight;
         Rect[] rows = Flow.column(in, Spacing.XXS, Flow.Justify.CENTER, lh, lh, lh);
         UIDraw.text(

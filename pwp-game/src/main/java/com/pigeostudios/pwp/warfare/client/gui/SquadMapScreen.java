@@ -446,7 +446,20 @@ public class SquadMapScreen extends Screen {
         Component mapInfo = com.pigeostudios.pwp.warfare.client.MatchNames.mapAndMode(
                 ClientData.currentMapImage, ClientData.gameMode);
         Rect inner = bar.inset(l.left().x(), 0, l.left().x(), 0);
-        WDraw.text(g, font, mapInfo, inner, Align.END, PWPTheme.Text.MUTED, false, 1F);
+        int tw = WDraw.text(g, font, mapInfo, inner, Align.END, PWPTheme.Text.MUTED, false, 1F);
+        // значок режима перед «Карта · Режим» — только в правой половине (левая — подсказка клавиш)
+        int icon = Math.min(bar.h() - 2, font.lineHeight + 3);
+        int ix = inner.right() - tw - Spacing.XS - icon;
+        if (ClientData.gameMode != null
+                && !ClientData.gameMode.isBlank()
+                && icon >= font.lineHeight
+                && ix >= inner.x() + inner.w() / 2) {
+            UIDraw.image(
+                    g,
+                    com.pwp.coreclient.gui.ModeIcons.of(ClientData.gameMode, icon),
+                    Rect.of(ix, bar.y() + (bar.h() - icon) / 2, icon, icon),
+                    0xFFFFFFFF);
+        }
         WDraw.text(
                 g,
                 font,

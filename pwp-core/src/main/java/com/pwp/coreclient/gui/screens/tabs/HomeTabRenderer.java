@@ -450,6 +450,14 @@ public class HomeTabRenderer implements LobbyTabView {
         }
         if (modeId != null && !modeId.isBlank()) {
             String id = modeId.toLowerCase(java.util.Locale.ROOT);
+            // значок режима слева от названия и описания (две строки высотой), если помещается
+            int icon = Math.min(2 * font.lineHeight + PWPTheme.Text.LINE_GAP, r.bottom() - y);
+            if (icon >= font.lineHeight && icon + Spacing.SM < w / 4) {
+                Rect ir = Rect.of(x, y, icon, icon);
+                UIDraw.image(g, com.pwp.coreclient.gui.ModeIcons.of(modeId, icon), ir, UIDraw.fade(0xFFFFFFFF, fade));
+                x += icon + Spacing.SM;
+                w -= icon + Spacing.SM;
+            }
             UIDraw.text(
                     g,
                     font,
