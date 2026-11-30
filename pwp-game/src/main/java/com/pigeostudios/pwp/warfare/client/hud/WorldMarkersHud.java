@@ -32,7 +32,8 @@ import org.joml.Matrix4f;
  * враг) — только на карте ({@link WorldMarks#inWorld}).
  *
  * <p>Рисуется в мировых координатах (билборд, постоянный экранный размер), а не проекцией на HUD: проекция по вектору
- * камеры не учитывала покачивание вида, и значок «плыл» за камерой. Приказ звена видят лидер отряда и само звено
+ * камеры не учитывала покачивание вида, и значок «плыл» за камерой. Глобальная modelview на время рисования —
+ * единичная (иначе поворот камеры применяется дважды). Приказ звена видят лидер отряда и само звено
  * ({@link WorldMarks#seesFireteamMark}). Гейт — {@link WHud#hudVisible}.
  */
 @OnlyIn(Dist.CLIENT)
@@ -66,6 +67,8 @@ public final class WorldMarkersHud {
 
     @SubscribeEvent
     public static void onRenderLevel(RenderLevelStageEvent e) {
+        // Не AFTER_LEVEL: Forge 47.x отдаёт туда PoseStack проекции (с покачиванием), а не камеры — значки разлетаются.
+        // В AFTER_WEATHER PoseStack — поворот камеры, но тот же поворот уже вписан в глобальную modelview (см. ниже).
         if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_WEATHER) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null || mc.options.hideGui || !WHud.hudVisible()) return;
@@ -85,6 +88,28 @@ public final class WorldMarkersHud {
                 WorldMarks.seesFireteamMark(sl, squad.charlieMembers.contains(me) || me.equals(squad.charlieLeader));
         long now = mc.level.getGameTime();
 
+        // Поворот камеры уже в PoseStack события. В части стадий (AFTER_WEATHER, облака) Minecraft вписывает его ещё
+        // и в глобальную modelview — тогда поворот применяется дважды и значок едет за взглядом. Рисуем с чистой
+        // modelview, чтобы результат не зависел от стадии.
+        PoseStack modelView = RenderSystem.getModelViewStack();
+        modelView.pushPose();
+        modelView.setIdentity();
+        RenderSystem.applyModelViewMatrix();
+        try {
+            drawAll(mc, e, squad, bravo, charlie, now);
+        } finally {
+            modelView.popPose();
+            RenderSystem.applyModelViewMatrix();
+        }
+    }
+
+    private static void drawAll(
+            Minecraft mc,
+            RenderLevelStageEvent e,
+            WarfareWorldData.Squad squad,
+            boolean bravo,
+            boolean charlie,
+            long now) {
         Ctx c = new Ctx(mc, e.getPoseStack(), e.getCamera().getPosition());
         // приказы: лидера отряда — всему отряду, звеньев — лидеру отряда и звену
         order(c, squad.marker, ORDER, now);
@@ -99,9 +124,15 @@ public final class WorldMarkersHud {
         RenderSystem.setShaderColor(1F, 1F, 1F, 1F);
     }
 
+    /**
+     * Свой буфер текста: общий {@code renderBuffers().bufferSource()} может держать чужую отложенную геометрию, и она
+     * отрисовалась бы с нашей единичной modelview.
+     */
+    private static final MultiBufferSource.BufferSource TEXT = MultiBufferSource.immediate(new BufferBuilder(1536));
+
     private record Ctx(Minecraft mc, PoseStack pose, Vec3 cam, MultiBufferSource.BufferSource buffers, Font font) {
         Ctx(Minecraft mc, PoseStack pose, Vec3 cam) {
-            this(mc, pose, cam, mc.renderBuffers().bufferSource(), PWPTheme.Fonts.display());
+            this(mc, pose, cam, TEXT, PWPTheme.Fonts.display());
         }
     }
 

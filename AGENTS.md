@@ -123,6 +123,8 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 - Клавиши — `KeyMapping` (переназначаемые); важная клавиша — в `assets/pwp_core_client/controls/whitelist.json`.
 - Клавиша в подсказке — только `KeyNames.of(KeyMapping)` (латиница по коду GLFW, мышь — ЛКМ/ПКМ), не `getTranslatedKeyMessage`.
 - Точка мира на экране — `ScreenProjection` с FOV кадра `RenderedFov.get()`, не `options.fov()`.
+- Рисуешь в мире (`RenderLevelStageEvent`): не `AFTER_LEVEL` (Forge 47.x отдаёт туда PoseStack проекции, не камеры);
+  в `AFTER_WEATHER` поворот камеры уже и в глобальной modelview — сбрось её в единичную на время рисования (как `WorldMarkersHud`).
 
 ### Игровые системы — точки входа
 - Доступность кита — только `KitAccess.unavailableReason` (→ `KitLimits`); кит игрока — `KitUtil.getEffectiveKit`; синхронизация — `KitUtil.syncMyKit` (сбросил `CURRENT_KIT` — синхронизируй, иначе клиент «видит» кит).
