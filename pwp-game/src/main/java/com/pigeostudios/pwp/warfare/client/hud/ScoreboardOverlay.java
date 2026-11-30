@@ -248,17 +248,40 @@ public final class ScoreboardOverlay {
                 text(g, font, head, x + 2, y, PWPTheme.Text.HEADING);
                 y += lh;
                 for (Row r : en.getValue()) {
-                    if (y + lh > bottom) break;
                     int c = r.name().equals(me)
                             ? PWPTheme.Colors.TEXT_ACCENT
                             : r.downed() ? PWPTheme.Text.DANGER : PWPTheme.Text.BODY;
                     String name = (r.leader() ? "★ " : "  ") + r.name();
-                    Component nameC = UIDraw.ellipsize(font, Component.literal(name), cRole - x - 6);
+                    // этап 8: нашивка и титул после ника — сервер шлёт их только своей команде. Ник главный и ради
+                    // титула не режется; не влезают оба — значки второй строкой под ником (NameBadgeFit)
+                    Component full = Component.literal(name);
+                    int room = cRole - x - 6;
+                    JsonObject b = r.badge();
+                    String patch = com.pwp.cosmetics.client.CosmeticBadges.str(b, "patch");
+                    int badgeW = com.pwp.cosmetics.client.CosmeticBadges.width(
+                            font,
+                            com.pwp.cosmetics.client.CosmeticBadges.str(b, "title"),
+                            com.pwp.cosmetics.client.CosmeticBadges.str(b, "titleName"),
+                            patch);
+                    int patchW = com.pwp.cosmetics.client.CosmeticBadges.width(font, "", "", patch);
+                    int minBadge = patchW + (patchW > 0 ? 3 : 0) + font.width("WWWWW");
+                    var fit = com.pwp.coreclient.ui.layout.NameBadgeFit.fit(
+                            room, font.width(full), badgeW, minBadge, BADGE_GAP);
+                    int rowH = fit.secondLine() ? lh * 2 : lh;
+                    if (y + rowH > bottom) break;
+                    Component nameC = UIDraw.ellipsize(font, full, fit.nameMax());
                     text(g, font, nameC, x + 2, y, c);
-                    // этап 8: нашивка и титул после ника — сервер шлёт их только своей команде
-                    int bx = x + 2 + font.width(nameC) + 4;
-                    com.pwp.cosmetics.client.CosmeticBadges.draw(
-                            g, font, bx, y, r.badge(), cRole - 6 - bx, PWPTheme.Text.MUTED);
+                    if (badgeW > 0) {
+                        if (fit.secondLine()) {
+                            int indent = font.width("  ");
+                            com.pwp.cosmetics.client.CosmeticBadges.draw(
+                                    g, font, x + 2 + indent, y + lh, b, room - indent, PWPTheme.Text.MUTED);
+                        } else {
+                            int bx = x + 2 + font.width(nameC) + BADGE_GAP;
+                            com.pwp.cosmetics.client.CosmeticBadges.draw(
+                                    g, font, bx, y, b, fit.badgeMax(), PWPTheme.Text.MUTED);
+                        }
+                    }
                     if (showRole)
                         text(
                                 g,
@@ -285,7 +308,7 @@ public final class ScoreboardOverlay {
                             y,
                             pingColor(r.ping()));
                     text(g, font, Component.literal(String.valueOf(r.score())), cScore, y, PWPTheme.Text.HEADING);
-                    y += lh;
+                    y += rowH;
                     shown++;
                 }
             }
@@ -315,6 +338,9 @@ public final class ScoreboardOverlay {
                     PWPTheme.Text.MUTED);
         }
     }
+
+    /** Зазор между ником и нашивкой/титулом. */
+    private static final int BADGE_GAP = 4;
 
     private static int pingColor(int ping) {
         if (ping < 0) return PWPTheme.Text.MUTED;
