@@ -70,6 +70,7 @@ server-template/eula.txt
 
 # состояние ленты жалоб ботов (этап 10)
 bots/reports_state.json
+bots/seeding_call_state.json
 
 # локальное: ярлыки Windows, подписчики бота
 *.lnk

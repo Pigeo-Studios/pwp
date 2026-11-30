@@ -23,6 +23,7 @@ import java.util.Set;
  *   <li>{@code GET /api/v1/public/top?by=kd|kills|wins|playtime&limit=} — таблица лидеров
  *   <li>{@code GET /api/v1/public/player/{nickname}} — профиль игрока
  *   <li>{@code GET /api/v1/public/bans} — активные баны (ник, причина, до)
+ *   <li>{@code GET /api/v1/public/seeding} — «до боя не хватает N»: онлайн сети, пороги лобби, идущий матч (этап 9)
  * </ul>
  */
 public class PublicController {
@@ -35,6 +36,8 @@ public class PublicController {
             m.put("servers", NetworkController.publicServers());
             ctx.json(ApiResponse.ok(m));
         });
+
+        app.get("/api/v1/public/seeding", ctx -> ctx.json(ApiResponse.ok(NetworkController.publicSeeding())));
 
         app.get("/api/v1/public/top", ctx -> {
             String by = ctx.queryParam("by");

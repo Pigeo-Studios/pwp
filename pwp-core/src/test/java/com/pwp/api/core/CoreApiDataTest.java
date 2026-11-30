@@ -20,6 +20,16 @@ class CoreApiDataTest {
     }
 
     @Test
+    void heartbeatSeedingFieldsAreFlat() {
+        // этап 9: пороги лобби для GET /api/v1/public/seeding core — плоско, как остальные поля
+        JsonObject body = new Heartbeat("lobby", 3).seeding(2, 20, 6).toJson();
+        assertEquals(2, body.get("minPlayers").getAsInt());
+        assertEquals(20, body.get("seedingBelow").getAsInt());
+        assertEquals(6, body.get("warmupBelow").getAsInt());
+        assertFalse(new Heartbeat("lobby", 3).toJson().has("seedingBelow"));
+    }
+
+    @Test
     void heartbeatMatchFieldsAreFlat() {
         // Формат core-service: поля матча на верхнем уровне тела (как в прежнем CoreServerApi)
         JsonObject body = new Heartbeat("match_1", 30)

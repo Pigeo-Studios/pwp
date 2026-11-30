@@ -38,7 +38,7 @@ public class NetworkController {
                     req.blueScore, req.redScore, req.phase, req.maxPlayers,
                     req.matchStartedAt, req.matchPlayers,
                     req.prepStage, req.prepSettingsApplied, req.prepDone, req.prepTotal,
-                    System.currentTimeMillis()));
+                    System.currentTimeMillis(), req.minPlayers, req.seedingBelow, req.warmupBelow));
             int total = currentTotalOnline();
             if (total > recordOnline) {
                 recordOnline = total;
@@ -240,6 +240,47 @@ public class NetworkController {
         return currentTotalOnline();
     }
 
+    /**
+     * «До боя не хватает N» (этап 9): онлайн сети, пороги лобби из его heartbeat, идущий матч. Без uuid, IP и
+     * портов. Лобби молчит дольше 2 мин — {@code available = false} (порогов не знаем). Читает
+     * {@code PublicController} ({@code GET /api/v1/public/seeding}).
+     */
+    static Map<String, Object> publicSeeding() {
+        long now = System.currentTimeMillis();
+        int lobbyOnline = 0;
+        int inMatch = 0;
+        ServerHeartbeat lobby = null;
+        Map<String, Object> match = null;
+        for (ServerHeartbeat h : heartbeats.values()) {
+            if (now - h.lastSeen >= 120_000) continue;
+            if (h.seedingBelow != null) {
+                lobby = h;
+                lobbyOnline += h.online;
+                continue;
+            }
+            inMatch += h.online;
+            if (match == null && h.mapName != null && !h.mapName.isEmpty()) {
+                match = new LinkedHashMap<>();
+                match.put("map", h.mapName);
+                match.put("mode", h.mode);
+                match.put("phase", h.phase);
+                match.put("players", h.online);
+            }
+        }
+        return SeedingView.build(
+                lobby != null,
+                lobbyOnline,
+                inMatch,
+                lobby == null ? 0 : nz(lobby.minPlayers),
+                lobby == null ? 0 : nz(lobby.seedingBelow),
+                lobby == null ? 0 : nz(lobby.warmupBelow),
+                match);
+    }
+
+    private static int nz(Integer v) {
+        return v == null ? 0 : v;
+    }
+
     private static int currentTotalOnline() {
         return heartbeats.values().stream()
             .filter(h -> System.currentTimeMillis() - h.lastSeen < 120_000)
@@ -286,6 +327,10 @@ public class NetworkController {
         public double tps;
         public long heapUsedMb;
         public long heapMaxMb;
+        // пороги сбора игроков (этап 9; шлёт только лобби, у матчей и старых серверов — null)
+        public Integer minPlayers;
+        public Integer seedingBelow;
+        public Integer warmupBelow;
     }
 
     public static class BotHeartbeatReq {
@@ -312,12 +357,18 @@ public class NetworkController {
         final int prepDone;
         final int prepTotal;
         final long lastSeen;
+        final Integer minPlayers;
+        final Integer seedingBelow;
+        final Integer warmupBelow;
         ServerHeartbeat(String server, int online, String ip, int port,
                         String mapName, String mode, String blueFaction, String redFaction,
                         int blueScore, int redScore, String phase, int maxPlayers,
                         long matchStartedAt, int matchPlayers,
                         String prepStage, boolean prepSettingsApplied, int prepDone, int prepTotal,
-                        long lastSeen) {
+                        long lastSeen, Integer minPlayers, Integer seedingBelow, Integer warmupBelow) {
+            this.minPlayers = minPlayers;
+            this.seedingBelow = seedingBelow;
+            this.warmupBelow = warmupBelow;
             this.server = server; this.online = online; this.ip = ip; this.port = port;
             this.mapName = mapName; this.mode = mode; this.blueFaction = blueFaction; this.redFaction = redFaction;
             this.blueScore = blueScore; this.redScore = redScore; this.phase = phase; this.maxPlayers = maxPlayers;

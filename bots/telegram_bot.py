@@ -4,6 +4,7 @@ from telegram import Update
 from telegram.ext import Application, CommandHandler, MessageHandler, CallbackQueryHandler, filters, ContextTypes
 import config
 import reports_feed
+import seeding_call
 from auth_handlers import handle_callback, handle_message, handle_command_start, handle_command_myid, handle_command_login, handle_command_logout, handle_command_register
 from auth_handlers.utils import launcher_sign
 from auth_handlers.screens.notify import subscribers as notify_subscribers
@@ -112,7 +113,7 @@ async def start(shared_state=None):
     print(f"[Telegram] @{me.username} (Pigeo Studios) ready")
 
     try:
-        await asyncio.gather(process_commands(), notify_loop(), reports_loop())
+        await asyncio.gather(process_commands(), notify_loop(), reports_loop(), seeding_call_loop())
     finally:
         await app.updater.stop()
         await app.stop()
@@ -144,6 +145,30 @@ async def reports_loop():
         except Exception as e:
             print(f"[TG] reports loop error: {e}")
         await asyncio.sleep(30)
+
+async def seeding_call_loop():
+    """Призыв «нас уже N из M» в config.TG_CALL_CHAT_ID (пусто/0 — выключено). Этап 9 беты."""
+    chat_id = int(getattr(config, "TG_CALL_CHAT_ID", 0) or 0)
+    if not chat_id:
+        print("[TG] TG_CALL_CHAT_ID не задан — призыв при половине онлайна выключен")
+        return
+    minutes = getattr(config, "SEEDING_CALL_MINUTES", seeding_call.DEFAULT_MINUTES)
+
+    async def fetch():
+        data = await seeding_call.fetch_public(_api_get)
+        if data is not None:
+            data = dict(data, _html=True)
+        return data
+
+    async def send(text):
+        await app.bot.send_message(chat_id=chat_id, text=text, parse_mode="HTML")
+
+    while True:
+        try:
+            await seeding_call.tick("telegram", fetch, send, minutes=minutes)
+        except Exception as e:
+            print(f"[TG] seeding call error: {e}")
+        await asyncio.sleep(seeding_call.POLL_SECONDS)
 
 async def notify_loop():
     """Рассылка подписчикам уведомлений о старте игр (флаги шедулера)."""

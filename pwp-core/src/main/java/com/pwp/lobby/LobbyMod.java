@@ -231,10 +231,15 @@ public class LobbyMod {
             int online = MatchAllocator.getLobbyPlayerCount();
             try {
                 MatchInfo mi = MatchAllocator.getActiveMatch();
+                // пороги сбора игроков — для «до боя не хватает N» на сайте и призыва бота (этап 9)
+                Heartbeat hb = new Heartbeat("lobby", online)
+                        .perf(lobbyTickMs())
+                        .seeding(
+                                MatchAllocator.getMinPlayers(),
+                                com.pwp.api.ServerRole.settings().community().seedingBelow(),
+                                com.pwp.api.match.Seeding.WARMUP_BELOW);
                 if (mi != null) {
-                    CoreApi.sendHeartbeat(new Heartbeat("lobby", online)
-                            .perf(lobbyTickMs())
-                            .match(
+                    CoreApi.sendHeartbeat(hb.match(
                                     mi.mapName,
                                     mi.mode,
                                     mi.blueFaction,
@@ -246,7 +251,7 @@ public class LobbyMod {
                                     mi.startedAt,
                                     mi.playerCount));
                 } else {
-                    CoreApi.sendHeartbeat(new Heartbeat("lobby", online).perf(lobbyTickMs()));
+                    CoreApi.sendHeartbeat(hb);
                 }
             } catch (RuntimeException e) {
                 log.warn("Не удалось отправить heartbeat лобби", e);

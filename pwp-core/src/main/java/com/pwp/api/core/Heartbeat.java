@@ -13,6 +13,7 @@ public final class Heartbeat {
     private JsonObject match;
     private JsonObject prep;
     private JsonObject perf;
+    private JsonObject seeding;
 
     public Heartbeat(String server, int online) {
         this.server = server;
@@ -81,6 +82,20 @@ public final class Heartbeat {
         return this;
     }
 
+    /**
+     * Пороги сбора игроков лобби (этап 9): {@code minPlayers} автостарта голосования, {@code seedingBelow}
+     * сидинга, {@code warmupBelow} разминки. Их читает {@code GET /api/v1/public/seeding} core — «до боя не хватает
+     * N» на сайте и призыв бота. Шлёт только лобби.
+     */
+    public Heartbeat seeding(int minPlayers, int seedingBelow, int warmupBelow) {
+        JsonObject p = new JsonObject();
+        p.addProperty("minPlayers", minPlayers);
+        p.addProperty("seedingBelow", seedingBelow);
+        p.addProperty("warmupBelow", warmupBelow);
+        this.seeding = p;
+        return this;
+    }
+
     JsonObject toJson() {
         JsonObject body = CoreApi.map("server", server, "online", online);
         if (port > 0) body.addProperty("port", port);
@@ -93,6 +108,9 @@ public final class Heartbeat {
         }
         if (perf != null) {
             for (String key : perf.keySet()) body.add(key, perf.get(key));
+        }
+        if (seeding != null) {
+            for (String key : seeding.keySet()) body.add(key, seeding.get(key));
         }
         return body;
     }

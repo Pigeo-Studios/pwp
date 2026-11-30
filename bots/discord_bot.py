@@ -5,6 +5,7 @@ import discord
 from discord.ext import commands
 import config
 import reports_feed
+import seeding_call
 
 BASE = Path(__file__).parent.resolve()
 CMDS = BASE / config.COMMANDS_DIR
@@ -567,8 +568,31 @@ async def reports_loop():
         await asyncio.sleep(30)
 
 
+async def seeding_call_loop():
+    """Призыв «нас уже N из M» в config.DISCORD_CALL_CHANNEL_ID (пусто/0 — выключено). Этап 9 беты."""
+    await bot.wait_until_ready()
+    channel_id = int(getattr(config, "DISCORD_CALL_CHANNEL_ID", 0) or 0)
+    if not channel_id:
+        print("[DS] DISCORD_CALL_CHANNEL_ID не задан — призыв при половине онлайна выключен")
+        return
+    minutes = getattr(config, "SEEDING_CALL_MINUTES", seeding_call.DEFAULT_MINUTES)
+
+    async def send(text):
+        ch = bot.get_channel(channel_id)
+        if ch:
+            await _send_retry(ch, text)
+
+    while not bot.is_closed():
+        try:
+            await seeding_call.tick("discord", lambda: seeding_call.fetch_public(api_get), send, minutes=minutes)
+        except Exception as e:
+            print(f"[DS] seeding call error: {e}")
+        await asyncio.sleep(seeding_call.POLL_SECONDS)
+
+
 async def start(shared_state):
     asyncio.create_task(reports_loop())
+    asyncio.create_task(seeding_call_loop())
     asyncio.create_task(process_commands())
     asyncio.create_task(update_dashboard_loop())
     asyncio.create_task(update_match_loop())

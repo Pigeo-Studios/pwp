@@ -122,14 +122,10 @@ public final class LobbyHome {
      * @param warmupBelow с этого онлайна — «Микро», ниже — разминка ({@code Seeding.WARMUP_BELOW})
      */
     public static Goal goal(int online, int minPlayers, int seedingBelow, int warmupBelow) {
-        int on = Math.max(0, online);
-        if (minPlayers > 0 && on < minPlayers) return new Goal(GoalKind.START, minPlayers - on, minPlayers);
-        if (seedingBelow > 0) {
-            int micro = Math.min(Math.max(1, warmupBelow), seedingBelow);
-            if (on < micro) return new Goal(GoalKind.MICRO, micro - on, micro);
-            if (on < seedingBelow) return new Goal(GoalKind.FULL, seedingBelow - on, seedingBelow);
-        }
-        return new Goal(GoalKind.NONE, 0, 0);
+        // одно правило с сайтом и ботом-призывом (этап 9): com.pwp.api.progress.SeedingGoal
+        com.pwp.api.progress.SeedingGoal.Goal g =
+                com.pwp.api.progress.SeedingGoal.of(online, minPlayers, seedingBelow, warmupBelow);
+        return new Goal(GoalKind.valueOf(g.kind().name()), g.need(), g.target());
     }
 
     /** Доля сбора игроков 0..1 (minPlayers ≤ 0 — 1). */
