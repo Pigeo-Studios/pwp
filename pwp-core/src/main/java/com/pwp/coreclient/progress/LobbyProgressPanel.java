@@ -49,7 +49,11 @@ public final class LobbyProgressPanel implements HomeTabRenderer.SideSlot {
         return rows;
     });
 
-    private LobbyProgressPanel() {}
+    private LobbyProgressPanel() {
+        // мало высоты (GUI 3-4): целые строки сверху и "ещё N" вместо обрезанных по краю заданий
+        block.more(n -> Component.translatable("pwp_core.quests.more", n));
+        template.more(n -> Component.translatable("pwp_core.quests.more", n));
+    }
 
     private List<InfoBlock.Row> rows() {
         JsonObject d = ProgressClient.weekly;
@@ -90,6 +94,12 @@ public final class LobbyProgressPanel implements HomeTabRenderer.SideSlot {
     @Override
     public int height(int w) {
         return Math.max(template.measure(w), ProgressClient.weekly != null ? block.measure(w) : 0);
+    }
+
+    /** Сжатый вид: заголовок, полоса уровня и "ещё N". */
+    @Override
+    public int minHeight(int w) {
+        return template.measureHead(w, 1);
     }
 
     @Override

@@ -702,6 +702,7 @@
     "pwp_core.hub.feedback.title": "Bug or idea",
     "pwp_core.hub.feedback.desc": "Report a bug or suggest an idea to the developers",
     "pwp_core.quests.title": "Quests and level",
+    "pwp_core.quests.more": "%s more — click",
     "pwp_core.quests.level": "Level",
     "pwp_core.quests.week": "Weekly quests",
     "pwp_core.quests.founder": "Founder",

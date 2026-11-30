@@ -702,6 +702,7 @@
     "pwp_core.hub.feedback.title": "Баг или идея",
     "pwp_core.hub.feedback.desc": "Сообщить об ошибке или предложить идею разработчикам",
     "pwp_core.quests.title": "Задания и уровень",
+    "pwp_core.quests.more": "Ещё %s — нажмите",
     "pwp_core.quests.level": "Уровень",
     "pwp_core.quests.week": "Задания недели",
     "pwp_core.quests.founder": "Основатель",

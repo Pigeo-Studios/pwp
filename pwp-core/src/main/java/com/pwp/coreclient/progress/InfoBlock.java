@@ -51,10 +51,22 @@ public final class InfoBlock extends UIWidget {
     private final Supplier<Component> title;
     private final Supplier<List<Row>> rows;
 
+    /** Подпись «ещё N» под строками, которые не поместились по высоте; null — блок всегда во весь рост. */
+    private java.util.function.IntFunction<Component> more;
+
     public InfoBlock(Supplier<Component> title, Supplier<List<Row>> rows) {
         super(0, 0, 0, 0);
         this.title = title;
         this.rows = rows;
+    }
+
+    /**
+     * Сжатый вид: если блоку дали меньше {@link #measure}, рисуются только целые строки сверху, а последняя строка —
+     * {@code more.apply(сколько скрыто)} (например, «Ещё 2 — нажмите»). Без этого строки обрезались бы по краю.
+     */
+    public InfoBlock more(java.util.function.IntFunction<Component> more) {
+        this.more = more;
+        return this;
     }
 
     /** Высота блока при ширине {@code w}. */
@@ -63,6 +75,17 @@ public final class InfoBlock extends UIWidget {
         int inner = Math.max(1, w - 2 * Spacing.SM);
         int h = Spacing.SM + titleHeight(f, inner) + Spacing.XS;
         for (Row r : rows.get()) h += rowHeight(f, r, inner) + Spacing.XS;
+        return h + Spacing.XS;
+    }
+
+    /** Высота сжатого вида: заголовок, первые {@code n} строк и строка «ещё N» ({@link #more}). */
+    public int measureHead(int w, int n) {
+        Font f = font();
+        int inner = Math.max(1, w - 2 * Spacing.SM);
+        int h = Spacing.SM + titleHeight(f, inner) + Spacing.XS;
+        List<Row> all = rows.get();
+        for (int i = 0; i < Math.min(n, all.size()); i++) h += rowHeight(f, all.get(i), inner) + Spacing.XS;
+        if (more != null && n < all.size()) h += f.lineHeight + Spacing.XS;
         return h + Spacing.XS;
     }
 
@@ -116,7 +139,24 @@ public final class InfoBlock extends UIWidget {
                 UIDraw.fade(PWPTheme.Text.HEADING, o),
                 true);
         y += th + Spacing.XS;
-        for (Row r : rows.get()) {
+        List<Row> all = rows.get();
+        int shown = all.size();
+        if (more != null) {
+            // целые строки, которые помещаются вместе со строкой «ещё N» (если что-то скрыто)
+            int bottom = b.bottom() - Spacing.XS;
+            int yy = y;
+            for (int i = 0; i < all.size(); i++) {
+                int next = yy + rowHeight(f, all.get(i), inner) + Spacing.XS;
+                int reserve = i + 1 < all.size() ? f.lineHeight + Spacing.XS : 0;
+                if (next + reserve > bottom) {
+                    shown = i;
+                    break;
+                }
+                yy = next;
+            }
+        }
+        for (int i = 0; i < shown; i++) {
+            Row r = all.get(i);
             int rh = rowHeight(f, r, inner);
             List<FormattedCharSequence> label = labelLines(f, r, inner);
             int textH = rh - (r.bar() >= 0F ? Spacing.XXS + BAR_H : 0);
@@ -151,6 +191,16 @@ public final class InfoBlock extends UIWidget {
                 }
             }
             y += rh + Spacing.XS;
+        }
+        if (shown < all.size() && more != null) {
+            UIDraw.text(
+                    g,
+                    f,
+                    UIDraw.ellipsize(f, more.apply(all.size() - shown), inner),
+                    x,
+                    y,
+                    UIDraw.fade(PWPTheme.Text.ACCENT, o),
+                    false);
         }
     }
 }

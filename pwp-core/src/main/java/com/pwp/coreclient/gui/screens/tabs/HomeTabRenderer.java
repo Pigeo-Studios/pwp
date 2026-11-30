@@ -8,6 +8,7 @@ import com.pwp.coreclient.gui.theme.PWPTheme;
 import com.pwp.coreclient.gui.theme.PWPTheme.Animations;
 import com.pwp.coreclient.gui.theme.PWPTheme.Colors;
 import com.pwp.coreclient.gui.theme.PWPTheme.Spacing;
+import com.pwp.coreclient.lobby.HomeSideLayout;
 import com.pwp.coreclient.lobby.LobbyHome;
 import com.pwp.coreclient.network.ClientResponseCache;
 import com.pwp.coreclient.network.LobbyStatePacket;
@@ -36,7 +37,8 @@ import net.minecraft.resources.ResourceLocation;
  *   <li>слева крупно — «Сейчас» ({@link LobbyHome}): полоса шагов «Игроки › Карта › Режим › Стороны › Бой», заголовок
  *       этапа, подробности (сбор игроков с полосой, таймер и явка голосования, карта/стороны/тикеты матча) и кнопка
  *       «ГОЛОСОВАТЬ» / «ВОЙТИ В МАТЧ»; под ней — остальные матчи (вкладка «Игра» карточками);
- *   <li>справа — мой профиль коротко (уровень, K/D, победы, матчи), топ-5 лидеров и «Меню PWP».
+ *   <li>справа — мой профиль коротко (уровень, K/D, победы, матчи), задания недели, топ-5 лидеров (если хватает
+ *       высоты — {@link HomeSideLayout}) и «Меню PWP».
  * </ul>
  *
  * Раньше первой была вкладка «Игра»: во время сбора и голосования — пустое «Нет активных матчей», а что делать дальше,
@@ -48,6 +50,9 @@ public class HomeTabRenderer implements LobbyTabView {
 
     private static final int TOP_LEADERS = 5;
 
+    /** Профиль целиком: заголовок, ник и четыре строки. */
+    private static final int PROFILE_PREF_H = 86;
+
     /**
      * Точка встраивания карточки в правую колонку «Главной» — между профилем и лидерами (этапы 6–7: «Задания недели и
      * уровень»). null — места не занимает. Звать только с клиентского потока.
@@ -55,6 +60,14 @@ public class HomeTabRenderer implements LobbyTabView {
     public interface SideSlot {
         /** Высота карточки при ширине колонки {@code w}; 0 — не показывать. */
         int height(int w);
+
+        /**
+         * Наименьшая высота, при которой карточка ещё полезна (сжатый вид: начало и «ещё N»); меньше — колонка её
+         * скрывает ({@link HomeSideLayout}). По умолчанию сжатия нет.
+         */
+        default int minHeight(int w) {
+            return height(w);
+        }
 
         void render(GuiGraphics g, Rect r, int mx, int my, float fade);
 
@@ -182,12 +195,19 @@ public class HomeTabRenderer implements LobbyTabView {
             Rect hub = Rect.of(side.x(), side.bottom() - btnH, side.w(), btnH);
             hubBtn.setBounds(hub);
             layer.add(hubBtn);
-            int rest = hub.y() - gap - side.y();
+            // профиль, задания и лидеры делят место над кнопкой без перекрытий (GUI 3–4: лидеры уходят — есть вкладка)
+            int lh = font.lineHeight;
+            int cardPad = 2 * (Spacing.SM - 2);
+            int profileMin = cardPad + 2 * (lh + Spacing.XXS) + 2 * (lh + 1);
+            int leadersMin = cardPad + lh + Spacing.XS + 3 * (lh + 1);
+            int slotPref = sideSlot != null ? Math.max(0, sideSlot.height(side.w())) : 0;
+            int slotMin = slotPref > 0 ? Math.max(1, sideSlot.minHeight(side.w())) : 0;
+            HomeSideLayout.Parts parts = HomeSideLayout.split(
+                    side.h(), gap, btnH, PROFILE_PREF_H, profileMin, slotPref, slotMin, leadersMin);
             // ник отдельной строкой во всю ширину (раньше «Anquin…» рядом с «Профиль ›» при GUI 3–4)
-            profileR = Rect.of(side.x(), side.y(), side.w(), Math.min(rest / 2, 86));
-            int slotH = sideSlot != null ? Math.max(0, sideSlot.height(side.w())) : 0;
-            slotR = Rect.of(side.x(), profileR.bottom() + (slotH > 0 ? gap : 0), side.w(), slotH);
-            leadersR = Rect.of(side.x(), slotR.bottom() + gap, side.w(), hub.y() - gap - slotR.bottom() - gap);
+            profileR = Rect.of(side.x(), side.y(), side.w(), parts.profileH());
+            slotR = Rect.of(side.x(), side.y() + parts.slotY(), side.w(), parts.slotH());
+            leadersR = Rect.of(side.x(), side.y() + parts.leadersY(), side.w(), parts.leadersH());
             int linkW = Math.max(font.width(profileBtn.label()), font.width(leadersBtn.label()))
                     + 2 * Spacing.LG; // запас под поля кнопки — «Профиль ›» резался
             int linkH = font.lineHeight + Spacing.XXS * 2;
@@ -196,7 +216,7 @@ public class HomeTabRenderer implements LobbyTabView {
             leadersBtn.setBounds(
                     Rect.of(leadersR.right() - linkW - Spacing.XXS, leadersR.y() + Spacing.XXS, linkW, linkH));
             layer.add(profileBtn);
-            layer.add(leadersBtn);
+            if (leadersR.h() > 0) layer.add(leadersBtn);
         }
         updateAction();
     }
@@ -429,7 +449,17 @@ public class HomeTabRenderer implements LobbyTabView {
         int x = r.x();
         ResourceLocation img =
                 mapIdx >= 0 ? PWPLobbyScreen.getTexture("preview", at(state.worldPaths, mapIdx), "map_") : null;
-        int side = Math.min(r.h(), r.w() / 3);
+        // описание режима — целиком, переносом: не влезает рядом с картинкой — картинка меньше, в крайнем
+        // случае без неё (GUI 4: «…тикеты тают у того, к…» резалось троеточием)
+        int side = 0;
+        if (img != null) {
+            int base = Math.min(r.h(), r.w() / 3);
+            for (int cand : new int[] {base, base * 2 / 3, base / 2, 0}) {
+                if (cand != 0 && cand < 24) continue;
+                side = cand;
+                if (previewTextFits(font, r, side, mapName, modeId)) break;
+            }
+        }
         if (img != null && side >= 24) {
             UIDraw.image(g, img, Rect.of(x, r.y(), side, side), UIDraw.fade(0xFFFFFFFF, fade));
             UIDraw.outline(g, Rect.of(x, r.y(), side, side), UIDraw.fade(Colors.ACCENT_DIM, fade));
@@ -451,8 +481,8 @@ public class HomeTabRenderer implements LobbyTabView {
         if (modeId != null && !modeId.isBlank()) {
             String id = modeId.toLowerCase(java.util.Locale.ROOT);
             // значок режима слева от названия и описания (две строки высотой), если помещается
-            int icon = Math.min(2 * font.lineHeight + PWPTheme.Text.LINE_GAP, r.bottom() - y);
-            if (icon >= font.lineHeight && icon + Spacing.SM < w / 4) {
+            int icon = modeIconSize(font, w, r.bottom() - y);
+            if (icon > 0) {
                 Rect ir = Rect.of(x, y, icon, icon);
                 UIDraw.image(g, com.pwp.coreclient.gui.ModeIcons.of(modeId, icon), ir, UIDraw.fade(0xFFFFFFFF, fade));
                 x += icon + Spacing.SM;
@@ -476,6 +506,31 @@ public class HomeTabRenderer implements LobbyTabView {
                 }
             }
         }
+    }
+
+    /** Значок режима слева от названия и описания: сторона или 0, если не помещается (как в {@link #renderPreview}). */
+    private static int modeIconSize(Font font, int textW, int roomH) {
+        int icon = Math.min(2 * font.lineHeight + PWPTheme.Text.LINE_GAP, roomH);
+        return icon >= font.lineHeight && icon + Spacing.SM < textW / 4 ? icon : 0;
+    }
+
+    /** Карта, режим и описание режима целиком помещаются в {@code r} при картинке стороной {@code side}. */
+    private static boolean previewTextFits(Font font, Rect r, int side, String mapName, String modeId) {
+        int w = r.w() - (side >= 24 ? side + Spacing.SM : 0);
+        int step = font.lineHeight + PWPTheme.Text.LINE_GAP;
+        int h = mapName != null ? step : 0;
+        if (modeId != null && !modeId.isBlank()) {
+            int icon = modeIconSize(font, w, r.h() - h);
+            int mw = w - (icon > 0 ? icon + Spacing.SM : 0);
+            h += step;
+            String descKey = "pwp_core.mode." + modeId.toLowerCase(java.util.Locale.ROOT) + ".desc";
+            if (net.minecraft.client.resources.language.I18n.exists(descKey)) {
+                h += step
+                        * UIDraw.wrap(font, Component.translatable(descKey), Math.max(1, mw), 0)
+                                .size();
+            }
+        }
+        return h - PWPTheme.Text.LINE_GAP <= r.h();
     }
 
     /** Полоса шагов: пройденные — серые, текущий — акцент, будущие — тусклые. Возвращает низ строки. */
@@ -660,7 +715,7 @@ public class HomeTabRenderer implements LobbyTabView {
     }
 
     private void renderLeaders(GuiGraphics g, Font font, float fade) {
-        if (leadersR.h() < font.lineHeight * 2) return;
+        if (leadersR.h() <= 0 || leadersR.h() < font.lineHeight * 2) return;
         UIDraw.glass(g, leadersR, fade, false);
         Rect in = leadersR.inset(Spacing.SM - 2);
         UIDraw.text(g, font, tr("leaders.title"), in.x(), in.y(), UIDraw.fade(PWPTheme.Text.HEADING, fade), false);
