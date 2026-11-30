@@ -2,7 +2,7 @@
 
 PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings, UTF-8). Командная тактика: тикеты, точки
 захвата, отряды, ФОБы/ралли, медицина, техника по дивизиям фракций, прогрессия и косметика. Режимы — реестр
-`com.pwp.api.match.GameModes` (AAS, RAAS, Invasion, «Стычка», «Стрельбище», «Микро» до 20 игроков).
+`com.pwp.api.match.GameModes` (AAS, RAAS, Invasion, «Стычка», «Стрельбище», «Плацдарм» — id `micro` — до 20 игроков, «Разминка»).
 
 | Что | Где |
 |---|---|
@@ -101,7 +101,7 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 - HUD — только зоны `Hud.zones()`/`HudZones` (перекрытий нет по построению, тест на разрешения); гейт `WHud.hudVisible()`.
 - Подсказка-текст в HUD — `WHud.hintPlate` (перенос строк), не `stackPlate` с `null`-значением (режет троеточием). Плашки в технике — `ClientVehicleSeats.vehicleStack()` (справа снизу HUD SBW). Номер отряда игроку — `SquadUIHelper.displayNumber`, не `squad.id`.
 - Имя карты и режима игроку — `MatchNames` (warfare-клиент: `gui.pwpwarfare.map.name.<id>`, `pwp_core.mode.<id>`), не id.
-- «Главная» лобби — `HomeTabRenderer`: «ждём N игроков» до старта/«Микро»/больших режимов — `LobbyHome.goal`, пороги —
+- «Главная» лобби — `HomeTabRenderer`: «ждём N игроков» до старта/«Плацдарма»/больших режимов — `LobbyHome.goal`, пороги —
   тип `DataRequests` `lobbySeeding`; карточка в правую колонку (задания, уровень) — `HomeTabRenderer.sideSlot`.
 - Подписи на картах — через `map/LabelPlacer` (`reset` → `block` иконок → `place`), а не голым `drawString`.
 - Экраны с `EditBox`: Esc обрабатывать до делегирования в поле. Экраны в превью (`/pwpui`, `-Dpwp.uitest=true`) не шлют пакетов — сеть через слой «источник данных».
@@ -134,7 +134,7 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 - Размер экранов PWP отдельно от GUI Minecraft — `ScreenScale` (настройка `core.screen_scale`); экраны — классы
   `com.pwp.*`/`com.pigeostudios.*`.
 - Пауза матча — `MatchPauseGuard` (всё замерло на сервере); огонь блокируется через `MainZoneFireGuard.isFireBlocked` (мейн-зона и пауза).
-- Ресурсы ФОБа — `FobSupply` (pwp-logic): «Стройка» (`HubBlockEntity.getMaterials`) и «Патроны» (`getAmmo`) раздельно, новый ФОБ с нуля (в малом режиме — `SmallModeRules.fobStartSupply`); пополнение кита — `ResupplyHandler.refillKit`. Лопата — `ShovelRules` (ПКМ строит, ЛКМ разбирает/подкапывает, `ShovelService`).
+- Ресурсы ФОБа — `FobSupply` (pwp-logic): «Стройка» (`HubBlockEntity.getMaterials`) и «Патроны» (`getAmmo`) раздельно, новый ФОБ с нуля (без логистики у команды — `SmallModeRules.fobStartSupply`); пополнение кита — `ResupplyHandler.refillKit`. Лопата — `ShovelRules` (ПКМ строит, ЛКМ разбирает/подкапывает, `ShovelService`).
 - Логистика — `LogisticsService` + `TruckSupply`: бак грузовика (`VEHICLE_BUILD` + `VEHICLE_MATS` ≤ `VEHICLE_MAX_MATS`), выгрузка/загрузка — пункты меню техники J; радио ставят у своего грузовика. Ящик (`SupplyCrateEntity`) — только сброс командира.
 - Смена роли живым — `RoleChangeService` (+ `RoleSource`); мешок патронов — `AmmoBagService`; станция техники — `VehicleStationBlockEntity` (ремонт за стройку, БК за патроны); брошенная техника — `VehicleAbandonService`.
 - Способности командира — `CommanderAbilities` (+ `CommanderRules`, готовность — тип данных `commanderState`); артналёт и подтверждение запроса лидера — одна способность. Удары — снаряды SBW по `StrikeArc` (`StrikeShells`), звук и дрон разведки — `AbilityEffects`; владелец снаряда — командир (`ActiveStrike.owner`), тимкилл ударом (`StrikeShells.isStrike`) — без лестницы; проверка без кулдауна — `/pwpwarfare strike <способность> <x> <z>`.
@@ -173,8 +173,12 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
   наложение — `ModeLayout.apply` (pwp-logic) в `WarfareMod.applyMapConfig`; паттерн режима закреплён за ним
   (`ModePatterns.choose`: AAS его не получит). Спавн без `y` — на поверхности (`WarfareMod.spawnPos`). Версия раскладки
   из БД участок режима не перетирает, «навсегда» его не сохранить (`MapLayoutState.modeLayout`).
-- Малые режимы без техники («Микро», «Стычка», «Разминка» — `GameModes.isSmall`): ФОБ без грузовика и с запасом,
-  ближе ралли/ФОБы, ожидание ≤ 90 с — `SmallModeRules`; убыль тикетов всех режимов — `TicketBleed`.
+- Техника — во всех режимах, кроме «Разминки» (`Mode.vehicles`, тест `ModeLayoutTest`: у каждой команды ≥1 площадка).
+  Малый режим («Плацдарм», «Стычка», «Разминка» — `GameModes.isSmall`): ближе ралли/ФОБы, ожидание ≤ 90 с —
+  `SmallModeRules`, лёгкая дивизия — `DivisionPlan.sizeFor`. ФОБ без грузовика и с запасом 500/500 — только если у
+  команды нет площадки с машиной снабжения (`VehicleRegistry.teamHasLogistics`), не по режиму. Убыль тикетов —
+  `TicketBleed`. Слот техники с `"surface": true` встаёт на рельеф (`VehicleSlot.onSurface`). Значок режима —
+  `ModeIcons` (PNG из `tools/generate_mode_icons.py`; новый режим — функция там же, тест `GameModesIconsTest`).
 - Техника на карте — площадки слотов (`VehiclePad` в `VehicleRegistry.pads`, тик `VehiclePadService`, таймер `PadTimer`, размер и значок — `VehicleCategory`); выставление машины — только `VehicleSpawning.spawn` (его же зовёт старый блок-спавнер). Таймеры техники клиентам — `PacketHandler.syncSpawners` (только своей команде).
 - Площадки `GROUND`/`AIR` в `map_config` — универсальные: машины ставит дивизия (`DivisionPlan.fillGeneric`, остаток после
   слотов своих ролей по кругу). Скин машины — поле `skin` пула (SkinId SBW/FCP) → `VehicleSpawning.applySkin`.
