@@ -57,11 +57,15 @@ class KitSquadRulesTest {
 
     @Test
     void squadSizeGates() {
-        // Squad: LMG/гренадёр/LAT/сапёр — от 4 бойцов, HAT/марксман/снайпер — от 6
-        for (String kit : new String[] {"LMG", "Grenadier", "LAT", "Sapper"}) {
+        // Squad: LMG/гренадёр/сапёр — от 4 бойцов, HAT/марксман/снайпер — от 6
+        for (String kit : new String[] {"LMG", "Grenadier", "Sapper"}) {
             assertEquals("need_squad", reason(kit, 0, 0, 3, false).code(), kit);
             assertNull(reason(kit, 0, 0, 4, false), kit);
         }
+        // LAT — от 2 (отступление от Squad ради малого онлайна: отряд из 2–3 должен уметь бить технику)
+        assertEquals("need_squad", reason("LAT", 0, 0, 1, false).code());
+        assertNull(reason("LAT", 0, 0, 2, false));
+        assertNull(reason("LAT", 0, 0, 3, false));
         for (String kit : new String[] {"HAT", "Marksman", "Sniper"}) {
             assertEquals("need_squad", reason(kit, 0, 0, 5, false).code(), kit);
             assertNull(reason(kit, 0, 0, 6, false), kit);

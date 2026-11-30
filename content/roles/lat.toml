@@ -7,7 +7,7 @@ description = "{faction} · Лёгкий противотанкист — гра
 leaderOnly = false
 maxPerTeam = -1
 maxPerSquad = 1
-minSquadPlayers = 4
+minSquadPlayers = 2
 slotSkins = { 41 = ["__ALT__PRIMARY"], 42 = ["__ALT__PRIMARY"] }
 
 [[items]]

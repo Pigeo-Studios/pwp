@@ -43,7 +43,8 @@ public final class KitLimits {
             Map.entry("Assault", new Rule(6, 1, 0, false)),
             Map.entry("Grenadier", new Rule(-1, 1, 4, false)),
             Map.entry("LMG", new Rule(-1, 1, 4, false)),
-            Map.entry("LAT", new Rule(-1, 1, 4, false)),
+            // LAT — от 2 бойцов (Squad: от 4): на бете 4–10 в команде отряды по 2–3, без ПТ техника неуязвима
+            Map.entry("LAT", new Rule(-1, 1, 2, false)),
             Map.entry("Sapper", new Rule(-1, 1, 4, false)),
             Map.entry("HMG", new Rule(2, 1, 4, false)),
             Map.entry("HAT", new Rule(2, 1, 6, false)),
