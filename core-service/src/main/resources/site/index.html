@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PWP — Squad в Minecraft</title>
-<meta name="description" content="PWP — тактический командный шутер в Minecraft: отряды, ФОБы, техника, 40 на 40.">
+<meta name="description" content="PWP — тактический командный шутер в Minecraft по мотивам Squad: отряды, точки, медики, ФОБы. Малая бета: бои на 4–20 игроков.">
 <style>
 :root{--bg:#0e1113;--panel:#161a1d;--panel2:#1c2125;--line:#2a3035;--text:#e4e6e8;--muted:#8d969c;--acc:#c9a227;--blue:#4c8dff;--red:#ff5a4f;--ok:#57b607;--bad:#ed4040}
 *{box-sizing:border-box}
@@ -49,6 +49,8 @@ input{background:var(--panel2);border:1px solid var(--line);color:var(--text);pa
 .stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin-top:12px}
 .empty{color:var(--muted);padding:24px;text-align:center;background:var(--panel);border:1px dashed var(--line);border-radius:10px}
 ol.rules li{margin:6px 0}
+.meter{height:6px;background:var(--panel2);border-radius:3px;overflow:hidden;margin:8px 0 4px}.meter i{display:block;height:100%;width:0;background:var(--acc);transition:width .4s}
+ol.steps li{margin:6px 0}
 footer{border-top:1px solid var(--line);color:var(--muted);font-size:13px;padding:18px 0}
 @media (max-width:640px){h1{font-size:24px}.bar{height:auto;flex-wrap:wrap;padding-top:8px;padding-bottom:8px}nav{margin-left:0}}
 </style>
@@ -70,26 +72,38 @@ footer{border-top:1px solid var(--line);color:var(--muted);font-size:13px;paddin
 <main class="wrap">
   <section id="home">
     <h1>Squad в Minecraft</h1>
-    <p class="lead">Тактический командный шутер: две армии до 40 человек, отряды с лидерами, ФОБы и ралли, техника по
-      дивизиям фракций, медицина и тикеты. Побеждает команда, а не самый быстрый кликер.</p>
+    <p class="lead">PWP — командный тактический шутер в Minecraft по мотивам Squad: отряды с лидером, точки захвата и
+      тикеты, медики, ралли и ФОБы. Побеждает команда, которая договаривается, а не самый быстрый кликер.
+      Сейчас идёт малая бета: бои на 4–20 игроков.</p>
     <div class="cta">
       <a class="btn acc" id="dl" href="https://github.com/Pigeo-Studios/Pwpfiles/releases/latest">Скачать лаунчер</a>
       <a class="btn" id="ds" href="#" hidden>Discord</a>
     </div>
     <div class="grid">
       <div class="card"><b>Сейчас играют</b><div class="big" id="homeOnline">—</div><span class="muted" id="homeMatch">загрузка…</span></div>
-      <div class="card"><b>Отряды и роли</b><span class="muted">Стрелок, медик, пулемётчик, гранатомёт, снайпер, механик, пилот, оператор дронов — 19 ролей у 6 фракций.</span></div>
-      <div class="card"><b>ФОБы и снабжение</b><span class="muted">Строй передовые базы, вози материалы, ставь укрепления и точки возрождения.</span></div>
-      <div class="card"><b>Техника</b><span class="muted">Транспорт, БТР, танки, вертолёты и авиация — машиной управляет отряд, который её занял.</span></div>
+      <div class="card"><b>До боя</b><div class="big" id="homeNeed">—</div><div class="meter"><i id="homeMeter"></i></div><span class="muted" id="homeGoal">загрузка…</span></div>
+      <div class="card"><b>Расписание</b><span class="muted">Каждый вечер 19:00–23:00 МСК, в пятницу, субботу и воскресенье — до 01:00.
+        Изменения и внеплановые сессии — в новостях и в Discord.</span><div class="muted" id="homeOpen" style="margin-top:6px"></div></div>
     </div>
+    <h2>Как зайти за 3 шага</h2>
+    <ol class="steps">
+      <li><b>Лаунчер.</b> Скачай лаунчер PWP и запусти его — он сам поставит игру и моды.</li>
+      <li><b>Вход.</b> Войди в аккаунт или создай новый прямо в лаунчере.</li>
+      <li><b>«Играть».</b> Попадёшь в лобби: голосование за карту и режим. В бою выбери команду, нажми «Быстро в отряд»,
+        возьми предложенную роль и деплойся — подсказки обучения проведут.</li>
+    </ol>
+    <h2>Лучшие игроки</h2>
+    <div class="tbl"><table><thead><tr><th>#</th><th>Игрок</th><th>Ур.</th><th>Убийства</th><th>Победы</th><th>Матчи</th></tr></thead><tbody id="homeTop"></tbody></table></div>
+    <p><a href="#top">Вся таблица лидеров →</a></p>
     <h2>Новости</h2>
     <div id="homeNews" class="news"></div>
-    <h2>Как начать</h2>
-    <ol>
-      <li>Скачай лаунчер и создай аккаунт.</li>
-      <li>«Играть» — попадёшь в лобби: голосование за карту и режим.</li>
-      <li>В матче: выбери команду, вступи в отряд (K), возьми роль, выбери точку и деплойся. Подсказки обучения проведут.</li>
-    </ol>
+    <h2>Что в игре</h2>
+    <div class="grid">
+      <div class="card"><b>Отряды и роли</b><span class="muted">Лидер отряда — офицер: ставит метки и ралли, строит ФОБ. Остальные — стрелок, медик, пулемётчик, гранатомётчик и другие роли фракции.</span></div>
+      <div class="card"><b>Малый онлайн</b><span class="muted">1–5 игроков — разминка на одной точке, с 6 — бой «Микро» на участке карты без техники. ФОБ в малых режимах ставится без грузовика.</span></div>
+      <div class="card"><b>Честный вклад</b><span class="muted">Опыт дают не только убийства: подъём раненых, захват, подвоз и стройка. Задания недели — всем одни.</span></div>
+      <div class="card"><b>Техника</b><span class="muted">В больших режимах — транспорт, БТР, танки и вертолёты по дивизиям фракций; машиной управляет отряд, который её занял.</span></div>
+    </div>
   </section>
 
   <section id="news">
@@ -126,15 +140,10 @@ footer{border-top:1px solid var(--line);color:var(--muted);font-size:13px;paddin
 
   <section id="rules">
     <h1>Правила</h1>
-    <ol class="rules">
-      <li><b>Командная игра.</b> Слушай лидера отряда, не занимай роль, которую не играешь, не уходи AFK в слоте (кик через 10 минут).</li>
-      <li><b>Тимкилл и саботаж запрещены.</b> Случайный тимкилл — извинись. Повторные — ограничение, затем автоматический бан.</li>
-      <li><b>Читы, макросы, баги ради выгоды</b> — бан без предупреждения.</li>
-      <li><b>Чат и голос.</b> Без оскорблений, национальной розни и спама. Мат в чате скрывается автоматически.</li>
-      <li><b>Техника.</b> Машину, которую занял отряд, водит этот отряд. Не угоняй и не уничтожай свою технику.</li>
-      <li><b>Жалобы</b> — в игре: Esc → «Меню PWP» → «Жалоба». Модераторы видят их сразу.</li>
-      <li><b>Донат</b> — только косметика: скины меняют вид, но не характеристики.</li>
-    </ol>
+    <!-- Текст правил — на проверке у владельца (docs/RULES_DRAFT.md). Сюда — в #rulesText, когда утвердят. -->
+    <div class="empty" id="rulesSoon"><b>Правила скоро.</b><br>Пока коротко: играй за команду, без читов, тимкиллов и оскорблений.
+      Нарушителя — в игре: Esc → «Меню PWP» → «Жалоба».</div>
+    <div id="rulesText" hidden></div>
   </section>
 </main>
 
@@ -146,7 +155,9 @@ const $ = id => document.getElementById(id);
 const api = async p => { try { const r = await fetch('/api/v1/public/' + p); const j = await r.json(); return j && j.success ? j.data : null; } catch (e) { return null; } };
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = String(text); if (cls) e.className = cls; return e; };
 const date = ms => ms ? new Date(ms).toLocaleDateString('ru-RU') : 'навсегда';
-const MODES = {aas: 'Advance and Secure', invasion: 'Invasion', skirmish: 'Стычка'};
+const MODES = {aas: 'Наступление', raas: 'RAAS', invasion: 'Вторжение', skirmish: 'Стычка', micro: 'Микро', warmup: 'Разминка', training: 'Стрельбище'};
+// «2 игрока», «5 игроков»
+const players = n => { const a = Math.abs(n) % 100, b = a % 10; return n + (a > 10 && a < 20 ? ' игроков' : b === 1 ? ' игрок' : b > 1 && b < 5 ? ' игрока' : ' игроков'); };
 
 function show(name) {
   if (!document.getElementById(name)) name = 'home';
@@ -189,7 +200,7 @@ async function loadOnline() {
   $('onlineTotal').textContent = 'Всего игроков: ' + d.online;
   $('homeOnline').textContent = d.online;
   const match = (d.servers || []).find(s => s.map);
-  $('homeMatch').textContent = match ? ('идёт бой: ' + match.map) : 'ждём игроков в лобби';
+  $('homeMatch').textContent = match ? ('идёт бой: ' + (MODES[(match.mode || '').toLowerCase()] || match.mode || '') + ' · ' + match.map) : 'ждём игроков в лобби';
   if (!d.servers || !d.servers.length) { box.append(el('div', 'Серверы выключены — смотри расписание в Discord.', 'empty')); return; }
   for (const s of d.servers) {
     const c = el('div', null, 'card');
@@ -203,6 +214,37 @@ async function loadOnline() {
       c.append(t);
     }
     box.append(c);
+  }
+}
+
+// «до боя не хватает N» (этап 9): пороги — как в лобби (GET /api/v1/public/seeding)
+async function loadSeeding() {
+  const d = await api('seeding');
+  const meter = $('homeMeter');
+  if (!d) { $('homeNeed').textContent = '—'; $('homeGoal').textContent = 'нет связи'; meter.style.width = '0'; $('homeOpen').textContent = ''; return; }
+  $('homeOpen').textContent = d.available ? 'Сервер открыт — заходи.' : 'Сейчас сервер закрыт.';
+  const g = d.goal;
+  if (!d.available || !g) { $('homeNeed').textContent = '—'; $('homeGoal').textContent = 'Сервер закрыт — смотри расписание.'; meter.style.width = '0'; return; }
+  meter.style.width = g.target > 0 ? Math.min(100, Math.round(100 * d.online / g.target)) + '%' : '100%';
+  if (g.kind === 'NONE') { $('homeNeed').textContent = d.online; $('homeGoal').textContent = 'Игроков хватает на любой бой — заходи!'; return; }
+  $('homeNeed').textContent = d.online + ' / ' + g.target;
+  const text = {
+    START: 'До старта голосования не хватает ' + players(g.need) + '.',
+    MICRO: 'До боя «Микро» не хватает ' + players(g.need) + '. Пока — разминка на одной точке.',
+    FULL: 'До большого режима с техникой не хватает ' + players(g.need) + '. Сейчас играем «Микро».'
+  };
+  $('homeGoal').textContent = text[g.kind] || '';
+}
+
+async function loadHomeTop() {
+  const body = $('homeTop'); body.replaceChildren();
+  const d = await api('top?by=kills&limit=5');
+  if (!d || !d.length) { const tr = el('tr'); const td = el('td', d ? 'Пока пусто — сыграй первый матч!' : 'Сервер недоступен', 'muted'); td.colSpan = 6; tr.append(td); body.append(tr); return; }
+  for (const p of d) {
+    const tr = el('tr');
+    const name = el('td'); const a = el('a', p.nickname); a.href = '#player'; a.onclick = () => { $('pNick').value = p.nickname; findPlayer(p.nickname); }; name.append(a);
+    tr.append(el('td', p.place), name, el('td', p.level), el('td', p.kills), el('td', p.wins), el('td', p.matches));
+    body.append(tr);
   }
 }
 
@@ -249,7 +291,13 @@ loadSite();
 loadNews($('homeNews'), 3);
 show(location.hash.slice(1) || 'home');
 loadOnline();
-setInterval(() => { if (document.getElementById('online').classList.contains('on') || document.getElementById('home').classList.contains('on')) loadOnline(); }, 30000);
+loadSeeding();
+loadHomeTop();
+setInterval(() => {
+  const home = document.getElementById('home').classList.contains('on');
+  if (document.getElementById('online').classList.contains('on') || home) loadOnline();
+  if (home) loadSeeding();
+}, 30000);
 </script>
 </body>
 </html>
