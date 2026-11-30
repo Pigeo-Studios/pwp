@@ -472,6 +472,8 @@
     "gui.pwpwarfare.map.vehicle.reserved_by": "Слот закріплено: загін %s · %s",
     "gui.pwpwarfare.map.vehicle.reserved_num": "Слот закріплено: загін %s",
     "gui.pwpwarfare.map.vehicle.unclaimed": "Не закріплена — візьме будь-який загін",
+    "pwpwarfare.vehicle.category.ground": "Наземна техніка (будь-яка)",
+    "pwpwarfare.vehicle.category.air": "Авіація (будь-яка)",
     "pwpwarfare.vehicle.category.transport": "Транспорт",
     "pwpwarfare.vehicle.category.supply": "Логістика",
     "pwpwarfare.vehicle.category.mrap": "Бронеавтомобіль",

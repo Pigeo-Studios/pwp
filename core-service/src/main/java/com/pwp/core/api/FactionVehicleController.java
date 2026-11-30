@@ -61,6 +61,7 @@ public class FactionVehicleController {
         obj.addProperty("respawnTime", v.respawnTime);
         obj.addProperty("initialTime", v.initialTime);
         obj.addProperty("category", v.category);
+        obj.addProperty("skin", v.skin == null ? "" : v.skin);
         if (v.inventory != null && !v.inventory.isEmpty()) {
             try {
                 obj.add("inventory", GSON.fromJson(v.inventory, JsonArray.class));

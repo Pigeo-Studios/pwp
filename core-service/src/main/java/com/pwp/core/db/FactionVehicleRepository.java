@@ -34,11 +34,12 @@ public class FactionVehicleRepository {
     }
 
     public static void save(FactionVehicleDefinition v) throws SQLException {
-        String sql = "INSERT INTO faction_vehicles (faction, vehicle_name, display_name, vehicle_id, yaw, respawn_time, initial_time, category, inventory) "
-                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) "
+        // skin = null (редактор техники в игре его не знает) — прежний скин сохраняется
+        String sql = "INSERT INTO faction_vehicles (faction, vehicle_name, display_name, vehicle_id, yaw, respawn_time, initial_time, category, skin, inventory) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, ''), ?) "
                 + "ON DUPLICATE KEY UPDATE display_name=VALUES(display_name), vehicle_id=VALUES(vehicle_id), "
                 + "yaw=VALUES(yaw), respawn_time=VALUES(respawn_time), initial_time=VALUES(initial_time), "
-                + "category=VALUES(category), inventory=VALUES(inventory)";
+                + "category=VALUES(category), skin=IF(? IS NULL, skin, VALUES(skin)), inventory=VALUES(inventory)";
         try (Connection c = DatabaseManager.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setString(1, v.faction);
@@ -49,7 +50,9 @@ public class FactionVehicleRepository {
             ps.setInt(6, v.respawnTime);
             ps.setInt(7, v.initialTime);
             ps.setString(8, v.category);
-            ps.setString(9, v.inventory);
+            ps.setString(9, v.skin);
+            ps.setString(10, v.inventory);
+            ps.setString(11, v.skin);
             ps.executeUpdate();
         }
     }
@@ -74,6 +77,8 @@ public class FactionVehicleRepository {
         v.respawnTime = rs.getInt("respawn_time");
         v.initialTime = rs.getInt("initial_time");
         v.category = rs.getString("category");
+        v.skin = rs.getString("skin");
+        if (v.skin == null) v.skin = "";
         v.inventory = rs.getString("inventory");
         return v;
     }

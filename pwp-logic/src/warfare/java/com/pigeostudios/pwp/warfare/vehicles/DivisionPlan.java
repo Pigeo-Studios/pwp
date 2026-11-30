@@ -8,6 +8,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.TreeMap;
 
 /**
  * Выбор дивизии и раздача её техники по слотам карты (этап 6 ROADMAP). Чистая логика: вызывающий даёт слоты
@@ -49,7 +50,13 @@ public final class DivisionPlan {
     public static List<Pick> assign(List<Slot> slots, Map<String, String> poolRoleByVehicle, Division division) {
         List<Pick> out = new ArrayList<>(slots.size());
         Map<String, Deque<Pick>> queues = division == null ? null : queues(division, poolRoleByVehicle);
+        List<Integer> generic = new ArrayList<>();
         for (Slot s : slots) {
+            if ((s.vehicleName() == null || s.vehicleName().isBlank()) && VehicleCategory.isGeneric(s.role())) {
+                generic.add(out.size());
+                out.add(Pick.EMPTY); // заполняется вторым проходом — остатком дивизии
+                continue;
+            }
             if (s.vehicleName() != null && !s.vehicleName().isBlank()) {
                 out.add(poolRoleByVehicle.containsKey(s.vehicleName()) ? new Pick(s.vehicleName(), 0) : Pick.EMPTY);
                 continue;
@@ -66,7 +73,55 @@ public final class DivisionPlan {
                 out.add(q == null || q.isEmpty() ? Pick.EMPTY : q.pollFirst());
             }
         }
+        fillGeneric(out, slots, generic, queues, division, poolRoleByVehicle);
         return out;
+    }
+
+    /**
+     * Универсальные площадки ({@link VehicleCategory#GROUND}/{@link VehicleCategory#AIR}): машины дивизии, которым не
+     * хватило слотов своей роли, — по кругу ролей в порядке дивизии (снабжение, транспорт, MRAP, БТР… снова снабжение),
+     * чтобы на карте с N площадками вышел разнообразный набор, а не N грузовиков. Без дивизии — по одной машине пула
+     * на роль (первая по алфавиту), тоже по кругу.
+     */
+    private static void fillGeneric(
+            List<Pick> out,
+            List<Slot> slots,
+            List<Integer> generic,
+            Map<String, Deque<Pick>> queues,
+            Division division,
+            Map<String, String> pool) {
+        if (generic.isEmpty()) return;
+        List<String> roles = new ArrayList<>();
+        Map<String, Deque<Pick>> left = new HashMap<>();
+        if (queues != null) {
+            for (Division.Entry e : division.vehicles()) if (!roles.contains(e.role())) roles.add(e.role());
+            left = queues;
+        } else {
+            for (Map.Entry<String, String> e : new TreeMap<>(pool).entrySet()) {
+                String r = Division.norm(e.getValue());
+                if (r.isEmpty() || left.containsKey(r)) continue;
+                roles.add(r);
+                left.computeIfAbsent(r, k -> new ArrayDeque<>()).add(new Pick(e.getKey(), 0));
+            }
+        }
+        for (String kind : new String[] {VehicleCategory.GROUND, VehicleCategory.AIR}) {
+            List<Deque<Pick>> ring = new ArrayList<>();
+            for (String r : roles) {
+                Deque<Pick> q = left.get(r);
+                if (q != null && VehicleCategory.fitsGeneric(kind, r)) ring.add(q);
+            }
+            int at = 0;
+            for (int pad : generic) {
+                if (!Division.norm(slots.get(pad).role()).equals(kind)) continue;
+                Pick next = null;
+                for (int tried = 0; tried < ring.size() && next == null; tried++, at++) {
+                    Deque<Pick> q = ring.get(at % ring.size());
+                    if (!q.isEmpty()) next = q.pollFirst();
+                }
+                if (next == null) break;
+                out.set(pad, next);
+            }
+        }
     }
 
     private static Map<String, Deque<Pick>> queues(Division d, Map<String, String> pool) {
@@ -113,10 +168,23 @@ public final class DivisionPlan {
             if (!Division.norm(poolRole).equals(e.role())) out.add("role:" + e.vehicleName() + ":" + poolRole);
             wanted.merge(e.role(), e.count(), Integer::sum);
         }
+        // Остаток ролей идёт на универсальные площадки: замечание — когда не хватает и их
+        int groundExtra = 0, airExtra = 0;
+        int ground = slotsByRole.getOrDefault(VehicleCategory.GROUND, 0);
+        int air = slotsByRole.getOrDefault(VehicleCategory.AIR, 0);
         for (Map.Entry<String, Integer> w : wanted.entrySet()) {
             int have = slotsByRole.getOrDefault(w.getKey(), 0);
-            if (w.getValue() > have) out.add("slots:" + w.getKey() + ":" + w.getValue() + ">" + have);
+            int extra = Math.max(0, w.getValue() - have);
+            if (extra == 0) continue;
+            boolean isAir = VehicleCategory.isAir(w.getKey());
+            if ((isAir ? air : ground) == 0) out.add("slots:" + w.getKey() + ":" + w.getValue() + ">" + have);
+            else if (isAir) airExtra += extra;
+            else groundExtra += extra;
         }
+        if (ground > 0 && groundExtra > ground) {
+            out.add("slots:" + VehicleCategory.GROUND + ":" + groundExtra + ">" + ground);
+        }
+        if (air > 0 && airExtra > air) out.add("slots:" + VehicleCategory.AIR + ":" + airExtra + ">" + air);
         return out;
     }
 }

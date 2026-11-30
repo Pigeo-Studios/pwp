@@ -9,5 +9,7 @@ public class FactionVehicleDefinition {
     public int respawnTime = 60;
     public int initialTime = 60;
     public String category = "";
+    /** SkinId скина SBW/FCP ("" — скин машины по умолчанию). null в PUT — оставить прежний (редактор в игре). */
+    public String skin;
     public String inventory;
 }

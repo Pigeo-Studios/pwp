@@ -472,6 +472,8 @@
     "gui.pwpwarfare.map.vehicle.reserved_by": "Slot reserved: squad %s · %s",
     "gui.pwpwarfare.map.vehicle.reserved_num": "Slot reserved: squad %s",
     "gui.pwpwarfare.map.vehicle.unclaimed": "Not claimed — any squad can take it",
+    "pwpwarfare.vehicle.category.ground": "Ground vehicle (any)",
+    "pwpwarfare.vehicle.category.air": "Aircraft (any)",
     "pwpwarfare.vehicle.category.transport": "Transport",
     "pwpwarfare.vehicle.category.supply": "Logistics",
     "pwpwarfare.vehicle.category.mrap": "MRAP",

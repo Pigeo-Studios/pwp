@@ -35,6 +35,30 @@ public final class VehicleCategory {
         }
     }
 
+    /** Универсальная наземная площадка карты: дивизия ставит на неё любую наземную машину (по кругу ролей). */
+    public static final String GROUND = "GROUND";
+    /** Универсальная площадка авиации: вертолёты и самолёты дивизии. */
+    public static final String AIR = "AIR";
+
+    /** Роль авиации (HELI_*, CAS_*) — встаёт на площадки {@link #AIR}, остальные — на {@link #GROUND}. */
+    public static boolean isAir(String role) {
+        String r = norm(role);
+        return r.startsWith("HELI") || r.startsWith("CAS");
+    }
+
+    /** Универсальная площадка ({@link #GROUND}/{@link #AIR}) — не роль конкретной машины. */
+    public static boolean isGeneric(String role) {
+        String r = norm(role);
+        return r.equals(GROUND) || r.equals(AIR);
+    }
+
+    /** Подходит ли машина роли {@code role} на универсальную площадку {@code slot}. */
+    public static boolean fitsGeneric(String slot, String role) {
+        String s = norm(slot);
+        if (s.equals(AIR)) return isAir(role);
+        return s.equals(GROUND) && !isAir(role) && !norm(role).isEmpty() && !isGeneric(role);
+    }
+
     private static String norm(String category) {
         return category == null ? "" : category.trim().toUpperCase(Locale.ROOT);
     }
@@ -44,8 +68,8 @@ public final class VehicleCategory {
         PadSize o = PadSize.parse(override);
         if (o != null) return o;
         return switch (norm(category)) {
-            case "APC", "IFV", "TANK", "AA" -> PadSize.L;
-            case "HELI_TRANSPORT", "HELI_ATTACK", "CAS_FIGHTER" -> PadSize.HELI;
+            case "APC", "IFV", "TANK", "AA", GROUND -> PadSize.L;
+            case "HELI_TRANSPORT", "HELI_ATTACK", "CAS_FIGHTER", AIR -> PadSize.HELI;
             case "MOTORCYCLE" -> PadSize.S;
             default -> PadSize.M;
         };

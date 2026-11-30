@@ -245,6 +245,9 @@ public class DatabaseManager {
             // Migration: add accountId as permanent player identity
             try { s.execute("ALTER TABLE players ADD COLUMN id BIGINT AUTO_INCREMENT UNIQUE FIRST"); } catch (Exception ignored) { migrationFailed(ignored); }
 
+            // Миграция: скин машины пула (SkinId SBW/FCP) — content/factions/<ф>/vehicles.toml, поле skin
+            try { s.execute("ALTER TABLE faction_vehicles ADD COLUMN skin VARCHAR(64) NOT NULL DEFAULT '' AFTER category"); } catch (Exception ignored) { migrationFailed(ignored); }
+
             // Migration: add missing columns to player_stats (safe, ignores duplicates)
             String[] migrations = {
                 "ALTER TABLE player_stats ADD COLUMN vehicle_kills INT NOT NULL DEFAULT 0",

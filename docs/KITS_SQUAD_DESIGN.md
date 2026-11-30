@@ -38,6 +38,21 @@
 - Цена пополнения у ФОБа (`FobSupply.roleCost`): HAT 60 > LAT/ПВО 40 > сапёр 35 > пулемёты/гренадёр 30 >
   снайпер/марксман 25 > медик/лидеры 20 ≥ остальные 15.
 
+## Техника
+
+Пулы — `content/factions/<ф>/vehicles.toml` (FCP 2.0.0; самолёты — DragonRise/SBW), дивизии — `divisions/*.toml`
+(Combined Arms, Light/Motorized, Mechanized, Armored или Air Assault). Площадки карты — `GROUND`/`AIR` (дивизия решает,
+что на них встанет) или старые роли (SUPPLY, TANK…). Скин машины — `skin` (SkinId из `data/fcp/sbw/vehicle_skins`).
+
+| Фракция | Снабжение · транспорт · MRAP | Броня | Авиация |
+|---|---|---|---|
+| Россия | Урал · УАЗ (Z) · Тигр (Корд) | БТР-82А, БМП-2, БМП-3, Т-72Б3, Т-90М, Панцирь | Ми-8МТВ, Ка-52, J-16 |
+| Украина | Урал · УАЗ (укр.) · Козак-2М1 | БТР-4Е, БТР-82А (трофей, укр.), БМП-1У, M2A3 (укр.), Т-72АВ, Leopard 2A4, M1A1, Avenger | Ми-8МТВ, Ми-8АМТШ, F-16C |
+| США | FMTV · HMMWV · M-ATV | Stryker M2, M2A3, M1A2, Avenger | UH-60, AH-1Z, AH-6, A-10 |
+| НАТО | MAN HX58 (серый) · Dingo · Dingo MG3 | Stryker, Puma, Marder 1A3, Leopard 2A6, 2A7V, ASRAD | CH-47, UH-60, AH-1Z, Gripen |
+| Повстанцы | Урал · Hilux · УАЗ ДШК, Hilux СПГ-9 | БРДМ-2, БМП-1, Hilux с башней БМП, Т-72А, Hilux ЗУ-23 | — |
+| ЧВК | M939 (чёрный) · Suburban, LC80 · Caiman | LAV-25 (два варианта), Leopard 2A4, Hilux ЗУ-23 | MH-6, AH-6 |
+
 ## Киты по фракциям
 
 ### Россия (`russia`)

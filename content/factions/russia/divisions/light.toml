@@ -1,9 +1,10 @@
-name = "Лёгкая пехота"
-# режимы и размеры карт через запятую; пусто — любые
+name = "Мотострелковая (лёгкая)"
+# режимы и размеры карт через запятую; пусто — любые (Стычка/Микро — без техники)
 modes = ""
 map_sizes = "SMALL,MEDIUM"
 vehicles = [
-  { role = "SUPPLY", vehicleName = "supply", count = 1, respawnSeconds = 0 },
-  { role = "TRANSPORT", vehicleName = "transport", count = 2, respawnSeconds = 0 },
-  { role = "MRAP", vehicleName = "mrap", count = 2, respawnSeconds = 0 },
+  { role = "SUPPLY", vehicleName = "supply", count = 2, respawnSeconds = 0 },
+  { role = "TRANSPORT", vehicleName = "transport", count = 3, respawnSeconds = 0 },
+  { role = "MRAP", vehicleName = "mrap", count = 3, respawnSeconds = 0 },
+  { role = "APC", vehicleName = "apc", count = 1, respawnSeconds = 0 },
 ]

@@ -22,6 +22,7 @@ kits = [
 ]
 divisions = [
   "combined",
-  "mechanized",
   "light",
+  "mechanized",
+  "air_assault",
 ]

@@ -23,6 +23,9 @@ public final class VehiclePad {
     public final VehicleCategory.PadSize size;
     public String vehicleName = "";
     public String vehicleId = "";
+    /** SkinId скина машины ("" — по умолчанию). */
+    public String skin = "";
+
     public float yaw;
     public int respawnSec = 60;
     public int initialSec = 60;
@@ -42,6 +45,7 @@ public final class VehiclePad {
     public void load(FactionVehicleData veh, String name) {
         vehicleName = name;
         vehicleId = veh.vehicleId == null ? "" : veh.vehicleId;
+        skin = veh.skin == null ? "" : veh.skin;
         yaw = veh.yaw;
         respawnSec = veh.respawnTime;
         initialSec = veh.initialTime;

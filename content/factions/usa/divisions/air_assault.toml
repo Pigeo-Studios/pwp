@@ -1,0 +1,12 @@
+name = "Air Assault"
+# режимы и размеры карт через запятую; пусто — любые (Стычка/Микро — без техники)
+modes = ""
+map_sizes = "MEDIUM,LARGE"
+vehicles = [
+  { role = "SUPPLY", vehicleName = "supply", count = 1, respawnSeconds = 0 },
+  { role = "TRANSPORT", vehicleName = "transport", count = 2, respawnSeconds = 0 },
+  { role = "MRAP", vehicleName = "mrap", count = 2, respawnSeconds = 0 },
+  { role = "HELI_TRANSPORT", vehicleName = "heli_transport", count = 3, respawnSeconds = 0 },
+  { role = "HELI_ATTACK", vehicleName = "heli_attack", count = 1, respawnSeconds = 0 },
+  { role = "HELI_ATTACK", vehicleName = "heli_attack_lb", count = 1, respawnSeconds = 0 },
+]

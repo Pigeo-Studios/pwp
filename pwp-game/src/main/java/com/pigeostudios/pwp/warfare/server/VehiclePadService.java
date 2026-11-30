@@ -56,8 +56,8 @@ public final class VehiclePadService {
             boolean occupied = !loaded || (!isAlive && occupied(level, pad));
             PadTimer.Action a = pad.timer.step(now, active, isAlive, occupied, pad.initialSec, pad.respawnSec);
             if (a == PadTimer.Action.SPAWN) {
-                Entity spawned =
-                        VehicleSpawning.spawn(level, pad.pos, pad.yaw, pad.vehicleId, pad.inventory::get, pad.category);
+                Entity spawned = VehicleSpawning.spawn(
+                        level, pad.pos, pad.yaw, pad.vehicleId, pad.inventory::get, pad.category, pad.skin);
                 pad.timer.spawned(); // не вышло (нет сущности) — повтор по таймеру респавна, лог в VehicleSpawning
                 if (spawned != null) applyReserve(data, pad, spawned);
             }

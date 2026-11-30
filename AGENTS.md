@@ -45,6 +45,9 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 - Кит — «в 5 строк»: `role = "<шаблон content/roles>"` + `primary = { gun = "<ключ content/guns.toml>" }` + отличия в
   `[slots]`; общее фракции (гранаты, нож, броня, прицелы, пистолет) — `content/factions/<ф>/gear.toml`. Правишь роль для
   всех фракций — шаблон; после — `build`. `export`/`pull`/`compact` пишут кит компактно, если развёртка совпадает байт в байт.
+- Патроны кита — `{ ammo = "$primary", mags = N }` (запасные магазины); стопки сверх `stack_size` TaCZ (`content/ammo.toml`)
+  сборка раскладывает по следующим слотам. Оружие китов — только TaCZ, трубы — SBW/vvp (`pointblank:*` doctor запрещает).
+  Лимиты стандартных ролей — `KitLimits.SQUAD_RULES` (шаблоны повторяют, тест `KitSquadRulesTest`).
 - Контент без игры — `py -3 tools/pwp_doctor.py` (киты, оружие по ганпакам, пулы, дивизии, карты, lang); `--displays` — display стволов для скинов.
 - Клиент для стенда — один Prism-инстанс `1.20.1`: `tools\pwp-prism.ps1 [-Build] [-Zip]` (Forge и моды как у игроков, сервер `127.0.0.1`), jar туда же кладёт `pwp-local.ps1`; второй инстанс не заводить; на прод — только лаунчер PWP.
 - Деплой: `tools\pwp-server.ps1 -Build -Server <лобби>,<match_template>` (старые jar → `mods_backup_<дата>`). Полный локальный стенд — `tools\pwp-local.ps1 -Build -Start`, панель управления — `tools\pwp-control.cmd`.
@@ -126,6 +129,8 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 - Жалобы — `ReportService.report/auto`; история наказаний — `CoreApi.recordPunishment`.
 - Подключение игрока к матчу из лобби — только `MatchAllocator.connectOrQueue` (очередь + резервные слоты).
 - Техника на карте — площадки слотов (`VehiclePad` в `VehicleRegistry.pads`, тик `VehiclePadService`, таймер `PadTimer`, размер и значок — `VehicleCategory`); выставление машины — только `VehicleSpawning.spawn` (его же зовёт старый блок-спавнер). Таймеры техники клиентам — `PacketHandler.syncSpawners` (только своей команде).
+- Площадки `GROUND`/`AIR` в `map_config` — универсальные: машины ставит дивизия (`DivisionPlan.fillGeneric`, остаток после
+  слотов своих ролей по кругу). Скин машины — поле `skin` пула (SkinId SBW/FCP) → `VehicleSpawning.applySkin`.
 - Таймауты входа (Forge-рукопожатие дольше 30 с): клиент — `ConnectionTimeoutMixin`, сервер — `ServerLoginTimeoutMixin` и `-Dforge.readTimeout` (матчам ставит `ServerManager`).
 - Сторож матча — `MatchWatchdog`; AFK — `AfkTicker`/`AfkWatch`; тимкилл — `TeamkillLadder`; закрепление техники — `VehicleClaim` (лимит на отряд), резерв слота площадки — `PadReserve`.
 - Убрать машину без последствий боя (админ, возврат брошенной) — `VehicleActionService.removeQuietly`: голый `discard()` = `DISCARDED`, снимает тикеты и высыпает груз.

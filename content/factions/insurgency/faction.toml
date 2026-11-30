@@ -22,6 +22,6 @@ kits = [
 ]
 divisions = [
   "combined",
-  "mechanized",
   "light",
+  "mechanized",
 ]

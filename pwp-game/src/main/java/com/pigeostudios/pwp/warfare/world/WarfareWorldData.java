@@ -136,6 +136,9 @@ public class WarfareWorldData extends SavedData {
             veh.respawnTime = obj.has("respawnTime") ? obj.get("respawnTime").getAsInt() : 60;
             veh.initialTime = obj.has("initialTime") ? obj.get("initialTime").getAsInt() : 60;
             veh.category = obj.has("category") ? obj.get("category").getAsString() : "";
+            veh.skin = obj.has("skin") && !obj.get("skin").isJsonNull()
+                    ? obj.get("skin").getAsString()
+                    : "";
             if (obj.has("inventory")) {
                 try {
                     JsonArray invArr = obj.getAsJsonArray("inventory");

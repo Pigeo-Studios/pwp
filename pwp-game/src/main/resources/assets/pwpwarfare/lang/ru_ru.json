@@ -472,6 +472,8 @@
     "gui.pwpwarfare.map.vehicle.reserved_by": "Слот закреплён: отряд %s · %s",
     "gui.pwpwarfare.map.vehicle.reserved_num": "Слот закреплён: отряд %s",
     "gui.pwpwarfare.map.vehicle.unclaimed": "Не закреплена — возьмёт любой отряд",
+    "pwpwarfare.vehicle.category.ground": "Наземная техника (любая)",
+    "pwpwarfare.vehicle.category.air": "Авиация (любая)",
     "pwpwarfare.vehicle.category.transport": "Транспорт",
     "pwpwarfare.vehicle.category.supply": "Логистика",
     "pwpwarfare.vehicle.category.mrap": "Бронеавтомобиль",

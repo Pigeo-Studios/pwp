@@ -1,5 +1,5 @@
-name = "Механизированная"
-# режимы и размеры карт через запятую; пусто — любые
+name = "Механизированная (западная помощь)"
+# режимы и размеры карт через запятую; пусто — любые (Стычка/Микро — без техники)
 modes = ""
 map_sizes = "MEDIUM,LARGE"
 vehicles = [
@@ -7,6 +7,7 @@ vehicles = [
   { role = "TRANSPORT", vehicleName = "transport", count = 1, respawnSeconds = 0 },
   { role = "MRAP", vehicleName = "mrap", count = 1, respawnSeconds = 0 },
   { role = "APC", vehicleName = "apc", count = 2, respawnSeconds = 0 },
-  { role = "IFV", vehicleName = "ifv", count = 2, respawnSeconds = 0 },
-  { role = "TANK", vehicleName = "tank", count = 1, respawnSeconds = 0 },
+  { role = "IFV", vehicleName = "ifv_bradley", count = 2, respawnSeconds = 0 },
+  { role = "TANK", vehicleName = "tank_leopard", count = 1, respawnSeconds = 0 },
+  { role = "AA", vehicleName = "aa", count = 1, respawnSeconds = 0 },
 ]

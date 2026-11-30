@@ -53,21 +53,23 @@ OUT_DIV_SQL = MAPS / "vehicles" / "divisions.sql"
 
 KIT_FIELDS = ("kitName", "category", "description", "leaderOnly", "maxPerTeam", "maxPerSquad", "minSquadPlayers")
 VEH_FIELDS = ("name", "display", "vehicle_id", "yaw", "respawn", "initial", "category", "inventory")
+# Необязательные поля машины: skin — SkinId скина SBW/FCP (data/fcp/sbw/vehicle_skins/<машина>.json), "" — по умолчанию.
+VEH_OPTIONAL = {"skin": ""}
 DIV_FIELDS = ("name", "modes", "map_sizes", "vehicles")
 VEH_HEADER = [
     "SET NAMES utf8mb4;",
     "-- PWP: пулы техники фракций (Squad-стиль, одна машина на роль)",
     "-- В каждой машине: маркер + заряженная батарея + БК из паттерна (без мусора).",
-    "-- Требует миграцию core-service/sql/migration_add_vehicle_category.sql (колонка category).",
+    "-- Колонки category и skin добавляет core при старте (или core-service/sql/migration_add_vehicle_*.sql).",
     "",
     "INSERT INTO faction_vehicles (faction, vehicle_name, display_name, vehicle_id, yaw, respawn_time, initial_time, "
-    "category, inventory) VALUES",
+    "category, skin, inventory) VALUES",
 ]
 VEH_FOOTER = (
     "\nON DUPLICATE KEY UPDATE\n"
     "display_name=VALUES(display_name), vehicle_id=VALUES(vehicle_id), yaw=VALUES(yaw),\n"
     "respawn_time=VALUES(respawn_time), initial_time=VALUES(initial_time),\n"
-    "category=VALUES(category), inventory=VALUES(inventory);"
+    "category=VALUES(category), skin=VALUES(skin), inventory=VALUES(inventory);"
 )
 DIV_HEADER = [
     "SET NAMES utf8mb4;",
@@ -168,6 +170,7 @@ def vehicles_lines(vehicles: list[dict]) -> list[str]:
     lines = ["# Пул техники фракции: одна запись = одна машина роли (vehicle_name — роль в нижнем регистре)."]
     for v in vehicles:
         lines += ["", "[[vehicle]]"] + [f"{key} = {t_val(v[key])}" for key in VEH_FIELDS if key != "inventory"]
+        lines += [f"{key} = {t_val(v[key])}" for key, d in VEH_OPTIONAL.items() if v.get(key, d) != d]
         lines += t_inline_list("inventory", v["inventory"])
     return lines
 
@@ -257,10 +260,13 @@ def parse_maps() -> dict:
                 fac["kits"].append((slug(k["kitName"]), kit_from_api(k)))
         for r in veh_rows:
             if r[0] == f:
-                _, name, display, veh_id, yaw, respawn, initial, category, inv = r
+                if len(r) == 10:
+                    _, name, display, veh_id, yaw, respawn, initial, category, skin, inv = r
+                else:
+                    (_, name, display, veh_id, yaw, respawn, initial, category, inv), skin = r, ""
                 fac["vehicles"].append({"name": name, "display": display, "vehicle_id": veh_id, "yaw": int(yaw),
                                         "respawn": int(respawn), "initial": int(initial), "category": category,
-                                        "inventory": json.loads(inv)})
+                                        "inventory": json.loads(inv), "skin": skin})
         for r in div_rows:
             if r[0] == f:
                 _, div_id, display, modes, sizes, vehicles_json, updated = r
@@ -649,7 +655,8 @@ def load_content() -> dict:
         if vp.exists():
             for i, v in enumerate(load(vp).get("vehicle", [])):
                 require(v, VEH_FIELDS, f"{rel(vp)} [[vehicle]] #{i + 1}")
-                fac["vehicles"].append({k: v[k] for k in VEH_FIELDS})
+                fac["vehicles"].append({**{k: v[k] for k in VEH_FIELDS},
+                                        **{k: v.get(k, d) for k, d in VEH_OPTIONAL.items()}})
             vnames = [v["name"] for v in fac["vehicles"]]
             if len(set(vnames)) != len(vnames):
                 raise ContentError(f"{rel(vp)}: name машин повторяются")
@@ -690,7 +697,8 @@ def render(model) -> dict[Path, bytes]:
             inv = json.dumps(v["inventory"], ensure_ascii=False)
             veh_values.append(
                 f"({sql_str(f)}, {sql_str(v['name'])}, {sql_str(v['display'])}, {sql_str(v['vehicle_id'])}, "
-                f"{t_val(v['yaw'])}, {v['respawn']}, {v['initial']}, {sql_str(v['category'])}, {sql_str(inv)})"
+                f"{t_val(v['yaw'])}, {v['respawn']}, {v['initial']}, {sql_str(v['category'])}, "
+                f"{sql_str(v.get('skin', ''))}, {sql_str(inv)})"
             )
     out[OUT_VEH_SQL] = ("\n".join([*VEH_HEADER, ",\n".join(veh_values) + VEH_FOOTER]) + "\n").encode("utf-8")
 
@@ -779,7 +787,7 @@ def fetch_remote(core: Core, factions: list[str]) -> dict:
                 "name": v["vehicleName"], "display": v.get("displayName") or "", "vehicle_id": v.get("vehicleId") or "",
                 "yaw": int(yaw) if float(yaw) == int(yaw) else float(yaw), "respawn": v.get("respawnTime", 0),
                 "initial": v.get("initialTime", 0), "category": v.get("category") or "",
-                "inventory": json.loads(inv) if isinstance(inv, str) else (inv or [])})
+                "inventory": json.loads(inv) if isinstance(inv, str) else (inv or []), "skin": v.get("skin") or ""})
         for d in core.call("GET", f"/api/v1/factions/{q(f)}/divisions") or []:
             fac["divisions"].append((d["divisionId"], {"name": d.get("displayName") or "", "modes": d.get("modes") or "",
                                                        "map_sizes": d.get("mapSizes") or "",
@@ -864,7 +872,7 @@ def push(apply: bool, prune: bool, only: str | None) -> int:
                 core.call("PUT", f"/api/v1/factions/{q(f)}/vehicles/{q(n)}", {
                     "displayName": v["display"], "vehicleId": v["vehicle_id"], "yaw": v["yaw"],
                     "respawnTime": v["respawn"], "initialTime": v["initial"], "category": v["category"],
-                    "inventory": json.dumps(v["inventory"], ensure_ascii=False)})
+                    "skin": v.get("skin", ""), "inventory": json.dumps(v["inventory"], ensure_ascii=False)})
                 sent += 1
             elif kind == "division":
                 d = divs[n]

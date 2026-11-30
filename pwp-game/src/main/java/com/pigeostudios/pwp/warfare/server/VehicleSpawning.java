@@ -32,6 +32,18 @@ public final class VehicleSpawning {
 
     private VehicleSpawning() {}
 
+    /** Скин машины SBW/FCP по SkinId; неизвестный id SBW сам заменит первым скином машины. */
+    static void applySkin(Entity entity, String skin) {
+        if (skin == null || skin.isBlank()) return;
+        if (entity instanceof com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity v) {
+            try {
+                v.setSkinId(skin.trim());
+            } catch (RuntimeException | LinkageError e) {
+                LOG.warn("Скин «{}» не ставится на {}", skin, entity.getType(), e);
+            }
+        }
+    }
+
     /**
      * @param origin позиция площадки/блока: по ней машина привязана к слоту ({@code SPAWNER_POS}, запись на карте)
      * @param inv слоты 0–32 (0 — маркер)
@@ -45,6 +57,18 @@ public final class VehicleSpawning {
             String vehicleId,
             IntFunction<ItemStack> inv,
             String category) {
+        return spawn(level, origin, yaw, vehicleId, inv, category, "");
+    }
+
+    /** То же со скином: {@code skin} — SkinId SBW/FCP ("" — скин машины по умолчанию). */
+    public static Entity spawn(
+            ServerLevel level,
+            BlockPos origin,
+            float yaw,
+            String vehicleId,
+            IntFunction<ItemStack> inv,
+            String category,
+            String skin) {
         if (vehicleId == null || vehicleId.isBlank()) return null;
         ResourceLocation resLoc = ResourceLocation.tryParse(vehicleId.trim());
         EntityType<?> type = resLoc == null ? null : ForgeRegistries.ENTITY_TYPES.getValue(resLoc);
@@ -57,6 +81,7 @@ public final class VehicleSpawning {
         WarfareData.of(entity).putLong(WarfareKeys.SPAWNER_POS, origin.asLong());
         entity.setYRot(yaw);
         entity.setYHeadRot(yaw);
+        applySkin(entity, skin);
         String vTeam = "NEUTRAL";
         String vType = "DEFAULT";
         int penalty = 0;

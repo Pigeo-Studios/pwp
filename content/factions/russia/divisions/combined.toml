@@ -1,5 +1,5 @@
 name = "Общевойсковая"
-# режимы и размеры карт через запятую; пусто — любые
+# режимы и размеры карт через запятую; пусто — любые (Стычка/Микро — без техники)
 modes = ""
 map_sizes = "MEDIUM,LARGE"
 vehicles = [
@@ -10,7 +10,7 @@ vehicles = [
   { role = "IFV", vehicleName = "ifv", count = 1, respawnSeconds = 0 },
   { role = "TANK", vehicleName = "tank", count = 1, respawnSeconds = 0 },
   { role = "AA", vehicleName = "aa", count = 1, respawnSeconds = 0 },
-  { role = "CAS_FIGHTER", vehicleName = "cas_fighter", count = 1, respawnSeconds = 0 },
   { role = "HELI_TRANSPORT", vehicleName = "heli_transport", count = 1, respawnSeconds = 0 },
   { role = "HELI_ATTACK", vehicleName = "heli_attack", count = 1, respawnSeconds = 0 },
+  { role = "CAS_FIGHTER", vehicleName = "cas_fighter", count = 1, respawnSeconds = 0 },
 ]

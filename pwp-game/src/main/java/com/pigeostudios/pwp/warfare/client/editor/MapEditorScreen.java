@@ -54,7 +54,19 @@ import org.lwjgl.glfw.GLFW;
 @OnlyIn(Dist.CLIENT)
 public class MapEditorScreen extends Screen {
     private static final String[] ROLES = {
-        "SUPPLY", "TRANSPORT", "MRAP", "APC", "IFV", "TANK", "AA", "CAS_FIGHTER", "HELI_TRANSPORT", "HELI_ATTACK"
+        // GROUND/AIR — универсальные площадки: что на них встанет, решает дивизия (DivisionPlan.fillGeneric)
+        "GROUND",
+        "AIR",
+        "SUPPLY",
+        "TRANSPORT",
+        "MRAP",
+        "APC",
+        "IFV",
+        "TANK",
+        "AA",
+        "CAS_FIGHTER",
+        "HELI_TRANSPORT",
+        "HELI_ATTACK"
     };
     private static final int POINT_HALF = 16;
 

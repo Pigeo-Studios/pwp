@@ -361,17 +361,45 @@ def sql_rows(path: Path):
                 break
 
 
+def vehicle_skins() -> dict[str, set[str]]:
+    """SkinId скинов машин из jar модов (data/<мод>/sbw/vehicle_skins/<машина>.json): id машины → набор скинов."""
+    import zipfile
+    out = {}
+    mods = PWPFILES / "mods"
+    if not mods.exists():
+        return out
+    rx = re.compile(r"data/([a-z0-9_]+)/sbw/vehicle_skins/([a-z0-9_]+)\.json$")
+    for f in mods.glob("*.jar"):
+        try:
+            with zipfile.ZipFile(f) as z:
+                for n in z.namelist():
+                    m = rx.search(n)
+                    if m:
+                        try:
+                            data = json.loads(z.read(n))
+                        except ValueError:
+                            continue
+                        out[f"{m.group(1)}:{m.group(2)}"] = {x.get("Id") for x in data.get("Skins", [])}
+        except (OSError, zipfile.BadZipFile) as e:
+            warn("vehicles", f"не читается {f.name} ({e})")
+    return out
+
+
 def check_vehicles(regs):
     veh_ref = reference_text("VEHICLES_REFERENCE.md")
     pools = defaultdict(dict)  # faction -> vehicle_name -> category
+    skins = vehicle_skins()
     path = ROOT / "maps/vehicles/import.sql"
     for r in sql_rows(path):
         if len(r) < 9:
             err("vehicles", f"строка пула с {len(r)} полями: {r[:3]}")
             continue
         faction, vname, _disp, vid, *_rest = r
-        category, inv = r[7], r[8]
+        category, inv = r[7], r[-1]
+        skin = r[8] if len(r) >= 10 else ""
         where = f"{faction}/{vname}"
+        if skin and vid in skins and skin not in skins[vid]:
+            err("vehicles", f"скина «{skin}» нет у {vid} (есть: {', '.join(sorted(skins[vid]))})", where)
         if vname in pools[faction]:
             err("vehicles", f"имя машины повторяется в пуле", where)
         pools[faction][vname] = category.upper()
@@ -436,8 +464,17 @@ def check_maps(kit_roles, pools):
             for s in side if isinstance(side, list) else []:
                 if isinstance(s, dict) and s.get("role"):
                     slot_roles.add(str(s["role"]).upper())
+        air = {"HELI_TRANSPORT", "HELI_ATTACK", "CAS_FIGHTER"}
         for f in sorted(factions & set(pools)):
-            miss = slot_roles - set(pools[f].values())
+            have = set(pools[f].values())
+            # универсальные площадки: GROUND — любая наземная машина пула, AIR — любая авиация
+            if "GROUND" in have or "AIR" in have:
+                err("maps", f"{name}: в пуле {f} категория GROUND/AIR — это площадки карты, не машины")
+            if "GROUND" in slot_roles and not (have - air):
+                warn("maps", f"{name}: у {f} нет наземной техники для площадок GROUND")
+            if "AIR" in slot_roles and not (have & air):
+                warn("maps", f"{name}: у {f} нет авиации для площадок AIR (будут пустыми)")
+            miss = slot_roles - have - {"GROUND", "AIR"}
             if miss:
                 warn("maps", f"{name}: у {f} нет техники для слотов {sorted(miss)} (слоты будут пустыми)")
 
