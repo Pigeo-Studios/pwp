@@ -22,6 +22,23 @@ public final class MatchLaunch {
         return List.of("cmd.exe", "/c", "start", title, "/D", dir, "/WAIT", "cmd", "/c", WINDOWS_SCRIPT, "nogui");
     }
 
+    /**
+     * Windows без окна консоли: {@code cmd /c <WINDOWS_SCRIPT> nogui}. Лобби так запускает матчи, когда его подняла панель
+     * PWP (переменная окружения {@link #HEADLESS_ENV} = 1): вывод матча — в {@code logs/console.log}, панель
+     * показывает его у себя, а окна консолей не плодятся.
+     */
+    public static List<String> windowsHeadless() {
+        return List.of("cmd.exe", "/c", WINDOWS_SCRIPT, "nogui");
+    }
+
+    /** Переменная окружения лобби: 1 — матчи на Windows без окон консоли ({@link #windowsHeadless()}). */
+    public static final String HEADLESS_ENV = "PWP_HEADLESS_MATCHES";
+
+    /** Значение {@link #HEADLESS_ENV} включает режим без окон. */
+    public static boolean headless(String envValue) {
+        return "1".equals(envValue == null ? null : envValue.trim());
+    }
+
     /** Linux: {@code bash run.sh nogui} (рабочая папка — папка матча). */
     public static List<String> linux() {
         return List.of("bash", "run.sh", "nogui");

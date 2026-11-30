@@ -216,7 +216,16 @@ public class ServerManager {
                 File sDir = serverDir.toFile();
 
                 ProcessBuilder pb;
-                if (WINDOWS) {
+                boolean headless = com.pwp.api.lobby.MatchLaunch.headless(
+                        System.getenv(com.pwp.api.lobby.MatchLaunch.HEADLESS_ENV));
+                if (WINDOWS && headless) {
+                    // лобби подняла панель PWP: без окна консоли, вывод — в logs/console.log (панель его показывает)
+                    pb = new ProcessBuilder(com.pwp.api.lobby.MatchLaunch.windowsHeadless());
+                    Files.createDirectories(serverDir.resolve("logs"));
+                    pb.redirectErrorStream(true);
+                    pb.redirectOutput(ProcessBuilder.Redirect.appendTo(
+                            serverDir.resolve("logs/console.log").toFile()));
+                } else if (WINDOWS) {
                     // .\run.bat — явным путём: при NoDefaultCurrentDirectoryInExePath голое run.bat не находится
                     pb = new ProcessBuilder(com.pwp.api.lobby.MatchLaunch.windows(title, dir));
                 } else {

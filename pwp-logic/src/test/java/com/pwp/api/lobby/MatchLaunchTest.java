@@ -2,6 +2,7 @@ package com.pwp.api.lobby;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -22,5 +23,16 @@ class MatchLaunchTest {
     @Test
     void linuxUnchanged() {
         assertEquals(List.of("bash", "run.sh", "nogui"), MatchLaunch.linux());
+    }
+
+    @Test
+    void windowsHeadlessHasNoStartWindow() {
+        List<String> cmd = MatchLaunch.windowsHeadless();
+        assertFalse(cmd.contains("start"));
+        assertEquals(List.of("cmd.exe", "/c", MatchLaunch.WINDOWS_SCRIPT, "nogui"), cmd);
+        assertTrue(MatchLaunch.headless("1"));
+        assertTrue(MatchLaunch.headless(" 1 "));
+        assertFalse(MatchLaunch.headless(null));
+        assertFalse(MatchLaunch.headless("0"));
     }
 }
