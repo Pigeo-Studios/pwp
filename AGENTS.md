@@ -93,6 +93,8 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 
   «Мой профиль» на сайте — без входа: ник в `localStorage` (`pwp.me`), ссылки `#player/<ник>`; задания недели — `GET /api/v1/public/quests`
   (без данных игроков), прогресс игрока — поле `quests` профиля. Текст новости — абзацы и пункты «- …», ссылки; сайт рисует их DOM-ом.
+  Разделы и тексты сайта — `docs/SITE_CONTENT.md`; ссылки (лаунчер, Discord, Telegram-канал, бот регистрации `botUrl`) и текст
+  расписания — `config.json → site` → `GET /api/v1/public/site` (наружу только `http(s)`). Регистрация — только Telegram-бот (core требует `telegram_id`).
 - Новости — одна лента `news` core (сайт, лаунчер, игра); публикуют пульт PWP («Новости», превью сайт/лаунчер/TG/DS) и веб-модерация.
   Боты рассылают новые опубликованные с `notifyTg`/`notifyDiscord` — `bots/news_feed.py` (один раз, старое при первом запуске не шлют;
   каналы `TG_NEWS_CHAT_ID`/`DISCORD_NEWS_POST_CHANNEL_ID`, иначе каналы призыва; ссылка «на сайте» — `SITE_URL`).
