@@ -118,7 +118,7 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 - Размер экранов PWP отдельно от GUI Minecraft — `ScreenScale` (настройка `core.screen_scale`); экраны — классы
   `com.pwp.*`/`com.pigeostudios.*`.
 - Пауза матча — `MatchPauseGuard` (всё замерло на сервере); огонь блокируется через `MainZoneFireGuard.isFireBlocked` (мейн-зона и пауза).
-- Ресурсы ФОБа — `FobSupply` (pwp-logic): «Стройка» (`HubBlockEntity.getMaterials`) и «Патроны» (`getAmmo`) раздельно, новый ФОБ с нуля; пополнение кита — `ResupplyHandler.refillKit`. Лопата — `ShovelRules` (ПКМ строит, ЛКМ разбирает/подкапывает, `ShovelService`).
+- Ресурсы ФОБа — `FobSupply` (pwp-logic): «Стройка» (`HubBlockEntity.getMaterials`) и «Патроны» (`getAmmo`) раздельно, новый ФОБ с нуля (в малом режиме — `SmallModeRules.fobStartSupply`); пополнение кита — `ResupplyHandler.refillKit`. Лопата — `ShovelRules` (ПКМ строит, ЛКМ разбирает/подкапывает, `ShovelService`).
 - Логистика — `LogisticsService` + `TruckSupply`: бак грузовика (`VEHICLE_BUILD` + `VEHICLE_MATS` ≤ `VEHICLE_MAX_MATS`), выгрузка/загрузка — пункты меню техники J; радио ставят у своего грузовика. Ящик (`SupplyCrateEntity`) — только сброс командира.
 - Смена роли живым — `RoleChangeService` (+ `RoleSource`); мешок патронов — `AmmoBagService`; станция техники — `VehicleStationBlockEntity` (ремонт за стройку, БК за патроны); брошенная техника — `VehicleAbandonService`.
 - Способности командира — `CommanderAbilities` (+ `CommanderRules`, готовность — тип данных `commanderState`); артналёт и подтверждение запроса лидера — одна способность. Удары — снаряды SBW по `StrikeArc` (`StrikeShells`), звук и дрон разведки — `AbilityEffects`; владелец снаряда — командир (`ActiveStrike.owner`), тимкилл ударом (`StrikeShells.isStrike`) — без лестницы; проверка без кулдауна — `/pwpwarfare strike <способность> <x> <z>`.
@@ -129,12 +129,22 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 - Жалобы — `ReportService.report/auto`; история наказаний — `CoreApi.recordPunishment`.
 - Подключение игрока к матчу из лобби — только `MatchAllocator.connectOrQueue` (очередь + резервные слоты).
 - Команда при входе — выбор игрока (экран команды, автоназначения нет); правило выбора/смены — `TeamBalance.check`
-  (после старта боя сменить нельзя, сменить — только в меньшую), сервер — `StagingService.selectTeam`.
+  (как в Squad: сменить — до и после старта боя, только в меньшую; в бою после смены — кулдаун 5 мин), сервер —
+  `StagingService.selectTeam`.
+- Голосования лобби — `VotePhases` (карта 60 / режим 30 / стороны 30 с; один вариант — фаза пропускается); режимы
+  голосования — `GameModes.votable` («Стычки» и «Разминки» там нет) + сидинг `Seeding.modes` (1–5 игроков —
+  «Разминка», если карта объявила `modes.warmup`; с 6 разминка кончается — `MatchWatchdogTicker`).
+- Своя раскладка режима — `modes.<режим>` в `map_config` (`pattern` + `mainZones`/`spawns`/`mapBounds`/`vehicleSpawners`),
+  наложение — `ModeLayout.apply` (pwp-logic) в `WarfareMod.applyMapConfig`; паттерн режима закреплён за ним
+  (`ModePatterns.choose`: AAS его не получит). Спавн без `y` — на поверхности (`WarfareMod.spawnPos`). Версия раскладки
+  из БД участок режима не перетирает, «навсегда» его не сохранить (`MapLayoutState.modeLayout`).
+- Малые режимы без техники («Микро», «Стычка», «Разминка» — `GameModes.isSmall`): ФОБ без грузовика и с запасом,
+  ближе ралли/ФОБы, ожидание ≤ 90 с — `SmallModeRules`; убыль тикетов всех режимов — `TicketBleed`.
 - Техника на карте — площадки слотов (`VehiclePad` в `VehicleRegistry.pads`, тик `VehiclePadService`, таймер `PadTimer`, размер и значок — `VehicleCategory`); выставление машины — только `VehicleSpawning.spawn` (его же зовёт старый блок-спавнер). Таймеры техники клиентам — `PacketHandler.syncSpawners` (только своей команде).
 - Площадки `GROUND`/`AIR` в `map_config` — универсальные: машины ставит дивизия (`DivisionPlan.fillGeneric`, остаток после
   слотов своих ролей по кругу). Скин машины — поле `skin` пула (SkinId SBW/FCP) → `VehicleSpawning.applySkin`.
 - Таймауты входа (Forge-рукопожатие дольше 30 с): клиент — `ConnectionTimeoutMixin`, сервер — `ServerLoginTimeoutMixin` и `-Dforge.readTimeout` (матчам ставит `ServerManager`).
-- Сторож матча — `MatchWatchdog`; AFK — `AfkTicker`/`AfkWatch`; тимкилл — `TeamkillLadder`; закрепление техники — `VehicleClaim` (лимит на отряд), резерв слота площадки — `PadReserve`.
+- Сторож матча — `MatchWatchdog`; AFK — `AfkTicker`/`AfkWatch` (в «Разминке» кика нет); тимкилл — `TeamkillLadder`; закрепление техники — `VehicleClaim` (лимит на отряд), резерв слота площадки — `PadReserve`.
 - Убрать машину без последствий боя (админ, возврат брошенной) — `VehicleActionService.removeQuietly`: голый `discard()` = `DISCARDED`, снимает тикеты и высыпает груз.
 - Разбор установок-сущностей лопатой — `Emplacements` (метка при постройке); прогрузка всей карты — `MapPregen` (флаг `data/pwp_map_pregen.txt`).
 - Совместимость со SBW 0.8.9.2: vvp — `VvpCompat`, DragonRise — `DamageModifierCompatMixin`; обновляешь SBW, vvp или DragonRise — проверь урон по их машинам.
