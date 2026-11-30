@@ -74,3 +74,5 @@ bots/reports_state.json
 # локальное: ярлыки Windows, подписчики бота
 *.lnk
 bots/notify_subs.json
+# секреты core-service: пароль БД и ключи — только локально
+core-service/config.json
