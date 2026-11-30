@@ -143,6 +143,15 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
   только карта и компас; правила — `WorldMarks` (pwp-logic), рендер в мире — один `WorldMarkersHud` (мировые
   координаты, не HUD-проекция). Ставят только SL/FTL — `MarkerManager.canPlace`.
 - Жалобы — `ReportService.report/auto`; история наказаний — `CoreApi.recordPunishment`.
+- «До боя не хватает N» — одно правило `SeedingGoal` (pwp-logic `src/progress`: лобби `LobbyHome.goal`, core
+  `GET /api/v1/public/seeding`, бот); пороги лобби уходят в core в heartbeat (`Heartbeat.seeding`). Призыв бота —
+  `bots/seeding_call.py` (каналы `DISCORD_CALL_CHANNEL_ID`/`TG_CALL_CHAT_ID`, пусто — выключено).
+- «Чем убит» — правило `DeathInfo` (pwp-logic, видимость: врагу без ника), сервер `DeathInfoService.send` (нок и смерть
+  без нока), клиент `ClientDeathInfo.line()` (нок, экран смерти, плашка над картой меню K).
+- Приглашение в отряд — `SquadInvites` (pwp-logic) + `SquadInviteService` (книга в памяти, 60 с); вступление мимо замка —
+  только `SquadActions.join(…, invited = true)`.
+- Возврат в лобби после матча — только `MatchShutdown.schedule` (`MatchStatsTracker.scheduleServerShutdown` зовёт его).
+- Публичная статистика сайта — `PublicStats` (сборка без SQL, кэш 60 с) + `PublicStatsRepository`; uuid наружу не отдаётся.
 - «Баг или идея» — карточка `PWPFeedbackScreen` → `ProgressData.SendFeedback` → `FeedbackService.submit` (кулдаун,
   координаты, карта/режим через `FeedbackService.matchContext`, версии, хвост лога) → core `player_feedback` → боты
   (`reports_feed.poll_feedback`). Лог чистится дважды — `FeedbackRules` (pwp-logic): клиенту не доверяем.
