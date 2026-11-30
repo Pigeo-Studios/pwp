@@ -150,6 +150,30 @@ public class PacketRadioAction {
                 return;
             }
 
+            // как в Squad: ФОБ не в мейне (ни в своём, ни во вражеском) и не у границы своего мейна (FobPlacement)
+            if (!player.isCreative()) {
+                java.util.List<com.pigeostudios.pwp.warfare.match.FobPlacement.Zone> zones =
+                        new java.util.ArrayList<>();
+                for (WarfareWorldData.MainProtectionZone z : data.structures.mainZones) {
+                    zones.add(new com.pigeostudios.pwp.warfare.match.FobPlacement.Zone(
+                            z.team != null && z.team.equalsIgnoreCase(playerTeam),
+                            "CYLINDER".equalsIgnoreCase(z.shape),
+                            z.area.minX,
+                            z.area.minZ,
+                            z.area.maxX,
+                            z.area.maxZ));
+                }
+                var where = com.pigeostudios.pwp.warfare.match.FobPlacement.check(
+                        targetPos.getX() + 0.5, targetPos.getZ() + 0.5, zones);
+                if (where != com.pigeostudios.pwp.warfare.match.FobPlacement.Verdict.OK) {
+                    com.pigeostudios.pwp.warfare.util.PlayerFeedback.deny(
+                            player,
+                            "pwpwarfare.msg.radio.fob_" + where.name().toLowerCase(java.util.Locale.ROOT),
+                            com.pigeostudios.pwp.warfare.match.FobPlacement.OWN_MAIN_BUFFER);
+                    return;
+                }
+            }
+
             // малые режимы («Плацдарм», «Стычка») — ближе (SmallModeRules), участок маленький
             String mode = data.match.gameMode;
             int minHub = com.pigeostudios.pwp.warfare.match.SmallModeRules.minHubDistance(
