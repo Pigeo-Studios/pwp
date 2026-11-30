@@ -210,18 +210,25 @@ public class NetworkController {
 
     /**
      * Для сайта (этап 10d): живые серверы без IP/портов и служебных полей — имя, онлайн, карта, режим,
-     * фракции, тикеты, фаза. Читает {@code PublicController}.
+     * фракции, тикеты, фаза. Лобби — первым и без данных матча, запасные серверы скрыты ({@link PublicServerView}).
+     * Читает {@code PublicController}.
      */
     static List<Map<String, Object>> publicServers() {
         long now = System.currentTimeMillis();
         List<Map<String, Object>> out = new ArrayList<>();
         for (ServerHeartbeat h : heartbeats.values()) {
             if (now - h.lastSeen >= 120_000) continue;
+            boolean lobby = PublicServerView.isLobby(h.seedingBelow);
+            if (!lobby && PublicServerView.isReserve(h.prepStage, h.prepSettingsApplied)) continue;
             Map<String, Object> s = new LinkedHashMap<>();
             s.put("name", h.server);
             s.put("online", h.online);
             s.put("maxPlayers", h.maxPlayers);
-            if (h.mapName != null) {
+            if (lobby) {
+                out.add(0, s);
+                continue;
+            }
+            if (h.mapName != null && !h.mapName.isEmpty()) {
                 s.put("map", h.mapName);
                 s.put("mode", h.mode);
                 s.put("blueFaction", h.blueFaction);
@@ -253,12 +260,13 @@ public class NetworkController {
         Map<String, Object> match = null;
         for (ServerHeartbeat h : heartbeats.values()) {
             if (now - h.lastSeen >= 120_000) continue;
-            if (h.seedingBelow != null) {
+            if (PublicServerView.isLobby(h.seedingBelow)) {
                 lobby = h;
                 lobbyOnline += h.online;
                 continue;
             }
             inMatch += h.online;
+            if (PublicServerView.isReserve(h.prepStage, h.prepSettingsApplied)) continue;
             if (match == null && h.mapName != null && !h.mapName.isEmpty()) {
                 match = new LinkedHashMap<>();
                 match.put("map", h.mapName);
