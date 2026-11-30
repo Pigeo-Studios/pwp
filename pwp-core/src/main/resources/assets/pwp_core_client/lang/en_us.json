@@ -679,6 +679,7 @@
     "pwp_core.lobby.home.how_it_works": "When enough players gather: vote for map and mode, then battle",
     "pwp_core.lobby.home.goal.micro": "Few players for now — warm-up. %s more and the real «Foothold» battle starts",
     "pwp_core.lobby.home.goal.full": "%s more players and big modes open up",
+    "pwp_core.lobby.home.goal.warmup": "Few players for now — warm-up. %s more and the real battle starts",
     "pwp_core.lobby.home.preview.map": "Map: %s",
     "pwp_core.lobby.home.preview.mode": "Mode: %s",
     "pwp_core.lobby.home.leaders.points": "%s pts",

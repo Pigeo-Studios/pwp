@@ -53,6 +53,24 @@ public class LobbyMod {
         com.pwp.api.match.GameModes.AAS.description(), com.pwp.api.match.GameModes.INVASION.description()
     };
 
+    /**
+     * Объявлены ли «Разминка» и «Плацдарм» там, где их выберет сидинг: у выбранной карты (идёт голосование за режим
+     * или стороны), до выбора — хоть у одной карты голосования. Для подсказки «ждём N игроков» на главной лобби
+     * (тип {@code lobbySeeding}): [разминка, «Плацдарм»].
+     */
+    static boolean[] seedingModesDeclared() {
+        MapConfig chosen = pendingMapName == null ? null : MapRegistry.get(pendingMapName);
+        java.util.List<MapConfig> maps = chosen != null ? java.util.List.of(chosen) : MapRegistry.getVotable();
+        boolean warmup = false;
+        boolean micro = false;
+        for (MapConfig m : maps) {
+            var declared = m == null || m.modes == null ? null : m.modes.keySet();
+            warmup |= com.pwp.api.match.GameModes.declared(declared, com.pwp.api.match.GameModes.WARMUP);
+            micro |= com.pwp.api.match.GameModes.declared(declared, com.pwp.api.match.GameModes.MICRO);
+        }
+        return new boolean[] {warmup, micro};
+    }
+
     /** Режимы голосования для карты (вызывается перед голосованием за режим). */
     private static void setModesFor(MapConfig map) {
         var declared = map == null || map.modes == null ? null : map.modes.keySet();

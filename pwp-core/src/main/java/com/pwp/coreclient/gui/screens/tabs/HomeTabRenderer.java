@@ -82,6 +82,10 @@ public class HomeTabRenderer implements LobbyTabView {
     private static volatile int seedingBelow = -1;
 
     private static volatile int warmupBelow = 6;
+    /** Разминку / «Плацдарм» объявила выбранная карта (до выбора — любая карта голосования); тип {@code lobbySeeding}. */
+    private static volatile boolean warmupDeclared = true;
+
+    private static volatile boolean microDeclared = true;
     private static boolean seedingListening;
     private long seedingAskedAt;
     private static final long SEEDING_REFRESH_MS = 5000L;
@@ -134,6 +138,9 @@ public class HomeTabRenderer implements LobbyTabView {
                     if (o.has("seedingBelow"))
                         seedingBelow = o.get("seedingBelow").getAsInt();
                     if (o.has("warmupBelow")) warmupBelow = o.get("warmupBelow").getAsInt();
+                    // старый сервер полей не шлёт — как раньше (разминка и «Плацдарм» есть)
+                    warmupDeclared = !o.has("warmup") || o.get("warmup").getAsBoolean();
+                    microDeclared = !o.has("micro") || o.get("micro").getAsBoolean();
                 } catch (RuntimeException e) {
                     org.slf4j.LoggerFactory.getLogger(HomeTabRenderer.class).warn("lobbySeeding: не разобран ответ", e);
                 }
@@ -592,7 +599,8 @@ public class HomeTabRenderer implements LobbyTabView {
             return out;
         }
         // «ждём N игроков»: до старта голосования, до «Плацдарм» (разминка) или до больших режимов (сидинг)
-        LobbyHome.Goal goal = LobbyHome.goal(state.onlinePlayers, state.minPlayers, seedingBelow, warmupBelow);
+        LobbyHome.Goal goal = LobbyHome.goal(
+                state.onlinePlayers, state.minPlayers, seedingBelow, warmupBelow, warmupDeclared, microDeclared);
         switch (v.hero()) {
             case WAITING_PLAYERS -> {
                 out.add(tr("waiting_hint", state.minPlayers - state.onlinePlayers));
@@ -645,7 +653,9 @@ public class HomeTabRenderer implements LobbyTabView {
                 out.add(tr("failed_hint"));
             }
         }
-        if (goal.kind() == LobbyHome.GoalKind.MICRO || goal.kind() == LobbyHome.GoalKind.FULL) {
+        if (goal.kind() == LobbyHome.GoalKind.MICRO
+                || goal.kind() == LobbyHome.GoalKind.FULL
+                || goal.kind() == LobbyHome.GoalKind.WARMUP) {
             if (v.hero() != LobbyHome.Hero.JOIN && v.hero() != LobbyHome.Hero.MATCH_CLOSED) {
                 out.add(tr("goal." + goal.kind().name().toLowerCase(java.util.Locale.ROOT), goal.need())
                         .copy()

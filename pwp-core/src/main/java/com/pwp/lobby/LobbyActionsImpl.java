@@ -70,6 +70,11 @@ final class LobbyActionsImpl implements LobbyActions {
                         "seedingBelow",
                         com.pwp.api.ServerRole.settings().community().seedingBelow());
                 o.addProperty("warmupBelow", com.pwp.api.match.Seeding.WARMUP_BELOW);
+                // что сидинг реально выберет: разминка/«Плацдарм» объявлены выбранной картой или хоть одной в
+                // голосовании
+                boolean[] declared = LobbyMod.seedingModesDeclared();
+                o.addProperty("warmup", declared[0]);
+                o.addProperty("micro", declared[1]);
                 return o.toString();
             }
         });

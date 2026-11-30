@@ -679,6 +679,7 @@
     "pwp_core.lobby.home.how_it_works": "Коли зберемося — голосування за карту й режим, потім бій",
     "pwp_core.lobby.home.goal.micro": "Поки нас мало — розминка. Ще %s гравців — і справжній бій «Плацдарм»",
     "pwp_core.lobby.home.goal.full": "Ще %s гравців — і відкриються великі режими",
+    "pwp_core.lobby.home.goal.warmup": "Поки нас мало — розминка. Ще %s гравців — і справжній бій",
     "pwp_core.lobby.home.preview.map": "Карта: %s",
     "pwp_core.lobby.home.preview.mode": "Режим: %s",
     "pwp_core.lobby.home.leaders.points": "%s оч.",

@@ -26,6 +26,28 @@ class LobbyHomeTest {
     }
 
     @Test
+    void goalFollowsModesTheMapsDeclared() {
+        LobbyHome.Goal micro = new LobbyHome.Goal(LobbyHome.GoalKind.MICRO, 3, 6);
+        // разминка и «Плацдарм» объявлены — как прежде
+        assertEquals(micro, LobbyHome.goal(3, 2, 12, 6, true, true));
+        // карта без разминки, но с «Плацдармом»: сидинг сразу даёт «Плацдарм» — ждём больших режимов (финал 30.11)
+        assertEquals(new LobbyHome.Goal(LobbyHome.GoalKind.FULL, 9, 12), LobbyHome.goal(3, 2, 12, 6, false, true));
+        // разминка без «Плацдарма» — до обычного боя
+        assertEquals(new LobbyHome.Goal(LobbyHome.GoalKind.WARMUP, 3, 6), LobbyHome.goal(3, 2, 12, 6, true, false));
+        // ни разминки, ни малых режимов — сидинг ничего не меняет, ждать нечего
+        assertEquals(
+                LobbyHome.GoalKind.NONE,
+                LobbyHome.goal(3, 2, 12, 6, false, false).kind());
+        assertEquals(
+                LobbyHome.GoalKind.NONE,
+                LobbyHome.goal(8, 2, 12, 6, true, false).kind());
+        // «Плацдарм» есть — до больших режимов, как прежде
+        assertEquals(new LobbyHome.Goal(LobbyHome.GoalKind.FULL, 4, 12), LobbyHome.goal(8, 2, 12, 6, false, true));
+        // старт голосования — независимо от режимов
+        assertEquals(new LobbyHome.Goal(LobbyHome.GoalKind.START, 1, 2), LobbyHome.goal(1, 2, 12, 6, false, false));
+    }
+
+    @Test
     void idleWaitsForPlayersUntilMinimum() {
         var v = LobbyHome.of(LobbyHome.PHASE_IDLE, 0, false, 1, 4, false);
         assertEquals(Hero.WAITING_PLAYERS, v.hero());

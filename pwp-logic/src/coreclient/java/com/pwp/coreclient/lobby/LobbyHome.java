@@ -106,7 +106,9 @@ public final class LobbyHome {
         /** Идёт разминка: до настоящего боя «Плацдарм». */
         MICRO,
         /** Только малые режимы (сидинг): до больших режимов с техникой. */
-        FULL
+        FULL,
+        /** Разминка на карте без «Плацдарма»: до обычного боя. */
+        WARMUP
     }
 
     /** Цель: вид, сколько игроков ещё нужно, сколько всего нужно. */
@@ -126,6 +128,36 @@ public final class LobbyHome {
         com.pwp.api.progress.SeedingGoal.Goal g =
                 com.pwp.api.progress.SeedingGoal.of(online, minPlayers, seedingBelow, warmupBelow);
         return new Goal(GoalKind.valueOf(g.kind().name()), g.need(), g.target());
+    }
+
+    /**
+     * То же, но по режимам, которые сидинг действительно выберет ({@code com.pwp.api.match.Seeding.modes}):
+     * разминка — только если карта объявила {@code modes.warmup}, «только малые режимы» — только если есть
+     * «Плацдарм». Без этого главная обещала «разминку», когда сидинг запускал «Плацдарм» (финальная проверка 30.11).
+     *
+     * @param warmupDeclared разминку объявила выбранная карта (до выбора — любая карта голосования)
+     * @param microDeclared «Плацдарм» объявила выбранная карта (до выбора — любая карта голосования)
+     */
+    public static Goal goal(
+            int online,
+            int minPlayers,
+            int seedingBelow,
+            int warmupBelow,
+            boolean warmupDeclared,
+            boolean microDeclared) {
+        Goal g = goal(online, minPlayers, seedingBelow, warmupBelow);
+        int on = Math.max(0, online);
+        return switch (g.kind()) {
+            case NONE, START, WARMUP -> g;
+            case MICRO -> {
+                if (warmupDeclared) yield microDeclared ? g : new Goal(GoalKind.WARMUP, g.need(), g.target());
+                // разминки нет: сидинг сразу даёт малые режимы (если есть) до порога больших
+                yield microDeclared && on < seedingBelow
+                        ? new Goal(GoalKind.FULL, seedingBelow - on, seedingBelow)
+                        : new Goal(GoalKind.NONE, 0, 0);
+            }
+            case FULL -> microDeclared ? g : new Goal(GoalKind.NONE, 0, 0);
+        };
     }
 
     /** Доля сбора игроков 0..1 (minPlayers ≤ 0 — 1). */
