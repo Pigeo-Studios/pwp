@@ -17,7 +17,7 @@ import net.minecraftforge.event.TickEvent;
 
 /**
  * Выносливость и раскачка прицела в матче (этап 15 ROADMAP), модель — {@link Stamina}. Клиент: бег тратит,
- * на нуле бег выключается до восстановления; при низкой выносливости вид плавно «гуляет» (амплитуда —
+ * на нуле бег не включается до восстановления ({@code SprintBlockMixin}); при низкой выносливости вид плавно «гуляет» (амплитуда —
  * {@link Stamina#sway}, применяет {@link AimSwayClient}), стрелять после рывка точно не выйдет. Плашка «Выносливость» в стеке низ-лево — только
  * когда она не полная. Не действует в лобби, в технике, в креативе/наблюдателе и при открытом экране.
  */
@@ -27,6 +27,7 @@ public final class StaminaClient {
     private static final Component LABEL = Component.translatable("gui.pwpwarfare.hud.stamina");
     private static boolean wasOnGround = true;
     private static float swayAmp;
+    private static boolean sprintBlocked;
 
     private StaminaClient() {}
 
@@ -51,14 +52,21 @@ public final class StaminaClient {
         if (!applies(mc, p)) {
             STAMINA.reset();
             swayAmp = 0F;
+            sprintBlocked = false;
             return;
         }
         boolean onGround = p.onGround();
         boolean jumped = wasOnGround && !onGround && p.getDeltaMovement().y > 0.1;
         wasOnGround = onGround;
         STAMINA.tick(p.isSprinting(), p.isCrouching(), jumped);
-        if (!STAMINA.canSprint() && p.isSprinting()) p.setSprinting(false);
+        sprintBlocked = !STAMINA.canSprint();
+        if (sprintBlocked && p.isSprinting()) p.setSprinting(false);
         swayAmp = STAMINA.sway();
+    }
+
+    /** Выносливость пуста: бег не включается совсем ({@code SprintBlockMixin}), а не гаснет в конце тика. */
+    public static boolean sprintBlocked() {
+        return sprintBlocked;
     }
 
     /** Амплитуда раскачки от усталости, градусы; применяет {@link AimSwayClient} (плавно, каждый кадр). */

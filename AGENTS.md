@@ -208,6 +208,7 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 - Разбор установок-сущностей лопатой — `Emplacements` (метка при постройке); прогрузка всей карты — `MapPregen` (флаг `data/pwp_map_pregen.txt`).
 - Совместимость со SBW 0.8.9.2: vvp — `VvpCompat`, DragonRise — `DamageModifierCompatMixin`; обновляешь SBW, vvp или DragonRise — проверь урон по их машинам.
 - Мотор FCP — только `FcpEngine` (рефлексия, FCP необязателен); раздел «Двигатель» меню J — правило `EngineMenu` (pwp-logic), сервер `EngineStartService` (удержание пункта = `WarfareRadialScreen.Entry.hold`).
+- Выносливость одна — `Stamina` (pwp-logic): клиент `StaminaClient` (на нуле бег не включается — `SprintBlockMixin`, не гасить бег в конце тика: руки дёргаются), сервер `StaminaServer`. ParCool — только анимации и перелазы: его выносливость держит полной и полоску прячет `ParCoolStaminaOff`.
 - Раскачка прицела (усталость, подавление, ранение) — одна кривая `AimSway` (pwp-logic), применяет `AimSwayClient`
   каждый кадр по настоящему взгляду (TaCZ стреляет по повороту на сервере). Не крутить камеру в `ComputeCameraAngles`
   и не вешать `CONFUSION`: картинка расходится с направлением пули.

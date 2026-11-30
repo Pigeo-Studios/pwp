@@ -56,6 +56,7 @@ public class ClientModEvents {
         com.pwp.coreclient.gui.controls.KeyDefaultsMigration.init();
         // выносливость и раскачка прицела (этап 15)
         com.pigeostudios.pwp.warfare.client.hud.StaminaClient.init();
+        com.pigeostudios.pwp.warfare.client.hud.ParCoolStaminaOff.init();
         com.pigeostudios.pwp.warfare.client.hud.FobHud.init();
         com.pigeostudios.pwp.warfare.client.hud.LookPromptHud.init();
         com.pigeostudios.pwp.warfare.client.hud.KeyHelpOverlay.init();

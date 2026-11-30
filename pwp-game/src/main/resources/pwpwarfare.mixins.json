@@ -20,7 +20,9 @@
     "GuiOverlayMessageMixin",
     "SbwVehicleHudMixin",
     "SbwAmmoBarMixin",
-    "RenderTargetDepthCopyMixin"
+    "RenderTargetDepthCopyMixin",
+    "SprintBlockMixin",
+    "SvcRadioPttMixin"
   ],
   "injectors": {
     "defaultRequire": 1
