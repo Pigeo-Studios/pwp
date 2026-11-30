@@ -123,6 +123,24 @@ ol.rules li{margin:6px 0}
 .reveal{opacity:0;transform:translateY(14px);transition:opacity .6s ease,transform .6s ease}
 .reveal.in{opacity:1;transform:none}
 footer{border-top:1px solid var(--line);color:var(--muted);font:12px var(--mono);letter-spacing:.06em;padding:20px 0}
+/* новости: абзацы, списки, раздел цветом, «новое» */
+.news article{transition:transform .2s,border-color .2s}.news article:hover{transform:translateX(3px)}
+.news .nb p{margin:0 0 8px;white-space:pre-line}.news .nb ul{margin:0 0 8px;padding-left:20px}.news .nb li{margin:2px 0}.news .nb li::marker{color:var(--acc)}
+.news article.update{border-left-color:var(--ok)}.news article.event{border-left-color:var(--acc2)}.news article.maintenance{border-left-color:var(--red)}.news article.pin{border-left-color:var(--acc)}
+.tag2.update{color:var(--ok);border-color:rgba(143,191,63,.5)}.tag2.event{color:var(--acc2);border-color:rgba(255,160,64,.5)}.tag2.maintenance{color:var(--red);border-color:rgba(239,90,72,.5)}
+.new{display:inline-block;font:700 10px/1 var(--mono);letter-spacing:.1em;background:var(--acc);color:#1a1006;padding:3px 6px;margin-right:6px;border-radius:2px;vertical-align:1px}
+/* чем заняться: задания недели, мой профиль, сообщество */
+.todo{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.quest{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.quest:last-child{border-bottom:0}.quest .qn{font-weight:600}.quest .qr{font:700 12px/1.6 var(--mono);color:var(--khaki);text-align:right;white-space:nowrap}
+.quest .meter{grid-column:1/-1;margin:6px 0 0}.quest .qp{grid-column:1/-1;font:12px var(--mono);color:var(--muted)}
+.quest.done .qn::after{content:"  ✓ выполнено";color:var(--ok);font:700 11px var(--mono);letter-spacing:.06em}.quest.done .meter i{background:var(--ok)}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.btn.sm{padding:8px 12px;font-size:12px}
+.me{display:flex;align-items:center;gap:12px;margin:4px 0 2px}.me .nick{font:700 20px var(--mono)}
+.phead{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.phead h2{margin:0}.phead .sp{flex:1}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--acc);padding:10px 16px;border-radius:3px;font:600 14px var(--sans);z-index:20;animation:fadeIn .3s}
+.hint{color:var(--muted);max-width:680px;margin:0 0 14px}
 @media (max-width:720px){h1{font-size:30px}.bar{flex-wrap:wrap;padding:8px 0}nav{margin-left:0;width:100%}.radar{width:140px;height:140px;opacity:.35}.big{font-size:30px}.hbar{grid-template-columns:minmax(70px,34%) 1fr 40px}}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
@@ -141,7 +159,7 @@ footer{border-top:1px solid var(--line);color:var(--muted);font:12px var(--mono)
     <a href="#news" data-s="news">Новости</a>
     <a href="#online" data-s="online">Онлайн</a>
     <a href="#top" data-s="top">Топ</a>
-    <a href="#player" data-s="player">Игрок</a>
+    <a href="#player" data-s="player" id="navMe">Профиль</a>
     <a href="#bans" data-s="bans">Банлист</a>
     <a href="#rules" data-s="rules">Правила</a>
   </nav>
@@ -165,6 +183,13 @@ footer{border-top:1px solid var(--line);color:var(--muted);font:12px var(--mono)
       <div class="card"><b>Сейчас играют</b><div class="big acc" id="homeOnline" data-count="0">—</div><span class="muted" id="homeMatch">загрузка…</span></div>
       <div class="card"><b>До боя</b><div class="big" id="homeNeed">—</div><div class="meter"><i id="homeMeter"></i></div><span class="muted" id="homeGoal">загрузка…</span></div>
       <div class="card"><b>Расписание · МСК</b><div class="big" style="font-size:24px">19:00–23:00</div><span class="muted">каждый вечер; пт, сб, вс — до 01:00. Изменения и внеплановые сессии — в новостях и в Discord.</span><div class="muted" id="homeOpen" style="margin-top:6px"></div></div>
+    </div>
+    <h2 class="reveal">Чем заняться</h2>
+    <div class="todo reveal">
+      <div class="card"><b>Задания недели</b><div id="homeQuests"><span class="muted">загрузка…</span></div><div class="muted" id="homeQuestsEnd" style="font-size:13px;margin-top:8px"></div></div>
+      <div class="card"><b>Мой профиль</b><div id="homeMe"></div></div>
+      <div class="card"><b>Сообщество</b><span class="muted">Новости, расписание и сбор на бой — в Discord. Нашёл баг или есть идея — прямо в игре: Esc → «Меню PWP» → «Баг или идея». Нарушитель — там же, «Жалоба».</span>
+        <div class="acts"><a class="btn sm acc" id="dsCta" href="#" hidden>Discord</a><a class="btn sm" href="#news">Новости</a><a class="btn sm" href="#online">Кто играет</a><a class="btn sm" href="#rules">Правила</a></div></div>
     </div>
     <h2 class="reveal">Как зайти за 3 шага</h2>
     <ol class="steps reveal">
@@ -222,6 +247,8 @@ footer{border-top:1px solid var(--line);color:var(--muted);font:12px var(--mono)
 
   <section id="player">
     <h1>Профиль игрока</h1>
+    <p class="hint">Найди себя по нику и нажми «Это я» — сайт запомнит, и «Профиль» будет сразу открывать твою страницу: уровень,
+      задания недели, последние матчи. Ссылкой на профиль можно поделиться с отрядом.</p>
     <form class="row" id="pForm"><input id="pNick" placeholder="Ник в игре" maxlength="16" autocomplete="off"><button class="btn acc">Найти</button></form>
     <div id="pOut"></div>
   </section>
@@ -273,7 +300,8 @@ function countTo(node, value) {
 const io = 'IntersectionObserver' in window && !REDUCED ? new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), {threshold: .12}) : null;
 function reveal(root) { (root || document).querySelectorAll('.reveal:not(.in)').forEach(n => io ? io.observe(n) : n.classList.add('in')); }
 
-function show(name) {
+function show(hash) {
+  let [name, arg] = String(hash || '').split('/');
   if (!document.getElementById(name)) name = 'home';
   document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === name));
   document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('on', a.dataset.s === name));
@@ -282,21 +310,55 @@ function show(name) {
   if (name === 'top') loadTop(currentBy);
   if (name === 'bans') loadBans();
   if (name === 'stats') loadStats(statDays);
+  if (name === 'player') {
+    const nick = arg ? decodeURIComponent(arg) : getMe();
+    if (nick) { $('pNick').value = nick; findPlayer(nick); }
+  }
   reveal($(name));
 }
 window.addEventListener('hashchange', () => show(location.hash.slice(1)));
 
 const TAGS = {news: 'Новость', update: 'Обновление', event: 'Событие', maintenance: 'Тех. работы'};
 // новости: тот же /api/v1/public/news берут лаунчер и игра; текст — только textContent
+const TAG_ICON = {news: '📰', update: '🛠', event: '🎯', maintenance: '⚙️'};
+// текст новости: абзацы через пустую строку, «- …» — пункты списка, ссылки кликабельны (только DOM, без innerHTML).
+// Так же его оформляют пульт и боты (bots/news_feed.py); лаунчер показывает как есть.
+function linkify(text) {
+  const f = document.createDocumentFragment();
+  let last = 0;
+  for (const m of String(text).matchAll(/https?:\/\/[^\s<>"]+/g)) {
+    f.append(text.slice(last, m.index));
+    const a = el('a', m[0]); a.href = m[0]; a.target = '_blank'; a.rel = 'noopener nofollow'; f.append(a);
+    last = m.index + m[0].length;
+  }
+  f.append(text.slice(last));
+  return f;
+}
+function newsBody(body) {
+  const box = el('div', null, 'nb');
+  let para = [], list = null;
+  const flushP = () => { if (para.length) { const p = el('p'); p.append(linkify(para.join('\n'))); box.append(p); para = []; } };
+  const flushL = () => { if (list) { box.append(list); list = null; } };
+  for (const raw of String(body || '').replace(/\r/g, '').split('\n')) {
+    const m = raw.match(/^\s*[-•*]\s+(.*)$/);
+    if (m) { flushP(); if (!list) list = el('ul'); const li = el('li'); li.append(linkify(m[1])); list.append(li); continue; }
+    if (!raw.trim()) { flushP(); flushL(); continue; }
+    flushL(); para.push(raw.trimEnd());
+  }
+  flushP(); flushL();
+  return box;
+}
 async function loadNews(box, limit) {
   const d = await api('news?limit=' + limit);
   box.replaceChildren();
   if (!d || !d.length) { box.append(el('div', d ? 'Новостей пока нет' : 'Сервер недоступен', 'empty')); return; }
   for (const n of d) {
-    const a = el('article', null, n.pinned ? 'pin' : '');
+    const tag = TAGS[n.tag] ? n.tag : 'news';
+    const a = el('article', null, tag + (n.pinned ? ' pin' : ''));
     const head = el('div');
-    head.append(el('span', (n.pinned ? 'закреплено · ' : '') + (TAGS[n.tag] || n.tag), 'tag2'), el('span', new Date(n.createdAt).toLocaleDateString('ru-RU'), 'muted'));
-    a.append(head, el('h3', n.title), el('p', n.body));
+    if (Date.now() - n.createdAt < 3 * 86400000) head.append(el('span', 'новое', 'new'));
+    head.append(el('span', (n.pinned ? '📌 ' : '') + (TAG_ICON[tag] || '') + ' ' + TAGS[tag], 'tag2 ' + tag), el('span', new Date(n.createdAt).toLocaleDateString('ru-RU', {day: 'numeric', month: 'long'}), 'muted'));
+    a.append(head, el('h3', n.title), newsBody(n.body));
     if (n.imageUrl && /^https?:\/\//.test(n.imageUrl)) { const img = document.createElement('img'); img.src = n.imageUrl; img.alt = ''; img.loading = 'lazy'; a.append(img); }
     box.append(a);
   }
@@ -306,7 +368,7 @@ async function loadSite() {
   const s = await api('site');
   if (!s) return;
   if (s.launcherUrl) $('dl').href = s.launcherUrl;
-  if (s.discordUrl) { $('ds').href = s.discordUrl; $('ds').hidden = false; }
+  if (s.discordUrl) { $('ds').href = s.discordUrl; $('ds').hidden = false; $('dsCta').href = s.discordUrl; $('dsCta').hidden = false; }
 }
 
 function setLive(on, online) {
@@ -359,8 +421,7 @@ async function loadSeeding() {
 }
 
 function playerLink(nick) {
-  const a = el('a', nick); a.href = '#player';
-  a.onclick = () => { $('pNick').value = nick; findPlayer(nick); };
+  const a = el('a', nick); a.href = '#player/' + encodeURIComponent(nick);
   return a;
 }
 
@@ -470,8 +531,18 @@ async function findPlayer(nick) {
   const p = await api('player/' + encodeURIComponent(nick));
   if (!p) { out.append(el('div', 'Игрок не найден', 'empty')); return; }
   const card = el('div', null, 'card'); card.style.marginTop = '14px';
-  const h = el('h2', p.nickname); card.append(h);
-  if (p.title || p.patch) { const chips = el('div'); if (p.title) chips.append(el('span', p.title, 'chip')); if (p.patch) chips.append(el('span', 'нашивка: ' + p.patch, 'chip')); card.append(chips); }
+  const head = el('div', null, 'phead');
+  head.append(el('h2', p.nickname), el('span', null, 'sp'));
+  const mine = getMe() && getMe().toLowerCase() === p.nickname.toLowerCase();
+  const meBtn = el('button', mine ? 'Это вы ✓ — забыть' : 'Это я', 'btn sm' + (mine ? '' : ' acc'));
+  meBtn.onclick = () => { setMe(mine ? '' : p.nickname); findPlayer(p.nickname); loadHomeMe(); toast(mine ? 'Сайт забыл ваш ник' : 'Запомнили: «Профиль» теперь открывает вашу страницу'); };
+  const share = el('button', 'Ссылка на профиль', 'btn sm');
+  share.onclick = async () => {
+    const url = location.origin + location.pathname + '#player/' + encodeURIComponent(p.nickname);
+    try { await navigator.clipboard.writeText(url); toast('Ссылка скопирована'); } catch (e) { prompt('Ссылка на профиль', url); }
+  };
+  head.append(meBtn, share); card.append(head);
+  if (p.title || p.patch || p.founder) { const chips = el('div'); if (p.founder) chips.append(el('span', '★ Основатель', 'chip')); if (p.title) chips.append(el('span', p.title, 'chip')); if (p.patch) chips.append(el('span', 'нашивка: ' + p.patch, 'chip')); card.append(chips); }
   if (p.banned) card.append(el('div', 'Заблокирован', 'red'));
   card.append(el('div', 'Место в топе по K/D: ' + (p.rankKd || '—') + (p.firstJoin ? ' · в игре с ' + new Date(String(p.firstJoin).replace(' ', 'T')).toLocaleDateString('ru-RU') : '') + (p.favoriteRole ? ' · любимая роль: ' + roleName(p.favoriteRole) : ''), 'muted'));
   // уровень с полосой
@@ -487,6 +558,11 @@ async function findPlayer(nick) {
   const items = [['K/D', Number(p.kd).toFixed(2)], ['У / С / П', kda], ['Подъёмы', p.revives], ['Захваты', p.captures], ['Подвоз', p.suppliesDelivered ?? 0], ['Матчи', p.matches], ['Победы', p.wins], ['Поражения', p.losses], ['Уничтожено техники', p.vehiclesDestroyed], ['Часов в игре', p.playtimeHours]];
   for (const [k, v] of items) { const c = el('div', null, 'tile'); c.append(el('div', k, 'k'), el('div', v, 'v')); st.append(c); }
   card.append(st);
+  if (p.quests && p.quests.length) {
+    card.append(el('h2', 'Задания недели'));
+    const q = el('div'); renderQuests(q, p.quests); card.append(q);
+    if (p.questsEndAt) card.append(el('div', 'Новые задания ' + untilText(p.questsEndAt) + ' · прогресс засчитывается в конце матча', 'muted'));
+  }
   if (p.lastMatches && p.lastMatches.length) {
     card.append(el('h2', 'Последние матчи'));
     const wrap = el('div', null, 'tbl'); const t = el('table');
@@ -503,7 +579,68 @@ async function findPlayer(nick) {
   }
   out.append(card);
 }
-$('pForm').onsubmit = e => { e.preventDefault(); findPlayer($('pNick').value.trim()); };
+$('pForm').onsubmit = e => { e.preventDefault(); const n = $('pNick').value.trim(); if (location.hash === '#player/' + encodeURIComponent(n)) findPlayer(n); else location.hash = '#player/' + encodeURIComponent(n); };
+
+// «Мой профиль» без входа: сайт помнит ник (только в этом браузере) и сразу открывает его страницу
+const getMe = () => { try { return localStorage.getItem('pwp.me') || ''; } catch (e) { return ''; } };
+const setMe = nick => { try { nick ? localStorage.setItem('pwp.me', nick) : localStorage.removeItem('pwp.me'); } catch (e) { /* приватный режим */ } $('navMe').textContent = nick ? 'Мой профиль' : 'Профиль'; };
+function toast(text) { const t = el('div', text, 'toast'); document.body.append(t); setTimeout(() => t.remove(), 2600); }
+const QUESTS = {matches: 'Сыграть %s матчей (от 5 минут)', kills: 'Убить %s врагов', captures: 'Захватить %s точек', revives: 'Поднять %s союзников', logistics: 'Набрать %s очков логистики (подвоз и стройка)'};
+function untilText(ms) {
+  const h = Math.max(0, Math.round((ms - Date.now()) / 3600000));
+  return h >= 48 ? 'через ' + Math.round(h / 24) + ' дн.' : h >= 1 ? 'через ' + h + ' ч' : 'скоро';
+}
+function renderQuests(box, list) {
+  box.replaceChildren();
+  for (const q of list) {
+    const has = q.progress != null;
+    const row = el('div', null, 'quest' + (q.done ? ' done' : ''));
+    row.append(el('div', (QUESTS[q.kind] || q.kind).replace('%s', q.target), 'qn'), el('div', '+' + fmt(q.rewardXp) + ' XP · +' + fmt(q.rewardCoins) + ' Coins', 'qr'));
+    if (has) {
+      const m = el('div', null, 'meter'); const i = el('i'); m.append(i); row.append(m, el('div', fmt(q.progress) + ' / ' + fmt(q.target), 'qp'));
+      const pct = Math.round(100 * Math.min(1, q.progress / Math.max(1, q.target))) + '%';
+      requestAnimationFrame(() => requestAnimationFrame(() => { i.style.width = pct; }));
+    }
+    box.append(row);
+  }
+}
+async function loadHomeQuests() {
+  const d = await api('quests');
+  if (!d) { $('homeQuests').replaceChildren(el('span', 'Сервер недоступен', 'muted')); return; }
+  renderQuests($('homeQuests'), d.quests);
+  $('homeQuestsEnd').textContent = 'Одни на всех. Новые задания ' + untilText(d.endsAt) + ' (понедельник, 00:00 МСК).';
+}
+async function loadHomeMe() {
+  const box = $('homeMe'); box.replaceChildren();
+  const me = getMe();
+  if (!me) {
+    box.append(el('span', 'Найди себя по нику — увидишь уровень, задания недели и последние матчи. Сайт запомнит тебя в этом браузере.', 'muted'));
+    const f = el('form', null, 'row'); f.style.marginTop = '12px';
+    const i = el('input'); i.placeholder = 'Ник в игре'; i.maxLength = 16; i.autocomplete = 'off';
+    const b = el('button', 'Найти', 'btn acc'); f.append(i, b);
+    f.onsubmit = e => { e.preventDefault(); const n = i.value.trim(); if (n) location.hash = '#player/' + encodeURIComponent(n); };
+    box.append(f);
+    return;
+  }
+  const p = await api('player/' + encodeURIComponent(me));
+  if (!p) { box.append(el('span', 'Игрок «' + me + '» не найден. ', 'muted')); const a = el('a', 'Сменить'); a.href = '#'; a.onclick = e => { e.preventDefault(); setMe(''); loadHomeMe(); }; box.append(a); return; }
+  const row = el('div', null, 'me');
+  row.append(el('div', p.level ?? 1, 'badge'), el('div', p.nickname, 'nick'));
+  const lvl = el('div', null, 'lvl'); lvl.append(row);
+  box.append(lvl);
+  const m = el('div', null, 'meter'); const mi = el('i'); m.append(mi); box.append(m);
+  box.append(el('div', 'Уровень ' + (p.level ?? 1) + ' · до следующего ' + fmt(Math.max(0, (p.xpNext ?? 0) - (p.xp ?? 0))) + ' XP · матчей ' + fmt(p.matches) + ' · K/D ' + Number(p.kd || 0).toFixed(2), 'muted'));
+  requestAnimationFrame(() => requestAnimationFrame(() => { mi.style.width = Math.round(100 * Math.max(0, Math.min(1, Number(p.levelProgress) || 0))) + '%'; }));
+  if (p.quests && p.quests.length) {
+    const done = p.quests.filter(q => q.done).length;
+    box.append(el('div', 'Задания недели: ' + done + ' из ' + p.quests.length, 'muted'));
+    renderQuests($('homeQuests'), p.quests); // на главной — уже мой прогресс
+  }
+  const acts = el('div', null, 'acts');
+  const open = el('a', 'Открыть профиль', 'btn sm acc'); open.href = '#player/' + encodeURIComponent(p.nickname);
+  const change = el('a', 'Это не я', 'btn sm'); change.href = '#'; change.onclick = e => { e.preventDefault(); setMe(''); loadHomeMe(); loadHomeQuests(); };
+  acts.append(open, change); box.append(acts);
+}
 
 async function loadBans() {
   const body = $('banBody'); body.replaceChildren();
@@ -513,7 +650,9 @@ async function loadBans() {
 }
 
 loadSite();
+setMe(getMe());
 loadNews($('homeNews'), 3);
+loadHomeQuests().then(loadHomeMe);
 show(location.hash.slice(1) || 'home');
 loadOnline();
 loadSeeding();

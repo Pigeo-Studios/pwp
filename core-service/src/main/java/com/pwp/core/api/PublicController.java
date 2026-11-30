@@ -100,6 +100,9 @@ public class PublicController {
 
         app.get("/api/v1/public/bans", ctx -> ctx.json(ApiResponse.ok(CommunityRepository.activeBans(500))));
 
+        // задания недели — одни на всех (pwp-logic WeeklyQuests): сайт показывает «чем заняться» без входа
+        app.get("/api/v1/public/quests", ctx -> ctx.json(ApiResponse.ok(weekQuests(System.currentTimeMillis()))));
+
         // ссылки для главной сайта (лаунчер, Discord) — из config.json → site
         app.get("/api/v1/public/site", ctx -> {
             var s = com.pwp.core.CoreApplication.config.site;
@@ -144,11 +147,36 @@ public class PublicController {
             m.put("favoriteRole", PublicStats.favorite(com.pwp.core.db.PublicStatsRepository.roleCounts(uuid)));
             m.put("lastMatches", com.pwp.core.db.PublicStatsRepository.lastMatches(uuid, 10));
             m.putAll(com.pwp.core.db.PublicStatsRepository.badges(uuid));
+            // прогресс заданий этой недели — для «Мой профиль» на сайте (uuid наружу не уходит)
+            Map<String, Object> q = com.pwp.core.progress.QuestService.current(uuid, System.currentTimeMillis());
+            m.put("quests", q.get("quests"));
+            m.put("questsEndAt", q.get("endsAt"));
+            m.put("founder", q.get("founder"));
             return m;
         } catch (Exception e) {
             LOG.warn("Публичный профиль: не удалось дополнить", e);
             return null;
         }
+    }
+
+    /** Задания недели без данных игроков: id, вид, цель, награда и конец недели (мс, МСК). */
+    static Map<String, Object> weekQuests(long now) {
+        java.time.LocalDate week = com.pwp.api.progress.WeeklyQuests.weekStart(now);
+        List<Map<String, Object>> quests = new ArrayList<>();
+        for (com.pwp.api.progress.WeeklyQuests.Quest q : com.pwp.api.progress.WeeklyQuests.forWeek(week)) {
+            Map<String, Object> o = new LinkedHashMap<>();
+            o.put("id", q.id());
+            o.put("kind", q.kind().id());
+            o.put("target", q.target());
+            o.put("rewardXp", q.rewardXp());
+            o.put("rewardCoins", q.rewardCoins());
+            quests.add(o);
+        }
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("weekStart", week.toString());
+        m.put("endsAt", com.pwp.api.progress.WeeklyQuests.weekEndsAt(week));
+        m.put("quests", quests);
+        return m;
     }
 
     private static Map<String, Object> stats(String nickname, PlayerStats s) {
