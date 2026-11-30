@@ -36,6 +36,11 @@ public class CoreClientMod {
             com.pwp.coreclient.hints.CoreHints.register();
             // «Меню PWP» (этап 11): одно место для всех экранов
             com.pwp.coreclient.hub.CoreHubEntries.register();
+            // этапы 5–7 беты: кэш заданий/уровня, прогресс после матча, ответ «Баг или идея»
+            com.pwp.coreclient.progress.ProgressClient.init();
+            // правая колонка «Главной» лобби: уровень и задания недели (слот HomeTabRenderer.sideSlot)
+            com.pwp.coreclient.gui.screens.tabs.HomeTabRenderer.sideSlot =
+                    com.pwp.coreclient.progress.LobbyProgressPanel.INSTANCE;
             com.pwp.coreclient.settings.UiSettingsFile.load();
             // тест-стенд UI (/pwpui): только -Dpwp.uitest=true или dev-окружение
             com.pwp.coreclient.gui.devtest.UiTestCommand.init();
@@ -49,6 +54,8 @@ public class CoreClientMod {
             com.pwp.coreclient.network.data.ShopData.registerData();
             com.pwp.coreclient.network.data.ReportData.registerData();
             com.pwp.coreclient.network.data.NewsData.registerData();
+            // этап 6 беты: задания недели (тип weeklyQuests)
+            com.pwp.coreclient.network.data.ProgressData.registerData();
         });
     }
 }

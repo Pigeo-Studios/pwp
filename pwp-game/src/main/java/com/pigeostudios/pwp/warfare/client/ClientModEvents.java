@@ -72,6 +72,8 @@ public class ClientModEvents {
         // Ответы единой системы данных core-client → кэши warfare (ClientData)
         com.pwp.coreclient.network.data.ClientDataResponses.listen(
                 com.pigeostudios.pwp.warfare.network.ClientDataHandler::handleData);
+        // экран итогов (этап 5 беты): вклад, лучшие по ролям, отсчёт до лобби
+        MatchEndClient.init();
         // Тест-стенд UI (/pwpui): фикстуры экранов warfare — только в dev или с -Dpwp.uitest=true
         if (com.pwp.coreclient.gui.devtest.UiGallery.enabled()) {
             com.pigeostudios.pwp.warfare.client.gui.devtest.WarfareUiFixtures.registerAll();

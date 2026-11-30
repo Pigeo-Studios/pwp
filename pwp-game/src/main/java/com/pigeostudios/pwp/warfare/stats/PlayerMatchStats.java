@@ -36,6 +36,8 @@ public class PlayerMatchStats {
 
     public int squadId;
     public boolean wasSquadLeader;
+    /** Отряд, которым игрок командовал последним (0 — не был лидером): «лучший лидер» на итогах. */
+    public int ledSquad;
 
     public int killStreak;
     public int bestKillStreak;
@@ -116,6 +118,11 @@ public class PlayerMatchStats {
     /** Очки матча — одна формула для табло, итогов и XP. */
     public int score() {
         return ScoreRules.score(counters());
+    }
+
+    /** Очки логистики (подвоз + стройка, {@link ScoreRules}) — «лучший логист» и задание недели. */
+    public int logisticsPoints() {
+        return com.pigeostudios.pwp.warfare.match.MatchHighlights.logisticsPoints(suppliesDelivered, buildTicks);
     }
 
     /** Роль, на которой игрок провёл больше всего времени живым; нет данных — роль при входе. */

@@ -56,6 +56,15 @@ public final class CoreHubEntries {
                 PwpHub.Section.PROFILE, "arsenal", 20, UIIcon.SPECIALIST, p -> new SkinInventoryScreen(), null, null);
         PwpHub.register(
                 PwpHub.Section.PROFILE, "shop", 30, UIIcon.CHECK, PWPShopScreen::new, CoreHubEntries::online, null);
+        // этап 6 беты: уровень и задания недели
+        PwpHub.register(
+                PwpHub.Section.PROFILE,
+                "quests",
+                15,
+                UIIcon.CHECK,
+                com.pwp.coreclient.gui.screens.PWPQuestsScreen::new,
+                CoreHubEntries::online,
+                null);
 
         // СООБЩЕСТВО
         PwpHub.register(
@@ -64,6 +73,15 @@ public final class CoreHubEntries {
                 10,
                 UIIcon.WARNING,
                 PWPCommunityScreen::new,
+                CoreHubEntries::online,
+                null);
+        // этап 7 беты: «Баг или идея» — с координатами, картой, версиями и хвостом лога
+        PwpHub.register(
+                PwpHub.Section.COMMUNITY,
+                "feedback",
+                20,
+                UIIcon.WARNING,
+                com.pwp.coreclient.gui.screens.PWPFeedbackScreen::new,
                 CoreHubEntries::online,
                 null);
 

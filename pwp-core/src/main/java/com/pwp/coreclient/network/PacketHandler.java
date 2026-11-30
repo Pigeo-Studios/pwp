@@ -16,7 +16,7 @@ public class PacketHandler {
     // 3 — этап 2: сеть v2 (DataRequest/DataResponse, AdminAction.*), удалены мёртвые Vote*/JoinMatchPacket
     // 4: LobbyStatePacket.minPlayers (этап 4); 5: LobbyStatePacket.prepState/prepPercent/prepError (этап 5)
     // 8 (25.11.2026): слияние в pwp-core — пакеты косметики (бывший канал pwp_cosmetics:main) в конце
-    private static final String PROTOCOL_VERSION = "10";
+    private static final String PROTOCOL_VERSION = "11";
     public static final SimpleChannel INSTANCE = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(CoreClientMod.MODID, "network"),
             () -> PROTOCOL_VERSION,
@@ -120,6 +120,13 @@ public class PacketHandler {
                         ModerationAction.ChatMute.class,
                         ModerationAction.ChatMute::encode,
                         ModerationAction.ChatMute::decode)
+                .nextId();
+        // 11 (30.11.2026): «Баг или идея» из «Меню PWP» (этап 7 беты)
+        id = new Net.Registrar(INSTANCE, id)
+                .c2s(
+                        com.pwp.coreclient.network.data.ProgressData.SendFeedback.class,
+                        com.pwp.coreclient.network.data.ProgressData.SendFeedback::encode,
+                        com.pwp.coreclient.network.data.ProgressData.SendFeedback::decode)
                 .nextId();
     }
 }

@@ -253,7 +253,15 @@ public class MatchStatsTracker {
                 if (!team.equals("BLUE") && !team.equals("RED")) continue;
                 PlayerMatchStats s = getOrCreate(p);
                 s.team = team;
-                s.roleTime.add(WarfareData.of(p).getString(WarfareKeys.CURRENT_KIT), 1);
+                WarfareData wd = WarfareData.of(p);
+                s.roleTime.add(wd.getString(WarfareKeys.CURRENT_KIT), 1);
+                // отряд в конце матча и отряд, которым командовал, — для «лучших по ролям» на итогах
+                int squad = wd.getInt(WarfareKeys.SQUAD_ID);
+                s.squadId = squad;
+                if (squad > 0 && wd.getBoolean(WarfareKeys.IS_SQUAD_LEADER)) {
+                    s.wasSquadLeader = true;
+                    s.ledSquad = squad;
+                }
             }
         }
         if (t % XpRules.HEAL_TOAST_TICKS == 0) {
@@ -349,6 +357,8 @@ public class MatchStatsTracker {
             p.addProperty("airVehiclesDestroyed", ps.airVehiclesDestroyed);
             p.addProperty("teamKills", ps.teamKills);
             p.addProperty("survivalTime", ps.survivalTime);
+            // задание недели «логистика» (этап 6): очки подвоза и стройки по ScoreRules — считает сервер матча
+            p.addProperty("logisticsPoints", ps.logisticsPoints());
             playersArr.add(p);
         }
         match.add("players", playersArr);
@@ -356,7 +366,15 @@ public class MatchStatsTracker {
         // Сохранение результатов — в фоне: десятки HTTP-запросов не должны блокировать тик.
         // Экземпляр трекера после reset() больше не меняется, поэтому читать players из потока безопасно.
         final String winnerTeam = winner;
-        Thread saver = new Thread(() -> persistResults(match, winnerTeam, durationSec), "PWPMatchStatsSave");
+        // итоги на экран (вклад по категориям, лучшие по ролям, отсчёт) — снимок на главном потоке, отправка из
+        // фонового потока через server.execute: экран итогов открывается раньше (пакет победы — следом за этим)
+        final Map<String, String> summaries = MatchSummary.build(this.players.values(), winner, END_SCREEN_SECONDS);
+        Thread saver = new Thread(
+                () -> {
+                    MatchSummary.send(summaries);
+                    persistResults(match, winnerTeam, durationSec);
+                },
+                "PWPMatchStatsSave");
         saver.setDaemon(true);
         saver.start();
 
@@ -386,20 +404,26 @@ public class MatchStatsTracker {
         }
         if (!core) {
             log.info("Core API не настроен — матч и статистика не сохраняются (награды показаны)");
+            for (PlayerMatchStats ps : this.players.values())
+                MatchSummary.sendOffline(ps.uuid, rewards.get(ps.uuid)[0]);
             return;
         }
         log.info("Saving match result to Core API...");
         JsonObject response = CoreApi.await(CoreApi.saveMatch(match));
         if (response != null) log.info("Match saved successfully");
         else log.warn("Could not save match result (Core API may be down)");
+        // задания недели и «Основатель» начисляет core при записи матча (этап 6): ответ — по игрокам
+        JsonObject questsByPlayer = MatchSummary.questsByPlayer(response);
 
         for (PlayerMatchStats ps : this.players.values()) {
             try {
                 boolean isWin = ps.team.equals(winner);
                 long xp = rewards.get(ps.uuid)[0];
                 long coins = rewards.get(ps.uuid)[1];
-                if (xp > 0) CoreApi.await(CoreApi.addXp(ps.uuid, xp, "MATCH"));
+                JsonObject xpResp = xp > 0 ? CoreApi.await(CoreApi.addXp(ps.uuid, xp, "MATCH")) : null;
                 if (coins > 0) CoreApi.await(CoreApi.addCurrency(ps.uuid, coins, "MATCH_REWARD"));
+                // уровень «было → стало» и задания — на экран итогов (этап 5–6)
+                MatchSummary.sendProgress(ps.uuid, xp, xpResp, questsByPlayer);
                 CoreApi.await(CoreApi.checkRank(ps.uuid));
 
                 JsonObject statsDelta = new JsonObject();

@@ -354,6 +354,26 @@ public final class CoreApi {
         return post("/api/v1/discord/code", map("uuid", uuid));
     }
 
+    // ====== ВОЗВРАЩАЕМОСТЬ И ОБРАТНАЯ СВЯЗЬ — этапы 6–7 беты ======
+
+    /**
+     * Задания недели игрока: {@code {data: {weekStart, endsAt, quests: [{id, kind, target, progress, done, rewardXp,
+     * rewardCoins}], level: {level, xp, cost}, founder}}}.
+     */
+    public static CompletableFuture<JsonObject> getQuests(String uuid) {
+        return get("/api/v1/quests/" + enc(uuid));
+    }
+
+    /** «Баг или идея» (только сервер): {@code {kind, uuid, name, server, map, mode, pos, versions, text, log}}. */
+    public static CompletableFuture<JsonObject> sendFeedback(JsonObject feedback) {
+        return post("/api/v1/feedback", feedback);
+    }
+
+    /** События воронки пачкой (только сервер): {@code {server, events: [{uuid, step, at}]}}. */
+    public static CompletableFuture<JsonObject> sendFunnelEvents(JsonObject batch) {
+        return post("/api/v1/metrics/events", batch);
+    }
+
     // ====== ДИВИЗИИ (составы) ФРАКЦИЙ — этап 6 ROADMAP ======
 
     /** {@code {data: [{faction, divisionId, displayName, modes, mapSizes, vehicles: [...]}]}}. */

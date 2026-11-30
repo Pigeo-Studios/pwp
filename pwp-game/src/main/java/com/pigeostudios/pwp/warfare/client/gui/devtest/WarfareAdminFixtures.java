@@ -32,9 +32,7 @@ public final class WarfareAdminFixtures {
     }
 
     public static void registerAll() {
-        UiGallery.register(
-                "warfare.victory",
-                () -> new VictoryScreen(
+        UiGallery.register("warfare.victory", () -> new VictoryScreen(
                         s("Украина"),
                         "ukraine",
                         s("Противник потерял все тикеты"),
@@ -48,7 +46,8 @@ public final class WarfareAdminFixtures {
                         9,
                         6,
                         4820,
-                        1834));
+                        1834)
+                .withSampleData());
         UiGallery.register(
                 "warfare.victory.red",
                 () -> new VictoryScreen(
