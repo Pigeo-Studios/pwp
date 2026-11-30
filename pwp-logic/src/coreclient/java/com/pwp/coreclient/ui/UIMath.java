@@ -55,6 +55,15 @@ public final class UIMath {
         return Math.max(margin, pos);
     }
 
+    /**
+     * Ширина каждой из {@code n} кнопок в ряду шириной {@code avail} с зазором {@code gap}: не больше {@code max}, а если
+     * не влезают — поровну делят ряд (кнопки диалога не выходят за рамку окна при GUI 3–4).
+     */
+    public static int shareWidth(int avail, int n, int max, int gap) {
+        if (n <= 0) return 0;
+        return Math.max(0, Math.min(max, (avail - gap * (n - 1)) / n));
+    }
+
     /** Пропорциональный размер от меньшей стороны экрана с ограничением [min, max]. */
     public static int scaled(int screenW, int screenH, float fraction, int min, int max) {
         int v = Math.round(Math.min(screenW, screenH) * fraction);

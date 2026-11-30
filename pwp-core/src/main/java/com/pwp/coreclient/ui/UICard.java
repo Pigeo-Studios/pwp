@@ -101,6 +101,13 @@ public class UICard extends UIButton {
         return 2 * Spacing.SM + 2 * font.lineHeight + Spacing.XXS;
     }
 
+    /** Высота карточки с заголовком и {@code subtitleLines} строками подписи (перенос, без обрезки троеточием). */
+    public static int preferredHeight(int subtitleLines) {
+        var font = font();
+        int n = Math.max(1, subtitleLines);
+        return 2 * Spacing.SM + (n + 1) * font.lineHeight + n * Spacing.XXS;
+    }
+
     @Override
     protected void renderContent(GuiGraphics g, int textColor) {
         var font = font();
@@ -150,19 +157,20 @@ public class UICard extends UIButton {
         }
         int maxW = Math.max(0, right - x);
         boolean two = subtitle != null && inner.h() >= 2 * font.lineHeight;
-        int blockH = two ? 2 * font.lineHeight + Spacing.XXS : font.lineHeight;
+        // подпись — столько строк с переносом, сколько влезает по высоте (раньше одна строка с «…»)
+        int fitLines = two ? Math.max(1, (inner.h() - font.lineHeight) / (font.lineHeight + Spacing.XXS)) : 0;
+        java.util.List<net.minecraft.util.FormattedCharSequence> subLines =
+                two ? UIDraw.wrap(font, subtitle, maxW, fitLines) : java.util.List.of();
+        int blockH = font.lineHeight + subLines.size() * (font.lineHeight + Spacing.XXS);
         int ty = inner.y() + (inner.h() - blockH) / 2 + 1;
         UIDraw.text(g, font, UIDraw.ellipsize(font, label, maxW), x, ty, textColor, true);
         if (two) {
             int sub = Colors.lerp(Styles.Control.TEXT_DISABLED, Styles.Control.SUBTEXT, enabled ? 1F : 0F);
-            UIDraw.text(
-                    g,
-                    font,
-                    UIDraw.ellipsize(font, subtitle, maxW),
-                    x,
-                    ty + font.lineHeight + Spacing.XXS,
-                    UIDraw.fade(sub, opacity),
-                    false);
+            int sy = ty + font.lineHeight + Spacing.XXS;
+            for (var line : subLines) {
+                g.drawString(font, line, x, sy, UIDraw.fade(sub, opacity), false);
+                sy += font.lineHeight + Spacing.XXS;
+            }
         }
         if (hasShare) {
             Rect track = bounds().inset(Spacing.HAIRLINE).bottomStrip(Spacing.SHARE_BAR_H);

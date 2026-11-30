@@ -1121,12 +1121,8 @@ public class LobbyMod {
         int remaining = modeVoteDurationSec - (int) (elapsed / 1000);
 
         if (remaining != modeVoteLastBroadcastedRemaining && now - modeVoteLastTimerBroadcast > 1000) {
-            if (remaining <= 5
-                    || remaining == 10
-                    || remaining == 15
-                    || remaining == 30
-                    || remaining == 60
-                    || (remaining <= 120 && remaining % 60 == 0)) {
+            // в чат — только 60 и 30 с: таймер всегда виден в меню лобби и в HUD (раньше спам «5с, 4с, 3с…»)
+            if (com.pwp.api.lobby.VotePhases.announceRemaining(remaining)) {
                 if (remaining > 0) {
                     broadcastPwp(ChatFormatting.WHITE, "pwp_lobby.msg.mode_vote_ends_in", remaining);
                 }

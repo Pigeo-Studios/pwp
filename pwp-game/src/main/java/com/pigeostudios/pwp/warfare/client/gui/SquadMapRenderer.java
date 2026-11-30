@@ -305,11 +305,36 @@ public class SquadMapRenderer {
         pose.popPose();
     }
 
+    /** Порядок точки для команды игрока (AAS/RAAS: 1, 2, …; 0 — порядка нет). */
+    private static int myOrder(WarfareWorldData.CapturePoint cp, String myTeam) {
+        return "RED".equals(myTeam) ? cp.redPriority : cp.bluePriority;
+    }
+
+    /**
+     * Следующая точка команды игрока: из ещё не наших — с наименьшим порядком (как в Squad, атаковать по цепочке).
+     * null — порядка нет (свободный режим) или все точки наши.
+     */
+    private static WarfareWorldData.CapturePoint nextPoint(String myTeam) {
+        WarfareWorldData.CapturePoint best = null;
+        if (!"BLUE".equals(myTeam) && !"RED".equals(myTeam)) return null;
+        for (var cp : ClientData.allCapturePoints) {
+            int o = myOrder(cp, myTeam);
+            if (o <= 0 || myTeam.equalsIgnoreCase(cp.owner)) continue;
+            if (best == null || o < myOrder(best, myTeam)) best = cp;
+        }
+        return best;
+    }
+
     private void renderOverlays(GuiGraphics g, double cx, double cz, double bpp) {
         if (ClientData.allCapturePoints == null) return;
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
         boolean blinkOn = System.currentTimeMillis() / 400L % 2L == 0L;
+        var me = Minecraft.getInstance().player;
+        String myTeam =
+                me != null && me.getTeam() != null ? me.getTeam().getName().toUpperCase(java.util.Locale.ROOT) : "";
+        WarfareWorldData.CapturePoint next = nextPoint(myTeam);
+        var nf = Minecraft.getInstance().font;
         for (var cp : ClientData.allCapturePoints) {
             Vec3 center = cp.area.getCenter();
             int pX = toScreenX(center.x, cx);
@@ -377,7 +402,15 @@ public class SquadMapRenderer {
                     : (ringTeam.equals("RED") ? WTheme.TEAM_RED : WTheme.MAP_RING_NEUTRAL);
             MapDraw.progressRing(g, pX, pY, WTheme.MAP_OBJECTIVE_R, owner.equals("NEUTRAL") ? progress : 1F, ringColor);
             int r0 = WTheme.MAP_OBJECTIVE_R;
-            labels.block(pX - r0, pY - r0, 2 * r0, 2 * r0);
+            // следующая точка команды — второе кольцо акцентом (видно при любом GUI, даже без подписи)
+            if (cp == next) MapDraw.progressRing(g, pX, pY, r0 + 2, 1F, PWPTheme.Colors.ACCENT);
+            // номер точки в цепочке своей команды прямо на флаге (подпись при GUI 4 часто не помещается)
+            int order = myOrder(cp, myTeam);
+            if (order > 0) {
+                String num = String.valueOf(order);
+                g.drawString(nf, num, pX - nf.width(num) / 2, pY - nf.lineHeight / 2 + 1, 0xFFFFFFFF, true);
+            }
+            labels.block(pX - r0 - 2, pY - r0 - 2, 2 * r0 + 4, 2 * r0 + 4);
         }
         RenderSystem.setShaderColor(1, 1, 1, 1);
         // подписи — вторым проходом, когда заблокированы значки ВСЕХ точек (иначе значок следующей точки
@@ -388,10 +421,20 @@ public class SquadMapRenderer {
             int pX = toScreenX(center.x, cx);
             int pY = toScreenZ(center.z, cz);
             if (!inMap(pX, pY)) continue;
-            Component name = Component.literal(cp.name);
-            int r0 = WTheme.MAP_OBJECTIVE_R;
+            boolean isNext = cp == next;
+            Component name = isNext
+                    ? Component.translatable("gui.pwpwarfare.map.point_next", cp.name)
+                    : Component.literal(cp.name);
+            int r0 = WTheme.MAP_OBJECTIVE_R + 2;
             var spot = labels.place(pX, pY, r0, MapDraw.labelWidth(lf, name), MapDraw.labelHeight(lf), 1);
-            if (spot != null) MapDraw.labelAt(g, lf, name, spot.x(), spot.y(), WTheme.MAP_LABEL_TEXT);
+            // следующей точке подпись важнее: не влезла полная — хотя бы имя
+            if (spot == null && isNext) {
+                name = Component.literal(cp.name);
+                spot = labels.place(pX, pY, r0, MapDraw.labelWidth(lf, name), MapDraw.labelHeight(lf), 1);
+            }
+            if (spot != null) {
+                MapDraw.labelAt(g, lf, name, spot.x(), spot.y(), isNext ? PWPTheme.Text.ACCENT : WTheme.MAP_LABEL_TEXT);
+            }
         }
     }
 

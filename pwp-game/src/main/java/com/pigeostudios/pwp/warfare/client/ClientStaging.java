@@ -155,7 +155,9 @@ public final class ClientStaging {
         if (mc.options.hideGui || mc.player == null) return;
         Font font = mc.font;
         int y = WTheme.STAGING_BAR_Y;
-        if (isWaiting() || isCountdown()) {
+        // экран выбора команды показывает свой таймер старта: плашка под ним — второй таймер и налезала на заголовок
+        boolean ownTimer = mc.screen instanceof TeamSelectionScreen;
+        if ((isWaiting() || isCountdown()) && !ownTimer) {
             Component text = isCountdown()
                     ? Component.translatable("gui.pwpwarfare.staging.bar_go")
                     : Component.translatable(

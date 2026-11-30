@@ -690,5 +690,9 @@
     "pwp_core.howto.card.medic.title": "Wounded and medic",
     "pwp_core.howto.card.medic.body": "A heavy wound does not kill at once — you fall and bleed. Press «Call Medic» and wait: a medic revives you. You can bandage yourself and friends to stop bleeding. «Give up» — respawn now, but it costs a ticket.",
     "pwp_core.howto.card.supply.title": "Ammo and building",
-    "pwp_core.howto.card.supply.body": "Ammo and building supplies come from the main base and FOBs. At a FOB or ammo crate — right click → «Resupply». The leader builds a FOB with the radio; logistics trucks bring supplies to it."
+    "pwp_core.howto.card.supply.body": "Ammo and building supplies come from the main base and FOBs. At a FOB or ammo crate — right click → «Resupply». The leader builds a FOB with the radio; logistics trucks bring supplies to it.",
+    "pwp_core.admin.team.blue": "Blue",
+    "pwp_core.admin.team.red": "Red",
+    "pwp_core.admin.mod.history.type.voice_mute": "voice mute",
+    "pwp_core.admin.mod.history.type.voice_unmute": "voice unmute"
 }

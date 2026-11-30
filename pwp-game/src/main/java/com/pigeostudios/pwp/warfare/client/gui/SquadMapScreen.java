@@ -442,9 +442,11 @@ public class SquadMapScreen extends Screen {
     private void renderBottomBar(GuiGraphics g, Layout l) {
         Rect bar = l.bottom();
         UIBackdrop.bar(g, bar, false);
-        String mapInfo = ClientData.currentMapImage + "  ·  " + ClientData.gameMode.toUpperCase();
+        // «Такмачка · Наступление» на языке игрока (раньше id: «takmachka · AAS»)
+        Component mapInfo = com.pigeostudios.pwp.warfare.client.MatchNames.mapAndMode(
+                ClientData.currentMapImage, ClientData.gameMode);
         Rect inner = bar.inset(l.left().x(), 0, l.left().x(), 0);
-        WDraw.text(g, font, Component.literal(mapInfo), inner, Align.END, PWPTheme.Text.MUTED, false, 1F);
+        WDraw.text(g, font, mapInfo, inner, Align.END, PWPTheme.Text.MUTED, false, 1F);
         WDraw.text(
                 g,
                 font,

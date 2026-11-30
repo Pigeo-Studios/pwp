@@ -71,7 +71,7 @@ public class UIModal extends UIWidget {
         if (n == 0) return;
         // кнопки не шире рамки окна: на узком окне (GUI 4) делят ширину поровну (раньше вылезали за края)
         int avail = Math.max(0, width - 2 * Spacing.PANEL_PADDING);
-        int bw = Math.min(Spacing.BUTTON_WIDTH, (avail - gap * (n - 1)) / n);
+        int bw = UIMath.shareWidth(avail, n, Spacing.BUTTON_WIDTH, gap);
         int total = bw * n + gap * (n - 1);
         int bx = x + (width - total) / 2;
         int by = y + height - Spacing.PANEL_PADDING - Spacing.BUTTON_HEIGHT;

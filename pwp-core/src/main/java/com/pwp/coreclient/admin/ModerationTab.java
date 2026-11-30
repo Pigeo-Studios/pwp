@@ -148,7 +148,7 @@ public class ModerationTab implements AdminTab {
         StringBuilder parts = new StringBuilder();
         counts.forEach((t, n) -> {
             if (parts.length() > 0) parts.append(", ");
-            parts.append(Component.translatable("pwp_core.admin.mod.history.type." + t)
+            parts.append(Component.translatableWithFallback("pwp_core.admin.mod.history.type." + t, t)
                             .getString())
                     .append(" ×")
                     .append(n);
@@ -160,8 +160,10 @@ public class ModerationTab implements AdminTab {
                 "pwp_core.admin.mod.history.summary",
                 items.size(),
                 parts.toString(),
-                Component.translatable(
-                        "pwp_core.admin.mod.history.type." + str(last, "type").toLowerCase(java.util.Locale.ROOT)),
+                // нет ключа для нового типа наказания — сам тип, а не сырой ключ lang
+                Component.translatableWithFallback(
+                        "pwp_core.admin.mod.history.type." + str(last, "type").toLowerCase(java.util.Locale.ROOT),
+                        str(last, "type").toLowerCase(java.util.Locale.ROOT)),
                 days,
                 str(last, "reason"));
     }
@@ -373,8 +375,19 @@ public class ModerationTab implements AdminTab {
     private Component playerText() {
         Entry e = current();
         if (e == null) return Component.translatable("pwp_core.admin.mod.no_players");
-        String team = e.team().isEmpty() ? "" : " [" + e.team() + "]";
-        return Component.literal(e.name() + team);
+        if (e.team().isEmpty()) return Component.literal(e.name());
+        // команда на языке клиента (раньше «[Blue]»)
+        String t = e.team().toLowerCase(java.util.Locale.ROOT);
+        return Component.literal(e.name() + " [")
+                .append(Component.translatableWithFallback("pwp_core.admin.team." + t, e.team()))
+                .append("]");
+    }
+
+    /** Имя кита на языке клиента ({@code gui.pwpwarfare.kit.<id>}, как в меню деплоя); нет ключа — как есть. */
+    private static Component kitName(String kit) {
+        String id = kit.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9._/-]", "_");
+        id = id.replaceAll("_+", "_").replaceAll("^_|_$", "");
+        return Component.translatableWithFallback("gui.pwpwarfare.kit." + id, kit);
     }
 
     /** Строка под игроком: отряд · кит · лидер · пинг · наблюдение. */
@@ -385,8 +398,7 @@ public class ModerationTab implements AdminTab {
                 ? Component.translatable("pwp_core.admin.mod.no_squad")
                 : Component.translatable(
                         e.leader() ? "pwp_core.admin.mod.squad_leader" : "pwp_core.admin.mod.squad", e.squad());
-        Component kit =
-                e.kit().isEmpty() ? Component.translatable("pwp_core.admin.mod.no_kit") : Component.literal(e.kit());
+        Component kit = e.kit().isEmpty() ? Component.translatable("pwp_core.admin.mod.no_kit") : kitName(e.kit());
         Component ping =
                 e.ping() < 0 ? Component.literal("—") : Component.translatable("pwp_core.admin.mod.ping", e.ping());
         return Component.translatable("pwp_core.admin.mod.details", squad, kit, ping, e.level());

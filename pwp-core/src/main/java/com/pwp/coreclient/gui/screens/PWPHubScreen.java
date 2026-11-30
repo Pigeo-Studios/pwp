@@ -81,7 +81,8 @@ public class PWPHubScreen extends Screen {
         layer.add(scroll);
 
         Font font = PWPTheme.Fonts.display();
-        int cardH = UICard.preferredHeight();
+        // заголовок + 2 строки описания с переносом (раньше описание резалось троеточием уже при GUI 2)
+        int cardH = UICard.preferredHeight(2);
         int gap = Spacing.SM;
         int contentW = scroll.contentWidth(Integer.MAX_VALUE / 4);
         int cols = Grid.columnsFor(contentW, CARD_MIN_W, gap, MAX_COLS);

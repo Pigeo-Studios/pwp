@@ -782,7 +782,7 @@ public class DeployScreen extends Screen {
             WDraw.text(
                     g,
                     font,
-                    Component.literal(DeployData.mapName.toUpperCase()),
+                    com.pigeostudios.pwp.warfare.client.MatchNames.map(DeployData.mapName),
                     left.inset(WTheme.ICON_ROW + Spacing.XS, 0, 0, 0),
                     Align.START,
                     PWPTheme.Text.HEADING,
@@ -793,6 +793,9 @@ public class DeployScreen extends Screen {
         Rect close = closeRect(l);
         closeBtn.setBounds(close);
         closeBtn.render(g, mx, my, 0F);
+        // тосты справа сверху не закрывают «Закрыть» и главную кнопку (FINDINGS: тосты поверх главных кнопок)
+        com.pwp.coreclient.ui.UIToast.avoid(close.outset(Spacing.XXS));
+        com.pwp.coreclient.ui.UIToast.avoid(l.deployButton().outset(Spacing.XXS));
         Rect right = Rect.of(rightStart, top.y(), Math.max(0, close.x() - Spacing.SM - rightStart), top.h());
         String team = getPlayerTeam().toUpperCase();
         boolean isBlue = team.contains("BLUE");

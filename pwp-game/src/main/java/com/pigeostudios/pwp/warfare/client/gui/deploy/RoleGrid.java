@@ -51,8 +51,8 @@ public class RoleGrid {
     /** Рекомендованная роль (RoleAdvice с сервера), пока у игрока нет своей; null — нет. */
     public String recommended;
 
-    /** Больше строк подписи под именем роли не нужно: причина + подсказка влезают в 3 строки и при GUI 4. */
-    private static final int MAX_SUB_LINES = 3;
+    /** Строк подписи под именем роли: причина + подсказка целиком и при GUI 4 (колонка ~110 px — 4–5 строк). */
+    private static final int MAX_SUB_LINES = 5;
 
     public void scroll(double delta) {
         scroll.wheel(delta);

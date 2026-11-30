@@ -35,4 +35,13 @@ class VotePhasesTest {
         assertEquals("micro", VotePhases.modeWinner(Map.of("aas", 5), List.of("micro")));
         assertEquals("aas", VotePhases.modeWinner(Map.of(), List.of()));
     }
+
+    @Test
+    void chatAnnouncesOnlySixtyAndThirty() {
+        org.junit.jupiter.api.Assertions.assertTrue(VotePhases.announceRemaining(60));
+        org.junit.jupiter.api.Assertions.assertTrue(VotePhases.announceRemaining(30));
+        for (int s : new int[] {120, 15, 10, 5, 4, 3, 2, 1, 0}) {
+            org.junit.jupiter.api.Assertions.assertFalse(VotePhases.announceRemaining(s));
+        }
+    }
 }

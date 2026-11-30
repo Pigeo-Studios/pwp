@@ -17,6 +17,14 @@ public final class VotePhases {
 
     private VotePhases() {}
 
+    /**
+     * Объявлять ли в чат «голосование закончится через N с»: только за 60 и 30 с. Таймер всегда виден в меню лобби и
+     * в HUD; раньше чат забивали «10с, 5с, 4с, 3с…» (FINDINGS этапа 5 беты).
+     */
+    public static boolean announceRemaining(int remaining) {
+        return remaining == 60 || remaining == 30;
+    }
+
     /** Ускорить голосование за карту: 90% проголосовали и осталось больше {@link #ACCELERATED_SECONDS}. */
     public static boolean accelerate(int voted, int online, int remaining) {
         return online > 0 && voted * 10 >= online * 9 && remaining > ACCELERATED_SECONDS;
