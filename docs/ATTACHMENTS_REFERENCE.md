@@ -1,5 +1,7 @@
 # Справочник аттачментов tacz-паков (со статами)
 
+> **Снимок на 2026-08-07.** Генератор `tools/generate_*_reference.py` ссылается на пути старого ПК — не перегенерировать, сверять с модами вручную. Истина для китов и техники — `content/factions/` и `py -3 tools/pwp_doctor.py`; трубы PointBlank из китов убраны (30.11.2026), техника матчей — FCP 2.0.0.
+
 > Паки: tacz_default_gun, maxstuff, rfp, gucci_attachments. Статы из `data/attachments/*_data.json`.
 
 ## Магазин (extended_mag)
