@@ -9,6 +9,8 @@ import com.pwp.core.model.*;
 import io.javalin.Javalin;
 
 public class CaseController {
+    /** Покупка кейсов за Coins: выключена, пока игроку не показаны шансы выпадения. */
+    static final boolean CASES_ENABLED = false;
 
     public CaseController(Javalin app) {
         app.get("/api/v1/cases", ctx -> {
@@ -32,6 +34,12 @@ public class CaseController {
         });
 
         app.post("/api/v1/cases/open", ctx -> {
+            // Этап 8 беты: кейсы за Coins разрешены только с открытыми шансами (docs/MONETIZATION.md), а экрана с
+            // шансами нет ни в игре, ни на сайте — покупка выключена. Включать — вместе с экраном «вес → процент».
+            if (!CASES_ENABLED) {
+                ctx.json(ApiResponse.error("cases disabled"));
+                return;
+            }
             OpenRequest req = ctx.bodyAsClass(OpenRequest.class);
 
             CaseDefinition cd = CaseRepository.findById(req.caseId);

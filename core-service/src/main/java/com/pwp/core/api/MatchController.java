@@ -35,6 +35,12 @@ public class MatchController {
             } catch (RuntimeException e) {
                 LOG.warn("Задания недели по матчу {} не начислены: {}", matchId, e.getMessage());
             }
+            // этап 8: мастерство ролей и титулы/нашивки за пороги (сбой матч не отменяет — догонит следующий)
+            try {
+                com.pwp.core.progress.CosmeticAwards.applyMatch(match, now);
+            } catch (RuntimeException e) {
+                LOG.warn("Косметика по матчу {} не выдана: {}", matchId, e.getMessage());
+            }
             ctx.json(ApiResponse.ok(new MatchSavedResponse(matchId, players)));
         });
     }

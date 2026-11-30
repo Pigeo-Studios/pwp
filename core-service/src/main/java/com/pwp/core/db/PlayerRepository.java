@@ -171,6 +171,19 @@ public class PlayerRepository {
         Map.entry("prestige", "px.prestige")
     );
 
+    /** Надетые титул и нашивка (роль ALL) — LEFT JOIN, у кого нет — NULL. */
+    static final String BADGE_JOINS =
+            "LEFT JOIN player_equipment et ON et.uuid = p.uuid AND et.slot_type = 'TITLE' AND et.role = 'ALL' " +
+            "LEFT JOIN player_cosmetics ct ON ct.item_uuid = et.item_uuid " +
+            "LEFT JOIN skin_definitions st ON st.skin_id = ct.skin_id " +
+            "LEFT JOIN player_equipment ep ON ep.uuid = p.uuid AND ep.slot_type = 'PATCH' AND ep.role = 'ALL' " +
+            "LEFT JOIN player_cosmetics cp ON cp.item_uuid = ep.item_uuid " +
+            "LEFT JOIN skin_definitions sp ON sp.skin_id = cp.skin_id ";
+
+    private static String nz(String s) {
+        return s == null ? "" : s;
+    }
+
     public static List<PlayerProfile> getLeaderboard(String orderBy, int limit, int offset) throws SQLException {
         String column = ORDER_BY_COLUMNS.getOrDefault(orderBy, "ps.kills");
         String sql = "SELECT p.uuid, p.nickname, ps.kills, ps.deaths, ps.assists, ps.wins, ps.losses, " +
@@ -179,11 +192,13 @@ public class PlayerRepository {
                 "ps.team_kills, ps.headshots, ps.supplies_delivered, ps.longest_kill, ps.best_kill_streak, " +
                 "ps.matches_played, ps.current_win_streak, ps.best_win_streak, " +
                 "ps.survival_time, ps.shots_fired, ps.shots_hit, ps.revives, " +
-                "pc.coins, px.level, px.prestige, px.xp " +
+                "pc.coins, px.level, px.prestige, px.xp, " +
+                "ct.skin_id AS title_id, st.name AS title_name, cp.skin_id AS patch_id, sp.model_path AS patch_model " +
                 "FROM players p " +
                 "JOIN player_stats ps ON p.uuid = ps.uuid " +
                 "JOIN player_currency pc ON p.uuid = pc.uuid " +
                 "JOIN player_xp px ON p.uuid = px.uuid " +
+                BADGE_JOINS +
                 "ORDER BY " + column + " DESC LIMIT ? OFFSET ?";
         List<PlayerProfile> list = new ArrayList<>();
         try (Connection c = DatabaseManager.getConnection();
@@ -201,6 +216,11 @@ public class PlayerRepository {
                     pp.level = rs.getInt("level");
                     pp.prestige = rs.getInt("prestige");
                     pp.xp = rs.getLong("xp");
+                    // этап 8: титул и нашивка — их видят все в «Лидерах» лобби (не бой: ники и так открыты)
+                    pp.title = nz(rs.getString("title_id"));
+                    pp.titleName = nz(rs.getString("title_name"));
+                    pp.patch = com.pwp.api.cosmetics.CosmeticRules.patchIcon(
+                            nz(rs.getString("patch_id")), rs.getString("patch_model"));
                     list.add(pp);
                 }
             }

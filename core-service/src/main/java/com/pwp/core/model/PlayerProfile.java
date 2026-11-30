@@ -12,4 +12,9 @@ public class PlayerProfile {
     public int level;
     public int prestige;
     public List<CosmeticItem> cosmetics;
+    /** Этап 8: надетый титул (skinId), запасной текст из каталога, значок нашивки (id PNG) — в «Лидерах». */
+    public String title;
+
+    public String titleName;
+    public String patch;
 }

@@ -137,7 +137,7 @@ public class DatabaseManager {
 
             "CREATE TABLE IF NOT EXISTS skin_definitions ("
             + "skin_id VARCHAR(64) PRIMARY KEY, name VARCHAR(64) NOT NULL, description TEXT, "
-            + "slot_type VARCHAR(32) NOT NULL, weapon_tag VARCHAR(32) NOT NULL DEFAULT 'any', "
+            + "slot_type VARCHAR(32) NOT NULL, weapon_tag VARCHAR(96) NOT NULL DEFAULT 'any', "
             + "rarity VARCHAR(16) NOT NULL DEFAULT 'COMMON', model_path VARCHAR(255), image_url VARCHAR(255), "
             + "price INT NOT NULL DEFAULT 0, "
             + "enabled BOOLEAN NOT NULL DEFAULT TRUE, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP)",
@@ -214,6 +214,11 @@ public class DatabaseManager {
         try (Connection c = getConnection(); Statement s = c.createStatement()) {
             for (String sql : tables) {
                 s.execute(sql);
+            }
+            // косметика и экономика (этап 8 беты): раньше были только в sql/schema.sql — на чистой БД магазин,
+            // инвентарь и аудит-лог падали «table doesn't exist». Данные не трогаются (IF NOT EXISTS).
+            for (String sql : cosmeticTables()) {
+                try { s.execute(sql); } catch (Exception e) { migrationFailed(e); }
             }
             s.execute("INSERT IGNORE INTO reward_config (action, xp_reward, coins_reward, score_reward) VALUES "
                     + "('KILL', 50, 10, 100), ('ASSIST', 25, 5, 25), ('VEHICLE_KILL', 150, 30, 150), "
@@ -592,9 +597,90 @@ public class DatabaseManager {
             // расширение колонки, данные не трогаются; повторный запуск — no-op
             try { s.execute("ALTER TABLE player_equipment MODIFY role VARCHAR(96) NOT NULL DEFAULT 'ALL'"); }
             catch (Exception e) { migrationFailed(e); }
+            // GunId TaCZ в скине ствола длиннее 32 символов (WeaponSkin.MAX_ID = 96) — расширение, данные не трогаются
+            try { s.execute("ALTER TABLE skin_definitions MODIFY weapon_tag VARCHAR(96) NOT NULL DEFAULT 'any'"); }
+            catch (Exception e) { migrationFailed(e); }
+            // номер платежа — уникальный (на будущее: повтор вебхука не зачислит дважды); дубль ключа — штатно
+            try { s.execute("ALTER TABLE donation_transactions ADD UNIQUE KEY uq_donation_payment (payment_id)"); }
+            catch (Exception e) { migrationFailed(e); }
         } catch (Exception e) {
             log.warn("Could not create tables (may already exist): {}", e.getMessage());
         }
+    }
+
+    /**
+     * Таблицы косметики, магазина, аудита и доната — те же колонки, что в {@code sql/schema.sql} (тест
+     * {@code CosmeticSchemaTest}), индексы — внутри CREATE (у MySQL нет CREATE INDEX IF NOT EXISTS). Порядок важен:
+     * {@code player_equipment} ссылается на {@code player_cosmetics}. {@code player_mastery} — счётчики мастерства
+     * ролей (подъёмы, подвоз, победы отряда) для титулов и нашивок ({@code CosmeticRules}).
+     */
+    static String[] cosmeticTables() {
+        return new String[] {
+            "CREATE TABLE IF NOT EXISTS player_cosmetics ("
+                    + "item_uuid VARCHAR(36) PRIMARY KEY, "
+                    + "player_uuid VARCHAR(36) NOT NULL, "
+                    + "skin_id VARCHAR(64) NOT NULL, "
+                    + "slot_type VARCHAR(32) NOT NULL, "
+                    + "rarity VARCHAR(16) NOT NULL DEFAULT 'COMMON', "
+                    + "obtained_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, "
+                    + "source VARCHAR(32) NOT NULL, "
+                    + "tradeable BOOLEAN NOT NULL DEFAULT TRUE, "
+                    + "deletable BOOLEAN NOT NULL DEFAULT TRUE, "
+                    + "INDEX idx_player_cosmetics_player (player_uuid), "
+                    + "FOREIGN KEY (player_uuid) REFERENCES players(uuid) ON DELETE CASCADE)",
+            "CREATE TABLE IF NOT EXISTS player_equipment ("
+                    + "uuid VARCHAR(36) NOT NULL, "
+                    + "slot_type VARCHAR(32) NOT NULL, "
+                    + "role VARCHAR(96) NOT NULL DEFAULT 'ALL', "
+                    + "item_uuid VARCHAR(36) NOT NULL, "
+                    + "PRIMARY KEY (uuid, slot_type, role), "
+                    + "INDEX idx_player_equipment_player (uuid), "
+                    + "FOREIGN KEY (uuid) REFERENCES players(uuid) ON DELETE CASCADE, "
+                    + "FOREIGN KEY (item_uuid) REFERENCES player_cosmetics(item_uuid) ON DELETE CASCADE)",
+            "CREATE TABLE IF NOT EXISTS shop_items ("
+                    + "skin_id VARCHAR(64) PRIMARY KEY, "
+                    + "name VARCHAR(64) NOT NULL, "
+                    + "description TEXT, "
+                    + "slot_type VARCHAR(32) NOT NULL, "
+                    + "rarity VARCHAR(16) NOT NULL DEFAULT 'COMMON', "
+                    + "price_coins INT NOT NULL DEFAULT 0, "
+                    + "price_real DECIMAL(10,2), "
+                    + "model_path VARCHAR(255), "
+                    + "enabled BOOLEAN NOT NULL DEFAULT TRUE, "
+                    + "created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP)",
+            "CREATE TABLE IF NOT EXISTS operation_logs ("
+                    + "id BIGINT AUTO_INCREMENT PRIMARY KEY, "
+                    + "uuid VARCHAR(36) NOT NULL, "
+                    + "operation_type VARCHAR(32) NOT NULL, "
+                    + "amount BIGINT DEFAULT 0, "
+                    + "details JSON, "
+                    + "created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, "
+                    + "INDEX idx_operation_logs_uuid (uuid), "
+                    + "INDEX idx_operation_logs_type (operation_type), "
+                    + "INDEX idx_operation_logs_created (created_at), "
+                    + "FOREIGN KEY (uuid) REFERENCES players(uuid) ON DELETE CASCADE)",
+            "CREATE TABLE IF NOT EXISTS donation_transactions ("
+                    + "id BIGINT AUTO_INCREMENT PRIMARY KEY, "
+                    + "uuid VARCHAR(36) NOT NULL, "
+                    + "item_id VARCHAR(64) NOT NULL, "
+                    + "amount DECIMAL(10,2) NOT NULL, "
+                    + "currency VARCHAR(8) NOT NULL DEFAULT 'RUB', "
+                    + "payment_id VARCHAR(128), "
+                    + "status VARCHAR(16) NOT NULL DEFAULT 'PENDING', "
+                    + "created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, "
+                    + "completed_at DATETIME, "
+                    + "UNIQUE KEY uq_donation_payment (payment_id), "
+                    + "INDEX idx_donation_uuid (uuid), "
+                    + "INDEX idx_donation_status (status), "
+                    + "FOREIGN KEY (uuid) REFERENCES players(uuid) ON DELETE CASCADE)",
+            "CREATE TABLE IF NOT EXISTS player_mastery ("
+                    + "uuid VARCHAR(36) PRIMARY KEY, "
+                    + "revives INT NOT NULL DEFAULT 0, "
+                    + "supplies INT NOT NULL DEFAULT 0, "
+                    + "squad_wins INT NOT NULL DEFAULT 0, "
+                    + "updated_at BIGINT NOT NULL DEFAULT 0, "
+                    + "FOREIGN KEY (uuid) REFERENCES players(uuid) ON DELETE CASCADE)"
+        };
     }
 
     /** Добавляет колонку, если её ещё нет (information_schema). Ошибки не роняют старт. */

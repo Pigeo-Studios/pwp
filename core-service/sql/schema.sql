@@ -279,7 +279,7 @@ CREATE TABLE player_cosmetics (
 CREATE TABLE player_equipment (
     uuid VARCHAR(36) NOT NULL,
     slot_type VARCHAR(32) NOT NULL,
-    role VARCHAR(32) NOT NULL DEFAULT 'ALL',
+    role VARCHAR(96) NOT NULL DEFAULT 'ALL',  -- скин ствола: role = GunId TaCZ
     item_uuid VARCHAR(36) NOT NULL,
     PRIMARY KEY (uuid, slot_type, role),
     FOREIGN KEY (uuid) REFERENCES players(uuid) ON DELETE CASCADE,
@@ -299,6 +299,17 @@ CREATE TABLE shop_items (
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+-- Мастерство ролей (этап 8 беты): накопительно подъёмы, подвоз (единицы снабжения в свой ФОБ), победы отряда
+-- под командованием игрока — пороги титулов и нашивок в CosmeticRules (pwp-logic). Пишет core при записи матча.
+CREATE TABLE player_mastery (
+    uuid VARCHAR(36) PRIMARY KEY,
+    revives INT NOT NULL DEFAULT 0,
+    supplies INT NOT NULL DEFAULT 0,
+    squad_wins INT NOT NULL DEFAULT 0,
+    updated_at BIGINT NOT NULL DEFAULT 0,
+    FOREIGN KEY (uuid) REFERENCES players(uuid) ON DELETE CASCADE
+);
+
 -- ============================================================
 -- 11. ОПРЕДЕЛЕНИЯ СКИНОВ (мастер-список всех скинов)
 -- ============================================================
@@ -307,7 +318,7 @@ CREATE TABLE skin_definitions (
     name VARCHAR(64) NOT NULL,
     description TEXT,
     slot_type VARCHAR(32) NOT NULL,  -- KNIFE, PRIMARY, SECONDARY, MELEE, UNIFORM, EFFECT
-    weapon_tag VARCHAR(32) NOT NULL DEFAULT 'any',  -- "m4", "ak47", "knife", "deagle", "any"
+    weapon_tag VARCHAR(96) NOT NULL DEFAULT 'any',  -- скин ствола: GunId TaCZ ("cib:ak74"); старые: "m4", "any"
     rarity VARCHAR(16) NOT NULL DEFAULT 'COMMON',
     model_path VARCHAR(255),
     image_url VARCHAR(255),
@@ -379,7 +390,7 @@ CREATE TABLE donation_transactions (
     item_id VARCHAR(64) NOT NULL,
     amount DECIMAL(10,2) NOT NULL,
     currency VARCHAR(8) NOT NULL DEFAULT 'RUB',
-    payment_id VARCHAR(128),
+    payment_id VARCHAR(128) UNIQUE,  -- номер платежа: повтор вебхука не зачислит дважды
     status VARCHAR(16) NOT NULL DEFAULT 'PENDING',  -- PENDING, COMPLETED, FAILED, REFUNDED
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     completed_at DATETIME,

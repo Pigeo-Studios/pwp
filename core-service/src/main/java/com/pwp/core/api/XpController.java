@@ -17,6 +17,7 @@ public class XpController {
             XpRepository.XpData result = XpRepository.addXp(req.uuid, req.amount);
             LogRepository.log(req.uuid, "XP_ADD", req.amount,
                     "{\"reason\":\"" + (req.reason != null ? req.reason.replace("\"", "'") : "") + "\"}");
+            com.pwp.core.progress.CosmeticAwards.afterXp(req.uuid); // этап 8: титулы за уровень
             ctx.json(ApiResponse.ok(result));
         });
 

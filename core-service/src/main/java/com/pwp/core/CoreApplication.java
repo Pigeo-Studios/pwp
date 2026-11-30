@@ -124,6 +124,7 @@ public class CoreApplication {
         new PublicController(app);
         new NewsController(app);
         new ProgressController(app);
+        new com.pwp.core.api.CosmeticAdminController(app); // этап 8: Арсенал, выдача косметики админом
         com.pwp.core.backup.BackupService.start(config.backup, config.database);
 
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
