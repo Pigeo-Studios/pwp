@@ -51,7 +51,8 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 - Клиент для стенда — один Prism-инстанс `1.20.1`: `tools\pwp-prism.ps1 [-Build] [-Zip]` (Forge и моды как у игроков, сервер `127.0.0.1`), jar туда же кладёт `pwp-local.ps1`; второй инстанс не заводить; на прод — только лаунчер PWP.
 - Деплой: `tools\pwp-server.ps1 -Build -Server <лобби>,<match_template>` (старые jar → `mods_backup_<дата>`). Полный локальный стенд — `tools\pwp-local.ps1 -Build -Start`, панель управления — `tools\pwp-control.cmd`.
 - Лобби запускает матчи и на Windows (`cmd start` + robocopy), и на Linux (`run.sh`, копия на Java, `fuser`) — `ServerManager`;
-  `mods_backup_*` шаблона в матч не копируются. VPS — `tools\vps\upload.ps1 -Target pwp@<IP> -Build`.
+  `mods_backup_*` шаблона в матч не копируются. Команда запуска — `MatchLaunch` (Windows — `.\run.bat`, не голое имя:
+  при `NoDefaultCurrentDirectoryInExePath` cmd его не найдёт). VPS — `tools\vps\upload.ps1 -Target pwp@<IP> -Build`.
 - JDK 17: `-Dorg.gradle.java.home=<JDK17>`; Pwpfiles по умолчанию `../Pwpfiles` (или `PWPFILES_DIR`). Новый compileOnly-жарник — добавить в sparse-checkout CI (`.github/workflows/build.yml`).
 - Обфускация релиза — `gradlew obfuscatePwpMods` (`proguard.pro`). Добавил `Class.forName`/рефлексию или Gson-маппинг POJO по именам полей — **добавь keep в `proguard.pro`**. Миксин-пакеты, `@Mod`, enum, `voicechat` уже в keep.
 - Лаунчер (отдельный репо): сборка только `npm run tauri build` (голый `cargo build` даёт exe, открывающий localhost). Ганпаки zip — не PowerShell `Compress-Archive` (пути с `\` ломают TaCZ).
@@ -126,7 +127,8 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
   мастерство, «как получить», цены по редкости, проверка админ-формы); выдача — core `CosmeticAwards` (запись матча, XP,
   `grantQuestReward` для заданий); «Арсенал» игрока — `SkinInventoryScreen` + тип `arsenal`; админ-выдача — карточка
   «Косметика» (`CosmeticAdminScreen` → `CosmeticAdmin` → `/api/v1/admin/cosmetics/*`). Что видят другие — `CosmeticLooks`
-  (сервер) в ответах, прошедших видимость (Tab — только своей команде); рисовать — только `CosmeticBadges.draw`.
+  (сервер) в ответах, прошедших видимость (Tab — только своей команде); рисовать — только `CosmeticBadges.draw`
+  (рядом с ником — раскладка `NameBadgeFit`: ник не режется ради титула, не влезают — титул второй строкой).
   Значки нашивок — `tools/generate_patch_icons.py` (список = `CosmeticRules.PATCH_ICONS`). Поле ввода в UI-ките — `UITextField`.
 - Чат — только через `ChatGuard.filter` (фильтр `config/pwp_chat_filter.txt` + антиспам + мут `/pwpmute`); новый канал чата обязан идти через него.
 - Уведомления игроку — одна система `UIToast` (на экранах — справа сверху, в HUD — ярус ленты `HudZones.feed()`); сервер → клиент — `PacketNotification` (ключ lang). Своих тостов/лент не заводить.
@@ -136,7 +138,7 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
   `com.pwp.*`/`com.pigeostudios.*`.
 - Пауза матча — `MatchPauseGuard` (всё замерло на сервере); огонь блокируется через `MainZoneFireGuard.isFireBlocked` (мейн-зона и пауза).
 - Ресурсы ФОБа — `FobSupply` (pwp-logic): «Стройка» (`HubBlockEntity.getMaterials`) и «Патроны» (`getAmmo`) раздельно, новый ФОБ с нуля (без логистики у команды — `SmallModeRules.fobStartSupply`); пополнение кита — `ResupplyHandler.refillKit`. Лопата — `ShovelRules` (ПКМ строит, ЛКМ разбирает/подкапывает, `ShovelService`).
-- Логистика — `LogisticsService` + `TruckSupply`: бак грузовика (`VEHICLE_BUILD` + `VEHICLE_MATS` ≤ `VEHICLE_MAX_MATS`), выгрузка/загрузка — пункты меню техники J; радио ставят у своего грузовика. Ящик (`SupplyCrateEntity`) — только сброс командира.
+- Логистика — `LogisticsService` + `TruckSupply`: бак грузовика (`VEHICLE_BUILD` + `VEHICLE_MATS` ≤ `VEHICLE_MAX_MATS`), выгрузка/загрузка — пункты меню техники J; радио ставят у своего грузовика, не в мейне и не ближе 30 блоков к своему (`FobPlacement`); выгружают и у недостроенного ФОБа, забирают — только с достроенного (`VehicleActions.logistics(…, fobBuilt, …)`). Ящик (`SupplyCrateEntity`) — только сброс командира.
 - Смена роли живым — `RoleChangeService` (+ `RoleSource`); мешок патронов — `AmmoBagService`; станция техники — `VehicleStationBlockEntity` (ремонт за стройку, БК за патроны); брошенная техника — `VehicleAbandonService`.
 - Способности командира — `CommanderAbilities` (+ `CommanderRules`, готовность — тип данных `commanderState`); артналёт и подтверждение запроса лидера — одна способность. Удары — снаряды SBW по `StrikeArc` (`StrikeShells`), звук и дрон разведки — `AbilityEffects`; владелец снаряда — командир (`ActiveStrike.owner`), тимкилл ударом (`StrikeShells.isStrike`) — без лестницы; проверка без кулдауна — `/pwpwarfare strike <способность> <x> <z>`.
 - Таймер возрождения проверяет сервер (`PacketRespawnRequest`, `RespawnTimerMixin`).
@@ -148,7 +150,8 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
   `GET /api/v1/public/seeding`, бот); пороги лобби уходят в core в heartbeat (`Heartbeat.seeding`). Призыв бота —
   `bots/seeding_call.py` (каналы `DISCORD_CALL_CHANNEL_ID`/`TG_CALL_CHAT_ID`, пусто — выключено).
 - «Чем убит» — правило `DeathInfo` (pwp-logic, видимость: врагу без ника), сервер `DeathInfoService.send` (нок и смерть
-  без нока), клиент `ClientDeathInfo.line()` (нок, экран смерти, плашка над картой меню K).
+  без нока), клиент `ClientDeathInfo.line()` (нок, экран смерти, плашка над картой меню K). Своё убийство без стрелка
+  (как зона мейна — `DeathInfoService.killInEnemyMain`) — своя причина в конец `DeathInfo.Cause`, не «Ранение».
 - Приглашение в отряд — `SquadInvites` (pwp-logic) + `SquadInviteService` (книга в памяти, 60 с); вступление мимо замка —
   только `SquadActions.join(…, invited = true)`.
 - Возврат в лобби после матча — только `MatchShutdown.schedule` (`MatchStatsTracker.scheduleServerShutdown` зовёт его).
@@ -169,7 +172,9 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
   `StagingService.selectTeam`.
 - Голосования лобби — `VotePhases` (карта 60 / режим 30 / стороны 30 с; один вариант — фаза пропускается); режимы
   голосования — `GameModes.votable` («Стычки» и «Разминки» там нет) + сидинг `Seeding.modes` (1–5 игроков —
-  «Разминка», если карта объявила `modes.warmup`; с 6 разминка кончается — `MatchWatchdogTicker`).
+  «Разминка», если карта объявила `modes.warmup`; с 6 разминка кончается — `MatchWatchdogTicker`). «Плацдарм» — при
+  онлайне ≤ 20 (`Seeding.withinPlayerCap`); подсказка «Главной» — `LobbyHome.goal(…, warmup, micro)` по режимам,
+  объявленным картами (тип `lobbySeeding`), чтобы не обещать режим, которого сидинг не выберет.
 - Своя раскладка режима — `modes.<режим>` в `map_config` (`pattern` + `mainZones`/`spawns`/`mapBounds`/`vehicleSpawners`),
   наложение — `ModeLayout.apply` (pwp-logic) в `WarfareMod.applyMapConfig`; паттерн режима закреплён за ним
   (`ModePatterns.choose`: AAS его не получит). Спавн без `y` — на поверхности (`WarfareMod.spawnPos`). Версия раскладки
