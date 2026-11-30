@@ -123,7 +123,11 @@ public final class ClientStaging {
     /** Секунд до конца кулдауна смены команды (0 — нет), по последнему ответу сервера. */
     public static int switchCooldownLeft() {
         long left = switchCooldownUntil - System.currentTimeMillis();
-        return left <= 0 ? 0 : (int) ((left + 999) / 1000);
+        // не больше полного кулдауна (часы клиента могли уйти назад)
+        return left <= 0
+                ? 0
+                : (int) Math.min(
+                        com.pigeostudios.pwp.warfare.match.TeamBalance.SWITCH_COOLDOWN_SECONDS, (left + 999) / 1000);
     }
 
     /**

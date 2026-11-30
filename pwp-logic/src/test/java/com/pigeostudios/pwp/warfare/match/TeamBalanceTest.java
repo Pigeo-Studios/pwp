@@ -77,6 +77,11 @@ class TeamBalanceTest {
         assertEquals(300, TeamBalance.switchSecondsLeft(1_000, 1_000));
         assertEquals(1, TeamBalance.switchSecondsLeft(1_000, 300_500));
         assertEquals(0, TeamBalance.switchSecondsLeft(1_000, 301_000));
+        // сразу после смены — ровно 5 мин, не больше (финал 30.11: «398 с» — на кадре было 294 с через 6 с)
+        assertEquals(TeamBalance.SWITCH_COOLDOWN_SECONDS, TeamBalance.switchSecondsLeft(10_000, 10_000));
+        assertEquals(294, TeamBalance.switchSecondsLeft(10_000, 16_000));
+        // часы ушли назад — всё равно не больше полного кулдауна
+        assertEquals(TeamBalance.SWITCH_COOLDOWN_SECONDS, TeamBalance.switchSecondsLeft(500_000, 1_000));
     }
 
     @Test

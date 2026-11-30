@@ -11,11 +11,14 @@ public final class TeamBalance {
     /** После смены команды в идущем бою — столько секунд нельзя сменить её снова (как в Squad: без «прыжков»). */
     public static final int SWITCH_COOLDOWN_SECONDS = 300;
 
-    /** Секунд до следующей смены команды; {@code lastSwitchMs <= 0} — не менял. */
+    /**
+     * Секунд до следующей смены команды, 0..{@link #SWITCH_COOLDOWN_SECONDS}; {@code lastSwitchMs <= 0} — не менял.
+     * Больше полного кулдауна не бывает, даже если настенные часы сервера ушли назад (метка смены «в будущем»).
+     */
     public static int switchSecondsLeft(long lastSwitchMs, long nowMs) {
         if (lastSwitchMs <= 0) return 0;
         long left = lastSwitchMs + SWITCH_COOLDOWN_SECONDS * 1000L - nowMs;
-        return left <= 0 ? 0 : (int) ((left + 999) / 1000);
+        return left <= 0 ? 0 : (int) Math.min(SWITCH_COOLDOWN_SECONDS, (left + 999) / 1000);
     }
 
     public static final String BLUE = "Blue";
