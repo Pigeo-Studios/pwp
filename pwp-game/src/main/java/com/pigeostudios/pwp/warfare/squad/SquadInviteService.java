@@ -5,7 +5,6 @@ import com.pigeostudios.pwp.warfare.network.PacketHandler;
 import com.pigeostudios.pwp.warfare.util.PlayerFeedback;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import com.pwp.api.net.Net;
-import com.pwp.api.net.Validate;
 import com.pwp.api.time.GameClock;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
@@ -32,7 +31,9 @@ public final class SquadInviteService {
     }
 
     private static boolean sameTeam(ServerPlayer a, ServerPlayer b) {
-        return a.getTeam() != null && b.getTeam() != null && a.getTeam().getName().equalsIgnoreCase(b.getTeam().getName());
+        return a.getTeam() != null
+                && b.getTeam() != null
+                && a.getTeam().getName().equalsIgnoreCase(b.getTeam().getName());
     }
 
     static void invite(ServerPlayer leader, String target) {

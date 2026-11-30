@@ -33,7 +33,9 @@ import net.minecraftforge.api.distmarker.OnlyIn;
  */
 @OnlyIn(Dist.CLIENT)
 public class PWPHowToPlayScreen extends Screen {
-    private static final String[] CARDS = {"lobby", "staging", "squad", "deploy", "points", "medic", "supply", "progress", "comms"};
+    private static final String[] CARDS = {
+        "lobby", "staging", "squad", "deploy", "points", "medic", "supply", "progress", "comms"
+    };
     private static final UIIcon[] CARD_ICONS = {
         UIIcon.SERVER,
         UIIcon.PLAY,

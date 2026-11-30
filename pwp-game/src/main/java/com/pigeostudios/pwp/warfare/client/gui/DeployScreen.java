@@ -1005,7 +1005,11 @@ public class DeployScreen extends Screen {
         applyCmdBtn.setVisible(false);
         Rect toggle = narrowToggle(l);
         renderNarrowToggle(g, toggle, mx, my, o);
-        Rect row = Rect.of(l.createRow().x(), l.createRow().y(), toggle.x() - Spacing.XS - l.createRow().x(), l.createRow().h());
+        Rect row = Rect.of(
+                l.createRow().x(),
+                l.createRow().y(),
+                toggle.x() - Spacing.XS - l.createRow().x(),
+                l.createRow().h());
         if (mySquadId >= 0) {
             squadInput.setVisible(false);
             createSquadBtn.setVisible(false);
@@ -1238,7 +1242,8 @@ public class DeployScreen extends Screen {
             int bh = WTheme.SMALL_BUTTON_H + Spacing.XXS;
             Rect plate = Rect.of(map.centerX() - w / 2, y, w, lh + Spacing.XS + bh + 2 * Spacing.XS);
             UIDraw.glass(g, plate, o, true);
-            UIDraw.accentBar(g, plate.x(), plate.y(), plate.h(), Spacing.ACCENT_BAR, UIDraw.fade(PWPTheme.Colors.ACCENT, o));
+            UIDraw.accentBar(
+                    g, plate.x(), plate.y(), plate.h(), Spacing.ACCENT_BAR, UIDraw.fade(PWPTheme.Colors.ACCENT, o));
             Rect in = plate.inset(Spacing.SM, Spacing.XS, Spacing.SM, Spacing.XS);
             WDraw.text(
                     g,
@@ -1262,16 +1267,9 @@ public class DeployScreen extends Screen {
         if (cause != null) {
             Rect plate = Rect.of(map.centerX() - w / 2, y, w, lh + 2 * Spacing.XS);
             UIDraw.glass(g, plate, o, true);
-            UIDraw.accentBar(g, plate.x(), plate.y(), plate.h(), Spacing.ACCENT_BAR, UIDraw.fade(PWPTheme.Colors.DANGER, o));
-            WDraw.text(
-                    g,
-                    font,
-                    cause,
-                    plate.inset(Spacing.SM, 0),
-                    Align.CENTER,
-                    PWPTheme.Text.DANGER,
-                    false,
-                    o);
+            UIDraw.accentBar(
+                    g, plate.x(), plate.y(), plate.h(), Spacing.ACCENT_BAR, UIDraw.fade(PWPTheme.Colors.DANGER, o));
+            WDraw.text(g, font, cause, plate.inset(Spacing.SM, 0), Align.CENTER, PWPTheme.Text.DANGER, false, o);
         }
     }
 

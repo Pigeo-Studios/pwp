@@ -57,10 +57,16 @@ public final class DeathInfoService {
         boolean self = shooter == victim;
         // техника: стрелок сидит в машине или задавил её корпусом (прямой источник — не снаряд и не живое)
         Entity ride = shooter != null && shooter.getRootVehicle() != shooter ? shooter.getRootVehicle() : null;
-        Entity ram = direct != null && !(direct instanceof Projectile) && !(direct instanceof LivingEntity) ? direct : null;
+        Entity ram =
+                direct != null && !(direct instanceof Projectile) && !(direct instanceof LivingEntity) ? direct : null;
         boolean vehicle = ride != null || ram != null;
         DeathInfo.Cause cause = DeathInfo.classify(
-                src.is(DamageTypeTags.IS_FALL), src.is(DamageTypeTags.IS_EXPLOSION), strike, shooter != null, self, vehicle);
+                src.is(DamageTypeTags.IS_FALL),
+                src.is(DamageTypeTags.IS_EXPLOSION),
+                strike,
+                shooter != null,
+                self,
+                vehicle);
 
         Component weapon = Component.empty();
         if (DeathInfo.showWeapon(cause) && shooter != null) {

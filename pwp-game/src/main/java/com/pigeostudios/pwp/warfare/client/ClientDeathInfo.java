@@ -60,7 +60,9 @@ public final class ClientDeathInfo {
                 ? Component.translatable(K + "cause." + c + ".named", i.weapon())
                 : Component.translatable(K + "cause." + c);
         if (!i.killer().isEmpty()) {
-            out = Component.translatable(K + "teamkill", i.killer()).append(" · ").append(out);
+            out = Component.translatable(K + "teamkill", i.killer())
+                    .append(" · ")
+                    .append(out);
         }
         if (i.meters() >= 0 && i.bearing() >= 0) {
             var p = Minecraft.getInstance().player;

@@ -153,9 +153,8 @@ public class WarfareDeathScreen extends Screen {
                 g, (width - lineW) / 2, y, lineW, WTheme.DEATH_LINE_H, UIDraw.fade(PWPTheme.Colors.DANGER, a));
         y += WTheme.DEATH_LINE_H + Spacing.SM;
         // чем убит (этап 10): оружие/техника, расстояние и сторона; врага — без ника (DeathInfoService)
-        Component cause = preview
-                ? Component.translatable("gui.pwpwarfare.death.info.cause.fall")
-                : ClientDeathInfo.line();
+        Component cause =
+                preview ? Component.translatable("gui.pwpwarfare.death.info.cause.fall") : ClientDeathInfo.line();
         if (cause != null) {
             UIDraw.centered(
                     g,

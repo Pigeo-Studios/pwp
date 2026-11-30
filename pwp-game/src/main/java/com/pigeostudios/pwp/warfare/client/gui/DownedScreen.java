@@ -128,15 +128,7 @@ public class DownedScreen extends Screen {
                 ? Component.translatable("gui.pwpwarfare.death.info.cause.weapon")
                 : com.pigeostudios.pwp.warfare.client.ClientDeathInfo.line();
         if (cause != null) {
-            WDraw.text(
-                    g,
-                    font,
-                    cause,
-                    causeR,
-                    Align.CENTER,
-                    PWPTheme.Text.DANGER,
-                    false,
-                    1F);
+            WDraw.text(g, font, cause, causeR, Align.CENTER, PWPTheme.Text.DANGER, false, 1F);
         }
 
         Component ally = allyStatus();
