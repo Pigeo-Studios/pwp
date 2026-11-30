@@ -9,6 +9,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.pigeostudios.pwp.warfare.vehicles.Division;
+import com.pigeostudios.pwp.warfare.vehicles.DivisionPlan;
 import com.pwp.api.match.GameModes;
 import com.pwp.api.match.ModePatterns;
 import java.io.IOException;
@@ -20,6 +22,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
@@ -181,13 +185,120 @@ class ModeLayoutTest {
                 .findFirst()
                 .orElseThrow();
         assertTrue(dist(firstBlue, micro.mainOf(Team.BLUE)) < dist(firstBlue, micro.mainOf(Team.RED)));
-        assertTrue(micro.vehicleSlots().isEmpty(), "в «Микро» техники нет — площадок тоже");
+        // «Плацдарм» — с техникой: у каждой команды снабжение и лёгкая машина в своём мейне участка, на поверхности
+        for (Team t : Team.values()) {
+            List<String> roles = new ArrayList<>();
+            for (MapLayout.VehicleSlot s : micro.vehicleSlots()) {
+                if (s.team() != t) continue;
+                roles.add(s.role());
+                assertTrue(micro.mainOf(t).containsXZ(s.pos().x() + 0.5, s.pos().z() + 0.5), t + ": площадка в мейне");
+                assertTrue(s.onSurface(), t + ": высота участка заранее неизвестна — площадка на поверхности");
+            }
+            assertTrue(roles.contains("SUPPLY"), t + ": снабжение " + roles);
+            assertTrue(roles.size() >= 2 && roles.size() <= 3, t + ": 2–3 площадки " + roles);
+        }
 
         MapLayout warmup = MapLayoutCodec.read(matchRoot(map, "warmup")).layout();
         assertEquals(1, warmup.points().size(), "разминка — одна точка");
         for (Team t : Team.values()) {
             double d = dist(warmup.points().get(0), warmup.mainOf(t));
             assertTrue(d >= 250 && d <= 400, t + ": разминка, от мейна до точки " + d);
+        }
+    }
+
+    // ---------- техника во всех режимах, кроме разминки (решение владельца 30.11.2026) ----------
+
+    @Test
+    void everyModeButWarmupHasPadsForBothTeams() throws IOException {
+        for (Path cfg : maps()) {
+            JsonObject map = read(cfg);
+            for (GameModes.Mode mode : GameModes.all()) {
+                boolean declared =
+                        map.has("modes") && map.getAsJsonObject("modes").has(mode.id());
+                // optIn-режим, не объявленный картой, на ней не запускается
+                if (mode.optIn() && !declared) continue;
+                MapLayout l = MapLayoutCodec.read(matchRoot(map, mode.id())).layout();
+                for (Team t : Team.values()) {
+                    long pads =
+                            l.vehicleSlots().stream().filter(s -> s.team() == t).count();
+                    if (mode.vehicles()) assertTrue(pads >= 1, cfg + " " + mode.id() + " " + t + ": нет площадок");
+                    else assertEquals(0, pads, cfg + " " + mode.id() + " " + t + ": в разминке площадок нет");
+                }
+            }
+        }
+    }
+
+    /** Пул фракции из content/factions/<ф>/vehicles.toml: имя машины → категория (роль). */
+    private static Map<String, String> pool(Path faction) throws IOException {
+        Map<String, String> out = new HashMap<>();
+        String toml = Files.readString(faction.resolve("vehicles.toml"), StandardCharsets.UTF_8);
+        for (String block : toml.split("\\[\\[vehicle\\]\\]")) {
+            Matcher name = Pattern.compile("(?m)^name\\s*=\\s*\"([^\"]+)\"").matcher(block);
+            Matcher cat = Pattern.compile("(?m)^category\\s*=\\s*\"([^\"]*)\"").matcher(block);
+            if (name.find() && cat.find()) out.put(name.group(1), cat.group(1));
+        }
+        return out;
+    }
+
+    /** Дивизия из content/factions/<ф>/divisions/<id>.toml (только то, что нужно раздаче). */
+    private static Division division(Path toml) throws IOException {
+        String s = Files.readString(toml, StandardCharsets.UTF_8);
+        Matcher sizes = Pattern.compile("(?m)^map_sizes\\s*=\\s*\"([^\"]*)\"").matcher(s);
+        java.util.Set<Division.MapSize> set = new java.util.HashSet<>();
+        if (sizes.find()) {
+            for (String x : sizes.group(1).split(",")) if (!x.isBlank()) set.add(Division.MapSize.valueOf(x.trim()));
+        }
+        List<Division.Entry> entries = new ArrayList<>();
+        Matcher e = Pattern.compile(
+                        "role\\s*=\\s*\"([^\"]+)\",\\s*vehicleName\\s*=\\s*\"([^\"]+)\",\\s*count\\s*=\\s*(\\d+)")
+                .matcher(s);
+        while (e.find()) entries.add(new Division.Entry(e.group(1), e.group(2), Integer.parseInt(e.group(3)), 0));
+        String id = toml.getFileName().toString().replace(".toml", "");
+        return new Division("", id, id, java.util.Set.of(), set, entries);
+    }
+
+    @Test
+    void microPadsGetSupplyAndLightVehicleForEveryFaction() throws IOException {
+        Path cfg = MAPS.resolve("takmachka").resolve("map_config.json");
+        Path factions = Path.of("..", "content", "factions");
+        if (!Files.isRegularFile(cfg) || !Files.isDirectory(factions)) return;
+        MapLayout micro = MapLayoutCodec.read(matchRoot(read(cfg), "micro")).layout();
+        List<DivisionPlan.Slot> slots = new ArrayList<>();
+        for (MapLayout.VehicleSlot s : micro.vehicleSlots()) {
+            if (s.team() == Team.BLUE) slots.add(new DivisionPlan.Slot(s.role(), s.vehicleName()));
+        }
+        List<Path> dirs;
+        try (Stream<Path> st = Files.list(factions)) {
+            dirs = st.filter(Files::isDirectory).sorted().toList();
+        }
+        assertEquals(6, dirs.size(), "6 фракций");
+        for (Path f : dirs) {
+            Map<String, String> pool = pool(f);
+            List<Division> all = new ArrayList<>();
+            try (Stream<Path> st = Files.list(f.resolve("divisions"))) {
+                for (Path d : st.filter(p -> p.toString().endsWith(".toml")).toList()) all.add(division(d));
+            }
+            // какую дивизию выберет малый режим — любая из подходящих (выбор случайный): проверяем все
+            List<Division> fitting = new ArrayList<>();
+            for (Division d : all) {
+                if (d.fits("micro", DivisionPlan.sizeFor("micro", Division.MapSize.LARGE))) fitting.add(d);
+            }
+            assertFalse(fitting.isEmpty(), f + ": нет дивизии для малой карты");
+            for (Division d : fitting) {
+                List<DivisionPlan.Pick> picks = DivisionPlan.assign(slots, pool, d);
+                for (int i = 0; i < picks.size(); i++) {
+                    assertNotNull(
+                            picks.get(i).vehicleName(),
+                            f.getFileName() + "/" + d.id() + ": пустая площадка " + slots.get(i));
+                }
+                assertTrue(
+                        picks.stream().anyMatch(p -> "SUPPLY".equals(pool.get(p.vehicleName()))),
+                        f.getFileName() + "/" + d.id() + ": нет снабжения");
+            }
+            // без дивизий (core недоступен) — прежний пул: тоже выходит машина на каждую площадку
+            for (DivisionPlan.Pick p : DivisionPlan.assign(slots, pool, null)) {
+                assertNotNull(p.vehicleName(), f.getFileName() + ": без дивизии площадка пустая");
+            }
         }
     }
 }

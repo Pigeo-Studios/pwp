@@ -53,7 +53,8 @@ class GameModesTest {
     void skirmishAnyOrder() {
         List<PointState> all = List.of(a("NEUTRAL"), b("NEUTRAL"), c("RED"));
         for (PointState p : all) assertTrue(GameModes.canCapture(GameModes.SKIRMISH, p, "BLUE", all, "RED"));
-        assertFalse(GameModes.SKIRMISH.vehicles());
+        assertTrue(GameModes.SKIRMISH.vehicles(), "техника во всех режимах, кроме разминки");
+        assertTrue(GameModes.SKIRMISH.small());
     }
 
     @Test
@@ -62,7 +63,7 @@ class GameModesTest {
         assertNull(GameModes.byId("tdm"));
         assertEquals(GameModes.AAS, GameModes.orAas(null));
         assertEquals(List.of(GameModes.AAS, GameModes.INVASION, GameModes.RAAS), GameModes.votable(null));
-        // «Стычка» в голосовании не предлагается, даже если карта её объявила (30.11.2026: малый онлайн — «Микро»)
+        // «Стычка» в голосовании не предлагается, даже если карта её объявила (30.11.2026: малый онлайн — «Плацдарм»)
         assertEquals(
                 List.of(GameModes.AAS, GameModes.INVASION, GameModes.RAAS),
                 GameModes.votable(Set.of("invasion", "SKIRMISH")));
@@ -88,7 +89,8 @@ class GameModesTest {
     @Test
     void microModeIsSmallAndCapped() {
         assertEquals(GameModes.MICRO, GameModes.byId("MICRO"));
-        assertFalse(GameModes.MICRO.vehicles());
+        assertTrue(GameModes.MICRO.vehicles(), "«Плацдарм» — с техникой (площадки своего участка)");
+        assertEquals(GameModes.MICRO, GameModes.byIdOrName("ПЛАЦДАРМ"), "подпись лобби → режим");
         assertEquals(
                 List.of(GameModes.AAS, GameModes.INVASION, GameModes.RAAS, GameModes.MICRO),
                 GameModes.votable(Set.of("micro")));
@@ -117,5 +119,45 @@ class GameModesTest {
         assertFalse(GameModes.isSmall(null), "неизвестный режим — как AAS");
         assertTrue(GameModes.declared(Set.of("WARMUP"), GameModes.WARMUP));
         assertFalse(GameModes.declared(null, GameModes.WARMUP));
+    }
+
+    @Test
+    void vehiclesInEveryModeButWarmup() {
+        for (GameModes.Mode m : GameModes.all()) {
+            assertEquals(m != GameModes.WARMUP, m.vehicles(), m.id());
+            assertEquals(m.vehicles(), GameModes.hasVehicles(m.id()));
+        }
+        assertTrue(GameModes.hasVehicles(null), "неизвестный режим — как AAS");
+        // «малый» — размер боя, а не отсутствие техники
+        assertTrue(GameModes.isSmall("micro") && GameModes.hasVehicles("micro"));
+        assertFalse(GameModes.isSmall("training"));
+        assertFalse(GameModes.isSmall("raas"));
+        assertFalse(GameModes.isSmall("invasion"));
+    }
+
+    @Test
+    void iconPerMode() {
+        for (GameModes.Mode m : GameModes.all()) assertEquals(m.id(), GameModes.icon(m.id()));
+        assertEquals("aas", GameModes.icon("Advance and Secure"));
+        assertEquals("invasion", GameModes.icon("INVASION"));
+        assertEquals("aas", GameModes.icon("tdm"), "неизвестный — значок AAS");
+        assertEquals("aas", GameModes.icon(null));
+    }
+
+    @Test
+    void descriptionsShortAndSelfContained() {
+        for (GameModes.Mode m : GameModes.all()) {
+            assertTrue(
+                    m.description().length() <= 110,
+                    m.id() + ": " + m.description().length());
+            for (GameModes.Mode other : GameModes.all()) {
+                if (other == m) continue;
+                assertFalse(
+                        m.description()
+                                .toLowerCase()
+                                .contains(other.displayName().toLowerCase()),
+                        m.id() + " ссылается на " + other.id());
+            }
+        }
     }
 }

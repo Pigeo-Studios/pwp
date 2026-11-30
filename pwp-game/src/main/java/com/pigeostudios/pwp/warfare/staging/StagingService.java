@@ -275,7 +275,7 @@ public final class StagingService {
     /** Раз в секунду ожидания: выставить технику, как только пулы фракций загружены (БД асинхронно). */
     public static void tickVehicles(ServerLevel level, WarfareWorldData data) {
         if (vehiclesFilled) return;
-        if (!com.pwp.api.match.GameModes.orAas(data.match.gameMode).vehicles()) return; // режим без техники
+        if (!com.pwp.api.match.GameModes.orAas(data.match.gameMode).vehicles()) return; // режим без техники (Разминка)
         if (data.vehicles.blueFactionVehicles.isEmpty() && data.vehicles.redFactionVehicles.isEmpty()) return;
         data.fillVehicleSpawnersFromFactionDefaults(level);
         data.setDirty();
@@ -287,7 +287,7 @@ public final class StagingService {
         if (!com.pwp.api.match.GameModes.orAas(data.match.gameMode).vehicles()) {
             vehiclesFilled = false;
             lastInside.clear();
-            return; // режим без техники (Стычка)
+            return; // режим без техники (Разминка)
         }
         if (vehiclesFilled) data.retryPendingVehicleSpawners(level);
         else data.fillVehicleSpawnersFromFactionDefaults(level);

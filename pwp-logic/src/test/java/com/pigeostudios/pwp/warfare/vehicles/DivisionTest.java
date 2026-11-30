@@ -113,6 +113,36 @@ class DivisionTest {
     }
 
     @Test
+    void smallModeChoosesLightDivisionOnBigMap() {
+        Division light = new Division("usa", "light", "Light", Set.of(), Set.of(MapSize.SMALL), List.of());
+        Division heavy =
+                new Division("usa", "heavy", "Heavy", Set.of(), Set.of(MapSize.MEDIUM, MapSize.LARGE), List.of());
+        List<Division> all = List.of(heavy, light);
+        // участок «Плацдарма» лежит на 2,5-км карте: по границе вышла бы тяжёлая дивизия, малый бой берёт лёгкую
+        for (int seed = 0; seed < 20; seed++) {
+            assertEquals(
+                    "light",
+                    DivisionPlan.choose(all, null, "micro", MapSize.LARGE, new Random(seed))
+                            .id());
+            assertEquals(
+                    "light",
+                    DivisionPlan.choose(all, null, "skirmish", null, new Random(seed))
+                            .id());
+        }
+        assertEquals(
+                "heavy",
+                DivisionPlan.choose(all, "heavy", "micro", MapSize.LARGE, rng()).id(),
+                "выбор админа");
+        assertEquals(MapSize.LARGE, DivisionPlan.sizeFor("aas", MapSize.LARGE));
+        assertNull(DivisionPlan.sizeFor("raas", null));
+        assertEquals(MapSize.SMALL, DivisionPlan.sizeFor("MICRO", MapSize.MEDIUM));
+    }
+
+    private static Random rng() {
+        return new Random(7);
+    }
+
+    @Test
     void mapSizeClasses() {
         assertEquals(MapSize.SMALL, MapSize.of(200, 300));
         assertEquals(MapSize.MEDIUM, MapSize.of(301, 100));

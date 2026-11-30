@@ -6,7 +6,7 @@ import java.util.List;
 
 /**
  * Сидинг (этап 10 ROADMAP): при малом онлайне сервер не должен запускать большой бой на пол-команды. Онлайн
- * лобби меньше {@code seedingBelow} — в голосовании остаются только малые режимы (без техники, как «Микро»),
+ * лобби меньше {@code seedingBelow} — в голосовании остаются только малые режимы ({@link GameModes.Mode#small}, как «Плацдарм»),
  * если карта их объявила; иначе список не меняется (лучше обычный бой, чем никакого).
  *
  * <p>Ниже {@link #WARMUP_BELOW} игроков (1–5) — «Разминка» ({@link GameModes#WARMUP}), если карта её объявила:
@@ -14,7 +14,7 @@ import java.util.List;
  * ({@link #warmupOver}) и лобби голосует за обычный бой. {@code seedingBelow = 0} выключает и разминку.
  */
 public final class Seeding {
-    /** С этого онлайна — настоящий бой («Микро»), ниже — разминка. */
+    /** С этого онлайна — настоящий бой («Плацдарм»), ниже — разминка. */
     public static final int WARMUP_BELOW = 6;
 
     private Seeding() {}
@@ -26,7 +26,7 @@ public final class Seeding {
     public static List<GameModes.Mode> modes(List<GameModes.Mode> votable, int online, int seedingBelow) {
         if (!active(online, seedingBelow)) return votable;
         List<GameModes.Mode> small = new ArrayList<>();
-        for (GameModes.Mode m : votable) if (!m.vehicles()) small.add(m);
+        for (GameModes.Mode m : votable) if (m.small()) small.add(m);
         return small.isEmpty() ? votable : List.copyOf(small);
     }
 

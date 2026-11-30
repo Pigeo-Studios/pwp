@@ -37,6 +37,16 @@
             "spawns": {
                 "BLUE": { "dimension": "minecraft:overworld", "x": 250, "z": -720 },
                 "RED": { "dimension": "minecraft:overworld", "x": 540, "z": 570 }
+            },
+            "vehicleSpawners": {
+                "BLUE": [
+                    { "role": "SUPPLY", "x": 243, "y": 65, "z": -700, "yaw": 0, "surface": true },
+                    { "role": "MRAP", "x": 257, "y": 65, "z": -700, "yaw": 0, "surface": true }
+                ],
+                "RED": [
+                    { "role": "SUPPLY", "x": 533, "y": 65, "z": 550, "yaw": 180, "surface": true },
+                    { "role": "MRAP", "x": 547, "y": 65, "z": 550, "yaw": 180, "surface": true }
+                ]
             }
         },
         "warmup": {

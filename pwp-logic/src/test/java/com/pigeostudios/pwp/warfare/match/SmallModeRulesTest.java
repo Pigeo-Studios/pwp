@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Arrays;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class SmallModeRulesTest {
@@ -18,14 +20,23 @@ class SmallModeRulesTest {
     }
 
     @Test
-    void fobWithoutTruckWhereNoLogistics() {
-        assertFalse(SmallModeRules.fobNeedsLogistics("micro", true));
-        assertFalse(SmallModeRules.fobNeedsLogistics("skirmish", true));
-        assertTrue(SmallModeRules.fobNeedsLogistics("aas", true));
-        assertTrue(SmallModeRules.fobNeedsLogistics("raas", true));
-        assertFalse(SmallModeRules.fobNeedsLogistics("aas", false), "правило выключено в конфиге");
-        assertEquals(SmallModeRules.NO_LOGISTICS_FOB_SUPPLY, SmallModeRules.fobStartSupply("micro"));
-        assertEquals(0, SmallModeRules.fobStartSupply("aas"), "в AAS запас везёт логистика, как в Squad");
+    void fobWithoutTruckOnlyWithoutLogistics() {
+        // как в Squad: есть грузовик снабжения — радио у грузовика, ФОБ с нуля (в любом режиме, и в «Плацдарме»)
+        assertTrue(SmallModeRules.fobNeedsLogistics(true, true));
+        assertEquals(0, SmallModeRules.fobStartSupply(true), "запас везёт логистика");
+        // логистики нет («Разминка», дивизия без снабжения) — радио без грузовика, ФОБ с запасом одного грузовика
+        assertFalse(SmallModeRules.fobNeedsLogistics(true, false));
+        assertEquals(SmallModeRules.NO_LOGISTICS_FOB_SUPPLY, SmallModeRules.fobStartSupply(false));
+        assertFalse(SmallModeRules.fobNeedsLogistics(false, true), "правило выключено в конфиге");
+    }
+
+    @Test
+    void logisticsIsSupplyPadOfTheTeam() {
+        assertTrue(SmallModeRules.teamHasLogistics(List.of("MRAP", " supply ")));
+        assertTrue(SmallModeRules.teamHasLogistics(Arrays.asList(null, "SUPPLY")));
+        assertFalse(SmallModeRules.teamHasLogistics(List.of("TRANSPORT", "MRAP", "GROUND")));
+        assertFalse(SmallModeRules.teamHasLogistics(List.of()), "площадок нет (Разминка)");
+        assertFalse(SmallModeRules.teamHasLogistics(null));
     }
 
     @Test
@@ -35,7 +46,7 @@ class SmallModeRulesTest {
         assertEquals(30, SmallModeRules.minRallyPointDistance("micro", 30), "меньше настроенного не поднимаем");
         assertEquals(100, SmallModeRules.minHubDistance("micro", 150));
         assertEquals(150, SmallModeRules.minHubDistance("aas", 150));
-        // участок «Микро»: соседние точки в ~240 блоках — между ними есть место для ралли
+        // участок «Плацдарм»: соседние точки в ~240 блоках — между ними есть место для ралли
         assertTrue(240 / 2 > SmallModeRules.minRallyPointDistance("micro", 150));
     }
 }

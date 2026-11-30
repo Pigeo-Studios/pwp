@@ -1,5 +1,6 @@
 package com.pigeostudios.pwp.warfare.vehicles;
 
+import com.pwp.api.match.GameModes;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -28,10 +29,12 @@ public final class DivisionPlan {
     /**
      * Дивизия для команды: {@code requestedId} (выбор лобби/админа), если есть у фракции; иначе случайная из
      * подходящих режиму и размеру карты; нет подходящих — случайная любая; дивизий нет — null (прежний пул).
+     * Малый режим ({@link GameModes#isSmall}: «Плацдарм», «Стычка») — как малая карта ({@link #sizeFor}).
      */
     public static Division choose(
             List<Division> divisions, String requestedId, String mode, Division.MapSize size, Random rng) {
         if (divisions == null || divisions.isEmpty()) return null;
+        size = sizeFor(mode, size);
         if (requestedId != null && !requestedId.isBlank()) {
             for (Division d : divisions) if (d.id().equalsIgnoreCase(requestedId.trim())) return d;
         }
@@ -39,6 +42,15 @@ public final class DivisionPlan {
         for (Division d : divisions) if (d.fits(mode, size)) fitting.add(d);
         List<Division> from = fitting.isEmpty() ? divisions : fitting;
         return from.get(rng.nextInt(from.size()));
+    }
+
+    /**
+     * Размер карты для выбора дивизии: в малом режиме — {@link Division.MapSize#SMALL} (лёгкая дивизия: снабжение,
+     * транспорт, MRAP), даже если участок лежит на большой карте (takmachka — 2,5 км, по границе вышла бы танковая);
+     * иначе — как есть.
+     */
+    public static Division.MapSize sizeFor(String mode, Division.MapSize size) {
+        return GameModes.isSmall(mode) ? Division.MapSize.SMALL : size;
     }
 
     /**

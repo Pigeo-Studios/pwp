@@ -262,6 +262,19 @@ public record MapLayout(
         public boolean effFixed() {
             return fixed != null && fixed;
         }
+
+        /**
+         * {@code "surface": true} в map_config — площадка встаёт на поверхность (высота по рельефу при выставлении
+         * техники, {@code y} слота — запасная): для участков, где высоту рельефа заранее не знают (как спавн без
+         * {@code y}).
+         */
+        public boolean onSurface() {
+            var e = extra.get(SURFACE);
+            return e != null && e.isJsonPrimitive() && e.getAsJsonPrimitive().isBoolean() && e.getAsBoolean();
+        }
+
+        /** Ключ флага {@link #onSurface()} в слоте map_config. */
+        public static final String SURFACE = "surface";
     }
 
     /** Граница зоны ({@code mapBounds}): квадрат со стороной {@code sizeBlocks}. Поля nullable — нет ключа. */

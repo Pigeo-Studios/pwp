@@ -150,7 +150,7 @@ public class PacketRadioAction {
                 return;
             }
 
-            // малые режимы без техники («Микро») — ближе (SmallModeRules), участок маленький
+            // малые режимы («Плацдарм», «Стычка») — ближе (SmallModeRules), участок маленький
             String mode = data.match.gameMode;
             int minHub = com.pigeostudios.pwp.warfare.match.SmallModeRules.minHubDistance(
                     mode, WarfareConfig.MIN_HUB_DISTANCE.get());
@@ -163,10 +163,12 @@ public class PacketRadioAction {
                 }
             }
 
-            // как в Squad: радио ставят у своей логистики (грузовик в 30 блоках), ящик больше не нужен; в режиме
-            // без техники грузовиков нет — радио ставится без него (SmallModeRules.fobNeedsLogistics)
+            // как в Squad: радио ставят у своей логистики (грузовик в 30 блоках), ящик больше не нужен; если у команды
+            // в этом матче логистики нет совсем («Разминка», дивизия без снабжения) — радио ставится без грузовика
+            // (SmallModeRules.fobNeedsLogistics)
+            boolean logistics = data.vehicles.teamHasLogistics(playerTeam);
             if (com.pigeostudios.pwp.warfare.match.SmallModeRules.fobNeedsLogistics(
-                            mode, WarfareConfig.HUB_PLACEMENT_REQUIRES_CRATE.get())
+                            WarfareConfig.HUB_PLACEMENT_REQUIRES_CRATE.get(), logistics)
                     && !player.isCreative()) {
                 AABB area = new AABB(targetPos).inflate(30.0);
                 boolean truck = !level.getEntities(
@@ -193,7 +195,7 @@ public class PacketRadioAction {
             data.structures.hubs.add(new WarfareWorldData.HubInfo(
                     targetPos, playerTeam, false, level.dimension().location().toString()));
             // без логистики запас привезти некому — новый ФОБ сразу с запасом одного грузовика
-            int start = com.pigeostudios.pwp.warfare.match.SmallModeRules.fobStartSupply(mode);
+            int start = com.pigeostudios.pwp.warfare.match.SmallModeRules.fobStartSupply(logistics);
             if (start > 0 && level.getBlockEntity(targetPos) instanceof HubBlockEntity hub) {
                 hub.addMaterials(start);
                 hub.addAmmo(start);
@@ -256,7 +258,7 @@ public class PacketRadioAction {
             ServerPlayer player, ServerLevel level, String team, WarfareWorldData.Squad squad, WarfareWorldData data) {
         BlockPos pos = player.blockPosition();
 
-        // малые режимы («Микро»: точки в ~250 блоках) — ралли ближе к точкам (SmallModeRules)
+        // малые режимы («Плацдарм»: точки в ~250 блоках) — ралли ближе к точкам (SmallModeRules)
         int minRally = com.pigeostudios.pwp.warfare.match.SmallModeRules.minRallyPointDistance(
                 data.match.gameMode, WarfareConfig.MIN_RALLY_POINT_DISTANCE.get());
         for (WarfareWorldData.CapturePoint point : data.match.capturePoints) {

@@ -33,6 +33,23 @@ public final class VehicleRegistry {
         return pos == null ? null : pads.get(pos);
     }
 
+    /**
+     * Есть ли у команды логистика в этом матче — площадка с машиной снабжения ({@code SmallModeRules.teamHasLogistics}):
+     * от этого зависит, нужен ли грузовик для радио ФОБа и стартовый запас ФОБа. Категория — из пула, без неё — по
+     * маркеру машины.
+     */
+    public boolean teamHasLogistics(String team) {
+        List<String> categories = new ArrayList<>();
+        for (VehiclePad pad : pads.values()) {
+            if (!pad.team.equalsIgnoreCase(team) || !pad.hasVehicle()) continue;
+            categories.add(
+                    pad.category == null || pad.category.isBlank()
+                            ? com.pigeostudios.pwp.warfare.vehicles.VehicleCategory.ofLegacyType(pad.markerType())
+                            : pad.category);
+        }
+        return com.pigeostudios.pwp.warfare.match.SmallModeRules.teamHasLogistics(categories);
+    }
+
     /** Пишет свои ключи в корень тега WarfareWorldData (формат прежний). */
     public void save(CompoundTag tag) {
         ListTag vehicleList = new ListTag();

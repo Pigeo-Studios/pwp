@@ -223,10 +223,35 @@ public class WarfareWorldData extends SavedData {
                 s.effYaw(),
                 s.effFixed());
         var extra = s.extra();
+        ConfigVehicleSpawner added =
+                this.vehicles.configVehicleSpawners.get(this.vehicles.configVehicleSpawners.size() - 1);
         if (extra.has("size") && extra.get("size").isJsonPrimitive()) {
-            this.vehicles.configVehicleSpawners.get(this.vehicles.configVehicleSpawners.size() - 1).size =
-                    extra.get("size").getAsString();
+            added.size = extra.get("size").getAsString();
         }
+        added.surface = s.onSurface();
+    }
+
+    /**
+     * Площадка «на поверхности» ({@code "surface": true} в map_config): высота — верх рельефа под площадкой (наибольшая
+     * по углам и центру, чтобы машина не встала в склон), один раз за матч; чанк грузится, как у спавна без y.
+     */
+    private void resolveSurface(ConfigVehicleSpawner cfg, ServerLevel level) {
+        if (!cfg.surface) return;
+        int half = VehicleCategory.padSize(cfg.role, cfg.size).half;
+        int best = Integer.MIN_VALUE;
+        for (int dx = -half; dx <= half; dx += Math.max(1, half)) {
+            for (int dz = -half; dz <= half; dz += Math.max(1, half)) {
+                int x = cfg.x + dx, z = cfg.z + dz;
+                level.getChunk(x >> 4, z >> 4);
+                best = Math.max(
+                        best,
+                        level.getHeight(
+                                net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z));
+            }
+        }
+        if (best > level.getMinBuildHeight()) cfg.y = best;
+        else PWP_LOG.warn("Площадка {} {},{}: рельеф не найден — y из map_config ({})", cfg.team, cfg.x, cfg.z, cfg.y);
+        cfg.surface = false; // высота найдена — дальше как обычный слот
     }
 
     // Слоты, чей чанк на момент старта матча не был загружен — доустанавливаются
@@ -237,6 +262,7 @@ public class WarfareWorldData extends SavedData {
         this.vehicles.pendingVehicleSpawners.clear();
         Set<BlockPos> keep = new HashSet<>();
         for (ConfigVehicleSpawner cfg : this.vehicles.configVehicleSpawners) {
+            resolveSurface(cfg, level);
             keep.add(new BlockPos(cfg.x, cfg.y, cfg.z));
             applyConfigVehicleSpawner(cfg, level);
         }
@@ -1345,6 +1371,8 @@ public class WarfareWorldData extends SavedData {
         public boolean fixed;
         /** Размер площадки S/M/L/HELI из map_config; "" — по роли. */
         public String size = "";
+        /** Высота ещё не найдена: встать на поверхность ({@code "surface": true} в map_config). */
+        public boolean surface;
     }
 
     public static class VehicleRecord {

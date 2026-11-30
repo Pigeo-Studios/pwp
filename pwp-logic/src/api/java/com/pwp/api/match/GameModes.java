@@ -11,20 +11,25 @@ import java.util.Locale;
  * {@link Mode}; особые правила Invasion (блокировка точек, бонус атакующим) остаются в матче.
  *
  * <ul>
- *   <li>{@code aas} — Advance and Secure: точки по цепочке приоритетов, техника есть;
+ *   <li>{@code aas} — Advance and Secure: точки по цепочке приоритетов;
  *   <li>{@code invasion} — защитник держит все точки, атакующий берёт по цепочке;
- *   <li>{@code skirmish} — «Стычка»: любая точка в любом порядке, без техники. В голосовании лобби не
- *       предлагается (30.11.2026: малый онлайн играет «Микро»), режим остаётся для админки и старых карт.
+ *   <li>{@code skirmish} — «Стычка»: малый режим, любая точка в любом порядке. В голосовании лобби не
+ *       предлагается (30.11.2026: малый онлайн играет «Плацдарм»), режим остаётся для админки и старых карт.
  *   <li>{@code raas} — Random AAS: как AAS, но цепочка точек каждый матч новая (по одной точке из каждого «слоя»
  *       между мейнами, см. {@code RaasChain}); одна карта — разные бои.
- *   <li>{@code micro} — «Микро»: до {@link #MICRO_MAX_PLAYERS} игроков (5 на 5 … 10 на 10), без техники, любые точки,
- *       четверть тикетов; карта объявляет {@code modes.micro} и может задать свой малый набор точек ({@code pattern}).
+ *   <li>{@code micro} — «Плацдарм» (id прежний — {@code micro}, его хранят map_config и БД): до
+ *       {@link #MICRO_MAX_PLAYERS} игроков (5 на 5 … 10 на 10), любые точки, четверть тикетов, техника — площадки
+ *       своего участка; карта объявляет {@code modes.micro} и может задать свой малый набор точек ({@code pattern}).
  *   <li>{@code warmup} — «Разминка» при 1–5 игроках ({@link Seeding#WARMUP_BELOW}): одна точка, без тикетов,
- *       быстрый респаун, без AFK-кика. В голосовании нет — её выбирает сидинг, если карта объявила
+ *       быстрый респаун, без AFK-кика, единственный режим без техники. В голосовании нет — её выбирает сидинг, если карта объявила
  *       {@code modes.warmup}; с {@link Seeding#WARMUP_BELOW} игроков матч кончается и лобби запускает обычный.
  *   <li>{@code training} — «Стрельбище»: тренировка без счёта — тикеты не тратятся, лимиты ролей сняты, быстрый
  *       респаун. Только если карта объявила {@code modes.training}.
  * </ul>
+ *
+ * <p>Техника есть во всех режимах, кроме «Разминки» (решение владельца 30.11.2026). «Малый» режим ({@link
+ * Mode#small}) — про размер боя (короткое ожидание, ближе ралли и ФОБы, меньше тикетов, лёгкая дивизия), а не про
+ * технику; ФОБ без грузовика — только если у команды нет логистики ({@code SmallModeRules.fobNeedsLogistics}).
  */
 public final class GameModes {
 
@@ -39,84 +44,95 @@ public final class GameModes {
     }
 
     /**
-     * Режим. {@code displayName}/{@code description} — подписи лобби (как прежние MODE_* лобби, не переведены);
-     * {@code optIn} — предлагать в голосовании, только если карта объявила режим.
+     * Режим. {@code displayName}/{@code description} — подписи лобби (рус.; клиент берёт перевод
+     * {@code pwp_core.mode.<id>}); {@code vehicles} — площадки техники выставляются; {@code optIn} — предлагать в
+     * голосовании, только если карта объявила режим; {@code small} — малый бой (короткое ожидание, ближе ралли/ФОБы,
+     * меньше тикетов, лёгкая дивизия, в сидинге).
      */
     public record Mode(
-            String id, String displayName, String description, Order order, boolean vehicles, boolean optIn) {}
+            String id,
+            String displayName,
+            String description,
+            Order order,
+            boolean vehicles,
+            boolean optIn,
+            boolean small) {}
 
     public static final Mode AAS = new Mode(
             "aas",
             "Advance and Secure",
-            "Обе команды на равных. Захватывайте точки в порядке очереди, чтобы обнулить тикеты противника. Есть"
-                    + " ticket bleed — команда без точек теряет тикеты.",
+            "Захватывайте точки по очереди. Команда без точек теряет тикеты.",
             Order.CHAIN,
             true,
+            false,
             false);
     public static final Mode INVASION = new Mode(
             "invasion",
             "INVASION",
-            "Одна команда защищает все точки, вторая штурмует. Захваченные точки блокируются. Нет ticket bleed."
-                    + " Атакующие получают +100 билетов за захват, защитники теряют всё при потере последней точки.",
+            "Одни держат все точки, другие штурмуют их по очереди. Взятая точка остаётся за штурмующими.",
             Order.DEFEND,
             true,
+            false,
             false);
     public static final Mode SKIRMISH = new Mode(
             "skirmish",
             "СТЫЧКА",
-            "Малый режим для небольшого онлайна: без техники, любые точки в любом порядке. Держите больше точек —"
-                    + " у врага тают тикеты.",
+            "Малый бой: любые точки в любом порядке. Держите больше точек — враг теряет тикеты.",
             Order.FREE,
-            false,
+            true,
+            true,
             true);
 
     public static final Mode RAAS = new Mode(
             "raas",
             "RAAS",
-            "Random Advance and Secure: как AAS, но цепочка точек каждый матч своя — одна карта, разные бои.",
+            "Захватывайте точки по очереди; порядок точек каждый матч новый.",
             Order.CHAIN,
             true,
+            false,
             false);
     public static final Mode TRAINING = new Mode(
             "training",
             "СТРЕЛЬБИЩЕ",
-            "Тренировка: любые роли без лимитов, техника, тикеты не тратятся, быстрый респаун. Попробуй всё без"
-                    + " давления матча.",
+            "Тренировка: любые роли и техника без лимитов, тикеты не тратятся, быстрый респаун.",
             Order.FREE,
             true,
-            true);
+            true,
+            false);
 
+    /** «Плацдарм» — id {@code micro} не меняется (map_config {@code modes.micro}, БД, лобби). */
     public static final Mode MICRO = new Mode(
             "micro",
-            "МИКРО",
-            "Микро-бой до 20 игроков на малом участке карты: без техники, любые точки, короткий матч.",
+            "ПЛАЦДАРМ",
+            "Малый бой за 4 точки: держите больше точек — враг теряет тикеты.",
             Order.FREE,
-            false,
+            true,
+            true,
             true);
 
     public static final Mode WARMUP = new Mode(
             "warmup",
             "РАЗМИНКА",
-            "Разминка, пока игроков мало: одна точка, тикеты не тратятся, быстрый респаун. Наберётся 6 игроков —"
-                    + " начнётся настоящий бой.",
+            "Пока игроков мало: одна точка, тикеты не тратятся, быстрый респаун. С 6 игроков — настоящий бой.",
             Order.FREE,
             false,
+            true,
             true);
 
     private static final List<Mode> ALL = List.of(AAS, INVASION, SKIRMISH, RAAS, TRAINING, MICRO, WARMUP);
 
-    /** Режимы, которые лобби не выносит на голосование: «Стычка» (заменена «Микро»), «Разминку» выбирает сидинг. */
+    /** Режимы, которые лобби не выносит на голосование: «Стычка» (заменена «Плацдармом»), «Разминку» выбирает сидинг. */
     private static final List<Mode> NOT_VOTED = List.of(SKIRMISH, WARMUP);
 
-    /** Лимит игроков матча «Микро» (обе команды вместе). */
+    /** Лимит игроков матча «Плацдарм» (обе команды вместе). */
     public static final int MICRO_MAX_PLAYERS = 20;
 
-    /** Микро-режим: малый матч с лимитом игроков. */
+    /** «Плацдарм» (id {@code micro}): малый матч с лимитом игроков. */
     public static boolean isMicro(String id) {
         return MICRO.id().equalsIgnoreCase(id == null ? "" : id.trim());
     }
 
-    /** Лимит игроков матча: у «Микро» — не больше {@link #MICRO_MAX_PLAYERS}, остальные — как в карте. */
+    /** Лимит игроков матча: у «Плацдарма» — не больше {@link #MICRO_MAX_PLAYERS}, остальные — как в карте. */
     public static int playerCap(String modeId, int mapMaxPlayers) {
         if (!isMicro(modeId)) return mapMaxPlayers;
         return mapMaxPlayers <= 0 ? MICRO_MAX_PLAYERS : Math.min(mapMaxPlayers, MICRO_MAX_PLAYERS);
@@ -151,9 +167,26 @@ public final class GameModes {
         return isTraining(id) || isWarmup(id);
     }
 
-    /** Малый режим без техники и логистики («Микро», «Стычка», «Разминка»): ФОБ без грузовика, короткое ожидание. */
+    /**
+     * Малый режим («Плацдарм», «Стычка», «Разминка»): короткое ожидание, ближе ралли и ФОБы, меньше тикетов, лёгкая
+     * дивизия. Технику не отключает — это {@link Mode#vehicles()}.
+     */
     public static boolean isSmall(String id) {
-        return !orAas(id).vehicles();
+        return orAas(id).small();
+    }
+
+    /** Площадки техники выставляются (все режимы, кроме «Разминки»). */
+    public static boolean hasVehicles(String id) {
+        return orAas(id).vehicles();
+    }
+
+    /**
+     * Имя значка режима — файлы {@code pwp_core_client:textures/gui/modes/<имя>_32.png} и {@code _64.png}
+     * ({@code tools/generate_mode_icons.py}); неизвестный режим — значок AAS.
+     */
+    public static String icon(String idOrName) {
+        Mode m = byIdOrName(idOrName);
+        return (m == null ? AAS : m).id();
     }
 
     private GameModes() {}
@@ -199,12 +232,12 @@ public final class GameModes {
     public static final int SMALL_MODE_MIN_TICKETS = 100;
 
     /**
-     * Тикеты режима по умолчанию из тикетов карты (этап 7b): у малого режима без техники («Стычка») бой короче —
-     * половина тикетов карты (не меньше {@link #SMALL_MODE_MIN_TICKETS}); AAS/Invasion — как в карте.
+     * Тикеты режима по умолчанию из тикетов карты (этап 7b): у малого режима бой короче — «Стычка» половина тикетов
+     * карты, «Плацдарм» четверть (не меньше {@link #SMALL_MODE_MIN_TICKETS}); AAS/Invasion — как в карте.
      */
     public static int ticketsFor(String modeId, int mapTickets) {
         Mode m = orAas(modeId);
-        if (m.vehicles()) return mapTickets;
+        if (!m.small()) return mapTickets;
         if (m == MICRO) return Math.max(SMALL_MODE_MIN_TICKETS, mapTickets / 4);
         return Math.max(SMALL_MODE_MIN_TICKETS, mapTickets / 2);
     }
