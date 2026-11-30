@@ -25,6 +25,7 @@ import java.util.Set;
  *   <li>{@code GET /api/v1/public/bans} — активные баны (ник, причина, до)
  *   <li>{@code GET /api/v1/public/stats?days=7|30} — итоги сервера, онлайн и пик, график матчей/игроков по дням,
  *       популярные режимы и роли (этап 11, кэш 60 с)
+ *   <li>{@code GET /api/v1/public/site} — ссылки сайта (лаунчер, Discord, Telegram, бот) и текст расписания
  *   <li>{@code GET /api/v1/public/seeding} — «до боя не хватает N»: онлайн сети, пороги лобби, идущий матч (этап 9)
  * </ul>
  */
@@ -103,14 +104,33 @@ public class PublicController {
         // задания недели — одни на всех (pwp-logic WeeklyQuests): сайт показывает «чем заняться» без входа
         app.get("/api/v1/public/quests", ctx -> ctx.json(ApiResponse.ok(weekQuests(System.currentTimeMillis()))));
 
-        // ссылки для главной сайта (лаунчер, Discord) — из config.json → site
-        app.get("/api/v1/public/site", ctx -> {
-            var s = com.pwp.core.CoreApplication.config.site;
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("launcherUrl", s == null ? "" : s.launcherUrl);
-            m.put("discordUrl", s == null ? "" : s.discordUrl);
-            ctx.json(ApiResponse.ok(m));
-        });
+        // ссылки и расписание для главной сайта — из config.json → site (siteInfo)
+        app.get("/api/v1/public/site", ctx -> ctx.json(ApiResponse.ok(siteInfo(com.pwp.core.CoreApplication.config.site))));
+    }
+
+    /**
+     * Публичная часть {@code config.json → site}: ссылки (лаунчер, Discord, Telegram-канал, бот регистрации) и текст
+     * расписания. Ссылка не {@code http(s)://} уходит пустой строкой — сайт кладёт её в {@code href}, а пустая прячет
+     * кнопку. Ничего, кроме этих полей, наружу не идёт.
+     */
+    static Map<String, Object> siteInfo(com.pwp.core.CoreApplication.SiteConfig s) {
+        if (s == null) s = new com.pwp.core.CoreApplication.SiteConfig();
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("launcherUrl", safeUrl(s.launcherUrl));
+        m.put("discordUrl", safeUrl(s.discordUrl));
+        m.put("telegramUrl", safeUrl(s.telegramUrl));
+        m.put("botUrl", safeUrl(s.botUrl));
+        String schedule = s.schedule == null ? "" : s.schedule.trim();
+        m.put("schedule", schedule.length() > 200 ? schedule.substring(0, 200) : schedule);
+        return m;
+    }
+
+    static String safeUrl(String url) {
+        if (url == null) return "";
+        String u = url.trim();
+        String low = u.toLowerCase(java.util.Locale.ROOT);
+        boolean web = low.startsWith("https://") || low.startsWith("http://");
+        return web && u.length() <= 300 && u.chars().noneMatch(c -> c <= ' ' || c == '"' || c == '<' || c == '>') ? u : "";
     }
 
     private static Map<String, Object> loadStats(int days) {

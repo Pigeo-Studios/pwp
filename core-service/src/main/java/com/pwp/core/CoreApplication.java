@@ -241,11 +241,18 @@ public class CoreApplication {
         public String artifactsDir = "C:/Users/maska/OneDrive/Desktop/Pwpfiles/anticheat";
     }
 
-    /** Сайт (этап 13): ссылки на главной. Пустое — кнопка не показывается. */
+    /**
+     * Сайт (этап 13): ссылки на главной ({@code GET /api/v1/public/site}). Пустое — кнопка не показывается. По умолчанию —
+     * те же ссылки, что раздаёт Telegram-бот; {@code botUrl} (бот регистрации, {@code https://t.me/<имя>}) вписывает
+     * владелец. {@code schedule} — текст расписания на главной, пусто — сайт пишет расписание шедулера по умолчанию.
+     */
     public static class SiteConfig {
         public boolean enabled = true;
         public String launcherUrl = "https://github.com/Pigeo-Studios/Pwpfiles/releases/latest";
-        public String discordUrl = "";
+        public String discordUrl = "https://discord.gg/f7tTWRGvje";
+        public String telegramUrl = "https://t.me/PROJECTWARFAREPIGEO";
+        public String botUrl = "";
+        public String schedule = "";
     }
 
     /** Ночной бэкап БД (этап 10a). mysqldump пусто — ищется XAMPP, затем mysqldump/mariadb-dump в PATH. */
