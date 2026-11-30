@@ -80,6 +80,7 @@ if ($Start) {
     $run = Join-Path $first "run.bat"
     if (-not (Test-Path $run)) { throw "Нет $run" }
     Write-Host "== Запуск $run"
-    Start-Process -FilePath "cmd.exe" -ArgumentList "/c", "run.bat" -WorkingDirectory $first
+    # .\run.bat — явным путём: при NoDefaultCurrentDirectoryInExePath голое run.bat cmd не находит
+    Start-Process -FilePath "cmd.exe" -ArgumentList "/c", ".\run.bat" -WorkingDirectory $first
 }
 Write-Host "Готово."

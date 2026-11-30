@@ -125,7 +125,7 @@ function Start-Component($row) {
             if (-not (Test-Port 3306)) { return "Сначала база: core без неё не стартует" }
             Start-Window "PWP core-service :8080" $Local $java @("-Xmx512M", "-jar", "`"$coreJar`"", "`"$Local\core-config.json`"")
         }
-        "lobby" { Start-Window "PWP Lobby :25565" $Lobby "cmd.exe" @("/c", "run.bat", "nogui") }
+        "lobby" { Start-Window "PWP Lobby :25565" $Lobby "cmd.exe" @("/c", ".\run.bat", "nogui") }
         "match:*" { return "Матч поднимает лобби: «Начать голосование» или в игре F6 → «Лобби»" }
     }
     return "$($row.Name): запуск..."
