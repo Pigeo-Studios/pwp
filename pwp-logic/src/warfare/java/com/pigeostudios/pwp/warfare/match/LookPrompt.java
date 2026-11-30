@@ -35,7 +35,9 @@ public final class LookPrompt {
         /** Удерживать атаку (ЛКМ) — лопата: разобрать/подкопать. */
         HOLD_ATTACK,
         VEHICLE_MENU,
-        TACTICAL
+        TACTICAL,
+        /** Shift + ПКМ (держать Shift) — тащить раненого. */
+        DRAG
     }
 
     /**
@@ -115,9 +117,12 @@ public final class LookPrompt {
             case MAIN_SUPPLY -> Prompt.info("main_supply");
             case OWN_MINE -> c.shovel() ? Prompt.of("bury_mine", Key.HOLD_USE) : Prompt.info("need_shovel_bury");
             case OWN_MINE_BURIED -> Prompt.info("mine_buried");
+                // с аптечкой в руке — поднять; без неё — ещё и оттащить в укрытие (Shift + ПКМ, как в Squad)
             case DOWNED_ALLY -> c.medic()
-                    ? (c.reviveItem() ? Prompt.of("revive", Key.HOLD_USE) : Prompt.info("take_medkit"))
-                    : Prompt.info("downed").alt("call_medic", Key.TACTICAL);
+                    ? (c.reviveItem()
+                            ? Prompt.of("revive", Key.HOLD_USE)
+                            : Prompt.info("take_medkit").alt("drag", Key.DRAG))
+                    : Prompt.info("downed").alt("call_medic", Key.TACTICAL).alt("drag", Key.DRAG);
                 // лопата в руке, прицел не на постройке: что делают кнопки (как в Squad)
             case NONE -> c.shovel() ? Prompt.of("build", Key.HOLD_USE).alt("shovel_dismantle", Key.HOLD_ATTACK) : null;
         };

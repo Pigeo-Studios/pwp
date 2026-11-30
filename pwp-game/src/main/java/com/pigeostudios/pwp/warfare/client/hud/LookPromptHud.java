@@ -206,6 +206,10 @@ public final class LookPromptHud {
                     "gui.pwpwarfare.prompt.key.hold", com.pwp.coreclient.ui.KeyNames.of(mc.options.keyAttack));
             case VEHICLE_MENU -> com.pwp.coreclient.ui.KeyNames.of(ModKeyBindings.VEHICLE_MENU_KEY);
             case TACTICAL -> com.pwp.coreclient.ui.KeyNames.of(ModKeyBindings.TACTICAL_KEY);
+            case DRAG -> com.pwp.coreclient.ui.KeyNames.of(mc.options.keyShift)
+                    .copy()
+                    .append("+")
+                    .append(use);
         };
     }
 

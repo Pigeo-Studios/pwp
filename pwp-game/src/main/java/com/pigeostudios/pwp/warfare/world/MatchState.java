@@ -141,6 +141,10 @@ public final class MatchState {
             sTag.putInt("Stage", s.stage);
             sTag.putInt("Ticks", s.ticksLeft);
             if (s.owner != null) sTag.putUUID("Owner", s.owner);
+            sTag.putByte("Shape", s.shape);
+            sTag.putFloat("Size", s.size);
+            sTag.putDouble("EndX", s.endX);
+            sTag.putDouble("EndZ", s.endZ);
             artList.add(sTag);
         }
 
@@ -240,6 +244,12 @@ public final class MatchState {
                 s.stage = sTag.getInt("Stage");
                 s.ticksLeft = sTag.getInt("Ticks");
                 if (sTag.hasUUID("Owner")) s.owner = sTag.getUUID("Owner");
+                if (sTag.contains("Size")) {
+                    s.shape = sTag.getByte("Shape");
+                    s.size = sTag.getFloat("Size");
+                    s.endX = sTag.getDouble("EndX");
+                    s.endZ = sTag.getDouble("EndZ");
+                }
                 this.activeStrikes.add(s);
             }
         }

@@ -1864,5 +1864,19 @@
     "pwpwarfare.xp.reason.rally_kill": "Enemy rally destroyed",
     "pwpwarfare.xp.reason.defend": "Defending the point",
     "pwpwarfare.xp.reason.transport": "Troop transport",
-    "pwpwarfare.xp.reason.vehicle_assist": "Vehicle kill assist"
+    "pwpwarfare.xp.reason.vehicle_assist": "Vehicle kill assist",
+    "gui.pwpwarfare.prompt.drag": "Drag",
+    "pwpwarfare.drag.started": "Dragging the wounded: hold Shift and walk backwards",
+    "pwpwarfare.drag.stop.turned": "Turned too sharply — you let go",
+    "pwpwarfare.drag.stop.far": "The wounded got stuck — you let go",
+    "pwpwarfare.drag.no_fire": "You can't shoot while dragging",
+    "pwpwarfare.drag.deny.not_ally": "You can only drag teammates",
+    "pwpwarfare.drag.deny.not_downed": "Not wounded — no need to drag",
+    "pwpwarfare.drag.deny.self_downed": "You are wounded yourself",
+    "pwpwarfare.drag.deny.in_vehicle": "You can't drag from a vehicle",
+    "pwpwarfare.drag.deny.too_far": "Get closer to the wounded",
+    "pwpwarfare.drag.deny.taken": "Someone is already dragging them",
+    "pwpwarfare.drag.deny.paused": "The match is paused",
+    "gui.pwpwarfare.map.art_aim_circle": "Artillery: circle, radius %s m · [%s] — rectangle · LMB — fire · Esc — cancel",
+    "gui.pwpwarfare.map.art_aim_rect": "Artillery: strip %s × %s m, fire walks start to end · wheel — width · [%s] — circle · LMB — fire"
 }

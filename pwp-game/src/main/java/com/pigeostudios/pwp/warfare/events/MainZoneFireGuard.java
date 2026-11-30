@@ -74,7 +74,9 @@ public class MainZoneFireGuard {
     // зарегистрированные на обеих сторонах, на клиенте безопасно no-op.
     public static boolean isFireBlocked(Entity shooter) {
         return shooter instanceof ServerPlayer sp
-                && (WarfareData.of(sp).getBoolean(ZONE_STATE_TAG) || MatchPauseGuard.isFrozen(sp));
+                && (WarfareData.of(sp).getBoolean(ZONE_STATE_TAG)
+                        || MatchPauseGuard.isFrozen(sp)
+                        || com.pigeostudios.pwp.warfare.server.DragService.isDragging(sp));
     }
 
     // Отправляет клиенту сигнал «выстрел заблокирован» не чаще раза в 3 секунды
@@ -82,6 +84,10 @@ public class MainZoneFireGuard {
         if (player == null || player.level() == null) return;
         if (MatchPauseGuard.isFrozen(player)) {
             com.pigeostudios.pwp.warfare.util.PlayerFeedback.deny(player, "pwpwarfare.pause.denied");
+            return;
+        }
+        if (com.pigeostudios.pwp.warfare.server.DragService.isDragging(player)) {
+            com.pigeostudios.pwp.warfare.util.PlayerFeedback.deny(player, "pwpwarfare.drag.no_fire");
             return;
         }
         long now = GameClock.worldTicks(player.level());

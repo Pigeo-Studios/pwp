@@ -76,6 +76,14 @@ class LookPromptTest {
         var notMedic = LookPrompt.of(Target.DOWNED_ALLY, EMPTY);
         assertNotNull(notMedic);
         assertEquals(Key.TACTICAL, notMedic.altKey());
+        // оттащить — любой боец без аптечки в руке
+        assertEquals(Key.DRAG, notMedic.alt2Key());
+        assertEquals(
+                Key.DRAG,
+                LookPrompt.of(Target.DOWNED_ALLY, new Context(false, true, true, false))
+                        .altKey());
+        assertNull(LookPrompt.of(Target.DOWNED_ALLY, new Context(false, false, true, true))
+                .altKey());
         assertNull(LookPrompt.of(Target.NONE, EMPTY));
     }
 

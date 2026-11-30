@@ -317,6 +317,7 @@ public final class PlayerLifecycleEvents {
             com.pigeostudios.pwp.warfare.server.AfkTicker.forget(player);
             com.pigeostudios.pwp.warfare.server.VehicleActionService.forget(player);
             com.pigeostudios.pwp.warfare.server.TacticalActions.forget(player);
+            com.pigeostudios.pwp.warfare.server.DragService.forget(player);
             ServerLevel level = player.serverLevel();
             WarfareWorldData data = WarfareWorldData.get(level);
             // убранный болванчик не «вышел из боя»: без тикета, отряд и кит — как до старта

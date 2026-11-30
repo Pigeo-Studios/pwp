@@ -409,6 +409,10 @@ public class PacketHandler {
         id = com.pigeostudios.pwp.warfare.observe.ObserverPackets.register(INSTANCE, id);
         // 26 (30.11.2026): заставка старта боя (кто против кого, дивизии, режим и карта)
         id = com.pigeostudios.pwp.warfare.server.MatchIntroService.register(INSTANCE, id);
+        // 26: перетаскивание раненого — «тащишь / тебя тащат»
+        id = com.pigeostudios.pwp.warfare.server.DragService.register(INSTANCE, id);
+        // 26: артналёт с формой (круг / прямоугольник)
+        id = com.pigeostudios.pwp.warfare.server.CommanderAbilities.registerV26(INSTANCE, id);
     }
 
     private static String getFactionName(String currentFaction, boolean isBlue) {

@@ -294,6 +294,11 @@ public class PacketSyncGameData {
             b.writeUtf(s.team);
             b.writeInt(s.stage);
             b.writeInt(s.ticksLeft);
+            // зона удара — только своей команде (visibleTo в PacketHandler): форма, размер, конец прямоугольника
+            b.writeByte(s.shape);
+            b.writeFloat(s.size);
+            b.writeDouble(s.endX);
+            b.writeDouble(s.endZ);
         });
         buf.writeBlockPos(msg.blueArtPos);
         buf.writeBlockPos(msg.redArtPos);
@@ -395,6 +400,10 @@ public class PacketSyncGameData {
             WarfareWorldData.ActiveStrike s = new WarfareWorldData.ActiveStrike(b.readBlockPos(), b.readUtf());
             s.stage = b.readInt();
             s.ticksLeft = b.readInt();
+            s.shape = b.readByte();
+            s.size = b.readFloat();
+            s.endX = b.readDouble();
+            s.endZ = b.readDouble();
             return s;
         });
         BlockPos bAP = buf.readBlockPos();

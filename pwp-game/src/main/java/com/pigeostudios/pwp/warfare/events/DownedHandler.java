@@ -255,6 +255,14 @@ public class DownedHandler {
 
                 String reviveItemName = (String) WarfareConfig.REVIVE_ITEM.get();
                 Item reviveItem = (Item) ForgeRegistries.ITEMS.getValue(new ResourceLocation(reviveItemName));
+                // Shift + ПКМ без аптечки в руке — оттащить раненого (любой боец своей команды, как в Squad)
+                if (held.getItem() != reviveItem && medic.isShiftKeyDown()) {
+                    event.setCanceled(true);
+                    if (event.getHand() == net.minecraft.world.InteractionHand.MAIN_HAND) {
+                        com.pigeostudios.pwp.warfare.server.DragService.tryStart(medic, target);
+                    }
+                    return;
+                }
                 if (held.getItem() == reviveItem) {
                     event.setCanceled(true);
                     // как в Squad: поднимает только медик, удерживая предмет REVIVE_TIME_SECONDS
@@ -449,6 +457,21 @@ public class DownedHandler {
     private record ReviveChannel(java.util.UUID target, long startTick, net.minecraft.world.InteractionHand hand) {}
 
     private static final java.util.Map<java.util.UUID, ReviveChannel> REVIVES = new java.util.HashMap<>();
+
+    /** Раненого начали тащить — каналы подъёма на нём сбрасываются (медику — «прервано»). */
+    public static void cancelRevivesOf(ServerPlayer target) {
+        var it = REVIVES.entrySet().iterator();
+        while (it.hasNext()) {
+            var e = it.next();
+            if (!e.getValue().target().equals(target.getUUID())) continue;
+            it.remove();
+            ServerPlayer medic = target.server.getPlayerList().getPlayer(e.getKey());
+            if (medic != null) {
+                medic.displayClientMessage(
+                        Component.translatable("pwpwarfare.revive.cancelled").withStyle(ChatFormatting.YELLOW), true);
+            }
+        }
+    }
 
     @SubscribeEvent
     public static void onReviveTick(net.minecraftforge.event.TickEvent.ServerTickEvent event) {

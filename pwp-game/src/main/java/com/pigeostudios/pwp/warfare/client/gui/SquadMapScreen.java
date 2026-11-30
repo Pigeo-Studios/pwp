@@ -202,7 +202,7 @@ public class SquadMapScreen extends Screen {
         if (contextMenu.isVisible()) contextMenu.render(g, mx, my);
         g.pose().popPose();
         renderAdminTp(g, mx, my);
-        if (pathActive || map.casAim != null) {
+        if (pathActive || map.casAim != null || map.artAim != null) {
             Rect hint =
                     // над линейкой масштаба (нижний левый угол карты) — подсказка на неё налезала
                     l.map()
@@ -213,10 +213,12 @@ public class SquadMapScreen extends Screen {
             WDraw.text(
                     g,
                     font,
-                    Component.translatable(
-                            map.casAim != null
-                                    ? "gui.pwpwarfare.map.cas_aim_hint"
-                                    : "gui.pwpwarfare.deploy.map.path_hint"),
+                    map.artAim != null
+                            ? artHint()
+                            : Component.translatable(
+                                    map.casAim != null
+                                            ? "gui.pwpwarfare.map.cas_aim_hint"
+                                            : "gui.pwpwarfare.deploy.map.path_hint"),
                     hint,
                     Align.CENTER,
                     WTheme.STATUS_OK,
@@ -475,6 +477,10 @@ public class SquadMapScreen extends Screen {
     @Override
     public void mouseMoved(double mx, double my) {
         if (map.casAim != null && map.inMap(mx, my)) map.casAim[2] = casHeadingAt(mx, my);
+        if (map.artAim != null && map.inMap(mx, my)) {
+            map.artAim[3] = toWorldX(mx) + 0.5;
+            map.artAim[4] = toWorldZ(my) + 0.5;
+        }
         if (pathActive && map.previewStart != null && map.inMap(mx, my))
             map.previewEnd = new PathPoint(toWorldX(mx), toWorldZ(my));
         super.mouseMoved(mx, my);
@@ -549,6 +555,22 @@ public class SquadMapScreen extends Screen {
             return true;
         }
 
+        if (map.artAim != null) {
+            double[] aim = map.artAim;
+            map.artAim = null;
+            if (btn == 0 && map.isMouseOver(mx, my)) {
+                var z = SquadMapRenderer.artZone(aim);
+                PacketHandler.INSTANCE.sendToServer(
+                        new com.pigeostudios.pwp.warfare.server.CommanderAbilities.UseArtillery(
+                                (int) Math.floor(z.x()),
+                                (int) Math.floor(z.z()),
+                                z.shape(),
+                                (int) Math.round(z.size()),
+                                (int) Math.floor(z.ex()),
+                                (int) Math.floor(z.ez())));
+            }
+            return true;
+        }
         if (map.casAim != null) {
             double[] aim = map.casAim;
             map.casAim = null;
@@ -625,6 +647,17 @@ public class SquadMapScreen extends Screen {
                     // авиаудар: второй клик на карте задаёт направление захода (как в Squad)
                     map.casAim = new double[] {wx2 + 0.5, wz2 + 0.5, defaultCasHeading(wx2 + 0.5, wz2 + 0.5)};
                     ctx.close();
+                } else if ("ARTILLERY".equals(ability)) {
+                    // артналёт: форма и размер — на карте (круг по умолчанию, Tab — прямоугольник), ЛКМ — огонь
+                    map.artAim = new double[] {
+                        wx2 + 0.5,
+                        wz2 + 0.5,
+                        com.pigeostudios.pwp.warfare.match.ArtilleryPlan.CIRCLE,
+                        wx2 + 0.5 + com.pigeostudios.pwp.warfare.match.ArtilleryPlan.RADIUS_DEFAULT,
+                        wz2 + 0.5,
+                        com.pigeostudios.pwp.warfare.match.ArtilleryPlan.WIDTH_DEFAULT
+                    };
+                    ctx.close();
                 } else if (ability != null) {
                     PacketHandler.INSTANCE.sendToServer(
                             new com.pigeostudios.pwp.warfare.server.CommanderAbilities.Use(ability, wx2, wz2));
@@ -678,11 +711,38 @@ public class SquadMapScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mx, double my, double d) {
+        if (map.artAim != null && map.artAim[2] == com.pigeostudios.pwp.warfare.match.ArtilleryPlan.RECT) {
+            // ширина прямоугольника артналёта — колесом, шаг 5 блоков
+            map.artAim[5] = Math.max(
+                    com.pigeostudios.pwp.warfare.match.ArtilleryPlan.WIDTH_MIN,
+                    Math.min(
+                            com.pigeostudios.pwp.warfare.match.ArtilleryPlan.WIDTH_MAX,
+                            map.artAim[5] + Math.signum(d) * 5));
+            return true;
+        }
         return !ctx.visible && map.isMouseOver(mx, my) && map.mouseScrolled(mx, my, d);
+    }
+
+    /** Подсказка прицела артналёта: форма, размер и клавиши. */
+    private Component artHint() {
+        var z = SquadMapRenderer.artZone(map.artAim);
+        Component tab = com.pwp.coreclient.ui.KeyNames.of(
+                com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM.getOrCreate(org.lwjgl.glfw.GLFW.GLFW_KEY_TAB));
+        return z.shape() == com.pigeostudios.pwp.warfare.match.ArtilleryPlan.RECT
+                ? Component.translatable(
+                        "gui.pwpwarfare.map.art_aim_rect", Math.round(z.length()), Math.round(z.size()), tab)
+                : Component.translatable("gui.pwpwarfare.map.art_aim_circle", Math.round(z.size()), tab);
     }
 
     @Override
     public boolean keyPressed(int k, int sc, int mod) {
+        if (map.artAim != null && k == org.lwjgl.glfw.GLFW.GLFW_KEY_TAB) {
+            // форма артналёта: круг ↔ прямоугольник
+            map.artAim[2] = map.artAim[2] == com.pigeostudios.pwp.warfare.match.ArtilleryPlan.RECT
+                    ? com.pigeostudios.pwp.warfare.match.ArtilleryPlan.CIRCLE
+                    : com.pigeostudios.pwp.warfare.match.ArtilleryPlan.RECT;
+            return true;
+        }
         if (k == 256 || k == 50) {
             adminTp = null;
             if (ctx.visible) {
@@ -695,6 +755,10 @@ public class SquadMapScreen extends Screen {
             }
             if (map.casAim != null) {
                 map.casAim = null;
+                return true;
+            }
+            if (map.artAim != null) {
+                map.artAim = null;
                 return true;
             }
             if (pathActive) {

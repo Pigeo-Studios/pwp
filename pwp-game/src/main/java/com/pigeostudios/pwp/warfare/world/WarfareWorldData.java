@@ -539,11 +539,32 @@ public class WarfareWorldData extends SavedData {
         public int ticksLeft;
         /** Кто вызвал удар (командир): снаряды — его, убийства засчитываются ему; null — неизвестно. */
         public java.util.UUID owner;
+        /** Форма зоны ({@code ArtilleryPlan.CIRCLE/RECT}), радиус или ширина, конец прямоугольника. */
+        public byte shape = com.pigeostudios.pwp.warfare.match.ArtilleryPlan.CIRCLE;
+
+        public float size = com.pigeostudios.pwp.warfare.match.ArtilleryPlan.RADIUS_DEFAULT;
+        public double endX, endZ;
 
         public ActiveStrike(BlockPos p, String t) {
             this.pos = p;
             this.team = t;
-            this.ticksLeft = 400;
+            this.ticksLeft = com.pigeostudios.pwp.warfare.match.ArtilleryPlan.TOTAL_TICKS;
+            this.endX = p.getX() + 0.5;
+            this.endZ = p.getZ() + 0.5;
+        }
+
+        /** Зона удара (как её задал командир; размеры уже проверены при вызове). */
+        public com.pigeostudios.pwp.warfare.match.ArtilleryPlan.Zone zone() {
+            return new com.pigeostudios.pwp.warfare.match.ArtilleryPlan.Zone(
+                    shape, pos.getX() + 0.5, pos.getZ() + 0.5, endX, endZ, size);
+        }
+
+        /** Записать зону в удар: начало/центр — {@code pos}, остальное — из зоны. */
+        public void setZone(com.pigeostudios.pwp.warfare.match.ArtilleryPlan.Zone z) {
+            this.shape = z.shape();
+            this.size = (float) z.size();
+            this.endX = z.ex();
+            this.endZ = z.ez();
         }
     }
 

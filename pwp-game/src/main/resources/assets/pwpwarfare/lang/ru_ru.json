@@ -1864,5 +1864,19 @@
     "pwpwarfare.xp.reason.rally_kill": "Вражеское ралли разрушено",
     "pwpwarfare.xp.reason.defend": "Оборона точки",
     "pwpwarfare.xp.reason.transport": "Подвоз бойцов",
-    "pwpwarfare.xp.reason.vehicle_assist": "Помощь в уничтожении техники"
+    "pwpwarfare.xp.reason.vehicle_assist": "Помощь в уничтожении техники",
+    "gui.pwpwarfare.prompt.drag": "Оттащить",
+    "pwpwarfare.drag.started": "Тащите раненого: держите Shift и идите назад",
+    "pwpwarfare.drag.stop.turned": "Резкий разворот — раненый выпал из рук",
+    "pwpwarfare.drag.stop.far": "Раненый застрял — тащить дальше не выходит",
+    "pwpwarfare.drag.no_fire": "Когда тащите раненого, стрелять нельзя",
+    "pwpwarfare.drag.deny.not_ally": "Тащить можно только своих",
+    "pwpwarfare.drag.deny.not_downed": "Боец не ранен — тащить не нужно",
+    "pwpwarfare.drag.deny.self_downed": "Вы сами ранены",
+    "pwpwarfare.drag.deny.in_vehicle": "Из техники тащить нельзя",
+    "pwpwarfare.drag.deny.too_far": "Подойдите ближе к раненому",
+    "pwpwarfare.drag.deny.taken": "Его уже тащит другой боец",
+    "pwpwarfare.drag.deny.paused": "Матч на паузе",
+    "gui.pwpwarfare.map.art_aim_circle": "Артналёт: круг, радиус %s м · [%s] — прямоугольник · ЛКМ — огонь · Esc — отмена",
+    "gui.pwpwarfare.map.art_aim_rect": "Артналёт: полоса %s × %s м, огонь от начала к концу · колесо — ширина · [%s] — круг · ЛКМ — огонь"
 }

@@ -3,6 +3,7 @@ package com.pigeostudios.pwp.warfare.server;
 import com.pigeostudios.pwp.warfare.data.state.WarfareData;
 import com.pigeostudios.pwp.warfare.data.state.WarfareKeys;
 import com.pigeostudios.pwp.warfare.entity.SupplyCrateEntity;
+import com.pigeostudios.pwp.warfare.match.ArtilleryPlan;
 import com.pigeostudios.pwp.warfare.match.CommanderRules;
 import com.pigeostudios.pwp.warfare.network.MapPlayerInfo;
 import com.pigeostudios.pwp.warfare.util.PlayerFeedback;
@@ -154,6 +155,18 @@ public final class CommanderAbilities {
     }
 
     public static synchronized String use(ServerPlayer p, CommanderRules.Ability a, int x, int z, float heading) {
+        return use(p, a, x, z, heading, null);
+    }
+
+    /** Зона артналёта по умолчанию (радиальное меню, команда проверки): круг радиуса {@code artStrikeRadius}. */
+    static ArtilleryPlan.Zone defaultArtillery(int x, int z) {
+        return ArtilleryPlan.Zone.circle(
+                x + 0.5, z + 0.5, com.pigeostudios.pwp.warfare.config.WarfareConfig.ART_STRIKE_RADIUS.get());
+    }
+
+    /** @param zone форма артналёта (круг/прямоугольник), выбранная командиром на карте; null — по умолчанию */
+    public static synchronized String use(
+            ServerPlayer p, CommanderRules.Ability a, int x, int z, float heading, ArtilleryPlan.Zone zone) {
         String team = p.getTeam() == null ? "" : p.getTeam().getName().toUpperCase(java.util.Locale.ROOT);
         if (!team.equals("BLUE") && !team.equals("RED")) return "pwpwarfare.cmd.error.no_team";
         ServerLevel level = p.serverLevel();
@@ -176,17 +189,21 @@ public final class CommanderAbilities {
         if (!level.isLoaded(column)) return "pwpwarfare.cmd.error.far";
         // мейны защищены, как в Squad: у авиаудара проверяется вся линия разрывов
         double casYaw = CommanderRules.casHeading(heading, p.getX(), p.getZ(), x + 0.5, z + 0.5);
+        ArtilleryPlan.Zone art =
+                a == CommanderRules.Ability.ARTILLERY ? (zone != null ? zone : defaultArtillery(x, z)) : null;
         double[][] targets = a == CommanderRules.Ability.CAS
                 ? CommanderRules.casLine(x + 0.5, z + 0.5, casYaw, a.radius, CAS_SHELLS)
                 : new double[][] {{x + 0.5, z + 0.5}};
-        for (double[] t : targets) {
+        // артналёт: мейны проверяются по всему контуру зоны, а не только по центру
+        double[][] checked = art != null ? art.outline() : targets;
+        for (double[] t : checked) {
             String mainTeam = mainTeamAt(data, t[0], t[1]);
             String deny = CommanderRules.targetDenyReason(
                     a, team.equalsIgnoreCase(mainTeam), mainTeam != null && !team.equalsIgnoreCase(mainTeam));
             if (deny != null) return deny;
         }
         COOLDOWNS.tryUse(team, a, now);
-        fire(p, level, data, team, a, x, z, casYaw, targets, now);
+        fire(p, level, data, team, a, x, z, casYaw, targets, now, art);
         return null;
     }
 
@@ -204,7 +221,7 @@ public final class CommanderAbilities {
         double[][] targets = a == CommanderRules.Ability.CAS
                 ? CommanderRules.casLine(x + 0.5, z + 0.5, casYaw, a.radius, CAS_SHELLS)
                 : new double[][] {{x + 0.5, z + 0.5}};
-        fire(p, level, data, team, a, x, z, casYaw, targets, GameClock.serverTicks(p.server));
+        fire(p, level, data, team, a, x, z, casYaw, targets, GameClock.serverTicks(p.server), defaultArtillery(x, z));
         return null;
     }
 
@@ -218,7 +235,8 @@ public final class CommanderAbilities {
             int z,
             double casYaw,
             double[][] targets,
-            long now) {
+            long now,
+            ArtilleryPlan.Zone art) {
         // квадрат карты считает клиент (знает начало сетки) — в сообщении координаты
         String kp = com.pigeostudios.pwp.warfare.map.MapGrid.kpKeypad(
                 x + 0.5, z + 0.5, data.match.mapCenterX, data.match.mapCenterZ, data.match.mapSizeBlocks);
@@ -248,6 +266,7 @@ public final class CommanderAbilities {
             case ARTILLERY -> {
                 WarfareWorldData.ActiveStrike strike = new WarfareWorldData.ActiveStrike(new BlockPos(x, 64, z), team);
                 strike.owner = p.getUUID(); // мины — от командира: убийства ему
+                strike.setZone(art != null ? art : defaultArtillery(x, z));
                 data.match.activeStrikes.add(strike);
                 data.setDirty();
                 com.pigeostudios.pwp.warfare.network.PacketHandler.sendToAllClients(level, data);
@@ -336,10 +355,61 @@ public final class CommanderAbilities {
         }
     }
 
+    /**
+     * C2S: артналёт с формой (протокол 26). Круг: ({@code x},{@code z}) — центр, {@code size} — радиус. Прямоугольник:
+     * ({@code x},{@code z}) — начало, ({@code ex},{@code ez}) — конец, {@code size} — ширина. Размеры приводит к
+     * допустимым {@link ArtilleryPlan.Zone}, право и место — {@link #use}.
+     */
+    public record UseArtillery(int x, int z, byte shape, int size, int ex, int ez) implements Net.C2S {
+        public static void encode(UseArtillery m, FriendlyByteBuf b) {
+            b.writeVarInt(m.x);
+            b.writeVarInt(m.z);
+            b.writeByte(m.shape);
+            b.writeVarInt(m.size);
+            b.writeVarInt(m.ex);
+            b.writeVarInt(m.ez);
+        }
+
+        public static UseArtillery decode(FriendlyByteBuf b) {
+            return new UseArtillery(
+                    b.readVarInt(), b.readVarInt(), b.readByte(), b.readVarInt(), b.readVarInt(), b.readVarInt());
+        }
+
+        @Override
+        public String validate() {
+            if (shape != ArtilleryPlan.CIRCLE && shape != ArtilleryPlan.RECT) return "shape: " + shape;
+            return Validate.first(
+                    Validate.range("x", x, -30_000_000, 30_000_000),
+                    Validate.range("z", z, -30_000_000, 30_000_000),
+                    Validate.range("ex", ex, -30_000_000, 30_000_000),
+                    Validate.range("ez", ez, -30_000_000, 30_000_000),
+                    Validate.range("size", size, 1, 1000));
+        }
+
+        ArtilleryPlan.Zone zone() {
+            return shape == ArtilleryPlan.RECT
+                    ? ArtilleryPlan.Zone.rect(x + 0.5, z + 0.5, ex + 0.5, ez + 0.5, size)
+                    : ArtilleryPlan.Zone.circle(x + 0.5, z + 0.5, size);
+        }
+
+        @Override
+        public void handle(ServerPlayer sender) {
+            String err = use(sender, CommanderRules.Ability.ARTILLERY, x, z, Float.NaN, zone());
+            if (err != null && !err.isEmpty()) PlayerFeedback.deny(sender, err);
+        }
+    }
+
     /** Протокол 9 — в самый конец канала (после редактора дивизий). */
     public static int register(net.minecraftforge.network.simple.SimpleChannel ch, int id) {
         return new Net.Registrar(ch, id)
                 .c2s(Use.class, Use::encode, Use::decode)
+                .nextId();
+    }
+
+    /** Протокол 26 — артналёт с формой, в самый конец канала. */
+    public static int registerV26(net.minecraftforge.network.simple.SimpleChannel ch, int id) {
+        return new Net.Registrar(ch, id)
+                .c2s(UseArtillery.class, UseArtillery::encode, UseArtillery::decode)
                 .nextId();
     }
 }

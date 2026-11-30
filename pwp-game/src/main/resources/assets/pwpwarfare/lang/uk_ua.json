@@ -1864,5 +1864,19 @@
     "pwpwarfare.xp.reason.rally_kill": "Вороже ралі знищено",
     "pwpwarfare.xp.reason.defend": "Оборона точки",
     "pwpwarfare.xp.reason.transport": "Підвезення бійців",
-    "pwpwarfare.xp.reason.vehicle_assist": "Допомога в знищенні техніки"
+    "pwpwarfare.xp.reason.vehicle_assist": "Допомога в знищенні техніки",
+    "gui.pwpwarfare.prompt.drag": "Відтягнути",
+    "pwpwarfare.drag.started": "Тягнете пораненого: тримайте Shift і йдіть назад",
+    "pwpwarfare.drag.stop.turned": "Різкий розворот — поранений випав з рук",
+    "pwpwarfare.drag.stop.far": "Поранений застряг — тягнути далі не виходить",
+    "pwpwarfare.drag.no_fire": "Коли тягнете пораненого, стріляти не можна",
+    "pwpwarfare.drag.deny.not_ally": "Тягнути можна лише своїх",
+    "pwpwarfare.drag.deny.not_downed": "Боєць не поранений — тягнути не треба",
+    "pwpwarfare.drag.deny.self_downed": "Ви самі поранені",
+    "pwpwarfare.drag.deny.in_vehicle": "З техніки тягнути не можна",
+    "pwpwarfare.drag.deny.too_far": "Підійдіть ближче до пораненого",
+    "pwpwarfare.drag.deny.taken": "Його вже тягне інший боєць",
+    "pwpwarfare.drag.deny.paused": "Матч на паузі",
+    "gui.pwpwarfare.map.art_aim_circle": "Артналіт: коло, радіус %s м · [%s] — прямокутник · ЛКМ — вогонь · Esc — скасувати",
+    "gui.pwpwarfare.map.art_aim_rect": "Артналіт: смуга %s × %s м, вогонь від початку до кінця · коліщатко — ширина · [%s] — коло · ЛКМ — вогонь"
 }

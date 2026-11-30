@@ -66,6 +66,20 @@ public class SquadMapRenderer {
     public PathPoint previewStart, previewEnd;
     /** Прицеливание авиаудара командиром: центр (x,z) и азимут захода; null — не идёт. */
     public double[] casAim;
+    /**
+     * Прицел артналёта командира: {x, z — центр/начало, форма (ArtilleryPlan.CIRCLE/RECT), x, z — курсор, ширина}.
+     * null — не целится.
+     */
+    public double[] artAim;
+
+    /** Зона из прицела: круг — радиус до курсора, прямоугольник — от начала к курсору (размеры приводит Zone). */
+    public static com.pigeostudios.pwp.warfare.match.ArtilleryPlan.Zone artZone(double[] aim) {
+        if (aim[2] == com.pigeostudios.pwp.warfare.match.ArtilleryPlan.RECT) {
+            return com.pigeostudios.pwp.warfare.match.ArtilleryPlan.Zone.rect(aim[0], aim[1], aim[3], aim[4], aim[5]);
+        }
+        return com.pigeostudios.pwp.warfare.match.ArtilleryPlan.Zone.circle(
+                aim[0], aim[1], Math.hypot(aim[3] - aim[0], aim[4] - aim[1]));
+    }
 
     public List<List<PathPoint>> pathGroups() {
         return com.pigeostudios.pwp.warfare.client.PathCache.groups;
@@ -231,6 +245,7 @@ public class SquadMapRenderer {
         drawPath(g, cx, cz);
         drawPreview(g, cx, cz);
         drawCasAim(g, cx, cz);
+        if (artAim != null) drawArtZone(g, artZone(artAim), cx, cz, bpp, 0xFFFFAA33, true);
 
         MapLayers.noMap(g, font, v);
         MapLayers.loading(g, font, v);
@@ -505,11 +520,37 @@ public class SquadMapRenderer {
 
     private void renderArtilleryZones(GuiGraphics g, double cx, double cz, double bpp) {
         if (ClientData.activeStrikes == null || ClientData.activeStrikes.isEmpty()) return;
-        float radius = 15;
-        for (var strike : ClientData.activeStrikes) {
-            float sx = (float) toScreenX(strike.pos.getX() + 0.5, cx);
-            float sy = (float) toScreenZ(strike.pos.getZ() + 0.5, cz);
-            drawSmoothCircle(g, sx, sy, radius / (float) bpp, -65536);
+        // зона удара своей команды (врагу удары не уходят — TeamVisibility): круг или прямоугольник командира
+        for (var strike : ClientData.activeStrikes) drawArtZone(g, strike.zone(), cx, cz, bpp, 0xFFFF0000, false);
+    }
+
+    /** Круг или прямоугольник артналёта; у прямоугольника — стрелка хода огня (от начала к концу). */
+    private void drawArtZone(
+            GuiGraphics g,
+            com.pigeostudios.pwp.warfare.match.ArtilleryPlan.Zone z,
+            double cx,
+            double cz,
+            double bpp,
+            int color,
+            boolean arrow) {
+        if (z.shape() == com.pigeostudios.pwp.warfare.match.ArtilleryPlan.CIRCLE) {
+            drawSmoothCircle(
+                    g, (float) toScreenX(z.x(), cx), (float) toScreenZ(z.z(), cz), (float) (z.size() / bpp), color);
+            return;
+        }
+        double[][] c = z.corners();
+        for (int i = 0; i < c.length; i++) {
+            double[] a = c[i], b = c[(i + 1) % c.length];
+            drawPathLine(g, toScreenX(a[0], cx), toScreenZ(a[1], cz), toScreenX(b[0], cx), toScreenZ(b[1], cz), color);
+        }
+        if (!arrow) return;
+        int x1 = toScreenX(z.x(), cx), y1 = toScreenZ(z.z(), cz);
+        int x2 = toScreenX(z.ex(), cx), y2 = toScreenZ(z.ez(), cz);
+        drawPathLine(g, x1, y1, x2, y2, color);
+        double ang = Math.atan2(y2 - y1, x2 - x1);
+        for (int s = -1; s <= 1; s += 2) {
+            double b = ang + Math.PI + s * Math.toRadians(30);
+            drawPathLine(g, x2, y2, (int) (x2 + Math.cos(b) * 8), (int) (y2 + Math.sin(b) * 8), color);
         }
     }
 
