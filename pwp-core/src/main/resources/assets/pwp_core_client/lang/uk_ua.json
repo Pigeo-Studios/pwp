@@ -532,7 +532,7 @@
     "pwp_core.shop.loading": "Завантажуємо крамницю…",
     "pwp_core.shop.empty": "Зараз за Coins нічого не продається",
     "pwp_core.shop.unavailable": "Крамниця недоступна (core-сервіс не відповідає)",
-    "pwp_core.shop.donate_hint": "Coins даються за матчі. Донат — на сайті та в лаунчері",
+    "pwp_core.shop.donate_hint": "Coins даються за матчі та завдання тижня. За гроші нічого не продається",
     "pwp_core.shop.error.insufficient_funds": "Бракує Coins",
     "pwp_core.shop.error.already_owned": "Уже куплено",
     "pwp_core.shop.error.item_not_found": "Товар більше не продається",
@@ -616,7 +616,7 @@
     "pwp_core.hub.stats.title": "Статистика",
     "pwp_core.hub.stats.desc": "Профіль, ранг і таблиця лідерів",
     "pwp_core.hub.arsenal.title": "Арсенал",
-    "pwp_core.hub.arsenal.desc": "Скіни зброї та косметика: вдягнути куплене",
+    "pwp_core.hub.arsenal.desc": "Скіни стволів, титули й нашивки: вдягнути, купити за Coins, як отримати",
     "pwp_core.hub.shop.title": "Магазин",
     "pwp_core.hub.shop.desc": "Скіни за Coins",
     "pwp_core.hub.community.title": "Скарга · Discord",
@@ -774,5 +774,7 @@
     "pwp_core.feedback.error.short": "Опишіть докладніше — хоча б 10 символів.",
     "pwp_core.feedback.error.long": "Задовго — не більше 500 символів.",
     "pwp_core.feedback.error.cooldown": "Наступне повідомлення можна надіслати через %s хв.",
-    "pwp_core.feedback.error.core": "Сервер повідомлень недоступний — спробуйте пізніше."
+    "pwp_core.feedback.error.core": "Сервер повідомлень недоступний — спробуйте пізніше.",
+    "pwp_core.hub.cosmetics_admin.title": "Косметика",
+    "pwp_core.hub.cosmetics_admin.desc": "Створити скін, титул або нашивку з ціною в Coins; видати гравцю або беті"
 }

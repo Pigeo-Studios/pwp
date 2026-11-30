@@ -29,6 +29,18 @@ public final class AdminActions {
         send(AdminAction.DELETE_FACTION_VEHICLE, new AdminAction.DeleteFactionVehicle(faction, vehicleName), onResult);
     }
 
+    /** Админ-экран «Косметика» (этап 8): предмет каталога с ценой в Coins. */
+    public static void cosmeticSave(
+            com.pwp.coreclient.network.data.CosmeticAdmin.SaveItem item, Consumer<Result> onResult) {
+        send(com.pwp.coreclient.network.data.CosmeticAdmin.SAVE, item, onResult);
+    }
+
+    /** Админ-экран «Косметика»: выдача игроку или всем участникам беты. */
+    public static void cosmeticGrant(
+            com.pwp.coreclient.network.data.CosmeticAdmin.Grant grant, Consumer<Result> onResult) {
+        send(com.pwp.coreclient.network.data.CosmeticAdmin.GRANT, grant, onResult);
+    }
+
     private static void send(String action, Net.C2S packet, Consumer<Result> onResult) {
         ClientResponseCache.actionResultListener = json -> {
             if (json == null

@@ -147,5 +147,6 @@
     "pwp_cosmetics.admin.error.icon": "Выберите значок из списка",
     "pwp_cosmetics.admin.error.slot": "Слот: ствол, титул или нашивка",
     "pwp_cosmetics.admin.error.target": "Игрок не найден (ник — как в базе core, или uuid)",
-    "pwp_cosmetics.admin.error.skin": "Предмета с таким ID нет в каталоге"
+    "pwp_cosmetics.admin.error.skin": "Предмета с таким ID нет в каталоге",
+    "pwp_cosmetics.admin.from_hand": "Из руки"
 }

@@ -21,7 +21,7 @@ import org.slf4j.LoggerFactory;
  * <p>Правила: игрок экипирует только то, чем владеет (ищем предмет в его инвентаре
  * core-service; core-service дополнительно проверяет владение itemUuid). Ничего не выдаётся
  * по запросу клиента. Предмет скина собирает сервер ({@link SkinCatalog}).
- * Весь HTTP — асинхронно, изменение {@link CosmeticManager} — на главном потоке.
+ * Весь HTTP — асинхронно, изменение состояния (WeaponSkinService, CosmeticLooks) — на главном потоке.
  */
 public final class CosmeticService {
     private static final Logger LOG = LoggerFactory.getLogger(CosmeticService.class);
@@ -55,12 +55,8 @@ public final class CosmeticService {
                             WeaponSkinService.put(online.getUUID(), pr.weapon());
                             WeaponSkinService.apply(online);
                         } else {
-                            CosmeticManager.setEquipmentSingle(
-                                    online.getUUID(),
-                                    result.slotType,
-                                    role,
-                                    skinId,
-                                    SkinCatalog.buildItem(skinId, result.modelPath));
+                            // этап 8: скин больше не подменяет предмет кита; титул/нашивка — «как видят другие»
+                            refreshLook(online, result.profile);
                         }
                     }
                     reply(online, result);
@@ -118,7 +114,7 @@ public final class CosmeticService {
                         WeaponSkinService.remove(online.getUUID(), role);
                         WeaponSkinService.apply(online);
                     } else {
-                        CosmeticManager.removeEquipment(online.getUUID(), slotType, role);
+                        refreshLook(online, result.profile);
                     }
                     reply(online, result);
                 });
@@ -133,31 +129,32 @@ public final class CosmeticService {
         // Игрок мог выйти, пока шёл HTTP: тогда при следующем входе загрузка повторится
         ServerThread.thenForPlayer(flow, player, (online, loaded) -> {
             if (loaded.cosmetics == null) return; // core-service недоступен — экипировку не трогаем
-            CosmeticManager.clearPlayer(playerUuid);
             WeaponSkinService.clear(playerUuid);
+            CosmeticLooks.put(playerUuid, CosmeticLooks.fromCosmetics(loaded.cosmetics, loaded.defs));
             for (JsonElement e : loaded.cosmetics) {
                 JsonObject c = e.getAsJsonObject();
                 if (!c.has("equipped") || !c.get("equipped").getAsBoolean()) continue;
                 String skinId = c.get("skinId").getAsString();
-                String slotType = c.get("slotType").getAsString();
                 SkinCatalog.Def def = loaded.defs.get(skinId);
                 com.pwp.api.cosmetics.WeaponSkin w = def == null ? null : def.weapon();
-                if (w != null) {
-                    WeaponSkinService.put(playerUuid, w);
-                    continue;
-                }
-                CosmeticManager.setEquipment(
-                        playerUuid,
-                        slotType,
-                        "ALL",
-                        skinId,
-                        SkinCatalog.buildItem(skinId, def == null ? null : def.modelPath()));
+                if (w != null) WeaponSkinService.put(playerUuid, w);
+                // старые скины-предметы (нож, форма, «основное») с этапа 8 ничего не меняют: предмет кита — как есть
             }
             WeaponSkinService.apply(online);
         });
     }
 
     private record Loaded(JsonArray cosmetics, java.util.Map<String, SkinCatalog.Def> defs) {}
+
+    /** Титул и нашивку — из свежего профиля core (каталог — из кэша, имя титула и значок нашивки). */
+    private static void refreshLook(ServerPlayer online, JsonObject profile) {
+        if (profile == null) return;
+        UUID id = online.getUUID();
+        ServerThread.thenForPlayer(SkinCatalog.defs(), online, (p, defs) -> {
+            CosmeticLooks.Look look = CosmeticLooks.fromProfile(profile, defs);
+            if (look != null) CosmeticLooks.put(id, look);
+        });
+    }
 
     private static void reply(ServerPlayer player, Result result) {
         if (player.hasDisconnected()) return;

@@ -126,8 +126,10 @@ class CosmeticRulesTest {
         assertNull(CosmeticRules.validate(new Item("title_sniper", "Глаз орла", "TITLE", "EPIC", "", "", 0)));
         assertNull(CosmeticRules.validate(new Item("patch_star", "Звезда", "PATCH", "COMMON", "", "patch:star", 500)));
         assertEquals(err("id"), CosmeticRules.validate(new Item("AK", "x", "TITLE", "COMMON", "", "", 0)));
-        assertEquals(err("reserved"), CosmeticRules.validate(new Item("title_founder", "x", "TITLE", "COMMON", "", "", 0)));
-        assertEquals(err("reserved"), CosmeticRules.validate(new Item("title_level_5", "x", "TITLE", "COMMON", "", "", 0)));
+        assertEquals(
+                err("reserved"), CosmeticRules.validate(new Item("title_founder", "x", "TITLE", "COMMON", "", "", 0)));
+        assertEquals(
+                err("reserved"), CosmeticRules.validate(new Item("title_level_5", "x", "TITLE", "COMMON", "", "", 0)));
         assertEquals(err("name"), CosmeticRules.validate(new Item("title_a", " ", "TITLE", "COMMON", "", "", 0)));
         assertEquals(
                 err("title_long"),
@@ -135,11 +137,13 @@ class CosmeticRulesTest {
         assertEquals(err("price"), CosmeticRules.validate(new Item("title_a", "x", "TITLE", "COMMON", "", "", -1)));
         assertEquals(
                 err("price"), CosmeticRules.validate(new Item("title_a", "x", "TITLE", "COMMON", "", "", 100_001)));
-        assertEquals(err("gun"), CosmeticRules.validate(new Item("ak_x", "x", "WEAPON", "COMMON", "ak", "display:a:b", 0)));
+        assertEquals(
+                err("gun"), CosmeticRules.validate(new Item("ak_x", "x", "WEAPON", "COMMON", "ak", "display:a:b", 0)));
         assertEquals(
                 err("display"),
                 CosmeticRules.validate(new Item("ak_x", "x", "WEAPON", "COMMON", "cib:ak74", "cib:ak74_x", 0)));
-        assertEquals(err("icon"), CosmeticRules.validate(new Item("p_x", "x", "PATCH", "COMMON", "", "patch:skull", 0)));
+        assertEquals(
+                err("icon"), CosmeticRules.validate(new Item("p_x", "x", "PATCH", "COMMON", "", "patch:skull", 0)));
         assertEquals(err("slot"), CosmeticRules.validate(new Item("k_x", "x", "KNIFE", "COMMON", "", "", 0)));
     }
 

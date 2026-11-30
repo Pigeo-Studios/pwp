@@ -204,13 +204,27 @@ public class ProfileTabRenderer implements LobbyTabView {
         Component lvl = Component.translatable("pwp_core.profile.level", Math.max(1, level));
         int lw = font.width(lvl);
         UIDraw.text(g, font, lvl, head.right() - lw, head.y(), UIDraw.fade(PWPTheme.Text.ACCENT, fade), true);
-        UIDraw.sectionTitle(
-                g,
-                font,
-                head.withWidth(head.w() - lw - Spacing.SM),
-                Component.literal(name),
-                PWPTheme.Text.HEADING,
-                fade);
+        // этап 8: нашивка и титул — сразу после ника, как их видят другие
+        String title = com.pwp.cosmetics.client.CosmeticBadges.str(profileData, "title");
+        String patch = com.pwp.cosmetics.client.CosmeticBadges.str(profileData, "patch");
+        int badgeW = Math.min(
+                com.pwp.cosmetics.client.CosmeticBadges.width(
+                        font, title, com.pwp.cosmetics.client.CosmeticBadges.str(profileData, "titleName"), patch),
+                (head.w() - lw) / 2);
+        int nameW = head.w() - lw - Spacing.SM - (badgeW > 0 ? badgeW + Spacing.SM : 0);
+        UIDraw.sectionTitle(g, font, head.withWidth(nameW), Component.literal(name), PWPTheme.Text.HEADING, fade);
+        if (badgeW > 0) {
+            int pad = Spacing.ACCENT_BAR + Spacing.XS; // как в sectionTitle
+            int bx = head.x() + pad + Math.min(font.width(name), nameW - pad) + Spacing.SM;
+            com.pwp.cosmetics.client.CosmeticBadges.draw(
+                    g,
+                    font,
+                    bx,
+                    head.y(),
+                    profileData,
+                    head.right() - lw - Spacing.SM - bx,
+                    UIDraw.fade(PWPTheme.Text.MUTED, fade));
+        }
 
         Rect view = area.below(lh, Spacing.SM);
         List<Section> sections = sections();

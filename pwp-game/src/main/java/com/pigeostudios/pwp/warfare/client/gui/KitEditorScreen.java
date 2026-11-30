@@ -17,7 +17,6 @@ import com.pwp.coreclient.ui.UIIcon;
 import com.pwp.coreclient.ui.UILayer;
 import com.pwp.coreclient.ui.layout.Align;
 import com.pwp.coreclient.ui.layout.Rect;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -113,14 +112,8 @@ public class KitEditorScreen extends AbstractContainerScreen<KitEditorMenu> {
         leaderButton.setBounds(x + pad, y + ROW_FLAGS, leaderButton.preferredWidth(), WTheme.SMALL_BUTTON_H);
         layer.add(leaderButton);
 
-        UIButton skins = new UIButton(tr("skins"), () -> {
-                    keepContainerOpen = true;
-                    Minecraft.getInstance().setScreen(new KitSkinSelectScreen(menu, this));
-                })
-                .style(UIButton.Style.DARK);
-        int kw = skins.preferredWidth();
-        skins.setBounds(x + imageWidth - pad - kw, y + ROW_FLAGS, kw, WTheme.SMALL_BUTTON_H);
-        layer.add(skins);
+        // Кнопки «Скины слотов» больше нет (этап 8 беты): скин не подменяет предмет кита — вид ствола игрок
+        // выбирает сам в «Арсенале» (WeaponSkinService), киты настраивать не нужно.
     }
 
     private EditBox field(int x, int y, int w, String value) {

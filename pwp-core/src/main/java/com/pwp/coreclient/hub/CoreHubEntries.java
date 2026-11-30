@@ -128,5 +128,14 @@ public final class CoreHubEntries {
                 },
                 () -> AdminPanel.level().atLeast(AccessLevel.ADMIN) && AdminPanel.mapEditorAvailable(),
                 null);
+        // этап 8 беты: каталог косметики с ценой в Coins и выдача (игроку, всем участникам беты); права — сервер
+        PwpHub.register(
+                PwpHub.Section.ADMIN,
+                "cosmetics_admin",
+                65,
+                UIIcon.SPECIALIST,
+                com.pwp.cosmetics.gui.CosmeticAdminScreen::new,
+                () -> AdminPanel.level().atLeast(AccessLevel.ADMIN),
+                null);
     }
 }

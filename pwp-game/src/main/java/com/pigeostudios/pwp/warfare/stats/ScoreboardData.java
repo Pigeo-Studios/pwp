@@ -16,6 +16,7 @@ import net.minecraft.server.level.ServerPlayer;
  * Табло по Tab (этап 15 ROADMAP), как в Squad: своя команда — по отрядам, с ролью, K/D, оживлениями, очками
  * ({@link ScoreRules}) и пингом; чужая — только ники и очки (ни отрядов, ни ролей: это разведданные). Видимость —
  * {@link TeamVisibility}: модератор-наблюдатель видит обе команды полностью. Тип данных {@code scoreboard}.
+ * Титул и нашивка (этап 8, {@code CosmeticLooks}) — только в подробностях, т.е. своей команде, как ники в мире.
  */
 public final class ScoreboardData {
     public static final String TYPE = "scoreboard";
@@ -72,6 +73,7 @@ public final class ScoreboardData {
                 e.addProperty("revives", s == null ? 0 : s.revives);
                 e.addProperty("ping", p.latency);
                 e.addProperty("downed", WarfareData.of(p).getBoolean(WarfareKeys.IS_DOWNED));
+                com.pwp.cosmetics.CosmeticLooks.write(e, com.pwp.cosmetics.CosmeticLooks.of(p.getUUID()));
             }
             (team.equals("BLUE") ? blue : red).add(e);
         }

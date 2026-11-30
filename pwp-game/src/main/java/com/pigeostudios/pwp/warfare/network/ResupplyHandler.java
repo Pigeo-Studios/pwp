@@ -5,7 +5,6 @@ import com.pigeostudios.pwp.warfare.data.state.WarfareKeys;
 import com.pigeostudios.pwp.warfare.events.GameLogicEvents;
 import com.pigeostudios.pwp.warfare.item.ModItems;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
-import com.pwp.cosmetics.CosmeticManager;
 import java.util.*;
 import java.util.Map.Entry;
 import net.minecraft.ChatFormatting;
@@ -44,44 +43,8 @@ public class ResupplyHandler {
                     itemToGive.setTag(savedTags.get(i));
                 }
 
-                { // косметика — часть pwp-core, есть всегда
-                    String currentKit = WarfareData.of(player).getString(WarfareKeys.CURRENT_KIT);
-                    List<String> allowed = kit.slotSkins != null ? kit.slotSkins.get(i) : null;
-                    if (allowed != null && !allowed.isEmpty()) {
-                        com.pwp.cosmetics.CosmeticManager.SkinData skinData = null;
-                        if (allowed.get(0).startsWith("__CAT__")) {
-                            String catType = allowed.get(0).substring(7);
-                            skinData = CosmeticManager.getEquipment(player.getUUID(), catType, currentKit);
-                        } else {
-                            for (String skinId : allowed) {
-                                skinData = CosmeticManager.getEquipmentBySkinId(player.getUUID(), skinId);
-                                if (skinData != null) break;
-                            }
-                        }
-                        if (skinData != null && !skinData.item.isEmpty()) {
-                            itemToGive = skinData.item.copy();
-                            if (kitStack.hasTag()) {
-                                boolean sameItem = kitStack.getItem() == skinData.item.getItem();
-                                boolean cosmeticHasTag = itemToGive.hasTag();
-                                if (!sameItem || cosmeticHasTag) {
-                                    net.minecraft.nbt.CompoundTag merged = new net.minecraft.nbt.CompoundTag();
-                                    for (String key : kitStack.getTag().getAllKeys()) {
-                                        merged.put(
-                                                key, kitStack.getTag().get(key).copy());
-                                    }
-                                    if (cosmeticHasTag) {
-                                        for (String key : itemToGive.getTag().getAllKeys()) {
-                                            merged.put(
-                                                    key,
-                                                    itemToGive.getTag().get(key).copy());
-                                        }
-                                    }
-                                    itemToGive.setTag(merged);
-                                }
-                            }
-                        }
-                    }
-                }
+                // Скин НЕ подменяет предмет кита (этап 8 беты): раньше надетый «скин-предмет» менял сам предмет
+                // слота (и мог сменить GunId). Вид ствола меняет только WeaponSkinService (GunDisplayId + PwpSkin).
 
                 if (i < 41) {
                     pInv.setItem(i, itemToGive);

@@ -49,7 +49,8 @@ public final class CosmeticRules {
     /** Как {@code WeaponSkin.validId}: ресурс-локация TaCZ ({@code cib:ak74}). */
     private static final Pattern RL = Pattern.compile("[a-z0-9_.-]+:[a-z0-9_./-]+");
 
-    private static final Pattern UUID = Pattern.compile("[0-9a-fA-F]{8}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{12}");
+    private static final Pattern UUID =
+            Pattern.compile("[0-9a-fA-F]{8}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{12}");
     private static final Pattern NICK = Pattern.compile("[A-Za-z0-9_]{3,16}");
 
     private CosmeticRules() {}

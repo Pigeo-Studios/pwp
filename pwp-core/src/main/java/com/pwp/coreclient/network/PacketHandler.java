@@ -16,7 +16,7 @@ public class PacketHandler {
     // 3 — этап 2: сеть v2 (DataRequest/DataResponse, AdminAction.*), удалены мёртвые Vote*/JoinMatchPacket
     // 4: LobbyStatePacket.minPlayers (этап 4); 5: LobbyStatePacket.prepState/prepPercent/prepError (этап 5)
     // 8 (25.11.2026): слияние в pwp-core — пакеты косметики (бывший канал pwp_cosmetics:main) в конце
-    private static final String PROTOCOL_VERSION = "11";
+    private static final String PROTOCOL_VERSION = "12";
     public static final SimpleChannel INSTANCE = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(CoreClientMod.MODID, "network"),
             () -> PROTOCOL_VERSION,
@@ -127,6 +127,17 @@ public class PacketHandler {
                         com.pwp.coreclient.network.data.ProgressData.SendFeedback.class,
                         com.pwp.coreclient.network.data.ProgressData.SendFeedback::encode,
                         com.pwp.coreclient.network.data.ProgressData.SendFeedback::decode)
+                .nextId();
+        // 12 (30.11.2026): админ-экран «Косметика» — предмет каталога с ценой в Coins, выдача (этап 8 беты)
+        id = new Net.Registrar(INSTANCE, id)
+                .c2s(
+                        com.pwp.coreclient.network.data.CosmeticAdmin.SaveItem.class,
+                        com.pwp.coreclient.network.data.CosmeticAdmin.SaveItem::encode,
+                        com.pwp.coreclient.network.data.CosmeticAdmin.SaveItem::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.CosmeticAdmin.Grant.class,
+                        com.pwp.coreclient.network.data.CosmeticAdmin.Grant::encode,
+                        com.pwp.coreclient.network.data.CosmeticAdmin.Grant::decode)
                 .nextId();
     }
 }

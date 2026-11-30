@@ -223,6 +223,31 @@ public final class CoreApi {
         return post("/api/v1/skins/delete", map("skinId", skinId));
     }
 
+    // ====== КОСМЕТИКА ЭТАПА 8 (Арсенал, выдача админом) ======
+
+    /**
+     * Сетка Арсенала игрока: {@code {data: {items: [{skinId, name, slotType, rarity, weaponTag, modelPath, price,
+     * owned, equipped, how, howN}], coins, level, revives, supplies, squadWins}}}.
+     */
+    public static CompletableFuture<JsonObject> getArsenal(String uuid) {
+        return get("/api/v1/cosmetics/arsenal/" + enc(uuid));
+    }
+
+    /** Админ: завести/изменить предмет каталога с ценой в Coins (0 — не продаётся). Только после проверки ADMIN+. */
+    public static CompletableFuture<JsonObject> adminSaveCosmetic(JsonObject item) {
+        return post("/api/v1/admin/cosmetics/item", item);
+    }
+
+    /** Админ: выдать предмет игроку ({@code target} — uuid или ник), {@code source} ADMIN|BETA|EVENT. */
+    public static CompletableFuture<JsonObject> adminGrantCosmetic(String skinId, String target, String source) {
+        return post("/api/v1/admin/cosmetics/grant", map("skinId", skinId, "target", target, "source", source));
+    }
+
+    /** Админ: выдать предмет всем участникам беты (у кого есть «Основатель»): {@code {data: {participants, granted}}}. */
+    public static CompletableFuture<JsonObject> adminGrantBeta(String skinId) {
+        return post("/api/v1/admin/cosmetics/grant-beta", map("skinId", skinId));
+    }
+
     // ====== CASES ======
 
     // ====== LEADERBOARD ======

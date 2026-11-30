@@ -30,7 +30,7 @@ public final class SkinCatalog {
     private static final long TTL_MS = 60_000;
 
     /** Определение скина из каталога core. */
-    public record Def(String skinId, String slotType, String weaponTag, String modelPath) {
+    public record Def(String skinId, String slotType, String weaponTag, String modelPath, String name) {
         /** Скин ствола (display TaCZ) или null — старый скин-предмет. */
         public com.pwp.api.cosmetics.WeaponSkin weapon() {
             return com.pwp.api.cosmetics.WeaponSkin.parse(skinId, slotType, weaponTag, modelPath);
@@ -63,7 +63,7 @@ public final class SkinCatalog {
                 String id = str(s, "skinId");
                 if (id.isEmpty()) continue;
                 String mp = str(s, "modelPath");
-                d.put(id, new Def(id, str(s, "slotType"), str(s, "weaponTag"), mp));
+                d.put(id, new Def(id, str(s, "slotType"), str(s, "weaponTag"), mp, str(s, "name")));
                 if (!mp.isEmpty()) map.put(id, mp);
             }
             defs = Collections.unmodifiableMap(d);
@@ -82,7 +82,10 @@ public final class SkinCatalog {
         return o.has(k) && !o.get(k).isJsonNull() ? o.get(k).getAsString() : "";
     }
 
-    /** Предмет скина из modelPath: SNBT ({@code {...}}) или id предмета ({@code mod:item}). */
+    /**
+     * Иконка старого скина-предмета для экрана (SNBT {@code {...}} или id предмета {@code mod:item}). С этапа 8
+     * скин НЕ заменяет предмет кита — это только картинка; вид ствола меняет {@link WeaponSkinService}.
+     */
     public static ItemStack buildItem(String skinId, String modelPath) {
         if (modelPath == null || modelPath.isEmpty()) return ItemStack.EMPTY;
         // скин ствола (display TaCZ) — не предмет; иконку рисует экран арсенала сам

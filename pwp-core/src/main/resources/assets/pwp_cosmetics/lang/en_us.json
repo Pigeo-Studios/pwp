@@ -147,5 +147,6 @@
     "pwp_cosmetics.admin.error.icon": "Pick an icon from the list",
     "pwp_cosmetics.admin.error.slot": "Slot: weapon, title or patch",
     "pwp_cosmetics.admin.error.target": "Player not found (nickname as in core, or uuid)",
-    "pwp_cosmetics.admin.error.skin": "No catalog item with this ID"
+    "pwp_cosmetics.admin.error.skin": "No catalog item with this ID",
+    "pwp_cosmetics.admin.from_hand": "From hand"
 }

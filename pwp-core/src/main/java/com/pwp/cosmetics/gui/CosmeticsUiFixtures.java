@@ -3,11 +3,11 @@ package com.pwp.cosmetics.gui;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.pwp.coreclient.gui.devtest.UiGallery;
-import java.util.Set;
+import java.util.function.BiConsumer;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 
-/** Фикстуры pwp-cosmetics для тест-стенда UI ({@code /pwpui}): инвентарь скинов без сети. */
+/** Фикстуры pwp-cosmetics для тест-стенда UI ({@code /pwpui}): Арсенал и админ-экран без сети. */
 @OnlyIn(Dist.CLIENT)
 public final class CosmeticsUiFixtures {
     private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(CosmeticsUiFixtures.class);
@@ -16,71 +16,116 @@ public final class CosmeticsUiFixtures {
 
     public static void register() {
         if (!UiGallery.enabled()) return;
-        UiGallery.register("cosmetics.skins", () -> SkinInventoryScreen.preview(source(false)));
-        UiGallery.register("cosmetics.skins.admin", () -> SkinInventoryScreen.preview(source(true)));
+        UiGallery.register("cosmetics.skins", () -> SkinInventoryScreen.preview(source(1500)));
+        UiGallery.register("cosmetics.skins.poor", () -> SkinInventoryScreen.preview(source(100)));
+        UiGallery.register("cosmetics.admin", CosmeticAdminScreen::preview);
     }
 
-    private static SkinInventoryScreen.Source source(boolean admin) {
-        JsonArray skins = new JsonArray();
+    private static JsonObject item(
+            String id,
+            String name,
+            String slot,
+            String rarity,
+            String gun,
+            String model,
+            int price,
+            boolean owned,
+            boolean equipped,
+            String how,
+            int howN) {
+        JsonObject o = new JsonObject();
+        o.addProperty("skinId", id);
+        o.addProperty(
+                "name", UiGallery.longStrings() ? name + " — коллекционное издание сезона «Северный фронт»" : name);
+        o.addProperty("slotType", slot);
+        o.addProperty("rarity", rarity);
+        o.addProperty("weaponTag", gun);
+        o.addProperty("modelPath", model);
+        o.addProperty("price", price);
+        o.addProperty("owned", owned);
+        o.addProperty("equipped", equipped);
+        o.addProperty("how", how);
+        o.addProperty("howN", howN);
+        return o;
+    }
+
+    private static SkinInventoryScreen.Source source(long coins) {
+        JsonObject data = new JsonObject();
+        JsonArray items = new JsonArray();
         if (!UiGallery.emptyData()) {
-            String[][] data = {
-                {"ak74_gold", "AK-74 «Золото»", "display:cib:ak74_display", "WEAPON", "LEGENDARY", "cib:ak74"},
-                {"m4_tan", "M4A1 «Пустыня»", "display:tacz:m4a1_display", "WEAPON", "RARE", "tacz:m4a1"},
-                {"ak_gold", "Золотой АК", "minecraft:golden_sword", "PRIMARY", "LEGENDARY"},
-                {"ak_default", "Стандартный АК", "minecraft:iron_sword", "PRIMARY", "COMMON"},
-                {"m4_tiger", "M4 «Тигр»", "minecraft:diamond_sword", "PRIMARY", "EPIC"},
-                {"p320_black", "P320 Black", "minecraft:iron_axe", "SECONDARY", "RARE"},
-                {"knife_dragon", "Клык дракона", "minecraft:netherite_sword", "KNIFE", "MYTHIC"},
-                {"knife_ghost", "Призрачный клинок", "minecraft:stone_sword", "KNIFE", "RARE"},
-                {"axe_tactical", "Тактический топор", "minecraft:diamond_axe", "MELEE", "EPIC"},
-                {"uniform_multicam", "Мультикам", "minecraft:leather_chestplate", "UNIFORM", "COMMON"},
-                {"uniform_missing", "Без модели", "", "UNIFORM", "RARE"},
-            };
-            for (int rep = 0; rep < 3; rep++) {
-                for (String[] d : data) {
-                    JsonObject o = new JsonObject();
-                    o.addProperty("skinId", d[0] + (rep == 0 ? "" : "_" + rep));
-                    o.addProperty(
-                            "name",
-                            UiGallery.longStrings() ? d[1] + " — коллекционное издание сезона «Северный фронт»" : d[1]);
-                    o.addProperty("modelPath", d[2]);
-                    o.addProperty("slotType", d[3]);
-                    o.addProperty("rarity", d[4]);
-                    if (d.length > 5) o.addProperty("weaponTag", d[5]);
-                    skins.add(o);
-                }
-            }
+            items.add(item("title_founder", "", "TITLE", "LEGENDARY", "", "", 0, true, true, "founder", 0));
+            items.add(item("patch_medic_1", "", "PATCH", "COMMON", "", "", 0, true, true, "medic", 25));
+            items.add(item(
+                    "ak74_gold",
+                    "AK-74 «Золото»",
+                    "WEAPON",
+                    "RARE",
+                    "cib:ak74",
+                    "display:cib:ak74_display",
+                    2000,
+                    true,
+                    false,
+                    "price",
+                    2000));
+            items.add(item(
+                    "m4_tan",
+                    "M4A1 «Пустыня»",
+                    "WEAPON",
+                    "EPIC",
+                    "tacz:m4a1",
+                    "display:tacz:m4a1_display",
+                    5000,
+                    false,
+                    false,
+                    "price",
+                    5000));
+            items.add(item("title_level_5", "", "TITLE", "COMMON", "", "", 0, true, false, "level", 5));
+            items.add(item("title_level_10", "", "TITLE", "COMMON", "", "", 0, false, false, "level", 10));
+            items.add(item("title_medic", "", "TITLE", "EPIC", "", "", 0, false, false, "medic", 300));
+            items.add(item("patch_logi_1", "", "PATCH", "COMMON", "", "", 0, false, false, "logistics", 10_000));
+            items.add(item("patch_lead_2", "", "PATCH", "RARE", "", "", 0, false, false, "leader", 25));
+            items.add(
+                    item("patch_star", "Звезда", "PATCH", "COMMON", "", "patch:star", 500, false, false, "price", 500));
+            items.add(item(
+                    "event_flag", "Флаг сезона", "PATCH", "EPIC", "", "patch:flag", 0, false, false, "special", 0));
+            items.add(item(
+                    "quest_shield", "Щит недели", "PATCH", "RARE", "", "patch:shield", 0, false, false, "quest", 0));
         }
-        Set<String> owned =
-                Set.of("ak74_gold", "ak_gold", "ak_default", "knife_dragon", "uniform_multicam", "p320_black");
-        Set<String> equipped = Set.of("ak_gold", "knife_dragon");
+        data.add("items", items);
+        data.addProperty("ok", true);
+        data.addProperty("coins", coins);
+        data.addProperty("level", 7);
+        data.addProperty("revives", 31);
+        data.addProperty("supplies", 4200);
+        data.addProperty("squadWins", 9);
         return new SkinInventoryScreen.Source() {
+            private boolean pending;
+
             @Override
-            public JsonArray skins() {
-                return skins;
+            public void request() {
+                pending = true;
             }
 
             @Override
-            public void requestSkins() {}
-
-            @Override
-            public Set<String> owned() {
-                return owned;
+            public JsonObject poll() {
+                if (!pending) return null;
+                pending = false;
+                return data;
             }
 
             @Override
-            public Set<String> equipped() {
-                return equipped;
+            public void equip(String slot, String role, String skinId) {
+                LOG.info("[PWPUI] preview: экипировка {} {} -> «{}» не отправлена", slot, role, skinId);
             }
 
             @Override
-            public boolean admin() {
-                return admin;
+            public void buy(String skinId, BiConsumer<Boolean, String> done) {
+                LOG.info("[PWPUI] preview: покупка {} не отправлена", skinId);
             }
 
             @Override
-            public void equip(String slotType, String skinId) {
-                LOG.info("[PWPUI] preview: экипировка {} -> «{}» не отправлена", slotType, skinId);
+            public String myName() {
+                return "Player_One";
             }
         };
     }

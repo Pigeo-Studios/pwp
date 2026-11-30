@@ -532,7 +532,7 @@
     "pwp_core.shop.loading": "Loading the shop…",
     "pwp_core.shop.empty": "Nothing for Coins right now",
     "pwp_core.shop.unavailable": "Shop is unavailable (core service is down)",
-    "pwp_core.shop.donate_hint": "Coins are earned in matches. Donations — on the website and in the launcher",
+    "pwp_core.shop.donate_hint": "Coins are earned in matches and weekly quests. Nothing is sold for real money",
     "pwp_core.shop.error.insufficient_funds": "Not enough Coins",
     "pwp_core.shop.error.already_owned": "You already own this",
     "pwp_core.shop.error.item_not_found": "Item is no longer sold",
@@ -616,7 +616,7 @@
     "pwp_core.hub.stats.title": "Statistics",
     "pwp_core.hub.stats.desc": "Your profile, rank and the leaderboard",
     "pwp_core.hub.arsenal.title": "Arsenal",
-    "pwp_core.hub.arsenal.desc": "Weapon skins and cosmetics: equip what you own",
+    "pwp_core.hub.arsenal.desc": "Gun skins, titles and patches: equip, buy for Coins, how to unlock",
     "pwp_core.hub.shop.title": "Shop",
     "pwp_core.hub.shop.desc": "Buy skins for Coins",
     "pwp_core.hub.community.title": "Report · Discord",
@@ -774,5 +774,7 @@
     "pwp_core.feedback.error.short": "Please describe it in more detail — at least 10 characters.",
     "pwp_core.feedback.error.long": "Too long — 500 characters at most.",
     "pwp_core.feedback.error.cooldown": "You can send the next message in %s min.",
-    "pwp_core.feedback.error.core": "The message server is unavailable — try again later."
+    "pwp_core.feedback.error.core": "The message server is unavailable — try again later.",
+    "pwp_core.hub.cosmetics_admin.title": "Cosmetics",
+    "pwp_core.hub.cosmetics_admin.desc": "Create a skin, title or patch with a Coins price; grant to a player or the beta"
 }

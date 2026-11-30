@@ -103,7 +103,8 @@ public final class ScoreboardOverlay {
             int r,
             int score,
             int ping,
-            boolean downed) {}
+            boolean downed,
+            JsonObject badge) {}
 
     private static List<Row> rows(String team) {
         List<Row> out = new ArrayList<>();
@@ -121,7 +122,8 @@ public final class ScoreboardOverlay {
                     num(p, "revives"),
                     num(p, "score"),
                     p.has("ping") ? num(p, "ping") : -1,
-                    p.has("downed") && p.get("downed").getAsBoolean()));
+                    p.has("downed") && p.get("downed").getAsBoolean(),
+                    p));
         }
         return out;
     }
@@ -251,7 +253,12 @@ public final class ScoreboardOverlay {
                             ? PWPTheme.Colors.TEXT_ACCENT
                             : r.downed() ? PWPTheme.Text.DANGER : PWPTheme.Text.BODY;
                     String name = (r.leader() ? "★ " : "  ") + r.name();
-                    text(g, font, UIDraw.ellipsize(font, Component.literal(name), cRole - x - 6), x + 2, y, c);
+                    Component nameC = UIDraw.ellipsize(font, Component.literal(name), cRole - x - 6);
+                    text(g, font, nameC, x + 2, y, c);
+                    // этап 8: нашивка и титул после ника — сервер шлёт их только своей команде
+                    int bx = x + 2 + font.width(nameC) + 4;
+                    com.pwp.cosmetics.client.CosmeticBadges.draw(
+                            g, font, bx, y, r.badge(), cRole - 6 - bx, PWPTheme.Text.MUTED);
                     if (showRole)
                         text(
                                 g,

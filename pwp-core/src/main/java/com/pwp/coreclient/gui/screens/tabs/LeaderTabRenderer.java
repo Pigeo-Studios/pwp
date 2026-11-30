@@ -50,6 +50,9 @@ public class LeaderTabRenderer implements LobbyTabView {
 
     static final class Entry implements Comparable<Entry> {
         final String name, uuid;
+        /** Этап 8: надетые титул (skinId + запасной текст) и значок нашивки — из ответа core. */
+        final String title, titleName, patch;
+
         final int kills, deaths, wins, losses, captures, revives, vehicleKills;
         final int damage, healing, score, playtimeSec, kd100, wr100;
         int catVal;
@@ -59,6 +62,9 @@ public class LeaderTabRenderer implements LobbyTabView {
             JsonObject s = json.has("stats") ? json.getAsJsonObject("stats") : json;
             name = p.has("nickname") ? p.get("nickname").getAsString() : "—";
             uuid = p.has("uuid") ? p.get("uuid").getAsString() : "";
+            title = com.pwp.cosmetics.client.CosmeticBadges.str(json, "title");
+            titleName = com.pwp.cosmetics.client.CosmeticBadges.str(json, "titleName");
+            patch = com.pwp.cosmetics.client.CosmeticBadges.str(json, "patch");
             kills = getInt(s, "kills");
             deaths = getInt(s, "deaths");
             wins = getInt(s, "wins");
@@ -321,14 +327,21 @@ public class LeaderTabRenderer implements LobbyTabView {
         Component value = Component.literal(formatCatValue(sortCat, top));
         int vw = font.width(value);
         UIDraw.text(g, font, value, in.right() - vw, rows[1].y(), UIDraw.fade(PWPTheme.Text.ACCENT, fade), true);
-        UIDraw.text(
+        int nameRoom = in.w() - vw - Spacing.SM;
+        int patchW = top.patch.isEmpty() ? 0 : lh + Spacing.XS;
+        Component topName = UIDraw.ellipsize(font, Component.literal(top.name), nameRoom - patchW);
+        UIDraw.text(g, font, topName, in.x(), rows[1].y(), UIDraw.fade(PWPTheme.Text.HEADING, fade), true);
+        int tbx = in.x() + font.width(topName) + Spacing.XS;
+        com.pwp.cosmetics.client.CosmeticBadges.draw(
                 g,
                 font,
-                UIDraw.ellipsize(font, Component.literal(top.name), in.w() - vw - Spacing.SM),
-                in.x(),
+                tbx,
                 rows[1].y(),
-                UIDraw.fade(PWPTheme.Text.HEADING, fade),
-                true);
+                top.title,
+                top.titleName,
+                top.patch,
+                in.x() + nameRoom - tbx,
+                UIDraw.fade(PWPTheme.Text.MUTED, fade));
         Component detail = Component.translatable("pwp_core.lobby.leaders.detail", top.kills, top.wins, top.winrate());
         UIDraw.text(
                 g,
@@ -390,14 +403,13 @@ public class LeaderTabRenderer implements LobbyTabView {
                     default -> PWPTheme.Text.CAPTION;
                 };
         UIDraw.text(g, font, Component.literal(String.valueOf(rank)), c[0].x(), ty, rc, false);
-        UIDraw.text(
-                g,
-                font,
-                UIDraw.ellipsize(font, Component.literal(e.name), c[1].w()),
-                c[1].x(),
-                ty,
-                me ? PWPTheme.Text.ACCENT : PWPTheme.Text.BODY,
-                false);
+        // ник — главный; нашивке оставляем место, титул — сколько влезет после ника
+        int patchW = e.patch.isEmpty() ? 0 : font.lineHeight + Spacing.XS;
+        Component nameC = UIDraw.ellipsize(font, Component.literal(e.name), c[1].w() - patchW);
+        UIDraw.text(g, font, nameC, c[1].x(), ty, me ? PWPTheme.Text.ACCENT : PWPTheme.Text.BODY, false);
+        int bx = c[1].x() + font.width(nameC) + Spacing.XS;
+        com.pwp.cosmetics.client.CosmeticBadges.draw(
+                g, font, bx, ty, e.title, e.titleName, e.patch, c[1].right() - bx, PWPTheme.Text.MUTED);
         rightText(
                 g,
                 font,

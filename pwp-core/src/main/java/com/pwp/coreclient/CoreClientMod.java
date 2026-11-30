@@ -56,6 +56,8 @@ public class CoreClientMod {
             com.pwp.coreclient.network.data.NewsData.registerData();
             // этап 6 беты: задания недели (тип weeklyQuests)
             com.pwp.coreclient.network.data.ProgressData.registerData();
+            // этап 8 беты: Арсенал (тип arsenal) — своя и доступная косметика, «как получить»
+            com.pwp.cosmetics.ArsenalData.registerData();
         });
     }
 }

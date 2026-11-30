@@ -147,5 +147,6 @@
     "pwp_cosmetics.admin.error.icon": "Оберіть значок зі списку",
     "pwp_cosmetics.admin.error.slot": "Слот: ствол, титул або нашивка",
     "pwp_cosmetics.admin.error.target": "Гравця не знайдено (нік — як у базі core, або uuid)",
-    "pwp_cosmetics.admin.error.skin": "Предмета з таким ID немає в каталозі"
+    "pwp_cosmetics.admin.error.skin": "Предмета з таким ID немає в каталозі",
+    "pwp_cosmetics.admin.from_hand": "З руки"
 }

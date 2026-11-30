@@ -266,12 +266,21 @@ public final class AdminAction {
 
     /** Общий путь: право op 2+ на сервере → антиспам → HTTP в фоне → ответ игроку (по UUID). */
     private static void run(ServerPlayer player, String action, Supplier<CompletableFuture<JsonObject>> call) {
+        run(player, action, "", call);
+    }
+
+    /**
+     * То же с {@code details} для аудит-лога (что и кому: skinId, цель) — для пакетов других классов (косметика
+     * этапа 8). Право ADMIN+ проверяется здесь, каждый вызов — запись в {@link AdminAudit}.
+     */
+    public static void run(
+            ServerPlayer player, String action, String details, Supplier<CompletableFuture<JsonObject>> call) {
         if (!PwpPermissions.isAdmin(player)) {
             LOG.warn(
                     "Игрок {} без прав прислал админ-действие {}",
                     player.getGameProfile().getName(),
                     action);
-            AdminAudit.record(player, action, "", AuditTrail.Result.DENIED, AccessLevel.ADMIN.name());
+            AdminAudit.record(player, action, details, AuditTrail.Result.DENIED, AccessLevel.ADMIN.name());
             reply(player, action, false, ERR_NO_PERMISSION);
             return;
         }
@@ -282,7 +291,7 @@ public final class AdminAction {
                             ? resp.get("error").getAsString()
                             : ERR_CORE_DOWN;
             AdminAudit.record(
-                    online, action, "", ok ? AuditTrail.Result.OK : AuditTrail.Result.FAILED, ok ? "" : error);
+                    online, action, details, ok ? AuditTrail.Result.OK : AuditTrail.Result.FAILED, ok ? "" : error);
             reply(online, action, ok, ok ? "" : error);
         });
         if (!started) reply(player, action, false, ERR_BUSY);

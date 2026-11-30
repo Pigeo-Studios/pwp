@@ -14,6 +14,8 @@ public class CosmeticsMod {
         SkinRegistry.initDefaults();
         // скины стволов: GunDisplayId на стволах инвентаря (этап 11)
         WeaponSkinService.init();
+        // титул и нашивка, которые видят другие (этап 8)
+        CosmeticLooks.init();
         if (net.minecraftforge.fml.loading.FMLEnvironment.dist == net.minecraftforge.api.distmarker.Dist.CLIENT) {
             // тест-стенд UI (/pwpui): регистрирует экраны только при включённом стенде
             com.pwp.cosmetics.gui.CosmeticsUiFixtures.register();
