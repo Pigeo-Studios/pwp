@@ -144,7 +144,7 @@ public class WarfareDeathScreen extends Screen {
         int scale = WTheme.DEATH_TITLE_SCALE;
         int lh = font.lineHeight;
         int titleW = font.width(TITLE) * scale;
-        int blockH = lh * scale + Spacing.SM + WTheme.DEATH_LINE_H + Spacing.SM + lh;
+        int blockH = lh * scale + Spacing.SM + WTheme.DEATH_LINE_H + Spacing.SM + lh + lh + Spacing.XS;
         int y = (height - blockH) / 2;
         UIDraw.textScaled(g, font, TITLE, (width - titleW) / 2, y, scale, UIDraw.fade(WTheme.DEATH_TITLE, a), true);
         y += lh * scale + Spacing.SM;
@@ -152,6 +152,20 @@ public class WarfareDeathScreen extends Screen {
         UIDraw.accentBarH(
                 g, (width - lineW) / 2, y, lineW, WTheme.DEATH_LINE_H, UIDraw.fade(PWPTheme.Colors.DANGER, a));
         y += WTheme.DEATH_LINE_H + Spacing.SM;
+        // чем убит (этап 10): оружие/техника, расстояние и сторона; врага — без ника (DeathInfoService)
+        Component cause = preview
+                ? Component.translatable("gui.pwpwarfare.death.info.cause.fall")
+                : ClientDeathInfo.line();
+        if (cause != null) {
+            UIDraw.centered(
+                    g,
+                    font,
+                    UIDraw.ellipsize(font, cause, width - 2 * Spacing.SM),
+                    width / 2,
+                    y + lh / 2,
+                    UIDraw.fade(WTheme.DEATH_TITLE, a));
+            y += lh + Spacing.XS;
+        }
         UIDraw.centered(g, font, SUBTITLE, width / 2, y + lh / 2, UIDraw.fade(WTheme.DEATH_SUB, a));
     }
 

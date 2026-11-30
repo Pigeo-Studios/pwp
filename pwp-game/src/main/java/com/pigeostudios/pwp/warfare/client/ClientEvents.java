@@ -130,6 +130,11 @@ public class ClientEvents {
                     WarfareData.of(mc.player).remove(WarfareKeys.DOWNED_PITCH);
                 }
 
+                // «чем убит» (этап 10) — пока мёртв или в ноке; поднялся/возродился — сброс
+                ClientDeathInfo.tick(!mc.player.isDeadOrDying()
+                        && !WarfareData.of(mc.player).getBoolean(WarfareKeys.IS_DOWNED)
+                        && !ClientData.awaitingRespawn
+                        && !ClientData.deployRequested);
                 // Респавн завершился — игрок ожил: сбрасываем защиту от экрана смерти
                 // и закрываем застрявший деплой/экран смерти (цикл смерти/респавна)
                 if (ClientData.awaitingRespawn || ClientData.deployRequested) {

@@ -156,6 +156,9 @@ public final class PlayerLifecycleEvents {
         if (!event.getEntity().level().isClientSide) {
             Entity entity = event.getEntity();
             if (entity instanceof ServerPlayer victim) {
+                // «чем убит» (этап 10): смерть без нока; добивание/сдача из нока (GIVING_UP) — причина уже у клиента
+                if (!WarfareData.of(victim).getBoolean(WarfareKeys.GIVING_UP))
+                    com.pigeostudios.pwp.warfare.server.DeathInfoService.send(victim, event.getSource());
                 Entity sourceEntity = event.getSource().getEntity();
                 // снаряд с владельцем-игроком (удар командира, мина) — убийство владельца
                 if (sourceEntity instanceof net.minecraft.world.entity.projectile.Projectile proj

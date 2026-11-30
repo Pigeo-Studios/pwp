@@ -31,6 +31,18 @@ import net.minecraftforge.api.distmarker.OnlyIn;
 public class TeamRoster {
     private final Scroll scroll = new Scroll();
 
+    /** Кнопки «Позвать» последнего кадра: прямоугольник → ник (этап 10 беты, приглашение в отряд). */
+    private final List<java.util.Map.Entry<Rect, String>> inviteHits = new java.util.ArrayList<>();
+
+    /**
+     * Клик по «Позвать» у союзника: ник приглашаемого или null. Кнопку видит только лидер отряда, у игроков не из
+     * его отряда; право и остальное проверяет сервер ({@code SquadInviteService}).
+     */
+    public String inviteAt(double mx, double my) {
+        for (var e : inviteHits) if (e.getKey().contains(mx, my)) return e.getValue();
+        return null;
+    }
+
     public void scroll(double delta) {
         scroll.wheel(delta);
     }
@@ -49,7 +61,8 @@ public class TeamRoster {
         UIDraw.outline(g, r, PWPTheme.Styles.Glass.BORDER);
     }
 
-    public void render(GuiGraphics g, Rect area, String myTeam, float o) {
+    public void render(GuiGraphics g, Rect area, String myTeam, int mx, int my, float o) {
+        inviteHits.clear();
         Font font = Minecraft.getInstance().font;
         boolean blue = myTeam.toUpperCase().contains("BLUE");
         List<MapPlayerInfo> all = List.copyOf(ClientData.mapPlayers.values());
@@ -77,6 +90,8 @@ public class TeamRoster {
                 blue ? WTheme.TEAM_BLUE : WTheme.TEAM_RED,
                 true,
                 headerH,
+                mx,
+                my,
                 o);
         column(
                 g,
@@ -88,6 +103,8 @@ public class TeamRoster {
                 blue ? WTheme.TEAM_RED : WTheme.TEAM_BLUE,
                 false,
                 headerH,
+                mx,
+                my,
                 o);
     }
 
@@ -101,6 +118,8 @@ public class TeamRoster {
             int teamColor,
             boolean ally,
             int headerH,
+            int mx,
+            int my,
             float o) {
         Rect content = WDraw.panel(
                 g,
@@ -147,6 +166,9 @@ public class TeamRoster {
         }
         var me = Minecraft.getInstance().player;
         String myName = me != null ? me.getScoreboardName() : "";
+        WarfareWorldData.Squad mySquad = squadOf(myName);
+        boolean leader = ally && mySquad != null && mySquad.leader.equals(myName);
+        Component inviteLabel = Component.translatable("gui.pwpwarfare.squad.invite.button");
         g.enableScissor(list.x(), list.y(), list.right(), list.bottom());
         int y = list.y() - scroll.offset();
         int i = 0;
@@ -173,6 +195,18 @@ public class TeamRoster {
                         WTheme.ICON_SMALL,
                         UIDraw.fade(WTheme.STATUS_OK, o));
                 right -= WTheme.ICON_SMALL + Spacing.XS;
+            }
+            // лидер зовёт в свой отряд (и в закрытый): союзник не из его отряда
+            if (leader && !isMe && (sq == null || sq.id != mySquad.id)) {
+                int bw = Math.min(font.width(inviteLabel) + 2 * Spacing.XS, (right - row.x()) / 3);
+                Rect btn = Rect.of(right - bw, row.y() + 1, bw, row.h() - 2);
+                boolean over = btn.contains(mx, my) && list.contains(mx, my);
+                UIDraw.glass(g, btn, o, over);
+                UIDraw.outline(g, btn, UIDraw.fade(PWPTheme.Colors.ACCENT, o));
+                WDraw.text(g, font, inviteLabel, btn, Align.CENTER, PWPTheme.Text.ACCENT, false, o);
+                if (row.y() >= list.y() && row.bottom() <= list.bottom())
+                    inviteHits.add(java.util.Map.entry(btn, p.name));
+                right = btn.x() - Spacing.XS;
             }
             int nx = row.x() + Spacing.SM;
             if (sq != null) {

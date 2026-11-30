@@ -124,10 +124,19 @@ public final class SquadActions {
     /** Действие отряда #1 (бывший PacketSquadAction action=1). */
     static void join(
             ServerPlayer player, WarfareWorldData data, String pName, String pTeam, int squadId, String stringData) {
+        join(player, data, pName, pTeam, squadId, false);
+    }
+
+    /**
+     * Вступить в отряд своей команды. {@code invited} — по приглашению лидера ({@link SquadInviteService}): замок
+     * отряда не мешает (друг попадает в закрытый отряд друга), полный отряд — по-прежнему отказ.
+     */
+    static void join(
+            ServerPlayer player, WarfareWorldData data, String pName, String pTeam, int squadId, boolean invited) {
         for (WarfareWorldData.Squad s : data.squadRegistry.squads) {
             if (s.id == squadId && s.team.equalsIgnoreCase(pTeam)) {
                 // отказ — плашкой над хотбаром (видна и в меню K), с подсказкой, что сделать
-                if (s.isLocked && !player.isCreative()) {
+                if (s.isLocked && !invited && !player.isCreative()) {
                     PlayerFeedback.deny(player, "pwpwarfare.msg.squad.locked");
                     return;
                 }

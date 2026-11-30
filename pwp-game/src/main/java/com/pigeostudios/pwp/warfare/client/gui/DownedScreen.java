@@ -36,7 +36,7 @@ public class DownedScreen extends Screen {
     private final UILayer layer = new UILayer();
     private UIButton callMedicButton;
     private Rect panel = Rect.of(0, 0, 0, 0);
-    private Rect allyR = panel, barR = panel, bleedR = panel;
+    private Rect causeR = panel, allyR = panel, barR = panel, bleedR = panel;
     private boolean preview;
     private int previewMaxSeconds = 60;
 
@@ -60,7 +60,8 @@ public class DownedScreen extends Screen {
         int btnH = PWPTheme.Spacing.BUTTON_HEIGHT;
         int pw = Math.min(width - 2 * Spacing.SM, Spacing.DOWNED_PANEL_W);
         int headerH = WDraw.headerHeight(height);
-        int bodyH = lh + Spacing.SM + Spacing.LOADER_BAR_H * 2 + Spacing.XS + lh + Spacing.SM + btnH;
+        // строка «чем ранен» (этап 10) + союзник + полоса + время + кнопки
+        int bodyH = lh + Spacing.XS + lh + Spacing.SM + Spacing.LOADER_BAR_H * 2 + Spacing.XS + lh + Spacing.SM + btnH;
         int ph = headerH + 2 * Spacing.SM + bodyH;
         panel = Rect.of((width - pw) / 2, height - ph - Spacing.XL, pw, ph);
         Rect body = panel.inset(Spacing.SM, headerH + Spacing.SM, Spacing.SM, Spacing.SM);
@@ -69,16 +70,19 @@ public class DownedScreen extends Screen {
                 0,
                 Flow.Justify.START,
                 lh,
+                Spacing.XS,
+                lh,
                 Spacing.SM,
                 Spacing.LOADER_BAR_H * 2,
                 Spacing.XS,
                 lh,
                 Spacing.SM,
                 btnH);
-        allyR = col[0];
-        barR = col[2];
-        bleedR = col[4];
-        Rect[] buttons = Flow.row(col[6], Spacing.SM, Flow.Justify.START, Flow.flex(1), Flow.flex(1));
+        causeR = col[0];
+        allyR = col[2];
+        barR = col[4];
+        bleedR = col[6];
+        Rect[] buttons = Flow.row(col[8], Spacing.SM, Flow.Justify.START, Flow.flex(1), Flow.flex(1));
         UIButton giveUp = new UIButton(Component.translatable("gui.pwpwarfare.downed.give_up"), () -> {
                     if (!preview) PacketHandler.INSTANCE.sendToServer(new PacketDownedAction(1));
                     onClose();
@@ -118,6 +122,22 @@ public class DownedScreen extends Screen {
         Component badge = Component.literal(String.format("%d:%02d", remaining / 60, remaining % 60));
         WDraw.panel(g, font, panel, WDraw.headerHeight(height), WarfareIcon.SHIELD, title, badge, 1F);
         UIDraw.accentBar(g, panel.x(), panel.y(), panel.h(), Spacing.ACCENT_BAR, UIDraw.fade(Colors.DANGER, pulse));
+
+        // чем ранен: оружие/техника, расстояние и сторона (врага — без ника), сервер — DeathInfoService
+        Component cause = preview
+                ? Component.translatable("gui.pwpwarfare.death.info.cause.weapon")
+                : com.pigeostudios.pwp.warfare.client.ClientDeathInfo.line();
+        if (cause != null) {
+            WDraw.text(
+                    g,
+                    font,
+                    cause,
+                    causeR,
+                    Align.CENTER,
+                    PWPTheme.Text.DANGER,
+                    false,
+                    1F);
+        }
 
         Component ally = allyStatus();
         WDraw.text(g, font, ally, allyR, Align.CENTER, PWPTheme.Text.BODY, false, 1F);

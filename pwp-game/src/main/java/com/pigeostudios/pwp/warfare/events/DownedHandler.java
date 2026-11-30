@@ -108,6 +108,8 @@ public class DownedHandler {
                                     WarfareData.of(player).remove(WarfareKeys.KNOCKED_BY);
                                 }
 
+                                // «чем ранен» на экран нока и деплоя (этап 10): враг — без ника
+                                com.pigeostudios.pwp.warfare.server.DeathInfoService.send(player, event.getSource());
                                 enterDownedState(player);
                             }
                         }
