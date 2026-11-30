@@ -58,6 +58,7 @@ public final class WarfareAdminFixtures {
                 () -> new VictoryScreen(
                         s("Россия"), "russia", s("Все точки захвачены"), false, 0, 0, 0, 0, 0, 0, 0, 0, 0, 45));
         UiGallery.register("warfare.intro", com.pigeostudios.pwp.warfare.client.MatchIntroOverlay::previewScreen);
+        UiGallery.register("warfare.divisions", com.pigeostudios.pwp.warfare.client.gui.DivisionMatchupScreen::preview);
         UiGallery.register("warfare.downed", () -> DownedScreen.preview(90));
         UiGallery.register("warfare.downed.critical", () -> DownedScreen.preview(12));
         UiGallery.register("warfare.admin.config", () -> new WarfareConfigScreen(null).asPreview());

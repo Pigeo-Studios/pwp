@@ -28,6 +28,22 @@ class DivisionControllerTest {
         JsonObject j = DivisionController.toJson(r);
         assertEquals("mech", j.get("divisionId").getAsString());
         assertEquals(1, j.getAsJsonArray("vehicles").size());
+        assertEquals(0, j.get("maxFobs").getAsInt());
+    }
+
+    @Test
+    void divisionParamsClamped() {
+        DivisionRepository.Row r = DivisionController.parse(
+                "ukraine",
+                "logistics",
+                JsonParser.parseString(
+                        "{\"vehicles\":[],\"maxFobs\":6,\"supplyBonus\":50,\"startTickets\":99999}"));
+        assertEquals(6, r.maxFobs);
+        assertEquals(50, r.supplyBonus);
+        assertEquals(5000, r.startTickets);
+        JsonObject j = DivisionController.toJson(r);
+        assertEquals(6, j.get("maxFobs").getAsInt());
+        assertEquals(50, j.get("supplyBonus").getAsInt());
     }
 
     @Test

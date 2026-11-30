@@ -19,7 +19,61 @@ import java.util.Set;
  * Пустые {@code modes}/{@code mapSizes} = подходит для всех.
  */
 public record Division(
-        String faction, String id, String displayName, Set<String> modes, Set<MapSize> mapSizes, List<Entry> vehicles) {
+        String faction,
+        String id,
+        String displayName,
+        Set<String> modes,
+        Set<MapSize> mapSizes,
+        List<Entry> vehicles,
+        Params params) {
+
+    /** Без параметров (старые вызовы и тесты): всё по умолчанию. */
+    public Division(
+            String faction,
+            String id,
+            String displayName,
+            Set<String> modes,
+            Set<MapSize> mapSizes,
+            List<Entry> vehicles) {
+        this(faction, id, displayName, modes, mapSizes, vehicles, Params.NONE);
+    }
+
+    /**
+     * Параметры дивизии (фича 8 AAS), 0 — по умолчанию: {@code maxFobs} — лимит ФОБов команды вместо базового,
+     * {@code supplyBonus} — прибавка к сбросу снабжения командира, {@code startTickets} — стартовые тикеты (тикеты
+     * карты для режима, {@code GameModes.ticketsFor}).
+     */
+    public record Params(int maxFobs, int supplyBonus, int startTickets) {
+        public static final int MAX_FOBS = 20;
+        public static final int MAX_SUPPLY_BONUS = 2000;
+        public static final int MAX_START_TICKETS = 5000;
+        public static final Params NONE = new Params(0, 0, 0);
+
+        public Params {
+            maxFobs = Math.max(0, Math.min(MAX_FOBS, maxFobs));
+            supplyBonus = Math.max(0, Math.min(MAX_SUPPLY_BONUS, supplyBonus));
+            startTickets = Math.max(0, Math.min(MAX_START_TICKETS, startTickets));
+        }
+
+        /** Лимит ФОБов команды: свой у дивизии или базовый. */
+        public int fobLimit(int base) {
+            return maxFobs > 0 ? maxFobs : base;
+        }
+
+        /** Сброс снабжения командира: базовый плюс прибавка дивизии. */
+        public int supplyDrop(int base) {
+            return base + supplyBonus;
+        }
+
+        /** Тикеты карты для режима: свои у дивизии или как в карте; 0 у дивизии — не трогать. */
+        public int mapTickets(int fromMap) {
+            return startTickets > 0 ? startTickets : fromMap;
+        }
+
+        public boolean isDefault() {
+            return maxFobs == 0 && supplyBonus == 0 && startTickets == 0;
+        }
+    }
 
     /** Машина дивизии: {@code vehicleName} — имя из пула фракции ({@code faction_vehicles}). */
     public record Entry(String role, String vehicleName, int count, int respawnSeconds) {
@@ -63,6 +117,7 @@ public record Division(
         modes = modes == null ? Set.of() : Collections.unmodifiableSet(new LinkedHashSet<>(modes));
         mapSizes = mapSizes == null ? Set.of() : Collections.unmodifiableSet(new LinkedHashSet<>(mapSizes));
         vehicles = vehicles == null ? List.of() : List.copyOf(vehicles);
+        params = params == null ? Params.NONE : params;
     }
 
     /** Подходит для режима и размера карты (пустые списки — для всех; null-аргумент не ограничивает). */
@@ -88,6 +143,9 @@ public record Division(
         for (MapSize s : mapSizes) sizes.add(s.name());
         o.addProperty("mapSizes", String.join(",", sizes));
         o.add("vehicles", vehiclesJson(vehicles));
+        o.addProperty("maxFobs", params.maxFobs());
+        o.addProperty("supplyBonus", params.supplyBonus());
+        o.addProperty("startTickets", params.startTickets());
         return o;
     }
 
@@ -144,7 +202,9 @@ public record Division(
         } else if (ve != null) {
             warnings.add(id + ": vehicles must be an array");
         }
-        return new Division(str(o, "faction"), id, str(o, "displayName"), modes, sizes, list);
+        Params params =
+                new Params(integer(o, "maxFobs", 0), integer(o, "supplyBonus", 0), integer(o, "startTickets", 0));
+        return new Division(str(o, "faction"), id, str(o, "displayName"), modes, sizes, list, params);
     }
 
     /** Список дивизий из {@code data} ответа core-service. */

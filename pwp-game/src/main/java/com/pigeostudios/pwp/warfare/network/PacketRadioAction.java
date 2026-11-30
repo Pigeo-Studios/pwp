@@ -144,7 +144,9 @@ public class PacketRadioAction {
             long hubCount = data.structures.hubs.stream()
                     .filter(h -> h.team.equalsIgnoreCase(playerTeam))
                     .count();
-            if (hubCount >= ((Integer) WarfareConfig.MAX_HUBS_PER_TEAM.get()).intValue() && !player.isCreative()) {
+            // лимит ФОБов — свой у дивизии команды (фича 8 AAS), иначе базовый maxHubsPerTeam
+            int fobLimit = data.divisionParams(playerTeam).fobLimit(WarfareConfig.MAX_HUBS_PER_TEAM.get());
+            if (hubCount >= fobLimit && !player.isCreative()) {
                 player.sendSystemMessage(
                         Component.translatable("pwpwarfare.msg.radio.fob_limit").withStyle(ChatFormatting.RED));
                 return;

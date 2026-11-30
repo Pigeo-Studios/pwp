@@ -100,17 +100,38 @@ public final class DivisionAdmin {
         return f == null || f.isBlank() || "none".equalsIgnoreCase(f) ? null : f;
     }
 
-    /** Записать дивизию: id латиницей, имя, состав «машина:кол-во;…». */
-    public record Save(String team, String divisionId, String displayName, String spec) implements Net.C2S {
+    /**
+     * Записать дивизию: id латиницей, имя, состав «машина:кол-во;…» и параметры (фича 8 AAS, 0 — по умолчанию): лимит
+     * ФОБов, прибавка к сбросу снабжения, стартовые тикеты (протокол 26).
+     */
+    public record Save(
+            String team,
+            String divisionId,
+            String displayName,
+            String spec,
+            int maxFobs,
+            int supplyBonus,
+            int startTickets)
+            implements Net.C2S {
         public static void encode(Save m, FriendlyByteBuf b) {
             b.writeUtf(m.team, 8);
             b.writeUtf(m.divisionId, 64);
             b.writeUtf(m.displayName, 64);
             b.writeUtf(m.spec, 2000);
+            b.writeVarInt(m.maxFobs);
+            b.writeVarInt(m.supplyBonus);
+            b.writeVarInt(m.startTickets);
         }
 
         public static Save decode(FriendlyByteBuf b) {
-            return new Save(b.readUtf(8), b.readUtf(64), b.readUtf(64), b.readUtf(2000));
+            return new Save(
+                    b.readUtf(8),
+                    b.readUtf(64),
+                    b.readUtf(64),
+                    b.readUtf(2000),
+                    b.readVarInt(),
+                    b.readVarInt(),
+                    b.readVarInt());
         }
 
         @Override
@@ -119,7 +140,10 @@ public final class DivisionAdmin {
                     Validate.oneOf("team", team, "BLUE", "RED"),
                     Validate.id("divisionId", divisionId, 64),
                     Validate.text("displayName", displayName, 64),
-                    Validate.optionalText("spec", spec, 2000));
+                    Validate.optionalText("spec", spec, 2000),
+                    Validate.range("maxFobs", maxFobs, 0, Division.Params.MAX_FOBS),
+                    Validate.range("supplyBonus", supplyBonus, 0, Division.Params.MAX_SUPPLY_BONUS),
+                    Validate.range("startTickets", startTickets, 0, Division.Params.MAX_START_TICKETS));
         }
 
         @Override
@@ -148,6 +172,9 @@ public final class DivisionAdmin {
                 body.addProperty("modes", modes);
                 body.addProperty("mapSizes", sizes);
                 body.add("vehicles", Division.vehiclesJson(entries));
+                body.addProperty("maxFobs", maxFobs);
+                body.addProperty("supplyBonus", supplyBonus);
+                body.addProperty("startTickets", startTickets);
                 ServerThread.thenForPlayer(CoreApi.saveFactionDivision(faction, divisionId, body), s, (p, resp) -> {
                     if (!CoreApi.isSuccess(resp)) {
                         PlayerFeedback.deny(p, ERR_CORE);

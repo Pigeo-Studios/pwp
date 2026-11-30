@@ -21,7 +21,8 @@ import java.util.regex.Pattern;
  *
  * <ul>
  *   <li>{@code GET    /api/v1/factions/{faction}/divisions} — все дивизии фракции</li>
- *   <li>{@code PUT    /api/v1/factions/{faction}/divisions/{id}} {displayName, modes, mapSizes, vehicles[]}</li>
+ *   <li>{@code PUT    /api/v1/factions/{faction}/divisions/{id}} {displayName, modes, mapSizes, vehicles[],
+ *       maxFobs, supplyBonus, startTickets} (параметры — 0 по умолчанию)</li>
  *   <li>{@code DELETE /api/v1/factions/{faction}/divisions/{id}}</li>
  * </ul>
  * Формат записи — как {@code Division.toJson} в pwp-logic: {@code faction, divisionId, displayName, modes (CSV),
@@ -91,6 +92,10 @@ public class DivisionController {
             out.add(n);
         }
         r.vehicles = out.toString();
+        // параметры дивизии (фича 8 AAS): пределы — как Division.Params в pwp-logic
+        r.maxFobs = clamp(num(o, "maxFobs", 0), 0, 20);
+        r.supplyBonus = clamp(num(o, "supplyBonus", 0), 0, 2000);
+        r.startTickets = clamp(num(o, "startTickets", 0), 0, 5000);
         return r;
     }
 
@@ -108,6 +113,9 @@ public class DivisionController {
             v = new JsonArray();
         }
         o.add("vehicles", v.isJsonArray() ? v : new JsonArray());
+        o.addProperty("maxFobs", r.maxFobs);
+        o.addProperty("supplyBonus", r.supplyBonus);
+        o.addProperty("startTickets", r.startTickets);
         o.addProperty("updatedAt", r.updatedAt);
         return o;
     }

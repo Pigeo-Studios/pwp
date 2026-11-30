@@ -39,7 +39,14 @@ public class DivisionAdminTab implements AdminTab {
 
     private record PoolVehicle(String name, String display, String role) {}
 
-    private record Div(String id, String name, Map<String, Integer> counts) {}
+    private record Div(String id, String name, Map<String, Integer> counts, int[] params) {}
+
+    /** Параметры дивизии в правке: лимит ФОБов, прибавка к сбросу, стартовые тикеты (0 — по умолчанию). */
+    private final int[] params = new int[3];
+
+    private static final String[] PARAM_KEYS = {"maxFobs", "supplyBonus", "startTickets"};
+    private static final int[] PARAM_STEP = {1, 25, 50};
+    private static final int[] PARAM_MAX = {20, 500, 2000};
 
     private JsonObject raw;
     private int team;
@@ -166,7 +173,13 @@ public class DivisionAdminTab implements AdminTab {
                                 Integer::sum);
                     }
                 }
-                out.add(new Div(str(d, "divisionId"), str(d, "displayName"), counts));
+                int[] p = new int[3];
+                for (int i = 0; i < 3; i++) {
+                    p[i] = d.has(PARAM_KEYS[i]) && d.get(PARAM_KEYS[i]).isJsonPrimitive()
+                            ? d.get(PARAM_KEYS[i]).getAsInt()
+                            : 0;
+                }
+                out.add(new Div(str(d, "divisionId"), str(d, "displayName"), counts, p));
             }
         }
         return out;
@@ -185,6 +198,7 @@ public class DivisionAdminTab implements AdminTab {
         if (key.equals(editKey)) return;
         editKey = key;
         edit.clear();
+        for (int i = 0; i < 3; i++) params[i] = d == null ? 0 : d.params()[i];
         for (PoolVehicle v : pool())
             edit.put(v.name(), d == null ? 0 : d.counts().getOrDefault(v.name(), 0));
     }
@@ -227,8 +241,19 @@ public class DivisionAdminTab implements AdminTab {
                                                 edit.getOrDefault(v.name(), 0) + d,
                                                 DivisionAdmin.MAX_PER_VEHICLE + 1))));
             }
-            f.text(this::totalText, () -> PWPTheme.Text.MUTED)
-                    .gap()
+            f.text(this::totalText, () -> PWPTheme.Text.MUTED);
+            // параметры дивизии (фича 8 AAS): 0 — как без дивизии
+            f.gap().section(Component.translatable("pwpwarfare.admin.division.params"));
+            for (int i = 0; i < 3; i++) {
+                int idx = i;
+                f.control(
+                        Component.translatable("pwpwarfare.admin.division.param." + PARAM_KEYS[i]),
+                        new UIChoice(() -> paramText(idx), d -> {
+                            int steps = PARAM_MAX[idx] / PARAM_STEP[idx] + 1;
+                            params[idx] = Math.floorMod(params[idx] / PARAM_STEP[idx] + d, steps) * PARAM_STEP[idx];
+                        }));
+            }
+            f.gap()
                     .buttons(
                             new UIButton(Component.translatable("pwpwarfare.admin.division.save"), this::save)
                                     .style(UIButton.Style.ACCENT)
@@ -260,6 +285,12 @@ public class DivisionAdminTab implements AdminTab {
         return Component.translatable("pwpwarfare.admin.division.total", total);
     }
 
+    private Component paramText(int i) {
+        return params[i] == 0
+                ? Component.translatable("pwpwarfare.admin.division.param.default")
+                : Component.literal(i == 1 ? "+" + params[i] : String.valueOf(params[i]));
+    }
+
     private String spec() {
         StringBuilder b = new StringBuilder();
         edit.forEach((name, n) -> {
@@ -281,7 +312,9 @@ public class DivisionAdminTab implements AdminTab {
             name = Component.translatable("pwpwarfare.admin.division.custom_name", n)
                     .getString();
         }
-        send(DivisionAdmin.SAVE, new DivisionAdmin.Save(TEAMS[team], id, name, spec()));
+        send(
+                DivisionAdmin.SAVE,
+                new DivisionAdmin.Save(TEAMS[team], id, name, spec(), params[0], params[1], params[2]));
     }
 
     private void delete() {

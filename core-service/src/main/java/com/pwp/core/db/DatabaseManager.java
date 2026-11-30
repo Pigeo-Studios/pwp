@@ -264,6 +264,15 @@ public class DatabaseManager {
                 try { s.execute(sql); } catch (Exception ignored) { migrationFailed(ignored); }
             }
 
+            // Миграция: параметры дивизии (фича 8 AAS) — лимит ФОБов, прибавка к сбросу, стартовые тикеты; 0 — по умолчанию
+            for (String sql : new String[] {
+                "ALTER TABLE faction_divisions ADD COLUMN max_fobs INT NOT NULL DEFAULT 0",
+                "ALTER TABLE faction_divisions ADD COLUMN supply_bonus INT NOT NULL DEFAULT 0",
+                "ALTER TABLE faction_divisions ADD COLUMN start_tickets INT NOT NULL DEFAULT 0"
+            }) {
+                try { s.execute(sql); } catch (Exception ignored) { migrationFailed(ignored); }
+            }
+
             // Миграция: скин машины пула (SkinId SBW/FCP) — content/factions/<ф>/vehicles.toml, поле skin
             try { s.execute("ALTER TABLE faction_vehicles ADD COLUMN skin VARCHAR(64) NOT NULL DEFAULT '' AFTER category"); } catch (Exception ignored) { migrationFailed(ignored); }
             // Миграция: новости — разослать ли ботами в Telegram и Discord (пульт PWP, bots/news_feed.py)
@@ -502,6 +511,9 @@ public class DatabaseManager {
                 + "map_sizes VARCHAR(64) NOT NULL DEFAULT '', "
                 + "vehicles MEDIUMTEXT NOT NULL, "
                 + "updated_at BIGINT NOT NULL, "
+                + "max_fobs INT NOT NULL DEFAULT 0, "
+                + "supply_bonus INT NOT NULL DEFAULT 0, "
+                + "start_tickets INT NOT NULL DEFAULT 0, "
                 + "UNIQUE KEY uq_faction_division (faction, division_id))",
 
                 // версии раскладки карты из редактора — то же, что sql/migration_add_map_layout_versions.sql

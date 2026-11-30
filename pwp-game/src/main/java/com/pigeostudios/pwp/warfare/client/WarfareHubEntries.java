@@ -59,6 +59,15 @@ public final class WarfareHubEntries {
                 p -> new SquadMapScreen(),
                 WarfareHubEntries::inMatch,
                 () -> ModKeyBindings.OPEN_MAP_KEY);
+        // наша дивизия против вражеской (фича 8 AAS): и до старта боя, и в бою
+        PwpHub.register(
+                PwpHub.Section.PLAY,
+                "divisions",
+                35,
+                UIIcon.FIRE_SUPPORT,
+                p -> new com.pigeostudios.pwp.warfare.client.gui.DivisionMatchupScreen(p),
+                WarfareHubEntries::inMatch,
+                null);
 
         // наблюдение модератора: трассеры, камера за игроком (права проверяет сервер)
         PwpHub.register(

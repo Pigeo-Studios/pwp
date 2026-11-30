@@ -289,6 +289,12 @@ public class WarfareWorldData extends SavedData {
         chooseDivision(team);
     }
 
+    /** Параметры дивизии команды (лимит ФОБов, прибавка к сбросу, тикеты); дивизии нет — по умолчанию. */
+    public com.pigeostudios.pwp.warfare.vehicles.Division.Params divisionParams(String team) {
+        var d = "BLUE".equalsIgnoreCase(team) ? this.vehicles.blueDivision : this.vehicles.redDivision;
+        return d == null ? com.pigeostudios.pwp.warfare.vehicles.Division.Params.NONE : d.params();
+    }
+
     /** Выбрать дивизию команды из загруженных (после загрузки или смены в админ-панели). */
     public void chooseDivision(String team) {
         boolean blue = team.equalsIgnoreCase("BLUE");
@@ -308,6 +314,7 @@ public class WarfareWorldData extends SavedData {
             this.vehicles.redDivision = chosen;
             this.match.redDivision = chosen == null ? "" : chosen.id();
         }
+        applyDivisionTickets(blue, chosen);
         if (chosen != null) {
             var slots = divisionSlots(team);
             Map<String, String> pool = poolRoles(team);
@@ -321,6 +328,22 @@ public class WarfareWorldData extends SavedData {
             PWP_LOG.warn("Дивизия {}: не выбрана — общий пул фракции", team);
         }
         setDirty();
+    }
+
+    /**
+     * Стартовые тикеты дивизии (фича 8 AAS): только до начала боя, только если у дивизии они заданы; это «тикеты
+     * карты» — режим пересчитывает их как обычно ({@code GameModes.ticketsFor}). В Invasion тикеты сторон задаёт
+     * режим (атака/оборона несимметричны) — дивизия их не трогает; без счёта (стрельбище, разминка) — тоже.
+     */
+    private void applyDivisionTickets(boolean blue, com.pigeostudios.pwp.warfare.vehicles.Division chosen) {
+        if (chosen == null || chosen.params().startTickets() <= 0 || this.match.isGameStarted) return;
+        String mode = this.match.gameMode == null ? "aas" : this.match.gameMode;
+        if (mode.equalsIgnoreCase("invasion") || com.pwp.api.match.GameModes.isUnscored(mode)) return;
+        int tickets =
+                com.pwp.api.match.GameModes.ticketsFor(mode, chosen.params().startTickets());
+        if (blue) this.match.blueTickets = tickets;
+        else this.match.redTickets = tickets;
+        PWP_LOG.info("Дивизия {}: стартовые тикеты {}", blue ? "BLUE" : "RED", tickets);
     }
 
     /** Слоты техники команды из map_config в порядке конфига (для раздачи дивизии). */

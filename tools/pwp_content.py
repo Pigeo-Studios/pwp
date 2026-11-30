@@ -56,6 +56,8 @@ VEH_FIELDS = ("name", "display", "vehicle_id", "yaw", "respawn", "initial", "cat
 # Необязательные поля машины: skin — SkinId скина SBW/FCP (data/fcp/sbw/vehicle_skins/<машина>.json), "" — по умолчанию.
 VEH_OPTIONAL = {"skin": ""}
 DIV_FIELDS = ("name", "modes", "map_sizes", "vehicles")
+# Необязательные параметры дивизии (фича 8 AAS), 0 — по умолчанию: лимит ФОБов, прибавка к сбросу, стартовые тикеты.
+DIV_OPTIONAL = {"max_fobs": 0, "supply_bonus": 0, "start_tickets": 0}
 VEH_HEADER = [
     "SET NAMES utf8mb4;",
     "-- PWP: пулы техники фракций (Squad-стиль, одна машина на роль)",
@@ -75,11 +77,14 @@ DIV_HEADER = [
     "SET NAMES utf8mb4;",
     "-- PWP: стартовые дивизии фракций (content/, tools/pwp_content.py). Повторный импорт обновляет записи.",
     "USE pwp_core;",
-    "INSERT INTO faction_divisions (faction, division_id, display_name, modes, map_sizes, vehicles, updated_at) VALUES",
+    "-- Колонки max_fobs, supply_bonus, start_tickets добавляет core при старте (или sql/migration_add_division_params.sql).",
+    "INSERT INTO faction_divisions (faction, division_id, display_name, modes, map_sizes, vehicles, updated_at, "
+    "max_fobs, supply_bonus, start_tickets) VALUES",
 ]
 DIV_FOOTER = [
     "ON DUPLICATE KEY UPDATE display_name=VALUES(display_name), modes=VALUES(modes),",
-    "map_sizes=VALUES(map_sizes), vehicles=VALUES(vehicles), updated_at=VALUES(updated_at);",
+    "map_sizes=VALUES(map_sizes), vehicles=VALUES(vehicles), updated_at=VALUES(updated_at),",
+    "max_fobs=VALUES(max_fobs), supply_bonus=VALUES(supply_bonus), start_tickets=VALUES(start_tickets);",
 ]
 KITS_SQL_HEADER = [
     "SET NAMES utf8mb4;",
@@ -179,6 +184,7 @@ def division_lines(d: dict) -> list[str]:
     return [f"name = {t_str(d['name'])}",
             "# режимы и размеры карт через запятую; пусто — любые",
             f"modes = {t_str(d['modes'])}", f"map_sizes = {t_str(d['map_sizes'])}",
+            *(f"{k} = {t_val(d.get(k, v))}" for k, v in DIV_OPTIONAL.items() if d.get(k, v) != v),
             *t_inline_list("vehicles", d["vehicles"])]
 
 
@@ -269,11 +275,12 @@ def parse_maps() -> dict:
                                         "inventory": json.loads(inv), "skin": skin})
         for r in div_rows:
             if r[0] == f:
-                _, div_id, display, modes, sizes, vehicles_json, updated = r
+                _, div_id, display, modes, sizes, vehicles_json, updated, *params = r
                 if updated != "UNIX_TIMESTAMP() * 1000":
                     raise ContentError(f"дивизия {f}/{div_id}: updated_at «{updated}» — ожидалось UNIX_TIMESTAMP() * 1000")
-                fac["divisions"].append((div_id, {"name": display, "modes": modes, "map_sizes": sizes,
-                                                  "vehicles": json.loads(vehicles_json)}))
+                d = {"name": display, "modes": modes, "map_sizes": sizes, "vehicles": json.loads(vehicles_json)}
+                d.update({k: int(v) for k, v in zip(DIV_OPTIONAL, params)})
+                fac["divisions"].append((div_id, d))
     return model
 
 
@@ -665,7 +672,11 @@ def load_content() -> dict:
         for p in ordered(fdir / "divisions", order.get("divisions", []), "дивизии"):
             d = load(p)
             require(d, DIV_FIELDS, rel(p))
-            fac["divisions"].append((p.stem, {k: d[k] for k in DIV_FIELDS}))
+            for k in DIV_OPTIONAL:
+                if not isinstance(d.get(k, 0), int) or d.get(k, 0) < 0:
+                    raise ContentError(f"{rel(p)}: {k} — целое число от 0")
+            fac["divisions"].append((p.stem, {**{k: d[k] for k in DIV_FIELDS},
+                                              **{k: d.get(k, v) for k, v in DIV_OPTIONAL.items()}}))
     return model
 
 
@@ -708,6 +719,7 @@ def render(model) -> dict[Path, bytes]:
             div_values.append("(" + ", ".join([
                 sql_str(f), sql_str(div_id), sql_str(d["name"]), sql_str(d["modes"]), sql_str(d["map_sizes"]),
                 sql_str(json.dumps(d["vehicles"], ensure_ascii=False)), "UNIX_TIMESTAMP() * 1000",
+                *(str(d.get(k, v)) for k, v in DIV_OPTIONAL.items()),
             ]) + ")")
     if div_values:
         out[OUT_DIV_SQL] = ("\n".join([*DIV_HEADER, ",\n".join(div_values), *DIV_FOOTER]) + "\n").encode("utf-8")
@@ -791,7 +803,10 @@ def fetch_remote(core: Core, factions: list[str]) -> dict:
         for d in core.call("GET", f"/api/v1/factions/{q(f)}/divisions") or []:
             fac["divisions"].append((d["divisionId"], {"name": d.get("displayName") or "", "modes": d.get("modes") or "",
                                                        "map_sizes": d.get("mapSizes") or "",
-                                                       "vehicles": d.get("vehicles") or []}))
+                                                       "vehicles": d.get("vehicles") or [],
+                                                       "max_fobs": int(d.get("maxFobs") or 0),
+                                                       "supply_bonus": int(d.get("supplyBonus") or 0),
+                                                       "start_tickets": int(d.get("startTickets") or 0)}))
         for kind, key in (("kit_factions", "kits"), ("vehicle_factions", "vehicles"), ("division_factions", "divisions")):
             if fac[key]:
                 model["meta"][kind].append(f)
@@ -877,7 +892,9 @@ def push(apply: bool, prune: bool, only: str | None) -> int:
             elif kind == "division":
                 d = divs[n]
                 core.call("PUT", f"/api/v1/factions/{q(f)}/divisions/{q(n)}", {
-                    "displayName": d["name"], "modes": d["modes"], "mapSizes": d["map_sizes"], "vehicles": d["vehicles"]})
+                    "displayName": d["name"], "modes": d["modes"], "mapSizes": d["map_sizes"], "vehicles": d["vehicles"],
+                    "maxFobs": d.get("max_fobs", 0), "supplyBonus": d.get("supply_bonus", 0),
+                    "startTickets": d.get("start_tickets", 0)})
                 sent += 1
     print(f"OK push: записей отправлено {sent}")
     return 0
