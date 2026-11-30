@@ -7,6 +7,7 @@ import net.minecraftforge.client.event.RenderGuiEvent;
 import net.minecraftforge.client.event.RenderGuiOverlayEvent;
 import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.common.Mod;
 
 @Mod.EventBusSubscriber(modid = "pwpwarfare", value = Dist.CLIENT)
@@ -16,9 +17,20 @@ public class FPVRenderHandler {
      * Помехи FPV — на картинку мира до HUD (как ванильный пост-эффект): в {@code Post} шейдер ложился поверх
      * всего HUD, в том числе HUD дрона SBW, и затирал его шумом.
      */
+    /**
+     * Мод «[SW] Drone HUD++» (superbwarfaredronehud) рисует и свой аналоговый шейдер, и OSD дрона. Наш шейдер —
+     * старая копия его же; второй пост-проход за кадр ломал его HUD. С этим модом наш шейдер не включается.
+     */
+    private static Boolean droneHudMod;
+
+    private static boolean droneHudModLoaded() {
+        if (droneHudMod == null) droneHudMod = ModList.get().isLoaded("superbwarfaredronehud");
+        return droneHudMod;
+    }
+
     @SubscribeEvent
     public static void onGuiPre(RenderGuiEvent.Pre event) {
-        if (!FPVState.isInFPV()) {
+        if (!FPVState.isInFPV() || droneHudModLoaded()) {
             FPVShaderHandler.reset();
             return;
         }

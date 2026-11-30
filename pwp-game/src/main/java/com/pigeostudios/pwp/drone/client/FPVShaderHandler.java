@@ -69,6 +69,11 @@ public class FPVShaderHandler {
             shader.process(partialTick);
             // дальше рисуется HUD — основной буфер с его вьюпортом, как после postEffect в GameRenderer
             mc.getMainRenderTarget().bindWrite(true);
+            // проход пишет глубину полноэкранным квадом и гасит смешивание — HUD после него не виден (тест
+            // глубины) или рисуется без прозрачности; чистим глубину, как ванилла после пост-эффекта
+            com.mojang.blaze3d.systems.RenderSystem.clear(org.lwjgl.opengl.GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
+            com.mojang.blaze3d.systems.RenderSystem.enableBlend();
+            com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
         } catch (Exception e) {
             LOG.warn("FPV-шейдер: ошибка рендера, шейдер отключён", e);
             loaded = false;
