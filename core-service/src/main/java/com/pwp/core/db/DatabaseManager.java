@@ -98,8 +98,9 @@ public class DatabaseManager {
             + "prestige INT NOT NULL DEFAULT 0,"
             + "FOREIGN KEY (uuid) REFERENCES players(uuid) ON DELETE CASCADE)",
 
+            // ключ — match_id, как в sql/schema.sql; старые БД с колонкой id читает MatchHistorySchema
             "CREATE TABLE IF NOT EXISTS match_history ("
-            + "id BIGINT AUTO_INCREMENT PRIMARY KEY,"
+            + "match_id BIGINT AUTO_INCREMENT PRIMARY KEY,"
             + "map_name VARCHAR(64) NOT NULL,"
             + "mode VARCHAR(32) NOT NULL,"
             + "team_blue_score INT NOT NULL DEFAULT 0,"
@@ -133,7 +134,7 @@ public class DatabaseManager {
             + "vehicles_destroyed INT NOT NULL DEFAULT 0,"
             + "air_vehicles_destroyed INT NOT NULL DEFAULT 0,"
             + "headshots INT NOT NULL DEFAULT 0,"
-            + "FOREIGN KEY (match_id) REFERENCES match_history(id) ON DELETE CASCADE)",
+            + "FOREIGN KEY (match_id) REFERENCES match_history(match_id) ON DELETE CASCADE)",
 
             "CREATE TABLE IF NOT EXISTS skin_definitions ("
             + "skin_id VARCHAR(64) PRIMARY KEY, name VARCHAR(64) NOT NULL, description TEXT, "
@@ -593,6 +594,8 @@ public class DatabaseManager {
             // этап 7 (D1/D7): когда матч записан в core — ended_at в match_history строкой времени сервера матча
             migrateAddColumn(s, "match_history", "saved_at",
                 "ALTER TABLE match_history ADD COLUMN saved_at BIGINT NOT NULL DEFAULT 0");
+            // ключ match_history: match_id (schema.sql и новые БД) или id (БД, созданные core до 30.11.2026)
+            MatchHistorySchema.detect(c);
             // скины стволов (этап 11): role = GunId TaCZ ("cib:ak74", "maxstuff:m320t") — 32 символов мало;
             // расширение колонки, данные не трогаются; повторный запуск — no-op
             try { s.execute("ALTER TABLE player_equipment MODIFY role VARCHAR(96) NOT NULL DEFAULT 'ALL'"); }

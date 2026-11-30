@@ -43,12 +43,30 @@ public final class PublicStatsRepository {
         return m;
     }
 
+    // Запросы с ключом match_history: имя колонки — MatchHistorySchema (match_id или старое id)
+    static String recentMatchesSql(String idColumn) {
+        return "SELECT " + idColumn + ", saved_at, ended_at, mode FROM match_history"
+                + " WHERE saved_at >= ? OR (saved_at = 0 AND ended_at >= ?)";
+    }
+
+    static String recentPlayersSql(String idColumn) {
+        return "SELECT mp.match_id, mp.uuid, mp.role FROM match_players mp"
+                + " JOIN match_history mh ON mh." + idColumn + " = mp.match_id"
+                + " WHERE mh.saved_at >= ? OR (mh.saved_at = 0 AND mh.ended_at >= ?)";
+    }
+
+    static String lastMatchesSql(String idColumn) {
+        return "SELECT mh.map_name, mh.mode, mh.winner, mh.ended_at,"
+                + " mh.duration_seconds, mp.team, mp.kills, mp.deaths, mp.assists, mp.score, mp.revives,"
+                + " mp.captures, mp.role FROM match_players mp JOIN match_history mh ON mh." + idColumn
+                + " = mp.match_id WHERE mp.uuid = ? ORDER BY mh." + idColumn + " DESC LIMIT ?";
+    }
+
     /** Матчи примерно за {@code days} дней (с запасом сутки — день считает {@link PublicStats#dayOf}). */
     public static List<PublicStats.MatchRow> recentMatches(long sinceMs, String sinceDate) throws SQLException {
         List<PublicStats.MatchRow> out = new ArrayList<>();
         try (Connection c = DatabaseManager.getConnection();
-                PreparedStatement ps = c.prepareStatement("SELECT id, saved_at, ended_at, mode FROM match_history"
-                        + " WHERE saved_at >= ? OR (saved_at = 0 AND ended_at >= ?)")) {
+                PreparedStatement ps = c.prepareStatement(recentMatchesSql(MatchHistorySchema.id()))) {
             ps.setLong(1, sinceMs);
             ps.setString(2, sinceDate);
             try (ResultSet rs = ps.executeQuery()) {
@@ -63,9 +81,7 @@ public final class PublicStatsRepository {
     public static List<PublicStats.PlayerRow> recentPlayers(long sinceMs, String sinceDate) throws SQLException {
         List<PublicStats.PlayerRow> out = new ArrayList<>();
         try (Connection c = DatabaseManager.getConnection();
-                PreparedStatement ps = c.prepareStatement("SELECT mp.match_id, mp.uuid, mp.role FROM match_players mp"
-                        + " JOIN match_history mh ON mh.id = mp.match_id"
-                        + " WHERE mh.saved_at >= ? OR (mh.saved_at = 0 AND mh.ended_at >= ?)")) {
+                PreparedStatement ps = c.prepareStatement(recentPlayersSql(MatchHistorySchema.id()))) {
             ps.setLong(1, sinceMs);
             ps.setString(2, sinceDate);
             try (ResultSet rs = ps.executeQuery()) {
@@ -94,10 +110,7 @@ public final class PublicStatsRepository {
     public static List<Map<String, Object>> lastMatches(String uuid, int limit) throws SQLException {
         List<Map<String, Object>> out = new ArrayList<>();
         try (Connection c = DatabaseManager.getConnection();
-                PreparedStatement ps = c.prepareStatement("SELECT mh.map_name, mh.mode, mh.winner, mh.ended_at,"
-                        + " mh.duration_seconds, mp.team, mp.kills, mp.deaths, mp.assists, mp.score, mp.revives,"
-                        + " mp.captures, mp.role FROM match_players mp JOIN match_history mh ON mh.id = mp.match_id"
-                        + " WHERE mp.uuid = ? ORDER BY mh.id DESC LIMIT ?")) {
+                PreparedStatement ps = c.prepareStatement(lastMatchesSql(MatchHistorySchema.id()))) {
             ps.setString(1, uuid);
             ps.setInt(2, Math.max(1, Math.min(20, limit)));
             try (ResultSet rs = ps.executeQuery()) {

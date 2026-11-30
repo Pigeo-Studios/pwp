@@ -258,10 +258,7 @@ public final class ProgressRepository {
     public static List<PlayedMatch> playedMatches(long fromEpochSec) throws SQLException {
         List<PlayedMatch> out = new ArrayList<>();
         try (Connection c = DatabaseManager.getConnection();
-                PreparedStatement ps = c.prepareStatement(
-                        "SELECT mp.uuid, mh.saved_at, mh.ended_at FROM match_players mp"
-                                + " JOIN match_history mh ON mh.id = mp.match_id"
-                                + " JOIN players p ON p.uuid = mp.uuid WHERE p.first_join >= FROM_UNIXTIME(?)")) {
+                PreparedStatement ps = c.prepareStatement(playedMatchesSql(MatchHistorySchema.id()))) {
             ps.setLong(1, fromEpochSec);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) out.add(new PlayedMatch(rs.getString(1), rs.getLong(2), rs.getString(3)));
@@ -270,10 +267,22 @@ public final class ProgressRepository {
         return out;
     }
 
+    /** Запрос {@link #playedMatches}: ключ {@code match_history} — {@code idColumn} ({@link MatchHistorySchema}). */
+    static String playedMatchesSql(String idColumn) {
+        return "SELECT mp.uuid, mh.saved_at, mh.ended_at FROM match_players mp"
+                + " JOIN match_history mh ON mh." + idColumn + " = mp.match_id"
+                + " JOIN players p ON p.uuid = mp.uuid WHERE p.first_join >= FROM_UNIXTIME(?)";
+    }
+
+    /** Запрос {@link #markMatchSaved}. */
+    static String markSavedSql(String idColumn) {
+        return "UPDATE match_history SET saved_at = ? WHERE " + idColumn + " = ?";
+    }
+
     /** Время сохранения матча в core (для D1/D7: строка {@code ended_at} — время сервера матча). */
     public static void markMatchSaved(long matchId, long now) throws SQLException {
         try (Connection c = DatabaseManager.getConnection();
-                PreparedStatement ps = c.prepareStatement("UPDATE match_history SET saved_at = ? WHERE id = ?")) {
+                PreparedStatement ps = c.prepareStatement(markSavedSql(MatchHistorySchema.id()))) {
             ps.setLong(1, now);
             ps.setLong(2, matchId);
             ps.executeUpdate();
