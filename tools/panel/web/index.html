@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="pwp-token" content="{{TOKEN}}">
+<title>PWP · Пульт управления</title>
+<link rel="icon" href="/web/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/web/app.css">
+</head>
+<body>
+<div class="bg-topo" aria-hidden="true"></div>
+<div class="bg-grain" aria-hidden="true"></div>
+
+<aside class="side">
+  <div class="brand">
+    <img src="/web/icon.svg" alt="" class="brand-mark">
+    <div class="brand-text">
+      <div class="brand-name">PWP</div>
+      <div class="brand-sub">Пульт управления</div>
+    </div>
+  </div>
+  <nav class="nav" id="nav">
+    <div class="nav-glow" id="navGlow"></div>
+  </nav>
+  <div class="side-foot">
+    <label class="auto" title="Поднимает упавшее по порядку: база → core → лобби. Пять падений за 15 минут — выключается само.">
+      <input type="checkbox" id="autoToggle">
+      <span class="switch"><i></i></span>
+      <span class="auto-text"><b>Авто</b><small>держать стенд запущенным</small></span>
+    </label>
+    <button class="side-quit" id="quitBtn" title="Закрыть панель (серверы продолжат работать)">
+      <span data-icon="power"></span> Закрыть панель
+    </button>
+  </div>
+</aside>
+
+<main class="main">
+  <header class="top">
+    <div class="top-title">
+      <div class="crumb" id="crumb">PWP</div>
+      <h1 id="pageTitle">Обзор</h1>
+    </div>
+    <div class="top-readiness" id="readiness"></div>
+    <div class="top-actions">
+      <div class="clock" id="clock">--:--</div>
+      <button class="btn ghost danger-h" id="stopAllBtn"><span data-icon="stop"></span>Остановить всё</button>
+      <button class="btn primary big" id="startAllBtn"><span data-icon="play"></span>Запустить всё</button>
+    </div>
+  </header>
+  <section class="page-host" id="pageHost"></section>
+</main>
+
+<div class="toasts" id="toasts"></div>
+<div class="modal-host" id="modalHost"></div>
+<script src="/web/app.js"></script>
+</body>
+</html>

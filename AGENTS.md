@@ -49,7 +49,10 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
   Лимиты стандартных ролей — `KitLimits.SQUAD_RULES` (шаблоны повторяют, тест `KitSquadRulesTest`).
 - Контент без игры — `py -3 tools/pwp_doctor.py` (киты, оружие по ганпакам, пулы, дивизии, карты, lang); `--displays` — display стволов для скинов.
 - Клиент для стенда — один Prism-инстанс `1.20.1`: `tools\pwp-prism.ps1 [-Build] [-Zip]` (Forge и моды как у игроков, сервер `127.0.0.1`), jar туда же кладёт `pwp-local.ps1`; второй инстанс не заводить; на прод — только лаунчер PWP.
-- Деплой: `tools\pwp-server.ps1 -Build -Server <лобби>,<match_template>` (старые jar → `mods_backup_<дата>`). Полный локальный стенд — `tools\pwp-local.ps1 -Build -Start`, панель управления — `tools\pwp-control.cmd`.
+- Деплой: `tools\pwp-server.ps1 -Build -Server <лобби>,<match_template>` (старые jar → `mods_backup_<дата>`). Полный локальный стенд — `tools\pwp-local.ps1 -Build -Start`; пульт управления — ярлык «PWP Панель» →
+  `tools\pwp-control.ps1` → `tools\panel\pwp_panel.py` (stdlib Python, веб-окно Edge, `127.0.0.1:8765`, токен в заголовке):
+  серверы запускает без окон с выводом в `pwp-local\panel\logs`, секреты в браузер не отдаёт, настройки пишет с копией в
+  `pwp-local\panel\backups`; новая настройка/часть стенда — схема или запись в `pwp_panel.py`, подписи TOML — `labels_ru.json`.
 - Лобби запускает матчи и на Windows (`cmd start` + robocopy), и на Linux (`run.sh`, копия на Java, `fuser`) — `ServerManager`;
   `mods_backup_*` шаблона в матч не копируются. Команда запуска — `MatchLaunch` (Windows — `.\run.bat`, не голое имя:
   при `NoDefaultCurrentDirectoryInExePath` cmd его не найдёт). VPS — `tools\vps\upload.ps1 -Target pwp@<IP> -Build`.
