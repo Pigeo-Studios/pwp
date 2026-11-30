@@ -80,7 +80,8 @@ public final class SquadActions {
     /** Действие отряда #0 (бывший PacketSquadAction action=0). */
     static void create(
             ServerPlayer player, WarfareWorldData data, String pName, String pTeam, int squadId, String stringData) {
-        leaveCurrentSquad(player, data);
+        // не в отряде — выходить не из чего: снаряжение не трогаем (раньше «Создать отряд» стирало уже взятый кит)
+        if (getPlayerSquad(pName, data) != null) leaveCurrentSquad(player, data);
         String rawName = stringData.trim();
         if (rawName.length() > 12) {
             rawName = rawName.substring(0, 12);
@@ -136,7 +137,8 @@ public final class SquadActions {
                     return;
                 }
 
-                leaveCurrentSquad(player, data);
+                // из другого отряда — выход со сбросом кита (как раньше); без отряда — снаряжение остаётся
+                if (getPlayerSquad(pName, data) != null) leaveCurrentSquad(player, data);
                 s.members.add(pName);
                 updatePlayerTags(player, s.id, false);
                 player.sendSystemMessage(Component.translatable("pwpwarfare.msg.squad.joined", s.name)
@@ -435,11 +437,6 @@ public final class SquadActions {
     // Выход игрока из текущего отряда: очистка данных, назначение нового лидера
     public static void leaveCurrentSquad(ServerPlayer player, WarfareWorldData data) {
         String pName = player.getScoreboardName();
-        // не в отряде — выходить не из чего: снаряжение не трогаем (раньше «Создать отряд» стирало уже взятый кит)
-        if (getPlayerSquad(pName, data) == null) {
-            removePlayerTags(player);
-            return;
-        }
 
         for (WarfareWorldData.Squad s : data.squadRegistry.squads) {
             if (s.members.contains(pName)) {
