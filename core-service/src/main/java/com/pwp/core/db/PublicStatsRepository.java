@@ -45,13 +45,15 @@ public final class PublicStatsRepository {
 
     // Запросы с ключом match_history: имя колонки — MatchHistorySchema (match_id или старое id)
     static String recentMatchesSql(String idColumn) {
-        return "SELECT " + idColumn + ", saved_at, ended_at, mode FROM match_history"
+        return "SELECT " + idColumn + ", saved_at, ended_at, mode, map_name, winner, duration_seconds FROM match_history"
                 + " WHERE saved_at >= ? OR (saved_at = 0 AND ended_at >= ?)";
     }
 
     static String recentPlayersSql(String idColumn) {
-        return "SELECT mp.match_id, mp.uuid, mp.role FROM match_players mp"
+        return "SELECT mp.match_id, mp.uuid, mp.role, COALESCE(p.nickname, ''), mp.kills, mp.revives, mp.captures,"
+                + " mp.score, mp.longest_kill, mp.deaths, mp.shots_fired, mp.shots_hit, mp.headshots FROM match_players mp"
                 + " JOIN match_history mh ON mh." + idColumn + " = mp.match_id"
+                + " LEFT JOIN players p ON p.uuid = mp.uuid"
                 + " WHERE mh.saved_at >= ? OR (mh.saved_at = 0 AND mh.ended_at >= ?)";
     }
 
@@ -71,13 +73,20 @@ public final class PublicStatsRepository {
             ps.setString(2, sinceDate);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next())
-                    out.add(new PublicStats.MatchRow(rs.getLong(1), rs.getLong(2), rs.getString(3), rs.getString(4)));
+                    out.add(new PublicStats.MatchRow(
+                            rs.getLong(1),
+                            rs.getLong(2),
+                            rs.getString(3),
+                            rs.getString(4),
+                            rs.getString(5),
+                            rs.getString(6),
+                            rs.getInt(7)));
             }
         }
         return out;
     }
 
-    /** Участники тех же матчей (uuid — только для счёта уникальных за день). */
+    /** Участники тех же матчей: uuid — только для счёта уникальных, ник и счётчики — для рекордов. */
     public static List<PublicStats.PlayerRow> recentPlayers(long sinceMs, String sinceDate) throws SQLException {
         List<PublicStats.PlayerRow> out = new ArrayList<>();
         try (Connection c = DatabaseManager.getConnection();
@@ -86,7 +95,20 @@ public final class PublicStatsRepository {
             ps.setString(2, sinceDate);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next())
-                    out.add(new PublicStats.PlayerRow(rs.getLong(1), rs.getString(2), rs.getString(3)));
+                    out.add(new PublicStats.PlayerRow(
+                            rs.getLong(1),
+                            rs.getString(2),
+                            rs.getString(3),
+                            rs.getString(4),
+                            rs.getInt(5),
+                            rs.getInt(6),
+                            rs.getInt(7),
+                            rs.getInt(8),
+                            rs.getDouble(9),
+                            rs.getInt(10),
+                            rs.getInt(11),
+                            rs.getInt(12),
+                            rs.getInt(13)));
             }
         }
         return out;
