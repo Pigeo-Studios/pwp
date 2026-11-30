@@ -1849,12 +1849,14 @@ public class DeployScreen extends Screen {
         String target = blue ? "Red" : "Blue";
         int blueOthers = ClientData.BLUE_PLAYER_COUNT - (blue ? 1 : 0);
         int redOthers = ClientData.RED_PLAYER_COUNT - (blue ? 0 : 1);
+        // кулдаун смены знает только сервер (0 здесь): кнопка активна, отказ с секундами придёт от сервера
         var v = com.pigeostudios.pwp.warfare.match.TeamBalance.check(
                 blue ? "Blue" : "Red",
                 target,
                 ClientData.isGameStarted,
                 Math.max(0, blueOthers),
-                Math.max(0, redOthers));
+                Math.max(0, redOthers),
+                0);
         return v == com.pigeostudios.pwp.warfare.match.TeamBalance.Verdict.OK
                 ? null
                 : "pwpwarfare.team.result." + v.name().toLowerCase(java.util.Locale.ROOT);

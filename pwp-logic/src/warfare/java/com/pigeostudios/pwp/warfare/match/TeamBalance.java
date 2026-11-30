@@ -8,6 +8,16 @@ public final class TeamBalance {
     /** Команда считается переполненной, если в ней уже на столько больше игроков, чем в другой. */
     public static final int MAX_DIFF = 2;
 
+    /** После смены команды в идущем бою — столько секунд нельзя сменить её снова (как в Squad: без «прыжков»). */
+    public static final int SWITCH_COOLDOWN_SECONDS = 300;
+
+    /** Секунд до следующей смены команды; {@code lastSwitchMs <= 0} — не менял. */
+    public static int switchSecondsLeft(long lastSwitchMs, long nowMs) {
+        if (lastSwitchMs <= 0) return 0;
+        long left = lastSwitchMs + SWITCH_COOLDOWN_SECONDS * 1000L - nowMs;
+        return left <= 0 ? 0 : (int) ((left + 999) / 1000);
+    }
+
     public static final String BLUE = "Blue";
     public static final String RED = "Red";
 
@@ -45,8 +55,8 @@ public final class TeamBalance {
         BAD,
         /** Уже в этой команде. */
         SAME,
-        /** Бой идёт — команду не меняют (как в Squad после старта; без команды выбрать можно). */
-        STARTED,
+        /** В идущем бою уже меняли команду меньше {@link #SWITCH_COOLDOWN_SECONDS} назад. */
+        COOLDOWN,
         /** Переход сломает баланс: переходить можно только в команду, где игроков меньше, чем в своей. */
         UNBALANCED,
         /** Вход без команды: выбранная уже больше другой на {@link #MAX_DIFF}. */
@@ -55,15 +65,25 @@ public final class TeamBalance {
 
     /**
      * Можно ли игроку с командой {@code current} (пусто — без команды) встать в {@code target} (уже
-     * нормализованный {@link #resolve}). Счётчики — без самого игрока.
+     * нормализованный {@link #resolve}). Счётчики — без самого игрока. Как в Squad: без команды — в любой момент,
+     * если не переполнено; сменить — до и после старта боя, но только в меньшую команду; в идущем бою после
+     * смены — кулдаун {@link #SWITCH_COOLDOWN_SECONDS} ({@code cooldownLeft} — секунд до конца, 0 — нет).
      */
-    public static Verdict check(String current, String target, boolean gameStarted, int blueOthers, int redOthers) {
+    public static Verdict check(
+            String current, String target, boolean gameStarted, int blueOthers, int redOthers, int cooldownLeft) {
         if (target == null) return Verdict.BAD;
         boolean hasTeam = BLUE.equalsIgnoreCase(current) || RED.equalsIgnoreCase(current);
         if (target.equalsIgnoreCase(current)) return Verdict.SAME;
         if (!hasTeam) return canJoin(target, blueOthers, redOthers) ? Verdict.OK : Verdict.FULL;
-        if (gameStarted) return Verdict.STARTED;
-        return canSwitch(target, blueOthers, redOthers) ? Verdict.OK : Verdict.UNBALANCED;
+        if (!canSwitch(target, blueOthers, redOthers)) return Verdict.UNBALANCED;
+        if (gameStarted && cooldownLeft > 0) return Verdict.COOLDOWN;
+        return Verdict.OK;
+    }
+
+    /** Смена в идущем бою запускает кулдаун (первый выбор и ожидание не ограничены). */
+    public static boolean startsCooldown(String current, boolean gameStarted) {
+        boolean hasTeam = BLUE.equalsIgnoreCase(current) || RED.equalsIgnoreCase(current);
+        return gameStarted && hasTeam;
     }
 
     /**

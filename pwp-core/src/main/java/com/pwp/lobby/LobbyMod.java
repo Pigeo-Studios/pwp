@@ -37,7 +37,7 @@ public class LobbyMod {
     private static boolean modeVoteActive = false;
     private static boolean modeVoteFinished = false;
     private static long modeVoteStartTime = 0;
-    private static int modeVoteDurationSec = 120;
+    private static final int modeVoteDurationSec = com.pwp.api.lobby.VotePhases.MODE_SECONDS;
     private static final Map<UUID, String> modeVotes = new HashMap<>();
 
     private static String modeVoteWinner = null;
@@ -1076,6 +1076,13 @@ public class LobbyMod {
     public static void voteMode(UUID playerUuid, String modeName) {
         if (!modeVoteActive || modeVoteFinished) return;
         boolean valid = false;
+        if (MODE_NAMES.length == 1) {
+            // один режим (сидинг: «Разминка»/«Микро») — голосовать не за что, как с одной картой
+            log.info("Mode vote skipped: single mode {}", MODE_NAMES[0]);
+            finishModeVote();
+            return;
+        }
+
         for (String m : MODE_NAMES) {
             if (m.equals(modeName)) {
                 valid = true;
@@ -1144,10 +1151,8 @@ public class LobbyMod {
             broadcastPwp(ChatFormatting.WHITE, "pwp_lobby.msg.mode_vote_results", results);
         }
 
-        modeVoteWinner = counts.entrySet().stream()
-                .max(Map.Entry.comparingByValue())
-                .map(Map.Entry::getKey)
-                .orElse("aas");
+        // без голосов — первый предложенный режим (раньше всегда AAS, даже если его не предлагали)
+        modeVoteWinner = com.pwp.api.lobby.VotePhases.modeWinner(counts, Arrays.asList(MODE_NAMES));
 
         broadcastPwp(ChatFormatting.GREEN, "pwp_lobby.msg.mode_winner", modeVoteWinner.toUpperCase());
         recordResult("MODE", modeVoteWinner, counts.getOrDefault(modeVoteWinner, 0));

@@ -43,24 +43,49 @@ class TeamBalanceTest {
 
     @Test
     void joinWithoutTeamAnyTime() {
-        assertEquals(TeamBalance.Verdict.OK, TeamBalance.check("", "Blue", true, 3, 3));
-        assertEquals(TeamBalance.Verdict.FULL, TeamBalance.check("", "Blue", false, 5, 3));
-        assertEquals(TeamBalance.Verdict.BAD, TeamBalance.check("", null, false, 0, 0));
+        assertEquals(TeamBalance.Verdict.OK, TeamBalance.check("", "Blue", true, 3, 3, 0));
+        assertEquals(TeamBalance.Verdict.FULL, TeamBalance.check("", "Blue", false, 5, 3, 0));
+        assertEquals(TeamBalance.Verdict.BAD, TeamBalance.check("", null, false, 0, 0, 0));
+        // кулдаун не мешает первому выбору команды
+        assertEquals(TeamBalance.Verdict.OK, TeamBalance.check("", "Red", true, 1, 1, 200));
     }
 
     @Test
-    void noSwitchAfterStart() {
-        assertEquals(TeamBalance.Verdict.STARTED, TeamBalance.check("Blue", "Red", true, 5, 0));
-        assertEquals(TeamBalance.Verdict.SAME, TeamBalance.check("Red", "red", true, 0, 0));
+    void switchAfterStartOnlyToSmallerTeam() {
+        // как в Squad: бой идёт, в синих 6 со мной, в красных 3 → в красных можно
+        assertEquals(TeamBalance.Verdict.OK, TeamBalance.check("Blue", "Red", true, 5, 3, 0));
+        // поровну — переход сломал бы баланс и после старта
+        assertEquals(TeamBalance.Verdict.UNBALANCED, TeamBalance.check("Blue", "Red", true, 2, 3, 0));
+        assertEquals(TeamBalance.Verdict.SAME, TeamBalance.check("Red", "red", true, 0, 0, 0));
+    }
+
+    @Test
+    void cooldownOnlyInBattle() {
+        assertEquals(TeamBalance.Verdict.COOLDOWN, TeamBalance.check("Blue", "Red", true, 5, 3, 120));
+        // в ожидании кулдауна нет
+        assertEquals(TeamBalance.Verdict.OK, TeamBalance.check("Blue", "Red", false, 5, 3, 120));
+        // баланс проверяется раньше кулдауна: причина — «в другой команде столько же»
+        assertEquals(TeamBalance.Verdict.UNBALANCED, TeamBalance.check("Blue", "Red", true, 2, 3, 120));
+        assertTrue(TeamBalance.startsCooldown("Blue", true));
+        assertFalse(TeamBalance.startsCooldown("", true));
+        assertFalse(TeamBalance.startsCooldown("Red", false));
+    }
+
+    @Test
+    void switchCooldownSeconds() {
+        assertEquals(0, TeamBalance.switchSecondsLeft(0, 5_000));
+        assertEquals(300, TeamBalance.switchSecondsLeft(1_000, 1_000));
+        assertEquals(1, TeamBalance.switchSecondsLeft(1_000, 300_500));
+        assertEquals(0, TeamBalance.switchSecondsLeft(1_000, 301_000));
     }
 
     @Test
     void switchOnlyToSmallerTeam() {
         // я в синих: синих 3 вместе со мной (2 без меня), красных 2 → можно
-        assertEquals(TeamBalance.Verdict.OK, TeamBalance.check("Blue", "Red", false, 2, 2));
+        assertEquals(TeamBalance.Verdict.OK, TeamBalance.check("Blue", "Red", false, 2, 2, 0));
         // поровну (3 на 3): переход дал бы 2 на 4
-        assertEquals(TeamBalance.Verdict.UNBALANCED, TeamBalance.check("Blue", "Red", false, 2, 3));
-        assertEquals(TeamBalance.Verdict.UNBALANCED, TeamBalance.check("Red", "Blue", false, 4, 1));
-        assertEquals(TeamBalance.Verdict.OK, TeamBalance.check("Red", "Blue", false, 0, 3));
+        assertEquals(TeamBalance.Verdict.UNBALANCED, TeamBalance.check("Blue", "Red", false, 2, 3, 0));
+        assertEquals(TeamBalance.Verdict.UNBALANCED, TeamBalance.check("Red", "Blue", false, 4, 1, 0));
+        assertEquals(TeamBalance.Verdict.OK, TeamBalance.check("Red", "Blue", false, 0, 3, 0));
     }
 }

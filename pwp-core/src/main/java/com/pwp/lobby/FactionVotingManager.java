@@ -13,7 +13,7 @@ public class FactionVotingManager {
     private static boolean active;
     private static boolean finished;
     private static long startTime;
-    private static int durationSec = 120;
+    private static final int durationSec = com.pwp.api.lobby.VotePhases.FACTION_SECONDS;
     private static String mapName;
     private static List<String> availableFactions = new ArrayList<>();
     private static final Map<UUID, String[]> votes = new HashMap<>();

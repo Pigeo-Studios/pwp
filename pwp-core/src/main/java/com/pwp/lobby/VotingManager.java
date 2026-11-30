@@ -18,7 +18,7 @@ public class VotingManager {
     private static final Map<UUID, String> votes = new HashMap<>();
     private static boolean active = false;
     private static long voteStartTime = 0;
-    private static int voteDurationSec = 300;
+    private static final int voteDurationSec = com.pwp.api.lobby.VotePhases.MAP_SECONDS;
     private static boolean accelerated = false;
     private static boolean finished = false;
     private static String winner = null;
@@ -111,16 +111,16 @@ public class VotingManager {
         long elapsed = now - voteStartTime;
         int remaining = voteDurationSec - (int) (elapsed / 1000);
 
-        if (!accelerated && remaining > 60) {
-            int online = MatchAllocator.getLobbyPlayerCount();
-            if (online > 0 && votes.size() * 10 >= online * 9) {
-                accelerated = true;
-                voteStartTime = now - (voteDurationSec - 60) * 1000L;
-                remaining = 60;
-                LobbyMod.broadcastPwp(ChatFormatting.WHITE, "pwp_lobby.msg.almost_all_voted", remaining);
-                LobbyMod.broadcastLobbyState();
-                log.info("90% threshold reached, vote accelerated to 60s remaining");
-            }
+        if (!accelerated
+                && com.pwp.api.lobby.VotePhases.accelerate(
+                        votes.size(), MatchAllocator.getLobbyPlayerCount(), remaining)) {
+            int left = com.pwp.api.lobby.VotePhases.ACCELERATED_SECONDS;
+            accelerated = true;
+            voteStartTime = now - (voteDurationSec - left) * 1000L;
+            remaining = left;
+            LobbyMod.broadcastPwp(ChatFormatting.WHITE, "pwp_lobby.msg.almost_all_voted", remaining);
+            LobbyMod.broadcastLobbyState();
+            log.info("90% threshold reached, vote accelerated to {}s remaining", left);
         }
 
         if (remaining != lastBroadcastedRemaining && now - lastTimerBroadcast > 1000) {

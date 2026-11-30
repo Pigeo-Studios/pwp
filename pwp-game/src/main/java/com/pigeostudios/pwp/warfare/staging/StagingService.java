@@ -39,6 +39,10 @@ public final class StagingService {
     // ключи ответа на выбор команды (lang pwpwarfare.team.result.*)
     public static final String RESULT_JOINED = "pwpwarfare.team.result.joined";
 
+    /** Игрок → когда сменил команду в идущем бою (realMillis) — кулдаун {@link TeamBalance#SWITCH_COOLDOWN_SECONDS}. */
+    private static final java.util.Map<java.util.UUID, Long> LAST_SWITCH =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
     /** Техника стейджинга выставлена в этом матче (память; на GO — выставить, если не успели). */
     private static boolean vehiclesFilled;
 
@@ -98,16 +102,29 @@ public final class StagingService {
 
     /**
      * Выбор команды из экрана/меню K (при входе команду выбирает сам игрок — автоназначения нет). Правило —
-     * {@link TeamBalance#check}: без команды — в любой момент, если не переполнено; сменить — только до старта боя и
-     * только в меньшую. Возвращает ключ результата; игроку уходит {@link StagingPackets.TeamResult}.
+     * {@link TeamBalance#check}, как в Squad: без команды — в любой момент, если не переполнено; сменить — до и после
+     * старта боя, только в меньшую; в бою после смены — кулдаун 5 мин (креатив — без кулдауна). Возвращает ключ
+     * результата; игроку уходит {@link StagingPackets.TeamResult}.
      */
     public static String selectTeam(ServerPlayer player, String requested) {
         WarfareWorldData data = WarfareWorldData.get(player.serverLevel());
         int[] c = counts(player);
         String target = TeamBalance.resolve(requested, c[0], c[1]);
-        TeamBalance.Verdict v = TeamBalance.check(teamOf(player), target, data.match.isGameStarted, c[0], c[1]);
+        String current = teamOf(player);
+        int cooldownLeft = player.isCreative()
+                ? 0
+                : TeamBalance.switchSecondsLeft(
+                        LAST_SWITCH.getOrDefault(player.getUUID(), 0L), com.pwp.api.time.GameClock.realMillis());
+        TeamBalance.Verdict v = TeamBalance.check(current, target, data.match.isGameStarted, c[0], c[1], cooldownLeft);
         String result = "pwpwarfare.team.result." + v.name().toLowerCase(java.util.Locale.ROOT);
+        if (v == TeamBalance.Verdict.COOLDOWN) {
+            com.pigeostudios.pwp.warfare.util.PlayerFeedback.deny(
+                    player, "pwpwarfare.team.switch_cooldown", cooldownLeft);
+        }
         if (v == TeamBalance.Verdict.OK) {
+            if (TeamBalance.startsCooldown(current, data.match.isGameStarted)) {
+                LAST_SWITCH.put(player.getUUID(), com.pwp.api.time.GameClock.realMillis());
+            }
             if (!matchConfigured(player.serverLevel(), data)) {
                 com.pwp.api.util.LogOnce.warn(
                         LOG,
