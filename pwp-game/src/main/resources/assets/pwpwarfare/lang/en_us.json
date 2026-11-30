@@ -993,6 +993,7 @@
     "gui.pwpwarfare.hud.seat.hint": "Switch seat: [%s] + number 1…%s",
     "gui.pwpwarfare.hud.cargo.value": "Construction %s · Ammo %s",
     "gui.pwpwarfare.hud.cargo.hint.fob": "At FOB: [%s] — unload",
+    "gui.pwpwarfare.hud.cargo.hint.fob_unbuilt": "FOB not built: [%s] — unload; build the radio with a shovel (RMB)",
     "gui.pwpwarfare.hud.cargo.hint.main": "Main: [%s] — choose the load",
     "gui.pwpwarfare.hud.cargo.hint.field": "Drive to your FOB and unload [%s]",
     "gui.pwpwarfare.hud.cargo.hint.empty": "Empty — load up in main [%s]",

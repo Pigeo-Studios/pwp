@@ -13,7 +13,7 @@ import net.minecraftforge.api.distmarker.OnlyIn;
 /**
  * Груз логистики в HUD: пока сидишь в грузовике, сервер раз в секунду присылает его запас и где он стоит
  * ({@code LogisticsService.Cargo}). Плашка «Стройка N · Патроны N» с полосой заполнения и подсказка, что делать:
- * у ФОБа — «J — выгрузить», на мейне — «J — выбрать загрузку», в поле — «к своему ФОБу».
+ * у ФОБа — «J — выгрузить» (у недостроенного — и «достройте радио лопатой»), на мейне — «J — выбрать загрузку», в поле — «к своему ФОБу».
  */
 @OnlyIn(Dist.CLIENT)
 public final class ClientLogistics {
@@ -22,6 +22,8 @@ public final class ClientLogistics {
     public static final int WHERE_FIELD = 0;
     public static final int WHERE_FOB = 1;
     public static final int WHERE_MAIN = 2;
+    /** У своего недостроенного ФОБа: выгрузить можно, радио ещё достраивать лопатой. */
+    public static final int WHERE_FOB_UNBUILT = 3;
 
     private static int entityId = -1;
     private static int build, ammo, cap, where;
@@ -70,6 +72,7 @@ public final class ClientLogistics {
                 ? "busy"
                 : switch (where) {
                     case WHERE_FOB -> "fob";
+                    case WHERE_FOB_UNBUILT -> "fob_unbuilt";
                     case WHERE_MAIN -> "main";
                     default -> empty ? "empty" : "field";
                 };
@@ -81,7 +84,9 @@ public final class ClientLogistics {
                 Component.translatable(
                         "gui.pwpwarfare.hud.cargo.hint." + hint,
                         com.pwp.coreclient.ui.KeyNames.of(ModKeyBindings.VEHICLE_MENU_KEY)),
-                where == WHERE_FIELD && !busy ? PWPTheme.Colors.ACCENT : WTheme.HUD_POSITIVE,
+                (where == WHERE_FIELD || where == WHERE_FOB_UNBUILT) && !busy
+                        ? PWPTheme.Colors.ACCENT
+                        : WTheme.HUD_POSITIVE,
                 1F);
     }
 }

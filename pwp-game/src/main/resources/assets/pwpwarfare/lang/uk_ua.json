@@ -993,6 +993,7 @@
     "gui.pwpwarfare.hud.seat.hint": "Пересісти: [%s] + цифра 1…%s",
     "gui.pwpwarfare.hud.cargo.value": "Будматеріали %s · Набої %s",
     "gui.pwpwarfare.hud.cargo.hint.fob": "Біля ФОБу: [%s] — вивантажити",
+    "gui.pwpwarfare.hud.cargo.hint.fob_unbuilt": "ФОБ не добудовано: [%s] — вивантажити; радіо добудуйте лопатою (ПКМ)",
     "gui.pwpwarfare.hud.cargo.hint.main": "Мейн: [%s] — вибрати завантаження",
     "gui.pwpwarfare.hud.cargo.hint.field": "Відвезіть до свого ФОБу й розвантажте [%s]",
     "gui.pwpwarfare.hud.cargo.hint.empty": "Порожньо — завантажтеся в мейні [%s]",

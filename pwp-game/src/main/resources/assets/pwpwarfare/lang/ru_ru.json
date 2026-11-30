@@ -993,6 +993,7 @@
     "gui.pwpwarfare.hud.seat.hint": "Пересесть: [%s] + цифра 1…%s",
     "gui.pwpwarfare.hud.cargo.value": "Стройка %s · Патроны %s",
     "gui.pwpwarfare.hud.cargo.hint.fob": "У ФОБа: [%s] — выгрузить",
+    "gui.pwpwarfare.hud.cargo.hint.fob_unbuilt": "ФОБ не достроен: [%s] — выгрузить; радио достройте лопатой (ПКМ)",
     "gui.pwpwarfare.hud.cargo.hint.main": "Мейн: [%s] — выбрать загрузку",
     "gui.pwpwarfare.hud.cargo.hint.field": "Отвезите к своему ФОБу и разгрузите [%s]",
     "gui.pwpwarfare.hud.cargo.hint.empty": "Пусто — загрузитесь на мейне [%s]",

@@ -122,7 +122,7 @@ public final class LogisticsService {
 
     private static final java.util.Map<Integer, Task> TASKS = new java.util.HashMap<>();
 
-    /** Груз грузовика сидящим в нём (раз в секунду): запас, ёмкость, где стоит (0 поле, 1 ФОБ, 2 мейн), идёт ли перенос. */
+    /** Груз грузовика сидящим в нём (раз в секунду): запас, ёмкость, где стоит (0 поле, 1 ФОБ, 2 мейн, 3 недостроенный ФОБ), идёт ли перенос. */
     public record Cargo(int entityId, int build, int ammo, int cap, int where, boolean busy)
             implements com.pwp.api.net.Net.S2C {
         public static void encode(Cargo m, net.minecraft.network.FriendlyByteBuf b) {
@@ -157,10 +157,11 @@ public final class LogisticsService {
             Entity root = p.getRootVehicle();
             if (root == p || !isTruck(root)) continue;
             String team = WarfareData.of(root).getString(WarfareKeys.VEHICLE_TEAM);
-            // у своего ФОБа (и недостроенного: выгружать можно сразу) — подсказка «выгрузить»
-            int where = MainZoneFireGuard.inAnyMainZone(root)
-                    ? 2
-                    : nearbyFob(p.serverLevel(), root, team, true) != null ? 1 : 0;
+            // у своего ФОБа — «выгрузить»; у недостроенного (выгружать можно сразу) — ещё и «достройте лопатой»
+            int where;
+            if (MainZoneFireGuard.inAnyMainZone(root)) where = 2;
+            else if (nearbyFob(p.serverLevel(), root, team) != null) where = 1;
+            else where = nearbyFob(p.serverLevel(), root, team, true) != null ? 3 : 0;
             com.pigeostudios.pwp.warfare.network.PacketHandler.INSTANCE.send(
                     net.minecraftforge.network.PacketDistributor.PLAYER.with(() -> p),
                     new Cargo(
