@@ -70,3 +70,7 @@ server-template/eula.txt
 
 # состояние ленты жалоб ботов (этап 10)
 bots/reports_state.json
+
+# локальное: ярлыки Windows, подписчики бота
+*.lnk
+bots/notify_subs.json

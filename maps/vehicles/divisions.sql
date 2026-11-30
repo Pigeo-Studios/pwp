@@ -1,5 +1,5 @@
 SET NAMES utf8mb4;
--- PWP: стартовые дивизии фракций (tools/generate_divisions.py). Повторный импорт обновляет записи.
+-- PWP: стартовые дивизии фракций (content/, tools/pwp_content.py). Повторный импорт обновляет записи.
 USE pwp_core;
 INSERT INTO faction_divisions (faction, division_id, display_name, modes, map_sizes, vehicles, updated_at) VALUES
 ('russia', 'combined', 'Общевойсковая', '', 'MEDIUM,LARGE', '[{"role": "SUPPLY", "vehicleName": "supply", "count": 2, "respawnSeconds": 0}, {"role": "TRANSPORT", "vehicleName": "transport", "count": 2, "respawnSeconds": 0}, {"role": "MRAP", "vehicleName": "mrap", "count": 2, "respawnSeconds": 0}, {"role": "APC", "vehicleName": "apc", "count": 1, "respawnSeconds": 0}, {"role": "IFV", "vehicleName": "ifv", "count": 1, "respawnSeconds": 0}, {"role": "TANK", "vehicleName": "tank", "count": 1, "respawnSeconds": 0}, {"role": "AA", "vehicleName": "aa", "count": 1, "respawnSeconds": 0}, {"role": "HELI_TRANSPORT", "vehicleName": "heli_transport", "count": 1, "respawnSeconds": 0}, {"role": "HELI_ATTACK", "vehicleName": "heli_attack", "count": 1, "respawnSeconds": 0}, {"role": "CAS_FIGHTER", "vehicleName": "cas_fighter", "count": 1, "respawnSeconds": 0}]', UNIX_TIMESTAMP() * 1000),

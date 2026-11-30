@@ -73,7 +73,7 @@ VEH_FOOTER = (
 )
 DIV_HEADER = [
     "SET NAMES utf8mb4;",
-    "-- PWP: стартовые дивизии фракций (tools/generate_divisions.py). Повторный импорт обновляет записи.",
+    "-- PWP: стартовые дивизии фракций (content/, tools/pwp_content.py). Повторный импорт обновляет записи.",
     "USE pwp_core;",
     "INSERT INTO faction_divisions (faction, division_id, display_name, modes, map_sizes, vehicles, updated_at) VALUES",
 ]
