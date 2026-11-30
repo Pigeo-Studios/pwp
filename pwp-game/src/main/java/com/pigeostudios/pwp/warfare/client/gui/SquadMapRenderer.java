@@ -214,6 +214,7 @@ public class SquadMapRenderer {
         MapLayers.labels(g, font, v);
 
         renderLatticeLines(g, cx, cz, bpp);
+        blockMainBases(cx, cz);
         renderOverlays(g, cx, cz, bpp);
         renderMainBases(g, cx, cz, bpp);
         renderArtilleryZones(g, cx, cz, bpp);
@@ -453,6 +454,23 @@ public class SquadMapRenderer {
             drawMainBaseIcon(g, ClientData.blueSpawns.get(currentDim), cx, cz, bpp, ClientData.BLUE_FACTION, -13408564);
         if (ClientData.redSpawns.containsKey(currentDim))
             drawMainBaseIcon(g, ClientData.redSpawns.get(currentDim), cx, cz, bpp, ClientData.RED_FACTION, -3394765);
+    }
+
+    /**
+     * Значки мейнов занимают место до подписей точек: рисуются они позже и поверх (z 150), и подпись
+     * «Центральная площадь — следующая» уходила под значок (стенд 30.11, карта M, GUI 3).
+     */
+    private void blockMainBases(double cx, double cz) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) return;
+        String dim = mc.level.dimension().location().toString();
+        for (BlockPos pos : new BlockPos[] {ClientData.blueSpawns.get(dim), ClientData.redSpawns.get(dim)}) {
+            if (pos == null) continue;
+            int pX = toScreenX(pos.getX() + 0.5, cx);
+            int pY = toScreenZ(pos.getZ() + 0.5, cz);
+            // флаг 16×9 (от pY−4), значок 12×12 (от pY−6) и подпись «MAIN» под ним (pY+7, масштаб 0.6) — с запасом 1 px
+            if (inMap(pX, pY)) labels.block(pX - 9, pY - 7, 18, 20);
+        }
     }
 
     private void drawMainBaseIcon(
