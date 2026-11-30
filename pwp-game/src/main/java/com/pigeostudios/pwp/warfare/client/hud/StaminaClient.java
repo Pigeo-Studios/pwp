@@ -17,8 +17,8 @@ import net.minecraftforge.event.TickEvent;
 
 /**
  * Выносливость и раскачка прицела в матче (этап 15 ROADMAP), модель — {@link Stamina}. Клиент: бег тратит,
- * на нуле бег выключается до восстановления; при низкой выносливости вид плавно «гуляет» по кругу (амплитуда —
- * {@link Stamina#sway}), стрелять после рывка точно не выйдет. Плашка «Выносливость» в стеке низ-лево — только
+ * на нуле бег выключается до восстановления; при низкой выносливости вид плавно «гуляет» (амплитуда —
+ * {@link Stamina#sway}, применяет {@link AimSwayClient}), стрелять после рывка точно не выйдет. Плашка «Выносливость» в стеке низ-лево — только
  * когда она не полная. Не действует в лобби, в технике, в креативе/наблюдателе и при открытом экране.
  */
 @OnlyIn(Dist.CLIENT)
@@ -26,9 +26,7 @@ public final class StaminaClient {
     private static final Stamina STAMINA = new Stamina();
     private static final Component LABEL = Component.translatable("gui.pwpwarfare.hud.stamina");
     private static boolean wasOnGround = true;
-    private static int t;
-    private static float lastYaw;
-    private static float lastPitch;
+    private static float swayAmp;
 
     private StaminaClient() {}
 
@@ -52,7 +50,7 @@ public final class StaminaClient {
         LocalPlayer p = mc.player;
         if (!applies(mc, p)) {
             STAMINA.reset();
-            lastYaw = lastPitch = 0F;
+            swayAmp = 0F;
             return;
         }
         boolean onGround = p.onGround();
@@ -60,18 +58,12 @@ public final class StaminaClient {
         wasOnGround = onGround;
         STAMINA.tick(p.isSprinting(), p.isCrouching(), jumped);
         if (!STAMINA.canSprint() && p.isSprinting()) p.setSprinting(false);
+        swayAmp = STAMINA.sway();
+    }
 
-        // раскачка: смещение вида по замкнутой кривой, применяется разницей между тиками (без накопления)
-        t++;
-        float amp = mc.screen == null ? STAMINA.sway() : 0F;
-        float yaw = amp * (float) Math.sin(t * 0.13) * 0.8F;
-        float pitch = amp * (float) Math.sin(t * 0.21 + 1.0) * 0.5F;
-        if (amp > 0F || lastYaw != 0F || lastPitch != 0F) {
-            p.setYRot(p.getYRot() + (yaw - lastYaw));
-            p.setXRot(Math.max(-90F, Math.min(90F, p.getXRot() + (pitch - lastPitch))));
-        }
-        lastYaw = yaw;
-        lastPitch = pitch;
+    /** Амплитуда раскачки от усталости, градусы; применяет {@link AimSwayClient} (плавно, каждый кадр). */
+    static float swayAmp() {
+        return swayAmp;
     }
 
     private static void onHud(RenderGuiOverlayEvent.Post e) {

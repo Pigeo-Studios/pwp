@@ -38,14 +38,6 @@ public final class StagingService {
 
     // ключи ответа на выбор команды (lang pwpwarfare.team.result.*)
     public static final String RESULT_JOINED = "pwpwarfare.team.result.joined";
-    public static final String RESULT_SAME = "pwpwarfare.team.result.same";
-    public static final String RESULT_FULL = "pwpwarfare.team.result.full";
-    public static final String RESULT_BAD = "pwpwarfare.team.result.bad";
-    public static final String RESULT_COOLDOWN = "pwpwarfare.team.result.cooldown";
-
-    /** Игрок → когда сменил команду в идущем бою (realMillis) — кулдаун {@link TeamBalance#SWITCH_COOLDOWN_SECONDS}. */
-    private static final java.util.Map<java.util.UUID, Long> LAST_SWITCH =
-            new java.util.concurrent.ConcurrentHashMap<>();
 
     /** Техника стейджинга выставлена в этом матче (память; на GO — выставить, если не успели). */
     private static boolean vehiclesFilled;
@@ -104,59 +96,26 @@ public final class StagingService {
         return data.match.blueSpawns.containsKey(dim) || data.match.redSpawns.containsKey(dim);
     }
 
-    /** Вход без команды: автоматически в меньшую (решение 5). Креатив/наблюдатель — не трогаем. */
-    public static void autoAssign(ServerPlayer player) {
-        if (!teamOf(player).isEmpty() || player.isCreative() || player.isSpectator()) return;
-        WarfareWorldData data = WarfareWorldData.get(player.serverLevel());
-        if (!matchConfigured(player.serverLevel(), data)) {
-            // раньше молча: игрок оставался без команды, админ не знал почему
-            com.pwp.api.util.LogOnce.warn(
-                    LOG,
-                    "staging.no_main_spawn",
-                    "Автоназначение команды пропущено: у карты нет спавна мейна в "
-                            + player.serverLevel().dimension().location()
-                            + " (раскладка не применена?)",
-                    null);
-            return;
-        }
-        int[] c = counts(player);
-        String team = TeamBalance.smaller(c[0], c[1]);
-        applyTeam(player, data, team);
-        player.sendSystemMessage(
-                Component.translatable("pwpwarfare.team.auto_assigned", teamLabel(team, data), PacketKeys.squadMenu())
-                        .withStyle(ChatFormatting.GOLD));
-    }
-
     /**
-     * Выбор команды из экрана/меню K. Возвращает ключ результата ({@code RESULT_*}); игроку уходит
-     * {@link StagingPackets.TeamResult}. Своя же команда — ничего не меняется (раньше чистило кит).
+     * Выбор команды из экрана/меню K (при входе команду выбирает сам игрок — автоназначения нет). Правило —
+     * {@link TeamBalance#check}: без команды — в любой момент, если не переполнено; сменить — только до старта боя и
+     * только в меньшую. Возвращает ключ результата; игроку уходит {@link StagingPackets.TeamResult}.
      */
     public static String selectTeam(ServerPlayer player, String requested) {
         WarfareWorldData data = WarfareWorldData.get(player.serverLevel());
         int[] c = counts(player);
         String target = TeamBalance.resolve(requested, c[0], c[1]);
-        String result;
-        if (target == null) {
-            result = RESULT_BAD;
-        } else if (target.equalsIgnoreCase(teamOf(player))) {
-            result = RESULT_SAME;
-        } else if (!TeamBalance.canJoin(target, c[0], c[1])) {
-            result = RESULT_FULL;
-        } else if (data.match.isGameStarted
-                && !teamOf(player).isEmpty()
-                && !player.isCreative()
-                && TeamBalance.switchSecondsLeft(
-                                LAST_SWITCH.getOrDefault(player.getUUID(), 0L), com.pwp.api.time.GameClock.realMillis())
-                        > 0) {
-            result = RESULT_COOLDOWN;
-            com.pigeostudios.pwp.warfare.util.PlayerFeedback.deny(
-                    player,
-                    "pwpwarfare.team.switch_cooldown",
-                    TeamBalance.switchSecondsLeft(
-                            LAST_SWITCH.getOrDefault(player.getUUID(), 0L), com.pwp.api.time.GameClock.realMillis()));
-        } else {
-            if (data.match.isGameStarted && !teamOf(player).isEmpty()) {
-                LAST_SWITCH.put(player.getUUID(), com.pwp.api.time.GameClock.realMillis());
+        TeamBalance.Verdict v = TeamBalance.check(teamOf(player), target, data.match.isGameStarted, c[0], c[1]);
+        String result = "pwpwarfare.team.result." + v.name().toLowerCase(java.util.Locale.ROOT);
+        if (v == TeamBalance.Verdict.OK) {
+            if (!matchConfigured(player.serverLevel(), data)) {
+                com.pwp.api.util.LogOnce.warn(
+                        LOG,
+                        "staging.no_main_spawn",
+                        "Выбор команды: у карты нет спавна мейна в "
+                                + player.serverLevel().dimension().location()
+                                + " (раскладка не применена?)",
+                        null);
             }
             FactionDataLoader.cancelDeploy(player, "pwpwarfare.msg.deploy.cancel_team");
             SquadActions.leaveCurrentSquad(player, data);
@@ -168,13 +127,10 @@ public final class StagingService {
             applyTeam(player, data, target);
             result = RESULT_JOINED;
         }
+        boolean ok = v == TeamBalance.Verdict.OK || v == TeamBalance.Verdict.SAME;
         String shown = target != null ? target : teamOf(player);
         PacketHandler.INSTANCE.send(
-                PacketDistributor.PLAYER.with(() -> player),
-                new StagingPackets.TeamResult(
-                        !RESULT_FULL.equals(result) && !RESULT_BAD.equals(result) && !RESULT_COOLDOWN.equals(result),
-                        result,
-                        shown));
+                PacketDistributor.PLAYER.with(() -> player), new StagingPackets.TeamResult(ok, result, shown));
         if (RESULT_JOINED.equals(result)) {
             player.sendSystemMessage(Component.translatable(result, teamLabel(target, data))
                     .withStyle(TeamBalance.BLUE.equals(target) ? ChatFormatting.BLUE : ChatFormatting.RED));

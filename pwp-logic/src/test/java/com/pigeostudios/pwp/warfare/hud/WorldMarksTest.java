@@ -1,6 +1,7 @@
 package com.pigeostudios.pwp.warfare.hud;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
@@ -16,5 +17,35 @@ class WorldMarksTest {
         assertEquals(0F, WorldMarks.alpha(WorldMarks.Kind.ENEMY, 401, 1F));
         assertEquals(1F, WorldMarks.alpha(WorldMarks.Kind.ORDER, 1500, 1F));
         assertEquals(0.5F, WorldMarks.alpha(WorldMarks.Kind.FRIENDLY, 100, 0.5F));
+    }
+
+    @Test
+    void onlyOrdersAndPingsInWorld() {
+        assertTrue(WorldMarks.inWorld(WorldMarks.Kind.ORDER));
+        assertTrue(WorldMarks.inWorld(WorldMarks.Kind.PING));
+        assertFalse(WorldMarks.inWorld(WorldMarks.Kind.FRIENDLY));
+        assertFalse(WorldMarks.inWorld(WorldMarks.Kind.ENEMY));
+    }
+
+    @Test
+    void rangefinderOnlyOnOrders() {
+        assertTrue(WorldMarks.rangefinder(WorldMarks.Kind.ORDER));
+        assertFalse(WorldMarks.rangefinder(WorldMarks.Kind.PING));
+        assertFalse(WorldMarks.rangefinder(WorldMarks.Kind.FRIENDLY));
+        assertFalse(WorldMarks.rangefinder(WorldMarks.Kind.ENEMY));
+    }
+
+    @Test
+    void fireteamMarksSeenBySlAndThatFireteam() {
+        assertTrue(WorldMarks.seesFireteamMark(true, false));
+        assertTrue(WorldMarks.seesFireteamMark(false, true));
+        assertFalse(WorldMarks.seesFireteamMark(false, false));
+    }
+
+    @Test
+    void onlyLeadersPlace() {
+        assertTrue(WorldMarks.canPlace(true, false));
+        assertTrue(WorldMarks.canPlace(false, true));
+        assertFalse(WorldMarks.canPlace(false, false));
     }
 }

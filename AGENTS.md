@@ -123,8 +123,13 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 - Смена роли живым — `RoleChangeService` (+ `RoleSource`); мешок патронов — `AmmoBagService`; станция техники — `VehicleStationBlockEntity` (ремонт за стройку, БК за патроны); брошенная техника — `VehicleAbandonService`.
 - Способности командира — `CommanderAbilities` (+ `CommanderRules`, готовность — тип данных `commanderState`); артналёт и подтверждение запроса лидера — одна способность. Удары — снаряды SBW по `StrikeArc` (`StrikeShells`), звук и дрон разведки — `AbilityEffects`; владелец снаряда — командир (`ActiveStrike.owner`), тимкилл ударом (`StrikeShells.isStrike`) — без лестницы; проверка без кулдауна — `/pwpwarfare strike <способность> <x> <z>`.
 - Таймер возрождения проверяет сервер (`PacketRespawnRequest`, `RespawnTimerMixin`).
+- Метки: приказы отряда/звена и пинги — в мире и на карте (дальномер только у приказа), метки карты и «враг здесь» —
+  только карта и компас; правила — `WorldMarks` (pwp-logic), рендер в мире — один `WorldMarkersHud` (мировые
+  координаты, не HUD-проекция). Ставят только SL/FTL — `MarkerManager.canPlace`.
 - Жалобы — `ReportService.report/auto`; история наказаний — `CoreApi.recordPunishment`.
 - Подключение игрока к матчу из лобби — только `MatchAllocator.connectOrQueue` (очередь + резервные слоты).
+- Команда при входе — выбор игрока (экран команды, автоназначения нет); правило выбора/смены — `TeamBalance.check`
+  (после старта боя сменить нельзя, сменить — только в меньшую), сервер — `StagingService.selectTeam`.
 - Техника на карте — площадки слотов (`VehiclePad` в `VehicleRegistry.pads`, тик `VehiclePadService`, таймер `PadTimer`, размер и значок — `VehicleCategory`); выставление машины — только `VehicleSpawning.spawn` (его же зовёт старый блок-спавнер). Таймеры техники клиентам — `PacketHandler.syncSpawners` (только своей команде).
 - Площадки `GROUND`/`AIR` в `map_config` — универсальные: машины ставит дивизия (`DivisionPlan.fillGeneric`, остаток после
   слотов своих ролей по кругу). Скин машины — поле `skin` пула (SkinId SBW/FCP) → `VehicleSpawning.applySkin`.
@@ -134,6 +139,9 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 - Разбор установок-сущностей лопатой — `Emplacements` (метка при постройке); прогрузка всей карты — `MapPregen` (флаг `data/pwp_map_pregen.txt`).
 - Совместимость со SBW 0.8.9.2: vvp — `VvpCompat`, DragonRise — `DamageModifierCompatMixin`; обновляешь SBW, vvp или DragonRise — проверь урон по их машинам.
 - Мотор FCP — только `FcpEngine` (рефлексия, FCP необязателен); раздел «Двигатель» меню J — правило `EngineMenu` (pwp-logic), сервер `EngineStartService` (удержание пункта = `WarfareRadialScreen.Entry.hold`).
+- Раскачка прицела (усталость, подавление, ранение) — одна кривая `AimSway` (pwp-logic), применяет `AimSwayClient`
+  каждый кадр по настоящему взгляду (TaCZ стреляет по повороту на сервере). Не крутить камеру в `ComputeCameraAngles`
+  и не вешать `CONFUSION`: картинка расходится с направлением пули.
 - Выход с сервера посреди боя — смерть (`LeaveRules`, `PlayerLifecycleEvents.onPlayerLoggedOut`); время маршрутов карты — `PathLife` (тики мира с обеих сторон).
 - Краш-отчёты матча лобби копирует в `crash-reports/match_NN-<время>/` до удаления папки матча (`ServerManager.archiveCrashReports`).
 

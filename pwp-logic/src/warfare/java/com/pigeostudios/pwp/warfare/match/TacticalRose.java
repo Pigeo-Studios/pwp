@@ -1,5 +1,6 @@
 package com.pigeostudios.pwp.warfare.match;
 
+import com.pigeostudios.pwp.warfare.hud.WorldMarks;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -9,9 +10,9 @@ import java.util.Locale;
  * Клиент строит меню по этому правилу; сервер всё равно проверяет каждое действие сам.
  *
  * <ul>
- *   <li>любой боец команды: {@link Item#SPOT} — «враг здесь» (метка команде), {@link Item#REQUESTS} — медик,
- *       патроны, транспорт (сообщение отряду);
- *   <li>лидер отряда или фаертима: {@link Item#ORDERS} — приказы отряду (двигаться/атаковать/оборонять/строить);
+ *   <li>боец отряда: {@link Item#REQUESTS} — медик, патроны, транспорт (сообщение отряду);
+ *   <li>лидер отряда или фаертима: {@link Item#SPOT} — «враг здесь» (метка команде; метки ставят только лидеры,
+ *       {@code WorldMarks.canPlace}), {@link Item#ORDERS} — приказы отряду (двигаться/атаковать/оборонять/строить);
  *   <li>лидер отряда: {@link Item#BUILD} — ралли, ФОБ и стройка по разделам (радиалка рации);
  *   <li>рядом своя техника: {@link Item#VEHICLE} — действия с техникой;
  *   <li>командир: {@link Item#COMMANDER} — разведка, сброс, авиаудар.
@@ -71,9 +72,10 @@ public final class TacticalRose {
     public static List<Item> items(Context c) {
         List<Item> out = new ArrayList<>();
         if (!c.inTeam()) return out;
-        out.add(Item.SPOT);
+        boolean leader = WorldMarks.canPlace(c.squadLeader(), c.fireteamLeader());
+        if (leader) out.add(Item.SPOT);
         if (c.inSquad()) out.add(Item.REQUESTS);
-        if (c.squadLeader() || c.fireteamLeader()) out.add(Item.ORDERS);
+        if (leader) out.add(Item.ORDERS);
         if (c.squadLeader()) out.add(Item.BUILD);
         if (c.vehicleNearby()) out.add(Item.VEHICLE);
         if (c.commander()) out.add(Item.COMMANDER);

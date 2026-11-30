@@ -3,7 +3,6 @@ package com.pigeostudios.pwp.warfare.network;
 import com.pigeostudios.pwp.warfare.server.MarkerManager;
 import com.pigeostudios.pwp.warfare.util.PlayerFeedback;
 import com.pigeostudios.pwp.warfare.world.MapMarker;
-import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import com.pwp.api.time.GameClock;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -38,17 +37,7 @@ public class PacketPlaceMarker {
         ctx.get().enqueueWork(() -> {
             ServerPlayer p = ctx.get().getSender();
             if (p == null) return;
-            String pName = p.getScoreboardName();
-            WarfareWorldData data = WarfareWorldData.get(p.serverLevel());
-            boolean authorized = false;
-            for (WarfareWorldData.Squad s : data.squadRegistry.squads) {
-                if (s.members.contains(pName)
-                        && (s.leader.equals(pName) || s.bravoLeader.equals(pName) || s.charlieLeader.equals(pName))) {
-                    authorized = true;
-                    break;
-                }
-            }
-            if (!authorized) {
+            if (!MarkerManager.canPlace(p)) {
                 PlayerFeedback.deny(p, "pwpwarfare.msg.marker.leaders_only");
                 return;
             }

@@ -17,11 +17,11 @@ class TacticalRoseTest {
     }
 
     @Test
-    void riflemanSpotsAndRequests() {
-        assertEquals(
-                List.of(Item.SPOT, Item.REQUESTS),
-                TacticalRose.items(new Context(true, true, false, false, false, false)));
-        assertEquals(List.of(Item.SPOT), TacticalRose.items(new Context(true, false, false, false, false, false)));
+    void riflemanOnlyRequestsNoMarks() {
+        // метки ставят только лидеры: стрелок не может поставить «враг здесь»
+        assertEquals(List.of(Item.REQUESTS), TacticalRose.items(new Context(true, true, false, false, false, false)));
+        assertTrue(TacticalRose.items(new Context(true, false, false, false, false, false))
+                .isEmpty());
     }
 
     @Test

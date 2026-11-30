@@ -21,7 +21,7 @@ import net.minecraftforge.event.TickEvent;
 /**
  * Подавление на клиенте (этап 17g, как в Squad): чужой быстрый снаряд (пули TaCZ и снаряды SBW — ванильные
  * {@link Projectile}) проходит ближе {@link #RADIUS} блоков → {@link Suppression#bullet()}. Эффект — затемнение
- * краёв экрана и лёгкая раскачка прицела (разницей между тиками, без накопления, как у выносливости). Только
+ * краёв экрана и лёгкая раскачка прицела (применяет {@link AimSwayClient}). Только
  * ощущение: на попадание и урон не влияет. Своих (команда) не считаем.
  */
 @OnlyIn(Dist.CLIENT)
@@ -32,9 +32,6 @@ public final class SuppressionClient {
 
     private static final Suppression S = new Suppression();
     private static final Set<UUID> SEEN = new HashSet<>();
-    private static int t;
-    private static float lastYaw;
-    private static float lastPitch;
 
     private SuppressionClient() {}
 
@@ -56,7 +53,6 @@ public final class SuppressionClient {
         if (me == null || mc.level == null || me.isSpectator() || me.isCreative()) {
             S.reset();
             SEEN.clear();
-            lastYaw = lastPitch = 0F;
             return;
         }
         Vec3 eye = me.getEyePosition();
@@ -73,16 +69,11 @@ public final class SuppressionClient {
         }
         if (SEEN.size() > 256) SEEN.clear();
         S.tick();
-        t++;
-        float amp = mc.screen == null ? S.sway() : 0F;
-        float yaw = amp * (float) Math.sin(t * 0.9) * 0.6F;
-        float pitch = amp * (float) Math.sin(t * 1.3 + 0.5) * 0.4F;
-        if (amp > 0F || lastYaw != 0F || lastPitch != 0F) {
-            me.setYRot(me.getYRot() + (yaw - lastYaw));
-            me.setXRot(Math.max(-90F, Math.min(90F, me.getXRot() + (pitch - lastPitch))));
-        }
-        lastYaw = yaw;
-        lastPitch = pitch;
+    }
+
+    /** Амплитуда раскачки от подавления, градусы; применяет {@link AimSwayClient} (плавно, каждый кадр). */
+    static float swayAmp() {
+        return S.sway();
     }
 
     /** Затемнение краёв: полосы с убыванием прозрачности к центру. */

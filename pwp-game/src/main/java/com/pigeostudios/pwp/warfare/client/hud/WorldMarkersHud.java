@@ -1,155 +1,171 @@
 package com.pigeostudios.pwp.warfare.client.hud;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import com.pigeostudios.pwp.warfare.client.ClientData;
-import com.pigeostudios.pwp.warfare.client.MarkerClientCache;
-import com.pigeostudios.pwp.warfare.client.gui.SquadMapRenderer;
 import com.pigeostudios.pwp.warfare.client.gui.ui.WHud;
 import com.pigeostudios.pwp.warfare.hud.WorldMarks;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import com.pwp.coreclient.gui.theme.PWPTheme;
-import com.pwp.coreclient.ui.hud.ScreenProjection;
-import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
-import net.minecraftforge.client.event.RenderGuiOverlayEvent;
-import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
-import org.joml.Vector3f;
+import org.joml.Matrix4f;
 
 /**
- * Метки в мире (как в Squad): приказы своего отряда (движение / атака / оборона / стройка, звенья), метки карты
- * команды и отряда, замеченные враги — значок над точкой и расстояние. Раньше это было видно только на карте и ленте
- * компаса. Что и насколько ярко — {@link WorldMarks}. Рисуется под HUD (после виньетки), гейт — {@link WHud#hudVisible}.
+ * Метки в мире (как в Squad) — единственный рендер меток в мире. В мире только приказы своего отряда/звена (движение,
+ * атака, оборона, стройка) с дальномером и пинги лидеров без дальномера; информационные метки карты (ФОБ, ралли,
+ * враг) — только на карте ({@link WorldMarks#inWorld}).
+ *
+ * <p>Рисуется в мировых координатах (билборд, постоянный экранный размер), а не проекцией на HUD: проекция по вектору
+ * камеры не учитывала покачивание вида, и значок «плыл» за камерой. Приказ звена видят лидер отряда и само звено
+ * ({@link WorldMarks#seesFireteamMark}). Гейт — {@link WHud#hudVisible}.
  */
 @OnlyIn(Dist.CLIENT)
 @Mod.EventBusSubscriber(modid = "pwpwarfare", value = Dist.CLIENT)
 public final class WorldMarkersHud {
     private WorldMarkersHud() {}
 
-    private static final ScreenProjection PROJ = new ScreenProjection();
-    private static final int ICON = 12;
     /** Подъём значка над блоком метки. */
     private static final double LIFT = 1.5;
+    /** Полуразмер квадрата значка в единицах билборда. */
+    private static final float HALF = 8F;
+    /** Масштаб на блок дистанции при FOV 70 — значок около 12 px GUI на любом расстоянии. */
+    private static final float SCALE_PER_BLOCK = 0.0032F;
 
-    private static final ResourceLocation[] ORDER = {
-        tex("marker_move"), tex("marker_attack"), tex("marker_defend"), tex("marker_build")
-    };
+    private static final ResourceLocation[] ORDER = icons("");
+    private static final ResourceLocation[] ORDER_BRAVO = icons("_bravo");
+    private static final ResourceLocation[] ORDER_CHARLIE = icons("_charlie");
+    private static final ResourceLocation PING = tex("ping_eye");
+    private static final ResourceLocation PING_BRAVO = tex("ping_eye_bravo");
+    private static final ResourceLocation PING_CHARLIE = tex("ping_eye_charlie");
 
     private static ResourceLocation tex(String name) {
         return new ResourceLocation("pwpwarfare", "textures/gui/map_icons/" + name + ".png");
     }
 
-    @SubscribeEvent
-    public static void onOverlay(RenderGuiOverlayEvent.Post e) {
-        if (e.getOverlay() != VanillaGuiOverlay.VIGNETTE.type()) return;
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.level == null || mc.options.hideGui || !WHud.hudVisible()) return;
-        GuiGraphics g = e.getGuiGraphics();
-        Font font = PWPTheme.Fonts.display();
-        Camera cam = mc.gameRenderer.getMainCamera();
-        Vec3 cp = cam.getPosition();
-        Vector3f look = cam.getLookVector();
-        Vector3f up = cam.getUpVector();
-        int w = mc.getWindow().getGuiScaledWidth();
-        int h = mc.getWindow().getGuiScaledHeight();
-        double fov = RenderedFov.get();
-
-        // приказы своего отряда (лидер и звенья — как на карте)
-        WarfareWorldData.Squad squad = mySquad(mc);
-        if (squad != null) {
-            order(g, font, squad.marker, ORDER, cp, look, up, fov, w, h);
-            order(g, font, squad.bravoMarker, suffixed("_bravo"), cp, look, up, fov, w, h);
-            order(g, font, squad.charlieMarker, suffixed("_charlie"), cp, look, up, fov, w, h);
-        }
-        // метки карты: команда/отряд и замеченные враги
-        long now = mc.level.getGameTime();
-        for (var m : MarkerClientCache.getAll()) {
-            WorldMarks.Kind kind = "enemy".equals(m.team) ? WorldMarks.Kind.ENEMY : WorldMarks.Kind.FRIENDLY;
-            draw(
-                    g,
-                    font,
-                    SquadMapRenderer.markerIcon(m.iconType, m.team),
-                    kind,
-                    m.getAlpha(now),
-                    m.pos.getX() + 0.5,
-                    m.pos.getY() + LIFT,
-                    m.pos.getZ() + 0.5,
-                    cp,
-                    look,
-                    up,
-                    fov,
-                    w,
-                    h);
-        }
-        RenderSystem.setShaderColor(1F, 1F, 1F, 1F);
-    }
-
-    private static ResourceLocation[] suffixed(String s) {
+    private static ResourceLocation[] icons(String s) {
         return new ResourceLocation[] {
             tex("marker_move" + s), tex("marker_attack" + s), tex("marker_defend" + s), tex("marker_build" + s)
         };
     }
 
-    private static WarfareWorldData.Squad mySquad(Minecraft mc) {
+    @SubscribeEvent
+    public static void onRenderLevel(RenderLevelStageEvent e) {
+        if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_WEATHER) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null || mc.options.hideGui || !WHud.hudVisible()) return;
         String me = mc.player.getScoreboardName();
+        WarfareWorldData.Squad squad = null;
         for (var s : ClientData.clientSquads) {
-            if (s.members.contains(me)) return s;
+            if (s.members.contains(me)) {
+                squad = s;
+                break;
+            }
         }
-        return null;
+        if (squad == null) return;
+        boolean sl = me.equals(squad.leader);
+        boolean bravo =
+                WorldMarks.seesFireteamMark(sl, squad.bravoMembers.contains(me) || me.equals(squad.bravoLeader));
+        boolean charlie =
+                WorldMarks.seesFireteamMark(sl, squad.charlieMembers.contains(me) || me.equals(squad.charlieLeader));
+        long now = mc.level.getGameTime();
+
+        Ctx c = new Ctx(mc, e.getPoseStack(), e.getCamera().getPosition());
+        // приказы: лидера отряда — всему отряду, звеньев — лидеру отряда и звену
+        order(c, squad.marker, ORDER, now);
+        if (bravo) order(c, squad.bravoMarker, ORDER_BRAVO, now);
+        if (charlie) order(c, squad.charlieMarker, ORDER_CHARLIE, now);
+        // пинги «смотри сюда» — мигают, без дальномера
+        float blink = 0.7F + (float) Math.sin(now * 0.4F) * 0.25F;
+        ping(c, squad.pingPos, squad.pingExpiry, PING, now, blink);
+        if (bravo) ping(c, squad.bravoPingPos, squad.bravoPingExpiry, PING_BRAVO, now, blink);
+        if (charlie) ping(c, squad.charliePingPos, squad.charliePingExpiry, PING_CHARLIE, now, blink);
+        c.buffers.endBatch();
+        RenderSystem.setShaderColor(1F, 1F, 1F, 1F);
     }
 
-    private static void order(
-            GuiGraphics g,
-            Font font,
-            WarfareWorldData.SquadMarker m,
-            ResourceLocation[] icons,
-            Vec3 cp,
-            Vector3f look,
-            Vector3f up,
-            double fov,
-            int w,
-            int h) {
-        // тип 6 — «снять метку» (как на карте)
-        if (m == null || m.type == 6) return;
-        ResourceLocation icon = icons[Math.max(0, Math.min(icons.length - 1, m.type))];
-        draw(g, font, icon, WorldMarks.Kind.ORDER, 1F, m.x + 0.5, m.y + LIFT, m.z + 0.5, cp, look, up, fov, w, h);
+    private record Ctx(Minecraft mc, PoseStack pose, Vec3 cam, MultiBufferSource.BufferSource buffers, Font font) {
+        Ctx(Minecraft mc, PoseStack pose, Vec3 cam) {
+            this(mc, pose, cam, mc.renderBuffers().bufferSource(), PWPTheme.Fonts.display());
+        }
+    }
+
+    private static void order(Ctx c, WarfareWorldData.SquadMarker m, ResourceLocation[] icons, long now) {
+        // тип 6 — путевой ромб (только карта); истёкший приказ не рисуем, даже если сервер ещё не снял его
+        if (m == null || m.type < 0 || m.type > 3 || now >= m.expiryTick) return;
+        // приказ с карты стоит на Y=64 — поднимаем на рельеф (если чанк загружен)
+        double y = m.isPhysical ? m.y : groundY(c.mc, m.x, m.z, m.y);
+        draw(c, icons[m.type], WorldMarks.Kind.ORDER, 1F, m.x + 0.5, y + LIFT, m.z + 0.5);
+    }
+
+    private static void ping(Ctx c, BlockPos pos, long expiry, ResourceLocation icon, long now, float blink) {
+        if (pos == null || now >= expiry) return;
+        draw(c, icon, WorldMarks.Kind.PING, blink, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
+    }
+
+    private static int groundY(Minecraft mc, int x, int z, int fallback) {
+        if (!mc.level.hasChunk(x >> 4, z >> 4)) return fallback;
+        return mc.level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
     }
 
     private static void draw(
-            GuiGraphics g,
-            Font font,
-            ResourceLocation icon,
-            WorldMarks.Kind kind,
-            float age,
-            double x,
-            double y,
-            double z,
-            Vec3 cp,
-            Vector3f look,
-            Vector3f up,
-            double fov,
-            int w,
-            int h) {
-        double dx = x - cp.x, dy = y - cp.y, dz = z - cp.z;
-        double dist = Math.sqrt(dx * dx + dz * dz);
+            Ctx c, ResourceLocation icon, WorldMarks.Kind kind, float age, double x, double y, double z) {
+        if (!WorldMarks.inWorld(kind)) return;
+        double dx = x - c.cam.x, dy = y - c.cam.y, dz = z - c.cam.z;
+        double dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
         float a = WorldMarks.alpha(kind, dist, age);
         if (a <= 0.02F) return;
-        if (!PROJ.project(dx, dy, dz, look.x(), look.y(), look.z(), up.x(), up.y(), up.z(), fov, w, h)) return;
-        int sx = PROJ.x, sy = PROJ.y;
+
+        PoseStack ps = c.pose;
+        ps.pushPose();
+        ps.translate(dx, dy, dz);
+        ps.mulPose(c.mc.getEntityRenderDispatcher().cameraOrientation());
+        // постоянный экранный размер: масштаб растёт с дистанцией, с прицелом (меньше FOV) — уменьшается
+        float s = (float) (dist * SCALE_PER_BLOCK * RenderedFov.get() / 70.0);
+        ps.scale(-s, -s, s);
+        Matrix4f m = ps.last().pose();
+
         RenderSystem.enableBlend();
-        RenderSystem.setShaderColor(1F, 1F, 1F, a);
-        g.blit(icon, sx - ICON / 2, sy - ICON / 2, 0, 0, ICON, ICON, ICON, ICON);
+        RenderSystem.defaultBlendFunc();
+        RenderSystem.disableDepthTest();
+        RenderSystem.depthMask(false);
+        RenderSystem.setShaderTexture(0, icon);
+        RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
         RenderSystem.setShaderColor(1F, 1F, 1F, 1F);
-        String d = (int) Math.round(dist) + "m";
-        int tw = font.width(d);
-        int color = ((int) (a * 255) << 24) | (kind == WorldMarks.Kind.ENEMY ? 0xFF6060 : 0xFFFFFF);
-        g.drawString(font, d, sx - tw / 2, sy + ICON / 2 + 1, color, true);
+        BufferBuilder buf = Tesselator.getInstance().getBuilder();
+        buf.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+        int ai = (int) (a * 255F);
+        buf.vertex(m, -HALF, -HALF, 0F).uv(0F, 0F).color(255, 255, 255, ai).endVertex();
+        buf.vertex(m, -HALF, HALF, 0F).uv(0F, 1F).color(255, 255, 255, ai).endVertex();
+        buf.vertex(m, HALF, HALF, 0F).uv(1F, 1F).color(255, 255, 255, ai).endVertex();
+        buf.vertex(m, HALF, -HALF, 0F).uv(1F, 0F).color(255, 255, 255, ai).endVertex();
+        Tesselator.getInstance().end();
+        RenderSystem.depthMask(true);
+        RenderSystem.enableDepthTest();
+
+        if (WorldMarks.rangefinder(kind)) {
+            String d = (int) Math.round(dist) + "m";
+            int tw = c.font.width(d);
+            int color = (Math.max(4, ai) << 24) | 0xFFFFFF;
+            int bg = ((int) (a * 0x60) << 24);
+            c.font.drawInBatch(
+                    d, -tw / 2F, HALF + 1F, color, false, m, c.buffers, Font.DisplayMode.SEE_THROUGH, bg, 0xF000F0);
+        }
+        ps.popPose();
     }
 }

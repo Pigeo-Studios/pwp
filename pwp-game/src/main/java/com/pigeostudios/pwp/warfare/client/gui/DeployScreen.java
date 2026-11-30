@@ -627,6 +627,10 @@ public class DeployScreen extends Screen {
             roster.render(g, l.content(), getPlayerTeam(), o);
             switchTeamBtn.setVisible(com.pigeostudios.pwp.warfare.client.ClientStaging.hasTeam());
             if (switchTeamBtn.isVisible()) {
+                String lock = switchLockReason();
+                switchTeamBtn.setEnabled(lock == null);
+                switchTeamBtn.tooltip(
+                        lock == null ? null : com.pwp.coreclient.ui.UITooltip.Content.of(Component.translatable(lock)));
                 switchTeamBtn.setBounds(l.deployButton());
                 switchTeamBtn.render(g, mx, my, 0F);
             }
@@ -1833,6 +1837,27 @@ public class DeployScreen extends Screen {
                 && kit.isPresent()
                 && kit.get().available()
                 && !"Unassigned".equals(selectedKit);
+    }
+
+    /**
+     * Почему сменить команду нельзя (ключ lang) или null — то же правило, что на сервере
+     * ({@link com.pigeostudios.pwp.warfare.match.TeamBalance#check}); счётчики ClientData — вместе с собой.
+     */
+    private String switchLockReason() {
+        String my = getPlayerTeam();
+        boolean blue = my.toUpperCase().contains("BLUE");
+        String target = blue ? "Red" : "Blue";
+        int blueOthers = ClientData.BLUE_PLAYER_COUNT - (blue ? 1 : 0);
+        int redOthers = ClientData.RED_PLAYER_COUNT - (blue ? 0 : 1);
+        var v = com.pigeostudios.pwp.warfare.match.TeamBalance.check(
+                blue ? "Blue" : "Red",
+                target,
+                ClientData.isGameStarted,
+                Math.max(0, blueOthers),
+                Math.max(0, redOthers));
+        return v == com.pigeostudios.pwp.warfare.match.TeamBalance.Verdict.OK
+                ? null
+                : "pwpwarfare.team.result." + v.name().toLowerCase(java.util.Locale.ROOT);
     }
 
     /** Смена команды из меню K: на другую команду (своя — сервер ничего не делает). */

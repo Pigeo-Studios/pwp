@@ -8,16 +8,6 @@ public final class TeamBalance {
     /** Команда считается переполненной, если в ней уже на столько больше игроков, чем в другой. */
     public static final int MAX_DIFF = 2;
 
-    /** После смены команды в идущем бою — столько секунд нельзя сменить её снова (как в Squad: без «прыжков»). */
-    public static final int SWITCH_COOLDOWN_SECONDS = 300;
-
-    /** Секунд до следующей смены команды; {@code lastSwitchMs <= 0} — не менял. */
-    public static int switchSecondsLeft(long lastSwitchMs, long nowMs) {
-        if (lastSwitchMs <= 0) return 0;
-        long left = lastSwitchMs + SWITCH_COOLDOWN_SECONDS * 1000L - nowMs;
-        return left <= 0 ? 0 : (int) ((left + 999) / 1000);
-    }
-
     public static final String BLUE = "Blue";
     public static final String RED = "Red";
 
@@ -46,5 +36,44 @@ public final class TeamBalance {
         if (RED.equalsIgnoreCase(requested)) return RED;
         if ("AUTO".equalsIgnoreCase(requested)) return smaller(blueOthers, redOthers);
         return null;
+    }
+
+    /** Итог выбора команды (ключ ответа — {@code pwpwarfare.team.result.<name в нижнем регистре>}). */
+    public enum Verdict {
+        OK,
+        /** Неизвестный запрос. */
+        BAD,
+        /** Уже в этой команде. */
+        SAME,
+        /** Бой идёт — команду не меняют (как в Squad после старта; без команды выбрать можно). */
+        STARTED,
+        /** Переход сломает баланс: переходить можно только в команду, где игроков меньше, чем в своей. */
+        UNBALANCED,
+        /** Вход без команды: выбранная уже больше другой на {@link #MAX_DIFF}. */
+        FULL
+    }
+
+    /**
+     * Можно ли игроку с командой {@code current} (пусто — без команды) встать в {@code target} (уже
+     * нормализованный {@link #resolve}). Счётчики — без самого игрока.
+     */
+    public static Verdict check(String current, String target, boolean gameStarted, int blueOthers, int redOthers) {
+        if (target == null) return Verdict.BAD;
+        boolean hasTeam = BLUE.equalsIgnoreCase(current) || RED.equalsIgnoreCase(current);
+        if (target.equalsIgnoreCase(current)) return Verdict.SAME;
+        if (!hasTeam) return canJoin(target, blueOthers, redOthers) ? Verdict.OK : Verdict.FULL;
+        if (gameStarted) return Verdict.STARTED;
+        return canSwitch(target, blueOthers, redOthers) ? Verdict.OK : Verdict.UNBALANCED;
+    }
+
+    /**
+     * Переход из другой команды в {@code target}: только если в {@code target} игроков меньше, чем в своей
+     * (вместе с собой), — после перехода разница не больше 1.
+     */
+    public static boolean canSwitch(String target, int blueOthers, int redOthers) {
+        boolean blue = BLUE.equalsIgnoreCase(target);
+        int t = blue ? blueOthers : redOthers;
+        int own = blue ? redOthers : blueOthers;
+        return t <= own;
     }
 }

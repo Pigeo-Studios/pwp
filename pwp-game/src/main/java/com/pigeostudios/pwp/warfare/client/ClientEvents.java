@@ -1,11 +1,5 @@
 package com.pigeostudios.pwp.warfare.client;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexFormat.Mode;
 import com.pigeostudios.pwp.warfare.client.gui.DeployScreen;
 import com.pigeostudios.pwp.warfare.client.gui.DownedScreen;
 import com.pigeostudios.pwp.warfare.client.gui.SquadMapScreen;
@@ -36,8 +30,6 @@ import net.minecraft.client.gui.screens.DeathScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
-import net.minecraft.client.renderer.GameRenderer;
-import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
@@ -48,7 +40,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.HitResult.Type;
-import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientChatReceivedEvent;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
@@ -56,8 +47,6 @@ import net.minecraftforge.client.event.ComputeFovModifierEvent;
 import net.minecraftforge.client.event.InputEvent.Key;
 import net.minecraftforge.client.event.InputEvent.MouseButton.Pre;
 import net.minecraftforge.client.event.InputEvent.MouseScrollingEvent;
-import net.minecraftforge.client.event.RenderLevelStageEvent;
-import net.minecraftforge.client.event.RenderLevelStageEvent.Stage;
 import net.minecraftforge.client.event.ScreenEvent.Opening;
 import net.minecraftforge.client.event.ViewportEvent.ComputeCameraAngles;
 import net.minecraftforge.event.TickEvent;
@@ -66,25 +55,12 @@ import net.minecraftforge.event.TickEvent.Phase;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod.EventBusSubscriber;
-import org.joml.Matrix4f;
 import org.lwjgl.glfw.GLFW;
 
 @EventBusSubscriber(modid = "pwpwarfare", value = Dist.CLIENT)
 // Обработчик клиентских событий Forge: ввод с клавиатуры/мыши,
-// рендер маркеров в 3D-мире, FOV и обработка камеры при нокауте
+// FOV (метки в мире — WorldMarkersHud) и обработка камеры при нокауте
 public class ClientEvents {
-    private static final ResourceLocation PING_TEXTURE =
-            new ResourceLocation("pwpwarfare", "textures/gui/map_icons/ping_eye.png");
-    private static final ResourceLocation MOVE_TEXTURE =
-            new ResourceLocation("pwpwarfare", "textures/gui/map_icons/marker_move.png");
-    private static final ResourceLocation MOVE_TEX_BRAVO =
-            new ResourceLocation("pwpwarfare", "textures/gui/map_icons/marker_move_bravo.png");
-    private static final ResourceLocation PING_TEX_BRAVO =
-            new ResourceLocation("pwpwarfare", "textures/gui/map_icons/ping_eye_bravo.png");
-    private static final ResourceLocation MOVE_TEX_CHARLIE =
-            new ResourceLocation("pwpwarfare", "textures/gui/map_icons/marker_move_charlie.png");
-    private static final ResourceLocation PING_TEX_CHARLIE =
-            new ResourceLocation("pwpwarfare", "textures/gui/map_icons/ping_eye_charlie.png");
     private static boolean lastSquadState = false;
     private static boolean lastCommandState = false;
     private static float downedCameraProgress = 0.0F;
@@ -184,67 +160,6 @@ public class ClientEvents {
         }
     }
 
-    @SubscribeEvent
-    public static void onRenderLevel(RenderLevelStageEvent event) {
-        if (event.getStage() == Stage.AFTER_PARTICLES) {
-            Minecraft mc = Minecraft.getInstance();
-            if (mc.player != null && mc.level != null) {
-                String myName = mc.player.getScoreboardName();
-                WarfareWorldData.Squad mySquad = null;
-
-                for (WarfareWorldData.Squad s : ClientData.clientSquads) {
-                    if (s.members.contains(myName)) {
-                        mySquad = s;
-                        break;
-                    }
-                }
-
-                PoseStack poseStack = event.getPoseStack();
-                Vec3 cameraPos = event.getCamera().getPosition();
-                if (mySquad != null) {
-                    boolean isSL = mySquad.leader.equals(myName);
-                    boolean isBravo = mySquad.bravoMembers.contains(myName) || mySquad.bravoLeader.equals(myName);
-                    boolean isCharlie = mySquad.charlieMembers.contains(myName) || mySquad.charlieLeader.equals(myName);
-                    long gameTime = mc.level.getGameTime();
-                    float blinkAlpha = 0.45F + (float) Math.sin((float) gameTime * 0.4F) * 0.25F;
-                    if (mySquad.pingPos != null && gameTime < mySquad.pingExpiry) {
-                        render3DMarker(poseStack, cameraPos, mySquad.pingPos, PING_TEXTURE, mc, blinkAlpha, 0.5);
-                    }
-
-                    if (mySquad.bravoPingPos != null && gameTime < mySquad.bravoPingExpiry && (isSL || isBravo)) {
-                        render3DMarker(poseStack, cameraPos, mySquad.bravoPingPos, PING_TEX_BRAVO, mc, blinkAlpha, 0.5);
-                    }
-
-                    if (mySquad.charliePingPos != null && gameTime < mySquad.charliePingExpiry && (isSL || isCharlie)) {
-                        render3DMarker(
-                                poseStack, cameraPos, mySquad.charliePingPos, PING_TEX_CHARLIE, mc, blinkAlpha, 0.5);
-                    }
-
-                    if (mySquad.marker != null && mySquad.marker.type == 0 && gameTime < mySquad.marker.expiryTick) {
-                        BlockPos mPos = new BlockPos(mySquad.marker.x, mySquad.marker.y, mySquad.marker.z);
-                        render3DMarker(poseStack, cameraPos, mPos, MOVE_TEXTURE, mc, 1.0F, 0.5);
-                    }
-
-                    if (mySquad.bravoMarker != null
-                            && mySquad.bravoMarker.type == 0
-                            && gameTime < mySquad.bravoMarker.expiryTick) {
-                        BlockPos mPos =
-                                new BlockPos(mySquad.bravoMarker.x, mySquad.bravoMarker.y, mySquad.bravoMarker.z);
-                        render3DMarker(poseStack, cameraPos, mPos, MOVE_TEX_BRAVO, mc, 1.0F, 0.5);
-                    }
-
-                    if (mySquad.charlieMarker != null
-                            && mySquad.charlieMarker.type == 0
-                            && gameTime < mySquad.charlieMarker.expiryTick) {
-                        BlockPos mPos =
-                                new BlockPos(mySquad.charlieMarker.x, mySquad.charlieMarker.y, mySquad.charlieMarker.z);
-                        render3DMarker(poseStack, cameraPos, mPos, MOVE_TEX_CHARLIE, mc, 1.0F, 0.5);
-                    }
-                }
-            }
-        }
-    }
-
     private static void tryPlacePingLogic(Minecraft mc) {
         String myName = mc.player.getScoreboardName();
         boolean canPing = false;
@@ -256,65 +171,12 @@ public class ClientEvents {
             }
         }
 
-        if (canPing || mc.player.isCreative()) {
+        // пинг ставят только лидеры отряда/звена (сервер проверяет сам; креатив правом не является)
+        if (canPing) {
             boolean isShift = Screen.hasShiftDown();
             PacketHandler.INSTANCE.sendToServer(new PacketPlacePing(isShift));
             mc.player.playSound((SoundEvent) SoundEvents.UI_BUTTON_CLICK.get(), 0.3F, 1.5F);
         }
-    }
-
-    private static void render3DMarker(
-            PoseStack poseStack,
-            Vec3 cameraPos,
-            BlockPos pos,
-            ResourceLocation texture,
-            Minecraft mc,
-            float alpha,
-            double heightOffset) {
-        poseStack.pushPose();
-        double renderX = pos.getX() + 0.5 - cameraPos.x;
-        double renderY = pos.getY() + heightOffset - cameraPos.y;
-        double renderZ = pos.getZ() + 0.5 - cameraPos.z;
-        poseStack.translate(renderX, renderY, renderZ);
-        poseStack.mulPose(mc.getEntityRenderDispatcher().cameraOrientation());
-        float scale = 0.025F;
-        double distSq = mc.player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
-        if (distSq > 100.0) {
-            scale *= (float) (Math.sqrt(distSq) / 10.0);
-        }
-
-        scale = Math.min(scale, 0.25F);
-        poseStack.scale(-scale, -scale, scale);
-        Matrix4f matrix = poseStack.last().pose();
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.disableDepthTest();
-        RenderSystem.setShaderTexture(0, texture);
-        RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
-        Tesselator tesselator = Tesselator.getInstance();
-        BufferBuilder buf = tesselator.getBuilder();
-        buf.begin(Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
-        int a = (int) (alpha * 255.0F);
-        buf.vertex(matrix, -8.0F, -8.0F, 0.0F)
-                .uv(0.0F, 0.0F)
-                .color(255, 255, 255, a)
-                .endVertex();
-        buf.vertex(matrix, -8.0F, 8.0F, 0.0F)
-                .uv(0.0F, 1.0F)
-                .color(255, 255, 255, a)
-                .endVertex();
-        buf.vertex(matrix, 8.0F, 8.0F, 0.0F)
-                .uv(1.0F, 1.0F)
-                .color(255, 255, 255, a)
-                .endVertex();
-        buf.vertex(matrix, 8.0F, -8.0F, 0.0F)
-                .uv(1.0F, 0.0F)
-                .color(255, 255, 255, a)
-                .endVertex();
-        tesselator.end();
-        RenderSystem.enableDepthTest();
-        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-        poseStack.popPose();
     }
 
     @SubscribeEvent

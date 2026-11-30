@@ -19,7 +19,8 @@
     "PointblankFireMixin",
     "GuiOverlayMessageMixin",
     "SbwVehicleHudMixin",
-    "SbwAmmoBarMixin"
+    "SbwAmmoBarMixin",
+    "RenderTargetDepthCopyMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -22,8 +22,7 @@ import net.minecraftforge.fml.common.Mod;
 // Обработчик событий мода: пассивные эффекты, наложение кровотечения, очистка при смерти.
 @Mod.EventBusSubscriber(modid = "pwpwarfare")
 public class EventHandler {
-    // Флаги для пассивных эффектов: flag7 — ХП <= 14, flag3 — ХП <= 6
-    private static final HashMap<UUID, Boolean> flag7 = new HashMap();
+    // Флаг пассивного эффекта: flag3 — ХП <= 6
     private static final HashMap<UUID, Boolean> flag3 = new HashMap();
     // Карта: UUID жертвы -> UUID атакующего (для отслеживания источника кровотечения)
     public static final HashMap<UUID, UUID> BLEEDING_SOURCES = new HashMap();
@@ -38,21 +37,12 @@ public class EventHandler {
             Player player = (Player) livingEntity;
             if (!player.level().isClientSide) { // Только на сервере
                 float hp = player.getHealth();
-                int ticks = player.tickCount;
                 UUID uuid = player.getUUID();
-                // При ХП <= 14 — тошнота I
-                if (hp <= 14.0f) {
-                    if (!flag7.getOrDefault(uuid, false)) {
-                        player.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 100, 0, false, false, true));
-                        flag7.put(uuid, true);
-                    }
-                } else {
-                    flag7.put(uuid, false);
-                }
-                // При ХП <= 6 — тошнота II и слепота
+                // Тошноты (CONFUSION) при ранении нет: она искривляет картинку, и видимый прицел расходится с
+                // настоящим взглядом — пули TaCZ уходили «влево» от цели. Ранение — раскачка AimSway.
+                // При ХП <= 6 — слепота
                 if (hp <= 6.0f) {
                     if (!flag3.getOrDefault(uuid, false)) {
-                        player.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 200, 1, false, false, true));
                         player.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 200, 0, false, false, true));
                         flag3.put(uuid, true);
                     }
@@ -66,18 +56,6 @@ public class EventHandler {
                     player.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 40, 1, false, false, true));
                 } else if (hp <= 14.0f) {
                     player.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 40, 0, false, false, true));
-                }
-                // Периодическая тошнота на разных порогах
-                if (hp > 10.0f && hp <= 14.0f) {
-                    if (ticks % 300 == 0) {
-                        player.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 20, 0, false, false, true));
-                    }
-                } else if (hp > 6.0f && hp <= 10.0f) {
-                    if (ticks % 200 == 0) {
-                        player.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 30, 0, false, false, true));
-                    }
-                } else if (hp > 0.0f && hp <= 6.0f && ticks % 100 == 0) {
-                    player.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 40, 0, false, false, true));
                 }
             }
         }

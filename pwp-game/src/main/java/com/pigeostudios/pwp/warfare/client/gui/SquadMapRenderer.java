@@ -1286,7 +1286,7 @@ public class SquadMapRenderer {
         for (var m : com.pigeostudios.pwp.warfare.client.MarkerClientCache.getAll()) {
             int px = toScreenX(m.pos.getX() + 0.5, cx), py = toScreenZ(m.pos.getZ() + 0.5, cz);
             if (!inMap(px, py)) continue;
-            // та же кривая, что у меток в мире (WorldMarkersHud) и срок сервера (MarkerManager)
+            // срок жизни — как на сервере (MarkerManager); информационные метки видны только на карте
             float alpha = m.getAlpha(now);
             if (alpha <= 0F) continue;
             // враг — красный значок с тёмным контуром, как свои (раньше — красная рамка-квадрат вокруг)
@@ -1658,7 +1658,7 @@ public class SquadMapRenderer {
         return markerIcon(type, team);
     }
 
-    /** Текстура метки карты: враг — «_r», команда — «_y», отряд — «_g» (та же в мире, WorldMarkersHud). */
+    /** Текстура метки карты: враг — «_r», команда — «_y», отряд — «_g» (только карта — в мире их нет, WorldMarks.inWorld). */
     public static ResourceLocation markerIcon(String type, String team) {
         String file = com.pigeostudios.pwp.warfare.map.MapIcons.file(
                 type, com.pigeostudios.pwp.warfare.map.MapIcons.suffix(team));

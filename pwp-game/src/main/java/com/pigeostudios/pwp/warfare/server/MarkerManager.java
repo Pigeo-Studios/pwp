@@ -22,6 +22,21 @@ public class MarkerManager {
     /** Команда владельца маркера (считается на сервере; поле {@code team} маркера — видимость). */
     private static final Map<UUID, String> ownerTeams = new HashMap<>();
 
+    /**
+     * Ставить метки (карта, «враг здесь», приказы) может только лидер отряда или звена — {@link
+     * com.pigeostudios.pwp.warfare.hud.WorldMarks#canPlace}. Проверка по реестру отрядов сервера.
+     */
+    public static boolean canPlace(ServerPlayer p) {
+        String name = p.getScoreboardName();
+        WarfareWorldData data = WarfareWorldData.get(p.serverLevel());
+        for (WarfareWorldData.Squad s : data.squadRegistry.squads) {
+            if (!s.members.contains(name)) continue;
+            return com.pigeostudios.pwp.warfare.hud.WorldMarks.canPlace(
+                    name.equals(s.leader), name.equals(s.bravoLeader) || name.equals(s.charlieLeader));
+        }
+        return false;
+    }
+
     public static void add(MapMarker m) {
         all.add(m);
     }

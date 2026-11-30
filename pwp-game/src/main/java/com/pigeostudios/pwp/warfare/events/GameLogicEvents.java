@@ -588,8 +588,17 @@ public class GameLogicEvents {
                         boolean anyMarkerRemoved = false;
 
                         for (WarfareWorldData.Squad squad : data.squadRegistry.squads) {
+                            // приказы лидера и звеньев гаснут одинаково (раньше звенья висели вечно)
                             if (squad.marker != null && currentTick >= squad.marker.expiryTick) {
                                 squad.marker = null;
+                                anyMarkerRemoved = true;
+                            }
+                            if (squad.bravoMarker != null && currentTick >= squad.bravoMarker.expiryTick) {
+                                squad.bravoMarker = null;
+                                anyMarkerRemoved = true;
+                            }
+                            if (squad.charlieMarker != null && currentTick >= squad.charlieMarker.expiryTick) {
+                                squad.charlieMarker = null;
                                 anyMarkerRemoved = true;
                             }
                         }

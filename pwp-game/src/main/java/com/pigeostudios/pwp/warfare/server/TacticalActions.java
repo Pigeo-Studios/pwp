@@ -59,6 +59,11 @@ public final class TacticalActions {
             PlayerFeedback.deny(p, "pwpwarfare.msg.marker.no_team");
             return;
         }
+        // метки ставят только лидеры отряда/звена (как метки с карты)
+        if (!MarkerManager.canPlace(p)) {
+            PlayerFeedback.deny(p, "pwpwarfare.msg.marker.leaders_only");
+            return;
+        }
         Vec3 eye = p.getEyePosition();
         Vec3 end = eye.add(p.getLookAngle().scale(TacticalRose.SPOT_RANGE));
         BlockHitResult hit =

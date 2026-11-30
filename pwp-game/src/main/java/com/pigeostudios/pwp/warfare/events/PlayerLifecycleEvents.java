@@ -13,7 +13,6 @@ import com.pigeostudios.pwp.warfare.server.MarkerManager;
 import com.pigeostudios.pwp.warfare.server.PathManager;
 import com.pigeostudios.pwp.warfare.squad.SquadActions;
 import com.pigeostudios.pwp.warfare.staging.StagingPackets;
-import com.pigeostudios.pwp.warfare.staging.StagingService;
 import com.pigeostudios.pwp.warfare.stats.MatchStatsTracker;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import com.pwp.cosmetics.CosmeticService;
@@ -92,8 +91,7 @@ public final class PlayerLifecycleEvents {
             PacketHandler.syncDowned(player, false);
             MarkerManager.syncToPlayer(player);
             PathManager.syncToPlayer(player);
-            // решение 5: без команды — сразу в меньшую (сменить можно в меню K)
-            StagingService.autoAssign(player);
+            // без команды команду выбирает сам игрок: клиент открывает экран выбора (ClientStaging/SyncGameData)
             String teamName = player.getTeam() != null ? player.getTeam().getName() : "";
             if (!teamName.equalsIgnoreCase("Blue") && !teamName.equalsIgnoreCase("Red")) {
                 player.setGameMode(GameType.ADVENTURE);
