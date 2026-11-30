@@ -10,8 +10,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Тик статистики матча: время на ролях и пачка «+XP · Лечение» ({@link MatchStatsTracker#tick}), плюс страховка
- * «бой идёт, а статистика не ведётся».
+ * Тик статистики матча: время на ролях и пачка «+XP · Лечение» ({@link MatchStatsTracker#tick}), страховка
+ * «бой идёт, а статистика не ведётся» и матч-часть воронки новичка ({@link MatchFunnel}).
  */
 @EventBusSubscriber(modid = "pwpwarfare", bus = Bus.FORGE)
 public final class MatchStatsEvents {
@@ -23,8 +23,17 @@ public final class MatchStatsEvents {
     public static void onServerTick(TickEvent.ServerTickEvent e) {
         if (e.phase != TickEvent.Phase.END) return;
         MatchStatsTracker t = MatchStatsTracker.get();
-        if (GameClock.serverTicks(e.getServer()) % 20 == 0) resumeIfFighting(e.getServer(), t);
+        if (GameClock.serverTicks(e.getServer()) % 20 == 0) {
+            resumeIfFighting(e.getServer(), t);
+            MatchFunnel.tick(e.getServer()); // воронка новичка (этап 7): команда, отряд, кит, деплой
+        }
         t.tick(e.getServer());
+    }
+
+    /** Матч-сервер: карта и режим в «Баг или идея» (этап 7); на лобби — «lobby». */
+    @SubscribeEvent
+    public static void onServerStarted(net.minecraftforge.event.server.ServerStartedEvent e) {
+        if (com.pwp.api.ServerRole.isMatchServer()) MatchFunnel.installFeedbackContext();
     }
 
     /**

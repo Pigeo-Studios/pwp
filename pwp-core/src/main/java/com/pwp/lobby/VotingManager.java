@@ -84,6 +84,7 @@ public class VotingManager {
         String current = votes.get(playerUuid);
         if (mapName.equals(current)) return false;
         votes.put(playerUuid, mapName);
+        com.pwp.coreserver.metrics.FunnelEvents.record(playerUuid, com.pwp.api.progress.Funnel.Step.VOTE);
         lastVoteAt = GameClock.realMillis();
 
         int total = votes.size();

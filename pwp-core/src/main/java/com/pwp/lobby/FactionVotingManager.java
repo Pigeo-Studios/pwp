@@ -56,6 +56,7 @@ public class FactionVotingManager {
         if (!availableFactions.subList(0, 3).contains(blueFaction)) return;
         if (!availableFactions.subList(3, 6).contains(redFaction)) return;
         votes.put(uuid, new String[] {blueFaction, redFaction});
+        com.pwp.coreserver.metrics.FunnelEvents.record(uuid, com.pwp.api.progress.Funnel.Step.VOTE);
         lastVoteAt = GameClock.realMillis();
         LobbyMod.broadcastLobbyState();
     }

@@ -520,6 +520,9 @@ public class LobbyMod {
         String name = player.getScoreboardName();
 
         MatchAllocator.playerJoined(uuid);
+        // воронка (этап 7): вход в лобби — начало новой сессии игрока
+        com.pwp.coreserver.metrics.FunnelEvents.newSession(player.getUUID());
+        com.pwp.coreserver.metrics.FunnelEvents.record(player.getUUID(), com.pwp.api.progress.Funnel.Step.LOBBY);
         int online = MatchAllocator.getLobbyPlayerCount();
 
         broadcastPwp(ChatFormatting.WHITE, "pwp_lobby.msg.player_joined", name, online);
@@ -1102,6 +1105,7 @@ public class LobbyMod {
         String current = modeVotes.get(playerUuid);
         if (modeName.equals(current)) return;
         modeVotes.put(playerUuid, modeName);
+        com.pwp.coreserver.metrics.FunnelEvents.record(playerUuid, com.pwp.api.progress.Funnel.Step.VOTE);
         modeLastVoteAt = GameClock.realMillis();
         broadcastLobbyState();
     }
