@@ -120,7 +120,13 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 - Причина недоступности роли игроку — `KitReasonText.withHint` (причина + `pwpwarfare.kit.hint.<код>`); новая причина
   в `KitLimits.Reason` — сразу ключи reason и hint во все три языка.
 - Дивизии и пулы техники — `Division`/`DivisionPlan` (pwp-logic) + `WarfareWorldData.applyDivisions`.
-- Скины стволов — `WeaponSkin` (`slotType=WEAPON`, `weaponTag=GunId`, `modelPath=display:<id>`) → `WeaponSkinService` ставит TaCZ `GunDisplayId` + `PwpSkin`. GunId скин не меняет никогда.
+- Скины стволов — `WeaponSkin` (`slotType=WEAPON`, `weaponTag=GunId`, `modelPath=display:<id>`) → `WeaponSkinService` ставит TaCZ `GunDisplayId` + `PwpSkin`. GunId скин не меняет никогда; предмет кита скин не подменяет (свой display — `docs/WEAPON_SKINS.md`).
+- Косметика (этап 8, без денег): правила — `CosmeticRules` (`pwp-logic/src/progress`, общие с core: титулы/нашивки за уровень и
+  мастерство, «как получить», цены по редкости, проверка админ-формы); выдача — core `CosmeticAwards` (запись матча, XP,
+  `grantQuestReward` для заданий); «Арсенал» игрока — `SkinInventoryScreen` + тип `arsenal`; админ-выдача — карточка
+  «Косметика» (`CosmeticAdminScreen` → `CosmeticAdmin` → `/api/v1/admin/cosmetics/*`). Что видят другие — `CosmeticLooks`
+  (сервер) в ответах, прошедших видимость (Tab — только своей команде); рисовать — только `CosmeticBadges.draw`.
+  Значки нашивок — `tools/generate_patch_icons.py` (список = `CosmeticRules.PATCH_ICONS`). Поле ввода в UI-ките — `UITextField`.
 - Чат — только через `ChatGuard.filter` (фильтр `config/pwp_chat_filter.txt` + антиспам + мут `/pwpmute`); новый канал чата обязан идти через него.
 - Уведомления игроку — одна система `UIToast` (на экранах — справа сверху, в HUD — ярус ленты `HudZones.feed()`); сервер → клиент — `PacketNotification` (ключ lang). Своих тостов/лент не заводить.
 - Мейн-зона (`MainZoneGuard`) стирает в мейне всё, кроме игроков, техники PWP, предметов и Display; служебная сущность
