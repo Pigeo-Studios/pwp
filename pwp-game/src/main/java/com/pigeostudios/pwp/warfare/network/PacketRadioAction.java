@@ -359,8 +359,7 @@ public class PacketRadioAction {
             rbe.setExpiryTick(squad.rallyExpiryTick);
         }
 
-        player.sendSystemMessage(
-                Component.translatable("pwpwarfare.msg.radio.rally_deployed").withStyle(ChatFormatting.GREEN));
+        // «Ралли развёрнуто» пишет вызывающий код (раньше строка приходила дважды)
         if (team.equals("BLUE")) {
             data.structures.blueRallies.add(pos);
         } else {
