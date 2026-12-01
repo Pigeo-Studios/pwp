@@ -1834,6 +1834,7 @@
     "pwpwarfare.drone.link.main_zone": "Из своей мейн-зоны дроном не управляют — выйдите из мейна",
     "pwpwarfare.bots.order.fight": "В бой друг с другом",
     "pwpwarfare.bots.order.destroy": "Бот взрывает технику",
+    "pwpwarfare.bots.order.drag": "Тащить раненых (2 мин)",
     "pwpwarfare.bots.report.destroy": "%s уничтожил %s",
     "pwpwarfare.bots.error.no_enemy": "Нужны боты из вражеской команды (для боя — из обеих).",
     "pwpwarfare.notify.ft.bravo_leader": "Вы — командир звена Браво",

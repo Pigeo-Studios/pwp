@@ -140,7 +140,7 @@ public class BotAdminTab implements AdminTab {
                     .buttons(order("my_squad", UIIcon.CHECK), order("try_squad", UIIcon.SUPPORT))
                     .buttons(order("switch", UIIcon.REPLAY), order("swap", UIIcon.REPLAY))
                     .buttons(order("fight", UIIcon.DIRECT_COMBAT), order("destroy", UIIcon.FIRE_SUPPORT))
-                    .buttons(order("stats", UIIcon.PROFILE))
+                    .buttons(order("stats", UIIcon.PROFILE), order("drag", UIIcon.SUPPORT))
                     .gap()
                     .text(() -> Component.translatable("pwpwarfare.bots.hint"), () -> PWPTheme.Text.MUTED)
                     .text(() -> Component.translatable("pwpwarfare.bots.hint_report"), () -> PWPTheme.Text.MUTED)

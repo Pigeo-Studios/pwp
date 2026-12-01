@@ -1834,6 +1834,7 @@
     "pwpwarfare.drone.link.main_zone": "Drones cannot be flown from your main base — move out of the main",
     "pwpwarfare.bots.order.fight": "Fight each other",
     "pwpwarfare.bots.order.destroy": "A bot destroys the vehicle",
+    "pwpwarfare.bots.order.drag": "Drag the wounded (2 min)",
     "pwpwarfare.bots.report.destroy": "%s destroyed %s",
     "pwpwarfare.bots.error.no_enemy": "Bots of the enemy team are needed (a fight needs both teams).",
     "pwpwarfare.notify.ft.bravo_leader": "You now lead fireteam Bravo",

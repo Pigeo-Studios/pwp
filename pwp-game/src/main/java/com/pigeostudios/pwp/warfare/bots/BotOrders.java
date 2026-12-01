@@ -11,6 +11,7 @@ import com.pigeostudios.pwp.warfare.stats.PlayerMatchStats;
 import com.pigeostudios.pwp.warfare.util.Teams;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import com.pwp.api.bot.Bots;
+import com.pwp.api.time.GameClock;
 import com.pwp.lobby.match.MatchAllocator;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -73,7 +74,9 @@ public final class BotOrders {
         /** Вражеский бот уничтожает технику (на которую смотрю): потеря, тикеты и зачёт — обычным путём. */
         DESTROY(false, false),
         /** Из лобби в идущий матч: как кнопка «Играть» — переброс или очередь. */
-        JOIN(false, true);
+        JOIN(false, true),
+        /** Две минуты оттаскивать раненых союзников рядом (по 8 с, с паузой) — проверка перетаскивания. */
+        DRAG(false, false);
 
         private final boolean needsPlayer;
         private final boolean lobby;
@@ -128,7 +131,20 @@ public final class BotOrders {
             case JOIN -> joinMatch(bots);
             case FIGHT -> fight(admin, bots);
             case DESTROY -> destroy(admin, bots, report);
+            case DRAG -> armDrag(bots);
         };
+    }
+
+    /** Сколько тиков действует приказ «тащить раненых». */
+    private static final int DRAG_ARMED_TICKS = 2 * 60 * 20;
+
+    private static String armDrag(List<ServerPlayer> bots) {
+        long until = GameClock.serverTicks(bots.get(0).server) + DRAG_ARMED_TICKS;
+        for (ServerPlayer bot : bots) {
+            BotBrain brain = BotService.BRAINS.get(bot.getUUID());
+            if (brain != null) brain.dragArmedUntil = until;
+        }
+        return null;
     }
 
     static boolean movable(ServerPlayer bot) {

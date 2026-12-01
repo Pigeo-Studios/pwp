@@ -6,12 +6,14 @@ import com.pigeostudios.pwp.warfare.events.KitUtil;
 import com.pigeostudios.pwp.warfare.network.KitAccess;
 import com.pigeostudios.pwp.warfare.network.PacketRespawnRequest;
 import com.pigeostudios.pwp.warfare.network.PacketSelectKit;
+import com.pigeostudios.pwp.warfare.server.DragService;
 import com.pigeostudios.pwp.warfare.server.FactionDataLoader;
 import com.pigeostudios.pwp.warfare.squad.SquadActions;
 import com.pigeostudios.pwp.warfare.staging.StagingService;
 import com.pigeostudios.pwp.warfare.util.Teams;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import com.pwp.api.match.GameModes;
+import com.pwp.api.time.GameClock;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -56,6 +58,21 @@ final class BotBrain {
 
     private int thinks;
 
+    /** Ищет раненого союзника для перетаскивания в таком радиусе (приказ {@link BotOrders.Order#DRAG}). */
+    private static final double DRAG_REACH = 8;
+    /** Тащит столько тиков, потом отпускает Shift. */
+    private static final int DRAG_TICKS = 160;
+    /** После броска — пауза, потом снова (можно смотреть перетаскивание много раз подряд). */
+    private static final int DRAG_PAUSE_TICKS = 60;
+    /** Ход назад с Shift: у живого игрока присед режет ввод до 0,3 ({@code Input.tick}), бот должен идти так же. */
+    private static final float DRAG_BACK = -0.3F;
+
+    /** До этого тика сервера ({@link GameClock#serverTicks}) бот оттаскивает раненых союзников рядом. */
+    long dragArmedUntil;
+
+    private int dragTicks;
+    private int dragPause;
+
     BotBrain(int index, String wantedTeam, boolean fromLobby) {
         this.index = index;
         this.wantedTeam = wantedTeam;
@@ -79,6 +96,10 @@ final class BotBrain {
             if (bot.isAlive() && !bot.isRemoved())
                 bot.serverLevel().getChunkSource().move(bot);
             if (think(bot, settings)) return;
+        }
+        if (dragTick(bot)) {
+            bot.doTick();
+            return;
         }
         drive(bot);
         gaze.tick(bot, settings, index, walk);
@@ -105,6 +126,7 @@ final class BotBrain {
             stuck.reset();
             return false;
         }
+        if (tryDrag(bot)) return false;
         if (settings.squads() && KitAccess.squadOf(bot.getScoreboardName(), data) == null) {
             SquadActions.joinBotSquad(bot);
             return false;
@@ -299,6 +321,80 @@ final class BotBrain {
                 BlockPos.containing(bot.getX() - Math.sin(rad) * 4, bot.getY(), bot.getZ() + Math.cos(rad) * 4);
         BlockPos top = bot.serverLevel().getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, ahead);
         bot.teleportTo(top.getX() + 0.5, top.getY(), top.getZ() + 0.5);
+    }
+
+    /**
+     * Приказ «тащить раненых»: ближайший раненый союзник в {@link #DRAG_REACH} — подойти на полтора блока лицом к нему и
+     * начать тем же путём, что Shift + ПКМ живого ({@link DragService#tryStart}). true — бот тащит.
+     */
+    private boolean tryDrag(ServerPlayer bot) {
+        if (DragService.isDragging(bot)) return true;
+        if (dragPause > 0 || bot.isPassenger() || GameClock.serverTicks(bot.server) > dragArmedUntil) return false;
+        String team = Teams.of(bot);
+        ServerPlayer target = null;
+        double best = DRAG_REACH * DRAG_REACH;
+        for (ServerPlayer p : bot.serverLevel().players()) {
+            if (p == bot
+                    || !WarfareData.of(p).getBoolean(WarfareKeys.IS_DOWNED)
+                    || DragService.isDragged(p)
+                    || !Teams.of(p).equals(team)) continue;
+            double d = bot.distanceToSqr(p);
+            if (d < best) {
+                best = d;
+                target = p;
+            }
+        }
+        if (target == null) return false;
+        double dx = bot.getX() - target.getX(), dz = bot.getZ() - target.getZ();
+        double len = Math.sqrt(dx * dx + dz * dz);
+        if (len < 0.1) {
+            dx = 1;
+            dz = 0;
+            len = 1;
+        }
+        double x = target.getX() + dx / len * 1.5, z = target.getZ() + dz / len * 1.5;
+        bot.teleportTo(x, target.getY(), z);
+        float face = (float) Math.toDegrees(Math.atan2(target.getZ() - z, target.getX() - x)) - 90F;
+        bot.setYRot(face);
+        bot.setYHeadRot(face);
+        bot.setXRot(20);
+        yaw = face;
+        bot.setShiftKeyDown(true);
+        DragService.tryStart(bot, target);
+        if (!DragService.isDragging(bot)) {
+            bot.setShiftKeyDown(false);
+            dragPause = DRAG_PAUSE_TICKS;
+            return false;
+        }
+        dragTicks = DRAG_TICKS;
+        forgetPlace();
+        return true;
+    }
+
+    /** true — этот тик бот тащит: назад с Shift, взгляд не трогать (резкий поворот бросит раненого). */
+    private boolean dragTick(ServerPlayer bot) {
+        if (DragService.isDragging(bot)) {
+            bot.xxa = 0;
+            bot.setJumping(false);
+            if (dragTicks-- > 0) {
+                bot.setShiftKeyDown(true);
+                bot.zza = DRAG_BACK;
+            } else {
+                // отпустил Shift — сервер бросит раненого на своём тике
+                bot.setShiftKeyDown(false);
+                bot.zza = 0;
+                dragPause = DRAG_PAUSE_TICKS;
+            }
+            return true;
+        }
+        if (dragTicks > 0) {
+            // бросили не мы (раненого подняли, он умер) — Shift больше не держим
+            dragTicks = 0;
+            bot.setShiftKeyDown(false);
+            dragPause = DRAG_PAUSE_TICKS;
+        }
+        if (dragPause > 0) dragPause--;
+        return false;
     }
 
     /** Ввод на этот тик: как зажатые W и прыжок. */
