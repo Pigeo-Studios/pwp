@@ -189,7 +189,9 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
   `ArtilleryPlan` (pwp-logic); зона в `ActiveStrike.zone()` (сохраняется и синхронизируется своей команде), выбор на
   карте — `SquadMapRenderer.artAim` → `CommanderAbilities.UseArtillery`.
 - Перетаскивание раненого — `DragRules` (pwp-logic) + `DragService` (старт из `DownedHandler.onReviveInteract`, Shift без
-  аптечки), клиент — `ClientDrag`; тащащему стрелять нельзя через `MainZoneFireGuard.isFireBlocked`.
+  аптечки), клиент — `ClientDrag`; тащащему стрелять нельзя через `MainZoneFireGuard.isFireBlocked`. Живого раненого
+  двигает его клиент (`DragRules.followStep`), сервер лишь поправляет при отрыве: телепорт каждый тик ставит позицию
+  без интерполяции — у игрока дёргается картинка. Проверка без второго клиента — приказ ботам «Тащить раненых» (F6).
 - Способности командира — `CommanderAbilities` (+ `CommanderRules`, готовность — тип данных `commanderState`); артналёт и подтверждение запроса лидера — одна способность. Удары — снаряды SBW по `StrikeArc` (`StrikeShells`), звук и дрон разведки — `AbilityEffects`; владелец снаряда — командир (`ActiveStrike.owner`), тимкилл ударом (`StrikeShells.isStrike`) — без лестницы; проверка без кулдауна — `/pwpwarfare strike <способность> <x> <z>`.
 - Таймер возрождения проверяет сервер (`PacketRespawnRequest`, `RespawnTimerMixin`).
 - Метки: приказы отряда/звена и пинги — в мире и на карте (дальномер только у приказа), метки карты и «враг здесь» —
