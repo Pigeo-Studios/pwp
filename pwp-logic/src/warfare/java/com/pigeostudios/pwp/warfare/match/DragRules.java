@@ -18,6 +18,16 @@ public final class DragRules {
     public static final float MAX_TURN_PER_TICK = 18F;
     /** Поворот от начала больше — отпустил (развернулся спиной к раненому). */
     public static final float MAX_TURN_TOTAL = 110F;
+    /**
+     * Живой раненый идёт за тащащим сам, на своём клиенте ({@link #followStep}): телепорт сервера каждый тик ставит
+     * клиенту позицию без интерполяции, и у раненого картинка дёргалась (проверено в игре 01.12). Сервер поправляет
+     * телепортом, только если раненый отстал от точки дальше (лаг, чужой клиент) — {@link #needsCorrection}.
+     */
+    public static final double CORRECT_DISTANCE = 2.0;
+    /** Отстал по высоте больше — тоже поправить. */
+    public static final double CORRECT_HEIGHT = 1.5;
+    /** Шаг клиента раненого к точке за тик — не больше (скачок пинга не швыряет раненого). */
+    public static final double MAX_FOLLOW_STEP = 0.45;
 
     /** Почему нельзя начать (ключ причины — {@code pwpwarfare.drag.deny.<код>}). */
     public enum Deny {
@@ -92,6 +102,26 @@ public final class DragRules {
     public static double[] holdPoint(double x, double z, float yawDeg) {
         double r = Math.toRadians(yawDeg);
         return new double[] {x - Math.sin(r) * HOLD_DISTANCE, z + Math.cos(r) * HOLD_DISTANCE};
+    }
+
+    /** Сервер: раненый-игрок дальше от точки удержания, чем его клиент мог бы отстать сам, — поставить телепортом. */
+    public static boolean needsCorrection(double dx, double dy, double dz) {
+        return dx * dx + dz * dz > CORRECT_DISTANCE * CORRECT_DISTANCE || Math.abs(dy) > CORRECT_HEIGHT;
+    }
+
+    /**
+     * Клиент раненого: сдвиг за тик к точке удержания (не больше {@link #MAX_FOLLOW_STEP}).
+     *
+     * @return {dx, dz}
+     */
+    public static double[] followStep(double x, double z, double holdX, double holdZ) {
+        double dx = holdX - x, dz = holdZ - z;
+        double len = Math.sqrt(dx * dx + dz * dz);
+        if (len > MAX_FOLLOW_STEP) {
+            dx *= MAX_FOLLOW_STEP / len;
+            dz *= MAX_FOLLOW_STEP / len;
+        }
+        return new double[] {dx, dz};
     }
 
     /** Ввод движения тащащего: вперёд нельзя (только назад), вбок нельзя. {@code forward} — −1…1. */

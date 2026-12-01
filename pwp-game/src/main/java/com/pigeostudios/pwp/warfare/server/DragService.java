@@ -7,6 +7,7 @@ import com.pigeostudios.pwp.warfare.events.MatchPauseGuard;
 import com.pigeostudios.pwp.warfare.match.DragRules;
 import com.pigeostudios.pwp.warfare.network.PacketHandler;
 import com.pigeostudios.pwp.warfare.util.PlayerFeedback;
+import com.pwp.api.bot.Bots;
 import com.pwp.api.net.Net;
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -124,10 +125,16 @@ public final class DragService {
         for (UUID id : stop) end(server, id, why.get(id));
     }
 
-    /** Раненого — в точку перед тащащим, на высоте тащащего; стена там — остаётся, где был. */
+    /**
+     * Раненого — в точку перед тащащим, на высоте тащащего; стена там — остаётся, где был. Живой раненый идёт за тащащим
+     * сам ({@code ClientDrag}, без телепорта каждый тик — иначе у него дёргается картинка); сервер ставит его телепортом,
+     * только если отстал ({@link DragRules#needsCorrection}). Болванчика клиента нет — его двигает сервер каждый тик.
+     */
     private static void follow(ServerPlayer dragger, ServerPlayer target) {
         double[] p = DragRules.holdPoint(dragger.getX(), dragger.getZ(), dragger.getYRot());
         double x = p[0], y = dragger.getY(), z = p[1];
+        if (!Bots.isBot(target) && !DragRules.needsCorrection(x - target.getX(), y - target.getY(), z - target.getZ()))
+            return;
         AABB box = target.getBoundingBox().move(x - target.getX(), y - target.getY(), z - target.getZ());
         if (!target.level().noCollision(target, box)) return;
         if (target.distanceToSqr(x, y, z) < 1.0E-4) return;

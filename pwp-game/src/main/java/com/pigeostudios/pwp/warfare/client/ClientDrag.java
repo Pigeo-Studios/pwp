@@ -6,6 +6,8 @@ import net.minecraft.client.player.Input;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
@@ -16,8 +18,8 @@ import net.minecraftforge.fml.common.Mod;
 
 /**
  * Перетаскивание раненого на клиенте (состояние — с сервера, {@code DragService.Packet}): тащащему — только назад
- * (вперёд, вбок, прыжок и бег выключены), раненый плавно поворачивается к тащащему. Отпустить — отпустить Shift
- * (решает сервер по {@code isShiftKeyDown}).
+ * (вперёд, вбок, прыжок и бег выключены), раненый сам идёт за тащащим и плавно поворачивается к нему. Отпустить —
+ * отпустить Shift (решает сервер по {@code isShiftKeyDown}).
  */
 @OnlyIn(Dist.CLIENT)
 @Mod.EventBusSubscriber(modid = "pwpwarfare", value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
@@ -60,6 +62,11 @@ public final class ClientDrag {
         if (me == null || me.level() == null) return;
         Entity d = me.level().getEntity(other);
         if (d == null) return;
+        // сам иду к точке перед тащащим (с коллизией): позиция меняется в тике — кадры её интерполируют, картинка не
+        // дёргается, как от телепорта сервера каждый тик; сервер поправит, если отстану (DragRules.needsCorrection)
+        double[] hold = DragRules.holdPoint(d.getX(), d.getZ(), d.getYRot());
+        double[] step = DragRules.followStep(me.getX(), me.getZ(), hold[0], hold[1]);
+        if (step[0] * step[0] + step[1] * step[1] > 1.0E-6) me.move(MoverType.SELF, new Vec3(step[0], 0, step[1]));
         double dx = d.getX() - me.getX(), dz = d.getZ() - me.getZ();
         if (dx * dx + dz * dz < 0.01) return;
         float want = (float) (Mth.atan2(dz, dx) * Mth.RAD_TO_DEG) - 90F;

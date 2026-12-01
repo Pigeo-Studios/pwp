@@ -1,7 +1,9 @@
 package com.pigeostudios.pwp.warfare.match;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
@@ -39,6 +41,22 @@ class DragRulesTest {
         double[] west = DragRules.holdPoint(10, 10, 90F); // yaw 90 — на −X
         assertEquals(10 - DragRules.HOLD_DISTANCE, west[0], 1e-9);
         assertEquals(10, west[1], 1e-9);
+    }
+
+    @Test
+    void clientFollowsServerCorrectsOnlyWhenFar() {
+        // клиент раненого идёт к точке сам, шаг ограничен
+        double[] near = DragRules.followStep(0, 0, 0.1, -0.2);
+        assertEquals(0.1, near[0], 1e-9);
+        assertEquals(-0.2, near[1], 1e-9);
+        double[] far = DragRules.followStep(0, 0, 3, 4);
+        assertEquals(DragRules.MAX_FOLLOW_STEP * 0.6, far[0], 1e-9);
+        assertEquals(DragRules.MAX_FOLLOW_STEP * 0.8, far[1], 1e-9);
+        // обычное отставание по пингу (полблока) сервер не трогает, отрыв — ставит телепортом
+        assertFalse(DragRules.needsCorrection(0.4, 0, 0.3));
+        assertFalse(DragRules.needsCorrection(1.9, 1.0, 0));
+        assertTrue(DragRules.needsCorrection(1.5, 0, 1.5));
+        assertTrue(DragRules.needsCorrection(0, 2.0, 0));
     }
 
     @Test
