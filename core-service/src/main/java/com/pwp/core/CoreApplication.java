@@ -126,10 +126,20 @@ public class CoreApplication {
         new NewsController(app);
         new ProgressController(app);
         new com.pwp.core.api.CosmeticAdminController(app); // этап 8: Арсенал, выдача косметики админом
+        // лаунчер 5.1: живые события (SSE) — новости, обновления, «Сбор на бой», бой, ответы поддержки
+        var events = new com.pwp.core.events.EventsController(app, com.pwp.core.events.EventHub.INSTANCE,
+                com.pwp.core.auth.ClientIp::of,
+                () -> com.pwp.core.events.EventWatch.snapshot(com.pwp.core.api.NetworkController.publicSeeding()),
+                ctx -> ctx.attribute(AuthMiddleware.SESSION_UUID), com.pwp.core.events.EventsController.PING_MS);
+        var eventWatch = new com.pwp.core.events.EventWatch(com.pwp.core.events.EventHub.INSTANCE,
+                com.pwp.core.api.NetworkController::publicSeeding,
+                com.pwp.core.api.LauncherController::manifestSignature, System::currentTimeMillis).start();
         com.pwp.core.backup.BackupService.start(config.backup, config.database);
 
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             log.info("Shutting down Core Service...");
+            eventWatch.stop();
+            events.stop();
             app.stop();
             DatabaseManager.shutdown();
         }));

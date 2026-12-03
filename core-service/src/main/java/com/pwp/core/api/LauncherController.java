@@ -28,6 +28,24 @@ public class LauncherController {
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(LauncherController.class);
 
+    /**
+     * Подпись «что лежит на раздаче»: число и размер файлов манифеста, последняя правка, последний лаунчер.
+     * Изменилась — EventWatch шлёт событие {@code update} (лаунчер заранее докачивает изменённое). null — БД нет.
+     */
+    public static String manifestSignature() {
+        try (Connection c = DatabaseManager.getConnection();
+             PreparedStatement ps = c.prepareStatement(
+                 "SELECT COUNT(*), COALESCE(SUM(file_size), 0), MAX(updated_at), "
+                     + "(SELECT MAX(id) FROM launcher_versions) FROM file_manifests");
+             ResultSet rs = ps.executeQuery()) {
+            if (!rs.next()) return null;
+            return rs.getLong(1) + ":" + rs.getLong(2) + ":" + rs.getString(3) + ":" + rs.getString(4);
+        } catch (Exception e) {
+            log.warn("manifestSignature: БД недоступна — {}", e.toString());
+            return null;
+        }
+    }
+
     public LauncherController(Javalin app) {
 
         // ── Check launcher version ──────────────────────────
