@@ -94,21 +94,21 @@ public final class HolidayCalendar {
     public static Window defaults(Kind kind, int year) {
         String id = kind.id() + "_" + year;
         return switch (kind) {
-            case NEWYEAR -> new Window(kind, id, d(year, 12, 12), List.of(span(d(year, 12, 19), d(year + 1, 1, 14))),
-                    d(year + 1, 1, 21));
-            case VALENTINE -> new Window(kind, id, d(year, 2, 8), List.of(span(d(year, 2, 12), d(year, 2, 15))),
-                    d(year, 2, 18));
-            case APRIL -> new Window(kind, id, d(year, 4, 1), List.of(span(d(year, 4, 1), d(year, 4, 4))),
-                    d(year, 4, 6));
+            case NEWYEAR -> new Window(
+                    kind, id, d(year, 12, 12), List.of(span(d(year, 12, 19), d(year + 1, 1, 14))), d(year + 1, 1, 21));
+            case VALENTINE -> new Window(
+                    kind, id, d(year, 2, 8), List.of(span(d(year, 2, 12), d(year, 2, 15))), d(year, 2, 18));
+            case APRIL -> new Window(
+                    kind, id, d(year, 4, 1), List.of(span(d(year, 4, 1), d(year, 4, 4))), d(year, 4, 6));
             case EASTER -> easter(id, year);
-            case MCDAY -> new Window(kind, id, d(year, 5, 15), List.of(span(d(year, 5, 15), d(year, 5, 17))),
-                    d(year, 5, 17));
-            case SUMMER -> new Window(kind, id, d(year, 6, 25), List.of(span(d(year, 7, 2), d(year, 8, 15))),
-                    d(year, 8, 22));
-            case HALLOWEEN -> new Window(kind, id, d(year, 10, 15), List.of(span(d(year, 10, 22), d(year, 11, 1))),
-                    d(year, 11, 7));
-            case BIRTHDAY -> new Window(kind, id, d(year, 9, 13), List.of(span(d(year, 9, 17), d(year, 9, 21))),
-                    d(year, 9, 24));
+            case MCDAY -> new Window(
+                    kind, id, d(year, 5, 15), List.of(span(d(year, 5, 15), d(year, 5, 17))), d(year, 5, 17));
+            case SUMMER -> new Window(
+                    kind, id, d(year, 6, 25), List.of(span(d(year, 7, 2), d(year, 8, 15))), d(year, 8, 22));
+            case HALLOWEEN -> new Window(
+                    kind, id, d(year, 10, 15), List.of(span(d(year, 10, 22), d(year, 11, 1))), d(year, 11, 7));
+            case BIRTHDAY -> new Window(
+                    kind, id, d(year, 9, 13), List.of(span(d(year, 9, 17), d(year, 9, 21))), d(year, 9, 24));
         };
     }
 

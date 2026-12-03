@@ -53,7 +53,7 @@ public enum GunFinish {
     // праздничные (Новый год 2026/27, docs/HOLIDAY_EVENTS_PLAN.md §5.1): не из оружейного кейса — магазин события,
     // дорожка и общая цель ({@link #event()}); узоры — существующие стили, свои палитры
     NY_FROST(CaseGrade.CLASSIFIED, "Иней", Style.ICE, 0xD8ECFA, 0xFFFFFF, 0x6A9CC8),
-    NY_GARLAND(CaseGrade.COVERT, "Гирлянда", Style.NEON, 0x1C3424, 0xFF4A3A, 0xFFD24A),
+    NY_GARLAND(CaseGrade.EXTRAORDINARY, "Гирлянда", Style.NEON, 0x1C3424, 0xFF4A3A, 0xFFD24A),
     NY_ORNAMENT(CaseGrade.CLASSIFIED, "Ёлочный шар", Style.CHROME, 0x8A1424, 0xFFD8DE),
     NY_TANGERINE(CaseGrade.RESTRICTED, "Мандарин", Style.GRADIENT, 0xFFB436, 0xFF8018, 0xE85C0A, 0x3C6E2A);
 

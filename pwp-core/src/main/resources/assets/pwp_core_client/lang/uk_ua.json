@@ -951,5 +951,14 @@
     "pwp_core.skin.finish.off": "Пробу оздоблення знято — повернулося вдягнуте",
     "pwp_core.skin.finish.set": "Проба: %s, знос %s (%s) — до перезаходу",
     "pwp_core.faction.germany": "Німеччина",
-    "pwp_core.faction.militia": "Ополчення"
+    "pwp_core.faction.militia": "Ополчення",
+    "pwp_core.hub.event.title": "Свято",
+    "pwp_core.hub.event.desc": "Валюта події, магазин дня, доріжка нагород і завдання свята",
+    "pwp_core.quest.fobs": "Побудувати %s ФОБів",
+    "pwp_core.quest.defends": "Відбити %s точок",
+    "pwp_core.quest.transports": "Підвезти бійців %s разів",
+    "pwp_core.quest.supplies": "Доставити %s постачання",
+    "pwp_core.truce.soon": "До перемир'я %s с — опустіть зброю",
+    "pwp_core.truce.start": "Перемир'я! З Новим роком, бійці. Вогонь заборонено на %s с",
+    "pwp_core.truce.end": "Перемир'я скінчилося. Бій триває"
 }

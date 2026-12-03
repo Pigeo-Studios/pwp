@@ -74,8 +74,13 @@ public final class EventTokens {
     /** Командные дела за матч (без потолка). */
     public static int deeds(Config c, Line l) {
         int supply = c.supplyUnitsPerDeed() > 0 ? Math.max(0, l.supplyUnits()) / c.supplyUnitsPerDeed() : 0;
-        return pos(l.revives()) + pos(l.fobsBuilt()) + pos(l.ralliesPlaced()) + supply + pos(l.defends())
-                + pos(l.transports()) + pos(l.vehicleAssists());
+        return pos(l.revives())
+                + pos(l.fobsBuilt())
+                + pos(l.ralliesPlaced())
+                + supply
+                + pos(l.defends())
+                + pos(l.transports())
+                + pos(l.vehicleAssists());
     }
 
     /** Валюта за матч до дневного потолка. */

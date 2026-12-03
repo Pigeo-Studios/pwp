@@ -79,7 +79,8 @@ public final class CommunityGoal {
      * Стоит ли сообщить рост цели (SSE {@code season}): прошли очередные {@code stepPct} процентов, не чаще
      * {@code minGapMs} с прошлого сообщения.
      */
-    public static boolean shouldAnnounce(long before, long after, long target, int stepPct, long sinceLastMs, long minGapMs) {
+    public static boolean shouldAnnounce(
+            long before, long after, long target, int stepPct, long sinceLastMs, long minGapMs) {
         if (target <= 0 || after <= before) return false;
         int step = Math.max(1, stepPct);
         long b = (long) Math.floor(fraction(before, target) * 100 / step);

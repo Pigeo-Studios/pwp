@@ -198,6 +198,12 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
   pwp-core: поменял его — клади в клиент оба jar.
   Экраны: «Арсенал» (`SkinInventoryScreen`, режим GEAR — стволы, отделки, ножи) и «Мой вид» (режим LOOKS — титул,
   нашивка, ранги; ссылка в профиле лобби), админ-форма кейсов `CaseAdminScreen` (`CaseAdmin`, `CaseAdminRules`).
+- Праздничные события (`docs/HOLIDAY_EVENTS_PLAN.md`): правила — pwp-logic `com.pwp.api.holiday` (календарь, фазы,
+  `EventTokens`, `DailyOffers`, `EventTrack`, `CommunityGoal`, `TruceSchedule`, `EventQuests`; общие с core); событие —
+  запись core `holiday_events` (JSON `HolidayConfig`, всё настраивается в `/api/v1/admin/events`), начисление — только
+  core `HolidayService.applyMatch` (боты — поле `bot` записи матча); покупка — `EventData.Buy` → `POST /api/v1/events/buy`
+  (цену и «сегодня ли в предложениях» проверяет core); сезон на сервере — `SeasonState`, перемирие — `TruceService`
+  (пауза через `match.isPaused`). Праздничные отделки `GunFinish.event()` в оружейный кейс не идут.
 - Ранги ролей: формула — `RoleRank` (pwp-logic `src/progress`, общая с core), ключ роли — `RoleRank.roleKey(кит)`;
   мод шлёт `roleSeconds` в записи матча (не ботов) → core `player_role_time` (`RoleTimeRepository`), профиль и
   `arsenal` отдают `roleTime`; на сервере — `PlayerRoleTime.badge`, в строке игрока — поле `rank` (только своей

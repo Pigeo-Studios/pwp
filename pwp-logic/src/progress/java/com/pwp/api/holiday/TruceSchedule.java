@@ -14,6 +14,7 @@ public final class TruceSchedule {
     public static final ZoneId KYIV = ZoneId.of("Europe/Kyiv");
     /** Пауза начинается чуть раньше полуночи, чтобы полночь пришлась на тишину. */
     public static final int LEAD_SECONDS = 30;
+
     public static final int DEFAULT_SECONDS = 180;
     /** Предупреждение в чат до начала. */
     public static final int WARN_SECONDS = 60;

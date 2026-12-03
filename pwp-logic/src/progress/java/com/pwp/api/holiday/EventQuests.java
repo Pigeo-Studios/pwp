@@ -52,7 +52,9 @@ public final class EventQuests {
 
     /** id задания для хранения: префикс + свой id, обрезка до {@link #MAX_ID}, только {@code [a-z0-9_]}. */
     public static String storageId(String raw) {
-        String s = raw == null ? "" : raw.toLowerCase(Locale.ROOT).replaceAll("[\\s-]+", "_").replaceAll("[^a-z0-9_]", "");
+        String s = raw == null
+                ? ""
+                : raw.toLowerCase(Locale.ROOT).replaceAll("[\\s-]+", "_").replaceAll("[^a-z0-9_]", "");
         if (!s.startsWith(ID_PREFIX)) s = ID_PREFIX + s;
         return s.length() > MAX_ID ? s.substring(0, MAX_ID) : s;
     }
@@ -63,17 +65,18 @@ public final class EventQuests {
         String mode = l.mode() == null ? "" : l.mode().trim().toLowerCase(Locale.ROOT);
         if (mode.equals("training")) return 0;
         if (q.day() != null && !q.day().equals(m.day())) return 0;
-        int v = switch (q.kind()) {
-            case MATCHES -> l.durationSec() >= EventTokens.MIN_MATCH_SECONDS ? 1 : 0;
-            case KILLS -> m.kills();
-            case CAPTURES -> m.captures();
-            case REVIVES -> l.revives();
-            case LOGISTICS -> m.logisticsPoints();
-            case FOBS -> l.fobsBuilt();
-            case DEFENDS -> l.defends();
-            case TRANSPORTS -> l.transports();
-            case SUPPLIES -> l.supplyUnits();
-        };
+        int v =
+                switch (q.kind()) {
+                    case MATCHES -> l.durationSec() >= EventTokens.MIN_MATCH_SECONDS ? 1 : 0;
+                    case KILLS -> m.kills();
+                    case CAPTURES -> m.captures();
+                    case REVIVES -> l.revives();
+                    case LOGISTICS -> m.logisticsPoints();
+                    case FOBS -> l.fobsBuilt();
+                    case DEFENDS -> l.defends();
+                    case TRANSPORTS -> l.transports();
+                    case SUPPLIES -> l.supplyUnits();
+                };
         return Math.max(0, v);
     }
 

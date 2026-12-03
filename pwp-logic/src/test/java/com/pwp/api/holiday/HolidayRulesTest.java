@@ -21,7 +21,9 @@ import org.junit.jupiter.api.Test;
 class HolidayRulesTest {
 
     private static long msk(int y, int m, int d, int h) {
-        return ZonedDateTime.of(y, m, d, h, 0, 0, 0, HolidayCalendar.ZONE).toInstant().toEpochMilli();
+        return ZonedDateTime.of(y, m, d, h, 0, 0, 0, HolidayCalendar.ZONE)
+                .toInstant()
+                .toEpochMilli();
     }
 
     // ===== календарь =====
@@ -57,7 +59,10 @@ class HolidayRulesTest {
         assertEquals(LocalDate.of(2027, 1, 14), w.end());
         assertEquals(SeasonPhase.LIVE, SeasonPhase.at(true, w, msk(2026, 12, 25, 20)));
         assertEquals(SeasonPhase.LIVE, SeasonPhase.at(true, w, msk(2027, 1, 7, 20)));
-        assertEquals(LocalDate.of(2027, 9, 17), HolidayCalendar.defaults(Kind.BIRTHDAY, 2027).start(), "ДР 20.09");
+        assertEquals(
+                LocalDate.of(2027, 9, 17),
+                HolidayCalendar.defaults(Kind.BIRTHDAY, 2027).start(),
+                "ДР 20.09");
     }
 
     // ===== фазы =====
@@ -139,7 +144,10 @@ class HolidayRulesTest {
         assertEquals(4, one.size());
         assertFalse(one.contains("c"), "купленное не предлагается");
         assertTrue(DailyOffers.seed("u1", "e", 3) != DailyOffers.seed("u2", "e", 3), "у каждого свои");
-        assertEquals(2, DailyOffers.pick(List.of("a", "b", "c"), Set.of("a"), Map.of(), seed, 4).size());
+        assertEquals(
+                2,
+                DailyOffers.pick(List.of("a", "b", "c"), Set.of("a"), Map.of(), seed, 4)
+                        .size());
     }
 
     @Test
@@ -178,11 +186,13 @@ class HolidayRulesTest {
     @Test
     void trackFollowsEarnedNotBalance() {
         List<EventTrack.Tier> tiers = List.of(
-                new EventTrack.Tier(300, "title_x", 0), new EventTrack.Tier(50, "patch_x", 0),
+                new EventTrack.Tier(300, "title_x", 0),
+                new EventTrack.Tier(50, "patch_x", 0),
                 new EventTrack.Tier(150, null, 20));
         assertEquals(0, EventTrack.reached(tiers, 49));
         assertEquals(2, EventTrack.reached(tiers, 150));
-        assertEquals(List.of(new EventTrack.Tier(150, null, 20), new EventTrack.Tier(300, "title_x", 0)),
+        assertEquals(
+                List.of(new EventTrack.Tier(150, null, 20), new EventTrack.Tier(300, "title_x", 0)),
                 EventTrack.newlyReached(tiers, 100, 320));
         assertTrue(EventTrack.newlyReached(tiers, 320, 400).isEmpty(), "второй раз не выдаётся");
     }
@@ -228,8 +238,8 @@ class HolidayRulesTest {
         EventQuests.Quest daily = new EventQuests.Quest("ev_xmas", EventQuests.Kind.REVIVES, 5, 0, "patch_star", xmas);
         EventQuests.Quest whole = new EventQuests.Quest("ev_fobs", EventQuests.Kind.FOBS, 2, 50, null, null);
         EventTokens.Line l = new EventTokens.Line("aas", 1500, 100, true, true, 6, 2, 0, 0, 0, 0, 0);
-        List<EventQuests.Update> u = EventQuests.apply(List.of(daily, whole), Map.of(),
-                new EventQuests.Match(l, 3, 1, 0, xmas.plusDays(1)));
+        List<EventQuests.Update> u =
+                EventQuests.apply(List.of(daily, whole), Map.of(), new EventQuests.Match(l, 3, 1, 0, xmas.plusDays(1)));
         assertEquals(0, u.get(0).after(), "задание дня — только в свой день");
         assertTrue(u.get(1).justDone());
         u = EventQuests.apply(List.of(daily), Map.of(), new EventQuests.Match(l, 3, 1, 0, xmas));
@@ -237,6 +247,8 @@ class HolidayRulesTest {
         u = EventQuests.apply(List.of(daily), Map.of("ev_xmas", 5), new EventQuests.Match(l, 3, 1, 0, xmas));
         assertFalse(u.get(0).justDone(), "второй раз награды нет");
         assertEquals("ev_christmas_star_day", EventQuests.storageId("Christmas-star day"));
-        assertTrue(EventQuests.storageId("a_very_long_identifier_for_quest_storage").length() <= 24);
+        assertTrue(EventQuests.storageId("a_very_long_identifier_for_quest_storage")
+                        .length()
+                <= 24);
     }
 }

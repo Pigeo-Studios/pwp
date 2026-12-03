@@ -32,6 +32,8 @@ public class CoreServerMod {
             new BanEnforcer();
             // ответы модераторов на обращения — игрокам онлайн
             MinecraftForge.EVENT_BUS.register(new com.pwp.coreserver.community.TicketInbox());
+            // праздничный сезон: событие, флаги боя, моменты (перемирие) — docs/HOLIDAY_EVENTS_PLAN.md
+            MinecraftForge.EVENT_BUS.register(new com.pwp.coreserver.holiday.SeasonState());
             log.info("PWP Core Server initialized");
         } else {
             log.info("PWP Core Server loaded on client — skipping server setup");

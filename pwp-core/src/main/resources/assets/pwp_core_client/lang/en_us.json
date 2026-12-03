@@ -951,5 +951,14 @@
     "pwp_core.skin.finish.off": "Finish trial off — your equipped finish is back",
     "pwp_core.skin.finish.set": "Trying %s, wear %s (%s) — until you relog",
     "pwp_core.faction.germany": "Germany",
-    "pwp_core.faction.militia": "Militia"
+    "pwp_core.faction.militia": "Militia",
+    "pwp_core.hub.event.title": "Holiday",
+    "pwp_core.hub.event.desc": "Event currency, daily shop, reward track and holiday quests",
+    "pwp_core.quest.fobs": "Build %s FOBs",
+    "pwp_core.quest.defends": "Defend %s points",
+    "pwp_core.quest.transports": "Transport troops %s times",
+    "pwp_core.quest.supplies": "Deliver %s supplies",
+    "pwp_core.truce.soon": "Truce in %s s — lower your weapons",
+    "pwp_core.truce.start": "Truce! Happy New Year, soldiers. No firing for %s s",
+    "pwp_core.truce.end": "The truce is over. The fight goes on"
 }

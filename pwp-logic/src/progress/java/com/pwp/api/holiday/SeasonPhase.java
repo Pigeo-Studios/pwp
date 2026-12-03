@@ -45,7 +45,8 @@ public enum SeasonPhase {
     /** Фаза на момент {@code epochMs}; даты окон — дни МСК включительно. */
     public static SeasonPhase at(boolean enabled, HolidayCalendar.Window w, long epochMs) {
         if (!enabled || w == null) return OFF;
-        LocalDate day = Instant.ofEpochMilli(epochMs).atZone(HolidayCalendar.ZONE).toLocalDate();
+        LocalDate day =
+                Instant.ofEpochMilli(epochMs).atZone(HolidayCalendar.ZONE).toLocalDate();
         return at(w.teaser(), w.live(), w.afterglowUntil(), day);
     }
 
@@ -61,14 +62,17 @@ public enum SeasonPhase {
 
     /** Событие кончилось совсем (после «после») — пора менять остаток валюты на Coins. */
     public static boolean finished(HolidayCalendar.Window w, long epochMs) {
-        LocalDate day = Instant.ofEpochMilli(epochMs).atZone(HolidayCalendar.ZONE).toLocalDate();
-        LocalDate last = w.afterglowUntil() != null && w.afterglowUntil().isAfter(w.end()) ? w.afterglowUntil() : w.end();
+        LocalDate day =
+                Instant.ofEpochMilli(epochMs).atZone(HolidayCalendar.ZONE).toLocalDate();
+        LocalDate last =
+                w.afterglowUntil() != null && w.afterglowUntil().isAfter(w.end()) ? w.afterglowUntil() : w.end();
         return day.isAfter(last);
     }
 
     /** Номер дня события от первого дня «идёт» (0 — первый день); до начала — отрицательный. */
     public static int dayIndex(HolidayCalendar.Window w, long epochMs) {
-        LocalDate day = Instant.ofEpochMilli(epochMs).atZone(HolidayCalendar.ZONE).toLocalDate();
+        LocalDate day =
+                Instant.ofEpochMilli(epochMs).atZone(HolidayCalendar.ZONE).toLocalDate();
         return (int) java.time.temporal.ChronoUnit.DAYS.between(w.start(), day);
     }
 }

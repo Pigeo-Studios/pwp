@@ -63,6 +63,8 @@ public class CoreClientMod {
             // этап 8 беты: Арсенал (тип arsenal) — своя и доступная косметика, «как получить»
             com.pwp.cosmetics.ArsenalData.registerData();
             com.pwp.cosmetics.CaseData.registerData();
+            // праздничные события: магазин дня, рынок, дорожка (тип eventShop, docs/HOLIDAY_EVENTS_PLAN.md)
+            com.pwp.cosmetics.EventData.registerData();
             com.pwp.coreclient.network.data.CaseAdmin.registerData();
         });
     }
