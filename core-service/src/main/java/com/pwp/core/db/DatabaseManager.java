@@ -338,6 +338,10 @@ public class DatabaseManager {
             for (String sql : migrations) {
                 try { s.execute(sql); } catch (Exception ignored) { migrationFailed(ignored); }
             }
+            // 03.12: счётчики командной игры матча (ФОБы, ралли, защита, подвоз…) — match_players и player_stats
+            for (String sql : MatchPlayerColumns.migrations()) {
+                try { s.execute(sql); } catch (Exception ignored) { migrationFailed(ignored); }
+            }
 
             // Recreate account FK tables after drop
             String[] accountTables = {
