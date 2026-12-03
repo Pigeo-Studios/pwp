@@ -107,6 +107,8 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
   `GET /api/v1/public/events` (публичный) и `/api/v1/launcher/events` (сессия: + личное). Источники — `NewsController.announce`,
   `ReportRepository.addInbox` (`reply`), опрос `EventWatch` (`seeding`, `match` без счёта, `update` по подписи манифеста).
   Новый тип — `publish`/`publishTo` из места события; в событие — только id и заголовок, полное — обычным запросом.
+- Праздники лаунчера — `season/SeasonService`: календарь `seasons.json` рядом с `config.json` (перечитывается сам, нет —
+  встроенный из ресурсов), `GET /api/v1/public/season` с ETag, начало/конец — событие `season`; формат — `pwp-launcher/docs/SEASONS.md`.
 - Новости — одна лента `news` core (сайт, лаунчер, игра); публикуют пульт PWP («Новости», превью сайт/лаунчер/TG/DS) и веб-модерация.
   Боты рассылают новые опубликованные с `notifyTg`/`notifyDiscord` — `bots/news_feed.py` (один раз, старое при первом запуске не шлют;
   каналы `TG_NEWS_CHAT_ID`/`DISCORD_NEWS_POST_CHANNEL_ID`, иначе каналы призыва; ссылка «на сайте» — `SITE_URL`).

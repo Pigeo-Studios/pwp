@@ -1,0 +1,45 @@
+{
+  "zone": "Europe/Moscow",
+  "seasons": [
+    {
+      "id": "newyear",
+      "from": "12-25",
+      "to": "01-14",
+      "title": {
+        "ru": "С Новым годом, боец!",
+        "uk": "З Новим роком, бійцю!",
+        "en": "Happy New Year, soldier!"
+      },
+      "body": {
+        "ru": "Спасибо, что держите строй с нами. Тёплых привалов, метких выстрелов и отряда, который всегда поднимет. Увидимся на поле.",
+        "uk": "Дякуємо, що тримаєте стрій разом з нами. Теплих привалів, влучних пострілів і загону, який завжди підніме. Побачимося на полі.",
+        "en": "Thanks for holding the line with us. Warm camps, true shots and a squad that always picks you up. See you on the field."
+      },
+      "accent": "#8fd6ff",
+      "background": "",
+      "particles": "snow",
+      "sound": "bells",
+      "event": null
+    },
+    {
+      "id": "halloween",
+      "from": "10-28",
+      "to": "11-02",
+      "title": {
+        "ru": "Ночь Хеллоуина на PWP",
+        "uk": "Ніч Гелловіну на PWP",
+        "en": "Halloween night on PWP"
+      },
+      "body": {
+        "ru": "Туман гуще, ночи темнее. Держитесь отряда и не отходите от фонаря.",
+        "uk": "Туман густіший, ночі темніші. Тримайтеся загону й не відходьте від ліхтаря.",
+        "en": "Thicker fog, darker nights. Stick with your squad and stay near the light."
+      },
+      "accent": "#ff8a2a",
+      "background": "",
+      "particles": "leaves",
+      "sound": "spooky",
+      "event": null
+    }
+  ]
+}

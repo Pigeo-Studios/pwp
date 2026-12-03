@@ -127,13 +127,21 @@ public class CoreApplication {
         new ProgressController(app);
         new com.pwp.core.api.CosmeticAdminController(app); // этап 8: Арсенал, выдача косметики админом
         // лаунчер 5.1: живые события (SSE) — новости, обновления, «Сбор на бой», бой, ответы поддержки
+        // праздники: календарь seasons.json рядом с config.json (иначе встроенный), GET /api/v1/public/season
+        var seasons = new com.pwp.core.season.SeasonService(Paths.get("seasons.json"), System::currentTimeMillis);
+        seasons.register(app);
         var events = new com.pwp.core.events.EventsController(app, com.pwp.core.events.EventHub.INSTANCE,
                 com.pwp.core.auth.ClientIp::of,
-                () -> com.pwp.core.events.EventWatch.snapshot(com.pwp.core.api.NetworkController.publicSeeding()),
+                () -> {
+                    var state = com.pwp.core.events.EventWatch.snapshot(com.pwp.core.api.NetworkController.publicSeeding());
+                    state.put("season", seasons.activeId());
+                    return state;
+                },
                 ctx -> ctx.attribute(AuthMiddleware.SESSION_UUID), com.pwp.core.events.EventsController.PING_MS);
         var eventWatch = new com.pwp.core.events.EventWatch(com.pwp.core.events.EventHub.INSTANCE,
                 com.pwp.core.api.NetworkController::publicSeeding,
-                com.pwp.core.api.LauncherController::manifestSignature, System::currentTimeMillis).start();
+                com.pwp.core.api.LauncherController::manifestSignature, System::currentTimeMillis)
+                .withSeason(seasons::activeId).start();
         com.pwp.core.backup.BackupService.start(config.backup, config.database);
 
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {

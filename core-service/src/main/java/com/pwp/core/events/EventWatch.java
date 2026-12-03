@@ -19,7 +19,8 @@ import org.slf4j.LoggerFactory;
  *       Цель сменилась — сразу (но не чаще раза в 30 с), изменился только онлайн — не чаще раза в минуту;
  *   <li>{@code match} — бой на карте: карта, режим, фаза (ни счёта, ни тикетов);
  *   <li>{@code update} — изменился манифест файлов игры или вышел лаунчер (раз в минуту, первая сверка — только
- *       запоминает).
+ *       запоминает);
+ *   <li>{@code season} — начался или кончился праздничный сезон ({@code SeasonService}): {@code {id}}, пусто — кончился.
  * </ul>
  *
  * Новости и ответы на обращения шлются сразу из своих мест (NewsController, ReportRepository).
@@ -49,6 +50,8 @@ public final class EventWatch {
     private String manifest;
     private int ticks;
     private ScheduledExecutorService exec;
+    private Supplier<String> seasonSource = () -> null;
+    private String sentSeason;
 
     /**
      * @param seedingSource тело {@code /api/v1/public/seeding} ({@code NetworkController.publicSeeding})
@@ -60,6 +63,12 @@ public final class EventWatch {
         this.seedingSource = seedingSource;
         this.manifestSource = manifestSource;
         this.clock = clock;
+    }
+
+    /** Источник id идущего праздника (пусто — нет, null — пропуск). */
+    public EventWatch withSeason(Supplier<String> source) {
+        this.seasonSource = source;
+        return this;
     }
 
     public EventWatch start() {
@@ -104,6 +113,14 @@ public final class EventWatch {
         } else if (!Objects.equals(match, sentMatch)) {
             hub.publish("match", null, matchPayload(match));
             sentMatch = match;
+        }
+
+        String season = seasonSource.get();
+        if (season != null) {
+            if (sentSeason != null && !sentSeason.equals(season)) {
+                hub.publish("season", season.isEmpty() ? null : "season:" + season, Map.of("id", season));
+            }
+            sentSeason = season;
         }
 
         if (ticks++ % MANIFEST_EVERY == 0) {

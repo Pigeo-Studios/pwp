@@ -135,4 +135,24 @@ class EventWatchTest {
         assertTrue(EventWatch.shouldSendSeeding(null, a, 30_000)); // лобби ожило
         assertTrue(EventWatch.shouldSendSeeding(a, null, 30_000)); // лобби замолчало
     }
+
+    @Test
+    void seasonStartAndEndAreEvents() {
+        AtomicReference<String> season = new AtomicReference<>("");
+        watch.withSeason(season::get);
+        watch.tick(); // базовая точка
+        hub.subscribe(sink, "1.1.1.1", null, null, null);
+        step(15_000);
+        assertTrue(sink.got.isEmpty());
+        season.set("newyear");
+        step(15_000);
+        assertEquals(List.of("season"), sink.types());
+        assertTrue(sink.got.get(0).endsWith("{\"id\":\"newyear\"}"), sink.got.get(0));
+        step(15_000); // тот же сезон — тишина
+        assertEquals(1, sink.got.size());
+        season.set("");
+        step(15_000);
+        assertEquals(List.of("season", "season"), sink.types());
+        assertTrue(sink.got.get(1).endsWith("{\"id\":\"\"}"), sink.got.get(1));
+    }
 }
