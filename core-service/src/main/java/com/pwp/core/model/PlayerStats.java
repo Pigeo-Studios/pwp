@@ -28,6 +28,17 @@ public class PlayerStats {
     public long survivalTime;
     public int headshots;
 
+    // командная игра за всё время (мод шлёт с 03.12; старый мод — 0). Колонки — MatchPlayerColumns.CAREER
+    public int buildTicks;
+    public int fobsBuilt;
+    public int ralliesPlaced;
+    public int spawnsOn;
+    public int fobKills;
+    public int rallyKills;
+    public int defends;
+    public int transports;
+    public int vehicleAssists;
+
     public double getKd() {
         return deaths == 0 ? kills : (double) Math.round((double) kills / deaths * 100) / 100;
     }

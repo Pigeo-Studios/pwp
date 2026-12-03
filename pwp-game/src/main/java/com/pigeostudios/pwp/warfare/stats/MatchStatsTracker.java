@@ -580,6 +580,11 @@ public class MatchStatsTracker {
             p.addProperty("logisticsPoints", ps.logisticsPoints());
             // праздничные события: болванчикам валюты и наград нет (core HolidayService.applyMatch)
             p.addProperty("bot", botIds.contains(ps.uuid));
+            // командная игра, серия, лидерство (03.12): core пишет в match_players — начисления по записи матча
+            // (задания, праздничная валюта) читают их оттуда; старый core лишние поля пропускает
+            addTeamPlay(p, ps);
+            p.addProperty("bestKillStreak", ps.bestKillStreak);
+            p.addProperty("ledSquad", ps.ledSquad);
             // ранги ролей (фича 9 AAS): секунды живым на ролях, ключ без фракции; ботам рангов нет
             if (!botIds.contains(ps.uuid)) {
                 JsonObject rs = new JsonObject();
@@ -692,6 +697,7 @@ public class MatchStatsTracker {
                 statsDelta.addProperty("vehiclesDestroyed", ps.vehiclesDestroyed);
                 statsDelta.addProperty("airVehiclesDestroyed", ps.airVehiclesDestroyed);
                 statsDelta.addProperty("teamKills", ps.teamKills);
+                addTeamPlay(statsDelta, ps);
                 JsonObject saveResult = CoreApi.await(CoreApi.saveStats(ps.uuid, statsDelta));
                 if (saveResult != null) {
                     log.info(
@@ -710,6 +716,23 @@ public class MatchStatsTracker {
                 log.error("Failed to save match data for {}: {}", ps.nickname, e.getMessage(), e);
             }
         }
+    }
+
+    /**
+     * Счётчики командной игры игрока ({@link PlayerMatchStats}: стройка, ФОБы, ралли, спавны на своём, разрушенное
+     * вражеское, защита, подвоз, помощь по технике) — одинаковые ключи в записи матча и в накопительной статистике core
+     * (поля {@code MatchPlayer}/{@code PlayerStats}).
+     */
+    static void addTeamPlay(JsonObject o, PlayerMatchStats ps) {
+        o.addProperty("buildTicks", ps.buildTicks);
+        o.addProperty("fobsBuilt", ps.fobsBuilt);
+        o.addProperty("ralliesPlaced", ps.ralliesPlaced);
+        o.addProperty("spawnsOn", ps.spawnsOn);
+        o.addProperty("fobKills", ps.fobKills);
+        o.addProperty("rallyKills", ps.rallyKills);
+        o.addProperty("defends", ps.defends);
+        o.addProperty("transports", ps.transports);
+        o.addProperty("vehicleAssists", ps.vehicleAssists);
     }
 
     /** Coins за матч по reward_config core; -1 — core не ответил. */

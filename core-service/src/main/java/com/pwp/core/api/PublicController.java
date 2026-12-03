@@ -97,6 +97,8 @@ public class PublicController {
             m.put("rankKd", PlayerRepository.getPlayerRank(p.uuid, "kd"));
             m.put("banned", p.isBanned && !PlayerRepository.isBanExpired(p));
             m.put("suppliesDelivered", s == null ? 0 : s.suppliesDelivered);
+            // командная игра за всё время — свои дела игрока, не текущий бой: врагу ничего не раскрывает
+            m.put("teamPlay", teamPlay(s == null ? new PlayerStats() : s));
             // этап 11: уровень, любимая роль, последние матчи, титул и нашивка (кэш 60 с на игрока)
             Map<String, Object> extra = CACHE.get("player:" + p.uuid, () -> loadPlayerExtra(p.uuid));
             if (extra != null) m.putAll(extra);
@@ -217,6 +219,20 @@ public class PublicController {
         m.put("captures", s.captures);
         m.put("vehiclesDestroyed", s.vehiclesDestroyed);
         m.put("playtimeHours", s.playtimeSeconds / 3600);
+        return m;
+    }
+
+    /** Командная игра за всё время для публичного профиля (сайт, лаунчер): только счётчики, без uuid. */
+    static Map<String, Object> teamPlay(PlayerStats s) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("fobsBuilt", s.fobsBuilt);
+        m.put("ralliesPlaced", s.ralliesPlaced);
+        m.put("spawnsOn", s.spawnsOn);
+        m.put("fobKills", s.fobKills);
+        m.put("rallyKills", s.rallyKills);
+        m.put("defends", s.defends);
+        m.put("transports", s.transports);
+        m.put("vehicleAssists", s.vehicleAssists);
         return m;
     }
 
