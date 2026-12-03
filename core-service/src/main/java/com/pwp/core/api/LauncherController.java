@@ -128,6 +128,30 @@ public class LauncherController {
             ctx.json(ApiResponse.ok(Map.of("files", files, "total", files.size())));
         });
 
+        // ── Прогресс игрока для карточки «после матча» (лаунчер 5.1): только своё, по сессии ──
+        app.get("/api/v1/launcher/progress", ctx -> {
+            String uuid = ctx.attribute(com.pwp.core.auth.AuthMiddleware.SESSION_UUID);
+            if (uuid == null) {
+                ctx.status(401).json(ApiResponse.error("session required"));
+                return;
+            }
+            try {
+                com.pwp.core.db.XpRepository.XpData xp = com.pwp.core.db.XpRepository.get(uuid);
+                Map<String, Object> q = com.pwp.core.progress.QuestService.current(uuid, System.currentTimeMillis());
+                List<Map<String, Object>> last = com.pwp.core.db.PublicStatsRepository.lastMatches(uuid, 1);
+                ctx.json(ApiResponse.ok(LauncherProgress.build(
+                        xp == null ? com.pwp.api.progress.LevelCurve.FIRST_LEVEL : xp.level,
+                        xp == null ? 0 : xp.prestige,
+                        xp == null ? 0 : xp.xp,
+                        (List<?>) q.get("quests"),
+                        last.isEmpty() ? null : last.get(0),
+                        com.pwp.core.db.RoleTimeRepository.byPlayer(uuid))));
+            } catch (Exception e) {
+                log.warn("launcher/progress: {}", e.toString());
+                ctx.json(ApiResponse.error("progress unavailable"));
+            }
+        });
+
         // ── Submit HWID (sent once on login) ───────────────
         app.post("/api/v1/launcher/submit-hwid", ctx -> {
             SubmitHwidReq req = ctx.bodyAsClass(SubmitHwidReq.class);
