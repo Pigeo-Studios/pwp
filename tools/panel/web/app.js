@@ -567,6 +567,7 @@ RENDER.site = (el, setCleanup) => {
   el.append(h("div", { class: "row", style: { marginBottom: "14px" } },
     h("button", { class: "btn primary", html: icon("external") + "Открыть сайт", onclick: e => act(e.currentTarget, () => api("/api/open", { what: "site" })) }),
     h("button", { class: "btn", html: icon("shield") + "Веб-модерация", onclick: e => act(e.currentTarget, () => api("/api/open", { what: "moderation" })) }),
+    h("button", { class: "btn", html: icon("shield") + "Античит и игроки", onclick: e => act(e.currentTarget, () => api("/api/open", { what: "anticheat" })) }),
     h("span", { class: "sp" }), refreshBtn), top, body);
   const PROBES = [["page", "Главная страница /"], ["moderation", "Веб-модерация /admin/moderation"], ["health", "Здоровье API"],
     ["stats", "Публичная статистика"], ["online", "Онлайн"], ["seeding", "Сидинг"], ["top", "Топ игроков"], ["site", "Данные сайта"], ["news", "Новости"]];

@@ -501,6 +501,17 @@ public class DatabaseManager {
                 + "FOREIGN KEY (player_uuid) REFERENCES players(uuid) ON DELETE SET NULL, "
                 + "INDEX idx_ac_shot (created_at))",
 
+                // запросы кадра экрана (правило или модератор) — они же аудит: кто, когда, зачем
+                "CREATE TABLE IF NOT EXISTS anticheat_screenshot_requests ("
+                + "id VARCHAR(40) PRIMARY KEY, "
+                + "player_uuid VARCHAR(36) NOT NULL, "
+                + "requested_by VARCHAR(64) NOT NULL, "
+                + "reason VARCHAR(255) NOT NULL DEFAULT '', "
+                + "created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, "
+                + "fulfilled_at DATETIME DEFAULT NULL, "
+                + "screenshot_id BIGINT DEFAULT NULL, "
+                + "INDEX idx_ac_shotreq_player (player_uuid, fulfilled_at))",
+
                 // время игры ролями (ранги ролей, фича 9 AAS) — то же, что sql/migration_add_player_role_time.sql
                 "CREATE TABLE IF NOT EXISTS player_role_time ("
                 + "player_uuid VARCHAR(36) NOT NULL, "
@@ -677,6 +688,18 @@ public class DatabaseManager {
                 "ALTER TABLE anticheat_sessions ADD COLUMN revoked TINYINT NOT NULL DEFAULT 0 AFTER last_heartbeat");
             migrateAddColumn(s, "anticheat_detections", "details",
                 "ALTER TABLE anticheat_detections ADD COLUMN details TEXT AFTER signature");
+            // веб-модерация: вердикт по детекту (ложное срабатывание / подтверждён) и кто его вынес
+            migrateAddColumn(s, "anticheat_detections", "verdict",
+                "ALTER TABLE anticheat_detections ADD COLUMN verdict VARCHAR(16) DEFAULT NULL");
+            migrateAddColumn(s, "anticheat_detections", "verdict_by",
+                "ALTER TABLE anticheat_detections ADD COLUMN verdict_by VARCHAR(64) DEFAULT NULL");
+            // кадр — только по запросу: какой запрос, кто и зачем
+            migrateAddColumn(s, "anticheat_screenshots", "request_id",
+                "ALTER TABLE anticheat_screenshots ADD COLUMN request_id VARCHAR(40) DEFAULT NULL");
+            migrateAddColumn(s, "anticheat_screenshots", "requested_by",
+                "ALTER TABLE anticheat_screenshots ADD COLUMN requested_by VARCHAR(64) DEFAULT NULL");
+            migrateAddColumn(s, "anticheat_screenshots", "reason",
+                "ALTER TABLE anticheat_screenshots ADD COLUMN reason VARCHAR(255) DEFAULT NULL");
             // этап 7 (D1/D7): когда матч записан в core — ended_at в match_history строкой времени сервера матча
             migrateAddColumn(s, "match_history", "saved_at",
                 "ALTER TABLE match_history ADD COLUMN saved_at BIGINT NOT NULL DEFAULT 0");

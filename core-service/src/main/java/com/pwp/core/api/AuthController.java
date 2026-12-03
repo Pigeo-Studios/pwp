@@ -114,11 +114,12 @@ public class AuthController {
             if (pl == null) {
                 ctx.json(ApiResponse.error("invalid login or password")); return;
             }
-            if (pl.isBanned) {
-                ctx.json(ApiResponse.error("account is banned")); return;
-            }
             if (pl.passwordHash == null || !BCrypt.checkpw(req.password, pl.passwordHash)) {
                 ctx.json(ApiResponse.error("invalid login or password")); return;
+            }
+            // Бан — после пароля: причину и срок видит только владелец аккаунта
+            if (pl.isBanned) {
+                ctx.json(banned(pl)); return;
             }
             if (!pl.privacyPolicyAccepted) {
                 ctx.json(ApiResponse.error("privacy policy not accepted")); return;
@@ -604,4 +605,16 @@ public class AuthController {
     public static class RefreshReq { public String refreshToken; }
     public static class HeartbeatReq { public String accessToken; public String hwid; }
     public static class RevokeReq { public String accessToken; }
+
+    /** Ответ «аккаунт забанен» с причиной и сроком (null — навсегда) для экрана бана лаунчера. */
+    static ApiResponse banned(Player pl) {
+        ApiResponse r = ApiResponse.error("account is banned");
+        java.util.Map<String, Object> ban = new java.util.HashMap<>();
+        ban.put("banned", true);
+        ban.put("reason", pl.banReason == null ? "" : pl.banReason);
+        ban.put("until", pl.bannedUntil);
+        r.data = ban;
+        return r;
+    }
+
 }

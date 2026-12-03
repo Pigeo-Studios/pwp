@@ -493,6 +493,7 @@
     "pwp_core.admin.mod.group.team": "Команда",
     "pwp_core.admin.mod.group.punish": "Наказания",
     "pwp_core.admin.mod.group.other": "Прочее",
+    "pwp_core.admin.mod.web": "В веб-модерации",
     "pwp_core.admin.mod.reason_hint": "Причина / сообщение игроку",
     "pwp_core.admin.mod.reason_chip.rules": "Правила",
     "pwp_core.admin.mod.reason_chip.grief": "Гриф",

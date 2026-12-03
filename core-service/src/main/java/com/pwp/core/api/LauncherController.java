@@ -149,8 +149,14 @@ public class LauncherController {
                 return;
             }
             Player pl = PlayerRepository.findByUuid(playerUuid);
-            if (pl == null || pl.isBanned) {
+            if (pl == null) {
                 ctx.json(ApiResponse.error("account is banned"));
+                return;
+            }
+            if (pl.isBanned) {
+                // Лаунчер показывает экран бана: причина и срок (null — навсегда). Текст
+                // ошибки прежний — старые лаунчеры ищут его.
+                ctx.json(AuthController.banned(pl));
                 return;
             }
             // Create auth token (7 days)
