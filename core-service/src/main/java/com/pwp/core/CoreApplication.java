@@ -126,6 +126,7 @@ public class CoreApplication {
         new NewsController(app);
         new ProgressController(app);
         new com.pwp.core.api.CosmeticAdminController(app); // этап 8: Арсенал, выдача косметики админом
+        new com.pwp.core.holiday.HolidayController(app); // праздничные события (docs/HOLIDAY_EVENTS_PLAN.md)
         com.pwp.core.backup.BackupService.start(config.backup, config.database);
 
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {

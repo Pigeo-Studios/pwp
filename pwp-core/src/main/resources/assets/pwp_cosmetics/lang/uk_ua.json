@@ -269,5 +269,9 @@
     "pwp_cosmetics.finish.magma": "★ Оздоблення «Магма»",
     "pwp_cosmetics.finish.neon": "★ Оздоблення «Неоновий контур»",
     "pwp_cosmetics.finish.prism": "★ Оздоблення «Переливи»",
-    "pwp_cosmetics.finish.storm": "★ Оздоблення «Гроза»"
+    "pwp_cosmetics.finish.storm": "★ Оздоблення «Гроза»",
+    "pwp_cosmetics.finish.ny_frost": "Оздоблення «Іній»",
+    "pwp_cosmetics.finish.ny_garland": "★ Оздоблення «Гірлянда»",
+    "pwp_cosmetics.finish.ny_ornament": "Оздоблення «Ялинкова куля»",
+    "pwp_cosmetics.finish.ny_tangerine": "Оздоблення «Мандарин»"
 }

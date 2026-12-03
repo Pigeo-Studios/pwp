@@ -48,7 +48,14 @@ public enum GunFinish {
     MAGMA(CaseGrade.EXTRAORDINARY, "Магма", Style.MAGMA, 0x3A2A26, 0xFF6410, 0xFFDC50),
     NEON(CaseGrade.EXTRAORDINARY, "Неоновый контур", Style.NEON, 0x262A3A, 0x2AF0FF, 0xFF3CC8),
     PRISM(CaseGrade.EXTRAORDINARY, "Перелив", Style.PRISM, 0x000000),
-    STORM(CaseGrade.EXTRAORDINARY, "Гроза", Style.STORM, 0x2C3A5C, 0x5A70A8, 0xDCEBFF);
+    STORM(CaseGrade.EXTRAORDINARY, "Гроза", Style.STORM, 0x2C3A5C, 0x5A70A8, 0xDCEBFF),
+
+    // праздничные (Новый год 2026/27, docs/HOLIDAY_EVENTS_PLAN.md §5.1): не из оружейного кейса — магазин события,
+    // дорожка и общая цель ({@link #event()}); узоры — существующие стили, свои палитры
+    NY_FROST(CaseGrade.CLASSIFIED, "Иней", Style.ICE, 0xD8ECFA, 0xFFFFFF, 0x6A9CC8),
+    NY_GARLAND(CaseGrade.COVERT, "Гирлянда", Style.NEON, 0x1C3424, 0xFF4A3A, 0xFFD24A),
+    NY_ORNAMENT(CaseGrade.CLASSIFIED, "Ёлочный шар", Style.CHROME, 0x8A1424, 0xFFD8DE),
+    NY_TANGERINE(CaseGrade.RESTRICTED, "Мандарин", Style.GRADIENT, 0xFFB436, 0xFF8018, 0xE85C0A, 0x3C6E2A);
 
     /** NBT ствола: id отделки (ставит только сервер PWP). */
     public static final String TAG = "PwpFinish";
@@ -109,6 +116,11 @@ public enum GunFinish {
 
     public String id() {
         return name().toLowerCase(Locale.ROOT);
+    }
+
+    /** Праздничная отделка: в оружейный кейс не кладётся, выдаётся событием (магазин, дорожка, цель). */
+    public boolean event() {
+        return name().startsWith("NY_");
     }
 
     /** skinId в каталоге: {@code finish_woodland}. */

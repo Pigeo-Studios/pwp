@@ -26,4 +26,6 @@ public class MatchPlayer {
     public int logisticsPoints;
     /** Секунды живым на каждой роли за матч (ключ — {@code RoleRank.roleKey}) — ранги ролей; боты не шлют. */
     public java.util.Map<String, Long> roleSeconds;
+    /** Болванчик ({@code Bots.isBot}): праздничной валюты и наград не получает. Старые моды не шлют — false. */
+    public boolean bot;
 }

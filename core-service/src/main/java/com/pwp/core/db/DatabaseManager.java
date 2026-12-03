@@ -221,6 +221,10 @@ public class DatabaseManager {
             for (String sql : cosmeticTables()) {
                 try { s.execute(sql); } catch (Exception e) { migrationFailed(e); }
             }
+            // праздничные события (docs/HOLIDAY_EVENTS_PLAN.md §4): событие, валюта, предложения дня, общая цель
+            for (String sql : com.pwp.core.holiday.HolidayRepository.TABLES) {
+                try { s.execute(sql); } catch (Exception e) { migrationFailed(e); }
+            }
             // кейсы (docs/SKINS_CASES_PLAN.md): у экземпляра предмета — номер, износ, узор, счётчик, гравировка,
             // откуда выпал и мягкое «распылено» (история остаётся, Арсенал видит только salvaged_at IS NULL)
             for (String[] col : PLAYER_COSMETICS_CASE_COLUMNS) {

@@ -269,5 +269,9 @@
     "pwp_cosmetics.finish.magma": "★ Отделка «Магма»",
     "pwp_cosmetics.finish.neon": "★ Отделка «Неоновый контур»",
     "pwp_cosmetics.finish.prism": "★ Отделка «Перелив»",
-    "pwp_cosmetics.finish.storm": "★ Отделка «Гроза»"
+    "pwp_cosmetics.finish.storm": "★ Отделка «Гроза»",
+    "pwp_cosmetics.finish.ny_frost": "Отделка «Иней»",
+    "pwp_cosmetics.finish.ny_garland": "★ Отделка «Гирлянда»",
+    "pwp_cosmetics.finish.ny_ornament": "Отделка «Ёлочный шар»",
+    "pwp_cosmetics.finish.ny_tangerine": "Отделка «Мандарин»"
 }

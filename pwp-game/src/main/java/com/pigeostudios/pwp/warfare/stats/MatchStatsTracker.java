@@ -578,6 +578,8 @@ public class MatchStatsTracker {
             p.addProperty("survivalTime", ps.survivalTime);
             // задание недели «логистика» (этап 6): очки подвоза и стройки по ScoreRules — считает сервер матча
             p.addProperty("logisticsPoints", ps.logisticsPoints());
+            // праздничные события: болванчикам валюты и наград нет (core HolidayService.applyMatch)
+            p.addProperty("bot", botIds.contains(ps.uuid));
             // ранги ролей (фича 9 AAS): секунды живым на ролях, ключ без фракции; ботам рангов нет
             if (!botIds.contains(ps.uuid)) {
                 JsonObject rs = new JsonObject();
