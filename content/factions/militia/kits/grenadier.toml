@@ -1,0 +1,6 @@
+role = "grenadier"
+primary = { gun = "ak74m_t" }
+
+[slots]
+38 = false
+39 = false

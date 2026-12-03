@@ -11,6 +11,29 @@ import org.junit.jupiter.api.Test;
 
 class ArtilleryPlanTest {
     @Test
+    void phasesFollowShots() {
+        var p = ArtilleryPlan.phase(0);
+        assertEquals(ArtilleryPlan.Stage.RANGING, p.stage());
+        assertEquals(141, p.ticksLeft());
+        // последний пристрелочный (140) — ещё пристрелка, дальше тишина до первого залпа (240)
+        assertEquals(ArtilleryPlan.Stage.RANGING, ArtilleryPlan.phase(140).stage());
+        var silence = ArtilleryPlan.phase(141);
+        assertEquals(ArtilleryPlan.Stage.SILENCE, silence.stage());
+        assertEquals(1, silence.salvo());
+        assertEquals(240 - 141, silence.ticksLeft());
+        for (int t = 0; t <= ArtilleryPlan.TOTAL_TICKS; t++) {
+            var s = ArtilleryPlan.shotAt(t);
+            if (s == null || s.kind() != ArtilleryPlan.Kind.SALVO) continue;
+            var ph = ArtilleryPlan.phase(t);
+            assertEquals(ArtilleryPlan.Stage.SALVO, ph.stage(), "t=" + t);
+            assertEquals(s.salvo() + 1, ph.salvo());
+        }
+        assertEquals(
+                ArtilleryPlan.Stage.DONE,
+                ArtilleryPlan.phase(ArtilleryPlan.TOTAL_TICKS).stage());
+    }
+
+    @Test
     void scheduleRangingSilenceSalvos() {
         List<Integer> ranging = new ArrayList<>();
         List<List<Integer>> salvos = List.of(new ArrayList<>(), new ArrayList<>(), new ArrayList<>());

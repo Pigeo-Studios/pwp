@@ -52,6 +52,8 @@ public final class VehiclePadService {
                 pad.timer.reset();
                 continue;
             }
+            // команда ещё голосует за дивизию — машины выставим по итогу
+            if (DivisionVoteService.pending(data, pad.team)) continue;
             boolean isAlive = alive.contains(pad.pos);
             boolean occupied = !loaded || (!isAlive && occupied(level, pad));
             PadTimer.Action a = pad.timer.step(now, active, isAlive, occupied, pad.initialSec, pad.respawnSec);

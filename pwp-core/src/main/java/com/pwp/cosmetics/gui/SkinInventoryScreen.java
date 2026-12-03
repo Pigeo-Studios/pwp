@@ -86,6 +86,9 @@ public class SkinInventoryScreen extends Screen {
         /** Купить за Coins; {@code done(ok, ключ ошибки)}. */
         void buy(String skinId, BiConsumer<Boolean, String> done);
 
+        /** Распылить свой экземпляр предмета кейса в Coins; {@code done(ok, ключ ошибки)}. */
+        void salvage(String itemUuid, BiConsumer<Boolean, String> done);
+
         /** Ник для строки «как увидят другие». */
         String myName();
     }
@@ -139,17 +142,76 @@ public class SkinInventoryScreen extends Screen {
         }
 
         @Override
+        public void salvage(String itemUuid, BiConsumer<Boolean, String> done) {
+            ClientResponseCache.actionResultListener = json -> {
+                if (json == null
+                        || !json.has("action")
+                        || !com.pwp.cosmetics.CaseData.ACTION_SALVAGE.equals(
+                                json.get("action").getAsString())) return;
+                ClientResponseCache.actionResultListener = null;
+                boolean ok = json.has("success") && json.get("success").getAsBoolean();
+                String err = json.has("error") ? json.get("error").getAsString() : "";
+                Minecraft.getInstance().execute(() -> done.accept(ok, err));
+            };
+            PacketHandler.INSTANCE.sendToServer(new com.pwp.cosmetics.CaseData.Salvage(itemUuid));
+        }
+
+        @Override
         public String myName() {
             var p = Minecraft.getInstance().player;
             return p == null ? "Player" : p.getGameProfile().getName();
         }
     };
 
+    /**
+     * Что показывает экран: «Арсенал» — то, что держишь в руках (стволы, ножи), «Мой вид» — то, что видят у ника
+     * (титул, нашивка; ранги ролей). Раньше всё было одной сеткой вперемешку.
+     */
+    public enum Mode {
+        GEAR(
+                "pwp_cosmetics.arsenal.title",
+                "pwp_cosmetics.arsenal.gear_footer",
+                Filter.ALL,
+                Filter.SHOP,
+                Filter.WEAPON,
+                Filter.FINISH,
+                Filter.KNIFE),
+        LOOKS(
+                "pwp_cosmetics.looks.title",
+                "pwp_cosmetics.arsenal.visibility",
+                Filter.ALL,
+                Filter.SHOP,
+                Filter.TITLE,
+                Filter.PATCH);
+
+        final String titleKey;
+        final String footerKey;
+        final List<Filter> filters;
+
+        Mode(String titleKey, String footerKey, Filter... filters) {
+            this.titleKey = titleKey;
+            this.footerKey = footerKey;
+            this.filters = List.of(filters);
+        }
+
+        /** Слот предмета относится к этому экрану. */
+        boolean holds(String slot) {
+            for (Filter f : filters) if (f.name().equals(slot)) return true;
+            return false;
+        }
+
+        static Mode of(Filter f) {
+            return f == Filter.TITLE || f == Filter.PATCH ? LOOKS : GEAR;
+        }
+    }
+
     /** Вкладки витрины. {@code SHOP} — «Купить»: продаётся за Coins и ещё не куплено (бывший «Магазин»). */
     public enum Filter {
         ALL,
         SHOP,
         WEAPON,
+        FINISH,
+        KNIFE,
         TITLE,
         PATCH;
 
@@ -176,7 +238,11 @@ public class SkinInventoryScreen extends Screen {
             boolean equipped,
             String how,
             int howN,
-            ItemStack icon) {
+            ItemStack icon,
+            int count,
+            String traits,
+            String salvageUuid,
+            int salvageCoins) {
         boolean buyable() {
             return !owned && price > 0;
         }
@@ -208,29 +274,42 @@ public class SkinInventoryScreen extends Screen {
     private Rect gridR = headerR;
     private Rect panelR = headerR;
     private Rect buttonR = headerR;
+    /** Кнопка «Распылить» над главной (пусто — нет). */
+    private Rect salvageR = headerR;
+    /** Экземпляр, для которого «Распылить» нажато один раз (второе нажатие — подтверждение). */
+    private String salvageArmed = "";
+
     private Rect pillR = headerR;
     /** Верх панели (превью, название, чипы) — тосты его обходят; считается при отрисовке панели. */
     private Rect panelHeadR = headerR;
 
     public SkinInventoryScreen() {
-        this(null, NETWORK, Filter.ALL);
+        this(null, NETWORK, Mode.GEAR, Filter.ALL);
     }
 
     /** Из «Меню PWP»: Esc возвращает в меню. */
     public SkinInventoryScreen(Screen parent) {
-        this(parent, NETWORK, Filter.ALL);
+        this(parent, NETWORK, Mode.GEAR, Filter.ALL);
     }
 
-    private SkinInventoryScreen(Screen parent, Source source, Filter filter) {
-        super(Component.translatable("pwp_cosmetics.arsenal.title"));
+    private final Mode mode;
+
+    private SkinInventoryScreen(Screen parent, Source source, Mode mode, Filter filter) {
+        super(Component.translatable(mode.titleKey));
         this.parent = parent;
         this.source = source;
-        this.filter = filter;
+        this.mode = mode;
+        this.filter = mode.filters.contains(filter) ? filter : Filter.ALL;
     }
 
-    /** Карточка «Магазин»: тот же Арсенал на вкладке «Купить». */
+    /** Карточка «Магазин»: Арсенал на вкладке «Купить». */
     public static SkinInventoryScreen shop(Screen parent) {
-        return new SkinInventoryScreen(parent, NETWORK, Filter.SHOP);
+        return new SkinInventoryScreen(parent, NETWORK, Mode.GEAR, Filter.SHOP);
+    }
+
+    /** «Мой вид»: титул, нашивка, ранги ролей (профиль лобби, карточка «Меню PWP»). */
+    public static SkinInventoryScreen looks(Screen parent) {
+        return new SkinInventoryScreen(parent, NETWORK, Mode.LOOKS, Filter.ALL);
     }
 
     /** Тест-стенд UI: данные из фикстуры, ничего не уходит в сеть. */
@@ -239,7 +318,11 @@ public class SkinInventoryScreen extends Screen {
     }
 
     public static SkinInventoryScreen preview(Source fixture, Filter filter) {
-        return new SkinInventoryScreen(null, fixture, filter);
+        return new SkinInventoryScreen(null, fixture, Mode.of(filter), filter);
+    }
+
+    public static SkinInventoryScreen previewLooks(Source fixture) {
+        return new SkinInventoryScreen(null, fixture, Mode.LOOKS, Filter.ALL);
     }
 
     @Override
@@ -266,16 +349,22 @@ public class SkinInventoryScreen extends Screen {
         int chipH = d.pick(Spacing.LOBBY_TAB_H, Spacing.LOBBY_TAB_H, Spacing.LOBBY_TAB_H_LARGE);
         Rect area = Rect.of(m, top, width - 2 * m, height - top - PWPChrome.footerHeight(d) - Spacing.SM);
 
-        // справа в шапке: баланс Coins (заметно) и «Ранги ролей» (фича 9 AAS)
+        // справа в шапке: баланс Coins (заметно) и переход: в «Арсенале» — «Мой вид», в «Моём виде» — «Ранги ролей»
         int pillW = Spacing.ICON_SIZE + Spacing.XS + font.width(coinsLabel()) + 2 * Spacing.SM;
-        UIButton ranks = new UIButton(Component.translatable("pwp_cosmetics.ranks.open"), () -> Minecraft.getInstance()
-                        .setScreen(new RoleRanksScreen(this, roleTime)))
+        String linkKey = mode == Mode.LOOKS ? "pwp_cosmetics.ranks.open" : "pwp_cosmetics.looks.open";
+        UIButton ranks = new UIButton(Component.translatable(linkKey), () -> Minecraft.getInstance()
+                        .setScreen(
+                                mode == Mode.LOOKS
+                                        ? new RoleRanksScreen(this, roleTime)
+                                        : new SkinInventoryScreen(this, source, Mode.LOOKS, Filter.ALL)))
                 .style(UIButton.Style.DARK)
-                .icon(UIIcon.STAR);
+                .icon(mode == Mode.LOOKS ? UIIcon.STAR : UIIcon.PROFILE);
+        shortCoins = false;
         if (pillW + Spacing.SM + ranks.preferredWidth() > area.w() / 2) {
-            // узко: только значок, подпись — в подсказке
-            ranks.label(Component.empty());
-            ranks.tooltip(UITooltip.Content.of(Component.translatable("pwp_cosmetics.ranks.open")));
+            // узко: у баланса остаётся монета и число (без «Coins:»), подпись кнопки-перехода — целиком
+            shortCoins = true;
+            pillW = Spacing.ICON_SIZE + Spacing.XS + font.width(coinsLabel()) + 2 * Spacing.SM;
+            ranks.tooltip(UITooltip.Content.of(Component.translatable(linkKey)));
         }
         int ranksW = ranks.preferredWidth();
         Rect ranksR = Rect.of(area.right() - ranksW, area.y(), ranksW, chipH);
@@ -287,7 +376,7 @@ public class SkinInventoryScreen extends Screen {
         int chipsW = Math.max(0, pillR.x() - Spacing.SM - area.x());
         int cx = 0;
         int row = 0;
-        for (Filter f : Filter.values()) {
+        for (Filter f : mode.filters) {
             Component label = filterLabel(f);
             int w = Math.min(chipsW, font.width(label) + 2 * Spacing.SM + Spacing.XS);
             if (cx > 0 && cx + w > chipsW) {
@@ -319,6 +408,20 @@ public class SkinInventoryScreen extends Screen {
         Rect in = panelR.inset(Spacing.SM);
         buttonR = Rect.of(in.x(), in.bottom() - btnH, in.w(), btnH);
         if (sel != null) layer.add(actionButton(sel, font)).setBounds(buttonR);
+        salvageR = Rect.of(0, 0, 0, 0);
+        if (sel != null && !sel.salvageUuid().isEmpty()) {
+            salvageR = Rect.of(in.x(), buttonR.y() - Spacing.XS - btnH, in.w(), btnH);
+            boolean confirm = sel.salvageUuid().equals(salvageArmed);
+            UIButton b = new UIButton(
+                            Component.translatable(
+                                    confirm ? "pwp_cosmetics.salvage.confirm" : "pwp_cosmetics.salvage.button",
+                                    fmt(sel.salvageCoins())),
+                            () -> salvage(sel))
+                    .style(confirm ? UIButton.Style.ACCENT : UIButton.Style.DARK)
+                    .icon(UIIcon.COIN);
+            b.tooltip(UITooltip.Content.of(Component.translatable("pwp_cosmetics.salvage.hint")));
+            layer.add(b).setBounds(salvageR);
+        }
     }
 
     /** Плитки витрины в прокрутке: колонки по ширине, высота — под самое длинное название (до 3 строк). */
@@ -337,6 +440,7 @@ public class SkinInventoryScreen extends Screen {
             Item it = shown.get(i);
             Card c = new Card(it, it.id().equals(selected), geo[1], geo[3], state(it), cardHow(it), () -> {
                 selected = it.id();
+                salvageArmed = "";
                 relayout();
             });
             c.tooltip(new UITooltip.Content(name(it), List.of(stateLine(it))));
@@ -387,10 +491,13 @@ public class SkinInventoryScreen extends Screen {
                 .append(Component.literal("  " + count).withStyle(s -> s.withColor(color)));
     }
 
+    /** Узкая шапка: баланс без слова «Coins:» (монета рядом и так говорит, что это). */
+    private boolean shortCoins;
+
     private Component coinsLabel() {
         Component n = Component.literal(coins < 0 ? "—" : fmt(coins))
                 .withStyle(s -> s.withColor(PWPTheme.Text.ACCENT & 0xFFFFFF));
-        return Component.translatable("pwp_cosmetics.arsenal.coins", n);
+        return shortCoins ? n : Component.translatable("pwp_cosmetics.arsenal.coins", n);
     }
 
     /** Одна главная кнопка по состоянию выбранного предмета. */
@@ -496,7 +603,14 @@ public class SkinInventoryScreen extends Screen {
                     roleTime.put(e.getKey(), e.getValue().getAsLong());
             }
         }
-        all = parse(o);
+        all = new ArrayList<>();
+        for (Item it : parse(o)) {
+            if (!mode.holds(it.slot())) continue;
+            // отделка, которой больше нет в списке GunFinish (старый каталог) — не показываем
+            if (com.pwp.api.cosmetics.GunFinish.SLOT.equals(it.slot())
+                    && com.pwp.api.cosmetics.GunFinish.parse(it.slot(), it.display()) == null) continue;
+            all.add(it);
+        }
         if (selection() == null) {
             List<Item> s = shown();
             selected = s.isEmpty()
@@ -516,20 +630,48 @@ public class SkinInventoryScreen extends Screen {
             String model = str(j, "modelPath");
             String gun = str(j, "weaponTag");
             com.pwp.api.cosmetics.WeaponSkin w = com.pwp.api.cosmetics.WeaponSkin.parse(id, slot, gun, model);
+            com.pwp.api.cosmetics.KnifeSkin k = com.pwp.api.cosmetics.KnifeSkin.parse(id, slot, gun, model);
+            // предмет кейса: редкость — ступень кейса (цвет и подпись), первый экземпляр — номер и износ
+            String grade = str(j, "grade");
+            String traits = "";
+            String salvageUuid = "";
+            if (j.has("instances")
+                    && j.get("instances").isJsonArray()
+                    && !j.getAsJsonArray("instances").isEmpty()) {
+                var inst = j.getAsJsonArray("instances");
+                JsonObject in0 = inst.get(0).getAsJsonObject();
+                String serial = com.pwp.api.cosmetics.ItemTraits.serialText((int) num(in0, "serial", 0));
+                traits = (serial.isEmpty() ? "" : serial + " · ")
+                        + com.pwp.api.cosmetics.ItemTraits.wearText((int) num(in0, "wear", 0));
+                // распыляем повтор: последний не надетый экземпляр; единственный — его же (core снимет с руки)
+                for (JsonElement ie : inst) {
+                    JsonObject in = ie.getAsJsonObject();
+                    if (!(in.has("equipped") && in.get("equipped").getAsBoolean())) salvageUuid = str(in, "itemUuid");
+                }
+                if (salvageUuid.isEmpty()) salvageUuid = str(in0, "itemUuid");
+            }
+            com.pwp.api.cosmetics.CaseGrade cg = com.pwp.api.cosmetics.CaseGrade.of(grade);
+            ItemStack icon = w != null
+                    ? gunIcon(w)
+                    : k != null ? com.pwp.cosmetics.SkinCatalog.knifeStack(k.displayId()) : ItemStack.EMPTY;
             out.add(new Item(
                     id,
                     str(j, "name"),
                     slot,
-                    str(j, "rarity"),
+                    grade.isEmpty() ? str(j, "rarity") : grade,
                     w == null ? "" : w.gunId(),
-                    w == null ? "" : w.displayId(),
+                    w != null ? w.displayId() : com.pwp.api.cosmetics.GunFinish.SLOT.equals(slot) ? model : "",
                     CosmeticRules.PATCH.equals(slot) ? CosmeticRules.patchIcon(id, model) : "",
                     (int) num(j, "price", 0),
                     j.has("owned") && j.get("owned").getAsBoolean(),
                     j.has("equipped") && j.get("equipped").getAsBoolean(),
                     str(j, "how"),
                     (int) num(j, "howN", 0),
-                    w == null ? ItemStack.EMPTY : gunIcon(w)));
+                    icon,
+                    (int) num(j, "count", 0),
+                    traits,
+                    cg == null ? "" : salvageUuid,
+                    cg == null ? 0 : cg.salvage));
         }
         return out;
     }
@@ -583,11 +725,18 @@ public class SkinInventoryScreen extends Screen {
         if (CosmeticRules.TITLE.equals(it.slot())) return CosmeticBadges.title(it.id(), fb);
         if (CosmeticRules.PATCH.equals(it.slot()))
             return Component.translatableWithFallback("pwp_cosmetics.patch." + it.id(), fb);
+        if (com.pwp.api.cosmetics.KnifeSkin.SLOT.equals(it.slot()))
+            return Component.translatableWithFallback("pwp.melee." + it.id(), fb);
+        com.pwp.api.cosmetics.GunFinish gf = com.pwp.api.cosmetics.GunFinish.parse(it.slot(), it.display());
+        if (gf != null) return Component.translatableWithFallback(gf.langKey(), fb);
         return Component.literal(fb);
     }
 
     /** «Как получить» полностью (панель, подсказка). */
     private static Component how(Item it) {
+        if (com.pwp.api.cosmetics.KnifeSkin.SLOT.equals(it.slot())
+                || com.pwp.api.cosmetics.GunFinish.SLOT.equals(it.slot()))
+            return Component.translatable("pwp_cosmetics.how.case");
         String n = fmt(it.howN());
         return switch (it.how()) {
             case "level", "medic", "logistics", "leader", "price" -> Component.translatable(
@@ -655,6 +804,30 @@ public class SkinInventoryScreen extends Screen {
         source.equip(it.slot(), role, it.equipped() ? "" : it.id());
     }
 
+    /** «Распылить»: первое нажатие взводит, второе — шлёт (необратимо, поэтому подтверждение). */
+    private void salvage(Item it) {
+        if (!it.salvageUuid().equals(salvageArmed)) {
+            salvageArmed = it.salvageUuid();
+            relayout();
+            return;
+        }
+        salvageArmed = "";
+        source.salvage(it.salvageUuid(), (success, err) -> {
+            if (success) {
+                UIToast.show(
+                        Component.translatable("pwp_cosmetics.salvage.done", name(it), fmt(it.salvageCoins())),
+                        UIToast.Kind.SUCCESS);
+                refresh();
+            } else {
+                UIToast.show(
+                        Component.translatable(
+                                err == null || err.isEmpty() ? "pwp_cosmetics.salvage.error.unknown" : err),
+                        UIToast.Kind.ERROR);
+                relayout();
+            }
+        });
+    }
+
     private void buy(Item it) {
         UIToast.show(Component.translatable("pwp_core.shop.buying", name(it)), UIToast.Kind.INFO);
         source.buy(it.id(), (success, err) -> {
@@ -680,6 +853,8 @@ public class SkinInventoryScreen extends Screen {
     }
 
     static int rarityColor(String rarity) {
+        com.pwp.api.cosmetics.CaseGrade grade = com.pwp.api.cosmetics.CaseGrade.of(rarity);
+        if (grade != null) return grade.color;
         return switch (rarity == null ? "" : rarity) {
             case "UNCOMMON", "RARE" -> Colors.RARITY_RARE;
             case "EPIC" -> Colors.RARITY_EPIC;
@@ -730,7 +905,16 @@ public class SkinInventoryScreen extends Screen {
                     Component.translatable(shop ? "pwp_core.shop.donate_hint" : "pwp_cosmetics.arsenal.empty_hint"),
                     1F);
         }
-        PWPChrome.footer(g, font, width, height, d, Component.translatable("pwp_cosmetics.arsenal.visibility"), null);
+        PWPChrome.footer(
+                g,
+                font,
+                width,
+                height,
+                d,
+                Component.translatable(
+                        mode.footerKey,
+                        com.pwp.coreclient.ui.KeyNames.of(Minecraft.getInstance().options.keyPlayerList)),
+                null);
         // тосты справа сверху не закрывают шапку (вкладки, баланс, «Ранги ролей»), верх панели и главную кнопку
         UIToast.avoid(headerR.outset(Spacing.XXS));
         UIToast.avoid(panelHeadR);
@@ -755,8 +939,11 @@ public class SkinInventoryScreen extends Screen {
     private List<Chip> chips(Item it) {
         int rc = rarityColor(it.rarity());
         List<Chip> out = new ArrayList<>();
+        com.pwp.api.cosmetics.CaseGrade grade = com.pwp.api.cosmetics.CaseGrade.of(it.rarity());
         out.add(new Chip(
-                Component.translatableWithFallback("pwp_cosmetics.rarity." + it.rarity(), it.rarity()),
+                grade != null
+                        ? Component.translatable(grade.langKey())
+                        : Component.translatableWithFallback("pwp_cosmetics.rarity." + it.rarity(), it.rarity()),
                 rarityText(it.rarity()),
                 Colors.withAlpha(rc, 0x44),
                 Colors.withAlpha(rc, 0xCC)));
@@ -765,6 +952,17 @@ public class SkinInventoryScreen extends Screen {
                 PWPTheme.Text.MUTED,
                 Styles.Control.BG,
                 Styles.Control.BORDER));
+        if (!it.traits().isEmpty()) {
+            out.add(new Chip(
+                    Component.literal(it.traits()), PWPTheme.Text.BODY, Styles.Control.BG, Styles.Control.BORDER));
+        }
+        if (it.count() > 1) {
+            out.add(new Chip(
+                    Component.literal("×" + it.count()),
+                    PWPTheme.Text.ACCENT,
+                    Styles.Control.BG,
+                    Styles.Control.BORDER));
+        }
         switch (state(it)) {
             case EQUIPPED -> out.add(new Chip(
                     Component.literal("✔ ").append(Component.translatable("pwp_cosmetics.equipped")),
@@ -826,7 +1024,7 @@ public class SkinInventoryScreen extends Screen {
         }
         int lh = font.lineHeight;
         Showcase.State st = state(it);
-        int bottom = buttonR.y() - Spacing.SM;
+        int bottom = (salvageR.h() > 0 ? salvageR.y() : buttonR.y()) - Spacing.SM;
         // над кнопкой: откуда брать Coins (когда не хватает)
         List<FormattedCharSequence> note = st == Showcase.State.EXPENSIVE
                 ? UIDraw.wrap(font, Component.translatable("pwp_core.shop.donate_hint"), in.w(), 3)
@@ -841,9 +1039,19 @@ public class SkinInventoryScreen extends Screen {
         List<FormattedCharSequence> howLines = UIDraw.wrap(font, how(it), in.w(), 4);
         Component prog = progress(it);
         int howH = UIDraw.linesHeight(font, howLines.size()) + (prog != null ? Spacing.XXS + lh + Spacing.XXS + 3 : 0);
-        boolean seenAs = !CosmeticRules.WEAPON.equals(it.slot());
-        List<FormattedCharSequence> hint =
-                seenAs ? List.of() : UIDraw.wrap(font, Component.translatable("pwp_cosmetics.hint.weapon"), in.w(), 3);
+        boolean knife = com.pwp.api.cosmetics.KnifeSkin.SLOT.equals(it.slot());
+        boolean finish = com.pwp.api.cosmetics.GunFinish.SLOT.equals(it.slot());
+        boolean seenAs = !CosmeticRules.WEAPON.equals(it.slot()) && !knife && !finish;
+        List<FormattedCharSequence> hint = seenAs
+                ? List.of()
+                : UIDraw.wrap(
+                        font,
+                        Component.translatable(
+                                knife
+                                        ? "pwp_cosmetics.hint.knife"
+                                        : finish ? "pwp_cosmetics.hint.finish" : "pwp_cosmetics.hint.weapon"),
+                        in.w(),
+                        3);
         SeenRow seen = seenAs ? seenRow(font, it, in.w()) : null;
         int extraH = seenAs ? lh + Spacing.XXS + seen.h() : UIDraw.linesHeight(font, hint.size());
         int textH = UIDraw.linesHeight(font, nameLines.size()) + Spacing.XS + chipsH + Spacing.SM + howH;
@@ -1001,7 +1209,22 @@ public class SkinInventoryScreen extends Screen {
         int side = Math.min(box.w(), box.h());
         if (dim) g.setColor(0.5F, 0.5F, 0.5F, o);
         try {
-            if (CosmeticRules.WEAPON.equals(it.slot()) && !it.icon().isEmpty()) {
+            com.pwp.api.cosmetics.GunFinish gf = com.pwp.api.cosmetics.GunFinish.parse(it.slot(), it.display());
+            if (gf != null) {
+                ItemStack gun = big ? com.pwp.cosmetics.SkinCatalog.finishGunStack(gf) : ItemStack.EMPTY;
+                if (gun.isEmpty()) {
+                    com.pwp.cosmetics.client.FinishSwatch.draw(g, box, gf, o);
+                    return;
+                }
+                int s = Math.max(1, Math.min(5, side / 16));
+                g.pose().pushPose();
+                g.pose().translate(box.centerX() - 8F * s, box.centerY() - 8F * s, 0);
+                g.pose().scale(s, s, 1F);
+                g.renderItem(gun, 0, 0);
+                g.pose().popPose();
+                return;
+            }
+            if (!it.icon().isEmpty()) {
                 int s = Math.max(1, Math.min(big ? 5 : 3, side / 16));
                 g.pose().pushPose();
                 g.pose().translate(box.centerX() - 8F * s, box.centerY() - 8F * s, 0);
@@ -1019,7 +1242,9 @@ public class SkinInventoryScreen extends Screen {
             if (dim) g.setColor(1F, 1F, 1F, 1F);
         }
         // запасной значок слота (ствол без индекса TaCZ, нашивка без PNG)
-        UIIcon icon = CosmeticRules.WEAPON.equals(it.slot()) ? UIIcon.DIRECT_COMBAT : UIIcon.SHIELD;
+        UIIcon icon = CosmeticRules.WEAPON.equals(it.slot()) || com.pwp.api.cosmetics.KnifeSkin.SLOT.equals(it.slot())
+                ? UIIcon.DIRECT_COMBAT
+                : UIIcon.SHIELD;
         int s = 16 * Math.max(1, Math.min(big ? 3 : 2, side / 16));
         UIDraw.icon(g, icon, box.centerX() - s / 2, box.centerY() - s / 2, s, tint);
     }

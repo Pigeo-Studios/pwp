@@ -50,31 +50,37 @@ public final class DivisionMatchup {
         return o;
     }
 
+    /** Техника дивизии с именами из пула фракции. */
+    static JsonArray vehicles(Division d, Map<String, FactionVehicleData> pool) {
+        JsonArray vehicles = new JsonArray();
+        for (Division.Entry e : d.vehicles()) {
+            FactionVehicleData v = pool.get(e.vehicleName());
+            JsonObject x = new JsonObject();
+            x.addProperty("role", e.role());
+            x.addProperty(
+                    "name",
+                    v != null && v.displayName != null && !v.displayName.isBlank() ? v.displayName : e.vehicleName());
+            x.addProperty("count", e.count());
+            vehicles.add(x);
+        }
+        return vehicles;
+    }
+
     private static JsonObject side(WarfareWorldData data, boolean blue, boolean own) {
-        Division d = blue ? data.vehicles.blueDivision : data.vehicles.redDivision;
+        // пока команда голосует, выпавшая заранее дивизия — не её выбор: не показываем
+        boolean voting = DivisionVoteService.pending(data, blue ? "BLUE" : "RED");
+        Division d = voting ? null : blue ? data.vehicles.blueDivision : data.vehicles.redDivision;
         Map<String, FactionVehicleData> pool =
                 blue ? data.vehicles.blueFactionVehicles : data.vehicles.redFactionVehicles;
         JsonObject s = new JsonObject();
         s.addProperty("faction", blue ? data.match.blueFaction : data.match.redFaction);
+        s.addProperty("voting", voting);
         s.addProperty("division", d == null ? "" : d.displayName());
+        s.addProperty("id", d == null ? "" : d.id());
         s.addProperty("icon", d == null ? "" : DivisionIcon.of(d));
-        JsonArray vehicles = new JsonArray();
-        if (d != null) {
-            for (Division.Entry e : d.vehicles()) {
-                FactionVehicleData v = pool.get(e.vehicleName());
-                JsonObject x = new JsonObject();
-                x.addProperty("role", e.role());
-                x.addProperty(
-                        "name",
-                        v != null && v.displayName != null && !v.displayName.isBlank()
-                                ? v.displayName
-                                : e.vehicleName());
-                x.addProperty("count", e.count());
-                vehicles.add(x);
-            }
-        }
-        s.add("vehicles", vehicles);
-        if (own) {
+        s.add("vehicles", d == null ? new JsonArray() : vehicles(d, pool));
+        // параметры — только выбранной дивизии: пока голосуют, выпавшую заранее не показываем
+        if (own && !voting) {
             Division.Params params = data.divisionParams(blue ? "BLUE" : "RED");
             s.addProperty("fobLimit", params.fobLimit(WarfareConfig.MAX_HUBS_PER_TEAM.get()));
             s.addProperty("supplyBonus", params.supplyBonus());

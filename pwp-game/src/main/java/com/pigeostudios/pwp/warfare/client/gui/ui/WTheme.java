@@ -20,10 +20,10 @@ public final class WTheme {
 
     // ------------------------------------------------------------ текстуры
     public static final ResourceLocation ICONS = new ResourceLocation("pwpwarfare", "textures/gui/ui/icons.png");
-    /** Атлас 256x224: ячейки 32x32 текселя (8x7); экранный размер задаёт вызов, ячейка — плотность. */
+    /** Атлас 256x256: ячейки 32x32 текселя (8x8); экранный размер задаёт вызов, ячейка — плотность. */
     public static final int ICONS_W = 256;
 
-    public static final int ICONS_H = 224;
+    public static final int ICONS_H = 256;
     public static final int ICON_CELL = 32;
 
     // ------------------------------------------------------------ общие размеры
@@ -154,6 +154,10 @@ public final class WTheme {
     public static final int STATUS_BAD = PWPTheme.Text.DANGER;
     public static final int TEAM_BLUE = Colors.TEAM_BLUE;
     public static final int TEAM_RED = Colors.TEAM_RED;
+    /** Цвет команды для текста на тёмной панели (подписи колонок экрана команды, табло) — светлее заливки. */
+    public static final int TEAM_BLUE_TEXT = Colors.TEAM_BLUE_TEXT;
+
+    public static final int TEAM_RED_TEXT = Colors.TEAM_RED_TEXT;
     /** Подложка «ячейки-слота» (иконка в квадрате, поле ввода). */
     public static final int WELL = 0x80050709;
 
@@ -196,6 +200,37 @@ public final class WTheme {
     /** Ширина кольца, с которой иконки пунктов рисуются 24px. */
     public static final int RADIAL_BIG_ICON_MIN = 52;
 
+    // ---- радиальное меню 2 «как Squad» (этап 0.6; диаметры — PWPTheme.Styles.Radial.DIAMETER_H/INNER_DIAMETER_H)
+    /** Наименьший внешний радиус (тесное окно) и поле до края экрана. */
+    public static final int RADIAL2_OUTER_MIN = 56;
+
+    public static final int RADIAL2_EDGE = Spacing.SM;
+    /** Значок в секторе: крупный при толщине кольца не меньше {@link #RADIAL2_BIG_RING}. */
+    public static final int RADIAL2_ICON = 16;
+
+    public static final int RADIAL2_ICON_BIG = 24;
+    public static final int RADIAL2_BIG_RING = 40;
+    /** Белое кольцо по внутреннему краю: толщина и разрыв на границе секторов (градусы). */
+    public static final int RADIAL2_RING_W = 2;
+
+    public static final double RADIAL2_RING_GAP_DEG = 3.0;
+    /** Подсказка сбоку: ширина, зазор от кольца, строк описания. */
+    public static final int RADIAL2_HINT_W = 150;
+
+    public static final int RADIAL2_HINT_GAP = Spacing.MD;
+    public static final int RADIAL2_HINT_LINES = 6;
+    /** Строк подписи в центре. */
+    public static final int RADIAL2_CENTER_LINES = 3;
+    /** Бейдж «папка» на значке подуровня: ширина/высота. */
+    public static final int RADIAL2_FOLDER_W = 7;
+
+    public static final int RADIAL2_FOLDER_H = 5;
+    /** Кнопка «назад» на диске: угол на внутреннем кольце (слева сверху), радиус круга и размер стрелки. */
+    public static final double RADIAL2_BACK_DEG = -45.0;
+
+    public static final int RADIAL2_BACK_R = 8;
+    public static final int RADIAL2_BACK_ICON = 12;
+
     public static final int RADIAL_SCRIM_TOP = 0x5005070A;
     public static final int RADIAL_SCRIM_BOTTOM = 0x8005070A;
     public static final int RADIAL_RING_SHADOW = 0x66000000;
@@ -207,16 +242,41 @@ public final class WTheme {
 
     public static final int MARKER_ENEMY = PWPTheme.Text.DANGER;
     public static final int MARKER_SQUAD = 0xFFE8D25A;
-    /** Приказы отряду (как в Squad — тёплая жёлто-оранжевая гамма; различаются значком). Радиалка Y и карта. */
-    public static final int ORDER_MOVE = 0xFFF2D24E;
+    /**
+     * Приказы: цвет — чей приказ, тип — форма значка (вариант A макетов меток 03.12). Прежняя тёплая гамма на тип
+     * сливалась: атака почти совпадала с Bravo, при дальтонизме лидер и Bravo были одним цветом. Совпадает с
+     * {@code tools/generate_map_icons.py} (значки marker_*), линия и дальномер — в тон. Радиалка Y и карта.
+     */
+    public static final int ORDER_SQUAD = 0xFFF2D24E;
 
-    public static final int ORDER_ATTACK = 0xFFF0843C;
-    public static final int ORDER_DEFEND = 0xFFE8B04A;
-    public static final int ORDER_BUILD = 0xFFD99A5E;
+    public static final int ORDER_MOVE = ORDER_SQUAD;
+    public static final int ORDER_ATTACK = ORDER_SQUAD;
+    public static final int ORDER_DEFEND = ORDER_SQUAD;
+    public static final int ORDER_BUILD = ORDER_SQUAD;
     /** Приказы звеньев Bravo/Charlie — цвет значков marker_*_bravo/_charlie (линия и дистанция в тон). */
-    public static final int ORDER_BRAVO = 0xFFFF9F55;
+    public static final int ORDER_BRAVO = 0xFFFF7AB6;
 
-    public static final int ORDER_CHARLIE = 0xFFD2CD98;
+    public static final int ORDER_CHARLIE = 0xFFA68CFF;
+
+    /**
+     * Зона своего артналёта на карте и прицел командира — оранжевый «огонь своих» (красный на карте — враг). Тот же
+     * цвет у прицела, чтобы выбранная зона и идущий удар читались одной вещью.
+     */
+    public static final int MAP_ART_ZONE = 0xFFFFAA33;
+    /** Штриховка зоны удара: прозрачность (старший байт) и шаг линий, GUI px. */
+    public static final int MAP_ART_HATCH_ALPHA = 0x40000000;
+
+    public static final int MAP_ART_HATCH_STEP = 5;
+    /** Ралли чужого отряда на карте — приглушено, своё — полной яркостью. */
+    public static final float MAP_RALLY_OTHER_ALPHA = 0.55F;
+    /** Толщина контура зон и колец карты, GUI px (1 физический пиксель при GUI 3 не виден на рельефе). */
+    public static final float MAP_ZONE_LINE = 1.5F;
+    /** Кольцо «здесь строят» ФОБа (радиус постройки). */
+    public static final int MAP_FOB_BUILD_RING = 0x99FFFFFF;
+    /** Кольцо «другой ФОБ ближе нельзя» — цвет команды ФОБа, полупрозрачный. */
+    public static final int MAP_FOB_SPACING_BLUE = (TEAM_BLUE & 0x00FFFFFF) | 0x80000000;
+
+    public static final int MAP_FOB_SPACING_RED = (TEAM_RED & 0x00FFFFFF) | 0x80000000;
 
     // ------------------------------------------------------------ тактическая карта
     public static final int MAP_BG = 0xFF101411;
@@ -234,9 +294,9 @@ public final class WTheme {
     public static final int MAP_OUT_EDGE = 0x5A050608;
     public static final int MAP_EDGE_BAND = 14;
     /** Линия границы зоны: свечение, линия, бегущий пунктир (длина штриха и период шага). */
-    public static final int MAP_BORDER_GLOW = 0x55C8812A;
+    public static final int MAP_BORDER_GLOW = 0x55EBCB35;
 
-    public static final int MAP_BORDER_LINE = 0xCCC8812A;
+    public static final int MAP_BORDER_LINE = 0xCCEBCB35;
     public static final int MAP_BORDER_DASH_COLOR = 0xFFF0C070;
     public static final int MAP_BORDER_DASH = 6;
     public static final long MAP_BORDER_DASH_MS = 120L;
@@ -245,9 +305,15 @@ public final class WTheme {
 
     public static final int MAP_LABEL_BORDER = 0x26FFFFFF;
     public static final int MAP_LABEL_TEXT = 0xFFE2E4E6;
-    /** Флаг точки на карте: тон нейтрального полотна и рамка любого флага. */
-    public static final int MAP_FLAG_NEUTRAL = 0xFF9EA3A8;
+    /**
+     * Нейтральная точка на карте — тёмная плашка с белым флажком (светло-серое полотно читалось как пустой белый
+     * прямоугольник): фон, светлая полоса сверху, флажок.
+     */
+    public static final int MAP_FLAG_NEUTRAL = 0xFF3A3E44;
 
+    public static final int MAP_FLAG_NEUTRAL_TOP = 0xFF5C6168;
+    public static final int MAP_FLAG_NEUTRAL_ICON = 0xFFF0F0F0;
+    /** Рамка любого флага точки. */
     public static final int MAP_FLAG_BORDER = 0xFF1C1E21;
     /** Площадка техники без машины на карте (этап 16b): размер значка и тусклость. */
     public static final int MAP_PAD_ICON = 10;
@@ -266,7 +332,7 @@ public final class WTheme {
     public static final int MAP_LOADING_SHIMMER = 0x18E8F4E0;
     public static final int MAP_LOADING_SHIMMER_MIN_W = 40;
     public static final long MAP_LOADING_SHIMMER_MS = 1800L;
-    public static final int MAP_LOADING_BAR = 0xFFC8812A;
+    public static final int MAP_LOADING_BAR = 0xFFEBCB35;
     public static final int MAP_LOADING_BAR_TRACK = 0x66000000;
     /** Место под колонку подписей строк слева (плашка координат не наезжает). */
     public static final int MAP_LABEL_COL_W = 18;
@@ -335,7 +401,7 @@ public final class WTheme {
 
     public static final int RARITY_UNCOMMON = 0xFF3D6FA5;
     public static final int RARITY_RARE = 0xFF7A4A8A;
-    public static final int RARITY_EPIC = 0xFFC8812A;
+    public static final int RARITY_EPIC = 0xFFEBCB35;
     public static final int RARITY_LEGENDARY = 0xFFA53D3D;
     public static final int RARITY_MYTHIC = 0xFFFFD700;
 
@@ -540,7 +606,7 @@ public final class WTheme {
     /** Порог голосования за командира: 50% голосов лидеров отрядов (как в правиле). */
     public static final float SIDE_CMD_PASS = 0.5F;
     /** Окно ответа на запрос арты, тики (полоса = остаток; прежнее значение HUD). */
-    public static final int SIDE_ART_WINDOW_TICKS = 200;
+    public static final int SIDE_ART_WINDOW_TICKS = com.pigeostudios.pwp.warfare.match.ArtyRequests.LIFE_TICKS;
     /** Раненые дальше — не в списке медика (блоки). */
     public static final int SIDE_MEDIC_RANGE = 100;
     /** Говорящий пропадает, если пакета голоса нет дольше (мс). */
@@ -612,24 +678,58 @@ public final class WTheme {
     /** Затемнение под заголовком (мир за экраном не виден — как раньше, чёрный). */
     public static final int DEATH_BG = PWPTheme.Colors.BACKGROUND;
 
-    public static final int DEATH_VIGNETTE = Colors.withAlpha(Colors.DANGER, 0x90);
+    /** Виньетка — почти чёрно-красная и мягкая (UI_STYLE раздел 1): заголовок белый, а не красный по красному. */
+    public static final int DEATH_VIGNETTE = Colors.withAlpha(Colors.TEAM_RED_DARK, 0x99);
     /** Доля полуосей экрана, внутри которой виньетка прозрачна. */
     public static final float DEATH_VIGNETTE_CLEAR = 0.35F;
     /** Дымка поверх размытого мира (без блюра — {@link #DEATH_BG}). */
     public static final int DEATH_BG_BLURRED = Colors.withAlpha(PWPTheme.Colors.BACKGROUND, 0x99);
 
-    public static final int DEATH_TITLE = PWPTheme.Text.DANGER;
+    /**
+     * Заголовок «ВЫ МЕРТВЫ» — белый (было красным по красной виньетке — нечитаемо, галерея 01.12); красная — только линия
+     * под ним. Причина смерти — в деплое (решение владельца №6), здесь её нет.
+     */
+    public static final int DEATH_TITLE = PWPTheme.Text.PRIMARY;
+
+    public static final int DEATH_LINE = Colors.DANGER;
     public static final int DEATH_SUB = PWPTheme.Text.MUTED;
-    /** Заголовок увеличен в целое число раз (пиксельный шрифт остаётся чётким). */
+    /** Заголовок — роль «событие» (UIType), прежний масштаб оставлен для совместимости. */
     public static final int DEATH_TITLE_SCALE = 2;
     /** Акцентная линия под заголовком: ширина и толщина. */
     public static final int DEATH_LINE_W = 120;
 
     public static final int DEATH_LINE_H = 2;
-    /** Тайминги прежние: 1 с заголовок, 1 с фейд, затем меню деплоя. */
-    public static final long DEATH_HOLD_MS = 1000L;
+    /** Экран сокращён (решение владельца №6): 0,7 с заголовок, 0,5 с фейд, затем меню деплоя с причиной смерти. */
+    public static final long DEATH_HOLD_MS = 700L;
 
-    public static final long DEATH_FADE_MS = 1000L;
+    public static final long DEATH_FADE_MS = 500L;
+
+    // ------------------------------------------------------------ табло Tab «как Squad» (ScoreboardOverlay, шаблон Д)
+    /** Затемнение мира под табло вместо сплошной панели (F_0655_tab_scoreboard.jpg). */
+    public static final int SCOREBOARD_SCRIM = 0xB3050505;
+    /** Полоса команды: непрозрачность цвета команды у левого края (к правому гаснет до 0x26). */
+    public static final int SCOREBOARD_BAND_ALPHA = 0xCC;
+    /** Подложка строки основателя в креативе (тлеющий уголь). */
+    public static final int SCOREBOARD_FOUNDER_BG = 0x2AD8180E;
+    /** Дополнительный шаг после строки со значками второй строкой (нашивка/титул под ником). */
+    public static final int SCOREBOARD_BADGE_STEP = 4;
+
+    // ------------------------------------------------------------ места в технике у HUD SBW (низ-лево, рисует SBW)
+    /** Оценка высоты блока мест SBW для подъёма чата: строка, лишние строки (полосы скорости), поле, предел мест. */
+    public static final int SBW_SEATS_ROW_H = 9;
+
+    public static final int SBW_SEATS_EXTRA_ROWS = 2;
+    public static final int SBW_SEATS_PAD = 8;
+    public static final int SBW_SEATS_MAX_ROWS = 10;
+
+    // ------------------------------------------------------------ итоги матча (VictoryScreen — для перехода на токены)
+    /**
+     * Строка степени при поражении («Почётное поражение») — светлая, на тёмно-красной ленте. В VictoryScreen сейчас
+     * литерал 0xFFD08A7A (красное по красному, галерея 01.12); файл правит другая сессия — перевести на этот токен.
+     */
+    public static final int VICTORY_LOSE_DEGREE = 0xFFF2D6CE;
+    /** Лента и подсветка поражения (сейчас литерал LOSE_COLOR в VictoryScreen). */
+    public static final int VICTORY_LOSE_BAND = 0xFF5A1D17;
     /** Превью тест-стенда: цикл (заголовок → фейд → пауза), деплой не открывается. */
     public static final long DEATH_PREVIEW_CYCLE_MS = 3500L;
 }

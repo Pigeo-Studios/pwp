@@ -28,6 +28,11 @@ public class PacketRequestAmmo {
         this.type = type;
     }
 
+    /** Цена ящика к АГС-30 и M2, боеприпасы ФОБа. */
+    public static final int AGS_COST = 20;
+
+    public static final int M2_COST = 15;
+
     public static void encode(PacketRequestAmmo msg, FriendlyByteBuf buf) {
         buf.writeBlockPos(msg.pos);
         buf.writeInt(msg.type);
@@ -80,6 +85,16 @@ public class PacketRequestAmmo {
                                 player.sendSystemMessage(Component.translatable("pwpwarfare.msg.kit.not_equipped")
                                         .withStyle(ChatFormatting.RED));
                                 return;
+                            case 1:
+                                cost = AGS_COST;
+                                cooldownTime = 1200;
+                                isOnCooldown = hub.cooldownAGS > 0;
+                                break;
+                            case 2:
+                                cost = M2_COST;
+                                cooldownTime = 1200;
+                                isOnCooldown = hub.cooldownM2 > 0;
+                                break;
                             case 3:
                                 cost = 20;
                                 cooldownTime = 1200;
@@ -108,7 +123,10 @@ public class PacketRequestAmmo {
                         }
 
                         boolean success = false;
-                        if (msg.type == 3) {
+                        if (msg.type == 1 || msg.type == 2) {
+                            giveGunAmmo(player, msg.type == 2);
+                            success = true;
+                        } else if (msg.type == 3) {
                             Item mortarItem = (Item) ForgeRegistries.ITEMS.getValue(
                                     new ResourceLocation("superbwarfare", "mortar_shell"));
                             if (mortarItem == null || mortarItem == Items.AIR) {
@@ -155,5 +173,20 @@ public class PacketRequestAmmo {
             }
         });
         ctx.get().setPacketHandled(true);
+    }
+
+    /** Полный ящик к станковому оружию (тяжёлый предмет: несут медленно, ставят на землю ПКМ). */
+    private static void giveGunAmmo(ServerPlayer player, boolean m2) {
+        net.minecraft.world.item.ItemStack stack = new net.minecraft.world.item.ItemStack(
+                m2
+                        ? com.pigeostudios.pwp.warfare.item.ModItems.M2_AMMO.get()
+                        : com.pigeostudios.pwp.warfare.item.ModItems.AGS_AMMO.get());
+        if (m2) {
+            com.pigeostudios.pwp.warfare.item.M2AmmoItem.setAmmo(stack, 200);
+        } else {
+            com.pigeostudios.pwp.warfare.item.AGSAmmoItem.setAmmo(
+                    stack, com.pigeostudios.pwp.warfare.item.AGSAmmoItem.MAX_AMMO);
+        }
+        if (!player.getInventory().add(stack)) player.drop(stack, false);
     }
 }

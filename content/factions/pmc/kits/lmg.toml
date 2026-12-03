@@ -1,3 +1,4 @@
 role = "lmg"
-primary = { gun = "negev" }
+primary = { gun = "aug_hbar" }
 lmg_scope = "tacz:sight_coyote"
+lmg_mags = 7

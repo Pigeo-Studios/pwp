@@ -43,6 +43,12 @@ public class ServerManager {
         volatile String phase; // "template","map","config","booting", or null when done
         volatile long phaseStartedAt;
         volatile long logDoneAt; // when "Done" was found in log file (0 = not yet)
+        /** Снят ({@link #stopServer}) — фоновая подготовка не должна запускать процесс. */
+        volatile boolean stopped;
+        /** Папка готова (шаблон, мир, сброс файлов канала): до этого настройки лобби ждут в {@link #pendingSettings}. */
+        boolean prepared; // под synchronized(this)
+
+        MatchHandoff.Settings pendingSettings; // под synchronized(this)
 
         ServerInstance(int serverId, int port, Path directory) {
             this.serverId = serverId;
@@ -136,6 +142,17 @@ public class ServerManager {
                 Files.deleteIfExists(serverDir.resolve(MatchHandoff.STATUS_FILE));
                 Files.deleteIfExists(serverDir.resolve(MatchHandoff.AWAIT_FLAG));
                 if (awaitSettings) Files.writeString(serverDir.resolve(MatchHandoff.AWAIT_FLAG), "prewarm");
+                // настройки, пришедшие во время копирования (голосование кончилось раньше), — только теперь:
+                // записанные раньше стирались строкой выше, и предпрогретый матч падал по apply_timeout
+                MatchHandoff.Settings pending;
+                synchronized (instance) {
+                    instance.prepared = true;
+                    pending = instance.pendingSettings;
+                    instance.pendingSettings = null;
+                }
+                if (pending != null && !writeSettingsFile(serverDir, serverId, pending)) {
+                    throw new IOException("cannot write lobby settings");
+                }
 
                 // Apply custom config overrides (factions, mode, etc.)
                 if (configCustomizer != null) {
@@ -245,7 +262,17 @@ public class ServerManager {
                             .put("JDK_JAVA_OPTIONS", (jdkOpts + " -Dforge.readTimeout=" + READ_TIMEOUT_SEC).trim());
                 }
 
+                if (instance.stopped) {
+                    log.info("Match server {} cancelled before launch", serverId);
+                    deleteDirectory(serverDir);
+                    return;
+                }
                 instance.process = pb.start();
+                if (instance.stopped) {
+                    // снят ровно во время запуска: stopServer процесса ещё не видел
+                    killTree(instance.process);
+                    return;
+                }
                 log.info("Match server {} started on port {} (map: {})", serverId, port, mapName);
             } catch (Exception e) {
                 log.error("Failed to start match server {}: {}", serverId, e.getMessage());
@@ -273,7 +300,7 @@ public class ServerManager {
                     si.failed = true;
                     si.error = "start timeout";
                 }
-                if (si.process != null) si.process.destroyForcibly();
+                if (si.process != null && si.process.isAlive()) killTree(si.process);
                 continue;
             }
             if (si.process == null) continue; // still starting (copying template/map)
@@ -375,8 +402,19 @@ public class ServerManager {
 
     /** Записать настройки лобби в папку матча (атомарно). false — не удалось. */
     public static boolean writeSettings(int serverId, MatchHandoff.Settings settings) {
-        Path dir = getServerDirectory(serverId);
-        if (dir == null) return false;
+        ServerInstance si = servers.get(serverId);
+        if (si == null) return false;
+        synchronized (si) {
+            // папка ещё копируется: файл стёрла бы подготовка — запишет она сама, когда закончит
+            if (!si.prepared) {
+                si.pendingSettings = settings;
+                return true;
+            }
+        }
+        return writeSettingsFile(si.directory, serverId, settings);
+    }
+
+    private static boolean writeSettingsFile(Path dir, int serverId, MatchHandoff.Settings settings) {
         try {
             Path tmp = dir.resolve(MatchHandoff.SETTINGS_FILE + ".tmp");
             Files.writeString(tmp, settings.toJson().toString());
@@ -388,17 +426,40 @@ public class ServerManager {
         }
     }
 
+    /**
+     * Убить процесс со всем деревом. Матч запущен через {@code cmd} → {@code run.bat} → {@code java} (Linux —
+     * {@code bash} → {@code java}): голый {@code destroy()} гасил только обёртку, а java матча жила дальше —
+     * держала порт, папку и гигабайты памяти, и следующие матчи не стартовали (robocopy failed: 9).
+     */
+    static void killTree(Process process) {
+        // потомков собрать ДО убийства обёртки: без родителя их по дереву уже не найти
+        List<ProcessHandle> tree = new ArrayList<>(process.descendants().toList());
+        tree.add(process.toHandle());
+        for (ProcessHandle h : tree) h.destroy();
+        long deadline = GameClock.realMillis() + 10_000;
+        for (ProcessHandle h : tree) {
+            long left = deadline - GameClock.realMillis();
+            if (left <= 0) break;
+            try {
+                h.onExit().get(left, TimeUnit.MILLISECONDS);
+            } catch (java.util.concurrent.TimeoutException | java.util.concurrent.ExecutionException e) {
+                log.warn("Process {} did not exit in time", h.pid());
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+        }
+        for (ProcessHandle h : tree) {
+            if (h.isAlive()) h.destroyForcibly();
+        }
+    }
+
     public static void stopServer(int serverId) {
         ServerInstance si = servers.remove(serverId);
         if (si == null) return;
+        si.stopped = true;
         if (si.process != null && si.process.isAlive()) {
-            si.process.destroy();
-            try {
-                si.process.waitFor(10, TimeUnit.SECONDS);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            }
-            if (si.process.isAlive()) si.process.destroyForcibly();
+            killTree(si.process);
         }
         archiveCrashReports(si);
         try {

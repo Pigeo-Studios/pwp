@@ -54,8 +54,19 @@ public final class CoreHubEntries {
         PwpHub.register(PwpHub.Section.PROFILE, "stats", 10, UIIcon.PROFILE, p -> new StatsScreen(), null, null);
         // Арсенал и Магазин — одна витрина: «Магазин» открывает её на вкладке «Купить»
         PwpHub.register(PwpHub.Section.PROFILE, "arsenal", 20, UIIcon.SPECIALIST, SkinInventoryScreen::new, null, null);
+        // «Мой вид»: титул, нашивка, ранги ролей — отдельно от оружия (раньше вперемешку в Арсенале)
+        PwpHub.register(PwpHub.Section.PROFILE, "looks", 12, UIIcon.PROFILE, SkinInventoryScreen::looks, null, null);
         PwpHub.register(
                 PwpHub.Section.PROFILE, "shop", 30, UIIcon.COIN, PWPShopScreen::open, CoreHubEntries::online, null);
+        // кейсы за Coins: шансы на экране, выпадение считает core (docs/SKINS_CASES_PLAN.md)
+        PwpHub.register(
+                PwpHub.Section.PROFILE,
+                "cases",
+                25,
+                UIIcon.STAR,
+                com.pwp.cosmetics.gui.CaseScreen::new,
+                CoreHubEntries::online,
+                null);
         // привязка Discord — действие: меню закрывается, чтобы код в чате было видно (раньше кнопка внизу «Сообщества»,
         // где чат закрыт самим экраном)
         PwpHub.register(
@@ -150,6 +161,15 @@ public final class CoreHubEntries {
                 65,
                 UIIcon.SPECIALIST,
                 com.pwp.cosmetics.gui.CosmeticAdminScreen::new,
+                () -> AdminPanel.level().atLeast(AccessLevel.ADMIN),
+                null);
+        // кейсы: содержимое из каталога списком, ступень и вес кнопками, проценты сразу (без ввода id)
+        PwpHub.register(
+                PwpHub.Section.ADMIN,
+                "cases_admin",
+                66,
+                UIIcon.STAR,
+                com.pwp.cosmetics.gui.CaseAdminScreen::new,
                 () -> AdminPanel.level().atLeast(AccessLevel.ADMIN),
                 null);
     }

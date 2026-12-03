@@ -64,6 +64,10 @@ public class WarfareOverlay {
     private static final ResourceLocation FLAG_INSURGENCY =
             new ResourceLocation("pwpwarfare", "textures/gui/flags/insurgency.png");
     private static final ResourceLocation FLAG_PMC = new ResourceLocation("pwpwarfare", "textures/gui/flags/pmc.png");
+    private static final ResourceLocation FLAG_GERMANY =
+            new ResourceLocation("pwpwarfare", "textures/gui/flags/germany.png");
+    private static final ResourceLocation FLAG_MILITIA =
+            new ResourceLocation("pwpwarfare", "textures/gui/flags/militia.png");
     private static SquadMapRenderer HUD_SIDE_MAP;
 
     // ------------------------------------------------------------ строки HUD (lang, кэш компонентов)
@@ -330,11 +334,11 @@ public class WarfareOverlay {
         if (currentAmmo != -1) {
             VALUE_OF_AMMO.of(currentAmmo, maxAmmo);
             boolean empty = currentAmmo == 0;
-            // низ-лево над полосой HP (pwp-limits занимает низ стека раньше — priority HIGH)
+            // над полосой HP (pwp-limits занимает низ стека раньше — priority HIGH); HUD v2 — низ-право
             WHud.stackPlate(
                     gui,
                     PWPTheme.Fonts.display(),
-                    WHud.zones().bottomLeftStack(),
+                    com.pwp.coreclient.ui.hud.HudV2.vitalsStack(WHud.zones()),
                     WarfareIcon.GUN,
                     AMMO_LABEL,
                     VALUE_OF_AMMO.string(),
@@ -386,6 +390,10 @@ public class WarfareOverlay {
         ClientData.mapTransition = Mth.lerp(speed, ClientData.mapTransition, target);
         if (!ClientData.isMapOpen && ClientData.mapTransition < 0.001F) {
             ClientData.mapTransition = 0.0F;
+        } else if (com.pigeostudios.pwp.warfare.client.gui.map.MapChrome.V2) {
+            // новый вид быстрой карты (Squad UI-25): строка «позиция · тикеты · время», карта на всю панель
+            com.pigeostudios.pwp.warfare.client.gui.map.QuickMapHud.render(
+                    gui, mc, screenWidth, screenHeight, partialTick, ClientData.mapTransition);
         } else {
             int mapSize = sideMapSize(screenHeight);
             int topBarHeight = SIDE_MAP_TOP_BAR;
@@ -466,6 +474,10 @@ public class WarfareOverlay {
                 return FLAG_INSURGENCY;
             case "pmc":
                 return FLAG_PMC;
+            case "germany":
+                return FLAG_GERMANY;
+            case "militia":
+                return FLAG_MILITIA;
             default:
                 return null;
         }

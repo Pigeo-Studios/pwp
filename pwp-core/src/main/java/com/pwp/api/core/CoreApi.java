@@ -251,6 +251,34 @@ public final class CoreApi {
 
     // ====== CASES ======
 
+    /** Включённые кейсы с предметами и процентами: {@code {data: [{caseId, name, price, items: [{..., chance}]}]}}. */
+    public static CompletableFuture<JsonObject> getCases() {
+        return get("/api/v1/cases");
+    }
+
+    /**
+     * Открыть кейс (только сервер; выпадение считает core одной транзакцией). {@code requestId} — новый UUID на каждое
+     * нажатие: повтор того же номера возвращает уже выпавшее без второго списания.
+     */
+    public static CompletableFuture<JsonObject> openCase(String uuid, String caseId, String requestId) {
+        return post("/api/v1/cases/open", map("uuid", uuid, "caseId", caseId, "requestId", requestId));
+    }
+
+    /** Админ: все кейсы (и выключенные) с процентами + кандидаты из каталога (ножи, скины стволов). */
+    public static CompletableFuture<JsonObject> adminCases() {
+        return get("/api/v1/admin/cases");
+    }
+
+    /** Админ: сохранить кейс {caseId, name, description, price, enabled, items: [{skinId, grade, weight}]}. */
+    public static CompletableFuture<JsonObject> adminSaveCase(JsonObject body) {
+        return post("/api/v1/admin/cases/save", body);
+    }
+
+    /** Распылить свой экземпляр предмета кейса в Coins (только сервер): {@code {data: {coins, balance}}}. */
+    public static CompletableFuture<JsonObject> salvageItem(String uuid, String itemUuid) {
+        return post("/api/v1/cosmetics/salvage", map("uuid", uuid, "itemUuid", itemUuid));
+    }
+
     // ====== LEADERBOARD ======
 
     public static CompletableFuture<JsonObject> getLeaderboard(String orderBy, int page, int limit) {

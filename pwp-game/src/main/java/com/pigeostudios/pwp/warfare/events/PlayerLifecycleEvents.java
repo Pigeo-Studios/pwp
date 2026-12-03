@@ -180,7 +180,7 @@ public final class PlayerLifecycleEvents {
                             && isTeamkill
                             && !byStrike
                             && !com.pwp.api.bot.Bots.isBot(victim)) {
-                        DownedHandler.handleTeamkill(killer);
+                        DownedHandler.handleTeamkill(killer, victim);
                     }
 
                     if (killer == victim) {

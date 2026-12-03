@@ -3,12 +3,12 @@
 # TaCZ раскладываются по следующим слотам). Лимиты — KitLimits.SQUAD_RULES (pwp-logic, тест сверяет).
 kitName = "Sapper"
 category = "SPECIALIST"
-description = "{faction} · Сапёр — мины, C4 и разбор укреплений; чинит технику · Оружие: {primary} · Альтернативы: коллиматор, оптика"
+description = "{faction} · Сапёр — мины, C4 и разбор укреплений; чинит технику · Оружие: {primary} · Альтернативы: коллиматор, оптика, другие мины"
 leaderOnly = false
 maxPerTeam = -1
 maxPerSquad = 1
 minSquadPlayers = 4
-slotSkins = { 41 = ["__ALT__PRIMARY"], 42 = ["__ALT__PRIMARY"] }
+slotSkins = { 41 = ["__ALT__PRIMARY"], 42 = ["__ALT__PRIMARY"], 47 = ["__ALT__SPECIAL"] }
 
 [[items]]
 slot = 0
@@ -135,3 +135,9 @@ slot = 42
 resupply = false
 saveNbt = true
 item = { use = "primary", scope = "$optic", label = "optic" }
+
+[[items]]
+slot = 47
+resupply = true
+saveNbt = false
+item = "$sapper_mine_alt"

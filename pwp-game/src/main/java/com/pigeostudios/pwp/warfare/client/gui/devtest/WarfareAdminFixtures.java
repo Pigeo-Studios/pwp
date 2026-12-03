@@ -74,12 +74,19 @@ public final class WarfareAdminFixtures {
                         s("Россия"), "russia", "37", false, 5, 9, 0, 0, 0, 1, 2, 0, 310, 1620)
                 .withSampleData()
                 .withOutcome("pyrrhic", (byte) 2, "ukraine"));
+        // вкладка «Вклад и прогресс» сразу (блоки после сцены; сцена — warfare.victory.reel_*)
+        UiGallery.register("warfare.victory.contribution", () -> new VictoryScreen(
+                        s("Украина"), "ukraine", "142", true, 23, 7, 2, 1, 1, 4, 9, 6, 4820, 1834)
+                .withSampleData()
+                .withContributionTab()
+                .withOutcome("decisive", (byte) 1, "russia"));
         UiGallery.register(
                 "warfare.victory.red",
                 () -> new VictoryScreen(
                         s("Россия"), "russia", s("Все точки захвачены"), false, 0, 0, 0, 0, 0, 0, 0, 0, 0, 45));
         UiGallery.register("warfare.intro", com.pigeostudios.pwp.warfare.client.MatchIntroOverlay::previewScreen);
         UiGallery.register("warfare.divisions", com.pigeostudios.pwp.warfare.client.gui.DivisionMatchupScreen::preview);
+        UiGallery.register("warfare.divisionvote", com.pigeostudios.pwp.warfare.client.gui.DivisionVoteScreen::preview);
         UiGallery.register("warfare.downed", () -> DownedScreen.preview(90));
         UiGallery.register("warfare.downed.critical", () -> DownedScreen.preview(12));
         UiGallery.register("warfare.admin.config", () -> new WarfareConfigScreen(null).asPreview());

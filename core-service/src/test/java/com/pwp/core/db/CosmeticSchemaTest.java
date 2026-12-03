@@ -33,7 +33,7 @@ class CosmeticSchemaTest {
         Map<String, Map<String, String>> fromCode = tables(String.join(" ", DatabaseManager.cosmeticTables()));
         for (String t : List.of(
                 "player_cosmetics", "player_equipment", "shop_items", "operation_logs", "donation_transactions",
-                "player_mastery")) {
+                "player_mastery", "case_openings", "skin_serials")) {
             assertTrue(fromCode.containsKey(t), "core не создаёт " + t);
             assertTrue(fromSql.containsKey(t), "schema.sql без " + t);
             assertEquals(fromSql.get(t), fromCode.get(t), t);

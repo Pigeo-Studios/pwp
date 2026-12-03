@@ -45,8 +45,31 @@ public class CrateRadialScreen extends SupplyRadialScreen {
     }
 
     @Override
+    protected com.pigeostudios.pwp.warfare.client.gui.ui.WarfareIcon costIcon() {
+        // ящик боеприпасов — патроны, ящик стройки — молоток
+        return ammoCrate
+                ? com.pigeostudios.pwp.warfare.client.gui.ui.WarfareIcon.AMMO
+                : com.pigeostudios.pwp.warfare.client.gui.ui.WarfareIcon.HAMMER;
+    }
+
+    /** Остаток ящика над диском (Squad D_1153), полоса — от полного ящика. */
+    @Override
+    protected java.util.List<Chip> supplyChips() {
+        return java.util.List.of(new Chip(
+                costIcon(),
+                materials,
+                WarfareConfig.SUPPLY_CRATE_MATERIALS.get(),
+                ammoCrate
+                        ? com.pigeostudios.pwp.warfare.client.gui.ui.WTheme.HUD_DANGER
+                        : com.pwp.coreclient.gui.theme.PWPTheme.Colors.ACCENT));
+    }
+
+    @Override
     protected Component centerInfo() {
+        // ящик патронов — «Боеприпасы», ящик стройки — «Стройматериалы» (было «Материалы» у обоих, проба 03.12)
         return Component.translatable(
-                "gui.pwpwarfare.radial.materials_of", materials, WarfareConfig.SUPPLY_CRATE_MATERIALS.get());
+                ammoCrate ? "pwp_ui_game.radial.crate_ammo_of" : "pwp_ui_game.radial.crate_build_of",
+                materials,
+                WarfareConfig.SUPPLY_CRATE_MATERIALS.get());
     }
 }

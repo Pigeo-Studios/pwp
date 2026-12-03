@@ -1,6 +1,10 @@
 role = "assault"
 primary = { gun = "type56" }
+description = "{faction} · Штурмовик — ближний бой и зачистка зданий · Оружие: {primary} · Альтернативы: оптика, с глушителем, коктейли Молотова"
+slotSkins = { 41 = ["__ALT__PRIMARY"], 42 = ["__ALT__PRIMARY"], 48 = ["__ALT__THROWABLE"] }
 
 [slots]
 38 = false
 39 = false
+# вариант гранат: коктейли Молотова вместо осколочных
+48 = { item = { id = "lrtactical:throwable", Count = 2, tag = { ThrowableId = "lrtactical:molotov" } }, resupply = true }

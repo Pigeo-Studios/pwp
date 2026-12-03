@@ -1,6 +1,5 @@
 package com.pigeostudios.pwp.warfare.client.gui;
 
-import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.pigeostudios.pwp.warfare.client.ModKeyBindings;
@@ -10,6 +9,7 @@ import com.pigeostudios.pwp.warfare.client.gui.ui.WarfareRadialScreen;
 import com.pigeostudios.pwp.warfare.client.gui.ui.WarfareRadialScreen.Hold;
 import com.pigeostudios.pwp.warfare.network.PacketHandler;
 import com.pigeostudios.pwp.warfare.server.VehicleActionService;
+import com.pigeostudios.pwp.warfare.vehicles.VehicleRadialPlan;
 import com.pwp.coreclient.network.data.ClientDataResponses;
 import com.pwp.coreclient.network.data.DataRequest;
 import java.util.ArrayList;
@@ -72,6 +72,7 @@ public class VehicleRadialScreen extends WarfareRadialScreen {
         Minecraft mc = Minecraft.getInstance();
         if (e.getAction() != 1 || mc.screen != null || mc.player == null) return;
         if (!ModKeyBindings.VEHICLE_MENU_KEY.matches(e.getKey(), e.getScanCode())) return;
+        if (com.pigeostudios.pwp.warfare.client.gui.ui.WarfareRadialScreen.justClosedByKey()) return;
         Entity target = mc.player.getVehicle();
         if (target == null && mc.hitResult instanceof EntityHitResult hit) target = hit.getEntity();
         if (target == null) {
@@ -86,7 +87,9 @@ public class VehicleRadialScreen extends WarfareRadialScreen {
             }
             return;
         }
-        mc.setScreen(new VehicleRadialScreen(target.getRootVehicle().getId()));
+        // держи → наведи → отпусти (Squad); короткое нажатие — меню для кликов
+        mc.setScreen(
+                new VehicleRadialScreen(target.getRootVehicle().getId()).openedBy(ModKeyBindings.VEHICLE_MENU_KEY));
     }
 
     @Override
@@ -95,7 +98,14 @@ public class VehicleRadialScreen extends WarfareRadialScreen {
         requestState();
     }
 
+    /** Галерея: состояние машины из фикстуры (вместе с {@link #asPreview()} — без запросов к серверу). */
+    public VehicleRadialScreen withState(JsonObject fixture) {
+        this.state = fixture;
+        return this;
+    }
+
     private void requestState() {
+        if (isPreview()) return; // превью не шлёт пакетов
         JsonObject q = new JsonObject();
         q.addProperty("entityId", entityId);
         com.pwp.coreclient.network.PacketHandler.INSTANCE.sendToServer(
@@ -192,7 +202,7 @@ public class VehicleRadialScreen extends WarfareRadialScreen {
     }
 
     private static Entry disabled(Component label, Component reason) {
-        return new Entry(label, WarfareIcon.VEHICLE, reason, WTheme.HUD_VALUE, false, null);
+        return Entry.disabled(label, WarfareIcon.VEHICLE, reason);
     }
 
     private Runnable act(String action, String target) {
@@ -223,89 +233,177 @@ public class VehicleRadialScreen extends WarfareRadialScreen {
         return Component.translatable("gui.pwpwarfare.vehicle_menu." + key, args);
     }
 
+    /** Запас машины снабжения — фишками над диском (Squad A_1850: патроны и стройка с полосой). */
+    @Override
+    protected List<Chip> supplyChips() {
+        if (state == null || num("cap") <= 0) return List.of();
+        return List.of(
+                new Chip(WarfareIcon.AMMO, num("ammo"), num("cap"), WTheme.HUD_DANGER),
+                new Chip(
+                        WarfareIcon.HAMMER,
+                        num("build"),
+                        num("cap"),
+                        com.pwp.coreclient.gui.theme.PWPTheme.Colors.ACCENT));
+    }
+
     @Override
     protected List<Entry> entries() {
         List<Entry> out = new ArrayList<>();
         if (state == null) {
-            out.add(new Entry(t("loading"), WarfareIcon.CLOCK, null, WTheme.HUD_VALUE, false, null));
+            out.add(Entry.disabled(t("loading"), WarfareIcon.CLOCK, null));
             return out;
         }
-        JsonArray actions = state.getAsJsonArray("actions");
-        JsonArray requests = state.getAsJsonArray("requests");
-        engineEntry(out);
-        for (var el : actions) {
-            switch (el.getAsString()) {
-                case "load_split" -> {
-                    // на мейне — расклад на выбор: больше стройки или больше патронов
-                    for (int pct : com.pigeostudios.pwp.warfare.build.TruckSupply.SPLITS) {
-                        int b = com.pigeostudios.pwp.warfare.build.TruckSupply.splitBuild(num("cap"), pct);
-                        out.add(Entry.of(
-                                        t("split." + pct),
-                                        pct >= 50 ? WarfareIcon.HAMMER : WarfareIcon.AMMO,
-                                        act("load_split", String.valueOf(pct)))
-                                .detail(t("split_detail", b, num("cap") - b)));
-                    }
-                }
-                case "unload_all" -> out.add(Entry.of(t("unload_all"), WarfareIcon.CRATE, act("unload_all", ""))
-                        .detail(t("split_detail", num("build"), num("ammo"))));
-                case "unload_build" -> out.add(Entry.of(t("unload_build"), WarfareIcon.HAMMER, act("unload_build", ""))
-                        .detail(t("truck_build", num("build"), num("cap"))));
-                case "unload_ammo" -> out.add(Entry.of(t("unload_ammo"), WarfareIcon.AMMO, act("unload_ammo", ""))
-                        .detail(t("truck_ammo", num("ammo"), num("cap"))));
-                case "load_build" -> out.add(Entry.of(t("load_build"), WarfareIcon.HAMMER, act("load_build", ""))
-                        .detail(t("truck_build", num("build"), num("cap"))));
-                case "load_ammo" -> out.add(Entry.of(t("load_ammo"), WarfareIcon.AMMO, act("load_ammo", ""))
-                        .detail(t("truck_ammo", num("ammo"), num("cap"))));
-                case "rearm" -> out.add(Entry.of(t("rearm"), WarfareIcon.AMMO, act("rearm", ""))
-                        .detail(t("mats", state.has("mats") ? state.get("mats").getAsInt() : 0)));
-                case "roles" -> out.add(Entry.of(t("roles"), WarfareIcon.PERSON, this::openRoles));
-                case "enter" -> out.add(Entry.of(t("enter"), WarfareIcon.VEHICLE, act("enter", ""))
-                        .detail(t("enter.detail", num("free")))
-                        .accent(WTheme.STATUS_OK));
-                case "claim" -> out.add(Entry.of(t("claim"), WarfareIcon.SQUAD, act("claim", "")));
-                case "lock" -> out.add(
-                        Entry.of(t("lock"), WarfareIcon.LOCK, act("lock", "")).detail(t("lock.detail")));
-                case "unlock" -> out.add(Entry.of(t("unlock"), WarfareIcon.LOCK, act("unlock", "")));
-                case "release" -> out.add(Entry.of(t("release"), WarfareIcon.MINUS, act("release", "")));
-                case "request_drive" -> out.add(Entry.of(t("request"), WarfareIcon.VEHICLE, act("request_drive", "")));
-                case "admin_return" -> out.add(Entry.of(t("admin.return"), WarfareIcon.TRASH, act("admin_return", ""))
-                        .detail(t("admin.return.detail"))
-                        .accent(WTheme.HUD_DANGER));
-                case "admin_respawn" -> out.add(
-                        Entry.of(t("admin.respawn"), WarfareIcon.VEHICLE, act("admin_respawn", ""))
-                                .detail(t("admin.respawn.detail"))
-                                .accent(WTheme.HUD_DANGER));
-                default -> {}
-            }
-        }
-        // раздел «Пассажиры» лидера: высадить / пересадить каждого (до MAX_REQUESTS человек — радиалка не резиновая)
+        List<String> actions = new ArrayList<>();
+        for (var el : state.getAsJsonArray("actions")) actions.add(el.getAsString());
+        List<Entry> engine = new ArrayList<>();
+        engineEntry(engine);
+        // раскладка по кольцу и папкам — правило VehicleRadialPlan (pwp-logic, тест): снабжение на первом кольце,
+        // закрепление/пассажиры/запросы/админ — папками, папка из одного пункта не открывается
+        List<String> passengers = new ArrayList<>();
         if (state.has("passengers")) {
-            int n = 0;
             for (var el : state.getAsJsonArray("passengers")) {
-                if (n++ >= MAX_REQUESTS) break;
-                JsonObject ps = el.getAsJsonObject();
-                String uuid = ps.get("uuid").getAsString();
-                String name = ps.get("name").getAsString();
-                out.add(Entry.of(t("passenger.move", name), WarfareIcon.PERSON, act("move_seat", uuid))
-                        .detail(t("passenger.seat", ps.get("seat").getAsInt())));
-                out.add(Entry.of(t("passenger.eject", name), WarfareIcon.MINUS, act("eject", uuid))
-                        .accent(WTheme.HUD_DANGER));
+                if (passengers.size() >= MAX_REQUESTS) break;
+                passengers.add(el.getAsJsonObject().get("uuid").getAsString());
             }
         }
-        boolean answers = false;
-        for (var el : actions) answers |= el.getAsString().equals("approve");
-        if (answers) {
-            int n = 0;
-            for (var r : requests) {
-                if (n++ >= MAX_REQUESTS) break;
-                String uuid = r.getAsJsonObject().get("uuid").getAsString();
-                String name = r.getAsJsonObject().get("name").getAsString();
-                out.add(Entry.of(t("approve", name), WarfareIcon.PLUS, act("approve", uuid)));
-                out.add(Entry.of(t("deny", name), WarfareIcon.TRASH, act("deny", uuid))
-                        .accent(WTheme.HUD_DANGER));
+        List<String> requests = new ArrayList<>();
+        if (state.has("requests")) {
+            for (var r : state.getAsJsonArray("requests")) {
+                if (requests.size() >= MAX_REQUESTS) break;
+                requests.add(r.getAsJsonObject().get("uuid").getAsString());
             }
         }
-        if (out.isEmpty()) out.add(new Entry(t("none"), WarfareIcon.VEHICLE, null, WTheme.HUD_VALUE, false, null));
+        for (VehicleRadialPlan.Node n : VehicleRadialPlan.plan(actions, !engine.isEmpty(), passengers, requests)) {
+            if (!n.isGroup()) {
+                if ("engine".equals(n.action())) out.addAll(engine);
+                else {
+                    Entry e = entry(n.action());
+                    if (e != null) out.add(e);
+                }
+                continue;
+            }
+            List<String> kids = n.children();
+            VehicleRadialPlan.Group g = n.group();
+            out.add(Entry.folder(group(g), groupIcon(g), () -> {
+                List<Entry> list = new ArrayList<>();
+                if (g == VehicleRadialPlan.Group.SPLIT) list.addAll(splits());
+                else
+                    for (String a : kids) {
+                        Entry e = entry(a);
+                        if (e != null) list.add(e);
+                    }
+                return list;
+            }));
+        }
+        if (out.isEmpty()) out.add(Entry.disabled(t("none"), WarfareIcon.VEHICLE, null));
         return out;
+    }
+
+    private static Component group(VehicleRadialPlan.Group g) {
+        return Component.translatable("pwp_ui_radial.vehicle.group." + g.name().toLowerCase(java.util.Locale.ROOT));
+    }
+
+    private static WarfareIcon groupIcon(VehicleRadialPlan.Group g) {
+        return switch (g) {
+            case SPLIT -> WarfareIcon.CRATE;
+            case LOGISTICS -> WarfareIcon.HAMMER;
+            case CLAIM -> WarfareIcon.LOCK;
+            case PASSENGERS -> WarfareIcon.PERSON;
+            case REQUESTS -> WarfareIcon.CHAT;
+            case ADMIN -> WarfareIcon.WRENCH;
+        };
+    }
+
+    /** «Загрузить в мейне»: пропорции стройки и патронов (прежние пять вариантов — теперь второй уровень). */
+    private List<Entry> splits() {
+        List<Entry> out = new ArrayList<>();
+        for (int pct : com.pigeostudios.pwp.warfare.build.TruckSupply.SPLITS) {
+            int b = com.pigeostudios.pwp.warfare.build.TruckSupply.splitBuild(num("cap"), pct);
+            out.add(Entry.of(
+                            t("split." + pct),
+                            pct >= 50 ? WarfareIcon.HAMMER : WarfareIcon.AMMO,
+                            act("load_split", String.valueOf(pct)))
+                    .description(t("split_detail", b, num("cap") - b)));
+        }
+        return out;
+    }
+
+    /** Имя по uuid из списка пассажиров или просивших. */
+    private String nameOf(String key, String uuid) {
+        if (!state.has(key)) return "?";
+        for (var el : state.getAsJsonArray(key)) {
+            JsonObject o = el.getAsJsonObject();
+            if (o.get("uuid").getAsString().equals(uuid)) return o.get("name").getAsString();
+        }
+        return "?";
+    }
+
+    private int seatOf(String uuid) {
+        if (!state.has("passengers")) return 0;
+        for (var el : state.getAsJsonArray("passengers")) {
+            JsonObject o = el.getAsJsonObject();
+            if (o.get("uuid").getAsString().equals(uuid)) return o.get("seat").getAsInt();
+        }
+        return 0;
+    }
+
+    private int mats() {
+        return state.has("mats") ? state.get("mats").getAsInt() : 0;
+    }
+
+    /** Пункт одного действия сервера (с целью — {@code "<действие>:<uuid>"}); неизвестное — null. */
+    private Entry entry(String a) {
+        int colon = a.indexOf(':');
+        if (colon > 0) {
+            String kind = a.substring(0, colon), uuid = a.substring(colon + 1);
+            return switch (kind) {
+                case "move_seat" -> Entry.of(
+                                t("passenger.move", nameOf("passengers", uuid)),
+                                WarfareIcon.PERSON,
+                                act("move_seat", uuid))
+                        .description(t("passenger.seat", seatOf(uuid)));
+                case "eject" -> Entry.of(
+                                t("passenger.eject", nameOf("passengers", uuid)), WarfareIcon.MINUS, act("eject", uuid))
+                        .accent(WTheme.HUD_DANGER);
+                case "approve" -> Entry.of(
+                        t("approve", nameOf("requests", uuid)), WarfareIcon.PLUS, act("approve", uuid));
+                case "deny" -> Entry.of(t("deny", nameOf("requests", uuid)), WarfareIcon.TRASH, act("deny", uuid))
+                        .accent(WTheme.HUD_DANGER);
+                default -> null;
+            };
+        }
+        // у каждого действия свой значок (проба 03.12: «выгрузить» и «загрузить» были одинаковыми молотками и
+        // патронами): выгрузка в ФОБ — значок ресурса, загрузка с ФОБа — лопата/ствол, пополнить кит — рюкзак
+        return switch (a) {
+            case "unload_all" -> Entry.of(t("unload_all"), WarfareIcon.CRATE, act("unload_all", ""))
+                    .description(t("split_detail", num("build"), num("ammo")));
+            case "unload_build" -> Entry.of(t("unload_build"), WarfareIcon.HAMMER, act("unload_build", ""))
+                    .description(t("truck_build", num("build"), num("cap")));
+            case "unload_ammo" -> Entry.of(t("unload_ammo"), WarfareIcon.AMMO, act("unload_ammo", ""))
+                    .description(t("truck_ammo", num("ammo"), num("cap")));
+            case "load_build" -> Entry.of(t("load_build"), WarfareIcon.SHOVEL, act("load_build", ""))
+                    .description(t("truck_build", num("build"), num("cap")));
+            case "load_ammo" -> Entry.of(t("load_ammo"), WarfareIcon.GUN, act("load_ammo", ""))
+                    .description(t("truck_ammo", num("ammo"), num("cap")));
+            case "rearm" -> Entry.of(t("rearm"), WarfareIcon.BACKPACK, act("rearm", ""))
+                    .description(t("mats", mats()));
+            case "roles" -> Entry.of(t("roles"), WarfareIcon.PERSON, this::openRoles);
+            case "enter" -> Entry.of(t("enter"), WarfareIcon.VEHICLE, act("enter", ""))
+                    .detail(t("enter.detail", num("free")))
+                    .accent(WTheme.STATUS_OK);
+            case "claim" -> Entry.of(t("claim"), WarfareIcon.SQUAD, act("claim", ""));
+            case "lock" -> Entry.of(t("lock"), WarfareIcon.LOCK, act("lock", ""))
+                    .description(t("lock.detail"));
+            case "unlock" -> Entry.of(t("unlock"), WarfareIcon.LOCK, act("unlock", ""));
+            case "release" -> Entry.of(t("release"), WarfareIcon.MINUS, act("release", ""));
+            case "request_drive" -> Entry.of(t("request"), WarfareIcon.VEHICLE, act("request_drive", ""));
+            case "admin_return" -> Entry.of(t("admin.return"), WarfareIcon.TRASH, act("admin_return", ""))
+                    .description(t("admin.return.detail"))
+                    .accent(WTheme.HUD_DANGER);
+            case "admin_respawn" -> Entry.of(t("admin.respawn"), WarfareIcon.VEHICLE, act("admin_respawn", ""))
+                    .description(t("admin.respawn.detail"))
+                    .accent(WTheme.HUD_DANGER);
+            default -> null;
+        };
     }
 }

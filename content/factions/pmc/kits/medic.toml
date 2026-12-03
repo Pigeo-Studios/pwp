@@ -1,2 +1,2 @@
 role = "medic"
-primary = { gun = "scar_l", muzzle = "tacz:muzzle_compensator_trident", grip = "gucci_attachments:grip_vert6" }
+primary = { gun = "mk18", muzzle = "tacz:muzzle_compensator_trident", grip = "gucci_attachments:grip_vert6" }

@@ -77,6 +77,13 @@ public class PacketSyncGameData {
     public final int redArtTimer;
     public final String blueArtReqName;
     public final String redArtReqName;
+    /**
+     * Прошло тиков боя от GO по серверу ({@code -1} — боя нет; {@code MatchClock}). На сервере берётся в конструкторе из
+     * {@link com.pigeostudios.pwp.warfare.server.MatchClockService}, на клиенте {@link #decode} перезаписывает
+     * прочитанным. Пишется в конец пакета; клиент читает, только если байты есть (старый сервер — {@code -1}), так что
+     * старые и новые клиент/сервер совместимы без подъёма {@code PROTOCOL_VERSION}.
+     */
+    public long matchElapsedTicks;
 
     public PacketSyncGameData(
             int blueTickets,
@@ -197,6 +204,7 @@ public class PacketSyncGameData {
         this.redArtReqName = redArtReqName;
         this.blueReady = blueReady;
         this.redReady = redReady;
+        this.matchElapsedTicks = com.pigeostudios.pwp.warfare.server.MatchClockService.elapsedTicks();
     }
 
     public static void encode(PacketSyncGameData msg, FriendlyByteBuf buf) {
@@ -308,6 +316,8 @@ public class PacketSyncGameData {
         buf.writeUtf(msg.redArtReqName);
         buf.writeBoolean(msg.blueReady);
         buf.writeBoolean(msg.redReady);
+        // время боя — последним полем (+1: без боя пишется 0, а не 10-байтовое отрицательное)
+        buf.writeVarLong(Math.max(-1L, msg.matchElapsedTicks) + 1L);
     }
 
     public static PacketSyncGameData decode(FriendlyByteBuf buf) {
@@ -414,7 +424,9 @@ public class PacketSyncGameData {
         String rARN = buf.readUtf();
         boolean bReady = buf.readBoolean();
         boolean rReady = buf.readBoolean();
-        return new PacketSyncGameData(
+        // старый сервер этого поля не пишет — времени боя нет (клиент считает по-старому)
+        long elapsed = buf.isReadable() ? buf.readVarLong() - 1L : -1L;
+        PacketSyncGameData msg = new PacketSyncGameData(
                 bT,
                 rT,
                 bPC,
@@ -474,6 +486,8 @@ public class PacketSyncGameData {
                 rARN,
                 bReady,
                 rReady);
+        msg.matchElapsedTicks = elapsed;
+        return msg;
     }
 
     // Передаёт полный снимок игровых данных клиентскому обработчику

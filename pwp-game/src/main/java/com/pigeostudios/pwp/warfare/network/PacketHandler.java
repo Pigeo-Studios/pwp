@@ -39,7 +39,7 @@ public class PacketHandler {
     // 23 — в TeamResult секунды кулдауна смены команды (причина с секундами в меню K)
     // 24 — прикапывание мин (MineBurialService)
     // 25 — наблюдение модератора (ObserverPackets)
-    private static final String PROTOCOL_VERSION = "26";
+    private static final String PROTOCOL_VERSION = "27";
 
     public static final SimpleChannel INSTANCE = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("pwpwarfare:main"),
@@ -413,6 +413,12 @@ public class PacketHandler {
         id = com.pigeostudios.pwp.warfare.server.DragService.register(INSTANCE, id);
         // 26: артналёт с формой (круг / прямоугольник)
         id = com.pigeostudios.pwp.warfare.server.CommanderAbilities.registerV26(INSTANCE, id);
+        // 27 (01.12.2026): раненый видит, кто и на сколько его поднимает
+        id = com.pigeostudios.pwp.warfare.server.ReviveFeedback.register(INSTANCE, id);
+        // 27: голосование команды за дивизию — приглашение и голос
+        id = com.pigeostudios.pwp.warfare.server.DivisionVoteService.register(INSTANCE, id);
+        // строка командира: сложить полномочия / снять кандидатуру (только C2S, старым клиентам не мешает)
+        id = com.pigeostudios.pwp.warfare.squad.CommanderOfficeService.register(INSTANCE, id);
     }
 
     private static String getFactionName(String currentFaction, boolean isBlue) {
@@ -601,8 +607,8 @@ public class PacketHandler {
             boolean rBlocked,
             String viewer) {
         // запрос арты чужой команды врагу не показываем
-        var blueArt = TeamVisibility.visible("BLUE", viewer) ? data.match.blueArtRequest : null;
-        var redArt = TeamVisibility.visible("RED", viewer) ? data.match.redArtRequest : null;
+        var blueArt = TeamVisibility.visible("BLUE", viewer) ? data.match.artRequest("BLUE") : null;
+        var redArt = TeamVisibility.visible("RED", viewer) ? data.match.artRequest("RED") : null;
         boolean hasBlue = !data.structures.blueRallies.isEmpty();
         boolean hasRed = !data.structures.redRallies.isEmpty();
         String bName = getFactionName(data.match.blueFaction, true);

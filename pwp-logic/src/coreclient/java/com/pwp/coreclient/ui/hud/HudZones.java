@@ -76,6 +76,18 @@ public final class HudZones {
     public static final float SCALE_MIN = 0.5F;
     public static final float SCALE_MAX = 2F;
 
+    /**
+     * Блок оружия TaCZ справа внизу ({@code GunHudOverlay}, tacz 1.2.0; координаты — из байткода: значок ствола {@code
+     * (w−117, h−44)} 39×13, черта {@code w−75…w−74 × h−43…h−25}, патроны ×1,5 с {@code (w−70, h−43)}, запас ×0,8 и
+     * строка версии ×0,5 на {@code h−29}). Рисуется в пикселях GUI, без масштаба HUD: ширина и высота от правого нижнего
+     * угла экрана.
+     */
+    public static final int GUN_HUD_W = 118;
+
+    public static final int GUN_HUD_H = 45;
+    /** Нижний край блока оружия TaCZ над низом экрана (строка версии кончается ≈ h−25; с запасом). */
+    public static final int GUN_HUD_BOTTOM = 19;
+
     /** Шаг уменьшения масштаба, когда HUD не помещается даже ужатым. */
     public static final float SCALE_STEP = 0.05F;
 
@@ -84,6 +96,8 @@ public final class HudZones {
     private final float scale;
     private final float requestedScale;
     private final boolean fits;
+    /** HUD v2: низ-право стоит над блоком оружия TaCZ ({@link #gunHud()}), а не на линии хотбара. */
+    private final boolean gunReserve;
 
     private final Rect topBand;
     private final Rect phaseTimer;
@@ -117,7 +131,8 @@ public final class HudZones {
     private int besideW;
     private int besideH;
 
-    private HudZones(int guiW, int guiH, float hudScale, float requestedScale) {
+    private HudZones(int guiW, int guiH, float hudScale, float requestedScale, boolean gunReserve) {
+        this.gunReserve = gunReserve;
         this.width = Math.max(0, guiW);
         this.height = Math.max(0, guiH);
         this.scale = clampScale(hudScale);
@@ -179,9 +194,14 @@ public final class HudZones {
         // ---------------------------------------------------- низ-лево / низ-право
         int bsw = Math.max(0, Math.min(u(BOTTOM_SIDE_W), bx - gap - edge));
         int bsh = u(BOTTOM_SIDE_H);
-        int bsy = hotbar.bottom() - bsh; // рядом с хотбаром, низ по одной линии
+        // рядом с хотбаром, низ по одной линии — но не ниже поля HUD: ужатый хотбар (отступ 4) уводил HP/БК за поле
+        // у окна 854 × 480 (OUT_OF_BOUNDS slot4, плашка [8,220,71,16] при поле 8)
+        int bsy = Math.min(hotbar.bottom(), height - edge) - bsh;
         bottomLeft = new Rect(edge, bsy, bsw, bsh);
-        bottomRight = new Rect(width - edge - bsw, bsy, bsw, bsh);
+        // HUD v2: HP/БК/выносливость — низ-право (у Squad низ-лево отдан списку отряда), но над блоком оружия TaCZ:
+        // на линии хотбара плашки ложились на значок ствола и счёт патронов
+        int brY = gunReserve ? Math.min(bsy, height - GUN_HUD_H - gap - bsh) : bsy;
+        bottomRight = new Rect(width - edge - bsw, Math.max(0, brY), bsw, bsh);
 
         // ---------------------------------------------------- колонки (высота)
         int leftBottom = columnBottom(leftX, sideW, bottomCenterTop, bx, bottomW, bottomLeft, gap);
@@ -204,12 +224,55 @@ public final class HudZones {
      * уменьшается шагами {@link #SCALE_STEP} до {@link #SCALE_MIN}; {@link #scale()} — итоговый.
      */
     public static HudZones layout(int guiW, int guiH, float hudScale) {
+        return layout(guiW, guiH, hudScale, false);
+    }
+
+    /** То же; {@code gunReserve} — HUD v2: низ-право над блоком оружия TaCZ ({@link #gunHud()}). */
+    public static HudZones layout(int guiW, int guiH, float hudScale, boolean gunReserve) {
         float req = clampScale(hudScale);
-        HudZones z = new HudZones(guiW, guiH, req, req);
+        HudZones z = new HudZones(guiW, guiH, req, req, gunReserve);
         for (float s = req - SCALE_STEP; !z.fits && s >= SCALE_MIN - 1e-4F; s -= SCALE_STEP) {
-            z = new HudZones(guiW, guiH, s, req);
+            z = new HudZones(guiW, guiH, s, req, gunReserve);
         }
         return z;
+    }
+
+    /** Место блока оружия TaCZ справа внизу (GUI); его рисует TaCZ, PWP туда не кладёт ничего при HUD v2. */
+    public Rect gunHud() {
+        int w = Math.min(GUN_HUD_W, width);
+        return new Rect(width - w, Math.max(0, height - GUN_HUD_H), w, GUN_HUD_H - GUN_HUD_BOTTOM);
+    }
+
+    /**
+     * HUD техники SBW 0.8.9.2 слева внизу ({@code VehicleHudOverlay}, координаты из байткода): места — строки через
+     * {@link #SBW_SEAT_STEP} вверх от {@code h−}{@link #SBW_SEAT_BASE} (значок с x=30, ник с x=42); полосы энергии и
+     * прочности x 10…80 на {@code h−22…h−6}; скорость, шасси, мотор — с x=85 на {@code h−22} и {@code h−13}. Рисуется
+     * в пикселях GUI без масштаба HUD. Список отряда в машине стоит над этим прямоугольником (правило — здесь, тест
+     * {@code HudSquadLayoutTest}); ширина взята с запасом под строку мотора FCP («Кнопка 4 ▭»).
+     *
+     * @param seats мест в машине (SBW рисует строку на каждое, пустые — «---»)
+     */
+    public Rect sbwVehicleHud(int seats) {
+        int n = Math.max(1, seats);
+        int top = height - Math.max(SBW_BARS_TOP, SBW_SEAT_BASE + (n - 1) * SBW_SEAT_STEP) - SBW_MARGIN;
+        top = Math.max(0, top);
+        return new Rect(0, top, Math.min(SBW_VEHICLE_W, width), height - top);
+    }
+
+    /** Нижняя строка списка мест SBW: {@code h − 35}. */
+    public static final int SBW_SEAT_BASE = 35;
+    /** Шаг строк списка мест SBW. */
+    public static final int SBW_SEAT_STEP = 12;
+    /** Верх полос и строки скорости SBW: {@code h − 22} (без поправки на бронепластину Curios). */
+    public static final int SBW_BARS_TOP = 22;
+    /** Запас над верхней строкой SBW (тень текста, значок места 8 px). */
+    public static final int SBW_MARGIN = 2;
+    /** Ширина HUD техники SBW слева (ник места до ≈ x 42+100, мотор FCP до ≈ x 245). */
+    public static final int SBW_VEHICLE_W = 250;
+
+    /** Раскладка с резервом под блок оружия TaCZ (HUD v2). */
+    public boolean gunReserve() {
+        return gunReserve;
     }
 
     public static float clampScale(float s) {
@@ -416,6 +479,17 @@ public final class HudZones {
         return Math.min(requested, bottomLeft.y() - u(GAP));
     }
 
+    /**
+     * Низ чата, когда низ-лево занят чужим блоком высотой {@code reserve} GUI-пикселей от нижнего края (места в
+     * технике у HUD SBW): чат встаёт над ним с зазором (живая игра 02.12: «… теперь сидит на …» ложилось на список мест
+     * [2]–[4]). {@code reserve} ≤ 0 — как {@link #chatBottom(int)}.
+     */
+    public int chatBottom(int requested, int reserve) {
+        int base = chatBottom(requested);
+        if (reserve <= 0) return base;
+        return Math.min(base, height() - reserve - u(GAP));
+    }
+
     // ================================================================ стек
 
     /**
@@ -601,10 +675,18 @@ public final class HudZones {
         private HudZones zones;
 
         public HudZones get(int guiW, int guiH, float hudScale) {
+            return get(guiW, guiH, hudScale, false);
+        }
+
+        public HudZones get(int guiW, int guiH, float hudScale, boolean gunReserve) {
             float s = clampScale(hudScale);
             HudZones z = zones;
-            if (z == null || z.width != guiW || z.height != guiH || z.requestedScale != s) {
-                z = layout(guiW, guiH, s);
+            if (z == null
+                    || z.width != guiW
+                    || z.height != guiH
+                    || z.requestedScale != s
+                    || z.gunReserve != gunReserve) {
+                z = layout(guiW, guiH, s, gunReserve);
                 zones = z;
             }
             return z;

@@ -9,7 +9,7 @@
     "mode": "aas",
     "modeDisplayName": "Наступление и оборона",
 
-    "availableFactions": ["ukraine", "russia", "usa", "nato", "insurgency", "pmc"],
+    "availableFactions": ["ukraine", "russia", "usa", "nato", "insurgency", "pmc", "germany", "militia"],
 
     "modes": {
         "invasion": {

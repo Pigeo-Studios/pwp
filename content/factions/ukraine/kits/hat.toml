@@ -1,5 +1,5 @@
 role = "hat"
-primary = { gun = "ak74m" }
+primary = { gun = "ak74m_t" }
 
 [slots]
 28 = false

@@ -30,8 +30,11 @@ public final class UiGallery {
     private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(UiGallery.class);
 
     private static final Map<String, Supplier<Screen>> SCREENS = new LinkedHashMap<>();
-    private static boolean longStrings;
-    private static boolean emptyData;
+    /** Старт — {@code -Dpwp.uitest.longStrings=true} (шутер снимает с длинными строками). */
+    private static boolean longStrings = Boolean.getBoolean("pwp.uitest.longStrings");
+    /** Старт — {@code -Dpwp.uitest.emptyData=true} (шутер снимает пустые состояния). */
+    private static boolean emptyData = Boolean.getBoolean("pwp.uitest.emptyData");
+
     private static String lastOpened;
 
     private UiGallery() {}
@@ -50,6 +53,11 @@ public final class UiGallery {
             throw new IllegalArgumentException("UiGallery.register: пустой id или фабрика");
         }
         SCREENS.put(id, factory);
+    }
+
+    /** Фабрика экрана по id (для фикстур-вариантов поверх чужой фикстуры) или null. */
+    public static synchronized Supplier<Screen> factory(String id) {
+        return SCREENS.get(id);
     }
 
     /** Все id в порядке регистрации. */
@@ -73,6 +81,32 @@ public final class UiGallery {
 
     public static void setEmptyData(boolean value) {
         emptyData = value;
+    }
+
+    /**
+     * Фикстуры с максимальным числом строк в каждом списке (свод, раздел 25 п. 3–4: «много»): старт —
+     * {@code -Dpwp.uitest.maxRows=true}.
+     */
+    private static boolean maxRows = Boolean.getBoolean("pwp.uitest.maxRows");
+
+    public static boolean maxRows() {
+        return maxRows;
+    }
+
+    public static void setMaxRows(boolean value) {
+        maxRows = value;
+    }
+
+    /** Сетка-наложение (свод UI_DESIGN_SYSTEM, раздел 20): старт — {@code -Dpwp.uitest.grid=true}. */
+    private static boolean grid = Boolean.getBoolean("pwp.uitest.grid");
+
+    /** Рисовать поверх экранов стенда сетку: колонки, поля 1,5 %, шаг 4, якоря ({@link UiGalleryGrid}). */
+    public static boolean grid() {
+        return grid;
+    }
+
+    public static void setGrid(boolean value) {
+        grid = value;
     }
 
     public static String lastOpened() {

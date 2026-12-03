@@ -1,0 +1,147 @@
+{
+  "comment": "Ножевой кейс из пака ножей CS2 (Pwpfiles/mods, ns cs2_wt). Скин = DisplayId на кит-ноже — урон не меняется. core добавляет недостающее при старте (INSERT IGNORE), правки админа не перетирает.",
+  "cases": [
+    {
+      "caseId": "knife_case_cs",
+      "name": "Ножевой кейс",
+      "description": "Ножи и их окраски: от классического до ★ M9 «Сапфир». Шансы — на экране кейса.",
+      "price": 400,
+      "base": "cs2_wt:bayonet",
+      "items": [
+        {
+          "skinId": "knife_css",
+          "name": "Классический нож",
+          "grade": "CONSUMER",
+          "weight": 100,
+          "display": "cs2_wt:css"
+        },
+        {
+          "skinId": "knife_push",
+          "name": "Тычковый нож",
+          "grade": "CONSUMER",
+          "weight": 100,
+          "display": "cs2_wt:push"
+        },
+        {
+          "skinId": "knife_tactical",
+          "name": "Тактический нож",
+          "grade": "CONSUMER",
+          "weight": 100,
+          "display": "cs2_wt:tactical"
+        },
+        {
+          "skinId": "knife_bayonet",
+          "name": "Штык-нож",
+          "grade": "INDUSTRIAL",
+          "weight": 100,
+          "display": "cs2_wt:bayonet"
+        },
+        {
+          "skinId": "knife_stiletto",
+          "name": "Стилет",
+          "grade": "INDUSTRIAL",
+          "weight": 100,
+          "display": "cs2_wt:stiletto"
+        },
+        {
+          "skinId": "knife_skeleton",
+          "name": "Скелетный нож",
+          "grade": "INDUSTRIAL",
+          "weight": 100,
+          "display": "cs2_wt:skeleton"
+        },
+        {
+          "skinId": "knife_m9",
+          "name": "Штык-нож M9",
+          "grade": "MILSPEC",
+          "weight": 100,
+          "display": "cs2_wt:m9"
+        },
+        {
+          "skinId": "knife_talon",
+          "name": "Коготь",
+          "grade": "MILSPEC",
+          "weight": 100,
+          "display": "cs2_wt:talon"
+        },
+        {
+          "skinId": "knife_butterfly",
+          "name": "Нож-бабочка",
+          "grade": "MILSPEC",
+          "weight": 100,
+          "display": "cs2_wt:butterfly"
+        },
+        {
+          "skinId": "knife_karambit",
+          "name": "Керамбит",
+          "grade": "RESTRICTED",
+          "weight": 100,
+          "display": "cs2_wt:karambit"
+        },
+        {
+          "skinId": "knife_bayoauto",
+          "name": "Штык-нож | Автотроник",
+          "grade": "RESTRICTED",
+          "weight": 100,
+          "display": "cs2_wt:bayoauto"
+        },
+        {
+          "skinId": "knife_m9auto",
+          "name": "M9 | Автотроник",
+          "grade": "CLASSIFIED",
+          "weight": 100,
+          "display": "cs2_wt:m9auto"
+        },
+        {
+          "skinId": "knife_busnowfall",
+          "name": "Бабочка | Снегопад",
+          "grade": "CLASSIFIED",
+          "weight": 100,
+          "display": "cs2_wt:busnowfall"
+        },
+        {
+          "skinId": "knife_buglamour",
+          "name": "Бабочка | Гламур",
+          "grade": "CLASSIFIED",
+          "weight": 100,
+          "display": "cs2_wt:buglamour"
+        },
+        {
+          "skinId": "knife_karobsidian",
+          "name": "Керамбит | Обсидиан",
+          "grade": "COVERT",
+          "weight": 100,
+          "display": "cs2_wt:karobsidian"
+        },
+        {
+          "skinId": "knife_m9amethyst",
+          "name": "M9 | Аметист",
+          "grade": "COVERT",
+          "weight": 100,
+          "display": "cs2_wt:m9amethyst"
+        },
+        {
+          "skinId": "knife_buemerald",
+          "name": "Бабочка | Изумруд",
+          "grade": "COVERT",
+          "weight": 100,
+          "display": "cs2_wt:buemerald"
+        },
+        {
+          "skinId": "knife_m9sapphire",
+          "name": "★ M9 | Сапфир",
+          "grade": "EXTRAORDINARY",
+          "weight": 100,
+          "display": "cs2_wt:m9sapphire"
+        },
+        {
+          "skinId": "knife_m9emerald",
+          "name": "★ M9 | Изумруд",
+          "grade": "EXTRAORDINARY",
+          "weight": 100,
+          "display": "cs2_wt:m9emerald"
+        }
+      ]
+    }
+  ]
+}

@@ -2,3 +2,7 @@ role = "lmg"
 primary = { gun = "rpk", muzzle = "tacz:muzzle_compensator_trident", grip = "gucci_attachments:grip_bipod1" }
 lmg_mags = 6
 lmg_scope = "rfp:1p87"
+slotSkins = { 41 = ["__ALT__PRIMARY"] }
+
+[slots]
+42 = false

@@ -84,6 +84,13 @@ public class WarfareMod {
             PacketHandler.register();
             // Правила связи дронов uncomplicated-fpv (деплой, мейн-зона) — через API мода, без миксина
             com.pigeostudios.pwp.warfare.server.DroneLinkRules.install();
+            // отделки стволов — по выключателю gunFinishes (выкл: сервер снимает метки, стволы рисуются родными)
+            com.pwp.cosmetics.WeaponSkinService.finishesEnabled = () -> WarfareConfig.GUN_FINISHES.get();
+            com.pwp.cosmetics.WeaponSkinService.finishPacks =
+                    () -> java.util.List.copyOf(WarfareConfig.GUN_FINISH_PACKS.get());
+            // редкий дроп кейса в матче — строка своей команде (и модератору-наблюдателю), не всем на сервере
+            com.pwp.cosmetics.CaseData.matchAnnouncer = (p, msg) -> PacketHandler.tellTeam(
+                    p.server, p.getTeam() == null ? "" : p.getTeam().getName().toUpperCase(java.util.Locale.ROOT), msg);
             // Типы запросов данных warfare — в единой системе core-client
             com.pigeostudios.pwp.warfare.network.WarfareDataRequests.register();
             // админ-панель: тип adminMatch + разделы match/map
@@ -91,6 +98,7 @@ public class WarfareMod {
             com.pigeostudios.pwp.warfare.bots.BotPackets.registerData();
             com.pigeostudios.pwp.warfare.admin.DivisionAdmin.registerData();
             com.pigeostudios.pwp.warfare.server.DivisionMatchup.registerData();
+            com.pigeostudios.pwp.warfare.server.DivisionVoteService.registerData();
             com.pigeostudios.pwp.warfare.stats.ScoreboardData.register();
             com.pigeostudios.pwp.warfare.server.VehicleActionService.register();
             com.pigeostudios.pwp.warfare.server.CommanderAbilities.init();

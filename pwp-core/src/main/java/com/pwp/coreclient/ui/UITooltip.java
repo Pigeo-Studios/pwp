@@ -35,6 +35,28 @@ public final class UITooltip {
 
     private UITooltip() {}
 
+    /**
+     * Тултип с общей задержкой для того, что не виджет (ячейка сетки, точка на карте, значок шапки): каждый кадр
+     * {@link #render} с ключом объекта под курсором (null — ни над чем). Задержка — настройка «Задержка подсказок»,
+     * как у виджетов {@link UILayer}; сменился объект — отсчёт заново ({@link HoverDelay}).
+     */
+    public static final class Hover {
+        private final HoverDelay delay = new HoverDelay();
+
+        /** Отметить объект под курсором и нарисовать его подсказку, когда задержка прошла. */
+        public void render(
+                GuiGraphics g, Object key, Content content, int mouseX, int mouseY, int screenW, int screenH) {
+            float a =
+                    delay.update(key == null || content == null ? null : key, UIAnim.REAL_TIME.getAsLong(), delayMs());
+            UITooltip.render(g, content, mouseX, mouseY, screenW, screenH, a);
+        }
+
+        /** Курсор ушёл со всех объектов этого тултипа. */
+        public void clear() {
+            delay.update(null, 0L, 0L);
+        }
+    }
+
     /** Рисует тултип у курсора с прозрачностью alpha (0..1). */
     public static void render(
             GuiGraphics g, Content content, int mouseX, int mouseY, int screenW, int screenH, float alpha) {

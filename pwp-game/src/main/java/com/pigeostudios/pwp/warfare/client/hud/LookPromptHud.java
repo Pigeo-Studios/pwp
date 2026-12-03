@@ -7,6 +7,7 @@ import com.pigeostudios.pwp.warfare.block.MainSupplyBlock;
 import com.pigeostudios.pwp.warfare.block.ModBlocks;
 import com.pigeostudios.pwp.warfare.client.ClientData;
 import com.pigeostudios.pwp.warfare.client.ClientPlacementHandler;
+import com.pigeostudios.pwp.warfare.client.ClientRevive;
 import com.pigeostudios.pwp.warfare.client.ModKeyBindings;
 import com.pigeostudios.pwp.warfare.client.gui.ui.WHud;
 import com.pigeostudios.pwp.warfare.client.gui.ui.WTheme;
@@ -57,6 +58,8 @@ public final class LookPromptHud {
 
     private static Component status;
     private static int statusColor;
+    /** Идёт мой подъём раненого: вместо подсказки — «Поднимаете …» с полосой. */
+    private static ClientRevive.Revive reviving;
     /** Прочность радио ФОБа под прицелом, %; 100 — не показываем. */
     private static int fobHealth = 100;
 
@@ -70,6 +73,7 @@ public final class LookPromptHud {
     private static void onPre(RenderGuiEvent.Pre e) {
         prompt = null;
         status = null;
+        reviving = null;
         materials = -1;
         ammo = -1;
         ammoCrate = false;
@@ -77,9 +81,13 @@ public final class LookPromptHud {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null || mc.screen != null || !WHud.hudVisible()) return;
         if (mc.player.isSpectator() || ClientPlacementHandler.isPlacing()) return;
-        if (mc.player.getVehicle() != null) {
+        reviving = ClientRevive.by(mc.player.getId());
+        if (reviving != null) {
+            WHud.contextOffer(WHud.CTX_LOOK_AT);
+        } else if (mc.player.getVehicle() != null) {
             vehicleStatus(mc);
-        } else {
+        } else if (!com.pigeostudios.pwp.warfare.client.ClientDrag.dragging()) {
+            // пока тащишь, «нужен бинт / оттащить» уже ни к чему
             prompt = LookPrompt.of(target(mc), context(mc));
         }
         if (prompt != null || status != null) WHud.contextOffer(WHud.CTX_LOOK_AT);
@@ -194,7 +202,8 @@ public final class LookPromptHud {
                 held.isEmpty(),
                 "Medic".equalsIgnoreCase(ClientData.myCurrentKit),
                 revive,
-                noKit);
+                noKit,
+                held.getItem() instanceof com.pigeostudios.pwp.medicine.item.BandageItem);
     }
 
     static Component key(Minecraft mc, LookPrompt.Key k) {
@@ -205,12 +214,14 @@ public final class LookPromptHud {
             case HOLD_ATTACK -> Component.translatable(
                     "gui.pwpwarfare.prompt.key.hold", com.pwp.coreclient.ui.KeyNames.of(mc.options.keyAttack));
             case VEHICLE_MENU -> com.pwp.coreclient.ui.KeyNames.of(ModKeyBindings.VEHICLE_MENU_KEY);
-            case TACTICAL -> com.pwp.coreclient.ui.KeyNames.of(ModKeyBindings.TACTICAL_KEY);
-            case DRAG -> com.pwp.coreclient.ui.KeyNames.of(mc.options.keyShift)
-                    .copy()
-                    .append("+")
-                    .append(use);
+            case DRAG -> shift(mc).copy().append("+").append(use);
         };
+    }
+
+    /** Присесть: обычный левый Shift подписываем коротко — «Shift слева+ПКМ» в плашке не читалось. */
+    private static Component shift(Minecraft mc) {
+        if (mc.options.keyShift.getKey().getValue() == InputConstants.KEY_LSHIFT) return Component.literal("Shift");
+        return com.pwp.coreclient.ui.KeyNames.of(mc.options.keyShift);
     }
 
     /** Клавиша доп. действия: у кнопок мыши — коротко («ЛКМ»), без «держать» (плашка не влезала). */
@@ -254,7 +265,10 @@ public final class LookPromptHud {
                 pr.key() == null ? p(pr.action()).copy() : keyed(key(mc, pr.key()), p(pr.action()), accent);
         if (pr.altAction() != null) {
             t.append(Component.translatable("gui.pwpwarfare.prompt.sep"))
-                    .append(keyed(altKey(mc, pr.altKey()), p(pr.altAction()), accent));
+                    .append(
+                            pr.altKey() == null
+                                    ? p(pr.altAction())
+                                    : keyed(altKey(mc, pr.altKey()), p(pr.altAction()), accent));
         }
         if (pr.alt2Action() != null) {
             t.append(Component.translatable("gui.pwpwarfare.prompt.sep"))
@@ -270,9 +284,31 @@ public final class LookPromptHud {
         return t;
     }
 
+    private static void revivePlate(net.minecraft.client.gui.GuiGraphics g, Minecraft mc, ClientRevive.Revive r) {
+        var target = mc.level == null ? null : mc.level.getEntity(r.target());
+        WHud.contextPlate(
+                g,
+                PWPTheme.Fonts.display(),
+                WHud.CTX_LOOK_AT,
+                WarfareIcon.PLUS,
+                Component.translatable(
+                        "gui.pwpwarfare.prompt.reviving",
+                        target == null ? "?" : target.getScoreboardName(),
+                        r.percent()),
+                "",
+                WTheme.HUD_MEDIC,
+                r.percent() / 100F,
+                WTheme.HUD_MEDIC,
+                1F);
+    }
+
     private static void onHud(RenderGuiOverlayEvent.Post e) {
         if (!e.getOverlay().id().equals(VanillaGuiOverlay.CHAT_PANEL.id())) return;
         Minecraft mc = Minecraft.getInstance();
+        if (reviving != null) {
+            revivePlate(e.getGuiGraphics(), mc, reviving);
+            return;
+        }
         if (prompt == null && status == null) return;
         if (status != null) {
             WHud.contextPlate(

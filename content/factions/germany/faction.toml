@@ -1,0 +1,29 @@
+# Порядок китов и дивизий в собранных файлах (имена файлов без .toml).
+kits = [
+  "rifleman",
+  "assault",
+  "officer",
+  "medic",
+  "grenadier",
+  "lat",
+  "hat",
+  "lmg",
+  "hmg",
+  "marksman",
+  "sniper",
+  "sapper",
+  "scout",
+  "anti-air",
+  "drone-operator",
+  "mechanic",
+  "mechanic-officer",
+  "pilot",
+  "pilot-officer",
+]
+divisions = [
+  "combined",
+  "light",
+  "mechanized",
+  "armored",
+  "logistics",
+]

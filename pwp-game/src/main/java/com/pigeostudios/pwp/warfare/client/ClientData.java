@@ -110,6 +110,9 @@ public class ClientData {
     public static List<WarfareWorldData.CapturePoint> allCapturePoints = new ArrayList<>();
     public static Map<String, MapPlayerInfo> mapPlayers = new HashMap<>();
     public static List<WarfareWorldData.ActiveStrike> activeStrikes = new ArrayList<>();
+    /** Тик мира клиента, когда пришли {@link #activeStrikes}: их ticksLeft — на этот момент (таймер фазы на карте). */
+    public static long activeStrikesAt;
+
     public static BlockPos blueArtPos = BlockPos.ZERO;
     public static BlockPos redArtPos = BlockPos.ZERO;
     public static int blueArtTimer = 0;

@@ -12,4 +12,9 @@ vehicles = [
   { role = "AA", vehicleName = "aa", count = 1, respawnSeconds = 0 },
   { role = "HELI_TRANSPORT", vehicleName = "heli_transport", count = 1, respawnSeconds = 0 },
   { role = "CAS_FIGHTER", vehicleName = "cas_fighter", count = 1, respawnSeconds = 0 },
+  { role = "IFV", vehicleName = "ifv_bmp2", count = 1, respawnSeconds = 0 },
+]
+# роли дивизии — мехпехота: больше экипажей
+limits = [
+  { role = "Mechanic", per_team = 6 },
 ]

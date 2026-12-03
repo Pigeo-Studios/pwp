@@ -240,6 +240,9 @@ public final class MatchAdmin {
         if (t == null) return ERR_BAD_TEAM;
         String id = division == null || division.equalsIgnoreCase(DIVISION_AUTO) ? "" : division.trim();
         WarfareWorldData data = WarfareWorldData.get(level);
+        // выбор админа голосованием не перебивается («авто» вернёт его в chooseDivision)
+        if (!id.isEmpty() && t.equals("BLUE")) data.match.blueDivisionAuto = false;
+        if (!id.isEmpty() && t.equals("RED")) data.match.redDivisionAuto = false;
         if (t.equals("BLUE")) data.match.blueDivision = id;
         else data.match.redDivision = id;
         data.chooseDivision(t);

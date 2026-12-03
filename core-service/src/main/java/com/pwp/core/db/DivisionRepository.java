@@ -24,6 +24,10 @@ public class DivisionRepository {
 
         public int supplyBonus;
         public int startTickets;
+        /** JSON-массивы: свои лимиты ролей и свои киты дивизии ({@code [] } — нет). */
+        public String roleLimits = "[]";
+
+        public String kits = "[]";
     }
 
     public static List<Row> byFaction(String faction) throws SQLException {
@@ -41,11 +45,12 @@ public class DivisionRepository {
 
     public static void save(Row r) throws SQLException {
         String sql = "INSERT INTO faction_divisions (faction, division_id, display_name, modes, map_sizes, vehicles, updated_at, "
-                + "max_fobs, supply_bonus, start_tickets) "
-                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+                + "max_fobs, supply_bonus, start_tickets, role_limits, kits) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
                 + "ON DUPLICATE KEY UPDATE display_name=VALUES(display_name), modes=VALUES(modes), "
                 + "map_sizes=VALUES(map_sizes), vehicles=VALUES(vehicles), updated_at=VALUES(updated_at), "
-                + "max_fobs=VALUES(max_fobs), supply_bonus=VALUES(supply_bonus), start_tickets=VALUES(start_tickets)";
+                + "max_fobs=VALUES(max_fobs), supply_bonus=VALUES(supply_bonus), start_tickets=VALUES(start_tickets), "
+                + "role_limits=VALUES(role_limits), kits=VALUES(kits)";
         try (Connection c = DatabaseManager.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setString(1, r.faction);
@@ -58,6 +63,8 @@ public class DivisionRepository {
             ps.setInt(8, r.maxFobs);
             ps.setInt(9, r.supplyBonus);
             ps.setInt(10, r.startTickets);
+            ps.setString(11, r.roleLimits);
+            ps.setString(12, r.kits);
             ps.executeUpdate();
         }
     }
@@ -84,6 +91,12 @@ public class DivisionRepository {
         r.maxFobs = rs.getInt("max_fobs");
         r.supplyBonus = rs.getInt("supply_bonus");
         r.startTickets = rs.getInt("start_tickets");
+        r.roleLimits = orEmptyArray(rs.getString("role_limits"));
+        r.kits = orEmptyArray(rs.getString("kits"));
         return r;
+    }
+
+    private static String orEmptyArray(String json) {
+        return json == null || json.isBlank() ? "[]" : json;
     }
 }

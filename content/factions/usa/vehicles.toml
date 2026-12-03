@@ -292,3 +292,162 @@ inventory = [
   { slot = 30, item = { id = "superbwarfare:large_anti_ground_missile", Count = 1 } },
   { slot = 31, item = { id = "superbwarfare:large_anti_ground_missile", Count = 1 } },
 ]
+
+[[vehicle]]
+name = "mrap_mk19"
+display = "M-ATV (MK19)"
+vehicle_id = "fcp:matv_mk19"
+yaw = 0
+respawn = 180
+initial = 60
+category = "MRAP"
+skin = "green"
+inventory = [
+  { slot = 0, item = { id = "pwpwarfare:blue_combat_vehicle", Count = 1 } },
+  { slot = 1, item = { id = "superbwarfare:large_battery_pack", Count = 1, tag = { Energy = 20000000 } } },
+  { slot = 2, item = { id = "superbwarfare:large_battery_pack", Count = 1, tag = { Energy = 20000000 } } },
+  { slot = 3, item = { id = "superbwarfare:grenade_40mm", Count = 32 } },
+  { slot = 4, item = { id = "superbwarfare:grenade_40mm", Count = 32 } },
+  { slot = 5, item = { id = "superbwarfare:grenade_40mm", Count = 32 } },
+]
+
+[[vehicle]]
+name = "atgm_car"
+display = "HMMWV TOW (ПТУР)"
+vehicle_id = "fcp:hmmwv_unarmored_tow"
+yaw = 0
+respawn = 300
+initial = 60
+category = "MRAP"
+inventory = [
+  { slot = 0, item = { id = "pwpwarfare:blue_combat_vehicle", Count = 1 } },
+  { slot = 1, item = { id = "superbwarfare:large_battery_pack", Count = 1, tag = { Energy = 20000000 } } },
+  { slot = 2, item = { id = "superbwarfare:large_battery_pack", Count = 1, tag = { Energy = 20000000 } } },
+  { slot = 3, item = { id = "superbwarfare:medium_anti_ground_missile", Count = 6 } },
+]
+
+[[vehicle]]
+name = "apc_mk19"
+display = "Stryker MK19"
+vehicle_id = "fcp:stryker_mk19"
+yaw = 0
+respawn = 300
+initial = 60
+category = "APC"
+inventory = [
+  { slot = 0, item = { id = "pwpwarfare:blue_apc", Count = 1 } },
+  { slot = 1, item = { id = "superbwarfare:large_battery_pack", Count = 1, tag = { Energy = 20000000 } } },
+  { slot = 2, item = { id = "superbwarfare:large_battery_pack", Count = 1, tag = { Energy = 20000000 } } },
+  { slot = 3, item = { id = "superbwarfare:grenade_40mm", Count = 32 } },
+  { slot = 4, item = { id = "superbwarfare:grenade_40mm", Count = 32 } },
+  { slot = 5, item = { id = "superbwarfare:grenade_40mm", Count = 32 } },
+]
+
+[[vehicle]]
+name = "apc_m113"
+display = "M113A2"
+vehicle_id = "fcp:m113a2"
+yaw = 0
+respawn = 300
+initial = 60
+category = "APC"
+inventory = [
+  { slot = 0, item = { id = "pwpwarfare:blue_apc", Count = 1 } },
+  { slot = 1, item = { id = "superbwarfare:large_battery_pack", Count = 1, tag = { Energy = 20000000 } } },
+  { slot = 2, item = { id = "superbwarfare:large_battery_pack", Count = 1, tag = { Energy = 20000000 } } },
+  { slot = 3, item = { id = "superbwarfare:heavy_ammo", Count = 64 } },
+  { slot = 4, item = { id = "superbwarfare:heavy_ammo", Count = 64 } },
+  { slot = 5, item = { id = "superbwarfare:heavy_ammo", Count = 64 } },
+  { slot = 6, item = { id = "superbwarfare:heavy_ammo", Count = 64 } },
+  { slot = 7, item = { id = "superbwarfare:heavy_ammo", Count = 64 } },
+  { slot = 8, item = { id = "superbwarfare:heavy_ammo", Count = 64 } },
+  { slot = 9, item = { id = "superbwarfare:heavy_ammo", Count = 64 } },
+  { slot = 10, item = { id = "superbwarfare:heavy_ammo", Count = 2 } },
+]
+
+[[vehicle]]
+name = "tank_tusk"
+display = "M1A2 TUSK"
+vehicle_id = "fcp:m1a2_tusk1"
+yaw = 0
+respawn = 600
+initial = 300
+category = "TANK"
+inventory = [
+  { slot = 0, item = { id = "pwpwarfare:blue_tank", Count = 1 } },
+  { slot = 1, item = { id = "superbwarfare:large_battery_pack", Count = 1, tag = { Energy = 20000000 } } },
+  { slot = 2, item = { id = "superbwarfare:large_battery_pack", Count = 1, tag = { Energy = 20000000 } } },
+  { slot = 3, item = { id = "superbwarfare:heavy_ammo", Count = 64 } },
+  { slot = 4, item = { id = "superbwarfare:heavy_ammo", Count = 64 } },
+  { slot = 5, item = { id = "superbwarfare:heavy_ammo", Count = 64 } },
+  { slot = 6, item = { id = "superbwarfare:heavy_ammo", Count = 64 } },
+  { slot = 7, item = { id = "superbwarfare:heavy_ammo", Count = 64 } },
+  { slot = 8, item = { id = "superbwarfare:heavy_ammo", Count = 64 } },
+  { slot = 9, item = { id = "superbwarfare:heavy_ammo", Count = 64 } },
+  { slot = 10, item = { id = "superbwarfare:heavy_ammo", Count = 2 } },
+  { slot = 11, item = { id = "superbwarfare:large_shell_ap", Count = 16 } },
+  { slot = 12, item = { id = "superbwarfare:large_shell_ap", Count = 4 } },
+  { slot = 13, item = { id = "superbwarfare:large_shell_gs", Count = 4 } },
+  { slot = 14, item = { id = "superbwarfare:large_shell_he", Count = 12 } },
+  { slot = 15, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
+  { slot = 16, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
+  { slot = 17, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
+  { slot = 18, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
+  { slot = 19, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
+  { slot = 20, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
+  { slot = 21, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
+  { slot = 22, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
+  { slot = 23, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
+  { slot = 24, item = { id = "superbwarfare:rifle_ammo", Count = 24 } },
+]
+
+[[vehicle]]
+name = "heli_transport_mg"
+display = "UH-60 (пулемёты)"
+vehicle_id = "fcp:uh60_minigun"
+yaw = 0
+respawn = 600
+initial = 120
+category = "HELI_TRANSPORT"
+inventory = [
+  { slot = 0, item = { id = "pwpwarfare:blue_helicopter", Count = 1 } },
+  { slot = 1, item = { id = "superbwarfare:large_battery_pack", Count = 1, tag = { Energy = 20000000 } } },
+  { slot = 2, item = { id = "superbwarfare:large_battery_pack", Count = 1, tag = { Energy = 20000000 } } },
+  { slot = 3, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
+  { slot = 4, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
+  { slot = 5, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
+  { slot = 6, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
+  { slot = 7, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
+  { slot = 8, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
+  { slot = 9, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
+  { slot = 10, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
+  { slot = 11, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
+  { slot = 12, item = { id = "superbwarfare:rifle_ammo", Count = 24 } },
+]
+
+[[vehicle]]
+name = "heli_attack_lbh"
+display = "AH-6M Littlebird"
+vehicle_id = "fcp:littlebird_heavy"
+yaw = 0
+respawn = 900
+initial = 300
+category = "HELI_ATTACK"
+inventory = [
+  { slot = 0, item = { id = "pwpwarfare:blue_cas_helicopter", Count = 1 } },
+  { slot = 1, item = { id = "superbwarfare:large_battery_pack", Count = 1, tag = { Energy = 20000000 } } },
+  { slot = 2, item = { id = "superbwarfare:large_battery_pack", Count = 1, tag = { Energy = 20000000 } } },
+  { slot = 3, item = { id = "superbwarfare:large_anti_ground_missile", Count = 4 } },
+  { slot = 4, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
+  { slot = 5, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
+  { slot = 6, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
+  { slot = 7, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
+  { slot = 8, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
+  { slot = 9, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
+  { slot = 10, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
+  { slot = 11, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
+  { slot = 12, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
+  { slot = 13, item = { id = "superbwarfare:rifle_ammo", Count = 24 } },
+  { slot = 14, item = { id = "superbwarfare:small_rocket", Count = 16 } },
+  { slot = 15, item = { id = "superbwarfare:small_rocket", Count = 4 } },
+]

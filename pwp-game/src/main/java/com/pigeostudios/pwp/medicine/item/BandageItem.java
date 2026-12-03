@@ -5,9 +5,19 @@ import com.pigeostudios.pwp.medicine.event.EventHandler;
 import com.pigeostudios.pwp.medicine.item.client.BandageRenderer;
 import com.pigeostudios.pwp.medicine.sound.ModSounds;
 import com.pigeostudios.pwp.medicine.util.ClientUtils;
+import com.pigeostudios.pwp.warfare.events.DownedHandler;
+import com.pigeostudios.pwp.warfare.match.CombatRules;
+import com.pigeostudios.pwp.warfare.server.DragService;
+import com.pigeostudios.pwp.warfare.server.ReviveFeedback;
+import com.pigeostudios.pwp.warfare.stats.MatchStatsTracker;
+import com.pigeostudios.pwp.warfare.util.Downed;
+import com.pigeostudios.pwp.warfare.util.PlayerFeedback;
 import java.util.function.Consumer;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -34,7 +44,15 @@ import software.bernie.geckolib.core.animation.AnimationController;
 import software.bernie.geckolib.core.animation.RawAnimation;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
+/**
+ * Бинт: лечит себя или союзника и поднимает раненого. Поднять бинтом может любой боец своей команды
+ * ({@link CombatRules#BANDAGE_REVIVE_TICKS}), аптечкой — только медик ({@code DownedHandler}).
+ * Цель подъёма запоминается в начале перевязки: взгляд по ходу её не меняет.
+ */
 public class BandageItem extends Item implements GeoItem {
+    private static final String REVIVING_TAG = "Reviving";
+    private static final String TARGET_TAG = "ReviveTarget";
+
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache((GeoAnimatable) this);
 
     public BandageItem(Item.Properties pProperties) {
@@ -42,8 +60,8 @@ public class BandageItem extends Item implements GeoItem {
     }
 
     public int getUseDuration(ItemStack pStack) {
-        if (pStack.getOrCreateTag().getBoolean("Reviving")) {
-            return 160;
+        if (isReviving(pStack)) {
+            return CombatRules.BANDAGE_REVIVE_TICKS;
         }
         return 60;
     }
@@ -55,14 +73,14 @@ public class BandageItem extends Item implements GeoItem {
     public InteractionResultHolder<ItemStack> use(Level pLevel, Player pPlayer, InteractionHand pUsedHand) {
         Player target = this.getTargetPlayer(pPlayer);
         Player toHeal = target != null ? target : pPlayer;
-        if (target != null && com.pigeostudios.pwp.warfare.util.Downed.is(target)) {
+        if (target != null && Downed.is(target)) {
             if (!pLevel.isClientSide
                     && (pPlayer.getTeam() == null || !pPlayer.getTeam().isAlliedTo(target.getTeam()))) {
                 pPlayer.sendSystemMessage(Component.translatable("pwp_medicine.msg.cannot_revive_enemy")
                         .withStyle(net.minecraft.ChatFormatting.RED));
                 return InteractionResultHolder.fail(pPlayer.getItemInHand(pUsedHand));
             }
-            pPlayer.getItemInHand(pUsedHand).getOrCreateTag().putBoolean("Reviving", true);
+            startRevive(pPlayer.getItemInHand(pUsedHand), target);
             pLevel.playSound(
                     null,
                     pPlayer.getX(),
@@ -87,6 +105,8 @@ public class BandageItem extends Item implements GeoItem {
             }
             return InteractionResultHolder.fail(pPlayer.getItemInHand(pUsedHand));
         }
+        // метки прерванного подъёма (сменил слот) не должны растянуть обычную перевязку
+        clearRevive(pPlayer.getItemInHand(pUsedHand));
         pLevel.playSound(
                 null,
                 pPlayer.getX(),
@@ -100,56 +120,132 @@ public class BandageItem extends Item implements GeoItem {
         return InteractionResultHolder.success(pPlayer.getItemInHand(pUsedHand));
     }
 
-    public ItemStack finishUsingItem(ItemStack pStack, Level pLevel, LivingEntity pEntityLiving) {
-        if (!pLevel.isClientSide && pEntityLiving instanceof Player) {
-            Player player = (Player) pEntityLiving;
-            Player target = this.getTargetPlayer(player);
-            Player toHeal = target != null ? target : player;
-            if (target != null
-                    && com.pigeostudios.pwp.warfare.util.Downed.is(target)
-                    && (player.getTeam() == null || !player.getTeam().isAlliedTo(target.getTeam()))) {
-                // за время перевязки взгляд ушёл на врага в ноке — не поднимаем (как отказ в use)
-                player.sendSystemMessage(Component.translatable("pwp_medicine.msg.cannot_revive_enemy")
-                        .withStyle(net.minecraft.ChatFormatting.RED));
-            } else if (target != null && com.pigeostudios.pwp.warfare.util.Downed.is(target)) {
-                com.pigeostudios.pwp.warfare.events.DownedHandler.revivePlayer(
-                        (net.minecraft.server.level.ServerPlayer) target);
-                com.pigeostudios.pwp.warfare.stats.MatchStatsTracker.get()
-                        .recordRevive((net.minecraft.server.level.ServerPlayer) player);
-                player.sendSystemMessage(Component.translatable("pwp_medicine.msg.ally_revived")
-                        .withStyle(net.minecraft.ChatFormatting.GREEN));
-            } else {
-                float currentHealth = toHeal.getHealth();
-                if (currentHealth < 14.0f) {
-                    float healed = Math.min(14.0f, currentHealth + 6.0f) - currentHealth;
-                    toHeal.setHealth(currentHealth + healed);
-                    if (player instanceof net.minecraft.server.level.ServerPlayer sp) {
-                        com.pigeostudios.pwp.warfare.stats.MatchStatsTracker.get()
-                                .recordHealing(sp, toHeal, currentHealth, toHeal.getHealth());
-                    }
+    @Override
+    public void onUseTick(Level level, LivingEntity user, ItemStack stack, int remainingTicks) {
+        if (level.isClientSide || !(user instanceof ServerPlayer player) || !isReviving(stack)) return;
+        long elapsed = CombatRules.BANDAGE_REVIVE_TICKS - remainingTicks;
+        ServerPlayer target = reviveTarget(player, stack);
+        switch (reviveStep(player, target, elapsed)) {
+            case CONTINUE -> {
+                if (elapsed % ReviveFeedback.PERIOD_TICKS == 0) {
+                    ReviveFeedback.progress(
+                            player, target, CombatRules.revivePercent(elapsed, CombatRules.BANDAGE_REVIVE_TICKS));
                 }
             }
-            if (!player.getAbilities().instabuild) {
-                pStack.shrink(1);
+            case CANCEL_DISTANCE, CANCEL_STATE -> {
+                player.stopUsingItem();
+                clearRevive(stack);
+                ReviveFeedback.stop(player);
+                refuse(player, target);
             }
-            pLevel.playSound(
-                    null,
-                    player.getX(),
-                    player.getY(),
-                    player.getZ(),
-                    ModSounds.BANDAGE_FINISH.get(),
-                    SoundSource.PLAYERS,
-                    0.8f,
-                    1.0f);
-            toHeal.removeEffect(ModEffects.BLEEDING.get());
-            EventHandler.BLEEDING_SOURCES.remove(toHeal.getUUID());
+            case DONE -> {} // подъём делает finishUsingItem
         }
-        pStack.getOrCreateTag().remove("Reviving");
+    }
+
+    public ItemStack finishUsingItem(ItemStack pStack, Level pLevel, LivingEntity pEntityLiving) {
+        if (isReviving(pStack)) {
+            if (!pLevel.isClientSide && pEntityLiving instanceof ServerPlayer player) {
+                ReviveFeedback.stop(player);
+                finishRevive(pStack, player);
+            }
+            clearRevive(pStack);
+            return pStack;
+        }
+        if (!pLevel.isClientSide && pEntityLiving instanceof Player player) {
+            Player target = this.getTargetPlayer(player);
+            // раненого обычной перевязкой не поднять: подъём начинают прямо на нём
+            Player toHeal = target != null && !Downed.is(target) ? target : player;
+            float currentHealth = toHeal.getHealth();
+            if (currentHealth < 14.0f) {
+                float healed = Math.min(14.0f, currentHealth + 6.0f) - currentHealth;
+                toHeal.setHealth(currentHealth + healed);
+                if (player instanceof ServerPlayer sp) {
+                    MatchStatsTracker.get().recordHealing(sp, toHeal, currentHealth, toHeal.getHealth());
+                }
+            }
+            consume(pStack, player, toHeal);
+        }
         return pStack;
     }
 
+    private void finishRevive(ItemStack stack, ServerPlayer player) {
+        ServerPlayer target = reviveTarget(player, stack);
+        if (reviveStep(player, target, CombatRules.BANDAGE_REVIVE_TICKS) != CombatRules.ReviveStep.DONE) {
+            refuse(player, target);
+            return;
+        }
+        DownedHandler.revivePlayer(target);
+        MatchStatsTracker.get().recordRevive(player);
+        player.sendSystemMessage(
+                Component.translatable("pwp_medicine.msg.ally_revived").withStyle(ChatFormatting.GREEN));
+        consume(stack, player, target);
+    }
+
+    /** Подъём сорвался: причина — только если раненый всё ещё лежит (поднял другой или умер — сообщать не о чем). */
+    private static void refuse(ServerPlayer player, ServerPlayer target) {
+        if (target != null && Downed.is(target)) {
+            PlayerFeedback.deny(player, "pwpwarfare.revive.cancelled");
+        }
+    }
+
+    /** Бинт израсходован: звук и остановка кровотечения у того, кого перевязали. */
+    private static void consume(ItemStack stack, Player player, Player patient) {
+        if (!player.getAbilities().instabuild) {
+            stack.shrink(1);
+        }
+        player.level()
+                .playSound(
+                        null,
+                        player.getX(),
+                        player.getY(),
+                        player.getZ(),
+                        ModSounds.BANDAGE_FINISH.get(),
+                        SoundSource.PLAYERS,
+                        0.8f,
+                        1.0f);
+        patient.removeEffect(ModEffects.BLEEDING.get());
+        EventHandler.BLEEDING_SOURCES.remove(patient.getUUID());
+    }
+
+    private static CombatRules.ReviveStep reviveStep(ServerPlayer player, ServerPlayer target, long elapsed) {
+        boolean stateOk = target != null
+                && target.isAlive()
+                && Downed.is(target)
+                && !DragService.isDragged(target)
+                && player.isAlive()
+                && !Downed.is(player)
+                && player.level() == target.level()
+                && player.getTeam() != null
+                && target.getTeam() != null
+                && player.getTeam().isAlliedTo(target.getTeam());
+        return CombatRules.reviveStep(
+                elapsed, CombatRules.BANDAGE_REVIVE_TICKS, target == null ? 0 : player.distanceToSqr(target), stateOk);
+    }
+
+    private static ServerPlayer reviveTarget(ServerPlayer player, ItemStack stack) {
+        CompoundTag tag = stack.getTag();
+        return tag != null && tag.hasUUID(TARGET_TAG)
+                ? player.server.getPlayerList().getPlayer(tag.getUUID(TARGET_TAG))
+                : null;
+    }
+
+    private static void startRevive(ItemStack stack, Player target) {
+        stack.getOrCreateTag().putBoolean(REVIVING_TAG, true);
+        stack.getOrCreateTag().putUUID(TARGET_TAG, target.getUUID());
+    }
+
+    private static boolean isReviving(ItemStack stack) {
+        return stack.getTag() != null && stack.getTag().getBoolean(REVIVING_TAG);
+    }
+
+    private static void clearRevive(ItemStack stack) {
+        stack.removeTagKey(REVIVING_TAG);
+        stack.removeTagKey(TARGET_TAG);
+    }
+
     public void releaseUsing(ItemStack pStack, Level pLevel, LivingEntity pEntityLiving, int pTimeCharged) {
-        pStack.getOrCreateTag().remove("Reviving");
+        if (isReviving(pStack) && pEntityLiving instanceof ServerPlayer player) ReviveFeedback.stop(player);
+        clearRevive(pStack);
     }
 
     private Player getTargetPlayer(Player player) {
@@ -157,8 +253,9 @@ public class BandageItem extends Item implements GeoItem {
         Vec3 lookVec = player.getLookAngle();
         Vec3 reachVec = eyePos.add(lookVec.scale(3.0));
         AABB aabb = player.getBoundingBox().inflate(3.0);
+        // последний параметр — КВАДРАТ расстояния: с 3.0 бинт «видел» цель лишь на 1,7 блока
         HitResult hit = ProjectileUtil.getEntityHitResult(
-                player, eyePos, reachVec, aabb, entity -> entity instanceof Player, 3.0);
+                player, eyePos, reachVec, aabb, entity -> entity instanceof Player, 3.0 * 3.0);
         if (hit instanceof EntityHitResult entityHitResult && entityHitResult.getEntity() instanceof Player target) {
             return target;
         }
@@ -183,14 +280,14 @@ public class BandageItem extends Item implements GeoItem {
     public InteractionResult interactLivingEntity(
             ItemStack pStack, Player pPlayer, LivingEntity pInteractionTarget, InteractionHand pUsedHand) {
         if (pInteractionTarget instanceof Player target) {
-            if (com.pigeostudios.pwp.warfare.util.Downed.is(target)) {
+            if (Downed.is(target)) {
                 if (!pPlayer.level().isClientSide
                         && (pPlayer.getTeam() == null || !pPlayer.getTeam().isAlliedTo(target.getTeam()))) {
                     pPlayer.sendSystemMessage(Component.translatable("pwp_medicine.msg.cannot_revive_enemy")
                             .withStyle(net.minecraft.ChatFormatting.RED));
                     return InteractionResult.FAIL;
                 }
-                pStack.getOrCreateTag().putBoolean("Reviving", true);
+                startRevive(pStack, target);
                 pPlayer.level()
                         .playSound(
                                 null,
@@ -211,6 +308,7 @@ public class BandageItem extends Item implements GeoItem {
                 }
                 return InteractionResult.FAIL;
             }
+            clearRevive(pStack);
             pPlayer.level()
                     .playSound(
                             null,

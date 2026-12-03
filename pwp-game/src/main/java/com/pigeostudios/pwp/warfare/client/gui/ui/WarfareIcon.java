@@ -4,7 +4,7 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 
 /**
- * Иконки атласа {@code assets/pwpwarfare/textures/gui/ui/icons.png} (256x224, ячейки 32x32, белые
+ * Иконки атласа {@code assets/pwpwarfare/textures/gui/ui/icons.png} (256x256, ячейки 32x32, белые
  * силуэты — цвет задаётся при рисовании, {@link WDraw#icon}). Порядок = индекс ячейки; ДОЛЖЕН
  * совпадать со списком ICONS в {@code tools/generate_warfare_ui_textures.py}.
  */
@@ -78,7 +78,21 @@ public enum WarfareIcon {
     /** Артналёт: падающий снаряд и разрыв. */
     ARTILLERY,
     /** Штурмовик (CAS): реактивный самолёт сверху. */
-    CAS;
+    CAS,
+    /** Пулемёт M2 на треноге: длинный ствол и короб патронов. */
+    M2,
+    /** АГС-30: короткий толстый ствол с барабаном на треноге. */
+    AGS,
+    // заголовки рядов-групп выбора роли (K, смена роли): залитый шестиугольный знак с прорезью-символом — не похож
+    // ни на один значок роли (те — контурные силуэты), читается как заголовок (Squad A_0820)
+    /** Группа «Командование и поддержка»: знак с прорезью-звездой. */
+    GROUP_COMMAND,
+    /** Группа «Прямой бой»: знак с прорезью — двойной шеврон вверх. */
+    GROUP_DIRECT,
+    /** Группа «Огневая поддержка»: знак с прорезью — разрыв. */
+    GROUP_FIRE,
+    /** Группа «Специалисты»: знак с прорезью — молния. */
+    GROUP_SPECIALIST;
 
     private static final int COLUMNS = WTheme.ICONS_W / WTheme.ICON_CELL;
 

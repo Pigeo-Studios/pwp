@@ -48,8 +48,11 @@ public class PWPHowToPlayScreen extends Screen {
         UIIcon.INFO
     };
 
-    /** Клавиши, которые игроку в «Как играть» не нужны: админ-панель, отладка, голосования без GUI, ответы на арту. */
-    private static final String[] HIDDEN_KEYS = {"admin", "debug", "vote_", "art_confirm", "art_deny"};
+    /**
+     * Клавиши, которые игроку в «Как играть» не нужны: админ-панель, отладка, запасные клавиши голосований. Общие
+     * «принять / отклонить запрос» ({@code art_confirm/art_deny}, PageUp/PageDown — все запросы) теперь видны.
+     */
+    private static final String[] HIDDEN_KEYS = {"admin", "debug", "vote_"};
 
     /** Карточка цикла матча: значок, заголовок, текст целиком (высота — по числу строк). */
     private static final class Card extends com.pwp.coreclient.ui.UIWidget {

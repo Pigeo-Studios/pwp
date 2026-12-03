@@ -1,25 +1,31 @@
 package com.pigeostudios.pwp.warfare.client;
 
 import com.pigeostudios.pwp.warfare.match.DragRules;
+import com.tacz.guns.api.item.IGun;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.Input;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
+import net.minecraftforge.client.event.InputEvent;
 import net.minecraftforge.client.event.MovementInputUpdateEvent;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 /**
  * Перетаскивание раненого на клиенте (состояние — с сервера, {@code DragService.Packet}): тащащему — только назад
  * (вперёд, вбок, прыжок и бег выключены), раненый сам идёт за тащащим и плавно поворачивается к нему. Отпустить —
- * отпустить Shift (решает сервер по {@code isShiftKeyDown}).
+ * отпустить Shift (решает сервер по {@code isShiftKeyDown}). Старт с оружием в руках — {@link #onUseKey}.
  */
 @OnlyIn(Dist.CLIENT)
 @Mod.EventBusSubscriber(modid = "pwpwarfare", value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
@@ -40,6 +46,24 @@ public final class ClientDrag {
 
     public static boolean dragged() {
         return role == 2;
+    }
+
+    /**
+     * Shift + ПКМ по своему раненому с оружием в руках. TaCZ отменяет ПКМ, пока в руке ствол (всё, кроме рамок), и
+     * взаимодействие не уходило на сервер — оттащить было нельзя. Отправляем его сами, раньше TaCZ; решает сервер.
+     */
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onUseKey(InputEvent.InteractionKeyMappingTriggered e) {
+        if (!e.isUseItem() || e.getHand() != InteractionHand.MAIN_HAND) return;
+        Minecraft mc = Minecraft.getInstance();
+        LocalPlayer me = mc.player;
+        if (me == null || mc.gameMode == null || !me.isShiftKeyDown()) return;
+        if (!(me.getMainHandItem().getItem() instanceof IGun)) return;
+        if (!(mc.hitResult instanceof EntityHitResult hit) || !(hit.getEntity() instanceof Player target)) return;
+        if (!ClientData.DOWNED_PLAYERS.contains(target.getId()) || !me.isAlliedTo(target)) return;
+        mc.gameMode.interact(me, target, InteractionHand.MAIN_HAND);
+        e.setSwingHand(false);
+        e.setCanceled(true);
     }
 
     @SubscribeEvent

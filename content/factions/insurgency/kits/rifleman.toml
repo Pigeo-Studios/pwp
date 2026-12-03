@@ -1,8 +1,12 @@
 role = "rifleman"
 primary = { gun = "ak47" }
+description = "{faction} · Стрелок — основа отряда: держит линию и раздаёт патроны из мешка · Оружие: {primary} · Альтернативы: коллиматор, оптика, коктейли Молотова"
+slotSkins = { 41 = ["__ALT__PRIMARY"], 42 = ["__ALT__PRIMARY"], 48 = ["__ALT__THROWABLE"] }
 
 [slots]
 1 = { item = "$pistol", saveNbt = true }
 20 = { item = { ammo = "$pistol", mags = 2 }, resupply = true }
 38 = false
 39 = false
+# вариант гранат: коктейли Молотова вместо осколочных
+48 = { item = { id = "lrtactical:throwable", Count = 2, tag = { ThrowableId = "lrtactical:molotov" } }, resupply = true }

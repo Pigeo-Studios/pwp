@@ -1,0 +1,2 @@
+role = "marksman"
+primary = { gun = "hk417", scope = "tacz:scope_acog_ta31" }

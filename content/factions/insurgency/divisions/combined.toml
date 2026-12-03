@@ -11,4 +11,5 @@ vehicles = [
   { role = "IFV", vehicleName = "ifv", count = 1, respawnSeconds = 0 },
   { role = "TANK", vehicleName = "tank", count = 1, respawnSeconds = 0 },
   { role = "AA", vehicleName = "aa", count = 2, respawnSeconds = 0 },
+  { role = "MRAP", vehicleName = "atgm_tech", count = 1, respawnSeconds = 0 },
 ]

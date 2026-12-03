@@ -30,6 +30,11 @@ EXCLUDE_SUBSTR = [
 ]
 
 
+# Машины, чьё имя содержит слово из EXCLUDE_SUBSTR («hmmwv_unarmored_tow», «toyota_hilux_rocket_pod»): по префиксу
+# шасси они — техника, а не снаряд или стационарная установка.
+VEHICLE_PREFIXES = ("hmmwv_", "stryker_", "toyota_", "matv_", "uaz_", "ural_", "brdm", "novator")
+
+
 def read_lang(jar_path, lang_path):
     """Читает lang json; при битых дубликатах ключей выживает последний."""
     with zipfile.ZipFile(jar_path) as z:
@@ -75,7 +80,7 @@ def main():
                 continue
             eid = k[len(prefix):]
             low = eid.lower()
-            if any(x in low for x in EXCLUDE_SUBSTR):
+            if any(x in low for x in EXCLUDE_SUBSTR) and not low.startswith(VEHICLE_PREFIXES):
                 continue
             if not isinstance(v, str):
                 continue

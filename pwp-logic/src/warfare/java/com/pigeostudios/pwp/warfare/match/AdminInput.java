@@ -20,7 +20,7 @@ public final class AdminInput {
 
     /** Фолбэк списка фракций, если core-service недоступен (фракции китов, docs/KITS_SQUAD_DESIGN.md). */
     public static final List<String> DEFAULT_FACTIONS =
-            List.of("usa", "russia", "ukraine", "nato", "insurgency", "pmc");
+            List.of("usa", "russia", "ukraine", "nato", "insurgency", "pmc", "germany", "militia");
 
     /** Фаза матча для панели (порядок проверки = приоритет). */
     public enum Phase {

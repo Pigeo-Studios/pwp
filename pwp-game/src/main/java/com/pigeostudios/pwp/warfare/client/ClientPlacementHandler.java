@@ -399,7 +399,7 @@ public class ClientPlacementHandler {
         }
 
         if (structureId == 21) {
-            cost = 100;
+            cost = com.pigeostudios.pwp.warfare.build.Structure.AGS.cost;
         }
 
         if (structureId == 22) {

@@ -142,6 +142,33 @@ public final class UIToast {
         if (r != null && r.w() > 0 && r.h() > 0) AVOID.add(r);
     }
 
+    /** Область тостов этого кадра, которую задал экран ({@link #slot}); null — справа сверху, как раньше. */
+    private static Rect slotArea;
+
+    private static Object slotOwner;
+    private static final List<Rect> SLOT_PROTECT = new ArrayList<>();
+
+    /**
+     * Экран задаёт область для тостов на этот кадр: стопка встаёт по центру {@code area} и не закрывает ни одну
+     * из {@code protect} (списки, колонки, кнопки) — правило {@code ToastSlot} (pwp-logic). Звать каждый кадр из
+     * отрисовки экрана; область действует, только пока {@code owner} — текущий экран, и сбрасывается после каждой
+     * отрисовки тостов: закрыли экран — тосты снова справа сверху. Живая игра 02.12: на экране K тост лёг на «Роли».
+     */
+    public static void slot(Object owner, Rect area, List<Rect> protect) {
+        if (owner == null || area == null || area.w() <= 0 || area.h() <= 0) return;
+        slotOwner = owner;
+        slotArea = area;
+        SLOT_PROTECT.clear();
+        if (protect != null) for (Rect p : protect) if (p != null && p.w() > 0 && p.h() > 0) SLOT_PROTECT.add(p);
+    }
+
+    /** Снять область тостов (экран закрывается). */
+    public static void clearSlot() {
+        slotOwner = null;
+        slotArea = null;
+        SLOT_PROTECT.clear();
+    }
+
     /** Поверх экрана: справа сверху, каждый кадр. */
     public static void render(GuiGraphics g, int screenW) {
         long now = UIAnim.REAL_TIME.getAsLong();
@@ -152,6 +179,29 @@ public final class UIToast {
         if (winW > 0) screenW = Math.min(screenW, winW);
         int maxW = Math.min(Spacing.TOAST_MAX_W, screenW - 2 * Spacing.SM);
         int y = Spacing.TOAST_TOP; // под шапкой экранов PWP (вкладки лобби, заголовок панели)
+        // поверх всего экрана и по глубине: текст карточек лобби (z выше нуля) проступал сквозь плашку —
+        // «Задания и уровень» и «Профиль ›» поверх текста тоста
+        g.flush();
+        g.pose().pushPose();
+        g.pose().translate(0F, 0F, TOAST_Z);
+        try {
+            // область от экрана — только пока этот экран открыт (иначе тосты «уехали» бы навсегда)
+            boolean useSlot = slotArea != null && slotOwner != null && slotOwner == Minecraft.getInstance().screen;
+            if (useSlot) renderSlot(g, font, now, screenW, maxW);
+            else renderStack(g, font, now, screenW, maxW, y);
+        } finally {
+            g.flush();
+            g.pose().popPose();
+            AVOID.clear();
+            clearSlot();
+        }
+    }
+
+    /** Стопка в области экрана ({@link #slot}): по центру, мимо защищённых областей, не за экран с полем. */
+    private static void renderSlot(GuiGraphics g, Font font, long now, int screenW, int maxW) {
+        int screenH = Minecraft.getInstance().getWindow().getGuiScaledHeight();
+        int margin = com.pwp.coreclient.ui.layout.GridGuide.margin(screenW);
+        int y = slotArea.y();
         Iterator<Entry> it = ENTRIES.iterator();
         while (it.hasNext()) {
             Entry e = it.next();
@@ -160,7 +210,41 @@ public final class UIToast {
                 it.remove();
                 continue;
             }
-            List<FormattedCharSequence> lines = UIDraw.wrap(font, e.text, maxW - textInset() - Spacing.SM, 2);
+            int areaW = Math.min(maxW, slotArea.w());
+            List<FormattedCharSequence> lines =
+                    UIDraw.wrap(font, e.text, areaW - textInset() - Spacing.SM, SCREEN_LINES);
+            int textW = 0;
+            for (FormattedCharSequence l : lines) textW = Math.max(textW, font.width(l));
+            int w = textW + textInset() + Spacing.SM;
+            int h = Math.max(Spacing.ICON_SIZE, UIDraw.linesHeight(font, lines.size())) + 2 * Spacing.XS + 2;
+            Rect r = com.pwp.coreclient.ui.layout.ToastSlot.place(
+                    w, h, y, slotArea, screenW, screenH, margin, SLOT_PROTECT);
+            if (r == null) break; // места в области нет — остальные тосты подождут (запись живёт своё время)
+            plate(g, font, r, e.kind, lines, t);
+            y = r.bottom() + com.pwp.coreclient.ui.layout.ToastSlot.GAP;
+        }
+    }
+
+    /**
+     * Строк текста у тоста поверх экрана: отказ с причиной не режется «…» (живая проба 03.12: «…столько же или…» при двух
+     * строках). В HUD — прежние две ({@code HudZones.feed}).
+     */
+    private static final int SCREEN_LINES = 3;
+
+    /** Глубина тостов поверх экрана: выше слоёв экранов PWP, ниже ванильных подсказок (400). */
+    private static final float TOAST_Z = 300F;
+
+    private static void renderStack(GuiGraphics g, Font font, long now, int screenW, int maxW, int y) {
+        Iterator<Entry> it = ENTRIES.iterator();
+        while (it.hasNext()) {
+            Entry e = it.next();
+            float t = advance(e, now);
+            if (t < 0F) {
+                it.remove();
+                continue;
+            }
+            List<FormattedCharSequence> lines =
+                    UIDraw.wrap(font, e.text, maxW - textInset() - Spacing.SM, SCREEN_LINES);
             int textW = 0;
             for (FormattedCharSequence l : lines) textW = Math.max(textW, font.width(l));
             int w = textW + textInset() + Spacing.SM;
@@ -180,7 +264,6 @@ public final class UIToast {
             plate(g, font, r, e.kind, lines, t);
             y += Math.round((h + Spacing.XS) * t);
         }
-        AVOID.clear();
     }
 
     /** В HUD (без экрана): ярус ленты HudZones, масштаб HUD. Гейт F1 — на вызывающем. */
@@ -202,14 +285,23 @@ public final class UIToast {
         }
         if (live.isEmpty()) return;
         HudDraw.begin(g, feed.centerX(), feed.bottom(), z.scale());
-        for (int i = 0; i < live.size(); i++) {
+        // снизу вверх: старшая — внизу, свежая (i = 0) — сверху. Длинный текст — в две строки на два места яруса, если
+        // они свободны (проба 03.12: тост о мейн-зоне резался «…» в одну строку); иначе — одна строка, как раньше
+        int used = 0;
+        for (int i = live.size() - 1; i >= 0 && used < slots; i--) {
             Entry e = live.get(i);
-            int fromBottom = live.size() - 1 - i; // свежая (i = 0) — сверху
-            List<FormattedCharSequence> lines =
-                    UIDraw.wrap(font, e.text, HudZones.BOTTOM_W - textInset() - Spacing.SM, 1);
-            int w = (lines.isEmpty() ? 0 : font.width(lines.get(0))) + textInset() + Spacing.SM;
-            int y = -(fromBottom + 1) * HudZones.FEED_SLOT_H + 1;
-            plate(g, font, Rect.of(-w / 2, y, w, HUD_H), e.kind, lines, e.slide.value() * Hud.plateOpacity());
+            int textW = HudZones.BOTTOM_W - textInset() - Spacing.SM;
+            boolean two = slots - used - i >= 2 && font.width(e.text) > textW;
+            List<FormattedCharSequence> lines = UIDraw.wrap(font, e.text, textW, two ? 2 : 1);
+            int span = lines.size() >= 2 ? 2 : 1;
+            int w = textInset() + Spacing.SM;
+            int lw = 0;
+            for (FormattedCharSequence l : lines) lw = Math.max(lw, font.width(l));
+            w += lw;
+            used += span;
+            int y = -used * HudZones.FEED_SLOT_H + 1;
+            int h = HUD_H + (span - 1) * HudZones.FEED_SLOT_H;
+            plate(g, font, Rect.of(-w / 2, y, w, h), e.kind, lines, e.slide.value() * Hud.plateOpacity());
         }
         HudDraw.end(g);
     }

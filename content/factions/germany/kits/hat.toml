@@ -1,0 +1,5 @@
+role = "hat"
+primary = { gun = "g36k" }
+
+[slots]
+28 = false

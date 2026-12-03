@@ -4,6 +4,7 @@ import com.pigeostudios.pwp.warfare.client.ClientData;
 import com.pigeostudios.pwp.warfare.client.MarkerClientCache;
 import com.pigeostudios.pwp.warfare.client.gui.ui.WTheme;
 import com.pigeostudios.pwp.warfare.client.gui.ui.WarfareIcon;
+import com.pigeostudios.pwp.warfare.map.MapIcons;
 import com.pigeostudios.pwp.warfare.network.MapPlayerInfo;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import com.pwp.coreclient.ui.UIAnim;
@@ -148,7 +149,7 @@ public final class CompassMarks {
                 double cz = (cp.area.minZ + cp.area.maxZ) * 0.5;
                 addIcon(
                         CompassMath.bearingTo(cx - px, cz - pz),
-                        WarfareIcon.SHIELD,
+                        WarfareIcon.FLAG, // точка захвата — флаг, как на карте (щит — значок обороны)
                         teamColor(cp.owner),
                         WTheme.TOP_MARK_SMALL,
                         POINT_ALPHA,
@@ -254,10 +255,12 @@ public final class CompassMarks {
         if (type == null) return null;
         ResourceLocation[] r = CALC_TEX.get(type);
         if (r == null) {
+            // имя файла — как на карте (MapIcons.file): приказы — marker_*, запрос арты — свой значок, без суффикса;
+            // раньше здесь искались несуществующие order_move_g.png / art_request_y.png
             r = new ResourceLocation[] {
-                tex("textures/gui/map_icons/" + type + "_r.png"),
-                tex("textures/gui/map_icons/" + type + "_y.png"),
-                tex("textures/gui/map_icons/" + type + "_g.png")
+                tex("textures/gui/map_icons/" + MapIcons.file(type, "_r") + ".png"),
+                tex("textures/gui/map_icons/" + MapIcons.file(type, "_y") + ".png"),
+                tex("textures/gui/map_icons/" + MapIcons.file(type, "_g") + ".png")
             };
             CALC_TEX.put(type, r);
         }

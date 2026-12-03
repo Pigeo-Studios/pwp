@@ -62,6 +62,8 @@ public class CoreClientMod {
             com.pwp.coreclient.network.data.FeedbackData.registerData();
             // этап 8 беты: Арсенал (тип arsenal) — своя и доступная косметика, «как получить»
             com.pwp.cosmetics.ArsenalData.registerData();
+            com.pwp.cosmetics.CaseData.registerData();
+            com.pwp.coreclient.network.data.CaseAdmin.registerData();
         });
     }
 }

@@ -293,6 +293,12 @@ public final class FactionDataLoader {
                         response.has("divisions") && response.get("divisions").isJsonArray()
                                 ? response.getAsJsonArray("divisions")
                                 : new com.google.gson.JsonArray());
+                // пул пришёл (в т.ч. после смены фракции в F6 посреди ожидания или боя) — разложить площадки
+                // заново: раскладка ожидания делается раз за матч и осталась бы по старой фракции. Стоящая
+                // техника доживает; площадка с той же машиной таймер не сбрасывает (applyConfigVehicleSpawner).
+                if (com.pwp.api.match.GameModes.orAas(current.match.gameMode).vehicles()) {
+                    current.fillVehicleSpawnersFromFactionDefaults(target);
+                }
             }
             current.setDirty();
             PacketHandler.sendToAllClients(target, current);

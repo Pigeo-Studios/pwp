@@ -66,6 +66,11 @@ public final class BuildConditions {
                     + entities(level, center, radius, "mortar");
             case TOW -> blocks(level, center, radius, ModBlocks.TOW_CONSTRUCTION_BE.get())
                     + entities(level, center, radius, "tow");
+            case M2 -> blocks(level, center, radius, ModBlocks.M2_CONSTRUCTION_BE.get())
+                    + ownEntities(
+                            level, center, radius, com.pigeostudios.pwp.warfare.entity.ModEntities.M2_BROWNING.get());
+            case AGS -> blocks(level, center, radius, ModBlocks.AGS_CONSTRUCTION_BE.get())
+                    + ownEntities(level, center, radius, com.pigeostudios.pwp.warfare.entity.ModEntities.AGS_30.get());
             default -> 0;
         };
     }
@@ -89,6 +94,10 @@ public final class BuildConditions {
     private static int entities(ServerLevel level, BlockPos center, int radius, String sbwId) {
         EntityType<?> type = ForgeRegistries.ENTITY_TYPES.getValue(new ResourceLocation("superbwarfare", sbwId));
         if (type == null) return 0;
+        return ownEntities(level, center, radius, type);
+    }
+
+    private static int ownEntities(ServerLevel level, BlockPos center, int radius, EntityType<?> type) {
         double r2 = (double) radius * radius;
         AABB box = new AABB(center).inflate(radius);
         return level.getEntities(type, box, e -> e.blockPosition().distSqr(center) <= r2)

@@ -69,22 +69,35 @@ class LookPromptTest {
                 Key.HOLD_USE,
                 LookPrompt.of(Target.DOWNED_ALLY, new Context(false, false, true, true))
                         .key());
-        assertEquals(
-                "take_medkit",
-                LookPrompt.of(Target.DOWNED_ALLY, new Context(false, true, true, false))
-                        .action());
-        var notMedic = LookPrompt.of(Target.DOWNED_ALLY, EMPTY);
-        assertNotNull(notMedic);
-        assertEquals(Key.TACTICAL, notMedic.altKey());
-        // оттащить — любой боец без аптечки в руке
-        assertEquals(Key.DRAG, notMedic.alt2Key());
-        assertEquals(
-                Key.DRAG,
-                LookPrompt.of(Target.DOWNED_ALLY, new Context(false, true, true, false))
-                        .altKey());
+        // без бинта: главное — оттащить, рядом простым текстом, чего не хватает; «позвать медика» нет
+        var soldier = LookPrompt.of(Target.DOWNED_ALLY, EMPTY);
+        assertNotNull(soldier);
+        assertEquals("drag", soldier.action());
+        assertEquals(Key.DRAG, soldier.key());
+        assertEquals("need_bandage", soldier.altAction());
+        assertNull(soldier.altKey());
+        assertNull(soldier.alt2Action());
+        var medic = LookPrompt.of(Target.DOWNED_ALLY, new Context(false, true, true, false));
+        assertEquals("drag", medic.action());
+        assertEquals("need_medkit", medic.altAction());
+        // не медик с аптечкой в руке: поднять ею нельзя и Shift + ПКМ не тащит
+        var wrongItem = LookPrompt.of(Target.DOWNED_ALLY, new Context(false, false, false, true));
+        assertEquals("need_bandage", wrongItem.action());
+        assertNull(wrongItem.key());
         assertNull(LookPrompt.of(Target.DOWNED_ALLY, new Context(false, false, true, true))
                 .altKey());
         assertNull(LookPrompt.of(Target.NONE, EMPTY));
+    }
+
+    @Test
+    void bandageRevivesForAnyone() {
+        var soldier = LookPrompt.of(Target.DOWNED_ALLY, new Context(false, false, false, false, false, true));
+        assertEquals("revive", soldier.action());
+        assertEquals(Key.HOLD_USE, soldier.key());
+        assertNull(soldier.altKey()); // одно действие: вторая подпись не влезала в плашку
+        var medic = LookPrompt.of(Target.DOWNED_ALLY, new Context(false, false, true, false, false, true));
+        assertEquals("revive", medic.action());
+        assertNull(medic.altKey());
     }
 
     @Test

@@ -28,19 +28,19 @@ import net.minecraftforge.network.PacketDistributor;
 
 /**
  * Визуалы основателя («демон»): у владельца сервера (OWNER) в креативе — крылья, нимб, печать под ногами и
- * частицы (рисует клиент, {@code FounderFxClient}), а ник в списке игроков (Tab) горит переливом адского огня.
+ * частицы (рисует клиент, {@code FounderFxClient}), а ник в списке игроков (тильда) горит переливом адского огня.
  * Кто горит — правило {@link FounderFx#active}; сервер раз в полсекунды пересчитывает и, если список изменился,
  * рассылает его всем ({@link FounderFxPacket}). Вышел из креатива — визуалы гаснут, играет как все.
  *
- * <p>Перелив в Tab — имя в списке игроков ({@link PlayerEvent.TabListNameFormat}), перерисовываемое раз в 3 тика.
- * Табло матча (своё, по Tab) рисует перелив само по флагу {@code founder} в {@code ScoreboardData}.
+ * <p>Перелив в списке игроков — имя в списке игроков ({@link PlayerEvent.TabListNameFormat}), перерисовываемое раз в 3 тика.
+ * Табло матча (своё, по тильде) рисует перелив само по флагу {@code founder} в {@code ScoreboardData}.
  */
 @Mod.EventBusSubscriber(modid = com.pwp.api.PwpCoreMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class FounderService {
     private static final int CHECK_TICKS = 10;
     private static final int TAB_TICKS = 3;
 
-    /** Метка перед ником в Tab. */
+    /** Метка перед ником в списке игроков. */
     private static final String MARK = "♛ ";
 
     private static final Set<UUID> ACTIVE = ConcurrentHashMap.newKeySet();
@@ -76,7 +76,7 @@ public final class FounderService {
         gone.removeAll(now);
         ACTIVE.clear();
         ACTIVE.addAll(now);
-        // погасший — вернуть обычное имя в Tab
+        // погасший — вернуть обычное имя в списке игроков
         for (UUID id : gone) {
             ServerPlayer p = server.getPlayerList().getPlayer(id);
             if (p != null) p.refreshTabListName();

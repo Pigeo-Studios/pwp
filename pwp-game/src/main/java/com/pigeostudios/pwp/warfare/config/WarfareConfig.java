@@ -22,6 +22,22 @@ public class WarfareConfig {
             .comment("Scale of the HUD compass (1 = Small, 2 = Normal, 3 = Large)")
             .defineInRange("compassScale", 2, 1, 3);
 
+    /**
+     * Отделки стволов (кейсы, docs/SKINS_CASES_PLAN.md 2.2): узор поверх родной текстуры TaCZ на клиенте. Серая зона
+     * лицензии ганпаков (CC BY-NC-ND) — выключить до приёма денег, если авторы не дали письменного «да».
+     */
+    public static final BooleanValue GUN_FINISHES = BUILDER.comment(
+                    "Procedural gun finishes from cases (client-side recolor of TaCZ textures). Turn off before any",
+                    "real-money sales unless the gunpack authors gave written permission.")
+            .define("gunFinishes", true);
+
+    /** Паки (неймспейсы GunId), чьи авторы согласились на отделки; {@code *} — все. Убрал пак — его стволы снова родные. */
+    public static final ConfigValue<java.util.List<? extends String>> GUN_FINISH_PACKS = BUILDER.comment(
+                    "Gunpack namespaces (GunId prefix, e.g. tacz, cib, maxstuff, rfp) whose authors agreed to finishes.",
+                    "\"*\" = all packs. Remove a pack here and its guns render original again.")
+            .defineListAllowEmpty(
+                    java.util.List.of("gunFinishPacks"), () -> java.util.List.of("*"), o -> o instanceof String);
+
     public static final BooleanValue LOW_TICKETS_SIREN =
             BUILDER.comment("Play siren at 50 tickets").define("lowTicketsSiren", true);
     public static final BooleanValue AGS_PROJECTILE_DESTRUCTION =
@@ -173,6 +189,11 @@ public class WarfareConfig {
     public static final IntValue FOB_DESTROY_PENALTY = BUILDER.comment(
                     "Tickets lost when a team's FOB is destroyed by the enemy (was hardcoded 30)")
             .defineInRange("fobDestroyPenalty", 30, 0, 1000);
+    /** Как в Squad: вражескую точку сбивают только от стольких своих на ней (нейтральную берёт и один). */
+    public static final IntValue CAPTURE_MIN_ENEMY = BUILDER.comment(
+                    "Players of a team needed on an enemy-held point to neutralize it, like in Squad (neutral: 1)")
+            .defineInRange("captureMinEnemy", 3, 1, 20);
+
     public static final IntValue FOB_HEALTH = BUILDER.comment(
                     "FOB radio hit points against explosions and bullets (shovel digging is separate)")
             .defineInRange("fobHealth", 1000, 100, 100000);

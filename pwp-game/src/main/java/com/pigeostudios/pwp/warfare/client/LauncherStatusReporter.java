@@ -71,6 +71,8 @@ public class LauncherStatusReporter {
             case "russia", "russian" -> "Россия";
             case "usa", "us" -> "США";
             case "nato" -> "НАТО";
+            case "germany" -> "Германия";
+            case "militia" -> "Ополчение";
             case "insurgency", "insurgent", "insurgents" -> "Повстанцы";
             case "pmc" -> "ЧВК";
             case "bluefor" -> "Синие";

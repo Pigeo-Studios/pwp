@@ -22,7 +22,8 @@
     "ContainerScreenBgMixin",
     "AbstractContainerScreenMixin",
     "ToastComponentMixin",
-    "ConnectionTimeoutMixin"
+    "ConnectionTimeoutMixin",
+    "GuiGraphicsAuditMixin"
   ],
   "injectors": {
     "defaultRequire": 1

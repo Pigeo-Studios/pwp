@@ -81,6 +81,9 @@ public class PlayTabRenderer implements LobbyTabView {
     private final UILayer layer = new UILayer();
     private final UIScrollArea grid = new UIScrollArea();
     private final List<UICard> cards = new ArrayList<>();
+    /** Ячейки карточек (размер — для подбора подписи без «…»). */
+    private Rect[] cells = new Rect[0];
+
     private Rect area = Rect.of(0, 0, 0, 0);
     private Rect titleR = area, bodyR = area;
     private long shownAt = System.currentTimeMillis();
@@ -178,14 +181,23 @@ public class PlayTabRenderer implements LobbyTabView {
         grid.setBounds(bodyR);
         layer.add(grid);
         int n = matches.size();
+        cells = new Rect[0];
         if (n > 0) {
             int gap = Spacing.GRID_GAP;
-            int cardH = area.h() < Spacing.LOBBY_COMPACT_H ? Spacing.VOTE_CARD_H : Spacing.VOTE_CARD_H_LARGE;
+            // высокая карточка — две строки подписи (статус · время · стороны · тикеты без «…»), если влезает
+            int cardH = bodyR.h() >= Spacing.VOTE_CARD_H_LARGE ? Spacing.VOTE_CARD_H_LARGE : Spacing.VOTE_CARD_H;
+            cardH = Math.max(1, Math.min(cardH, bodyR.h()));
             int cols =
                     Math.min(n, Grid.columnsFor(bodyR.w(), Spacing.MATCH_CARD_MIN_W, gap, Spacing.MATCH_CARD_MAX_COLS));
-            int contentW = grid.contentWidth(Grid.height(n, cols, cardH, gap));
+            int contentH = Grid.height(n, cols, cardH, gap);
+            int contentW = grid.contentWidth(contentH);
             int gridW = Math.min(contentW, cols * Spacing.MATCH_CARD_MAX_W + (cols - 1) * gap);
-            Rect[] cells = Grid.cells(Rect.of((contentW - gridW) / 2, 0, gridW, 0), n, cols, cardH, gap);
+            cells = Grid.cells(Rect.of((contentW - gridW) / 2, 0, gridW, 0), n, cols, cardH, gap);
+            // окно прокрутки — целое число рядов: нижняя карточка не торчит обрезанной за край и не лезет на подвал
+            if (contentH > bodyR.h()) {
+                int rows = Math.max(1, (bodyR.h() + gap) / (cardH + gap));
+                grid.setBounds(bodyR.withHeight(rows * cardH + (rows - 1) * gap));
+            }
             int badgeW = font.width("00/00");
             for (int i = 0; i < n; i++) {
                 final int idx = i;
@@ -207,9 +219,10 @@ public class PlayTabRenderer implements LobbyTabView {
             MatchEntry m = matches.get(i);
             UICard c = cards.get(i);
             c.label(Component.literal(m.title));
-            c.subtitle(subtitle(m))
-                    .badge(Component.literal(m.currentPlayers + "/" + m.maxPlayers))
+            // картинка и бейдж — до подписи: подбор подписи меряет оставшуюся им ширину
+            c.badge(Component.literal(m.currentPlayers + "/" + m.maxPlayers))
                     .image(PWPLobbyScreen.getTexture("preview", m.worldPath, "match_"), 1, 1);
+            c.subtitle(i < cells.length ? fitSubtitle(c, m, cells[i]) : subtitle(m, 4));
             c.selected(m.current);
             c.setEnabled(m.serverId >= 0);
             c.tooltip(tooltip(m));
@@ -224,18 +237,30 @@ public class PlayTabRenderer implements LobbyTabView {
         return m.status == PWPMatchCard.Status.PLAYING || m.status == PWPMatchCard.Status.FINISHED;
     }
 
-    /** «Статус · 12:34 · США vs Россия · 100:80» — порядок важности, хвост обрежет «…». */
-    private static Component subtitle(MatchEntry m) {
+    /**
+     * Подпись, которая влезает в карточку целиком: не влезла — сначала без тикетов, потом без сторон (всё это есть в
+     * подсказке карточки), но не троеточием посреди смысла.
+     */
+    private static Component fitSubtitle(UICard card, MatchEntry m, Rect cell) {
+        for (int parts = 4; parts > 2; parts--) {
+            Component s = subtitle(m, parts);
+            if (card.subtitleFits(s, cell.w(), cell.h())) return s;
+        }
+        return subtitle(m, 2);
+    }
+
+    /** «Статус · 12:34 · США — Россия · 100:80» — порядок важности; {@code parts} — сколько частей с начала. */
+    private static Component subtitle(MatchEntry m, int parts) {
         var c = Component.empty().append(statusText(m.status));
         c.append(" · " + LobbyText.clock(m.elapsedSec));
-        if (m.blueFaction != null && !m.blueFaction.isBlank()) {
+        if (parts >= 3 && m.blueFaction != null && !m.blueFaction.isBlank()) {
             c.append(" · ")
                     .append(Component.translatable(
                             "pwp_core.lobby.versus",
                             LobbyText.faction(m.blueFaction),
                             LobbyText.faction(m.redFaction)));
         }
-        if (hasTickets(m)) c.append(" · " + m.blueTickets + ":" + m.redTickets);
+        if (parts >= 4 && hasTickets(m)) c.append(" · " + m.blueTickets + ":" + m.redTickets);
         return c;
     }
 

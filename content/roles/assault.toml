@@ -3,12 +3,12 @@
 # TaCZ раскладываются по следующим слотам). Лимиты — KitLimits.SQUAD_RULES (pwp-logic, тест сверяет).
 kitName = "Assault"
 category = "DIRECT_COMBAT"
-description = "{faction} · Штурмовик — ближний бой и зачистка зданий · Оружие: {primary} · Альтернативы: оптика"
+description = "{faction} · Штурмовик — ближний бой и зачистка зданий · Оружие: {primary} · Альтернативы: оптика, с глушителем"
 leaderOnly = false
 maxPerTeam = 6
 maxPerSquad = 1
 minSquadPlayers = 0
-slotSkins = { 41 = ["__ALT__PRIMARY"] }
+slotSkins = { 41 = ["__ALT__PRIMARY"], 42 = ["__ALT__PRIMARY"] }
 
 [[items]]
 slot = 0
@@ -99,3 +99,9 @@ slot = 41
 resupply = false
 saveNbt = true
 item = { use = "primary", scope = "$optic", label = "optic" }
+
+[[items]]
+slot = 42
+resupply = false
+saveNbt = true
+item = { use = "primary", muzzle = "$suppressor", label = "suppressed" }

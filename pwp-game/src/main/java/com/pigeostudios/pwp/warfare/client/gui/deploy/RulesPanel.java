@@ -192,7 +192,9 @@ public class RulesPanel {
         g.enableScissor(area.x(), area.y(), area.right(), area.bottom());
         for (Row row : rows) {
             Rect r = row.rect();
-            if (r.bottom() < area.y() || r.y() > area.bottom()) continue;
+            // только строки, видные целиком (свод, раздел 24 п. 6; аудит slot4 при 854×480: срезанные краем
+            // «2. ПОВЕДЕНИЕ» и «9» торчали из колонки) — остальные видны после прокрутки
+            if (r.y() < area.y() || r.bottom() > area.bottom()) continue;
             if (row.header()) {
                 boolean isCollapsed = collapsed.contains(row.category());
                 float h = hover.get(row.category(), area.contains(mx, my) && r.contains(mx, my));
@@ -253,7 +255,9 @@ public class RulesPanel {
     public boolean mouseClicked(double mx, double my, int btn, Rect area) {
         if (btn != 0 || !area.contains(mx, my)) return false;
         for (Row row : layout(area, Minecraft.getInstance().font)) {
-            if (row.header() && row.rect().contains(mx, my)) {
+            Rect r = row.rect();
+            boolean whole = r.y() >= area.y() && r.bottom() <= area.bottom();
+            if (row.header() && whole && r.contains(mx, my)) {
                 if (!collapsed.remove(row.category())) collapsed.add(row.category());
                 return true;
             }

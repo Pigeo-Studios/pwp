@@ -49,6 +49,14 @@ public class DivisionMatchupScreen extends Screen {
     private UIScrollArea area;
     private Rect panel = Rect.of(0, 0, 0, 0);
     private int laidOutFor = -1;
+    private UIButton vote;
+
+    private static boolean voting() {
+        return data != null
+                && data.has("mine")
+                && data.getAsJsonObject("mine").has("voting")
+                && data.getAsJsonObject("mine").get("voting").getAsBoolean();
+    }
 
     public DivisionMatchupScreen(Screen parent) {
         this(parent, false);
@@ -116,6 +124,12 @@ public class DivisionMatchupScreen extends Screen {
         layoutBlocks();
         int bw = Math.min(Spacing.BUTTON_WIDTH, w / 3);
         Rect[] foot = Flow.row(v[1], Spacing.SM, Flow.Justify.START, Flow.flex(1), bw);
+        // своя команда голосует — кнопка перехода к голосованию (появляется с ответом сервера)
+        vote = new UIButton(Component.translatable("pwpwarfare.divisions.vote.button"), () -> Minecraft.getInstance()
+                        .setScreen(new DivisionVoteScreen(this)))
+                .style(UIButton.Style.PRIMARY);
+        layer.add(vote).setBounds(Rect.of(foot[1].x() - bw - Spacing.SM, foot[1].y(), bw, foot[1].h()));
+        vote.setVisible(voting());
         layer.add(new UIButton(Component.translatable("pwp_core.ui_settings.done"), this::onClose)
                         .style(UIButton.Style.ACCENT)
                         .icon(UIIcon.CHECK))
@@ -157,9 +171,15 @@ public class DivisionMatchupScreen extends Screen {
         rows.add(InfoBlock.Row.accent(
                 Component.translatable("pwpwarfare.divisions.faction"), LobbyText.faction(str(s, "faction"))));
         String div = str(s, "division");
+        boolean choosing = s.has("voting") && s.get("voting").getAsBoolean();
         rows.add(InfoBlock.Row.kv(
                 Component.translatable("pwpwarfare.divisions.division"),
-                div.isEmpty() ? Component.translatable("pwpwarfare.divisions.none") : Component.literal(div)));
+                choosing
+                        ? Component.translatable("pwpwarfare.divisions.vote.running")
+                        : div.isEmpty()
+                                ? Component.translatable("pwpwarfare.divisions.none")
+                                : com.pigeostudios.pwp.warfare.util.DivisionNames.of(
+                                        str(s, "faction"), str(s, "id"), div)));
         if (s.has("fobLimit")) {
             rows.add(InfoBlock.Row.kv(
                     Component.translatable("pwpwarfare.divisions.fob_limit"),
@@ -176,6 +196,7 @@ public class DivisionMatchupScreen extends Screen {
                                     ? "—"
                                     : String.valueOf(tickets))));
         }
+        if (choosing) return rows; // дивизия ещё не выбрана — техники пока нет, и это не «техники нет»
         if (s.has("vehicles")
                 && s.get("vehicles").isJsonArray()
                 && s.getAsJsonArray("vehicles").size() > 0) {
@@ -199,6 +220,7 @@ public class DivisionMatchupScreen extends Screen {
 
     @Override
     public void tick() {
+        if (vote != null) vote.setVisible(voting());
         if (laidOutFor != version && area != null) layoutBlocks();
     }
 

@@ -2,10 +2,9 @@ package com.pigeostudios.pwp.warfare.client;
 
 import com.pigeostudios.pwp.warfare.client.gui.DeployScreen;
 import com.pigeostudios.pwp.warfare.client.gui.ui.WTheme;
-import com.pwp.coreclient.gui.theme.PWPTheme;
-import com.pwp.coreclient.gui.theme.PWPTheme.Spacing;
 import com.pwp.coreclient.ui.UIDraw;
-import net.minecraft.Util;
+import com.pwp.coreclient.ui.UIType;
+import com.pwp.coreclient.ui.layout.DeathLayout;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -14,9 +13,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 
 /**
- * Экран смерти матча в стиле кита: размытый мир под тёмной дымкой, мягкая радиальная красная виньетка, крупный заголовок «Вы мертвы»,
- * акцентная линия и подпись «открывается меню развёртывания». Поведение прежнее: 1 с заголовок, 1 с
- * фейд, затем {@link DeployScreen}; игрок ожил — экран закрывается. Таймер — {@code
+ * Экран смерти матча в стиле кита: размытый мир под тёмной дымкой, мягкая тёмно-красная виньетка, белый заголовок «Вы
+ * мертвы», красная линия и подпись «открывается меню развёртывания». Сокращён (решение владельца №6): 0,7 с заголовок,
+ * 0,5 с фейд, затем {@link DeployScreen} (там и причина смерти); игрок ожил — экран закрывается. Таймер — {@code
  * ClientData.deathFadeStartTime} (его же читают ClientEvents).
  *
  * <p>Превью тест-стенда ({@link #preview()}): ClientData не трогает, деплой не открывает — фейд
@@ -28,7 +27,6 @@ public class WarfareDeathScreen extends Screen {
     private static final Component SUBTITLE = Component.translatable("gui.pwpwarfare.death.redeploy");
 
     private final boolean preview;
-    private final long previewStart = Util.getMillis();
     private boolean deployOpened;
 
     public WarfareDeathScreen(Component cause, boolean hardcore) {
@@ -99,8 +97,8 @@ public class WarfareDeathScreen extends Screen {
         gui.fill(0, 0, width, height, blurFailed ? WTheme.DEATH_BG : WTheme.DEATH_BG_BLURRED);
 
         if (preview) {
-            long t = (Util.getMillis() - previewStart) % WTheme.DEATH_PREVIEW_CYCLE_MS;
-            drawTitle(gui, alphaAt(t));
+            // галерея: заголовок без затухания — шутер снимает через ~1,2 с, к этому времени живой экран уже погас
+            drawTitle(gui, 1F);
             return;
         }
 
@@ -138,34 +136,39 @@ public class WarfareDeathScreen extends Screen {
         return 1F - (elapsed - WTheme.DEATH_HOLD_MS) / (float) WTheme.DEATH_FADE_MS;
     }
 
+    /**
+     * Сокращённый экран (решение владельца №6): «ВЫ МЕРТВЫ» белым в роли «событие», красная линия, одна строка «открывается
+     * меню развёртывания». Причина смерти — в деплое (плашка над картой, {@code ClientDeathInfo.line()}).
+     */
     private void drawTitle(GuiGraphics g, float a) {
         if (a <= 0F) return;
         UIDraw.radialVignette(g, width, height, UIDraw.fade(WTheme.DEATH_VIGNETTE, a), WTheme.DEATH_VIGNETTE_CLEAR);
-        int scale = WTheme.DEATH_TITLE_SCALE;
-        int lh = font.lineHeight;
-        int titleW = font.width(TITLE) * scale;
-        int blockH = lh * scale + Spacing.SM + WTheme.DEATH_LINE_H + Spacing.SM + lh + lh + Spacing.XS;
-        int y = (height - blockH) / 2;
-        UIDraw.textScaled(g, font, TITLE, (width - titleW) / 2, y, scale, UIDraw.fade(WTheme.DEATH_TITLE, a), true);
-        y += lh * scale + Spacing.SM;
-        int lineW = Math.min(width - 2 * Spacing.SM, Math.max(titleW, WTheme.DEATH_LINE_W));
-        UIDraw.accentBarH(
-                g, (width - lineW) / 2, y, lineW, WTheme.DEATH_LINE_H, UIDraw.fade(PWPTheme.Colors.DANGER, a));
-        y += WTheme.DEATH_LINE_H + Spacing.SM;
-        // чем убит (этап 10): оружие/техника, расстояние и сторона; врага — без ника (DeathInfoService)
-        Component cause =
-                preview ? Component.translatable("gui.pwpwarfare.death.info.cause.fall") : ClientDeathInfo.line();
-        if (cause != null) {
-            UIDraw.centered(
-                    g,
-                    font,
-                    UIDraw.ellipsize(font, cause, width - 2 * Spacing.SM),
-                    width / 2,
-                    y + lh / 2,
-                    UIDraw.fade(WTheme.DEATH_TITLE, a));
-            y += lh + Spacing.XS;
+        // геометрия — DeathLayout (pwp-logic, тест на окнах и GUI 2/3/4): «событие» ×4 (×3 тесно); не влезает по
+        // ширине (длинный перевод) — «название» ×2, затем ×1; подпись не влезает — две строки, не «…»
+        DeathLayout.Result r = DeathLayout.compute(
+                width,
+                height,
+                font.lineHeight,
+                font.width(TITLE),
+                UIType.scale(UIType.Role.EVENT, height),
+                UIType.scale(UIType.Role.TITLE, height),
+                font.width(SUBTITLE));
+        int s = r.titleScale();
+        int c = UIDraw.fade(WTheme.DEATH_TITLE, a);
+        if (s == 1) UIDraw.text(g, font, TITLE, r.title().x(), r.title().y(), c, true);
+        else UIDraw.textScaled(g, font, TITLE, r.title().x(), r.title().y(), s, c, true);
+        UIDraw.accentBarH(g, r.line().x(), r.line().y(), r.line().w(), r.line().h(), UIDraw.fade(WTheme.DEATH_LINE, a));
+        int sub = UIDraw.fade(WTheme.DEATH_SUB, a);
+        if (r.subtitleLines() == 1) {
+            UIDraw.text(g, font, SUBTITLE, r.subtitle().x(), r.subtitle().y(), sub, true);
+        } else {
+            int y = r.subtitle().y();
+            for (var line : font.split(SUBTITLE, r.subtitle().w())) {
+                if (y + font.lineHeight > r.subtitle().bottom() + 2) break;
+                UIDraw.text(g, font, line, r.subtitle().x() + (r.subtitle().w() - font.width(line)) / 2, y, sub, true);
+                y += font.lineHeight + 2;
+            }
         }
-        UIDraw.centered(g, font, SUBTITLE, width / 2, y + lh / 2, UIDraw.fade(WTheme.DEATH_SUB, a));
     }
 
     @Override

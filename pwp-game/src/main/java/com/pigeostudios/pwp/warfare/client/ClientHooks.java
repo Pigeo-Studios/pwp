@@ -248,7 +248,8 @@ public class ClientHooks {
                 if (mc.player != null && mc.player.getId() == entityId) {
                     ClientData.downedTimestamp = System.currentTimeMillis();
                     WarfareData.of(mc.player).putBoolean(WarfareKeys.IS_DOWNED, true);
-                    mc.setScreen(new DownedScreen());
+                    // нок после конца матча не перекрывает итоги (Д6): экран нока откроет тик, когда экран закроют
+                    if (!(mc.screen instanceof VictoryScreen)) mc.setScreen(new DownedScreen());
                 }
             } else {
                 ClientData.DOWNED_PLAYERS.remove(entityId);
@@ -284,9 +285,10 @@ public class ClientHooks {
         ClientData.clientvehicleStations = new ArrayList<>(msg.vehicleStations);
         ClientData.BLUE_FACTION = msg.blueFaction;
         ClientData.RED_FACTION = msg.redFaction;
-        if (msg.isGameStarted && ClientData.matchStartTime == 0L)
-            ClientData.matchStartTime = System.currentTimeMillis();
-        if (!msg.isGameStarted) ClientData.matchStartTime = 0L;
+        // время боя — от GO по серверу (MatchClock): вошёл посреди боя или пришёл из другого матча — время матча,
+        // а не с момента входа; между синками досчитывается локально
+        ClientData.matchStartTime = com.pigeostudios.pwp.warfare.match.MatchClock.startMillis(
+                msg.isGameStarted, msg.matchElapsedTicks, System.currentTimeMillis(), ClientData.matchStartTime);
         ClientData.isGameStarted = msg.isGameStarted;
         ClientData.invasionSetupActive = msg.invasionSetupActive;
         ClientData.invasionSetupTimer = msg.invasionSetupTimer;
@@ -321,6 +323,8 @@ public class ClientHooks {
         ClientData.redCmdCandidateName = msg.redCmdCandidateName;
         ClientData.redCmdVotes = new HashMap<>(msg.redCmdVotes);
         ClientData.activeStrikes = new ArrayList<>(msg.activeStrikes);
+        var lvl = net.minecraft.client.Minecraft.getInstance().level;
+        ClientData.activeStrikesAt = lvl != null ? lvl.getGameTime() : 0L;
         ClientData.blueArtPos = msg.blueArtPos;
         ClientData.redArtPos = msg.redArtPos;
         ClientData.blueArtTimer = msg.blueArtTimer;

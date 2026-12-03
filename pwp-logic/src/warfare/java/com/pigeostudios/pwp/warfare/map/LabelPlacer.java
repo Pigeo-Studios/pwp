@@ -88,11 +88,57 @@ public final class LabelPlacer {
         return null;
     }
 
+    /**
+     * Как {@link #place}, но подпись, которой нельзя пропасть (дальномер приказа): все четыре места у значка заняты
+     * (приказ на точке захвата — кольцо точки и её подпись) — пробуются те же стороны дальше от якоря, шагами в
+     * полстроки, до {@code maxR}. Null — места нет и там.
+     */
+    public Spot placeNear(int ax, int ay, int r, int w, int h, int gap, Side[] order, int maxR) {
+        Spot s = place(ax, ay, r, w, h, gap, order);
+        if (s != null) return s;
+        int step = Math.max(2, h / 2);
+        for (int rr = r + step; rr <= maxR; rr += step) {
+            s = place(ax, ay, rr, w, h, gap, order);
+            if (s != null) return s;
+        }
+        // у края карты места за границей не отбрасываются, а сдвигаются внутрь (приказ у левого края боковой карты)
+        if (w > maxX - minX || h > maxY - minY) return null;
+        for (int rr = r; rr <= maxR; rr += step) {
+            for (Side sd : order) {
+                int[] xy = spot(sd, ax, ay, rr, w, h, gap);
+                int x = Math.max(minX, Math.min(xy[0], maxX - w));
+                int y = Math.max(minY, Math.min(xy[1], maxY - h));
+                if (free(x, y, x + w, y + h)) {
+                    taken.add(new int[] {x, y, x + w, y + h});
+                    return new Spot(x, y, sd);
+                }
+            }
+        }
+        return null;
+    }
+
+    private static int[] spot(Side s, int ax, int ay, int r, int w, int h, int gap) {
+        return switch (s) {
+            case BELOW -> new int[] {ax - w / 2, ay + r + gap};
+            case ABOVE -> new int[] {ax - w / 2, ay - r - gap - h};
+            case RIGHT -> new int[] {ax + r + gap, ay - h / 2};
+            default -> new int[] {ax - r - gap - w, ay - h / 2};
+        };
+    }
+
     private boolean free(int x0, int y0, int x1, int y1) {
         for (int[] t : taken) {
             if (x0 < t[2] && x1 > t[0] && y0 < t[3] && y1 > t[1]) return false;
         }
         return true;
+    }
+
+    /**
+     * Занятые прямоугольники {@code {x0, y0, x1, y1}} (иконки, плашки, поставленные подписи) — только чтение: по ним
+     * {@link MapIconSpread} отодвигает значки техники от мейна и плашек.
+     */
+    public List<int[]> blocked() {
+        return java.util.Collections.unmodifiableList(taken);
     }
 
     /** Сколько прямоугольников занято (подписи + зоны) — для тестов и отладки. */

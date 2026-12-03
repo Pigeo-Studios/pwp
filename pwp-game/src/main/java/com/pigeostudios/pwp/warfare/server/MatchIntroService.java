@@ -24,22 +24,24 @@ public final class MatchIntroService {
     private MatchIntroService() {}
 
     /** Сторона боя: фракция (id флага), имя дивизии (из контента), ключ значка {@link DivisionIcon}. */
-    public record Side(String faction, String division, String icon) {
+    public record Side(String faction, String division, String icon, String divisionId) {
         static Side of(String faction, Division d) {
             return new Side(
                     faction == null ? "" : faction,
                     d == null || d.displayName() == null ? "" : d.displayName(),
-                    d == null ? "" : DivisionIcon.of(d));
+                    d == null ? "" : DivisionIcon.of(d),
+                    d == null ? "" : d.id());
         }
 
         void write(FriendlyByteBuf b) {
             b.writeUtf(faction, 64);
             b.writeUtf(division, 96);
             b.writeUtf(icon, 32);
+            b.writeUtf(divisionId, 64);
         }
 
         static Side read(FriendlyByteBuf b) {
-            return new Side(b.readUtf(64), b.readUtf(96), b.readUtf(32));
+            return new Side(b.readUtf(64), b.readUtf(96), b.readUtf(32), b.readUtf(64));
         }
     }
 

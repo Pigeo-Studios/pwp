@@ -15,65 +15,75 @@ public class PWPTheme {
         // ============================================================
 
         // --- Фоны ---
-        public static final int BACKGROUND = 0xFF0A0C0E; // Самый тёмный (основной фон)
-        public static final int BACKGROUND_DIM = 0xCC06080A; // Затемнение/оверлей
-        public static final int BACKGROUND_GRADIENT_START = 0xFF080A0D;
-        public static final int BACKGROUND_GRADIENT_END = 0xFF0D1015;
+        public static final int BACKGROUND = 0xFF0D0C0B; // Самый тёмный (основной фон)
+        public static final int BACKGROUND_DIM = 0xCC080706; // Затемнение/оверлей
+        public static final int BACKGROUND_GRADIENT_START = 0xFF0A0908;
+        public static final int BACKGROUND_GRADIENT_END = 0xFF11100E;
 
-        public static final int SURFACE = 0xFF12151A; // Карточки / панели
-        public static final int SURFACE_LIGHT = 0xFF1A1E26; // При наведении
-        public static final int SURFACE_DIM = 0x6612151A; // Полупрозрачная
-        public static final int SURFACE_TOP = 0xCC0E1117; // Верхняя панель/хедер
+        public static final int SURFACE = 0xD92B2925; // Карточки / панели
+        public static final int SURFACE_LIGHT = 0xE63A3733; // При наведении
+        public static final int SURFACE_DIM = 0x662B2925; // Полупрозрачная
+        public static final int SURFACE_TOP = 0xCC1F1E1B; // Верхняя панель/хедер
 
         // --- Акцент "теневая обводка" (приглушённый оранжевый) ---
-        public static final int ACCENT = 0xFFC8812A; // Основной оранжевый
-        public static final int ACCENT_DIM = 0xFF8B6220; // Тёмный (для обводок)
-        public static final int ACCENT_GLOW = 0x18C8812A; // Очень прозрачное свечение
-        public static final int ACCENT_BORDER = 0xFF6B4A18; // Тень-граница
-        public static final int ACCENT_SHADOW = 0xFF3A2A0F; // Глубокая тень
-        public static final int ACCENT_SOFT = 0xFFA06E22; // Мягкий
+        public static final int ACCENT = 0xFFEBCB35; // Основной оранжевый
+        public static final int ACCENT_DIM = 0xFFB89A26; // Тёмный (для обводок)
+        public static final int ACCENT_GLOW = 0x18EBCB35; // Очень прозрачное свечение
+        public static final int ACCENT_BORDER = 0xFF8A7620; // Тень-граница
+        public static final int ACCENT_SHADOW = 0xFF3F3610; // Глубокая тень
+        public static final int ACCENT_SOFT = 0xFFD4B52F; // Мягкий
 
         // --- Команды (приглушённые) ---
-        public static final int TEAM_BLUE = 0xFF3D6FA5;
-        public static final int TEAM_BLUE_DIM = 0x553D6FA5;
-        public static final int TEAM_BLUE_DARK = 0xFF1A2E45;
-        public static final int TEAM_RED = 0xFFA53D3D;
-        public static final int TEAM_RED_DIM = 0x55A53D3D;
-        public static final int TEAM_RED_DARK = 0xFF451A1A;
+        public static final int TEAM_BLUE = 0xFF2E87C1;
+        public static final int TEAM_BLUE_DIM = 0x552E87C1;
+        public static final int TEAM_BLUE_DARK = 0xFF14384F;
+        public static final int TEAM_RED = 0xFFA23124;
+        public static final int TEAM_RED_DIM = 0x55A23124;
+        public static final int TEAM_RED_DARK = 0xFF4A1610;
+        /**
+         * Цвет команды для ТЕКСТА на тёмной панели (подписи колонок, названия сторон): заливки остаются {@link
+         * #TEAM_BLUE}/{@link #TEAM_RED}, а мелкий текст тех же тонов на тёмном не читался (галерея 01.12:
+         * vote_faction, team_select). У Squad текст своей команды тоже светлее заливки.
+         */
+        public static final int TEAM_BLUE_TEXT = 0xFF7DBDE8;
+
+        public static final int TEAM_RED_TEXT = 0xFFE8806F;
+        /** Тинт картинки «как есть» (флаги, значки режимов): белый без прозрачности. */
+        public static final int IMAGE_TINT = 0xFFFFFFFF;
 
         // --- Состояния (приглушённые) ---
-        public static final int SUCCESS = 0xFF3D7A40; // Зелёный
-        public static final int SUCCESS_DIM = 0x553D7A40;
-        public static final int SUCCESS_LIGHT = 0xFF4CAF50;
-        public static final int WARNING = 0xFFC8812A; // Оранжевый = акцент
-        public static final int DANGER = 0xFFA53D3D; // Красный
-        public static final int DANGER_DIM = 0x55A53D3D;
-        public static final int INFO = 0xFF3D6FA5; // Синий
+        public static final int SUCCESS = 0xFF2D8834; // Зелёный
+        public static final int SUCCESS_DIM = 0x552D8834;
+        public static final int SUCCESS_LIGHT = 0xFF5DAA35;
+        public static final int WARNING = 0xFFEBCB35; // Акцент (золото Squad)
+        public static final int DANGER = 0xFFA23124; // Красный
+        public static final int DANGER_DIM = 0x55A23124;
+        public static final int INFO = 0xFF2E87C1; // Синий
 
         // --- Текст ---
-        public static final int TEXT_PRIMARY = 0xFFC8CBCE; // Мягкий светло-серый
-        public static final int TEXT_SECONDARY = 0xFF7A7D84; // Серый
-        public static final int TEXT_DIM = 0xFF4A4D54; // Тёмно-серый (неактив)
-        public static final int TEXT_ACCENT = 0xFFC8812A; // Оранжевый (важные цифры)
+        public static final int TEXT_PRIMARY = 0xFFF5F5F0; // Мягкий светло-серый
+        public static final int TEXT_SECONDARY = 0xFFA8A6A0; // Серый
+        public static final int TEXT_DIM = 0xFF6B6965; // Тёмно-серый (неактив)
+        public static final int TEXT_ACCENT = 0xFFEBCB35; // Акцент (важные цифры)
 
         // --- Границы ---
-        public static final int BORDER = 0xFF1E222A; // Едва заметная
-        public static final int BORDER_LIGHT = 0xFF2A2F3A; // Светлая
-        public static final int BORDER_ACCENT = 0xFF6B4A18; // Оранжевая тень-граница
-        public static final int BORDER_FOCUS = 0xFFC8812A; // Оранжевый фокус
+        public static final int BORDER = 0x26FFFFFF; // Едва заметная
+        public static final int BORDER_LIGHT = 0x40FFFFFF; // Светлая
+        public static final int BORDER_ACCENT = 0xFF8A7620; // Оранжевая тень-граница
+        public static final int BORDER_FOCUS = 0xFFEBCB35; // Оранжевый фокус
 
         // --- Редкость предметов (приглушённая) ---
         public static final int RARITY_COMMON = 0xFF6A6D73;
-        public static final int RARITY_RARE = 0xFF3D6FA5;
+        public static final int RARITY_RARE = 0xFF2E87C1;
         public static final int RARITY_EPIC = 0xFF7A4A8A;
-        public static final int RARITY_LEGENDARY = 0xFFC8812A;
-        public static final int RARITY_MYTHIC = 0xFFA53D3D;
+        public static final int RARITY_LEGENDARY = 0xFFEBCB35;
+        public static final int RARITY_MYTHIC = 0xFFA23124;
 
         // --- Градиенты ---
         public static final int GRADIENT_BG_START = BACKGROUND_GRADIENT_START;
         public static final int GRADIENT_BG_END = BACKGROUND_GRADIENT_END;
-        public static final int GRADIENT_ACCENT_START = 0xFFC8812A;
-        public static final int GRADIENT_ACCENT_END = 0xFF6B4A18;
+        public static final int GRADIENT_ACCENT_START = 0xFFEBCB35;
+        public static final int GRADIENT_ACCENT_END = 0xFF8A7620;
 
         private Colors() {}
 
@@ -409,9 +419,9 @@ public class PWPTheme {
         public static final int LEVEL_2 = 0x44000000;
         public static final int LEVEL_3 = 0x66000000;
 
-        public static final int ACCENT_GLOW_SMALL = 0x22C8812A;
-        public static final int ACCENT_GLOW_MEDIUM = 0x44C8812A;
-        public static final int ACCENT_GLOW_LARGE = 0x66C8812A;
+        public static final int ACCENT_GLOW_SMALL = 0x22EBCB35;
+        public static final int ACCENT_GLOW_MEDIUM = 0x44EBCB35;
+        public static final int ACCENT_GLOW_LARGE = 0x66EBCB35;
 
         private Shadows() {}
     }
@@ -434,12 +444,66 @@ public class PWPTheme {
         public static final int HEADING = Colors.TEXT_PRIMARY;
         public static final int BODY = Colors.TEXT_PRIMARY;
         public static final int MUTED = Colors.TEXT_SECONDARY;
-        public static final int CAPTION = 0xFF8C9097;
+        public static final int CAPTION = 0xFF8E8C87;
         public static final int ACCENT = Colors.TEXT_ACCENT;
-        public static final int DANGER = 0xFFD05858;
+        public static final int DANGER = 0xFFE2594A;
         public static final int LOGO = Colors.ACCENT;
 
+        // ---- Роли текста (этап 0.1 «как Squad»): не больше трёх размеров на экран, масштаб только целый ----
+        /** «Событие»: победа/поражение, имя карты на загрузке, «ВЫ МЕРТВЫ» — ×4 (Squad 65–86 px при 1080p). */
+        public static final int SCALE_EVENT = 4;
+        /** «Событие» на тесном экране (меньше {@link #EVENT_MIN_H} единиц GUI по высоте) — ×3. */
+        public static final int SCALE_EVENT_COMPACT = 3;
+
+        public static final int EVENT_MIN_H = 300;
+        /** Название: заголовок экрана, имя роли, имя карты в карточке — ×2 (Squad 24–32 px). */
+        public static final int SCALE_TITLE = 2;
+        /** Основной текст, подписи, цифры, подсказки — ×1 (Squad 12–13 px при GUI 2). */
+        public static final int SCALE_BODY = 1;
+        /** Цвет «событие»/«название»/«основной» — почти белый, второстепенный — тёплый серый. */
+        public static final int PRIMARY = Colors.TEXT_PRIMARY;
+
+        public static final int SECONDARY = Colors.TEXT_SECONDARY;
+
         private Text() {}
+    }
+
+    // ============================================================
+    //  ЦВЕТА ПО СМЫСЛУ (этап 0.4) — одна таблица на весь UI
+    // ============================================================
+
+    /**
+     * Цвета по смыслу, как у Squad: что значит цвет, а не где он стоит. Экраны и HUD берут цвет отсюда (warfare — через
+     * {@code WTheme}), новых «зелёных/красных» литералов не заводить.
+     *
+     * <ul>
+     *   <li>свой отряд — зелёный #5DAA35;
+     *   <li>своя команда, чужие отряды, голос — синий #2E87C1 (текст — светлее, {@code TEAM_TEXT});
+     *   <li>враг, запрет, опасное действие — красный #A23124 (текст — {@code ENEMY_TEXT});
+     *   <li>звено B / звено C — фиолетовый #926B99 / бирюзовый #3FA7A0;
+     *   <li>приказ (лидер → отряд) — зелёный;
+     *   <li>запрос (боец → лидер, лидер → командир) — жёлтый #EBCB35;
+     *   <li>выбор, главное, акцент — жёлтый #EBCB35.
+     * </ul>
+     */
+    public static class Meaning {
+        public static final int SQUAD_OWN = Colors.SUCCESS_LIGHT;
+        public static final int TEAM = Colors.TEAM_BLUE;
+        public static final int TEAM_TEXT = Colors.TEAM_BLUE_TEXT;
+        public static final int ENEMY = Colors.TEAM_RED;
+        public static final int ENEMY_TEXT = Colors.TEAM_RED_TEXT;
+        public static final int FORBIDDEN = Colors.DANGER;
+        public static final int FIRETEAM_B = 0xFF926B99;
+        public static final int FIRETEAM_C = 0xFF3FA7A0;
+        public static final int ORDER = Colors.SUCCESS_LIGHT;
+        public static final int REQUEST = Colors.ACCENT;
+        public static final int SELECTED = Colors.ACCENT;
+        /** Подтвердить / отказать в карточке запроса (галочка и крест у Squad). */
+        public static final int ACCEPT = Colors.SUCCESS_LIGHT;
+
+        public static final int DECLINE = Text.DANGER;
+
+        private Meaning() {}
     }
 
     // ============================================================
@@ -488,36 +552,36 @@ public class PWPTheme {
             public static final int PRIMARY_BG = Colors.SURFACE;
             public static final int PRIMARY_BORDER = Colors.BORDER_ACCENT;
             public static final int PRIMARY_HOVER = Colors.SURFACE_LIGHT;
-            public static final int PRIMARY_PRESSED = 0xFF242A34;
+            public static final int PRIMARY_PRESSED = 0xFF3A3733;
             public static final int PRIMARY_TEXT = Colors.TEXT_PRIMARY;
             public static final int PRIMARY_DISABLED_TEXT = Colors.TEXT_DIM;
 
             public static final int ACCENT_BG = Colors.ACCENT;
             public static final int ACCENT_HOVER = Colors.ACCENT_SOFT;
             public static final int ACCENT_PRESSED = Colors.ACCENT_DIM;
-            public static final int ACCENT_TEXT = 0xFF0A0C0E;
+            public static final int ACCENT_TEXT = 0xFF14120A;
             public static final int ACCENT_DISABLED = 0x664A4D54;
 
             public static final int DANGER_BG = Colors.DANGER;
-            public static final int DANGER_HOVER = 0xFF803030;
-            public static final int DANGER_PRESSED = 0xFF602020;
+            public static final int DANGER_HOVER = 0xFF8A2A1E;
+            public static final int DANGER_PRESSED = 0xFF701F16;
             public static final int DANGER_TEXT = Colors.TEXT_PRIMARY;
 
-            public static final int DARK_BG = 0xFF181C24;
+            public static final int DARK_BG = 0xFF262421;
             public static final int DARK_BORDER = Colors.BORDER;
             public static final int DARK_HOVER = Colors.SURFACE_LIGHT;
-            public static final int DARK_PRESSED = 0xFF222834;
+            public static final int DARK_PRESSED = 0xFF2F2D2A;
             public static final int DARK_TEXT = Colors.TEXT_SECONDARY;
         }
 
         public static class Tab {
             public static final int BG = Colors.SURFACE;
             public static final int BG_HOVER = Colors.SURFACE_LIGHT;
-            public static final int BG_ACTIVE = 0xFF1A1E26;
+            public static final int BG_ACTIVE = 0xFF2F2D2A;
             public static final int BORDER = Colors.BORDER;
-            public static final int BORDER_ACTIVE = Colors.ACCENT;
+            public static final int BORDER_ACTIVE = Colors.TEXT_PRIMARY;
             public static final int TEXT = Colors.TEXT_SECONDARY;
-            public static final int TEXT_ACTIVE = Colors.TEXT_ACCENT;
+            public static final int TEXT_ACTIVE = Colors.TEXT_PRIMARY;
         }
 
         public static class Card {
@@ -555,7 +619,7 @@ public class PWPTheme {
             public static final int FILL_TICKET_BLUE = Colors.TEAM_BLUE;
             public static final int FILL_TICKET_RED = Colors.TEAM_RED;
             public static final int FILL_LEVEL = Colors.INFO;
-            public static final int TRACK_BG = 0x2AC8812A;
+            public static final int TRACK_BG = 0x2AEBCB35;
         }
 
         public static class Toast {
@@ -573,8 +637,8 @@ public class PWPTheme {
             public static final int RARE_BORDER = 0xFF3D6FA5;
             public static final int EPIC_BG = 0x227A4A8A;
             public static final int EPIC_BORDER = 0xFF7A4A8A;
-            public static final int LEGENDARY_BG = 0x22C8812A;
-            public static final int LEGENDARY_BORDER = 0xFFC8812A;
+            public static final int LEGENDARY_BG = 0x22EBCB35;
+            public static final int LEGENDARY_BORDER = 0xFFEBCB35;
             public static final int MYTHIC_BG = 0x22A53D3D;
             public static final int MYTHIC_BORDER = 0xFFA53D3D;
         }
@@ -619,6 +683,45 @@ public class PWPTheme {
             public static final float INNER_RADIUS = 0.08F;
 
             public static final float OUTER_RADIUS = 0.26F;
+
+            // ---- Радиальное меню 2 «как Squad» (этап 0.6, warfare WarfareRadialScreen) ----
+            /** Диск: один тёмный полупрозрачный круг, секторы разделены волосяными линиями. */
+            public static final int DISC = 0x9E141312; // ≈0,62 тёплого чёрного: мир просвечивает (Squad)
+            /** Кнопка «назад» на диске: белый круг, тёмная стрелка (G_0358_build_radial.jpg). */
+            public static final int BACK_BG = 0xE6F5F5F0;
+
+            public static final int BACK_BG_HOVER = 0xFFFFFFFF;
+            public static final int BACK_ICON = 0xFF1A1916;
+
+            public static final int DISC_SEPARATOR = 0x2EFFFFFF;
+            /** Наведённый сектор — светлая заливка поверх диска. */
+            public static final int SECTOR_SELECTED = 0x40FFFFFF;
+
+            public static final int SECTOR_WARN = 0x40A23124;
+            /** Белое кольцо по внутреннему краю (с разрывами на границах секторов). */
+            public static final int INNER_RING = 0xE6FFFFFF;
+
+            public static final int ICON = Colors.TEXT_PRIMARY;
+            public static final int ICON_DISABLED = 0x80A8A6A0;
+            /** Короткая подпись под значком сектора (когда целиком помещается). */
+            public static final int CAPTION = Colors.TEXT_SECONDARY;
+            /** Бейдж «папка» на значке подуровня. */
+            public static final int FOLDER = Colors.ACCENT;
+            /** Подсказка сбоку: фон, заголовок, цена, описание. */
+            public static final int HINT_BG = 0xE6141311;
+
+            public static final int HINT_TITLE = Colors.TEXT_PRIMARY;
+            public static final int HINT_COST = Colors.TEXT_ACCENT;
+            public static final int HINT_TEXT = Colors.TEXT_SECONDARY;
+            /** Диаметр меню — доля высоты экрана, внутренний диаметр — доля высоты (Squad: 50 % и 28 %). */
+            public static final float DIAMETER_H = 0.5F;
+
+            public static final float INNER_DIAMETER_H = 0.28F;
+            /** Подложка полосы удержания (по сектору и в центре) и тень бейджа «папка». */
+            public static final int HOLD_TRACK = 0x66000000;
+
+            public static final int HOLD_TRACK_CENTER = 0x55000000;
+            public static final int FOLDER_SHADOW = 0xAA000000;
         }
 
         /** Модальное окно и контекстное меню UI-кита. */
@@ -639,25 +742,29 @@ public class PWPTheme {
 
         /** Стеклянная панель поверх затемнённого мира: полупрозрачно + градиент + 1px обводка. */
         public static class Glass {
-            public static final int BG = 0xB80B0E12;
-            public static final int BG_STRONG = 0xE00A0C10;
+            public static final int BG = 0xB3262421;
+            /**
+             * Плотное стекло: тосты, диалоги, плашки поверх яркого фона. 0xE0 пропускал текст карточек под тостом
+             * (галерея 01.12: core.toasts, cosmetics.skins) — почти непрозрачно.
+             */
+            public static final int BG_STRONG = 0xFA1E1D1A;
             /** Вертикальный градиент поверх заливки (сверху светлее). */
-            public static final int SHEEN_TOP = 0x16FFFFFF;
+            public static final int SHEEN_TOP = 0x00FFFFFF;
 
             public static final int SHEEN_BOTTOM = 0x00FFFFFF;
-            public static final int BORDER = 0x40FFFFFF;
+            public static final int BORDER = 0x14FFFFFF;
             /** Внутренняя 1px линия-хайлайт у верхней кромки. */
-            public static final int HIGHLIGHT = 0x1AFFFFFF;
+            public static final int HIGHLIGHT = 0x00FFFFFF;
             /** Тинт 9-slice рамки frame.png (уголки-скобы). */
-            public static final int FRAME_TINT = 0x8CC8CBCE;
+            public static final int FRAME_TINT = 0x00000000;
 
-            public static final int HEADER_TOP = 0x40000000;
-            public static final int HEADER_BOTTOM = 0x14000000;
-            public static final int HEADER_DIVIDER = 0x33FFFFFF;
+            public static final int HEADER_TOP = 0x00000000;
+            public static final int HEADER_BOTTOM = 0x00000000;
+            public static final int HEADER_DIVIDER = 0xFFEBCB35;
             /** Тинт тени shadow.png под панелью. */
-            public static final int SHADOW_TINT = 0x99000000;
+            public static final int SHADOW_TINT = 0x66000000;
             /** Тинт тайла шума поверх панели. */
-            public static final int NOISE_TINT = 0x59FFFFFF;
+            public static final int NOISE_TINT = 0x00FFFFFF;
         }
 
         /** Фон экрана поверх картинки мира. */
@@ -674,8 +781,8 @@ public class PWPTheme {
             public static final int VIGNETTE = 0xA8000000;
 
             public static final float VIGNETTE_FRACTION = 0.28F;
-            public static final int NOISE_TINT = 0x73FFFFFF;
-            public static final int SCANLINE_TINT = 0x12FFFFFF;
+            public static final int NOISE_TINT = 0x00FFFFFF;
+            public static final int SCANLINE_TINT = 0x00FFFFFF;
             /** Полосы шапки/подвала экрана. */
             public static final int BAR_TOP = 0xA0000000;
 
@@ -685,16 +792,16 @@ public class PWPTheme {
 
         /** Кнопки/карточки UI-кита (UIButton, UICard) в тактическом стиле. */
         public static class Control {
-            public static final int BG = 0x99101318;
-            public static final int BG_HOVER = 0xCC1A1E26;
-            public static final int BG_PRESSED = 0xE0080A0D;
-            public static final int BG_SELECTED = 0xCC231C10;
-            public static final int BG_DISABLED = 0x59101318;
-            public static final int SHEEN_TOP = 0x12FFFFFF;
+            public static final int BG = 0x80211F1C;
+            public static final int BG_HOVER = 0xB03A3733;
+            public static final int BG_PRESSED = 0xE0141311;
+            public static final int BG_SELECTED = 0xB03A3733;
+            public static final int BG_DISABLED = 0x40211F1C;
+            public static final int SHEEN_TOP = 0x00FFFFFF;
             public static final int SHEEN_BOTTOM = 0x00FFFFFF;
-            public static final int BORDER = 0x33FFFFFF;
-            public static final int BORDER_HOVER = 0x73FFFFFF;
-            public static final int BORDER_SELECTED = Colors.ACCENT_DIM;
+            public static final int BORDER = 0x4DFFFFFF;
+            public static final int BORDER_HOVER = 0xCCFFFFFF;
+            public static final int BORDER_SELECTED = Colors.ACCENT;
             public static final int BORDER_DISABLED = 0x14FFFFFF;
             public static final int ACCENT_BAR = Colors.ACCENT;
             public static final int TEXT = Colors.TEXT_PRIMARY;
@@ -704,16 +811,183 @@ public class PWPTheme {
             public static final int ICON = Colors.TEXT_SECONDARY;
             public static final int ICON_HOVER = Colors.ACCENT;
             /** Главная (акцентная) кнопка: вертикальный градиент. */
-            public static final int PRIMARY_TOP = 0xF0D08A30;
+            public static final int PRIMARY_TOP = 0xFFEBCB35;
 
-            public static final int PRIMARY_BOTTOM = 0xF0A0661C;
-            public static final int PRIMARY_TOP_HOVER = 0xFFE09A3C;
-            public static final int PRIMARY_BOTTOM_HOVER = 0xFFB07424;
-            public static final int PRIMARY_BORDER = 0xFFE8B060;
-            public static final int PRIMARY_TEXT = 0xFF0A0C0E;
-            public static final int DANGER_TOP = 0xE0A53D3D;
-            public static final int DANGER_BOTTOM = 0xE0702424;
-            public static final int DANGER_BORDER = 0xFFC86060;
+            public static final int PRIMARY_BOTTOM = 0xFFEBCB35;
+            public static final int PRIMARY_TOP_HOVER = 0xFFF5DB55;
+            public static final int PRIMARY_BOTTOM_HOVER = 0xFFF5DB55;
+            public static final int PRIMARY_BORDER = 0xFFEBCB35;
+            public static final int PRIMARY_TEXT = 0xFF14120A;
+            public static final int DANGER_TOP = 0xFFA23124;
+            public static final int DANGER_BOTTOM = 0xFFA23124;
+            public static final int DANGER_BORDER = 0xFFA23124;
+
+            // ---- Кнопки трёх уровней «как Squad» (этап 0.3) ----
+            /** Главная (одна на экран, справа внизу): плоская красная заливка, как «SELECT SPAWN». */
+            public static final int ACTION_BG = Colors.DANGER;
+
+            public static final int ACTION_BG_HOVER = 0xFFB8402F;
+            public static final int ACTION_BG_PRESSED = 0xFF7E2419;
+            public static final int ACTION_TEXT = Colors.TEXT_PRIMARY;
+            /** Обычная: контур 1 px белый, «уголок» внизу слева; при наведении контур ярче и лёгкая подложка. */
+            public static final int OUTLINE_BG = 0x00000000;
+
+            public static final int OUTLINE_BG_HOVER = 0x26FFFFFF;
+            public static final int OUTLINE_BORDER = 0x99FFFFFF;
+            public static final int OUTLINE_BORDER_HOVER = 0xFFFFFFFF;
+            public static final int OUTLINE_CORNER = 0xFFFFFFFF;
+            /** «Уголок» обычной кнопки: длина каждой стороны и толщина, px. */
+            public static final int OUTLINE_CORNER_LEN = 4;
+
+            public static final int OUTLINE_CORNER_W = 2;
+            /** Текстовая: без фона и рамки, подчёркивание при наведении. */
+            public static final int LINK_TEXT = Colors.TEXT_SECONDARY;
+
+            public static final int LINK_TEXT_HOVER = Colors.TEXT_PRIMARY;
+            public static final int LINK_UNDERLINE = 0x99FFFFFF;
+            /**
+             * Тёмная (вторичная в списке): плотнее и без рамки до наведения — раньше рисовалась как PRIMARY (галерея
+             * 01.12: core.components).
+             */
+            public static final int DARK_BG = 0xD0141311;
+
+            public static final int DARK_BG_HOVER = 0xE02A2825;
+            public static final int DARK_BORDER = 0x00FFFFFF;
+            public static final int DARK_BORDER_HOVER = 0x59FFFFFF;
+            public static final int DARK_TEXT = Colors.TEXT_SECONDARY;
+
+            /** Зелёная «вступить/создать» (свод, раздел 4/6): заливка #2D8834, белый текст. */
+            public static final int JOIN_BG = Colors.SUCCESS;
+
+            public static final int JOIN_BG_HOVER = 0xFF3A9E42;
+            public static final int JOIN_BG_PRESSED = 0xFF226A28;
+            public static final int JOIN_TEXT = Colors.TEXT_PRIMARY;
+            /** «Срочно» (свод, раздел 21): тот же элемент перекрашивается в красную плашку. */
+            public static final int URGENT_BG = Colors.DANGER;
+
+            public static final int URGENT_TEXT = Colors.TEXT_PRIMARY;
+            /** Недоступная заливная кнопка — 40 % непрозрачности (свод, раздел 6). */
+            public static final float DISABLED_FILL_ALPHA = 0.4F;
+
+            // ---- Размеры кнопок по своду, раздел 6 (единицы GUI 2) ----
+            /** Высота главной/контурной кнопки. */
+            public static final int SQUAD_BUTTON_H = 20;
+            /** Ширина кнопки = подпись + это поле (по 8 с каждой стороны). */
+            public static final int SQUAD_BUTTON_PAD = 16;
+            /** Кнопка действия справа внизу: 125–140 × 20. */
+            public static final int ACTION_W_MIN = 125;
+
+            public static final int ACTION_W_MAX = 140;
+            /** Кнопка в строке списка (зелёная «вступить»): 40–60 × 14. */
+            public static final int ROW_BUTTON_H = 14;
+
+            public static final int ROW_BUTTON_W_MIN = 40;
+            public static final int ROW_BUTTON_W_MAX = 60;
+            /** Текстовая кнопка — высота 14. */
+            public static final int LINK_H = 14;
+        }
+
+        /**
+         * Плоская колонка (ui.UIFlatColumn, свод раздел 5/6): заливка как у стекла меню, шапка 20 (подпись КАПС + линия
+         * акцента 2 px), внутренний отступ 8.
+         */
+        public static class Column {
+            public static final int BG = Glass.BG;
+            public static final int LINE = Colors.ACCENT;
+            public static final int LINE_H = 2;
+            public static final int CAPTION = Colors.TEXT_PRIMARY;
+            /** Шапка 20 = поле сверху 5 + строка 9 + поле 4 + линия 2. */
+            public static final int HEADER_H = 20;
+
+            public static final int HEADER_PAD = 4;
+            public static final int HEADER_PAD_TOP = 5;
+            /** Внутренний отступ колонки (свод: 8 = {@link Spacing#SM}). */
+            public static final int PAD = Spacing.SM;
+        }
+
+        /**
+         * Строка списка (ui.UIListRow, свод раздел 6/21): высота 26 (деплой 24, меню 14), слот значка 22; наведение —
+         * подсветка всей строки, выбор — черта 2 px слева + светлая подложка, недоступно — приглушено + красный фон значка,
+         * срочно — красная плашка.
+         */
+        public static class Row {
+            public static final int H = 26;
+            public static final int H_DENSE = 24;
+            public static final int H_COMPACT = 14;
+            public static final int ICON_SLOT = 22;
+            public static final int ICON = 16;
+            public static final int HOVER = 0x1FFFFFFF;
+            public static final int SELECTED = 0x1AFFFFFF;
+            public static final int MARK = Colors.ACCENT;
+            public static final int MARK_W = 2;
+            public static final int DISABLED_TINT = 0x33A23124;
+            /** Красная подложка значка недоступной строки / ячейки на лимите. */
+            public static final int DISABLED_ICON_BG = 0xB3A23124;
+
+            public static final int URGENT = 0xCCA23124;
+            public static final int TEXT = Colors.TEXT_PRIMARY;
+            public static final int SUBTEXT = Colors.TEXT_SECONDARY;
+            public static final int TEXT_DISABLED = Colors.TEXT_DIM;
+        }
+
+        /** Вкладка верхняя (навигация, свод раздел 6): 90 × 16, зазор 8; активная — белая заливка и чёрный текст. */
+        public static class NavTab {
+            public static final int W = 90;
+            public static final int H = 16;
+            public static final int GAP = Spacing.SM;
+            public static final int ACTIVE_BG = Colors.TEXT_PRIMARY;
+            public static final int ACTIVE_TEXT = 0xFF14120A;
+            public static final int BORDER = 0x80FFFFFF;
+            public static final int BORDER_HOVER = 0xFFFFFFFF;
+            public static final int TEXT = Colors.TEXT_PRIMARY;
+            /** Вкладка вторая (раздел): высота 14, белая черта 2 px под словом. */
+            public static final int SECOND_H = 14;
+        }
+
+        /** Ячейка роли / значка (ui.UIIconCell, свод раздел 6): 22 × 22, зазор 5; выбор — жёлтая заливка, лимит — красная. */
+        public static class Cell {
+            public static final int SIZE = 22;
+            public static final int GAP = 5;
+            public static final int BG = 0x66000000;
+            public static final int BG_HOVER = 0x33FFFFFF;
+            public static final int SELECTED_BG = Colors.ACCENT;
+            public static final int SELECTED_ICON = 0xFF14120A;
+            public static final int LIMIT_BG = 0xB3A23124;
+            public static final int ICON = Colors.TEXT_PRIMARY;
+            public static final int ICON_DISABLED = Colors.TEXT_DIM;
+            public static final int COUNT = Colors.TEXT_PRIMARY;
+        }
+
+        /** Баннер события (ui.UIBanner, свод раздел 5/6): полоса цвета события на всю ширину, 60–120 высоты. */
+        public static class Banner {
+            public static final int H_MIN = 60;
+            public static final int H_MAX = 120;
+            /** Полоса — цвет события с этой непрозрачностью, к краям экрана гаснет. */
+            public static final int BAND_ALPHA = 0xB3;
+
+            public static final int TEXT = Colors.TEXT_PRIMARY;
+            public static final int SUB = Colors.TEXT_SECONDARY;
+        }
+
+        /** Рамки проверки наложений и срезов (Ctrl+Shift+G, свод раздел 25): P1/P2 — красный, P3 — оранжевый. */
+        public static class Audit {
+            public static final int P1 = 0xFFFF3B30;
+            public static final int P3 = 0xFFE37520;
+            public static final int SECOND = Colors.ACCENT;
+            public static final int LABEL_BG = 0xCC000000;
+        }
+
+        /** Сетка-наложение галереи /pwpui (свод раздел 20): колонки, поля, шаг 4, якоря. */
+        public static class GridGuide {
+            public static final int COLUMN = 0x1A2E87C1;
+            public static final int COLUMN_EDGE = 0x802E87C1;
+            public static final int MARGIN = 0x99A23124;
+            public static final int STEP = 0x0DFFFFFF;
+            public static final int STEP_MAJOR = 0x1FFFFFFF;
+            public static final int BAND = 0x99EBCB35;
+            public static final int ANCHOR = 0xFFEBCB35;
+            public static final int LABEL = Colors.TEXT_PRIMARY;
+            public static final int LABEL_BG = 0xB3000000;
         }
 
         /** Контролы настроек: ползунок, тумблер, выбор (UISlider/UIToggle/UIChoice). */
@@ -726,7 +1000,7 @@ public class PWPTheme {
             public static final int KNOB_HOVER = 0xFFFFFFFF;
             public static final int KNOB_BORDER = 0xCC000000;
             public static final int TOGGLE_OFF = 0x66101318;
-            public static final int TOGGLE_ON = 0xCCC8812A;
+            public static final int TOGGLE_ON = 0xCCEBCB35;
             public static final int VALUE = Colors.TEXT_ACCENT;
             public static final int LABEL = Colors.TEXT_PRIMARY;
             public static final int LABEL_CHANGED = Colors.TEXT_ACCENT;
@@ -738,17 +1012,17 @@ public class PWPTheme {
 
         /** Цвета категорий ролей (иконки UIIcon.DIRECT_COMBAT..SUPPORT). */
         public static class Role {
-            public static final int DIRECT_COMBAT = 0xFFC8CBCE;
-            public static final int FIRE_SUPPORT = 0xFFC8812A;
+            public static final int DIRECT_COMBAT = 0xFFF5F5F0;
+            public static final int FIRE_SUPPORT = 0xFFEBCB35;
             public static final int SPECIALIST = 0xFF5F8FC4;
-            public static final int SUPPORT = 0xFF4CAF50;
+            public static final int SUPPORT = 0xFF5DAA35;
         }
 
         /** Индикатор загрузки. */
         public static class Loader {
             public static final int TRACK = 0x33FFFFFF;
             public static final int FILL = Colors.ACCENT;
-            public static final int FILL_GLOW = 0x40C8812A;
+            public static final int FILL_GLOW = 0x40EBCB35;
         }
 
         private Styles() {}

@@ -211,7 +211,7 @@ public class ResupplyHandler {
         String t = player.getTeam() != null ? player.getTeam().getName().toUpperCase() : "NEUTRAL";
         WarfareWorldData.KitInfo kit = kitName.isEmpty() || kitName.equals("Unassigned")
                 ? null
-                : t.equals("BLUE") ? data.blueKits.get(kitName) : data.redKits.get(kitName);
+                : data.effectiveKits(t).get(kitName);
         if (kit == null) {
             return new com.pigeostudios.pwp.warfare.build.FobSupply.Refill(0, 0, "pwpwarfare.msg.kit.not_equipped");
         }

@@ -1,0 +1,20 @@
+name = "Танковая"
+# режимы и размеры карт через запятую; пусто — любые (малые режимы «Плацдарм»/«Стычка» берут дивизию для SMALL)
+modes = ""
+map_sizes = "LARGE"
+vehicles = [
+  { role = "SUPPLY", vehicleName = "supply", count = 2, respawnSeconds = 0 },
+  { role = "TRANSPORT", vehicleName = "transport", count = 1, respawnSeconds = 0 },
+  { role = "MRAP", vehicleName = "mrap", count = 1, respawnSeconds = 0 },
+  { role = "IFV", vehicleName = "ifv", count = 1, respawnSeconds = 0 },
+  { role = "TANK", vehicleName = "tank", count = 3, respawnSeconds = 0 },
+  { role = "AA", vehicleName = "aa", count = 1, respawnSeconds = 0 },
+  { role = "HELI_TRANSPORT", vehicleName = "heli_transport", count = 1, respawnSeconds = 0 },
+  { role = "IFV", vehicleName = "ifv_puma_spike", count = 1, respawnSeconds = 0 },
+]
+# роли дивизии — броня: больше экипажей, меньше штурмовиков
+limits = [
+  { role = "Mechanic", per_team = 8 },
+  { role = "Mechanic Officer", per_team = 4 },
+  { role = "Assault", per_team = 4 },
+]
