@@ -245,7 +245,10 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 - Командная игра (ФОБ, ралли, спавн на твоём, разрушенное вражеское, защита, подвоз, помощь по технике): когда
   засчитывать — `TeamPlay` (pwp-logic), начисление — методы `MatchStatsTracker.record*` (атакующие построек —
   `recordStructureHit` из взрывов/пуль/лопаты/рук, гибель — `recordStructureKilled`); владелец ФОБа — `HubInfo.owner`,
-  ралли — `Squad.rallyOwner`.
+  ралли — `Squad.rallyOwner`. В core счётчики уходят в запись матча (`MatchPlayer`, `match_players`) и в накопительную
+  статистику (`PlayerStats`, `player_stats`): ключи — `MatchStatsTracker.addTeamPlay`, колонки — один список
+  `MatchPlayerColumns` (вставка, миграции; новый счётчик — строка там + `schema.sql`). Начисления по матчу (задания,
+  праздничная валюта) читают поля прямо из `MatchResult` в `MatchController`.
 - Очки матча — только `ScoreRules` (pwp-logic) от счётчиков `PlayerMatchStats` (табло, итоги, `match_players.score`); XP за матч и за событие — `XpRules` (очки × 5 + минуты + исход; Coins — core). «+XP · причина» — `MatchStatsTracker.award` → `RewardPackets.XpGain` → `ClientXpToast` (UIToast `XP`), своих тостов не заводить. Анти-фарм: лечение — `HealCredit`, подвоз — `SupplyCredit` (ключ машины `VEHICLE_FOB_LOADED`), стройка — `BuildCredit` (новая постройка: `completed` при достройке, `dismantledByOwnTeam` при разборе своей). Роль в итогах — `RoleTime` (где дольше живым). Экран итогов: вклад и «лучшие по ролям» — тип `matchSummary` (`MatchSummary`, `MatchHighlights`), уровень и задания — `matchProgress`; блоки — `InfoBlock` в прокрутке (текст переносится, без «…»). Трекер включается на GO; бой из сохранённого мира подхватывает `MatchStatsEvents`; награды на экран победы уходят до сохранения в core (`persistResults`). Кэш профилей `PlayerData` сбрасывается при смене сервера (`PlayerDataReset`).
 - Подключение игрока к матчу из лобби — только `MatchAllocator.connectOrQueue` (очередь + резервные слоты).
 - Команда при входе — выбор игрока (экран команды, автоназначения нет); правило выбора/смены — `TeamBalance.check`
