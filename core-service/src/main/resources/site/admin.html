@@ -699,6 +699,7 @@ $('hBan').onclick = async () => { if (await banHwid($('hHwid').value.trim(), $('
 
 // ===== Игроки: поиск и карточка (роль, баны, HWID, донат, жалобы, баги, античит) =====
 const TIERS = ['NONE', 'SILVER', 'GOLD', 'PLATINUM'];
+const ROLES = ['user', 'support', 'admin', 'owner'];
 async function findPlayers() {
   const q = $('pQ').value.trim();
   const d = await call('GET', '/api/v1/admin/players?limit=50' + (q ? '&q=' + encodeURIComponent(q) : ''));
@@ -735,8 +736,14 @@ async function openPlayer(uuid) {
     if (await call('POST', '/api/v1/admin/set-donate-tier', {uuid: p.uuid, tier: tier.value})) { say('Донат-тир: ' + tier.value, true); p.donate_tier = tier.value === 'NONE' ? null : tier.value; }
     else tier.value = p.donate_tier || 'NONE';
   };
+  const role = el('select'); for (const r of ROLES) { const o = el('option', r); o.value = r; role.append(o); }
+  role.value = ROLES.includes(p.role) ? p.role : 'user';
+  role.onchange = async () => {
+    if (confirm('Роль ' + (p.nickname || p.login) + ': ' + role.value + '?') && await call('POST', '/api/v1/admin/set-role', {uuid: p.uuid, role: role.value})) { say('Роль: ' + role.value, true); p.role = role.value; }
+    else role.value = ROLES.includes(p.role) ? p.role : 'user';
+  };
   main.append(kv([
-    ['uuid', p.uuid], ['Логин', p.login], ['Роль', p.role || 'player'],
+    ['uuid', p.uuid], ['Логин', p.login], ['Роль', role],
     ['Статус', p.is_banned ? 'забанен' + (p.ban_reason ? ': ' + p.ban_reason : '') + (p.banned_until ? ' до ' + when(p.banned_until) : ' навсегда') : 'не забанен'],
     ['HWID', (p.hwid || '—') + (p.hwid_banned ? ' (забанен)' : '')], ['Донат-тир', tier],
     ['В игре сейчас', p.in_game ? 'да' : 'нет'], ['Первый вход', when(p.first_join)], ['Последний вход', when(p.last_join)],

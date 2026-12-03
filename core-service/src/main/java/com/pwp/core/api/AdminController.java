@@ -110,7 +110,7 @@ public class AdminController {
                 ctx.json(ApiResponse.error("invalid role: " + String.join(", ", valid))); return;
             }
             PlayerRepository.setRole(req.uuid, req.role);
-            PlayerRepository.log(req.uuid, "role_change", com.pwp.core.auth.ClientIp.of(ctx), "new role: " + req.role);
+            PlayerRepository.log(req.uuid, "role_change", com.pwp.core.auth.ClientIp.of(ctx), "new role: " + req.role + " by " + adminName(ctx));
             ctx.json(ApiResponse.ok("role changed to " + req.role));
         });
 
