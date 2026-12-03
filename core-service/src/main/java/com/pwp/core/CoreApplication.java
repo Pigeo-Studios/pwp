@@ -127,10 +127,28 @@ public class CoreApplication {
         new ProgressController(app);
         new com.pwp.core.api.CosmeticAdminController(app); // этап 8: Арсенал, выдача косметики админом
         new com.pwp.core.holiday.HolidayController(app); // праздничные события (docs/HOLIDAY_EVENTS_PLAN.md)
+        // праздник — единственный источник: события core в БД (HolidayService), GET /api/v1/public/season — там же;
+        // рост общей цели — событие season через EventHub, начало и конец праздника — EventWatch
+        com.pwp.core.holiday.HolidayService.publisher = com.pwp.core.events.EventHub.INSTANCE::publish;
+        // лаунчер 5.1: живые события (SSE) — новости, обновления, «Сбор на бой», бой, ответы поддержки
+        var events = new com.pwp.core.events.EventsController(app, com.pwp.core.events.EventHub.INSTANCE,
+                com.pwp.core.auth.ClientIp::of,
+                () -> {
+                    var state = com.pwp.core.events.EventWatch.snapshot(com.pwp.core.api.NetworkController.publicSeeding());
+                    state.put("season", com.pwp.core.holiday.HolidayService.activeSeasonId(System.currentTimeMillis()));
+                    return state;
+                },
+                ctx -> ctx.attribute(AuthMiddleware.SESSION_UUID), com.pwp.core.events.EventsController.PING_MS);
+        var eventWatch = new com.pwp.core.events.EventWatch(com.pwp.core.events.EventHub.INSTANCE,
+                com.pwp.core.api.NetworkController::publicSeeding,
+                com.pwp.core.api.LauncherController::manifestSignature, System::currentTimeMillis)
+                .withSeason(() -> com.pwp.core.holiday.HolidayService.activeSeasonId(System.currentTimeMillis())).start();
         com.pwp.core.backup.BackupService.start(config.backup, config.database);
 
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             log.info("Shutting down Core Service...");
+            eventWatch.stop();
+            events.stop();
             app.stop();
             DatabaseManager.shutdown();
         }));

@@ -55,7 +55,7 @@ public final class EventTokens {
 
     /**
      * Счётчики игрока за матч. {@code supplyUnits} — подвезённое в свой ФОБ (единицы стройки+патронов), остальное —
-     * штуки. Поля, которых нет в старой записи матча, — 0.
+     * штуки, {@code spawnsOn} — возродившиеся на ФОБе/ралли игрока. Поля, которых нет в старой записи матча, — 0.
      */
     public record Line(
             String mode,
@@ -69,7 +69,11 @@ public final class EventTokens {
             int supplyUnits,
             int defends,
             int transports,
-            int vehicleAssists) {}
+            int vehicleAssists,
+            int spawnsOn) {}
+
+    /** Союзники, возродившиеся на ФОБе/ралли игрока: одно дело за столько спавнов (иначе ралли у мейна — ферма). */
+    public static final int SPAWNS_PER_DEED = 3;
 
     /** Командные дела за матч (без потолка). */
     public static int deeds(Config c, Line l) {
@@ -80,7 +84,8 @@ public final class EventTokens {
                 + supply
                 + pos(l.defends())
                 + pos(l.transports())
-                + pos(l.vehicleAssists());
+                + pos(l.vehicleAssists())
+                + pos(l.spawnsOn()) / SPAWNS_PER_DEED;
     }
 
     /** Валюта за матч до дневного потолка. */

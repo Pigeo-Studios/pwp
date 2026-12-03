@@ -97,10 +97,22 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 - Адрес core в модах — `http://127.0.0.1:8080`, не `localhost` (на Windows резолвится в `::1`).
 - В core: `/api/v1/admin/*` проверяет один `verifyAdmin` (сессия admin/owner или API-ключ); изменения экономики/матча/модерации/контента — в `AccessPolicy.SERVER_ONLY`; сессия меняет только свой uuid; `/api/v1/public/*` — без ключа, без uuid/IP/портов. IP клиента — `ClientIp.of(ctx)`.
 - Сайт и веб-модерация — `core-service/src/main/resources/site/` (отдаёт core на `/` и `/admin/moderation`); только публичное API или `/api/v1/admin/*` с ключом, вывод — `textContent`.
+  Модерация одна — `/admin/moderation`: жалобы, баны, **античит** (детекты с фильтрами и вердиктом, кадры, сигнатуры,
+  сессии, HWID-баны) и **карточка игрока** (`/api/v1/admin/player/{uuid}/card`, донат-тир, наказания, жалобы, баги);
+  ссылки `#ac`, `#player/<uuid>`, `#find/<ник>` (F6 — `ModerationSite`, пульт — `OPENABLE`). Правила античита в core —
+  `AnticheatPolicy`: серьёзность — из правила БД (клиенту — потолок 9), кадр экрана агент снимает только по запросу
+  (`anticheat_screenshot_requests` — он же аудит: правило при кике или модератор с причиной).
   «Мой профиль» на сайте — без входа: ник в `localStorage` (`pwp.me`), ссылки `#player/<ник>`; задания недели — `GET /api/v1/public/quests`
   (без данных игроков), прогресс игрока — поле `quests` профиля. Текст новости — абзацы и пункты «- …», ссылки; сайт рисует их DOM-ом.
   Разделы и тексты сайта — `docs/SITE_CONTENT.md`; ссылки (лаунчер, Discord, Telegram-канал, бот регистрации `botUrl`) и текст
   расписания — `config.json → site` → `GET /api/v1/public/site` (наружу только `http(s)`). Регистрация — только Telegram-бот (core требует `telegram_id`).
+- Живые события лаунчера и сайта — SSE core `EventHub` (кольцо с `Last-Event-ID`, событие ≤300 байт, лимит потоков на IP):
+  `GET /api/v1/public/events` (публичный) и `/api/v1/launcher/events` (сессия: + личное). Источники — `NewsController.announce`,
+  `ReportRepository.addInbox` (`reply`), опрос `EventWatch` (`seeding`, `match` без счёта, `update` по подписи манифеста).
+  Новый тип — `publish`/`publishTo` из места события; в событие — только id и заголовок, полное — обычным запросом.
+- Праздники лаунчера — те же события core в БД (`HolidayService`, отдельного календаря нет): `GET /api/v1/public/season`
+  с ETag — `active`/`next` в формате `pwp-launcher/docs/SEASONS.md` (`LauncherSeason`) + полное `event` для сайта;
+  начало/конец — событие `season` от `EventWatch` по `HolidayService.activeSeasonId`, рост цели — `HolidayService.publisher`.
 - Новости — одна лента `news` core (сайт, лаунчер, игра); публикуют пульт PWP («Новости», превью сайт/лаунчер/TG/DS) и веб-модерация.
   Боты рассылают новые опубликованные с `notifyTg`/`notifyDiscord` — `bots/news_feed.py` (один раз, старое при первом запуске не шлют;
   каналы `TG_NEWS_CHAT_ID`/`DISCORD_NEWS_POST_CHANNEL_ID`, иначе каналы призыва; ссылка «на сайте» — `SITE_URL`).

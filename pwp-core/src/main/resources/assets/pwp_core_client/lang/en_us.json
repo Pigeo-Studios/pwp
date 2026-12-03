@@ -493,6 +493,7 @@
     "pwp_core.admin.mod.group.team": "Team",
     "pwp_core.admin.mod.group.punish": "Punishments",
     "pwp_core.admin.mod.group.other": "Other",
+    "pwp_core.admin.mod.web": "In web moderation",
     "pwp_core.admin.mod.reason_hint": "Reason / message to the player",
     "pwp_core.admin.mod.reason_chip.rules": "Rules",
     "pwp_core.admin.mod.reason_chip.grief": "Grief",

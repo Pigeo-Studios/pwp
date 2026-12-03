@@ -55,8 +55,9 @@ public final class HolidayService {
     private HolidayService() {}
 
     /**
-     * Публикация живых событий (SSE {@code season} лаунчера и сайта, событие ≤ 300 байт): тип, ключ, полезная нагрузка.
-     * По умолчанию ничего; подключает {@code CoreApplication} к {@code EventHub}, когда он есть.
+     * Публикация живых событий (SSE {@code season} лаунчера и сайта, событие ≤ 300 байт): рост общей цели и её ступени
+     * с тем же {@code id}, что начало праздника. Начало и конец праздника шлёт {@code EventWatch} по
+     * {@link #activeSeasonId}. По умолчанию ничего; {@code CoreApplication} подключает {@code EventHub}.
      */
     public static volatile Publisher publisher = (type, key, payload) -> {};
 
@@ -192,26 +193,40 @@ public final class HolidayService {
 
     // ===== сезон: лаунчер, сайт, серверы =====
 
-    /** Ответ {@code /api/v1/public/season} ({@code internal = false}) и {@code /api/v1/network/season} (+ флаги боя). */
+    /**
+     * Ответ {@code /api/v1/public/season} ({@code internal = false}) и {@code /api/v1/network/season} (+ флаги боя).
+     * {@code active}/{@code next} — формат лаунчера ({@link LauncherSeason}, {@code pwp-launcher/docs/SEASONS.md});
+     * {@code event} — полное событие для сайта и серверов (фаза, даты, тема, валюта, цель, моменты).
+     */
     public static Map<String, Object> season(long now, boolean internal) {
         Map<String, Object> out = new LinkedHashMap<>();
         Event e = current(now);
-        out.put("event", e == null ? null : eventView(e, now, internal));
+        boolean shown = e != null && LauncherSeason.shown(e.phase(now));
+        out.put("active", shown ? LauncherSeason.active(e, now, goalView(e)) : null);
         Event next = null;
+        LocalDate day = today(now);
         for (Event x : events(now)) {
-            if (!x.row().enabled || x == e || x.phase(now) != SeasonPhase.OFF || SeasonPhase.finished(x.window(), now)) continue;
+            if (!x.row().enabled || !x.window().start().isAfter(day)) continue;
             if (next == null || x.window().start().isBefore(next.window().start())) next = x;
         }
         if (next != null) {
             Map<String, Object> n = new LinkedHashMap<>();
             n.put("id", next.id());
+            n.put("start", next.window().start().toString());
             n.put("kind", next.row().kind);
             n.put("teaserAt", iso(next.window().teaser() != null ? next.window().teaser() : next.window().start(), false));
             out.put("next", n);
         } else {
             out.put("next", null);
         }
+        out.put("event", e == null ? null : eventView(e, now, internal));
         return out;
+    }
+
+    /** id праздника, который лаунчер сейчас оформляет (пусто — нет): для SSE {@code season} и снимка {@code state}. */
+    public static String activeSeasonId(long now) {
+        Event e = current(now);
+        return e != null && LauncherSeason.shown(e.phase(now)) ? e.id() : "";
     }
 
     static Map<String, Object> eventView(Event e, long now, boolean internal) {
@@ -357,10 +372,9 @@ public final class HolidayService {
         String winner = m.winner == null ? "" : m.winner.trim();
         boolean finished = !winner.isEmpty() && !winner.equalsIgnoreCase("NONE") && !winner.equalsIgnoreCase("DRAW");
         boolean won = finished && winner.equalsIgnoreCase(p.team == null ? "" : p.team.trim());
-        // ФОБы, ралли, защита точек, подвоз людей и помощь по технике придут в запись матча задачей «итоги матча в
-        // core» (ветка match-stats-core) — тогда подставить поля MatchPlayer вместо нулей.
-        return new EventTokens.Line(m.mode, m.durationSeconds, p.score, won, finished, p.revives, 0, 0,
-                p.suppliesDelivered, 0, 0, 0);
+        // командная игра — из записи матча (поля match_players, мод считает по TeamPlay); старый мод — нули
+        return new EventTokens.Line(m.mode, m.durationSeconds, p.score, won, finished, p.revives, p.fobsBuilt,
+                p.ralliesPlaced, p.suppliesDelivered, p.defends, p.transports, p.vehicleAssists, p.spawnsOn);
     }
 
     /** Начислить матч всем игрокам (кроме ботов). Пустая карта — события нет или оно не идёт. */
@@ -525,7 +539,8 @@ public final class HolidayService {
 
     static void publish(String key, Map<String, Object> payload) {
         try {
-            publisher.publish("season", key, payload);
+            // key EventHub глушит повторы: у каждого шага цели свой ключ (иначе совпал бы с началом праздника)
+            publisher.publish("season", "season:" + key + ":goal:" + payload.get("goal") + ":" + payload.get("moment"), payload);
         } catch (RuntimeException ex) {
             LOG.warn("Праздники: событие season не отправлено: {}", ex.getMessage());
         }
@@ -766,26 +781,6 @@ public final class HolidayService {
             } catch (Exception ex) {
                 LOG.warn("Праздники: обмен остатка {} не завершён: {}", e.id(), ex.getMessage());
             }
-        }
-    }
-
-    /** Смена фазы → SSE {@code season} (опрос раз в минуту). */
-    private static volatile String lastPhaseKey = "";
-
-    public static void phaseTick(long now) {
-        Event e = current(now);
-        String key = e == null ? "" : e.id() + ":" + e.phase(now).id() + ":" + e.row().rev;
-        if (key.equals(lastPhaseKey)) return;
-        boolean first = lastPhaseKey.isEmpty() && cacheAt >= 0 && key.isEmpty();
-        lastPhaseKey = key;
-        if (e != null && !first) {
-            long goal = 0;
-            try {
-                goal = HolidayRepository.goal(e.id())[0];
-            } catch (Exception ex) {
-                LOG.warn("Праздники: цель {} не прочитана: {}", e.id(), ex.getMessage());
-            }
-            publish(e.id(), seasonPing(e, now, goal));
         }
     }
 }

@@ -45,6 +45,7 @@ public class NewsController {
         app.post("/api/v1/admin/news", ctx -> {
             NewsRepository.News n = parse(body(ctx.body()));
             long id = NewsRepository.create(n, author(ctx));
+            announce(id, n);
             ctx.json(ApiResponse.ok(id));
         });
 
@@ -60,8 +61,20 @@ public class NewsController {
                 ctx.status(404).json(ApiResponse.error("news not found"));
                 return;
             }
+            announce(id, n); // скрытую опубликовали — позовём; правку уже показанной склеит key
             ctx.json(ApiResponse.ok(id));
         });
+    }
+
+    /** Живое событие лаунчеру и сайту: тип по тегу (news|update|event|maintenance), id и заголовок. */
+    static void announce(long id, NewsRepository.News n) {
+        if (!n.published()) return;
+        java.util.Map<String, Object> p = new java.util.LinkedHashMap<>();
+        p.put("id", id);
+        p.put("tag", n.tag());
+        p.put("title", n.title());
+        if (!n.imageUrl().isEmpty()) p.put("image", true);
+        com.pwp.core.events.EventHub.INSTANCE.publish(n.tag().equals("update") ? "news" : n.tag(), "news:" + id, p);
     }
 
     private static JsonObject body(String s) {

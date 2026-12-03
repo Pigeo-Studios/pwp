@@ -135,4 +135,55 @@ class HolidayServiceTest {
         assertEquals("2026-12-19T00:00+03:00", HolidayService.iso(java.time.LocalDate.of(2026, 12, 19), false));
         assertEquals("2027-01-14T23:59:59+03:00", HolidayService.iso(java.time.LocalDate.of(2027, 1, 14), true));
     }
+
+    @Test
+    void launcherSeasonKeepsLauncherFormat() {
+        HolidayService.Event e = HolidayService.parse(row(HolidayDefaults.newYear2026(), true));
+        long now = msk(2026, 12, 31, 20);
+        java.util.Map<String, Object> a = LauncherSeason.active(e, now, null);
+        // лаунчер сравнивает start/end строками с местной датой yyyy-MM-dd
+        assertEquals("2026-12-19", a.get("start"));
+        assertEquals("2027-01-21", a.get("end"));
+        assertEquals("#9fd8ff", a.get("accent"));
+        assertEquals("snow", a.get("particles"));
+        assertEquals("bells", a.get("sound"));
+        assertEquals("", a.get("background")); // ключ набора картинок — не ссылка, лаунчер берёт обычный фон
+        assertTrue(((java.util.Map<?, ?>) a.get("title")).containsKey("ru"));
+        assertTrue(LauncherSeason.json(a).getBytes(java.nio.charset.StandardCharsets.UTF_8).length < 4096);
+        assertTrue(LauncherSeason.shown(SeasonPhase.AFTERGLOW));
+        assertFalse(LauncherSeason.shown(SeasonPhase.TEASER));
+    }
+
+    @Test
+    void launcherValuesAreCleaned() {
+        assertEquals("https://cdn.example/x.webp", LauncherSeason.safeUrl(" https://cdn.example/x.webp "));
+        assertEquals("/season/newyear.webp", LauncherSeason.safeUrl("/season/newyear.webp"));
+        assertEquals("", LauncherSeason.safeUrl("//evil.example/x"));
+        assertEquals("", LauncherSeason.safeUrl("file:///c:/x"));
+        assertEquals("leaves", LauncherSeason.particles("embers"));
+        assertEquals("none", LauncherSeason.particles("lava"));
+        assertEquals("spooky", LauncherSeason.sound("howl", "halloween"));
+        assertEquals("radio", LauncherSeason.sound(null, "easter"));
+        String j = LauncherSeason.json(java.util.Map.of("active", "x"));
+        assertEquals(LauncherSeason.etag(j), LauncherSeason.etag(j));
+        assertTrue(LauncherSeason.etag(j).matches("\"[0-9a-f]{16}\""));
+    }
+
+    @Test
+    void teamPlayCountersFeedTokens() {
+        MatchResult m = new MatchResult();
+        m.mode = "aas";
+        m.durationSeconds = 1800;
+        m.winner = "RED";
+        MatchPlayer p = new MatchPlayer();
+        p.team = "BLUE";
+        p.fobsBuilt = 1;
+        p.ralliesPlaced = 2;
+        p.defends = 1;
+        p.transports = 1;
+        p.vehicleAssists = 1;
+        p.spawnsOn = 6;
+        EventTokens.Line l = HolidayService.line(m, p);
+        assertEquals(1 + 2 + 1 + 1 + 1 + 2, EventTokens.deeds(EventTokens.Config.DEFAULT, l));
+    }
 }

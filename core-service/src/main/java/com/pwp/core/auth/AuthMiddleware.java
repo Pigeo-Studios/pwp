@@ -156,9 +156,10 @@ public class AuthMiddleware {
     /** uuid игрока по access-токену запроса (тот же, по которому найден hmac-секрет). */
     private static String findSessionUuid(Context ctx) {
         try {
-            String token = null;
+            // Лаунчер v5+ шлёт токен заголовком (адрес с query оседает в логах прокси)
+            String token = headerToken(ctx);
             String body = ctx.body();
-            if (body != null && !body.isBlank() && body.trim().startsWith("{")) {
+            if (token == null && body != null && !body.isBlank() && body.trim().startsWith("{")) {
                 JsonObject json = GSON.fromJson(body, JsonObject.class);
                 if (json.has("accessToken")) token = json.get("accessToken").getAsString();
                 else if (json.has("access_token")) token = json.get("access_token").getAsString();
@@ -278,8 +279,18 @@ public class AuthMiddleware {
 
     private static final Gson GSON = new Gson();
 
+    /** Access-токен лаунчера из заголовка {@code X-PWP-Access} (null — нет или мусор). */
+    static String headerToken(Context ctx) {
+        String h = ctx.header("X-PWP-Access");
+        if (h == null) return null;
+        h = h.trim();
+        return h.isEmpty() || h.length() > 256 ? null : h;
+    }
+
     private static String findSessionSecret(Context ctx) {
         try {
+            String fromHeader = headerToken(ctx);
+            if (fromHeader != null) return PlayerRepository.findHmacSecretByAccessToken(fromHeader);
             String body = ctx.body();
             if (body != null && !body.isBlank()) {
                 JsonObject json = GSON.fromJson(body, JsonObject.class);

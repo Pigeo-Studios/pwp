@@ -2222,6 +2222,7 @@ LAST_SEEN = [time.time()]
 OPENABLE = {
     "site": CORE_URL + "/",
     "moderation": CORE_URL + "/admin/moderation",
+    "anticheat": CORE_URL + "/admin/moderation#ac",
 }
 CTYPES = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8",
           ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".woff2": "font/woff2", ".json": "application/json"}

@@ -96,7 +96,7 @@ class HolidayRulesTest {
     // ===== валюта =====
 
     private static EventTokens.Line line(String mode, int sec, int score, boolean won, int revives, int supply) {
-        return new EventTokens.Line(mode, sec, score, won, true, revives, 0, 0, supply, 0, 0, 0);
+        return new EventTokens.Line(mode, sec, score, won, true, revives, 0, 0, supply, 0, 0, 0, 0);
     }
 
     @Test
@@ -210,7 +210,7 @@ class HolidayRulesTest {
         assertTrue(CommunityGoal.shouldAnnounce(240, 260, 5000, 5, 11 * 60_000, 10 * 60_000), "прошли 5 %");
         assertFalse(CommunityGoal.shouldAnnounce(240, 260, 5000, 5, 60_000, 10 * 60_000), "слишком часто");
         assertFalse(CommunityGoal.shouldAnnounce(260, 270, 5000, 5, 11 * 60_000, 10 * 60_000), "та же ступень 5 %");
-        EventTokens.Line l = new EventTokens.Line("aas", 1500, 100, true, true, 4, 1, 2, 1000, 3, 0, 0);
+        EventTokens.Line l = new EventTokens.Line("aas", 1500, 100, true, true, 4, 1, 2, 1000, 3, 0, 0, 0);
         assertEquals(4, CommunityGoal.gain(CommunityGoal.Counter.REVIVES, l, 2));
         assertEquals(10, CommunityGoal.gain(CommunityGoal.Counter.SUPPLIES, l, 2));
         assertEquals(4 + 1 + 2 + 2 + 3 + 2, CommunityGoal.gain(CommunityGoal.Counter.DEEDS, l, 2));
@@ -237,7 +237,7 @@ class HolidayRulesTest {
         LocalDate xmas = LocalDate.of(2026, 12, 25);
         EventQuests.Quest daily = new EventQuests.Quest("ev_xmas", EventQuests.Kind.REVIVES, 5, 0, "patch_star", xmas);
         EventQuests.Quest whole = new EventQuests.Quest("ev_fobs", EventQuests.Kind.FOBS, 2, 50, null, null);
-        EventTokens.Line l = new EventTokens.Line("aas", 1500, 100, true, true, 6, 2, 0, 0, 0, 0, 0);
+        EventTokens.Line l = new EventTokens.Line("aas", 1500, 100, true, true, 6, 2, 0, 0, 0, 0, 0, 0);
         List<EventQuests.Update> u =
                 EventQuests.apply(List.of(daily, whole), Map.of(), new EventQuests.Match(l, 3, 1, 0, xmas.plusDays(1)));
         assertEquals(0, u.get(0).after(), "задание дня — только в свой день");

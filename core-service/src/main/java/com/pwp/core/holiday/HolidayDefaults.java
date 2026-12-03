@@ -66,7 +66,7 @@ public final class HolidayDefaults {
         c.theme.accent = "#9fd8ff";
         c.theme.background = "newyear";
         c.theme.particles = "snow";
-        c.theme.sound = "newyear_bells";
+        c.theme.sound = "bells";
         c.currency.id = "snowflake";
         c.currency.name = texts("Снежинки", "Сніжинки", "Snowflakes");
         c.shop.offers = 4;

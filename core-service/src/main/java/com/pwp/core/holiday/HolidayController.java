@@ -21,7 +21,8 @@ import org.slf4j.LoggerFactory;
  * API праздничных событий ({@code docs/HOLIDAY_EVENTS_PLAN.md} §4.1):
  *
  * <ul>
- *   <li>{@code GET  /api/v1/public/season} — сезон для лаунчера и сайта (без ключа, без данных игроков)
+ *   <li>{@code GET  /api/v1/public/season} — сезон для лаунчера (формат {@code pwp-launcher/docs/SEASONS.md}, ETag) и
+ *       сайта (без ключа, без данных игроков)
  *   <li>{@code GET  /api/v1/network/season} — то же + флаги боя и награды моментов (игровые серверы)
  *   <li>{@code GET  /api/v1/events/player/{uuid}} — валюта, магазин дня, рынок, дорожка, задания игрока
  *   <li>{@code POST /api/v1/events/buy} (только сервер) {uuid, skinId}
@@ -37,7 +38,18 @@ public final class HolidayController {
     static final int MAX_BODY = 256 * 1024;
 
     public HolidayController(Javalin app) {
-        app.get("/api/v1/public/season", ctx -> ctx.json(ApiResponse.ok(HolidayService.season(System.currentTimeMillis(), false))));
+        // формат лаунчера (active/next) + полное событие (event); ETag — повтор с If-None-Match получает 304 без тела
+        app.get("/api/v1/public/season", ctx -> {
+            String json = LauncherSeason.json(HolidayService.season(System.currentTimeMillis(), false));
+            String tag = LauncherSeason.etag(json);
+            ctx.header("ETag", tag);
+            ctx.header("Cache-Control", "public, max-age=60");
+            if (tag.equals(ctx.header("If-None-Match"))) {
+                ctx.status(304);
+                return;
+            }
+            ctx.contentType("application/json; charset=utf-8").result(json);
+        });
         app.get("/api/v1/network/season", ctx -> ctx.json(ApiResponse.ok(HolidayService.season(System.currentTimeMillis(), true))));
 
         app.get("/api/v1/events/player/{uuid}", ctx -> {
@@ -137,14 +149,13 @@ public final class HolidayController {
         startTicks();
     }
 
-    /** Смена фазы (SSE) — раз в минуту, обмен остатка — раз в 10 минут. */
+    /** Обмен остатка — раз в 10 минут (начало и конец праздника в SSE шлёт {@code EventWatch}). */
     private static void startTicks() {
         ScheduledExecutorService ex = Executors.newSingleThreadScheduledExecutor(r -> {
             Thread t = new Thread(r, "pwp-holiday");
             t.setDaemon(true);
             return t;
         });
-        ex.scheduleAtFixedRate(() -> safe(() -> HolidayService.phaseTick(System.currentTimeMillis())), 1, 1, TimeUnit.MINUTES);
         ex.scheduleAtFixedRate(() -> safe(() -> HolidayService.exchangeTick(System.currentTimeMillis())), 2, 10, TimeUnit.MINUTES);
     }
 
