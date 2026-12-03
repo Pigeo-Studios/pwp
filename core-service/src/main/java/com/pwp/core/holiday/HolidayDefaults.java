@@ -95,6 +95,15 @@ public final class HolidayDefaults {
         c.quests.add(new HolidayConfig.QuestDef("ev_ny_xmas25", "revives", 5, 0, PATCH_STAR.skinId(), "2026-12-25"));
         c.quests.add(new HolidayConfig.QuestDef("ev_ny_xmas07", "revives", 5, 0, PATCH_STAR.skinId(), "2027-01-07"));
         c.quests.add(new HolidayConfig.QuestDef("ev_ny_oldny", "matches", 3, 50, null, "2027-01-13"));
+        // «12 дней фронта» 20–31.12: валюта 10–30, «Ёлка», «Иней», на 12-й — титул года (§5.1)
+        c.advent = new HolidayConfig.Advent();
+        c.advent.start = "2026-12-20";
+        c.advent.title = texts("12 дней фронта", "12 днів фронту", "12 Days of the Front");
+        int[] tokens = {10, 15, 0, 20, 15, 0, 20, 25, 20, 25, 30, 0};
+        for (int i = 0; i < tokens.length; i++) {
+            String skin = i == 2 ? PATCH_TREE.skinId() : i == 5 ? "finish_ny_frost" : i == 11 ? TITLE_FRONT.skinId() : null;
+            c.advent.cells.add(new HolidayConfig.AdventCell(tokens[i], skin));
+        }
         TruceSchedule.Moment m = TruceSchedule.kyivNewYear(2027, TITLE_TRUCE.skinId());
         HolidayConfig.MomentDef md = new HolidayConfig.MomentDef();
         md.id = m.id();

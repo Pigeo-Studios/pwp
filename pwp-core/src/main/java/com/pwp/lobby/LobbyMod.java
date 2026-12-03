@@ -138,6 +138,8 @@ public class LobbyMod {
         com.pwp.api.lobby.LobbyActions.install(new LobbyActionsImpl());
         FMLJavaModLoadingContext.get().getModEventBus().addListener(this::commonSetup);
         MinecraftForge.EVENT_BUS.register(this);
+        // праздник: снежки в лобби по флагу события (docs/HOLIDAY_EVENTS_PLAN.md §5.1)
+        MinecraftForge.EVENT_BUS.register(new com.pwp.lobby.holiday.LobbySnowballs());
     }
 
     private void commonSetup(FMLCommonSetupEvent event) {

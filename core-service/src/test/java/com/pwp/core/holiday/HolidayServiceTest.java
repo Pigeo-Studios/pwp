@@ -64,6 +64,9 @@ class HolidayServiceTest {
         }
         for (HolidayConfig.GoalTier t : c.goal.tiers) if (t.skinId != null) assertTrue(ids.contains(t.skinId), t.skinId);
         assertTrue(ids.contains(c.moments.get(0).rewardSkinId));
+        assertEquals(12, c.advent.cells.size());
+        for (HolidayConfig.AdventCell a : c.advent.cells) if (a.skinId != null) assertTrue(ids.contains(a.skinId), a.skinId);
+        assertNotNull(HolidayService.advent(c));
         // перемирие — полночь по Киеву: 01:00 МСК минус 30 с
         assertEquals(msk(2027, 1, 1, 1) - 30_000, HolidayService.momentStart(c.moments.get(0)));
     }
@@ -92,6 +95,9 @@ class HolidayServiceTest {
         HolidayConfig quest = HolidayDefaults.newYear2026();
         quest.quests.add(new HolidayConfig.QuestDef("ev_x", "dance", 1, 1, null, null));
         assertEquals("bad quest", HolidayService.validate("ny_x", "newyear", quest));
+        HolidayConfig advent = HolidayDefaults.newYear2026();
+        advent.advent.start = "20 декабря";
+        assertEquals("bad advent", HolidayService.validate("ny_x", "newyear", advent));
         HolidayConfig moment = HolidayDefaults.newYear2026();
         moment.moments.get(0).at = "полночь";
         assertEquals("bad moment", HolidayService.validate("ny_x", "newyear", moment));

@@ -31,6 +31,8 @@ public final class HolidayConfig {
     public List<QuestDef> quests = new ArrayList<>();
     public List<MomentDef> moments = new ArrayList<>();
     public Exchange exchange = new Exchange();
+    /** «12 дней фронта»: null — нет календаря. */
+    public Advent advent;
     /** Флаги боя для серверов: {@code mapVariants}, {@code env}, {@code giftDrops}, {@code lobbySnowballs}… */
     public JsonObject flags = new JsonObject();
     /** id новости о событии (лента {@code news}), 0 — нет. */
@@ -163,6 +165,27 @@ public final class HolidayConfig {
         public String rewardSkinId;
         public Map<String, String> title = new LinkedHashMap<>();
         public boolean enabled = true;
+    }
+
+    /** «12 дней фронта»: первый день (МСК), длина матча, ячеек в день; ячейки — валюта и/или вещь. */
+    public static final class Advent {
+        public String start;
+        public int minMatchSeconds;
+        public int perDay;
+        public List<AdventCell> cells = new ArrayList<>();
+        public Map<String, String> title = new LinkedHashMap<>();
+    }
+
+    public static final class AdventCell {
+        public int tokens;
+        public String skinId;
+
+        public AdventCell() {}
+
+        public AdventCell(int tokens, String skinId) {
+            this.tokens = tokens;
+            this.skinId = skinId;
+        }
     }
 
     public static final class Exchange {

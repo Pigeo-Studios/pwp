@@ -123,7 +123,14 @@ public final class MatchSummary {
      * Прогресс игрока после записи XP: уровень «после» — из ответа {@code /xp/add}, «до» — обратным счётом
      * {@link LevelCurve#subtract} на XP матча и наград заданий (core начислил их при записи матча).
      */
-    static void sendProgress(String uuid, long matchXp, JsonObject xpResponse, JsonObject questsByPlayer) {
+    /** Праздничное событие по игрокам из ответа {@code /match/save} ({@code data.event}); нет события — null. */
+    static JsonObject eventByPlayer(JsonObject saveResponse) {
+        JsonObject d = CoreApi.dataObject(saveResponse);
+        return d != null && d.has("event") && d.get("event").isJsonObject() ? d.getAsJsonObject("event") : null;
+    }
+
+    static void sendProgress(
+            String uuid, long matchXp, JsonObject xpResponse, JsonObject questsByPlayer, JsonObject eventByPlayer) {
         JsonObject o = new JsonObject();
         JsonObject quest = questsByPlayer != null
                         && questsByPlayer.has(uuid)
@@ -154,6 +161,12 @@ public final class MatchSummary {
             if (q != null && q.isJsonArray()) o.add("quests", q);
             JsonElement f = quest.get("founder");
             if (f != null && f.isJsonPrimitive()) o.addProperty("founder", f.getAsString());
+        }
+        // праздник: валюта за матч, баланс, выданные вещи (core HolidayService.Outcome)
+        if (eventByPlayer != null
+                && eventByPlayer.has(uuid)
+                && eventByPlayer.get(uuid).isJsonObject()) {
+            o.add("event", eventByPlayer.getAsJsonObject(uuid));
         }
         o.addProperty("offline", d == null && quest == null);
         deliver(uuid, o);

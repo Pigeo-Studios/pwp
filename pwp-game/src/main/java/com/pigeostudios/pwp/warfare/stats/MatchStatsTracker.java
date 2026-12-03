@@ -654,6 +654,7 @@ public class MatchStatsTracker {
         else log.warn("Could not save match result (Core API may be down)");
         // задания недели и «Основатель» начисляет core при записи матча (этап 6): ответ — по игрокам
         JsonObject questsByPlayer = MatchSummary.questsByPlayer(response);
+        JsonObject eventByPlayer = MatchSummary.eventByPlayer(response);
         // разминка и стрельбище в статистику игрока не идут (XP, Coins и задания — идут)
         boolean countStats =
                 com.pwp.api.progress.StatModes.counts(match.get("mode").getAsString());
@@ -666,7 +667,7 @@ public class MatchStatsTracker {
                 JsonObject xpResp = xp > 0 ? CoreApi.await(CoreApi.addXp(ps.uuid, xp, "MATCH")) : null;
                 if (coins > 0) CoreApi.await(CoreApi.addCurrency(ps.uuid, coins, "MATCH_REWARD"));
                 // уровень «было → стало» и задания — на экран итогов (этап 5–6)
-                MatchSummary.sendProgress(ps.uuid, xp, xpResp, questsByPlayer);
+                MatchSummary.sendProgress(ps.uuid, xp, xpResp, questsByPlayer, eventByPlayer);
                 CoreApi.await(CoreApi.checkRank(ps.uuid));
                 log.info("{} earned {} XP and {} Coins", ps.nickname, xp, coins);
                 if (!countStats) continue;

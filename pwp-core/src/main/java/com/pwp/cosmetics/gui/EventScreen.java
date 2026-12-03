@@ -176,6 +176,7 @@ public class EventScreen extends Screen {
         area.setBounds(panel);
         blocks.add(new InfoBlock(this::headTitle, this::walletRows));
         blocks.add(new InfoBlock(() -> Component.translatable("pwp_cosmetics.event.track"), this::trackRows));
+        blocks.add(new InfoBlock(this::adventTitle, this::adventRows));
         blocks.add(new InfoBlock(() -> Component.translatable("pwp_cosmetics.event.quests"), this::questRows));
         int bw = Math.min(Spacing.BUTTON_WIDTH, w / 3);
         Rect[] foot = Flow.row(v[2], Spacing.SM, Flow.Justify.START, Flow.flex(1), bw);
@@ -283,7 +284,7 @@ public class EventScreen extends Screen {
     }
 
     /** Текст события на языке клиента ({@code {"ru","uk","en"}}), запасной — ru. */
-    static String text(JsonObject o, String key) {
+    public static String text(JsonObject o, String key) {
         if (o == null || !o.has(key) || !o.get(key).isJsonObject()) return "";
         JsonObject t = o.getAsJsonObject(key);
         String lang = Minecraft.getInstance().options.languageCode.toLowerCase(Locale.ROOT);
@@ -368,6 +369,52 @@ public class EventScreen extends Screen {
                     reached ? PWPTheme.Colors.SUCCESS_LIGHT : PWPTheme.Colors.ACCENT));
         }
         if (rows.isEmpty()) rows.add(InfoBlock.Row.text(Component.translatable("pwp_cosmetics.event.none")));
+        return rows;
+    }
+
+    private static JsonObject advent() {
+        JsonObject d = data();
+        return d == null || !d.has("advent") || !d.get("advent").isJsonObject() ? null : d.getAsJsonObject("advent");
+    }
+
+    private Component adventTitle() {
+        String t = text(advent(), "title");
+        return t.isEmpty() ? Component.translatable("pwp_cosmetics.event.advent") : Component.literal(t);
+    }
+
+    /** «12 дней фронта»: открыто N из 12, что в ячейках; нет календаря — строка «нет». */
+    private List<InfoBlock.Row> adventRows() {
+        JsonObject a = advent();
+        if (data() == null) return stateRows();
+        if (a == null) return List.of(InfoBlock.Row.text(Component.translatable("pwp_cosmetics.event.advent_none")));
+        List<InfoBlock.Row> rows = new ArrayList<>();
+        long opened = lng(a, "opened");
+        JsonArray cells = a.has("cells") && a.get("cells").isJsonArray() ? a.getAsJsonArray("cells") : new JsonArray();
+        int total = Math.max(1, cells.size());
+        rows.add(InfoBlock.Row.bar(
+                Component.translatable("pwp_cosmetics.event.advent_opened"),
+                Component.literal(opened + " / " + cells.size()),
+                Math.min(1F, opened / (float) total),
+                0F,
+                PWPTheme.Colors.ACCENT));
+        rows.add(InfoBlock.Row.text(Component.translatable(
+                "pwp_cosmetics.event.advent_hint",
+                lng(a, "minMatchSeconds") / 60,
+                lng(a, "todayLeft"),
+                lng(a, "available"))));
+        for (int i = 0; i < cells.size(); i++) {
+            if (!cells.get(i).isJsonObject()) continue;
+            JsonObject c = cells.get(i).getAsJsonObject();
+            String what = c.has("item") && c.get("item").isJsonObject()
+                    ? str(c.getAsJsonObject("item"), "name")
+                    : "+" + lng(c, "tokens") + " " + currency();
+            if (c.has("item") && lng(c, "tokens") > 0) what += " · +" + lng(c, "tokens") + " " + currency();
+            Component label = Component.translatable("pwp_cosmetics.event.advent_cell", i + 1);
+            rows.add(
+                    i < opened
+                            ? InfoBlock.Row.accent(label, Component.literal("✓ " + what))
+                            : InfoBlock.Row.kv(label, Component.literal(what)));
+        }
         return rows;
     }
 

@@ -50,6 +50,13 @@ public final class HolidayRepository {
                 + "day INT NOT NULL, "
                 + "items VARCHAR(600) NOT NULL, "
                 + "PRIMARY KEY (uuid, event_id, day))",
+        "CREATE TABLE IF NOT EXISTS player_event_advent ("
+                + "uuid VARCHAR(36) NOT NULL, "
+                + "event_id VARCHAR(32) NOT NULL, "
+                + "opened INT NOT NULL DEFAULT 0, "
+                + "day_key DATE DEFAULT NULL, "
+                + "day_opened INT NOT NULL DEFAULT 0, "
+                + "PRIMARY KEY (uuid, event_id))",
         "CREATE TABLE IF NOT EXISTS holiday_goal ("
                 + "event_id VARCHAR(32) PRIMARY KEY, "
                 + "progress BIGINT NOT NULL DEFAULT 0, "
@@ -158,6 +165,51 @@ public final class HolidayRepository {
             ps.setLong(1, now);
             ps.setString(2, eventId);
             return ps.executeUpdate() > 0;
+        }
+    }
+
+    // ===== «12 дней фронта» =====
+
+    public static com.pwp.api.holiday.AdventCalendar.State advent(String uuid, String eventId) throws SQLException {
+        try (Connection c = DatabaseManager.getConnection();
+                PreparedStatement ps = c.prepareStatement(
+                        "SELECT opened, day_key, day_opened FROM player_event_advent WHERE uuid = ? AND event_id = ?")) {
+            ps.setString(1, uuid);
+            ps.setString(2, eventId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) return com.pwp.api.holiday.AdventCalendar.State.EMPTY;
+                Date d = rs.getDate(2);
+                return new com.pwp.api.holiday.AdventCalendar.State(
+                        rs.getInt(1), d == null ? null : d.toLocalDate(), rs.getInt(3));
+            }
+        }
+    }
+
+    /** Открыть ячейку: условно по прежнему числу открытых (повтор записи матча второй ячейки не даст). */
+    public static boolean openAdvent(String uuid, String eventId, int openedBefore, LocalDate day, int dayOpened)
+            throws SQLException {
+        try (Connection c = DatabaseManager.getConnection()) {
+            if (openedBefore == 0) {
+                try (PreparedStatement ps = c.prepareStatement(
+                        "INSERT IGNORE INTO player_event_advent (uuid, event_id, opened, day_key, day_opened) "
+                                + "VALUES (?, ?, 1, ?, ?)")) {
+                    ps.setString(1, uuid);
+                    ps.setString(2, eventId);
+                    ps.setDate(3, Date.valueOf(day));
+                    ps.setInt(4, dayOpened);
+                    if (ps.executeUpdate() > 0) return true;
+                }
+            }
+            try (PreparedStatement ps = c.prepareStatement(
+                    "UPDATE player_event_advent SET opened = opened + 1, day_key = ?, day_opened = ? "
+                            + "WHERE uuid = ? AND event_id = ? AND opened = ?")) {
+                ps.setDate(1, Date.valueOf(day));
+                ps.setInt(2, dayOpened);
+                ps.setString(3, uuid);
+                ps.setString(4, eventId);
+                ps.setInt(5, openedBefore);
+                return ps.executeUpdate() > 0;
+            }
         }
     }
 

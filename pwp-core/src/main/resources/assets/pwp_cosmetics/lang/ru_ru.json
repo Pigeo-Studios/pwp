@@ -309,5 +309,10 @@
     "pwp_cosmetics.patch.patch_ny_tree": "Нашивка «Ёлка»",
     "pwp_cosmetics.patch.patch_ny_snowflake": "Нашивка «Снежинка»",
     "pwp_cosmetics.patch.patch_ny_gift": "Нашивка «Подарок»",
-    "pwp_cosmetics.patch.patch_ny_star": "Нашивка «Рождественская звезда»"
+    "pwp_cosmetics.patch.patch_ny_star": "Нашивка «Рождественская звезда»",
+    "pwp_cosmetics.event.advent": "12 дней фронта",
+    "pwp_cosmetics.event.advent_none": "В этом празднике календаря нет",
+    "pwp_cosmetics.event.advent_opened": "Открыто",
+    "pwp_cosmetics.event.advent_hint": "Матч от %s мин открывает ячейку. Сегодня можно открыть ещё %s, наступило ячеек: %s",
+    "pwp_cosmetics.event.advent_cell": "День %s"
 }

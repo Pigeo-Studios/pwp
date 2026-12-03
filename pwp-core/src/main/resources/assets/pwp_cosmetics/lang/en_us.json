@@ -309,5 +309,10 @@
     "pwp_cosmetics.patch.patch_ny_tree": "\"Tree\" patch",
     "pwp_cosmetics.patch.patch_ny_snowflake": "\"Snowflake\" patch",
     "pwp_cosmetics.patch.patch_ny_gift": "\"Gift\" patch",
-    "pwp_cosmetics.patch.patch_ny_star": "\"Christmas Star\" patch"
+    "pwp_cosmetics.patch.patch_ny_star": "\"Christmas Star\" patch",
+    "pwp_cosmetics.event.advent": "12 Days of the Front",
+    "pwp_cosmetics.event.advent_none": "This holiday has no calendar",
+    "pwp_cosmetics.event.advent_opened": "Opened",
+    "pwp_cosmetics.event.advent_hint": "A %s+ min match opens a cell. You can open %s more today; cells unlocked: %s",
+    "pwp_cosmetics.event.advent_cell": "Day %s"
 }

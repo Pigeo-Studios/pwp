@@ -92,6 +92,11 @@ h3{font-size:19px;margin:0 0 6px}
 .btn svg{width:19px;height:19px}
 
 /* ===== герой ===== */
+/* праздник (GET /api/v1/public/season): плашка над главной, цвет — theme.accent события */
+.season{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:18px 0 0;padding:12px 16px;border:1px solid var(--season,var(--acc));border-radius:10px;background:color-mix(in srgb,var(--season,var(--acc)) 12%,transparent)}
+.season b{color:var(--season,var(--acc))}
+.season .bar{flex:1 1 160px;height:6px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden}
+.season .bar i{display:block;height:100%;background:var(--season,var(--acc))}
 .hero{display:grid;grid-template-columns:1.2fr 1fr;gap:40px;align-items:center;padding:56px 0 8px}
 .hero h1{font-size:64px;margin:16px 0 18px;line-height:1.02}
 .hero h1 em{font-style:normal;color:var(--acc);display:block}
@@ -502,6 +507,7 @@ footer{border-top:1px solid var(--line);color:var(--muted);padding:34px 0 40px;f
 <main class="wrap">
   <!-- ===================== ГЛАВНАЯ ===================== -->
   <section id="home" class="page">
+    <div id="season" class="season" hidden></div>
     <div class="hero">
       <div>
         <span class="kicker">малая бета · бои на 4–20 игроков</span>
@@ -1018,6 +1024,28 @@ async function loadNews(box, limit, compact) {
     if (compact) { a.style.cursor = 'pointer'; a.onclick = e => { if (!e.target.closest('a')) location.hash = '#news'; }; }
     box.append(a);
   }
+}
+
+// праздник: GET /api/v1/public/season — название, фаза, даты, общая цель; тексты событий — DOM-ом
+const SEASON_PHASE = {teaser: 'скоро', live: 'идёт', break: 'перерыв до второго окна', afterglow: 'закончилось — открыт «Ночной рынок»'};
+async function loadSeason() {
+  const box = $('season'), d = await api('season');
+  const ev = d && d.event;
+  if (!ev || !SEASON_PHASE[ev.phase]) { box.hidden = true; return; }
+  box.replaceChildren();
+  if (/^#[0-9a-fA-F]{6}$/.test((ev.theme && ev.theme.accent) || '')) box.style.setProperty('--season', ev.theme.accent);
+  box.append(el('b', (ev.title && ev.title.ru) || 'Праздник'), el('span', SEASON_PHASE[ev.phase], 'muted'));
+  const fmt = iso => new Date(iso).toLocaleDateString('ru-RU', {day: 'numeric', month: 'long', timeZone: 'Europe/Moscow'});
+  if (ev.startsAt && ev.endsAt) box.append(el('span', fmt(ev.startsAt) + ' — ' + fmt(ev.endsAt), 'muted'));
+  if (ev.greeting && ev.greeting.ru) box.append(el('span', ev.greeting.ru));
+  const g = ev.goal;
+  if (g && g.target > 0) {
+    const bar = el('span', null, 'bar'), fill = el('i');
+    fill.style.width = Math.min(100, Math.round(100 * g.progress / g.target)) + '%';
+    bar.append(fill);
+    box.append(el('span', ((g.title && g.title.ru) || 'Общая цель') + ': ' + g.progress + ' / ' + g.target), bar);
+  }
+  box.hidden = false;
 }
 
 // ссылки сайта — GET /api/v1/public/site (config.json → site): пустая прячет кнопку, botUrl без значения — ведём в канал
@@ -1775,6 +1803,7 @@ radarInit();
 renderFaq($('faqList'), FAQ);
 renderFaq($('homeFaq'), FAQ.slice(0, 4));
 loadSite();
+loadSeason();
 setMe(getMe());
 mskClock(); setInterval(mskClock, 15000);
 loadNews($('homeNews'), 3, true);
@@ -1785,7 +1814,7 @@ loadSeeding();
 loadHomeTop();
 setInterval(() => {
   loadOnline();
-  if (current === 'home') loadSeeding();
+  if (current === 'home') { loadSeeding(); loadSeason(); }
   if (current === 'stats') loadStats(statDays);
 }, 30000);
 </script>

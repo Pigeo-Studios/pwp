@@ -31,6 +31,14 @@ CREATE TABLE IF NOT EXISTS player_event_offers (
     items VARCHAR(600) NOT NULL,
     PRIMARY KEY (uuid, event_id, day)
 );
+CREATE TABLE IF NOT EXISTS player_event_advent (
+    uuid VARCHAR(36) NOT NULL,
+    event_id VARCHAR(32) NOT NULL,
+    opened INT NOT NULL DEFAULT 0,
+    day_key DATE DEFAULT NULL,
+    day_opened INT NOT NULL DEFAULT 0,
+    PRIMARY KEY (uuid, event_id)
+);
 CREATE TABLE IF NOT EXISTS holiday_goal (
     event_id VARCHAR(32) PRIMARY KEY,
     progress BIGINT NOT NULL DEFAULT 0,

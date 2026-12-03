@@ -960,5 +960,8 @@
     "pwp_core.quest.supplies": "Deliver %s supplies",
     "pwp_core.truce.soon": "Truce in %s s — lower your weapons",
     "pwp_core.truce.start": "Truce! Happy New Year, soldiers. No firing for %s s",
-    "pwp_core.truce.end": "The truce is over. The fight goes on"
+    "pwp_core.truce.end": "The truce is over. The fight goes on",
+    "pwp_core.victory.event_tokens": "+%s (total %s)",
+    "pwp_core.victory.event_items": "Holiday: %s new rewards, see your Arsenal",
+    "pwp_core.snowball.hit": "Hit! Today: %s"
 }

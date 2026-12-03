@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import com.pwp.api.cosmetics.CosmeticRules;
+import com.pwp.api.holiday.AdventCalendar;
 import com.pwp.api.holiday.CommunityGoal;
 import com.pwp.api.holiday.DailyOffers;
 import com.pwp.api.holiday.EventQuests;
@@ -157,6 +158,15 @@ public final class HolidayService {
         for (HolidayConfig.MomentDef m : c.moments) {
             if (m == null || m.id == null || m.id.isBlank() || momentStart(m) < 0) return "bad moment";
         }
+        if (c.advent != null) {
+            if (advent(c) == null) return "bad advent";
+            for (HolidayConfig.AdventCell cell : c.advent.cells) {
+                if (cell == null || cell.tokens < 0 || (cell.skinId != null && !cell.skinId.isBlank()
+                        && !CosmeticRules.validSkinId(cell.skinId))) {
+                    return "bad advent cell";
+                }
+            }
+        }
         return null;
     }
 
@@ -293,6 +303,18 @@ public final class HolidayService {
         return EventTrack.normalized(out);
     }
 
+    /** Настройки «12 дней фронта» для правила; нет календаря или дата неверна — null. */
+    static AdventCalendar.Config advent(HolidayConfig c) {
+        if (c.advent == null || c.advent.start == null || c.advent.cells.isEmpty()) return null;
+        try {
+            return new AdventCalendar.Config(LocalDate.parse(c.advent.start), c.advent.cells.size(),
+                            c.advent.minMatchSeconds, c.advent.perDay)
+                    .normalized();
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
     static EventTokens.Config tokens(HolidayConfig c) {
         HolidayConfig.Tokens t = c.tokens == null ? new HolidayConfig.Tokens() : c.tokens;
         return new EventTokens.Config(t.participation, t.minParticipationSeconds, t.minScore, t.pointsPerToken,
@@ -321,7 +343,14 @@ public final class HolidayService {
     // ===== матч =====
 
     /** Итог по игроку для экрана итогов: заработано, баланс, взятые ступени и выполненные задания. */
-    public record Outcome(String eventId, int tokens, long balance, long earned, List<String> items, List<String> quests) {}
+    public record Outcome(
+            String eventId,
+            Map<String, String> currency,
+            int tokens,
+            long balance,
+            long earned,
+            List<String> items,
+            List<String> quests) {}
 
     /** Счётчики игрока для правил. */
     static EventTokens.Line line(MatchResult m, MatchPlayer p) {
@@ -389,6 +418,18 @@ public final class HolidayService {
                 items.add(q.rewardSkinId());
             }
         }
+        // «12 дней фронта»: матч от 10 мин открывает следующую наступившую ячейку (не больше двух в день)
+        AdventCalendar.Config ac = advent(c);
+        if (ac != null) {
+            AdventCalendar.State st = HolidayRepository.advent(p.uuid, e.id());
+            int cell = AdventCalendar.open(ac, st, day, m.mode, m.durationSeconds);
+            if (cell >= 0 && HolidayRepository.openAdvent(p.uuid, e.id(), st.opened(), day,
+                    AdventCalendar.after(st, day).openedThatDay())) {
+                HolidayConfig.AdventCell ce = c.advent.cells.get(cell);
+                bonus += Math.max(0, ce.tokens);
+                if (ce.skinId != null && !ce.skinId.isBlank() && grantEvent(p.uuid, ce.skinId)) items.add(ce.skinId);
+            }
+        }
         // дорожка: по заработанному, ступени с валютой могут дотянуть до следующей
         long earned = earnedBefore + gain + bonus;
         long from = earnedBefore;
@@ -416,7 +457,7 @@ public final class HolidayService {
                 }
             }
         }
-        return new Outcome(e.id(), (int) (gain + bonus), w.balance + gain + bonus, earned, items, doneQuests);
+        return new Outcome(e.id(), c.currency == null ? Map.of() : c.currency.name, (int) (gain + bonus), w.balance + gain + bonus, earned, items, doneQuests);
     }
 
     static List<EventQuests.Quest> quests(HolidayConfig c) {
@@ -557,6 +598,25 @@ public final class HolidayService {
             qs.add(qv);
         }
         out.put("quests", qs);
+        AdventCalendar.Config ac = advent(c);
+        if (ac != null) {
+            AdventCalendar.State st = HolidayRepository.advent(uuid, e.id());
+            Map<String, Object> av = new LinkedHashMap<>();
+            av.put("title", c.advent.title);
+            av.put("opened", st.opened());
+            av.put("available", AdventCalendar.available(ac, day));
+            av.put("todayLeft", Math.max(0, ac.perDay() - st.openedOn(day)));
+            av.put("minMatchSeconds", ac.minMatchSeconds());
+            List<Map<String, Object>> cells = new ArrayList<>();
+            for (HolidayConfig.AdventCell ce : c.advent.cells) {
+                Map<String, Object> cv = new LinkedHashMap<>();
+                cv.put("tokens", ce == null ? 0 : ce.tokens);
+                if (ce != null && ce.skinId != null && !ce.skinId.isBlank()) cv.put("item", itemView(ce.skinId, 0, owned, 0));
+                cells.add(cv);
+            }
+            av.put("cells", cells);
+            out.put("advent", av);
+        }
         return out;
     }
 

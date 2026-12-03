@@ -309,5 +309,10 @@
     "pwp_cosmetics.patch.patch_ny_tree": "Нашивка «Ялинка»",
     "pwp_cosmetics.patch.patch_ny_snowflake": "Нашивка «Сніжинка»",
     "pwp_cosmetics.patch.patch_ny_gift": "Нашивка «Подарунок»",
-    "pwp_cosmetics.patch.patch_ny_star": "Нашивка «Різдвяна зірка»"
+    "pwp_cosmetics.patch.patch_ny_star": "Нашивка «Різдвяна зірка»",
+    "pwp_cosmetics.event.advent": "12 днів фронту",
+    "pwp_cosmetics.event.advent_none": "У цьому святі календаря немає",
+    "pwp_cosmetics.event.advent_opened": "Відкрито",
+    "pwp_cosmetics.event.advent_hint": "Матч від %s хв відкриває клітинку. Сьогодні можна відкрити ще %s, настало клітинок: %s",
+    "pwp_cosmetics.event.advent_cell": "День %s"
 }
