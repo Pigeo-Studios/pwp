@@ -31,6 +31,8 @@ public class CoreClientMod {
             com.pwp.coreclient.settings.CoreUiSettings.init();
             com.pwp.coreclient.settings.CoreUiSettings.SCREEN_SCALE.onChange(
                     com.pwp.coreclient.ui.ScreenScale::reapply);
+            // «Доступность»: палитра для дальтоников и формы своих/врагов (docs/COLORBLIND.md)
+            com.pwp.coreclient.gui.theme.TeamColors.init();
             // подсказки «что дальше» (этап 4): реестр + выключатель в «Интерфейсе», до загрузки файла настроек
             com.pwp.coreclient.hints.Hints.init(FMLJavaModLoadingContext.get().getModEventBus());
             com.pwp.coreclient.hints.CoreHints.register();

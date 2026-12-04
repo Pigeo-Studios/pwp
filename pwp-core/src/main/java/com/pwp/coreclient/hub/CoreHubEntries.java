@@ -113,6 +113,15 @@ public final class CoreHubEntries {
 
         // НАСТРОЙКИ
         PwpHub.register(PwpHub.Section.SETTINGS, "ui", 10, UIIcon.SLIDERS, PWPUiSettingsScreen::new, null, null);
+        // «Цвета и дальтонизм» (docs/COLORBLIND.md): режим цветового зрения с предпросмотром
+        PwpHub.register(
+                PwpHub.Section.SETTINGS,
+                "colors",
+                15,
+                UIIcon.SHAPE_DIAMOND,
+                com.pwp.coreclient.gui.screens.ColorVisionScreen::new,
+                null,
+                null);
         PwpHub.register(PwpHub.Section.SETTINGS, "controls", 20, UIIcon.KEYBOARD, PWPControlsScreen::new, null, null);
         PwpHub.register(
                 PwpHub.Section.SETTINGS,

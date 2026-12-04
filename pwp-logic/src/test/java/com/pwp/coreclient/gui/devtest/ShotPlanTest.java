@@ -44,6 +44,18 @@ class ShotPlanTest {
     }
 
     @Test
+    void visionsAreOuterLoopWithOwnPathSegment() {
+        List<ShotPlan.Shot> plan = ShotPlan.build(
+                List.of("ru_ru:3"), List.of("warfare.map.m", "hud"), null, null, List.of("normal", "deuteranopia"));
+        assertEquals(4, plan.size());
+        assertEquals("normal", plan.get(1).vision());
+        assertEquals("deuteranopia", plan.get(2).vision());
+        assertEquals("cb/ru_ru/deuteranopia/warfare.map.m_g3", plan.get(2).path("cb"));
+        // без перебора — прежний путь
+        assertEquals("cb/ru_ru/hud_g3", new ShotPlan.Shot("ru_ru", 3, "hud", null, null).path("cb"));
+    }
+
+    @Test
     void parsing() {
         assertEquals(new ShotPlan.Window(854, 480), ShotPlan.Window.parse(" 854X480 "));
         assertNull(ShotPlan.Window.parse("800"));

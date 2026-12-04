@@ -18,6 +18,7 @@
   40 MORTAR     41 ATGM        42 REB       43 REB_MINI 44 BUNKER 45 EMBRASURE 46 WALL_WIRE 47 WALL_1X1
   48 WALL_2X2   49 WALL_3X3    50 VEHICLE_STATION 51 UAV 52 ARTILLERY 53 CAS 54 M2 55 AGS
   56 GROUP_COMMAND 57 GROUP_DIRECT 58 GROUP_FIRE 59 GROUP_SPECIALIST (заголовки рядов выбора роли)
+  60 FLAG_ENEMY (вражеская точка при формах, docs/COLORBLIND.md)
 
 Постройки и способности — у каждой свой силуэт (радиалки стройки/снабжения/командира):
 миномёт — труба под углом на плите с двуногой, ПТРК — ракета в трубе на треноге, РЭБ — мачта
@@ -279,6 +280,12 @@ def flag_icon():  # флаг: прямоугольное полотнище с �
     return union(rect(2.8, 1, 4.6, 15.5), cloth)
 
 
+def flag_enemy():  # точка врага при формах (docs/COLORBLIND.md): контур ромба, внутри флаг — не спутать с FLAG
+    diamond = lambda x, y: abs(x - 8) + abs(y - 8) <= 7.8 and abs(x - 8) + abs(y - 8) >= 6.0
+    cloth = poly((6.4, 4.8), (11.2, 5.4), (11.2, 9.0), (6.4, 9.6))
+    return union(diamond, rect(5.2, 4.4, 6.4, 12.0), cloth)
+
+
 def eye():
     return union(minus(union(poly((1, 8), (8, 3.5), (15, 8), (8, 12.5))), circle(8, 8, 3)), circle(8, 8, 1.7))
 
@@ -463,7 +470,7 @@ ICONS = [
     mouse(True), mouse(False), hammer(), ammo(), shovel(), wrench(), flag_icon(), eye(),
     mortar(), atgm(), reb(), reb_mini(), bunker(), embrasure(), wall_wire(), wall_1x1(),
     wall_2x2(), wall_3x3(), vehicle_station(), uav(), artillery(), cas(), m2(), ags(),
-    group_command(), group_direct(), group_fire(), group_specialist(),
+    group_command(), group_direct(), group_fire(), group_specialist(), flag_enemy(),
 ]
 COLS, ROWS = 8, 8
 

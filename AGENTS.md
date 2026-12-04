@@ -130,6 +130,11 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 - Имя карты и режима игроку — `MatchNames` (warfare-клиент: `gui.pwpwarfare.map.name.<id>`, `pwp_core.mode.<id>`), не id.
 - «Главная» лобби — `HomeTabRenderer`: «ждём N игроков» до старта/«Плацдарма»/больших режимов — `LobbyHome.goal`, пороги —
   тип `DataRequests` `lobbySeeding`; карточка в правую колонку (задания, уровень) — `HomeTabRenderer.sideSlot`.
+- Цвета смысла (свои/враг/отряд/команда, BLUE/RED, успех/опасность) — только `TeamPalette` (pwp-logic, тест
+  различимости в симуляции дальтонизма) → `TeamColors` → поля `PWPTheme`/`HudTheme`/`WTheme` (не `final`, их присваивает
+  `applyPalette`/`refreshPalette`); своих литералов команды не зашивать. Форма «враг — ромб, свой — круг» — только
+  `TeamColors.drawShape`; значки карты перекрашивает `MapIconRecolor` по картам ролей генератора — новый значок `_g/_r/_y`
+  получает их сам. Режимы и проверка — `docs/COLORBLIND.md`.
 - Подписи на картах — через `map/LabelPlacer` (`reset` → `block` иконок → `place`), а не голым `drawString`.
 - Экраны с `EditBox`: Esc обрабатывать до делегирования в поле. Экраны в превью (`/pwpui`, `-Dpwp.uitest=true`) не шлют пакетов — сеть через слой «источник данных».
 - Снимки «до/после» всей галереи — `UiGalleryShooter` (`-Dpwp.uitest.shoot=all|<префиксы>`, `.combos=ru_ru:3,en_us:3`,

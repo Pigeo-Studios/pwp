@@ -92,7 +92,9 @@ public enum WarfareIcon {
     /** Группа «Огневая поддержка»: знак с прорезью — разрыв. */
     GROUP_FIRE,
     /** Группа «Специалисты»: знак с прорезью — молния. */
-    GROUP_SPECIALIST;
+    GROUP_SPECIALIST,
+    /** Вражеская точка при формах (режим дальтоника): контур ромба с флагом внутри. */
+    FLAG_ENEMY;
 
     private static final int COLUMNS = WTheme.ICONS_W / WTheme.ICON_CELL;
 

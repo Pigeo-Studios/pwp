@@ -126,12 +126,21 @@ public class SquadMapRenderer {
             new ResourceLocation("pwpwarfare", "textures/gui/map_icons/player_circle.png");
     private static final ResourceLocation ICON_PLUS =
             new ResourceLocation("pwpwarfare", "textures/gui/map_icons/medic_plus.png");
+    /** Белый ромб — точка врага при включённых формах (режим дальтоника, docs/COLORBLIND.md). */
+    private static final ResourceLocation ICON_DIAMOND =
+            new ResourceLocation("pwpwarfare", "textures/gui/map_icons/player_diamond.png");
     /** Белая стрелка — наконечник маршрутов (красится цветом маршрута). */
     private static final ResourceLocation ICON_ARROW =
             new ResourceLocation("pwpwarfare", "textures/gui/map_icons/player_self.png");
     /** Своя стрелка — в цвете «своих». */
     private static final ResourceLocation ICON_SELF =
             new ResourceLocation("pwpwarfare", "textures/gui/map_icons/player_self_g.png");
+
+    /** Тинт белой текстуры цветом темы (ARGB, альфа 1). */
+    private static void tint(int argb) {
+        RenderSystem.setShaderColor(
+                ((argb >> 16) & 0xFF) / 255F, ((argb >> 8) & 0xFF) / 255F, (argb & 0xFF) / 255F, 1F);
+    }
 
     public void init(int x, int y, int w, int h) {
         mapX = x;
@@ -514,14 +523,14 @@ public class SquadMapRenderer {
                 flagTex = getFlagTexture(ClientData.BLUE_FACTION);
                 if (flagTex == null) {
                     flagTex = FLAG_NEUTRAL;
-                    tintColor = -11184641;
+                    tintColor = WTheme.TEAM_BLUE;
                     useTint = true;
                 }
             } else if (teamToRender.equals("RED")) {
                 flagTex = getFlagTexture(ClientData.RED_FACTION);
                 if (flagTex == null) {
                     flagTex = FLAG_NEUTRAL;
-                    tintColor = -43691;
+                    tintColor = WTheme.TEAM_RED;
                     useTint = true;
                 }
             }
@@ -558,6 +567,15 @@ public class SquadMapRenderer {
                     owner.equals("NEUTRAL") ? progress : 1F,
                     cp == next,
                     myOrder(cp, myTeam));
+            // форма владельца (режим дальтоника): своя — круг, вражеская — ромб, ничья — без значка
+            if (!owner.equals("NEUTRAL")) {
+                com.pwp.coreclient.gui.theme.TeamColors.drawShape(
+                        g,
+                        com.pwp.coreclient.gui.theme.TeamColors.relation(owner, myTeam),
+                        pX + r0 - 5,
+                        pY - r0 - 2,
+                        8);
+            }
             labels.block(pX - r0 - 2, pY - r0 - 2, 2 * r0 + 4, 2 * r0 + 4);
         }
         RenderSystem.setShaderColor(1, 1, 1, 1);
@@ -1285,15 +1303,27 @@ public class SquadMapRenderer {
                     && !info.team.equalsIgnoreCase(myTeamForNums)
                     && !self.isCreative()
                     && !self.isSpectator()) {
-                RenderSystem.setShaderColor(1F, 0.25F, 0.2F, 1F);
+                // при формах (режим дальтоника) враг — ромб, свои — круги
+                tint(WTheme.MAP_DOT_ENEMY);
                 pushIconScale(g, sx, sy);
-                g.blit(ICON_CIRCLE, sx - 3, sy - 3, 6, 6, 0, 0, 16, 16, 16, 16);
+                g.blit(
+                        com.pwp.coreclient.gui.theme.TeamColors.shapes() ? ICON_DIAMOND : ICON_CIRCLE,
+                        sx - 3,
+                        sy - 3,
+                        6,
+                        6,
+                        0,
+                        0,
+                        16,
+                        16,
+                        16,
+                        16);
                 g.pose().popPose();
                 RenderSystem.setShaderColor(1, 1, 1, 1);
                 continue;
             }
             if (isShowNicksHeld && !info.name.equals(myName) && !info.isDowned) {
-                int nickColor = info.squadId != -1 && info.squadId == myInternalSquadId ? -11141291 : -1;
+                int nickColor = info.squadId != -1 && info.squadId == myInternalSquadId ? WTheme.MAP_NICK_SQUAD : -1;
                 drawNick(g, f, info.name, sx, sy, nickColor);
             }
             if (info.name.equals(myName)) continue;
@@ -1305,13 +1335,10 @@ public class SquadMapRenderer {
                     g.pose().popPose();
                 }
             } else {
-                float r2 = 0.2F, g2 = 0.6F, b2 = 1.0F;
-                if (info.squadId != -1 && info.squadId == myInternalSquadId) {
-                    r2 = 0;
-                    g2 = 1;
-                    b2 = 0;
-                }
-                RenderSystem.setShaderColor(r2, g2, b2, 1);
+                tint(
+                        info.squadId != -1 && info.squadId == myInternalSquadId
+                                ? WTheme.MAP_DOT_SQUAD
+                                : WTheme.MAP_DOT_FRIENDLY);
                 pushIconScale(g, sx, sy);
                 g.blit(ICON_CIRCLE, sx - 3, sy - 3, 6, 6, 0, 0, 16, 16, 16, 16);
                 g.pose().popPose();
@@ -1320,7 +1347,7 @@ public class SquadMapRenderer {
             Integer displayNum = idToDisplayNum.get(info.squadId);
             if (!info.isDowned && info.isLeader && info.squadId != -1 && displayNum != null) {
                 String numStr = String.valueOf(displayNum);
-                int textColor = info.squadId == myInternalSquadId ? -11141291 : -11184641;
+                int textColor = info.squadId == myInternalSquadId ? WTheme.MAP_NICK_SQUAD : WTheme.MAP_SQUAD_NUM;
                 g.pose().pushPose();
                 g.pose().translate(sx, sy, 350);
                 float ns = 0.5F * WarfareUiSettings.MAP_ICON_SCALE.get();
@@ -1342,7 +1369,7 @@ public class SquadMapRenderer {
                 // экипаж — одной подписью «водитель +N», чтобы столбик ников не закрывал карту
                 int nickColor = -1;
                 for (var pInfo : group) {
-                    if (pInfo.squadId != -1 && pInfo.squadId == myInternalSquadId) nickColor = -11141291;
+                    if (pInfo.squadId != -1 && pInfo.squadId == myInternalSquadId) nickColor = WTheme.MAP_NICK_SQUAD;
                 }
                 String crew = driver.name + (group.size() > 1 ? " +" + (group.size() - 1) : "");
                 drawNick(g, PWPTheme.Fonts.display(), crew, sx, sy, nickColor);
@@ -1368,7 +1395,7 @@ public class SquadMapRenderer {
         RenderSystem.setShaderColor(1, 1, 1, 1);
         g.pose().popPose();
         if (isShowNicknamesHeld()) {
-            int myColor = mySquadId != -1 ? -11141291 : -171;
+            int myColor = mySquadId != -1 ? WTheme.MAP_NICK_SQUAD : WTheme.MAP_NICK_SELF;
             drawNick(g, PWPTheme.Fonts.display(), self.getScoreboardName(), mySx, mySy, myColor);
         }
     }
@@ -1841,9 +1868,9 @@ public class SquadMapRenderer {
                 .values()
                 .removeIf(sp -> com.pigeostudios.pwp.warfare.map.PathLife.expired(sp.createdAt(), nowTick));
         pathFadeAlpha = 1.0f;
-        drawGroup(g, cx, cz, pathGroups(), 0xFF44FF44);
-        drawGroup(g, cx, cz, pathGroupsRed(), 0xFFFF4444);
-        drawGroup(g, cx, cz, pathGroupsYellow(), 0xFFFFDD00);
+        drawGroup(g, cx, cz, pathGroups(), WTheme.MAP_LINE_SQUAD);
+        drawGroup(g, cx, cz, pathGroupsRed(), WTheme.MAP_LINE_ENEMY);
+        drawGroup(g, cx, cz, pathGroupsYellow(), WTheme.MAP_LINE_TEAM);
         drawSquadPaths(g, cx, cz);
         // маршруты с сервера: без анимации, гаснут по времени (PathLife)
         float savedAnim = pathAnimProgress;
@@ -1857,7 +1884,9 @@ public class SquadMapRenderer {
                 if (saved != null) pathGroupsSquad().put(sp.squadNum(), saved);
                 else pathGroupsSquad().remove(sp.squadNum());
             } else {
-                int c = "squad".equals(sp.type()) ? 0xFF44FF44 : "enemy".equals(sp.type()) ? 0xFFFF4444 : 0xFFFFDD00;
+                int c = "squad".equals(sp.type())
+                        ? WTheme.MAP_LINE_SQUAD
+                        : "enemy".equals(sp.type()) ? WTheme.MAP_LINE_ENEMY : WTheme.MAP_LINE_TEAM;
                 drawGroup(g, cx, cz, List.of(sp.points()), c);
             }
         }
@@ -1875,7 +1904,7 @@ public class SquadMapRenderer {
             pathFadeAlpha = pathFadeFor(pts);
             if (pathFadeAlpha <= 0.001f) continue;
 
-            int col = 0xFFFFDD00;
+            int col = WTheme.MAP_LINE_TEAM;
             int lineCol = (col & 0x00FFFFFF) | 0xE6000000;
             float r = ((col >> 16) & 0xFF) / 255.0F;
             float gr = ((col >> 8) & 0xFF) / 255.0F;
@@ -2076,16 +2105,16 @@ public class SquadMapRenderer {
                 com.pigeostudios.pwp.warfare.match.CommanderRules.casLine(casAim[0], casAim[1], casAim[2], a.radius, 6);
         int x1 = toScreenX(pts[0][0], cx), y1 = toScreenZ(pts[0][1], cz);
         int x2 = toScreenX(pts[pts.length - 1][0], cx), y2 = toScreenZ(pts[pts.length - 1][1], cz);
-        drawPathLine(g, x1, y1, x2, y2, 0xFFFF5544);
+        drawPathLine(g, x1, y1, x2, y2, WTheme.MAP_STRIKE_AIM);
         for (double[] p : pts) {
             int px = toScreenX(p[0], cx), py = toScreenZ(p[1], cz);
-            g.fill(px - 2, py - 2, px + 2, py + 2, 0xFFFF5544);
+            g.fill(px - 2, py - 2, px + 2, py + 2, WTheme.MAP_STRIKE_AIM);
         }
         // стрелка на конце линии
         double ang = Math.atan2(y2 - y1, x2 - x1);
         for (int s = -1; s <= 1; s += 2) {
             double b = ang + Math.PI + s * Math.toRadians(30);
-            drawPathLine(g, x2, y2, (int) (x2 + Math.cos(b) * 8), (int) (y2 + Math.sin(b) * 8), 0xFFFF5544);
+            drawPathLine(g, x2, y2, (int) (x2 + Math.cos(b) * 8), (int) (y2 + Math.sin(b) * 8), WTheme.MAP_STRIKE_AIM);
         }
     }
 

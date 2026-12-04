@@ -203,6 +203,71 @@ class Icon:
         return out
 
 
+    def render_roles(self):
+        """Карта ролей для перекраски на клиенте (MapIconRecolor, docs/COLORBLIND.md): каналы R/G/B — доля корпуса,
+        белого и ободка в пикселе, A — покрытие. Цвет пикселя = R·корпус + G·белый + B·ободок(корпус): все роли
+        линейны по цвету стороны, поэтому перекраска точна (S — 0.7 корпуса, L — смесь с белым)."""
+        self._prep()
+        coef = {"B": (1.0, 0.0, 0.0), "W": (0.0, 1.0, 0.0), "S": (0.7, 0.0, 0.0), "L": (0.45, 0.55, 0.0),
+                "D": (0.0, 0.0, 1.0)}
+        cols = []
+        for _, role in self.layers:
+            if isinstance(role, str):
+                cols.append(coef[role])
+            else:  # явный цвет — как серый той же яркости
+                cols.append((0.0, (0.2126 * role[0] + 0.7152 * role[1] + 0.0722 * role[2]) / 255.0, 0.0))
+        n = SIZE * SS
+        rim_s = self.rim * n / 16.0
+        idx, dist = self._idx, self._dist
+        out = []
+        inv = 1.0 / (SS * SS)
+        for ty in range(SIZE):
+            row = []
+            for tx in range(SIZE):
+                cb = cw = cr = a = 0.0
+                for sj in range(SS):
+                    jj = ty * SS + sj
+                    for si in range(SS):
+                        ii = tx * SS + si
+                        li = idx[jj][ii]
+                        if li >= 0:
+                            c = cols[li]
+                        elif dist is not None and dist[jj][ii] <= rim_s:
+                            c = (0.0, 0.0, 1.0)
+                        else:
+                            continue
+                        cb += c[0]
+                        cw += c[1]
+                        cr += c[2]
+                        a += 1
+                if a == 0:
+                    row.append((0, 0, 0, 0))
+                else:
+                    row.append((int(255 * cb / a + 0.5), int(255 * cw / a + 0.5), int(255 * cr / a + 0.5),
+                                int(255 * a * inv + 0.5)))
+            out.append(row)
+        return out
+
+
+# ================================================================ форма врага (режим дальтоника, TeamShape)
+
+ENEMY_SCALE = 0.56    # фигура внутри ромба
+ENEMY_DIAMOND = 7.7   # «радиус» ромба |x-8|+|y-8| в дизайн-сетке
+
+
+def _scaled(shape, k, cx=8.0, cy=8.0):
+    return lambda x, y: shape(cx + (x - cx) / k, cy + (y - cy) / k)
+
+
+def enemy_diamond(ic):
+    """Вражеский значок с формой: ромб цвета врага, фигура в нём — тёмная, белые детали остаются белыми.
+    Свой значок — силуэт без плашки, враг — ромб: различимо без цвета (docs/COLORBLIND.md)."""
+    layers = [(lambda x, y: abs(x - 8) + abs(y - 8) <= ENEMY_DIAMOND, "B")]
+    for shape, role in ic.layers:
+        layers.append((_scaled(shape, ENEMY_SCALE), "D" if role in ("B", "S", "L") else role))
+    return Icon(layers)
+
+
 # ================================================================ техника (вид сверху, нос вверх)
 
 def _tracks(x_in, x_out, y0=1.4, y1=15.0):
@@ -399,6 +464,10 @@ def s_disc():
     return Icon([(circle(8, 8, 6.4), "B")])
 
 
+def s_diamond():  # точка врага (раскрыт разведкой) — ромб вместо круга своих
+    return Icon([(lambda x, y: abs(x - 8) + abs(y - 8) <= 7.4, "B")])
+
+
 # ================================================================ приказы, пинги, спавны (один цвет)
 
 def o_move():  # двигаться: булавка с точкой
@@ -499,6 +568,7 @@ SINGLES = {  # имя файла -> (фигура, цвет корпуса, цв
     "player_self": (s_pointer, (255, 255, 255), RIM_DARK),       # белая — наконечник маршрутов (красится)
     "player_circle": (s_disc, (255, 255, 255), RIM_DARK),        # белый кружок бойца (красится цветом)
     "circle": (s_disc, (255, 255, 255), RIM_DARK),               # запасной значок метки
+    "player_diamond": (s_diamond, (255, 255, 255), RIM_DARK),    # белый ромб врага (красится цветом)
     "medic_plus": (o_medic, None, RIM_DARK),
     "squad_rhombus": (o_rhombus, ORDER_MOVE, RIM_DARK),
     "artillery_request_marker": (o_art_request, SIDES["_y"][0], SIDES["_y"][1]),
@@ -592,8 +662,68 @@ def outputs():
     return res
 
 
+ROLES = os.path.join(OUT, "roles")
+# какие файлы перекрашивает клиент: цель -> слот палитры (TeamPalette): свои / враг / команда / отряд
+SINGLE_SLOTS = {"artillery_request_marker": "command", "supply_request_marker": "command"}
+PLATE_SLOTS = {"hub_icon": "friendly", "vehicle_station": "friendly", "rally_icon": "squad"}
+SIDE_SLOTS = {"_g": "friendly", "_r": "enemy", "_y": "command"}
+
+
+def role_outputs():
+    """Карты ролей и индекс для MapIconRecolor: (файлы роли {имя: Icon}, строки индекса)."""
+    files, lines = {}, []
+    cache = {}
+    for base, fn in SETS.items():
+        ic = cache.setdefault(fn, shape_icon(fn))
+        files[base] = ic
+        files[base + "_x"] = enemy_diamond(ic)
+        for suf, slot in SIDE_SLOTS.items():
+            lines.append(f"{base}{suf} {slot} {base}" + (f" {base}_x" if suf == "_r" else ""))
+    for name, slot in SINGLE_SLOTS.items():
+        fn = SINGLES[name][0]
+        files[name] = cache.setdefault(fn, shape_icon(fn))
+        lines.append(f"{name} {slot} {name}")
+    for name, slot in PLATE_SLOTS.items():
+        sym = PLATES[name][0]
+        files[name] = Icon([(rrect(0.9, 0.9, 15.1, 15.1, 3.0), "B"), (shape_symbol(sym), "W")])
+        lines.append(f"{name} plate_{slot} {name}")
+    return files, lines
+
+
+def write_roles():
+    os.makedirs(ROLES, exist_ok=True)
+    files, lines = role_outputs()
+    for name, ic in sorted(files.items()):
+        K.write_png(os.path.join(ROLES, name + ".png"), SIZE, SIZE, ic.render_roles())
+    with open(os.path.join(ROLES, "index.txt"), "w", encoding="utf-8", newline="\n") as f:
+        f.write("# generate_map_icons.py: <файл значка> <слот палитры> <карта ролей> [карта ролей с формой врага]\n")
+        f.write("\n".join(lines) + "\n")
+    extra = sorted(f for f in os.listdir(ROLES) if f.endswith(".png") and f[:-4] not in files)
+    for f in extra:
+        os.remove(os.path.join(ROLES, f))
+    print(f"OK map_icons/roles: {len(files)} карт ролей, {len(lines)} перекрашиваемых значков")
+
+
+def recolor(role_px, body, white_symbol_dark=False):
+    """Та же перекраска, что у клиента (MapIconRecolor.compose): для превью и проверки."""
+    rim = tuple(int(round(c * 0.16)) for c in body)
+    wcol = DARK_PLATE if white_symbol_dark else (255, 255, 255)
+    out = []
+    for row in role_px:
+        o = []
+        for (cb, cw, cr, a) in row:
+            if a == 0:
+                o.append((0, 0, 0, 0))
+                continue
+            px = tuple(min(255, int(round(body[i] * cb / 255 + wcol[i] * cw / 255 + rim[i] * cr / 255))) for i in range(3))
+            o.append(px + (a,))
+        out.append(o)
+    return out
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
+    write_roles()
     res = outputs()
     for name, (ic, body, rimc) in sorted(res.items()):
         px = ic.render(body, rimc)
