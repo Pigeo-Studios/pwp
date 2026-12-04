@@ -50,7 +50,11 @@ public final class VehicleActions {
         /** Админ: убрать машину в пул (площадка ставит новую по таймеру респавна), без тикетов. */
         ADMIN_RETURN,
         /** Админ: убрать машину и сразу выставить новую на её площадке. */
-        ADMIN_RESPAWN;
+        ADMIN_RESPAWN,
+        /** «Стрельбище»: починить и пополнить БК по раскладке площадки — сразу, бесплатно. */
+        RANGE_REPAIR,
+        /** «Стрельбище»: вернуть машину на площадку — убрать без последствий, площадка сразу ставит новую. */
+        RANGE_RESET;
 
         public String id() {
             return name().toLowerCase(Locale.ROOT);
@@ -205,6 +209,18 @@ public final class VehicleActions {
         if (!staff) return out;
         out.add(Action.ADMIN_RETURN);
         if (hasPad) out.add(Action.ADMIN_RESPAWN);
+        return out;
+    }
+
+    /**
+     * «Стрельбище» (docs/VEHICLE_GUIDE.md): любому бойцу у своей машины — починить и пополнить; вернуть на площадку —
+     * только машину с площадкой (иначе новую некому поставить). В остальных режимах — ничего.
+     */
+    public static List<Action> training(boolean trainingMode, boolean ownTeam, boolean hasPad) {
+        List<Action> out = new ArrayList<>();
+        if (!trainingMode || !ownTeam) return out;
+        out.add(Action.RANGE_REPAIR);
+        if (hasPad) out.add(Action.RANGE_RESET);
         return out;
     }
 

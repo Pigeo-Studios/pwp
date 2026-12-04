@@ -53,6 +53,36 @@ public final class DivisionPlan {
         return GameModes.isSmall(mode) ? Division.MapSize.SMALL : size;
     }
 
+    /** Порядок категорий в {@link #everything}: от логистики к авиации, как площадки стоят в мейне. */
+    private static final List<String> EVERYTHING_ORDER = List.of(
+            "SUPPLY", "TRANSPORT", "MOTORCYCLE", "MRAP", "APC", "IFV", "TANK", "AA", "HELI_TRANSPORT", "HELI_ATTACK",
+            "CAS_FIGHTER");
+
+    /**
+     * «Стрельбище» (docs/VEHICLE_GUIDE.md): синтетическая дивизия из всего пула фракции — по одной машине, респаун
+     * {@code respawnSeconds}. Универсальные площадки ({@code GROUND}/{@code AIR}) получают каждую машину пула, а не
+     * набор одной дивизии. Порядок — по {@link #EVERYTHING_ORDER}, внутри категории — по имени.
+     */
+    public static Division everything(String faction, Map<String, String> poolRoleByVehicle, int respawnSeconds) {
+        List<Map.Entry<String, String>> list = new ArrayList<>(new TreeMap<>(poolRoleByVehicle).entrySet());
+        list.sort(java.util.Comparator.comparingInt(e -> {
+            int i = EVERYTHING_ORDER.indexOf(Division.norm(e.getValue()));
+            return i < 0 ? EVERYTHING_ORDER.size() : i;
+        }));
+        List<Division.Entry> entries = new ArrayList<>();
+        for (Map.Entry<String, String> e : list) {
+            if (Division.norm(e.getValue()).isEmpty()) continue;
+            entries.add(new Division.Entry(e.getValue(), e.getKey(), 1, respawnSeconds));
+        }
+        return new Division(
+                faction == null ? "" : faction,
+                "training_all",
+                "Вся техника",
+                java.util.Set.of(),
+                java.util.Set.of(),
+                entries);
+    }
+
     /**
      * Раздать машины по слотам. {@code division == null} — прежнее поведение: слоту роли — первая по алфавиту
      * машина пула с этой ролью. С дивизией: записи роли разворачиваются по {@code count} в очередь, слоты роли
