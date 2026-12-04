@@ -12,6 +12,8 @@ public final class KeyLabels {
     public static String latin(int glfwKey) {
         if (glfwKey >= 65 && glfwKey <= 90) return String.valueOf((char) glfwKey); // GLFW_KEY_A..Z
         if (glfwKey >= 48 && glfwKey <= 57) return String.valueOf((char) glfwKey); // 0..9
+        // цифровой блок: ванильное имя GLFW — голая цифра, её путают с цифрой хотбара
+        if (glfwKey >= 320 && glfwKey <= 329) return "Num" + (glfwKey - 320); // GLFW_KEY_KP_0..9
         return switch (glfwKey) {
             case 39 -> "'";
             case 44 -> ",";

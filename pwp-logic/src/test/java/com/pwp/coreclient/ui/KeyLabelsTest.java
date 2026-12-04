@@ -25,6 +25,13 @@ class KeyLabelsTest {
     }
 
     @Test
+    void keypadDigitsAreMarked() {
+        assertEquals("Num0", KeyLabels.latin(320)); // KP_0
+        assertEquals("Num9", KeyLabels.latin(329)); // KP_9
+        assertNull(KeyLabels.latin(330)); // KP_DECIMAL
+    }
+
+    @Test
     void mouseButtons() {
         assertEquals("right", KeyLabels.mouse(1));
         assertNull(KeyLabels.mouse(4));

@@ -715,41 +715,51 @@ public class DirectorScreen extends Screen {
     // ───────────────────────────── полоса дубля ─────────────────────────────
 
     private void takeBar(Rect bar) {
-        // кнопка — по своей подписи (иконка + отступы), статус — остаток, но не уже 90
-        Font font = Minecraft.getInstance().font;
-        int[] w = new int[4];
-        String[] ids = {"take.remember", "take.action", "take.cut", "take.reset"};
-        for (int i = 0; i < ids.length; i++) w[i] = font.width(Component.translatable(K + ids[i])) + 34;
-        w[1] = Math.max(w[1], Spacing.BUTTON_WIDTH);
-        int sum = w[0] + w[1] + w[2] + w[3] + Spacing.SM * 4;
-        if (bar.w() - sum < 90) {
-            float k = (bar.w() - 90F - Spacing.SM * 4) / (sum - Spacing.SM * 4);
-            for (int i = 0; i < w.length; i++) w[i] = (int) (w[i] * k);
+        UIButton remember = button(
+                "take.remember",
+                UIButton.Style.DARK,
+                UIIcon.CHECK,
+                () -> DirectorClient.send(new DirectorPackets.Take("remember")));
+        UIButton action = new UIButton(Component.translatable(K + "take.action"), () -> {
+                    DirectorClient.action();
+                    if (DirectorCamera.withAction) onClose();
+                })
+                .style(UIButton.Style.DANGER)
+                .icon(UIIcon.PLAY);
+        UIButton cut = button("take.cut", UIButton.Style.DARK, UIIcon.CLOSE, () -> {
+            DirectorCamera.stop();
+            DirectorClient.send(new DirectorPackets.Take("cut"));
+        });
+        UIButton reset = button("take.reset", UIButton.Style.ACCENT, UIIcon.REPLAY, DirectorClient::reset);
+        UIButton[] all = {remember, action, cut, reset};
+        // кнопки — по подписи; не влезают со статусом (≥ 90) — иконки остаются только у «Мотор!», дальше — сжатие
+        int statusMin = 90;
+        int[] w = widths(all);
+        if (sum(w) + statusMin > bar.w()) {
+            remember.icon(null);
+            cut.icon(null);
+            reset.icon(null);
+            w = widths(all);
         }
+        int room = bar.w() - statusMin - Spacing.SM * all.length;
+        int need = sum(w) - Spacing.SM * all.length;
+        if (need > room) for (int i = 0; i < w.length; i++) w[i] = w[i] * room / need;
         Rect[] r = Flow.row(bar, Spacing.SM, Flow.Justify.START, Flow.flex(1), w[0], w[1], w[2], w[3]);
         statusBox = r[0];
-        add(
-                button(
-                        "take.remember",
-                        UIButton.Style.DARK,
-                        UIIcon.CHECK,
-                        () -> DirectorClient.send(new DirectorPackets.Take("remember"))),
-                r[1]);
-        add(
-                new UIButton(Component.translatable(K + "take.action"), () -> {
-                            DirectorClient.action();
-                            if (DirectorCamera.withAction) onClose();
-                        })
-                        .style(UIButton.Style.DANGER)
-                        .icon(UIIcon.PLAY),
-                r[2]);
-        add(
-                button("take.cut", UIButton.Style.DARK, UIIcon.CLOSE, () -> {
-                    DirectorCamera.stop();
-                    DirectorClient.send(new DirectorPackets.Take("cut"));
-                }),
-                r[3]);
-        add(button("take.reset", UIButton.Style.ACCENT, UIIcon.REPLAY, DirectorClient::reset), r[4]);
+        for (int i = 0; i < all.length; i++) add(all[i], r[i + 1]);
+    }
+
+    private static int[] widths(UIButton[] buttons) {
+        int[] w = new int[buttons.length];
+        for (int i = 0; i < w.length; i++) w[i] = buttons[i].preferredWidth() + Spacing.SM;
+        w[1] = Math.max(w[1], Spacing.BUTTON_WIDTH);
+        return w;
+    }
+
+    private static int sum(int[] w) {
+        int t = 0;
+        for (int v : w) t += v;
+        return t;
     }
 
     /** Слева в полосе: «● ЗАПИСЬ 0:12» (точка мигает) или «Сцена · N ботов, M машин». */
