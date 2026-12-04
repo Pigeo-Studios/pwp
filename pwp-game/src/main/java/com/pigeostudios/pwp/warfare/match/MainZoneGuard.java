@@ -39,7 +39,10 @@ public final class MainZoneGuard {
             // Phase 1: CONFINE certain players to their own main base
             if (restrictMovement) {
                 for (ServerPlayer player : level.players()) {
-                    if (!player.isCreative() && !player.isSpectator()) {
+                    // актёры «Режиссёра» снимаются где поставили, в т. ч. до GO
+                    if (!player.isCreative()
+                            && !player.isSpectator()
+                            && !com.pigeostudios.pwp.warfare.bots.BotDirection.isDirected(player)) {
                         String pTeam = player.getTeam() != null
                                 ? player.getTeam().getName().toUpperCase()
                                 : "NEUTRAL";

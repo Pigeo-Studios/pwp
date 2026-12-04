@@ -16,6 +16,12 @@ public final class BotDirection {
         if (brain != null) brain.directed = true;
     }
 
+    /** Бот снимается у «Режиссёра» (правила ожидания боя, вроде удержания в мейне, его не трогают). */
+    public static boolean isDirected(ServerPlayer player) {
+        BotBrain brain = BotService.BRAINS.get(player.getUUID());
+        return brain != null && brain.directed;
+    }
+
     /** Куда идти на «Мотор!»; null — стоять. */
     public static void goal(ServerPlayer bot, Vec3 goal) {
         BotBrain brain = BotService.BRAINS.get(bot.getUUID());

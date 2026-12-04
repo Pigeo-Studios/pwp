@@ -46,6 +46,8 @@ final class DirectorDrive {
     static boolean invertSteer;
 
     private static int ticks;
+    /** Журнал вождения раз в 2 с — для стенда ({@code -Dpwp.director.debug=true}). */
+    private static final boolean DEBUG = Boolean.getBoolean("pwp.director.debug");
 
     private DirectorDrive() {}
 
@@ -57,16 +59,18 @@ final class DirectorDrive {
     static VehicleEntity pointed(ServerPlayer admin) {
         if (admin.getRootVehicle() instanceof VehicleEntity v && admin.getVehicle() != null) return v;
         Vec3 eye = admin.getEyePosition();
-        Vec3 end = eye.add(admin.getLookAngle().scale(96));
+        Vec3 look = admin.getLookAngle();
+        Vec3 end = eye.add(look.scale(96));
         VehicleEntity best = null;
-        double bestDist = Double.MAX_VALUE;
+        double bestCos = -1;
         for (Entity e : admin.serverLevel()
                 .getEntities(admin, admin.getBoundingBox().inflate(96), e -> e instanceof VehicleEntity)) {
-            var hit = e.getBoundingBox().inflate(0.5).clip(eye, end);
-            if (hit.isEmpty()) continue;
-            double d = hit.get().distanceToSqr(eye);
-            if (d < bestDist) {
-                bestDist = d;
+            if (e.getBoundingBox().inflate(0.5).clip(eye, end).isEmpty()) continue;
+            // коробки машин SBW большие и в колонне задевают друг друга: берём ту, чей центр ближе к взгляду
+            Vec3 to = e.getBoundingBox().getCenter().subtract(eye);
+            double cos = to.lengthSqr() < 1.0E-6 ? 1 : to.normalize().dot(look);
+            if (cos > bestCos) {
+                bestCos = cos;
                 best = (VehicleEntity) e;
             }
         }
@@ -156,6 +160,21 @@ final class DirectorDrive {
                 continue;
             }
             Entity driver = driverOf(v);
+            if (DEBUG && ticks % 40 == 0) {
+                LOG.info(
+                        "Режиссёр/вождение: {} {} водитель {} мотор {} энергия {} дубль {} маршрут {} скорость {}",
+                        v.getType().getDescriptionId(),
+                        v.blockPosition().toShortString(),
+                        driver == null ? "-" : driver.getScoreboardName(),
+                        FcpEngine.state(v),
+                        v.getEnergy(),
+                        rolling,
+                        path != null,
+                        String.format(
+                                java.util.Locale.ROOT,
+                                "%.2f",
+                                v.getDeltaMovement().horizontalDistance() * 20));
+            }
             if (!rolling || path == null || driver == null) {
                 v.processInput((short) 0);
                 continue;
@@ -165,6 +184,10 @@ final class DirectorDrive {
                 FcpEngine.holdStart(v);
                 v.processInput((short) 0);
                 continue;
+            }
+            // на съёмке бак колонны полон: машина, поставленная командой, стоит с нулём энергии и не едет
+            if (v.getMaxEnergy() > 0 && v.getEnergy() < v.getMaxEnergy() / 2) {
+                v.getEntityData().set(VehicleEntity.ENERGY, v.getMaxEnergy());
             }
             RouteDriver d = DRIVERS.computeIfAbsent(v.getUUID(), k -> new RouteDriver(path, speed, invertSteer));
             Vec3 motion = v.getDeltaMovement();

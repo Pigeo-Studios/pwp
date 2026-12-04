@@ -1908,6 +1908,7 @@
     "pwpwarfare.director.error.no_kit": "Kit not found — pick a role from the list",
     "pwpwarfare.director.error.no_vehicle": "Look at a vehicle (up to 96 blocks)",
     "pwpwarfare.director.error.no_seats": "No free seats for this role",
+    "pwpwarfare.director.error.driver_aims": "In this vehicle the driver also aims the turret — seat a driver",
     "pwpwarfare.director.error.no_route": "The route needs at least 2 points",
     "pwpwarfare.director.error.no_column": "No vehicles with a bot driver near the route start (160 blocks)",
     "pwpwarfare.director.error.not_taken": "Press «Remember» first — the take has no starting positions",

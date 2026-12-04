@@ -1908,6 +1908,7 @@
     "pwpwarfare.director.error.no_kit": "Кит не найден — выберите роль из списка",
     "pwpwarfare.director.error.no_vehicle": "Наведитесь на технику (до 96 блоков)",
     "pwpwarfare.director.error.no_seats": "Нет свободных мест для этой роли",
+    "pwpwarfare.director.error.driver_aims": "В этой машине башней управляет водитель — посадите водителя",
     "pwpwarfare.director.error.no_route": "В маршруте нужно хотя бы 2 точки",
     "pwpwarfare.director.error.no_column": "У начала маршрута (160 блоков) нет техники с ботом за рулём",
     "pwpwarfare.director.error.not_taken": "Сначала «Запомнить» — у дубля нет стартовых позиций",

@@ -71,6 +71,7 @@ public final class DirectorService {
     static final String ERR_NO_KIT = E + "no_kit";
     static final String ERR_NO_VEHICLE = E + "no_vehicle";
     static final String ERR_NO_SEATS = E + "no_seats";
+    static final String ERR_DRIVER_AIMS = E + "driver_aims";
     static final String ERR_NO_ROUTE = E + "no_route";
     static final String ERR_NO_COLUMN = E + "no_column";
     static final String ERR_NOT_TAKEN = E + "not_taken";
@@ -290,6 +291,10 @@ public final class DirectorService {
     static String crew(ServerPlayer admin, DirectorSelect sel, String role) {
         VehicleEntity v = DirectorDrive.pointed(admin);
         if (v == null) return ERR_NO_VEHICLE;
+        // в машинах SBW «на одного» башню ведёт водитель (место 0): отдельного наводчика нет
+        if (role.equals(DirectorDrive.ROLE_GUNNER) && v.hasTurret() && v.getTurretControllerIndex() == 0) {
+            return ERR_DRIVER_AIMS;
+        }
         List<ServerPlayer> bots = role.equals(DirectorDrive.ROLE_OUT) ? List.of() : select(admin, sel);
         if (!role.equals(DirectorDrive.ROLE_OUT)) {
             if (bots.isEmpty()) return ERR_NO_BOTS;
@@ -302,7 +307,16 @@ public final class DirectorService {
         int n = DirectorDrive.seat(v, bots, role);
         for (ServerPlayer bot : bots) BotDirection.direct(bot);
         track(v);
-        return n > 0 || role.equals(DirectorDrive.ROLE_OUT) ? null : ERR_NO_SEATS;
+        if (n > 0 || role.equals(DirectorDrive.ROLE_OUT)) return null;
+        LOG.info(
+                "Режиссёр: роль {} в {} — мест нет (места роли {}, экипаж {})",
+                role,
+                v.getType().getDescriptionId(),
+                DirectorDrive.seatsFor(v, role),
+                v.getPassengers().stream()
+                        .map(p -> p.getScoreboardName() + "@" + v.getSeatIndex(p))
+                        .toList());
+        return ERR_NO_SEATS;
     }
 
     /** Машина в списке сцены (номер); нет — добавить. */
