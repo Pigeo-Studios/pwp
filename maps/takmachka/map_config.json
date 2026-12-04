@@ -85,6 +85,22 @@
         }
     },
 
+    "layers": [
+        { "id": "takmachka_aas_v1", "mode": "aas" },
+        { "id": "takmachka_aas_dusk", "mode": "aas", "time": "dusk", "weather": "rain", "weight": 6 },
+        { "id": "takmachka_aas_night", "mode": "aas", "time": "night", "nvg": "all", "minPlayers": 16, "weight": 4 },
+        { "id": "takmachka_raas_v1", "mode": "raas" },
+        { "id": "takmachka_raas_dawn", "mode": "raas", "time": "dawn", "weather": "fog", "fog": 160, "weight": 6 },
+        { "id": "takmachka_raas_storm", "mode": "raas", "weather": "storm", "weight": 4 },
+        { "id": "takmachka_invasion_v1", "mode": "invasion" },
+        { "id": "takmachka_invasion_dusk", "mode": "invasion", "time": "dusk", "cycle": "slow", "nvg": "leaders", "weight": 5 },
+        { "id": "takmachka_micro_v1", "mode": "micro" },
+        { "id": "takmachka_micro_fog", "mode": "micro", "weather": "fog", "fog": 80, "weight": 6 },
+        { "id": "takmachka_micro_night", "mode": "micro", "time": "night", "nvg": "all", "weight": 4 },
+        { "id": "takmachka_warmup", "mode": "warmup" },
+        { "id": "takmachka_aas_halloween", "mode": "aas", "time": "night", "weather": "fog", "fog": 112, "nvg": "leaders", "event": "halloween" }
+    ],
+
     "teams": {
         "BLUE": {
             "faction": "insurgency",
