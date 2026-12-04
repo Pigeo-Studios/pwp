@@ -67,6 +67,16 @@ public final class CoreUiFixtures {
         UiGallery.register(
                 "core.party", () -> com.pwp.coreclient.social.PWPPartyScreen.preview(true, UiGallery.longStrings()));
         UiGallery.register("core.party.invite", () -> com.pwp.coreclient.social.PWPPartyScreen.preview(false, false));
+        UiGallery.register(
+                "core.clan",
+                () -> com.pwp.coreclient.social.PWPClanScreen.preview(true, UiGallery.longStrings(), null));
+        UiGallery.register(
+                "core.clan.chat", () -> com.pwp.coreclient.social.PWPClanScreen.preview(true, false, "CHAT"));
+        UiGallery.register(
+                "core.clan.settings", () -> com.pwp.coreclient.social.PWPClanScreen.preview(true, false, "SETTINGS"));
+        UiGallery.register("core.clan.none", () -> com.pwp.coreclient.social.PWPClanScreen.preview(false, false, null));
+        UiGallery.register(
+                "core.clan.create", () -> com.pwp.coreclient.social.PWPClanScreen.preview(false, false, "CREATE"));
         // этапы 6–7 беты: «Задания» и «Баг или идея»
         UiGallery.register("core.quests", com.pwp.coreclient.gui.screens.PWPQuestsScreen::preview);
         UiGallery.register("core.feedback", com.pwp.coreclient.gui.screens.PWPFeedbackScreen::preview);

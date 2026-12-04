@@ -1,0 +1,285 @@
+package com.pwp.coreclient.network.data;
+
+import com.google.gson.JsonObject;
+import com.pwp.api.core.CoreApi;
+import com.pwp.api.net.Net;
+import com.pwp.api.net.Validate;
+import com.pwp.api.util.RateLimiter;
+import com.pwp.coreserver.social.ClanService;
+import java.util.concurrent.CompletableFuture;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.server.level.ServerPlayer;
+
+/**
+ * Кланы ({@code docs/SOCIAL_PLAN.md} §2): типы данных {@link ClanService#TYPE} (мой клан, приглашения, чат) и
+ * {@link ClanService#LIST_TYPE} (рейтинг/поиск, параметр {@code q}) и пакеты действий — одно действие на пакет.
+ * Клиент шлёт только намерение и строки ввода; права и правила проверяет core ({@code ClanRules}), фильтр — сервер.
+ */
+public final class ClanData {
+    private static final RateLimiter GUARD = new RateLimiter(500);
+    private static final int MAX_TAG = 8;
+    private static final int MAX_NAME = 32;
+    private static final int MAX_DESC = 240;
+    private static final int MAX_CHAT = 256;
+
+    private ClanData() {}
+
+    public static void registerData() {
+        DataRequests.register(ClanService.TYPE, new DataRequests.Handler() {
+            @Override
+            public CompletableFuture<JsonObject> fetch(ServerPlayer p, JsonObject params) {
+                return ClanService.fetchState(p);
+            }
+
+            @Override
+            public String toJson(ServerPlayer p, JsonObject params, JsonObject response) {
+                return ClanService.stateJson(p, response);
+            }
+        });
+        DataRequests.register(ClanService.LIST_TYPE, new DataRequests.Handler() {
+            @Override
+            public CompletableFuture<JsonObject> fetch(ServerPlayer p, JsonObject params) {
+                String q = DataRequests.str(params, "q", "");
+                return CoreApi.clanList(q.length() > 24 ? q.substring(0, 24) : q);
+            }
+
+            @Override
+            public String toJson(ServerPlayer p, JsonObject params, JsonObject response) {
+                return response != null ? response.toString() : "{\"data\":[],\"error\":true}";
+            }
+        });
+    }
+
+    private static void act(ServerPlayer p, String action, JsonObject body) {
+        if (!GUARD.tryAcquire(p.getStringUUID() + ":clan:" + action)) return;
+        ClanService.action(p, action, body);
+    }
+
+    private static JsonObject obj(Object... kv) {
+        JsonObject o = new JsonObject();
+        for (int i = 0; i + 1 < kv.length; i += 2) {
+            Object v = kv[i + 1];
+            if (v instanceof String s) o.addProperty((String) kv[i], s);
+            else if (v instanceof Number n) o.addProperty((String) kv[i], n);
+            else if (v instanceof Boolean b) o.addProperty((String) kv[i], b);
+        }
+        return o;
+    }
+
+    private static String nick(String v) {
+        String t = Validate.text("name", v, 16);
+        if (t != null) return t;
+        for (char c : v.toCharArray()) {
+            if (!(Character.isLetterOrDigit(c) || c == '_') || c > 127) return "name: недопустимый символ";
+        }
+        return null;
+    }
+
+    /** Создать клан. */
+    public record Create(String tag, String name) implements Net.C2S {
+        public static void encode(Create m, FriendlyByteBuf b) {
+            b.writeUtf(m.tag, MAX_TAG);
+            b.writeUtf(m.name, MAX_NAME);
+        }
+
+        public static Create decode(FriendlyByteBuf b) {
+            return new Create(b.readUtf(MAX_TAG), b.readUtf(MAX_NAME));
+        }
+
+        @Override
+        public String validate() {
+            return Validate.first(Validate.text("tag", tag, MAX_TAG), Validate.text("name", name, MAX_NAME));
+        }
+
+        @Override
+        public void handle(ServerPlayer sender) {
+            act(sender, "create", obj("tag", tag, "name", name));
+        }
+    }
+
+    /** Пригласить игрока по нику (офицер+). */
+    public record Invite(String name) implements Net.C2S {
+        public static void encode(Invite m, FriendlyByteBuf b) {
+            b.writeUtf(m.name, 16);
+        }
+
+        public static Invite decode(FriendlyByteBuf b) {
+            return new Invite(b.readUtf(16));
+        }
+
+        @Override
+        public String validate() {
+            return nick(name);
+        }
+
+        @Override
+        public void handle(ServerPlayer sender) {
+            act(sender, "invite", obj("target", name));
+        }
+    }
+
+    /** Подать заявку в клан по тегу. */
+    public record Apply(String tag) implements Net.C2S {
+        public static void encode(Apply m, FriendlyByteBuf b) {
+            b.writeUtf(m.tag, MAX_TAG);
+        }
+
+        public static Apply decode(FriendlyByteBuf b) {
+            return new Apply(b.readUtf(MAX_TAG));
+        }
+
+        @Override
+        public String validate() {
+            return Validate.text("tag", tag, MAX_TAG);
+        }
+
+        @Override
+        public void handle(ServerPlayer sender) {
+            act(sender, "apply", obj("tag", tag));
+        }
+    }
+
+    /** Ответ на приглашение/заявку (принять, отклонить, отозвать). */
+    public record Answer(long id, boolean accept) implements Net.C2S {
+        public static void encode(Answer m, FriendlyByteBuf b) {
+            b.writeVarLong(m.id);
+            b.writeBoolean(m.accept);
+        }
+
+        public static Answer decode(FriendlyByteBuf b) {
+            return new Answer(b.readVarLong(), b.readBoolean());
+        }
+
+        @Override
+        public String validate() {
+            return Validate.range("id", id, 1, Long.MAX_VALUE);
+        }
+
+        @Override
+        public void handle(ServerPlayer sender) {
+            act(sender, "answer", obj("id", id, "accept", accept));
+        }
+    }
+
+    /** Боец: исключить, повысить, понизить, передать главу. */
+    public record Member(String uuid, String action) implements Net.C2S {
+        public static void encode(Member m, FriendlyByteBuf b) {
+            b.writeUtf(m.uuid, 36);
+            b.writeUtf(m.action, 16);
+        }
+
+        public static Member decode(FriendlyByteBuf b) {
+            return new Member(b.readUtf(36), b.readUtf(16));
+        }
+
+        @Override
+        public String validate() {
+            String t = Validate.oneOf("action", action, "kick", "promote", "demote", "transfer");
+            if (t != null) return t;
+            try {
+                java.util.UUID.fromString(uuid);
+                return null;
+            } catch (IllegalArgumentException e) {
+                return "uuid: не uuid";
+            }
+        }
+
+        @Override
+        public void handle(ServerPlayer sender) {
+            act(sender, "member", obj("target", uuid, "action", action));
+        }
+    }
+
+    /** Выйти из клана. */
+    public record Leave() implements Net.C2S {
+        public static void encode(Leave m, FriendlyByteBuf b) {}
+
+        public static Leave decode(FriendlyByteBuf b) {
+            return new Leave();
+        }
+
+        @Override
+        public void handle(ServerPlayer sender) {
+            act(sender, "leave", new JsonObject());
+        }
+    }
+
+    /** Распустить клан (глава). */
+    public record Disband() implements Net.C2S {
+        public static void encode(Disband m, FriendlyByteBuf b) {}
+
+        public static Disband decode(FriendlyByteBuf b) {
+            return new Disband();
+        }
+
+        @Override
+        public void handle(ServerPlayer sender) {
+            act(sender, "disband", new JsonObject());
+        }
+    }
+
+    /** Описание и «набор открыт» (глава). */
+    public record Edit(String description, boolean recruiting) implements Net.C2S {
+        public static void encode(Edit m, FriendlyByteBuf b) {
+            b.writeUtf(m.description, MAX_DESC);
+            b.writeBoolean(m.recruiting);
+        }
+
+        public static Edit decode(FriendlyByteBuf b) {
+            return new Edit(b.readUtf(MAX_DESC), b.readBoolean());
+        }
+
+        @Override
+        public String validate() {
+            return Validate.optionalText("description", description, MAX_DESC);
+        }
+
+        @Override
+        public void handle(ServerPlayer sender) {
+            act(sender, "edit", obj("description", description, "recruiting", recruiting));
+        }
+    }
+
+    /** Переименовать (на модерацию). */
+    public record Rename(String tag, String name) implements Net.C2S {
+        public static void encode(Rename m, FriendlyByteBuf b) {
+            b.writeUtf(m.tag, MAX_TAG);
+            b.writeUtf(m.name, MAX_NAME);
+        }
+
+        public static Rename decode(FriendlyByteBuf b) {
+            return new Rename(b.readUtf(MAX_TAG), b.readUtf(MAX_NAME));
+        }
+
+        @Override
+        public String validate() {
+            return Validate.first(Validate.text("tag", tag, MAX_TAG), Validate.text("name", name, MAX_NAME));
+        }
+
+        @Override
+        public void handle(ServerPlayer sender) {
+            act(sender, "rename", obj("tag", tag, "name", name));
+        }
+    }
+
+    /** Сообщение в чат клана. */
+    public record Chat(String text) implements Net.C2S {
+        public static void encode(Chat m, FriendlyByteBuf b) {
+            b.writeUtf(m.text, MAX_CHAT);
+        }
+
+        public static Chat decode(FriendlyByteBuf b) {
+            return new Chat(b.readUtf(MAX_CHAT));
+        }
+
+        @Override
+        public String validate() {
+            return Validate.text("text", text, MAX_CHAT);
+        }
+
+        @Override
+        public void handle(ServerPlayer sender) {
+            ClanService.chat(sender, text);
+        }
+    }
+}

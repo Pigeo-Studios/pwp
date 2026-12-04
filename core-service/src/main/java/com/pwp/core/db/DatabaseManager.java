@@ -657,6 +657,10 @@ public class DatabaseManager {
             for (String sql : launcherTables) {
                 try { s.execute(sql); } catch (Exception ignored) { migrationFailed(ignored); }
             }
+            // кланы и турниры (docs/SOCIAL_PLAN.md, sql/migration_add_clans.sql)
+            for (String sql : SocialSchema.tables()) {
+                try { s.execute(sql); } catch (Exception e) { migrationFailed(e); }
+            }
             // «Баг или идея»: текст до 2000 символов (было VARCHAR(600)) и лимит частоты по uuid (FeedbackLimits)
             try { s.execute("ALTER TABLE player_feedback MODIFY text TEXT NOT NULL"); } catch (Exception e) { migrationFailed(e); }
             try { s.execute("ALTER TABLE player_feedback ADD INDEX idx_feedback_uuid (uuid, created_at)"); } catch (Exception e) { migrationFailed(e); }

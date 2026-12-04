@@ -24,6 +24,13 @@ class AccessPolicyTest {
         assertTrue(AccessPolicy.serverOnly("PUT", "/api/v1/factions/usa/divisions/mech"));
         assertTrue(AccessPolicy.serverOnly("DELETE", "/api/v1/factions/usa/divisions/mech"));
         assertFalse(AccessPolicy.serverOnly("GET", "/api/v1/factions/usa/divisions"));
+        // кланы: чат и заявки читают и пишут только серверы; сайт — через /public
+        assertTrue(AccessPolicy.serverOnly("POST", "/api/v1/clans/create"));
+        assertTrue(AccessPolicy.serverOnly("GET", "/api/v1/clans/chat/5"));
+        assertTrue(AccessPolicy.serverOnly("GET", "/api/v1/clans/me/00000000-0000-0000-0000-000000000001"));
+        assertTrue(AccessPolicy.serverOnly("GET", "/api/v1/clans"));
+        assertFalse(AccessPolicy.serverOnly("GET", "/api/v1/public/clans"));
+        assertFalse(AccessPolicy.serverOnly("GET", "/api/v1/clansx"));
         assertTrue(AccessPolicy.serverOnly("POST", "/api/v1/shop/buy"));
         assertFalse(AccessPolicy.serverOnly("GET", "/api/v1/shop"));
         assertEquals("server only", AccessPolicy.denyReason("POST", "/api/v1/currency/add", "{}", ME));

@@ -492,6 +492,7 @@ footer{border-top:1px solid var(--line);color:var(--muted);padding:34px 0 40px;f
     <a href="#news" data-s="news">Новости</a>
     <a href="#online" data-s="online">Онлайн</a>
     <a href="#top" data-s="top">Топ</a>
+    <a href="#clans" data-s="clans">Кланы</a>
     <a href="#stats" data-s="stats">Статистика</a>
     <a href="#rules" data-s="rules">Правила</a>
     <a href="#faq" data-s="faq">FAQ</a>
@@ -663,6 +664,15 @@ footer{border-top:1px solid var(--line);color:var(--muted);padding:34px 0 40px;f
   <section id="online" class="page">
     <div class="pagehead"><h1>Онлайн</h1><p class="lead" id="onlineTotal">загрузка…</p></div>
     <div class="grid" id="servers"></div>
+  </section>
+
+  <!-- ===================== КЛАНЫ ===================== -->
+  <section id="clans" class="page">
+    <div class="pagehead"><h1 id="clansTitle">Кланы</h1><p class="lead" id="clansLead">Рейтинг сезона — очки за последние 30 дней: матчи вдвоём и больше в одной команде и места в турнирах.
+      Клан создают и зовут в него в игре: «Меню PWP» → «Клан».</p></div>
+    <div id="clansList"><form class="row" id="cForm"><label class="sr" for="cQuery">Тег или название</label><input id="cQuery" placeholder="Тег или название" maxlength="24" autocomplete="off"><button class="btn acc">Найти</button></form>
+      <div class="tbl"><table><thead><tr><th>#</th><th>Клан</th><th>Бойцов</th><th>Очки сезона</th><th>Набор</th></tr></thead><tbody id="clansBody"></tbody></table></div></div>
+    <div id="clanOut"></div>
   </section>
 
   <!-- ===================== ТОП ===================== -->
@@ -959,6 +969,7 @@ function show(hash) {
   if (name === 'news') loadNews($('newsList'), 20, false);
   if (name === 'online') loadOnline();
   if (name === 'top') loadTop(currentBy);
+  if (name === 'clans') { if (arg) loadClan(decodeURIComponent(arg)); else loadClans(''); }
   if (name === 'bans') loadBans();
   if (name === 'stats') { loadStats(statDays); loadHealth(); }
   if (name === 'player') {
@@ -1648,6 +1659,55 @@ async function loadTop(by) {
 }
 $('topTabs').onclick = e => { if (e.target.dataset.by) loadTop(e.target.dataset.by); };
 
+// кланы (docs/SOCIAL_PLAN.md §2): рейтинг сезона и страница клана #clans/<ТЕГ> — без uuid, только ники
+const CLAN_ROLE = {LEADER: 'Глава', OFFICER: 'Офицер', MEMBER: 'Боец'};
+const CLAN_EVENT = {create: 'клан создан', join: 'вступил', leave: 'вышел', kick: 'исключён', promote: 'стал офицером', demote: 'больше не офицер',
+  transfer: 'стал главой', rename: 'новый тег', rename_denied: 'переименование отклонено', disband: 'клан распущен', admin_disband: 'клан распущен модератором', tournament: 'место в турнире'};
+function clanLink(tag, name) { const a = el('a', '[' + tag + '] ' + (name || '')); a.href = '#clans/' + encodeURIComponent(tag); return a; }
+async function loadClans(q) {
+  $('clansList').hidden = false; $('clanOut').replaceChildren(); $('clansTitle').textContent = 'Кланы'; $('clansLead').hidden = false;
+  const body = $('clansBody'); body.replaceChildren();
+  const d = await api('clans' + (q ? '?q=' + encodeURIComponent(q) : ''));
+  if (!d || !d.length) { emptyRow(body, d ? (q ? 'Ничего не нашлось' : 'Кланов пока нет — создай первый в игре') : 'Сервер недоступен', 5); return; }
+  for (const c of d) {
+    const tr = el('tr'); const nm = el('td'); nm.append(clanLink(c.tag, c.name));
+    tr.append(placeCell(c.place), nm, el('td', c.members, 'num'), el('td', fmt(c.points), 'num'), el('td', c.recruiting ? 'открыт' : '—'));
+    body.append(tr);
+  }
+}
+$('cForm').onsubmit = e => { e.preventDefault(); loadClans($('cQuery').value.trim()); };
+async function loadClan(tag) {
+  $('clansList').hidden = true; $('clansLead').hidden = true;
+  const out = $('clanOut'); out.replaceChildren();
+  const c = await api('clan/' + encodeURIComponent(tag));
+  const back = el('a', '← Все кланы'); back.href = '#clans'; back.className = 'more';
+  if (!c) { $('clansTitle').textContent = 'Клан'; out.append(back, el('div', 'Клана [' + tag + '] нет или он распущен.', 'empty')); return; }
+  $('clansTitle').textContent = '[' + c.tag + '] ' + c.name;
+  const card = el('div', null, 'card br'); card.style.marginTop = '14px';
+  if (c.description) card.append(el('p', c.description));
+  const facts = el('p', null, 'muted');
+  facts.textContent = 'Бойцов: ' + c.memberCount + ' из ' + c.maxMembers + ' · очки сезона: ' + fmt(c.points) + ' · за матчи: ' + fmt(c.matchPoints)
+    + ' · за турниры: ' + fmt(c.tournamentPoints) + ' · набор ' + (c.recruiting ? 'открыт' : 'закрыт') + ' · с ' + date(c.createdAt);
+  card.append(facts);
+  const t = el('div', null, 'tbl'); const tbl = el('table'); const th = el('thead'); const hr = el('tr');
+  hr.append(el('th', 'Боец'), el('th', 'Роль'), el('th', 'В клане с')); th.append(hr);
+  const tb = el('tbody');
+  for (const m of c.roster || []) { const tr = el('tr'); const n = el('td'); n.append(playerLink(m.name)); tr.append(n, el('td', CLAN_ROLE[m.role] || m.role), el('td', date(m.joinedAt))); tb.append(tr); }
+  tbl.append(th, tb); t.append(tbl);
+  const hist = el('div', null, 'card'); hist.style.marginTop = '14px'; hist.append(el('h3', 'Журнал'));
+  const ul = el('ul');
+  for (const h of c.history || []) { ul.append(el('li', date(h.at) + ' — ' + [h.actor, CLAN_EVENT[h.kind] || h.kind, h.target].filter(Boolean).join(' '))); }
+  if (!(c.history || []).length) ul.append(el('li', 'пока пусто', 'muted'));
+  hist.append(ul);
+  out.append(back, card, t, hist);
+  if ((c.tournaments || []).length) {
+    const tr = el('div', null, 'card'); tr.style.marginTop = '14px'; tr.append(el('h3', 'Турниры'));
+    const ul2 = el('ul');
+    for (const x of c.tournaments) { const li = el('li'); const a = el('a', x.title); a.href = '#tournament/' + x.id; li.append(a, document.createTextNode(' — ' + (x.place ? x.place + '-е место' : 'участник'))); ul2.append(li); }
+    tr.append(ul2); out.append(tr);
+  }
+}
+
 const RESULT = {win: 'Победа', loss: 'Поражение', draw: 'Ничья'};
 async function findPlayer(nick) {
   const out = $('pOut'); out.replaceChildren();
@@ -1656,7 +1716,9 @@ async function findPlayer(nick) {
   if (!p) { const e = el('div', 'Игрок «' + nick + '» не найден. Ник — как в игре; статистика появляется после первого матча.', 'empty'); e.style.marginTop = '16px'; out.append(e); return; }
   const card = el('div', null, 'card br'); card.style.marginTop = '18px'; card.style.animation = REDUCED ? '' : 'pageIn .4s var(--ease)';
   const head = el('div', null, 'phead');
-  head.append(el('div', p.level ?? 1, 'badge'), el('h2', p.nickname), el('span', null, 'sp'));
+  head.append(el('div', p.level ?? 1, 'badge'), el('h2', p.nickname));
+  if (p.clan) head.append(clanLink(p.clan, ''));
+  head.append(el('span', null, 'sp'));
   const mine = getMe() && getMe().toLowerCase() === p.nickname.toLowerCase();
   const meBtn = el('button', mine ? 'Это вы ✓ — забыть' : 'Это я', 'btn sm' + (mine ? '' : ' acc'));
   meBtn.onclick = () => { setMe(mine ? '' : p.nickname); findPlayer(p.nickname); loadHomeMe(); toast(mine ? 'Сайт забыл ваш ник' : 'Запомнили: «Мой профиль» теперь открывает вашу страницу'); };

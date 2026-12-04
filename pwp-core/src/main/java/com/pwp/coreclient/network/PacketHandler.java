@@ -16,7 +16,7 @@ public class PacketHandler {
     // 3 — этап 2: сеть v2 (DataRequest/DataResponse, AdminAction.*), удалены мёртвые Vote*/JoinMatchPacket
     // 4: LobbyStatePacket.minPlayers (этап 4); 5: LobbyStatePacket.prepState/prepPercent/prepError (этап 5)
     // 8 (25.11.2026): слияние в pwp-core — пакеты косметики (бывший канал pwp_cosmetics:main) в конце
-    // 16 (04.12.2026): пати лобби (PartyData.*), docs/SOCIAL_PLAN.md
+    // 16 (04.12.2026): пати лобби (PartyData.*) и кланы (ClanData.*), docs/SOCIAL_PLAN.md
     private static final String PROTOCOL_VERSION = "16";
     public static final SimpleChannel INSTANCE = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(CoreClientMod.MODID, "network"),
@@ -221,6 +221,50 @@ public class PacketHandler {
                         com.pwp.coreclient.network.data.PartyData.Split.class,
                         com.pwp.coreclient.network.data.PartyData.Split::encode,
                         com.pwp.coreclient.network.data.PartyData.Split::decode)
+                .nextId();
+        // 16 (04.12.2026): кланы — создать, позвать, заявка, ответ, боец, выйти, распустить, описание, переименовать,
+        // чат
+        id = new Net.Registrar(INSTANCE, id)
+                .c2s(
+                        com.pwp.coreclient.network.data.ClanData.Create.class,
+                        com.pwp.coreclient.network.data.ClanData.Create::encode,
+                        com.pwp.coreclient.network.data.ClanData.Create::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.ClanData.Invite.class,
+                        com.pwp.coreclient.network.data.ClanData.Invite::encode,
+                        com.pwp.coreclient.network.data.ClanData.Invite::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.ClanData.Apply.class,
+                        com.pwp.coreclient.network.data.ClanData.Apply::encode,
+                        com.pwp.coreclient.network.data.ClanData.Apply::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.ClanData.Answer.class,
+                        com.pwp.coreclient.network.data.ClanData.Answer::encode,
+                        com.pwp.coreclient.network.data.ClanData.Answer::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.ClanData.Member.class,
+                        com.pwp.coreclient.network.data.ClanData.Member::encode,
+                        com.pwp.coreclient.network.data.ClanData.Member::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.ClanData.Leave.class,
+                        com.pwp.coreclient.network.data.ClanData.Leave::encode,
+                        com.pwp.coreclient.network.data.ClanData.Leave::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.ClanData.Disband.class,
+                        com.pwp.coreclient.network.data.ClanData.Disband::encode,
+                        com.pwp.coreclient.network.data.ClanData.Disband::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.ClanData.Edit.class,
+                        com.pwp.coreclient.network.data.ClanData.Edit::encode,
+                        com.pwp.coreclient.network.data.ClanData.Edit::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.ClanData.Rename.class,
+                        com.pwp.coreclient.network.data.ClanData.Rename::encode,
+                        com.pwp.coreclient.network.data.ClanData.Rename::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.ClanData.Chat.class,
+                        com.pwp.coreclient.network.data.ClanData.Chat::encode,
+                        com.pwp.coreclient.network.data.ClanData.Chat::decode)
                 .nextId();
     }
 }

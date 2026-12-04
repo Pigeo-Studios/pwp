@@ -46,13 +46,15 @@ public class PacketSquadChat {
         if (message == null) return;
         com.pigeostudios.pwp.warfare.server.AfkTicker.touch(sender);
         String senderName = sender.getScoreboardName();
+        // «[TAG] Ник» — тег клана в чате, как в Squad (кланы, docs/SOCIAL_PLAN.md)
+        String shownName = com.pwp.coreserver.social.ClanService.tagged(sender.getUUID(), senderName);
         String senderTeam = sender.getTeam() != null ? sender.getTeam().getName() : "NEUTRAL";
         // без команды (лобби, только что зашёл) командного канала нет — пишем в общий, а не отказываем
         if (senderTeam.equals("NEUTRAL") && mode == 1) mode = 0;
         if (mode == 0) {
             MutableComponent formattedMessage = Component.translatable("pwpwarfare.chat.prefix.all")
                     .withStyle(ChatFormatting.LIGHT_PURPLE)
-                    .append(Component.literal(senderName + ": ").withStyle(ChatFormatting.WHITE))
+                    .append(Component.literal(shownName + ": ").withStyle(ChatFormatting.WHITE))
                     .append(Component.literal(message).withStyle(ChatFormatting.LIGHT_PURPLE));
             sender.server.getPlayerList().broadcastSystemMessage(formattedMessage, false);
         } else if (mode == 1) {
@@ -64,7 +66,7 @@ public class PacketSquadChat {
 
             MutableComponent formattedMessage = Component.translatable("pwpwarfare.chat.prefix.team")
                     .withStyle(ChatFormatting.BLUE)
-                    .append(Component.literal(senderName + ": ").withStyle(ChatFormatting.WHITE))
+                    .append(Component.literal(shownName + ": ").withStyle(ChatFormatting.WHITE))
                     .append(Component.literal(message).withStyle(ChatFormatting.BLUE));
 
             for (ServerPlayer p : sender.server.getPlayerList().getPlayers()) {
@@ -92,7 +94,7 @@ public class PacketSquadChat {
 
             MutableComponent formattedMessage = Component.translatable("pwpwarfare.chat.prefix.squad")
                     .withStyle(ChatFormatting.GREEN)
-                    .append(Component.literal(senderName + ": ").withStyle(ChatFormatting.WHITE))
+                    .append(Component.literal(shownName + ": ").withStyle(ChatFormatting.WHITE))
                     .append(Component.literal(message).withStyle(ChatFormatting.GREEN));
 
             for (String memberName : playerSquad.members) {

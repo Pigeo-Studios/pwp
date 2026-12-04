@@ -43,6 +43,7 @@ public class CoreClientMod {
             // правая колонка «Главной» лобби: уровень и задания недели (слот HomeTabRenderer.sideSlot)
             // сверху — блок «Пати» (docs/SOCIAL_PLAN.md §1.8), под ним прежняя карточка
             com.pwp.coreclient.social.ClientParty.init();
+            com.pwp.coreclient.social.ClientClan.init();
             com.pwp.coreclient.gui.screens.tabs.HomeTabRenderer.sideSlot = new com.pwp.coreclient.social.PartyHomeSlot(
                     com.pwp.coreclient.progress.LobbyProgressPanel.INSTANCE);
             com.pwp.coreclient.settings.UiSettingsFile.load();
@@ -66,6 +67,7 @@ public class CoreClientMod {
             com.pwp.cosmetics.ArsenalData.registerData();
             // пати лобби (docs/SOCIAL_PLAN.md §1): тип party
             com.pwp.coreclient.network.data.PartyData.registerData();
+            com.pwp.coreclient.network.data.ClanData.registerData();
         });
     }
 }

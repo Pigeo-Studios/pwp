@@ -568,6 +568,42 @@ public final class CoreApi {
 
     // ====== HTTP ======
 
+    // ── Кланы (docs/SOCIAL_PLAN.md §2; ClanController core, только API-ключ сервера) ──
+
+    public static CompletableFuture<JsonObject> clanMe(String uuid) {
+        return get("/api/v1/clans/me/" + enc(uuid));
+    }
+
+    public static CompletableFuture<JsonObject> clanList(String query) {
+        return get("/api/v1/clans/list?q=" + enc(query == null ? "" : query));
+    }
+
+    public static CompletableFuture<JsonObject> clanTags(java.util.Collection<String> uuids) {
+        JsonObject o = new JsonObject();
+        JsonArray a = new JsonArray();
+        for (String u : uuids) a.add(u);
+        o.add("uuids", a);
+        return post("/api/v1/clans/tags", o);
+    }
+
+    /** Действие клана: {@code create|invite|apply|answer|member|leave|disband|edit|rename|chat}; тело с {@code uuid}. */
+    public static CompletableFuture<JsonObject> clanAction(String action, JsonObject body) {
+        return post("/api/v1/clans/" + action, body);
+    }
+
+    public static CompletableFuture<JsonObject> clanChatHistory(long clanId) {
+        return get("/api/v1/clans/chat/" + clanId);
+    }
+
+    public static CompletableFuture<JsonObject> clanChatFeed(java.util.Collection<Long> clans, long after) {
+        StringBuilder b = new StringBuilder();
+        for (Long id : clans) {
+            if (b.length() > 0) b.append(',');
+            b.append(id);
+        }
+        return get("/api/v1/clans/chat-feed?after=" + after + "&clans=" + b);
+    }
+
     private static CompletableFuture<JsonObject> get(String path) {
         return send("GET", path, null);
     }

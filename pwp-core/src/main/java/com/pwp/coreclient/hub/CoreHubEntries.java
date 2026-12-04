@@ -99,6 +99,15 @@ public final class CoreHubEntries {
                 com.pwp.coreclient.social.PWPPartyScreen::new,
                 CoreHubEntries::online,
                 null);
+        // кланы (docs/SOCIAL_PLAN.md §2): тег у ника, состав, чат клана, рейтинг сезона
+        PwpHub.register(
+                PwpHub.Section.COMMUNITY,
+                "clan",
+                4,
+                UIIcon.SHIELD,
+                com.pwp.coreclient.social.PWPClanScreen::new,
+                CoreHubEntries::online,
+                null);
         // этап 7 беты: «Баг или идея» — с координатами, картой, версиями и хвостом лога
         PwpHub.register(
                 PwpHub.Section.COMMUNITY,

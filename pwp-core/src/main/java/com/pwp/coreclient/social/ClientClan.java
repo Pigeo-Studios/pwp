@@ -1,0 +1,294 @@
+package com.pwp.coreclient.social;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
+import com.google.gson.JsonParser;
+import com.pwp.coreclient.network.PacketHandler;
+import com.pwp.coreclient.network.data.ClientDataResponses;
+import com.pwp.coreclient.network.data.DataRequest;
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.client.Minecraft;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * Клиентский кэш кланов: тип {@code clan} (мой клан, приглашения/заявки, чат) и {@code clanList} (рейтинг/поиск).
+ * Сервер шлёт после каждого действия; экран «Клан» опрашивает чат, пока открыт. Превью кладёт фикстуры через {@link
+ * #set}/{@link #setList}.
+ */
+@OnlyIn(Dist.CLIENT)
+public final class ClientClan {
+    private static final Logger LOG = LoggerFactory.getLogger(ClientClan.class);
+    public static final String TYPE = "clan";
+    public static final String LIST_TYPE = "clanList";
+
+    public record Member(String uuid, String name, String role) {}
+
+    /** Приглашение (клан → игрок) или заявка (игрок → клан). */
+    public record Request(long id, String kind, String clanTag, String clanName, String name, String by) {
+        public boolean invite() {
+            return "invite".equals(kind);
+        }
+    }
+
+    public record Chat(String name, String text, long at) {}
+
+    public record ClanRow(int place, String tag, String name, int members, int points, boolean recruiting) {}
+
+    /** Мой клан; null — не в клане. */
+    public record Clan(
+            String tag,
+            String name,
+            String description,
+            boolean recruiting,
+            int points,
+            int memberCount,
+            int maxMembers,
+            String role,
+            List<Member> members,
+            List<Request> requests,
+            String pendingTag,
+            String pendingName,
+            long renameCooldownMs) {
+        public boolean leader() {
+            return "LEADER".equals(role);
+        }
+
+        public boolean officer() {
+            return leader() || "OFFICER".equals(role);
+        }
+    }
+
+    public record State(
+            boolean loaded,
+            boolean error,
+            Clan clan,
+            List<Request> myRequests,
+            List<Chat> chat,
+            int level,
+            int minLevel,
+            long cooldownMs) {
+        public List<Request> invites() {
+            List<Request> out = new ArrayList<>();
+            for (Request r : myRequests) if (r.invite()) out.add(r);
+            return out;
+        }
+    }
+
+    public static final State EMPTY = new State(false, false, null, List.of(), List.of(), 1, 3, 0);
+
+    private static volatile State state = EMPTY;
+    private static volatile List<ClanRow> list = List.of();
+    private static volatile int version;
+    private static boolean listening;
+
+    private ClientClan() {}
+
+    public static void init() {
+        if (listening) return;
+        listening = true;
+        ClientDataResponses.listen((type, json) -> {
+            if (!TYPE.equals(type) && !LIST_TYPE.equals(type)) return;
+            try {
+                JsonObject o = JsonParser.parseString(json).getAsJsonObject();
+                if (TYPE.equals(type)) {
+                    State s = parse(o);
+                    Minecraft.getInstance().execute(() -> set(s));
+                } else {
+                    List<ClanRow> l = parseList(o);
+                    Minecraft.getInstance().execute(() -> setList(l));
+                }
+            } catch (JsonParseException | IllegalStateException | UnsupportedOperationException e) {
+                LOG.warn("Кланы: битый ответ {}", type, e);
+            }
+        });
+    }
+
+    public static State state() {
+        return state;
+    }
+
+    public static List<ClanRow> list() {
+        return list;
+    }
+
+    public static int version() {
+        return version;
+    }
+
+    public static void set(State s) {
+        state = s;
+        version++;
+    }
+
+    public static void setList(List<ClanRow> l) {
+        list = List.copyOf(l);
+        version++;
+    }
+
+    public static void request() {
+        if (Minecraft.getInstance().getConnection() == null) return;
+        PacketHandler.INSTANCE.sendToServer(new DataRequest(TYPE, ""));
+    }
+
+    public static void requestList(String query) {
+        if (Minecraft.getInstance().getConnection() == null) return;
+        JsonObject q = new JsonObject();
+        q.addProperty("q", query == null ? "" : query);
+        PacketHandler.INSTANCE.sendToServer(new DataRequest(LIST_TYPE, q.toString()));
+    }
+
+    static State parse(JsonObject o) {
+        if (o.has("error")) return new State(true, true, null, List.of(), List.of(), 1, 3, 0);
+        Clan clan = null;
+        if (o.has("clan") && o.get("clan").isJsonObject()) {
+            JsonObject c = o.getAsJsonObject("clan");
+            List<Member> members = new ArrayList<>();
+            for (JsonElement e : arr(c, "members")) {
+                JsonObject m = e.getAsJsonObject();
+                members.add(new Member(str(m, "uuid"), str(m, "name"), str(m, "role")));
+            }
+            clan = new Clan(
+                    str(c, "tag"),
+                    str(c, "name"),
+                    str(c, "description"),
+                    bool(c, "recruiting"),
+                    num(c, "points"),
+                    num(c, "memberCount"),
+                    Math.max(1, num(c, "maxMembers")),
+                    str(c, "role"),
+                    members,
+                    requests(arr(c, "requests")),
+                    str(c, "pendingTag"),
+                    str(c, "pendingName"),
+                    c.has("renameCooldownMs") ? c.get("renameCooldownMs").getAsLong() : 0);
+        }
+        List<Chat> chat = new ArrayList<>();
+        for (JsonElement e : arr(o, "chat")) {
+            JsonObject m = e.getAsJsonObject();
+            chat.add(new Chat(
+                    str(m, "name"), str(m, "text"), m.has("at") ? m.get("at").getAsLong() : 0));
+        }
+        return new State(
+                true,
+                false,
+                clan,
+                requests(arr(o, "requests")),
+                chat,
+                Math.max(1, num(o, "level")),
+                Math.max(1, num(o, "minLevel")),
+                o.has("cooldownMs") ? o.get("cooldownMs").getAsLong() : 0);
+    }
+
+    static List<ClanRow> parseList(JsonObject o) {
+        List<ClanRow> out = new ArrayList<>();
+        for (JsonElement e : arr(o, "data")) {
+            JsonObject m = e.getAsJsonObject();
+            out.add(new ClanRow(
+                    num(m, "place"),
+                    str(m, "tag"),
+                    str(m, "name"),
+                    num(m, "members"),
+                    num(m, "points"),
+                    bool(m, "recruiting")));
+        }
+        return out;
+    }
+
+    private static List<Request> requests(JsonArray a) {
+        List<Request> out = new ArrayList<>();
+        for (JsonElement e : a) {
+            JsonObject r = e.getAsJsonObject();
+            out.add(new Request(
+                    r.has("id") ? r.get("id").getAsLong() : 0,
+                    str(r, "kind"),
+                    str(r, "clanTag"),
+                    str(r, "clanName"),
+                    str(r, "name"),
+                    str(r, "by")));
+        }
+        return out;
+    }
+
+    private static JsonArray arr(JsonObject o, String k) {
+        return o.has(k) && o.get(k).isJsonArray() ? o.getAsJsonArray(k) : new JsonArray();
+    }
+
+    private static String str(JsonObject o, String k) {
+        JsonElement e = o.get(k);
+        return e != null && e.isJsonPrimitive() ? e.getAsString() : "";
+    }
+
+    private static int num(JsonObject o, String k) {
+        JsonElement e = o.get(k);
+        return e != null && e.isJsonPrimitive() ? e.getAsInt() : 0;
+    }
+
+    private static boolean bool(JsonObject o, String k) {
+        JsonElement e = o.get(k);
+        return e != null && e.isJsonPrimitive() && e.getAsBoolean();
+    }
+
+    // ───────────────────────────── фикстуры превью ─────────────────────────────
+
+    /** В клане (глава, длинные ники при {@code longNames}), с заявками и чатом. */
+    public static State fixtureLeader(boolean longNames) {
+        String n = longNames ? "Очень_Длинный_Ник" : "Пилот";
+        List<Member> members = List.of(
+                new Member("00000000-0000-0000-0000-000000000001", "PIGEO", "LEADER"),
+                new Member("00000000-0000-0000-0000-000000000002", n + "1", "OFFICER"),
+                new Member("00000000-0000-0000-0000-000000000003", "Medic_Ivan", "MEMBER"),
+                new Member("00000000-0000-0000-0000-000000000004", n + "2", "MEMBER"),
+                new Member("00000000-0000-0000-0000-000000000005", "Sapper", "MEMBER"));
+        List<Request> reqs = List.of(
+                new Request(11, "apply", "ВДВ", "Голубиные войска", "Rookie42", "Rookie42"),
+                new Request(12, "invite", "ВДВ", "Голубиные войска", "Sniper_Nik", "PIGEO"));
+        Clan clan = new Clan(
+                "ВДВ",
+                longNames ? "Голубиные войска особого н" : "Голубиные войска",
+                "Играем вечером, голос обязателен. Тактика, ралли, логистика.",
+                true,
+                214,
+                5,
+                50,
+                "LEADER",
+                members,
+                reqs,
+                "",
+                "",
+                0);
+        List<Chat> chat = List.of(
+                new Chat("Medic_Ivan", "Кто сегодня в 20:00?", 0),
+                new Chat("PIGEO", "Я, собираю отряд на AAS", 0),
+                new Chat(n + "1", "Беру грузовик и ФОБ", 0));
+        return new State(true, false, clan, List.of(), chat, 12, 3, 0);
+    }
+
+    /** Без клана: два приглашения и рейтинг. */
+    public static State fixtureNoClan() {
+        return new State(
+                true,
+                false,
+                null,
+                List.of(
+                        new Request(21, "invite", "ВДВ", "Голубиные войска", "me", "PIGEO"),
+                        new Request(22, "invite", "RU1", "Первый батальон", "me", "Kombat")),
+                List.of(),
+                2,
+                3,
+                0);
+    }
+
+    public static List<ClanRow> fixtureList() {
+        return List.of(
+                new ClanRow(1, "ВДВ", "Голубиные войска", 23, 412, true),
+                new ClanRow(2, "RU1", "Первый батальон", 41, 388, false),
+                new ClanRow(3, "SPN", "Spetsnaz Bros", 12, 120, true),
+                new ClanRow(4, "UA", "Сили спротиву", 9, 66, true));
+    }
+}

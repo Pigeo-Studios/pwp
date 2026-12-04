@@ -100,6 +100,13 @@ public class PublicController {
             // этап 11: уровень, любимая роль, последние матчи, титул и нашивка (кэш 60 с на игрока)
             Map<String, Object> extra = CACHE.get("player:" + p.uuid, () -> loadPlayerExtra(p.uuid));
             if (extra != null) m.putAll(extra);
+            // тег клана (ссылка на #clans/<ТЕГ>)
+            try {
+                String tag = com.pwp.core.db.ClanRepository.tags(java.util.List.of(p.uuid)).get(p.uuid);
+                if (tag != null) m.put("clan", tag);
+            } catch (java.sql.SQLException e) {
+                org.slf4j.LoggerFactory.getLogger(PublicController.class).warn("Клан игрока не прочитан: {}", e.getMessage());
+            }
             ctx.json(ApiResponse.ok(m));
         });
 

@@ -112,7 +112,13 @@ public final class ScoreboardOverlay {
             int score,
             int ping,
             boolean downed,
-            JsonObject badge) {}
+            JsonObject badge,
+            String clan) {
+        /** Ник с тегом клана «[TAG] Ник» — как в Squad, тег видят обе команды. */
+        String tagged() {
+            return clan.isEmpty() ? name : "[" + clan + "] " + name;
+        }
+    }
 
     private static List<Row> rows(String team) {
         List<Row> out = new ArrayList<>();
@@ -132,7 +138,8 @@ public final class ScoreboardOverlay {
                     num(p, "score"),
                     p.has("ping") ? num(p, "ping") : -1,
                     p.has("downed") && p.get("downed").getAsBoolean(),
-                    p));
+                    p,
+                    str(p, "clan")));
         }
         return out;
     }
@@ -260,14 +267,14 @@ public final class ScoreboardOverlay {
      * ник не ужимается, пока есть что прятать; роль — самая длинная, не шире 8 «W».
      */
     private static ScoreboardLayout.Metrics metrics(Font font, List<Row> own, List<Row> other) {
-        int cap = font.width("★ " + "0".repeat(16));
+        int cap = font.width("★ [WWWWW] " + "0".repeat(16));
         int nick = font.width(Component.translatable("gui.pwpwarfare.scoreboard.player"));
         int role = font.width(Component.translatable("gui.pwpwarfare.scoreboard.role"));
         int ping = Math.max(font.width("0000"), font.width(Component.translatable("gui.pwpwarfare.scoreboard.ping")));
         int score = Math.max(font.width("0000"), font.width(Component.translatable("gui.pwpwarfare.scoreboard.score")));
         for (List<Row> list : List.of(own, other)) {
             for (Row r : list) {
-                nick = Math.max(nick, font.width("★ " + r.name()));
+                nick = Math.max(nick, font.width("★ " + r.tagged()));
                 role = Math.max(role, font.width(roleName(r)));
             }
         }
@@ -361,7 +368,7 @@ public final class ScoreboardOverlay {
                     int c = r.name().equals(me)
                             ? PWPTheme.Colors.TEXT_ACCENT
                             : r.downed() ? PWPTheme.Text.DANGER : PWPTheme.Text.BODY;
-                    String name = (r.leader() ? "★ " : "  ") + r.name();
+                    String name = (r.leader() ? "★ " : "  ") + r.tagged();
                     // этап 8: нашивка и титул после ника — сервер шлёт их только своей команде. Ник главный и ради
                     // титула не режется; не влезают оба — значки второй строкой под ником (NameBadgeFit), совсем
                     // узко — значков нет (CosmeticBadges.draw сам пропускает, если места меньше «…»)
@@ -424,7 +431,13 @@ public final class ScoreboardOverlay {
             sorted.sort(Comparator.comparing(Row::name, String.CASE_INSENSITIVE_ORDER));
             for (Row r : sorted) {
                 if (y + lh > bottom) break;
-                text(g, font, UIDraw.ellipsize(font, Component.literal(r.name()), nameW), nameX, y, PWPTheme.Text.BODY);
+                text(
+                        g,
+                        font,
+                        UIDraw.ellipsize(font, Component.literal(r.tagged()), nameW),
+                        nameX,
+                        y,
+                        PWPTheme.Text.BODY);
                 drawPing(g, font, r.ping(), x + col.pingX(), y);
                 y += lh;
                 shown++;

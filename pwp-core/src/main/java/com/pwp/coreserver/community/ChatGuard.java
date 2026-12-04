@@ -65,6 +65,14 @@ public final class ChatGuard {
         return r.text();
     }
 
+    /**
+     * Чисто ли по фильтру мата (тег и имя клана, описание): без антиспама и мута, фильтр — независимо от настройки
+     * {@code chatFilter} (имя видят все и всегда).
+     */
+    public static boolean isClean(String text) {
+        return text == null || text.isEmpty() || !filter().apply(text).masked();
+    }
+
     /** Мут чата до момента (настенное время); живёт на этом сервере до рестарта (история — в core). */
     private static final java.util.Map<java.util.UUID, Long> MUTED = new java.util.concurrent.ConcurrentHashMap<>();
 

@@ -43,6 +43,8 @@ public class MatchController {
             }
             // фича 9 AAS: время ролями → ранги ролей (сбой матч не отменяет)
             addRoleTime(match, matchId);
+            // кланы: очки сезона за игру вместе (сбой матч не отменяет)
+            addClanPoints(match, matchId, now);
             ctx.json(ApiResponse.ok(new MatchSavedResponse(matchId, players)));
         });
     }
@@ -62,6 +64,20 @@ public class MatchController {
                     LOG.warn("Время роли {} игрока {} (матч {}) не записано: {}", role, p.uuid, matchId, ex.getMessage());
                 }
             }
+        }
+    }
+
+    /** Очки кланам ({@code ClanRules.matchPoints}); разминка и стрельбище не идут ({@code StatModes}). */
+    static void addClanPoints(MatchResult match, long matchId, long now) {
+        if (match == null || match.players == null || !com.pwp.api.progress.StatModes.counts(match.mode)) return;
+        Map<String, String> teams = new java.util.LinkedHashMap<>();
+        for (com.pwp.core.model.MatchPlayer p : match.players) {
+            if (QuestService.played(p)) teams.put(p.uuid, p.team.toUpperCase(java.util.Locale.ROOT));
+        }
+        try {
+            com.pwp.core.db.ClanRepository.addMatchPoints(teams, match.winner == null ? "" : match.winner, matchId, now);
+        } catch (Exception e) {
+            LOG.warn("Очки кланов по матчу {} не начислены: {}", matchId, e.getMessage());
         }
     }
 
