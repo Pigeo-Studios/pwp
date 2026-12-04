@@ -98,7 +98,8 @@ public class ResupplyHandler {
                 for (ICurioStacksHandler entry : handler.getCurios().values()) {
                     IDynamicStackHandler stacks = entry.getStacks();
                     for (int i = 0; i < stacks.getSlots(); i++) {
-                        if (!stacks.getStackInSlot(i).isEmpty()) out.add(stacks.getStackInSlot(i).copy());
+                        if (!stacks.getStackInSlot(i).isEmpty())
+                            out.add(stacks.getStackInSlot(i).copy());
                     }
                 }
             });

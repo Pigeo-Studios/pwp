@@ -295,7 +295,8 @@ public final class DirectorService {
             if (bots.isEmpty()) return ERR_NO_BOTS;
             // уже сидящие в этой машине — в конец: сначала сажаем новых
             bots = new ArrayList<>(bots);
-            bots.removeIf(b -> b.getVehicle() == v && DirectorDrive.seatsFor(v, role).contains(v.getSeatIndex(b)));
+            bots.removeIf(
+                    b -> b.getVehicle() == v && DirectorDrive.seatsFor(v, role).contains(v.getSeatIndex(b)));
             if (bots.isEmpty()) return null;
         }
         int n = DirectorDrive.seat(v, bots, role);
@@ -548,7 +549,9 @@ public final class DirectorService {
                 e = respawnVehicle(level, v);
                 if (e != null) {
                     scene.vehicles.set(
-                            i, new DirectorScene.Vehicle(e.getStringUUID(), v.type(), v.nbt(), v.x(), v.y(), v.z(), v.yaw()));
+                            i,
+                            new DirectorScene.Vehicle(
+                                    e.getStringUUID(), v.type(), v.nbt(), v.x(), v.y(), v.z(), v.yaw()));
                 }
             } else {
                 e.ejectPassengers();
@@ -712,12 +715,13 @@ public final class DirectorService {
         if (!time.isEmpty()) {
             level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, admin.server);
             long day = level.getDayTime() / 24000 * 24000;
-            level.setDayTime(day + switch (time) {
-                case "dawn" -> 23200;
-                case "sunset" -> 12600;
-                case "night" -> 18000;
-                default -> 6000;
-            });
+            level.setDayTime(day
+                    + switch (time) {
+                        case "dawn" -> 23200;
+                        case "sunset" -> 12600;
+                        case "night" -> 18000;
+                        default -> 6000;
+                    });
             scene.time = time;
         }
         if (!weather.isEmpty()) {
@@ -909,7 +913,8 @@ public final class DirectorService {
     private static JsonObject read(Path file) {
         if (!Files.isRegularFile(file)) return null;
         try {
-            return JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject();
+            return JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8))
+                    .getAsJsonObject();
         } catch (IOException | RuntimeException e) {
             LOG.warn("Режиссёр: не прочитать {}", file, e);
             return null;

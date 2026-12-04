@@ -939,5 +939,7 @@
     "pwp_core.admin.feedback.where": "Де",
     "pwp_core.admin.feedback.pos": "Координати",
     "pwp_core.hub.cosmetics_admin.title": "Косметика",
-    "pwp_core.hub.cosmetics_admin.desc": "Створити скін, титул або нашивку з ціною в Coins; видати гравцю або беті"
+    "pwp_core.hub.cosmetics_admin.desc": "Створити скін, титул або нашивку з ціною в Coins; видати гравцю або беті",
+    "pwp_core.hub.director.title": "Режисер",
+    "pwp_core.hub.director.desc": "Зйомка на ботах: кити, екіпажі, колона техніки, проліт камери й дублі"
 }

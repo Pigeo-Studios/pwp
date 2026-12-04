@@ -239,8 +239,7 @@ public final class DirectorPackets {
         @Override
         public String validate() {
             return Validate.first(
-                    Validate.oneOf("goal", goal, "here", "stay", "keep"),
-                    BotFire.byId(fire) == null ? "fire" : null);
+                    Validate.oneOf("goal", goal, "here", "stay", "keep"), BotFire.byId(fire) == null ? "fire" : null);
         }
 
         @Override

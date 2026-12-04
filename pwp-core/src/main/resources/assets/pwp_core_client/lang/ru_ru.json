@@ -939,5 +939,7 @@
     "pwp_core.admin.feedback.where": "Где",
     "pwp_core.admin.feedback.pos": "Координаты",
     "pwp_core.hub.cosmetics_admin.title": "Косметика",
-    "pwp_core.hub.cosmetics_admin.desc": "Завести скин, титул или нашивку с ценой в Coins; выдать игроку или бете"
+    "pwp_core.hub.cosmetics_admin.desc": "Завести скин, титул или нашивку с ценой в Coins; выдать игроку или бете",
+    "pwp_core.hub.director.title": "Режиссёр",
+    "pwp_core.hub.director.desc": "Съёмка на ботах: киты, экипажи, колонна техники, пролёт камеры и дубли"
 }

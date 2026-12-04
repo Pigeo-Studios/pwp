@@ -92,7 +92,7 @@ public final class CameraPath {
         return (float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)));
     }
 
-    static float delta(float from, float to) {
+    public static float delta(float from, float to) {
         float d = (to - from) % 360;
         if (d >= 180) d -= 360;
         if (d < -180) d += 360;

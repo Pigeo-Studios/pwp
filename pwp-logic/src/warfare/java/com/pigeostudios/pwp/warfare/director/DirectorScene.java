@@ -139,14 +139,9 @@ public final class DirectorScene {
             JsonObject j = e.getAsJsonObject();
             double[] p = vec(j.get("pos"));
             if (p == null) continue;
-            s.vehicles.add(new Vehicle(
-                    str(j, "uuid", ""),
-                    str(j, "type", ""),
-                    str(j, "nbt", ""),
-                    p[0],
-                    p[1],
-                    p[2],
-                    (float) num(j, "yaw", 0)));
+            s.vehicles.add(
+                    new Vehicle(str(j, "uuid", ""), str(j, "type", ""), str(j, "nbt", ""), p[0], p[1], p[2], (float)
+                            num(j, "yaw", 0)));
         }
         for (JsonElement e : arr(o, "route")) {
             double[] p = vec(e);

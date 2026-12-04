@@ -939,5 +939,7 @@
     "pwp_core.admin.feedback.where": "Where",
     "pwp_core.admin.feedback.pos": "Position",
     "pwp_core.hub.cosmetics_admin.title": "Cosmetics",
-    "pwp_core.hub.cosmetics_admin.desc": "Create a skin, title or patch with a Coins price; grant to a player or the beta"
+    "pwp_core.hub.cosmetics_admin.desc": "Create a skin, title or patch with a Coins price; grant to a player or the beta",
+    "pwp_core.hub.director.title": "Director",
+    "pwp_core.hub.director.desc": "Film on bots: kits, crews, vehicle column, camera fly-through and takes"
 }
