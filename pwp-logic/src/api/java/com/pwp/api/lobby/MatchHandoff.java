@@ -21,6 +21,8 @@ import java.util.regex.Pattern;
  *       кто лидер ({@link PartyEntry}). Матч перечитывает файл, когда меняется его дата.
  *   <li>{@link #ONLINE_FILE} — пишет матч-сервер раз в 5 с: uuid игроков на сервере (лобби по нему видит, что
  *       участник пати «в матче», а не пропал).
+ *   <li>{@link #ROSTER_FILE} — пишет лобби перед запуском турнирного матча ({@code docs/SOCIAL_PLAN.md} §3): составы
+ *       обеих команд ({@link com.pwp.api.social.TournamentRoster}); матч пускает только их и судей.
  * </ul>
  */
 public final class MatchHandoff {
@@ -29,6 +31,7 @@ public final class MatchHandoff {
     public static final String STATUS_FILE = "match_status.json";
     public static final String PARTIES_FILE = "lobby_parties.json";
     public static final String ONLINE_FILE = "match_online.json";
+    public static final String ROSTER_FILE = "lobby_roster.json";
 
     /** Больше в файле не бывает (защита от битого/чужого файла). */
     public static final int MAX_PARTIES = 256;

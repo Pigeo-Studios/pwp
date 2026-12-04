@@ -77,6 +77,15 @@ public final class CoreUiFixtures {
         UiGallery.register("core.clan.none", () -> com.pwp.coreclient.social.PWPClanScreen.preview(false, false, null));
         UiGallery.register(
                 "core.clan.create", () -> com.pwp.coreclient.social.PWPClanScreen.preview(false, false, "CREATE"));
+        UiGallery.register(
+                "core.tournaments",
+                () -> com.pwp.coreclient.social.PWPTournamentScreen.preview(UiGallery.longStrings(), false, null));
+        UiGallery.register(
+                "core.tournaments.bracket",
+                () -> com.pwp.coreclient.social.PWPTournamentScreen.preview(false, false, "BRACKET"));
+        UiGallery.register(
+                "core.tournaments.judge",
+                () -> com.pwp.coreclient.social.PWPTournamentScreen.preview(false, true, "JUDGE"));
         // этапы 6–7 беты: «Задания» и «Баг или идея»
         UiGallery.register("core.quests", com.pwp.coreclient.gui.screens.PWPQuestsScreen::preview);
         UiGallery.register("core.feedback", com.pwp.coreclient.gui.screens.PWPFeedbackScreen::preview);

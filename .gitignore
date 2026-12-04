@@ -72,6 +72,7 @@ server-template/eula.txt
 bots/reports_state.json
 bots/seeding_call_state.json
 bots/news_feed_state.json
+bots/tournament_feed_state.json
 
 # локальное: ярлыки Windows, подписчики бота
 *.lnk

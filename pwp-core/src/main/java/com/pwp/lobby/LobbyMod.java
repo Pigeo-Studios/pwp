@@ -232,6 +232,7 @@ public class LobbyMod {
         tickModeVote();
         MatchAllocator.tick();
         com.pwp.lobby.party.PartyService.tick();
+        com.pwp.lobby.tournament.TournamentLauncher.tick();
         if (++autoVoteTicks >= 100) {
             autoVoteTicks = 0;
             maybeAutoStartVote();

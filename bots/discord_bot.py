@@ -7,6 +7,7 @@ import config
 import reports_feed
 import seeding_call
 import news_feed
+import tournament_feed
 
 BASE = Path(__file__).parent.resolve()
 CMDS = BASE / config.COMMANDS_DIR
@@ -616,8 +617,32 @@ async def news_post_loop():
         await asyncio.sleep(news_feed.POLL_SECONDS)
 
 
+async def tournament_loop():
+    """События турниров core → тот же канал, что новости. См. tournament_feed.py."""
+    await bot.wait_until_ready()
+    channel_id = int(getattr(config, "DISCORD_NEWS_POST_CHANNEL_ID", 0) or getattr(config, "NEWS_CHANNEL_ID", 0)
+                     or getattr(config, "DISCORD_CALL_CHANNEL_ID", 0) or 0)
+    if not channel_id:
+        return
+    site = getattr(config, "SITE_URL", "")
+
+    async def send(ev):
+        ch = bot.get_channel(channel_id)
+        if ch is None:
+            raise RuntimeError(f"канал {channel_id} не найден")
+        await ch.send(embed=discord.Embed.from_dict(tournament_feed.format_discord(ev, site)))
+
+    while not bot.is_closed():
+        try:
+            await tournament_feed.tick("discord", api_get, send)
+        except Exception as e:
+            print(f"[DS] tournament loop error: {e}")
+        await asyncio.sleep(tournament_feed.POLL_SECONDS)
+
+
 async def start(shared_state):
     asyncio.create_task(news_post_loop())
+    asyncio.create_task(tournament_loop())
     asyncio.create_task(reports_loop())
     asyncio.create_task(seeding_call_loop())
     asyncio.create_task(process_commands())

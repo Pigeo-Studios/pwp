@@ -137,6 +137,7 @@ public class ServerManager {
                 Files.deleteIfExists(serverDir.resolve(MatchHandoff.AWAIT_FLAG));
                 Files.deleteIfExists(serverDir.resolve(MatchHandoff.PARTIES_FILE));
                 Files.deleteIfExists(serverDir.resolve(MatchHandoff.ONLINE_FILE));
+                Files.deleteIfExists(serverDir.resolve(MatchHandoff.ROSTER_FILE));
                 if (awaitSettings) Files.writeString(serverDir.resolve(MatchHandoff.AWAIT_FLAG), "prewarm");
 
                 // Apply custom config overrides (factions, mode, etc.)

@@ -1,5 +1,10 @@
 {
     "item.pwpwarfare.kit_setup": "Kit Setup",
+    "pwpwarfare.tournament.kick": "Tournament match «%s»: only the two teams' players and referees may join",
+    "pwpwarfare.tournament.judge_hint": "Tournament match «%s»: you are a referee — watch from spectator mode, results are in «PWP Menu → Tournaments → Referee»",
+    "pwpwarfare.tournament.welcome": "Tournament «%s»: you play for %s against %s. Your team is set automatically.",
+    "pwpwarfare.tournament.no_team": "Tournament match: the team is set by the bracket, referees watch without a team",
+    "pwpwarfare.tournament.result": "Tournament «%s»: %s wins the match. The bracket is updated.",
     "pwpwarfare.party.wait_team": "Your party's team is full — you'll join it automatically when balance allows",
     "pwpwarfare.party.joined_squad": "You joined your party's squad",
     "pwpwarfare.party.team_hint": "Your party plays for %s",

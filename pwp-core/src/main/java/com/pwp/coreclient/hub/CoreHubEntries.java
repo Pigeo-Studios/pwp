@@ -108,6 +108,15 @@ public final class CoreHubEntries {
                 com.pwp.coreclient.social.PWPClanScreen::new,
                 CoreHubEntries::online,
                 null);
+        // турниры (docs/SOCIAL_PLAN.md §3): сетка, заявка клана или сборной, «В бой», судья
+        PwpHub.register(
+                PwpHub.Section.COMMUNITY,
+                "tournaments",
+                5,
+                UIIcon.STAR,
+                com.pwp.coreclient.social.PWPTournamentScreen::new,
+                CoreHubEntries::online,
+                null);
         // этап 7 беты: «Баг или идея» — с координатами, картой, версиями и хвостом лога
         PwpHub.register(
                 PwpHub.Section.COMMUNITY,

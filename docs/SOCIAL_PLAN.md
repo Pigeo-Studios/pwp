@@ -205,7 +205,7 @@
   итог матча, чемпион. Каналы — как у новостей (`TG_NEWS_CHAT_ID`/`DISCORD_NEWS_POST_CHANNEL_ID`).
 
 ### 3.5 Сайт
-- `#tournaments` — список (идёт/скоро/прошли); `#tournament/<id>` — живая сетка (обновление раз в 20 с), команды,
+- `#tournaments` — список (идёт/скоро/прошли); `#tournaments/<id>` — живая сетка (обновление раз в 20 с), команды,
   составы (ники), расписание, итоги. Публичное API — без uuid/IP/портов.
 
 ### 3.6 Где игрок это делает
@@ -224,9 +224,24 @@
 | Сетка турнира (single/double, bye, продвижение) | `pwp-logic/src/progress` `com.pwp.api.social.Bracket` (общая с core) |
 | Пати на лобби | `com.pwp.lobby.party.PartyService` + сеть v2 `PartyData` (pwp-core) |
 | Пати на матче | `warfare/social/PartyMatch` (команда пати, ожидание, отряд) |
-| Кланы, турниры в core | таблицы `clans`, `clan_members`, `clan_requests`, `clan_points`, `clan_chat`, `clan_history`, `tournaments`, `tournament_teams`, `tournament_roster`, `tournament_matches`, `tournament_events`; `ClanController`, `TournamentController`; мод-изменения — `AccessPolicy.SERVER_ONLY` |
+| Кланы, турниры в core | таблицы `clans`, `clan_members`, `clan_requests`, `clan_points`, `clan_chat`, `clan_history`, `tournaments`, `tournament_teams`, `tournament_roster`, `tournament_results`, `tournament_events` (`SocialSchema`); `ClanController`, `TournamentController`; мод-изменения — `AccessPolicy.SERVER_ONLY` |
 | Тег у ника | `CosmeticLooks` (поле `clan`) → `CosmeticBadges` |
-| Турнирный матч | лобби `TournamentLauncher`; матч `TournamentGate` (вход, команда, итог) |
+| Турнирный матч | лобби `TournamentLauncher`; матч `warfare/social/TournamentMatch` (вход, команда, итог); файл составов — `TournamentRoster` |
 | Сеть | core-канал — блок «16», `PROTOCOL_VERSION` 16; warfare — свой номер |
 
 Порядок работ: пати → кланы → турниры, коммит на каждый шаг.
+
+## 5. Что сделано (04.12.2026) и что осталось
+
+Сделано в коде (в игре не проверено): всё из §1 и §2; из §3 — регистрация кланом и сборной по коду, сетка single/
+double с проходами, посев по очкам клана, лобби поднимает матч пары само, когда в лобби по `minToStart` бойцов от
+команды, матч пускает только составы и модераторов, команда по сетке, итог от сервера матча, судья в игре (вкладка
+«Судья»: победа A/B, переиграть; админ — статусы) и на сайте модерации (вкладка «Турниры»: создать, статусы, итоги),
+титулы «Финалист»/«Чемпион» и очки клану, сайт `#tournaments`, бот-лента `bots/tournament_feed.py`.
+
+Отличия от плана выше (упрощено, можно добрать):
+- Турнир **создают на сайте модерации**, в игре — только статусы и судейство (форма создания в игре — не сделана).
+- **Расписание по матчам и тех. поражение за неявку** — нет: матч стартует, когда обе команды в лобби; неявку судья
+  решает кнопкой «Победа».
+- Стороны: команда A пары — всегда синие (жребия в финале нет); нашивки-звезды чемпиону нет — только титулы.
+- Матч сетки играется одним боем (без серии bo3).

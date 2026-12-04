@@ -275,12 +275,22 @@ public final class AdminAction {
      */
     public static void run(
             ServerPlayer player, String action, String details, Supplier<CompletableFuture<JsonObject>> call) {
-        if (!PwpPermissions.isAdmin(player)) {
+        run(player, action, details, AccessLevel.ADMIN, call);
+    }
+
+    /** То же с другим уровнем доступа (судья турнира — MODERATOR+). */
+    public static void run(
+            ServerPlayer player,
+            String action,
+            String details,
+            AccessLevel required,
+            Supplier<CompletableFuture<JsonObject>> call) {
+        if (!PwpPermissions.has(player, required)) {
             LOG.warn(
                     "Игрок {} без прав прислал админ-действие {}",
                     player.getGameProfile().getName(),
                     action);
-            AdminAudit.record(player, action, details, AuditTrail.Result.DENIED, AccessLevel.ADMIN.name());
+            AdminAudit.record(player, action, details, AuditTrail.Result.DENIED, required.name());
             reply(player, action, false, ERR_NO_PERMISSION);
             return;
         }

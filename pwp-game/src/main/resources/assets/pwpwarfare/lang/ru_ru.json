@@ -1,5 +1,10 @@
 {
     "item.pwpwarfare.kit_setup": "Настройка комплекта",
+    "pwpwarfare.tournament.kick": "Турнирный матч «%s»: заходят только составы двух команд и судьи",
+    "pwpwarfare.tournament.judge_hint": "Турнирный матч «%s»: вы судья — наблюдайте, итог можно поставить в «Меню PWP → Турниры → Судья»",
+    "pwpwarfare.tournament.welcome": "Турнир «%s»: вы играете за %s против %s. Команда выбрана сама.",
+    "pwpwarfare.tournament.no_team": "Турнирный матч: команду задаёт сетка, судьи смотрят без команды",
+    "pwpwarfare.tournament.result": "Турнир «%s»: матч выиграла команда %s. Сетка обновлена.",
     "pwpwarfare.party.wait_team": "Команда пати заполнена — войдёте в неё сами, как только позволит баланс",
     "pwpwarfare.party.joined_squad": "Вы в отряде своей пати",
     "pwpwarfare.party.team_hint": "Ваша пати играет за %s",

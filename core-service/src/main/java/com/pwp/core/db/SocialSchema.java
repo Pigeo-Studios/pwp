@@ -1,7 +1,7 @@
 package com.pwp.core.db;
 
 /**
- * Таблицы кланов и турниров ({@code docs/SOCIAL_PLAN.md}): те же колонки, что в {@code sql/migration_add_clans.sql} и
+ * Таблицы кланов и турниров ({@code docs/SOCIAL_PLAN.md}): те же колонки, что в {@code sql/migration_add_clans.sql}, {@code migration_add_tournaments.sql} и
  * {@code sql/schema.sql}. Создаёт {@link DatabaseManager} при старте ({@code CREATE TABLE IF NOT EXISTS}, индексы внутри
  * CREATE). Распущенный клан не удаляется: {@code disbanded = 1}, {@code tag_key = NULL} (тег свободен, история цела).
  */
@@ -71,7 +71,60 @@ public final class SocialSchema {
                     + "actor VARCHAR(32) NOT NULL DEFAULT '', "
                     + "target VARCHAR(32) NOT NULL DEFAULT '', "
                     + "created_at BIGINT NOT NULL, "
-                    + "INDEX idx_clan_history (clan_id, id))"
+                    + "INDEX idx_clan_history (clan_id, id))",
+            // ── турниры: сетка не хранится — её считает Bracket из посева (seeds) и итогов матчей ──
+            "CREATE TABLE IF NOT EXISTS tournaments ("
+                    + "id BIGINT AUTO_INCREMENT PRIMARY KEY, "
+                    + "title VARCHAR(48) NOT NULL, "
+                    + "description VARCHAR(300) NOT NULL DEFAULT '', "
+                    + "format VARCHAR(8) NOT NULL DEFAULT 'single', "
+                    + "kind VARCHAR(8) NOT NULL DEFAULT 'clan', "
+                    + "team_size INT NOT NULL DEFAULT 5, "
+                    + "max_teams INT NOT NULL DEFAULT 16, "
+                    + "map_name VARCHAR(48) NOT NULL DEFAULT '', "
+                    + "mode VARCHAR(16) NOT NULL DEFAULT 'micro', "
+                    + "starts_at BIGINT NOT NULL DEFAULT 0, "
+                    + "status VARCHAR(12) NOT NULL DEFAULT 'DRAFT', "
+                    + "seeds VARCHAR(1024) NOT NULL DEFAULT '', "
+                    + "created_by VARCHAR(32) NOT NULL DEFAULT '', "
+                    + "created_at BIGINT NOT NULL, "
+                    + "updated_at BIGINT NOT NULL, "
+                    + "INDEX idx_tournaments_status (status))",
+            "CREATE TABLE IF NOT EXISTS tournament_teams ("
+                    + "id BIGINT AUTO_INCREMENT PRIMARY KEY, "
+                    + "tournament_id BIGINT NOT NULL, "
+                    + "name VARCHAR(24) NOT NULL, "
+                    + "clan_id BIGINT NOT NULL DEFAULT 0, "
+                    + "captain_uuid VARCHAR(36) NOT NULL, "
+                    + "code VARCHAR(8) NOT NULL DEFAULT '', "
+                    + "created_at BIGINT NOT NULL, "
+                    + "UNIQUE KEY uq_tournament_team_name (tournament_id, name), "
+                    + "INDEX idx_tournament_teams (tournament_id))",
+            "CREATE TABLE IF NOT EXISTS tournament_roster ("
+                    + "tournament_id BIGINT NOT NULL, "
+                    + "team_id BIGINT NOT NULL, "
+                    + "uuid VARCHAR(36) NOT NULL, "
+                    + "joined_at BIGINT NOT NULL, "
+                    + "PRIMARY KEY (tournament_id, uuid), "
+                    + "INDEX idx_tournament_roster_team (team_id))",
+            // итог матча сетки (match_idx — индекс Bracket.Spec); state live — матч запущен лобби, done — сыгран
+            "CREATE TABLE IF NOT EXISTS tournament_results ("
+                    + "tournament_id BIGINT NOT NULL, "
+                    + "match_idx INT NOT NULL, "
+                    + "state VARCHAR(8) NOT NULL, "
+                    + "winner BIGINT NOT NULL DEFAULT 0, "
+                    + "server VARCHAR(64) NOT NULL DEFAULT '', "
+                    + "by_name VARCHAR(32) NOT NULL DEFAULT '', "
+                    + "updated_at BIGINT NOT NULL, "
+                    + "PRIMARY KEY (tournament_id, match_idx))",
+            // лента событий (сайт, боты): без uuid
+            "CREATE TABLE IF NOT EXISTS tournament_events ("
+                    + "id BIGINT AUTO_INCREMENT PRIMARY KEY, "
+                    + "tournament_id BIGINT NOT NULL, "
+                    + "kind VARCHAR(16) NOT NULL, "
+                    + "text VARCHAR(200) NOT NULL DEFAULT '', "
+                    + "created_at BIGINT NOT NULL, "
+                    + "INDEX idx_tournament_events (tournament_id, id))"
         };
     }
 }

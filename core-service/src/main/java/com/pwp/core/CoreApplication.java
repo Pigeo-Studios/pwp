@@ -123,6 +123,7 @@ public class CoreApplication {
         new CommunityController(app);
         new ReportController(app);
         new ClanController(app); // кланы (docs/SOCIAL_PLAN.md)
+        new TournamentController(app); // турниры (docs/SOCIAL_PLAN.md)
         new PublicController(app);
         new NewsController(app);
         new ProgressController(app);

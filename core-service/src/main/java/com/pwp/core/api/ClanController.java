@@ -243,8 +243,8 @@ public class ClanController {
                 ctx.status(404).json(ApiResponse.error("clan not found"));
                 return;
             }
-            m.remove("internalId");
-            m.put("tournaments", List.of());
+            Object id = m.remove("internalId");
+            m.put("tournaments", id instanceof Long l ? com.pwp.core.db.TournamentRepository.clanHistory(l) : List.of());
             ctx.json(ApiResponse.ok(m));
         });
     }

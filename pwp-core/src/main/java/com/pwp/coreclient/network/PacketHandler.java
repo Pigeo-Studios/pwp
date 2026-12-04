@@ -16,7 +16,7 @@ public class PacketHandler {
     // 3 — этап 2: сеть v2 (DataRequest/DataResponse, AdminAction.*), удалены мёртвые Vote*/JoinMatchPacket
     // 4: LobbyStatePacket.minPlayers (этап 4); 5: LobbyStatePacket.prepState/prepPercent/prepError (этап 5)
     // 8 (25.11.2026): слияние в pwp-core — пакеты косметики (бывший канал pwp_cosmetics:main) в конце
-    // 16 (04.12.2026): пати лобби (PartyData.*) и кланы (ClanData.*), docs/SOCIAL_PLAN.md
+    // 16 (04.12.2026): пати лобби (PartyData.*), кланы (ClanData.*) и турниры (TournamentData.*), docs/SOCIAL_PLAN.md
     private static final String PROTOCOL_VERSION = "16";
     public static final SimpleChannel INSTANCE = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(CoreClientMod.MODID, "network"),
@@ -265,6 +265,33 @@ public class PacketHandler {
                         com.pwp.coreclient.network.data.ClanData.Chat.class,
                         com.pwp.coreclient.network.data.ClanData.Chat::encode,
                         com.pwp.coreclient.network.data.ClanData.Chat::decode)
+                .nextId();
+        // 16 (04.12.2026): турниры — заявить команду, войти по коду, выйти, «В бой», судья, статус
+        id = new Net.Registrar(INSTANCE, id)
+                .c2s(
+                        com.pwp.coreclient.network.data.TournamentData.Register.class,
+                        com.pwp.coreclient.network.data.TournamentData.Register::encode,
+                        com.pwp.coreclient.network.data.TournamentData.Register::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.TournamentData.Join.class,
+                        com.pwp.coreclient.network.data.TournamentData.Join::encode,
+                        com.pwp.coreclient.network.data.TournamentData.Join::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.TournamentData.Leave.class,
+                        com.pwp.coreclient.network.data.TournamentData.Leave::encode,
+                        com.pwp.coreclient.network.data.TournamentData.Leave::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.TournamentData.Play.class,
+                        com.pwp.coreclient.network.data.TournamentData.Play::encode,
+                        com.pwp.coreclient.network.data.TournamentData.Play::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.TournamentData.Judge.class,
+                        com.pwp.coreclient.network.data.TournamentData.Judge::encode,
+                        com.pwp.coreclient.network.data.TournamentData.Judge::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.TournamentData.SetStatus.class,
+                        com.pwp.coreclient.network.data.TournamentData.SetStatus::encode,
+                        com.pwp.coreclient.network.data.TournamentData.SetStatus::decode)
                 .nextId();
     }
 }

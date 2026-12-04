@@ -1,5 +1,9 @@
 {
     "pwp_cosmetics.title": "Косметика",
+    "pwp_cosmetics.title_text.title_tournament_finalist": "Финалист",
+    "pwp_cosmetics.title_text.title_tournament_champion": "Чемпион",
+    "pwp_cosmetics.how.tournament_win": "Выиграть турнир PWP",
+    "pwp_cosmetics.how.tournament_final": "Дойти до финала турнира PWP",
     "pwp_cosmetics.equip": "Надеть",
     "pwp_cosmetics.unequip": "Снять",
     "pwp_cosmetics.preview": "Просмотр",

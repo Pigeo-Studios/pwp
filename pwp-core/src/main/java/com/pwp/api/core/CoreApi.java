@@ -604,6 +604,60 @@ public final class CoreApi {
         return get("/api/v1/clans/chat-feed?after=" + after + "&clans=" + b);
     }
 
+    // ── Турниры (docs/SOCIAL_PLAN.md §3; TournamentController core) ──
+
+    public static CompletableFuture<JsonObject> tournamentsMe(String uuid) {
+        return get("/api/v1/tournaments/me/" + enc(uuid));
+    }
+
+    /** Страница турнира с составами (uuid + ник); {@code admin} — с черновиками. */
+    public static CompletableFuture<JsonObject> tournamentView(long id, boolean admin) {
+        return get(admin ? "/api/v1/admin/tournaments/" + id : "/api/v1/tournaments/view/" + id);
+    }
+
+    /** Действие игрока: {@code register|join|leave}; тело с {@code uuid}, {@code id}. */
+    public static CompletableFuture<JsonObject> tournamentAction(String action, JsonObject body) {
+        return post("/api/v1/tournaments/" + action, body);
+    }
+
+    public static CompletableFuture<JsonObject> tournamentsPending() {
+        return get("/api/v1/tournaments/pending");
+    }
+
+    public static CompletableFuture<JsonObject> tournamentClaim(long id, int match, String server) {
+        JsonObject o = new JsonObject();
+        o.addProperty("id", id);
+        o.addProperty("match", match);
+        o.addProperty("server", server);
+        return post("/api/v1/tournaments/claim", o);
+    }
+
+    public static CompletableFuture<JsonObject> tournamentRelease(long id, int match) {
+        JsonObject o = new JsonObject();
+        o.addProperty("id", id);
+        o.addProperty("match", match);
+        return post("/api/v1/tournaments/release", o);
+    }
+
+    /** Итог с сервера матча. */
+    public static CompletableFuture<JsonObject> tournamentResult(long id, int match, long winner, String by) {
+        JsonObject o = new JsonObject();
+        o.addProperty("id", id);
+        o.addProperty("match", match);
+        o.addProperty("winner", winner);
+        o.addProperty("by", by);
+        return post("/api/v1/tournaments/result", o);
+    }
+
+    public static CompletableFuture<JsonObject> adminTournaments() {
+        return get("/api/v1/admin/tournaments");
+    }
+
+    /** Управление: {@code status} {status, by}, {@code result} {match, winner, by}, {@code reset} {match}. */
+    public static CompletableFuture<JsonObject> adminTournament(long id, String action, JsonObject body) {
+        return post("/api/v1/admin/tournaments/" + id + "/" + action, body);
+    }
+
     private static CompletableFuture<JsonObject> get(String path) {
         return send("GET", path, null);
     }

@@ -233,6 +233,7 @@ public class MatchAllocator {
     /** Матч запущен/идёт/останавливается (предпрогрев PREPARING сюда НЕ входит — голосования продолжаются). */
     public static boolean hasActiveMatch() {
         return activeMatches.values().stream()
+                .filter(m -> !m.tournament) // турнирный матч не держит обычный цикл
                 .anyMatch(m -> m.phase == MatchPhase.STARTING
                         || m.phase == MatchPhase.PLAYING
                         || m.phase == MatchPhase.ENDING);
@@ -240,6 +241,7 @@ public class MatchAllocator {
 
     public static MatchInfo getActiveMatch() {
         return activeMatches.values().stream()
+                .filter(m -> !m.tournament)
                 .filter(m -> m.phase == MatchPhase.STARTING || m.phase == MatchPhase.PLAYING)
                 .findFirst()
                 .orElse(null);
@@ -366,7 +368,7 @@ public class MatchAllocator {
     }
 
     /** Запуск с известными настройками: файл для матч-сервера + (для старых jar матча) правка map_config. */
-    private static void writeSettingsBeforeBoot(Path matchDir, MapConfig map, MatchHandoff.Settings s) {
+    public static void writeSettingsBeforeBoot(Path matchDir, MapConfig map, MatchHandoff.Settings s) {
         try {
             Files.writeString(
                     matchDir.resolve(MatchHandoff.SETTINGS_FILE), s.toJson().toString());
@@ -552,12 +554,33 @@ public class MatchAllocator {
 
     public static void joinMatchById(int serverId, ServerPlayer player) {
         MatchInfo mi = activeMatches.get(serverId);
+        if (mi != null && mi.tournament) {
+            // турнирный матч — только составы пары (и судьи), без очереди
+            com.pwp.lobby.tournament.TournamentLauncher.join(player, serverId);
+            return;
+        }
         if (mi == null || mi.phase != MatchPhase.PLAYING) {
             player.sendSystemMessage(
                     Component.translatable("pwp_lobby.msg.match_unavailable").withStyle(ChatFormatting.RED), false);
             return;
         }
         connectOrQueue(player, mi);
+    }
+
+    /** Турнирный матч поднят лобби вне цикла голосований ({@code TournamentLauncher}): учитывать как активный. */
+    public static void addExternal(MatchInfo mi) {
+        activeMatches.put(mi.serverId, mi);
+        LobbyMod.broadcastLobbyState();
+    }
+
+    /** Перенести игрока на матч сразу (без очереди): турнирные составы. */
+    public static void connectTo(ServerPlayer player, MatchInfo mi) {
+        connectPlayerToMatch(player, mi, TransferHosts.resolveTransferHost(player));
+    }
+
+    /** Свободен ли ещё один сервер под матч (лимит лобби и политика). */
+    public static boolean canLaunchExtra() {
+        return activeMatches.size() < ServerConfig.getMaxMatches() && MatchPolicy.canStartNewMatch();
     }
 
     private static void connectPlayerToMatch(ServerPlayer player, MatchInfo mi, String host) {
@@ -690,6 +713,7 @@ public class MatchAllocator {
 
     public static void matchEnded(int serverId) {
         MatchInfo mi = activeMatches.remove(serverId);
+        if (mi != null && mi.tournament) com.pwp.lobby.tournament.TournamentLauncher.onMatchEnded(serverId);
         if (mi != null) {
             ServerManager.stopServer(serverId);
             LobbyMod.broadcastPwp(ChatFormatting.WHITE, "pwp_lobby.msg.match_ended", mi.displayName);
@@ -739,6 +763,8 @@ public class MatchAllocator {
         public long startedAt;
         public long stopRequestedAt;
         public MatchPhase phase = MatchPhase.STARTING;
+        /** Турнирный матч ({@code TournamentLauncher}): только составы пары, обычные игроки не попадают. */
+        public boolean tournament;
 
         public int getElapsedSeconds() {
             if (startedAt == 0) return 0;

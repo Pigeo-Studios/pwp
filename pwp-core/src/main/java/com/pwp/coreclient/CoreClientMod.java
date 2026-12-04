@@ -44,6 +44,7 @@ public class CoreClientMod {
             // сверху — блок «Пати» (docs/SOCIAL_PLAN.md §1.8), под ним прежняя карточка
             com.pwp.coreclient.social.ClientParty.init();
             com.pwp.coreclient.social.ClientClan.init();
+            com.pwp.coreclient.social.ClientTournaments.init();
             com.pwp.coreclient.gui.screens.tabs.HomeTabRenderer.sideSlot = new com.pwp.coreclient.social.PartyHomeSlot(
                     com.pwp.coreclient.progress.LobbyProgressPanel.INSTANCE);
             com.pwp.coreclient.settings.UiSettingsFile.load();
@@ -68,6 +69,7 @@ public class CoreClientMod {
             // пати лобби (docs/SOCIAL_PLAN.md §1): тип party
             com.pwp.coreclient.network.data.PartyData.registerData();
             com.pwp.coreclient.network.data.ClanData.registerData();
+            com.pwp.coreclient.network.data.TournamentData.registerData();
         });
     }
 }

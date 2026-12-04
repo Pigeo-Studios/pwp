@@ -1204,6 +1204,8 @@ public class GameLogicEvents {
                     (int) ((GameClock.realMillis() - MatchStatsTracker.get().getStartedAt()) / 1000);
 
             MatchStatsTracker.get().finalizeMatch(winner, data.match.blueTickets, data.match.redTickets);
+            // турнир (docs/SOCIAL_PLAN.md §3.4): победитель пары сетки — в core
+            com.pigeostudios.pwp.warfare.social.TournamentMatch.onVictory(level.getServer(), blueWon);
 
             String winnerName;
             String winnerFaction;
