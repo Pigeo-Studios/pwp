@@ -53,6 +53,8 @@ public class BuildRadialScreen extends WarfareRadialScreen {
             case WALL_WIRE -> WarfareIcon.WALL_WIRE;
             case MORTAR -> WarfareIcon.MORTAR;
             case TOW -> WarfareIcon.ATGM;
+            case M2 -> WarfareIcon.M2;
+            case AGS -> WarfareIcon.AGS;
             case REB -> WarfareIcon.REB;
             case REB_MINI -> WarfareIcon.REB_MINI;
             case VEHICLE_STATION -> WarfareIcon.VEHICLE_STATION;
@@ -104,17 +106,32 @@ public class BuildRadialScreen extends WarfareRadialScreen {
         List<Entry> out = new ArrayList<>();
         for (Structure s : Structure.of(category)) {
             int c = cost(s);
-            Component detail = s.perFob > 0
-                    ? Component.translatable("gui.pwpwarfare.radial.cost_per_fob", c, s.perFob)
-                    : Component.translatable("gui.pwpwarfare.radial.cost", c);
+            boolean shortage = !creative && materials >= 0 && materials < c;
+            // как Squad G_0358: в центре цена со значком молотка (красная, если не хватает), сбоку — почему и лимит
+            Component why = shortage
+                    ? Component.translatable("pwp_ui_game.radial.need_build", c - materials)
+                    : materials < 0 && !creative
+                            ? Component.translatable("pwp_ui_game.radial.no_fob")
+                            : s.perFob > 0 ? Component.translatable("pwp_ui_game.radial.limit_fob", s.perFob) : null;
             out.add(Entry.of(Component.translatable("gui.pwpwarfare.radial.item." + s.id()), icon(s), () -> {
                         ClientPlacementHandler.startPlacing(s.wireId);
                         onClose();
                     })
-                    .detail(detail)
-                    .warn(!creative && materials >= 0 && materials < c));
+                    .cost(Component.literal(Integer.toString(c)), WarfareIcon.HAMMER)
+                    .description(why)
+                    .warn(shortage));
         }
         return out;
+    }
+
+    /** Запас ближайшего своего ФОБа над диском (Squad A_1850: патроны | стройка); не у ФОБа — нет фишек. */
+    @Override
+    protected List<Chip> supplyChips() {
+        WarfareWorldData.HubInfo h = nearFob();
+        if (h == null) return List.of();
+        return List.of(
+                new Chip(WarfareIcon.AMMO, h.ammo, 0, com.pigeostudios.pwp.warfare.client.gui.ui.WTheme.HUD_DANGER),
+                new Chip(WarfareIcon.HAMMER, h.materials, 0, com.pwp.coreclient.gui.theme.PWPTheme.Colors.ACCENT));
     }
 
     @Override

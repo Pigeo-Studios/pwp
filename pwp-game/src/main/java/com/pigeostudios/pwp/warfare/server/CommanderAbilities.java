@@ -96,6 +96,15 @@ public final class CommanderAbilities {
         return o;
     }
 
+    /** GO: артиллерия не доступна с первой секунды (стартовая задержка по режиму). */
+    public static synchronized void onBattleStart(MinecraftServer server, String modeId) {
+        COOLDOWNS.reset();
+        long now = GameClock.serverTicks(server);
+        for (String team : new String[] {"BLUE", "RED"}) {
+            COOLDOWNS.arm(team, CommanderRules.Ability.ARTILLERY, now, CommanderRules.artilleryStartTicks(modeId));
+        }
+    }
+
     public static void init() {
         MinecraftForge.EVENT_BUS.addListener(CommanderAbilities::onTick);
     }

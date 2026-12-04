@@ -160,11 +160,16 @@ public final class DivisionAdmin {
                 // режимы и размеры карт прежней дивизии сохраняем (редактор меняет только состав и имя)
                 String modes = "";
                 String sizes = "";
+                com.google.gson.JsonElement limits = new com.google.gson.JsonArray();
+                com.google.gson.JsonElement kits = new com.google.gson.JsonArray();
                 for (Division d : "BLUE".equals(team) ? data.vehicles.blueDivisions : data.vehicles.redDivisions) {
                     if (d.id().equals(divisionId)) {
                         JsonObject old = d.toJson();
                         modes = old.has("modes") ? old.get("modes").getAsString() : "";
                         sizes = old.has("mapSizes") ? old.get("mapSizes").getAsString() : "";
+                        // свои лимиты и киты редактор не меняет — переносим как есть
+                        limits = old.get("roleLimits");
+                        kits = old.get("kits");
                     }
                 }
                 JsonObject body = new JsonObject();
@@ -175,6 +180,8 @@ public final class DivisionAdmin {
                 body.addProperty("maxFobs", maxFobs);
                 body.addProperty("supplyBonus", supplyBonus);
                 body.addProperty("startTickets", startTickets);
+                body.add("roleLimits", limits);
+                body.add("kits", kits);
                 ServerThread.thenForPlayer(CoreApi.saveFactionDivision(faction, divisionId, body), s, (p, resp) -> {
                     if (!CoreApi.isSuccess(resp)) {
                         PlayerFeedback.deny(p, ERR_CORE);

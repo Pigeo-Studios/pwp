@@ -47,7 +47,10 @@ class AccessPolicyTest {
         assertNull(AccessPolicy.denyReason("POST", "/api/v1/cosmetics/equip", "{\"uuid\":\"" + ME + "\"}", ME));
         // uuid без дефисов и в другом регистре — тот же игрок
         assertNull(AccessPolicy.denyReason(
-                "POST", "/api/v1/cases/open", "{\"uuid\":\"" + ME.replace("-", "").toUpperCase() + "\"}", ME));
+                "POST", "/api/v1/cosmetics/equip", "{\"uuid\":\"" + ME.replace("-", "").toUpperCase() + "\"}", ME));
+        // кейсы и распыление — только через игровой сервер (выпадение и списание считает core по его запросу)
+        assertTrue(AccessPolicy.serverOnly("POST", "/api/v1/cases/open"));
+        assertTrue(AccessPolicy.serverOnly("POST", "/api/v1/cosmetics/salvage"));
         assertNull(AccessPolicy.denyReason("POST", "/api/v1/auth/logout", "{\"accessToken\":\"x\"}", ME));
         assertNull(AccessPolicy.denyReason("POST", "/api/v1/auth/logout", "not json", ME));
     }

@@ -38,7 +38,6 @@ import com.pwp.coreclient.ui.UIButton;
 import com.pwp.coreclient.ui.UIDraw;
 import com.pwp.coreclient.ui.UIIcon;
 import com.pwp.coreclient.ui.layout.Align;
-import com.pwp.coreclient.ui.layout.Fit;
 import com.pwp.coreclient.ui.layout.Flow;
 import com.pwp.coreclient.ui.layout.Rect;
 import java.util.ArrayList;
@@ -70,7 +69,7 @@ import net.minecraft.world.item.ItemStack;
  * <p>Логика прежняя: те же пакеты (PacketSelectKit/PacketRespawnRequest/SquadPackets.Create/
  * PacketSquadChat/PacketRequestCMD/маркеры и пути) с теми же аргументами в тех же случаях.
  */
-public class DeployScreen extends Screen {
+public class DeployScreen extends Screen implements com.pwp.coreclient.ui.ScreenScale.Dense {
     private static final int TAB_TEAMS = 0;
     private static final int TAB_DEPLOY = 1;
     private static final int TAB_RULES = 2;
@@ -99,7 +98,11 @@ public class DeployScreen extends Screen {
             Rect steps,
             Rect deployButton,
             Rect timerBar,
-            Rect panelSwitch) {}
+            Rect panelSwitch,
+            Rect currentRole,
+            Rect commanderRow,
+            Rect headerCenter,
+            Rect headerSide) {}
 
     /**
      * Низкий экран (снаряжению не хватает места под ролями): справа переключатель «Роли | Снаряжение», как экран
@@ -255,6 +258,7 @@ public class DeployScreen extends Screen {
         }
         lastSquadCount = ClientData.clientSquads.size();
 
+        final String viewed = kitPickedByUser ? selectedKit : null;
         // кит — из ClientData (данные игрока клиенту не приходят; раньше здесь читались всегда пустые ключи)
         String cur = ClientData.myCurrentKit;
         if (cur != null && !cur.isEmpty() && !"Unassigned".equals(cur)) selectedKit = cur;
@@ -269,9 +273,13 @@ public class DeployScreen extends Screen {
             }
         }
         if (!com.pigeostudios.pwp.warfare.client.ClientStaging.hasKit()) recommendedKit = serverSelected;
-        var current = kitRecord();
-        boolean currentOk = current.isPresent() && current.get().available();
-        if (serverSelected != null && !(kitPickedByUser && currentOk)) selectedKit = serverSelected;
+        // «смотришь ≠ взял» (RoleView): роль, открытую игроком, обновление меню китов (раз в 10 с) не перебивает —
+        // и недоступную тоже: её смотрят, пока не выберут другую
+        if (viewed != null && DeployData.kits.stream().anyMatch(k -> k.name().equals(viewed))) {
+            selectedKit = viewed;
+        } else if (serverSelected != null) {
+            selectedKit = serverSelected;
+        }
     }
 
     /** Тест-стенд: открыть на вкладке (0 команды, 1 деплой, 2 правила) с выбранными китом/точкой. */
@@ -282,6 +290,18 @@ public class DeployScreen extends Screen {
             this.selectedSpawn = spawn;
             rightMapRenderer.selectedSpawnId = spawn;
         }
+        return this;
+    }
+
+    /** Тест-стенд: раскрыть отряд {@code id} в списке (состав с ролями, как раскрытый отряд у Squad). */
+    public DeployScreen previewExpand(int id) {
+        expandedSquads.add(id);
+        return this;
+    }
+
+    /** Тест-стенд: открыть в режиме «снаряжение» (колонку карты занимают кит и боец, как меню кита Squad). */
+    public DeployScreen previewKitView() {
+        this.compactLoadout = true;
         return this;
     }
 
@@ -296,27 +316,42 @@ public class DeployScreen extends Screen {
     @Override
     protected void init() {
         clearWidgets();
+        // главная кнопка — одна, справа внизу, плоская красная (Squad: «SELECT SPAWN» / «CLOSE DEPLOYMENT»)
         selectSpawnBtn = new UIButton(Component.translatable("gui.pwpwarfare.deploy.button.respawn"), this::doDeploy)
-                .style(UIButton.Style.ACCENT)
-                .icon(UIIcon.PLAY);
+                .style(UIButton.Style.ACTION);
+        // «Создать отряд» — зелёная, как CREATE SQUAD у Squad
         createSquadBtn = new UIButton(Component.translatable("gui.pwpwarfare.deploy.squad.create"), this::createSquad)
-                .style(UIButton.Style.DARK);
+                .style(UIButton.Style.JOIN);
+        // одна кнопка строки командира, как у Squad: VOLUNTEER → (снять кандидатуру) → RESIGN (CommanderOffice)
         applyCmdBtn = new UIButton(Component.translatable("gui.pwpwarfare.deploy.squad.apply_cmd"), () -> {
-                    send(new PacketRequestCMD());
-                    applyCmdBtn.setVisible(false);
-                    Minecraft.getInstance()
-                            .player
-                            .displayClientMessage(
-                                    Component.translatable("gui.pwpwarfare.deploy.squad.apply_cmd_sent")
-                                            .withStyle(ChatFormatting.GREEN),
-                                    true);
+                    switch (cmdButton()) {
+                        case VOLUNTEER -> {
+                            send(new PacketRequestCMD());
+                            applyCmdBtn.setVisible(false);
+                            Minecraft.getInstance()
+                                    .player
+                                    .displayClientMessage(
+                                            Component.translatable("gui.pwpwarfare.deploy.squad.apply_cmd_sent")
+                                                    .withStyle(ChatFormatting.GREEN),
+                                            true);
+                        }
+                        case WITHDRAW -> send(new com.pigeostudios.pwp.warfare.squad.CommanderOfficeService.Withdraw());
+                        case RESIGN -> SquadList.confirm(
+                                contextMenu,
+                                applyCmdBtn.x(),
+                                applyCmdBtn.y() + applyCmdBtn.height(),
+                                Component.translatable("pwp_ui_game.cmd.confirm_resign"),
+                                () -> send(new com.pigeostudios.pwp.warfare.squad.CommanderOfficeService.Resign()));
+                        default -> {}
+                    }
                 })
-                .style(UIButton.Style.DARK);
+                // жёлтая, как VOLUNTEER у Squad
+                .style(UIButton.Style.ACCENT);
         applyCmdBtn.setVisible(false);
         quickJoinBtn = new UIButton(
                         Component.translatable("gui.pwpwarfare.deploy.squad.quick_join"),
                         () -> send(new com.pigeostudios.pwp.warfare.staging.StagingPackets.QuickJoinSquad()))
-                .style(UIButton.Style.ACCENT);
+                .style(UIButton.Style.OUTLINE);
         readyYesBtn = new UIButton(Component.translatable("gui.pwpwarfare.deploy.ready.yes"), () -> {
                     send(new com.pigeostudios.pwp.warfare.network.PacketVoteAction(true));
                 })
@@ -343,8 +378,7 @@ public class DeployScreen extends Screen {
         inviteNoBtn.setVisible(false);
         // Явный выход из меню (кроме Esc и повторного K) — живой/ждущий игрок не должен застревать
         closeBtn = new UIButton(Component.translatable("gui.pwpwarfare.deploy.button.close"), this::onClose)
-                .style(UIButton.Style.GHOST)
-                .icon(UIIcon.CLOSE);
+                .style(UIButton.Style.LINK);
         squadInput = addRenderableWidget(new EditBox(font, 0, 0, 90, WTheme.FIELD_H, Component.empty()));
         squadInput.setMaxLength(12);
         squadInput.setBordered(false);
@@ -357,155 +391,113 @@ public class DeployScreen extends Screen {
         chatInput.setVisible(true);
         mapNeedsInit = true;
         updateDeployButton();
+        // имя дивизии для шапки (тип данных divisionMatchup, без тикетов врага)
+        if (!preview && Minecraft.getInstance().getConnection() != null) requestDivision();
     }
 
     // ══════════════════ ЛЕЙАУТ ══════════════════
 
+    /** Шапка колонки «как Squad» (подпись КАПС + жёлтая линия 2 px) — одна высота для всех колонок экрана. */
+    private static int headerH() {
+        return com.pwp.coreclient.gui.theme.PWPTheme.Styles.Column.HEADER_H;
+    }
+
+    /**
+     * Раскладка по Squad (шаблон А свода, {@link com.pwp.coreclient.ui.layout.DeployLayout}): шапка с заголовком и
+     * вкладками, колонки 25,5 / 21,5 / 52 % (отряды · роли, точки, чат · карта или снаряжение и боец), главная кнопка
+     * справа внизу.
+     */
     private Layout layout() {
-        Fit.Density d = Fit.Density.of(width, height);
-        Rect screen = Rect.screen(width, height);
-        int margin = Fit.fraction(width, WTheme.MARGIN_FRACTION, WTheme.MARGIN_MIN, WTheme.MARGIN_MAX);
-        int topH = d.pick(Spacing.TOP_BAR_H_COMPACT, Spacing.TOP_BAR_H, Spacing.TOP_BAR_H_LARGE);
-        int botH = d.pick(Spacing.MENU_PRIMARY_H_COMPACT, Spacing.MENU_PRIMARY_H, Spacing.MENU_PRIMARY_H_LARGE)
-                + 2 * Spacing.XS;
-        Rect top = screen.top(topH);
-        Rect bottom = screen.bottomStrip(botH);
-
-        // вкладки — по центру верхней полосы, ширина по подписи
+        int titleH = font.lineHeight * com.pwp.coreclient.gui.theme.PWPTheme.Text.SCALE_TITLE;
+        int buttonW = selectSpawnBtn != null ? selectSpawnBtn.actionWidth() : 130;
+        int closeW = closeBtn != null ? closeBtn.squadWidth() : 60;
+        // сетка ролей — ряды-группы со значками от высоты экрана (RoleGridLayout); высота — по настоящей ширине колонки
+        // ролей: сначала раскладка с оценкой, затем сетка в её ширине (ряды переносятся по ширине колонки)
+        roles.screenH = height;
+        int rolesNeed = headerH() + roles.iconGridHeight(Math.max(0, width / 4 - 2 * Spacing.XS)) + 2 * Spacing.XS;
+        var guess = com.pwp.coreclient.ui.layout.DeployLayout.compute(
+                width,
+                height,
+                titleH,
+                buttonW,
+                closeW,
+                rolesNeed,
+                DeployData.spawns.size(),
+                mySquadId < 0,
+                compactLoadout,
+                narrowSquads);
+        if (guess.roles().w() > 0) {
+            // все группы — без прокрутки: сетка ужимается (значки, воздух) под высоту, которую колонка может отдать
+            // ролям: крупно — оставив точкам спавна три строки, тесно — одну (DeployLayout.rolesMaxH,
+            // RoleGridLayout.fit)
+            int gridW = Math.max(0, guess.roles().w() - 2 * Spacing.XS);
+            int middleH = guess.content().bottom() - guess.roles().y();
+            int chrome = headerH() + 2 * Spacing.XS;
+            int prefer = com.pwp.coreclient.ui.layout.DeployLayout.rolesMaxH(middleH, width, 3) - chrome;
+            int gridMax = com.pwp.coreclient.ui.layout.DeployLayout.rolesMaxH(middleH, width, 1) - chrome;
+            rolesNeed = chrome + roles.fitGrid(gridW, Math.max(0, prefer), Math.max(0, gridMax));
+        }
+        var r = com.pwp.coreclient.ui.layout.DeployLayout.compute(
+                width,
+                height,
+                titleH,
+                buttonW,
+                closeW,
+                rolesNeed,
+                DeployData.spawns.size(),
+                mySquadId < 0,
+                compactLoadout,
+                narrowSquads);
+        // вкладки — слева под заголовком, ширина по подписи (как у Squad: TEAMS / DEPLOY / SERVER RULES)
         int[] tw = new int[TAB_KEYS.length];
-        for (int i = 0; i < tw.length; i++) {
-            tw[i] = font.width(tabLabel(i)) + 2 * WTheme.TAB_PAD + WTheme.ICON_ROW + Spacing.XS;
-        }
-        int tabsW = Math.min(Flow.naturalLength(0, tw), Math.max(0, width - 2 * margin) * 3 / 5);
-        Rect[] tabs = Flow.row(top.centered(tabsW, topH), 0, Flow.Justify.START, tw);
-
-        Rect content = Rect.of(
-                margin, top.bottom() + WTheme.GAP, width - 2 * margin, bottom.y() - top.bottom() - 2 * WTheme.GAP);
-        int headerH = WDraw.headerHeight(height);
-        boolean noSquad = mySquadId < 0;
-        Rect zero = Rect.of(content.x(), content.y(), 0, 0);
-        Rect squads, squadList, applyCmd, createRow, chat, center, right;
-        if (content.w() >= WTheme.DEPLOY_WIDE_MIN_W) {
-            // широкий экран — колонки «как в Squad»: отряды (+чат) | карта + точки | роли + снаряжение
-            Rect[] cols = Flow.row(
-                    content,
-                    WTheme.GAP,
-                    Flow.Justify.START,
-                    Flow.flex(Math.round(WTheme.DEPLOY_SQ_SQUADS_WEIGHT)),
-                    Flow.flex(Math.round(WTheme.DEPLOY_SQ_MAP_WEIGHT)),
-                    Flow.flex(Math.round(WTheme.DEPLOY_SQ_RIGHT_WEIGHT)));
-            squads = cols[0];
-            Rect sqIn = squads.inset(Spacing.XS, headerH + Spacing.XS, Spacing.XS, Spacing.XS);
-            int chatH = Math.max(WTheme.DEPLOY_CHAT_MIN_H, Math.round(sqIn.h() * WTheme.DEPLOY_CHAT_FRACTION));
-            int createH = noSquad ? WTheme.FIELD_H + Spacing.XS : 0;
-            Rect[] sq = Flow.column(sqIn, Spacing.XS, Flow.Justify.START, Flow.flex(1), createH, chatH);
-            squadList = sq[0];
-            applyCmd = Rect.of(
-                    squadList.x(),
-                    squadList.y() + Spacing.XXS,
-                    Math.min(squadList.w(), Spacing.BUTTON_WIDTH),
-                    WTheme.SMALL_BUTTON_H + Spacing.XXS);
-            createRow = sq[1].withHeight(Math.min(sq[1].h(), WTheme.FIELD_H));
-            chat = sq[2];
-            center = cols[1];
-            right = cols[2];
-        } else {
-            // узкий экран (1280x720 при GUI 3): карта слева, справа строка отряда и список ролей;
-            // список отрядов и чат — на широком экране (чат — T, состав — вкладка «Команды»)
-            Rect[] cols = Flow.row(content, WTheme.GAP, Flow.Justify.START, Flow.flex(3), Flow.flex(2));
-            center = cols[0];
-            Rect[] rr = Flow.column(cols[1], WTheme.GAP, Flow.Justify.START, WTheme.FIELD_H, Flow.flex(1));
-            chat = zero;
-            createRow = rr[0];
-            if (narrowSquads) {
-                // список отрядов вместо ролей (переключатель — в строке отряда)
-                squads = rr[1];
-                squadList = squads.inset(Spacing.XS, headerH + Spacing.XS, Spacing.XS, Spacing.XS);
-                applyCmd = Rect.of(
-                        squadList.x(),
-                        squadList.y() + Spacing.XXS,
-                        Math.min(squadList.w(), Spacing.BUTTON_WIDTH),
-                        WTheme.SMALL_BUTTON_H + Spacing.XXS);
-                right = Rect.of(rr[1].x(), rr[1].y(), rr[1].w(), 0);
-            } else {
-                squads = zero;
-                squadList = zero;
-                applyCmd = zero;
-                right = rr[1];
-            }
-        }
-
-        // карта (главный элемент) и под ней список точек спавна (если по высоте есть место)
-        int spawnsH = center.h() >= WTheme.DEPLOY_SPAWNS_MIN_CENTER_H
-                ? Math.round(center.h() * WTheme.DEPLOY_SQ_SPAWNS_FRACTION)
+        for (int i = 0; i < tw.length; i++) tw[i] = font.width(tabLabel(i)) + 2 * Spacing.SM;
+        Rect[] tabs = Flow.row(
+                r.tabs().withWidth(Math.min(r.tabs().w(), Flow.naturalLength(Spacing.XS, tw))),
+                Spacing.XS,
+                Flow.Justify.START,
+                tw);
+        // строка командира — первой в колонке отрядов (Squad: ★ ИМЯ / COMMANDER PENDING + VOLUNTEER), высотой со
+        // строку отряда; «Стать командиром» — кнопкой справа в ней
+        Rect list = r.squadList();
+        int cmdH = list.w() > 0
+                ? Math.min(list.h(), com.pwp.coreclient.ui.layout.DeployLayout.squadRowH(height, font.lineHeight))
                 : 0;
-        Rect[] cc = Flow.column(center, spawnsH > 0 ? WTheme.GAP : 0, Flow.Justify.START, Flow.flex(1), spawnsH);
-        Rect mapPanel = cc[0];
-        Rect map = mapPanel.inset(Spacing.XS, headerH + Spacing.XS, Spacing.XS, Spacing.XS);
-
-        // справа: роли сверху, снизу снаряжение (+ кукла, если широко); низкий экран — только роли
-        Rect roles = right;
-        Rect loadoutR = zero;
-        Rect portraitR = zero;
-        Rect panelSwitch = zero;
-        if (right.h() <= 0) {
-            roles = zero; // узкий экран показывает отряды вместо ролей
-        } else if (right.h() < WTheme.DEPLOY_LOADOUT_MIN_RIGHT_H) {
-            Rect[] sw = Flow.column(right, Spacing.XXS, Flow.Justify.START, WTheme.SMALL_BUTTON_H, Flow.flex(1));
-            panelSwitch = sw[0];
-            if (compactLoadout) {
-                roles = sw[1].withHeight(0);
-                loadoutR = sw[1];
-            } else {
-                roles = sw[1];
-            }
-        } else {
-            int rolesH = Math.round(right.h() * WTheme.DEPLOY_SQ_ROLES_FRACTION);
-            Rect[] rc = Flow.column(right, WTheme.GAP, Flow.Justify.START, rolesH, Flow.flex(1));
-            roles = rc[0];
-            if (rc[1].w() >= WTheme.DEPLOY_PORTRAIT_MIN_W) {
-                Rect[] lp = Flow.row(rc[1], WTheme.GAP, Flow.Justify.START, Flow.flex(24), Flow.flex(16));
-                loadoutR = lp[0];
-                portraitR = lp[1];
-            } else {
-                loadoutR = rc[1];
-            }
-        }
-
-        // низ: шаги «точка → роль → снаряжение» + подсказка, крупная кнопка деплоя справа
-        int bw = Math.min(
-                Math.max(
-                        Fit.fraction(
-                                width, WTheme.DEPLOY_CTA_FRACTION, WTheme.DEPLOY_CTA_MIN_W, WTheme.DEPLOY_CTA_MAX_W),
-                        selectSpawnBtn != null ? selectSpawnBtn.preferredWidth() : 0),
-                width * 2 / 5);
-        Rect btnArea = bottom.inset(margin, Spacing.XS, margin, Spacing.XS);
-        Rect deployButton = btnArea.rightStrip(bw);
-        Rect timerBar = Rect.of(deployButton.x(), deployButton.bottom() - WTheme.BAR_H, deployButton.w(), WTheme.BAR_H);
-        Rect steps = Rect.of(
-                btnArea.x(), btnArea.y(), Math.max(0, deployButton.x() - btnArea.x() - Spacing.MD), btnArea.h());
-
+        Rect commanderRow = Rect.of(list.x(), list.y(), list.w(), cmdH);
+        int vw = applyCmdBtn != null ? Math.min(applyCmdBtn.preferredWidth(), list.w() / 2) : 0;
+        int vh = Math.min(cmdH, WTheme.SMALL_BUTTON_H + Spacing.XXS);
+        Rect applyCmd = cmdH > 0
+                ? Rect.of(commanderRow.right() - vw - Spacing.XXS, commanderRow.centerY() - vh / 2, vw, vh)
+                : Rect.of(list.x(), list.y(), 0, 0);
+        Rect createRow = r.createRow();
         return new Layout(
-                top,
+                r.top(),
                 tabs,
-                bottom,
-                content,
-                squads,
-                squadList,
+                r.bottom(),
+                r.content(),
+                r.squads(),
+                r.squadList(),
                 applyCmd,
                 createRow,
-                chat,
-                roles,
-                cc[1],
-                right,
-                loadoutR,
-                portraitR,
-                mapPanel,
-                map,
-                steps,
-                deployButton,
-                timerBar,
-                panelSwitch);
+                r.chat(),
+                r.roles(),
+                r.spawns(),
+                r.mapColumn(),
+                r.loadout(),
+                r.portrait(),
+                r.mapColumn(),
+                r.map(),
+                r.status(),
+                r.deployButton(),
+                Rect.of(
+                        r.deployButton().x(),
+                        r.deployButton().bottom() - WTheme.BAR_H,
+                        r.deployButton().w(),
+                        WTheme.BAR_H),
+                r.viewSwitch(),
+                r.currentRole(),
+                commanderRow,
+                r.center(),
+                r.side());
     }
 
     /** Половины переключателя «Роли | Снаряжение» (низкий экран). */
@@ -516,25 +508,33 @@ public class DeployScreen extends Screen {
     private void renderPanelSwitch(GuiGraphics g, Layout l, int mx, int my, float o) {
         if (l.panelSwitch().h() <= 0) return;
         Rect[] h = switchHalves(l.panelSwitch());
+        // «Карта | Снаряжение» — вкладки раздела в шапке колонки (без плашек: подсветка и белая черта у активной)
         Component[] labels = {
-            Component.translatable("gui.pwpwarfare.deploy.roles.title"),
+            Component.translatable("gui.pwpwarfare.deploy.map.title"),
             Component.translatable("gui.pwpwarfare.deploy.loadout.panel")
         };
         for (int i = 0; i < 2; i++) {
             boolean active = (i == 1) == compactLoadout;
             boolean over = h[i].contains(mx, my);
-            UIDraw.glass(g, h[i], o, active || over);
+            if (over && !active) UIDraw.rect(g, h[i], UIDraw.fade(WTheme.ROW_HOVER, o));
             if (active) {
-                UIDraw.accentBarH(g, h[i].x(), h[i].bottom() - 1, h[i].w(), 1, UIDraw.fade(PWPTheme.Colors.ACCENT, o));
+                UIDraw.accentBarH(
+                        g,
+                        h[i].x(),
+                        h[i].bottom() - Spacing.ACCENT_BAR,
+                        h[i].w(),
+                        Spacing.ACCENT_BAR,
+                        UIDraw.fade(PWPTheme.Styles.Tab.BORDER_ACTIVE, o));
             }
-            Component t = UIDraw.ellipsize(font, labels[i], h[i].w() - 2 * Spacing.XXS);
-            UIDraw.centered(
+            com.pigeostudios.pwp.warfare.client.gui.deploy.DeployText.text(
                     g,
                     font,
-                    t,
-                    h[i].centerX(),
-                    h[i].centerY(),
-                    UIDraw.fade(active ? PWPTheme.Text.HEADING : PWPTheme.Text.MUTED, o));
+                    labels[i],
+                    h[i].inset(Spacing.XXS, 0),
+                    Align.CENTER,
+                    active ? PWPTheme.Text.HEADING : PWPTheme.Text.MUTED,
+                    true,
+                    o);
         }
     }
 
@@ -618,8 +618,25 @@ public class DeployScreen extends Screen {
     private void updateDeployButton() {
         var p = Minecraft.getInstance().player;
         if (p == null || selectSpawnBtn == null) return;
-        applyCmdBtn.setVisible(applyCmdVisible());
+        var cmd = cmdButton();
+        applyCmdBtn.label(cmdButtonLabel(cmd));
+        applyCmdBtn.setVisible(cmd != com.pigeostudios.pwp.warfare.match.CommanderOffice.Button.NONE);
         boolean dead = p.isDeadOrDying() || ClientData.DOWNED_PLAYERS.contains(p.getId());
+        // «смотришь ≠ взял»: открыта недоступная роль — «Роль недоступна» (причина — строкой слева), открыта другая
+        // доступная у снаряжённого живого — «Взять роль»
+        switch (roleButton(dead)) {
+            case UNAVAILABLE -> {
+                selectSpawnBtn.setEnabled(false);
+                selectSpawnBtn.label(Component.translatable("pwp_ui_game.deploy.role_unavailable"));
+                return;
+            }
+            case SWITCH -> {
+                selectSpawnBtn.setEnabled(true);
+                selectSpawnBtn.label(Component.translatable("pwp_ui_game.deploy.take_role"));
+                return;
+            }
+            default -> {}
+        }
         if (!dead) {
             var step = guideStep();
             var action = com.pigeostudios.pwp.warfare.match.DeployGuide.action(step);
@@ -665,6 +682,25 @@ public class DeployScreen extends Screen {
         }
     }
 
+    /** Открытая в сетке роль — уже текущая роль игрока (сервер: {@code myCurrentKit}). */
+    private boolean viewingCurrentRole() {
+        String cur = preview ? null : ClientData.myCurrentKit;
+        return cur != null && cur.equals(selectedKit);
+    }
+
+    /** Главная кнопка по открытой роли ({@link com.pigeostudios.pwp.warfare.match.RoleView}). */
+    private com.pigeostudios.pwp.warfare.match.RoleView.Button roleButton(boolean dead) {
+        var kit = kitRecord();
+        // роли ещё не пришли (или «Unassigned») — кнопку не запираем, решит сервер, как раньше
+        if (kit.isEmpty()) return com.pigeostudios.pwp.warfare.match.RoleView.Button.NORMAL;
+        return com.pigeostudios.pwp.warfare.match.RoleView.button(
+                dead,
+                kit.get().available(),
+                viewingCurrentRole(),
+                com.pigeostudios.pwp.warfare.client.ClientStaging.isEquipped(),
+                dead ? null : guideStep());
+    }
+
     /** Нажал «Деплой» до волны — уйдёт сам, когда откроется окно. */
     private boolean waveQueued;
 
@@ -683,8 +719,9 @@ public class DeployScreen extends Screen {
     public void render(GuiGraphics g, int mx, int my, float pt) {
         var lp = Minecraft.getInstance().player;
         mySquadId = -1;
+        String meName = lp != null ? lp.getScoreboardName() : preview ? SquadList.previewMe : null;
         for (var sq : DeployData.squads) {
-            if (lp != null && sq.members().contains(lp.getScoreboardName())) {
+            if (meName != null && sq.members().contains(meName)) {
                 mySquadId = sq.id();
                 break;
             }
@@ -714,55 +751,49 @@ public class DeployScreen extends Screen {
                             sb.y(),
                             Math.max(0, sb.x() - Spacing.SM - l.content().x()),
                             sb.h());
-                    var lines = UIDraw.wrap(font, lock, why.w(), 2);
-                    int lh = UIDraw.linesHeight(font, lines.size());
-                    UIDraw.lines(
+                    com.pigeostudios.pwp.warfare.client.gui.deploy.DeployText.wrap(
                             g,
                             font,
-                            lines,
-                            Rect.of(why.x(), why.centerY() - lh / 2, why.w(), lh),
-                            false,
+                            lock,
+                            Rect.of(why.x(), why.y(), why.w(), 2 * font.lineHeight + 1),
                             PWPTheme.Text.DANGER,
+                            false,
+                            true,
                             false);
                 }
             }
         } else if (activeTab == TAB_RULES) {
-            Rect c = WDraw.panel(
-                    g, font, l.content(), WDraw.headerHeight(height), WarfareIcon.RULES, tabLabel(TAB_RULES), null, o);
+            Rect c = flatPanel(g, l.content(), tabLabel(TAB_RULES), null, o);
             rules.render(g, c, mx, my, o);
         } else {
             renderSquadColumn(g, l, mx, my, o);
-            int headerH = WDraw.headerHeight(height);
             spawns.externalHover = mapHoverSpawn;
-            renderPanelSwitch(g, l, mx, my, o);
+            // колонки «как Squad» — плоские: подпись КАПС + жёлтая линия, без рамок и значков в шапке
             if (l.roles().h() > 0) {
-                Rect rc = WDraw.panel(
-                        g,
-                        font,
-                        l.roles(),
-                        headerH,
-                        WarfareIcon.PERSON,
-                        Component.translatable("gui.pwpwarfare.deploy.roles.title"),
-                        null,
-                        o);
+                Rect rc = flatPanel(g, l.roles(), Component.translatable("gui.pwpwarfare.deploy.roles.title"), null, o);
                 roles.recommended = recommendedKit;
+                roles.icons = true;
                 roles.render(g, rc, mx, my, selectedKit, o);
             }
             Rect sc = l.spawns().h() <= 0
                     ? null
-                    : WDraw.panel(
+                    : flatPanel(
                             g,
-                            font,
                             l.spawns(),
-                            headerH,
-                            WarfareIcon.SPAWN_MAIN,
                             Component.translatable("gui.pwpwarfare.deploy.spawn.title"),
                             Component.literal(String.valueOf(DeployData.spawns.size())),
                             o);
             if (sc != null) spawns.render(g, sc, mx, my, selectedSpawn, o);
+            // узкий экран: «Роли | Отряды» — справа в шапке левой колонки (поверх её плоской шапки)
+            if (isNarrow(l)) renderNarrowToggle(g, narrowToggle(l), mx, my, o);
             renderRight(g, l, mx, my, pt, o);
             renderBottom(g, l, mx, my, o);
+            // окно вариантов ствола — поверх колонки ролей и точек (последним, над всем)
+            if (compactLoadout) loadout.renderWindow(g, variantArea(l), mx, my, selectedKit, o);
+            else loadout.closeWindow();
+            renderSpawnTip(g, l, sc, mx, my);
         }
+        if (!deployTab) spawnTip.clear();
 
         // поля ввода и кнопки отрядов существуют только на вкладке деплоя
         if (!deployTab) {
@@ -774,76 +805,80 @@ public class DeployScreen extends Screen {
         squadInput.render(g, mx, my, pt);
         chatInput.render(g, mx, my, pt);
         contextMenu.render(g, mx, my);
+        renderHeaderTip(g, mx, my);
     }
 
-    /** Кнопка «Закрыть» — правый край верхней полосы (ширина по подписи). */
+    /** Подсказка точки спавна (список и карта): статус, причина блокировки, патроны, дистанция — общая задержка. */
+    private final com.pwp.coreclient.ui.UITooltip.Hover spawnTip = new com.pwp.coreclient.ui.UITooltip.Hover();
+
+    private void renderSpawnTip(GuiGraphics g, Layout l, Rect listArea, int mx, int my) {
+        if ((compactLoadout && loadout.windowOpen()) || contextMenu.isVisible() || mapCtx.visible || pathActive) {
+            spawnTip.clear();
+            return;
+        }
+        DeployData.SpawnPoint sp = listArea != null ? SpawnPanel.byId(spawns.hoveredId(mx, my, listArea)) : null;
+        if (sp == null && !compactLoadout && l.map().contains(mx, my) && Minecraft.getInstance().level != null)
+            sp = anySpawnAtMap(mx, my);
+        var p = Minecraft.getInstance().player;
+        boolean dead = p != null && (p.isDeadOrDying() || ClientData.DOWNED_PLAYERS.contains(p.getId()));
+        spawnTip.render(
+                g,
+                sp == null ? null : sp.id(),
+                sp == null ? null : SpawnPanel.tooltip(sp, dead),
+                mx,
+                my,
+                width,
+                height);
+    }
+
+    /** Кнопка «Закрыть» — справа в строке вкладок (текстовая, ширина по подписи). */
     private Rect closeRect(Layout l) {
-        Rect top = l.top();
-        int w = font.width(closeBtn.label()) + WTheme.ICON_ROW + 3 * Spacing.SM;
-        int h = Math.max(0, Math.min(top.h() - 2 * Spacing.XS, WTheme.SMALL_BUTTON_H + Spacing.XS));
-        return Rect.of(width - l.content().x() - w, top.centerY() - h / 2, w, h);
+        int w = closeBtn.squadWidth();
+        int y = l.tabs().length > 0 ? l.tabs()[0].y() : l.top().y();
+        int h = l.tabs().length > 0 ? l.tabs()[0].h() : com.pwp.coreclient.ui.layout.DeployLayout.TABS_H;
+        return Rect.of(width - l.content().x() - w, y, w, h);
     }
 
     private void renderTopBar(GuiGraphics g, Layout l, int mx, int my, float o) {
+        // шапка «как Squad» (A_0820_deploy, J_0019): слева крупно название экрана и под ним вкладки раздела, по центру
+        // флаг · тикеты · время боя, справа крупно фракция; без плашки-полосы (мир затемнён фоном экрана)
         Rect top = l.top();
-        UIBackdrop.bar(g, top, true);
         int margin = l.content().x();
-        // вкладки
+        int titleH = font.lineHeight * PWPTheme.Text.SCALE_TITLE;
+        int titleY = margin;
+        com.pwp.coreclient.ui.UIType.Role titleRole = com.pwp.coreclient.ui.UIType.Role.TITLE;
+        Component screenTitle = com.pwp.coreclient.ui.UIType.caps(tabLabel(activeTab));
+        int titleW = com.pwp.coreclient.ui.UIType.width(font, screenTitle, titleRole, height);
+        com.pwp.coreclient.ui.UIType.drawOnWorld(
+                g, font, screenTitle, titleRole, margin, titleY, height, PWPTheme.Text.PRIMARY, o);
+        // вкладки — вкладки раздела: подпись КАПС, белая черта 2 px под активной
         for (int i = 0; i < l.tabs().length; i++) {
             Rect t = l.tabs()[i];
             boolean sel = i == activeTab;
             float h = hover.get("tab" + i, t.contains(mx, my) && !sel);
-            float s = tabAnim.get("tab" + i, sel);
             if (h > 0.01F) UIDraw.rect(g, t, UIDraw.fade(WTheme.ROW_HOVER, o * h));
-            int color = Colors.lerp(PWPTheme.Text.MUTED, PWPTheme.Text.HEADING, Math.max(h, s));
-            color = Colors.lerp(color, PWPTheme.Colors.TEXT_ACCENT, s);
-            int is = WTheme.ICON_ROW;
-            Component label = UIDraw.ellipsize(font, tabLabel(i), t.w() - is - Spacing.XS - 2 * Spacing.XS);
-            int cw = is + Spacing.XS + font.width(label);
-            int cx = t.x() + (t.w() - cw) / 2;
-            WDraw.icon(g, TAB_ICONS[i], cx, t.centerY() - is / 2, is, UIDraw.fade(color, o));
+            int color = sel ? PWPTheme.Text.PRIMARY : Colors.lerp(PWPTheme.Text.SECONDARY, PWPTheme.Text.PRIMARY, h);
+            Component label = com.pwp.coreclient.ui.UIType.caps(tabLabel(i));
             UIDraw.text(
                     g,
                     font,
                     label,
-                    cx + is + Spacing.XS,
-                    t.centerY() - font.lineHeight / 2 + 1,
+                    t.x() + (t.w() - font.width(label)) / 2,
+                    t.y() + (t.h() - font.lineHeight) / 2 + 1,
                     UIDraw.fade(color, o),
                     true);
-            int uw = Math.round(t.w() * s);
-            if (uw > 0) {
+            if (sel) {
                 UIDraw.accentBarH(
                         g,
-                        t.centerX() - uw / 2,
-                        t.bottom() - WTheme.TAB_UNDERLINE,
-                        uw,
-                        WTheme.TAB_UNDERLINE,
-                        UIDraw.fade(Colors.ACCENT, o));
+                        t.x(),
+                        t.bottom() - Spacing.ACCENT_BAR,
+                        t.w(),
+                        Spacing.ACCENT_BAR,
+                        UIDraw.fade(PWPTheme.Styles.Tab.BORDER_ACTIVE, o));
             }
         }
-        int leftEnd = l.tabs().length > 0 ? l.tabs()[0].x() - Spacing.SM : top.centerX();
-        int rightStart = l.tabs().length > 0 ? l.tabs()[l.tabs().length - 1].right() + Spacing.SM : top.centerX();
-        // слева: карта
-        Rect left = Rect.of(margin, top.y(), Math.max(0, leftEnd - margin), top.h());
-        if (left.w() > WTheme.ICON_ROW + Spacing.LG) {
-            WDraw.icon(
-                    g,
-                    WarfareIcon.MAP,
-                    left.x(),
-                    left.centerY() - WTheme.ICON_ROW / 2,
-                    WTheme.ICON_ROW,
-                    UIDraw.fade(Colors.ACCENT, o));
-            WDraw.text(
-                    g,
-                    font,
-                    com.pigeostudios.pwp.warfare.client.MatchNames.map(DeployData.mapName),
-                    left.inset(WTheme.ICON_ROW + Spacing.XS, 0, 0, 0),
-                    Align.START,
-                    PWPTheme.Text.HEADING,
-                    true,
-                    o);
-        }
-        // справа: кнопка «Закрыть», левее — флаг, название команды, тикеты
+        int rightStart = margin + titleW + Spacing.LG;
+        // справа: кнопка «Закрыть» (в строке вкладок), в строке заголовка — флаг, тикеты, время и фракция
         Rect close = closeRect(l);
         closeBtn.setBounds(close);
         closeBtn.render(g, mx, my, 0F);
@@ -855,96 +890,258 @@ public class DeployScreen extends Screen {
         // и заголовок колонки «Роли» (бой на стенде 30.11: тост мейн-зоны закрыл его в момент выбора роли)
         if (l.roles().h() > 0) {
             com.pwp.coreclient.ui.UIToast.avoid(
-                    Rect.of(l.roles().x(), l.roles().y(), l.roles().w(), WDraw.headerHeight(height)));
+                    Rect.of(l.roles().x(), l.roles().y(), l.roles().w(), headerH()));
         }
-        Rect right = Rect.of(rightStart, top.y(), Math.max(0, close.x() - Spacing.SM - rightStart), top.h());
-        String team = getPlayerTeam().toUpperCase();
-        boolean isBlue = team.contains("BLUE");
-        String faction = isBlue ? ClientData.BLUE_FACTION : ClientData.RED_FACTION;
-        // фракция из lang («Украина»); своё имя команды — только если фракции нет (сервер шлёт id фракции заглавными)
-        String customName = faction != null && !faction.isEmpty() && !faction.equals("none")
-                ? com.pwp.coreclient.gui.screens.tabs.LobbyText.faction(faction).getString()
-                : (isBlue ? ClientData.customBlueName : ClientData.customRedName);
-        int tickets = isBlue ? ClientData.BLUE_TICKETS : ClientData.RED_TICKETS;
-        Component tk = Component.literal(com.pigeostudios.pwp.warfare.match.TeamVisibility.ticketsText(tickets));
-        int tkW = WTheme.ICON_ROW + Spacing.XXS + font.width(tk);
-        int x = right.right() - tkW;
-        if (right.w() >= tkW) {
-            WDraw.icon(
-                    g,
-                    WarfareIcon.TICKET,
-                    x,
-                    right.centerY() - WTheme.ICON_ROW / 2,
-                    WTheme.ICON_ROW,
-                    UIDraw.fade(PWPTheme.Colors.TEXT_ACCENT, o));
-            UIDraw.text(
+        // тосты на экране K — над картой по центру, мимо колонок «Роли»/«Снаряжение», отрядов, шапки и главной кнопки
+        // (живая игра 02.12: тост мейн-зоны лёг на «Роли» и закрыл «Разведчик»; сдвиг вниз уводил его на снаряжение).
+        // Карты на узком макете нет — остаётся прежний обход справа сверху.
+        if (l.map().w() > 0 && l.map().h() > 0) {
+            com.pwp.coreclient.ui.UIToast.slot(
+                    this,
+                    l.map(),
+                    java.util.List.of(
+                            top,
+                            close.outset(Spacing.XXS),
+                            l.deployButton().outset(Spacing.XXS),
+                            l.roles(),
+                            l.loadout(),
+                            l.squads(),
+                            l.spawns()));
+        }
+        renderHeaderCenter(g, l, o);
+        renderHeaderSide(g, l, rightStart, o);
+    }
+
+    /** Дивизия своей команды из ответа {@code divisionMatchup} (фракция, id, имя ru); null — ещё нет/не выбрана. */
+    private static String[] myDivision;
+
+    private static boolean divisionListening;
+
+    /** Тест-стенд: дивизия в шапке без сервера. */
+    public DeployScreen previewDivision(String faction, String id, String name) {
+        myDivision = name == null || name.isEmpty() ? null : new String[] {faction, id, name};
+        return this;
+    }
+
+    /** Ответ сервера с дивизиями — в кэш шапки (подписка одна на запуск клиента). */
+    private static void requestDivision() {
+        if (!divisionListening) {
+            divisionListening = true;
+            com.pwp.coreclient.network.data.ClientDataResponses.listen((type, json) -> {
+                if (!com.pigeostudios.pwp.warfare.server.DivisionMatchup.TYPE.equals(type)) return;
+                try {
+                    var o = com.google.gson.JsonParser.parseString(json).getAsJsonObject();
+                    String[] d = null;
+                    if (o.has("mine") && o.get("mine").isJsonObject()) {
+                        var m = o.getAsJsonObject("mine");
+                        boolean voting = m.has("voting") && m.get("voting").getAsBoolean();
+                        String name = m.has("division") ? m.get("division").getAsString() : "";
+                        if (!voting && !name.isEmpty()) {
+                            d = new String[] {
+                                m.has("faction") ? m.get("faction").getAsString() : "",
+                                m.has("id") ? m.get("id").getAsString() : "",
+                                name
+                            };
+                        }
+                    }
+                    String[] fd = d;
+                    Minecraft.getInstance().execute(() -> myDivision = fd);
+                } catch (RuntimeException e) {
+                    PWP_LOG.warn("Деплой: битый ответ дивизий", e);
+                }
+            });
+        }
+        com.pwp.coreclient.network.PacketHandler.INSTANCE.sendToServer(new com.pwp.coreclient.network.data.DataRequest(
+                com.pigeostudios.pwp.warfare.server.DivisionMatchup.TYPE, "{}"));
+    }
+
+    private static final org.slf4j.Logger PWP_LOG = org.slf4j.LoggerFactory.getLogger(DeployScreen.class);
+
+    /** Время боя «ЧЧ:ММ:СС» (до старта — нули, как у Squad). */
+    private String matchClock() {
+        long s = preview
+                ? 4163
+                : ClientData.matchStartTime > 0 ? (System.currentTimeMillis() - ClientData.matchStartTime) / 1000L : 0;
+        return String.format("%02d:%02d:%02d", s / 3600, s / 60 % 60, s % 60);
+    }
+
+    /**
+     * Середина шапки как у Squad (A_0820, J_0019): флаг своей фракции, число тикетов и значок билета · время боя и
+     * значок часов. Тикеты врага клиенту не приходят (TeamVisibility) — его группа рисуется только модератору-
+     * наблюдателю, которому их шлют. Не влезает — сначала уходит группа врага, потом флаг.
+     */
+    private void renderHeaderCenter(GuiGraphics g, Layout l, float o) {
+        Rect c = l.headerCenter();
+        if (c.w() <= 0) return;
+        boolean isBlue = getPlayerTeam().toUpperCase().contains("BLUE");
+        String myFaction = preview ? DeployData.blueFaction : isBlue ? ClientData.BLUE_FACTION : ClientData.RED_FACTION;
+        String enFaction = preview ? DeployData.redFaction : isBlue ? ClientData.RED_FACTION : ClientData.BLUE_FACTION;
+        int mine = preview ? DeployData.blueTickets : isBlue ? ClientData.BLUE_TICKETS : ClientData.RED_TICKETS;
+        int enemy = preview
+                ? com.pigeostudios.pwp.warfare.match.TeamVisibility.HIDDEN_TICKETS
+                : isBlue ? ClientData.RED_TICKETS : ClientData.BLUE_TICKETS;
+        Component tk = Component.literal(com.pigeostudios.pwp.warfare.match.TeamVisibility.ticketsText(mine));
+        Component ek = Component.literal(com.pigeostudios.pwp.warfare.match.TeamVisibility.ticketsText(enemy));
+        Component clock = Component.literal(matchClock());
+        ResourceLocation fl = TeamRoster.flag(myFaction);
+        ResourceLocation efl = TeamRoster.flag(enFaction);
+        int ic = WTheme.ICON_ROW, gap = Spacing.XS, sep = Spacing.LG;
+        int flagW = fl != null ? WTheme.FLAG_W + gap : 0;
+        int own = flagW + font.width(tk) + gap + ic;
+        boolean showEnemy = enemy != com.pigeostudios.pwp.warfare.match.TeamVisibility.HIDDEN_TICKETS;
+        int en = showEnemy ? sep + (efl != null ? WTheme.FLAG_W + gap : 0) + font.width(ek) : 0;
+        int time = sep + font.width(clock) + gap + ic;
+        if (own + en + time > c.w()) {
+            showEnemy = false;
+            en = 0;
+        }
+        if (own + time > c.w()) {
+            flagW = 0;
+            own = font.width(tk) + gap + ic;
+        }
+        int x = c.centerX() - (own + en + time) / 2;
+        int ty = c.centerY() - font.lineHeight / 2 + 1;
+        int white = UIDraw.fade(PWPTheme.Text.HEADING, o);
+        if (flagW > 0) {
+            TeamRoster.drawFlag(g, fl, Rect.of(x, c.centerY() - WTheme.FLAG_H / 2, WTheme.FLAG_W, WTheme.FLAG_H));
+            x += flagW;
+        }
+        int ownX = x;
+        UIDraw.text(g, font, tk, x, ty, white, true);
+        x += font.width(tk) + gap;
+        WDraw.icon(g, WarfareIcon.TICKET, x, c.centerY() - ic / 2, ic, white);
+        x += ic;
+        headerTickets = Rect.of(ownX, c.y(), x - ownX, c.h());
+        if (showEnemy) {
+            x += sep;
+            if (efl != null) {
+                TeamRoster.drawFlag(g, efl, Rect.of(x, c.centerY() - WTheme.FLAG_H / 2, WTheme.FLAG_W, WTheme.FLAG_H));
+                x += WTheme.FLAG_W + gap;
+            }
+            UIDraw.text(g, font, ek, x, ty, white, true);
+            x += font.width(ek);
+        }
+        x += sep;
+        int clockX = x;
+        UIDraw.text(g, font, clock, x, ty, white, true);
+        x += font.width(clock) + gap;
+        WDraw.icon(g, WarfareIcon.CLOCK, x, c.centerY() - ic / 2, ic, white);
+        headerClock = Rect.of(clockX, c.y(), x + ic - clockX, c.h());
+    }
+
+    /** Где в шапке нарисованы свои тикеты и часы боя (для подсказок при наведении). */
+    private Rect headerTickets = Rect.of(0, 0, 0, 0), headerClock = Rect.of(0, 0, 0, 0);
+
+    private final com.pwp.coreclient.ui.UITooltip.Hover headerTip = new com.pwp.coreclient.ui.UITooltip.Hover();
+
+    /** Подсказки значков шапки (тикеты, время боя) — общая задержка UI-кита. */
+    private void renderHeaderTip(GuiGraphics g, int mx, int my) {
+        String key = null;
+        com.pwp.coreclient.ui.UITooltip.Content c = null;
+        if (!contextMenu.isVisible() && headerTickets.contains(mx, my)) {
+            key = "tickets";
+            c = new com.pwp.coreclient.ui.UITooltip.Content(
+                    Component.translatable("pwp_ui_game.deploy.tip.tickets"),
+                    java.util.List.of(Component.translatable("pwp_ui_game.deploy.tip.tickets_desc")));
+        } else if (!contextMenu.isVisible() && headerClock.contains(mx, my)) {
+            key = "clock";
+            c = com.pwp.coreclient.ui.UITooltip.Content.of(Component.translatable("pwp_ui_game.deploy.tip.clock"));
+        }
+        headerTip.render(g, key, c, mx, my, width, height);
+    }
+
+    /**
+     * Справа в шапке — имя дивизии крупно (Squad: «6 CANADIAN COMBAT SUPPORT BRIGADE», «ARMED FORCES OF UKRAINE»),
+     * прижато к правому полю; дивизии ещё нет — фракция. Крупно не влезает — обычным шрифтом, и только потом ужимается
+     * (без «…»).
+     */
+    private void renderHeaderSide(GuiGraphics g, Layout l, int titleRight, float o) {
+        Rect s = l.headerSide();
+        int x0 = Math.max(s.x(), titleRight);
+        int w = s.right() - x0;
+        if (w <= 0) return;
+        boolean isBlue = getPlayerTeam().toUpperCase().contains("BLUE");
+        String faction = preview ? DeployData.blueFaction : isBlue ? ClientData.BLUE_FACTION : ClientData.RED_FACTION;
+        Component name;
+        if (myDivision != null) {
+            name = com.pigeostudios.pwp.warfare.util.DivisionNames.of(myDivision[0], myDivision[1], myDivision[2]);
+        } else if (faction != null && !faction.isEmpty() && !faction.equals("none")) {
+            name = com.pwp.coreclient.gui.screens.tabs.LobbyText.faction(faction);
+        } else {
+            String custom = isBlue ? ClientData.customBlueName : ClientData.customRedName;
+            name = Component.literal(custom == null ? "" : custom);
+        }
+        if (name.getString().isEmpty()) return;
+        Component caps = com.pwp.coreclient.ui.UIType.caps(name);
+        var role = com.pwp.coreclient.ui.UIType.Role.TITLE;
+        int big = com.pwp.coreclient.ui.UIType.width(font, caps, role, height);
+        if (big <= w) {
+            com.pwp.coreclient.ui.UIType.drawOnWorld(
+                    g, font, caps, role, s.right() - big, s.y(), height, PWPTheme.Text.PRIMARY, o);
+        } else {
+            // крупно не влезло — обычным шрифтом в две строки высоты заголовка, прижато вправо (не ужимаем: TINY_TEXT)
+            com.pigeostudios.pwp.warfare.client.gui.deploy.DeployText.wrap(
                     g,
                     font,
-                    tk,
-                    x + WTheme.ICON_ROW + Spacing.XXS,
-                    right.centerY() - font.lineHeight / 2 + 1,
-                    UIDraw.fade(PWPTheme.Colors.TEXT_ACCENT, o),
+                    caps,
+                    Rect.of(x0, s.y(), w, Math.max(s.h(), 2 * font.lineHeight + 1)),
+                    UIDraw.fade(PWPTheme.Text.PRIMARY, o),
+                    false,
+                    true,
                     true);
         }
-        int nameRight = x - Spacing.SM;
-        ResourceLocation fl = TeamRoster.flag(faction);
-        int teamColor = isBlue ? WTheme.TEAM_BLUE : WTheme.TEAM_RED;
-        int nameW = Math.min(
-                font.width(customName == null ? "" : customName),
-                Math.max(0, nameRight - right.x() - WTheme.FLAG_W - Spacing.XS));
-        int fx = nameRight - nameW - (fl != null ? WTheme.FLAG_W + Spacing.XS : 0);
-        if (fx >= right.x()) {
-            if (fl != null) {
-                TeamRoster.drawFlag(
-                        g, fl, Rect.of(fx, right.centerY() - WTheme.FLAG_H / 2, WTheme.FLAG_W, WTheme.FLAG_H));
-            }
-            WDraw.text(
-                    g,
-                    font,
-                    Component.literal(customName == null ? "" : customName),
-                    Rect.of(nameRight - nameW, right.y(), nameW, right.h()),
-                    Align.START,
-                    teamColor,
-                    true,
-                    o);
-        }
+    }
+
+    /**
+     * Плоская колонка «как Squad» ({@link com.pwp.coreclient.ui.UIFlatColumn}); возвращает область содержимого с теми
+     * же полями, что прежний {@code WDraw.panel} (по ним считаются клики списков).
+     */
+    private Rect flatPanel(GuiGraphics g, Rect r, Component title, Component aside, float o) {
+        com.pwp.coreclient.ui.UIFlatColumn.draw(g, font, r, title, aside, o);
+        return r.inset(Spacing.XS, headerH() + Spacing.XS, Spacing.XS, Spacing.XS);
     }
 
     private void renderSquadColumn(GuiGraphics g, Layout l, int mx, int my, float o) {
         boolean narrow = isNarrow(l);
         if (narrow) renderSquadCompact(g, l, mx, my, o);
         if (l.squads().w() <= 0) return;
-        WDraw.panel(
+        flatPanel(
                 g,
-                font,
                 l.squads(),
-                WDraw.headerHeight(height),
-                WarfareIcon.SQUAD,
                 Component.translatable("gui.pwpwarfare.deploy.squads.title"),
-                Component.literal(String.valueOf(DeployData.squads.size())),
+                // узко: справа в шапке — переключатель «Роли», счётчик не встаёт
+                narrow ? null : Component.literal(String.valueOf(DeployData.squads.size())),
                 o);
         Rect list = l.squadList();
-        boolean applyVisible = applyCmdVisible();
+        var cmd = cmdButton();
+        boolean applyVisible = cmd != com.pigeostudios.pwp.warfare.match.CommanderOffice.Button.NONE;
+        applyCmdBtn.label(cmdButtonLabel(cmd));
         applyCmdBtn.setVisible(applyVisible);
-        // список отрядов рисует SquadUIHelper в своих координатах (x от 5, y от 0)
-        if (ClientData.clientSquads.isEmpty() || Minecraft.getInstance().level == null) {
-            WDraw.emptyState(
+        renderCommanderRow(g, l, applyVisible, mx, my, o);
+        if (!SquadList.hasSquads()) {
+            // пусто — одна серая строка под строкой командира (Squad колонку просто не заполняет)
+            Rect empty = Rect.of(list.x(), l.commanderRow().bottom() + Spacing.XS, list.w(), font.lineHeight);
+            com.pigeostudios.pwp.warfare.client.gui.deploy.DeployText.fit(
                     g,
                     font,
-                    list,
-                    WarfareIcon.SQUAD,
                     Component.translatable("gui.pwpwarfare.deploy.squads.empty"),
-                    Component.translatable("gui.pwpwarfare.deploy.squads.empty_hint"),
-                    o);
+                    empty.x() + Spacing.XS,
+                    empty.y(),
+                    empty.w() - Spacing.XS,
+                    UIDraw.fade(PWPTheme.Text.MUTED, o),
+                    false);
         } else {
-            g.enableScissor(list.x(), list.y(), list.right(), list.bottom());
-            SquadList.render(g, list, squadInset(l, applyVisible), mx, my, expandedSquads);
+            // строки высокие (5 % экрана) — список прокручивается колесом под строкой командира, рисуются целые строки
+            Rect area = squadArea(l);
+            int content = SquadList.contentHeight(area, 0, expandedSquads, height);
+            squadScroll = Math.max(0, Math.min(squadScroll, content - area.h()));
+            g.enableScissor(area.x(), area.y(), area.right(), area.bottom());
+            SquadList.render(g, area, -squadScroll, mx, my, expandedSquads, height);
             g.disableScissor();
-            SquadList.renderTooltip(g, mx, my);
-        }
-        if (applyVisible) {
-            applyCmdBtn.setBounds(l.applyCmd());
-            applyCmdBtn.render(g, mx, my, 0F);
+            WDraw.scrollbar(g, area, content, squadScroll, o);
+            SquadList.renderTooltip(g, mx, my, contextMenu.isVisible() || mapCtx.visible);
+            // лидер несёт бойца: зоны поверх колонки и ник у курсора (Squad)
+            SquadList.renderDrag(g, area, mx, my);
         }
 
         // создание отряда (только без отряда; на узком — в строке отряда)
@@ -998,7 +1195,7 @@ public class DeployScreen extends Screen {
                 head.centerY() - WTheme.ICON_SMALL / 2,
                 WTheme.ICON_SMALL,
                 UIDraw.fade(PWPTheme.Text.CAPTION, o));
-        WDraw.text(
+        com.pigeostudios.pwp.warfare.client.gui.deploy.DeployText.text(
                 g,
                 font,
                 Component.translatable("gui.pwpwarfare.deploy.chat.title"),
@@ -1018,11 +1215,23 @@ public class DeployScreen extends Screen {
                 input.y() - head.bottom() - Spacing.XXS);
         g.enableScissor(history.x(), history.y(), history.right(), history.bottom());
         int y = history.y();
+        // строки чата переносятся по словам (как у Squad), не режутся «…»; рисуются только целые строки
+        outer:
         for (int ci = 0; ci < ClientData.menuChatHistory.size(); ci++) {
-            if (y + font.lineHeight > history.bottom()) break;
-            Component msg = UIDraw.ellipsize(font, ClientData.menuChatHistory.get(ci), history.w());
-            UIDraw.text(g, font, msg, history.x(), y, UIDraw.fade(PWPTheme.Text.MUTED, o), false);
-            y += font.lineHeight + 1;
+            Component msg = ClientData.menuChatHistory.get(ci);
+            for (String line : com.pigeostudios.pwp.warfare.client.gui.deploy.DeployText.lines(
+                    font, msg, Math.max(1, history.w()), 0)) {
+                if (y + font.lineHeight > history.bottom()) break outer;
+                UIDraw.text(
+                        g,
+                        font,
+                        Component.literal(line).withStyle(msg.getStyle()),
+                        history.x(),
+                        y,
+                        UIDraw.fade(PWPTheme.Text.MUTED, o),
+                        false);
+                y += font.lineHeight + 1;
+            }
         }
         g.disableScissor();
         // канал: ALL / TEAM / SQD — цвет по каналу, клик переключает
@@ -1030,7 +1239,8 @@ public class DeployScreen extends Screen {
         float chH = hover.get("channel", channel.contains(mx, my));
         UIDraw.rect(g, channel, UIDraw.fade(Colors.withAlpha(chColor, WTheme.PILL_ALPHA + Math.round(0x30 * chH)), o));
         UIDraw.outline(g, channel, UIDraw.fade(chColor, o));
-        WDraw.text(g, font, channelLabel(), channel, Align.CENTER, chColor, false, o);
+        com.pigeostudios.pwp.warfare.client.gui.deploy.DeployText.text(
+                g, font, channelLabel(), channel, Align.CENTER, chColor, false, o);
         WDraw.field(g, field, chatInput.isFocused(), o);
         placeField(chatInput, field);
         chatInput.setVisible(true);
@@ -1040,13 +1250,9 @@ public class DeployScreen extends Screen {
     private void renderSquadCompact(GuiGraphics g, Layout l, int mx, int my, float o) {
         chatInput.setVisible(false);
         applyCmdBtn.setVisible(false);
-        Rect toggle = narrowToggle(l);
-        renderNarrowToggle(g, toggle, mx, my, o);
-        Rect row = Rect.of(
-                l.createRow().x(),
-                l.createRow().y(),
-                toggle.x() - Spacing.XS - l.createRow().x(),
-                l.createRow().h());
+        // строка отряда — во всю ширину колонки (переключатель «Отряды | Роли» — в шапке колонки): раньше кнопки
+        // делили её с переключателем и резались — «Созд…», «В ОТ…» (slot3)
+        Rect row = l.createRow();
         if (mySquadId >= 0) {
             squadInput.setVisible(false);
             createSquadBtn.setVisible(false);
@@ -1069,15 +1275,16 @@ public class DeployScreen extends Screen {
                     is,
                     UIDraw.fade(PWPTheme.Text.ACCENT, o));
             Component t = Component.translatable("gui.pwpwarfare.deploy.squads.mine", name, members);
-            WDraw.text(
+            // длинное имя — переносом в две строки (аудит slot4: ужатая строка лезла на «Карта | Снаряжение»)
+            com.pigeostudios.pwp.warfare.client.gui.deploy.DeployText.wrap(
                     g,
                     font,
                     t,
                     row.inset(is + 2 * Spacing.XS, 0, Spacing.XS, 0),
-                    Align.START,
-                    PWPTheme.Text.BODY,
+                    UIDraw.fade(PWPTheme.Text.BODY, o),
                     false,
-                    o);
+                    true,
+                    false);
             return;
         }
         // узко: без поля названия (имя даст сервер) — две кнопки пополам, подписи целиком
@@ -1102,35 +1309,138 @@ public class DeployScreen extends Screen {
                 narrowSquads ? "gui.pwpwarfare.deploy.roles.title" : "gui.pwpwarfare.deploy.squads.title");
     }
 
-    /** Кнопка «Отряды / Роли» справа в строке отряда (узкий экран). */
+    /**
+     * Переключатель «Отряды / Роли» — справа в шапке левой колонки (узкий экран), как вкладка «Карта | Снаряжение» в
+     * шапке колонки карты: подпись без плашки, подсветка при наведении.
+     */
     private Rect narrowToggle(Layout l) {
-        Rect row = l.createRow();
-        int w = Math.min(font.width(narrowToggleLabel()) + 2 * Spacing.SM, row.w() / 3);
-        return row.rightStrip(w);
+        Rect panel = narrowSquads ? l.squads() : l.roles();
+        if (panel.w() <= 0 || panel.h() <= 0) return Rect.of(0, 0, 0, 0);
+        Rect head = panel.top(headerH() - Spacing.ACCENT_BAR);
+        int w = Math.min(font.width(narrowToggleLabel()) + 2 * Spacing.SM, head.w() / 2);
+        return Rect.of(head.right() - w - Spacing.XXS, head.y() + Spacing.XXS, w, head.h() - 2 * Spacing.XXS);
     }
 
     private void renderNarrowToggle(GuiGraphics g, Rect r, int mx, int my, float o) {
+        if (r.w() <= 0) return;
         boolean over = r.contains(mx, my);
-        UIDraw.glass(g, r, o, narrowSquads || over);
-        if (narrowSquads) UIDraw.accentBarH(g, r.x(), r.bottom() - 1, r.w(), 1, UIDraw.fade(PWPTheme.Colors.ACCENT, o));
-        WDraw.text(
+        if (over) UIDraw.rect(g, r, UIDraw.fade(WTheme.ROW_HOVER, o));
+        com.pigeostudios.pwp.warfare.client.gui.deploy.DeployText.text(
                 g,
                 font,
                 narrowToggleLabel(),
                 r,
                 Align.CENTER,
-                narrowSquads || over ? PWPTheme.Text.HEADING : PWPTheme.Text.MUTED,
+                over ? PWPTheme.Text.HEADING : PWPTheme.Text.MUTED,
                 false,
                 o);
     }
 
-    private static boolean applyCmdVisible() {
-        return Minecraft.getInstance().player != null && SquadUIHelper.isApplyCmdVisible();
+    private boolean applyCmdVisible() {
+        return cmdButton() != com.pigeostudios.pwp.warfare.match.CommanderOffice.Button.NONE;
     }
 
-    /** Отступ списка отрядов под кнопку «стать командиром». */
-    private static int squadInset(Layout l, boolean applyVisible) {
-        return applyVisible ? l.applyCmd().h() + Spacing.XS : 0;
+    /**
+     * Кнопка строки командира ({@code CommanderOffice}, как у Squad): лидеру без командира — «Стать командиром»,
+     * кандидату — «Снять кандидатуру», командиру — «Сложить полномочия». Превью — «Стать командиром», пока в фикстуре
+     * нет командира.
+     */
+    private com.pigeostudios.pwp.warfare.match.CommanderOffice.Button cmdButton() {
+        var none = com.pigeostudios.pwp.warfare.match.CommanderOffice.Button.NONE;
+        if (preview)
+            return SquadList.previewCmdId < 0
+                    ? com.pigeostudios.pwp.warfare.match.CommanderOffice.Button.VOLUNTEER
+                    : none;
+        var mc = Minecraft.getInstance();
+        if (mc.player == null) return none;
+        String me = mc.player.getScoreboardName();
+        boolean blue = getPlayerTeam().toUpperCase().contains("BLUE");
+        WarfareWorldData.Squad sq = SquadUIHelper.mySquad();
+        String cand = blue ? ClientData.blueCmdCandidateName : ClientData.redCmdCandidateName;
+        return com.pigeostudios.pwp.warfare.match.CommanderOffice.button(
+                sq != null && me.equals(sq.leader),
+                sq != null ? sq.id : -1,
+                blue ? ClientData.blueCMDId : ClientData.redCMDId,
+                blue ? ClientData.blueCmdVoteActive : ClientData.redCmdVoteActive,
+                me.equals(cand));
+    }
+
+    /** Подпись кнопки строки командира по её состоянию. */
+    private Component cmdButtonLabel(com.pigeostudios.pwp.warfare.match.CommanderOffice.Button b) {
+        return switch (b) {
+            case WITHDRAW -> Component.translatable("pwp_ui_game.cmd.withdraw");
+            case RESIGN -> Component.translatable("pwp_ui_game.cmd.resign");
+            default -> Component.translatable("gui.pwpwarfare.deploy.squad.apply_cmd");
+        };
+    }
+
+    /** Прокрутка списка отрядов (px). */
+    private int squadScroll;
+
+    /** Область списка отрядов — под строкой командира (она всегда первая и не прокручивается). */
+    private static Rect squadArea(Layout l) {
+        Rect list = l.squadList();
+        Rect cmd = l.commanderRow();
+        if (cmd.h() <= 0) return list;
+        int top = cmd.bottom() + Spacing.XS;
+        return Rect.of(list.x(), top, list.w(), Math.max(0, list.bottom() - top));
+    }
+
+    /**
+     * Строка командира — первой в колонке отрядов, как у Squad (A_0820 «HanzoStyle [VOLUNTEER]», J_0019 «COMMANDER
+     * PENDING»): жёлтый кружок со звездой, ник командира (лидер командного отряда) или «Командир не выбран», идёт
+     * голосование — «Выборы командира: ник»; справа «Стать командиром», пока можно подать заявку.
+     */
+    private void renderCommanderRow(GuiGraphics g, Layout l, boolean applyVisible, int mx, int my, float o) {
+        Rect row = l.commanderRow();
+        if (row.h() <= 0) return;
+        UIDraw.rect(g, row, UIDraw.fade(PWPTheme.Styles.Cell.BG, o));
+        int d = Math.min(font.lineHeight + 5, row.h() - 4);
+        float rad = d / 2F;
+        int bx = row.x() + 3, by = row.centerY() - d / 2;
+        MapDraw.arc(g, bx + rad, by + rad, 0F, rad, 0, 360, UIDraw.fade(PWPTheme.Colors.ACCENT, o));
+        int is = Math.max(6, d - 4);
+        WDraw.icon(g, WarfareIcon.STAR, bx + (d - is) / 2, by + (d - is) / 2, is, 0xFF1A1A1A);
+        String team = getPlayerTeam().toUpperCase();
+        boolean blue = team.contains("BLUE");
+        int cmdId = preview ? SquadList.previewCmdId : blue ? ClientData.blueCMDId : ClientData.redCMDId;
+        String commander = null;
+        if (preview) {
+            if (cmdId >= 0 && SquadList.previewSquads != null)
+                for (var sq : SquadList.previewSquads) if (sq.id == cmdId) commander = sq.leader;
+        } else if (cmdId != -1) {
+            for (var sq : ClientData.clientSquads) if (sq.id == cmdId) commander = sq.leader;
+        }
+        boolean vote = !preview && (blue ? ClientData.blueCmdVoteActive : ClientData.redCmdVoteActive);
+        Component text;
+        int color;
+        if (commander != null && !commander.isEmpty()) {
+            text = Component.literal(commander);
+            color = PWPTheme.Text.HEADING;
+        } else if (vote) {
+            String cand = blue ? ClientData.blueCmdCandidateName : ClientData.redCmdCandidateName;
+            text = Component.translatable("pwp_ui_game.deploy.commander.vote", cand == null ? "" : cand);
+            color = PWPTheme.Colors.TEXT_ACCENT;
+        } else {
+            text = com.pwp.coreclient.ui.UIType.caps(Component.translatable("pwp_ui_game.deploy.commander.pending"));
+            color = PWPTheme.Text.HEADING;
+        }
+        int tx = bx + d + Spacing.XS;
+        int right = applyVisible ? l.applyCmd().x() - Spacing.XS : row.right() - Spacing.XS;
+        // рядом с кнопкой «КОМАНДИР НЕ ВЫБРАН» не влезал в строку («КОМАНДИР Н…») — перенос по словам в высоту строки
+        com.pigeostudios.pwp.warfare.client.gui.deploy.DeployText.wrap(
+                g,
+                font,
+                text,
+                Rect.of(tx, row.y() + 1, Math.max(0, right - tx), Math.max(0, row.h() - 2)),
+                UIDraw.fade(color, o),
+                false,
+                true,
+                false);
+        if (applyVisible) {
+            applyCmdBtn.setBounds(l.applyCmd());
+            applyCmdBtn.render(g, mx, my, 0F);
+        }
     }
 
     private Rect channelRect(Rect input) {
@@ -1182,50 +1492,46 @@ public class DeployScreen extends Screen {
 
     /** Центр колонки: карта всегда видна (как в Squad), точки спавна кликаются прямо на ней. */
     private void renderRight(GuiGraphics g, Layout l, int mx, int my, float pt, float o) {
-        int headerH = WDraw.headerHeight(height);
-        Component controls = Component.translatable("gui.pwpwarfare.deploy.map.controls");
-        // подсказка управления в шапке — только если влезает рядом с заголовком (иначе наезжала на него)
-        if (font.width(Component.translatable("gui.pwpwarfare.deploy.map.title"))
-                        + font.width(controls)
-                        + WTheme.ICON_ROW
-                        + 4 * Spacing.SM
-                > l.mapPanel().w()) {
-            controls = null;
+        // колонка карты «как Squad»: плоская колонка; выбрал роль — колонку занимают снаряжение и боец
+        // (SQUAD_KIT_MENU.md §1), переключатель «Карта | Снаряжение» — справа в шапке колонки
+        // режим снаряжения — «СНАРЯЖЕНИЕ : РОЛЬ», как LOADOUT : COMBAT ENGINEER у Squad
+        int capW = (l.panelSwitch().w() > 0 ? l.panelSwitch().x() : l.mapPanel().right())
+                - l.mapPanel().x()
+                - 8;
+        Component caption = compactLoadout
+                ? loadoutCaption(font, selectedKit, capW)
+                : Component.translatable("gui.pwpwarfare.deploy.map.title");
+        com.pwp.coreclient.ui.UIFlatColumn.draw(g, font, l.mapPanel(), caption, o);
+        renderPanelSwitch(g, l, mx, my, o);
+        if (compactLoadout) {
+            renderKitView(g, l, mx, my, o);
+            mapHoverSpawn = "";
+            return;
         }
-        if (Minecraft.getInstance().player == null || Minecraft.getInstance().level == null) {
-            Rect c = WDraw.panel(
+        if (preview && (Minecraft.getInstance().player == null || Minecraft.getInstance().level == null)) {
+            // галерея без мира: условная карта (сетка, дороги, точки спавна) вместо заглушки — сравнение со Squad
+            renderPreviewMap(g, l.map(), mx, my, o);
+        } else if (Minecraft.getInstance().player == null || Minecraft.getInstance().level == null) {
+            WDraw.emptyState(
                     g,
                     font,
-                    l.mapPanel(),
-                    headerH,
+                    l.map(),
                     WarfareIcon.MAP,
-                    Component.translatable("gui.pwpwarfare.deploy.map.title"),
+                    Component.translatable("gui.pwpwarfare.deploy.map.no_world"),
                     null,
                     o);
-            WDraw.emptyState(
-                    g, font, c, WarfareIcon.MAP, Component.translatable("gui.pwpwarfare.deploy.map.no_world"), null, o);
             mapHoverSpawn = "";
         } else {
-            WDraw.panel(
-                    g,
-                    font,
-                    l.mapPanel(),
-                    headerH,
-                    WarfareIcon.MAP,
-                    Component.translatable("gui.pwpwarfare.deploy.map.title"),
-                    controls,
-                    o);
             if (mapNeedsInit || !l.map().equals(lastMapRect)) initRightMap(l.map());
             rightMapRenderer.tickAnim();
             rightMapRenderer.render(g, mx, my, pt);
             renderSpawnOverlay(g, l, mx, my);
-            UIDraw.outline(g, l.map().outset(1), UIDraw.fade(PWPTheme.Styles.Glass.BORDER, o));
             renderMapPlates(g, l.map(), mx, my, o);
             mapCtx.render(g, mx, my);
             if (pathActive) {
                 Rect hint = l.map().top(font.lineHeight + Spacing.SM).inset(Spacing.XS, Spacing.XS, Spacing.XS, 0);
                 UIDraw.rect(g, hint.outset(Spacing.XXS), UIDraw.fade(PWPTheme.Styles.Tooltip.BG, o));
-                WDraw.text(
+                com.pigeostudios.pwp.warfare.client.gui.deploy.DeployText.text(
                         g,
                         font,
                         Component.translatable("gui.pwpwarfare.deploy.map.path_hint"),
@@ -1236,32 +1542,159 @@ public class DeployScreen extends Screen {
                         o);
             }
         }
-        // справа внизу: снаряжение (альтернативы) + кукла в выбранном ките (если есть место)
+    }
+
+    /** Мир фикстуры для условной карты: квадрат ±1200 блоков. */
+    private static final int PREVIEW_MAP_HALF = 1200;
+
+    /**
+     * Тест-стенд: условная карта на месте карты матча — песочный фон, поля, дорога, река, сетка квадратов и точки
+     * спавна фикстуры кольцами с подписями (как на настоящей карте деплоя: выбранная — акцентом, недоступная —
+     * красным). Ничего не шлёт, данных мира не читает.
+     */
+    private void renderPreviewMap(GuiGraphics g, Rect map, int mx, int my, float o) {
+        if (map.w() <= 0 || map.h() <= 0) return;
+        int side = Math.min(map.w(), map.h());
+        Rect m = Rect.of(map.centerX() - side / 2, map.centerY() - side / 2, side, side);
+        UIDraw.rect(g, map, UIDraw.fade(0xFF2A2822, o));
+        UIDraw.rect(g, m, UIDraw.fade(0xFFB9A57E, o));
+        g.enableScissor(m.x(), m.y(), m.right(), m.bottom());
+        // поля и перелески — прямоугольники разных тонов (детерминированно от размера)
+        int[] tones = {0xFFA8996F, 0xFFC4B28A, 0xFF8E8A5E, 0xFF9FA070};
+        for (int i = 0; i < 14; i++) {
+            int px = m.x() + (int) ((i * 0.37 % 1.0) * side);
+            int py = m.y() + (int) ((i * 0.61 % 1.0) * side);
+            int pw = side / 6 + (i * 7 % 5) * side / 40;
+            int ph = side / 8 + (i * 3 % 4) * side / 40;
+            UIDraw.rect(g, Rect.of(px, py, pw, ph), UIDraw.fade(tones[i % tones.length], o));
+        }
+        // река — ступенчатая полоса, дорога — светлая диагональ
+        for (int x = 0; x < side; x += 2) {
+            int ry = m.y() + side * 3 / 4 + (int) (Math.sin(x / (double) side * 7.0) * side / 18);
+            g.fill(m.x() + x, ry, m.x() + x + 2, ry + Math.max(2, side / 60), UIDraw.fade(0xFF5F7D86, o));
+            int dy = m.y() + side / 5 + x * 3 / 5;
+            g.fill(m.x() + x, dy, m.x() + x + 2, dy + 2, UIDraw.fade(0xFFE2D6B6, o));
+        }
+        // сетка квадратов 7 × 7 (волосяные линии)
+        for (int i = 1; i < 7; i++) {
+            int gx = m.x() + side * i / 7, gy = m.y() + side * i / 7;
+            UIDraw.vline(g, gx, m.y(), m.bottom(), UIDraw.fade(0x40000000, o));
+            g.fill(m.x(), gy, m.right(), gy + 1, UIDraw.fade(0x40000000, o));
+        }
+        // точки спавна: кольцо и подпись (выбранная/наведённая — со статусом), без наложений подписей
+        spawnLabels.reset(m.x(), m.y(), m.w(), m.h());
+        for (var sp : DeployData.spawns) {
+            float sx = (float) (m.x() + (sp.pos().getX() + PREVIEW_MAP_HALF) / (2.0 * PREVIEW_MAP_HALF) * side);
+            float sy = (float) (m.y() + (sp.pos().getZ() + PREVIEW_MAP_HALF) / (2.0 * PREVIEW_MAP_HALF) * side);
+            boolean off = SpawnPanel.blocked(sp);
+            boolean sel = sp.id().equals(selectedSpawn);
+            int color = off
+                    ? WTheme.DEPLOY_SPAWN_RING_OFF
+                    : sel ? WTheme.DEPLOY_SPAWN_RING_SELECTED : WTheme.DEPLOY_SPAWN_RING;
+            float r = sel ? WTheme.DEPLOY_SPAWN_RING_SEL_R : WTheme.DEPLOY_SPAWN_RING_R;
+            MapDraw.arc(g, sx, sy, r - 1.5F, r, 0, 360, UIDraw.fade(color, o));
+            int ri = (int) Math.ceil(r);
+            spawnLabels.block((int) sx - ri, (int) sy - ri, 2 * ri, 2 * ri);
+        }
+        for (var sp : DeployData.spawns) {
+            float sx = (float) (m.x() + (sp.pos().getX() + PREVIEW_MAP_HALF) / (2.0 * PREVIEW_MAP_HALF) * side);
+            float sy = (float) (m.y() + (sp.pos().getZ() + PREVIEW_MAP_HALF) / (2.0 * PREVIEW_MAP_HALF) * side);
+            boolean off = SpawnPanel.blocked(sp);
+            boolean sel = sp.id().equals(selectedSpawn);
+            Component label = Component.literal(sp.name());
+            if (sel) label = label.copy().append("  ").append(SpawnPanel.statusText(sp.status()));
+            int tc = off ? WTheme.DEPLOY_SPAWN_RING_OFF : sel ? PWPTheme.Colors.TEXT_ACCENT : PWPTheme.Text.HEADING;
+            int ri = (int) Math.ceil(sel ? WTheme.DEPLOY_SPAWN_RING_SEL_R : WTheme.DEPLOY_SPAWN_RING_R);
+            var spot = spawnLabels.place(
+                    (int) sx,
+                    (int) sy,
+                    ri,
+                    MapDraw.labelWidth(font, label),
+                    MapDraw.labelHeight(font),
+                    Spacing.XXS,
+                    com.pigeostudios.pwp.warfare.map.LabelPlacer.ABOVE_FIRST);
+            if (spot != null) MapDraw.labelAt(g, font, label, spot.x(), spot.y(), UIDraw.fade(tc, o));
+        }
+        g.disableScissor();
+        mapHoverSpawn = "";
+    }
+
+    /** Снаряжение и боец на месте карты (как меню кита Squad): слева панель кита, справа боец в полный рост. */
+    private void renderKitView(GuiGraphics g, Layout l, int mx, int my, float o) {
         if (l.loadout().h() <= 0) return;
-        Rect lc = WDraw.panel(
-                g,
-                font,
-                l.loadout(),
-                headerH,
-                WarfareIcon.BACKPACK,
-                Component.translatable("gui.pwpwarfare.deploy.loadout.panel"),
-                null,
-                o);
-        loadout.render(g, lc, mx, my, selectedKit, o);
+        loadout.render(g, l.loadout(), mx, my, selectedKit, o);
         if (l.portrait().w() <= 0) return;
-        UIDraw.glass(g, l.portrait(), o, false);
-        Rect pa = l.portrait().inset(Spacing.XS);
-        portrait.render(g, pa, mx, my, getSelectedWeapon(), getSelectedArmor(), o);
-        Rect tip = pa.bottomStrip(font.lineHeight + Spacing.XXS);
-        WDraw.text(
-                g,
-                font,
-                Component.translatable("gui.pwpwarfare.deploy.portrait.rotate"),
-                tip,
-                Align.CENTER,
-                PWPTheme.Text.MUTED,
-                false,
-                o);
+        var p = com.pwp.coreclient.ui.layout.DeployKitLayout.portrait(
+                l.portrait(), font.lineHeight, font.lineHeight * PWPTheme.Text.SCALE_TITLE);
+        portrait.render(g, p.figure(), mx, my, getSelectedWeapon(), getSelectedArmor(), o);
+        renderRoleCaption(g, p, kitRecord().orElse(null), selectedKit, o);
+    }
+
+    /**
+     * Шапка колонки снаряжения: «СНАРЯЖЕНИЕ : РОЛЬ», а если не влезает до переключателя — просто «СНАРЯЖЕНИЕ» (имя роли
+     * крупно под бойцом; аудит slot4: «…» в заголовке и наложение на «Карта | Снаряжение»).
+     */
+    static Component loadoutCaption(net.minecraft.client.gui.Font font, String kit, int maxW) {
+        Component full = Component.translatable("pwp_ui_game.deploy.loadout.title", DeployData.getDisplayName(kit));
+        if (font.width(com.pwp.coreclient.ui.UIType.caps(full)) <= maxW) return full;
+        return Component.translatable("gui.pwpwarfare.deploy.loadout.panel");
+    }
+
+    /** Окно вариантов ствола открывается поверх колонки ролей и точек (как у Squad). */
+    private static Rect variantArea(Layout l) {
+        Rect a = l.roles().h() > 0 ? l.roles() : l.spawns();
+        int bottom = Math.max(l.spawns().bottom(), l.chat().bottom());
+        return Rect.of(a.x(), a.y(), a.w(), Math.max(0, bottom - a.y()));
+    }
+
+    /**
+     * Подпись роли под бойцом, как у Squad (SQUAD_KIT_MENU.md §2.7): значок роли, имя КАПС крупно, зелёная линия 2 px,
+     * описание до трёх строк. Общая для K и {@link KitPreviewScreen}.
+     */
+    static void renderRoleCaption(
+            GuiGraphics g,
+            com.pwp.coreclient.ui.layout.DeployKitLayout.Portrait p,
+            DeployData.KitRecord kit,
+            String kitName,
+            float o) {
+        var font = Minecraft.getInstance().font;
+        if (p.name().h() <= 0) return;
+        String file = DeployData.kitIconFileName(kitName == null ? "" : kitName);
+        ResourceLocation tex = ResourceLocation.tryBuild("pwpwarfare", "textures/gui/kits/" + file + ".png");
+        if (tex != null
+                && Minecraft.getInstance().getResourceManager().getResource(tex).isPresent()) {
+            int is = Math.min(p.icon().w(), p.icon().h());
+            int ix = p.icon().x(), iy = p.icon().centerY() - is / 2;
+            UIDraw.blitTinted(g, UIDraw.fade(0xFFFFFFFF, o), () -> g.blit(tex, ix, iy, 0, 0, is, is, is, is));
+        }
+        Component name = com.pwp.coreclient.ui.UIType.caps(Component.literal(DeployData.getDisplayName(kitName)));
+        var role = com.pwp.coreclient.ui.UIType.Role.TITLE;
+        int sh = Minecraft.getInstance().getWindow().getGuiScaledHeight();
+        int big = com.pwp.coreclient.ui.UIType.width(font, name, role, sh);
+        if (big <= p.name().w()) {
+            com.pwp.coreclient.ui.UIType.drawOnWorld(
+                    g, font, name, role, p.name().x(), p.name().y(), sh, PWPTheme.Text.PRIMARY, o);
+        } else {
+            // длинное имя — ×1 в две строки высоты крупного шрифта (не ужимаем)
+            com.pigeostudios.pwp.warfare.client.gui.deploy.DeployText.wrap(
+                    g, font, name, p.name(), UIDraw.fade(PWPTheme.Text.PRIMARY, o), true, true, false);
+        }
+        UIDraw.rect(g, p.rule(), UIDraw.fade(WTheme.STATUS_OK, o));
+        String desc = kit != null ? kit.description() : null;
+        Component what = kitName == null ? null : RoleGrid.whatYouDo(kitName);
+        int maxLines = com.pwp.coreclient.ui.layout.DeployKitLayout.DESC_LINES;
+        int dw = Math.max(1, p.desc().w());
+        Component text = desc != null && !desc.isEmpty() ? Component.literal(desc) : what;
+        // описание длиннее трёх строк — короткая фраза роли «что делаешь» (вместо обрезки «…»)
+        if (text != null
+                && what != null
+                && com.pwp.coreclient.ui.layout.WordWrap.wrap(text.getString(), dw, 0, font::width)
+                                .size()
+                        > maxLines) text = what;
+        if (text != null) {
+            com.pigeostudios.pwp.warfare.client.gui.deploy.DeployText.wrap(
+                    g, font, text, p.desc(), UIDraw.fade(PWPTheme.Text.BODY, o), false, false, false);
+        }
     }
 
     /**
@@ -1283,7 +1716,7 @@ public class DeployScreen extends Screen {
             UIDraw.accentBar(
                     g, plate.x(), plate.y(), plate.h(), Spacing.ACCENT_BAR, UIDraw.fade(PWPTheme.Colors.ACCENT, o));
             Rect in = plate.inset(Spacing.SM, Spacing.XS, Spacing.SM, Spacing.XS);
-            WDraw.text(
+            com.pigeostudios.pwp.warfare.client.gui.deploy.DeployText.text(
                     g,
                     font,
                     Component.translatable(
@@ -1307,7 +1740,8 @@ public class DeployScreen extends Screen {
             UIDraw.glass(g, plate, o, true);
             UIDraw.accentBar(
                     g, plate.x(), plate.y(), plate.h(), Spacing.ACCENT_BAR, UIDraw.fade(PWPTheme.Colors.DANGER, o));
-            WDraw.text(g, font, cause, plate.inset(Spacing.SM, 0), Align.CENTER, PWPTheme.Text.DANGER, false, o);
+            com.pigeostudios.pwp.warfare.client.gui.deploy.DeployText.text(
+                    g, font, cause, plate.inset(Spacing.SM, 0), Align.CENTER, PWPTheme.Text.DANGER, false, o);
         }
     }
 
@@ -1324,7 +1758,7 @@ public class DeployScreen extends Screen {
         Rect map = l.map();
         String hit = !mapCtx.visible && map.contains(mx, my) ? getSpawnAtMap(mx, my) : null;
         mapHoverSpawn = hit != null ? hit : "";
-        int headerH = WDraw.headerHeight(height);
+        int headerH = headerH();
         String listHover =
                 spawns.hoveredId(mx, my, l.spawns().inset(Spacing.XS, headerH + Spacing.XS, Spacing.XS, Spacing.XS));
         var v = rightMapRenderer.view(p);
@@ -1341,6 +1775,8 @@ public class DeployScreen extends Screen {
             com.pigeostudios.pwp.warfare.client.gui.map.MapHud.blockHud(
                     spawnLabels, font, rightMapRenderer.view(viewer));
         }
+        // значки самой карты (мейн, техника, точки) и её подписи — тоже заняты: «Основа» не ложится на машину
+        for (int[] r : rightMapRenderer.occupied()) spawnLabels.block(r[0], r[1], r[2] - r[0], r[3] - r[1]);
         var ordered = new java.util.ArrayList<>(DeployData.spawns);
         ordered.sort(java.util.Comparator.comparingInt(sp -> sp.id().equals(selectedSpawn)
                 ? 0
@@ -1388,6 +1824,22 @@ public class DeployScreen extends Screen {
         boolean dead = p.isDeadOrDying() || ClientData.DOWNED_PLAYERS.contains(p.getId());
         var kit = kitRecord();
         DeployData.SpawnPoint sp = spawnById(selectedSpawn);
+        var rb = roleButton(dead);
+        if (rb == com.pigeostudios.pwp.warfare.match.RoleView.Button.UNAVAILABLE && kit.isPresent()) {
+            // кнопка «Роль недоступна» — причина здесь же, без наведения (Squad: баннер правила)
+            String reason = kit.get().reason();
+            return reason == null || reason.isEmpty()
+                    ? Component.translatable("gui.pwpwarfare.deploy.hint.kit_unavailable")
+                    : Component.translatable(
+                            "gui.pwpwarfare.deploy.hint.kit_reason",
+                            com.pigeostudios.pwp.warfare.network.KitReasonText.withHint(reason));
+        }
+        if (rb == com.pigeostudios.pwp.warfare.match.RoleView.Button.SWITCH) {
+            return Component.translatable(
+                    "pwp_ui_game.deploy.hint.take_role",
+                    DeployData.getDisplayName(selectedKit),
+                    Component.translatable("pwp_ui_game.deploy.take_role"));
+        }
         if (!dead) {
             // одна строка «что сейчас делать» — по шагу DeployGuide
             var step = guideStep();
@@ -1437,115 +1889,50 @@ public class DeployScreen extends Screen {
                 "gui.pwpwarfare.deploy.hint.ready", Component.translatable("gui.pwpwarfare.deploy.button.respawn"));
     }
 
-    /** Низ: шаги «1 точка → 2 роль → 3 снаряжение», подсказка, крупная кнопка деплоя справа. */
+    /**
+     * Низ как у Squad (A_0820: внизу только кнопка): главная кнопка справа внизу — её подпись уже шаг {@code DeployGuide}
+     * («Вступить в отряд», «Выбрать роль», «Взять снаряжение», таймер, «Возродиться»); слева от неё, прижата к кнопке,
+     * одна подсказка «что сейчас делать» до двух строк (причина отказа роли — целиком). Полосы шагов «1 точка · 2 роль ·
+     * 3 снаряжение» нет: выбранные точка и роль видны подсветкой в своих колонках.
+     */
     private void renderBottom(GuiGraphics g, Layout l, int mx, int my, float o) {
         Rect area = l.steps();
-        int lh = font.lineHeight + Spacing.XXS;
-        Rect[] lines = Flow.column(area, Spacing.XXS, Flow.Justify.CENTER, lh + Spacing.XXS, lh);
-        DeployData.SpawnPoint sp = spawnById(selectedSpawn);
-        var kit = kitRecord();
-        ItemStack weapon = getSelectedWeapon();
-        boolean spawnOk = sp != null && !SpawnPanel.blocked(sp);
-        boolean kitOk = kit.isPresent() && kit.get().available();
-        Component[] values = {
-            sp != null ? Component.literal(sp.name()) : Component.translatable("gui.pwpwarfare.deploy.step.none"),
-            Component.literal(DeployData.getDisplayName(selectedKit)),
-            weapon.isEmpty() ? Component.translatable("gui.pwpwarfare.deploy.step.default") : weapon.getHoverName()
-        };
-        boolean[] done = {spawnOk, kitOk, kitOk};
-        String[] stepKeys = {
-            "gui.pwpwarfare.deploy.step.1", "gui.pwpwarfare.deploy.step.2", "gui.pwpwarfare.deploy.step.3"
-        };
-        var self = Minecraft.getInstance().player;
-        boolean alive = self != null && !self.isDeadOrDying() && !ClientData.DOWNED_PLAYERS.contains(self.getId());
-        if (alive) {
-            // чек-лист стейджинга: команда ✓ / отряд ✓ / роль ✓ (живому деплой не нужен)
-            var sq = com.pigeostudios.pwp.warfare.client.ClientStaging.mySquad();
-            boolean teamOk = com.pigeostudios.pwp.warfare.client.ClientStaging.hasTeam();
-            boolean roleOk = com.pigeostudios.pwp.warfare.client.ClientStaging.hasKit()
-                    || (kitOk && !"Unassigned".equals(selectedKit));
-            String team = getPlayerTeam().toUpperCase();
-            String custom = team.contains("BLUE") ? ClientData.customBlueName : ClientData.customRedName;
-            values = new Component[] {
-                teamOk
-                        ? (custom == null || custom.isEmpty()
-                                ? Component.literal(team)
-                                : com.pwp.coreclient.gui.screens.tabs.LobbyText.faction(custom))
-                        : Component.translatable("gui.pwpwarfare.deploy.step.none"),
-                sq != null ? Component.literal(sq.name) : Component.translatable("gui.pwpwarfare.deploy.step.none"),
-                Component.literal(DeployData.getDisplayName(
-                        com.pigeostudios.pwp.warfare.client.ClientStaging.hasKit()
-                                ? ClientData.myCurrentKit
-                                : selectedKit))
-            };
-            done = new boolean[] {teamOk, sq != null, roleOk};
-            stepKeys = new String[] {
-                "gui.pwpwarfare.deploy.check.team",
-                "gui.pwpwarfare.deploy.check.squad",
-                "gui.pwpwarfare.deploy.check.role"
-            };
-        }
-        // голосование «готовы» (ожидание): ЗА/ПРОТИВ прямо в меню K, слева от главной кнопки
+        // голосование «готовы» (ожидание): ЗА/ПРОТИВ рядом слева от главной кнопки, в той же строке
         boolean vote = ClientData.voteActive;
         readyYesBtn.setVisible(vote);
         readyNoBtn.setVisible(vote);
-        if (vote) {
+        if (vote && area.w() > 0) {
             int vw = Math.min(Math.max(readyYesBtn.preferredWidth(), readyNoBtn.preferredWidth()), area.w() / 4);
-            Rect vr = Rect.of(area.right() - vw, area.y() + Spacing.XXS, vw, area.h() / 2 - Spacing.XXS);
-            Rect nr = Rect.of(area.right() - vw, vr.bottom() + Spacing.XXS, vw, area.h() / 2 - Spacing.XXS);
+            Rect nr = Rect.of(area.right() - vw, area.y(), vw, area.h());
+            Rect vr = Rect.of(nr.x() - Spacing.XS - vw, area.y(), vw, area.h());
             readyYesBtn.setBounds(vr);
             readyNoBtn.setBounds(nr);
             readyYesBtn.render(g, mx, my, 0F);
             readyNoBtn.render(g, mx, my, 0F);
             area = Rect.of(area.x(), area.y(), Math.max(0, vr.x() - area.x() - Spacing.SM), area.h());
-            lines = Flow.column(area, Spacing.XXS, Flow.Justify.CENTER, lh + Spacing.XXS, lh);
-        }
-        final Component[] shownValues = values;
-        int dot = WTheme.DEPLOY_STEP_DOT;
-        if (lines[0].w() < 3 * WTheme.DEPLOY_STEP_CELL_MIN_W) {
-            // узко: три точки-номера и текст только текущего (первого невыполненного) шага
-            int cur = 0;
-            while (cur < done.length - 1 && done[cur]) cur++;
-            int x = lines[0].x();
-            for (int i = 0; i < done.length; i++) {
-                boolean prevOk = i == 0 || done[i - 1];
-                int col =
-                        done[i] ? WTheme.DEPLOY_STEP_DONE : prevOk ? WTheme.DEPLOY_STEP_TODO : WTheme.DEPLOY_STEP_IDLE;
-                Rect d = Rect.of(x, lines[0].centerY() - dot / 2, dot, dot);
-                UIDraw.rect(g, d, UIDraw.fade(Colors.multiplyAlpha(col, 0.25F), o));
-                UIDraw.outline(g, d, UIDraw.fade(col, o));
-                WDraw.text(g, font, Component.literal(String.valueOf(i + 1)), d.outset(1), Align.CENTER, col, false, o);
-                x = d.right() + Spacing.XXS;
-            }
-            int valueColor = done[cur] ? PWPTheme.Text.HEADING : WTheme.DEPLOY_STEP_TODO;
-            Component t = Component.translatable(stepKeys[cur])
-                    .append(Component.literal(": ").withStyle(st -> st.withColor(PWPTheme.Text.MUTED)))
-                    .append(shownValues[cur].copy().withStyle(st -> st.withColor(valueColor)));
-            Rect tr =
-                    Rect.of(x + Spacing.XS, lines[0].y(), Math.max(0, lines[0].right() - x - Spacing.XS), lines[0].h());
-            WDraw.text(g, font, t, tr, Align.START, valueColor, false, o);
-        }
-        Rect[] cells = lines[0].w() < 3 * WTheme.DEPLOY_STEP_CELL_MIN_W
-                ? new Rect[0]
-                : Flow.row(lines[0], Spacing.SM, Flow.Justify.START, Flow.flex(1), Flow.flex(1), Flow.flex(1));
-        for (int i = 0; i < cells.length; i++) {
-            Rect c = cells[i];
-            boolean prevOk = i == 0 || done[i - 1];
-            int col = done[i] ? WTheme.DEPLOY_STEP_DONE : prevOk ? WTheme.DEPLOY_STEP_TODO : WTheme.DEPLOY_STEP_IDLE;
-            int valueColor = done[i] ? PWPTheme.Text.HEADING : col;
-            Rect d = Rect.of(c.x(), c.centerY() - dot / 2, dot, dot);
-            UIDraw.rect(g, d, UIDraw.fade(Colors.multiplyAlpha(col, 0.25F), o));
-            UIDraw.outline(g, d, UIDraw.fade(col, o));
-            WDraw.text(g, font, Component.literal(String.valueOf(i + 1)), d.outset(1), Align.CENTER, col, false, o);
-            Component t = Component.translatable(stepKeys[i])
-                    .append(Component.literal(": ").withStyle(st -> st.withColor(PWPTheme.Text.MUTED)))
-                    .append(shownValues[i].copy().withStyle(st -> st.withColor(valueColor)));
-            Rect tr = Rect.of(d.right() + Spacing.XS, c.y(), Math.max(0, c.right() - d.right() - Spacing.XS), c.h());
-            WDraw.text(g, font, t, tr, Align.START, col, false, o);
         }
         int[] hc = {0};
         Component hint = deployHint(hc);
-        WDraw.text(g, font, hint, lines[1], Align.START, hc[0], false, o);
+        // подсказка не влезает в две строки (узкое окно, длинная причина отказа) — она важнее строки «текущая роль»:
+        // забирает её место, а не режется «…»
+        boolean roleRow = true;
+        if (area.w() > 0
+                && !hint.getString().isEmpty()
+                && com.pwp.coreclient.ui.layout.WordWrap.wrap(hint.getString(), area.w(), 0, font::width)
+                                .size()
+                        > 2) {
+            roleRow = false;
+            area = Rect.of(
+                    l.currentRole().x(),
+                    area.y(),
+                    area.right() - l.currentRole().x(),
+                    area.h());
+        }
+        if (roleRow) renderCurrentRole(g, l, o);
+        if (area.w() > 0 && !hint.getString().isEmpty()) {
+            com.pigeostudios.pwp.warfare.client.gui.deploy.DeployText.wrap(
+                    g, font, hint, area, UIDraw.fade(hc[0], o), false, true, true);
+        }
 
         // справа: крупная кнопка деплоя + полоса таймера (заполняется к готовности)
         int sec = secondsLeft();
@@ -1553,6 +1940,63 @@ public class DeployScreen extends Screen {
         selectSpawnBtn.render(g, mx, my, 0F);
         float frac = DeployData.deployTimer > 0 ? 1F - sec / (float) DeployData.deployTimer : 1F;
         WDraw.progress(g, l.timerBar(), frac, WTheme.TIMER_TRACK, sec > 0 ? WTheme.TIMER_FILL : WTheme.STATUS_OK, o);
+    }
+
+    /**
+     * «ТЕКУЩАЯ РОЛЬ │ ◇ Роль» слева внизу под колонкой отрядов, как у Squad (J_0019, A_2149): роль, которая сейчас у
+     * игрока (сервер — {@code myCurrentKit}), а не та, что подсвечена в сетке; своей роли нет — выбранная в сетке
+     * (рекомендация RoleAdvice), нет и её — «не выбрана».
+     */
+    private void renderCurrentRole(GuiGraphics g, Layout l, float o) {
+        Rect r = l.currentRole();
+        if (r.w() <= 0) return;
+        String cur = preview ? selectedKit : ClientData.myCurrentKit;
+        // своей роли нет — рекомендованная (RoleAdvice), но не открытая для просмотра: «смотришь ≠ взял» (RoleView)
+        if (cur == null || cur.isEmpty() || "Unassigned".equals(cur)) cur = preview ? selectedKit : recommendedKit;
+        boolean known = cur != null && !cur.isEmpty() && !"Unassigned".equals(cur);
+        Component caption =
+                com.pwp.coreclient.ui.UIType.caps(Component.translatable("pwp_ui_game.deploy.current_role"));
+        int ty = r.centerY() - font.lineHeight / 2 + 1;
+        int cw = com.pigeostudios.pwp.warfare.client.gui.deploy.DeployText.fit(
+                g, font, caption, r.x(), ty, r.w() / 2, UIDraw.fade(PWPTheme.Text.HEADING, o), false);
+        int x = r.x() + cw + Spacing.SM;
+        UIDraw.rect(g, Rect.of(x, r.y() + 3, 1, r.h() - 6), UIDraw.fade(PWPTheme.Styles.Glass.BORDER, o));
+        x += 1 + Spacing.SM;
+        int is = font.lineHeight + 2;
+        if (known) {
+            ResourceLocation tex = kitIconTex(cur);
+            if (tex != null) {
+                int ix = x, iy = r.centerY() - is / 2;
+                UIDraw.blitTinted(g, UIDraw.fade(WTheme.STATUS_OK, o), () -> g.blit(tex, ix, iy, 0, 0, is, is, is, is));
+                x += is + Spacing.XS;
+            }
+        }
+        Component name = known
+                ? com.pwp.coreclient.ui.UIType.caps(Component.literal(DeployData.getDisplayName(cur)))
+                : Component.translatable("pwp_ui_game.deploy.current_role.none");
+        com.pigeostudios.pwp.warfare.client.gui.deploy.DeployText.fit(
+                g,
+                font,
+                name,
+                x,
+                ty,
+                r.right() - x,
+                UIDraw.fade(known ? WTheme.STATUS_OK : PWPTheme.Text.MUTED, o),
+                false);
+    }
+
+    private final Map<String, Boolean> kitIconExists = new java.util.HashMap<>();
+
+    /** Значок роли из ресурсов (как в сетке ролей) или null. */
+    private ResourceLocation kitIconTex(String kit) {
+        String file = DeployData.kitIconFileName(kit);
+        ResourceLocation rl = ResourceLocation.tryBuild("pwpwarfare", "textures/gui/kits/" + file + ".png");
+        if (rl == null) return null;
+        boolean ok = kitIconExists.computeIfAbsent(file, f -> Minecraft.getInstance()
+                .getResourceManager()
+                .getResource(rl)
+                .isPresent());
+        return ok ? rl : null;
     }
 
     private String getPlayerTeam() {
@@ -1631,6 +2075,12 @@ public class DeployScreen extends Screen {
                 return true;
             }
         }
+        if (activeTab == TAB_DEPLOY && compactLoadout && loadout.windowOpen()) {
+            // окно вариантов поверх колонок: плитка выбирает, клик мимо закрывает
+            if (loadout.mouseClicked(mx, my, btn, l.loadout(), variantArea(l), selectedKit)
+                    == LoadoutPanel.Click.CHANGED) sendKitSelection();
+            return true;
+        }
         if (activeTab == TAB_DEPLOY) {
             if (inviteYesBtn.isVisible() && inviteYesBtn.mouseClicked(mx, my, btn)) return true;
             if (inviteNoBtn.isVisible() && inviteNoBtn.mouseClicked(mx, my, btn)) return true;
@@ -1656,17 +2106,24 @@ public class DeployScreen extends Screen {
         }
 
         if (activeTab == TAB_RULES) {
-            Rect c = l.content().inset(Spacing.XS, WDraw.headerHeight(height) + Spacing.XS, Spacing.XS, Spacing.XS);
+            Rect c = l.content().inset(Spacing.XS, headerH() + Spacing.XS, Spacing.XS, Spacing.XS);
             rules.mouseClicked(mx, my, btn, c);
             return true;
         }
 
         if (activeTab == TAB_DEPLOY) {
+            // ── ОТРЯДЫ: ПКМ — меню отряда / бойца (Squad) ──
+            if (btn == 1
+                    && l.squadList().contains(mx, my)
+                    && !preview
+                    && Minecraft.getInstance().level != null
+                    && SquadList.rightClick(squadArea(l), -squadScroll, mx, my, expandedSquads, contextMenu, height))
+                return true;
             // ── ОТРЯДЫ (SquadUIHelper) ──
             if (btn == 0 && l.squads().contains(mx, my)) {
                 Rect list = l.squadList();
                 if (list.contains(mx, my) && !preview && Minecraft.getInstance().level != null) {
-                    SquadList.click(list, squadInset(l, applyCmdVisible()), mx, my, expandedSquads, contextMenu);
+                    SquadList.click(squadArea(l), -squadScroll, mx, my, expandedSquads, contextMenu, height);
                     if (!contextMenu.isVisible()) return true;
                 }
                 // переключатель канала чата
@@ -1678,43 +2135,53 @@ public class DeployScreen extends Screen {
                 }
             }
 
-            int headerH = WDraw.headerHeight(height);
+            int headerH = headerH();
             // ── ПЕРЕКЛЮЧАТЕЛЬ «Роли | Снаряжение» (низкий экран) ──
             if (btn == 0 && l.panelSwitch().contains(mx, my)) {
                 Rect[] h = switchHalves(l.panelSwitch());
                 compactLoadout = h[1].contains(mx, my);
                 return true;
             }
-            // ── РОЛИ ──
-            String kit = l.roles().h() <= 0
+            // ── РОЛИ ── «смотришь ≠ взял» (как в Squad, RoleView): клик только открывает роль — и красную тоже;
+            // роль уходит серверу главной кнопкой (возродиться / взять снаряжение / взять роль)
+            DeployData.KitRecord picked = l.roles().h() <= 0
                     ? null
-                    : roles.mouseClicked(
+                    : roles.kitAt(
                             mx, my, btn, l.roles().inset(Spacing.XS, headerH + Spacing.XS, Spacing.XS, Spacing.XS));
-            if (kit != null && kit.isEmpty()) return true; // недоступная роль — причина уже в строке, пакет не нужен
-            if (kit != null) {
-                selectedKit = kit;
+            if (picked != null) {
+                selectedKit = picked.name();
                 kitPickedByUser = true;
-                send(new PacketSelectKit(kit, DeployData.getSlotSelections(kit)));
-                // как в Squad: выбрал роль — сразу её снаряжение и варианты ствола
-                if (l.panelSwitch().h() > 0 && !kit.isEmpty()) compactLoadout = true;
+                if (!picked.available()) denyRole(picked);
+                // как в Squad: открыл роль — сразу её снаряжение и варианты ствола
+                if (l.panelSwitch().h() > 0) compactLoadout = true;
                 return true;
             }
 
             // ── ТОЧКИ СПАВНА ──
-            String sp = spawns.mouseClicked(
-                    mx, my, btn, l.spawns().inset(Spacing.XS, headerH + Spacing.XS, Spacing.XS, Spacing.XS));
+            Rect spawnArea = l.spawns().inset(Spacing.XS, headerH + Spacing.XS, Spacing.XS, Spacing.XS);
+            DeployData.SpawnPoint spAt = btn == 0 ? spawns.pointAt(mx, my, spawnArea) : null;
+            String sp = spawns.mouseClicked(mx, my, btn, spawnArea);
             if (sp != null) {
-                selectSpawn(sp);
+                if (sp.isEmpty()) {
+                    // заблокированная точка: выбор снят, как раньше, — и причина фразой, а не молча
+                    selectSpawn("");
+                    if (spAt != null) denySpawn(spAt);
+                    spawnClicks.reset();
+                } else {
+                    selectSpawn(sp);
+                    // двойной щелчок по точке — «возродиться» (как в Squad)
+                    if (spawnClicks.click(sp, System.currentTimeMillis())) respawnByDoubleClick();
+                }
+                // выбрал точку — снова карта (как в Squad: точку видно на карте)
+                compactLoadout = false;
                 return true;
             }
 
             // ── СНАРЯЖЕНИЕ (альтернативы) и КУКЛА ──
             if (l.loadout().contains(mx, my)) {
-                Rect lc = l.loadout().inset(Spacing.XS, headerH + Spacing.XS, Spacing.XS, Spacing.XS);
-                if (loadout.mouseClicked(mx, my, btn, lc, selectedKit)) {
-                    // выбор варианта — серверу сразу (до деплоя тоже уходит; так сервер всегда знает текущий)
-                    if (!preview) send(new PacketSelectKit(selectedKit, DeployData.getSlotSelections(selectedKit)));
-                }
+                // клик по блоку слота с вариантами открывает окно плиток
+                if (loadout.mouseClicked(mx, my, btn, l.loadout(), variantArea(l), selectedKit)
+                        == LoadoutPanel.Click.CHANGED) sendKitSelection();
                 return true;
             }
             if (btn == 0 && portrait.startDrag(l.portrait(), mx, my)) return true;
@@ -1770,7 +2237,13 @@ public class DeployScreen extends Screen {
                     return true;
                 }
             }
-            if (p != null && !SquadUIHelper.isSquadLeaderOrFTL(p)) return true;
+            if (p != null && !SquadUIHelper.isSquadLeaderOrFTL(p)) {
+                // рядовому — причина, а не тишина (правило проекта «отказ — всегда с причиной»)
+                denyToast(
+                        "pwp_ui_map.deny.marks_leader_only",
+                        Component.translatable("pwp_ui_map.deny.marks_leader_only"));
+                return true;
+            }
             boolean cmd = p != null && isPlayerCMD(p);
             mapCtx.open((int) mx, (int) my, cmd, pathCb);
             return true;
@@ -1779,12 +2252,116 @@ public class DeployScreen extends Screen {
             String sid = getSpawnAtMap(mx, my);
             if (sid != null) {
                 selectSpawn(sid);
+                if (spawnClicks.click(sid, System.currentTimeMillis())) respawnByDoubleClick();
                 return true;
             }
+            DeployData.SpawnPoint off = blockedSpawnAtMap(mx, my);
+            if (off != null) {
+                // заблокированная точка на карте: как в списке — выбор снят и причина фразой
+                selectSpawn("");
+                denySpawn(off);
+                spawnClicks.reset();
+                return true;
+            }
+            // клик в пустую карту снимает выбор точки (Squad, MD §4) — при отпускании и только если карту не тащили:
+            // сдвиг карты мышью выбор не сбрасывает
+            if (!selectedSpawn.isEmpty() && !onlySpawnAutoPicked()) {
+                deselectPress = new double[] {mx, my};
+            }
+            spawnClicks.reset();
             rightMapRenderer.mouseClicked(mx, my, btn);
             return true;
         }
         return false;
+    }
+
+    /** Нажатие в пустую карту при выбранной точке (x, y); null — нет. Снимает выбор при отпускании без сдвига. */
+    private double[] deselectPress;
+
+    /** Сдвиг мыши (px), после которого нажатие — перетаскивание карты, а не клик. */
+    private static final double CLICK_SLOP = 3.0;
+
+    /** Двойной щелчок по точке спавна — как кнопка «Возродиться», только когда она сейчас доступна. */
+    private final com.pwp.coreclient.ui.DoubleClick spawnClicks = new com.pwp.coreclient.ui.DoubleClick();
+
+    private void respawnByDoubleClick() {
+        var p = Minecraft.getInstance().player;
+        boolean dead = p != null && (p.isDeadOrDying() || ClientData.DOWNED_PLAYERS.contains(p.getId()));
+        // живой не деплоится по K (решение 15.11): двойной щелчок у живого — только выбор точки
+        if (!dead || preview) return;
+        updateDeployButton();
+        if (selectSpawnBtn != null && selectSpawnBtn.isEnabled()) doDeploy();
+    }
+
+    /**
+     * Одна точка (обычно мейн) выбрана сама ({@code updateDeployButton}) — клик в пустую карту её не снимает: иначе
+     * следующий тик выберет её снова и выбор будет мигать.
+     */
+    private boolean onlySpawnAutoPicked() {
+        return DeployData.spawns.size() == 1;
+    }
+
+    /** Заблокированная точка под курсором на карте деплоя (null — нет). */
+    private DeployData.SpawnPoint blockedSpawnAtMap(double mx, double my) {
+        var mc = Minecraft.getInstance();
+        if (mc.player == null || !rightMapRenderer.isMouseOver(mx, my)) return null;
+        var v = rightMapRenderer.view(mc.player);
+        DeployData.SpawnPoint best = null;
+        double bestD = WTheme.DEPLOY_SPAWN_HIT_R;
+        for (var sp : DeployData.spawns) {
+            if (!SpawnPanel.blocked(sp)) continue;
+            double dx = mx - v.sx(sp.pos().getX() + 0.5),
+                    dy = my - v.sy(sp.pos().getZ() + 0.5);
+            double d = Math.sqrt(dx * dx + dy * dy);
+            if (d < bestD) {
+                bestD = d;
+                best = sp;
+            }
+        }
+        return best;
+    }
+
+    /** Точка под курсором на карте деплоя — любая, в т.ч. заблокированная (для подсказки); null — нет. */
+    private DeployData.SpawnPoint anySpawnAtMap(double mx, double my) {
+        String id = getSpawnAtMap(mx, my);
+        return id != null ? SpawnPanel.byId(id) : blockedSpawnAtMap(mx, my);
+    }
+
+    /** Отказ на клик по заблокированной точке: «ФОБ 1: рядом враг…». */
+    private void denySpawn(DeployData.SpawnPoint sp) {
+        Component why = SpawnPanel.whyBlocked(sp);
+        if (why == null) why = Component.translatable("gui.pwpwarfare.deploy.hint.spawn_blocked");
+        denyToast("pwp_ui_game.spawn.denied", Component.translatable("pwp_ui_game.spawn.denied", sp.name(), why));
+    }
+
+    /**
+     * Отказ на клик по недоступной роли: роль открыта для просмотра, причина — сразу (не только тултипом). В тосте —
+     * только причина: тост держит две строки, а причина с подсказкой «что сделать» резалась «…» (живая игра 03.12:
+     * «лидер отряда берёт роль лидера — возьмите…»); целиком с подсказкой — строка статуса внизу и подсказка роли.
+     */
+    private void denyRole(DeployData.KitRecord kit) {
+        Component why = kit.reason() == null || kit.reason().isEmpty()
+                ? Component.translatable("gui.pwpwarfare.deploy.hint.kit_unavailable")
+                : Component.translatable(
+                        "gui.pwpwarfare.deploy.hint.kit_reason",
+                        com.pigeostudios.pwp.warfare.network.KitReasonText.of(kit.reason()));
+        denyToast("pwp_ui_game.deploy.role_denied", why);
+    }
+
+    /** Клиентский отказ — один тост по ключу (повторный клик продлевает, а не копит). */
+    private void denyToast(String key, Component text) {
+        com.pwp.coreclient.ui.UIToast.show(
+                key, text, com.pwp.coreclient.ui.UIToast.Kind.ERROR, com.pwp.coreclient.ui.UIToast.DEFAULT_MS);
+    }
+
+    /**
+     * Выбор варианта — серверу сразу, но только для текущей роли ({@code RoleView.sendVariantNow}): у открытой для
+     * просмотра роли выбор держит {@link DeployData} и уйдёт вместе с ролью (возрождение / «взять»), иначе выбор
+     * варианта молча взял бы роль.
+     */
+    private void sendKitSelection() {
+        if (!preview && com.pigeostudios.pwp.warfare.match.RoleView.sendVariantNow(viewingCurrentRole()))
+            send(new PacketSelectKit(selectedKit, DeployData.getSlotSelections(selectedKit)));
     }
 
     /** Выбор точки (список или карта): общий для обоих, карта подтягивается к точке вне вида. */
@@ -1802,6 +2379,10 @@ public class DeployScreen extends Screen {
 
     @Override
     public boolean mouseDragged(double mx, double my, int btn, double dx, double dy) {
+        if (deselectPress != null && Math.hypot(mx - deselectPress[0], my - deselectPress[1]) > CLICK_SLOP)
+            deselectPress = null;
+        // боец, которого несёт лидер, важнее портрета и карты
+        if (activeTab == TAB_DEPLOY && btn == 0 && SquadList.drag(mx, my)) return true;
         if (activeTab == TAB_DEPLOY && portrait.drag(dx)) return true;
         if (activeTab == TAB_DEPLOY && !mapCtx.visible && !pathActive) {
             // перетаскивание продолжается и за краем карты (начато внутри — см. mapClicked)
@@ -1829,6 +2410,15 @@ public class DeployScreen extends Screen {
         inviteYesBtn.mouseReleased(mx, my, btn);
         inviteNoBtn.mouseReleased(mx, my, btn);
         portrait.stopDrag();
+        // отпустили бойца: зона под курсором или (без сдвига) меню бойца
+        if (btn == 0 && SquadList.release(mx, my, contextMenu)) {
+            setDragging(false);
+            return true;
+        }
+        if (btn == 0 && deselectPress != null) {
+            deselectPress = null;
+            selectSpawn("");
+        }
         if (activeTab == TAB_DEPLOY) rightMapRenderer.mouseReleased(btn);
         return super.mouseReleased(mx, my, btn);
     }
@@ -1844,6 +2434,12 @@ public class DeployScreen extends Screen {
             return true;
         }
         Layout l = layout();
+        if (squadArea(l).contains(mx, my) && l.squads().w() > 0) {
+            squadScroll -= (int) Math.round(
+                    delta * (com.pwp.coreclient.ui.layout.DeployLayout.squadRowH(height, font.lineHeight) + 1));
+            squadScroll = Math.max(0, squadScroll);
+            return true;
+        }
         if (l.roles().contains(mx, my)) {
             roles.scroll(delta);
             return true;
@@ -1861,7 +2457,13 @@ public class DeployScreen extends Screen {
 
     @Override
     public boolean keyPressed(int key, int scan, int mod) {
-        if (key == 256 || key == 50) {
+        // только Esc: прежнее «key == 50» (цифра 2, остаток старого кода) при наборе «2» в чате/имени отряда закрывало
+        // окно вариантов и меню и сбрасывало рисуемый путь — в Squad такой клавиши нет
+        if (key == 256) {
+            if (loadout.windowOpen()) {
+                loadout.closeWindow();
+                return true;
+            }
             if (mapCtx.visible) {
                 mapCtx.close();
                 return true;
@@ -2106,6 +2708,14 @@ public class DeployScreen extends Screen {
         boolean alive = self != null && !self.isDeadOrDying() && !ClientData.DOWNED_PLAYERS.contains(self.getId());
         if (alive) {
             if (preview) return;
+            var rb = roleButton(false);
+            if (rb == com.pigeostudios.pwp.warfare.match.RoleView.Button.UNAVAILABLE) return;
+            if (rb == com.pigeostudios.pwp.warfare.match.RoleView.Button.SWITCH) {
+                // «Взять роль»: тот же пакет, что раньше уходил на клик по роли (в мейне сервер выдаёт кит сразу,
+                // вне мейна — роль на следующее возрождение); права — KitAccess на сервере
+                send(new PacketSelectKit(selectedKit, DeployData.getSlotSelections(selectedKit)));
+                return;
+            }
             switch (com.pigeostudios.pwp.warfare.match.DeployGuide.action(guideStep())) {
                 case QUICK_JOIN -> send(new com.pigeostudios.pwp.warfare.staging.StagingPackets.QuickJoinSquad());
                 case TAKE_KIT -> {
@@ -2118,6 +2728,7 @@ public class DeployScreen extends Screen {
             return;
         }
         if (selectedSpawn.isEmpty() || preview) return;
+        if (roleButton(true) == com.pigeostudios.pwp.warfare.match.RoleView.Button.UNAVAILABLE) return;
         if (waveSecondsLeft() > 0) {
             waveQueued = !waveQueued; // повторное нажатие — снять очередь
             return;

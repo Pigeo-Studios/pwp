@@ -16,7 +16,8 @@ public class PacketHandler {
     // 3 — этап 2: сеть v2 (DataRequest/DataResponse, AdminAction.*), удалены мёртвые Vote*/JoinMatchPacket
     // 4: LobbyStatePacket.minPlayers (этап 4); 5: LobbyStatePacket.prepState/prepPercent/prepError (этап 5)
     // 8 (25.11.2026): слияние в pwp-core — пакеты косметики (бывший канал pwp_cosmetics:main) в конце
-    private static final String PROTOCOL_VERSION = "15";
+    // 16 (30.11.2026): кейсы — CaseData.Open/Salvage в конце
+    private static final String PROTOCOL_VERSION = "16";
     public static final SimpleChannel INSTANCE = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(CoreClientMod.MODID, "network"),
             () -> PROTOCOL_VERSION,
@@ -176,6 +177,21 @@ public class PacketHandler {
                         com.pwp.coreclient.network.data.FeedbackData.Follow.class,
                         com.pwp.coreclient.network.data.FeedbackData.Follow::encode,
                         com.pwp.coreclient.network.data.FeedbackData.Follow::decode)
+                .nextId();
+        // 16 (30.11.2026): кейсы за Coins — открыть, распылить; админ-форма кейсов (docs/SKINS_CASES_PLAN.md)
+        id = new Net.Registrar(INSTANCE, id)
+                .c2s(
+                        com.pwp.cosmetics.CaseData.Open.class,
+                        com.pwp.cosmetics.CaseData.Open::encode,
+                        com.pwp.cosmetics.CaseData.Open::decode)
+                .c2s(
+                        com.pwp.cosmetics.CaseData.Salvage.class,
+                        com.pwp.cosmetics.CaseData.Salvage::encode,
+                        com.pwp.cosmetics.CaseData.Salvage::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.CaseAdmin.Save.class,
+                        com.pwp.coreclient.network.data.CaseAdmin.Save::encode,
+                        com.pwp.coreclient.network.data.CaseAdmin.Save::decode)
                 .nextId();
     }
 }

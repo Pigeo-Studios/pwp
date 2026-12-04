@@ -15,8 +15,9 @@ public class ModKeyBindings {
     public static final KeyMapping OPEN_SQUAD_MENU_KEY = new KeyMapping(
             "key.pwpwarfare.open_squad_menu", KeyConflictContext.IN_GAME, Type.KEYSYM, 75, "key.categories.pwpwarfare");
     public static final KeyMapping SHOW_MAP_KEY = new KeyMapping(
-            // Caps Lock, как быстрая карта в Squad: Tab — табло (раньше 258 = Tab и конфликт со списком игроков)
-            "key.pwpwarfare.show_map", KeyConflictContext.IN_GAME, Type.KEYSYM, 280, "key.categories.pwpwarfare");
+            // Tab — боковая тактическая карта; табло (список игроков) — на тильде (решение владельца 02.12,
+            // KeyDefaultsMigration версия 6 переносит клавишу списка игроков с Tab у уже установленных клиентов)
+            "key.pwpwarfare.show_map", KeyConflictContext.IN_GAME, Type.KEYSYM, 258, "key.categories.pwpwarfare");
     public static final KeyMapping SHOW_NICKNAMES_KEY = new KeyMapping(
             "key.pwpwarfare.show_nicknames",
             KeyConflictContext.UNIVERSAL,
@@ -31,14 +32,33 @@ public class ModKeyBindings {
             "key.pwpwarfare.command_ptt", KeyConflictContext.IN_GAME, Type.KEYSYM, 71, "key.categories.pwpwarfare");
     // Голосования и запрос арты: раньше — сырые коды GLFW в ClientEvents, подписи на HUD — текстом.
     // Дефолты прежние (F9/F10, F7/F8, PgUp/PgDn), теперь переназначаются и подписываются из KeyMapping.
+    // 02.12 (решение №5, как в Squad): все запросы — общими PageUp/PageDown (ART_CONFIRM/ART_DENY → ClientRequests);
+    // отдельные клавиши голосований по умолчанию сняты (у кого F7–F10 уже сохранены в options.txt — работают как
+    // запасные)
     public static final KeyMapping VOTE_START_YES_KEY = new KeyMapping(
-            "key.pwpwarfare.vote_start_yes", KeyConflictContext.IN_GAME, Type.KEYSYM, 298, "key.categories.pwpwarfare");
+            "key.pwpwarfare.vote_start_yes",
+            KeyConflictContext.IN_GAME,
+            Type.KEYSYM,
+            com.mojang.blaze3d.platform.InputConstants.UNKNOWN.getValue(),
+            "key.categories.pwpwarfare");
     public static final KeyMapping VOTE_START_NO_KEY = new KeyMapping(
-            "key.pwpwarfare.vote_start_no", KeyConflictContext.IN_GAME, Type.KEYSYM, 299, "key.categories.pwpwarfare");
+            "key.pwpwarfare.vote_start_no",
+            KeyConflictContext.IN_GAME,
+            Type.KEYSYM,
+            com.mojang.blaze3d.platform.InputConstants.UNKNOWN.getValue(),
+            "key.categories.pwpwarfare");
     public static final KeyMapping VOTE_CMD_YES_KEY = new KeyMapping(
-            "key.pwpwarfare.vote_cmd_yes", KeyConflictContext.IN_GAME, Type.KEYSYM, 296, "key.categories.pwpwarfare");
+            "key.pwpwarfare.vote_cmd_yes",
+            KeyConflictContext.IN_GAME,
+            Type.KEYSYM,
+            com.mojang.blaze3d.platform.InputConstants.UNKNOWN.getValue(),
+            "key.categories.pwpwarfare");
     public static final KeyMapping VOTE_CMD_NO_KEY = new KeyMapping(
-            "key.pwpwarfare.vote_cmd_no", KeyConflictContext.IN_GAME, Type.KEYSYM, 297, "key.categories.pwpwarfare");
+            "key.pwpwarfare.vote_cmd_no",
+            KeyConflictContext.IN_GAME,
+            Type.KEYSYM,
+            com.mojang.blaze3d.platform.InputConstants.UNKNOWN.getValue(),
+            "key.categories.pwpwarfare");
     public static final KeyMapping ART_CONFIRM_KEY = new KeyMapping(
             "key.pwpwarfare.art_confirm", KeyConflictContext.IN_GAME, Type.KEYSYM, 266, "key.categories.pwpwarfare");
     public static final KeyMapping ART_DENY_KEY = new KeyMapping(

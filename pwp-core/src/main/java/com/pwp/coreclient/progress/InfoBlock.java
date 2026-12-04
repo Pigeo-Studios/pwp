@@ -95,8 +95,17 @@ public final class InfoBlock extends UIWidget {
         return UIDraw.linesHeight(f, Math.max(1, lines));
     }
 
+    /**
+     * Сколько места у значения: половина строки, а при короткой подписи — всё, что она не занимает
+     * («Уровень 4 · 1,250 / 4,000 XP» — «XP» больше не уходит на вторую строку).
+     */
+    private static int valueCap(Font f, Row r, int inner) {
+        int labelW = r.label() == null ? 0 : f.width(r.label());
+        return Math.max(1, Math.max(inner / 2, inner - labelW - Spacing.SM));
+    }
+
     private static int valueWidth(Font f, Row r, int inner) {
-        return r.value() == null ? 0 : Math.min(f.width(r.value()), inner / 2);
+        return r.value() == null ? 0 : Math.min(f.width(r.value()), valueCap(f, r, inner));
     }
 
     private static List<FormattedCharSequence> labelLines(Font f, Row r, int inner) {
@@ -106,7 +115,7 @@ public final class InfoBlock extends UIWidget {
     }
 
     private static List<FormattedCharSequence> valueLines(Font f, Row r, int inner) {
-        return r.value() == null ? List.of() : UIDraw.wrap(f, r.value(), Math.max(1, inner / 2), 0);
+        return r.value() == null ? List.of() : UIDraw.wrap(f, r.value(), valueCap(f, r, inner), 0);
     }
 
     private static int rowHeight(Font f, Row r, int inner) {

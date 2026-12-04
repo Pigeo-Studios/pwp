@@ -80,6 +80,8 @@ public class InteractionEvents {
             if (!player.isCreative() && !player.isSpectator()) {
                 if (player.isShiftKeyDown()) {
                     Entity target = event.getTarget();
+                    // игрок — не техника: Shift + ПКМ по раненому (оттащить, поднять вприсядку) отменять нельзя
+                    if (target instanceof Player) return;
                     ResourceLocation entityKey = ForgeRegistries.ENTITY_TYPES.getKey(target.getType());
                     if (entityKey != null && ALLOWED_INVENTORY_ENTITIES.contains(entityKey.toString())) {
                         return;
@@ -264,8 +266,7 @@ public class InteractionEvents {
                         String kitName = WarfareData.of(sPlayer).getString(WarfareKeys.CURRENT_KIT);
                         if (!kitName.isEmpty() && sPlayer.getTeam() != null) {
                             String t = sPlayer.getTeam().getName().toUpperCase();
-                            WarfareWorldData.KitInfo kit =
-                                    t.equals("BLUE") ? data.blueKits.get(kitName) : data.redKits.get(kitName);
+                            WarfareWorldData.KitInfo kit = data.effectiveKits(t).get(kitName);
                             if (kit != null) {
                                 if (ResupplyHandler.resupplyPlayer(sPlayer, kit, false)) {
                                     sPlayer.sendSystemMessage(Component.translatable("pwpwarfare.msg.kit.resupplied")

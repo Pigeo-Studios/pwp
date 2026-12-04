@@ -14,8 +14,9 @@ smoke_color = { id = "superbwarfare:m18_smoke_grenade", Count = 2, tag = { Color
 bandage = { id = "pwp_medicine:bandage", Count = 1 }
 medic_bandage = { id = "pwp_medicine:bandage", Count = 6 }
 gl = { gun = "m320t" }
-lat_launcher = { id = "vvp:at4", Count = 1, tag = { GunData = { Ammo = 1 } } }
-lat_rocket = { id = "superbwarfare:rpg_rocket_standard", Count = 1 }
+lat_launcher = { id = "superbwarfare:rpg", Count = 1, tag = { GunData = { Ammo = 1 } } }
+lat_rocket = { id = "superbwarfare:rpg_rocket_standard", Count = 2 }
+lat_name = "РПГ-7"
 suppressor = "tacz:muzzle_silencer_phantom_s1"
 lmg_mags = 4
 hmg_mags = 3
@@ -26,6 +27,8 @@ hat_round2 = { id = "superbwarfare:rpg_rocket_tbg", Count = 1 }
 hat_name = "РПГ-7"
 sapper_mine = { id = "superbwarfare:tm_62", Count = 1 }
 sapper_mine2 = { id = "superbwarfare:lunge_mine", Count = 2 }
+# вариант сапёра (спец-слот): другие мины вместо основных
+sapper_mine_alt = { id = "superbwarfare:claymore_mine", Count = 2 }
 ghillie_helmet = { id = "warbornrenewed:ghillie-helmet-jungle", Count = 1, tag = { Damage = 0, HideFlags = 2 } }
 ghillie_body = { id = "warbornrenewed:ghillie-body-jungle", Count = 1, tag = { Damage = 0, HideFlags = 2 } }
 ghillie_legs = { id = "warbornrenewed:ghillie-legs-jungle", Count = 1, tag = { Damage = 0, HideFlags = 2 } }

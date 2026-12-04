@@ -66,8 +66,8 @@ public final class MatchIntroOverlay {
                 "takmachka",
                 "BLUE",
                 false,
-                new MatchIntroService.Side("ukraine", "Механизированная (западная помощь)", "mechanized"),
-                new MatchIntroService.Side("russia", "Танковая", "armored"));
+                new MatchIntroService.Side("ukraine", "Механизированная (западная помощь)", "mechanized", "mechanized"),
+                new MatchIntroService.Side("russia", "Танковая", "armored", "armored"));
     }
 
     /** Тест-стенд {@code /pwpui}: экран, который крутит заставку по кругу (со звуком в начале круга). */
@@ -251,7 +251,12 @@ public final class MatchIntroOverlay {
         }
         if (!side.division().isEmpty()) {
             int textW = r.w() - iconS - 6;
-            List<FormattedCharSequence> lines = UIDraw.wrap(font, Component.literal(side.division()), textW, 2);
+            List<FormattedCharSequence> lines = UIDraw.wrap(
+                    font,
+                    com.pigeostudios.pwp.warfare.util.DivisionNames.of(
+                            side.faction(), side.divisionId(), side.division()),
+                    textW,
+                    2);
             int ly = iy + (iconS - lines.size() * (font.lineHeight + 1)) / 2;
             for (FormattedCharSequence line : lines) {
                 int lw = font.width(line);

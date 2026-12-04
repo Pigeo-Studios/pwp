@@ -100,38 +100,64 @@ public class DeployData {
         "Anti_air"
     };
 
-    // Группировка сетки ролей (RoleGrid): роль -> группа. «Офицерские» первыми вверху.
-    // Группы берутся на клиенте (как раньше в KIT_META), категории из БД на сетку не влияют.
+    /*
+     * Группы выбора роли — четыре ряда Squad (SQUAD_KIT_MENU.md §3, кадр A_0820): командные и экипажи · прямой бой ·
+     * огневая поддержка · специалисты. Id групп — категории UIIcon ({@code UIIcon.forRoleCategory}), чтобы у каждого
+     * ряда был свой значок-заголовок. Раньше группы COMMANDER/INFANTRY/CREWMAN значка не имели, а «специалистов» было
+     * 8 (ряд переносился) — сетка читалась сплошным блоком («роли — монолит», владелец 03.12).
+     * Стандартные роли — по имени (одинаково у всех фракций); кит дивизии со своим именем — по категории с сервера.
+     */
+    public static final String GROUP_COMMAND = "SUPPORT";
+
+    public static final String GROUP_DIRECT = "DIRECT_COMBAT";
+    public static final String GROUP_FIRE = "FIRE_SUPPORT";
+    public static final String GROUP_SPECIALIST = "SPECIALIST";
+    /** Порядок рядов сверху вниз; группа вне списка — ниже, в порядке появления. */
+    public static final List<String> GROUP_ORDER = List.of(GROUP_COMMAND, GROUP_DIRECT, GROUP_FIRE, GROUP_SPECIALIST);
+
     private static final Map<String, String> KIT_GROUP = new HashMap<>();
+    /** Роли лидера отряда (без них у лидера отряд распадается, {@code requireOfficerForSL}). */
+    private static final Set<String> LEADER_ROLES = Set.of("Officer", "Pilot Officer", "Mechanic Officer");
 
     static {
-        KIT_GROUP.put("Officer", "COMMANDER");
-        KIT_GROUP.put("Pilot Officer", "COMMANDER");
-        KIT_GROUP.put("Mechanic Officer", "COMMANDER");
-        KIT_GROUP.put("Rifleman", "INFANTRY");
-        KIT_GROUP.put("Medic", "INFANTRY");
-        KIT_GROUP.put("LMG", "INFANTRY");
-        KIT_GROUP.put("Assault", "INFANTRY");
-        KIT_GROUP.put("Grenadier", "SPECIALIST");
-        KIT_GROUP.put("Marksman", "SPECIALIST");
-        KIT_GROUP.put("Sniper", "SPECIALIST");
-        KIT_GROUP.put("HMG", "SPECIALIST");
-        KIT_GROUP.put("LAT", "SPECIALIST");
-        KIT_GROUP.put("HAT", "SPECIALIST");
-        KIT_GROUP.put("Sapper", "SPECIALIST");
-        KIT_GROUP.put("Scout", "SPECIALIST");
-        KIT_GROUP.put("Pilot", "CREWMAN");
-        KIT_GROUP.put("Mechanic", "CREWMAN");
-        KIT_GROUP.put("Drone Operator", "CREWMAN");
-        KIT_GROUP.put("Anti_air", "CREWMAN");
+        for (String k : new String[] {"Officer", "Pilot Officer", "Mechanic Officer", "Medic", "Mechanic", "Pilot"})
+            KIT_GROUP.put(k, GROUP_COMMAND);
+        for (String k : new String[] {"Rifleman", "Assault", "LMG", "Scout"}) KIT_GROUP.put(k, GROUP_DIRECT);
+        for (String k : new String[] {"Grenadier", "Marksman", "HMG", "LAT", "Sniper"}) KIT_GROUP.put(k, GROUP_FIRE);
+        for (String k : new String[] {"HAT", "Sapper", "Drone Operator", "Anti_air"})
+            KIT_GROUP.put(k, GROUP_SPECIALIST);
     }
 
     /**
-     * Роль лидера отряда (группа COMMANDER: Officer / Pilot Officer / Mechanic Officer) — без неё у лидера
-     * отряд распадается ({@code requireOfficerForSL}). Метка в сетке ролей; формат пакета не меняется.
+     * Группа роли для сетки K и смены роли: стандартная роль (и её вариант «X (…)») — по имени, иначе категория с
+     * сервера; старые категории COMMANDER/INFANTRY/CREWMAN сводятся к рядам Squad; пусто — «прямой бой».
+     */
+    public static String groupOf(String kitName, String serverCategory) {
+        if (kitName != null) {
+            String base = kitName.contains(" (") ? kitName.substring(0, kitName.indexOf(" (")) : kitName;
+            String g = KIT_GROUP.get(base);
+            if (g != null) return g;
+        }
+        if (serverCategory == null || serverCategory.isEmpty()) return GROUP_DIRECT;
+        return switch (serverCategory) {
+            case "COMMANDER", "CREWMAN" -> GROUP_COMMAND;
+            case "INFANTRY" -> GROUP_DIRECT;
+            default -> serverCategory;
+        };
+    }
+
+    /** Место группы в порядке рядов (неизвестная — после стандартных). */
+    public static int groupRank(String group) {
+        int i = GROUP_ORDER.indexOf(group);
+        return i >= 0 ? i : GROUP_ORDER.size();
+    }
+
+    /**
+     * Роль лидера отряда (Officer / Pilot Officer / Mechanic Officer) — без неё у лидера отряд распадается
+     * ({@code requireOfficerForSL}). Метка в сетке ролей; формат пакета не меняется.
      */
     public static boolean isLeaderRole(String kitName) {
-        return "COMMANDER".equals(KIT_GROUP.get(kitName));
+        return LEADER_ROLES.contains(kitName);
     }
 
     /**
@@ -163,8 +189,7 @@ public class DeployData {
 
         if (serverKits != null && !serverKits.isEmpty()) {
             for (PacketOpenPlayerKitMenu.KitDTO dto : serverKits) {
-                String cat = KIT_GROUP.getOrDefault(
-                        dto.name, dto.category != null && !dto.category.isEmpty() ? dto.category : "INFANTRY");
+                String cat = groupOf(dto.name, dto.category);
                 String desc = dto.description != null ? dto.description : "";
                 List<LoadoutSlot> loadout = buildLoadoutFromItems(dto.items, dto.slotSkins);
                 List<ItemStack> armor = extractArmorFromItems(dto.items);

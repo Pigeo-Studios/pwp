@@ -132,21 +132,28 @@ public class PWPButton extends AbstractWidget {
             textColor = accent ? Styles.Control.PRIMARY_TEXT : Styles.Control.TEXT_HOVER;
         } else {
             boolean ghost = style == Style.GHOST;
-            int base = ghost ? Colors.withAlpha(Styles.Control.BG, 0) : Styles.Control.BG;
-            int bg = Colors.lerp(
-                    Colors.lerp(base, Styles.Control.BG_HOVER, hoverAnim), Styles.Control.BG_PRESSED, pressAnim);
-            int borderBase = ghost ? Colors.withAlpha(Styles.Control.BORDER, 0) : Styles.Control.BORDER;
+            // DARK — плотнее и без рамки до наведения (как UIButton.Style.DARK); раньше рисовался как PRIMARY
+            boolean dark = style == Style.DARK;
+            int base = ghost
+                    ? Colors.withAlpha(Styles.Control.BG, 0)
+                    : (dark ? Styles.Control.DARK_BG : Styles.Control.BG);
+            int hoverBg = dark ? Styles.Control.DARK_BG_HOVER : Styles.Control.BG_HOVER;
+            int bg = Colors.lerp(Colors.lerp(base, hoverBg, hoverAnim), Styles.Control.BG_PRESSED, pressAnim);
+            int borderBase = ghost
+                    ? Colors.withAlpha(Styles.Control.BORDER, 0)
+                    : (dark ? Styles.Control.DARK_BORDER : Styles.Control.BORDER);
+            int borderHover = dark ? Styles.Control.DARK_BORDER_HOVER : Styles.Control.BORDER_HOVER;
             UIDraw.rect(gui, r, UIDraw.fade(bg, o));
             UIDraw.gradientV(
                     gui,
                     r,
                     UIDraw.fade(Styles.Control.SHEEN_TOP, o * (ghost ? hoverAnim : 1F)),
                     UIDraw.fade(Styles.Control.SHEEN_BOTTOM, o));
-            UIDraw.outline(gui, r, UIDraw.fade(Colors.lerp(borderBase, Styles.Control.BORDER_HOVER, hoverAnim), o));
+            UIDraw.outline(gui, r, UIDraw.fade(Colors.lerp(borderBase, borderHover, hoverAnim), o));
             int bar = Math.round(hoverAnim * PWPTheme.Spacing.ACCENT_BAR);
             if (bar > 0) UIDraw.accentBar(gui, r.x(), r.y(), r.h(), bar, UIDraw.fade(Styles.Control.ACCENT_BAR, o));
-            textColor = Colors.lerp(
-                    ghost ? Styles.Control.SUBTEXT : Styles.Control.TEXT, Styles.Control.TEXT_HOVER, hoverAnim);
+            int idle = ghost ? Styles.Control.SUBTEXT : (dark ? Styles.Control.DARK_TEXT : Styles.Control.TEXT);
+            textColor = Colors.lerp(idle, Styles.Control.TEXT_HOVER, hoverAnim);
         }
 
         if (loading && active) {

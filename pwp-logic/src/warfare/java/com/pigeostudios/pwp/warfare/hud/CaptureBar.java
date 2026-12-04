@@ -23,7 +23,7 @@ public final class CaptureBar {
     public enum State {
         /** Заблокирована (порядок AAS или таймер блокировки). */
         LOCKED,
-        /** Обе команды на точке без перевеса 2:1. */
+        /** Обе команды на точке поровну (CaptureRules). */
         CONTESTED,
         /** Нейтральную точку захватывают. */
         CAPTURING,
@@ -49,6 +49,30 @@ public final class CaptureBar {
     }
 
     /**
+     * Чей прогресс на полосе с учётом хода: владелец; у нейтральной точки — команда-захватчик, а если она сбивает
+     * чужой прогресс ({@code rate} &lt; 0) — её противник; иначе {@code lastTeam}. В отличие от {@link #side}, при
+     * сбивании нейтральной точки полоса не перекрашивается в цвет того, кто сбивает.
+     */
+    public static String progressSide(String owner, String capturingTeam, int rate, String lastTeam) {
+        if (BLUE.equals(owner) || RED.equals(owner)) return owner;
+        if (BLUE.equals(capturingTeam) || RED.equals(capturingTeam)) {
+            if (rate >= 0) return capturingTeam;
+            return BLUE.equals(capturingTeam) ? RED : BLUE;
+        }
+        if (BLUE.equals(lastTeam) || RED.equals(lastTeam)) return lastTeam;
+        return NONE;
+    }
+
+    /**
+     * Куда идёт заливка полосы хода в плашке «как в Squad» (заливка от левого края): +1 — растёт (захват,
+     * укрепление), −1 — убывает (сбивают), 0 — стоит (никто не влияет, оспаривают, точка закрыта).
+     */
+    public static int fillDirection(int rate, boolean contested, boolean locked) {
+        if (contested || locked) return 0;
+        return Integer.signum(rate);
+    }
+
+    /**
      * Положение маркера в [−1, 1]: −1 — полностью BLUE, +1 — полностью RED, 0 — нейтраль.
      *
      * @param side результат {@link #side}
@@ -69,6 +93,36 @@ public final class CaptureBar {
         if (BLUE.equals(capturingTeam)) return -1;
         if (RED.equals(capturingTeam)) return 1;
         return 0;
+    }
+
+    /**
+     * Сколько шевронов на полосе (как стрелки «Capture Rate Indicator» Squad v2.15 — показывают, как быстро точку
+     * берут или теряют): {@code |rate|} — перевес бойцов (сервер, {@code CaptureRules}); 1 — перевес 1–2, 2 — 3–5,
+     * 3 — 6 и больше; 0 — ход стоит.
+     */
+    public static int arrows(int rate) {
+        int a = Math.abs(rate);
+        if (a == 0) return 0;
+        if (a <= 2) return 1;
+        return a <= 5 ? 2 : 3;
+    }
+
+    /** Период бегущей волны шевронов (мс) при перевесе 1; быстрее захват — быстрее волна. */
+    public static final int ARROW_WAVE_MS = 900;
+
+    /**
+     * Яркость шеврона {@code i} (0 — задний, {@code n−1} — передний, в сторону хода) в момент {@code timeMs}: по
+     * шевронам от заднего к переднему бежит волна, её скорость — скорость захвата
+     * ({@link com.pigeostudios.pwp.warfare.match.CaptureRules#speedFactor}). 0.4…1.
+     */
+    public static float arrowAlpha(int i, int n, long timeMs, int rate) {
+        if (n <= 0) return 1F;
+        float speed = Math.max(1F, com.pigeostudios.pwp.warfare.match.CaptureRules.speedFactor(Math.abs(rate)));
+        long period = Math.max(1L, Math.round(ARROW_WAVE_MS / speed));
+        float phase = Math.floorMod(timeMs, period) / (float) period;
+        float head = phase * (n + 1) - 0.5F;
+        float lit = Math.max(0F, 1F - Math.abs(i - head));
+        return 0.4F + 0.6F * lit;
     }
 
     /** Сила влияния для шевронов: |rate| в пределах 0..{@code max}. */

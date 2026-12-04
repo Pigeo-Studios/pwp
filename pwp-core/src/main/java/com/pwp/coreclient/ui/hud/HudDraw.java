@@ -44,6 +44,9 @@ public final class HudDraw {
      */
     public static void plateBg(GuiGraphics g, int x, int y, int w, int h, float o) {
         if (w <= 0 || h <= 0 || o <= 0F) return;
+        // проверка наложений: плашка HUD — контейнер (WHud и прочие рисуют через неё)
+        if (com.pwp.coreclient.ui.UIAudit.ON)
+            com.pwp.coreclient.ui.UIAudit.box(g, com.pwp.coreclient.ui.layout.LayoutAudit.Kind.CONTAINER, x, y, w, h);
         float bg = o * Hud.plateOpacity();
         g.fill(x, y, x + w, y + h, UIDraw.fade(HudTheme.PLATE_BG, bg));
         g.fill(x + 1, y, x + w - 1, y + 1, UIDraw.fade(HudTheme.PLATE_HIGHLIGHT, bg));
@@ -192,6 +195,8 @@ public final class HudDraw {
             int size,
             int color) {
         if (size <= 0 || Colors.alpha(color) == 0) return;
+        if (com.pwp.coreclient.ui.UIAudit.ON)
+            com.pwp.coreclient.ui.UIAudit.box(g, com.pwp.coreclient.ui.layout.LayoutAudit.Kind.ICON, x, y, size, size);
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
         RenderSystem.setShaderColor(

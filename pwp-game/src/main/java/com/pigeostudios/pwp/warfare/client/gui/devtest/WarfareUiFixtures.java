@@ -54,6 +54,11 @@ public final class WarfareUiFixtures {
             return s;
         });
         UiGallery.register("warfare.kits.preview", WarfareUiFixtures::kitPreview);
+        // смена роли у ящика (Squad J_0026): кольцо групп и кольцо ролей «огневой поддержки» с карточкой в центре
+        UiGallery.register("warfare.role_change", () -> roleChange(null, 1));
+        UiGallery.register(
+                "warfare.role_change.group",
+                () -> roleChange(com.pigeostudios.pwp.warfare.client.gui.deploy.DeployData.GROUP_FIRE, 2));
         UiGallery.register("warfare.radial.radio", () -> new RadioRadialScreen().asPreview());
         UiGallery.register(
                 "warfare.radial.build.defense", () -> new com.pigeostudios.pwp.warfare.client.gui.BuildRadialScreen(
@@ -71,6 +76,10 @@ public final class WarfareUiFixtures {
                 "warfare.radial.build.logistics", () -> new com.pigeostudios.pwp.warfare.client.gui.BuildRadialScreen(
                                 null, com.pigeostudios.pwp.warfare.build.Structure.Category.LOGISTICS)
                         .asPreview());
+        UiGallery.register(
+                "warfare.radial.build.emplacement", () -> new com.pigeostudios.pwp.warfare.client.gui.BuildRadialScreen(
+                                null, com.pigeostudios.pwp.warfare.build.Structure.Category.EMPLACEMENT)
+                        .asPreview());
         UiGallery.register("warfare.radial.hub", () -> new HubRadialScreen(BlockPos.ZERO).asPreview());
         UiGallery.register("warfare.radial.markers", () -> new SquadMarkerRadialScreen(0, 0, null).asPreview());
         UiGallery.register("warfare.map_editor", WarfareUiFixtures::mapEditor);
@@ -78,6 +87,7 @@ public final class WarfareUiFixtures {
         UiGallery.register("hud", HudPreviewScreen::new);
         // экраны нока и смерти (превью: без пакетов, без перехода в деплой)
         UiGallery.register("warfare.downed", () -> DownedScreen.preview(60));
+        UiGallery.register("warfare.downed.reviving", () -> DownedScreen.previewReviving(60, 45));
         UiGallery.register("warfare.death", WarfareDeathScreen::preview);
     }
 
@@ -152,7 +162,53 @@ public final class WarfareUiFixtures {
             items.add(new ItemStack(Items.IRON_HELMET));
             items.add(new ItemStack(Items.IRON_CHESTPLATE));
         }
-        return new KitPreviewScreen(null, name("Rifleman", 0), items);
+        // кит из данных деплоя (у ствола есть варианты — окно плиток, как A_2149); без данных — из списка предметов
+        fillDeployData();
+        String kitName = DeployData.kits.isEmpty()
+                ? name("Rifleman", 0)
+                : DeployData.kits.get(0).name();
+        return new KitPreviewScreen(null, kitName, items);
+    }
+
+    /**
+     * Смена роли у ящика: роли команды как пришлёт сервер (19 стандартных, у части — лимит), цена — из боеприпасов.
+     * {@code group} — открытая группа (null — кольцо групп), {@code hover} — наведённый пункт.
+     */
+    private static com.pigeostudios.pwp.warfare.client.gui.RoleChangeScreen roleChange(String group, int hover) {
+        var list = new ArrayList<com.pigeostudios.pwp.warfare.network.PacketOpenPlayerKitMenu.KitDTO>();
+        if (!UiGallery.emptyData()) {
+            String[][] kits = {
+                {"Rifleman", "DIRECT_COMBAT"}, {"Assault", "DIRECT_COMBAT"}, {"Officer", "SUPPORT"},
+                {"Medic", "SUPPORT"}, {"Grenadier", "FIRE_SUPPORT"}, {"LAT", "FIRE_SUPPORT"},
+                {"HAT", "SPECIALIST"}, {"LMG", "DIRECT_COMBAT"}, {"HMG", "SPECIALIST"},
+                {"Marksman", "FIRE_SUPPORT"}, {"Sniper", "SPECIALIST"}, {"Sapper", "SPECIALIST"},
+                {"Scout", "SUPPORT"}, {"Anti_air", "SUPPORT"}, {"Drone Operator", "SUPPORT"},
+                {"Mechanic", "SUPPORT"}, {"Mechanic Officer", "SUPPORT"}, {"Pilot", "SUPPORT"},
+                {"Pilot Officer", "SUPPORT"}
+            };
+            for (int i = 0; i < kits.length; i++) {
+                List<ItemStack> items = new ArrayList<>();
+                items.add(new ItemStack(Items.CROSSBOW));
+                items.add(new ItemStack(Items.IRON_SWORD));
+                items.add(new ItemStack(Items.SNOWBALL, 2));
+                items.add(new ItemStack(Items.FIRE_CHARGE));
+                items.add(new ItemStack(Items.BREAD, 4));
+                items.add(new ItemStack(Items.SPYGLASS));
+                boolean avail = i % 4 != 3;
+                list.add(new com.pigeostudios.pwp.warfare.network.PacketOpenPlayerKitMenu.KitDTO(
+                        kits[i][0],
+                        kits[i][1],
+                        name("Основной стрелок отряда: держит сектор и прикрывает пулемётчика.", i),
+                        avail,
+                        avail ? "" : name("Лимит роли в команде исчерпан (3/3)", i),
+                        false,
+                        items));
+            }
+        }
+        com.pigeostudios.pwp.warfare.client.ClientData.availableKits = list;
+        return new com.pigeostudios.pwp.warfare.client.gui.RoleChangeScreen(
+                        com.pigeostudios.pwp.warfare.build.RoleSource.Kind.AMMO_CRATE, true)
+                .asPreview(group, hover);
     }
 
     // ------------------------------------------------------------ деплой
@@ -163,7 +219,74 @@ public final class WarfareUiFixtures {
         String spawn = spawnSelected && !DeployData.spawns.isEmpty()
                 ? DeployData.spawns.get(0).id()
                 : null;
-        return new DeployScreen(true).previewState(tab, kit, spawn);
+        // свой отряд раскрыт (как у Squad: состав с ролями под строкой отряда)
+        DeployScreen s = new DeployScreen(true).previewState(tab, kit, spawn).previewExpand(1);
+        if (!UiGallery.emptyData()) s.previewDivision("ukraine", "mechanized", name("Механизированная бригада", 0));
+        else s.previewDivision(null, null, null);
+        return s;
+    }
+
+    /** «Я» в фикстуре деплоя — рядовой отряда 1. */
+    static final String ME = "PWP_Tester";
+
+    /**
+     * Отряды «полного матча» (как кадр Squad A_0820): 7 отрядов, командирский первым, два с замком, один полный, свой
+     * — раскрыт; у бойцов — роли (значки в составе). Пишет и {@code DeployData.squads}, и превью списка отрядов.
+     */
+    private static void fillSquads() {
+        var squads = new ArrayList<com.pigeostudios.pwp.warfare.world.WarfareWorldData.Squad>();
+        com.pigeostudios.pwp.warfare.client.ClientData.playerKits.clear();
+        String[] roles = {
+            "Officer", "Rifleman", "Medic", "Machine Gunner", "LAT", "Grenadier", "Sapper", "Marksman", "HAT"
+        };
+        Object[][] data = {
+            {0, "Командование", "Hanzo_Style", false, 1},
+            {1, "Штурм", "Sgt_Boris", false, 6},
+            {2, "Броня", "TankDriver77", true, 3},
+            {3, "Логистика", "Truck_Kirill", false, 2},
+            {4, "Миномёт", "Mortar_Max", true, 4},
+            {5, "Разведка", "Ghost_Eye", false, 9},
+            {6, "Пехота", "Alasady381", false, 5},
+        };
+        for (int i = 0; i < data.length; i++) {
+            Object[] d = data[i];
+            int id = (int) d[0];
+            String leader = (String) d[2];
+            var sq = new com.pigeostudios.pwp.warfare.world.WarfareWorldData.Squad(
+                    id, name((String) d[1], i), "BLUE", leader, "minecraft:overworld");
+            sq.isLocked = (boolean) d[3];
+            int count = (int) d[4];
+            sq.members.add(leader);
+            for (int k = 1; k < count; k++) {
+                String nick = id == 1 && k == 1
+                        ? ME
+                        : (UiGallery.longStrings() ? "VeryLongNickname" + id + k : "Боец_" + id + k);
+                sq.members.add(nick);
+            }
+            if (id == 1) {
+                // звено Браво в своём отряде: лидер звена и боец (цвет звена в составе)
+                sq.bravoLeader = sq.members.get(3);
+                sq.bravoMembers.add(sq.members.get(3));
+                sq.bravoMembers.add(sq.members.get(4));
+            }
+            for (int k = 0; k < sq.members.size(); k++)
+                com.pigeostudios.pwp.warfare.client.ClientData.playerKits.put(
+                        sq.members.get(k), roles[k % roles.length]);
+            squads.add(sq);
+            DeployData.squads.add(new DeployData.SquadRecord(
+                    sq.id,
+                    sq.name,
+                    sq.leader,
+                    new ArrayList<>(sq.members),
+                    sq.isLocked,
+                    sq.bravoLeader,
+                    sq.charlieLeader,
+                    new ArrayList<>(sq.bravoMembers),
+                    new ArrayList<>(sq.charlieMembers)));
+        }
+        com.pigeostudios.pwp.warfare.client.gui.ui.SquadList.previewSquads = squads;
+        com.pigeostudios.pwp.warfare.client.gui.ui.SquadList.previewMe = ME;
+        com.pigeostudios.pwp.warfare.client.gui.ui.SquadList.previewCmdId = 0;
     }
 
     private static DeployData.LoadoutSlot slot(String label, ItemStack... options) {
@@ -205,12 +328,25 @@ public final class WarfareUiFixtures {
         DeployData.squads.clear();
         DeployData.mapName = UiGallery.longStrings() ? LONG_RU : "TAKMACHKA";
         DeployData.deployTimer = 20;
+        // шапка K: свой флаг и тикеты по центру, справа — имя дивизии (как A_0820 / J_0019)
+        DeployData.blueFaction = UiGallery.emptyData() ? "none" : "ukraine";
+        DeployData.redFaction = UiGallery.emptyData() ? "none" : "russia";
+        DeployData.blueTickets = 412;
+        com.pigeostudios.pwp.warfare.client.gui.ui.SquadList.previewSquads = new ArrayList<>();
+        com.pigeostudios.pwp.warfare.client.gui.ui.SquadList.previewMe = ME;
+        com.pigeostudios.pwp.warfare.client.gui.ui.SquadList.previewCmdId = -1;
         if (UiGallery.emptyData()) return;
+        fillSquads();
+        // все 19 стандартных ролей в порядке и с категориями maps/kits (как пришлёт сервер): сетка K раскладывает их
+        // по четырём рядам Squad сама (DeployData.groupOf)
         String[][] kits = {
-            {"Rifleman", "DIRECT_COMBAT"}, {"Officer", "COMMANDER"}, {"Medic", "SUPPORT"},
-            {"Sapper", "SUPPORT"}, {"LAT", "SPECIALIST"}, {"HAT", "SPECIALIST"},
-            {"Machine Gunner", "FIRE_SUPPORT"}, {"Grenadier", "FIRE_SUPPORT"}, {"Marksman", "SPECIALIST"},
-            {"Mechanic", "SUPPORT"}, {"Pilot", "SUPPORT"}, {"Drone Operator", "SPECIALIST"}
+            {"Rifleman", "DIRECT_COMBAT"}, {"Assault", "DIRECT_COMBAT"}, {"Officer", "SUPPORT"},
+            {"Medic", "SUPPORT"}, {"Grenadier", "FIRE_SUPPORT"}, {"LAT", "FIRE_SUPPORT"},
+            {"HAT", "SPECIALIST"}, {"LMG", "DIRECT_COMBAT"}, {"HMG", "SPECIALIST"},
+            {"Marksman", "FIRE_SUPPORT"}, {"Sniper", "SPECIALIST"}, {"Sapper", "SPECIALIST"},
+            {"Scout", "SUPPORT"}, {"Anti_air", "SUPPORT"}, {"Drone Operator", "SUPPORT"},
+            {"Mechanic", "SUPPORT"}, {"Mechanic Officer", "SUPPORT"}, {"Pilot", "SUPPORT"},
+            {"Pilot Officer", "SUPPORT"}
         };
         for (int i = 0; i < kits.length; i++) {
             boolean avail = i % 4 != 3;
@@ -235,12 +371,5 @@ public final class WarfareUiFixtures {
                 DeployData.SpawnStatus.COOLDOWN,
                 40,
                 1250));
-        DeployData.spawns.add(new DeployData.SpawnPoint(
-                "HUB:900:64:-700",
-                name("FOB 3", 4),
-                new BlockPos(900, 64, -700),
-                DeployData.SpawnStatus.DESTROYED,
-                0,
-                2100));
     }
 }

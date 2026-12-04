@@ -511,6 +511,8 @@ public class PacketBuildRequest {
                                                     .withStyle(ChatFormatting.GREEN));
                                 }
                             }
+                        } else if (msg.structureId == 20 || msg.structureId == 21) {
+                            placeGun(player, level, msg.pos, team, facing, structure, isCreative);
                         } else if (msg.structureId == 23) {
                             int cost = Structure.TOW.cost;
                             if (!canPlaceAt(level, msg.pos)) {
@@ -595,6 +597,48 @@ public class PacketBuildRequest {
     }
 
     // Проверяет, можно ли разместить блок в указанной позиции
+    /** Каркас M2 или АГС-30: проверки те же, что у миномёта и ПТРК. */
+    private static void placeGun(
+            ServerPlayer player,
+            ServerLevel level,
+            BlockPos pos,
+            String team,
+            Direction facing,
+            Structure structure,
+            boolean isCreative) {
+        if (!canPlaceAt(level, pos)) {
+            sendBlockedMessage(player);
+            return;
+        }
+        if (!isCreative && !hasMaterials(level, pos, team, structure.cost)) {
+            sendNoMaterialsMessage(player, structure.cost);
+            return;
+        }
+        if (!isCreative) consumeMaterials(level, pos, team, structure.cost);
+        boolean m2 = structure == Structure.M2;
+        BlockState state = m2
+                ? ModBlocks.M2_CONSTRUCTION_BLOCK
+                        .get()
+                        .defaultBlockState()
+                        .setValue(com.pigeostudios.pwp.warfare.block.M2ConstructionBlock.FACING, facing)
+                        .setValue(com.pigeostudios.pwp.warfare.block.M2ConstructionBlock.VALID, true)
+                : ModBlocks.AGS_CONSTRUCTION_BLOCK
+                        .get()
+                        .defaultBlockState()
+                        .setValue(com.pigeostudios.pwp.warfare.block.AGSConstructionBlock.FACING, facing)
+                        .setValue(com.pigeostudios.pwp.warfare.block.AGSConstructionBlock.VALID, true);
+        if (!level.setBlock(pos, state, 3)) return;
+        if (level.getBlockEntity(pos) instanceof com.pigeostudios.pwp.warfare.block.M2ConstructionBlockEntity be) {
+            be.setTeam(team);
+        } else if (level.getBlockEntity(pos)
+                instanceof com.pigeostudios.pwp.warfare.block.AGSConstructionBlockEntity be) {
+            be.setTeam(team);
+        }
+        player.sendSystemMessage(
+                Component.translatable(m2 ? "pwpwarfare.msg.build.m2_placed" : "pwpwarfare.msg.build.ags_placed")
+                        .withStyle(ChatFormatting.GREEN));
+    }
+
     private static boolean canPlaceAt(ServerLevel level, BlockPos pos) {
         return level.getBlockState(pos).canBeReplaced();
     }

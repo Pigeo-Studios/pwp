@@ -18,6 +18,8 @@ import net.minecraftforge.api.distmarker.OnlyIn;
 public final class HudVitals {
     /** Ширина места под число HP («100»). */
     private static final String WIDEST = "100";
+    /** Значок здоровья (крест) при включённом {@link HudV2}. */
+    private static final int CROSS = 7;
 
     private final DamageTrail hp = new DamageTrail(1F);
     private int lastPercent = Integer.MIN_VALUE;
@@ -38,8 +40,20 @@ public final class HudVitals {
      */
     public void render(
             GuiGraphics g, Font font, HudZones z, float hpFrac, float armorFrac, float cooldownFrac, float alpha) {
+        render(g, font, z, HudV2.vitalsStack(z), hpFrac, armorFrac, cooldownFrac, alpha);
+    }
+
+    /** То же в заданном стеке зон (галерея HUD v2 показывает раскладку нового HUD без флага). */
+    public void render(
+            GuiGraphics g,
+            Font font,
+            HudZones z,
+            HudZones.Stack st,
+            float hpFrac,
+            float armorFrac,
+            float cooldownFrac,
+            float alpha) {
         hp.update(hpFrac);
-        HudZones.Stack st = z.bottomLeftStack();
         int y = st.next(z.u(HudTheme.VITALS_H));
         if (y == HudZones.Stack.NONE || alpha <= 0.01F) return;
 
@@ -52,6 +66,14 @@ public final class HudVitals {
         HudDraw.plate(g, 0, 0, w, h, fill, alpha);
 
         int tx = HudTheme.PLATE_STRIPE + HudTheme.PAD_X;
+        if (HudV2.on()) {
+            // HUD «как Squad» (этап 1.2): значок здоровья перед числом — крест 7×7 цветом полосы HP
+            int cy = (h - CROSS) / 2;
+            int c = UIDraw.fade(fill, alpha);
+            g.fill(tx + 2, cy, tx + 5, cy + CROSS, c);
+            g.fill(tx, cy + 2, tx + CROSS, cy + 5, c);
+            tx += CROSS + HudTheme.ICON_GAP;
+        }
         int percent = Math.round(Math.max(0F, Math.min(1F, hpFrac)) * 100F);
         HudDraw.text(
                 g,

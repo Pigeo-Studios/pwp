@@ -30,6 +30,17 @@ public final class MapGrid {
         return sb.toString();
     }
 
+    /**
+     * Точка внутри карты матча (квадрат {@code mapSize} с центром в {@code mapCenter}) — у неё есть квадрат сетки. Вне
+     * карты колонка уходит в минус («?») или строка в ноль: такой «квадрат» игроку не показывать. Карта не
+     * синхронизирована ({@code mapSize ≤ 0}) — считается, что внутри (поведение до проверки).
+     */
+    public static boolean contains(double wx, double wz, double mapCenterX, double mapCenterZ, double mapSize) {
+        if (!(mapSize > 0)) return true;
+        double h = mapSize / 2.0;
+        return wx >= mapCenterX - h && wx < mapCenterX + h && wz >= mapCenterZ - h && wz < mapCenterZ + h;
+    }
+
     /** Квадрат точки, напр. «C4». */
     public static String kp(double wx, double wz, double mapCenterX, double mapCenterZ, double mapSize) {
         long col = Math.floorDiv((long) wx - origin(mapCenterX, mapSize), CELL);

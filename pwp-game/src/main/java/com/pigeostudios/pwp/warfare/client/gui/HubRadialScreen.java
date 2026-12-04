@@ -38,6 +38,21 @@ public class HubRadialScreen extends SupplyRadialScreen {
     }
 
     @Override
+    protected boolean heavyGuns() {
+        return true;
+    }
+
+    @Override
+    protected int agsCooldownTicks() {
+        return hub == null ? 0 : hub.cooldownAGS;
+    }
+
+    @Override
+    protected int m2CooldownTicks() {
+        return hub == null ? 0 : hub.cooldownM2;
+    }
+
+    @Override
     protected int towCooldownTicks() {
         return hub == null ? 0 : hub.cooldownTOW;
     }
@@ -56,5 +71,22 @@ public class HubRadialScreen extends SupplyRadialScreen {
     protected Component centerInfo() {
         return Component.translatable(
                 "gui.pwpwarfare.radial.fob_points", hub == null ? 0 : hub.getMaterials(), materials());
+    }
+
+    /** Запас ФОБа над диском (Squad A_1850: красная фишка патронов, жёлтая стройки, полоса от вместимости). */
+    @Override
+    protected java.util.List<Chip> supplyChips() {
+        int cap = com.pigeostudios.pwp.warfare.build.FobSupply.CAP;
+        return java.util.List.of(
+                new Chip(
+                        com.pigeostudios.pwp.warfare.client.gui.ui.WarfareIcon.AMMO,
+                        materials(),
+                        cap,
+                        com.pigeostudios.pwp.warfare.client.gui.ui.WTheme.HUD_DANGER),
+                new Chip(
+                        com.pigeostudios.pwp.warfare.client.gui.ui.WarfareIcon.HAMMER,
+                        hub == null ? 0 : hub.getMaterials(),
+                        cap,
+                        com.pwp.coreclient.gui.theme.PWPTheme.Colors.ACCENT));
     }
 }

@@ -11,4 +11,10 @@ vehicles = [
   { role = "APC", vehicleName = "apc", count = 1, respawnSeconds = 0 },
   { role = "AA", vehicleName = "aa", count = 1, respawnSeconds = 0 },
   { role = "HELI_TRANSPORT", vehicleName = "heli_transport", count = 1, respawnSeconds = 0 },
+  { role = "APC", vehicleName = "apc_m113", count = 1, respawnSeconds = 0 },
+]
+# роли дивизии — тыл: по два сапёра в отряде, больше водителей
+limits = [
+  { role = "Sapper", per_squad = 2, min_squad = 3 },
+  { role = "Mechanic", per_team = 6 },
 ]

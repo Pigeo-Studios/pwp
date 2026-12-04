@@ -63,6 +63,8 @@ public class ProfileTabRenderer implements LobbyTabView {
     private int contentHeight;
     /** Высота прокручиваемой области подробностей (под главными цифрами). */
     private int viewH;
+    /** Ссылка «Мой вид» в шапке своего профиля (пусто — чужой профиль или не нарисована). */
+    private Rect looksR = Rect.of(0, 0, 0, 0);
 
     public void setBackend(LobbyBackend backend) {
         this.backend = backend;
@@ -230,6 +232,25 @@ public class ProfileTabRenderer implements LobbyTabView {
         Component lvl = Component.translatable("pwp_core.profile.level", Math.max(1, level));
         int lw = font.width(lvl);
         UIDraw.text(g, font, lvl, head.right() - lw, head.y(), UIDraw.fade(PWPTheme.Text.ACCENT, fade), true);
+        // свой профиль: ссылка «Мой вид» (титул, нашивка, ранги) — рядом с уровнем, слева от него
+        looksR = Rect.of(0, 0, 0, 0);
+        if (mine(player)) {
+            Component link = Component.translatable("pwp_core.profile.looks");
+            int kw = font.width(link);
+            if (kw + lw + Spacing.SM < head.w() / 2) {
+                looksR = Rect.of(head.right() - lw - Spacing.SM - kw, head.y() - 1, kw, font.lineHeight + 2);
+                boolean hover = looksR.contains(mx, my);
+                UIDraw.text(
+                        g,
+                        font,
+                        link,
+                        looksR.x(),
+                        head.y(),
+                        UIDraw.fade(hover ? PWPTheme.Text.HEADING : PWPTheme.Text.ACCENT, fade),
+                        false);
+                lw += kw + Spacing.SM; // имя и значки не заезжают на ссылку
+            }
+        }
         // этап 8: нашивка и титул — сразу после ника, как их видят другие
         String title = com.pwp.cosmetics.client.CosmeticBadges.str(profileData, "title");
         String patch = com.pwp.cosmetics.client.CosmeticBadges.str(profileData, "patch");
@@ -415,8 +436,21 @@ public class ProfileTabRenderer implements LobbyTabView {
         return true;
     }
 
+    /** Профиль — свой (по uuid игрока клиента); в галерее без мира — да, чтобы ссылку было видно на снимках. */
+    private static boolean mine(JsonObject player) {
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        if (mc.player == null) return true;
+        String uuid = str(player, "uuid", "");
+        return uuid.replace("-", "").equalsIgnoreCase(mc.player.getStringUUID().replace("-", ""));
+    }
+
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
+        if (button == 0 && looksR.w() > 0 && looksR.contains(mx, my)) {
+            var mc = net.minecraft.client.Minecraft.getInstance();
+            mc.setScreen(com.pwp.cosmetics.gui.SkinInventoryScreen.looks(mc.screen));
+            return true;
+        }
         return false;
     }
 

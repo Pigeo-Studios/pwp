@@ -221,6 +221,13 @@ public class DatabaseManager {
             for (String sql : cosmeticTables()) {
                 try { s.execute(sql); } catch (Exception e) { migrationFailed(e); }
             }
+            // кейсы (docs/SKINS_CASES_PLAN.md): у экземпляра предмета — номер, износ, узор, счётчик, гравировка,
+            // откуда выпал и мягкое «распылено» (история остаётся, Арсенал видит только salvaged_at IS NULL)
+            for (String[] col : PLAYER_COSMETICS_CASE_COLUMNS) {
+                migrateAddColumn(s, "player_cosmetics", col[0], "ALTER TABLE player_cosmetics ADD COLUMN " + col[0] + " " + col[1]);
+            }
+            // встроенный ножевой кейс (tools/generate_knife_pack.py): недостающее — INSERT IGNORE, правки админа целы
+            com.pwp.core.cases.CaseCatalog.seed(c);
             s.execute("INSERT IGNORE INTO reward_config (action, xp_reward, coins_reward, score_reward) VALUES "
                     + "('KILL', 50, 10, 100), ('ASSIST', 25, 5, 25), ('VEHICLE_KILL', 150, 30, 150), "
                     + "('CAPTURE', 100, 25, 200), ('REVIVE', 75, 15, 75), ('WIN', 200, 50, 0), "
@@ -268,7 +275,10 @@ public class DatabaseManager {
             for (String sql : new String[] {
                 "ALTER TABLE faction_divisions ADD COLUMN max_fobs INT NOT NULL DEFAULT 0",
                 "ALTER TABLE faction_divisions ADD COLUMN supply_bonus INT NOT NULL DEFAULT 0",
-                "ALTER TABLE faction_divisions ADD COLUMN start_tickets INT NOT NULL DEFAULT 0"
+                "ALTER TABLE faction_divisions ADD COLUMN start_tickets INT NOT NULL DEFAULT 0",
+                // свои лимиты ролей и киты дивизии (JSON; NULL — нет)
+                "ALTER TABLE faction_divisions ADD COLUMN role_limits TEXT NULL",
+                "ALTER TABLE faction_divisions ADD COLUMN kits MEDIUMTEXT NULL"
             }) {
                 try { s.execute(sql); } catch (Exception ignored) { migrationFailed(ignored); }
             }
@@ -521,6 +531,8 @@ public class DatabaseManager {
                 + "max_fobs INT NOT NULL DEFAULT 0, "
                 + "supply_bonus INT NOT NULL DEFAULT 0, "
                 + "start_tickets INT NOT NULL DEFAULT 0, "
+                + "role_limits TEXT NULL, "
+                + "kits MEDIUMTEXT NULL, "
                 + "UNIQUE KEY uq_faction_division (faction, division_id))",
 
                 // версии раскладки карты из редактора — то же, что sql/migration_add_map_layout_versions.sql
@@ -703,7 +715,20 @@ public class DatabaseManager {
      * {@code player_equipment} ссылается на {@code player_cosmetics}. {@code player_mastery} — счётчики мастерства
      * ролей (подъёмы, подвоз, победы отряда) для титулов и нашивок ({@code CosmeticRules}).
      */
+    /** Колонки экземпляра предмета кейса в {@code player_cosmetics} (имя, тип) — и в CREATE, и миграцией старых БД. */
+    static final String[][] PLAYER_COSMETICS_CASE_COLUMNS = {
+        {"serial", "INT DEFAULT NULL"},
+        {"wear", "INT DEFAULT NULL"},
+        {"pattern", "INT DEFAULT NULL"},
+        {"kills", "INT NOT NULL DEFAULT 0"},
+        {"nametag", "VARCHAR(24) DEFAULT NULL"},
+        {"origin_case", "VARCHAR(64) DEFAULT NULL"},
+        {"salvaged_at", "DATETIME DEFAULT NULL"},
+    };
+
     static String[] cosmeticTables() {
+        StringBuilder caseCols = new StringBuilder();
+        for (String[] col : PLAYER_COSMETICS_CASE_COLUMNS) caseCols.append(col[0]).append(' ').append(col[1]).append(", ");
         return new String[] {
             "CREATE TABLE IF NOT EXISTS player_cosmetics ("
                     + "item_uuid VARCHAR(36) PRIMARY KEY, "
@@ -715,6 +740,7 @@ public class DatabaseManager {
                     + "source VARCHAR(32) NOT NULL, "
                     + "tradeable BOOLEAN NOT NULL DEFAULT TRUE, "
                     + "deletable BOOLEAN NOT NULL DEFAULT TRUE, "
+                    + caseCols
                     + "INDEX idx_player_cosmetics_player (player_uuid), "
                     + "FOREIGN KEY (player_uuid) REFERENCES players(uuid) ON DELETE CASCADE)",
             "CREATE TABLE IF NOT EXISTS player_equipment ("
@@ -768,7 +794,27 @@ public class DatabaseManager {
                     + "supplies INT NOT NULL DEFAULT 0, "
                     + "squad_wins INT NOT NULL DEFAULT 0, "
                     + "updated_at BIGINT NOT NULL DEFAULT 0, "
-                    + "FOREIGN KEY (uuid) REFERENCES players(uuid) ON DELETE CASCADE)"
+                    + "FOREIGN KEY (uuid) REFERENCES players(uuid) ON DELETE CASCADE)",
+            // открытия кейсов: аудит + идемпотентность (повтор request_id → тот же результат без списания)
+            "CREATE TABLE IF NOT EXISTS case_openings ("
+                    + "id BIGINT AUTO_INCREMENT PRIMARY KEY, "
+                    + "request_id VARCHAR(36) NOT NULL, "
+                    + "uuid VARCHAR(36) NOT NULL, "
+                    + "case_id VARCHAR(64) NOT NULL, "
+                    + "price INT NOT NULL, "
+                    + "skin_id VARCHAR(64) NOT NULL, "
+                    + "grade VARCHAR(16) NOT NULL, "
+                    + "item_uuid VARCHAR(36) NOT NULL, "
+                    + "roll DOUBLE NOT NULL, "
+                    + "created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, "
+                    + "UNIQUE KEY uq_case_openings_request (request_id), "
+                    + "INDEX idx_case_openings_uuid (uuid), "
+                    + "INDEX idx_case_openings_grade (grade, created_at), "
+                    + "FOREIGN KEY (uuid) REFERENCES players(uuid) ON DELETE CASCADE)",
+            // порядковые номера экземпляров скина на весь сервер («#12»)
+            "CREATE TABLE IF NOT EXISTS skin_serials ("
+                    + "skin_id VARCHAR(64) PRIMARY KEY, "
+                    + "next_serial INT NOT NULL DEFAULT 0)"
         };
     }
 

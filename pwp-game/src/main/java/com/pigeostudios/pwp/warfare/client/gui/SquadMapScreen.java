@@ -3,6 +3,7 @@ package com.pigeostudios.pwp.warfare.client.gui;
 import com.pigeostudios.pwp.warfare.client.ClientData;
 import com.pigeostudios.pwp.warfare.client.gui.deploy.DeployData;
 import com.pigeostudios.pwp.warfare.client.gui.deploy.TeamRoster;
+import com.pigeostudios.pwp.warfare.client.gui.map.MapChrome;
 import com.pigeostudios.pwp.warfare.client.gui.map.VehicleLegend;
 import com.pigeostudios.pwp.warfare.client.gui.ui.SquadList;
 import com.pigeostudios.pwp.warfare.client.gui.ui.WDraw;
@@ -24,10 +25,12 @@ import com.pwp.coreclient.gui.theme.PWPTheme;
 import com.pwp.coreclient.gui.theme.PWPTheme.Spacing;
 import com.pwp.coreclient.ui.UIBackdrop;
 import com.pwp.coreclient.ui.UIDraw;
+import com.pwp.coreclient.ui.UIFlatColumn;
 import com.pwp.coreclient.ui.UITooltip;
 import com.pwp.coreclient.ui.layout.Align;
 import com.pwp.coreclient.ui.layout.Fit;
 import com.pwp.coreclient.ui.layout.Flow;
+import com.pwp.coreclient.ui.layout.MapScreenLayout;
 import com.pwp.coreclient.ui.layout.Rect;
 import java.util.HashSet;
 import java.util.List;
@@ -45,8 +48,36 @@ import net.minecraft.resources.ResourceLocation;
 
 public class SquadMapScreen extends Screen {
 
-    /** Геометрия экрана: панели и область карты (одна функция для рисования и кликов). */
-    private record Layout(Rect top, Rect bottom, Rect left, Rect squadList, Rect createRow, Rect right, Rect map) {}
+    /**
+     * Геометрия экрана: панели и область карты (одна функция для рисования и кликов). {@code full} — раскладка вида
+     * по Squad ({@link MapChrome#V2}), иначе null; в ней {@code top/bottom/right} пустые.
+     */
+    private record Layout(
+            Rect top,
+            Rect bottom,
+            Rect left,
+            Rect squadList,
+            Rect createRow,
+            Rect right,
+            Rect map,
+            MapScreenLayout.Full full) {}
+
+    /** Способности командира в панели «Поддержка»: id, ключ подписи {@code pwp_ui_map.support.<ключ>}, значок. */
+    private static final String[] SUPPORT_IDS = {"UAV", "SUPPLY", "ARTILLERY", "CAS"};
+
+    private static final String[] SUPPORT_KEYS = {"uav", "supply", "artillery", "cas"};
+    private static final WarfareIcon[] SUPPORT_ICONS = {
+        WarfareIcon.UAV, WarfareIcon.CRATE, WarfareIcon.ARTILLERY, WarfareIcon.CAS
+    };
+
+    /** Окно техники открыто (значок в строке над картой). */
+    private boolean vehiclesOpen;
+    /** Список ударов под кнопкой «Поддержка» раскрыт. */
+    private boolean supportOpen;
+    /** Способность, для которой ждём точку на карте (выбрана в панели «Поддержка»); null — нет. */
+    private String pendingAbility;
+    /** Имя карты под шкалой (подобрано по ширине в {@link #layoutV2}); null — не влезло. */
+    private Component v2MapName;
 
     private final SquadMapRenderer map = new SquadMapRenderer();
     private final VehicleLegend legend = new VehicleLegend();
@@ -88,16 +119,20 @@ public class SquadMapScreen extends Screen {
     private void initZoom() {
         double size = ClientData.mapSizeBlocks;
         double fit = size > 0 ? Math.max(size / Math.max(1, mMapW), size / Math.max(1, mMapH)) : 4.0;
+        // вид по Squad: карта заполняет всю (неквадратную) область — по большей стороне, лишнее уходит за край и
+        // досматривается сдвигом; «вся зона целиком» остаётся пределом отдаления колесом
+        double cover = size > 0 ? Math.min(size / Math.max(1, mMapW), size / Math.max(1, mMapH)) : fit;
+        double start = MapChrome.V2 ? cover : fit;
         boolean first = map.localScale <= 0;
         map.fitScale = 0;
         map.localMin = WTheme.DEPLOY_MAP_MIN_BPP;
         map.localMax = Math.max(fit * WTheme.DEPLOY_MAP_FIT_SLACK, WTheme.DEPLOY_MAP_MIN_BPP * 2);
-        double want = first ? (savedScale > 0 ? savedScale : fit) : map.localScale;
+        double want = first ? (savedScale > 0 ? savedScale : start) : map.localScale;
         map.localScale = Math.max(map.localMin, Math.min(map.localMax, want));
         if (first) {
             // вся карта (зум «вписать») — центр карты матча, как в деплое и Squad; приближенная — на игроке
             var lp = net.minecraft.client.Minecraft.getInstance().player;
-            if (lp != null && size > 0 && map.localScale >= fit * 0.9) {
+            if (lp != null && size > 0 && map.localScale >= start * 0.9) {
                 map.centerOn(lp, ClientData.mapCenterX, ClientData.mapCenterZ);
             } else {
                 map.centerOnPlayer();
@@ -135,11 +170,11 @@ public class SquadMapScreen extends Screen {
                 18,
                 Component.translatable("gui.pwpwarfare.deploy.squad.create"),
                 b -> {
-                    String n = squadInput.getValue().trim();
-                    if (!n.isEmpty()) {
-                        PacketHandler.INSTANCE.sendToServer(new SquadPackets.Create(n));
-                        squadInput.setValue("");
-                    }
+                    // пустое (или скрытое в узкой колонке) поле — имя даст сервер (SquadActions.create →
+                    // getAvailableSquadName); отказы сервер шлёт сам с причиной (SquadActions.perform)
+                    String n = squadInput.isVisible() ? squadInput.getValue().trim() : "";
+                    PacketHandler.INSTANCE.sendToServer(new SquadPackets.Create(n));
+                    squadInput.setValue("");
                 },
                 PWPButton.Style.DARK));
         createSquadBtn.visible = false;
@@ -183,6 +218,10 @@ public class SquadMapScreen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mx, int my, float pt) {
+        if (MapChrome.V2) {
+            renderV2(g, mx, my, pt);
+            return;
+        }
         Layout l = layout();
         UIBackdrop.overlay(g, width, height, UIBackdrop.Shade.NONE);
         renderTopBar(g, l);
@@ -193,6 +232,8 @@ public class SquadMapScreen extends Screen {
         renderBottomBar(g, l);
         if (!ctx.visible && !contextMenu.isVisible() && map.hoveredVehicle != null && map.isMouseOver(mx, my))
             UITooltip.render(g, vehicleTip(map.hoveredVehicle), mx, my, width, height, 1F);
+        else if (!ctx.visible && !contextMenu.isVisible() && !map.hoveredPlayers.isEmpty() && map.isMouseOver(mx, my))
+            UITooltip.render(g, whoTip(map.hoveredPlayers), mx, my, width, height, 1F);
         else if (!ctx.visible && !contextMenu.isVisible() && map.hoveredPad != null && map.isMouseOver(mx, my))
             UITooltip.render(g, padTip(map.hoveredPad), mx, my, width, height, 1F);
         // меню — поверх подписей карты (ники игроков — z 600)
@@ -263,7 +304,53 @@ public class SquadMapScreen extends Screen {
                 sq != null
                         ? claimLine(sq, r.claimSquad, "claimed")
                         : Component.translatable("gui.pwpwarfare.map.vehicle.unclaimed"));
+        // кто внутри (Squad: на машине — все внутри)
+        var crew = SquadMapRenderer.crewOf(r);
+        if (!crew.isEmpty()) {
+            lines.add(Component.translatable("pwp_ui_map.who.crew", crew.size()));
+            addWhoRows(lines, crew, true);
+        }
         return new UITooltip.Content(title, lines);
+    }
+
+    /** Больше стольких строк «кто здесь» — «и ещё N». */
+    private static final int WHO_ROWS = 8;
+
+    /**
+     * Тултип «кто здесь» над бойцами под курсором (S6/M4, как в Squad): строка на бойца — «[номер отряда] ник ·
+     * лидер/ранен». Данные — то, что сервер уже прислал этой команде (MapPlayerInfo), новых пакетов нет.
+     */
+    private static UITooltip.Content whoTip(List<com.pigeostudios.pwp.warfare.network.MapPlayerInfo> here) {
+        List<com.pigeostudios.pwp.warfare.network.MapPlayerInfo> sorted = new java.util.ArrayList<>(here);
+        sorted.sort(java.util.Comparator.<com.pigeostudios.pwp.warfare.network.MapPlayerInfo>comparingInt(
+                        i -> squadNumber(i) <= 0 ? Integer.MAX_VALUE : squadNumber(i))
+                .thenComparing(i -> !i.isLeader)
+                .thenComparing(i -> i.name == null ? "" : i.name));
+        List<Component> lines = new java.util.ArrayList<>();
+        addWhoRows(lines, sorted, false);
+        return new UITooltip.Content(Component.translatable("pwp_ui_map.who.title", sorted.size()), lines);
+    }
+
+    private static void addWhoRows(
+            List<Component> lines, List<com.pigeostudios.pwp.warfare.network.MapPlayerInfo> who, boolean seats) {
+        int shown = Math.min(who.size(), who.size() > WHO_ROWS ? WHO_ROWS - 1 : WHO_ROWS);
+        for (int i = 0; i < shown; i++) {
+            var p = who.get(i);
+            int num = squadNumber(p);
+            Component row = Component.translatable(
+                    "pwp_ui_map.who.row", num > 0 ? String.valueOf(num) : "—", p.name == null ? "?" : p.name);
+            if (p.isLeader) row = row.copy().append(Component.translatable("pwp_ui_map.who.leader"));
+            if (p.isDowned) row = row.copy().append(Component.translatable("pwp_ui_map.who.downed"));
+            if (seats) row = row.copy().append(Component.translatable("pwp_ui_map.who.seat", p.seatIndex + 1));
+            lines.add(row);
+        }
+        if (who.size() > shown) lines.add(Component.translatable("pwp_ui_map.who.more", who.size() - shown));
+    }
+
+    /** Номер отряда бойца (SquadUIHelper.displayNumber по id и команде), 0 — без отряда или отряд не найден. */
+    private static int squadNumber(com.pigeostudios.pwp.warfare.network.MapPlayerInfo p) {
+        if (p.squadId < 0 || p.team == null) return 0;
+        return Math.max(0, SquadUIHelper.displayNumber(p.squadId, p.team));
     }
 
     /** Имя машины пула — с площадки, с которой она выехала (null — неизвестно). */
@@ -286,6 +373,7 @@ public class SquadMapScreen extends Screen {
     }
 
     private Layout layout() {
+        if (MapChrome.V2) return layoutV2();
         Fit.Density d = Fit.Density.of(width, height);
         int margin = Fit.fraction(width, WTheme.MARGIN_FRACTION, WTheme.MARGIN_MIN, WTheme.MARGIN_MAX);
         int topH = d.pick(Spacing.TOP_BAR_H_COMPACT, Spacing.TOP_BAR_H, Spacing.TOP_BAR_H_LARGE);
@@ -305,19 +393,30 @@ public class SquadMapScreen extends Screen {
         // карта — квадрат по центру средней колонки
         int sz = Math.max(0, Math.min(cols[1].w(), cols[1].h()));
         Rect mapRect = cols[1].centered(sz, sz);
-        return new Layout(top, bottom, cols[0], lc[0], lc[1], cols[2], mapRect);
+        return new Layout(top, bottom, cols[0], lc[0], lc[1], cols[2], mapRect, null);
     }
 
     private void renderLeftPanel(GuiGraphics g, Layout l, int mx, int my) {
-        WDraw.panel(
-                g,
-                font,
-                l.left(),
-                WDraw.headerHeight(height),
-                WarfareIcon.SQUAD,
-                Component.translatable("gui.pwpwarfare.deploy.squads.title"),
-                Component.literal(String.valueOf(ClientData.clientSquads.size())),
-                1F);
+        if (l.full() != null) {
+            // как в Squad: плоская колонка — подпись капсом и жёлтая линия, без значка и рамки
+            UIFlatColumn.draw(
+                    g,
+                    font,
+                    l.left(),
+                    Component.translatable("gui.pwpwarfare.deploy.squads.title"),
+                    Component.literal(String.valueOf(ClientData.clientSquads.size())),
+                    1F);
+        } else {
+            WDraw.panel(
+                    g,
+                    font,
+                    l.left(),
+                    WDraw.headerHeight(height),
+                    WarfareIcon.SQUAD,
+                    Component.translatable("gui.pwpwarfare.deploy.squads.title"),
+                    Component.literal(String.valueOf(ClientData.clientSquads.size())),
+                    1F);
+        }
         Rect list = l.squadList();
         boolean applyVisible = SquadUIHelper.isApplyCmdVisible();
         if (applyCmdBtn != null) {
@@ -329,13 +428,14 @@ public class SquadMapScreen extends Screen {
         g.enableScissor(list.x(), list.y(), list.right(), list.bottom());
         SquadList.render(g, list, inset, mx, my, expandedSquads);
         g.disableScissor();
-        SquadList.renderTooltip(g, mx, my);
+        SquadList.renderTooltip(g, mx, my, contextMenu.isVisible() || ctx.visible);
 
         Rect row = l.createRow();
         if (row.h() > 0) {
             int bw = Math.min(font.width(createSquadBtn.getMessage()) + 3 * Spacing.SM, row.w());
             // узкая колонка: поле не влезает рядом — кнопка во всю ширину (имя отряда даст сервер)
-            boolean field = row.w() - bw >= 3 * Spacing.XXL;
+            // поле нужно под имя в 12 знаков узким шрифтом; меньше — кнопка одна, имя даст сервер
+            boolean field = row.w() - bw - Spacing.XS >= 2 * Spacing.XXL;
             Rect[] parts = field
                     ? Flow.row(row, Spacing.XS, Flow.Justify.START, Flow.flex(1), bw)
                     : new Rect[] {Rect.of(row.x(), row.y(), 0, row.h()), row};
@@ -357,6 +457,338 @@ public class SquadMapScreen extends Screen {
             squadInput.setVisible(false);
             createSquadBtn.visible = false;
         }
+    }
+
+    // ================================================================ вид по Squad (MapChrome.V2)
+
+    /**
+     * Раскладка вида по Squad ({@link MapScreenLayout#full}): колонка отрядов слева, строка над картой, карта и плашки.
+     * Имя «Карта · Режим» под шкалой не режется: не влезло — одно имя карты, не влезло и оно — не рисуется.
+     */
+    private Layout layoutV2() {
+        int lh = font.lineHeight;
+        LocalPlayer p = Minecraft.getInstance().player;
+        boolean create = p != null && !SquadUIHelper.isPlayerInSquad();
+        boolean cmd = p != null && isPlayerCMD(p);
+        Component longName = com.pigeostudios.pwp.warfare.client.MatchNames.mapAndMode(
+                ClientData.currentMapImage, ClientData.gameMode);
+        int need = font.width(longName);
+        MapScreenLayout.Full full = MapScreenLayout.full(width, height, lh, needsV2(create, cmd, need));
+        v2MapName = longName;
+        if (full.overlay().mapName().w() < need) {
+            Component shortName = com.pigeostudios.pwp.warfare.client.MatchNames.map(ClientData.currentMapImage);
+            int sn = font.width(shortName);
+            full = MapScreenLayout.full(width, height, lh, needsV2(create, cmd, sn));
+            v2MapName = full.overlay().mapName().w() >= sn ? shortName : null;
+        }
+        Rect zero = Rect.of(0, 0, 0, 0);
+        return new Layout(zero, zero, full.squads(), full.squadList(), full.createRow(), zero, full.map(), full);
+    }
+
+    private MapScreenLayout.Needs needsV2(boolean create, boolean cmd, int mapNameW) {
+        int rowH = MapScreenLayout.rowHeight(font.lineHeight);
+        return new MapScreenLayout.Needs(
+                UIFlatColumn.headerHeight(font),
+                PWPTheme.Styles.Column.PAD,
+                create,
+                MapChrome.positionW(font),
+                MapChrome.cursorW(font),
+                MapChrome.ticketsW(font, rowH, myFlag() != null, myTicketsText()),
+                MapChrome.clockW(font),
+                1,
+                new MapScreenLayout.OverlayNeeds(
+                        SquadMapRenderer.gridTopH(font),
+                        SquadMapRenderer.gridLeftW(font),
+                        mapNameW,
+                        SquadMapRenderer.scaleBlockW(font),
+                        cmd ? MapChrome.supportW(font) : 0,
+                        cmd && supportOpen ? SUPPORT_IDS.length : 0,
+                        cmd ? MapChrome.supportListW(font, supportRows()) : 0,
+                        adminTp != null ? font.width(adminTpLabel()) + 2 * Spacing.SM + 2 : 0,
+                        2));
+    }
+
+    private boolean myTeamBlue() {
+        return SquadUIHelper.getPlayerTeam().toUpperCase().contains("BLUE");
+    }
+
+    private ResourceLocation myFlag() {
+        return TeamRoster.flag(myTeamBlue() ? ClientData.BLUE_FACTION : ClientData.RED_FACTION);
+    }
+
+    /** Свои тикеты (чужие клиенту не приходят — TeamVisibility). */
+    private String myTicketsText() {
+        int tickets = myTeamBlue() ? ClientData.BLUE_TICKETS : ClientData.RED_TICKETS;
+        return com.pigeostudios.pwp.warfare.match.TeamVisibility.ticketsText(tickets);
+    }
+
+    private static Component matchClock() {
+        long elapsed =
+                ClientData.matchStartTime > 0 ? (System.currentTimeMillis() - ClientData.matchStartTime) / 1000 : 0;
+        return Component.literal(String.format("%d:%02d", elapsed / 60, elapsed % 60));
+    }
+
+    /** Квадрат с «клавиатурой», как «C4-7» в Squad. */
+    private static String kpKeypad(double wx, double wz) {
+        return com.pigeostudios.pwp.warfare.map.MapGrid.kpKeypad(
+                wx, wz, ClientData.mapCenterX, ClientData.mapCenterZ, ClientData.mapSizeBlocks);
+    }
+
+    private List<MapChrome.SupportRow> supportRows() {
+        List<MapChrome.SupportRow> rows = new java.util.ArrayList<>();
+        for (int i = 0; i < SUPPORT_IDS.length; i++) {
+            String a = SUPPORT_IDS[i];
+            boolean ready = com.pigeostudios.pwp.warfare.client.CommanderClient.secondsLeft(a) <= 0;
+            rows.add(new MapChrome.SupportRow(
+                    a,
+                    SUPPORT_ICONS[i],
+                    Component.translatable("pwp_ui_map.support." + SUPPORT_KEYS[i]),
+                    Component.literal(com.pigeostudios.pwp.warfare.client.CommanderClient.readyText(a)),
+                    ready,
+                    a.equals(pendingAbility)));
+        }
+        return rows;
+    }
+
+    private Component supportName(String ability) {
+        for (int i = 0; i < SUPPORT_IDS.length; i++)
+            if (SUPPORT_IDS[i].equals(ability)) return Component.translatable("pwp_ui_map.support." + SUPPORT_KEYS[i]);
+        return Component.literal(ability);
+    }
+
+    private MapScreenLayout.Window vehiclesWindow() {
+        return MapScreenLayout.window(
+                width, height, font.lineHeight, UIFlatColumn.headerHeight(font), PWPTheme.Styles.Column.PAD);
+    }
+
+    /** Подсказка внизу карты: выбор цели способности, прицел артналёта/авиаудара, путь. */
+    private Component currentHint() {
+        Component esc =
+                com.pwp.coreclient.ui.KeyNames.of(com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM.getOrCreate(
+                        org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE));
+        if (pendingAbility != null)
+            return Component.translatable("pwp_ui_map.support.pick", supportName(pendingAbility), esc);
+        if (map.artAim != null) return artHint();
+        if (map.casAim != null) return Component.translatable("gui.pwpwarfare.map.cas_aim_hint");
+        if (pathActive) return Component.translatable("gui.pwpwarfare.deploy.map.path_hint");
+        return null;
+    }
+
+    private void renderV2(GuiGraphics g, int mx, int my, float pt) {
+        Layout l = layout();
+        MapScreenLayout.Full full = l.full();
+        var ov = full.overlay();
+        Rect mr = full.map();
+        if (mr.x() != mX || mr.y() != mY || mr.w() != mMapW || mr.h() != mMapH) {
+            mX = mr.x();
+            mY = mr.y();
+            mMapW = mr.w();
+            mMapH = mr.h();
+            map.init(mX, mY, mMapW, mMapH);
+        }
+        // окно техники модально: под ним карта не реагирует на наведение
+        int amx = vehiclesOpen ? -1 : mx, amy = vehiclesOpen ? -1 : my;
+        UIBackdrop.overlay(g, width, height, UIBackdrop.Shade.NONE);
+        if (vehiclesOpen) {
+            // под окном — только поверхность колонки: строки и кнопки отрядов не ложатся на текст окна
+            UIDraw.rect(g, l.left(), PWPTheme.Styles.Column.BG); // без контейнера аудита: окно — единственный
+            squadInput.setVisible(false);
+            createSquadBtn.visible = false;
+            if (applyCmdBtn != null) applyCmdBtn.visible = false;
+        } else {
+            renderLeftPanel(g, l, amx, amy);
+        }
+
+        map.squadChrome = true;
+        map.overlay = ov;
+        map.mapName = v2MapName;
+        map.tickAnim();
+        map.render(g, amx, amy, pt);
+
+        LocalPlayer p = Minecraft.getInstance().player;
+        if (p != null) {
+            // вне карты матча квадрата нет (колонка «?») — плашку курсора не показывать
+            Component cursor = mr.contains(amx, amy)
+                            && com.pigeostudios.pwp.warfare.client.gui.map.MapView.inGrid(toWorldX(amx), toWorldZ(amy))
+                    ? MapChrome.cursor(kpKeypad(toWorldX(amx), toWorldZ(amy)))
+                    : null;
+            var info = new MapChrome.Info(
+                    MapChrome.position(kpKeypad(p.getX(), p.getZ())),
+                    cursor,
+                    myFlag(),
+                    myTicketsText(),
+                    myTeamBlue() ? WTheme.TEAM_BLUE : WTheme.TEAM_RED,
+                    matchClock());
+            List<MapChrome.Icon> icons = List.of(new MapChrome.Icon(
+                    WarfareIcon.VEHICLE, Component.translatable("pwp_ui_map.vehicles.button"), vehiclesOpen));
+            int hoveredIcon = MapChrome.infoRow(g, font, full.info(), info, icons, amx, amy);
+
+            // плашки поверх карты — выше ников игроков (z 600), ниже меню меток (z 700)
+            g.pose().pushPose();
+            g.pose().translate(0, 0, 650);
+            if (isPlayerCMD(p)) {
+                MapChrome.supportButton(
+                        g, font, ov.support(), supportOpen, ov.support().contains(amx, amy));
+                if (supportOpen) MapChrome.supportList(g, font, ov, supportRows(), amx, amy);
+            }
+            Component hint = currentHint();
+            if (hint != null) MapChrome.hint(g, font, ov.hint(), hint, WTheme.STATUS_OK);
+            g.pose().popPose();
+
+            if (hoveredIcon >= 0 && !ctx.visible && !contextMenu.isVisible())
+                UITooltip.render(
+                        g, new UITooltip.Content(icons.get(hoveredIcon).tip(), List.of()), mx, my, width, height, 1F);
+        }
+        if (!ctx.visible && !contextMenu.isVisible() && map.hoveredVehicle != null && map.isMouseOver(amx, amy))
+            UITooltip.render(g, vehicleTip(map.hoveredVehicle), mx, my, width, height, 1F);
+        else if (!ctx.visible && !contextMenu.isVisible() && !map.hoveredPlayers.isEmpty() && map.isMouseOver(amx, amy))
+            UITooltip.render(g, whoTip(map.hoveredPlayers), mx, my, width, height, 1F);
+        else if (!ctx.visible && !contextMenu.isVisible() && map.hoveredPad != null && map.isMouseOver(amx, amy))
+            UITooltip.render(g, padTip(map.hoveredPad), mx, my, width, height, 1F);
+        g.pose().pushPose();
+        g.pose().translate(0, 0, 700);
+        if (ctx.visible) ctx.render(g, mx, my);
+        if (contextMenu.isVisible()) contextMenu.render(g, mx, my);
+        g.pose().popPose();
+        renderAdminTp(g, amx, amy);
+        super.render(g, mx, my, pt);
+        if (vehiclesOpen) renderVehiclesWindow(g, mx, my);
+    }
+
+    /** Окно техники (Squad «Vehicles» по кнопке): своя команда; техника противника клиенту не приходит. */
+    private void renderVehiclesWindow(GuiGraphics g, int mx, int my) {
+        MapScreenLayout.Window w = vehiclesWindow();
+        g.pose().pushPose();
+        g.pose().translate(0, 0, 750);
+        g.fill(0, 0, width, height, 0x66000000);
+        UIFlatColumn.draw(g, font, w.frame(), Component.translatable("pwp_ui_map.vehicles.title"), 1F);
+        Rect body = w.body();
+        boolean hoverClose = w.close().contains(mx, my);
+        UIDraw.rect(g, w.close(), hoverClose ? PWPTheme.Styles.Control.BG_HOVER : MapChrome.PLATE_BG);
+        WDraw.text(
+                g,
+                font,
+                Component.literal("×"),
+                w.close(),
+                Align.CENTER,
+                hoverClose ? PWPTheme.Text.HEADING : PWPTheme.Text.MUTED,
+                false,
+                1F);
+        UITooltip.Content tip = null;
+        if (VehicleLegend.isEmpty()) {
+            UIFlatColumn.emptyLine(g, font, body, Component.translatable("gui.pwpwarfare.map.no_vehicles"), 1F);
+        } else {
+            g.enableScissor(body.x(), body.y(), body.right(), body.bottom());
+            tip = legend.render(g, body, mx, my);
+            g.disableScissor();
+        }
+        g.pose().popPose();
+        if (tip != null) UITooltip.render(g, tip, mx, my, width, height, 1F);
+        else if (hoverClose)
+            UITooltip.render(
+                    g,
+                    new UITooltip.Content(Component.translatable("pwp_ui_map.close"), List.of()),
+                    mx,
+                    my,
+                    width,
+                    height,
+                    1F);
+    }
+
+    /**
+     * Клики вида по Squad до общей обработки: окно техники, значок в строке, «Поддержка» и выбор цели способности.
+     * true — клик съеден.
+     */
+    private boolean clickV2(double mx, double my, int btn) {
+        Layout l = layout();
+        MapScreenLayout.Full full = l.full();
+        if (vehiclesOpen) {
+            MapScreenLayout.Window w = vehiclesWindow();
+            if (w.close().contains(mx, my) || !w.frame().contains(mx, my)) vehiclesOpen = false;
+            return true;
+        }
+        Rect[] icons = full.info().icons();
+        if (icons.length > 0 && icons[0].contains(mx, my)) {
+            if (btn == 0) {
+                vehiclesOpen = true;
+                supportOpen = false;
+            }
+            return true;
+        }
+        var ov = full.overlay();
+        LocalPlayer p = Minecraft.getInstance().player;
+        boolean cmd = p != null && isPlayerCMD(p);
+        if (cmd && ov.support().contains(mx, my)) {
+            if (btn == 0) {
+                supportOpen = !supportOpen;
+                // готовность ударов — с сервера (тип commanderState), дальше считает клиент
+                if (supportOpen) com.pigeostudios.pwp.warfare.client.CommanderClient.request();
+            }
+            return true;
+        }
+        if (cmd && supportOpen && ov.supportList().contains(mx, my)) {
+            if (btn != 0) return true;
+            List<MapChrome.SupportRow> rows = supportRows();
+            for (int i = 0; i < ov.supportRows() && i < rows.size(); i++) {
+                if (!ov.supportRow(i, font.lineHeight).contains(mx, my)) continue;
+                MapChrome.SupportRow r = rows.get(i);
+                if (r.ready()) {
+                    // точку укажет следующий ЛКМ по карте; право и кулдаун проверит сервер (CommanderAbilities)
+                    pendingAbility = r.ability();
+                    map.casAim = null;
+                    map.artAim = null;
+                    supportOpen = false;
+                } else if (p != null) {
+                    p.displayClientMessage(
+                            Component.translatable("pwp_ui_map.support.cooldown", r.name(), r.state())
+                                    .withStyle(ChatFormatting.RED),
+                            true);
+                }
+                break;
+            }
+            return true;
+        }
+        if (pendingAbility != null) {
+            if (btn == 1) {
+                pendingAbility = null;
+                return true;
+            }
+            if (btn == 0 && map.isMouseOver(mx, my)) {
+                String a = pendingAbility;
+                pendingAbility = null;
+                beginAbility(a, toWorldX(mx), toWorldZ(my));
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Способность командира на точке (wx, wz): авиаудар — второй клик задаёт заход, артналёт — прицел формы, остальные
+     * — сразу пакет. Одна ветка для меню меток (ПКМ) и панели «Поддержка».
+     */
+    private void beginAbility(String ability, int wx2, int wz2) {
+        if ("CAS".equals(ability)) {
+            map.casAim = new double[] {wx2 + 0.5, wz2 + 0.5, defaultCasHeading(wx2 + 0.5, wz2 + 0.5)};
+        } else if ("ARTILLERY".equals(ability)) {
+            map.artAim = new double[] {
+                wx2 + 0.5,
+                wz2 + 0.5,
+                com.pigeostudios.pwp.warfare.match.ArtilleryPlan.CIRCLE,
+                wx2 + 0.5 + com.pigeostudios.pwp.warfare.match.ArtilleryPlan.RADIUS_DEFAULT,
+                wz2 + 0.5,
+                com.pigeostudios.pwp.warfare.match.ArtilleryPlan.WIDTH_DEFAULT
+            };
+        } else {
+            PacketHandler.INSTANCE.sendToServer(
+                    new com.pigeostudios.pwp.warfare.server.CommanderAbilities.Use(ability, wx2, wz2));
+        }
+    }
+
+    private Component adminTpLabel() {
+        return adminTp == null
+                ? Component.empty()
+                : Component.translatable("gui.pwpwarfare.map.admin.teleport_btn", adminTp[0], adminTp[1]);
     }
 
     private void renderTopBar(GuiGraphics g, Layout l) {
@@ -498,11 +930,16 @@ public class SquadMapScreen extends Screen {
         if (p == null) return;
         int tx = map.toScreenX(adminTp[0] + 0.5, map.getCenterX(p));
         int ty = map.toScreenZ(adminTp[1] + 0.5, map.getCenterZ(p));
-        Component label = Component.translatable("gui.pwpwarfare.map.admin.teleport_btn", adminTp[0], adminTp[1]);
-        Rect m = layout().map();
+        Component label = adminTpLabel();
+        Layout lay = layout();
+        Rect m = lay.map();
         int w = font.width(label) + 2 * Spacing.SM + 2, h = font.lineHeight + 2 * Spacing.XS;
-        // над масштабной линейкой (она в нижнем левом углу карты)
-        adminTpRect = Rect.of(m.x() + Spacing.SM, m.bottom() - h - 3 * font.lineHeight - Spacing.SM, w, h);
+        Rect planned = lay.full() != null ? lay.full().overlay().adminTp() : Rect.of(0, 0, 0, 0);
+        // вид по Squad — место из раскладки (над подсказкой, слева от шкалы); прежний — над линейкой внизу слева
+        adminTpRect = planned.w() > 0
+                ? planned
+                : Rect.of(m.x() + Spacing.SM, m.bottom() - h - 3 * font.lineHeight - Spacing.SM, w, h);
+        if (planned.w() > 0) label = UIDraw.ellipsize(font, label, Math.max(0, planned.w() - 2 * Spacing.SM - 2));
         boolean hover = adminTpRect.contains(mx, my);
         g.pose().pushPose();
         g.pose().translate(0, 0, 690);
@@ -543,6 +980,7 @@ public class SquadMapScreen extends Screen {
             contextMenu.mouseClicked(mx, my, btn);
             return true;
         }
+        if (MapChrome.V2 && clickV2(mx, my, btn)) return true;
 
         Layout l = layout();
         if (btn == 0 && l.left().contains(mx, my)) {
@@ -643,24 +1081,10 @@ public class SquadMapScreen extends Screen {
                     PacketHandler.INSTANCE.sendToServer(new com.pigeostudios.pwp.warfare.network.PacketPlaceMapMarker(
                             wx2, wz2, "Artillery Request"));
                     ctx.close();
-                } else if ("CAS".equals(ability)) {
-                    // авиаудар: второй клик на карте задаёт направление захода (как в Squad)
-                    map.casAim = new double[] {wx2 + 0.5, wz2 + 0.5, defaultCasHeading(wx2 + 0.5, wz2 + 0.5)};
-                    ctx.close();
-                } else if ("ARTILLERY".equals(ability)) {
-                    // артналёт: форма и размер — на карте (круг по умолчанию, Tab — прямоугольник), ЛКМ — огонь
-                    map.artAim = new double[] {
-                        wx2 + 0.5,
-                        wz2 + 0.5,
-                        com.pigeostudios.pwp.warfare.match.ArtilleryPlan.CIRCLE,
-                        wx2 + 0.5 + com.pigeostudios.pwp.warfare.match.ArtilleryPlan.RADIUS_DEFAULT,
-                        wz2 + 0.5,
-                        com.pigeostudios.pwp.warfare.match.ArtilleryPlan.WIDTH_DEFAULT
-                    };
-                    ctx.close();
                 } else if (ability != null) {
-                    PacketHandler.INSTANCE.sendToServer(
-                            new com.pigeostudios.pwp.warfare.server.CommanderAbilities.Use(ability, wx2, wz2));
+                    // авиаудар: второй клик задаёт заход; артналёт: форма и размер на карте (Tab, колесо), ЛКМ — огонь;
+                    // остальные — сразу пакет (beginAbility, общая с панелью «Поддержка»)
+                    beginAbility(ability, wx2, wz2);
                     ctx.close();
                 } else if ("cmd_squads".equals(cat)) {
                     int squadId = Parse.intOr(icon, Integer.MIN_VALUE);
@@ -691,7 +1115,15 @@ public class SquadMapScreen extends Screen {
                 if (leader) ctx.open((int) mx, (int) my, cmd, pathCb);
                 return true;
             }
-            if (!leader) return true;
+            if (!leader) {
+                // рядовому — причина, а не тишина (правило проекта «отказ — всегда с причиной»; ставят SL/FTL)
+                com.pwp.coreclient.ui.UIToast.show(
+                        "pwp_ui_map.deny.marks_leader_only",
+                        Component.translatable("pwp_ui_map.deny.marks_leader_only"),
+                        com.pwp.coreclient.ui.UIToast.Kind.ERROR,
+                        com.pwp.coreclient.ui.UIToast.DEFAULT_MS);
+                return true;
+            }
             ctx.open((int) mx, (int) my, cmd, pathCb);
             return true;
         }
@@ -700,6 +1132,7 @@ public class SquadMapScreen extends Screen {
 
     @Override
     public boolean mouseDragged(double mx, double my, int btn, double dx, double dy) {
+        if (vehiclesOpen) return false;
         return !ctx.visible && !pathActive && map.mouseDragged(mx, my, btn, dx, dy);
     }
 
@@ -711,6 +1144,7 @@ public class SquadMapScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mx, double my, double d) {
+        if (vehiclesOpen) return true;
         if (map.artAim != null && map.artAim[2] == com.pigeostudios.pwp.warfare.match.ArtilleryPlan.RECT) {
             // ширина прямоугольника артналёта — колесом, шаг 5 блоков
             map.artAim[5] = Math.max(
@@ -743,8 +1177,23 @@ public class SquadMapScreen extends Screen {
                     : com.pigeostudios.pwp.warfare.match.ArtilleryPlan.RECT;
             return true;
         }
-        if (k == 256 || k == 50) {
+        // только Esc: прежнее «k == 50» (цифра 2) закрывало карту при наборе «2» в поле имени отряда — в Squad
+        // такой клавиши нет (SQUAD_MAP_DETAIL §5: карта закрывается Esc или той же клавишей)
+        if (k == 256) {
             adminTp = null;
+            // вид по Squad: сначала окно техники, выбор цели способности, список ударов
+            if (vehiclesOpen) {
+                vehiclesOpen = false;
+                return true;
+            }
+            if (pendingAbility != null) {
+                pendingAbility = null;
+                return true;
+            }
+            if (supportOpen && !ctx.visible) {
+                supportOpen = false;
+                return true;
+            }
             if (ctx.visible) {
                 ctx.close();
                 return true;
@@ -774,8 +1223,14 @@ public class SquadMapScreen extends Screen {
                 activeSquadKey = -1;
                 return true;
             }
-            if (parent != null) Minecraft.getInstance().setScreen(parent);
-            else Minecraft.getInstance().setScreen(null);
+            backToParent();
+            return true;
+        }
+        // повторное M закрывает карту, как в Squad («закрывается той же клавишей»); пока в поле имени отряда
+        // идёт ввод — клавиша уходит в поле
+        if (!squadInput.isFocused() && com.pigeostudios.pwp.warfare.client.ModKeyBindings.OPEN_MAP_KEY.matches(k, sc)) {
+            closedByKeyAt = System.currentTimeMillis();
+            backToParent();
             return true;
         }
         if ((k == 257 || k == 335) && pathActive) {
@@ -863,6 +1318,26 @@ public class SquadMapScreen extends Screen {
     @Override
     public boolean isPauseScreen() {
         return false;
+    }
+
+    /** Когда карту закрыли клавишей M — то же нажатие (Forge шлёт его и в ClientEvents) не открывает её снова. */
+    private static long closedByKeyAt;
+
+    /** Карту только что закрыли клавишей карты (≤ 250 мс назад). */
+    public static boolean justClosedByKey() {
+        return System.currentTimeMillis() - closedByKeyAt <= 250L;
+    }
+
+    /**
+     * Назад: к экрану, из которого открыли (деплой, карточка «Ранен»), или в игру. Карточка «Ранен» — только если
+     * игрок всё ещё ранен: подняли, пока смотрел карту, — в игру.
+     */
+    private void backToParent() {
+        Minecraft mc = Minecraft.getInstance();
+        Screen back = parent;
+        if (back instanceof DownedScreen
+                && (mc.player == null || !ClientData.DOWNED_PLAYERS.contains(mc.player.getId()))) back = null;
+        mc.setScreen(back);
     }
 
     private void place(String cat, String icon, int wx, int wz) {

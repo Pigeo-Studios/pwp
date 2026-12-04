@@ -1,30 +1,45 @@
 package com.pwp.core.api;
 
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.pwp.core.cases.CaseService;
 import com.pwp.core.db.CaseRepository;
-import com.pwp.core.db.CosmeticsRepository;
-import com.pwp.core.db.CurrencyRepository;
-import com.pwp.core.db.LogRepository;
-import com.pwp.core.db.SkinRepository;
 import com.pwp.core.model.*;
 import io.javalin.Javalin;
+import io.javalin.http.BadRequestResponse;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
+/**
+ * Кейсы за заработанные Coins (docs/SKINS_CASES_PLAN.md). Шансы открыты: {@code GET} отдаёт проценты по той же формуле,
+ * по которой {@link CaseService} выбирает выпадение ({@code CaseOdds}, pwp-logic). За деньги кейсов нет и не будет.
+ *
+ * <ul>
+ *   <li>{@code GET  /api/v1/cases}, {@code /api/v1/public/cases} — включённые кейсы, предметы, проценты
+ *   <li>{@code GET  /api/v1/cases/{caseId}} — один кейс
+ *   <li>{@code POST /api/v1/cases/open} {uuid, caseId, requestId} — только игровой сервер (SERVER_ONLY)
+ *   <li>{@code POST /api/v1/cosmetics/salvage} {uuid, itemUuid} — распылить экземпляр (SERVER_ONLY)
+ *   <li>{@code POST /api/v1/cases/save} — старое сохранение кейса (SERVER_ONLY; админ-форма — позже)
+ * </ul>
+ */
 public class CaseController {
-    /** Покупка кейсов за Coins: выключена, пока игроку не показаны шансы выпадения. */
-    static final boolean CASES_ENABLED = false;
+    private static final Logger LOG = LoggerFactory.getLogger(CaseController.class);
+    private static final int MAX_BODY = 4 * 1024;
 
     public CaseController(Javalin app) {
-        app.get("/api/v1/cases", ctx -> {
-            ctx.json(ApiResponse.ok(CaseRepository.getAllEnabled()));
-        });
+        app.get("/api/v1/cases", ctx -> ctx.json(ApiResponse.ok(enabledViews())));
+        app.get("/api/v1/public/cases", ctx -> ctx.json(ApiResponse.ok(enabledViews())));
 
         app.get("/api/v1/cases/{caseId}", ctx -> {
-            String caseId = ctx.pathParam("caseId");
-            CaseDefinition cd = CaseRepository.findById(caseId);
+            CaseDefinition cd = CaseRepository.findById(ctx.pathParam("caseId"));
             if (cd == null) {
-                ctx.json(ApiResponse.error("case not found"));
+                ctx.json(ApiResponse.error("pwp_cosmetics.case.error.not_found"));
                 return;
             }
-            ctx.json(ApiResponse.ok(cd));
+            ctx.json(ApiResponse.ok(CaseService.view(cd)));
         });
 
         app.post("/api/v1/cases/save", ctx -> {
@@ -34,75 +49,81 @@ public class CaseController {
         });
 
         app.post("/api/v1/cases/open", ctx -> {
-            // Этап 8 беты: кейсы за Coins разрешены только с открытыми шансами (docs/MONETIZATION.md), а экрана с
-            // шансами нет ни в игре, ни на сайте — покупка выключена. Включать — вместе с экраном «вес → процент».
-            if (!CASES_ENABLED) {
-                ctx.json(ApiResponse.error("cases disabled"));
-                return;
+            JsonObject b = body(ctx.body());
+            String uuid = str(b, "uuid"), caseId = str(b, "caseId"), requestId = str(b, "requestId");
+            String bad = CaseService.badInput(uuid, caseId, requestId);
+            if (bad != null) throw new BadRequestResponse(bad);
+            try {
+                CaseService.Opened r = CaseService.open(uuid, caseId, requestId);
+                if (!r.repeat()) LOG.info("Кейс {}: {} → {} ({}, #{})", caseId, uuid, r.skinId(), r.grade(), r.serial());
+                ctx.json(ApiResponse.ok(r));
+            } catch (CaseService.Refusal no) {
+                ctx.json(ApiResponse.error(no.key));
             }
-            OpenRequest req = ctx.bodyAsClass(OpenRequest.class);
+        });
 
-            CaseDefinition cd = CaseRepository.findById(req.caseId);
-            if (cd == null) {
-                ctx.json(ApiResponse.error("case not found"));
-                return;
+        // админ-форма кейсов (verifyAdmin на /api/v1/admin/*; сохранение — только игровой сервер после AdminAction)
+        app.get("/api/v1/admin/cases", ctx -> {
+            Map<String, Object> o = new java.util.LinkedHashMap<>();
+            List<Map<String, Object>> all = new ArrayList<>();
+            for (CaseDefinition cd : CaseRepository.getAll()) all.add(CaseService.view(cd));
+            o.put("cases", all);
+            o.put("catalog", CaseService.candidates());
+            ctx.json(ApiResponse.ok(o));
+        });
+
+        app.post("/api/v1/admin/cases/save", ctx -> {
+            JsonObject b = body(ctx.body(), 32 * 1024);
+            List<CaseService.AdminItem> items = new ArrayList<>();
+            if (b.has("items") && b.get("items").isJsonArray()) {
+                for (var e : b.getAsJsonArray("items")) {
+                    if (!e.isJsonObject()) throw new BadRequestResponse("bad item");
+                    JsonObject it = e.getAsJsonObject();
+                    int w = it.has("weight") && it.get("weight").isJsonPrimitive() ? it.get("weight").getAsInt() : 0;
+                    items.add(new CaseService.AdminItem(str(it, "skinId"), str(it, "grade"), w));
+                }
             }
-
-            // Check balance
-            long balance = CurrencyRepository.getBalance(req.uuid);
-            if (balance < cd.priceCoins) {
-                ctx.json(ApiResponse.error("insufficient funds"));
-                return;
+            int price = b.has("price") && b.get("price").isJsonPrimitive() ? b.get("price").getAsInt() : 0;
+            boolean enabled = b.has("enabled") && b.get("enabled").getAsBoolean();
+            try {
+                CaseService.adminSave(str(b, "caseId"), str(b, "name"), str(b, "description"), price, enabled, items);
+                LOG.info("Кейс {} сохранён: цена {}, предметов {}, включён {}", str(b, "caseId"), price, items.size(), enabled);
+                ctx.json(ApiResponse.ok(Map.of("caseId", str(b, "caseId"))));
+            } catch (CaseService.Refusal no) {
+                ctx.json(ApiResponse.error(no.key));
             }
+        });
 
-            // Spend coins
-            boolean spent = CurrencyRepository.spend(req.uuid, cd.priceCoins);
-            if (!spent) {
-                ctx.json(ApiResponse.error("insufficient funds"));
-                return;
+        app.post("/api/v1/cosmetics/salvage", ctx -> {
+            JsonObject b = body(ctx.body());
+            try {
+                ctx.json(ApiResponse.ok(CaseService.salvage(str(b, "uuid"), str(b, "itemUuid"))));
+            } catch (CaseService.Refusal no) {
+                ctx.json(ApiResponse.error(no.key));
             }
-
-            // Roll for skin
-            String skinId = CaseRepository.openCase(req.caseId);
-            if (skinId == null) {
-                CurrencyRepository.add(req.uuid, cd.priceCoins); // refund
-                ctx.json(ApiResponse.error("case is empty"));
-                return;
-            }
-
-            // Get skin details
-            SkinDefinition skin = SkinRepository.findById(skinId);
-            if (skin == null) {
-                CurrencyRepository.add(req.uuid, cd.priceCoins); // refund
-                ctx.json(ApiResponse.error("skin not found"));
-                return;
-            }
-
-            // Grant skin to player
-            CosmeticItem item = CosmeticsRepository.grantItem(req.uuid, skinId, skin.slotType, skin.rarity, "CASE");
-            LogRepository.log(req.uuid, "CASE_OPEN", -cd.priceCoins,
-                    "{\"case_id\":\"" + req.caseId + "\",\"skin_id\":\"" + skinId + "\"}");
-
-            OpenResult result = new OpenResult();
-            result.skinId = skinId;
-            result.skinName = skin.name;
-            result.slotType = skin.slotType;
-            result.rarity = skin.rarity;
-            result.itemUuid = item.itemUuid;
-            ctx.json(ApiResponse.ok(result));
         });
     }
 
-    private static class OpenRequest {
-        public String uuid;
-        public String caseId;
+    private static List<Map<String, Object>> enabledViews() throws Exception {
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (CaseDefinition cd : CaseRepository.getAllEnabled()) out.add(CaseService.view(cd));
+        return out;
     }
 
-    private static class OpenResult {
-        public String skinId;
-        public String skinName;
-        public String slotType;
-        public String rarity;
-        public String itemUuid;
+    private static JsonObject body(String raw) {
+        return body(raw, MAX_BODY);
+    }
+
+    private static JsonObject body(String raw, int max) {
+        if (raw == null || raw.length() > max) throw new BadRequestResponse("bad body");
+        try {
+            return JsonParser.parseString(raw).getAsJsonObject();
+        } catch (RuntimeException e) {
+            throw new BadRequestResponse("bad json");
+        }
+    }
+
+    private static String str(JsonObject o, String k) {
+        return o.has(k) && o.get(k).isJsonPrimitive() ? o.get(k).getAsString().trim() : "";
     }
 }

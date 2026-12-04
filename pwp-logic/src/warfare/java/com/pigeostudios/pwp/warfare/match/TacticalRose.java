@@ -69,6 +69,79 @@ public final class TacticalRose {
 
     private TacticalRose() {}
 
+    /**
+     * Пункт первого кольца «как Squad» (этап 3.2 UI_PLAN, SQUAD_UI.md §24, кадр G_0252_sl_radial_root): у лидера всё
+     * на одном кольце — ралли, ФОБ, приказы и «враг здесь» без второго уровня; папки — только стройка, запросы,
+     * техника и командир.
+     */
+    public enum Slot {
+        RALLY(false),
+        SPOT(false),
+        ORDER_BUILD(false),
+        ORDER_MOVE(false),
+        ORDER_DEFEND(false),
+        ORDER_ATTACK(false),
+        ORDER_CLEAR(false),
+        REQUESTS(true),
+        VEHICLE(true),
+        COMMANDER(true),
+        BUILD(true),
+        FOB(false);
+
+        private final boolean folder;
+
+        Slot(boolean folder) {
+            this.folder = folder;
+        }
+
+        /** Пункт открывает подуровень (вид «папка»). */
+        public boolean folder() {
+            return folder;
+        }
+
+        public String id() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    /**
+     * Первое кольцо по часовой с 12 часов (порядок Squad G_0252: ралли сразу справа от верха, «враг» — правее, приказы —
+     * по низу, запрос поддержки — слева снизу, папка построек и радио — слева сверху).
+     *
+     * <ul>
+     *   <li>лидер отряда: ралли, враг, четыре приказа, «снять приказ», запросы, [техника], [командир], стройка, ФОБ;
+     *   <li>лидер звена: враг, приказы, «снять приказ», запросы, [техника];
+     *   <li>боец: запросы, [техника]; если остались одни запросы — меню сразу открывает их ({@link #directRequests}).
+     * </ul>
+     */
+    public static List<Slot> ring(Context c) {
+        List<Slot> out = new ArrayList<>();
+        if (!c.inTeam()) return out;
+        boolean leader = WorldMarks.canPlace(c.squadLeader(), c.fireteamLeader());
+        if (c.squadLeader()) out.add(Slot.RALLY);
+        if (leader) {
+            out.add(Slot.SPOT);
+            out.add(Slot.ORDER_BUILD);
+            out.add(Slot.ORDER_MOVE);
+            out.add(Slot.ORDER_DEFEND);
+            out.add(Slot.ORDER_ATTACK);
+            out.add(Slot.ORDER_CLEAR);
+        }
+        if (c.inSquad()) out.add(Slot.REQUESTS);
+        if (c.vehicleNearby()) out.add(Slot.VEHICLE);
+        if (c.commander()) out.add(Slot.COMMANDER);
+        if (c.squadLeader()) {
+            out.add(Slot.BUILD);
+            out.add(Slot.FOB);
+        }
+        return out;
+    }
+
+    /** Рядовому кольцо из одних «Запросов» не показывать: сразу медик, патроны, транспорт (UI_SPEC UI-27). */
+    public static boolean directRequests(Context c) {
+        return ring(c).equals(List.of(Slot.REQUESTS));
+    }
+
     public static List<Item> items(Context c) {
         List<Item> out = new ArrayList<>();
         if (!c.inTeam()) return out;

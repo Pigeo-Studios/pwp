@@ -35,6 +35,10 @@ class StructureTest {
         assertEquals(100, Structure.VEHICLE_STATION.cost);
         assertEquals(300, Structure.MORTAR.cost);
         assertEquals(200, Structure.TOW.cost);
+        assertEquals(100, Structure.M2.cost);
+        assertEquals(150, Structure.AGS.cost);
+        assertEquals(Structure.M2, Structure.byWireId(20));
+        assertEquals(Structure.AGS, Structure.byWireId(21));
         assertEquals(Structure.CONFIG_COST, Structure.REB.cost);
     }
 

@@ -26,4 +26,5 @@ divisions = [
   "mechanized",
   "armored",
   "logistics",
+  "air_assault",
 ]

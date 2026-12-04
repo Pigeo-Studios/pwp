@@ -1,0 +1,13 @@
+{
+  "_comment": "Ручные правки разметки стволов для отделок (GunParts, GunFinishParts). Ключ — GunId, внутри — имя кости TaCZ (как в geo-файле ганпака) и материал для неё и её потомков: paint, wood, metal, mag, sight, skip. Особый ключ *wood — чем на этом стволе считать дерево, найденное по цвету (тан-пластик). Проверка — клиент с -Dpwp.finish.debugParts=true: корпус синий, дерево зелёное, металл красный, магазин жёлтый, прицельные фиолетовые.",
+  "tacz:fn_evolys": {
+    "*wood": "paint"
+  },
+  "tacz:m4a1": {
+    "deco2": "paint"
+  },
+  "cib:type56": {
+    "oem_stock_heavy": "wood",
+    "grip2": "wood"
+  }
+}

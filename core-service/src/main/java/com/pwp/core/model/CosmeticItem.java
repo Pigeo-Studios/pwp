@@ -11,4 +11,11 @@ public class CosmeticItem {
     public boolean tradeable;
     public boolean deletable;
     public boolean equipped;
+    // экземпляр предмета кейса (docs/SKINS_CASES_PLAN.md); у прочей косметики — null/0
+    public Integer serial;
+    public Integer wear;
+    public Integer pattern;
+    public int kills;
+    public String nametag;
+    public String originCase;
 }

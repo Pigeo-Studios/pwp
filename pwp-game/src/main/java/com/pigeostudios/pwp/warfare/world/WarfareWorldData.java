@@ -98,6 +98,38 @@ public class WarfareWorldData extends SavedData {
         "Anti_air"
     };
 
+    /** Дивизия, чьи киты и лимиты действуют: пока команда голосует, выпавшая заранее не в счёт. */
+    public com.pigeostudios.pwp.warfare.vehicles.Division activeDivision(String team) {
+        if (com.pigeostudios.pwp.warfare.server.DivisionVoteService.pending(this, team)) return null;
+        return "BLUE".equalsIgnoreCase(team) ? vehicles.blueDivision : vehicles.redDivision;
+    }
+
+    /** Разобранные свои киты дивизий: ключ — их JSON. */
+    private final Map<String, Map<String, WarfareWorldData.KitInfo>> divisionKits = new HashMap<>();
+
+    /** Киты команды в этом бою: киты фракции, поверх них — свои киты дивизии. Править фракцию — blueKits/redKits. */
+    public Map<String, WarfareWorldData.KitInfo> effectiveKits(String team) {
+        Map<String, WarfareWorldData.KitInfo> base = "BLUE".equalsIgnoreCase(team) ? blueKits : redKits;
+        var division = activeDivision(team);
+        if (division == null || division.kitsJson().isEmpty()) return base;
+        Map<String, WarfareWorldData.KitInfo> merged = new java.util.LinkedHashMap<>(base);
+        merged.putAll(divisionKits.computeIfAbsent(division.kitsJson(), WarfareWorldData::parseKits));
+        return merged;
+    }
+
+    private static Map<String, WarfareWorldData.KitInfo> parseKits(String json) {
+        Map<String, WarfareWorldData.KitInfo> out = new HashMap<>();
+        try {
+            for (var el : new Gson().fromJson(json, JsonArray.class)) {
+                WarfareWorldData.KitInfo kit = WarfareWorldData.KitInfo.loadFromJson(el.getAsJsonObject());
+                out.put(el.getAsJsonObject().get("kitName").getAsString(), kit);
+            }
+        } catch (RuntimeException e) {
+            PWP_LOG.warn("Киты дивизии не разобраны", e);
+        }
+        return out;
+    }
+
     public void loadKitsFromApi(String team, JsonObject apiResponse) {
         if (apiResponse == null || !apiResponse.has("data")) return;
         JsonArray kits = apiResponse.getAsJsonArray("data");
@@ -243,15 +275,29 @@ public class WarfareWorldData extends SavedData {
             for (int dz = -half; dz <= half; dz += Math.max(1, half)) {
                 int x = cfg.x + dx, z = cfg.z + dz;
                 level.getChunk(x >> 4, z >> 4);
-                best = Math.max(
-                        best,
-                        level.getHeight(
-                                net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z));
+                best = Math.max(best, groundY(level, x, z));
             }
         }
         if (best > level.getMinBuildHeight()) cfg.y = best;
         else PWP_LOG.warn("Площадка {} {},{}: рельеф не найден — y из map_config ({})", cfg.team, cfg.x, cfg.z, cfg.y);
         cfg.surface = false; // высота найдена — дальше как обычный слот
+    }
+
+    /**
+     * Верх земли в столбце: от карты высот вниз, пропуская стволы и листву. {@code MOTION_BLOCKING_NO_LEAVES}
+     * отсекает только листву — ствол на углу площадки в лесу поднимал машину на макушку дерева.
+     */
+    private static int groundY(ServerLevel level, int x, int z) {
+        int y = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+        var pos = new net.minecraft.core.BlockPos.MutableBlockPos(x, y - 1, z);
+        while (pos.getY() > level.getMinBuildHeight()) {
+            var state = level.getBlockState(pos);
+            if (!state.isAir()
+                    && !state.is(net.minecraft.tags.BlockTags.LOGS)
+                    && !state.is(net.minecraft.tags.BlockTags.LEAVES)) break;
+            pos.move(net.minecraft.core.Direction.DOWN);
+        }
+        return pos.getY() + 1;
     }
 
     // Слоты, чей чанк на момент старта матча не был загружен — доустанавливаются
@@ -301,6 +347,10 @@ public class WarfareWorldData extends SavedData {
         List<com.pigeostudios.pwp.warfare.vehicles.Division> list =
                 blue ? this.vehicles.blueDivisions : this.vehicles.redDivisions;
         String requested = blue ? this.match.blueDivision : this.match.redDivision;
+        if (requested == null || requested.isBlank()) {
+            if (blue) this.match.blueDivisionAuto = true;
+            else this.match.redDivisionAuto = true;
+        }
         var size = this.match.mapSizeBlocks > 0
                 ? com.pigeostudios.pwp.warfare.vehicles.Division.MapSize.of(
                         this.match.mapSizeBlocks, this.match.mapSizeBlocks)
@@ -604,7 +654,9 @@ public class WarfareWorldData extends SavedData {
     public static class ArtStrikeRequest {
         public String requesterName;
         public BlockPos pos;
-        public int timer = 200;
+        public int timer = com.pigeostudios.pwp.warfare.match.ArtyRequests.LIFE_TICKS;
+        /** Отряд заказчика: у отряда не больше одного запроса. */
+        public int squadId = -1;
 
         public ArtStrikeRequest(String name, BlockPos p) {
             this.requesterName = name;
@@ -1067,7 +1119,15 @@ public class WarfareWorldData extends SavedData {
                             tag.putString(key, prim.getAsString());
                         } else if (prim.isNumber()) {
                             double d = prim.getAsDouble();
-                            if (d == Math.floor(d) && !Double.isInfinite(d)) {
+                            // поля TaCZ читаются строго по типу (KitNbtTypes): «9» байтом = пустой магазин
+                            var kind = com.pigeostudios.pwp.warfare.kit.KitNbtTypes.of(key);
+                            if (kind == com.pigeostudios.pwp.warfare.kit.KitNbtTypes.Kind.INT) {
+                                tag.putInt(key, (int) d);
+                            } else if (kind == com.pigeostudios.pwp.warfare.kit.KitNbtTypes.Kind.BYTE) {
+                                tag.putByte(key, (byte) d);
+                            } else if (kind == com.pigeostudios.pwp.warfare.kit.KitNbtTypes.Kind.FLOAT) {
+                                tag.putFloat(key, (float) d);
+                            } else if (d == Math.floor(d) && !Double.isInfinite(d)) {
                                 if (d >= Byte.MIN_VALUE && d <= Byte.MAX_VALUE) tag.putByte(key, (byte) d);
                                 else if (d >= Short.MIN_VALUE && d <= Short.MAX_VALUE) tag.putShort(key, (short) d);
                                 else if (d >= Integer.MIN_VALUE && d <= Integer.MAX_VALUE) tag.putInt(key, (int) d);

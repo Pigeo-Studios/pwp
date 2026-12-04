@@ -69,8 +69,8 @@ inventory = [
 
 [[vehicle]]
 name = "apc"
-display = "LAV-25"
-vehicle_id = "fcp:lav25"
+display = "LAV-25 (M240)"
+vehicle_id = "fcp:lav25_mg"
 yaw = 0
 respawn = 300
 initial = 60
@@ -213,4 +213,98 @@ inventory = [
   { slot = 11, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
   { slot = 12, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
   { slot = 13, item = { id = "superbwarfare:rifle_ammo", Count = 24 } },
+]
+
+[[vehicle]]
+name = "mrap_caiman_up"
+display = "Caiman (бронированный)"
+vehicle_id = "fcp:caiman_uparmored"
+yaw = 0
+respawn = 120
+initial = 1
+category = "MRAP"
+skin = "grey"
+inventory = [
+  { slot = 0, item = { id = "pwpwarfare:blue_combat_vehicle", Count = 1 } },
+  { slot = 1, item = { id = "superbwarfare:large_battery_pack", Count = 1, tag = { Energy = 20000000 } } },
+  { slot = 2, item = { id = "superbwarfare:large_battery_pack", Count = 1, tag = { Energy = 20000000 } } },
+  { slot = 3, item = { id = "superbwarfare:heavy_ammo", Count = 64 } },
+  { slot = 4, item = { id = "superbwarfare:heavy_ammo", Count = 64 } },
+  { slot = 5, item = { id = "superbwarfare:heavy_ammo", Count = 64 } },
+  { slot = 6, item = { id = "superbwarfare:heavy_ammo", Count = 64 } },
+  { slot = 7, item = { id = "superbwarfare:heavy_ammo", Count = 64 } },
+  { slot = 8, item = { id = "superbwarfare:heavy_ammo", Count = 64 } },
+  { slot = 9, item = { id = "superbwarfare:heavy_ammo", Count = 64 } },
+  { slot = 10, item = { id = "superbwarfare:heavy_ammo", Count = 64 } },
+  { slot = 11, item = { id = "superbwarfare:heavy_ammo", Count = 64 } },
+  { slot = 12, item = { id = "superbwarfare:heavy_ammo", Count = 24 } },
+]
+
+[[vehicle]]
+name = "mrap_rg33"
+display = "RG-33"
+vehicle_id = "fcp:rg_33"
+yaw = 0
+respawn = 120
+initial = 1
+category = "MRAP"
+inventory = [
+  { slot = 0, item = { id = "pwpwarfare:blue_combat_vehicle", Count = 1 } },
+  { slot = 1, item = { id = "superbwarfare:large_battery_pack", Count = 1, tag = { Energy = 20000000 } } },
+  { slot = 2, item = { id = "superbwarfare:large_battery_pack", Count = 1, tag = { Energy = 20000000 } } },
+  { slot = 3, item = { id = "superbwarfare:heavy_ammo", Count = 64 } },
+  { slot = 4, item = { id = "superbwarfare:heavy_ammo", Count = 64 } },
+  { slot = 5, item = { id = "superbwarfare:heavy_ammo", Count = 64 } },
+  { slot = 6, item = { id = "superbwarfare:heavy_ammo", Count = 64 } },
+  { slot = 7, item = { id = "superbwarfare:heavy_ammo", Count = 64 } },
+  { slot = 8, item = { id = "superbwarfare:heavy_ammo", Count = 64 } },
+  { slot = 9, item = { id = "superbwarfare:heavy_ammo", Count = 64 } },
+  { slot = 10, item = { id = "superbwarfare:heavy_ammo", Count = 64 } },
+  { slot = 11, item = { id = "superbwarfare:heavy_ammo", Count = 64 } },
+  { slot = 12, item = { id = "superbwarfare:heavy_ammo", Count = 24 } },
+]
+
+[[vehicle]]
+name = "heli_attack_lbh"
+display = "AH-6M Littlebird"
+vehicle_id = "fcp:littlebird_heavy"
+yaw = 0
+respawn = 900
+initial = 300
+category = "HELI_ATTACK"
+inventory = [
+  { slot = 0, item = { id = "pwpwarfare:blue_cas_helicopter", Count = 1 } },
+  { slot = 1, item = { id = "superbwarfare:large_battery_pack", Count = 1, tag = { Energy = 20000000 } } },
+  { slot = 2, item = { id = "superbwarfare:large_battery_pack", Count = 1, tag = { Energy = 20000000 } } },
+  { slot = 3, item = { id = "superbwarfare:large_anti_ground_missile", Count = 4 } },
+  { slot = 4, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
+  { slot = 5, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
+  { slot = 6, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
+  { slot = 7, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
+  { slot = 8, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
+  { slot = 9, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
+  { slot = 10, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
+  { slot = 11, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
+  { slot = 12, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
+  { slot = 13, item = { id = "superbwarfare:rifle_ammo", Count = 24 } },
+  { slot = 14, item = { id = "superbwarfare:small_rocket", Count = 16 } },
+  { slot = 15, item = { id = "superbwarfare:small_rocket", Count = 4 } },
+]
+
+[[vehicle]]
+name = "heli_attack_dap"
+display = "MH-60L DAP"
+vehicle_id = "fcp:mh60l"
+yaw = 0
+respawn = 900
+initial = 300
+category = "HELI_ATTACK"
+skin = "gray"
+inventory = [
+  { slot = 0, item = { id = "pwpwarfare:blue_cas_helicopter", Count = 1 } },
+  { slot = 1, item = { id = "superbwarfare:large_battery_pack", Count = 1, tag = { Energy = 20000000 } } },
+  { slot = 2, item = { id = "superbwarfare:large_battery_pack", Count = 1, tag = { Energy = 20000000 } } },
+  { slot = 3, item = { id = "superbwarfare:large_anti_ground_missile", Count = 4 } },
+  { slot = 4, item = { id = "superbwarfare:small_rocket", Count = 16 } },
+  { slot = 5, item = { id = "superbwarfare:small_rocket", Count = 4 } },
 ]

@@ -20,6 +20,19 @@ public final class ShovelRules {
 
     private ShovelRules() {}
 
+    /** Роль, которая строит вдвое быстрее. */
+    private static final String BUILDER_KIT = "sapper";
+
+    /**
+     * Добавка к стройке за тик сверх обычной: у сапёра — ещё один вклад одиночного строителя ({@code speed} —
+     * множитель скорости стройки из конфига, округление вверх, как в тике построек), у остальных 0.
+     */
+    public static int bonusProgress(String appliedKit, double speed) {
+        boolean sapper = appliedKit != null
+                && appliedKit.trim().toLowerCase(java.util.Locale.ROOT).startsWith(BUILDER_KIT);
+        return sapper ? (int) Math.ceil((float) speed) : 0;
+    }
+
     /** Удержание ПКМ: строится только свой каркас. */
     public static Action onUse(boolean constructed, boolean enemy) {
         return onUse(constructed, enemy, false);

@@ -35,7 +35,7 @@ public class PacketRequestKitMenu {
         List<com.pigeostudios.pwp.warfare.match.KitLimits.Holder> others = KitAccess.others(player, data);
         List<PacketOpenPlayerKitMenu.KitDTO> dtoList = new ArrayList<>();
 
-        Map<String, WarfareWorldData.KitInfo> kits = teamName.equals("BLUE") ? data.blueKits : data.redKits;
+        Map<String, WarfareWorldData.KitInfo> kits = data.effectiveKits(teamName);
         // Порядок: базовые роли из KIT_NAMES, варианты (X (…)) — сразу после своей роли, остальное — в конец
         List<String> order = new ArrayList<>();
         Set<String> added = new HashSet<>();
@@ -58,7 +58,7 @@ public class PacketRequestKitMenu {
             WarfareWorldData.KitInfo kit = kits.get(kitName);
             if (kit != null
                     && (!kit.isLeaderOnly || amILeader)
-                    && (kit.maxPerTeam != 0 || kitName.equals("Unassigned"))) {
+                    && (KitAccess.rule(player, data, kitName, kit).perTeam() != 0 || kitName.equals("Unassigned"))) {
                 // Единый путь проверки (KitAccess → KitLimits), что и при выборе/спавне
                 String unavailable = KitAccess.unavailableReason(player, data, kitName, kit, others);
                 boolean available = unavailable == null;

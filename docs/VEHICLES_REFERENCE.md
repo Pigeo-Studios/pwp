@@ -1,7 +1,5 @@
 # VEHICLES_REFERENCE — каталог техники
 
-> **Снимок на 2026-11-28.** Генератор `tools/generate_*_reference.py` ссылается на пути старого ПК — не перегенерировать, сверять с модами вручную. Истина для китов и техники — `content/factions/` и `py -3 tools/pwp_doctor.py`; трубы PointBlank из китов убраны (30.11.2026), техника матчей — FCP 2.0.0.
-
 Сгенерировано из lang-файлов модов (`entity.*`). Не-техника (снаряды, мины, дроны, стационарные орудия, декор) отфильтрована.
 
 **Внимание:** присутствие в списке НЕ гарантирует, что машина доделана и рабочая — финальный отбор только тестом в игре (см. `guide/103_vehicles.md`).
@@ -167,6 +165,8 @@
 | `fcp:hmmwv_unarmored_m2` | HMMWV Unarmored M2 |
 | `fcp:hmmwv_unarmored_m2_shield` | HMMWV Unarmored M2 Shield |
 | `fcp:hmmwv_unarmored_m2_turret` | HMMWV Unarmored M2 Turret |
+| `fcp:hmmwv_unarmored_tow` | HMMWV Unarmored TOW |
+| `fcp:hmmwv_unarmored_tow_turret` | HMMWV Unarmored TOW Turret |
 | `fcp:hmmwv_unarmored_unarmed` | HMMWV Unarmored Unarmed |
 | `fcp:huey` | Huey |
 | `fcp:huey_m134_door_guns` | Huey (M134 Door Guns) |
@@ -222,6 +222,7 @@
 | `fcp:matv_9in1` | MATV 9-in-1 |
 | `fcp:matv_crow` | MATV With CROWS |
 | `fcp:matv_mk19` | MATV With MK19 |
+| `fcp:matv_tow` | MATV With TOW |
 | `fcp:mh53` | MH-53 Pave Low |
 | `fcp:mh60l` | MH-60L Direct Action Penetrator |
 | `fcp:mi17` | MI-17 |
@@ -246,6 +247,8 @@
 | `fcp:stryker_m2` | Stryker M2 |
 | `fcp:stryker_mgs` | Stryker MGS |
 | `fcp:stryker_mk19` | Stryker Mk-19 |
+| `fcp:stryker_mortar` | Stryker Mortar |
+| `fcp:stryker_tow` | Stryker TOW |
 | `fcp:stugna_controller` | Stugna-P Control Panel |
 | `fcp:stugna_launcher` | Stugna-P Launcher |
 | `fcp:suburban` | Chevrolet Suburban |
@@ -268,6 +271,8 @@
 | `fcp:toyota_hilux` | Toyota Hilux |
 | `fcp:toyota_hilux_bmp` | Toyota Hilux With BMP |
 | `fcp:toyota_hilux_kornet` | Toyota Hilux With Kornet |
+| `fcp:toyota_hilux_mortar` | Toyota Hilux Mortar |
+| `fcp:toyota_hilux_rocket_pod` | Toyota Hilux With Rocket Pod |
 | `fcp:toyota_hilux_spg9` | Toyota Hilux With SPG-9 |
 | `fcp:toyota_hilux_zu23` | Toyota Hilux With ZU-23 |
 | `fcp:toyota_hmv` | Toyota HMV |
@@ -407,3 +412,7 @@
 | `dragonrise_reforge:ztz99a` | ZTZ-99A |
 | `dragonrise_reforge:ztz99bh` | ZTZ-99B |
 | `dragonrise_reforge:zu23` | ZU-23 |
+
+## SBW EW Addon
+
+> JAR не найден: `C:\Users\Maksym\Desktop\Pwpfiles\mods\sbw_ew_addon-*.jar`

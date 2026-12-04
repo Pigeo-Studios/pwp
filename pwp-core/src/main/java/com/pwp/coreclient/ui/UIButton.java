@@ -30,8 +30,22 @@ public class UIButton extends UIWidget {
         ACCENT,
         DANGER,
         DARK,
-        GHOST
+        GHOST,
+        /**
+         * Главная кнопка экрана «как Squad» (этап 0.3): одна на экран, справа внизу, плоская красная заливка, подпись
+         * КАПСОМ («SELECT SPAWN»). Жёлтая главная — {@link #ACCENT}.
+         */
+        ACTION,
+        /** Обычная «как Squad»: контур 1 px белый и «уголок» внизу слева, без заливки. */
+        OUTLINE,
+        /** Текстовая: только подпись, подчёркивание при наведении. */
+        LINK,
+        /** Зелёная «вступить/создать» (#2D8834, свод раздел 6): в строке списка 40–60 × 14. */
+        JOIN
     }
+
+    /** «Срочно» (свод, раздел 21): кнопка перекрашивается в красную плашку, место и подпись те же. */
+    protected boolean urgent;
 
     protected Component label;
     protected Style style = Style.PRIMARY;
@@ -105,6 +119,55 @@ public class UIButton extends UIWidget {
         return pressed;
     }
 
+    /** Витрина и превью: рисовать как наведённую без мыши ({@code core.styleguide}). */
+    protected boolean hoverPreview;
+
+    public UIButton hoverPreview(boolean hoverPreview) {
+        this.hoverPreview = hoverPreview;
+        return this;
+    }
+
+    public UIButton urgent(boolean urgent) {
+        this.urgent = urgent;
+        return this;
+    }
+
+    public boolean isUrgent() {
+        return urgent;
+    }
+
+    /** Ширина по своду (раздел 6): подпись + 16; иконка — ещё 16 + 4. */
+    public int squadWidth() {
+        // те же поля, что в renderContent: по 8 слева/справа, у подписи не по центру — ещё полоса выбора слева
+        // (без неё «Назад» выходил «Наз…», проверка 02.12)
+        int w = font().width(label)
+                + Styles.Control.SQUAD_BUTTON_PAD
+                + (align == Align.CENTER ? 0 : Spacing.ACCENT_BAR_SELECTED);
+        if (icon != null) w += Spacing.ICON_SIZE + Spacing.SM;
+        return w;
+    }
+
+    /**
+     * Ширина кнопки действия справа внизу: не уже 125; короткая подпись — 125–140 по тексту, длинная (ru/uk) — по
+     * подписи, чтобы не резать «…».
+     */
+    public int actionWidth() {
+        return Math.max(Styles.Control.ACTION_W_MIN, squadWidth());
+    }
+
+    /**
+     * Ширина кнопки в строке списка: подпись + 16, обычно 40–60; длинная подпись (ru «ВСТУПИТЬ») — по подписи, не «…»
+     * (часть III свода: смысловой текст не режется).
+     */
+    public int rowWidth() {
+        return Math.max(Styles.Control.ROW_BUTTON_W_MIN, squadWidth());
+    }
+
+    /** Стили «как Squad» нажатием не сдвигают подпись (свод, раздел 21: «подложка темнее, без сдвига»). */
+    private boolean squadStyle() {
+        return style == Style.ACTION || style == Style.OUTLINE || style == Style.LINK || style == Style.JOIN || urgent;
+    }
+
     /** Ширина «по контенту»: иконка + подпись + поля. */
     public int preferredWidth() {
         int w = font().width(label) + 2 * Spacing.MD + Spacing.ACCENT_BAR_SELECTED;
@@ -114,7 +177,7 @@ public class UIButton extends UIWidget {
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        boolean hovered = enabled && isMouseOver(mouseX, mouseY);
+        boolean hovered = enabled && (hoverPreview || isMouseOver(mouseX, mouseY));
         if (!enabled) pressed = false;
         float h = hover.to(hovered ? 1F : 0F).value();
         float p = press.to(pressed && hovered ? 1F : 0F).value();
@@ -124,35 +187,81 @@ public class UIButton extends UIWidget {
         Rect r = bounds();
 
         int text;
-        switch (style) {
-            case ACCENT -> text = renderFilled(
+        if (urgent)
+            text = renderFlat(
                     g,
                     r,
                     h,
                     p,
                     e,
-                    Styles.Control.PRIMARY_TOP,
-                    Styles.Control.PRIMARY_BOTTOM,
-                    Styles.Control.PRIMARY_TOP_HOVER,
-                    Styles.Control.PRIMARY_BOTTOM_HOVER,
-                    Styles.Control.PRIMARY_BORDER,
-                    Styles.Control.PRIMARY_TEXT);
-            case DANGER -> text = renderFilled(
-                    g,
-                    r,
-                    h,
-                    p,
-                    e,
-                    Styles.Control.DANGER_TOP,
-                    Styles.Control.DANGER_BOTTOM,
-                    Styles.Button.DANGER_HOVER,
-                    Styles.Button.DANGER_PRESSED,
-                    Styles.Control.DANGER_BORDER,
-                    Styles.Control.TEXT_HOVER);
-            default -> text = renderGlass(g, r, h, p, s, e);
+                    Styles.Control.URGENT_BG,
+                    Styles.Control.ACTION_BG_HOVER,
+                    Styles.Control.URGENT_TEXT);
+        else
+            switch (style) {
+                case ACTION -> text = renderFlat(
+                        g,
+                        r,
+                        h,
+                        p,
+                        e,
+                        Styles.Control.ACTION_BG,
+                        Styles.Control.ACTION_BG_HOVER,
+                        Styles.Control.ACTION_TEXT);
+                case JOIN -> text = renderFlat(
+                        g, r, h, p, e, Styles.Control.JOIN_BG, Styles.Control.JOIN_BG_HOVER, Styles.Control.JOIN_TEXT);
+                case ACCENT -> text = renderFilled(
+                        g,
+                        r,
+                        h,
+                        p,
+                        e,
+                        Styles.Control.PRIMARY_TOP,
+                        Styles.Control.PRIMARY_BOTTOM,
+                        Styles.Control.PRIMARY_TOP_HOVER,
+                        Styles.Control.PRIMARY_BOTTOM_HOVER,
+                        Styles.Control.PRIMARY_BORDER,
+                        Styles.Control.PRIMARY_TEXT);
+                case DANGER -> text = renderFilled(
+                        g,
+                        r,
+                        h,
+                        p,
+                        e,
+                        Styles.Control.DANGER_TOP,
+                        Styles.Control.DANGER_BOTTOM,
+                        Styles.Button.DANGER_HOVER,
+                        Styles.Button.DANGER_PRESSED,
+                        Styles.Control.DANGER_BORDER,
+                        Styles.Control.TEXT_HOVER);
+                case OUTLINE -> text = renderOutline(g, r, h, p, s, e);
+                case LINK -> text = renderLink(g, r, h, s, e);
+                case DARK -> text = renderDark(g, r, h, p, s, e);
+                default -> text = renderGlass(g, r, h, p, s, e);
+            }
+        contentShift = squadStyle() ? 0 : Math.round(Spacing.PRESS_SHIFT * p);
+        // проверка наложений: кнопка — кликабельный контейнер, её подпись — смысловой текст (без «…»)
+        if (UIAudit.ON) {
+            UIAudit.box(g, com.pwp.coreclient.ui.layout.LayoutAudit.Kind.BUTTON, r.x(), r.y(), r.w(), r.h());
+            UIAudit.meaning(true);
         }
-        contentShift = Math.round(Spacing.PRESS_SHIFT * p);
         renderContent(g, UIDraw.fade(text, o));
+        if (UIAudit.ON) UIAudit.meaning(false);
+    }
+
+    /**
+     * Плоская заливка «как Squad» (ACTION, JOIN, «срочно»): без градиента, блика и рамки; наведение светлее, нажатие
+     * темнее, недоступная — та же заливка на 40 % (свод, раздел 6).
+     */
+    private int renderFlat(GuiGraphics g, Rect r, float h, float p, float e, int bg, int bgHover, int text) {
+        float o = opacity;
+        int c = Colors.lerp(bg, bgHover, h);
+        c = Colors.lerp(c, Styles.Control.BG_PRESSED, p * 0.35F);
+        float dim = Styles.Control.DISABLED_FILL_ALPHA + (1F - Styles.Control.DISABLED_FILL_ALPHA) * e;
+        UIDraw.rect(g, r, UIDraw.fade(c, o * dim));
+        int t = Colors.multiplyAlpha(text, dim);
+        contentIconColor = UIDraw.fade(t, o);
+        return t;
     }
 
     /** Залитая кнопка (ACCENT/DANGER): вертикальный градиент, светлая кромка сверху. */
@@ -221,6 +330,75 @@ public class UIButton extends UIWidget {
         return text;
     }
 
+    /** Обычная кнопка «как Squad»: контур 1 px, «уголок» внизу слева, подложка только при наведении/выборе. */
+    private int renderOutline(GuiGraphics g, Rect r, float h, float p, float s, float e) {
+        float o = opacity;
+        float lit = Math.max(h, s);
+        int bg = Colors.lerp(Styles.Control.OUTLINE_BG, Styles.Control.OUTLINE_BG_HOVER, lit);
+        bg = Colors.lerp(bg, Styles.Control.BG_PRESSED, p * 0.5F);
+        bg = Colors.lerp(Colors.withAlpha(Styles.Control.OUTLINE_BG, 0), bg, e);
+        int border = Colors.lerp(Styles.Control.OUTLINE_BORDER, Styles.Control.OUTLINE_BORDER_HOVER, lit);
+        border = Colors.lerp(border, Styles.Control.BORDER_SELECTED, s);
+        border = Colors.lerp(Styles.Control.BORDER_DISABLED, border, e);
+        UIDraw.rect(g, r, UIDraw.fade(bg, o));
+        UIDraw.outline(g, r, UIDraw.fade(border, o));
+        // «уголок» внизу слева (A_0820_deploy.jpg): две короткие черты внутрь по краю
+        int len = Math.min(Styles.Control.OUTLINE_CORNER_LEN, Math.min(r.w(), r.h()) / 3);
+        int cw = Styles.Control.OUTLINE_CORNER_W;
+        int corner = UIDraw.fade(Colors.lerp(Styles.Control.BORDER_DISABLED, Styles.Control.OUTLINE_CORNER, e), o);
+        if (len > cw) {
+            g.fill(r.x(), r.bottom() - cw, r.x() + len, r.bottom(), corner);
+            g.fill(r.x(), r.bottom() - len, r.x() + cw, r.bottom(), corner);
+        }
+        int text = Colors.lerp(Styles.Control.TEXT, Styles.Control.TEXT_HOVER, lit);
+        text = Colors.lerp(Styles.Control.TEXT_DISABLED, text, e);
+        int iconColor = Colors.lerp(Styles.Control.ICON, Styles.Control.TEXT_HOVER, lit);
+        contentIconColor = UIDraw.fade(Colors.lerp(Styles.Control.TEXT_DISABLED, iconColor, e), o);
+        return text;
+    }
+
+    /** Текстовая кнопка: без фона и рамки, подчёркивание при наведении/выборе. */
+    private int renderLink(GuiGraphics g, Rect r, float h, float s, float e) {
+        float o = opacity;
+        float lit = Math.max(h, s);
+        int text = Colors.lerp(Styles.Control.LINK_TEXT, Styles.Control.LINK_TEXT_HOVER, lit);
+        text = Colors.lerp(Styles.Control.TEXT_DISABLED, text, e);
+        if (lit > 0.01F && e > 0.5F) {
+            var font = font();
+            // та же геометрия, что в renderContent (без иконки)
+            int pad = Spacing.SM + (align == Align.CENTER ? 0 : Spacing.ACCENT_BAR_SELECTED);
+            int innerW = Math.max(0, r.w() - pad - Spacing.SM);
+            Component shown = UIDraw.ellipsize(font, label, innerW);
+            int tw = font.width(shown);
+            int x0 = r.x() + pad + align.offset(innerW, tw);
+            int y = r.y() + (r.h() + font.lineHeight) / 2 + 1;
+            UIDraw.hline(g, x0, x0 + tw, y, UIDraw.fade(Styles.Control.LINK_UNDERLINE, o * lit));
+        }
+        contentIconColor = UIDraw.fade(text, o);
+        return text;
+    }
+
+    /** Тёмная кнопка: плотная заливка без рамки, рамка проявляется при наведении; подпись второстепенная. */
+    private int renderDark(GuiGraphics g, Rect r, float h, float p, float s, float e) {
+        float o = opacity;
+        int bg = Colors.lerp(Styles.Control.DARK_BG, Styles.Control.DARK_BG_HOVER, h);
+        bg = Colors.lerp(bg, Styles.Control.BG_SELECTED, s);
+        bg = Colors.lerp(bg, Styles.Control.BG_PRESSED, p);
+        bg = Colors.lerp(Styles.Control.BG_DISABLED, bg, e);
+        int border = Colors.lerp(Styles.Control.DARK_BORDER, Styles.Control.DARK_BORDER_HOVER, h);
+        border = Colors.lerp(border, Styles.Control.BORDER_SELECTED, s);
+        border = Colors.lerp(Styles.Control.BORDER_DISABLED, border, e);
+        UIDraw.rect(g, r, UIDraw.fade(bg, o));
+        UIDraw.outline(g, r, UIDraw.fade(border, o));
+        int barW = Math.round(Math.max(h * Spacing.ACCENT_BAR, s * Spacing.ACCENT_BAR_SELECTED) * e);
+        if (barW > 0) UIDraw.accentBar(g, r.x(), r.y(), r.h(), barW, UIDraw.fade(Styles.Control.ACCENT_BAR, o));
+        int text = Colors.lerp(Styles.Control.DARK_TEXT, Styles.Control.TEXT_HOVER, Math.max(h, s));
+        text = Colors.lerp(Styles.Control.TEXT_DISABLED, text, e);
+        int iconColor = Colors.lerp(Styles.Control.ICON, Styles.Control.ICON_HOVER, Math.max(h, s));
+        contentIconColor = UIDraw.fade(Colors.lerp(Styles.Control.TEXT_DISABLED, iconColor, e), o);
+        return text;
+    }
+
     /** Содержимое кнопки: иконка (если влезает) + подпись с «…» по ширине. */
     protected void renderContent(GuiGraphics g, int textColor) {
         var font = font();
@@ -236,7 +414,8 @@ public class UIButton extends UIWidget {
         if (showIcon) {
             UIDraw.icon(g, icon, startX, inner.y() + (height - iconSize) / 2, iconSize, contentIconColor);
         }
-        UIDraw.text(g, font, shown, startX + iconBlock, textY, textColor, style != Style.ACCENT);
+        // тень — только у прежних стилей; «как Squad» на панели текст без тени (свод, раздел 3)
+        UIDraw.text(g, font, shown, startX + iconBlock, textY, textColor, style != Style.ACCENT && !squadStyle());
     }
 
     @Override

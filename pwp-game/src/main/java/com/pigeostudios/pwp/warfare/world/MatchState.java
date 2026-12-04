@@ -26,6 +26,10 @@ public final class MatchState {
     public String redFaction = "none";
     /** Дивизия команды (этап 6 ROADMAP): id выбранной/запрошенной; "" — выбрать автоматически под режим и карту. */
     public String blueDivision = "";
+    /** Дивизия выпала случайно (не задана админом или лобби) — за неё можно голосовать. */
+    public boolean blueDivisionAuto = false;
+
+    public boolean redDivisionAuto = false;
 
     public String redDivision = "";
     public boolean isGameStarted = false;
@@ -54,8 +58,10 @@ public final class MatchState {
     public int waitingTimer = 0;
     public boolean invasionSetupActive = false;
     public int invasionSetupTimer = 300;
-    public WarfareWorldData.ArtStrikeRequest blueArtRequest = null;
-    public WarfareWorldData.ArtStrikeRequest redArtRequest = null;
+    /** Запросы артиллерии по командам, старые первыми ({@code ArtyRequests}). */
+    public final java.util.List<WarfareWorldData.ArtStrikeRequest> blueArtRequests = new java.util.ArrayList<>();
+
+    public final java.util.List<WarfareWorldData.ArtStrikeRequest> redArtRequests = new java.util.ArrayList<>();
     public List<WarfareWorldData.ActiveStrike> activeStrikes = new ArrayList<>();
     public boolean voteActive = false;
     public int voteTimer = 0;
@@ -74,6 +80,8 @@ public final class MatchState {
         tag.putString("BlueFaction", this.blueFaction);
         tag.putString("RedFaction", this.redFaction);
         tag.putString("BlueDivision", this.blueDivision != null ? this.blueDivision : "");
+        tag.putBoolean("BlueDivisionAuto", this.blueDivisionAuto);
+        tag.putBoolean("RedDivisionAuto", this.redDivisionAuto);
         tag.putString("RedDivision", this.redDivision != null ? this.redDivision : "");
         tag.putBoolean("IsGameStarted", this.isGameStarted);
         tag.putInt("CountdownTicks", this.countdownTicks);
@@ -116,21 +124,8 @@ public final class MatchState {
         }
 
         tag.put("CapturePoints", pointsList);
-        if (this.blueArtRequest != null) {
-            CompoundTag req = new CompoundTag();
-            req.putString("Name", this.blueArtRequest.requesterName);
-            req.putLong("Pos", this.blueArtRequest.pos.asLong());
-            req.putInt("Timer", this.blueArtRequest.timer);
-            tag.put("BlueArtReq", req);
-        }
-
-        if (this.redArtRequest != null) {
-            CompoundTag req = new CompoundTag();
-            req.putString("Name", this.redArtRequest.requesterName);
-            req.putLong("Pos", this.redArtRequest.pos.asLong());
-            req.putInt("Timer", this.redArtRequest.timer);
-            tag.put("RedArtReq", req);
-        }
+        tag.put("BlueArtReqs", saveRequests(this.blueArtRequests));
+        tag.put("RedArtReqs", saveRequests(this.redArtRequests));
 
         ListTag artList = new ListTag();
 
@@ -162,6 +157,8 @@ public final class MatchState {
         this.blueFaction = tag.getString("BlueFaction");
         this.redFaction = tag.getString("RedFaction");
         this.blueDivision = tag.getString("BlueDivision");
+        this.blueDivisionAuto = tag.getBoolean("BlueDivisionAuto");
+        this.redDivisionAuto = tag.getBoolean("RedDivisionAuto");
         this.redDivision = tag.getString("RedDivision");
         this.isGameStarted = tag.getBoolean("IsGameStarted");
         this.countdownTicks = tag.getInt("CountdownTicks");
@@ -220,19 +217,8 @@ public final class MatchState {
             }
         }
 
-        if (tag.contains("BlueArtReq")) {
-            CompoundTag req = tag.getCompound("BlueArtReq");
-            this.blueArtRequest =
-                    new WarfareWorldData.ArtStrikeRequest(req.getString("Name"), BlockPos.of(req.getLong("Pos")));
-            this.blueArtRequest.timer = req.getInt("Timer");
-        }
-
-        if (tag.contains("RedArtReq")) {
-            CompoundTag req = tag.getCompound("RedArtReq");
-            this.redArtRequest =
-                    new WarfareWorldData.ArtStrikeRequest(req.getString("Name"), BlockPos.of(req.getLong("Pos")));
-            this.redArtRequest.timer = req.getInt("Timer");
-        }
+        loadRequests(tag.getList("BlueArtReqs", 10), this.blueArtRequests);
+        loadRequests(tag.getList("RedArtReqs", 10), this.redArtRequests);
 
         if (tag.contains("ActiveStrikesList")) {
             ListTag list = tag.getList("ActiveStrikesList", 10);
@@ -252,6 +238,42 @@ public final class MatchState {
                 }
                 this.activeStrikes.add(s);
             }
+        }
+    }
+
+    /** Запросы артиллерии своей команды ({@code BLUE}, иначе красные). */
+    public java.util.List<WarfareWorldData.ArtStrikeRequest> artRequests(String team) {
+        return "BLUE".equalsIgnoreCase(team) ? blueArtRequests : redArtRequests;
+    }
+
+    /** Запрос, на который командир отвечает сейчас: самый старый; null — нет. */
+    public WarfareWorldData.ArtStrikeRequest artRequest(String team) {
+        java.util.List<WarfareWorldData.ArtStrikeRequest> list = artRequests(team);
+        return list.isEmpty() ? null : list.get(0);
+    }
+
+    private static ListTag saveRequests(java.util.List<WarfareWorldData.ArtStrikeRequest> requests) {
+        ListTag list = new ListTag();
+        for (WarfareWorldData.ArtStrikeRequest r : requests) {
+            CompoundTag req = new CompoundTag();
+            req.putString("Name", r.requesterName);
+            req.putLong("Pos", r.pos.asLong());
+            req.putInt("Timer", r.timer);
+            req.putInt("Squad", r.squadId);
+            list.add(req);
+        }
+        return list;
+    }
+
+    private static void loadRequests(ListTag list, java.util.List<WarfareWorldData.ArtStrikeRequest> into) {
+        into.clear();
+        for (int i = 0; i < list.size(); i++) {
+            CompoundTag req = list.getCompound(i);
+            WarfareWorldData.ArtStrikeRequest r =
+                    new WarfareWorldData.ArtStrikeRequest(req.getString("Name"), BlockPos.of(req.getLong("Pos")));
+            r.timer = req.getInt("Timer");
+            r.squadId = req.getInt("Squad");
+            into.add(r);
         }
     }
 }

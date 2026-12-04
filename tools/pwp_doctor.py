@@ -13,6 +13,8 @@
   * maps  — maps/<карта>/map_config.json: фракции карты имеют киты и пул, роли слотов техники покрыты пулом.
 
 Запуск: py -3 tools/pwp_doctor.py   (код выхода 1, если есть ошибки)
+        py -3 tools/pwp_doctor.py --balance — основной ствол кита по ролям и фракциям: урон, темп, DPS из ганпаков;
+        «!» — DPS дальше 30 % от медианы роли (сверка при замене ствола).
 """
 
 import json
@@ -28,7 +30,7 @@ KNOWN_NS = {
     "minecraft", "pwpwarfare", "pwp_medicine", "tacz", "superbwarfare", "pointblank", "lrtactical",
     "warbornrenewed", "uncomplicatedfpv", "maxstuff", "gucci_attachments", "curios", "fcp", "vvp",
     "dragonrise", "sbw_ew_addon", "superb_extras", "ea", "taczaddon", "taczadditions", "survival_instinct", "cib",
-    "rfp", "endlessammo",
+    "rfp", "endlessammo", "cs2_wt",
 }
 PWPFILES = Path(__import__("os").environ.get("PWPFILES_DIR") or ROOT.parent / "Pwpfiles")
 
@@ -507,9 +509,103 @@ def list_displays():
     return 0
 
 
+def gun_stats() -> dict:
+    """GunId → (урон пули, темп, магазин) из ганпаков: Pwpfiles/tacz, jar модов, встроенный пак TaCZ."""
+    import zipfile
+    rx_i = re.compile(r"data/([a-z0-9_]+)/index/guns/([a-z0-9_]+)\.json$")
+    rx_d = re.compile(r"data/([a-z0-9_]+)/data/guns/([a-z0-9_]+)\.json$")
+    index, data = {}, {}
+
+    def num(raw, key):
+        m = re.search(rf'"{key}"\s*:\s*([\d.]+)', raw)
+        return float(m.group(1)) if m else 0
+
+    def take(name, read):
+        name = name.replace("\\", "/")
+        m = rx_i.search(name)
+        if m:
+            raw = read().decode("utf-8", "replace")
+            dm = re.search(r'"data"\s*:\s*"([^"]+)"', raw)
+            index[f"{m.group(1)}:{m.group(2)}"] = dm.group(1) if dm else f"{m.group(1)}:{m.group(2)}"
+            return
+        m = rx_d.search(name)
+        if m:
+            data[f"{m.group(1)}:{m.group(2)}"] = read().decode("utf-8", "replace")
+
+    def from_zip(z):
+        for n in z.namelist():
+            if "/guns/" in n and n.endswith(".json"):
+                take(n, lambda n=n: z.read(n))
+
+    tacz = PWPFILES / "tacz"
+    if tacz.exists():
+        for f in tacz.iterdir():
+            if f.suffix == ".zip" and "1.1.7" not in f.name:
+                with zipfile.ZipFile(f) as z:
+                    from_zip(z)
+            elif f.is_dir():
+                for q in f.rglob("*.json"):
+                    take(str(q.relative_to(f)), q.read_bytes)
+    for f in (PWPFILES / "mods").glob("*.jar") if (PWPFILES / "mods").exists() else []:
+        try:
+            with zipfile.ZipFile(f) as z:
+                from_zip(z)
+        except (zipfile.BadZipFile, OSError) as e:
+            warn("balance", f"jar не читается: {f.name} ({e})")
+    out = {}
+    for gid, dk in index.items():
+        raw = data.get(dk)
+        if raw:
+            bullet = raw[raw.find('"bullet"'):] if '"bullet"' in raw else raw
+            out[gid] = (num(bullet, "damage"), num(raw, "rpm"), int(num(raw, "ammo_amount")))
+    return out
+
+
+def balance_table() -> int:
+    """Роль × фракция: основной ствол кита, урон × темп = DPS; «!» — DPS дальше 30 % от медианы роли."""
+    import statistics
+    stats = gun_stats()
+    if not stats:
+        print("Ганпаков нет (Pwpfiles/tacz, Pwpfiles/mods) — таблицу не из чего строить")
+        return 1
+    meta = __import__("tomllib").loads((ROOT / "content" / "content.toml").read_text(encoding="utf-8"))
+    table = {}  # роль → фракция → (ствол, урон, темп, dps)
+    for f in meta["kit_factions"]:
+        kits = json.loads((ROOT / "maps" / "kits" / f"{f}.json").read_text(encoding="utf-8"))
+        for k in kits.get("data", kits) if isinstance(kits, dict) else kits:
+            items = k["items"] if isinstance(k["items"], list) else json.loads(k["items"])
+            main_gun = next((it["item"] for it in items if it["slot"] == 0), None)
+            if isinstance(main_gun, str):
+                main_gun = json.loads(main_gun)
+            gid = ((main_gun or {}).get("tag") or {}).get("GunId")
+            if not gid:
+                continue
+            dmg, rpm, _ = stats.get(gid, (0, 0, 0))
+            table.setdefault(k["kitName"], {})[f] = (gid.split(":")[1], dmg, rpm, dmg * rpm / 60)
+    facs = meta["kit_factions"]
+    print("Роль".ljust(17) + "".join(f.ljust(26) for f in facs))
+    for role, row in table.items():
+        dps = [v[3] for v in row.values() if v[3]]
+        med = statistics.median(dps) if dps else 0
+        cells = []
+        for f in facs:
+            if f not in row:
+                cells.append("—".ljust(26))
+                continue
+            g, dmg, rpm, d = row[f]
+            mark = "!" if med and abs(d - med) > 0.3 * med else " "
+            cells.append(f"{mark}{g[:11]} {dmg:g}×{rpm:g}={d:.0f}".ljust(26))
+        print(role[:16].ljust(17) + "".join(cells))
+    print("Урон × выстрелов в минуту / 60 = DPS. «!» — дальше 30 % от медианы роли (для снайпера и марксмана "
+          "смотреть урон выстрела, не DPS).")
+    return 0
+
+
 def main():
     if "--displays" in sys.argv:
         return list_displays()
+    if "--balance" in sys.argv:
+        return balance_table()
     regs = registered_names()
     check_lang()
     check_content()

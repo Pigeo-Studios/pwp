@@ -63,9 +63,25 @@ public final class CommanderRules {
             return true;
         }
 
+        /** Взвести без использования — стартовая задержка способности на GO. */
+        public void arm(String team, Ability a, long now, int ticks) {
+            if (ticks > 0) until.put(team + "|" + a, now + ticks);
+        }
+
         public void reset() {
             until.clear();
         }
+    }
+
+    /** Через сколько после начала боя доступен первый артналёт, тиков (в малых режимах короче). */
+    public static final int ARTILLERY_START_TICKS = 20 * 600;
+
+    public static final int ARTILLERY_START_SMALL_TICKS = 20 * 180;
+
+    /** Стартовая задержка артиллерии: «Разминка» и «Стрельбище» — без неё. */
+    public static int artilleryStartTicks(String modeId) {
+        if (com.pwp.api.match.GameModes.isWarmup(modeId) || com.pwp.api.match.GameModes.isTraining(modeId)) return 0;
+        return com.pwp.api.match.GameModes.isSmall(modeId) ? ARTILLERY_START_SMALL_TICKS : ARTILLERY_START_TICKS;
     }
 
     private CommanderRules() {}

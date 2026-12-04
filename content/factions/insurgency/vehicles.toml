@@ -199,3 +199,63 @@ inventory = [
   { slot = 5, item = { id = "superbwarfare:small_shell_he", Count = 64 } },
   { slot = 6, item = { id = "superbwarfare:small_shell_he", Count = 8 } },
 ]
+
+[[vehicle]]
+name = "atgm_tech"
+display = "Hilux «Корнет» (ПТУР)"
+vehicle_id = "fcp:toyota_hilux_kornet"
+yaw = 0
+respawn = 300
+initial = 60
+category = "MRAP"
+skin = "alt"
+inventory = [
+  { slot = 0, item = { id = "pwpwarfare:blue_combat_vehicle", Count = 1 } },
+  { slot = 1, item = { id = "superbwarfare:large_battery_pack", Count = 1, tag = { Energy = 20000000 } } },
+  { slot = 2, item = { id = "superbwarfare:large_battery_pack", Count = 1, tag = { Energy = 20000000 } } },
+  { slot = 3, item = { id = "superbwarfare:medium_anti_ground_missile", Count = 6 } },
+]
+
+[[vehicle]]
+name = "rocket_tech"
+display = "Hilux (НУРС)"
+vehicle_id = "fcp:toyota_hilux_rocket_pod"
+yaw = 0
+respawn = 180
+initial = 60
+category = "MRAP"
+inventory = [
+  { slot = 0, item = { id = "pwpwarfare:blue_combat_vehicle", Count = 1 } },
+  { slot = 1, item = { id = "superbwarfare:large_battery_pack", Count = 1, tag = { Energy = 20000000 } } },
+  { slot = 2, item = { id = "superbwarfare:large_battery_pack", Count = 1, tag = { Energy = 20000000 } } },
+  { slot = 3, item = { id = "superbwarfare:small_rocket", Count = 16 } },
+  { slot = 4, item = { id = "superbwarfare:small_rocket", Count = 4 } },
+]
+
+[[vehicle]]
+name = "transport_gaz66"
+display = "ГАЗ-66"
+vehicle_id = "fcp:gaz66"
+yaw = 0
+respawn = 60
+initial = 1
+category = "TRANSPORT"
+inventory = [
+  { slot = 0, item = { id = "pwpwarfare:blue_infantry_vehicle", Count = 1 } },
+  { slot = 1, item = { id = "superbwarfare:large_battery_pack", Count = 1, tag = { Energy = 20000000 } } },
+]
+
+[[vehicle]]
+name = "apc_m113"
+display = "M113 (трофей)"
+vehicle_id = "fcp:m113"
+yaw = 0
+respawn = 300
+initial = 60
+category = "APC"
+skin = "iraq"
+inventory = [
+  { slot = 0, item = { id = "pwpwarfare:blue_apc", Count = 1 } },
+  { slot = 1, item = { id = "superbwarfare:large_battery_pack", Count = 1, tag = { Energy = 20000000 } } },
+  { slot = 2, item = { id = "superbwarfare:large_battery_pack", Count = 1, tag = { Energy = 20000000 } } },
+]

@@ -1,4 +1,4 @@
 # Порядок фракций в собранных файлах maps/ (tools/pwp_content.py build). Новая фракция — добавить сюда.
-kit_factions = ["usa", "russia", "ukraine", "nato", "insurgency", "pmc"]
-vehicle_factions = ["russia", "ukraine", "usa", "nato", "insurgency", "pmc"]
-division_factions = ["russia", "ukraine", "usa", "nato", "insurgency", "pmc"]
+kit_factions = ["usa", "russia", "ukraine", "nato", "insurgency", "pmc", "germany", "militia"]
+vehicle_factions = ["russia", "ukraine", "usa", "nato", "insurgency", "pmc", "germany", "militia"]
+division_factions = ["russia", "ukraine", "usa", "nato", "insurgency", "pmc", "germany", "militia"]

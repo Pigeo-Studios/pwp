@@ -38,10 +38,17 @@ public final class DivisionPlan {
         if (requestedId != null && !requestedId.isBlank()) {
             for (Division d : divisions) if (d.id().equalsIgnoreCase(requestedId.trim())) return d;
         }
-        List<Division> fitting = new ArrayList<>();
-        for (Division d : divisions) if (d.fits(mode, size)) fitting.add(d);
-        List<Division> from = fitting.isEmpty() ? divisions : fitting;
+        List<Division> from = candidates(divisions, mode, size);
         return from.get(rng.nextInt(from.size()));
+    }
+
+    /** Из чего выбирать: подходящие режиму и размеру карты, а если таких нет — все. */
+    public static List<Division> candidates(List<Division> divisions, String mode, Division.MapSize size) {
+        if (divisions == null || divisions.isEmpty()) return List.of();
+        Division.MapSize s = sizeFor(mode, size);
+        List<Division> fitting = new ArrayList<>();
+        for (Division d : divisions) if (d.fits(mode, s)) fitting.add(d);
+        return fitting.isEmpty() ? divisions : fitting;
     }
 
     /**

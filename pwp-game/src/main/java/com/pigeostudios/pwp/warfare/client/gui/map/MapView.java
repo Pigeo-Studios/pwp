@@ -51,6 +51,12 @@ public record MapView(Rect area, double centerX, double centerZ, double bpp) {
         return com.pigeostudios.pwp.warfare.map.MapGrid.column(n);
     }
 
+    /** Точка мира внутри карты матча — у неё есть квадрат сетки ({@code MapGrid.contains}). */
+    public static boolean inGrid(double wx, double wz) {
+        return com.pigeostudios.pwp.warfare.map.MapGrid.contains(
+                wx, wz, ClientData.mapCenterX, ClientData.mapCenterZ, ClientData.mapSizeBlocks);
+    }
+
     /** Квадрат карты (KP) точки мира, напр. «C4». */
     public static String kp(double wx, double wz) {
         return com.pigeostudios.pwp.warfare.map.MapGrid.kp(

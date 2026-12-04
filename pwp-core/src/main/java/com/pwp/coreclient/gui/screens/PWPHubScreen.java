@@ -81,11 +81,23 @@ public class PWPHubScreen extends Screen {
         layer.add(scroll);
 
         Font font = PWPTheme.Fonts.display();
-        // заголовок + 2 строки описания с переносом (раньше описание резалось троеточием уже при GUI 2)
-        int cardH = UICard.preferredHeight(2);
         int gap = Spacing.SM;
         int contentW = scroll.contentWidth(Integer.MAX_VALUE / 4);
         int cols = Grid.columnsFor(contentW, CARD_MIN_W, gap, MAX_COLS);
+        // высота карточки — по самому длинному описанию в этой ширине (живая игра 02.12: у «Косметики» описание в три
+        // строки упиралось в край карточки), не меньше двух строк и не больше трёх
+        int cellW = cols > 0 ? (contentW - (cols - 1) * gap) / cols : contentW;
+        int textW = Math.max(1, cellW - 2 * Spacing.SM - Spacing.ICON_SIZE - Spacing.SM - CARD_BADGE_RESERVE);
+        int descLines = 2;
+        for (PwpHub.Section s : PwpHub.Section.values()) {
+            for (PwpHub.Entry e : PwpHub.visible(s)) {
+                int n = com.pwp.coreclient.ui.UIDraw.wrap(font, Component.translatable(e.descKey()), textW, 0)
+                        .size();
+                descLines = Math.max(descLines, Math.min(MAX_DESC_LINES, n));
+            }
+        }
+        int cardH = UICard.preferredHeight(descLines);
+        java.util.List<Integer> rowBottoms = new java.util.ArrayList<>();
         int y = 0;
         for (PwpHub.Section s : PwpHub.Section.values()) {
             List<PwpHub.Entry> list = PwpHub.visible(s);
@@ -103,10 +115,22 @@ public class PWPHubScreen extends Screen {
                 KeyMapping k = e.key().get();
                 if (k != null && !k.isUnbound()) card.badge(com.pwp.coreclient.ui.KeyNames.of(k));
                 scroll.place(card, cells[i]);
+                rowBottoms.add(cells[i].bottom());
             }
             y += h + Spacing.LG;
         }
+        // область прокрутки кончается на границе ряда карточек, а не посреди («Каталог скинов…» резался, 02.12)
+        int[] bottoms = rowBottoms.stream().mapToInt(Integer::intValue).toArray();
+        int snapped = com.pwp.coreclient.ui.layout.ViewportFit.snapHeight(bottoms, 0, body.h());
+        body = Rect.of(body.x(), body.y(), body.w(), snapped);
+        scroll.setBounds(body);
     }
+
+    /** Место под бейдж клавиши справа в карточке («K», «F6»). */
+    private static final int CARD_BADGE_RESERVE = 24;
+
+    /** Строк описания карточки не больше (длиннее — перенос в подсказке не нужен: тексты короткие). */
+    private static final int MAX_DESC_LINES = 3;
 
     private void open(PwpHub.Entry e) {
         if (preview) {

@@ -1,2 +1,8 @@
 role = "lat"
-primary = { gun = "hk416c" }
+primary = { gun = "mk18" }
+description = "{faction} · Лёгкий противотанкист — гранатомёт против лёгкой техники и укрытий · Оружие: {primary} + {lat_name} · Альтернативы: коллиматор, оптика, РПГ-7"
+slotSkins = { 41 = ["__ALT__PRIMARY"], 42 = ["__ALT__PRIMARY"], 47 = ["__ALT__SPECIAL"] }
+
+[slots]
+# вариант трубы: РПГ-7 (тот же запасной выстрел ПГ-7ВМ)
+47 = { item = { id = "superbwarfare:rpg", Count = 1, tag = { GunData = { Ammo = 1 } } } }

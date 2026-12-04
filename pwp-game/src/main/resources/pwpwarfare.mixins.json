@@ -19,6 +19,7 @@
   ],
   "client": [
      "PlayerModelMixin",
+    "RevivePoseMixin",
     "EntityTurnMixin",
     "FirstPersonArmFixMixin",
     "MouseSensitivityMixin",
@@ -29,7 +30,11 @@
     "RenderTargetDepthCopyMixin",
     "SprintBlockMixin",
     "SvcRadioPttMixin",
-    "MineBurialOffsetMixin"
+    "MineBurialOffsetMixin",
+    "TaczGunFinishMixin",
+    "TaczCubeTintMixin",
+    "TaczCubeBoxAccessor",
+    "TaczCubePerFaceAccessor"
   ],
   "injectors": {
     "defaultRequire": 1

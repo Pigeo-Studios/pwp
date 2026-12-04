@@ -44,9 +44,11 @@ public final class CosmeticService {
                 () -> SkinCatalog.defs().thenCompose(defs -> {
                     SkinCatalog.Def def = defs.get(skinId);
                     com.pwp.api.cosmetics.WeaponSkin w = def == null ? null : def.weapon();
-                    // скин ствола: один на оружие (role = GunId), на всех ролях и китах сразу
-                    String r = w != null ? w.gunId() : role;
-                    return equipFlow(uuid, skinId, r, admin).thenApply(res -> new Pair(res, w));
+                    com.pwp.api.cosmetics.KnifeSkin k = def == null ? null : def.knife();
+                    com.pwp.api.cosmetics.GunFinish f = def == null ? null : def.finish();
+                    // скин ствола: один на оружие (role = GunId); нож и отделка — одни на все роли
+                    String r = w != null ? w.gunId() : k != null || f != null ? "ALL" : role;
+                    return equipFlow(uuid, skinId, r, admin).thenApply(res -> new Pair(res, w, k, f));
                 }),
                 (online, pr) -> {
                     Result result = pr.result();
@@ -54,6 +56,12 @@ public final class CosmeticService {
                         if (pr.weapon() != null) {
                             WeaponSkinService.put(online.getUUID(), pr.weapon());
                             WeaponSkinService.apply(online);
+                        } else if (pr.knife() != null) {
+                            WeaponSkinService.putKnife(online.getUUID(), pr.knife());
+                            WeaponSkinService.apply(online);
+                        } else if (pr.finish() != null) {
+                            // износ — у надетого экземпляра: берём из свежего профиля
+                            loadForPlayer(online);
                         } else {
                             // этап 8: скин больше не подменяет предмет кита; титул/нашивка — «как видят другие»
                             refreshLook(online, result.profile);
@@ -68,7 +76,11 @@ public final class CosmeticService {
     /** Ключи lang: клиент показывает их через I18n (неизвестную строку старого сервера — как есть). */
     private static final String BUSY = "pwp_core.skin.equip.busy";
 
-    private record Pair(Result result, com.pwp.api.cosmetics.WeaponSkin weapon) {}
+    private record Pair(
+            Result result,
+            com.pwp.api.cosmetics.WeaponSkin weapon,
+            com.pwp.api.cosmetics.KnifeSkin knife,
+            com.pwp.api.cosmetics.GunFinish finish) {}
 
     private static CompletableFuture<Result> equipFlow(String uuid, String skinId, String role, boolean admin) {
         return CoreApi.loadPlayer(uuid).thenCompose(profile -> {
@@ -113,6 +125,12 @@ public final class CosmeticService {
                     if (com.pwp.api.cosmetics.WeaponSkin.SLOT.equals(slotType)) {
                         WeaponSkinService.remove(online.getUUID(), role);
                         WeaponSkinService.apply(online);
+                    } else if (com.pwp.api.cosmetics.KnifeSkin.SLOT.equals(slotType)) {
+                        WeaponSkinService.removeKnife(online.getUUID());
+                        WeaponSkinService.apply(online);
+                    } else if (com.pwp.api.cosmetics.GunFinish.SLOT.equals(slotType)) {
+                        WeaponSkinService.removeFinish(online.getUUID());
+                        WeaponSkinService.apply(online);
                     } else {
                         refreshLook(online, result.profile);
                     }
@@ -143,6 +161,15 @@ public final class CosmeticService {
                 SkinCatalog.Def def = loaded.defs.get(skinId);
                 com.pwp.api.cosmetics.WeaponSkin w = def == null ? null : def.weapon();
                 if (w != null) WeaponSkinService.put(playerUuid, w);
+                com.pwp.api.cosmetics.KnifeSkin k = def == null ? null : def.knife();
+                if (k != null) WeaponSkinService.putKnife(playerUuid, k);
+                com.pwp.api.cosmetics.GunFinish f = def == null ? null : def.finish();
+                if (f != null) {
+                    int wear = c.has("wear") && c.get("wear").isJsonPrimitive()
+                            ? c.get("wear").getAsInt()
+                            : 0;
+                    WeaponSkinService.putFinish(playerUuid, f, wear);
+                }
                 // старые скины-предметы (нож, форма, «основное») с этапа 8 ничего не меняют: предмет кита — как есть
             }
             WeaponSkinService.apply(online);

@@ -66,6 +66,9 @@ public final class SideHud {
     private static final Component CMD_RULE = Component.translatable(HUD + "cmd_vote.rule");
     private static final Component CMD_WAITING = Component.translatable(HUD + "cmd_vote.waiting");
     private static final Component ART_TITLE = Component.translatable(HUD + "art.title");
+    /** Сколько после крика раненый подсвечен у медика (крик возможен раз в 15 с). */
+    private static final long MEDIC_CALL_TICKS = 300L;
+
     private static final Component MEDIC_TITLE = Component.translatable(HUD + "medic.title");
 
     /** Голос строки: нет / за / против. */
@@ -82,6 +85,8 @@ public final class SideHud {
         public int distance;
         public boolean radio;
         public boolean cmd;
+        /** Раненый только что звал медика. */
+        public boolean calling;
     }
 
     /** Список строк фиксированной ёмкости: без аллокаций в кадре. */
@@ -108,6 +113,7 @@ public final class SideHud {
             r.distance = 0;
             r.radio = false;
             r.cmd = false;
+            r.calling = false;
             return r;
         }
 
@@ -126,17 +132,21 @@ public final class SideHud {
             return n;
         }
 
-        /** Сортировка вставками по дистанции (раненые): без аллокаций, список маленький. */
+        /** Раненые: сначала зовущие медика, внутри — по дистанции; без аллокаций, список маленький. */
         void sortByDistance() {
             for (int i = 1; i < count; i++) {
                 Row r = rows[i];
                 int j = i - 1;
-                while (j >= 0 && rows[j].distance > r.distance) {
+                while (j >= 0 && fartherThan(rows[j], r)) {
                     rows[j + 1] = rows[j];
                     j--;
                 }
                 rows[j + 1] = r;
             }
+        }
+
+        private static boolean fartherThan(Row a, Row b) {
+            return a.calling != b.calling ? b.calling : a.distance > b.distance;
         }
 
         /** Сортировка вставками: радио выше отряда, внутри — по имени (строки не прыгают). */
@@ -222,9 +232,10 @@ public final class SideHud {
     private final WHud.Fmt artPos = new WHud.Fmt(HUD + "art.pos");
     private final WHud.Fmt more = new WHud.Fmt(HUD + "side.more");
     private final WHud.KeyHint voteKeys =
-            new WHud.KeyHint(HUD + "vote.keys", ModKeyBindings.VOTE_START_YES_KEY, ModKeyBindings.VOTE_START_NO_KEY);
+            // все запросы — общими PageUp/PageDown (ClientRequests, решение №5)
+            new WHud.KeyHint(HUD + "vote.keys", ModKeyBindings.ART_CONFIRM_KEY, ModKeyBindings.ART_DENY_KEY);
     private final WHud.KeyHint cmdKeys =
-            new WHud.KeyHint(HUD + "vote.keys", ModKeyBindings.VOTE_CMD_YES_KEY, ModKeyBindings.VOTE_CMD_NO_KEY);
+            new WHud.KeyHint(HUD + "vote.keys", ModKeyBindings.ART_CONFIRM_KEY, ModKeyBindings.ART_DENY_KEY);
     private final WHud.KeyHint artKeys =
             new WHud.KeyHint(HUD + "art.keys", ModKeyBindings.ART_CONFIRM_KEY, ModKeyBindings.ART_DENY_KEY);
     private final WHud.Fmt[] distFmt = new WHud.Fmt[WTheme.SIDE_MAX_ROWS];
@@ -343,6 +354,8 @@ public final class SideHud {
                 if (r == null) break;
                 r.name = downed.getScoreboardName();
                 r.distance = d;
+                var info = ClientData.mapPlayers.get(r.name);
+                r.calling = info != null && mc.level.getGameTime() - info.lastShoutTime < MEDIC_CALL_TICKS;
             }
             m.downed.sortByDistance();
             m.medic = m.downed.size() > 0;
@@ -415,9 +428,12 @@ public final class SideHud {
 
     public void render(GuiGraphics g, Font font, HudZones z, Model m) {
         long dt = frame.dtMs();
-        voteSlide = slide(voteSlide, m.vote, dt);
-        cmdSlide = slide(cmdSlide, m.cmd, dt);
-        artSlide = slide(artSlide, m.art, dt);
+        // HUD v2: «готовы», голосование за командира и запрос арты — одна карточка RequestCardHud (HudV2Events);
+        // старые плашки не дублируют её. Медик и говорящие остаются здесь.
+        boolean cards = !com.pwp.coreclient.ui.hud.HudV2.on();
+        voteSlide = slide(voteSlide, cards && m.vote, dt);
+        cmdSlide = slide(cmdSlide, cards && m.cmd, dt);
+        artSlide = slide(artSlide, cards && m.art, dt);
 
         HudZones.Stack left = z.left();
         HudZones.Stack right = m.mapOpen ? z.rightBeside(m.mapX, m.mapY, m.mapW, m.mapH) : z.right();
@@ -773,7 +789,7 @@ public final class SideHud {
             int dx = w - HudTheme.PAD_X - dw;
             HudDraw.text(g, font, d, dx, y, UIDraw.fade(HudTheme.LABEL, o), false);
             String name = medicText.rows[i].of(font, r.name, Math.max(0, dx - HudTheme.PAD_X - pad));
-            HudDraw.text(g, font, name, pad, y, UIDraw.fade(HudTheme.VALUE, o), true);
+            HudDraw.text(g, font, name, pad, y, UIDraw.fade(r.calling ? HudTheme.ACCENT : HudTheme.VALUE, o), true);
             y += lh;
         }
         moreLine(g, font, count - placedVisible, pad, y, o);

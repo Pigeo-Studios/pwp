@@ -6,6 +6,9 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.pigeostudios.pwp.warfare.client.ClientData;
 import com.pigeostudios.pwp.warfare.client.MatchEndClient;
+import com.pigeostudios.pwp.warfare.client.MatchNames;
+import com.pigeostudios.pwp.warfare.client.gui.ui.WDraw;
+import com.pigeostudios.pwp.warfare.client.gui.ui.WarfareIcon;
 import com.pigeostudios.pwp.warfare.match.VictoryDegree;
 import com.pigeostudios.pwp.warfare.network.PacketOpenVictoryScreen;
 import com.pigeostudios.pwp.warfare.sound.ModSounds;
@@ -24,9 +27,11 @@ import com.pwp.coreclient.ui.UIIcon;
 import com.pwp.coreclient.ui.UILayer;
 import com.pwp.coreclient.ui.UIMath;
 import com.pwp.coreclient.ui.UIScrollArea;
+import com.pwp.coreclient.ui.UITooltip;
+import com.pwp.coreclient.ui.UIType;
 import com.pwp.coreclient.ui.layout.Align;
-import com.pwp.coreclient.ui.layout.Flow;
 import com.pwp.coreclient.ui.layout.Rect;
+import com.pwp.coreclient.ui.layout.VictoryLayout;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -40,20 +45,25 @@ import net.minecraft.util.FormattedCharSequence;
 import org.lwjgl.glfw.GLFW;
 
 /**
- * Итоги матча (этап 5 беты): личный вердикт «ПОБЕДА» / «ПОРАЖЕНИЕ» с ударной анимацией и звуком, степень победы
- * ({@code VictoryDegree} — считает сервер), флаг победителя против приглушённого флага проигравших и
- * «<команда> — победа!», под ними прокрутка блоков — мой вклад (очки по категориям
- * {@code ScoreRules}, XP, Coins), лучшие по ролям (стрелок, медик, логист, лидер — с сервера), уровень «было → стало»
- * и задания недели; внизу — отсчёт до возврата в лобби и что будет дальше. Текст не режется троеточием: строки
- * переносятся, блоки — в {@link UIScrollArea}, при GUI 2–4 читается всё.
+ * Итоги матча «как Squad» (кадры {@code F_4204_end_summary}, {@code F_4237_end_scoreboard}; шаблон Д свода), геометрия
+ * — {@link VictoryLayout} (pwp-logic). Две вкладки сверху по центру, справа — «Лобби через 0:29».
  *
- * <p>Перед блоками — сцена «Твой вклад» ({@link ContributionReelView}, расписание — ContributionReel в pwp-logic):
- * категории очков вылетают от слабой к главной со звуком, итог докручивается, карточки улетают в «Мой вклад».
- * Клик/пробел/Enter — пропустить. Галерея: {@code warfare.victory.reel_top|total|out} — застывшие моменты.
+ * <p>«Сводка»: длительность боя с картой и режимом; полоса исхода во всю ширину — личный вердикт «ПОБЕДА» /
+ * «ПОРАЖЕНИЕ» (роль «событие», удар и звук), под ним степень победы ({@code VictoryDegree} — считает сервер); под
+ * полосой — «<команда> — победа» и остаток тикетов; две карточки сторон (флаг победителя и тикеты; проигравшие
+ * приглушены, их тикеты клиенту не приходят); ряд карточек «лучших по ролям» (стрелок, медик, логист, лидер — с
+ * сервера, полный текст — в подсказке).
  *
- * <p>«Продолжить» не выкидывает в пустой мир без снаряжения (сервер переносит всех в лобби через
- * {@link MatchStatsTracker#END_SCREEN_SECONDS} с): экран остаётся плашкой «Возвращаемся в лобби…» с отсчётом.
- * Если переноса нет дольше {@link #STUCK_GRACE_MS} после срока — экран можно закрыть.
+ * <p>«Вклад и прогресс»: сцена «Твой вклад» ({@link ContributionReelView}, расписание — ContributionReel в pwp-logic:
+ * категории очков вылетают от слабой к главной со звуком, итог докручивается, карточки улетают в «Мой вклад»), затем
+ * прокрутка блоков — мой вклад (очки по категориям {@code ScoreRules}, XP, Coins), лучшие по ролям, уровень
+ * «было → стало», задания недели. Вкладка открывается сама через несколько секунд после вердикта (если игрок не
+ * выбрал вкладку сам); клик/пробел/Enter — пропустить сцену. Галерея: {@code warfare.victory.reel_top|total|out}.
+ *
+ * <p>Внизу: «Твои очки» слева, «что дальше» с отсчётом по центру и «Продолжить» справа. «Продолжить» (и Esc) не
+ * выкидывает в пустой мир без снаряжения (сервер переносит всех в лобби через
+ * {@link MatchStatsTracker#END_SCREEN_SECONDS} с): экран остаётся плашкой «Возвращаемся в лобби…» с отсчётом. Если
+ * переноса нет дольше {@link #STUCK_GRACE_MS} после срока — экран можно закрыть.
  */
 public class VictoryScreen extends Screen {
     private static final long BG_MS = 400;
@@ -63,6 +73,11 @@ public class VictoryScreen extends Screen {
     static final long STUCK_GRACE_MS = 15_000;
     /** Колонка блока не уже (две колонки — если влезают две такие). */
     static final int BLOCK_MIN_W = 200;
+    /** Сводка на экране столько после вердикта, потом — вкладка «Вклад» со сценой (если вкладку не выбрали сами). */
+    private static final long SUMMARY_HOLD_MS = 3500;
+
+    private static final int TAB_SUMMARY = 0;
+    private static final int TAB_CONTRIBUTION = 1;
 
     private final String winnerName;
     private final String winnerFaction;
@@ -81,19 +96,20 @@ public class VictoryScreen extends Screen {
     private static final long VERDICT_MS = 650;
     private final UILayer layer = new UILayer();
     private final List<InfoBlock> blocks = new ArrayList<>();
+    private final UITooltip.Hover hoverTip = new UITooltip.Hover();
     private UIScrollArea area;
     private UIButton continueButton;
-    private Rect flagR = Rect.of(0, 0, 0, 0), titleR = flagR, degreeR = flagR, subR = flagR, bodyR = flagR;
-    private Rect footR = flagR;
-    private int titleScale = 2;
+    private VictoryLayout.Result lay;
+    private Rect bodyR = Rect.of(0, 0, 0, 0);
     private boolean leaving;
     private int dataKey = Integer.MIN_VALUE;
-    /** Сцена «Твой вклад» (после вердикта; карточки улетают в блок «Мой вклад»). */
+    private int tab = TAB_SUMMARY;
+    /** Игрок сам выбрал вкладку — сами больше не переключаем. */
+    private boolean tabChosen;
+    /** Сцена «Твой вклад» (на вкладке «Вклад»; карточки улетают в блок «Мой вклад»). */
     private final ContributionReelView reel = new ContributionReelView(Minecraft.getInstance().font);
     /** Превью галереи: застыть на моменте сцены («top», «total», «out»); null — живая сцена. */
     private String reelMoment;
-    /** Пауза после вердикта перед сценой. */
-    private static final long REEL_DELAY_MS = 250;
 
     public VictoryScreen(
             String winnerName,
@@ -181,10 +197,19 @@ public class VictoryScreen extends Screen {
     /** Тест-стенд: застыть на моменте сцены вклада — «top» (посадка главной), «total» (итог), «out» (улёт). */
     public VictoryScreen withReelMoment(String moment) {
         this.reelMoment = moment;
+        this.tab = TAB_CONTRIBUTION;
+        this.tabChosen = true;
         return this;
     }
 
-    /** Данные итогов пришли — построить и запустить сцену вклада (один раз). */
+    /** Тест-стенд: сразу вкладка «Вклад и прогресс» (без сцены — блоки). */
+    public VictoryScreen withContributionTab() {
+        this.tab = TAB_CONTRIBUTION;
+        this.tabChosen = true;
+        return this;
+    }
+
+    /** Данные итогов пришли — построить сцену вклада (один раз); старт — при показе вкладки «Вклад». */
     private void feedReel() {
         if (reel.hasData()) return;
         JsonObject me = obj(MatchEndClient.summary, "me");
@@ -203,7 +228,18 @@ public class VictoryScreen extends Screen {
                     });
             return;
         }
-        reel.startAt(Math.max(System.currentTimeMillis(), openTime + CONTENT_DELAY_MS + VERDICT_MS + REEL_DELAY_MS));
+        if (tab == TAB_CONTRIBUTION) startReel();
+    }
+
+    /** Сцена идёт, только когда видна вкладка «Вклад»: не раньше конца вердикта. */
+    private void startReel() {
+        reel.startAt(Math.max(System.currentTimeMillis(), openTime + CONTENT_DELAY_MS + VERDICT_MS));
+    }
+
+    private void showTab(int t, boolean byPlayer) {
+        if (byPlayer) tabChosen = true;
+        tab = t;
+        if (t == TAB_CONTRIBUTION && reel.hasData() && reelMoment == null) startReel();
     }
 
     private static List<com.pigeostudios.pwp.warfare.stats.ContributionReel.Item> reelItems(JsonObject me) {
@@ -219,46 +255,47 @@ public class VictoryScreen extends Screen {
 
     // ===================================================== раскладка
 
+    private static Component tabLabel(int t) {
+        return UIType.caps(Component.translatable(
+                t == TAB_SUMMARY ? "pwp_ui_game.victory.tab.summary" : "pwp_ui_game.victory.tab.contribution"));
+    }
+
+    /** Карточек «лучших» — сколько прислал сервер (до 4), до итогов — 3 заглушки. */
+    private static int bestCount() {
+        JsonObject s = MatchEndClient.summary;
+        if (s == null || !s.has("best") || !s.get("best").isJsonArray()) return 3;
+        int n = s.getAsJsonArray("best").size();
+        return n == 0 ? 1 : Math.min(4, n);
+    }
+
+    private VictoryLayout.Result computeLayout() {
+        int pad = 2 * Spacing.SM;
+        int[] tabW = {font.width(tabLabel(TAB_SUMMARY)) + pad, font.width(tabLabel(TAB_CONTRIBUTION)) + pad};
+        int countdownW = font.width(Component.translatable("pwp_ui_game.victory.lobby_in", "0:00")) + 2;
+        int verdictW = font.width(verdictText());
+        int myScoreW = font.width(Component.translatable("pwp_ui_game.victory.my_score", "0000")) + 2;
+        int continueW = font.width(Component.translatable("gui.pwpwarfare.victory.continue"))
+                + Spacing.ICON_SIZE
+                + 4 * Spacing.SM;
+        return VictoryLayout.compute(
+                width,
+                height,
+                font.lineHeight,
+                tabW,
+                countdownW,
+                verdictW,
+                UIType.scale(UIType.Role.EVENT, height),
+                myScoreW,
+                bestCount(),
+                continueW);
+    }
+
     @Override
     protected void init() {
         layer.clear();
-        int m = Spacing.SM;
-        Rect screen = Rect.of(m, m, width - 2 * m, height - 2 * m);
-        int lh = font.lineHeight;
-        boolean compact = height < 300;
-        Component win = verdictText();
-        int ww = font.width(win);
-        titleScale = compact ? (ww * 2 <= screen.w() ? 2 : 1) : ww * 4 <= screen.w() ? 4 : ww * 3 <= screen.w() ? 3 : 2;
-        if (ww * titleScale > screen.w()) titleScale = 1;
-        int flagH = compact ? 0 : height < 400 ? Spacing.XL : Spacing.HUGE;
-        int btnH = compact ? Spacing.BUTTON_SMALL_HEIGHT : Spacing.BUTTON_HEIGHT;
-        int footH = UIDraw.linesHeight(font, footLines(screen.w()).size());
-        int subH = UIDraw.linesHeight(
-                font, Math.max(1, UIDraw.wrap(font, subLine(), screen.w(), 0).size()));
-        Rect[] col = Flow.column(
-                screen,
-                0,
-                Flow.Justify.START,
-                flagH,
-                flagH > 0 ? Spacing.SM : 0,
-                (lh - 1) * titleScale,
-                Spacing.XS,
-                lh,
-                Spacing.XXS,
-                subH,
-                Spacing.SM,
-                Flow.flex(1),
-                Spacing.SM,
-                footH,
-                Spacing.XS,
-                btnH);
-        flagR = col[0];
-        titleR = col[2];
-        degreeR = col[4];
-        subR = col[6];
-        bodyR = col[8].align(
-                Math.min(screen.w(), 2 * Spacing.VICTORY_PANEL_MAX_W), col[8].h(), Align.CENTER, Align.STRETCH);
-        footR = col[10];
+        lay = computeLayout();
+        Rect body = lay.body();
+        bodyR = body.align(Math.min(body.w(), 2 * Spacing.VICTORY_PANEL_MAX_W), body.h(), Align.CENTER, Align.STRETCH);
         area = layer.add(new UIScrollArea());
         area.setBounds(bodyR);
         blocks.clear();
@@ -271,8 +308,10 @@ public class VictoryScreen extends Screen {
                 layer.add(new UIButton(Component.translatable("gui.pwpwarfare.victory.continue"), this::onContinue)
                         .style(UIButton.Style.ACCENT)
                         .icon(UIIcon.PLAY));
-        int bw = Math.min(screen.w(), Math.max(Spacing.BUTTON_WIDTH, continueButton.preferredWidth()));
-        continueButton.setBounds(col[12].align(bw, btnH, Align.CENTER, Align.STRETCH));
+        continueButton.tooltip(new UITooltip.Content(
+                Component.translatable("gui.pwpwarfare.victory.continue"),
+                List.of(Component.translatable("pwp_ui_game.victory.continue_tip"))));
+        continueButton.setBounds(lay.continueButton());
         continueButton.setEnabled(false);
     }
 
@@ -361,7 +400,7 @@ public class VictoryScreen extends Screen {
         } else {
             rows.add(InfoBlock.Row.text(pending()));
         }
-        long score = me != null ? num(me, "score") : matchScore;
+        long score = myScore();
         rows.add(InfoBlock.Row.accent(Component.translatable("pwp_core.victory.total"), Component.literal(num(score))));
         long kills = me != null ? num(me, "kills") : matchKills + matchVehicleKills;
         long deaths = me != null ? num(me, "deaths") : matchDeaths;
@@ -387,6 +426,12 @@ public class VictoryScreen extends Screen {
                 Component.translatable("pwp_core.victory.coins"),
                 reward(ClientData.lastMatchCoins, questCoins, "coins")));
         return rows;
+    }
+
+    /** Очки за матч: с сервера (итоги), до них — из пакета открытия экрана. */
+    private long myScore() {
+        JsonObject me = obj(MatchEndClient.summary, "me");
+        return me != null ? num(me, "score") : matchScore;
     }
 
     static boolean countable(String id) {
@@ -420,6 +465,19 @@ public class VictoryScreen extends Screen {
         return Component.translatable("pwp_core.victory.reward_with_quests", num(match), num(quests));
     }
 
+    /** Имя лучшего с титулом косметики («Ник «Титул»»). */
+    private static Component bestName(JsonObject b) {
+        Component name = Component.literal(b.get("name").getAsString());
+        String titleId = com.pwp.cosmetics.client.CosmeticBadges.str(b, "title");
+        if (!titleId.isEmpty())
+            name = name.copy()
+                    .append(" «")
+                    .append(com.pwp.cosmetics.client.CosmeticBadges.title(
+                            titleId, com.pwp.cosmetics.client.CosmeticBadges.str(b, "titleName")))
+                    .append("»");
+        return name;
+    }
+
     /** Лучшие по ролям (с сервера; ники — свои и чужие, это итоги). */
     private List<InfoBlock.Row> bestRows() {
         JsonObject s = MatchEndClient.summary;
@@ -430,15 +488,8 @@ public class VictoryScreen extends Screen {
             JsonObject b = e.getAsJsonObject();
             String award = b.get("award").getAsString();
             boolean me = b.has("me") && b.get("me").getAsBoolean();
-            Component name = Component.literal(b.get("name").getAsString());
-            String titleId = com.pwp.cosmetics.client.CosmeticBadges.str(b, "title");
-            if (!titleId.isEmpty())
-                name = name.copy()
-                        .append(" «")
-                        .append(com.pwp.cosmetics.client.CosmeticBadges.title(
-                                titleId, com.pwp.cosmetics.client.CosmeticBadges.str(b, "titleName")))
-                        .append("»");
-            Component value = Component.translatable("pwp_core.victory.best_value." + award, name, num(b, "value"));
+            Component value =
+                    Component.translatable("pwp_core.victory.best_value." + award, bestName(b), num(b, "value"));
             rows.add(new InfoBlock.Row(
                     Component.translatable("pwp_core.victory.best." + award),
                     value,
@@ -500,15 +551,6 @@ public class VictoryScreen extends Screen {
         return Component.translatable("pwp_core.victory.leaving_now");
     }
 
-    private List<FormattedCharSequence> footLines(int w) {
-        // высота под самую длинную формулировку (с отсчётом), чтобы раскладка не прыгала
-        Component longest =
-                Component.translatable("pwp_core.victory.next", clock(MatchStatsTracker.END_SCREEN_SECONDS));
-        List<FormattedCharSequence> a = UIDraw.wrap(font, longest, w, 0);
-        List<FormattedCharSequence> b = UIDraw.wrap(font, footText(), w, 0);
-        return a.size() >= b.size() ? a : b;
-    }
-
     private static Component clock(int secs) {
         return Component.literal(String.format("%d:%02d", secs / 60, secs % 60));
     }
@@ -525,7 +567,7 @@ public class VictoryScreen extends Screen {
         leaving = true;
     }
 
-    // ===================================================== отрисовка
+    // ===================================================== тексты
 
     /** Победитель: фракция из lang («ЧВК», «Россия»), иначе имя с сервера (своё имя команды). */
     private Component winText() {
@@ -552,14 +594,17 @@ public class VictoryScreen extends Screen {
         return Component.translatable("pwpwarfare.victory.degree." + d.code() + (lost() ? ".lose" : ".win"));
     }
 
-    /** Подзаголовок: кто победил (бойцу) и остаток тикетов победителя (сервер шлёт числом). */
+    /** Остаток тикетов победителя (сервер шлёт числом) или текст с сервера; пусто — нет. */
+    private Component ticketsText() {
+        if (subText == null || subText.isEmpty()) return Component.empty();
+        return subText.chars().allMatch(Character::isDigit)
+                ? Component.translatable("gui.pwpwarfare.victory.tickets_left", subText)
+                : Component.literal(subText);
+    }
+
+    /** Под полосой: кто победил (бойцу) и остаток тикетов победителя. */
     private Component subLine() {
-        Component tickets = Component.empty();
-        if (subText != null && !subText.isEmpty()) {
-            tickets = subText.chars().allMatch(Character::isDigit)
-                    ? Component.translatable("gui.pwpwarfare.victory.tickets_left", subText)
-                    : Component.literal(subText);
-        }
+        Component tickets = ticketsText();
         if (won() || lost()) {
             return tickets.getString().isEmpty()
                     ? winText()
@@ -568,10 +613,23 @@ public class VictoryScreen extends Screen {
         return tickets;
     }
 
+    // ===================================================== кадр
+
     @Override
     public void tick() {
         feedReel();
-        if (area != null && dataKey != dataKey()) layoutBlocks();
+        if (area != null && dataKey != dataKey()) {
+            lay = computeLayout(); // карточек «лучших» столько, сколько прислал сервер
+            layoutBlocks();
+        }
+        // сводка показана — сама открывается вкладка «Вклад» со сценой, если игрок не выбрал вкладку
+        long since = System.currentTimeMillis() - openTime;
+        if (!tabChosen
+                && tab == TAB_SUMMARY
+                && reel.hasData()
+                && since > CONTENT_DELAY_MS + VERDICT_MS + SUMMARY_HOLD_MS) {
+            showTab(TAB_CONTRIBUTION, false);
+        }
         if (leaving && stuck() && continueButton != null) {
             continueButton.setVisible(true);
             continueButton.setEnabled(true);
@@ -590,60 +648,313 @@ public class VictoryScreen extends Screen {
             if (lost()) UIDraw.rect(g, Rect.of(0, 0, width, height), UIDraw.fade(0x60100808, bg));
             // плашка возврата — поверх плотного затемнения: мир без снаряжения за ней не нужен
             if (leaving) UIDraw.rect(g, Rect.of(0, 0, width, height), PWPTheme.Styles.Glass.BG_STRONG);
-            Rect band = Rect.of(0, titleR.y() - Spacing.SM, width, subR.bottom() - titleR.y() + 2 * Spacing.SM);
-            int c = UIDraw.fade(Colors.withAlpha(team, 0x55), bg);
-            UIDraw.gradientH(g, band.left(width / 2), Colors.withAlpha(team, 0), c);
-            UIDraw.gradientH(g, band.rightStrip(width - width / 2), c, Colors.withAlpha(team, 0));
         }
         if (leaving) {
+            area.setVisible(false);
             renderLeaving(g, mx, my, pt);
             return;
         }
+        Object hovered = null;
+        UITooltip.Content tip = null;
         if (content > 0.01F) {
-            if (flagR.h() > 0) renderFlags(g, flagR, content, team);
-            renderVerdict(g, elapsed);
-            Component deg = degreeText();
-            if (!deg.getString().isEmpty()) {
-                float da = UIMath.stagger(elapsed, 0, CONTENT_DELAY_MS + VERDICT_MS, 0, 400);
-                UIDraw.centered(
-                        g,
-                        font,
-                        deg,
-                        degreeR.centerX(),
-                        degreeR.centerY(),
-                        UIDraw.fade(lost() ? 0xFFD08A7A : Colors.TEXT_ACCENT, da));
+            hovered = renderTabs(g, mx, my, content);
+            renderCountdown(g, content);
+            if (tab == TAB_SUMMARY) {
+                Object h = renderSummary(g, elapsed, content, team, mx, my);
+                if (h != null) {
+                    hovered = h;
+                    tip = bestTip((Integer) h);
+                }
             }
-            UIDraw.lines(
-                    g,
-                    font,
-                    UIDraw.wrap(font, subLine(), subR.w(), 0),
-                    subR,
-                    true,
-                    UIDraw.fade(PWPTheme.Text.MUTED, content),
-                    false);
-            UIDraw.lines(
-                    g,
-                    font,
-                    UIDraw.wrap(font, footText(), footR.w(), 0),
-                    footR,
-                    true,
-                    UIDraw.fade(PWPTheme.Text.CAPTION, content),
-                    false);
+            renderBottom(g, content);
         }
-        // пока идёт сцена вклада — блоки (и полоса прокрутки) спрятаны; проявляются, когда карточки влетают в «Мой
-        // вклад»
+        // вкладка «Вклад»: пока идёт сцена — блоки (и полоса прокрутки) спрятаны; проявляются, когда карточки
+        // влетают в «Мой вклад»
         long now = System.currentTimeMillis();
-        float blocksA = reel.blocksAlpha(now);
+        boolean contribution = tab == TAB_CONTRIBUTION;
+        area.setVisible(contribution);
+        float blocksA = contribution ? reel.blocksAlpha(now) : 0F;
         area.setAppearance(content * blocksA, 0, 0);
         for (InfoBlock b : blocks) b.setAppearance(content * blocksA, 0, 0);
         if (content >= 1F && !continueButton.isEnabled()) continueButton.setEnabled(true);
         continueButton.setAppearance(content, 0, 0);
         layer.render(g, mx, my, pt, width, height);
-        if (reel.active(now)) {
+        if (contribution && reel.active(now)) {
             // блок во время сцены не рисуется (его экранная рамка не обновляется) — цель из раскладки, прокрутка в
             // начале
             Rect target = mineLocal.w() > 0 ? mineLocal.translate(bodyR.x(), bodyR.y()) : bodyR;
             reel.render(g, bodyR, target, now, width, height);
+        }
+        if (!(hovered instanceof Integer)) hovered = null;
+        hoverTip.render(g, hovered, tip, mx, my, width, height);
+    }
+
+    /** Вкладки по центру сверху (рамки как у Squad: выбранная — светлая заливка). Возвращает вкладку под курсором. */
+    private Object renderTabs(GuiGraphics g, int mx, int my, float o) {
+        Object hovered = null;
+        Rect[] tabs = lay.tabs();
+        for (int i = 0; i < tabs.length; i++) {
+            Rect r = tabs[i];
+            boolean sel = i == tab;
+            boolean hover = r.contains(mx, my);
+            if (hover) hovered = "tab" + i;
+            if (sel) UIDraw.rect(g, r, UIDraw.fade(0xE6E8E6E0, o));
+            else if (hover) UIDraw.rect(g, r, UIDraw.fade(0x40FFFFFF, o));
+            else UIDraw.rect(g, r, UIDraw.fade(0x60000000, o));
+            UIDraw.outline(g, r, UIDraw.fade(sel ? 0xFFFFFFFF : 0xA0FFFFFF, o));
+            Component label = UIDraw.ellipsize(font, tabLabel(i), r.w() - 4);
+            UIDraw.text(
+                    g,
+                    font,
+                    label,
+                    r.centerX() - font.width(label) / 2,
+                    r.y() + (r.h() - font.lineHeight) / 2 + 1,
+                    UIDraw.fade(sel ? 0xFF14161A : PWPTheme.Text.BODY, o),
+                    false);
+        }
+        return hovered;
+    }
+
+    /** Справа в строке вкладок: «Лобби через 0:29» (как «VOTING BEGINS :57» у Squad). */
+    private void renderCountdown(GuiGraphics g, float o) {
+        Rect r = lay.countdown();
+        int left = secondsLeft();
+        Component c = left > 0
+                ? Component.translatable("pwp_ui_game.victory.lobby_in", clock(left))
+                : Component.translatable("pwp_ui_game.victory.lobby_now");
+        Component shown = UIDraw.ellipsize(font, c, r.w());
+        UIDraw.text(
+                g,
+                font,
+                shown,
+                r.right() - font.width(shown),
+                r.y() + (r.h() - font.lineHeight) / 2 + 1,
+                UIDraw.fade(PWPTheme.Text.BODY, o),
+                false);
+    }
+
+    /** Вкладка «Сводка»; возвращает номер карточки «лучшего» под курсором (для подсказки) или null. */
+    private Integer renderSummary(GuiGraphics g, long elapsed, float content, int team, int mx, int my) {
+        // длительность с картой и режимом
+        Component dur = Component.translatable(
+                "pwp_ui_game.victory.duration",
+                MatchNames.mapAndMode(ClientData.currentMapImage, ClientData.gameMode),
+                duration(matchDurationSec));
+        Rect d = lay.duration();
+        Component dShown = UIDraw.ellipsize(font, dur, d.w());
+        UIDraw.text(
+                g,
+                font,
+                dShown,
+                d.centerX() - font.width(dShown) / 2,
+                d.y(),
+                UIDraw.fade(PWPTheme.Text.BODY, content),
+                false);
+
+        // полоса исхода во всю ширину: цвет исхода плотнее к центру
+        Rect band = lay.band();
+        int mid = UIDraw.fade(Colors.withAlpha(team, 0x66), content);
+        int edge = UIDraw.fade(Colors.withAlpha(team, 0x26), content);
+        UIDraw.gradientH(g, band.left(width / 2), edge, mid);
+        UIDraw.gradientH(g, band.rightStrip(width - width / 2), mid, edge);
+        UIDraw.hline(g, 0, width, band.y(), UIDraw.fade(Colors.withAlpha(team, 0xA0), content));
+        UIDraw.hline(g, 0, width, band.bottom() - 1, UIDraw.fade(Colors.withAlpha(team, 0xA0), content));
+        renderVerdict(g, elapsed);
+        Component deg = degreeText();
+        if (!deg.getString().isEmpty()) {
+            float da = UIMath.stagger(elapsed, 0, CONTENT_DELAY_MS + VERDICT_MS, 0, 400);
+            Rect dr = lay.degree();
+            int s = lay.degreeScale();
+            Component shown = font.width(deg) * s <= dr.w() ? deg : UIDraw.ellipsize(font, deg, dr.w());
+            if (font.width(deg) * s > dr.w()) s = 1;
+            UIDraw.textScaled(
+                    g,
+                    font,
+                    shown,
+                    dr.centerX() - font.width(shown) * s / 2,
+                    dr.y(),
+                    s,
+                    UIDraw.fade(lost() ? 0xFFD08A7A : Colors.TEXT_ACCENT, da),
+                    true);
+        }
+        Rect w = lay.winner();
+        Component sub = subLine();
+        if (!sub.getString().isEmpty()) {
+            Component subShown = UIDraw.ellipsize(font, sub, w.w());
+            UIDraw.text(
+                    g,
+                    font,
+                    subShown,
+                    w.centerX() - font.width(subShown) / 2,
+                    w.y(),
+                    UIDraw.fade(PWPTheme.Text.HEADING, content),
+                    true);
+        }
+
+        // карточки сторон: слева победитель с тикетами, справа проигравшие (приглушены; их тикеты не приходят)
+        int winColor = isBlueWinner ? Colors.TEAM_BLUE : Colors.TEAM_RED;
+        int loseColor = isBlueWinner ? Colors.TEAM_RED : Colors.TEAM_BLUE;
+        String digits =
+                subText != null && !subText.isEmpty() && subText.chars().allMatch(Character::isDigit) ? subText : null;
+        sideCard(
+                g,
+                lay.tickets()[0],
+                flag(winnerFaction),
+                winColor,
+                digits != null
+                        ? Component.literal(digits)
+                        : UIType.caps(Component.translatable("pwp_ui_game.victory.side_won")),
+                digits != null,
+                false,
+                content);
+        sideCard(
+                g,
+                lay.tickets()[1],
+                flag(loserFaction),
+                loseColor,
+                UIType.caps(Component.translatable("pwp_ui_game.victory.side_lost")),
+                false,
+                true,
+                content);
+
+        // лучшие по ролям
+        Integer hovered = null;
+        Rect[] cards = lay.best();
+        JsonObject s = MatchEndClient.summary;
+        JsonArray best = s != null && s.has("best") && s.get("best").isJsonArray() ? s.getAsJsonArray("best") : null;
+        for (int i = 0; i < cards.length; i++) {
+            Rect r = cards[i];
+            JsonObject b = best != null && i < best.size() ? best.get(i).getAsJsonObject() : null;
+            bestCard(g, r, b, best != null && best.isEmpty(), content);
+            if (r.contains(mx, my) && b != null) hovered = i;
+        }
+        return hovered;
+    }
+
+    /** Карточка стороны: флаг сверху (полоса цвета стороны), внизу — тикеты со значком или подпись. */
+    private void sideCard(
+            GuiGraphics g,
+            Rect r,
+            ResourceLocation flag,
+            int color,
+            Component value,
+            boolean ticketIcon,
+            boolean dim,
+            float o) {
+        UIDraw.rect(g, r, UIDraw.fade(0xC0101215, o));
+        int fh = Math.max(4, r.h() - font.lineHeight - 8);
+        Rect fr = Rect.of(r.x(), r.y(), r.w(), fh);
+        if (flag != null) UIDraw.image(g, flag, fr, UIDraw.fade(dim ? 0xFF8A8A8A : 0xFFFFFFFF, o));
+        else UIDraw.rect(g, fr, UIDraw.fade(color, o * (dim ? 0.5F : 1F)));
+        if (dim) UIDraw.rect(g, fr, UIDraw.fade(0x50000000, o));
+        UIDraw.rect(g, Rect.of(r.x(), fr.bottom(), r.w(), 2), UIDraw.fade(color, o));
+        UIDraw.outline(g, r, UIDraw.fade(0x60FFFFFF, o));
+        int iconW = ticketIcon ? font.lineHeight + 3 : 0;
+        Component shown = UIDraw.ellipsize(font, value, r.w() - 2 * Spacing.SM - iconW);
+        int tw = font.width(shown) + (ticketIcon ? font.lineHeight + 3 : 0);
+        int tx = r.centerX() - tw / 2;
+        int ty = fr.bottom() + 2 + (r.bottom() - fr.bottom() - 2 - font.lineHeight) / 2 + 1;
+        if (ticketIcon) {
+            WDraw.icon(g, WarfareIcon.TICKET, tx, ty - 1, font.lineHeight, UIDraw.fade(PWPTheme.Text.BODY, o));
+            tx += font.lineHeight + 3;
+        }
+        UIDraw.text(g, font, shown, tx, ty, UIDraw.fade(dim ? PWPTheme.Text.MUTED : PWPTheme.Text.HEADING, o), false);
+    }
+
+    /** Карточка «лучшего»: роль капсом сверху, ник и значение — переносом; полный текст — в подсказке. */
+    private void bestCard(GuiGraphics g, Rect r, JsonObject b, boolean none, float o) {
+        int lh = font.lineHeight;
+        boolean me = b != null && b.has("me") && b.get("me").getAsBoolean();
+        UIDraw.rect(g, r, UIDraw.fade(0xC0101215, o));
+        UIDraw.rect(g, Rect.of(r.x(), r.y(), r.w(), 2), UIDraw.fade(me ? Colors.TEXT_ACCENT : 0x80FFFFFF, o));
+        UIDraw.outline(g, r, UIDraw.fade(me ? Colors.TEXT_ACCENT : 0x50FFFFFF, o));
+        Rect in = r.inset(4, 5, 4, 3);
+        Component caption = b != null
+                ? UIType.caps(Component.translatable(
+                        "pwp_core.victory.best." + b.get("award").getAsString()))
+                : UIType.caps(Component.translatable("pwp_core.victory.best"));
+        Component capShown = UIDraw.ellipsize(font, caption, in.w());
+        UIDraw.text(
+                g,
+                font,
+                capShown,
+                in.centerX() - font.width(capShown) / 2,
+                in.y(),
+                UIDraw.fade(PWPTheme.Text.MUTED, o),
+                false);
+        Component body;
+        if (b != null) {
+            body = Component.translatable(
+                    "pwp_core.victory.best_value." + b.get("award").getAsString(), bestName(b), num(b, "value"));
+        } else {
+            body = none ? Component.translatable("pwp_core.victory.best_none") : pending();
+        }
+        int lines = Math.max(1, (in.bottom() - (in.y() + lh + 3)) / (lh + 1));
+        // перенос только по пробелам (WordWrap): ник не рвётся посреди слова; ник шире карточки — своей строкой
+        // с «…» (ник — не смысл, полный — в подсказке), значение — следующими строками целиком
+        String text = body.getString();
+        List<String> wrapped = new java.util.ArrayList<>();
+        if (b != null) {
+            String nick = bestName(b).getString();
+            if (!nick.isEmpty() && font.width(nick) > in.w() && text.startsWith(nick)) {
+                wrapped.add(
+                        UIDraw.ellipsize(font, Component.literal(nick), in.w()).getString());
+                text = text.substring(nick.length()).replaceFirst("^\\s*·\\s*", "");
+            }
+        }
+        if (wrapped.size() < lines) {
+            List<String> rest =
+                    com.pwp.coreclient.ui.layout.WordWrap.wrap(text, in.w(), lines - wrapped.size(), font::width);
+            if (com.pwp.coreclient.ui.UIAudit.ON && com.pwp.coreclient.ui.UIAudit.active()) {
+                if (rest.size() > 1) com.pwp.coreclient.ui.UIAudit.wrapped(text, rest);
+            }
+            wrapped.addAll(rest);
+        }
+        int y = in.y() + lh + 3;
+        for (String line : wrapped) {
+            UIDraw.text(
+                    g,
+                    font,
+                    Component.literal(line),
+                    in.centerX() - font.width(line) / 2,
+                    y,
+                    UIDraw.fade(me ? PWPTheme.Text.ACCENT : PWPTheme.Text.BODY, o),
+                    false);
+            y += lh + 1;
+        }
+    }
+
+    private UITooltip.Content bestTip(int i) {
+        JsonObject s = MatchEndClient.summary;
+        if (s == null || !s.has("best")) return null;
+        JsonArray best = s.getAsJsonArray("best");
+        if (i < 0 || i >= best.size()) return null;
+        JsonObject b = best.get(i).getAsJsonObject();
+        String award = b.get("award").getAsString();
+        return new UITooltip.Content(
+                Component.translatable("pwp_core.victory.best." + award),
+                List.of(Component.translatable("pwp_core.victory.best_value." + award, bestName(b), num(b, "value"))));
+    }
+
+    /** Нижняя строка: «Твои очки» слева, «что дальше» с отсчётом — между ними и кнопкой (до двух строк). */
+    private void renderBottom(GuiGraphics g, float o) {
+        Rect ms = lay.myScore();
+        Component score = Component.translatable("pwp_ui_game.victory.my_score", num(myScore()));
+        UIDraw.text(
+                g,
+                font,
+                UIDraw.ellipsize(font, score, ms.w()),
+                ms.x(),
+                ms.y(),
+                UIDraw.fade(Colors.TEXT_ACCENT, o),
+                false);
+        Rect r = lay.serverLine();
+        List<FormattedCharSequence> lines = UIDraw.wrap(font, footText(), r.w(), 2);
+        int step = font.lineHeight + 1;
+        int y = r.y() + (r.h() - (lines.size() * step - 1)) / 2;
+        for (FormattedCharSequence line : lines) {
+            UIDraw.text(g, font, line, r.right() - font.width(line), y, UIDraw.fade(PWPTheme.Text.CAPTION, o), false);
+            y += step;
         }
     }
 
@@ -697,8 +1008,10 @@ public class VictoryScreen extends Screen {
     private void renderVerdict(GuiGraphics g, long elapsed) {
         float k = UIMath.stagger(elapsed, 0, CONTENT_DELAY_MS, 0, VERDICT_MS);
         if (k <= 0F) return;
+        Rect titleR = lay.verdict();
+        int titleScale = Math.max(1, lay.verdictScale());
         Component win = verdictText();
-        List<FormattedCharSequence> title = UIDraw.wrap(font, win, titleR.w() / titleScale, 1);
+        List<FormattedCharSequence> title = UIDraw.wrap(font, win, Math.max(1, (width - 8) / titleScale), 1);
         FormattedCharSequence line = title.isEmpty() ? win.getVisualOrderText() : title.get(0);
         float punch = 1F + (1F - Easing.easeOutBack(k)) * 0.6F;
         float s = titleScale * punch;
@@ -723,32 +1036,6 @@ public class VictoryScreen extends Screen {
         }
     }
 
-    /** Флаг победителя (крупно, с подсветкой) против флага проигравших (меньше, приглушён). */
-    private void renderFlags(GuiGraphics g, Rect row, float o, int team) {
-        int h = row.h();
-        int w = h * 16 / 9;
-        ResourceLocation loser = flag(loserFaction);
-        int lh = Math.round(h * 0.62F);
-        int lw = lh * 16 / 9;
-        Component vs = Component.translatable("pwpwarfare.intro.vs");
-        int gap = Spacing.MD * 2 + font.width(vs);
-        int total = loser != null ? w + gap + lw : w;
-        Rect win = Rect.of(row.centerX() - total / 2, row.y(), w, h);
-        UIDraw.rect(g, win.outset(3), UIDraw.fade(Colors.withAlpha(team, 0x50), o));
-        UIDraw.shadow(g, win, o);
-        ResourceLocation tex = flag(winnerFaction);
-        if (tex != null) UIDraw.image(g, tex, win, UIDraw.fade(0xFFFFFFFF, o));
-        else UIDraw.rect(g, win, UIDraw.fade(team, o));
-        UIDraw.outline(g, win.outset(1), UIDraw.fade(PWPTheme.Styles.Glass.FRAME_TINT, o));
-        UIDraw.rect(g, Rect.of(win.x(), win.bottom() + Spacing.XXS, win.w(), Spacing.ACCENT_BAR), UIDraw.fade(team, o));
-        if (loser == null) return;
-        UIDraw.centered(g, font, vs, win.right() + gap / 2, row.centerY(), UIDraw.fade(PWPTheme.Text.MUTED, o));
-        Rect lr = Rect.of(win.right() + gap, row.centerY() - lh / 2, lw, lh);
-        UIDraw.image(g, loser, lr, UIDraw.fade(0xFF8A8A8A, o * 0.75F));
-        UIDraw.rect(g, lr, UIDraw.fade(0x50000000, o));
-        UIDraw.outline(g, lr.outset(1), UIDraw.fade(0x40FFFFFF, o));
-    }
-
     /** «17 мин 4 с» на языке клиента (было латиницей «17m 4s»). */
     static Component duration(int secs) {
         int s = Math.max(0, secs);
@@ -761,7 +1048,16 @@ public class VictoryScreen extends Screen {
     private static ResourceLocation flag(String faction) {
         if (faction == null || faction.isBlank() || faction.equals("none")) return null;
         return switch (faction.toLowerCase()) {
-            case "ukraine", "russia", "usa", "nato", "bluefor", "redfor", "insurgency", "pmc" -> new ResourceLocation(
+            case "ukraine",
+                    "russia",
+                    "usa",
+                    "nato",
+                    "bluefor",
+                    "redfor",
+                    "insurgency",
+                    "pmc",
+                    "germany",
+                    "militia" -> new ResourceLocation(
                     "pwpwarfare", "textures/gui/flags/" + faction.toLowerCase() + ".png");
             default -> null;
         };
@@ -773,6 +1069,7 @@ public class VictoryScreen extends Screen {
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         // пробел/Enter — пропустить сцену вклада
         if ((keyCode == GLFW.GLFW_KEY_SPACE || keyCode == GLFW.GLFW_KEY_ENTER)
+                && tab == TAB_CONTRIBUTION
                 && reel.active(System.currentTimeMillis())) {
             reel.skip();
             return true;
@@ -781,6 +1078,11 @@ public class VictoryScreen extends Screen {
         if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
             if (leaving && stuck()) super.onClose();
             else leaving = true;
+            return true;
+        }
+        // ←/→ — соседняя вкладка
+        if (!leaving && (keyCode == GLFW.GLFW_KEY_LEFT || keyCode == GLFW.GLFW_KEY_RIGHT)) {
+            showTab(keyCode == GLFW.GLFW_KEY_LEFT ? TAB_SUMMARY : TAB_CONTRIBUTION, true);
             return true;
         }
         return super.keyPressed(keyCode, scanCode, modifiers);
@@ -792,8 +1094,17 @@ public class VictoryScreen extends Screen {
             if (stuck() && continueButton.isMouseOver(mx, my)) return continueButton.mouseClicked(mx, my, button);
             return true;
         }
+        if (lay != null && button == 0) {
+            Rect[] tabs = lay.tabs();
+            for (int i = 0; i < tabs.length; i++) {
+                if (tabs[i].contains(mx, my)) {
+                    showTab(i, true);
+                    return true;
+                }
+            }
+        }
         // клик во время сцены вклада — пропустить её (кнопки под сценой не нажимаются случайно)
-        if (reel.active(System.currentTimeMillis())) {
+        if (tab == TAB_CONTRIBUTION && reel.active(System.currentTimeMillis())) {
             reel.skip();
             return true;
         }
@@ -809,7 +1120,7 @@ public class VictoryScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mx, double my, double delta) {
-        if (!leaving && layer.mouseScrolled(mx, my, delta)) return true;
+        if (!leaving && tab == TAB_CONTRIBUTION && layer.mouseScrolled(mx, my, delta)) return true;
         return super.mouseScrolled(mx, my, delta);
     }
 

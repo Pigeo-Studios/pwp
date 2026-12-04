@@ -14,7 +14,7 @@ public class CosmeticsRepository {
         String sql = "SELECT c.*, e.item_uuid IS NOT NULL AS equipped " +
                 "FROM player_cosmetics c " +
                 "LEFT JOIN player_equipment e ON c.player_uuid = e.uuid AND c.item_uuid = e.item_uuid " +
-                "WHERE c.player_uuid = ? ORDER BY c.obtained_at DESC";
+                "WHERE c.player_uuid = ? AND c.salvaged_at IS NULL ORDER BY c.obtained_at DESC";
         List<CosmeticItem> list = new ArrayList<>();
         try (Connection c = DatabaseManager.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
@@ -32,11 +32,22 @@ public class CosmeticsRepository {
                     item.tradeable = rs.getBoolean("tradeable");
                     item.deletable = rs.getBoolean("deletable");
                     item.equipped = rs.getBoolean("equipped");
+                    item.serial = intOrNull(rs, "serial");
+                    item.wear = intOrNull(rs, "wear");
+                    item.pattern = intOrNull(rs, "pattern");
+                    item.kills = rs.getInt("kills");
+                    item.nametag = rs.getString("nametag");
+                    item.originCase = rs.getString("origin_case");
                     list.add(item);
                 }
             }
         }
         return list;
+    }
+
+    private static Integer intOrNull(ResultSet rs, String col) throws SQLException {
+        int v = rs.getInt(col);
+        return rs.wasNull() ? null : v;
     }
 
     public static CosmeticItem grantItem(String uuid, String skinId, String slotType,
@@ -65,8 +76,9 @@ public class CosmeticsRepository {
     }
 
     public static boolean equipItem(String uuid, String itemUuid, String slotType, String role) throws SQLException {
-        // Verify item belongs to this player
-        String checkSql = "SELECT COUNT(*) FROM player_cosmetics WHERE item_uuid = ? AND player_uuid = ?";
+        // Verify item belongs to this player (распылённое не надеть)
+        String checkSql =
+                "SELECT COUNT(*) FROM player_cosmetics WHERE item_uuid = ? AND player_uuid = ? AND salvaged_at IS NULL";
         try (Connection c = DatabaseManager.getConnection();
              PreparedStatement ps = c.prepareStatement(checkSql)) {
             ps.setString(1, itemUuid);

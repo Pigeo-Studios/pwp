@@ -51,10 +51,11 @@ public class ComponentsDemoScreen extends Screen {
     protected void init() {
         clearWidgets();
         layer.clear();
-        Rect area = Rect.of(Spacing.SM, 28, width - 2 * Spacing.SM, height - 28 - Spacing.LG);
-        int cols = Grid.columnsFor(area.w(), 200, Spacing.SM, 4);
+        // низ сетки — над разделителем и подписью подвала (раньше скролл-панель «Строка 1» уходила под подпись «ПКМ…»)
+        Rect area = Rect.of(Spacing.SM, 28, width - 2 * Spacing.SM, height - 28 - Spacing.LG - Spacing.SM);
+        int cols = Grid.columnsFor(area.w(), 160, Spacing.SM, 4);
         int rows = (8 + cols - 1) / cols;
-        int cellH = Math.max(80, (area.h() - (rows - 1) * Spacing.SM) / rows);
+        int cellH = Math.max(56, (area.h() - (rows - 1) * Spacing.SM) / rows);
         cells = Grid.cells(area, 8, cols, cellH, Spacing.SM);
 
         // 0: легаси-кнопки (ванильные виджеты)
@@ -63,28 +64,38 @@ public class ComponentsDemoScreen extends Screen {
         for (int i = 0; i < st.length && i < b.length; i++) {
             PWPButton btn = new PWPButton(
                     b[i].x(), b[i].y(), b[i].w(), b[i].h(), Component.literal(text(st[i].name())), x -> {}, st[i]);
+            // состояние «загрузка» здесь не показываем: полоса по низу кнопки ложилась на подпись DANGER (s0, 01.12)
             if (i == 4) btn.active = false;
-            if (i == 2) btn.setLoading(true);
             addRenderableWidget(btn);
         }
-        // 1: новые кнопки
-        Rect[] nb = Flow.column(cells[1].inset(Spacing.XS), Spacing.XXS, Flow.Justify.START, 20, 20, 20, 20);
+        // 1: новые кнопки — слева прежние стили (PRIMARY и DARK теперь различимы), справа три уровня «как Squad»
+        Rect[] halves = Flow.row(cells[1].inset(Spacing.XS), Spacing.XS, Flow.Justify.START, -1, -1);
+        Rect[] nb = Flow.column(halves[0], Spacing.XXS, Flow.Justify.START, 16, 16, 16, 16);
         layer.add(new UIButton(Component.literal(text("ACCENT")), () -> {})
                         .style(UIButton.Style.ACCENT)
                         .icon(UIIcon.PLAY))
                 .setBounds(nb[0]);
+        layer.add(new UIButton(Component.literal(text("PRIMARY")), () -> {}).style(UIButton.Style.PRIMARY))
+                .setBounds(nb[1]);
         layer.add(new UIButton(Component.literal(text("DARK")), () -> {})
                         .style(UIButton.Style.DARK)
                         .icon(UIIcon.SETTINGS))
-                .setBounds(nb[1]);
+                .setBounds(nb[2]);
         layer.add(new UIButton(Component.literal(text("SELECTED")), () -> {})
                         .style(UIButton.Style.DARK)
                         .selected(true))
-                .setBounds(nb[2]);
-        layer.add(new UIButton(Component.literal(text("DISABLED")), () -> {})
-                        .style(UIButton.Style.DARK)
-                        .setEnabled(false))
                 .setBounds(nb[3]);
+        Rect[] sq = Flow.column(halves[1], Spacing.XXS, Flow.Justify.START, 16, 16, 16, 16);
+        layer.add(new UIButton(Component.literal(text("ACTION")), () -> {}).style(UIButton.Style.ACTION))
+                .setBounds(sq[0]);
+        layer.add(new UIButton(Component.literal(text("OUTLINE")), () -> {}).style(UIButton.Style.OUTLINE))
+                .setBounds(sq[1]);
+        layer.add(new UIButton(Component.literal(text("LINK")), () -> {}).style(UIButton.Style.LINK))
+                .setBounds(sq[2]);
+        layer.add(new UIButton(Component.literal(text("DISABLED")), () -> {})
+                        .style(UIButton.Style.OUTLINE)
+                        .setEnabled(false))
+                .setBounds(sq[3]);
         // 2: UICard
         Rect[] cb = Flow.column(
                 cells[2].inset(Spacing.XS),

@@ -362,7 +362,7 @@ class ModeLayoutTest {
         try (Stream<Path> st = Files.list(factions)) {
             dirs = st.filter(Files::isDirectory).sorted().toList();
         }
-        assertEquals(6, dirs.size(), "6 фракций");
+        assertEquals(8, dirs.size(), "8 фракций");
         for (Path f : dirs) {
             Map<String, String> pool = pool(f);
             List<Division> all = new ArrayList<>();

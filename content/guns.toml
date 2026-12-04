@@ -336,3 +336,67 @@ name = "СВД"
 ammo = "tacz:762x54"
 mag = 10
 mode = "SEMI"
+
+# Сверка китов по фракциям 03.12.2026: стволы подобраны по урону и темпу из ганпаков (роль ≈ одна полоса DPS).
+[ak12_t]
+id = "tacz:ak12"
+name = "АК-12"
+ammo = "tacz:545x39"
+mag = 30
+mode = "AUTO"
+
+[ak74m_t]
+id = "tacz:ak74m"
+name = "АК-74М"
+ammo = "tacz:545x39"
+mag = 30
+mode = "AUTO"
+
+[g36k]
+id = "tacz:g36k"
+name = "G36K"
+ammo = "tacz:556x45"
+mag = 30
+mode = "AUTO"
+
+[ak15]
+id = "maxstuff:ak15"
+name = "АК-15"
+ammo = "tacz:762x39"
+mag = 30
+mode = "AUTO"
+
+[scar_pdw]
+id = "maxstuff:scar_pdw"
+name = "SCAR PDW"
+ammo = "tacz:556x45"
+mag = 30
+mode = "AUTO"
+
+[scar_hamr]
+id = "maxstuff:scar_hamr"
+name = "SCAR HAMR"
+ammo = "tacz:556x45"
+mag = 50
+mode = "AUTO"
+
+[aug_hbar]
+id = "maxstuff:aug_hbar"
+name = "AUG HBAR"
+ammo = "tacz:556x45"
+mag = 42
+mode = "AUTO"
+
+[mrad]
+id = "tacz:mrad"
+name = "MRAD .338"
+ammo = "tacz:338"
+mag = 10
+mode = "SEMI"
+
+[nemesis]
+id = "kpp:nemesis"
+name = "Nemesis .338"
+ammo = "tacz:338"
+mag = 5
+mode = "SEMI"

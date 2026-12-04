@@ -222,23 +222,32 @@ public final class WorldMarkersHud {
         RenderSystem.enableDepthTest();
 
         if (WorldMarks.rangefinder(kind)) {
-            // дальномер крупнее значка-подписи и на плотной подложке — читается на траве и на небе
+            // дальномер крупнее значка, без подложки (владелец 03.12: плашка лишняя); читается на траве и на
+            // небе за счёт тёмного контура в 1 px — четыре сдвинутые тёмные копии под белым текстом
             ps.pushPose();
             ps.scale(TEXT_SCALE, TEXT_SCALE, TEXT_SCALE);
-            String d = (int) Math.round(dist) + "m";
-            int tw = c.font.width(d);
-            int color = (Math.max(4, ai) << 24) | 0xFFFFFF;
-            int bg = ((int) (a * 0xB0) << 24);
+            // единица — из lang («м»/«m»/«км»), как дальномер приказа на карте
+            String d = com.pigeostudios.pwp.warfare.client.gui.SquadMapRenderer.scaleLabel((int) Math.round(dist))
+                    .getString();
+            float tx = -c.font.width(d) / 2F, ty = (HALF + 2F) / TEXT_SCALE;
+            int alpha = Math.max(4, ai);
+            int outline = (alpha << 24) | 0x0A0C0E;
+            Matrix4f tm = ps.last().pose();
+            for (int k = 0; k < 4; k++) {
+                float ox = k == 0 ? -1 : k == 1 ? 1 : 0, oy = k == 2 ? -1 : k == 3 ? 1 : 0;
+                c.font.drawInBatch(
+                        d, tx + ox, ty + oy, outline, false, tm, c.buffers, Font.DisplayMode.SEE_THROUGH, 0, 0xF000F0);
+            }
             c.font.drawInBatch(
                     d,
-                    -tw / 2F,
-                    (HALF + 2F) / TEXT_SCALE,
-                    color,
+                    tx,
+                    ty,
+                    (alpha << 24) | 0xFFFFFF,
                     false,
-                    ps.last().pose(),
+                    tm,
                     c.buffers,
                     Font.DisplayMode.SEE_THROUGH,
-                    bg,
+                    0,
                     0xF000F0);
             ps.popPose();
         }

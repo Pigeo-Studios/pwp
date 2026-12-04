@@ -16,7 +16,7 @@ import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
 import net.minecraftforge.common.MinecraftForge;
 
 /**
- * Шпаргалка (этап 17i, как справка клавиш в Squad): пока держишь «Шпаргалка» (H), поверх игры — все функции PWP
+ * Шпаргалка (этап 17i, как справка клавиш в Squad): пока держишь «Шпаргалка» (F4 по умолчанию), поверх игры — все функции PWP
  * с клавишами текущей раскладки, по разделам. Только показ: переназначение — «Управление» в «Меню PWP».
  */
 @OnlyIn(Dist.CLIENT)
@@ -40,6 +40,7 @@ public final class KeyHelpOverlay {
                             new Row(k(ModKeyBindings.OPEN_SQUAD_MENU_KEY), "squad_menu"),
                             new Row(k(ModKeyBindings.TACTICAL_KEY), "tactical"),
                             new Row(k(ModKeyBindings.OPEN_MAP_KEY), "map"),
+                            new Row(k(HudV2Events.SQUAD_LIST_KEY), "squad_list"),
                             new Row(k(ModKeyBindings.SQUAD_PTT_KEY), "squad_radio"),
                             new Row(k(ModKeyBindings.COMMAND_PTT_KEY), "command_radio"),
                             new Row(k(ModKeyBindings.PLACE_PING_KEY), "ping"),
@@ -62,7 +63,7 @@ public final class KeyHelpOverlay {
                     "combat",
                     List.of(
                             new Row(text("gui.pwpwarfare.keyhelp.key.medkit"), "revive"),
-                            new Row(k(ModKeyBindings.VOTE_START_YES_KEY), "ready"))));
+                            new Row(k(ModKeyBindings.ART_CONFIRM_KEY), "ready"))));
 
     private KeyHelpOverlay() {}
 

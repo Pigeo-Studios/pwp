@@ -52,7 +52,7 @@ public class PWPUiGalleryScreen extends Screen {
 
         // переключатели: EN RU UK | длинные строки | пустые данные
         String current = Minecraft.getInstance().getLanguageManager().getSelected();
-        UIButton[] opts = new UIButton[LANGS.length + 2];
+        UIButton[] opts = new UIButton[LANGS.length + 4];
         for (int i = 0; i < LANGS.length; i++) {
             String code = LANGS[i];
             opts[i] = new UIButton(Component.literal(code.substring(0, 2).toUpperCase()), () -> setLanguage(code))
@@ -71,6 +71,17 @@ public class PWPUiGalleryScreen extends Screen {
                 })
                 .style(UIButton.Style.DARK)
                 .selected(UiGallery.emptyData());
+        // «максимум строк» в каждом списке (свод, раздел 25: набор данных «много»)
+        opts[LANGS.length + 3] = new UIButton(Component.translatable("pwp_ui.uitest.max_rows"), () -> {
+                    UiGallery.setMaxRows(!UiGallery.maxRows());
+                    init(minecraft, width, height);
+                })
+                .style(UIButton.Style.DARK)
+                .selected(UiGallery.maxRows());
+        // сетка-наложение поверх экранов стенда (свод, раздел 20); то же — клавиша G и -Dpwp.uitest.grid=true
+        opts[LANGS.length + 2] = new UIButton(Component.translatable("pwp_ui.grid.toggle"), this::toggleGrid)
+                .style(UIButton.Style.DARK)
+                .selected(UiGallery.grid());
         int[] widths = new int[opts.length];
         for (int i = 0; i < opts.length; i++)
             widths[i] = i < LANGS.length ? font.width("WW") + 2 * Spacing.MD : opts[i].preferredWidth();
@@ -96,6 +107,20 @@ public class PWPUiGalleryScreen extends Screen {
                     .selected(id.equals(UiGallery.lastOpened()));
             list.place(b, items[i]);
         }
+    }
+
+    private void toggleGrid() {
+        UiGallery.setGrid(!UiGallery.grid());
+        init(minecraft, width, height);
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_G) {
+            toggleGrid();
+            return true;
+        }
+        return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
     private void setLanguage(String code) {

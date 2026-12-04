@@ -134,7 +134,19 @@ public final class CosmeticAwards {
         public String how;
 
         public int howN;
+        /** Ступень кейса ({@code CaseGrade}) или пусто — обычная косметика. */
+        public String grade = "";
+        /** Сколько экземпляров у игрока (повторы из кейсов). */
+        public int count;
+        /** Экземпляры (только у предметов кейса): номер, износ, узор, счётчик, гравировка. */
+        public List<Instance> instances = new ArrayList<>();
+        /** Ступень из каталога (служебное, наружу не уходит). */
+        transient String rawGrade;
     }
+
+    /** Экземпляр предмета кейса у игрока. */
+    public record Instance(
+            String itemUuid, int serial, int wear, int pattern, int kills, String nametag, boolean equipped) {}
 
     /**
      * Сетка Арсенала: заработанные (с «Основателем»), каталог (только титулы, нашивки и скины стволов — старые
@@ -143,10 +155,12 @@ public final class CosmeticAwards {
     public static List<ArsenalItem> arsenal(
             List<SkinDefinition> catalog, Map<String, Integer> prices, List<CosmeticItem> inventory) {
         Map<String, CosmeticItem> mine = new LinkedHashMap<>();
+        Map<String, List<CosmeticItem>> copies = new LinkedHashMap<>();
         Set<String> equipped = new LinkedHashSet<>();
         if (inventory != null) {
             for (CosmeticItem c : inventory) {
                 mine.putIfAbsent(c.skinId, c);
+                copies.computeIfAbsent(c.skinId, k -> new ArrayList<>()).add(c);
                 if (c.equipped) equipped.add(c.skinId);
             }
         }
@@ -158,6 +172,8 @@ public final class CosmeticAwards {
         if (catalog != null) {
             for (SkinDefinition d : catalog) {
                 if (d == null || d.skinId == null || out.containsKey(d.skinId) || !supported(d.slotType)) continue;
+                // предметы кейсов — коллекция: в Арсенале только свои (что внутри — на экране кейса)
+                if ((KNIFE.equals(d.slotType) || FINISH.equals(d.slotType)) && !mine.containsKey(d.skinId)) continue;
                 int price = prices == null ? 0 : prices.getOrDefault(d.skinId, 0);
                 out.put(d.skinId, item(d.skinId, d.name, d.slotType, d.rarity, d.weaponTag, d.modelPath, price));
             }
@@ -174,6 +190,16 @@ public final class CosmeticAwards {
             a.how = h.kind();
             a.howN = h.n();
             if (!"price".equals(a.how)) a.price = 0; // заработанное не продаётся, даже если строка магазина есть
+            List<CosmeticItem> own = copies.getOrDefault(a.skinId, List.of());
+            a.count = own.size();
+            for (CosmeticItem c : own) {
+                if (com.pwp.api.cosmetics.CaseGrade.of(c.rarity) == null) continue;
+                a.grade = c.rarity;
+                a.instances.add(new Instance(c.itemUuid, c.serial == null ? 0 : c.serial, c.wear == null ? 0 : c.wear,
+                        c.pattern == null ? 0 : c.pattern, c.kills, c.nametag == null ? "" : c.nametag, c.equipped));
+            }
+            a.instances.sort((x, y) -> Integer.compare(x.serial(), y.serial()));
+            if (a.grade.isEmpty() && a.rawGrade != null) a.grade = a.rawGrade;
         }
         list.sort((x, y) -> Integer.compare(rank(x), rank(y)));
         return list;
@@ -183,8 +209,15 @@ public final class CosmeticAwards {
         return a.equipped ? 0 : a.owned ? 1 : 2;
     }
 
+    /** Нож LR Tactical — то же, что {@code KnifeSkin.SLOT} (класс в {@code src/api}, core его не компилирует). */
+    static final String KNIFE = "KNIFE";
+    /** Отделка стволов — {@code GunFinish.SLOT}. */
+    static final String FINISH = com.pwp.api.cosmetics.GunFinish.SLOT;
+
     static boolean supported(String slot) {
-        return CosmeticRules.TITLE.equals(slot) || CosmeticRules.PATCH.equals(slot) || CosmeticRules.WEAPON.equals(slot);
+        return CosmeticRules.TITLE.equals(slot) || CosmeticRules.PATCH.equals(slot) || CosmeticRules.WEAPON.equals(slot)
+                || KNIFE.equals(slot)
+                || FINISH.equals(slot);
     }
 
     private static ArsenalItem item(
@@ -194,6 +227,7 @@ public final class CosmeticAwards {
         a.name = name == null ? "" : name;
         a.slotType = slot;
         a.rarity = CosmeticRules.Rarity.of(rarity).name();
+        a.rawGrade = com.pwp.api.cosmetics.CaseGrade.of(rarity) == null ? null : rarity.trim().toUpperCase(java.util.Locale.ROOT);
         a.weaponTag = weaponTag == null || "any".equals(weaponTag) ? "" : weaponTag;
         a.modelPath = modelPath == null ? "" : modelPath;
         a.price = Math.max(0, price);

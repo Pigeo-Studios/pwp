@@ -69,12 +69,17 @@ public class TeamRoster {
         List<MapPlayerInfo> allies = all.stream()
                 .filter(p -> p.team != null && p.team.equalsIgnoreCase(myTeam))
                 .toList();
-        // враги в списке — только у наблюдателя (раскрытые разведкой командира — лишь точки на карте)
-        var self = Minecraft.getInstance().player;
-        boolean observer = self != null && (self.isCreative() || self.isSpectator());
+        // враги поимённо приходят только модератору-наблюдателю (сервер: viewerKey → TeamVisibility); раскрытые
+        // разведкой командира — обезличенные «?N» (MapPlayerInfo.anonymous), это точки карты, не состав
         List<MapPlayerInfo> enemies = all.stream()
-                .filter(p -> observer && p.team != null && !p.team.equalsIgnoreCase(myTeam))
+                .filter(p -> p.team != null && !p.team.equalsIgnoreCase(myTeam))
+                .filter(p -> p.name != null && !p.name.startsWith("?"))
                 .toList();
+        // число игроков команды сервер шлёт обеим сторонам (как экран выбора команды и Squad) — это честно известно
+        int blueCount = ClientData.BLUE_PLAYER_COUNT;
+        int redCount = ClientData.RED_PLAYER_COUNT;
+        int allyCount = Math.max(allies.size(), blue ? blueCount : redCount);
+        int enemyCount = Math.max(enemies.size(), blue ? redCount : blueCount);
         int headerH = WDraw.headerHeight(Minecraft.getInstance().getWindow().getGuiScaledHeight());
         int rowsH = Math.max(allies.size(), enemies.size()) * (WTheme.ROW_H + 1);
         int contentH = rowsH + WTheme.FLAG_H + Spacing.SM + headerH;
@@ -85,6 +90,7 @@ public class TeamRoster {
                 font,
                 cols[0],
                 allies,
+                allyCount,
                 blue ? ClientData.BLUE_FACTION : ClientData.RED_FACTION,
                 blue ? ClientData.customBlueName : ClientData.customRedName,
                 blue ? WTheme.TEAM_BLUE : WTheme.TEAM_RED,
@@ -98,6 +104,7 @@ public class TeamRoster {
                 font,
                 cols[1],
                 enemies,
+                enemyCount,
                 blue ? ClientData.RED_FACTION : ClientData.BLUE_FACTION,
                 blue ? ClientData.customRedName : ClientData.customBlueName,
                 blue ? WTheme.TEAM_RED : WTheme.TEAM_BLUE,
@@ -113,6 +120,7 @@ public class TeamRoster {
             Font font,
             Rect r,
             List<MapPlayerInfo> players,
+            int count,
             String faction,
             String name,
             int teamColor,
@@ -129,7 +137,7 @@ public class TeamRoster {
                 ally ? WarfareIcon.TEAM : WarfareIcon.TARGET,
                 Component.translatable(
                         ally ? "gui.pwpwarfare.deploy.team.allies" : "gui.pwpwarfare.deploy.team.enemies"),
-                Component.literal(String.valueOf(players.size())),
+                Component.literal(String.valueOf(count)),
                 o);
         // фракция: флаг + название цветом команды
         Rect fac = content.top(WTheme.FLAG_H);
@@ -154,13 +162,17 @@ public class TeamRoster {
                 o);
         Rect list = content.inset(0, WTheme.FLAG_H + Spacing.SM, 0, 0);
         if (players.isEmpty()) {
+            // игроки есть, но поимённо не пришли (враг: античит) — только число, без ложного «нет игроков»
+            boolean hidden = count > 0;
+            String titleKey =
+                    hidden ? "gui.pwpwarfare.deploy.team.roster_hidden" : "gui.pwpwarfare.deploy.team.no_players";
             WDraw.emptyState(
                     g,
                     font,
                     list,
-                    WarfareIcon.PERSON,
-                    Component.translatable("gui.pwpwarfare.deploy.team.no_players"),
-                    null,
+                    hidden ? WarfareIcon.EYE : WarfareIcon.PERSON,
+                    Component.translatable(titleKey),
+                    hidden ? Component.translatable("gui.pwpwarfare.deploy.team.player_count", count) : null,
                     o);
             return;
         }

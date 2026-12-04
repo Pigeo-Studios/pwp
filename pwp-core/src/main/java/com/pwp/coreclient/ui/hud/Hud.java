@@ -48,7 +48,7 @@ public final class Hud {
 
     /** Зоны для заданного GUI-размера (превью HUD в тест-стенде). */
     public static HudZones zones(int guiW, int guiH) {
-        return ZONES.get(guiW, guiH, CoreUiSettings.HUD_SCALE.get());
+        return ZONES.get(guiW, guiH, CoreUiSettings.HUD_SCALE.get(), HudV2.on());
     }
 
     /** Множитель альфы подложек HUD-плашек (настройка «Фон HUD-плашек»). */
@@ -73,9 +73,22 @@ public final class Hud {
         RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
     }
 
-    /** Низ чата — над стеком HP/БК ({@link HudZones#chatBottom}), чтобы плашки не закрывали строку. */
+    /**
+     * Сколько GUI-пикселей от низа экрана занимает чужой блок низ-лево (места в технике у HUD SBW) — задаёт warfare
+     * ({@code VehicleChatReserve}); 0 — ничего.
+     */
+    private static java.util.function.IntSupplier chatReserve = () -> 0;
+
+    public static void setChatReserve(java.util.function.IntSupplier reserve) {
+        chatReserve = reserve == null ? () -> 0 : reserve;
+    }
+
+    /**
+     * Низ чата — над стеком HP/БК ({@link HudZones#chatBottom}), чтобы плашки не закрывали строку, и над чужим блоком
+     * низ-лево (места в технике), если он есть.
+     */
     @SubscribeEvent
     public static void onChatPosition(CustomizeGuiOverlayEvent.Chat event) {
-        event.setPosY(zones().chatBottom(event.getPosY()));
+        event.setPosY(zones().chatBottom(event.getPosY(), chatReserve.getAsInt()));
     }
 }

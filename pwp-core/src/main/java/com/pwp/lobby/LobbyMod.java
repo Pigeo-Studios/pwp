@@ -1198,7 +1198,8 @@ public class LobbyMod {
             if (map != null) {
                 List<String> available = (map.availableFactions != null && !map.availableFactions.isEmpty())
                         ? new ArrayList<>(map.availableFactions)
-                        : new ArrayList<>(Arrays.asList("ukraine", "russia", "usa", "nato", "insurgency", "pmc"));
+                        : new ArrayList<>(Arrays.asList(
+                                "ukraine", "russia", "usa", "nato", "insurgency", "pmc", "germany", "militia"));
                 if (available.size() >= 2) {
                     FactionVotingManager.startFactionVoting(pendingMapName, available);
                 } else {
@@ -1217,7 +1218,8 @@ public class LobbyMod {
     private static List<String> getAvailableFactions(MapConfig map) {
         return (map.availableFactions != null && !map.availableFactions.isEmpty())
                 ? new ArrayList<>(map.availableFactions)
-                : new ArrayList<>(Arrays.asList("ukraine", "russia", "usa", "nato", "insurgency", "pmc"));
+                : new ArrayList<>(
+                        Arrays.asList("ukraine", "russia", "usa", "nato", "insurgency", "pmc", "germany", "militia"));
     }
 
     /** Все голосования завершены: настройки → матч-серверу. null — принято, иначе ключ ошибки (уже в чате). */

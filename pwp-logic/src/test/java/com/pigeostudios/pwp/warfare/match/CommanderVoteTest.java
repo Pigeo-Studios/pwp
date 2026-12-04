@@ -6,6 +6,15 @@ import com.pigeostudios.pwp.warfare.match.CommanderVote.Result;
 import org.junit.jupiter.api.Test;
 
 class CommanderVoteTest {
+    @Test
+    void artilleryStartsOnCooldown() {
+        CommanderRules.Cooldowns c = new CommanderRules.Cooldowns();
+        c.arm("BLUE", CommanderRules.Ability.ARTILLERY, 100L, CommanderRules.artilleryStartTicks("aas"));
+        assertEquals(CommanderRules.ARTILLERY_START_TICKS, c.remaining("BLUE", CommanderRules.Ability.ARTILLERY, 100L));
+        assertEquals(0, c.remaining("RED", CommanderRules.Ability.ARTILLERY, 100L));
+        assertEquals(CommanderRules.ARTILLERY_START_SMALL_TICKS, CommanderRules.artilleryStartTicks("micro"));
+        assertEquals(0, CommanderRules.artilleryStartTicks("warmup"));
+    }
 
     @Test
     void aloneBecomesCommander() {

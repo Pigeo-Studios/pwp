@@ -1,0 +1,6 @@
+role = "mechanic-officer"
+primary = { gun = "aks74u" }
+
+[slots]
+38 = false
+39 = false

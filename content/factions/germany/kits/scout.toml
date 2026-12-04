@@ -1,0 +1,2 @@
+role = "scout"
+primary = { gun = "hk416d", scope = "gucci_attachments:scope_holosun" }

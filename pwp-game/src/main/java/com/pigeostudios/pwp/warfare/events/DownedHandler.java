@@ -69,21 +69,28 @@ public class DownedHandler {
                 if (!event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
                     if (!WarfareData.of(player).getBoolean(WarfareKeys.GIVING_UP)) {
                         if (WarfareData.of(player).getBoolean(WarfareKeys.IS_DOWNED)) {
+                            // уже добит и ждёт своего тика: следующие пули той же очереди ничего не меняют
+                            if (FINISHING.contains(player.getUUID())) {
+                                event.setCanceled(true);
+                                return;
+                            }
                             if (culprit != null) {
                                 rememberKnocker(
                                         player, culprit, event.getSource().getDirectEntity());
-                                if (culprit.getTeam() != null
-                                        && player.getTeam() != null
-                                        && culprit.getTeam().isAlliedTo(player.getTeam())
-                                        && !com.pigeostudios.pwp.warfare.server.StrikeShells.isStrike(
-                                                event.getSource().getDirectEntity())
-                                        && !com.pwp.api.bot.Bots.isBot(player)) {
-                                    handleTeamkill(culprit);
-                                }
                             }
                             if (event.getAmount() >= player.getHealth()) {
+                                // тимкилл — один за убитого: считается только добивающее попадание
+                                if (isPunishable(
+                                        culprit, player, event.getSource().getDirectEntity())) {
+                                    handleTeamkill(culprit, player);
+                                }
+                                if (culprit != null && culprit != player && isAlly(culprit, player)) {
+                                    MatchStatsTracker.get().recordTeamKillFinish(culprit, player);
+                                }
                                 event.setCanceled(true);
-                                forceGiveUp(player);
+                                // не здесь: kill() внутри события урона «убивал» дважды (ещё раз — внешний hurt()),
+                                // команда теряла двойные тикеты, а стрелку писались два убийства
+                                FINISHING.add(player.getUUID());
                             }
                             return;
                         } else {
@@ -114,6 +121,11 @@ public class DownedHandler {
 
                                 // «чем ранен» на экран нока и деплоя (этап 10): враг — без ника
                                 com.pigeostudios.pwp.warfare.server.DeathInfoService.send(player, event.getSource());
+                                if (isPunishable(
+                                        culprit, player, event.getSource().getDirectEntity())) {
+                                    // стрелявший должен знать, что уложил своего: его ещё можно поднять
+                                    tellShooter(culprit, "pwpwarfare.teamkill.you_downed", player);
+                                }
                                 enterDownedState(player);
                             }
                         }
@@ -121,6 +133,28 @@ public class DownedHandler {
                 }
             }
         }
+    }
+
+    /** Добитые, чья смерть выполнится на их ближайшем тике (в памяти). */
+    private static final java.util.Set<java.util.UUID> FINISHING = new java.util.HashSet<>();
+
+    private static boolean isAlly(ServerPlayer a, ServerPlayer b) {
+        return a.getTeam() != null && b.getTeam() != null && a.getTeam().isAlliedTo(b.getTeam());
+    }
+
+    /** Урон своему, за который отвечает стрелок: не он сам, не удар командира и не по болванчику. */
+    private static boolean isPunishable(
+            ServerPlayer culprit, ServerPlayer victim, net.minecraft.world.entity.Entity direct) {
+        return culprit != null
+                && culprit != victim
+                && isAlly(culprit, victim)
+                && !com.pigeostudios.pwp.warfare.server.StrikeShells.isStrike(direct)
+                && !com.pwp.api.bot.Bots.isBot(victim);
+    }
+
+    private static void tellShooter(ServerPlayer shooter, String key, ServerPlayer victim) {
+        shooter.sendSystemMessage(
+                Component.translatable(key, victim.getScoreboardName()).withStyle(ChatFormatting.RED));
     }
 
     /** Кто нокнул и с какого расстояния: к моменту сдачи стрелок может быть мёртв или уже на другом конце карты. */
@@ -139,6 +173,7 @@ public class DownedHandler {
             player.stopRiding();
         }
 
+        FINISHING.remove(player.getUUID());
         WarfareData.of(player).putBoolean(WarfareKeys.IS_DOWNED, true);
         WarfareData.of(player).putLong(WarfareKeys.DOWNED_TICK, GameClock.worldTicks(player.level()));
         player.setHealth(6.0F);
@@ -160,6 +195,10 @@ public class DownedHandler {
     public static void onPlayerTick(PlayerTickEvent event) {
         if (event.phase == Phase.END && !event.player.level().isClientSide) {
             ServerPlayer player = (ServerPlayer) event.player;
+            if (FINISHING.remove(player.getUUID()) && WarfareData.of(player).getBoolean(WarfareKeys.IS_DOWNED)) {
+                forceGiveUp(player);
+                return;
+            }
             if (WarfareData.of(player).getBoolean(WarfareKeys.IS_DOWNED)) {
                 player.setPose(Pose.SWIMMING);
                 player.setDeltaMovement(0.0, player.getDeltaMovement().y, 0.0);
@@ -279,19 +318,17 @@ public class DownedHandler {
                     REVIVES.put(
                             medic.getUUID(),
                             new ReviveChannel(target.getUUID(), GameClock.serverTicks(medic.server), event.getHand()));
-                    medic.displayClientMessage(
-                            Component.translatable("pwpwarfare.revive.progress", 0)
-                                    .withStyle(ChatFormatting.GREEN),
-                            true);
+                    com.pigeostudios.pwp.warfare.server.ReviveFeedback.progress(medic, target, 0);
                 }
             }
         }
     }
 
     // Оживление игрока из состояния «ранен»
-    public static void handleTeamkill(ServerPlayer attacker) {
+    public static void handleTeamkill(ServerPlayer attacker, ServerPlayer victim) {
         // болванчика наказывать некого и незачем
         if (com.pwp.api.bot.Bots.isBot(attacker)) return;
+        tellShooter(attacker, "pwpwarfare.teamkill.you_killed", victim);
         int teamKills = WarfareData.of(attacker).getInt(WarfareKeys.TEAM_KILLS) + 1;
         WarfareData.of(attacker).putInt(WarfareKeys.TEAM_KILLS, teamKills);
 
@@ -467,6 +504,7 @@ public class DownedHandler {
             it.remove();
             ServerPlayer medic = target.server.getPlayerList().getPlayer(e.getKey());
             if (medic != null) {
+                com.pigeostudios.pwp.warfare.server.ReviveFeedback.stop(medic);
                 medic.displayClientMessage(
                         Component.translatable("pwpwarfare.revive.cancelled").withStyle(ChatFormatting.YELLOW), true);
             }
@@ -485,6 +523,7 @@ public class DownedHandler {
             ServerPlayer medic = server.getPlayerList().getPlayer(e.getKey());
             ServerPlayer target = server.getPlayerList().getPlayer(e.getValue().target());
             if (medic == null || target == null) {
+                if (medic != null) com.pigeostudios.pwp.warfare.server.ReviveFeedback.stop(medic);
                 it.remove();
                 continue;
             }
@@ -499,17 +538,14 @@ public class DownedHandler {
             long elapsed = now - e.getValue().startTick();
             switch (CombatRules.reviveStep(elapsed, required, medic.distanceToSqr(target), stateOk)) {
                 case CONTINUE -> {
-                    if (elapsed % 10 == 0) {
-                        medic.displayClientMessage(
-                                Component.translatable(
-                                                "pwpwarfare.revive.progress",
-                                                CombatRules.revivePercent(elapsed, required))
-                                        .withStyle(ChatFormatting.GREEN),
-                                true);
+                    if (elapsed % com.pigeostudios.pwp.warfare.server.ReviveFeedback.PERIOD_TICKS == 0) {
+                        com.pigeostudios.pwp.warfare.server.ReviveFeedback.progress(
+                                medic, target, CombatRules.revivePercent(elapsed, required));
                     }
                 }
                 case DONE -> {
                     it.remove();
+                    com.pigeostudios.pwp.warfare.server.ReviveFeedback.stop(medic);
                     revivePlayer(target);
                     MatchStatsTracker.get().recordRevive(medic);
                     if (!medic.isCreative()) held.shrink(1);
@@ -518,6 +554,7 @@ public class DownedHandler {
                 }
                 case CANCEL_DISTANCE, CANCEL_STATE -> {
                     it.remove();
+                    com.pigeostudios.pwp.warfare.server.ReviveFeedback.stop(medic);
                     if (WarfareData.of(target).getBoolean(WarfareKeys.IS_DOWNED)) {
                         medic.displayClientMessage(
                                 Component.translatable("pwpwarfare.revive.cancelled")

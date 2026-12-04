@@ -35,6 +35,16 @@ public final class SkinCatalog {
         public com.pwp.api.cosmetics.WeaponSkin weapon() {
             return com.pwp.api.cosmetics.WeaponSkin.parse(skinId, slotType, weaponTag, modelPath);
         }
+
+        /** Отделка стволов (процедурный узор, одна на все стволы) или null. */
+        public com.pwp.api.cosmetics.GunFinish finish() {
+            return com.pwp.api.cosmetics.GunFinish.parse(slotType, modelPath);
+        }
+
+        /** Скин ножа LR Tactical (свой id пака PWP) или null. */
+        public com.pwp.api.cosmetics.KnifeSkin knife() {
+            return com.pwp.api.cosmetics.KnifeSkin.parse(skinId, slotType, weaponTag, modelPath);
+        }
     }
 
     private static volatile Map<String, Def> defs = Collections.emptyMap();
@@ -83,6 +93,36 @@ public final class SkinCatalog {
     }
 
     /**
+     * Ствол TaCZ (AK-47 дефолтного пака) с отделкой — картинка для итога кейса и превью Арсенала (иконка ствола
+     * перекрашивается миксином pwp-game). Нет TaCZ — пусто.
+     */
+    public static ItemStack finishGunStack(com.pwp.api.cosmetics.GunFinish f) {
+        Item item = ForgeRegistries.ITEMS.getValue(new ResourceLocation("tacz", "modern_kinetic_gun"));
+        if (f == null || item == null || item == net.minecraft.world.item.Items.AIR) return ItemStack.EMPTY;
+        ItemStack st = new ItemStack(item);
+        st.getOrCreateTag().putString("GunId", "tacz:ak47");
+        st.getOrCreateTag().putString(com.pwp.api.cosmetics.GunFinish.TAG, f.id());
+        return st;
+    }
+
+    /** Базовый нож витрины: у него индекс (урон), вид — {@code DisplayId}. */
+    public static final String KNIFE_BASE = "cs2_wt:bayonet";
+
+    /**
+     * Кит-нож с видом {@code displayId} — только картинка (Арсенал, кейс, лента). LR Tactical нет — пусто (рисуется
+     * значок слота).
+     */
+    public static ItemStack knifeStack(String displayId) {
+        Item item = ForgeRegistries.ITEMS.getValue(new ResourceLocation("lrtactical", "melee"));
+        if (item == null || item == net.minecraft.world.item.Items.AIR || displayId == null || displayId.isEmpty())
+            return ItemStack.EMPTY;
+        ItemStack st = new ItemStack(item);
+        st.getOrCreateTag().putString(com.pwp.api.cosmetics.KnifeSkin.MELEE_TAG, KNIFE_BASE);
+        st.getOrCreateTag().putString(com.pwp.api.cosmetics.KnifeSkin.DISPLAY_TAG, displayId);
+        return st;
+    }
+
+    /**
      * Иконка старого скина-предмета для экрана (SNBT {@code {...}} или id предмета {@code mod:item}). С этапа 8
      * скин НЕ заменяет предмет кита — это только картинка; вид ствола меняет {@link WeaponSkinService}.
      */
@@ -90,6 +130,9 @@ public final class SkinCatalog {
         if (modelPath == null || modelPath.isEmpty()) return ItemStack.EMPTY;
         // скин ствола (display TaCZ) — не предмет; иконку рисует экран арсенала сам
         if (modelPath.startsWith(com.pwp.api.cosmetics.WeaponSkin.DISPLAY_PREFIX)) return ItemStack.EMPTY;
+        if (modelPath.startsWith(com.pwp.api.cosmetics.KnifeSkin.MELEE_PREFIX)) {
+            return knifeStack(modelPath.substring(com.pwp.api.cosmetics.KnifeSkin.MELEE_PREFIX.length()));
+        }
         if (modelPath.startsWith("{")) {
             try {
                 CompoundTag tag = TagParser.parseTag(modelPath);

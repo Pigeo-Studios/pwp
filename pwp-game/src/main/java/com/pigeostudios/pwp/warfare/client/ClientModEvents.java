@@ -41,6 +41,14 @@ public class ClientModEvents {
     @SubscribeEvent
     public static void registerLayerDefinitions(RegisterLayerDefinitions event) {}
 
+    /** Отделки стволов: перезагрузка ресурсов (F3+T, смена пака) — перекрашенные текстуры строятся заново. */
+    @SubscribeEvent
+    public static void registerReloadListeners(
+            net.minecraftforge.client.event.RegisterClientReloadListenersEvent event) {
+        event.registerReloadListener((net.minecraft.server.packs.resources.ResourceManagerReloadListener)
+                rm -> net.minecraft.client.Minecraft.getInstance().execute(GunFinishTextures::clear));
+    }
+
     @SubscribeEvent
     public static void onClientSetup(FMLClientSetupEvent event) {
         // настройки карты/HUD в реестре интерфейса core-client (значения из файла применятся сами)

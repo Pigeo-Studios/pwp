@@ -25,6 +25,21 @@ public class CaseRepository {
         return list;
     }
 
+    /** Все кейсы, включая выключенные (админ-форма). */
+    public static List<CaseDefinition> getAll() throws SQLException {
+        List<CaseDefinition> list = new ArrayList<>();
+        try (Connection c = DatabaseManager.getConnection();
+             Statement s = c.createStatement();
+             ResultSet rs = s.executeQuery("SELECT * FROM case_definitions ORDER BY created_at, case_id")) {
+            while (rs.next()) {
+                CaseDefinition cd = map(rs);
+                cd.loot = getLoot(cd.caseId);
+                list.add(cd);
+            }
+        }
+        return list;
+    }
+
     public static CaseDefinition findById(String caseId) throws SQLException {
         String sql = "SELECT * FROM case_definitions WHERE case_id = ?";
         try (Connection c = DatabaseManager.getConnection();

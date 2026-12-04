@@ -1,0 +1,2 @@
+role = "sniper"
+primary = { gun = "ai_awm", scope = "tacz:scope_mk5hd" }

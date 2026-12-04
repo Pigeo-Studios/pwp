@@ -58,6 +58,8 @@ VEH_OPTIONAL = {"skin": ""}
 DIV_FIELDS = ("name", "modes", "map_sizes", "vehicles")
 # Необязательные параметры дивизии (фича 8 AAS), 0 — по умолчанию: лимит ФОБов, прибавка к сбросу, стартовые тикеты.
 DIV_OPTIONAL = {"max_fobs": 0, "supply_bonus": 0, "start_tickets": 0}
+# лимиты ролей дивизии: ключ TOML → поле API
+DIV_LIMIT_KEYS = {"per_team": "perTeam", "per_squad": "perSquad", "min_squad": "minSquad"}
 VEH_HEADER = [
     "SET NAMES utf8mb4;",
     "-- PWP: пулы техники фракций (Squad-стиль, одна машина на роль)",
@@ -77,14 +79,15 @@ DIV_HEADER = [
     "SET NAMES utf8mb4;",
     "-- PWP: стартовые дивизии фракций (content/, tools/pwp_content.py). Повторный импорт обновляет записи.",
     "USE pwp_core;",
-    "-- Колонки max_fobs, supply_bonus, start_tickets добавляет core при старте (или sql/migration_add_division_params.sql).",
+    "-- Колонки параметров, лимитов и китов дивизии добавляет core при старте (или sql/migration_add_division_*.sql).",
     "INSERT INTO faction_divisions (faction, division_id, display_name, modes, map_sizes, vehicles, updated_at, "
-    "max_fobs, supply_bonus, start_tickets) VALUES",
+    "max_fobs, supply_bonus, start_tickets, role_limits, kits) VALUES",
 ]
 DIV_FOOTER = [
     "ON DUPLICATE KEY UPDATE display_name=VALUES(display_name), modes=VALUES(modes),",
     "map_sizes=VALUES(map_sizes), vehicles=VALUES(vehicles), updated_at=VALUES(updated_at),",
-    "max_fobs=VALUES(max_fobs), supply_bonus=VALUES(supply_bonus), start_tickets=VALUES(start_tickets);",
+    "max_fobs=VALUES(max_fobs), supply_bonus=VALUES(supply_bonus), start_tickets=VALUES(start_tickets),",
+    "role_limits=VALUES(role_limits), kits=VALUES(kits);",
 ]
 KITS_SQL_HEADER = [
     "SET NAMES utf8mb4;",
@@ -185,7 +188,43 @@ def division_lines(d: dict) -> list[str]:
             "# режимы и размеры карт через запятую; пусто — любые",
             f"modes = {t_str(d['modes'])}", f"map_sizes = {t_str(d['map_sizes'])}",
             *(f"{k} = {t_val(d.get(k, v))}" for k, v in DIV_OPTIONAL.items() if d.get(k, v) != v),
-            *t_inline_list("vehicles", d["vehicles"])]
+            *t_inline_list("vehicles", d["vehicles"]),
+            *(t_inline_list("limits", [limit_to_toml(x) for x in d["limits"]]) if d.get("limits") else []),
+            *(t_inline_list("kits", d["kits_src"]) if d.get("kits_src") else [])]
+
+
+def limit_to_toml(x: dict) -> dict:
+    return {"role": x["role"], **{k: x[a] for k, a in DIV_LIMIT_KEYS.items() if a in x}}
+
+
+def limit_from_toml(x: dict, where: str) -> dict:
+    extra = set(x) - {"role", *DIV_LIMIT_KEYS}
+    if "role" not in x or extra:
+        raise ContentError(f"{where}: limits — {{ role = …, per_team, per_squad, min_squad }}, лишнее: {sorted(extra)}")
+    out = {"role": x["role"]}
+    for k, a in DIV_LIMIT_KEYS.items():
+        if k in x:
+            if not isinstance(x[k], int) or x[k] < (0 if k == "min_squad" else -1):
+                raise ContentError(f"{where}: limits.{k} — целое число")
+            out[a] = x[k]
+    return out
+
+
+def division_kit(f: str, fdir: Path, o: dict, roles: dict, gear: dict, guns: dict, stacks: dict, where: str) -> dict:
+    """Свой кит дивизии: кит фракции base + отличия (primary, slots, переменные) → полный кит в форме API."""
+    base = o.get("base")
+    path = fdir / "kits" / f"{base}.toml"
+    if not base or not path.exists():
+        raise ContentError(f"{where}: kits — base = имя файла кита фракции, а {base!r} нет")
+    d = load(path)
+    over = {k: v for k, v in o.items() if k != "base"}
+    slots = {**(d.get("slots") or {}), **(over.get("slots") or {})}
+    d = {**d, **over}
+    if slots:
+        d["slots"] = slots
+    if "role" not in d or d["role"] not in roles:
+        raise ContentError(f"{where}: кит {base} без шаблона role — свой кит дивизии из него не собрать")
+    return kit_to_api(f, expand_kit(d, roles[d["role"]], gear, guns, where, stacks))
 
 
 def write_meta(meta: dict):
@@ -276,10 +315,13 @@ def parse_maps() -> dict:
         for r in div_rows:
             if r[0] == f:
                 _, div_id, display, modes, sizes, vehicles_json, updated, *params = r
+                extra = params[len(DIV_OPTIONAL):]
+                params = params[:len(DIV_OPTIONAL)]
                 if updated != "UNIX_TIMESTAMP() * 1000":
                     raise ContentError(f"дивизия {f}/{div_id}: updated_at «{updated}» — ожидалось UNIX_TIMESTAMP() * 1000")
                 d = {"name": display, "modes": modes, "map_sizes": sizes, "vehicles": json.loads(vehicles_json)}
                 d.update({k: int(v) for k, v in zip(DIV_OPTIONAL, params)})
+                d["limits"], d["kits"] = (json.loads(extra[0]), json.loads(extra[1])) if extra else ([], [])
                 fac["divisions"].append((div_id, d))
     return model
 
@@ -675,8 +717,16 @@ def load_content() -> dict:
             for k in DIV_OPTIONAL:
                 if not isinstance(d.get(k, 0), int) or d.get(k, 0) < 0:
                     raise ContentError(f"{rel(p)}: {k} — целое число от 0")
+            limits = [limit_from_toml(x, rel(p)) for x in d.get("limits", [])]
+            unknown = sorted({x["role"] for x in limits} - set(names))
+            if unknown:
+                raise ContentError(f"{rel(p)}: limits для ролей, которых у фракции нет: {unknown}")
+            kits_src = d.get("kits", [])
+            div_kits = [division_kit(f, fdir, o, roles, gear, guns, stacks, rel(p)) for o in kits_src]
             fac["divisions"].append((p.stem, {**{k: d[k] for k in DIV_FIELDS},
-                                              **{k: d.get(k, v) for k, v in DIV_OPTIONAL.items()}}))
+                                              **{k: d.get(k, v) for k, v in DIV_OPTIONAL.items()},
+                                              "limits": limits, "kits": div_kits,
+                                              **({"kits_src": kits_src} if kits_src else {})}))
     return model
 
 
@@ -720,6 +770,8 @@ def render(model) -> dict[Path, bytes]:
                 sql_str(f), sql_str(div_id), sql_str(d["name"]), sql_str(d["modes"]), sql_str(d["map_sizes"]),
                 sql_str(json.dumps(d["vehicles"], ensure_ascii=False)), "UNIX_TIMESTAMP() * 1000",
                 *(str(d.get(k, v)) for k, v in DIV_OPTIONAL.items()),
+                sql_str(json.dumps(d.get("limits", []), ensure_ascii=False)),
+                sql_str(json.dumps(d.get("kits", []), ensure_ascii=False)),
             ]) + ")")
     if div_values:
         out[OUT_DIV_SQL] = ("\n".join([*DIV_HEADER, ",\n".join(div_values), *DIV_FOOTER]) + "\n").encode("utf-8")
@@ -806,7 +858,9 @@ def fetch_remote(core: Core, factions: list[str]) -> dict:
                                                        "vehicles": d.get("vehicles") or [],
                                                        "max_fobs": int(d.get("maxFobs") or 0),
                                                        "supply_bonus": int(d.get("supplyBonus") or 0),
-                                                       "start_tickets": int(d.get("startTickets") or 0)}))
+                                                       "start_tickets": int(d.get("startTickets") or 0),
+                                                       "limits": d.get("roleLimits") or [],
+                                                       "kits": d.get("kits") or []}))
         for kind, key in (("kit_factions", "kits"), ("vehicle_factions", "vehicles"), ("division_factions", "divisions")):
             if fac[key]:
                 model["meta"][kind].append(f)
@@ -817,7 +871,8 @@ def entries(fac: dict) -> dict[tuple[str, str], object]:
     """(вид, имя) → запись; имя — kitName / name машины / id дивизии."""
     out = {("kit", k["kitName"]): k for _, k in fac["kits"]}
     out.update({("vehicle", v["name"]): v for v in fac["vehicles"]})
-    out.update({("division", s): d for s, d in fac["divisions"]})
+    # kits_src — только местная короткая запись, core её не знает: в сравнении не участвует
+    out.update({("division", s): {k: v for k, v in d.items() if k != "kits_src"} for s, d in fac["divisions"]})
     return out
 
 
@@ -894,7 +949,8 @@ def push(apply: bool, prune: bool, only: str | None) -> int:
                 core.call("PUT", f"/api/v1/factions/{q(f)}/divisions/{q(n)}", {
                     "displayName": d["name"], "modes": d["modes"], "mapSizes": d["map_sizes"], "vehicles": d["vehicles"],
                     "maxFobs": d.get("max_fobs", 0), "supplyBonus": d.get("supply_bonus", 0),
-                    "startTickets": d.get("start_tickets", 0)})
+                    "startTickets": d.get("start_tickets", 0),
+                    "roleLimits": d.get("limits", []), "kits": d.get("kits", [])})
                 sent += 1
     print(f"OK push: записей отправлено {sent}")
     return 0
@@ -991,9 +1047,16 @@ def pull(prune: bool, only: str | None) -> int:
                         order_changed = True
                     continue
                 if idx is None:
+                    if rdivs[n].get("kits"):
+                        print(f"!! {f}/{n}: свои киты дивизии есть только в core — в TOML они не записаны")
                     fac["divisions"].append((n, rdivs[n]))
                     order_changed = True
                 else:
+                    old = fac["divisions"][idx][1]
+                    if old.get("kits") != rdivs[n].get("kits"):
+                        print(f"!! {f}/{n}: киты дивизии в core отличаются — в TOML оставлены местные")
+                    if old.get("kits_src"):
+                        rdivs[n] = {**rdivs[n], "kits_src": old["kits_src"]}
                     fac["divisions"][idx] = (n, rdivs[n])
                 write(fdir / "divisions" / f"{n}.toml", division_lines(rdivs[n]))
         if vehicles_changed:

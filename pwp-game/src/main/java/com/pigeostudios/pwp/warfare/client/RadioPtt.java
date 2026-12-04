@@ -29,6 +29,10 @@ public final class RadioPtt {
         }
         active = want != Channel.LOCAL;
         if (want == ClientData.currentVoiceChannel) return;
+        if (mc.player != null) {
+            boolean wasRadio = ClientData.currentVoiceChannel != Channel.LOCAL;
+            if (wasRadio != active) ClientRadioSounds.ownTransmission(active);
+        }
         ClientData.currentVoiceChannel = want;
         if (mc.player != null && mc.getConnection() != null) {
             PacketHandler.INSTANCE.sendToServer(new PacketVoiceChannelState(want));

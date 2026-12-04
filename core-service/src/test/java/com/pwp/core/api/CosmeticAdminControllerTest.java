@@ -91,4 +91,29 @@ class CosmeticAdminControllerTest {
         assertEquals("special", ev.how);
         assertEquals(CosmeticRules.EARNED.size() + 1 + 2, items.size());
     }
+
+    private static CosmeticItem copy(String id, String grade, int serial, boolean equipped) {
+        CosmeticItem c = mine(id, "KNIFE", equipped);
+        c.rarity = grade;
+        c.itemUuid = "item-" + serial;
+        c.serial = serial;
+        c.wear = 123;
+        c.pattern = 7;
+        return c;
+    }
+
+    @Test
+    void caseKnivesShowCopiesWithSerialsAndGrade() {
+        List<ArsenalItem> items = CosmeticAwards.arsenal(
+                List.of(def("bayonet_lava", "KNIFE", "COVERT", 0), def("claw_gold", "KNIFE", "EXTRAORDINARY", 0)),
+                Map.of(),
+                List.of(copy("bayonet_lava", "COVERT", 9, false), copy("bayonet_lava", "COVERT", 3, true)));
+        ArsenalItem lava = items.stream().filter(i -> i.skinId.equals("bayonet_lava")).findFirst().orElseThrow();
+        assertEquals("COVERT", lava.grade);
+        assertEquals(2, lava.count);
+        assertEquals(3, lava.instances.get(0).serial(), "по номеру");
+        assertTrue(lava.instances.get(0).equipped());
+        assertTrue(lava.equipped);
+        assertTrue(items.stream().noneMatch(i -> i.skinId.equals("claw_gold")), "чужой нож кейса — не в Арсенале");
+    }
 }

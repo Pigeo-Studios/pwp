@@ -291,6 +291,7 @@ public final class StagingService {
     public static void onWaitingStart(ServerLevel level, WarfareWorldData data) {
         vehiclesFilled = false;
         lastInside.clear();
+        com.pigeostudios.pwp.warfare.server.DivisionVoteService.reset();
         tickVehicles(level, data);
     }
 
@@ -306,6 +307,7 @@ public final class StagingService {
 
     /** GO: техника уже стоит с ожидания — повторно не заполняем (только догоняем незагруженные чанки). */
     public static void onGo(ServerLevel level, WarfareWorldData data) {
+        com.pigeostudios.pwp.warfare.server.DivisionVoteService.resolveAll(level, data);
         if (!com.pwp.api.match.GameModes.orAas(data.match.gameMode).vehicles()) {
             vehiclesFilled = false;
             lastInside.clear();

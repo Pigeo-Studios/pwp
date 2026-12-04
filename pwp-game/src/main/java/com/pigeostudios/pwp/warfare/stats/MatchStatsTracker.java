@@ -153,6 +153,13 @@ public class MatchStatsTracker {
         log.warn("TEAMKILL: {} → {}", killer.getScoreboardName(), victim.getScoreboardName());
     }
 
+    /** Добил своего лежачего: смерть запишет обработчик смерти, здесь — только тимкилл стрелку. */
+    public void recordTeamKillFinish(ServerPlayer killer, ServerPlayer victim) {
+        if (!active) return;
+        getOrCreate(killer).recordTeamKillStat();
+        log.warn("TEAMKILL: {} → {}", killer.getScoreboardName(), victim.getScoreboardName());
+    }
+
     /** Смерть без убийцы-игрока (падение, техника без водителя, кровотечение без врага рядом). */
     public void recordDeathOnly(ServerPlayer victim) {
         if (!active) return;

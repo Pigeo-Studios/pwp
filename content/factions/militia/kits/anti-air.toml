@@ -1,0 +1,5 @@
+role = "anti-air"
+primary = { gun = "aks74u" }
+
+[slots]
+39 = false
