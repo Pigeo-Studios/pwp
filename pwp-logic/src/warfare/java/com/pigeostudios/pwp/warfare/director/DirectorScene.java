@@ -12,10 +12,22 @@ import java.util.List;
  * (без отражения полей: релиз обфусцируется).
  */
 public final class DirectorScene {
-    /** Где стоял бот, что держал и в какой машине сидел ({@code vehicle} — номер в {@link #vehicles}, −1 — пешком). */
+    /**
+     * Где стоял бот, что держал и в какой машине сидел ({@code vehicle} — номер в {@link #vehicles}, −1 — пешком);
+     * {@code inv} — его инвентарь (SNBT): «Сброс» возвращает и выданное «как у меня».
+     */
     public record Actor(
-            String name, String team, String kit, double x, double y, double z, float yaw, float pitch, int vehicle,
-            int seat) {}
+            String name,
+            String team,
+            String kit,
+            double x,
+            double y,
+            double z,
+            float yaw,
+            float pitch,
+            int vehicle,
+            int seat,
+            String inv) {}
 
     /** Машина: сущность мира ({@code uuid}) и её NBT на случай, если её подбили — тогда «Сброс» ставит новую. */
     public record Vehicle(String uuid, String type, String nbt, double x, double y, double z, float yaw) {}
@@ -66,6 +78,7 @@ public final class DirectorScene {
             j.addProperty("pitch", x.pitch());
             j.addProperty("vehicle", x.vehicle());
             j.addProperty("seat", x.seat());
+            j.addProperty("inv", x.inv());
             a.add(j);
         }
         o.add("actors", a);
@@ -118,7 +131,8 @@ public final class DirectorScene {
                     (float) num(j, "yaw", 0),
                     (float) num(j, "pitch", 0),
                     (int) num(j, "vehicle", -1),
-                    (int) num(j, "seat", -1)));
+                    (int) num(j, "seat", -1),
+                    str(j, "inv", "")));
         }
         for (JsonElement e : arr(o, "vehicles")) {
             if (!e.isJsonObject()) continue;

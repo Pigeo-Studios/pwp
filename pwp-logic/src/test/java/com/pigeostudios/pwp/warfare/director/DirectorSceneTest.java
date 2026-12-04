@@ -15,8 +15,8 @@ class DirectorSceneTest {
         s.name = "Колонна 1";
         s.vehicles.add(new DirectorScene.Vehicle("u-1", "superbwarfare:bmp_2", "{Health:100f}", 1, 64, 2, 90));
         s.vehicles.add(new DirectorScene.Vehicle("u-2", "superbwarfare:t_72", "{}", 1, 64, 18, 90));
-        s.actors.add(new DirectorScene.Actor("Bot_01", "BLUE", "rifleman", 3.5, 64, 7.25, 45, -5, 0, 0));
-        s.actors.add(new DirectorScene.Actor("Bot_02", "BLUE", "", 4, 64, 8, 0, 0, -1, -1));
+        s.actors.add(new DirectorScene.Actor("Bot_01", "BLUE", "rifleman", 3.5, 64, 7.25, 45, -5, 0, 0, "{inv:[]}"));
+        s.actors.add(new DirectorScene.Actor("Bot_02", "BLUE", "", 4, 64, 8, 0, 0, -1, -1, ""));
         s.route.add(new double[] {0, 64, 0});
         s.route.add(new double[] {0, 64, 100});
         s.column.add(1);

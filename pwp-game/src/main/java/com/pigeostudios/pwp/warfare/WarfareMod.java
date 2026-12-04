@@ -89,6 +89,7 @@ public class WarfareMod {
             // админ-панель: тип adminMatch + разделы match/map
             com.pigeostudios.pwp.warfare.admin.MatchAdminPackets.registerData();
             com.pigeostudios.pwp.warfare.bots.BotPackets.registerData();
+            com.pigeostudios.pwp.warfare.director.DirectorPackets.registerData();
             com.pigeostudios.pwp.warfare.admin.DivisionAdmin.registerData();
             com.pigeostudios.pwp.warfare.server.DivisionMatchup.registerData();
             com.pigeostudios.pwp.warfare.stats.ScoreboardData.register();
