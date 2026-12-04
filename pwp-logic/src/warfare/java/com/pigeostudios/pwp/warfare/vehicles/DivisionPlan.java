@@ -55,7 +55,16 @@ public final class DivisionPlan {
 
     /** Порядок категорий в {@link #everything}: от логистики к авиации, как площадки стоят в мейне. */
     private static final List<String> EVERYTHING_ORDER = List.of(
-            "SUPPLY", "TRANSPORT", "MOTORCYCLE", "MRAP", "APC", "IFV", "TANK", "AA", "HELI_TRANSPORT", "HELI_ATTACK",
+            "SUPPLY",
+            "TRANSPORT",
+            "MOTORCYCLE",
+            "MRAP",
+            "APC",
+            "IFV",
+            "TANK",
+            "AA",
+            "HELI_TRANSPORT",
+            "HELI_ATTACK",
             "CAS_FIGHTER");
 
     /**

@@ -75,6 +75,7 @@ public final class VehicleActionService {
             for (Action a : VehicleActions.available(s)) actions.add(a.id());
             boolean staff = com.pwp.api.security.PwpPermissions.has(p, com.pwp.api.security.AccessLevel.ADMIN);
             for (Action a : VehicleActions.admin(staff, padOf(p, v) != null)) actions.add(a.id());
+            for (Action a : VehicleActions.training(training(p), s.ownTeam(), padOf(p, v) != null)) actions.add(a.id());
             o.addProperty("mats", WarfareData.of(v).getInt(WarfareKeys.VEHICLE_MATS));
             o.addProperty("pool", hasPool(v));
             o.addProperty(
@@ -323,6 +324,10 @@ public final class VehicleActionService {
             adminRemove(p, v, a == Action.ADMIN_RESPAWN);
             return;
         }
+        if (a == Action.RANGE_REPAIR || a == Action.RANGE_RESET) {
+            trainingAction(p, v, a);
+            return;
+        }
         if (a == Action.ENTER || a == Action.EJECT || a == Action.MOVE_SEAT) {
             passengers(p, v, a, target);
             return;
@@ -408,7 +413,9 @@ public final class VehicleActionService {
                     UNLOAD_ALL,
                     LOAD_SPLIT,
                     ADMIN_RETURN,
-                    ADMIN_RESPAWN -> {}
+                    ADMIN_RESPAWN,
+                    RANGE_REPAIR,
+                    RANGE_RESET -> {}
             case APPROVE, DENY -> {
                 UUID who = parseUuid(target);
                 boolean known = who != null
@@ -460,6 +467,56 @@ public final class VehicleActionService {
                                     : "pwpwarfare.vehicle_menu.admin.returned");
                     return null;
                 });
+    }
+
+    /** Режим «Стрельбище» на сервере игрока. */
+    static boolean training(ServerPlayer p) {
+        return com.pwp.api.match.GameModes.isTraining(WarfareWorldData.get(p.serverLevel()).match.gameMode);
+    }
+
+    /**
+     * «Стрельбище» (docs/VEHICLE_GUIDE.md): починить и пополнить сразу или вернуть машину на площадку (новая встаёт
+     * сразу). Право пересчитывает сервер: режим, своя машина, у возврата — площадка.
+     */
+    static void trainingAction(ServerPlayer p, Entity v, Action a) {
+        VehicleActions.State s = state(p, v);
+        var pad = padOf(p, v);
+        if (!VehicleActions.training(training(p), s.ownTeam(), pad != null).contains(a)) {
+            PlayerFeedback.deny(p, "pwpwarfare.range.menu_denied");
+            return;
+        }
+        if (com.pigeostudios.pwp.warfare.events.VehicleLossEvents.isWreck(v) && a == Action.RANGE_REPAIR) {
+            PlayerFeedback.deny(p, "pwpwarfare.range.wreck");
+            return;
+        }
+        var level = p.serverLevel();
+        if (a == Action.RANGE_REPAIR) {
+            if (v instanceof com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity ve)
+                ve.setHealth(ve.getMaxHealth());
+            var spawner = WarfareData.of(v).contains(WarfareKeys.SPAWNER_POS)
+                    ? net.minecraft.core.BlockPos.of(WarfareData.of(v).getLong(WarfareKeys.SPAWNER_POS))
+                    : null;
+            if (spawner != null) {
+                var loadout = VehiclePadService.loadout(level, spawner);
+                v.getCapability(net.minecraftforge.common.capabilities.ForgeCapabilities.ITEM_HANDLER)
+                        .ifPresent(h -> {
+                            if (!(h instanceof net.minecraftforge.items.IItemHandlerModifiable m)) return;
+                            int n = Math.min(32, m.getSlots());
+                            for (int i = 0; i < n; i++) m.setStackInSlot(i, loadout.apply(i + 1));
+                        });
+            }
+            PlayerFeedback.info(p, "pwpwarfare.range.repaired");
+            return;
+        }
+        WarfareWorldData data = WarfareWorldData.get(level);
+        v.ejectPassengers();
+        data.vehicles.markedVehicles.removeIf(r -> r.uuid.equals(v.getUUID()));
+        data.removeApprovedDrivers(v.getUUID());
+        removeQuietly(v);
+        pad.timer.forceNow(GameClock.worldTicks(level));
+        data.setDirty();
+        com.pigeostudios.pwp.warfare.network.PacketHandler.sendToAllClients(level, data);
+        PlayerFeedback.info(p, "pwpwarfare.range.reset");
     }
 
     /**

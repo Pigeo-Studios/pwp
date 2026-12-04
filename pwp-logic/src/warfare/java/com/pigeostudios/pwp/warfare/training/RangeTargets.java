@@ -87,7 +87,10 @@ public final class RangeTargets {
         }
         double md = 150;
         out.add(Spec.moving(
-                fx + ux * md - px * 30, fz + uz * md - pz * 30, fx + ux * md + px * 30, fz + uz * md + pz * 30,
+                fx + ux * md - px * 30,
+                fz + uz * md - pz * 30,
+                fx + ux * md + px * 30,
+                fz + uz * md + pz * 30,
                 DEFAULT_SPEED));
         return out;
     }

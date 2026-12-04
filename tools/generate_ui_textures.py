@@ -23,7 +23,7 @@ GuiGraphics.setColor (shader color), поэтому палитра меняет�
   0 PLAY  1 PROFILE  2 SETTINGS  3 QUIT  4 SINGLEPLAYER  5 WARNING  6 BACK  7 REPLAY
   8 DIRECT_COMBAT  9 FIRE_SUPPORT  10 SPECIALIST  11 SUPPORT  12 INFO  13 CHECK  14 CLOSE  15 SERVER
   16 KEYBOARD  17 MODS  18 SLIDERS  19 CHAT  20 BUG  21 COIN  22 STAR  23 MAP
-  24 NEWS  25 SHIELD
+  24 NEWS  25 SHIELD  26 VEHICLE
 
 Виньетка текстурой НЕ делается: при nearest-фильтрации GUI растянутая виньетка даёт
 ступени — она рисуется градиентами (UIDraw.vignette).
@@ -382,11 +382,23 @@ def shield():
     return minus(s, rect(7.3, 3.2, 8.7, 12.6))
 
 
+def vehicle():
+    """Танк сбоку: корпус, башня со стволом, гусеница с катками — техника."""
+    hull = poly((1.2, 8.4), (14.8, 8.4), (13.6, 11), (2.4, 11))
+    turret = poly((4.6, 5.4), (10.2, 5.4), (11.2, 8.4), (3.8, 8.4))
+    barrel = rect(10.2, 6.2, 15.4, 7.6)
+    track = minus(
+        union(rect(2.6, 11.8, 13.4, 14.8), circle(2.6, 13.3, 1.5), circle(13.4, 13.3, 1.5)),
+        circle(5, 13.3, 0.9), circle(8, 13.3, 0.9), circle(11, 13.3, 0.9),
+    )
+    return union(hull, turret, barrel, track)
+
+
 ICONS = [
     play(), profile(), gear(), power(), flag(), warning(), arrow_back(), record(),
     crosshair(), burst(), rocket(), cross(), info(), check(), close(), server(),
     keyboard(), mods(), sliders(), chat(), bug(), coin(), star(), folded_map(),
-    news(), shield(),
+    news(), shield(), vehicle(),
 ]
 
 

@@ -53,9 +53,10 @@
 | AAS-3 | Перетаскивание раненого (Shift + ПКМ, только назад, без стрельбы) и артналёт с пристрелкой — круг или полоса на карте командира (30.11, в игре не проверено — `TEST_CHECKLIST` раздел AM) | `DragRules`, `DragService`, `ClientDrag`, `ArtilleryPlan`, `CommanderAbilities.UseArtillery` |
 | AAS-2 | Очки за командную игру: ФОБ, ралли, спавн на твоём, разрушенное вражеское, защита точки, подвоз людей, помощь по технике — с анти-фармом (30.11, в игре не проверено — `TEST_CHECKLIST` раздел AN) | `TeamPlay`, `ScoreRules`, `MatchStatsTracker` |
 | AAS-1 | Волна 1 фич AAS: потери только своим, тост звену (назначен/добавлен/убран/передано), степень победы, часы командира отряда; заставка старта боя и новый экран итогов со звуками (30.11, в игре не проверено — `TEST_CHECKLIST` раздел AK) | `PacketHandler.tellTeam`, `FireteamRules`, `VictoryDegree`, `PlayerHours`, `MatchIntroService`, `MatchIntroOverlay` |
+| Техника | Гайд по технике в HUD при посадке (первые 3 раза полный), справочник «Техника» в Меню PWP; «Стрельбище» на takmachka: весь пул фракции, трасса с таймером и личным рекордом, мишени 100/200/400 м и движущаяся, J «Починить» / «Вернуть» (04.12, в игре не проверено — `TEST_CHECKLIST` раздел AP, `docs/VEHICLE_GUIDE.md`) | `VehicleGuide`, `RangeCourse`, `RangeTargets`, `RangeConfig`, `RangeService`, `VehicleGuideHud` |
 | Модерация | Обращения: склейка повторов и лимиты, «позвать админа», очередь «одно дело на нарушителя» с подсказкой наказания, ответы игроку; наблюдение: трассеры, рамки, взгляд, пути пуль, камера за игроком (30.11, в игре не проверено — `TEST_CHECKLIST` раздел AI) | `TicketRules`, `ReportCases`, `ReportController`, `ObserverService` |
 
-Каналы сети — `PROTOCOL_VERSION` в обоих `PacketHandler` (`pwpwarfare` = 26 с 30.11 — степень победы и заставка старта боя;
+Каналы сети — `PROTOCOL_VERSION` в обоих `PacketHandler` (`pwpwarfare` = 27 с 04.12 — пакеты «Стрельбища»;
 `pwp_core_client` = 13 — обращения).
 
 ## Риски, которые не трогали (и почему)

@@ -68,6 +68,15 @@ public final class WarfareHubEntries {
                 p -> new com.pigeostudios.pwp.warfare.client.gui.DivisionMatchupScreen(p),
                 WarfareHubEntries::inMatch,
                 null);
+        // справочник «Техника»: вся техника своей фракции — что это, кто водит, как чинить (docs/VEHICLE_GUIDE.md)
+        PwpHub.register(
+                PwpHub.Section.PLAY,
+                "vehicles",
+                36,
+                UIIcon.VEHICLE,
+                p -> new com.pigeostudios.pwp.warfare.client.gui.VehicleGuideScreen(p),
+                WarfareHubEntries::inMatch,
+                null);
 
         // наблюдение модератора: трассеры, камера за игроком (права проверяет сервер)
         PwpHub.register(

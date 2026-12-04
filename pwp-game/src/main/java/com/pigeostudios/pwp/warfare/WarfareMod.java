@@ -91,6 +91,7 @@ public class WarfareMod {
             com.pigeostudios.pwp.warfare.bots.BotPackets.registerData();
             com.pigeostudios.pwp.warfare.admin.DivisionAdmin.registerData();
             com.pigeostudios.pwp.warfare.server.DivisionMatchup.registerData();
+            com.pigeostudios.pwp.warfare.server.VehicleGuideData.register();
             com.pigeostudios.pwp.warfare.stats.ScoreboardData.register();
             com.pigeostudios.pwp.warfare.server.VehicleActionService.register();
             com.pigeostudios.pwp.warfare.server.CommanderAbilities.init();

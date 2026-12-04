@@ -47,10 +47,12 @@ class TrainingVehiclesTest {
         for (int i = 0; i < 3; i++) slots.add(new Slot("AIR", null));
         List<Pick> picks = DivisionPlan.assign(slots, pool(), DivisionPlan.everything("russia", pool(), 10));
         Set<String> ground = new HashSet<>();
-        for (int i = 0; i < 6; i++) if (picks.get(i).vehicleName() != null) ground.add(picks.get(i).vehicleName());
+        for (int i = 0; i < 6; i++)
+            if (picks.get(i).vehicleName() != null) ground.add(picks.get(i).vehicleName());
         assertEquals(Set.of("supply", "uaz", "btr", "tank_a", "tank_b"), ground);
         Set<String> air = new HashSet<>();
-        for (int i = 6; i < 9; i++) if (picks.get(i).vehicleName() != null) air.add(picks.get(i).vehicleName());
+        for (int i = 6; i < 9; i++)
+            if (picks.get(i).vehicleName() != null) air.add(picks.get(i).vehicleName());
         assertEquals(Set.of("mi8", "ka52"), air);
     }
 

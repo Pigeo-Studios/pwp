@@ -39,7 +39,8 @@ public class PacketHandler {
     // 23 — в TeamResult секунды кулдауна смены команды (причина с секундами в меню K)
     // 24 — прикапывание мин (MineBurialService)
     // 25 — наблюдение модератора (ObserverPackets)
-    private static final String PROTOCOL_VERSION = "26";
+    // 27 — «Стрельбище»: заезд по трассе и трасса водителю (RangePackets)
+    private static final String PROTOCOL_VERSION = "27";
 
     public static final SimpleChannel INSTANCE = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("pwpwarfare:main"),
@@ -413,6 +414,8 @@ public class PacketHandler {
         id = com.pigeostudios.pwp.warfare.server.DragService.register(INSTANCE, id);
         // 26: артналёт с формой (круг / прямоугольник)
         id = com.pigeostudios.pwp.warfare.server.CommanderAbilities.registerV26(INSTANCE, id);
+        // 27 (04.12.2026): «Стрельбище» — заезд по трассе и ворота водителю
+        id = com.pigeostudios.pwp.warfare.server.RangePackets.register(INSTANCE, id);
     }
 
     private static String getFactionName(String currentFaction, boolean isBlue) {

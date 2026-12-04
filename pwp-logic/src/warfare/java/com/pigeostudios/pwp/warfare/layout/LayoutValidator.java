@@ -23,9 +23,11 @@ public final class LayoutValidator {
     /** Минимум точек для матча. */
     public static final int MIN_POINTS = 2;
 
-    /** Минимум точек режима: «Разминке» хватает одной. */
+    /** Минимум точек режима: «Разминке» и «Стрельбищу» хватает одной. */
     public static int minPoints(String mode) {
-        return com.pwp.api.match.GameModes.isWarmup(mode) ? 1 : MIN_POINTS;
+        return com.pwp.api.match.GameModes.isWarmup(mode) || com.pwp.api.match.GameModes.isTraining(mode)
+                ? 1
+                : MIN_POINTS;
     }
 
     private LayoutValidator() {}

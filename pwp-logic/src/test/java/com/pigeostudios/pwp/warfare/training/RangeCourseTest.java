@@ -11,8 +11,8 @@ import org.junit.jupiter.api.Test;
 
 /** Трасса «Стрельбища»: старт на выезде из первых ворот, отсечки по порядку, финиш, сброс. */
 class RangeCourseTest {
-    private static final RangeCourse LINE = new RangeCourse(List.of(
-            new Gate(0, 0, 5), new Gate(50, 0, 5), new Gate(100, 0, 5)));
+    private static final RangeCourse LINE =
+            new RangeCourse(List.of(new Gate(0, 0, 5), new Gate(50, 0, 5), new Gate(100, 0, 5)));
 
     @Test
     void fullRun() {
@@ -69,7 +69,9 @@ class RangeCourseTest {
 
         LINE.update(run, 0, 0, 10, true);
         LINE.update(run, 10, 0, 11, true);
-        assertEquals(Event.ABORTED, LINE.update(run, 20, 0, 12 + RangeCourse.TIMEOUT_TICKS, true).event());
+        assertEquals(
+                Event.ABORTED,
+                LINE.update(run, 20, 0, 12 + RangeCourse.TIMEOUT_TICKS, true).event());
     }
 
     @Test
@@ -96,7 +98,9 @@ class RangeCourseTest {
         assertEquals(RangeCourse.MIN_RADIUS, new Gate(0, 0, 1).r());
         assertEquals(RangeCourse.MAX_RADIUS, new Gate(0, 0, 99).r());
         assertFalse(new RangeCourse(List.of(new Gate(0, 0, 5))).valid());
-        assertEquals(Event.NONE, new RangeCourse(List.of()).update(new Run(), 0, 0, 0, true).event());
+        assertEquals(
+                Event.NONE,
+                new RangeCourse(List.of()).update(new Run(), 0, 0, 0, true).event());
     }
 
     @Test

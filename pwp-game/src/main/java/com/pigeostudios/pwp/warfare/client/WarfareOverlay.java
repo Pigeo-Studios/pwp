@@ -117,6 +117,7 @@ public class WarfareOverlay {
         if (!com.pwp.coreclient.lobby.LobbyHud.isOnLobby() && !scoreboard) {
             TopHud.fromClient(TOP_MODEL, mc, partialTick);
             TOP.render(gui, PWPTheme.Fonts.display(), WHud.zones(), TOP_MODEL);
+            ClientRange.render(gui); // «Стрельбище»: трасса и итог заезда (стек верх-центра)
         }
         // боковые стеки (этап 4): голосования, арта, раненые у медика, голос; кровотечение
         // (pwp-medicine) заняло верх левого стека ещё в RenderGuiEvent.Pre. Под экраном выбора команды не рисуются:
@@ -124,6 +125,7 @@ public class WarfareOverlay {
         if (!scoreboard && !(mc.screen instanceof com.pigeostudios.pwp.warfare.client.gui.TeamSelectionScreen)) {
             SideHud.fromClient(SIDE_MODEL, mc);
             SIDE.render(gui, PWPTheme.Fonts.display(), WHud.zones(), SIDE_MODEL);
+            VehicleGuideHud.render(gui); // гайд по технике при посадке (левый стек)
         }
         // этап 4 (gameplay-setup): «ПОДГОТОВКА · М:СС» + плашка канала рации
         ClientStaging.renderHud(gui, width);

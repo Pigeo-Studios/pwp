@@ -1,0 +1,414 @@
+package com.pigeostudios.pwp.warfare.server;
+
+import com.google.gson.JsonObject;
+import com.pigeostudios.pwp.warfare.WarfareMod;
+import com.pigeostudios.pwp.warfare.data.state.WarfareData;
+import com.pigeostudios.pwp.warfare.data.state.WarfareKeys;
+import com.pigeostudios.pwp.warfare.events.VehicleLossEvents;
+import com.pigeostudios.pwp.warfare.layout.LayoutDerive;
+import com.pigeostudios.pwp.warfare.layout.MapLayout;
+import com.pigeostudios.pwp.warfare.layout.MapLayoutCodec;
+import com.pigeostudios.pwp.warfare.layout.ModeLayout;
+import com.pigeostudios.pwp.warfare.layout.Team;
+import com.pigeostudios.pwp.warfare.network.PacketHandler;
+import com.pigeostudios.pwp.warfare.training.RangeConfig;
+import com.pigeostudios.pwp.warfare.training.RangeCourse;
+import com.pigeostudios.pwp.warfare.training.RangeTargets;
+import com.pigeostudios.pwp.warfare.util.DamageOwner;
+import com.pigeostudios.pwp.warfare.util.PlayerFeedback;
+import com.pigeostudios.pwp.warfare.util.Teams;
+import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
+import com.pwp.api.match.GameModes;
+import com.pwp.api.time.GameClock;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.EntityJoinLevelEvent;
+import net.minecraftforge.event.entity.EntityMountEvent;
+import net.minecraftforge.event.entity.living.LivingHurtEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.registries.ForgeRegistries;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * «Стрельбище» (docs/VEHICLE_GUIDE.md): трасса вождения и мишени для наводчика. Раскладка — блок
+ * {@code modes.training.range} в map_config ({@link RangeConfig}), без него — кольцо вокруг спавна и ряд мишеней к
+ * врагу. Правила заезда — {@link RangeCourse}, движение мишеней — {@link RangeTargets}; здесь — тик, мир и пакеты.
+ *
+ * <p>Ничего не пишет ни в статистику, ни в core: время заезда уходит водителю ({@link RangePackets.Run}), лучшее
+ * хранит клиент. Мишени — сущности без команды и без записи техники ({@code markedVehicles}): потеря тикетов, карта,
+ * брошенная техника их не видят.
+ */
+@Mod.EventBusSubscriber(modid = "pwpwarfare")
+public final class RangeService {
+    private static final Logger LOG = LoggerFactory.getLogger(RangeService.class);
+    /** Мишени ростовые — SBW. */
+    static final String MOVING_TARGET_ID = "superbwarfare:target";
+    /** Трасса проверяется раз в столько тиков. */
+    private static final int COURSE_PERIOD = 2;
+    /** Прочность корпусов-мишеней — раз в столько тиков (попадание → строка стрелку). */
+    private static final int HULL_POLL = 5;
+    /** Мишень пропала при загруженном чанке — ждать столько тиков, прежде чем ставить новую (сущности грузятся позже). */
+    private static final long MISSING_GRACE = 60;
+
+    private static final Map<String, RangeConfig.Team> TEAMS = new HashMap<>();
+    private static final Map<UUID, RangeCourse.Run> RUNS = new HashMap<>();
+    private static final Set<UUID> DRIVING = new HashSet<>();
+    private static final List<Target> TARGETS = new ArrayList<>();
+    private static final Set<UUID> LIVE = new HashSet<>();
+    private static boolean loaded;
+
+    private RangeService() {}
+
+    /** Мишень и её сущность. */
+    static final class Target {
+        final String team;
+        final RangeTargets.Spec spec;
+        UUID entity;
+        long missingSince = -1;
+        long respawnAt;
+        float lastHp = -1;
+
+        Target(String team, RangeTargets.Spec spec) {
+            this.team = team;
+            this.spec = spec;
+        }
+    }
+
+    // ================================================================ тик
+
+    @SubscribeEvent
+    public static void onServerTick(TickEvent.ServerTickEvent e) {
+        if (e.phase != TickEvent.Phase.END) return;
+        MinecraftServer server = e.getServer();
+        ServerLevel level = server.overworld();
+        WarfareWorldData data = WarfareWorldData.get(level);
+        if (!GameModes.isTraining(data.match.gameMode)) {
+            if (loaded) reset(level);
+            return;
+        }
+        if (data.match.isPaused) return;
+        if (!loaded) load(level, data);
+        long now = GameClock.serverTicks(server);
+        if (now % COURSE_PERIOD == 0) courses(level, data, now);
+        targets(level, data, now);
+    }
+
+    @SubscribeEvent
+    public static void onStopped(ServerStoppedEvent e) {
+        TEAMS.clear();
+        RUNS.clear();
+        DRIVING.clear();
+        TARGETS.clear();
+        LIVE.clear();
+        loaded = false;
+    }
+
+    /** Раскладка из map_config: свой блок {@code modes.training.range} или кольцо и ряд мишеней. */
+    static void load(ServerLevel level, WarfareWorldData data) {
+        loaded = true;
+        JsonObject range = null;
+        Map<Team, MapLayout.TeamSpawn> spawns = Map.of();
+        Path path = WarfareMod.resolveMapConfigPath();
+        if (path != null) {
+            try {
+                JsonObject root = new com.google.gson.Gson().fromJson(Files.readString(path), JsonObject.class);
+                root.addProperty("mode", GameModes.TRAINING.id());
+                JsonObject section = ModeLayout.section(root);
+                if (section != null
+                        && section.has("range")
+                        && section.get("range").isJsonObject()) range = section.getAsJsonObject("range");
+                spawns = LayoutDerive.resolve(
+                                MapLayoutCodec.read(ModeLayout.apply(root)).layout())
+                        .layout()
+                        .spawns();
+            } catch (Exception ex) {
+                LOG.warn("Стрельбище: map_config не прочитан — трасса и мишени по умолчанию у спавна", ex);
+            }
+        }
+        MapLayout.TeamSpawn blue = spawns.get(Team.BLUE);
+        MapLayout.TeamSpawn red = spawns.get(Team.RED);
+        if (blue == null || red == null) {
+            LOG.warn("Стрельбище: у карты нет спавнов команд — трассы и мишеней не будет");
+            return;
+        }
+        TEAMS.put("BLUE", RangeConfig.forTeam(range, "BLUE", blue.x(), blue.z(), red.x(), red.z()));
+        TEAMS.put("RED", RangeConfig.forTeam(range, "RED", red.x(), red.z(), blue.x(), blue.z()));
+        // сохранённые прошлым запуском мишени — убрать: их заменят новые
+        List<Entity> stale = new ArrayList<>();
+        for (Entity en : level.getAllEntities()) {
+            if (WarfareData.of(en).getBoolean(WarfareKeys.RANGE_TARGET)) stale.add(en);
+        }
+        stale.forEach(RangeService::removeTarget);
+        for (var t : TEAMS.entrySet()) {
+            for (RangeTargets.Spec s : t.getValue().targets()) TARGETS.add(new Target(t.getKey(), s));
+        }
+        LOG.info(
+                "Стрельбище: трасса BLUE {} ворот, RED {} ворот, мишеней {} ({})",
+                TEAMS.get("BLUE").course().gates().size(),
+                TEAMS.get("RED").course().gates().size(),
+                TARGETS.size(),
+                range == null ? "по умолчанию" : "из map_config");
+    }
+
+    /** Режим сменился — мишени убрать, заезды забыть. */
+    static void reset(ServerLevel level) {
+        for (Target t : TARGETS) {
+            Entity en = t.entity == null ? null : level.getEntity(t.entity);
+            if (en != null) removeTarget(en);
+        }
+        onStopped(null);
+    }
+
+    // ================================================================ трасса
+
+    private static void courses(ServerLevel level, WarfareWorldData data, long now) {
+        for (ServerPlayer p : level.players()) {
+            RangeConfig.Team cfg = TEAMS.get(Teams.of(p));
+            if (cfg == null) continue;
+            Entity root = p.getVehicle() == null ? null : p.getVehicle().getRootVehicle();
+            boolean driving = root != null
+                    && root.getFirstPassenger() == p
+                    && WarfareData.of(root).contains(WarfareKeys.VEHICLE_TEAM);
+            UUID id = p.getUUID();
+            RangeCourse.Run run = RUNS.computeIfAbsent(id, k -> new RangeCourse.Run());
+            if (driving && DRIVING.add(id)) sendCourse(p, cfg.course(), category(p, root));
+            if (!driving && DRIVING.remove(id)) sendCourse(p, new RangeCourse(List.of()), "");
+            RangeCourse.Step step = cfg.course().update(run, p.getX(), p.getZ(), now, driving);
+            if (step.event() == RangeCourse.Event.NONE) continue;
+            int next = Math.min(run.next(), cfg.course().gates().size() - 1);
+            RangeCourse.Gate g = cfg.course().gates().get(Math.max(0, next));
+            PacketHandler.INSTANCE.send(
+                    net.minecraftforge.network.PacketDistributor.PLAYER.with(() -> p),
+                    new RangePackets.Run(
+                            (byte) step.event().ordinal(),
+                            (byte) step.gate(),
+                            (byte) cfg.course().gates().size(),
+                            (int) Math.min(Integer.MAX_VALUE, step.elapsed()),
+                            (float) g.x(),
+                            (float) g.z(),
+                            (float) g.r(),
+                            driving ? category(p, root) : ""));
+        }
+    }
+
+    private static String category(ServerPlayer p, Entity vehicle) {
+        return vehicle == null ? "" : VehicleActionService.category(p, vehicle);
+    }
+
+    private static void sendCourse(ServerPlayer p, RangeCourse course, String category) {
+        int n = course.gates().size();
+        float[] xs = new float[n];
+        float[] zs = new float[n];
+        float[] rs = new float[n];
+        for (int i = 0; i < n; i++) {
+            RangeCourse.Gate g = course.gates().get(i);
+            xs[i] = (float) g.x();
+            zs[i] = (float) g.z();
+            rs[i] = (float) g.r();
+        }
+        PacketHandler.INSTANCE.send(
+                net.minecraftforge.network.PacketDistributor.PLAYER.with(() -> p),
+                new RangePackets.Course(xs, zs, rs, category == null ? "" : category));
+    }
+
+    // ================================================================ мишени
+
+    private static void targets(ServerLevel level, WarfareWorldData data, long now) {
+        LIVE.clear();
+        for (Target t : TARGETS) {
+            Entity en = t.entity == null ? null : level.getEntity(t.entity);
+            if (en != null) LIVE.add(en.getUUID());
+            double[] at = RangeTargets.positionAt(t.spec, now);
+            BlockPos pos = BlockPos.containing(at[0], 0, at[1]);
+            if (en == null || en.isRemoved()) {
+                // чанк не загружен — сущность просто не видна, ставить новую нельзя (будут две)
+                if (!level.hasChunkAt(pos)) {
+                    t.missingSince = -1;
+                    continue;
+                }
+                if (t.missingSince < 0) t.missingSince = now;
+                if (t.entity != null && now - t.missingSince < MISSING_GRACE) continue;
+                if (now < t.respawnAt) continue;
+                Entity spawned = spawn(level, data, t, at);
+                t.entity = spawned == null ? null : spawned.getUUID();
+                t.missingSince = -1;
+                t.lastHp = -1;
+                // не создаётся (нет машины в пуле) — не пытаться каждый тик
+                if (spawned == null) t.respawnAt = now + RangeTargets.RESPAWN_TICKS;
+                else LIVE.add(spawned.getUUID());
+                continue;
+            }
+            t.missingSince = -1;
+            if (t.spec.kind() == RangeTargets.Kind.MOVING) {
+                moveTarget(level, en, t.spec, at, now);
+            } else if (now % HULL_POLL == 0) {
+                pollHull(level, en, t, now);
+            }
+        }
+    }
+
+    private static Entity spawn(ServerLevel level, WarfareWorldData data, Target t, double[] at) {
+        String id;
+        String skin = "";
+        if (t.spec.kind() == RangeTargets.Kind.MOVING) {
+            id = MOVING_TARGET_ID;
+        } else {
+            var enemyPool =
+                    "BLUE".equals(t.team) ? data.vehicles.redFactionVehicles : data.vehicles.blueFactionVehicles;
+            var veh = pickHull(enemyPool, t.spec.vehicle());
+            if (veh == null) return null;
+            id = veh.vehicleId;
+            skin = veh.skin == null ? "" : veh.skin;
+        }
+        ResourceLocation rl = ResourceLocation.tryParse(id == null ? "" : id.trim());
+        EntityType<?> type = rl == null ? null : ForgeRegistries.ENTITY_TYPES.getValue(rl);
+        Entity en = type == null ? null : type.create(level);
+        if (en == null) {
+            LOG.warn("Стрельбище: мишень «{}» не создаётся", id);
+            return null;
+        }
+        int y = surface(level, at[0], at[1]);
+        en.moveTo(at[0], y + (t.spec.kind() == RangeTargets.Kind.HULL ? 0.5 : 0.0), at[1], t.spec.yaw(), 0F);
+        en.setYHeadRot(t.spec.yaw());
+        WarfareData d = WarfareData.of(en);
+        d.putBoolean(WarfareKeys.RANGE_TARGET, true);
+        d.putBoolean(WarfareKeys.MAIN_ZONE_EXEMPT, true);
+        if (!skin.isBlank()) VehicleSpawning.applySkin(en, skin);
+        LIVE.add(en.getUUID());
+        level.addFreshEntity(en);
+        return en;
+    }
+
+    /** Машина врага нужной категории; пусто — любая наземная; нет нужной — любая наземная пула. */
+    static com.pigeostudios.pwp.warfare.data.FactionVehicleData pickHull(
+            Map<String, com.pigeostudios.pwp.warfare.data.FactionVehicleData> pool, String category) {
+        com.pigeostudios.pwp.warfare.data.FactionVehicleData any = null;
+        for (var name : new java.util.TreeSet<>(pool.keySet())) {
+            var v = pool.get(name);
+            String c = v.category == null ? "" : v.category.toUpperCase(Locale.ROOT);
+            if (com.pigeostudios.pwp.warfare.vehicles.VehicleCategory.isAir(c) || c.equals("SUPPLY")) continue;
+            if (!category.isBlank() && c.equalsIgnoreCase(category)) return v;
+            if (any == null) any = v;
+        }
+        return any;
+    }
+
+    private static void moveTarget(ServerLevel level, Entity en, RangeTargets.Spec s, double[] at, long now) {
+        double[] next = RangeTargets.positionAt(s, now + 1);
+        float yaw = (float) Math.toDegrees(Math.atan2(-(next[0] - at[0]), next[1] - at[1]));
+        en.moveTo(at[0], surface(level, at[0], at[1]), at[1], yaw, 0F);
+    }
+
+    private static void pollHull(ServerLevel level, Entity en, Target t, long now) {
+        if (VehicleLossEvents.isWreck(en)) {
+            if (t.respawnAt == 0) {
+                t.respawnAt = now + RangeTargets.RESPAWN_TICKS;
+                ServerPlayer shooter = lastShooter(level, en);
+                if (shooter != null)
+                    PlayerFeedback.info(
+                            shooter,
+                            "pwpwarfare.range.destroyed",
+                            distance(shooter, en),
+                            RangeTargets.RESPAWN_TICKS / 20);
+            }
+            if (now >= t.respawnAt) {
+                removeTarget(en);
+                t.entity = null;
+            }
+            return;
+        }
+        float hp = health(en);
+        if (t.lastHp >= 0 && hp < t.lastHp - 0.5F) {
+            ServerPlayer shooter = lastShooter(level, en);
+            if (shooter != null)
+                PlayerFeedback.info(
+                        shooter, "pwpwarfare.range.hit_hull", distance(shooter, en), Math.round(t.lastHp - hp));
+        }
+        t.lastHp = hp;
+        t.respawnAt = 0;
+    }
+
+    private static int distance(ServerPlayer shooter, Entity target) {
+        return RangeTargets.roundedDistance(shooter.position().distanceTo(target.position()));
+    }
+
+    private static float health(Entity en) {
+        if (en instanceof com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity v) return v.getHealth();
+        return 0F;
+    }
+
+    private static ServerPlayer lastShooter(ServerLevel level, Entity en) {
+        try {
+            Object src = en.getClass().getMethod("getLastDamageSource").invoke(en);
+            if (src instanceof net.minecraft.world.damagesource.DamageSource ds)
+                return DamageOwner.of(ds, level.getServer());
+        } catch (ReflectiveOperationException | RuntimeException ex) {
+            com.pwp.api.util.LogOnce.warn(LOG, "RangeService:shooter", "Стрельбище: кто попал — исключение", ex);
+        }
+        return null;
+    }
+
+    private static int surface(ServerLevel level, double x, double z) {
+        return level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, (int) Math.floor(x), (int) Math.floor(z));
+    }
+
+    private static void removeTarget(Entity en) {
+        en.ejectPassengers();
+        VehicleActionService.removeQuietly(en);
+    }
+
+    // ================================================================ события
+
+    /** Ростовая мишень: попадание — строка стрелку с дальностью (звук попадания SBW играет сам). */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onHurt(LivingHurtEvent e) {
+        if (e.getEntity().level().isClientSide()) return;
+        if (!WarfareData.of(e.getEntity()).getBoolean(WarfareKeys.RANGE_TARGET)) return;
+        ServerPlayer shooter = DamageOwner.of(e.getSource(), e.getEntity().getServer());
+        if (shooter != null) PlayerFeedback.info(shooter, "pwpwarfare.range.hit", distance(shooter, e.getEntity()));
+    }
+
+    /** В мишень не садятся (это корпус для стрельбы, а не машина). */
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onMount(EntityMountEvent e) {
+        if (!e.isMounting() || e.getLevel().isClientSide()) return;
+        if (!WarfareData.of(e.getEntityBeingMounted()).getBoolean(WarfareKeys.RANGE_TARGET)) return;
+        e.setCanceled(true);
+        if (e.getEntityMounting() instanceof ServerPlayer p) PlayerFeedback.deny(p, "pwpwarfare.range.no_mount");
+    }
+
+    /** Сохранённая мишень, которой уже нет в списке (перезапуск, замена), — не пускать в мир: иначе две. */
+    @SubscribeEvent
+    public static void onJoin(EntityJoinLevelEvent e) {
+        if (e.getLevel().isClientSide() || !loaded) return;
+        Entity en = e.getEntity();
+        if (!WarfareData.of(en).getBoolean(WarfareKeys.RANGE_TARGET)) return;
+        if (!LIVE.contains(en.getUUID()) && !isTracked(en.getUUID())) e.setCanceled(true);
+    }
+
+    private static boolean isTracked(UUID id) {
+        for (Target t : TARGETS) if (id.equals(t.entity)) return true;
+        return false;
+    }
+}

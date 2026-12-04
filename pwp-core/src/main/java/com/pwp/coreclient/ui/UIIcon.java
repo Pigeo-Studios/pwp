@@ -38,7 +38,9 @@ public enum UIIcon {
     MAP,
     NEWS,
     /** Щит: дивизии. */
-    SHIELD;
+    SHIELD,
+    /** Танк сбоку: справочник «Техника». */
+    VEHICLE;
 
     private static final int COLUMNS = Textures.ICONS_W / Textures.ICON_CELL;
 

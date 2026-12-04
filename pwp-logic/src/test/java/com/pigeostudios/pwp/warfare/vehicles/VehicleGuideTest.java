@@ -4,8 +4,8 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import com.pigeostudios.pwp.warfare.vehicles.VehicleGuide.Context;
 import com.pigeostudios.pwp.warfare.vehicles.VehicleGuide.Crew;
-import com.pigeostudios.pwp.warfare.vehicles.VehicleGuide.Kind;
 import com.pigeostudios.pwp.warfare.vehicles.VehicleGuide.KeyRef;
+import com.pigeostudios.pwp.warfare.vehicles.VehicleGuide.Kind;
 import com.pigeostudios.pwp.warfare.vehicles.VehicleGuide.Line;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -22,8 +22,9 @@ class VehicleGuideTest {
         assertEquals(Kind.LIGHT, VehicleGuide.kindOf("MOTORCYCLE"));
         assertEquals(Kind.LIGHT, VehicleGuide.kindOf(null));
         // у каждой категории пула свой вид
-        for (String c : new String[] {"TRANSPORT", "SUPPLY", "MRAP", "APC", "IFV", "TANK", "AA", "HELI_TRANSPORT",
-            "HELI_ATTACK", "CAS_FIGHTER"}) assertNotNull(VehicleGuide.kindOf(c));
+        for (String c : new String[] {
+            "TRANSPORT", "SUPPLY", "MRAP", "APC", "IFV", "TANK", "AA", "HELI_TRANSPORT", "HELI_ATTACK", "CAS_FIGHTER"
+        }) assertNotNull(VehicleGuide.kindOf(c));
     }
 
     @Test
@@ -65,21 +66,34 @@ class VehicleGuideTest {
 
     @Test
     void gunnerAndPassengerSeats() {
-        assertEquals("gui.pwpwarfare.vguide.seat.gunner",
-                VehicleGuide.compact(new Context("IFV", "", 1, true, false)).get(0).key());
-        assertEquals("gui.pwpwarfare.vguide.seat.passenger",
-                VehicleGuide.compact(new Context("TRANSPORT", "", 2, true, false)).get(0).key());
-        assertEquals("gui.pwpwarfare.vguide.seat.pilot",
-                VehicleGuide.compact(new Context("HELI_ATTACK", "", 0, true, false)).get(0).key());
+        assertEquals(
+                "gui.pwpwarfare.vguide.seat.gunner",
+                VehicleGuide.compact(new Context("IFV", "", 1, true, false))
+                        .get(0)
+                        .key());
+        assertEquals(
+                "gui.pwpwarfare.vguide.seat.passenger",
+                VehicleGuide.compact(new Context("TRANSPORT", "", 2, true, false))
+                        .get(0)
+                        .key());
+        assertEquals(
+                "gui.pwpwarfare.vguide.seat.pilot",
+                VehicleGuide.compact(new Context("HELI_ATTACK", "", 0, true, false))
+                        .get(0)
+                        .key());
         // пассажиру не тот кит не мешает — красной строки нет
-        assertTrue(VehicleGuide.compact(new Context("TANK", "TANK", 1, false, false)).stream().noneMatch(Line::warn));
+        assertTrue(VehicleGuide.compact(new Context("TANK", "TANK", 1, false, false)).stream()
+                .noneMatch(Line::warn));
     }
 
     @Test
     void repairByKindAndRangeLine() {
-        assertEquals("gui.pwpwarfare.vguide.repair.supply",
+        assertEquals(
+                "gui.pwpwarfare.vguide.repair.supply",
                 VehicleGuide.reference("SUPPLY", "").get(2).key());
-        assertEquals("gui.pwpwarfare.vguide.repair.air", VehicleGuide.reference("HELI_TRANSPORT", "").get(2).key());
+        assertEquals(
+                "gui.pwpwarfare.vguide.repair.air",
+                VehicleGuide.reference("HELI_TRANSPORT", "").get(2).key());
         List<Line> range = VehicleGuide.full(new Context("MRAP", "", 0, true, true));
         assertEquals("gui.pwpwarfare.vguide.range", range.get(range.size() - 1).key());
         // справочник — без места игрока

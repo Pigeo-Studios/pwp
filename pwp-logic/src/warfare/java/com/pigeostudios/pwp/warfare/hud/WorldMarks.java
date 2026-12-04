@@ -22,17 +22,19 @@ public final class WorldMarks {
         /** Метка команды или отряда с карты (ФОБ, ралли, ПТ…). */
         FRIENDLY,
         /** Замеченный враг. */
-        ENEMY
+        ENEMY,
+        /** Ворота трассы «Стрельбища» — следующие (или стартовые) для водителя, с дальномером. */
+        RANGE_GATE
     }
 
     /** Рисуется ли метка в мире: только приказы и пинги; информационные — только карта. */
     public static boolean inWorld(Kind k) {
-        return k == Kind.ORDER || k == Kind.PING;
+        return k == Kind.ORDER || k == Kind.PING || k == Kind.RANGE_GATE;
     }
 
     /** Дальномер под значком — только у приказа. */
     public static boolean rangefinder(Kind k) {
-        return k == Kind.ORDER;
+        return k == Kind.ORDER || k == Kind.RANGE_GATE;
     }
 
     /**
@@ -58,6 +60,7 @@ public final class WorldMarks {
             case PING -> 600;
             case FRIENDLY -> 600;
             case ENEMY -> 400;
+            case RANGE_GATE -> 1500;
         };
     }
 
