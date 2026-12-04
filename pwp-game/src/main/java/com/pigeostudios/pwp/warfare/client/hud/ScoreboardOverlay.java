@@ -3,20 +3,25 @@ package com.pigeostudios.pwp.warfare.client.hud;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.pigeostudios.pwp.warfare.client.gui.ui.WDraw;
 import com.pigeostudios.pwp.warfare.client.gui.ui.WHud;
 import com.pigeostudios.pwp.warfare.client.gui.ui.WTheme;
+import com.pigeostudios.pwp.warfare.client.gui.ui.WarfareIcon;
 import com.pigeostudios.pwp.warfare.hud.ScoreboardLayout;
 import com.pigeostudios.pwp.warfare.stats.ScoreboardData;
 import com.pwp.coreclient.gui.theme.PWPTheme;
+import com.pwp.coreclient.gui.theme.PWPTheme.Colors;
 import com.pwp.coreclient.network.data.ClientDataResponses;
 import com.pwp.coreclient.network.data.DataRequest;
 import com.pwp.coreclient.ui.UIDraw;
-import com.pwp.coreclient.ui.UIIcon;
+import com.pwp.coreclient.ui.UIType;
+import com.pwp.coreclient.ui.layout.DenseScale;
 import com.pwp.coreclient.ui.layout.Rect;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -32,9 +37,14 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Табло по Tab в матче (этап 15 ROADMAP) вместо ванильного списка игроков. Слева широкая колонка своей команды по
- * отрядам (роль, У/С, оживления, помощь, очки, пинг), справа узкая колонка врага — ники и пинг; снизу личный вклад.
- * Данные — {@link ScoreboardData} (сервер решает, что видно: статов и тикетов врага у клиента нет), запрос раз в
+ * Табло по Tab в матче «как Squad» (этап 4 переписывания UI, кадр {@code F_0655_tab_scoreboard.jpg}): мир затемнён
+ * на весь экран, тонкая шапка «ТАБЛО» и время боя, ниже две равные колонки команд — полоса с тикетами (только своим) и
+ * численностью, строка флага с значками колонок, отряды строками. Своя команда — SL, ник, ранг роли, роль, состояние,
+ * оживления, очки, пинг; <b>убийств и смертей в бою нет</b> (решение владельца №4). Враг — только ники и пинг (по
+ * алфавиту). Подвал — карта, режим, всего игроков. Геометрия — {@link ScoreboardLayout} (pwp-logic, тест на окнах и
+ * GUI 2/3/4); рисуется в масштабе плотного экрана ({@link DenseScale}: не крупнее GUI 2).
+ *
+ * <p>Данные — {@link ScoreboardData} (сервер решает, что видно: статов и тикетов врага у клиента нет), запрос раз в
  * секунду, пока Tab зажат. В лобби — ванильный список.
  */
 @OnlyIn(Dist.CLIENT)
@@ -42,6 +52,19 @@ public final class ScoreboardOverlay {
     private static final Logger LOG = LoggerFactory.getLogger(ScoreboardOverlay.class);
     private static JsonObject state;
     private static int ticks;
+
+    /** Почти непрозрачное затемнение (Squad: мир едва виден). */
+    private static final int SCRIM = Colors.withAlpha(PWPTheme.Colors.BACKGROUND, 0xD9);
+    /** Подложка полосы команды и строки отряда. */
+    private static final int BAND_BG = Colors.withAlpha(0xFF000000, 0x8C);
+
+    private static final int SQUAD_ROW_BG = Colors.withAlpha(0xFFFFFFFF, 0x0F);
+    /** Подложка значка колонки (тёмный квадрат, как у Squad). */
+    private static final int ICON_CELL_BG = Colors.withAlpha(0xFF000000, 0x99);
+    /** Своя строка — лёгкая подсветка акцентом. */
+    private static final int ME_ROW_BG = Colors.withAlpha(PWPTheme.Colors.ACCENT, 0x1F);
+
+    private static final int GAP = 6;
 
     private ScoreboardOverlay() {}
 
@@ -105,17 +128,14 @@ public final class ScoreboardOverlay {
             int squadId,
             boolean leader,
             String role,
-            int k,
-            int d,
-            int r,
-            int a,
+            int revives,
             int score,
             int ping,
             boolean downed,
-            JsonObject badge,
-            String clan) {
+            JsonObject raw) {
         /** Ник с тегом клана «[TAG] Ник» — как в Squad, тег видят обе команды. */
         String tagged() {
+            String clan = str(raw, "clan");
             return clan.isEmpty() ? name : "[" + clan + "] " + name;
         }
     }
@@ -131,158 +151,509 @@ public final class ScoreboardOverlay {
                     num(p, "squadId"),
                     p.has("leader") && p.get("leader").getAsBoolean(),
                     str(p, "role"),
-                    num(p, "kills"),
-                    num(p, "deaths"),
                     num(p, "revives"),
-                    num(p, "assists"),
                     num(p, "score"),
                     p.has("ping") ? num(p, "ping") : -1,
                     p.has("downed") && p.get("downed").getAsBoolean(),
-                    p,
-                    str(p, "clan")));
+                    p));
         }
         return out;
     }
 
+    /**
+     * Табло на весь экран {@code sw × sh} (GUI окна): затемнение — во весь экран, раскладка — в масштабе плотного
+     * экрана (при GUI 3–4 табло рисуется так же, как при GUI 2, и строки встают в те же доли кадра, что у Squad).
+     */
     static void render(GuiGraphics g, int sw, int sh) {
-        Font font = Minecraft.getInstance().font;
-        String me = Minecraft.getInstance().player == null
-                ? ""
-                : Minecraft.getInstance().player.getGameProfile().getName();
-        String myTeam = Minecraft.getInstance().player != null
-                        && Minecraft.getInstance().player.getTeam() != null
-                ? Minecraft.getInstance().player.getTeam().getName().toUpperCase(java.util.Locale.ROOT)
+        Minecraft mc = Minecraft.getInstance();
+        g.fill(0, 0, sw, sh, SCRIM);
+        var win = mc.getWindow();
+        double gui = win.getGuiScale();
+        double dense = DenseScale.target(gui, win.getWidth(), win.getHeight());
+        float k = gui > 0 ? (float) (dense / gui) : 1F;
+        int w = Math.max(1, Math.round(sw / k));
+        int h = Math.max(1, Math.round(sh / k));
+        g.pose().pushPose();
+        g.pose().scale(k, k, 1F);
+        try {
+            draw(g, mc.font, w, h);
+        } finally {
+            g.pose().popPose();
+        }
+    }
+
+    private static void draw(GuiGraphics g, Font font, int w, int h) {
+        Minecraft mc = Minecraft.getInstance();
+        String me = mc.player == null ? "" : mc.player.getGameProfile().getName();
+        String myTeam = mc.player != null && mc.player.getTeam() != null
+                ? mc.player.getTeam().getName().toUpperCase(Locale.ROOT)
                 : "BLUE";
         if (!myTeam.equals("RED")) myTeam = "BLUE";
         String enemy = myTeam.equals("BLUE") ? "RED" : "BLUE";
-
-        // по Tab справа открыта быстрая карта — табло занимает место слева от неё
-        boolean mapOpen = com.pigeostudios.pwp.warfare.client.ClientData.isMapOpen;
-        int sideMapX = com.pigeostudios.pwp.warfare.client.WarfareOverlay.sideMapX(sw, sh);
-        int area = ScoreboardLayout.area(sw, mapOpen, sideMapX);
-        int w = ScoreboardLayout.panelWidth(sw, mapOpen, sideMapX);
-        int x = (area - w) / 2;
-        int y = Math.max(8, sh / 10);
-        // плашка голосования / кровотечения слева сверху — табло под ней, если колонки пересекаются
-        var zones = com.pigeostudios.pwp.warfare.client.gui.ui.WHud.zones();
-        if (SideHud.topLeftBottom() > 0 && x < zones.leftColumn().right())
-            y = Math.max(y, SideHud.topLeftBottom() + com.pwp.coreclient.ui.hud.HudZones.GAP * 2);
-        int lh = font.lineHeight + 2;
-        int maxH = sh - y - 12;
-        int headerH = lh + 6;
-        Rect panel = Rect.of(x, y, w, maxH);
-        UIDraw.glass(g, panel, 0.92F, true);
         // кто смотрит: команда видит себя подробно, модератор-наблюдатель — обе, без команды — только списки
         String viewer = state == null ? "" : str(state, "viewer");
-        drawHeader(g, font, Rect.of(x, y, w, headerH), viewer, myTeam, enemy);
+        boolean observer = com.pigeostudios.pwp.warfare.match.TeamVisibility.ALL.equals(viewer);
+        boolean leftFull = observer || viewer.equals(myTeam);
+        List<Row> own = rows(myTeam);
+        List<Row> other = rows(enemy);
+
+        int lh = font.lineHeight;
+        ScoreboardLayout.Metrics m = metrics(font, own, other);
+        int timerW = timerWidth(font, h);
+        ScoreboardLayout.Frame f = ScoreboardLayout.frame(
+                w, h, lh, UIType.lineHeight(font, UIType.Role.TITLE, h), timerW, ScoreboardLayout.minDetailed(m));
+
+        // шапка: «ТАБЛО» слева, время боя справа — крупно только они (Squad)
+        Component title = UIType.caps(Component.translatable("gui.pwpwarfare.keyhelp.scoreboard"));
+        UIType.draw(g, font, title, UIType.Role.TITLE, f.title().x(), f.title().y(), h, PWPTheme.Text.PRIMARY, 1F);
+        drawTimer(g, font, f.timer(), h);
+
         if (state == null) {
             UIDraw.text(
                     g,
                     font,
                     Component.translatable("pwp_core.ui.loading"),
-                    x + 8,
-                    y + headerH + 6,
+                    f.leftList().x() + ScoreboardLayout.NAME_INSET,
+                    f.leftList().y(),
                     PWPTheme.Text.MUTED,
                     false);
             return;
         }
-        boolean observer = com.pigeostudios.pwp.warfare.match.TeamVisibility.ALL.equals(viewer);
-        boolean leftFull = observer || viewer.equals(myTeam);
-        List<Row> own = rows(myTeam);
-        List<Row> other = rows(enemy);
-        ScoreboardLayout.Metrics m = metrics(font, own, other);
-        // колонки команд по ширине (ScoreboardLayout): рядом, если обе влезают с ником целиком, иначе враг под своей
-        int inner = w - 2 * ScoreboardLayout.PAD;
-        ScoreboardLayout.Split split = ScoreboardLayout.split(inner, leftFull, observer, m);
-        int left = x + ScoreboardLayout.PAD;
-        int top = y + headerH + 4;
-        int bottom = y + maxH - 4;
-        if (state.has("me")) {
-            bottom -= lh + 3;
-            drawMyStats(g, font, state.getAsJsonObject("me"), left, bottom + 3, inner);
+
+        int minRow = lh + ScoreboardLayout.ROW_PAD;
+        int prefRow = ScoreboardLayout.preferredRow(h, lh);
+        int rowH = leftFull
+                ? drawSquads(g, font, f.leftList(), own, myTeam, me, m, minRow, prefRow)
+                : drawBrief(
+                        g,
+                        font,
+                        f.leftList(),
+                        own,
+                        m,
+                        ScoreboardLayout.fitRow(f.leftList().h(), minRow, prefRow, own.size()));
+        if (observer) {
+            drawSquads(g, font, f.rightList(), other, enemy, me, m, minRow, prefRow);
+        } else {
+            // враг — той же высотой строки, что своя колонка (строки двух колонок на одной сетке)
+            drawBrief(g, font, f.rightList(), other, m, rowH);
         }
-        int end = drawTeam(g, font, own, left, top, split.leftW(), bottom, lh, me, leftFull, myTeam, m);
-        int enemyTop = split.stacked() ? end + lh / 2 : top;
-        drawTeam(g, font, other, left + split.rightX(), enemyTop, split.rightW(), bottom, lh, me, observer, enemy, m);
+        drawBand(g, font, f.leftBand(), myTeam, own.size(), leftFull);
+        drawBand(g, font, f.rightBand(), enemy, other.size(), observer);
+        drawFaction(g, font, f.leftFaction(), myTeam, leftFull, m, null);
+        drawFaction(
+                g,
+                font,
+                f.rightFaction(),
+                enemy,
+                observer,
+                m,
+                observer
+                        ? null
+                        : ScoreboardLayout.enemyPlan(
+                                f.rightList().h(), f.rightList().w(), rowH, other.size(), m));
+        drawFooter(g, font, f.footer(), own.size() + other.size());
     }
 
     /**
-     * Заголовок: слева своя команда и её тикеты (наблюдателю — обе), справа карта, режим и время боя — что не влезло
-     * по ширине, отбрасывается (сначала карта, затем режим).
+     * Время боя «как Squad» (F_0655: «00:29:37»): значок часов и «чч:мм:сс» в роли «название», ширина зарезервирована
+     * под «00:00:00». До старта боя (времени старта ещё нет) — «00:00:00», место не пустует. Превью галереи
+     * подставляет время полем {@code previewElapsedSec} фикстуры (сервер его не шлёт).
      */
-    private static void drawHeader(GuiGraphics g, Font font, Rect r, String viewer, String myTeam, String enemy) {
-        Component title;
-        if (com.pigeostudios.pwp.warfare.match.TeamVisibility.ALL.equals(viewer)) {
-            title = Component.translatable(
-                    "gui.pwpwarfare.scoreboard.title_observer",
-                    faction(myTeam),
-                    tickets(myTeam),
-                    tickets(enemy),
-                    faction(enemy));
-        } else if (viewer.equals(myTeam)) {
-            title = Component.translatable("gui.pwpwarfare.scoreboard.title", faction(myTeam), tickets(myTeam));
-        } else {
-            title = Component.translatable("gui.pwpwarfare.keyhelp.scoreboard");
+    private static void drawTimer(GuiGraphics g, Font font, Rect r, int h) {
+        long sec = state != null && state.has("previewElapsedSec")
+                ? num(state, "previewElapsedSec")
+                : com.pigeostudios.pwp.warfare.match.MatchClock.elapsedSeconds(
+                        com.pigeostudios.pwp.warfare.client.ClientData.matchStartTime, System.currentTimeMillis());
+        String time = com.pigeostudios.pwp.warfare.match.MatchClock.format(sec);
+        Component t = Component.literal(time);
+        int tw = UIType.width(font, t, UIType.Role.TITLE, h);
+        int x = r.right() - tw;
+        UIType.draw(g, font, t, UIType.Role.TITLE, x, r.y(), h, PWPTheme.Text.PRIMARY, 1F);
+        int icon = r.h() - 4;
+        WDraw.icon(g, WarfareIcon.CLOCK, x - 4 - icon, r.y() + (r.h() - icon) / 2, icon, PWPTheme.Text.PRIMARY);
+    }
+
+    private static int timerWidth(Font font, int h) {
+        int iconW = UIType.lineHeight(font, UIType.Role.TITLE, h);
+        return UIType.width(font, Component.literal("00:00:00"), UIType.Role.TITLE, h) + 4 + iconW;
+    }
+
+    /**
+     * Полоса команды: тонкая линия цвета команды сверху, справа плашка цвета команды — тикеты (своим и наблюдателю) и
+     * численность. Тикетов врага у клиента нет (TeamVisibility).
+     */
+    private static void drawBand(GuiGraphics g, Font font, Rect band, String team, int players, boolean tickets) {
+        if (band.h() <= 0) return;
+        int color = teamColor(team);
+        UIDraw.rect(g, band, BAND_BG);
+        UIDraw.rect(g, Rect.of(band.x(), band.y(), band.w(), 1), color);
+        Component info = Component.translatable("pwp_ui_game.scoreboard.players", players);
+        if (tickets && state.has(team.equals("BLUE") ? "blueTickets" : "redTickets")) {
+            info = Component.translatable("pwp_ui_game.scoreboard.tickets", tickets(team))
+                    .append("     ")
+                    .append(info);
         }
-        UIDraw.header(g, font, r, UIIcon.PROFILE, title, PWPTheme.Text.HEADING, 1F);
-        if (state == null) return;
-        String map = com.pigeostudios.pwp.warfare.client.MatchNames.map(str(state, "map"))
-                .getString();
-        String mode = com.pigeostudios.pwp.warfare.client.MatchNames.mode(str(state, "mode"))
-                .getString();
-        long start = com.pigeostudios.pwp.warfare.client.ClientData.matchStartTime;
-        long sec = start > 0L ? (System.currentTimeMillis() - start) / 1000L : -1L;
-        String time = sec < 0 ? "" : String.format(java.util.Locale.ROOT, "%d:%02d", sec / 60, sec % 60);
-        int room = r.w() - font.width(title) - 40; // значок и поля заголовка
-        for (String[] parts : new String[][] {{map, mode, time}, {mode, time}, {time}}) {
-            String info = java.util.Arrays.stream(parts)
-                    .filter(s -> !s.isEmpty())
-                    .collect(java.util.stream.Collectors.joining("  ·  "));
-            if (info.isEmpty() || font.width(info) > room) continue;
+        Rect box = ScoreboardLayout.bandInfo(band, font.width(info));
+        UIDraw.rect(g, box, Colors.withAlpha(color, WTheme.SCOREBOARD_BAND_ALPHA));
+        Component shown = UIDraw.ellipsize(font, info, box.w() - 12);
+        text(g, font, shown, box.right() - 6 - font.width(shown), textY(box, font), PWPTheme.Text.PRIMARY);
+    }
+
+    /**
+     * Строка флага: полоса цвета команды с именем фракции слева, справа — значки колонок в тёмных квадратах (состояние,
+     * оживления, очки, пинг; у врага — только пинг над каждой подколонкой).
+     */
+    private static void drawFaction(
+            GuiGraphics g,
+            Font font,
+            Rect r,
+            String team,
+            boolean detailed,
+            ScoreboardLayout.Metrics m,
+            ScoreboardLayout.EnemyPlan enemy) {
+        if (r.h() <= 0) return;
+        int color = teamColor(team);
+        int flagW = Math.min(r.w() / 2, Math.max(120, r.w() * 2 / 5));
+        UIDraw.gradientH(
+                g, Rect.of(r.x(), r.y(), flagW, r.h()), Colors.withAlpha(color, 0xCC), Colors.withAlpha(color, 0));
+        int cellH = r.h() - 4;
+        int y = r.y() + 2;
+        int nameX = r.x() + 6;
+        if (detailed) {
+            ScoreboardLayout.Columns c = ScoreboardLayout.detailed(r.w(), m);
+            // имя фракции не заходит под значки колонок
+            int firstCell = r.x() + c.stateX() + m.state() - Math.max(m.state(), cellH);
+            drawFactionName(g, font, team, nameX, textY(r, font), firstCell - 6 - nameX);
+            iconCell(g, r.x() + c.stateX(), y, m.state(), cellH, WarfareIcon.PERSON);
+            if (c.revivesX() >= 0) iconCell(g, r.x() + c.revivesX(), y, m.num(), cellH, WarfareIcon.PLUS);
+            iconCell(g, r.x() + c.scoreX(), y, m.num(), cellH, WarfareIcon.FLAG);
+            pingCell(g, r.x() + c.pingX(), y, m.ping(), cellH);
+        } else {
+            int sub = enemy == null ? 1 : enemy.subColumns();
+            int subW = enemy == null ? r.w() : enemy.subW();
+            ScoreboardLayout.Columns c = ScoreboardLayout.brief(subW, m);
+            int cellW = Math.max(m.ping(), cellH);
+            int nameEnd = drawFactionName(g, font, team, nameX, textY(r, font), r.w() - cellW - 18);
+            for (int i = 0; i < sub; i++) {
+                int sx = r.x() + (enemy == null ? 0 : enemy.subX(i, 2 * m.gap()));
+                int cellX = sx + c.pingX() + m.ping() - cellW;
+                if (cellX < nameEnd + 6) continue; // значок пинга не ложится на имя фракции
+                pingCell(g, sx + c.pingX(), y, m.ping(), cellH);
+            }
+        }
+    }
+
+    /** Имя фракции капсом в ширине {@code maxW} (необязательное — режется «…»). Возвращает правый край. */
+    private static int drawFactionName(GuiGraphics g, Font font, String team, int x, int y, int maxW) {
+        Component name = UIDraw.ellipsize(font, UIType.caps(Component.literal(faction(team))), Math.max(0, maxW));
+        text(g, font, name, x, y, PWPTheme.Text.PRIMARY);
+        return x + font.width(name);
+    }
+
+    private static void iconCell(GuiGraphics g, int x, int y, int w, int h, WarfareIcon icon) {
+        int cw = Math.max(w, h);
+        int cx = x + w - cw; // по правому краю колонки — числа выровнены вправо
+        UIDraw.rect(g, Rect.of(cx, y, cw, h), ICON_CELL_BG);
+        int size = Math.min(h - 2, cw - 2);
+        WDraw.icon(g, icon, cx + (cw - size) / 2, y + (h - size) / 2, size, PWPTheme.Text.PRIMARY);
+    }
+
+    /** Значок связи: четыре столбика нарастающей высоты (у Squad — «антенна» над пингом). */
+    private static void pingCell(GuiGraphics g, int x, int y, int w, int h) {
+        int cw = Math.max(w, h);
+        int cx = x + w - cw;
+        UIDraw.rect(g, Rect.of(cx, y, cw, h), ICON_CELL_BG);
+        int bars = 4, bw = 2, gap = 1;
+        int total = bars * bw + (bars - 1) * gap;
+        int bx = cx + (cw - total) / 2;
+        int base = y + h - 3;
+        int maxH = h - 6;
+        for (int i = 0; i < bars; i++) {
+            int bh = Math.max(2, maxH * (i + 1) / bars);
+            UIDraw.rect(g, Rect.of(bx + i * (bw + gap), base - bh, bw, bh), PWPTheme.Text.PRIMARY);
+        }
+    }
+
+    /**
+     * Своя команда (и обе у наблюдателя): отряды по номерам, «Без отряда» в конце; лидер первым. Высота строки и
+     * свёртка чужих отрядов — {@link ScoreboardLayout#plan}. Возвращает высоту строки.
+     */
+    private static int drawSquads(
+            GuiGraphics g,
+            Font font,
+            Rect list,
+            List<Row> rows,
+            String team,
+            String me,
+            ScoreboardLayout.Metrics m,
+            int minRow,
+            int prefRow) {
+        List<Row> sorted = new ArrayList<>(rows);
+        sorted.sort(Comparator.comparingInt((Row r) -> squadOrder(r.squadId(), team))
+                .thenComparingInt(Row::squadId)
+                .thenComparing(r -> !r.leader())
+                .thenComparing(Comparator.comparingInt(Row::score).reversed()));
+        Map<Integer, List<Row>> bySquad = new LinkedHashMap<>();
+        for (Row r : sorted)
+            bySquad.computeIfAbsent(r.squadId(), k -> new ArrayList<>()).add(r);
+        List<List<Row>> groups = new ArrayList<>(bySquad.values());
+        List<ScoreboardLayout.Squad> plan = new ArrayList<>();
+        for (List<Row> gr : groups)
+            plan.add(new ScoreboardLayout.Squad(
+                    gr.size(), gr.stream().anyMatch(r -> r.name().equals(me))));
+        ScoreboardLayout.Plan p = ScoreboardLayout.plan(list.h(), minRow, prefRow, plan);
+        int rowH = p.rowH();
+        if (rows.isEmpty()) {
+            empty(g, font, list, rowH);
+            return rowH;
+        }
+        ScoreboardLayout.Columns c = ScoreboardLayout.detailed(list.w(), m);
+        int y = list.y();
+        for (int i = 0; i < groups.size(); i++) {
+            if (!p.headerShown()[i]) break;
+            List<Row> members = groups.get(i);
+            drawSquadHead(
+                    g,
+                    font,
+                    Rect.of(list.x(), y, list.w(), rowH),
+                    members,
+                    team,
+                    plan.get(i).mine(),
+                    c);
+            y += rowH;
+            for (int j = 0; j < p.membersShown()[i]; j++) {
+                drawPlayer(g, font, Rect.of(list.x(), y, list.w(), rowH), members.get(j), me, c, m);
+                y += rowH;
+            }
+        }
+        if (p.moreLine()) more(g, font, Rect.of(list.x(), y, list.w(), rowH), p.hiddenPlayers());
+        return rowH;
+    }
+
+    /** Строка отряда: квадрат с номером (свой отряд — зелёный), название, численность, «КМД»; под «очки» — сумма. */
+    private static void drawSquadHead(
+            GuiGraphics g,
+            Font font,
+            Rect row,
+            List<Row> members,
+            String team,
+            boolean mine,
+            ScoreboardLayout.Columns c) {
+        int id = members.get(0).squadId();
+        UIDraw.rect(g, Rect.of(row.x(), row.y() + 1, row.w(), row.h() - 1), SQUAD_ROW_BG);
+        int sq = Math.max(font.lineHeight + 1, row.h() - 4);
+        Rect badge = Rect.of(row.x(), row.y() + (row.h() - sq) / 2 + 1, sq, sq);
+        int badgeColor = id == 0 ? PWPTheme.Text.SECONDARY : mine ? Colors.SUCCESS : teamColor(team);
+        UIDraw.rect(g, badge, badgeColor);
+        int n = id == 0 ? 0 : com.pigeostudios.pwp.warfare.client.gui.SquadUIHelper.displayNumber(id, team);
+        if (n > 0) {
+            String num = String.valueOf(n);
             text(
                     g,
                     font,
-                    Component.literal(info),
-                    r.right() - 8 - font.width(info),
-                    r.y() + (r.h() - font.lineHeight) / 2 + 1,
-                    PWPTheme.Text.MUTED);
-            return;
+                    Component.literal(num),
+                    badge.x() + (sq - font.width(num) + 1) / 2,
+                    textY(badge, font),
+                    PWPTheme.Text.PRIMARY);
         }
+        Component name = id == 0
+                ? Component.translatable("gui.pwpwarfare.scoreboard.no_squad")
+                : Component.literal(members.get(0).squad());
+        Component tail = Component.literal("  ·  " + members.size());
+        int cmd = team.equals("BLUE")
+                ? com.pigeostudios.pwp.warfare.client.ClientData.blueCMDId
+                : com.pigeostudios.pwp.warfare.client.ClientData.redCMDId;
+        if (id != 0 && id == cmd)
+            tail = tail.copy().append("  ·  ").append(Component.translatable("gui.pwpwarfare.scoreboard.commander"));
+        int nx = badge.right() + 4;
+        int room = Math.max(0, c.scoreX() - GAP - nx - font.width(tail));
+        Component shown = UIDraw.ellipsize(font, UIType.caps(name), room);
+        int ty = textY(row, font);
+        text(g, font, shown, nx, ty, mine ? Colors.SUCCESS_LIGHT : PWPTheme.Text.PRIMARY);
+        text(g, font, tail, nx + font.width(shown), ty, PWPTheme.Text.SECONDARY);
+        int sum = members.stream().mapToInt(Row::score).sum();
+        // ширина колонки очков = от её левого края до пинга без зазора
+        right(
+                g,
+                font,
+                String.valueOf(sum),
+                row.x() + c.scoreX(),
+                c.pingX() - GAP - c.scoreX(),
+                ty,
+                PWPTheme.Text.SECONDARY);
     }
 
-    /** Личный вклад за матч — то, чего нет в колонках: захваты, техника, логистика, лечение. */
-    private static void drawMyStats(GuiGraphics g, Font font, JsonObject s, int x, int y, int w) {
-        UIDraw.rect(g, Rect.of(x, y - 2, w, 1), WTheme.MAP_LABEL_BG);
-        Component line = Component.translatable(
-                "gui.pwpwarfare.scoreboard.my_stats",
-                num(s, "captures"),
-                num(s, "vehicles"),
-                num(s, "logistics"),
-                num(s, "healing"));
-        text(g, font, UIDraw.ellipsize(font, line, w - 4), x + 2, y + 1, PWPTheme.Text.MUTED);
+    /** Строка бойца своей команды: SL · ник · ранг · роль · ранен · оживления · очки · пинг (без У/С — решение №4). */
+    private static void drawPlayer(
+            GuiGraphics g,
+            Font font,
+            Rect row,
+            Row r,
+            String me,
+            ScoreboardLayout.Columns c,
+            ScoreboardLayout.Metrics m) {
+        boolean mine = r.name().equals(me);
+        JsonObject raw = r.raw();
+        boolean founder = raw.has("founder");
+        if (founder) UIDraw.rect(g, row, WTheme.SCOREBOARD_FOUNDER_BG);
+        else if (mine) UIDraw.rect(g, row, ME_ROW_BG);
+        int ty = textY(row, font);
+        int x = row.x();
+        if (r.leader())
+            text(
+                    g,
+                    font,
+                    Component.translatable("pwp_ui_game.scoreboard.sl"),
+                    x + c.tagX(),
+                    ty,
+                    PWPTheme.Text.SECONDARY);
+        int nameColor = mine ? PWPTheme.Colors.TEXT_ACCENT : r.downed() ? PWPTheme.Text.DANGER : PWPTheme.Text.PRIMARY;
+        Component name = UIDraw.ellipsize(font, Component.literal(r.tagged()), c.nameW());
+        if (founder) {
+            // основатель в креативе: ник переливом адского огня (FounderFx)
+            name = com.pwp.cosmetics.client.founder.FounderText.shimmer(name.getString(), System.currentTimeMillis());
+        }
+        text(g, font, name, x + c.nameX(), ty, nameColor);
+        int rank = com.pwp.cosmetics.client.CosmeticBadges.rankOf(raw);
+        if (c.badgeX() >= 0 && rank > 0)
+            com.pwp.cosmetics.client.CosmeticBadges.rank(
+                    g, rank, x + c.badgeX(), row.y() + (row.h() - m.badge()) / 2, m.badge());
+        if (c.showRole())
+            text(
+                    g,
+                    font,
+                    UIDraw.ellipsize(font, Component.literal(roleName(r)), c.roleW()),
+                    x + c.roleX(),
+                    ty,
+                    PWPTheme.Text.SECONDARY);
+        if (r.downed()) cross(g, x + c.stateX(), row.y() + (row.h() - m.state()) / 2, m.state());
+        if (c.revivesX() >= 0)
+            right(g, font, String.valueOf(r.revives()), x + c.revivesX(), m.num(), ty, PWPTheme.Text.BODY);
+        right(g, font, String.valueOf(r.score()), x + c.scoreX(), m.num(), ty, PWPTheme.Text.PRIMARY);
+        drawPing(g, font, r.ping(), x + c.pingX(), m.ping(), ty);
+    }
+
+    /** Значок «ранен» — красный крест в колонке состояния (цвет не единственный носитель: и ник красный). */
+    private static void cross(GuiGraphics g, int x, int y, int size) {
+        int t = Math.max(2, size / 3);
+        int mid = (size - t) / 2;
+        UIDraw.rect(g, Rect.of(x + mid, y, t, size), PWPTheme.Text.DANGER);
+        UIDraw.rect(g, Rect.of(x, y + mid, size, t), PWPTheme.Text.DANGER);
+    }
+
+    /** Враг (или игрок без команды): ники по алфавиту и пинг — порядок не выдаёт, кто как играет. */
+    private static int drawBrief(
+            GuiGraphics g, Font font, Rect list, List<Row> rows, ScoreboardLayout.Metrics m, int rowH) {
+        if (rows.isEmpty()) {
+            empty(g, font, list, rowH);
+            return rowH;
+        }
+        List<Row> sorted = new ArrayList<>(rows);
+        sorted.sort(Comparator.comparing(Row::name, String.CASE_INSENSITIVE_ORDER));
+        ScoreboardLayout.EnemyPlan p = ScoreboardLayout.enemyPlan(list.h(), list.w(), rowH, sorted.size(), m);
+        ScoreboardLayout.Columns c = ScoreboardLayout.brief(p.subW(), m);
+        for (int i = 0; i < p.shown(); i++) {
+            int sub = p.perColumn() <= 0 ? 0 : i / p.perColumn();
+            int line = p.perColumn() <= 0 ? 0 : i % p.perColumn();
+            Rect row = Rect.of(list.x() + p.subX(sub, 2 * m.gap()), list.y() + line * rowH, p.subW(), rowH);
+            Row r = sorted.get(i);
+            int ty = textY(row, font);
+            text(
+                    g,
+                    font,
+                    UIDraw.ellipsize(font, Component.literal(r.tagged()), c.nameW()),
+                    row.x() + c.nameX(),
+                    ty,
+                    PWPTheme.Text.PRIMARY);
+            drawPing(g, font, r.ping(), row.x() + c.pingX(), m.ping(), ty);
+        }
+        if (p.hidden() > 0 && p.perColumn() > 0) {
+            int i = p.shown();
+            int sub = i / p.perColumn();
+            int line = i % p.perColumn();
+            more(
+                    g,
+                    font,
+                    Rect.of(list.x() + p.subX(sub, 2 * m.gap()), list.y() + line * rowH, p.subW(), rowH),
+                    p.hidden());
+        }
+        return rowH;
+    }
+
+    private static void empty(GuiGraphics g, Font font, Rect list, int rowH) {
+        if (list.h() < rowH) return;
+        Rect row = Rect.of(list.x(), list.y(), list.w(), rowH);
+        Component t = UIDraw.ellipsize(
+                font,
+                Component.translatable("pwp_ui_game.scoreboard.empty"),
+                list.w() - 2 * ScoreboardLayout.NAME_INSET);
+        text(g, font, t, row.x() + ScoreboardLayout.NAME_INSET, textY(row, font), PWPTheme.Text.SECONDARY);
+    }
+
+    /** «…и ещё N» — на строке, оставленной под неё раскладкой (NO_RESERVE в проверке наложений). */
+    private static void more(GuiGraphics g, Font font, Rect row, int hidden) {
+        if (com.pwp.coreclient.ui.UIAudit.ON)
+            com.pwp.coreclient.ui.UIAudit.kind(com.pwp.coreclient.ui.layout.LayoutAudit.Kind.MORE);
+        text(
+                g,
+                font,
+                Component.translatable("gui.pwpwarfare.scoreboard.more", hidden),
+                row.x() + ScoreboardLayout.NAME_INSET,
+                textY(row, font),
+                PWPTheme.Text.SECONDARY);
+        if (com.pwp.coreclient.ui.UIAudit.ON) com.pwp.coreclient.ui.UIAudit.kind(null);
     }
 
     /**
-     * Замеры шрифта для раскладки: ник — самый длинный в списках (со «★ »), не шире 16 символов; меньше 13 символов
-     * ник не ужимается, пока есть что прятать; роль — самая длинная, не шире 8 «W».
+     * Подвал «как строка сервера у Squad»: ячейки справа налево — подпись капсом серым над значением. Карта, режим,
+     * всего игроков (своих и врагов — численность врага видна и в его полосе).
+     */
+    private static void drawFooter(GuiGraphics g, Font font, Rect footer, int players) {
+        Component[] labels = {
+            UIType.caps(Component.translatable("pwp_ui_game.scoreboard.footer.map")),
+            UIType.caps(Component.translatable("pwp_ui_game.scoreboard.footer.mode")),
+            UIType.caps(Component.translatable("pwp_ui_game.scoreboard.footer.players"))
+        };
+        Component[] values = {
+            com.pigeostudios.pwp.warfare.client.MatchNames.map(str(state, "map")),
+            com.pigeostudios.pwp.warfare.client.MatchNames.mode(str(state, "mode")),
+            Component.literal(String.valueOf(players))
+        };
+        int[] widths = new int[labels.length];
+        for (int i = 0; i < labels.length; i++) widths[i] = Math.max(font.width(labels[i]), font.width(values[i]));
+        Rect[] cells = ScoreboardLayout.footerCells(footer, 16, widths);
+        for (int i = 0; i < cells.length; i++) {
+            Rect c = cells[i];
+            if (c.w() <= 0) continue;
+            Component l = UIDraw.ellipsize(font, labels[i], c.w());
+            Component v = UIDraw.ellipsize(font, values[i], c.w());
+            text(g, font, l, c.right() - font.width(l), c.y(), PWPTheme.Text.SECONDARY);
+            text(g, font, v, c.right() - font.width(v), c.y() + font.lineHeight + 2, PWPTheme.Text.PRIMARY);
+        }
+    }
+
+    /**
+     * Замеры шрифта для раскладки: ник — самый длинный в списках, не шире 16 символов; меньше 13 символов ник не
+     * ужимается, пока есть что прятать; роль — самая длинная, от 8 до 18 «W».
      */
     private static ScoreboardLayout.Metrics metrics(Font font, List<Row> own, List<Row> other) {
-        int cap = font.width("★ [WWWWW] " + "0".repeat(16));
-        int nick = font.width(Component.translatable("gui.pwpwarfare.scoreboard.player"));
-        int role = font.width(Component.translatable("gui.pwpwarfare.scoreboard.role"));
-        int ping = Math.max(font.width("0000"), font.width(Component.translatable("gui.pwpwarfare.scoreboard.ping")));
-        int score = Math.max(font.width("0000"), font.width(Component.translatable("gui.pwpwarfare.scoreboard.score")));
+        int cap = font.width("[WWWWW] " + "0".repeat(16));
+        int nick = font.width("0".repeat(8));
+        int role = font.width("WWWW");
         for (List<Row> list : List.of(own, other)) {
             for (Row r : list) {
-                nick = Math.max(nick, font.width("★ " + r.tagged()));
+                nick = Math.max(nick, font.width(r.tagged()));
                 role = Math.max(role, font.width(roleName(r)));
             }
         }
         nick = Math.min(nick, cap);
-        int nickMin = Math.min(nick, font.width("★ " + "0".repeat(13)));
+        int nickMin = Math.min(nick, font.width("0".repeat(13)));
         int roleMax = Math.min(role, font.width("W".repeat(18)));
-        role = Math.min(role, font.width("WWWWWWWW"));
-        return new ScoreboardLayout.Metrics(nick, nickMin, role, roleMax, font.width("00"), ping, score, 8);
+        role = Math.min(role, font.width("W".repeat(8)));
+        int lh = font.lineHeight;
+        int num = Math.max(font.width("0000"), lh + 4);
+        int tag = font.width(Component.translatable("pwp_ui_game.scoreboard.sl"));
+        return new ScoreboardLayout.Metrics(tag, nick, nickMin, lh, role, roleMax, lh, num, num, GAP);
     }
 
     private static String roleName(Row r) {
@@ -292,170 +663,6 @@ public final class ScoreboardOverlay {
                 : com.pigeostudios.pwp.warfare.client.gui.deploy.DeployData.getDisplayName(r.role());
     }
 
-    /**
-     * Своя команда — отряды и подробности; враг — ники и пинг по алфавиту (порядок не выдаёт, кто как играет). Колонки
-     * — {@link ScoreboardLayout} (ник главный: при нехватке места прячутся «П», «Роль», затем «О/С/У»). Возвращает низ
-     * нарисованного.
-     */
-    private static int drawTeam(
-            GuiGraphics g,
-            Font font,
-            List<Row> list,
-            int x,
-            int y,
-            int w,
-            int bottom,
-            int lh,
-            String me,
-            boolean detailed,
-            String team,
-            ScoreboardLayout.Metrics m) {
-        if (y + lh * 3 > bottom) return y;
-        int teamColor = team.equals("BLUE") ? WTheme.TEAM_BLUE : WTheme.TEAM_RED;
-        UIDraw.rect(g, Rect.of(x, y, w, 2), teamColor);
-        y += 4;
-        ScoreboardLayout.Columns col = detailed ? ScoreboardLayout.detailed(w, m) : ScoreboardLayout.brief(w, m);
-        int nameX = x + ScoreboardLayout.NAME_INSET;
-        int nameW = Math.max(0, col.nameW() - ScoreboardLayout.NAME_INSET);
-        int mc = PWPTheme.Text.MUTED;
-        Component caption = Component.translatable("gui.pwpwarfare.scoreboard.team", faction(team), list.size());
-        text(g, font, UIDraw.ellipsize(font, caption, w - 4), nameX, y, PWPTheme.Text.HEADING);
-        y += lh;
-        text(
-                g,
-                font,
-                UIDraw.ellipsize(font, Component.translatable("gui.pwpwarfare.scoreboard.player"), nameW),
-                nameX,
-                y,
-                mc);
-        if (detailed) {
-            if (col.showRole())
-                text(
-                        g,
-                        font,
-                        UIDraw.ellipsize(font, Component.translatable("gui.pwpwarfare.scoreboard.role"), col.roleW()),
-                        x + col.roleX(),
-                        y,
-                        mc);
-            if (col.kX() >= 0)
-                text(g, font, Component.translatable("gui.pwpwarfare.scoreboard.kills_short"), x + col.kX(), y, mc);
-            if (col.dX() >= 0)
-                text(g, font, Component.translatable("gui.pwpwarfare.scoreboard.deaths_short"), x + col.dX(), y, mc);
-            if (col.rX() >= 0)
-                text(g, font, Component.translatable("gui.pwpwarfare.scoreboard.revives_short"), x + col.rX(), y, mc);
-            if (col.aX() >= 0)
-                text(g, font, Component.translatable("gui.pwpwarfare.scoreboard.assists_short"), x + col.aX(), y, mc);
-            text(g, font, Component.translatable("gui.pwpwarfare.scoreboard.score"), x + col.scoreX(), y, mc);
-        }
-        text(g, font, Component.translatable("gui.pwpwarfare.scoreboard.ping"), x + col.pingX(), y, mc);
-        y += lh;
-        List<Row> sorted = new ArrayList<>(list);
-        int shown = 0;
-        if (detailed) {
-            // по отрядам: сначала отряды по id, «без отряда» в конце; лидер первым
-            Map<Integer, List<Row>> bySquad = new LinkedHashMap<>();
-            sorted.sort(Comparator.comparingInt((Row r) -> squadOrder(r.squadId(), team))
-                    .thenComparingInt(Row::squadId)
-                    .thenComparing(r -> !r.leader())
-                    .thenComparing(Comparator.comparingInt(Row::score).reversed()));
-            for (Row r : sorted)
-                bySquad.computeIfAbsent(r.squadId(), k -> new ArrayList<>()).add(r);
-            for (var en : bySquad.entrySet()) {
-                if (y + lh > bottom) break;
-                drawSquadHead(g, font, en.getValue(), team, x, y, w, col, lh);
-                y += lh;
-                for (Row r : en.getValue()) {
-                    int c = r.name().equals(me)
-                            ? PWPTheme.Colors.TEXT_ACCENT
-                            : r.downed() ? PWPTheme.Text.DANGER : PWPTheme.Text.BODY;
-                    String name = (r.leader() ? "★ " : "  ") + r.tagged();
-                    // этап 8: нашивка и титул после ника — сервер шлёт их только своей команде. Ник главный и ради
-                    // титула не режется; не влезают оба — значки второй строкой под ником (NameBadgeFit), совсем
-                    // узко — значков нет (CosmeticBadges.draw сам пропускает, если места меньше «…»)
-                    Component full = Component.literal(name);
-                    JsonObject b = r.badge();
-                    String patch = com.pwp.cosmetics.client.CosmeticBadges.str(b, "patch");
-                    // ранг роли, нашивка и титул — одной шириной (ранг и нашивка не режутся)
-                    int badgeW = com.pwp.cosmetics.client.CosmeticBadges.width(font, b);
-                    int rankW = com.pwp.cosmetics.client.CosmeticBadges.rankOf(b) > 0 ? font.lineHeight + 3 : 0;
-                    int patchW = rankW + com.pwp.cosmetics.client.CosmeticBadges.width(font, "", "", patch);
-                    int minBadge = patchW + (patchW > 0 ? 3 : 0) + font.width("WWWWW");
-                    var fit = com.pwp.coreclient.ui.layout.NameBadgeFit.fit(
-                            nameW, font.width(full), badgeW, minBadge, BADGE_GAP);
-                    int rowH = fit.secondLine() ? lh * 2 : lh;
-                    if (y + rowH > bottom) break;
-                    Component nameC = UIDraw.ellipsize(font, full, fit.nameMax());
-                    if (b.has("founder")) {
-                        // основатель в креативе: подложка тлеющего угля и ник переливом адского огня
-                        UIDraw.rect(g, Rect.of(x, y - 1, w, rowH), 0x2AD8180E);
-                        nameC = com.pwp.cosmetics.client.founder.FounderText.shimmer(
-                                nameC.getString(), System.currentTimeMillis());
-                    }
-                    text(g, font, nameC, nameX, y, c);
-                    if (badgeW > 0) {
-                        if (fit.secondLine()) {
-                            int indent = font.width("  ");
-                            com.pwp.cosmetics.client.CosmeticBadges.draw(
-                                    g, font, nameX + indent, y + lh, b, nameW - indent, PWPTheme.Text.MUTED);
-                        } else {
-                            int bx = nameX + font.width(nameC) + BADGE_GAP;
-                            com.pwp.cosmetics.client.CosmeticBadges.draw(
-                                    g, font, bx, y, b, fit.badgeMax(), PWPTheme.Text.MUTED);
-                        }
-                    }
-                    if (col.showRole())
-                        text(
-                                g,
-                                font,
-                                UIDraw.ellipsize(font, Component.literal(roleName(r)), col.roleW()),
-                                x + col.roleX(),
-                                y,
-                                PWPTheme.Text.MUTED);
-                    if (col.kX() >= 0) text(g, font, Component.literal(String.valueOf(r.k())), x + col.kX(), y, c);
-                    if (col.dX() >= 0) text(g, font, Component.literal(String.valueOf(r.d())), x + col.dX(), y, c);
-                    if (col.rX() >= 0) text(g, font, Component.literal(String.valueOf(r.r())), x + col.rX(), y, c);
-                    if (col.aX() >= 0) text(g, font, Component.literal(String.valueOf(r.a())), x + col.aX(), y, c);
-                    text(
-                            g,
-                            font,
-                            Component.literal(String.valueOf(r.score())),
-                            x + col.scoreX(),
-                            y,
-                            PWPTheme.Text.HEADING);
-                    drawPing(g, font, r.ping(), x + col.pingX(), y);
-                    y += rowH;
-                    shown++;
-                }
-            }
-        } else {
-            sorted.sort(Comparator.comparing(Row::name, String.CASE_INSENSITIVE_ORDER));
-            for (Row r : sorted) {
-                if (y + lh > bottom) break;
-                text(
-                        g,
-                        font,
-                        UIDraw.ellipsize(font, Component.literal(r.tagged()), nameW),
-                        nameX,
-                        y,
-                        PWPTheme.Text.BODY);
-                drawPing(g, font, r.ping(), x + col.pingX(), y);
-                y += lh;
-                shown++;
-            }
-        }
-        if (shown < list.size() && y <= bottom) {
-            text(
-                    g,
-                    font,
-                    Component.translatable("gui.pwpwarfare.scoreboard.more", list.size() - shown),
-                    x + 2,
-                    Math.min(y, bottom - lh),
-                    PWPTheme.Text.MUTED);
-            y += lh;
-        }
-        return y;
-    }
-
     /** Порядок отрядов — как в списке отрядов (отряд командира первым), «без отряда» в конце. */
     private static int squadOrder(int squadId, String team) {
         if (squadId == 0) return Integer.MAX_VALUE;
@@ -463,47 +670,29 @@ public final class ScoreboardOverlay {
         return n > 0 ? n : Integer.MAX_VALUE - 1;
     }
 
-    /** Плашка отряда: номер, название, численность, пометка командира; под «Очки» — сумма отряда. */
-    private static void drawSquadHead(
-            GuiGraphics g,
-            Font font,
-            List<Row> members,
-            String team,
-            int x,
-            int y,
-            int w,
-            ScoreboardLayout.Columns col,
-            int lh) {
-        int id = members.get(0).squadId();
-        UIDraw.rect(g, Rect.of(x, y - 1, w, lh), WTheme.MAP_LABEL_BG);
-        var head = Component.empty();
-        if (id == 0) {
-            head.append(Component.translatable("gui.pwpwarfare.scoreboard.no_squad"))
-                    .append("  ·  " + members.size());
-        } else {
-            int n = com.pigeostudios.pwp.warfare.client.gui.SquadUIHelper.displayNumber(id, team);
-            head.append((n > 0 ? n + "  " : "") + members.get(0).squad() + "  ·  " + members.size());
-            int cmd = team.equals("BLUE")
-                    ? com.pigeostudios.pwp.warfare.client.ClientData.blueCMDId
-                    : com.pigeostudios.pwp.warfare.client.ClientData.redCMDId;
-            if (id == cmd) head.append("  ·  ").append(Component.translatable("gui.pwpwarfare.scoreboard.commander"));
-        }
-        text(g, font, UIDraw.ellipsize(font, head, col.scoreX() - 6), x + 2, y, PWPTheme.Text.HEADING);
-        int sum = members.stream().mapToInt(Row::score).sum();
-        text(g, font, Component.literal(String.valueOf(sum)), x + col.scoreX(), y, PWPTheme.Text.MUTED);
+    private static void drawPing(GuiGraphics g, Font font, int ping, int x, int w, int y) {
+        right(g, font, ping < 0 ? "—" : String.valueOf(ping), x, w, y, pingColor(ping));
     }
-
-    private static void drawPing(GuiGraphics g, Font font, int ping, int x, int y) {
-        text(g, font, Component.literal(ping < 0 ? "—" : String.valueOf(ping)), x, y, pingColor(ping));
-    }
-
-    /** Зазор между ником и нашивкой/титулом. */
-    private static final int BADGE_GAP = 4;
 
     private static int pingColor(int ping) {
         if (ping < 0) return PWPTheme.Text.MUTED;
         if (ping < 80) return PWPTheme.Text.BODY;
         return ping < 200 ? PWPTheme.Text.ACCENT : PWPTheme.Text.DANGER;
+    }
+
+    /** Число по правому краю колонки {@code [x, x + w)} (свод, раздел 3). */
+    private static void right(GuiGraphics g, Font font, String s, int x, int w, int y, int color) {
+        if (w <= 0) return;
+        text(g, font, Component.literal(s), x + w - font.width(s), y, color);
+    }
+
+    /** Верх текста по центру строки: по высоте глифа (шрифт − 1), нечётный остаток — вверх (свод, раздел 20). */
+    private static int textY(Rect r, Font font) {
+        return r.y() + (r.h() - (font.lineHeight - 1)) / 2;
+    }
+
+    private static int teamColor(String team) {
+        return team.equals("BLUE") ? WTheme.TEAM_BLUE : WTheme.TEAM_RED;
     }
 
     private static void text(GuiGraphics g, Font font, Component c, int x, int y, int color) {

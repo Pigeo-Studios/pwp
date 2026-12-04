@@ -645,11 +645,14 @@ public class VoteTabRenderer implements LobbyTabView {
                 ? new String[] {"pwp_core.lobby.team.attack", "pwp_core.lobby.team.defend"}
                 : new String[] {"pwp_core.lobby.team.one", "pwp_core.lobby.team.two"};
         int[] colors = {Colors.TEAM_BLUE, Colors.TEAM_RED};
+        // текст — светлые варианты цвета команды: красный/тёмно-синий мелко на тёмной панели не читались (галерея
+        // 01.12)
+        int[] textColors = {Colors.TEAM_BLUE_TEXT, Colors.TEAM_RED_TEXT};
         for (int t = 0; t < 2; t++) {
             Rect r = teamLabelR[t];
             UIDraw.accentBarH(g, r.x(), r.bottom() + 1, r.w(), Spacing.HAIRLINE, UIDraw.fade(colors[t], fade));
             Component label = UIDraw.ellipsize(font, Component.translatable(keys[t]), r.w());
-            UIDraw.text(g, font, label, r.x(), r.y(), UIDraw.fade(colors[t], fade), true);
+            UIDraw.text(g, font, label, r.x(), r.y(), UIDraw.fade(textColors[t], fade), true);
         }
     }
 
@@ -745,7 +748,8 @@ public class VoteTabRenderer implements LobbyTabView {
         int side = Math.min(in.h(), 3 * font.lineHeight + 2 * Spacing.XXS);
         if (modeIcon != null && side >= font.lineHeight && side < in.w() / 3) {
             Rect icon = Rect.of(in.x(), in.y() + (in.h() - side) / 2, side, side);
-            UIDraw.image(g, com.pwp.coreclient.gui.ModeIcons.of(modeIcon, side), icon, UIDraw.fade(0xFFFFFFFF, o));
+            UIDraw.image(
+                    g, com.pwp.coreclient.gui.ModeIcons.of(modeIcon, side), icon, UIDraw.fade(Colors.IMAGE_TINT, o));
             in = in.inset(side + Spacing.SM, 0, 0, 0);
         }
         int lh = font.lineHeight;
@@ -827,7 +831,7 @@ public class VoteTabRenderer implements LobbyTabView {
         Rect in = panel.inset(pad);
         if (side >= 24) {
             Rect ir = Rect.of(in.x(), in.y(), side, side);
-            UIDraw.image(g, img, ir, UIDraw.fade(0xFFFFFFFF, fade));
+            UIDraw.image(g, img, ir, UIDraw.fade(Colors.IMAGE_TINT, fade));
             UIDraw.outline(g, ir, UIDraw.fade(Colors.ACCENT_DIM, fade));
         }
         int y = in.y();

@@ -261,6 +261,7 @@ public final class UIDraw {
      */
     public static void icon(GuiGraphics g, UIIcon icon, int x, int y, int size, int color) {
         if (icon == null || size <= 0) return;
+        if (UIAudit.ON) UIAudit.box(g, com.pwp.coreclient.ui.layout.LayoutAudit.Kind.ICON, x, y, size, size);
         int cell = Textures.ICON_CELL;
         blitTinted(
                 g,
@@ -354,6 +355,8 @@ public final class UIDraw {
      */
     public static void glass(GuiGraphics g, Rect r, float opacity, boolean strong) {
         if (r.w() <= 0 || r.h() <= 0 || opacity <= 0F) return;
+        if (UIAudit.ON)
+            UIAudit.box(g, com.pwp.coreclient.ui.layout.LayoutAudit.Kind.CONTAINER, r.x(), r.y(), r.w(), r.h());
         shadow(g, r, opacity);
         rect(g, r, fade(strong ? Styles.Glass.BG_STRONG : Styles.Glass.BG, opacity));
         gradientV(g, r, fade(Styles.Glass.SHEEN_TOP, opacity), fade(Styles.Glass.SHEEN_BOTTOM, opacity));
@@ -445,6 +448,7 @@ public final class UIDraw {
     public static Component ellipsize(Font font, Component text, int maxWidth) {
         if (font.width(text) <= maxWidth) return text;
         String s = TextFit.ellipsize(text.getString(), maxWidth, font::width);
+        if (UIAudit.ON) UIAudit.ellipsized(s);
         return Component.literal(s).withStyle(text.getStyle());
     }
 
@@ -455,11 +459,34 @@ public final class UIDraw {
     public static List<FormattedCharSequence> wrap(Font font, Component text, int maxWidth, int maxLines) {
         int w = Math.max(1, maxWidth);
         List<FormattedCharSequence> lines = font.split(text, w);
-        if (maxLines <= 0 || lines.size() <= maxLines) return lines;
+        if (maxLines <= 0 || lines.size() <= maxLines) {
+            if (UIAudit.ON && UIAudit.active() && lines.size() > 1)
+                UIAudit.wrapped(text.getString(), plainLines(lines));
+            return lines;
+        }
         List<String> plain = TextFit.wrap(text.getString(), w, maxLines, font::width);
+        if (UIAudit.ON && UIAudit.active()) {
+            UIAudit.wrapped(text.getString(), plain);
+            String last = plain.isEmpty() ? null : plain.get(plain.size() - 1);
+            if (last != null && last.endsWith(TextFit.ELLIPSIS)) UIAudit.ellipsized(last);
+        }
         List<FormattedCharSequence> out = new ArrayList<>(plain.size());
         for (String line : plain) {
             out.add(Component.literal(line).withStyle(text.getStyle()).getVisualOrderText());
+        }
+        return out;
+    }
+
+    /** Строки переноса текстом — только для проверки наложений (UIAudit). */
+    private static List<String> plainLines(List<FormattedCharSequence> lines) {
+        List<String> out = new ArrayList<>(lines.size());
+        for (FormattedCharSequence l : lines) {
+            StringBuilder sb = new StringBuilder();
+            l.accept((i, style, cp) -> {
+                sb.appendCodePoint(cp);
+                return true;
+            });
+            out.add(sb.toString());
         }
         return out;
     }

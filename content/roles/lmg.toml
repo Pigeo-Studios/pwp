@@ -3,12 +3,12 @@
 # TaCZ раскладываются по следующим слотам). Лимиты — KitLimits.SQUAD_RULES (pwp-logic, тест сверяет).
 kitName = "LMG"
 category = "DIRECT_COMBAT"
-description = "{faction} · Пулемётчик — подавляющий огонь, прижимает противника к укрытиям · Оружие: {primary} · Альтернативы: прицел"
+description = "{faction} · Пулемётчик — подавляющий огонь, прижимает противника к укрытиям · Оружие: {primary} · Альтернативы: прицел, коллиматор"
 leaderOnly = false
 maxPerTeam = -1
 maxPerSquad = 1
 minSquadPlayers = 4
-slotSkins = { 41 = ["__ALT__PRIMARY"] }
+slotSkins = { 41 = ["__ALT__PRIMARY"], 42 = ["__ALT__PRIMARY"] }
 
 [[items]]
 slot = 0
@@ -99,3 +99,9 @@ slot = 41
 resupply = false
 saveNbt = true
 item = { use = "primary", scope = "$lmg_scope", label = "optic" }
+
+[[items]]
+slot = 42
+resupply = false
+saveNbt = true
+item = { use = "primary", scope = "$reddot", label = "reddot" }

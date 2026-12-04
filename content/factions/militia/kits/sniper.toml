@@ -1,0 +1,2 @@
+role = "sniper"
+primary = { gun = "svd", scope = "tacz:scope_standard_8x" }

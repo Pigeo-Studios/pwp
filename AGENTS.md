@@ -48,7 +48,9 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 - Патроны кита — `{ ammo = "$primary", mags = N }` (запасные магазины); стопки сверх `stack_size` TaCZ (`content/ammo.toml`)
   сборка раскладывает по следующим слотам. Оружие китов — только TaCZ, трубы — SBW/vvp (`pointblank:*` doctor запрещает).
   Лимиты стандартных ролей — `KitLimits.SQUAD_RULES` (шаблоны повторяют, тест `KitSquadRulesTest`).
-- Контент без игры — `py -3 tools/pwp_doctor.py` (киты, оружие по ганпакам, пулы, дивизии, карты, lang); `--displays` — display стволов для скинов.
+- Контент без игры — `py -3 tools/pwp_doctor.py` (киты, оружие по ганпакам, пулы, дивизии, карты, lang); `--displays` — display стволов для скинов;
+  `--balance` — DPS основного ствола по ролям и фракциям (у роли одна полоса, «!» — выброс; новый ствол кита — сверить).
+  В `gear.toml` фракции, кроме общего, — `lat_name` (имя трубы LAT в описании) и `sapper_mine_alt` (мины спец-альта сапёра).
 - Клиент для стенда — один Prism-инстанс `1.20.1`: `tools\pwp-prism.ps1 [-Build] [-Zip]` (Forge и моды как у игроков, сервер `127.0.0.1`), jar туда же кладёт `pwp-local.ps1`; второй инстанс не заводить; на прод — только лаунчер PWP.
 - Экран ранней загрузки клиента (окно Forge, где грузятся моды) — мод SimpleCustomEarlyLoading; фоны, APNG-анимации и конфиг
   (`config/simple-custom-early-loading*`, провайдер в `config/fml.toml`) собирает `tools\pwp-loading-screen.ps1 [-Prism]`
@@ -58,7 +60,8 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
   серверы запускает без окон с выводом в `pwp-local\panel\logs`, секреты в браузер не отдаёт, настройки пишет с копией в
   `pwp-local\panel\backups`; новая настройка/часть стенда — схема или запись в `pwp_panel.py`, подписи TOML — `labels_ru.json`.
 - Лобби запускает матчи и на Windows (`cmd start` + robocopy), и на Linux (`run.sh`, копия на Java, `fuser`) — `ServerManager`;
-  `mods_backup_*` шаблона в матч не копируются. Команда запуска — `MatchLaunch` (Windows — `.\run.bat`, не голое имя:
+  `mods_backup_*` шаблона в матч не копируются. Снять матч — только `ServerManager.killTree` (всё дерево: `destroy()` гасит
+  лишь обёртку `cmd`, java матча остаётся зомби); настройки лобби до готовности папки ждут в `pendingSettings`. Команда запуска — `MatchLaunch` (Windows — `.\run.bat`, не голое имя:
   при `NoDefaultCurrentDirectoryInExePath` cmd его не найдёт). VPS — `tools\vps\upload.ps1 -Target pwp@<IP> -Build`.
 - JDK 17: `-Dorg.gradle.java.home=<JDK17>`; Pwpfiles по умолчанию `../Pwpfiles` (или `PWPFILES_DIR`). Новый compileOnly-жарник — добавить в sparse-checkout CI (`.github/workflows/build.yml`).
 - Обфускация релиза — `gradlew obfuscatePwpMods` (`proguard.pro`). Добавил `Class.forName`/рефлексию или Gson-маппинг POJO по именам полей — **добавь keep в `proguard.pro`**. Миксин-пакеты, `@Mod`, enum, `voicechat` уже в keep.
@@ -121,7 +124,7 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
   низ чата — над HP/БК (`HudZones.chatBottom`).
 - Подсказка-текст в HUD — `WHud.hintPlate` (перенос строк), не `stackPlate` с `null`-значением (режет троеточием).
   Отказ `PlayerFeedback` (экшенбар → `FeedbackMessageBlock`) переносится в ширину низа-центра, /title ужимает `TitleFit`.
-  Табло Tab — колонки только через `ScoreboardLayout` (pwp-logic, тест на окнах и GUI 2/3/4); про врага `ScoreboardData`
+  Табло (тильда «`», Ё; Tab — боковая карта) — колонки только через `ScoreboardLayout` (pwp-logic, тест на окнах и GUI 2/3/4); про врага `ScoreboardData`
   шлёт только ник и пинг (ни очков, ни тикетов). Тикеты врага клиенту не уходят вообще (`TeamVisibility.tickets`
   → `HIDDEN_TICKETS`, на экране — `ticketsText`); сменилась команда/наблюдение — досылает `PacketHandler.viewersChanged`. Плашки в технике — `ClientVehicleSeats.vehicleStack()` (справа снизу HUD SBW). Номер отряда игроку — `SquadUIHelper.displayNumber`, не `squad.id`.
 - Имя карты и режима игроку — `MatchNames` (warfare-клиент: `gui.pwpwarfare.map.name.<id>`, `pwp_core.mode.<id>`), не id.
@@ -134,8 +137,12 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
   (иначе Prism режет по запятым).
 - Текст игроку — только ключи lang (`en_us`/`ru_ru`/`uk_ua`), аргументы `%s`, цвет `withStyle`, §-коды запрещены. Новый ключ — сразу во все три языка (`tools/pwp_doctor.py` проверяет).
 - Иконки — процедурные силуэты, ячейка 32 px на прежний экранный размер: UI-кит `tools/generate_ui_textures.py`
-  (порядок = `UIIcon`), warfare `tools/generate_warfare_ui_textures.py` (= `WarfareIcon`), роли `tools/generate_kit_icons.py`;
-  новая иконка — в конец списка, у разных предметов разные силуэты.
+  (порядок = `UIIcon`), warfare `tools/generate_warfare_ui_textures.py` (= `WarfareIcon`), роли `tools/generate_kit_icons.py`
+  (белые; группа — рамка: щит/ромб/круг/квадрат); новая иконка — в конец списка, у разных предметов разные силуэты.
+  Значки карты, компаса и меток (`textures/gui/map_icons`, техника видом сверху, `_g/_r/_y` — сторона) — только
+  `tools/generate_map_icons.py` (`--prune` убирает файлы не от генератора); «до/после» — `tools/icon_contact_sheet.py`.
+  Форму значка можно взять из листа генератора картинок: `tools/slice_icon_sheet.py` режет его в маску
+  `tools/icon_src/<функция фигуры>.pgm`, цвет и ободок кладёт генератор (промпты и формат — `docs/ui-mocks/markers/PROMPTS.md`).
 - Клавиши — `KeyMapping` (переназначаемые); важная клавиша — в `assets/pwp_core_client/controls/whitelist.json`.
 - Клавиша в подсказке — только `KeyNames.of(KeyMapping)` (латиница по коду GLFW, мышь — ЛКМ/ПКМ), не `getTranslatedKeyMessage`.
 - Точка мира на экране — `ScreenProjection` с FOV кадра `RenderedFov.get()`, не `options.fov()`.
@@ -163,14 +170,39 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
   `grantQuestReward` для заданий); «Арсенал» игрока — `SkinInventoryScreen` + тип `arsenal`, одна витрина с покупкой
   («Магазин» — её вкладка «Купить», `PWPShopScreen.open`; состояние/кнопка/порядок плиток — `Showcase`, pwp-logic); админ-выдача — карточка
   «Косметика» (`CosmeticAdminScreen` → `CosmeticAdmin` → `/api/v1/admin/cosmetics/*`). Что видят другие — `CosmeticLooks`
-  (сервер) в ответах, прошедших видимость (Tab — только своей команде); рисовать — только `CosmeticBadges.draw`
+  (сервер) в ответах, прошедших видимость (табло — только своей команде); рисовать — только `CosmeticBadges.draw`
   (рядом с ником — раскладка `NameBadgeFit`: ник не режется ради титула, не влезают — титул второй строкой).
   Значки нашивок — `tools/generate_patch_icons.py` (список = `CosmeticRules.PATCH_ICONS`). Поле ввода в UI-ките — `UITextField`.
+- Кейсы и ножи (`docs/SKINS_CASES_PLAN.md`): ступени, шансы, распыление — `CaseGrade`/`CaseOdds`/`ItemTraits`
+  (pwp-logic `src/progress`, общие с core); выпадение — только core `cases/CaseService` (одна транзакция, `SecureRandom`,
+  `requestId` UNIQUE в `case_openings`, номер — `skin_serials`), встроенный кейс — `catalog/knife_cases.json` (сеет
+  `CaseCatalog` при старте). Мод: тип `cases` + `CaseData.Open/Salvage`, выпавшее — тип `caseOpened`, экран `CaseScreen`
+  (лента `CaseReel`), звуки — `tools/generate_case_sounds.py`. Ножи — пак ножей CS2 (`cs2_wt`, Pwpfiles/mods; решение
+  владельца 30.11): кит-нож — нож пака, скин — `KnifeSkin`: NBT LR Tactical `DisplayId` = display другого ножа пака (только
+  вид, как `GunDisplayId`; урон — по `MeleeWeaponId`), ставит `WeaponSkinService` на ножи `cs2_wt:*`; ножевой кейс —
+  `catalog/knife_cases.json` (`knife_case_cs`). Экземпляр — строка `player_cosmetics`
+  (номер, износ, узор); распылённое — `salvaged_at`, его не видят инвентарь/экипировка/магазин. Отделки стволов —
+  `GunFinish` (pwp-logic, одна на все стволы, NBT `PwpFinish` ставит `WeaponSkinService`), перекраску родной текстуры
+  делает клиент (`GunFinishTextures` + `TaczGunFinishMixin` на лямбды рендера TaCZ, `require = 0` — обновил TaCZ,
+  проверь отделки; узор 3D — цвет кубиков `TaczCubeTintMixin` по `GunFinish.cube` в системе модели (смещения костей);
+  VBO-меш TaCZ вне первого лица для ствола с отделкой пропускается); выключатель `gunFinishes` в `pwpwarfare-common.toml` (выключить до денег без «да» авторов паков).
+  Что из чего у ствола — только `GunParts` (pwp-logic `warfare/finish`: роль по имени кости и предков, кости-контейнеры
+  без роли, дерево по цвету, длинный тонкий — металл, сглаживание; что красит отделка — `GunParts.paints`), разметка
+  модели — `GunFinishParts` (кубик → материал), текстура — серая только под крашеными кубиками, тон краски на детали
+  одинаковый (`GunFinish.neutralOnPart`: от родной текстуры только швы и тени — чёрный пластик не «съедает» узор).
+  Вне первого лица (земля, рамка, другие игроки) TaCZ рисует LOD-модель с безымянными костями — её кубики берут
+  материал у полной модели (`GunParts.vote`, точки поверхности; скрытые варианты `mag_extended_*` не голосуют).
+  Тонируются лишь кубики самого ствола: насадки и гильзы TaCZ рисует внутри ствола, их не трогать. Ошибся детект —
+  правка в `assets/pwpwarfare/gun_parts.json` (кость → материал, `*wood` — тан-пластик), проверка — клиент с
+  `-Dpwp.finish.debugParts=true` (материалы цветами, в логе — «кость → материалы» для правок). `GunFinish` живёт в
+  pwp-core: поменял его — клади в клиент оба jar.
+  Экраны: «Арсенал» (`SkinInventoryScreen`, режим GEAR — стволы, отделки, ножи) и «Мой вид» (режим LOOKS — титул,
+  нашивка, ранги; ссылка в профиле лобби), админ-форма кейсов `CaseAdminScreen` (`CaseAdmin`, `CaseAdminRules`).
 - Ранги ролей: формула — `RoleRank` (pwp-logic `src/progress`, общая с core), ключ роли — `RoleRank.roleKey(кит)`;
   мод шлёт `roleSeconds` в записи матча (не ботов) → core `player_role_time` (`RoleTimeRepository`), профиль и
   `arsenal` отдают `roleTime`; на сервере — `PlayerRoleTime.badge`, в строке игрока — поле `rank` (только своей
   команде), рисует `CosmeticBadges.draw/rank`; значки — `tools/generate_rank_icons.py`.
-- Визуалы основателя («демон»: крылья, нимб, печать, частицы, перелив ника в Tab) — только OWNER в креативе (`FounderFx`,
+- Визуалы основателя («демон»: крылья, нимб, печать, частицы, перелив ника на табло) — только OWNER в креативе (`FounderFx`,
   pwp-logic); кто горит — сервер `FounderService` → `FounderFxPacket`, рисует клиент (`FounderLayer`, `FounderFxClient`).
   Крылья — Icarus с разрешения автора, авторы в `textures/founder/CREDITS.md`; текстуры — `tools/generate_founder_fx.py`.
 - Чат — только через `ChatGuard.filter` (фильтр `config/pwp_chat_filter.txt` + антиспам + мут `/pwpmute`); новый канал чата обязан идти через него.
@@ -188,6 +220,23 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 - Артналёт: расписание (пристрелка → тишина → 3 залпа) и зона (круг/полоса, контур для запрета по мейнам) —
   `ArtilleryPlan` (pwp-logic); зона в `ActiveStrike.zone()` (сохраняется и синхронизируется своей команде), выбор на
   карте — `SquadMapRenderer.artAim` → `CommanderAbilities.UseArtillery`.
+- Подъём раненого: бинтом — любой боец своей команды (`BandageItem`, 8 с, цель запоминается в начале; решение
+  владельца 01.12), аптечкой — только медик (канал `DownedHandler.onReviveInteract`); правила — `CombatRules`.
+  Ход подъёма всем рядом — `ReviveFeedback.progress/stop` (новый способ подъёма обязан слать их) → `ClientRevive`:
+  поза на колене (`RevivePose`, миксин `RevivePoseMixin`), полоса у поднимающего и на экране раненого. Тому, кто
+  стоит над раненым, «позвать медика» не писать (решение владельца 01.12).
+- Голосование за дивизию — `DivisionVote` (pwp-logic) + `DivisionVoteService` (в ожидании; пока идёт —
+  `WarfareWorldData.activeDivision` даёт null и площадки команды ждут), экран `DivisionVoteScreen`.
+- Киты и лимиты в бою — только `WarfareWorldData.effectiveKits` и `KitAccess.rule` (киты фракции + `kits`/`limits`
+  дивизии); `blueKits`/`redKits` напрямую — только редактор. Свой кит дивизии: `kits = [{ base = "<файл кита>", … }]`.
+- Запросы арты — очередь по отрядам `MatchState.artRequests` (`ArtyRequests`); звуки связи — `ClientRadioSounds`
+  (`tools/generate_radio_sounds.py`); флаги и скины «Германии» и «Ополчения» — `tools/generate_faction_art.py`.
+- Смерть игрока не вызывать (`kill()`) изнутри `LivingHurtEvent`: внешний `hurt()` убьёт его второй раз (двойные
+  тикеты и убийства). Добитый лежачий — `DownedHandler.FINISHING`, `forceGiveUp` на его тике.
+- ПКМ по сущности с оружием TaCZ в руках до сервера не доходит (TaCZ отменяет всё, кроме рамок) — как
+  `ClientDrag.onUseKey`, шли взаимодействие сам. Shift + взаимодействие с игроком не отменять
+  (`InteractionEvents.onGlobalEntityInteract` бережёт только инвентарь техники).
+- Название дивизии игроку — `DivisionNames` (lang `pwpwarfare.division.<фракция>.<id>`, три языка; `name` в TOML — ru).
 - Перетаскивание раненого — `DragRules` (pwp-logic) + `DragService` (старт из `DownedHandler.onReviveInteract`, Shift без
   аптечки), клиент — `ClientDrag`; тащащему стрелять нельзя через `MainZoneFireGuard.isFireBlocked`. Живого раненого
   двигает его клиент (`DragRules.followStep`), сервер лишь поправляет при отрыве: телепорт каждый тик ставит позицию
@@ -215,9 +264,16 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
   хозяина-покойника SBW не находит. Новый заряд SBW — его id в `DamageOwner.CHARGES`.
 - Приглашение в отряд — `SquadInvites` (pwp-logic) + `SquadInviteService` (книга в памяти, 60 с); вступление мимо замка —
   только `SquadActions.join(…, invited = true)`.
+- Колонка отрядов K: что можно с бойцом (меню и зоны перетаскивания — один список), ПКМ-меню отряда, «Без отряда» —
+  `SquadColumn` (pwp-logic) → `SquadList`; кнопка строки командира (стать / снять кандидатуру / сложить полномочия) —
+  `CommanderOffice` + `CommanderOfficeService`.
 - Звено: кто-то перестал командовать звеном (ушёл, исключён, переведён, унаследовал отряд) — `SquadActions.passFireteamLead`
   (правило `FireteamRules`), бойцу — тост `notifyMember`. Часы лидера на сервере — `PlayerHours` (из профиля core при входе,
   без отдельного запроса) → `SquadActions.leaderHours` → тег `LeaderHours` в пакете отрядов.
+- Захват точки — как в Squad v2.15, правило `CaptureRules` (pwp-logic): двигает большинство, поровну — оспорена;
+  скорость — от перевеса по кривой Squad (`captureTimeMinutes` карты — время при перевесе 1); вражескую точку сбивают
+  от `captureMinEnemy` своих (Forge-TOML, 3). `|captureRate|` в `PacketSyncPoint` — перевес; шевроны плашки
+  (`CapturePointTile`) — `CaptureBar.arrows/arrowAlpha`, цвет полосы — кто влияет, иначе чей прогресс (`progressSide`).
 - Степень победы — `VictoryDegree` (pwp-logic) от тикетов на GO (`MatchState.blue/redStartTickets`), считает сервер в
   `executeVictory`, клиенту — только код в `PacketOpenVictoryScreen`. Заставка старта боя — `MatchIntroService.send` на GO
   → `MatchIntroOverlay` (вместо /title); значок дивизии — `DivisionIcon` (PNG из `tools/generate_division_icons.py`),

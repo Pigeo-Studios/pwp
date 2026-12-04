@@ -7,7 +7,7 @@
 силуэты, цвет задаётся при рисовании через shader color — WarfareIcon / WDraw.icon). Фигуры —
 в дизайн-сетке 16x16, растеризация в ячейку K.CELL (32) с суперсэмплингом. Результат детерминирован.
 
-Выход: pwp-game/src/main/resources/assets/pwpwarfare/textures/gui/ui/icons.png  (256x224, 8x7)
+Выход: pwp-game/src/main/resources/assets/pwpwarfare/textures/gui/ui/icons.png  (256x256, 8x8)
 
 Раскладка (индекс = col + row*8) — ДОЛЖНА совпадать с client/gui/ui/WarfareIcon.java:
    0 SPAWN_MAIN  1 SPAWN_RALLY  2 SPAWN_FOB  3 LOCK     4 CLOCK   5 MAP     6 SQUAD   7 CHAT
@@ -16,7 +16,8 @@
   24 EDIT       25 PLUS        26 MINUS     27 STAR    28 GRID    29 LAYERS 30 TRASH   31 VEHICLE
   32 MOUSE_LEFT 33 MOUSE_RIGHT 34 HAMMER    35 AMMO    36 SHOVEL  37 WRENCH 38 FLAG    39 EYE
   40 MORTAR     41 ATGM        42 REB       43 REB_MINI 44 BUNKER 45 EMBRASURE 46 WALL_WIRE 47 WALL_1X1
-  48 WALL_2X2   49 WALL_3X3    50 VEHICLE_STATION 51 UAV 52 ARTILLERY 53 CAS
+  48 WALL_2X2   49 WALL_3X3    50 VEHICLE_STATION 51 UAV 52 ARTILLERY 53 CAS 54 M2 55 AGS
+  56 GROUP_COMMAND 57 GROUP_DIRECT 58 GROUP_FIRE 59 GROUP_SPECIALIST (заголовки рядов выбора роли)
 
 Постройки и способности — у каждой свой силуэт (радиалки стройки/снабжения/командира):
 миномёт — труба под углом на плите с двуногой, ПТРК — ракета в трубе на треноге, РЭБ — мачта
@@ -405,6 +406,55 @@ def cas():  # штурмовик: реактивный самолёт сверх
                 (6.8, 6.2), (6.8, 3))
 
 
+def m2():  # пулемёт M2: длинный ствол с дульным срезом, ствольная коробка с рукоятками, тренога и короб
+    barrel = union(rect(7.6, 5.4, 15.6, 7), rect(14.2, 4.6, 15.6, 7.8))
+    receiver = union(rect(2.6, 4, 8.4, 8.4), rect(0.6, 4.4, 2.6, 5.6), rect(0.6, 6.8, 2.6, 8))
+    box = rect(8.8, 8, 11.8, 11)
+    legs = union(line(5.4, 8.4, 1.6, 15.2, 1.7), line(5.4, 8.4, 9, 15.2, 1.7))
+    return union(barrel, receiver, box, legs)
+
+
+def ags():  # АГС-30: широкий короткий ствол, круглый барабан с лентой, тренога
+    barrel = union(rect(7.4, 3.6, 13.2, 7.4), rect(13.2, 2.8, 15.4, 8.2))
+    receiver = rect(2.2, 3, 7.4, 8.6)
+    drum = minus(circle(5, 10.4, 3.4), circle(5, 10.4, 1.2))
+    legs = union(line(8.2, 7.4, 13.6, 15.2, 1.7), line(8.2, 7.4, 8.8, 15.2, 1.7), line(2.8, 12.4, 1.4, 15.2, 1.7))
+    return union(barrel, receiver, drum, legs)
+
+
+def _group_badge():
+    """Знак-заголовок ряда ролей: залитый шестиугольник во всю ячейку (значки ролей — контурные, этот — сплошной)."""
+    return poly((8, 0.4), (15.2, 4.2), (15.2, 11.8), (8, 15.6), (0.8, 11.8), (0.8, 4.2))
+
+
+def _star_points(cx, cy, n, r_out, r_in, start=-90):
+    pts = []
+    for i in range(2 * n):
+        a = math.radians(start + 180.0 * i / n)
+        r = r_out if i % 2 == 0 else r_in
+        pts.append((cx + r * math.cos(a), cy + r * math.sin(a)))
+    return pts
+
+
+def group_command():  # группа «Командование и поддержка»: знак с прорезью-звездой
+    return minus(_group_badge(), poly(*_star_points(8, 8.4, 5, 5.0, 2.1)))
+
+
+def group_direct():  # группа «Прямой бой»: знак с прорезью — двойной шеврон вверх
+    def chev(y):
+        return poly((8, y), (12.4, y + 4), (12.4, y + 6), (8, y + 2.2), (3.6, y + 6), (3.6, y + 4))
+    return minus(_group_badge(), union(chev(3.2), chev(7.6)))
+
+
+def group_fire():  # группа «Огневая поддержка»: знак с прорезью — разрыв (восьмилучевой)
+    return minus(_group_badge(), poly(*_star_points(8, 8, 8, 5.4, 2.4, start=-90)))
+
+
+def group_specialist():  # группа «Специалисты»: знак с прорезью — молния
+    bolt = poly((9.8, 2.6), (4.4, 9), (7.6, 9), (6.2, 13.6), (11.6, 7), (8.4, 7))
+    return minus(_group_badge(), bolt)
+
+
 ICONS = [
     spawn_main(), spawn_rally(), spawn_fob(), lock(), clock(), map_icon(), squad(), chat(),
     rules(), team(), ticket(), deploy(), person(), backpack(), compass(), target(),
@@ -412,9 +462,10 @@ ICONS = [
     edit(), plus(), minus_icon(), star(), grid(), layers(), trash(), vehicle(),
     mouse(True), mouse(False), hammer(), ammo(), shovel(), wrench(), flag_icon(), eye(),
     mortar(), atgm(), reb(), reb_mini(), bunker(), embrasure(), wall_wire(), wall_1x1(),
-    wall_2x2(), wall_3x3(), vehicle_station(), uav(), artillery(), cas(),
+    wall_2x2(), wall_3x3(), vehicle_station(), uav(), artillery(), cas(), m2(), ags(),
+    group_command(), group_direct(), group_fire(), group_specialist(),
 ]
-COLS, ROWS = 8, 7
+COLS, ROWS = 8, 8
 
 
 def atlas():

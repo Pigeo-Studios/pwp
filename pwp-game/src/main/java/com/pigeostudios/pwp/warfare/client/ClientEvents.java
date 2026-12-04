@@ -14,7 +14,6 @@ import com.pigeostudios.pwp.warfare.item.SupplyTruckMarkerItem;
 import com.pigeostudios.pwp.warfare.item.VehicleMarkerItem;
 import com.pigeostudios.pwp.warfare.network.PacketApplyMarker;
 import com.pigeostudios.pwp.warfare.network.PacketCMDVote;
-import com.pigeostudios.pwp.warfare.network.PacketConfirmArtStrike;
 import com.pigeostudios.pwp.warfare.network.PacketDebugFill;
 import com.pigeostudios.pwp.warfare.network.PacketHandler;
 import com.pigeostudios.pwp.warfare.network.PacketPlacePing;
@@ -146,6 +145,7 @@ public class ClientEvents {
             }
             // рация B/G: канал на сервер + микрофон SVC (без игрока — сброс на «рядом» без пакета)
             RadioPtt.tick(mc);
+            ClientRadioSounds.tick(mc);
         }
     }
 
@@ -289,12 +289,21 @@ public class ClientEvents {
     public static void onKeyInput(Key event) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player != null) {
-            if (event.getAction() == 1 && ModKeyBindings.ART_CONFIRM_KEY.matches(event.getKey(), event.getScanCode())) {
-                PacketHandler.INSTANCE.sendToServer(new PacketConfirmArtStrike(true));
+            // общие «принять / отклонить» (PageUp / PageDown) — верхнему запросу очереди: арта, приглашение в отряд,
+            // голосование за командира, «готовы» (ClientRequests, решение владельца №5). Только в игре: PageUp в чате
+            // листает чат, а не подтверждает арту
+            if (event.getAction() == 1
+                    && mc.screen == null
+                    && ModKeyBindings.ART_CONFIRM_KEY.matches(event.getKey(), event.getScanCode())) {
+                ClientRequests.answer(mc, true);
+                return;
             }
 
-            if (event.getAction() == 1 && ModKeyBindings.ART_DENY_KEY.matches(event.getKey(), event.getScanCode())) {
-                PacketHandler.INSTANCE.sendToServer(new PacketConfirmArtStrike(false));
+            if (event.getAction() == 1
+                    && mc.screen == null
+                    && ModKeyBindings.ART_DENY_KEY.matches(event.getKey(), event.getScanCode())) {
+                ClientRequests.answer(mc, false);
+                return;
             }
 
             String myTeam =
@@ -357,18 +366,22 @@ public class ClientEvents {
                     }
                 }
 
+                // карта M: в игре или поверх карточки «Ранен» (как в Squad: раненый смотрит карту, закрыл — снова
+                // карточка); то же нажатие M, которое закрыло карту, не открывает её снова
                 if (event.getAction() == 1
                         && ModKeyBindings.OPEN_MAP_KEY.matches(event.getKey(), event.getScanCode())
-                        && mc.screen == null
-                        && !ClientData.isMapOpen) {
-                    mc.setScreen(new SquadMapScreen());
+                        && (mc.screen == null || mc.screen instanceof DownedScreen)
+                        && !ClientData.isMapOpen
+                        && !SquadMapScreen.justClosedByKey()) {
+                    mc.setScreen(new SquadMapScreen(mc.screen));
                 }
 
-                // быстрая карта: своя клавиша (Caps Lock) и Tab вместе с табло — карту по Tab игроки ждут по
-                // привычке (плейтест 29.11), табло при этом сдвигается левее карты (ScoreboardOverlay)
-                if (ModKeyBindings.SHOW_MAP_KEY.matches(event.getKey(), event.getScanCode())
-                        || mc.options.keyPlayerList.matches(event.getKey(), event.getScanCode())) {
-                    if (event.getAction() == 1) {
+                // быстрая карта: только своя клавиша (по умолчанию Tab, решение владельца 02.12); табло — отдельная
+                // клавиша списка игроков (по умолчанию тильда), см. KeyDefaultsMigration. Forge шлёт InputEvent.Key и
+                // при открытом экране: Tab в чате (дополнение ника) карту не включает, отпускание гасит всегда
+                if (ModKeyBindings.SHOW_MAP_KEY.matches(event.getKey(), event.getScanCode())) {
+                    // карточка «Ранен» — не помеха: раненый держит Tab и смотрит боковую карту, как раньше
+                    if (event.getAction() == 1 && (mc.screen == null || mc.screen instanceof DownedScreen)) {
                         ClientData.isMapOpen = true;
                     } else if (event.getAction() == 0) {
                         ClientData.isMapOpen = false;

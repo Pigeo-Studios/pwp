@@ -40,6 +40,12 @@ public class ModSounds {
     public static final RegistryObject<SoundEvent> REEL_TOP = registerSoundEvent("reel_top");
     public static final RegistryObject<SoundEvent> REEL_COUNT = registerSoundEvent("reel_count");
     public static final RegistryObject<SoundEvent> REEL_TOTAL = registerSoundEvent("reel_total");
+    /** Связь: щелчки рации и метка отряда (свой синтез — tools/generate_radio_sounds.py). */
+    public static final RegistryObject<SoundEvent> RADIO_CLICK_ON = registerSoundEvent("radio_click_on");
+
+    public static final RegistryObject<SoundEvent> RADIO_CLICK_OFF = registerSoundEvent("radio_click_off");
+    public static final RegistryObject<SoundEvent> SQUAD_MARK = registerSoundEvent("squad_mark");
+
     public static final Map<String, List<RegistryObject<SoundEvent>>> FACTION_SCREAMS = new HashMap<>();
 
     private static RegistryObject<SoundEvent> registerSoundEvent(String name) {

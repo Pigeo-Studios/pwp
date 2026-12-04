@@ -44,7 +44,17 @@ public final class WHud {
      */
     public static boolean hudVisible() {
         Minecraft mc = Minecraft.getInstance();
-        return mc.player != null && mc.level != null && !mc.options.hideGui;
+        return mc.player != null && mc.level != null && !mc.options.hideGui && !coveredByScreen(mc.screen);
+    }
+
+    /**
+     * HUD v2: под полноэкранным меню (K, M, табло-экраны, настройки) боевой HUD не рисуется — как у Squad. Компас, список
+     * отряда, карточка запроса и баннеры просвечивали поверх шапки и карты (живая проба 03.12). Под чатом и радиалками
+     * HUD остаётся: это часть боя. Без флага — как раньше (HUD и под экранами).
+     */
+    public static boolean coveredByScreen(net.minecraft.client.gui.screens.Screen s) {
+        if (s == null || !com.pwp.coreclient.ui.hud.HudV2.on()) return false;
+        return !(s instanceof net.minecraft.client.gui.screens.ChatScreen) && !(s instanceof WarfareRadialScreen);
     }
 
     /**
@@ -137,7 +147,9 @@ public final class WHud {
         int vw = value == null ? 0 : font.width(value);
         int vx = w - HudTheme.PAD_X - vw;
         if (title != null) {
-            Component t = UIDraw.ellipsize(font, title, Math.max(0, vx - HudTheme.PAD_X - tx));
+            // без значения справа заголовку доступна вся плашка, иначе резался на ровном месте («Поднять бинт…»)
+            int right = vw == 0 ? w - HudTheme.PAD_X : vx - HudTheme.PAD_X;
+            Component t = UIDraw.ellipsize(font, title, Math.max(0, right - tx));
             UIDraw.text(g, font, t, tx, ty, UIDraw.fade(HudTheme.VALUE, o), true);
         }
         HudDraw.text(g, font, value, vx, ty, UIDraw.fade(valueColor, o), true);

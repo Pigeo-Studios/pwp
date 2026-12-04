@@ -13,7 +13,7 @@ import net.minecraftforge.event.entity.player.PlayerEvent;
 
 /**
  * Что другие видят у игрока (этап 8 беты): надетый титул и нашивка. Сервер держит их в памяти — заполняет вход
- * ({@link CosmeticService#loadForPlayer}) и каждая экипировка; читают табло Tab ({@code ScoreboardData} — только
+ * ({@link CosmeticService#loadForPlayer}) и каждая экипировка; читают табло (тильда) ({@code ScoreboardData} — только
  * своей команде, как подробности отряда) и экран итогов. Клиенту уходит только {@link #write} внутри ответов,
  * которые уже прошли видимость.
  */

@@ -17,6 +17,53 @@ class CaptureBarTest {
     }
 
     @Test
+    void progressSideKeepsVictimColorWhileNeutralizing() {
+        // BLUE сбивает прогресс RED на нейтральной точке — полоса остаётся красной
+        assertEquals("RED", CaptureBar.progressSide("NEUTRAL", "BLUE", -2, "NONE"));
+        assertEquals("BLUE", CaptureBar.progressSide("NEUTRAL", "RED", -1, "NONE"));
+        assertEquals("BLUE", CaptureBar.progressSide("NEUTRAL", "BLUE", 2, "RED"));
+        assertEquals("RED", CaptureBar.progressSide("RED", "BLUE", -3, "BLUE"));
+        assertEquals("RED", CaptureBar.progressSide("NEUTRAL", "NONE", 0, "RED"));
+        assertEquals("NONE", CaptureBar.progressSide("NEUTRAL", "NONE", 0, null));
+    }
+
+    @Test
+    void fillDirectionFollowsRate() {
+        assertEquals(1, CaptureBar.fillDirection(2, false, false));
+        assertEquals(-1, CaptureBar.fillDirection(-3, false, false));
+        assertEquals(0, CaptureBar.fillDirection(0, false, false));
+        assertEquals(0, CaptureBar.fillDirection(2, true, false));
+        assertEquals(0, CaptureBar.fillDirection(-2, false, true));
+    }
+
+    @Test
+    void arrowsGrowWithAdvantage() {
+        assertEquals(0, CaptureBar.arrows(0));
+        assertEquals(1, CaptureBar.arrows(1));
+        assertEquals(1, CaptureBar.arrows(-2));
+        assertEquals(2, CaptureBar.arrows(3));
+        assertEquals(2, CaptureBar.arrows(-5));
+        assertEquals(3, CaptureBar.arrows(6));
+        assertEquals(3, CaptureBar.arrows(12));
+    }
+
+    @Test
+    void arrowWaveRunsBackToFrontFasterWithAdvantage() {
+        // перевес 1: период 900 мс, 3 шеврона — голова волны идёт от заднего (0) к переднему (2)
+        float back = CaptureBar.arrowAlpha(0, 3, 225, 1);
+        float front = CaptureBar.arrowAlpha(2, 3, 225, 1);
+        org.junit.jupiter.api.Assertions.assertTrue(back > front);
+        org.junit.jupiter.api.Assertions.assertTrue(
+                CaptureBar.arrowAlpha(2, 3, 675, 1) > CaptureBar.arrowAlpha(0, 3, 675, 1));
+        // перевес 8 — в 2,2 раза быстрее: через 409 мс волна уже прошла полный круг
+        assertEquals(CaptureBar.arrowAlpha(1, 3, 0, 8), CaptureBar.arrowAlpha(1, 3, 409, 8), 1e-6);
+        for (long t = 0; t < 2000; t += 37) {
+            float a = CaptureBar.arrowAlpha(1, 3, t, 4);
+            org.junit.jupiter.api.Assertions.assertTrue(a >= 0.4F && a <= 1F);
+        }
+    }
+
+    @Test
     void signedPositionPutsBlueLeftRedRight() {
         assertEquals(-1F, CaptureBar.signed("BLUE", 1F), 1e-6);
         assertEquals(0.4F, CaptureBar.signed("RED", 0.4F), 1e-6);

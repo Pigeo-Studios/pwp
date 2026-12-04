@@ -1,2 +1,3 @@
 role = "hmg"
-primary = { gun = "lwmmg", muzzle = "tacz:muzzle_compensator_trident", grip = "gucci_attachments:grip_bipod1" }
+primary = { gun = "fn_evolys", muzzle = "tacz:muzzle_compensator_trident", grip = "gucci_attachments:grip_bipod1" }
+hmg_mags = 4

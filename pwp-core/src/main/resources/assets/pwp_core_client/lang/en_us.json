@@ -989,7 +989,7 @@
     "pwp_core.hub.stats.title": "Statistics",
     "pwp_core.hub.stats.desc": "Your profile, rank and the leaderboard",
     "pwp_core.hub.arsenal.title": "Arsenal",
-    "pwp_core.hub.arsenal.desc": "Skins, titles and patches: equip, buy, earn",
+    "pwp_core.hub.arsenal.desc": "Weapon and knife skins: equip, buy, salvage duplicates",
     "pwp_core.hub.shop.title": "Shop",
     "pwp_core.hub.shop.desc": "Buy for Coins — an Arsenal tab",
     "pwp_core.hub.discord.title": "Link Discord",
@@ -1203,5 +1203,17 @@
     "pwp_core.admin.feedback.where": "Where",
     "pwp_core.admin.feedback.pos": "Position",
     "pwp_core.hub.cosmetics_admin.title": "Cosmetics",
-    "pwp_core.hub.cosmetics_admin.desc": "Create a skin, title or patch with a Coins price; grant to a player or the beta"
+    "pwp_core.hub.cosmetics_admin.desc": "Create a skin, title or patch with a Coins price; grant to a player or the beta",
+    "pwp_core.hub.cases.title": "Cases",
+    "pwp_core.hub.cases.desc": "Knife cases for Coins — open chances",
+    "pwp_core.hub.looks.title": "My look",
+    "pwp_core.hub.looks.desc": "Title, patch and role ranks — what others see next to your name",
+    "pwp_core.profile.looks": "✎ My look",
+    "pwp_core.hub.cases_admin.title": "Cases",
+    "pwp_core.hub.cases_admin.desc": "Contents, grades, weights and price — without typing ids",
+    "pwp_core.skin.finish.unknown": "No finish %s",
+    "pwp_core.skin.finish.off": "Finish trial off — your equipped finish is back",
+    "pwp_core.skin.finish.set": "Trying %s, wear %s (%s) — until you relog",
+    "pwp_core.faction.germany": "Germany",
+    "pwp_core.faction.militia": "Militia"
 }

@@ -1,0 +1,2 @@
+role = "marksman"
+primary = { gun = "svd_dragunov", scope = "tacz:scope_elcan_4x" }

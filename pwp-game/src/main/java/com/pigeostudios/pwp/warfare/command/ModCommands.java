@@ -801,6 +801,8 @@ public class ModCommands {
                                                                 "redfor",
                                                                 "insurgency",
                                                                 "pmc",
+                                                                "germany",
+                                                                "militia",
                                                                 "clear"),
                                                         builder))
                                                 .executes(ctx -> setFaction(

@@ -64,11 +64,15 @@ public final class MapHud {
         Rect a = v.area();
         // только под курсором: без него «-- Зум 22.6» висела поверх значка игрока на малой карте меню K (GUI 3–4)
         if (!a.contains(mx, my)) return;
-        String kp = MapView.kp(v.worldX(mx), v.worldZ(my));
+        // курсор над картой, но вне карты матча (поля за краем зоны) — квадрата нет: раньше колонка «?» («?3 Зум 3.0»)
+        boolean inGrid = MapView.inGrid(v.worldX(mx), v.worldZ(my));
+        boolean wide = a.w() >= WTheme.MAP_SCALE_MAX_PX * 3;
+        if (!inGrid && !wide) return;
+        String kp = inGrid ? MapView.kp(v.worldX(mx), v.worldZ(my)) : "";
         Component t = Component.literal(kp);
         // зум — только на широкой карте: на малой плашка короче и не закрывает метки
-        if (a.w() >= WTheme.MAP_SCALE_MAX_PX * 3)
-            t = Component.literal(kp + "  ")
+        if (wide)
+            t = Component.literal(inGrid ? kp + "  " : "")
                     .append(Component.translatable("gui.pwpwarfare.map.zoom", String.format("%.1f", v.bpp())));
         int lh = font.lineHeight + Spacing.XS;
         int w = font.width(t) + WTheme.ICON_SMALL + 3 * Spacing.XS;

@@ -3,7 +3,7 @@
 faction = "Украина"
 frag = { id = "superbwarfare:rgo_grenade", Count = 2 }
 knife = { id = "lrtactical:melee", Count = 1, tag = { MeleeWeaponId = "cs2_wt:m9" } }
-knife_officer = { id = "lrtactical:melee", Count = 1, tag = { MeleeWeaponId = "cs2_wt:m9emerald" } }
+knife_officer = { id = "lrtactical:melee", Count = 1, tag = { MeleeWeaponId = "cs2_wt:m9" } }
 helmet = { id = "warbornrenewed:opscore-mm14", Count = 1, tag = { Damage = 0, HideFlags = 2 } }
 vest = { id = "warbornrenewed:warmor-mm14", Count = 1, tag = { Damage = 0, HideFlags = 2 } }
 helmet_officer = { id = "warbornrenewed:gpngv-nato-wood", Count = 1, tag = { Damage = 0, HideFlags = 2 } }
@@ -17,6 +17,7 @@ medic_bandage = { id = "pwp_medicine:bandage", Count = 10 }
 gl = { gun = "m320t" }
 lat_launcher = { id = "vvp:at4", Count = 1, tag = { GunData = { Ammo = 1 } } }
 lat_rocket = { id = "superbwarfare:rpg_rocket_standard", Count = 1 }
+lat_name = "AT4"
 suppressor = "tacz:muzzle_silencer_phantom_s1"
 lmg_mags = 4
 hmg_mags = 3
@@ -26,6 +27,8 @@ hat_round = { id = "superbwarfare:javelin_missile", Count = 1 }
 hat_name = "Javelin"
 sapper_mine = { id = "superbwarfare:tm_62", Count = 2 }
 sapper_mine2 = { id = "superbwarfare:claymore_mine", Count = 2 }
+# вариант сапёра (спец-слот): другие мины вместо основных
+sapper_mine_alt = { id = "superbwarfare:blu_43_mine", Count = 2 }
 ghillie_helmet = { id = "warbornrenewed:ghillie-helmet-jungle", Count = 1, tag = { Damage = 0, HideFlags = 2 } }
 ghillie_body = { id = "warbornrenewed:ghillie-body-jungle", Count = 1, tag = { Damage = 0, HideFlags = 2 } }
 ghillie_legs = { id = "warbornrenewed:ghillie-legs-jungle", Count = 1, tag = { Damage = 0, HideFlags = 2 } }

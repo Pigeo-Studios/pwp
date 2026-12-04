@@ -2,15 +2,13 @@ package com.pigeostudios.pwp.warfare.client.gui.deploy;
 
 import com.pigeostudios.pwp.warfare.client.gui.ui.AnimMap;
 import com.pigeostudios.pwp.warfare.client.gui.ui.WDraw;
-import com.pigeostudios.pwp.warfare.client.gui.ui.WTheme;
 import com.pigeostudios.pwp.warfare.client.gui.ui.WarfareIcon;
 import com.pigeostudios.pwp.warfare.kit.LoadoutVariant;
 import com.pwp.coreclient.gui.theme.PWPTheme;
 import com.pwp.coreclient.gui.theme.PWPTheme.Colors;
-import com.pwp.coreclient.gui.theme.PWPTheme.Spacing;
 import com.pwp.coreclient.ui.UIDraw;
 import com.pwp.coreclient.ui.UITooltip;
-import com.pwp.coreclient.ui.layout.Align;
+import com.pwp.coreclient.ui.layout.DeployKitLayout;
 import com.pwp.coreclient.ui.layout.Rect;
 import java.util.ArrayList;
 import java.util.List;
@@ -19,94 +17,87 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 
 /**
- * Снаряжение выбранного кита, как экран роли в Squad: слоты (СТВОЛ/ВТОРИЧКА/ГРАНАТЫ/СПЕЦ) плашкой «ствол · вариант»,
- * под слотом с вариантами — всегда видимая строка кнопок «Мушка / Коллиматор / Оптика» (иконка + подпись), выбранная
- * подсвечена; узко — кнопки столбиком. Рюкзак — рядом иконок, внизу — описание роли. Раньше варианты прятались в
- * выпадающий список, который раскрывался при наведении (панель прыгала) или кликом по плашке.
+ * Панель снаряжения, как у Squad (SQUAD_KIT_MENU.md §2, кадр J_0019): «ОСНОВНОЕ ОРУЖИЕ», полное имя ствола с обвесами
+ * через « + », крупный силуэт; «ЗАПАСНОЕ» и «ОСОБОЕ» — два блока в строку; «РЮКЗАК» — значки без рамок (гранаты, бинты
+ * и прочее); внизу — имя ствола и четыре строки цифр ({@link GunStats}). Раскладка — {@link DeployKitLayout#loadout}.
  *
- * <p>Раскладка — одна функция {@link #layout}, общая для рисования и клика.
+ * <p>Варианты ствола — по клику на блок: окно плиток в 2 колонки поверх колонки ролей и точек
+ * ({@link DeployKitLayout#variants}): имя в две строки, силуэт, ёмкость магазина в углу; выбранная подсвечена. Выбрал —
+ * окно закрывается. Раньше — ряд кнопок «Мушка / Коллиматор / Оптика» под слотом.
  */
 @OnlyIn(Dist.CLIENT)
 public class LoadoutPanel {
-    private record Alt(int index, Rect rect) {}
-
-    private record SlotRow(DeployData.LoadoutSlot slot, Rect label, Rect bar, List<Alt> alts, boolean column) {}
-
-    /** Минимальная ширина кнопки варианта в строке; уже — кнопки столбиком. */
-    private static final int CHIP_MIN_W = 52;
-
-    private record Layout(DeployData.KitRecord kit, Rect title, List<SlotRow> rows, Rect description) {}
-
     private final AnimMap hover = new AnimMap();
-    /** Наведённый вариант/плашка («кит:слот#индекс») и с какого момента — подсказка после задержки UITooltip. */
+    /** Открытое окно вариантов: метка слота (PRIMARY/SECONDARY/…) или null. */
+    private String openSlot;
+    /** Наведённый блок и с какого момента (подсказка после задержки UITooltip). */
     private String hoverKey;
 
     private long hoverSince;
 
-    private static Optional<DeployData.KitRecord> kit(String name) {
+    /** Кит, которого нет в {@link DeployData#kits} (предпросмотр кита из списка предметов), или null. */
+    public DeployData.KitRecord fixedKit;
+
+    private Optional<DeployData.KitRecord> kit(String name) {
+        if (fixedKit != null && fixedKit.name().equals(name)) return Optional.of(fixedKit);
         return DeployData.kits.stream().filter(k -> k.name().equals(name)).findFirst();
     }
 
-    static Component slotLabel(String label) {
-        return switch (label) {
-            case "PRIMARY", "SECONDARY", "THROWABLE", "SPECIAL", "BACKPACK" -> Component.translatable(
-                    "gui.pwpwarfare.deploy.slot." + label.toLowerCase());
-            default -> Component.literal(label);
-        };
+    /** Окно вариантов открыто — экран отдаёт ему клики первым. */
+    public boolean windowOpen() {
+        return openSlot != null;
     }
 
-    private Layout layout(Rect area, String selectedKit) {
-        var ko = kit(selectedKit);
-        if (ko.isEmpty()) return null;
-        DeployData.KitRecord kit = ko.get();
-        Rect title = area.top(WTheme.SLOT_BAR_H + Spacing.XXS);
-        int y = title.bottom() + Spacing.XS;
-        List<SlotRow> rows = new ArrayList<>();
-        for (DeployData.LoadoutSlot slot : kit.loadout()) {
-            if (y + WTheme.SLOT_LABEL_H + WTheme.SLOT_BAR_H > area.bottom()) break;
-            Rect label = Rect.of(area.x(), y, area.w(), WTheme.SLOT_LABEL_H);
-            Rect bar = Rect.of(area.x(), label.bottom(), area.w(), WTheme.SLOT_BAR_H);
-            y = bar.bottom() + WTheme.SLOT_GAP;
-            boolean pack = slot.label().equals("BACKPACK");
-            boolean hasAlt = !pack && slot.hasAlternatives();
-            List<Alt> alts = new ArrayList<>();
-            boolean column = false;
-            if (hasAlt) {
-                int n = slot.options().size();
-                int gap = Spacing.XXS;
-                int chipW = (area.w() - gap * (n - 1)) / n;
-                column = chipW < CHIP_MIN_W;
-                int ay = bar.bottom() + 1;
-                if (column) {
-                    for (int i = 0; i < n; i++) {
-                        alts.add(new Alt(
-                                i, Rect.of(area.x() + Spacing.SM, ay, area.w() - Spacing.SM, WTheme.SLOT_ALT_H)));
-                        ay += WTheme.SLOT_ALT_H + 1;
-                    }
-                } else {
-                    for (int i = 0; i < n; i++) {
-                        int cx = area.x() + i * (chipW + gap);
-                        int w = i == n - 1 ? area.right() - cx : chipW;
-                        alts.add(new Alt(i, Rect.of(cx, ay, w, WTheme.SLOT_ALT_H)));
-                    }
-                    ay += WTheme.SLOT_ALT_H + 1;
+    public void closeWindow() {
+        openSlot = null;
+    }
+
+    /** Открыть окно вариантов слота (предпросмотр кита открывает его сразу, как окно выбора Squad A_2149). */
+    public void openWindow(String slotLabel) {
+        openSlot = slotLabel;
+    }
+
+    private static DeployData.LoadoutSlot slot(DeployData.KitRecord kit, String label) {
+        for (var s : kit.loadout()) if (s.label().equals(label)) return s;
+        return null;
+    }
+
+    /** Предмет рюкзака и слот, к которому он относится (у гранат с вариантами — клик открывает окно). */
+    private record PackItem(ItemStack stack, DeployData.LoadoutSlot slot) {}
+
+    /** Рюкзак как у Squad: выбранные гранаты и всё из BACKPACK, плюс слоты без своего блока. */
+    private static List<PackItem> packItems(DeployData.KitRecord kit) {
+        List<PackItem> out = new ArrayList<>();
+        for (var s : kit.loadout()) {
+            switch (s.label()) {
+                case "PRIMARY", "SECONDARY", "SPECIAL" -> {}
+                case "BACKPACK" -> {
+                    for (var o : s.options()) out.add(new PackItem(o.stack(), null));
                 }
-                y = ay + WTheme.SLOT_GAP;
+                default -> {
+                    if (!s.options().isEmpty())
+                        out.add(new PackItem(s.options().get(selected(kit, s)).stack(), s));
+                }
             }
-            rows.add(new SlotRow(slot, label, bar, alts, column));
         }
-        Rect desc = Rect.of(area.x(), y + Spacing.XS, area.w(), Math.max(0, area.bottom() - y - Spacing.XS));
-        return new Layout(kit, title, rows, desc);
+        return out;
+    }
+
+    private static ItemStack selectedStack(DeployData.KitRecord kit, DeployData.LoadoutSlot s) {
+        return s == null || s.options().isEmpty()
+                ? ItemStack.EMPTY
+                : s.options().get(selected(kit, s)).stack();
     }
 
     public void render(GuiGraphics g, Rect area, int mx, int my, String selectedKit, float o) {
         Font font = Minecraft.getInstance().font;
-        Layout l = layout(area, selectedKit);
-        if (l == null) {
+        var ko = kit(selectedKit);
+        if (ko.isEmpty()) {
             WDraw.emptyState(
                     g,
                     font,
@@ -117,178 +108,249 @@ public class LoadoutPanel {
                     o);
             return;
         }
-        DeployData.KitRecord kit = l.kit();
-        boolean avail = kit.available();
-        // шапка кита
-        Rect t = l.title();
-        WDraw.well(g, t, o);
-        UIDraw.accentBar(
-                g,
-                t.x(),
-                t.y(),
-                t.h(),
-                Spacing.ACCENT_BAR_SELECTED,
-                UIDraw.fade(avail ? Colors.ACCENT : WTheme.STATUS_BAD, o));
-        Component state = avail
-                ? Component.translatable("gui.pwpwarfare.deploy.loadout.title")
-                : Component.translatable("gui.pwpwarfare.deploy.loadout.unavailable");
-        int sw = WDraw.pillWidth(font, state);
-        boolean pill = t.w() > sw + Spacing.XXL * 2;
-        if (pill)
-            WDraw.pill(
+        DeployData.KitRecord kit = ko.get();
+        List<PackItem> pack = packItems(kit);
+        var l = DeployKitLayout.loadout(area, font.lineHeight, pack.size());
+        boolean windowOn = openSlot != null;
+        String hov = null;
+        ItemStack hovStack = ItemStack.EMPTY;
+
+        // ОСНОВНОЕ ОРУЖИЕ: подпись, полное имя, силуэт
+        var primary = slot(kit, "PRIMARY");
+        label(g, font, l.primaryLabel(), "pwp_ui_game.deploy.slot.primary", o);
+        ItemStack gun = selectedStack(kit, primary);
+        if (!gun.isEmpty()) {
+            DeployText.wrap(
                     g,
                     font,
-                    t.right() - sw - Spacing.XS,
-                    t.centerY() - WDraw.pillHeight(font) / 2,
-                    state,
-                    avail ? PWPTheme.Text.MUTED : WTheme.STATUS_BAD,
-                    o);
-        WDraw.text(
-                g,
-                font,
-                Component.literal(DeployData.getDisplayName(kit.name())),
-                t.inset(Spacing.SM, 0, pill ? sw + Spacing.SM * 2 : Spacing.XS, 0),
-                Align.START,
-                avail ? PWPTheme.Colors.TEXT_ACCENT : WTheme.STATUS_BAD,
-                true,
-                o);
+                    fullName(gun),
+                    l.primaryName().inset(0, 1, 0, 0),
+                    UIDraw.fade(PWPTheme.Text.BODY, o),
+                    false,
+                    false,
+                    false);
+        }
+        if (box(g, font, l.primaryBox(), kit, primary, mx, my, windowOn, o)) {
+            hov = "PRIMARY";
+            hovStack = gun;
+        }
 
-        for (SlotRow row : l.rows()) renderSlot(g, font, kit, row, mx, my, o);
-        renderTooltip(g, kit, l, mx, my, o);
+        // ЗАПАСНОЕ · ОСОБОЕ
+        var side = slot(kit, "SECONDARY");
+        var special = slot(kit, "SPECIAL");
+        label(g, font, l.sideLabel(), "pwp_ui_game.deploy.slot.side", o);
+        label(g, font, l.specialLabel(), "pwp_ui_game.deploy.slot.special", o);
+        if (box(g, font, l.sideBox(), kit, side, mx, my, windowOn, o)) {
+            hov = "SECONDARY";
+            hovStack = selectedStack(kit, side);
+        }
+        if (box(g, font, l.specialBox(), kit, special, mx, my, windowOn, o)) {
+            hov = "SPECIAL";
+            hovStack = selectedStack(kit, special);
+        }
 
-        Rect d = l.description();
-        if (d.h() > font.lineHeight * 2
-                && kit.description() != null
-                && !kit.description().isEmpty()) {
-            UIDraw.hline(g, d.x(), d.right(), d.y(), UIDraw.fade(PWPTheme.Styles.Glass.BORDER, o * 0.5F));
-            WDraw.paragraph(
+        // РЮКЗАК — значки без рамок
+        label(g, font, l.packLabel(), "pwp_ui_game.deploy.slot.backpack", o);
+        for (int i = 0; i < l.packCells().size(); i++) {
+            Rect c = l.packCells().get(i);
+            PackItem it = pack.get(i);
+            boolean over = !windowOn && c.contains(mx, my);
+            if (over) UIDraw.rect(g, c, UIDraw.fade(PWPTheme.Styles.Cell.BG_HOVER, o));
+            int ix = c.x() + (c.w() - 16) / 2, iy = c.y() + (c.h() - 16) / 2;
+            g.renderFakeItem(it.stack(), ix, iy);
+            g.renderItemDecorations(font, it.stack(), ix, iy);
+            if (over) {
+                hov = "pack" + i;
+                hovStack = it.stack();
+            }
+        }
+        if (pack.size() > l.packCells().size()) {
+            // не влезло (минимальное окно) — число скрытых, а не обрезанный ряд
+            Component more = Component.translatable(
+                    "pwp_ui_game.deploy.pack.more", pack.size() - l.packCells().size());
+            DeployText.fitRight(
                     g,
                     font,
-                    Component.literal(kit.description()),
-                    d.inset(Spacing.XXS, Spacing.XS, Spacing.XXS, 0),
-                    PWPTheme.Spacing.REASON_LINES_MAX,
-                    PWPTheme.Text.MUTED,
+                    more,
+                    l.packLabel().right(),
+                    l.packLabel().y() + 1,
+                    l.packLabel().w() / 2,
+                    UIDraw.fade(PWPTheme.Text.MUTED, o));
+        }
+
+        // сведения о стволе: черта, имя, четыре строки цифр
+        if (!l.statRows().isEmpty() && !gun.isEmpty()) {
+            Rect rule = l.statsRule();
+            UIDraw.hline(g, rule.x(), rule.right(), rule.y(), UIDraw.fade(PWPTheme.Styles.Glass.BORDER, o * 0.6F));
+            DeployText.fit(
+                    g,
+                    font,
+                    Component.literal(LoadoutVariant.baseName(gun.getHoverName().getString())),
+                    l.statsTitle().x(),
+                    l.statsTitle().y() + 1,
+                    l.statsTitle().w(),
+                    UIDraw.fade(PWPTheme.Text.HEADING, o),
+                    false);
+            List<Component> stats = GunStats.lines(gun);
+            for (int i = 0; i < l.statRows().size() && i < stats.size(); i++) {
+                Rect r = l.statRows().get(i);
+                DeployText.fit(
+                        g, font, stats.get(i), r.x(), r.y() + 1, r.w(), UIDraw.fade(PWPTheme.Text.MUTED, o), false);
+            }
+        }
+
+        // подсказка предмета под курсором (имя и обвесы; у слота с вариантами — «нажмите — варианты»)
+        if (hov == null || !hov.equals(hoverKey)) hoverSince = System.currentTimeMillis();
+        hoverKey = hov;
+        if (!hovStack.isEmpty() && System.currentTimeMillis() - hoverSince >= UITooltip.delayMs()) {
+            List<Component> lines = attachmentLines(hovStack);
+            DeployData.LoadoutSlot hs = hov == null ? null : slot(kit, hov);
+            if (hs != null && hs.hasAlternatives()) {
+                lines.add(Component.translatable(
+                                "pwp_ui_game.deploy.variants.open", hs.options().size())
+                        .withStyle(st -> st.withColor(Colors.TEXT_ACCENT)));
+            }
+            var mc = Minecraft.getInstance();
+            UITooltip.render(
+                    g,
+                    new UITooltip.Content(hovStack.getHoverName(), lines),
+                    mx,
+                    my,
+                    mc.getWindow().getGuiScaledWidth(),
+                    mc.getWindow().getGuiScaledHeight(),
                     o);
         }
     }
 
-    private void renderSlot(GuiGraphics g, Font font, DeployData.KitRecord kit, SlotRow row, int mx, int my, float o) {
-        DeployData.LoadoutSlot slot = row.slot();
-        String key = kit.name() + ":" + slot.label();
-        WDraw.text(
+    private static void label(GuiGraphics g, Font font, Rect r, String key, float o) {
+        if (r.h() <= 0) return;
+        DeployText.fit(
                 g,
                 font,
-                slotLabel(slot.label()),
-                row.label().inset(Spacing.XXS, 0, 0, 0),
-                Align.START,
-                PWPTheme.Text.CAPTION,
-                false,
-                o);
-        Rect bar = row.bar();
-        if (slot.label().equals("BACKPACK")) {
-            WDraw.well(g, bar, o);
-            int ix = bar.x() + Spacing.XXS;
-            int iy = bar.centerY() - WTheme.ITEM_SIZE / 2;
-            for (var opt : slot.options()) {
-                if (ix + WTheme.ITEM_SIZE > bar.right() - Spacing.XXS) break;
-                g.renderFakeItem(opt.stack(), ix, iy);
-                g.renderItemDecorations(font, opt.stack(), ix, iy);
-                ix += WTheme.ITEM_SIZE + Spacing.XXS;
-            }
-            return;
-        }
-        boolean hasAlt = slot.hasAlternatives();
-        int sel = selected(kit, slot);
-        DeployData.LoadoutOption opt = slot.options().get(sel);
-        WDraw.tile(g, bar, 0F, 0F, 1F, o);
-        int iy = bar.centerY() - WTheme.ITEM_SIZE / 2;
-        g.renderFakeItem(opt.stack(), bar.x() + Spacing.XS + Spacing.ACCENT_BAR, iy);
-        int right = bar.right() - Spacing.XS;
-        int count = opt.stack().getCount();
-        if (count > 0 && (slot.label().equals("PRIMARY") || slot.label().equals("SECONDARY"))) {
-            Component c = Component.literal("×" + count);
-            int cw = font.width(c);
-            UIDraw.text(
-                    g,
-                    font,
-                    c,
-                    right - cw,
-                    bar.centerY() - font.lineHeight / 2 + 1,
-                    UIDraw.fade(PWPTheme.Colors.TEXT_ACCENT, o),
-                    false);
-            right -= cw + Spacing.XS;
-        }
-        int tx = bar.x() + Spacing.XS + Spacing.ACCENT_BAR + WTheme.ITEM_SIZE + Spacing.XS;
-        WDraw.text(
-                g,
-                font,
-                barLabel(slot, opt),
-                Rect.of(tx, bar.y(), right - tx, bar.h()),
-                Align.START,
-                PWPTheme.Text.BODY,
-                false,
-                o);
-
-        for (Alt alt : row.alts()) {
-            Rect r = alt.rect();
-            boolean isSel = alt.index() == sel;
-            float ah = hover.get(key + "#" + alt.index(), r.contains(mx, my));
-            WDraw.tile(g, r, ah, isSel ? 1F : 0F, 1F, o);
-            if (isSel) {
-                UIDraw.accentBarH(g, r.x(), r.bottom() - 1, r.w(), 1, UIDraw.fade(Colors.ACCENT, o));
-            }
-            DeployData.LoadoutOption ao = slot.options().get(alt.index());
-            Component label = variantLabel(slot, alt.index());
-            int iconW = WTheme.ITEM_SIZE + Spacing.XXS;
-            // иконка — если влезает вместе с подписью (в узкой кнопке строки — только подпись)
-            boolean icon = row.column() || r.w() >= iconW + font.width(label) + 2 * Spacing.XS;
-            int atx = r.x() + Spacing.XS;
-            if (icon) {
-                g.renderFakeItem(ao.stack(), atx - Spacing.XXS, r.centerY() - WTheme.ITEM_SIZE / 2);
-                atx += iconW;
-            }
-            WDraw.text(
-                    g,
-                    font,
-                    label,
-                    Rect.of(atx, r.y(), r.right() - atx - Spacing.XXS, r.h()),
-                    row.column() || icon ? Align.START : Align.CENTER,
-                    isSel ? PWPTheme.Colors.TEXT_ACCENT : PWPTheme.Text.BODY,
-                    false,
-                    o);
-        }
+                com.pwp.coreclient.ui.UIType.caps(Component.translatable(key)),
+                r.x(),
+                r.y() + 1,
+                r.w(),
+                UIDraw.fade(PWPTheme.Text.HEADING, o),
+                false);
     }
 
     /**
-     * Подсказка наведённого варианта или плашки слота: полное имя ствола и обвесы (прицел, дульное, рукоять, приклад) —
-     * чем варианты отличаются, а под ней «ЛКМ — выбрать» / «Выбрано».
+     * Блок предмета: фон чуть светлее панели, силуэт во весь блок; у слота с вариантами — их число в углу. Пустой слот
+     * (у роли нет запасного) — пустой блок, как у Squad. Возвращает «под курсором».
      */
-    private void renderTooltip(GuiGraphics g, DeployData.KitRecord kit, Layout l, int mx, int my, float o) {
-        String key = null;
-        DeployData.LoadoutOption opt = null;
-        boolean selected = false;
-        boolean choosable = false;
-        for (SlotRow row : l.rows()) {
-            DeployData.LoadoutSlot slot = row.slot();
-            if (slot.label().equals("BACKPACK")) continue;
-            int sel = selected(kit, slot);
-            if (row.bar().contains(mx, my)) {
-                key = kit.name() + ":" + slot.label() + "#bar";
-                opt = slot.options().get(sel);
-                selected = true;
-            }
-            for (Alt alt : row.alts()) {
-                if (alt.rect().contains(mx, my)) {
-                    key = kit.name() + ":" + slot.label() + "#" + alt.index();
-                    opt = slot.options().get(alt.index());
-                    selected = alt.index() == sel;
-                    choosable = true;
-                }
+    private boolean box(
+            GuiGraphics g,
+            Font font,
+            Rect r,
+            DeployData.KitRecord kit,
+            DeployData.LoadoutSlot s,
+            int mx,
+            int my,
+            boolean windowOn,
+            float o) {
+        if (r.h() <= 0) return false;
+        boolean over = !windowOn && r.contains(mx, my);
+        boolean alt = s != null && s.hasAlternatives();
+        float h = hover.get(kit.name() + ":" + (s == null ? r.toString() : s.label()), over && alt);
+        UIDraw.rect(g, r, UIDraw.fade(PWPTheme.Styles.Cell.BG, o));
+        if (h > 0.01F) UIDraw.rect(g, r, UIDraw.fade(PWPTheme.Styles.Cell.BG_HOVER, o * h));
+        if (s != null && openSlot != null && openSlot.equals(s.label()))
+            UIDraw.outline(g, r, UIDraw.fade(Colors.ACCENT, o));
+        ItemStack st = selectedStack(kit, s);
+        if (!st.isEmpty()) DeployText.item(g, st, r.x() + 2, r.y() + 2, r.w() - 4, r.h() - 4);
+        if (alt) {
+            Component n = Component.literal(String.valueOf(s.options().size()));
+            int nw = font.width(n);
+            UIDraw.text(
+                    g,
+                    font,
+                    n,
+                    r.right() - nw - 3,
+                    r.bottom() - font.lineHeight - 1,
+                    UIDraw.fade(Colors.TEXT_ACCENT, o),
+                    true);
+        }
+        return over && !st.isEmpty();
+    }
+
+    /**
+     * Окно вариантов поверх колонки ролей и точек (рисовать последним). {@code over} — левый верх и предел высоты.
+     */
+    public void renderWindow(GuiGraphics g, Rect over, int mx, int my, String selectedKit, float o) {
+        if (openSlot == null) return;
+        var ko = kit(selectedKit);
+        DeployData.LoadoutSlot s = ko.map(k -> slot(k, openSlot)).orElse(null);
+        if (s == null || !s.hasAlternatives()) {
+            openSlot = null;
+            return;
+        }
+        DeployData.KitRecord kit = ko.get();
+        Font font = Minecraft.getInstance().font;
+        var mc = Minecraft.getInstance();
+        var v = DeployKitLayout.variants(
+                over,
+                mc.getWindow().getGuiScaledWidth(),
+                mc.getWindow().getGuiScaledHeight(),
+                s.options().size(),
+                font.lineHeight);
+        g.pose().pushPose();
+        g.pose().translate(0, 0, 300);
+        UIDraw.rect(g, v.window(), UIDraw.fade(PWPTheme.Styles.Tooltip.BG, o));
+        UIDraw.outline(g, v.window(), UIDraw.fade(PWPTheme.Styles.Glass.BORDER, o));
+        int sel = selected(kit, s);
+        for (int i = 0; i < v.tiles().size(); i++) {
+            Rect t = v.tiles().get(i);
+            var opt = s.options().get(i);
+            boolean isSel = i == sel;
+            float h = hover.get("tile" + i, t.contains(mx, my));
+            UIDraw.rect(g, t, UIDraw.fade(WTILE_BG, o));
+            if (h > 0.01F) UIDraw.rect(g, t, UIDraw.fade(PWPTheme.Styles.Cell.BG_HOVER, o * h));
+            if (isSel) UIDraw.outline(g, t, UIDraw.fade(Colors.ACCENT, o));
+            // имя — до двух строк сверху слева (ствол + обвесы)
+            DeployText.wrap(
+                    g,
+                    font,
+                    fullName(opt.stack()),
+                    Rect.of(t.x() + 3, t.y() + 3, t.w() - 6, 2 * font.lineHeight + 1),
+                    UIDraw.fade(isSel ? Colors.TEXT_ACCENT : PWPTheme.Text.BODY, o),
+                    false,
+                    false,
+                    false);
+            int top = t.y() + 3 + 2 * (font.lineHeight + 1);
+            DeployText.item(g, opt.stack(), t.x() + 2, top, t.w() - 4, t.bottom() - top - 2);
+            int mag = GunStats.magazine(opt.stack());
+            if (mag > 0) {
+                Component n = Component.literal(String.valueOf(mag));
+                UIDraw.text(
+                        g,
+                        font,
+                        n,
+                        t.right() - font.width(n) - 3,
+                        t.bottom() - font.lineHeight - 1,
+                        UIDraw.fade(PWPTheme.Text.MUTED, o),
+                        false);
             }
         }
-        if (key == null || !key.equals(hoverKey)) hoverSince = System.currentTimeMillis();
-        hoverKey = key;
-        if (opt == null || System.currentTimeMillis() - hoverSince < UITooltip.delayMs()) return;
+        g.pose().popPose();
+    }
+
+    /** Плитка варианта — тёмно-синяя, как «можно взять» у Squad. */
+    private static final int WTILE_BG = 0xCC1B2A44;
+
+    /** Полное имя ствола как у Squad: имя + обвесы через « + » (прицел, дульное, рукоять, приклад). */
+    static Component fullName(ItemStack stack) {
+        Component name =
+                Component.literal(LoadoutVariant.baseName(stack.getHoverName().getString()));
+        var out = name.copy();
+        for (String nbt : new String[] {"AttachmentSCOPE", "AttachmentMUZZLE", "AttachmentGRIP", "AttachmentSTOCK"}) {
+            Component a = attachmentName(stack, nbt);
+            if (a != null) out.append(" + ").append(a);
+        }
+        return out;
+    }
+
+    private static List<Component> attachmentLines(ItemStack stack) {
         List<Component> lines = new ArrayList<>();
         String[][] parts = {
             {"AttachmentSCOPE", "scope"},
@@ -297,92 +359,20 @@ public class LoadoutPanel {
             {"AttachmentSTOCK", "stock"}
         };
         for (String[] p : parts) {
-            Component name = attachmentName(opt.stack(), p[0]);
-            if (name != null) {
-                lines.add(Component.translatable("gui.pwpwarfare.deploy.variant.tip." + p[1], name));
-            }
+            Component name = attachmentName(stack, p[0]);
+            if (name != null) lines.add(Component.translatable("gui.pwpwarfare.deploy.variant.tip." + p[1], name));
         }
-        if (lines.isEmpty()
-                && opt.stack().getTag() != null
-                && opt.stack().getTag().contains("GunId")) {
+        if (lines.isEmpty() && stack.getTag() != null && stack.getTag().contains("GunId"))
             lines.add(Component.translatable("gui.pwpwarfare.deploy.variant.tip.no_attachments"));
-        }
-        if (choosable) {
-            int pickColor = selected ? Colors.SUCCESS_LIGHT : Colors.TEXT_ACCENT;
-            lines.add(Component.translatable(
-                            selected
-                                    ? "gui.pwpwarfare.deploy.variant.tip.selected"
-                                    : "gui.pwpwarfare.deploy.variant.tip.pick")
-                    .withStyle(st -> st.withColor(pickColor)));
-        }
-        var mc = Minecraft.getInstance();
-        UITooltip.render(
-                g,
-                new UITooltip.Content(opt.stack().getHoverName(), lines),
-                mx,
-                my,
-                mc.getWindow().getGuiScaledWidth(),
-                mc.getWindow().getGuiScaledHeight(),
-                o);
+        return lines;
     }
 
     /** Имя обвеса TaCZ в слоте ствола (предмет обвеса из NBT ствола, имя — от самого мода) или null. */
-    private static Component attachmentName(net.minecraft.world.item.ItemStack gun, String nbt) {
+    private static Component attachmentName(ItemStack gun, String nbt) {
         var tag = gun.getTag();
         if (tag == null || !tag.contains(nbt)) return null;
-        var att = net.minecraft.world.item.ItemStack.of(tag.getCompound(nbt));
+        var att = ItemStack.of(tag.getCompound(nbt));
         return att.isEmpty() ? null : att.getHoverName();
-    }
-
-    /**
-     * Подпись варианта в строке кнопок: тип (Мушка/Коллиматор/Оптика…), а если в слоте два варианта одного типа —
-     * ещё и имя прицела («Оптика · ACOG»), чтобы кнопки не были одинаковыми.
-     */
-    static Component variantLabel(DeployData.LoadoutSlot slot, int index) {
-        DeployData.LoadoutOption opt = slot.options().get(index);
-        Component base = variantLabel(opt);
-        String text = base.getString();
-        int same = 0;
-        for (var o : slot.options()) if (variantLabel(o).getString().equals(text)) same++;
-        if (same < 2) return base;
-        Component scope = attachmentName(opt.stack(), "AttachmentSCOPE");
-        return scope != null
-                ? base.copy().append(" · ").append(scope)
-                : base.copy().append(" " + (index + 1));
-    }
-
-    /** id обвеса в слоте ствола TaCZ ({@code AttachmentSCOPE}/{@code AttachmentMUZZLE}) или null. */
-    private static String attachment(net.minecraft.world.item.ItemStack st, String nbt) {
-        var tag = st.getTag();
-        if (tag == null || !tag.contains(nbt)) return null;
-        var att = tag.getCompound(nbt).getCompound("tag");
-        return att.contains("AttachmentId") ? att.getString("AttachmentId") : null;
-    }
-
-    /**
-     * Подпись варианта ствола, как в Squad: «Мушка / Коллиматор / Оптика / Глушитель» ({@link LoadoutVariant});
-     * не распознали — имя предмета. Раньше варианты были подписаны вразнобой: «G36-C», «G36K (Red Dot)», «G36K (Optic)».
-     */
-    static Component variantLabel(DeployData.LoadoutOption opt) {
-        var kind = LoadoutVariant.of(
-                opt.name(), attachment(opt.stack(), "AttachmentSCOPE"), attachment(opt.stack(), "AttachmentMUZZLE"));
-        String key = LoadoutVariant.langKey(kind);
-        return key == null ? Component.literal(opt.name()) : Component.translatable(key);
-    }
-
-    /** Плашка слота с вариантами: «ствол · вариант» (имя без приписки), без вариантов — имя предмета. */
-    static Component barLabel(DeployData.LoadoutSlot slot, DeployData.LoadoutOption opt) {
-        if (!slot.hasAlternatives()) return Component.literal(opt.name());
-        // одно имя ствола на все варианты — берём у первого с припиской, иначе у самого предмета
-        String base = LoadoutVariant.baseName(opt.name());
-        for (var o : slot.options()) {
-            if (!o.name().equals(LoadoutVariant.baseName(o.name()))) {
-                base = LoadoutVariant.baseName(o.name());
-                break;
-            }
-        }
-        return Component.literal(base + "  · ")
-                .append(variantLabel(slot, slot.options().indexOf(opt)));
     }
 
     private static int selected(DeployData.KitRecord kit, DeployData.LoadoutSlot slot) {
@@ -391,21 +381,69 @@ public class LoadoutPanel {
         return Math.max(0, Math.min(slot.options().size() - 1, sel));
     }
 
-    /** Клик по кнопке варианта — выбор; true — выбор сменился (экран шлёт его серверу). */
-    public boolean mouseClicked(double mx, double my, int btn, Rect area, String selectedKit) {
-        if (btn != 0) return false;
-        Layout l = layout(area, selectedKit);
-        if (l == null) return false;
-        String kitName = l.kit().name();
-        for (SlotRow row : l.rows()) {
-            for (Alt alt : row.alts()) {
-                if (alt.rect().contains(mx, my)) {
-                    if (DeployData.getSelectedIndex(kitName, row.slot().label()) == alt.index()) return false;
-                    DeployData.setSelectedIndex(kitName, row.slot().label(), alt.index());
-                    return true;
+    /** Итог клика по панели/окну. */
+    public enum Click {
+        /** Мимо панели и окна. */
+        NONE,
+        /** Поглощён (открыли/закрыли окно). */
+        CONSUMED,
+        /** Выбран другой вариант — экран шлёт выбор серверу. */
+        CHANGED
+    }
+
+    /**
+     * Клик: окно открыто — плитка выбирает вариант и закрывает окно, клик мимо окна только закрывает его; окно закрыто —
+     * клик по блоку слота с вариантами открывает окно.
+     */
+    public Click mouseClicked(double mx, double my, int btn, Rect area, Rect over, String selectedKit) {
+        var ko = kit(selectedKit);
+        if (ko.isEmpty()) {
+            openSlot = null;
+            return Click.NONE;
+        }
+        DeployData.KitRecord kit = ko.get();
+        Font font = Minecraft.getInstance().font;
+        if (openSlot != null) {
+            DeployData.LoadoutSlot s = slot(kit, openSlot);
+            if (s != null && btn == 0) {
+                var mc = Minecraft.getInstance();
+                var v = DeployKitLayout.variants(
+                        over,
+                        mc.getWindow().getGuiScaledWidth(),
+                        mc.getWindow().getGuiScaledHeight(),
+                        s.options().size(),
+                        font.lineHeight);
+                for (int i = 0; i < v.tiles().size(); i++) {
+                    if (!v.tiles().get(i).contains(mx, my)) continue;
+                    openSlot = null;
+                    if (selected(kit, s) == i) return Click.CONSUMED;
+                    DeployData.setSelectedIndex(kit.name(), s.label(), i);
+                    return Click.CHANGED;
                 }
+                if (v.window().contains(mx, my)) return Click.CONSUMED;
+            }
+            openSlot = null;
+            return Click.CONSUMED;
+        }
+        if (btn != 0 || !area.contains(mx, my)) return Click.NONE;
+        List<PackItem> pack = packItems(kit);
+        var l = DeployKitLayout.loadout(area, font.lineHeight, pack.size());
+        String[] labels = {"PRIMARY", "SECONDARY", "SPECIAL"};
+        Rect[] boxes = {l.primaryBox(), l.sideBox(), l.specialBox()};
+        for (int i = 0; i < labels.length; i++) {
+            DeployData.LoadoutSlot s = slot(kit, labels[i]);
+            if (s != null && s.hasAlternatives() && boxes[i].contains(mx, my)) {
+                openSlot = s.label();
+                return Click.CONSUMED;
             }
         }
-        return false;
+        for (int i = 0; i < l.packCells().size(); i++) {
+            DeployData.LoadoutSlot s = pack.get(i).slot();
+            if (s != null && s.hasAlternatives() && l.packCells().get(i).contains(mx, my)) {
+                openSlot = s.label();
+                return Click.CONSUMED;
+            }
+        }
+        return Click.CONSUMED;
     }
 }

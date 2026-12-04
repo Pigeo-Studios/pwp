@@ -9,7 +9,9 @@ import com.pigeostudios.pwp.warfare.config.WarfareConfig;
 import com.pigeostudios.pwp.warfare.data.state.WarfareData;
 import com.pigeostudios.pwp.warfare.data.state.WarfareKeys;
 import com.pigeostudios.pwp.warfare.item.ModItems;
+import com.pigeostudios.pwp.warfare.match.CarryLimits;
 import com.pigeostudios.pwp.warfare.network.PacketHandler;
+import com.pigeostudios.pwp.warfare.util.PlayerFeedback;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -19,6 +21,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -28,6 +31,7 @@ import net.minecraftforge.event.TickEvent.Phase;
 import net.minecraftforge.event.TickEvent.PlayerTickEvent;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.event.entity.item.ItemTossEvent;
+import net.minecraftforge.event.entity.player.EntityItemPickupEvent;
 import net.minecraftforge.event.level.ExplosionEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod.EventBusSubscriber;
@@ -111,6 +115,49 @@ public final class PlayerItemEvents {
                 }
             }
         }
+    }
+
+    /** Не больше {@link CarryLimits#MORTAR_SHELLS} мин на бойца: лишнее — на землю. */
+    @SubscribeEvent
+    public static void onPlayerTickMortarLimit(PlayerTickEvent event) {
+        if (event.phase != Phase.END || event.player.level().isClientSide || event.player.tickCount % 10 != 0) return;
+        ServerPlayer player = (ServerPlayer) event.player;
+        if (player.isCreative() || !WarfareWorldData.get(player.serverLevel()).match.isGameStarted) return;
+        int excess = CarryLimits.excess(mortarShells(player), CarryLimits.MORTAR_SHELLS);
+        if (excess == 0) return;
+        Inventory inv = player.getInventory();
+        for (int i = inv.getContainerSize() - 1; i >= 0 && excess > 0; i--) {
+            ItemStack stack = inv.getItem(i);
+            if (!isMortarShell(stack)) continue;
+            // выброс напрямую: обычный Q для тяжёлых предметов запрещён (onItemToss)
+            ItemStack out = stack.split(Math.min(stack.getCount(), excess));
+            excess -= out.getCount();
+            player.drop(out, false, true);
+        }
+        PlayerFeedback.deny(player, "pwpwarfare.msg.item.mortar_limit");
+    }
+
+    /** С полным запасом мины не подбираются — иначе выброшенное тут же возвращалось бы обратно. */
+    @SubscribeEvent
+    public static void onMortarPickup(EntityItemPickupEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player) || player.isCreative()) return;
+        if (!isMortarShell(event.getItem().getItem())) return;
+        if (!WarfareWorldData.get(player.serverLevel()).match.isGameStarted) return;
+        if (mortarShells(player) >= CarryLimits.MORTAR_SHELLS) event.setCanceled(true);
+    }
+
+    private static boolean isMortarShell(ItemStack stack) {
+        ResourceLocation id = stack.isEmpty() ? null : ForgeRegistries.ITEMS.getKey(stack.getItem());
+        return id != null && "superbwarfare".equals(id.getNamespace()) && "mortar_shell".equals(id.getPath());
+    }
+
+    private static int mortarShells(ServerPlayer player) {
+        Inventory inv = player.getInventory();
+        int n = 0;
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            if (isMortarShell(inv.getItem(i))) n += inv.getItem(i).getCount();
+        }
+        return n;
     }
 
     @SubscribeEvent

@@ -26,7 +26,7 @@ import net.minecraftforge.api.distmarker.OnlyIn;
 
 /**
  * «Ранги ролей» из «Арсенала» (фича 9 AAS): по каждой сыгранной роли — ранг 1–20 ({@link RoleRank}), часы и полоса
- * до следующего ранга. Только внешний знак: значок ранга у ника видит своя команда (Tab, список отряда). Данные —
+ * до следующего ранга. Только внешний знак: значок ранга у ника видит своя команда (табло, список отряда). Данные —
  * {@code roleTime} ответа {@code arsenal}.
  */
 @OnlyIn(Dist.CLIENT)
@@ -67,7 +67,10 @@ public class RoleRanksScreen extends Screen {
 
     private List<InfoBlock.Row> rows() {
         List<InfoBlock.Row> out = new ArrayList<>();
-        out.add(InfoBlock.Row.text(Component.translatable("pwp_cosmetics.ranks.hint", RoleRank.MAX_LEVEL)));
+        out.add(InfoBlock.Row.text(Component.translatable(
+                "pwp_cosmetics.ranks.hint",
+                RoleRank.MAX_LEVEL,
+                com.pwp.coreclient.ui.KeyNames.of(Minecraft.getInstance().options.keyPlayerList))));
         if (roleTime.isEmpty()) {
             out.add(InfoBlock.Row.text(Component.translatable("pwp_cosmetics.ranks.none")));
             return out;

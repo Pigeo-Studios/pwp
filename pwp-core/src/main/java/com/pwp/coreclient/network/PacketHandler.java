@@ -16,8 +16,9 @@ public class PacketHandler {
     // 3 — этап 2: сеть v2 (DataRequest/DataResponse, AdminAction.*), удалены мёртвые Vote*/JoinMatchPacket
     // 4: LobbyStatePacket.minPlayers (этап 4); 5: LobbyStatePacket.prepState/prepPercent/prepError (этап 5)
     // 8 (25.11.2026): слияние в pwp-core — пакеты косметики (бывший канал pwp_cosmetics:main) в конце
-    // 16 (04.12.2026): пати лобби (PartyData.*), кланы (ClanData.*) и турниры (TournamentData.*), docs/SOCIAL_PLAN.md
-    private static final String PROTOCOL_VERSION = "16";
+    // 16 (30.11.2026): кейсы — CaseData.Open/Salvage в конце
+    // 17 (04.12.2026): пати лобби (PartyData.*), кланы (ClanData.*) и турниры (TournamentData.*), docs/SOCIAL_PLAN.md
+    private static final String PROTOCOL_VERSION = "17";
     public static final SimpleChannel INSTANCE = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(CoreClientMod.MODID, "network"),
             () -> PROTOCOL_VERSION,
@@ -178,7 +179,22 @@ public class PacketHandler {
                         com.pwp.coreclient.network.data.FeedbackData.Follow::encode,
                         com.pwp.coreclient.network.data.FeedbackData.Follow::decode)
                 .nextId();
-        // 16 (04.12.2026): пати лобби — создать, позвать, ответ, код, выйти, исключить, лидер, новый код, распустить,
+        // 16 (30.11.2026): кейсы за Coins — открыть, распылить; админ-форма кейсов (docs/SKINS_CASES_PLAN.md)
+        id = new Net.Registrar(INSTANCE, id)
+                .c2s(
+                        com.pwp.cosmetics.CaseData.Open.class,
+                        com.pwp.cosmetics.CaseData.Open::encode,
+                        com.pwp.cosmetics.CaseData.Open::decode)
+                .c2s(
+                        com.pwp.cosmetics.CaseData.Salvage.class,
+                        com.pwp.cosmetics.CaseData.Salvage::encode,
+                        com.pwp.cosmetics.CaseData.Salvage::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.CaseAdmin.Save.class,
+                        com.pwp.coreclient.network.data.CaseAdmin.Save::encode,
+                        com.pwp.coreclient.network.data.CaseAdmin.Save::decode)
+                .nextId();
+        // 17 (04.12.2026): пати лобби — создать, позвать, ответ, код, выйти, исключить, лидер, новый код, распустить,
         // «по одному» в очереди
         id = new Net.Registrar(INSTANCE, id)
                 .c2s(
@@ -222,7 +238,7 @@ public class PacketHandler {
                         com.pwp.coreclient.network.data.PartyData.Split::encode,
                         com.pwp.coreclient.network.data.PartyData.Split::decode)
                 .nextId();
-        // 16 (04.12.2026): кланы — создать, позвать, заявка, ответ, боец, выйти, распустить, описание, переименовать,
+        // 17 (04.12.2026): кланы — создать, позвать, заявка, ответ, боец, выйти, распустить, описание, переименовать,
         // чат
         id = new Net.Registrar(INSTANCE, id)
                 .c2s(
@@ -266,7 +282,7 @@ public class PacketHandler {
                         com.pwp.coreclient.network.data.ClanData.Chat::encode,
                         com.pwp.coreclient.network.data.ClanData.Chat::decode)
                 .nextId();
-        // 16 (04.12.2026): турниры — заявить команду, войти по коду, выйти, «В бой», судья, статус
+        // 17 (04.12.2026): турниры — заявить команду, войти по коду, выйти, «В бой», судья, статус
         id = new Net.Registrar(INSTANCE, id)
                 .c2s(
                         com.pwp.coreclient.network.data.TournamentData.Register.class,

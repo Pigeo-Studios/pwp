@@ -32,7 +32,7 @@ public class DivisionController {
     private static final Pattern ID = Pattern.compile("[A-Za-z0-9_.-]{1,64}");
     private static final Pattern TOKEN = Pattern.compile("[A-Za-z0-9_]{1,32}");
     private static final Set<String> SIZES = Set.of("SMALL", "MEDIUM", "LARGE");
-    private static final int MAX_BODY = 64 * 1024;
+    private static final int MAX_BODY = 512 * 1024;
     private static final int MAX_ENTRIES = 64;
 
     public DivisionController(Javalin app) {
@@ -96,6 +96,8 @@ public class DivisionController {
         r.maxFobs = clamp(num(o, "maxFobs", 0), 0, 20);
         r.supplyBonus = clamp(num(o, "supplyBonus", 0), 0, 2000);
         r.startTickets = clamp(num(o, "startTickets", 0), 0, 5000);
+        r.roleLimits = roleLimits(o.get("roleLimits")).toString();
+        r.kits = kits(o.get("kits")).toString();
         return r;
     }
 
@@ -116,8 +118,55 @@ public class DivisionController {
         o.addProperty("maxFobs", r.maxFobs);
         o.addProperty("supplyBonus", r.supplyBonus);
         o.addProperty("startTickets", r.startTickets);
+        o.add("roleLimits", array(r.roleLimits));
+        o.add("kits", array(r.kits));
         o.addProperty("updatedAt", r.updatedAt);
         return o;
+    }
+
+    /** Лимиты ролей: {role, perTeam?, perSquad?, minSquad?}; пределы — как Division.RoleLimit в pwp-logic. */
+    private static JsonArray roleLimits(JsonElement raw) {
+        JsonArray out = new JsonArray();
+        if (raw == null || raw.isJsonNull()) return out;
+        if (!raw.isJsonArray() || raw.getAsJsonArray().size() > MAX_ENTRIES) {
+            throw new BadRequestResponse("roleLimits must be a short array");
+        }
+        for (JsonElement el : raw.getAsJsonArray()) {
+            if (!el.isJsonObject()) throw new BadRequestResponse("role limit must be an object");
+            JsonObject in = el.getAsJsonObject();
+            String role = str(in, "role").trim();
+            if (role.isEmpty() || role.length() > 64) throw new BadRequestResponse("bad role limit name");
+            JsonObject n = new JsonObject();
+            n.addProperty("role", role);
+            if (in.has("perTeam")) n.addProperty("perTeam", clamp(num(in, "perTeam", -1), -1, 64));
+            if (in.has("perSquad")) n.addProperty("perSquad", clamp(num(in, "perSquad", -1), -1, 64));
+            if (in.has("minSquad")) n.addProperty("minSquad", clamp(num(in, "minSquad", 0), 0, 9));
+            out.add(n);
+        }
+        return out;
+    }
+
+    /** Свои киты дивизии — тот же формат, что у китов фракции; проверяем только форму. */
+    private static JsonArray kits(JsonElement raw) {
+        if (raw == null || raw.isJsonNull()) return new JsonArray();
+        if (!raw.isJsonArray() || raw.getAsJsonArray().size() > MAX_ENTRIES) {
+            throw new BadRequestResponse("kits must be a short array");
+        }
+        for (JsonElement el : raw.getAsJsonArray()) {
+            if (!el.isJsonObject() || str(el.getAsJsonObject(), "kitName").isBlank()) {
+                throw new BadRequestResponse("kit needs kitName");
+            }
+        }
+        return raw.getAsJsonArray();
+    }
+
+    private static JsonArray array(String json) {
+        try {
+            JsonElement e = JsonParser.parseString(json == null || json.isBlank() ? "[]" : json);
+            return e.isJsonArray() ? e.getAsJsonArray() : new JsonArray();
+        } catch (RuntimeException e) {
+            return new JsonArray();
+        }
     }
 
     private static String id(String s) {

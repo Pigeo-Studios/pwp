@@ -1,0 +1,6 @@
+{
+  "case.tick": { "category": "master", "sounds": [ { "name": "pwp_cosmetics:case/case_tick" } ] },
+  "case.land": { "category": "master", "sounds": [ { "name": "pwp_cosmetics:case/case_land" } ] },
+  "case.rare": { "category": "master", "sounds": [ { "name": "pwp_cosmetics:case/case_rare" } ] },
+  "case.gold": { "category": "master", "sounds": [ { "name": "pwp_cosmetics:case/case_gold" } ] }
+}

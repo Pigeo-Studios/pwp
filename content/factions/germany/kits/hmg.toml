@@ -1,0 +1,3 @@
+role = "hmg"
+primary = { gun = "mg3", muzzle = "tacz:muzzle_compensator_trident", grip = "gucci_attachments:grip_bipod1" }
+hmg_mags = 4

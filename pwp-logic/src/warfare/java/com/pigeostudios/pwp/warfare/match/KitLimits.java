@@ -63,7 +63,9 @@ public final class KitLimits {
     public static Rule ruleOf(
             String kitName, int maxPerTeam, int maxPerSquad, int minSquadPlayers, boolean leaderOnly) {
         Rule r = kitName == null ? null : SQUAD_RULES.get(kitName);
-        return r != null ? r : new Rule(maxPerTeam, maxPerSquad, minSquadPlayers, leaderOnly);
+        if (r == null) return new Rule(maxPerTeam, maxPerSquad, minSquadPlayers, leaderOnly);
+        // кит выключен (maxPerTeam = 0) — выключен и у стандартной роли: меню его прячет, сервер не выдаёт
+        return maxPerTeam == 0 ? new Rule(0, r.perSquad(), r.minSquad(), r.leaderOnly()) : r;
     }
 
     /**

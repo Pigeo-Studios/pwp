@@ -71,8 +71,8 @@ public final class WarfareHints {
                 },
                 () -> Component.translatable(
                         "gui.pwpwarfare.hint.staging.ready",
-                        k(ModKeyBindings.VOTE_START_YES_KEY),
-                        k(ModKeyBindings.VOTE_START_NO_KEY),
+                        k(ModKeyBindings.ART_CONFIRM_KEY),
+                        k(ModKeyBindings.ART_DENY_KEY),
                         k(ModKeyBindings.OPEN_SQUAD_MENU_KEY)));
         Hints.register(
                 "staging.map",

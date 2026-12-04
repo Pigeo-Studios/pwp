@@ -28,7 +28,7 @@ import org.slf4j.LoggerFactory;
 public final class KeyDefaultsMigration {
     private static final Logger LOG = LoggerFactory.getLogger(KeyDefaultsMigration.class);
     /** Версия правки: новая правка — новое число (флаг хранит последнюю применённую). */
-    private static final String VERSION = "5";
+    private static final String VERSION = "7";
 
     private static boolean done;
 
@@ -51,8 +51,7 @@ public final class KeyDefaultsMigration {
             KeyMapping list = find(mc, "key.playerlist");
             InputConstants.Key tab = InputConstants.getKey("key.keyboard.tab");
             if (!"1".equals(applied) && list != null && list.getKey().equals(tab)) {
-                changed |=
-                        move(find(mc, "key.pwpwarfare.show_map"), tab, InputConstants.getKey("key.keyboard.caps.lock"));
+                // карта с Tab на Caps Lock больше не переносится: с версии 6 Tab — быстрая карта, табло — тильда
                 changed |= move(find(mc, "key.taczaddon.switch_gun.desc"), tab, InputConstants.UNKNOWN);
             }
             KeyMapping freeLook = find(mc, "key.pwpwarfare.free_look");
@@ -87,6 +86,8 @@ public final class KeyDefaultsMigration {
                         move(find(mc, "key.superbwarfare.toggle_tactical_map"), map.getKey(), InputConstants.UNKNOWN);
             }
             changed |= version5(mc);
+            changed |= version6(mc);
+            changed |= version7(mc);
             if (changed) {
                 KeyMapping.resetMapping();
                 mc.options.save();
@@ -96,6 +97,36 @@ public final class KeyDefaultsMigration {
         } catch (Exception ex) {
             LOG.warn("Правка клавиш по умолчанию не применилась", ex);
         }
+    }
+
+    /**
+     * Версия 6 (решение владельца 02.12): табло (список игроков) — на тильде, боковая тактическая карта — на Tab.
+     * Клавиша списка игроков уходит с Tab, только если стояла на нём; быстрая карта переезжает с Caps Lock (прежняя
+     * привязка по умолчанию) на Tab. Свои переназначения игрока не трогаем.
+     */
+    private static boolean version6(Minecraft mc) {
+        boolean changed = false;
+        InputConstants.Key tab = InputConstants.getKey("key.keyboard.tab");
+        InputConstants.Key grave = InputConstants.getKey("key.keyboard.grave.accent");
+        InputConstants.Key caps = InputConstants.getKey("key.keyboard.caps.lock");
+        changed |= move(find(mc, "key.playerlist"), tab, grave);
+        changed |= move(find(mc, "key.pwpwarfare.show_map"), caps, tab);
+        // смена оружия TaCZ-аддона и прочее на Tab мешало бы карте
+        changed |= move(find(mc, "key.taczaddon.switch_gun.desc"), tab, InputConstants.UNKNOWN);
+        return changed;
+    }
+
+    /**
+     * Версия 7 (03.12): список отряда на экране — на {@code I} (у Squad — Y, у PWP Y — тактическое меню). До неё клавиша
+     * была без привязки по умолчанию — у установленных клиентов в options.txt сохранено «не назначено», новый дефолт сам
+     * не придёт. С {@code I} снимается осмотр ствола PointBlank (стволов PointBlank в китах нет).
+     */
+    private static boolean version7(Minecraft mc) {
+        boolean changed = false;
+        InputConstants.Key i = InputConstants.getKey("key.keyboard.i");
+        changed |= move(find(mc, "key.pwpwarfare.squad_list"), InputConstants.UNKNOWN, i);
+        changed |= move(find(mc, "key.pointblack.inspect"), i, InputConstants.UNKNOWN);
+        return changed;
     }
 
     /** Версия 5: один набор наклона и чистые клавиши голоса/раций (снимается только совпадающая привязка). */

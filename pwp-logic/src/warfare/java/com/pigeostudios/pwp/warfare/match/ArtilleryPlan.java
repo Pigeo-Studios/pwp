@@ -61,6 +61,32 @@ public final class ArtilleryPlan {
         return null;
     }
 
+    /** Фаза удара для подписи зоны на карте: пристрелка, тишина перед залпом, залп, конец. */
+    public enum Stage {
+        RANGING,
+        SILENCE,
+        SALVO,
+        DONE
+    }
+
+    /**
+     * Фаза в момент {@code elapsed}: {@code salvo} — номер залпа с 1 (у тишины — ближайшего), {@code ticksLeft} — до
+     * конца фазы. Пристрелка — от подтверждения до последнего пристрелочного снаряда включительно.
+     */
+    public record Phase(Stage stage, int salvo, int ticksLeft) {}
+
+    public static Phase phase(int elapsed) {
+        int e = Math.max(0, elapsed);
+        int rangingEnd = APPROACH_TICKS + (RANGING_SHELLS - 1) * RANGING_INTERVAL + 1;
+        if (e < rangingEnd) return new Phase(Stage.RANGING, 0, rangingEnd - e);
+        for (int s = 0; s < SALVOS; s++) {
+            int start = salvoStart(s);
+            if (e < start) return new Phase(Stage.SILENCE, s + 1, start - e);
+            if (e < start + SALVO_TICKS) return new Phase(Stage.SALVO, s + 1, start + SALVO_TICKS - e);
+        }
+        return new Phase(Stage.DONE, SALVOS, 0);
+    }
+
     public static int totalShells() {
         int n = 0;
         for (int t = 0; t <= TOTAL_TICKS; t++) if (shotAt(t) != null) n++;

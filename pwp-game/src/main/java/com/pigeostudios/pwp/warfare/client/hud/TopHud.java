@@ -8,6 +8,7 @@ import com.pigeostudios.pwp.warfare.client.gui.ui.WHud;
 import com.pigeostudios.pwp.warfare.client.gui.ui.WTheme;
 import com.pigeostudios.pwp.warfare.client.gui.ui.WarfareIcon;
 import com.pigeostudios.pwp.warfare.hud.CaptureBar;
+import com.pigeostudios.pwp.warfare.hud.PointPlateFit;
 import com.pigeostudios.pwp.warfare.match.TeamVisibility;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import com.pwp.coreclient.gui.theme.PWPTheme.Colors;
@@ -137,6 +138,9 @@ public final class TopHud {
     private String lastSideTeam = CaptureBar.NONE;
     private final WHud.Fit pointNameFit = new WHud.Fit();
     private final WHud.Fit noteFit = new WHud.Fit();
+    /** Верх плашки азимута в полосе компаса (базовые единицы) на этот кадр. */
+    private int bearingY = WTheme.TOP_BEARING_Y;
+
     private Component noteSrc;
     private String noteUpper = "";
 
@@ -199,6 +203,12 @@ public final class TopHud {
             m.noteAlpha = elapsed > hold ? 1F - (elapsed - hold) / (float) WTheme.TOP_BANNER_FADE_MS : 1F;
             break;
         }
+        // HUD v2: точку и баннер события рисует CapturePointTile (HudV2Events) — здесь не дублировать; истёкшие
+        // уведомления чистит цикл выше, поэтому он идёт и при флаге
+        if (com.pwp.coreclient.ui.hud.HudV2.on()) {
+            m.point = false;
+            m.note = false;
+        }
     }
 
     /** Прежний гейт виджета точки: рамка игрока пересекает зону какой-либо точки. */
@@ -222,6 +232,9 @@ public final class TopHud {
             HudDraw.begin(g, band.x(), band.y(), s);
             int y = 0;
             if (m.compass) {
+                // плашка азимута не выше поля HUD (8 GUI-px): при полосе с y=4 она начиналась на 7 (аудит slot7)
+                bearingY = Math.max(WTheme.TOP_BEARING_Y, (int) Math.ceil((HudZones.EDGE - band.y()) / (double) s));
+                bearingY = Math.min(bearingY, WTheme.TOP_COMPASS_H - WTheme.TOP_BEARING_H);
                 compass(g, font, bw, m);
                 y = WTheme.TOP_COMPASS_H + WTheme.TOP_ROW_GAP;
             }
@@ -342,14 +355,14 @@ public final class TopHud {
             g.fill(cx - hw, r, cx + hw + 1, r + 1, WTheme.TOP_CENTER);
         }
         int chipX = cx - WTheme.TOP_BEARING_W / 2;
-        HudDraw.plateBg(g, chipX, WTheme.TOP_BEARING_Y, WTheme.TOP_BEARING_W, WTheme.TOP_BEARING_H, 1F);
+        HudDraw.plateBg(g, chipX, bearingY, WTheme.TOP_BEARING_W, WTheme.TOP_BEARING_H, 1F);
         String b = CompassMath.bearingText(heading);
         HudDraw.text(
                 g,
                 font,
                 b,
                 cx - font.width(b) / 2 + 1,
-                WTheme.TOP_BEARING_Y + (WTheme.TOP_BEARING_H - font.lineHeight) / 2 + 1,
+                bearingY + (WTheme.TOP_BEARING_H - font.lineHeight) / 2 + 1,
                 HudTheme.VALUE,
                 false);
     }
@@ -503,16 +516,14 @@ public final class TopHud {
 
     private void point(GuiGraphics g, Font font, HudZones z, Model m) {
         boolean needLine = m.locked && m.need != null && !m.need.isEmpty();
-        int w = stackWidth(z, WTheme.TOP_POINT_W);
-        int h = WTheme.TOP_POINT_H + (needLine ? font.lineHeight : 0);
-        if (!begin(g, z, w, h)) return;
 
-        if (!CaptureBar.NONE.equals(m.capturingTeam)) {
+        String progressOf = CaptureBar.progressSide(CaptureBar.NEUTRAL, m.capturingTeam, m.rate, CaptureBar.NONE);
+        if (!CaptureBar.NONE.equals(progressOf)) {
             lastSidePoint = m.pointName;
-            lastSideTeam = m.capturingTeam;
+            lastSideTeam = progressOf;
         }
         String memory = m.pointName.equals(lastSidePoint) ? lastSideTeam : CaptureBar.NONE;
-        String side = CaptureBar.side(m.owner, m.capturingTeam, memory);
+        String side = CaptureBar.progressSide(m.owner, m.capturingTeam, m.rate, memory);
         CaptureBar.State state = CaptureBar.state(m.owner, m.rate, m.contested, m.locked);
         int sideColor = CompassMarks.teamColor(side);
         int actorColor = CompassMarks.teamColor(m.capturingTeam);
@@ -557,22 +568,46 @@ public final class TopHud {
             }
         }
 
-        HudDraw.plate(g, 0, 0, w, h, sideColor, 1F);
+        // ширина — по имени и состоянию (PointPlateFit): имя точки не режется «…» (живая игра 02.12: «Центральная…»);
+        // не влезло в стек — имя своей строкой под состоянием, при нужде с переносом по словам
         int pad = HudTheme.PLATE_STRIPE + HudTheme.PAD_X;
-        int ty = HudTheme.PAD_Y + 1;
-        WHud.icon(g, icon, pad, ty, WTheme.HUD_ICON, stateColor);
         int nameX = pad + WTheme.HUD_ICON + WTheme.HUD_ICON_GAP;
         int lw = font.width(label);
+        PointPlateFit.Fit fit = PointPlateFit.fit(
+                font.width(m.pointName),
+                lw,
+                nameX,
+                HudTheme.PAD_X,
+                WTheme.TOP_POINT_W,
+                stackWidth(z, Integer.MAX_VALUE));
+        int w = fit.width();
+        java.util.List<String> nameLines = fit.nameOwnLine()
+                ? com.pwp.coreclient.ui.layout.TextFit.wrap(m.pointName, fit.nameWidth(), 0, font::width)
+                : java.util.List.of(m.pointName);
+        int extra = fit.nameOwnLine() ? nameLines.size() * font.lineHeight : 0;
+        int h = WTheme.TOP_POINT_H + extra + (needLine ? font.lineHeight : 0);
+        if (!begin(g, z, w, h)) return;
+
+        HudDraw.plate(g, 0, 0, w, h, sideColor, 1F);
+        int ty = HudTheme.PAD_Y + 1;
+        WHud.icon(g, icon, pad, ty, WTheme.HUD_ICON, stateColor);
         int lx = w - HudTheme.PAD_X - lw;
         UIDraw.text(g, font, label, lx, ty, stateColor, true);
-        String name = pointNameFit.of(font, m.pointName, Math.max(0, lx - HudTheme.PAD_X - nameX));
-        HudDraw.text(g, font, name, nameX, ty, HudTheme.VALUE, true);
+        if (fit.nameOwnLine()) {
+            int ny = ty + font.lineHeight;
+            for (String line : nameLines) {
+                HudDraw.text(g, font, line, pad, ny, HudTheme.VALUE, true);
+                ny += font.lineHeight;
+            }
+        } else {
+            HudDraw.text(g, font, m.pointName, nameX, ty, HudTheme.VALUE, true);
+        }
 
         // полоса «перетягивания»: BLUE слева, RED справа, маркер от центра
         int bh = WTheme.TOP_POINT_BAR_H;
         int bx = pad;
         int bwid = w - pad - HudTheme.PAD_X;
-        int by = ty + font.lineHeight + HudTheme.PAD_Y + 1;
+        int by = ty + font.lineHeight + extra + HudTheme.PAD_Y + 1;
         float o = m.locked ? 0.5F : 1F;
         int mid = bx + bwid / 2;
         g.fill(bx, by, bx + bwid, by + bh, UIDraw.fade(HudTheme.BAR_TRACK, o));
@@ -587,7 +622,7 @@ public final class TopHud {
 
         // шевроны влияния — в сторону движения маркера
         int dir = CaptureBar.direction(m.capturingTeam, m.rate);
-        int n = CaptureBar.strength(m.rate, WTheme.TOP_POINT_CHEVRONS);
+        int n = CaptureBar.arrows(m.rate);
         if (dir != 0 && !m.locked) {
             int cy = by + bh / 2;
             for (int i = 0; i < n; i++) {

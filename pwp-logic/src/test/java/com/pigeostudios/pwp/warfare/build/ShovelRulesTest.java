@@ -6,6 +6,13 @@ import com.pigeostudios.pwp.warfare.build.ShovelRules.Action;
 import org.junit.jupiter.api.Test;
 
 class ShovelRulesTest {
+    @Test
+    void sapperAddsOneMoreBuildersWorth() {
+        assertEquals(1, ShovelRules.bonusProgress("Sapper", 1.0));
+        assertEquals(3, ShovelRules.bonusProgress("Sapper", 2.575)); // тик постройки: ceil(1 × 2.575) = 3
+        assertEquals(0, ShovelRules.bonusProgress("Rifleman", 2.575));
+        assertEquals(0, ShovelRules.bonusProgress(null, 1.0));
+    }
 
     @Test
     void rightButtonBuildsOnlyOwnBlueprint() {

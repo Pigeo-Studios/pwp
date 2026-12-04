@@ -84,7 +84,7 @@ public final class StaminaClient {
         WHud.stackPlate(
                 e.getGuiGraphics(),
                 PWPTheme.Fonts.display(),
-                WHud.zones().bottomLeftStack(),
+                com.pwp.coreclient.ui.hud.HudV2.vitalsStack(WHud.zones()), // HUD v2 — низ-право
                 WarfareIcon.PERSON,
                 LABEL,
                 Math.round(v * 100) + "%",

@@ -85,3 +85,9 @@ pwp-scheduler/config.json
 
 # Кадры экранов «было/стало» (игровой работник), в git не идут
 /screens/
+
+# Кадры интерфейсов Squad для справочника UI (чужие материалы, в git не идут)
+docs/ui-reference/squad-frames/
+
+# Рабочие копии сессий Claude (git worktree), в git не идут
+.claude/worktrees/

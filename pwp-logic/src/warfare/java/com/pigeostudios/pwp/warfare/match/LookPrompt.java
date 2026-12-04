@@ -5,7 +5,8 @@ package com.pigeostudios.pwp.warfare.match;
  * при взгляде на объект — своя/вражеская техника, ФОБ (с лопатой и без), каркас, постройка, ящик, мешок с
  * патронами, главный склад, раненый союзник. Правило повторяет то, что реально делает код (ПКМ пустой рукой у
  * ФОБа — снабжение, удержание ПКМ лопатой — стройка/разборка/подкоп, Shift+ПКМ у своей техники — пополнить БК,
- * медик с предметом оживления — подъём). Клиент только рисует одну плашку.
+ * бинт в руке или медик с аптечкой — подъём; без них — оттащить и что взять, чтобы поднять). Клиент только рисует
+ * одну плашку.
  *
  * <p>{@link Prompt#action}/{@code alt*} — суффиксы ключей lang {@code gui.pwpwarfare.prompt.*}; {@link Key} — какую
  * клавишу подписать (имя берётся из текущей раскладки).
@@ -35,7 +36,6 @@ public final class LookPrompt {
         /** Удерживать атаку (ЛКМ) — лопата: разобрать/подкопать. */
         HOLD_ATTACK,
         VEHICLE_MENU,
-        TACTICAL,
         /** Shift + ПКМ (держать Shift) — тащить раненого. */
         DRAG
     }
@@ -46,16 +46,27 @@ public final class LookPrompt {
      * @param medic кит медика
      * @param reviveItem в руке предмет оживления
      * @param crewKitMissing машина специалиста, а кит игрока не подходит (нужен механик/пилот)
+     * @param bandage в руке бинт — им раненого поднимает любой
      */
     public record Context(
-            boolean shovel, boolean emptyHand, boolean medic, boolean reviveItem, boolean crewKitMissing) {
+            boolean shovel,
+            boolean emptyHand,
+            boolean medic,
+            boolean reviveItem,
+            boolean crewKitMissing,
+            boolean bandage) {
         public Context(boolean shovel, boolean emptyHand, boolean medic, boolean reviveItem) {
-            this(shovel, emptyHand, medic, reviveItem, false);
+            this(shovel, emptyHand, medic, reviveItem, false, false);
+        }
+
+        public Context(boolean shovel, boolean emptyHand, boolean medic, boolean reviveItem, boolean crewKitMissing) {
+            this(shovel, emptyHand, medic, reviveItem, crewKitMissing, false);
         }
     }
 
     /**
-     * Плашка. {@code key == null} — только текст (чего не хватает). До двух дополнительных действий. {@code warn} —
+     * Плашка. {@code key == null} — только текст (чего не хватает), то же у {@code altKey}. До двух дополнительных
+     * действий. {@code warn} —
      * красная (враг, не тот кит). {@code materials} — дописать «Материалы: N» объекта.
      */
     public record Prompt(
@@ -117,12 +128,16 @@ public final class LookPrompt {
             case MAIN_SUPPLY -> Prompt.info("main_supply");
             case OWN_MINE -> c.shovel() ? Prompt.of("bury_mine", Key.HOLD_USE) : Prompt.info("need_shovel_bury");
             case OWN_MINE_BURIED -> Prompt.info("mine_buried");
-                // с аптечкой в руке — поднять; без неё — ещё и оттащить в укрытие (Shift + ПКМ, как в Squad)
-            case DOWNED_ALLY -> c.medic()
-                    ? (c.reviveItem()
-                            ? Prompt.of("revive", Key.HOLD_USE)
-                            : Prompt.info("take_medkit").alt("drag", Key.DRAG))
-                    : Prompt.info("downed").alt("call_medic", Key.TACTICAL).alt("drag", Key.DRAG);
+                // медик с аптечкой или любой с бинтом — поднять; иначе оттащить и чего не хватает для подъёма.
+                // «Позвать медика» тому, кто стоит над раненым, не пишем (решение владельца 01.12)
+            case DOWNED_ALLY -> {
+                if (c.bandage() || (c.medic() && c.reviveItem())) yield Prompt.of("revive", Key.HOLD_USE);
+                String need = c.medic() ? "need_medkit" : "need_bandage";
+                // с чужой аптечкой в руке Shift + ПКМ не тащит — сначала убрать её
+                yield c.reviveItem()
+                        ? Prompt.info(need)
+                        : Prompt.of("drag", Key.DRAG).alt(need, null);
+            }
                 // лопата в руке, прицел не на постройке: что делают кнопки (как в Squad)
             case NONE -> c.shovel() ? Prompt.of("build", Key.HOLD_USE).alt("shovel_dismantle", Key.HOLD_ATTACK) : null;
         };

@@ -1,0 +1,218 @@
+package com.pigeostudios.pwp.warfare.map;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.Arrays;
+import java.util.List;
+import java.util.Random;
+import org.junit.jupiter.api.Test;
+
+class MapIconSpreadTest {
+    private static final int SIZE = 14, GAP = 2, STEP = SIZE + GAP;
+    private static final int FAR = -100_000;
+
+    @Test
+    void isolatedIconsStayInPlace() {
+        int[] xs = {10, 60, 200}, ys = {10, 10, 90};
+        var r = MapIconSpread.layout(xs, ys, SIZE, GAP, 8, FAR, FAR);
+        assertEquals(3, r.icons().size());
+        assertTrue(r.groups().isEmpty());
+        for (var p : r.icons()) {
+            assertEquals(xs[p.index()], p.x());
+            assertEquals(ys[p.index()], p.y());
+            assertFalse(p.moved());
+        }
+    }
+
+    @Test
+    void stackOfTwoSplitsAroundPoint() {
+        var r = MapIconSpread.layout(new int[] {100, 100}, new int[] {50, 50}, SIZE, GAP, 8, FAR, FAR);
+        assertEquals(1, r.groups().size());
+        assertSpaced(r);
+        var g = r.groups().get(0);
+        assertEquals(100, g.cx());
+        assertEquals(50, g.cy());
+    }
+
+    @Test
+    void mainBaseStackOfNineDoesNotOverlap() {
+        int[] xs = new int[9], ys = new int[9];
+        for (int i = 0; i < 9; i++) {
+            xs[i] = 300 + (i % 3);
+            ys[i] = 200 + (i / 3);
+        }
+        var r = MapIconSpread.layout(xs, ys, SIZE, GAP, 0, FAR, FAR);
+        assertEquals(9, r.icons().size());
+        assertSpaced(r);
+        assertTrue(r.icons().stream().allMatch(MapIconSpread.Placed::moved));
+    }
+
+    @Test
+    void bigStackCollapsesUntilHovered() {
+        int[] xs = new int[10], ys = new int[10];
+        for (int i = 0; i < 10; i++) {
+            xs[i] = 400;
+            ys[i] = 300;
+        }
+        var shut = MapIconSpread.layout(xs, ys, SIZE, GAP, 8, FAR, FAR);
+        assertEquals(1, shut.groups().size());
+        assertTrue(shut.groups().get(0).collapsed());
+        assertEquals(1, shut.icons().size(), "свёрнутая группа — один значок");
+        assertEquals(10, shut.groups().get(0).members().length);
+
+        var open = MapIconSpread.layout(xs, ys, SIZE, GAP, 8, 400, 300);
+        assertFalse(open.groups().get(0).collapsed());
+        assertEquals(10, open.icons().size());
+        assertSpaced(open);
+        // курсор на крайнем значке разведённой группы держит её раскрытой
+        var edge = open.icons().get(open.icons().size() - 1);
+        var still = MapIconSpread.layout(xs, ys, SIZE, GAP, 8, edge.x(), edge.y());
+        assertFalse(still.groups().get(0).collapsed());
+    }
+
+    @Test
+    void spreadGroupSwallowsNeighbourInsteadOfCoveringIt() {
+        // стопка из пяти и одиночный значок в полутора шагах: разведённая стопка легла бы на него
+        int[] xs = {500, 500, 500, 500, 500, 500 + STEP * 3 / 2};
+        int[] ys = {500, 500, 500, 500, 500, 500};
+        var r = MapIconSpread.layout(xs, ys, SIZE, GAP, 0, FAR, FAR);
+        assertEquals(1, r.groups().size());
+        assertEquals(6, r.groups().get(0).members().length);
+        assertSpaced(r);
+    }
+
+    @Test
+    void stableBetweenFrames() {
+        int[] xs = {10, 11, 12, 13}, ys = {5, 5, 6, 6};
+        var a = MapIconSpread.layout(xs, ys, SIZE, GAP, 8, FAR, FAR);
+        var b = MapIconSpread.layout(xs, ys, SIZE, GAP, 8, FAR, FAR);
+        assertEquals(a.icons(), b.icons());
+    }
+
+    @Test
+    void randomFieldsNeverOverlap() {
+        Random rnd = new Random(42);
+        for (int t = 0; t < 300; t++) {
+            int n = 1 + rnd.nextInt(30);
+            int[] xs = new int[n], ys = new int[n];
+            int spread = 10 + rnd.nextInt(200);
+            for (int i = 0; i < n; i++) {
+                xs[i] = 500 + rnd.nextInt(spread);
+                ys[i] = 500 + rnd.nextInt(spread);
+            }
+            var r = MapIconSpread.layout(xs, ys, SIZE, GAP, 0, FAR, FAR);
+            assertEquals(n, r.icons().size());
+            assertSpaced(r);
+        }
+    }
+
+    @Test
+    void ringCapacityKeepsChord() {
+        for (int n = 2; n <= 40; n++) {
+            double[][] s = MapIconSpread.slots(n, STEP);
+            for (int i = 0; i < n; i++) {
+                for (int j = i + 1; j < n; j++) {
+                    double d = Math.hypot(s[i][0] - s[j][0], s[i][1] - s[j][1]);
+                    assertTrue(d >= STEP - 1e-6, "n=" + n + " слоты " + i + "," + j + " d=" + d);
+                }
+            }
+        }
+    }
+
+    // ---- живая раскладка мейнов «Такмачки» (maps/takmachka/map_config.json): спавн команды и площадки техники
+
+    /** {спавн x, z, площадки x, z, …} — режимы warmup, micro и AAS обеих команд. */
+    private static final int[][] TAKMACHKA = {
+        {640, -100, 618, -113, 618, -100, 618, -87}, // warmup RED (стенд 03.12: 3 машины у MAIN)
+        {-20, -260, 2, -273, 2, -260, 2, -247}, // warmup BLUE
+        {250, -720, 243, -700, 257, -700}, // micro BLUE
+        {540, 570, 533, 550, 547, 550}, // micro RED
+        {
+            -1131, -812, -1145, -837, -1145, -848, -1066, -813, -1073, -813, -1183, -844, -1183, -834, -1183, -824,
+            -1183, -814, -1183, -804, -1086, -846, -1067, -846, -1112, -872
+        }, // AAS BLUE: 9 наземных + 3 воздушных
+        {
+            1108, 831, 1123, 890, 1057, 890, 1043, 832, 1050, 832, 1160, 862, 1160, 852, 1160, 842, 1160, 832, 1160,
+            822, 1063, 864, 1044, 864, 1089, 930
+        } // AAS RED
+    };
+
+    @Test
+    void takmachkaMainsNeitherOverlapEachOtherNorMainIcon() {
+        // масштабы: карта M/K при разных зумах (стенд: Разминка ≈2,6 блока/px, деплой «Зум 3.0», AAS целиком ≈6)
+        double[] bpps = {0.5, 1.0, 1.7, 2.6, 4.0, 6.0, 9.0};
+        for (int[] c : TAKMACHKA) {
+            for (double bpp : bpps) {
+                int sx = 400, sy = 300; // спавн в центре экрана карты
+                int n = (c.length - 2) / 2;
+                int[] xs = new int[n], ys = new int[n];
+                for (int i = 0; i < n; i++) {
+                    xs[i] = sx + (int) Math.round((c[2 + 2 * i] - c[0]) / bpp);
+                    ys[i] = sy + (int) Math.round((c[3 + 2 * i] - c[1]) / bpp);
+                }
+                // значок мейна 12×12, флаг 16×9 и подпись MAIN под ним — как SquadMapRenderer.blockMainBases;
+                // своя стрелка на спавне (10×10)
+                List<int[]> obstacles = List.of(
+                        new int[] {sx - 9, sy - 7, sx + 9, sy + 13}, new int[] {sx - 5, sy - 5, sx + 5, sy + 5});
+                for (int collapse : new int[] {0, 8}) {
+                    var r = MapIconSpread.layout(
+                            xs, ys, SIZE, GAP, collapse, FAR, FAR, obstacles, new int[] {0, 0, 800, 600});
+                    String ctx = "спавн " + c[0] + "," + c[1] + " bpp=" + bpp + " collapse=" + collapse;
+                    assertSpaced(r, ctx);
+                    for (var p : r.icons()) {
+                        for (int[] o : obstacles) {
+                            boolean hit = p.x() - SIZE / 2 < o[2]
+                                    && p.x() + SIZE / 2 > o[0]
+                                    && p.y() - SIZE / 2 < o[3]
+                                    && p.y() + SIZE / 2 > o[1];
+                            assertFalse(hit, ctx + ": значок " + p + " на мейне " + Arrays.toString(o));
+                        }
+                    }
+                    int expect = 0;
+                    for (var g : r.groups()) expect += g.collapsed() ? 1 : g.members().length;
+                    expect += n
+                            - r.groups().stream()
+                                    .mapToInt(g -> g.members().length)
+                                    .sum();
+                    assertEquals(expect, r.icons().size(), ctx);
+                }
+            }
+        }
+    }
+
+    @Test
+    void loneIconOnObstacleMovesAside() {
+        var r = MapIconSpread.layout(
+                new int[] {100}, new int[] {100}, SIZE, GAP, 8, FAR, FAR, List.of(new int[] {95, 95, 105, 105}), null);
+        var p = r.icons().get(0);
+        assertTrue(p.moved());
+        assertTrue(
+                p.x() - SIZE / 2 >= 105 || p.x() + SIZE / 2 <= 95 || p.y() - SIZE / 2 >= 105 || p.y() + SIZE / 2 <= 95);
+    }
+
+    /** Центры значков не ближе шага (минус округление до пикселя). */
+    private static void assertSpaced(MapIconSpread.Result r, String ctx) {
+        var ic = r.icons();
+        for (int i = 0; i < ic.size(); i++) {
+            for (int j = i + 1; j < ic.size(); j++) {
+                double d = Math.hypot(
+                        ic.get(i).x() - ic.get(j).x(), ic.get(i).y() - ic.get(j).y());
+                assertTrue(d >= STEP - 1.5, ctx + ": значки " + ic.get(i) + " и " + ic.get(j) + " d=" + d);
+            }
+        }
+    }
+
+    /** Центры значков не ближе шага (минус округление до пикселя). */
+    private static void assertSpaced(MapIconSpread.Result r) {
+        var ic = r.icons();
+        for (int i = 0; i < ic.size(); i++) {
+            for (int j = i + 1; j < ic.size(); j++) {
+                double d = Math.hypot(
+                        ic.get(i).x() - ic.get(j).x(), ic.get(i).y() - ic.get(j).y());
+                assertTrue(d >= STEP - 1.5, "значки " + ic.get(i) + " и " + ic.get(j) + " d=" + d);
+            }
+        }
+    }
+}

@@ -28,7 +28,6 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -97,7 +96,6 @@ public class SquadMapRenderer {
         return com.pigeostudios.pwp.warfare.client.PathCache.groupsSquad;
     }
 
-    private static final Map<String, ResourceLocation> MAP_ICONS_CACHE = new HashMap<>();
     private static final Map<String, ResourceLocation> TEX = new java.util.concurrent.ConcurrentHashMap<>();
 
     private static final ResourceLocation MARKER_MOVE =
@@ -134,14 +132,6 @@ public class SquadMapRenderer {
     /** Своя стрелка — в цвете «своих». */
     private static final ResourceLocation ICON_SELF =
             new ResourceLocation("pwpwarfare", "textures/gui/map_icons/player_self_g.png");
-
-    private static final ResourceLocation ICON_COMPASS =
-            new ResourceLocation("pwpwarfare", "textures/gui/map_icons/compass.png");
-    private static final ResourceLocation ICON_OBJ_ATTACK =
-            new ResourceLocation("pwpwarfare", "textures/gui/map_icons/objective_attack.png");
-    private static final ResourceLocation ICON_OBJ_DEFEND =
-            new ResourceLocation("pwpwarfare", "textures/gui/map_icons/objective_defend.png");
-    private static final Map<String, ResourceLocation> VEHICLE_ICONS = new HashMap<>();
 
     public void init(int x, int y, int w, int h) {
         mapX = x;
@@ -208,13 +198,43 @@ public class SquadMapRenderer {
     private final com.pigeostudios.pwp.warfare.map.LabelPlacer labels =
             new com.pigeostudios.pwp.warfare.map.LabelPlacer();
 
+    /**
+     * Вид карты по Squad (UI-25): без рамки, розы, плашки зума; шкала из трёх отрезков и имя карты справа внизу в
+     * прямоугольниках {@link #overlay} (раскладка {@code MapScreenLayout}). false — прежний вид ({@link MapHud}).
+     */
+    public boolean squadChrome;
+
+    /** Плашки поверх карты (шкала, имя карты, поддержка, подсказка, телепорт) — подписи карты их обходят. */
+    public com.pwp.coreclient.ui.layout.MapScreenLayout.Overlay overlay;
+
+    /** «Карта · Режим» под шкалой (squadChrome); null — не рисуется. */
+    public Component mapName;
+
+    /** Полоса букв сетки сверху карты ({@link MapLayers#labels}) — плашки ставятся ниже. */
+    public static int gridTopH(Font font) {
+        return PWPTheme.Spacing.XXS + font.lineHeight + PWPTheme.Spacing.XXS;
+    }
+
+    /** Колонка цифр сетки слева карты. */
+    public static int gridLeftW(Font font) {
+        return PWPTheme.Spacing.XXS + font.width("00") + 2 * PWPTheme.Spacing.XS;
+    }
+
     public void render(GuiGraphics g, int mx, int my, float pt) {
         LocalPlayer p = Minecraft.getInstance().player;
         if (p == null) return;
         labels.reset(mapX, mapY, mapWidth, mapHeight);
         MapView v = view(p);
-        // плашки карты (координаты/зум, шкала, роза) рисуются поверх — подписи их обходят
-        MapHud.blockHud(labels, Minecraft.getInstance().font, v);
+        if (squadChrome) {
+            // подписи сетки и плашки по раскладке — подписи точек и ников их обходят
+            var f = Minecraft.getInstance().font;
+            labels.block(mapX, mapY, mapWidth, gridTopH(f));
+            labels.block(mapX, mapY, gridLeftW(f), mapHeight);
+            if (overlay != null) for (Rect r : overlay.blocks()) labels.block(r.x(), r.y(), r.w(), r.h());
+        } else {
+            // плашки карты (координаты/зум, шкала, роза) рисуются поверх — подписи их обходят
+            MapHud.blockHud(labels, Minecraft.getInstance().font, v);
+        }
         double bpp = v.bpp();
         double cx = v.centerX();
         double cz = v.centerZ();
@@ -236,6 +256,9 @@ public class SquadMapRenderer {
         renderVehiclePads(g, cx, cz, bpp, mx, my);
         hoveredVehicle = null;
         renderVehicles(g, cx, cz, bpp, mx, my);
+        hoveredPlayers.clear();
+        hoverX = mx;
+        hoverY = my;
         renderAllPlayers(g, p, cx, cz, bpp);
         renderSquadMarkerLogic(g, cx, cz, bpp);
         renderTacticalMarkers(g, cx, cz, bpp);
@@ -245,15 +268,79 @@ public class SquadMapRenderer {
         drawPath(g, cx, cz);
         drawPreview(g, cx, cz);
         drawCasAim(g, cx, cz);
-        if (artAim != null) drawArtZone(g, artZone(artAim), cx, cz, bpp, 0xFFFFAA33, true);
+        if (artAim != null) drawArtZone(g, artZone(artAim), cx, cz, bpp, WTheme.MAP_ART_ZONE, true);
 
         MapLayers.noMap(g, font, v);
         MapLayers.loading(g, font, v);
-        MapHud.frame(g, v);
-        MapHud.readout(g, font, v, mx, my);
-        MapHud.scaleBar(g, font, v);
-        MapHud.compass(g, font, v);
+        if (squadChrome) {
+            if (overlay != null) {
+                drawSquadScale(g, font, v.bpp(), overlay.scale());
+                drawMapName(g, font, overlay.mapName());
+            }
+        } else {
+            MapHud.frame(g, v);
+            MapHud.readout(g, font, v, mx, my);
+            MapHud.scaleBar(g, font, v);
+            MapHud.compass(g, font, v);
+        }
         g.disableScissor();
+    }
+
+    /**
+     * Шкала как в Squad: три линии подряд (1 : 3 : 9), длина — метры при текущем зуме, подпись слева от линии; линии
+     * прижаты к правому краю, без плашки (белое с тенью — читается на любой подложке).
+     */
+    public static void drawSquadScale(GuiGraphics g, Font font, double bpp, Rect r) {
+        if (r == null || r.w() <= 0 || r.h() <= 0) return;
+        int labelW = scaleLabelW(font);
+        int maxPx = r.w() - labelW - PWPTheme.Spacing.XS;
+        var segs = com.pwp.coreclient.ui.layout.MapScaleBar.segments(bpp, maxPx, PWPTheme.Spacing.XS);
+        if (segs.isEmpty()) return;
+        int rowH = font.lineHeight + 1;
+        int y = r.bottom() - segs.size() * rowH;
+        for (var s : segs) {
+            int ly = y + rowH / 2;
+            int x1 = r.right(), x0 = x1 - s.px();
+            g.fill(x0, ly + 1, x1 + 1, ly + 3, 0x99000000);
+            g.fill(x0, ly, x1, ly + 2, WTheme.MAP_LABEL_TEXT);
+            g.fill(x0, ly - 2, x0 + 1, ly + 2, WTheme.MAP_LABEL_TEXT);
+            g.fill(x1 - 1, ly - 2, x1, ly + 2, WTheme.MAP_LABEL_TEXT);
+            Component t = scaleLabel(s.meters());
+            UIDraw.text(
+                    g,
+                    font,
+                    t,
+                    x0 - PWPTheme.Spacing.XS - font.width(t),
+                    ly - font.lineHeight / 2,
+                    WTheme.MAP_LABEL_TEXT,
+                    true);
+            y += rowH;
+        }
+    }
+
+    /** Самая широкая подпись шкалы («450 м», «4.5 км») — место под подписи резервируется по ней. */
+    public static int scaleLabelW(Font font) {
+        return Math.max(font.width(scaleLabel(450)), font.width(scaleLabel(4500)));
+    }
+
+    /** Ширина блока шкалы для раскладки: подпись, зазор и самая длинная линия. */
+    public static int scaleBlockW(Font font) {
+        return scaleLabelW(font) + PWPTheme.Spacing.XS + WTheme.MAP_SCALE_MAX_PX;
+    }
+
+    /** «100 м» / «1.5 км». */
+    public static Component scaleLabel(int meters) {
+        return com.pwp.coreclient.ui.layout.MapScaleBar.inKm(meters)
+                ? Component.translatable("pwp_ui_map.scale.km", com.pwp.coreclient.ui.layout.MapScaleBar.km(meters))
+                : Component.translatable("pwp_ui_map.scale.m", meters);
+    }
+
+    /** Имя карты белым с тенью, без плашки, по правому краю (Squad: под шкалой). Ширину подобрал экран — без «…». */
+    private void drawMapName(GuiGraphics g, Font font, Rect r) {
+        if (mapName == null || r == null || r.w() <= 0) return;
+        int w = font.width(mapName);
+        if (w > r.w()) return;
+        UIDraw.text(g, font, mapName, r.right() - w, r.y() + 1, WTheme.MAP_LABEL_TEXT, true);
     }
 
     private void setFilter(ResourceLocation tex, boolean smooth) {
@@ -322,6 +409,50 @@ public class SquadMapRenderer {
     }
 
     /** Порядок точки для команды игрока (AAS/RAAS: 1, 2, …; 0 — порядка нет). */
+    /**
+     * Нейтральная точка: тёмная плашка с белым флажком (серое/белое полотно читалось как пустой прямоугольник);
+     * {@code withIcon = false} — на флаге будет номер точки цепочки, флажок не нужен. Общая с фикстурами галереи.
+     */
+    public static void neutralFlag(GuiGraphics g, int pX, int pY, float alpha, boolean withIcon) {
+        UIDraw.rect(g, Rect.of(pX - 8, pY - 4, 16, 9), UIDraw.fade(WTheme.MAP_FLAG_NEUTRAL, alpha));
+        UIDraw.rect(g, Rect.of(pX - 8, pY - 4, 16, 3), UIDraw.fade(WTheme.MAP_FLAG_NEUTRAL_TOP, alpha));
+        if (withIcon) {
+            com.pigeostudios.pwp.warfare.client.gui.ui.WHud.icon(
+                    g,
+                    com.pigeostudios.pwp.warfare.client.gui.ui.WarfareIcon.FLAG,
+                    pX - 3,
+                    pY - 4,
+                    8,
+                    UIDraw.fade(WTheme.MAP_FLAG_NEUTRAL_ICON, alpha));
+        }
+    }
+
+    /**
+     * Рамка флага, кольцо захвата ({@code progress} цветом {@code ringColor}), кольцо «следующая точка» и номер точки
+     * в цепочке своей команды ({@code order > 0}) — поверх флага. Общая с фикстурами галереи.
+     */
+    public static void objectiveFrame(
+            GuiGraphics g,
+            Font nf,
+            int pX,
+            int pY,
+            float alpha,
+            int ringColor,
+            float progress,
+            boolean next,
+            int order) {
+        UIDraw.outline(g, Rect.of(pX - 9, pY - 5, 18, 11), UIDraw.fade(WTheme.MAP_FLAG_BORDER, alpha));
+        int r0 = WTheme.MAP_OBJECTIVE_R;
+        MapDraw.progressRing(g, pX, pY, r0, progress, ringColor);
+        // следующая точка команды — второе кольцо акцентом (видно при любом GUI, даже без подписи)
+        if (next) MapDraw.progressRing(g, pX, pY, r0 + 2, 1F, PWPTheme.Colors.ACCENT);
+        // номер точки в цепочке своей команды прямо на флаге (подпись при GUI 4 часто не помещается)
+        if (order > 0) {
+            String num = String.valueOf(order);
+            g.drawString(nf, num, pX - nf.width(num) / 2, pY - nf.lineHeight / 2 + 1, 0xFFFFFFFF, true);
+        }
+    }
+
     private static int myOrder(WarfareWorldData.CapturePoint cp, String myTeam) {
         return "RED".equals(myTeam) ? cp.redPriority : cp.bluePriority;
     }
@@ -395,37 +526,38 @@ public class SquadMapRenderer {
                 }
             }
             if (!useTint && flagTex == FLAG_NEUTRAL) {
-                // нейтральная точка: серый флаг (белое полотно читалось как пустая подпись)
-                tintColor = WTheme.MAP_FLAG_NEUTRAL;
-                useTint = true;
+                // нейтральная точка: тёмная плашка с белым флажком (серое/белое полотно читалось как пустой
+                // прямоугольник); номер точки цепочки рисуется поверх ниже — тогда флажок не нужен
+                neutralFlag(g, pX, pY, alpha, myOrder(cp, myTeam) <= 0);
+            } else {
+                float r = 1, g2 = 1, b = 1;
+                if (useTint) {
+                    r = (tintColor >> 16 & 0xFF) / 255f;
+                    g2 = (tintColor >> 8 & 0xFF) / 255f;
+                    b = (tintColor & 0xFF) / 255f;
+                }
+                RenderSystem.setShaderColor(r, g2, b, alpha);
+                setFilter(flagTex, true);
+                g.blit(flagTex, pX - 8, pY - 4, 16, 9, 0, 0, 64, 36, 64, 36);
+                setFilter(flagTex, false);
+                RenderSystem.setShaderColor(1, 1, 1, 1);
             }
-            float r = 1, g2 = 1, b = 1;
-            if (useTint) {
-                r = (tintColor >> 16 & 0xFF) / 255f;
-                g2 = (tintColor >> 8 & 0xFF) / 255f;
-                b = (tintColor & 0xFF) / 255f;
-            }
-            RenderSystem.setShaderColor(r, g2, b, alpha);
-            setFilter(flagTex, true);
-            g.blit(flagTex, pX - 8, pY - 4, 16, 9, 0, 0, 64, 36, 64, 36);
-            setFilter(flagTex, false);
-            RenderSystem.setShaderColor(1, 1, 1, 1);
-            UIDraw.outline(g, Rect.of(pX - 9, pY - 5, 18, 11), UIDraw.fade(WTheme.MAP_FLAG_BORDER, alpha));
             // кольцо прогресса захвата цветом захватывающей/владеющей команды + подпись-плашка
             String ringTeam = !capTeam.equals("NONE") && !capTeam.equals("NEUTRAL") ? capTeam : owner;
             int ringColor = ringTeam.equals("BLUE")
                     ? WTheme.TEAM_BLUE
                     : (ringTeam.equals("RED") ? WTheme.TEAM_RED : WTheme.MAP_RING_NEUTRAL);
-            MapDraw.progressRing(g, pX, pY, WTheme.MAP_OBJECTIVE_R, owner.equals("NEUTRAL") ? progress : 1F, ringColor);
             int r0 = WTheme.MAP_OBJECTIVE_R;
-            // следующая точка команды — второе кольцо акцентом (видно при любом GUI, даже без подписи)
-            if (cp == next) MapDraw.progressRing(g, pX, pY, r0 + 2, 1F, PWPTheme.Colors.ACCENT);
-            // номер точки в цепочке своей команды прямо на флаге (подпись при GUI 4 часто не помещается)
-            int order = myOrder(cp, myTeam);
-            if (order > 0) {
-                String num = String.valueOf(order);
-                g.drawString(nf, num, pX - nf.width(num) / 2, pY - nf.lineHeight / 2 + 1, 0xFFFFFFFF, true);
-            }
+            objectiveFrame(
+                    g,
+                    nf,
+                    pX,
+                    pY,
+                    alpha,
+                    ringColor,
+                    owner.equals("NEUTRAL") ? progress : 1F,
+                    cp == next,
+                    myOrder(cp, myTeam));
             labels.block(pX - r0 - 2, pY - r0 - 2, 2 * r0 + 4, 2 * r0 + 4);
         }
         RenderSystem.setShaderColor(1, 1, 1, 1);
@@ -514,14 +646,76 @@ public class SquadMapRenderer {
         g.pose().pushPose();
         g.pose().translate(pX, pY + 7, 151);
         g.pose().scale(0.6F, 0.6F, 1);
-        g.drawCenteredString(PWPTheme.Fonts.display(), "MAIN", 0, 0, -1);
+        g.drawCenteredString(
+                PWPTheme.Fonts.display(), Component.translatable("gui.pwpwarfare.map.main_short"), 0, 0, -1);
         g.pose().popPose();
     }
 
     private void renderArtilleryZones(GuiGraphics g, double cx, double cz, double bpp) {
         if (ClientData.activeStrikes == null || ClientData.activeStrikes.isEmpty()) return;
-        // зона удара своей команды (врагу удары не уходят — TeamVisibility): круг или прямоугольник командира
-        for (var strike : ClientData.activeStrikes) drawArtZone(g, strike.zone(), cx, cz, bpp, 0xFFFF0000, false);
+        // зона удара своей команды (врагу удары не уходят — TeamVisibility): круг или прямоугольник командира;
+        // цвет «огонь своих», как у прицела, — красный на карте означает врага
+        var level = Minecraft.getInstance().level;
+        long now = level != null ? level.getGameTime() : ClientData.activeStrikesAt;
+        for (var strike : ClientData.activeStrikes) {
+            var z = strike.zone();
+            drawArtZone(g, z, cx, cz, bpp, WTheme.MAP_ART_ZONE, false);
+            // фаза и таймер: ticksLeft — на момент синхронизации, дальше идёт по часам клиента
+            int left = (int) (strike.ticksLeft - Math.max(0L, now - ClientData.activeStrikesAt));
+            artPhaseLabel(
+                    g,
+                    z,
+                    cx,
+                    cz,
+                    bpp,
+                    com.pigeostudios.pwp.warfare.match.ArtilleryPlan.phase(
+                            com.pigeostudios.pwp.warfare.match.ArtilleryPlan.TOTAL_TICKS - left));
+        }
+    }
+
+    /** Подпись над зоной удара на тёмной плашке: «Пристрелка · 0:05», «Залп 2/3 · 0:12», «Тишина · 0:03». */
+    private void artPhaseLabel(
+            GuiGraphics g,
+            com.pigeostudios.pwp.warfare.match.ArtilleryPlan.Zone z,
+            double cx,
+            double cz,
+            double bpp,
+            com.pigeostudios.pwp.warfare.match.ArtilleryPlan.Phase ph) {
+        if (ph.stage() == com.pigeostudios.pwp.warfare.match.ArtilleryPlan.Stage.DONE) return;
+        int secs = (ph.ticksLeft() + 19) / 20;
+        String time = secs / 60 + ":" + String.format(java.util.Locale.ROOT, "%02d", secs % 60);
+        Component text =
+                switch (ph.stage()) {
+                    case RANGING -> Component.translatable("gui.pwpwarfare.map.art.ranging", time);
+                    case SILENCE -> Component.translatable("gui.pwpwarfare.map.art.silence", time);
+                    default -> Component.translatable(
+                            "gui.pwpwarfare.map.art.salvo",
+                            ph.salvo(),
+                            com.pigeostudios.pwp.warfare.match.ArtilleryPlan.SALVOS,
+                            time);
+                };
+        int ax = toScreenX(z.x(), cx), top = toScreenZ(z.z(), cz);
+        if (z.shape() == com.pigeostudios.pwp.warfare.match.ArtilleryPlan.CIRCLE) {
+            top -= (int) Math.round(z.size() / bpp);
+        } else {
+            for (double[] c : z.corners()) top = Math.min(top, toScreenZ(c[1], cz));
+            ax = toScreenX((z.x() + z.ex()) / 2, cx);
+        }
+        if (!inMap(ax, top)) return;
+        var lf = Minecraft.getInstance().font;
+        var spot = labels.place(
+                ax,
+                top,
+                1,
+                MapDraw.labelWidth(lf, text),
+                MapDraw.labelHeight(lf),
+                1,
+                com.pigeostudios.pwp.warfare.map.LabelPlacer.ABOVE_FIRST);
+        if (spot == null) return;
+        g.pose().pushPose();
+        g.pose().translate(0, 0, 400);
+        MapDraw.labelAt(g, lf, text, spot.x(), spot.y(), WTheme.MAP_ART_ZONE);
+        g.pose().popPose();
     }
 
     /** Круг или прямоугольник артналёта; у прямоугольника — стрелка хода огня (от начала к концу). */
@@ -534,11 +728,20 @@ public class SquadMapRenderer {
             int color,
             boolean arrow) {
         if (z.shape() == com.pigeostudios.pwp.warfare.match.ArtilleryPlan.CIRCLE) {
-            drawSmoothCircle(
-                    g, (float) toScreenX(z.x(), cx), (float) toScreenZ(z.z(), cz), (float) (z.size() / bpp), color);
+            float sx = (float) toScreenX(z.x(), cx), sy = (float) toScreenZ(z.z(), cz), r = (float) (z.size() / bpp);
+            float[][] poly = new float[48][];
+            for (int i = 0; i < poly.length; i++) {
+                double a = i * Math.PI * 2 / poly.length;
+                poly[i] = new float[] {sx + (float) Math.cos(a) * r, sy + (float) Math.sin(a) * r};
+            }
+            hatch(g, poly, (color & 0x00FFFFFF) | WTheme.MAP_ART_HATCH_ALPHA);
+            drawSmoothCircle(g, sx, sy, r, color);
             return;
         }
         double[][] c = z.corners();
+        float[][] poly = new float[c.length][];
+        for (int i = 0; i < c.length; i++) poly[i] = new float[] {toScreenX(c[i][0], cx), toScreenZ(c[i][1], cz)};
+        hatch(g, poly, (color & 0x00FFFFFF) | WTheme.MAP_ART_HATCH_ALPHA);
         for (int i = 0; i < c.length; i++) {
             double[] a = c[i], b = c[(i + 1) % c.length];
             drawPathLine(g, toScreenX(a[0], cx), toScreenZ(a[1], cz), toScreenX(b[0], cx), toScreenZ(b[1], cz), color);
@@ -554,6 +757,60 @@ public class SquadMapRenderer {
         }
     }
 
+    /**
+     * Кольцо толщиной {@link WTheme#MAP_ZONE_LINE} GUI px (полоса треугольников). Прежняя DEBUG_LINE_STRIP давала
+     * один физический пиксель — при GUI 3 треть пикселя интерфейса, на рельефе зону было не видно. Смешивание
+     * остаётся включённым: раньше оно выключалось, и значок ФОБа поверх колец рисовался без прозрачности краёв.
+     */
+    /**
+     * Косая штриховка внутри выпуклого многоугольника (зона удара: «сюда не заходить»): линии «/» через
+     * {@link WTheme#MAP_ART_HATCH_STEP} px, каждая обрезана по многоугольнику (Cyrus–Beck).
+     */
+    private void hatch(GuiGraphics g, float[][] poly, int color) {
+        if (poly.length < 3) return;
+        float minS = Float.MAX_VALUE, maxS = -Float.MAX_VALUE;
+        for (float[] p : poly) {
+            minS = Math.min(minS, p[0] + p[1]);
+            maxS = Math.max(maxS, p[0] + p[1]);
+        }
+        // обход многоугольника: знак площади — чтобы нормали смотрели внутрь при любом порядке вершин
+        float area = 0;
+        for (int i = 0; i < poly.length; i++) {
+            float[] a = poly[i], b = poly[(i + 1) % poly.length];
+            area += a[0] * b[1] - b[0] * a[1];
+        }
+        float sign = area >= 0 ? 1F : -1F;
+        int step = WTheme.MAP_ART_HATCH_STEP;
+        for (float s = (float) Math.ceil(minS / step) * step; s <= maxS; s += step) {
+            // линия x + y = s: точка (s, 0), направление (1, −1)
+            float px = s, py = 0, dx = 1, dy = -1;
+            float t0 = -1e6F, t1 = 1e6F;
+            boolean empty = false;
+            for (int i = 0; i < poly.length && !empty; i++) {
+                float[] a = poly[i], b = poly[(i + 1) % poly.length];
+                float nx = -(b[1] - a[1]) * sign, ny = (b[0] - a[0]) * sign; // внутренняя нормаль ребра
+                float num = nx * (px - a[0]) + ny * (py - a[1]);
+                float den = nx * dx + ny * dy;
+                if (Math.abs(den) < 1e-6F) {
+                    if (num < 0) empty = true;
+                } else {
+                    float t = -num / den;
+                    if (den > 0) t0 = Math.max(t0, t);
+                    else t1 = Math.min(t1, t);
+                    if (t0 > t1) empty = true;
+                }
+            }
+            if (empty) continue;
+            drawSolidLine(
+                    g,
+                    Math.round(px + dx * t0),
+                    Math.round(py + dy * t0),
+                    Math.round(px + dx * t1),
+                    Math.round(py + dy * t1),
+                    color);
+        }
+    }
+
     private void drawSmoothCircle(GuiGraphics g, float cx, float cy, float radius, int color) {
         if (radius <= 0) return;
         RenderSystem.enableBlend();
@@ -566,16 +823,33 @@ public class SquadMapRenderer {
         float r = (color >> 16 & 0xFF) / 255f;
         float g2 = (color >> 8 & 0xFF) / 255f;
         float b = (color & 0xFF) / 255f;
-        buffer.begin(Mode.DEBUG_LINE_STRIP, DefaultVertexFormat.POSITION_COLOR);
-        int seg = 128;
+        float half = WTheme.MAP_ZONE_LINE / 2F;
+        float rin = Math.max(0F, radius - half), rout = radius + half;
+        // у полосы треугольники идут в разном обходе — без отсечения граней половина кольца не пропадает
+        RenderSystem.disableCull();
+        buffer.begin(Mode.TRIANGLE_STRIP, DefaultVertexFormat.POSITION_COLOR);
+        int seg = Mth.clamp((int) (radius * 0.8F), 32, 256);
         for (int i = 0; i <= seg; i++) {
             float angle = i * (float) (Math.PI * 2) / seg;
-            float x = cx + Mth.cos(angle) * radius;
-            float y = cy + Mth.sin(angle) * radius;
-            buffer.vertex(matrix, x, y, 0).color(r, g2, b, a).endVertex();
+            float cs = Mth.cos(angle), sn = Mth.sin(angle);
+            buffer.vertex(matrix, cx + cs * rout, cy + sn * rout, 0)
+                    .color(r, g2, b, a)
+                    .endVertex();
+            buffer.vertex(matrix, cx + cs * rin, cy + sn * rin, 0)
+                    .color(r, g2, b, a)
+                    .endVertex();
         }
         tesselator.end();
-        RenderSystem.disableBlend();
+        RenderSystem.enableCull();
+    }
+
+    private static int fobBuildRadius() {
+        return com.pigeostudios.pwp.warfare.config.WarfareConfig.HUB_BUILD_RADIUS.get();
+    }
+
+    private static int fobSpacing() {
+        return com.pigeostudios.pwp.warfare.match.SmallModeRules.minHubDistance(
+                ClientData.gameMode, com.pigeostudios.pwp.warfare.config.WarfareConfig.MIN_HUB_DISTANCE.get());
     }
 
     private void renderStructures(GuiGraphics g, double cx, double cz, double bpp) {
@@ -595,9 +869,12 @@ public class SquadMapRenderer {
             float sy = (float) toScreenZ(hub.pos.getZ() + 0.5, cz);
             g.pose().pushPose();
             g.pose().translate(0, 0, 50);
-            drawSmoothCircle(g, sx, sy, 50 / (float) bpp, 1627389951);
-            int teamCircleColor = hub.team.equalsIgnoreCase("BLUE") ? -2141891073 : -2130750123;
-            drawSmoothCircle(g, sx, sy, 150 / (float) bpp, teamCircleColor);
+            // радиус постройки и «другой ФОБ ближе нельзя» — из тех же правил, что проверяет сервер (в малых
+            // режимах расстояние между ФОБами меньше — SmallModeRules)
+            drawSmoothCircle(g, sx, sy, fobBuildRadius() / (float) bpp, WTheme.MAP_FOB_BUILD_RING);
+            int teamCircleColor =
+                    hub.team.equalsIgnoreCase("BLUE") ? WTheme.MAP_FOB_SPACING_BLUE : WTheme.MAP_FOB_SPACING_RED;
+            drawSmoothCircle(g, sx, sy, fobSpacing() / (float) bpp, teamCircleColor);
             g.pose().popPose();
             if (inMap((int) sx, (int) sy)) {
                 String hubPayload = "HUB:" + hub.pos.getX() + ":" + hub.pos.getY() + ":" + hub.pos.getZ();
@@ -637,17 +914,55 @@ public class SquadMapRenderer {
             float sx = (float) toScreenX(squad.rallyPos.getX() + 0.5, cx);
             float sy = (float) toScreenZ(squad.rallyPos.getZ() + 0.5, cz);
             if (inMap((int) sx, (int) sy)) {
-                boolean isSelected = selectedSpawnId.equals("RALLY");
+                // спавн «RALLY» деплоя — ралли своего отряда; раньше подсвечивались ралли всех отрядов команды
+                boolean mine = squad.members.contains(mc.player.getScoreboardName());
+                boolean isSelected = mine && selectedSpawnId.equals("RALLY");
                 ResourceLocation rallyTex = isSelected ? RALLY_ICON_SELECTED : RALLY_ICON;
                 setFilter(rallyTex, true);
                 g.pose().pushPose();
                 g.pose().translate(sx, sy, 170);
-                RenderSystem.setShaderColor(1, 1, 1, 1);
+                // своё ралли — ярко, чужих отрядов — приглушённо (номер отряда — бейджем ниже)
+                RenderSystem.enableBlend();
+                RenderSystem.setShaderColor(1, 1, 1, mine ? 1F : WTheme.MAP_RALLY_OTHER_ALPHA);
                 g.blit(rallyTex, -5, -5, 10, 10, 0, 0, 16, 16, 16, 16);
+                RenderSystem.setShaderColor(1, 1, 1, 1);
                 g.pose().popPose();
                 setFilter(rallyTex, false);
+                labels.block((int) sx - 5, (int) sy - 5, 10, 10);
+                // чьё ралли: номер отряда, как у закреплённой техники (своё — зелёный ободок)
+                claimBadge(g, (int) sx, (int) sy, 5, SquadUIHelper.displayNumber(squad), mine);
             }
         }
+    }
+
+    /**
+     * Что заняло место на карте в последнем кадре (значки мейна, техники, точек, подписи) — {x0, y0, x1, y1}. Экран
+     * с собственными подписями поверх карты (точки спавна меню K) блокирует их у себя, чтобы не лечь на значок машины.
+     */
+    public List<int[]> occupied() {
+        return new ArrayList<>(labels.blocked());
+    }
+
+    /** Пешие бойцы под курсором (последний кадр) — экран карты показывает «кто здесь». */
+    public final List<MapPlayerInfo> hoveredPlayers = new ArrayList<>();
+
+    private int hoverX = Integer.MIN_VALUE / 2, hoverY = Integer.MIN_VALUE / 2;
+
+    /**
+     * Экипаж машины для тултипа: бойцы её команды «в технике» не дальше 6 блоков от записи машины, по месту. Клиент не
+     * знает id сущности машины в записи (только uuid), поэтому сверка по позиции; рядом стоящие машины в мейне могут
+     * перепутать экипажи — у пустых машин в мейне экипажа и нет.
+     */
+    public static List<MapPlayerInfo> crewOf(WarfareWorldData.VehicleRecord r) {
+        List<MapPlayerInfo> out = new ArrayList<>();
+        if (r == null || ClientData.mapPlayers == null) return out;
+        for (MapPlayerInfo info : ClientData.mapPlayers.values()) {
+            if (!info.inVehicle || info.team == null || !info.team.equalsIgnoreCase(r.team)) continue;
+            double dx = info.x - r.x, dz = info.z - r.z;
+            if (dx * dx + dz * dz <= 36) out.add(info);
+        }
+        out.sort(Comparator.comparingInt(i -> i.seatIndex));
+        return out;
     }
 
     /** Машина под курсором (последний кадр) — экран карты показывает тултип: тип и отряд-владелец. */
@@ -672,15 +987,54 @@ public class SquadMapRenderer {
             else if (name.contains("RED")) myTeam = "RED";
         }
         boolean isObserver = mc.player.isCreative() || mc.player.isSpectator();
+        float vs = WarfareUiSettings.MAP_ICON_SCALE.get();
+        // 14 px: у каждого класса свой силуэт вида сверху (tools/generate_map_icons.py), при 12 px мелкие
+        // машины сливались в тёмные квадратики
+        int half = Math.round(7 * vs);
+        List<WarfareWorldData.VehicleRecord> shown = new ArrayList<>();
+        List<int[]> at = new ArrayList<>();
         for (var record : ClientData.clientVehicles) {
             if (!record.team.equalsIgnoreCase(myTeam) && !isObserver) continue;
             int sx = toScreenX(record.x, cx);
             int sy = toScreenZ(record.z, cz);
             if (!inMap(sx, sy)) continue;
+            shown.add(record);
+            at.add(new int[] {sx, sy});
+        }
+        // техника в мейне стоит вплотную — значки разводятся кольцом вокруг стоянки, большая стопка без курсора
+        // сворачивается в значок с числом (MapIconSpread, pwp-logic); приближение разводит точки само
+        int[] xs = new int[shown.size()], ys = new int[shown.size()];
+        for (int i = 0; i < xs.length; i++) {
+            xs[i] = at.get(i)[0];
+            ys[i] = at.get(i)[1];
+        }
+        int gap = 3;
+        // препятствия — всё, что уже заняло место на карте: значок и подпись мейна (blockMainBases), площадки,
+        // постройки, плашки и полосы сетки; плюс своя стрелка (рисуется позже, поверх)
+        List<int[]> obstacles = new ArrayList<>(labels.blocked());
+        if (mc.player.getVehicle() == null) {
+            int px = toScreenX(mc.player.getX(), cx), py = toScreenZ(mc.player.getZ(), cz);
+            int sh = Math.round(5 * vs) + 1;
+            obstacles.add(new int[] {px - sh, py - sh, px + sh, py + sh});
+        }
+        var spread = com.pigeostudios.pwp.warfare.map.MapIconSpread.layout(
+                xs, ys, 2 * half, gap, VEHICLE_COLLAPSE_AT, mx, my, obstacles, new int[] {
+                    mapX, mapY, mapX + mapWidth, mapY + mapHeight
+                });
+        for (var grp : spread.groups()) {
+            if (grp.collapsed() || !grp.centreFree()) continue;
+            // точка стоянки: значки разведены от неё — видно, где машины на самом деле
+            g.pose().pushPose();
+            g.pose().translate(0, 0, 145);
+            g.fill(grp.cx() - 2, grp.cy() - 2, grp.cx() + 2, grp.cy() + 2, 0xE0101418);
+            g.fill(grp.cx() - 1, grp.cy() - 1, grp.cx() + 1, grp.cy() + 1, 0xFFFFFFFF);
+            g.pose().popPose();
+        }
+        for (var p : spread.icons()) {
+            var record = shown.get(p.index());
+            int sx = p.x(), sy = p.y();
             boolean own = friendly(record.team, myTeam);
             ResourceLocation icon = vehicleIcon(record.type, record.category, own);
-            float vs = WarfareUiSettings.MAP_ICON_SCALE.get();
-            int half = Math.round(6 * vs);
             var sq = claimSquad(record);
             // закреплена (как в Squad): кольцо вокруг силуэта — силуэт категории остаётся главным
             if (sq != null) claimRing(g, sx, sy, half, mine(sq), 148);
@@ -691,7 +1045,7 @@ public class SquadMapRenderer {
             if (!record.type.equals("Mine")) g.pose().mulPose(Axis.ZP.rotationDegrees(record.yaw + 180));
             g.pose().scale(vs, vs, 1F);
             RenderSystem.enableBlend();
-            silhouette(g, icon, -6, -6, 12, 0, 0, 16, 16, 1F);
+            silhouette(g, icon, -7, -7, 14, 0, 0, 16, 16, 1F);
             g.pose().popPose();
             setFilter(icon, false);
             labels.block(sx - half - 2, sy - half - 2, 2 * half + 4, 2 * half + 4);
@@ -700,6 +1054,27 @@ public class SquadMapRenderer {
             if (own && record.truck) supplyLabel(g, sx, sy, record.cargoBuild, record.cargoAmmo);
             if (Math.abs(mx - sx) <= half + 2 && Math.abs(my - sy) <= half + 2) hoveredVehicle = record;
         }
+        for (var grp : spread.groups()) {
+            if (grp.collapsed()) stackBadge(g, grp.cx(), grp.cy(), half, grp.members().length);
+        }
+    }
+
+    /** Больше стольких машин в одной стопке — значок с числом, наведение раскрывает. */
+    private static final int VEHICLE_COLLAPSE_AT = 8;
+
+    /** Число машин свёрнутой стопки — бейдж у верхнего правого края значка. */
+    private void stackBadge(GuiGraphics g, int x, int y, int half, int count) {
+        var font = Minecraft.getInstance().font;
+        String n = "×" + count;
+        int w = font.width(n) + 4, h = font.lineHeight + 1;
+        int bx = x + half - 2, by = y - half - h + 3;
+        labels.block(bx - 1, by - 1, w + 2, h + 2);
+        g.pose().pushPose();
+        g.pose().translate(0, 0, 162);
+        g.fill(bx - 1, by - 1, bx + w + 1, by + h + 1, 0xFF000000);
+        g.fill(bx, by, bx + w, by + h, 0xF0101418);
+        g.drawString(font, n, bx + 2, by + 1, 0xFFFFFFFF, false);
+        g.pose().popPose();
     }
 
     private static boolean mine(WarfareWorldData.Squad sq) {
@@ -869,29 +1244,16 @@ public class SquadMapRenderer {
         }
     }
 
-    /** Иконка типа техники для легенды/карты (DEFAULT — если тип неизвестен). */
-    public static ResourceLocation vehicleIcon(String type) {
-        return VEHICLE_ICONS.getOrDefault(type, VEHICLE_ICONS.get("DEFAULT"));
-    }
-
     private void renderAllPlayers(GuiGraphics g, LocalPlayer self, double cx, double cz, double bpp) {
         Minecraft mc = Minecraft.getInstance();
         String myName = self.getScoreboardName();
         int myInternalSquadId = -1;
         String myTeamForNums = getPlayerTeamStrict();
-        boolean isBlueForNums = myTeamForNums != null && myTeamForNums.contains("BLUE");
-        int teamCMDIdForNums = isBlueForNums ? ClientData.blueCMDId : ClientData.redCMDId;
-        List<WarfareWorldData.Squad> teamSquadsForNums = ClientData.clientSquads.stream()
-                .filter(s -> s.team.equalsIgnoreCase(myTeamForNums))
-                .collect(Collectors.toList());
-        teamSquadsForNums.sort((s1, s2) -> {
-            if (s1.id == teamCMDIdForNums && teamCMDIdForNums != -1) return -1;
-            return s2.id == teamCMDIdForNums && teamCMDIdForNums != -1 ? 1 : Integer.compare(s1.id, s2.id);
-        });
+        // номер отряда игроку — только SquadUIHelper.displayNumber (как в списке отрядов)
         Map<Integer, Integer> idToDisplayNum = new HashMap<>();
-        for (int i = 0; i < teamSquadsForNums.size(); i++) {
-            WarfareWorldData.Squad s = teamSquadsForNums.get(i);
-            idToDisplayNum.put(s.id, i + 1);
+        for (var s : ClientData.clientSquads) {
+            if (s.team == null || !s.team.equalsIgnoreCase(myTeamForNums)) continue;
+            idToDisplayNum.put(s.id, SquadUIHelper.displayNumber(s));
             if (s.members.contains(myName)) myInternalSquadId = s.id;
         }
         boolean isShowNicksHeld = isShowNicknamesHeld();
@@ -909,6 +1271,14 @@ public class SquadMapRenderer {
             int sy = toScreenZ(info.z, cz);
             if (!inMap(sx, sy)) continue;
             var f = PWPTheme.Fonts.display();
+            // «кто здесь»: свои (и всё — наблюдателю) под курсором; обезличенный враг разведки — без ника, мимо
+            int hr = Math.round(5 * WarfareUiSettings.MAP_ICON_SCALE.get());
+            boolean visibleName = myTeamForNums == null
+                    || info.team == null
+                    || info.team.equalsIgnoreCase(myTeamForNums)
+                    || self.isCreative()
+                    || self.isSpectator();
+            if (visibleName && Math.abs(hoverX - sx) <= hr && Math.abs(hoverY - sy) <= hr) hoveredPlayers.add(info);
             // враг, раскрытый разведкой командира (этап 15): красная точка, без ника и номера отряда
             if (myTeamForNums != null
                     && info.team != null
@@ -1080,12 +1450,23 @@ public class SquadMapRenderer {
             int sx = toScreenX(s.marker.x, cx), sy = toScreenZ(s.marker.z, cz);
             if (!inMap(sx, sy)) continue;
             String n = String.valueOf(SquadUIHelper.displayNumber(s));
+            // номер отряда у приказа — через раскладку подписей (не на номер точки и не на чужую подпись)
+            var spot = labels.place(sx, sy, 6, font.width(n) + 1, font.lineHeight, 1, ORDER_NUMBER_SIDES);
+            if (spot == null) continue;
             g.pose().pushPose();
             g.pose().translate(0, 0, 600);
-            g.drawString(font, n, sx + 7, sy - 9, 0xFFFFFFFF, true);
+            g.drawString(font, n, spot.x(), spot.y(), 0xFFFFFFFF, true);
             g.pose().popPose();
         }
     }
+
+    /** Номер отряда у приказа — справа сверху, как раньше; занято — по кругу. */
+    private static final com.pigeostudios.pwp.warfare.map.LabelPlacer.Side[] ORDER_NUMBER_SIDES = {
+        com.pigeostudios.pwp.warfare.map.LabelPlacer.Side.RIGHT,
+        com.pigeostudios.pwp.warfare.map.LabelPlacer.Side.ABOVE,
+        com.pigeostudios.pwp.warfare.map.LabelPlacer.Side.LEFT,
+        com.pigeostudios.pwp.warfare.map.LabelPlacer.Side.BELOW
+    };
 
     private void drawMapMarkerAndLine(
             GuiGraphics g,
@@ -1110,13 +1491,24 @@ public class SquadMapRenderer {
             g.pose().popPose();
             RenderSystem.setShaderColor(1, 1, 1, 1);
             double distance = Math.sqrt(mc.player.distanceToSqr(m.x, mc.player.getY(), m.z));
-            String distText = (int) distance + "m";
-            g.pose().pushPose();
-            g.pose().translate(mx, my + 8, 600);
-            g.pose().scale(0.8F, 0.8F, 1);
-            int tw = PWPTheme.Fonts.display().width(distText);
-            g.drawString(PWPTheme.Fonts.display(), distText, -(tw / 2), 0, color, true);
-            g.pose().popPose();
+            // единица — из lang («м»/«m»), как шкала карты
+            String distText = scaleLabel((int) distance).getString();
+            // дальномер приказа — через раскладку подписей: раньше висел ровно под значком и ложился на номер
+            // точки захвата, если приказ стоял на точке (боковая карта, стенд 03.12)
+            var df = PWPTheme.Fonts.display();
+            int w = Math.round(df.width(distText) * 0.8F) + 2, h = Math.round(df.lineHeight * 0.8F) + 1;
+            labels.block(mx - 6, my - 6, 12, 12);
+            // приказ на точке захвата: у значка всё занято кольцом и подписью точки — дальномер не выкидывается,
+            // а встаёт дальше (до четырёх строк от значка): ради него приказ и ставят
+            var spot = labels.placeNear(
+                    mx, my, 6, w, h, 1, com.pigeostudios.pwp.warfare.map.LabelPlacer.DEFAULT_ORDER, 6 + 4 * h);
+            if (spot != null) {
+                g.pose().pushPose();
+                g.pose().translate(spot.x() + 1, spot.y() + 1, 600);
+                g.pose().scale(0.8F, 0.8F, 1);
+                g.drawString(df, distText, 0, 0, color, true);
+                g.pose().popPose();
+            }
         }
     }
 
@@ -1138,8 +1530,6 @@ public class SquadMapRenderer {
             case 1 -> WTheme.ORDER_ATTACK;
             case 2 -> WTheme.ORDER_DEFEND;
             case 3 -> WTheme.ORDER_BUILD;
-            case 4 -> -1;
-            case 5 -> -65536;
             default -> WTheme.ORDER_MOVE;
         };
     }
@@ -1213,17 +1603,8 @@ public class SquadMapRenderer {
         String myName = mc.player.getScoreboardName();
         String myTeam = getPlayerTeamStrict();
         boolean amISquadLeader = isSquadLeaderOrFTL(mc.player);
-        boolean isBlueForNums = myTeam != null && myTeam.contains("BLUE");
-        int teamCMDIdForNums = isBlueForNums ? ClientData.blueCMDId : ClientData.redCMDId;
-        List<WarfareWorldData.Squad> teamSquadsForNums = ClientData.clientSquads.stream()
-                .filter(s -> s.team.equalsIgnoreCase(myTeam))
-                .collect(Collectors.toList());
-        teamSquadsForNums.sort((s1, s2) -> {
-            if (s1.id == teamCMDIdForNums && teamCMDIdForNums != -1) return -1;
-            return s2.id == teamCMDIdForNums && teamCMDIdForNums != -1 ? 1 : Integer.compare(s1.id, s2.id);
-        });
         var rhombusTex = com.pigeostudios.pwp.warfare.client.Tex.of("textures/gui/map_icons/squad_rhombus.png");
-        var f = PWPTheme.Fonts.display();
+        var f = Minecraft.getInstance().font;
         for (var squad : ClientData.clientSquads) {
             if (!squad.team.equalsIgnoreCase(myTeam)) continue;
             boolean canSee = squad.members.contains(myName) || amISquadLeader;
@@ -1240,19 +1621,12 @@ public class SquadMapRenderer {
                 pushIconScale(g, mx, my);
                 g.blit(rhombusTex, mx - 8, my - 8, 0, 0, 16, 16, 16, 16);
                 g.pose().popPose();
+                // номер отряда — по общему правилу (SquadUIHelper), шрифтом в полный размер: при 0.5 выходило ~4 px
                 g.pose().pushPose();
                 g.pose().translate(mx, my, 500);
-                g.pose().scale(0.5F, 0.5F, 1);
-                int displayNum = 0;
-                for (int i = 0; i < teamSquadsForNums.size(); i++) {
-                    if (teamSquadsForNums.get(i).id == squad.id) {
-                        displayNum = i + 1;
-                        break;
-                    }
-                }
-                String numStr = String.valueOf(displayNum);
-                int whiteWithAlpha = (int) (alpha * 255) << 24 | 0xFFFFFF;
-                drawSquadNumber(g, f, numStr, -(f.width(numStr) / 2), -4, whiteWithAlpha);
+                String numStr = String.valueOf(SquadUIHelper.displayNumber(squad));
+                int whiteWithAlpha = Math.max(4, (int) (alpha * 255)) << 24 | 0xFFFFFF;
+                drawSquadNumber(g, f, numStr, -(f.width(numStr) / 2), -f.lineHeight / 2 + 1, whiteWithAlpha);
                 g.pose().popPose();
             }
         }
@@ -1403,8 +1777,14 @@ public class SquadMapRenderer {
                 double dist = Math.sqrt(p.distanceToSqr(m.pos.getX() + 0.5, p.getY(), m.pos.getZ() + 0.5));
                 String d = distStr(dist);
                 int tw = f.width(d);
-                g.fill(px - tw / 2 - 2, py + 11, px + tw / 2 + 3, py + 22, (int) (0xAA * alpha) << 24 | 0x000000);
-                g.drawString(f, d, px - tw / 2, py + 13, (int) (0xFF * alpha) << 24 | 0xFFFFFF, false);
+                // через раскладку подписей — не на номер точки и не на соседние подписи
+                labels.block(px - 10, py - 10, 20, 20);
+                var spot = labels.placeNear(
+                        px, py, 10, tw + 5, 11, 1, com.pigeostudios.pwp.warfare.map.LabelPlacer.DEFAULT_ORDER, 10 + 44);
+                if (spot != null) {
+                    g.fill(spot.x(), spot.y(), spot.x() + tw + 5, spot.y() + 11, (int) (0xAA * alpha) << 24);
+                    g.drawString(f, d, spot.x() + 2, spot.y() + 2, (int) (0xFF * alpha) << 24 | 0xFFFFFF, false);
+                }
             }
         }
         RenderSystem.setShaderColor(1, 1, 1, 1);
@@ -1723,21 +2103,24 @@ public class SquadMapRenderer {
         return MapView.kp(wx, wz);
     }
 
+    /** Дальность «от–до» с единицей из lang (pwp_ui_map.scale.m: «м»/«m»), огрубление как в Squad. */
     public static String distStr(double m) {
+        int d, e;
         if (m <= 30) {
-            int d = (int) Math.round(m);
-            return Math.max(1, d - 1) + "-" + (d + 1) + "m";
+            d = (int) Math.round(m);
+            e = 1;
+        } else if (m <= 100) {
+            d = (int) (Math.round(m / 5) * 5);
+            e = 5;
+        } else if (m <= 300) {
+            d = (int) (Math.round(m / 10) * 10);
+            e = 10;
+        } else {
+            d = (int) (Math.round(m / 50) * 50);
+            e = 50;
         }
-        if (m <= 100) {
-            int d = (int) (Math.round(m / 5) * 5);
-            return Math.max(1, d - 5) + "-" + (d + 5) + "m";
-        }
-        if (m <= 300) {
-            int d = (int) (Math.round(m / 10) * 10);
-            return Math.max(1, d - 10) + "-" + (d + 10) + "m";
-        }
-        int d = (int) (Math.round(m / 50) * 50);
-        return Math.max(1, d - 50) + "-" + (d + 50) + "m";
+        return Component.translatable("pwp_ui_map.scale.m", Math.max(1, d - e) + "-" + (d + e))
+                .getString();
     }
 
     public int toScreenX(double wx, double cx) {
@@ -1819,34 +2202,5 @@ public class SquadMapRenderer {
         }
         ClientData.zoomMap(delta);
         return true;
-    }
-
-    static {
-        VEHICLE_ICONS.put("APC", new ResourceLocation("pwpwarfare", "textures/gui/map_icons/apc.png"));
-        VEHICLE_ICONS.put("TANK", new ResourceLocation("pwpwarfare", "textures/gui/map_icons/tank.png"));
-        VEHICLE_ICONS.put("HELICOPTER", new ResourceLocation("pwpwarfare", "textures/gui/map_icons/helicopter.png"));
-        VEHICLE_ICONS.put(
-                "CAS Helicopter", new ResourceLocation("pwpwarfare", "textures/gui/map_icons/cas_helicopter.png"));
-        VEHICLE_ICONS.put("CAS Fighter", new ResourceLocation("pwpwarfare", "textures/gui/map_icons/cas_fighter.png"));
-        VEHICLE_ICONS.put(
-                "Combat Vehicle", new ResourceLocation("pwpwarfare", "textures/gui/map_icons/combat_vehicle.png"));
-        VEHICLE_ICONS.put(
-                "Infantry Vehicle", new ResourceLocation("pwpwarfare", "textures/gui/map_icons/infantry_vehicle.png"));
-        VEHICLE_ICONS.put(
-                "Supply Truck", new ResourceLocation("pwpwarfare", "textures/gui/map_icons/supply_truck.png"));
-        VEHICLE_ICONS.put(
-                "Supply Helicopter",
-                new ResourceLocation("pwpwarfare", "textures/gui/map_icons/supply_helicopter.png"));
-        VEHICLE_ICONS.put("DEFAULT", new ResourceLocation("pwpwarfare", "textures/gui/map_icons/light_veh_g.png"));
-        VEHICLE_ICONS.put("Static ZU", new ResourceLocation("pwpwarfare", "textures/gui/map_icons/static_zu.png"));
-        VEHICLE_ICONS.put("Mobile ZU", new ResourceLocation("pwpwarfare", "textures/gui/map_icons/mobile_zu.png"));
-        VEHICLE_ICONS.put("BOAT", new ResourceLocation("pwpwarfare", "textures/gui/map_icons/boat.png"));
-        VEHICLE_ICONS.put("Motorcycle", new ResourceLocation("pwpwarfare", "textures/gui/map_icons/motorcycle.png"));
-        VEHICLE_ICONS.put(
-                "Light Supply", new ResourceLocation("pwpwarfare", "textures/gui/map_icons/light_supply.png"));
-        VEHICLE_ICONS.put(
-                "Heavy Supply", new ResourceLocation("pwpwarfare", "textures/gui/map_icons/heavy_supply.png"));
-        VEHICLE_ICONS.put("SPG", new ResourceLocation("pwpwarfare", "textures/gui/map_icons/spg.png"));
-        VEHICLE_ICONS.put("Mine", new ResourceLocation("pwpwarfare", "textures/gui/map_icons/skull_marker.png"));
     }
 }

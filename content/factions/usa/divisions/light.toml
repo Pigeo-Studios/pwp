@@ -1,4 +1,4 @@
-name = "Motorized"
+name = "Моторизованная"
 # режимы и размеры карт через запятую; пусто — любые (малые режимы «Плацдарм»/«Стычка» берут дивизию для SMALL)
 modes = ""
 map_sizes = "SMALL,MEDIUM"
@@ -9,4 +9,18 @@ vehicles = [
   { role = "APC", vehicleName = "apc", count = 1, respawnSeconds = 0 },
   { role = "HELI_TRANSPORT", vehicleName = "heli_transport", count = 1, respawnSeconds = 0 },
   { role = "CAS_FIGHTER", vehicleName = "cas_fighter", count = 1, respawnSeconds = 0 },
+  { role = "MRAP", vehicleName = "mrap_mk19", count = 1, respawnSeconds = 0 },
+  { role = "MRAP", vehicleName = "atgm_car", count = 1, respawnSeconds = 0 },
+]
+# роли дивизии — лёгкая пехота (Squad v8): по два лёгких ПТ в отряде, тяжёлых ПТ 4, мало экипажей
+limits = [
+  { role = "LAT", per_squad = 2 },
+  { role = "HAT", per_team = 4 },
+  { role = "Assault", per_team = 8 },
+  { role = "Mechanic", per_team = 2 },
+  { role = "Mechanic Officer", per_team = 1 },
+]
+# свой кит дивизии: кит фракции base с отличиями
+kits = [
+  { base = "rifleman", primary = { gun = "mk18" } },
 ]

@@ -12,3 +12,9 @@ vehicles = [
   { role = "HELI_TRANSPORT", vehicleName = "heli_transport", count = 1, respawnSeconds = 0 },
   { role = "CAS_FIGHTER", vehicleName = "cas_fighter", count = 1, respawnSeconds = 0 },
 ]
+# роли дивизии — броня: больше экипажей, меньше штурмовиков
+limits = [
+  { role = "Mechanic", per_team = 8 },
+  { role = "Mechanic Officer", per_team = 4 },
+  { role = "Assault", per_team = 4 },
+]

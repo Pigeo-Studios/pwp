@@ -40,8 +40,7 @@ public class PacketConfirmArtStrike {
                 boolean isSL = WarfareData.of(player).getBoolean(WarfareKeys.IS_SQUAD_LEADER);
                 int teamCmdId = team.equals("BLUE") ? data.squadRegistry.blueCMDId : data.squadRegistry.redCMDId;
                 if (mySquadId == teamCmdId && teamCmdId != -1 && isSL) {
-                    WarfareWorldData.ArtStrikeRequest request =
-                            team.equals("BLUE") ? data.match.blueArtRequest : data.match.redArtRequest;
+                    WarfareWorldData.ArtStrikeRequest request = data.match.artRequest(team);
                     if (request != null) {
                         if (msg.accept) {
                             // одна точка: способность командира «Артналёт» (кулдаун, сообщение команде)
@@ -58,14 +57,8 @@ public class PacketConfirmArtStrike {
                             }
                         }
 
-                        if (team.equals("BLUE")) {
-                            data.match.blueArtRequest = null;
-                        } else {
-                            data.match.redArtRequest = null;
-                        }
-
-                        data.markers.activeMarkers.removeIf(
-                                m -> m.type.equals("Artillery Request") && m.team.equals(team));
+                        data.match.artRequests(team).remove(request);
+                        PacketPlaceMapMarker.removeRequestMarker(data, team, request.pos);
                         data.setDirty();
                         PacketHandler.sendToAllClients(level, data);
                     }

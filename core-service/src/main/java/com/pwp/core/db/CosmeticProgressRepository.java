@@ -54,7 +54,7 @@ public final class CosmeticProgressRepository {
     public static Set<String> ownedIds(String uuid) throws SQLException {
         Set<String> out = new HashSet<>();
         try (Connection c = DatabaseManager.getConnection();
-                PreparedStatement ps = c.prepareStatement("SELECT skin_id FROM player_cosmetics WHERE player_uuid = ?")) {
+                PreparedStatement ps = c.prepareStatement("SELECT skin_id FROM player_cosmetics WHERE player_uuid = ? AND salvaged_at IS NULL")) {
             ps.setString(1, uuid);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) out.add(rs.getString(1));

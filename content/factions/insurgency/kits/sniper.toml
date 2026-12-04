@@ -1,2 +1,2 @@
 role = "sniper"
-primary = { gun = "svd_dragunov", scope = "tacz:scope_standard_8x" }
+primary = { gun = "svd", scope = "tacz:scope_standard_8x" }

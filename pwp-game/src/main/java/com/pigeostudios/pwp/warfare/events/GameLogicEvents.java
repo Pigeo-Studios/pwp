@@ -14,6 +14,7 @@ import com.pigeostudios.pwp.warfare.config.WarfareConfig;
 import com.pigeostudios.pwp.warfare.data.state.WarfareData;
 import com.pigeostudios.pwp.warfare.data.state.WarfareKeys;
 import com.pigeostudios.pwp.warfare.match.CaptureLogic;
+import com.pigeostudios.pwp.warfare.match.CaptureRules;
 import com.pigeostudios.pwp.warfare.network.MapPlayerInfo;
 import com.pigeostudios.pwp.warfare.network.PacketCaptureNotification;
 import com.pigeostudios.pwp.warfare.network.PacketHandler;
@@ -146,6 +147,10 @@ public class GameLogicEvents {
                     if (data.squadRegistry.redCmdVoteActive) {
                         data.squadRegistry.redCmdVoteTimer--;
                         checkCmdVoteStatus(level, server, data, "RED");
+                    }
+
+                    if (!data.match.isGameStarted && globalTick % 20 == 0) {
+                        com.pigeostudios.pwp.warfare.server.DivisionVoteService.tick(level, data);
                     }
 
                     if (data.match.waitingActive) {
@@ -535,6 +540,10 @@ public class GameLogicEvents {
                             // заставка «кто против кого» с басовым ударом вместо /title «В бой!»
                             // (Invasion — со строкой «Подготовка обороны»)
                             com.pigeostudios.pwp.warfare.server.MatchIntroService.send(level, data);
+                            data.match.blueArtRequests.clear();
+                            data.match.redArtRequests.clear();
+                            com.pigeostudios.pwp.warfare.server.CommanderAbilities.onBattleStart(
+                                    level.getServer(), data.match.gameMode);
                             if (com.pwp.api.match.GameModes.isWarmup(data.match.gameMode)) {
                                 // новичку сразу ясно, что это не настоящий бой и когда он начнётся
                                 broadcastMessage(
@@ -690,19 +699,18 @@ public class GameLogicEvents {
                         PacketHandler.syncSpawners(level.players(), data.vehicles.spawnerInfos);
                     }
 
-                    if (data.match.blueArtRequest != null) {
-                        data.match.blueArtRequest.timer--;
-                        if (data.match.blueArtRequest.timer <= 0) {
-                            data.match.blueArtRequest = null;
-                            data.setDirty();
-                            PacketHandler.sendToAllClients(level, data);
+                    for (String team : new String[] {"BLUE", "RED"}) {
+                        var requests = data.match.artRequests(team);
+                        boolean expired = false;
+                        for (var it = requests.iterator(); it.hasNext(); ) {
+                            var request = it.next();
+                            if (--request.timer > 0) continue;
+                            it.remove();
+                            com.pigeostudios.pwp.warfare.network.PacketPlaceMapMarker.removeRequestMarker(
+                                    data, team, request.pos);
+                            expired = true;
                         }
-                    }
-
-                    if (data.match.redArtRequest != null) {
-                        data.match.redArtRequest.timer--;
-                        if (data.match.redArtRequest.timer <= 0) {
-                            data.match.redArtRequest = null;
+                        if (expired) {
                             data.setDirty();
                             PacketHandler.sendToAllClients(level, data);
                         }
@@ -836,40 +844,21 @@ public class GameLogicEvents {
                     }
                 }
 
-                String dominantTeam = "NONE";
-                int alliesOnPoint = 0;
-                boolean isContested = false;
                 boolean isTimeLocked = GameClock.worldTicks(level) < point.lockedUntilTick;
-                if (blueOnPointLiving > 0 && redOnPointLiving > 0) {
-                    if (blueOnPointLiving >= redOnPointLiving * 2) {
-                        dominantTeam = "BLUE";
-                        alliesOnPoint = blueOnPointLiving;
-                    } else if (redOnPointLiving >= blueOnPointLiving * 2) {
-                        dominantTeam = "RED";
-                        alliesOnPoint = redOnPointLiving;
-                    } else {
-                        isContested = true;
-                    }
-                } else if (blueOnPointLiving > 0) {
-                    dominantTeam = "BLUE";
-                    alliesOnPoint = blueOnPointLiving;
-                } else if (redOnPointLiving > 0) {
-                    dominantTeam = "RED";
-                    alliesOnPoint = redOnPointLiving;
-                }
-
-                float multiplier = 1.0F;
-                if (alliesOnPoint > 1) {
-                    multiplier += (alliesOnPoint - 1) * 0.5F;
-                }
-
-                if (multiplier > 4.0F) {
-                    multiplier = 4.0F;
-                }
+                // как в Squad: точку двигает большинство, поровну — оспорена; скорость — от перевеса, вражескую
+                // сбивают от captureMinEnemy своих (CaptureRules)
+                CaptureRules.Presence presence = CaptureRules.presence(blueOnPointLiving, redOnPointLiving);
+                String dominantTeam = presence.team();
+                boolean isContested = presence.contested();
+                int alliesOnPoint = "BLUE".equals(dominantTeam) ? blueOnPointLiving : redOnPointLiving;
+                float multiplier = CaptureRules.speedFactor(presence.advantage());
+                boolean enoughPlayers = !dominantTeam.equals("NONE")
+                        && CaptureRules.enoughPlayers(
+                                point.owner, dominantTeam, alliesOnPoint, WarfareConfig.CAPTURE_MIN_ENEMY.get());
 
                 int currentRate = 0;
                 String teamToSync = "NONE";
-                if (!dominantTeam.equals("NONE") && !isContested && !isTimeLocked) {
+                if (enoughPlayers && !isContested && !isTimeLocked) {
                     boolean isOwner = point.owner.equals(dominantTeam);
                     boolean isFullyCaptured = isOwner && point.progress >= 1.0F;
                     if (!isFullyCaptured && canCapture(point, dominantTeam, data)) {
@@ -878,7 +867,8 @@ public class GameLogicEvents {
                                 || point.owner.equals("NEUTRAL")
                                         && !point.capturingTeam.equals("NONE")
                                         && !point.capturingTeam.equals(dominantTeam);
-                        currentRate = Math.round(multiplier);
+                        // |rate| — перевес бойцов (шевроны HUD — CaptureBar.arrows), знак — захват/сбивание
+                        currentRate = presence.advantage();
                         if (isNeutralizing) {
                             currentRate = -currentRate;
                         }
@@ -919,10 +909,7 @@ public class GameLogicEvents {
                 }
 
                 boolean isBeingActivelyCaptured = false;
-                if (!dominantTeam.equals("NONE")
-                        && !isContested
-                        && !isTimeLocked
-                        && canCapture(point, dominantTeam, data)) {
+                if (enoughPlayers && !isContested && !isTimeLocked && canCapture(point, dominantTeam, data)) {
                     isBeingActivelyCaptured = true;
                     float baseSpeed = 1.0F / (point.captureTimeMinutes * 60 * 20);
                     String oldOwner = point.owner;

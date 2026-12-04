@@ -54,6 +54,33 @@
       }
     ]
   },
+  "radio_click_on": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "pwpwarfare:radio/click_on",
+        "stream": false
+      }
+    ]
+  },
+  "radio_click_off": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "pwpwarfare:radio/click_off",
+        "stream": false
+      }
+    ]
+  },
+  "squad_mark": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "pwpwarfare:radio/squad_mark",
+        "stream": false
+      }
+    ]
+  },
   "hub_idle": {
     "category": "block",
     "subtitle": "subtitles.pwpwarfare.hub_idle",

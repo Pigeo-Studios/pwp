@@ -3,7 +3,7 @@
 # TaCZ раскладываются по следующим слотам). Лимиты — KitLimits.SQUAD_RULES (pwp-logic, тест сверяет).
 kitName = "LAT"
 category = "FIRE_SUPPORT"
-description = "{faction} · Лёгкий противотанкист — гранатомёт против лёгкой техники и укрытий · Оружие: {primary} + AT4 · Альтернативы: коллиматор, оптика"
+description = "{faction} · Лёгкий противотанкист — гранатомёт против лёгкой техники и укрытий · Оружие: {primary} + {lat_name} · Альтернативы: коллиматор, оптика"
 leaderOnly = false
 maxPerTeam = -1
 maxPerSquad = 1

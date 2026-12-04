@@ -108,6 +108,39 @@ public class UICard extends UIButton {
         return 2 * Spacing.SM + (n + 1) * font.lineHeight + n * Spacing.XXS;
     }
 
+    /**
+     * Влезет ли подпись в карточку размера {@code w×h} целиком (перенос по строкам, что влезают по высоте, без «…»).
+     * Геометрия — та же, что в {@link #renderContent}: картинка/иконка слева, колонка бейджа справа. Нужна экранам,
+     * которые укорачивают подпись по частям (сначала второстепенное), а не обрезают её троеточием.
+     */
+    public boolean subtitleFits(Component s, int w, int h) {
+        if (s == null) return true;
+        var font = font();
+        Rect inner =
+                Rect.of(0, 0, w, h).inset(Spacing.SM + Spacing.ACCENT_BAR_SELECTED, Spacing.XS, Spacing.SM, Spacing.XS);
+        int iconSize = Spacing.ICON_SIZE;
+        int x = inner.x();
+        if (image != null && inner.h() >= iconSize) {
+            int iw = Math.max(1, inner.h() * imageW / imageH);
+            if (iw < inner.w() / 3) x += iw + Spacing.SM;
+        } else if (icon != null && inner.h() >= iconSize && inner.w() > 3 * iconSize) {
+            x += iconSize + Spacing.SM;
+        }
+        int right = inner.right();
+        if (badge != null || badgeWidth > 0) {
+            int col = badgeWidth > 0 ? badgeWidth : font.width(badge);
+            int markW = marked ? iconSize + Spacing.XXS : 0;
+            if (col + markW < (right - x) / 2) right -= col + markW + Spacing.SM;
+        }
+        int maxW = Math.max(1, right - x);
+        if (inner.h() < 2 * font.lineHeight) return false;
+        int fitLines = Math.max(1, (inner.h() - font.lineHeight) / (font.lineHeight + Spacing.XXS));
+        if (font.split(s, maxW).size() > fitLines) return false;
+        // перенос посреди слова (слово шире строки) — тоже «не влезло»
+        for (String word : s.getString().split("\\s+")) if (font.width(word) > maxW) return false;
+        return true;
+    }
+
     @Override
     protected void renderContent(GuiGraphics g, int textColor) {
         var font = font();

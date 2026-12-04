@@ -3,11 +3,15 @@ package com.pigeostudios.pwp.warfare.vehicles;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.pigeostudios.pwp.warfare.match.KitLimits;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -25,7 +29,49 @@ public record Division(
         Set<String> modes,
         Set<MapSize> mapSizes,
         List<Entry> vehicles,
-        Params params) {
+        Params params,
+        Map<String, RoleLimit> roleLimits,
+        String kitsJson) {
+
+    /** Без своих лимитов и китов. */
+    public Division(
+            String faction,
+            String id,
+            String displayName,
+            Set<String> modes,
+            Set<MapSize> mapSizes,
+            List<Entry> vehicles,
+            Params params) {
+        this(faction, id, displayName, modes, mapSizes, vehicles, params, Map.of(), "");
+    }
+
+    /**
+     * Лимит роли у дивизии поверх обычного (имя кита → лимит): на команду (0 — роли в дивизии нет, -1 — без лимита),
+     * на отряд и минимум бойцов в отряде. {@link #KEEP} — оставить как есть.
+     */
+    public record RoleLimit(int perTeam, int perSquad, int minSquad) {
+        public static final int KEEP = -2;
+
+        public RoleLimit {
+            perTeam = Math.max(KEEP, Math.min(64, perTeam));
+            perSquad = Math.max(KEEP, Math.min(64, perSquad));
+            minSquad = Math.max(KEEP, Math.min(9, minSquad));
+        }
+
+        public KitLimits.Rule apply(KitLimits.Rule base) {
+            return new KitLimits.Rule(
+                    perTeam == KEEP ? base.perTeam() : perTeam,
+                    perSquad == KEEP ? base.perSquad() : perSquad,
+                    minSquad == KEEP ? base.minSquad() : Math.max(0, minSquad),
+                    base.leaderOnly());
+        }
+    }
+
+    /** Правило роли в этой дивизии. */
+    public KitLimits.Rule rule(String kitName, KitLimits.Rule base) {
+        RoleLimit l = roleLimits.get(kitName);
+        return l == null ? base : l.apply(base);
+    }
 
     /** Без параметров (старые вызовы и тесты): всё по умолчанию. */
     public Division(
@@ -118,6 +164,8 @@ public record Division(
         mapSizes = mapSizes == null ? Set.of() : Collections.unmodifiableSet(new LinkedHashSet<>(mapSizes));
         vehicles = vehicles == null ? List.of() : List.copyOf(vehicles);
         params = params == null ? Params.NONE : params;
+        roleLimits = roleLimits == null ? Map.of() : Collections.unmodifiableMap(new LinkedHashMap<>(roleLimits));
+        kitsJson = kitsJson == null ? "" : kitsJson;
     }
 
     /** Подходит для режима и размера карты (пустые списки — для всех; null-аргумент не ограничивает). */
@@ -146,7 +194,46 @@ public record Division(
         o.addProperty("maxFobs", params.maxFobs());
         o.addProperty("supplyBonus", params.supplyBonus());
         o.addProperty("startTickets", params.startTickets());
+        o.add("roleLimits", roleLimitsJson(roleLimits));
+        o.add("kits", kitsJson.isEmpty() ? new JsonArray() : JsonParser.parseString(kitsJson));
         return o;
+    }
+
+    public static JsonArray roleLimitsJson(Map<String, RoleLimit> limits) {
+        JsonArray arr = new JsonArray();
+        for (var e : limits.entrySet()) {
+            JsonObject l = new JsonObject();
+            l.addProperty("role", e.getKey());
+            if (e.getValue().perTeam() != RoleLimit.KEEP)
+                l.addProperty("perTeam", e.getValue().perTeam());
+            if (e.getValue().perSquad() != RoleLimit.KEEP)
+                l.addProperty("perSquad", e.getValue().perSquad());
+            if (e.getValue().minSquad() != RoleLimit.KEEP)
+                l.addProperty("minSquad", e.getValue().minSquad());
+            arr.add(l);
+        }
+        return arr;
+    }
+
+    private static Map<String, RoleLimit> roleLimits(JsonObject o, String id, List<String> warnings) {
+        Map<String, RoleLimit> out = new LinkedHashMap<>();
+        JsonElement e = o.get("roleLimits");
+        if (e == null || !e.isJsonArray()) return out;
+        for (JsonElement el : e.getAsJsonArray()) {
+            String role = el.isJsonObject() ? str(el.getAsJsonObject(), "role") : "";
+            if (role.isBlank()) {
+                warnings.add(id + ": role limit needs role");
+                continue;
+            }
+            JsonObject l = el.getAsJsonObject();
+            out.put(
+                    role,
+                    new RoleLimit(
+                            integer(l, "perTeam", RoleLimit.KEEP),
+                            integer(l, "perSquad", RoleLimit.KEEP),
+                            integer(l, "minSquad", RoleLimit.KEEP)));
+        }
+        return out;
     }
 
     public static JsonArray vehiclesJson(List<Entry> vehicles) {
@@ -204,7 +291,17 @@ public record Division(
         }
         Params params =
                 new Params(integer(o, "maxFobs", 0), integer(o, "supplyBonus", 0), integer(o, "startTickets", 0));
-        return new Division(str(o, "faction"), id, str(o, "displayName"), modes, sizes, list, params);
+        JsonElement kits = o.get("kits");
+        return new Division(
+                str(o, "faction"),
+                id,
+                str(o, "displayName"),
+                modes,
+                sizes,
+                list,
+                params,
+                roleLimits(o, id, warnings),
+                kits != null && kits.isJsonArray() && !kits.getAsJsonArray().isEmpty() ? kits.toString() : "");
     }
 
     /** Список дивизий из {@code data} ответа core-service. */

@@ -25,8 +25,7 @@ public final class KitAccess {
     public static Map<String, WarfareWorldData.KitInfo> teamKits(ServerPlayer player, WarfareWorldData data) {
         if (player.getTeam() == null) return null;
         String team = player.getTeam().getName().toUpperCase();
-        if (team.equals("BLUE")) return data.blueKits;
-        if (team.equals("RED")) return data.redKits;
+        if (team.equals("BLUE") || team.equals("RED")) return data.effectiveKits(team);
         return null;
     }
 
@@ -61,6 +60,16 @@ public final class KitAccess {
         return squad != null && squad.leader.equals(player.getScoreboardName());
     }
 
+    /** Лимит роли для команды игрока: общий ({@link KitLimits#ruleOf}) с поправками дивизии. */
+    public static KitLimits.Rule rule(
+            ServerPlayer player, WarfareWorldData data, String kitName, WarfareWorldData.KitInfo kit) {
+        KitLimits.Rule base =
+                KitLimits.ruleOf(kitName, kit.maxPerTeam, kit.maxPerSquad, kit.minSquadPlayers, kit.isLeaderOnly);
+        if (player.getTeam() == null) return base;
+        var division = data.activeDivision(player.getTeam().getName());
+        return division == null ? base : division.rule(kitName, base);
+    }
+
     /** Роль «только лидер» по лимитам PWP ({@link KitLimits#SQUAD_RULES}) или по полю кита. */
     public static boolean leaderOnly(String kitName, WarfareWorldData.KitInfo kit) {
         if (kit == null) return false;
@@ -78,10 +87,15 @@ public final class KitAccess {
         if (kits == null) return null;
         List<String> leader = new ArrayList<>();
         for (String base : WarfareWorldData.KIT_NAMES) {
-            if (leaderOnly(base, kits.get(base)) && kits.get(base).maxPerTeam != 0) leader.add(base);
+            if (leaderOnly(base, kits.get(base))
+                    && rule(player, data, base, kits.get(base)).perTeam() != 0) {
+                leader.add(base);
+            }
         }
         for (var e : kits.entrySet()) {
-            if (!leader.contains(e.getKey()) && leaderOnly(e.getKey(), e.getValue()) && e.getValue().maxPerTeam != 0) {
+            if (!leader.contains(e.getKey())
+                    && leaderOnly(e.getKey(), e.getValue())
+                    && rule(player, data, e.getKey(), e.getValue()).perTeam() != 0) {
                 leader.add(e.getKey());
             }
         }
@@ -129,8 +143,7 @@ public final class KitAccess {
                     return info != null ? info.category : "";
                 })
                 : 0;
-        KitLimits.Rule rule =
-                KitLimits.ruleOf(kitName, kit.maxPerTeam, kit.maxPerSquad, kit.minSquadPlayers, kit.isLeaderOnly);
+        KitLimits.Rule rule = rule(player, data, kitName, kit);
         KitLimits.Reason r = KitLimits.reasonOf(new KitLimits.Input(
                 kitName,
                 rule.perTeam(),

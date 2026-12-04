@@ -66,7 +66,7 @@ public class ShopRepository {
                 if (item == null) return rollback(c, "item not found");
                 if (item.priceCoins <= 0) return rollback(c, "not for coins");
                 try (PreparedStatement ps = c.prepareStatement(
-                        "SELECT 1 FROM player_cosmetics WHERE player_uuid = ? AND skin_id = ? LIMIT 1")) {
+                        "SELECT 1 FROM player_cosmetics WHERE player_uuid = ? AND skin_id = ? AND salvaged_at IS NULL LIMIT 1")) {
                     ps.setString(1, uuid);
                     ps.setString(2, skinId);
                     try (ResultSet rs = ps.executeQuery()) {

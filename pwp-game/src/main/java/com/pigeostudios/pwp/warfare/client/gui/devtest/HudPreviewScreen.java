@@ -10,14 +10,12 @@ import com.pigeostudios.pwp.warfare.client.hud.SideHud;
 import com.pigeostudios.pwp.warfare.client.hud.TopHud;
 import com.pwp.coreclient.gui.devtest.UiGallery;
 import com.pwp.coreclient.gui.theme.PWPTheme;
-import com.pwp.coreclient.ui.UIDraw;
 import com.pwp.coreclient.ui.hud.Hud;
 import com.pwp.coreclient.ui.hud.HudDraw;
 import com.pwp.coreclient.ui.hud.HudHotbar;
 import com.pwp.coreclient.ui.hud.HudVitals;
 import com.pwp.coreclient.ui.hud.HudZones;
 import com.pwp.coreclient.ui.hud.RingMath;
-import com.pwp.coreclient.ui.layout.Rect;
 import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -97,10 +95,13 @@ public final class HudPreviewScreen extends Screen {
 
     private static final int CENTER_PHASES = 3;
     private static final int DRONE_TOTAL_TICKS = 80;
-    /** Маркер мира фикстуры — справа-снизу от прицела, вне колонок HUD (раньше ложился на панель голосования CMD). */
-    private static final float MARKER_DX = 0.08F;
+    /**
+     * Маркер мира фикстуры — справа-сверху от прицела, вне колонок HUD и выше контекстного яруса (справа-снизу «4с»
+     * ложилось на полосу «Строить», s0 01.12; ещё раньше — на панель голосования CMD).
+     */
+    private static final float MARKER_DX = 0.13F;
 
-    private static final float MARKER_DY = 0.10F;
+    private static final float MARKER_DY = -0.05F;
     private static final float MS_PER_TICK = 50F;
     /** Сколько HP цель теряет за фазу кольца HP (до красной зоны). */
     private static final float TARGET_HP_DRAIN = 0.85F;
@@ -154,9 +155,8 @@ public final class HudPreviewScreen extends Screen {
         g.fillGradient(0, 0, width, height, PWPTheme.Colors.SURFACE_LIGHT, PWPTheme.Colors.BACKGROUND);
         long t = Util.getMillis() - start;
         HudZones z = Hud.zones(width, height);
-        // подпись — под зоной прицела (верх занят компасом, центр — кольцами)
-        Rect cross = z.crosshair();
-        UIDraw.centered(g, font, TITLE, width / 2, cross.y() + cross.h() + PWPTheme.Spacing.SM, PWPTheme.Text.MUTED);
+        // подпись фикстуры не рисуется: на любой высоте она ложилась на хотбар или кольца центра (s0, 01.12);
+        // название экрана — в галерее
         z.beginFrame();
         // кровотечение занимает верх левого стека первым (в матче — в RenderGuiEvent.Pre)
         float bleed = empty ? 0F : bleedSlide(t);

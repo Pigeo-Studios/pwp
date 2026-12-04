@@ -273,6 +273,15 @@ CREATE TABLE player_cosmetics (
     source VARCHAR(32) NOT NULL,  -- SHOP, DROP, DONATE, ACHIEVEMENT, SEASON, BATTLEPASS
     tradeable BOOLEAN NOT NULL DEFAULT TRUE,
     deletable BOOLEAN NOT NULL DEFAULT TRUE,
+    -- экземпляр предмета кейса (docs/SKINS_CASES_PLAN.md): номер «#N», износ 0..999, узор 0..999, счётчик убийств,
+    -- гравировка, из какого кейса; распылённое не удаляется — salvaged_at
+    serial INT DEFAULT NULL,
+    wear INT DEFAULT NULL,
+    pattern INT DEFAULT NULL,
+    kills INT NOT NULL DEFAULT 0,
+    nametag VARCHAR(24) DEFAULT NULL,
+    origin_case VARCHAR(64) DEFAULT NULL,
+    salvaged_at DATETIME DEFAULT NULL,
     FOREIGN KEY (player_uuid) REFERENCES players(uuid) ON DELETE CASCADE
 );
 
@@ -308,6 +317,30 @@ CREATE TABLE player_mastery (
     squad_wins INT NOT NULL DEFAULT 0,
     updated_at BIGINT NOT NULL DEFAULT 0,
     FOREIGN KEY (uuid) REFERENCES players(uuid) ON DELETE CASCADE
+);
+
+-- открытия кейсов: аудит и идемпотентность (повтор request_id — тот же результат без второго списания)
+CREATE TABLE case_openings (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    request_id VARCHAR(36) NOT NULL,
+    uuid VARCHAR(36) NOT NULL,
+    case_id VARCHAR(64) NOT NULL,
+    price INT NOT NULL,
+    skin_id VARCHAR(64) NOT NULL,
+    grade VARCHAR(16) NOT NULL,
+    item_uuid VARCHAR(36) NOT NULL,
+    roll DOUBLE NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_case_openings_request (request_id),
+    INDEX idx_case_openings_uuid (uuid),
+    INDEX idx_case_openings_grade (grade, created_at),
+    FOREIGN KEY (uuid) REFERENCES players(uuid) ON DELETE CASCADE
+);
+
+-- порядковые номера экземпляров скина («#12»)
+CREATE TABLE skin_serials (
+    skin_id VARCHAR(64) PRIMARY KEY,
+    next_serial INT NOT NULL DEFAULT 0
 );
 
 -- ============================================================

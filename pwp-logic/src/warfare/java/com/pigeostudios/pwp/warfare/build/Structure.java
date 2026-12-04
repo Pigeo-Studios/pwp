@@ -20,6 +20,9 @@ public enum Structure {
     WALL_WIRE(15, Category.OBSTACLE, 25, 0),
     MORTAR(22, Category.EMPLACEMENT, 300, 2),
     TOW(23, Category.EMPLACEMENT, 200, 2),
+    /** Пулемёт M2 и станковый гранатомёт АГС-30; боеприпасы к ним берут у ФОБа. */
+    M2(20, Category.EMPLACEMENT, 100, 2),
+    AGS(21, Category.EMPLACEMENT, 150, 1),
     REB(24, Category.EMPLACEMENT, Structure.CONFIG_COST, 0),
     REB_MINI(25, Category.EMPLACEMENT, Structure.CONFIG_COST, 0),
     VEHICLE_STATION(18, Category.LOGISTICS, 100, 1);

@@ -16,6 +16,8 @@ import com.pigeostudios.pwp.warfare.block.WallBlock;
 import com.pigeostudios.pwp.warfare.block.WallBlockEntity;
 import com.pigeostudios.pwp.warfare.client.ClientItemExtensions;
 import com.pigeostudios.pwp.warfare.config.WarfareConfig;
+import com.pigeostudios.pwp.warfare.data.state.WarfareData;
+import com.pigeostudios.pwp.warfare.data.state.WarfareKeys;
 import com.pigeostudios.pwp.warfare.sound.ModSounds;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
@@ -170,6 +172,12 @@ public class EntrenchingToolItem extends Item implements GeoItem {
                             this.addCreativeProgressToBE(be, 50);
                         } else {
                             this.addProgressToBE(be, player);
+                            // сапёр строит вдвое быстрее: сверх общего хода стройки — ещё его собственный вклад.
+                            // Через число «копающих» нельзя: у стен и ФОБа двое дают ×1,34, у колючки — ничего
+                            int bonus = com.pigeostudios.pwp.warfare.build.ShovelRules.bonusProgress(
+                                    WarfareData.of(player).getString(WarfareKeys.CURRENT_KIT),
+                                    WarfareConfig.DIGGING_SPEED_MULTIPLIER.get());
+                            if (bonus > 0) this.addCreativeProgressToBE(be, bonus);
                             if (player instanceof net.minecraft.server.level.ServerPlayer sp)
                                 com.pigeostudios.pwp.warfare.stats.BuildCredit.work(sp, pos); // очки — по достройке
                         }

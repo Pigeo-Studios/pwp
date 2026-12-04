@@ -143,6 +143,11 @@ public final class CoreUiFixtures {
         UiGallery.register("core.lobby.profile", () -> lobby(idle(), LobbyTab.PROFIL));
         UiGallery.register("core.selection", CoreUiFixtures::selection);
         UiGallery.register("core.components", ComponentsDemoScreen::new);
+        // этап 0 «как Squad»: роли текста, плоские колонки, кнопки трёх уровней, строки списка, цвета по смыслу,
+        // подсказка действия и карточка запроса — плотный экран в масштабе GUI 2
+        UiGallery.register("core.type_scale", TypeScaleDemoScreen::new);
+        // витрина дизайн-системы (UI_DESIGN_SYSTEM, раздел 14): все компоненты во всех состояниях — проверяется первой
+        UiGallery.register("core.styleguide", StyleguideScreen::new);
         UiGallery.register(
                 "core.stats.mine",
                 () -> com.pwp.coreclient.gui.StatsScreen.preview(

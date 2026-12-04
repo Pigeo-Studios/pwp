@@ -10,4 +10,9 @@ vehicles = [
   { role = "IFV", vehicleName = "ifv_technical", count = 1, respawnSeconds = 0 },
   { role = "TANK", vehicleName = "tank", count = 1, respawnSeconds = 0 },
   { role = "AA", vehicleName = "aa", count = 1, respawnSeconds = 0 },
+  { role = "APC", vehicleName = "apc_m113", count = 1, respawnSeconds = 0 },
+]
+# роли дивизии — мехпехота: больше экипажей
+limits = [
+  { role = "Mechanic", per_team = 6 },
 ]

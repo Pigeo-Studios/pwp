@@ -34,13 +34,15 @@ public final class ClientSquadInvite {
             return;
         }
         pending = new Pending(squadId, squadName, inviter, Util.getMillis() + seconds * 1000L);
+        // принять/отклонить — общими клавишами запросов (PageUp/PageDown, ClientRequests) или плашкой в меню K
         UIToast.show(
                 "squad_invite",
                 Component.translatable(
-                        "gui.pwpwarfare.squad.invite.toast",
+                        "pwp_ui_game.request.invite_toast",
                         inviter,
                         squadName,
-                        KeyNames.of(com.pigeostudios.pwp.warfare.client.ModKeyBindings.OPEN_SQUAD_MENU_KEY)),
+                        KeyNames.of(ModKeyBindings.ART_CONFIRM_KEY),
+                        KeyNames.of(ModKeyBindings.ART_DENY_KEY)),
                 UIToast.Kind.INFO,
                 8000L);
     }

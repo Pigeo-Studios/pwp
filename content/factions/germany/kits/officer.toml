@@ -1,0 +1,2 @@
+role = "officer"
+primary = { gun = "g36k", muzzle = "tacz:muzzle_compensator_trident", grip = "gucci_attachments:grip_vert6" }

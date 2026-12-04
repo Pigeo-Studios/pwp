@@ -57,9 +57,9 @@ public class AmmoBagRadialScreen extends WarfareRadialScreen {
                         Component.translatable("gui.pwpwarfare.radial.item.pick_up_bag"),
                         WarfareIcon.BACKPACK,
                         () -> send(AmmoBagService.PICK_UP))
-                .detail(Component.translatable(
-                        canTake ? "gui.pwpwarfare.radial.bag.take_ok" : "gui.pwpwarfare.radial.bag.take_owner_only"))
-                .warn(!canTake);
+                // этап 3: можно — пояснение в подсказке сбоку; нельзя — причина в центре и красная дуга сектора
+                .description(canTake ? Component.translatable("gui.pwpwarfare.radial.bag.take_ok") : null)
+                .reason(canTake ? null : Component.translatable("gui.pwpwarfare.radial.bag.take_owner_only"));
         return List.of(rearm, take);
     }
 

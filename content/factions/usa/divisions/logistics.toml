@@ -1,0 +1,20 @@
+name = "Тыловая (логистика)"
+# режимы и размеры карт через запятую; пусто — любые (малые режимы «Плацдарм»/«Стычка» берут дивизию для SMALL)
+modes = ""
+map_sizes = "MEDIUM,LARGE"
+max_fobs = 10
+supply_bonus = 50
+vehicles = [
+  { role = "SUPPLY", vehicleName = "supply", count = 4, respawnSeconds = 0 },
+  { role = "TRANSPORT", vehicleName = "transport", count = 2, respawnSeconds = 0 },
+  { role = "MRAP", vehicleName = "mrap", count = 2, respawnSeconds = 0 },
+  { role = "APC", vehicleName = "apc", count = 1, respawnSeconds = 0 },
+  { role = "AA", vehicleName = "aa", count = 1, respawnSeconds = 0 },
+  { role = "HELI_TRANSPORT", vehicleName = "heli_transport", count = 1, respawnSeconds = 0 },
+  { role = "APC", vehicleName = "apc_m113", count = 1, respawnSeconds = 0 },
+]
+# роли дивизии — тыл: по два сапёра в отряде, больше водителей
+limits = [
+  { role = "Sapper", per_squad = 2, min_squad = 3 },
+  { role = "Mechanic", per_team = 6 },
+]

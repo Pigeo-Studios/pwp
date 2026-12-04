@@ -24,4 +24,6 @@ divisions = [
   "combined",
   "light",
   "air_assault",
+  "armored",
+  "mechanized",
 ]

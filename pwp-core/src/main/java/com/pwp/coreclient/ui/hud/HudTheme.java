@@ -59,12 +59,12 @@ public final class HudTheme {
     public static final int SLOT_BG = 0x9905070A;
     public static final int SLOT_BG_SELECTED = 0xCC14100A;
     public static final int SLOT_BORDER = 0x22FFFFFF;
-    public static final int SLOT_BORDER_SELECTED = 0x99C8812A;
+    public static final int SLOT_BORDER_SELECTED = 0x99EBCB35;
     /** Мягкая подсветка выбранного слота (градиент от акцентной полосы вниз). */
-    public static final int SLOT_GLOW = 0x40C8812A;
+    public static final int SLOT_GLOW = 0x40EBCB35;
 
     public static final int SLOT_NUMBER = 0xB07A7D84;
-    public static final int SLOT_NUMBER_SELECTED = 0xFFC8812A;
+    public static final int SLOT_NUMBER_SELECTED = 0xFFEBCB35;
     public static final int SLOT_COUNT = PWPTheme.Text.HEADING;
     /** Номер слота рисуется вполовину (мелко, как в Squad). */
     public static final float SLOT_NUMBER_SCALE = 0.5F;
@@ -95,6 +95,58 @@ public final class HudTheme {
     public static final int RING_THICK = 2;
 
     public static final int RING_GAP = 2;
+
+    // ------------------------------------------------------------ подсказка действия и карточка запроса (этап 0.7)
+    /** Вертикальная жёлтая черта слева у подсказки действия (Squad: «To Build / To Unbuild»). */
+    public static final int PROMPT_BAR = Colors.ACCENT;
+
+    public static final int PROMPT_BAR_W = 2;
+    /** Квадрат клавиши: сторона, рамка, подложка, текст клавиши. */
+    public static final int PROMPT_KEY = 12;
+
+    public static final int PROMPT_KEY_BORDER = 0xE6FFFFFF;
+    public static final int PROMPT_KEY_BG = 0x8C000000;
+    public static final int PROMPT_KEY_TEXT = PWPTheme.Text.PRIMARY;
+    /** Глагол действия и заголовок подсказки (заголовок — над чертой, второстепенный). */
+    public static final int PROMPT_VERB = PWPTheme.Text.PRIMARY;
+
+    public static final int PROMPT_TITLE = PWPTheme.Text.SECONDARY;
+    public static final int PROMPT_DISABLED = 0x99A8A6A0;
+    /** Зазоры: черта → клавиша, клавиша → глагол, между строками. */
+    public static final int PROMPT_GAP = 4;
+
+    public static final int PROMPT_ROW_GAP = 3;
+    /** Полоса прогресса удержания под строками. */
+    public static final int PROMPT_PROGRESS_H = 3;
+
+    public static final int PROMPT_PROGRESS_W = 64;
+    public static final int PROMPT_PROGRESS_FILL = Colors.ACCENT;
+    public static final int PROMPT_PROGRESS_TRACK = 0x66FFFFFF;
+    /** Карточка запроса (Squad: «Request For Vehicle», ✓ Page Up / ✗ Page Down): плотная тёмная плашка. */
+    public static final int REQUEST_BG = 0xD91A1916;
+
+    public static final int REQUEST_W = 150;
+    public static final int REQUEST_PAD = 4;
+    public static final int REQUEST_TITLE = PWPTheme.Text.PRIMARY;
+    public static final int REQUEST_SUB = PWPTheme.Text.SECONDARY;
+    public static final int REQUEST_ACCEPT = PWPTheme.Meaning.ACCEPT;
+    public static final int REQUEST_DECLINE = PWPTheme.Meaning.DECLINE;
+
+    // ------------------------------------------------------------ фишки и список в HUD (свод, раздел 6)
+    /** Фишка с числом 40 × 10 (ФОБ: патроны — красная, стройка — жёлтая). */
+    public static final int CHIP_W = 40;
+
+    public static final int CHIP_H = 10;
+    public static final int CHIP_AMMO = 0xFFEA553F;
+    public static final int CHIP_BUILD = 0xFFF8D227;
+    public static final int CHIP_TEXT_DARK = 0xFF14120A;
+    public static final int CHIP_TEXT_LIGHT = PWPTheme.Text.PRIMARY;
+    /** Подложка HUD-списка: чёрный 0,45 (свод, раздел 5); строка 10. */
+    public static final int LIST_BG = 0x73000000;
+
+    public static final int LIST_ROW_H = 10;
+    /** Подсказка-срочное (перевязка) — оранжевый #E37520. */
+    public static final int URGENT_HINT = 0xFFE37520;
 
     // ------------------------------------------------------------ инвентарь (этап 6)
     /** Размер иконки предмета в слоте контейнера (ваниль). */

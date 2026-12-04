@@ -2,6 +2,7 @@ package com.pwp.coreclient.ui;
 
 import com.mojang.blaze3d.platform.Window;
 import com.pwp.coreclient.settings.CoreUiSettings;
+import com.pwp.coreclient.ui.layout.DenseScale;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraftforge.api.distmarker.Dist;
@@ -22,6 +23,13 @@ import net.minecraftforge.fml.common.Mod;
 public final class ScreenScale {
     private ScreenScale() {}
 
+    /**
+     * Метка «плотного» экрана PWP (этап 0.1): пока он открыт, окно рисует GUI не крупнее {@link DenseScale#CAP} (GUI 2) —
+     * подписи ×1 встают в 1,2 % высоты кадра, как у Squad. Маленькое окно масштаб не поднимает. Ползунок «Размер
+     * экранов PWP» действует как раньше и может ужать ещё сильнее.
+     */
+    public interface Dense {}
+
     /** Экран PWP: классы модов PWP (core, lobby, warfare). */
     static boolean isPwp(Screen s) {
         if (s == null) return false;
@@ -37,11 +45,15 @@ public final class ScreenScale {
         Minecraft mc = Minecraft.getInstance();
         Window w = mc.getWindow();
         float k = CoreUiSettings.SCREEN_SCALE.get();
-        boolean shrink = isPwp(e.getScreen()) && k < 0.999F;
+        boolean pwp = isPwp(e.getScreen());
+        boolean shrink = pwp && k < 0.999F;
+        // плотный экран (деплой, табло, карта, итоги) — не крупнее GUI 2, как у Squad (DenseScale, решение №1)
+        boolean dense = pwp && e.getScreen() instanceof Dense;
         double target;
-        if (shrink) {
+        if (shrink || dense) {
             if (Double.isNaN(natural)) natural = w.getGuiScale();
-            target = Math.max(1.0, natural * k);
+            target = shrink ? Math.max(1.0, natural * k) : natural;
+            if (dense) target = DenseScale.target(target, w.getWidth(), w.getHeight());
         } else {
             if (Double.isNaN(natural)) return; // ползунок 100% или не наш экран — масштаб окна не трогаем
             target = natural;

@@ -1,6 +1,7 @@
 package com.pwp.cosmetics.gui;
 
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.pwp.coreclient.gui.devtest.UiGallery;
 import java.util.function.BiConsumer;
@@ -18,7 +19,176 @@ public final class CosmeticsUiFixtures {
         if (!UiGallery.enabled()) return;
         UiGallery.register("cosmetics.skins", () -> SkinInventoryScreen.preview(source(1500)));
         UiGallery.register("cosmetics.skins.poor", () -> SkinInventoryScreen.preview(source(100)));
+        UiGallery.register("cosmetics.looks", () -> SkinInventoryScreen.previewLooks(source(1500)));
         UiGallery.register("cosmetics.admin", CosmeticAdminScreen::preview);
+        UiGallery.register("cosmetics.cases", () -> CaseScreen.preview(cases(1500)));
+        UiGallery.register("cosmetics.cases.poor", () -> CaseScreen.preview(cases(100)));
+        UiGallery.register("cosmetics.cases.reel", () -> CaseScreen.previewOpening(cases(1500), 0.72));
+        UiGallery.register("cosmetics.cases.result", () -> CaseScreen.previewOpening(cases(1500), 1.0));
+        UiGallery.register("cosmetics.cases.admin", () -> CaseAdminScreen.preview(adminCases()));
+        UiGallery.register(
+                "cosmetics.skins.knives",
+                () -> SkinInventoryScreen.preview(source(1500), SkinInventoryScreen.Filter.KNIFE));
+    }
+
+    /** Ножевой кейс как его отдаёт сервер (тип {@code cases}): проценты — по {@code CaseOdds}. */
+    private static CaseScreen.Source cases(long coins) {
+        JsonObject data = new JsonObject();
+        JsonArray list = new JsonArray();
+        String[][] loot = {
+            {"knife_css", "Классический нож", "CONSUMER"},
+            {"knife_push", "Тычковый нож", "CONSUMER"},
+            {"knife_tactical", "Тактический нож", "CONSUMER"},
+            {"knife_bayonet", "Штык-нож", "INDUSTRIAL"},
+            {"knife_stiletto", "Стилет", "INDUSTRIAL"},
+            {"knife_skeleton", "Скелетный нож", "INDUSTRIAL"},
+            {"knife_m9", "Штык-нож M9", "MILSPEC"},
+            {"knife_talon", "Коготь", "MILSPEC"},
+            {"knife_butterfly", "Нож-бабочка", "MILSPEC"},
+            {"knife_karambit", "Керамбит", "RESTRICTED"},
+            {"knife_bayoauto", "Штык-нож | Автотроник", "RESTRICTED"},
+            {"knife_m9auto", "M9 | Автотроник", "CLASSIFIED"},
+            {"knife_busnowfall", "Бабочка | Снегопад", "CLASSIFIED"},
+            {"knife_buglamour", "Бабочка | Гламур", "CLASSIFIED"},
+            {"knife_karobsidian", "Керамбит | Обсидиан", "COVERT"},
+            {"knife_m9amethyst", "M9 | Аметист", "COVERT"},
+            {"knife_buemerald", "Бабочка | Изумруд", "COVERT"},
+            {"knife_m9sapphire", "★ M9 | Сапфир", "EXTRAORDINARY"},
+            {"knife_m9emerald", "★ M9 | Изумруд", "EXTRAORDINARY"},
+        };
+        java.util.List<com.pwp.api.cosmetics.CaseOdds.Entry> entries = new java.util.ArrayList<>();
+        for (String[] l : loot)
+            entries.add(new com.pwp.api.cosmetics.CaseOdds.Entry(l[0], com.pwp.api.cosmetics.CaseGrade.of(l[2]), 100));
+        JsonArray items = new JsonArray();
+        for (com.pwp.api.cosmetics.CaseOdds.Chance ch : com.pwp.api.cosmetics.CaseOdds.chances(entries)) {
+            JsonObject it = new JsonObject();
+            String id = ch.entry().skinId();
+            String name = "";
+            for (String[] l : loot) if (l[0].equals(id)) name = l[1];
+            it.addProperty("skinId", id);
+            it.addProperty("name", name);
+            it.addProperty("slotType", "KNIFE");
+            it.addProperty("grade", ch.entry().grade().name());
+            it.addProperty("modelPath", "melee:cs2_wt:" + id.substring("knife_".length()));
+            it.addProperty("chance", ch.p());
+            items.add(it);
+        }
+        JsonObject c = new JsonObject();
+        c.addProperty("caseId", "knife_case_cs");
+        c.addProperty(
+                "name",
+                UiGallery.longStrings()
+                        ? "Ножевой кейс «Первая партия» — коллекционное издание"
+                        : "Ножевой кейс «Первая партия»");
+        c.addProperty("description", "Ножи и их окраски: от классического до ★ M9 «Сапфир». Шансы — на экране кейса.");
+        c.addProperty("price", 400);
+        c.add("items", items);
+        if (!UiGallery.emptyData()) list.add(c);
+        data.add("cases", list);
+        data.addProperty("ok", true);
+        data.addProperty("coins", coins);
+        JsonObject opened = new JsonObject();
+        opened.addProperty("skinId", "knife_m9sapphire");
+        opened.addProperty("name", "★ M9 | Сапфир");
+        opened.addProperty("grade", "EXTRAORDINARY");
+        opened.addProperty("modelPath", "melee:cs2_wt:m9sapphire");
+        opened.addProperty("serial", 1);
+        opened.addProperty("wear", 42);
+        opened.addProperty("pattern", 777);
+        opened.addProperty("balance", coins - 400);
+        return new CaseScreen.Source() {
+            private boolean pending;
+            private boolean openedPending;
+
+            @Override
+            public void request() {
+                pending = true;
+            }
+
+            @Override
+            public JsonObject poll() {
+                if (!pending) return null;
+                pending = false;
+                return data;
+            }
+
+            @Override
+            public void open(String caseId, BiConsumer<Boolean, String> done) {
+                LOG.info("[PWPUI] preview: открытие кейса {} не отправлено", caseId);
+                openedPending = true;
+            }
+
+            @Override
+            public JsonObject pollOpened() {
+                if (!openedPending) return null;
+                openedPending = false;
+                return opened;
+            }
+
+            @Override
+            public void equip(String skinId) {
+                LOG.info("[PWPUI] preview: нож {} не надет (галерея)", skinId);
+            }
+        };
+    }
+
+    /** Ответ {@code adminCases}: кейс фикстуры (с весами) + каталог, где пара предметов ещё не в кейсе. */
+    private static JsonObject adminCases() {
+        CaseScreen.Source src = cases(1500);
+        src.request();
+        JsonObject data = src.poll();
+        JsonObject out = new JsonObject();
+        out.addProperty("ok", true);
+        JsonArray list = data.getAsJsonArray("cases").deepCopy();
+        JsonArray catalog = new JsonArray();
+        for (JsonElement ce : list) {
+            JsonObject c = ce.getAsJsonObject();
+            c.addProperty("enabled", true);
+            for (JsonElement ie : c.getAsJsonArray("items")) {
+                JsonObject it = ie.getAsJsonObject();
+                it.addProperty("weight", 100);
+                JsonObject cand = new JsonObject();
+                cand.addProperty("skinId", it.get("skinId").getAsString() + "_v2");
+                cand.addProperty("name", it.get("name").getAsString() + " II");
+                cand.addProperty("slotType", "KNIFE");
+                cand.addProperty("grade", it.get("grade").getAsString());
+                if (catalog.size() < 4) catalog.add(cand);
+            }
+        }
+        out.add("cases", list);
+        out.add("catalog", catalog);
+        return out;
+    }
+
+    private static JsonObject knife(String id, String name, String grade, int count, boolean equipped) {
+        JsonObject o = item(
+                id,
+                name,
+                "KNIFE",
+                "COMMON",
+                "cs2_wt:bayonet",
+                "melee:cs2_wt:" + id.substring(6),
+                0,
+                true,
+                equipped,
+                "special",
+                0);
+        o.addProperty("grade", grade);
+        o.addProperty("count", count);
+        JsonArray inst = new JsonArray();
+        for (int i = 0; i < count; i++) {
+            JsonObject in = new JsonObject();
+            in.addProperty("itemUuid", "00000000-0000-0000-0000-00000000000" + i);
+            in.addProperty("serial", 3 + i * 7);
+            in.addProperty("wear", 120 + i * 90);
+            in.addProperty("pattern", 100 + i);
+            in.addProperty("kills", 12 * i);
+            in.addProperty("nametag", "");
+            in.addProperty("equipped", equipped && i == 0);
+            inst.add(in);
+        }
+        o.add("instances", inst);
+        return o;
     }
 
     /** «Магазин» — тот же Арсенал на вкладке «Купить» (галерея {@code core.shop}). */
@@ -109,6 +279,10 @@ public final class CosmeticsUiFixtures {
                     "event_flag", "Флаг сезона", "PATCH", "EPIC", "", "patch:flag", 0, false, false, "special", 0));
             items.add(item(
                     "quest_shield", "Щит недели", "PATCH", "RARE", "", "patch:shield", 0, false, false, "quest", 0));
+            // ножи из кейса: ступень, повторы, номер и износ экземпляра
+            items.add(knife("knife_karobsidian", "Керамбит | Обсидиан", "COVERT", 1, true));
+            items.add(knife("knife_css", "Классический нож", "CONSUMER", 3, false));
+            items.add(knife("knife_m9sapphire", "★ M9 | Сапфир", "EXTRAORDINARY", 1, false));
         }
         data.add("items", items);
         data.addProperty("ok", true);
@@ -140,6 +314,11 @@ public final class CosmeticsUiFixtures {
             @Override
             public void buy(String skinId, BiConsumer<Boolean, String> done) {
                 LOG.info("[PWPUI] preview: покупка {} не отправлена", skinId);
+            }
+
+            @Override
+            public void salvage(String itemUuid, BiConsumer<Boolean, String> done) {
+                LOG.info("[PWPUI] preview: распыление {} не отправлено", itemUuid);
             }
 
             @Override

@@ -43,7 +43,10 @@ public final class CombatRules {
     /** Медик может поднять дальше этого расстояния (блоков) — канал рвётся. */
     public static final double REVIVE_MAX_DISTANCE = 3.0;
 
-    /** Поднимать раненых может только медик (как в Squad); креатив — для тестов. */
+    /** Сколько перевязывать раненого бинтом: это может любой боец своей команды (8 с). */
+    public static final int BANDAGE_REVIVE_TICKS = 160;
+
+    /** Аптечкой (быстрее) поднимает только медик, бинтом — любой; креатив — для тестов. */
     public static boolean canRevive(String appliedKit, boolean creative) {
         if (creative) return true;
         return appliedKit != null && appliedKit.trim().toLowerCase().startsWith("medic");
