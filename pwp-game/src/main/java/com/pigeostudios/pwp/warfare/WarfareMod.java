@@ -77,6 +77,8 @@ public class WarfareMod {
         new com.pwp.blastprotection.BlastProtectionMod();
         MatchHeartbeatSender.register();
         com.pigeostudios.pwp.warfare.server.LobbyHandoff.register();
+        // пати (docs/SOCIAL_PLAN.md §1): состав от лобби, команда и отряд пати, онлайн матча для лобби
+        com.pigeostudios.pwp.warfare.social.PartyMatch.register();
     }
 
     private void commonSetup(FMLCommonSetupEvent event) {

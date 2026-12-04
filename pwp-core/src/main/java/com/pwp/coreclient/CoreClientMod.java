@@ -41,8 +41,10 @@ public class CoreClientMod {
             // этапы 5–7 беты: кэш заданий/уровня, прогресс после матча, ответ «Баг или идея»
             com.pwp.coreclient.progress.ProgressClient.init();
             // правая колонка «Главной» лобби: уровень и задания недели (слот HomeTabRenderer.sideSlot)
-            com.pwp.coreclient.gui.screens.tabs.HomeTabRenderer.sideSlot =
-                    com.pwp.coreclient.progress.LobbyProgressPanel.INSTANCE;
+            // сверху — блок «Пати» (docs/SOCIAL_PLAN.md §1.8), под ним прежняя карточка
+            com.pwp.coreclient.social.ClientParty.init();
+            com.pwp.coreclient.gui.screens.tabs.HomeTabRenderer.sideSlot = new com.pwp.coreclient.social.PartyHomeSlot(
+                    com.pwp.coreclient.progress.LobbyProgressPanel.INSTANCE);
             com.pwp.coreclient.settings.UiSettingsFile.load();
             // тест-стенд UI (/pwpui): только -Dpwp.uitest=true или dev-окружение
             com.pwp.coreclient.gui.devtest.UiTestCommand.init();
@@ -62,6 +64,8 @@ public class CoreClientMod {
             com.pwp.coreclient.network.data.FeedbackData.registerData();
             // этап 8 беты: Арсенал (тип arsenal) — своя и доступная косметика, «как получить»
             com.pwp.cosmetics.ArsenalData.registerData();
+            // пати лобби (docs/SOCIAL_PLAN.md §1): тип party
+            com.pwp.coreclient.network.data.PartyData.registerData();
         });
     }
 }

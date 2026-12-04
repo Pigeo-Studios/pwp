@@ -90,6 +90,15 @@ public final class CoreHubEntries {
                 PWPCommunityScreen::new,
                 CoreHubEntries::online,
                 null);
+        // пати (docs/SOCIAL_PLAN.md §1): собрать друзей в лобби и идти вместе в матч, команду и отряд
+        PwpHub.register(
+                PwpHub.Section.COMMUNITY,
+                "party",
+                3,
+                UIIcon.PROFILE,
+                com.pwp.coreclient.social.PWPPartyScreen::new,
+                CoreHubEntries::online,
+                null);
         // этап 7 беты: «Баг или идея» — с координатами, картой, версиями и хвостом лога
         PwpHub.register(
                 PwpHub.Section.COMMUNITY,

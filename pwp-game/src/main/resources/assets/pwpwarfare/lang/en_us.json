@@ -1,5 +1,10 @@
 {
     "item.pwpwarfare.kit_setup": "Kit Setup",
+    "pwpwarfare.party.wait_team": "Your party's team is full — you'll join it automatically when balance allows",
+    "pwpwarfare.party.joined_squad": "You joined your party's squad",
+    "pwpwarfare.party.team_hint": "Your party plays for %s",
+    "pwpwarfare.party.team.blue": "Blue",
+    "pwpwarfare.party.team.red": "Red",
     "item.pwpwarfare.faction_kit_setup": "Faction Kit Setup",
     "item.pwpwarfare.faction_vehicle_setup": "Faction Vehicle Setup",
     "item.pwpwarfare.entrenching_tool": "Entrenching Tool",

@@ -123,6 +123,7 @@ public final class SquadActions {
                 .withStyle(ChatFormatting.GOLD));
         onBecameLeader(player, data);
         PacketRequestKitMenu.sendKitMenu(player, data);
+        com.pigeostudios.pwp.warfare.social.PartyMatch.onSquadChanged(player);
     }
 
     /** Действие отряда #1 (бывший PacketSquadAction action=1). */
@@ -163,6 +164,7 @@ public final class SquadActions {
                                     .withStyle(ChatFormatting.GRAY));
                 }
                 PacketRequestKitMenu.sendKitMenu(player, data);
+                com.pigeostudios.pwp.warfare.social.PartyMatch.onSquadChanged(player);
                 break;
             }
         }

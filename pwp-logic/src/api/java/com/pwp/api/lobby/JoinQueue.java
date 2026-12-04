@@ -8,18 +8,56 @@ import java.util.Map;
 /**
  * Очередь в полный матч (этап 10 ROADMAP). Игроки с приоритетом (модераторы и выше — резервные слоты) идут
  * вперёд остальных, внутри группы — по времени входа. Позиция считается от 1. Время — мс вызывающего.
+ *
+ * <p>Пати ({@code docs/SOCIAL_PLAN.md} §1.4) — одна запись размера N: её пускают, только когда свободно ≥ N общих
+ * мест, а обычные игроки за ней ждут (не обгоняют, иначе пати не дождётся никогда). Приоритетные за ней берут
+ * только резерв.
  */
 public final class JoinQueue {
 
-    private record Entry(boolean priority, long since) {}
+    private record Entry(boolean priority, long since, int size) {}
 
     private final Map<String, Entry> entries = new LinkedHashMap<>();
 
     /** Встать в очередь (повторно — позиция сохраняется, приоритет обновляется). Возвращает позицию. */
     public synchronized int join(String id, boolean priority, long nowMs) {
+        return join(id, priority, nowMs, 1);
+    }
+
+    /** Встать записью из {@code size} мест (пати); повторно — место и время сохраняются, размер обновляется. */
+    public synchronized int join(String id, boolean priority, long nowMs, int size) {
         Entry e = entries.get(id);
-        entries.put(id, new Entry(priority, e == null ? nowMs : e.since));
+        entries.put(id, new Entry(priority, e == null ? nowMs : e.since, Math.max(1, size)));
         return position(id);
+    }
+
+    /** Размер записи (0 — нет в очереди). */
+    public synchronized int sizeOf(String id) {
+        Entry e = entries.get(id);
+        return e == null ? 0 : e.size;
+    }
+
+    /**
+     * Разбить запись-группу на одиночные записи {@code ids} с тем же временем входа («По одному»): места в очереди
+     * не теряются. Возвращает false, если записи нет.
+     */
+    public synchronized boolean split(String groupId, List<String> ids) {
+        Entry e = entries.remove(groupId);
+        if (e == null) return false;
+        for (String id : ids) entries.putIfAbsent(id, new Entry(e.priority, e.since, 1));
+        return true;
+    }
+
+    /** Все записи (копия, по порядку очереди). */
+    public synchronized List<String> ids() {
+        return ordered();
+    }
+
+    /** Мест, которые займут все записи очереди (с учётом групп). */
+    public synchronized int seats() {
+        int n = 0;
+        for (Entry e : entries.values()) n += e.size;
+        return n;
     }
 
     public synchronized boolean leave(String id) {
@@ -52,14 +90,18 @@ public final class JoinQueue {
         List<String> out = new ArrayList<>();
         int pub = Math.max(0, publicFree);
         int res = Math.max(0, reservedFree);
+        // запись, которой не хватило общих мест, держит очередь: обычные за ней не обгоняют
+        boolean blocked = false;
         for (String k : ordered()) {
-            boolean prio = entries.get(k).priority;
-            if (prio && res > 0) {
+            Entry e = entries.get(k);
+            if (e.priority && e.size == 1 && res > 0) {
                 res--;
                 out.add(k);
-            } else if (pub > 0) {
-                pub--;
+            } else if (!blocked && pub >= e.size) {
+                pub -= e.size;
                 out.add(k);
+            } else {
+                blocked = true;
             }
         }
         out.forEach(entries::remove);

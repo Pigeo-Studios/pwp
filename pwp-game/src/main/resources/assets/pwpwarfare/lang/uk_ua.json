@@ -1,5 +1,10 @@
 {
     "item.pwpwarfare.kit_setup": "Налаштування комплекту",
+    "pwpwarfare.party.wait_team": "Команда паті заповнена — увійдете в неї самі, щойно дозволить баланс",
+    "pwpwarfare.party.joined_squad": "Ви в загоні своєї паті",
+    "pwpwarfare.party.team_hint": "Ваша паті грає за %s",
+    "pwpwarfare.party.team.blue": "синіх",
+    "pwpwarfare.party.team.red": "червоних",
     "item.pwpwarfare.faction_kit_setup": "Налаштування комплектів фракцій",
     "item.pwpwarfare.faction_vehicle_setup": "Налаштування техніки фракцій",
     "item.pwpwarfare.entrenching_tool": "Саперна лопатка",

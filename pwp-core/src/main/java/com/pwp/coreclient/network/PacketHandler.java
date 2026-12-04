@@ -16,7 +16,8 @@ public class PacketHandler {
     // 3 — этап 2: сеть v2 (DataRequest/DataResponse, AdminAction.*), удалены мёртвые Vote*/JoinMatchPacket
     // 4: LobbyStatePacket.minPlayers (этап 4); 5: LobbyStatePacket.prepState/prepPercent/prepError (этап 5)
     // 8 (25.11.2026): слияние в pwp-core — пакеты косметики (бывший канал pwp_cosmetics:main) в конце
-    private static final String PROTOCOL_VERSION = "15";
+    // 16 (04.12.2026): пати лобби (PartyData.*), docs/SOCIAL_PLAN.md
+    private static final String PROTOCOL_VERSION = "16";
     public static final SimpleChannel INSTANCE = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(CoreClientMod.MODID, "network"),
             () -> PROTOCOL_VERSION,
@@ -176,6 +177,50 @@ public class PacketHandler {
                         com.pwp.coreclient.network.data.FeedbackData.Follow.class,
                         com.pwp.coreclient.network.data.FeedbackData.Follow::encode,
                         com.pwp.coreclient.network.data.FeedbackData.Follow::decode)
+                .nextId();
+        // 16 (04.12.2026): пати лобби — создать, позвать, ответ, код, выйти, исключить, лидер, новый код, распустить,
+        // «по одному» в очереди
+        id = new Net.Registrar(INSTANCE, id)
+                .c2s(
+                        com.pwp.coreclient.network.data.PartyData.Create.class,
+                        com.pwp.coreclient.network.data.PartyData.Create::encode,
+                        com.pwp.coreclient.network.data.PartyData.Create::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.PartyData.Invite.class,
+                        com.pwp.coreclient.network.data.PartyData.Invite::encode,
+                        com.pwp.coreclient.network.data.PartyData.Invite::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.PartyData.Answer.class,
+                        com.pwp.coreclient.network.data.PartyData.Answer::encode,
+                        com.pwp.coreclient.network.data.PartyData.Answer::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.PartyData.JoinCode.class,
+                        com.pwp.coreclient.network.data.PartyData.JoinCode::encode,
+                        com.pwp.coreclient.network.data.PartyData.JoinCode::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.PartyData.Leave.class,
+                        com.pwp.coreclient.network.data.PartyData.Leave::encode,
+                        com.pwp.coreclient.network.data.PartyData.Leave::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.PartyData.Kick.class,
+                        com.pwp.coreclient.network.data.PartyData.Kick::encode,
+                        com.pwp.coreclient.network.data.PartyData.Kick::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.PartyData.Promote.class,
+                        com.pwp.coreclient.network.data.PartyData.Promote::encode,
+                        com.pwp.coreclient.network.data.PartyData.Promote::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.PartyData.NewCode.class,
+                        com.pwp.coreclient.network.data.PartyData.NewCode::encode,
+                        com.pwp.coreclient.network.data.PartyData.NewCode::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.PartyData.Disband.class,
+                        com.pwp.coreclient.network.data.PartyData.Disband::encode,
+                        com.pwp.coreclient.network.data.PartyData.Disband::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.PartyData.Split.class,
+                        com.pwp.coreclient.network.data.PartyData.Split::encode,
+                        com.pwp.coreclient.network.data.PartyData.Split::decode)
                 .nextId();
     }
 }

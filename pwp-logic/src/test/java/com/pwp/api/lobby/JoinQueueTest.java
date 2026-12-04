@@ -56,4 +56,41 @@ class JoinQueueTest {
         assertEquals(List.of("c"), q.expire(70_000, 60_000));
         assertEquals(1, q.position("b"));
     }
+
+    @Test
+    void partyEntryWaitsForWholeRoomAndHoldsQueue() {
+        JoinQueue q = new JoinQueue();
+        q.join("party:1", false, 0, 3);
+        q.join("solo", false, 10);
+        assertEquals(4, q.seats());
+        // 2 места: пати не влезает, одиночка за ней не обгоняет
+        assertEquals(List.of(), q.admit(2, 0));
+        // 3 места: пати целиком
+        assertEquals(List.of("party:1"), q.admit(3, 0));
+        assertEquals(List.of("solo"), q.admit(1, 0));
+    }
+
+    @Test
+    void priorityBehindBlockedPartyTakesOnlyReserve() {
+        JoinQueue q = new JoinQueue();
+        q.join("party:1", false, 0, 4);
+        q.join("mod", true, 5);
+        // модератор всегда впереди обычных записей; резерв ему, общее место пати не забирает
+        assertEquals(List.of("mod"), q.admit(2, 1));
+        assertEquals(List.of(), q.admit(2, 0));
+        assertEquals(4, q.sizeOf("party:1"));
+    }
+
+    @Test
+    void splitKeepsPlaceInLine() {
+        JoinQueue q = new JoinQueue();
+        q.join("party:1", false, 0, 2);
+        q.join("solo", false, 10);
+        assertTrue(q.split("party:1", List.of("a", "b")));
+        assertFalse(q.split("party:1", List.of("a")));
+        assertEquals(1, q.position("a"));
+        assertEquals(2, q.position("b"));
+        assertEquals(3, q.position("solo"));
+        assertEquals(List.of("a"), q.admit(1, 0));
+    }
 }

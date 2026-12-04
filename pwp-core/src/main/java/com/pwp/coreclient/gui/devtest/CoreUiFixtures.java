@@ -63,6 +63,10 @@ public final class CoreUiFixtures {
         UiGallery.register(
                 "core.community",
                 () -> com.pwp.coreclient.gui.screens.PWPCommunityScreen.preview(UiGallery.emptyData()));
+        // пати (docs/SOCIAL_PLAN.md §1): лидер пати из 4 и входящее приглашение
+        UiGallery.register(
+                "core.party", () -> com.pwp.coreclient.social.PWPPartyScreen.preview(true, UiGallery.longStrings()));
+        UiGallery.register("core.party.invite", () -> com.pwp.coreclient.social.PWPPartyScreen.preview(false, false));
         // этапы 6–7 беты: «Задания» и «Баг или идея»
         UiGallery.register("core.quests", com.pwp.coreclient.gui.screens.PWPQuestsScreen::preview);
         UiGallery.register("core.feedback", com.pwp.coreclient.gui.screens.PWPFeedbackScreen::preview);

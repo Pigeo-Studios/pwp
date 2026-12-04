@@ -93,9 +93,14 @@ public class MatchAllocator {
         return Math.max(0, reservedSlots() - Math.max(0, mi.playerCount - mi.maxPlayers));
     }
 
-    /** Подключить сразу или поставить в очередь (с сообщением о позиции). */
+    /** Подключить сразу или поставить в очередь (с сообщением о позиции). Лидер пати ведёт всю пати. */
     private static void connectOrQueue(ServerPlayer player, MatchInfo mi) {
         com.pwp.api.lobby.JoinQueue q = QUEUES.computeIfAbsent(mi.serverId, k -> new com.pwp.api.lobby.JoinQueue());
+        List<ServerPlayer> group = com.pwp.lobby.party.PartyService.groupFor(player);
+        if (group.size() > 1) {
+            connectGroupOrQueue(group, q, mi, com.pwp.lobby.party.PartyService.partyIdFor(player));
+            return;
+        }
         boolean prio = staff(player);
         boolean free = prio ? publicFree(mi) > 0 || reservedFree(mi) > 0 : publicFree(mi) > 0;
         // перед ним никого (или он уже первый) — пускаем
@@ -111,6 +116,51 @@ public class MatchAllocator {
                 Component.translatable("pwp_lobby.msg.queue_joined", pos, mi.playerCount, mi.maxPlayers)
                         .withStyle(ChatFormatting.YELLOW),
                 false);
+    }
+
+    /**
+     * Пати целиком ({@code docs/SOCIAL_PLAN.md} §1.4): свободно на всех и очередь пуста — идут все; иначе пати
+     * встаёт одной записью и ждёт, пока освободится столько мест, сколько её участников в лобби.
+     */
+    private static void connectGroupOrQueue(
+            List<ServerPlayer> group, com.pwp.api.lobby.JoinQueue q, MatchInfo mi, int partyId) {
+        String key = com.pwp.lobby.party.PartyService.queueKey(partyId);
+        int n = group.size();
+        boolean first = q.size() == 0 || q.position(key) == 1;
+        if (first && publicFree(mi) >= n) {
+            q.leave(key);
+            for (ServerPlayer p : group) {
+                q.leave(p.getStringUUID());
+                mi.playerCount++;
+                connectPlayerToMatch(p, mi, TransferHosts.resolveTransferHost(p));
+            }
+            return;
+        }
+        for (ServerPlayer p : group) q.leave(p.getStringUUID());
+        int pos = q.join(key, false, GameClock.realMillis(), n);
+        for (ServerPlayer p : group) {
+            p.sendSystemMessage(
+                    Component.translatable("pwp_core.party.queue_joined", pos, n, mi.playerCount, mi.maxPlayers)
+                            .withStyle(ChatFormatting.YELLOW),
+                    false);
+        }
+    }
+
+    /** Позиция записи (игрок или {@code party:<id>}) в очереди любого матча; 0 — не в очереди. */
+    public static int queuePositionOf(String key) {
+        for (com.pwp.api.lobby.JoinQueue q : QUEUES.values()) {
+            int pos = q.position(key);
+            if (pos > 0) return pos;
+        }
+        return 0;
+    }
+
+    /** «По одному»: запись пати распадается на одиночные (места сохраняются). false — пати не в очереди. */
+    public static boolean splitQueued(String groupKey, List<String> ids) {
+        for (com.pwp.api.lobby.JoinQueue q : QUEUES.values()) {
+            if (q.split(groupKey, ids)) return true;
+        }
+        return false;
     }
 
     /** Раз в секунду: пустить из очередей, сколько есть мест; раз в 10 с — напомнить позицию. */
@@ -130,9 +180,31 @@ public class MatchAllocator {
                 ServerPlayer p = server.getPlayerList().getPlayer(UUID.fromString(gone));
                 if (p != null) p.sendSystemMessage(Component.translatable("pwp_lobby.msg.queue_expired"), false);
             }
+            // размер записи пати = её участники в лобби сейчас (кто-то ушёл/пришёл); никого — запись снимается
+            for (String id : q.ids()) {
+                int pid = com.pwp.lobby.party.PartyService.partyIdOf(id);
+                if (pid < 0) continue;
+                int n = com.pwp.lobby.party.PartyService.lobbyMembers(pid).size();
+                if (n == 0) q.leave(id);
+                else if (n != q.sizeOf(id)) q.join(id, false, GameClock.realMillis(), n);
+            }
             int pub = Math.min(publicFree(mi), 64);
             int res = Math.min(reservedFree(mi), 64);
             for (String id : q.admit(pub, res)) {
+                int pid = com.pwp.lobby.party.PartyService.partyIdOf(id);
+                if (pid >= 0) {
+                    for (String member : com.pwp.lobby.party.PartyService.lobbyMembers(pid)) {
+                        ServerPlayer p = server.getPlayerList().getPlayer(UUID.fromString(member));
+                        if (p == null) continue;
+                        mi.playerCount++;
+                        p.sendSystemMessage(
+                                Component.translatable("pwp_lobby.msg.queue_admitted")
+                                        .withStyle(ChatFormatting.GREEN),
+                                false);
+                        connectPlayerToMatch(p, mi, TransferHosts.resolveTransferHost(p));
+                    }
+                    continue;
+                }
                 ServerPlayer p = server.getPlayerList().getPlayer(UUID.fromString(id));
                 if (p == null) continue;
                 mi.playerCount++;
@@ -143,6 +215,10 @@ public class MatchAllocator {
             if (remind) {
                 for (ServerPlayer p : server.getPlayerList().getPlayers()) {
                     int pos = q.position(p.getStringUUID());
+                    if (pos == 0) {
+                        int pid = com.pwp.lobby.party.PartyService.partyIdFor(p);
+                        if (pid >= 0) pos = q.position(com.pwp.lobby.party.PartyService.queueKey(pid));
+                    }
                     if (pos > 0) {
                         p.displayClientMessage(
                                 Component.translatable("pwp_lobby.msg.queue_position", pos, q.size())
