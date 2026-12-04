@@ -76,6 +76,12 @@ public class DirectorScreen extends Screen {
     }
 
     /** Превью галереи: пример съёмки без сети. */
+    /** Открыть живой экран на вкладке (прогон {@link DirectorAutoTest}). */
+    static void openTab(int tabIndex) {
+        tab = Math.max(0, Math.min(4, tabIndex));
+        Minecraft.getInstance().setScreen(new DirectorScreen(null));
+    }
+
     public static DirectorScreen preview(int tabIndex, boolean rolling) {
         DirectorClient.preview = true;
         DirectorClient.setState(
