@@ -316,6 +316,11 @@ public class MatchAllocator {
         mi.redTickets = s.redTickets();
         mi.mode = s.mode();
         mi.modeDisplayName = com.pwp.api.match.GameModes.orAas(s.mode()).displayName();
+        if (s.layer() != null) {
+            mi.layerId = s.layer().id();
+            mi.layerTime = s.layer().time().id();
+            mi.layerWeather = s.layer().weather().id();
+        }
         // «Плацдарм» — не больше 20 игроков: очередь и резерв лобби считают от этого лимита
         mi.maxPlayers = com.pwp.api.match.GameModes.playerCap(s.mode(), mi.maxPlayers);
         mi.phase = MatchPhase.STARTING;
@@ -334,8 +339,23 @@ public class MatchAllocator {
             int redTickets,
             boolean invasionDefenderIsRed,
             int patternIndex) {
+        return startMatch(
+                map, blueFaction, redFaction, mode, blueTickets, redTickets, invasionDefenderIsRed, patternIndex, null);
+    }
+
+    /** То же со слоем (время, погода, ПНВ) — {@link MatchHandoff.Settings#layer}. */
+    public static synchronized String startMatch(
+            MapConfig map,
+            String blueFaction,
+            String redFaction,
+            String mode,
+            int blueTickets,
+            int redTickets,
+            boolean invasionDefenderIsRed,
+            int patternIndex,
+            com.pwp.api.match.layer.Layer layer) {
         MatchHandoff.Settings s = new MatchHandoff.Settings(
-                blueFaction, redFaction, mode, blueTickets, redTickets, invasionDefenderIsRed, patternIndex);
+                blueFaction, redFaction, mode, blueTickets, redTickets, invasionDefenderIsRed, patternIndex, layer);
         if (lobbyPlayers.size() < minPlayersToStart) {
             log.info("Not enough players: {}/{}", lobbyPlayers.size(), minPlayersToStart);
             if (cycleMatch != null) abortCycle(K + "error.not_enough_players");
@@ -649,6 +669,11 @@ public class MatchAllocator {
         public String displayName;
         public String modeDisplayName;
         public String mode = "aas";
+        /** Слой матча (id, время, погода) — heartbeat и карточка «Бой идёт»; null — без слоя. */
+        public String layerId;
+
+        public String layerTime;
+        public String layerWeather;
         public int port;
         public int playerCount;
         public int maxPlayers;

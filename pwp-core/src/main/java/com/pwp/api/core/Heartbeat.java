@@ -90,6 +90,18 @@ public final class Heartbeat {
     }
 
     /**
+     * Слой боя ({@code docs/LAYERS_PLAN.md}): id, время суток и погода — для сайта и лаунчера («ночной бой»). Только
+     * после {@link #match}: без матча слоя нет. Пустой id — не слать.
+     */
+    public Heartbeat layer(String id, String time, String weather) {
+        if (match == null || id == null || id.isEmpty()) return this;
+        match.addProperty("layer", id);
+        match.addProperty("layerTime", nz(time));
+        match.addProperty("layerWeather", nz(weather));
+        return this;
+    }
+
+    /**
      * Подготовка матч-сервера (этап 5): стадия {@code MatchHandoff.Stage}, применены ли настройки лобби,
      * пререндер карты. Дублирует файл {@code match_status.json} для core-service/внешних панелей.
      */

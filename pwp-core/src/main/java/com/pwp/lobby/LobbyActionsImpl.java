@@ -53,6 +53,11 @@ final class LobbyActionsImpl implements LobbyActions {
         return saved ? null : "pwp_core.admin.lobby.error.save_failed";
     }
 
+    @Override
+    public String adminLayer(ServerPlayer admin, String op, String layerId) {
+        return LobbyLayers.admin(LobbyLayers.Op.parse(op), layerId);
+    }
+
     /** Тип {@code adminLobby}: состояние лобби для админ-панели (не-админу — только ошибка). */
     static void registerData() {
         DataRequests.register(SEEDING_TYPE, new DataRequests.Handler() {
@@ -118,6 +123,7 @@ final class LobbyActionsImpl implements LobbyActions {
                 o.addProperty("prepState", prep.state());
                 o.addProperty("prepPercent", prep.percent());
                 o.addProperty("prepError", prep.errorKey() == null ? "" : prep.errorKey());
+                o.add("layers", LobbyLayers.adminJson());
                 return o.toString();
             }
         });

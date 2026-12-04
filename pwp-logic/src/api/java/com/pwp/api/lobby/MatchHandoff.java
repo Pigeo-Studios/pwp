@@ -65,7 +65,8 @@ public final class MatchHandoff {
             o.addProperty("redTickets", redTickets);
             o.addProperty("invasionDefender", invasionDefenderIsRed ? "RED" : "BLUE");
             o.addProperty("patternIndex", patternIndex);
-            if (layer != null) o.add(com.pwp.api.match.layer.Layers.KEY_ONE, com.pwp.api.match.layer.Layers.toJson(layer));
+            if (layer != null)
+                o.add(com.pwp.api.match.layer.Layers.KEY_ONE, com.pwp.api.match.layer.Layers.toJson(layer));
             return o;
         }
 
@@ -94,7 +95,9 @@ public final class MatchHandoff {
             com.pwp.api.match.layer.Layer layer = null;
             JsonElement le = o.get(com.pwp.api.match.layer.Layers.KEY_ONE);
             if (le != null && !le.isJsonNull()) {
-                layer = le.isJsonObject() ? com.pwp.api.match.layer.Layers.fromJson(le.getAsJsonObject(), errors) : null;
+                layer = le.isJsonObject()
+                        ? com.pwp.api.match.layer.Layers.fromJson(le.getAsJsonObject(), errors)
+                        : null;
                 if (layer == null && !le.isJsonObject()) errors.add("layer");
             }
             if (errors.size() != before) return null;
@@ -123,7 +126,8 @@ public final class MatchHandoff {
                     : 0;
             if (patternIndex >= 0 && patternIndex < count) root.addProperty("capturePointPatternIndex", patternIndex);
             // слой матча (время, погода, ПНВ) — матч читает его из map_config (WarfareMod → LayerSkyService)
-            if (layer != null) root.add(com.pwp.api.match.layer.Layers.KEY_ONE, com.pwp.api.match.layer.Layers.toJson(layer));
+            if (layer != null)
+                root.add(com.pwp.api.match.layer.Layers.KEY_ONE, com.pwp.api.match.layer.Layers.toJson(layer));
             else root.remove(com.pwp.api.match.layer.Layers.KEY_ONE);
         }
     }

@@ -44,6 +44,25 @@ class CoreApiDataTest {
     }
 
     @Test
+    void heartbeatLayerOnlyWithMatch() {
+        // слой — плоские поля рядом с матчем; без матча и с пустым id не шлётся
+        JsonObject body = new Heartbeat("match_1", 30)
+                .match("takmachka", "aas", "usa", "rus", 200, 150, "PLAYING", 80, 1000L, 30)
+                .layer("takmachka_aas_night", "night", "fog")
+                .toJson();
+        assertEquals("takmachka_aas_night", body.get("layer").getAsString());
+        assertEquals("night", body.get("layerTime").getAsString());
+        assertEquals("fog", body.get("layerWeather").getAsString());
+        assertFalse(
+                new Heartbeat("lobby", 1).layer("x", "night", "fog").toJson().has("layer"));
+        assertFalse(new Heartbeat("m", 1)
+                .match("m", "aas", null, null, 0, 0, "", 0, 0L, 0)
+                .layer("", "night", "fog")
+                .toJson()
+                .has("layer"));
+    }
+
+    @Test
     void heartbeatPerfFields() {
         // 25 мс на тик — 20 TPS (потолок), 100 мс — 10 TPS; аптайм и heap есть всегда, CPU — если JVM отдаёт
         JsonObject ok = new Heartbeat("lobby", 1).perf(25).toJson();

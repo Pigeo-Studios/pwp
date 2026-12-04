@@ -50,6 +50,26 @@ public class LobbyStatePacket {
     public int prepPercent;
     public String prepError;
 
+    /**
+     * Голосование за слой (протокол 17): варианты — те же индексы, что у массивов карт ({@code mapNames[i]} — карта
+     * слоя i). id слоя (голос — {@code /votelayer <id>}), режим, время и погода ({@code LayerTime}/{@code
+     * LayerWeather} id), туман в блоках (0 — нет), ПНВ ({@code none|leaders|all}), закреплённые стороны
+     * ({@code "синие,красные"} или пусто). Пусто — сервер слоёв не прислал (рисуется как карта).
+     */
+    public String[] layerIds = new String[0];
+
+    public String[] layerModes = new String[0];
+    public String[] layerTimes = new String[0];
+    public String[] layerWeathers = new String[0];
+    public int[] layerFog = new int[0];
+    public String[] layerNvg = new String[0];
+    public String[] layerSides = new String[0];
+
+    /** Время и погода слоя идущего матча лобби (карточка «Бой идёт»); пусто — день, ясно. */
+    public String matchLayerTime = "";
+
+    public String matchLayerWeather = "";
+
     // Голосование за карту
     public final String[] mapNames;
     public final String[] mapDisplayNames;
@@ -356,6 +376,15 @@ public class LobbyStatePacket {
         buf.writeVarInt(Math.max(0, msg.prepState));
         buf.writeVarInt(Math.max(0, Math.min(100, msg.prepPercent)));
         buf.writeUtf(msg.prepError != null ? msg.prepError : "", 256);
+        writeStringArr(buf, msg.layerIds);
+        writeStringArr(buf, msg.layerModes);
+        writeStringArr(buf, msg.layerTimes);
+        writeStringArr(buf, msg.layerWeathers);
+        writeIntArr(buf, msg.layerFog);
+        writeStringArr(buf, msg.layerNvg);
+        writeStringArr(buf, msg.layerSides);
+        buf.writeUtf(msg.matchLayerTime != null ? msg.matchLayerTime : "", 16);
+        buf.writeUtf(msg.matchLayerWeather != null ? msg.matchLayerWeather : "", 16);
     }
 
     private static String opt(String s) {
@@ -436,6 +465,15 @@ public class LobbyStatePacket {
         int prepState = buf.readVarInt();
         int prepPercent = buf.readVarInt();
         String prepError = opt(buf.readUtf(256));
+        String[] layerIds = readStringArr(buf);
+        String[] layerModes = readStringArr(buf);
+        String[] layerTimes = readStringArr(buf);
+        String[] layerWeathers = readStringArr(buf);
+        int[] layerFog = readIntArr(buf);
+        String[] layerNvg = readStringArr(buf);
+        String[] layerSides = readStringArr(buf);
+        String matchLayerTime = buf.readUtf(16);
+        String matchLayerWeather = buf.readUtf(16);
 
         LobbyStatePacket pkt = new LobbyStatePacket(
                 phase,
@@ -504,6 +542,15 @@ public class LobbyStatePacket {
         pkt.prepState = prepState;
         pkt.prepPercent = prepPercent;
         pkt.prepError = prepError;
+        pkt.layerIds = layerIds;
+        pkt.layerModes = layerModes;
+        pkt.layerTimes = layerTimes;
+        pkt.layerWeathers = layerWeathers;
+        pkt.layerFog = layerFog;
+        pkt.layerNvg = layerNvg;
+        pkt.layerSides = layerSides;
+        pkt.matchLayerTime = matchLayerTime;
+        pkt.matchLayerWeather = matchLayerWeather;
         return pkt;
     }
 

@@ -34,7 +34,12 @@ import java.util.function.Consumer;
  * </pre>
  */
 public record LayerSettings(
-        boolean vote, int options, int noRepeat, List<String> pool, List<String> events, String next,
+        boolean vote,
+        int options,
+        int noRepeat,
+        List<String> pool,
+        List<String> events,
+        String next,
         List<String> history) {
 
     public static final String FILE_NAME = "pwp-layers.json";
@@ -107,7 +112,8 @@ public record LayerSettings(
             return DEFAULT;
         }
         try {
-            JsonObject raw = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject();
+            JsonObject raw = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8))
+                    .getAsJsonObject();
             List<String> warnings = new ArrayList<>();
             LayerSettings s = fromJson(raw, warnings);
             for (String w : warnings) log.accept(file + ": " + w + " — взято по умолчанию");
@@ -124,8 +130,8 @@ public record LayerSettings(
         Path tmp = configDir.resolve(FILE_NAME + ".tmp");
         try {
             Files.createDirectories(configDir);
-            Files.writeString(tmp, new GsonBuilder().setPrettyPrinting().create().toJson(s.toJson()),
-                    StandardCharsets.UTF_8);
+            Files.writeString(
+                    tmp, new GsonBuilder().setPrettyPrinting().create().toJson(s.toJson()), StandardCharsets.UTF_8);
             Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
             return true;
         } catch (IOException e) {

@@ -43,7 +43,8 @@ public class NetworkController {
                     req.blueScore, req.redScore, req.phase, req.maxPlayers,
                     req.matchStartedAt, req.matchPlayers,
                     req.prepStage, req.prepSettingsApplied, req.prepDone, req.prepTotal,
-                    System.currentTimeMillis(), req.minPlayers, req.seedingBelow, req.warmupBelow));
+                    System.currentTimeMillis(), req.minPlayers, req.seedingBelow, req.warmupBelow,
+                    req.layer, req.layerTime, req.layerWeather));
             int total = currentTotalOnline();
             if (total > recordOnline) {
                 recordOnline = total;
@@ -99,6 +100,11 @@ public class NetworkController {
                         match.put("players", h.matchPlayers);
                         match.put("maxPlayers", h.maxPlayers);
                         match.put("duration", h.matchStartedAt > 0 ? formatUptime(now - h.matchStartedAt) : "");
+                        if (h.layer != null) {
+                            match.put("layer", h.layer);
+                            match.put("layerTime", h.layerTime);
+                            match.put("layerWeather", h.layerWeather);
+                        }
                         srv.put("match", match);
                     }
                     // этап 5: подготовка матч-сервера (предпрогрев) — только в памяти, без таблицы
@@ -242,6 +248,11 @@ public class NetworkController {
                 s.put("redTickets", h.redScore);
                 s.put("phase", h.phase);
                 s.put("matchStartedAt", h.matchStartedAt);
+                // слой боя: время суток и погода (сайт/лаунчер — «ночной бой»); у старых матчей полей нет
+                if (h.layer != null && !h.layer.isEmpty()) {
+                    s.put("layerTime", h.layerTime);
+                    s.put("layerWeather", h.layerWeather);
+                }
             }
             out.add(s);
         }
@@ -358,6 +369,10 @@ public class NetworkController {
         public Integer minPlayers;
         public Integer seedingBelow;
         public Integer warmupBelow;
+        // слой боя (с 04.12.2026; шлёт только матч, у старых — null): id, время суток, погода
+        public String layer;
+        public String layerTime;
+        public String layerWeather;
     }
 
     public static class BotHeartbeatReq {
@@ -387,12 +402,19 @@ public class NetworkController {
         final Integer minPlayers;
         final Integer seedingBelow;
         final Integer warmupBelow;
+        final String layer;
+        final String layerTime;
+        final String layerWeather;
         ServerHeartbeat(String server, int online, String ip, int port,
                         String mapName, String mode, String blueFaction, String redFaction,
                         int blueScore, int redScore, String phase, int maxPlayers,
                         long matchStartedAt, int matchPlayers,
                         String prepStage, boolean prepSettingsApplied, int prepDone, int prepTotal,
-                        long lastSeen, Integer minPlayers, Integer seedingBelow, Integer warmupBelow) {
+                        long lastSeen, Integer minPlayers, Integer seedingBelow, Integer warmupBelow,
+                        String layer, String layerTime, String layerWeather) {
+            this.layer = layer;
+            this.layerTime = layerTime;
+            this.layerWeather = layerWeather;
             this.minPlayers = minPlayers;
             this.seedingBelow = seedingBelow;
             this.warmupBelow = warmupBelow;

@@ -90,8 +90,8 @@ public record Layer(
 
     /** Слой «по умолчанию»: день, ясно, без рамок. */
     public static Layer basic(String id, String map, String mode) {
-        return new Layer(id, map, mode, null, List.of(), LayerTime.DAY, false, LayerWeather.CLEAR, 0, null, 0, 0, 0,
-                null);
+        return new Layer(
+                id, map, mode, null, List.of(), LayerTime.DAY, false, LayerWeather.CLEAR, 0, null, 0, 0, 0, null);
     }
 
     /** ПНВ по умолчанию: ночью — у всех (слой может сузить), иначе не нужен. */

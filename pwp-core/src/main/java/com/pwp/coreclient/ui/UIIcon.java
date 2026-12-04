@@ -38,7 +38,19 @@ public enum UIIcon {
     MAP,
     NEWS,
     /** Щит: дивизии. */
-    SHIELD;
+    SHIELD,
+    /** Солнце: слой днём. */
+    SUN,
+    /** Полсолнца над горизонтом: рассвет, закат. */
+    SUNSET,
+    /** Полумесяц: ночь. */
+    MOON,
+    /** Туча с каплями: дождь, снег. */
+    RAIN,
+    /** Туча с молнией: гроза. */
+    STORM,
+    /** Полосы дымки: туман. */
+    FOG;
 
     private static final int COLUMNS = Textures.ICONS_W / Textures.ICON_CELL;
 

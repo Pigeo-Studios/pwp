@@ -139,13 +139,27 @@ public final class Layers {
         for (String f : factions) {
             if (!f.matches("[a-z0-9_]{1,32}")) errors.add(at + ".factions: «" + f + "» — нужно [a-z0-9_]");
         }
-        if (factions.size() == 1) errors.add(at + ".factions: одна фракция — нужно две (стороны) или больше (голосование)");
+        if (factions.size() == 1)
+            errors.add(at + ".factions: одна фракция — нужно две (стороны) или больше (голосование)");
         if (factions.size() == 2 && factions.get(0).equals(factions.get(1))) errors.add(at + ".factions: одна и та же");
         String event = str(o, "event");
         if (event != null) event = event.toLowerCase(Locale.ROOT);
         if (event != null && !event.matches("[a-z0-9_]{1,32}")) errors.add(at + ".event: нужно [a-z0-9_]");
         if (errors.size() != before) return null;
-        return new Layer(id, map, m.id(), pattern, factions, time, slow, weather, fog, nvg, minP, maxP, weight,
+        return new Layer(
+                id,
+                map,
+                m.id(),
+                pattern,
+                factions,
+                time,
+                slow,
+                weather,
+                fog,
+                nvg,
+                minP,
+                maxP,
+                weight,
                 event == null ? null : event.toLowerCase(Locale.ROOT));
     }
 

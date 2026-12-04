@@ -1959,5 +1959,11 @@
     "pwpwarfare.division.usa.combined": "Загальновійськова",
     "pwpwarfare.division.usa.light": "Моторизована",
     "pwpwarfare.division.usa.logistics": "Тилова (логістика)",
-    "pwpwarfare.division.usa.mechanized": "Механізована"
+    "pwpwarfare.division.usa.mechanized": "Механізована",
+    "key.pwpwarfare.nvg": "ПНБ (ніч)",
+    "pwpwarfare.nvg.hint": "ПНБ — %s",
+    "pwpwarfare.nvg.denied.day": "ПНБ — лише в нічному бою",
+    "pwpwarfare.nvg.denied.none": "На цьому шарі ПНБ немає",
+    "pwpwarfare.nvg.denied.leaders": "На цьому шарі ПНБ лише в лідерів загонів і ланок",
+    "pwpwarfare.nvg.denied.dead": "ПНБ недоступний, поки ви мертві"
 }

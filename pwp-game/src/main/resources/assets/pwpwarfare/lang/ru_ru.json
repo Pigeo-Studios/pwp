@@ -1959,5 +1959,11 @@
     "pwpwarfare.division.usa.combined": "Общевойсковая",
     "pwpwarfare.division.usa.light": "Моторизованная",
     "pwpwarfare.division.usa.logistics": "Тыловая (логистика)",
-    "pwpwarfare.division.usa.mechanized": "Механизированная"
+    "pwpwarfare.division.usa.mechanized": "Механизированная",
+    "key.pwpwarfare.nvg": "ПНВ (ночь)",
+    "pwpwarfare.nvg.hint": "ПНВ — %s",
+    "pwpwarfare.nvg.denied.day": "ПНВ — только в ночном бою",
+    "pwpwarfare.nvg.denied.none": "На этом слое ПНВ нет",
+    "pwpwarfare.nvg.denied.leaders": "На этом слое ПНВ только у лидеров отрядов и звеньев",
+    "pwpwarfare.nvg.denied.dead": "ПНВ недоступен, пока вы мертвы"
 }

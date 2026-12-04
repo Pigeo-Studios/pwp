@@ -21,6 +21,12 @@ public class MapConfig {
 
     public String worldPath;
 
+    /**
+     * Слои карты ({@code layers} в map_config; старая карта — слои по умолчанию), разбирает {@link MapRegistry} через
+     * {@code Layers.parse}. transient — Gson поле не трогает.
+     */
+    public transient List<com.pwp.api.match.layer.Layer> layers = List.of();
+
     public Teams teams = new Teams();
     public GameSettings settings = new GameSettings();
 

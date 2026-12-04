@@ -29,6 +29,7 @@ import java.util.Set;
 public final class LayerPool {
     /** Вариантов в голосовании по умолчанию (Squad-серверы обычно дают 3). */
     public static final int DEFAULT_OPTIONS = 3;
+
     public static final int MAX_OPTIONS = 4;
     /** Сколько последних слоёв не предлагать снова. */
     public static final int DEFAULT_NO_REPEAT = 2;
@@ -138,6 +139,27 @@ public final class LayerPool {
             }
         }
         return List.copyOf(out);
+    }
+
+    /**
+     * Пул после переключения слоя админом. Пустой пул значит «все слои», поэтому первое выключение перечисляет
+     * остальные; включены снова все — пул опять пустой (новые слои карт попадут в него сами).
+     */
+    public static List<String> togglePool(Collection<String> pool, List<Layer> all, String id) {
+        List<String> out = new ArrayList<>();
+        if (pool == null || pool.isEmpty()) {
+            for (Layer l : all) if (!l.id().equals(id)) out.add(l.id());
+            return List.copyOf(out);
+        }
+        out.addAll(pool);
+        if (!out.remove(id)) out.add(id);
+        boolean everything = all.stream().allMatch(l -> out.contains(l.id()));
+        return everything ? List.of() : List.copyOf(out);
+    }
+
+    /** Слой в пуле (пустой пул — все). */
+    public static boolean inPool(Collection<String> pool, String id) {
+        return pool == null || pool.isEmpty() || pool.contains(id);
     }
 
     /** Слой по id среди всех. */

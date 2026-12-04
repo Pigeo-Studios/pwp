@@ -1959,5 +1959,11 @@
     "pwpwarfare.division.usa.combined": "Combined Arms",
     "pwpwarfare.division.usa.light": "Motorized",
     "pwpwarfare.division.usa.logistics": "Logistics",
-    "pwpwarfare.division.usa.mechanized": "Mechanized"
+    "pwpwarfare.division.usa.mechanized": "Mechanized",
+    "key.pwpwarfare.nvg": "Night vision (night)",
+    "pwpwarfare.nvg.hint": "NVG — %s",
+    "pwpwarfare.nvg.denied.day": "NVGs only work in night matches",
+    "pwpwarfare.nvg.denied.none": "No NVGs on this layer",
+    "pwpwarfare.nvg.denied.leaders": "On this layer NVGs are for squad and fireteam leaders only",
+    "pwpwarfare.nvg.denied.dead": "NVGs are unavailable while dead"
 }

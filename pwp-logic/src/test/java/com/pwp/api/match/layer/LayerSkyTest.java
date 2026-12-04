@@ -77,7 +77,10 @@ class LayerSkyTest {
         LayerSettings s = LayerSettings.load(dir, true, log::add);
         assertEquals(LayerSettings.DEFAULT, s);
         assertTrue(Files.isRegularFile(dir.resolve(LayerSettings.FILE_NAME)));
-        s = s.withNext("A_AAS").withPool(List.of("a_aas", " b_raas ", "a_aas")).played("x").played("a_aas");
+        s = s.withNext("A_AAS")
+                .withPool(List.of("a_aas", " b_raas ", "a_aas"))
+                .played("x")
+                .played("a_aas");
         assertEquals("", s.next()); // сыгранный «следующий» снят
         assertEquals(List.of("a_aas", "b_raas"), s.pool());
         assertEquals(List.of("a_aas", "x"), s.history());
@@ -88,8 +91,7 @@ class LayerSkyTest {
 
     @Test
     void settingsAcceptPanelCommaStrings() {
-        var o = com.google.gson.JsonParser.parseString(
-                        "{\"pool\":\"a_aas, b_raas\",\"options\":9,\"vote\":\"yes\"}")
+        var o = com.google.gson.JsonParser.parseString("{\"pool\":\"a_aas, b_raas\",\"options\":9,\"vote\":\"yes\"}")
                 .getAsJsonObject();
         List<String> w = new ArrayList<>();
         LayerSettings s = LayerSettings.fromJson(o, w);

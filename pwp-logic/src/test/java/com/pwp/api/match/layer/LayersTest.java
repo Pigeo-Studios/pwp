@@ -32,7 +32,8 @@ class LayersTest {
         List<Layer> layers = Layers.parse(map(null), errors);
         assertTrue(errors.isEmpty(), errors.toString());
         List<String> ids = layers.stream().map(Layer::id).toList();
-        assertEquals(List.of("testmap_aas", "testmap_invasion", "testmap_raas", "testmap_micro", "testmap_warmup"), ids);
+        assertEquals(
+                List.of("testmap_aas", "testmap_invasion", "testmap_raas", "testmap_micro", "testmap_warmup"), ids);
         for (Layer l : layers) {
             assertEquals(LayerTime.DAY, l.time());
             assertEquals(LayerWeather.CLEAR, l.weather());
@@ -96,13 +97,27 @@ class LayersTest {
         assertTrue(all.contains("layers[5].fog"), all);
         assertTrue(all.contains("layers[6].id: повтор"), all);
         assertTrue(all.contains("layers[7].factions"), all);
-        assertEquals(List.of("ok", "testmap_warmup"), layers.stream().map(Layer::id).toList());
+        assertEquals(
+                List.of("ok", "testmap_warmup"), layers.stream().map(Layer::id).toList());
     }
 
     @Test
     void handoffRoundTripKeepsEverything() {
-        Layer l = new Layer("m_aas_night", "m", "aas", "v2", List.of("usa", "russia"), LayerTime.NIGHT, true,
-                LayerWeather.FOG, 90, Layer.Nvg.LEADERS, 8, 40, 7, "halloween");
+        Layer l = new Layer(
+                "m_aas_night",
+                "m",
+                "aas",
+                "v2",
+                List.of("usa", "russia"),
+                LayerTime.NIGHT,
+                true,
+                LayerWeather.FOG,
+                90,
+                Layer.Nvg.LEADERS,
+                8,
+                40,
+                7,
+                "halloween");
         List<String> errors = new ArrayList<>();
         Layer back = Layers.fromJson(Layers.toJson(l), errors);
         assertTrue(errors.isEmpty(), errors.toString());

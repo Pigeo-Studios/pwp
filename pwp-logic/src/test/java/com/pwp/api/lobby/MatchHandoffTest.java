@@ -98,9 +98,21 @@ class MatchHandoffTest {
 
     @Test
     void layerTravelsToMatchConfigAndOldFilesStayValid() {
-        var layer = new com.pwp.api.match.layer.Layer("takmachka_aas_night", "takmachka", "aas", null, List.of(),
-                com.pwp.api.match.layer.LayerTime.NIGHT, false, com.pwp.api.match.layer.LayerWeather.FOG, 80,
-                com.pwp.api.match.layer.Layer.Nvg.LEADERS, 0, 0, 0, null);
+        var layer = new com.pwp.api.match.layer.Layer(
+                "takmachka_aas_night",
+                "takmachka",
+                "aas",
+                null,
+                List.of(),
+                com.pwp.api.match.layer.LayerTime.NIGHT,
+                false,
+                com.pwp.api.match.layer.LayerWeather.FOG,
+                80,
+                com.pwp.api.match.layer.Layer.Nvg.LEADERS,
+                0,
+                0,
+                0,
+                null);
         Settings s = new Settings("ukraine", "russia", "aas", 900, 900, true, -1, layer);
         List<String> err = new ArrayList<>();
         Settings back = Settings.fromJson(s.toJson(), err);

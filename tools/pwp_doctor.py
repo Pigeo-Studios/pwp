@@ -11,6 +11,9 @@
             молча её пропускает), роль совпадает.
   * content — content/ (TOML) собирается в maps/ байт в байт (tools/pwp_content.py check): правка мимо content/ — ошибка.
   * maps  — maps/<карта>/map_config.json: фракции карты имеют киты и пул, роли слотов техники покрыты пулом.
+  * layers — map_config.layers (docs/LAYERS_PLAN.md): id уникальны по всем картам, время/погода/ПНВ из списка,
+            фракции слоя имеют киты, снег — только на зимней карте (предупреждение). Полный разбор — Layers.parse
+            (pwp-logic, тест LayersTest на настоящих картах).
 
 Запуск: py -3 tools/pwp_doctor.py   (код выхода 1, если есть ошибки)
         py -3 tools/pwp_doctor.py --balance — основной ствол кита по ролям и фракциям: урон, темп, DPS из ганпаков;
@@ -481,6 +484,56 @@ def check_maps(kit_roles, pools):
                 warn("maps", f"{name}: у {f} нет техники для слотов {sorted(miss)} (слоты будут пустыми)")
 
 
+LAYER_TIMES = {"dawn", "day", "dusk", "night"}
+LAYER_WEATHERS = {"clear", "rain", "storm", "fog", "snow"}
+LAYER_NVG = {"none", "leaders", "all"}
+LAYER_ID = re.compile(r"^[a-z0-9_]{1,48}$")
+
+
+def check_layers(kit_roles):
+    """Слои карт: то, что видно только по всем картам сразу (уникальность id, киты фракций), и опечатки значений."""
+    seen: dict[str, str] = {}
+    for cfg in sorted((ROOT / "maps").glob("*/map_config.json")):
+        name = cfg.parent.name
+        try:
+            m = read_json(cfg)
+        except ValueError:
+            continue  # битый файл уже отметил check_maps
+        layers = m.get("layers")
+        if layers is None:
+            continue  # старая карта: слои по умолчанию (день, ясно) на каждый режим
+        if not isinstance(layers, list):
+            err("layers", f"{name}: layers должен быть массивом")
+            continue
+        winter = bool(m.get("winter"))
+        for i, l in enumerate(layers):
+            at = f"{name}.layers[{i}]"
+            if not isinstance(l, dict):
+                err("layers", f"{at}: должен быть объект")
+                continue
+            lid = str(l.get("id") or "")
+            if not LAYER_ID.match(lid):
+                err("layers", f"{at}.id: нужно [a-z0-9_]{{1,48}}")
+            elif lid in seen:
+                err("layers", f"id слоя «{lid}» повторяется: {seen[lid]} и {name}")
+            else:
+                seen[lid] = name
+            if str(l.get("time", "day")).lower() not in LAYER_TIMES:
+                err("layers", f"{at}.time: {' | '.join(sorted(LAYER_TIMES))}")
+            weather = str(l.get("weather", "clear")).lower()
+            if weather not in LAYER_WEATHERS:
+                err("layers", f"{at}.weather: {' | '.join(sorted(LAYER_WEATHERS))}")
+            elif weather == "snow" and not winter:
+                warn("layers", f"{at}: снег на карте без \"winter\": true — проверьте, что карта зимняя")
+            if "nvg" in l and str(l["nvg"]).lower() not in LAYER_NVG:
+                err("layers", f"{at}.nvg: {' | '.join(sorted(LAYER_NVG))}")
+            for f in l.get("factions") or []:
+                if f not in kit_roles:
+                    err("layers", f"{at}.factions: у фракции {f} нет китов (maps/kits/{f}.json)")
+    if seen:
+        print(f"Слои: {len(seen)}")
+
+
 def list_displays():
     """Все display стволов из ганпаков Pwpfiles — id для скинов стволов (modelPath = display:<id>)."""
     import zipfile
@@ -614,6 +667,7 @@ def main():
     pools = check_vehicles(regs)
     check_divisions(pools)
     check_maps(kit_roles, pools)
+    check_layers(kit_roles)
 
     print(f"Фракции: киты {dict(kit_roles)}; пулы техники {{{', '.join(f'{k}: {len(v)}' for k, v in sorted(pools.items()))}}}")
     def show(tag, bucket):

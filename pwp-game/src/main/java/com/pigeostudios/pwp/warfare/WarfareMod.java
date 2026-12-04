@@ -395,6 +395,8 @@ public class WarfareMod {
             // INVASION mode: set all points to defender, adjust tickets
             String mode = layout.effectiveMode();
             data.match.gameMode = mode;
+            // слой (время, погода, туман, ПНВ) — пишет лобби в map_config.layer (docs/LAYERS_PLAN.md)
+            com.pigeostudios.pwp.warfare.server.LayerSkyService.apply(level, root);
             // RAAS (этап 15): цепочка точек на этот матч — по одной из каждого слоя между мейнами
             // Точки только из map_config: RAAS вырезает невыбранные, а точки из SavedData мира потерялись бы навсегда
             if (com.pwp.api.match.GameModes.isRaas(mode)) {

@@ -1332,6 +1332,21 @@ SCHEMA_CORE = [
     {"path": "logging.file", "group": "Логи", "label": "Файл лога", "type": "str", "hint": ""},
 ]
 
+SCHEMA_LAYERS = [
+    {"path": "vote", "group": "Выбор слоя", "label": "Голосование за слой", "type": "bool",
+     "hint": "Да — игроки выбирают из нескольких слоёв пула. Нет — ротация: слой выбирается сам по тем же правилам."},
+    {"path": "options", "group": "Выбор слоя", "label": "Вариантов в голосовании", "type": "int", "min": 1, "max": 4,
+     "hint": "Сколько слоёв предлагать (обычно 3). Разные карты/режимы/время суток подбираются сами."},
+    {"path": "noRepeat", "group": "Выбор слоя", "label": "Не повторять последних", "type": "int", "min": 0, "max": 10,
+     "hint": "Столько последних сыгранных слоёв не предлагать снова (если выбора не хватает — правило смягчается)."},
+    {"path": "next", "group": "Выбор слоя", "label": "Следующий слой (без голосования)", "type": "str",
+     "hint": "id слоя из map_config.layers, например takmachka_aas_night. Пусто — как обычно. Снимается после боя."},
+    {"path": "pool", "group": "Пул", "label": "Пул слоёв", "type": "list",
+     "hint": "id слоёв через запятую. Пусто — все слои карт лобби. Удобнее — F6 → «Лобби» → «Слои»."},
+    {"path": "events", "group": "Пул", "label": "События", "type": "list",
+     "hint": "Включённые события через запятую (halloween…): слои с таким event попадают в голосование."},
+]
+
 SCHEMA_SCHED = [
     {"path": "mode", "group": "Режим", "label": "Когда сервер работает", "type": "enum",
      "options": [["schedule", "По расписанию (окна по дням)"], ["evening", "Каждый вечер"], ["always", "Всегда"]],
@@ -1396,6 +1411,9 @@ def settings_registry():
         other = TEMPLATE if tgt == "lobby" else LOBBY
         add(f"server:{tgt}", "Сервер PWP", "server", root / "config" / "pwp-server.json", "json", SCHEMA_SERVER,
             other / "config" / "pwp-server.json", tgt, "config/pwp-server.json: лобби, матч-серверы, правила community")
+        if tgt == "lobby":
+            add("layers:lobby", "Слои карт", "server", root / "config" / "pwp-layers.json", "json", SCHEMA_LAYERS,
+                None, tgt, "config/pwp-layers.json: пул слоёв, голосование/ротация, следующий слой (docs/LAYERS_PLAN.md)")
         add(f"props:{tgt}", "server.properties", "props", root / "server.properties", "props", SCHEMA_PROPS,
             None, tgt, "Порт, MOTD, RCON, мир")
         for sub in ("config", "world/serverconfig", "defaultconfigs"):

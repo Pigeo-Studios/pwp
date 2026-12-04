@@ -34,6 +34,7 @@ public final class AdminAction {
     public static final String LOBBY_START_VOTE = "lobby.startVote";
     public static final String LOBBY_STOP_VOTE = "lobby.stopVote";
     public static final String LOBBY_SAVE_SETTINGS = "lobby.saveSettings";
+    public static final String LOBBY_LAYER = "lobby.layer";
     /** Ошибка «на этом сервере нет лобби» (матч-сервер). */
     public static final String ERR_NO_LOBBY = "pwp_core.admin.error.no_lobby";
 
@@ -111,6 +112,38 @@ public final class AdminAction {
                         ? ERR_NO_LOBBY
                         : lobby.adminSaveSettings(
                                 sender, new LobbySettings(autostart, maxMatches, minPlayers), persist);
+            });
+        }
+    }
+
+    /**
+     * Лобби, слои (F6 → «Лобби» → «Слои»): {@code op} — {@code start | next | clear_next | toggle_pool | toggle_vote},
+     * {@code layer} — id слоя (для clear_next/toggle_vote пусто). Проверка слоя и действие — на лобби
+     * ({@code LobbyLayers.admin}).
+     */
+    public record LobbyLayer(String op, String layer) implements Net.C2S {
+        public static void encode(LobbyLayer m, FriendlyByteBuf b) {
+            b.writeUtf(m.op, 16);
+            b.writeUtf(m.layer, 64);
+        }
+
+        public static LobbyLayer decode(FriendlyByteBuf b) {
+            return new LobbyLayer(b.readUtf(16), b.readUtf(64));
+        }
+
+        @Override
+        public String validate() {
+            if (!op.matches("[a-z_]{1,16}")) return "op: bad";
+            if (!layer.isEmpty()
+                    && !com.pwp.api.match.layer.Layer.ID.matcher(layer).matches()) return "layer: bad id";
+            return null;
+        }
+
+        @Override
+        public void handle(ServerPlayer sender) {
+            runLocal(sender, LOBBY_LAYER + "." + op, AccessLevel.ADMIN, () -> {
+                LobbyActions lobby = LobbyActions.get();
+                return lobby == null ? ERR_NO_LOBBY : lobby.adminLayer(sender, op, layer);
             });
         }
     }

@@ -19,13 +19,26 @@ class LayerPoolTest {
     }
 
     private static Layer night(String id, String map, String mode, int minPlayers) {
-        return new Layer(id, map, mode, null, List.of(), LayerTime.NIGHT, false, LayerWeather.CLEAR, 0, null,
-                minPlayers, 0, 0, null);
+        return new Layer(
+                id,
+                map,
+                mode,
+                null,
+                List.of(),
+                LayerTime.NIGHT,
+                false,
+                LayerWeather.CLEAR,
+                0,
+                null,
+                minPlayers,
+                0,
+                0,
+                null);
     }
 
     private static Layer event(String id, String map, String mode, String event) {
-        return new Layer(id, map, mode, null, List.of(), LayerTime.NIGHT, false, LayerWeather.FOG, 0, null, 0, 0, 0,
-                event);
+        return new Layer(
+                id, map, mode, null, List.of(), LayerTime.NIGHT, false, LayerWeather.FOG, 0, null, 0, 0, 0, event);
     }
 
     private final List<Layer> layers = List.of(
@@ -82,14 +95,15 @@ class LayerPoolTest {
             List<Layer> c = LayerPool.candidates(req(layers, 12, 0, List.of(), Set.of()), new Random(seed));
             assertFalse(ids(c).contains("a_aas_night"));
         }
-        assertTrue(ids(LayerPool.eligible(req(layers, 30, 0, List.of(), Set.of()))).contains("a_aas_night"));
+        assertTrue(
+                ids(LayerPool.eligible(req(layers, 30, 0, List.of(), Set.of()))).contains("a_aas_night"));
     }
 
     @Test
     void recentLayersAreNotOfferedAgain() {
         for (int seed = 0; seed < 200; seed++) {
-            List<Layer> c = LayerPool.candidates(
-                    req(layers, 40, 0, List.of("a_aas", "a_raas"), Set.of()), new Random(seed));
+            List<Layer> c =
+                    LayerPool.candidates(req(layers, 40, 0, List.of("a_aas", "a_raas"), Set.of()), new Random(seed));
             assertFalse(ids(c).contains("a_aas"));
             assertFalse(ids(c).contains("a_raas"));
         }
@@ -102,8 +116,9 @@ class LayerPoolTest {
         // оба недавние: «не два последних» ослабляется до «не последний» — остаётся x_raas
         assertEquals(List.of("x_raas"), ids(c));
         List<Layer> one = List.of(layer("y_aas", "y", "aas"));
-        assertEquals(List.of("y_aas"), ids(LayerPool.candidates(req(one, 40, 0, List.of("y_aas"), Set.of()),
-                new Random(1))));
+        assertEquals(
+                List.of("y_aas"),
+                ids(LayerPool.candidates(req(one, 40, 0, List.of("y_aas"), Set.of()), new Random(1))));
     }
 
     @Test
@@ -117,15 +132,18 @@ class LayerPoolTest {
 
     @Test
     void poolRestrictsToEnabledLayers() {
-        LayerPool.Request r = new LayerPool.Request(layers, Set.of("b_aas", "a_invasion"), 40, 0, Set.of(), List.of(),
-                2, 3);
+        LayerPool.Request r =
+                new LayerPool.Request(layers, Set.of("b_aas", "a_invasion"), 40, 0, Set.of(), List.of(), 2, 3);
         assertEquals(Set.of("b_aas", "a_invasion"), new HashSet<>(ids(LayerPool.candidates(r, new Random(5)))));
     }
 
     @Test
     void varietyPrefersDifferentModes() {
         // 3 слоя AAS на разных картах и 1 RAAS: RAAS почти всегда среди вариантов
-        List<Layer> l = List.of(layer("p_aas", "p", "aas"), layer("q_aas", "q", "aas"), layer("r_aas", "r", "aas"),
+        List<Layer> l = List.of(
+                layer("p_aas", "p", "aas"),
+                layer("q_aas", "q", "aas"),
+                layer("r_aas", "r", "aas"),
                 layer("p_raas", "p", "raas"));
         int withRaas = 0;
         for (int seed = 0; seed < 500; seed++) {
@@ -161,7 +179,22 @@ class LayerPoolTest {
 
     @Test
     void noLayersMeansNoCandidates() {
-        assertTrue(LayerPool.candidates(req(List.of(), 10, 0, List.of(), Set.of()), new Random()).isEmpty());
+        assertTrue(LayerPool.candidates(req(List.of(), 10, 0, List.of(), Set.of()), new Random())
+                .isEmpty());
         assertNull(LayerPool.next(req(List.of(), 10, 0, List.of(), Set.of()), new Random()));
+    }
+
+    @Test
+    void togglePoolTreatsEmptyAsAll() {
+        List<Layer> all = List.of(layer("a", "m", "aas"), layer("b", "m", "raas"), layer("c", "m", "invasion"));
+        List<String> p = LayerPool.togglePool(List.of(), all, "b");
+        assertEquals(List.of("a", "c"), p);
+        assertFalse(LayerPool.inPool(p, "b"));
+        p = LayerPool.togglePool(p, all, "a");
+        assertEquals(List.of("c"), p);
+        p = LayerPool.togglePool(p, all, "a");
+        p = LayerPool.togglePool(p, all, "b");
+        assertTrue(p.isEmpty()); // снова все
+        assertTrue(LayerPool.inPool(p, "b"));
     }
 }
