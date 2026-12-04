@@ -102,7 +102,8 @@ public final class FriendRules {
      * Бонус «вместе» к XP за матч, %: в отряде был друг, боец клана или участник пати — {@link
      * SocialConfig#TOGETHER_PERCENT}; один бонус, не складывается.
      */
-    public static int togetherPercent(boolean friendInSquad, boolean clanmateInSquad, boolean partyInSquad, SocialConfig c) {
+    public static int togetherPercent(
+            boolean friendInSquad, boolean clanmateInSquad, boolean partyInSquad, SocialConfig c) {
         return friendInSquad || clanmateInSquad || partyInSquad ? c.get(SocialConfig.TOGETHER_PERCENT) : 0;
     }
 

@@ -79,7 +79,10 @@ public class ClanController {
                 ctx.json(ApiResponse.error("no_player"));
                 return;
             }
-            String deny = ClanRepository.invite(uuid, target.uuid, now());
+            // заблокировал приглашающего (или тот его) — приглашение не дойдёт (docs/SOCIAL_PLAN.md §6.2)
+            String deny = com.pwp.core.db.FriendRepository.blockedEither(uuid, target.uuid)
+                    ? "blocked"
+                    : ClanRepository.invite(uuid, target.uuid, now());
             reply(ctx, deny, Map.of("target", target.uuid, "name", target.nickname));
         });
 
@@ -272,7 +275,9 @@ public class ClanController {
                     ? ClanRepository.chatFeed(clans, afterChat)
                     : List.of();
             List<Map<String, Object>> chat = new ArrayList<>();
-            for (ClanRepository.Chat c : msgs) if (!"ds".equals(c.source())) chat.addAll(chatJson(List.of(c)));
+            // из Discord — не возвращать туда же; системные строки бот берёт из журнала (history)
+            for (ClanRepository.Chat c : msgs)
+                if (!"ds".equals(c.source()) && !"sys".equals(c.source())) chat.addAll(chatJson(List.of(c)));
             List<Map<String, Object>> hist = cfg.on(com.pwp.api.social.SocialConfig.DISCORD_FEED)
                     ? ClanRepository.historyFeed(afterHist, 100)
                     : List.of();

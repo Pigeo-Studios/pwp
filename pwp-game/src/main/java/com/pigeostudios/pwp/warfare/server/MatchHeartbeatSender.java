@@ -51,6 +51,7 @@ public class MatchHeartbeatSender {
             CoreApi.sendHeartbeat(LobbyHandoff.withPrep(new Heartbeat("match_" + dir, online)
                     .port(port)
                     .perf(server.getAverageTickTime())
+                    .players(server)
                     .match(
                             data.match.currentMapImage != null ? data.match.currentMapImage : "",
                             data.match.gameMode != null ? data.match.gameMode : "aas",

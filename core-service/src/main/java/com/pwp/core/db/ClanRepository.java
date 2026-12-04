@@ -16,6 +16,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Кланы в БД core ({@code docs/SOCIAL_PLAN.md} §2). Правила — {@link ClanRules} (pwp-logic, общие с модом); здесь —
@@ -908,6 +909,25 @@ public final class ClanRepository {
                 clip(target, 32),
                 clip(detail, 64),
                 now);
+        if (SYSTEM_LINES.contains(kind) && cfg().on(SocialConfig.CLAN_CHAT)) {
+            // заметные события — ещё и строкой в чат клана: её покажут все серверы (мод — pwp_core.clan.feed.<kind>; текст «вид|кто|кого|число»)
+            update(
+                    c,
+                    "INSERT INTO clan_chat (clan_id, uuid, name, text, created_at, source) VALUES (?, '', '', ?, ?, 'sys')",
+                    clanId,
+                    clip(kind + "|" + nz(actor) + "|" + nz(target) + "|" + nz(detail), ClanRules.CHAT_MAX),
+                    now);
+        }
+    }
+
+    /** События журнала, которые идут и в чат клана системной строкой ({@code source = sys}). */
+    static final Set<String> SYSTEM_LINES = Set.of(
+            "join", "leave", "kick", "promote", "transfer", "level_up", "quest_done", "challenge_sent",
+            "challenge_got", "challenge_accepted", "challenge_declined", "challenge_won", "challenge_lost",
+            "discord_linked", "tournament");
+
+    private static String nz(String s) {
+        return s == null ? "" : s.replace("|", "/");
     }
 
     /** Лента клана: последние события (новые первыми). Без uuid. */

@@ -68,7 +68,8 @@ public final class ClanLevels {
     public static int slots(int level, SocialConfig c) {
         int max = c.get(SocialConfig.CLAN_MAX_MEMBERS);
         if (!c.on(SocialConfig.CLAN_LEVELS)) return max;
-        int s = c.get(SocialConfig.CLAN_BASE_SLOTS) + (Math.max(1, level) - 1) * c.get(SocialConfig.CLAN_SLOTS_PER_LEVEL);
+        int s = c.get(SocialConfig.CLAN_BASE_SLOTS)
+                + (Math.max(1, level) - 1) * c.get(SocialConfig.CLAN_SLOTS_PER_LEVEL);
         return Math.min(max, s);
     }
 

@@ -86,8 +86,8 @@ public final class PartyBook {
             return members.get(id);
         }
 
-        public boolean full() {
-            return members.size() >= MAX_SIZE;
+        public boolean full(int max) {
+            return members.size() >= max;
         }
     }
 
@@ -110,6 +110,11 @@ public final class PartyBook {
     private final Random random;
     private int nextId = 1;
     private int revision;
+    /** Лимиты из настроек сообщества (docs/SOCIAL_PLAN.md §6.6); по умолчанию — константы выше. */
+    private int maxSize = MAX_SIZE;
+
+    private long inviteTtlTicks = INVITE_TTL_TICKS;
+    private long offlineGraceTicks = OFFLINE_GRACE_TICKS;
 
     public PartyBook() {
         this(new Random());
@@ -118,6 +123,20 @@ public final class PartyBook {
     /** Для тестов — предсказуемые коды. */
     public PartyBook(Random random) {
         this.random = random;
+    }
+
+    /**
+     * Лимиты из настроек админа: размер (2…{@link #MAX_SIZE} — больше отряда пати не бывает), срок приглашения и
+     * «не в сети» в тиках. Уже собранные пати сверх нового размера не режутся — новых не примут.
+     */
+    public synchronized void limits(int size, long inviteTicks, long offlineTicks) {
+        maxSize = Math.max(2, Math.min(MAX_SIZE, size));
+        inviteTtlTicks = Math.max(20, inviteTicks);
+        offlineGraceTicks = Math.max(20, offlineTicks);
+    }
+
+    public synchronized int maxSize() {
+        return maxSize;
     }
 
     // ───────────────────────────── чтение ─────────────────────────────
@@ -187,7 +206,7 @@ public final class PartyBook {
         Party p = partyOf(inviterId);
         if (p != null && !inviterId.equals(p.leader)) return DENY + "not_leader";
         if (p != null && p.has(targetId)) return DENY + "already_member";
-        if (p != null && p.full()) return DENY + "full";
+        if (p != null && p.full(maxSize)) return DENY + "full";
         if (p != null) {
             Invite old = inviteOf(targetId, now);
             if (old != null && old.partyId() == p.id) return DENY + "already_sent";
@@ -197,7 +216,7 @@ public final class PartyBook {
             if (err != null) return err;
             p = partyOf(inviterId);
         }
-        invites.put(targetId, new Invite(p.id, inviterName, now + INVITE_TTL_TICKS));
+        invites.put(targetId, new Invite(p.id, inviterName, now + inviteTtlTicks));
         changed();
         return null;
     }
@@ -230,7 +249,7 @@ public final class PartyBook {
 
     private String joinParty(Party p, String id, String name) {
         if (p.has(id)) return DENY + "already_member";
-        if (p.full()) return DENY + "full";
+        if (p.full(maxSize)) return DENY + "full";
         Party old = partyOf(id);
         if (old != null) removeMember(old, id);
         p.members.put(id, new Member(id, name));
@@ -324,7 +343,7 @@ public final class PartyBook {
         boolean dirty = invites.values().removeIf(i -> i.expired(now) || !parties.containsKey(i.partyId()));
         for (Party p : List.copyOf(parties.values())) {
             for (Member m : p.members()) {
-                if (m.presence == Presence.OFFLINE && now - m.offlineSince >= OFFLINE_GRACE_TICKS) {
+                if (m.presence == Presence.OFFLINE && now - m.offlineSince >= offlineGraceTicks) {
                     removeMember(p, m.id);
                     removed.add(m.id);
                     dirty = true;

@@ -83,9 +83,21 @@ public final class PartyService {
     }
 
     /** Раз в тик лобби. */
+    private static int limitsVersion = -1;
+
     public static void tick() {
         if (!enabled) return;
         ticks++;
+        int cfgVersion = com.pwp.coreserver.social.SocialSettings.version();
+        if (cfgVersion != limitsVersion) {
+            // лимиты пати — из настроек сообщества админа (docs/SOCIAL_PLAN.md §6.6)
+            limitsVersion = cfgVersion;
+            com.pwp.api.social.SocialConfig c = com.pwp.coreserver.social.SocialSettings.get();
+            BOOK.limits(
+                    c.get(com.pwp.api.social.SocialConfig.PARTY_MAX),
+                    c.get(com.pwp.api.social.SocialConfig.PARTY_INVITE_SEC) * 20L,
+                    c.get(com.pwp.api.social.SocialConfig.PARTY_OFFLINE_MIN) * 1200L);
+        }
         if (ticks % 100 == 0) refreshPresence();
         if (ticks % 20 == 0) BOOK.tick(now());
         String matches = matchesKey();
@@ -165,7 +177,7 @@ public final class PartyService {
             JsonObject po = new JsonObject();
             po.addProperty("code", party.code);
             po.addProperty("leader", me.equals(party.leader));
-            po.addProperty("max", PartyBook.MAX_SIZE);
+            po.addProperty("max", BOOK.maxSize());
             JsonArray ms = new JsonArray();
             for (PartyBook.Member m : party.members()) {
                 JsonObject mo = new JsonObject();
@@ -231,6 +243,11 @@ public final class PartyService {
     public static void invite(ServerPlayer p, String targetName) {
         if (!guard(p)) return;
         ServerPlayer target = p.server.getPlayerList().getPlayerByName(targetName);
+        if (target != null && com.pwp.coreserver.social.FriendService.blockedEither(p.getUUID(), target.getUUID())) {
+            // блок-лист друзей: ни приглашений, ни заявок (docs/SOCIAL_PLAN.md §6.2)
+            reply(p, K + "deny.blocked", K + "ok.invited", targetName);
+            return;
+        }
         String deny = BOOK.invite(
                 p.getStringUUID(),
                 p.getGameProfile().getName(),

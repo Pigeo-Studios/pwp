@@ -18,7 +18,8 @@ public class PacketHandler {
     // 8 (25.11.2026): слияние в pwp-core — пакеты косметики (бывший канал pwp_cosmetics:main) в конце
     // 16 (30.11.2026): кейсы — CaseData.Open/Salvage в конце
     // 17 (04.12.2026): пати лобби (PartyData.*), кланы (ClanData.*) и турниры (TournamentData.*), docs/SOCIAL_PLAN.md
-    private static final String PROTOCOL_VERSION = "17";
+    // 18 (04.12.2026): «Соц-2» — друзья и ЛС (FriendData.*), цвет тега и вызовы кланов, настройки сообщества админу
+    private static final String PROTOCOL_VERSION = "18";
     public static final SimpleChannel INSTANCE = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(CoreClientMod.MODID, "network"),
             () -> PROTOCOL_VERSION,
@@ -308,6 +309,54 @@ public class PacketHandler {
                         com.pwp.coreclient.network.data.TournamentData.SetStatus.class,
                         com.pwp.coreclient.network.data.TournamentData.SetStatus::encode,
                         com.pwp.coreclient.network.data.TournamentData.SetStatus::decode)
+                .nextId();
+        // 18 (04.12.2026): друзья — заявка, ответ, отозвать/удалить/разблокировать, блок, ЛС, «к другу»; кланы — цвет
+        // тега, вызов, ответ, «В бой»; настройки сообщества
+        id = new Net.Registrar(INSTANCE, id)
+                .c2s(
+                        com.pwp.coreclient.network.data.FriendData.Request.class,
+                        com.pwp.coreclient.network.data.FriendData.Request::encode,
+                        com.pwp.coreclient.network.data.FriendData.Request::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.FriendData.Answer.class,
+                        com.pwp.coreclient.network.data.FriendData.Answer::encode,
+                        com.pwp.coreclient.network.data.FriendData.Answer::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.FriendData.Touch.class,
+                        com.pwp.coreclient.network.data.FriendData.Touch::encode,
+                        com.pwp.coreclient.network.data.FriendData.Touch::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.FriendData.Block.class,
+                        com.pwp.coreclient.network.data.FriendData.Block::encode,
+                        com.pwp.coreclient.network.data.FriendData.Block::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.FriendData.Dm.class,
+                        com.pwp.coreclient.network.data.FriendData.Dm::encode,
+                        com.pwp.coreclient.network.data.FriendData.Dm::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.FriendData.JoinFriend.class,
+                        com.pwp.coreclient.network.data.FriendData.JoinFriend::encode,
+                        com.pwp.coreclient.network.data.FriendData.JoinFriend::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.ClanData.Color.class,
+                        com.pwp.coreclient.network.data.ClanData.Color::encode,
+                        com.pwp.coreclient.network.data.ClanData.Color::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.ClanData.Challenge.class,
+                        com.pwp.coreclient.network.data.ClanData.Challenge::encode,
+                        com.pwp.coreclient.network.data.ClanData.Challenge::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.ClanData.ChallengeAnswer.class,
+                        com.pwp.coreclient.network.data.ClanData.ChallengeAnswer::encode,
+                        com.pwp.coreclient.network.data.ClanData.ChallengeAnswer::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.ClanData.ChallengeStart.class,
+                        com.pwp.coreclient.network.data.ClanData.ChallengeStart::encode,
+                        com.pwp.coreclient.network.data.ClanData.ChallengeStart::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.SocialAdmin.Set.class,
+                        com.pwp.coreclient.network.data.SocialAdmin.Set::encode,
+                        com.pwp.coreclient.network.data.SocialAdmin.Set::decode)
                 .nextId();
     }
 }

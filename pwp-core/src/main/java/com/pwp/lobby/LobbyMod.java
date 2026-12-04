@@ -261,6 +261,9 @@ public class LobbyMod {
                                 MatchAllocator.getMinPlayers(),
                                 com.pwp.api.ServerRole.settings().community().seedingBelow(),
                                 com.pwp.api.match.Seeding.WARMUP_BELOW);
+                net.minecraft.server.MinecraftServer srv =
+                        net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+                if (srv != null) hb.players(srv);
                 if (mi != null) {
                     CoreApi.sendHeartbeat(hb.match(
                             mi.mapName,

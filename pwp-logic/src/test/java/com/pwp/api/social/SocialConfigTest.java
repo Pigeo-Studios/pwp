@@ -26,7 +26,8 @@ class SocialConfigTest {
     @Test
     void partyMaxMatchesSquad() {
         assertEquals(PartyBook.MAX_SIZE, SocialConfig.PartyLimits.SQUAD_MAX);
-        assertEquals(PartyBook.MAX_SIZE, SocialConfig.field(SocialConfig.PARTY_MAX).max());
+        assertEquals(
+                PartyBook.MAX_SIZE, SocialConfig.field(SocialConfig.PARTY_MAX).max());
     }
 
     @Test
@@ -51,7 +52,8 @@ class SocialConfigTest {
         assertEquals("range", SocialConfig.deny(SocialConfig.PARTY_MAX, 10));
         assertNull(SocialConfig.deny(SocialConfig.PARTY_MAX, 5));
         assertEquals(5, SocialConfig.defaults().with(SocialConfig.PARTY_MAX, 5).get(SocialConfig.PARTY_MAX));
-        assertThrows(IllegalArgumentException.class, () -> SocialConfig.defaults().with(SocialConfig.PARTY_MAX, 1));
+        assertThrows(
+                IllegalArgumentException.class, () -> SocialConfig.defaults().with(SocialConfig.PARTY_MAX, 1));
     }
 
     @Test
@@ -115,7 +117,8 @@ class SocialConfigTest {
     @Test
     void clanQuestsApply() {
         List<ClanQuests.Quest> qs = List.of(
-                new ClanQuests.Quest(ClanQuests.Kind.KILLS, 10), new ClanQuests.Quest(ClanQuests.Kind.WINS_TOGETHER, 1));
+                new ClanQuests.Quest(ClanQuests.Kind.KILLS, 10),
+                new ClanQuests.Quest(ClanQuests.Kind.WINS_TOGETHER, 1));
         ClanQuests.ClanMatch m = new ClanQuests.ClanMatch(
                 true, true, List.of(new ClanQuests.Line(4, 0, 0, 0), new ClanQuests.Line(8, 1, 0, 0)));
         List<ClanQuests.Update> u = ClanQuests.apply(qs, Map.of("kills", 3), m);

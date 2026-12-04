@@ -138,6 +138,18 @@ public final class ScoreboardOverlay {
             String clan = str(raw, "clan");
             return clan.isEmpty() ? name : "[" + clan + "] " + name;
         }
+
+        /** То же с тегом цветом клана (цвет открывается уровнем клана, ClanLevels). */
+        Component taggedText() {
+            String clan = str(raw, "clan");
+            if (clan.isEmpty()) return Component.literal(name);
+            int rgb = raw.has("clanColor") && raw.get("clanColor").isJsonPrimitive()
+                    ? raw.get("clanColor").getAsInt()
+                    : -1;
+            Component tag = Component.literal("[" + clan + "] ");
+            if (rgb > 0) tag = tag.copy().withStyle(st -> st.withColor(rgb));
+            return tag.copy().append(Component.literal(name));
+        }
     }
 
     private static List<Row> rows(String team) {
@@ -508,7 +520,7 @@ public final class ScoreboardOverlay {
                     ty,
                     PWPTheme.Text.SECONDARY);
         int nameColor = mine ? PWPTheme.Colors.TEXT_ACCENT : r.downed() ? PWPTheme.Text.DANGER : PWPTheme.Text.PRIMARY;
-        Component name = UIDraw.ellipsize(font, Component.literal(r.tagged()), c.nameW());
+        Component name = UIDraw.ellipsize(font, r.taggedText(), c.nameW());
         if (founder) {
             // основатель в креативе: ник переливом адского огня (FounderFx)
             name = com.pwp.cosmetics.client.founder.FounderText.shimmer(name.getString(), System.currentTimeMillis());
@@ -561,7 +573,7 @@ public final class ScoreboardOverlay {
             text(
                     g,
                     font,
-                    UIDraw.ellipsize(font, Component.literal(r.tagged()), c.nameW()),
+                    UIDraw.ellipsize(font, r.taggedText(), c.nameW()),
                     row.x() + c.nameX(),
                     ty,
                     PWPTheme.Text.PRIMARY);

@@ -36,7 +36,56 @@ public final class ClientClan {
         }
     }
 
-    public record Chat(String name, String text, long at) {}
+    /** Строка чата; {@code source}: пусто — из игры, {@code ds} — из Discord клана, {@code sys} — событие клана. */
+    public record Chat(String name, String text, long at, String source) {
+        public Chat(String name, String text, long at) {
+            this(name, text, at, "");
+        }
+    }
+
+    /** Задание клана недели: цель на весь клан ({@code ClanQuests}). */
+    public record Quest(String id, int target, int progress) {
+        public boolean done() {
+            return progress >= target;
+        }
+    }
+
+    /** Событие журнала клана (лента «Прогресс»). */
+    public record FeedLine(String kind, String actor, String target, String detail) {}
+
+    /** Вызов клан на клан: {@code incoming} — нас вызвали; {@code state} — {@code ChallengeRules.State}. */
+    public record ChallengeRow(
+            long id, boolean incoming, String other, int otherElo, int teamSize, String state, long tournamentId) {}
+
+    /**
+     * «Соц-2»: уровень и опыт клана (пороги {@code ClanLevels}), что открыто уровнем, Elo вызовов, цвет тега, задания
+     * недели, лента событий, вызовы и связан ли канал Discord.
+     */
+    public record Progress(
+            boolean levels,
+            long xp,
+            int level,
+            long levelStart,
+            long nextLevelAt,
+            int elo,
+            int tagColor,
+            int maxOfficers,
+            int colorsUnlocked,
+            boolean questsOn,
+            int questXp,
+            List<Quest> quests,
+            List<FeedLine> feed,
+            boolean discord,
+            List<ChallengeRow> challenges) {
+        public static final Progress NONE =
+                new Progress(false, 0, 1, 0, -1, 1000, 0, 2, 1, false, 200, List.of(), List.of(), false, List.of());
+
+        /** Доля пути к следующему уровню (на последнем — 1). */
+        public float toNext() {
+            if (nextLevelAt <= levelStart) return 1F;
+            return Math.max(0F, Math.min(1F, (float) (xp - levelStart) / (float) (nextLevelAt - levelStart)));
+        }
+    }
 
     public record ClanRow(int place, String tag, String name, int members, int points, boolean recruiting) {}
 
@@ -54,7 +103,8 @@ public final class ClientClan {
             List<Request> requests,
             String pendingTag,
             String pendingName,
-            long renameCooldownMs) {
+            long renameCooldownMs,
+            Progress progress) {
         public boolean leader() {
             return "LEADER".equals(role);
         }
@@ -166,13 +216,14 @@ public final class ClientClan {
                     requests(arr(c, "requests")),
                     str(c, "pendingTag"),
                     str(c, "pendingName"),
-                    c.has("renameCooldownMs") ? c.get("renameCooldownMs").getAsLong() : 0);
+                    c.has("renameCooldownMs") ? c.get("renameCooldownMs").getAsLong() : 0,
+                    progress(c));
         }
         List<Chat> chat = new ArrayList<>();
         for (JsonElement e : arr(o, "chat")) {
             JsonObject m = e.getAsJsonObject();
             chat.add(new Chat(
-                    str(m, "name"), str(m, "text"), m.has("at") ? m.get("at").getAsLong() : 0));
+                    str(m, "name"), str(m, "text"), m.has("at") ? m.get("at").getAsLong() : 0, str(m, "source")));
         }
         return new State(
                 true,
@@ -198,6 +249,54 @@ public final class ClientClan {
                     bool(m, "recruiting")));
         }
         return out;
+    }
+
+    private static Progress progress(JsonObject c) {
+        List<Quest> quests = new ArrayList<>();
+        JsonObject q =
+                c.has("quests") && c.get("quests").isJsonObject() ? c.getAsJsonObject("quests") : new JsonObject();
+        for (JsonElement e : arr(q, "list")) {
+            JsonObject x = e.getAsJsonObject();
+            quests.add(new Quest(str(x, "id"), Math.max(1, num(x, "target")), num(x, "progress")));
+        }
+        List<FeedLine> feed = new ArrayList<>();
+        for (JsonElement e : arr(c, "feed")) {
+            JsonObject x = e.getAsJsonObject();
+            feed.add(new FeedLine(str(x, "kind"), str(x, "actor"), str(x, "target"), str(x, "detail")));
+        }
+        List<ChallengeRow> ch = new ArrayList<>();
+        for (JsonElement e : arr(c, "challenges")) {
+            JsonObject x = e.getAsJsonObject();
+            ch.add(new ChallengeRow(
+                    lng(x, "id"),
+                    bool(x, "incoming"),
+                    str(x, "other"),
+                    num(x, "otherElo"),
+                    num(x, "teamSize"),
+                    str(x, "state"),
+                    lng(x, "tournamentId")));
+        }
+        return new Progress(
+                bool(c, "levels"),
+                lng(c, "xp"),
+                Math.max(1, num(c, "level")),
+                lng(c, "levelStart"),
+                c.has("nextLevelAt") ? lng(c, "nextLevelAt") : -1,
+                c.has("elo") ? num(c, "elo") : 1000,
+                num(c, "tagColor"),
+                num(c, "maxOfficers"),
+                Math.max(1, num(c, "colorsUnlocked")),
+                bool(q, "enabled"),
+                q.has("rewardXp") ? num(q, "rewardXp") : 200,
+                quests,
+                feed,
+                bool(c, "discord"),
+                ch);
+    }
+
+    private static long lng(JsonObject o, String k) {
+        JsonElement e = o.get(k);
+        return e != null && e.isJsonPrimitive() ? e.getAsLong() : 0;
     }
 
     private static List<Request> requests(JsonArray a) {
@@ -261,10 +360,37 @@ public final class ClientClan {
                 reqs,
                 "",
                 "",
-                0);
+                0,
+                new Progress(
+                        true,
+                        1240,
+                        3,
+                        800,
+                        1600,
+                        1032,
+                        2,
+                        3,
+                        5,
+                        true,
+                        200,
+                        List.of(
+                                new Quest("wins_together", 3, 2),
+                                new Quest("revives", 40, 40),
+                                new Quest("captures", 15, 6)),
+                        List.of(
+                                new FeedLine("level_up", "", "", "3"),
+                                new FeedLine("challenge_won", "", "RU1", "+16"),
+                                new FeedLine("join", "Sapper", "", ""),
+                                new FeedLine("quest_done", "", "", "revives")),
+                        true,
+                        List.of(
+                                new ChallengeRow(31, true, "SPN", 1010, 5, "PENDING", 0),
+                                new ChallengeRow(32, false, "RU1", 1066, 10, "ACCEPTED", 7))));
         List<Chat> chat = List.of(
                 new Chat("Medic_Ivan", "Кто сегодня в 20:00?", 0),
+                new Chat("", "level_up|||3", 0, "sys"),
                 new Chat("PIGEO", "Я, собираю отряд на AAS", 0),
+                new Chat("Kombat_DS", "Буду через 10 минут", 0, "ds"),
                 new Chat(n + "1", "Беру грузовик и ФОБ", 0));
         return new State(true, false, clan, List.of(), chat, 12, 3, 0);
     }

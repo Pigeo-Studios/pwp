@@ -34,6 +34,9 @@ public class CoreServerMod {
             MinecraftForge.EVENT_BUS.register(new com.pwp.coreserver.community.TicketInbox());
             // кланы: теги игроков онлайн и чат клана (docs/SOCIAL_PLAN.md)
             MinecraftForge.EVENT_BUS.register(new com.pwp.coreserver.social.ClanService());
+            // «Соц-2»: настройки сообщества из core, друзья, ЛС и тосты (docs/SOCIAL_PLAN.md §6)
+            MinecraftForge.EVENT_BUS.register(new com.pwp.coreserver.social.SocialSettings());
+            MinecraftForge.EVENT_BUS.register(new com.pwp.coreserver.social.FriendService());
             log.info("PWP Core Server initialized");
         } else {
             log.info("PWP Core Server loaded on client — skipping server setup");

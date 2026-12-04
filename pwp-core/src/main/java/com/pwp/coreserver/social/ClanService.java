@@ -39,11 +39,27 @@ public final class ClanService {
     public static final String LIST_TYPE = "clanList";
     private static final long FEED_MS = 3_000L;
     private static final Pattern CODE = Pattern.compile("[a-z_]{1,32}");
-    private static final Set<String> ACTIONS =
-            Set.of("create", "invite", "apply", "answer", "member", "leave", "disband", "edit", "rename");
+    private static final Set<String> ACTIONS = Set.of(
+            "create",
+            "invite",
+            "apply",
+            "answer",
+            "member",
+            "leave",
+            "disband",
+            "edit",
+            "rename",
+            "color",
+            "challenge",
+            "challenge/answer",
+            "challenge/start");
 
-    /** Клан игрока онлайн: тег и id (для чата). */
-    public record Info(long clanId, String tag) {}
+    /** Клан игрока онлайн: тег, id (для чата) и цвет тега ({@code ClanLevels.TAG_COLORS}, Соц-2). */
+    public record Info(long clanId, String tag, int color) {
+        public int rgb() {
+            return com.pwp.api.social.ClanLevels.rgb(color);
+        }
+    }
 
     private static final Map<UUID, Info> INFO = new ConcurrentHashMap<>();
     /** id своих сообщений, уже показанных на этом сервере (опрос их пропускает). */
@@ -70,6 +86,21 @@ public final class ClanService {
 
     public static Info infoOf(UUID uuid) {
         return INFO.get(uuid);
+    }
+
+    /** RGB цвета тега игрока онлайн или -1 (нет клана). */
+    public static int colorOf(UUID uuid) {
+        Info i = INFO.get(uuid);
+        return i == null ? -1 : i.rgb();
+    }
+
+    /** «[TAG] » цветом клана + ник (чат отряда и команды); без клана — просто ник. */
+    public static Component taggedName(UUID uuid, String name) {
+        Info i = INFO.get(uuid);
+        if (i == null) return Component.literal(name);
+        return Component.literal("[" + i.tag() + "] ")
+                .withStyle(s -> s.withColor(i.rgb()))
+                .append(Component.literal(name));
     }
 
     @SubscribeEvent
@@ -107,7 +138,13 @@ public final class ClanService {
     private static void apply(UUID uuid, JsonObject me) {
         JsonObject clan = me.has("clan") && me.get("clan").isJsonObject() ? me.getAsJsonObject("clan") : null;
         if (clan == null) INFO.remove(uuid);
-        else INFO.put(uuid, new Info(clan.get("id").getAsLong(), str(clan, "tag")));
+        else
+            INFO.put(
+                    uuid,
+                    new Info(
+                            clan.get("id").getAsLong(),
+                            str(clan, "tag"),
+                            clan.has("tagColor") ? clan.get("tagColor").getAsInt() : 0));
     }
 
     private static void reloadIfOnline(MinecraftServer server, String uuid, String toastKey, Object... args) {
@@ -184,9 +221,13 @@ public final class ClanService {
                 return;
             }
             JsonObject d = CoreApi.dataObject(resp);
-            String ok = action.equals("member") ? "member." + str(body, "action") : action;
+            String ok = action.equals("member") ? "member." + str(body, "action") : action.replace('/', '_');
             if (action.equals("answer"))
                 ok = d != null && d.has("joined") && d.get("joined").getAsBoolean() ? "joined" : "answered";
+            if (action.equals("challenge/answer"))
+                ok = body.has("accept") && body.get("accept").getAsBoolean()
+                        ? "challenge_accepted"
+                        : "challenge_declined";
             ReportService.notice(
                     online,
                     Component.translatable("pwp_core.clan.ok." + ok).withStyle(ChatFormatting.GREEN),
@@ -233,6 +274,14 @@ public final class ClanService {
                             str(d, "target"),
                             kick ? "pwp_core.clan.toast.kicked" : "pwp_core.clan.toast.role",
                             tag);
+                }
+            }
+            case "color" -> {
+                // новый цвет тега — всем бойцам клана на этом сервере (Tab и чат)
+                if (before == null) return;
+                for (ServerPlayer p : new ArrayList<>(server.getPlayerList().getPlayers())) {
+                    Info i = INFO.get(p.getUUID());
+                    if (p != actor && i != null && i.clanId() == before.clanId()) reload(p, false);
                 }
             }
             case "disband" -> {
@@ -294,16 +343,27 @@ public final class ClanService {
             if (d == null) return;
             long id = d.get("id").getAsLong();
             SENT.add(id);
-            deliver(p.server, i.clanId(), i.tag(), name, text);
+            deliver(p.server, i.clanId(), Component.translatable("pwp_core.clan.chat.line", i.tag(), name, text));
         });
     }
 
-    private static void deliver(MinecraftServer server, long clanId, String tag, String name, String text) {
-        Component line = Component.translatable("pwp_core.clan.chat.line", tag, name, text)
-                .withStyle(ChatFormatting.AQUA);
+    /** Строку чата клана (из ленты core) — в текст: обычная, из Discord ({@code ds}) или событие клана ({@code sys}). */
+    static Component line(String tag, String source, String name, String text) {
+        if ("sys".equals(source)) {
+            // «вид|кто|кого|число» — ClanRepository.history
+            return com.pwp.api.social.ClanFeedText.ofLine(text).copy().withStyle(ChatFormatting.GOLD);
+        }
+        // из Discord — свой мат-фильтр сервера ещё раз (бот чистит, но правила сервера — здесь)
+        String shown = "ds".equals(source) ? ChatGuard.mask(text) : text;
+        return Component.translatable(
+                "ds".equals(source) ? "pwp_core.clan.chat.line_ds" : "pwp_core.clan.chat.line", tag, name, shown);
+    }
+
+    private static void deliver(MinecraftServer server, long clanId, Component line) {
+        Component l = line.copy().withStyle(s -> s.getColor() == null ? s.withColor(ChatFormatting.AQUA) : s);
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
             Info i = INFO.get(p.getUUID());
-            if (i != null && i.clanId() == clanId) p.sendSystemMessage(line);
+            if (i != null && i.clanId() == clanId) p.sendSystemMessage(l);
         }
     }
 
@@ -346,7 +406,7 @@ public final class ClanService {
                         break;
                     }
                 }
-                deliver(server, clanId, tag, str(m, "name"), str(m, "text"));
+                deliver(server, clanId, line(tag, str(m, "source"), str(m, "name"), str(m, "text")));
             }
             if (SENT.size() > 500) SENT.clear();
         });

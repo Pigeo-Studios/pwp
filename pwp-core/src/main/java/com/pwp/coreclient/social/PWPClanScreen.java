@@ -14,6 +14,8 @@ import com.pwp.coreclient.ui.UIScrollList;
 import com.pwp.coreclient.ui.UITabs;
 import com.pwp.coreclient.ui.UITextField;
 import com.pwp.coreclient.ui.UIToggle;
+import com.pwp.coreclient.ui.UITooltip;
+import com.pwp.coreclient.ui.UIWidget;
 import com.pwp.coreclient.ui.layout.Flow;
 import com.pwp.coreclient.ui.layout.Rect;
 import java.util.ArrayList;
@@ -43,6 +45,8 @@ public class PWPClanScreen extends SocialScreen {
     private enum Tab {
         MEMBERS,
         CHAT,
+        PROGRESS,
+        CHALLENGES,
         REQUESTS,
         SETTINGS,
         CLANS,
@@ -55,6 +59,14 @@ public class PWPClanScreen extends SocialScreen {
     private final UITextField tagField = new UITextField(Component.translatable("pwp_core.clan.tag_hint"), 5);
     private final UITextField nameField = new UITextField(Component.translatable("pwp_core.clan.name_hint"), 24);
     private final UITextField descField = new UITextField(Component.translatable("pwp_core.clan.desc_hint"), 200);
+    private final UITextField rivalField = new UITextField(Component.translatable("pwp_core.clan.rival_hint"), 5);
+    private int challengeSize = 5;
+    private long selectedChallenge;
+    /** «Прогресс»: полоса уровня, строка открытого, задания (рисуются в renderUnder). */
+    private Rect levelRect = Rect.of(0, 0, 0, 0);
+
+    private Rect questsRect = Rect.of(0, 0, 0, 0);
+    private Rect colorsRect = Rect.of(0, 0, 0, 0);
     private final UIChat chatView = new UIChat();
 
     private Tab tab;
@@ -141,6 +153,8 @@ public class PWPClanScreen extends SocialScreen {
         if (s.clan() != null) {
             out.add(Tab.MEMBERS);
             out.add(Tab.CHAT);
+            out.add(Tab.PROGRESS);
+            out.add(Tab.CHALLENGES);
             if (s.clan().officer()) out.add(Tab.REQUESTS);
             if (s.clan().leader()) out.add(Tab.SETTINGS);
             out.add(Tab.CLANS);
@@ -167,6 +181,9 @@ public class PWPClanScreen extends SocialScreen {
         caption2Rect = Rect.of(0, 0, 0, 0);
         inviteRect = Rect.of(0, 0, 0, 0);
         headRect = Rect.of(0, 0, 0, 0);
+        levelRect = Rect.of(0, 0, 0, 0);
+        questsRect = Rect.of(0, 0, 0, 0);
+        colorsRect = Rect.of(0, 0, 0, 0);
         if (!s.loaded() && !preview) {
             captionRect = r;
             caption = Component.translatable(s.error() ? "pwp_core.clan.offline" : "pwp_core.clan.loading");
@@ -203,6 +220,8 @@ public class PWPClanScreen extends SocialScreen {
         switch (tab) {
             case MEMBERS -> buildMembers(content, s.clan(), bh);
             case CHAT -> buildChat(content, s, bh);
+            case PROGRESS -> buildProgress(content, s.clan(), bh);
+            case CHALLENGES -> buildChallenges(content, s.clan(), bh);
             case REQUESTS -> buildRequests(content, s.clan(), bh);
             case SETTINGS -> buildSettings(content, s.clan(), font, bh);
             case CLANS -> buildClans(content, s, bh);
@@ -390,10 +409,16 @@ public class PWPClanScreen extends SocialScreen {
         List<UIChat.Bubble> bubbles = new ArrayList<>();
         String me = myName();
         for (ClientClan.Chat c : s.chat()) {
+            if ("sys".equals(c.source())) {
+                // событие клана (вступил, новый уровень, вызов…) — заметкой посреди чата
+                bubbles.add(UIChat.Bubble.note(com.pwp.api.social.ClanFeedText.ofLine(c.text())));
+                continue;
+            }
+            Component who = "ds".equals(c.source())
+                    ? Component.translatable("pwp_core.clan.from_discord", c.name())
+                    : Component.literal(c.name());
             bubbles.add(new UIChat.Bubble(
-                    Component.literal(c.name()),
-                    Component.literal(c.text()),
-                    c.name().equals(me)));
+                    who, Component.literal(c.text()), c.name().equals(me) && !"ds".equals(c.source())));
         }
         if (bubbles.isEmpty()) bubbles.add(UIChat.Bubble.note(Component.translatable("pwp_core.clan.chat_empty")));
         add(chatView.thread("clan", bubbles), v[0]);
@@ -412,6 +437,236 @@ public class PWPClanScreen extends SocialScreen {
         send(new ClanData.Chat(t), "chat " + t);
         chatField.value("");
         ticks = CHAT_POLL_TICKS - 20; // свой текст подтянется через секунду
+    }
+
+    // ───────────────────────────── прогресс (Соц-2) ─────────────────────────────
+
+    private void buildProgress(Rect r, ClientClan.Clan c, int bh) {
+        Font font = Minecraft.getInstance().font;
+        ClientClan.Progress pr = c.progress();
+        int lh = font.lineHeight + Spacing.XS;
+        levelRect = Rect.of(r.x(), r.y(), r.w(), lh * 2 + 6);
+        int y = levelRect.bottom() + Spacing.SM;
+        int qh = pr.questsOn() ? lh * (1 + Math.max(1, pr.quests().size())) : lh;
+        questsRect = Rect.of(r.x(), y, r.w(), qh);
+        y = questsRect.bottom() + Spacing.SM;
+        Rect feedR = Rect.of(r.x(), y + lh, r.w(), Math.max(ROW_H, r.bottom() - y - lh));
+        caption2Rect = Rect.of(r.x(), y, r.w(), lh);
+        caption2 = Component.translatable(
+                "pwp_core.clan.feed_head",
+                Component.translatable(pr.discord() ? "pwp_core.clan.discord_on" : "pwp_core.clan.discord_off"));
+        UIScrollList<ClientClan.FeedLine> list =
+                new UIScrollList<>(feedR.x(), feedR.y(), feedR.w(), feedR.h(), ROW_H, this::feedRow);
+        list.setItems(pr.feed());
+        layer.add(list);
+        if (pr.feed().isEmpty()) {
+            captionRect = feedR;
+            caption = Component.translatable("pwp_core.clan.feed_empty");
+        }
+    }
+
+    private void feedRow(GuiGraphics g, ClientClan.FeedLine f, int x, int y, int w, int h, boolean hover, boolean sel) {
+        Font font = Minecraft.getInstance().font;
+        int cy = y + (h - font.lineHeight) / 2 + 1;
+        Component t = com.pwp.api.social.ClanFeedText.of(f.kind(), f.actor(), f.target(), f.detail());
+        UIDraw.text(g, font, UIDraw.ellipsize(font, t, w - 8), x + 4, cy, PWPTheme.Text.BODY, false);
+    }
+
+    private void drawProgress(GuiGraphics g, Font font, ClientClan.Clan c) {
+        ClientClan.Progress pr = c.progress();
+        Rect r = levelRect;
+        // одна запоминающаяся деталь вкладки: крупная цифра уровня цветом тега
+        String lvl = String.valueOf(pr.level());
+        int rgb = com.pwp.api.social.ClanLevels.rgb(pr.tagColor()) | 0xFF000000;
+        g.pose().pushPose();
+        g.pose().translate(r.x(), r.y(), 0);
+        g.pose().scale(2F, 2F, 1F);
+        g.drawString(font, lvl, 0, 0, rgb, true);
+        g.pose().popPose();
+        int tx = r.x() + font.width(lvl) * 2 + Spacing.MD;
+        int room = r.right() - tx;
+        Component head = pr.nextLevelAt() > 0
+                ? Component.translatable("pwp_core.clan.level_line", pr.level(), pr.xp(), pr.nextLevelAt())
+                : Component.translatable("pwp_core.clan.level_max", pr.level(), pr.xp());
+        UIDraw.text(g, font, UIDraw.ellipsize(font, head, room), tx, r.y(), PWPTheme.Text.HEADING, false);
+        int by = r.y() + font.lineHeight + 3;
+        g.fill(tx, by, tx + room, by + 4, 0x66000000);
+        g.fill(tx, by, tx + Math.round(room * pr.toNext()), by + 4, rgb);
+        Component perks = Component.translatable(
+                "pwp_core.clan.perks", c.maxMembers(), pr.maxOfficers(), pr.colorsUnlocked(), pr.elo());
+        UIDraw.text(g, font, UIDraw.ellipsize(font, perks, room), tx, by + 7, PWPTheme.Text.MUTED, false);
+        Rect q = questsRect;
+        int lh = font.lineHeight + Spacing.XS;
+        if (!pr.questsOn()) {
+            UIDraw.text(
+                    g,
+                    font,
+                    Component.translatable("pwp_core.clan.quests_off"),
+                    q.x(),
+                    q.y(),
+                    PWPTheme.Text.MUTED,
+                    false);
+            return;
+        }
+        UIDraw.text(
+                g,
+                font,
+                UIDraw.ellipsize(font, Component.translatable("pwp_core.clan.quests_head", pr.questXp()), q.w()),
+                q.x(),
+                q.y(),
+                PWPTheme.Text.HEADING,
+                false);
+        int y = q.y() + lh;
+        int barW = Math.min(90, q.w() / 4);
+        for (ClientClan.Quest x : pr.quests()) {
+            Component name = Component.translatable("pwp_core.clan.quest." + x.id());
+            Component count = Component.literal(Math.min(x.progress(), x.target()) + "/" + x.target());
+            int cw = font.width(count);
+            UIDraw.text(
+                    g,
+                    font,
+                    UIDraw.ellipsize(font, name, q.w() - barW - cw - 3 * Spacing.SM),
+                    q.x(),
+                    y,
+                    x.done() ? Colors.SUCCESS_LIGHT : PWPTheme.Text.BODY,
+                    false);
+            int bx = q.right() - barW - cw - Spacing.SM;
+            g.fill(bx, y + 3, bx + barW, y + 6, 0x66000000);
+            g.fill(
+                    bx,
+                    y + 3,
+                    bx + Math.round(barW * Math.min(1F, x.progress() / (float) x.target())),
+                    y + 6,
+                    x.done() ? Colors.SUCCESS_LIGHT : Colors.ACCENT);
+            UIDraw.text(g, font, count, q.right() - cw, y, PWPTheme.Text.MUTED, false);
+            y += lh;
+        }
+    }
+
+    // ───────────────────────────── вызовы (Соц-2) ─────────────────────────────
+
+    private static final int[] CHALLENGE_SIZES = {5, 9, 18, 25, 50};
+
+    private void buildChallenges(Rect r, ClientClan.Clan c, int bh) {
+        ClientClan.Progress pr = c.progress();
+        int y = r.y();
+        if (c.officer()) {
+            int bw = Math.max(60, Math.min(Spacing.BUTTON_WIDTH, r.w() / 4));
+            Rect[] top = Flow.row(Rect.of(r.x(), y, r.w(), bh), Spacing.XS, Flow.Justify.START, Flow.flex(1), 50, bw);
+            add(rivalField, top[0]);
+            add(
+                    new UIButton(Component.translatable("pwp_core.clan.size", challengeSize, challengeSize), () -> {
+                                int i = 0;
+                                while (i < CHALLENGE_SIZES.length && CHALLENGE_SIZES[i] != challengeSize) i++;
+                                challengeSize = CHALLENGE_SIZES[(i + 1) % CHALLENGE_SIZES.length];
+                                rebuildWidgets();
+                            })
+                            .style(UIButton.Style.DARK),
+                    top[1]);
+            add(
+                    new UIButton(Component.translatable("pwp_core.clan.challenge"), () -> {
+                                String t = rivalField.value().trim();
+                                if (t.isEmpty()) {
+                                    rivalField.focus();
+                                    return;
+                                }
+                                send(new ClanData.Challenge(t, challengeSize), "challenge " + t);
+                                rivalField.value("");
+                            })
+                            .style(UIButton.Style.ACCENT)
+                            .icon(UIIcon.STAR),
+                    top[2]);
+            y += bh + Spacing.XS;
+        }
+        Font font = Minecraft.getInstance().font;
+        int hintH = font.lineHeight * 2 + Spacing.XS;
+        Rect listR = Rect.of(r.x(), y, r.w(), Math.max(ROW_H, r.bottom() - y - hintH - bh - 2 * Spacing.XS));
+        UIScrollList<ClientClan.ChallengeRow> list =
+                new UIScrollList<>(listR.x(), listR.y(), listR.w(), listR.h(), ROW_H, this::challengeRow);
+        list.setItems(pr.challenges());
+        ClientClan.ChallengeRow sel = null;
+        for (int i = 0; i < pr.challenges().size(); i++) {
+            if (pr.challenges().get(i).id() == selectedChallenge) {
+                list.select(i);
+                sel = pr.challenges().get(i);
+            }
+        }
+        list.onSelect(x -> {
+            selectedChallenge = x.id();
+            rebuildWidgets();
+        });
+        layer.add(list);
+        if (pr.challenges().isEmpty()) {
+            captionRect = listR;
+            caption = Component.translatable(
+                    c.officer() ? "pwp_core.clan.challenges_empty_officer" : "pwp_core.clan.challenges_empty");
+        }
+        caption2Rect = Rect.of(r.x(), listR.bottom() + Spacing.XS, r.w(), hintH);
+        caption2 = Component.translatable(
+                "pwp_core.clan.challenge_hint",
+                com.pwp.api.social.ClanLevels.CHALLENGE_WIN_XP,
+                com.pwp.api.social.ClanLevels.CHALLENGE_LOSS_XP);
+        ClientClan.ChallengeRow t = sel;
+        Rect[] a = Flow.row(
+                Rect.of(r.x(), r.bottom() - bh, r.w(), bh),
+                Spacing.XS,
+                Flow.Justify.START,
+                Flow.flex(1),
+                Flow.flex(1),
+                Flow.flex(1));
+        boolean pending = t != null && "PENDING".equals(t.state());
+        UIButton accept = add(
+                new UIButton(Component.translatable("pwp_core.clan.accept"), () -> {
+                            if (t != null)
+                                send(new ClanData.ChallengeAnswer(t.id(), true), "accept challenge " + t.other());
+                        })
+                        .style(UIButton.Style.ACCENT)
+                        .icon(UIIcon.CHECK),
+                a[0]);
+        accept.setEnabled(c.officer() && pending && t.incoming());
+        UIButton no = add(
+                new UIButton(
+                                Component.translatable(
+                                        t != null && !t.incoming()
+                                                ? "pwp_core.clan.withdraw"
+                                                : "pwp_core.clan.decline"),
+                                () -> {
+                                    if (t != null)
+                                        send(new ClanData.ChallengeAnswer(t.id(), false), "decline challenge");
+                                })
+                        .style(UIButton.Style.DARK)
+                        .icon(UIIcon.CLOSE),
+                a[1]);
+        no.setEnabled(c.officer() && pending);
+        UIButton play = add(
+                new UIButton(Component.translatable("pwp_core.clan.challenge_play"), () -> {
+                            if (t != null) send(new ClanData.ChallengeStart(t.id()), "start challenge " + t.other());
+                        })
+                        .style(UIButton.Style.ACCENT)
+                        .icon(UIIcon.PLAY),
+                a[2]);
+        play.setEnabled(c.officer() && t != null && "ACCEPTED".equals(t.state()));
+    }
+
+    private void challengeRow(
+            GuiGraphics g, ClientClan.ChallengeRow x, int px, int y, int w, int h, boolean hover, boolean sel) {
+        Font font = Minecraft.getInstance().font;
+        if (sel || hover) g.fill(px, y, px + w, y + h, sel ? Styles.Control.BG_SELECTED : Styles.Control.BG_HOVER);
+        int cy = y + (h - font.lineHeight) / 2 + 1;
+        Component left = Component.translatable(
+                x.incoming() ? "pwp_core.clan.challenge_in" : "pwp_core.clan.challenge_out",
+                x.other(),
+                x.teamSize(),
+                x.otherElo());
+        Component right = Component.translatable(
+                "pwp_core.clan.challenge_state." + x.state().toLowerCase(java.util.Locale.ROOT));
+        int rw = font.width(right);
+        UIDraw.text(
+                g, font, UIDraw.ellipsize(font, left, w - rw - Spacing.SM - 8), px + 4, cy, PWPTheme.Text.BODY, false);
+        int color = "ACCEPTED".equals(x.state()) || "PENDING".equals(x.state()) && x.incoming()
+                ? Colors.ACCENT
+                : PWPTheme.Text.MUTED;
+        UIDraw.text(g, font, right, px + w - rw - 4, cy, color, false);
     }
 
     // ───────────────────────────── заявки клана ─────────────────────────────
@@ -536,6 +791,8 @@ public class PWPClanScreen extends SocialScreen {
                         .icon(UIIcon.SETTINGS),
                 rn[2]);
         rename.setEnabled(c.pendingTag().isEmpty() && days <= 0);
+        y += bh + Spacing.MD;
+        buildColors(Rect.of(r.x(), y, r.w(), bh), c);
         boolean confirming = confirmUntil > net.minecraft.Util.getMillis() && confirmKey.equals("disband");
         Rect dr = Rect.of(r.right() - bw, r.bottom() - bh, bw, bh);
         add(
@@ -547,6 +804,56 @@ public class PWPClanScreen extends SocialScreen {
     }
 
     private Rect recruitRect = Rect.of(0, 0, 0, 0);
+
+    /** Цвет тега: 10 образцов, закрытые уровнем — тусклые (номер — {@code ClanLevels.TAG_COLORS}). */
+    private void buildColors(Rect r, ClientClan.Clan c) {
+        ClientClan.Progress pr = c.progress();
+        Font font = Minecraft.getInstance().font;
+        int n = com.pwp.api.social.ClanLevels.TAG_COLORS.length;
+        int labelW = Math.min(r.w() / 3, font.width(Component.translatable("pwp_core.clan.tag_color")) + Spacing.SM);
+        colorsRect = Rect.of(r.x(), r.y(), labelW, r.h());
+        int cell = Math.max(10, Math.min(r.h(), (r.w() - labelW) / n - 2));
+        int x = r.x() + labelW;
+        for (int i = 0; i < n; i++) {
+            final int idx = i;
+            boolean open = i < pr.colorsUnlocked();
+            UIWidget sw = new UIWidget(x, r.y(), cell, r.h()) {
+                @Override
+                public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+                    int rgb = com.pwp.api.social.ClanLevels.rgb(idx) | 0xFF000000;
+                    int pad = 2;
+                    if (idx == pr.tagColor()) g.fill(x, y, x + width, y + height, 0xFFFFFFFF);
+                    g.fill(
+                            x + pad,
+                            y + pad,
+                            x + width - pad,
+                            y + height - pad,
+                            open ? rgb : (rgb & 0x00FFFFFF) | 0x40000000);
+                    if (open && isMouseOver(mouseX, mouseY))
+                        g.fill(x + pad, y + pad, x + width - pad, y + height - pad, 0x30FFFFFF);
+                }
+
+                @Override
+                public boolean mouseClicked(double mx, double my, int button) {
+                    if (!open || button != 0 || !isMouseOver(mx, my) || idx == pr.tagColor()) return false;
+                    send(new ClanData.Color(idx), "color " + idx);
+                    return true;
+                }
+            };
+            sw.tooltip(UITooltip.Content.of(
+                    open
+                            ? Component.translatable("pwp_core.clan.color_pick")
+                            : Component.translatable("pwp_core.clan.color_locked", lockLevel(idx))));
+            layer.add(sw);
+            x += cell + 2;
+        }
+    }
+
+    private static int lockLevel(int idx) {
+        if (idx >= 9) return com.pwp.api.social.ClanLevels.GOLD_LEVEL;
+        if (idx >= 5) return com.pwp.api.social.ClanLevels.COLORS_8_LEVEL;
+        return com.pwp.api.social.ClanLevels.COLORS_4_LEVEL;
+    }
 
     // ───────────────────────────── рейтинг и поиск ─────────────────────────────
 
@@ -681,7 +988,13 @@ public class PWPClanScreen extends SocialScreen {
             g.pose().pushPose();
             g.pose().translate(headRect.x(), headRect.y(), 0);
             g.pose().scale(2F, 2F, 1F);
-            g.drawString(font, tag, 0, 0, Colors.ACCENT, true);
+            g.drawString(
+                    font,
+                    tag,
+                    0,
+                    0,
+                    com.pwp.api.social.ClanLevels.rgb(c.progress().tagColor()) | 0xFF000000,
+                    true);
             g.pose().popPose();
             int tx = headRect.x() + font.width(tag) * 2 + Spacing.MD;
             int room = headRect.right() - tx;
@@ -694,7 +1007,8 @@ public class PWPClanScreen extends SocialScreen {
                     PWPTheme.Text.HEADING,
                     false);
             Component sub = Component.translatable(
-                    "pwp_core.clan.head_sub",
+                    "pwp_core.clan.head_sub_lvl",
+                    c.progress().level(),
                     Component.translatable("pwp_core.clan.role." + c.role().toLowerCase(java.util.Locale.ROOT)),
                     c.memberCount(),
                     c.maxMembers(),
@@ -733,6 +1047,17 @@ public class PWPClanScreen extends SocialScreen {
                     inviteText.x() + Spacing.XS,
                     inviteText.y() + (inviteText.h() - font.lineHeight) / 2 + 1,
                     PWPTheme.Text.HEADING,
+                    false);
+        }
+        if (levelRect.w() > 0 && s.clan() != null && tab == Tab.PROGRESS) drawProgress(g, font, s.clan());
+        if (colorsRect.w() > 0 && tab == Tab.SETTINGS) {
+            UIDraw.text(
+                    g,
+                    font,
+                    UIDraw.ellipsize(font, Component.translatable("pwp_core.clan.tag_color"), colorsRect.w()),
+                    colorsRect.x(),
+                    colorsRect.y() + (colorsRect.h() - font.lineHeight) / 2 + 1,
+                    PWPTheme.Text.BODY,
                     false);
         }
         if (recruitRect.w() > 0 && tab == Tab.SETTINGS) {

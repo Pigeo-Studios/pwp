@@ -282,4 +282,92 @@ public final class ClanData {
             ClanService.chat(sender, text);
         }
     }
+
+    // ── «Соц-2» (docs/SOCIAL_PLAN.md §6.3): цвет тега, вызовы клан на клан ──
+
+    /** Цвет тега (глава; номер из {@code ClanLevels.TAG_COLORS}, доступность по уровню — core). */
+    public record Color(int color) implements Net.C2S {
+        public static void encode(Color m, FriendlyByteBuf b) {
+            b.writeVarInt(m.color);
+        }
+
+        public static Color decode(FriendlyByteBuf b) {
+            return new Color(b.readVarInt());
+        }
+
+        @Override
+        public String validate() {
+            return Validate.range("color", color, 0, com.pwp.api.social.ClanLevels.TAG_COLORS.length - 1);
+        }
+
+        @Override
+        public void handle(ServerPlayer sender) {
+            act(sender, "color", obj("color", color));
+        }
+    }
+
+    /** Вызвать клан по тегу на матч N на N (офицер+). */
+    public record Challenge(String tag, int teamSize) implements Net.C2S {
+        public static void encode(Challenge m, FriendlyByteBuf b) {
+            b.writeUtf(m.tag, MAX_TAG);
+            b.writeVarInt(m.teamSize);
+        }
+
+        public static Challenge decode(FriendlyByteBuf b) {
+            return new Challenge(b.readUtf(MAX_TAG), b.readVarInt());
+        }
+
+        @Override
+        public String validate() {
+            return Validate.first(Validate.text("tag", tag, MAX_TAG), Validate.range("teamSize", teamSize, 2, 50));
+        }
+
+        @Override
+        public void handle(ServerPlayer sender) {
+            act(sender, "challenge", obj("tag", tag, "teamSize", teamSize));
+        }
+    }
+
+    /** Ответ на вызов: принять/отклонить (вызванный клан) или отозвать (вызвавший). */
+    public record ChallengeAnswer(long id, boolean accept) implements Net.C2S {
+        public static void encode(ChallengeAnswer m, FriendlyByteBuf b) {
+            b.writeVarLong(m.id);
+            b.writeBoolean(m.accept);
+        }
+
+        public static ChallengeAnswer decode(FriendlyByteBuf b) {
+            return new ChallengeAnswer(b.readVarLong(), b.readBoolean());
+        }
+
+        @Override
+        public String validate() {
+            return Validate.range("id", id, 1, Long.MAX_VALUE);
+        }
+
+        @Override
+        public void handle(ServerPlayer sender) {
+            act(sender, "challenge/answer", obj("id", id, "accept", accept));
+        }
+    }
+
+    /** «В бой» по принятому вызову: составы закрываются, лобби поднимает матч (как у турнира). */
+    public record ChallengeStart(long id) implements Net.C2S {
+        public static void encode(ChallengeStart m, FriendlyByteBuf b) {
+            b.writeVarLong(m.id);
+        }
+
+        public static ChallengeStart decode(FriendlyByteBuf b) {
+            return new ChallengeStart(b.readVarLong());
+        }
+
+        @Override
+        public String validate() {
+            return Validate.range("id", id, 1, Long.MAX_VALUE);
+        }
+
+        @Override
+        public void handle(ServerPlayer sender) {
+            act(sender, "challenge/start", obj("id", id));
+        }
+    }
 }

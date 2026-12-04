@@ -63,7 +63,10 @@ public final class ScoreboardData {
             e.addProperty("ping", p.latency);
             // тег клана — обеим командам, как в Squad (ник врага в Tab и так виден)
             String clan = com.pwp.coreserver.social.ClanService.tagOf(p.getUUID());
-            if (clan != null) e.addProperty("clan", clan);
+            if (clan != null) {
+                e.addProperty("clan", clan);
+                e.addProperty("clanColor", com.pwp.coreserver.social.ClanService.colorOf(p.getUUID()));
+            }
             if (full) {
                 e.addProperty("score", s == null ? 0 : s.score()); // одна формула ScoreRules — как в итогах
                 int squadId = WarfareData.of(p).getInt(WarfareKeys.SQUAD_ID);

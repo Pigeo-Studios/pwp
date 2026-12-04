@@ -1,6 +1,7 @@
 package com.pigeostudios.pwp.warfare.network;
 
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
+import java.util.List;
 import java.util.function.Supplier;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.FriendlyByteBuf;
@@ -47,16 +48,22 @@ public class PacketSquadChat {
         com.pigeostudios.pwp.warfare.server.AfkTicker.touch(sender);
         String senderName = sender.getScoreboardName();
         // «[TAG] Ник» — тег клана в чате, как в Squad (кланы, docs/SOCIAL_PLAN.md)
-        String shownName = com.pwp.coreserver.social.ClanService.tagged(sender.getUUID(), senderName);
+        MutableComponent shownName = Component.empty()
+                .withStyle(ChatFormatting.WHITE)
+                .append(com.pwp.coreserver.social.ClanService.taggedName(sender.getUUID(), senderName))
+                .append(": ");
         String senderTeam = sender.getTeam() != null ? sender.getTeam().getName() : "NEUTRAL";
         // без команды (лобби, только что зашёл) командного канала нет — пишем в общий, а не отказываем
         if (senderTeam.equals("NEUTRAL") && mode == 1) mode = 0;
         if (mode == 0) {
             MutableComponent formattedMessage = Component.translatable("pwpwarfare.chat.prefix.all")
                     .withStyle(ChatFormatting.LIGHT_PURPLE)
-                    .append(Component.literal(shownName + ": ").withStyle(ChatFormatting.WHITE))
+                    .append(shownName.copy())
                     .append(Component.literal(message).withStyle(ChatFormatting.LIGHT_PURPLE));
-            sender.server.getPlayerList().broadcastSystemMessage(formattedMessage, false);
+            // кто заблокировал отправителя (друзья, docs/SOCIAL_PLAN.md §6.2), его строк не видит
+            for (ServerPlayer p : List.copyOf(sender.server.getPlayerList().getPlayers())) {
+                if (!blocked(p, sender)) p.sendSystemMessage(formattedMessage);
+            }
         } else if (mode == 1) {
             if (senderTeam.equals("NEUTRAL")) {
                 sender.sendSystemMessage(
@@ -66,11 +73,11 @@ public class PacketSquadChat {
 
             MutableComponent formattedMessage = Component.translatable("pwpwarfare.chat.prefix.team")
                     .withStyle(ChatFormatting.BLUE)
-                    .append(Component.literal(shownName + ": ").withStyle(ChatFormatting.WHITE))
+                    .append(shownName.copy())
                     .append(Component.literal(message).withStyle(ChatFormatting.BLUE));
 
             for (ServerPlayer p : sender.server.getPlayerList().getPlayers()) {
-                if (p.getTeam() != null && p.getTeam().getName().equalsIgnoreCase(senderTeam)) {
+                if (p.getTeam() != null && p.getTeam().getName().equalsIgnoreCase(senderTeam) && !blocked(p, sender)) {
                     p.sendSystemMessage(formattedMessage);
                 }
             }
@@ -94,15 +101,19 @@ public class PacketSquadChat {
 
             MutableComponent formattedMessage = Component.translatable("pwpwarfare.chat.prefix.squad")
                     .withStyle(ChatFormatting.GREEN)
-                    .append(Component.literal(shownName + ": ").withStyle(ChatFormatting.WHITE))
+                    .append(shownName.copy())
                     .append(Component.literal(message).withStyle(ChatFormatting.GREEN));
 
             for (String memberName : playerSquad.members) {
                 ServerPlayer member = sender.server.getPlayerList().getPlayerByName(memberName);
-                if (member != null) {
+                if (member != null && !blocked(member, sender)) {
                     member.sendSystemMessage(formattedMessage);
                 }
             }
         }
+    }
+
+    private static boolean blocked(ServerPlayer reader, ServerPlayer sender) {
+        return reader != sender && com.pwp.coreserver.social.FriendService.blocks(reader.getUUID(), sender.getUUID());
     }
 }

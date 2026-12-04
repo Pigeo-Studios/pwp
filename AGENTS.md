@@ -287,6 +287,16 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
   отдельный сервер с `lobby_roster.json` = `TournamentRoster`, `MatchInfo.tournament` — чужих не пускает), матч
   `TournamentMatch` (только составы и MODERATOR+, команда по сетке, итог в core); судья — `AdminAction` MODERATOR+.
   Болванчики ни в пати, ни в кланах, ни в составах.
+- Соц-2 (`docs/SOCIAL_PLAN.md` §6–7): настройки пати/кланов/друзей/Discord — одна таблица `SocialConfig` (pwp-logic
+  `src/progress`, core `social_config`), в моде — только `SocialSettings.get()` (кэш 60 с), правка — карточка «Настройки
+  сообщества» (`SocialConfigScreen` → `SocialAdmin.Set` → `AdminAction`); новое поле — в `FIELDS` + lang
+  `pwp_core.social_cfg.<ключ_в_нижнем_регистре>` и `.desc`. Друзья — core `FriendRepository`/`SocialController`, мод
+  `FriendService` + `FriendData`, экран `PWPFriendsScreen`; онлайн и «где друг» — из heartbeat (`Heartbeat.players`,
+  без ботов). Блок (`FriendService.blocks/blockedEither`) обязан уважать любой новый способ писать или звать игрока.
+  События клана — системные строки `clan_chat` (`source = sys`, `вид|кто|кого|число`), текст — `ClanFeedText`;
+  новое событие — в `ClanRepository.SYSTEM_LINES` + lang `pwp_core.clan.feed.<вид>`. Уровень/задания/вызовы клана —
+  `ClanLevels`/`ClanQuests`/`ChallengeRules`; бонус «вместе» к XP — `TogetherBonus` (конец матча). Мост с Discord —
+  `bots/clan_bridge.py` (опрос ленты core, каналы от `/pwp-clan link`).
 - Возврат в лобби после матча — только `MatchShutdown.schedule` (`MatchStatsTracker.scheduleServerShutdown` зовёт его).
 - Публичная статистика сайта — `PublicStats.aggregate` (сборка без SQL, тест `PublicStatsTest`, кэш 60 с) + `PublicStatsRepository`;
   uuid наружу не отдаётся, ник — только в рекордах. Новый график — поле в `aggregate`, рисунок — своя функция `draw*` сайта.

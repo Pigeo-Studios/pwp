@@ -160,4 +160,18 @@ class PartyBookTest {
         b.presence("a", Presence.MATCH, 0);
         assertTrue(b.revision() > r1);
     }
+
+    @Test
+    void limitsFromSettingsShrinkPartyAndInviteTime() {
+        PartyBook b = new PartyBook(new java.util.Random(1));
+        b.limits(3, 200, 400);
+        assertEquals(3, b.maxSize());
+        b.create("a", "A");
+        String code = b.partyOf("a").code;
+        assertNull(b.joinByCode("b", "B", code));
+        assertNull(b.joinByCode("c", "C", code));
+        assertEquals(PartyBook.DENY + "full", b.joinByCode("d", "D", code));
+        b.limits(50, 1, 1);
+        assertEquals(PartyBook.MAX_SIZE, b.maxSize());
+    }
 }

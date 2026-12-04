@@ -69,7 +69,7 @@ CREATE TABLE IF NOT EXISTS clan_chat (
 CREATE TABLE IF NOT EXISTS clan_history (
     id          BIGINT       AUTO_INCREMENT PRIMARY KEY,
     clan_id     BIGINT       NOT NULL,
-    kind        VARCHAR(16)  NOT NULL,
+    kind        VARCHAR(24)  NOT NULL,
     actor       VARCHAR(32)  NOT NULL DEFAULT '',
     target      VARCHAR(32)  NOT NULL DEFAULT '',
     created_at  BIGINT       NOT NULL,

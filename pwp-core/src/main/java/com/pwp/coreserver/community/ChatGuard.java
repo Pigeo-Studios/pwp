@@ -66,6 +66,16 @@ public final class ChatGuard {
     }
 
     /**
+     * Текст не от игрока сервера (строка из Discord клана): только мат-фильтр, если он включён, — без антиспама и
+     * мута (их держит бот на своей стороне).
+     */
+    public static String mask(String text) {
+        if (text == null) return "";
+        if (!ServerRole.settings().community().chatFilter()) return text;
+        return filter().apply(text).text();
+    }
+
+    /**
      * Чисто ли по фильтру мата (тег и имя клана, описание): без антиспама и мута, фильтр — независимо от настройки
      * {@code chatFilter} (имя видят все и всегда).
      */

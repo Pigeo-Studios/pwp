@@ -74,6 +74,15 @@ public final class CoreUiFixtures {
                 "core.clan.chat", () -> com.pwp.coreclient.social.PWPClanScreen.preview(true, false, "CHAT"));
         UiGallery.register(
                 "core.clan.settings", () -> com.pwp.coreclient.social.PWPClanScreen.preview(true, false, "SETTINGS"));
+        UiGallery.register("core.friends", () -> com.pwp.coreclient.social.PWPFriendsScreen.preview(false, null));
+        UiGallery.register("core.friends.long", () -> com.pwp.coreclient.social.PWPFriendsScreen.preview(true, null));
+        UiGallery.register(
+                "core.friends.requests", () -> com.pwp.coreclient.social.PWPFriendsScreen.preview(false, "REQUESTS"));
+        UiGallery.register(
+                "core.friends.recent", () -> com.pwp.coreclient.social.PWPFriendsScreen.preview(false, "RECENT"));
+        UiGallery.register("core.social_cfg", () -> com.pwp.coreclient.social.SocialConfigScreen.preview("CLAN"));
+        UiGallery.register(
+                "core.social_cfg.party", () -> com.pwp.coreclient.social.SocialConfigScreen.preview("PARTY"));
         UiGallery.register("core.clan.none", () -> com.pwp.coreclient.social.PWPClanScreen.preview(false, false, null));
         UiGallery.register(
                 "core.clan.create", () -> com.pwp.coreclient.social.PWPClanScreen.preview(false, false, "CREATE"));
