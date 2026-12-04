@@ -2051,14 +2051,14 @@
     "pwpwarfare.director.weather.thunder": "Storm",
     "pwpwarfare.director.safety": "Safety",
     "pwpwarfare.director.immortal": "Bots are immortal",
-    "pwpwarfare.director.armor": "Scene vehicles take no damage",
+    "pwpwarfare.director.armor": "Vehicles invulnerable",
     "pwpwarfare.director.end": "End shoot",
     "pwpwarfare.director.hint.shoot": "Time and weather are frozen for the shoot. «End shoot» returns the world as it was and releases the bots.",
     "pwpwarfare.director.take.remember": "Remember",
     "pwpwarfare.director.take.action": "ACTION!",
     "pwpwarfare.director.take.cut": "Cut",
     "pwpwarfare.director.take.reset": "Reset",
-    "pwpwarfare.director.take.rec": "● REC %s",
-    "pwpwarfare.director.take.ready": "%s · bots %s · vehicles %s",
+    "pwpwarfare.director.take.rec": "REC %s",
+    "pwpwarfare.director.take.ready": "bots %s · vehicles %s",
     "pwpwarfare.director.take.not_taken": "Take not remembered"
 }

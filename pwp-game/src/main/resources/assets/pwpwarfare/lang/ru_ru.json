@@ -2051,14 +2051,14 @@
     "pwpwarfare.director.weather.thunder": "Гроза",
     "pwpwarfare.director.safety": "Безопасность",
     "pwpwarfare.director.immortal": "Боты бессмертны",
-    "pwpwarfare.director.armor": "Техника сцены без урона",
+    "pwpwarfare.director.armor": "Техника неуязвима",
     "pwpwarfare.director.end": "Закончить съёмку",
     "pwpwarfare.director.hint.shoot": "Время и погода на съёмку замирают. «Закончить съёмку» вернёт мир как был и отпустит ботов.",
     "pwpwarfare.director.take.remember": "Запомнить",
     "pwpwarfare.director.take.action": "МОТОР!",
     "pwpwarfare.director.take.cut": "Стоп",
     "pwpwarfare.director.take.reset": "Сброс",
-    "pwpwarfare.director.take.rec": "● запись %s",
-    "pwpwarfare.director.take.ready": "%s · ботов %s · машин %s",
+    "pwpwarfare.director.take.rec": "запись %s",
+    "pwpwarfare.director.take.ready": "ботов %s · машин %s",
     "pwpwarfare.director.take.not_taken": "Дубль не запомнен"
 }

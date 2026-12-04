@@ -213,7 +213,7 @@ public class DirectorScreen extends Screen {
                             if (n != null) DirectorClient.send(new DirectorPackets.Loadout("delete", n, selection));
                         }))
                 .gap()
-                .text(() -> Component.translatable(K + "hint.actors"), () -> PWPTheme.Text.MUTED);
+                .paragraph(() -> Component.translatable(K + "hint.actors"), () -> PWPTheme.Text.MUTED);
         layer.add(f.build(right));
     }
 
@@ -360,7 +360,7 @@ public class DirectorScreen extends Screen {
                         UIIcon.MAP,
                         () -> DirectorClient.send(new DirectorPackets.Gunner("point"))))
                 .gap()
-                .text(() -> Component.translatable(K + "hint.crew"), () -> PWPTheme.Text.MUTED);
+                .paragraph(() -> Component.translatable(K + "hint.crew"), () -> PWPTheme.Text.MUTED);
         layer.add(l.build(left));
 
         AdminForm r = new AdminForm()
@@ -368,7 +368,8 @@ public class DirectorScreen extends Screen {
                 .value(
                         Component.translatable(K + "route.points"),
                         () -> Component.literal(String.valueOf(num(DirectorClient.state(), "route"))))
-                .buttons(route("add", UIIcon.MAP), route("undo", UIIcon.BACK), route("clear", UIIcon.CLOSE))
+                .buttons(route("add", UIIcon.MAP))
+                .buttons(route("undo", UIIcon.BACK), route("clear", UIIcon.CLOSE))
                 .control(
                         Component.translatable(K + "route.speed"),
                         new UIChoice(
@@ -392,7 +393,7 @@ public class DirectorScreen extends Screen {
                                         + (bool(DirectorClient.state(), "invertSteer") ? "inv" : "std")),
                                 dir -> DirectorClient.send(new DirectorPackets.Route("invert", speed(), gap()))))
                 .gap()
-                .text(() -> Component.translatable(K + "hint.route"), () -> PWPTheme.Text.MUTED);
+                .paragraph(() -> Component.translatable(K + "hint.route"), () -> PWPTheme.Text.MUTED);
         layer.add(r.build(right));
     }
 
@@ -494,7 +495,7 @@ public class DirectorScreen extends Screen {
                                 UIButton.Style.DARK,
                                 UIIcon.FIRE_SUPPORT,
                                 () -> DirectorClient.send(new DirectorPackets.Scene("column", ""))))
-                .text(() -> Component.translatable(K + "hint.templates"), () -> PWPTheme.Text.MUTED);
+                .paragraph(() -> Component.translatable(K + "hint.templates"), () -> PWPTheme.Text.MUTED);
         layer.add(l.build(left));
 
         sceneName = new UITextField(Component.translatable(K + "name_hint"), 32);
@@ -538,7 +539,7 @@ public class DirectorScreen extends Screen {
                         UIIcon.REPLAY,
                         () -> DirectorClient.send(new DirectorPackets.Scene("new", ""))))
                 .gap()
-                .text(() -> Component.translatable(K + "hint.take"), () -> PWPTheme.Text.MUTED);
+                .paragraph(() -> Component.translatable(K + "hint.take"), () -> PWPTheme.Text.MUTED);
         layer.add(r.build(right));
     }
 
@@ -573,8 +574,8 @@ public class DirectorScreen extends Screen {
                                 K + "camera.keys.value",
                                 DirectorCamera.KEYS.size(),
                                 String.format(Locale.ROOT, "%.1f", DirectorCamera.pathSeconds())))
+                .buttons(button("camera.add", UIButton.Style.DARK, UIIcon.MAP, DirectorCamera::addKey))
                 .buttons(
-                        button("camera.add", UIButton.Style.DARK, UIIcon.MAP, DirectorCamera::addKey),
                         button("camera.undo", UIButton.Style.DARK, UIIcon.BACK, DirectorCamera::undoKey),
                         button("camera.clear", UIButton.Style.DANGER, UIIcon.CLOSE, DirectorCamera.KEYS::clear))
                 .control(
@@ -588,7 +589,7 @@ public class DirectorScreen extends Screen {
                                 () -> Component.translatable(K + "seconds", DirectorCamera.ramp),
                                 dir -> DirectorCamera.ramp = Math.max(0, Math.min(10, DirectorCamera.ramp + dir))))
                 .gap()
-                .text(() -> Component.translatable(K + "hint.camera_path"), () -> PWPTheme.Text.MUTED);
+                .paragraph(() -> Component.translatable(K + "hint.camera_path"), () -> PWPTheme.Text.MUTED);
         layer.add(l.build(left));
 
         AdminForm r = new AdminForm()
@@ -633,7 +634,7 @@ public class DirectorScreen extends Screen {
                                 K + "camera.cant", com.pwp.coreclient.ui.UIToast.Kind.ERROR);
                     }
                 }))
-                .text(
+                .paragraph(
                         () -> Component.translatable(
                                 K + "hint.keys",
                                 KeyNames.of(DirectorClient.ACTION_KEY),
@@ -681,7 +682,7 @@ public class DirectorScreen extends Screen {
                         UIButton.Style.DANGER,
                         UIIcon.QUIT,
                         () -> DirectorClient.send(new DirectorPackets.Take("end"))))
-                .text(() -> Component.translatable(K + "hint.shoot"), () -> PWPTheme.Text.MUTED);
+                .paragraph(() -> Component.translatable(K + "hint.shoot"), () -> PWPTheme.Text.MUTED);
         layer.add(r.build(right));
     }
 
@@ -714,8 +715,18 @@ public class DirectorScreen extends Screen {
     // ───────────────────────────── полоса дубля ─────────────────────────────
 
     private void takeBar(Rect bar) {
-        int bw = Math.min(Spacing.BUTTON_WIDTH, Math.max(70, bar.w() / 7));
-        Rect[] r = Flow.row(bar, Spacing.SM, Flow.Justify.START, Flow.flex(1), bw, bw * 4 / 3, bw, bw);
+        // кнопка — по своей подписи (иконка + отступы), статус — остаток, но не уже 90
+        Font font = Minecraft.getInstance().font;
+        int[] w = new int[4];
+        String[] ids = {"take.remember", "take.action", "take.cut", "take.reset"};
+        for (int i = 0; i < ids.length; i++) w[i] = font.width(Component.translatable(K + ids[i])) + 34;
+        w[1] = Math.max(w[1], Spacing.BUTTON_WIDTH);
+        int sum = w[0] + w[1] + w[2] + w[3] + Spacing.SM * 4;
+        if (bar.w() - sum < 90) {
+            float k = (bar.w() - 90F - Spacing.SM * 4) / (sum - Spacing.SM * 4);
+            for (int i = 0; i < w.length; i++) w[i] = (int) (w[i] * k);
+        }
+        Rect[] r = Flow.row(bar, Spacing.SM, Flow.Justify.START, Flow.flex(1), w[0], w[1], w[2], w[3]);
         statusBox = r[0];
         add(
                 button(
@@ -758,15 +769,19 @@ public class DirectorScreen extends Screen {
             return;
         }
         String n = str(s, "scene");
-        Component text = bool(s, "taken")
-                ? Component.translatable(
-                        K + "take.ready",
-                        n.isEmpty() ? Component.translatable(K + "scene.unnamed") : Component.literal(n),
-                        num(s, "actors"),
-                        num(s, "vehicles"))
-                : Component.translatable(K + "take.not_taken");
+        int maxW = statusBox.w() - Spacing.SM;
+        if (!bool(s, "taken")) {
+            Component text = Component.translatable(K + "take.not_taken");
+            UIDraw.text(g, font, UIDraw.ellipsize(font, text, maxW), x, y, PWPTheme.Text.MUTED, false);
+            return;
+        }
+        // сцена — сверху, состав — снизу: имя не режется ради чисел
+        Component name = n.isEmpty() ? Component.translatable(K + "scene.unnamed") : Component.literal(n);
+        Component cast = Component.translatable(K + "take.ready", num(s, "actors"), num(s, "vehicles"));
+        int top = statusBox.y() + (statusBox.h() - font.lineHeight * 2 - 1) / 2 + 1;
+        UIDraw.text(g, font, UIDraw.ellipsize(font, name, maxW), x, top, PWPTheme.Text.BODY, false);
         UIDraw.text(
-                g, font, UIDraw.ellipsize(font, text, statusBox.w() - Spacing.SM), x, y, PWPTheme.Text.MUTED, false);
+                g, font, UIDraw.ellipsize(font, cast, maxW), x, top + font.lineHeight + 1, PWPTheme.Text.MUTED, false);
     }
 
     // ───────────────────────────── общее ─────────────────────────────
