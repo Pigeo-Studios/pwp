@@ -39,8 +39,8 @@ public class PacketHandler {
     // 23 — в TeamResult секунды кулдауна смены команды (причина с секундами в меню K)
     // 24 — прикапывание мин (MineBurialService)
     // 25 — наблюдение модератора (ObserverPackets)
-    // 27 — «Режиссёр»: съёмка на ботах (DirectorPackets)
-    private static final String PROTOCOL_VERSION = "27";
+    // 28 — «Режиссёр»: съёмка на ботах (DirectorPackets); 27 на main — раненый и голосование за дивизию
+    private static final String PROTOCOL_VERSION = "28";
 
     public static final SimpleChannel INSTANCE = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("pwpwarfare:main"),
@@ -414,7 +414,7 @@ public class PacketHandler {
         id = com.pigeostudios.pwp.warfare.server.DragService.register(INSTANCE, id);
         // 26: артналёт с формой (круг / прямоугольник)
         id = com.pigeostudios.pwp.warfare.server.CommanderAbilities.registerV26(INSTANCE, id);
-        // 27 (04.12.2026): «Режиссёр» — киты, экипажи, колонна, дубль, сцены, погода на съёмку (только C2S, ADMIN)
+        // 28 (04.12.2026): «Режиссёр» — киты, экипажи, колонна, дубль, сцены, погода, поза камеры (только C2S, ADMIN)
         id = com.pigeostudios.pwp.warfare.director.DirectorPackets.register(INSTANCE, id);
     }
 

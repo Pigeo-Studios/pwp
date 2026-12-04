@@ -31,6 +31,7 @@ public final class DirectorPackets {
     public static final String TAKE = "director.take";
     public static final String SCENE = "director.scene";
     public static final String ENV = "director.env";
+    public static final String CAMERA = "director.camera";
 
     private DirectorPackets() {}
 
@@ -74,6 +75,7 @@ public final class DirectorPackets {
                 .c2s(Take.class, Take::encode, Take::decode)
                 .c2s(Scene.class, Scene::encode, Scene::decode)
                 .c2s(Env.class, Env::encode, Env::decode)
+                .c2s(CameraAt.class, CameraAt::encode, CameraAt::decode)
                 .nextId();
     }
 
@@ -354,6 +356,41 @@ public final class DirectorPackets {
                     ENV,
                     time + " " + weather + " " + immortal + " " + armor,
                     () -> DirectorService.env(s, time, weather, immortal, armor));
+        }
+    }
+
+    /**
+     * Камера встаёт в первую позу дубля: сервер сам переносит режиссёра-наблюдателя (иначе скачок дальше 10 блоков
+     * за тик сервер отвергает «moved too quickly» и дёргает камеру назад). Только наблюдатель — в бою не телепорт.
+     */
+    public record CameraAt(double x, double y, double z, float yaw, float pitch) implements Net.C2S {
+        public static void encode(CameraAt m, FriendlyByteBuf b) {
+            b.writeDouble(m.x);
+            b.writeDouble(m.y);
+            b.writeDouble(m.z);
+            b.writeFloat(m.yaw);
+            b.writeFloat(m.pitch);
+        }
+
+        public static CameraAt decode(FriendlyByteBuf b) {
+            return new CameraAt(b.readDouble(), b.readDouble(), b.readDouble(), b.readFloat(), b.readFloat());
+        }
+
+        @Override
+        public String validate() {
+            if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)) return "pos";
+            if (Math.abs(x) > 30_000_000 || Math.abs(z) > 30_000_000 || y < -128 || y > 512) return "pos";
+            return Float.isFinite(yaw) && Float.isFinite(pitch) ? null : "angle";
+        }
+
+        @Override
+        public void handle(ServerPlayer s) {
+            run(s, CAMERA, String.format(java.util.Locale.ROOT, "%.0f %.0f %.0f", x, y, z), () -> {
+                // запрос наблюдателя камеры мог ещё не дойти — камера всегда летит наблюдателем
+                if (!s.isSpectator()) s.setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+                s.teleportTo(s.serverLevel(), x, y, z, yaw, Math.max(-90, Math.min(90, pitch)));
+                return null;
+            });
         }
     }
 }

@@ -2,6 +2,7 @@ package com.pigeostudios.pwp.warfare.client.director;
 
 import com.pigeostudios.pwp.warfare.client.observe.ObserverClient;
 import com.pigeostudios.pwp.warfare.director.CameraPath;
+import com.pigeostudios.pwp.warfare.director.DirectorPackets;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
@@ -62,6 +63,9 @@ public final class DirectorCamera {
 
     private static Vec3 targetPoint;
 
+    /** Тиков стоять в первой позе перед движением. */
+    private static final int PRE_ROLL = 10;
+
     private static boolean running;
     private static int ticks;
     private static CameraPath path;
@@ -105,8 +109,12 @@ public final class DirectorCamera {
             return true;
         }
         var block = mc.level.clip(new ClipContext(eye, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
-        if (block.getType() == HitResult.Type.MISS) return false;
         targetId = -1;
+        // мимо — цели нет: камера не улетит к прошлой
+        if (block.getType() == HitResult.Type.MISS) {
+            targetPoint = null;
+            return false;
+        }
         targetPoint = block.getLocation();
         return true;
     }
@@ -141,7 +149,13 @@ public final class DirectorCamera {
             Entity e = targetEntity();
             followYaw = e == null ? p.getYRot() : e.getYRot();
         }
-        ticks = 0;
+        // сервер сам ставит наблюдателя в первую позу; полсекунды камера стоит — телепорт дошёл, чанки подгрузились
+        ticks = -PRE_ROLL;
+        CameraPath.Pose first = pose(0, 1F);
+        if (first != null) {
+            DirectorClient.send(new DirectorPackets.CameraAt(
+                    first.x(), first.y() - p.getEyeHeight(), first.z(), first.yaw(), first.pitch()));
+        }
         running = true;
         if (clean && !mc.options.hideGui) {
             mc.options.hideGui = true;
@@ -211,7 +225,7 @@ public final class DirectorCamera {
             // курс цели — плавно: машина дёрнулась — камера не дёргается
             if (e != null) followYaw += CameraPath.delta(followYaw, e.getYRot()) * 0.08F;
         }
-        CameraPath.Pose pose = pose(ticks / 20.0, 1F);
+        CameraPath.Pose pose = pose(Math.max(0, ticks) / 20.0, 1F);
         if (pose == null) {
             stop();
             return;
@@ -227,7 +241,8 @@ public final class DirectorCamera {
     @SubscribeEvent
     public static void onCameraAngles(ViewportEvent.ComputeCameraAngles event) {
         if (!running) return;
-        CameraPath.Pose pose = pose((ticks + event.getPartialTick()) / 20.0, (float) event.getPartialTick());
+        double t = ticks < 0 ? 0 : (ticks + event.getPartialTick()) / 20.0;
+        CameraPath.Pose pose = pose(t, (float) event.getPartialTick());
         if (pose == null) return;
         event.setYaw(pose.yaw());
         event.setPitch(pose.pitch());
