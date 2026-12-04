@@ -38,6 +38,8 @@ public class NetworkController {
                     nowMs, req.online, req.tps, req.mspt, req.heapUsedMb, req.heapMaxMb,
                     req.cpu == null ? -1 : req.cpu), req.uptimeSec);
             com.pwp.core.metrics.HostLoad.sample(nowMs);
+            // «где друг» (docs/SOCIAL_PLAN.md §6.2): uuid онлайна сервера; старые серверы списка не шлют
+            com.pwp.core.social.Presence.heartbeat(req.server, req.mapName, req.mode, req.players, req.playerNames, nowMs);
             heartbeats.put(req.server, new ServerHeartbeat(req.server, req.online, req.ip, req.port,
                     req.mapName, req.mode, req.blueFaction, req.redFaction,
                     req.blueScore, req.redScore, req.phase, req.maxPlayers,
@@ -358,6 +360,9 @@ public class NetworkController {
         public Integer minPlayers;
         public Integer seedingBelow;
         public Integer warmupBelow;
+        // онлайн поимённо — для статуса друзей (с 04.12.2026; у старых серверов — null), только люди
+        public java.util.List<String> players;
+        public java.util.List<String> playerNames;
     }
 
     public static class BotHeartbeatReq {

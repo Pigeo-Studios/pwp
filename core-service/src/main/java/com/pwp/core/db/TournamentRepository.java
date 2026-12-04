@@ -228,6 +228,7 @@ public final class TournamentRepository {
                 event(c, id, to.name().toLowerCase(java.util.Locale.ROOT), clip(by, 32), now);
             }
             if (seeds != null) update(c, "UPDATE tournaments SET seeds = ? WHERE id = ?", seeds, id);
+            if (to == Status.CANCELLED) ClanChallenges.cancelled(c, id, now);
             update(c, "UPDATE tournaments SET status = ?, updated_at = ? WHERE id = ?", to.name(), now, id);
             return null;
         }
@@ -459,6 +460,14 @@ public final class TournamentRepository {
         Map<Long, Integer> places = Bracket.places(resolved);
         Long champ = Bracket.champion(resolved);
         event(c, t.id(), "finished", teamName(c, champ), now);
+        // вызов клан на клан: только рейтинг и опыт, без очков сезона и титулов
+        long winClan = 0, loseClan = 0;
+        for (Team tm : teams(c, t.id())) {
+            if (!t.seeds().contains(tm.id())) continue;
+            if (champ != null && tm.id() == champ) winClan = tm.clanId();
+            else loseClan = tm.clanId();
+        }
+        if (ClanChallenges.finished(c, t.id(), winClan, loseClan, now)) return;
         for (Team tm : teams(c, t.id())) {
             if (!t.seeds().contains(tm.id())) continue;
             int place = places.getOrDefault(tm.id(), 0);

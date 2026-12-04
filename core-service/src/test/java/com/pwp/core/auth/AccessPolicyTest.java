@@ -34,6 +34,9 @@ class AccessPolicyTest {
         assertTrue(AccessPolicy.serverOnly("POST", "/api/v1/tournaments/register"));
         assertTrue(AccessPolicy.serverOnly("GET", "/api/v1/tournaments/pending"));
         assertFalse(AccessPolicy.serverOnly("GET", "/api/v1/public/tournaments"));
+        assertTrue(AccessPolicy.serverOnly("POST", "/api/v1/social/friends/request"));
+        assertTrue(AccessPolicy.serverOnly("GET", "/api/v1/social/config"));
+        assertTrue(AccessPolicy.serverOnly("POST", "/api/v1/social/feed"));
         assertTrue(AccessPolicy.serverOnly("POST", "/api/v1/shop/buy"));
         assertFalse(AccessPolicy.serverOnly("GET", "/api/v1/shop"));
         assertEquals("server only", AccessPolicy.denyReason("POST", "/api/v1/currency/add", "{}", ME));

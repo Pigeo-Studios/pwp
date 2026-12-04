@@ -53,7 +53,9 @@ public final class AccessPolicy {
             p("POST /api/v1/metrics/events"),
             // кланы: и чтение (чат, заявки), и запись — только игровые серверы; сайту — /api/v1/public/clan*
             p("(GET|POST) /api/v1/clans(/.*)?"),
-            p("(GET|POST) /api/v1/tournaments(/.*)?"));
+            p("(GET|POST) /api/v1/tournaments(/.*)?"),
+            // друзья, ЛС, лента сообщества, настройки сообщества (чтение) — только игровые серверы и бот
+            p("(GET|POST) /api/v1/social(/.*)?"));
 
     static final List<String> UUID_FIELDS = List.of("uuid", "playerUuid", "player_uuid", "targetUuid", "target_uuid");
 

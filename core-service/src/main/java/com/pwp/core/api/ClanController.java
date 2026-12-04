@@ -186,6 +186,126 @@ public class ClanController {
             ctx.json(ApiResponse.ok(Map.of("last", last, "messages", chatJson(msgs))));
         });
 
+        // ── «Соц-2»: цвет тега, вызовы, Discord (docs/SOCIAL_PLAN.md §6) ──
+        app.post("/api/v1/clans/tag-info", ctx -> {
+            JsonObject o = CommunityController.body(ctx.body());
+            Set<String> uuids = new LinkedHashSet<>();
+            JsonElement arr = o.get("uuids");
+            if (arr != null && arr.isJsonArray()) {
+                for (JsonElement e : arr.getAsJsonArray()) {
+                    if (uuids.size() >= 200) break;
+                    if (e.isJsonPrimitive()) uuids.add(CommunityController.uuid(e.getAsString()));
+                }
+            }
+            ctx.json(ApiResponse.ok(ClanRepository.tagInfo(uuids)));
+        });
+
+        app.post("/api/v1/clans/color", ctx -> {
+            JsonObject o = CommunityController.body(ctx.body());
+            String uuid = CommunityController.uuid(str(o, "uuid"));
+            int color = o.has("color") && o.get("color").isJsonPrimitive() ? o.get("color").getAsInt() : -1;
+            reply(ctx, ClanRepository.setColor(uuid, color), Map.of());
+        });
+
+        app.post("/api/v1/clans/challenge", ctx -> {
+            JsonObject o = CommunityController.body(ctx.body());
+            String uuid = CommunityController.uuid(str(o, "uuid"));
+            int size = o.has("teamSize") && o.get("teamSize").isJsonPrimitive() ? o.get("teamSize").getAsInt() : 5;
+            reply(ctx, com.pwp.core.db.ClanChallenges.create(uuid, str(o, "tag"), size, now()), Map.of());
+        });
+
+        app.post("/api/v1/clans/challenge/answer", ctx -> {
+            JsonObject o = CommunityController.body(ctx.body());
+            String uuid = CommunityController.uuid(str(o, "uuid"));
+            long id = o.has("id") && o.get("id").isJsonPrimitive() ? o.get("id").getAsLong() : 0;
+            boolean accept = o.has("accept") && o.get("accept").isJsonPrimitive() && o.get("accept").getAsBoolean();
+            com.pwp.core.db.ClanChallenges.Answered a = com.pwp.core.db.ClanChallenges.answer(uuid, id, accept, now());
+            reply(ctx, a.deny(), Map.of("tournamentId", a.tournamentId()));
+        });
+
+        app.post("/api/v1/clans/challenge/start", ctx -> {
+            JsonObject o = CommunityController.body(ctx.body());
+            String uuid = CommunityController.uuid(str(o, "uuid"));
+            long id = o.has("id") && o.get("id").isJsonPrimitive() ? o.get("id").getAsLong() : 0;
+            reply(ctx, com.pwp.core.db.ClanChallenges.start(uuid, id, now()), Map.of());
+        });
+
+        // бот Discord: связать/отвязать канал, каналы, сообщение из канала, лента
+        app.post("/api/v1/clans/discord/link", ctx -> {
+            JsonObject o = CommunityController.body(ctx.body());
+            String did = discordId(str(o, "discordId")), gid = discordId(str(o, "guildId")), cid = discordId(str(o, "channelId"));
+            com.pwp.core.db.ClanDiscord.Linked l = com.pwp.core.db.ClanDiscord.link(did, gid, cid, now());
+            reply(ctx, l.deny(), Map.of("tag", l.tag()));
+        });
+
+        app.post("/api/v1/clans/discord/unlink", ctx -> {
+            JsonObject o = CommunityController.body(ctx.body());
+            boolean admin = o.has("admin") && o.get("admin").isJsonPrimitive() && o.get("admin").getAsBoolean();
+            reply(ctx, com.pwp.core.db.ClanDiscord.unlink(discordId(str(o, "discordId")), discordId(str(o, "channelId")), admin), Map.of());
+        });
+
+        app.get("/api/v1/clans/discord/channels", ctx -> ctx.json(ApiResponse.ok(com.pwp.core.db.ClanDiscord.channels())));
+
+        app.post("/api/v1/clans/discord/message", ctx -> {
+            JsonObject o = CommunityController.body(ctx.body());
+            reply(ctx, com.pwp.core.db.ClanDiscord.fromDiscord(
+                    discordId(str(o, "discordId")), discordId(str(o, "channelId")), str(o, "text"), now()), Map.of());
+        });
+
+        app.get("/api/v1/clans/discord/feed", ctx -> {
+            // боту: новые строки чата из игры (без пришедших из Discord) и журнал кланов со связанными каналами
+            long afterChat = parseLong(ctx.queryParam("afterChat"), -1);
+            long afterHist = parseLong(ctx.queryParam("afterHistory"), -1);
+            Map<String, Object> m = new LinkedHashMap<>();
+            if (afterChat < 0 || afterHist < 0) {
+                m.put("lastChat", ClanRepository.lastChatId());
+                m.put("lastHistory", ClanRepository.lastHistoryId());
+                m.put("chat", List.of());
+                m.put("history", List.of());
+                ctx.json(ApiResponse.ok(m));
+                return;
+            }
+            com.pwp.api.social.SocialConfig cfg = com.pwp.core.db.SocialConfigStore.get();
+            List<Long> clans = new ArrayList<>();
+            for (Map<String, Object> ch : com.pwp.core.db.ClanDiscord.channels()) clans.add((Long) ch.get("clanId"));
+            List<ClanRepository.Chat> msgs = cfg.on(com.pwp.api.social.SocialConfig.DISCORD_BRIDGE)
+                    ? ClanRepository.chatFeed(clans, afterChat)
+                    : List.of();
+            List<Map<String, Object>> chat = new ArrayList<>();
+            for (ClanRepository.Chat c : msgs) if (!"ds".equals(c.source())) chat.addAll(chatJson(List.of(c)));
+            List<Map<String, Object>> hist = cfg.on(com.pwp.api.social.SocialConfig.DISCORD_FEED)
+                    ? ClanRepository.historyFeed(afterHist, 100)
+                    : List.of();
+            List<Map<String, Object>> histLinked = new ArrayList<>();
+            for (Map<String, Object> h : hist) if (clans.contains((Long) h.get("clanId"))) histLinked.add(h);
+            m.put("lastChat", msgs.isEmpty() ? Math.max(afterChat, ClanRepository.lastChatId()) : msgs.get(msgs.size() - 1).id());
+            m.put("lastHistory", hist.isEmpty() ? afterHist : (Long) hist.get(hist.size() - 1).get("id"));
+            m.put("chat", chat);
+            m.put("history", histLinked);
+            ctx.json(ApiResponse.ok(m));
+        });
+
+        app.get("/api/v1/clans/card/{tag}", ctx -> {
+            // боту: карточка клана для /clan (уровень, рейтинг, бойцы и кто в сети)
+            String tag = ClanRules.normalizeTag(ctx.pathParam("tag"));
+            Map<String, Object> m = tag == null ? null : ClanRepository.publicPage(tag, now());
+            if (m == null) {
+                ctx.json(ApiResponse.error("no_clan"));
+                return;
+            }
+            Object id = m.remove("internalId");
+            int online = 0;
+            if (id instanceof Long l) {
+                long t = now();
+                for (ClanRepository.Member mem : ClanRepository.members(l)) {
+                    if (com.pwp.core.social.Presence.of(mem.uuid(), t) != null) online++;
+                }
+            }
+            m.put("online", online);
+            m.remove("history");
+            ctx.json(ApiResponse.ok(m));
+        });
+
         // ── модерация ──
         app.get("/api/v1/admin/clans/renames", ctx -> {
             List<Map<String, Object>> out = new ArrayList<>();
@@ -262,9 +382,16 @@ public class ClanController {
             m.put("name", c.name());
             m.put("text", c.text());
             m.put("at", c.createdAt());
+            if (c.source() != null && !c.source().isEmpty()) m.put("source", c.source());
             out.add(m);
         }
         return out;
+    }
+
+    /** id Discord (снежинка): только цифры, иначе 400. */
+    private static String discordId(String s) {
+        if (s == null || !s.matches("\\d{5,25}")) throw new BadRequestResponse("bad discord id");
+        return s;
     }
 
     /** Уровень игрока ({@code player_xp.level}); нет записи — 1. */

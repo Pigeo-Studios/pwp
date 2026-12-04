@@ -124,6 +124,7 @@ public class CoreApplication {
         new ReportController(app);
         new ClanController(app); // кланы (docs/SOCIAL_PLAN.md)
         new TournamentController(app); // турниры (docs/SOCIAL_PLAN.md)
+        new com.pwp.core.api.SocialController(app); // друзья, ЛС, настройки сообщества (docs/SOCIAL_PLAN.md §6)
         new PublicController(app);
         new NewsController(app);
         new ProgressController(app);

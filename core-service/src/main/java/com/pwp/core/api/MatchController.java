@@ -67,15 +67,27 @@ public class MatchController {
         }
     }
 
-    /** Очки кланам ({@code ClanRules.matchPoints}); разминка и стрельбище не идут ({@code StatModes}). */
+    /**
+     * Кланы: очки сезона ({@code ClanRules.matchPoints}), опыт и задания недели ({@code ClanProgress}); разминка и
+     * стрельбище не идут ({@code StatModes}).
+     */
     static void addClanPoints(MatchResult match, long matchId, long now) {
         if (match == null || match.players == null || !com.pwp.api.progress.StatModes.counts(match.mode)) return;
-        Map<String, String> teams = new java.util.LinkedHashMap<>();
+        java.util.List<com.pwp.core.db.ClanProgress.Line> lines = new java.util.ArrayList<>();
         for (com.pwp.core.model.MatchPlayer p : match.players) {
-            if (QuestService.played(p)) teams.put(p.uuid, p.team.toUpperCase(java.util.Locale.ROOT));
+            if (!QuestService.played(p)) continue;
+            lines.add(new com.pwp.core.db.ClanProgress.Line(
+                    p.uuid,
+                    p.team.toUpperCase(java.util.Locale.ROOT),
+                    p.squadId,
+                    p.score,
+                    p.kills,
+                    p.revives,
+                    p.captures,
+                    p.vehicleKills));
         }
         try {
-            com.pwp.core.db.ClanRepository.addMatchPoints(teams, match.winner == null ? "" : match.winner, matchId, now);
+            com.pwp.core.db.ClanProgress.applyMatch(lines, match.winner == null ? "" : match.winner, matchId, now);
         } catch (Exception e) {
             LOG.warn("Очки кланов по матчу {} не начислены: {}", matchId, e.getMessage());
         }

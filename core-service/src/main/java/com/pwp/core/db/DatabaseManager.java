@@ -673,6 +673,9 @@ public class DatabaseManager {
             for (String sql : SocialSchema.tables()) {
                 try { s.execute(sql); } catch (Exception e) { migrationFailed(e); }
             }
+            for (String sql : SocialSchema.migrations()) {
+                try { s.execute(sql); } catch (Exception e) { migrationFailed(e); }
+            }
             // «Баг или идея»: текст до 2000 символов (было VARCHAR(600)) и лимит частоты по uuid (FeedbackLimits)
             try { s.execute("ALTER TABLE player_feedback MODIFY text TEXT NOT NULL"); } catch (Exception e) { migrationFailed(e); }
             try { s.execute("ALTER TABLE player_feedback ADD INDEX idx_feedback_uuid (uuid, created_at)"); } catch (Exception e) { migrationFailed(e); }

@@ -1,7 +1,7 @@
 package com.pwp.core.db;
 
 /**
- * Таблицы кланов и турниров ({@code docs/SOCIAL_PLAN.md}): те же колонки, что в {@code sql/migration_add_clans.sql}, {@code migration_add_tournaments.sql} и
+ * Таблицы кланов, турниров, друзей и настроек сообщества ({@code docs/SOCIAL_PLAN.md}): те же колонки, что в {@code sql/migration_add_clans.sql}, {@code migration_add_tournaments.sql} и
  * {@code sql/schema.sql}. Создаёт {@link DatabaseManager} при старте ({@code CREATE TABLE IF NOT EXISTS}, индексы внутри
  * CREATE). Распущенный клан не удаляется: {@code disbanded = 1}, {@code tag_key = NULL} (тег свободен, история цела).
  */
@@ -124,7 +124,85 @@ public final class SocialSchema {
                     + "kind VARCHAR(16) NOT NULL, "
                     + "text VARCHAR(200) NOT NULL DEFAULT '', "
                     + "created_at BIGINT NOT NULL, "
-                    + "INDEX idx_tournament_events (tournament_id, id))"
+                    + "INDEX idx_tournament_events (tournament_id, id))",
+            // ── «Соц-2» (docs/SOCIAL_PLAN.md §6) ──
+            // настройки сообщества: только отличные от умолчания поля SocialConfig
+            "CREATE TABLE IF NOT EXISTS social_config ("
+                    + "k VARCHAR(64) PRIMARY KEY, "
+                    + "v INT NOT NULL, "
+                    + "updated_by VARCHAR(32) NOT NULL DEFAULT '', "
+                    + "updated_at BIGINT NOT NULL)",
+            // дружба — одна строка на пару (uuid_a < uuid_b, FriendRules.pair)
+            "CREATE TABLE IF NOT EXISTS friend_pairs ("
+                    + "uuid_a VARCHAR(36) NOT NULL, "
+                    + "uuid_b VARCHAR(36) NOT NULL, "
+                    + "since BIGINT NOT NULL, "
+                    + "PRIMARY KEY (uuid_a, uuid_b), "
+                    + "INDEX idx_friend_pairs_b (uuid_b))",
+            "CREATE TABLE IF NOT EXISTS friend_requests ("
+                    + "id BIGINT AUTO_INCREMENT PRIMARY KEY, "
+                    + "from_uuid VARCHAR(36) NOT NULL, "
+                    + "to_uuid VARCHAR(36) NOT NULL, "
+                    + "created_at BIGINT NOT NULL, "
+                    + "UNIQUE KEY uq_friend_requests (from_uuid, to_uuid), "
+                    + "INDEX idx_friend_requests_to (to_uuid))",
+            "CREATE TABLE IF NOT EXISTS player_blocks ("
+                    + "uuid VARCHAR(36) NOT NULL, "
+                    + "blocked_uuid VARCHAR(36) NOT NULL, "
+                    + "created_at BIGINT NOT NULL, "
+                    + "PRIMARY KEY (uuid, blocked_uuid), "
+                    + "INDEX idx_player_blocks_blocked (blocked_uuid))",
+            // личные сообщения друзей (FriendRules.DM_KEEP последних на пару)
+            "CREATE TABLE IF NOT EXISTS direct_messages ("
+                    + "id BIGINT AUTO_INCREMENT PRIMARY KEY, "
+                    + "from_uuid VARCHAR(36) NOT NULL, "
+                    + "to_uuid VARCHAR(36) NOT NULL, "
+                    + "from_name VARCHAR(16) NOT NULL, "
+                    + "text VARCHAR(200) NOT NULL, "
+                    + "created_at BIGINT NOT NULL, "
+                    + "INDEX idx_dm_to (to_uuid, id), "
+                    + "INDEX idx_dm_pair (from_uuid, to_uuid, id))",
+            // задания клана недели (ClanQuests): прогресс по виду
+            "CREATE TABLE IF NOT EXISTS clan_quest_progress ("
+                    + "clan_id BIGINT NOT NULL, "
+                    + "week VARCHAR(10) NOT NULL, "
+                    + "kind VARCHAR(16) NOT NULL, "
+                    + "progress INT NOT NULL DEFAULT 0, "
+                    + "done_at BIGINT NOT NULL DEFAULT 0, "
+                    + "PRIMARY KEY (clan_id, week, kind))",
+            // канал Discord клана (мост чата и лента): один канал — один клан
+            "CREATE TABLE IF NOT EXISTS clan_discord ("
+                    + "clan_id BIGINT PRIMARY KEY, "
+                    + "guild_id VARCHAR(25) NOT NULL, "
+                    + "channel_id VARCHAR(25) NOT NULL, "
+                    + "linked_by VARCHAR(36) NOT NULL, "
+                    + "linked_at BIGINT NOT NULL, "
+                    + "UNIQUE KEY uq_clan_discord_channel (channel_id))",
+            // вызовы клан на клан: принятый вызов — турнир на две команды (tournament_id)
+            "CREATE TABLE IF NOT EXISTS clan_challenges ("
+                    + "id BIGINT AUTO_INCREMENT PRIMARY KEY, "
+                    + "from_clan BIGINT NOT NULL, "
+                    + "to_clan BIGINT NOT NULL, "
+                    + "team_size INT NOT NULL DEFAULT 5, "
+                    + "status VARCHAR(10) NOT NULL DEFAULT 'PENDING', "
+                    + "tournament_id BIGINT NOT NULL DEFAULT 0, "
+                    + "created_by VARCHAR(36) NOT NULL, "
+                    + "created_at BIGINT NOT NULL, "
+                    + "decided_at BIGINT NOT NULL DEFAULT 0, "
+                    + "INDEX idx_clan_challenges_from (from_clan, status), "
+                    + "INDEX idx_clan_challenges_to (to_clan, status), "
+                    + "INDEX idx_clan_challenges_t (tournament_id))"
+        };
+    }
+
+    /** Новые колонки старых таблиц (повторный запуск — «колонка есть», пропускается). */
+    static String[] migrations() {
+        return new String[] {
+            "ALTER TABLE clans ADD COLUMN xp BIGINT NOT NULL DEFAULT 0",
+            "ALTER TABLE clans ADD COLUMN elo INT NOT NULL DEFAULT 1000",
+            "ALTER TABLE clans ADD COLUMN tag_color INT NOT NULL DEFAULT 0",
+            "ALTER TABLE clan_history ADD COLUMN detail VARCHAR(64) NOT NULL DEFAULT ''",
+            "ALTER TABLE clan_chat ADD COLUMN source VARCHAR(8) NOT NULL DEFAULT ''"
         };
     }
 }

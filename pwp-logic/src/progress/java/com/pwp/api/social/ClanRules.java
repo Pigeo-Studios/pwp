@@ -182,33 +182,46 @@ public final class ClanRules {
 
     /** Мс до конца кулдауна смены клана (0 — можно). */
     public static long switchCooldownLeft(long lastLeftAt, long now) {
-        if (lastLeftAt <= 0) return 0;
-        long left = lastLeftAt + SWITCH_COOLDOWN_MS - now;
-        return left <= 0 ? 0 : Math.min(left, SWITCH_COOLDOWN_MS);
+        return cooldownLeft(lastLeftAt, now, SWITCH_COOLDOWN_MS);
     }
 
     /** Мс до следующего переименования (0 — можно). */
     public static long renameCooldownLeft(long renamedAt, long now) {
-        if (renamedAt <= 0) return 0;
-        long left = renamedAt + RENAME_COOLDOWN_MS - now;
-        return left <= 0 ? 0 : Math.min(left, RENAME_COOLDOWN_MS);
+        return cooldownLeft(renamedAt, now, RENAME_COOLDOWN_MS);
+    }
+
+    /** Мс до конца кулдауна длиной {@code cooldownMs} от метки {@code at} (0 — можно; метки нет — 0). */
+    public static long cooldownLeft(long at, long now, long cooldownMs) {
+        if (at <= 0 || cooldownMs <= 0) return 0;
+        long left = at + cooldownMs - now;
+        return left <= 0 ? 0 : Math.min(left, cooldownMs);
     }
 
     /**
      * Можно ли создать клан: уровень, уже в клане, кулдаун; код отказа или null (тег/имя проверяются отдельно).
      */
     public static String createDeny(int level, boolean inClan, long cooldownLeft) {
+        return createDeny(level, inClan, cooldownLeft, MIN_LEVEL_CREATE);
+    }
+
+    /** То же с порогом уровня из настроек ({@link SocialConfig#CLAN_MIN_LEVEL}). */
+    public static String createDeny(int level, boolean inClan, long cooldownLeft, int minLevel) {
         if (inClan) return "already_in_clan";
         if (cooldownLeft > 0) return "cooldown";
-        if (level < MIN_LEVEL_CREATE) return "low_level";
+        if (level < minLevel) return "low_level";
         return null;
     }
 
     /** Можно ли вступить (по приглашению или заявке): уже в клане, кулдаун, клан полон. */
     public static String joinDeny(boolean inClan, long cooldownLeft, int members) {
+        return joinDeny(inClan, cooldownLeft, members, MAX_MEMBERS);
+    }
+
+    /** То же с местами клана ({@link ClanLevels#slots}). */
+    public static String joinDeny(boolean inClan, long cooldownLeft, int members, int slots) {
         if (inClan) return "already_in_clan";
         if (cooldownLeft > 0) return "cooldown";
-        if (members >= MAX_MEMBERS) return "full";
+        if (members >= slots) return "full";
         return null;
     }
 
@@ -219,8 +232,13 @@ public final class ClanRules {
      * 9, как отряд). Разминка/стрельбище — 0 (решает вызывающий через {@code StatModes}).
      */
     public static int matchPoints(int membersTogether, boolean won) {
+        return matchPoints(membersTogether, won, 3, 1);
+    }
+
+    /** То же с очками из настроек ({@link SocialConfig#CLAN_WIN_POINTS}, {@link SocialConfig#CLAN_LOSS_POINTS}). */
+    public static int matchPoints(int membersTogether, boolean won, int winPoints, int lossPoints) {
         if (membersTogether < 2) return 0;
-        return Math.min(membersTogether, 9) * (won ? 3 : 1);
+        return Math.min(membersTogether, 9) * (won ? winPoints : lossPoints);
     }
 
     /** Очки за место в турнире: 1 — 100, 2 — 60, 3–4 — 30, остальные участники — 10. */
