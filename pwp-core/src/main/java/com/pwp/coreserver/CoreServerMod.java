@@ -32,6 +32,13 @@ public class CoreServerMod {
             new BanEnforcer();
             // ответы модераторов на обращения — игрокам онлайн
             MinecraftForge.EVENT_BUS.register(new com.pwp.coreserver.community.TicketInbox());
+            // праздничный сезон: событие, флаги боя, моменты (перемирие) — docs/HOLIDAY_EVENTS_PLAN.md
+            MinecraftForge.EVENT_BUS.register(new com.pwp.coreserver.holiday.SeasonState());
+            // кланы: теги игроков онлайн и чат клана (docs/SOCIAL_PLAN.md)
+            MinecraftForge.EVENT_BUS.register(new com.pwp.coreserver.social.ClanService());
+            // «Соц-2»: настройки сообщества из core, друзья, ЛС и тосты (docs/SOCIAL_PLAN.md §6)
+            MinecraftForge.EVENT_BUS.register(new com.pwp.coreserver.social.SocialSettings());
+            MinecraftForge.EVENT_BUS.register(new com.pwp.coreserver.social.FriendService());
             log.info("PWP Core Server initialized");
         } else {
             log.info("PWP Core Server loaded on client — skipping server setup");
@@ -53,6 +60,7 @@ public class CoreServerMod {
         BanCommand.register(event.getDispatcher());
         UnbanCommand.register(event.getDispatcher());
         com.pwp.coreserver.community.CommunityCommands.register(event.getDispatcher());
+        com.pwp.coreserver.social.ClanCommands.register(event.getDispatcher());
         log.info("Ban/Unban + report/a/link/pwpchat commands registered");
     }
 

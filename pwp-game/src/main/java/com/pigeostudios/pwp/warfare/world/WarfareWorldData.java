@@ -416,6 +416,9 @@ public class WarfareWorldData extends SavedData {
         return pool;
     }
 
+    /** Респаун машины на «Стрельбище» — почти сразу: машину берут покататься и пострелять. */
+    public static final int TRAINING_RESPAWN_SECONDS = 10;
+
     private void applyConfigVehicleSpawner(ConfigVehicleSpawner cfg, ServerLevel level) {
         BlockPos pos = new BlockPos(cfg.x, cfg.y, cfg.z);
         Map<String, FactionVehicleData> factionData = cfg.team.equalsIgnoreCase("BLUE")
@@ -424,6 +427,13 @@ public class WarfareWorldData extends SavedData {
         // Слот задаёт роль, машину — дивизия команды (этап 6 ROADMAP) или, без дивизий, пул фракции
         // (первая по алфавиту машина роли, как раньше); явная машина слота не меняется
         var division = cfg.team.equalsIgnoreCase("BLUE") ? this.vehicles.blueDivision : this.vehicles.redDivision;
+        // «Стрельбище»: на универсальных площадках — вся техника фракции, а не набор одной дивизии
+        if (com.pwp.api.match.GameModes.isTraining(this.match.gameMode)) {
+            division = com.pigeostudios.pwp.warfare.vehicles.DivisionPlan.everything(
+                    cfg.team.equalsIgnoreCase("BLUE") ? this.match.blueFaction : this.match.redFaction,
+                    poolRoles(cfg.team),
+                    TRAINING_RESPAWN_SECONDS);
+        }
         int index = 0;
         for (ConfigVehicleSpawner c : this.vehicles.configVehicleSpawners) {
             if (c == cfg) break;

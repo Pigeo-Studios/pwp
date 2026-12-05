@@ -7,6 +7,9 @@ import config
 import reports_feed
 import seeding_call
 import news_feed
+import tournament_feed
+import clan_bridge
+from discord import app_commands
 
 BASE = Path(__file__).parent.resolve()
 CMDS = BASE / config.COMMANDS_DIR
@@ -481,6 +484,20 @@ async def _save_news_text(text: str):
 async def on_message(msg):
     if msg.author.bot:
         return
+    clan_id = CLAN_CHANNELS["by_channel"].get(msg.channel.id)
+    if clan_id:
+        # канал клана → чат клана в игре (docs/SOCIAL_PLAN.md §6.4); core проверит, что автор — боец этого клана
+        text = clan_bridge.from_discord(msg.content)
+        if text:
+            r = await api_post("/api/v1/clans/discord/message",
+                               {"discordId": str(msg.author.id), "channelId": str(msg.channel.id), "text": text})
+            err = (r or {}).get("error")
+            if err in ("discord_not_linked", "not_member"):
+                try:
+                    await msg.add_reaction("❔")
+                except Exception as e:
+                    print(f"[DS] clan reaction: {e}")
+        return
     if msg.channel.id != config.NEWS_CHANNEL_ID:
         return
     text = msg.content.strip()
@@ -616,8 +633,121 @@ async def news_post_loop():
         await asyncio.sleep(news_feed.POLL_SECONDS)
 
 
+async def tournament_loop():
+    """События турниров core → тот же канал, что новости. См. tournament_feed.py."""
+    await bot.wait_until_ready()
+    channel_id = int(getattr(config, "DISCORD_NEWS_POST_CHANNEL_ID", 0) or getattr(config, "NEWS_CHANNEL_ID", 0)
+                     or getattr(config, "DISCORD_CALL_CHANNEL_ID", 0) or 0)
+    if not channel_id:
+        return
+    site = getattr(config, "SITE_URL", "")
+
+    async def send(ev):
+        ch = bot.get_channel(channel_id)
+        if ch is None:
+            raise RuntimeError(f"канал {channel_id} не найден")
+        await ch.send(embed=discord.Embed.from_dict(tournament_feed.format_discord(ev, site)))
+
+    while not bot.is_closed():
+        try:
+            await tournament_feed.tick("discord", api_get, send)
+        except Exception as e:
+            print(f"[DS] tournament loop error: {e}")
+        await asyncio.sleep(tournament_feed.POLL_SECONDS)
+
+
+# ── Кланы: связь канала с чатом клана и карточка клана (docs/SOCIAL_PLAN.md §6.4) ──
+
+CLAN_CHANNELS = {"by_clan": {}, "by_channel": {}}
+
+CLAN_ERRORS = {
+    "bridge_off": "Мост Discord ↔ чат кланов выключен админом сервера.",
+    "discord_not_linked": "Сначала привяжите аккаунт: /link и код из игры.",
+    "not_member": "Вы не в клане PWP.",
+    "no_rights": "Связать канал может только глава клана.",
+    "not_linked": "Этот канал не связан с кланом.",
+    "already_linked": "Этот канал уже связан с другим кланом.",
+}
+
+clan_group = app_commands.Group(name="pwp-clan", description="Чат клана PWP в этом канале")
+
+
+@clan_group.command(name="link", description="Связать этот канал с чатом вашего клана (глава клана)")
+async def clan_link(interaction: discord.Interaction):
+    if interaction.guild is None:
+        await interaction.response.send_message("Только в канале сервера.", ephemeral=True)
+        return
+    r = await api_post("/api/v1/clans/discord/link", {"discordId": str(interaction.user.id),
+                                                      "guildId": str(interaction.guild.id),
+                                                      "channelId": str(interaction.channel_id)})
+    if not r or not r.get("success"):
+        err = (r or {}).get("error") or "core"
+        await interaction.response.send_message(CLAN_ERRORS.get(err, f"Не вышло: {err}"), ephemeral=True)
+        return
+    await refresh_clan_channels()
+    tag = (r.get("data") or {}).get("tag") or "?"
+    await interaction.response.send_message(
+        f"Готово: канал связан с кланом **[{clan_bridge.safe(tag)}]**. Сообщения бойцов отсюда уйдут в игру, чат клана — сюда.")
+
+
+@clan_group.command(name="unlink", description="Отвязать этот канал от чата клана")
+async def clan_unlink(interaction: discord.Interaction):
+    perms = getattr(interaction.user, "guild_permissions", None)
+    admin = bool(perms and perms.manage_channels)
+    r = await api_post("/api/v1/clans/discord/unlink", {"discordId": str(interaction.user.id),
+                                                        "channelId": str(interaction.channel_id), "admin": admin})
+    if not r or not r.get("success"):
+        err = (r or {}).get("error") or "core"
+        await interaction.response.send_message(CLAN_ERRORS.get(err, f"Не вышло: {err}"), ephemeral=True)
+        return
+    await refresh_clan_channels()
+    await interaction.response.send_message("Канал отвязан от чата клана.", ephemeral=True)
+
+
+bot.tree.add_command(clan_group)
+
+
+@bot.tree.command(name="clan", description="Карточка клана PWP: уровень, рейтинг, кто в сети")
+async def clan_card(interaction: discord.Interaction, tag: str):
+    t = "".join(ch for ch in tag.strip() if ch.isalnum())[:8]
+    r = await api_get(f"/api/v1/clans/card/{t}") if t else None
+    if not r or not r.get("success"):
+        await interaction.response.send_message("Клан с таким тегом не найден.", ephemeral=True)
+        return
+    await interaction.response.send_message(clan_bridge.card_text(r.get("data") or {}))
+
+
+async def refresh_clan_channels():
+    by_clan, by_channel = clan_bridge.parse_channels(await api_get("/api/v1/clans/discord/channels"))
+    CLAN_CHANNELS["by_clan"], CLAN_CHANNELS["by_channel"] = by_clan, by_channel
+
+
+async def clan_bridge_loop():
+    """Чат кланов из игры и события кланов → связанные каналы. См. clan_bridge.py."""
+    await bot.wait_until_ready()
+
+    async def send(channel_id, text):
+        ch = bot.get_channel(channel_id)
+        if ch is not None:
+            await ch.send(text, allowed_mentions=discord.AllowedMentions.none())
+
+    last_refresh = 0
+    while not bot.is_closed():
+        try:
+            if time.time() - last_refresh > clan_bridge.CHANNELS_SECONDS:
+                await refresh_clan_channels()
+                last_refresh = time.time()
+            # опрос и без связанных каналов: id ленты идут вперёд — новый канал не получит старый хвост
+            await clan_bridge.tick(api_get, send, CLAN_CHANNELS["by_clan"])
+        except Exception as e:
+            print(f"[DS] clan bridge error: {e}")
+        await asyncio.sleep(clan_bridge.POLL_SECONDS)
+
+
 async def start(shared_state):
+    asyncio.create_task(clan_bridge_loop())
     asyncio.create_task(news_post_loop())
+    asyncio.create_task(tournament_loop())
     asyncio.create_task(reports_loop())
     asyncio.create_task(seeding_call_loop())
     asyncio.create_task(process_commands())

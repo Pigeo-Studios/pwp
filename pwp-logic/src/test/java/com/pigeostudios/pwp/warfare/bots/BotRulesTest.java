@@ -22,6 +22,14 @@ class BotRulesTest {
     }
 
     @Test
+    void travellingBotKeepsItsNameWhenFree() {
+        assertEquals("BOT_05", BotRules.nameFor("BOT_05", List.of("BOT_01")));
+        assertEquals("BOT_02", BotRules.nameFor("bot_01".toUpperCase(), List.of("bot_01")));
+        assertEquals("BOT_01", BotRules.nameFor("Steve", List.of()));
+        assertEquals("BOT_01", BotRules.nameFor(null, List.of()));
+    }
+
+    @Test
     void noNameWhenAllTaken() {
         List<String> all = new ArrayList<>();
         for (int i = 1; i <= BotRules.MAX_BOTS; i++) all.add(BotRules.name(i));

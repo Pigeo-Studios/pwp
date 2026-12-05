@@ -11,6 +11,18 @@ import com.pwp.coreclient.gui.theme.PWPTheme.Spacing;
  * масштаб применяется через {@link HudDraw#begin}. Сам PWPTheme правит владелец core-client.
  */
 public final class HudTheme {
+    /**
+     * Перечитать цвета смысла из {@link PWPTheme} после смены режима цветового зрения ({@code TeamColors.apply}):
+     * поля ниже без {@code final} по той же причине, что и в теме.
+     */
+    public static void refreshPalette() {
+        VALUE_DANGER = PWPTheme.Text.DANGER;
+        HP_FILL = Colors.SUCCESS_LIGHT;
+        HP_LOW = Colors.DANGER;
+        REQUEST_ACCEPT = PWPTheme.Meaning.ACCEPT;
+        REQUEST_DECLINE = PWPTheme.Meaning.DECLINE;
+    }
+
     private HudTheme() {}
 
     // ------------------------------------------------------------ подложки (тактическое «стекло»)
@@ -29,7 +41,7 @@ public final class HudTheme {
     // ------------------------------------------------------------ текст
     public static final int LABEL = PWPTheme.Text.MUTED;
     public static final int VALUE = PWPTheme.Text.HEADING;
-    public static final int VALUE_DANGER = PWPTheme.Text.DANGER;
+    public static int VALUE_DANGER = PWPTheme.Text.DANGER;
     public static final int ACCENT = Colors.ACCENT;
 
     // ------------------------------------------------------------ полосы
@@ -39,8 +51,8 @@ public final class HudTheme {
     /** Хвост «отложенного» урона — светлый, поверх трека. */
     public static final int BAR_TRAIL = 0xCCE8D9C0;
 
-    public static final int HP_FILL = Colors.SUCCESS_LIGHT;
-    public static final int HP_LOW = Colors.DANGER;
+    public static int HP_FILL = Colors.SUCCESS_LIGHT;
+    public static int HP_LOW = Colors.DANGER;
     /** Доля HP, ниже которой полоса красная. */
     public static final float HP_LOW_FRACTION = 0.3F;
 
@@ -129,8 +141,8 @@ public final class HudTheme {
     public static final int REQUEST_PAD = 4;
     public static final int REQUEST_TITLE = PWPTheme.Text.PRIMARY;
     public static final int REQUEST_SUB = PWPTheme.Text.SECONDARY;
-    public static final int REQUEST_ACCEPT = PWPTheme.Meaning.ACCEPT;
-    public static final int REQUEST_DECLINE = PWPTheme.Meaning.DECLINE;
+    public static int REQUEST_ACCEPT = PWPTheme.Meaning.ACCEPT;
+    public static int REQUEST_DECLINE = PWPTheme.Meaning.DECLINE;
 
     // ------------------------------------------------------------ фишки и список в HUD (свод, раздел 6)
     /** Фишка с числом 40 × 10 (ФОБ: патроны — красная, стройка — жёлтая). */

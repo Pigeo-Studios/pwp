@@ -110,7 +110,8 @@ public final class BotPackets {
             boolean chaos,
             boolean look,
             String fire,
-            boolean saveStats)
+            boolean saveStats,
+            boolean partyBots)
             implements Net.C2S {
         public static void encode(Configure m, FriendlyByteBuf b) {
             b.writeUtf(m.blue, 8);
@@ -122,6 +123,7 @@ public final class BotPackets {
             b.writeBoolean(m.look);
             b.writeUtf(m.fire, 8);
             b.writeBoolean(m.saveStats);
+            b.writeBoolean(m.partyBots);
         }
 
         public static Configure decode(FriendlyByteBuf b) {
@@ -134,7 +136,9 @@ public final class BotPackets {
                     b.readBoolean(),
                     b.readBoolean(),
                     b.readUtf(8),
-                    b.readBoolean());
+                    b.readBoolean(),
+                    // хвостовое поле: клиент без него присылает пакет короче — флаг выключен, протокол прежний
+                    b.isReadable() && b.readBoolean());
         }
 
         @Override
@@ -161,6 +165,7 @@ public final class BotPackets {
                                     look,
                                     BotFire.byId(fire),
                                     saveStats,
+                                    partyBots,
                                     null)));
         }
     }

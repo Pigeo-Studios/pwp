@@ -34,9 +34,14 @@ public final class TicketNotices {
                 JsonObject o = JsonParser.parseString(json).getAsJsonObject();
                 Component text = Component.Serializer.fromJson(o.get("text").getAsString());
                 if (text == null) return;
-                boolean success =
-                        o.has("kind") && "success".equals(o.get("kind").getAsString());
-                UIToast.show("ticket_" + seq++, text, success ? UIToast.Kind.SUCCESS : UIToast.Kind.INFO, TOAST_MS);
+                String kind = o.has("kind") ? o.get("kind").getAsString() : "info";
+                UIToast.Kind k =
+                        switch (kind) {
+                            case "success" -> UIToast.Kind.SUCCESS;
+                            case "error" -> UIToast.Kind.ERROR;
+                            default -> UIToast.Kind.INFO;
+                        };
+                UIToast.show("ticket_" + seq++, text, k, TOAST_MS);
                 return;
             }
             boolean mine = ReportData.MINE_TYPE.equals(type) || FeedbackData.MINE_TYPE.equals(type);

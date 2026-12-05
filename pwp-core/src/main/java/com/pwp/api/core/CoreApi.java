@@ -470,6 +470,31 @@ public final class CoreApi {
         return get("/api/v1/quests/" + enc(uuid));
     }
 
+    /** Праздничный сезон для серверов: событие, фаза, моменты (перемирие) с наградой, флаги боя. */
+    public static CompletableFuture<JsonObject> getSeason() {
+        return get("/api/v1/network/season");
+    }
+
+    /** Праздничное событие игрока: валюта, магазин дня, «Ночной рынок», дорожка, задания события. */
+    public static CompletableFuture<JsonObject> getEventState(String uuid) {
+        return get("/api/v1/events/player/" + enc(uuid));
+    }
+
+    /** Купить вещь магазина дня / рынка (только сервер; цену и наличие проверяет core). */
+    public static CompletableFuture<JsonObject> buyEventItem(String uuid, String skinId) {
+        return post("/api/v1/events/buy", map("uuid", uuid, "skinId", skinId));
+    }
+
+    /** Момент события прошёл (перемирие): кто был в бою — получит награду момента. */
+    public static CompletableFuture<JsonObject> reportEventMoment(
+            String eventId, String momentId, java.util.List<String> uuids) {
+        java.util.Map<String, Object> body = new java.util.LinkedHashMap<>();
+        body.put("eventId", eventId);
+        body.put("momentId", momentId);
+        body.put("uuids", uuids);
+        return post("/api/v1/events/moment", body);
+    }
+
     /** «Баг или идея» (только сервер): {@code {kind, uuid, name, server, map, mode, pos, versions, text, log}}. */
     public static CompletableFuture<JsonObject> sendFeedback(JsonObject feedback) {
         return post("/api/v1/feedback", feedback);
@@ -595,6 +620,169 @@ public final class CoreApi {
     }
 
     // ====== HTTP ======
+
+    // ── Кланы (docs/SOCIAL_PLAN.md §2; ClanController core, только API-ключ сервера) ──
+
+    public static CompletableFuture<JsonObject> clanMe(String uuid) {
+        return get("/api/v1/clans/me/" + enc(uuid));
+    }
+
+    public static CompletableFuture<JsonObject> clanList(String query) {
+        return get("/api/v1/clans/list?q=" + enc(query == null ? "" : query));
+    }
+
+    public static CompletableFuture<JsonObject> clanTags(java.util.Collection<String> uuids) {
+        JsonObject o = new JsonObject();
+        JsonArray a = new JsonArray();
+        for (String u : uuids) a.add(u);
+        o.add("uuids", a);
+        return post("/api/v1/clans/tags", o);
+    }
+
+    /** Действие клана: {@code create|invite|apply|answer|member|leave|disband|edit|rename|chat}; тело с {@code uuid}. */
+    public static CompletableFuture<JsonObject> clanAction(String action, JsonObject body) {
+        return post("/api/v1/clans/" + action, body);
+    }
+
+    public static CompletableFuture<JsonObject> clanChatHistory(long clanId) {
+        return get("/api/v1/clans/chat/" + clanId);
+    }
+
+    public static CompletableFuture<JsonObject> clanChatFeed(java.util.Collection<Long> clans, long after) {
+        StringBuilder b = new StringBuilder();
+        for (Long id : clans) {
+            if (b.length() > 0) b.append(',');
+            b.append(id);
+        }
+        return get("/api/v1/clans/chat-feed?after=" + after + "&clans=" + b);
+    }
+
+    /** Цвета тегов и теги кланов по uuid: {@code {uuid: {t, c}}}. */
+    public static CompletableFuture<JsonObject> clanTagInfo(java.util.Collection<String> uuids) {
+        return post("/api/v1/clans/tag-info", uuidsBody(uuids));
+    }
+
+    // ── Сообщество: настройки, друзья, ЛС (docs/SOCIAL_PLAN.md §6; SocialController core) ──
+
+    /** Действующие настройки сообщества: {@code {values: {ключ: число}}}. */
+    public static CompletableFuture<JsonObject> socialConfig() {
+        return get("/api/v1/social/config");
+    }
+
+    /** Поля настроек с границами — форма админа. */
+    public static CompletableFuture<JsonObject> adminSocialConfig() {
+        return get("/api/v1/admin/social/config");
+    }
+
+    public static CompletableFuture<JsonObject> adminSocialConfigSet(String key, int value, String by) {
+        JsonObject o = new JsonObject();
+        o.addProperty("key", key);
+        o.addProperty("value", value);
+        o.addProperty("by", by);
+        return post("/api/v1/admin/social/config", o);
+    }
+
+    /** Друзья игрока (со статусом «в лобби / в матче / не в сети»), заявки, блок-лист, недавние. */
+    public static CompletableFuture<JsonObject> friends(String uuid) {
+        return get("/api/v1/social/friends/" + enc(uuid));
+    }
+
+    /**
+     * Действие с друзьями: {@code request|answer|cancel|remove|block|unblock}; тело с {@code uuid}, {@code name} и
+     * {@code target}/{@code targetUuid}/{@code from}/{@code accept}.
+     */
+    public static CompletableFuture<JsonObject> friendAction(String action, JsonObject body) {
+        return post("/api/v1/social/friends/" + action, body);
+    }
+
+    public static CompletableFuture<JsonObject> directMessage(String uuid, String name, String to, String text) {
+        JsonObject o = new JsonObject();
+        o.addProperty("uuid", uuid);
+        o.addProperty("name", name);
+        o.addProperty("to", to);
+        o.addProperty("text", text);
+        return post("/api/v1/social/dm", o);
+    }
+
+    public static CompletableFuture<JsonObject> directHistory(String uuid, String other) {
+        return get("/api/v1/social/dm/" + enc(uuid) + "/" + enc(other));
+    }
+
+    /** Новые ЛС и события для онлайна сервера; {@code -1} — первый опрос (вернёт только «с какого места»). */
+    public static CompletableFuture<JsonObject> socialFeed(
+            java.util.Collection<String> uuids, long afterDm, long afterEvent) {
+        JsonObject o = uuidsBody(uuids);
+        o.addProperty("afterDm", afterDm);
+        o.addProperty("afterEvent", afterEvent);
+        return post("/api/v1/social/feed", o);
+    }
+
+    /** Друзья и блок-листы онлайна: {@code {friends: {uuid: [uuid…]}, blocked: {uuid: [uuid…]}}}. */
+    public static CompletableFuture<JsonObject> socialRelations(java.util.Collection<String> uuids) {
+        return post("/api/v1/social/relations", uuidsBody(uuids));
+    }
+
+    private static JsonObject uuidsBody(java.util.Collection<String> uuids) {
+        JsonObject o = new JsonObject();
+        JsonArray a = new JsonArray();
+        for (String u : uuids) a.add(u);
+        o.add("uuids", a);
+        return o;
+    }
+
+    // ── Турниры (docs/SOCIAL_PLAN.md §3; TournamentController core) ──
+
+    public static CompletableFuture<JsonObject> tournamentsMe(String uuid) {
+        return get("/api/v1/tournaments/me/" + enc(uuid));
+    }
+
+    /** Страница турнира с составами (uuid + ник); {@code admin} — с черновиками. */
+    public static CompletableFuture<JsonObject> tournamentView(long id, boolean admin) {
+        return get(admin ? "/api/v1/admin/tournaments/" + id : "/api/v1/tournaments/view/" + id);
+    }
+
+    /** Действие игрока: {@code register|join|leave}; тело с {@code uuid}, {@code id}. */
+    public static CompletableFuture<JsonObject> tournamentAction(String action, JsonObject body) {
+        return post("/api/v1/tournaments/" + action, body);
+    }
+
+    public static CompletableFuture<JsonObject> tournamentsPending() {
+        return get("/api/v1/tournaments/pending");
+    }
+
+    public static CompletableFuture<JsonObject> tournamentClaim(long id, int match, String server) {
+        JsonObject o = new JsonObject();
+        o.addProperty("id", id);
+        o.addProperty("match", match);
+        o.addProperty("server", server);
+        return post("/api/v1/tournaments/claim", o);
+    }
+
+    public static CompletableFuture<JsonObject> tournamentRelease(long id, int match) {
+        JsonObject o = new JsonObject();
+        o.addProperty("id", id);
+        o.addProperty("match", match);
+        return post("/api/v1/tournaments/release", o);
+    }
+
+    /** Итог с сервера матча. */
+    public static CompletableFuture<JsonObject> tournamentResult(long id, int match, long winner, String by) {
+        JsonObject o = new JsonObject();
+        o.addProperty("id", id);
+        o.addProperty("match", match);
+        o.addProperty("winner", winner);
+        o.addProperty("by", by);
+        return post("/api/v1/tournaments/result", o);
+    }
+
+    public static CompletableFuture<JsonObject> adminTournaments() {
+        return get("/api/v1/admin/tournaments");
+    }
+
+    /** Управление: {@code status} {status, by}, {@code result} {match, winner, by}, {@code reset} {match}. */
+    public static CompletableFuture<JsonObject> adminTournament(long id, String action, JsonObject body) {
+        return post("/api/v1/admin/tournaments/" + id + "/" + action, body);
+    }
 
     private static CompletableFuture<JsonObject> get(String path) {
         return send("GET", path, null);

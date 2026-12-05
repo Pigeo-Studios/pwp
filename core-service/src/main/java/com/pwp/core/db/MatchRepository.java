@@ -32,13 +32,8 @@ public class MatchRepository {
             ps.close();
 
             if (match.players != null) {
-                ps = c.prepareStatement(
-                        "INSERT INTO match_players (match_id, uuid, team, kills, deaths, assists, score, " +
-                                "vehicle_kills, captures, revives, shots_fired, shots_hit, " +
-                                "damage_dealt, healing_done, supplies_delivered, longest_kill, " +
-                                "role, squad_id, was_squad_leader, " +
-                                "vehicles_destroyed, air_vehicles_destroyed, headshots) " +
-                                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+                // базовые колонки, затем счётчики MatchPlayerColumns.MATCH (у старого мода — нули)
+                ps = c.prepareStatement(MatchPlayerColumns.insertSql());
                 for (MatchPlayer mp : match.players) {
                     ps.setLong(1, matchId);
                     ps.setString(2, mp.uuid);
@@ -62,6 +57,8 @@ public class MatchRepository {
                     ps.setInt(20, mp.vehiclesDestroyed);
                     ps.setInt(21, mp.airVehiclesDestroyed);
                     ps.setInt(22, mp.headshots);
+                    int i = MatchPlayerColumns.BASE.size() + 1;
+                    for (MatchPlayerColumns.Col<MatchPlayer> col : MatchPlayerColumns.MATCH) ps.setLong(i++, col.of(mp));
                     ps.addBatch();
                 }
                 ps.executeBatch();

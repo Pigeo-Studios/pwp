@@ -174,8 +174,17 @@ class CosmeticRulesTest {
                         : "pwp_cosmetics.patch." + e.skinId();
                 assertTrue(o.has(key), lang + ": " + key);
             }
-            for (String kind : List.of("founder", "level", "medic", "logistics", "leader", "quest", "price", "special"))
-                assertTrue(o.has("pwp_cosmetics.how." + kind), lang + ": how." + kind);
+            for (String kind : List.of(
+                    "founder",
+                    "level",
+                    "medic",
+                    "logistics",
+                    "leader",
+                    "quest",
+                    "price",
+                    "special",
+                    "tournament_win",
+                    "tournament_final")) assertTrue(o.has("pwp_cosmetics.how." + kind), lang + ": how." + kind);
         }
     }
 

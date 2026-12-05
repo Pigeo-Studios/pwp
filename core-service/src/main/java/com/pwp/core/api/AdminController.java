@@ -1,6 +1,7 @@
 package com.pwp.core.api;
 
 import com.pwp.core.CoreApplication;
+import com.pwp.core.anticheat.AnticheatPolicy;
 import com.pwp.core.db.DatabaseManager;
 import com.pwp.core.db.PlayerRepository;
 import com.pwp.core.db.PunishmentRepository;
@@ -109,7 +110,7 @@ public class AdminController {
                 ctx.json(ApiResponse.error("invalid role: " + String.join(", ", valid))); return;
             }
             PlayerRepository.setRole(req.uuid, req.role);
-            PlayerRepository.log(req.uuid, "role_change", com.pwp.core.auth.ClientIp.of(ctx), "new role: " + req.role);
+            PlayerRepository.log(req.uuid, "role_change", com.pwp.core.auth.ClientIp.of(ctx), "new role: " + req.role + " by " + adminName(ctx));
             ctx.json(ApiResponse.ok("role changed to " + req.role));
         });
 
@@ -210,6 +211,8 @@ public class AdminController {
                 + "JOIN (SELECT player_uuid, MAX(id) AS max_id FROM punishment_history "
                 + "      WHERE type IN ('BAN', 'UNBAN') GROUP BY player_uuid) m ON ph.id = m.max_id "
                 + "JOIN players p ON p.uuid = ph.player_uuid "
+                // актуальное состояние: последняя запись — BAN и он не истёк (UNBAN не показываем)
+                + "WHERE ph.type = 'BAN' AND (ph.expires_at IS NULL OR ph.expires_at > CURRENT_TIMESTAMP) "
                 + "ORDER BY ph.id DESC LIMIT 200";
             try (var c = com.pwp.core.db.DatabaseManager.getConnection();
                  var ps = c.prepareStatement(sql);
@@ -257,15 +260,25 @@ public class AdminController {
             verifyAdmin(ctx);
             int limit = Math.min(parseInt(ctx.queryParam("limit"), 50), 200);
             int offset = Math.max(parseInt(ctx.queryParam("offset"), 0), 0);
+            Integer minSev = ctx.queryParam("minSeverity") == null ? null : parseInt(ctx.queryParam("minSeverity"), 0);
+            Integer since = ctx.queryParam("sinceHours") == null ? null : parseInt(ctx.queryParam("sinceHours"), 0);
+            AnticheatPolicy.Filter f = AnticheatPolicy.detectionFilter(ctx.queryParam("type"), ctx.queryParam("player"),
+                minSev, ctx.queryParam("source"), ctx.queryParam("verdict"), since,
+                !"1".equals(ctx.queryParam("withAlive")));
             List<Map<String, Object>> items = new ArrayList<>();
+            long total = 0;
+            String from = " FROM anticheat_detections d LEFT JOIN players p ON p.uuid = d.player_uuid" + f.where();
             String sql = "SELECT d.id, d.player_uuid, p.nickname, d.launch_token, d.source, d.type, "
-                + "d.signature, d.details, d.severity, d.created_at "
-                + "FROM anticheat_detections d LEFT JOIN players p ON p.uuid = d.player_uuid "
-                + "ORDER BY d.id DESC LIMIT ? OFFSET ?";
+                + "d.signature, d.details, d.severity, d.created_at, d.verdict, d.verdict_by"
+                + from + " ORDER BY d.id DESC LIMIT ? OFFSET ?";
             try (var c = com.pwp.core.db.DatabaseManager.getConnection();
+                 var cnt = c.prepareStatement("SELECT COUNT(*)" + from);
                  var ps = c.prepareStatement(sql)) {
-                ps.setInt(1, limit);
-                ps.setInt(2, offset);
+                int i = 1;
+                for (Object v : f.params()) { cnt.setObject(i, v); ps.setObject(i, v); i++; }
+                try (var rs = cnt.executeQuery()) { if (rs.next()) total = rs.getLong(1); }
+                ps.setInt(i++, limit);
+                ps.setInt(i, offset);
                 try (var rs = ps.executeQuery()) {
                     while (rs.next()) {
                         Map<String, Object> m = new HashMap<>();
@@ -279,14 +292,64 @@ public class AdminController {
                         m.put("details", rs.getString("details"));
                         m.put("severity", rs.getInt("severity"));
                         m.put("created_at", String.valueOf(rs.getTimestamp("created_at")));
+                        m.put("verdict", rs.getString("verdict"));
+                        m.put("verdict_by", rs.getString("verdict_by"));
                         items.add(m);
                     }
                 }
             } catch (Exception e) {
-                ctx.json(ApiResponse.error("detections load failed: " + e.getMessage()));
+                log.warn("detections load failed", e);
+                ctx.json(ApiResponse.error("detections load failed"));
                 return;
             }
-            ctx.json(ApiResponse.ok(Map.of("items", items, "total", items.size())));
+            ctx.json(ApiResponse.ok(Map.of("items", items, "total", total)));
+        });
+
+        // ── Вердикт модератора по детекту: ложное срабатывание / подтверждён / снять ──
+        app.post("/api/v1/admin/anticheat/detections/{id}/verdict", ctx -> {
+            verifyAdmin(ctx);
+            long id = parseInt(ctx.pathParam("id"), 0);
+            VerdictReq req = ctx.bodyAsClass(VerdictReq.class);
+            String verdict = req == null || req.verdict == null || req.verdict.isBlank() ? null : req.verdict;
+            if (id <= 0 || (verdict != null && !AnticheatPolicy.VERDICTS.contains(verdict))) {
+                ctx.status(400).json(ApiResponse.error("bad verdict"));
+                return;
+            }
+            String by = adminName(ctx, req == null ? null : req.by);
+            try (var c = com.pwp.core.db.DatabaseManager.getConnection();
+                 var ps = c.prepareStatement("UPDATE anticheat_detections SET verdict = ?, verdict_by = ? WHERE id = ?")) {
+                ps.setString(1, verdict);
+                ps.setString(2, verdict == null ? null : by);
+                ps.setLong(3, id);
+                if (ps.executeUpdate() == 0) { ctx.status(404).json(ApiResponse.error("not found")); return; }
+            } catch (Exception e) {
+                log.warn("verdict failed", e);
+                ctx.json(ApiResponse.error("verdict failed"));
+                return;
+            }
+            log.info("AC verdict: detection={} verdict={} by={}", id, verdict, by);
+            ctx.json(ApiResponse.ok(Map.of("id", id, "verdict", verdict == null ? "" : verdict)));
+        });
+
+        // ── Запрос кадра экрана у игрока (модератор). Запрос = запись аудита; агент снимет
+        //    кадр на ближайшем heartbeat (если игра запущена в течение 10 минут). ──
+        app.post("/api/v1/admin/anticheat/screenshot-request", ctx -> {
+            verifyAdmin(ctx);
+            ShotRequestReq req = ctx.bodyAsClass(ShotRequestReq.class);
+            if (req == null || req.uuid == null || req.uuid.isBlank()) {
+                ctx.status(400).json(ApiResponse.error("uuid required"));
+                return;
+            }
+            String reason = req.reason == null ? "" : req.reason.trim();
+            if (reason.isEmpty()) {
+                ctx.status(400).json(ApiResponse.error("reason required"));
+                return;
+            }
+            Player target = PlayerRepository.findByUuid(req.uuid.trim());
+            if (target == null) { ctx.status(404).json(ApiResponse.error("player not found")); return; }
+            String id = AnticheatController.createShotRequest(target.uuid, adminName(ctx, req.by), "модератор: " + reason);
+            if (id == null) { ctx.json(ApiResponse.error("request failed")); return; }
+            ctx.json(ApiResponse.ok(Map.of("id", id, "online", hasLiveSession(target.uuid))));
         });
 
         app.get("/api/v1/admin/anticheat/signatures", ctx -> {
@@ -391,12 +454,19 @@ public class AdminController {
             verifyAdmin(ctx);
             int limit = Math.min(parseInt(ctx.queryParam("limit"), 50), 200);
             List<Map<String, Object>> items = new ArrayList<>();
-            String sql = "SELECT s.id, s.player_uuid, p.nickname, s.width, s.height, s.created_at "
+            String uuid = ctx.queryParam("uuid");
+            boolean byPlayer = uuid != null && !uuid.isBlank();
+            String sql = "SELECT s.id, s.player_uuid, p.nickname, s.width, s.height, s.created_at, "
+                + "s.requested_by, s.reason, rp.nickname AS requested_by_name "
                 + "FROM anticheat_screenshots s LEFT JOIN players p ON p.uuid = s.player_uuid "
+                + "LEFT JOIN players rp ON rp.uuid = s.requested_by "
+                + (byPlayer ? "WHERE s.player_uuid = ? " : "")
                 + "ORDER BY s.id DESC LIMIT ?";
             try (var c = com.pwp.core.db.DatabaseManager.getConnection();
                  var ps = c.prepareStatement(sql)) {
-                ps.setInt(1, limit);
+                int i = 1;
+                if (byPlayer) ps.setString(i++, uuid.trim());
+                ps.setInt(i, limit);
                 try (var rs = ps.executeQuery()) {
                     while (rs.next()) {
                         Map<String, Object> m = new HashMap<>();
@@ -406,6 +476,10 @@ public class AdminController {
                         m.put("width", rs.getInt("width"));
                         m.put("height", rs.getInt("height"));
                         m.put("created_at", String.valueOf(rs.getTimestamp("created_at")));
+                        String rb = rs.getString("requested_by");
+                        String rbName = rs.getString("requested_by_name");
+                        m.put("requested_by", rbName != null ? rbName : rb);
+                        m.put("reason", rs.getString("reason"));
                         items.add(m);
                     }
                 }
@@ -437,7 +511,8 @@ public class AdminController {
                 return;
             }
             ctx.contentType("image/jpeg");
-            ctx.result(new java.io.FileInputStream(f).readAllBytes());
+            ctx.header("Cache-Control", "private, max-age=3600");
+            ctx.result(java.nio.file.Files.readAllBytes(f.toPath()));
         });
 
         app.get("/api/v1/admin/anticheat/sessions", ctx -> {
@@ -499,7 +574,7 @@ public class AdminController {
             String q = ctx.queryParam("q");
             List<Map<String, Object>> items = new ArrayList<>();
             String sql = "SELECT uuid, nickname, login, role, is_banned, ban_reason, banned_until, last_ip, hwid, "
-                + "first_join, last_join FROM players";
+                + "donate_tier, first_join, last_join FROM players";
             if (q != null && !q.isEmpty()) {
                 sql += " WHERE nickname LIKE ? OR login LIKE ? OR uuid LIKE ?";
             }
@@ -535,6 +610,7 @@ public class AdminController {
                         m.put("ban_reason", isBanned ? rs.getString("ban_reason") : null);
                         m.put("last_ip", rs.getString("last_ip"));
                         m.put("hwid", rs.getString("hwid"));
+                        m.put("donate_tier", rs.getString("donate_tier"));
                         m.put("first_join", rs.getTimestamp("first_join") == null ? null : String.valueOf(rs.getTimestamp("first_join")));
                         m.put("last_join", rs.getTimestamp("last_join") == null ? null : String.valueOf(rs.getTimestamp("last_join")));
                         items.add(m);
@@ -546,6 +622,123 @@ public class AdminController {
             }
             ctx.json(ApiResponse.ok(items));
         });
+
+        // ── Донат-тир (NONE снимает) ──
+        app.post("/api/v1/admin/set-donate-tier", ctx -> {
+            verifyAdmin(ctx);
+            DonateTierReq req = ctx.bodyAsClass(DonateTierReq.class);
+            String tier;
+            try {
+                tier = AnticheatPolicy.donateTierForDb(req == null ? null : req.tier);
+            } catch (IllegalArgumentException e) {
+                ctx.status(400).json(ApiResponse.error("unknown tier"));
+                return;
+            }
+            if (req == null || req.uuid == null || req.uuid.isBlank()) {
+                ctx.status(400).json(ApiResponse.error("uuid required"));
+                return;
+            }
+            try (var c = com.pwp.core.db.DatabaseManager.getConnection();
+                 var ps = c.prepareStatement("UPDATE players SET donate_tier = ? WHERE uuid = ?")) {
+                ps.setString(1, tier);
+                ps.setString(2, req.uuid.trim());
+                if (ps.executeUpdate() == 0) { ctx.status(404).json(ApiResponse.error("player not found")); return; }
+            } catch (Exception e) {
+                log.warn("set donate tier failed", e);
+                ctx.json(ApiResponse.error("set donate tier failed"));
+                return;
+            }
+            log.info("donate tier: player={} tier={} by={}", req.uuid, tier, adminName(ctx));
+            ctx.json(ApiResponse.ok(Map.of("uuid", req.uuid.trim(), "tier", tier == null ? "NONE" : tier)));
+        });
+
+        // ── Карточка игрока для веб-модерации: роль, бан, HWID, донат-тир, игра сейчас, счётчики
+        //    античита. Списки (наказания, жалобы, баги, детекты, кадры) — свои эндпоинты. ──
+        app.get("/api/v1/admin/player/{uuid}/card", ctx -> {
+            verifyAdmin(ctx);
+            String uuid = ctx.pathParam("uuid").trim();
+            Map<String, Object> m = new HashMap<>();
+            try (var c = com.pwp.core.db.DatabaseManager.getConnection()) {
+                String hwid = null;
+                try (var ps = c.prepareStatement("SELECT uuid, nickname, login, role, is_banned, ban_reason, banned_until, "
+                        + "hwid, donate_tier, first_join, last_join FROM players WHERE uuid = ?")) {
+                    ps.setString(1, uuid);
+                    try (var rs = ps.executeQuery()) {
+                        if (!rs.next()) { ctx.status(404).json(ApiResponse.error("player not found")); return; }
+                        hwid = rs.getString("hwid");
+                        m.put("uuid", rs.getString("uuid"));
+                        m.put("nickname", rs.getString("nickname"));
+                        m.put("login", rs.getString("login"));
+                        m.put("role", rs.getString("role"));
+                        m.put("is_banned", rs.getBoolean("is_banned"));
+                        m.put("ban_reason", rs.getString("ban_reason"));
+                        m.put("banned_until", rs.getTimestamp("banned_until") == null ? null : String.valueOf(rs.getTimestamp("banned_until")));
+                        m.put("hwid", hwid);
+                        m.put("donate_tier", rs.getString("donate_tier"));
+                        m.put("first_join", rs.getTimestamp("first_join") == null ? null : String.valueOf(rs.getTimestamp("first_join")));
+                        m.put("last_join", rs.getTimestamp("last_join") == null ? null : String.valueOf(rs.getTimestamp("last_join")));
+                    }
+                }
+                boolean hwidBanned = false;
+                if (hwid != null && !hwid.isEmpty()) {
+                    try (var ps = c.prepareStatement("SELECT 1 FROM hwid_bans WHERE hwid = ? "
+                            + "AND (banned_until IS NULL OR banned_until > CURRENT_TIMESTAMP) LIMIT 1")) {
+                        ps.setString(1, hwid);
+                        try (var rs = ps.executeQuery()) { hwidBanned = rs.next(); }
+                    }
+                }
+                m.put("hwid_banned", hwidBanned);
+                try (var ps = c.prepareStatement("SELECT COUNT(*), SUM(CASE WHEN verdict IS NULL THEN 1 ELSE 0 END) "
+                        + "FROM anticheat_detections WHERE player_uuid = ? AND type <> 'agent-alive'")) {
+                    ps.setString(1, uuid);
+                    try (var rs = ps.executeQuery()) {
+                        rs.next();
+                        m.put("detections", rs.getLong(1));
+                        m.put("detections_open", rs.getLong(2));
+                    }
+                }
+                try (var ps = c.prepareStatement("SELECT COUNT(*) FROM anticheat_screenshots WHERE player_uuid = ?")) {
+                    ps.setString(1, uuid);
+                    try (var rs = ps.executeQuery()) { rs.next(); m.put("screenshots", rs.getLong(1)); }
+                }
+            } catch (Exception e) {
+                log.warn("player card failed", e);
+                ctx.json(ApiResponse.error("player card failed"));
+                return;
+            }
+            m.put("in_game", hasLiveSession(uuid));
+            ctx.json(ApiResponse.ok(m));
+        });
+    }
+
+    /** Кто действует (для аудита): uuid модератора-сессии или «api-key». */
+    private static String adminName(io.javalin.http.Context ctx) {
+        return adminName(ctx, null);
+    }
+
+    /**
+     * То же, с подписью из тела запроса ({@code by}) для вызовов по API-ключу (веб-модерация,
+     * боты): «key:<подпись>». У сессии подпись не нужна — её uuid уже известен.
+     */
+    private static String adminName(io.javalin.http.Context ctx, String by) {
+        String uuid = ctx.attribute("adminUuid");
+        if (uuid != null) return uuid;
+        if (by == null || by.isBlank()) return "api-key";
+        String b = by.trim().replaceAll("[^\\p{L}\\p{N}_ .-]", "");
+        return "key:" + (b.length() > 32 ? b.substring(0, 32) : b);
+    }
+
+    /** Игра игрока сейчас запущена: сессия античита с heartbeat за последние 3 минуты. */
+    private static boolean hasLiveSession(String uuid) {
+        try (var c = com.pwp.core.db.DatabaseManager.getConnection();
+             var ps = c.prepareStatement("SELECT 1 FROM anticheat_sessions WHERE player_uuid = ? AND revoked = 0 "
+                 + "AND last_heartbeat > DATE_SUB(CURRENT_TIMESTAMP, INTERVAL 3 MINUTE) LIMIT 1")) {
+            ps.setString(1, uuid);
+            try (var rs = ps.executeQuery()) { return rs.next(); }
+        } catch (Exception e) {
+            log.warn("live session check failed", e);
+            return false;
+        }
     }
 
     public static void verifyAdmin(io.javalin.http.Context ctx) {
@@ -632,5 +825,8 @@ public class AdminController {
     public static class ResolveResetReq { public int resetId; public String adminUuid; public String status; }
     public static class BroadcastReq { public String adminUuid; public String message; }
     public static class DeleteAccountReq { public String uuid; public long telegramId; }
+    public static class VerdictReq { public String verdict; public String by; }
+    public static class ShotRequestReq { public String uuid; public String reason; public String by; }
+    public static class DonateTierReq { public String uuid; public String tier; }
     public static class SigReq { public String kind; public String pattern; public String matchType; public String hash; public int severity; }
 }

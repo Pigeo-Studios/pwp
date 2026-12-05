@@ -32,6 +32,14 @@ class VehicleRadialPlanTest {
     }
 
     @Test
+    void rangeActionsStayOnRing() {
+        // «Стрельбище»: починить и вернуть — на первом кольце, а не теряются (план кладёт только известные действия)
+        List<Node> plan = VehicleRadialPlan.plan(
+                List.of("enter", "range_repair", "range_reset", "claim"), true, List.of(), List.of());
+        assertEquals(List.of("engine", "enter", "range_repair", "range_reset", "claim"), ids(plan));
+    }
+
+    @Test
     void splitIsFolderEvenAlone() {
         List<Node> plan = VehicleRadialPlan.plan(List.of("load_split", "enter"), false, List.of(), List.of());
         assertEquals(List.of("enter", "SPLIT"), ids(plan));

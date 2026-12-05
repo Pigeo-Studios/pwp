@@ -39,8 +39,11 @@ public class PacketHandler {
     // 23 — в TeamResult секунды кулдауна смены команды (причина с секундами в меню K)
     // 24 — прикапывание мин (MineBurialService)
     // 25 — наблюдение модератора (ObserverPackets)
-    // 28 (04.12.2026) — слой матча: небо клиенту и ПНВ (LayerSkyService)
-    private static final String PROTOCOL_VERSION = "28";
+    // 27 — раненый видит подъём, голосование за дивизию, строка командира
+    // 28 — «Режиссёр»: съёмка на ботах (DirectorPackets)
+    // 29 (05.12.2026) — слой матча: небо клиенту и ПНВ (LayerSkyService)
+    // 30 (05.12.2026) — «Стрельбище»: заезд по трассе и трасса водителю (RangePackets)
+    private static final String PROTOCOL_VERSION = "30";
 
     public static final SimpleChannel INSTANCE = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("pwpwarfare:main"),
@@ -420,8 +423,12 @@ public class PacketHandler {
         id = com.pigeostudios.pwp.warfare.server.DivisionVoteService.register(INSTANCE, id);
         // строка командира: сложить полномочия / снять кандидатуру (только C2S, старым клиентам не мешает)
         id = com.pigeostudios.pwp.warfare.squad.CommanderOfficeService.register(INSTANCE, id);
-        // 28 (04.12.2026): слой матча — время/погода/туман клиенту, клавиша ПНВ (docs/LAYERS_PLAN.md)
+        // 28 (04.12.2026): «Режиссёр» — киты, экипажи, колонна, дубль, сцены, погода, поза камеры (только C2S, ADMIN)
+        id = com.pigeostudios.pwp.warfare.director.DirectorPackets.register(INSTANCE, id);
+        // 29 (05.12.2026): слой матча — время/погода/туман клиенту, клавиша ПНВ (docs/LAYERS_PLAN.md)
         id = com.pigeostudios.pwp.warfare.server.LayerSkyService.register(INSTANCE, id);
+        // 30 (05.12.2026): «Стрельбище» — заезд по трассе и ворота водителю
+        id = com.pigeostudios.pwp.warfare.server.RangePackets.register(INSTANCE, id);
     }
 
     private static String getFactionName(String currentFaction, boolean isBlue) {

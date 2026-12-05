@@ -33,6 +33,8 @@ public final class Bots {
     private static boolean quiet;
 
     private static volatile boolean occupySlots = true;
+    /** Тест: болванчики вступают в пати (вкладка «Боты», выключено по умолчанию). */
+    private static volatile boolean partyBots;
 
     private Bots() {}
 
@@ -58,6 +60,20 @@ public final class Bots {
 
     public static void setOccupySlots(boolean occupy) {
         occupySlots = occupy;
+    }
+
+    public static void setPartyBots(boolean on) {
+        partyBots = on;
+    }
+
+    /** Тестовый флаг «болванчики в пати»: без него пати, кланы и составы болванчиков не знают. */
+    public static boolean partyBots() {
+        return partyBots;
+    }
+
+    /** Может ли игрок быть в пати: человек — всегда, болванчик — только при тестовом флаге. */
+    public static boolean partyAllowed(Player player) {
+        return partyBots || !isBot(player);
     }
 
     public static boolean occupiesSlot(Player player) {

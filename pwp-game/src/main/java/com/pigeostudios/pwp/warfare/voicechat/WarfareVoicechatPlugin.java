@@ -71,6 +71,34 @@ public class WarfareVoicechatPlugin implements VoicechatPlugin {
         }
     }
 
+    /** Дальше этого участник пати слышит пати «по рации» (ближе и так слышит обычный голос — не дублируем). */
+    private static final double PARTY_NEAR_SQ = 24.0 * 24.0;
+
+    /**
+     * Голос пати в лобби ({@code docs/SOCIAL_PLAN.md} §1.7): у игроков без команды участники пати слышат друг друга
+     * на любом расстоянии. В матче канал пати не работает (как в Squad: отряд и команда).
+     */
+    private void partyVoice(MicrophonePacketEvent event, ServerPlayer sender, UUID senderId) {
+        if (!com.pwp.lobby.party.PartyService.enabled()) return;
+        com.pwp.api.social.PartyBook.Party party =
+                com.pwp.lobby.party.PartyService.book().partyOf(senderId.toString());
+        if (party == null) return;
+        for (String id : party.memberIds()) {
+            if (id.equals(senderId.toString())) continue;
+            ServerPlayer member = sender.server.getPlayerList().getPlayer(UUID.fromString(id));
+            if (member == null || member.getTeam() != null) continue;
+            if (member.level() == sender.level() && member.distanceToSqr(sender) < PARTY_NEAR_SQ) continue;
+            VoicechatConnection conn = serverApi.getConnectionOf(member.getUUID());
+            if (conn == null) continue;
+            serverApi.sendStaticSoundPacketTo(
+                    conn,
+                    event.getPacket()
+                            .staticSoundPacketBuilder()
+                            .channelId(senderId)
+                            .build());
+        }
+    }
+
     private void onMicPacket(MicrophonePacketEvent event) {
         try {
             if (serverApi == null || ServerLifecycleHooks.getCurrentServer() == null) {
@@ -97,6 +125,7 @@ public class WarfareVoicechatPlugin implements VoicechatPlugin {
             String pName = sender.getScoreboardName();
             String senderTeam = sender.getTeam() != null ? sender.getTeam().getName() : null;
             if (senderTeam == null) {
+                partyVoice(event, sender, playerUuid);
                 return;
             }
 

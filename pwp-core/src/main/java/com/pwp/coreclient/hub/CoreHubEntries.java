@@ -1,6 +1,7 @@
 package com.pwp.coreclient.hub;
 
 import com.pwp.api.security.AccessLevel;
+import com.pwp.coreclient.PlayerData;
 import com.pwp.coreclient.admin.AdminPanel;
 import com.pwp.coreclient.gui.StatsScreen;
 import com.pwp.coreclient.gui.screens.PWPCommunityScreen;
@@ -13,6 +14,7 @@ import com.pwp.coreclient.ui.UIIcon;
 import com.pwp.cosmetics.gui.SkinInventoryScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.OptionsScreen;
+import net.minecraft.network.chat.Component;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 
@@ -91,6 +93,15 @@ public final class CoreHubEntries {
                 com.pwp.coreclient.gui.screens.PWPQuestsScreen::new,
                 CoreHubEntries::online,
                 null);
+        // праздничные события: валюта, магазин дня (как в Valorant), дорожка, задания (docs/HOLIDAY_EVENTS_PLAN.md)
+        PwpHub.register(
+                PwpHub.Section.PROFILE,
+                "event",
+                14,
+                UIIcon.STAR,
+                com.pwp.cosmetics.gui.EventScreen::new,
+                CoreHubEntries::online,
+                null);
 
         // СООБЩЕСТВО
         PwpHub.register(
@@ -99,6 +110,42 @@ public final class CoreHubEntries {
                 10,
                 UIIcon.WARNING,
                 PWPCommunityScreen::new,
+                CoreHubEntries::online,
+                null);
+        // друзья (docs/SOCIAL_PLAN.md §6.2): кто в сети и где, личные сообщения, позвать в пати, «к другу» в матч
+        PwpHub.register(
+                PwpHub.Section.COMMUNITY,
+                "friends",
+                2,
+                UIIcon.CHAT,
+                com.pwp.coreclient.social.PWPFriendsScreen::new,
+                CoreHubEntries::online,
+                null);
+        // пати (docs/SOCIAL_PLAN.md §1): собрать друзей в лобби и идти вместе в матч, команду и отряд
+        PwpHub.register(
+                PwpHub.Section.COMMUNITY,
+                "party",
+                3,
+                UIIcon.PROFILE,
+                com.pwp.coreclient.social.PWPPartyScreen::new,
+                CoreHubEntries::online,
+                null);
+        // кланы (docs/SOCIAL_PLAN.md §2): тег у ника, состав, чат клана, рейтинг сезона
+        PwpHub.register(
+                PwpHub.Section.COMMUNITY,
+                "clan",
+                4,
+                UIIcon.SHIELD,
+                com.pwp.coreclient.social.PWPClanScreen::new,
+                CoreHubEntries::online,
+                null);
+        // турниры (docs/SOCIAL_PLAN.md §3): сетка, заявка клана или сборной, «В бой», судья
+        PwpHub.register(
+                PwpHub.Section.COMMUNITY,
+                "tournaments",
+                5,
+                UIIcon.STAR,
+                com.pwp.coreclient.social.PWPTournamentScreen::new,
                 CoreHubEntries::online,
                 null);
         // этап 7 беты: «Баг или идея» — с координатами, картой, версиями и хвостом лога
@@ -113,6 +160,15 @@ public final class CoreHubEntries {
 
         // НАСТРОЙКИ
         PwpHub.register(PwpHub.Section.SETTINGS, "ui", 10, UIIcon.SLIDERS, PWPUiSettingsScreen::new, null, null);
+        // «Цвета и дальтонизм» (docs/COLORBLIND.md): режим цветового зрения с предпросмотром
+        PwpHub.register(
+                PwpHub.Section.SETTINGS,
+                "colors",
+                15,
+                UIIcon.SHAPE_DIAMOND,
+                com.pwp.coreclient.gui.screens.ColorVisionScreen::new,
+                null,
+                null);
         PwpHub.register(PwpHub.Section.SETTINGS, "controls", 20, UIIcon.KEYBOARD, PWPControlsScreen::new, null, null);
         PwpHub.register(
                 PwpHub.Section.SETTINGS,
@@ -163,6 +219,16 @@ public final class CoreHubEntries {
                 com.pwp.cosmetics.gui.CosmeticAdminScreen::new,
                 () -> AdminPanel.level().atLeast(AccessLevel.ADMIN),
                 null);
+        // настройки сообщества (docs/SOCIAL_PLAN.md §6.6): пати, кланы, друзья, Discord — значения в core для всех
+        // серверов
+        PwpHub.register(
+                PwpHub.Section.ADMIN,
+                "social_cfg",
+                67,
+                UIIcon.SLIDERS,
+                com.pwp.coreclient.social.SocialConfigScreen::new,
+                () -> AdminPanel.level().atLeast(AccessLevel.ADMIN),
+                null);
         // кейсы: содержимое из каталога списком, ступень и вес кнопками, проценты сразу (без ввода id)
         PwpHub.register(
                 PwpHub.Section.ADMIN,
@@ -172,5 +238,49 @@ public final class CoreHubEntries {
                 com.pwp.cosmetics.gui.CaseAdminScreen::new,
                 () -> AdminPanel.level().atLeast(AccessLevel.ADMIN),
                 null);
+        // ОФОРМЛЕНИЕ ПЛИТОК (05.12): размер, обложка, «живая строка», место на «Главной»
+        PwpHub.tile("lobby").size(HubBento.Size.WIDE).hero(() -> 50);
+        PwpHub.tile("news").size(HubBento.Size.WIDE).home();
+        PwpHub.tile("quests")
+                .size(HubBento.Size.WIDE)
+                .home()
+                .cover(HubCovers.questBars(UIIcon.STAR))
+                .live(() -> {
+                    int[] d = HubCovers.questsDone();
+                    return d == null ? null : Component.translatable("pwp_core.hub.quests.live", d[0], d[1]);
+                });
+        PwpHub.tile("arsenal")
+                .size(HubBento.Size.WIDE)
+                .home()
+                .cover(HubCovers.spinningItem(UIIcon.SPECIALIST))
+                .live(() -> {
+                    long c = coins();
+                    return c < 0 ? null : Component.translatable("pwp_core.hub.arsenal.live", c);
+                });
+        PwpHub.tile("stats").home().cover(HubCovers.bigNumber(CoreHubEntries::levelText, UIIcon.PROFILE));
+        PwpHub.tile("community").size(HubBento.Size.WIDE);
+        PwpHub.tile("ui").size(HubBento.Size.WIDE);
+        PwpHub.tile("admin_panel").size(HubBento.Size.WIDE);
+    }
+
+    private static PlayerData.CachedProfile profile() {
+        var p = Minecraft.getInstance().player;
+        return p == null ? null : PlayerData.get(p.getUUID());
+    }
+
+    private static long coins() {
+        PlayerData.CachedProfile cp = profile();
+        return cp == null ? -1 : cp.getCoins();
+    }
+
+    /** Уровень для обложки «Статистики»: из заданий недели (свежее) или профиля. */
+    private static String levelText() {
+        var w = com.pwp.coreclient.progress.ProgressClient.weekly;
+        if (w != null && w.has("level")) {
+            var l = com.pwp.coreclient.progress.ProgressClient.level(w.getAsJsonObject("level"));
+            if (l != null) return String.valueOf(l.level());
+        }
+        PlayerData.CachedProfile cp = profile();
+        return cp == null ? null : String.valueOf(cp.getLevel());
     }
 }

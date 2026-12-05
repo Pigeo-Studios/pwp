@@ -88,16 +88,19 @@ public final class VehicleCategory {
             case "HELI_TRANSPORT" -> "transport_helo";
             case "HELI_ATTACK" -> "attack_helo";
             case "MOTORCYCLE" -> "motorbike";
+            case "MINE" -> "mine";
             default -> null;
         };
     }
 
     /**
      * Категория по старому типу маркера машины (APC, TANK, «Supply Truck»…) — для машин без категории пула; иначе
-     * значок искался по несуществующему {@code default.png}. Неизвестное — лёгкая машина.
+     * значок искался по несуществующему {@code default.png}. Неизвестное — лёгкая машина. Поставленная мина
+     * (TM-62/Claymore, запись типа «Mine» из {@code PlayerItemEvents}) — значок мины, а не машины.
      */
     public static String ofLegacyType(String type) {
         String t = norm(type);
+        if (t.equals("MINE")) return "MINE";
         if (t.contains("SUPPLY")) return "SUPPLY";
         if (t.contains("CAS HELI") || t.equals("ATTACK HELICOPTER")) return "HELI_ATTACK";
         if (t.contains("HELI")) return "HELI_TRANSPORT";

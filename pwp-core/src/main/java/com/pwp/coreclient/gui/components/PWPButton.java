@@ -9,11 +9,11 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
-import net.minecraft.sounds.SoundEvents;
 
 public class PWPButton extends AbstractWidget {
+    /** Мышь была над кнопкой в прошлом кадре — для звука наведения. */
+    private boolean hoverSound;
 
     public enum Style {
         PRIMARY,
@@ -72,9 +72,7 @@ public class PWPButton extends AbstractWidget {
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (this.active && this.visible && this.loading) return false;
         if (this.active && this.visible && clicked(mouseX, mouseY)) {
-            Minecraft.getInstance()
-                    .getSoundManager()
-                    .play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+            com.pwp.coreclient.ui.UISound.click();
             this.onPress.onPress(this);
             return true;
         }
@@ -94,6 +92,7 @@ public class PWPButton extends AbstractWidget {
         lastRenderTime = now;
 
         boolean hovered = this.isHovered();
+        hoverSound = com.pwp.coreclient.ui.UISound.hoverEdge(hoverSound, hovered && active);
         boolean active = this.active;
         boolean pressedNow =
                 active && hovered && Minecraft.getInstance().mouseHandler.isLeftPressed();

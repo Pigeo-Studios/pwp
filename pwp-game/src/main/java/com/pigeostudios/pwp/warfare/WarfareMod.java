@@ -77,6 +77,10 @@ public class WarfareMod {
         new com.pwp.blastprotection.BlastProtectionMod();
         MatchHeartbeatSender.register();
         com.pigeostudios.pwp.warfare.server.LobbyHandoff.register();
+        // пати (docs/SOCIAL_PLAN.md §1): состав от лобби, команда и отряд пати, онлайн матча для лобби
+        com.pigeostudios.pwp.warfare.social.PartyMatch.register();
+        // турниры (docs/SOCIAL_PLAN.md §3): только составы пары, команда по сетке, итог в core
+        com.pigeostudios.pwp.warfare.social.TournamentMatch.register();
     }
 
     private void commonSetup(FMLCommonSetupEvent event) {
@@ -96,9 +100,11 @@ public class WarfareMod {
             // админ-панель: тип adminMatch + разделы match/map
             com.pigeostudios.pwp.warfare.admin.MatchAdminPackets.registerData();
             com.pigeostudios.pwp.warfare.bots.BotPackets.registerData();
+            com.pigeostudios.pwp.warfare.director.DirectorPackets.registerData();
             com.pigeostudios.pwp.warfare.admin.DivisionAdmin.registerData();
             com.pigeostudios.pwp.warfare.server.DivisionMatchup.registerData();
             com.pigeostudios.pwp.warfare.server.DivisionVoteService.registerData();
+            com.pigeostudios.pwp.warfare.server.VehicleGuideData.register();
             com.pigeostudios.pwp.warfare.stats.ScoreboardData.register();
             com.pigeostudios.pwp.warfare.server.VehicleActionService.register();
             com.pigeostudios.pwp.warfare.server.CommanderAbilities.init();

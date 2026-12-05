@@ -36,6 +36,7 @@ public final class WarfareHubEntries {
     }
 
     public static void register() {
+        WarfareHubTiles.register();
         PwpHub.register(
                 PwpHub.Section.PLAY,
                 "deploy",
@@ -68,6 +69,16 @@ public final class WarfareHubEntries {
                 p -> new com.pigeostudios.pwp.warfare.client.gui.DivisionMatchupScreen(p),
                 WarfareHubEntries::inMatch,
                 null);
+        // справочник «Техника»: вся техника своей фракции — что это, кто водит, как чинить (docs/VEHICLE_GUIDE.md)
+        PwpHub.register(
+                PwpHub.Section.PLAY,
+                // не "vehicles": так зовётся админ-карточка «Техника фракций» — PwpHub заменяет карточку по id
+                "vehicle_guide",
+                36,
+                UIIcon.VEHICLE,
+                p -> new com.pigeostudios.pwp.warfare.client.gui.VehicleGuideScreen(p),
+                WarfareHubEntries::inMatch,
+                null);
 
         // наблюдение модератора: трассеры, камера за игроком (права проверяет сервер)
         PwpHub.register(
@@ -78,6 +89,15 @@ public final class WarfareHubEntries {
                 com.pigeostudios.pwp.warfare.client.observe.ObserverScreen::new,
                 () -> inMatch() && AdminPanel.hasAccess(),
                 () -> com.pigeostudios.pwp.warfare.client.observe.ObserverClient.MENU_KEY);
+        // «Режиссёр»: съёмка роликов на ботах — киты, колонна техники, дубли, камера (права проверяет сервер)
+        PwpHub.register(
+                PwpHub.Section.ADMIN,
+                "director",
+                20,
+                UIIcon.PLAY,
+                com.pigeostudios.pwp.warfare.client.director.DirectorScreen::new,
+                () -> inMatch() && admin(),
+                () -> com.pigeostudios.pwp.warfare.client.director.DirectorClient.SCREEN_KEY);
         PwpHub.register(
                 PwpHub.Section.ADMIN,
                 "kits_faction",

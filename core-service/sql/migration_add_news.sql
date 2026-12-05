@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS news (
     notify_tg TINYINT NOT NULL DEFAULT 1,       -- разослать ботом в Telegram (bots/news_feed.py)
     notify_discord TINYINT NOT NULL DEFAULT 1,  -- и в Discord
     author VARCHAR(32) NOT NULL DEFAULT '',
+    starts_at BIGINT NOT NULL DEFAULT 0,        -- начало ивента, мс (лаунчер: «Напомнить за 15 мин»), 0 — нет
     created_at BIGINT NOT NULL,
     updated_at BIGINT NOT NULL,
     INDEX idx_news_feed (published, pinned, created_at)
@@ -18,3 +19,4 @@ CREATE TABLE IF NOT EXISTS news (
 -- Старые БД (до рассылки ботами): core добавит колонки сам при старте; вручную —
 -- ALTER TABLE news ADD COLUMN notify_tg TINYINT NOT NULL DEFAULT 1 AFTER published;
 -- ALTER TABLE news ADD COLUMN notify_discord TINYINT NOT NULL DEFAULT 1 AFTER notify_tg;
+-- ALTER TABLE news ADD COLUMN starts_at BIGINT NOT NULL DEFAULT 0 AFTER author;

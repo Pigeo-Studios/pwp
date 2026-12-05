@@ -18,6 +18,8 @@ import java.util.Set;
  *       ({@code published=false}). Удаления нет: скрытая новость остаётся в БД.
  *   <li>{@code notifyTg}/{@code notifyDiscord} (по умолчанию true) — боты разошлют новость в Telegram и Discord
  *       (bots/news_feed.py; публикует пульт PWP — tools/panel).
+ *   <li>{@code startsAt} (мс, только у {@code event}) — начало ивента: лаунчер предлагает «Напомнить за 15 мин».
+ *       Не прислан — при правке не меняется; 0 — снять.
  * </ul>
  *
  * Права {@code /api/v1/admin/*} — общий {@code verifyAdmin} (CoreApplication). Тексты сайт выводит только через
@@ -45,6 +47,7 @@ public class NewsController {
         app.post("/api/v1/admin/news", ctx -> {
             NewsRepository.News n = parse(body(ctx.body()));
             long id = NewsRepository.create(n, author(ctx));
+            announce(id, n);
             ctx.json(ApiResponse.ok(id));
         });
 
@@ -60,8 +63,21 @@ public class NewsController {
                 ctx.status(404).json(ApiResponse.error("news not found"));
                 return;
             }
+            announce(id, n); // скрытую опубликовали — позовём; правку уже показанной склеит key
             ctx.json(ApiResponse.ok(id));
         });
+    }
+
+    /** Живое событие лаунчеру и сайту: тип по тегу (news|update|event|maintenance), id и заголовок. */
+    static void announce(long id, NewsRepository.News n) {
+        if (!n.published()) return;
+        java.util.Map<String, Object> p = new java.util.LinkedHashMap<>();
+        p.put("id", id);
+        p.put("tag", n.tag());
+        p.put("title", n.title());
+        if (!n.imageUrl().isEmpty()) p.put("image", true);
+        if (n.startsAt() > 0) p.put("startsAt", n.startsAt());
+        com.pwp.core.events.EventHub.INSTANCE.publish(n.tag().equals("update") ? "news" : n.tag(), "news:" + id, p);
     }
 
     private static JsonObject body(String s) {
@@ -98,6 +114,25 @@ public class NewsController {
         // рассылка ботами (bots/news_feed.py): по умолчанию — да, снимается галочкой в пульте или модерации
         boolean notifyTg = !o.has("notifyTg") || o.get("notifyTg").getAsBoolean();
         boolean notifyDiscord = !o.has("notifyDiscord") || o.get("notifyDiscord").getAsBoolean();
-        return new NewsRepository.News(title, body, tag, image, pinned, published, notifyTg, notifyDiscord);
+        return new NewsRepository.News(title, body, tag, image, pinned, published, notifyTg, notifyDiscord,
+                startsAt(o, tag));
+    }
+
+    /** Самая поздняя дата ивента — 2100 год (защита от секунд вместо миллисекунд и мусора). */
+    static final long STARTS_MAX = 4_102_444_800_000L;
+
+    /** Начало ивента: только у тега event; нет поля — не менять ({@code KEEP}), 0 или null — снять. */
+    static long startsAt(JsonObject o, String tag) {
+        if (!o.has("startsAt")) return NewsRepository.KEEP;
+        if (o.get("startsAt").isJsonNull() || !"event".equals(tag)) return 0;
+        long v;
+        try {
+            v = o.get("startsAt").getAsLong();
+        } catch (RuntimeException e) {
+            throw new BadRequestResponse("startsAt: миллисекунды");
+        }
+        if (v == 0) return 0;
+        if (v < 1_000_000_000_000L || v > STARTS_MAX) throw new BadRequestResponse("startsAt: миллисекунды");
+        return v;
     }
 }

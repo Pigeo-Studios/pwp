@@ -132,7 +132,25 @@ public final class ScoreboardOverlay {
             int score,
             int ping,
             boolean downed,
-            JsonObject raw) {}
+            JsonObject raw) {
+        /** Ник с тегом клана «[TAG] Ник» — как в Squad, тег видят обе команды. */
+        String tagged() {
+            String clan = str(raw, "clan");
+            return clan.isEmpty() ? name : "[" + clan + "] " + name;
+        }
+
+        /** То же с тегом цветом клана (цвет открывается уровнем клана, ClanLevels). */
+        Component taggedText() {
+            String clan = str(raw, "clan");
+            if (clan.isEmpty()) return Component.literal(name);
+            int rgb = raw.has("clanColor") && raw.get("clanColor").isJsonPrimitive()
+                    ? raw.get("clanColor").getAsInt()
+                    : -1;
+            Component tag = Component.literal("[" + clan + "] ");
+            if (rgb > 0) tag = tag.copy().withStyle(st -> st.withColor(rgb));
+            return tag.copy().append(Component.literal(name));
+        }
+    }
 
     private static List<Row> rows(String team) {
         List<Row> out = new ArrayList<>();
@@ -233,12 +251,13 @@ public final class ScoreboardOverlay {
         }
         drawBand(g, font, f.leftBand(), myTeam, own.size(), leftFull);
         drawBand(g, font, f.rightBand(), enemy, other.size(), observer);
-        drawFaction(g, font, f.leftFaction(), myTeam, leftFull, m, null);
+        drawFaction(g, font, f.leftFaction(), myTeam, true, leftFull, m, null);
         drawFaction(
                 g,
                 font,
                 f.rightFaction(),
                 enemy,
+                false,
                 observer,
                 m,
                 observer
@@ -302,6 +321,7 @@ public final class ScoreboardOverlay {
             Font font,
             Rect r,
             String team,
+            boolean mine,
             boolean detailed,
             ScoreboardLayout.Metrics m,
             ScoreboardLayout.EnemyPlan enemy) {
@@ -313,6 +333,19 @@ public final class ScoreboardOverlay {
         int cellH = r.h() - 4;
         int y = r.y() + 2;
         int nameX = r.x() + 6;
+        // форма стороны (режим дальтоника): своя команда — круг, враг — ромб, перед именем фракции
+        if (com.pwp.coreclient.gui.theme.TeamColors.shapes()) {
+            int sz = Math.max(6, Math.min(10, cellH - 2));
+            com.pwp.coreclient.gui.theme.TeamColors.drawShape(
+                    g,
+                    mine
+                            ? com.pwp.coreclient.ui.color.TeamShape.Relation.FRIENDLY
+                            : com.pwp.coreclient.ui.color.TeamShape.Relation.ENEMY,
+                    nameX,
+                    r.y() + (r.h() - sz) / 2,
+                    sz);
+            nameX += sz + 4;
+        }
         if (detailed) {
             ScoreboardLayout.Columns c = ScoreboardLayout.detailed(r.w(), m);
             // имя фракции не заходит под значки колонок
@@ -502,7 +535,7 @@ public final class ScoreboardOverlay {
                     ty,
                     PWPTheme.Text.SECONDARY);
         int nameColor = mine ? PWPTheme.Colors.TEXT_ACCENT : r.downed() ? PWPTheme.Text.DANGER : PWPTheme.Text.PRIMARY;
-        Component name = UIDraw.ellipsize(font, Component.literal(r.name()), c.nameW());
+        Component name = UIDraw.ellipsize(font, r.taggedText(), c.nameW());
         if (founder) {
             // основатель в креативе: ник переливом адского огня (FounderFx)
             name = com.pwp.cosmetics.client.founder.FounderText.shimmer(name.getString(), System.currentTimeMillis());
@@ -555,7 +588,7 @@ public final class ScoreboardOverlay {
             text(
                     g,
                     font,
-                    UIDraw.ellipsize(font, Component.literal(r.name()), c.nameW()),
+                    UIDraw.ellipsize(font, r.taggedText(), c.nameW()),
                     row.x() + c.nameX(),
                     ty,
                     PWPTheme.Text.PRIMARY);
@@ -631,12 +664,12 @@ public final class ScoreboardOverlay {
      * ужимается, пока есть что прятать; роль — самая длинная, от 8 до 18 «W».
      */
     private static ScoreboardLayout.Metrics metrics(Font font, List<Row> own, List<Row> other) {
-        int cap = font.width("0".repeat(16));
+        int cap = font.width("[WWWWW] " + "0".repeat(16));
         int nick = font.width("0".repeat(8));
         int role = font.width("WWWW");
         for (List<Row> list : List.of(own, other)) {
             for (Row r : list) {
-                nick = Math.max(nick, font.width(r.name()));
+                nick = Math.max(nick, font.width(r.tagged()));
                 role = Math.max(role, font.width(roleName(r)));
             }
         }

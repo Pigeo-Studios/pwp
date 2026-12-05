@@ -268,6 +268,8 @@ public final class CommanderAbilities {
                         new SupplyCrateEntity(level, x + 0.5, y + 70, z + 0.5, team, p.getUUID()).ammoKind(true);
                 // прибавка дивизии к сбросу (фича 8 AAS: у логистической +50)
                 crate.setMaterials(data.divisionParams(team).supplyDrop(SUPPLY_DROP_AMMO));
+                // праздник: подарок вместо ящика (флаг события core, docs/HOLIDAY_EVENTS_PLAN.md §5.1)
+                crate.gift(com.pwp.coreserver.holiday.SeasonState.flag("giftDrops"));
                 // сброс у своего мейна — защита мейна ящик не стирает
                 WarfareData.of(crate).putBoolean(WarfareKeys.MAIN_ZONE_EXEMPT, true);
                 level.addFreshEntity(crate);

@@ -82,6 +82,120 @@
                     { "role": "TRANSPORT", "x": 618, "y": 65, "z": -87, "yaw": 90, "surface": true }
                 ]
             }
+        },
+        "training": {
+            "pattern": "warmup",
+            "mainZones": [
+                {
+                    "team": "BLUE",
+                    "shape": "cylinder",
+                    "pos1": { "x": -60, "y": -64, "z": -300 },
+                    "pos2": { "x": 20, "y": 200, "z": -220 }
+                },
+                {
+                    "team": "RED",
+                    "shape": "cylinder",
+                    "pos1": { "x": 600, "y": -64, "z": -140 },
+                    "pos2": { "x": 680, "y": 200, "z": -60 }
+                }
+            ],
+            "spawns": {
+                "BLUE": { "dimension": "minecraft:overworld", "x": -20, "z": -260 },
+                "RED": { "dimension": "minecraft:overworld", "x": 640, "z": -100 }
+            },
+            "mapBounds": { "centerX": 310, "centerZ": -180, "sizeBlocks": 1100 },
+            "vehicleSpawners": {
+                "BLUE": [
+                    { "role": "GROUND", "x": 10, "y": 65, "z": -298, "yaw": 270, "surface": true },
+                    { "role": "GROUND", "x": 10, "y": 65, "z": -287, "yaw": 270, "surface": true },
+                    { "role": "GROUND", "x": 10, "y": 65, "z": -276, "yaw": 270, "surface": true },
+                    { "role": "GROUND", "x": 10, "y": 65, "z": -264, "yaw": 270, "surface": true },
+                    { "role": "GROUND", "x": 10, "y": 65, "z": -254, "yaw": 270, "surface": true },
+                    { "role": "GROUND", "x": 10, "y": 65, "z": -243, "yaw": 270, "surface": true },
+                    { "role": "GROUND", "x": 10, "y": 65, "z": -232, "yaw": 270, "surface": true },
+                    { "role": "GROUND", "x": 10, "y": 65, "z": -221, "yaw": 270, "surface": true },
+                    { "role": "GROUND", "x": -6, "y": 65, "z": -298, "yaw": 270, "surface": true },
+                    { "role": "GROUND", "x": -6, "y": 65, "z": -287, "yaw": 270, "surface": true },
+                    { "role": "GROUND", "x": -6, "y": 65, "z": -276, "yaw": 270, "surface": true },
+                    { "role": "GROUND", "x": -6, "y": 65, "z": -265, "yaw": 270, "surface": true },
+                    { "role": "GROUND", "x": -6, "y": 65, "z": -254, "yaw": 270, "surface": true },
+                    { "role": "GROUND", "x": -6, "y": 65, "z": -243, "yaw": 270, "surface": true },
+                    { "role": "GROUND", "x": -6, "y": 65, "z": -232, "yaw": 270, "surface": true },
+                    { "role": "GROUND", "x": -6, "y": 65, "z": -221, "yaw": 270, "surface": true },
+                    { "role": "AIR", "x": -37, "y": 65, "z": -286, "yaw": 270, "surface": true },
+                    { "role": "AIR", "x": -38, "y": 65, "z": -268, "yaw": 270, "surface": true },
+                    { "role": "AIR", "x": -38, "y": 65, "z": -250, "yaw": 270, "surface": true },
+                    { "role": "AIR", "x": -38, "y": 65, "z": -232, "yaw": 270, "surface": true },
+                    { "role": "AIR", "x": -58, "y": 65, "z": -277, "yaw": 270, "surface": true },
+                    { "role": "AIR", "x": -58, "y": 65, "z": -259, "yaw": 270, "surface": true }
+                ],
+                "RED": [
+                    { "role": "GROUND", "x": 610, "y": 65, "z": -138, "yaw": 90, "surface": true },
+                    { "role": "GROUND", "x": 610, "y": 65, "z": -127, "yaw": 90, "surface": true },
+                    { "role": "GROUND", "x": 610, "y": 65, "z": -116, "yaw": 90, "surface": true },
+                    { "role": "GROUND", "x": 610, "y": 65, "z": -105, "yaw": 90, "surface": true },
+                    { "role": "GROUND", "x": 610, "y": 65, "z": -93, "yaw": 90, "surface": true },
+                    { "role": "GROUND", "x": 610, "y": 65, "z": -83, "yaw": 90, "surface": true },
+                    { "role": "GROUND", "x": 610, "y": 65, "z": -72, "yaw": 90, "surface": true },
+                    { "role": "GROUND", "x": 610, "y": 65, "z": -61, "yaw": 90, "surface": true },
+                    { "role": "GROUND", "x": 626, "y": 65, "z": -138, "yaw": 90, "surface": true },
+                    { "role": "GROUND", "x": 626, "y": 65, "z": -127, "yaw": 90, "surface": true },
+                    { "role": "GROUND", "x": 626, "y": 65, "z": -116, "yaw": 90, "surface": true },
+                    { "role": "GROUND", "x": 627, "y": 65, "z": -105, "yaw": 90, "surface": true },
+                    { "role": "GROUND", "x": 626, "y": 65, "z": -94, "yaw": 90, "surface": true },
+                    { "role": "GROUND", "x": 626, "y": 65, "z": -83, "yaw": 90, "surface": true },
+                    { "role": "GROUND", "x": 626, "y": 65, "z": -72, "yaw": 90, "surface": true },
+                    { "role": "GROUND", "x": 626, "y": 65, "z": -61, "yaw": 90, "surface": true },
+                    { "role": "AIR", "x": 658, "y": 65, "z": -126, "yaw": 90, "surface": true },
+                    { "role": "AIR", "x": 658, "y": 65, "z": -108, "yaw": 90, "surface": true },
+                    { "role": "AIR", "x": 658, "y": 65, "z": -90, "yaw": 90, "surface": true },
+                    { "role": "AIR", "x": 658, "y": 65, "z": -72, "yaw": 90, "surface": true },
+                    { "role": "AIR", "x": 678, "y": 65, "z": -117, "yaw": 90, "surface": true },
+                    { "role": "AIR", "x": 678, "y": 65, "z": -99, "yaw": 90, "surface": true }
+                ]
+            },
+            "range": {
+                "BLUE": {
+                    "fireX": 23,
+                    "fireZ": -321,
+                    "course": [
+                        { "x": -70, "z": -310, "r": 10 },
+                        { "x": -190, "z": -380, "r": 10 },
+                        { "x": -195, "z": -520, "r": 10 },
+                        { "x": -160, "z": -650, "r": 10 },
+                        { "x": -100, "z": -690, "r": 10 },
+                        { "x": -90, "z": -560, "r": 10 },
+                        { "x": -130, "z": -450, "r": 10 },
+                        { "x": -70, "z": -310, "r": 10 }
+                    ],
+                    "targets": [
+                        { "kind": "hull", "x": 90, "z": -421, "vehicle": "MRAP", "yaw": 304 },
+                        { "kind": "moving", "x": 104, "z": -462, "x2": 143, "z2": -430, "speed": 4 },
+                        { "kind": "hull", "x": 108, "z": -480, "vehicle": "APC", "yaw": 298 },
+                        { "kind": "hull", "x": 221, "z": -526, "vehicle": "TANK", "yaw": 44 }
+                    ]
+                },
+                "RED": {
+                    "fireX": 699,
+                    "fireZ": -127,
+                    "course": [
+                        { "x": 715, "z": -45, "r": 10 },
+                        { "x": 790, "z": -20, "r": 10 },
+                        { "x": 830, "z": 110, "r": 10 },
+                        { "x": 800, "z": 250, "r": 10 },
+                        { "x": 720, "z": 310, "r": 10 },
+                        { "x": 690, "z": 190, "r": 10 },
+                        { "x": 690, "z": 60, "r": 10 },
+                        { "x": 715, "z": -45, "r": 10 }
+                    ],
+                    "targets": [
+                        { "kind": "hull", "x": 785, "z": -211, "vehicle": "MRAP", "yaw": 316 },
+                        { "kind": "moving", "x": 797, "z": -230, "x2": 827, "z2": -190, "speed": 4 },
+                        { "kind": "hull", "x": 722, "z": -351, "vehicle": "APC", "yaw": 276 },
+                        { "kind": "hull", "x": 806, "z": -392, "vehicle": "TANK", "yaw": 22 }
+                    ]
+                }
+            }
         }
     },
 

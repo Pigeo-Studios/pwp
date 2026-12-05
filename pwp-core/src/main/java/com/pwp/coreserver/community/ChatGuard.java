@@ -65,6 +65,24 @@ public final class ChatGuard {
         return r.text();
     }
 
+    /**
+     * Текст не от игрока сервера (строка из Discord клана): только мат-фильтр, если он включён, — без антиспама и
+     * мута (их держит бот на своей стороне).
+     */
+    public static String mask(String text) {
+        if (text == null) return "";
+        if (!ServerRole.settings().community().chatFilter()) return text;
+        return filter().apply(text).text();
+    }
+
+    /**
+     * Чисто ли по фильтру мата (тег и имя клана, описание): без антиспама и мута, фильтр — независимо от настройки
+     * {@code chatFilter} (имя видят все и всегда).
+     */
+    public static boolean isClean(String text) {
+        return text == null || text.isEmpty() || !filter().apply(text).masked();
+    }
+
     /** Мут чата до момента (настенное время); живёт на этом сервере до рестарта (история — в core). */
     private static final java.util.Map<java.util.UUID, Long> MUTED = new java.util.concurrent.ConcurrentHashMap<>();
 

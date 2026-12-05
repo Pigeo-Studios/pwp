@@ -14,7 +14,7 @@ import org.slf4j.LoggerFactory;
 /**
  * {@code POST /api/v1/match/save} (только сервер): матч и игроки в БД, затем — задания недели и «Основатель»
  * ({@link QuestService}, этап 6 беты). Ответ: {@code {matchId, players: {uuid: {quests, rewardXp, rewardCoins,
- * founder}}}} — сервер матча показывает прогресс на экране итогов. Сбой заданий матч не отменяет.
+ * founder}}, event: {uuid: {tokens, balance, items, quests}}}} — сервер матча показывает прогресс на экране итогов. Сбой заданий матч не отменяет.
  */
 public class MatchController {
     private static final Logger LOG = LoggerFactory.getLogger(MatchController.class);
@@ -43,7 +43,16 @@ public class MatchController {
             }
             // фича 9 AAS: время ролями → ранги ролей (сбой матч не отменяет)
             addRoleTime(match, matchId);
-            ctx.json(ApiResponse.ok(new MatchSavedResponse(matchId, players)));
+            // кланы: очки сезона за игру вместе (сбой матч не отменяет)
+            addClanPoints(match, matchId, now);
+            // праздничное событие: валюта, дорожка, задания события, общая цель (сбой матч не отменяет)
+            Map<String, com.pwp.core.holiday.HolidayService.Outcome> event = Map.of();
+            try {
+                event = com.pwp.core.holiday.HolidayService.applyMatch(match, now);
+            } catch (RuntimeException e) {
+                LOG.warn("Праздничное событие по матчу {} не начислено: {}", matchId, e.getMessage());
+            }
+            ctx.json(ApiResponse.ok(new MatchSavedResponse(matchId, players, event)));
         });
     }
 
@@ -65,6 +74,32 @@ public class MatchController {
         }
     }
 
+    /**
+     * Кланы: очки сезона ({@code ClanRules.matchPoints}), опыт и задания недели ({@code ClanProgress}); разминка и
+     * стрельбище не идут ({@code StatModes}).
+     */
+    static void addClanPoints(MatchResult match, long matchId, long now) {
+        if (match == null || match.players == null || !com.pwp.api.progress.StatModes.counts(match.mode)) return;
+        java.util.List<com.pwp.core.db.ClanProgress.Line> lines = new java.util.ArrayList<>();
+        for (com.pwp.core.model.MatchPlayer p : match.players) {
+            if (!QuestService.played(p)) continue;
+            lines.add(new com.pwp.core.db.ClanProgress.Line(
+                    p.uuid,
+                    p.team.toUpperCase(java.util.Locale.ROOT),
+                    p.squadId,
+                    p.score,
+                    p.kills,
+                    p.revives,
+                    p.captures,
+                    p.vehicleKills));
+        }
+        try {
+            com.pwp.core.db.ClanProgress.applyMatch(lines, match.winner == null ? "" : match.winner, matchId, now);
+        } catch (Exception e) {
+            LOG.warn("Очки кланов по матчу {} не начислены: {}", matchId, e.getMessage());
+        }
+    }
+
     static String founderUntil() {
         CoreApplication.Config c = CoreApplication.config;
         return c == null || c.beta == null ? "" : c.beta.founderUntil;
@@ -73,10 +108,15 @@ public class MatchController {
     private static class MatchSavedResponse {
         public long matchId;
         public Map<String, QuestService.Outcome> players;
+        /** Праздничное событие по игрокам ({@code HolidayService.Outcome}); пусто — события нет. */
+        public Map<String, com.pwp.core.holiday.HolidayService.Outcome> event;
 
-        MatchSavedResponse(long id, Map<String, QuestService.Outcome> players) {
+        MatchSavedResponse(
+                long id, Map<String, QuestService.Outcome> players,
+                Map<String, com.pwp.core.holiday.HolidayService.Outcome> event) {
             this.matchId = id;
             this.players = players;
+            this.event = event;
         }
     }
 }

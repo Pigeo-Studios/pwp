@@ -221,6 +221,10 @@ public class DatabaseManager {
             for (String sql : cosmeticTables()) {
                 try { s.execute(sql); } catch (Exception e) { migrationFailed(e); }
             }
+            // праздничные события (docs/HOLIDAY_EVENTS_PLAN.md §4): событие, валюта, предложения дня, общая цель
+            for (String sql : com.pwp.core.holiday.HolidayRepository.TABLES) {
+                try { s.execute(sql); } catch (Exception e) { migrationFailed(e); }
+            }
             // кейсы (docs/SKINS_CASES_PLAN.md): у экземпляра предмета — номер, износ, узор, счётчик, гравировка,
             // откуда выпал и мягкое «распылено» (история остаётся, Арсенал видит только salvaged_at IS NULL)
             for (String[] col : PLAYER_COSMETICS_CASE_COLUMNS) {
@@ -288,6 +292,8 @@ public class DatabaseManager {
             // Миграция: новости — разослать ли ботами в Telegram и Discord (пульт PWP, bots/news_feed.py)
             try { s.execute("ALTER TABLE news ADD COLUMN notify_tg TINYINT NOT NULL DEFAULT 1 AFTER published"); } catch (Exception ignored) { migrationFailed(ignored); }
             try { s.execute("ALTER TABLE news ADD COLUMN notify_discord TINYINT NOT NULL DEFAULT 1 AFTER notify_tg"); } catch (Exception ignored) { migrationFailed(ignored); }
+            // Миграция: начало ивента у новости (лаунчер — «Напомнить за 15 мин»), 0 — нет
+            try { s.execute("ALTER TABLE news ADD COLUMN starts_at BIGINT NOT NULL DEFAULT 0 AFTER author"); } catch (Exception ignored) { migrationFailed(ignored); }
 
             // Migration: add missing columns to player_stats (safe, ignores duplicates)
             String[] migrations = {
@@ -346,6 +352,10 @@ public class DatabaseManager {
             try { s.execute("ALTER TABLE players ALTER COLUMN role SET DEFAULT 'user'"); } catch (Exception ignored) { migrationFailed(ignored); }
             try { s.execute("UPDATE players SET role = 'user' WHERE role IS NULL OR role = '' OR UPPER(role) = 'PLAYER'"); } catch (Exception ignored) { migrationFailed(ignored); }
             for (String sql : migrations) {
+                try { s.execute(sql); } catch (Exception ignored) { migrationFailed(ignored); }
+            }
+            // 03.12: счётчики командной игры матча (ФОБы, ралли, защита, подвоз…) — match_players и player_stats
+            for (String sql : MatchPlayerColumns.migrations()) {
                 try { s.execute(sql); } catch (Exception ignored) { migrationFailed(ignored); }
             }
 
@@ -511,6 +521,17 @@ public class DatabaseManager {
                 + "FOREIGN KEY (player_uuid) REFERENCES players(uuid) ON DELETE SET NULL, "
                 + "INDEX idx_ac_shot (created_at))",
 
+                // запросы кадра экрана (правило или модератор) — они же аудит: кто, когда, зачем
+                "CREATE TABLE IF NOT EXISTS anticheat_screenshot_requests ("
+                + "id VARCHAR(40) PRIMARY KEY, "
+                + "player_uuid VARCHAR(36) NOT NULL, "
+                + "requested_by VARCHAR(64) NOT NULL, "
+                + "reason VARCHAR(255) NOT NULL DEFAULT '', "
+                + "created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, "
+                + "fulfilled_at DATETIME DEFAULT NULL, "
+                + "screenshot_id BIGINT DEFAULT NULL, "
+                + "INDEX idx_ac_shotreq_player (player_uuid, fulfilled_at))",
+
                 // время игры ролями (ранги ролей, фича 9 AAS) — то же, что sql/migration_add_player_role_time.sql
                 "CREATE TABLE IF NOT EXISTS player_role_time ("
                 + "player_uuid VARCHAR(36) NOT NULL, "
@@ -559,6 +580,7 @@ public class DatabaseManager {
                 + "notify_tg TINYINT NOT NULL DEFAULT 1, "
                 + "notify_discord TINYINT NOT NULL DEFAULT 1, "
                 + "author VARCHAR(32) NOT NULL DEFAULT '', "
+                + "starts_at BIGINT NOT NULL DEFAULT 0, "
                 + "created_at BIGINT NOT NULL, "
                 + "updated_at BIGINT NOT NULL, "
                 + "INDEX idx_news_feed (published, pinned, created_at))",
@@ -669,6 +691,13 @@ public class DatabaseManager {
             for (String sql : launcherTables) {
                 try { s.execute(sql); } catch (Exception ignored) { migrationFailed(ignored); }
             }
+            // кланы и турниры (docs/SOCIAL_PLAN.md, sql/migration_add_clans.sql)
+            for (String sql : SocialSchema.tables()) {
+                try { s.execute(sql); } catch (Exception e) { migrationFailed(e); }
+            }
+            for (String sql : SocialSchema.migrations()) {
+                try { s.execute(sql); } catch (Exception e) { migrationFailed(e); }
+            }
             // «Баг или идея»: текст до 2000 символов (было VARCHAR(600)) и лимит частоты по uuid (FeedbackLimits)
             try { s.execute("ALTER TABLE player_feedback MODIFY text TEXT NOT NULL"); } catch (Exception e) { migrationFailed(e); }
             try { s.execute("ALTER TABLE player_feedback ADD INDEX idx_feedback_uuid (uuid, created_at)"); } catch (Exception e) { migrationFailed(e); }
@@ -689,6 +718,18 @@ public class DatabaseManager {
                 "ALTER TABLE anticheat_sessions ADD COLUMN revoked TINYINT NOT NULL DEFAULT 0 AFTER last_heartbeat");
             migrateAddColumn(s, "anticheat_detections", "details",
                 "ALTER TABLE anticheat_detections ADD COLUMN details TEXT AFTER signature");
+            // веб-модерация: вердикт по детекту (ложное срабатывание / подтверждён) и кто его вынес
+            migrateAddColumn(s, "anticheat_detections", "verdict",
+                "ALTER TABLE anticheat_detections ADD COLUMN verdict VARCHAR(16) DEFAULT NULL");
+            migrateAddColumn(s, "anticheat_detections", "verdict_by",
+                "ALTER TABLE anticheat_detections ADD COLUMN verdict_by VARCHAR(64) DEFAULT NULL");
+            // кадр — только по запросу: какой запрос, кто и зачем
+            migrateAddColumn(s, "anticheat_screenshots", "request_id",
+                "ALTER TABLE anticheat_screenshots ADD COLUMN request_id VARCHAR(40) DEFAULT NULL");
+            migrateAddColumn(s, "anticheat_screenshots", "requested_by",
+                "ALTER TABLE anticheat_screenshots ADD COLUMN requested_by VARCHAR(64) DEFAULT NULL");
+            migrateAddColumn(s, "anticheat_screenshots", "reason",
+                "ALTER TABLE anticheat_screenshots ADD COLUMN reason VARCHAR(255) DEFAULT NULL");
             // этап 7 (D1/D7): когда матч записан в core — ended_at в match_history строкой времени сервера матча
             migrateAddColumn(s, "match_history", "saved_at",
                 "ALTER TABLE match_history ADD COLUMN saved_at BIGINT NOT NULL DEFAULT 0");

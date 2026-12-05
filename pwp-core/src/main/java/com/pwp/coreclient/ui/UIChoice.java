@@ -7,11 +7,8 @@ import com.pwp.coreclient.gui.theme.PWPTheme.Styles;
 import com.pwp.coreclient.ui.layout.Rect;
 import java.util.function.IntConsumer;
 import java.util.function.Supplier;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 
@@ -26,6 +23,7 @@ public class UIChoice extends UIWidget {
     private static final Component RIGHT = Component.literal("›");
     private final Supplier<Component> current;
     private final IntConsumer cycle;
+    private boolean hoverSound;
     private final UIAnim hover = new UIAnim(0F, Animations.DURATION_FAST, UIAnim.EASE_OUT_CUBIC);
 
     public UIChoice(Supplier<Component> current, IntConsumer cycle) {
@@ -38,6 +36,7 @@ public class UIChoice extends UIWidget {
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         float o = opacity;
         boolean hovered = enabled && isMouseOver(mouseX, mouseY);
+        hoverSound = UISound.hoverEdge(hoverSound, hovered);
         float h = hover.to(hovered ? 1F : 0F).value();
         int bh = Math.min(height, Spacing.BUTTON_SMALL_HEIGHT);
         Rect r = Rect.of(x, y + (height - bh) / 2, width, bh);
@@ -64,7 +63,7 @@ public class UIChoice extends UIWidget {
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
         if (!enabled || (button != 0 && button != 1) || !isMouseOver(mx, my)) return false;
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+        UISound.click();
         // ПКМ — всегда назад; ЛКМ — по половине
         cycle.accept(button == 1 || mx < x + width / 2.0 ? -1 : 1);
         return true;
