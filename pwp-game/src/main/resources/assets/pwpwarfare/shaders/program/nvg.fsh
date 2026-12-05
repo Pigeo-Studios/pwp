@@ -105,21 +105,23 @@ void main() {
     float x = L * gain * vis;
     x = x / (1.0 + x);
 
-    // засветка: яркие источники «пухнут» ореолом — три кольца, размер в долях высоты кадра (одинаково на любом экране)
+    // засветка: яркие источники «пухнут» ореолом — четыре кольца до ~0,15 высоты кадра (одинаково на любом экране).
+    // Порог по усиленной яркости: что трубка разгоняет за потолок, то и пухнет — в полной темноте даже факел слепит
     vec2 unit = vec2(1.0 / aspect, 1.0);
     float glow = 0.0;
-    for (int k = 0; k < 3; k++) {
-        float ring = k == 0 ? 0.008 : (k == 1 ? 0.022 : 0.045);
-        float w = k == 0 ? 1.0 : (k == 1 ? 0.85 : 0.65);
+    float g0 = gain * 0.25;
+    for (int k = 0; k < 4; k++) {
+        float ring = k == 0 ? 0.010 : (k == 1 ? 0.030 : (k == 2 ? 0.070 : 0.140));
+        float w = k == 0 ? 1.0 : (k == 1 ? 0.9 : (k == 2 ? 0.7 : 0.5));
         for (int i = 0; i < 12; i++) {
             float a = 6.2831853 * float(i) / 12.0 + ring * 40.0;
             vec2 o = vec2(cos(a), sin(a)) * ring * unit;
-            glow += w * smoothstep(0.40, 0.9, lum(texture(DiffuseSampler, uv + o).rgb));
+            glow += w * smoothstep(0.6, 3.0, lum(texture(DiffuseSampler, uv + o).rgb) * g0);
         }
     }
-    glow /= 12.0 * 2.5;
-    float hot = smoothstep(0.40, 0.9, L);
-    x = x + glow * (2.4 + 3.0 * blind) + hot * 0.6;
+    glow /= 12.0 * 3.1;
+    float hot = smoothstep(0.6, 3.0, L * g0);
+    x = x + glow * (3.5 + 4.0 * blind) + hot * 1.2;
 
     // пелена: освещённое помещение или ослепление — картинка уходит в молочно-белое, контраст падает
     float veil = clamp(smoothstep(0.08, 0.25, avg) * 0.9 + blind, 0.0, 1.0);

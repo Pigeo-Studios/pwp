@@ -33,7 +33,7 @@ void main() {
             vec2 uv = vec2((float(i) + 0.5) / 16.0, (float(j) + 0.5) / 16.0);
             float l = lum(texture(DiffuseSampler, uv).rgb);
             avg += l;
-            float h = smoothstep(0.55, 0.95, l);
+            float h = smoothstep(0.45, 0.9, l);
             hot += h;
             float w = max(0.0, 1.0 - length(uv - 0.5) * 2.0);
             center += h * w;

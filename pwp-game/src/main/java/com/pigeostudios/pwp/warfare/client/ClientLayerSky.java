@@ -224,6 +224,15 @@ public final class ClientLayerSky {
         return NvgHelmets.wrbShaderSuppressed || !NvgHelmets.down(NvgHelmets.worn(p));
     }
 
+    /**
+     * Трубка перед глазом (очки опущены больше чем наполовину). Тогда тьма True Darkness не гасит освещение мира
+     * ({@code TrueDarknessNvgMixin}): прибор усиливает лунный и звёздный свет, которого глаз не видит. Без этого в
+     * кадре нули — усиливать нечего.
+     */
+    public static boolean nvgTubeDown() {
+        return nvgVisible() && NvgDevice.slide(nvgOn, sinceToggle()) > 0.5F;
+    }
+
     /** Глубина мира для дальности прибора — до рук (их проход стирает глубину). */
     @SubscribeEvent
     public static void onRenderLevel(RenderLevelStageEvent event) {

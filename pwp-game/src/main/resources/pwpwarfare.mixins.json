@@ -36,7 +36,8 @@
     "TaczCubeBoxAccessor",
     "TaczCubePerFaceAccessor",
     "WrbVisionShaderMixin",
-    "WrbNvgKeyMixin"
+    "WrbNvgKeyMixin",
+    "TrueDarknessNvgMixin"
   ],
   "injectors": {
     "defaultRequire": 1
