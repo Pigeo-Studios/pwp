@@ -6,11 +6,8 @@ import com.pwp.coreclient.gui.theme.PWPTheme.Spacing;
 import com.pwp.coreclient.gui.theme.PWPTheme.Styles;
 import com.pwp.coreclient.ui.layout.Align;
 import com.pwp.coreclient.ui.layout.Rect;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 
@@ -121,6 +118,8 @@ public class UIButton extends UIWidget {
 
     /** Витрина и превью: рисовать как наведённую без мыши ({@code core.styleguide}). */
     protected boolean hoverPreview;
+    /** Мышь была над кнопкой в прошлом кадре — для звука наведения. */
+    private boolean hoverSound;
 
     public UIButton hoverPreview(boolean hoverPreview) {
         this.hoverPreview = hoverPreview;
@@ -178,6 +177,7 @@ public class UIButton extends UIWidget {
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         boolean hovered = enabled && (hoverPreview || isMouseOver(mouseX, mouseY));
+        hoverSound = UISound.hoverEdge(hoverSound, hovered && !hoverPreview);
         if (!enabled) pressed = false;
         float h = hover.to(hovered ? 1F : 0F).value();
         float p = press.to(pressed && hovered ? 1F : 0F).value();
@@ -422,7 +422,7 @@ public class UIButton extends UIWidget {
     public boolean mouseClicked(double mx, double my, int button) {
         if (!enabled || button != 0 || !isMouseOver(mx, my)) return false;
         pressed = true;
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+        UISound.click();
         if (onPress != null) onPress.run();
         return true;
     }

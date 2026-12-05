@@ -17,12 +17,27 @@ import java.util.regex.Pattern;
  *       режим, тикеты, защитник, паттерн. Матч-сервер вливает их в свой map_config ({@link Settings#applyTo})
  *       — правило «map_config матча переписывает лобби» прежнее, меняется только момент.
  *   <li>{@link #STATUS_FILE} — пишет матч-сервер раз в секунду: стадия, пререндер, применены ли настройки.
+ *   <li>{@link #PARTIES_FILE} — пишет лобби при каждом изменении пати ({@code docs/SOCIAL_PLAN.md} §1): кто с кем и
+ *       кто лидер ({@link PartyEntry}). Матч перечитывает файл, когда меняется его дата.
+ *   <li>{@link #ONLINE_FILE} — пишет матч-сервер раз в 5 с: uuid игроков на сервере (лобби по нему видит, что
+ *       участник пати «в матче», а не пропал).
+ *   <li>{@link #ROSTER_FILE} — пишет лобби перед запуском турнирного матча ({@code docs/SOCIAL_PLAN.md} §3): составы
+ *       обеих команд ({@link com.pwp.api.social.TournamentRoster}); матч пускает только их и судей.
  * </ul>
  */
 public final class MatchHandoff {
     public static final String SETTINGS_FILE = "lobby_settings.json";
     public static final String AWAIT_FLAG = "lobby_await.flag";
     public static final String STATUS_FILE = "match_status.json";
+    public static final String PARTIES_FILE = "lobby_parties.json";
+    public static final String ONLINE_FILE = "match_online.json";
+    public static final String ROSTER_FILE = "lobby_roster.json";
+
+    /** Больше в файле не бывает (защита от битого/чужого файла). */
+    public static final int MAX_PARTIES = 256;
+
+    public static final int MAX_ONLINE = 512;
+    private static final Pattern UUID = Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
 
     public static final int MAX_TICKETS = 100_000;
     private static final Pattern FACTION = Pattern.compile("[a-z0-9_]{1,32}");
@@ -37,7 +52,20 @@ public final class MatchHandoff {
             int blueTickets,
             int redTickets,
             boolean invasionDefenderIsRed,
-            int patternIndex) {
+            int patternIndex,
+            com.pwp.api.match.layer.Layer layer) {
+
+        /** Без слоя (старое лобби, админ-старт мимо слоёв): небо по умолчанию — день, ясно. */
+        public Settings(
+                String blueFaction,
+                String redFaction,
+                String mode,
+                int blueTickets,
+                int redTickets,
+                boolean invasionDefenderIsRed,
+                int patternIndex) {
+            this(blueFaction, redFaction, mode, blueTickets, redTickets, invasionDefenderIsRed, patternIndex, null);
+        }
 
         public boolean invasion() {
             return "invasion".equals(mode);
@@ -52,6 +80,8 @@ public final class MatchHandoff {
             o.addProperty("redTickets", redTickets);
             o.addProperty("invasionDefender", invasionDefenderIsRed ? "RED" : "BLUE");
             o.addProperty("patternIndex", patternIndex);
+            if (layer != null)
+                o.add(com.pwp.api.match.layer.Layers.KEY_ONE, com.pwp.api.match.layer.Layers.toJson(layer));
             return o;
         }
 
@@ -76,8 +106,17 @@ public final class MatchHandoff {
             if (bt == null || bt < 0 || bt > MAX_TICKETS) errors.add("blueTickets");
             if (rt == null || rt < 0 || rt > MAX_TICKETS) errors.add("redTickets");
             if (pi == null || pi < -1) errors.add("patternIndex");
+            // слой необязателен (старое лобби его не пишет); есть, но битый — файл битый, без «тихого» дня
+            com.pwp.api.match.layer.Layer layer = null;
+            JsonElement le = o.get(com.pwp.api.match.layer.Layers.KEY_ONE);
+            if (le != null && !le.isJsonNull()) {
+                layer = le.isJsonObject()
+                        ? com.pwp.api.match.layer.Layers.fromJson(le.getAsJsonObject(), errors)
+                        : null;
+                if (layer == null && !le.isJsonObject()) errors.add("layer");
+            }
             if (errors.size() != before) return null;
-            return new Settings(blue, red, mode, bt, rt, "RED".equals(def), pi);
+            return new Settings(blue, red, mode, bt, rt, "RED".equals(def), pi, layer);
         }
 
         /**
@@ -101,6 +140,10 @@ public final class MatchHandoff {
                     ? patterns.getAsJsonArray().size()
                     : 0;
             if (patternIndex >= 0 && patternIndex < count) root.addProperty("capturePointPatternIndex", patternIndex);
+            // слой матча (время, погода, ПНВ) — матч читает его из map_config (WarfareMod → LayerSkyService)
+            if (layer != null)
+                root.add(com.pwp.api.match.layer.Layers.KEY_ONE, com.pwp.api.match.layer.Layers.toJson(layer));
+            else root.remove(com.pwp.api.match.layer.Layers.KEY_ONE);
         }
     }
 
@@ -147,6 +190,94 @@ public final class MatchHandoff {
             int d = done == null ? 0 : Math.max(0, Math.min(done, t));
             return new Status(stage, ap, d, t, str(o, "error"));
         }
+    }
+
+    /** Пати для матча: id, лидер и участники (uuid). */
+    public record PartyEntry(int id, String leader, List<String> members) {
+        public JsonObject toJson() {
+            JsonObject o = new JsonObject();
+            o.addProperty("id", id);
+            o.addProperty("leader", leader);
+            com.google.gson.JsonArray a = new com.google.gson.JsonArray();
+            members.forEach(a::add);
+            o.add("members", a);
+            return o;
+        }
+    }
+
+    public static JsonObject partiesToJson(List<PartyEntry> parties) {
+        JsonObject o = new JsonObject();
+        com.google.gson.JsonArray a = new com.google.gson.JsonArray();
+        for (PartyEntry p : parties) a.add(p.toJson());
+        o.add("parties", a);
+        return o;
+    }
+
+    /**
+     * Разбор файла пати. Битые записи пропускаются (лидер должен быть в составе, uuid — в нижнем регистре с
+     * дефисами, не больше {@link com.pwp.api.social.PartyBook#MAX_SIZE}); игрок — только в одной пати (первой).
+     */
+    public static List<PartyEntry> partiesFromJson(JsonObject o) {
+        List<PartyEntry> out = new java.util.ArrayList<>();
+        if (o == null) return out;
+        JsonElement arr = o.get("parties");
+        if (arr == null || !arr.isJsonArray()) return out;
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (JsonElement e : arr.getAsJsonArray()) {
+            if (out.size() >= MAX_PARTIES) break;
+            if (!e.isJsonObject()) continue;
+            JsonObject p = e.getAsJsonObject();
+            Integer id = integer(p, "id");
+            String leader = str(p, "leader");
+            JsonElement ms = p.get("members");
+            if (id == null || leader == null || ms == null || !ms.isJsonArray()) continue;
+            List<String> members = new java.util.ArrayList<>();
+            boolean bad = false;
+            for (JsonElement m : ms.getAsJsonArray()) {
+                String u = m.isJsonPrimitive() && m.getAsJsonPrimitive().isString() ? m.getAsString() : null;
+                if (u == null || !UUID.matcher(u).matches() || seen.contains(u) || members.contains(u)) {
+                    bad = true;
+                    break;
+                }
+                members.add(u);
+            }
+            if (bad || members.isEmpty() || members.size() > com.pwp.api.social.PartyBook.MAX_SIZE) continue;
+            if (!members.contains(leader)) continue;
+            seen.addAll(members);
+            out.add(new PartyEntry(id, leader, List.copyOf(members)));
+        }
+        return out;
+    }
+
+    public static JsonObject onlineToJson(java.util.Collection<String> uuids, long writtenAtMs) {
+        JsonObject o = new JsonObject();
+        com.google.gson.JsonArray a = new com.google.gson.JsonArray();
+        uuids.forEach(a::add);
+        o.add("online", a);
+        o.addProperty("writtenAt", writtenAtMs);
+        return o;
+    }
+
+    /** uuid онлайна матча; битое — пустой список. */
+    public static List<String> onlineFromJson(JsonObject o) {
+        List<String> out = new java.util.ArrayList<>();
+        if (o == null) return out;
+        JsonElement arr = o.get("online");
+        if (arr == null || !arr.isJsonArray()) return out;
+        for (JsonElement e : arr.getAsJsonArray()) {
+            if (out.size() >= MAX_ONLINE) break;
+            if (e.isJsonPrimitive()
+                    && e.getAsJsonPrimitive().isString()
+                    && UUID.matcher(e.getAsString()).matches()) out.add(e.getAsString());
+        }
+        return out;
+    }
+
+    /** Когда файл онлайна записан (мс), 0 — нет поля. */
+    public static long onlineWrittenAt(JsonObject o) {
+        if (o == null) return 0;
+        JsonElement e = o.get("writtenAt");
+        return e != null && e.isJsonPrimitive() && e.getAsJsonPrimitive().isNumber() ? e.getAsLong() : 0;
     }
 
     private static JsonObject obj(JsonObject parent, String key) {

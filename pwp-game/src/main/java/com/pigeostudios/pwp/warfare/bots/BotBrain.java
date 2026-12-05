@@ -8,6 +8,7 @@ import com.pigeostudios.pwp.warfare.network.PacketRespawnRequest;
 import com.pigeostudios.pwp.warfare.network.PacketSelectKit;
 import com.pigeostudios.pwp.warfare.server.DragService;
 import com.pigeostudios.pwp.warfare.server.FactionDataLoader;
+import com.pigeostudios.pwp.warfare.social.PartyMatch;
 import com.pigeostudios.pwp.warfare.squad.SquadActions;
 import com.pigeostudios.pwp.warfare.staging.StagingService;
 import com.pigeostudios.pwp.warfare.util.Teams;
@@ -28,6 +29,9 @@ import net.minecraft.world.phys.Vec3;
  */
 final class BotBrain {
     private static final int THINK_TICKS = 10;
+    /** Бот из пати ждёт, пока лидер пати выберет команду, столько шагов мышления (20 с), потом — как все. */
+    private static final int PARTY_TEAM_WAIT_THINKS = 20 * 20 / THINK_TICKS;
+
     private static final double WANDER_RADIUS = 12;
     private static final int WANDER_REPICK_THINKS = 20;
     /** Следуя: отстал дальше — телепорт к лидеру. */
@@ -57,6 +61,7 @@ final class BotBrain {
     private int boardAfter;
 
     private int thinks;
+    private int partyWaitThinks;
 
     /** Ищет раненого союзника для перетаскивания в таком радиусе (приказ {@link BotOrders.Order#DRAG}). */
     private static final double DRAG_REACH = 8;
@@ -72,6 +77,11 @@ final class BotBrain {
 
     private int dragTicks;
     private int dragPause;
+
+    /** Под управлением «Режиссёра» ({@link BotDirection}): стоит, где поставили, или идёт к {@link #directGoal}. */
+    boolean directed;
+
+    Vec3 directGoal;
 
     BotBrain(int index, String wantedTeam, boolean fromLobby) {
         this.index = index;
@@ -102,7 +112,8 @@ final class BotBrain {
             return;
         }
         drive(bot);
-        gaze.tick(bot, settings, index, walk);
+        // в машине у «Режиссёра» взгляд наводчика ведёт сцена: голову не вертим
+        if (!(directed && bot.isPassenger())) gaze.tick(bot, settings, index, walk);
         // то же, что у живого игрока делает соединение раз в тик: физика, эффекты, PlayerTickEvent
         bot.doTick();
     }
@@ -114,11 +125,20 @@ final class BotBrain {
         WarfareWorldData data = WarfareWorldData.get(bot.serverLevel());
         String team = Teams.of(bot);
         if (team.isEmpty()) {
-            StagingService.assignTeam(bot, wantedTeam);
+            String want = wantedTeam;
+            if (PartyMatch.botInParty(bot)) {
+                // тест «болванчики в пати»: команда пати; пока её нет — ждём лидера
+                String partyTeam = PartyMatch.partyTeam(bot);
+                if (partyTeam != null) want = partyTeam;
+                else if (++partyWaitThinks < PARTY_TEAM_WAIT_THINKS) return false;
+            }
+            StagingService.assignTeam(bot, want);
             return false;
         }
         if (bot.isDeadOrDying()) {
             forgetPlace();
+            // в снятой сцене погибший ждёт «Сброса» (там он и возродится на своём месте)
+            if (directed && com.pigeostudios.pwp.warfare.director.DirectorService.holdsDead()) return false;
             return settings.respawn() && deploy(bot);
         }
         if (bot.isSpectator() || WarfareData.of(bot).getBoolean(WarfareKeys.IS_DOWNED)) {
@@ -126,10 +146,19 @@ final class BotBrain {
             stuck.reset();
             return false;
         }
+        if (directed) {
+            if (!bot.isPassenger() && directGoal != null && !data.match.isPaused) walkTo(bot, directGoal, 1.5);
+            return false;
+        }
         if (tryDrag(bot)) return false;
         if (settings.squads() && KitAccess.squadOf(bot.getScoreboardName(), data) == null) {
-            SquadActions.joinBotSquad(bot);
-            return false;
+            if (PartyMatch.botInParty(bot) && PartyMatch.partyHasHuman(bot)) {
+                // отряд ведёт человек из пати: вступаем в его отряд, когда он появится
+                PartyMatch.botFollow(bot);
+            } else {
+                SquadActions.joinBotSquad(bot);
+                return false;
+            }
         }
         equip(bot, data);
         if (data.match.isPaused) return false;
@@ -249,6 +278,11 @@ final class BotBrain {
             stuck.reset();
             return;
         }
+        walkTo(bot, target, arrive);
+    }
+
+    /** Идти к точке: поворот, ход и обход застревания. */
+    private void walkTo(ServerPlayer bot, Vec3 target, double arrive) {
         BotSteering.Move move = BotSteering.toward(bot.getX(), bot.getZ(), target.x, target.z, arrive);
         yaw = move.yaw();
         walk = move.walk();

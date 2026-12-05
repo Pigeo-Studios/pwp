@@ -89,6 +89,33 @@ public class ResupplyHandler {
         }
     }
 
+    /** Надетое в Curios (копии): «снаряжение как у меня» для ботов «Режиссёра». */
+    public static java.util.List<ItemStack> curioStacks(ServerPlayer player) {
+        java.util.List<ItemStack> out = new java.util.ArrayList<>();
+        if (!ModList.get().isLoaded("curios")) return out;
+        try {
+            CuriosApi.getCuriosInventory(player).ifPresent(handler -> {
+                for (ICurioStacksHandler entry : handler.getCurios().values()) {
+                    IDynamicStackHandler stacks = entry.getStacks();
+                    for (int i = 0; i < stacks.getSlots(); i++) {
+                        if (!stacks.getStackInSlot(i).isEmpty())
+                            out.add(stacks.getStackInSlot(i).copy());
+                    }
+                }
+            });
+        } catch (RuntimeException ex) {
+            com.pwp.api.util.LogOnce.warn(PWP_LOG, "ResupplyHandler:curios", "ResupplyHandler.curioStacks", ex);
+        }
+        return out;
+    }
+
+    /** Надеть предмет в свободный подходящий слот Curios; не влез — в инвентарь. */
+    public static void equipCurio(ServerPlayer player, ItemStack stack) {
+        ItemStack copy = stack.copy();
+        boolean equipped = ModList.get().isLoaded("curios") && tryEquipInCurios(player, copy);
+        if (!equipped && !copy.isEmpty()) player.getInventory().add(copy);
+    }
+
     private static boolean tryEquipInCurios(ServerPlayer player, ItemStack stack) {
         try {
             return CuriosApi.getCuriosInventory(player)

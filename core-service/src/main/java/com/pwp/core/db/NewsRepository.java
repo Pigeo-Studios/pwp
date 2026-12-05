@@ -19,7 +19,9 @@ import java.util.Map;
  */
 public final class NewsRepository {
     /**
-     * {@code notifyTg}/{@code notifyDiscord} — разослать ли ботами (bots/news_feed.py) в Telegram и Discord;
+     * {@code notifyTg}/{@code notifyDiscord} — разослать ли ботами (bots/news_feed.py) в Telegram и Discord.
+     * {@code startsAt} — начало ивента (мс, только у тега event): лаунчер предложит «Напомнить за 15 мин»;
+     * 0 — нет; {@link #KEEP} — при правке не менять (старые формы поле не шлют).
      * {@code publishAt} — когда показать (мс); null или прошлое — сразу (у запланированной — «опубликовать сейчас»,
      * у уже вышедшей время не меняется).
      */
@@ -32,12 +34,26 @@ public final class NewsRepository {
             boolean published,
             boolean notifyTg,
             boolean notifyDiscord,
+            long startsAt,
             Long publishAt) {
         public News(String title, String body, String tag, String imageUrl, boolean pinned, boolean published,
+                boolean notifyTg, boolean notifyDiscord, long startsAt) {
+            this(title, body, tag, imageUrl, pinned, published, notifyTg, notifyDiscord, startsAt, null);
+        }
+
+        public News(String title, String body, String tag, String imageUrl, boolean pinned, boolean published,
                 boolean notifyTg, boolean notifyDiscord) {
-            this(title, body, tag, imageUrl, pinned, published, notifyTg, notifyDiscord, null);
+            this(title, body, tag, imageUrl, pinned, published, notifyTg, notifyDiscord, 0, null);
+        }
+
+        /** Время показа ещё не наступило — новость запланирована (не объявлять и не показывать). */
+        public boolean scheduled(long now) {
+            return publishAt != null && publishAt > now;
         }
     }
+
+    /** {@code startsAt} не прислан — оставить прежний. */
+    public static final long KEEP = -1;
 
     /** Время показа при сохранении: будущее из запроса — как есть, иначе — сейчас. */
     public static long showAt(Long requested, long now) {
@@ -53,7 +69,7 @@ public final class NewsRepository {
     public static List<Map<String, Object>> list(int limit, boolean all) throws SQLException {
         long now = System.currentTimeMillis();
         String sql = "SELECT id, title, body, tag, image_url, pinned, published, notify_tg, notify_discord, author, "
-                + "created_at, updated_at, publish_at FROM news "
+                + "starts_at, created_at, updated_at, publish_at FROM news "
                 + (all ? "ORDER BY pinned DESC, publish_at DESC LIMIT ?"
                         : "WHERE published = 1 AND publish_at <= ? ORDER BY pinned DESC, publish_at DESC LIMIT ?");
         List<Map<String, Object>> out = new ArrayList<>();
@@ -78,6 +94,8 @@ public final class NewsRepository {
                     m.put("notifyDiscord", rs.getBoolean("notify_discord"));
                     long publishAt = rs.getLong("publish_at");
                     if (publishAt <= 0) publishAt = rs.getLong("created_at");
+                    long startsAt = rs.getLong("starts_at");
+                    if (startsAt > 0) m.put("startsAt", startsAt);
                     if (all) {
                         m.put("published", rs.getBoolean("published"));
                         m.put("author", rs.getString("author"));
@@ -98,7 +116,7 @@ public final class NewsRepository {
     public static long create(News n, String author) throws SQLException {
         long now = System.currentTimeMillis();
         String sql = "INSERT INTO news (title, body, tag, image_url, pinned, published, notify_tg, notify_discord, author, "
-                + "created_at, updated_at, publish_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+                + "starts_at, created_at, updated_at, publish_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
         try (Connection c = DatabaseManager.getConnection();
                 PreparedStatement ps = c.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             ps.setString(1, n.title());
@@ -110,9 +128,10 @@ public final class NewsRepository {
             ps.setBoolean(7, n.notifyTg());
             ps.setBoolean(8, n.notifyDiscord());
             ps.setString(9, author.length() > 32 ? author.substring(0, 32) : author);
-            ps.setLong(10, now);
+            ps.setLong(10, Math.max(0, n.startsAt()));
             ps.setLong(11, now);
-            ps.setLong(12, showAt(n.publishAt(), now));
+            ps.setLong(12, now);
+            ps.setLong(13, showAt(n.publishAt(), now));
             ps.executeUpdate();
             try (ResultSet keys = ps.getGeneratedKeys()) {
                 return keys.next() ? keys.getLong(1) : 0;
@@ -126,7 +145,8 @@ public final class NewsRepository {
         long now = System.currentTimeMillis();
         boolean future = n.publishAt() != null && n.publishAt() > now;
         String sql = "UPDATE news SET title = ?, body = ?, tag = ?, image_url = ?, pinned = ?, published = ?, "
-                + "notify_tg = ?, notify_discord = ?, updated_at = ?, "
+                + "notify_tg = ?, notify_discord = ?, starts_at = CASE WHEN ? < 0 THEN starts_at ELSE ? END, "
+                + "updated_at = ?, "
                 + (future ? "publish_at = ? " : "publish_at = LEAST(publish_at, ?) ")
                 + "WHERE id = ?";
         try (Connection c = DatabaseManager.getConnection();
@@ -139,9 +159,11 @@ public final class NewsRepository {
             ps.setBoolean(6, n.published());
             ps.setBoolean(7, n.notifyTg());
             ps.setBoolean(8, n.notifyDiscord());
-            ps.setLong(9, now);
-            ps.setLong(10, future ? n.publishAt() : now);
-            ps.setLong(11, id);
+            ps.setLong(9, n.startsAt());
+            ps.setLong(10, n.startsAt());
+            ps.setLong(11, now);
+            ps.setLong(12, future ? n.publishAt() : now);
+            ps.setLong(13, id);
             return ps.executeUpdate() > 0;
         }
     }

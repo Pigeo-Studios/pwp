@@ -95,4 +95,42 @@ class MatchHandoffTest {
         assertEquals(10, clamped.prerenderDone());
         assertFalse(clamped.settingsApplied());
     }
+
+    @Test
+    void layerTravelsToMatchConfigAndOldFilesStayValid() {
+        var layer = new com.pwp.api.match.layer.Layer(
+                "takmachka_aas_night",
+                "takmachka",
+                "aas",
+                null,
+                List.of(),
+                com.pwp.api.match.layer.LayerTime.NIGHT,
+                false,
+                com.pwp.api.match.layer.LayerWeather.FOG,
+                80,
+                com.pwp.api.match.layer.Layer.Nvg.LEADERS,
+                0,
+                0,
+                0,
+                null);
+        Settings s = new Settings("ukraine", "russia", "aas", 900, 900, true, -1, layer);
+        List<String> err = new ArrayList<>();
+        Settings back = Settings.fromJson(s.toJson(), err);
+        assertTrue(err.isEmpty(), err.toString());
+        assertEquals(layer, back.layer());
+        JsonObject root = new JsonObject();
+        back.applyTo(root);
+        assertEquals("night", root.getAsJsonObject("layer").get("time").getAsString());
+        // файл старого лобби — без слоя: принимается, слоя нет, прежний слой в map_config стёрт
+        Settings old = Settings.fromJson(S.toJson(), err);
+        assertTrue(err.isEmpty(), err.toString());
+        assertNull(old.layer());
+        old.applyTo(root);
+        assertFalse(root.has("layer"));
+        // битый слой — файл битый
+        JsonObject bad = s.toJson();
+        bad.getAsJsonObject("layer").addProperty("time", "noon");
+        assertNull(Settings.fromJson(bad, err));
+        assertTrue(err.stream().anyMatch(e -> e.contains("layer.time")), err.toString());
+    }
 }

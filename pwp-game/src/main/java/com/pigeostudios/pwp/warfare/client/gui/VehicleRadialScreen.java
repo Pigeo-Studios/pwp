@@ -397,6 +397,12 @@ public class VehicleRadialScreen extends WarfareRadialScreen {
             case "unlock" -> Entry.of(t("unlock"), WarfareIcon.LOCK, act("unlock", ""));
             case "release" -> Entry.of(t("release"), WarfareIcon.MINUS, act("release", ""));
             case "request_drive" -> Entry.of(t("request"), WarfareIcon.VEHICLE, act("request_drive", ""));
+                // «Стрельбище»: починить сразу / вернуть на площадку
+            case "range_repair" -> Entry.of(t("range.repair"), WarfareIcon.WRENCH, act("range_repair", ""))
+                    .description(t("range.repair.detail"))
+                    .accent(WTheme.STATUS_OK);
+            case "range_reset" -> Entry.of(t("range.reset"), WarfareIcon.VEHICLE, act("range_reset", ""))
+                    .description(t("range.reset.detail"));
             case "admin_return" -> Entry.of(t("admin.return"), WarfareIcon.TRASH, act("admin_return", ""))
                     .description(t("admin.return.detail"))
                     .accent(WTheme.HUD_DANGER);

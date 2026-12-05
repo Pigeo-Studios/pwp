@@ -116,7 +116,24 @@ public final class StagingService {
                 : TeamBalance.switchSecondsLeft(
                         LAST_SWITCH.getOrDefault(player.getUUID(), 0L), com.pwp.api.time.GameClock.realMillis());
         TeamBalance.Verdict v = TeamBalance.check(current, target, data.match.isGameStarted, c[0], c[1], cooldownLeft);
+        // турнир (docs/SOCIAL_PLAN.md §3.4): команда задана сеткой — без выбора, баланса и кулдауна; вне состава — нет
+        if (com.pigeostudios.pwp.warfare.social.TournamentMatch.active()) {
+            String forced = com.pigeostudios.pwp.warfare.social.TournamentMatch.teamOf(player);
+            if (forced == null) {
+                com.pigeostudios.pwp.warfare.util.PlayerFeedback.deny(player, "pwpwarfare.tournament.no_team");
+                return "pwpwarfare.tournament.no_team";
+            }
+            target = forced;
+            v = forced.equalsIgnoreCase(current) ? TeamBalance.Verdict.SAME : TeamBalance.Verdict.OK;
+            cooldownLeft = 0;
+        }
         String result = "pwpwarfare.team.result." + v.name().toLowerCase(java.util.Locale.ROOT);
+        // пати (docs/SOCIAL_PLAN.md §1.5): команда пати переполнена — ждать места, баланс не трогаем
+        com.pigeostudios.pwp.warfare.social.PartyMatch.clearWait(player);
+        if (v == TeamBalance.Verdict.FULL
+                && com.pigeostudios.pwp.warfare.social.PartyMatch.maybeWait(player, target, true)) {
+            result = "pwpwarfare.party.wait_team";
+        }
         if (v == TeamBalance.Verdict.COOLDOWN) {
             com.pigeostudios.pwp.warfare.util.PlayerFeedback.deny(
                     player, "pwpwarfare.team.switch_cooldown", cooldownLeft);
@@ -226,6 +243,7 @@ public final class StagingService {
             player.displayClientMessage(msg.copy().withStyle(ChatFormatting.YELLOW), true);
         }
         StagingPackets.sendState(player, data);
+        com.pigeostudios.pwp.warfare.social.PartyMatch.onTeamJoined(player);
     }
 
     // ───────────────────────────── кит ─────────────────────────────

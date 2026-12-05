@@ -6,7 +6,9 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -27,8 +29,8 @@ final class BotTravel {
     /** Столько без единого человека в лобби — боты убираются, чтобы не гонять матчи вхолостую. */
     private static final long LONELY_TICKS = 30 * 60 * 20;
 
-    /** Лобби: serverId → сколько ботов ещё не записано в папку этого матча. */
-    private static final Map<Integer, Integer> OUTGOING = new LinkedHashMap<>();
+    /** Лобби: serverId → имена ботов, ещё не записанных в папку этого матча. */
+    private static final Map<Integer, List<String>> OUTGOING = new LinkedHashMap<>();
     /** Матч: куда писать возвращающихся; null — ботов из лобби не было. */
     private static Path returnFile;
 
@@ -48,8 +50,10 @@ final class BotTravel {
         for (Bots.Transfer transfer : Bots.takeTransfers()) {
             ServerPlayer bot = server.getPlayerList().getPlayer(transfer.bot());
             if (bot == null || !Bots.isBot(bot)) continue;
+            String name = bot.getScoreboardName();
             BotService.kick(bot);
-            OUTGOING.merge(transfer.serverId(), 1, Integer::sum);
+            OUTGOING.computeIfAbsent(transfer.serverId(), k -> new ArrayList<>())
+                    .add(name);
         }
     }
 
@@ -60,7 +64,7 @@ final class BotTravel {
             Path dir = ServerManager.getServerDirectory(entry.getKey());
             if (dir == null) {
                 // матч пропал раньше, чем боты «дошли», — они снова в лобби
-                BotService.enqueue(server, entry.getValue(), "AUTO", false);
+                BotService.enqueue(server, entry.getValue().size(), "AUTO", false, entry.getValue());
                 it.remove();
                 continue;
             }
@@ -69,7 +73,7 @@ final class BotTravel {
             if (Files.exists(inbox)) continue;
             var s = BotService.settings();
             String back = Path.of(BACK).toAbsolutePath().toString();
-            BotHandoff handoff = handoff(entry.getValue(), s, back);
+            BotHandoff handoff = handoff(entry.getValue().size(), entry.getValue(), s, back);
             if (write(inbox, handoff)) {
                 LOG.info("Болванчики: {} → матч {}", handoff.count(), entry.getKey());
                 it.remove();
@@ -78,7 +82,7 @@ final class BotTravel {
         BotHandoff back = take(Path.of(BACK));
         if (back != null) {
             apply(back);
-            int added = BotService.enqueue(server, back.count(), "AUTO", false);
+            int added = BotService.enqueue(server, back.count(), "AUTO", false, back.namesOrEmpty());
             LOG.info("Болванчики: вернулись с матча {} (в лобби {})", back.count(), added);
             lastHumanTick = ticks;
         }
@@ -103,11 +107,11 @@ final class BotTravel {
         if (handoff == null) return;
         apply(handoff);
         returnFile = Path.of(handoff.back());
-        int added = BotService.enqueue(server, handoff.count(), "AUTO", true);
+        int added = BotService.enqueue(server, handoff.count(), "AUTO", true, handoff.namesOrEmpty());
         LOG.info("Болванчики: из лобби {} (на матче появятся {})", handoff.count(), added);
     }
 
-    private static BotHandoff handoff(int count, BotService.Settings s, String back) {
+    private static BotHandoff handoff(int count, List<String> names, BotService.Settings s, String back) {
         return new BotHandoff(
                 count,
                 s.blue().id(),
@@ -119,7 +123,9 @@ final class BotTravel {
                 s.look(),
                 s.fire().id(),
                 s.saveStats(),
-                back);
+                back,
+                s.partyBots(),
+                List.copyOf(names));
     }
 
     private static void apply(BotHandoff h) {
@@ -133,13 +139,14 @@ final class BotTravel {
                 h.look(),
                 BotFire.byId(h.fire()),
                 h.saveStats(),
+                h.partyBots(),
                 BotService.settings().follow()));
     }
 
-    /** Матч останавливается: {@code count} ботов — обратно в лобби. */
-    static void sendBack(int count, BotService.Settings s) {
+    /** Матч останавливается: {@code count} ботов (с прежними именами) — обратно в лобби. */
+    static void sendBack(int count, List<String> names, BotService.Settings s) {
         if (returnFile == null || count <= 0) return;
-        write(returnFile, handoff(count, s, returnFile.toString()));
+        write(returnFile, handoff(count, names, s, returnFile.toString()));
     }
 
     /** Админ убрал всех: и тех, кто в пути или должен вернуться. true — было кого забывать. */

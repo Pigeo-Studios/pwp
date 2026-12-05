@@ -143,6 +143,62 @@ SYMBOLS = {
         "...w........",
         "...w........",
     ],
+    "tree": [
+        "............",
+        ".....yy.....",
+        ".....gg.....",
+        "....gggg....",
+        "...ggrggg...",
+        "....gggg....",
+        "...gggggg...",
+        "..ggyggrgg..",
+        "...gggggg...",
+        ".gggggggggg.",
+        ".....bb.....",
+        ".....bb.....",
+    ],
+    "snowflake": [
+        "............",
+        ".....ww.....",
+        "..w..ww..w..",
+        "...w.ww.w...",
+        "....wwww....",
+        ".wwwwwwwwww.",
+        ".wwwwwwwwww.",
+        "....wwww....",
+        "...w.ww.w...",
+        "..w..ww..w..",
+        ".....ww.....",
+        "............",
+    ],
+    "gift": [
+        "............",
+        "...yy..yy...",
+        "....yyyy....",
+        ".rrrrryrrrr.",
+        ".rrrrryrrrr.",
+        ".yyyyyyyyyy.",
+        ".rrrrryrrrr.",
+        ".rrrrryrrrr.",
+        ".rrrrryrrrr.",
+        ".rrrrryrrrr.",
+        ".rrrrryrrrr.",
+        "............",
+    ],
+    "xstar": [
+        ".....yy.....",
+        ".....yy.....",
+        ".....yy.....",
+        "....yyyy....",
+        ".yyyyyyyyyy.",
+        "....yyyy....",
+        ".....yy.....",
+        ".....yy.....",
+        ".....yy.....",
+        ".....yy.....",
+        ".....yy.....",
+        "............",
+    ],
 }
 
 INK = {
@@ -152,6 +208,7 @@ INK = {
     "y": (0xF2, 0xC6, 0x3A),
     "p": (0x6A, 0x5A, 0x48),
     "r": (0xC8, 0x3A, 0x2E),
+    "g": (0x2E, 0x8A, 0x48),
 }
 
 # id → (кайма, фон, символ, переопределения цветов)
@@ -166,6 +223,11 @@ ICONS = {
     "star": ("gold", (0x1E, 0x24, 0x3A), "star", {}),
     "flag": ("silver", (0x3A, 0x46, 0x52), "flag", {"r": (0xE0, 0xA8, 0x30)}),
     "beta": ("gold", (0x4A, 0x2C, 0x6E), "beta", {}),
+    # праздничные события: Новый год (docs/HOLIDAY_EVENTS_PLAN.md §5.1)
+    "ny_tree": ("silver", (0x1C, 0x2C, 0x48), "tree", {"b": (0x6A, 0x44, 0x22)}),
+    "ny_snowflake": ("silver", (0x2A, 0x52, 0x86), "snowflake", {}),
+    "ny_gift": ("gold", (0x1E, 0x40, 0x2C), "gift", {}),
+    "ny_star": ("gold", (0x10, 0x16, 0x34), "xstar", {}),
 }
 
 

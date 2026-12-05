@@ -116,6 +116,9 @@ public final class WarfareKeys {
     /** Служебная сущность PWP (снаряд удара командира, ящик снабжения) — защита мейна её не стирает. */
     public static final WarfareKey<Boolean> MAIN_ZONE_EXEMPT = reg(WarfareKey.bool(PREFIX + "MainZoneExempt"));
 
+    /** Мишень «Стрельбища» (корпус или ростовая, {@code RangeService}): сесть нельзя, чужая сохранённая — стирается. */
+    public static final WarfareKey<Boolean> RANGE_TARGET = reg(WarfareKey.bool(PREFIX + "RangeTarget"));
+
     public static final WarfareKey<Integer> DRONE_FALLBACK_TICKS =
             reg(WarfareKey.integer(PREFIX + "DroneFallbackTicks"));
 

@@ -51,6 +51,9 @@ public class MapRegistry {
                 warnLegacyKeys(raw, subdir.getName());
                 MapConfig cfg = GSON.fromJson(raw, MapConfig.class);
                 cfg.worldPath = subdir.getAbsolutePath();
+                List<String> layerErrors = new ArrayList<>();
+                cfg.layers = com.pwp.api.match.layer.Layers.parse(raw, layerErrors);
+                for (String err : layerErrors) log.warn("map_config {}: слой пропущен — {}", subdir.getName(), err);
                 if (cfg.name != null && !cfg.name.isEmpty()) {
                     maps.put(cfg.name, cfg);
                     log.info("Loaded map: {} ({}) from {}", cfg.displayName, cfg.name, subdir.getAbsolutePath());
@@ -81,6 +84,18 @@ public class MapRegistry {
 
     public static List<MapConfig> getAll() {
         return List.copyOf(maps.values());
+    }
+
+    /** Слои всех карт голосования (по порядку карт и слоёв в их map_config). */
+    public static List<com.pwp.api.match.layer.Layer> votableLayers() {
+        List<com.pwp.api.match.layer.Layer> out = new ArrayList<>();
+        for (MapConfig m : getVotable()) out.addAll(m.layers);
+        return out;
+    }
+
+    /** Слой по id среди карт голосования; null — нет. */
+    public static com.pwp.api.match.layer.Layer layer(String id) {
+        return com.pwp.api.match.layer.LayerPool.find(votableLayers(), id);
     }
 
     public static List<MapConfig> getVotable() {

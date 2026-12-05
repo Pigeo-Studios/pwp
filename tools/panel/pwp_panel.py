@@ -1332,6 +1332,21 @@ SCHEMA_CORE = [
     {"path": "logging.file", "group": "Логи", "label": "Файл лога", "type": "str", "hint": ""},
 ]
 
+SCHEMA_LAYERS = [
+    {"path": "vote", "group": "Выбор слоя", "label": "Голосование за слой", "type": "bool",
+     "hint": "Да — игроки выбирают из нескольких слоёв пула. Нет — ротация: слой выбирается сам по тем же правилам."},
+    {"path": "options", "group": "Выбор слоя", "label": "Вариантов в голосовании", "type": "int", "min": 1, "max": 4,
+     "hint": "Сколько слоёв предлагать (обычно 3). Разные карты/режимы/время суток подбираются сами."},
+    {"path": "noRepeat", "group": "Выбор слоя", "label": "Не повторять последних", "type": "int", "min": 0, "max": 10,
+     "hint": "Столько последних сыгранных слоёв не предлагать снова (если выбора не хватает — правило смягчается)."},
+    {"path": "next", "group": "Выбор слоя", "label": "Следующий слой (без голосования)", "type": "str",
+     "hint": "id слоя из map_config.layers, например takmachka_aas_night. Пусто — как обычно. Снимается после боя."},
+    {"path": "pool", "group": "Пул", "label": "Пул слоёв", "type": "list",
+     "hint": "id слоёв через запятую. Пусто — все слои карт лобби. Удобнее — F6 → «Лобби» → «Слои»."},
+    {"path": "events", "group": "Пул", "label": "События", "type": "list",
+     "hint": "Включённые события через запятую (halloween…): слои с таким event попадают в голосование."},
+]
+
 SCHEMA_SCHED = [
     {"path": "mode", "group": "Режим", "label": "Когда сервер работает", "type": "enum",
      "options": [["schedule", "По расписанию (окна по дням)"], ["evening", "Каждый вечер"], ["always", "Всегда"]],
@@ -1396,6 +1411,9 @@ def settings_registry():
         other = TEMPLATE if tgt == "lobby" else LOBBY
         add(f"server:{tgt}", "Сервер PWP", "server", root / "config" / "pwp-server.json", "json", SCHEMA_SERVER,
             other / "config" / "pwp-server.json", tgt, "config/pwp-server.json: лобби, матч-серверы, правила community")
+        if tgt == "lobby":
+            add("layers:lobby", "Слои карт", "server", root / "config" / "pwp-layers.json", "json", SCHEMA_LAYERS,
+                None, tgt, "config/pwp-layers.json: пул слоёв, голосование/ротация, следующий слой (docs/LAYERS_PLAN.md)")
         add(f"props:{tgt}", "server.properties", "props", root / "server.properties", "props", SCHEMA_PROPS,
             None, tgt, "Порт, MOTD, RCON, мир")
         for sub in ("config", "world/serverconfig", "defaultconfigs"):
@@ -2126,6 +2144,72 @@ def news_templates():
     return {"templates": data.get("templates") or []}
 
 
+HOLIDAY_ID = re.compile(r"^[a-z0-9_]{3,32}$")
+HOLIDAY_KINDS = ["newyear", "valentine", "april", "easter", "mcday", "summer", "halloween", "birthday"]
+
+
+def holidays_list():
+    """Праздничные события core (docs/HOLIDAY_EVENTS_PLAN.md): id, вид, вкл/выкл, фаза, ревизия."""
+    if 8080 not in listening_ports():
+        return {"up": False, "items": []}
+    res = core_admin("GET", "/api/v1/admin/events")
+    return {"up": True, "items": res.get("data") or [], "kinds": HOLIDAY_KINDS}
+
+
+def holiday_get(eid):
+    if not HOLIDAY_ID.match(eid or ""):
+        raise RuntimeError("Неверный id события")
+    return core_admin("GET", f"/api/v1/admin/events/{eid}").get("data") or {}
+
+
+def holiday_backup(eid):
+    """Копия настроек события перед правкой — в pwp-local/panel/backups/holiday_<id>/ (как у файлов настроек)."""
+    try:
+        cur = holiday_get(eid)
+    except RuntimeError:
+        return None
+    if not cur:
+        return None
+    d = STATE / "backups" / ("holiday_" + eid)
+    d.mkdir(parents=True, exist_ok=True)
+    f = d / (time.strftime("%Y%m%d-%H%M%S") + ".json")
+    f.write_text(json.dumps(cur, ensure_ascii=False, indent=2), encoding="utf-8")
+    return f.name
+
+
+def holiday_save(b):
+    eid = str(b.get("id", "")).strip()
+    kind = str(b.get("kind", "")).strip()
+    errors = {}
+    if not HOLIDAY_ID.match(eid):
+        errors["id"] = "id — латиница, цифры и «_», 3–32 символа"
+    if kind not in HOLIDAY_KINDS:
+        errors["kind"] = "нет такого праздника"
+    try:
+        cfg = json.loads(b.get("config") or "")
+        if not isinstance(cfg, dict):
+            raise ValueError("не объект")
+    except ValueError as e:
+        errors["config"] = f"настройки — не JSON-объект: {e}"
+        cfg = None
+    if errors:
+        return {"ok": False, "errors": errors, "error": "Проверьте поля"}
+    backup = holiday_backup(eid)
+    core_admin("PUT", f"/api/v1/admin/events/{eid}", {"kind": kind, "enabled": bool(b.get("enabled")), "config": cfg})
+    STAND.event(f"Праздник {eid} сохранён", "ok")
+    return {"ok": True, "message": "Событие сохранено" + (f" (прежние настройки — копия {backup})" if backup else "")}
+
+
+def holiday_enable(b):
+    eid = str(b.get("id", "")).strip()
+    if not HOLIDAY_ID.match(eid):
+        raise RuntimeError("Неверный id события")
+    on = bool(b.get("enabled"))
+    core_admin("POST", f"/api/v1/admin/events/{eid}/enabled", {"enabled": on})
+    STAND.event(f"Праздник {eid} {'включён' if on else 'выключен'}", "ok")
+    return {"ok": True, "message": "Событие включено — валюта и магазин работают по датам" if on else "Событие выключено"}
+
+
 def news_list():
     if 8080 not in listening_ports():
         return {"up": False, "items": [], "bots": bots_news_channels()}
@@ -2152,11 +2236,19 @@ def news_save(b):
     publish_at, at_err = news_publish_at(b.get("publishAt"))
     if at_err:
         errors["publishAt"] = at_err
+    # начало ивента (мс): лаунчер напомнит за 15 минут; у других разделов не бывает
+    try:
+        starts_at = int(b.get("startsAt") or 0) if tag == "event" else 0
+    except (TypeError, ValueError):
+        starts_at = -1
+    if starts_at and not 1_000_000_000_000 <= starts_at <= 4_102_444_800_000:
+        errors["startsAt"] = "начало ивента — дата и время"
     if errors:
         return {"ok": False, "errors": errors, "error": "Проверьте поля"}
     payload = {"title": title, "body": body, "tag": tag, "imageUrl": image, "pinned": bool(b.get("pinned")),
                "published": b.get("published", True) is not False, "notifyTg": b.get("notifyTg", True) is not False,
-               "notifyDiscord": b.get("notifyDiscord", True) is not False, "publishAt": publish_at or 0}
+               "notifyDiscord": b.get("notifyDiscord", True) is not False, "startsAt": starts_at,
+               "publishAt": publish_at or 0}
     scheduled = bool(publish_at) and payload["published"]
     when = time.strftime("%d.%m %H:%M", time.localtime(publish_at / 1000)) if scheduled else ""
     nid = b.get("id")
@@ -2192,6 +2284,7 @@ LAST_SEEN = [time.time()]
 OPENABLE = {
     "site": CORE_URL + "/",
     "moderation": CORE_URL + "/admin/moderation",
+    "anticheat": CORE_URL + "/admin/moderation#ac",
 }
 CTYPES = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8",
           ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".woff2": "font/woff2", ".json": "application/json"}
@@ -2408,6 +2501,14 @@ class Handler(BaseHTTPRequestHandler):
             return settings_backups(q.get("id", ""))
         if path == "/api/settings/restore" and method == "POST":
             return settings_restore(b.get("id", ""), b.get("name", ""))
+        if path == "/api/holidays":
+            return holidays_list()
+        if path == "/api/holidays/get":
+            return holiday_get(q.get("id", ""))
+        if path == "/api/holidays/save" and method == "POST":
+            return holiday_save(b)
+        if path == "/api/holidays/enable" and method == "POST":
+            return holiday_enable(b)
         if path == "/api/news":
             return news_list()
         if path == "/api/news/save" and method == "POST":

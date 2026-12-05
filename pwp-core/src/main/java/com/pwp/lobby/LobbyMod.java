@@ -42,6 +42,9 @@ public class LobbyMod {
 
     private static String modeVoteWinner = null;
     private static String pendingMapName = null;
+    /** Слой цикла (выбран голосованием или админом); null — карта выбрана мимо слоёв (старый форс-старт). */
+    private static com.pwp.api.match.layer.Layer pendingLayer = null;
+
     private static long modeVoteLastTimerBroadcast = 0;
     private static int modeVoteLastBroadcastedRemaining = -1;
 
@@ -138,6 +141,8 @@ public class LobbyMod {
         com.pwp.api.lobby.LobbyActions.install(new LobbyActionsImpl());
         FMLJavaModLoadingContext.get().getModEventBus().addListener(this::commonSetup);
         MinecraftForge.EVENT_BUS.register(this);
+        // праздник: снежки в лобби по флагу события (docs/HOLIDAY_EVENTS_PLAN.md §5.1)
+        MinecraftForge.EVENT_BUS.register(new com.pwp.lobby.holiday.LobbySnowballs());
     }
 
     private void commonSetup(FMLCommonSetupEvent event) {
@@ -172,6 +177,8 @@ public class LobbyMod {
             ServerConfig.load();
             // админ-панель: вкладка «Лобби» видна только на лобби-сервере
             LobbyActionsImpl.registerData();
+            // пати (docs/SOCIAL_PLAN.md §1): книга в памяти лобби, состав — файлом в матчи
+            com.pwp.lobby.party.PartyService.enable();
             com.pwp.coreclient.network.data.AdminInfo.addFeature(
                     com.pwp.coreclient.network.data.AdminInfo.FEATURE_LOBBY);
         });
@@ -218,6 +225,7 @@ public class LobbyMod {
         }
         if (FactionVotingManager.isActive()) FactionVotingManager.stop();
         pendingMapName = null;
+        pendingLayer = null;
     }
 
     private int stateBroadcastTicks = 0;
@@ -229,6 +237,8 @@ public class LobbyMod {
         FactionVotingManager.tick();
         tickModeVote();
         MatchAllocator.tick();
+        com.pwp.lobby.party.PartyService.tick();
+        com.pwp.lobby.tournament.TournamentLauncher.tick();
         if (++autoVoteTicks >= 100) {
             autoVoteTicks = 0;
             maybeAutoStartVote();
@@ -257,6 +267,9 @@ public class LobbyMod {
                                 MatchAllocator.getMinPlayers(),
                                 com.pwp.api.ServerRole.settings().community().seedingBelow(),
                                 com.pwp.api.match.Seeding.WARMUP_BELOW);
+                net.minecraft.server.MinecraftServer srv =
+                        net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+                if (srv != null) hb.players(srv);
                 if (mi != null) {
                     CoreApi.sendHeartbeat(hb.match(
                             mi.mapName,
@@ -316,22 +329,43 @@ public class LobbyMod {
 
         String mode = modeVoteWinner != null ? modeVoteWinner : (mi != null ? mi.mode : "aas");
 
-        // Карты (всегда — клиент может открыть вкладку в любой момент)
-        List<MapConfig> maps = MapRegistry.getVotable();
-        int ml = maps.size();
+        // Варианты голосования за слой (всегда — клиент может открыть вкладку в любой момент): идёт или было
+        // голосование — его слои; иначе по обычному слою каждой карты (превью)
+        List<com.pwp.api.match.layer.Layer> options = VotingManager.getOffered();
+        if (options.isEmpty()) {
+            List<com.pwp.api.match.layer.Layer> preview = new ArrayList<>();
+            for (MapConfig m : MapRegistry.getVotable()) {
+                com.pwp.api.match.layer.Layer l = LobbyLayers.forMapMode(m, m.mode == null ? "aas" : m.mode);
+                if (l != null) preview.add(l);
+            }
+            options = preview;
+        }
+        int ml = options.size();
         String[] mapNames = new String[ml], mapDisplayNames = new String[ml], mapDescriptions = new String[ml];
         String[] worldPaths = new String[ml], blueFactions = new String[ml], redFactions = new String[ml];
         int[] maxPlayers = new int[ml], voteCounts = new int[ml];
+        String[] layerIds = new String[ml], layerModes = new String[ml], layerTimes = new String[ml];
+        String[] layerWeathers = new String[ml], layerNvg = new String[ml], layerSides = new String[ml];
+        int[] layerFog = new int[ml];
         for (int i = 0; i < ml; i++) {
-            MapConfig cfg = maps.get(i);
-            mapNames[i] = cfg.name;
-            mapDisplayNames[i] = cfg.displayName;
-            mapDescriptions[i] = cfg.description != null ? cfg.description : "";
-            worldPaths[i] = cfg.worldPath;
-            blueFactions[i] = cfg.teams.BLUE.faction;
-            redFactions[i] = cfg.teams.RED.faction;
-            maxPlayers[i] = cfg.maxPlayers;
-            voteCounts[i] = VotingManager.getVoteCountForMap(cfg.name);
+            com.pwp.api.match.layer.Layer l = options.get(i);
+            MapConfig cfg = MapRegistry.get(l.map());
+            mapNames[i] = l.map();
+            mapDisplayNames[i] = cfg != null ? cfg.displayName : l.map();
+            mapDescriptions[i] = cfg != null && cfg.description != null ? cfg.description : "";
+            worldPaths[i] = cfg != null ? cfg.worldPath : "";
+            blueFactions[i] = l.fixedSides() ? l.factions().get(0) : cfg != null ? cfg.teams.BLUE.faction : "";
+            redFactions[i] = l.fixedSides() ? l.factions().get(1) : cfg != null ? cfg.teams.RED.faction : "";
+            maxPlayers[i] = cfg == null ? 0 : com.pwp.api.match.GameModes.playerCap(l.mode(), cfg.maxPlayers);
+            voteCounts[i] = VotingManager.getVoteCountForMap(l.id());
+            layerIds[i] = l.id();
+            layerModes[i] = l.mode();
+            layerTimes[i] = l.time().id();
+            layerWeathers[i] = l.weather().id();
+            layerFog[i] = l.fogDistance();
+            layerNvg[i] = l.nvgAvailable() ? l.nvg().id() : "none";
+            layerSides[i] =
+                    l.fixedSides() ? l.factions().get(0) + "," + l.factions().get(1) : "";
         }
 
         // Режимы
@@ -385,7 +419,7 @@ public class LobbyMod {
             String mapVote = VotingManager.getVote(playerUuid);
             if (mapVote != null) {
                 for (int i = 0; i < ml; i++) {
-                    if (mapNames[i].equals(mapVote)) {
+                    if (layerIds[i].equals(mapVote)) {
                         myMapVote = i;
                         break;
                     }
@@ -514,6 +548,17 @@ public class LobbyMod {
         pkt.prepState = prep.state();
         pkt.prepPercent = prep.percent();
         pkt.prepError = prep.errorKey();
+        pkt.layerIds = layerIds;
+        pkt.layerModes = layerModes;
+        pkt.layerTimes = layerTimes;
+        pkt.layerWeathers = layerWeathers;
+        pkt.layerFog = layerFog;
+        pkt.layerNvg = layerNvg;
+        pkt.layerSides = layerSides;
+        if (mi != null) {
+            pkt.matchLayerTime = mi.layerTime == null ? "" : mi.layerTime;
+            pkt.matchLayerWeather = mi.layerWeather == null ? "" : mi.layerWeather;
+        }
         return pkt;
     }
 
@@ -544,6 +589,7 @@ public class LobbyMod {
         String name = player.getScoreboardName();
 
         MatchAllocator.playerJoined(uuid);
+        com.pwp.lobby.party.PartyService.onJoin(player);
         // воронка (этап 7): вход в лобби — начало новой сессии игрока (болванчиков record() пропускает)
         com.pwp.coreserver.metrics.FunnelEvents.newSession(player.getUUID());
         com.pwp.coreserver.metrics.FunnelEvents.record(player.getUUID(), com.pwp.api.progress.Funnel.Step.LOBBY);
@@ -577,6 +623,7 @@ public class LobbyMod {
     public void onPlayerLeave(PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             MatchAllocator.playerLeft(player.getStringUUID());
+            com.pwp.lobby.party.PartyService.onLeave(player);
             broadcastLobbyState();
         }
     }
@@ -584,6 +631,7 @@ public class LobbyMod {
     @SubscribeEvent
     public void onRegisterCommands(RegisterCommandsEvent event) {
         var dispatcher = event.getDispatcher();
+        com.pwp.lobby.party.PartyCommands.register(dispatcher);
 
         dispatcher.register(Commands.literal("pwp")
                 .then(Commands.literal("join").executes(ctx -> {
@@ -805,6 +853,31 @@ public class LobbyMod {
                                     .sendSuccess(() -> Component.translatable("pwp_lobby.msg.cmd.stopping"), true);
                             return Command.SINGLE_SUCCESS;
                         }))
+                        // /pwp server layer <id> — запустить слой сейчас; nextlayer <id|clear> — следующий слой
+                        .then(Commands.literal("layer")
+                                .then(Commands.argument("id", com.mojang.brigadier.arguments.StringArgumentType.word())
+                                        .suggests((ctx, builder) -> {
+                                            for (var l : MapRegistry.votableLayers()) builder.suggest(l.id());
+                                            return builder.buildFuture();
+                                        })
+                                        .executes(ctx -> layerCommand(
+                                                ctx.getSource(),
+                                                LobbyLayers.Op.START,
+                                                com.mojang.brigadier.arguments.StringArgumentType.getString(
+                                                        ctx, "id")))))
+                        .then(Commands.literal("nextlayer")
+                                .then(Commands.literal("clear")
+                                        .executes(ctx -> layerCommand(ctx.getSource(), LobbyLayers.Op.CLEAR_NEXT, "")))
+                                .then(Commands.argument("id", com.mojang.brigadier.arguments.StringArgumentType.word())
+                                        .suggests((ctx, builder) -> {
+                                            for (var l : MapRegistry.votableLayers()) builder.suggest(l.id());
+                                            return builder.buildFuture();
+                                        })
+                                        .executes(ctx -> layerCommand(
+                                                ctx.getSource(),
+                                                LobbyLayers.Op.NEXT,
+                                                com.mojang.brigadier.arguments.StringArgumentType.getString(
+                                                        ctx, "id")))))
                         // /pwp server stopvote
                         .then(Commands.literal("stopvote").executes(ctx -> {
                             if (stopAllVotes()) {
@@ -975,6 +1048,37 @@ public class LobbyMod {
                             return Command.SINGLE_SUCCESS;
                         })));
 
+        // голос за слой (клиент шлёт из карточки голосования; /votemap <карта> — голос за первый слой карты)
+        dispatcher.register(Commands.literal("votelayer")
+                .then(Commands.argument("id", com.mojang.brigadier.arguments.StringArgumentType.word())
+                        .suggests((ctx, builder) -> {
+                            for (var l : VotingManager.getOffered()) builder.suggest(l.id());
+                            return builder.buildFuture();
+                        })
+                        .executes(ctx -> {
+                            String id = ctx.getArgument("id", String.class);
+                            if (!VotingManager.isActive()) {
+                                ctx.getSource().sendFailure(Component.translatable("pwp_lobby.msg.cmd.vote_inactive"));
+                                return 0;
+                            }
+                            ServerPlayer player = ctx.getSource().getPlayerOrException();
+                            if (!VotingManager.vote(player.getUUID(), id)) {
+                                ctx.getSource()
+                                        .sendFailure(Component.translatable("pwp_lobby.msg.cmd.vote_rejected")
+                                                .withStyle(ChatFormatting.RED));
+                                return 0;
+                            }
+                            var layer = com.pwp.api.match.layer.LayerPool.find(VotingManager.getOffered(), id);
+                            ctx.getSource()
+                                    .sendSuccess(
+                                            () -> Component.translatable(
+                                                            "pwp_lobby.msg.cmd.voted_for",
+                                                            layer != null ? VotingManager.layerName(layer) : id)
+                                                    .withStyle(ChatFormatting.GREEN),
+                                            false);
+                            return Command.SINGLE_SUCCESS;
+                        })));
+
         dispatcher.register(Commands.literal("votemode")
                 .then(Commands.argument("mode", com.mojang.brigadier.arguments.StringArgumentType.word())
                         .suggests((ctx, builder) -> {
@@ -1048,13 +1152,37 @@ public class LobbyMod {
         serverBroadcast(pwpMsg(color, key, args));
     }
 
+    /** Команда слоёв (фолбэк F6 → «Лобби» → «Слои»): действие + запись в аудит. */
+    private static int layerCommand(net.minecraft.commands.CommandSourceStack src, LobbyLayers.Op op, String id) {
+        String err = LobbyLayers.admin(op, id);
+        com.pwp.coreclient.network.data.AdminAudit.recordSource(
+                src,
+                "lobby.layer." + op.name().toLowerCase(java.util.Locale.ROOT),
+                id,
+                err == null ? com.pwp.api.admin.AuditTrail.Result.OK : com.pwp.api.admin.AuditTrail.Result.FAILED,
+                err);
+        if (err != null) {
+            src.sendFailure(Component.translatable(err));
+            return 0;
+        }
+        src.sendSuccess(
+                () -> Component.translatable("pwp_core.admin.layers.done").withStyle(ChatFormatting.GREEN), true);
+        return Command.SINGLE_SUCCESS;
+    }
+
     /** Список «имя (N гол.[, P%])» через « | » для итогов голосований; total <= 0 — без процентов. */
     public static MutableComponent voteList(List<Map.Entry<String, Integer>> entries, int total) {
+        return voteList(entries, total, Component::literal);
+    }
+
+    /** Список голосов «вариант N (x%) | …»; {@code name} — подпись варианта (слой — по частям, не id). */
+    public static MutableComponent voteList(
+            List<Map.Entry<String, Integer>> entries, int total, java.util.function.Function<String, Component> name) {
         MutableComponent out = Component.empty();
         for (int i = 0; i < entries.size(); i++) {
             Map.Entry<String, Integer> e = entries.get(i);
             if (i > 0) out.append(Component.literal(" | ").withStyle(ChatFormatting.DARK_GRAY));
-            out.append(Component.literal(e.getKey() + " ").withStyle(ChatFormatting.YELLOW));
+            out.append(name.apply(e.getKey()).copy().append(" ").withStyle(ChatFormatting.YELLOW));
             Component cnt = total > 0
                     ? Component.translatable("pwp_lobby.msg.vote.count_pct", e.getValue(), e.getValue() * 100 / total)
                     : Component.translatable("pwp_lobby.msg.vote.count", e.getValue());
@@ -1063,8 +1191,21 @@ public class LobbyMod {
         return out;
     }
 
-    /** Карта выбрана (голосованием или форсом). null — цикл продолжается, иначе ключ ошибки. */
+    /**
+     * Слой выбран (голосованием, ротацией или админом): карта и режим известны — сервер поднимается сразу, фаза
+     * режима пропускается (один вариант), стороны — голосованием или закреплены слоем. null — цикл продолжается.
+     */
+    public static String onLayerChosen(com.pwp.api.match.layer.Layer layer) {
+        String err = onVoteFinished(layer.map(), layer);
+        return err;
+    }
+
+    /** Карта выбрана мимо слоёв (админ {@code /pwp server start <карта>}): режим — голосованием, как раньше. */
     public static String onVoteFinished(String mapName) {
+        return onVoteFinished(mapName, null);
+    }
+
+    private static String onVoteFinished(String mapName, com.pwp.api.match.layer.Layer layer) {
         MapConfig map = MapRegistry.get(mapName);
         if (map == null) return "pwp_core.lobby.prep.error.no_map";
 
@@ -1080,6 +1221,7 @@ public class LobbyMod {
             return err;
         }
         pendingMapName = mapName;
+        pendingLayer = layer;
         startModeVoting();
         return null;
     }
@@ -1095,7 +1237,15 @@ public class LobbyMod {
             return;
         }
         if (pendingMapName == null) return;
-        setModesFor(MapRegistry.get(pendingMapName));
+        if (pendingLayer != null) {
+            // у слоя один режим — голосовать не за что (сидинг уже учтён при выборе вариантов слоя)
+            var m = com.pwp.api.match.GameModes.orAas(pendingLayer.mode());
+            MODE_NAMES = new String[] {m.id()};
+            MODE_DISPLAY_NAMES = new String[] {m.displayName()};
+            MODE_DESCRIPTIONS = new String[] {m.description()};
+        } else {
+            setModesFor(MapRegistry.get(pendingMapName));
+        }
 
         modeVoteActive = true;
         modeVoteFinished = false;
@@ -1200,6 +1350,17 @@ public class LobbyMod {
                         ? new ArrayList<>(map.availableFactions)
                         : new ArrayList<>(Arrays.asList(
                                 "ukraine", "russia", "usa", "nato", "insurgency", "pmc", "germany", "militia"));
+                if (pendingLayer != null && pendingLayer.fixedSides()) {
+                    // слой закрепил стороны — голосования за стороны нет
+                    startMatchAfterFactionVote(
+                            map,
+                            pendingLayer.factions().get(0),
+                            pendingLayer.factions().get(1));
+                    return;
+                }
+                if (pendingLayer != null && !pendingLayer.factions().isEmpty()) {
+                    available = new ArrayList<>(pendingLayer.factions());
+                }
                 if (available.size() >= 2) {
                     FactionVotingManager.startFactionVoting(pendingMapName, available);
                 } else {
@@ -1252,7 +1413,19 @@ public class LobbyMod {
                 if (cfg != null && cfg.pattern != null) modePatterns.put(id, cfg.pattern);
             });
         }
+        // слой без пары «карта + режим» (форс-старт мимо голосования) — обычный слой этой пары
+        com.pwp.api.match.layer.Layer layer = pendingLayer != null
+                        && pendingLayer.map().equals(map.name)
+                        && pendingLayer.mode().equalsIgnoreCase(modeId)
+                ? pendingLayer
+                : LobbyLayers.forMapMode(map, modeId);
         int patternIndex = com.pwp.api.match.ModePatterns.choose(modeId, patternNames, modePatterns, new Random());
+        if (layer != null && layer.pattern() != null) {
+            // слой задал раскладку точек (как «_v1/_v2» в Squad)
+            for (int i = 0; i < patternNames.size(); i++) {
+                if (layer.pattern().equalsIgnoreCase(patternNames.get(i))) patternIndex = i;
+            }
+        }
         String own = com.pwp.api.match.ModePatterns.ownPattern(modeId, modePatterns);
         if (own != null && (patternIndex < 0 || !own.equalsIgnoreCase(patternNames.get(patternIndex)))) {
             log.warn("Mode {}: pattern '{}' not found in {}", modeId, own, map.name);
@@ -1269,9 +1442,12 @@ public class LobbyMod {
                 blueTickets,
                 redTickets,
                 invasionDefenderIsRed,
-                patternIndex);
+                patternIndex,
+                layer);
+        if (err == null) LobbyLayers.played(layer);
 
         pendingMapName = null;
+        pendingLayer = null;
         modeVotes.clear();
         if (err != null) autoVoteNotBefore = com.pwp.api.time.GameClock.realMillis() + AUTO_VOTE_PAUSE_AFTER_FAIL_MS;
         return err;
@@ -1297,6 +1473,7 @@ public class LobbyMod {
             any = true;
         }
         pendingMapName = null;
+        pendingLayer = null;
         // сервер, поднятый под эти голосования, не нужен; авто-цикл не перезапускает голосование 5 мин
         MatchAllocator.cancelPreparing();
         if (any) {

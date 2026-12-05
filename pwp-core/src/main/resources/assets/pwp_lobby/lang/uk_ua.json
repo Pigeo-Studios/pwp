@@ -137,5 +137,7 @@
     "pwp_lobby.msg.seeding_warmup": "У лобі %s гравців — поки розминка. Набереться %s — ще %s хв, потім справжній бій",
     "pwp_lobby.msg.queue_expired": "Очікування 15 хвилин — ви вийшли з черги. Станьте знову з меню лобі",
     "pwp_lobby.msg.queue_position": "Черга в матч: %s з %s",
-    "pwp_lobby.msg.queue_joined": "Матч заповнений (%2$s/%3$s) — ви %1$s-й у черзі, перенесемо автоматично"
+    "pwp_lobby.msg.queue_joined": "Матч заповнений (%2$s/%3$s) — ви %1$s-й у черзі, перенесемо автоматично",
+    "pwp_lobby.msg.layer_vote_started": "Голосування за шар: %s",
+    "pwp_lobby.msg.layer_winner": "Наступний бій: %s"
 }

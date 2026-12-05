@@ -8,6 +8,7 @@
      "SbwFireMixin",
      "SbwVehicleEffectsMixin",
      "SbwVehicleWreckMixin",
+     "SbwVehicleArmorMixin",
      "MavicChunkReturnMixin",
      "RespawnTimerMixin",
      "BotPlayerListMixin",
@@ -34,7 +35,10 @@
     "TaczGunFinishMixin",
     "TaczCubeTintMixin",
     "TaczCubeBoxAccessor",
-    "TaczCubePerFaceAccessor"
+    "TaczCubePerFaceAccessor",
+    "VehicleRenderDistanceMixin",
+    "WrbVisionShaderMixin",
+    "WrbNvgKeyMixin"
   ],
   "injectors": {
     "defaultRequire": 1

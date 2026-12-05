@@ -36,6 +36,11 @@ public interface LobbyActions {
         return "pwp_core.admin.error.no_lobby";
     }
 
+    /** Слои лобби: запустить, следующий, пул, голосование/ротация ({@code LobbyLayers.Op}). */
+    default String adminLayer(ServerPlayer admin, String op, String layerId) {
+        return "pwp_core.admin.error.no_lobby";
+    }
+
     /** Регистрация реализации (pwp-lobby). */
     static void install(LobbyActions impl) {
         Holder.impl = impl;

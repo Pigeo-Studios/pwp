@@ -324,6 +324,12 @@ public final class ReportRepository {
         update(c, "INSERT INTO player_inbox (uuid, report_id, kind, subject, author, verdict, text, created_at) "
                         + "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 uuid, ticketId, kind, subject, by, verdict, text, now);
+        // лаунчер игрока (если открыт) покажет «Ответ поддержки» сразу; в игре ответ по-прежнему приходит из inbox
+        java.util.Map<String, Object> ev = new java.util.LinkedHashMap<>();
+        ev.put("ticket", ticketId);
+        ev.put("kind", kind);
+        ev.put("subject", subject == null ? "" : subject);
+        com.pwp.core.events.EventHub.INSTANCE.publishTo(uuid, "reply", ev);
     }
 
     /** Забрать непрочитанное для игроков онлайн: выданное помечается доставленным и больше не приходит. */

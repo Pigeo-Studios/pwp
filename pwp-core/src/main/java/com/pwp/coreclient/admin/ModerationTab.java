@@ -703,8 +703,10 @@ public class ModerationTab implements AdminTab {
         live.add(() -> banBtn.label(withDuration("ban", duration(BAN[ban]))));
         y = grid(out, List.of(kick, banBtn), cols, 0, y, w) + Spacing.SM;
 
-        // «Прочее»: кнопки модов, объявленные сервером и доступные по уровню
+        // «Прочее»: карточка игрока в веб-модерации (античит, кадры, баны, HWID) + кнопки модов,
+        // объявленные сервером и доступные по уровню
         List<UIButton> extra = new ArrayList<>();
+        extra.add(webButton());
         for (ExtraAction a : EXTRA) {
             if (!actions.contains(a.id()) || !level.atLeast(a.min())) continue;
             extra.add(extraButton(a));
@@ -862,6 +864,19 @@ public class ModerationTab implements AdminTab {
                 .icon(a.icon());
         enableIf(b, this::online);
         return b;
+    }
+
+    /** Открывает карточку игрока в веб-модерации core (ник ищется там же, вход — ключом модератора). */
+    private UIButton webButton() {
+        return new UIButton(Component.translatable("pwp_core.admin.mod.web"), () -> {
+                    Entry e = current();
+                    if (e != null)
+                        net.minecraft.Util.getPlatform()
+                                .openUri(ModerationSite.playerUrl(
+                                        com.pwp.coreclient.gui.screens.PWPMainMenuScreen.serverHost(), e.name()));
+                })
+                .style(UIButton.Style.DARK)
+                .icon(UIIcon.INFO);
     }
 
     private boolean online() {

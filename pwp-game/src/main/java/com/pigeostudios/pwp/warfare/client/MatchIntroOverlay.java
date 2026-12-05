@@ -175,7 +175,11 @@ public final class MatchIntroOverlay {
         // режим и карта — над полосой
         float cap = phase(t, CAPTION_FROM, 400) * out;
         if (cap > 0.02F) {
-            Component caption = MatchNames.mapAndMode(p.map(), p.mode()).copy();
+            net.minecraft.network.chat.MutableComponent caption =
+                    MatchNames.mapAndMode(p.map(), p.mode()).copy();
+            // слой: «· Ночь, туман · ПНВ — N» (день и ясно — без добавки)
+            Component sky = ClientLayerSky.introSuffix();
+            if (sky != null) caption.append(" · ").append(sky);
             int cy = bandY - font.lineHeight - 6;
             UIDraw.centered(g, font, caption, half, cy + font.lineHeight / 2, UIDraw.fade(Colors.TEXT_ACCENT, cap));
         }

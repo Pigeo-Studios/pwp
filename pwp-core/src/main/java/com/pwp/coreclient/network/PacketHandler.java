@@ -17,7 +17,11 @@ public class PacketHandler {
     // 4: LobbyStatePacket.minPlayers (этап 4); 5: LobbyStatePacket.prepState/prepPercent/prepError (этап 5)
     // 8 (25.11.2026): слияние в pwp-core — пакеты косметики (бывший канал pwp_cosmetics:main) в конце
     // 16 (30.11.2026): кейсы — CaseData.Open/Salvage в конце
-    private static final String PROTOCOL_VERSION = "16";
+    // 17 (03.12.2026): праздничные события — EventData.Buy в конце
+    // 18 (05.12.2026): слои — хвост LobbyStatePacket (layer*), AdminAction.LobbyLayer* в конце
+    // 19 (05.12.2026): пати лобби (PartyData.*), кланы (ClanData.*) и турниры (TournamentData.*), docs/SOCIAL_PLAN.md
+    // 20 (05.12.2026): «Соц-2» — друзья и ЛС (FriendData.*), цвет тега и вызовы кланов, настройки сообщества админу
+    private static final String PROTOCOL_VERSION = "20";
     public static final SimpleChannel INSTANCE = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(CoreClientMod.MODID, "network"),
             () -> PROTOCOL_VERSION,
@@ -192,6 +196,180 @@ public class PacketHandler {
                         com.pwp.coreclient.network.data.CaseAdmin.Save.class,
                         com.pwp.coreclient.network.data.CaseAdmin.Save::encode,
                         com.pwp.coreclient.network.data.CaseAdmin.Save::decode)
+                .nextId();
+        // 17 (03.12.2026): праздничные события — покупка в магазине дня / на «Ночном рынке»
+        id = new Net.Registrar(INSTANCE, id)
+                .c2s(
+                        com.pwp.cosmetics.EventData.Buy.class,
+                        com.pwp.cosmetics.EventData.Buy::encode,
+                        com.pwp.cosmetics.EventData.Buy::decode)
+                .nextId();
+        // 18 (05.12.2026): слои лобби — F6 → «Лобби» → «Слои» (docs/LAYERS_PLAN.md)
+        id = new Net.Registrar(INSTANCE, id)
+                .c2s(AdminAction.LobbyLayer.class, AdminAction.LobbyLayer::encode, AdminAction.LobbyLayer::decode)
+                .nextId();
+        // 19 (05.12.2026): пати лобби — создать, позвать, ответ, код, выйти, исключить, лидер, новый код, распустить,
+        // «по одному» в очереди
+        id = new Net.Registrar(INSTANCE, id)
+                .c2s(
+                        com.pwp.coreclient.network.data.PartyData.Create.class,
+                        com.pwp.coreclient.network.data.PartyData.Create::encode,
+                        com.pwp.coreclient.network.data.PartyData.Create::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.PartyData.Invite.class,
+                        com.pwp.coreclient.network.data.PartyData.Invite::encode,
+                        com.pwp.coreclient.network.data.PartyData.Invite::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.PartyData.Answer.class,
+                        com.pwp.coreclient.network.data.PartyData.Answer::encode,
+                        com.pwp.coreclient.network.data.PartyData.Answer::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.PartyData.JoinCode.class,
+                        com.pwp.coreclient.network.data.PartyData.JoinCode::encode,
+                        com.pwp.coreclient.network.data.PartyData.JoinCode::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.PartyData.Leave.class,
+                        com.pwp.coreclient.network.data.PartyData.Leave::encode,
+                        com.pwp.coreclient.network.data.PartyData.Leave::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.PartyData.Kick.class,
+                        com.pwp.coreclient.network.data.PartyData.Kick::encode,
+                        com.pwp.coreclient.network.data.PartyData.Kick::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.PartyData.Promote.class,
+                        com.pwp.coreclient.network.data.PartyData.Promote::encode,
+                        com.pwp.coreclient.network.data.PartyData.Promote::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.PartyData.NewCode.class,
+                        com.pwp.coreclient.network.data.PartyData.NewCode::encode,
+                        com.pwp.coreclient.network.data.PartyData.NewCode::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.PartyData.Disband.class,
+                        com.pwp.coreclient.network.data.PartyData.Disband::encode,
+                        com.pwp.coreclient.network.data.PartyData.Disband::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.PartyData.Split.class,
+                        com.pwp.coreclient.network.data.PartyData.Split::encode,
+                        com.pwp.coreclient.network.data.PartyData.Split::decode)
+                .nextId();
+        // 19 (05.12.2026): кланы — создать, позвать, заявка, ответ, боец, выйти, распустить, описание, переименовать,
+        // чат
+        id = new Net.Registrar(INSTANCE, id)
+                .c2s(
+                        com.pwp.coreclient.network.data.ClanData.Create.class,
+                        com.pwp.coreclient.network.data.ClanData.Create::encode,
+                        com.pwp.coreclient.network.data.ClanData.Create::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.ClanData.Invite.class,
+                        com.pwp.coreclient.network.data.ClanData.Invite::encode,
+                        com.pwp.coreclient.network.data.ClanData.Invite::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.ClanData.Apply.class,
+                        com.pwp.coreclient.network.data.ClanData.Apply::encode,
+                        com.pwp.coreclient.network.data.ClanData.Apply::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.ClanData.Answer.class,
+                        com.pwp.coreclient.network.data.ClanData.Answer::encode,
+                        com.pwp.coreclient.network.data.ClanData.Answer::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.ClanData.Member.class,
+                        com.pwp.coreclient.network.data.ClanData.Member::encode,
+                        com.pwp.coreclient.network.data.ClanData.Member::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.ClanData.Leave.class,
+                        com.pwp.coreclient.network.data.ClanData.Leave::encode,
+                        com.pwp.coreclient.network.data.ClanData.Leave::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.ClanData.Disband.class,
+                        com.pwp.coreclient.network.data.ClanData.Disband::encode,
+                        com.pwp.coreclient.network.data.ClanData.Disband::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.ClanData.Edit.class,
+                        com.pwp.coreclient.network.data.ClanData.Edit::encode,
+                        com.pwp.coreclient.network.data.ClanData.Edit::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.ClanData.Rename.class,
+                        com.pwp.coreclient.network.data.ClanData.Rename::encode,
+                        com.pwp.coreclient.network.data.ClanData.Rename::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.ClanData.Chat.class,
+                        com.pwp.coreclient.network.data.ClanData.Chat::encode,
+                        com.pwp.coreclient.network.data.ClanData.Chat::decode)
+                .nextId();
+        // 19 (05.12.2026): турниры — заявить команду, войти по коду, выйти, «В бой», судья, статус
+        id = new Net.Registrar(INSTANCE, id)
+                .c2s(
+                        com.pwp.coreclient.network.data.TournamentData.Register.class,
+                        com.pwp.coreclient.network.data.TournamentData.Register::encode,
+                        com.pwp.coreclient.network.data.TournamentData.Register::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.TournamentData.Join.class,
+                        com.pwp.coreclient.network.data.TournamentData.Join::encode,
+                        com.pwp.coreclient.network.data.TournamentData.Join::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.TournamentData.Leave.class,
+                        com.pwp.coreclient.network.data.TournamentData.Leave::encode,
+                        com.pwp.coreclient.network.data.TournamentData.Leave::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.TournamentData.Play.class,
+                        com.pwp.coreclient.network.data.TournamentData.Play::encode,
+                        com.pwp.coreclient.network.data.TournamentData.Play::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.TournamentData.Judge.class,
+                        com.pwp.coreclient.network.data.TournamentData.Judge::encode,
+                        com.pwp.coreclient.network.data.TournamentData.Judge::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.TournamentData.SetStatus.class,
+                        com.pwp.coreclient.network.data.TournamentData.SetStatus::encode,
+                        com.pwp.coreclient.network.data.TournamentData.SetStatus::decode)
+                .nextId();
+        // 20 (05.12.2026): друзья — заявка, ответ, отозвать/удалить/разблокировать, блок, ЛС, «к другу»; кланы — цвет
+        // тега, вызов, ответ, «В бой»; настройки сообщества
+        id = new Net.Registrar(INSTANCE, id)
+                .c2s(
+                        com.pwp.coreclient.network.data.FriendData.Request.class,
+                        com.pwp.coreclient.network.data.FriendData.Request::encode,
+                        com.pwp.coreclient.network.data.FriendData.Request::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.FriendData.Answer.class,
+                        com.pwp.coreclient.network.data.FriendData.Answer::encode,
+                        com.pwp.coreclient.network.data.FriendData.Answer::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.FriendData.Touch.class,
+                        com.pwp.coreclient.network.data.FriendData.Touch::encode,
+                        com.pwp.coreclient.network.data.FriendData.Touch::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.FriendData.Block.class,
+                        com.pwp.coreclient.network.data.FriendData.Block::encode,
+                        com.pwp.coreclient.network.data.FriendData.Block::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.FriendData.Dm.class,
+                        com.pwp.coreclient.network.data.FriendData.Dm::encode,
+                        com.pwp.coreclient.network.data.FriendData.Dm::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.FriendData.JoinFriend.class,
+                        com.pwp.coreclient.network.data.FriendData.JoinFriend::encode,
+                        com.pwp.coreclient.network.data.FriendData.JoinFriend::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.ClanData.Color.class,
+                        com.pwp.coreclient.network.data.ClanData.Color::encode,
+                        com.pwp.coreclient.network.data.ClanData.Color::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.ClanData.Challenge.class,
+                        com.pwp.coreclient.network.data.ClanData.Challenge::encode,
+                        com.pwp.coreclient.network.data.ClanData.Challenge::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.ClanData.ChallengeAnswer.class,
+                        com.pwp.coreclient.network.data.ClanData.ChallengeAnswer::encode,
+                        com.pwp.coreclient.network.data.ClanData.ChallengeAnswer::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.ClanData.ChallengeStart.class,
+                        com.pwp.coreclient.network.data.ClanData.ChallengeStart::encode,
+                        com.pwp.coreclient.network.data.ClanData.ChallengeStart::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.SocialAdmin.Set.class,
+                        com.pwp.coreclient.network.data.SocialAdmin.Set::encode,
+                        com.pwp.coreclient.network.data.SocialAdmin.Set::decode)
                 .nextId();
     }
 }

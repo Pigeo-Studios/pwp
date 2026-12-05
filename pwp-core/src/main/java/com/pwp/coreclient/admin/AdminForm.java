@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BiConsumer;
 import java.util.function.IntSupplier;
+import java.util.function.IntUnaryOperator;
 import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -28,7 +29,12 @@ import net.minecraftforge.api.distmarker.OnlyIn;
  */
 @OnlyIn(Dist.CLIENT)
 public final class AdminForm {
-    private record Row(int height, BiConsumer<UIScrollArea, Rect> place) {}
+    /** Ряд: высота по ширине (у абзаца — по числу строк), раскладка. */
+    private record Row(IntUnaryOperator heightFor, BiConsumer<UIScrollArea, Rect> place) {
+        Row(int height, BiConsumer<UIScrollArea, Rect> place) {
+            this(w -> height, place);
+        }
+    }
 
     private final List<Row> rows = new ArrayList<>();
     private final int rowH = Spacing.SETTING_ROW_H;
@@ -55,6 +61,30 @@ public final class AdminForm {
         rows.add(new Row(
                 rowH, (area, r) -> area.place(new Line((g, b) -> label(g, b, text.get(), color.getAsInt())), r)));
         return this;
+    }
+
+    /**
+     * Абзац с переносом по ширине колонки (подсказки — без «…»). Текст читается при раскладке и покадрово: высота
+     * ряда — по тексту на момент {@link #build}.
+     */
+    public AdminForm paragraph(Supplier<Component> text, IntSupplier color) {
+        rows.add(new Row(
+                w -> Math.max(rowH, paragraphLines(text.get(), w).size() * (font().lineHeight + 1) + Spacing.XS * 2),
+                (area, r) -> area.place(
+                        new Line((g, b) -> {
+                            Font font = font();
+                            int y = b.y() + Spacing.XS;
+                            for (var line : paragraphLines(text.get(), b.w())) {
+                                g.drawString(font, line, b.x() + Spacing.XS, y, color.getAsInt(), false);
+                                y += font.lineHeight + 1;
+                            }
+                        }),
+                        r)));
+        return this;
+    }
+
+    private static List<net.minecraft.util.FormattedCharSequence> paragraphLines(Component text, int width) {
+        return font().split(text, Math.max(20, width - Spacing.SM));
     }
 
     /** Подпись слева, контрол справа. */
@@ -111,13 +141,16 @@ public final class AdminForm {
         UIScrollArea area = new UIScrollArea();
         area.setBounds(bounds);
         int gap = Spacing.XXS;
+        // высота абзацев зависит от ширины, ширина — от того, нужна ли полоса прокрутки: считаем по узкой
+        int narrow = area.contentWidth(Integer.MAX_VALUE / 4);
         int total = 0;
-        for (Row row : rows) total += row.height() + gap;
+        for (Row row : rows) total += row.heightFor().applyAsInt(narrow) + gap;
         int w = area.contentWidth(total);
         int y = 0;
         for (Row row : rows) {
-            row.place().accept(area, Rect.of(0, y, w, row.height()));
-            y += row.height() + gap;
+            int h = row.heightFor().applyAsInt(w);
+            row.place().accept(area, Rect.of(0, y, w, h));
+            y += h + gap;
         }
         return area;
     }

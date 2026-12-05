@@ -141,6 +141,11 @@ public final class WarfareUiSettings {
                     "hud.tutorial", HUD, "gui.pwpwarfare.ui_settings.hud.tutorial", true)
             .tooltip("gui.pwpwarfare.ui_settings.hud.tutorial.tip");
 
+    /** Гайд по технике при посадке: VehicleGuideHud (первые посадки — полная карточка, потом свёрнутая). */
+    public static final UiSettings.Toggle VEHICLE_GUIDE = UiSettings.toggle(
+                    "hud.vehicle_guide", HUD, "gui.pwpwarfare.ui_settings.hud.vehicle_guide", true)
+            .tooltip("gui.pwpwarfare.ui_settings.hud.vehicle_guide.tip");
+
     public static final UiSettings.Toggle COMPASS = UiSettings.toggle(
                     "hud.compass", HUD, "gui.pwpwarfare.ui_settings.hud.compass", true)
             .tooltip("gui.pwpwarfare.ui_settings.hud.compass.tip");

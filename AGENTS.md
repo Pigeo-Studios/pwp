@@ -98,11 +98,24 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 - Адрес core в модах — `http://127.0.0.1:8080`, не `localhost` (на Windows резолвится в `::1`).
 - В core: `/api/v1/admin/*` проверяет один `verifyAdmin` (сессия admin/owner или API-ключ); изменения экономики/матча/модерации/контента — в `AccessPolicy.SERVER_ONLY`; сессия меняет только свой uuid; `/api/v1/public/*` — без ключа, без uuid/IP/портов. IP клиента — `ClientIp.of(ctx)`.
 - Сайт и веб-модерация — `core-service/src/main/resources/site/` (отдаёт core на `/` и `/admin/moderation`); только публичное API или `/api/v1/admin/*` с ключом, вывод — `textContent`.
+  Модерация одна — `/admin/moderation`: жалобы, баны, **античит** (детекты с фильтрами и вердиктом, кадры, сигнатуры,
+  сессии, HWID-баны) и **карточка игрока** (`/api/v1/admin/player/{uuid}/card`, донат-тир, наказания, жалобы, баги);
+  ссылки `#ac`, `#player/<uuid>`, `#find/<ник>` (F6 — `ModerationSite`, пульт — `OPENABLE`). Правила античита в core —
+  `AnticheatPolicy`: серьёзность — из правила БД (клиенту — потолок 9), кадр экрана агент снимает только по запросу
+  (`anticheat_screenshot_requests` — он же аудит: правило при кике или модератор с причиной).
   «Мой профиль» на сайте — без входа: ник в `localStorage` (`pwp.me`), ссылки `#player/<ник>`; задания недели — `GET /api/v1/public/quests`
   (без данных игроков), прогресс игрока — поле `quests` профиля. Текст новости — абзацы и пункты «- …», ссылки; сайт рисует их DOM-ом.
   Разделы и тексты сайта — `docs/SITE_CONTENT.md`; ссылки (лаунчер, Discord, Telegram-канал, бот регистрации `botUrl`) и текст
   расписания — `config.json → site` → `GET /api/v1/public/site` (наружу только `http(s)`). Регистрация — только Telegram-бот (core требует `telegram_id`).
+- Живые события лаунчера и сайта — SSE core `EventHub` (кольцо с `Last-Event-ID`, событие ≤300 байт, лимит потоков на IP):
+  `GET /api/v1/public/events` (публичный) и `/api/v1/launcher/events` (сессия: + личное). Источники — `NewsController.announce`,
+  `ReportRepository.addInbox` (`reply`), опрос `EventWatch` (`seeding`, `match` без счёта, `update` по подписи манифеста).
+  Новый тип — `publish`/`publishTo` из места события; в событие — только id и заголовок, полное — обычным запросом.
+- Праздники лаунчера — те же события core в БД (`HolidayService`, отдельного календаря нет): `GET /api/v1/public/season`
+  с ETag — `active`/`next` в формате `pwp-launcher/docs/SEASONS.md` (`LauncherSeason`) + полное `event` для сайта;
+  начало/конец — событие `season` от `EventWatch` по `HolidayService.activeSeasonId`, рост цели — `HolidayService.publisher`.
 - Новости — одна лента `news` core (сайт, лаунчер, игра); публикуют пульт PWP («Новости», превью сайт/лаунчер/TG/DS) и веб-модерация.
+  У ивента — `startsAt` (мс; не прислан — правка его не трогает): лаунчер предлагает «Напомнить за 15 мин».
   Боты рассылают новые опубликованные с `notifyTg`/`notifyDiscord` — `bots/news_feed.py` (один раз, старое при первом запуске не шлют;
   каналы `TG_NEWS_CHAT_ID`/`DISCORD_NEWS_POST_CHANNEL_ID`, иначе каналы призыва; ссылка «на сайте» — `SITE_URL`).
   Отложенная публикация — `publishAt` (core `news.publish_at`; в публичной ленте `createdAt` = время появления, боты
@@ -127,6 +140,10 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 ### UI
 - Только `GuiGraphics` и UI-кит `com.pwp.coreclient.ui` (`UIButton`, `UICard`, `UIScrollArea`, `AdminForm`, …) + лейаут `ui/layout` (`Rect`, `Flow`, `Grid`, `TextFit`). Цвета/отступы — `PWPTheme` (warfare — `WTheme` поверх). Публичный API кита меняется только добавлением.
 - **Новый экран игрока или админа — карточка в «Меню PWP»** (`PwpHub.register`, lang `pwp_core.hub.<id>.title/.desc`; core — `CoreHubEntries`, warfare — `WarfareHubEntries`). Не новая кнопка паузы, не предмет, не команда (команда — только фолбэк).
+  Вид плитки — `PwpHub.tile(id)`: размер (`HubBento`, pwp-logic), обложка `Cover` (core — `HubCovers`, warfare —
+  `WarfareHubTiles`), «живая строка» состояния, вес большой плитки «сейчас» (`hero`), место на «Главной» (`home()`).
+- Звук интерфейса — только `UISound` (`click/back/open`, наведение — `UISound.hoverEdge` в `render` кликабельного
+  виджета; звуки — `tools/generate_ui_sounds.py`, мягкие и глухие); ванильный `UI_BUTTON_CLICK` в экранах PWP не играть.
 - HUD — только зоны `Hud.zones()`/`HudZones` (перекрытий нет по построению, тест на разрешения); гейт `WHud.hudVisible()`.
   Ванильный чат рисуется на z+50: `Hud.onChatPost` сбрасывает глубину, HUD PWP — поверх чата (рисовать после `CHAT_PANEL`);
   низ чата — над HP/БК (`HudZones.chatBottom`).
@@ -138,6 +155,11 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 - Имя карты и режима игроку — `MatchNames` (warfare-клиент: `gui.pwpwarfare.map.name.<id>`, `pwp_core.mode.<id>`), не id.
 - «Главная» лобби — `HomeTabRenderer`: «ждём N игроков» до старта/«Плацдарма»/больших режимов — `LobbyHome.goal`, пороги —
   тип `DataRequests` `lobbySeeding`; карточка в правую колонку (задания, уровень) — `HomeTabRenderer.sideSlot`.
+- Цвета смысла (свои/враг/отряд/команда, BLUE/RED, успех/опасность) — только `TeamPalette` (pwp-logic, тест
+  различимости в симуляции дальтонизма) → `TeamColors` → поля `PWPTheme`/`HudTheme`/`WTheme` (не `final`, их присваивает
+  `applyPalette`/`refreshPalette`); своих литералов команды не зашивать. Форма «враг — ромб, свой — круг» — только
+  `TeamColors.drawShape`; значки карты перекрашивает `MapIconRecolor` по картам ролей генератора — новый значок `_g/_r/_y`
+  получает их сам. Режимы и проверка — `docs/COLORBLIND.md`.
 - Подписи на картах — через `map/LabelPlacer` (`reset` → `block` иконок → `place`), а не голым `drawString`.
 - Экраны с `EditBox`: Esc обрабатывать до делегирования в поле. Экраны в превью (`/pwpui`, `-Dpwp.uitest=true`) не шлют пакетов — сеть через слой «источник данных».
 - Снимки «до/после» всей галереи — `UiGalleryShooter` (`-Dpwp.uitest.shoot=all|<префиксы>`, `.combos=ru_ru:3,en_us:3`,
@@ -206,6 +228,13 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
   pwp-core: поменял его — клади в клиент оба jar.
   Экраны: «Арсенал» (`SkinInventoryScreen`, режим GEAR — стволы, отделки, ножи) и «Мой вид» (режим LOOKS — титул,
   нашивка, ранги; ссылка в профиле лобби), админ-форма кейсов `CaseAdminScreen` (`CaseAdmin`, `CaseAdminRules`).
+- Праздничные события (`docs/HOLIDAY_EVENTS_PLAN.md`): правила — pwp-logic `com.pwp.api.holiday` (календарь, фазы,
+  `EventTokens`, `DailyOffers`, `EventTrack`, `CommunityGoal`, `TruceSchedule`, `EventQuests`; общие с core); событие —
+  запись core `holiday_events` (JSON `HolidayConfig`, всё настраивается в `/api/v1/admin/events`), начисление — только
+  core `HolidayService.applyMatch` (боты — поле `bot` записи матча); покупка — `EventData.Buy` → `POST /api/v1/events/buy`
+  (цену и «сегодня ли в предложениях» проверяет core); сезон на сервере — `SeasonState`, перемирие — `TruceService`
+  (пауза через `match.isPaused`), флаги боя — `SeasonState.flag` (`giftDrops`, `lobbySnowballs`), «12 дней фронта» —
+  `AdventCalendar`; пульт — раздел «Праздники». Праздничные отделки `GunFinish.event()` в оружейный кейс не идут.
 - Ранги ролей: формула — `RoleRank` (pwp-logic `src/progress`, общая с core), ключ роли — `RoleRank.roleKey(кит)`;
   мод шлёт `roleSeconds` в записи матча (не ботов) → core `player_role_time` (`RoleTimeRepository`), профиль и
   `arsenal` отдают `roleTime`; на сервере — `PlayerRoleTime.badge`, в строке игрока — поле `rank` (только своей
@@ -286,6 +315,40 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
   `executeVictory`, клиенту — только код в `PacketOpenVictoryScreen`. Заставка старта боя — `MatchIntroService.send` на GO
   → `MatchIntroOverlay` (вместо /title); значок дивизии — `DivisionIcon` (PNG из `tools/generate_division_icons.py`),
   звуки начала и конца матча — `ModSounds.MATCH_*` (`tools/generate_match_sounds.py`, нужен ffmpeg).
+- Слои карт (`docs/LAYERS_PLAN.md`): слой = карта + режим + раскладка + стороны + время/погода — `map_config.layers`,
+  разбор и значения по умолчанию — `Layers` (pwp-logic `api/match/layer`), выбор вариантов/ротация/без повторов —
+  `LayerPool`, пул и «следующий» — `config/pwp-layers.json` (`LayerSettings`, лобби — `LobbyLayers`; админ — F6
+  «Лобби» → «Слои» через `AdminAction.LobbyLayer`, пульт, `/pwp server layer|nextlayer`). Лобби → матч — поле `layer`
+  в `lobby_settings.json` (`MatchHandoff.Settings`) → `map_config.layer`; небо матча держит `LayerSkyService` (время,
+  погода, ПНВ — право проверяет сервер), клиент — `ClientLayerSky` (туман `LayerSky`, потолок яркости, фильтр ПНВ).
+  ПНВ-шлемы WRB — `NvgHelmets` (id шлемов и NBT `nvg_down` из jar мода; обновил WRB — сверь): очки шлема и клавиша N —
+  одно состояние, слой не разрешает — сервер поднимает очки. Картинка ПНВ — прибор `NvgDevice` (pwp-logic, профиль по
+  шлему) → пост-шейдер `NvgPostEffect`; шейдер и клавишу WRB перехватывают `WrbVisionShaderMixin`/`WrbNvgKeyMixin`
+  (обновил WRB — проверь `VisionShaderManager.isNightVisionActive`, `NVGToggleHandler.handleVisionToggle`). Вид ПНВ без
+  рук — клиент с `-Dpwp.nvg.autotest=true` (`NvgAutoTest`: ночь у себя, все приборы, кадры `screenshots/nvg_autotest_*`, выход). Фонарь с лучом — Open Lights + TACZ Open Lights
+  (насадка в слоте LASER, спека кита `laser`); конфликт его клавиши с K снимает `KeyDefaultsMigration.fixConflicts`.
+  Подписи слоя — `LayerText` по частям (карта, режим, время, погода), не ключ lang на слой.
+- Пати, кланы, турниры — `docs/SOCIAL_PLAN.md`. Пати: правила `PartyBook`/`PartyRules` (pwp-logic `src/api`), лобби
+  `PartyService` (книга в памяти, файл `lobby_parties.json` в матчи, присутствие по `match_online.json`), матч
+  `PartyMatch`; в очередь пати встаёт одной записью (`JoinQueue`). Кланы: `ClanRules` (`src/progress`, общие с core),
+  core `ClanRepository`/`ClanController` (всё `SERVER_ONLY`, сайт — `/public/clans`), мод `ClanService` (тег в Tab и
+  чате, чат клана опросом core). Турниры: `Bracket`/`TournamentRules` (`src/progress`; сетка не хранится — посев +
+  `tournament_results`), core `TournamentRepository`/`TournamentController`; лобби `TournamentLauncher` (`claim` →
+  отдельный сервер с `lobby_roster.json` = `TournamentRoster`, `MatchInfo.tournament` — чужих не пускает), матч
+  `TournamentMatch` (только составы и MODERATOR+, команда по сетке, итог в core); судья — `AdminAction` MODERATOR+.
+  Болванчики ни в пати, ни в кланах, ни в составах — кроме тест-флага «Боты в пати» (вкладка «Боты», `/pwpbot party`,
+  `Bots.partyAllowed`): бот сам принимает приглашение, в матче команду и отряд ему даёт `PartyMatch`. Имя (и uuid)
+  бота переживает переброс лобби ↔ матч (`BotHandoff.names`).
+- Соц-2 (`docs/SOCIAL_PLAN.md` §6–7): настройки пати/кланов/друзей/Discord — одна таблица `SocialConfig` (pwp-logic
+  `src/progress`, core `social_config`), в моде — только `SocialSettings.get()` (кэш 60 с), правка — карточка «Настройки
+  сообщества» (`SocialConfigScreen` → `SocialAdmin.Set` → `AdminAction`); новое поле — в `FIELDS` + lang
+  `pwp_core.social_cfg.<ключ_в_нижнем_регистре>` и `.desc`. Друзья — core `FriendRepository`/`SocialController`, мод
+  `FriendService` + `FriendData`, экран `PWPFriendsScreen`; онлайн и «где друг» — из heartbeat (`Heartbeat.players`,
+  без ботов). Блок (`FriendService.blocks/blockedEither`) обязан уважать любой новый способ писать или звать игрока.
+  События клана — системные строки `clan_chat` (`source = sys`, `вид|кто|кого|число`), текст — `ClanFeedText`;
+  новое событие — в `ClanRepository.SYSTEM_LINES` + lang `pwp_core.clan.feed.<вид>`. Уровень/задания/вызовы клана —
+  `ClanLevels`/`ClanQuests`/`ChallengeRules`; бонус «вместе» к XP — `TogetherBonus` (конец матча). Мост с Discord —
+  `bots/clan_bridge.py` (опрос ленты core, каналы от `/pwp-clan link`).
 - Возврат в лобби после матча — только `MatchShutdown.schedule` (`MatchStatsTracker.scheduleServerShutdown` зовёт его).
 - Публичная статистика сайта — `PublicStats.aggregate` (сборка без SQL, тест `PublicStatsTest`, кэш 60 с) + `PublicStatsRepository`;
   uuid наружу не отдаётся, ник — только в рекордах. Новый график — поле в `aggregate`, рисунок — своя функция `draw*` сайта.
@@ -309,7 +372,10 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 - Командная игра (ФОБ, ралли, спавн на твоём, разрушенное вражеское, защита, подвоз, помощь по технике): когда
   засчитывать — `TeamPlay` (pwp-logic), начисление — методы `MatchStatsTracker.record*` (атакующие построек —
   `recordStructureHit` из взрывов/пуль/лопаты/рук, гибель — `recordStructureKilled`); владелец ФОБа — `HubInfo.owner`,
-  ралли — `Squad.rallyOwner`.
+  ралли — `Squad.rallyOwner`. В core счётчики уходят в запись матча (`MatchPlayer`, `match_players`) и в накопительную
+  статистику (`PlayerStats`, `player_stats`): ключи — `MatchStatsTracker.addTeamPlay`, колонки — один список
+  `MatchPlayerColumns` (вставка, миграции; новый счётчик — строка там + `schema.sql`). Начисления по матчу (задания,
+  праздничная валюта) читают поля прямо из `MatchResult` в `MatchController`.
 - Очки матча — только `ScoreRules` (pwp-logic) от счётчиков `PlayerMatchStats` (табло, итоги, `match_players.score`); XP за матч и за событие — `XpRules` (очки × 5 + минуты + исход; Coins — core). «+XP · причина» — `MatchStatsTracker.award` → `RewardPackets.XpGain` → `ClientXpToast` (UIToast `XP`), своих тостов не заводить. Анти-фарм: лечение — `HealCredit`, подвоз — `SupplyCredit` (ключ машины `VEHICLE_FOB_LOADED`), стройка — `BuildCredit` (новая постройка: `completed` при достройке, `dismantledByOwnTeam` при разборе своей). Роль в итогах — `RoleTime` (где дольше живым). Экран итогов: вклад и «лучшие по ролям» — тип `matchSummary` (`MatchSummary`, `MatchHighlights`), уровень и задания — `matchProgress`; блоки — `InfoBlock` в прокрутке (текст переносится, без «…»). Трекер включается на GO; бой из сохранённого мира подхватывает `MatchStatsEvents`; награды на экран победы уходят до сохранения в core (`persistResults`). Кэш профилей `PlayerData` сбрасывается при смене сервера (`PlayerDataReset`).
 - Подключение игрока к матчу из лобби — только `MatchAllocator.connectOrQueue` (очередь + резервные слоты).
 - Команда при входе — выбор игрока (экран команды, автоназначения нет); правило выбора/смены — `TeamBalance.check`
@@ -363,6 +429,24 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
   AFK, воронка, наказания, роли, сторож пустого матча) — пропускай `Bots.isBot`; считает занятые места (онлайн,
   очередь, резерв, сидинг) — `Bots.slotCount`/`occupiesSlot`. Матч с ботами пишется в core (боты — игроки
   `BOT_NN`) только при включённой «Писать статистику в базу».
+- «Режиссёр» (съёмка на ботах, ADMIN+, карточка «Меню PWP», `docs/BOT_DIRECTOR.md`) — сервер `director/DirectorService`
+  (киты/наборы, сцены, дубль «Запомнить/Мотор!/Сброс», погода), вождение и наводчик `DirectorDrive`, пакеты
+  `DirectorPackets` (тип данных `director`); правила — `RouteDriver`/`SplinePath`/`CameraPath`/`DirectorScene`
+  (pwp-logic `warfare/director`). Ботом управляет только через `BotDirection` (мозг сам не ходит, пока `directed`).
+  Машину SBW ведёт `VehicleEntity.processInput(битовые клавиши)` на сервере; «без урона» — `SbwVehicleArmorMixin`
+  (`m_6469_`): обновил SBW — проверь оба; патроны наводчика — `creative_ammo_box` в инвентаре бота (SBW ищет его
+  у экипажа), тяга после «Сброса» — `VehicleEntity.POWER`. Сцены и наборы — вне мира (`~/pwp-director`,
+  `-Dpwp.director.dir`): папку матча стирают. Камера — только клиент (`client/director/DirectorCamera`, наблюдатель; первую позу ставит сервер —
+  `CameraAt`, иначе «moved too quickly»). Правило ожидания боя (удержание в мейне и т. п.) актёров пропускает —
+  `BotDirection.isDirected`. Прогон без рук — сценарий `-Dpwp.director.autotest=<файл>` (`DirectorAutoTest`, кадры в
+  `screenshots/director/`); журнал вождения на сервере — `-Dpwp.director.debug=true`.
+- Гайд по технике: строки карточки и справочника — только `VehicleGuide` (pwp-logic: вид машины по категории, кто
+  нужен, место, ремонт; ключи `gui.pwpwarfare.vguide.*`), HUD — `VehicleGuideHud` (левая колонка, счётчик посадок
+  `config/pwp_vehicle_guide.json`), справочник — карточка «Техника» (`VehicleGuideScreen`, тип `vehicleGuide`, только своя фракция).
+- «Стрельбище» (`training`): раскладка — `modes.training` карты, трасса и мишени — блок `range` (`RangeConfig`, без
+  него — автокольцо и ряд мишеней), правила — `RangeCourse`/`RangeTargets`, сервер — `RangeService` (мишени с меткой
+  `RANGE_TARGET`: без команды, не в `markedVehicles`, сесть нельзя), пакеты `RangePackets` → `ClientRange` (рекорд у
+  клиента); весь пул на площадках — `DivisionPlan.everything`; пункты J «Починить»/«Вернуть» — `VehicleActions.training`.
 - Мотор FCP — только `FcpEngine` (рефлексия, FCP необязателен); раздел «Двигатель» меню J — правило `EngineMenu` (pwp-logic), сервер `EngineStartService` (удержание пункта = `WarfareRadialScreen.Entry.hold`).
 - Рация B/G — `RadioPtt` (клавиши опрашиваются раз в тик: автоповтор и кнопки мыши) шлёт канал и сам открывает микрофон
   SVC (`SvcRadioPttMixin`: SVC читает свою PTT сырым GLFW, `KeyMapping.setDown` на ней бесполезен); маршрут голоса и

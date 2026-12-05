@@ -165,6 +165,13 @@ public final class CapturePointTile {
         int pad = PointTileLayout.PAD;
         int fx = (tw - PointTileLayout.FLAG_W) / 2;
         flag(g, ownerFaction(m), fx, pad, PointTileLayout.FLAG_W, PointTileLayout.FLAG_H, 1F);
+        // форма владельца (режим дальтоника): своя — круг, вражеская — ромб — в углу флага
+        com.pwp.coreclient.gui.theme.TeamColors.drawShape(
+                g,
+                com.pwp.coreclient.gui.theme.TeamColors.relation(m.owner, m.myTeam),
+                fx + PointTileLayout.FLAG_W - 7,
+                pad - 3,
+                10);
         int by = pad + PointTileLayout.FLAG_H + PointTileLayout.GAP_BAR;
         g.fill(fx, by, fx + PointTileLayout.FLAG_W, by + PointTileLayout.BAR_H, m.locked ? 0x66D8D8D8 : TRACK);
         String side = CaptureBar.progressSide(m.owner, m.capturingTeam, m.rate, lastSide(m));

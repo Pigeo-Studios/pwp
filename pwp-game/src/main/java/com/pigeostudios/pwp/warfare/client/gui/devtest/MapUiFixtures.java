@@ -148,6 +148,17 @@ public final class MapUiFixtures {
                         : owners[i].equals("russia") ? WTheme.TEAM_RED : WTheme.MAP_RING_NEUTRAL;
                 SquadMapRenderer.objectiveFrame(
                         g, f, px, py, 1F, ring, owners[i].equals("neutral") ? PROGRESS[i] : 1F, i == 1, ORDER[i]);
+                // форма владельца при режиме дальтоника — как SquadMapRenderer
+                if (!owners[i].equals("neutral")) {
+                    com.pwp.coreclient.gui.theme.TeamColors.drawShape(
+                            g,
+                            owners[i].equals("ukraine")
+                                    ? com.pwp.coreclient.ui.color.TeamShape.Relation.FRIENDLY
+                                    : com.pwp.coreclient.ui.color.TeamShape.Relation.ENEMY,
+                            px + WTheme.MAP_OBJECTIVE_R - 4,
+                            py - WTheme.MAP_OBJECTIVE_R - 1,
+                            6);
+                }
             }
             if (!text) continue;
             Component n = Component.literal(names[i]);
@@ -168,22 +179,36 @@ public final class MapUiFixtures {
         } // мейн, ФОБ, ралли
         blitIcon(g, "map_icons/main_base", m, 0.14F, 0.86F, 16, 0xFFFFFFFF);
         blitIcon(g, "map_icons/fob_g", m, 0.36F, 0.60F, 12, 0xFFFFFFFF);
-        blitIcon(g, "map_icons/rally_icon", m, 0.50F, 0.64F, 10, 0xFF5DAA35);
+        blitIcon(g, "map_icons/rally_icon", m, 0.50F, 0.64F, 10, PWPTheme.Meaning.SQUAD_OWN);
         // свой отряд — зелёные, лидер крупнее; союзники — синие; своя стрелка — жёлтая
         float[][] squad = {{0.40F, 0.62F}, {0.41F, 0.64F}, {0.385F, 0.645F}, {0.42F, 0.61F}};
         for (int i = 0; i < squad.length; i++)
-            blitIcon(g, "map_icons/player_circle", m, squad[i][0], squad[i][1], i == 0 ? 9 : 6, 0xFF5DAA35);
-        blitIcon(g, "map_icons/player_circle", m, 0.30F, 0.74F, 6, 0xFF2E87C1);
-        blitIcon(g, "map_icons/player_circle", m, 0.31F, 0.76F, 6, 0xFF2E87C1);
+            blitIcon(
+                    g,
+                    "map_icons/player_circle",
+                    m,
+                    squad[i][0],
+                    squad[i][1],
+                    i == 0 ? 9 : 6,
+                    PWPTheme.Meaning.SQUAD_OWN);
+        blitIcon(g, "map_icons/player_circle", m, 0.30F, 0.74F, 6, PWPTheme.Meaning.TEAM);
+        blitIcon(g, "map_icons/player_circle", m, 0.31F, 0.76F, 6, PWPTheme.Meaning.TEAM);
+        // враги, раскрытые разведкой: при формах — ромбы (SquadMapRenderer)
+        String enemyDot = com.pwp.coreclient.gui.theme.TeamColors.shapes()
+                ? "map_icons/player_diamond"
+                : "map_icons/player_circle";
+        blitIcon(g, enemyDot, m, 0.63F, 0.36F, 6, WTheme.MAP_DOT_ENEMY);
+        blitIcon(g, enemyDot, m, 0.65F, 0.39F, 6, WTheme.MAP_DOT_ENEMY);
         blitIcon(g, "map_icons/player_self_g", m, 0.43F, 0.635F, 9, 0xFFEBCB35);
         // приказ «атаковать» (зелёная линия от игрока), метка врага, техника
         int ax = m.x() + Math.round(0.43F * m.w()), ay = m.y() + Math.round(0.635F * m.h());
         int tx = m.x() + Math.round(0.47F * m.w()), ty = m.y() + Math.round(0.545F * m.h());
-        line(g, ax, ay, tx, ty, 0xFF5DAA35);
+        line(g, ax, ay, tx, ty, PWPTheme.Meaning.ORDER);
         blitIcon(g, "map_icons/marker_attack", m, 0.47F, 0.545F, 10, 0xFFFFFFFF);
         blitIcon(g, "map_icons/infantry_r", m, 0.58F, 0.42F, 10, 0xFFFFFFFF);
         blitIcon(g, "map_icons/apc_g", m, 0.33F, 0.66F, 10, 0xFFFFFFFF);
         blitIcon(g, "map_icons/ifv_g", m, 0.20F, 0.80F, 10, 0xFFFFFFFF);
+        blitIcon(g, "map_icons/tank_r", m, 0.70F, 0.30F, 10, 0xFFFFFFFF);
         com.mojang.blaze3d.systems.RenderSystem.setShaderColor(1F, 1F, 1F, 1F);
         g.disableScissor();
         return STUB_ZONE / (double) side;

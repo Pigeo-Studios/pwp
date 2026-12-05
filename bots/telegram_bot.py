@@ -11,6 +11,7 @@ import tg_commands
 import tg_chat_guard
 import start_sources
 from urllib.parse import quote as _quote
+import tournament_feed
 from auth_handlers import handle_callback, handle_message, handle_command_start, handle_command_myid, handle_command_login, handle_command_logout, handle_command_register
 from auth_handlers.utils import launcher_sign
 from auth_handlers.screens.notify import subscribers as notify_subscribers
@@ -250,7 +251,7 @@ async def start(shared_state=None):
 
     try:
         await asyncio.gather(process_commands(), notify_loop(), reports_loop(), seeding_call_loop(), news_loop(),
-                             countdown_loop())
+                             tournament_loop(), countdown_loop())
     finally:
         await app.updater.stop()
         await app.stop()
@@ -363,6 +364,22 @@ async def countdown_loop():
             print(f"[TG] обратный отсчёт: {e}")
         await asyncio.sleep(launch_countdown.POLL_SECONDS)
 
+async def tournament_loop():
+    """События турниров core → чат новостей. См. tournament_feed.py."""
+    chat_id = int(getattr(config, "TG_NEWS_CHAT_ID", 0) or getattr(config, "TG_CALL_CHAT_ID", 0) or 0)
+    if not chat_id:
+        return
+    site = getattr(config, "SITE_URL", "")
+
+    async def send(ev):
+        await app.bot.send_message(chat_id=chat_id, text=tournament_feed.format_telegram(ev, site), parse_mode="HTML")
+
+    while True:
+        try:
+            await tournament_feed.tick("telegram", _api_get, send)
+        except Exception as e:
+            print(f"[TG] tournament loop error: {e}")
+        await asyncio.sleep(tournament_feed.POLL_SECONDS)
 
 async def notify_loop():
     """Рассылка подписчикам уведомлений о старте игр (флаги шедулера)."""

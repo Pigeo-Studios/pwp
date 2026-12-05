@@ -50,7 +50,14 @@ public final class AccessPolicy {
             // этап 7 беты: «Баг или идея» и события воронки пишут только игровые серверы
             p("POST /api/v1/feedback"),
             p("POST /api/v1/feedback/[^/]+/message"),
-            p("POST /api/v1/metrics/events"));
+            p("POST /api/v1/metrics/events"),
+            // праздничные события: покупку и награду момента (перемирие) шлёт только игровой сервер
+            p("POST /api/v1/events/(buy|moment)"),
+            // кланы: и чтение (чат, заявки), и запись — только игровые серверы; сайту — /api/v1/public/clan*
+            p("(GET|POST) /api/v1/clans(/.*)?"),
+            p("(GET|POST) /api/v1/tournaments(/.*)?"),
+            // друзья, ЛС, лента сообщества, настройки сообщества (чтение) — только игровые серверы и бот
+            p("(GET|POST) /api/v1/social(/.*)?"));
 
     static final List<String> UUID_FIELDS = List.of("uuid", "playerUuid", "player_uuid", "targetUuid", "target_uuid");
 

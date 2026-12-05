@@ -526,6 +526,23 @@ public class VictoryScreen extends Screen {
         if (p.has("founder") && "new".equals(p.get("founder").getAsString())) {
             rows.add(InfoBlock.Row.accent(Component.translatable("pwp_core.victory.founder"), null));
         }
+        rows.addAll(eventRows(obj(p, "event")));
+        return rows;
+    }
+
+    /** Праздник: «Снежинки +12 (всего 145)» и новые вещи дорожки, заданий и цели. */
+    static List<InfoBlock.Row> eventRows(JsonObject ev) {
+        if (ev == null) return List.of();
+        List<InfoBlock.Row> rows = new ArrayList<>();
+        String currency = com.pwp.cosmetics.gui.EventScreen.text(ev, "currency");
+        if (currency.isEmpty()) currency = net.minecraft.client.resources.language.I18n.get("pwp_core.hub.event.title");
+        rows.add(InfoBlock.Row.accent(
+                Component.literal(currency),
+                Component.translatable("pwp_core.victory.event_tokens", num(ev, "tokens"), num(ev, "balance"))));
+        JsonArray items = ev.has("items") && ev.get("items").isJsonArray() ? ev.getAsJsonArray("items") : null;
+        if (items != null && items.size() > 0) {
+            rows.add(InfoBlock.Row.accent(Component.translatable("pwp_core.victory.event_items", items.size()), null));
+        }
         return rows;
     }
 

@@ -112,6 +112,7 @@ class CaseServiceTest {
         List<CaseOdds.Entry> e = new ArrayList<>();
         int stars = 0;
         for (com.pwp.api.cosmetics.GunFinish f : com.pwp.api.cosmetics.GunFinish.values()) {
+            if (f.event()) continue; // праздничные — не из кейса
             assertTrue(("★ Отделка «" + f.nameRu + "»").length() <= 64);
             e.add(new CaseOdds.Entry(f.skinId(), f.grade, 100));
             if (f.grade == CaseGrade.EXTRAORDINARY) stars++;

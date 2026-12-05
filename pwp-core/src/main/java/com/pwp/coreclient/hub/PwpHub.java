@@ -1,15 +1,21 @@
 package com.pwp.coreclient.hub;
 
 import com.pwp.coreclient.ui.UIIcon;
+import com.pwp.coreclient.ui.layout.Rect;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
+import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 
@@ -82,6 +88,102 @@ public final class PwpHub {
                 open,
                 visible == null ? () -> true : visible,
                 key == null ? () -> null : key));
+    }
+
+    // ================================================================ оформление плиток (добавлено 05.12)
+
+    /** Обложка плитки: рисует картинку в {@code r}; {@code hover} 0..1, {@code px/py} — параллакс −1..1. */
+    @FunctionalInterface
+    public interface Cover {
+        void draw(GuiGraphics g, Rect r, float hover, float alpha, float px, float py);
+    }
+
+    /**
+     * Как карточка выглядит плиткой: размер, «живая строка» вместо описания (задания 2/3, «убит — деплой»), обложка,
+     * вес главной плитки (больше 0 — кандидат в большую плитку «сейчас» на «Главной») и место на «Главной».
+     */
+    public static final class Tile {
+        HubBento.Size size = HubBento.Size.SMALL;
+        Supplier<Component> live = () -> null;
+        Cover cover;
+        IntSupplier hero = () -> 0;
+        boolean home;
+
+        public Tile size(HubBento.Size s) {
+            size = s;
+            return this;
+        }
+
+        public Tile live(Supplier<Component> s) {
+            live = s;
+            return this;
+        }
+
+        public Tile cover(Cover c) {
+            cover = c;
+            return this;
+        }
+
+        public Tile hero(IntSupplier score) {
+            hero = score;
+            return this;
+        }
+
+        /** Показывать и на «Главной» (раздел PLAY там всегда). */
+        public Tile home() {
+            home = true;
+            return this;
+        }
+
+        public HubBento.Size size() {
+            return size;
+        }
+
+        public Component live() {
+            try {
+                return live.get();
+            } catch (RuntimeException e) {
+                return null;
+            }
+        }
+
+        public Cover cover() {
+            return cover;
+        }
+
+        public int heroScore() {
+            try {
+                return hero.getAsInt();
+            } catch (RuntimeException e) {
+                return 0;
+            }
+        }
+
+        public boolean onHome() {
+            return home;
+        }
+    }
+
+    private static final Map<String, Tile> TILES = new ConcurrentHashMap<>();
+
+    /** Оформление плитки по id карточки (создаётся при первом вызове). */
+    public static Tile tile(String id) {
+        return TILES.computeIfAbsent(id, k -> new Tile());
+    }
+
+    /** Все видимые карточки всех разделов по порядку разделов. */
+    public static List<Entry> visibleAll() {
+        List<Entry> out = new ArrayList<>();
+        for (Section s : Section.values()) out.addAll(visible(s));
+        return out;
+    }
+
+    /** Все карточки раздела без проверки видимости — только превью галереи (снимки всего меню без сервера). */
+    public static List<Entry> all(Section s) {
+        List<Entry> out = new ArrayList<>();
+        for (Entry e : ENTRIES) if (e.section() == s) out.add(e);
+        out.sort(Comparator.comparingInt(Entry::order).thenComparing(Entry::id));
+        return out;
     }
 
     /** Видимые карточки раздела по порядку. */

@@ -12,7 +12,7 @@ GuiGraphics.setColor (shader color), поэтому палитра меняет�
   scanlines.png  64x64  — тайл скан-лайнов (каждая 2-я строка чёрная, низкая альфа)
   frame.png      32x32  — 9-slice рамка (угол 6): 1px линия + уголки-скобы; центр пустой
   shadow.png     32x32  — 9-slice мягкая тень (угол 12), края однородны вдоль длины
-  icons.png      256x128 — атлас иконок 32x32 (8x4), белые силуэты под shader color
+  icons.png      256x192 — атлас иконок 32x32 (8x6), белые силуэты под shader color
 
 Иконки описаны векторно в «дизайн-сетке» 16x16 (координаты 0..16), растеризуются в ячейку CELL=32
 с суперсэмплингом: на экране иконка того же размера (16/24 GUI-пикселя), но текселей вдвое больше —
@@ -23,7 +23,7 @@ GuiGraphics.setColor (shader color), поэтому палитра меняет�
   0 PLAY  1 PROFILE  2 SETTINGS  3 QUIT  4 SINGLEPLAYER  5 WARNING  6 BACK  7 REPLAY
   8 DIRECT_COMBAT  9 FIRE_SUPPORT  10 SPECIALIST  11 SUPPORT  12 INFO  13 CHECK  14 CLOSE  15 SERVER
   16 KEYBOARD  17 MODS  18 SLIDERS  19 CHAT  20 BUG  21 COIN  22 STAR  23 MAP
-  24 NEWS  25 SHIELD
+  24 NEWS  25 SHIELD  26 VEHICLE
 
 Виньетка текстурой НЕ делается: при nearest-фильтрации GUI растянутая виньетка даёт
 ступени — она рисуется градиентами (UIDraw.vignette).
@@ -382,11 +382,88 @@ def shield():
     return minus(s, rect(7.3, 3.2, 8.7, 12.6))
 
 
+def shape_circle():
+    """Форма «свой» (docs/COLORBLIND.md, TeamShape): сплошной круг."""
+    return circle(8, 8, 6.6)
+
+
+def shape_diamond():
+    """Форма «враг»: ромб — читается отдельно от круга даже без цвета."""
+    return poly((8, 0.6), (15.4, 8), (8, 15.4), (0.6, 8))
+
+
+def shape_square():
+    """Форма «приказ/запрос команды»: квадрат."""
+    return rect(2.2, 2.2, 13.8, 13.8)
+
+
+def sun():
+    """Солнце с лучами: день."""
+    rays = []
+    for i in range(8):
+        a = math.pi * 2 * i / 8
+        c, sn = math.cos(a), math.sin(a)
+        # луч — узкий четырёхугольник от r=5.4 до r=7.6
+        px, py = -sn * 0.75, c * 0.75
+        rays.append(poly((8 + c * 5.4 + px, 8 + sn * 5.4 + py), (8 + c * 7.6 + px, 8 + sn * 7.6 + py),
+                         (8 + c * 7.6 - px, 8 + sn * 7.6 - py), (8 + c * 5.4 - px, 8 + sn * 5.4 - py)))
+    return union(circle(8, 8, 3.8), *rays)
+
+
+def horizon_sun():
+    """Полсолнца над горизонтом: рассвет и закат."""
+    half = minus(circle(8, 10.5, 5), rect(0, 10.5, 16, 16))
+    rays = union(rect(7.3, 1.2, 8.7, 4), poly((2.2, 4.6), (3.2, 3.6), (5.4, 5.8), (4.4, 6.8)),
+                 poly((13.8, 4.6), (12.8, 3.6), (10.6, 5.8), (11.6, 6.8)))
+    return union(half, rays, rect(0.8, 11.6, 15.2, 13), rect(3, 14.2, 13, 15.4))
+
+
+def moon():
+    """Полумесяц со звездой: ночь."""
+    crescent = minus(circle(7, 8.5, 6.2), circle(10, 6.8, 5.2))
+    return union(crescent, circle(13, 12.4, 1.1), circle(12.2, 2.8, 0.8))
+
+
+def cloud():
+    return union(circle(5, 7, 3), circle(9, 5.6, 3.8), circle(12.2, 7.6, 2.6), rect(2.6, 7, 13.6, 10.2))
+
+
+def rain():
+    """Туча с каплями: дождь (и снег)."""
+    drops = union(*[poly((x, 11.2), (x + 1.3, 11.2), (x + 0.2, 15.2), (x - 1.1, 15.2)) for x in (4.2, 7.8, 11.4)])
+    return union(cloud(), drops)
+
+
+def storm():
+    """Туча с молнией: гроза."""
+    bolt = poly((8.6, 9.4), (11, 9.4), (9.4, 12), (11.4, 12), (6.4, 16), (7.8, 12.8), (5.8, 12.8))
+    return union(minus(cloud(), poly((7.6, 8.6), (11.8, 8.6), (11.8, 10.4), (7.6, 10.4))), bolt)
+
+
+def fog():
+    """Полосы дымки: туман."""
+    return union(rect(1, 3, 12, 4.8), rect(4, 6.6, 15, 8.4), rect(1, 10.2, 13, 12), rect(5, 13.8, 15, 15.4))
+
+
+def vehicle():
+    """Танк сбоку: корпус, башня со стволом, гусеница с катками — техника."""
+    hull = poly((1.2, 8.4), (14.8, 8.4), (13.6, 11), (2.4, 11))
+    turret = poly((4.6, 5.4), (10.2, 5.4), (11.2, 8.4), (3.8, 8.4))
+    barrel = rect(10.2, 6.2, 15.4, 7.6)
+    track = minus(
+        union(rect(2.6, 11.8, 13.4, 14.8), circle(2.6, 13.3, 1.5), circle(13.4, 13.3, 1.5)),
+        circle(5, 13.3, 0.9), circle(8, 13.3, 0.9), circle(11, 13.3, 0.9),
+    )
+    return union(hull, turret, barrel, track)
+
+
 ICONS = [
     play(), profile(), gear(), power(), flag(), warning(), arrow_back(), record(),
     crosshair(), burst(), rocket(), cross(), info(), check(), close(), server(),
     keyboard(), mods(), sliders(), chat(), bug(), coin(), star(), folded_map(),
-    news(), shield(),
+    news(), shield(), shape_circle(), shape_diamond(), shape_square(),
+    sun(), horizon_sun(), moon(), rain(), storm(), fog(),
+    vehicle(),
 ]
 
 
@@ -415,7 +492,7 @@ def rasterize(shape, cell=CELL, color=(255, 255, 255)):
 
 
 def icons():
-    cols, rows = 8, 4
+    cols, rows = 8, 6
     px = blank(cols * CELL, rows * CELL)
     for i, shape in enumerate(ICONS):
         cell = rasterize(shape)
@@ -433,7 +510,7 @@ def main():
         "scanlines.png": (64, 64, scanlines()),
         "frame.png": (32, 32, frame()),
         "shadow.png": (32, 32, shadow()),
-        "icons.png": (8 * CELL, 4 * CELL, icons()),
+        "icons.png": (8 * CELL, 6 * CELL, icons()),
     }
     for name, (w, h, px) in outputs.items():
         path = os.path.join(OUT, name)

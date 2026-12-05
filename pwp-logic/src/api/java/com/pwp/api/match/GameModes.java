@@ -125,6 +125,12 @@ public final class GameModes {
     /** Режимы, которые лобби не выносит на голосование: «Стычка» (заменена «Плацдармом»), «Разминку» выбирает сидинг. */
     private static final List<Mode> NOT_VOTED = List.of(SKIRMISH, WARMUP);
 
+    /** Режим выносится на голосование (слои с «Стычкой»/«Разминкой» — только сидинг или админ). */
+    public static boolean inVote(String id) {
+        Mode m = byId(id);
+        return m != null && !NOT_VOTED.contains(m);
+    }
+
     /** Лимит игроков матча «Плацдарм» (обе команды вместе). */
     public static final int MICRO_MAX_PLAYERS = 20;
 

@@ -28,6 +28,24 @@ public class LauncherController {
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(LauncherController.class);
 
+    /**
+     * Подпись «что лежит на раздаче»: число и размер файлов манифеста, последняя правка, последний лаунчер.
+     * Изменилась — EventWatch шлёт событие {@code update} (лаунчер заранее докачивает изменённое). null — БД нет.
+     */
+    public static String manifestSignature() {
+        try (Connection c = DatabaseManager.getConnection();
+             PreparedStatement ps = c.prepareStatement(
+                 "SELECT COUNT(*), COALESCE(SUM(file_size), 0), MAX(updated_at), "
+                     + "(SELECT MAX(id) FROM launcher_versions) FROM file_manifests");
+             ResultSet rs = ps.executeQuery()) {
+            if (!rs.next()) return null;
+            return rs.getLong(1) + ":" + rs.getLong(2) + ":" + rs.getString(3) + ":" + rs.getString(4);
+        } catch (Exception e) {
+            log.warn("manifestSignature: БД недоступна — {}", e.toString());
+            return null;
+        }
+    }
+
     public LauncherController(Javalin app) {
 
         // ── Check launcher version ──────────────────────────
@@ -110,6 +128,30 @@ public class LauncherController {
             ctx.json(ApiResponse.ok(Map.of("files", files, "total", files.size())));
         });
 
+        // ── Прогресс игрока для карточки «после матча» (лаунчер 5.1): только своё, по сессии ──
+        app.get("/api/v1/launcher/progress", ctx -> {
+            String uuid = ctx.attribute(com.pwp.core.auth.AuthMiddleware.SESSION_UUID);
+            if (uuid == null) {
+                ctx.status(401).json(ApiResponse.error("session required"));
+                return;
+            }
+            try {
+                com.pwp.core.db.XpRepository.XpData xp = com.pwp.core.db.XpRepository.get(uuid);
+                Map<String, Object> q = com.pwp.core.progress.QuestService.current(uuid, System.currentTimeMillis());
+                List<Map<String, Object>> last = com.pwp.core.db.PublicStatsRepository.lastMatches(uuid, 1);
+                ctx.json(ApiResponse.ok(LauncherProgress.build(
+                        xp == null ? com.pwp.api.progress.LevelCurve.FIRST_LEVEL : xp.level,
+                        xp == null ? 0 : xp.prestige,
+                        xp == null ? 0 : xp.xp,
+                        (List<?>) q.get("quests"),
+                        last.isEmpty() ? null : last.get(0),
+                        com.pwp.core.db.RoleTimeRepository.byPlayer(uuid))));
+            } catch (Exception e) {
+                log.warn("launcher/progress: {}", e.toString());
+                ctx.json(ApiResponse.error("progress unavailable"));
+            }
+        });
+
         // ── Submit HWID (sent once on login) ───────────────
         app.post("/api/v1/launcher/submit-hwid", ctx -> {
             SubmitHwidReq req = ctx.bodyAsClass(SubmitHwidReq.class);
@@ -149,8 +191,14 @@ public class LauncherController {
                 return;
             }
             Player pl = PlayerRepository.findByUuid(playerUuid);
-            if (pl == null || pl.isBanned) {
+            if (pl == null) {
                 ctx.json(ApiResponse.error("account is banned"));
+                return;
+            }
+            if (pl.isBanned) {
+                // Лаунчер показывает экран бана: причина и срок (null — навсегда). Текст
+                // ошибки прежний — старые лаунчеры ищут его.
+                ctx.json(AuthController.banned(pl));
                 return;
             }
             // Create auth token (7 days)

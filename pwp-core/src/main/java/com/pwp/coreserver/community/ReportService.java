@@ -224,7 +224,8 @@ public final class ReportService {
     }
 
     /** Тост игроку: готовый компонент (переведёт клиент) и вид {@code info|success}. */
-    static void notice(ServerPlayer p, Component text, String kind) {
+    /** Тост игроку (тип {@code ticketNotice}): kind — info/success/error. Им пользуются и пати/кланы. */
+    public static void notice(ServerPlayer p, Component text, String kind) {
         JsonObject o = new JsonObject();
         o.addProperty("text", Component.Serializer.toJson(text));
         o.addProperty("kind", kind);

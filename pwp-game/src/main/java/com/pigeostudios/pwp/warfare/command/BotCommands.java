@@ -60,6 +60,8 @@ public final class BotCommands {
                         .then(Commands.argument("on", BoolArgumentType.bool()).executes(ctx -> toggle(ctx, "look"))))
                 .then(Commands.literal("save")
                         .then(Commands.argument("on", BoolArgumentType.bool()).executes(ctx -> toggle(ctx, "save"))))
+                .then(Commands.literal("party")
+                        .then(Commands.argument("on", BoolArgumentType.bool()).executes(ctx -> toggle(ctx, "party"))))
                 .then(Commands.literal("fire")
                         .then(Commands.argument("mode", StringArgumentType.word())
                                 .suggests((c, b) -> SharedSuggestionProvider.suggest(
@@ -120,6 +122,7 @@ public final class BotCommands {
                     case "slots" -> s.withSlots(on);
                     case "chaos" -> s.withChaos(on);
                     case "save" -> s.withSaveStats(on);
+                    case "party" -> s.withPartyBots(on);
                     default -> s.withLook(on);
                 };
         return done(
