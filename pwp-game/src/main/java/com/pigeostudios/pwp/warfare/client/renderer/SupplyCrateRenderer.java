@@ -32,11 +32,35 @@ public class SupplyCrateRenderer extends EntityRenderer<SupplyCrateEntity> {
         poseStack.pushPose();
         poseStack.mulPose(Axis.YP.rotationDegrees(180.0F - entityYaw));
         poseStack.translate(-0.5, 0.0, -0.5);
-        BlockState blockState = ((Block) ModBlocks.SUPPLY_CRATE_VISUAL.get()).defaultBlockState();
         BlockRenderDispatcher dispatcher = Minecraft.getInstance().getBlockRenderer();
-        dispatcher.renderSingleBlock(blockState, poseStack, buffer, packedLight, OverlayTexture.NO_OVERLAY);
+        if (entity.isGift()) {
+            renderGift(dispatcher, poseStack, buffer, packedLight);
+        } else {
+            BlockState blockState = ((Block) ModBlocks.SUPPLY_CRATE_VISUAL.get()).defaultBlockState();
+            dispatcher.renderSingleBlock(blockState, poseStack, buffer, packedLight, OverlayTexture.NO_OVERLAY);
+        }
         poseStack.popPose();
         super.render(entity, entityYaw, partialTick, poseStack, buffer, packedLight);
+    }
+
+    /** Подарок из ванильных блоков: красная коробка и две жёлтые ленты крест-накрест (свои текстуры не нужны). */
+    private static void renderGift(
+            BlockRenderDispatcher dispatcher, PoseStack poseStack, MultiBufferSource buffer, int light) {
+        BlockState box = net.minecraft.world.level.block.Blocks.RED_WOOL.defaultBlockState();
+        BlockState ribbon = net.minecraft.world.level.block.Blocks.YELLOW_WOOL.defaultBlockState();
+        dispatcher.renderSingleBlock(box, poseStack, buffer, light, OverlayTexture.NO_OVERLAY);
+        // лента вдоль X и вдоль Z: чуть больше коробки, чтобы не мерцала на гранях
+        float w = 0.18F, over = 1.02F, off = (over - 1F) / 2F;
+        poseStack.pushPose();
+        poseStack.translate(-off, -off, 0.5F - w / 2F);
+        poseStack.scale(over, over, w);
+        dispatcher.renderSingleBlock(ribbon, poseStack, buffer, light, OverlayTexture.NO_OVERLAY);
+        poseStack.popPose();
+        poseStack.pushPose();
+        poseStack.translate(0.5F - w / 2F, -off, -off);
+        poseStack.scale(w, over, over);
+        dispatcher.renderSingleBlock(ribbon, poseStack, buffer, light, OverlayTexture.NO_OVERLAY);
+        poseStack.popPose();
     }
 
     public ResourceLocation getTextureLocation(SupplyCrateEntity entity) {

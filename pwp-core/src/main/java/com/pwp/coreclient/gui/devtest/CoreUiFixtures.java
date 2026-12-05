@@ -60,6 +60,9 @@ public final class CoreUiFixtures {
         UiGallery.register(
                 "core.shop", () -> com.pwp.coreclient.gui.screens.PWPShopScreen.preview(UiGallery.emptyData()));
         UiGallery.register("core.hub", com.pwp.coreclient.gui.screens.PWPHubScreen::preview);
+        UiGallery.register("core.hub.admin", () -> com.pwp.coreclient.gui.screens.PWPHubScreen.preview("admin", ""));
+        UiGallery.register(
+                "core.hub.search", () -> com.pwp.coreclient.gui.screens.PWPHubScreen.preview("home", "кейс"));
         UiGallery.register(
                 "core.community",
                 () -> com.pwp.coreclient.gui.screens.PWPCommunityScreen.preview(UiGallery.emptyData()));
@@ -110,6 +113,7 @@ public final class CoreUiFixtures {
                 () -> com.pwp.coreclient.social.PWPTournamentScreen.preview(false, true, "JUDGE"));
         // этапы 6–7 беты: «Задания» и «Баг или идея»
         UiGallery.register("core.quests", com.pwp.coreclient.gui.screens.PWPQuestsScreen::preview);
+        UiGallery.register("core.event", com.pwp.cosmetics.gui.EventScreen::preview);
         UiGallery.register("core.feedback", com.pwp.coreclient.gui.screens.PWPFeedbackScreen::preview);
         UiGallery.register("core.inventory.player", InventoryStylePreviewScreen::player);
         UiGallery.register("core.inventory.chest", InventoryStylePreviewScreen::chest);
@@ -133,6 +137,8 @@ public final class CoreUiFixtures {
         // меню паузы (превью: «Отключиться» только пишет в лог) и настройки интерфейса
         UiGallery.register("core.pause", () -> new com.pwp.coreclient.gui.screens.PWPPauseScreen(true));
         UiGallery.register("core.ui_settings", () -> new com.pwp.coreclient.gui.screens.PWPUiSettingsScreen(null));
+        // выбор режима для дальтоников (docs/COLORBLIND.md); как при первом запуске
+        UiGallery.register("core.color_vision", () -> new com.pwp.coreclient.gui.screens.ColorVisionScreen(null, true));
         // экран «Управление» на копии клавиш (реальные назначения не трогаются)
         UiGallery.register("core.controls", ControlsFixtures::screen);
         UiGallery.register("core.ui_settings.long", () -> {

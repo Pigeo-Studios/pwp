@@ -481,3 +481,6 @@ details[open] > summary::before { transform: rotate(90deg); }
 .metric { padding: 7px 8px; }
 .metric .v { font-size: 12.5px; }
 .job-opts textarea.input { width: 100%; }
+/* новости: подзаголовок «Что нового:» и пинг роли-подписки Discord */
+.pv-hd { margin: 10px 0 2px; }
+.pv-dsping { display: inline-block; margin: 2px 0 4px; padding: 0 4px; border-radius: 3px; background: rgba(88, 101, 242, .3); color: #c9cdfb; font-weight: 600; }

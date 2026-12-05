@@ -108,6 +108,7 @@ public final class CaseCatalog {
         }
         int n = 0;
         for (GunFinish f : GunFinish.values()) {
+            if (f.event()) continue; // праздничные — не из кейса (HolidayDefaults)
             try (PreparedStatement ps = c.prepareStatement(
                     "INSERT IGNORE INTO skin_definitions (skin_id, name, description, slot_type, weapon_tag, rarity, "
                             + "model_path, price, enabled) VALUES (?, ?, '', ?, 'any', ?, ?, 0, TRUE)")) {

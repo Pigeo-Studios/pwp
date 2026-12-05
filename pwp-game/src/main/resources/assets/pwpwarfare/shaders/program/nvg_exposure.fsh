@@ -1,0 +1,56 @@
+#version 150
+
+// Экспозиция трубки ПНВ с памятью (буфер 1×1, читается прошлый кадр): r — средняя яркость сцены, g — ослепление
+// (доля ярких мест, центр кадра весомее). Яркость нарастает быстро (~0,08 с), спадает медленно (~1,4 с, ослепление ~2,3 с) — после
+// вспышки трубка «отходит». Хранится sqrt(значения): 8 бит на канал, тёмные сцены так точнее.
+
+uniform sampler2D DiffuseSampler;
+uniform sampler2D PrevSampler;
+uniform float Dt;      // секунды с прошлого кадра
+uniform float Reset;   // 1 — ПНВ только что включили: начать с текущей сцены
+
+in vec2 texCoord;
+out vec4 fragColor;
+
+float lum(vec3 c) {
+    return dot(c, vec3(0.299, 0.587, 0.114));
+}
+
+// шаг к цели с минимальным шагом 1,5/255 — иначе в 8 битах медленный спад застревает
+float stepTo(float prev, float target, float rate) {
+    float d = target - prev;
+    float s = max(abs(d) * rate, min(abs(d), 1.5 / 255.0));
+    return prev + sign(d) * s;
+}
+
+void main() {
+    float avg = 0.0;
+    float hot = 0.0;
+    float center = 0.0;
+    float wsum = 0.0;
+    for (int i = 0; i < 16; i++) {
+        for (int j = 0; j < 16; j++) {
+            vec2 uv = vec2((float(i) + 0.5) / 16.0, (float(j) + 0.5) / 16.0);
+            float l = lum(texture(DiffuseSampler, uv).rgb);
+            avg += l;
+            float h = smoothstep(0.45, 0.9, l);
+            hot += h;
+            float w = max(0.0, 1.0 - length(uv - 0.5) * 2.0);
+            center += h * w;
+            wsum += w;
+        }
+    }
+    avg /= 256.0;
+    hot /= 256.0;
+    center /= max(wsum, 1.0);
+    float blind = clamp(hot * 5.0 + center * 3.0, 0.0, 1.0);
+
+    vec2 prev = texture(PrevSampler, vec2(0.5)).rg;
+    prev *= prev;
+    if (Reset > 0.5) prev = vec2(avg, blind);
+    float attack = 1.0 - exp(-Dt / 0.08);
+    float release = 1.0 - exp(-Dt / 1.4);
+    float a = stepTo(prev.x, avg, avg > prev.x ? attack : release);
+    float b = stepTo(prev.y, blind, blind > prev.y ? min(1.0, attack * 1.5) : release * 0.6);
+    fragColor = vec4(sqrt(clamp(a, 0.0, 1.0)), sqrt(clamp(b, 0.0, 1.0)), 0.0, 1.0);
+}

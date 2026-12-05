@@ -207,6 +207,7 @@ const PAGES = [
   { id: "consoles", title: "Консоли", icon: "terminal", crumb: "Живые логи всех частей" },
   { id: "site", title: "Сайт", icon: "globe", crumb: "core-service · публичная статистика" },
   { id: "news", title: "Новости", icon: "megaphone", crumb: "Сайт · лаунчер · игра · Telegram · Discord" },
+  { id: "holidays", title: "Праздники", icon: "info", crumb: "События core: даты, валюта, магазин дня, перемирие" },
   { id: "db", title: "База данных", icon: "db", crumb: "MariaDB · pwp_core" },
   { id: "settings", title: "Настройки", icon: "sliders", crumb: "Серверы, баланс, core, планировщик" },
   { id: "build", title: "Сборка и деплой", icon: "hammer", crumb: "Моды, контент, клиент" },
@@ -567,6 +568,7 @@ RENDER.site = (el, setCleanup) => {
   el.append(h("div", { class: "row", style: { marginBottom: "14px" } },
     h("button", { class: "btn primary", html: icon("external") + "Открыть сайт", onclick: e => act(e.currentTarget, () => api("/api/open", { what: "site" })) }),
     h("button", { class: "btn", html: icon("shield") + "Веб-модерация", onclick: e => act(e.currentTarget, () => api("/api/open", { what: "moderation" })) }),
+    h("button", { class: "btn", html: icon("shield") + "Античит и игроки", onclick: e => act(e.currentTarget, () => api("/api/open", { what: "anticheat" })) }),
     h("span", { class: "sp" }), refreshBtn), top, body);
   const PROBES = [["page", "Главная страница /"], ["moderation", "Веб-модерация /admin/moderation"], ["health", "Здоровье API"],
     ["stats", "Публичная статистика"], ["online", "Онлайн"], ["seeding", "Сидинг"], ["top", "Топ игроков"], ["site", "Данные сайта"], ["news", "Новости"]];
@@ -635,7 +637,9 @@ const SITE_PATH = { stats: "/api/v1/public/stats", online: "/api/v1/public/onlin
 
 // ============================== НОВОСТИ
 const NEWS_TAGS = { news: ["📰", "Новость", "#d1ad52"], update: ["🛠", "Обновление", "#8fbf5a"], event: ["🎯", "Событие", "#e6ae3e"], maintenance: ["⚙️", "Тех. работы", "#e2594a"] };
-// Текст новости: абзацы через пустую строку, «- …» — пункты; так же его оформляют сайт и боты (bots/news_feed.py)
+// Текст новости: абзацы через пустую строку, «- …» — пункты, короткая строка с двоеточием в начале абзаца
+// («Что нового:») — подзаголовок; так же его оформляют сайт и боты (bots/news_feed.py, NEWS_HEADING)
+const NEWS_HEADING = /^[^\s\-•*].{0,58}:$/;
 function newsBlocks(body) {
   const out = [];
   let para = [], list = null;
@@ -646,6 +650,7 @@ function newsBlocks(body) {
     if (m) { if (para.length) { out.push({ p: para.join("\n") }); para = []; } (list = list || []).push(m[1]); continue; }
     if (!line.trim()) { flush(); continue; }
     if (list) { out.push({ ul: list }); list = null; }
+    if (!para.length && NEWS_HEADING.test(line.trim())) { out.push({ hd: line.trim() }); continue; }
     para.push(line);
   }
   flush();
@@ -662,12 +667,19 @@ function linkify(text) {
   return frag;
 }
 function newsBody(body, cls) {
-  return h("div", { class: cls }, newsBlocks(body).map(b => b.p != null ? h("p", {}, linkify(b.p)) : h("ul", {}, b.ul.map(li => h("li", {}, linkify(li))))));
+  return h("div", { class: cls }, newsBlocks(body).map(b => b.hd != null ? h("p", { class: "pv-hd" }, h("b", { text: b.hd }))
+    : b.p != null ? h("p", {}, linkify(b.p)) : h("ul", {}, b.ul.map(li => h("li", {}, linkify(li))))));
 }
+// «Опубликовать в…»: мс ⇄ значение datetime-local (местное время машины с пультом)
+const toLocalInput = ms => { if (!ms) return ""; const d = new Date(ms); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
+const fromLocalInput = v => { const t = v ? new Date(v).getTime() : 0; return Number.isFinite(t) && t > Date.now() ? t : null; };
+const fmtWhen = ms => new Date(ms).toLocaleString("ru-RU", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+// Кого бот Discord позовёт новостью раздела (роли-подписки из bots/discord_layout.json, если сервер настроен скриптом)
+const NEWS_PING = { news: "🔔 Новости", update: "🛠 Обновления", event: "🎯 Ивенты", maintenance: "🔔 Новости" };
 const okImg = u => /^https?:\/\/\S+$/.test(u || "");
 
 RENDER.news = (el, setCleanup) => {
-  const blank = { id: null, title: "", body: "", tag: "update", imageUrl: "", pinned: false, published: true, notifyTg: true, notifyDiscord: true };
+  const blank = { id: null, title: "", body: "", tag: "update", imageUrl: "", pinned: false, published: true, notifyTg: true, notifyDiscord: true, startsAt: 0, publishAt: null };
   let draft = LS.get("newsDraft", { ...blank });
   let info = { items: [], bots: {} };
   let previewTab = LS.get("newsTab", "site");
@@ -677,6 +689,9 @@ RENDER.news = (el, setCleanup) => {
   const title = h("input", { class: "input", maxlength: 120, placeholder: "Например: Обновление 2.4 — новая карта и броня" });
   const tagSel = h("select", { class: "input" }, Object.entries(NEWS_TAGS).map(([k, [e, l]]) => h("option", { value: k, text: `${e}  ${l}` })));
   const img = h("input", { class: "input", placeholder: "https://… картинка (необязательно)" });
+  // начало ивента (только раздел «Ивент»): лаунчер предложит «Напомнить за 15 мин»
+  const starts = h("input", { class: "input", type: "datetime-local" });
+  const startsRow = h("label", { class: "fl" }, h("span", { text: "Начало ивента (лаунчер напомнит за 15 минут)" }), starts);
   const body = h("textarea", { class: "input news-body", rows: 12, maxlength: 8000, placeholder: "Текст новости.\n\nПустая строка — новый абзац.\n- пункт списка\n- ещё пункт\n\nСсылки вставляйте как есть: https://…" });
   const counter = h("span", { class: "dim small mono" });
   const chk = (key, label) => { const i = h("input", { type: "checkbox" }); i.onchange = () => { draft[key] = i.checked; save(); render(); }; return [i, h("label", { class: "check" }, i, h("span", { class: "box" }), h("span", { text: label }))]; };
@@ -689,12 +704,29 @@ RENDER.news = (el, setCleanup) => {
   const pubBtn = h("button", { class: "btn primary big", html: icon("send") + "Опубликовать везде" });
   const newBtn = h("button", { class: "btn ghost", html: icon("plus") + "Новая", onclick: () => { draft = { ...blank }; save(); fill(); } });
   const botsNote = h("div", { class: "muted small" });
+  // шаблоны — tools/panel/news_templates.json; выбор заполняет заголовок, раздел и текст
+  let templates = [];
+  const tplSel = h("select", { class: "input" }, h("option", { value: "", text: "— пустая —" }));
+  tplSel.onchange = async () => {
+    const t = templates.find(x => x.id === tplSel.value);
+    tplSel.value = "";
+    if (!t) return;
+    if ((draft.title || draft.body) && !await confirmBox("Заменить текст шаблоном?", "Заголовок, раздел и текст черновика заменятся шаблоном «" + t.name + "». Слова в [скобках] — заменить перед публикацией.", "Заменить")) return;
+    draft = { ...draft, title: t.title, body: t.body, tag: t.tag, pinned: !!t.pinned }; save(); fill();
+  };
+  api("/api/news/templates").then(r => { templates = r.templates || []; tplSel.append(...templates.map(t => h("option", { value: t.id, text: t.name }))); }).catch(() => {});
+  const atI = h("input", { class: "input", type: "datetime-local" });
+  atI.onchange = () => { draft.publishAt = fromLocalInput(atI.value); delete errs.publishAt; save(); render(); };
+  const atClear = h("button", { class: "btn sm ghost", text: "Сразу", onclick: () => { draft.publishAt = null; atI.value = ""; save(); render(); } });
 
   const editor = h("div", { class: "card hud news-editor", style: { "--i": 0 } },
     h("div", { class: "card-title", html: icon("megaphone") + "Редактор<span class='sp'></span>" }, mode),
     h("div", { class: "news-form" },
       h("label", { class: "fl" }, h("span", { text: "Заголовок" }), title),
-      h("div", { class: "news-row" }, h("label", { class: "fl" }, h("span", { text: "Раздел" }), tagSel), h("label", { class: "fl", style: { flex: 2 } }, h("span", { text: "Картинка" }), img)),
+      h("div", { class: "news-row" }, h("label", { class: "fl" }, h("span", { text: "Шаблон" }), tplSel), h("label", { class: "fl" }, h("span", { text: "Раздел" }), tagSel)),
+      h("div", { class: "news-row" }, h("label", { class: "fl", style: { flex: 2 } }, h("span", { text: "Картинка" }), img),
+        h("label", { class: "fl" }, h("span", { text: "Опубликовать в… (пусто — сразу)" }), h("div", { class: "row" }, atI, atClear))),
+      startsRow,
       h("label", { class: "fl" }, h("span", {}, "Текст ", counter), body),
       h("div", { class: "news-checks" }, pinL, pubL, tgL, dsL),
       botsNote, errBox,
@@ -710,13 +742,16 @@ RENDER.news = (el, setCleanup) => {
   el.append(h("div", { class: "news-layout" }, editor, preview), h("div", { class: "section-title", text: "Все новости" }), list);
 
   const fill = () => {
-    title.value = draft.title; tagSel.value = draft.tag; img.value = draft.imageUrl; body.value = draft.body;
+    title.value = draft.title; tagSel.value = draft.tag; img.value = draft.imageUrl; body.value = draft.body; starts.value = toLocalInput(draft.startsAt || 0);
     pinI.checked = draft.pinned; pubI.checked = draft.published; tgI.checked = draft.notifyTg; dsI.checked = draft.notifyDiscord;
+    if (draft.publishAt && draft.publishAt <= Date.now()) draft.publishAt = null;
+    atI.value = toLocalInput(draft.publishAt);
     Object.keys(errs).forEach(k => delete errs[k]);
     render();
   };
   for (const [inp, key] of [[title, "title"], [img, "imageUrl"], [body, "body"]]) inp.oninput = () => { draft[key] = inp.value; delete errs[key]; save(); render(); };
   tagSel.onchange = () => { draft.tag = tagSel.value; save(); render(); };
+  starts.oninput = () => { draft.startsAt = starts.value ? new Date(starts.value).getTime() : 0; delete errs.startsAt; save(); render(); };
 
   const meta = (d, cls) => { const [e, l, c] = NEWS_TAGS[d.tag] || NEWS_TAGS.news; return h("span", { class: cls, style: { "--tc": c }, text: `${e} ${l}` }); };
   const renderStage = () => {
@@ -738,22 +773,28 @@ RENDER.news = (el, setCleanup) => {
       v = h("div", { class: "pv-tg" }, h("div", { class: "pv-bubble" },
         okImg(d.imageUrl) ? h("div", { class: "pv-tgimg", style: { backgroundImage: `url("${d.imageUrl.replace(/"/g, "")}")` } }) : null,
         h("b", { text: `${emoji} ${d.title}` }), h("i", { text: label }),
-        h("div", { class: "pv-tgtext" }, lines.map(bl => bl.p != null ? h("p", {}, linkify(bl.p)) : h("p", {}, bl.ul.map((li, i) => [i ? "\n" : "", "• ", linkify(li)])))),
-        h("a", { class: "pv-tglink", text: "Читать на сайте →" }), h("span", { class: "pv-time", text: new Date().toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }) })),
+        h("div", { class: "pv-tgtext" }, lines.map(bl => bl.hd != null ? h("p", {}, h("b", { text: bl.hd })) : bl.p != null ? h("p", {}, linkify(bl.p)) : h("p", {}, bl.ul.map((li, i) => [i ? "\n" : "", "• ", linkify(li)])))),
+        h("span", { class: "pv-time", text: new Date().toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }) })),
+        h("div", { class: "row", style: { gap: "6px", marginTop: "4px" } }, h("span", { class: "chip", text: "📰 Читать на сайте" }), h("span", { class: "chip", text: "🎮 Играть" })),
         d.notifyTg ? null : h("div", { class: "notice", style: { marginTop: "10px" }, html: icon("info") + "В Telegram не уйдёт — галочка снята." }));
     } else {
       v = h("div", { class: "pv-ds" }, h("div", { class: "pv-dsmsg" }, h("div", { class: "pv-dsava", html: icon("shield") }),
         h("div", { style: { minWidth: 0, flex: 1 } }, h("div", {}, h("b", { text: "PWP" }), h("span", { class: "pv-dsbot", text: "БОТ" }), h("span", { class: "pv-dsdate", text: "Сегодня" })),
+          h("div", { class: "pv-dsping", text: "@" + (NEWS_PING[d.tag] || NEWS_PING.news) }),
           h("div", { class: "pv-embed", style: { borderLeftColor: color } }, h("div", { class: "pv-etitle", text: `${emoji} ${d.title}` }), newsBody(d.body, "pv-etext"),
-            okImg(d.imageUrl) ? h("img", { src: d.imageUrl, alt: "" }) : null, h("div", { class: "pv-efoot", text: `PWP · ${label} • ${when}` })))),
+            okImg(d.imageUrl) ? h("img", { src: d.imageUrl, alt: "" }) : null, h("div", { class: "pv-efoot", text: `PWP · ${label} • ${when}` })),
+          h("div", { class: "row", style: { gap: "6px", marginTop: "6px" } }, h("span", { class: "chip", text: "📰 На сайте" }), h("span", { class: "chip", text: "🎮 Играть" })))),
         d.notifyDiscord ? null : h("div", { class: "notice", style: { marginTop: "10px" }, html: icon("info") + "В Discord не уйдёт — галочка снята." }));
     }
-    stage.replaceChildren(v);
+    stage.replaceChildren(...(draft.publishAt ? [h("div", { class: "notice", style: { marginBottom: "10px" }, html: icon("info") + esc("Выйдет " + fmtWhen(draft.publishAt) + ": до этого её не видно на сайте, в лаунчере и в игре; боты разошлют в это время.") })] : []), v);
   };
   const render = () => {
     counter.textContent = `${draft.body.length} / 8000`;
+    startsRow.style.display = draft.tag === "event" ? "" : "none";
+    starts.classList.toggle("bad", !!errs.startsAt);
     mode.textContent = draft.id ? `правка №${draft.id}` : "новая";
-    pubBtn.innerHTML = icon(draft.id ? "save" : "send") + (draft.id ? "Сохранить изменения" : draft.published ? "Опубликовать везде" : "Сохранить скрытой");
+    pubBtn.innerHTML = icon(draft.id ? "save" : "send") + (draft.id ? "Сохранить изменения" : !draft.published ? "Сохранить скрытой" : draft.publishAt ? "Запланировать на " + esc(fmtWhen(draft.publishAt)) : "Опубликовать везде");
+    atI.classList.toggle("bad", !!errs.publishAt);
     tabs.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.k === previewTab));
     title.classList.toggle("bad", !!errs.title); body.classList.toggle("bad", !!errs.body); img.classList.toggle("bad", !!errs.imageUrl || (draft.imageUrl && !okImg(draft.imageUrl)));
     errBox.replaceChildren(...Object.values(errs).map(e => h("div", { class: "notice bad", html: icon("warn") + esc(e) })));
@@ -764,7 +805,7 @@ RENDER.news = (el, setCleanup) => {
     renderStage();
   };
   pubBtn.onclick = () => act(pubBtn, async () => {
-    if (!draft.id && draft.published && !await confirmBox("Опубликовать новость?", "Она сразу появится на сайте, в лаунчере и в игре" + (draft.notifyTg || draft.notifyDiscord ? ", а боты разошлют её в " + [draft.notifyTg ? "Telegram" : null, draft.notifyDiscord ? "Discord" : null].filter(Boolean).join(" и ") : "") + ". Удаления нет — только «скрыть».", "Опубликовать")) return;
+    if (!draft.id && draft.published && !await confirmBox(draft.publishAt ? "Запланировать новость?" : "Опубликовать новость?", (draft.publishAt ? "В " + fmtWhen(draft.publishAt) + " она появится на сайте, в лаунчере и в игре" : "Она сразу появится на сайте, в лаунчере и в игре") + (draft.notifyTg || draft.notifyDiscord ? ", а боты разошлют её в " + [draft.notifyTg ? "Telegram" : null, draft.notifyDiscord ? "Discord" : null].filter(Boolean).join(" и ") : "") + ". Удаления нет — только «скрыть».", draft.publishAt ? "Запланировать" : "Опубликовать")) return;
     const r = await api("/api/news/save", draft);
     if (!r.ok) { Object.assign(errs, r.errors || {}); toast(r.error || "Не сохранено", "bad"); render(); return; }
     toast(r.message, "ok");
@@ -778,15 +819,64 @@ RENDER.news = (el, setCleanup) => {
       const toggle = (key, val, txt) => h("button", { class: "btn sm", text: txt, onclick: e => act(e.currentTarget, async () => { const r = await api("/api/news/save", { ...n, [key]: val }); report(r); load(); }) });
       return h("div", { class: "card hover news-item" + (n.published ? "" : " off"), style: { "--i": Math.min(i, 8) } },
         h("div", { class: "news-item-head" }, meta(n, "pv-tag"), n.pinned ? h("span", { class: "chip", text: "📌 закреплена" }) : null, n.published ? null : h("span", { class: "chip st-fail", text: "скрыта" }),
+          n.scheduled ? h("span", { class: "chip", text: "⏰ выйдет " + fmtWhen(n.publishAt) }) : null,
           h("span", { class: "chip", text: (n.notifyTg ? "TG ✓" : "TG —") + " · " + (n.notifyDiscord ? "DS ✓" : "DS —") }), h("span", { class: "sp" }), h("span", { class: "dim small", text: `№${n.id} · ${fmtDate(n.createdAt)}${n.author ? " · " + n.author : ""}` })),
         h("div", { class: "news-item-title", text: n.title }), h("div", { class: "muted small news-item-text", text: n.body }),
         h("div", { class: "row", style: { marginTop: "10px" } },
-          h("button", { class: "btn sm", html: icon("form") + "Изменить", onclick: () => { draft = { ...blank, ...n }; save(); fill(); el.closest(".page-host").scrollTo({ top: 0, behavior: "smooth" }); } }),
+          h("button", { class: "btn sm", html: icon("form") + "Изменить", onclick: () => { draft = { ...blank, ...n, publishAt: n.scheduled ? n.publishAt : null }; save(); fill(); el.closest(".page-host").scrollTo({ top: 0, behavior: "smooth" }); } }),
           toggle("pinned", !n.pinned, n.pinned ? "Открепить" : "Закрепить"),
           toggle("published", !n.published, n.published ? "Скрыть" : "Показать")));
     }));
   };
   fill(); load();
+  setCleanup(() => {});
+};
+
+// ============================== ПРАЗДНИКИ (docs/HOLIDAY_EVENTS_PLAN.md)
+const HOLIDAY_PHASE = { off: "нет", teaser: "анонс", live: "идёт", break: "перерыв", afterglow: "после (рынок)" };
+RENDER.holidays = (el, setCleanup) => {
+  const list = h("div");
+  const editor = h("div", { class: "card hud", style: { "--i": 1, marginTop: "12px" } });
+  el.append(h("div", { class: "section-title", text: "События" }), list, editor);
+  const openEditor = async (id) => {
+    editor.replaceChildren(h("div", { class: "dim", text: "Загрузка…" }));
+    let d;
+    try { d = await api("/api/holidays/get?id=" + encodeURIComponent(id)); } catch (e) { toast(e.message, "bad"); editor.replaceChildren(); return; }
+    const area = h("textarea", { class: "input", rows: 28, spellcheck: "false", style: { width: "100%", fontFamily: "monospace", fontSize: "12px" } });
+    area.value = JSON.stringify(d.config || {}, null, 2);
+    const saveBtn = h("button", { class: "btn acc", html: icon("check") + "Сохранить настройки" });
+    saveBtn.onclick = () => act(saveBtn, async () => {
+      const r = report(await api("/api/holidays/save", { id: d.id, kind: d.kind, enabled: d.enabled, config: area.value }));
+      if (r && r.ok) load();
+    });
+    editor.replaceChildren(
+      h("div", { class: "row" }, h("b", { text: `${d.id} · ${d.kind}` }), h("span", { class: "sp" }), saveBtn),
+      h("div", { class: "dim small", style: { margin: "6px 0 10px" }, text: "Всё событие — один JSON: даты МСК (teaser, live[], afterglowUntil), валюта и потолки (tokens, 0 — по умолчанию), магазин дня (shop.items: skinId и цена), дорожка (track), цель (goal), задания (quests), моменты-перемирия (moments: at ISO со смещением, seconds, rewardSkinId, enabled), курс обмена (exchange), флаги боя (flags). Core проверяет даты и id вещей; прежние настройки панель копирует в backups." }),
+      area);
+  };
+  const load = async () => {
+    let info;
+    try { info = await api("/api/holidays"); } catch (e) { info = { up: false, items: [] }; toast(e.message, "bad"); }
+    if (!info.up) { list.replaceChildren(h("div", { class: "card" }, h("div", { class: "empty", html: icon("warn") + "<div>Core выключен — «Запустить всё» поднимет его.</div>" }))); return; }
+    if (!info.items.length) { list.replaceChildren(h("div", { class: "card" }, h("div", { class: "empty", html: icon("info") + "<div>Событий нет — core создаёт заготовку Нового года при старте.</div>" }))); return; }
+    list.replaceChildren(...info.items.map((e, i) => {
+      const tog = h("button", { class: "btn sm" + (e.enabled ? "" : " acc"), text: e.enabled ? "Выключить" : "Включить" });
+      tog.onclick = () => act(tog, async () => {
+        if (!e.enabled && !await confirmBox("Включить событие?", "По его датам начнут начисляться валюта, откроется магазин дня, а в матчах в момент перемирия встанет пауза. Выключить можно в любой момент.", "Включить")) return;
+        report(await api("/api/holidays/enable", { id: e.id, enabled: !e.enabled })); load();
+      });
+      return h("div", { class: "card hover", style: { "--i": Math.min(i, 8), marginBottom: "8px" } },
+        h("div", { class: "row" },
+          h("b", { text: e.id }), h("span", { class: "chip", text: e.kind }),
+          h("span", { class: "chip" + (e.enabled ? "" : " st-fail"), text: e.enabled ? "включено" : "выключено" }),
+          h("span", { class: "chip", text: "фаза: " + (HOLIDAY_PHASE[e.phase] || e.phase) }),
+          e.valid ? null : h("span", { class: "chip st-fail", text: "даты не разобраны" }),
+          e.exchangedAt ? h("span", { class: "chip", text: "остаток обменян" }) : null,
+          h("span", { class: "sp" }), h("span", { class: "dim small", text: "ревизия " + e.rev }),
+          h("button", { class: "btn sm", html: icon("form") + "Настройки", onclick: () => openEditor(e.id) }), tog));
+    }));
+  };
+  load();
   setCleanup(() => {});
 };
 

@@ -45,6 +45,24 @@ th{color:var(--muted);background:var(--panel2);font-weight:600}
 section{display:none}section.on{display:block}
 .bubble{margin:4px 0;padding:6px 10px;border-radius:8px;max-width:80%;width:fit-content;background:var(--panel2);white-space:pre-wrap;overflow-wrap:anywhere}
 .bubble.staff{margin-left:auto;background:#24342a}
+.sub{display:flex;gap:6px;margin:6px 0 10px;flex-wrap:wrap}
+.sub button.on{border-color:var(--khaki)}
+.shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.shot{background:var(--panel);border:1px solid var(--line);cursor:zoom-in;padding:0;text-align:left;border-radius:6px;overflow:hidden}
+.shot img,.shot .ph{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:var(--panel2)}
+.shot div{padding:6px 8px;font-size:12px}
+.lb{position:fixed;inset:0;background:rgba(0,0,0,.88);display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px;z-index:10}
+.lb.on{display:flex}
+.lb img{max-width:96vw;max-height:80vh;object-fit:contain;border:1px solid var(--line)}
+.lb .info{max-width:96vw;text-align:center}
+a.pl{color:var(--acc);cursor:pointer;text-decoration:underline}
+.kv{display:grid;grid-template-columns:150px 1fr;gap:4px 12px}
+.kv .k{color:var(--muted)}
+.kv select{justify-self:start}
+.sev{font-family:var(--mono);font-weight:700}
+.sev.hi{color:var(--bad)}
+.tag{display:inline-block;padding:1px 7px;border:1px solid var(--line);border-radius:10px;font-size:12px}
+.tag.fp{border-color:var(--ok);color:var(--ok)}.tag.cf{border-color:var(--bad);color:#ffb3ad}
 </style>
 </head>
 <body>
@@ -57,6 +75,8 @@ section{display:none}section.on{display:block}
   </div>
   <div class="tabs">
     <button data-t="reports" class="on">Жалобы</button>
+    <button data-t="ac">Античит</button>
+    <button data-t="players">Игроки</button>
     <button data-t="bans">Баны</button>
     <button data-t="backup">Бэкап БД</button>
     <button data-t="news">Новости</button>
@@ -71,6 +91,66 @@ section{display:none}section.on{display:block}
     <div class="row"><select id="rStatus"><option value="open">Открытые</option><option value="closed">Закрытые</option><option value="all">Все</option></select><button id="rLoad">Обновить</button>
       <span class="muted">Жалобы на одного игрока склеены в одно дело. Ответ получат все его авторы.</span></div>
     <div id="rList" style="margin-top:10px"></div>
+  </section>
+
+  <section id="ac">
+    <div class="rtiles" id="acTiles"></div>
+    <div class="sub" id="acSub">
+      <button data-s="det" class="on">Детекты</button><button data-s="shots">Кадры</button><button data-s="sigs">Сигнатуры</button>
+      <button data-s="sess">Сессии</button><button data-s="hwid">HWID-баны</button>
+    </div>
+    <div data-p="det">
+      <div class="row">
+        <input id="dPlayer" placeholder="ник или uuid" size="18">
+        <input id="dType" placeholder="тип (inject, process…)" size="16">
+        <select id="dSource"><option value="">все источники</option><option value="launcher">лаунчер</option><option value="agent">агент</option><option value="p5">P5</option></select>
+        <select id="dVerdict"><option value="">все</option><option value="open" selected>не разобраны</option><option value="false-positive">ложные</option><option value="confirmed">подтверждённые</option></select>
+        <select id="dSince"><option value="">за всё время</option><option value="24">24 ч</option><option value="168" selected>7 дней</option><option value="720">30 дней</option></select>
+        <label>серьёзность от <input id="dSev" type="number" min="0" max="1000" value="0" style="width:70px"></label>
+        <button id="dLoad" class="acc">Показать</button>
+      </div>
+      <div class="muted" id="dCount" style="margin:6px 0"></div>
+      <div class="tbl"><table><thead><tr><th>Когда</th><th>Игрок</th><th>Тип</th><th>Сигнатура</th><th>Серьёзн.</th><th>Источник</th><th>Вердикт</th><th></th></tr></thead><tbody id="dBody"></tbody></table></div>
+      <div class="row" style="margin-top:8px"><button id="dPrev">← Новее</button><button id="dNext">Старее →</button></div>
+    </div>
+    <div data-p="shots" hidden>
+      <div class="card">
+        <b>Запросить кадр</b> — агент снимет экран на ближайшей проверке связи (если игра запущена в течение 10 минут). Запрос с причиной пишется в журнал.
+        <div class="row" style="margin-top:8px"><input id="sUuid" placeholder="uuid игрока" size="38"><input id="sReason" placeholder="причина (обязательно)" size="30" maxlength="200"><button class="acc" id="sReq">Запросить</button></div>
+      </div>
+      <div class="row"><button id="sLoad">Обновить</button><span class="muted">Кадры приходят только по запросу правила или модератора.</span></div>
+      <div class="shots" id="sGrid" style="margin-top:10px"></div>
+    </div>
+    <div data-p="sigs" hidden>
+      <div class="card">
+        <b>Новая сигнатура</b>
+        <div class="row" style="margin-top:8px">
+          <select id="gKind"><option value="process">процесс</option><option value="class">класс</option><option value="module">модуль</option><option value="window">окно</option><option value="file">файл</option></select>
+          <select id="gMatch"><option>substring</option><option>exact</option><option>word</option><option>regex</option><option>hash</option><option>string-literal</option></select>
+          <input id="gPattern" placeholder="шаблон" size="24"><input id="gHash" placeholder="SHA-256 (для hash)" size="24">
+          <label>серьёзность <input id="gSev" type="number" min="0" max="1000" value="5" style="width:70px"></label>
+          <button class="acc" id="gAdd">Добавить</button>
+        </div>
+        <div class="muted">Кик — только если серьёзность не ниже порога <code>anticheat.banSeverity</code> в конфиге core (по умолчанию 100: только отчёты).</div>
+      </div>
+      <div class="tbl"><table><thead><tr><th>Вид</th><th>Шаблон / хеш</th><th>Сравнение</th><th>Серьёзн.</th><th>Вкл.</th><th></th></tr></thead><tbody id="gBody"></tbody></table></div>
+    </div>
+    <div data-p="sess" hidden>
+      <div class="row"><button id="eLoad">Обновить</button></div>
+      <div class="tbl" style="margin-top:8px"><table><thead><tr><th>Игрок</th><th>HWID</th><th>Последняя связь</th><th>Начало</th><th>Истекает</th></tr></thead><tbody id="eBody"></tbody></table></div>
+    </div>
+    <div data-p="hwid" hidden>
+      <div class="card"><b>Бан по HWID</b>
+        <div class="row" style="margin-top:8px"><input id="hHwid" placeholder="HWID" size="40"><input id="hReason" placeholder="причина" size="30" maxlength="200"><button class="bad" id="hBan">Забанить HWID</button></div>
+      </div>
+      <div class="tbl"><table><thead><tr><th>HWID</th><th>Причина</th><th>Кто</th><th>Когда</th><th></th></tr></thead><tbody id="hBody"></tbody></table></div>
+    </div>
+  </section>
+
+  <section id="players">
+    <div class="row"><input id="pQ" placeholder="ник, логин или uuid" size="30"><button class="acc" id="pFind">Найти</button></div>
+    <div class="tbl" style="margin-top:10px"><table><thead><tr><th>Игрок</th><th>Роль</th><th>Бан</th><th>Донат</th><th>Последний вход</th></tr></thead><tbody id="pBody"></tbody></table></div>
+    <div id="pCard" style="margin-top:12px"></div>
   </section>
 
   <section id="bans">
@@ -92,6 +172,7 @@ section{display:none}section.on{display:block}
       <div class="row"><input id="nTitle" placeholder="Заголовок (до 120)" maxlength="120" style="flex:1">
         <select id="nTag"><option value="news">Новость</option><option value="update">Обновление</option><option value="event">Событие</option><option value="maintenance">Тех. работы</option></select></div>
       <div class="row"><textarea id="nBody" rows="6" placeholder="Текст новости" maxlength="8000" style="flex:1"></textarea></div>
+      <div class="row" id="nStartRow"><label class="muted">Начало события (лаунчер напомнит за 15 минут): <input type="datetime-local" id="nStart"></label></div>
       <div class="row"><input id="nImg" placeholder="Картинка https://… (необязательно)" style="flex:1">
         <label><input type="checkbox" id="nPin"> закрепить</label>
         <button class="acc" id="nSave">Опубликовать</button><button id="nNew">Новая</button></div>
@@ -157,6 +238,7 @@ section{display:none}section.on{display:block}
     <div class="muted" id="mNew"></div>
   </section>
 </div>
+<div class="lb" id="lb"><img id="lbImg" alt="кадр"><div class="info" id="lbInfo"></div><div class="row" id="lbAct"></div></div>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
@@ -182,9 +264,9 @@ document.querySelector('.tabs').onclick = e => {
   const t = e.target.dataset.t; if (!t) return;
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
   document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === t));
-  ({reports: loadReports, bans: loadBans, backup: loadBackup, news: loadNews, feedback: loadFeedback, metrics: loadMetrics, clans: loadClans, tours: loadTours})[t]();
+  ({reports: loadReports, ac: loadAc, players: () => {}, bans: loadBans, backup: loadBackup, news: loadNews, feedback: loadFeedback, metrics: loadMetrics, clans: loadClans, tours: loadTours})[t]();
 };
-$('go').onclick = () => { token = $('tok').value.trim(); try { sessionStorage.setItem('pwpTok', token); } catch (e) {} say('', true); loadReports(); };
+$('go').onclick = () => { token = $('tok').value.trim(); try { sessionStorage.setItem('pwpTok', token); } catch (e) {} say('', true); if (!fromHash()) loadReports(); };
 
 const VERDICTS = {action: 'Меры приняты', clean: 'Нет нарушения', unclear: 'Мало данных', answered: 'Помогли', rejected: 'Отклонено'};
 // общее для жалоб и багов: реплика переписки (игрок слева, админ справа) и черновики ответов, переживающие обновление
@@ -313,10 +395,17 @@ function newsForm(n) {
   editing = n ? n.id : 0;
   $('nTitle').value = n ? n.title : ''; $('nBody').value = n ? n.body : ''; $('nTag').value = n ? n.tag : 'news';
   $('nImg').value = n ? (n.imageUrl || '') : ''; $('nPin').checked = !!(n && n.pinned);
+  $('nStart').value = n && n.startsAt ? new Date(n.startsAt - new Date(n.startsAt).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '';
+  startRow();
   $('nEdit').textContent = n ? 'Правка новости #' + n.id : '';
   $('nSave').textContent = n ? 'Сохранить' : 'Опубликовать';
 }
-const newsBody = published => ({ title: $('nTitle').value, body: $('nBody').value, tag: $('nTag').value, imageUrl: $('nImg').value.trim(), pinned: $('nPin').checked, published });
+// начало — только у «Событие»; поле не прислано (кнопка «Скрыть») — core его не трогает
+const startRow = () => { $('nStartRow').style.display = $('nTag').value === 'event' ? '' : 'none'; };
+$('nTag').onchange = startRow;
+startRow();
+const newsBody = published => ({ title: $('nTitle').value, body: $('nBody').value, tag: $('nTag').value, imageUrl: $('nImg').value.trim(), pinned: $('nPin').checked, published,
+  startsAt: $('nTag').value === 'event' && $('nStart').value ? new Date($('nStart').value).getTime() : 0 });
 async function loadNews() {
   const d = await call('GET', '/api/v1/admin/news');
   const body = $('nBody2'); body.replaceChildren();
@@ -452,6 +541,347 @@ async function loadMetrics() {
   }
 }
 $('mLoad').onclick = loadMetrics;
+
+// ===== Античит: детекты, кадры, сигнатуры, сессии, HWID-баны (вывод только textContent) =====
+const SOURCES = {launcher: 'лаунчер', agent: 'агент', p5: 'P5'};
+const VERD = {'false-positive': ['ложное', 'fp'], confirmed: ['подтверждён', 'cf']};
+function tableEmpty(body, cols, text) { const tr = el('tr'); const td = el('td', text || 'Пусто', 'muted'); td.colSpan = cols; tr.append(td); body.append(tr); }
+function playerLink(name, uuid) {
+  if (!uuid) return el('span', name || '—', 'muted');
+  const a = el('a', name || uuid.slice(0, 8), 'pl'); a.onclick = () => openPlayer(uuid); return a;
+}
+function banForm(uuid, reason) { $('bUuid').value = uuid || ''; $('bReason').value = reason || ''; document.querySelector('.tabs [data-t=bans]').click(); }
+let acPane = 'det';
+const AC_LOAD = () => ({det: loadDetections, shots: loadShots, sigs: loadSigs, sess: loadSessions, hwid: loadHwid});
+$('acSub').onclick = e => {
+  const s = e.target.dataset.s; if (!s) return;
+  acPane = s;
+  document.querySelectorAll('#acSub button').forEach(b => b.classList.toggle('on', b.dataset.s === s));
+  document.querySelectorAll('#ac [data-p]').forEach(p => { p.hidden = p.dataset.p !== s; });
+  AC_LOAD()[s]();
+};
+async function loadAc() {
+  const st = await call('GET', '/api/v1/admin/anticheat/stats');
+  const tiles = $('acTiles'); tiles.replaceChildren();
+  if (st) {
+    for (const [k, label] of [['detections_24h', 'Детекты 24 ч'], ['total_detections', 'Детекты всего'], ['active_sessions', 'Игр с античитом'], ['blacklist_count', 'Сигнатур вкл.']]) {
+      const t = el('div', null, 'rtile'); t.append(el('div', label, 'k'), el('div', st[k] ?? '—', 'v')); tiles.append(t);
+    }
+    const p5 = el('div', null, 'rtile');
+    p5.append(el('div', 'P5 (сервер)', 'k'), el('div', st.p5_enabled ? (st.p5_enforce ? 'кик' : 'отчёты') : 'выкл', 'v'));
+    tiles.append(p5);
+  }
+  AC_LOAD()[acPane]();
+}
+let dOffset = 0; const D_LIMIT = 50;
+async function loadDetections() {
+  const q = new URLSearchParams({limit: D_LIMIT, offset: dOffset});
+  const add = (k, v) => { if (v) q.set(k, v); };
+  add('player', $('dPlayer').value.trim()); add('type', $('dType').value.trim()); add('source', $('dSource').value);
+  add('verdict', $('dVerdict').value); add('sinceHours', $('dSince').value);
+  if (+$('dSev').value > 0) q.set('minSeverity', $('dSev').value);
+  const d = await call('GET', '/api/v1/admin/anticheat/detections?' + q);
+  const body = $('dBody'); body.replaceChildren();
+  if (!d) return;
+  $('dCount').textContent = d.total ? 'Найдено: ' + d.total + ' · показаны ' + (dOffset + 1) + '–' + (dOffset + d.items.length) : '';
+  $('dPrev').disabled = dOffset === 0; $('dNext').disabled = dOffset + d.items.length >= d.total;
+  if (!d.items.length) { tableEmpty(body, 8, 'Детектов нет'); return; }
+  for (const x of d.items) {
+    const tr = el('tr'); const act = el('td');
+    const pl = el('td'); pl.append(playerLink(x.nickname, x.player_uuid));
+    const sig = el('td', x.signature || '—'); if (x.details) sig.append(el('div', x.details, 'muted'));
+    const sev = el('td', x.severity, 'sev' + (x.severity >= 8 ? ' hi' : ''));
+    const v = el('td');
+    if (VERD[x.verdict]) { v.append(el('span', VERD[x.verdict][0], 'tag ' + VERD[x.verdict][1])); if (x.verdict_by) v.append(el('div', x.verdict_by, 'muted')); }
+    else v.append(el('span', 'не разобран', 'muted'));
+    const setV = async verdict => {
+      if (await call('POST', '/api/v1/admin/anticheat/detections/' + x.id + '/verdict', {verdict, by: 'web'})) {
+        say('Детект #' + x.id + ': ' + (verdict ? VERD[verdict][0] : 'вердикт снят'), true); loadDetections();
+      }
+    };
+    if (!x.verdict) {
+      const fp = el('button', 'Ложное'); fp.onclick = () => setV('false-positive');
+      const cf = el('button', 'Подтвердить'); cf.onclick = () => setV('confirmed'); cf.style.marginLeft = '4px';
+      act.append(fp, cf);
+    } else { const un = el('button', 'Снять вердикт'); un.onclick = () => setV(''); act.append(un); }
+    if (x.player_uuid) {
+      const b = el('button', 'Бан', 'bad'); b.style.marginLeft = '4px';
+      b.onclick = () => banForm(x.player_uuid, 'Античит: ' + x.type + ' (детект #' + x.id + ')');
+      act.append(b);
+    }
+    tr.append(el('td', when(x.created_at)), pl, el('td', x.type), sig, sev, el('td', SOURCES[x.source] || x.source), v, act);
+    body.append(tr);
+  }
+}
+$('dLoad').onclick = () => { dOffset = 0; loadDetections(); };
+$('dPrev').onclick = () => { dOffset = Math.max(0, dOffset - D_LIMIT); loadDetections(); };
+$('dNext').onclick = () => { dOffset += D_LIMIT; loadDetections(); };
+
+// кадры: картинка — через fetch с ключом (img src заголовок не несёт); blob-URL освобождаем при перерисовке
+const blobs = [];
+function dropBlobs() { while (blobs.length) URL.revokeObjectURL(blobs.pop()); }
+async function shotUrl(id) {
+  try {
+    const r = await fetch('/api/v1/admin/anticheat/screenshots/' + id + '/image', { headers: { Authorization: 'Bearer ' + token } });
+    if (!r.ok) return null;
+    const u = URL.createObjectURL(await r.blob()); blobs.push(u); return u;
+  } catch (e) { return null; }
+}
+function shotWho(x) { return (x.requested_by ? 'запросил: ' + x.requested_by : 'запрос: —') + (x.reason ? ' · ' + x.reason : ''); }
+function openShot(x, url) {
+  $('lbImg').src = url || '';
+  const info = $('lbInfo'); info.replaceChildren();
+  info.append(el('b', x.nickname || x.player_uuid || '—'), el('div', when(x.created_at) + ' · ' + x.width + '×' + x.height, 'muted'), el('div', shotWho(x)));
+  const act = $('lbAct'); act.replaceChildren();
+  if (x.player_uuid) {
+    const card = el('button', 'Карточка игрока'); card.onclick = () => { closeShot(); openPlayer(x.player_uuid); };
+    const ban = el('button', 'Бан', 'bad'); ban.onclick = () => { closeShot(); banForm(x.player_uuid, 'Античит: кадр #' + x.id); };
+    act.append(card, ban);
+  }
+  const close = el('button', 'Закрыть'); close.onclick = closeShot; act.append(close);
+  $('lb').classList.add('on');
+}
+function closeShot() { $('lb').classList.remove('on'); $('lbImg').removeAttribute('src'); }
+$('lb').onclick = e => { if (e.target.id === 'lb') closeShot(); };
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeShot(); });
+function renderShots(box, items) {
+  box.replaceChildren();
+  if (!items.length) { box.append(el('div', 'Кадров нет', 'muted')); return; }
+  for (const x of items) {
+    const b = el('button', null, 'shot'); const ph = el('div', null, 'ph'); b.append(ph);
+    const cap = el('div'); cap.append(el('b', x.nickname || '—'), el('div', when(x.created_at), 'muted'), el('div', shotWho(x), 'muted')); b.append(cap);
+    b.onclick = () => openShot(x, null);
+    box.append(b);
+    shotUrl(x.id).then(u => {
+      if (!u) return;
+      const img = el('img'); img.alt = 'кадр ' + x.id; img.loading = 'lazy'; img.src = u; ph.replaceWith(img);
+      b.onclick = () => openShot(x, u);
+    });
+  }
+}
+async function loadShots() {
+  dropBlobs();
+  const d = await call('GET', '/api/v1/admin/anticheat/screenshots?limit=60');
+  if (d) renderShots($('sGrid'), d);
+}
+$('sLoad').onclick = loadShots;
+async function requestShot(uuid, reason) {
+  if (!/^[0-9a-fA-F-]{32,36}$/.test(uuid)) { say('Нужен uuid игрока', false); return; }
+  if (!reason) { say('Укажите причину — она пишется в журнал', false); return; }
+  const r = await call('POST', '/api/v1/admin/anticheat/screenshot-request', {uuid, reason, by: 'web'});
+  if (r) say(r.online ? 'Запрос отправлен: кадр придёт в течение минуты' : 'Запрос записан: игрок сейчас не в игре — кадр придёт, если он зайдёт в течение 10 минут', true);
+}
+$('sReq').onclick = () => requestShot($('sUuid').value.trim(), $('sReason').value.trim());
+
+async function loadSigs() {
+  const d = await call('GET', '/api/v1/admin/anticheat/signatures');
+  const body = $('gBody'); body.replaceChildren();
+  if (!d) return;
+  if (!d.length) { tableEmpty(body, 6, 'Сигнатур нет'); return; }
+  for (const g of d) {
+    const tr = el('tr'); const act = el('td');
+    const tg = el('button', g.enabled ? 'Выключить' : 'Включить');
+    tg.onclick = async () => { if (await call('POST', '/api/v1/admin/anticheat/signatures/' + g.id + '/toggle')) loadSigs(); };
+    const del = el('button', 'Удалить', 'bad'); del.style.marginLeft = '4px';
+    del.onclick = async () => {
+      if (!confirm('Удалить сигнатуру «' + (g.pattern || g.hash) + '»?')) return;
+      if (await call('POST', '/api/v1/admin/anticheat/signatures/' + g.id + '/delete')) { say('Удалено', true); loadSigs(); }
+    };
+    act.append(tg, del);
+    tr.append(el('td', g.kind || '—'), el('td', g.matchType === 'hash' ? g.hash : g.pattern), el('td', g.matchType),
+      el('td', g.severity, 'sev' + (g.severity >= 100 ? ' hi' : '')), el('td', g.enabled ? 'да' : 'нет', g.enabled ? 'ok' : 'muted'), act);
+    body.append(tr);
+  }
+}
+$('gAdd').onclick = async () => {
+  const body = {kind: $('gKind').value, matchType: $('gMatch').value, pattern: $('gPattern').value.trim(), hash: $('gHash').value.trim(), severity: parseInt($('gSev').value, 10) || 0};
+  if (await call('POST', '/api/v1/admin/anticheat/signatures', body)) { say('Сигнатура сохранена', true); $('gPattern').value = ''; $('gHash').value = ''; loadSigs(); }
+};
+
+async function loadSessions() {
+  const d = await call('GET', '/api/v1/admin/anticheat/sessions');
+  const body = $('eBody'); body.replaceChildren();
+  if (!d) return;
+  if (!d.length) { tableEmpty(body, 5, 'Сессий нет'); return; }
+  for (const x of d) {
+    const tr = el('tr');
+    tr.append(el('td', x.nickname || '—'), el('td', x.hwid || '—'), el('td', when(x.last_heartbeat)), el('td', when(x.created_at)), el('td', when(x.expires_at)));
+    body.append(tr);
+  }
+}
+$('eLoad').onclick = loadSessions;
+
+async function loadHwid() {
+  const d = await call('GET', '/api/v1/admin/hwid-bans');
+  const body = $('hBody'); body.replaceChildren();
+  if (!d) return;
+  const items = Array.isArray(d) ? d : (d.items || d.bans || []);
+  if (!items.length) { tableEmpty(body, 5, 'HWID-банов нет'); return; }
+  for (const b of items) {
+    const tr = el('tr'); const act = el('td');
+    const un = el('button', 'Снять');
+    un.onclick = async () => {
+      if (!confirm('Снять бан с HWID ' + b.hwid + '?')) return;
+      if (await call('POST', '/api/v1/admin/hwid-unban', {hwid: b.hwid})) { say('HWID разбанен', true); loadHwid(); }
+    };
+    act.append(un);
+    tr.append(el('td', b.hwid), el('td', b.reason || '—'), el('td', b.banned_by || '—'), el('td', when(b.created_at)), act);
+    body.append(tr);
+  }
+}
+async function banHwid(hwid, reason) {
+  if (!hwid) { say('Нужен HWID', false); return false; }
+  if (!reason) { say('Укажите причину', false); return false; }
+  if (!confirm('Забанить HWID ' + hwid + '?')) return false;
+  if (await call('POST', '/api/v1/admin/hwid-ban', {hwid, reason})) { say('HWID забанен', true); return true; }
+  return false;
+}
+$('hBan').onclick = async () => { if (await banHwid($('hHwid').value.trim(), $('hReason').value.trim())) loadHwid(); };
+
+// ===== Игроки: поиск и карточка (роль, баны, HWID, донат, жалобы, баги, античит) =====
+const TIERS = ['NONE', 'SILVER', 'GOLD', 'PLATINUM'];
+const ROLES = ['user', 'support', 'admin', 'owner'];
+async function findPlayers() {
+  const q = $('pQ').value.trim();
+  const d = await call('GET', '/api/v1/admin/players?limit=50' + (q ? '&q=' + encodeURIComponent(q) : ''));
+  const body = $('pBody'); body.replaceChildren();
+  if (!d) return;
+  if (!d.length) { tableEmpty(body, 5, 'Никого не нашли'); return; }
+  for (const p of d) {
+    const tr = el('tr'); const name = el('td'); name.append(playerLink(p.nickname || p.login, p.uuid));
+    tr.append(name, el('td', p.role || 'player'), el('td', p.is_banned ? 'бан' + (p.ban_reason ? ': ' + p.ban_reason : '') : '—', p.is_banned ? 'err' : 'muted'),
+      el('td', p.donate_tier || '—'), el('td', when(p.last_join)));
+    body.append(tr);
+  }
+}
+$('pFind').onclick = findPlayers;
+$('pQ').onkeydown = e => { if (e.key === 'Enter') findPlayers(); };
+function block(title) { const c = el('div', null, 'card'); c.append(el('h3', title)); return c; }
+function kv(rows) {
+  const g = el('div', null, 'kv');
+  for (const [k, v] of rows) { g.append(el('div', k, 'k')); g.append(v instanceof Node ? v : el('div', v == null || v === '' ? '—' : v)); }
+  return g;
+}
+async function openPlayer(uuid) {
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === 'players'));
+  document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === 'players'));
+  dropBlobs();
+  const box = $('pCard'); box.replaceChildren(el('div', 'загрузка…', 'muted'));
+  const p = await call('GET', '/api/v1/admin/player/' + encodeURIComponent(uuid) + '/card');
+  box.replaceChildren();
+  if (!p) return;
+  const main = block(p.nickname || p.login || uuid);
+  const tier = el('select'); for (const t of TIERS) { const o = el('option', t); o.value = t; tier.append(o); }
+  tier.value = p.donate_tier || 'NONE';
+  tier.onchange = async () => {
+    if (await call('POST', '/api/v1/admin/set-donate-tier', {uuid: p.uuid, tier: tier.value})) { say('Донат-тир: ' + tier.value, true); p.donate_tier = tier.value === 'NONE' ? null : tier.value; }
+    else tier.value = p.donate_tier || 'NONE';
+  };
+  const role = el('select'); for (const r of ROLES) { const o = el('option', r); o.value = r; role.append(o); }
+  role.value = ROLES.includes(p.role) ? p.role : 'user';
+  role.onchange = async () => {
+    if (confirm('Роль ' + (p.nickname || p.login) + ': ' + role.value + '?') && await call('POST', '/api/v1/admin/set-role', {uuid: p.uuid, role: role.value})) { say('Роль: ' + role.value, true); p.role = role.value; }
+    else role.value = ROLES.includes(p.role) ? p.role : 'user';
+  };
+  main.append(kv([
+    ['uuid', p.uuid], ['Логин', p.login], ['Роль', role],
+    ['Статус', p.is_banned ? 'забанен' + (p.ban_reason ? ': ' + p.ban_reason : '') + (p.banned_until ? ' до ' + when(p.banned_until) : ' навсегда') : 'не забанен'],
+    ['HWID', (p.hwid || '—') + (p.hwid_banned ? ' (забанен)' : '')], ['Донат-тир', tier],
+    ['В игре сейчас', p.in_game ? 'да' : 'нет'], ['Первый вход', when(p.first_join)], ['Последний вход', when(p.last_join)],
+    ['Античит', p.detections + ' детектов (не разобрано ' + p.detections_open + '), кадров ' + p.screenshots]
+  ]));
+  const act = el('div', null, 'row'); act.style.marginTop = '10px';
+  if (p.is_banned) {
+    const un = el('button', 'Разбанить');
+    un.onclick = async () => { if (!confirm('Разбанить ' + p.nickname + '?')) return; if (await call('POST', '/api/v1/admin/unban', {uuid: p.uuid})) { say('Разбанен', true); openPlayer(p.uuid); } };
+    act.append(un);
+  } else { const b = el('button', 'Бан', 'bad'); b.onclick = () => banForm(p.uuid, ''); act.append(b); }
+  if (p.hwid && !p.hwid_banned) {
+    const hb = el('button', 'Бан по HWID', 'bad');
+    hb.onclick = async () => { const r = prompt('Причина бана по HWID'); if (r && await banHwid(p.hwid, r.trim())) openPlayer(p.uuid); };
+    act.append(hb);
+  }
+  const shot = el('button', 'Запросить кадр');
+  shot.onclick = () => { const r = prompt('Причина запроса кадра (пишется в журнал)'); if (r) requestShot(p.uuid, r.trim()); };
+  act.append(shot);
+  main.append(act); box.append(main);
+
+  const id = encodeURIComponent(p.uuid);
+  const [pun, hw, mine, against, fb, det, shots] = await Promise.all([
+    call('GET', '/api/v1/admin/player/' + id + '/punishments'),
+    call('GET', '/api/v1/admin/player-hwid?uuid=' + id),
+    call('GET', '/api/v1/admin/reports/by-reporter/' + id),
+    call('GET', '/api/v1/admin/reports/target/' + id),
+    call('GET', '/api/v1/admin/feedback/by-player/' + id),
+    call('GET', '/api/v1/admin/anticheat/detections?limit=30&player=' + id),
+    call('GET', '/api/v1/admin/anticheat/screenshots?limit=24&uuid=' + id)]);
+
+  const bp = block('Наказания');
+  if (pun && pun.length) {
+    for (const x of pun) bp.append(el('div', when(x.createdAt) + ' · ' + x.type + (x.minutes ? ' ' + x.minutes + ' мин' : '') + ' · ' + (x.reason || '—') + (x.admin ? ' · ' + x.admin : '')));
+  } else bp.append(el('div', 'Нет', 'muted'));
+  box.append(bp);
+
+  const bh = block('HWID — история');
+  if (hw && hw.length) {
+    for (const h of hw) bh.append(el('div', when(h.created_at) + ' · ' + h.hwid + (h.pc_name ? ' · ' + h.pc_name : '') + (h.flags ? ' · флаги ' + h.flags : '')));
+  } else bh.append(el('div', 'Нет', 'muted'));
+  box.append(bh);
+
+  const br = block('Жалобы');
+  if (against) br.append(el('div', 'На него: открыто ' + against.open + ', закрыто ' + against.closed + ', с мерами ' + against.action));
+  if (mine && mine.length) {
+    br.append(el('div', 'Его жалобы и обращения:', 'muted'));
+    for (const r of mine) br.append(el('div', when(r.createdAt) + ' · ' + (r.kind === 'help' ? 'помощь' : 'на ' + r.target + ': ' + (REASONS[r.reason] || r.reason)) + ' · ' + (r.status === 'open' ? 'открыта' : 'закрыта')));
+  }
+  box.append(br);
+
+  const bf = block('Баги и идеи');
+  if (fb && fb.length) {
+    for (const f of fb) bf.append(el('div', when(f.createdAt) + ' · ' + (KINDS[f.kind] || f.kind) + ' #' + f.id + ' · ' + (FSTATUS[f.status] || f.status) + ' · ' + (f.text || '').slice(0, 140)));
+  } else bf.append(el('div', 'Нет', 'muted'));
+  box.append(bf);
+
+  const bd = block('Античит — детекты');
+  if (det && det.items.length) {
+    for (const x of det.items) {
+      const line = el('div', when(x.created_at) + ' · ' + x.type + ' · ' + (x.signature || '—') + ' · серьёзн. ' + x.severity);
+      if (VERD[x.verdict]) { line.append(' '); line.append(el('span', VERD[x.verdict][0], 'tag ' + VERD[x.verdict][1])); }
+      bd.append(line);
+    }
+    const all = el('button', 'Все детекты игрока'); all.style.marginTop = '6px';
+    all.onclick = () => { $('dPlayer').value = p.uuid; $('dVerdict').value = ''; $('dSince').value = ''; dOffset = 0; document.querySelector('.tabs [data-t=ac]').click(); };
+    bd.append(all);
+  } else bd.append(el('div', 'Нет', 'muted'));
+  box.append(bd);
+
+  const bs = block('Античит — кадры'); const grid = el('div', null, 'shots'); bs.append(grid); box.append(bs);
+  renderShots(grid, shots || []);
+}
+// из F6: #find/<ник> — найти игрока; один точный — сразу карточка
+async function findByNick(nick) {
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === 'players'));
+  document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === 'players'));
+  $('pQ').value = nick;
+  await findPlayers();
+  const d = await call('GET', '/api/v1/admin/players?limit=5&q=' + encodeURIComponent(nick));
+  const exact = (d || []).filter(p => (p.nickname || '').toLowerCase() === nick.toLowerCase());
+  if (exact.length === 1) openPlayer(exact[0].uuid);
+}
+// ссылки /admin/moderation#player/<uuid> и #ac (из пульта PWP и F6) открывают нужное место
+function fromHash() {
+  closeShot();
+  const m = /^#player\/([0-9a-fA-F-]{32,36})$/.exec(location.hash);
+  if (!token) return false;
+  if (m) { openPlayer(m[1]); return true; }
+  if (location.hash === '#ac') { document.querySelector('.tabs [data-t=ac]').click(); return true; }
+  const f = /^#find\/([A-Za-z0-9_]{1,16})$/.exec(location.hash);
+  if (f) { findByNick(f[1]); return true; }
+  return false;
+}
+window.addEventListener('hashchange', fromHash);
+
+if (token && !fromHash()) loadReports();
 
 // кланы (docs/SOCIAL_PLAN.md §2): переименования на модерации и роспуск за нарушение
 const modName = () => 'web-moderator';

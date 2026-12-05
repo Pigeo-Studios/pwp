@@ -92,3 +92,8 @@ docs/ui-reference/squad-frames/
 
 # Рабочие копии сессий Claude (git worktree), в git не идут
 .claude/worktrees/
+# Сообщество: состояние раскладки Discord, отсчёта открытия и чата Telegram (bots/discord_setup.py и др.)
+bots/discord_layout_state.json
+bots/launch_countdown_state.json
+bots/tg_chat_state.json
+bots/start_sources.json

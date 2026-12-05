@@ -1,6 +1,7 @@
 package com.pwp.core.api;
 
 import com.pwp.core.CoreApplication;
+import com.pwp.core.anticheat.AnticheatPolicy;
 import com.pwp.core.db.DatabaseManager;
 import com.pwp.core.db.PlayerRepository;
 import com.pwp.core.db.PunishmentRepository;
@@ -196,14 +197,21 @@ public class AnticheatController {
             }
             String detail = req.details != null && req.details.get("name") != null
                 ? str(req.details.get("name")) : "";
-            insertDetection(playerUuid, req.launchToken, req.source, req.type, req.signature, detail, req.severity);
-            // Авто-бан при критическом severity (порог из конфига)
-            int banSeverity = CoreApplication.config.anticheat.banSeverity;
-            boolean kick = req.severity >= banSeverity;
+            // Серьёзность — из правила БД; заявке клиента не верим (AnticheatPolicy)
+            int severity = AnticheatPolicy.effectiveSeverity(ruleSeverity(req.signature), req.severity);
+            insertDetection(playerUuid, req.launchToken, req.source, req.type, req.signature, detail, severity);
+            // Кик и авто-бан — только правило с severity >= порога из конфига
+            boolean kick = AnticheatPolicy.shouldKick(severity, CoreApplication.config.anticheat.banSeverity);
+            Map<String, Object> resp = new HashMap<>();
+            resp.put("action", kick ? "kick" : "none");
             if (kick && playerUuid != null) {
                 autoBan(playerUuid, req.type, req.signature);
+                // кадр при кике по правилу: агент снимет его до выхода (запрос = запись аудита)
+                String shot = createShotRequest(playerUuid, AnticheatPolicy.ruleRequester(req.signature),
+                    "кик: " + req.type);
+                if (shot != null) resp.put("screenshot", shot);
             }
-            ctx.json(Map.of("action", kick ? "kick" : "none"));
+            ctx.json(resp);
         });
 
         // ── Инвентарь модов (whitelist: сверка с манифестом) ──
@@ -262,7 +270,10 @@ public class AnticheatController {
                         path + " (SHA-256 не совпадает)", "", 9);
                 }
             }
-            ctx.json(Map.of("unknown", unknown, "action", unknown.isEmpty() ? "none" : "kick"));
+            // Посторонний/подменённый jar — детект severity 9; кик только если порог это позволяет
+            boolean kickFiles = !unknown.isEmpty()
+                && AnticheatPolicy.shouldKick(9, CoreApplication.config.anticheat.banSeverity);
+            ctx.json(Map.of("unknown", unknown, "action", kickFiles ? "kick" : "none"));
         });
 
         // ── Heartbeat агента (PJM-контракт): пингует сессию, отвечает киком при отзыве
@@ -305,6 +316,10 @@ public class AnticheatController {
             resp.put("action", action);
             resp.put("blacklistVersion", version);
             if (!reason.isEmpty()) resp.put("reason", reason);
+            if (playerUuid != null && "none".equals(action)) {
+                String shot = pendingShotRequest(playerUuid);
+                if (shot != null) resp.put("screenshot", shot);
+            }
             ctx.json(resp);
         });
 
@@ -322,6 +337,13 @@ public class AnticheatController {
             }
             if (req.data == null || req.data.isEmpty()) {
                 ctx.json(ApiResponse.error("data required"));
+                return;
+            }
+            // Кадр принимаем только по запросу (правило/модератор) этого же игрока
+            String[] shotReq = playerUuid == null || !AnticheatPolicy.validShotId(req.id)
+                ? null : openShotRequest(req.id, playerUuid);
+            if (shotReq == null) {
+                ctx.status(403).json(ApiResponse.error("screenshot not requested"));
                 return;
             }
             // не чаще одного кадра в SHOT_MIN_INTERVAL_MS на токен (base64 до десятков МБ → BufferedImage)
@@ -351,12 +373,26 @@ public class AnticheatController {
                 }
                 try (Connection c = DatabaseManager.getConnection();
                      PreparedStatement ps = c.prepareStatement(
-                         "INSERT INTO anticheat_screenshots (player_uuid, file_path, width, height) VALUES (?, ?, ?, ?)")) {
+                         "INSERT INTO anticheat_screenshots (player_uuid, file_path, width, height, request_id, requested_by, reason) "
+                         + "VALUES (?, ?, ?, ?, ?, ?, ?)", java.sql.Statement.RETURN_GENERATED_KEYS)) {
                     ps.setString(1, playerUuid);
                     ps.setString(2, out.getAbsolutePath());
                     ps.setInt(3, img.getWidth());
                     ps.setInt(4, img.getHeight());
+                    ps.setString(5, req.id);
+                    ps.setString(6, shotReq[0]);
+                    ps.setString(7, shotReq[1]);
                     ps.executeUpdate();
+                    long shotId = 0;
+                    try (ResultSet keys = ps.getGeneratedKeys()) {
+                        if (keys.next()) shotId = keys.getLong(1);
+                    }
+                    try (PreparedStatement up = c.prepareStatement(
+                             "UPDATE anticheat_screenshot_requests SET fulfilled_at = CURRENT_TIMESTAMP, screenshot_id = ? WHERE id = ?")) {
+                        up.setLong(1, shotId);
+                        up.setString(2, req.id);
+                        up.executeUpdate();
+                    }
                 }
                 log.info("AC screenshot saved: {} ({}x{})", name, img.getWidth(), img.getHeight());
                 ctx.json(ApiResponse.ok(Map.of("saved", name)));
@@ -658,6 +694,84 @@ public class AnticheatController {
     private static String escapeHtml(String s) {
         if (s == null) return "";
         return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+    }
+
+    /** Серьёзность включённого правила, совпавшего с сигнатурой (паттерн или хеш); null — правила нет. */
+    private static Integer ruleSeverity(String signature) {
+        if (signature == null || signature.isEmpty()) return null;
+        try (Connection c = DatabaseManager.getConnection();
+             PreparedStatement ps = c.prepareStatement(
+                 "SELECT MAX(severity) FROM anticheat_blacklist WHERE enabled = TRUE "
+                 + "AND ((match_type <> 'hash' AND pattern = ?) OR (match_type = 'hash' AND hash = ?))")) {
+            ps.setString(1, signature);
+            ps.setString(2, signature.toLowerCase(java.util.Locale.ROOT));
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    int v = rs.getInt(1);
+                    return rs.wasNull() ? null : v;
+                }
+            }
+        } catch (Exception e) {
+            log.warn("rule severity lookup failed: {}", e.getMessage());
+        }
+        return null;
+    }
+
+    /**
+     * Запрос кадра экрана у агента игрока. Запись в {@code anticheat_screenshot_requests} — аудит
+     * (кто: «rule:…» / uuid модератора / «api-key», зачем, когда). Возвращает id или null.
+     */
+    public static String createShotRequest(String playerUuid, String requestedBy, String reason) {
+        String id = AnticheatPolicy.newShotId();
+        String why = reason == null ? "" : (reason.length() > 255 ? reason.substring(0, 255) : reason);
+        try (Connection c = DatabaseManager.getConnection();
+             PreparedStatement ps = c.prepareStatement(
+                 "INSERT INTO anticheat_screenshot_requests (id, player_uuid, requested_by, reason) VALUES (?, ?, ?, ?)")) {
+            ps.setString(1, id);
+            ps.setString(2, playerUuid);
+            ps.setString(3, requestedBy == null ? "?" : requestedBy);
+            ps.setString(4, why);
+            ps.executeUpdate();
+            log.info("AC screenshot requested: player={} by={} reason={}", playerUuid, requestedBy, why);
+            return id;
+        } catch (Exception e) {
+            log.warn("screenshot request failed: {}", e.getMessage());
+            return null;
+        }
+    }
+
+    /** Старейший невыполненный свежий запрос кадра игрока (для heartbeat) или null. */
+    private static String pendingShotRequest(String playerUuid) {
+        try (Connection c = DatabaseManager.getConnection();
+             PreparedStatement ps = c.prepareStatement(
+                 "SELECT id FROM anticheat_screenshot_requests WHERE player_uuid = ? AND fulfilled_at IS NULL "
+                 + "AND created_at > DATE_SUB(CURRENT_TIMESTAMP, INTERVAL " + AnticheatPolicy.SHOT_REQUEST_TTL_MINUTES
+                 + " MINUTE) ORDER BY created_at LIMIT 1")) {
+            ps.setString(1, playerUuid);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getString(1) : null;
+            }
+        } catch (Exception e) {
+            log.warn("pending screenshot lookup failed: {}", e.getMessage());
+            return null;
+        }
+    }
+
+    /** Открытый запрос кадра этого игрока: {requested_by, reason} или null. */
+    private static String[] openShotRequest(String id, String playerUuid) {
+        try (Connection c = DatabaseManager.getConnection();
+             PreparedStatement ps = c.prepareStatement(
+                 "SELECT requested_by, reason FROM anticheat_screenshot_requests "
+                 + "WHERE id = ? AND player_uuid = ? AND fulfilled_at IS NULL")) {
+            ps.setString(1, id);
+            ps.setString(2, playerUuid);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? new String[] { rs.getString(1), rs.getString(2) } : null;
+            }
+        } catch (Exception e) {
+            log.warn("screenshot request lookup failed: {}", e.getMessage());
+            return null;
+        }
     }
 
     private static void autoBan(String playerUuid, String type, String signature) {

@@ -1,7 +1,43 @@
 package com.pwp.coreclient.gui.theme;
 
+import com.pwp.coreclient.ui.color.TeamPalette;
+
 public class PWPTheme {
     private static final org.slf4j.Logger PWP_LOG = org.slf4j.LoggerFactory.getLogger(PWPTheme.class);
+
+    /**
+     * Цвета смысла (команды, свои/враги, успех/опасность) — не константы: их ставит режим цветового зрения
+     * ({@link TeamColors#apply}, docs/COLORBLIND.md). Поля без {@code final} читаются при каждом кадре; писать в них
+     * можно только отсюда. Значения по умолчанию — {@link TeamPalette#NORMAL}, прежние цвета темы.
+     */
+    static void applyPalette(TeamPalette p) {
+        Colors.TEAM_BLUE = p.teamBlue();
+        Colors.TEAM_BLUE_DIM = Colors.withAlpha(p.teamBlue(), 0x55);
+        Colors.TEAM_BLUE_DARK = p.teamBlueDark();
+        Colors.TEAM_BLUE_TEXT = p.teamBlueText();
+        Colors.TEAM_RED = p.teamRed();
+        Colors.TEAM_RED_DIM = Colors.withAlpha(p.teamRed(), 0x55);
+        Colors.TEAM_RED_DARK = p.teamRedDark();
+        Colors.TEAM_RED_TEXT = p.teamRedText();
+        Colors.SUCCESS = p.success();
+        Colors.SUCCESS_DIM = Colors.withAlpha(p.success(), 0x55);
+        Colors.SUCCESS_LIGHT = p.successLight();
+        Colors.DANGER = p.danger();
+        Colors.DANGER_DIM = Colors.withAlpha(p.danger(), 0x55);
+        Text.DANGER = p.dangerText();
+        Meaning.SQUAD_OWN = p.squad();
+        Meaning.TEAM = p.teamBlue();
+        Meaning.TEAM_TEXT = p.teamBlueText();
+        Meaning.ENEMY = p.teamRed();
+        Meaning.ENEMY_TEXT = p.teamRedText();
+        Meaning.FORBIDDEN = p.danger();
+        Meaning.ORDER = p.squad();
+        Meaning.ACCEPT = p.successLight();
+        Meaning.DECLINE = p.dangerText();
+        Styles.Progress.FILL_HEALTH = p.success();
+        Styles.Progress.FILL_TICKET_BLUE = p.teamBlue();
+        Styles.Progress.FILL_TICKET_RED = p.teamRed();
+    }
 
     // ============================================================
     //  ЦВЕТА
@@ -34,30 +70,30 @@ public class PWPTheme {
         public static final int ACCENT_SOFT = 0xFFD4B52F; // Мягкий
 
         // --- Команды (приглушённые) ---
-        public static final int TEAM_BLUE = 0xFF2E87C1;
-        public static final int TEAM_BLUE_DIM = 0x552E87C1;
-        public static final int TEAM_BLUE_DARK = 0xFF14384F;
-        public static final int TEAM_RED = 0xFFA23124;
-        public static final int TEAM_RED_DIM = 0x55A23124;
-        public static final int TEAM_RED_DARK = 0xFF4A1610;
+        public static int TEAM_BLUE = TeamPalette.NORMAL.teamBlue();
+        public static int TEAM_BLUE_DIM = Colors.withAlpha(TEAM_BLUE, 0x55);
+        public static int TEAM_BLUE_DARK = TeamPalette.NORMAL.teamBlueDark();
+        public static int TEAM_RED = TeamPalette.NORMAL.teamRed();
+        public static int TEAM_RED_DIM = Colors.withAlpha(TEAM_RED, 0x55);
+        public static int TEAM_RED_DARK = TeamPalette.NORMAL.teamRedDark();
         /**
          * Цвет команды для ТЕКСТА на тёмной панели (подписи колонок, названия сторон): заливки остаются {@link
          * #TEAM_BLUE}/{@link #TEAM_RED}, а мелкий текст тех же тонов на тёмном не читался (галерея 01.12:
          * vote_faction, team_select). У Squad текст своей команды тоже светлее заливки.
          */
-        public static final int TEAM_BLUE_TEXT = 0xFF7DBDE8;
+        public static int TEAM_BLUE_TEXT = TeamPalette.NORMAL.teamBlueText();
 
-        public static final int TEAM_RED_TEXT = 0xFFE8806F;
+        public static int TEAM_RED_TEXT = TeamPalette.NORMAL.teamRedText();
         /** Тинт картинки «как есть» (флаги, значки режимов): белый без прозрачности. */
         public static final int IMAGE_TINT = 0xFFFFFFFF;
 
         // --- Состояния (приглушённые) ---
-        public static final int SUCCESS = 0xFF2D8834; // Зелёный
-        public static final int SUCCESS_DIM = 0x552D8834;
-        public static final int SUCCESS_LIGHT = 0xFF5DAA35;
+        public static int SUCCESS = TeamPalette.NORMAL.success(); // Зелёный
+        public static int SUCCESS_DIM = Colors.withAlpha(SUCCESS, 0x55);
+        public static int SUCCESS_LIGHT = TeamPalette.NORMAL.successLight();
         public static final int WARNING = 0xFFEBCB35; // Акцент (золото Squad)
-        public static final int DANGER = 0xFFA23124; // Красный
-        public static final int DANGER_DIM = 0x55A23124;
+        public static int DANGER = TeamPalette.NORMAL.danger(); // Красный
+        public static int DANGER_DIM = Colors.withAlpha(DANGER, 0x55);
         public static final int INFO = 0xFF2E87C1; // Синий
 
         // --- Текст ---
@@ -446,7 +482,7 @@ public class PWPTheme {
         public static final int MUTED = Colors.TEXT_SECONDARY;
         public static final int CAPTION = 0xFF8E8C87;
         public static final int ACCENT = Colors.TEXT_ACCENT;
-        public static final int DANGER = 0xFFE2594A;
+        public static int DANGER = TeamPalette.NORMAL.dangerText();
         public static final int LOGO = Colors.ACCENT;
 
         // ---- Роли текста (этап 0.1 «как Squad»): не больше трёх размеров на экран, масштаб только целый ----
@@ -487,21 +523,21 @@ public class PWPTheme {
      * </ul>
      */
     public static class Meaning {
-        public static final int SQUAD_OWN = Colors.SUCCESS_LIGHT;
-        public static final int TEAM = Colors.TEAM_BLUE;
-        public static final int TEAM_TEXT = Colors.TEAM_BLUE_TEXT;
-        public static final int ENEMY = Colors.TEAM_RED;
-        public static final int ENEMY_TEXT = Colors.TEAM_RED_TEXT;
-        public static final int FORBIDDEN = Colors.DANGER;
+        public static int SQUAD_OWN = Colors.SUCCESS_LIGHT;
+        public static int TEAM = Colors.TEAM_BLUE;
+        public static int TEAM_TEXT = Colors.TEAM_BLUE_TEXT;
+        public static int ENEMY = Colors.TEAM_RED;
+        public static int ENEMY_TEXT = Colors.TEAM_RED_TEXT;
+        public static int FORBIDDEN = Colors.DANGER;
         public static final int FIRETEAM_B = 0xFF926B99;
         public static final int FIRETEAM_C = 0xFF3FA7A0;
-        public static final int ORDER = Colors.SUCCESS_LIGHT;
+        public static int ORDER = Colors.SUCCESS_LIGHT;
         public static final int REQUEST = Colors.ACCENT;
         public static final int SELECTED = Colors.ACCENT;
         /** Подтвердить / отказать в карточке запроса (галочка и крест у Squad). */
-        public static final int ACCEPT = Colors.SUCCESS_LIGHT;
+        public static int ACCEPT = Colors.SUCCESS_LIGHT;
 
-        public static final int DECLINE = Text.DANGER;
+        public static int DECLINE = Text.DANGER;
 
         private Meaning() {}
     }
@@ -536,7 +572,7 @@ public class PWPTheme {
         public static final net.minecraft.resources.ResourceLocation ICONS = ui("icons");
 
         public static final int ICONS_W = 256;
-        public static final int ICONS_H = 128;
+        public static final int ICONS_H = 192;
         public static final int ICON_CELL = 32;
 
         private Textures() {}
@@ -562,7 +598,7 @@ public class PWPTheme {
             public static final int ACCENT_TEXT = 0xFF14120A;
             public static final int ACCENT_DISABLED = 0x664A4D54;
 
-            public static final int DANGER_BG = Colors.DANGER;
+            public static final int DANGER_BG = 0xFFA23124; // постоянный: смысл несёт подпись
             public static final int DANGER_HOVER = 0xFF8A2A1E;
             public static final int DANGER_PRESSED = 0xFF701F16;
             public static final int DANGER_TEXT = Colors.TEXT_PRIMARY;
@@ -615,9 +651,9 @@ public class PWPTheme {
         public static class Progress {
             public static final int BG = 0xFF181C24;
             public static final int FILL_XP = Colors.ACCENT;
-            public static final int FILL_HEALTH = Colors.SUCCESS;
-            public static final int FILL_TICKET_BLUE = Colors.TEAM_BLUE;
-            public static final int FILL_TICKET_RED = Colors.TEAM_RED;
+            public static int FILL_HEALTH = Colors.SUCCESS;
+            public static int FILL_TICKET_BLUE = Colors.TEAM_BLUE;
+            public static int FILL_TICKET_RED = Colors.TEAM_RED;
             public static final int FILL_LEVEL = Colors.INFO;
             public static final int TRACK_BG = 0x2AEBCB35;
         }
@@ -650,8 +686,8 @@ public class PWPTheme {
         }
 
         public static class Badge {
-            public static final int BG_SUCCESS = Colors.SUCCESS;
-            public static final int BG_DANGER = Colors.DANGER;
+            public static final int BG_SUCCESS = 0xFF2D8834; // постоянный: смысл несёт подпись
+            public static final int BG_DANGER = 0xFFA23124; // постоянный: смысл несёт подпись
             public static final int BG_WARNING = Colors.WARNING;
             public static final int BG_INFO = Colors.INFO;
             public static final int TEXT = Colors.TEXT_PRIMARY;
@@ -824,7 +860,7 @@ public class PWPTheme {
 
             // ---- Кнопки трёх уровней «как Squad» (этап 0.3) ----
             /** Главная (одна на экран, справа внизу): плоская красная заливка, как «SELECT SPAWN». */
-            public static final int ACTION_BG = Colors.DANGER;
+            public static final int ACTION_BG = 0xFFA23124; // постоянный: смысл несёт подпись
 
             public static final int ACTION_BG_HOVER = 0xFFB8402F;
             public static final int ACTION_BG_PRESSED = 0xFF7E2419;
@@ -857,13 +893,13 @@ public class PWPTheme {
             public static final int DARK_TEXT = Colors.TEXT_SECONDARY;
 
             /** Зелёная «вступить/создать» (свод, раздел 4/6): заливка #2D8834, белый текст. */
-            public static final int JOIN_BG = Colors.SUCCESS;
+            public static final int JOIN_BG = 0xFF2D8834; // постоянный: смысл несёт подпись
 
             public static final int JOIN_BG_HOVER = 0xFF3A9E42;
             public static final int JOIN_BG_PRESSED = 0xFF226A28;
             public static final int JOIN_TEXT = Colors.TEXT_PRIMARY;
             /** «Срочно» (свод, раздел 21): тот же элемент перекрашивается в красную плашку. */
-            public static final int URGENT_BG = Colors.DANGER;
+            public static final int URGENT_BG = 0xFFA23124; // постоянный: смысл несёт подпись
 
             public static final int URGENT_TEXT = Colors.TEXT_PRIMARY;
             /** Недоступная заливная кнопка — 40 % непрозрачности (свод, раздел 6). */

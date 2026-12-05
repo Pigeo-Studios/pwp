@@ -43,6 +43,10 @@ public final class KeyDefaultsMigration {
         Minecraft mc = Minecraft.getInstance();
         if (mc.options == null) return;
         done = true;
+        if (fixConflicts(mc)) {
+            KeyMapping.resetMapping();
+            mc.options.save();
+        }
         Path flag = mc.gameDirectory.toPath().resolve("config").resolve("pwp_keys_migrated.txt");
         try {
             String applied = Files.isRegularFile(flag) ? Files.readString(flag).trim() : "";
@@ -174,6 +178,28 @@ public final class KeyDefaultsMigration {
         changed |= move(find(mc, "key.tctcore.tc_tcore_key"), h, none);
         changed |= move(find(mc, "key.saveToolbarActivator"), InputConstants.getKey("key.keyboard.c"), none);
         changed |= move(find(mc, "key.loadToolbarActivator"), InputConstants.getKey("key.keyboard.x"), none);
+        return changed;
+    }
+
+    /**
+     * Конфликты с клавишами PWP, которые проверяются при каждом запуске (не по флагу версии): мод могут поставить в
+     * сборку позже. Фонарь TACZ Open Lights по умолчанию на K — там меню отряда и роли; уходит на U (свободна). ПНВ
+     * шлема WRB на той же клавише, что ПНВ PWP (в сборке обе на N), снимается: обе шлют один запрос серверу, вместе —
+     * очки опускались бы и сразу поднимались.
+     */
+    private static boolean fixConflicts(Minecraft mc) {
+        boolean changed = false;
+        KeyMapping squadMenu = find(mc, "key.pwpwarfare.open_squad_menu");
+        if (squadMenu != null && !squadMenu.isUnbound()) {
+            changed |= move(
+                    find(mc, "key.taczflashierflashlights.toggle"),
+                    squadMenu.getKey(),
+                    InputConstants.getKey("key.keyboard.u"));
+        }
+        KeyMapping nvg = find(mc, "key.pwpwarfare.nvg");
+        if (nvg != null && !nvg.isUnbound()) {
+            changed |= move(find(mc, "key.warbornrenewed.nvg_toggle"), nvg.getKey(), InputConstants.UNKNOWN);
+        }
         return changed;
     }
 

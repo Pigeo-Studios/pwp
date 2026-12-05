@@ -17,11 +17,13 @@ public class PacketHandler {
     // 4: LobbyStatePacket.minPlayers (этап 4); 5: LobbyStatePacket.prepState/prepPercent/prepError (этап 5)
     // 8 (25.11.2026): слияние в pwp-core — пакеты косметики (бывший канал pwp_cosmetics:main) в конце
     // 16 (30.11.2026): кейсы — CaseData.Open/Salvage в конце
-    // 17 (04.12.2026): пати лобби (PartyData.*), кланы (ClanData.*) и турниры (TournamentData.*), docs/SOCIAL_PLAN.md
-    // 18 (04.12.2026): «Соц-2» — друзья и ЛС (FriendData.*), цвет тега и вызовы кланов, настройки сообщества админу
+    // 17 (03.12.2026): праздничные события — EventData.Buy в конце
+    // 18 (05.12.2026): слои — хвост LobbyStatePacket (layer*), AdminAction.LobbyLayer* в конце
+    // 19 (05.12.2026): пати лобби (PartyData.*), кланы (ClanData.*) и турниры (TournamentData.*), docs/SOCIAL_PLAN.md
+    // 20 (05.12.2026): «Соц-2» — друзья и ЛС (FriendData.*), цвет тега и вызовы кланов, настройки сообщества админу
     // (05.12.2026): «Соц-3» — ClanData.Mute/Motd/Settings/ApplyNote и ClanAdmin.Act в конце; старый клиент их не
     // шлёт — версия та же
-    private static final String PROTOCOL_VERSION = "18";
+    private static final String PROTOCOL_VERSION = "20";
     public static final SimpleChannel INSTANCE = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(CoreClientMod.MODID, "network"),
             () -> PROTOCOL_VERSION,
@@ -197,7 +199,18 @@ public class PacketHandler {
                         com.pwp.coreclient.network.data.CaseAdmin.Save::encode,
                         com.pwp.coreclient.network.data.CaseAdmin.Save::decode)
                 .nextId();
-        // 17 (04.12.2026): пати лобби — создать, позвать, ответ, код, выйти, исключить, лидер, новый код, распустить,
+        // 17 (03.12.2026): праздничные события — покупка в магазине дня / на «Ночном рынке»
+        id = new Net.Registrar(INSTANCE, id)
+                .c2s(
+                        com.pwp.cosmetics.EventData.Buy.class,
+                        com.pwp.cosmetics.EventData.Buy::encode,
+                        com.pwp.cosmetics.EventData.Buy::decode)
+                .nextId();
+        // 18 (05.12.2026): слои лобби — F6 → «Лобби» → «Слои» (docs/LAYERS_PLAN.md)
+        id = new Net.Registrar(INSTANCE, id)
+                .c2s(AdminAction.LobbyLayer.class, AdminAction.LobbyLayer::encode, AdminAction.LobbyLayer::decode)
+                .nextId();
+        // 19 (05.12.2026): пати лобби — создать, позвать, ответ, код, выйти, исключить, лидер, новый код, распустить,
         // «по одному» в очереди
         id = new Net.Registrar(INSTANCE, id)
                 .c2s(
@@ -241,7 +254,7 @@ public class PacketHandler {
                         com.pwp.coreclient.network.data.PartyData.Split::encode,
                         com.pwp.coreclient.network.data.PartyData.Split::decode)
                 .nextId();
-        // 17 (04.12.2026): кланы — создать, позвать, заявка, ответ, боец, выйти, распустить, описание, переименовать,
+        // 19 (05.12.2026): кланы — создать, позвать, заявка, ответ, боец, выйти, распустить, описание, переименовать,
         // чат
         id = new Net.Registrar(INSTANCE, id)
                 .c2s(
@@ -285,7 +298,7 @@ public class PacketHandler {
                         com.pwp.coreclient.network.data.ClanData.Chat::encode,
                         com.pwp.coreclient.network.data.ClanData.Chat::decode)
                 .nextId();
-        // 17 (04.12.2026): турниры — заявить команду, войти по коду, выйти, «В бой», судья, статус
+        // 19 (05.12.2026): турниры — заявить команду, войти по коду, выйти, «В бой», судья, статус
         id = new Net.Registrar(INSTANCE, id)
                 .c2s(
                         com.pwp.coreclient.network.data.TournamentData.Register.class,
@@ -312,7 +325,7 @@ public class PacketHandler {
                         com.pwp.coreclient.network.data.TournamentData.SetStatus::encode,
                         com.pwp.coreclient.network.data.TournamentData.SetStatus::decode)
                 .nextId();
-        // 18 (04.12.2026): друзья — заявка, ответ, отозвать/удалить/разблокировать, блок, ЛС, «к другу»; кланы — цвет
+        // 20 (05.12.2026): друзья — заявка, ответ, отозвать/удалить/разблокировать, блок, ЛС, «к другу»; кланы — цвет
         // тега, вызов, ответ, «В бой»; настройки сообщества
         id = new Net.Registrar(INSTANCE, id)
                 .c2s(

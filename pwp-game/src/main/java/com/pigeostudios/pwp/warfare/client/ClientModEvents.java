@@ -47,12 +47,20 @@ public class ClientModEvents {
             net.minecraftforge.client.event.RegisterClientReloadListenersEvent event) {
         event.registerReloadListener((net.minecraft.server.packs.resources.ResourceManagerReloadListener)
                 rm -> net.minecraft.client.Minecraft.getInstance().execute(GunFinishTextures::clear));
+        // значки карты в цветах режима для дальтоников — пересобрать из свежих карт ролей
+        event.registerReloadListener((net.minecraft.server.packs.resources.ResourceManagerReloadListener)
+                rm -> net.minecraft.client.Minecraft.getInstance()
+                        .execute(com.pigeostudios.pwp.warfare.client.map.MapIconRecolor::onResourcesReloaded));
     }
 
     @SubscribeEvent
     public static void onClientSetup(FMLClientSetupEvent event) {
         // настройки карты/HUD в реестре интерфейса core-client (значения из файла применятся сами)
         WarfareUiSettings.init();
+        // режим для дальтоников (docs/COLORBLIND.md): цвета смысла WTheme и значки карты — по палитре TeamColors
+        com.pwp.coreclient.gui.theme.TeamColors.onChange(
+                com.pigeostudios.pwp.warfare.client.gui.ui.WTheme::refreshPalette);
+        com.pigeostudios.pwp.warfare.client.map.MapIconRecolor.init();
         // окно согласия FCP — выключателем самого FCP (разрешение автора, 29.11)
         FcpNoticeOff.init();
         // этап 4: подсказки «что дальше» матча (реестр core-client, выключатель — в настройках интерфейса)

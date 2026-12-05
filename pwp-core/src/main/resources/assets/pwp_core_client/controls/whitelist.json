@@ -63,6 +63,7 @@
         {"id": "key.superbwarfare.hold_zoom", "category": "optics", "order": 20},
         {"id": "key.superbwarfare.breath", "category": "optics", "order": 30},
         {"id": "key.warbornrenewed.nvg_toggle", "category": "optics", "order": 40},
+        {"id": "key.pwpwarfare.nvg", "category": "optics", "order": 45},
         {"id": "key.tacz.zoom.desc", "category": "optics", "order": 50, "advanced": true},
         {"id": "key.pointblack.scope_switch", "category": "optics", "order": 60, "advanced": true},
         {"id": "key.superbwarfare.switch_zoom", "category": "optics", "order": 70, "advanced": true},

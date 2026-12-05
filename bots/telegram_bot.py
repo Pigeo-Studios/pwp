@@ -6,6 +6,11 @@ import config
 import reports_feed
 import seeding_call
 import news_feed
+import launch_countdown
+import tg_commands
+import tg_chat_guard
+import start_sources
+from urllib.parse import quote as _quote
 import tournament_feed
 from auth_handlers import handle_callback, handle_message, handle_command_start, handle_command_myid, handle_command_login, handle_command_logout, handle_command_register
 from auth_handlers.utils import launcher_sign
@@ -27,8 +32,125 @@ async def _bot_heartbeat():
 
 async def help_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(
-        "/start — главное меню\n/register — регистрация\n/login — вход\n/logout — выход\n"
-        "/help — это сообщение\n/ping — проверить бота\n/myid — мой Telegram ID")
+        tg_commands.help_text() + "\n\n<b>Аккаунт</b>\n/register — регистрация\n/login — вход\n/logout — выход\n"
+        "/myid — мой Telegram ID", parse_mode="HTML", disable_web_page_preview=True)
+
+
+# ── Команды для игроков: публичное API core (tg_commands.py) ──
+
+async def _public(path):
+    r = await _api_get(path)
+    return r.get("data") if r and r.get("success") else None
+
+
+async def _reply(update, text):
+    await update.effective_message.reply_text(text, parse_mode="HTML", disable_web_page_preview=True)
+
+
+async def online_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    await _reply(update, tg_commands.format_online(await _public("/api/v1/public/online")))
+
+
+async def servers_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    await _reply(update, tg_commands.format_servers(await _public("/api/v1/public/health")))
+
+
+async def seeding_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    await _reply(update, tg_commands.format_seeding(await _public("/api/v1/public/seeding")))
+
+
+async def quests_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    await _reply(update, tg_commands.format_quests(await _public("/api/v1/public/quests")))
+
+
+async def links_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    await _reply(update, tg_commands.format_links(await _public("/api/v1/public/site"), getattr(config, "SITE_URL", "")))
+
+
+async def rules_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    await _reply(update, tg_chat_guard.rules_text())
+
+
+async def profile_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    nick = tg_commands.nick_arg(ctx.args)
+    if nick == "":
+        await _reply(update, "Ник — латиница, цифры и «_», до 16 символов: /profile Ivan_Medic")
+        return
+    if nick is None:  # свой профиль — если аккаунт зарегистрирован через этого бота
+        me = await _api_get(f"/api/v1/auth/profile-by-tg?telegram_id={update.effective_user.id}")
+        nick = ((me or {}).get("data") or {}).get("nickname") if me and me.get("success") else None
+        if not nick:
+            await _reply(update, "Напишите ник: /profile Ivan_Medic\nСвой профиль без ника — после регистрации: /register")
+            return
+    await _reply(update, tg_commands.format_profile(await _public(f"/api/v1/public/player/{_quote(nick)}")))
+
+
+async def track_start(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    """Метка площадки из ссылки t.me/<бот>?start=<метка> — счётчик start_sources.py; меню /start работает как раньше."""
+    if update.effective_user and ctx.args:
+        try:
+            start_sources.record(update.effective_user.id, ctx.args[0])
+        except Exception as e:
+            print(f"[TG] метка /start: {e}")
+
+
+# ── Чат игроков: приветствие и защита от спам-ботов (tg_chat_guard.py) ──
+
+_WARNED = set()
+
+
+def _chat_id():
+    return int(getattr(config, "TG_CHAT_ID", 0) or 0)
+
+
+async def on_join(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    msg = update.effective_message
+    if not msg or msg.chat_id != _chat_id():
+        return
+    links = await _public("/api/v1/public/site") or {}
+    for u in msg.new_chat_members or []:
+        if u.is_bot:
+            continue
+        tg_chat_guard.remember_join(msg.chat_id, u.id)
+        try:
+            sent = await msg.reply_text(tg_chat_guard.welcome_text(u.first_name, links), disable_web_page_preview=True)
+            asyncio.create_task(_delete_later(sent, tg_chat_guard.WELCOME_TTL))
+        except Exception as e:
+            print(f"[TG] приветствие: {e}")
+
+
+async def _delete_later(message, seconds):
+    await asyncio.sleep(seconds)
+    try:
+        await message.delete()
+    except Exception as e:
+        print(f"[TG] не удалить приветствие: {e}")
+
+
+async def guard_message(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    msg = update.effective_message
+    user = update.effective_user
+    if not msg or not user or msg.chat_id != _chat_id():
+        return
+    import time as _time
+    types = [en.type for en in list(msg.entities or ()) + list(msg.caption_entities or ())]
+    joined = tg_chat_guard.joined_at(msg.chat_id, user.id)
+    if not tg_chat_guard.should_delete(msg.text or msg.caption or "", types, joined, _time.time(),
+                                       is_admin=user.id in config.ADMIN_IDS):
+        return
+    try:
+        await msg.delete()
+    except Exception as e:
+        print(f"[TG] не удалить ссылку новичка: {e}")
+        return
+    if (msg.chat_id, user.id) not in _WARNED:
+        _WARNED.add((msg.chat_id, user.id))
+        try:
+            warn = await ctx.bot.send_message(msg.chat_id, f"{user.first_name}, первые {tg_chat_guard.NEWBIE_HOURS} ч "
+                                              "новичкам нельзя слать ссылки — защита от спам-ботов. Правила: /rules")
+            asyncio.create_task(_delete_later(warn, 60))
+        except Exception as e:
+            print(f"[TG] предупреждение новичку: {e}")
 
 async def ping(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("pong" if True else "pang")
@@ -98,8 +220,16 @@ async def start(shared_state=None):
     app.add_handler(CommandHandler("myid", handle_command_myid))
     app.add_handler(CommandHandler("login", handle_command_login))
     app.add_handler(CommandHandler("logout", handle_command_logout))
+    for name, fn in (("profile", profile_cmd), ("online", online_cmd), ("servers", servers_cmd),
+                     ("seeding", seeding_cmd), ("quests", quests_cmd), ("links", links_cmd), ("rules", rules_cmd)):
+        app.add_handler(CommandHandler(name, fn))
     app.add_handler(CallbackQueryHandler(handle_callback))
-    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_message))
+    # чат игроков — до всего остального и отдельной группой обработчиков (не мешает командам)
+    app.add_handler(MessageHandler(filters.StatusUpdate.NEW_CHAT_MEMBERS, on_join), group=-1)
+    app.add_handler(CommandHandler("start", track_start), group=-1)
+    app.add_handler(MessageHandler(filters.ChatType.GROUPS & ~filters.COMMAND, guard_message), group=-1)
+    # ввод логина/пароля и прочих шагов меню — только в личке с ботом, не в группах
+    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND & filters.ChatType.PRIVATE, handle_message))
     app.add_error_handler(_error_handler)
 
     await app.initialize()
@@ -113,9 +243,15 @@ async def start(shared_state=None):
 
     me = await app.bot.get_me()
     print(f"[Telegram] @{me.username} (Pigeo Studios) ready")
+    try:  # меню команд у кнопки «/»
+        from telegram import BotCommand
+        await app.bot.set_my_commands([BotCommand(c, d) for c, d in tg_commands.COMMANDS])
+    except Exception as e:
+        print(f"[TG] меню команд: {e}")
 
     try:
-        await asyncio.gather(process_commands(), notify_loop(), reports_loop(), seeding_call_loop(), news_loop(), tournament_loop())
+        await asyncio.gather(process_commands(), notify_loop(), reports_loop(), seeding_call_loop(), news_loop(),
+                             tournament_loop(), countdown_loop())
     finally:
         await app.updater.stop()
         await app.stop()
@@ -181,7 +317,19 @@ async def news_loop():
     site = getattr(config, "SITE_URL", "")
 
     async def send(n):
-        await app.bot.send_message(chat_id=chat_id, text=news_feed.format_telegram(n, site), parse_mode="HTML")
+        from telegram import InlineKeyboardButton, InlineKeyboardMarkup
+        btns = news_feed.buttons(site, await news_feed.fetch_site(_api_get))
+        kb = InlineKeyboardMarkup([[InlineKeyboardButton(t, url=u) for t, u in btns]]) if btns else None
+        photo = news_feed.telegram_photo(n)
+        if photo:  # картинка и короткий текст — фото с подписью
+            try:
+                await app.bot.send_photo(chat_id=chat_id, photo=photo[0], caption=photo[1], parse_mode="HTML", reply_markup=kb)
+                photo = "sent"
+            except Exception as e:  # Telegram не скачал картинку — шлём текстом с превью
+                print(f"[TG] фото новости не ушло ({e}) — шлю текстом")
+        if photo != "sent":
+            await app.bot.send_message(chat_id=chat_id, text=news_feed.format_telegram(n, site, with_link=not btns),
+                                       parse_mode="HTML", reply_markup=kb)
         print(f"[TG] новость разослана: {n.get('title')}")
 
     while True:
@@ -190,6 +338,31 @@ async def news_loop():
         except Exception as e:
             print(f"[TG] news loop error: {e}")
         await asyncio.sleep(news_feed.POLL_SECONDS)
+
+async def countdown_loop():
+    """Обратный отсчёт до открытия (LAUNCH_AT в config.py; пусто — выключено) — в чат новостей. launch_countdown.py."""
+    chat_id = int(getattr(config, "TG_NEWS_CHAT_ID", 0) or getattr(config, "TG_CALL_CHAT_ID", 0) or 0)
+    if not launch_countdown.launch_at(config) or not chat_id:
+        return
+    site = getattr(config, "SITE_URL", "")
+
+    async def get_links():
+        return dict(await news_feed.fetch_site(_api_get), siteUrl=site)
+
+    async def send(post):
+        from telegram import InlineKeyboardButton, InlineKeyboardMarkup
+        links = await get_links()
+        btns = news_feed.buttons(site, links)
+        kb = InlineKeyboardMarkup([[InlineKeyboardButton(t, url=u) for t, u in btns]]) if btns else None
+        await app.bot.send_message(chat_id=chat_id, text=launch_countdown.format_telegram(post, links, with_link=not btns),
+                                   parse_mode="HTML", reply_markup=kb)
+
+    while True:
+        try:
+            await launch_countdown.tick("telegram", launch_countdown.launch_at(config), send, links=get_links)
+        except Exception as e:
+            print(f"[TG] обратный отсчёт: {e}")
+        await asyncio.sleep(launch_countdown.POLL_SECONDS)
 
 async def tournament_loop():
     """События турниров core → чат новостей. См. tournament_feed.py."""

@@ -251,12 +251,13 @@ public final class ScoreboardOverlay {
         }
         drawBand(g, font, f.leftBand(), myTeam, own.size(), leftFull);
         drawBand(g, font, f.rightBand(), enemy, other.size(), observer);
-        drawFaction(g, font, f.leftFaction(), myTeam, leftFull, m, null);
+        drawFaction(g, font, f.leftFaction(), myTeam, true, leftFull, m, null);
         drawFaction(
                 g,
                 font,
                 f.rightFaction(),
                 enemy,
+                false,
                 observer,
                 m,
                 observer
@@ -320,6 +321,7 @@ public final class ScoreboardOverlay {
             Font font,
             Rect r,
             String team,
+            boolean mine,
             boolean detailed,
             ScoreboardLayout.Metrics m,
             ScoreboardLayout.EnemyPlan enemy) {
@@ -331,6 +333,19 @@ public final class ScoreboardOverlay {
         int cellH = r.h() - 4;
         int y = r.y() + 2;
         int nameX = r.x() + 6;
+        // форма стороны (режим дальтоника): своя команда — круг, враг — ромб, перед именем фракции
+        if (com.pwp.coreclient.gui.theme.TeamColors.shapes()) {
+            int sz = Math.max(6, Math.min(10, cellH - 2));
+            com.pwp.coreclient.gui.theme.TeamColors.drawShape(
+                    g,
+                    mine
+                            ? com.pwp.coreclient.ui.color.TeamShape.Relation.FRIENDLY
+                            : com.pwp.coreclient.ui.color.TeamShape.Relation.ENEMY,
+                    nameX,
+                    r.y() + (r.h() - sz) / 2,
+                    sz);
+            nameX += sz + 4;
+        }
         if (detailed) {
             ScoreboardLayout.Columns c = ScoreboardLayout.detailed(r.w(), m);
             // имя фракции не заходит под значки колонок

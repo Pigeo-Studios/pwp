@@ -355,10 +355,33 @@ public class VoteTabRenderer implements LobbyTabView {
             int votes = at(st.voteCounts, i);
             String blue = at(st.blueFactions, i), red = at(st.redFactions, i);
             String desc = at(st.mapDescriptions, i);
-            Component sub = blue != null && !blue.isBlank()
+            Component versus = blue != null && !blue.isBlank()
                     ? Component.translatable("pwp_core.lobby.versus", LobbyText.faction(blue), LobbyText.faction(red))
                     : Component.literal(desc != null ? desc : "");
-            c.label(Component.literal(name != null ? name : "—"));
+            Component sub = versus;
+            Component title = Component.literal(name != null ? name : "—");
+            String layerMode = at(st.layerModes, i);
+            if (layerMode != null && !layerMode.isBlank()) {
+                // слой: «Такмачка · RAAS», ниже — небо и ПНВ («Ночь · Туман · видимость 80 м · ПНВ у всех»);
+                // стороны — если слой их закрепил
+                String time = at(st.layerTimes, i), weather = at(st.layerWeathers, i), nvg = at(st.layerNvg, i);
+                int fog = at(st.layerFog, i);
+                title = com.pwp.coreclient.lobby.LayerText.name(title, layerMode, "day", "clear");
+                boolean special = com.pwp.coreclient.lobby.LayerText.sky(time, weather) != null || fog > 0;
+                boolean sides = notBlank(at(st.layerSides, i));
+                if (special) {
+                    var line = Component.empty()
+                            .append(com.pwp.coreclient.lobby.LayerText.conditions(time, weather, fog, nvg));
+                    if (sides) line.append(" · ").append(versus);
+                    sub = line;
+                }
+                ((VoteCard) c)
+                        .sky(
+                                com.pwp.coreclient.lobby.LayerText.timeIcon(time),
+                                com.pwp.coreclient.lobby.LayerText.timeColor(time),
+                                com.pwp.coreclient.lobby.LayerText.weatherIcon(weather));
+            }
+            c.label(title);
             ((VoteCard) c).votes(votes, i == votMap);
             c.subtitle(sub).share(total > 0 ? votes / (float) total : 0F, Styles.Loader.FILL);
             c.selected(i == selMap);
@@ -482,7 +505,9 @@ public class VoteTabRenderer implements LobbyTabView {
         if (!canVote()) return;
         switch (phase) {
             case MAP -> {
-                backend.sendCommand("votemap " + at(st.mapNames, selMap));
+                // слой — голос по id слоя; сервер без слоёв (старый) — по карте
+                String layer = at(st.layerIds, selMap);
+                backend.sendCommand(notBlank(layer) ? "votelayer " + layer : "votemap " + at(st.mapNames, selMap));
                 votMap = selMap;
             }
             case MODE -> {
@@ -897,6 +922,16 @@ public class VoteTabRenderer implements LobbyTabView {
             badgeWidth(countW); // колонка под счётчик — его рисует renderContent, бейдж UICard пуст
         }
 
+        private UIIcon skyTime, skyWeather;
+        private int skyTimeColor;
+
+        /** Значки неба слоя в углу превью: время суток (цветом) и погода (если не ясно). */
+        void sky(UIIcon time, int timeColor, UIIcon weather) {
+            skyTime = time;
+            skyTimeColor = timeColor;
+            skyWeather = weather;
+        }
+
         void votes(int votes, boolean mine) {
             this.votes = votes;
             this.mine = mine;
@@ -923,7 +958,10 @@ public class VoteTabRenderer implements LobbyTabView {
             int x = inner.x();
             if (hasImage && inner.h() >= Spacing.ICON_SIZE) {
                 int iw = Math.max(1, inner.h() * imageW / imageH);
-                if (iw < inner.w() / 3) x += iw + Spacing.SM;
+                if (iw < inner.w() / 3) {
+                    drawSky(g, inner.x(), inner.bottom(), iw);
+                    x += iw + Spacing.SM;
+                }
             } else if (icon != null && inner.h() >= Spacing.ICON_SIZE && inner.w() > 3 * Spacing.ICON_SIZE) {
                 x += Spacing.ICON_SIZE + Spacing.SM;
             }
@@ -945,6 +983,21 @@ public class VoteTabRenderer implements LobbyTabView {
                     UIDraw.fade(color, opacity),
                     true);
             if (mine) UIDraw.outline(g, b, UIDraw.fade(Colors.ACCENT, opacity));
+        }
+
+        /** Плашка со значками неба внизу слева на превью (день и ясно — солнце, чтобы карточки были ровными). */
+        private void drawSky(GuiGraphics g, int x, int bottom, int imageW) {
+            if (skyTime == null) return;
+            int size = Math.max(10, Math.min(Spacing.ICON_SIZE, imageW / 3));
+            int n = skyWeather == null ? 1 : 2;
+            int pad = 2;
+            int w = n * size + (n + 1) * pad;
+            int y = bottom - size - 2 * pad;
+            g.fill(x, y, x + w, bottom, UIDraw.fade(0xB0101418, opacity));
+            UIDraw.icon(g, skyTime, x + pad, y + pad, size, UIDraw.fade(skyTimeColor, opacity));
+            if (skyWeather != null) {
+                UIDraw.icon(g, skyWeather, x + 2 * pad + size, y + pad, size, UIDraw.fade(0xFFD6DEE8, opacity));
+            }
         }
     }
 }

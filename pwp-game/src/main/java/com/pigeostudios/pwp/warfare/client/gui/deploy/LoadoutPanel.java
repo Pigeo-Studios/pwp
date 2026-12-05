@@ -338,12 +338,14 @@ public class LoadoutPanel {
     /** Плитка варианта — тёмно-синяя, как «можно взять» у Squad. */
     private static final int WTILE_BG = 0xCC1B2A44;
 
-    /** Полное имя ствола как у Squad: имя + обвесы через « + » (прицел, дульное, рукоять, приклад). */
+    /** Полное имя ствола как у Squad: имя + обвесы через « + » (прицел, дульное, рукоять, приклад, фонарь). */
     static Component fullName(ItemStack stack) {
         Component name =
                 Component.literal(LoadoutVariant.baseName(stack.getHoverName().getString()));
         var out = name.copy();
-        for (String nbt : new String[] {"AttachmentSCOPE", "AttachmentMUZZLE", "AttachmentGRIP", "AttachmentSTOCK"}) {
+        for (String nbt : new String[] {
+            "AttachmentSCOPE", "AttachmentMUZZLE", "AttachmentGRIP", "AttachmentSTOCK", "AttachmentLASER"
+        }) {
             Component a = attachmentName(stack, nbt);
             if (a != null) out.append(" + ").append(a);
         }
@@ -356,7 +358,8 @@ public class LoadoutPanel {
             {"AttachmentSCOPE", "scope"},
             {"AttachmentMUZZLE", "muzzle"},
             {"AttachmentGRIP", "grip"},
-            {"AttachmentSTOCK", "stock"}
+            {"AttachmentSTOCK", "stock"},
+            {"AttachmentLASER", "laser"}
         };
         for (String[] p : parts) {
             Component name = attachmentName(stack, p[0]);

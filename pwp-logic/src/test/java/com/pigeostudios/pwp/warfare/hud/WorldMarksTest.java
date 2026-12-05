@@ -25,6 +25,9 @@ class WorldMarksTest {
         assertTrue(WorldMarks.inWorld(WorldMarks.Kind.PING));
         assertFalse(WorldMarks.inWorld(WorldMarks.Kind.FRIENDLY));
         assertFalse(WorldMarks.inWorld(WorldMarks.Kind.ENEMY));
+        // ворота трассы «Стрельбища» — в мире и с дальномером
+        assertTrue(WorldMarks.inWorld(WorldMarks.Kind.RANGE_GATE));
+        assertTrue(WorldMarks.rangefinder(WorldMarks.Kind.RANGE_GATE));
     }
 
     @Test

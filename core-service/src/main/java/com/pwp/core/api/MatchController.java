@@ -14,7 +14,7 @@ import org.slf4j.LoggerFactory;
 /**
  * {@code POST /api/v1/match/save} (только сервер): матч и игроки в БД, затем — задания недели и «Основатель»
  * ({@link QuestService}, этап 6 беты). Ответ: {@code {matchId, players: {uuid: {quests, rewardXp, rewardCoins,
- * founder}}}} — сервер матча показывает прогресс на экране итогов. Сбой заданий матч не отменяет.
+ * founder}}, event: {uuid: {tokens, balance, items, quests}}}} — сервер матча показывает прогресс на экране итогов. Сбой заданий матч не отменяет.
  */
 public class MatchController {
     private static final Logger LOG = LoggerFactory.getLogger(MatchController.class);
@@ -45,7 +45,14 @@ public class MatchController {
             addRoleTime(match, matchId);
             // кланы: очки сезона за игру вместе (сбой матч не отменяет)
             addClanPoints(match, matchId, now);
-            ctx.json(ApiResponse.ok(new MatchSavedResponse(matchId, players)));
+            // праздничное событие: валюта, дорожка, задания события, общая цель (сбой матч не отменяет)
+            Map<String, com.pwp.core.holiday.HolidayService.Outcome> event = Map.of();
+            try {
+                event = com.pwp.core.holiday.HolidayService.applyMatch(match, now);
+            } catch (RuntimeException e) {
+                LOG.warn("Праздничное событие по матчу {} не начислено: {}", matchId, e.getMessage());
+            }
+            ctx.json(ApiResponse.ok(new MatchSavedResponse(matchId, players, event)));
         });
     }
 
@@ -101,10 +108,15 @@ public class MatchController {
     private static class MatchSavedResponse {
         public long matchId;
         public Map<String, QuestService.Outcome> players;
+        /** Праздничное событие по игрокам ({@code HolidayService.Outcome}); пусто — события нет. */
+        public Map<String, com.pwp.core.holiday.HolidayService.Outcome> event;
 
-        MatchSavedResponse(long id, Map<String, QuestService.Outcome> players) {
+        MatchSavedResponse(
+                long id, Map<String, QuestService.Outcome> players,
+                Map<String, com.pwp.core.holiday.HolidayService.Outcome> event) {
             this.matchId = id;
             this.players = players;
+            this.event = event;
         }
     }
 }

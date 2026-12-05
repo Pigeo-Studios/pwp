@@ -78,6 +78,11 @@ final class BotBrain {
     private int dragTicks;
     private int dragPause;
 
+    /** Под управлением «Режиссёра» ({@link BotDirection}): стоит, где поставили, или идёт к {@link #directGoal}. */
+    boolean directed;
+
+    Vec3 directGoal;
+
     BotBrain(int index, String wantedTeam, boolean fromLobby) {
         this.index = index;
         this.wantedTeam = wantedTeam;
@@ -107,7 +112,8 @@ final class BotBrain {
             return;
         }
         drive(bot);
-        gaze.tick(bot, settings, index, walk);
+        // в машине у «Режиссёра» взгляд наводчика ведёт сцена: голову не вертим
+        if (!(directed && bot.isPassenger())) gaze.tick(bot, settings, index, walk);
         // то же, что у живого игрока делает соединение раз в тик: физика, эффекты, PlayerTickEvent
         bot.doTick();
     }
@@ -131,11 +137,17 @@ final class BotBrain {
         }
         if (bot.isDeadOrDying()) {
             forgetPlace();
+            // в снятой сцене погибший ждёт «Сброса» (там он и возродится на своём месте)
+            if (directed && com.pigeostudios.pwp.warfare.director.DirectorService.holdsDead()) return false;
             return settings.respawn() && deploy(bot);
         }
         if (bot.isSpectator() || WarfareData.of(bot).getBoolean(WarfareKeys.IS_DOWNED)) {
             // в нокауте ждёт медика или истекает кровью — как живой
             stuck.reset();
+            return false;
+        }
+        if (directed) {
+            if (!bot.isPassenger() && directGoal != null && !data.match.isPaused) walkTo(bot, directGoal, 1.5);
             return false;
         }
         if (tryDrag(bot)) return false;
@@ -266,6 +278,11 @@ final class BotBrain {
             stuck.reset();
             return;
         }
+        walkTo(bot, target, arrive);
+    }
+
+    /** Идти к точке: поворот, ход и обход застревания. */
+    private void walkTo(ServerPlayer bot, Vec3 target, double arrive) {
         BotSteering.Move move = BotSteering.toward(bot.getX(), bot.getZ(), target.x, target.z, arrive);
         yaw = move.yaw();
         walk = move.walk();

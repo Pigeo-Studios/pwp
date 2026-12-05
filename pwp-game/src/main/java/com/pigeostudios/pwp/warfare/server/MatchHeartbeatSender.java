@@ -48,6 +48,7 @@ public class MatchHeartbeatSender {
             if (port <= 0) port = 25565;
 
             String dir = Path.of("").toAbsolutePath().getFileName().toString();
+            com.pwp.api.match.layer.Layer layer = LayerSkyService.current();
             CoreApi.sendHeartbeat(LobbyHandoff.withPrep(new Heartbeat("match_" + dir, online)
                     .port(port)
                     .perf(server.getAverageTickTime())
@@ -62,7 +63,11 @@ public class MatchHeartbeatSender {
                             data.match.isGameStarted ? "PLAYING" : "STARTING",
                             server.getPlayerList().getMaxPlayers(),
                             MatchStatsTracker.get().getStartedAt(),
-                            online)));
+                            online)
+                    .layer(
+                            layer == null ? null : layer.id(),
+                            layer == null ? null : layer.time().id(),
+                            layer == null ? null : layer.weather().id())));
         } catch (RuntimeException e) {
             // heartbeat не должен ломать тик, но ошибку сборки данных видно в логе
             LOG.warn("Не удалось отправить heartbeat матча", e);

@@ -201,7 +201,8 @@ public class PWPMainMenuScreen extends Screen {
      * {@code -Dpwp.serverHost}, затем первая строка файла {@code config/pwp_server_host.txt}
      * в папке игры (для тест-стенда — лаунчер такой файл не перезаписывает), иначе прод.
      */
-    private static String serverHost() {
+    /** Адрес сервера PWP: -Dpwp.serverHost (лаунчер), config/pwp_server_host.txt или прод. */
+    public static String serverHost() {
         String prop = System.getProperty("pwp.serverHost");
         if (prop != null && !prop.isBlank()) return prop.trim();
         var file = net.minecraftforge.fml.loading.FMLPaths.CONFIGDIR.get().resolve("pwp_server_host.txt");

@@ -123,8 +123,21 @@ public final class CosmeticRules {
             new Earned("title_tournament_champion", TITLE, "LEGENDARY", Track.TOURNAMENT, 2, ""));
 
     /** Нашивки, которые есть в ассетах (свои пиксельные PNG 16×16); админ выбирает из них. */
-    public static final List<String> PATCH_ICONS =
-            List.of("medic_1", "medic_2", "logi_1", "logi_2", "lead_1", "lead_2", "shield", "star", "flag", "beta");
+    public static final List<String> PATCH_ICONS = List.of(
+            "medic_1",
+            "medic_2",
+            "logi_1",
+            "logi_2",
+            "lead_1",
+            "lead_2",
+            "shield",
+            "star",
+            "flag",
+            "beta",
+            "ny_tree",
+            "ny_snowflake",
+            "ny_gift",
+            "ny_star");
 
     /** Накопленные счётчики мастерства игрока (таблица core {@code player_mastery}). */
     public record Mastery(int revives, int supplies, int squadWins) {

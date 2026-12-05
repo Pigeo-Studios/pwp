@@ -51,6 +51,8 @@ public final class AccessPolicy {
             p("POST /api/v1/feedback"),
             p("POST /api/v1/feedback/[^/]+/message"),
             p("POST /api/v1/metrics/events"),
+            // праздничные события: покупку и награду момента (перемирие) шлёт только игровой сервер
+            p("POST /api/v1/events/(buy|moment)"),
             // кланы: и чтение (чат, заявки), и запись — только игровые серверы; сайту — /api/v1/public/clan*
             p("(GET|POST) /api/v1/clans(/.*)?"),
             p("(GET|POST) /api/v1/tournaments(/.*)?"),

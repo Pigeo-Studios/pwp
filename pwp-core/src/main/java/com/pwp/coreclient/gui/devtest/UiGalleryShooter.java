@@ -35,6 +35,8 @@ import org.lwjgl.glfw.GLFW;
  *   <li>{@code -Dpwp.uitest.shoot.windows=854x480,1920x1080,2560x1440} — размеры окна (GLFW); пусто — текущее
  *   <li>{@code -Dpwp.uitest.shoot.data=normal,long,empty,max} — наборы данных фикстур; пусто — как стоят переключатели
  *   <li>{@code -Dpwp.uitest.shoot.dir=ui_audit} — папка внутри {@code screenshots}
+ *   <li>{@code -Dpwp.uitest.shoot.visions=normal,deuteranopia} — перебор режимов цветового зрения (сегмент пути
+ *       {@code /<режим>/}; docs/COLORBLIND.md, разбор — {@code tools/colorblind_sim.py})
  *   <li>{@code -Dpwp.uitest.shoot.quit=true} — закрыть игру по окончании
  *   <li>{@code -Dpwp.uitest.audit=true} — проверка наложений и срезов ({@link UIAudit}, {@link LayoutAudit}): рядом с
  *       каждым снимком {@code <id>_g<N>.audit.txt}, в конце {@code audit_summary.txt}; при нарушениях P1/P2 и
@@ -77,6 +79,16 @@ public final class UiGalleryShooter {
 
     private static ShotPlan.Window appliedWindow;
     private static ShotPlan.Data appliedData;
+    private static String appliedVision;
+
+    /** Режим цвета по id ({@code deuteranopia}); неизвестный — null. */
+    private static com.pwp.coreclient.ui.color.ColorVision vision(String id) {
+        for (com.pwp.coreclient.ui.color.ColorVision v : com.pwp.coreclient.ui.color.ColorVision.values()) {
+            if (v.name().equalsIgnoreCase(id == null ? "" : id.trim())) return v;
+        }
+        return null;
+    }
+
     private static final List<String> SUMMARY = new ArrayList<>();
     private static int auditShots, auditFailed, totalP1, totalP2, totalP3;
 
@@ -132,7 +144,13 @@ public final class UiGalleryShooter {
         }
         List<String> ids = new ArrayList<>();
         for (String id : UiGallery.ids()) if (matches(id, prefixes)) ids.add(id);
-        QUEUE.addAll(ShotPlan.build(combos, ids, windows, data));
+        // режимы цветового зрения (docs/COLORBLIND.md): normal,protanopia,deuteranopia,tritanopia,high_contrast,custom
+        List<String> visions = new ArrayList<>();
+        for (String v : list(System.getProperty("pwp.uitest.shoot.visions", ""))) {
+            if (vision(v) != null) visions.add(v.trim().toLowerCase(java.util.Locale.ROOT));
+            else LOG.warn("[PWPUI] shoot: неизвестный режим цвета {}", v);
+        }
+        QUEUE.addAll(ShotPlan.build(combos, ids, windows, data, visions));
         SUMMARY.clear();
         auditShots = auditFailed = totalP1 = totalP2 = totalP3 = 0;
         LOG.info(
@@ -161,6 +179,8 @@ public final class UiGalleryShooter {
             return;
         }
         if (!started) return;
+        // заставка загрузки ресурсов ещё на экране — снимок ушёл бы поверх неё (04.12: первый кадр — логотип)
+        if (mc.getOverlay() != null) return;
         if (reload != null) {
             if (!reload.isDone() || mc.getOverlay() != null) return;
             reload = null;
@@ -200,6 +220,18 @@ public final class UiGalleryShooter {
             UiGallery.setLongStrings(next.data() == ShotPlan.Data.LONG);
             UiGallery.setEmptyData(next.data() == ShotPlan.Data.EMPTY);
             UiGallery.setMaxRows(next.data() == ShotPlan.Data.MAX);
+        }
+        if (next.vision() != null && !next.vision().equals(appliedVision)) {
+            appliedVision = next.vision();
+            com.pwp.coreclient.ui.color.ColorVision v = vision(next.vision());
+            com.pwp.coreclient.gui.theme.TeamColors.force(
+                    com.pwp.coreclient.ui.color.TeamPalette.of(
+                            v, com.pwp.coreclient.ui.color.TeamHue.BLUE, com.pwp.coreclient.ui.color.TeamHue.ORANGE),
+                    com.pwp.coreclient.ui.color.TeamShape.enabled(com.pwp.coreclient.ui.color.TeamShape.Mode.AUTO, v));
+            // значки карты перекрашиваются в конце тика — экран открыть на следующем
+            QUEUE.addFirst(next);
+            wait = 2;
+            return;
         }
         if (!next.lang().equals(mc.options.languageCode)) {
             // язык — перезагрузка ресурсов; экран откроем после неё
@@ -305,6 +337,10 @@ public final class UiGalleryShooter {
     private static void finish(Minecraft mc) {
         started = false;
         writeSummary(mc);
+        if (appliedVision != null) {
+            com.pwp.coreclient.gui.theme.TeamColors.force(null, null);
+            appliedVision = null;
+        }
         CoreUiSettings.SCREEN_SCALE.set(startScreenScale);
         // файл настроек пишется только по закрытию экрана настроек — сохранить возвращённое значение сразу
         com.pwp.coreclient.settings.UiSettingsFile.saveIfDirty();

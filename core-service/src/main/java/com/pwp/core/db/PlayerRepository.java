@@ -117,7 +117,8 @@ public class PlayerRepository {
                 + "current_win_streak = CASE WHEN ? > 0 THEN current_win_streak + 1 ELSE 0 END, "
                 + "best_win_streak = GREATEST(best_win_streak, CASE WHEN ? > 0 THEN current_win_streak + 1 ELSE 0 END), "
                 + "survival_time = survival_time + ?, "
-                + "headshots = headshots + ? "
+                + "headshots = headshots + ?, "
+                + MatchPlayerColumns.careerSetSql() + " "
                 + "WHERE uuid = ?";
         try (Connection c = DatabaseManager.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
@@ -146,6 +147,7 @@ public class PlayerRepository {
             ps.setInt(i++, delta.wins);  // best_win_streak trigger
             ps.setLong(i++, delta.survivalTime);
             ps.setInt(i++, delta.headshots);
+            for (MatchPlayerColumns.Col<PlayerStats> col : MatchPlayerColumns.CAREER) ps.setLong(i++, col.of(delta));
             ps.setString(i, uuid);
             ps.executeUpdate();
         }
@@ -210,6 +212,7 @@ public class PlayerRepository {
                 "ps.team_kills, ps.headshots, ps.supplies_delivered, ps.longest_kill, ps.best_kill_streak, " +
                 "ps.matches_played, ps.current_win_streak, ps.best_win_streak, " +
                 "ps.survival_time, ps.shots_fired, ps.shots_hit, ps.revives, " +
+                MatchPlayerColumns.careerSelect("ps") + ", " +
                 "pc.coins, px.level, px.prestige, px.xp, " +
                 "ct.skin_id AS title_id, st.name AS title_name, cp.skin_id AS patch_id, sp.model_path AS patch_model " +
                 "FROM players p " +
@@ -1002,6 +1005,15 @@ public class PlayerRepository {
         s.bestWinStreak = rs.getInt("best_win_streak");
         s.survivalTime = rs.getLong("survival_time");
         s.headshots = rs.getInt("headshots");
+        s.buildTicks = rs.getInt("build_ticks");
+        s.fobsBuilt = rs.getInt("fobs_built");
+        s.ralliesPlaced = rs.getInt("rallies_placed");
+        s.spawnsOn = rs.getInt("spawns_on");
+        s.fobKills = rs.getInt("fob_kills");
+        s.rallyKills = rs.getInt("rally_kills");
+        s.defends = rs.getInt("defends");
+        s.transports = rs.getInt("transports");
+        s.vehicleAssists = rs.getInt("vehicle_assists");
         return s;
     }
     /** Снимает HWID- и IP-баны игрока (полный разбан устройства). */
