@@ -68,11 +68,22 @@ float source(vec3 c) {
     return smoothstep(0.82, 0.97, mix(lum(c), max(c.r, max(c.g, c.b)), 0.5));
 }
 
-// ореол от края источника (d — доля высоты кадра): у края ярко, к краю диска плавно гаснет, край мягкий
+// ореол от края источника (d — доля высоты кадра): почти ровный светлый диск (так он выглядит на снимках через
+// PVS-14/PVS-31), к краю чуть тускнеет, край мягкий
 float haloProfile(float d) {
     float t = d / HALO_DISC;
     float k = 1.0 - min(t, 1.0);
-    return (1.0 - smoothstep(0.55, 1.05, t)) * (0.35 + 0.65 * k * k);
+    return (1.0 - smoothstep(0.6, 1.1, t)) * (0.55 + 0.45 * k * k);
+}
+
+// точка экрана (uv) на дальности z вдоль взгляда → смещение от камеры в осях мира (как в nvg_source.fsh)
+vec3 worldOffset(vec2 at, float z, float aspect) {
+    float sy = sin(CamYaw), cy = cos(CamYaw), sp = sin(CamPitch), cp = cos(CamPitch);
+    vec3 f = vec3(-sy * cp, -sp, cy * cp);
+    vec3 r = vec3(-cy, 0.0, -sy);
+    vec3 u = cross(r, f);
+    vec2 ndc = at * 2.0 - 1.0;
+    return f * z + r * (ndc.x * TanHalfFov * aspect * z) + u * (ndc.y * TanHalfFov * z);
 }
 
 vec2 maxTube(vec2 a, vec2 b) {
@@ -170,10 +181,11 @@ void main() {
     float vis = 1.0;
     float defocus = 0.0;
     bool sky = false;
+    float dist = -1.0;
     if (DepthOk > 0.5) {
         float d = texture(DepthSampler, uv).r;
         if (d < 1.0) {
-            float dist = linearDepth(d);
+            dist = linearDepth(d);
             vis = exp(-max(0.0, dist - Range * 0.3) / Range);
             // прибор сфокусирован на даль: в 1–4 блоках картинка мылится (слабо — ближний бой не ломаем)
             defocus = 1.0 - smoothstep(1.2, 4.0, dist);
@@ -217,18 +229,31 @@ void main() {
         x += Stars * smoothstep(-0.02, 0.12, dir.y) * stars(dir, px) * 0.9;
     }
 
-    // засветка (эталон — York/NRC, «Psychophysics of NVD halo»): ореол — свойство трубки, а не света в мире. Это диск
-    // с мягким краем ~2,8 % высоты кадра вокруг источника и слабый хвост ~7,5 %; размер не зависит ни от дальности, ни
-    // от яркости источника — у слабого он просто исчезает. Маска источников (nvg_source: почти белое И ярче окружения)
-    // не пускает освещённые стены. Сам источник остаётся клипнутым белым
-    // 1) источники из мира — светящиеся блоки и фонари (по картинке Minecraft их не отличить от освещённой стены).
-    // Закрытый стеной (глубина кадра ближе источника) ореола не даёт
+    // засветка (эталон — York/NRC, «Psychophysics of NVD halo»): ореол — свойство трубки, а не света в мире, т. е.
+    // свёртка изображения источника с пятном трубки: светлая кайма ~2,8 % высоты кадра вокруг СИЛУЭТА источника и
+    // слабый хвост ~7,5 %; ширина не зависит ни от дальности, ни от яркости — у слабого источника кайма просто
+    // гаснет. Сам источник трубка насыщает в ровное белое пятно — фактуры блока внутри не видно.
+    // 0) пиксель — сам светящийся блок (точка мира по глубине внутри его куба): насыщение
     vec4 lights[12] = vec4[](L0, L1, L2, L3, L4, L5, L6, L7, L8, L9, L10, L11);
+    float inside = 0.0;
+    if (dist > 0.0) {
+        vec3 pw = worldOffset(uv, dist, aspect);
+        for (int i = 0; i < 12; i++) {
+            vec4 Lt = lights[i];
+            float hs = fract(Lt.w);
+            if (Lt.w < 1.0 || hs < 0.1) continue;
+            vec3 dd = abs(pw - worldOffset(Lt.xy, Lt.z, aspect));
+            float e = max(dd.x, max(dd.y, dd.z)) - hs - 0.06;
+            inside = max(inside, floor(Lt.w) / 99.0 * (1.0 - smoothstep(0.0, 0.05, e)));
+        }
+    }
+    // 1) фонари Open Lights у других — точка линзы (меньше пикселя, в маску не попадает): диск вокруг точки.
+    // Закрытый стеной (глубина кадра ближе фонаря) ореола не даёт. Светящиеся блоки идут через маску (2)
     float disc = 0.0;
     float ltail = 0.0;
     for (int i = 0; i < 12; i++) {
         vec4 Lt = lights[i];
-        if (Lt.w < 1.0) continue;
+        if (Lt.w < 1.0 || fract(Lt.w) >= 0.1) continue;
         float strength = floor(Lt.w) / 99.0;
         float size = fract(Lt.w);
         float lvis = 1.0;
@@ -244,7 +269,8 @@ void main() {
         float tt = 1.0 - smoothstep(0.0, HALO_TAIL, d);
         ltail += strength * lvis * tt * tt;
     }
-    // 2) вспышки по картинке (дульный огонь, взрыв — почти белые пятна): сетка источников с центром и размером
+    // 2) маска источников (nvg_source: силуэты светящихся блоков + вспышки по картинке): сетка с центром и размером
+    // светлого в ячейке — объединение дисков по ячейкам повторяет силуэт, раздутый на диск ореола
     vec2 sc = uv * SrcSize;
     ivec2 base = ivec2(floor(sc));
     ivec2 lim = ivec2(SrcSize) - 1;
@@ -269,7 +295,9 @@ void main() {
     }
     tail /= 12.0 * 0.4;
     float hot = source(src);
-    x = x + disc * 0.75 + min(tail, 1.0) * 0.15 + min(ltail, 1.5) * 0.30 + hot * 1.2;
+    x = x + disc * 0.95 + min(tail, 1.0) * 0.30 + min(ltail, 1.5) * 0.30 + hot * 1.2;
+    // сам источник — ровное насыщенное пятно
+    x = mix(x, max(x, 1.08), inside);
 
     // кадр белеет, только если источники занимают почти всю трубу (фонарь в упор); иначе сцену гасит АРУ выше
     x = mix(x, 0.95 + 0.2 * x, smoothstep(0.75, 1.0, blind) * 0.6);

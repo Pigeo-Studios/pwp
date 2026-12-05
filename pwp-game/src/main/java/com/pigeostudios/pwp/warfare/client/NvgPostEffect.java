@@ -134,6 +134,13 @@ final class NvgPostEffect {
             exposure.getEffect().safeGetUniform("Far").set(mc.gameRenderer.getDepthFar());
             exposure.getEffect().safeGetUniform("DepthOk").set(depthFresh ? 1F : 0F);
             exposure.getEffect().safeGetUniform("Reset").set(resetExposure ? 1F : 0F);
+            // маска источников: силуэты светящихся блоков по глубине (точка мира внутри куба блока)
+            var src = sourcePass.getEffect();
+            NvgLights.apply(src);
+            camera(src, mc);
+            src.safeGetUniform("Near").set(NEAR);
+            src.safeGetUniform("Far").set(mc.gameRenderer.getDepthFar());
+            src.safeGetUniform("DepthOk").set(depthFresh ? 1F : 0F);
             resetExposure = false;
             RenderSystem.disableBlend();
             RenderSystem.disableDepthTest();
@@ -206,6 +213,7 @@ final class NvgPostEffect {
             sourceS = new TextureTarget(sw, sh, false, Minecraft.ON_OSX);
             sourceS.setFilterMode(GL11.GL_LINEAR);
             sourcePass = new PostPass(mc.getResourceManager(), "pwpwarfare:nvg_source", main, sourceQ);
+            sourcePass.addAuxAsset("DepthSampler", depth::getDepthTextureId, width, height);
             sourcePass.setOrthoMatrix(new Matrix4f().setOrtho(0F, qw, 0F, qh, 0.1F, 1000F));
             poolPass = new PostPass(mc.getResourceManager(), "pwpwarfare:nvg_pool", sourceQ, sourceS);
             poolPass.setOrthoMatrix(new Matrix4f().setOrtho(0F, sw, 0F, sh, 0.1F, 1000F));
