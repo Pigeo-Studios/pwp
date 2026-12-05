@@ -121,9 +121,13 @@ public final class DataRequests {
      * пустые параметры.
      */
     public static void refresh(ServerPlayer player, String type) {
+        refresh(player, type, new JsonObject());
+    }
+
+    /** То же с параметрами запроса (карточка по id и т. п.). */
+    public static void refresh(ServerPlayer player, String type, JsonObject params) {
         Handler handler = HANDLERS.get(type);
         if (handler == null) return;
-        JsonObject params = new JsonObject();
         ServerThread.thenForPlayer(
                 handler.fetch(player, params),
                 player,

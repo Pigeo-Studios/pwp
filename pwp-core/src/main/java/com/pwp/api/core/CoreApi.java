@@ -644,6 +644,11 @@ public final class CoreApi {
         return post("/api/v1/clans/" + action, body);
     }
 
+    /** Журнал клана (офицер+; право проверяет core по {@code ClanRules.Action.VIEW_JOURNAL}). */
+    public static CompletableFuture<JsonObject> clanJournal(String uuid) {
+        return get("/api/v1/clans/journal/" + enc(uuid));
+    }
+
     public static CompletableFuture<JsonObject> clanChatHistory(long clanId) {
         return get("/api/v1/clans/chat/" + clanId);
     }
@@ -670,6 +675,20 @@ public final class CoreApi {
     }
 
     /** Поля настроек с границами — форма админа. */
+    // ── Модерация кланов (docs/CLAN_ROLES_PLAN.md §3): уровень присылает сервер, core проверяет ClanAdminRules ──
+
+    public static CompletableFuture<JsonObject> adminClanSearch(String query) {
+        return get("/api/v1/admin/clans/search?q=" + enc(query == null ? "" : query));
+    }
+
+    public static CompletableFuture<JsonObject> adminClanCard(long id) {
+        return get("/api/v1/admin/clans/card/" + id);
+    }
+
+    public static CompletableFuture<JsonObject> adminClanAction(JsonObject body) {
+        return post("/api/v1/admin/clans/action", body);
+    }
+
     public static CompletableFuture<JsonObject> adminSocialConfig() {
         return get("/api/v1/admin/social/config");
     }

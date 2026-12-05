@@ -37,7 +37,7 @@ public final class ClanDiscord {
     /** Итог связывания: отказ или тег клана. */
     public record Linked(String deny, String tag) {}
 
-    /** Связать канал (глава клана по своему привязанному Discord). Повтор — перепривязка канала. */
+    /** Связать канал (заместитель или глава клана — по своему привязанному Discord). Повтор — перепривязка канала. */
     public static synchronized Linked link(String discordId, String guildId, String channelId, long now)
             throws SQLException {
         if (!SocialConfigStore.get().on(SocialConfig.DISCORD_BRIDGE)) return new Linked("bridge_off", "");
@@ -46,7 +46,8 @@ public final class ClanDiscord {
             if (uuid == null) return new Linked("discord_not_linked", "");
             long clanId = ClanRepository.clanOf(c, uuid);
             if (clanId == 0) return new Linked("not_member", "");
-            if (ClanRepository.roleOf(c, uuid, clanId) != ClanRules.Role.LEADER) return new Linked("no_rights", "");
+            String deny = ClanRules.deny(ClanRules.Action.DISCORD, ClanRepository.roleOf(c, uuid, clanId), null);
+            if (deny != null) return new Linked(deny, "");
             ClanRepository.update(c, "DELETE FROM clan_discord WHERE channel_id = ? OR clan_id = ?", channelId, clanId);
             ClanRepository.update(
                     c,
@@ -61,7 +62,7 @@ public final class ClanDiscord {
         }
     }
 
-    /** Отвязать канал: глава клана этого канала (по Discord) или {@code admin = true} (бот проверил права сервера). */
+    /** Отвязать канал: заместитель или глава клана этого канала (по Discord) или {@code admin = true} (бот проверил права сервера). */
     public static synchronized String unlink(String discordId, String channelId, boolean admin) throws SQLException {
         try (Connection c = DatabaseManager.getConnection()) {
             long clanId = 0;
@@ -76,7 +77,8 @@ public final class ClanDiscord {
                 String uuid = uuidByDiscord(c, discordId);
                 if (uuid == null
                         || ClanRepository.clanOf(c, uuid) != clanId
-                        || ClanRepository.roleOf(c, uuid, clanId) != ClanRules.Role.LEADER) return "no_rights";
+                        || ClanRules.deny(ClanRules.Action.DISCORD, ClanRepository.roleOf(c, uuid, clanId), null) != null)
+                    return "no_rights";
             }
             ClanRepository.update(c, "DELETE FROM clan_discord WHERE clan_id = ?", clanId);
             return null;

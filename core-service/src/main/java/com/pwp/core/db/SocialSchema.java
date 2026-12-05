@@ -42,6 +42,14 @@ public final class SocialSchema {
                     + "UNIQUE KEY uq_clan_requests (clan_id, uuid), "
                     + "INDEX idx_clan_requests_uuid (uuid))",
             // кулдаун смены клана: когда игрок последний раз вышел/был исключён
+            // мут в чате клана (офицер+ над младшими, модерация — всегда)
+            "CREATE TABLE IF NOT EXISTS clan_mutes ("
+                    + "clan_id BIGINT NOT NULL, "
+                    + "uuid VARCHAR(36) NOT NULL, "
+                    + "until_at BIGINT NOT NULL, "
+                    + "by_name VARCHAR(32) NOT NULL DEFAULT '', "
+                    + "created_at BIGINT NOT NULL, "
+                    + "PRIMARY KEY (clan_id, uuid))",
             "CREATE TABLE IF NOT EXISTS clan_cooldowns ("
                     + "uuid VARCHAR(36) PRIMARY KEY, "
                     + "left_at BIGINT NOT NULL)",
@@ -204,7 +212,19 @@ public final class SocialSchema {
             "ALTER TABLE clan_history ADD COLUMN detail VARCHAR(64) NOT NULL DEFAULT ''",
             "ALTER TABLE clan_chat ADD COLUMN source VARCHAR(8) NOT NULL DEFAULT ''",
             // виды событий вызовов длиннее 16 символов (challenge_accepted)
-            "ALTER TABLE clan_history MODIFY COLUMN kind VARCHAR(24) NOT NULL"
+            "ALTER TABLE clan_history MODIFY COLUMN kind VARCHAR(24) NOT NULL",
+            // управление кланом (docs/CLAN_ROLES_PLAN.md §5.2): объявление, набор, заморозка, автопередача главы
+            "ALTER TABLE clans ADD COLUMN motd VARCHAR(200) NOT NULL DEFAULT ''",
+            "ALTER TABLE clans ADD COLUMN motd_by VARCHAR(32) NOT NULL DEFAULT ''",
+            "ALTER TABLE clans ADD COLUMN motd_at BIGINT NOT NULL DEFAULT 0",
+            // -1 — не задано: набор берётся из старого recruiting (ClanJoinPolicy.of), UPDATE не нужен
+            "ALTER TABLE clans ADD COLUMN join_policy TINYINT NOT NULL DEFAULT -1",
+            "ALTER TABLE clans ADD COLUMN min_join_level INT NOT NULL DEFAULT 1",
+            "ALTER TABLE clans ADD COLUMN frozen TINYINT NOT NULL DEFAULT 0",
+            "ALTER TABLE clans ADD COLUMN frozen_reason VARCHAR(64) NOT NULL DEFAULT ''",
+            "ALTER TABLE clans ADD COLUMN frozen_at BIGINT NOT NULL DEFAULT 0",
+            "ALTER TABLE clans ADD COLUMN leader_warned_at BIGINT NOT NULL DEFAULT 0",
+            "ALTER TABLE clan_requests ADD COLUMN message VARCHAR(80) NOT NULL DEFAULT ''"
         };
     }
 }

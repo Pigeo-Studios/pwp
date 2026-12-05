@@ -37,6 +37,9 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 public final class ClanService {
     public static final String TYPE = "clan";
     public static final String LIST_TYPE = "clanList";
+    /** Журнал клана (офицер+, {@code ClanRules.Action.VIEW_JOURNAL}): последние события вместе с модерацией. */
+    public static final String JOURNAL_TYPE = "clanJournal";
+
     private static final long FEED_MS = 3_000L;
     private static final Pattern CODE = Pattern.compile("[a-z_]{1,32}");
     private static final Set<String> ACTIONS = Set.of(
@@ -48,6 +51,8 @@ public final class ClanService {
             "leave",
             "disband",
             "edit",
+            "settings",
+            "motd",
             "rename",
             "color",
             "challenge",
@@ -120,6 +125,7 @@ public final class ClanService {
             JsonObject d = CoreApi.isSuccess(resp) ? CoreApi.dataObject(resp) : null;
             if (d == null) return;
             apply(online.getUUID(), d);
+            if (greet) greetClan(online, d);
             if (greet) {
                 int invites = 0;
                 if (d.has("requests") && d.get("requests").isJsonArray()) {
@@ -135,6 +141,25 @@ public final class ClanService {
         });
     }
 
+    /** При входе: объявление клана (раз за вход) и, если клан заморожен модерацией, — причина. */
+    private static void greetClan(ServerPlayer p, JsonObject me) {
+        JsonObject clan = me.has("clan") && me.get("clan").isJsonObject() ? me.getAsJsonObject("clan") : null;
+        if (clan == null) return;
+        String tag = str(clan, "tag");
+        String motd = str(clan, "motd");
+        if (!motd.isBlank()) {
+            Component line = Component.translatable("pwp_core.clan.chat.motd", tag, motd, str(clan, "motdBy"))
+                    .withStyle(ChatFormatting.GOLD);
+            p.sendSystemMessage(line);
+            ReportService.notice(p, line, "info");
+        }
+        String frozen = str(clan, "frozenReason");
+        if (!frozen.isBlank()) {
+            p.sendSystemMessage(Component.translatable("pwp_core.clan.chat.frozen", tag, frozen)
+                    .withStyle(ChatFormatting.RED));
+        }
+    }
+
     private static void apply(UUID uuid, JsonObject me) {
         JsonObject clan = me.has("clan") && me.get("clan").isJsonObject() ? me.getAsJsonObject("clan") : null;
         if (clan == null) INFO.remove(uuid);
@@ -145,6 +170,21 @@ public final class ClanService {
                             clan.get("id").getAsLong(),
                             str(clan, "tag"),
                             clan.has("tagColor") ? clan.get("tagColor").getAsInt() : 0));
+    }
+
+    /**
+     * После действия модерации: перечитать клан у всех его бойцов на этом сервере и у цели (исключённого, нового главы)
+     * — тег в Tab и чате, заморозка и роль меняются сразу.
+     */
+    public static void afterModeration(MinecraftServer server, long clanId, String target) {
+        for (ServerPlayer p : new ArrayList<>(server.getPlayerList().getPlayers())) {
+            Info i = INFO.get(p.getUUID());
+            boolean member = i != null && i.clanId() == clanId;
+            if ((member || p.getStringUUID().equalsIgnoreCase(target)) && !Bots.isBot(p)) {
+                reload(p, false);
+                DataRequests.refresh(p, TYPE);
+            }
+        }
     }
 
     private static void reloadIfOnline(MinecraftServer server, String uuid, String toastKey, Object... args) {
@@ -186,6 +226,12 @@ public final class ClanService {
         return state.toString();
     }
 
+    /** Тип {@link #JOURNAL_TYPE}: журнал клана из core (право проверяет core). */
+    public static CompletableFuture<JsonObject> fetchJournal(ServerPlayer p) {
+        if (Bots.isBot(p) || !CoreApi.isConfigured()) return DataRequests.empty();
+        return CoreApi.clanJournal(p.getStringUUID());
+    }
+
     // ───────────────────────────── действия ─────────────────────────────
 
     /** Действие из GUI/команды; тело — поля действия, {@code uuid} ставится здесь. */
@@ -202,13 +248,18 @@ public final class ClanService {
                 return;
             }
         }
-        if (action.equals("edit") && body.has("description") && !ChatGuard.isClean(str(body, "description"))) {
-            deny(p, "bad_words");
-            return;
+        // тексты, которые увидят другие: описание, объявление, «о себе» в заявке
+        for (String field : new String[] {"description", "text", "message"}) {
+            if (body.has(field) && !ChatGuard.isClean(str(body, field))) {
+                deny(p, "bad_words");
+                return;
+            }
         }
         Info before = INFO.get(p.getUUID());
         body.addProperty("uuid", p.getStringUUID());
-        ServerThread.thenForPlayer(CoreApi.clanAction(action, body), p, (online, resp) -> {
+        // политика набора и мин. уровень — тот же эндпоинт, что описание (core различает по полям)
+        String endpoint = action.equals("settings") ? "edit" : action;
+        ServerThread.thenForPlayer(CoreApi.clanAction(endpoint, body), p, (online, resp) -> {
             if (resp == null) {
                 deny(online, "offline");
                 return;
@@ -222,6 +273,11 @@ public final class ClanService {
             }
             JsonObject d = CoreApi.dataObject(resp);
             String ok = action.equals("member") ? "member." + str(body, "action") : action.replace('/', '_');
+            if (action.equals("apply")
+                    && d != null
+                    && d.has("joined")
+                    && d.get("joined").getAsBoolean()) ok = "joined";
+            if (action.equals("motd") && str(body, "text").isBlank()) ok = "motd_cleared";
             if (action.equals("answer"))
                 ok = d != null && d.has("joined") && d.get("joined").getAsBoolean() ? "joined" : "answered";
             if (action.equals("challenge/answer"))
@@ -268,12 +324,16 @@ public final class ClanService {
             }
             case "member" -> {
                 if (d != null) {
-                    boolean kick = "kick".equals(str(body, "action"));
-                    reloadIfOnline(
-                            server,
-                            str(d, "target"),
-                            kick ? "pwp_core.clan.toast.kicked" : "pwp_core.clan.toast.role",
-                            tag);
+                    String act = str(body, "action");
+                    String toast =
+                            switch (act) {
+                                case "kick" -> "pwp_core.clan.toast.kicked";
+                                case "mute" -> "pwp_core.clan.toast.muted";
+                                case "unmute" -> "pwp_core.clan.toast.unmuted";
+                                default -> "pwp_core.clan.toast.role";
+                            };
+                    if (act.equals("mute")) reloadIfOnline(server, str(d, "target"), toast, tag, str(body, "minutes"));
+                    else reloadIfOnline(server, str(d, "target"), toast, tag);
                 }
             }
             case "color" -> {

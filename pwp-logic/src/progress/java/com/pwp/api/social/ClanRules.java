@@ -23,8 +23,16 @@ public final class ClanRules {
     public static final int MAX_OFFICERS = 5;
     /** Заявок у игрока одновременно. */
     public static final int MAX_APPLICATIONS = 5;
-    /** Уровень, с которого можно создать клан (не однодневки). */
-    public static final int MIN_LEVEL_CREATE = 3;
+    /**
+     * Клан надо заслужить (решение владельца 05.12): ~неделя активной игры. Уровень 5 — это 10 000 XP по {@code
+     * LevelCurve}, ~12–14 матчей по ~800 XP; 7 разных дней с матчами; 1000 Coins (~10 матчей) списываются при создании.
+     * Всё правится в «Настройках сообщества» ({@link SocialConfig}).
+     */
+    public static final int MIN_LEVEL_CREATE = 5;
+    /** Разных дней с сыгранными матчами, чтобы создать клан. */
+    public static final int MIN_PLAY_DAYS_CREATE = 7;
+    /** Цена создания клана в Coins (списывается вместе с созданием). */
+    public static final int CREATE_PRICE = 1000;
 
     public static final long DAY_MS = 24L * 60 * 60 * 1000;
     /** Приглашение и заявка живут 7 дней. */
@@ -35,19 +43,37 @@ public final class ClanRules {
     public static final long RENAME_COOLDOWN_MS = 30 * DAY_MS;
     /** Сезон рейтинга — последние 30 дней. */
     public static final int SEASON_DAYS = 30;
+    /** Новобранец — первые сутки в клане: не повышают, не передают главу, не ставят в состав вызова и турнира. */
+    public static final long RECRUIT_MS = DAY_MS;
+
+    public static final int MOTD_MAX = 200;
+    /** «О себе» в заявке. */
+    public static final int JOIN_MESSAGE_MAX = 80;
+
+    public static final int MIN_JOIN_LEVEL_MAX = 50;
+    /** Записей журнала для офицеров. */
+    public static final int JOURNAL_MAX = 100;
+    /** Варианты мута в чате клана, минуты. */
+    private static final int[] MUTE_MINUTES = {15, 60, 1440};
 
     private ClanRules() {}
 
-    /** Роль в клане (по старшинству). */
+    /**
+     * Роль в клане (по старшинству). В БД хранится имя, не номер: порядок можно расширять, {@code DEPUTY} встал между
+     * офицером и главой ({@code docs/CLAN_ROLES_PLAN.md} §1).
+     */
     public enum Role {
         MEMBER,
         OFFICER,
+        /** Заместитель главы: настройки клана, офицеры, Discord; не распускает и не передаёт главенство. */
+        DEPUTY,
         LEADER;
 
         public static Role of(String s) {
             if (s == null) return MEMBER;
             return switch (s.trim().toUpperCase(Locale.ROOT)) {
                 case "LEADER" -> LEADER;
+                case "DEPUTY" -> DEPUTY;
                 case "OFFICER" -> OFFICER;
                 default -> MEMBER;
             };
@@ -56,6 +82,16 @@ public final class ClanRules {
         public boolean atLeast(Role r) {
             return ordinal() >= r.ordinal();
         }
+
+        /** Строго старше {@code r} (null — да). */
+        public boolean above(Role r) {
+            return r == null || ordinal() > r.ordinal();
+        }
+
+        /** Ключ lang названия роли: {@code pwp_core.clan.role.<имя>}. */
+        public String labelKey() {
+            return "pwp_core.clan.role." + name().toLowerCase(Locale.ROOT);
+        }
     }
 
     /** Действие над кланом/бойцом. */
@@ -63,17 +99,29 @@ public final class ClanRules {
         /** Пригласить игрока или принять его заявку. */
         INVITE,
         KICK,
-        /** Боец → офицер. */
+        /** На ступень выше: боец → офицер → заместитель. */
         PROMOTE,
-        /** Офицер → боец. */
+        /** На ступень ниже: заместитель → офицер → боец. */
         DEMOTE,
         /** Передать главу. */
         TRANSFER,
-        /** Описание и «набор открыт». */
+        /** Описание клана. */
         EDIT,
         RENAME,
         DISBAND,
-        LEAVE
+        LEAVE,
+        /** Объявление клана (MOTD). */
+        SET_MOTD,
+        /** Политика набора и минимальный уровень. */
+        SET_POLICY,
+        SET_COLOR,
+        /** Мут в чате клана. */
+        MUTE,
+        UNMUTE,
+        /** Привязать/отвязать канал Discord. */
+        DISCORD,
+        /** Полный журнал клана. */
+        VIEW_JOURNAL
     }
 
     // ───────────────────────────── тег и имя ─────────────────────────────
@@ -142,9 +190,23 @@ public final class ClanRules {
 
     /** Описание: до {@link #DESC_MAX}, переводы строк → пробел; null → пусто. */
     public static String normalizeDesc(String raw) {
+        return oneLine(raw, DESC_MAX);
+    }
+
+    /** Объявление клана: до {@link #MOTD_MAX}, одной строкой. */
+    public static String normalizeMotd(String raw) {
+        return oneLine(raw, MOTD_MAX);
+    }
+
+    /** «О себе» в заявке: до {@link #JOIN_MESSAGE_MAX}, одной строкой. */
+    public static String normalizeJoinMessage(String raw) {
+        return oneLine(raw, JOIN_MESSAGE_MAX);
+    }
+
+    private static String oneLine(String raw, int max) {
         if (raw == null) return "";
         String t = raw.replace('\n', ' ').replace('\r', ' ').trim();
-        return t.length() > DESC_MAX ? t.substring(0, DESC_MAX) : t;
+        return t.length() > max ? t.substring(0, max) : t;
     }
 
     // ───────────────────────────── права ─────────────────────────────
@@ -154,30 +216,23 @@ public final class ClanRules {
      * null.
      */
     public static String deny(Action action, Role actor, Role target) {
-        if (actor == null) return "not_member";
-        return switch (action) {
-            case INVITE -> actor.atLeast(Role.OFFICER) ? null : "no_rights";
-            case KICK -> {
-                if (target == null) yield "not_member";
-                if (target == Role.LEADER) yield "kick_leader";
-                if (actor == Role.LEADER) yield null;
-                yield actor == Role.OFFICER && target == Role.MEMBER ? null : "no_rights";
-            }
-            case PROMOTE -> {
-                if (actor != Role.LEADER) yield "no_rights";
-                yield target == Role.MEMBER ? null : "bad_target";
-            }
-            case DEMOTE -> {
-                if (actor != Role.LEADER) yield "no_rights";
-                yield target == Role.OFFICER ? null : "bad_target";
-            }
-            case TRANSFER -> {
-                if (actor != Role.LEADER) yield "no_rights";
-                yield target == null || target == Role.LEADER ? "bad_target" : null;
-            }
-            case EDIT, RENAME, DISBAND -> actor == Role.LEADER ? null : "no_rights";
-            case LEAVE -> actor == Role.LEADER ? "leader_leave" : null;
-        };
+        return ClanPermissions.deny(action, actor, target);
+    }
+
+    /** Новобранец ли: вступил меньше {@link #RECRUIT_MS} назад (метки вступления нет — нет). */
+    public static boolean isRecruit(long joinedAt, long now) {
+        return joinedAt > 0 && now - joinedAt < RECRUIT_MS;
+    }
+
+    /** Варианты мута в чате клана, минуты (копия). */
+    public static int[] muteMinutes() {
+        return MUTE_MINUTES.clone();
+    }
+
+    /** Можно ли мут на столько минут (только варианты {@link #muteMinutes}). */
+    public static boolean muteMinutesValid(int minutes) {
+        for (int m : MUTE_MINUTES) if (m == minutes) return true;
+        return false;
     }
 
     /** Мс до конца кулдауна смены клана (0 — можно). */
@@ -204,12 +259,44 @@ public final class ClanRules {
         return createDeny(level, inClan, cooldownLeft, MIN_LEVEL_CREATE);
     }
 
-    /** То же с порогом уровня из настроек ({@link SocialConfig#CLAN_MIN_LEVEL}). */
+    /** То же с порогом уровня из настроек ({@link SocialConfig#CLAN_MIN_LEVEL}); дни и Coins не проверяются. */
     public static String createDeny(int level, boolean inClan, long cooldownLeft, int minLevel) {
+        return createDeny(inClan, cooldownLeft, new CreateNeeds(level, minLevel, 0, 0, 0, 0));
+    }
+
+    /**
+     * Полная проверка создания: уже в клане, кулдаун, затем «заслужить» — уровень ({@code low_level}), игровые дни
+     * ({@code few_days}), Coins ({@code no_coins}). Тег/имя проверяются отдельно.
+     */
+    public static String createDeny(boolean inClan, long cooldownLeft, CreateNeeds n) {
         if (inClan) return "already_in_clan";
         if (cooldownLeft > 0) return "cooldown";
-        if (level < minLevel) return "low_level";
+        if (!n.levelOk()) return "low_level";
+        if (!n.daysOk()) return "few_days";
+        if (!n.coinsOk()) return "no_coins";
         return null;
+    }
+
+    /**
+     * Что нужно, чтобы создать клан, и что есть у игрока: core проверяет по нему, экран рисует по нему список
+     * «уровень / дни / Coins». Пороги ≤ 0 — условие выключено.
+     */
+    public record CreateNeeds(int level, int minLevel, int playDays, int minPlayDays, long coins, long price) {
+        public boolean levelOk() {
+            return level >= minLevel;
+        }
+
+        public boolean daysOk() {
+            return minPlayDays <= 0 || playDays >= minPlayDays;
+        }
+
+        public boolean coinsOk() {
+            return price <= 0 || coins >= price;
+        }
+
+        public boolean ready() {
+            return levelOk() && daysOk() && coinsOk();
+        }
     }
 
     /** Можно ли вступить (по приглашению или заявке): уже в клане, кулдаун, клан полон. */

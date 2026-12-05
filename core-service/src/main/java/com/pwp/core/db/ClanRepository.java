@@ -1,6 +1,9 @@
 package com.pwp.core.db;
 
+import com.pwp.api.social.ClanJoinPolicy;
+import com.pwp.api.social.ClanJoinPolicy.Policy;
 import com.pwp.api.social.ClanLevels;
+import com.pwp.api.social.ClanPermissions;
 import com.pwp.api.social.ClanRules;
 import com.pwp.api.social.ClanRules.Action;
 import com.pwp.api.social.ClanRules.Role;
@@ -40,9 +43,22 @@ public final class ClanRepository {
             long pendingAt,
             long xp,
             int elo,
-            int tagColor) {
+            int tagColor,
+            String motd,
+            String motdBy,
+            long motdAt,
+            int joinPolicy,
+            int minJoinLevel,
+            boolean frozen,
+            String frozenReason,
+            long leaderWarnedAt) {
         public int level() {
             return ClanLevels.level(xp);
+        }
+
+        /** Набор: {@code join_policy} или по старому флагу {@code recruiting}. */
+        public Policy policy() {
+            return ClanJoinPolicy.of(joinPolicy, recruiting);
         }
     }
 
@@ -59,7 +75,7 @@ public final class ClanRepository {
 
     public record Request(
             long id, long clanId, String tag, String clanName, String uuid, String name, String kind, String byName,
-            long createdAt) {}
+            long createdAt, String message) {}
 
     /** Сообщение чата клана; {@code source} — пусто (игра) или {@code ds} (из Discord). */
     public record Chat(long id, long clanId, String name, String text, long createdAt, String source) {}
@@ -69,7 +85,7 @@ public final class ClanRepository {
 
     // ───────────────────────────── чтение ─────────────────────────────
 
-    private static Clan clan(ResultSet rs) throws SQLException {
+    static Clan clan(ResultSet rs) throws SQLException {
         return new Clan(
                 rs.getLong("id"),
                 rs.getString("tag"),
@@ -84,7 +100,52 @@ public final class ClanRepository {
                 rs.getLong("pending_at"),
                 rs.getLong("xp"),
                 rs.getInt("elo"),
-                rs.getInt("tag_color"));
+                rs.getInt("tag_color"),
+                rs.getString("motd"),
+                rs.getString("motd_by"),
+                rs.getLong("motd_at"),
+                rs.getInt("join_policy"),
+                rs.getInt("min_join_level"),
+                rs.getInt("frozen") != 0,
+                rs.getString("frozen_reason"),
+                rs.getLong("leader_warned_at"));
+    }
+
+    /** Клан заморожен модерацией: нельзя приглашать, принимать, писать в чат, вызывать, заявляться в турнир. */
+    static boolean frozen(Connection c, long clanId) throws SQLException {
+        return clanId != 0 && count(c, "SELECT COUNT(*) FROM clans WHERE id = ? AND frozen = 1", clanId) > 0;
+    }
+
+    /** Вступил ли игрок меньше суток назад ({@link ClanRules#isRecruit}). */
+    static boolean recruit(Connection c, String uuid, long now) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("SELECT joined_at FROM clan_members WHERE uuid = ?")) {
+            ps.setString(1, uuid);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() && ClanRules.isRecruit(rs.getLong(1), now);
+            }
+        }
+    }
+
+    /** Мут в чате клана до (мс) или 0. */
+    static long mutedUntil(Connection c, long clanId, String uuid, long now) throws SQLException {
+        try (PreparedStatement ps =
+                c.prepareStatement("SELECT until_at FROM clan_mutes WHERE clan_id = ? AND uuid = ? AND until_at > ?")) {
+            bind(ps, new Object[] {clanId, uuid, now});
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getLong(1) : 0;
+            }
+        }
+    }
+
+    /** Занятость ступеней клана для {@link ClanPermissions#capacityDeny}. */
+    static ClanPermissions.Capacity capacity(Connection c, Clan clan) throws SQLException {
+        int officers = count(c, "SELECT COUNT(*) FROM clan_members WHERE clan_id = ? AND role = 'OFFICER'", clan.id());
+        int deputies = count(c, "SELECT COUNT(*) FROM clan_members WHERE clan_id = ? AND role = 'DEPUTY'", clan.id());
+        return new ClanPermissions.Capacity(
+                officers,
+                ClanLevels.officers(clan.level(), cfg()),
+                deputies,
+                ClanLevels.deputies(clan.level(), cfg()));
     }
 
     static Clan clanById(Connection c, long id) throws SQLException {
@@ -193,7 +254,8 @@ public final class ClanRepository {
                 rs.getString("nick"),
                 rs.getString("kind"),
                 rs.getString("by_nick"),
-                rs.getLong("created_at"));
+                rs.getLong("created_at"),
+                rs.getString("message"));
     }
 
     private static final String REQ_SELECT = "SELECT r.*, c.tag, c.name AS cname, COALESCE(p.nickname, '?') AS nick, "
@@ -247,25 +309,81 @@ public final class ClanRepository {
         String name = ClanRules.normalizeName(rawName);
         if (name == null) return new Created("bad_name", 0);
         try (Connection c = DatabaseManager.getConnection()) {
-            String deny = ClanRules.createDeny(
-                    level, clanOf(c, uuid) != 0, cooldownLeft(c, uuid, now), cfg().get(SocialConfig.CLAN_MIN_LEVEL));
+            ClanRules.CreateNeeds needs = createNeeds(c, uuid, level);
+            String deny = ClanRules.createDeny(clanOf(c, uuid) != 0, cooldownLeft(c, uuid, now), needs);
             if (deny != null) return new Created(deny, 0);
             if (tagTaken(c, tag, 0)) return new Created("tag_taken", 0);
-            long id;
-            try (PreparedStatement ps = c.prepareStatement(
-                    "INSERT INTO clans (tag, tag_key, name, leader_uuid, created_at) VALUES (?, ?, ?, ?, ?)",
-                    Statement.RETURN_GENERATED_KEYS)) {
-                bind(ps, new Object[] {tag, ClanRules.tagKey(tag), name, uuid, now});
-                ps.executeUpdate();
-                try (ResultSet rs = ps.getGeneratedKeys()) {
-                    rs.next();
-                    id = rs.getLong(1);
+            // Coins и клан — одной транзакцией: не списать без клана и не создать бесплатно при гонке трат
+            c.setAutoCommit(false);
+            try {
+                if (needs.price() > 0
+                        && update(
+                                        c,
+                                        "UPDATE player_currency SET coins = coins - ?, total_spent = total_spent + ?"
+                                                + " WHERE uuid = ? AND coins >= ?",
+                                        needs.price(),
+                                        needs.price(),
+                                        uuid,
+                                        needs.price())
+                                == 0) {
+                    c.rollback();
+                    return new Created("no_coins", 0);
                 }
+                long id;
+                try (PreparedStatement ps = c.prepareStatement(
+                        "INSERT INTO clans (tag, tag_key, name, leader_uuid, created_at) VALUES (?, ?, ?, ?, ?)",
+                        Statement.RETURN_GENERATED_KEYS)) {
+                    bind(ps, new Object[] {tag, ClanRules.tagKey(tag), name, uuid, now});
+                    ps.executeUpdate();
+                    try (ResultSet rs = ps.getGeneratedKeys()) {
+                        rs.next();
+                        id = rs.getLong(1);
+                    }
+                }
+                update(c, "INSERT INTO clan_members (uuid, clan_id, role, joined_at) VALUES (?, ?, 'LEADER', ?)", uuid, id, now);
+                update(c, "DELETE FROM clan_requests WHERE uuid = ?", uuid);
+                history(c, id, "create", nick(c, uuid), "", now);
+                c.commit();
+                return new Created(null, id);
+            } catch (SQLException e) {
+                c.rollback();
+                throw e;
+            } finally {
+                c.setAutoCommit(true);
             }
-            update(c, "INSERT INTO clan_members (uuid, clan_id, role, joined_at) VALUES (?, ?, 'LEADER', ?)", uuid, id, now);
-            update(c, "DELETE FROM clan_requests WHERE uuid = ?", uuid);
-            history(c, id, "create", nick(c, uuid), "", now);
-            return new Created(null, id);
+        }
+    }
+
+    /**
+     * Что нужно для своего клана и что есть у игрока (клан надо заслужить, {@link ClanRules#MIN_LEVEL_CREATE}): уровень,
+     * разные дни с сыгранными матчами ({@code match_players} × дата конца {@code match_history}), Coins на счету.
+     */
+    static ClanRules.CreateNeeds createNeeds(Connection c, String uuid, int level) throws SQLException {
+        return new ClanRules.CreateNeeds(
+                level,
+                cfg().get(SocialConfig.CLAN_MIN_LEVEL),
+                playDays(c, uuid),
+                cfg().get(SocialConfig.CLAN_MIN_PLAY_DAYS),
+                coins(c, uuid),
+                cfg().get(SocialConfig.CLAN_CREATE_PRICE));
+    }
+
+    /** Разных дней, в которые игрок доиграл хотя бы один матч (записанный в {@code match_players}). */
+    static int playDays(Connection c, String uuid) throws SQLException {
+        return count(
+                c,
+                "SELECT COUNT(DISTINCT DATE(mh.ended_at)) FROM match_players mp JOIN match_history mh ON mh."
+                        + MatchHistorySchema.id()
+                        + " = mp.match_id WHERE mp.uuid = ?",
+                uuid);
+    }
+
+    static long coins(Connection c, String uuid) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("SELECT coins FROM player_currency WHERE uuid = ?")) {
+            ps.setString(1, uuid);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getLong(1) : 0;
+            }
         }
     }
 
@@ -290,6 +408,7 @@ public final class ClanRepository {
             long clanId = clanOf(c, actor);
             String deny = ClanRules.deny(Action.INVITE, clanId == 0 ? null : roleOf(c, actor, clanId), null);
             if (deny != null) return deny;
+            if (frozen(c, clanId)) return "clan_frozen";
             if (actor.equalsIgnoreCase(target)) return "self";
             if (clanOf(c, target) != 0) return "target_in_clan";
             if (memberCount(c, clanId) >= slots(clanById(c, clanId))) return "full";
@@ -298,16 +417,35 @@ public final class ClanRepository {
                 if (APPLY.equals(existing.kind())) return join(c, clanId, target, now, nick(c, actor));
                 return "already_sent";
             }
-            putRequest(c, clanId, target, INVITE, actor, now);
+            putRequest(c, clanId, target, INVITE, actor, "", now);
             return null;
         }
     }
 
-    /** Заявка в клан по тегу. Встречное приглашение — сразу вступление. */
+    /** Заявка в клан по тегу (без текста и уровня — старый мод). */
     public static synchronized String apply(String uuid, String rawTag, long now) throws SQLException {
+        return apply(uuid, rawTag, "", Integer.MAX_VALUE, now).deny();
+    }
+
+    /** Итог заявки: отказ или null; {@code joined} — открытый набор принял сразу. */
+    public record Applied(String deny, boolean joined) {}
+
+    /**
+     * Заявка в клан по тегу с «о себе» ({@link ClanRules#JOIN_MESSAGE_MAX}). Встречное приглашение — сразу вступление;
+     * открытый набор ({@link Policy#OPEN}) — тоже сразу, если уровень игрока не ниже порога клана.
+     */
+    public static synchronized Applied apply(String uuid, String rawTag, String message, int level, long now)
+            throws SQLException {
         try (Connection c = DatabaseManager.getConnection()) {
             Clan clan = clanByTag(c, rawTag);
-            if (clan == null) return "no_clan";
+            if (clan == null) return new Applied("no_clan", false);
+            String d = applyInner(c, clan, uuid, message, level, now);
+            return d == null && clanOf(c, uuid) == clan.id() ? new Applied(null, true) : new Applied(d, false);
+        }
+    }
+
+    private static String applyInner(Connection c, Clan clan, String uuid, String message, int level, long now)
+            throws SQLException {
             String deny = ClanRules.joinDeny(
                     clanOf(c, uuid) != 0, cooldownLeft(c, uuid, now), memberCount(c, clan.id()), slots(clan));
             if (deny != null) return deny;
@@ -316,16 +454,20 @@ public final class ClanRepository {
                 if (INVITE.equals(existing.kind())) return join(c, clan.id(), uuid, now, existing.byName());
                 return "already_sent";
             }
-            if (!clan.recruiting()) return "closed";
+            if (clan.frozen()) return "clan_frozen";
+            Policy policy = clan.policy();
+            boolean open = policy == Policy.OPEN;
+            String pd = ClanJoinPolicy.joinDeny(policy, open, level, clan.minJoinLevel(), false);
+            if (pd != null) return pd;
+            if (open) return join(c, clan.id(), uuid, now, nick(c, uuid));
             int mine = count(
                     c,
                     "SELECT COUNT(*) FROM clan_requests WHERE uuid = ? AND kind = 'apply' AND created_at > ?",
                     uuid,
                     now - ClanRules.REQUEST_TTL_MS);
             if (mine >= ClanRules.MAX_APPLICATIONS) return "too_many_applications";
-            putRequest(c, clan.id(), uuid, APPLY, uuid, now);
+            putRequest(c, clan.id(), uuid, APPLY, uuid, ClanRules.normalizeJoinMessage(message), now);
             return null;
-        }
     }
 
     /** Итог ответа: отказ, принят ли игрок в клан, кому сообщить. */
@@ -362,18 +504,20 @@ public final class ClanRepository {
         return l.isEmpty() ? null : l.get(0);
     }
 
-    private static void putRequest(Connection c, long clanId, String uuid, String kind, String by, long now)
+    private static void putRequest(
+            Connection c, long clanId, String uuid, String kind, String by, String message, long now)
             throws SQLException {
         // просроченная запись той же пары мешает UNIQUE — заменяем
         update(c, "DELETE FROM clan_requests WHERE clan_id = ? AND uuid = ?", clanId, uuid);
         update(
                 c,
-                "INSERT INTO clan_requests (clan_id, uuid, kind, by_uuid, created_at) VALUES (?, ?, ?, ?, ?)",
+                "INSERT INTO clan_requests (clan_id, uuid, kind, by_uuid, created_at, message) VALUES (?, ?, ?, ?, ?, ?)",
                 clanId,
                 uuid,
                 kind,
                 by,
-                now);
+                now,
+                message == null ? "" : message);
         update(c, "DELETE FROM clan_requests WHERE created_at < ?", now - ClanRules.REQUEST_TTL_MS);
     }
 
@@ -381,16 +525,30 @@ public final class ClanRepository {
         String deny = ClanRules.joinDeny(
                 clanOf(c, uuid) != 0, cooldownLeft(c, uuid, now), memberCount(c, clanId), slots(clanById(c, clanId)));
         if (deny != null) return deny;
+        if (frozen(c, clanId)) return "clan_frozen";
         update(c, "INSERT INTO clan_members (uuid, clan_id, role, joined_at) VALUES (?, ?, 'MEMBER', ?)", uuid, clanId, now);
         update(c, "DELETE FROM clan_requests WHERE uuid = ?", uuid);
         history(c, clanId, "join", by == null ? "" : by, nick(c, uuid), now);
         return null;
     }
 
-    /** Исключить, повысить, понизить, передать главу. */
+    /** Исключить, повысить, понизить, передать главу (мут — {@link #member(String, String, Action, int, long)}). */
     public static synchronized String member(String actor, String target, Action action, long now) throws SQLException {
-        if (action != Action.KICK && action != Action.PROMOTE && action != Action.DEMOTE && action != Action.TRANSFER)
-            return "bad_target";
+        return member(actor, target, action, 0, now);
+    }
+
+    /**
+     * Действие над бойцом по {@link ClanPermissions}: исключить, повысить/понизить на ступень, передать главу, мут на
+     * {@code minutes} ({@link ClanRules#muteMinutesValid}) или снять мут.
+     */
+    public static synchronized String member(String actor, String target, Action action, int minutes, long now)
+            throws SQLException {
+        if (action != Action.KICK
+                && action != Action.PROMOTE
+                && action != Action.DEMOTE
+                && action != Action.TRANSFER
+                && action != Action.MUTE
+                && action != Action.UNMUTE) return "bad_target";
         try (Connection c = DatabaseManager.getConnection()) {
             long clanId = clanOf(c, actor);
             if (clanId == 0) return "not_member";
@@ -398,28 +556,58 @@ public final class ClanRepository {
             Role t = actor.equalsIgnoreCase(target) ? null : roleOf(c, target, clanId);
             String deny = ClanRules.deny(action, a, t);
             if (deny != null) return deny;
+            Clan clan = clanById(c, clanId);
             String an = nick(c, actor);
             String tn = nick(c, target);
             switch (action) {
                 case KICK -> {
                     update(c, "DELETE FROM clan_members WHERE uuid = ?", target);
+                    update(c, "DELETE FROM clan_mutes WHERE uuid = ?", target);
                     setCooldown(c, target, now);
                     history(c, clanId, "kick", an, tn, now);
                 }
                 case PROMOTE -> {
-                    if (count(c, "SELECT COUNT(*) FROM clan_members WHERE clan_id = ? AND role = 'OFFICER'", clanId)
-                            >= ClanLevels.officers(clanById(c, clanId).level(), cfg())) return "officers_full";
-                    update(c, "UPDATE clan_members SET role = 'OFFICER' WHERE uuid = ?", target);
-                    history(c, clanId, "promote", an, tn, now);
+                    String d = ClanPermissions.promoteDeny(a, t, recruit(c, target, now));
+                    Role to = ClanPermissions.promotesTo(t);
+                    if (d == null) d = ClanPermissions.capacityDeny(to, capacity(c, clan));
+                    if (d != null) return d;
+                    update(c, "UPDATE clan_members SET role = ? WHERE uuid = ?", to.name(), target);
+                    history(c, clanId, to == Role.DEPUTY ? "promote_deputy" : "promote", an, tn, now);
                 }
                 case DEMOTE -> {
-                    update(c, "UPDATE clan_members SET role = 'MEMBER' WHERE uuid = ?", target);
-                    history(c, clanId, "demote", an, tn, now);
+                    Role to = ClanPermissions.demotesTo(t);
+                    update(c, "UPDATE clan_members SET role = ? WHERE uuid = ?", to.name(), target);
+                    history(c, clanId, t == Role.DEPUTY ? "demote_officer" : "demote", an, tn, now);
+                }
+                case MUTE -> {
+                    if (!ClanRules.muteMinutesValid(minutes)) return "bad_target";
+                    update(
+                            c,
+                            "REPLACE INTO clan_mutes (clan_id, uuid, until_at, by_name, created_at) VALUES (?, ?, ?, ?, ?)",
+                            clanId,
+                            target,
+                            now + minutes * 60_000L,
+                            clip(an, 32),
+                            now);
+                    history(c, clanId, "mute", an, tn, String.valueOf(minutes), now);
+                }
+                case UNMUTE -> {
+                    update(c, "DELETE FROM clan_mutes WHERE clan_id = ? AND uuid = ?", clanId, target);
+                    history(c, clanId, "unmute", an, tn, now);
                 }
                 default -> {
-                    update(c, "UPDATE clan_members SET role = 'OFFICER' WHERE uuid = ?", actor);
+                    String d = ClanPermissions.transferDeny(a, t, recruit(c, target, now));
+                    if (d != null) return d;
+                    ClanPermissions.Capacity cap = capacity(c, clan);
+                    // цель-заместитель освобождает своё место: бывший глава может занять его
+                    if (t == Role.DEPUTY) {
+                        cap = new ClanPermissions.Capacity(
+                                cap.officers(), cap.officersMax(), cap.deputies() - 1, cap.deputiesMax());
+                    }
+                    Role former = ClanPermissions.formerLeaderRole(cap);
+                    update(c, "UPDATE clan_members SET role = ? WHERE uuid = ?", former.name(), actor);
                     update(c, "UPDATE clan_members SET role = 'LEADER' WHERE uuid = ?", target);
-                    update(c, "UPDATE clans SET leader_uuid = ? WHERE id = ?", target, clanId);
+                    update(c, "UPDATE clans SET leader_uuid = ?, leader_warned_at = 0 WHERE id = ?", target, clanId);
                     history(c, clanId, "transfer", an, tn, now);
                 }
             }
@@ -439,6 +627,7 @@ public final class ClanRepository {
                 return null;
             }
             update(c, "DELETE FROM clan_members WHERE uuid = ?", uuid);
+            update(c, "DELETE FROM clan_mutes WHERE uuid = ?", uuid);
             setCooldown(c, uuid, now);
             history(c, clanId, "leave", nick(c, uuid), "", now);
             return null;
@@ -466,7 +655,7 @@ public final class ClanRepository {
         }
     }
 
-    private static void disband(Connection c, long clanId, String leader, long now) throws SQLException {
+    static void disband(Connection c, long clanId, String leader, long now) throws SQLException {
         update(c, "UPDATE clans SET disbanded = 1, tag_key = NULL, pending_tag = '', pending_name = '' WHERE id = ?", clanId);
         update(c, "DELETE FROM clan_members WHERE clan_id = ?", clanId);
         update(c, "DELETE FROM clan_requests WHERE clan_id = ?", clanId);
@@ -476,15 +665,57 @@ public final class ClanRepository {
         }
     }
 
-    /** Описание и «набор открыт» (глава). */
+    /** Описание и «набор открыт» (старый мод): флаг сводится к политике «по заявке»/«закрыт». */
     public static synchronized String edit(String uuid, String description, Boolean recruiting) throws SQLException {
+        Integer policy = recruiting == null ? null : (recruiting ? Policy.REQUEST : Policy.CLOSED).ordinal();
+        return settings(uuid, description, policy, null, System.currentTimeMillis());
+    }
+
+    /**
+     * Настройки клана (заместитель+): описание, политика набора ({@link Policy#ordinal}), порог уровня. null — поле не
+     * менять. Флаг {@code recruiting} пишется вместе с политикой (старый код и сайт).
+     */
+    public static synchronized String settings(
+            String uuid, String description, Integer policy, Integer minLevel, long now) throws SQLException {
         try (Connection c = DatabaseManager.getConnection()) {
             long clanId = clanOf(c, uuid);
-            String deny = ClanRules.deny(Action.EDIT, clanId == 0 ? null : roleOf(c, uuid, clanId), null);
+            Role role = clanId == 0 ? null : roleOf(c, uuid, clanId);
+            String deny = ClanRules.deny(Action.EDIT, role, null);
+            if (deny == null && (policy != null || minLevel != null)) deny = ClanRules.deny(Action.SET_POLICY, role, null);
             if (deny != null) return deny;
+            Policy p = policy == null ? null : Policy.byId(policy);
+            if (policy != null && p == null) return "bad_target";
             if (description != null)
                 update(c, "UPDATE clans SET description = ? WHERE id = ?", ClanRules.normalizeDesc(description), clanId);
-            if (recruiting != null) update(c, "UPDATE clans SET recruiting = ? WHERE id = ?", recruiting ? 1 : 0, clanId);
+            if (p != null) {
+                update(
+                        c,
+                        "UPDATE clans SET join_policy = ?, recruiting = ? WHERE id = ?",
+                        p.ordinal(),
+                        ClanJoinPolicy.recruiting(p) ? 1 : 0,
+                        clanId);
+            }
+            if (minLevel != null)
+                update(c, "UPDATE clans SET min_join_level = ? WHERE id = ?", ClanJoinPolicy.clampMinLevel(minLevel), clanId);
+            if (p != null || minLevel != null) {
+                Clan clan = clanById(c, clanId);
+                history(c, clanId, "settings", nick(c, uuid), "", clan.policy().name().toLowerCase(java.util.Locale.ROOT)
+                        + " " + clan.minJoinLevel(), now);
+            }
+            return null;
+        }
+    }
+
+    /** Объявление клана (офицер+): пусто — снять. Строка в чат клана и в журнал. */
+    public static synchronized String setMotd(String uuid, String text, long now) throws SQLException {
+        try (Connection c = DatabaseManager.getConnection()) {
+            long clanId = clanOf(c, uuid);
+            String deny = ClanRules.deny(Action.SET_MOTD, clanId == 0 ? null : roleOf(c, uuid, clanId), null);
+            if (deny != null) return deny;
+            String motd = ClanRules.normalizeMotd(text);
+            String by = nick(c, uuid);
+            update(c, "UPDATE clans SET motd = ?, motd_by = ?, motd_at = ? WHERE id = ?", motd, clip(by, 32), now, clanId);
+            if (!motd.isEmpty()) history(c, clanId, "motd", by, "", motd, now);
             return null;
         }
     }
@@ -574,6 +805,8 @@ public final class ClanRepository {
         try (Connection c = DatabaseManager.getConnection()) {
             long clanId = clanOf(c, uuid);
             if (clanId == 0) return new Posted("not_member", 0, 0);
+            if (frozen(c, clanId)) return new Posted("clan_frozen", 0, 0);
+            if (mutedUntil(c, clanId, uuid, now) > 0) return new Posted("muted", 0, 0);
             long id;
             try (PreparedStatement ps = c.prepareStatement(
                     "INSERT INTO clan_chat (clan_id, uuid, name, text, created_at, source) VALUES (?, ?, ?, ?, ?, ?)",
@@ -665,6 +898,14 @@ public final class ClanRepository {
             int level = xp == null ? 1 : xp.level;
             m.put("level", level);
             m.put("minLevel", cfg().get(SocialConfig.CLAN_MIN_LEVEL));
+            if (clanId == 0) {
+                // без клана — список «заслужить клан» для экрана: дни с матчами и Coins
+                ClanRules.CreateNeeds n = createNeeds(c, uuid, level);
+                m.put("playDays", n.playDays());
+                m.put("minPlayDays", n.minPlayDays());
+                m.put("coins", n.coins());
+                m.put("price", n.price());
+            }
             List<Map<String, Object>> mine = new ArrayList<>();
             for (Request r : requestsOfPlayer(c, uuid, now)) mine.add(requestJson(r));
             m.put("requests", mine);
@@ -673,6 +914,15 @@ public final class ClanRepository {
             Role role = roleOf(c, uuid, clanId);
             Map<String, Object> cj = clanJson(c, clan, now);
             cj.put("role", role.name());
+            cj.put("motd", clan.motd());
+            cj.put("motdBy", clan.motdBy());
+            cj.put("motdAt", clan.motdAt());
+            cj.put("policy", clan.policy().ordinal());
+            cj.put("minJoinLevel", ClanJoinPolicy.clampMinLevel(clan.minJoinLevel()));
+            cj.put("frozenReason", clan.frozen() ? clan.frozenReason() : "");
+            cj.put("mutedUntil", mutedUntil(c, clanId, uuid, now));
+            boolean seesMutes = ClanRules.deny(Action.MUTE, role, Role.MEMBER) == null;
+            Map<String, Long> mutes = seesMutes ? mutes(c, clanId, now) : Map.of();
             List<Map<String, Object>> members = new ArrayList<>();
             for (Member mem : members(c, clanId)) {
                 Map<String, Object> x = new LinkedHashMap<>();
@@ -680,9 +930,15 @@ public final class ClanRepository {
                 x.put("name", mem.name());
                 x.put("role", mem.role().name());
                 x.put("joinedAt", mem.joinedAt());
+                x.put("recruit", ClanRules.isRecruit(mem.joinedAt(), now));
+                if (seesMutes) x.put("mutedUntil", mutes.getOrDefault(mem.uuid(), 0L));
                 members.add(x);
             }
             cj.put("members", members);
+            ClanPermissions.Capacity cap = capacity(c, clan);
+            cj.put("officers", cap.officers());
+            cj.put("deputies", cap.deputies());
+            cj.put("maxDeputies", cap.deputiesMax());
             if (role.atLeast(Role.OFFICER)) {
                 List<Map<String, Object>> reqs = new ArrayList<>();
                 for (Request r : requestsOfClan(c, clanId, now)) reqs.add(requestJson(r));
@@ -720,6 +976,7 @@ public final class ClanRepository {
         cj.put("nextLevelAt", ClanLevels.nextLevelAt(level));
         cj.put("elo", clan.elo());
         cj.put("tagColor", clan.tagColor());
+        cj.put("frozen", clan.frozen());
         if (!clan.pendingTag().isEmpty()) {
             cj.put("pendingTag", clan.pendingTag());
             cj.put("pendingName", clan.pendingName());
@@ -737,6 +994,7 @@ public final class ClanRepository {
         x.put("name", r.name());
         x.put("by", r.byName());
         x.put("createdAt", r.createdAt());
+        x.put("message", r.message() == null ? "" : r.message());
         return x;
     }
 
@@ -922,9 +1180,50 @@ public final class ClanRepository {
 
     /** События журнала, которые идут и в чат клана системной строкой ({@code source = sys}). */
     static final Set<String> SYSTEM_LINES = Set.of(
-            "join", "leave", "kick", "promote", "transfer", "level_up", "quest_done", "challenge_sent",
-            "challenge_got", "challenge_accepted", "challenge_declined", "challenge_won", "challenge_lost",
-            "discord_linked", "tournament");
+            "join", "leave", "kick", "promote", "promote_deputy", "transfer", "leader_auto_transfer", "motd",
+            "level_up", "quest_done", "challenge_sent", "challenge_got", "challenge_accepted", "challenge_declined",
+            "challenge_won", "challenge_lost", "discord_linked", "tournament", "admin_kick", "admin_role",
+            "admin_set_leader", "admin_freeze", "admin_unfreeze", "admin_rename");
+
+    /** События, которые не уходят в канал Discord клана: модерация и внутренние дела офицеров. */
+    public static boolean discordHidden(String kind) {
+        return kind == null
+                || kind.startsWith("admin_")
+                || kind.equals("mute")
+                || kind.equals("unmute")
+                || kind.equals("settings");
+    }
+
+    /** Действующие муты клана: uuid → до (мс). */
+    static Map<String, Long> mutes(Connection c, long clanId, long now) throws SQLException {
+        Map<String, Long> out = new LinkedHashMap<>();
+        try (PreparedStatement ps =
+                c.prepareStatement("SELECT uuid, until_at FROM clan_mutes WHERE clan_id = ? AND until_at > ?")) {
+            bind(ps, new Object[] {clanId, now});
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) out.put(rs.getString(1), rs.getLong(2));
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Журнал клана для офицеров ({@link Action#VIEW_JOURNAL}): до {@link ClanRules#JOURNAL_MAX} записей. Отказ —
+     * {@code error} в ответе.
+     */
+    public static Map<String, Object> journal(String uuid) throws SQLException {
+        Map<String, Object> m = new LinkedHashMap<>();
+        try (Connection c = DatabaseManager.getConnection()) {
+            long clanId = clanOf(c, uuid);
+            String deny = ClanRules.deny(Action.VIEW_JOURNAL, clanId == 0 ? null : roleOf(c, uuid, clanId), null);
+            if (deny != null) {
+                m.put("error", deny);
+                return m;
+            }
+            m.put("entries", feed(c, clanId, ClanRules.JOURNAL_MAX));
+        }
+        return m;
+    }
 
     private static String nz(String s) {
         return s == null ? "" : s.replace("|", "/");
@@ -990,11 +1289,11 @@ public final class ClanRepository {
         }
     }
 
-    /** Цвет тега (глава): номер палитры {@link ClanLevels#TAG_COLORS}, открытый уровнем клана. */
+    /** Цвет тега (заместитель+): номер палитры {@link ClanLevels#TAG_COLORS}, открытый уровнем клана. */
     public static synchronized String setColor(String uuid, int color) throws SQLException {
         try (Connection c = DatabaseManager.getConnection()) {
             long clanId = clanOf(c, uuid);
-            String deny = ClanRules.deny(Action.EDIT, clanId == 0 ? null : roleOf(c, uuid, clanId), null);
+            String deny = ClanRules.deny(Action.SET_COLOR, clanId == 0 ? null : roleOf(c, uuid, clanId), null);
             if (deny != null) return deny;
             Clan clan = clanById(c, clanId);
             if (!ClanLevels.colorAllowed(color, clan.level(), cfg())) return "color_locked";

@@ -358,6 +358,16 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
   новое событие — в `ClanRepository.SYSTEM_LINES` + lang `pwp_core.clan.feed.<вид>`. Уровень/задания/вызовы клана —
   `ClanLevels`/`ClanQuests`/`ChallengeRules`; бонус «вместе» к XP — `TogetherBonus` (конец матча). Мост с Discord —
   `bots/clan_bridge.py` (опрос ленты core, каналы от `/pwp-clan link`).
+- Управление кланом (Соц-3, `docs/CLAN_ROLES_PLAN.md`): роль и право в клане — только `ClanPermissions` (pwp-logic
+  `src/progress`, core и мод; меню бойца — `menuFor`, клиент — `ClientClan.Clan.can/menuFor`), не `== LEADER`/`"OFFICER"`.
+  Лестница `Role` MEMBER < OFFICER < DEPUTY < LEADER (в БД — имя), новобранец — метка `ClanRules.isRecruit`. Набор —
+  `ClanJoinPolicy` (`join_policy = -1` — старый `recruiting`); автопередача главы — `ClanSuccession` + core
+  `ClanSuccessionJob` (раз в час); создать клан — заслужить: `ClanRules.CreateNeeds` (уровень, дни с матчами,
+  Coins списываются в транзакции создания, пороги — `SocialConfig`); модерация — `ClanAdminRules` (уровень на действие) → core `ClanAdminRepository`
+  (`/api/v1/admin/clans/search|card|action`), в игре — `ClanAdmin.Act` через `AdminAction` и `ClanAdminScreen`;
+  в журнал — `actor = moderation` и причина, ник модератора — только в аудит. Письма клана — `player_inbox` вида
+  `clan` (`TicketInbox` → `pwp_core.clan.inbox.<вид>`). Событие `admin_*`/`mute`/`settings` в Discord не уходит
+  (`ClanRepository.discordHidden`).
 - Возврат в лобби после матча — только `MatchShutdown.schedule` (`MatchStatsTracker.scheduleServerShutdown` зовёт его).
 - Публичная статистика сайта — `PublicStats.aggregate` (сборка без SQL, тест `PublicStatsTest`, кэш 60 с) + `PublicStatsRepository`;
   uuid наружу не отдаётся, ник — только в рекордах. Новый график — поле в `aggregate`, рисунок — своя функция `draw*` сайта.

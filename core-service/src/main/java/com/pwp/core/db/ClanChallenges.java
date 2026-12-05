@@ -97,6 +97,8 @@ public final class ClanChallenges {
                     own != 0 && active(c, own),
                     tid != 0 && active(c, tid));
             if (deny != null) return deny;
+            // замороженный модерацией клан не вызывает и не вызывается
+            if (ClanRepository.frozen(c, own) || ClanRepository.frozen(c, tid)) return "clan_frozen";
             ClanRepository.update(
                     c,
                     "INSERT INTO clan_challenges (from_clan, to_clan, team_size, status, created_by, created_at) "
@@ -127,6 +129,8 @@ public final class ClanChallenges {
             boolean expired = ChallengeRules.expired(ch.state(), ch.createdAt(), now, cfg().challengeTtlMs());
             String deny = ChallengeRules.answerDeny(ch.state(), expired, side, role, accept);
             if (deny != null) return new Answered(deny, 0);
+            if (accept && (ClanRepository.frozen(c, ch.fromClan()) || ClanRepository.frozen(c, ch.toClan())))
+                return new Answered("clan_frozen", 0);
             String who = ClanRepository.nick(c, uuid);
             if (!accept) {
                 String st = side > 0 ? "DECLINED" : "CANCELLED";

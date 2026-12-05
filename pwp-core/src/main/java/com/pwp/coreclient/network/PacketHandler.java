@@ -21,6 +21,8 @@ public class PacketHandler {
     // 18 (05.12.2026): слои — хвост LobbyStatePacket (layer*), AdminAction.LobbyLayer* в конце
     // 19 (05.12.2026): пати лобби (PartyData.*), кланы (ClanData.*) и турниры (TournamentData.*), docs/SOCIAL_PLAN.md
     // 20 (05.12.2026): «Соц-2» — друзья и ЛС (FriendData.*), цвет тега и вызовы кланов, настройки сообщества админу
+    // (05.12.2026): «Соц-3» — ClanData.Mute/Motd/Settings/ApplyNote и ClanAdmin.Act в конце; старый клиент их не
+    // шлёт — версия та же
     private static final String PROTOCOL_VERSION = "20";
     public static final SimpleChannel INSTANCE = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(CoreClientMod.MODID, "network"),
@@ -370,6 +372,26 @@ public class PacketHandler {
                         com.pwp.coreclient.network.data.SocialAdmin.Set.class,
                         com.pwp.coreclient.network.data.SocialAdmin.Set::encode,
                         com.pwp.coreclient.network.data.SocialAdmin.Set::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.ClanData.Mute.class,
+                        com.pwp.coreclient.network.data.ClanData.Mute::encode,
+                        com.pwp.coreclient.network.data.ClanData.Mute::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.ClanData.Motd.class,
+                        com.pwp.coreclient.network.data.ClanData.Motd::encode,
+                        com.pwp.coreclient.network.data.ClanData.Motd::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.ClanData.Settings.class,
+                        com.pwp.coreclient.network.data.ClanData.Settings::encode,
+                        com.pwp.coreclient.network.data.ClanData.Settings::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.ClanData.ApplyNote.class,
+                        com.pwp.coreclient.network.data.ClanData.ApplyNote::encode,
+                        com.pwp.coreclient.network.data.ClanData.ApplyNote::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.ClanAdmin.Act.class,
+                        com.pwp.coreclient.network.data.ClanAdmin.Act::encode,
+                        com.pwp.coreclient.network.data.ClanAdmin.Act::decode)
                 .nextId();
     }
 }
