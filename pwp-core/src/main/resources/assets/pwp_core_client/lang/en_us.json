@@ -1,5 +1,11 @@
 {
     "pwp_core.ui.loading": "Loading...",
+    "pwp_core.social_cfg.clan_maxdeputies": "Max deputies per clan",
+    "pwp_core.social_cfg.clan_maxdeputies.desc": "Deputy leaders: 1 at clan levels 1–5, 2 from level 6, capped by this value. 0 — no deputies.",
+    "pwp_core.social_cfg.clan_leaderidledays": "Hand over an idle leader after, days",
+    "pwp_core.social_cfg.clan_leaderidledays.desc": "If the leader hasn't played this long, the most senior active member becomes leader (warning 7 days before). 0 — off.",
+    "pwp_core.social_cfg.clan_activedays": "Active member: played within, days",
+    "pwp_core.social_cfg.clan_activedays.desc": "Only members who played within this many days can inherit an idle leader's clan.",
     "pwp_core.hub.friends.title": "Friends",
     "pwp_core.hub.friends.desc": "Who is online and where, messages, invite to party, join a friend's match",
     "pwp_core.hub.social_cfg.title": "Community",

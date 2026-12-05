@@ -43,11 +43,12 @@ class ClanRulesTest {
         assertNull(ClanRules.deny(Action.INVITE, Role.OFFICER, null));
         assertEquals("no_rights", ClanRules.deny(Action.INVITE, Role.MEMBER, null));
         assertNull(ClanRules.deny(Action.KICK, Role.OFFICER, Role.MEMBER));
-        assertEquals("no_rights", ClanRules.deny(Action.KICK, Role.OFFICER, Role.OFFICER));
+        assertEquals("outranked", ClanRules.deny(Action.KICK, Role.OFFICER, Role.OFFICER));
         assertNull(ClanRules.deny(Action.KICK, Role.LEADER, Role.OFFICER));
         assertEquals("kick_leader", ClanRules.deny(Action.KICK, Role.LEADER, Role.LEADER));
         assertNull(ClanRules.deny(Action.PROMOTE, Role.LEADER, Role.MEMBER));
-        assertEquals("bad_target", ClanRules.deny(Action.PROMOTE, Role.LEADER, Role.OFFICER));
+        assertNull(ClanRules.deny(Action.PROMOTE, Role.LEADER, Role.OFFICER));
+        assertEquals("bad_target", ClanRules.deny(Action.PROMOTE, Role.LEADER, Role.DEPUTY));
         assertNull(ClanRules.deny(Action.DEMOTE, Role.LEADER, Role.OFFICER));
         assertEquals("no_rights", ClanRules.deny(Action.TRANSFER, Role.OFFICER, Role.MEMBER));
         assertNull(ClanRules.deny(Action.TRANSFER, Role.LEADER, Role.OFFICER));

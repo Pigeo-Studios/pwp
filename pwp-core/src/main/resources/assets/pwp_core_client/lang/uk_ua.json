@@ -1,5 +1,11 @@
 {
     "pwp_core.ui.loading": "Завантаження...",
+    "pwp_core.social_cfg.clan_maxdeputies": "Заступників у клані, не більше",
+    "pwp_core.social_cfg.clan_maxdeputies.desc": "Заступники голови: 1 на рівнях клану 1–5, 2 з 6-го, але не більше цього числа. 0 — заступників немає.",
+    "pwp_core.social_cfg.clan_leaderidledays": "Передати голову після простою, днів",
+    "pwp_core.social_cfg.clan_leaderidledays.desc": "Якщо голова стільки не заходив у гру, головою стає старший з активних (попередження за 7 днів). 0 — вимкнено.",
+    "pwp_core.social_cfg.clan_activedays": "Активний боєць: заходив за, днів",
+    "pwp_core.social_cfg.clan_activedays.desc": "Успадкувати клан неактивного голови може лише той, хто заходив у гру за цю кількість днів.",
     "pwp_core.hub.friends.title": "Друзі",
     "pwp_core.hub.friends.desc": "Хто в мережі й де, особисті повідомлення, покликати в паті, «до друга» в матч",
     "pwp_core.hub.social_cfg.title": "Спільнота",

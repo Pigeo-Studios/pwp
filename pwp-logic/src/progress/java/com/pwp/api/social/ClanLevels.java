@@ -81,6 +81,13 @@ public final class ClanLevels {
         return Math.min(max, o);
     }
 
+    /** Заместителей: 1 на уровнях 1–5, 2 с 6-го; не больше предела настроек (0 — заместителей нет). */
+    public static int deputies(int level, SocialConfig c) {
+        int max = c.get(SocialConfig.CLAN_MAX_DEPUTIES);
+        if (!c.on(SocialConfig.CLAN_LEVELS)) return max;
+        return Math.min(max, level >= COLORS_8_LEVEL ? 2 : 1);
+    }
+
     /** Сколько цветов тега доступно (считая обычный): 1, 5, 9 или 10. */
     public static int colorsUnlocked(int level, SocialConfig c) {
         if (!c.on(SocialConfig.CLAN_LEVELS)) return TAG_COLORS.length;

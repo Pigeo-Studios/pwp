@@ -35,19 +35,37 @@ public final class ClanRules {
     public static final long RENAME_COOLDOWN_MS = 30 * DAY_MS;
     /** Сезон рейтинга — последние 30 дней. */
     public static final int SEASON_DAYS = 30;
+    /** Новобранец — первые сутки в клане: не повышают, не передают главу, не ставят в состав вызова и турнира. */
+    public static final long RECRUIT_MS = DAY_MS;
+
+    public static final int MOTD_MAX = 200;
+    /** «О себе» в заявке. */
+    public static final int JOIN_MESSAGE_MAX = 80;
+
+    public static final int MIN_JOIN_LEVEL_MAX = 50;
+    /** Записей журнала для офицеров. */
+    public static final int JOURNAL_MAX = 100;
+    /** Варианты мута в чате клана, минуты. */
+    private static final int[] MUTE_MINUTES = {15, 60, 1440};
 
     private ClanRules() {}
 
-    /** Роль в клане (по старшинству). */
+    /**
+     * Роль в клане (по старшинству). В БД хранится имя, не номер: порядок можно расширять, {@code DEPUTY} встал между
+     * офицером и главой ({@code docs/CLAN_ROLES_PLAN.md} §1).
+     */
     public enum Role {
         MEMBER,
         OFFICER,
+        /** Заместитель главы: настройки клана, офицеры, Discord; не распускает и не передаёт главенство. */
+        DEPUTY,
         LEADER;
 
         public static Role of(String s) {
             if (s == null) return MEMBER;
             return switch (s.trim().toUpperCase(Locale.ROOT)) {
                 case "LEADER" -> LEADER;
+                case "DEPUTY" -> DEPUTY;
                 case "OFFICER" -> OFFICER;
                 default -> MEMBER;
             };
@@ -56,6 +74,16 @@ public final class ClanRules {
         public boolean atLeast(Role r) {
             return ordinal() >= r.ordinal();
         }
+
+        /** Строго старше {@code r} (null — да). */
+        public boolean above(Role r) {
+            return r == null || ordinal() > r.ordinal();
+        }
+
+        /** Ключ lang названия роли: {@code pwp_core.clan.role.<имя>}. */
+        public String labelKey() {
+            return "pwp_core.clan.role." + name().toLowerCase(Locale.ROOT);
+        }
     }
 
     /** Действие над кланом/бойцом. */
@@ -63,17 +91,29 @@ public final class ClanRules {
         /** Пригласить игрока или принять его заявку. */
         INVITE,
         KICK,
-        /** Боец → офицер. */
+        /** На ступень выше: боец → офицер → заместитель. */
         PROMOTE,
-        /** Офицер → боец. */
+        /** На ступень ниже: заместитель → офицер → боец. */
         DEMOTE,
         /** Передать главу. */
         TRANSFER,
-        /** Описание и «набор открыт». */
+        /** Описание клана. */
         EDIT,
         RENAME,
         DISBAND,
-        LEAVE
+        LEAVE,
+        /** Объявление клана (MOTD). */
+        SET_MOTD,
+        /** Политика набора и минимальный уровень. */
+        SET_POLICY,
+        SET_COLOR,
+        /** Мут в чате клана. */
+        MUTE,
+        UNMUTE,
+        /** Привязать/отвязать канал Discord. */
+        DISCORD,
+        /** Полный журнал клана. */
+        VIEW_JOURNAL
     }
 
     // ───────────────────────────── тег и имя ─────────────────────────────
@@ -142,9 +182,23 @@ public final class ClanRules {
 
     /** Описание: до {@link #DESC_MAX}, переводы строк → пробел; null → пусто. */
     public static String normalizeDesc(String raw) {
+        return oneLine(raw, DESC_MAX);
+    }
+
+    /** Объявление клана: до {@link #MOTD_MAX}, одной строкой. */
+    public static String normalizeMotd(String raw) {
+        return oneLine(raw, MOTD_MAX);
+    }
+
+    /** «О себе» в заявке: до {@link #JOIN_MESSAGE_MAX}, одной строкой. */
+    public static String normalizeJoinMessage(String raw) {
+        return oneLine(raw, JOIN_MESSAGE_MAX);
+    }
+
+    private static String oneLine(String raw, int max) {
         if (raw == null) return "";
         String t = raw.replace('\n', ' ').replace('\r', ' ').trim();
-        return t.length() > DESC_MAX ? t.substring(0, DESC_MAX) : t;
+        return t.length() > max ? t.substring(0, max) : t;
     }
 
     // ───────────────────────────── права ─────────────────────────────
@@ -154,30 +208,23 @@ public final class ClanRules {
      * null.
      */
     public static String deny(Action action, Role actor, Role target) {
-        if (actor == null) return "not_member";
-        return switch (action) {
-            case INVITE -> actor.atLeast(Role.OFFICER) ? null : "no_rights";
-            case KICK -> {
-                if (target == null) yield "not_member";
-                if (target == Role.LEADER) yield "kick_leader";
-                if (actor == Role.LEADER) yield null;
-                yield actor == Role.OFFICER && target == Role.MEMBER ? null : "no_rights";
-            }
-            case PROMOTE -> {
-                if (actor != Role.LEADER) yield "no_rights";
-                yield target == Role.MEMBER ? null : "bad_target";
-            }
-            case DEMOTE -> {
-                if (actor != Role.LEADER) yield "no_rights";
-                yield target == Role.OFFICER ? null : "bad_target";
-            }
-            case TRANSFER -> {
-                if (actor != Role.LEADER) yield "no_rights";
-                yield target == null || target == Role.LEADER ? "bad_target" : null;
-            }
-            case EDIT, RENAME, DISBAND -> actor == Role.LEADER ? null : "no_rights";
-            case LEAVE -> actor == Role.LEADER ? "leader_leave" : null;
-        };
+        return ClanPermissions.deny(action, actor, target);
+    }
+
+    /** Новобранец ли: вступил меньше {@link #RECRUIT_MS} назад (метки вступления нет — нет). */
+    public static boolean isRecruit(long joinedAt, long now) {
+        return joinedAt > 0 && now - joinedAt < RECRUIT_MS;
+    }
+
+    /** Варианты мута в чате клана, минуты (копия). */
+    public static int[] muteMinutes() {
+        return MUTE_MINUTES.clone();
+    }
+
+    /** Можно ли мут на столько минут (только варианты {@link #muteMinutes}). */
+    public static boolean muteMinutesValid(int minutes) {
+        for (int m : MUTE_MINUTES) if (m == minutes) return true;
+        return false;
     }
 
     /** Мс до конца кулдауна смены клана (0 — можно). */

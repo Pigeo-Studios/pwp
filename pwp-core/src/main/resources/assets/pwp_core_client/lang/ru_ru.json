@@ -1,5 +1,11 @@
 {
     "pwp_core.ui.loading": "Загрузка...",
+    "pwp_core.social_cfg.clan_maxdeputies": "Заместителей в клане, не больше",
+    "pwp_core.social_cfg.clan_maxdeputies.desc": "Заместители главы: 1 на уровнях клана 1–5, 2 с 6-го, но не больше этого числа. 0 — заместителей нет.",
+    "pwp_core.social_cfg.clan_leaderidledays": "Передать главу после простоя, дней",
+    "pwp_core.social_cfg.clan_leaderidledays.desc": "Если глава столько не заходил в игру, главой становится старший из активных (предупреждение за 7 дней). 0 — выключено.",
+    "pwp_core.social_cfg.clan_activedays": "Активный боец: заходил за, дней",
+    "pwp_core.social_cfg.clan_activedays.desc": "Унаследовать клан неактивного главы может только тот, кто заходил в игру за это число дней.",
     "pwp_core.hub.friends.title": "Друзья",
     "pwp_core.hub.friends.desc": "Кто в сети и где, личные сообщения, позвать в пати, «к другу» в матч",
     "pwp_core.hub.social_cfg.title": "Сообщество",

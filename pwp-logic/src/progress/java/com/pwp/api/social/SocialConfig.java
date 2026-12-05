@@ -50,6 +50,9 @@ public final class SocialConfig {
     public static final String CHALLENGE_HOURS = "clan.challengeHours";
     public static final String ELO_K = "clan.eloK";
     public static final String TOGETHER_PERCENT = "clan.togetherPercent";
+    public static final String CLAN_MAX_DEPUTIES = "clan.maxDeputies";
+    public static final String CLAN_LEADER_IDLE_DAYS = "clan.leaderIdleDays";
+    public static final String CLAN_ACTIVE_DAYS = "clan.activeDays";
     // ── друзья
     public static final String FRIENDS_MAX = "friends.max";
     public static final String FRIEND_REQUESTS_MAX = "friends.requestsMax";
@@ -82,6 +85,9 @@ public final class SocialConfig {
             new Field(CHALLENGE_HOURS, Group.CLAN, 24, 1, 168, false),
             new Field(ELO_K, Group.CLAN, 32, 4, 64, false),
             new Field(TOGETHER_PERCENT, Group.CLAN, 10, 0, 50, false),
+            new Field(CLAN_MAX_DEPUTIES, Group.CLAN, 2, 0, 5, false),
+            new Field(CLAN_LEADER_IDLE_DAYS, Group.CLAN, 30, 0, 365, false),
+            new Field(CLAN_ACTIVE_DAYS, Group.CLAN, 14, 3, 90, false),
             new Field(FRIENDS_MAX, Group.FRIENDS, 100, 5, 500, false),
             new Field(FRIEND_REQUESTS_MAX, Group.FRIENDS, 20, 1, 100, false),
             new Field(FRIEND_REQUEST_DAYS, Group.FRIENDS, 14, 1, 90, false),
