@@ -520,7 +520,7 @@ public class MatchStatsTracker {
      * {@code MatchShutdown.schedule}) и остановка лобби/сторожем ({@link #scheduleServerShutdown}). Раньше победа
      * выключала через 15 с, а второй поток ждал 180 с впустую.
      */
-    public static final int END_SCREEN_SECONDS = 30;
+    public static final int END_SCREEN_SECONDS = com.pwp.api.lobby.MatchStopTiming.END_SCREEN_SECONDS;
 
     /** Итоги матча уже подведены в этом процессе (матч = сервер): страховка {@link MatchStatsEvents} не подхватывает бой. */
     private static volatile boolean finalizedOnce;

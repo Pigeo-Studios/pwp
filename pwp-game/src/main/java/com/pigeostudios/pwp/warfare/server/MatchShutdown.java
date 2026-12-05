@@ -3,6 +3,7 @@ package com.pigeostudios.pwp.warfare.server;
 import com.pigeostudios.pwp.warfare.config.WarfareConfig;
 import com.pigeostudios.pwp.warfare.stats.MatchStatsTracker;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
+import com.pwp.api.lobby.MatchStopTiming;
 import com.pwp.api.time.GameClock;
 import com.pwp.coreclient.network.ConnectToServerPacket;
 import com.pwp.coreserver.TransferHosts;
@@ -27,7 +28,7 @@ import org.slf4j.LoggerFactory;
 public final class MatchShutdown {
     private static final Logger LOGGER = LoggerFactory.getLogger(MatchShutdown.class);
     /** Клиентам на переход в лобби до halt (раньше поток ждал 2 с, этот таймер — 0). */
-    static final int HALT_AFTER_TRANSFER_TICKS = 40;
+    static final int HALT_AFTER_TRANSFER_TICKS = MatchStopTiming.HALT_AFTER_TRANSFER_TICKS;
 
     private static int timer = -1;
     private static int haltTimer = -1;
@@ -80,7 +81,7 @@ public final class MatchShutdown {
         // Check for admin stop signal from lobby
         // файл проверяется раз в секунду (раньше — Files.exists каждый тик главного потока)
         Path stopSignal = Path.of("stop.signal");
-        if (GameClock.serverTicks(server) % 20 == 0 && Files.exists(stopSignal)) {
+        if (GameClock.serverTicks(server) % MatchStopTiming.SIGNAL_POLL_TICKS == 0 && Files.exists(stopSignal)) {
             LOGGER.info("Stop signal received, shutting down gracefully");
             try {
                 stopGracefully(ServerLifecycleHooks.getCurrentServer());

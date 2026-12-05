@@ -8,6 +8,7 @@ import com.pwp.api.core.CoreApi;
 import com.pwp.api.core.MatchPolicy;
 import com.pwp.api.lobby.LobbyCycle;
 import com.pwp.api.lobby.MatchHandoff;
+import com.pwp.api.lobby.MatchStopTiming;
 import com.pwp.api.time.GameClock;
 import com.pwp.api.util.ServerThread;
 import com.pwp.coreclient.network.ConnectToServerPacket;
@@ -667,7 +668,7 @@ public class MatchAllocator {
         log.info("Transferring {} players to match {} on port {}", lobbyPlayers.size(), mi.mapName, mi.port);
     }
 
-    private static final long STOP_TIMEOUT_MS = 30_000;
+    private static final long STOP_TIMEOUT_MS = MatchStopTiming.lobbyKillAfterMs();
 
     private static int statusPollTicks = 0;
 
