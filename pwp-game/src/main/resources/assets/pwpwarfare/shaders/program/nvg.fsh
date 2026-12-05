@@ -11,6 +11,9 @@ uniform sampler2D DepthSampler;
 uniform sampler2D ExposureSampler;   // nvg_exposure: r — средняя яркость с памятью, g — нагрузка источников / 4 (sqrt)
 uniform sampler2D SourceSampler;     // nvg_source → nvg_pool: сетка источников света (r — есть, gb — центр, a — размер)
 uniform vec2 SrcSize;                // размер этой сетки
+// источники света из мира (NvgLights): u, v, дальность вдоль взгляда, сила·99 + размер (0 — слот пуст)
+uniform vec4 L0; uniform vec4 L1; uniform vec4 L2; uniform vec4 L3; uniform vec4 L4; uniform vec4 L5;
+uniform vec4 L6; uniform vec4 L7; uniform vec4 L8; uniform vec4 L9; uniform vec4 L10; uniform vec4 L11;
 uniform vec2 InSize;
 uniform float Time;
 uniform float Gain;         // усиление яркости (лунный свет ~0,05 → ~0,4)
@@ -63,6 +66,13 @@ vec2 tube(vec2 p, vec2 c, float rad) {
 // (красная линия ИК-лазера, цветные блоки) источником не считается — иначе ореол тянется вдоль луча
 float source(vec3 c) {
     return smoothstep(0.82, 0.97, mix(lum(c), max(c.r, max(c.g, c.b)), 0.5));
+}
+
+// ореол от края источника (d — доля высоты кадра): у края ярко, к краю диска плавно гаснет, край мягкий
+float haloProfile(float d) {
+    float t = d / HALO_DISC;
+    float k = 1.0 - min(t, 1.0);
+    return (1.0 - smoothstep(0.55, 1.05, t)) * (0.35 + 0.65 * k * k);
 }
 
 vec2 maxTube(vec2 a, vec2 b) {
@@ -211,11 +221,33 @@ void main() {
     // с мягким краем ~2,8 % высоты кадра вокруг источника и слабый хвост ~7,5 %; размер не зависит ни от дальности, ни
     // от яркости источника — у слабого он просто исчезает. Маска источников (nvg_source: почти белое И ярче окружения)
     // не пускает освещённые стены. Сам источник остаётся клипнутым белым
-    // диск: соседние ячейки сетки источников, у каждой — центр и размер источника; круг точно вокруг него
+    // 1) источники из мира — светящиеся блоки и фонари (по картинке Minecraft их не отличить от освещённой стены).
+    // Закрытый стеной (глубина кадра ближе источника) ореола не даёт
+    vec4 lights[12] = vec4[](L0, L1, L2, L3, L4, L5, L6, L7, L8, L9, L10, L11);
+    float disc = 0.0;
+    float ltail = 0.0;
+    for (int i = 0; i < 12; i++) {
+        vec4 Lt = lights[i];
+        if (Lt.w < 1.0) continue;
+        float strength = floor(Lt.w) / 99.0;
+        float size = fract(Lt.w);
+        float lvis = 1.0;
+        if (DepthOk > 0.5) {
+            float ld = texture(DepthSampler, clamp(Lt.xy, 0.0, 1.0)).r;
+            float scene = ld < 1.0 ? linearDepth(ld) : 1.0e6;
+            lvis = smoothstep(-0.2, 0.2, scene - (Lt.z - size * 1.5 - 0.35));
+        }
+        if (lvis <= 0.0) continue;
+        float rad = size / (2.0 * TanHalfFov * Lt.z);
+        float d = max(0.0, length((uv - Lt.xy) * vec2(aspect, 1.0)) - rad);
+        disc = max(disc, strength * lvis * haloProfile(d));
+        float tt = 1.0 - smoothstep(0.0, HALO_TAIL, d);
+        ltail += strength * lvis * tt * tt;
+    }
+    // 2) вспышки по картинке (дульный огонь, взрыв — почти белые пятна): сетка источников с центром и размером
     vec2 sc = uv * SrcSize;
     ivec2 base = ivec2(floor(sc));
     ivec2 lim = ivec2(SrcSize) - 1;
-    float disc = 0.0;
     for (int dy = -2; dy <= 2; dy++) {
         for (int dx = -2; dx <= 2; dx++) {
             ivec2 t = clamp(base + ivec2(dx, dy), ivec2(0), lim);
@@ -223,8 +255,7 @@ void main() {
             if (c.r <= 0.0) continue;
             vec2 at = (vec2(t) + c.gb) / SrcSize;
             float d = max(0.0, length((uv - at) * vec2(aspect, 1.0)) - c.a * HALO_DISC);
-            float prof = (1.0 - smoothstep(HALO_DISC * 0.7, HALO_DISC * 1.1, d)) * (0.65 + 0.35 * (1.0 - min(d / HALO_DISC, 1.0)));
-            disc = max(disc, c.r * prof);
+            disc = max(disc, c.r * haloProfile(d));
         }
     }
     // слабый хвост — мягко, по сглаженной сетке
@@ -238,7 +269,7 @@ void main() {
     }
     tail /= 12.0 * 0.4;
     float hot = source(src);
-    x = x + disc * 0.8 + min(tail, 1.0) * 0.15 + hot * 1.2;
+    x = x + disc * 0.75 + min(tail, 1.0) * 0.15 + min(ltail, 1.5) * 0.30 + hot * 1.2;
 
     // кадр белеет, только если источники занимают почти всю трубу (фонарь в упор); иначе сцену гасит АРУ выше
     x = mix(x, 0.95 + 0.2 * x, smoothstep(0.75, 1.0, blind) * 0.6);

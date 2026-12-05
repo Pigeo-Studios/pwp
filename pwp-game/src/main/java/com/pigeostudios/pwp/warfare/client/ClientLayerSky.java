@@ -166,6 +166,7 @@ public final class ClientLayerSky {
             if (sky != null && mc.player != null) requestToggle();
         }
         capGamma(mc);
+        if (nvgVisible()) NvgLights.tick();
     }
 
     /** Запрос «включить/выключить ПНВ» — и от нашей клавиши, и от клавиши шлема WRB ({@code WrbNvgKeyMixin}). */
