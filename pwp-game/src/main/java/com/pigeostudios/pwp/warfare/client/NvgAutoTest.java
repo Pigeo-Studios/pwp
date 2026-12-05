@@ -7,6 +7,9 @@ import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.SectionPos;
+import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
@@ -35,8 +38,15 @@ final class NvgAutoTest {
 
     private NvgAutoTest() {}
 
-    /** Блок сцены относительно глаз: вперёд по взгляду, вверх, вправо (в блоках). */
-    private record Put(double fwd, double up, double side, BlockState state) {}
+    /**
+     * Блок сцены относительно глаз: вперёд по взгляду, вверх, вправо (в блоках); {@code grid} — по сетке блоков от блока
+     * глаз вдоль ближайшей стороны света (комната без щелей при любом повороте).
+     */
+    private record Put(double fwd, double up, double side, BlockState state, boolean grid) {
+        Put(double fwd, double up, double side, BlockState state) {
+            this(fwd, up, side, state, false);
+        }
+    }
 
     private static final Put[] NONE = {};
     private static final Put[] LAMP = {new Put(8, 0, 0, Blocks.GLOWSTONE.defaultBlockState())};
@@ -88,11 +98,35 @@ final class NvgAutoTest {
         // вдали — ореол той же ширины, вплотную — блок на пол-экрана с той же каймой
         new Step("18_far_mono", NvgDevice.MONO, new Put(30, 0, 0, Blocks.GLOWSTONE.defaultBlockState())),
         new Step("19_close_mono", NvgDevice.MONO, new Put(2.5, 0, 0, Blocks.GLOWSTONE.defaultBlockState())),
-        new Step("20_bob_mono", "clear", 0, NvgDevice.MONO, 0F, LAMP, true)
+        new Step("20_bob_mono", "clear", 0, NvgDevice.MONO, 0F, LAMP, true),
+        // закрытая комната без света: в ПНВ темно и зернисто, а не как на улице; с проёмом — улица за ним светлее
+        new Step("21_room_off", null, room(false)),
+        new Step("22_room_mono", NvgDevice.MONO, room(false)),
+        new Step("23_room_gpnvg", NvgDevice.GPNVG, room(false)),
+        new Step("24_window_mono", NvgDevice.MONO, room(true))
     };
+
+    /** Комната 9×9 из камня вокруг глаз (пол — земля), {@code window} — проём 3×2 в стене перед взглядом. */
+    private static Put[] room(boolean window) {
+        List<Put> out = new ArrayList<>();
+        BlockState stone = Blocks.STONE.defaultBlockState();
+        for (int f = -4; f <= 4; f++) {
+            for (int sd = -4; sd <= 4; sd++) {
+                out.add(new Put(f, 2, sd, stone, true));
+                if (Math.abs(f) != 4 && Math.abs(sd) != 4) continue;
+                for (int up = -1; up <= 1; up++) {
+                    if (window && f == 4 && Math.abs(sd) <= 1 && up <= 0) continue;
+                    out.add(new Put(f, up, sd, stone, true));
+                }
+            }
+        }
+        return out.toArray(Put[]::new);
+    }
 
     /** Клиентские блоки текущей сцены (вернуть в воздух при смене шага). */
     private static final List<BlockPos> placed = new ArrayList<>();
+    /** Что стояло на месте блоков сцены (трава, снег) — вернуть после шага. */
+    private static final List<BlockState> replaced = new ArrayList<>();
     /** Покачивание камеры шага включено. */
     private static boolean bob;
 
@@ -127,6 +161,12 @@ final class NvgAutoTest {
         int inStep = (ticks - SETTLE) % STEP;
         if (inStep == 0) apply(s);
         if (inStep == STEP - 1) {
+            BlockPos eye = BlockPos.containing(mc.player.getEyePosition());
+            LOG.info(
+                    "ПНВ-самопроверка: {} — свет у глаз: небо {}, блоки {}",
+                    s.name,
+                    mc.level.getBrightness(LightLayer.SKY, eye),
+                    mc.level.getBrightness(LightLayer.BLOCK, eye));
             Screenshot.grab(
                     mc.gameDirectory,
                     "nvg_autotest_" + s.name + ".png",
@@ -144,19 +184,38 @@ final class NvgAutoTest {
         mc.player.xRotO = s.pitch;
         bob = s.bob;
         // только у себя: сервер про блоки не знает, после выхода мир не меняется
-        for (BlockPos at : placed) mc.level.setBlock(at, Blocks.AIR.defaultBlockState(), 3);
+        for (int k = placed.size() - 1; k >= 0; k--) mc.level.setBlock(placed.get(k), replaced.get(k), 3);
         placed.clear();
+        replaced.clear();
         Vec3 look = Vec3.directionFromRotation(0F, mc.player.getYRot());
         Vec3 right = new Vec3(-look.z, 0, look.x);
+        BlockPos eyeBlock = BlockPos.containing(mc.player.getEyePosition());
+        Direction ahead = Direction.fromYRot(mc.player.getYRot());
+        Direction toRight = ahead.getClockWise();
         for (Put put : s.scene) {
-            BlockPos at = BlockPos.containing(mc.player
-                    .getEyePosition()
-                    .add(look.scale(put.fwd))
-                    .add(0, put.up, 0)
-                    .add(right.scale(put.side)));
-            if (!mc.level.getBlockState(at).isAir()) continue;
+            BlockPos at = put.grid
+                    ? eyeBlock.relative(ahead, (int) put.fwd)
+                            .relative(toRight, (int) put.side)
+                            .above((int) put.up)
+                    : BlockPos.containing(mc.player
+                            .getEyePosition()
+                            .add(look.scale(put.fwd))
+                            .add(0, put.up, 0)
+                            .add(right.scale(put.side)));
+            BlockState was = mc.level.getBlockState(at);
+            // комната (grid) ставится и поверх травы/снега — иначе щели; одиночные блоки — только в воздух
+            if (put.grid ? was.isCollisionShapeFullBlock(mc.level, at) : !was.isAir()) continue;
             mc.level.setBlock(at, put.state, 3);
             placed.add(at);
+            replaced.add(was);
+        }
+        // свет клиентских блоков: пересчитать сразу и перестроить секции (иначе комната «светится» небом)
+        mc.level.getChunkSource().getLightEngine().runLightUpdates();
+        for (BlockPos at : placed) {
+            mc.levelRenderer.setSectionDirtyWithNeighbors(
+                    SectionPos.blockToSectionCoord(at.getX()),
+                    SectionPos.blockToSectionCoord(at.getY()),
+                    SectionPos.blockToSectionCoord(at.getZ()));
         }
     }
 }
