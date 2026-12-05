@@ -385,6 +385,7 @@
     в пульте (`labels_ru.json`) с подсказкой «как в Squad»; сами значения на серверах не менялись.
 
 ## Ждёт ок владельца
+- Праздничные события (на будущее: общая часть + Новый год репетицией; сначала «итоги матча в core») — `docs/HOLIDAY_EVENTS_PLAN.md`, вопросы в §8.
 - Таблицы и данные БД не удалялись (только новые: `news`, `faction_divisions`, `player_reports`, `discord_links`,
   `player_role_time`; в `faction_divisions` добавлены колонки `max_fobs`, `supply_bonus`, `start_tickets`).
 

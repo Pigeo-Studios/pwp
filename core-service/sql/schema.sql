@@ -65,6 +65,16 @@ CREATE TABLE player_stats (
     time_as_squad_leader BIGINT NOT NULL DEFAULT 0,
     time_as_commander BIGINT NOT NULL DEFAULT 0,
 
+    -- Командная игра за всё время (мод, 03.12; defends — выше; core: MatchPlayerColumns.CAREER)
+    build_ticks INT NOT NULL DEFAULT 0,
+    fobs_built INT NOT NULL DEFAULT 0,
+    rallies_placed INT NOT NULL DEFAULT 0,
+    spawns_on INT NOT NULL DEFAULT 0,
+    fob_kills INT NOT NULL DEFAULT 0,
+    rally_kills INT NOT NULL DEFAULT 0,
+    transports INT NOT NULL DEFAULT 0,
+    vehicle_assists INT NOT NULL DEFAULT 0,
+
     FOREIGN KEY (uuid) REFERENCES players(uuid) ON DELETE CASCADE
 );
 
@@ -237,6 +247,22 @@ CREATE TABLE match_players (
     role VARCHAR(32),
     squad_id INT DEFAULT NULL,
     was_squad_leader BOOLEAN DEFAULT FALSE,
+
+    -- Счётчики матча (мод, 03.12; core: MatchPlayerColumns.MATCH). survival_time — мс
+    team_kills INT NOT NULL DEFAULT 0,
+    best_kill_streak INT NOT NULL DEFAULT 0,
+    survival_time BIGINT NOT NULL DEFAULT 0,
+    led_squad INT NOT NULL DEFAULT 0,
+    build_ticks INT NOT NULL DEFAULT 0,
+    logistics_points INT NOT NULL DEFAULT 0,
+    fobs_built INT NOT NULL DEFAULT 0,
+    rallies_placed INT NOT NULL DEFAULT 0,
+    spawns_on INT NOT NULL DEFAULT 0,
+    fob_kills INT NOT NULL DEFAULT 0,
+    rally_kills INT NOT NULL DEFAULT 0,
+    defends INT NOT NULL DEFAULT 0,
+    transports INT NOT NULL DEFAULT 0,
+    vehicle_assists INT NOT NULL DEFAULT 0,
 
     PRIMARY KEY (match_id, uuid),
     FOREIGN KEY (match_id) REFERENCES match_history(match_id) ON DELETE CASCADE,

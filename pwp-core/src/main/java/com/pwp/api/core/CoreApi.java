@@ -470,6 +470,31 @@ public final class CoreApi {
         return get("/api/v1/quests/" + enc(uuid));
     }
 
+    /** Праздничный сезон для серверов: событие, фаза, моменты (перемирие) с наградой, флаги боя. */
+    public static CompletableFuture<JsonObject> getSeason() {
+        return get("/api/v1/network/season");
+    }
+
+    /** Праздничное событие игрока: валюта, магазин дня, «Ночной рынок», дорожка, задания события. */
+    public static CompletableFuture<JsonObject> getEventState(String uuid) {
+        return get("/api/v1/events/player/" + enc(uuid));
+    }
+
+    /** Купить вещь магазина дня / рынка (только сервер; цену и наличие проверяет core). */
+    public static CompletableFuture<JsonObject> buyEventItem(String uuid, String skinId) {
+        return post("/api/v1/events/buy", map("uuid", uuid, "skinId", skinId));
+    }
+
+    /** Момент события прошёл (перемирие): кто был в бою — получит награду момента. */
+    public static CompletableFuture<JsonObject> reportEventMoment(
+            String eventId, String momentId, java.util.List<String> uuids) {
+        java.util.Map<String, Object> body = new java.util.LinkedHashMap<>();
+        body.put("eventId", eventId);
+        body.put("momentId", momentId);
+        body.put("uuids", uuids);
+        return post("/api/v1/events/moment", body);
+    }
+
     /** «Баг или идея» (только сервер): {@code {kind, uuid, name, server, map, mode, pos, versions, text, log}}. */
     public static CompletableFuture<JsonObject> sendFeedback(JsonObject feedback) {
         return post("/api/v1/feedback", feedback);

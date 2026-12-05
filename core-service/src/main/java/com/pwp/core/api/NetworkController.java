@@ -268,7 +268,7 @@ public class NetworkController {
      * портов. Лобби молчит дольше 2 мин — {@code available = false} (порогов не знаем). Читает
      * {@code PublicController} ({@code GET /api/v1/public/seeding}).
      */
-    static Map<String, Object> publicSeeding() {
+    public static Map<String, Object> publicSeeding() {
         long now = System.currentTimeMillis();
         int lobbyOnline = 0;
         int inMatch = 0;

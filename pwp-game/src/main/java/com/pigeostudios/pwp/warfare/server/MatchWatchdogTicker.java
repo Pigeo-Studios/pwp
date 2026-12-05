@@ -39,7 +39,7 @@ public final class MatchWatchdogTicker {
         if (!MatchShutdown.returningToLobby()
                 && !LobbyHandoff.isAwaitingSettings()
                 && com.pwp.api.match.GameModes.isWarmup(data.match.gameMode)
-                && tickWarmup(server, data.match.isGameStarted)) {
+                && tickWarmup(server, data.match.isGameStarted, data.match.isPaused)) {
             return;
         }
         MatchStatsTracker tracker = MatchStatsTracker.get();
@@ -71,12 +71,13 @@ public final class MatchWatchdogTicker {
     }
 
     /** Разминка набрала на бой: отсчёт с уведомлениями, в конце — все в лобби. true — матч завершён. */
-    private static boolean tickWarmup(MinecraftServer server, boolean battle) {
+    private static boolean tickWarmup(MinecraftServer server, boolean battle, boolean paused) {
         int online = com.pwp.api.bot.Bots.slotCount(server);
         var step = WARMUP.step(
                 GameClock.serverTicks(server),
                 battle,
-                com.pwp.api.match.Seeding.warmupOver(com.pwp.api.match.GameModes.WARMUP.id(), online));
+                com.pwp.api.match.Seeding.warmupOver(com.pwp.api.match.GameModes.WARMUP.id(), online),
+                paused);
         String time = com.pwp.api.match.WarmupCountdown.clock(step.secondsLeft());
         switch (step.event()) {
             case NONE -> {}

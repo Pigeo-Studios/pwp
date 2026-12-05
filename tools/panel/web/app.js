@@ -207,6 +207,7 @@ const PAGES = [
   { id: "consoles", title: "Консоли", icon: "terminal", crumb: "Живые логи всех частей" },
   { id: "site", title: "Сайт", icon: "globe", crumb: "core-service · публичная статистика" },
   { id: "news", title: "Новости", icon: "megaphone", crumb: "Сайт · лаунчер · игра · Telegram · Discord" },
+  { id: "holidays", title: "Праздники", icon: "info", crumb: "События core: даты, валюта, магазин дня, перемирие" },
   { id: "db", title: "База данных", icon: "db", crumb: "MariaDB · pwp_core" },
   { id: "settings", title: "Настройки", icon: "sliders", crumb: "Серверы, баланс, core, планировщик" },
   { id: "build", title: "Сборка и деплой", icon: "hammer", crumb: "Моды, контент, клиент" },
@@ -567,6 +568,7 @@ RENDER.site = (el, setCleanup) => {
   el.append(h("div", { class: "row", style: { marginBottom: "14px" } },
     h("button", { class: "btn primary", html: icon("external") + "Открыть сайт", onclick: e => act(e.currentTarget, () => api("/api/open", { what: "site" })) }),
     h("button", { class: "btn", html: icon("shield") + "Веб-модерация", onclick: e => act(e.currentTarget, () => api("/api/open", { what: "moderation" })) }),
+    h("button", { class: "btn", html: icon("shield") + "Античит и игроки", onclick: e => act(e.currentTarget, () => api("/api/open", { what: "anticheat" })) }),
     h("span", { class: "sp" }), refreshBtn), top, body);
   const PROBES = [["page", "Главная страница /"], ["moderation", "Веб-модерация /admin/moderation"], ["health", "Здоровье API"],
     ["stats", "Публичная статистика"], ["online", "Онлайн"], ["seeding", "Сидинг"], ["top", "Топ игроков"], ["site", "Данные сайта"], ["news", "Новости"]];
@@ -787,6 +789,54 @@ RENDER.news = (el, setCleanup) => {
     }));
   };
   fill(); load();
+  setCleanup(() => {});
+};
+
+// ============================== ПРАЗДНИКИ (docs/HOLIDAY_EVENTS_PLAN.md)
+const HOLIDAY_PHASE = { off: "нет", teaser: "анонс", live: "идёт", break: "перерыв", afterglow: "после (рынок)" };
+RENDER.holidays = (el, setCleanup) => {
+  const list = h("div");
+  const editor = h("div", { class: "card hud", style: { "--i": 1, marginTop: "12px" } });
+  el.append(h("div", { class: "section-title", text: "События" }), list, editor);
+  const openEditor = async (id) => {
+    editor.replaceChildren(h("div", { class: "dim", text: "Загрузка…" }));
+    let d;
+    try { d = await api("/api/holidays/get?id=" + encodeURIComponent(id)); } catch (e) { toast(e.message, "bad"); editor.replaceChildren(); return; }
+    const area = h("textarea", { class: "input", rows: 28, spellcheck: "false", style: { width: "100%", fontFamily: "monospace", fontSize: "12px" } });
+    area.value = JSON.stringify(d.config || {}, null, 2);
+    const saveBtn = h("button", { class: "btn acc", html: icon("check") + "Сохранить настройки" });
+    saveBtn.onclick = () => act(saveBtn, async () => {
+      const r = report(await api("/api/holidays/save", { id: d.id, kind: d.kind, enabled: d.enabled, config: area.value }));
+      if (r && r.ok) load();
+    });
+    editor.replaceChildren(
+      h("div", { class: "row" }, h("b", { text: `${d.id} · ${d.kind}` }), h("span", { class: "sp" }), saveBtn),
+      h("div", { class: "dim small", style: { margin: "6px 0 10px" }, text: "Всё событие — один JSON: даты МСК (teaser, live[], afterglowUntil), валюта и потолки (tokens, 0 — по умолчанию), магазин дня (shop.items: skinId и цена), дорожка (track), цель (goal), задания (quests), моменты-перемирия (moments: at ISO со смещением, seconds, rewardSkinId, enabled), курс обмена (exchange), флаги боя (flags). Core проверяет даты и id вещей; прежние настройки панель копирует в backups." }),
+      area);
+  };
+  const load = async () => {
+    let info;
+    try { info = await api("/api/holidays"); } catch (e) { info = { up: false, items: [] }; toast(e.message, "bad"); }
+    if (!info.up) { list.replaceChildren(h("div", { class: "card" }, h("div", { class: "empty", html: icon("warn") + "<div>Core выключен — «Запустить всё» поднимет его.</div>" }))); return; }
+    if (!info.items.length) { list.replaceChildren(h("div", { class: "card" }, h("div", { class: "empty", html: icon("info") + "<div>Событий нет — core создаёт заготовку Нового года при старте.</div>" }))); return; }
+    list.replaceChildren(...info.items.map((e, i) => {
+      const tog = h("button", { class: "btn sm" + (e.enabled ? "" : " acc"), text: e.enabled ? "Выключить" : "Включить" });
+      tog.onclick = () => act(tog, async () => {
+        if (!e.enabled && !await confirmBox("Включить событие?", "По его датам начнут начисляться валюта, откроется магазин дня, а в матчах в момент перемирия встанет пауза. Выключить можно в любой момент.", "Включить")) return;
+        report(await api("/api/holidays/enable", { id: e.id, enabled: !e.enabled })); load();
+      });
+      return h("div", { class: "card hover", style: { "--i": Math.min(i, 8), marginBottom: "8px" } },
+        h("div", { class: "row" },
+          h("b", { text: e.id }), h("span", { class: "chip", text: e.kind }),
+          h("span", { class: "chip" + (e.enabled ? "" : " st-fail"), text: e.enabled ? "включено" : "выключено" }),
+          h("span", { class: "chip", text: "фаза: " + (HOLIDAY_PHASE[e.phase] || e.phase) }),
+          e.valid ? null : h("span", { class: "chip st-fail", text: "даты не разобраны" }),
+          e.exchangedAt ? h("span", { class: "chip", text: "остаток обменян" }) : null,
+          h("span", { class: "sp" }), h("span", { class: "dim small", text: "ревизия " + e.rev }),
+          h("button", { class: "btn sm", html: icon("form") + "Настройки", onclick: () => openEditor(e.id) }), tog));
+    }));
+  };
+  load();
   setCleanup(() => {});
 };
 

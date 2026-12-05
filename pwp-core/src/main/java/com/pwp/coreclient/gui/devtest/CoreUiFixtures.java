@@ -65,6 +65,7 @@ public final class CoreUiFixtures {
                 () -> com.pwp.coreclient.gui.screens.PWPCommunityScreen.preview(UiGallery.emptyData()));
         // этапы 6–7 беты: «Задания» и «Баг или идея»
         UiGallery.register("core.quests", com.pwp.coreclient.gui.screens.PWPQuestsScreen::preview);
+        UiGallery.register("core.event", com.pwp.cosmetics.gui.EventScreen::preview);
         UiGallery.register("core.feedback", com.pwp.coreclient.gui.screens.PWPFeedbackScreen::preview);
         UiGallery.register("core.inventory.player", InventoryStylePreviewScreen::player);
         UiGallery.register("core.inventory.chest", InventoryStylePreviewScreen::chest);

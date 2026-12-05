@@ -2101,6 +2101,72 @@ def bots_news_channels():
             "discord": has("DISCORD_NEWS_POST_CHANNEL_ID", "NEWS_CHANNEL_ID", "DISCORD_CALL_CHANNEL_ID")}
 
 
+HOLIDAY_ID = re.compile(r"^[a-z0-9_]{3,32}$")
+HOLIDAY_KINDS = ["newyear", "valentine", "april", "easter", "mcday", "summer", "halloween", "birthday"]
+
+
+def holidays_list():
+    """Праздничные события core (docs/HOLIDAY_EVENTS_PLAN.md): id, вид, вкл/выкл, фаза, ревизия."""
+    if 8080 not in listening_ports():
+        return {"up": False, "items": []}
+    res = core_admin("GET", "/api/v1/admin/events")
+    return {"up": True, "items": res.get("data") or [], "kinds": HOLIDAY_KINDS}
+
+
+def holiday_get(eid):
+    if not HOLIDAY_ID.match(eid or ""):
+        raise RuntimeError("Неверный id события")
+    return core_admin("GET", f"/api/v1/admin/events/{eid}").get("data") or {}
+
+
+def holiday_backup(eid):
+    """Копия настроек события перед правкой — в pwp-local/panel/backups/holiday_<id>/ (как у файлов настроек)."""
+    try:
+        cur = holiday_get(eid)
+    except RuntimeError:
+        return None
+    if not cur:
+        return None
+    d = STATE / "backups" / ("holiday_" + eid)
+    d.mkdir(parents=True, exist_ok=True)
+    f = d / (time.strftime("%Y%m%d-%H%M%S") + ".json")
+    f.write_text(json.dumps(cur, ensure_ascii=False, indent=2), encoding="utf-8")
+    return f.name
+
+
+def holiday_save(b):
+    eid = str(b.get("id", "")).strip()
+    kind = str(b.get("kind", "")).strip()
+    errors = {}
+    if not HOLIDAY_ID.match(eid):
+        errors["id"] = "id — латиница, цифры и «_», 3–32 символа"
+    if kind not in HOLIDAY_KINDS:
+        errors["kind"] = "нет такого праздника"
+    try:
+        cfg = json.loads(b.get("config") or "")
+        if not isinstance(cfg, dict):
+            raise ValueError("не объект")
+    except ValueError as e:
+        errors["config"] = f"настройки — не JSON-объект: {e}"
+        cfg = None
+    if errors:
+        return {"ok": False, "errors": errors, "error": "Проверьте поля"}
+    backup = holiday_backup(eid)
+    core_admin("PUT", f"/api/v1/admin/events/{eid}", {"kind": kind, "enabled": bool(b.get("enabled")), "config": cfg})
+    STAND.event(f"Праздник {eid} сохранён", "ok")
+    return {"ok": True, "message": "Событие сохранено" + (f" (прежние настройки — копия {backup})" if backup else "")}
+
+
+def holiday_enable(b):
+    eid = str(b.get("id", "")).strip()
+    if not HOLIDAY_ID.match(eid):
+        raise RuntimeError("Неверный id события")
+    on = bool(b.get("enabled"))
+    core_admin("POST", f"/api/v1/admin/events/{eid}/enabled", {"enabled": on})
+    STAND.event(f"Праздник {eid} {'включён' if on else 'выключен'}", "ok")
+    return {"ok": True, "message": "Событие включено — валюта и магазин работают по датам" if on else "Событие выключено"}
+
+
 def news_list():
     if 8080 not in listening_ports():
         return {"up": False, "items": [], "bots": bots_news_channels()}
@@ -2156,6 +2222,7 @@ LAST_SEEN = [time.time()]
 OPENABLE = {
     "site": CORE_URL + "/",
     "moderation": CORE_URL + "/admin/moderation",
+    "anticheat": CORE_URL + "/admin/moderation#ac",
 }
 CTYPES = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8",
           ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".woff2": "font/woff2", ".json": "application/json"}
@@ -2372,6 +2439,14 @@ class Handler(BaseHTTPRequestHandler):
             return settings_backups(q.get("id", ""))
         if path == "/api/settings/restore" and method == "POST":
             return settings_restore(b.get("id", ""), b.get("name", ""))
+        if path == "/api/holidays":
+            return holidays_list()
+        if path == "/api/holidays/get":
+            return holiday_get(q.get("id", ""))
+        if path == "/api/holidays/save" and method == "POST":
+            return holiday_save(b)
+        if path == "/api/holidays/enable" and method == "POST":
+            return holiday_enable(b)
         if path == "/api/news":
             return news_list()
         if path == "/api/news/save" and method == "POST":

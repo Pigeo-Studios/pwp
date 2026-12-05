@@ -42,6 +42,10 @@ public class SupplyCrateEntity extends Entity {
     private static final EntityDataAccessor<Boolean> AMMO_KIND =
             SynchedEntityData.defineId(SupplyCrateEntity.class, EntityDataSerializers.BOOLEAN);
 
+    /** Праздник ({@code giftDrops}): ящик выглядит как подарок, содержимое и правила те же. */
+    private static final EntityDataAccessor<Boolean> GIFT =
+            SynchedEntityData.defineId(SupplyCrateEntity.class, EntityDataSerializers.BOOLEAN);
+
     private static final EntityDataAccessor<String> TEAM_OWNER =
             SynchedEntityData.defineId(SupplyCrateEntity.class, EntityDataSerializers.STRING);
     private boolean hasResupplied = false;
@@ -64,6 +68,7 @@ public class SupplyCrateEntity extends Entity {
         this.entityData.define(MATERIALS, 50);
         this.entityData.define(AMMO_KIND, false);
         this.entityData.define(TEAM_OWNER, "NEUTRAL");
+        this.entityData.define(GIFT, false);
     }
 
     public int getMaterials() {
@@ -76,6 +81,15 @@ public class SupplyCrateEntity extends Entity {
 
     public boolean isAmmoCrate() {
         return this.entityData.get(AMMO_KIND);
+    }
+
+    public boolean isGift() {
+        return this.entityData.get(GIFT);
+    }
+
+    public SupplyCrateEntity gift(boolean gift) {
+        this.entityData.set(GIFT, gift);
+        return this;
     }
 
     public SupplyCrateEntity ammoKind(boolean ammo) {
@@ -262,6 +276,7 @@ public class SupplyCrateEntity extends Entity {
         this.setMaterials(tag.getInt("Materials"));
         this.ammoKind(tag.getBoolean("AmmoCrate"));
         this.hasResupplied = tag.getBoolean("HasResupplied");
+        this.gift(tag.getBoolean("Gift"));
         if (tag.hasUUID("Owner")) {
             this.ownerId = tag.getUUID("Owner");
         }
@@ -272,6 +287,7 @@ public class SupplyCrateEntity extends Entity {
         tag.putInt("Materials", this.getMaterials());
         tag.putBoolean("AmmoCrate", this.isAmmoCrate());
         tag.putBoolean("HasResupplied", this.hasResupplied);
+        tag.putBoolean("Gift", this.isGift());
         if (this.ownerId != null) {
             tag.putUUID("Owner", this.ownerId);
         }
