@@ -156,8 +156,8 @@
             },
             "range": {
                 "BLUE": {
-                    "fireX": -10,
-                    "fireZ": -320,
+                    "fireX": 23,
+                    "fireZ": -321,
                     "course": [
                         { "x": -70, "z": -310, "r": 10 },
                         { "x": -190, "z": -380, "r": 10 },
@@ -169,15 +169,15 @@
                         { "x": -70, "z": -310, "r": 10 }
                     ],
                     "targets": [
-                        { "kind": "hull", "x": -10, "z": -420, "vehicle": "MRAP", "yaw": 90 },
-                        { "kind": "moving", "x": -40, "z": -470, "x2": 20, "z2": -470, "speed": 4 },
-                        { "kind": "hull", "x": -10, "z": -520, "vehicle": "APC", "yaw": 270 },
-                        { "kind": "hull", "x": -10, "z": -620, "vehicle": "TANK", "yaw": 0 }
+                        { "kind": "hull", "x": 90, "z": -421, "vehicle": "MRAP", "yaw": 304 },
+                        { "kind": "moving", "x": 104, "z": -462, "x2": 143, "z2": -430, "speed": 4 },
+                        { "kind": "hull", "x": 108, "z": -480, "vehicle": "APC", "yaw": 298 },
+                        { "kind": "hull", "x": 221, "z": -526, "vehicle": "TANK", "yaw": 44 }
                     ]
                 },
                 "RED": {
-                    "fireX": 720,
-                    "fireZ": -160,
+                    "fireX": 699,
+                    "fireZ": -127,
                     "course": [
                         { "x": 715, "z": -45, "r": 10 },
                         { "x": 790, "z": -20, "r": 10 },
@@ -189,10 +189,10 @@
                         { "x": 715, "z": -45, "r": 10 }
                     ],
                     "targets": [
-                        { "kind": "hull", "x": 720, "z": -260, "vehicle": "MRAP", "yaw": 90 },
-                        { "kind": "moving", "x": 700, "z": -310, "x2": 760, "z2": -310, "speed": 4 },
-                        { "kind": "hull", "x": 720, "z": -360, "vehicle": "APC", "yaw": 270 },
-                        { "kind": "hull", "x": 720, "z": -460, "vehicle": "TANK", "yaw": 0 }
+                        { "kind": "hull", "x": 785, "z": -211, "vehicle": "MRAP", "yaw": 316 },
+                        { "kind": "moving", "x": 797, "z": -230, "x2": 827, "z2": -190, "speed": 4 },
+                        { "kind": "hull", "x": 722, "z": -351, "vehicle": "APC", "yaw": 276 },
+                        { "kind": "hull", "x": 806, "z": -392, "vehicle": "TANK", "yaw": 22 }
                     ]
                 }
             }

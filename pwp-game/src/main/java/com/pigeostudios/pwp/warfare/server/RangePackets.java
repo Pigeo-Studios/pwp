@@ -4,7 +4,10 @@ import com.pwp.api.net.Net;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraftforge.network.simple.SimpleChannel;
 
-/** Пакеты «Стрельбища» ({@link RangeService}): только водителю, только про его заезд и трассу его команды. */
+/**
+ * Пакеты «Стрельбища» ({@link RangeService}): только экипажу своей машины — заезд и трасса водителю, огневой рубеж
+ * команды всем в машине.
+ */
 public final class RangePackets {
     private RangePackets() {}
 
@@ -43,8 +46,12 @@ public final class RangePackets {
         }
     }
 
-    /** Трасса команды водителю (сел за руль) или пустая (вылез): ворота по порядку и категория машины. */
-    public record Course(float[] xs, float[] zs, float[] rs, String category) implements Net.S2C {
+    /**
+     * Трасса команды водителю (сел за руль; экипажу — пустая) и огневой рубеж {@code fireX/fireZ} всем в машине
+     * (вылез — пусто и NaN): ворота по порядку и категория машины.
+     */
+    public record Course(float[] xs, float[] zs, float[] rs, String category, float fireX, float fireZ)
+            implements Net.S2C {
         static final int MAX = 32;
 
         public static void encode(Course m, FriendlyByteBuf b) {
@@ -56,6 +63,8 @@ public final class RangePackets {
                 b.writeFloat(m.rs[i]);
             }
             b.writeUtf(m.category, 32);
+            b.writeFloat(m.fireX);
+            b.writeFloat(m.fireZ);
         }
 
         public static Course decode(FriendlyByteBuf b) {
@@ -68,7 +77,7 @@ public final class RangePackets {
                 zs[i] = b.readFloat();
                 rs[i] = b.readFloat();
             }
-            return new Course(xs, zs, rs, b.readUtf(32));
+            return new Course(xs, zs, rs, b.readUtf(32), b.readFloat(), b.readFloat());
         }
 
         @Override
@@ -77,7 +86,7 @@ public final class RangePackets {
         }
     }
 
-    /** Протокол 27 — в конец канала. */
+    /** Протокол 28 — в конец канала. */
     public static int register(SimpleChannel ch, int id) {
         return new Net.Registrar(ch, id)
                 .s2c(Run.class, Run::encode, Run::decode)

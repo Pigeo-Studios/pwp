@@ -2165,6 +2165,7 @@
     "gui.pwpwarfare.range.armed": "На старте. Таймер пойдёт, как выедете из ворот",
     "gui.pwpwarfare.range.to_start": "Трасса вождения: до старта %s м (метка в мире)",
     "gui.pwpwarfare.range.to_start_best": "Трасса: до старта %s м · лучшее %s",
+    "gui.pwpwarfare.range.to_fire": "Огневой рубеж — %s м: мишени видны оттуда",
     "gui.pwpwarfare.vguide.what.transport": "Транспорт: возит отряд к точкам. Без оружия — высаживайтесь до боя",
     "gui.pwpwarfare.vguide.what.supply": "Логистика: везёт стройку и патроны на ФОБ. Без неё у команды нет ФОБов",
     "gui.pwpwarfare.vguide.what.light": "Лёгкая машина с пулемётом: разведка и поддержка пехоты. Броня слабая",

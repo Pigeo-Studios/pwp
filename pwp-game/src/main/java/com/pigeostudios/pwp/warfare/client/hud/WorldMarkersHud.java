@@ -98,7 +98,8 @@ public final class WorldMarkersHud {
             }
         }
         var gate = com.pigeostudios.pwp.warfare.client.ClientRange.markerGate();
-        if (squad == null && gate == null) return;
+        var fire = com.pigeostudios.pwp.warfare.client.ClientRange.fireMarker();
+        if (squad == null && gate == null && fire == null) return;
         boolean sl = squad != null && me.equals(squad.leader);
         boolean bravo = squad != null
                 && WorldMarks.seesFireteamMark(sl, squad.bravoMembers.contains(me) || me.equals(squad.bravoLeader));
@@ -137,6 +138,14 @@ public final class WorldMarkersHud {
             int gz = (int) Math.floor(gate.z());
             double gy = groundY(mc, gx, gz, (int) mc.player.getY());
             draw(c, ORDER[0], WorldMarks.Kind.RANGE_GATE, 1F, gate.x(), gy + LIFT + 2, gate.z());
+        }
+        // огневой рубеж — всему экипажу: значок «атака», мишени видны от него
+        var fire = com.pigeostudios.pwp.warfare.client.ClientRange.fireMarker();
+        if (fire != null) {
+            int fx = (int) Math.floor(fire.x());
+            int fz = (int) Math.floor(fire.z());
+            double fy = groundY(mc, fx, fz, (int) mc.player.getY());
+            draw(c, ORDER[1], WorldMarks.Kind.RANGE_GATE, 1F, fire.x(), fy + LIFT + 2, fire.z());
         }
         if (squad == null) {
             c.buffers.endBatch();

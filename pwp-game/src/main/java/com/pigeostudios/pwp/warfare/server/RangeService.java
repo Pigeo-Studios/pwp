@@ -73,7 +73,9 @@ public final class RangeService {
 
     private static final Map<String, RangeConfig.Team> TEAMS = new HashMap<>();
     private static final Map<UUID, RangeCourse.Run> RUNS = new HashMap<>();
-    private static final Set<UUID> DRIVING = new HashSet<>();
+    /** Кто в своей машине: 2 — за рулём (трасса + рубеж), 1 — в экипаже (только рубеж); нет записи — пешком. */
+    private static final Map<UUID, Integer> CREW = new HashMap<>();
+
     private static final List<Target> TARGETS = new ArrayList<>();
     private static final Set<UUID> LIVE = new HashSet<>();
     private static boolean loaded;
@@ -118,7 +120,7 @@ public final class RangeService {
     public static void onStopped(ServerStoppedEvent e) {
         TEAMS.clear();
         RUNS.clear();
-        DRIVING.clear();
+        CREW.clear();
         TARGETS.clear();
         LIVE.clear();
         loaded = false;
@@ -187,13 +189,23 @@ public final class RangeService {
             RangeConfig.Team cfg = TEAMS.get(Teams.of(p));
             if (cfg == null) continue;
             Entity root = p.getVehicle() == null ? null : p.getVehicle().getRootVehicle();
-            boolean driving = root != null
-                    && root.getFirstPassenger() == p
-                    && WarfareData.of(root).contains(WarfareKeys.VEHICLE_TEAM);
+            boolean crew = root != null && WarfareData.of(root).contains(WarfareKeys.VEHICLE_TEAM);
+            boolean driving = crew && root.getFirstPassenger() == p;
             UUID id = p.getUUID();
             RangeCourse.Run run = RUNS.computeIfAbsent(id, k -> new RangeCourse.Run());
-            if (driving && DRIVING.add(id)) sendCourse(p, cfg.course(), category(p, root));
-            if (!driving && DRIVING.remove(id)) sendCourse(p, new RangeCourse(List.of()), "");
+            // водителю — трасса и рубеж, экипажу — только рубеж (куда ехать стрелять), пешему — ничего
+            int state = driving ? 2 : crew ? 1 : 0;
+            Integer was = state == 0 ? CREW.remove(id) : CREW.put(id, state);
+            if (was == null ? state != 0 : was != state) {
+                if (state == 0) sendCourse(p, new RangeCourse(List.of()), "", Float.NaN, Float.NaN);
+                else
+                    sendCourse(
+                            p,
+                            driving ? cfg.course() : new RangeCourse(List.of()),
+                            category(p, root),
+                            (float) cfg.fireX(),
+                            (float) cfg.fireZ());
+            }
             RangeCourse.Step step = cfg.course().update(run, p.getX(), p.getZ(), now, driving);
             if (step.event() == RangeCourse.Event.NONE) continue;
             int next = Math.min(run.next(), cfg.course().gates().size() - 1);
@@ -216,7 +228,7 @@ public final class RangeService {
         return vehicle == null ? "" : VehicleActionService.category(p, vehicle);
     }
 
-    private static void sendCourse(ServerPlayer p, RangeCourse course, String category) {
+    private static void sendCourse(ServerPlayer p, RangeCourse course, String category, float fireX, float fireZ) {
         int n = course.gates().size();
         float[] xs = new float[n];
         float[] zs = new float[n];
@@ -229,7 +241,7 @@ public final class RangeService {
         }
         PacketHandler.INSTANCE.send(
                 net.minecraftforge.network.PacketDistributor.PLAYER.with(() -> p),
-                new RangePackets.Course(xs, zs, rs, category == null ? "" : category));
+                new RangePackets.Course(xs, zs, rs, category == null ? "" : category, fireX, fireZ));
     }
 
     // ================================================================ мишени

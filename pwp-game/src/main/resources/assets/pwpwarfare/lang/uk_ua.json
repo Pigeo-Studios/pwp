@@ -2165,6 +2165,7 @@
     "gui.pwpwarfare.range.armed": "На старті. Таймер піде, щойно виїдете з воріт",
     "gui.pwpwarfare.range.to_start": "Траса водіння: до старту %s м (мітка у світі)",
     "gui.pwpwarfare.range.to_start_best": "Траса: до старту %s м · найкраще %s",
+    "gui.pwpwarfare.range.to_fire": "Вогневий рубіж — %s м: мішені видно звідти",
     "gui.pwpwarfare.vguide.what.transport": "Транспорт: возить загін до точок. Без зброї — висаджуйтесь до бою",
     "gui.pwpwarfare.vguide.what.supply": "Логістика: везе будматеріали й набої на ФОБ. Без неї команда без ФОБів",
     "gui.pwpwarfare.vguide.what.light": "Легка машина з кулеметом: розвідка й підтримка піхоти. Броня слабка",
