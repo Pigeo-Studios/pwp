@@ -13,10 +13,13 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.EffectInstance;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
+import net.minecraft.world.level.block.TorchBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 import net.minecraftforge.fml.ModList;
@@ -92,11 +95,7 @@ final class NvgLights {
                                 int wx = (sx << 4) + x, wy = baseY + y, wz = (sz << 4) + z;
                                 long dx = wx - c.getX(), dy = wy - c.getY(), dz = wz - c.getZ();
                                 if (dx * dx + dy * dy + dz * dz > r2) continue;
-                                // полуразмер куба источника: полный блок (светокамень, фонарь моря) светит целиком,
-                                // у факела и лампы — пламя/колба в середине блока (шейдер ищет пиксели внутри куба)
-                                float size =
-                                        st.isCollisionShapeFullBlock(mc.level, new BlockPos(wx, wy, wz)) ? 0.5F : 0.3F;
-                                found.add(new Source(wx + 0.5, wy + 0.5, wz + 0.5, e / 15F, size));
+                                found.add(source(mc, st, new BlockPos(wx, wy, wz), e));
                             }
                         }
                     }
@@ -106,6 +105,27 @@ final class NvgLights {
         found.sort((a, b) -> Double.compare(dist2(a, c), dist2(b, c)));
         blocks.clear();
         blocks.addAll(found.subList(0, Math.min(found.size(), MAX_BLOCKS)));
+    }
+
+    /**
+     * Куб источника (шейдер ищет пиксели кадра внутри него): полный блок (светокамень, фонарь моря) светит целиком; у
+     * факела — только пламя на верхушке (палка не светит); у фонаря, свечи и прочих — по форме блока.
+     */
+    private static Source source(Minecraft mc, BlockState st, BlockPos pos, int emission) {
+        float strength = emission / 15F;
+        if (st.isCollisionShapeFullBlock(mc.level, pos)) {
+            return new Source(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, strength, 0.5F);
+        }
+        VoxelShape shape = st.getShape(mc.level, pos);
+        AABB b = shape.isEmpty() ? new AABB(0.3, 0.3, 0.3, 0.7, 0.7, 0.7) : shape.bounds();
+        if (st.getBlock() instanceof TorchBlock) {
+            Vec3 c = b.getCenter();
+            return new Source(pos.getX() + c.x, pos.getY() + b.maxY - 0.04, pos.getZ() + c.z, strength, 0.13F);
+        }
+        Vec3 c = b.getCenter();
+        float half =
+                (float) Math.max(0.12, Math.min(0.5, Math.max(b.getXsize(), Math.max(b.getYsize(), b.getZsize())) / 2));
+        return new Source(pos.getX() + c.x, pos.getY() + c.y, pos.getZ() + c.z, strength, half);
     }
 
     private static double dist2(Source s, BlockPos c) {
