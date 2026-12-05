@@ -4,6 +4,7 @@ package com.pwp.api.match;
  * Конец разминки: набралось {@link Seeding#WARMUP_BELOW} игроков — играют ещё {@link #MINUTES} мин с уведомлениями,
  * потом все в лобби за настоящим боем. Отсчёт идёт только в бою (шестой зашёл в ожидании старта — начнётся с GO).
  * Игроков снова меньше порога — отсчёт отменяется (лобби всё равно выбрало бы разминку), следующий начнётся заново.
+ * Пауза матча (админ, праздничное перемирие) отсчёт останавливает: конец сдвигается на время паузы.
  *
  * <p>Тики — {@code GameClock.serverTicks}; состояние в памяти матч-сервера.
  */
@@ -29,13 +30,25 @@ public final class WarmupCountdown {
     private long endsAt = -1;
     private int reminded;
     private boolean finished;
+    private long lastTick = -1;
 
     /**
      * @param battle матч в бою (после GO)
      * @param enough игроков хватает на настоящий бой ({@link Seeding#warmupOver})
      */
     public Step step(long nowTicks, boolean battle, boolean enough) {
+        return step(nowTicks, battle, enough, false);
+    }
+
+    /** @param paused матч на паузе: отсчёт стоит, конец сдвигается на прошедшие тики */
+    public Step step(long nowTicks, boolean battle, boolean enough, boolean paused) {
+        long prev = lastTick;
+        lastTick = nowTicks;
         if (finished) return NOTHING;
+        if (paused && battle) {
+            if (endsAt >= 0 && prev >= 0) endsAt += Math.max(0, nowTicks - prev);
+            return NOTHING;
+        }
         if (!battle) {
             endsAt = -1;
             return NOTHING;
