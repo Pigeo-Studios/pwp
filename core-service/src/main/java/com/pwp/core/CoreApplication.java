@@ -37,6 +37,8 @@ public class CoreApplication {
         // И раз в час
         java.util.concurrent.Executors.newSingleThreadScheduledExecutor()
             .scheduleAtFixedRate(() -> cleanupExpiredTokens(), 1, 1, java.util.concurrent.TimeUnit.HOURS);
+        // автопередача главы неактивного клана (docs/CLAN_ROLES_PLAN.md §1.3), раз в час
+        com.pwp.core.db.ClanSuccessionJob.start();
 
         int port = config.server.port;
         String host = config.server.host == null || config.server.host.isBlank() ? "127.0.0.1" : config.server.host;
