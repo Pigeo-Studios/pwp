@@ -1,5 +1,8 @@
 {
     "pwp_core.ui.loading": "Loading...",
+    "pwp_core.clan.cancel": "Cancel",
+    "pwp_core.clan.member.pick": "Pick a member in the list to see what you can do",
+    "pwp_core.clan.member.self": "That's you — pick another member",
     "pwp_core.clan.ok.member.mute": "Clan chat closed for the player",
     "pwp_core.clan.ok.member.unmute": "Clan chat reopened for the player",
     "pwp_core.clan.ok.settings": "Recruitment rules saved",

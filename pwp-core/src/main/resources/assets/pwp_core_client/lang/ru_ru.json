@@ -1,5 +1,8 @@
 {
     "pwp_core.ui.loading": "Загрузка...",
+    "pwp_core.clan.cancel": "Отмена",
+    "pwp_core.clan.member.pick": "Выберите бойца в списке — появится, что с ним можно сделать",
+    "pwp_core.clan.member.self": "Это вы — выберите другого бойца",
     "pwp_core.clan.ok.member.mute": "Игроку закрыт чат клана",
     "pwp_core.clan.ok.member.unmute": "Игроку снова открыт чат клана",
     "pwp_core.clan.ok.settings": "Правила набора сохранены",

@@ -73,8 +73,13 @@ public final class ClientClan {
     /** Строка журнала клана (вкладка «Журнал», офицер+): событие и когда. */
     public record JournalLine(String kind, String actor, String target, String detail, long at) {}
 
-    /** Приглашение (клан → игрок) или заявка (игрок → клан). */
-    public record Request(long id, String kind, String clanTag, String clanName, String name, String by) {
+    /** Приглашение (клан → игрок) или заявка (игрок → клан); {@code message} — «о себе» из заявки. */
+    public record Request(
+            long id, String kind, String clanTag, String clanName, String name, String by, String message) {
+        public Request(long id, String kind, String clanTag, String clanName, String name, String by) {
+            this(id, kind, clanTag, clanName, name, by, "");
+        }
+
         public boolean invite() {
             return "invite".equals(kind);
         }
@@ -458,7 +463,8 @@ public final class ClientClan {
                     str(r, "clanTag"),
                     str(r, "clanName"),
                     str(r, "name"),
-                    str(r, "by")));
+                    str(r, "by"),
+                    str(r, "message")));
         }
         return out;
     }
@@ -484,17 +490,29 @@ public final class ClientClan {
 
     // ───────────────────────────── фикстуры превью ─────────────────────────────
 
+    /** uuid «меня» в превью (глава PIGEO в {@link #fixtureLeader}). */
+    public static final String FIXTURE_ME = "00000000-0000-0000-0000-000000000001";
+
     /** В клане (глава, длинные ники при {@code longNames}), с заявками и чатом. */
     public static State fixtureLeader(boolean longNames) {
         String n = longNames ? "Очень_Длинный_Ник" : "Пилот";
+        long muted = System.currentTimeMillis() + 40 * 60_000L;
         List<Member> members = List.of(
-                new Member("00000000-0000-0000-0000-000000000001", "PIGEO", "LEADER"),
+                new Member(FIXTURE_ME, "PIGEO", "LEADER"),
+                new Member("00000000-0000-0000-0000-000000000006", "Kombat", "DEPUTY"),
                 new Member("00000000-0000-0000-0000-000000000002", n + "1", "OFFICER"),
-                new Member("00000000-0000-0000-0000-000000000003", "Medic_Ivan", "MEMBER"),
+                new Member("00000000-0000-0000-0000-000000000003", "Medic_Ivan", "MEMBER", false, muted),
                 new Member("00000000-0000-0000-0000-000000000004", n + "2", "MEMBER"),
-                new Member("00000000-0000-0000-0000-000000000005", "Sapper", "MEMBER"));
+                new Member("00000000-0000-0000-0000-000000000005", "Sapper", "MEMBER", true, 0));
         List<Request> reqs = List.of(
-                new Request(11, "apply", "ВДВ", "Голубиные войска", "Rookie42", "Rookie42"),
+                new Request(
+                        11,
+                        "apply",
+                        "ВДВ",
+                        "Голубиные войска",
+                        "Rookie42",
+                        "Rookie42",
+                        "Медик, вечером, есть микрофон"),
                 new Request(12, "invite", "ВДВ", "Голубиные войска", "Sniper_Nik", "PIGEO"));
         Clan clan = new Clan(
                 "ВДВ",
@@ -502,7 +520,7 @@ public final class ClientClan {
                 "Играем вечером, голос обязателен. Тактика, ралли, логистика.",
                 true,
                 214,
-                5,
+                6,
                 50,
                 "LEADER",
                 members,
@@ -534,7 +552,19 @@ public final class ClientClan {
                         true,
                         List.of(
                                 new ChallengeRow(31, true, "SPN", 1010, 5, "PENDING", 0),
-                                new ChallengeRow(32, false, "RU1", 1066, 10, "ACCEPTED", 7))));
+                                new ChallengeRow(32, false, "RU1", 1066, 10, "ACCEPTED", 7))),
+                new Manage(
+                        longNames
+                                ? "Тренировка в пятницу в 20:00, голос обязателен, сбор в лобби у таблицы отрядов заранее"
+                                : "Тренировка в пятницу в 20:00, голос обязателен",
+                        "PIGEO",
+                        com.pwp.api.social.ClanJoinPolicy.Policy.REQUEST,
+                        5,
+                        "",
+                        0,
+                        1,
+                        1,
+                        1));
         List<Chat> chat = List.of(
                 new Chat("Medic_Ivan", "Кто сегодня в 20:00?", 0),
                 new Chat("", "level_up|||3", 0, "sys"),
@@ -542,6 +572,64 @@ public final class ClientClan {
                 new Chat("Kombat_DS", "Буду через 10 минут", 0, "ds"),
                 new Chat(n + "1", "Беру грузовик и ФОБ", 0));
         return new State(true, false, clan, List.of(), chat, 12, 3, 0);
+    }
+
+    /** Тот же клан глазами другой роли ({@code OFFICER}, {@code MEMBER}…); {@code frozen} — заморожен модерацией. */
+    public static State fixtureAs(String role, boolean frozen) {
+        State base = fixtureLeader(false);
+        Clan c = base.clan();
+        List<Member> members = new ArrayList<>();
+        for (Member m : c.members()) {
+            // «я» — бывший глава PIGEO получает нужную роль, главой становится заместитель
+            if (m.uuid().equals(FIXTURE_ME)) members.add(new Member(m.uuid(), m.name(), role, false, 0));
+            else if ("DEPUTY".equals(m.role()) && !"LEADER".equals(role))
+                members.add(new Member(m.uuid(), m.name(), "LEADER", false, 0));
+            else members.add(m);
+        }
+        Manage mg = c.manage();
+        Manage manage = frozen
+                ? new Manage(
+                        mg.motd(),
+                        mg.motdBy(),
+                        mg.policy(),
+                        mg.minJoinLevel(),
+                        "оскорбительное описание",
+                        0,
+                        mg.officers(),
+                        mg.deputies(),
+                        mg.maxDeputies())
+                : mg;
+        Clan clan = new Clan(
+                c.tag(),
+                c.name(),
+                c.description(),
+                c.recruiting(),
+                c.points(),
+                c.memberCount(),
+                c.maxMembers(),
+                role,
+                members,
+                c.requests(),
+                c.pendingTag(),
+                c.pendingName(),
+                c.renameCooldownMs(),
+                c.progress(),
+                manage);
+        return new State(true, false, clan, base.myRequests(), base.chat(), base.level(), base.minLevel(), 0);
+    }
+
+    /** Журнал клана: обычные события и вмешательство модерации. */
+    public static List<JournalLine> fixtureJournal() {
+        long now = System.currentTimeMillis();
+        long h = 3_600_000L;
+        return List.of(
+                new JournalLine("mute", "Kombat", "Medic_Ivan", "60", now - h / 2),
+                new JournalLine("motd", "PIGEO", "", "Тренировка в пятницу в 20:00, голос обязателен", now - 3 * h),
+                new JournalLine("promote_deputy", "PIGEO", "Kombat", "", now - 26 * h),
+                new JournalLine("settings", "PIGEO", "", "request 5", now - 27 * h),
+                new JournalLine("admin_reset_text", "Модератор", "", "реклама", now - 50 * h),
+                new JournalLine("join", "", "Sapper", "", now - 70 * h),
+                new JournalLine("leader_auto_transfer", "OldBoss", "PIGEO", "", now - 400 * h));
     }
 
     /** Без клана: два приглашения и рейтинг. */
