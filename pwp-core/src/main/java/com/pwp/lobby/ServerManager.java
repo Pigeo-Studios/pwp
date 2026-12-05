@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.pwp.api.config.MatchConfig;
 import com.pwp.api.lobby.MatchHandoff;
+import com.pwp.api.lobby.MatchNumbers;
 import com.pwp.api.time.GameClock;
 import java.io.*;
 import java.nio.file.*;
@@ -23,7 +24,8 @@ public class ServerManager {
     private static final long SERVER_START_TIMEOUT_MS = 300_000;
 
     private static final Map<Integer, ServerInstance> servers = new ConcurrentHashMap<>();
-    private static int nextServerId = 1;
+    /** Номер занят, пока жив процесс матча: наименьший свободный держит порты в открытом диапазоне. */
+    private static final MatchNumbers numbers = new MatchNumbers();
 
     private static final ExecutorService backgroundExecutor = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "match-server-worker");
@@ -37,6 +39,9 @@ public class ServerManager {
         final Path directory;
         final long createdAt;
         volatile Process process;
+        /** Процессы дерева матча, пережившие {@link #killTree}: пока живы, номер не освобождается. */
+        final Queue<ProcessHandle> survivors = new ConcurrentLinkedQueue<>();
+
         volatile boolean booted;
         volatile boolean failed;
         volatile String error;
@@ -88,20 +93,13 @@ public class ServerManager {
             return result;
         }
 
-        int serverId = nextServerId++;
-        int port = com.pwp.api.ServerRole.settings().basePort() + serverId - 1;
-        String dirName = "match_" + String.format("%02d", serverId);
+        int serverId = numbers.acquire();
+        int port = MatchNumbers.gamePort(com.pwp.api.ServerRole.settings().basePort(), serverId);
+        String dirName = MatchNumbers.folder(serverId);
         Path serverDir = Paths.get(dirName).toAbsolutePath();
 
         result.serverId = serverId;
         result.port = port;
-
-        // Stop any existing server on this port (zombie from previous run)
-        for (ServerInstance si : servers.values()) {
-            if (si.port == port && si.serverId != serverId) {
-                stopServer(si.serverId);
-            }
-        }
 
         // Register placeholder immediately so tick() doesn't clean it up
         ServerInstance instance = new ServerInstance(serverId, port, serverDir);
@@ -144,6 +142,10 @@ public class ServerManager {
                 Files.deleteIfExists(serverDir.resolve(MatchHandoff.PARTIES_FILE));
                 Files.deleteIfExists(serverDir.resolve(MatchHandoff.ONLINE_FILE));
                 Files.deleteIfExists(serverDir.resolve(MatchHandoff.ROSTER_FILE));
+                // папка с этим номером уже служила матчу: если удалилась не вся, старые «Done» в логе и сигнал
+                // остановки не должны достаться новому
+                Files.deleteIfExists(serverDir.resolve("stop.signal"));
+                Files.deleteIfExists(serverDir.resolve("logs/latest.log"));
                 if (awaitSettings) Files.writeString(serverDir.resolve(MatchHandoff.AWAIT_FLAG), "prewarm");
                 // настройки, пришедшие во время копирования (голосование кончилось раньше), — только теперь:
                 // записанные раньше стирались строкой выше, и предпрогретый матч падал по apply_timeout
@@ -194,6 +196,9 @@ public class ServerManager {
                                 + com.pwp.api.ServerRole.settings().community().reservedSlots())
                         .append("\n");
                 props.append("online-mode=true\n");
+                // RCON матчам не нужен (останавливает их лобби через stop.signal); порт по умолчанию 25575 лежит
+                // внутри открытого диапазона портов матчей
+                props.append("enable-rcon=false\n");
                 props.append("level-type=minecraft:superflat\n");
                 props.append("generator-settings=").append(voidGen).append("\n");
                 props.append("generate-structures=false\n");
@@ -225,7 +230,7 @@ public class ServerManager {
                 Path vcConfig = serverDir.resolve("config/voicechat/voicechat-server.properties");
                 if (Files.exists(vcConfig)) {
                     String vcContent = Files.readString(vcConfig);
-                    vcContent = vcContent.replaceAll("port=\\d+", "port=" + (24454 + serverId));
+                    vcContent = vcContent.replaceAll("port=\\d+", "port=" + MatchNumbers.voicePort(serverId));
                     Files.writeString(vcConfig, vcContent);
                 }
 
@@ -272,7 +277,8 @@ public class ServerManager {
                 }
                 instance.process = pb.start();
                 if (instance.stopped) {
-                    // снят ровно во время запуска: stopServer процесса ещё не видел
+                    // снят ровно во время запуска: stopServer процесса ещё не видел. Номер уже мог освободиться —
+                    // новый матч с ним ждёт в этой же очереди и начнётся после снятия процесса
                     killTree(instance.process);
                     return;
                 }
@@ -303,7 +309,7 @@ public class ServerManager {
                     si.failed = true;
                     si.error = "start timeout";
                 }
-                if (si.process != null && si.process.isAlive()) killTree(si.process);
+                if (si.process != null && si.process.isAlive()) si.survivors.addAll(killTree(si.process));
                 continue;
             }
             if (si.process == null) continue; // still starting (copying template/map)
@@ -467,8 +473,10 @@ public class ServerManager {
      * Убить процесс со всем деревом. Матч запущен через {@code cmd} → {@code run.bat} → {@code java} (Linux —
      * {@code bash} → {@code java}): голый {@code destroy()} гасил только обёртку, а java матча жила дальше —
      * держала порт, папку и гигабайты памяти, и следующие матчи не стартовали (robocopy failed: 9).
+     *
+     * @return процессы дерева, которые всё ещё живы (обычно пусто)
      */
-    static void killTree(Process process) {
+    static List<ProcessHandle> killTree(Process process) {
         // потомков собрать ДО убийства обёртки: без родителя их по дереву уже не найти
         List<ProcessHandle> tree = new ArrayList<>(process.descendants().toList());
         tree.add(process.toHandle());
@@ -486,9 +494,20 @@ public class ServerManager {
                 break;
             }
         }
-        for (ProcessHandle h : tree) {
-            if (h.isAlive()) h.destroyForcibly();
+        List<ProcessHandle> forced =
+                tree.stream().filter(ProcessHandle::isAlive).toList();
+        forced.forEach(ProcessHandle::destroyForcibly);
+        for (ProcessHandle h : forced) {
+            try {
+                h.onExit().get(2, TimeUnit.SECONDS); // принудительное снятие тоже не мгновенно
+            } catch (java.util.concurrent.TimeoutException | java.util.concurrent.ExecutionException e) {
+                log.warn("Process {} survived forced kill", h.pid());
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                break;
+            }
         }
+        return forced.stream().filter(ProcessHandle::isAlive).toList();
     }
 
     public static void stopServer(int serverId) {
@@ -496,7 +515,7 @@ public class ServerManager {
         if (si == null) return;
         si.stopped = true;
         if (si.process != null && si.process.isAlive()) {
-            killTree(si.process);
+            si.survivors.addAll(killTree(si.process));
         }
         archiveCrashReports(si);
         try {
@@ -505,6 +524,23 @@ public class ServerManager {
         } catch (IOException ignored) {
             log.warn("ServerManager.stopServer: исключение", ignored);
         }
+        releaseNumber(si);
+    }
+
+    /**
+     * Номер (папка и порты) снова свободен — только когда от матча не осталось процессов. Папку к этому моменту уже
+     * удалили; фоновая подготовка снятого матча идёт в той же однопоточной очереди раньше подготовки нового.
+     */
+    private static void releaseNumber(ServerInstance si) {
+        List<ProcessHandle> alive =
+                si.survivors.stream().filter(ProcessHandle::isAlive).toList();
+        if (alive.isEmpty()) {
+            numbers.release(si.serverId);
+            return;
+        }
+        log.warn("Match {}: {} process(es) still alive, number stays busy until they exit", si.serverId, alive.size());
+        CompletableFuture.allOf(alive.stream().map(ProcessHandle::onExit).toArray(CompletableFuture[]::new))
+                .thenRun(() -> numbers.release(si.serverId));
     }
 
     /**
@@ -519,7 +555,12 @@ public class ServerManager {
                     list.filter(p -> p.toFile().lastModified() >= si.createdAt).toList();
             if (files.isEmpty()) return;
             String stamp = new java.text.SimpleDateFormat("yyyyMMdd-HHmmss").format(new Date(GameClock.realMillis()));
-            Path dest = Paths.get("crash-reports", si.directory.getFileName() + "-" + stamp);
+            Path dest = Paths.get(
+                    "crash-reports",
+                    MatchNumbers.archiveName(
+                            si.directory.getFileName().toString(),
+                            stamp,
+                            n -> Files.exists(Paths.get("crash-reports", n))));
             Files.createDirectories(dest);
             for (Path f : files) {
                 Files.copy(f, dest.resolve(f.getFileName()), StandardCopyOption.REPLACE_EXISTING);

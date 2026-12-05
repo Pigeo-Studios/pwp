@@ -73,6 +73,25 @@ class ServerHealthTest {
     }
 
     @Test
+    void nextMatchWithTheSameNumberStartsFresh() {
+        ServerHealth h = new ServerHealth();
+        h.record("match_match_01", s(T0, 9), 1800);
+        h.record("match_match_01", s(T0 + 2 * 60_000L, 20), 40); // новый процесс в той же папке
+        Map<String, Object> m = only(h, T0 + 2 * 60_000L + 1_000L);
+        assertEquals(0, m.get("gaps"));
+        assertEquals(1, m.get("samples"));
+        assertEquals(100, m.get("stability"));
+    }
+
+    @Test
+    void lobbyRestartStaysVisibleAsGap() {
+        ServerHealth h = new ServerHealth();
+        h.record("lobby", s(T0, 20), 1800);
+        h.record("lobby", s(T0 + 2 * 60_000L, 20), 40);
+        assertEquals(1, only(h, T0 + 2 * 60_000L + 1_000L).get("gaps"));
+    }
+
+    @Test
     void reportedUptimeWins() {
         ServerHealth h = new ServerHealth();
         h.record("lobby", s(T0, 20), 3600);
