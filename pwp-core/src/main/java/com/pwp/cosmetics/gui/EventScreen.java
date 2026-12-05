@@ -169,7 +169,8 @@ public class EventScreen extends Screen {
         int actionH = d == Fit.Density.COMPACT ? Spacing.BUTTON_SMALL_HEIGHT : Spacing.BUTTON_HEIGHT;
         int w = Math.min(width - 2 * m, Spacing.MENU_WIDTH_MAX * 2);
         Rect body = Rect.of((width - w) / 2, top + m / 2, w, height - top - footer - m);
-        Rect[] v = Flow.column(body, Spacing.SM, Flow.Justify.START, actionH, Flow.flex(1), actionH);
+        // предложения — в два ряда: четверть ширины резала название и цену «…» (стенд 05.12)
+        Rect[] v = Flow.column(body, Spacing.SM, Flow.Justify.START, 2 * actionH + Spacing.SM, Flow.flex(1), actionH);
         offersRow = v[0];
         panel = v[1];
         area = layer.add(new UIScrollArea());
@@ -195,14 +196,12 @@ public class EventScreen extends Screen {
         }
         List<JsonObject> offers = shownOffers();
         if (!offers.isEmpty()) {
-            int[] parts = new int[offers.size()];
-            java.util.Arrays.fill(parts, Flow.flex(1));
-            Rect[] cells = Flow.row(offersRow, Spacing.SM, Flow.Justify.START, parts);
+            Rect[] cells = offerCells(offersRow, offers.size());
             for (int i = 0; i < offers.size(); i++) {
                 JsonObject o = offers.get(i);
                 String id = str(o, "skinId");
                 boolean owned = bool(o, "owned");
-                OfferButton b = new OfferButton(offerLabel(o), () -> buy(id));
+                OfferButton b = new OfferButton(Component.literal(str(o, "name")), offerPrice(o), () -> buy(id));
                 b.style(owned ? UIButton.Style.GHOST : UIButton.Style.PRIMARY).icon(owned ? UIIcon.CHECK : UIIcon.STAR);
                 b.setEnabled(!owned && !buying && !preview);
                 layer.add(b).setBounds(cells[i]);
@@ -220,10 +219,53 @@ public class EventScreen extends Screen {
         }
     }
 
-    /** Кнопка предложения — свой класс, чтобы перекладка находила и убирала только их. */
+    /** Ячейки предложений: два ряда, в верхнем — половина с округлением вверх (4 → 2×2, 6 → 3×2, 1–2 → один ряд). */
+    static Rect[] offerCells(Rect area, int n) {
+        Rect[] out = new Rect[n];
+        if (n <= 0) return out;
+        int top = n <= 2 ? n : (n + 1) / 2;
+        Rect[] rows = Flow.column(area, Spacing.SM, Flow.Justify.START, Flow.flex(1), Flow.flex(1));
+        int k = 0;
+        for (int r = 0; r < 2 && k < n; r++) {
+            int count = r == 0 ? top : n - top;
+            if (count <= 0) break;
+            int[] parts = new int[top]; // ширина ячейки одна во всех рядах
+            java.util.Arrays.fill(parts, Flow.flex(1));
+            Rect[] cells = Flow.row(rows[n <= 2 ? 0 : r], Spacing.SM, Flow.Justify.START, parts);
+            for (int i = 0; i < count; i++) out[k++] = cells[i];
+        }
+        return out;
+    }
+
+    /**
+     * Кнопка предложения — свой класс, чтобы перекладка находила и убирала только их. Цена справа рисуется всегда
+     * целиком, «…» получает только название.
+     */
     static final class OfferButton extends UIButton {
-        OfferButton(Component label, Runnable onPress) {
-            super(label, onPress);
+        private final Component price;
+
+        OfferButton(Component name, Component price, Runnable onPress) {
+            super(name, onPress);
+            this.price = price;
+        }
+
+        @Override
+        protected void renderContent(GuiGraphics g, int textColor) {
+            var font = font();
+            Rect inner = bounds().inset(Spacing.SM, 0, Spacing.SM, 0).translate(0, contentShift);
+            int iconSize = Spacing.ICON_SIZE;
+            boolean showIcon = icon != null && height >= iconSize + 2 * Spacing.XXS && inner.w() > iconSize * 3;
+            int iconBlock = showIcon ? iconSize + Spacing.SM : 0;
+            int priceW = font.width(price);
+            int textY = inner.y() + (height - font.lineHeight) / 2 + 1;
+            if (showIcon) {
+                com.pwp.coreclient.ui.UIDraw.icon(
+                        g, icon, inner.x(), inner.y() + (height - iconSize) / 2, iconSize, contentIconColor);
+            }
+            int nameW = Math.max(0, inner.w() - iconBlock - priceW - Spacing.SM);
+            Component shown = com.pwp.coreclient.ui.UIDraw.ellipsize(font, label, nameW);
+            com.pwp.coreclient.ui.UIDraw.text(g, font, shown, inner.x() + iconBlock, textY, textColor, true);
+            com.pwp.coreclient.ui.UIDraw.text(g, font, price, inner.right() - priceW, textY, textColor, true);
         }
     }
 
@@ -273,14 +315,14 @@ public class EventScreen extends Screen {
         return out.size() > 6 ? out.subList(0, 6) : out;
     }
 
-    private static Component offerLabel(JsonObject o) {
-        Component name = Component.literal(str(o, "name"));
-        if (bool(o, "owned")) return Component.translatable("pwp_cosmetics.event.offer_owned", name);
+    /** Цена предложения справа на кнопке: «150», «90 (−40%)» или «есть». */
+    private static Component offerPrice(JsonObject o) {
+        if (bool(o, "owned")) return Component.translatable("pwp_cosmetics.event.offer_owned");
         int discount = o.has("discount") ? o.get("discount").getAsInt() : 0;
         long price = o.has("price") ? o.get("price").getAsLong() : 0;
         return discount > 0
-                ? Component.translatable("pwp_cosmetics.event.offer_sale", name, price, discount)
-                : Component.translatable("pwp_cosmetics.event.offer", name, price);
+                ? Component.translatable("pwp_cosmetics.event.offer_sale", price, discount)
+                : Component.literal(String.valueOf(price));
     }
 
     /** Текст события на языке клиента ({@code {"ru","uk","en"}}), запасной — ru. */
