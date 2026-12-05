@@ -11,6 +11,8 @@ import com.pwp.coreclient.ui.hud.HudTheme;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.TextColor;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 
@@ -122,6 +124,21 @@ public final class TeamColors {
 
     public static int mark(Relation r) {
         return palette.mark(r);
+    }
+
+    /**
+     * Строка сервера с цветами ChatFormatting в палитре режима: зелёный → «успех», красный → «опасность»
+     * ({@link TeamPalette#recolorText}). Обычный режим — та же строка.
+     */
+    public static FormattedCharSequence recolor(FormattedCharSequence line) {
+        TeamPalette p = palette;
+        if (p.vision() == ColorVision.NORMAL) return line;
+        return sink -> line.accept((i, style, cp) -> {
+            TextColor c = style.getColor();
+            if (c == null) return sink.accept(i, style, cp);
+            int rgb = p.recolorText(c.getValue());
+            return sink.accept(i, rgb == c.getValue() ? style : style.withColor(rgb), cp);
+        });
     }
 
     /** Отношение команды к смотрящему ({@link TeamShape#relation}). */
