@@ -2141,8 +2141,6 @@
     "pwpwarfare.nvg.denied.none": "На этом слое ПНВ нет",
     "pwpwarfare.nvg.denied.leaders": "На этом слое ПНВ только у лидеров отрядов и звеньев",
     "pwpwarfare.nvg.denied.dead": "ПНВ недоступен, пока вы мертвы",
-    "pwp_core.hub.vehicles.title": "Техника",
-    "pwp_core.hub.vehicles.desc": "Вся техника фракции: что это, кто водит, как чинить",
     "gui.pwpwarfare.ui_settings.hud.vehicle_guide": "Гайд по технике при посадке",
     "gui.pwpwarfare.ui_settings.hud.vehicle_guide.tip": "Карточка слева: что за машина, кто нужен, твоё место, ремонт. Первые 3 посадки каждого вида — полная, потом короткая.",
     "gui.pwpwarfare.vehicle_menu.range.repair": "Починить и пополнить",
@@ -2196,5 +2194,7 @@
     "gui.pwpwarfare.vguide.screen.on_range": "на площадке",
     "gui.pwpwarfare.vguide.screen.not_in_division": "не в этой дивизии",
     "gui.pwpwarfare.vguide.screen.respawn": "респаун %s с",
-    "gui.pwpwarfare.vguide.screen.count": "×%s · респаун %s с"
+    "gui.pwpwarfare.vguide.screen.count": "×%s · респаун %s с",
+    "pwp_core.hub.vehicle_guide.title": "Техника",
+    "pwp_core.hub.vehicle_guide.desc": "Вся техника фракции: что это, кто водит, как чинить"
 }

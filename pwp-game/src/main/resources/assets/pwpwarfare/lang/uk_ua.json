@@ -2141,8 +2141,6 @@
     "pwpwarfare.nvg.denied.none": "На цьому шарі ПНБ немає",
     "pwpwarfare.nvg.denied.leaders": "На цьому шарі ПНБ лише в лідерів загонів і ланок",
     "pwpwarfare.nvg.denied.dead": "ПНБ недоступний, поки ви мертві",
-    "pwp_core.hub.vehicles.title": "Техніка",
-    "pwp_core.hub.vehicles.desc": "Уся техніка фракції: що це, хто водить, як лагодити",
     "gui.pwpwarfare.ui_settings.hud.vehicle_guide": "Гайд з техніки при посадці",
     "gui.pwpwarfare.ui_settings.hud.vehicle_guide.tip": "Картка ліворуч: що за машина, хто потрібен, твоє місце, ремонт. Перші 3 посадки кожного виду — повна, далі коротка.",
     "gui.pwpwarfare.vehicle_menu.range.repair": "Полагодити й поповнити",
@@ -2196,5 +2194,7 @@
     "gui.pwpwarfare.vguide.screen.on_range": "на майданчику",
     "gui.pwpwarfare.vguide.screen.not_in_division": "не в цій дивізії",
     "gui.pwpwarfare.vguide.screen.respawn": "респаун %s с",
-    "gui.pwpwarfare.vguide.screen.count": "×%s · респаун %s с"
+    "gui.pwpwarfare.vguide.screen.count": "×%s · респаун %s с",
+    "pwp_core.hub.vehicle_guide.title": "Техніка",
+    "pwp_core.hub.vehicle_guide.desc": "Уся техніка фракції: що це, хто водить, як лагодити"
 }

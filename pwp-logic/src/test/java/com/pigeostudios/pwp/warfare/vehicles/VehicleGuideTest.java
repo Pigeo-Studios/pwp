@@ -117,4 +117,32 @@ class VehicleGuideTest {
         assertEquals("wheeled", Kind.APC.raceClass());
         assertEquals("air", Kind.HELI_ATTACK.raceClass());
     }
+
+    @Test
+    void longCardIsPagedAndWarningStaysOnEveryPage() {
+        List<Line> lines = VehicleGuide.full(new Context("TANK", "tank", 0, false, true));
+        assertTrue(lines.stream().anyMatch(Line::warn), "есть красная строка «нужна роль»");
+        int pages = VehicleGuide.pages(lines);
+        assertTrue(pages >= 2, "полная карточка не влезает в одну страницу");
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (int p = 0; p < pages; p++) {
+            List<Line> page = VehicleGuide.page(lines, p * VehicleGuide.PAGE_SECONDS * 20L);
+            assertTrue(page.size() <= VehicleGuide.PER_PAGE, "страница " + p + ": " + page.size());
+            assertTrue(page.get(0).warn(), "красная строка на каждой странице");
+            page.forEach(l -> seen.add(l.key()));
+        }
+        java.util.Set<String> all = new java.util.HashSet<>();
+        lines.forEach(l -> all.add(l.key()));
+        assertEquals(all, seen, "за полный круг видны все строки");
+        assertEquals(VehicleGuide.page(lines, 0), VehicleGuide.page(lines, pages * VehicleGuide.PAGE_SECONDS * 20L));
+        assertTrue(VehicleGuide.seconds(true, lines) >= pages * VehicleGuide.PAGE_SECONDS);
+    }
+
+    @Test
+    void shortCardIsOnePage() {
+        List<Line> lines = VehicleGuide.compact(new Context("MRAP", "", 1, true, false));
+        assertEquals(1, VehicleGuide.pages(lines));
+        assertEquals(lines, VehicleGuide.page(lines, 12345));
+        assertEquals(VehicleGuide.COMPACT_SECONDS, VehicleGuide.seconds(false, lines));
+    }
 }
