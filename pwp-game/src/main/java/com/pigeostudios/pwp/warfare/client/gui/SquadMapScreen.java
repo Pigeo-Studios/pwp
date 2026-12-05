@@ -293,6 +293,11 @@ public class SquadMapScreen extends Screen {
 
     /** Тултип значка машины: имя машины пула, категория и за каким отрядом закреплена («Отряд N · имя»). */
     private static UITooltip.Content vehicleTip(WarfareWorldData.VehicleRecord r) {
+        // своя поставленная мина (запись «Mine» реестра техники): не машина — ни закрепления, ни экипажа
+        if ("Mine".equals(r.type))
+            return new UITooltip.Content(
+                    Component.translatable("pwpwarfare.vehicle.category.mine"),
+                    List.of(Component.translatable("gui.pwpwarfare.map.vehicle.own_mine")));
         String key = com.pigeostudios.pwp.warfare.vehicles.VehicleCategory.langKey(r.category);
         String name = vehicleName(r);
         Component category = key != null ? Component.translatable(key) : Component.literal(r.type);

@@ -2198,5 +2198,16 @@
     "gui.pwpwarfare.vguide.screen.respawn": "респаун %s с",
     "gui.pwpwarfare.vguide.screen.count": "×%s · респаун %s с",
     "pwp_core.hub.vehicle_guide.title": "Техника",
-    "pwp_core.hub.vehicle_guide.desc": "Вся техника фракции: что это, кто водит, как чинить"
+    "pwp_core.hub.vehicle_guide.desc": "Вся техника фракции: что это, кто водит, как чинить",
+    "pwpwarfare.vehicle.category.mine": "Мина",
+    "gui.pwpwarfare.map.vehicle.own_mine": "Своя мина — не наезжать",
+    "gui.pwpwarfare.hub.deploy.dead": "Убит — выбери точку и вернись в бой",
+    "gui.pwpwarfare.hub.deploy.downed": "Ранен — ждёшь медика",
+    "gui.pwpwarfare.hub.deploy.team": "Выбери команду",
+    "gui.pwpwarfare.hub.deploy.squad": "Вступи в отряд",
+    "gui.pwpwarfare.hub.deploy.role": "Выбери роль",
+    "gui.pwpwarfare.hub.deploy.take_kit": "Возьми снаряжение",
+    "gui.pwpwarfare.hub.deploy.go_main": "Вернись в главную базу за снаряжением",
+    "gui.pwpwarfare.hub.deploy.wait_start": "Бой через %s — держись отряда",
+    "gui.pwpwarfare.hub.deploy.fight": "Снаряжён — в бой"
 }

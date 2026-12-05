@@ -132,6 +132,10 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 ### UI
 - Только `GuiGraphics` и UI-кит `com.pwp.coreclient.ui` (`UIButton`, `UICard`, `UIScrollArea`, `AdminForm`, …) + лейаут `ui/layout` (`Rect`, `Flow`, `Grid`, `TextFit`). Цвета/отступы — `PWPTheme` (warfare — `WTheme` поверх). Публичный API кита меняется только добавлением.
 - **Новый экран игрока или админа — карточка в «Меню PWP»** (`PwpHub.register`, lang `pwp_core.hub.<id>.title/.desc`; core — `CoreHubEntries`, warfare — `WarfareHubEntries`). Не новая кнопка паузы, не предмет, не команда (команда — только фолбэк).
+  Вид плитки — `PwpHub.tile(id)`: размер (`HubBento`, pwp-logic), обложка `Cover` (core — `HubCovers`, warfare —
+  `WarfareHubTiles`), «живая строка» состояния, вес большой плитки «сейчас» (`hero`), место на «Главной» (`home()`).
+- Звук интерфейса — только `UISound` (`click/back/open`, наведение — `UISound.hoverEdge` в `render` кликабельного
+  виджета; звуки — `tools/generate_ui_sounds.py`, мягкие и глухие); ванильный `UI_BUTTON_CLICK` в экранах PWP не играть.
 - HUD — только зоны `Hud.zones()`/`HudZones` (перекрытий нет по построению, тест на разрешения); гейт `WHud.hudVisible()`.
   Ванильный чат рисуется на z+50: `Hud.onChatPost` сбрасывает глубину, HUD PWP — поверх чата (рисовать после `CHAT_PANEL`);
   низ чата — над HP/БК (`HudZones.chatBottom`).

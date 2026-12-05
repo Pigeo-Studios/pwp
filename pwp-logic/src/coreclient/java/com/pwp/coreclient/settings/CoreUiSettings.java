@@ -54,6 +54,11 @@ public final class CoreUiSettings {
                     "core.backdrop_fx", INTERFACE, "pwp_core.ui_settings.backdrop_fx", true)
             .tooltip("pwp_core.ui_settings.backdrop_fx.tip");
 
+    /** Тихий щелчок при наведении мыши на кнопки PWP ({@code UISound.hover}); клик по кнопке звучит всегда. */
+    public static final UiSettings.Toggle HOVER_SOUND = UiSettings.toggle(
+                    "core.hover_sound", INTERFACE, "pwp_core.ui_settings.hover_sound", true)
+            .tooltip("pwp_core.ui_settings.hover_sound.tip");
+
     /**
      * Размер экранов PWP (меню, лобби, карта, админка) отдельно от «Масштаба интерфейса» Minecraft: меньше — экран
      * рисуется мельче и подписи влезают ({@code ScreenScale}).

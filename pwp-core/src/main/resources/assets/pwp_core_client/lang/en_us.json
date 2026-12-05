@@ -1247,7 +1247,6 @@
     "pwp_core.reserved.full": "The match is full — return to the lobby, you will get a queue place",
     "pwp_core.pause.hub": "PWP menu",
     "pwp_core.hub.title": "PWP menu",
-    "pwp_core.hub.footer": "Everything in one place · Esc — back",
     "pwp_core.hub.section.play": "Play",
     "pwp_core.hub.section.profile": "Profile",
     "pwp_core.hub.section.community": "Community",
@@ -1533,5 +1532,17 @@
     "pwp_core.admin.layers.mode.vote": "Players vote for a layer from the pool",
     "pwp_core.admin.layers.mode.rotation": "Rotation: the layer is picked automatically, no vote",
     "pwp_core.admin.layers.error.unknown": "No such layer among lobby maps",
-    "pwp_core.admin.layers.done": "Layers: done"
+    "pwp_core.admin.layers.done": "Layers: done",
+    "pwp_core.ui_settings.hover_sound": "Hover sound",
+    "pwp_core.ui_settings.hover_sound.tip": "A soft muffled tick when the mouse moves onto a button. Clicking always makes a sound.",
+    "pwp_core.hub.page.home": "Home",
+    "pwp_core.hub.now": "Now",
+    "pwp_core.hub.level": "Lv. %s",
+    "pwp_core.hub.footer.type": "Start typing to search the menu",
+    "pwp_core.hub.footer.search": "Search: %s · Enter opens the first",
+    "pwp_core.hub.footer.esc": "Esc — back",
+    "pwp_core.hub.search.empty": "Nothing found for “%s”",
+    "pwp_core.hub.search.empty.hint": "Backspace deletes a letter, Esc clears the search",
+    "pwp_core.hub.quests.live": "%s of %s done",
+    "pwp_core.hub.arsenal.live": "%s Coins"
 }

@@ -1247,7 +1247,6 @@
     "pwp_core.reserved.full": "Матч заповнений — поверніться в лобі, там ви станете в чергу",
     "pwp_core.pause.hub": "Меню PWP",
     "pwp_core.hub.title": "Меню PWP",
-    "pwp_core.hub.footer": "Усе в одному місці · Esc — назад",
     "pwp_core.hub.section.play": "Гра",
     "pwp_core.hub.section.profile": "Профіль",
     "pwp_core.hub.section.community": "Спільнота",
@@ -1533,5 +1532,17 @@
     "pwp_core.admin.layers.mode.vote": "Гравці голосують за шар із пулу",
     "pwp_core.admin.layers.mode.rotation": "Ротація: шар обирається сам, без голосування",
     "pwp_core.admin.layers.error.unknown": "Немає такого шару серед карт лобі",
-    "pwp_core.admin.layers.done": "Шари: готово"
+    "pwp_core.admin.layers.done": "Шари: готово",
+    "pwp_core.ui_settings.hover_sound": "Звук наведення",
+    "pwp_core.ui_settings.hover_sound.tip": "Тихе глухе клацання, коли миша заходить на кнопку. Клік по кнопці звучить завжди.",
+    "pwp_core.hub.page.home": "Головна",
+    "pwp_core.hub.now": "Зараз",
+    "pwp_core.hub.level": "Рів. %s",
+    "pwp_core.hub.footer.type": "Друкуй — пошук по меню",
+    "pwp_core.hub.footer.search": "Пошук: %s · Enter — відкрити перше",
+    "pwp_core.hub.footer.esc": "Esc — назад",
+    "pwp_core.hub.search.empty": "Нічого за запитом «%s»",
+    "pwp_core.hub.search.empty.hint": "Backspace — стерти літеру, Esc — скинути пошук",
+    "pwp_core.hub.quests.live": "Виконано %s з %s",
+    "pwp_core.hub.arsenal.live": "%s Coins"
 }

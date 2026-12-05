@@ -10,12 +10,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.IntConsumer;
 import java.util.function.IntSupplier;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 
@@ -111,9 +108,7 @@ final class AdminStepper extends UIWidget {
         if (!enabled || button != 0 || !isMouseOver(mx, my)) return false;
         for (Seg s : segments()) {
             if (s.r().contains((int) mx, (int) my)) {
-                Minecraft.getInstance()
-                        .getSoundManager()
-                        .play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                com.pwp.coreclient.ui.UISound.click();
                 change.accept(s.delta());
                 return true;
             }
