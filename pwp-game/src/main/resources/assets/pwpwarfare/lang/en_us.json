@@ -283,6 +283,7 @@
     "gui.pwpwarfare.deploy.variant.tip.muzzle": "Muzzle: %s",
     "gui.pwpwarfare.deploy.variant.tip.grip": "Grip: %s",
     "gui.pwpwarfare.deploy.variant.tip.stock": "Stock: %s",
+    "gui.pwpwarfare.deploy.variant.tip.laser": "Light: %s",
     "gui.pwpwarfare.deploy.variant.tip.no_attachments": "No attachments (iron sights)",
     "gui.pwpwarfare.deploy.variant.tip.pick": "LMB — pick",
     "gui.pwpwarfare.deploy.variant.tip.selected": "Selected",

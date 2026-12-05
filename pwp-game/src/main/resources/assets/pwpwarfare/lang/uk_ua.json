@@ -283,6 +283,7 @@
     "gui.pwpwarfare.deploy.variant.tip.muzzle": "Дульне: %s",
     "gui.pwpwarfare.deploy.variant.tip.grip": "Руків'я: %s",
     "gui.pwpwarfare.deploy.variant.tip.stock": "Приклад: %s",
+    "gui.pwpwarfare.deploy.variant.tip.laser": "Ліхтар: %s",
     "gui.pwpwarfare.deploy.variant.tip.no_attachments": "Без обвісів (мушка)",
     "gui.pwpwarfare.deploy.variant.tip.pick": "ЛКМ — обрати",
     "gui.pwpwarfare.deploy.variant.tip.selected": "Обрано",
