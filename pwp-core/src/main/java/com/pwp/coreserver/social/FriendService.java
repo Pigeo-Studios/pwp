@@ -5,6 +5,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.pwp.api.bot.Bots;
 import com.pwp.api.core.CoreApi;
+import com.pwp.api.lobby.MatchServerName;
 import com.pwp.api.social.SocialConfig;
 import com.pwp.api.time.GameClock;
 import com.pwp.api.util.ServerThread;
@@ -259,7 +260,7 @@ public final class FriendService {
                 deny(online, "not_friends");
                 return;
             }
-            int matchId = matchId(str(f, "server"));
+            int matchId = MatchServerName.id(str(f, "server"));
             if (!"MATCH".equals(str(f, "status")) || matchId < 0) {
                 deny(online, "friend_not_in_match");
                 return;
@@ -271,16 +272,6 @@ public final class FriendService {
             }
             lobby.joinMatchById(matchId, online);
         });
-    }
-
-    /** Номер матча лобби по имени сервера из heartbeat ({@code match_07} → 7), иначе -1. */
-    static int matchId(String server) {
-        if (server == null || !server.startsWith("match_")) return -1;
-        try {
-            return Integer.parseInt(server.substring(6));
-        } catch (NumberFormatException e) {
-            return -1;
-        }
     }
 
     // ───────────────────────────── лента core ─────────────────────────────

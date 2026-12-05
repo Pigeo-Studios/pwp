@@ -24,6 +24,8 @@ public final class Metrics {
     private static final Map<String, Route> ROUTES = new ConcurrentHashMap<>();
     private static final Map<String, Map<String, Object>> SERVERS = new ConcurrentHashMap<>();
     private static final String T0 = "metrics.t0";
+    /** Сервер без heartbeat дольше — закрыт (матч кончился): тот же срок, что в {@code /api/v1/network/status}. */
+    static final long SERVER_GONE_MS = 120_000;
 
     private Metrics() {}
 
@@ -81,15 +83,20 @@ public final class Metrics {
         ROUTES.forEach((k, r) -> routes.add(r.toMap(k)));
         routes.sort((a, b) -> Long.compare((Long) b.get("count"), (Long) a.get("count")));
         out.put("routes", routes);
-        long now = System.currentTimeMillis();
+        out.put("servers", servers(System.currentTimeMillis()));
+        return out;
+    }
+
+    /** Серверы, подающие признаки жизни; закрытые матчи забываются, а не висят в списке до перезапуска core. */
+    static Map<String, Object> servers(long now) {
+        SERVERS.values().removeIf(v -> now - (Long) v.get("at") >= SERVER_GONE_MS);
         Map<String, Object> servers = new LinkedHashMap<>();
         SERVERS.forEach((k, v) -> {
             Map<String, Object> m = new LinkedHashMap<>(v);
             m.put("ageSec", (now - (Long) v.get("at")) / 1000);
             servers.put(k, m);
         });
-        out.put("servers", servers);
-        return out;
+        return servers;
     }
 
     private static double round(double v) {

@@ -379,6 +379,9 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
   `clan` (`TicketInbox` → `pwp_core.clan.inbox.<вид>`). Событие `admin_*`/`mute`/`settings` в Discord не уходит
   (`ClanRepository.discordHidden`).
 - Возврат в лобби после матча — только `MatchShutdown.schedule` (`MatchStatsTracker.scheduleServerShutdown` зовёт его).
+  Сроки (экран итогов, halt, сколько лобби ждёт после `stop.signal`) — только `MatchStopTiming` (pwp-logic): лобби ждёт
+  дольше, чем матч показывает итоги. Имя матча в heartbeat — `MatchServerName` (имя папки `match_NN`). Папку снятого
+  матча лобби удаляет в фоне, в очереди подготовки (`ServerManager.stopServer`) — на главном потоке это ~6 с зависания.
 - Публичная статистика сайта — `PublicStats.aggregate` (сборка без SQL, тест `PublicStatsTest`, кэш 60 с) + `PublicStatsRepository`;
   uuid наружу не отдаётся, ник — только в рекордах. Новый график — поле в `aggregate`, рисунок — своя функция `draw*` сайта.
 - «Состояние серверов» сайта — `GET /api/v1/public/health`: журнал heartbeat'ов за час в памяти core `ServerHealth`
@@ -433,6 +436,9 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 - Площадки `GROUND`/`AIR` в `map_config` — универсальные: машины ставит дивизия (`DivisionPlan.fillGeneric`, остаток после
   слотов своих ролей по кругу). Скин машины — поле `skin` пула (SkinId SBW/FCP) → `VehicleSpawning.applySkin`.
 - Таймауты входа (Forge-рукопожатие дольше 30 с): клиент — `ConnectionTimeoutMixin`, сервер — `ServerLoginTimeoutMixin` и `-Dforge.readTimeout` (матчам ставит `ServerManager`).
+  «Превышено время ожидания» при переходе лобби ↔ матч было не медленным входом, а гонкой Forge: сокет переставал
+  читаться. Чинит `ConnectionReadResumeMixin` (явный `read()` после `Connection.setProtocol`) — не убирать, таймауты её
+  не лечат; обновил Forge — проверь `setProtocol` и `sendPacket`.
 - Сторож матча — `MatchWatchdog`; AFK — `AfkTicker`/`AfkWatch` (в «Разминке» кика нет); тимкилл — `TeamkillLadder`; закрепление техники — `VehicleClaim` (лимит на отряд), резерв слота площадки — `PadReserve`.
 - Уничтоженная машина SBW остаётся остовом (`isAlive`, флаг `isWreck`): проверка — `VehicleLossEvents.isWreck`, не
   `isAlive`; метку снимает `settleWrecks` (каждый тик), остов не чинят и не пополняют; груз и лут обломков стирает

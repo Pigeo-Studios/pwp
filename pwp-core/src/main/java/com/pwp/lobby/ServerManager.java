@@ -517,12 +517,18 @@ public class ServerManager {
         if (si.process != null && si.process.isAlive()) {
             si.survivors.addAll(killTree(si.process));
         }
-        archiveCrashReports(si);
+        // папка матча — копия шаблона и мира (сотни мегабайт): удаление на главном потоке подвешивало лобби на ~6 с
+        // в конце каждого матча. Очередь одна с подготовкой, поэтому копия следующего матча начнётся после уборки
+        backgroundExecutor.submit(() -> cleanUp(si));
+    }
+
+    private static void cleanUp(ServerInstance si) {
         try {
+            archiveCrashReports(si);
             deleteDirectory(si.directory);
             log.info("Cleaned up {}", si.directory.getFileName());
-        } catch (IOException ignored) {
-            log.warn("ServerManager.stopServer: исключение", ignored);
+        } catch (IOException | RuntimeException e) {
+            log.warn("Cannot clean up {}", si.directory, e);
         }
         releaseNumber(si);
     }

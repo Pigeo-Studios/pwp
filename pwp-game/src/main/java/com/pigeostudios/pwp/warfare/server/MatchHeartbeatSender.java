@@ -4,6 +4,7 @@ import com.pigeostudios.pwp.warfare.stats.MatchStatsTracker;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import com.pwp.api.core.CoreApi;
 import com.pwp.api.core.Heartbeat;
+import com.pwp.api.lobby.MatchServerName;
 import com.pwp.coreserver.CoreServerMod;
 import java.nio.file.Path;
 import net.minecraft.server.MinecraftServer;
@@ -49,7 +50,7 @@ public class MatchHeartbeatSender {
 
             String dir = Path.of("").toAbsolutePath().getFileName().toString();
             com.pwp.api.match.layer.Layer layer = LayerSkyService.current();
-            CoreApi.sendHeartbeat(LobbyHandoff.withPrep(new Heartbeat("match_" + dir, online)
+            CoreApi.sendHeartbeat(LobbyHandoff.withPrep(new Heartbeat(MatchServerName.of(dir), online)
                     .port(port)
                     .perf(server.getAverageTickTime())
                     .players(server)
