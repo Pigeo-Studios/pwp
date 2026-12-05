@@ -172,6 +172,21 @@ public final class ClanService {
                             clan.has("tagColor") ? clan.get("tagColor").getAsInt() : 0));
     }
 
+    /**
+     * После действия модерации: перечитать клан у всех его бойцов на этом сервере и у цели (исключённого, нового главы)
+     * — тег в Tab и чате, заморозка и роль меняются сразу.
+     */
+    public static void afterModeration(MinecraftServer server, long clanId, String target) {
+        for (ServerPlayer p : new ArrayList<>(server.getPlayerList().getPlayers())) {
+            Info i = INFO.get(p.getUUID());
+            boolean member = i != null && i.clanId() == clanId;
+            if ((member || p.getStringUUID().equalsIgnoreCase(target)) && !Bots.isBot(p)) {
+                reload(p, false);
+                DataRequests.refresh(p, TYPE);
+            }
+        }
+    }
+
     private static void reloadIfOnline(MinecraftServer server, String uuid, String toastKey, Object... args) {
         if (uuid == null || uuid.isEmpty()) return;
         ServerPlayer t;

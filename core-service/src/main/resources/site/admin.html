@@ -119,6 +119,10 @@ section{display:none}section.on{display:block}
     <div class="tbl" style="margin-top:10px"><table><thead><tr><th>Сейчас</th><th>Хотят</th><th>Когда</th><th></th></tr></thead><tbody id="cBody"></tbody></table></div>
     <div class="card" style="margin-top:10px"><b>Распустить клан</b> (нарушение правил: тег, название, описание)
       <div class="row" style="margin-top:8px"><input id="cTag" placeholder="тег" size="8" maxlength="5"><button class="bad" id="cDisband">Распустить</button></div></div>
+    <div class="card" style="margin-top:10px"><b>Модерация клана</b> <span class="muted">— найти клан, посмотреть состав и журнал, заморозить, сбросить тексты, сменить главу. Причина обязательна: её увидит глава клана.</span>
+      <div class="row" style="margin-top:8px"><input id="cmQ" placeholder="тег или имя" size="20" maxlength="24"><button id="cmFind">Найти</button></div>
+      <div id="cmList" style="margin-top:8px"></div>
+      <div id="cmCard" style="margin-top:10px"></div></div>
   </section>
 
   <section id="tours">
@@ -472,6 +476,98 @@ $('cDisband').onclick = async () => {
   if (!confirm('Распустить клан [' + tag + ']? Бойцы останутся без клана, журнал сохранится.')) return;
   if (await call('POST', '/api/v1/admin/clans/disband', { tag, by: modName() })) { say('Клан распущен', true); $('cTag').value = ''; }
 };
+
+// модерация клана (docs/CLAN_ROLES_PLAN.md §3): поиск → карточка → действие; право — ClanAdminRules в core
+// (сессия — по роли игрока; ключ — полный доступ). Всё выводится через textContent.
+const C_DENY = {no_permission: 'не хватает уровня (нужен ADMIN или OWNER)', reason_required: 'укажите причину (от 3 знаков)',
+  target_leader: 'к главе так нельзя — сначала назначьте другого главу', bad_target: 'не та цель', no_clan: 'клана нет или он распущен',
+  tag_taken: 'тег занят', bad_tag: 'тег: 2–5 букв или цифр', bad_name: 'неподходящее название', target_in_clan: 'игрок уже в клане',
+  no_player: 'игрок не найден', no_rename: 'заявки на переименование нет'};
+const C_ROLE = {LEADER: 'Глава', DEPUTY: 'Заместитель', OFFICER: 'Офицер', MEMBER: 'Боец'};
+let cmClan = 0;
+async function cmSearch() {
+  const d = await call('GET', '/api/v1/admin/clans/search?q=' + encodeURIComponent($('cmQ').value.trim()));
+  const box = $('cmList'); box.replaceChildren();
+  if (!d) return;
+  if (!d.length) { box.append(el('span', 'Ничего не найдено', 'muted')); return; }
+  for (const c of d) {
+    const b = el('button', '[' + c.tag + '] ' + c.name + ' · ' + c.members + (c.disbanded ? ' · распущен' : c.frozen ? ' · заморожен' : ''));
+    b.onclick = () => cmOpen(c.id);
+    box.append(b, document.createTextNode(' '));
+  }
+}
+async function cmAct(op, extra, ask) {
+  const reason = ($('cmReason') || {}).value || '';
+  if (op !== 'decide_rename' && reason.trim().length < 3) { say('Укажите причину (от 3 знаков)', false); return; }
+  if (ask && !confirm(ask)) return;
+  const body = Object.assign({ id: cmClan, op, reason: reason.trim(), by: modName(), level: 'OWNER' }, extra || {});
+  const r = await fetch('/api/v1/admin/clans/action', { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    .then(x => x.json()).catch(() => null);
+  if (!r) { say('core-service недоступен', false); return; }
+  if (!r.success) { say('Отказ: ' + (C_DENY[r.error] || r.error || 'ошибка'), false); return; }
+  say('Готово — клан получил сообщение', true);
+  cmOpen(cmClan);
+}
+async function cmOpen(id) {
+  cmClan = id;
+  const c = await call('GET', '/api/v1/admin/clans/card/' + id);
+  const box = $('cmCard'); box.replaceChildren();
+  if (!c) return;
+  const head = el('div'); head.append(el('b', '[' + c.tag + '] ' + c.name), document.createTextNode(' · уровень ' + c.level + ' · бойцов ' + c.members.length));
+  box.append(head);
+  if (c.disbanded) box.append(el('div', 'Распущен', 'muted'));
+  if (c.frozen) box.append(el('div', 'Заморожен: ' + c.frozenReason, 'err'));
+  if (c.pendingTag) box.append(el('div', 'Просит переименовать: [' + c.pendingTag + '] ' + c.pendingName));
+  if (c.description) box.append(el('div', 'Описание: ' + c.description, 'muted'));
+  if (c.motd) box.append(el('div', 'Объявление: ' + c.motd + ' (' + c.motdBy + ')', 'muted'));
+  const reason = el('input'); reason.id = 'cmReason'; reason.placeholder = 'причина — её увидит глава'; reason.size = 40; reason.maxLength = 64;
+  const row1 = el('div'); row1.className = 'row'; row1.style.marginTop = '8px'; row1.append(reason); box.append(row1);
+  const row2 = el('div'); row2.className = 'row'; row2.style.marginTop = '6px';
+  const btn = (text, cls, fn) => { const b = el('button', text, cls); b.onclick = fn; row2.append(b, document.createTextNode(' ')); };
+  if (c.disbanded) {
+    const nick = el('input'); nick.placeholder = 'ник нового главы'; nick.maxLength = 16; row2.append(nick, document.createTextNode(' '));
+    btn('Восстановить (OWNER)', 'acc', () => cmAct('restore', { leaderName: nick.value.trim() }, 'Восстановить клан? Прежний состав не вернётся.'));
+  } else {
+    btn('Сбросить тексты', '', () => cmAct('reset_text'));
+    btn('Сбросить цвет', '', () => cmAct('reset_color'));
+    btn(c.frozen ? 'Разморозить' : 'Заморозить', c.frozen ? 'acc' : 'bad', () => cmAct('freeze', { on: !c.frozen }));
+    if (c.pendingTag) {
+      btn('Принять имя', 'acc', () => cmAct('decide_rename', { on: true }));
+      btn('Отклонить имя', 'bad', () => cmAct('decide_rename', { on: false }));
+    }
+    const tag = el('input'); tag.placeholder = 'тег'; tag.size = 6; tag.maxLength = 5;
+    const name = el('input'); name.placeholder = 'название'; name.size = 18; name.maxLength = 24;
+    row2.append(tag, document.createTextNode(' '), name, document.createTextNode(' '));
+    btn('Переименовать (ADMIN)', '', () => cmAct('force_rename', { tag: tag.value.trim(), name: name.value.trim() }));
+    btn('Распустить (ADMIN)', 'bad', () => cmAct('disband', {}, 'Распустить клан [' + c.tag + ']? Бойцы останутся без клана, журнал сохранится.'));
+  }
+  box.append(row2);
+  if (!c.disbanded) {
+    const t = el('table'); const tb = el('tbody');
+    for (const m of c.members) {
+      const tr = el('tr'); const act = el('td');
+      const add = (text, cls, fn) => { const b = el('button', text, cls); b.onclick = fn; act.append(b, document.createTextNode(' ')); };
+      const muted = m.mutedUntil > Date.now();
+      if (m.role !== 'LEADER') {
+        add('Исключить', 'bad', () => cmAct('kick', { target: m.uuid }, 'Исключить ' + m.name + '?'));
+        for (const r of ['MEMBER', 'OFFICER', 'DEPUTY']) if (r !== m.role) add(C_ROLE[r], '', () => cmAct('set_role', { target: m.uuid, role: r }));
+        add('Главой', 'acc', () => cmAct('set_leader', { target: m.uuid }, 'Сделать ' + m.name + ' главой клана?'));
+      }
+      add(muted ? 'Снять мут' : 'Мут на час', '', () => cmAct('mute', { target: m.uuid, minutes: muted ? 0 : 60 }));
+      tr.append(el('td', m.name), el('td', C_ROLE[m.role] || m.role), el('td', muted ? 'мут до ' + when(m.mutedUntil) : ''), act);
+      tb.append(tr);
+    }
+    t.append(tb); const wrap = el('div'); wrap.className = 'tbl'; wrap.style.marginTop = '8px'; wrap.append(t); box.append(wrap);
+  }
+  const j = el('div'); j.style.marginTop = '8px'; j.append(el('b', 'Журнал'));
+  for (const e of c.journal || []) {
+    const line = [when(e.at), e.kind, e.actor, e.target, e.detail].filter(x => x).join(' · ');
+    j.append(el('div', line, e.kind.startsWith('admin_') ? 'err' : 'muted'));
+  }
+  box.append(j);
+}
+$('cmFind').onclick = cmSearch;
+$('cmQ').onkeydown = e => { if (e.key === 'Enter') cmSearch(); };
 
 // турниры (docs/SOCIAL_PLAN.md §3): создать, статус, итоги матчей сетки
 const T_STATUS = {DRAFT: 'Черновик', REGISTRATION: 'Регистрация', LOCKED: 'Регистрация закрыта', RUNNING: 'Идёт', FINISHED: 'Завершён', CANCELLED: 'Отменён'};

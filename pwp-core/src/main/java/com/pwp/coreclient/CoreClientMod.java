@@ -75,6 +75,7 @@ public class CoreClientMod {
             com.pwp.coreclient.network.data.TournamentData.registerData();
             com.pwp.coreclient.network.data.FriendData.registerData();
             com.pwp.coreclient.network.data.SocialAdmin.registerData();
+            com.pwp.coreclient.network.data.ClanAdmin.registerData();
         });
     }
 }

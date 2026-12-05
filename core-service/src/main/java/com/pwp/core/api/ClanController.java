@@ -2,7 +2,9 @@ package com.pwp.core.api;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.pwp.api.social.ClanAdminRules;
 import com.pwp.api.social.ClanRules;
+import com.pwp.core.db.ClanAdminRepository;
 import com.pwp.core.db.ClanRepository;
 import com.pwp.core.db.PlayerRepository;
 import com.pwp.core.db.XpRepository;
@@ -40,10 +42,25 @@ import java.util.Set;
  *   <li>{@code GET  /api/v1/clans/chat-feed?clans=1,2&after=N} — новые сообщения (опрос серверов)
  *   <li>админ: {@code GET /api/v1/admin/clans/renames}, {@code POST /api/v1/admin/clans/{id}/rename} {approve, by},
  *       {@code POST /api/v1/admin/clans/disband} {tag, by}
+ *   <li>модерация кланов: {@code GET /api/v1/admin/clans/search?q=}, {@code GET /api/v1/admin/clans/card/{id}},
+ *       {@code POST /api/v1/admin/clans/action} {id, op ({@code ClanAdminRules.Op}), reason, target?, role?, minutes?,
+ *       tag?, name?, on?, leaderName?, by?, level?}
  *   <li>публично: {@code GET /api/v1/public/clans}, {@code GET /api/v1/public/clan/{tag}} — без uuid
  * </ul>
  */
 public class ClanController {
+    /** Уровень модератора: сессия веб-модерации — по роли игрока, ключ игрового сервера — поле {@code level}. */
+    static ClanAdminRules.Level adminLevel(Context ctx, JsonObject o) throws java.sql.SQLException {
+        Object admin = ctx.attribute("adminUuid");
+        if (admin != null) {
+            Player p = PlayerRepository.findByUuid(admin.toString());
+            ClanAdminRules.Level l = p == null ? null : ClanAdminRepository.levelOfRole(p.role);
+            if (l == null) throw new io.javalin.http.UnauthorizedResponse("not an admin");
+            return l;
+        }
+        return ClanAdminRepository.levelOf(str(o, "level"));
+    }
+
     public ClanController(Javalin app) {
         app.get("/api/v1/clans/me/{uuid}", ctx -> {
             String uuid = CommunityController.uuid(ctx.pathParam("uuid"));
@@ -361,6 +378,37 @@ public class ClanController {
             String deny = ClanRepository.decideRename(id, approve, CommunityController.clip(str(o, "by"), 32), now());
             String leader = deny == null ? ClanRepository.leaderOf(id) : null;
             reply(ctx, deny, leader == null ? Map.of() : Map.of("leader", leader));
+        });
+
+        // управление кланами модерацией (docs/CLAN_ROLES_PLAN.md §3): уровень — роль сессии веб-модерации или
+        // поле level от игрового сервера (он сам проверил права игрока); право — ClanAdminRules
+        app.get("/api/v1/admin/clans/search", ctx -> ctx.json(ApiResponse.ok(ClanAdminRepository.search(query(ctx)))));
+
+        app.get("/api/v1/admin/clans/card/{id}", ctx -> {
+            Map<String, Object> card = ClanAdminRepository.card(parseLong(ctx.pathParam("id"), 0), now());
+            ctx.json(card == null ? ApiResponse.error("no_clan") : ApiResponse.ok(card));
+        });
+
+        app.post("/api/v1/admin/clans/action", ctx -> {
+            JsonObject o = CommunityController.body(ctx.body());
+            ClanAdminRules.Level level = adminLevel(ctx, o);
+            ClanAdminRules.Op op = ClanAdminRules.Op.of(str(o, "op"));
+            if (op == null) throw new BadRequestResponse("bad op");
+            String target = str(o, "target");
+            if (!target.isEmpty()) target = CommunityController.uuid(target);
+            if (op == ClanAdminRules.Op.RESTORE && target.isEmpty() && !str(o, "leaderName").isEmpty()) {
+                Player p = PlayerRepository.findByNickname(str(o, "leaderName"));
+                target = p == null ? "" : p.uuid;
+            }
+            int minutes = o.has("minutes") && o.get("minutes").isJsonPrimitive() ? o.get("minutes").getAsInt() : 0;
+            boolean on = o.has("on") && o.get("on").isJsonPrimitive() && o.get("on").getAsBoolean();
+            ClanAdminRepository.Request r = new ClanAdminRepository.Request(
+                    op, target, str(o, "role"), minutes, str(o, "tag"), str(o, "name"), on, str(o, "reason"));
+            long id = o.has("id") && o.get("id").isJsonPrimitive() ? o.get("id").getAsLong() : 0;
+            String by = CommunityController.clip(str(o, "by"), 32);
+            Object admin = ctx.attribute("adminUuid");
+            if (by.isEmpty() && admin != null) by = admin.toString();
+            reply(ctx, ClanAdminRepository.apply(level, id, r, by, now()), Map.of("target", target));
         });
 
         app.post("/api/v1/admin/clans/disband", ctx -> {

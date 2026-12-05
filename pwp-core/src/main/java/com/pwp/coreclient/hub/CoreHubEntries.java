@@ -209,6 +209,15 @@ public final class CoreHubEntries {
                 com.pwp.coreclient.social.SocialConfigScreen::new,
                 () -> AdminPanel.level().atLeast(AccessLevel.ADMIN),
                 null);
+        // модерация кланов (docs/CLAN_ROLES_PLAN.md §3): MODERATOR+, кнопки сверх уровня серые с подсказкой
+        PwpHub.register(
+                PwpHub.Section.ADMIN,
+                "clan_admin",
+                68,
+                UIIcon.SHIELD,
+                com.pwp.coreclient.social.ClanAdminScreen::new,
+                () -> AdminPanel.level().atLeast(AccessLevel.MODERATOR),
+                null);
         // кейсы: содержимое из каталога списком, ступень и вес кнопками, проценты сразу (без ввода id)
         PwpHub.register(
                 PwpHub.Section.ADMIN,

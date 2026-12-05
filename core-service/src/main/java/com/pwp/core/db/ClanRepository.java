@@ -85,7 +85,7 @@ public final class ClanRepository {
 
     // ───────────────────────────── чтение ─────────────────────────────
 
-    private static Clan clan(ResultSet rs) throws SQLException {
+    static Clan clan(ResultSet rs) throws SQLException {
         return new Clan(
                 rs.getLong("id"),
                 rs.getString("tag"),
@@ -599,7 +599,7 @@ public final class ClanRepository {
         }
     }
 
-    private static void disband(Connection c, long clanId, String leader, long now) throws SQLException {
+    static void disband(Connection c, long clanId, String leader, long now) throws SQLException {
         update(c, "UPDATE clans SET disbanded = 1, tag_key = NULL, pending_tag = '', pending_name = '' WHERE id = ?", clanId);
         update(c, "DELETE FROM clan_members WHERE clan_id = ?", clanId);
         update(c, "DELETE FROM clan_requests WHERE clan_id = ?", clanId);
