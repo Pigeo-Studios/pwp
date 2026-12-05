@@ -2,6 +2,7 @@ package com.pigeostudios.pwp.warfare.client;
 
 import com.pigeostudios.pwp.warfare.client.gui.ui.WHud;
 import com.pwp.coreclient.gui.theme.PWPTheme;
+import com.pwp.coreclient.gui.theme.TeamColors;
 import com.pwp.coreclient.ui.UIDamp;
 import com.pwp.coreclient.ui.UIDraw;
 import com.pwp.coreclient.ui.hud.HudDraw;
@@ -25,7 +26,8 @@ import net.minecraftforge.fml.common.Mod.EventBusSubscriber.Bus;
 // перехватываются миксином GuiOverlayMessageMixin в единой точке — никакой
 // миграции вызовов. Одна запись, живёт 3 секунды (как ваниль), плавный фейд.
 // Стиль — как у ленты уведомлений (PWPTheme), цвета сообщений берутся из
-// самих компонентов (withStyle RED и т.д.).
+// самих компонентов (withStyle RED и т.д.); зелёный/красный в режиме дальтоника —
+// «успех/опасность» палитры (TeamColors.recolor).
 @EventBusSubscriber(modid = "pwpwarfare", value = Dist.CLIENT, bus = Bus.FORGE)
 public class FeedbackMessageBlock {
     private static final long SHOW_TICKS = 60L; // 3 секунды, как ванильный экшенбар
@@ -106,7 +108,7 @@ public class FeedbackMessageBlock {
         for (FormattedCharSequence line : lines) {
             gui.drawString(
                     font,
-                    line,
+                    TeamColors.recolor(line), // зелёный/красный сервера — «успех/опасность» режима цветового зрения
                     x + padding + PWPTheme.Spacing.XS,
                     textY,
                     PWPTheme.Colors.withAlpha(PWPTheme.Colors.TEXT_PRIMARY, a),

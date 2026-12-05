@@ -91,6 +91,21 @@ class TeamPaletteTest {
     }
 
     @Test
+    void serverGreenRedFollowOkBad() {
+        assertEquals(0x55FF55, TeamPalette.NORMAL.recolorText(0x55FF55), "обычный режим не трогает");
+        for (ColorVision v : ColorVision.values()) {
+            if (v == ColorVision.NORMAL) continue;
+            TeamPalette p = TeamPalette.of(v, TeamHue.BLUE, TeamHue.ORANGE);
+            int ok = p.recolorText(0x55FF55), bad = p.recolorText(0xFF5555);
+            assertEquals(ok, p.recolorText(0x00AA00), v + ": DARK_GREEN как GREEN");
+            assertEquals(bad, p.recolorText(0xAA0000), v + ": DARK_RED как RED");
+            assertEquals(0xFFFF55, p.recolorText(0xFFFF55), v + ": жёлтый не трогаем");
+            Cvd.Kind k = v.simulated();
+            assertTrue(Cvd.deltaE(0xFF000000 | ok, 0xFF000000 | bad, k) >= 30, v + ": успех/опасность в тексте");
+        }
+    }
+
+    @Test
     void customPairsNeverCollide() {
         List<String> bad = new ArrayList<>();
         for (TeamHue f : TeamHue.values()) {

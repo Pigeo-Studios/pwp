@@ -191,6 +191,19 @@ public record TeamPalette(
         };
     }
 
+    /**
+     * Цвет текста из сообщения сервера (ChatFormatting 0xRRGGBB): зелёный → «успех», красный → «опасность» палитры
+     * (отказы и «Снаряжение получено» в плашке фидбека HUD). Остальные цвета и обычный режим — как есть.
+     */
+    public int recolorText(int rgb) {
+        if (vision == ColorVision.NORMAL) return rgb;
+        return switch (rgb & 0xFFFFFF) {
+            case 0x55FF55, 0x00AA00 -> successLight & 0xFFFFFF; // GREEN, DARK_GREEN
+            case 0xFF5555, 0xAA0000 -> dangerText & 0xFFFFFF; // RED, DARK_RED
+            default -> rgb;
+        };
+    }
+
     /** Тёмный ободок значка карты того же тона (как в {@code generate_map_icons.py}). */
     public static int rimOf(int mark) {
         return Cvd.mix(mark, 0xFF000000, 0.84);
