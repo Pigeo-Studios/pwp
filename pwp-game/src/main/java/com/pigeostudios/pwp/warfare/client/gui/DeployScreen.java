@@ -991,6 +991,19 @@ public class DeployScreen extends Screen implements com.pwp.coreclient.ui.Screen
         boolean showEnemy = enemy != com.pigeostudios.pwp.warfare.match.TeamVisibility.HIDDEN_TICKETS;
         int en = showEnemy ? sep + (efl != null ? WTheme.FLAG_W + gap : 0) + font.width(ek) : 0;
         int time = sep + font.width(clock) + gap + ic;
+        // слой боя: значки времени суток и погоды справа от часов (день и ясно — без значков), подсказка — условия
+        var sky = preview ? null : com.pigeostudios.pwp.warfare.client.ClientLayerSky.current();
+        com.pwp.coreclient.ui.UIIcon skyTime = null, skyWeather = null;
+        if (sky != null && com.pwp.coreclient.lobby.LayerText.sky(sky.time(), sky.weather()) != null) {
+            skyTime = com.pwp.coreclient.lobby.LayerText.timeIcon(sky.time());
+            skyWeather = com.pwp.coreclient.lobby.LayerText.weatherIcon(sky.weather());
+        }
+        int skyW = skyTime == null ? 0 : sep + ic + (skyWeather == null ? 0 : gap + ic);
+        if (own + en + time + skyW > c.w()) {
+            skyW = 0;
+            skyTime = null;
+        }
+        time += skyW;
         if (own + en + time > c.w()) {
             showEnemy = false;
             en = 0;
@@ -1027,7 +1040,24 @@ public class DeployScreen extends Screen implements com.pwp.coreclient.ui.Screen
         x += font.width(clock) + gap;
         WDraw.icon(g, WarfareIcon.CLOCK, x, c.centerY() - ic / 2, ic, white);
         headerClock = Rect.of(clockX, c.y(), x + ic - clockX, c.h());
+        headerSky = Rect.of(0, 0, 0, 0);
+        if (skyTime != null) {
+            x += ic + sep;
+            int skyX = x;
+            int timeColor = UIDraw.fade(com.pwp.coreclient.lobby.LayerText.timeColor(sky.time()), o);
+            UIDraw.icon(g, skyTime, x, c.centerY() - ic / 2, ic, timeColor);
+            x += ic;
+            if (skyWeather != null) {
+                x += gap;
+                UIDraw.icon(g, skyWeather, x, c.centerY() - ic / 2, ic, white);
+                x += ic;
+            }
+            headerSky = Rect.of(skyX, c.y(), x - skyX, c.h());
+        }
     }
+
+    /** Где в шапке значки слоя (время суток, погода) — для подсказки с условиями. */
+    private Rect headerSky = Rect.of(0, 0, 0, 0);
 
     /** Где в шапке нарисованы свои тикеты и часы боя (для подсказок при наведении). */
     private Rect headerTickets = Rect.of(0, 0, 0, 0), headerClock = Rect.of(0, 0, 0, 0);
@@ -1046,6 +1076,15 @@ public class DeployScreen extends Screen implements com.pwp.coreclient.ui.Screen
         } else if (!contextMenu.isVisible() && headerClock.contains(mx, my)) {
             key = "clock";
             c = com.pwp.coreclient.ui.UITooltip.Content.of(Component.translatable("pwp_ui_game.deploy.tip.clock"));
+        } else if (!contextMenu.isVisible() && headerSky.contains(mx, my)) {
+            var sky = com.pigeostudios.pwp.warfare.client.ClientLayerSky.current();
+            if (sky != null) {
+                key = "sky";
+                c = new com.pwp.coreclient.ui.UITooltip.Content(
+                        Component.translatable("pwp_ui_game.deploy.tip.layer"),
+                        java.util.List.of(com.pwp.coreclient.lobby.LayerText.conditions(
+                                sky.time(), sky.weather(), sky.fog(), sky.nvg())));
+            }
         }
         headerTip.render(g, key, c, mx, my, width, height);
     }

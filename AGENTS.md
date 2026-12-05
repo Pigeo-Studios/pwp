@@ -284,6 +284,8 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
   «Лобби» → «Слои» через `AdminAction.LobbyLayer`, пульт, `/pwp server layer|nextlayer`). Лобби → матч — поле `layer`
   в `lobby_settings.json` (`MatchHandoff.Settings`) → `map_config.layer`; небо матча держит `LayerSkyService` (время,
   погода, ПНВ — право проверяет сервер), клиент — `ClientLayerSky` (туман `LayerSky`, потолок яркости, фильтр ПНВ).
+  ПНВ-шлемы WRB — `NvgHelmets` (id шлемов и NBT `nvg_down` из jar мода; обновил WRB — сверь): очки шлема и клавиша N —
+  одно состояние, слой не разрешает — сервер поднимает очки.
   Подписи слоя — `LayerText` по частям (карта, режим, время, погода), не ключ lang на слой.
 - Возврат в лобби после матча — только `MatchShutdown.schedule` (`MatchStatsTracker.scheduleServerShutdown` зовёт его).
 - Публичная статистика сайта — `PublicStats.aggregate` (сборка без SQL, тест `PublicStatsTest`, кэш 60 с) + `PublicStatsRepository`;

@@ -173,6 +173,10 @@ public final class ClientLayerSky {
         if (!dark()) return;
         LocalPlayer p = Minecraft.getInstance().player;
         if (p == null || !p.isAlive() || !p.hasEffect(MobEffects.NIGHT_VISION)) return;
+        // очки шлема WRB опущены — трубку рисует шейдер мода, свой фильтр не накладываем
+        if (com.pigeostudios.pwp.warfare.util.NvgHelmets.down(com.pigeostudios.pwp.warfare.util.NvgHelmets.worn(p))) {
+            return;
+        }
         var g = event.getGuiGraphics();
         int w = event.getWindow().getGuiScaledWidth();
         int h = event.getWindow().getGuiScaledHeight();

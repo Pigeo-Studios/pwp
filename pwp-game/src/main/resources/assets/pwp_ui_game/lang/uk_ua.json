@@ -77,6 +77,7 @@
   "pwp_ui_game.deploy.tip.tickets": "Тикети вашої команди",
   "pwp_ui_game.deploy.tip.tickets_desc": "Витрачаються на загибель бійців і втрату техніки. Скінчаться — поразка.",
   "pwp_ui_game.deploy.tip.clock": "Час бою",
+  "pwp_ui_game.deploy.tip.layer": "Шар бою",
   "pwp_ui_game.roles.group.support": "Командування та підтримка",
   "pwp_ui_game.roles.group.direct_combat": "Прямий бій",
   "pwp_ui_game.roles.group.fire_support": "Вогнева підтримка",
