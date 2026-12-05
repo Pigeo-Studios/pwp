@@ -1,5 +1,6 @@
 {
     "item.pwpwarfare.kit_setup": "Kit Setup",
+    "pwpwarfare.bots.party_bots": "Bots join parties (test)",
     "pwpwarfare.xp.reason.together": "Together (friend, clan or party in squad)",
     "pwpwarfare.tournament.kick": "Tournament match «%s»: only the two teams' players and referees may join",
     "pwpwarfare.tournament.judge_hint": "Tournament match «%s»: you are a referee — watch from spectator mode, results are in «PWP Menu → Tournaments → Referee»",

@@ -40,6 +40,18 @@ public final class BotRules {
         return null;
     }
 
+    /**
+     * Имя для бота, пришедшего с другого сервера: прежнее, если оно вида BOT_NN и свободно, иначе первое свободное.
+     */
+    public static String nameFor(String wanted, Collection<String> taken) {
+        if (isBotName(wanted)) {
+            boolean busy = false;
+            for (String t : taken) busy |= t.equalsIgnoreCase(wanted);
+            if (!busy) return wanted;
+        }
+        return freeName(taken);
+    }
+
     /** Постоянный uuid имени; пространство имён своё — с uuid живых игроков не пересекается. */
     public static UUID uuidOf(String name) {
         return UUID.nameUUIDFromBytes(("PWPBot:" + name).getBytes(StandardCharsets.UTF_8));

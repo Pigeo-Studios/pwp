@@ -1,5 +1,6 @@
 {
     "item.pwpwarfare.kit_setup": "Настройка комплекта",
+    "pwpwarfare.bots.party_bots": "Боты в пати (тест)",
     "pwpwarfare.xp.reason.together": "Вместе (друг, клан или пати в отряде)",
     "pwpwarfare.tournament.kick": "Турнирный матч «%s»: заходят только составы двух команд и судьи",
     "pwpwarfare.tournament.judge_hint": "Турнирный матч «%s»: вы судья — наблюдайте, итог можно поставить в «Меню PWP → Турниры → Судья»",

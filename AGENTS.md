@@ -286,7 +286,9 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
   `tournament_results`), core `TournamentRepository`/`TournamentController`; лобби `TournamentLauncher` (`claim` →
   отдельный сервер с `lobby_roster.json` = `TournamentRoster`, `MatchInfo.tournament` — чужих не пускает), матч
   `TournamentMatch` (только составы и MODERATOR+, команда по сетке, итог в core); судья — `AdminAction` MODERATOR+.
-  Болванчики ни в пати, ни в кланах, ни в составах.
+  Болванчики ни в пати, ни в кланах, ни в составах — кроме тест-флага «Боты в пати» (вкладка «Боты», `/pwpbot party`,
+  `Bots.partyAllowed`): бот сам принимает приглашение, в матче команду и отряд ему даёт `PartyMatch`. Имя (и uuid)
+  бота переживает переброс лобби ↔ матч (`BotHandoff.names`).
 - Соц-2 (`docs/SOCIAL_PLAN.md` §6–7): настройки пати/кланов/друзей/Discord — одна таблица `SocialConfig` (pwp-logic
   `src/progress`, core `social_config`), в моде — только `SocialSettings.get()` (кэш 60 с), правка — карточка «Настройки
   сообщества» (`SocialConfigScreen` → `SocialAdmin.Set` → `AdminAction`); новое поле — в `FIELDS` + lang

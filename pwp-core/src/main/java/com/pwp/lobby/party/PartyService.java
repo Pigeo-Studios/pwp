@@ -28,7 +28,8 @@ import net.minecraftforge.server.ServerLifecycleHooks;
  * {@link MatchHandoff#PARTIES_FILE}, лобби узнаёт «кто в матче» из {@link MatchHandoff#ONLINE_FILE}. Состояние для
  * GUI — тип данных {@link #TYPE}, сервер сам шлёт его, когда что-то поменялось.
  *
- * <p>Болванчики пати не получают (правило {@code Bots.isBot}). На матч-сервере сервис выключен — пакеты пати
+ * <p>Болванчики пати не получают ({@code Bots.partyAllowed}; тест-флаг «болванчики в пати» вкладки «Боты» пускает
+ * их и сам принимает за них приглашение). На матч-сервере сервис выключен — пакеты пати
  * получают отказ «только в лобби».
  */
 public final class PartyService {
@@ -69,14 +70,14 @@ public final class PartyService {
     // ───────────────────────────── вход/выход/тик ─────────────────────────────
 
     public static void onJoin(ServerPlayer p) {
-        if (!enabled || Bots.isBot(p)) return;
+        if (!enabled || !Bots.partyAllowed(p)) return;
         BOOK.rename(p.getStringUUID(), p.getGameProfile().getName());
         BOOK.presence(p.getStringUUID(), Presence.LOBBY, now());
         pushAll = true; // онлайн лобби у всех поменялся
     }
 
     public static void onLeave(ServerPlayer p) {
-        if (!enabled || Bots.isBot(p)) return;
+        if (!enabled || !Bots.partyAllowed(p)) return;
         // ушёл с лобби: в матч (файл онлайна матча вернёт MATCH в течение 5 с) или из игры
         BOOK.presence(p.getStringUUID(), Presence.OFFLINE, now());
         pushAll = true;
@@ -205,7 +206,7 @@ public final class PartyService {
         JsonArray online = new JsonArray();
         MinecraftServer server = viewer.server;
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
-            if (p == viewer || Bots.isBot(p)) continue;
+            if (p == viewer || !Bots.partyAllowed(p)) continue;
             if (party != null && party.has(p.getStringUUID())) continue;
             JsonObject po = new JsonObject();
             po.addProperty("name", p.getGameProfile().getName());
@@ -230,7 +231,7 @@ public final class PartyService {
     }
 
     private static boolean guard(ServerPlayer p) {
-        if (enabled && !Bots.isBot(p)) return true;
+        if (enabled && Bots.partyAllowed(p)) return true;
         ReportService.notice(p, Component.translatable(K + "deny.not_lobby").withStyle(ChatFormatting.RED), "error");
         return false;
     }
@@ -253,9 +254,14 @@ public final class PartyService {
                 p.getGameProfile().getName(),
                 target == null ? "?" + targetName : target.getStringUUID(),
                 target != null,
-                target != null && Bots.isBot(target),
+                target != null && !Bots.partyAllowed(target),
                 now());
         reply(p, deny, K + "ok.invited", targetName);
+        if (deny == null && target != null && Bots.isBot(target)) {
+            // тест «болванчики в пати» (вкладка «Боты»): болванчик принимает приглашение сам
+            answer(target, true);
+            return;
+        }
         if (deny == null && target != null) {
             ReportService.notice(
                     target,

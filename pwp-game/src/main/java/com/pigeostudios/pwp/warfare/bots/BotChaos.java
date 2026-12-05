@@ -78,6 +78,8 @@ final class BotChaos {
         String team = Teams.of(bot);
         BotBrain brain = BotService.BRAINS.get(bot.getUUID());
         if (team.isEmpty() || brain == null) return;
+        // тест «болванчики в пати»: суета не уводит бота из команды и отряда пати
+        if (com.pigeostudios.pwp.warfare.social.PartyMatch.botInParty(bot)) return;
         switch (RANDOM.nextInt(6)) {
                 // настоящая смена команды: с балансом и кулдауном
             case 0 -> StagingService.selectTeam(bot, team.equals("BLUE") ? "RED" : "BLUE");

@@ -63,9 +63,10 @@ public final class BotService {
             boolean look,
             BotFire fire,
             boolean saveStats,
+            boolean partyBots,
             UUID follow) {
         static final Settings DEFAULT = new Settings(
-                BotBehavior.STAY, BotBehavior.STAY, true, true, true, false, true, BotFire.OFF, true, null);
+                BotBehavior.STAY, BotBehavior.STAY, true, true, true, false, true, BotFire.OFF, true, false, null);
 
         /** Задача команды {@code "BLUE"}/{@code "RED"}. */
         BotBehavior behavior(String team) {
@@ -73,35 +74,41 @@ public final class BotService {
         }
 
         public Settings withTasks(BotBehavior newBlue, BotBehavior newRed) {
-            return new Settings(newBlue, newRed, squads, respawn, slots, chaos, look, fire, saveStats, follow);
+            return new Settings(
+                    newBlue, newRed, squads, respawn, slots, chaos, look, fire, saveStats, partyBots, follow);
         }
 
         public Settings withSlots(boolean on) {
-            return new Settings(blue, red, squads, respawn, on, chaos, look, fire, saveStats, follow);
+            return new Settings(blue, red, squads, respawn, on, chaos, look, fire, saveStats, partyBots, follow);
         }
 
         public Settings withChaos(boolean on) {
-            return new Settings(blue, red, squads, respawn, slots, on, look, fire, saveStats, follow);
+            return new Settings(blue, red, squads, respawn, slots, on, look, fire, saveStats, partyBots, follow);
         }
 
         public Settings withLook(boolean on) {
-            return new Settings(blue, red, squads, respawn, slots, chaos, on, fire, saveStats, follow);
+            return new Settings(blue, red, squads, respawn, slots, chaos, on, fire, saveStats, partyBots, follow);
         }
 
         public Settings withFire(BotFire mode) {
-            return new Settings(blue, red, squads, respawn, slots, chaos, look, mode, saveStats, follow);
+            return new Settings(blue, red, squads, respawn, slots, chaos, look, mode, saveStats, partyBots, follow);
         }
 
         public Settings withSaveStats(boolean on) {
-            return new Settings(blue, red, squads, respawn, slots, chaos, look, fire, on, follow);
+            return new Settings(blue, red, squads, respawn, slots, chaos, look, fire, on, partyBots, follow);
+        }
+
+        public Settings withPartyBots(boolean on) {
+            return new Settings(blue, red, squads, respawn, slots, chaos, look, fire, saveStats, on, follow);
         }
 
         Settings withFollow(UUID leader) {
-            return new Settings(blue, red, squads, respawn, slots, chaos, look, fire, saveStats, leader);
+            return new Settings(blue, red, squads, respawn, slots, chaos, look, fire, saveStats, partyBots, leader);
         }
     }
 
-    private record Pending(String team, boolean fromLobby) {}
+    /** {@code name} — прежнее имя бота, пришедшего с другого сервера (null — любое свободное). */
+    private record Pending(String team, boolean fromLobby, String name) {}
 
     private static Settings settings = Settings.DEFAULT;
     static final Map<UUID, BotBrain> BRAINS = new HashMap<>();
@@ -145,18 +152,24 @@ public final class BotService {
 
     /** Сколько реально поставлено в очередь. */
     static int enqueue(MinecraftServer server, int count, String team, boolean fromLobby) {
+        return enqueue(server, count, team, fromLobby, List.of());
+    }
+
+    /** То же с именами: i-й бот заводится с {@code names[i]}, если оно свободно ({@link BotRules#nameFor}). */
+    static int enqueue(MinecraftServer server, int count, String team, boolean fromLobby, List<String> names) {
         int bots = bots(server).size() + QUEUE.size();
         int online = server.getPlayerCount() + QUEUE.size();
         int keepFree = settings.slots() ? 0 : BotRules.FREE_SLOTS;
         int n = BotRules.canAdd(count, bots, online, server.getMaxPlayers(), keepFree);
-        for (int i = 0; i < n; i++) QUEUE.add(new Pending(team, fromLobby));
+        for (int i = 0; i < n; i++) QUEUE.add(new Pending(team, fromLobby, i < names.size() ? names.get(i) : null));
         return n;
     }
 
     private static void spawn(MinecraftServer server, Pending pending) {
         List<String> taken = new ArrayList<>();
         for (ServerPlayer p : server.getPlayerList().getPlayers()) taken.add(p.getScoreboardName());
-        String name = BotRules.freeName(taken);
+        for (Pending q : QUEUE) if (q.name() != null) taken.add(q.name());
+        String name = BotRules.nameFor(pending.name(), taken);
         if (name == null) return;
         ServerPlayer bot = new ServerPlayer(server, server.overworld(), new GameProfile(BotRules.uuidOf(name), name));
         Bots.register(bot.getUUID());
@@ -207,6 +220,7 @@ public final class BotService {
         }
         settings = next;
         Bots.setOccupySlots(next.slots());
+        Bots.setPartyBots(next.partyBots());
     }
 
     /** Состояние для вкладки админ-панели. */
@@ -236,6 +250,7 @@ public final class BotService {
         o.addProperty("look", settings.look());
         o.addProperty("fire", settings.fire().id());
         o.addProperty("saveStats", settings.saveStats());
+        o.addProperty("partyBots", settings.partyBots());
         return o;
     }
 
@@ -307,14 +322,20 @@ public final class BotService {
     public static void onServerStopping(ServerStoppingEvent event) {
         // матч останавливается: пришедшие из лобби «возвращаются» туда
         if (!isLobby()) {
+            List<String> names = new ArrayList<>();
             int back = 0;
             for (Pending p : QUEUE) {
-                if (p.fromLobby()) back++;
+                if (!p.fromLobby()) continue;
+                back++;
+                if (p.name() != null) names.add(p.name());
             }
-            for (BotBrain brain : BRAINS.values()) {
-                if (brain.fromLobby) back++;
+            for (ServerPlayer bot : bots(event.getServer())) {
+                BotBrain brain = BRAINS.get(bot.getUUID());
+                if (brain == null || !brain.fromLobby) continue;
+                back++;
+                names.add(bot.getScoreboardName());
             }
-            BotTravel.sendBack(back, settings);
+            BotTravel.sendBack(back, names, settings);
         }
         QUEUE.clear();
         for (ServerPlayer bot : bots(event.getServer())) kick(bot);

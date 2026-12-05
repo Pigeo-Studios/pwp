@@ -113,7 +113,9 @@ public final class PartyMatch {
 
     private static void writeOnline(MinecraftServer server) {
         List<String> ids = new ArrayList<>();
-        for (ServerPlayer p : server.getPlayerList().getPlayers()) if (!Bots.isBot(p)) ids.add(p.getStringUUID());
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+            if (Bots.partyAllowed(p)) ids.add(p.getStringUUID());
+        }
         try {
             Path tmp = ONLINE.resolveSibling(ONLINE.getFileName() + ".tmp");
             Files.writeString(
@@ -169,13 +171,13 @@ public final class PartyMatch {
     public static void onTeamJoined(ServerPlayer p) {
         WAITING.remove(p.getUUID());
         PLACED.remove(p.getUUID());
-        if (!enabled() || Bots.isBot(p) || partyOf(p.getUUID()) == null) return;
+        if (!enabled() || !Bots.partyAllowed(p) || partyOf(p.getUUID()) == null) return;
         followParty(p);
     }
 
     /** Из {@code SquadActions} после создания отряда/вступления: лидер пати ведёт свободных участников. */
     public static void onSquadChanged(ServerPlayer p) {
-        if (!enabled() || Bots.isBot(p)) return;
+        if (!enabled() || !Bots.partyAllowed(p)) return;
         MatchHandoff.PartyEntry party = partyOf(p.getUUID());
         if (party == null || !party.leader().equals(p.getStringUUID())) return;
         String team = StagingService.teamOf(p);
@@ -185,6 +187,27 @@ public final class PartyMatch {
             if (m == null || !team.equalsIgnoreCase(StagingService.teamOf(m))) continue;
             followParty(m);
         }
+    }
+
+    /** Тест «болванчики в пати»: бот состоит в пати на этом матче — команду и отряд ему даёт пати, не мозг бота. */
+    public static boolean botInParty(ServerPlayer bot) {
+        return enabled() && Bots.partyBots() && Bots.isBot(bot) && partyOf(bot.getUUID()) != null;
+    }
+
+    /** В пати бота есть человек на этом сервере: отряд ведёт он (бот ждёт его отряд, а не собирает свой). */
+    public static boolean partyHasHuman(ServerPlayer bot) {
+        MatchHandoff.PartyEntry party = partyOf(bot.getUUID());
+        if (party == null) return false;
+        for (String id : party.members()) {
+            ServerPlayer m = online(bot.server, id);
+            if (m != null && !Bots.isBot(m)) return true;
+        }
+        return false;
+    }
+
+    /** Бот из пати без отряда: вступить в отряд пати, если он уже есть ({@link #followParty}). */
+    public static void botFollow(ServerPlayer bot) {
+        if (botInParty(bot)) followParty(bot);
     }
 
     /** Вступить в отряд пати, если игрок без отряда и сам из него не выходил. */
