@@ -118,7 +118,9 @@ public final class EventWatch {
         String season = seasonSource.get();
         if (season != null) {
             if (sentSeason != null && !sentSeason.equals(season)) {
-                hub.publish("season", season.isEmpty() ? null : "season:" + season, Map.of("id", season));
+                // без ключа склейки: событие и так только на смене, а ключ «season:<id>» глушил повторное начало,
+                // пока первое ещё в кольце (выключили и снова включили праздник)
+                hub.publish("season", null, Map.of("id", season));
             }
             sentSeason = season;
         }

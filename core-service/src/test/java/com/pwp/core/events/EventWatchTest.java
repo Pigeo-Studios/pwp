@@ -154,5 +154,9 @@ class EventWatchTest {
         step(15_000);
         assertEquals(List.of("season", "season"), sink.types());
         assertTrue(sink.got.get(1).endsWith("{\"id\":\"\"}"), sink.got.get(1));
+        season.set("newyear"); // праздник включили снова, первое начало ещё в кольце
+        step(15_000);
+        assertEquals(List.of("season", "season", "season"), sink.types());
+        assertTrue(sink.got.get(2).endsWith("{\"id\":\"newyear\"}"), sink.got.get(2));
     }
 }
