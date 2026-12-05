@@ -3,6 +3,7 @@ package com.pigeostudios.pwp.warfare.server;
 import com.google.gson.JsonObject;
 import com.pigeostudios.pwp.warfare.network.KitAccess;
 import com.pigeostudios.pwp.warfare.network.PacketHandler;
+import com.pigeostudios.pwp.warfare.util.NvgHelmets;
 import com.pigeostudios.pwp.warfare.util.PlayerFeedback;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import com.pwp.api.match.layer.Layer;
@@ -23,6 +24,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameRules;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.EntityStruckByLightningEvent;
@@ -39,7 +41,8 @@ import org.slf4j.LoggerFactory;
  * Небо матча по слою ({@code map_config.layer}, пишет лобби — {@code docs/LAYERS_PLAN.md}): время суток стоит (или
  * медленно идёт), погода держится весь матч, молнии грозы безвредны; клиентам — параметры слоя для тумана, потолка
  * яркости и ПНВ ({@link Sky}). ПНВ — клавиша клиента → {@link NvgToggle}: сервер сам проверяет право по слою (все или
- * лидеры) и включает скрытый эффект ночного зрения.
+ * лидеры) и включает скрытый эффект ночного зрения. ПНВ-шлемы WRB ({@link NvgHelmets}) — те же правила: очки шлема и
+ * клавиша N ведут к одному состоянию.
  *
  * <p>Применение идемпотентно: предпрогрев и перезапуск карты админом зовут {@link #apply} повторно. Раз в секунду
  * сервер возвращает время, погоду и правила, если их сбили ({@code /time set}, чужой мод, {@code MatchConfigLoader}
@@ -109,9 +112,12 @@ public final class LayerSkyService {
     public static void onServerTick(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END || current == null) return;
         MinecraftServer server = event.getServer();
-        if (server == null || GameClock.serverTicks(server) % 20 != 0) return;
-        ServerLevel level = server.overworld();
-        enforce(level, false);
+        if (server == null) return;
+        long t = GameClock.serverTicks(server);
+        // шлемы — 4 раза в секунду: очки WRB опускаются клиентом сразу, отказ не должен запаздывать
+        if (t % 5 == 0) syncHelmets(server);
+        if (t % 20 != 0) return;
+        enforce(server.overworld(), false);
         refreshNvg(server);
     }
 
@@ -148,9 +154,12 @@ public final class LayerSkyService {
         return null;
     }
 
+    /** Клавиша N: в ПНВ-шлеме WRB — те же очки шлема, без него — «общий» ПНВ (фильтр рисует клиент). */
     static void toggle(ServerPlayer p) {
         UUID id = p.getUUID();
+        ItemStack helmet = NvgHelmets.worn(p);
         if (nvgOn.remove(id)) {
+            NvgHelmets.setDown(helmet, false);
             p.removeEffect(MobEffects.NIGHT_VISION);
             return;
         }
@@ -159,8 +168,35 @@ public final class LayerSkyService {
             PlayerFeedback.deny(p, deny);
             return;
         }
+        NvgHelmets.setDown(helmet, true);
         nvgOn.add(id);
         give(p);
+    }
+
+    /**
+     * Очки ПНВ-шлемов WRB по правилам слоя: опустил своей клавишей мода — сервер даёт ночное зрение, если слой
+     * разрешает, иначе поднимает очки с причиной; поднял — ПНВ выключен.
+     */
+    private static void syncHelmets(MinecraftServer server) {
+        for (ServerPlayer p : List.copyOf(server.getPlayerList().getPlayers())) {
+            ItemStack helmet = NvgHelmets.worn(p);
+            if (helmet.isEmpty()) continue;
+            boolean down = NvgHelmets.down(helmet);
+            boolean on = nvgOn.contains(p.getUUID());
+            if (down && !on) {
+                String deny = nvgDenied(p);
+                if (deny != null) {
+                    NvgHelmets.setDown(helmet, false);
+                    PlayerFeedback.deny(p, deny);
+                    continue;
+                }
+                nvgOn.add(p.getUUID());
+                give(p);
+            } else if (!down && on) {
+                nvgOn.remove(p.getUUID());
+                p.removeEffect(MobEffects.NIGHT_VISION);
+            }
+        }
     }
 
     private static void give(ServerPlayer p) {
@@ -179,6 +215,7 @@ public final class LayerSkyService {
             }
             if (nvgDenied(p) != null) {
                 nvgOn.remove(id);
+                NvgHelmets.setDown(NvgHelmets.worn(p), false);
                 p.removeEffect(MobEffects.NIGHT_VISION);
                 continue;
             }

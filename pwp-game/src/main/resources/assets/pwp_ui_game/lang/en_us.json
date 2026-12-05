@@ -77,6 +77,7 @@
   "pwp_ui_game.deploy.tip.tickets": "Your team's tickets",
   "pwp_ui_game.deploy.tip.tickets_desc": "Spent when soldiers die and vehicles are lost. At zero the team loses.",
   "pwp_ui_game.deploy.tip.clock": "Match time",
+  "pwp_ui_game.deploy.tip.layer": "Match layer",
   "pwp_ui_game.roles.group.support": "Command and support",
   "pwp_ui_game.roles.group.direct_combat": "Direct combat",
   "pwp_ui_game.roles.group.fire_support": "Fire support",
