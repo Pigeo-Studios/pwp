@@ -248,6 +248,8 @@ public final class TournamentRepository {
             String deny = TournamentRules.registerDeny(
                     t.status(), t.kind(), teams(c, tid).size(), t.maxTeams(), teamOf(c, tid, uuid) != null, role, clanTaken);
             if (deny != null) return deny;
+            if (t.kind() == Kind.CLAN && ClanRepository.frozen(c, clanId)) return "clan_frozen";
+            if (t.kind() == Kind.CLAN && ClanRepository.recruit(c, uuid, now)) return "recruit";
             String name;
             String code = "";
             long teamClan = 0;
@@ -297,6 +299,11 @@ public final class TournamentRepository {
             int size = target == null ? 0 : roster(c, target.id()).size();
             String deny = TournamentRules.joinDeny(t.status(), teamOf(c, tid, uuid) != null, size, t.teamSize(), target != null);
             if (deny != null) return t.kind() == Kind.CLAN && "bad_code".equals(deny) ? "no_clan" : deny;
+            if (t.kind() == Kind.CLAN) {
+                // новобранец (первые сутки в клане) и замороженный клан в состав не встают (docs/CLAN_ROLES_PLAN.md §1)
+                if (ClanRepository.frozen(c, target.clanId())) return "clan_frozen";
+                if (ClanRepository.recruit(c, uuid, now)) return "recruit";
+            }
             update(c, "INSERT INTO tournament_roster (tournament_id, team_id, uuid, joined_at) VALUES (?, ?, ?, ?)", tid, target.id(), uuid, now);
             return null;
         }

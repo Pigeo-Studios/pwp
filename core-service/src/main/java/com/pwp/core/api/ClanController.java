@@ -29,10 +29,12 @@ import java.util.Set;
  *   <li>{@code GET  /api/v1/clans/list?q=} — кланы (рейтинг сезона), поиск по тегу/имени
  *   <li>{@code POST /api/v1/clans/tags} {uuids:[…]} → {uuid: tag}
  *   <li>{@code POST /api/v1/clans/create} {uuid, tag, name}
- *   <li>{@code POST /api/v1/clans/invite} {uuid, target} (ник) · {@code /apply} {uuid, tag}
+ *   <li>{@code POST /api/v1/clans/invite} {uuid, target} (ник) · {@code /apply} {uuid, tag, message?} → {joined}
  *   <li>{@code POST /api/v1/clans/answer} {uuid, id, accept}
- *   <li>{@code POST /api/v1/clans/member} {uuid, target (uuid), action: kick|promote|demote|transfer}
- *   <li>{@code POST /api/v1/clans/leave|disband} {uuid} · {@code /edit} {uuid, description?, recruiting?}
+ *   <li>{@code POST /api/v1/clans/member} {uuid, target (uuid), action: kick|promote|demote|transfer|mute|unmute,
+ *       minutes?} — права {@code ClanPermissions}
+ *   <li>{@code POST /api/v1/clans/leave|disband} {uuid} · {@code /edit} {uuid, description?, recruiting?, policy?,
+ *       minLevel?} · {@code /motd} {uuid, text} · {@code GET /api/v1/clans/journal/{uuid}} — журнал (офицер+)
  *   <li>{@code POST /api/v1/clans/rename} {uuid, tag, name} — на модерацию
  *   <li>{@code POST /api/v1/clans/chat} {uuid, name, text} · {@code GET /api/v1/clans/chat/{clanId}} — история
  *   <li>{@code GET  /api/v1/clans/chat-feed?clans=1,2&after=N} — новые сообщения (опрос серверов)
@@ -90,7 +92,9 @@ public class ClanController {
             JsonObject o = CommunityController.body(ctx.body());
             String uuid = CommunityController.uuid(str(o, "uuid"));
             PlayerRepository.ensurePlayerExists(uuid);
-            reply(ctx, ClanRepository.apply(uuid, str(o, "tag"), now()), Map.of());
+            String message = o.has("message") ? str(o, "message") : "";
+            ClanRepository.Applied a = ClanRepository.apply(uuid, str(o, "tag"), message, level(uuid), now());
+            reply(ctx, a.deny(), Map.of("joined", a.joined()));
         });
 
         app.post("/api/v1/clans/answer", ctx -> {
@@ -123,9 +127,12 @@ public class ClanController {
                         case "promote" -> ClanRules.Action.PROMOTE;
                         case "demote" -> ClanRules.Action.DEMOTE;
                         case "transfer" -> ClanRules.Action.TRANSFER;
+                        case "mute" -> ClanRules.Action.MUTE;
+                        case "unmute" -> ClanRules.Action.UNMUTE;
                         default -> throw new BadRequestResponse("bad action");
                     };
-            reply(ctx, ClanRepository.member(uuid, target, action, now()), Map.of("target", target));
+            int minutes = o.has("minutes") && o.get("minutes").isJsonPrimitive() ? o.get("minutes").getAsInt() : 0;
+            reply(ctx, ClanRepository.member(uuid, target, action, minutes, now()), Map.of("target", target));
         });
 
         app.post("/api/v1/clans/leave", ctx -> {
@@ -145,7 +152,24 @@ public class ClanController {
             Boolean rec = o.has("recruiting") && o.get("recruiting").isJsonPrimitive()
                     ? o.get("recruiting").getAsBoolean()
                     : null;
-            reply(ctx, ClanRepository.edit(uuid, desc, rec), Map.of());
+            Integer policy = o.has("policy") && o.get("policy").isJsonPrimitive() ? o.get("policy").getAsInt() : null;
+            Integer minLevel =
+                    o.has("minLevel") && o.get("minLevel").isJsonPrimitive() ? o.get("minLevel").getAsInt() : null;
+            if (policy == null && minLevel == null) reply(ctx, ClanRepository.edit(uuid, desc, rec), Map.of());
+            else reply(ctx, ClanRepository.settings(uuid, desc, policy, minLevel, now()), Map.of());
+        });
+
+        app.post("/api/v1/clans/motd", ctx -> {
+            JsonObject o = CommunityController.body(ctx.body());
+            String uuid = CommunityController.uuid(str(o, "uuid"));
+            reply(ctx, ClanRepository.setMotd(uuid, str(o, "text"), now()), Map.of());
+        });
+
+        app.get("/api/v1/clans/journal/{uuid}", ctx -> {
+            String uuid = CommunityController.uuid(ctx.pathParam("uuid"));
+            Map<String, Object> j = ClanRepository.journal(uuid);
+            Object err = j.get("error");
+            ctx.json(err != null ? ApiResponse.error(err.toString()) : ApiResponse.ok(j));
         });
 
         app.post("/api/v1/clans/rename", ctx -> {
@@ -282,7 +306,10 @@ public class ClanController {
                     ? ClanRepository.historyFeed(afterHist, 100)
                     : List.of();
             List<Map<String, Object>> histLinked = new ArrayList<>();
-            for (Map<String, Object> h : hist) if (clans.contains((Long) h.get("clanId"))) histLinked.add(h);
+            // модерация и внутренние дела офицеров (муты, настройки) в канал клана не уходят
+            for (Map<String, Object> h : hist)
+                if (clans.contains((Long) h.get("clanId")) && !ClanRepository.discordHidden((String) h.get("kind")))
+                    histLinked.add(h);
             m.put("lastChat", msgs.isEmpty() ? Math.max(afterChat, ClanRepository.lastChatId()) : msgs.get(msgs.size() - 1).id());
             m.put("lastHistory", hist.isEmpty() ? afterHist : (Long) hist.get(hist.size() - 1).get("id"));
             m.put("chat", chat);
