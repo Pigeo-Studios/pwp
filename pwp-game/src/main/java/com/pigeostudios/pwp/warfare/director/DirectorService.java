@@ -572,7 +572,11 @@ public final class DirectorService {
                 e.setDeltaMovement(Vec3.ZERO);
                 e.teleportTo(v.x(), v.y(), v.z());
                 e.setYRot(v.yaw());
-                if (e instanceof VehicleEntity ve) ve.setHealth(ve.getMaxHealth());
+                if (e instanceof VehicleEntity ve) {
+                    ve.setHealth(ve.getMaxHealth());
+                    // тяга SBW живёт в своём поле: без сброса машина после телепорта докатывается на 3–4 блока
+                    ve.getEntityData().set(VehicleEntity.POWER, 0F);
+                }
                 e.clearFire();
             }
             live.add(e);

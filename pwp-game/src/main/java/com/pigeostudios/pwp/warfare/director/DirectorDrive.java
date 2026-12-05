@@ -1,6 +1,7 @@
 package com.pigeostudios.pwp.warfare.director;
 
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
+import com.atsuishio.superbwarfare.init.ModItems;
 import com.pigeostudios.pwp.warfare.data.state.WarfareData;
 import com.pigeostudios.pwp.warfare.data.state.WarfareKeys;
 import com.pigeostudios.pwp.warfare.events.VehicleLossEvents;
@@ -12,10 +13,13 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -48,6 +52,8 @@ final class DirectorDrive {
     private static int ticks;
     /** Выстрелов наводчиков с запуска сервера — для журнала вождения. */
     private static int shots;
+    /** Отказы SBW в выстреле (canShoot ложь) — для журнала вождения. */
+    private static int refused;
     /** Журнал вождения раз в 2 с — для стенда ({@code -Dpwp.director.debug=true}). */
     private static final boolean DEBUG = Boolean.getBoolean("pwp.director.debug");
 
@@ -164,7 +170,7 @@ final class DirectorDrive {
             Entity driver = driverOf(v);
             if (DEBUG && ticks % 40 == 0) {
                 LOG.info(
-                        "Режиссёр/вождение: {} {} водитель {} мотор {} энергия {} здоровье {} выстрелов {} дубль {} маршрут {} скорость {}",
+                        "Режиссёр/вождение: {} {} водитель {} мотор {} энергия {} здоровье {} выстрелов {} отказов {} дубль {} маршрут {} скорость {}",
                         v.getType().getDescriptionId(),
                         v.blockPosition().toShortString(),
                         driver == null ? "-" : driver.getScoreboardName(),
@@ -172,6 +178,7 @@ final class DirectorDrive {
                         v.getEnergy(),
                         String.format(java.util.Locale.ROOT, "%.0f/%.0f", v.getHealth(), v.getMaxHealth()),
                         shots,
+                        refused,
                         rolling,
                         path != null,
                         String.format(
@@ -242,11 +249,19 @@ final class DirectorDrive {
         bot.setYRot(yaw);
         bot.setYHeadRot(yaw);
         bot.setXRot(pitch);
+        // боекомплект на съёмке бесконечный: SBW так считает, если у кого-то из экипажа есть творческий ящик патронов
+        // (машина, поставленная командой, приезжает пустой — canShoot ложь); ящик живёт в инвентаре бота-актёра
+        Item box = ModItems.CREATIVE_AMMO_BOX.get();
+        if (!bot.getInventory().hasAnyOf(Set.of(box))) bot.getInventory().add(new ItemStack(box));
         try {
             v.turretAutoAimFromVector(target);
-            if (DirectorService.rolling() && ticks % SHOT_EVERY == 0 && v.canShoot(bot)) {
-                v.vehicleShoot(bot, (UUID) null, target);
-                shots++;
+            if (DirectorService.rolling() && ticks % SHOT_EVERY == 0) {
+                if (v.canShoot(bot)) {
+                    v.vehicleShoot(bot, (UUID) null, target);
+                    shots++;
+                } else {
+                    refused++;
+                }
             }
         } catch (RuntimeException ex) {
             LogOnce.warn(LOG, "director-gunner", "Режиссёр: SBW не принял наводку или выстрел", ex);
