@@ -50,6 +50,17 @@ final class NvgPostEffect {
     private static boolean resetExposure = true;
 
     private static long lastFrameNanos;
+    /** Строк в сетке источников ореола ({@code nvg_pool.fsh}: блок не больше 12×12 текселей маски — до 4K). */
+    private static final int SOURCE_ROWS = 48;
+    /**
+     * Маска источников света: 1/4 кадра (high-pass + максимум) и сетка {@link #SOURCE_ROWS} строк (центр и размер
+     * источника в ячейке) — для ореола.
+     */
+    private static PostPass sourcePass;
+
+    private static PostPass poolPass;
+    private static TextureTarget sourceQ;
+    private static TextureTarget sourceS;
     private static TextureTarget swap;
     private static TextureTarget depth;
     private static int width = -1, height = -1;
@@ -122,6 +133,8 @@ final class NvgPostEffect {
             RenderSystem.disableDepthTest();
             RenderSystem.resetTextureMatrix();
             exposure.process(time);
+            sourcePass.process(time);
+            poolPass.process(time);
             nvg.process(time);
             writeA = !writeA;
             blit.process(time);
@@ -178,8 +191,20 @@ final class NvgPostEffect {
             exposureToB.addAuxAsset("PrevSampler", exposureA::getColorTextureId, 1, 1);
             exposureToB.setOrthoMatrix(one);
             resetExposure = true;
+            int qw = Math.max(1, width / 4), qh = Math.max(1, height / 4);
+            // сетка источников — 48 строк при любом разрешении (тексель ~2 % высоты, диск ореола — 2,8 %)
+            int sh = Math.min(SOURCE_ROWS, qh), sw = Math.max(1, Math.round(sh * (float) width / height));
+            sourceQ = new TextureTarget(qw, qh, false, Minecraft.ON_OSX);
+            sourceS = new TextureTarget(sw, sh, false, Minecraft.ON_OSX);
+            sourceS.setFilterMode(GL11.GL_LINEAR);
+            sourcePass = new PostPass(mc.getResourceManager(), "pwpwarfare:nvg_source", main, sourceQ);
+            sourcePass.setOrthoMatrix(new Matrix4f().setOrtho(0F, qw, 0F, qh, 0.1F, 1000F));
+            poolPass = new PostPass(mc.getResourceManager(), "pwpwarfare:nvg_pool", sourceQ, sourceS);
+            poolPass.setOrthoMatrix(new Matrix4f().setOrtho(0F, sw, 0F, sh, 0.1F, 1000F));
             nvg = new PostPass(mc.getResourceManager(), "pwpwarfare:nvg", main, swap);
             nvg.addAuxAsset("DepthSampler", depth::getDepthTextureId, width, height);
+            nvg.addAuxAsset("SourceSampler", sourceS::getColorTextureId, sw, sh);
+            nvg.getEffect().safeGetUniform("SrcSize").set((float) sw, (float) sh);
             // читаем буфер, записанный в этом кадре (writeA переключается после прохода ПНВ)
             nvg.addAuxAsset("ExposureSampler", () -> (writeA ? exposureA : exposureB).getColorTextureId(), 1, 1);
             nvg.setOrthoMatrix(ortho);
@@ -203,12 +228,16 @@ final class NvgPostEffect {
         if (blit != null) blit.close();
         if (exposureToA != null) exposureToA.close();
         if (exposureToB != null) exposureToB.close();
+        if (sourcePass != null) sourcePass.close();
+        if (poolPass != null) poolPass.close();
+        if (sourceQ != null) sourceQ.destroyBuffers();
+        if (sourceS != null) sourceS.destroyBuffers();
         if (swap != null) swap.destroyBuffers();
         if (depth != null) depth.destroyBuffers();
         if (exposureA != null) exposureA.destroyBuffers();
         if (exposureB != null) exposureB.destroyBuffers();
-        nvg = blit = exposureToA = exposureToB = null;
-        swap = depth = exposureA = exposureB = null;
+        nvg = blit = exposureToA = exposureToB = sourcePass = poolPass = null;
+        swap = depth = exposureA = exposureB = sourceQ = sourceS = null;
         width = height = -1;
     }
 }

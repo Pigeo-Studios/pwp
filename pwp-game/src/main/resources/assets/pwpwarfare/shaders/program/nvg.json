@@ -20,6 +20,9 @@
     },
     {
       "name": "ExposureSampler"
+    },
+    {
+      "name": "SourceSampler"
     }
   ],
   "uniforms": [
@@ -222,6 +225,15 @@
       "count": 1,
       "values": [
         0.0
+      ]
+    },
+    {
+      "name": "SrcSize",
+      "type": "float",
+      "count": 2,
+      "values": [
+        64.0,
+        48.0
       ]
     }
   ]

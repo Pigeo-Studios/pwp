@@ -2,13 +2,15 @@
 
 // ПНВ PWP (ClientLayerSky → NvgPostEffect, профиль прибора — NvgDevice): усиление имеющегося света, фосфор (зелёный
 // или белый), зерно от освещённости, 1/2/4 трубы, шторка при опускании, автозатемнение от яркого света, дальность
-// прибора по глубине мира, ореол засветки только от источников света (ядро + хвост постоянного размера), ослепление
-// с «отходом» и молочной пеленой. Фактура настоящей трубки: соты волоконной пластины на светлом, чёрные точки-дефекты,
+// прибора по глубине мира, ореол засветки только от источников света (диск + хвост постоянного размера), АРУ: яркий
+// источник гасит сцену вокруг, трубка «отходит» ~1,6 с. Фактура настоящей трубки: соты волоконной пластины на светлом, чёрные точки-дефекты,
 // мыльность оптики по прибору и расфокус вблизи, звёзды и светлое небо. Разбор эффектов — docs/LAYERS_PLAN.md §6.4.
 
 uniform sampler2D DiffuseSampler;
 uniform sampler2D DepthSampler;
-uniform sampler2D ExposureSampler;   // nvg_exposure: r — средняя яркость с памятью, g — ослепление (sqrt)
+uniform sampler2D ExposureSampler;   // nvg_exposure: r — средняя яркость с памятью, g — нагрузка источников / 4 (sqrt)
+uniform sampler2D SourceSampler;     // nvg_source → nvg_pool: сетка источников света (r — есть, gb — центр, a — размер)
+uniform vec2 SrcSize;                // размер этой сетки
 uniform vec2 InSize;
 uniform float Time;
 uniform float Gain;         // усиление яркости (лунный свет ~0,05 → ~0,4)
@@ -30,6 +32,9 @@ uniform float CamYaw;       // поворот камеры, радианы (дл
 uniform float CamPitch;
 uniform float TanHalfFov;   // tan(FOV/2) кадра по вертикали
 uniform float Stars;        // 0..1 — видно ли звёзды (ночь без дождя)
+
+const float HALO_DISC = 0.028;   // радиус диска ореола, доля высоты кадра
+const float HALO_TAIL = 0.075;   // радиус слабого хвоста
 
 in vec2 texCoord;
 out vec4 fragColor;
@@ -186,6 +191,8 @@ void main() {
     float avg = ex.x * ex.x;
     float blind = ex.y * ex.y;
     float gain = Gain / (1.0 + 1.5 * max(0.0, avg * Gain - 1.0));
+    // АРУ/BSP от источников: яркий свет в кадре гасит усиление сцены (до 30 %) — вокруг фонаря темнеет, а не белеет
+    gain *= clamp(1.0 / (1.0 + blind * 4.0), 0.30, 1.0);
     float light = clamp(avg * Gain, 0.0, 1.0);   // насколько сцене хватает света — от него зерно и соты
 
     float x = L * gain * vis;
@@ -200,34 +207,41 @@ void main() {
         x += Stars * smoothstep(-0.02, 0.12, dir.y) * stars(dir, px) * 0.9;
     }
 
-    // засветка — только от источников света (пламя, лампа, фонарь, вспышка, дульный огонь): в кадре это почти белые
-    // пиксели ещё до усиления. Освещённая стена рядом с лампой ореол не даёт — подходишь ближе, и картинка не
-    // «перегорает», а растёт только сам источник. Ореол рождается в трубке, поэтому его размер постоянный в долях
-    // трубы при любой дальности: ядро (узкое, плотное) + хвост (широкий, мягкий). Чем темнее сцена (усиление выше),
-    // тем сильнее светится источник — автозатемнение (ABC) в светлом ореол ослабляет
-    vec2 unit = vec2(1.0 / aspect, 1.0) * (TubeRadius / 0.45);
-    float core = 0.0;
-    float tail = 0.0;
-    for (int k = 0; k < 4; k++) {
-        float ring = k == 0 ? 0.006 : (k == 1 ? 0.016 : (k == 2 ? 0.050 : 0.120));
-        float w = k == 0 ? 1.0 : (k == 1 ? 0.8 : (k == 2 ? 0.6 : 0.4));
-        float acc = 0.0;
-        for (int i = 0; i < 12; i++) {
-            float a = 6.2831853 * float(i) / 12.0 + ring * 40.0;
-            vec2 off = vec2(cos(a), sin(a)) * ring * unit;
-            acc += source(texture(DiffuseSampler, uv + off).rgb);
+    // засветка (эталон — York/NRC, «Psychophysics of NVD halo»): ореол — свойство трубки, а не света в мире. Это диск
+    // с мягким краем ~2,8 % высоты кадра вокруг источника и слабый хвост ~7,5 %; размер не зависит ни от дальности, ни
+    // от яркости источника — у слабого он просто исчезает. Маска источников (nvg_source: почти белое И ярче окружения)
+    // не пускает освещённые стены. Сам источник остаётся клипнутым белым
+    // диск: соседние ячейки сетки источников, у каждой — центр и размер источника; круг точно вокруг него
+    vec2 sc = uv * SrcSize;
+    ivec2 base = ivec2(floor(sc));
+    ivec2 lim = ivec2(SrcSize) - 1;
+    float disc = 0.0;
+    for (int dy = -2; dy <= 2; dy++) {
+        for (int dx = -2; dx <= 2; dx++) {
+            ivec2 t = clamp(base + ivec2(dx, dy), ivec2(0), lim);
+            vec4 c = texelFetch(SourceSampler, t, 0);
+            if (c.r <= 0.0) continue;
+            vec2 at = (vec2(t) + c.gb) / SrcSize;
+            float d = max(0.0, length((uv - at) * vec2(aspect, 1.0)) - c.a * HALO_DISC);
+            float prof = (1.0 - smoothstep(HALO_DISC * 0.7, HALO_DISC * 1.1, d)) * (0.65 + 0.35 * (1.0 - min(d / HALO_DISC, 1.0)));
+            disc = max(disc, c.r * prof);
         }
-        if (k < 2) core += w * acc; else tail += w * acc;
     }
-    float boost = clamp(gain / 8.0, 0.35, 1.6);
-    core /= 12.0 * 1.8;
-    tail /= 12.0 * 1.0;
+    // слабый хвост — мягко, по сглаженной сетке
+    vec2 hu = vec2(1.0 / aspect, 1.0);
+    float jit = hash(floor(texCoord * InSize)) * 6.2831853;
+    float tail = 0.0;
+    for (int i = 0; i < 12; i++) {
+        float rr = HALO_DISC + sqrt((float(i) + 0.5) / 12.0) * (HALO_TAIL - HALO_DISC);
+        float a = float(i) * 2.3999632 + jit;
+        tail += texture(SourceSampler, uv + vec2(cos(a), sin(a)) * rr * hu).r * (1.0 - rr / HALO_TAIL);
+    }
+    tail /= 12.0 * 0.4;
     float hot = source(src);
-    x = x + (core * 2.4 + tail * (1.2 + 3.0 * blind)) * boost + hot * 1.2;
+    x = x + disc * 0.8 + min(tail, 1.0) * 0.15 + hot * 1.2;
 
-    // пелена — только ослепление источником (фонарь в лицо, вспышка): картинка уходит в молочно-белое и «отходит»
-    // ~2 с. Просто светлое помещение пелены не даёт — его гасит автозатемнение
-    x = mix(x, 0.95 + 0.25 * x, clamp(blind, 0.0, 1.0) * 0.8);
+    // кадр белеет, только если источники занимают почти всю трубу (фонарь в упор); иначе сцену гасит АРУ выше
+    x = mix(x, 0.95 + 0.2 * x, smoothstep(0.75, 1.0, blind) * 0.6);
 
     // соты волоконной пластины: проступают на светлом, в темноте их прячет зерно
     vec3 hc = honeycomb(texCoord * InSize / (6.0 * hpx));

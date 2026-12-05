@@ -1,8 +1,8 @@
 #version 150
 
-// Экспозиция трубки ПНВ с памятью (буфер 1×1, читается прошлый кадр): r — средняя яркость сцены, g — ослепление
-// (доля ярких мест, центр кадра весомее). Яркость нарастает быстро (~0,08 с), спадает медленно (~1,4 с, ослепление ~2,3 с) — после
-// вспышки трубка «отходит». Хранится sqrt(значения): 8 бит на канал, тёмные сцены так точнее.
+// Экспозиция трубки ПНВ с памятью (буфер 1×1, читается прошлый кадр): r — средняя яркость сцены, g — нагрузка
+// источников на трубку / 4 (АРУ/BSP: площадь источников в кадре, центр весомее, фонарь в упор). Нарастает за ~0,08 с,
+// спадает: яркость ~1,4 с, нагрузка ~1,6 с — после вспышки сцена ещё темнее, трубка «отходит». Хранится sqrt(значения): 8 бит на канал, тёмные сцены так точнее.
 
 uniform sampler2D DiffuseSampler;
 uniform sampler2D PrevSampler;
@@ -52,7 +52,8 @@ void main() {
             spot = max(spot, smoothstep(0.85, 0.99, lum(texture(DiffuseSampler, uv).rgb)));
         }
     }
-    float blind = clamp(hot * 5.0 + center * 3.0 + spot * 0.35, 0.0, 1.0);
+    // нагрузка на трубку: площадь источников (8 × доля кадра) + центр + точка в упор; в буфер — /4
+    float blind = clamp((hot * 8.0 + center * 2.0 + spot * 1.5) / 4.0, 0.0, 1.0);
 
     vec2 prev = texture(PrevSampler, vec2(0.5)).rg;
     prev *= prev;
@@ -60,6 +61,6 @@ void main() {
     float attack = 1.0 - exp(-Dt / 0.08);
     float release = 1.0 - exp(-Dt / 1.4);
     float a = stepTo(prev.x, avg, avg > prev.x ? attack : release);
-    float b = stepTo(prev.y, blind, blind > prev.y ? min(1.0, attack * 1.5) : release * 0.6);
+    float b = stepTo(prev.y, blind, blind > prev.y ? attack : 1.0 - exp(-Dt / 1.6));
     fragColor = vec4(sqrt(clamp(a, 0.0, 1.0)), sqrt(clamp(b, 0.0, 1.0)), 0.0, 1.0);
 }
