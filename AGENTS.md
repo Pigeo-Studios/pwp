@@ -354,7 +354,8 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
   `src/progress`, core и мод; меню бойца — `menuFor`, клиент — `ClientClan.Clan.can/menuFor`), не `== LEADER`/`"OFFICER"`.
   Лестница `Role` MEMBER < OFFICER < DEPUTY < LEADER (в БД — имя), новобранец — метка `ClanRules.isRecruit`. Набор —
   `ClanJoinPolicy` (`join_policy = -1` — старый `recruiting`); автопередача главы — `ClanSuccession` + core
-  `ClanSuccessionJob` (раз в час); модерация — `ClanAdminRules` (уровень на действие) → core `ClanAdminRepository`
+  `ClanSuccessionJob` (раз в час); создать клан — заслужить: `ClanRules.CreateNeeds` (уровень, дни с матчами,
+  Coins списываются в транзакции создания, пороги — `SocialConfig`); модерация — `ClanAdminRules` (уровень на действие) → core `ClanAdminRepository`
   (`/api/v1/admin/clans/search|card|action`), в игре — `ClanAdmin.Act` через `AdminAction` и `ClanAdminScreen`;
   в журнал — `actor = moderation` и причина, ник модератора — только в аудит. Письма клана — `player_inbox` вида
   `clan` (`TicketInbox` → `pwp_core.clan.inbox.<вид>`). Событие `admin_*`/`mute`/`settings` в Discord не уходит

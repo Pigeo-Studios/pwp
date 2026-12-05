@@ -53,6 +53,8 @@ public final class SocialConfig {
     public static final String CLAN_MAX_DEPUTIES = "clan.maxDeputies";
     public static final String CLAN_LEADER_IDLE_DAYS = "clan.leaderIdleDays";
     public static final String CLAN_ACTIVE_DAYS = "clan.activeDays";
+    public static final String CLAN_MIN_PLAY_DAYS = "clan.minPlayDays";
+    public static final String CLAN_CREATE_PRICE = "clan.createPrice";
     // ── друзья
     public static final String FRIENDS_MAX = "friends.max";
     public static final String FRIEND_REQUESTS_MAX = "friends.requestsMax";
@@ -72,7 +74,7 @@ public final class SocialConfig {
             new Field(CLAN_BASE_SLOTS, Group.CLAN, 20, 5, 200, false),
             new Field(CLAN_SLOTS_PER_LEVEL, Group.CLAN, 5, 0, 50, false),
             new Field(CLAN_MAX_OFFICERS, Group.CLAN, 5, 1, 20, false),
-            new Field(CLAN_MIN_LEVEL, Group.CLAN, 3, 1, 100, false),
+            new Field(CLAN_MIN_LEVEL, Group.CLAN, ClanRules.MIN_LEVEL_CREATE, 1, 100, false),
             new Field(CLAN_SWITCH_HOURS, Group.CLAN, 24, 0, 720, false),
             new Field(CLAN_RENAME_DAYS, Group.CLAN, 30, 0, 365, false),
             new Field(CLAN_SEASON_DAYS, Group.CLAN, 30, 7, 365, false),
@@ -88,6 +90,8 @@ public final class SocialConfig {
             new Field(CLAN_MAX_DEPUTIES, Group.CLAN, 2, 0, 5, false),
             new Field(CLAN_LEADER_IDLE_DAYS, Group.CLAN, 30, 0, 365, false),
             new Field(CLAN_ACTIVE_DAYS, Group.CLAN, 14, 3, 90, false),
+            new Field(CLAN_MIN_PLAY_DAYS, Group.CLAN, ClanRules.MIN_PLAY_DAYS_CREATE, 0, 60, false),
+            new Field(CLAN_CREATE_PRICE, Group.CLAN, ClanRules.CREATE_PRICE, 0, 100000, false),
             new Field(FRIENDS_MAX, Group.FRIENDS, 100, 5, 500, false),
             new Field(FRIEND_REQUESTS_MAX, Group.FRIENDS, 20, 1, 100, false),
             new Field(FRIEND_REQUEST_DAYS, Group.FRIENDS, 14, 1, 90, false),

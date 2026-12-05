@@ -309,25 +309,81 @@ public final class ClanRepository {
         String name = ClanRules.normalizeName(rawName);
         if (name == null) return new Created("bad_name", 0);
         try (Connection c = DatabaseManager.getConnection()) {
-            String deny = ClanRules.createDeny(
-                    level, clanOf(c, uuid) != 0, cooldownLeft(c, uuid, now), cfg().get(SocialConfig.CLAN_MIN_LEVEL));
+            ClanRules.CreateNeeds needs = createNeeds(c, uuid, level);
+            String deny = ClanRules.createDeny(clanOf(c, uuid) != 0, cooldownLeft(c, uuid, now), needs);
             if (deny != null) return new Created(deny, 0);
             if (tagTaken(c, tag, 0)) return new Created("tag_taken", 0);
-            long id;
-            try (PreparedStatement ps = c.prepareStatement(
-                    "INSERT INTO clans (tag, tag_key, name, leader_uuid, created_at) VALUES (?, ?, ?, ?, ?)",
-                    Statement.RETURN_GENERATED_KEYS)) {
-                bind(ps, new Object[] {tag, ClanRules.tagKey(tag), name, uuid, now});
-                ps.executeUpdate();
-                try (ResultSet rs = ps.getGeneratedKeys()) {
-                    rs.next();
-                    id = rs.getLong(1);
+            // Coins и клан — одной транзакцией: не списать без клана и не создать бесплатно при гонке трат
+            c.setAutoCommit(false);
+            try {
+                if (needs.price() > 0
+                        && update(
+                                        c,
+                                        "UPDATE player_currency SET coins = coins - ?, total_spent = total_spent + ?"
+                                                + " WHERE uuid = ? AND coins >= ?",
+                                        needs.price(),
+                                        needs.price(),
+                                        uuid,
+                                        needs.price())
+                                == 0) {
+                    c.rollback();
+                    return new Created("no_coins", 0);
                 }
+                long id;
+                try (PreparedStatement ps = c.prepareStatement(
+                        "INSERT INTO clans (tag, tag_key, name, leader_uuid, created_at) VALUES (?, ?, ?, ?, ?)",
+                        Statement.RETURN_GENERATED_KEYS)) {
+                    bind(ps, new Object[] {tag, ClanRules.tagKey(tag), name, uuid, now});
+                    ps.executeUpdate();
+                    try (ResultSet rs = ps.getGeneratedKeys()) {
+                        rs.next();
+                        id = rs.getLong(1);
+                    }
+                }
+                update(c, "INSERT INTO clan_members (uuid, clan_id, role, joined_at) VALUES (?, ?, 'LEADER', ?)", uuid, id, now);
+                update(c, "DELETE FROM clan_requests WHERE uuid = ?", uuid);
+                history(c, id, "create", nick(c, uuid), "", now);
+                c.commit();
+                return new Created(null, id);
+            } catch (SQLException e) {
+                c.rollback();
+                throw e;
+            } finally {
+                c.setAutoCommit(true);
             }
-            update(c, "INSERT INTO clan_members (uuid, clan_id, role, joined_at) VALUES (?, ?, 'LEADER', ?)", uuid, id, now);
-            update(c, "DELETE FROM clan_requests WHERE uuid = ?", uuid);
-            history(c, id, "create", nick(c, uuid), "", now);
-            return new Created(null, id);
+        }
+    }
+
+    /**
+     * Что нужно для своего клана и что есть у игрока (клан надо заслужить, {@link ClanRules#MIN_LEVEL_CREATE}): уровень,
+     * разные дни с сыгранными матчами ({@code match_players} × дата конца {@code match_history}), Coins на счету.
+     */
+    static ClanRules.CreateNeeds createNeeds(Connection c, String uuid, int level) throws SQLException {
+        return new ClanRules.CreateNeeds(
+                level,
+                cfg().get(SocialConfig.CLAN_MIN_LEVEL),
+                playDays(c, uuid),
+                cfg().get(SocialConfig.CLAN_MIN_PLAY_DAYS),
+                coins(c, uuid),
+                cfg().get(SocialConfig.CLAN_CREATE_PRICE));
+    }
+
+    /** Разных дней, в которые игрок доиграл хотя бы один матч (записанный в {@code match_players}). */
+    static int playDays(Connection c, String uuid) throws SQLException {
+        return count(
+                c,
+                "SELECT COUNT(DISTINCT DATE(mh.ended_at)) FROM match_players mp JOIN match_history mh ON mh."
+                        + MatchHistorySchema.id()
+                        + " = mp.match_id WHERE mp.uuid = ?",
+                uuid);
+    }
+
+    static long coins(Connection c, String uuid) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("SELECT coins FROM player_currency WHERE uuid = ?")) {
+            ps.setString(1, uuid);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getLong(1) : 0;
+            }
         }
     }
 
@@ -842,6 +898,14 @@ public final class ClanRepository {
             int level = xp == null ? 1 : xp.level;
             m.put("level", level);
             m.put("minLevel", cfg().get(SocialConfig.CLAN_MIN_LEVEL));
+            if (clanId == 0) {
+                // без клана — список «заслужить клан» для экрана: дни с матчами и Coins
+                ClanRules.CreateNeeds n = createNeeds(c, uuid, level);
+                m.put("playDays", n.playDays());
+                m.put("minPlayDays", n.minPlayDays());
+                m.put("coins", n.coins());
+                m.put("price", n.price());
+            }
             List<Map<String, Object>> mine = new ArrayList<>();
             for (Request r : requestsOfPlayer(c, uuid, now)) mine.add(requestJson(r));
             m.put("requests", mine);

@@ -1185,14 +1185,13 @@ public class PWPClanScreen extends SocialScreen {
 
     private void buildCreate(Rect r, ClientClan.State s, Font font, int bh) {
         int bw = Math.max(70, Math.min(Spacing.BUTTON_WIDTH, r.w() / 3));
-        int textH = Math.max(font.lineHeight * 4, r.h() - 2 * (bh + Spacing.XS));
+        int textH = Math.max(font.lineHeight * 6, r.h() - 2 * (bh + Spacing.XS));
         captionRect = Rect.of(r.x(), r.y(), r.w(), textH);
-        boolean lowLevel = s.level() < s.minLevel();
+        com.pwp.api.social.ClanRules.CreateNeeds needs = s.needs();
+        boolean ready = needs.ready();
         caption = s.cooldownMs() > 0
                 ? Component.translatable("pwp_core.clan.cooldown", (s.cooldownMs() + 3_599_999L) / 3_600_000L)
-                : lowLevel
-                        ? Component.translatable("pwp_core.clan.create_low", s.minLevel(), s.level())
-                        : Component.translatable("pwp_core.clan.create_hint");
+                : ready ? Component.translatable("pwp_core.clan.create_hint") : earnCaption(needs);
         int y = r.y() + textH + Spacing.XS;
         Rect[] f = Flow.row(Rect.of(r.x(), y, r.w(), bh), Spacing.XS, Flow.Justify.START, Flow.flex(1), Flow.flex(3));
         add(tagField, f[0]);
@@ -1209,7 +1208,25 @@ public class PWPClanScreen extends SocialScreen {
                         .style(UIButton.Style.ACCENT)
                         .icon(UIIcon.SHIELD),
                 Rect.of(r.right() - bw, y, bw, bh));
-        create.setEnabled(!lowLevel && s.cooldownMs() <= 0);
+        create.setEnabled(ready && s.cooldownMs() <= 0);
+        if (needs.price() > 0)
+            create.tooltip(UITooltip.Content.of(Component.translatable("pwp_core.clan.create_price", needs.price())));
+    }
+
+    /** Клан надо заслужить: что выполнено (зелёным) и чего не хватает (красным) — уровень, дни с матчами, Coins. */
+    private static Component earnCaption(com.pwp.api.social.ClanRules.CreateNeeds n) {
+        var out = Component.translatable("pwp_core.clan.earn_title");
+        out.append("\n").append(need(n.levelOk(), "pwp_core.clan.earn_level", n.minLevel(), n.level()));
+        if (n.minPlayDays() > 0)
+            out.append("\n").append(need(n.daysOk(), "pwp_core.clan.earn_days", n.minPlayDays(), n.playDays()));
+        if (n.price() > 0) out.append("\n").append(need(n.coinsOk(), "pwp_core.clan.earn_coins", n.price(), n.coins()));
+        return out.append("\n").append(Component.translatable("pwp_core.clan.earn_why"));
+    }
+
+    private static Component need(boolean ok, String key, Object want, Object have) {
+        return Component.translatable(
+                        ok ? "pwp_core.clan.earn_ok" : "pwp_core.clan.earn_no", Component.translatable(key, want, have))
+                .withStyle(st -> st.withColor(ok ? Colors.SUCCESS_LIGHT : PWPTheme.Text.DANGER));
     }
 
     // ───────────────────────────── рисунок ─────────────────────────────

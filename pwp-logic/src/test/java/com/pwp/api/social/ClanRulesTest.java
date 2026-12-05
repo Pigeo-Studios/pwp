@@ -3,6 +3,7 @@ package com.pwp.api.social;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.pwp.api.social.ClanRules.Action;
 import com.pwp.api.social.ClanRules.Role;
@@ -71,6 +72,17 @@ class ClanRulesTest {
         assertEquals("already_in_clan", ClanRules.joinDeny(true, 0, 1));
         assertEquals("low_level", ClanRules.createDeny(1, false, 0));
         assertNull(ClanRules.createDeny(ClanRules.MIN_LEVEL_CREATE, false, 0));
+        // клан надо заслужить: уровень → дни → Coins, по порядку
+        ClanRules.CreateNeeds ok = new ClanRules.CreateNeeds(5, 5, 7, 7, 1000, 1000);
+        assertTrue(ok.ready());
+        assertNull(ClanRules.createDeny(false, 0, ok));
+        assertEquals("low_level", ClanRules.createDeny(false, 0, new ClanRules.CreateNeeds(4, 5, 0, 7, 0, 1000)));
+        assertEquals("few_days", ClanRules.createDeny(false, 0, new ClanRules.CreateNeeds(9, 5, 6, 7, 5000, 1000)));
+        assertEquals("no_coins", ClanRules.createDeny(false, 0, new ClanRules.CreateNeeds(9, 5, 7, 7, 999, 1000)));
+        assertEquals("cooldown", ClanRules.createDeny(false, 1, ok));
+        assertEquals("already_in_clan", ClanRules.createDeny(true, 0, ok));
+        // пороги 0 — условие выключено
+        assertTrue(new ClanRules.CreateNeeds(1, 1, 0, 0, 0, 0).ready());
         assertEquals(0, ClanRules.renameCooldownLeft(now - ClanRules.RENAME_COOLDOWN_MS, now));
     }
 

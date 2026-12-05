@@ -233,7 +233,16 @@ public final class ClientClan {
             List<Chat> chat,
             int level,
             int minLevel,
-            long cooldownMs) {
+            long cooldownMs,
+            int playDays,
+            int minPlayDays,
+            long coins,
+            long price) {
+        /** Клан надо заслужить: уровень, игровые дни, Coins ({@code ClanRules.CreateNeeds}, считает core). */
+        public com.pwp.api.social.ClanRules.CreateNeeds needs() {
+            return new com.pwp.api.social.ClanRules.CreateNeeds(level, minLevel, playDays, minPlayDays, coins, price);
+        }
+
         public List<Request> invites() {
             List<Request> out = new ArrayList<>();
             for (Request r : myRequests) if (r.invite()) out.add(r);
@@ -241,7 +250,7 @@ public final class ClientClan {
         }
     }
 
-    public static final State EMPTY = new State(false, false, null, List.of(), List.of(), 1, 3, 0);
+    public static final State EMPTY = new State(false, false, null, List.of(), List.of(), 1, 5, 0, 0, 0, 0, 0);
 
     private static volatile State state = EMPTY;
     private static volatile List<ClanRow> list = List.of();
@@ -332,7 +341,7 @@ public final class ClientClan {
     }
 
     static State parse(JsonObject o) {
-        if (o.has("error")) return new State(true, true, null, List.of(), List.of(), 1, 3, 0);
+        if (o.has("error")) return new State(true, true, null, List.of(), List.of(), 1, 5, 0, 0, 0, 0, 0);
         Clan clan = null;
         if (o.has("clan") && o.get("clan").isJsonObject()) {
             JsonObject c = o.getAsJsonObject("clan");
@@ -373,7 +382,11 @@ public final class ClientClan {
                 chat,
                 Math.max(1, num(o, "level")),
                 Math.max(1, num(o, "minLevel")),
-                o.has("cooldownMs") ? o.get("cooldownMs").getAsLong() : 0);
+                o.has("cooldownMs") ? o.get("cooldownMs").getAsLong() : 0,
+                num(o, "playDays"),
+                num(o, "minPlayDays"),
+                o.has("coins") ? o.get("coins").getAsLong() : 0,
+                o.has("price") ? o.get("price").getAsLong() : 0);
     }
 
     static List<ClanRow> parseList(JsonObject o) {
@@ -571,7 +584,7 @@ public final class ClientClan {
                 new Chat("PIGEO", "Я, собираю отряд на AAS", 0),
                 new Chat("Kombat_DS", "Буду через 10 минут", 0, "ds"),
                 new Chat(n + "1", "Беру грузовик и ФОБ", 0));
-        return new State(true, false, clan, List.of(), chat, 12, 3, 0);
+        return new State(true, false, clan, List.of(), chat, 12, 5, 0, 0, 0, 0, 0);
     }
 
     /** Тот же клан глазами другой роли ({@code OFFICER}, {@code MEMBER}…); {@code frozen} — заморожен модерацией. */
@@ -615,7 +628,8 @@ public final class ClientClan {
                 c.renameCooldownMs(),
                 c.progress(),
                 manage);
-        return new State(true, false, clan, base.myRequests(), base.chat(), base.level(), base.minLevel(), 0);
+        return new State(
+                true, false, clan, base.myRequests(), base.chat(), base.level(), base.minLevel(), 0, 0, 0, 0, 0);
     }
 
     /** Журнал клана: обычные события и вмешательство модерации. */
@@ -642,9 +656,13 @@ public final class ClientClan {
                         new Request(21, "invite", "ВДВ", "Голубиные войска", "me", "PIGEO"),
                         new Request(22, "invite", "RU1", "Первый батальон", "me", "Kombat")),
                 List.of(),
-                2,
-                3,
-                0);
+                6,
+                5,
+                0,
+                4,
+                7,
+                1250,
+                1000);
     }
 
     public static List<ClanRow> fixtureList() {

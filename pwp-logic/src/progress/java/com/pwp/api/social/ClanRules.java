@@ -23,8 +23,16 @@ public final class ClanRules {
     public static final int MAX_OFFICERS = 5;
     /** Заявок у игрока одновременно. */
     public static final int MAX_APPLICATIONS = 5;
-    /** Уровень, с которого можно создать клан (не однодневки). */
-    public static final int MIN_LEVEL_CREATE = 3;
+    /**
+     * Клан надо заслужить (решение владельца 05.12): ~неделя активной игры. Уровень 5 — это 10 000 XP по {@code
+     * LevelCurve}, ~12–14 матчей по ~800 XP; 7 разных дней с матчами; 1000 Coins (~10 матчей) списываются при создании.
+     * Всё правится в «Настройках сообщества» ({@link SocialConfig}).
+     */
+    public static final int MIN_LEVEL_CREATE = 5;
+    /** Разных дней с сыгранными матчами, чтобы создать клан. */
+    public static final int MIN_PLAY_DAYS_CREATE = 7;
+    /** Цена создания клана в Coins (списывается вместе с созданием). */
+    public static final int CREATE_PRICE = 1000;
 
     public static final long DAY_MS = 24L * 60 * 60 * 1000;
     /** Приглашение и заявка живут 7 дней. */
@@ -251,12 +259,44 @@ public final class ClanRules {
         return createDeny(level, inClan, cooldownLeft, MIN_LEVEL_CREATE);
     }
 
-    /** То же с порогом уровня из настроек ({@link SocialConfig#CLAN_MIN_LEVEL}). */
+    /** То же с порогом уровня из настроек ({@link SocialConfig#CLAN_MIN_LEVEL}); дни и Coins не проверяются. */
     public static String createDeny(int level, boolean inClan, long cooldownLeft, int minLevel) {
+        return createDeny(inClan, cooldownLeft, new CreateNeeds(level, minLevel, 0, 0, 0, 0));
+    }
+
+    /**
+     * Полная проверка создания: уже в клане, кулдаун, затем «заслужить» — уровень ({@code low_level}), игровые дни
+     * ({@code few_days}), Coins ({@code no_coins}). Тег/имя проверяются отдельно.
+     */
+    public static String createDeny(boolean inClan, long cooldownLeft, CreateNeeds n) {
         if (inClan) return "already_in_clan";
         if (cooldownLeft > 0) return "cooldown";
-        if (level < minLevel) return "low_level";
+        if (!n.levelOk()) return "low_level";
+        if (!n.daysOk()) return "few_days";
+        if (!n.coinsOk()) return "no_coins";
         return null;
+    }
+
+    /**
+     * Что нужно, чтобы создать клан, и что есть у игрока: core проверяет по нему, экран рисует по нему список
+     * «уровень / дни / Coins». Пороги ≤ 0 — условие выключено.
+     */
+    public record CreateNeeds(int level, int minLevel, int playDays, int minPlayDays, long coins, long price) {
+        public boolean levelOk() {
+            return level >= minLevel;
+        }
+
+        public boolean daysOk() {
+            return minPlayDays <= 0 || playDays >= minPlayDays;
+        }
+
+        public boolean coinsOk() {
+            return price <= 0 || coins >= price;
+        }
+
+        public boolean ready() {
+            return levelOk() && daysOk() && coinsOk();
+        }
     }
 
     /** Можно ли вступить (по приглашению или заявке): уже в клане, кулдаун, клан полон. */
