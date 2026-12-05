@@ -20,6 +20,10 @@ import org.slf4j.LoggerFactory;
  * имеющегося света, зелёный фосфор, зерно, круглая труба, дальность прибора по глубине мира, засветка от ярких
  * источников. Свои проходы вместо {@code GameRenderer.loadEffect}: эффект бинокля и ПНВ не вытесняют друг друга.
  *
+ * <p>Экспозиция с памятью — проход {@code pwpwarfare:nvg_exposure} в буфер 1×1, который читает свой прошлый кадр
+ * (два буфера по очереди): ослепление от вспышки и «отход» трубки ~1,5 с, пелена в освещённых помещениях. Всё на
+ * видеокарте, без чтения пикселей на процессор.
+ *
  * <p>Глубину мира снимаем в {@code AFTER_LEVEL} ({@link #captureDepth}): к моменту HUD её уже стёрли руки. Шейдер не
  * загрузился (старый драйвер, шейдер-пак) — {@link #render} вернёт false, и {@link ClientLayerSky} рисует простой
  * зелёный фильтр.
@@ -32,6 +36,18 @@ final class NvgPostEffect {
 
     private static PostPass nvg;
     private static PostPass blit;
+    /** Экспозиция: пишет в A (читает B) и наоборот. */
+    private static PostPass exposureToA;
+
+    private static PostPass exposureToB;
+    private static TextureTarget exposureA;
+    private static TextureTarget exposureB;
+    /** Этот кадр экспозиция пишется в A. */
+    private static boolean writeA;
+    /** ПНВ только что включили — экспозиция начинает с текущей сцены. */
+    private static boolean resetExposure = true;
+
+    private static long lastFrameNanos;
     private static TextureTarget swap;
     private static TextureTarget depth;
     private static int width = -1, height = -1;
@@ -40,6 +56,11 @@ final class NvgPostEffect {
     private static boolean depthFresh;
 
     private NvgPostEffect() {}
+
+    /** ПНВ включили: трубка начинает «с нуля» (без памяти прошлого включения). */
+    static void resetExposure() {
+        resetExposure = true;
+    }
 
     /** {@code AFTER_LEVEL}: копия глубины мира — для дальности прибора. */
     static void captureDepth() {
@@ -85,10 +106,19 @@ final class NvgPostEffect {
             fx.safeGetUniform("Far").set(mc.gameRenderer.getDepthFar());
             fx.safeGetUniform("DepthOk").set(depthFresh ? 1F : 0F);
             float time = (Util.getMillis() % 600_000L) / 1000F;
+            long now = System.nanoTime();
+            float dt = lastFrameNanos == 0L ? 0.016F : Math.min(0.1F, Math.max(0F, (now - lastFrameNanos) / 1e9F));
+            lastFrameNanos = now;
+            PostPass exposure = writeA ? exposureToA : exposureToB;
+            exposure.getEffect().safeGetUniform("Dt").set(dt);
+            exposure.getEffect().safeGetUniform("Reset").set(resetExposure ? 1F : 0F);
+            resetExposure = false;
             RenderSystem.disableBlend();
             RenderSystem.disableDepthTest();
             RenderSystem.resetTextureMatrix();
+            exposure.process(time);
             nvg.process(time);
+            writeA = !writeA;
             blit.process(time);
             return true;
         } catch (RuntimeException e) {
@@ -116,8 +146,20 @@ final class NvgPostEffect {
             depth = new TextureTarget(width, height, true, Minecraft.ON_OSX);
             if (main.isStencilEnabled()) depth.enableStencil();
             Matrix4f ortho = new Matrix4f().setOrtho(0F, width, 0F, height, 0.1F, 1000F);
+            exposureA = new TextureTarget(1, 1, false, Minecraft.ON_OSX);
+            exposureB = new TextureTarget(1, 1, false, Minecraft.ON_OSX);
+            Matrix4f one = new Matrix4f().setOrtho(0F, 1F, 0F, 1F, 0.1F, 1000F);
+            exposureToA = new PostPass(mc.getResourceManager(), "pwpwarfare:nvg_exposure", main, exposureA);
+            exposureToA.addAuxAsset("PrevSampler", exposureB::getColorTextureId, 1, 1);
+            exposureToA.setOrthoMatrix(one);
+            exposureToB = new PostPass(mc.getResourceManager(), "pwpwarfare:nvg_exposure", main, exposureB);
+            exposureToB.addAuxAsset("PrevSampler", exposureA::getColorTextureId, 1, 1);
+            exposureToB.setOrthoMatrix(one);
+            resetExposure = true;
             nvg = new PostPass(mc.getResourceManager(), "pwpwarfare:nvg", main, swap);
             nvg.addAuxAsset("DepthSampler", depth::getDepthTextureId, width, height);
+            // читаем буфер, записанный в этом кадре (writeA переключается после прохода ПНВ)
+            nvg.addAuxAsset("ExposureSampler", () -> (writeA ? exposureA : exposureB).getColorTextureId(), 1, 1);
             nvg.setOrthoMatrix(ortho);
             blit = new PostPass(mc.getResourceManager(), "blit", swap, main);
             blit.setOrthoMatrix(ortho);
@@ -137,10 +179,14 @@ final class NvgPostEffect {
     private static void close() {
         if (nvg != null) nvg.close();
         if (blit != null) blit.close();
+        if (exposureToA != null) exposureToA.close();
+        if (exposureToB != null) exposureToB.close();
         if (swap != null) swap.destroyBuffers();
         if (depth != null) depth.destroyBuffers();
-        nvg = blit = null;
-        swap = depth = null;
+        if (exposureA != null) exposureA.destroyBuffers();
+        if (exposureB != null) exposureB.destroyBuffers();
+        nvg = blit = exposureToA = exposureToB = null;
+        swap = depth = exposureA = exposureB = null;
         width = height = -1;
     }
 }
