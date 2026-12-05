@@ -19,9 +19,12 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameRules;
 import net.minecraftforge.event.TickEvent;
@@ -31,6 +34,7 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.network.simple.SimpleChannel;
+import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.server.ServerLifecycleHooks;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -50,6 +54,10 @@ import org.slf4j.LoggerFactory;
 @Mod.EventBusSubscriber(modid = "pwpwarfare")
 public final class LayerSkyService {
     private static final Logger LOG = LoggerFactory.getLogger(LayerSkyService.class);
+    /** Щелчок очков ПНВ-шлема WRB (звуки мода; нет мода — без звука). */
+    private static final ResourceLocation WRB_NVG_ON = new ResourceLocation("warbornrenewed", "vision.nvg_enable");
+
+    private static final ResourceLocation WRB_NVG_OFF = new ResourceLocation("warbornrenewed", "vision.nvg_disable");
 
     private static volatile Layer current;
     private static long appliedAt;
@@ -199,11 +207,15 @@ public final class LayerSkyService {
         }
     }
 
-    /** Состояние ПНВ игрока → клиенту (картинку прибора рисует он). */
+    /** Состояние ПНВ игрока → клиенту (картинку прибора рисует он); щелчок очков шлема WRB слышат все рядом. */
     private static void setOn(ServerPlayer p, boolean on) {
-        if (on) nvgOn.add(p.getUUID());
-        else nvgOn.remove(p.getUUID());
+        boolean changed = on ? nvgOn.add(p.getUUID()) : nvgOn.remove(p.getUUID());
         PacketHandler.INSTANCE.send(PacketDistributor.PLAYER.with(() -> p), new NvgState(on));
+        if (changed && !NvgHelmets.worn(p).isEmpty()) {
+            SoundEvent click = ForgeRegistries.SOUND_EVENTS.getValue(on ? WRB_NVG_ON : WRB_NVG_OFF);
+            if (click != null)
+                p.level().playSound(null, p.getX(), p.getY(), p.getZ(), click, SoundSource.PLAYERS, 0.6F, 1F);
+        }
     }
 
     /** Раз в секунду: право могло пропасть (умер, перестал быть лидером) — снять ПНВ и поднять очки шлема. */

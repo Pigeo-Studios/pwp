@@ -183,15 +183,24 @@ public final class KeyDefaultsMigration {
 
     /**
      * Конфликты с клавишами PWP, которые проверяются при каждом запуске (не по флагу версии): мод могут поставить в
-     * сборку позже. Фонарь TACZ Open Lights по умолчанию на K — там меню отряда и роли; уходит на U (свободна).
+     * сборку позже. Фонарь TACZ Open Lights по умолчанию на K — там меню отряда и роли; уходит на U (свободна). ПНВ
+     * шлема WRB на той же клавише, что ПНВ PWP (в сборке обе на N), снимается: обе шлют один запрос серверу, вместе —
+     * очки опускались бы и сразу поднимались.
      */
     private static boolean fixConflicts(Minecraft mc) {
+        boolean changed = false;
         KeyMapping squadMenu = find(mc, "key.pwpwarfare.open_squad_menu");
-        if (squadMenu == null || squadMenu.isUnbound()) return false;
-        return move(
-                find(mc, "key.taczflashierflashlights.toggle"),
-                squadMenu.getKey(),
-                InputConstants.getKey("key.keyboard.u"));
+        if (squadMenu != null && !squadMenu.isUnbound()) {
+            changed |= move(
+                    find(mc, "key.taczflashierflashlights.toggle"),
+                    squadMenu.getKey(),
+                    InputConstants.getKey("key.keyboard.u"));
+        }
+        KeyMapping nvg = find(mc, "key.pwpwarfare.nvg");
+        if (nvg != null && !nvg.isUnbound()) {
+            changed |= move(find(mc, "key.warbornrenewed.nvg_toggle"), nvg.getKey(), InputConstants.UNKNOWN);
+        }
+        return changed;
     }
 
     /** Снять {@code id}, если он стоит на той же клавише, что и {@code keep}. */

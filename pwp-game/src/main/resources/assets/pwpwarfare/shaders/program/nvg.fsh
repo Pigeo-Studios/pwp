@@ -1,20 +1,26 @@
 #version 150
 
-// ПНВ PWP (ClientLayerSky → NvgPostEffect): усиление имеющегося света, зелёный фосфор, зерно, круглая труба,
-// дальность прибора по глубине и засветка от ярких источников (фонарь, вспышка выстрела, взрыв).
+// ПНВ PWP (ClientLayerSky → NvgPostEffect, профиль прибора — NvgDevice): усиление имеющегося света, фосфор (зелёный
+// или белый), зерно, 1/2/4 трубы, шторка при опускании, автозатемнение от яркого света, дальность прибора по глубине
+// мира и ореол засветки у фонарей, вспышек и взрывов.
 
 uniform sampler2D DiffuseSampler;
 uniform sampler2D DepthSampler;
 uniform vec2 InSize;
 uniform float Time;
 uniform float Gain;         // усиление яркости (лунный свет ~0,1 → ~0,45)
-uniform float Power;        // 0..1 — прогрев трубки после включения
-uniform float Range;        // дальность прибора в блоках: дальше картинка гаснет в шум
+uniform float Power;        // 0..1 — прогрев трубки
+uniform float Range;        // дальность прибора в блоках
 uniform float Near;
 uniform float Far;
-uniform float DepthOk;      // 1 — глубина мира снята до рук (иначе без дальности)
+uniform float DepthOk;      // 1 — глубина мира снята до рук
 uniform float TubeRadius;   // радиус трубы в долях высоты экрана
 uniform float TubeSoftness;
+uniform float Tubes;        // 1 — монокуляр, 2 — бинокуляр, 4 — панорама
+uniform float Phosphor;     // 0 — зелёный, 1 — белый
+uniform float Noise;        // множитель зерна
+uniform float Slide;        // 1 — очки опущены, 0 — подняты (уехали вверх)
+uniform float Cover;        // насколько корпус закрывает обзор вокруг труб
 
 in vec2 texCoord;
 out vec4 fragColor;
@@ -32,15 +38,61 @@ float linearDepth(float d) {
     return 2.0 * Near * Far / (Far + Near - z * (Far - Near));
 }
 
+// труба: x — маска (1 внутри, мягкий край), y — яркость с тёмным краем
+vec2 tube(vec2 p, vec2 c, float rad) {
+    float d = length(p - c);
+    float m = 1.0 - smoothstep(rad - TubeSoftness, rad, d);
+    return vec2(m, m * (1.0 - 0.38 * smoothstep(rad * 0.5, rad, d)));
+}
+
+vec2 maxTube(vec2 a, vec2 b) {
+    return vec2(max(a.x, b.x), max(a.y, b.y));
+}
+
 void main() {
     float aspect = InSize.x / InSize.y;
     vec2 p = (texCoord - 0.5) * vec2(aspect, 1.0);
-    float r = length(p);
-    // линза: к краю трубы картинка чуть растянута
-    vec2 uv = clamp(0.5 + p * (1.0 + 0.10 * r * r) / vec2(aspect, 1.0), 0.0, 1.0);
+    float yOff = (1.0 - Slide) * 1.05;   // очки едут сверху
+
+    // трубы прибора
+    vec2 t;
+    if (Tubes < 1.5) {
+        t = tube(p, vec2(0.0, yOff), TubeRadius);
+    } else {
+        float s = TubeRadius * 0.36;
+        t = maxTube(tube(p, vec2(-s, yOff), TubeRadius), tube(p, vec2(s, yOff), TubeRadius));
+        if (Tubes > 3.0) {
+            // GPNVG: боковые трубы меньше и тусклее
+            float o = TubeRadius * 1.15;
+            vec2 side = maxTube(tube(p, vec2(-o, yOff), TubeRadius * 0.78), tube(p, vec2(o, yOff), TubeRadius * 0.78));
+            t = maxTube(t, vec2(side.x, side.y * 0.85));
+        }
+    }
+
+    vec3 raw = texture(DiffuseSampler, texCoord).rgb;
+    if (t.x <= 0.0) {
+        // вне труб — обычная ночь, корпус прибора закрывает её по мере опускания
+        fragColor = vec4(raw * (1.0 - Slide * Cover), 1.0);
+        return;
+    }
+
+    // линза: к краю картинка чуть растянута (по центру кадра — проще и без швов между трубами)
+    vec2 q = (texCoord - 0.5) * vec2(aspect, 1.0);
+    float r = length(q);
+    vec2 uv = clamp(0.5 + q * (1.0 + 0.10 * r * r) / vec2(aspect, 1.0), 0.0, 1.0);
 
     vec3 src = texture(DiffuseSampler, uv).rgb;
     float L = lum(src);
+
+    // автозатемнение (ABC): много яркого света в кадре — трубка сама притушивает усиление
+    float avg = 0.0;
+    for (int i = 0; i < 4; i++) {
+        for (int j = 0; j < 4; j++) {
+            avg += lum(texture(DiffuseSampler, vec2(0.2 + 0.2 * float(i), 0.2 + 0.2 * float(j))).rgb);
+        }
+    }
+    avg /= 16.0;
+    float gain = Gain / (1.0 + 1.5 * max(0.0, avg * Gain - 1.2));
 
     // дальность прибора: усиленная картинка тает с расстоянием (небо — без глубины, остаётся светлым)
     float vis = 1.0;
@@ -52,7 +104,7 @@ void main() {
         }
     }
 
-    float x = L * Gain * vis;
+    float x = L * gain * vis;
     x = x / (1.0 + x);
 
     // засветка: ореол вокруг ярких точек (до усиления они уже почти белые)
@@ -68,20 +120,21 @@ void main() {
     float hot = smoothstep(0.5, 0.95, L);
     x = x + glow * 0.6 + hot * 0.35;
 
-    // зерно трубки: меняется 24 раза в секунду, в темноте заметнее; редкие яркие искры
-    float t = floor(Time * 24.0);
+    // зерно трубки: 24 кадра/с, в темноте заметнее; редкие яркие искры
+    float tf = floor(Time * 24.0);
     vec2 cell = floor(texCoord * InSize / 1.5);
-    float n = hash(cell + t) - 0.5;
-    float spark = step(0.9988, hash(cell * 1.37 + t * 1.7));
-    x += n * mix(0.18, 0.05, clamp(x, 0.0, 1.0)) + spark * 0.45;
+    float n = hash(cell + tf) - 0.5;
+    float spark = step(1.0 - 0.0012 * Noise, hash(cell * 1.37 + tf * 1.7));
+    x += Noise * n * mix(0.18, 0.05, clamp(x, 0.0, 1.0)) + spark * 0.45;
     x = clamp(x, 0.0, 1.25) * Power;
 
-    // зелёный фосфор: тёмное — зелёное, яркое уходит в бело-зелёное
+    // фосфор: зелёный (тёмное — зелёное, яркое — к бело-зелёному) или белый (серо-голубоватый)
     float xc = clamp(x, 0.0, 1.0);
-    vec3 col = vec3(0.10, 0.95, 0.32) * x + vec3(0.55, 0.22, 0.45) * xc * xc * xc;
+    vec3 green = vec3(0.10, 0.95, 0.32) * x + vec3(0.55, 0.22, 0.45) * xc * xc * xc;
+    vec3 white = vec3(0.80, 0.90, 1.00) * x + vec3(0.15, 0.10, 0.05) * xc * xc * xc;
+    vec3 col = mix(green, white, Phosphor) * t.y;
 
-    // труба: круг с мягким краем, к краю темнее; вне — чёрное
-    float tube = 1.0 - smoothstep(TubeRadius - TubeSoftness, TubeRadius, r);
-    col *= tube * (1.0 - 0.38 * smoothstep(TubeRadius * 0.5, TubeRadius, r));
-    fragColor = vec4(col, 1.0);
+    // край трубы мягко переходит в закрытый корпусом обзор
+    vec3 outside = raw * (1.0 - Slide * Cover);
+    fragColor = vec4(mix(outside, col, t.x), 1.0);
 }

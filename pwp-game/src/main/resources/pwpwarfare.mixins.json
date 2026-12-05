@@ -34,7 +34,9 @@
     "TaczGunFinishMixin",
     "TaczCubeTintMixin",
     "TaczCubeBoxAccessor",
-    "TaczCubePerFaceAccessor"
+    "TaczCubePerFaceAccessor",
+    "WrbVisionShaderMixin",
+    "WrbNvgKeyMixin"
   ],
   "injectors": {
     "defaultRequire": 1

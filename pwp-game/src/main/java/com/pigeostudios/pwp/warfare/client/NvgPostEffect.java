@@ -3,6 +3,7 @@ package com.pigeostudios.pwp.warfare.client;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.pwp.api.match.layer.NvgDevice;
 import com.pwp.api.util.LogOnce;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
@@ -57,11 +58,13 @@ final class NvgPostEffect {
     /**
      * Наложить ПНВ на кадр (до HUD).
      *
-     * @param power 0..1 — прогрев трубки после включения
+     * @param device прибор (трубы, фосфор, усиление, шум)
+     * @param power 0..1 — прогрев трубки
+     * @param slide 1 — очки опущены, 0 — подняты
      * @param range дальность прибора в блоках
      * @return false — шейдер недоступен, рисовать запасной фильтр
      */
-    static boolean render(float power, float range) {
+    static boolean render(NvgDevice device, float power, float slide, float range) {
         if (!ensure()) return false;
         Minecraft mc = Minecraft.getInstance();
         RenderTarget main = mc.getMainRenderTarget();
@@ -70,6 +73,13 @@ final class NvgPostEffect {
         try {
             var fx = nvg.getEffect();
             fx.safeGetUniform("Power").set(power);
+            fx.safeGetUniform("Slide").set(slide);
+            fx.safeGetUniform("Gain").set(device.gain);
+            fx.safeGetUniform("Tubes").set((float) device.tubes);
+            fx.safeGetUniform("Phosphor").set(device.phosphor);
+            fx.safeGetUniform("Noise").set(device.noise);
+            fx.safeGetUniform("TubeRadius").set(device.tubeRadius);
+            fx.safeGetUniform("Cover").set(device.cover);
             fx.safeGetUniform("Range").set(range);
             fx.safeGetUniform("Near").set(NEAR);
             fx.safeGetUniform("Far").set(mc.gameRenderer.getDepthFar());

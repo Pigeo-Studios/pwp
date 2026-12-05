@@ -3,9 +3,11 @@ package com.pigeostudios.pwp.warfare.client;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.pigeostudios.pwp.warfare.network.PacketHandler;
 import com.pigeostudios.pwp.warfare.server.LayerSkyService;
+import com.pigeostudios.pwp.warfare.util.NvgHelmets;
 import com.pwp.api.match.layer.LayerSky;
 import com.pwp.api.match.layer.LayerTime;
 import com.pwp.api.match.layer.LayerWeather;
+import com.pwp.api.match.layer.NvgDevice;
 import com.pwp.coreclient.lobby.LayerText;
 import com.pwp.coreclient.ui.KeyNames;
 import net.minecraft.client.KeyMapping;
@@ -46,25 +48,17 @@ public final class ClientLayerSky {
             GLFW.GLFW_KEY_N,
             "key.categories.pwpwarfare");
 
-    /** Клавиша ПНВ шлемов WRB-Armor ({@code warbornrenewed}). */
-    private static final String WRB_NVG_KEY = "key.warbornrenewed.nvg_toggle";
-
     /** Запасной фильтр ПНВ (шейдер не загрузился): зелёный поверх мира, под HUD. */
     private static final int NVG_TINT = 0x3818FF40;
     /** Тёмная виньетка запасного фильтра по краям. */
     private static final int NVG_EDGE = 0x70000800;
-    /** Прогрев трубки после включения, мс. */
-    private static final long NVG_WARMUP_MS = 450;
-    /** Дальность прибора в блоках: ясно / осадки (капли и брызги гасят картинку раньше). */
-    private static final float NVG_RANGE = 96F;
-
-    private static final float NVG_RANGE_WET = 64F;
 
     private static volatile LayerSkyService.Sky sky;
     /** ПНВ включён (решает сервер, {@link LayerSkyService.NvgState}). */
     private static volatile boolean nvgOn;
 
-    private static long nvgOnAt;
+    /** Когда ПНВ последний раз включили или выключили (шторка, прогрев). */
+    private static long nvgToggledAt = Long.MIN_VALUE / 2;
     /** Яркость игрока до потолка ночи; NaN — потолок не ставили. */
     private static double savedGamma = Double.NaN;
 
@@ -73,19 +67,24 @@ public final class ClientLayerSky {
     /** Пакет сервера: слой матча (пустой id — слоя нет). */
     public static void accept(LayerSkyService.Sky s) {
         sky = s == null || s.layer().isEmpty() ? null : s;
-        if (sky == null) nvgOn = false;
+        if (sky == null) setNvg(false);
         if (!dark()) restoreGamma();
     }
 
-    /** Пакет сервера: ПНВ включён/выключен. Звук — тонкий писк трубки (в шлеме WRB свой звук у мода). */
+    /**
+     * Пакет сервера: ПНВ включён/выключен. Звук себе — тонкий писк трубки; щелчок очков шлема WRB слышат все рядом
+     * (его играет сервер).
+     */
     public static void nvgState(boolean on) {
         if (on == nvgOn) return;
+        setNvg(on);
+        LocalPlayer p = Minecraft.getInstance().player;
+        if (p != null) p.playSound(on ? SoundEvents.BEACON_ACTIVATE : SoundEvents.BEACON_DEACTIVATE, 0.2F, 2.0F);
+    }
+
+    private static void setNvg(boolean on) {
+        if (on != nvgOn) nvgToggledAt = net.minecraft.Util.getMillis();
         nvgOn = on;
-        Minecraft mc = Minecraft.getInstance();
-        LocalPlayer p = mc.player;
-        if (on) nvgOnAt = net.minecraft.Util.getMillis();
-        if (p == null || helmetDown(p)) return;
-        p.playSound(on ? SoundEvents.BEACON_ACTIVATE : SoundEvents.BEACON_DEACTIVATE, 0.25F, 2.0F);
     }
 
     /** Текущий слой матча или null. */
@@ -154,22 +153,14 @@ public final class ClientLayerSky {
         Minecraft mc = Minecraft.getInstance();
         while (NVG_KEY.consumeClick()) {
             // вне слоя (лобби, старый матч) клавиша молчит: на ней ничего нет
-            if (sky == null || mc.player == null || helmetKeyDoesIt(mc)) continue;
-            PacketHandler.INSTANCE.sendToServer(new LayerSkyService.NvgToggle());
+            if (sky != null && mc.player != null) requestToggle();
         }
         capGamma(mc);
     }
 
-    /**
-     * В шлеме WRB с ПНВ клавиша мода на той же кнопке (в сборке обе на N) сама опускает очки, сервер подхватывает NBT
-     * шлема ({@code LayerSkyService.syncHelmets}). Свой запрос в этом случае переключил бы очки второй раз — назад.
-     */
-    private static boolean helmetKeyDoesIt(Minecraft mc) {
-        if (com.pigeostudios.pwp.warfare.util.NvgHelmets.worn(mc.player).isEmpty()) return false;
-        for (KeyMapping k : mc.options.keyMappings) {
-            if (WRB_NVG_KEY.equals(k.getName())) return !k.isUnbound() && k.same(NVG_KEY);
-        }
-        return false;
+    /** Запрос «включить/выключить ПНВ» — и от нашей клавиши, и от клавиши шлема WRB ({@code WrbNvgKeyMixin}). */
+    public static void requestToggle() {
+        PacketHandler.INSTANCE.sendToServer(new LayerSkyService.NvgToggle());
     }
 
     /** Ночью «Яркость» не выше {@link LayerSky#NIGHT_GAMMA_CAP}: свою настройку игрок получит обратно после боя. */
@@ -204,19 +195,23 @@ public final class ClientLayerSky {
     @SubscribeEvent
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         sky = null;
-        nvgOn = false;
+        setNvg(false);
         restoreGamma();
     }
 
-    private static boolean helmetDown(LocalPlayer p) {
-        return com.pigeostudios.pwp.warfare.util.NvgHelmets.down(com.pigeostudios.pwp.warfare.util.NvgHelmets.worn(p));
+    private static long sinceToggle() {
+        return net.minecraft.Util.getMillis() - nvgToggledAt;
     }
 
-    /** Рисовать наш прибор: ночь, сервер включил, живой, очки шлема WRB не опущены (там картинка мода). */
+    /**
+     * Рисовать наш прибор: ночь, сервер включил (или очки ещё уезжают вверх), живой. В опущенных очках шлема WRB —
+     * тоже наш (профиль прибора по шлему), если миксин выключил шейдер мода; иначе картинку даёт мод.
+     */
     private static boolean nvgVisible() {
-        if (!nvgOn || !dark()) return false;
+        if (!dark() || !NvgDevice.visible(nvgOn, sinceToggle())) return false;
         LocalPlayer p = Minecraft.getInstance().player;
-        return p != null && p.isAlive() && !helmetDown(p);
+        if (p == null || !p.isAlive()) return false;
+        return NvgHelmets.wrbShaderSuppressed || !NvgHelmets.down(NvgHelmets.worn(p));
     }
 
     /** Глубина мира для дальности прибора — до рук (их проход стирает глубину). */
@@ -229,11 +224,13 @@ public final class ClientLayerSky {
     @SubscribeEvent
     public static void onRenderGui(RenderGuiEvent.Pre event) {
         if (!nvgVisible()) return;
-        float warm = Math.min(1F, (net.minecraft.Util.getMillis() - nvgOnAt) / (float) NVG_WARMUP_MS);
-        float power = warm * warm * (3F - 2F * warm);
+        LocalPlayer p = Minecraft.getInstance().player;
+        NvgDevice device = NvgDevice.forHelmet(p == null ? null : NvgHelmets.wornId(p));
+        long ms = sinceToggle();
         LayerSkyService.Sky s = sky;
-        float range = s != null && LayerWeather.of(s.weather()).precipitation() ? NVG_RANGE_WET : NVG_RANGE;
-        if (NvgPostEffect.render(power, range)) return;
+        float range = device.range(s == null ? null : LayerWeather.of(s.weather()));
+        if (NvgPostEffect.render(device, NvgDevice.power(nvgOn, ms), NvgDevice.slide(nvgOn, ms), range)) return;
+        if (!nvgOn) return;
         var g = event.getGuiGraphics();
         int w = event.getWindow().getGuiScaledWidth();
         int h = event.getWindow().getGuiScaledHeight();
