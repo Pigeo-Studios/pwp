@@ -53,6 +53,12 @@ public final class ServerHealth {
         if (server == null || server.isEmpty() || s == null) return;
         Track t = tracks.computeIfAbsent(server, k -> new Track());
         synchronized (t) {
+            // лобби переиспользует номера матчей: под тем же именем уже другой процесс (аптайм пошёл заново) — это
+            // новый матч, а не обрыв связи прошлого
+            if (kind(server).equals("match") && uptimeSec > 0 && uptimeSec < t.reportedUptimeSec) {
+                t.samples.clear();
+                t.runStart = s.at();
+            }
             if (t.lastSeen == 0 || s.at() - t.lastSeen > DOWN_MS) t.runStart = s.at();
             t.lastSeen = s.at();
             t.reportedUptimeSec = Math.max(0, uptimeSec);

@@ -349,6 +349,7 @@ public class MatchAllocator {
         cycleMatch = mi;
         cycleMap = map;
         lastObserved = null;
+        QUEUES.remove(mi.serverId); // номер переиспользуется — очередь прошлого матча к этому не относится
         activeMatches.put(mi.serverId, mi);
         long now = GameClock.realMillis();
         cycle.launched(now, retry);
@@ -589,6 +590,7 @@ public class MatchAllocator {
 
     /** Турнирный матч поднят лобби вне цикла голосований ({@code TournamentLauncher}): учитывать как активный. */
     public static void addExternal(MatchInfo mi) {
+        QUEUES.remove(mi.serverId);
         activeMatches.put(mi.serverId, mi);
         LobbyMod.broadcastLobbyState();
     }

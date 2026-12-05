@@ -64,7 +64,10 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
   `pwp-local\panel\backups`; новая настройка/часть стенда — схема или запись в `pwp_panel.py`, подписи TOML — `labels_ru.json`.
 - Лобби запускает матчи и на Windows (`cmd start` + robocopy), и на Linux (`run.sh`, копия на Java, `fuser`) — `ServerManager`;
   `mods_backup_*` шаблона в матч не копируются. Снять матч — только `ServerManager.killTree` (всё дерево: `destroy()` гасит
-  лишь обёртку `cmd`, java матча остаётся зомби); настройки лобби до готовности папки ждут в `pendingSettings`. Команда запуска — `MatchLaunch` (Windows — `.\run.bat`, не голое имя:
+  лишь обёртку `cmd`, java матча остаётся зомби); настройки лобби до готовности папки ждут в `pendingSettings`. Номер матча N (папка `match_NN`, порты `25565+N` и голос
+  `24454+N`) — наименьший свободный (`MatchNumbers`, pwp-logic), свободен после `stopServer`, когда процессы матча умерли:
+  номер не уникален за жизнь лобби — состояние по `serverId` сбрасывать, имена архивов делать неповторимыми; RCON матчам
+  выключен (в `server.properties` матча). Команда запуска — `MatchLaunch` (Windows — `.\run.bat`, не голое имя:
   при `NoDefaultCurrentDirectoryInExePath` cmd его не найдёт). VPS — `tools\vps\upload.ps1 -Target pwp@<IP> -Build`.
 - JDK 17: `-Dorg.gradle.java.home=<JDK17>`; Pwpfiles по умолчанию `../Pwpfiles` (или `PWPFILES_DIR`). Новый compileOnly-жарник — добавить в sparse-checkout CI (`.github/workflows/build.yml`).
 - Обфускация релиза — `gradlew obfuscatePwpMods` (`proguard.pro`). Добавил `Class.forName`/рефлексию или Gson-маппинг POJO по именам полей — **добавь keep в `proguard.pro`**. Миксин-пакеты, `@Mod`, enum, `voicechat` уже в keep.

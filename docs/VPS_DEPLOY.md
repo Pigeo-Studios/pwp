@@ -46,7 +46,9 @@ core + MariaDB — 1–2 ГБ. Minecraft упирается в **один быс
    `ssh -L 8080:127.0.0.1:8080 pwp@<IP>`).
 5. **Лобби.** `config/pwp-server.json`: `"role": "lobby"`, `"prewarm": true`, `"matchServers": {"template":
    "../PWP-Server/match_template", "basePort": 25566}`, `maxMatches` — 1 на 32 ГБ, 2 на 64 ГБ. `server.properties`:
-   `online-mode` как на проде (вход через лаунчер), RCON — только с паролем, порт наружу не открывать.
+   `online-mode` как на проде (вход через лаунчер); `enable-rcon=true`, `rcon.port=35575` и новый `rcon.password` (не тот,
+   что на других серверах; значение нигде не записывать). Порт RCON по умолчанию (25575) лежит среди портов матчей;
+   35575 наружу не открывать. Матчам лобби RCON выключает само.
 6. **Запуск.** `sudo systemctl start pwp-core pwp-lobby`; логи — `journalctl -u pwp-lobby -f`, матчи —
    `/opt/pwp/lobby/match_NN/logs/latest.log` и `console.log`. Остановка лобби — `stop` через RCON (systemd ждёт 2 мин).
 7. **Лаунчер и сайт.** Адрес сервера в лаунчере — IP/домен VPS. Сайт и публичное API core — только через обратный
