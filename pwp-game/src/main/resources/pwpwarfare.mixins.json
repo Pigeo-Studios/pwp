@@ -34,7 +34,8 @@
     "TaczGunFinishMixin",
     "TaczCubeTintMixin",
     "TaczCubeBoxAccessor",
-    "TaczCubePerFaceAccessor"
+    "TaczCubePerFaceAccessor",
+    "VehicleRenderDistanceMixin"
   ],
   "injectors": {
     "defaultRequire": 1

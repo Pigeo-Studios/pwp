@@ -176,6 +176,44 @@ public final class VehicleGuide {
         return full ? FULL_SECONDS : COMPACT_SECONDS;
     }
 
+    /**
+     * Строк на странице. Левая колонка HUD вмещает заголовок и 2–3 плашки (остальное стек прячет, проверка на стенде
+     * 05.12) — длинная карточка листается страницами.
+     */
+    public static final int PER_PAGE = 2;
+    /** Секунд на страницу. */
+    public static final int PAGE_SECONDS = 5;
+
+    /** Сколько секунд держать карточку из {@code lines} строк: каждая страница — не меньше {@link #PAGE_SECONDS}. */
+    public static int seconds(boolean full, List<Line> lines) {
+        return Math.max(seconds(full), pages(lines) * PAGE_SECONDS);
+    }
+
+    /** Страниц у карточки: красные строки висят на каждой, остальные — по {@link #PER_PAGE} минус красные. */
+    public static int pages(List<Line> lines) {
+        int warn = 0;
+        for (Line l : lines) if (l.warn()) warn++;
+        int rest = lines.size() - warn;
+        int per = Math.max(1, PER_PAGE - warn);
+        return Math.max(1, (rest + per - 1) / per);
+    }
+
+    /**
+     * Строки страницы, которая видна через {@code elapsedTicks} после показа: сначала красные (не листаются), затем
+     * очередные обычные; после последней страницы — снова первая.
+     */
+    public static List<Line> page(List<Line> lines, long elapsedTicks) {
+        List<Line> warn = new ArrayList<>();
+        List<Line> rest = new ArrayList<>();
+        for (Line l : lines) (l.warn() ? warn : rest).add(l);
+        int per = Math.max(1, PER_PAGE - warn.size());
+        int n = pages(lines);
+        int p = (int) (Math.max(0, elapsedTicks) / (PAGE_SECONDS * 20L) % n);
+        List<Line> out = new ArrayList<>(warn);
+        out.addAll(rest.subList(Math.min(rest.size(), p * per), Math.min(rest.size(), p * per + per)));
+        return out;
+    }
+
     static Line what(Kind kind) {
         return Line.of("what." + kind.id());
     }

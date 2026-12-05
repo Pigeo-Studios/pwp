@@ -71,7 +71,8 @@ public final class WarfareHubEntries {
         // справочник «Техника»: вся техника своей фракции — что это, кто водит, как чинить (docs/VEHICLE_GUIDE.md)
         PwpHub.register(
                 PwpHub.Section.PLAY,
-                "vehicles",
+                // не "vehicles": так зовётся админ-карточка «Техника фракций» — PwpHub заменяет карточку по id
+                "vehicle_guide",
                 36,
                 UIIcon.VEHICLE,
                 p -> new com.pigeostudios.pwp.warfare.client.gui.VehicleGuideScreen(p),

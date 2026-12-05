@@ -77,21 +77,27 @@ public final class VehicleGuideHud {
             full = VehicleGuide.showFull(shown);
             saveShown(kind, shown + 1);
             shownAt = now;
-            until = now + VehicleGuide.seconds(full) * 20L;
+            until = now + VehicleGuide.seconds(full, lines(rec, mySeat, full)) * 20L;
         } else if (mySeat != seat) {
             seat = mySeat;
             if (!WarfareUiSettings.VEHICLE_GUIDE.get()) return;
             full = false;
             shownAt = now;
-            until = now + VehicleGuide.seconds(false) * 20L;
+            until = now + VehicleGuide.seconds(false, lines(rec, mySeat, false)) * 20L;
         }
         if (now >= until || !WHud.hudVisible()) return;
         float o = Math.min(1F, (until - now) / 20F) * Math.min(1F, (now - shownAt + 1) / 4F);
+        // листаем по VehicleGuide.PER_PAGE строк: левая колонка вмещает только 2–3 плашки
+        draw(g, mc, v, category, VehicleGuide.page(lines(rec, mySeat, full), now - shownAt), o);
+    }
+
+    private static List<VehicleGuide.Line> lines(WarfareWorldData.VehicleRecord rec, int mySeat, boolean full) {
+        String category = rec == null || rec.category == null ? "" : rec.category;
         String type = rec == null ? "" : rec.type;
         boolean kitOk = CrewRules.hasCorrectKit(type, ClientData.myCurrentKit);
         VehicleGuide.Context ctx =
                 new VehicleGuide.Context(category, type, mySeat, kitOk, GameModes.isTraining(ClientData.gameMode));
-        draw(g, mc, v, category, full ? VehicleGuide.full(ctx) : VehicleGuide.compact(ctx), o);
+        return full ? VehicleGuide.full(ctx) : VehicleGuide.compact(ctx);
     }
 
     private static void draw(
