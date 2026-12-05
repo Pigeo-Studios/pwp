@@ -606,10 +606,12 @@ public class MatchStatsTracker {
         // итоги на экран (вклад по категориям, лучшие по ролям, отсчёт) — снимок на главном потоке, отправка из
         // фонового потока через server.execute: экран итогов открывается раньше (пакет победы — следом за этим)
         final Map<String, String> summaries = MatchSummary.build(this.players.values(), winner, END_SCREEN_SECONDS);
+        // бонус «вместе» (друг, клан или пати в отряде) — по кэшам связей онлайна, на главном потоке
+        final Map<String, Integer> together = TogetherBonus.compute(this.players.values(), botIds);
         Thread saver = new Thread(
                 () -> {
                     MatchSummary.send(summaries);
-                    persistResults(match, winnerTeam, durationSec);
+                    persistResults(match, winnerTeam, durationSec, together);
                 },
                 "PWPMatchStatsSave");
         saver.setDaemon(true);
@@ -627,7 +629,7 @@ public class MatchStatsTracker {
      * после сохранения матча и пяти запросов на каждого предыдущего игрока, а без ключа core — не уходил вовсе: экран
      * победы так и показывал «…». Сохранение — у каждого игрока своё (сбой одного не обрывает остальных).
      */
-    private void persistResults(JsonObject match, String winner, int durationSec) {
+    private void persistResults(JsonObject match, String winner, int durationSec, Map<String, Integer> together) {
         // матч с болванчиками — как без core: награды на экран, ничего не сохраняется
         boolean core = CoreApi.isConfigured() && (!testMatch || saveBots);
         Map<String, long[]> rewards = new HashMap<>();
@@ -635,7 +637,9 @@ public class MatchStatsTracker {
             if (!saveBots && botIds.contains(ps.uuid)) continue;
             boolean isWin = ps.team.equals(winner);
             int score = ps.score();
-            long xp = XpRules.matchXp(score, durationSec / 60, isWin);
+            long base = XpRules.matchXp(score, durationSec / 60, isWin);
+            long xp = com.pwp.api.social.FriendRules.withBonus(base, together.getOrDefault(ps.uuid, 0));
+            if (xp > base) sendTogether(ps.uuid, (int) (xp - base));
             long coins = core ? coinsFromCore(ps, winner, durationSec) : -1;
             if (coins < 0) coins = XpRules.fallbackCoins(score, isWin);
             rewards.put(ps.uuid, new long[] {xp, coins});
@@ -787,6 +791,23 @@ public class MatchStatsTracker {
     }
 
     /** Награды игроку на экран победы (вызывается из фонового потока расчёта). */
+    /** Плашка «+N XP · вместе» — бонус за отряд с другом, кланом или пати. */
+    private static void sendTogether(String uuid, int xp) {
+        MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+        if (server == null) return;
+        server.execute(() -> {
+            try {
+                ServerPlayer p = server.getPlayerList().getPlayer(java.util.UUID.fromString(uuid));
+                if (p != null)
+                    com.pigeostudios.pwp.warfare.network.PacketHandler.INSTANCE.send(
+                            PacketDistributor.PLAYER.with(() -> p),
+                            new RewardPackets.XpGain(xp, "pwpwarfare.xp.reason.together"));
+            } catch (IllegalArgumentException e) {
+                log.warn("Бонус «вместе»: некорректный uuid {}", uuid);
+            }
+        });
+    }
+
     private static void sendRewards(String uuid, long xp, long coins, int assists) {
         MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
         if (server == null) return;

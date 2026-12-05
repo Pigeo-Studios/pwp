@@ -1,0 +1,86 @@
+package com.pwp.core.social;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * Где игрок сейчас ({@code docs/SOCIAL_PLAN.md} §6.2): из heartbeat серверов (поле {@code players} — uuid онлайна), в
+ * памяти core. Сервер {@code match_*} — матч (карта и режим из того же heartbeat), остальные — лобби. Нет heartbeat'а с
+ * игроком дольше {@link #STALE_MS} — «не в сети». Вход игрока (не было — появился) кладёт событие {@code online} в
+ * {@link SocialEvents}: серверы друзей покажут тост.
+ */
+public final class Presence {
+    /** Heartbeat серверов — раз в ~15–30 с; три пропуска — ушёл. */
+    public static final long STALE_MS = 90_000;
+
+    /** Где игрок: сервер, лобби ли, карта и режим матча, когда видели. */
+    public record Where(String server, boolean lobby, String map, String mode, long seen, String name) {}
+
+    private static final Map<String, Where> WHERE = new ConcurrentHashMap<>();
+    /** uuid онлайна по серверу из прошлого heartbeat'а — кто ушёл с сервера. */
+    private static final Map<String, List<String>> BY_SERVER = new ConcurrentHashMap<>();
+    /** Когда игрока последний раз видел хоть один сервер: переход лобби → матч — не «вошёл в игру». */
+    private static final Map<String, Long> SEEN = new ConcurrentHashMap<>();
+    /** Запуск core: первые {@link #STALE_MS} все «входят» разом — тостов «друг в сети» не шлём. */
+    private static final long STARTED = System.currentTimeMillis();
+
+    private Presence() {}
+
+    /** Heartbeat сервера со списком онлайна; {@code names} — ники в том же порядке (может быть короче). */
+    public static void heartbeat(
+            String server, String map, String mode, List<String> players, List<String> names, long now) {
+        if (server == null || players == null) return;
+        boolean lobby = !server.startsWith("match_");
+        List<String> list = new ArrayList<>(players.size());
+        for (int i = 0; i < players.size() && i < 500; i++) {
+            String u = norm(players.get(i));
+            if (u.length() != 36) continue;
+            String name = names != null && i < names.size() ? names.get(i) : "";
+            Long seen = SEEN.put(u, now);
+            boolean cameOnline = seen == null || now - seen > STALE_MS;
+            WHERE.put(u, new Where(server, lobby, lobby ? "" : nz(map), lobby ? "" : nz(mode), now, nz(name)));
+            if (cameOnline && now - STARTED > STALE_MS) SocialEvents.online(u, nz(name), now);
+            list.add(u);
+        }
+        // кто был на этом сервере, но пропал — если больше нигде не виден, считаем ушедшим сразу
+        List<String> before = BY_SERVER.put(server, list);
+        if (before != null) {
+            for (String u : before) {
+                if (list.contains(u)) continue;
+                Where w = WHERE.get(u);
+                if (w != null && server.equals(w.server())) WHERE.remove(u);
+            }
+        }
+    }
+
+    /** Где игрок или null (не в сети). */
+    public static Where of(String uuid, long now) {
+        Where w = WHERE.get(norm(uuid));
+        return w == null || now - w.seen() > STALE_MS ? null : w;
+    }
+
+    /** Онлайн ли кто-то из списка (для фильтров). */
+    public static List<String> online(Collection<String> uuids, long now) {
+        List<String> out = new ArrayList<>();
+        for (String u : uuids) if (of(u, now) != null) out.add(norm(u));
+        return out;
+    }
+
+    /** Только для тестов. */
+    static void clear() {
+        WHERE.clear();
+        BY_SERVER.clear();
+        SEEN.clear();
+    }
+
+    private static String norm(String u) {
+        return u == null ? "" : u.trim().toLowerCase(java.util.Locale.ROOT);
+    }
+
+    private static String nz(String s) {
+        return s == null ? "" : s;
+    }
+}

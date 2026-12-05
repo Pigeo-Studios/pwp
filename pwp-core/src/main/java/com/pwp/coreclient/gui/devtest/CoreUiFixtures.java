@@ -63,6 +63,38 @@ public final class CoreUiFixtures {
         UiGallery.register(
                 "core.community",
                 () -> com.pwp.coreclient.gui.screens.PWPCommunityScreen.preview(UiGallery.emptyData()));
+        // пати (docs/SOCIAL_PLAN.md §1): лидер пати из 4 и входящее приглашение
+        UiGallery.register(
+                "core.party", () -> com.pwp.coreclient.social.PWPPartyScreen.preview(true, UiGallery.longStrings()));
+        UiGallery.register("core.party.invite", () -> com.pwp.coreclient.social.PWPPartyScreen.preview(false, false));
+        UiGallery.register(
+                "core.clan",
+                () -> com.pwp.coreclient.social.PWPClanScreen.preview(true, UiGallery.longStrings(), null));
+        UiGallery.register(
+                "core.clan.chat", () -> com.pwp.coreclient.social.PWPClanScreen.preview(true, false, "CHAT"));
+        UiGallery.register(
+                "core.clan.settings", () -> com.pwp.coreclient.social.PWPClanScreen.preview(true, false, "SETTINGS"));
+        UiGallery.register("core.friends", () -> com.pwp.coreclient.social.PWPFriendsScreen.preview(false, null));
+        UiGallery.register("core.friends.long", () -> com.pwp.coreclient.social.PWPFriendsScreen.preview(true, null));
+        UiGallery.register(
+                "core.friends.requests", () -> com.pwp.coreclient.social.PWPFriendsScreen.preview(false, "REQUESTS"));
+        UiGallery.register(
+                "core.friends.recent", () -> com.pwp.coreclient.social.PWPFriendsScreen.preview(false, "RECENT"));
+        UiGallery.register("core.social_cfg", () -> com.pwp.coreclient.social.SocialConfigScreen.preview("CLAN"));
+        UiGallery.register(
+                "core.social_cfg.party", () -> com.pwp.coreclient.social.SocialConfigScreen.preview("PARTY"));
+        UiGallery.register("core.clan.none", () -> com.pwp.coreclient.social.PWPClanScreen.preview(false, false, null));
+        UiGallery.register(
+                "core.clan.create", () -> com.pwp.coreclient.social.PWPClanScreen.preview(false, false, "CREATE"));
+        UiGallery.register(
+                "core.tournaments",
+                () -> com.pwp.coreclient.social.PWPTournamentScreen.preview(UiGallery.longStrings(), false, null));
+        UiGallery.register(
+                "core.tournaments.bracket",
+                () -> com.pwp.coreclient.social.PWPTournamentScreen.preview(false, false, "BRACKET"));
+        UiGallery.register(
+                "core.tournaments.judge",
+                () -> com.pwp.coreclient.social.PWPTournamentScreen.preview(false, true, "JUDGE"));
         // этапы 6–7 беты: «Задания» и «Баг или идея»
         UiGallery.register("core.quests", com.pwp.coreclient.gui.screens.PWPQuestsScreen::preview);
         UiGallery.register("core.event", com.pwp.cosmetics.gui.EventScreen::preview);

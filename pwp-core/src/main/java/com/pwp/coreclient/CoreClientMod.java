@@ -43,8 +43,13 @@ public class CoreClientMod {
             // этапы 5–7 беты: кэш заданий/уровня, прогресс после матча, ответ «Баг или идея»
             com.pwp.coreclient.progress.ProgressClient.init();
             // правая колонка «Главной» лобби: уровень и задания недели (слот HomeTabRenderer.sideSlot)
-            com.pwp.coreclient.gui.screens.tabs.HomeTabRenderer.sideSlot =
-                    com.pwp.coreclient.progress.LobbyProgressPanel.INSTANCE;
+            // сверху — блок «Пати» (docs/SOCIAL_PLAN.md §1.8), под ним прежняя карточка
+            com.pwp.coreclient.social.ClientParty.init();
+            com.pwp.coreclient.social.ClientClan.init();
+            com.pwp.coreclient.social.ClientFriends.init();
+            com.pwp.coreclient.social.ClientTournaments.init();
+            com.pwp.coreclient.gui.screens.tabs.HomeTabRenderer.sideSlot = new com.pwp.coreclient.social.PartyHomeSlot(
+                    com.pwp.coreclient.progress.LobbyProgressPanel.INSTANCE);
             com.pwp.coreclient.settings.UiSettingsFile.load();
             // тест-стенд UI (/pwpui): только -Dpwp.uitest=true или dev-окружение
             com.pwp.coreclient.gui.devtest.UiTestCommand.init();
@@ -68,6 +73,12 @@ public class CoreClientMod {
             // праздничные события: магазин дня, рынок, дорожка (тип eventShop, docs/HOLIDAY_EVENTS_PLAN.md)
             com.pwp.cosmetics.EventData.registerData();
             com.pwp.coreclient.network.data.CaseAdmin.registerData();
+            // пати лобби (docs/SOCIAL_PLAN.md §1): тип party
+            com.pwp.coreclient.network.data.PartyData.registerData();
+            com.pwp.coreclient.network.data.ClanData.registerData();
+            com.pwp.coreclient.network.data.TournamentData.registerData();
+            com.pwp.coreclient.network.data.FriendData.registerData();
+            com.pwp.coreclient.network.data.SocialAdmin.registerData();
         });
     }
 }

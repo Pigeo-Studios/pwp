@@ -141,6 +141,9 @@ public class ServerManager {
                 Files.deleteIfExists(serverDir.resolve(MatchHandoff.SETTINGS_FILE));
                 Files.deleteIfExists(serverDir.resolve(MatchHandoff.STATUS_FILE));
                 Files.deleteIfExists(serverDir.resolve(MatchHandoff.AWAIT_FLAG));
+                Files.deleteIfExists(serverDir.resolve(MatchHandoff.PARTIES_FILE));
+                Files.deleteIfExists(serverDir.resolve(MatchHandoff.ONLINE_FILE));
+                Files.deleteIfExists(serverDir.resolve(MatchHandoff.ROSTER_FILE));
                 if (awaitSettings) Files.writeString(serverDir.resolve(MatchHandoff.AWAIT_FLAG), "prewarm");
                 // настройки, пришедшие во время копирования (голосование кончилось раньше), — только теперь:
                 // записанные раньше стирались строкой выше, и предпрогретый матч падал по apply_timeout
@@ -423,6 +426,40 @@ public class ServerManager {
         } catch (IOException e) {
             log.error("Cannot write lobby settings for match {}", serverId, e);
             return false;
+        }
+    }
+
+    /** Записать файл в папку матча атомарно (tmp → move). false — нет папки или ошибка. */
+    public static boolean writeHandoffFile(int serverId, String name, String content) {
+        Path dir = getServerDirectory(serverId);
+        if (dir == null || !Files.isDirectory(dir)) return false;
+        try {
+            Path tmp = dir.resolve(name + ".tmp");
+            Files.writeString(tmp, content);
+            Files.move(tmp, dir.resolve(name), StandardCopyOption.REPLACE_EXISTING);
+            return true;
+        } catch (IOException e) {
+            log.warn("Cannot write {} for match {}", name, serverId, e);
+            return false;
+        }
+    }
+
+    /**
+     * Онлайн матча ({@link MatchHandoff#ONLINE_FILE}): uuid игроков; файл старше {@code maxAgeMs} или от прошлого
+     * матча в этой папке — пустой список.
+     */
+    public static java.util.List<String> readOnline(int serverId, long maxAgeMs) {
+        ServerInstance si = servers.get(serverId);
+        if (si == null || si.process == null) return java.util.List.of();
+        Path f = si.directory.resolve(MatchHandoff.ONLINE_FILE);
+        if (!Files.isRegularFile(f)) return java.util.List.of();
+        try {
+            long modified = Files.getLastModifiedTime(f).toMillis();
+            if (modified < si.createdAt || GameClock.realMillis() - modified > maxAgeMs) return java.util.List.of();
+            return MatchHandoff.onlineFromJson(
+                    com.google.gson.JsonParser.parseString(Files.readString(f)).getAsJsonObject());
+        } catch (IOException | RuntimeException e) {
+            return java.util.List.of(); // переписывается прямо сейчас — прочтём в следующий раз
         }
     }
 

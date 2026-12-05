@@ -110,6 +110,42 @@ public final class CoreHubEntries {
                 PWPCommunityScreen::new,
                 CoreHubEntries::online,
                 null);
+        // друзья (docs/SOCIAL_PLAN.md §6.2): кто в сети и где, личные сообщения, позвать в пати, «к другу» в матч
+        PwpHub.register(
+                PwpHub.Section.COMMUNITY,
+                "friends",
+                2,
+                UIIcon.CHAT,
+                com.pwp.coreclient.social.PWPFriendsScreen::new,
+                CoreHubEntries::online,
+                null);
+        // пати (docs/SOCIAL_PLAN.md §1): собрать друзей в лобби и идти вместе в матч, команду и отряд
+        PwpHub.register(
+                PwpHub.Section.COMMUNITY,
+                "party",
+                3,
+                UIIcon.PROFILE,
+                com.pwp.coreclient.social.PWPPartyScreen::new,
+                CoreHubEntries::online,
+                null);
+        // кланы (docs/SOCIAL_PLAN.md §2): тег у ника, состав, чат клана, рейтинг сезона
+        PwpHub.register(
+                PwpHub.Section.COMMUNITY,
+                "clan",
+                4,
+                UIIcon.SHIELD,
+                com.pwp.coreclient.social.PWPClanScreen::new,
+                CoreHubEntries::online,
+                null);
+        // турниры (docs/SOCIAL_PLAN.md §3): сетка, заявка клана или сборной, «В бой», судья
+        PwpHub.register(
+                PwpHub.Section.COMMUNITY,
+                "tournaments",
+                5,
+                UIIcon.STAR,
+                com.pwp.coreclient.social.PWPTournamentScreen::new,
+                CoreHubEntries::online,
+                null);
         // этап 7 беты: «Баг или идея» — с координатами, картой, версиями и хвостом лога
         PwpHub.register(
                 PwpHub.Section.COMMUNITY,
@@ -179,6 +215,16 @@ public final class CoreHubEntries {
                 65,
                 UIIcon.SPECIALIST,
                 com.pwp.cosmetics.gui.CosmeticAdminScreen::new,
+                () -> AdminPanel.level().atLeast(AccessLevel.ADMIN),
+                null);
+        // настройки сообщества (docs/SOCIAL_PLAN.md §6.6): пати, кланы, друзья, Discord — значения в core для всех
+        // серверов
+        PwpHub.register(
+                PwpHub.Section.ADMIN,
+                "social_cfg",
+                67,
+                UIIcon.SLIDERS,
+                com.pwp.coreclient.social.SocialConfigScreen::new,
                 () -> AdminPanel.level().atLeast(AccessLevel.ADMIN),
                 null);
         // кейсы: содержимое из каталога списком, ступень и вес кнопками, проценты сразу (без ввода id)

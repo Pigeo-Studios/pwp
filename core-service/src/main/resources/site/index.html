@@ -453,6 +453,17 @@ footer{border-top:1px solid var(--line);color:var(--muted);padding:34px 0 40px;f
   .heat{gap:2px;grid-template-columns:20px repeat(24,minmax(0,1fr))}
   .cols,.cols-l{gap:4px}
 }
+/* турнирная сетка (docs/SOCIAL_PLAN.md §3): колонки раундов, пара — карточка из двух строк */
+.brk{display:flex;gap:14px;overflow-x:auto;padding:6px 0 10px}
+.brk .col{display:flex;flex-direction:column;justify-content:space-around;gap:8px;min-width:150px}
+.brk .col h4{margin:0 0 4px;font-size:12px;color:var(--muted);font-weight:500;text-transform:none}
+.brk .m{border:1px solid var(--olive);border-radius:4px;background:rgba(0,0,0,.25);font-size:13px}
+.brk .m.live{border-color:var(--olive2);box-shadow:0 0 0 1px var(--olive2)}
+.brk .m.final{border-color:var(--acc)}
+.brk .m div{padding:3px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brk .m div+div{border-top:1px solid rgba(255,255,255,.06)}
+.brk .w{color:var(--acc);font-weight:600}.brk .l{color:var(--dim)}
+.brk .tag{float:right;color:var(--olive2);font-size:11px}
 @media (prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
   *,*::before,*::after{animation:none!important;transition:none!important}
@@ -497,6 +508,8 @@ footer{border-top:1px solid var(--line);color:var(--muted);padding:34px 0 40px;f
     <a href="#news" data-s="news">Новости</a>
     <a href="#online" data-s="online">Онлайн</a>
     <a href="#top" data-s="top">Топ</a>
+    <a href="#clans" data-s="clans">Кланы</a>
+    <a href="#tournaments" data-s="tournaments">Турниры</a>
     <a href="#stats" data-s="stats">Статистика</a>
     <a href="#rules" data-s="rules">Правила</a>
     <a href="#faq" data-s="faq">FAQ</a>
@@ -670,6 +683,21 @@ footer{border-top:1px solid var(--line);color:var(--muted);padding:34px 0 40px;f
   <section id="online" class="page">
     <div class="pagehead"><h1>Онлайн</h1><p class="lead" id="onlineTotal">загрузка…</p></div>
     <div class="grid" id="servers"></div>
+  </section>
+
+  <!-- ===================== КЛАНЫ ===================== -->
+  <section id="clans" class="page">
+    <div class="pagehead"><h1 id="clansTitle">Кланы</h1><p class="lead" id="clansLead">Рейтинг сезона — очки за последние 30 дней: матчи вдвоём и больше в одной команде и места в турнирах.
+      Клан создают и зовут в него в игре: «Меню PWP» → «Клан».</p></div>
+    <div id="clansList"><form class="row" id="cForm"><label class="sr" for="cQuery">Тег или название</label><input id="cQuery" placeholder="Тег или название" maxlength="24" autocomplete="off"><button class="btn acc">Найти</button></form>
+      <div class="tbl"><table><thead><tr><th>#</th><th>Клан</th><th>Бойцов</th><th>Очки сезона</th><th>Набор</th></tr></thead><tbody id="clansBody"></tbody></table></div></div>
+    <div id="clanOut"></div>
+  </section>
+
+  <section id="tournaments" class="page">
+    <div class="pagehead"><h1 id="tourTitle">Турниры</h1><p class="lead" id="tourLead">Кубки кланов и сборных. Заявка и свой матч — в игре: «Меню PWP → Турниры». Сетка на странице турнира обновляется сама.</p></div>
+    <div id="tourList"><div class="tbl"><table><thead><tr><th>Турнир</th><th>Статус</th><th>Формат</th><th>Команд</th><th>Старт</th><th>Чемпион</th></tr></thead><tbody id="tourBody"></tbody></table></div></div>
+    <div id="tourOut"></div>
   </section>
 
   <!-- ===================== ТОП ===================== -->
@@ -966,6 +994,9 @@ function show(hash) {
   if (name === 'news') loadNews($('newsList'), 20, false);
   if (name === 'online') loadOnline();
   if (name === 'top') loadTop(currentBy);
+  if (name === 'clans') { if (arg) loadClan(decodeURIComponent(arg)); else loadClans(''); }
+  tourId = name === 'tournaments' && arg ? Number(arg) || 0 : 0;
+  if (name === 'tournaments') { if (tourId) loadTournament(tourId); else loadTournaments(); }
   if (name === 'bans') loadBans();
   if (name === 'stats') { loadStats(statDays); loadHealth(); }
   if (name === 'player') {
@@ -1677,6 +1708,147 @@ async function loadTop(by) {
 }
 $('topTabs').onclick = e => { if (e.target.dataset.by) loadTop(e.target.dataset.by); };
 
+// кланы (docs/SOCIAL_PLAN.md §2): рейтинг сезона и страница клана #clans/<ТЕГ> — без uuid, только ники
+const CLAN_ROLE = {LEADER: 'Глава', OFFICER: 'Офицер', MEMBER: 'Боец'};
+const CLAN_EVENT = {create: 'клан создан', join: 'вступил', leave: 'вышел', kick: 'исключён', promote: 'стал офицером', demote: 'больше не офицер',
+  transfer: 'стал главой', rename: 'новый тег', rename_denied: 'переименование отклонено', disband: 'клан распущен', admin_disband: 'клан распущен модератором', tournament: 'место в турнире'};
+function clanLink(tag, name) { const a = el('a', '[' + tag + '] ' + (name || '')); a.href = '#clans/' + encodeURIComponent(tag); return a; }
+async function loadClans(q) {
+  $('clansList').hidden = false; $('clanOut').replaceChildren(); $('clansTitle').textContent = 'Кланы'; $('clansLead').hidden = false;
+  const body = $('clansBody'); body.replaceChildren();
+  const d = await api('clans' + (q ? '?q=' + encodeURIComponent(q) : ''));
+  if (!d || !d.length) { emptyRow(body, d ? (q ? 'Ничего не нашлось' : 'Кланов пока нет — создай первый в игре') : 'Сервер недоступен', 5); return; }
+  for (const c of d) {
+    const tr = el('tr'); const nm = el('td'); nm.append(clanLink(c.tag, c.name));
+    tr.append(placeCell(c.place), nm, el('td', c.members, 'num'), el('td', fmt(c.points), 'num'), el('td', c.recruiting ? 'открыт' : '—'));
+    body.append(tr);
+  }
+}
+$('cForm').onsubmit = e => { e.preventDefault(); loadClans($('cQuery').value.trim()); };
+async function loadClan(tag) {
+  $('clansList').hidden = true; $('clansLead').hidden = true;
+  const out = $('clanOut'); out.replaceChildren();
+  const c = await api('clan/' + encodeURIComponent(tag));
+  const back = el('a', '← Все кланы'); back.href = '#clans'; back.className = 'more';
+  if (!c) { $('clansTitle').textContent = 'Клан'; out.append(back, el('div', 'Клана [' + tag + '] нет или он распущен.', 'empty')); return; }
+  $('clansTitle').textContent = '[' + c.tag + '] ' + c.name;
+  const card = el('div', null, 'card br'); card.style.marginTop = '14px';
+  if (c.description) card.append(el('p', c.description));
+  const facts = el('p', null, 'muted');
+  facts.textContent = 'Бойцов: ' + c.memberCount + ' из ' + c.maxMembers + ' · очки сезона: ' + fmt(c.points) + ' · за матчи: ' + fmt(c.matchPoints)
+    + ' · за турниры: ' + fmt(c.tournamentPoints) + ' · набор ' + (c.recruiting ? 'открыт' : 'закрыт') + ' · с ' + date(c.createdAt);
+  card.append(facts);
+  const t = el('div', null, 'tbl'); const tbl = el('table'); const th = el('thead'); const hr = el('tr');
+  hr.append(el('th', 'Боец'), el('th', 'Роль'), el('th', 'В клане с')); th.append(hr);
+  const tb = el('tbody');
+  for (const m of c.roster || []) { const tr = el('tr'); const n = el('td'); n.append(playerLink(m.name)); tr.append(n, el('td', CLAN_ROLE[m.role] || m.role), el('td', date(m.joinedAt))); tb.append(tr); }
+  tbl.append(th, tb); t.append(tbl);
+  const hist = el('div', null, 'card'); hist.style.marginTop = '14px'; hist.append(el('h3', 'Журнал'));
+  const ul = el('ul');
+  for (const h of c.history || []) { ul.append(el('li', date(h.at) + ' — ' + [h.actor, CLAN_EVENT[h.kind] || h.kind, h.target].filter(Boolean).join(' '))); }
+  if (!(c.history || []).length) ul.append(el('li', 'пока пусто', 'muted'));
+  hist.append(ul);
+  out.append(back, card, t, hist);
+  if ((c.tournaments || []).length) {
+    const tr = el('div', null, 'card'); tr.style.marginTop = '14px'; tr.append(el('h3', 'Турниры'));
+    const ul2 = el('ul');
+    for (const x of c.tournaments) { const li = el('li'); const a = el('a', x.title); a.href = '#tournaments/' + x.id; li.append(a, document.createTextNode(' — ' + (x.place ? x.place + '-е место' : 'участник'))); ul2.append(li); }
+    tr.append(ul2); out.append(tr);
+  }
+}
+
+// турниры (docs/SOCIAL_PLAN.md §3): список и страница #tournaments/<id> с живой сеткой (раз в 20 с), без uuid
+const TOUR_STATUS = {REGISTRATION: 'Регистрация', LOCKED: 'Регистрация закрыта', RUNNING: 'Идёт', FINISHED: 'Завершён', CANCELLED: 'Отменён', DRAFT: 'Черновик'};
+const TOUR_EVENT = {created: 'турнир создан', registration: 'регистрация открыта', team: 'заявлена команда', locked: 'регистрация закрыта, команд в сетке:',
+  running: 'турнир начался', live: 'идёт матч', result: 'итог', reset: 'матч переигрывается', released: 'матч не состоялся', finished: 'чемпион', cancelled: 'турнир отменён'};
+let tourId = 0;
+function tourFormat(t) { return (t.format === 'double' ? 'двойное выбывание' : 'на выбывание') + ', ' + (t.kind === 'clan' ? 'кланы' : 'сборные') + ', ' + t.teamSize + '×' + t.teamSize; }
+function tourWhen(ms) { return ms ? new Date(ms).toLocaleString('ru-RU', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'}) : '—'; }
+async function loadTournaments() {
+  $('tourList').hidden = false; $('tourLead').hidden = false; $('tourOut').replaceChildren(); $('tourTitle').textContent = 'Турниры';
+  const body = $('tourBody'); body.replaceChildren();
+  const d = await api('tournaments');
+  if (!d || !d.length) { emptyRow(body, d ? 'Турниров пока нет — анонсы в новостях и каналах PWP' : 'Сервер недоступен', 6); return; }
+  for (const t of d) {
+    const tr = el('tr'); const nm = el('td'); const a = el('a', t.title); a.href = '#tournaments/' + t.id; nm.append(a);
+    tr.append(nm, el('td', TOUR_STATUS[t.status] || t.status), el('td', tourFormat(t)), el('td', t.teams + ' / ' + t.maxTeams, 'num'),
+      el('td', tourWhen(t.startsAt)), el('td', t.champion || '—'));
+    body.append(tr);
+  }
+}
+function bracketBox(t, m, names, last) {
+  const box = el('div', null, 'm' + (m.status === 'LIVE' ? ' live' : '') + (last ? ' final' : ''));
+  for (const side of ['a', 'b']) {
+    const id = m[side]; const row = el('div', id < 0 ? '…' : id === 0 ? '—' : (names[id] || '?'));
+    if (m.winner > 0 && id > 0) row.className = m.winner === id ? 'w' : 'l';
+    if (side === 'a' && m.status === 'LIVE') row.append(el('span', 'идёт', 'tag'));
+    box.append(row);
+  }
+  return box;
+}
+function drawBracket(t, names) {
+  const wrap = el('div');
+  const groups = {};
+  for (const m of t.matches || []) (groups[m.side + m.round] = groups[m.side + m.round] || []).push(m);
+  const lastIdx = (t.matches || []).length - 1;
+  const lane = (side, title) => {
+    const brk = el('div', null, 'brk'); let r = 1;
+    while (groups[side + r]) {
+      const col = el('div', null, 'col'); col.append(el('h4', title(r)));
+      for (const m of groups[side + r]) col.append(bracketBox(t, m, names, m.idx === lastIdx));
+      brk.append(col); r++;
+    }
+    return r > 1 ? brk : null;
+  };
+  const up = lane('W', r => 'Раунд ' + r);
+  const lo = lane('L', r => 'Нижняя, раунд ' + r);
+  const gf = groups.F1 ? (() => { const b = el('div', null, 'brk'); const c = el('div', null, 'col'); c.append(el('h4', 'Гранд-финал')); for (const m of groups.F1) c.append(bracketBox(t, m, names, true)); b.append(c); return b; })() : null;
+  if (up) wrap.append(up);
+  if (lo) { wrap.append(el('h3', 'Нижняя сетка')); wrap.append(lo); }
+  if (gf) wrap.append(gf);
+  return wrap;
+}
+async function loadTournament(id) {
+  $('tourList').hidden = true; $('tourLead').hidden = true;
+  const out = $('tourOut');
+  const t = await api('tournament/' + id);
+  if (tourId !== id) return; // ушли со страницы, пока грузилось
+  out.replaceChildren();
+  const back = el('a', '← Все турниры'); back.href = '#tournaments'; back.className = 'more';
+  if (!t) { $('tourTitle').textContent = 'Турнир'; out.append(back, el('div', 'Турнира нет или он ещё не объявлен.', 'empty')); return; }
+  $('tourTitle').textContent = t.title;
+  const card = el('div', null, 'card br'); card.style.marginTop = '14px';
+  if (t.description) card.append(el('p', t.description));
+  card.append(el('p', (TOUR_STATUS[t.status] || t.status) + ' · ' + tourFormat(t) + ' · команд ' + t.teams + ' из ' + t.maxTeams + ' · старт ' + tourWhen(t.startsAt), 'muted'));
+  if (t.champion) card.append(el('p', 'Чемпион: ' + t.champion, 'w'));
+  const names = {};
+  for (const tm of t.teamList || []) names[tm.id] = tm.name;
+  out.append(back, card);
+  if ((t.matches || []).length) {
+    const b = el('div', null, 'card'); b.style.marginTop = '14px'; b.append(el('h3', 'Сетка'), drawBracket(t, names));
+    if ((t.places || []).length) b.append(el('p', t.places.slice().sort((x, y) => x.place - y.place).map(p => p.place + '. ' + p.team).join(' · '), 'muted'));
+    out.append(b);
+  }
+  const teams = el('div', null, 'tbl'); teams.style.marginTop = '14px';
+  const tbl = el('table'); const th = el('thead'); const hr = el('tr');
+  hr.append(el('th', 'Посев'), el('th', 'Команда'), el('th', 'Капитан'), el('th', 'Состав')); th.append(hr);
+  const tb = el('tbody');
+  for (const tm of t.teamList || []) {
+    const tr = el('tr'); const roster = el('td');
+    (tm.players || []).forEach((n, i) => { if (i) roster.append(document.createTextNode(', ')); roster.append(playerLink(n)); });
+    tr.append(el('td', tm.seed > 0 ? tm.seed : '—', 'num'), el('td', tm.name + (tm.ready ? '' : ' (не полная)')), el('td', tm.captain || '—'), roster);
+    tb.append(tr);
+  }
+  if (!(t.teamList || []).length) emptyRow(tb, 'Команд пока нет', 4);
+  tbl.append(th, tb); teams.append(tbl); out.append(teams);
+  const ev = el('div', null, 'card'); ev.style.marginTop = '14px'; ev.append(el('h3', 'Лента'));
+  const ul = el('ul');
+  for (const e of t.events || []) ul.append(el('li', tourWhen(e.at) + ' — ' + (TOUR_EVENT[e.kind] || e.kind) + (e.text ? ' ' + e.text : '')));
+  if (!(t.events || []).length) ul.append(el('li', 'пока пусто', 'muted'));
+  ev.append(ul); out.append(ev);
+}
+setInterval(() => { if (current === 'tournaments' && tourId) loadTournament(tourId); }, 20000);
+
 const RESULT = {win: 'Победа', loss: 'Поражение', draw: 'Ничья'};
 async function findPlayer(nick) {
   const out = $('pOut'); out.replaceChildren();
@@ -1685,7 +1857,9 @@ async function findPlayer(nick) {
   if (!p) { const e = el('div', 'Игрок «' + nick + '» не найден. Ник — как в игре; статистика появляется после первого матча.', 'empty'); e.style.marginTop = '16px'; out.append(e); return; }
   const card = el('div', null, 'card br'); card.style.marginTop = '18px'; card.style.animation = REDUCED ? '' : 'pageIn .4s var(--ease)';
   const head = el('div', null, 'phead');
-  head.append(el('div', p.level ?? 1, 'badge'), el('h2', p.nickname), el('span', null, 'sp'));
+  head.append(el('div', p.level ?? 1, 'badge'), el('h2', p.nickname));
+  if (p.clan) head.append(clanLink(p.clan, ''));
+  head.append(el('span', null, 'sp'));
   const mine = getMe() && getMe().toLowerCase() === p.nickname.toLowerCase();
   const meBtn = el('button', mine ? 'Это вы ✓ — забыть' : 'Это я', 'btn sm' + (mine ? '' : ' acc'));
   meBtn.onclick = () => { setMe(mine ? '' : p.nickname); findPlayer(p.nickname); loadHomeMe(); toast(mine ? 'Сайт забыл ваш ник' : 'Запомнили: «Мой профиль» теперь открывает вашу страницу'); };

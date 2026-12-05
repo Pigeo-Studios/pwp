@@ -177,6 +177,8 @@ public class LobbyMod {
             ServerConfig.load();
             // админ-панель: вкладка «Лобби» видна только на лобби-сервере
             LobbyActionsImpl.registerData();
+            // пати (docs/SOCIAL_PLAN.md §1): книга в памяти лобби, состав — файлом в матчи
+            com.pwp.lobby.party.PartyService.enable();
             com.pwp.coreclient.network.data.AdminInfo.addFeature(
                     com.pwp.coreclient.network.data.AdminInfo.FEATURE_LOBBY);
         });
@@ -235,6 +237,8 @@ public class LobbyMod {
         FactionVotingManager.tick();
         tickModeVote();
         MatchAllocator.tick();
+        com.pwp.lobby.party.PartyService.tick();
+        com.pwp.lobby.tournament.TournamentLauncher.tick();
         if (++autoVoteTicks >= 100) {
             autoVoteTicks = 0;
             maybeAutoStartVote();
@@ -263,6 +267,9 @@ public class LobbyMod {
                                 MatchAllocator.getMinPlayers(),
                                 com.pwp.api.ServerRole.settings().community().seedingBelow(),
                                 com.pwp.api.match.Seeding.WARMUP_BELOW);
+                net.minecraft.server.MinecraftServer srv =
+                        net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+                if (srv != null) hb.players(srv);
                 if (mi != null) {
                     CoreApi.sendHeartbeat(hb.match(
                             mi.mapName,
@@ -582,6 +589,7 @@ public class LobbyMod {
         String name = player.getScoreboardName();
 
         MatchAllocator.playerJoined(uuid);
+        com.pwp.lobby.party.PartyService.onJoin(player);
         // воронка (этап 7): вход в лобби — начало новой сессии игрока (болванчиков record() пропускает)
         com.pwp.coreserver.metrics.FunnelEvents.newSession(player.getUUID());
         com.pwp.coreserver.metrics.FunnelEvents.record(player.getUUID(), com.pwp.api.progress.Funnel.Step.LOBBY);
@@ -615,6 +623,7 @@ public class LobbyMod {
     public void onPlayerLeave(PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             MatchAllocator.playerLeft(player.getStringUUID());
+            com.pwp.lobby.party.PartyService.onLeave(player);
             broadcastLobbyState();
         }
     }
@@ -622,6 +631,7 @@ public class LobbyMod {
     @SubscribeEvent
     public void onRegisterCommands(RegisterCommandsEvent event) {
         var dispatcher = event.getDispatcher();
+        com.pwp.lobby.party.PartyCommands.register(dispatcher);
 
         dispatcher.register(Commands.literal("pwp")
                 .then(Commands.literal("join").executes(ctx -> {

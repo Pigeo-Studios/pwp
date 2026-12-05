@@ -85,7 +85,9 @@ public final class CosmeticRules {
         LEVEL("level"),
         MEDIC("medic"),
         LOGISTICS("logistics"),
-        LEADER("leader");
+        LEADER("leader"),
+        /** Турниры: 1 — финал, 2 — победа; выдаёт core по итогам сетки ({@code TournamentRepository}), не матч. */
+        TOURNAMENT("tournament");
 
         public final String id;
 
@@ -116,7 +118,9 @@ public final class CosmeticRules {
             new Earned("title_logi", TITLE, "EPIC", Track.LOGISTICS, 150_000, ""),
             new Earned("patch_lead_1", PATCH, "COMMON", Track.LEADER, 5, "lead_1"),
             new Earned("patch_lead_2", PATCH, "RARE", Track.LEADER, 25, "lead_2"),
-            new Earned("title_lead", TITLE, "EPIC", Track.LEADER, 75, ""));
+            new Earned("title_lead", TITLE, "EPIC", Track.LEADER, 75, ""),
+            new Earned("title_tournament_finalist", TITLE, "EPIC", Track.TOURNAMENT, 1, ""),
+            new Earned("title_tournament_champion", TITLE, "LEGENDARY", Track.TOURNAMENT, 2, ""));
 
     /** Нашивки, которые есть в ассетах (свои пиксельные PNG 16×16); админ выбирает из них. */
     public static final List<String> PATCH_ICONS = List.of(
@@ -171,6 +175,7 @@ public final class CosmeticRules {
             case MEDIC -> mm.revives();
             case LOGISTICS -> mm.supplies();
             case LEADER -> mm.squadWins();
+            case TOURNAMENT -> 0; // не от матчей: выдаёт итог турнира
         };
     }
 
@@ -204,6 +209,8 @@ public final class CosmeticRules {
     public static How howToGet(String skinId, int priceCoins) {
         if (FounderAward.ITEM_ID.equals(skinId)) return new How("founder", 0);
         Earned e = earned(skinId);
+        if (e != null && e.track() == Track.TOURNAMENT)
+            return new How(e.threshold() >= 2 ? "tournament_win" : "tournament_final", 0);
         if (e != null) return new How(e.track().id, e.threshold());
         if (skinId != null && skinId.startsWith(QUEST_PREFIX)) return new How("quest", 0);
         if (priceCoins > 0) return new How("price", priceCoins);

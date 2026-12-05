@@ -1,5 +1,9 @@
 {
     "pwp_cosmetics.title": "Cosmetics",
+    "pwp_cosmetics.title_text.title_tournament_finalist": "Finalist",
+    "pwp_cosmetics.title_text.title_tournament_champion": "Champion",
+    "pwp_cosmetics.how.tournament_win": "Win a PWP tournament",
+    "pwp_cosmetics.how.tournament_final": "Reach a PWP tournament final",
     "pwp_cosmetics.equip": "Equip",
     "pwp_cosmetics.unequip": "Unequip",
     "pwp_cosmetics.preview": "Preview",

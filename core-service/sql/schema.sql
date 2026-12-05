@@ -510,3 +510,230 @@ CREATE TABLE ip_blocks (
 
 CREATE INDEX idx_ip_conf_player ON ip_confirmations(player_uuid, status);
 CREATE INDEX idx_ip_blocks_ip ON ip_blocks(ip, blocked_until);
+
+-- ============================================================
+-- 10. КЛАНЫ (docs/SOCIAL_PLAN.md, ClanRepository)
+-- ============================================================
+
+CREATE TABLE IF NOT EXISTS clans (
+    id            BIGINT       AUTO_INCREMENT PRIMARY KEY,
+    tag           VARCHAR(5)   NOT NULL,
+    tag_key       VARCHAR(5)   NULL,
+    name          VARCHAR(24)  NOT NULL,
+    description   VARCHAR(200) NOT NULL DEFAULT '',
+    leader_uuid   VARCHAR(36)  NOT NULL,
+    recruiting    TINYINT      NOT NULL DEFAULT 1,
+    created_at    BIGINT       NOT NULL,
+    renamed_at    BIGINT       NOT NULL DEFAULT 0,
+    pending_tag   VARCHAR(5)   NOT NULL DEFAULT '',
+    pending_name  VARCHAR(24)  NOT NULL DEFAULT '',
+    pending_at    BIGINT       NOT NULL DEFAULT 0,
+    disbanded     TINYINT      NOT NULL DEFAULT 0,
+    UNIQUE KEY uq_clans_tag_key (tag_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS clan_members (
+    uuid       VARCHAR(36) PRIMARY KEY,
+    clan_id    BIGINT      NOT NULL,
+    role       VARCHAR(8)  NOT NULL DEFAULT 'MEMBER',
+    joined_at  BIGINT      NOT NULL,
+    INDEX idx_clan_members_clan (clan_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS clan_requests (
+    id          BIGINT      AUTO_INCREMENT PRIMARY KEY,
+    clan_id     BIGINT      NOT NULL,
+    uuid        VARCHAR(36) NOT NULL,
+    kind        VARCHAR(8)  NOT NULL,
+    by_uuid     VARCHAR(36) NOT NULL,
+    created_at  BIGINT      NOT NULL,
+    UNIQUE KEY uq_clan_requests (clan_id, uuid),
+    INDEX idx_clan_requests_uuid (uuid)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS clan_cooldowns (
+    uuid     VARCHAR(36) PRIMARY KEY,
+    left_at  BIGINT      NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS clan_points (
+    id          BIGINT       AUTO_INCREMENT PRIMARY KEY,
+    clan_id     BIGINT       NOT NULL,
+    points      INT          NOT NULL,
+    reason      VARCHAR(12)  NOT NULL,
+    ref         VARCHAR(32)  NOT NULL DEFAULT '',
+    created_at  BIGINT       NOT NULL,
+    UNIQUE KEY uq_clan_points_ref (clan_id, reason, ref),
+    INDEX idx_clan_points_time (clan_id, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS clan_chat (
+    id          BIGINT        AUTO_INCREMENT PRIMARY KEY,
+    clan_id     BIGINT        NOT NULL,
+    uuid        VARCHAR(36)   NOT NULL,
+    name        VARCHAR(16)   NOT NULL,
+    text        VARCHAR(200)  NOT NULL,
+    created_at  BIGINT        NOT NULL,
+    INDEX idx_clan_chat (clan_id, id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS clan_history (
+    id          BIGINT       AUTO_INCREMENT PRIMARY KEY,
+    clan_id     BIGINT       NOT NULL,
+    kind        VARCHAR(24)  NOT NULL,
+    actor       VARCHAR(32)  NOT NULL DEFAULT '',
+    target      VARCHAR(32)  NOT NULL DEFAULT '',
+    created_at  BIGINT       NOT NULL,
+    INDEX idx_clan_history (clan_id, id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================
+-- 11. ТУРНИРЫ (docs/SOCIAL_PLAN.md, TournamentRepository)
+-- ============================================================
+
+CREATE TABLE IF NOT EXISTS tournaments (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    title VARCHAR(48) NOT NULL,
+    description VARCHAR(300) NOT NULL DEFAULT '',
+    format VARCHAR(8) NOT NULL DEFAULT 'single',
+    kind VARCHAR(8) NOT NULL DEFAULT 'clan',
+    team_size INT NOT NULL DEFAULT 5,
+    max_teams INT NOT NULL DEFAULT 16,
+    map_name VARCHAR(48) NOT NULL DEFAULT '',
+    mode VARCHAR(16) NOT NULL DEFAULT 'micro',
+    starts_at BIGINT NOT NULL DEFAULT 0,
+    status VARCHAR(12) NOT NULL DEFAULT 'DRAFT',
+    seeds VARCHAR(1024) NOT NULL DEFAULT '',
+    created_by VARCHAR(32) NOT NULL DEFAULT '',
+    created_at BIGINT NOT NULL,
+    updated_at BIGINT NOT NULL,
+    INDEX idx_tournaments_status (status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS tournament_teams (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    tournament_id BIGINT NOT NULL,
+    name VARCHAR(24) NOT NULL,
+    clan_id BIGINT NOT NULL DEFAULT 0,
+    captain_uuid VARCHAR(36) NOT NULL,
+    code VARCHAR(8) NOT NULL DEFAULT '',
+    created_at BIGINT NOT NULL,
+    UNIQUE KEY uq_tournament_team_name (tournament_id, name),
+    INDEX idx_tournament_teams (tournament_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS tournament_roster (
+    tournament_id BIGINT NOT NULL,
+    team_id BIGINT NOT NULL,
+    uuid VARCHAR(36) NOT NULL,
+    joined_at BIGINT NOT NULL,
+    PRIMARY KEY (tournament_id, uuid),
+    INDEX idx_tournament_roster_team (team_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS tournament_results (
+    tournament_id BIGINT NOT NULL,
+    match_idx INT NOT NULL,
+    state VARCHAR(8) NOT NULL,
+    winner BIGINT NOT NULL DEFAULT 0,
+    server VARCHAR(64) NOT NULL DEFAULT '',
+    by_name VARCHAR(32) NOT NULL DEFAULT '',
+    updated_at BIGINT NOT NULL,
+    PRIMARY KEY (tournament_id, match_idx)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS tournament_events (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    tournament_id BIGINT NOT NULL,
+    kind VARCHAR(16) NOT NULL,
+    text VARCHAR(200) NOT NULL DEFAULT '',
+    created_at BIGINT NOT NULL,
+    INDEX idx_tournament_events (tournament_id, id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================
+-- 12. СООБЩЕСТВО: друзья, ЛС, настройки, задания/Discord/вызовы кланов (docs/SOCIAL_PLAN.md §6)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS social_config (
+    k VARCHAR(64) PRIMARY KEY,
+    v INT NOT NULL,
+    updated_by VARCHAR(32) NOT NULL DEFAULT '',
+    updated_at BIGINT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS friend_pairs (
+    uuid_a VARCHAR(36) NOT NULL,
+    uuid_b VARCHAR(36) NOT NULL,
+    since BIGINT NOT NULL,
+    PRIMARY KEY (uuid_a, uuid_b),
+    INDEX idx_friend_pairs_b (uuid_b)
+);
+
+CREATE TABLE IF NOT EXISTS friend_requests (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    from_uuid VARCHAR(36) NOT NULL,
+    to_uuid VARCHAR(36) NOT NULL,
+    created_at BIGINT NOT NULL,
+    UNIQUE KEY uq_friend_requests (from_uuid, to_uuid),
+    INDEX idx_friend_requests_to (to_uuid)
+);
+
+CREATE TABLE IF NOT EXISTS player_blocks (
+    uuid VARCHAR(36) NOT NULL,
+    blocked_uuid VARCHAR(36) NOT NULL,
+    created_at BIGINT NOT NULL,
+    PRIMARY KEY (uuid, blocked_uuid),
+    INDEX idx_player_blocks_blocked (blocked_uuid)
+);
+
+CREATE TABLE IF NOT EXISTS direct_messages (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    from_uuid VARCHAR(36) NOT NULL,
+    to_uuid VARCHAR(36) NOT NULL,
+    from_name VARCHAR(16) NOT NULL,
+    text VARCHAR(200) NOT NULL,
+    created_at BIGINT NOT NULL,
+    INDEX idx_dm_to (to_uuid, id),
+    INDEX idx_dm_pair (from_uuid, to_uuid, id)
+);
+
+CREATE TABLE IF NOT EXISTS clan_quest_progress (
+    clan_id BIGINT NOT NULL,
+    week VARCHAR(10) NOT NULL,
+    kind VARCHAR(16) NOT NULL,
+    progress INT NOT NULL DEFAULT 0,
+    done_at BIGINT NOT NULL DEFAULT 0,
+    PRIMARY KEY (clan_id, week, kind)
+);
+
+CREATE TABLE IF NOT EXISTS clan_discord (
+    clan_id BIGINT PRIMARY KEY,
+    guild_id VARCHAR(25) NOT NULL,
+    channel_id VARCHAR(25) NOT NULL,
+    linked_by VARCHAR(36) NOT NULL,
+    linked_at BIGINT NOT NULL,
+    UNIQUE KEY uq_clan_discord_channel (channel_id)
+);
+
+CREATE TABLE IF NOT EXISTS clan_challenges (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    from_clan BIGINT NOT NULL,
+    to_clan BIGINT NOT NULL,
+    team_size INT NOT NULL DEFAULT 5,
+    status VARCHAR(10) NOT NULL DEFAULT 'PENDING',
+    tournament_id BIGINT NOT NULL DEFAULT 0,
+    created_by VARCHAR(36) NOT NULL,
+    created_at BIGINT NOT NULL,
+    decided_at BIGINT NOT NULL DEFAULT 0,
+    INDEX idx_clan_challenges_from (from_clan, status),
+    INDEX idx_clan_challenges_to (to_clan, status),
+    INDEX idx_clan_challenges_t (tournament_id)
+);
+
+-- новые колонки старых таблиц (повтор даст «Duplicate column» — это нормально)
+ALTER TABLE clans ADD COLUMN xp BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE clans ADD COLUMN elo INT NOT NULL DEFAULT 1000;
+ALTER TABLE clans ADD COLUMN tag_color INT NOT NULL DEFAULT 0;
+ALTER TABLE clan_history ADD COLUMN detail VARCHAR(64) NOT NULL DEFAULT '';
+ALTER TABLE clan_history MODIFY COLUMN kind VARCHAR(24) NOT NULL;
+ALTER TABLE clan_chat ADD COLUMN source VARCHAR(8) NOT NULL DEFAULT '';

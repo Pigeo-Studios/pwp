@@ -112,7 +112,8 @@ public class BotAdminTab implements AdminTab {
                 .section(Component.translatable("pwpwarfare.bots.test"))
                 .control(Component.translatable("pwpwarfare.bots.slots"), toggle("slots", true))
                 .control(Component.translatable("pwpwarfare.bots.chaos"), toggle("chaos", false))
-                .control(Component.translatable("pwpwarfare.bots.save_stats"), toggle("saveStats", true));
+                .control(Component.translatable("pwpwarfare.bots.save_stats"), toggle("saveStats", true))
+                .control(Component.translatable("pwpwarfare.bots.party_bots"), toggle("partyBots", false));
         if (lobby()) {
             f.gap()
                     .section(Component.translatable("pwpwarfare.bots.orders"))
@@ -198,7 +199,8 @@ public class BotAdminTab implements AdminTab {
                         flag("chaos", false),
                         flag("look", true),
                         fire(),
-                        flag("saveStats", true)));
+                        flag("saveStats", true),
+                        flag("partyBots", false)));
     }
 
     private String fire() {
