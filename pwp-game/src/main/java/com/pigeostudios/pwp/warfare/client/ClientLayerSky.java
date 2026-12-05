@@ -82,6 +82,15 @@ public final class ClientLayerSky {
         if (p != null) p.playSound(on ? SoundEvents.BEACON_ACTIVATE : SoundEvents.BEACON_DEACTIVATE, 0.2F, 2.0F);
     }
 
+    /** Прибор самопроверки ({@link NvgAutoTest}); null — по шлему. */
+    private static volatile NvgDevice debugDevice;
+
+    /** Самопроверка: включить ПНВ с заданным прибором (null — выключить), минуя сервер. Только вид. */
+    static void debugNvg(NvgDevice device) {
+        debugDevice = device;
+        setNvg(device != null);
+    }
+
     private static void setNvg(boolean on) {
         if (on != nvgOn) nvgToggledAt = net.minecraft.Util.getMillis();
         if (on && !nvgOn) NvgPostEffect.resetExposure();
@@ -226,7 +235,8 @@ public final class ClientLayerSky {
     public static void onRenderGui(RenderGuiEvent.Pre event) {
         if (!nvgVisible()) return;
         LocalPlayer p = Minecraft.getInstance().player;
-        NvgDevice device = NvgDevice.forHelmet(p == null ? null : NvgHelmets.wornId(p));
+        NvgDevice dbg = debugDevice;
+        NvgDevice device = dbg != null ? dbg : NvgDevice.forHelmet(p == null ? null : NvgHelmets.wornId(p));
         long ms = sinceToggle();
         LayerSkyService.Sky s = sky;
         float range = device.range(s == null ? null : LayerWeather.of(s.weather()));
