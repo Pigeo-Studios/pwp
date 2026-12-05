@@ -197,11 +197,11 @@ public class PWPMainMenuScreen extends Screen {
     }
 
     /**
-     * Адрес кнопки «Играть» ({@code host} или {@code host:port}). Порядок: JVM-флаг
-     * {@code -Dpwp.serverHost}, затем первая строка файла {@code config/pwp_server_host.txt}
-     * в папке игры (для тест-стенда — лаунчер такой файл не перезаписывает), иначе прод.
+     * Адрес сервера PWP — кнопка «Играть» ({@code host} или {@code host:port}). Порядок: JVM-флаг
+     * {@code -Dpwp.serverHost} (его передаёт лаунчер), затем первая строка файла {@code config/pwp_server_host.txt}
+     * в папке игры (для тест-стенда — лаунчер такой файл не перезаписывает), иначе адрес по умолчанию. Адреса
+     * перебросов лобби ↔ матч клиент получает от сервера ({@code ConnectToServerPacket}).
      */
-    /** Адрес сервера PWP: -Dpwp.serverHost (лаунчер), config/pwp_server_host.txt или прод. */
     public static String serverHost() {
         String prop = System.getProperty("pwp.serverHost");
         if (prop != null && !prop.isBlank()) return prop.trim();
@@ -215,7 +215,7 @@ public class PWPMainMenuScreen extends Screen {
                 PWP_LOG.warn("PWPMainMenuScreen.serverHost: не прочитан {}", file, e);
             }
         }
-        return "pigeo.asuscomm.com";
+        return com.pwp.api.net.ServerHosts.DEFAULT_PUBLIC_HOST;
     }
 
     private void openReplayViewer() {

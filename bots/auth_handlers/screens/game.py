@@ -3,6 +3,8 @@ from ..session import State
 
 import httpx
 
+from game_address import current_html as server_address
+
 # Источник истины: launcher-version.json в Pwpfiles обновляется при каждом релизе
 # (его же читает сам лаунчер для автообновления). Фолбэк — вечный редирект GitHub
 # на новейший релиз: https://github.com/{owner}/{repo}/releases/latest
@@ -43,7 +45,7 @@ class GameScreen(Screen):
                 "1. Скачай и запусти лаунчер\n"
                 "2. Войди своим логином и паролем\n"
                 "3. Нажми «ИГРАТЬ» — сервер подключится сам\n\n"
-                "🔌 Сервер: <code>pigeo.asuscomm.com:25565</code>\n"
+                f"🔌 Сервер: <code>{server_address()}</code>\n"
                 "💬 Discord: <a href=\"https://discord.gg/f7tTWRGvje\">приглашение</a>\n"
                 "📢 Канал: <a href=\"https://t.me/PROJECTWARFAREPIGEO\">новости</a>")
         return text, back_kb()

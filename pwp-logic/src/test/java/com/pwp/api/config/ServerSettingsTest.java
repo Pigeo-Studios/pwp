@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.pwp.api.net.ServerHosts;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -22,6 +23,68 @@ class ServerSettingsTest {
         assertEquals(LobbySettings.DEFAULT, d.lobby());
         assertTrue(d.prewarm());
         assertEquals(ServerSettings.Role.AUTO, d.role());
+    }
+
+    @Test
+    void addressDefaultsToHomeServerAndLanIsAutodetected() {
+        assertEquals(ServerHosts.DEFAULT_PUBLIC_HOST, ServerSettings.DEFAULT.publicHost());
+        assertEquals("", ServerSettings.DEFAULT.lanHost());
+    }
+
+    @Test
+    void addressIsReadCleanedAndKept() {
+        List<String> w = new ArrayList<>();
+        JsonObject o = JsonParser.parseString(
+                        "{\"publicHost\":\"https://play.example.com:25565/\",\"lanHost\":\"192.168.1.9\"}")
+                .getAsJsonObject();
+        ServerSettings s = ServerSettings.fromJson(o, w);
+        assertEquals("play.example.com", s.publicHost());
+        assertEquals("192.168.1.9", s.lanHost());
+        // «Сохранить навсегда» в F6 адрес не теряет
+        ServerSettings saved = s.withLobby(LobbySettings.DEFAULT).withPrewarm(false);
+        assertEquals("play.example.com", saved.publicHost());
+        assertEquals("192.168.1.9", saved.lanHost());
+        assertEquals(saved, ServerSettings.fromJson(saved.toJson(o), w));
+        assertTrue(w.isEmpty(), w.toString());
+    }
+
+    @Test
+    void badAddressFallsBackWithWarning() {
+        List<String> w = new ArrayList<>();
+        ServerSettings s = ServerSettings.fromJson(
+                JsonParser.parseString("{\"publicHost\":\"мой сервер\",\"lanHost\":5}")
+                        .getAsJsonObject(),
+                w);
+        assertEquals(ServerHosts.DEFAULT_PUBLIC_HOST, s.publicHost());
+        assertEquals("", s.lanHost());
+        assertEquals(2, w.size(), w.toString());
+        w.clear();
+        // пустая строка — просто «по умолчанию»
+        s = ServerSettings.fromJson(
+                JsonParser.parseString("{\"publicHost\":\"\",\"lanHost\":\"\"}").getAsJsonObject(), w);
+        assertEquals(ServerHosts.DEFAULT_PUBLIC_HOST, s.publicHost());
+        assertTrue(w.isEmpty(), w.toString());
+    }
+
+    @Test
+    void oldFileGetsAddressKeys(@TempDir Path dir) throws Exception {
+        Path p = dir.resolve("pwp-server.json");
+        Files.writeString(p, "{\"community\":{},\"custom\":1}", StandardCharsets.UTF_8);
+        new ServerSettingsFile(dir).load(true, m -> {});
+        JsonObject o = JsonParser.parseString(Files.readString(p, StandardCharsets.UTF_8))
+                .getAsJsonObject();
+        assertEquals(ServerHosts.DEFAULT_PUBLIC_HOST, o.get("publicHost").getAsString());
+        assertEquals("", o.get("lanHost").getAsString());
+        assertEquals(1, o.get("custom").getAsInt());
+    }
+
+    @Test
+    void fileWithBrokenFieldIsNotRewritten(@TempDir Path dir) throws Exception {
+        Path p = dir.resolve("pwp-server.json");
+        String text = "{\"mapsDir\":7}";
+        Files.writeString(p, text, StandardCharsets.UTF_8);
+        new ServerSettingsFile(dir).load(true, m -> {});
+        assertEquals(text, Files.readString(p, StandardCharsets.UTF_8));
     }
 
     @Test

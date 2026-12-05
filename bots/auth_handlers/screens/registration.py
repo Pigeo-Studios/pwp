@@ -1,4 +1,5 @@
 import re
+from game_address import current_html as server_address
 from .base import Screen, btn, row
 from ..utils import api_call, api_get
 from ..session import State
@@ -145,7 +146,7 @@ class RegistrationScreen(Screen):
                 f"1️⃣ Скачай лаунчер\n"
                 f"2️⃣ Войди логином и паролем\n"
                 f"3️⃣ Нажми «ИГРАТЬ»\n\n"
-                f"Сервер: <code>pigeo.asuscomm.com:25565</code>",
+                f"Сервер: <code>{server_address()}</code>",
                 [row(btn("📥 Скачать лаунчер", "screen:game")),
                  row(btn("🖥 Статус сервера", "screen:status")),
                  row(btn("🏠 В главное меню", "nav:home"))])

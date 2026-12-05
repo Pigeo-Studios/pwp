@@ -41,15 +41,22 @@ core + MariaDB — 1–2 ГБ. Minecraft упирается в **один быс
    (jar PWP в лобби и шаблон, core-service.jar, `maps/<карта>`; прежние jar — в `/opt/pwp/backups/mods_<дата>`, не в шаблон:
    шаблон копируется в каждый матч). Флаг прогрузки `data/pwp_map_pregen.txt` — в шаблон с прогруженной картой.
 4. **core-service.** `/opt/pwp/core/config.json` — по образцу локального `pwp-local/core-config.json`: `database.user = pwp`,
-   пароль и `api.keys` — из `secrets.env`, `server.host = 127.0.0.1`. Тот же ключ — в `config/pwpcore.txt` лобби и шаблона.
+   пароль и `api.keys` — из `secrets.env`, `server.host = 127.0.0.1`, `server.publicHost` — домен сервера (без `https://`;
+   оттуда клиент берёт скины). Тот же ключ — в `config/pwpcore.txt` лобби и шаблона.
    Импорт китов и техники: `py -3 tools/pwp_content.py push --apply` с `PWP_CORE_KEY` (через SSH-туннель
    `ssh -L 8080:127.0.0.1:8080 pwp@<IP>`).
 5. **Лобби.** `config/pwp-server.json`: `"role": "lobby"`, `"prewarm": true`, `"matchServers": {"template":
    "../PWP-Server/match_template", "basePort": 25566}`, `maxMatches` — 1 на 32 ГБ, 2 на 64 ГБ. `server.properties`:
    `online-mode` как на проде (вход через лаунчер), RCON — только с паролем, порт наружу не открывать.
+   **Адрес:** `"publicHost": "<домен или IP без порта>"` в `config/pwp-server.json` **и лобби, и шаблона матча**
+   (`PWP-Server/match_template/config/`, файла нет — создать с этой строкой): по нему лобби отправляет в матч, а матч
+   возвращает в лобби. Не заполнить — игроков уведёт на старый домашний адрес. `lanHost` на VPS оставить пустым; если
+   игроки приходят с частных адресов (прокси или NAT перед сервером) — вписать в него тот же домен. Боты:
+   `GAME_ADDRESS = "<домен>:25565"` в `bots/config.py`.
 6. **Запуск.** `sudo systemctl start pwp-core pwp-lobby`; логи — `journalctl -u pwp-lobby -f`, матчи —
    `/opt/pwp/lobby/match_NN/logs/latest.log` и `console.log`. Остановка лобби — `stop` через RCON (systemd ждёт 2 мин).
-7. **Лаунчер и сайт.** Адрес сервера в лаунчере — IP/домен VPS. Сайт и публичное API core — только через обратный
+7. **Лаунчер и сайт.** Адрес сервера в лаунчере — IP/домен VPS (он зашит в самом лаунчере и приходит в игру флагом
+   `-Dpwp.serverHost` — нужна новая сборка лаунчера). Сайт и публичное API core — только через обратный
    прокси с HTTPS (nginx/Caddy → 127.0.0.1:8080), `/api/v1/admin/*` наружу не публиковать без надобности.
 8. **Проверка.** Вход через лаунчер → лобби → голосование → матч → итоги → лобби, 3 раза подряд; MSPT в F6 → «Сервер»
    < 40 при полном матче; через 6 ч в `/opt/pwp/backups` есть дамп.

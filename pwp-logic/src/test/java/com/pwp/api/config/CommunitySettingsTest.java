@@ -47,7 +47,7 @@ class CommunitySettingsTest {
     void withersKeepCommunity() {
         CommunitySettings c = new CommunitySettings(0, 0, 0, 0, 0, 0, false, 0, false);
         ServerSettings s =
-                new ServerSettings(ServerSettings.Role.AUTO, LobbySettings.DEFAULT, false, "t", 25566, "", c);
+                new ServerSettings(ServerSettings.Role.AUTO, LobbySettings.DEFAULT, false, "t", 25566, "", c, "h", "");
         assertEquals(c, s.withPrewarm(true).community());
         assertEquals(c, s.withLobby(LobbySettings.DEFAULT).community());
     }

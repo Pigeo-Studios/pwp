@@ -117,7 +117,7 @@ public class CoreApplication {
         new NetworkController(app);
         new LauncherController(app);
         new AnticheatController(app);
-        new AuthLibController(app);
+        new AuthLibController(app, config.server.publicHost);
         new HWIDBanController(app);
         new MatchPolicyController(app);
         new MapLayoutController(app);
@@ -298,6 +298,11 @@ public class CoreApplication {
     public static class ServerConfig {
         public int port = 8080;
         public String host = "127.0.0.1";
+        /**
+         * Публичный адрес сервера (домен без схемы и порта): с него клиент берёт скины ({@code AuthLibController}).
+         * Тот же, что {@code publicHost} в {@code pwp-server.json} модов.
+         */
+        public String publicHost = com.pwp.api.net.ServerHosts.DEFAULT_PUBLIC_HOST;
     }
 
     public static class DatabaseConfig {

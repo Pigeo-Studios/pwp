@@ -2,15 +2,16 @@ package com.pwp.coreclient.admin;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import com.pwp.api.net.ServerHosts;
 import org.junit.jupiter.api.Test;
 
 class ModerationSiteTest {
     @Test
     void prodIsHttps() {
         assertEquals(
-                "https://pigeo.asuscomm.com/admin/moderation#find/Pigeo_1",
-                ModerationSite.playerUrl("pigeo.asuscomm.com", "Pigeo_1"));
-        assertEquals("https://pigeo.asuscomm.com", ModerationSite.base("pigeo.asuscomm.com:25565"));
+                "https://play.example.com/admin/moderation#find/Pigeo_1",
+                ModerationSite.playerUrl("play.example.com", "Pigeo_1"));
+        assertEquals("https://play.example.com", ModerationSite.base("play.example.com:25565"));
     }
 
     @Test
@@ -23,10 +24,9 @@ class ModerationSiteTest {
 
     @Test
     void badInputNeverBreaksUrl() {
-        assertEquals(
-                "https://pigeo.asuscomm.com/admin/moderation", ModerationSite.playerUrl("pigeo.asuscomm.com", "a b"));
-        assertEquals(
-                "https://pigeo.asuscomm.com/admin/moderation", ModerationSite.playerUrl("pigeo.asuscomm.com", null));
-        assertEquals("https://pigeo.asuscomm.com", ModerationSite.base("evil.com/x?y"));
+        assertEquals("https://play.example.com/admin/moderation", ModerationSite.playerUrl("play.example.com", "a b"));
+        assertEquals("https://play.example.com/admin/moderation", ModerationSite.playerUrl("play.example.com", null));
+        // кривой адрес — сайт сервера по умолчанию
+        assertEquals("https://" + ServerHosts.DEFAULT_PUBLIC_HOST, ModerationSite.base("evil.com/x?y"));
     }
 }

@@ -1,5 +1,6 @@
 package com.pwp.core.api;
 
+import com.pwp.api.net.ServerHosts;
 import com.pwp.core.db.DatabaseManager;
 import com.pwp.core.db.PlayerRepository;
 import com.pwp.core.model.Player;
@@ -25,13 +26,17 @@ public class AuthLibController {
     private static final ConcurrentHashMap<String, JoinEntry> joinCache = new ConcurrentHashMap<>();
     private static final long JOIN_CACHE_TTL = 60_000;
 
-    public AuthLibController(Javalin app) {
+    /** Домен, с которого клиент берёт скины ({@code config.json → server.publicHost}). */
+    private final String publicHost;
+
+    public AuthLibController(Javalin app, String configuredHost) {
+        this.publicHost = publicHost(configuredHost);
 
         // Metadata
         for (String p : new String[]{"/authlib", "/authlib/authserver"}) {
             app.get(p, ctx -> ctx.json(Map.of(
                 "meta", Map.of("serverName", "PWP", "nonce", true, "enableJoinServer", true, "enableProfileKey", false),
-                "skinDomains", new String[]{"pigeo.asuscomm.com"}
+                "skinDomains", new String[]{publicHost}
             )));
         }
 
@@ -159,6 +164,21 @@ public class AuthLibController {
         } catch (Exception e) { ctx.status(500).json(err(e.getMessage())); }
     }
 
+    /** Вписанное в конфиг → голый домен; пусто или не адрес — адрес по умолчанию. */
+    static String publicHost(String configured) {
+        String host = ServerHosts.clean(configured);
+        if (host != null) return host;
+        if (configured != null && !configured.isBlank()) {
+            log.warn("config.json: server.publicHost — не адрес: '{}', берём {}", configured,
+                    ServerHosts.DEFAULT_PUBLIC_HOST);
+        }
+        return ServerHosts.DEFAULT_PUBLIC_HOST;
+    }
+
+    static String skinUrl(String host) {
+        return "https://" + host + "/authlib/textures/steve.png";
+    }
+
     private Map<String, Object> mkProfile(String uuid, String name) {
         return Map.of("id", uuid.replace("-", ""), "name", name);
     }
@@ -168,7 +188,7 @@ public class AuthLibController {
             String json = "{\"timestamp\":" + System.currentTimeMillis()
                 + ",\"profileId\":\"" + uuid.replace("-", "") + "\""
                 + ",\"profileName\":\"" + name + "\""
-                + ",\"textures\":{\"SKIN\":{\"url\":\"https://pigeo.asuscomm.com/authlib/textures/steve.png\"}}}";
+                + ",\"textures\":{\"SKIN\":{\"url\":\"" + skinUrl(publicHost) + "\"}}}";
             return Base64.getEncoder().encodeToString(json.getBytes(java.nio.charset.StandardCharsets.UTF_8));
         } catch (Exception e) { return ""; }
     }

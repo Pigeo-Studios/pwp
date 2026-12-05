@@ -3,6 +3,7 @@ package com.pwp.api.config;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
+import com.pwp.api.net.ServerHosts;
 import java.util.List;
 import java.util.Locale;
 
@@ -16,9 +17,14 @@ import java.util.Locale;
  *   "lobby": {"autostart": true, "maxMatches": 2, "minPlayers": 1, "prewarm": true},
  *   "matchServers": {"template": "../PWP-Server/match_template", "basePort": 25566},
  *   "mapsDir": "",                        // пусто — авто: ../maps, ../PWP-Server/maps, maps
+ *   "publicHost": "play.example.com",     // адрес для переброса лобби ↔ матч (без порта)
+ *   "lanHost": "",                        // игрокам из локальной сети; пусто — определить самим
  *   "community": {...}                    // правила публичного сервера, см. CommunitySettings
  * }
  * </pre>
+ *
+ * Адрес ({@code publicHost}, {@code lanHost}) нужен и лобби, и шаблону матча: из матча в лобби игроков
+ * возвращает сам матч-сервер ({@code MatchShutdown}).
  *
  * Игровые настройки (баланс, кулдауны) остаются в Forge-TOML ({@code pwpwarfare-common.toml} и
  * {@code serverconfig/*.toml}): у них есть горячая перезагрузка и синхронизация клиентам.
@@ -30,7 +36,9 @@ public record ServerSettings(
         String matchTemplate,
         int basePort,
         String mapsDir,
-        CommunitySettings community) {
+        CommunitySettings community,
+        String publicHost,
+        String lanHost) {
 
     public enum Role {
         AUTO,
@@ -58,7 +66,9 @@ public record ServerSettings(
             "../PWP-Server/match_template",
             25566,
             "",
-            CommunitySettings.DEFAULT);
+            CommunitySettings.DEFAULT,
+            ServerHosts.DEFAULT_PUBLIC_HOST,
+            "");
 
     public ServerSettings {
         if (role == null) role = Role.AUTO;
@@ -67,16 +77,20 @@ public record ServerSettings(
         if (mapsDir == null) mapsDir = "";
         if (community == null) community = CommunitySettings.DEFAULT;
         basePort = Math.max(PORT_MIN, Math.min(PORT_MAX, basePort));
+        publicHost = ServerHosts.clean(publicHost);
+        if (publicHost == null) publicHost = ServerHosts.DEFAULT_PUBLIC_HOST;
+        lanHost = ServerHosts.clean(lanHost);
+        if (lanHost == null) lanHost = "";
     }
 
     private static final String DEFAULT_TEMPLATE = "../PWP-Server/match_template";
 
     public ServerSettings withLobby(LobbySettings v) {
-        return new ServerSettings(role, v, prewarm, matchTemplate, basePort, mapsDir, community);
+        return new ServerSettings(role, v, prewarm, matchTemplate, basePort, mapsDir, community, publicHost, lanHost);
     }
 
     public ServerSettings withPrewarm(boolean v) {
-        return new ServerSettings(role, lobby, v, matchTemplate, basePort, mapsDir, community);
+        return new ServerSettings(role, lobby, v, matchTemplate, basePort, mapsDir, community, publicHost, lanHost);
     }
 
     /**
@@ -105,6 +119,8 @@ public record ServerSettings(
         m.addProperty("basePort", basePort);
         o.add("matchServers", m);
         o.addProperty("mapsDir", mapsDir);
+        o.addProperty("publicHost", publicHost);
+        o.addProperty("lanHost", lanHost);
         o.add("community", community.toJson());
         return o;
     }
@@ -150,7 +166,9 @@ public record ServerSettings(
             if (ce.isJsonObject()) community = CommunitySettings.fromJson(ce.getAsJsonObject(), warnings);
             else warnings.add("community: expected object, got " + ce);
         }
-        return new ServerSettings(role, lobby, prewarm, template, basePort, maps, community);
+        String publicHost = host(o, "publicHost", DEFAULT.publicHost, warnings);
+        String lanHost = host(o, "lanHost", DEFAULT.lanHost, warnings);
+        return new ServerSettings(role, lobby, prewarm, template, basePort, maps, community, publicHost, lanHost);
     }
 
     /** Миграция: содержимое старого {@code config/pwp_lobby.json} (autostart/maxMatches/minPlayers/prewarm). */
@@ -173,6 +191,16 @@ public record ServerSettings(
         if (e == null) return def;
         if (e.isJsonPrimitive() && e.getAsJsonPrimitive().isString()) return e.getAsString();
         warnings.add(prefix + key + ": expected string, got " + e);
+        return def;
+    }
+
+    /** Адрес сервера: пусто — {@code def} молча, не адрес — {@code def} и замечание. */
+    private static String host(JsonObject o, String key, String def, List<String> warnings) {
+        String raw = str(o, key, def, "", warnings);
+        if (raw.isBlank()) return def;
+        String clean = ServerHosts.clean(raw);
+        if (clean != null) return clean;
+        warnings.add(key + ": expected host name or IPv4, got " + o.get(key));
         return def;
     }
 

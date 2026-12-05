@@ -45,7 +45,7 @@
 
 | # | Что | Готово, когда… |
 |---|---|---|
-| 5 | **Адрес сервера в настройках.** Сейчас `pigeo.asuscomm.com` зашит: `coreserver/TransferHosts` (`PUBLIC_HOST` и запасной LAN-адрес), `AuthLibController` (скины), `PWPMainMenuScreen`, `ModerationSite`, тексты ботов (`auth_handlers/screens/game.py`, `registration.py`). Настройка нужна и лобби, и шаблону матча (`MatchShutdown` возвращает в лобби тем же способом) | поиск `asuscomm` в коде находит только тесты и примеры; на стенде переброс по другому адресу работает |
+| 5 | ~~Адрес сервера в настройках~~ — сделано в коде: `publicHost`/`lanHost` в `pwp-server.json`, `server.publicHost` в core, `GAME_ADDRESS` у ботов (по умолчанию — прежний адрес). Переброс по другому адресу на стенде не проверялся | на стенде переброс по другому адресу работает |
 | 6 | **Порты матчей.** Номер только растёт (`ServerManager.nextServerId`): с 11-го матча порт вне файрвола. Переиспользовать свободные номера (игра 25565+N, голос 24454+N) | тест; 12 матчей подряд, порты не выше 25565 + число одновременных |
 | 7 | **Скрипты выкладки.** `upload.ps1`: имя jar core, добавить `uncomplicated-fpv`. `setup.sh`: SSH-ключ для `pwp`, порты 80/443, Caddy, Python. Службы для ботов и планировщика. Проверить остановку лобби: служба шлёт сигнал в `run.sh`, мир может не сохраниться (по чтению файла, на Linux не запускалось) | прогон на чистой Ubuntu (хоть в WSL или на арендованном на час VPS) без ручных правок |
 | 8 | **Инструкция `VPS_DEPLOY.md`:** `authlib-injector` в лобби и шаблоне; `rcon.port=35575`; карты — это папка `maps/<карта>/` с `region/` внутри (не `…/world`); наполнение новой БД (`schema.sql`, сиды, дивизии, манифест — как делает `pwp-local.ps1`); `voice_host` голосового чата; пути core, которые по умолчанию указывают на чужой Windows-ПК (`launcher.filesDir`, `anticheat.screenshotDir`, `anticheat.artifactsDir`) | человек по инструкции поднимает сервер с нуля |
@@ -131,12 +131,12 @@
 
 | Файл | Что выставить |
 |---|---|
-| `lobby/config/pwp-server.json` | `role: lobby`, `prewarm: true`, `maxMatches` (1 на 32 ГБ, 2 на 64 ГБ), `matchServers.template`, `basePort: 25566`, `community` — боевые числа; публичный адрес (после шага 5) |
+| `lobby/config/pwp-server.json` | `role: lobby`, `prewarm: true`, `maxMatches` (1 на 32 ГБ, 2 на 64 ГБ), `matchServers.template`, `basePort: 25566`, `community` — боевые числа; `publicHost` — домен (его же — в `pwp-server.json` шаблона матча) |
 | `lobby/server.properties` | `server-port=25565`, `online-mode=true`, `enable-rcon=true`, `rcon.port=35575` |
 | `user_jvm_args.txt` | лобби `-Xmx3G`; матч `-Xmx8G` (32 ГБ) или `-Xmx10G` (64 ГБ), G1GC; в обоих `-javaagent:authlib-injector.jar=http://127.0.0.1:8080/authlib`; лобби `-Dforge.readTimeout=120` (в службе уже есть) |
 | `config/voicechat/voicechat-server.properties` | `port=24454`, `voice_host` — домен |
-| `core/config.json` | `server.host=127.0.0.1`; `database.*`; `api.keys`, `api.adminTelegramIds`; `launcher.filesDir`; `anticheat.screenshotDir`, `artifactsDir`; `site.launcherUrl/discordUrl/telegramUrl/botUrl/schedule`; `backup`; `beta.founderUntil` |
-| `bots/config.py` | `CORE_API_URL`, `CORE_API_KEY`, `ADMIN_IDS`, `SITE_URL`, id каналов жалоб, новостей и призыва, `LAUNCH_AT` (когда будет дата) |
+| `core/config.json` | `server.host=127.0.0.1`, `server.publicHost` — домен; `database.*`; `api.keys`, `api.adminTelegramIds`; `launcher.filesDir`; `anticheat.screenshotDir`, `artifactsDir`; `site.launcherUrl/discordUrl/telegramUrl/botUrl/schedule`; `backup`; `beta.founderUntil` |
+| `bots/config.py` | `GAME_ADDRESS` (домен:25565), `CORE_API_URL`, `CORE_API_KEY`, `ADMIN_IDS`, `SITE_URL`, id каналов жалоб, новостей и призыва, `LAUNCH_AT` (когда будет дата) |
 
 **Секреты (только имена, значения нигде не писать):**
 

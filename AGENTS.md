@@ -126,7 +126,7 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 - Discord-сервер — раскладка `bots/discord_layout.json` → `bots/discord_setup.py` (сухой прогон по умолчанию, `--apply`,
   ничего не удаляет; ID — `discord_layout_state.json`, боты читают через `community_ids.cfg_id`); тексты закрепов,
   отсчёта открытия (`launch_countdown.py`, `LAUNCH_AT`) и TG-чата — `bots/community_texts/`. Тесты ботов —
-  из `bots/`: `py -3 -m unittest test_community test_news_feed test_seeding_call test_reports_feed test_clan_bridge test_tournament_feed`.
+  из `bots/`: `py -3 -m unittest test_community test_news_feed test_seeding_call test_reports_feed test_clan_bridge test_tournament_feed test_game_address`.
 - Ключ `match_history` — `match_id` (schema.sql), в старых БД core — `id`: в SQL только `MatchHistorySchema.id()`.
 - Новые таблицы — `CREATE TABLE IF NOT EXISTS` в `DatabaseManager` (+ `.sql` в `core-service/sql`). **Удалять таблицы/данные — только с «ок» владельца.** Импорт SQL с кириллицей — `cmd /c "mysql … < file.sql"`, не PowerShell-пайп.
 
@@ -135,6 +135,11 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 - **`WarfareData` на клиент не синхронизируется** (ни игрока, ни машин): на клиенте — только `ClientData` и пакеты (`ClientData.mySquad`, `myCurrentKit`, `DOWNED_PLAYERS`; нок в общем коде — `Downed.is`). Нужны данные машины в GUI — тип `DataRequests` (как `vehicleActions`).
 - Мир матча — реестры `WarfareWorldData` (`match`, `squadRegistry`, `structures`, `markers`, `vehicles`, `mapEdit`); новое поле — в свой реестр вместе с save/load.
 - Конфиг сервера — `config/pwp-server.json` (`ServerSettings` + `CommunitySettings`, доступ `ServerRole.settings()`): роль, лобби, шаблон матчей, папка карт, правила публичного сервера (`community`). Баланс боя — Forge-TOML (`pwpwarfare-common.toml`).
+- Адрес сервера не зашивать — только из настроек: моды — `publicHost`/`lanHost` в `pwp-server.json` (**и лобби, и шаблона
+  матча**: в лобби возвращает матч), правило переброса и значение по умолчанию — `ServerHosts` (pwp-logic `src/progress`,
+  общее с core; выбор адреса игрока — только `TransferHosts.resolveTransferHost`); core — `config.json →
+  server.publicHost` (скины authlib); боты — `GAME_ADDRESS` в `bots/config.py` или `PWP_GAME_ADDRESS`
+  (`bots/game_address.py`). Клиенту адрес «Играть» даёт лаунчер (`-Dpwp.serverHost`), адреса перебросов — сервер.
 - Права: `PwpPermissions.has(player, AccessLevel)` — PLAYER < MODERATOR < ADMIN < OWNER (op 2–3 = ADMIN, op 4 = OWNER, либо роль в БД). Проверка — на сервере в каждом пакете; `isCreative()` правом не является.
 - Админ-действие — только через `AdminAction.runLocal/run` (иначе его нет в аудит-логе `logs/pwp-admin-audit.log`).
 - Админ-команда (консоль/op) — запись `AdminAudit.recordSource(src, …)`. Строка-ответ сервера в пакете — ключ lang, клиент показывает `I18n.get`.

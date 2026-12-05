@@ -1,5 +1,6 @@
 package com.pwp.coreclient.admin;
 
+import com.pwp.api.net.ServerHosts;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
@@ -24,7 +25,7 @@ public final class ModerationSite {
         if (h.isEmpty() || h.equals("localhost") || h.equals("::1") || h.startsWith("127.")) {
             return "http://127.0.0.1:8080";
         }
-        if (!HOST.matcher(h).matches()) h = "pigeo.asuscomm.com";
+        if (!HOST.matcher(h).matches()) h = ServerHosts.DEFAULT_PUBLIC_HOST;
         return "https://" + h;
     }
 
