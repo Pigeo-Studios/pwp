@@ -304,7 +304,8 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
   `DirectorPackets` (тип данных `director`); правила — `RouteDriver`/`SplinePath`/`CameraPath`/`DirectorScene`
   (pwp-logic `warfare/director`). Ботом управляет только через `BotDirection` (мозг сам не ходит, пока `directed`).
   Машину SBW ведёт `VehicleEntity.processInput(битовые клавиши)` на сервере; «без урона» — `SbwVehicleArmorMixin`
-  (`m_6469_`): обновил SBW — проверь оба. Сцены и наборы — вне мира (`~/pwp-director`, `-Dpwp.director.dir`): папку
+  (`m_6469_`): обновил SBW — проверь оба;
+  патроны наводчика — `creative_ammo_box` в инвентаре бота (SBW ищет его у экипажа), тяга после «Сброса» — `VehicleEntity.POWER`. Сцены и наборы — вне мира (`~/pwp-director`, `-Dpwp.director.dir`): папку
   матча стирают. Камера — только клиент (`client/director/DirectorCamera`, наблюдатель; первую позу ставит сервер —
   `CameraAt`, иначе «moved too quickly»). Правило ожидания боя (удержание в мейне и т. п.) актёров пропускает —
   `BotDirection.isDirected`. Прогон без рук — сценарий `-Dpwp.director.autotest=<файл>` (`DirectorAutoTest`, кадры в
