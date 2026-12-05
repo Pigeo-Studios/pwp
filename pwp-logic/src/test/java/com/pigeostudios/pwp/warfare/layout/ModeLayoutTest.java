@@ -249,9 +249,15 @@ class ModeLayoutTest {
             for (var g : r.course().gates()) {
                 assertTrue(b.containsXZ(g.x(), g.z()), t + ": ворота вне границы " + g);
                 for (Team o : Team.values()) assertFalse(l.mainOf(o).containsXZ(g.x(), g.z()), t + ": ворота в мейне");
-                // коридор стрельбы — полоса ±40 блоков от линии огня на север (мишени — к z меньше)
-                boolean inLane = Math.abs(g.x() - r.fireX()) < 40 && g.z() < r.fireZ();
-                assertFalse(inLane, t + ": ворота в коридоре стрельбы " + g);
+                // коридор стрельбы — ±40 блоков от отрезков «рубеж → мишень» (и обоих концов движущейся)
+                for (var s : r.targets()) {
+                    assertTrue(
+                            segDist(g.x(), g.z(), r.fireX(), r.fireZ(), s.x(), s.z()) >= 40,
+                            t + ": ворота в коридоре стрельбы " + g);
+                    assertTrue(
+                            segDist(g.x(), g.z(), r.fireX(), r.fireZ(), s.x2(), s.z2()) >= 40,
+                            t + ": ворота в коридоре стрельбы " + g);
+                }
             }
             assertEquals(4, r.targets().size(), t + ": мишени");
             for (var s : r.targets()) {
@@ -259,7 +265,19 @@ class ModeLayoutTest {
                 for (Team o : Team.values()) assertFalse(l.mainOf(o).containsXZ(s.x(), s.z()), t + ": мишень в мейне");
             }
             assertFalse(l.mainOf(t).containsXZ(r.fireX(), r.fireZ()), t + ": линия огня в мейне — стрелять нельзя");
+            assertTrue(b.containsXZ(r.fireX(), r.fireZ()), t + ": огневой рубеж вне границы");
+            for (var s : r.targets())
+                assertTrue(
+                        Math.hypot(s.x() - r.fireX(), s.z() - r.fireZ()) <= 320,
+                        t + ": мишень дальше 320 м — клиент её не нарисует " + s);
         }
+    }
+
+    /** Расстояние от точки до отрезка (коридор стрельбы). */
+    private static double segDist(double px, double pz, double ax, double az, double bx, double bz) {
+        double vx = bx - ax, vz = bz - az, len = vx * vx + vz * vz;
+        double k = len == 0 ? 0 : Math.max(0, Math.min(1, ((px - ax) * vx + (pz - az) * vz) / len));
+        return Math.hypot(px - ax - vx * k, pz - az - vz * k);
     }
 
     // ---------- техника во всех режимах (решение владельца 30.11.2026) ----------

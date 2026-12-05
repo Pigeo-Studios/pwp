@@ -1985,6 +1985,7 @@
     "gui.pwpwarfare.range.armed": "On the start. The timer runs once you leave the gate",
     "gui.pwpwarfare.range.to_start": "Driving course: %s m to the start (marker in the world)",
     "gui.pwpwarfare.range.to_start_best": "Course: %s m to the start · best %s",
+    "gui.pwpwarfare.range.to_fire": "Firing line — %s m: targets are visible from there",
     "gui.pwpwarfare.vguide.what.transport": "Transport: moves the squad to objectives. Unarmed — dismount before the fight",
     "gui.pwpwarfare.vguide.what.supply": "Logistics: hauls build and ammo to FOBs. No logistics — no FOBs",
     "gui.pwpwarfare.vguide.what.light": "Light vehicle with a gun: scouting and infantry support. Thin armour",

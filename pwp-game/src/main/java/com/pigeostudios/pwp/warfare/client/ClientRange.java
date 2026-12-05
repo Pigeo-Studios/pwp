@@ -10,6 +10,7 @@ import com.pigeostudios.pwp.warfare.server.RangePackets;
 import com.pigeostudios.pwp.warfare.training.RangeCourse;
 import com.pigeostudios.pwp.warfare.vehicles.VehicleGuide;
 import com.pwp.coreclient.gui.theme.PWPTheme;
+import com.pwp.coreclient.ui.hud.HudZones;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -37,6 +38,8 @@ public final class ClientRange {
     private static final String FILE = "pwp_range_best.json";
     /** Итог заезда висит столько тиков. */
     private static final int RESULT_TICKS = 20 * 8;
+    /** Ближе этого к огневому рубежу метка и подсказка гаснут: приехал. */
+    private static final double FIRE_NEAR = 15;
 
     private static final List<RangeCourse.Gate> COURSE = new ArrayList<>();
     private static String category = "";
@@ -51,6 +54,8 @@ public final class ClientRange {
     private static long resultUntil;
     private static boolean resultBest;
     private static long previousBest;
+    /** Огневой рубеж команды (сервер шлёт всем в своей машине); нет — null. */
+    private static RangeCourse.Gate fire;
 
     private ClientRange() {}
 
@@ -58,6 +63,9 @@ public final class ClientRange {
         COURSE.clear();
         for (int i = 0; i < p.xs().length; i++) COURSE.add(new RangeCourse.Gate(p.xs()[i], p.zs()[i], p.rs()[i]));
         category = p.category();
+        fire = Float.isFinite(p.fireX()) && Float.isFinite(p.fireZ())
+                ? new RangeCourse.Gate(p.fireX(), p.fireZ(), FIRE_NEAR)
+                : null;
         if (COURSE.isEmpty()) {
             timing = false;
             next = null;
@@ -113,6 +121,16 @@ public final class ClientRange {
         return COURSE.get(0);
     }
 
+    /**
+     * Огневой рубеж в мире: всем в машине, пока не на заезде и не приехали (ближе {@link #FIRE_NEAR}) — мишени
+     * расставлены по видимости от него.
+     */
+    public static RangeCourse.Gate fireMarker() {
+        Minecraft mc = Minecraft.getInstance();
+        if (fire == null || timing || mc.player == null || mc.player.getVehicle() == null) return null;
+        return fire.contains(mc.player.getX(), mc.player.getZ()) ? null : fire;
+    }
+
     /** Плашки в стеке верх-центра (после виджета точки и баннера). */
     public static void render(GuiGraphics g) {
         Minecraft mc = Minecraft.getInstance();
@@ -147,8 +165,14 @@ public final class ClientRange {
             }
             return;
         }
-        // трасса — только водителю (сервер шлёт её при посадке за руль; после выхода с сервера могла остаться)
-        if (COURSE.isEmpty() || mc.player.getVehicle() == null) return;
+        if (mc.player.getVehicle() == null) return;
+        RangeCourse.Gate fireAt = fireMarker();
+        if (COURSE.isEmpty()) {
+            // экипаж (и водитель без трассы): только куда ехать стрелять
+            if (fireAt != null) fireHint(g, font, stack, mc, fireAt);
+            return;
+        }
+        // трасса — только водителю (сервер шлёт её при посадке за руль)
         long best = loadBestCached();
         if (timing && next != null) {
             long elapsed = elapsedAtPacket + Math.max(0, t - packetTick);
@@ -188,6 +212,24 @@ public final class ClientRange {
                 ? Component.translatable("gui.pwpwarfare.range.to_start_best", dist, RangeCourse.format(best))
                 : Component.translatable("gui.pwpwarfare.range.to_start", dist);
         WHud.hintPlate(g, font, stack, WarfareIcon.FLAG, hint, PWPTheme.Colors.ACCENT, 1F);
+        if (fireAt != null) fireHint(g, font, stack, mc, fireAt);
+    }
+
+    private static void fireHint(
+            GuiGraphics g,
+            net.minecraft.client.gui.Font font,
+            HudZones.Stack stack,
+            Minecraft mc,
+            RangeCourse.Gate at) {
+        int dist = (int) Math.round(at.distance(mc.player.getX(), mc.player.getZ()));
+        WHud.hintPlate(
+                g,
+                font,
+                stack,
+                WarfareIcon.MARKER,
+                Component.translatable("gui.pwpwarfare.range.to_fire", dist),
+                PWPTheme.Colors.ACCENT,
+                1F);
     }
 
     /** Пройдено отсечек (для полосы прогресса). */
