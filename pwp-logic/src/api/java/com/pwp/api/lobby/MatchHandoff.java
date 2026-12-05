@@ -37,7 +37,20 @@ public final class MatchHandoff {
             int blueTickets,
             int redTickets,
             boolean invasionDefenderIsRed,
-            int patternIndex) {
+            int patternIndex,
+            com.pwp.api.match.layer.Layer layer) {
+
+        /** Без слоя (старое лобби, админ-старт мимо слоёв): небо по умолчанию — день, ясно. */
+        public Settings(
+                String blueFaction,
+                String redFaction,
+                String mode,
+                int blueTickets,
+                int redTickets,
+                boolean invasionDefenderIsRed,
+                int patternIndex) {
+            this(blueFaction, redFaction, mode, blueTickets, redTickets, invasionDefenderIsRed, patternIndex, null);
+        }
 
         public boolean invasion() {
             return "invasion".equals(mode);
@@ -52,6 +65,8 @@ public final class MatchHandoff {
             o.addProperty("redTickets", redTickets);
             o.addProperty("invasionDefender", invasionDefenderIsRed ? "RED" : "BLUE");
             o.addProperty("patternIndex", patternIndex);
+            if (layer != null)
+                o.add(com.pwp.api.match.layer.Layers.KEY_ONE, com.pwp.api.match.layer.Layers.toJson(layer));
             return o;
         }
 
@@ -76,8 +91,17 @@ public final class MatchHandoff {
             if (bt == null || bt < 0 || bt > MAX_TICKETS) errors.add("blueTickets");
             if (rt == null || rt < 0 || rt > MAX_TICKETS) errors.add("redTickets");
             if (pi == null || pi < -1) errors.add("patternIndex");
+            // слой необязателен (старое лобби его не пишет); есть, но битый — файл битый, без «тихого» дня
+            com.pwp.api.match.layer.Layer layer = null;
+            JsonElement le = o.get(com.pwp.api.match.layer.Layers.KEY_ONE);
+            if (le != null && !le.isJsonNull()) {
+                layer = le.isJsonObject()
+                        ? com.pwp.api.match.layer.Layers.fromJson(le.getAsJsonObject(), errors)
+                        : null;
+                if (layer == null && !le.isJsonObject()) errors.add("layer");
+            }
             if (errors.size() != before) return null;
-            return new Settings(blue, red, mode, bt, rt, "RED".equals(def), pi);
+            return new Settings(blue, red, mode, bt, rt, "RED".equals(def), pi, layer);
         }
 
         /**
@@ -101,6 +125,10 @@ public final class MatchHandoff {
                     ? patterns.getAsJsonArray().size()
                     : 0;
             if (patternIndex >= 0 && patternIndex < count) root.addProperty("capturePointPatternIndex", patternIndex);
+            // слой матча (время, погода, ПНВ) — матч читает его из map_config (WarfareMod → LayerSkyService)
+            if (layer != null)
+                root.add(com.pwp.api.match.layer.Layers.KEY_ONE, com.pwp.api.match.layer.Layers.toJson(layer));
+            else root.remove(com.pwp.api.match.layer.Layers.KEY_ONE);
         }
     }
 

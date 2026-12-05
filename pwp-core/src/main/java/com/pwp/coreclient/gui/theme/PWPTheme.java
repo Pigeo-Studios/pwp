@@ -572,7 +572,7 @@ public class PWPTheme {
         public static final net.minecraft.resources.ResourceLocation ICONS = ui("icons");
 
         public static final int ICONS_W = 256;
-        public static final int ICONS_H = 128;
+        public static final int ICONS_H = 192;
         public static final int ICON_CELL = 32;
 
         private Textures() {}

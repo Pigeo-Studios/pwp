@@ -2122,5 +2122,11 @@
     "pwpwarfare.director.take.reset": "Скидання",
     "pwpwarfare.director.take.rec": "запис %s",
     "pwpwarfare.director.take.ready": "ботів %s · машин %s",
-    "pwpwarfare.director.take.not_taken": "Дубль не запам'ятовано"
+    "pwpwarfare.director.take.not_taken": "Дубль не запам'ятовано",
+    "key.pwpwarfare.nvg": "ПНБ (ніч)",
+    "pwpwarfare.nvg.hint": "ПНБ — %s",
+    "pwpwarfare.nvg.denied.day": "ПНБ — лише в нічному бою",
+    "pwpwarfare.nvg.denied.none": "На цьому шарі ПНБ немає",
+    "pwpwarfare.nvg.denied.leaders": "На цьому шарі ПНБ лише в лідерів загонів і ланок",
+    "pwpwarfare.nvg.denied.dead": "ПНБ недоступний, поки ви мертві"
 }

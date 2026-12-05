@@ -18,7 +18,8 @@ public class PacketHandler {
     // 8 (25.11.2026): слияние в pwp-core — пакеты косметики (бывший канал pwp_cosmetics:main) в конце
     // 16 (30.11.2026): кейсы — CaseData.Open/Salvage в конце
     // 17 (03.12.2026): праздничные события — EventData.Buy в конце
-    private static final String PROTOCOL_VERSION = "17";
+    // 18 (05.12.2026): слои — хвост LobbyStatePacket (layer*), AdminAction.LobbyLayer* в конце
+    private static final String PROTOCOL_VERSION = "18";
     public static final SimpleChannel INSTANCE = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(CoreClientMod.MODID, "network"),
             () -> PROTOCOL_VERSION,
@@ -200,6 +201,10 @@ public class PacketHandler {
                         com.pwp.cosmetics.EventData.Buy.class,
                         com.pwp.cosmetics.EventData.Buy::encode,
                         com.pwp.cosmetics.EventData.Buy::decode)
+                .nextId();
+        // 18 (05.12.2026): слои лобби — F6 → «Лобби» → «Слои» (docs/LAYERS_PLAN.md)
+        id = new Net.Registrar(INSTANCE, id)
+                .c2s(AdminAction.LobbyLayer.class, AdminAction.LobbyLayer::encode, AdminAction.LobbyLayer::decode)
                 .nextId();
     }
 }

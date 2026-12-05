@@ -66,6 +66,36 @@ public class LobbyAdminTab implements AdminTab {
         o.addProperty("prepState", empty ? 0 : LobbyStatePacket.PREP_PREPARING);
         o.addProperty("prepPercent", empty ? 0 : 40);
         o.addProperty("prepError", "");
+        // слои — для галереи /pwpui (вид раздела «Слои» без сервера)
+        JsonObject layers = new JsonObject();
+        layers.addProperty("vote", true);
+        layers.addProperty("next", empty ? "" : "takmachka_aas_night");
+        com.google.gson.JsonArray list = new com.google.gson.JsonArray();
+        String[][] rows = {
+            {"takmachka_aas_v1", "aas", "day", "clear", "0", "none", "0", ""},
+            {"takmachka_raas_dawn", "raas", "dawn", "fog", "160", "none", "0", ""},
+            {"takmachka_aas_night", "aas", "night", "clear", "0", "all", "16", ""},
+            {"takmachka_micro_fog", "micro", "day", "fog", "80", "none", "0", ""},
+            {"takmachka_aas_halloween", "aas", "night", "fog", "112", "leaders", "0", "halloween"}
+        };
+        for (int i = 0; i < rows.length; i++) {
+            String[] r = rows[i];
+            JsonObject l = new JsonObject();
+            l.addProperty("id", r[0]);
+            l.addProperty("map", "takmachka");
+            l.addProperty("mode", r[1]);
+            l.addProperty("time", r[2]);
+            l.addProperty("weather", r[3]);
+            l.addProperty("fog", Integer.parseInt(r[4]));
+            l.addProperty("nvg", r[5]);
+            l.addProperty("minPlayers", Integer.parseInt(r[6]));
+            l.addProperty("maxPlayers", 0);
+            l.addProperty("event", r[7]);
+            l.addProperty("inPool", i != 3);
+            list.add(l);
+        }
+        layers.add("list", list);
+        o.add("layers", layers);
         return o;
     }
 
@@ -104,8 +134,133 @@ public class LobbyAdminTab implements AdminTab {
 
     private void accept(JsonObject o) {
         if (o.has("error")) return;
+        int before = layers().size();
         data = o;
         if (!dirty) pending = serverSettings();
+        // набор слоёв изменился (первые данные, правка map_config) — пересобрать строки
+        if (host != null && layers().size() != before) host.relayout();
+    }
+
+    // ---------------------------------------------------------------- слои
+
+    private Host host;
+
+    private JsonObject layerData() {
+        return data != null && data.has("layers") && data.get("layers").isJsonObject()
+                ? data.getAsJsonObject("layers")
+                : new JsonObject();
+    }
+
+    private List<JsonObject> layers() {
+        List<JsonObject> out = new ArrayList<>();
+        JsonObject d = layerData();
+        if (d.has("list") && d.get("list").isJsonArray()) {
+            for (var e : d.getAsJsonArray("list")) if (e.isJsonObject()) out.add(e.getAsJsonObject());
+        }
+        return out;
+    }
+
+    private static String s(JsonObject o, String k) {
+        return o.has(k) && o.get(k).isJsonPrimitive() ? o.get(k).getAsString() : "";
+    }
+
+    private static int n(JsonObject o, String k) {
+        return o.has(k) && o.get(k).isJsonPrimitive() ? o.get(k).getAsInt() : 0;
+    }
+
+    private boolean layerVote() {
+        JsonObject d = layerData();
+        return !d.has("vote") || d.get("vote").getAsBoolean();
+    }
+
+    private String nextLayer() {
+        return s(layerData(), "next");
+    }
+
+    private void sendLayer(Host h, String op, String id) {
+        h.backend()
+                .perform(
+                        AdminAction.LOBBY_LAYER + "." + op,
+                        () -> PacketHandler.INSTANCE.sendToServer(new AdminAction.LobbyLayer(op, id)));
+    }
+
+    /** «Такмачка · RAAS · Ночь, туман» по строке слоя. */
+    private static Component layerName(JsonObject l) {
+        String map = s(l, "map");
+        Component mapName = Component.translatableWithFallback(
+                "gui.pwpwarfare.map.name." + map,
+                map.isEmpty() ? "—" : Character.toUpperCase(map.charAt(0)) + map.substring(1));
+        return com.pwp.coreclient.lobby.LayerText.name(mapName, s(l, "mode"), s(l, "time"), s(l, "weather"));
+    }
+
+    /** Строка слоя: значки неба, имя, условия и рамки онлайна; выключенный из пула — приглушён. */
+    private void drawLayer(GuiGraphics g, Rect b, int index) {
+        List<JsonObject> list = layers();
+        if (index >= list.size()) return;
+        JsonObject l = list.get(index);
+        Font font = Minecraft.getInstance().font;
+        boolean in = !l.has("inPool") || l.get("inPool").getAsBoolean();
+        boolean next = s(l, "id").equals(nextLayer());
+        UIDraw.rect(g, b, Styles.Control.BG);
+        UIDraw.outline(g, b, next ? Colors.ACCENT : Styles.Control.BORDER);
+        int icon = Math.min(Spacing.ICON_SIZE, b.h() - 4);
+        int x = b.x() + Spacing.XS;
+        int iy = b.y() + (b.h() - icon) / 2;
+        String time = s(l, "time"), weather = s(l, "weather");
+        UIDraw.icon(
+                g,
+                com.pwp.coreclient.lobby.LayerText.timeIcon(time),
+                x,
+                iy,
+                icon,
+                in ? com.pwp.coreclient.lobby.LayerText.timeColor(time) : PWPTheme.Text.MUTED);
+        x += icon + 2;
+        UIIcon wi = com.pwp.coreclient.lobby.LayerText.weatherIcon(weather);
+        if (wi != null) UIDraw.icon(g, wi, x, iy, icon, in ? 0xFFD6DEE8 : PWPTheme.Text.MUTED);
+        x += icon + Spacing.SM;
+        int w = b.right() - Spacing.XS - x;
+        Component name = layerName(l);
+        UIDraw.text(
+                g,
+                font,
+                UIDraw.ellipsize(font, name, w),
+                x,
+                b.y() + 3,
+                in ? PWPTheme.Text.HEADING : PWPTheme.Text.MUTED,
+                false);
+        var info = Component.empty()
+                .append(com.pwp.coreclient.lobby.LayerText.conditions(time, weather, n(l, "fog"), s(l, "nvg")));
+        int min = n(l, "minPlayers"), max = n(l, "maxPlayers");
+        if (min > 0 || max > 0) {
+            info.append(" · ")
+                    .append(Component.translatable(
+                            "pwp_core.admin.layers.online", min > 0 ? min : 1, max > 0 ? String.valueOf(max) : "∞"));
+        }
+        if (!s(l, "event").isEmpty()) {
+            info.append(" · ").append(Component.translatable("pwp_core.admin.layers.event", s(l, "event")));
+        }
+        info.append(" · ").append(Component.literal(s(l, "id")));
+        UIDraw.text(
+                g,
+                font,
+                UIDraw.ellipsize(font, info, w),
+                x,
+                b.y() + 3 + font.lineHeight + 1,
+                PWPTheme.Text.MUTED,
+                false);
+    }
+
+    private Component layerHint() {
+        String next = nextLayer();
+        if (!next.isEmpty()) {
+            for (JsonObject l : layers()) {
+                if (s(l, "id").equals(next))
+                    return Component.translatable("pwp_core.admin.layers.next_is", layerName(l));
+            }
+            return Component.translatable("pwp_core.admin.layers.next_is", next);
+        }
+        return Component.translatable(
+                layerVote() ? "pwp_core.admin.layers.mode.vote" : "pwp_core.admin.layers.mode.rotation");
     }
 
     /** Настройки, которые сейчас действуют на сервере (до прихода данных — по умолчанию). */
@@ -157,6 +312,7 @@ public class LobbyAdminTab implements AdminTab {
 
     @Override
     public void init(Host host, Rect area) {
+        this.host = host;
         backend = host.backend();
         live.clear();
         if (pending == null) pending = serverSettings();
@@ -233,7 +389,68 @@ public class LobbyAdminTab implements AdminTab {
                                 1))
                 .text(this::settingsState, () -> dirty ? PWPTheme.Text.ACCENT : PWPTheme.Text.MUTED)
                 .buttons(apply, revert, save);
+        addLayers(f, host, font);
         host.add(f.build(area));
+    }
+
+    /**
+     * Раздел «Слои»: голосование ↔ ротация, «следующий слой» и по каждому слою — значки неба, имя, условия; кнопки «В
+     * пуле», «Следующим», «Запустить сейчас» (с подтверждением). Действия — {@link AdminAction.LobbyLayer}, аудит на
+     * сервере.
+     */
+    private void addLayers(AdminForm f, Host host, Font font) {
+        UIButton clearNext = new UIButton(
+                        Component.translatable("pwp_core.admin.layers.clear_next"),
+                        () -> sendLayer(host, "clear_next", ""))
+                .style(UIButton.Style.DARK)
+                .icon(UIIcon.CLOSE);
+        live.add(() -> clearNext.setEnabled(!nextLayer().isEmpty()));
+        f.gap()
+                .section(Component.translatable("pwp_core.admin.layers.title"))
+                .control(
+                        Component.translatable("pwp_core.admin.layers.vote"),
+                        new UIToggle(this::layerVote, () -> sendLayer(host, "toggle_vote", "")))
+                .text(this::layerHint, () -> nextLayer().isEmpty() ? PWPTheme.Text.MUTED : PWPTheme.Text.ACCENT)
+                .buttons(clearNext);
+        List<JsonObject> list = layers();
+        if (list.isEmpty()) {
+            f.text(() -> Component.translatable("pwp_core.admin.layers.none"), () -> PWPTheme.Text.MUTED);
+            return;
+        }
+        int rowH = font.lineHeight * 2 + 8;
+        for (int i = 0; i < list.size(); i++) {
+            final int idx = i;
+            final String id = s(list.get(i), "id");
+            UIButton pool = new UIButton(Component.empty(), () -> sendLayer(host, "toggle_pool", id));
+            UIButton next = new UIButton(
+                            Component.translatable("pwp_core.admin.layers.set_next"), () -> sendLayer(host, "next", id))
+                    .style(UIButton.Style.DARK)
+                    .icon(UIIcon.REPLAY);
+            UIButton start = new UIButton(Component.translatable("pwp_core.admin.layers.start"), () -> {
+                        Component title = Component.translatable("pwp_core.admin.layers.start");
+                        host.showModal(new UIModal(
+                                        title,
+                                        Component.translatable(
+                                                "pwp_core.admin.layers.start.confirm", layerName(layers().get(idx))))
+                                .button(Component.translatable("pwp_core.ui.cancel"), UIButton.Style.DARK, null)
+                                .button(title, UIButton.Style.ACCENT, () -> sendLayer(host, "start", id)));
+                    })
+                    .style(UIButton.Style.DARK)
+                    .icon(UIIcon.PLAY);
+            live.add(() -> {
+                List<JsonObject> now = layers();
+                boolean in = idx < now.size()
+                        && (!now.get(idx).has("inPool")
+                                || now.get(idx).get("inPool").getAsBoolean());
+                pool.label(Component.translatable(
+                                in ? "pwp_core.admin.layers.in_pool" : "pwp_core.admin.layers.not_in_pool"))
+                        .style(in ? UIButton.Style.ACCENT : UIButton.Style.DARK)
+                        .icon(in ? UIIcon.CHECK : UIIcon.CLOSE);
+                next.setEnabled(!id.equals(nextLayer()));
+                start.setEnabled(phase() == Phase.IDLE || phase() == Phase.VOTE);
+            });
+            f.draw(rowH, (g, b) -> drawLayer(g, b, idx)).buttons(pool, next, start);
+        }
     }
 
     @Override

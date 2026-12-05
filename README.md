@@ -181,6 +181,12 @@ powershell -ExecutionPolicy Bypass -File tools\pwp-prism.ps1 -Build
    ```
    `"skirmish"` в `modes` добавляет «Стычку» в голосование, `"training": {}` — «Стрельбище» (тренировка без счёта). RAAS (случайная цепочка точек) доступен на любой карте. Это малый режим: точки берутся в любом порядке,
    техники нет. AAS и Invasion доступны всегда.
+
+   **Слои (необязательно).** Без `layers` у карты по слою на каждый режим (день, ясно). Ночь, туман, дождь, свои
+   стороны и рамки онлайна — массив `"layers"`, по объекту на слой:
+   `{ "id": "моякарта_aas_night", "mode": "aas", "time": "night", "weather": "fog", "nvg": "all", "minPlayers": 16 }`
+   (время `dawn|day|dusk|night`, погода `clear|rain|storm|fog|snow`, ПНВ `none|leaders|all`; ещё `pattern`, `factions`,
+   `fog`, `cycle`, `weight`, `event`). Проверка — `py -3 tools/pwp_doctor.py`; всё о слоях — `docs/LAYERS_PLAN.md`.
 3. **Раскладка в редакторе.** Зайди на матч-сервер с этой картой (op 2+ или роль admin), нажми Esc и выбери
    «Редактор карты». Там нужно:
    - мейны BLUE/RED: два угла ЛКМ/ПКМ по блокам в режиме «Ставить в мире»;

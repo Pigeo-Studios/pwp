@@ -2122,5 +2122,11 @@
     "pwpwarfare.director.take.reset": "Сброс",
     "pwpwarfare.director.take.rec": "запись %s",
     "pwpwarfare.director.take.ready": "ботов %s · машин %s",
-    "pwpwarfare.director.take.not_taken": "Дубль не запомнен"
+    "pwpwarfare.director.take.not_taken": "Дубль не запомнен",
+    "key.pwpwarfare.nvg": "ПНВ (ночь)",
+    "pwpwarfare.nvg.hint": "ПНВ — %s",
+    "pwpwarfare.nvg.denied.day": "ПНВ — только в ночном бою",
+    "pwpwarfare.nvg.denied.none": "На этом слое ПНВ нет",
+    "pwpwarfare.nvg.denied.leaders": "На этом слое ПНВ только у лидеров отрядов и звеньев",
+    "pwpwarfare.nvg.denied.dead": "ПНВ недоступен, пока вы мертвы"
 }

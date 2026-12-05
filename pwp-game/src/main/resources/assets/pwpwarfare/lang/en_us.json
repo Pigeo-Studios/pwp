@@ -2122,5 +2122,11 @@
     "pwpwarfare.director.take.reset": "Reset",
     "pwpwarfare.director.take.rec": "REC %s",
     "pwpwarfare.director.take.ready": "bots %s · vehicles %s",
-    "pwpwarfare.director.take.not_taken": "Take not remembered"
+    "pwpwarfare.director.take.not_taken": "Take not remembered",
+    "key.pwpwarfare.nvg": "Night vision (night)",
+    "pwpwarfare.nvg.hint": "NVG — %s",
+    "pwpwarfare.nvg.denied.day": "NVGs only work in night matches",
+    "pwpwarfare.nvg.denied.none": "No NVGs on this layer",
+    "pwpwarfare.nvg.denied.leaders": "On this layer NVGs are for squad and fireteam leaders only",
+    "pwpwarfare.nvg.denied.dead": "NVGs are unavailable while dead"
 }

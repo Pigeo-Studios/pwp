@@ -137,5 +137,7 @@
     "pwp_lobby.msg.seeding_warmup": "Only %s players in the lobby — warm-up. Once %s are here — %s more minutes, then a real battle",
     "pwp_lobby.msg.queue_expired": "You waited 15 minutes — left the queue. Join again from the lobby menu",
     "pwp_lobby.msg.queue_position": "Queue to the match: %s of %s",
-    "pwp_lobby.msg.queue_joined": "The match is full (%2$s/%3$s) — you are #%1$s in the queue, we will move you automatically"
+    "pwp_lobby.msg.queue_joined": "The match is full (%2$s/%3$s) — you are #%1$s in the queue, we will move you automatically",
+    "pwp_lobby.msg.layer_vote_started": "Layer vote: %s",
+    "pwp_lobby.msg.layer_winner": "Next match: %s"
 }
