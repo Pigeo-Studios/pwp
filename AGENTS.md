@@ -124,7 +124,7 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 - Discord-сервер — раскладка `bots/discord_layout.json` → `bots/discord_setup.py` (сухой прогон по умолчанию, `--apply`,
   ничего не удаляет; ID — `discord_layout_state.json`, боты читают через `community_ids.cfg_id`); тексты закрепов,
   отсчёта открытия (`launch_countdown.py`, `LAUNCH_AT`) и TG-чата — `bots/community_texts/`. Тесты ботов —
-  из `bots/`: `py -3 -m unittest test_community test_news_feed test_seeding_call test_reports_feed`.
+  из `bots/`: `py -3 -m unittest test_community test_news_feed test_seeding_call test_reports_feed test_clan_bridge test_tournament_feed`.
 - Ключ `match_history` — `match_id` (schema.sql), в старых БД core — `id`: в SQL только `MatchHistorySchema.id()`.
 - Новые таблицы — `CREATE TABLE IF NOT EXISTS` в `DatabaseManager` (+ `.sql` в `core-service/sql`). **Удалять таблицы/данные — только с «ок» владельца.** Импорт SQL с кириллицей — `cmd /c "mysql … < file.sql"`, не PowerShell-пайп.
 
