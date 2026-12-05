@@ -1,0 +1,17 @@
+# pwp-vps: сайт, веб-модерация и API core за HTTPS. pwp.example.com — заглушка: замените на свой домен
+# (`bash setup.sh --domain <домен>` делает это сам). Сертификат Caddy получает сам: A-запись домена должна
+# указывать на сервер, порты 80 и 443 — быть открыты. Рабочий файл — /etc/caddy/Caddyfile,
+# после правки: `systemctl reload caddy`.
+pwp.example.com {
+	reverse_proxy 127.0.0.1:8080
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+	}
+
+	# Веб-модерация извне не нужна — уберите «#» в двух строках ниже:
+	# @admin path /api/v1/admin/* /admin/*
+	# respond @admin 403
+}

@@ -26,6 +26,9 @@
 | `setup.sh` не открывает 80/443, не ставит Caddy, Python, службы ботов и планировщика | сайт, лаунчер и боты не работают | шаги ниже |
 | `upload.ps1` выкладывает 3 jar, без `uncomplicated-fpv` | после правок дронов на сервере старый jar | класть вручную в лобби и шаблон |
 
+Строки про `authlib-injector`, SSH-ключ, 80/443, Python, службы и `upload.ps1` исправлены скриптами `tools/vps/`
+(05.12.2026, на Linux не запускались) — порядок действий в [VPS_DEPLOY.md](VPS_DEPLOY.md).
+
 ## Что крутится и сколько ест
 
 | Часть | Память | Откуда цифра |
@@ -194,67 +197,10 @@ OOMScoreAdjust=-500
 0. Дождаться правок из таблицы «Что сломается», купить домен, провести тест из РФ.
 1. **Заказать** AX42 (HEL или FSN) — аккаунт, оплата и SSH-ключ за вами.
 2. **ОС:** Ubuntu 24.04, вход по ключу, два NVMe в RAID1. DNS: A-запись домена на IP сервера.
-3. **Настройка** — с ПК из папки репозитория:
-
-```powershell
-scp -r tools\vps root@<IP>:/root/pwp-vps
-```
-
-```powershell
-ssh root@<IP> "bash /root/pwp-vps/setup.sh"
-```
-
-   Затем на сервере от root — ключ для `pwp`, порты, Caddy и Python:
-
-```bash
-install -d -m 700 -o pwp -g pwp /opt/pwp/.ssh
-install -m 600 -o pwp -g pwp /root/.ssh/authorized_keys /opt/pwp/.ssh/authorized_keys
-ufw allow 80/tcp && ufw allow 443/tcp
-apt-get install -y caddy python3-venv
-```
-
-4. **Forge и файлы** — [VPS_DEPLOY.md](VPS_DEPLOY.md), шаги 2–5, плюс `authlib-injector` и `rcon.port=35575`.
-5. **Выкладка** (повторять при каждом обновлении):
-
-```powershell
-tools\vps\upload.ps1 -Target pwp@<IP> -Build
-```
-
-```powershell
-ssh root@<IP> systemctl restart pwp-core pwp-lobby
-```
-
-6. **Caddy** — `/etc/caddy/Caddyfile`, затем `systemctl reload caddy` (сертификат выпустит сам):
-
-```
-<домен> {
-	reverse_proxy 127.0.0.1:8080
-	header {
-		Strict-Transport-Security "max-age=31536000; includeSubDomains"
-		X-Content-Type-Options "nosniff"
-		X-Frame-Options "DENY"
-	}
-}
-```
-
-   Так наружу виден и `/api/v1/admin/*` (его защищает ключ или сессия админа). Если веб-модерация извне не нужна,
-   закройте этот путь в Caddy. Порт 8080 в файрволе не открывать.
-7. **Боты и планировщик:** скопировать `bots/`, `pwp-scheduler/`, сделать для них службы systemd (готовых в репо нет).
-   `config.py` и токены переносить напрямую, не через git и чаты.
-8. **Лимиты systemd** из раздела выше.
-9. **Копия БД наружу** — задача Планировщика Windows раз в день:
-
-```powershell
-New-Item -ItemType Directory -Force "$env:USERPROFILE\pwp-backups"
-```
-
-```powershell
-scp "pwp@<IP>:/opt/pwp/backups/pwp_core-*.sql.gz" "$env:USERPROFILE\pwp-backups"
-```
-
-   `secrets.env` и `core/config.json` один раз сохранить в менеджер паролей.
-10. **Проверка:** вход через лаунчер → лобби → матч → итоги → лобби 3 раза; **60–99 ботов, MSPT < 40**; 12 матчей
-    подряд (порты); тест из РФ; на следующий день в `pwp-backups` на ПК есть дамп.
+3. **Развернуть** по [VPS_DEPLOY.md](VPS_DEPLOY.md): всё делают скрипты `tools/vps/` — SSH-ключ для `pwp`, порты, Caddy,
+   службы (в том числе боты и планировщик), лимиты памяти из раздела выше, настройки серверов и core, новая база,
+   копия дампа на ПК, мониторинг.
+4. **Проверка:** раздел 12 инструкции; **60–99 ботов, MSPT < 40**; 12 матчей подряд (порты); тест из РФ.
 
 ## Что не проверено
 

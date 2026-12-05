@@ -381,6 +381,7 @@ CREATE TABLE skin_definitions (
     rarity VARCHAR(16) NOT NULL DEFAULT 'COMMON',
     model_path VARCHAR(255),
     image_url VARCHAR(255),
+    price INT NOT NULL DEFAULT 0,  -- цена в магазине; без неё не загружался seed_skins.sql
     enabled BOOLEAN NOT NULL DEFAULT TRUE,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );

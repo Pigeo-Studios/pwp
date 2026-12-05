@@ -1,14 +1,23 @@
 [Unit]
-Description=PWP core-service (HTTP API + MySQL)
+Description=PWP core-service (HTTP API + MariaDB)
 After=network-online.target mariadb.service
+Wants=network-online.target
 Requires=mariadb.service
+ConditionPathExists=/opt/pwp/core/core-service.jar
+ConditionPathExists=/opt/pwp/core/config.json
 
 [Service]
 User=pwp
 WorkingDirectory=/opt/pwp/core
+Environment=LANG=C.UTF-8
 ExecStart=/usr/bin/java -Xmx1G -jar /opt/pwp/core/core-service.jar /opt/pwp/core/config.json
+SuccessExitStatus=143
 Restart=on-failure
 RestartSec=10
+# docs/HOSTING_PLAN.md: до 1,5 ГБ; убивать при нехватке памяти последним
+MemoryHigh=1536M
+MemoryMax=2G
+OOMScoreAdjust=-500
 
 [Install]
 WantedBy=multi-user.target

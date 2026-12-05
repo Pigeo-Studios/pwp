@@ -12,7 +12,7 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 | Подготовка к закрытой бете по шагам: что решить, что положить на сервер | `docs/BETA_PREP.md` |
 | Сообщество к открытию: Discord, Telegram, ролики, набор игроков | `docs/COMMUNITY_LAUNCH.md` |
 | Сервер одной командой, карта за 10 минут, правила `community` | `README.md` |
-| Развёртка на Linux-VPS (службы, бэкап БД, выкладка) | `docs/VPS_DEPLOY.md`, `tools/vps/` |
+| Развёртка на Linux-VPS с нуля (`setup.sh` → `upload.ps1` → `configure.sh` → `init-db.sh`, службы, консоль `/run/pwp/lobby.in`, копии БД) | `docs/VPS_DEPLOY.md`, `tools/vps/` |
 | Какой сервер брать, что мешает переезду (зашитый адрес, порты, RCON) | `docs/HOSTING_PLAN.md` |
 
 История решений и инцидентов — в git (`git log`, старые версии этого файла). Здесь только то, что нужно соблюдать.
@@ -70,6 +70,8 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
   выключен (в `server.properties` матча). Команда запуска — `MatchLaunch` (Windows — `.\run.bat`, не голое имя:
   при `NoDefaultCurrentDirectoryInExePath` cmd его не найдёт). VPS — `tools\vps\upload.ps1 -Target pwp@<IP> -Build`.
 - JDK 17: `-Dorg.gradle.java.home=<JDK17>`; Pwpfiles по умолчанию `../Pwpfiles` (или `PWPFILES_DIR`). Новый compileOnly-жарник — добавить в sparse-checkout CI (`.github/workflows/build.yml`).
+- Сервер Linux настраивают только скрипты `tools/vps/` (файлы там руками не правят): новый jar, SQL начальной базы,
+  настройка сервера или служба — дописать в `upload.ps1`/`apply-upload.sh`/`configure.sh`/`init-db.sh`/`setup.sh`.
 - Обфускация релиза — `gradlew obfuscatePwpMods` (`proguard.pro`). Добавил `Class.forName`/рефлексию или Gson-маппинг POJO по именам полей — **добавь keep в `proguard.pro`**. Миксин-пакеты, `@Mod`, enum, `voicechat` уже в keep.
 - Лаунчер (отдельный репо): сборка только `npm run tauri build` (голый `cargo build` даёт exe, открывающий localhost). Ганпаки zip — не PowerShell `Compress-Archive` (пути с `\` ломают TaCZ).
 
