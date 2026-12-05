@@ -6,11 +6,8 @@ import com.pwp.coreclient.gui.theme.PWPTheme.Spacing;
 import com.pwp.coreclient.gui.theme.PWPTheme.Styles;
 import com.pwp.coreclient.ui.layout.Rect;
 import java.util.function.BooleanSupplier;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 
@@ -23,6 +20,7 @@ public class UIToggle extends UIWidget {
     private final BooleanSupplier value;
     private final Runnable onToggle;
     private final UIAnim knob = new UIAnim(0F, Animations.DURATION_KNOB, UIAnim.EASE_OUT_CUBIC);
+    private boolean hoverSound;
     private final UIAnim hover = new UIAnim(0F, Animations.DURATION_FAST, UIAnim.EASE_OUT_CUBIC);
     private boolean init;
 
@@ -41,7 +39,9 @@ public class UIToggle extends UIWidget {
             init = true;
         } else knob.to(on ? 1F : 0F);
         float k = knob.value();
-        float h = hover.to(enabled && isMouseOver(mouseX, mouseY) ? 1F : 0F).value();
+        boolean hovered = enabled && isMouseOver(mouseX, mouseY);
+        hoverSound = UISound.hoverEdge(hoverSound, hovered);
+        float h = hover.to(hovered ? 1F : 0F).value();
         int sw = Spacing.SWITCH_W;
         int sh = Math.min(height, Spacing.SWITCH_H);
         Rect sr = Rect.of(x + width - sw, y + (height - sh) / 2, sw, sh);
@@ -73,7 +73,7 @@ public class UIToggle extends UIWidget {
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
         if (!enabled || button != 0 || !isMouseOver(mx, my)) return false;
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+        UISound.click();
         onToggle.run();
         return true;
     }

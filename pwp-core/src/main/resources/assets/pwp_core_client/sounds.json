@@ -1,0 +1,5 @@
+{
+  "ui.hover": { "category": "master", "sounds": [ { "name": "pwp_core_client:ui/ui_hover" } ] },
+  "ui.click": { "category": "master", "sounds": [ { "name": "pwp_core_client:ui/ui_click" } ] },
+  "ui.open": { "category": "master", "sounds": [ { "name": "pwp_core_client:ui/ui_open" } ] }
+}

@@ -60,6 +60,9 @@ public final class CoreUiFixtures {
         UiGallery.register(
                 "core.shop", () -> com.pwp.coreclient.gui.screens.PWPShopScreen.preview(UiGallery.emptyData()));
         UiGallery.register("core.hub", com.pwp.coreclient.gui.screens.PWPHubScreen::preview);
+        UiGallery.register("core.hub.admin", () -> com.pwp.coreclient.gui.screens.PWPHubScreen.preview("admin", ""));
+        UiGallery.register(
+                "core.hub.search", () -> com.pwp.coreclient.gui.screens.PWPHubScreen.preview("home", "кейс"));
         UiGallery.register(
                 "core.community",
                 () -> com.pwp.coreclient.gui.screens.PWPCommunityScreen.preview(UiGallery.emptyData()));

@@ -36,6 +36,7 @@ public final class WarfareHubEntries {
     }
 
     public static void register() {
+        WarfareHubTiles.register();
         PwpHub.register(
                 PwpHub.Section.PLAY,
                 "deploy",

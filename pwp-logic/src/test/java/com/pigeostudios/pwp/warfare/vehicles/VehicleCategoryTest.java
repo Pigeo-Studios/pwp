@@ -20,5 +20,8 @@ class VehicleCategoryTest {
         assertEquals("tank_r", VehicleCategory.icon(VehicleCategory.ofLegacyType("TANK"), false));
         assertEquals("attack_helo_g", VehicleCategory.icon(VehicleCategory.ofLegacyType("CAS Helicopter"), true));
         assertEquals("light_veh_g", VehicleCategory.icon(VehicleCategory.ofLegacyType("DEFAULT"), true));
+        // своя поставленная мина — значок мины, не лёгкой машины
+        assertEquals("mine_g", VehicleCategory.icon(VehicleCategory.ofLegacyType("Mine"), true));
+        assertEquals("mine_r", VehicleCategory.icon(VehicleCategory.ofLegacyType("Mine"), false));
     }
 }

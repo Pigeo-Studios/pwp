@@ -712,7 +712,6 @@
     "pwp_core.reserved.full": "Матч заполнен — вернитесь в лобби, там вы встанете в очередь",
     "pwp_core.pause.hub": "Меню PWP",
     "pwp_core.hub.title": "Меню PWP",
-    "pwp_core.hub.footer": "Всё в одном месте · Esc — назад",
     "pwp_core.hub.section.play": "Игра",
     "pwp_core.hub.section.profile": "Профиль",
     "pwp_core.hub.section.community": "Сообщество",
@@ -951,5 +950,17 @@
     "pwp_core.skin.finish.off": "Проба отделки снята — вернулась надетая",
     "pwp_core.skin.finish.set": "Проба: %s, износ %s (%s) — до перезахода",
     "pwp_core.faction.germany": "Германия",
-    "pwp_core.faction.militia": "Ополчение"
+    "pwp_core.faction.militia": "Ополчение",
+    "pwp_core.ui_settings.hover_sound": "Звук наведения",
+    "pwp_core.ui_settings.hover_sound.tip": "Тихий глухой щелчок, когда мышь заходит на кнопку. Клик по кнопке звучит всегда.",
+    "pwp_core.hub.page.home": "Главная",
+    "pwp_core.hub.now": "Сейчас",
+    "pwp_core.hub.level": "Ур. %s",
+    "pwp_core.hub.footer.type": "Печатай — поиск по меню",
+    "pwp_core.hub.footer.search": "Поиск: %s · Enter — открыть первое",
+    "pwp_core.hub.footer.esc": "Esc — назад",
+    "pwp_core.hub.search.empty": "Ничего по запросу «%s»",
+    "pwp_core.hub.search.empty.hint": "Backspace — стереть букву, Esc — сбросить поиск",
+    "pwp_core.hub.quests.live": "Выполнено %s из %s",
+    "pwp_core.hub.arsenal.live": "%s Coins"
 }

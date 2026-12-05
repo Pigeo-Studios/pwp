@@ -479,6 +479,8 @@
     "pwpwarfare.vehicle.category.transport": "Transport",
     "pwpwarfare.vehicle.category.supply": "Logistics",
     "pwpwarfare.vehicle.category.mrap": "MRAP",
+    "pwpwarfare.vehicle.category.mine": "Mine",
+    "gui.pwpwarfare.map.vehicle.own_mine": "Friendly mine — avoid it",
     "pwpwarfare.vehicle.category.apc": "APC",
     "pwpwarfare.vehicle.category.ifv": "IFV",
     "pwpwarfare.vehicle.category.tank": "Tank",
@@ -1959,5 +1961,14 @@
     "pwpwarfare.division.usa.combined": "Combined Arms",
     "pwpwarfare.division.usa.light": "Motorized",
     "pwpwarfare.division.usa.logistics": "Logistics",
-    "pwpwarfare.division.usa.mechanized": "Mechanized"
+    "pwpwarfare.division.usa.mechanized": "Mechanized",
+    "gui.pwpwarfare.hub.deploy.dead": "Killed — pick a spawn and get back in",
+    "gui.pwpwarfare.hub.deploy.downed": "Wounded — waiting for a medic",
+    "gui.pwpwarfare.hub.deploy.team": "Pick a team",
+    "gui.pwpwarfare.hub.deploy.squad": "Join a squad",
+    "gui.pwpwarfare.hub.deploy.role": "Pick a role",
+    "gui.pwpwarfare.hub.deploy.take_kit": "Take your kit",
+    "gui.pwpwarfare.hub.deploy.go_main": "Go back to main base for your kit",
+    "gui.pwpwarfare.hub.deploy.wait_start": "Battle in %s — stay with your squad",
+    "gui.pwpwarfare.hub.deploy.fight": "Equipped — go fight"
 }

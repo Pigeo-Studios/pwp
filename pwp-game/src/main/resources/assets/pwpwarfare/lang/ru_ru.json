@@ -479,6 +479,8 @@
     "pwpwarfare.vehicle.category.transport": "Транспорт",
     "pwpwarfare.vehicle.category.supply": "Логистика",
     "pwpwarfare.vehicle.category.mrap": "Бронеавтомобиль",
+    "pwpwarfare.vehicle.category.mine": "Мина",
+    "gui.pwpwarfare.map.vehicle.own_mine": "Своя мина — не наезжать",
     "pwpwarfare.vehicle.category.apc": "БТР",
     "pwpwarfare.vehicle.category.ifv": "БМП",
     "pwpwarfare.vehicle.category.tank": "Танк",
@@ -1959,5 +1961,14 @@
     "pwpwarfare.division.usa.combined": "Общевойсковая",
     "pwpwarfare.division.usa.light": "Моторизованная",
     "pwpwarfare.division.usa.logistics": "Тыловая (логистика)",
-    "pwpwarfare.division.usa.mechanized": "Механизированная"
+    "pwpwarfare.division.usa.mechanized": "Механизированная",
+    "gui.pwpwarfare.hub.deploy.dead": "Убит — выбери точку и вернись в бой",
+    "gui.pwpwarfare.hub.deploy.downed": "Ранен — ждёшь медика",
+    "gui.pwpwarfare.hub.deploy.team": "Выбери команду",
+    "gui.pwpwarfare.hub.deploy.squad": "Вступи в отряд",
+    "gui.pwpwarfare.hub.deploy.role": "Выбери роль",
+    "gui.pwpwarfare.hub.deploy.take_kit": "Возьми снаряжение",
+    "gui.pwpwarfare.hub.deploy.go_main": "Вернись в главную базу за снаряжением",
+    "gui.pwpwarfare.hub.deploy.wait_start": "Бой через %s — держись отряда",
+    "gui.pwpwarfare.hub.deploy.fight": "Снаряжён — в бой"
 }
