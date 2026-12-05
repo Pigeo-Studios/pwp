@@ -44,6 +44,9 @@ public final class ClientLayerSky {
             GLFW.GLFW_KEY_N,
             "key.categories.pwpwarfare");
 
+    /** Клавиша ПНВ шлемов WRB-Armor ({@code warbornrenewed}). */
+    private static final String WRB_NVG_KEY = "key.warbornrenewed.nvg_toggle";
+
     /** Зелёный фильтр ПНВ поверх мира (под HUD). */
     private static final int NVG_TINT = 0x3818FF40;
     /** Тёмная виньетка ПНВ по краям — «труба» прибора. */
@@ -127,9 +130,22 @@ public final class ClientLayerSky {
         Minecraft mc = Minecraft.getInstance();
         while (NVG_KEY.consumeClick()) {
             // вне слоя (лобби, старый матч) клавиша молчит: на ней ничего нет
-            if (sky != null && mc.player != null) PacketHandler.INSTANCE.sendToServer(new LayerSkyService.NvgToggle());
+            if (sky == null || mc.player == null || helmetKeyDoesIt(mc)) continue;
+            PacketHandler.INSTANCE.sendToServer(new LayerSkyService.NvgToggle());
         }
         capGamma(mc);
+    }
+
+    /**
+     * В шлеме WRB с ПНВ клавиша мода на той же кнопке (в сборке обе на N) сама опускает очки, сервер подхватывает NBT
+     * шлема ({@code LayerSkyService.syncHelmets}). Свой запрос в этом случае переключил бы очки второй раз — назад.
+     */
+    private static boolean helmetKeyDoesIt(Minecraft mc) {
+        if (com.pigeostudios.pwp.warfare.util.NvgHelmets.worn(mc.player).isEmpty()) return false;
+        for (KeyMapping k : mc.options.keyMappings) {
+            if (WRB_NVG_KEY.equals(k.getName())) return !k.isUnbound() && k.same(NVG_KEY);
+        }
+        return false;
     }
 
     /** Ночью «Яркость» не выше {@link LayerSky#NIGHT_GAMMA_CAP}: свою настройку игрок получит обратно после боя. */

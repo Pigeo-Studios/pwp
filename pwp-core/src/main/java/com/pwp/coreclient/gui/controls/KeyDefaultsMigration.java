@@ -43,6 +43,10 @@ public final class KeyDefaultsMigration {
         Minecraft mc = Minecraft.getInstance();
         if (mc.options == null) return;
         done = true;
+        if (fixConflicts(mc)) {
+            KeyMapping.resetMapping();
+            mc.options.save();
+        }
         Path flag = mc.gameDirectory.toPath().resolve("config").resolve("pwp_keys_migrated.txt");
         try {
             String applied = Files.isRegularFile(flag) ? Files.readString(flag).trim() : "";
@@ -175,6 +179,19 @@ public final class KeyDefaultsMigration {
         changed |= move(find(mc, "key.saveToolbarActivator"), InputConstants.getKey("key.keyboard.c"), none);
         changed |= move(find(mc, "key.loadToolbarActivator"), InputConstants.getKey("key.keyboard.x"), none);
         return changed;
+    }
+
+    /**
+     * Конфликты с клавишами PWP, которые проверяются при каждом запуске (не по флагу версии): мод могут поставить в
+     * сборку позже. Фонарь TACZ Open Lights по умолчанию на K — там меню отряда и роли; уходит на U (свободна).
+     */
+    private static boolean fixConflicts(Minecraft mc) {
+        KeyMapping squadMenu = find(mc, "key.pwpwarfare.open_squad_menu");
+        if (squadMenu == null || squadMenu.isUnbound()) return false;
+        return move(
+                find(mc, "key.taczflashierflashlights.toggle"),
+                squadMenu.getKey(),
+                InputConstants.getKey("key.keyboard.u"));
     }
 
     /** Снять {@code id}, если он стоит на той же клавише, что и {@code keep}. */
