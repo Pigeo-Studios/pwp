@@ -22,8 +22,6 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameRules;
 import net.minecraftforge.event.TickEvent;
@@ -41,8 +39,9 @@ import org.slf4j.LoggerFactory;
  * Небо матча по слою ({@code map_config.layer}, пишет лобби — {@code docs/LAYERS_PLAN.md}): время суток стоит (или
  * медленно идёт), погода держится весь матч, молнии грозы безвредны; клиентам — параметры слоя для тумана, потолка
  * яркости и ПНВ ({@link Sky}). ПНВ — клавиша клиента → {@link NvgToggle}: сервер сам проверяет право по слою (все или
- * лидеры) и включает скрытый эффект ночного зрения. ПНВ-шлемы WRB ({@link NvgHelmets}) — те же правила: очки шлема и
- * клавиша N ведут к одному состоянию.
+ * лидеры) и шлёт {@link NvgState}; картинку прибора (усиление света, зерно, труба) рисует клиент. Ванильное ночное
+ * зрение не выдаётся: оно освещает мир целиком, как днём. ПНВ-шлемы WRB ({@link NvgHelmets}) — те же правила: очки
+ * шлема и клавиша N ведут к одному состоянию, в шлеме картинку рисует шейдер мода.
  *
  * <p>Применение идемпотентно: предпрогрев и перезапуск карты админом зовут {@link #apply} повторно. Раз в секунду
  * сервер возвращает время, погоду и правила, если их сбили ({@code /time set}, чужой мод, {@code MatchConfigLoader}
@@ -51,8 +50,6 @@ import org.slf4j.LoggerFactory;
 @Mod.EventBusSubscriber(modid = "pwpwarfare")
 public final class LayerSkyService {
     private static final Logger LOG = LoggerFactory.getLogger(LayerSkyService.class);
-    /** Эффект ПНВ продлевается раз в секунду до этой длины (меньше 200 тиков ваниль начинает мерцать). */
-    private static final int NVG_TICKS = 400;
 
     private static volatile Layer current;
     private static long appliedAt;
@@ -126,6 +123,12 @@ public final class LayerSkyService {
         if (event.getEntity() instanceof ServerPlayer p) send(p);
     }
 
+    /** Вышел — ПНВ выключен (после входа клиент начинает с выключенным). */
+    @SubscribeEvent
+    public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
+        nvgOn.remove(event.getEntity().getUUID());
+    }
+
     /** Молнии грозы — только вспышка и гром: без урона, поджога и превращений. */
     @SubscribeEvent
     public static void onLightning(EntityStruckByLightningEvent event) {
@@ -158,9 +161,9 @@ public final class LayerSkyService {
     static void toggle(ServerPlayer p) {
         UUID id = p.getUUID();
         ItemStack helmet = NvgHelmets.worn(p);
-        if (nvgOn.remove(id)) {
+        if (nvgOn.contains(id)) {
             NvgHelmets.setDown(helmet, false);
-            p.removeEffect(MobEffects.NIGHT_VISION);
+            setOn(p, false);
             return;
         }
         String deny = nvgDenied(p);
@@ -169,12 +172,11 @@ public final class LayerSkyService {
             return;
         }
         NvgHelmets.setDown(helmet, true);
-        nvgOn.add(id);
-        give(p);
+        setOn(p, true);
     }
 
     /**
-     * Очки ПНВ-шлемов WRB по правилам слоя: опустил своей клавишей мода — сервер даёт ночное зрение, если слой
+     * Очки ПНВ-шлемов WRB по правилам слоя: опустил своей клавишей мода — сервер включает ПНВ, если слой
      * разрешает, иначе поднимает очки с причиной; поднял — ПНВ выключен.
      */
     private static void syncHelmets(MinecraftServer server) {
@@ -190,21 +192,21 @@ public final class LayerSkyService {
                     PlayerFeedback.deny(p, deny);
                     continue;
                 }
-                nvgOn.add(p.getUUID());
-                give(p);
+                setOn(p, true);
             } else if (!down && on) {
-                nvgOn.remove(p.getUUID());
-                p.removeEffect(MobEffects.NIGHT_VISION);
+                setOn(p, false);
             }
         }
     }
 
-    private static void give(ServerPlayer p) {
-        // скрытый эффект: без частиц и значка — ПНВ рисует клиент (зелёный фильтр)
-        p.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, NVG_TICKS, 0, false, false, false));
+    /** Состояние ПНВ игрока → клиенту (картинку прибора рисует он). */
+    private static void setOn(ServerPlayer p, boolean on) {
+        if (on) nvgOn.add(p.getUUID());
+        else nvgOn.remove(p.getUUID());
+        PacketHandler.INSTANCE.send(PacketDistributor.PLAYER.with(() -> p), new NvgState(on));
     }
 
-    /** Раз в секунду: продлить ПНВ включившим (право могло пропасть — снять). */
+    /** Раз в секунду: право могло пропасть (умер, перестал быть лидером) — снять ПНВ и поднять очки шлема. */
     private static void refreshNvg(MinecraftServer server) {
         if (nvgOn.isEmpty()) return;
         for (UUID id : List.copyOf(nvgOn)) {
@@ -214,12 +216,9 @@ public final class LayerSkyService {
                 continue;
             }
             if (nvgDenied(p) != null) {
-                nvgOn.remove(id);
                 NvgHelmets.setDown(NvgHelmets.worn(p), false);
-                p.removeEffect(MobEffects.NIGHT_VISION);
-                continue;
+                setOn(p, false);
             }
-            give(p);
         }
     }
 
@@ -285,6 +284,22 @@ public final class LayerSkyService {
         }
     }
 
+    /** ПНВ игрока включён/выключен (только ему самому). */
+    public record NvgState(boolean on) implements Net.S2C {
+        public static void encode(NvgState m, FriendlyByteBuf b) {
+            b.writeBoolean(m.on);
+        }
+
+        public static NvgState decode(FriendlyByteBuf b) {
+            return new NvgState(b.readBoolean());
+        }
+
+        @Override
+        public void handleClient() {
+            com.pigeostudios.pwp.warfare.client.ClientLayerSky.nvgState(on);
+        }
+    }
+
     /** Клавиша ПНВ: включить/выключить. Право проверяет сервер. */
     public record NvgToggle() implements Net.C2S {
         public static void encode(NvgToggle m, FriendlyByteBuf b) {}
@@ -303,6 +318,7 @@ public final class LayerSkyService {
         return new Net.Registrar(ch, id)
                 .s2c(Sky.class, Sky::encode, Sky::decode)
                 .c2s(NvgToggle.class, NvgToggle::encode, NvgToggle::decode)
+                .s2c(NvgState.class, NvgState::encode, NvgState::decode)
                 .nextId();
     }
 }

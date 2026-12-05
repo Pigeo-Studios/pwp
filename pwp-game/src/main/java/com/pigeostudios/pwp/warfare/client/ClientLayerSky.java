@@ -14,13 +14,14 @@ import net.minecraft.client.OptionInstance;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.world.effect.MobEffects;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.level.material.FogType;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
 import net.minecraftforge.client.event.RenderGuiEvent;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
 import net.minecraftforge.client.event.ViewportEvent;
 import net.minecraftforge.client.settings.KeyConflictContext;
 import net.minecraftforge.event.TickEvent;
@@ -31,7 +32,8 @@ import org.lwjgl.glfw.GLFW;
 /**
  * Небо слоя на клиенте ({@link LayerSkyService.Sky}): туман слоя (дальность одна на всех — {@link LayerSky}), серая
  * дымка «Тумана», потолок яркости ночью (настройка «Яркость» не превращает ночь в день) и ПНВ — клавиша (N) → сервер
- * проверяет право → скрытый эффект ночного зрения, клиент рисует зелёный фильтр. Время и погоду мира ставит сервер.
+ * проверяет право → {@link LayerSkyService.NvgState} → картинка прибора {@link NvgPostEffect} (усиление света, зерно,
+ * труба, засветка). Время и погоду мира ставит сервер.
  */
 @OnlyIn(Dist.CLIENT)
 @Mod.EventBusSubscriber(modid = "pwpwarfare", value = Dist.CLIENT)
@@ -47,12 +49,22 @@ public final class ClientLayerSky {
     /** Клавиша ПНВ шлемов WRB-Armor ({@code warbornrenewed}). */
     private static final String WRB_NVG_KEY = "key.warbornrenewed.nvg_toggle";
 
-    /** Зелёный фильтр ПНВ поверх мира (под HUD). */
+    /** Запасной фильтр ПНВ (шейдер не загрузился): зелёный поверх мира, под HUD. */
     private static final int NVG_TINT = 0x3818FF40;
-    /** Тёмная виньетка ПНВ по краям — «труба» прибора. */
+    /** Тёмная виньетка запасного фильтра по краям. */
     private static final int NVG_EDGE = 0x70000800;
+    /** Прогрев трубки после включения, мс. */
+    private static final long NVG_WARMUP_MS = 450;
+    /** Дальность прибора в блоках: ясно / осадки (капли и брызги гасят картинку раньше). */
+    private static final float NVG_RANGE = 96F;
+
+    private static final float NVG_RANGE_WET = 64F;
 
     private static volatile LayerSkyService.Sky sky;
+    /** ПНВ включён (решает сервер, {@link LayerSkyService.NvgState}). */
+    private static volatile boolean nvgOn;
+
+    private static long nvgOnAt;
     /** Яркость игрока до потолка ночи; NaN — потолок не ставили. */
     private static double savedGamma = Double.NaN;
 
@@ -61,7 +73,19 @@ public final class ClientLayerSky {
     /** Пакет сервера: слой матча (пустой id — слоя нет). */
     public static void accept(LayerSkyService.Sky s) {
         sky = s == null || s.layer().isEmpty() ? null : s;
+        if (sky == null) nvgOn = false;
         if (!dark()) restoreGamma();
+    }
+
+    /** Пакет сервера: ПНВ включён/выключен. Звук — тонкий писк трубки (в шлеме WRB свой звук у мода). */
+    public static void nvgState(boolean on) {
+        if (on == nvgOn) return;
+        nvgOn = on;
+        Minecraft mc = Minecraft.getInstance();
+        LocalPlayer p = mc.player;
+        if (on) nvgOnAt = net.minecraft.Util.getMillis();
+        if (p == null || helmetDown(p)) return;
+        p.playSound(on ? SoundEvents.BEACON_ACTIVATE : SoundEvents.BEACON_DEACTIVATE, 0.25F, 2.0F);
     }
 
     /** Текущий слой матча или null. */
@@ -180,19 +204,36 @@ public final class ClientLayerSky {
     @SubscribeEvent
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         sky = null;
+        nvgOn = false;
         restoreGamma();
     }
 
-    /** Зелёный фильтр и виньетка, пока на игроке скрытый эффект ПНВ (дают только ночью). */
+    private static boolean helmetDown(LocalPlayer p) {
+        return com.pigeostudios.pwp.warfare.util.NvgHelmets.down(com.pigeostudios.pwp.warfare.util.NvgHelmets.worn(p));
+    }
+
+    /** Рисовать наш прибор: ночь, сервер включил, живой, очки шлема WRB не опущены (там картинка мода). */
+    private static boolean nvgVisible() {
+        if (!nvgOn || !dark()) return false;
+        LocalPlayer p = Minecraft.getInstance().player;
+        return p != null && p.isAlive() && !helmetDown(p);
+    }
+
+    /** Глубина мира для дальности прибора — до рук (их проход стирает глубину). */
+    @SubscribeEvent
+    public static void onRenderLevel(RenderLevelStageEvent event) {
+        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL && nvgVisible()) NvgPostEffect.captureDepth();
+    }
+
+    /** Картинка ПНВ поверх мира и рук, до HUD; шейдер недоступен — простой зелёный фильтр. */
     @SubscribeEvent
     public static void onRenderGui(RenderGuiEvent.Pre event) {
-        if (!dark()) return;
-        LocalPlayer p = Minecraft.getInstance().player;
-        if (p == null || !p.isAlive() || !p.hasEffect(MobEffects.NIGHT_VISION)) return;
-        // очки шлема WRB опущены — трубку рисует шейдер мода, свой фильтр не накладываем
-        if (com.pigeostudios.pwp.warfare.util.NvgHelmets.down(com.pigeostudios.pwp.warfare.util.NvgHelmets.worn(p))) {
-            return;
-        }
+        if (!nvgVisible()) return;
+        float warm = Math.min(1F, (net.minecraft.Util.getMillis() - nvgOnAt) / (float) NVG_WARMUP_MS);
+        float power = warm * warm * (3F - 2F * warm);
+        LayerSkyService.Sky s = sky;
+        float range = s != null && LayerWeather.of(s.weather()).precipitation() ? NVG_RANGE_WET : NVG_RANGE;
+        if (NvgPostEffect.render(power, range)) return;
         var g = event.getGuiGraphics();
         int w = event.getWindow().getGuiScaledWidth();
         int h = event.getWindow().getGuiScaledHeight();
