@@ -8,7 +8,7 @@ uniform sampler2D DiffuseSampler;
 uniform sampler2D DepthSampler;
 uniform vec2 InSize;
 uniform float Time;
-uniform float Gain;         // усиление яркости (лунный свет ~0,1 → ~0,45)
+uniform float Gain;         // усиление яркости (лунный свет ~0,05 → ~0,4)
 uniform float Power;        // 0..1 — прогрев трубки
 uniform float Range;        // дальность прибора в блоках
 uniform float Near;
@@ -92,7 +92,7 @@ void main() {
         }
     }
     avg /= 16.0;
-    float gain = Gain / (1.0 + 1.5 * max(0.0, avg * Gain - 1.2));
+    float gain = Gain / (1.0 + 1.2 * max(0.0, avg * Gain - 2.0));
 
     // дальность прибора: усиленная картинка тает с расстоянием (небо — без глубины, остаётся светлым)
     float vis = 1.0;
@@ -107,18 +107,21 @@ void main() {
     float x = L * gain * vis;
     x = x / (1.0 + x);
 
-    // засветка: ореол вокруг ярких точек (до усиления они уже почти белые)
-    vec2 px = 1.0 / InSize;
+    // засветка: яркие источники «пухнут» ореолом — три кольца, размер в долях высоты кадра (одинаково на любом экране)
+    vec2 unit = vec2(1.0 / aspect, 1.0);
     float glow = 0.0;
-    for (int i = 0; i < 8; i++) {
-        float a = 6.2831853 * float(i) / 8.0 + 0.39;
-        vec2 o = vec2(cos(a), sin(a));
-        glow += smoothstep(0.55, 1.0, lum(texture(DiffuseSampler, uv + o * px * 7.0).rgb));
-        glow += 0.6 * smoothstep(0.55, 1.0, lum(texture(DiffuseSampler, uv + o * px * 20.0).rgb));
+    for (int k = 0; k < 3; k++) {
+        float ring = k == 0 ? 0.008 : (k == 1 ? 0.022 : 0.045);
+        float w = k == 0 ? 1.0 : (k == 1 ? 0.85 : 0.65);
+        for (int i = 0; i < 12; i++) {
+            float a = 6.2831853 * float(i) / 12.0 + ring * 40.0;
+            vec2 o = vec2(cos(a), sin(a)) * ring * unit;
+            glow += w * smoothstep(0.40, 0.9, lum(texture(DiffuseSampler, uv + o).rgb));
+        }
     }
-    glow /= 12.8;
-    float hot = smoothstep(0.5, 0.95, L);
-    x = x + glow * 0.6 + hot * 0.35;
+    glow /= 12.0 * 2.5;
+    float hot = smoothstep(0.40, 0.9, L);
+    x = x + glow * 2.4 + hot * 0.6;
 
     // зерно трубки: 24 кадра/с, в темноте заметнее; редкие яркие искры
     float tf = floor(Time * 24.0);
@@ -130,7 +133,7 @@ void main() {
 
     // фосфор: зелёный (тёмное — зелёное, яркое — к бело-зелёному) или белый (серо-голубоватый)
     float xc = clamp(x, 0.0, 1.0);
-    vec3 green = vec3(0.10, 0.95, 0.32) * x + vec3(0.55, 0.22, 0.45) * xc * xc * xc;
+    vec3 green = vec3(0.10, 0.95, 0.32) * x + vec3(0.75, 0.30, 0.60) * xc * xc * xc * xc;
     vec3 white = vec3(0.80, 0.90, 1.00) * x + vec3(0.15, 0.10, 0.05) * xc * xc * xc;
     vec3 col = mix(green, white, Phosphor) * t.y;
 
