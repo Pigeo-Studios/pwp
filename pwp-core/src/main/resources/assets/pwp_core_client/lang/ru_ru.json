@@ -1002,5 +1002,7 @@
     "pwp_core.truce.end": "Перемирие окончено. Бой продолжается",
     "pwp_core.victory.event_tokens": "+%s (всего %s)",
     "pwp_core.victory.event_items": "Праздник: новых наград — %s, смотрите в «Арсенале»",
-    "pwp_core.snowball.hit": "Попадание! За сегодня: %s"
+    "pwp_core.snowball.hit": "Попадание! За сегодня: %s",
+    "pwp_core.hub.director.title": "Режиссёр",
+    "pwp_core.hub.director.desc": "Съёмка на ботах: киты, экипажи, колонна техники, пролёт камеры и дубли"
 }

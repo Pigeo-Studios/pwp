@@ -39,7 +39,9 @@ public class PacketHandler {
     // 23 — в TeamResult секунды кулдауна смены команды (причина с секундами в меню K)
     // 24 — прикапывание мин (MineBurialService)
     // 25 — наблюдение модератора (ObserverPackets)
-    private static final String PROTOCOL_VERSION = "27";
+    // 27 — раненый видит подъём, голосование за дивизию, строка командира
+    // 28 — «Режиссёр»: съёмка на ботах (DirectorPackets)
+    private static final String PROTOCOL_VERSION = "28";
 
     public static final SimpleChannel INSTANCE = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("pwpwarfare:main"),
@@ -419,6 +421,8 @@ public class PacketHandler {
         id = com.pigeostudios.pwp.warfare.server.DivisionVoteService.register(INSTANCE, id);
         // строка командира: сложить полномочия / снять кандидатуру (только C2S, старым клиентам не мешает)
         id = com.pigeostudios.pwp.warfare.squad.CommanderOfficeService.register(INSTANCE, id);
+        // 28 (04.12.2026): «Режиссёр» — киты, экипажи, колонна, дубль, сцены, погода, поза камеры (только C2S, ADMIN)
+        id = com.pigeostudios.pwp.warfare.director.DirectorPackets.register(INSTANCE, id);
     }
 
     private static String getFactionName(String currentFaction, boolean isBlue) {

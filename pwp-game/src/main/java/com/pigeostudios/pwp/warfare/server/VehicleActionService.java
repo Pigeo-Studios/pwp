@@ -468,7 +468,7 @@ public final class VehicleActionService {
      * как за потерю, а SBW высыпал груз на землю. Перед удалением — без штрафа и последнего урона, груз и запас
      * логистики очищаются (машина уходит в пул целиком).
      */
-    static void removeQuietly(Entity v) {
+    public static void removeQuietly(Entity v) {
         WarfareData d = WarfareData.of(v);
         d.remove(WarfareKeys.TICKET_PENALTY);
         d.remove(WarfareKeys.LAST_DAMAGER);

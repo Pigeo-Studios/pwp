@@ -382,6 +382,16 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
   AFK, воронка, наказания, роли, сторож пустого матча) — пропускай `Bots.isBot`; считает занятые места (онлайн,
   очередь, резерв, сидинг) — `Bots.slotCount`/`occupiesSlot`. Матч с ботами пишется в core (боты — игроки
   `BOT_NN`) только при включённой «Писать статистику в базу».
+- «Режиссёр» (съёмка на ботах, ADMIN+, карточка «Меню PWP», `docs/BOT_DIRECTOR.md`) — сервер `director/DirectorService`
+  (киты/наборы, сцены, дубль «Запомнить/Мотор!/Сброс», погода), вождение и наводчик `DirectorDrive`, пакеты
+  `DirectorPackets` (тип данных `director`); правила — `RouteDriver`/`SplinePath`/`CameraPath`/`DirectorScene`
+  (pwp-logic `warfare/director`). Ботом управляет только через `BotDirection` (мозг сам не ходит, пока `directed`).
+  Машину SBW ведёт `VehicleEntity.processInput(битовые клавиши)` на сервере; «без урона» — `SbwVehicleArmorMixin`
+  (`m_6469_`): обновил SBW — проверь оба. Сцены и наборы — вне мира (`~/pwp-director`, `-Dpwp.director.dir`): папку
+  матча стирают. Камера — только клиент (`client/director/DirectorCamera`, наблюдатель; первую позу ставит сервер —
+  `CameraAt`, иначе «moved too quickly»). Правило ожидания боя (удержание в мейне и т. п.) актёров пропускает —
+  `BotDirection.isDirected`. Прогон без рук — сценарий `-Dpwp.director.autotest=<файл>` (`DirectorAutoTest`, кадры в
+  `screenshots/director/`); журнал вождения на сервере — `-Dpwp.director.debug=true`.
 - Мотор FCP — только `FcpEngine` (рефлексия, FCP необязателен); раздел «Двигатель» меню J — правило `EngineMenu` (pwp-logic), сервер `EngineStartService` (удержание пункта = `WarfareRadialScreen.Entry.hold`).
 - Рация B/G — `RadioPtt` (клавиши опрашиваются раз в тик: автоповтор и кнопки мыши) шлёт канал и сам открывает микрофон
   SVC (`SvcRadioPttMixin`: SVC читает свою PTT сырым GLFW, `KeyMapping.setDown` на ней бесполезен); маршрут голоса и

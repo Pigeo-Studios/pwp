@@ -89,6 +89,22 @@ public final class WarfareAdminFixtures {
         UiGallery.register("warfare.divisionvote", com.pigeostudios.pwp.warfare.client.gui.DivisionVoteScreen::preview);
         UiGallery.register("warfare.downed", () -> DownedScreen.preview(90));
         UiGallery.register("warfare.downed.critical", () -> DownedScreen.preview(12));
+        // «Режиссёр» — съёмка на ботах: актёры (выбран бот), техника, дубль идёт (точка «запись»), камера, съёмка
+        UiGallery.register(
+                "warfare.director.actors",
+                () -> com.pigeostudios.pwp.warfare.client.director.DirectorScreen.preview(0, false));
+        UiGallery.register(
+                "warfare.director.vehicles",
+                () -> com.pigeostudios.pwp.warfare.client.director.DirectorScreen.preview(1, true));
+        UiGallery.register(
+                "warfare.director.take",
+                () -> com.pigeostudios.pwp.warfare.client.director.DirectorScreen.preview(2, false));
+        UiGallery.register(
+                "warfare.director.camera",
+                () -> com.pigeostudios.pwp.warfare.client.director.DirectorScreen.preview(3, false));
+        UiGallery.register(
+                "warfare.director.shoot",
+                () -> com.pigeostudios.pwp.warfare.client.director.DirectorScreen.preview(4, false));
         UiGallery.register("warfare.admin.config", () -> new WarfareConfigScreen(null).asPreview());
         UiGallery.register("warfare.admin.skin_editor", () -> new SkinEditorScreen(null).previewItems(items()));
         UiGallery.register("warfare.admin.skin_editor.edit", () -> {

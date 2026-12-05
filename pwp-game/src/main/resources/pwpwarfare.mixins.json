@@ -8,6 +8,7 @@
      "SbwFireMixin",
      "SbwVehicleEffectsMixin",
      "SbwVehicleWreckMixin",
+     "SbwVehicleArmorMixin",
      "MavicChunkReturnMixin",
      "RespawnTimerMixin",
      "BotPlayerListMixin",
