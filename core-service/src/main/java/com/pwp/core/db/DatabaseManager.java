@@ -292,6 +292,8 @@ public class DatabaseManager {
             // Миграция: новости — разослать ли ботами в Telegram и Discord (пульт PWP, bots/news_feed.py)
             try { s.execute("ALTER TABLE news ADD COLUMN notify_tg TINYINT NOT NULL DEFAULT 1 AFTER published"); } catch (Exception ignored) { migrationFailed(ignored); }
             try { s.execute("ALTER TABLE news ADD COLUMN notify_discord TINYINT NOT NULL DEFAULT 1 AFTER notify_tg"); } catch (Exception ignored) { migrationFailed(ignored); }
+            // Миграция: начало ивента у новости (лаунчер — «Напомнить за 15 мин»), 0 — нет
+            try { s.execute("ALTER TABLE news ADD COLUMN starts_at BIGINT NOT NULL DEFAULT 0 AFTER author"); } catch (Exception ignored) { migrationFailed(ignored); }
 
             // Migration: add missing columns to player_stats (safe, ignores duplicates)
             String[] migrations = {
@@ -578,6 +580,7 @@ public class DatabaseManager {
                 + "notify_tg TINYINT NOT NULL DEFAULT 1, "
                 + "notify_discord TINYINT NOT NULL DEFAULT 1, "
                 + "author VARCHAR(32) NOT NULL DEFAULT '', "
+                + "starts_at BIGINT NOT NULL DEFAULT 0, "
                 + "created_at BIGINT NOT NULL, "
                 + "updated_at BIGINT NOT NULL, "
                 + "INDEX idx_news_feed (published, pinned, created_at))",

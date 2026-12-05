@@ -170,6 +170,7 @@ a.pl{color:var(--acc);cursor:pointer;text-decoration:underline}
       <div class="row"><input id="nTitle" placeholder="Заголовок (до 120)" maxlength="120" style="flex:1">
         <select id="nTag"><option value="news">Новость</option><option value="update">Обновление</option><option value="event">Событие</option><option value="maintenance">Тех. работы</option></select></div>
       <div class="row"><textarea id="nBody" rows="6" placeholder="Текст новости" maxlength="8000" style="flex:1"></textarea></div>
+      <div class="row" id="nStartRow"><label class="muted">Начало события (лаунчер напомнит за 15 минут): <input type="datetime-local" id="nStart"></label></div>
       <div class="row"><input id="nImg" placeholder="Картинка https://… (необязательно)" style="flex:1">
         <label><input type="checkbox" id="nPin"> закрепить</label>
         <button class="acc" id="nSave">Опубликовать</button><button id="nNew">Новая</button></div>
@@ -361,10 +362,17 @@ function newsForm(n) {
   editing = n ? n.id : 0;
   $('nTitle').value = n ? n.title : ''; $('nBody').value = n ? n.body : ''; $('nTag').value = n ? n.tag : 'news';
   $('nImg').value = n ? (n.imageUrl || '') : ''; $('nPin').checked = !!(n && n.pinned);
+  $('nStart').value = n && n.startsAt ? new Date(n.startsAt - new Date(n.startsAt).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '';
+  startRow();
   $('nEdit').textContent = n ? 'Правка новости #' + n.id : '';
   $('nSave').textContent = n ? 'Сохранить' : 'Опубликовать';
 }
-const newsBody = published => ({ title: $('nTitle').value, body: $('nBody').value, tag: $('nTag').value, imageUrl: $('nImg').value.trim(), pinned: $('nPin').checked, published });
+// начало — только у «Событие»; поле не прислано (кнопка «Скрыть») — core его не трогает
+const startRow = () => { $('nStartRow').style.display = $('nTag').value === 'event' ? '' : 'none'; };
+$('nTag').onchange = startRow;
+startRow();
+const newsBody = published => ({ title: $('nTitle').value, body: $('nBody').value, tag: $('nTag').value, imageUrl: $('nImg').value.trim(), pinned: $('nPin').checked, published,
+  startsAt: $('nTag').value === 'event' && $('nStart').value ? new Date($('nStart').value).getTime() : 0 });
 async function loadNews() {
   const d = await call('GET', '/api/v1/admin/news');
   const body = $('nBody2'); body.replaceChildren();

@@ -669,7 +669,7 @@ function newsBody(body, cls) {
 const okImg = u => /^https?:\/\/\S+$/.test(u || "");
 
 RENDER.news = (el, setCleanup) => {
-  const blank = { id: null, title: "", body: "", tag: "update", imageUrl: "", pinned: false, published: true, notifyTg: true, notifyDiscord: true };
+  const blank = { id: null, title: "", body: "", tag: "update", imageUrl: "", pinned: false, published: true, notifyTg: true, notifyDiscord: true, startsAt: 0 };
   let draft = LS.get("newsDraft", { ...blank });
   let info = { items: [], bots: {} };
   let previewTab = LS.get("newsTab", "site");
@@ -679,6 +679,10 @@ RENDER.news = (el, setCleanup) => {
   const title = h("input", { class: "input", maxlength: 120, placeholder: "Например: Обновление 2.4 — новая карта и броня" });
   const tagSel = h("select", { class: "input" }, Object.entries(NEWS_TAGS).map(([k, [e, l]]) => h("option", { value: k, text: `${e}  ${l}` })));
   const img = h("input", { class: "input", placeholder: "https://… картинка (необязательно)" });
+  // начало ивента (только раздел «Ивент»): лаунчер предложит «Напомнить за 15 мин»
+  const toLocal = ms => ms > 0 ? new Date(ms - new Date(ms).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : "";
+  const starts = h("input", { class: "input", type: "datetime-local" });
+  const startsRow = h("label", { class: "fl" }, h("span", { text: "Начало ивента (лаунчер напомнит за 15 минут)" }), starts);
   const body = h("textarea", { class: "input news-body", rows: 12, maxlength: 8000, placeholder: "Текст новости.\n\nПустая строка — новый абзац.\n- пункт списка\n- ещё пункт\n\nСсылки вставляйте как есть: https://…" });
   const counter = h("span", { class: "dim small mono" });
   const chk = (key, label) => { const i = h("input", { type: "checkbox" }); i.onchange = () => { draft[key] = i.checked; save(); render(); }; return [i, h("label", { class: "check" }, i, h("span", { class: "box" }), h("span", { text: label }))]; };
@@ -697,6 +701,7 @@ RENDER.news = (el, setCleanup) => {
     h("div", { class: "news-form" },
       h("label", { class: "fl" }, h("span", { text: "Заголовок" }), title),
       h("div", { class: "news-row" }, h("label", { class: "fl" }, h("span", { text: "Раздел" }), tagSel), h("label", { class: "fl", style: { flex: 2 } }, h("span", { text: "Картинка" }), img)),
+      startsRow,
       h("label", { class: "fl" }, h("span", {}, "Текст ", counter), body),
       h("div", { class: "news-checks" }, pinL, pubL, tgL, dsL),
       botsNote, errBox,
@@ -712,13 +717,14 @@ RENDER.news = (el, setCleanup) => {
   el.append(h("div", { class: "news-layout" }, editor, preview), h("div", { class: "section-title", text: "Все новости" }), list);
 
   const fill = () => {
-    title.value = draft.title; tagSel.value = draft.tag; img.value = draft.imageUrl; body.value = draft.body;
+    title.value = draft.title; tagSel.value = draft.tag; img.value = draft.imageUrl; body.value = draft.body; starts.value = toLocal(draft.startsAt || 0);
     pinI.checked = draft.pinned; pubI.checked = draft.published; tgI.checked = draft.notifyTg; dsI.checked = draft.notifyDiscord;
     Object.keys(errs).forEach(k => delete errs[k]);
     render();
   };
   for (const [inp, key] of [[title, "title"], [img, "imageUrl"], [body, "body"]]) inp.oninput = () => { draft[key] = inp.value; delete errs[key]; save(); render(); };
   tagSel.onchange = () => { draft.tag = tagSel.value; save(); render(); };
+  starts.oninput = () => { draft.startsAt = starts.value ? new Date(starts.value).getTime() : 0; delete errs.startsAt; save(); render(); };
 
   const meta = (d, cls) => { const [e, l, c] = NEWS_TAGS[d.tag] || NEWS_TAGS.news; return h("span", { class: cls, style: { "--tc": c }, text: `${e} ${l}` }); };
   const renderStage = () => {
@@ -754,6 +760,8 @@ RENDER.news = (el, setCleanup) => {
   };
   const render = () => {
     counter.textContent = `${draft.body.length} / 8000`;
+    startsRow.style.display = draft.tag === "event" ? "" : "none";
+    starts.classList.toggle("bad", !!errs.startsAt);
     mode.textContent = draft.id ? `правка №${draft.id}` : "новая";
     pubBtn.innerHTML = icon(draft.id ? "save" : "send") + (draft.id ? "Сохранить изменения" : draft.published ? "Опубликовать везде" : "Сохранить скрытой");
     tabs.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.k === previewTab));

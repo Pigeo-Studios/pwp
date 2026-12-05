@@ -2208,11 +2208,18 @@ def news_save(b):
         errors["tag"] = "нет такого раздела"
     if image and (len(image) > 255 or not image.startswith(("https://", "http://"))):
         errors["imageUrl"] = "картинка — ссылка https://…"
+    # начало ивента (мс): лаунчер напомнит за 15 минут; у других разделов не бывает
+    try:
+        starts_at = int(b.get("startsAt") or 0) if tag == "event" else 0
+    except (TypeError, ValueError):
+        starts_at = -1
+    if starts_at and not 1_000_000_000_000 <= starts_at <= 4_102_444_800_000:
+        errors["startsAt"] = "начало ивента — дата и время"
     if errors:
         return {"ok": False, "errors": errors, "error": "Проверьте поля"}
     payload = {"title": title, "body": body, "tag": tag, "imageUrl": image, "pinned": bool(b.get("pinned")),
                "published": b.get("published", True) is not False, "notifyTg": b.get("notifyTg", True) is not False,
-               "notifyDiscord": b.get("notifyDiscord", True) is not False}
+               "notifyDiscord": b.get("notifyDiscord", True) is not False, "startsAt": starts_at}
     nid = b.get("id")
     if nid:
         core_admin("PUT", f"/api/v1/admin/news/{int(nid)}", payload)
