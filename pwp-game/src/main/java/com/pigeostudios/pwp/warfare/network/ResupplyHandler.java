@@ -66,6 +66,8 @@ public class ResupplyHandler {
         com.pigeostudios.pwp.warfare.events.KitUtil.syncMyKit(player);
         // Apply slot selections (alternatives chosen in deploy screen)
         applySlotSelections(player, kit);
+        // ночной слой — фонари на стволы (после выбора альтернатив: ставятся на итоговые стволы)
+        com.pigeostudios.pwp.warfare.server.NightLightsService.equip(player);
 
         PacketHandler.broadcastPlayerSkin(player);
     }

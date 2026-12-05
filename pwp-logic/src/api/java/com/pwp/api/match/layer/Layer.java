@@ -128,6 +128,14 @@ public record Layer(
         return time.dark() && nvg != Nvg.NONE;
     }
 
+    /**
+     * Фонари на стволах ({@link NightLights}): ночью — у всех, и на закате с медленным временем (за матч дойдёт до
+     * ночи). Днём кит фонаря не получает — ни луча, ни ИК-лазера.
+     */
+    public boolean flashlights() {
+        return time.dark() || (time == LayerTime.DUSK && cycle);
+    }
+
     /** Дальность тумана с учётом погоды (0 — тумана нет). */
     public int fogDistance() {
         return LayerSky.fogDistance(weather, fog);
