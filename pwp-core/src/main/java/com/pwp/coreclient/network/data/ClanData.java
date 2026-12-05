@@ -36,6 +36,19 @@ public final class ClanData {
                 return ClanService.stateJson(p, response);
             }
         });
+        DataRequests.register(ClanService.JOURNAL_TYPE, new DataRequests.Handler() {
+            @Override
+            public CompletableFuture<JsonObject> fetch(ServerPlayer p, JsonObject params) {
+                return ClanService.fetchJournal(p);
+            }
+
+            @Override
+            public String toJson(ServerPlayer p, JsonObject params, JsonObject response) {
+                return CoreApi.isSuccess(response) && response.get("data").isJsonObject()
+                        ? response.getAsJsonObject("data").toString()
+                        : "{\"entries\":[],\"error\":true}";
+            }
+        });
         DataRequests.register(ClanService.LIST_TYPE, new DataRequests.Handler() {
             @Override
             public CompletableFuture<JsonObject> fetch(ServerPlayer p, JsonObject params) {
@@ -161,7 +174,7 @@ public final class ClanData {
         }
     }
 
-    /** Боец: исключить, повысить, понизить, передать главу. */
+    /** Боец: исключить, повысить, понизить, передать главу, снять мут (мут со сроком — {@link Mute}). */
     public record Member(String uuid, String action) implements Net.C2S {
         public static void encode(Member m, FriendlyByteBuf b) {
             b.writeUtf(m.uuid, 36);
@@ -174,7 +187,7 @@ public final class ClanData {
 
         @Override
         public String validate() {
-            String t = Validate.oneOf("action", action, "kick", "promote", "demote", "transfer");
+            String t = Validate.oneOf("action", action, "kick", "promote", "demote", "transfer", "unmute");
             if (t != null) return t;
             try {
                 java.util.UUID.fromString(uuid);
@@ -368,6 +381,109 @@ public final class ClanData {
         @Override
         public void handle(ServerPlayer sender) {
             act(sender, "challenge/start", obj("id", id));
+        }
+    }
+
+    // ── «Соц-3» (docs/CLAN_ROLES_PLAN.md): мут в чате клана, объявление, политика набора, заявка с «о себе» ──
+
+    private static String uuidCheck(String uuid) {
+        try {
+            java.util.UUID.fromString(uuid);
+            return null;
+        } catch (IllegalArgumentException e) {
+            return "uuid: не uuid";
+        }
+    }
+
+    /** Закрыть бойцу чат клана на срок из {@code ClanRules.muteMinutes()} (офицер+ над младшим). */
+    public record Mute(String uuid, int minutes) implements Net.C2S {
+        public static void encode(Mute m, FriendlyByteBuf b) {
+            b.writeUtf(m.uuid, 36);
+            b.writeVarInt(m.minutes);
+        }
+
+        public static Mute decode(FriendlyByteBuf b) {
+            return new Mute(b.readUtf(36), b.readVarInt());
+        }
+
+        @Override
+        public String validate() {
+            if (!com.pwp.api.social.ClanRules.muteMinutesValid(minutes)) return "minutes: не из списка";
+            return uuidCheck(uuid);
+        }
+
+        @Override
+        public void handle(ServerPlayer sender) {
+            act(sender, "member", obj("target", uuid, "action", "mute", "minutes", minutes));
+        }
+    }
+
+    /** Объявление клана (офицер+); пустая строка — снять. */
+    public record Motd(String text) implements Net.C2S {
+        public static void encode(Motd m, FriendlyByteBuf b) {
+            b.writeUtf(m.text, com.pwp.api.social.ClanRules.MOTD_MAX);
+        }
+
+        public static Motd decode(FriendlyByteBuf b) {
+            return new Motd(b.readUtf(com.pwp.api.social.ClanRules.MOTD_MAX));
+        }
+
+        @Override
+        public String validate() {
+            return Validate.optionalText("text", text, com.pwp.api.social.ClanRules.MOTD_MAX);
+        }
+
+        @Override
+        public void handle(ServerPlayer sender) {
+            act(sender, "motd", obj("text", text));
+        }
+    }
+
+    /** Политика набора ({@code ClanJoinPolicy.Policy}, номер) и минимальный уровень (заместитель+). */
+    public record Settings(int policy, int minLevel) implements Net.C2S {
+        public static void encode(Settings m, FriendlyByteBuf b) {
+            b.writeVarInt(m.policy);
+            b.writeVarInt(m.minLevel);
+        }
+
+        public static Settings decode(FriendlyByteBuf b) {
+            return new Settings(b.readVarInt(), b.readVarInt());
+        }
+
+        @Override
+        public String validate() {
+            return Validate.first(
+                    Validate.range("policy", policy, 0, com.pwp.api.social.ClanJoinPolicy.Policy.values().length - 1),
+                    Validate.range("minLevel", minLevel, 1, com.pwp.api.social.ClanRules.MIN_JOIN_LEVEL_MAX));
+        }
+
+        @Override
+        public void handle(ServerPlayer sender) {
+            act(sender, "settings", obj("policy", policy, "minLevel", minLevel));
+        }
+    }
+
+    /** Заявка в клан с коротким «о себе» (видят офицеры). Открытый клан принимает сразу. */
+    public record ApplyNote(String tag, String message) implements Net.C2S {
+        public static void encode(ApplyNote m, FriendlyByteBuf b) {
+            b.writeUtf(m.tag, MAX_TAG);
+            b.writeUtf(m.message, com.pwp.api.social.ClanRules.JOIN_MESSAGE_MAX);
+        }
+
+        public static ApplyNote decode(FriendlyByteBuf b) {
+            return new ApplyNote(b.readUtf(MAX_TAG), b.readUtf(com.pwp.api.social.ClanRules.JOIN_MESSAGE_MAX));
+        }
+
+        @Override
+        public String validate() {
+            return Validate.first(
+                    Validate.text("tag", tag, MAX_TAG),
+                    Validate.optionalText("message", message, com.pwp.api.social.ClanRules.JOIN_MESSAGE_MAX));
+        }
+
+        @Override
+        public void handle(ServerPlayer sender) {
+            act(sender, "apply", obj("tag", tag, "message", message));
         }
     }
 }

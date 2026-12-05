@@ -24,6 +24,8 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
  */
 public final class TicketInbox {
     private static final long PERIOD_MS = 15_000L;
+    /** Вид записи {@code player_inbox} от кланов (core {@code ClanSuccessionJob.INBOX_KIND}). */
+    private static final String CLAN = "clan";
 
     private static long next;
     private static boolean inFlight;
@@ -61,6 +63,10 @@ public final class TicketInbox {
             show(p, feedbackLine(kind, m));
             return;
         }
+        if (CLAN.equals(kind)) {
+            show(p, clanLine(m));
+            return;
+        }
         boolean help = TicketRules.HELP.equals(kind);
         String subject = str(m, "subject");
         String text = str(m, "text");
@@ -78,6 +84,17 @@ public final class TicketInbox {
             line = text.isEmpty() ? head : head.copy().append(" ").append(Component.literal(text));
         }
         show(p, line);
+    }
+
+    /**
+     * Событие клана от core ({@code ClanSuccessionJob}, модерация кланов): {@code verdict} — вид, {@code subject} —
+     * тег, {@code author} — кто, {@code text} — число дней или причина. Ключ — {@code pwp_core.clan.inbox.<вид>}.
+     */
+    private static Component clanLine(JsonObject m) {
+        String v = str(m, "verdict");
+        String key = v.matches("[a-z_]{1,16}") ? v : "unknown";
+        return Component.translatable(
+                "pwp_core.clan.inbox." + key, str(m, "subject"), str(m, "author"), str(m, "text"));
     }
 
     /** «Ваша идея #5: взяли в работу. …» или «Ответ по багу #5 от …: …». */

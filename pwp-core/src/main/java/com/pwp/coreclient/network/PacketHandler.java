@@ -19,6 +19,7 @@ public class PacketHandler {
     // 16 (30.11.2026): кейсы — CaseData.Open/Salvage в конце
     // 17 (04.12.2026): пати лобби (PartyData.*), кланы (ClanData.*) и турниры (TournamentData.*), docs/SOCIAL_PLAN.md
     // 18 (04.12.2026): «Соц-2» — друзья и ЛС (FriendData.*), цвет тега и вызовы кланов, настройки сообщества админу
+    // (05.12.2026): «Соц-3» — ClanData.Mute/Motd/Settings/ApplyNote в конце; старый клиент их не шлёт — версия та же
     private static final String PROTOCOL_VERSION = "18";
     public static final SimpleChannel INSTANCE = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(CoreClientMod.MODID, "network"),
@@ -357,6 +358,22 @@ public class PacketHandler {
                         com.pwp.coreclient.network.data.SocialAdmin.Set.class,
                         com.pwp.coreclient.network.data.SocialAdmin.Set::encode,
                         com.pwp.coreclient.network.data.SocialAdmin.Set::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.ClanData.Mute.class,
+                        com.pwp.coreclient.network.data.ClanData.Mute::encode,
+                        com.pwp.coreclient.network.data.ClanData.Mute::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.ClanData.Motd.class,
+                        com.pwp.coreclient.network.data.ClanData.Motd::encode,
+                        com.pwp.coreclient.network.data.ClanData.Motd::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.ClanData.Settings.class,
+                        com.pwp.coreclient.network.data.ClanData.Settings::encode,
+                        com.pwp.coreclient.network.data.ClanData.Settings::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.ClanData.ApplyNote.class,
+                        com.pwp.coreclient.network.data.ClanData.ApplyNote::encode,
+                        com.pwp.coreclient.network.data.ClanData.ApplyNote::decode)
                 .nextId();
     }
 }

@@ -5,6 +5,9 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
+import com.pwp.api.social.ClanJoinPolicy;
+import com.pwp.api.social.ClanPermissions;
+import com.pwp.api.social.ClanRules;
 import com.pwp.coreclient.network.PacketHandler;
 import com.pwp.coreclient.network.data.ClientDataResponses;
 import com.pwp.coreclient.network.data.DataRequest;
@@ -26,8 +29,49 @@ public final class ClientClan {
     private static final Logger LOG = LoggerFactory.getLogger(ClientClan.class);
     public static final String TYPE = "clan";
     public static final String LIST_TYPE = "clanList";
+    public static final String JOURNAL_TYPE = "clanJournal";
 
-    public record Member(String uuid, String name, String role) {}
+    /**
+     * Боец клана; {@code recruit} — вступил меньше суток назад ({@code ClanRules.isRecruit}), {@code mutedUntil} —
+     * до какого времени закрыт чат клана (видят только те, кто может мутить; иначе 0).
+     */
+    public record Member(String uuid, String name, String role, boolean recruit, long mutedUntil) {
+        public Member(String uuid, String name, String role) {
+            this(uuid, name, role, false, 0);
+        }
+
+        public ClanRules.Role roleEnum() {
+            return ClanRules.Role.of(role);
+        }
+
+        public boolean muted(long now) {
+            return mutedUntil > now;
+        }
+    }
+
+    /**
+     * Управление кланом («Соц-3», {@code docs/CLAN_ROLES_PLAN.md}): объявление, политика набора, заморозка
+     * модерацией, мой мут и счётчики мест офицеров/заместителей для меню бойца.
+     */
+    public record Manage(
+            String motd,
+            String motdBy,
+            ClanJoinPolicy.Policy policy,
+            int minJoinLevel,
+            String frozenReason,
+            long mutedUntil,
+            int officers,
+            int deputies,
+            int maxDeputies) {
+        public static final Manage NONE = new Manage("", "", ClanJoinPolicy.Policy.REQUEST, 0, "", 0, 0, 0, 1);
+
+        public boolean frozen() {
+            return !frozenReason.isEmpty();
+        }
+    }
+
+    /** Строка журнала клана (вкладка «Журнал», офицер+): событие и когда. */
+    public record JournalLine(String kind, String actor, String target, String detail, long at) {}
 
     /** Приглашение (клан → игрок) или заявка (игрок → клан). */
     public record Request(long id, String kind, String clanTag, String clanName, String name, String by) {
@@ -104,13 +148,75 @@ public final class ClientClan {
             String pendingTag,
             String pendingName,
             long renameCooldownMs,
-            Progress progress) {
-        public boolean leader() {
-            return "LEADER".equals(role);
+            Progress progress,
+            Manage manage) {
+        public Clan(
+                String tag,
+                String name,
+                String description,
+                boolean recruiting,
+                int points,
+                int memberCount,
+                int maxMembers,
+                String role,
+                List<Member> members,
+                List<Request> requests,
+                String pendingTag,
+                String pendingName,
+                long renameCooldownMs,
+                Progress progress) {
+            this(
+                    tag,
+                    name,
+                    description,
+                    recruiting,
+                    points,
+                    memberCount,
+                    maxMembers,
+                    role,
+                    members,
+                    requests,
+                    pendingTag,
+                    pendingName,
+                    renameCooldownMs,
+                    progress,
+                    Manage.NONE);
         }
 
+        public ClanRules.Role roleEnum() {
+            return ClanRules.Role.of(role);
+        }
+
+        public boolean leader() {
+            return roleEnum() == ClanRules.Role.LEADER;
+        }
+
+        /** Заместитель или глава. */
+        public boolean deputy() {
+            ClanRules.Role r = roleEnum();
+            return r != null && r.atLeast(ClanRules.Role.DEPUTY);
+        }
+
+        /** Офицер и выше. */
         public boolean officer() {
-            return leader() || "OFFICER".equals(role);
+            ClanRules.Role r = roleEnum();
+            return r != null && r.atLeast(ClanRules.Role.OFFICER);
+        }
+
+        /** Можно ли мне действие клана без цели (пригласить, объявление, настройки…) — та же таблица, что в core. */
+        public boolean can(ClanRules.Action action) {
+            return ClanPermissions.allowed(action, roleEnum(), null);
+        }
+
+        public ClanPermissions.Capacity capacity() {
+            int maxOff = progress.maxOfficers() > 0 ? progress.maxOfficers() : Integer.MAX_VALUE;
+            return new ClanPermissions.Capacity(manage.officers(), maxOff, manage.deputies(), manage.maxDeputies());
+        }
+
+        /** Пункты меню бойца (ПКМ в составе): что можно, что серым и почему. */
+        public List<ClanPermissions.MenuItem> menuFor(Member m, String myUuid, long now) {
+            return ClanPermissions.menuFor(
+                    roleEnum(), m.roleEnum(), m.uuid().equalsIgnoreCase(myUuid), m.recruit(), m.muted(now), capacity());
         }
     }
 
@@ -134,6 +240,7 @@ public final class ClientClan {
 
     private static volatile State state = EMPTY;
     private static volatile List<ClanRow> list = List.of();
+    private static volatile List<JournalLine> journal = List.of();
     private static volatile int version;
     private static boolean listening;
 
@@ -143,10 +250,13 @@ public final class ClientClan {
         if (listening) return;
         listening = true;
         ClientDataResponses.listen((type, json) -> {
-            if (!TYPE.equals(type) && !LIST_TYPE.equals(type)) return;
+            if (!TYPE.equals(type) && !LIST_TYPE.equals(type) && !JOURNAL_TYPE.equals(type)) return;
             try {
                 JsonObject o = JsonParser.parseString(json).getAsJsonObject();
-                if (TYPE.equals(type)) {
+                if (JOURNAL_TYPE.equals(type)) {
+                    List<JournalLine> j = parseJournal(o);
+                    Minecraft.getInstance().execute(() -> setJournal(j));
+                } else if (TYPE.equals(type)) {
                     State s = parse(o);
                     Minecraft.getInstance().execute(() -> set(s));
                 } else {
@@ -169,6 +279,29 @@ public final class ClientClan {
 
     public static int version() {
         return version;
+    }
+
+    public static List<JournalLine> journal() {
+        return journal;
+    }
+
+    public static void setJournal(List<JournalLine> j) {
+        journal = List.copyOf(j);
+        version++;
+    }
+
+    public static void requestJournal() {
+        if (Minecraft.getInstance().getConnection() == null) return;
+        PacketHandler.INSTANCE.sendToServer(new DataRequest(JOURNAL_TYPE, ""));
+    }
+
+    static List<JournalLine> parseJournal(JsonObject o) {
+        List<JournalLine> out = new ArrayList<>();
+        for (JsonElement e : arr(o, "entries")) {
+            JsonObject x = e.getAsJsonObject();
+            out.add(new JournalLine(str(x, "kind"), str(x, "actor"), str(x, "target"), str(x, "detail"), lng(x, "at")));
+        }
+        return out;
     }
 
     public static void set(State s) {
@@ -201,7 +334,8 @@ public final class ClientClan {
             List<Member> members = new ArrayList<>();
             for (JsonElement e : arr(c, "members")) {
                 JsonObject m = e.getAsJsonObject();
-                members.add(new Member(str(m, "uuid"), str(m, "name"), str(m, "role")));
+                members.add(new Member(
+                        str(m, "uuid"), str(m, "name"), str(m, "role"), bool(m, "recruit"), lng(m, "mutedUntil")));
             }
             clan = new Clan(
                     str(c, "tag"),
@@ -217,7 +351,8 @@ public final class ClientClan {
                     str(c, "pendingTag"),
                     str(c, "pendingName"),
                     c.has("renameCooldownMs") ? c.get("renameCooldownMs").getAsLong() : 0,
-                    progress(c));
+                    progress(c),
+                    manage(c));
         }
         List<Chat> chat = new ArrayList<>();
         for (JsonElement e : arr(o, "chat")) {
@@ -292,6 +427,20 @@ public final class ClientClan {
                 feed,
                 bool(c, "discord"),
                 ch);
+    }
+
+    private static Manage manage(JsonObject c) {
+        ClanJoinPolicy.Policy policy = ClanJoinPolicy.Policy.byId(c.has("policy") ? num(c, "policy") : -1);
+        return new Manage(
+                str(c, "motd"),
+                str(c, "motdBy"),
+                policy != null ? policy : ClanJoinPolicy.of(-1, bool(c, "recruiting")),
+                num(c, "minJoinLevel"),
+                str(c, "frozenReason"),
+                lng(c, "mutedUntil"),
+                num(c, "officers"),
+                num(c, "deputies"),
+                c.has("maxDeputies") ? num(c, "maxDeputies") : 1);
     }
 
     private static long lng(JsonObject o, String k) {
