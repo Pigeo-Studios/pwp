@@ -310,7 +310,9 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
   в `lobby_settings.json` (`MatchHandoff.Settings`) → `map_config.layer`; небо матча держит `LayerSkyService` (время,
   погода, ПНВ — право проверяет сервер), клиент — `ClientLayerSky` (туман `LayerSky`, потолок яркости, фильтр ПНВ).
   ПНВ-шлемы WRB — `NvgHelmets` (id шлемов и NBT `nvg_down` из jar мода; обновил WRB — сверь): очки шлема и клавиша N —
-  одно состояние, слой не разрешает — сервер поднимает очки. Фонарь с лучом — Open Lights + TACZ Open Lights
+  одно состояние, слой не разрешает — сервер поднимает очки. Картинка ПНВ — прибор `NvgDevice` (pwp-logic, профиль по
+  шлему) → пост-шейдер `NvgPostEffect`; шейдер и клавишу WRB перехватывают `WrbVisionShaderMixin`/`WrbNvgKeyMixin`
+  (обновил WRB — проверь `VisionShaderManager.isNightVisionActive`, `NVGToggleHandler.handleVisionToggle`). Фонарь с лучом — Open Lights + TACZ Open Lights
   (насадка в слоте LASER, спека кита `laser`); конфликт его клавиши с K снимает `KeyDefaultsMigration.fixConflicts`.
   Подписи слоя — `LayerText` по частям (карта, режим, время, погода), не ключ lang на слой.
 - Пати, кланы, турниры — `docs/SOCIAL_PLAN.md`. Пати: правила `PartyBook`/`PartyRules` (pwp-logic `src/api`), лобби

@@ -36,7 +36,9 @@
     "TaczCubeTintMixin",
     "TaczCubeBoxAccessor",
     "TaczCubePerFaceAccessor",
-    "VehicleRenderDistanceMixin"
+    "VehicleRenderDistanceMixin",
+    "WrbVisionShaderMixin",
+    "WrbNvgKeyMixin"
   ],
   "injectors": {
     "defaultRequire": 1
