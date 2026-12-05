@@ -12,6 +12,7 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 | Сообщество к открытию: Discord, Telegram, ролики, набор игроков | `docs/COMMUNITY_LAUNCH.md` |
 | Сервер одной командой, карта за 10 минут, правила `community` | `README.md` |
 | Развёртка на Linux-VPS (службы, бэкап БД, выкладка) | `docs/VPS_DEPLOY.md`, `tools/vps/` |
+| Какой сервер брать, что мешает переезду (зашитый адрес, порты, RCON) | `docs/HOSTING_PLAN.md` |
 
 История решений и инцидентов — в git (`git log`, старые версии этого файла). Здесь только то, что нужно соблюдать.
 
