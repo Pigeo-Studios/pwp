@@ -56,7 +56,9 @@ public enum UIIcon {
     /** Туча с молнией: гроза. */
     STORM,
     /** Полосы дымки: туман. */
-    FOG;
+    FOG,
+    /** Танк сбоку: справочник «Техника». */
+    VEHICLE;
 
     private static final int COLUMNS = Textures.ICONS_W / Textures.ICON_CELL;
 

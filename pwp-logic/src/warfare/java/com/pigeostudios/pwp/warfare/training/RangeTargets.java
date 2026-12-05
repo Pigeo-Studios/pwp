@@ -1,0 +1,102 @@
+package com.pigeostudios.pwp.warfare.training;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Мишени для наводчика на «Стрельбище» (docs/VEHICLE_GUIDE.md): неподвижные — корпуса машин вражеской фракции,
+ * движущиеся — ростовые мишени, челноком по отрезку. Здесь — раскладка, движение и дальность; ставит и
+ * восстанавливает их сервер ({@code RangeService}).
+ */
+public final class RangeTargets {
+    private RangeTargets() {}
+
+    /** Дальности ряда мишеней по умолчанию, блоков от линии огня. */
+    public static final int[] DEFAULT_RANGES = {100, 200, 400};
+    /** Подбитая неподвижная мишень возвращается через столько тиков. */
+    public static final long RESPAWN_TICKS = 20L * 15;
+    /** Скорость движущейся мишени по умолчанию, блоков в секунду. */
+    public static final double DEFAULT_SPEED = 4;
+
+    public static final double MAX_SPEED = 20;
+
+    public enum Kind {
+        /** Корпус машины (категория пула врага: {@code vehicle} — TANK, APC…). */
+        HULL,
+        /** Ростовая мишень, ходит от (x, z) до (x2, z2) и обратно. */
+        MOVING
+    }
+
+    /**
+     * Мишень. {@code vehicle} — категория пула врага для {@link Kind#HULL} (пусто — любая наземная), {@code yaw} —
+     * разворот корпуса.
+     */
+    public record Spec(Kind kind, double x, double z, double x2, double z2, double speed, String vehicle, float yaw) {
+        public Spec {
+            speed = Math.max(0.5, Math.min(MAX_SPEED, speed <= 0 ? DEFAULT_SPEED : speed));
+            vehicle = vehicle == null ? "" : vehicle.trim();
+        }
+
+        public static Spec hull(double x, double z, String vehicle, float yaw) {
+            return new Spec(Kind.HULL, x, z, x, z, DEFAULT_SPEED, vehicle, yaw);
+        }
+
+        public static Spec moving(double x, double z, double x2, double z2, double speed) {
+            return new Spec(Kind.MOVING, x, z, x2, z2, speed, "", 0F);
+        }
+
+        /** Длина пути движущейся мишени. */
+        public double length() {
+            return Math.hypot(x2 - x, z2 - z);
+        }
+    }
+
+    /**
+     * Где движущаяся мишень в момент {@code tick}: челнок туда-обратно с постоянной скоростью. Неподвижная — на месте.
+     * Возвращает {x, z}.
+     */
+    public static double[] positionAt(Spec s, long tick) {
+        double len = s.length();
+        if (s.kind() != Kind.MOVING || len < 0.01) return new double[] {s.x(), s.z()};
+        double travelled = s.speed() * Math.max(0, tick) / 20.0;
+        double period = 2 * len;
+        double t = travelled % period;
+        double along = t <= len ? t : period - t;
+        double k = along / len;
+        return new double[] {s.x() + (s.x2() - s.x()) * k, s.z() + (s.z2() - s.z()) * k};
+    }
+
+    /**
+     * Ряд мишеней по умолчанию, если карта не задала свои: от точки огня {@code (fx, fz)} в сторону {@code (dx, dz)}
+     * (не обязательно единичной) — корпуса на {@link #DEFAULT_RANGES} (танк дальше всех, ближе — лёгкая техника),
+     * поперёк направления на 150 блоках — движущаяся мишень, ход 60 блоков.
+     */
+    public static List<Spec> lane(double fx, double fz, double dx, double dz) {
+        double len = Math.hypot(dx, dz);
+        double ux = len < 1e-6 ? 1 : dx / len;
+        double uz = len < 1e-6 ? 0 : dz / len;
+        // поперёк — поворот на 90°
+        double px = -uz;
+        double pz = ux;
+        float yaw = (float) Math.toDegrees(Math.atan2(-px, pz));
+        String[] kinds = {"MRAP", "APC", "TANK"};
+        List<Spec> out = new ArrayList<>();
+        for (int i = 0; i < DEFAULT_RANGES.length; i++) {
+            double d = DEFAULT_RANGES[i];
+            out.add(Spec.hull(fx + ux * d, fz + uz * d, kinds[Math.min(i, kinds.length - 1)], yaw));
+        }
+        double md = 150;
+        out.add(Spec.moving(
+                fx + ux * md - px * 30,
+                fz + uz * md - pz * 30,
+                fx + ux * md + px * 30,
+                fz + uz * md + pz * 30,
+                DEFAULT_SPEED));
+        return out;
+    }
+
+    /** Дальность попадания для строки «Попадание: N м» — округлена до 5 блоков. */
+    public static int roundedDistance(double blocks) {
+        return (int) (Math.round(Math.max(0, blocks) / 5.0) * 5);
+    }
+}

@@ -1,0 +1,195 @@
+package com.pigeostudios.pwp.warfare.client;
+
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.pigeostudios.pwp.warfare.client.gui.ui.WHud;
+import com.pigeostudios.pwp.warfare.client.gui.ui.WTheme;
+import com.pigeostudios.pwp.warfare.client.gui.ui.WarfareIcon;
+import com.pigeostudios.pwp.warfare.vehicles.CrewRules;
+import com.pigeostudios.pwp.warfare.vehicles.VehicleCategory;
+import com.pigeostudios.pwp.warfare.vehicles.VehicleGuide;
+import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
+import com.pwp.api.match.GameModes;
+import com.pwp.coreclient.gui.theme.PWPTheme;
+import com.pwp.coreclient.ui.KeyNames;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.UUID;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.Entity;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraftforge.fml.loading.FMLPaths;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * Гайд по технике в HUD (docs/VEHICLE_GUIDE.md): сел в машину — в левом стеке карточка «Имя · Категория» и строки
+ * {@link VehicleGuide}: что это, кто нужен, твоё место, ремонт и БК, если подбили. Первые {@link
+ * VehicleGuide#FULL_SHOWS} посадок каждого вида — полная, дальше — свёрнутая. Пересел — свёрнутая про новое место.
+ * Счётчик посадок — {@code config/pwp_vehicle_guide.json}; выключить — «Настройки интерфейса PWP».
+ */
+@OnlyIn(Dist.CLIENT)
+public final class VehicleGuideHud {
+    private static final Logger LOG = LoggerFactory.getLogger(VehicleGuideHud.class);
+    private static final String FILE = "pwp_vehicle_guide.json";
+
+    private static UUID vehicle;
+    private static int seat = -2;
+    private static boolean full;
+    private static long until;
+    private static long shownAt;
+    private static KeyMapping changeSeat;
+    private static KeyMapping engine;
+
+    private VehicleGuideHud() {}
+
+    public static void render(GuiGraphics g) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null) return;
+        Entity root =
+                mc.player.getVehicle() == null ? null : mc.player.getVehicle().getRootVehicle();
+        if (!(root instanceof com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity v)) {
+            vehicle = null;
+            seat = -2;
+            return;
+        }
+        long now = mc.level.getGameTime();
+        int mySeat = v.getSeatIndex(mc.player);
+        WarfareWorldData.VehicleRecord rec = record(v.getUUID());
+        String category = rec == null || rec.category == null ? "" : rec.category;
+        if (!v.getUUID().equals(vehicle)) {
+            vehicle = v.getUUID();
+            seat = mySeat;
+            if (!WarfareUiSettings.VEHICLE_GUIDE.get()) {
+                until = 0;
+                return;
+            }
+            VehicleGuide.Kind kind = VehicleGuide.kindOf(category);
+            int shown = shown(kind);
+            full = VehicleGuide.showFull(shown);
+            saveShown(kind, shown + 1);
+            shownAt = now;
+            until = now + VehicleGuide.seconds(full) * 20L;
+        } else if (mySeat != seat) {
+            seat = mySeat;
+            if (!WarfareUiSettings.VEHICLE_GUIDE.get()) return;
+            full = false;
+            shownAt = now;
+            until = now + VehicleGuide.seconds(false) * 20L;
+        }
+        if (now >= until || !WHud.hudVisible()) return;
+        float o = Math.min(1F, (until - now) / 20F) * Math.min(1F, (now - shownAt + 1) / 4F);
+        String type = rec == null ? "" : rec.type;
+        boolean kitOk = CrewRules.hasCorrectKit(type, ClientData.myCurrentKit);
+        VehicleGuide.Context ctx =
+                new VehicleGuide.Context(category, type, mySeat, kitOk, GameModes.isTraining(ClientData.gameMode));
+        draw(g, mc, v, category, full ? VehicleGuide.full(ctx) : VehicleGuide.compact(ctx), o);
+    }
+
+    private static void draw(
+            GuiGraphics g, Minecraft mc, Entity v, String category, List<VehicleGuide.Line> lines, float o) {
+        var font = PWPTheme.Fonts.display();
+        var stack = WHud.zones().left();
+        String catKey = VehicleCategory.langKey(category);
+        String value = catKey == null ? "" : Component.translatable(catKey).getString();
+        WHud.stackPlate(
+                g,
+                font,
+                stack,
+                WarfareIcon.VEHICLE,
+                v.getType().getDescription(),
+                value,
+                WTheme.HUD_VALUE,
+                -1F,
+                PWPTheme.Colors.ACCENT,
+                o);
+        for (VehicleGuide.Line line : lines) {
+            Object[] args = new Object[line.keys().size()];
+            for (int i = 0; i < args.length; i++)
+                args[i] = keyName(mc, line.keys().get(i));
+            WHud.hintPlate(
+                    g,
+                    font,
+                    stack,
+                    line.warn() ? WarfareIcon.PERSON : null,
+                    Component.translatable(line.key(), args),
+                    line.warn() ? WTheme.HUD_DANGER : PWPTheme.Colors.ACCENT,
+                    o);
+        }
+    }
+
+    /** Имя клавиши по раскладке игрока ({@code KeyNames.of}); клавиши нет (мод не стоит) — «?». */
+    public static Component keyName(Minecraft mc, VehicleGuide.KeyRef ref) {
+        KeyMapping k =
+                switch (ref) {
+                    case VEHICLE_MENU -> ModKeyBindings.VEHICLE_MENU_KEY;
+                    case CHANGE_SEAT -> changeSeat != null
+                            ? changeSeat
+                            : (changeSeat = byName(mc, "key.superbwarfare.change_seat"));
+                    case ENGINE -> engine != null ? engine : (engine = byName(mc, "key.fcp.engine_toggle"));
+                    case DISMOUNT -> mc.options.keyShift;
+                };
+        return k == null ? Component.literal("?") : KeyNames.of(k);
+    }
+
+    private static KeyMapping byName(Minecraft mc, String name) {
+        for (KeyMapping k : mc.options.keyMappings) if (name.equals(k.getName())) return k;
+        return null;
+    }
+
+    private static WarfareWorldData.VehicleRecord record(UUID id) {
+        for (var r : ClientData.clientVehicles) if (id.equals(r.uuid)) return r;
+        return null;
+    }
+
+    // ───────────────────────────── счётчик посадок ─────────────────────────────
+
+    private static JsonObject cache;
+
+    private static Path file() {
+        return FMLPaths.CONFIGDIR.get().resolve(FILE);
+    }
+
+    private static JsonObject all() {
+        if (cache != null) return cache;
+        cache = new JsonObject();
+        Path f = file();
+        if (Files.isRegularFile(f)) {
+            try {
+                JsonElement root = JsonParser.parseString(Files.readString(f, StandardCharsets.UTF_8));
+                if (root.isJsonObject()) cache = root.getAsJsonObject();
+            } catch (IOException | RuntimeException ex) {
+                LOG.warn("Гайд по технике: не прочитан {} — показы с нуля", f, ex);
+            }
+        }
+        return cache;
+    }
+
+    static int shown(VehicleGuide.Kind kind) {
+        JsonElement e = all().get(kind.id());
+        try {
+            return e != null && e.isJsonPrimitive() ? e.getAsInt() : 0;
+        } catch (NumberFormatException ex) {
+            LOG.warn("Гайд по технике: счётчик «{}» не число", kind.id(), ex);
+            return 0;
+        }
+    }
+
+    static void saveShown(VehicleGuide.Kind kind, int n) {
+        JsonObject a = all();
+        a.addProperty(kind.id(), Math.min(n, 999));
+        try {
+            Files.writeString(file(), a.toString(), StandardCharsets.UTF_8);
+        } catch (IOException ex) {
+            LOG.warn("Гайд по технике: не записан {}", file(), ex);
+        }
+    }
+}

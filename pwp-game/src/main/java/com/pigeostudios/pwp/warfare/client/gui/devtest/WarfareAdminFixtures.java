@@ -87,6 +87,7 @@ public final class WarfareAdminFixtures {
         UiGallery.register("warfare.intro", com.pigeostudios.pwp.warfare.client.MatchIntroOverlay::previewScreen);
         UiGallery.register("warfare.divisions", com.pigeostudios.pwp.warfare.client.gui.DivisionMatchupScreen::preview);
         UiGallery.register("warfare.divisionvote", com.pigeostudios.pwp.warfare.client.gui.DivisionVoteScreen::preview);
+        UiGallery.register("warfare.vehicles", com.pigeostudios.pwp.warfare.client.gui.VehicleGuideScreen::preview);
         UiGallery.register("warfare.downed", () -> DownedScreen.preview(90));
         UiGallery.register("warfare.downed.critical", () -> DownedScreen.preview(12));
         // «Режиссёр» — съёмка на ботах: актёры (выбран бот), техника, дубль идёт (точка «запись»), камера, съёмка

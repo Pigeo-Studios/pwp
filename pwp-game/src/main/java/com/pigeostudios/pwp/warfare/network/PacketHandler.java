@@ -42,7 +42,8 @@ public class PacketHandler {
     // 27 — раненый видит подъём, голосование за дивизию, строка командира
     // 28 — «Режиссёр»: съёмка на ботах (DirectorPackets)
     // 29 (05.12.2026) — слой матча: небо клиенту и ПНВ (LayerSkyService)
-    private static final String PROTOCOL_VERSION = "29";
+    // 30 (05.12.2026) — «Стрельбище»: заезд по трассе и трасса водителю (RangePackets)
+    private static final String PROTOCOL_VERSION = "30";
 
     public static final SimpleChannel INSTANCE = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("pwpwarfare:main"),
@@ -426,6 +427,8 @@ public class PacketHandler {
         id = com.pigeostudios.pwp.warfare.director.DirectorPackets.register(INSTANCE, id);
         // 29 (05.12.2026): слой матча — время/погода/туман клиенту, клавиша ПНВ (docs/LAYERS_PLAN.md)
         id = com.pigeostudios.pwp.warfare.server.LayerSkyService.register(INSTANCE, id);
+        // 30 (05.12.2026): «Стрельбище» — заезд по трассе и ворота водителю
+        id = com.pigeostudios.pwp.warfare.server.RangePackets.register(INSTANCE, id);
     }
 
     private static String getFactionName(String currentFaction, boolean isBlue) {

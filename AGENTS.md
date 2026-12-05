@@ -399,6 +399,13 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
   `CameraAt`, иначе «moved too quickly»). Правило ожидания боя (удержание в мейне и т. п.) актёров пропускает —
   `BotDirection.isDirected`. Прогон без рук — сценарий `-Dpwp.director.autotest=<файл>` (`DirectorAutoTest`, кадры в
   `screenshots/director/`); журнал вождения на сервере — `-Dpwp.director.debug=true`.
+- Гайд по технике: строки карточки и справочника — только `VehicleGuide` (pwp-logic: вид машины по категории, кто
+  нужен, место, ремонт; ключи `gui.pwpwarfare.vguide.*`), HUD — `VehicleGuideHud` (левая колонка, счётчик посадок
+  `config/pwp_vehicle_guide.json`), справочник — карточка «Техника» (`VehicleGuideScreen`, тип `vehicleGuide`, только своя фракция).
+- «Стрельбище» (`training`): раскладка — `modes.training` карты, трасса и мишени — блок `range` (`RangeConfig`, без
+  него — автокольцо и ряд мишеней), правила — `RangeCourse`/`RangeTargets`, сервер — `RangeService` (мишени с меткой
+  `RANGE_TARGET`: без команды, не в `markedVehicles`, сесть нельзя), пакеты `RangePackets` → `ClientRange` (рекорд у
+  клиента); весь пул на площадках — `DivisionPlan.everything`; пункты J «Починить»/«Вернуть» — `VehicleActions.training`.
 - Мотор FCP — только `FcpEngine` (рефлексия, FCP необязателен); раздел «Двигатель» меню J — правило `EngineMenu` (pwp-logic), сервер `EngineStartService` (удержание пункта = `WarfareRadialScreen.Entry.hold`).
 - Рация B/G — `RadioPtt` (клавиши опрашиваются раз в тик: автоповтор и кнопки мыши) шлёт канал и сам открывает микрофон
   SVC (`SvcRadioPttMixin`: SVC читает свою PTT сырым GLFW, `KeyMapping.setDown` на ней бесполезен); маршрут голоса и

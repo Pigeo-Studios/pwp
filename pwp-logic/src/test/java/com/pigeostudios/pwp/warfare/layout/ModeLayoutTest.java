@@ -206,6 +206,62 @@ class ModeLayoutTest {
         }
     }
 
+    /**
+     * «Стрельбище» на takmachka (docs/VEHICLE_GUIDE.md): площадок хватает на ВЕСЬ пул любой фракции
+     * ({@code DivisionPlan.everything}), трасса и мишени из {@code modes.training.range} собираются, стоят в границе
+     * участка и вне мейнов (в мейне огонь запрещён), трасса не заходит в коридор стрельбы.
+     */
+    @Test
+    void takmachkaTrainingFitsWholePoolAndRange() throws IOException {
+        Path cfg = MAPS.resolve("takmachka").resolve("map_config.json");
+        Path factions = Path.of("..", "content", "factions");
+        if (!Files.isRegularFile(cfg) || !Files.isDirectory(factions)) return;
+        JsonObject map = read(cfg);
+        MapLayout l = MapLayoutCodec.read(matchRoot(map, "training")).layout();
+        JsonObject range =
+                map.getAsJsonObject("modes").getAsJsonObject("training").getAsJsonObject("range");
+        List<Path> dirs;
+        try (Stream<Path> st = Files.list(factions)) {
+            dirs = st.filter(Files::isDirectory).sorted().toList();
+        }
+        for (Team t : Team.values()) {
+            List<DivisionPlan.Slot> slots = new ArrayList<>();
+            for (MapLayout.VehicleSlot s : l.vehicleSlots()) {
+                if (s.team() == t) slots.add(new DivisionPlan.Slot(s.role(), s.vehicleName()));
+                if (s.team() == t) assertTrue(s.onSurface(), t + ": площадка на поверхности");
+            }
+            for (Path f : dirs) {
+                Map<String, String> pool = pool(f);
+                List<DivisionPlan.Pick> picks = DivisionPlan.assign(
+                        slots, pool, DivisionPlan.everything(f.getFileName().toString(), pool, 10));
+                java.util.Set<String> placed = new java.util.HashSet<>();
+                for (DivisionPlan.Pick p : picks) if (p.vehicleName() != null) placed.add(p.vehicleName());
+                assertEquals(pool.keySet(), placed, t + "/" + f.getFileName() + ": не вся техника на площадках");
+            }
+            MapLayout.TeamSpawn me = l.spawn(t);
+            MapLayout.TeamSpawn enemy = l.spawn(t == Team.BLUE ? Team.RED : Team.BLUE);
+            com.pigeostudios.pwp.warfare.training.RangeConfig.Team r =
+                    com.pigeostudios.pwp.warfare.training.RangeConfig.forTeam(
+                            range, t.name(), me.x(), me.z(), enemy.x(), enemy.z());
+            assertTrue(range.has(t.name()), t + ": своя раскладка стрельбища");
+            assertTrue(r.course().valid(), t + ": трасса");
+            MapLayout.Border b = l.border();
+            for (var g : r.course().gates()) {
+                assertTrue(b.containsXZ(g.x(), g.z()), t + ": ворота вне границы " + g);
+                for (Team o : Team.values()) assertFalse(l.mainOf(o).containsXZ(g.x(), g.z()), t + ": ворота в мейне");
+                // коридор стрельбы — полоса ±40 блоков от линии огня на север (мишени — к z меньше)
+                boolean inLane = Math.abs(g.x() - r.fireX()) < 40 && g.z() < r.fireZ();
+                assertFalse(inLane, t + ": ворота в коридоре стрельбы " + g);
+            }
+            assertEquals(4, r.targets().size(), t + ": мишени");
+            for (var s : r.targets()) {
+                assertTrue(b.containsXZ(s.x(), s.z()), t + ": мишень вне границы " + s);
+                for (Team o : Team.values()) assertFalse(l.mainOf(o).containsXZ(s.x(), s.z()), t + ": мишень в мейне");
+            }
+            assertFalse(l.mainOf(t).containsXZ(r.fireX(), r.fireZ()), t + ": линия огня в мейне — стрелять нельзя");
+        }
+    }
+
     // ---------- техника во всех режимах (решение владельца 30.11.2026) ----------
 
     @Test

@@ -97,12 +97,13 @@ public final class WorldMarkersHud {
                 break;
             }
         }
-        if (squad == null) return;
-        boolean sl = me.equals(squad.leader);
-        boolean bravo =
-                WorldMarks.seesFireteamMark(sl, squad.bravoMembers.contains(me) || me.equals(squad.bravoLeader));
-        boolean charlie =
-                WorldMarks.seesFireteamMark(sl, squad.charlieMembers.contains(me) || me.equals(squad.charlieLeader));
+        var gate = com.pigeostudios.pwp.warfare.client.ClientRange.markerGate();
+        if (squad == null && gate == null) return;
+        boolean sl = squad != null && me.equals(squad.leader);
+        boolean bravo = squad != null
+                && WorldMarks.seesFireteamMark(sl, squad.bravoMembers.contains(me) || me.equals(squad.bravoLeader));
+        boolean charlie = squad != null
+                && WorldMarks.seesFireteamMark(sl, squad.charlieMembers.contains(me) || me.equals(squad.charlieLeader));
         long now = mc.level.getGameTime();
 
         // Поворот камеры — только в VIEW. Глобальная modelview должна быть единичной: в части стадий (AFTER_WEATHER,
@@ -129,6 +130,19 @@ public final class WorldMarkersHud {
         PoseStack view = new PoseStack();
         view.last().pose().set(VIEW);
         Ctx c = new Ctx(mc, view, e.getCamera().getPosition());
+        // «Стрельбище»: следующие ворота трассы (или стартовые) — водителю, с дальномером
+        var gate = com.pigeostudios.pwp.warfare.client.ClientRange.markerGate();
+        if (gate != null) {
+            int gx = (int) Math.floor(gate.x());
+            int gz = (int) Math.floor(gate.z());
+            double gy = groundY(mc, gx, gz, (int) mc.player.getY());
+            draw(c, ORDER[0], WorldMarks.Kind.RANGE_GATE, 1F, gate.x(), gy + LIFT + 2, gate.z());
+        }
+        if (squad == null) {
+            c.buffers.endBatch();
+            RenderSystem.setShaderColor(1F, 1F, 1F, 1F);
+            return;
+        }
         // приказы: лидера отряда — всему отряду, звеньев — лидеру отряда и звену
         order(c, squad.marker, ORDER, now);
         if (bravo) order(c, squad.bravoMarker, ORDER_BRAVO, now);
