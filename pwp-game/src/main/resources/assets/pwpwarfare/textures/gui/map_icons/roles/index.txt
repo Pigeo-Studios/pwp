@@ -1,0 +1,93 @@
+# generate_map_icons.py: <файл значка> <слот палитры> <карта ролей> [карта ролей с формой врага]
+light_veh_g friendly light_veh
+light_veh_r enemy light_veh light_veh_x
+light_veh_y command light_veh
+transport_g friendly transport
+transport_r enemy transport transport_x
+transport_y command transport
+logistic_g friendly logistic
+logistic_r enemy logistic logistic_x
+logistic_y command logistic
+apc_g friendly apc
+apc_r enemy apc apc_x
+apc_y command apc
+ifv_g friendly ifv
+ifv_r enemy ifv ifv_x
+ifv_y command ifv
+tracked_ifv_g friendly tracked_ifv
+tracked_ifv_r enemy tracked_ifv tracked_ifv_x
+tracked_ifv_y command tracked_ifv
+tank_g friendly tank
+tank_r enemy tank tank_x
+tank_y command tank
+aaa_g friendly aaa
+aaa_r enemy aaa aaa_x
+aaa_y command aaa
+motorbike_g friendly motorbike
+motorbike_r enemy motorbike motorbike_x
+motorbike_y command motorbike
+transport_helo_g friendly transport_helo
+transport_helo_r enemy transport_helo transport_helo_x
+transport_helo_y command transport_helo
+attack_helo_g friendly attack_helo
+attack_helo_r enemy attack_helo attack_helo_x
+attack_helo_y command attack_helo
+drone_g friendly drone
+drone_r enemy drone drone_x
+drone_y command drone
+infantry_g friendly infantry
+infantry_r enemy infantry infantry_x
+infantry_y command infantry
+mg_g friendly mg
+mg_r enemy mg mg_x
+mg_y command mg
+marksman_g friendly marksman
+marksman_r enemy marksman marksman_x
+marksman_y command marksman
+lat_g friendly lat
+lat_r enemy lat lat_x
+lat_y command lat
+hat_g friendly hat
+hat_r enemy hat hat_x
+hat_y command hat
+hmg_g friendly hmg
+hmg_r enemy hmg hmg_x
+hmg_y command hmg
+mortar_g friendly mortar
+mortar_r enemy mortar mortar_x
+mortar_y command mortar
+mine_g friendly mine
+mine_r enemy mine mine_x
+mine_y command mine
+fob_g friendly fob
+fob_r enemy fob fob_x
+fob_y command fob
+hab_g friendly hab
+hab_r enemy hab hab_x
+hab_y command hab
+ammo_g friendly ammo
+ammo_r enemy ammo ammo_x
+ammo_y command ammo
+repair_g friendly repair
+repair_r enemy repair repair_x
+repair_y command repair
+pickup_g friendly pickup
+pickup_r enemy pickup pickup_x
+pickup_y command pickup
+rally_g friendly rally
+rally_r enemy rally rally_x
+rally_y command rally
+arrow_g friendly arrow
+arrow_r enemy arrow arrow_x
+arrow_y command arrow
+player_self_g friendly player_self
+player_self_r enemy player_self player_self_x
+player_self_y command player_self
+player_circle_g friendly player_circle
+player_circle_r enemy player_circle player_circle_x
+player_circle_y command player_circle
+artillery_request_marker command artillery_request_marker
+supply_request_marker command supply_request_marker
+hub_icon plate_friendly hub_icon
+vehicle_station plate_friendly vehicle_station
+rally_icon plate_squad rally_icon

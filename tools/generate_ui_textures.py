@@ -382,11 +382,26 @@ def shield():
     return minus(s, rect(7.3, 3.2, 8.7, 12.6))
 
 
+def shape_circle():
+    """Форма «свой» (docs/COLORBLIND.md, TeamShape): сплошной круг."""
+    return circle(8, 8, 6.6)
+
+
+def shape_diamond():
+    """Форма «враг»: ромб — читается отдельно от круга даже без цвета."""
+    return poly((8, 0.6), (15.4, 8), (8, 15.4), (0.6, 8))
+
+
+def shape_square():
+    """Форма «приказ/запрос команды»: квадрат."""
+    return rect(2.2, 2.2, 13.8, 13.8)
+
+
 ICONS = [
     play(), profile(), gear(), power(), flag(), warning(), arrow_back(), record(),
     crosshair(), burst(), rocket(), cross(), info(), check(), close(), server(),
     keyboard(), mods(), sliders(), chat(), bug(), coin(), star(), folded_map(),
-    news(), shield(),
+    news(), shield(), shape_circle(), shape_diamond(), shape_square(),
 ]
 
 

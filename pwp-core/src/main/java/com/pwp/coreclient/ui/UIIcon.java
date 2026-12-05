@@ -38,7 +38,13 @@ public enum UIIcon {
     MAP,
     NEWS,
     /** Щит: дивизии. */
-    SHIELD;
+    SHIELD,
+    /** Форма «свой» (TeamShape, docs/COLORBLIND.md). */
+    SHAPE_CIRCLE,
+    /** Форма «враг». */
+    SHAPE_DIAMOND,
+    /** Форма «приказ/запрос команды». */
+    SHAPE_SQUARE;
 
     private static final int COLUMNS = Textures.ICONS_W / Textures.ICON_CELL;
 

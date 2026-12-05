@@ -46,4 +46,5 @@ test {
     inputs.dir('../maps').withPropertyName('maps')
     inputs.dir('../pwp-game/src/main/resources/assets/pwpwarfare/lang').withPropertyName('warfareLang')
     inputs.dir('../pwp-core/src/main/resources/assets/pwp_core_client/controls').withPropertyName('controls')
+    inputs.dir('../pwp-game/src/main/resources/assets/pwpwarfare/textures/gui/map_icons/roles').withPropertyName('mapIconRoles')
 }

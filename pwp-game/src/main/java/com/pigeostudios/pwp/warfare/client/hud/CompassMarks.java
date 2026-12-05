@@ -147,9 +147,14 @@ public final class CompassMarks {
                 if (cp.area == null) continue;
                 double cx = (cp.area.minX + cp.area.maxX) * 0.5;
                 double cz = (cp.area.minZ + cp.area.maxZ) * 0.5;
+                // при формах (режим дальтоника) вражеская точка — флаг в ромбе, своя и ничья — флаг
+                boolean enemyPoint = com.pwp.coreclient.gui.theme.TeamColors.shapes()
+                        && com.pwp.coreclient.gui.theme.TeamColors.relation(cp.owner, myTeam)
+                                == com.pwp.coreclient.ui.color.TeamShape.Relation.ENEMY;
                 addIcon(
                         CompassMath.bearingTo(cx - px, cz - pz),
-                        WarfareIcon.FLAG, // точка захвата — флаг, как на карте (щит — значок обороны)
+                        // точка захвата — флаг, как на карте (щит — значок обороны)
+                        enemyPoint ? WarfareIcon.FLAG_ENEMY : WarfareIcon.FLAG,
                         teamColor(cp.owner),
                         WTheme.TOP_MARK_SMALL,
                         POINT_ALPHA,

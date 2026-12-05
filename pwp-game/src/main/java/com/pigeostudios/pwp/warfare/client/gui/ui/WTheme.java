@@ -4,6 +4,8 @@ import com.pwp.coreclient.gui.theme.PWPTheme;
 import com.pwp.coreclient.gui.theme.PWPTheme.Colors;
 import com.pwp.coreclient.gui.theme.PWPTheme.Spacing;
 import com.pwp.coreclient.gui.theme.PWPTheme.Styles;
+import com.pwp.coreclient.gui.theme.TeamColors;
+import com.pwp.coreclient.ui.color.TeamPalette;
 import com.pwp.coreclient.ui.hud.HudTheme;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.api.distmarker.Dist;
@@ -17,6 +19,72 @@ import net.minecraftforge.api.distmarker.OnlyIn;
 @OnlyIn(Dist.CLIENT)
 public final class WTheme {
     private WTheme() {}
+
+    /**
+     * Цвета смысла (команды, свои/враги, успех/опасность) перечитываются из {@link PWPTheme}/{@link HudTheme} при смене
+     * режима цветового зрения ({@code TeamColors.onChange}, docs/COLORBLIND.md) — поэтому поля ниже без {@code final}.
+     * Порядок — как в объявлениях (зависимые после исходных).
+     */
+    public static void refreshPalette() {
+        DEPLOY_SPAWN_RING_OFF = PWPTheme.Text.DANGER;
+        DEPLOY_STEP_DONE = Colors.SUCCESS_LIGHT;
+        STATUS_OK = Colors.SUCCESS_LIGHT;
+        STATUS_BAD = PWPTheme.Text.DANGER;
+        TEAM_BLUE = Colors.TEAM_BLUE;
+        TEAM_RED = Colors.TEAM_RED;
+        TEAM_BLUE_TEXT = Colors.TEAM_BLUE_TEXT;
+        TEAM_RED_TEXT = Colors.TEAM_RED_TEXT;
+        MARKER_TEAM = Colors.SUCCESS_LIGHT;
+        MARKER_ENEMY = PWPTheme.Text.DANGER;
+        MAP_FOB_SPACING_BLUE = (TEAM_BLUE & 0x00FFFFFF) | 0x80000000;
+        MAP_FOB_SPACING_RED = (TEAM_RED & 0x00FFFFFF) | 0x80000000;
+        EDITOR_MAIN_BLUE = Colors.TEAM_BLUE;
+        EDITOR_MAIN_RED = Colors.TEAM_RED;
+        EDITOR_SELECTED = Colors.SUCCESS_LIGHT;
+        HUD_DANGER = HudTheme.VALUE_DANGER;
+        HUD_POSITIVE = Colors.SUCCESS_LIGHT;
+        HUD_MEDIC = Colors.SUCCESS_LIGHT;
+        HUD_TEAM_BLUE = Colors.lerp(TEAM_BLUE, 0xFFFFFFFF, 0.22F);
+        HUD_TEAM_RED = Colors.lerp(TEAM_RED, 0xFFFFFFFF, 0.18F);
+        CENTER_DRONE_RELOAD = HUD_POSITIVE;
+        CENTER_HP_FILL = HudTheme.HP_FILL;
+        CENTER_HP_LOW = HudTheme.HP_LOW;
+        DEATH_VIGNETTE = Colors.withAlpha(Colors.TEAM_RED_DARK, 0x99);
+        DEATH_LINE = Colors.DANGER;
+        // карта: в обычном режиме — прежние цвета точек и линий, иначе — метки палитры
+        TeamPalette p = TeamColors.palette();
+        boolean normal = p.equals(TeamPalette.NORMAL);
+        MAP_DOT_FRIENDLY = normal ? 0xFF3399FF : p.friendly();
+        MAP_DOT_ENEMY = normal ? 0xFFFF4033 : p.enemy();
+        MAP_DOT_SQUAD = normal ? 0xFF00FF00 : p.squad();
+        MAP_NICK_SQUAD = normal ? 0xFF55FF55 : p.squad();
+        MAP_SQUAD_NUM = normal ? 0xFF5555FF : p.friendly();
+        MAP_LINE_SQUAD = normal ? 0xFF44FF44 : p.squad();
+        MAP_LINE_ENEMY = normal ? 0xFFFF4444 : p.enemy();
+        MAP_LINE_TEAM = normal ? 0xFFFFDD00 : p.command();
+        MAP_STRIKE_AIM = normal ? 0xFFFF5544 : p.dangerText();
+    }
+
+    // ------------------------------------------------------------ карта: точки игроков и линии (по палитре)
+    /** Точка своего бойца (белый кружок красится этим цветом). */
+    public static int MAP_DOT_FRIENDLY = 0xFF3399FF;
+    /** Точка врага, раскрытого разведкой (при формах — ромб). */
+    public static int MAP_DOT_ENEMY = 0xFFFF4033;
+    /** Точка бойца своего отряда. */
+    public static int MAP_DOT_SQUAD = 0xFF00FF00;
+    /** Ник бойца своего отряда и номер своего отряда. */
+    public static int MAP_NICK_SQUAD = 0xFF55FF55;
+    /** Свой ник вне отряда (жёлтый — «это я»; смысл не командный, палитра не меняет). */
+    public static final int MAP_NICK_SELF = 0xFFFFFF55;
+    /** Номер чужого отряда своей команды у лидера. */
+    public static int MAP_SQUAD_NUM = 0xFF5555FF;
+    /** Линии маршрутов: свой отряд / враг / команда (командир, запросы). */
+    public static int MAP_LINE_SQUAD = 0xFF44FF44;
+
+    public static int MAP_LINE_ENEMY = 0xFFFF4444;
+    public static int MAP_LINE_TEAM = 0xFFFFDD00;
+    /** Прицел удара командира (линия CAS). */
+    public static int MAP_STRIKE_AIM = 0xFFFF5544;
 
     // ------------------------------------------------------------ текстуры
     public static final ResourceLocation ICONS = new ResourceLocation("pwpwarfare", "textures/gui/ui/icons.png");
@@ -129,7 +197,7 @@ public final class WTheme {
 
     public static final int DEPLOY_SPAWN_RING_HOVER = PWPTheme.Text.HEADING;
     public static final int DEPLOY_SPAWN_RING_SELECTED = Colors.ACCENT;
-    public static final int DEPLOY_SPAWN_RING_OFF = PWPTheme.Text.DANGER;
+    public static int DEPLOY_SPAWN_RING_OFF = PWPTheme.Text.DANGER;
     /** Зум карты деплоя: минимум (блоков/px) и запас отдаления сверх «вся карта». */
     public static final double DEPLOY_MAP_MIN_BPP = 0.25;
 
@@ -141,23 +209,23 @@ public final class WTheme {
     /** Шаги потока деплоя внизу: кружок номера шага. */
     public static final int DEPLOY_STEP_DOT = 10;
 
-    public static final int DEPLOY_STEP_DONE = Colors.SUCCESS_LIGHT;
+    public static int DEPLOY_STEP_DONE = Colors.SUCCESS_LIGHT;
     public static final int DEPLOY_STEP_TODO = Colors.WARNING;
     public static final int DEPLOY_STEP_IDLE = PWPTheme.Text.MUTED;
 
     // ------------------------------------------------------------ цвета
-    public static final int STATUS_OK = Colors.SUCCESS_LIGHT;
+    public static int STATUS_OK = Colors.SUCCESS_LIGHT;
     public static final int STATUS_WARN = Colors.WARNING;
     /** Плашка стейджинга/голосового канала (ClientStaging): верх — ниже тикетов. */
     public static final int STAGING_BAR_Y = 28;
 
-    public static final int STATUS_BAD = PWPTheme.Text.DANGER;
-    public static final int TEAM_BLUE = Colors.TEAM_BLUE;
-    public static final int TEAM_RED = Colors.TEAM_RED;
+    public static int STATUS_BAD = PWPTheme.Text.DANGER;
+    public static int TEAM_BLUE = Colors.TEAM_BLUE;
+    public static int TEAM_RED = Colors.TEAM_RED;
     /** Цвет команды для текста на тёмной панели (подписи колонок экрана команды, табло) — светлее заливки. */
-    public static final int TEAM_BLUE_TEXT = Colors.TEAM_BLUE_TEXT;
+    public static int TEAM_BLUE_TEXT = Colors.TEAM_BLUE_TEXT;
 
-    public static final int TEAM_RED_TEXT = Colors.TEAM_RED_TEXT;
+    public static int TEAM_RED_TEXT = Colors.TEAM_RED_TEXT;
     /** Подложка «ячейки-слота» (иконка в квадрате, поле ввода). */
     public static final int WELL = 0x80050709;
 
@@ -238,9 +306,9 @@ public final class WTheme {
     /** Толщина полосы прогресса удержания пункта радиалки (запуск мотора). */
     public static final int RADIAL_HOLD_W = 3;
 
-    public static final int MARKER_TEAM = Colors.SUCCESS_LIGHT;
+    public static int MARKER_TEAM = Colors.SUCCESS_LIGHT;
 
-    public static final int MARKER_ENEMY = PWPTheme.Text.DANGER;
+    public static int MARKER_ENEMY = PWPTheme.Text.DANGER;
     public static final int MARKER_SQUAD = 0xFFE8D25A;
     /**
      * Приказы: цвет — чей приказ, тип — форма значка (вариант A макетов меток 03.12). Прежняя тёплая гамма на тип
@@ -274,9 +342,9 @@ public final class WTheme {
     /** Кольцо «здесь строят» ФОБа (радиус постройки). */
     public static final int MAP_FOB_BUILD_RING = 0x99FFFFFF;
     /** Кольцо «другой ФОБ ближе нельзя» — цвет команды ФОБа, полупрозрачный. */
-    public static final int MAP_FOB_SPACING_BLUE = (TEAM_BLUE & 0x00FFFFFF) | 0x80000000;
+    public static int MAP_FOB_SPACING_BLUE = (TEAM_BLUE & 0x00FFFFFF) | 0x80000000;
 
-    public static final int MAP_FOB_SPACING_RED = (TEAM_RED & 0x00FFFFFF) | 0x80000000;
+    public static int MAP_FOB_SPACING_RED = (TEAM_RED & 0x00FFFFFF) | 0x80000000;
 
     // ------------------------------------------------------------ тактическая карта
     public static final int MAP_BG = 0xFF101411;
@@ -455,10 +523,10 @@ public final class WTheme {
     public static final int SKIN_ROW_H = 16;
 
     // ---- редактор карты (этап 3): контуры в мире и на карте ----
-    public static final int EDITOR_MAIN_BLUE = Colors.TEAM_BLUE;
-    public static final int EDITOR_MAIN_RED = Colors.TEAM_RED;
+    public static int EDITOR_MAIN_BLUE = Colors.TEAM_BLUE;
+    public static int EDITOR_MAIN_RED = Colors.TEAM_RED;
     public static final int EDITOR_POINT = Colors.ACCENT;
-    public static final int EDITOR_SELECTED = Colors.SUCCESS_LIGHT;
+    public static int EDITOR_SELECTED = Colors.SUCCESS_LIGHT;
     public static final int EDITOR_BORDER = 0xFFE2E4E6;
     public static final int EDITOR_HIGHLIGHT = 0xFFF0C070;
     public static final int EDITOR_CHAIN = 0xCCF0C070;
@@ -499,18 +567,18 @@ public final class WTheme {
 
     public static final int HUD_ICON_GAP = HudTheme.ICON_GAP;
     /** Значение «опасно» (0 патронов, пустой грузовик, вражеская постройка). */
-    public static final int HUD_DANGER = HudTheme.VALUE_DANGER;
+    public static int HUD_DANGER = HudTheme.VALUE_DANGER;
     /** «Идёт загрузка/пополнение» (грузовик у снабжения). */
-    public static final int HUD_POSITIVE = Colors.SUCCESS_LIGHT;
+    public static int HUD_POSITIVE = Colors.SUCCESS_LIGHT;
     /** Пациент: «вас лечат». */
-    public static final int HUD_MEDIC = Colors.SUCCESS_LIGHT;
+    public static int HUD_MEDIC = Colors.SUCCESS_LIGHT;
 
     // ------------------------------------------------------------ HUD верх (этап 3: client/hud/TopHud)
     // Размеры — базовые HUD-единицы внутри HudZones.topBand()/top() (масштаб HUD применяет HudDraw.begin).
     /** Цвета команд на HUD: светлее токенов меню — читаются поверх мира. */
-    public static final int HUD_TEAM_BLUE = Colors.lerp(TEAM_BLUE, 0xFFFFFFFF, 0.22F);
+    public static int HUD_TEAM_BLUE = Colors.lerp(TEAM_BLUE, 0xFFFFFFFF, 0.22F);
 
-    public static final int HUD_TEAM_RED = Colors.lerp(TEAM_RED, 0xFFFFFFFF, 0.18F);
+    public static int HUD_TEAM_RED = Colors.lerp(TEAM_RED, 0xFFFFFFFF, 0.18F);
     public static final int HUD_TEAM_NEUTRAL = HudTheme.LABEL;
     /** Подкраска половин полосы захвата (BLUE слева, RED справа). */
     public static final float HUD_TEAM_TINT = 0.28F;
@@ -651,7 +719,7 @@ public final class WTheme {
     /** Акцент канала: установка — фирменный, перезарядка мавика — «пополнение». */
     public static final int CENTER_DRONE_DEPLOY = Colors.ACCENT;
 
-    public static final int CENTER_DRONE_RELOAD = HUD_POSITIVE;
+    public static int CENTER_DRONE_RELOAD = HUD_POSITIVE;
     /** Маркер над дроном: квадрат-плашка SIZE с ядром CORE, плашка секунд справа через GAP. */
     public static final int CENTER_MARKER = 9;
 
@@ -669,9 +737,9 @@ public final class WTheme {
     /** Плашка значения справа от кольца (зазор от внешнего края кольца). */
     public static final int CENTER_VALUE_GAP = 4;
     /** HP цели: цвет полосы выше/ниже порога, как у своей полосы HP. */
-    public static final int CENTER_HP_FILL = HudTheme.HP_FILL;
+    public static int CENTER_HP_FILL = HudTheme.HP_FILL;
 
-    public static final int CENTER_HP_LOW = HudTheme.HP_LOW;
+    public static int CENTER_HP_LOW = HudTheme.HP_LOW;
     public static final float CENTER_HP_LOW_FRACTION = HudTheme.HP_LOW_FRACTION;
 
     // ------------------------------------------------------------ экран смерти (WarfareDeathScreen)
@@ -679,7 +747,7 @@ public final class WTheme {
     public static final int DEATH_BG = PWPTheme.Colors.BACKGROUND;
 
     /** Виньетка — почти чёрно-красная и мягкая (UI_STYLE раздел 1): заголовок белый, а не красный по красному. */
-    public static final int DEATH_VIGNETTE = Colors.withAlpha(Colors.TEAM_RED_DARK, 0x99);
+    public static int DEATH_VIGNETTE = Colors.withAlpha(Colors.TEAM_RED_DARK, 0x99);
     /** Доля полуосей экрана, внутри которой виньетка прозрачна. */
     public static final float DEATH_VIGNETTE_CLEAR = 0.35F;
     /** Дымка поверх размытого мира (без блюра — {@link #DEATH_BG}). */
@@ -691,7 +759,7 @@ public final class WTheme {
      */
     public static final int DEATH_TITLE = PWPTheme.Text.PRIMARY;
 
-    public static final int DEATH_LINE = Colors.DANGER;
+    public static int DEATH_LINE = Colors.DANGER;
     public static final int DEATH_SUB = PWPTheme.Text.MUTED;
     /** Заголовок — роль «событие» (UIType), прежний масштаб оставлен для совместимости. */
     public static final int DEATH_TITLE_SCALE = 2;
