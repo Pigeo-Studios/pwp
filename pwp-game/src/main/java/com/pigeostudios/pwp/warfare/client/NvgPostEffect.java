@@ -3,10 +3,12 @@ package com.pigeostudios.pwp.warfare.client;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.pigeostudios.pwp.warfare.client.hud.RenderedFov;
 import com.pwp.api.match.layer.NvgDevice;
 import com.pwp.api.util.LogOnce;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.EffectInstance;
 import net.minecraft.client.renderer.PostPass;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
@@ -105,6 +107,9 @@ final class NvgPostEffect {
             fx.safeGetUniform("Near").set(NEAR);
             fx.safeGetUniform("Far").set(mc.gameRenderer.getDepthFar());
             fx.safeGetUniform("DepthOk").set(depthFresh ? 1F : 0F);
+            fx.safeGetUniform("Soft").set(device.soft);
+            fx.safeGetUniform("Seed").set(device.ordinal() + 1F);
+            camera(fx, mc);
             float time = (Util.getMillis() % 600_000L) / 1000F;
             long now = System.nanoTime();
             float dt = lastFrameNanos == 0L ? 0.016F : Math.min(0.1F, Math.max(0F, (now - lastFrameNanos) / 1e9F));
@@ -130,6 +135,23 @@ final class NvgPostEffect {
             if (depthTest) RenderSystem.enableDepthTest();
             if (blend) RenderSystem.enableBlend();
         }
+    }
+
+    /**
+     * Камера и небо для звёзд: шейдер восстанавливает направление луча по повороту и FOV кадра, чтобы звёзды стояли
+     * на небе, а не ехали за взглядом. Звёзды — по яркости звёзд мира, дождь их гасит.
+     */
+    private static void camera(EffectInstance fx, Minecraft mc) {
+        var cam = mc.gameRenderer.getMainCamera();
+        fx.safeGetUniform("CamYaw").set((float) Math.toRadians(cam.getYRot()));
+        fx.safeGetUniform("CamPitch").set((float) Math.toRadians(cam.getXRot()));
+        fx.safeGetUniform("TanHalfFov").set((float) Math.tan(Math.toRadians(RenderedFov.get() / 2.0)));
+        float stars = 0F;
+        if (mc.level != null) {
+            float pt = mc.getFrameTime();
+            stars = mc.level.getStarBrightness(pt) * (1F - mc.level.getRainLevel(pt));
+        }
+        fx.safeGetUniform("Stars").set(Math.max(0F, Math.min(1F, stars * 2F)));
     }
 
     /** Проходы и буферы под размер кадра; false — шейдер недоступен. */

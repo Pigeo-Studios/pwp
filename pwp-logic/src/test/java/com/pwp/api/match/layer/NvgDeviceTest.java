@@ -32,12 +32,14 @@ class NvgDeviceTest {
         assertEquals(NvgDevice.MONO, NvgDevice.forHelmet("minecraft:iron_helmet"));
     }
 
-    /** Лучший прибор видит дальше и шумит меньше; число труб — 1/2/4. */
+    /** Лучший прибор видит дальше, шумит меньше и чётче; число труб — 1/2/4. */
     @Test
     void devicesAreOrderedByQuality() {
         assertTrue(NvgDevice.GPNVG.range > NvgDevice.FCB2200.range);
         assertTrue(NvgDevice.FCB2200.range > NvgDevice.PNV10T.range);
         assertTrue(NvgDevice.GPNVG.noise < NvgDevice.PNV10T.noise);
+        assertTrue(NvgDevice.GPNVG.soft < NvgDevice.FCB2200.soft);
+        assertTrue(NvgDevice.FCB2200.soft < NvgDevice.PNV10T.soft);
         assertEquals(1, NvgDevice.MONO.tubes);
         assertEquals(2, NvgDevice.PNV10T.tubes);
         assertEquals(4, NvgDevice.GPNVG.tubes);

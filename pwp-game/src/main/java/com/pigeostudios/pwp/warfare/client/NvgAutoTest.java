@@ -4,6 +4,9 @@ import com.pigeostudios.pwp.warfare.server.LayerSkyService;
 import com.pwp.api.match.layer.NvgDevice;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 import net.minecraftforge.event.TickEvent;
@@ -29,7 +32,15 @@ final class NvgAutoTest {
 
     private NvgAutoTest() {}
 
-    private record Step(String name, String weather, int fog, NvgDevice device) {}
+    /**
+     * Шаг: погода, прибор, наклон взгляда (отрицательный — вверх, на звёзды) и «лампа» — светящийся блок только на
+     * клиенте в 8 блоках перед глазами (ореол засветки).
+     */
+    private record Step(String name, String weather, int fog, NvgDevice device, float pitch, boolean lamp) {
+        Step(String name, String weather, int fog, NvgDevice device) {
+            this(name, weather, fog, device, 0F, false);
+        }
+    }
 
     private static final Step[] STEPS = {
         new Step("0_night_off", "clear", 0, null),
@@ -39,8 +50,16 @@ final class NvgAutoTest {
         new Step("4_gpnvg", "clear", 0, NvgDevice.GPNVG),
         new Step("5_fog_off", "fog", 80, null),
         new Step("6_fog_mono", "fog", 80, NvgDevice.MONO),
-        new Step("7_rain_gpnvg", "rain", 0, NvgDevice.GPNVG)
+        new Step("7_rain_gpnvg", "rain", 0, NvgDevice.GPNVG),
+        new Step("8_sky_gpnvg", "clear", 0, NvgDevice.GPNVG, -45F, false),
+        new Step("9_sky_mono", "clear", 0, NvgDevice.MONO, -45F, false),
+        new Step("10_lamp_off", "clear", 0, null, 0F, true),
+        new Step("11_lamp_mono", "clear", 0, NvgDevice.MONO, 0F, true),
+        new Step("12_lamp_pnv10t", "clear", 0, NvgDevice.PNV10T, 0F, true)
     };
+
+    /** Где поставлена клиентская лампа (null — нет). */
+    private static BlockPos lamp;
 
     @SubscribeEvent
     public static void onTick(TickEvent.ClientTickEvent event) {
@@ -79,5 +98,18 @@ final class NvgAutoTest {
     private static void apply(Step s) {
         ClientLayerSky.accept(new LayerSkyService.Sky("autotest", "", "", "night", s.weather, s.fog, false, "all"));
         ClientLayerSky.debugNvg(s.device);
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null) return;
+        mc.player.setXRot(s.pitch);
+        mc.player.xRotO = s.pitch;
+        if (s.lamp && lamp == null) {
+            // только у себя: сервер про блок не знает, после выхода мир не меняется
+            Vec3 look = Vec3.directionFromRotation(0F, mc.player.getYRot());
+            BlockPos at = BlockPos.containing(mc.player.getEyePosition().add(look.scale(8.0)));
+            if (mc.level.getBlockState(at).isAir()) {
+                mc.level.setBlock(at, Blocks.GLOWSTONE.defaultBlockState(), 3);
+                lamp = at;
+            }
+        }
     }
 }

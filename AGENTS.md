@@ -320,6 +320,9 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
   рук — клиент с `-Dpwp.nvg.autotest=true` (`NvgAutoTest`: ночь у себя, все приборы, кадры `screenshots/nvg_autotest_*`, выход). Тьма ночи — клиентский мод True Darkness (конфиг — `docs/LAYERS_PLAN.md` §6.3); в опущенной трубке её
   снимает `TrueDarknessNvgMixin` (обновил мод — проверь `Darkness.isDark`). Фонарь с лучом — Open Lights + TACZ Open Lights
   (насадка в слоте LASER, спека кита `laser`); конфликт его клавиши с K снимает `KeyDefaultsMigration.fixConflicts`.
+  Ночью (`Layer.flashlights`) фонарь на стволы ставит сервер — `NightLightsService.equip` в конце `applyKitToPlayer`
+  (выбор насадки — `NightLights`, правило TaCZ `IGun.allowAttachment`), киты не трогать; лазер TaCZ — ИК, виден
+  только в опущенном ПНВ (`TaczIrLaserMixin`; обновил TaCZ — проверь `BeamRenderer.renderLaserBeam*`).
   Подписи слоя — `LayerText` по частям (карта, режим, время, погода), не ключ lang на слой.
 - Пати, кланы, турниры — `docs/SOCIAL_PLAN.md`. Пати: правила `PartyBook`/`PartyRules` (pwp-logic `src/api`), лобби
   `PartyService` (книга в памяти, файл `lobby_parties.json` в матчи, присутствие по `match_online.json`), матч

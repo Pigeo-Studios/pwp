@@ -39,7 +39,8 @@
     "VehicleRenderDistanceMixin",
     "WrbVisionShaderMixin",
     "WrbNvgKeyMixin",
-    "TrueDarknessNvgMixin"
+    "TrueDarknessNvgMixin",
+    "TaczIrLaserMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -33,7 +33,7 @@ void main() {
             vec2 uv = vec2((float(i) + 0.5) / 16.0, (float(j) + 0.5) / 16.0);
             float l = lum(texture(DiffuseSampler, uv).rgb);
             avg += l;
-            float h = smoothstep(0.45, 0.9, l);
+            float h = smoothstep(0.80, 0.97, l);   // источник света, а не освещённая стена
             hot += h;
             float w = max(0.0, 1.0 - length(uv - 0.5) * 2.0);
             center += h * w;
@@ -43,7 +43,16 @@ void main() {
     avg /= 256.0;
     hot /= 256.0;
     center /= max(wsum, 1.0);
-    float blind = clamp(hot * 5.0 + center * 3.0, 0.0, 1.0);
+    // фонарь в лицо — маленький, но очень яркий источник: сетка 16×16 его пропускает, поэтому центр кадра
+    // (где прицел и куда смотрят) проверяем плотнее, 8×8 на средних 24 % — точка в упор слепит сильнее
+    float spot = 0.0;
+    for (int i = 0; i < 8; i++) {
+        for (int j = 0; j < 8; j++) {
+            vec2 uv = 0.5 + (vec2(float(i), float(j)) - 3.5) * 0.03;
+            spot = max(spot, smoothstep(0.85, 0.99, lum(texture(DiffuseSampler, uv).rgb)));
+        }
+    }
+    float blind = clamp(hot * 5.0 + center * 3.0 + spot * 0.35, 0.0, 1.0);
 
     vec2 prev = texture(PrevSampler, vec2(0.5)).rg;
     prev *= prev;

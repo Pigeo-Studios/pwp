@@ -12,13 +12,13 @@ import java.util.Locale;
  */
 public enum NvgDevice {
     /** Без ПНВ-шлема: монокуляр (PVS-14 / 1ПН138) — одна зелёная труба, по краям видно ночь вторым глазом. */
-    MONO(1, 0F, 14F, 96F, 1.0F, 0.47F, 0.80F),
+    MONO(1, 0F, 14F, 96F, 1.0F, 0.47F, 0.80F, 0.7F),
     /** ПНВ-10Т «Ратника»: бинокуляр, зелёный фосфор, трубка попроще — шумнее и тусклее. */
-    PNV10T(2, 0F, 12F, 96F, 1.25F, 0.44F, 0.92F),
+    PNV10T(2, 0F, 12F, 96F, 1.25F, 0.44F, 0.92F, 1.1F),
     /** FC-B2200: бинокуляр, трубка лучше — зелёно-белый фосфор, дальше и чище. */
-    FCB2200(2, 0.45F, 15F, 112F, 0.85F, 0.45F, 0.92F),
+    FCB2200(2, 0.45F, 15F, 112F, 0.85F, 0.45F, 0.92F, 0.5F),
     /** GPNVG-18: четыре трубы панорамой (боковые меньше), белый фосфор, лучшая трубка. */
-    GPNVG(4, 1F, 17F, 128F, 0.70F, 0.42F, 0.97F);
+    GPNVG(4, 1F, 17F, 128F, 0.70F, 0.42F, 0.97F, 0.3F);
 
     /** Очки опускаются, мс. */
     public static final long FLIP_MS = 350;
@@ -41,8 +41,21 @@ public enum NvgDevice {
     public final float tubeRadius;
     /** Насколько корпус закрывает обзор вокруг труб (0 — не закрывает, 1 — чёрное). */
     public final float cover;
+    /**
+     * Мыльность оптики, пиксели размытия на 1080p: трубка попроще — мягче картинка (как разные приборы MW 2019).
+     * Вблизи (1–4 блока) шейдер добавляет расфокус: прибор сфокусирован на даль.
+     */
+    public final float soft;
 
-    NvgDevice(int tubes, float phosphor, float gain, float range, float noise, float tubeRadius, float cover) {
+    NvgDevice(
+            int tubes,
+            float phosphor,
+            float gain,
+            float range,
+            float noise,
+            float tubeRadius,
+            float cover,
+            float soft) {
         this.tubes = tubes;
         this.phosphor = phosphor;
         this.gain = gain;
@@ -50,6 +63,7 @@ public enum NvgDevice {
         this.noise = noise;
         this.tubeRadius = tubeRadius;
         this.cover = cover;
+        this.soft = soft;
     }
 
     /**
