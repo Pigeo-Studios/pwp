@@ -84,6 +84,7 @@ public final class ClientLayerSky {
 
     private static void setNvg(boolean on) {
         if (on != nvgOn) nvgToggledAt = net.minecraft.Util.getMillis();
+        if (on && !nvgOn) NvgPostEffect.resetExposure();
         nvgOn = on;
     }
 

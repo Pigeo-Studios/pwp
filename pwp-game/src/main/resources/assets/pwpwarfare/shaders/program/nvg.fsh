@@ -2,10 +2,12 @@
 
 // ПНВ PWP (ClientLayerSky → NvgPostEffect, профиль прибора — NvgDevice): усиление имеющегося света, фосфор (зелёный
 // или белый), зерно, 1/2/4 трубы, шторка при опускании, автозатемнение от яркого света, дальность прибора по глубине
-// мира и ореол засветки у фонарей, вспышек и взрывов.
+// мира, ореол засветки у фонарей, вспышек и взрывов; ослепление с «отходом» и молочная пелена в освещённых
+// помещениях — с ПНВ там хуже, чем без него.
 
 uniform sampler2D DiffuseSampler;
 uniform sampler2D DepthSampler;
+uniform sampler2D ExposureSampler;   // nvg_exposure: r — средняя яркость с памятью, g — ослепление (sqrt)
 uniform vec2 InSize;
 uniform float Time;
 uniform float Gain;         // усиление яркости (лунный свет ~0,05 → ~0,4)
@@ -84,15 +86,11 @@ void main() {
     vec3 src = texture(DiffuseSampler, uv).rgb;
     float L = lum(src);
 
-    // автозатемнение (ABC): много яркого света в кадре — трубка сама притушивает усиление
-    float avg = 0.0;
-    for (int i = 0; i < 4; i++) {
-        for (int j = 0; j < 4; j++) {
-            avg += lum(texture(DiffuseSampler, vec2(0.2 + 0.2 * float(i), 0.2 + 0.2 * float(j))).rgb);
-        }
-    }
-    avg /= 16.0;
-    float gain = Gain / (1.0 + 1.2 * max(0.0, avg * Gain - 2.0));
+    // автозатемнение (ABC) с памятью: после вспышки усиление ещё ~1,5 с ниже — темнота проваливается
+    vec2 ex = texture(ExposureSampler, vec2(0.5)).rg;
+    float avg = ex.x * ex.x;
+    float blind = ex.y * ex.y;
+    float gain = Gain / (1.0 + 1.5 * max(0.0, avg * Gain - 1.0));
 
     // дальность прибора: усиленная картинка тает с расстоянием (небо — без глубины, остаётся светлым)
     float vis = 1.0;
@@ -121,7 +119,11 @@ void main() {
     }
     glow /= 12.0 * 2.5;
     float hot = smoothstep(0.40, 0.9, L);
-    x = x + glow * 2.4 + hot * 0.6;
+    x = x + glow * (2.4 + 3.0 * blind) + hot * 0.6;
+
+    // пелена: освещённое помещение или ослепление — картинка уходит в молочно-белое, контраст падает
+    float veil = clamp(smoothstep(0.08, 0.25, avg) * 0.9 + blind, 0.0, 1.0);
+    x = mix(x, 0.95 + 0.25 * x, veil * 0.8);
 
     // зерно трубки: 24 кадра/с, в темноте заметнее; редкие яркие искры
     float tf = floor(Time * 24.0);
