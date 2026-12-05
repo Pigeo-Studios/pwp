@@ -61,6 +61,12 @@ final class NvgPostEffect {
     private static PostPass poolPass;
     private static TextureTarget sourceQ;
     private static TextureTarget sourceS;
+    /** Широкое свечение: сетка источников, размытая гауссом в три масштаба (по горизонтали → A, по вертикали → B). */
+    private static PostPass glowH;
+
+    private static PostPass glowV;
+    private static TextureTarget glowA;
+    private static TextureTarget glowB;
     private static TextureTarget swap;
     private static TextureTarget depth;
     private static int width = -1, height = -1;
@@ -148,6 +154,8 @@ final class NvgPostEffect {
             exposure.process(time);
             sourcePass.process(time);
             poolPass.process(time);
+            glowH.process(time);
+            glowV.process(time);
             nvg.process(time);
             writeA = !writeA;
             blit.process(time);
@@ -217,9 +225,22 @@ final class NvgPostEffect {
             sourcePass.setOrthoMatrix(new Matrix4f().setOrtho(0F, qw, 0F, qh, 0.1F, 1000F));
             poolPass = new PostPass(mc.getResourceManager(), "pwpwarfare:nvg_pool", sourceQ, sourceS);
             poolPass.setOrthoMatrix(new Matrix4f().setOrtho(0F, sw, 0F, sh, 0.1F, 1000F));
+            glowA = new TextureTarget(sw, sh, false, Minecraft.ON_OSX);
+            glowB = new TextureTarget(sw, sh, false, Minecraft.ON_OSX);
+            glowB.setFilterMode(GL11.GL_LINEAR);
+            Matrix4f grid = new Matrix4f().setOrtho(0F, sw, 0F, sh, 0.1F, 1000F);
+            glowH = new PostPass(mc.getResourceManager(), "pwpwarfare:nvg_glow", sourceS, glowA);
+            glowH.getEffect().safeGetUniform("Dir").set(1F, 0F);
+            glowH.getEffect().safeGetUniform("First").set(1F);
+            glowH.setOrthoMatrix(grid);
+            glowV = new PostPass(mc.getResourceManager(), "pwpwarfare:nvg_glow", glowA, glowB);
+            glowV.getEffect().safeGetUniform("Dir").set(0F, 1F);
+            glowV.getEffect().safeGetUniform("First").set(0F);
+            glowV.setOrthoMatrix(grid);
             nvg = new PostPass(mc.getResourceManager(), "pwpwarfare:nvg", main, swap);
             nvg.addAuxAsset("DepthSampler", depth::getDepthTextureId, width, height);
             nvg.addAuxAsset("SourceSampler", sourceS::getColorTextureId, sw, sh);
+            nvg.addAuxAsset("GlowSampler", glowB::getColorTextureId, sw, sh);
             nvg.getEffect().safeGetUniform("SrcSize").set((float) sw, (float) sh);
             // читаем буфер, записанный в этом кадре (writeA переключается после прохода ПНВ)
             nvg.addAuxAsset("ExposureSampler", () -> (writeA ? exposureA : exposureB).getColorTextureId(), 1, 1);
@@ -246,14 +267,18 @@ final class NvgPostEffect {
         if (exposureToB != null) exposureToB.close();
         if (sourcePass != null) sourcePass.close();
         if (poolPass != null) poolPass.close();
+        if (glowH != null) glowH.close();
+        if (glowV != null) glowV.close();
+        if (glowA != null) glowA.destroyBuffers();
+        if (glowB != null) glowB.destroyBuffers();
         if (sourceQ != null) sourceQ.destroyBuffers();
         if (sourceS != null) sourceS.destroyBuffers();
         if (swap != null) swap.destroyBuffers();
         if (depth != null) depth.destroyBuffers();
         if (exposureA != null) exposureA.destroyBuffers();
         if (exposureB != null) exposureB.destroyBuffers();
-        nvg = blit = exposureToA = exposureToB = sourcePass = poolPass = null;
-        swap = depth = exposureA = exposureB = sourceQ = sourceS = null;
+        nvg = blit = exposureToA = exposureToB = sourcePass = poolPass = glowH = glowV = null;
+        swap = depth = exposureA = exposureB = sourceQ = sourceS = glowA = glowB = null;
         width = height = -1;
     }
 }

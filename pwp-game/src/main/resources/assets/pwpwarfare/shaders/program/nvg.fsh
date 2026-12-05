@@ -2,8 +2,8 @@
 
 // ПНВ PWP (ClientLayerSky → NvgPostEffect, профиль прибора — NvgDevice): усиление имеющегося света, фосфор (зелёный
 // или белый), зерно от освещённости, 1/2/4 трубы, шторка при опускании, автозатемнение от яркого света, дальность
-// прибора по глубине мира, ореол засветки только от источников света (диск + хвост постоянного размера), АРУ: яркий
-// источник гасит сцену вокруг, трубка «отходит» ~1,6 с. Фактура настоящей трубки: соты волоконной пластины на светлом, чёрные точки-дефекты,
+// прибора по глубине мира, засветка только от источников света (белое пятно + дымка во все стороны по кадрам
+// Escape from Tarkov), АРУ: яркий источник приглушает сцену, трубка «отходит» ~1,6 с. Фактура настоящей трубки: соты волоконной пластины на светлом, чёрные точки-дефекты,
 // мыльность оптики по прибору и расфокус вблизи, звёзды и светлое небо. Разбор эффектов — docs/LAYERS_PLAN.md §6.4.
 
 uniform sampler2D DiffuseSampler;
@@ -11,6 +11,7 @@ uniform sampler2D DepthSampler;
 uniform sampler2D ExposureSampler;   // nvg_exposure: r — средняя яркость с памятью, g — нагрузка источников / 4 (sqrt)
 uniform sampler2D SourceSampler;     // nvg_source → nvg_pool: сетка источников света (r — есть, gb — центр, a — размер)
 uniform vec2 SrcSize;                // размер этой сетки
+uniform sampler2D GlowSampler;       // nvg_glow: широкое свечение (r ~3 %, g ~8 %, b ~20 % кадра), v² · S²
 // источники света из мира (NvgLights): u, v, дальность вдоль взгляда, сила·99 + размер (0 — слот пуст)
 uniform vec4 L0; uniform vec4 L1; uniform vec4 L2; uniform vec4 L3; uniform vec4 L4; uniform vec4 L5;
 uniform vec4 L6; uniform vec4 L7; uniform vec4 L8; uniform vec4 L9; uniform vec4 L10; uniform vec4 L11;
@@ -37,7 +38,7 @@ uniform float TanHalfFov;   // tan(FOV/2) кадра по вертикали
 uniform float Stars;        // 0..1 — видно ли звёзды (ночь без дождя)
 
 const float HALO_DISC = 0.028;   // радиус диска ореола, доля высоты кадра
-const float HALO_TAIL = 0.075;   // радиус слабого хвоста
+const vec3 GLOW_S = vec3(3.5093, 10.0265, 25.0092);   // как S в nvg_glow.fsh
 
 in vec2 texCoord;
 out vec4 fragColor;
@@ -74,16 +75,6 @@ float haloProfile(float d) {
     float t = d / HALO_DISC;
     float k = 1.0 - min(t, 1.0);
     return (1.0 - smoothstep(0.6, 1.1, t)) * (0.55 + 0.45 * k * k);
-}
-
-// точка экрана (uv) на дальности z вдоль взгляда → смещение от камеры в осях мира (как в nvg_source.fsh)
-vec3 worldOffset(vec2 at, float z, float aspect) {
-    float sy = sin(CamYaw), cy = cos(CamYaw), sp = sin(CamPitch), cp = cos(CamPitch);
-    vec3 f = vec3(-sy * cp, -sp, cy * cp);
-    vec3 r = vec3(-cy, 0.0, -sy);
-    vec3 u = cross(r, f);
-    vec2 ndc = at * 2.0 - 1.0;
-    return f * z + r * (ndc.x * TanHalfFov * aspect * z) + u * (ndc.y * TanHalfFov * z);
 }
 
 vec2 maxTube(vec2 a, vec2 b) {
@@ -214,7 +205,7 @@ void main() {
     float blind = ex.y * ex.y;
     float gain = Gain / (1.0 + 1.5 * max(0.0, avg * Gain - 1.0));
     // АРУ/BSP от источников: яркий свет в кадре гасит усиление сцены (до 30 %) — вокруг фонаря темнеет, а не белеет
-    gain *= clamp(1.0 / (1.0 + blind * 4.0), 0.30, 1.0);
+    gain *= clamp(1.0 / (1.0 + blind * 2.5), 0.50, 1.0);
     float light = clamp(avg * Gain, 0.0, 1.0);   // насколько сцене хватает света — от него зерно и соты
 
     float x = L * gain * vis;
@@ -229,28 +220,13 @@ void main() {
         x += Stars * smoothstep(-0.02, 0.12, dir.y) * stars(dir, px) * 0.9;
     }
 
-    // засветка (эталон — York/NRC, «Psychophysics of NVD halo»): ореол — свойство трубки, а не света в мире, т. е.
-    // свёртка изображения источника с пятном трубки: светлая кайма ~2,8 % высоты кадра вокруг СИЛУЭТА источника и
-    // слабый хвост ~7,5 %; ширина не зависит ни от дальности, ни от яркости — у слабого источника кайма просто
-    // гаснет. Сам источник трубка насыщает в ровное белое пятно — фактуры блока внутри не видно.
-    // 0) пиксель — сам светящийся блок (точка мира по глубине внутри его куба): насыщение
+    // засветка — свёртка изображения источника (маска nvg_source: силуэты светящихся блоков, фонари, вспышки) с
+    // пятном свечения, профиль — по кадрам Escape from Tarkov (п. 3). Сам источник уходит в ровное белое пятно без
+    // резкого края, вокруг — мягкая дымка во все стороны; закрытое стеной не светит.
     vec4 lights[12] = vec4[](L0, L1, L2, L3, L4, L5, L6, L7, L8, L9, L10, L11);
-    float inside = 0.0;
-    if (dist > 0.0) {
-        vec3 pw = worldOffset(uv, dist, aspect);
-        for (int i = 0; i < 12; i++) {
-            vec4 Lt = lights[i];
-            float hs = fract(Lt.w);
-            if (Lt.w < 1.0 || hs < 0.1) continue;
-            vec3 dd = abs(pw - worldOffset(Lt.xy, Lt.z, aspect));
-            float e = max(dd.x, max(dd.y, dd.z)) - hs - 0.06;
-            inside = max(inside, floor(Lt.w) / 99.0 * (1.0 - smoothstep(0.0, 0.05, e)));
-        }
-    }
     // 1) фонари Open Lights у других — точка линзы (меньше пикселя, в маску не попадает): диск вокруг точки.
     // Закрытый стеной (глубина кадра ближе фонаря) ореола не даёт. Светящиеся блоки идут через маску (2)
     float disc = 0.0;
-    float ltail = 0.0;
     for (int i = 0; i < 12; i++) {
         vec4 Lt = lights[i];
         if (Lt.w < 1.0 || fract(Lt.w) >= 0.1) continue;
@@ -266,8 +242,6 @@ void main() {
         float rad = size / (2.0 * TanHalfFov * Lt.z);
         float d = max(0.0, length((uv - Lt.xy) * vec2(aspect, 1.0)) - rad);
         disc = max(disc, strength * lvis * haloProfile(d));
-        float tt = 1.0 - smoothstep(0.0, HALO_TAIL, d);
-        ltail += strength * lvis * tt * tt;
     }
     // 2) маска источников (nvg_source: силуэты светящихся блоков + вспышки по картинке): сетка с центром и размером
     // светлого в ячейке — объединение дисков по ячейкам повторяет силуэт, раздутый на диск ореола
@@ -284,20 +258,19 @@ void main() {
             disc = max(disc, c.r * haloProfile(d));
         }
     }
-    // слабый хвост — мягко, по сглаженной сетке
-    vec2 hu = vec2(1.0 / aspect, 1.0);
-    float jit = hash(floor(texCoord * InSize)) * 6.2831853;
-    float tail = 0.0;
-    for (int i = 0; i < 12; i++) {
-        float rr = HALO_DISC + sqrt((float(i) + 0.5) / 12.0) * (HALO_TAIL - HALO_DISC);
-        float a = float(i) * 2.3999632 + jit;
-        tail += texture(SourceSampler, uv + vec2(cos(a), sin(a)) * rr * hu).r * (1.0 - rr / HALO_TAIL);
-    }
-    tail /= 12.0 * 0.4;
+    // 3) широкое свечение во все стороны — по кадрам Escape from Tarkov (ПНВ против лампы и светлого проёма, профиль
+    // снят по кадру): источник — ровное белое пятно, вокруг мягкая дымка без кольца; от маленькой яркой лампы
+    // прибавка к яркости +0,38 у края, +0,31 на 10 % высоты кадра, +0,18 на 20 %, +0,12 на 25 %. Свёртка линейная
+    // (как оптика): r (~3 %) — мягкий белый переход от силуэта, g (~8 %) — ближняя дымка, b (~20 %) — дальняя;
+    // коэффициенты подобраны так, чтобы светокамень в 8 блоках (~5×5 ячеек сетки) дал этот профиль
+    vec3 gv = texture(GlowSampler, uv).rgb;
+    vec3 g = gv * gv * GLOW_S * GLOW_S;
+    float glow = 1.0 - exp(-(0.5 * g.r + 0.022 * g.g + 0.022 * g.b));
     float hot = source(src);
-    x = x + disc * 0.95 + min(tail, 1.0) * 0.30 + min(ltail, 1.5) * 0.30 + hot * 1.2;
-    // сам источник — ровное насыщенное пятно
-    x = mix(x, max(x, 1.08), inside);
+    x = x + disc * 0.2 + hot * 1.2;
+    // дымка ложится «экраном»: тёмное рядом светлеет сильно, светлое — до белого, без пересвета (предметы тонут в
+    // свечении, но не исчезают)
+    x = 1.0 - (1.0 - min(x, 1.0)) * (1.0 - glow) + max(x - 1.0, 0.0);
 
     // кадр белеет, только если источники занимают почти всю трубу (фонарь в упор); иначе сцену гасит АРУ выше
     x = mix(x, 0.95 + 0.2 * x, smoothstep(0.75, 1.0, blind) * 0.6);

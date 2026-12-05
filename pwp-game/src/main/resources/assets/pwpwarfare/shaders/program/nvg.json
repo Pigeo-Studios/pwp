@@ -23,6 +23,9 @@
     },
     {
       "name": "SourceSampler"
+    },
+    {
+      "name": "GlowSampler"
     }
   ],
   "uniforms": [

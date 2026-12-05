@@ -324,7 +324,8 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
   (выбор насадки — `NightLights`, правило TaCZ `IGun.allowAttachment`), киты не трогать; лазер TaCZ — ИК, виден
   только в опущенном ПНВ (`TaczIrLaserMixin`; обновил TaCZ — проверь `BeamRenderer.renderLaserBeam*`). Ореол ПНВ —
   от источников из мира (`NvgLights`: светящиеся блоки + фонари Open Lights, `WeaponLightManager.activeLights` —
-  обновил TACZ Open Lights, проверь), не по яркости пикселей.
+  обновил TACZ Open Lights, проверь), не по яркости пикселей; вид засветки (белое пятно + дымка) подогнан по кадрам
+  Tarkov — профиль и коэффициенты в `docs/LAYERS_PLAN.md` §6.2, менять — со сверкой самопроверкой.
   Подписи слоя — `LayerText` по частям (карта, режим, время, погода), не ключ lang на слой.
 - Пати, кланы, турниры — `docs/SOCIAL_PLAN.md`. Пати: правила `PartyBook`/`PartyRules` (pwp-logic `src/api`), лобби
   `PartyService` (книга в памяти, файл `lobby_parties.json` в матчи, присутствие по `match_online.json`), матч
