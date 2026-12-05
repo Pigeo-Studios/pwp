@@ -1,19 +1,36 @@
 [Unit]
 Description=PWP lobby (Forge 1.20.1) — сам поднимает матч-серверы из /opt/pwp/PWP-Server/match_template
-After=network-online.target pwp-core.service
-Wants=pwp-core.service
+After=network-online.target pwp-core.service pwp-lobby.socket
+Wants=network-online.target pwp-core.service
+Requires=pwp-lobby.socket
+ConditionPathExists=/opt/pwp/lobby/run.sh
+StartLimitIntervalSec=600
+StartLimitBurst=5
 
 [Service]
 User=pwp
 WorkingDirectory=/opt/pwp/lobby
+# без локали Java 17 пишет и читает не в UTF-8 (имена файлов и логи с кириллицей); матчи наследуют
+Environment=LANG=C.UTF-8
 # таймаут Forge-рукопожатия (матчам его ставит само лобби)
 Environment=JDK_JAVA_OPTIONS=-Dforge.readTimeout=120
-ExecStart=/bin/bash /opt/pwp/lobby/run.sh nogui
-# лобби останавливается командой stop через RCON (см. VPS_DEPLOY.md); systemd ждёт до 2 мин
-TimeoutStopSec=120
-KillMode=mixed
-Restart=on-failure
+Sockets=pwp-lobby.socket
+StandardInput=socket
+StandardOutput=journal
+StandardError=journal
+ExecStartPre=/usr/local/lib/pwp/wait-core.sh
+ExecStart=/usr/local/lib/pwp/lobby-start.sh
+# сначала `stop` в консоль (штатная остановка с сохранением), потом SIGTERM всей группе — матчам тоже
+ExecStop=/usr/local/lib/pwp/lobby-stop.sh $MAINPID
+KillMode=control-group
+TimeoutStartSec=180
+TimeoutStopSec=150
+SuccessExitStatus=143
+# и после падения с кодом 0 лобби поднимается снова; выключить — только systemctl stop
+Restart=always
 RestartSec=15
+# нехватка памяти убьёт один матч, а не всю службу; сам лимит — drop-in от setup.sh
+OOMPolicy=continue
 
 [Install]
 WantedBy=multi-user.target

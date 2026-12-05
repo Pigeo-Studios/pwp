@@ -1,0 +1,23 @@
+[Unit]
+Description=PWP: боты Telegram и Discord
+After=network-online.target pwp-core.service
+Wants=network-online.target pwp-core.service
+ConditionPathExists=/opt/pwp/bots/run.py
+ConditionPathExists=/opt/pwp/bots/config.py
+StartLimitIntervalSec=600
+StartLimitBurst=10
+
+[Service]
+User=pwp
+WorkingDirectory=/opt/pwp/bots
+Environment=LANG=C.UTF-8
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/opt/pwp/venv/bin/python run.py
+Restart=always
+RestartSec=30
+# боты, планировщик и Caddy вместе — около 0,5 ГБ (docs/HOSTING_PLAN.md)
+MemoryHigh=384M
+MemoryMax=512M
+
+[Install]
+WantedBy=multi-user.target

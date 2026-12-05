@@ -1,8 +1,9 @@
 [Unit]
 Description=PWP: дамп БД pwp_core (хранится 14 дней)
+After=mariadb.service
 
 [Service]
 Type=oneshot
 User=pwp
 EnvironmentFile=/opt/pwp/secrets.env
-ExecStart=/bin/bash -c 'mysqldump -upwp -p"$PWP_DB_PASSWORD" --single-transaction pwp_core | gzip > /opt/pwp/backups/pwp_core-$(date +%%Y%%m%%d-%%H%%M).sql.gz && find /opt/pwp/backups -name "pwp_core-*.sql.gz" -mtime +14 -delete'
+ExecStart=/usr/local/lib/pwp/backup.sh

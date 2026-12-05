@@ -1,0 +1,21 @@
+[Unit]
+Description=PWP: расписание сессий (статус для ботов)
+After=network-online.target pwp-core.service
+Wants=network-online.target
+ConditionPathExists=/opt/pwp/pwp-scheduler/scheduler.py
+ConditionPathExists=/opt/pwp/pwp-scheduler/config.json
+
+[Service]
+User=pwp
+WorkingDirectory=/opt/pwp/pwp-scheduler
+Environment=LANG=C.UTF-8
+Environment=PYTHONUNBUFFERED=1
+# отсюда планировщик берёт PWP_CORE_KEY
+EnvironmentFile=/opt/pwp/secrets.env
+ExecStart=/usr/bin/python3 /opt/pwp/pwp-scheduler/scheduler.py
+Restart=always
+RestartSec=30
+MemoryMax=128M
+
+[Install]
+WantedBy=multi-user.target

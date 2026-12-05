@@ -1,4 +1,4 @@
-import json, os, subprocess, sys, time
+import json, os, socket, subprocess, sys, time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.request import Request, urlopen
@@ -67,6 +67,12 @@ def fmt_duration(d):
 # ── server control ──
 
 def is_server_process_alive():
+    if os.name != "nt":  # Linux (VPS): netstat/findstr нет — стучимся в порт лобби
+        try:
+            with socket.create_connection(("127.0.0.1", 25565), timeout=2):
+                return True
+        except OSError:
+            return False
     try:
         r = subprocess.run(
             'netstat -ano 2>nul | findstr ":25565 " | findstr "LISTENING" >nul 2>&1',
@@ -79,10 +85,11 @@ def is_server_process_alive():
 
 
 def start_server(cfg):
-    subprocess.run(
-        'taskkill /f /fi "WINDOWTITLE eq PWP Minecraft Server" 2>nul',
-        shell=True, timeout=5, capture_output=True,
-    )
+    if os.name == "nt":
+        subprocess.run(
+            'taskkill /f /fi "WINDOWTITLE eq PWP Minecraft Server" 2>nul',
+            shell=True, timeout=5, capture_output=True,
+        )
     cmd = cfg.get("start_command")
     if not cmd:
         print("[SCHEDULER] start_command не задан в config.json — запуск пропущен", file=sys.stderr)
@@ -259,7 +266,8 @@ def main():
                     ping_online = True
 
             else:
-                if server_alive:
+                # без stop_command сервер живёт сам (VPS, круглосуточно): вне окна — обычное ожидание
+                if server_alive and cfg.get("stop_command"):
                     if last_state != "STOPPING" or (
                         stop_attempt_time
                         and (now - stop_attempt_time).total_seconds() > 30

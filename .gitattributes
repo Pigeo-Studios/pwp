@@ -1,5 +1,7 @@
 
-# скрипты и службы VPS — только LF (bash/systemd на Linux)
+# скрипты и службы VPS — только LF (bash/systemd/Caddy на Linux)
 tools/vps/*.sh text eol=lf
 tools/vps/*.service text eol=lf
+tools/vps/*.socket text eol=lf
 tools/vps/*.timer text eol=lf
+tools/vps/Caddyfile.example text eol=lf
