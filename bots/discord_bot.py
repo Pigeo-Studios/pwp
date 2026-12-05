@@ -7,6 +7,10 @@ import config
 import reports_feed
 import seeding_call
 import news_feed
+import community_ids
+import community_rules
+import launch_countdown
+from urllib.parse import quote as _quote
 
 BASE = Path(__file__).parent.resolve()
 CMDS = BASE / config.COMMANDS_DIR
@@ -338,7 +342,7 @@ async def update_scheduler_loop(shared_state):
                 await asyncio.sleep(10)
                 continue
             embed = _build_scheduler_embed(status)
-            ch = bot.get_channel(config.SCHEDULER_CHANNEL_ID)
+            ch = bot.get_channel(community_ids.cfg_id(config, "SCHEDULER_CHANNEL_ID"))
             if not ch:
                 await asyncio.sleep(10)
                 continue
@@ -536,7 +540,7 @@ async def link(interaction: discord.Interaction, code: str):
         await interaction.response.send_message("Код неверный или истёк (живёт 10 минут). Запросите новый в игре.", ephemeral=True)
         return
     nick = (r.get("data") or {}).get("nickname") or "?"
-    role_id = int(getattr(config, "DISCORD_LINKED_ROLE_ID", 0) or 0)
+    role_id = community_ids.cfg_id(config, "DISCORD_LINKED_ROLE_ID")
     if role_id and interaction.guild:
         role = interaction.guild.get_role(role_id)
         member = interaction.guild.get_member(interaction.user.id)
@@ -546,12 +550,142 @@ async def link(interaction: discord.Interaction, code: str):
             except Exception as e:
                 print(f"[DS] link role error: {e}")
     await interaction.response.send_message(f"Готово: Discord привязан к игроку **{nick}**.", ephemeral=True)
+    if interaction.guild:
+        member = interaction.guild.get_member(interaction.user.id)
+        if member:
+            try:
+                await _sync_auto_roles(interaction.guild, member, nick)
+            except Exception as e:
+                print(f"[DS] автороли после /link: {e}")
+
+
+# ── Сообщество: раскладка сервера (bots/discord_layout.json, discord_setup.py) ──
+
+_LAYOUT = None
+
+
+def _layout():
+    global _LAYOUT
+    if _LAYOUT is None:
+        try:
+            _LAYOUT = json.loads((BASE / "discord_layout.json").read_text(encoding="utf-8"))
+        except Exception as e:
+            print(f"[DS] discord_layout.json: {e}")
+            _LAYOUT = {}
+    return _LAYOUT
+
+
+async def _sync_auto_roles(guild, member, nickname=None):
+    """Роли по профилю core: уровень (⭐ Боец/Ветеран/Легенда) и «Основатель». (профиль, выдано, снято) или None."""
+    if not nickname:
+        r = await api_get(f"/api/v1/discord/by-discord/{member.id}")
+        if not r or not r.get("success"):
+            return None
+        nickname = (r.get("data") or {}).get("nickname")
+    if not nickname:
+        return None
+    prof = await api_get(f"/api/v1/public/player/{_quote(str(nickname))}")
+    if not prof or not prof.get("success"):
+        return None
+    profile = prof.get("data") or {}
+    ids = community_ids.role_ids()
+    have = {k for k, rid in ids.items() if guild.get_role(rid) in member.roles}
+    add, remove = community_rules.role_changes(_layout(), profile, have)
+    add_roles = [r for r in (guild.get_role(ids.get(k, 0)) for k in add) if r]
+    rem_roles = [r for r in (guild.get_role(ids.get(k, 0)) for k in remove) if r]
+    if add_roles:
+        await member.add_roles(*add_roles, reason="PWP: роль по профилю")
+    if rem_roles:
+        await member.remove_roles(*rem_roles, reason="PWP: роль по профилю")
+    return profile, [r.name for r in add_roles], [r.name for r in rem_roles]
+
+
+@bot.tree.command(name="rank", description="Обновить роль по уровню в игре (после /link)")
+async def rank(interaction: discord.Interaction):
+    if not interaction.guild:
+        await interaction.response.send_message("Команда работает на сервере PWP.", ephemeral=True)
+        return
+    await interaction.response.defer(ephemeral=True)
+    member = interaction.guild.get_member(interaction.user.id) or interaction.user
+    try:
+        res = await _sync_auto_roles(interaction.guild, member)
+    except discord.Forbidden:
+        await interaction.followup.send("Боту не хватает прав выдать роль — сообщите админу.", ephemeral=True)
+        return
+    if res is None:
+        await interaction.followup.send("Discord не привязан или core недоступен. Привязка: в игре Esc → «Меню PWP» → "
+                                        "«Привязать Discord», затем /link <код>.", ephemeral=True)
+        return
+    profile, added, removed = res
+    line = f"Уровень **{profile.get('level', '?')}**."
+    if added:
+        line += " Выдано: " + ", ".join(added) + "."
+    if removed:
+        line += " Снято: " + ", ".join(removed) + "."
+    if not added and not removed:
+        line += " Роли уже актуальны."
+    await interaction.followup.send(line, ephemeral=True)
+
+
+@bot.listen("on_interaction")
+async def role_buttons(interaction: discord.Interaction):
+    """Кнопки панели #роли (custom_id pwp:role:<ключ>): нажал — роль-подписка выдана, ещё раз — снята."""
+    if interaction.type != discord.InteractionType.component:
+        return
+    cid = str((interaction.data or {}).get("custom_id", ""))
+    if not cid.startswith("pwp:role:"):
+        return
+    key = cid[len("pwp:role:"):]
+    if key not in community_rules.self_assign_keys(_layout()) or not interaction.guild:
+        await interaction.response.send_message("Эта кнопка устарела.", ephemeral=True)
+        return
+    role = interaction.guild.get_role(community_ids.role_ids().get(key, 0))
+    member = interaction.guild.get_member(interaction.user.id) or interaction.user
+    if role is None:
+        await interaction.response.send_message("Роль не найдена — админу: py discord_setup.py --apply.", ephemeral=True)
+        return
+    try:
+        if role in member.roles:
+            await member.remove_roles(role, reason="PWP: подписка")
+            text = f"Подписка «{role.name}» снята."
+        else:
+            await member.add_roles(role, reason="PWP: подписка")
+            text = f"Подписка «{role.name}» включена."
+    except discord.Forbidden:
+        text = "Боту не хватает прав выдать роль — сообщите админу."
+    await interaction.response.send_message(text, ephemeral=True)
+
+
+@bot.listen("on_voice_state_update")
+async def squad_rooms(member, before, after):
+    """«➕ Создать отряд»: зашёл — бот создаёт «Отряд N» на 9 мест рядом и переносит туда; опустела — удаляет."""
+    hub_id = community_ids.channel_id("voice_squad_hub")
+    hub = bot.get_channel(hub_id) if hub_id else None
+    if hub is None:
+        return
+    if after.channel and after.channel.id == hub.id:
+        cat = hub.category
+        names = [c.name for c in (cat.voice_channels if cat else member.guild.voice_channels)]
+        try:
+            room = await member.guild.create_voice_channel(
+                community_rules.next_squad_name(names), category=cat, user_limit=community_rules.SQUAD_SIZE,
+                overwrites=hub.overwrites, reason=f"PWP: отряд для {member}")
+            await member.move_to(room, reason="PWP: свой отряд")
+        except discord.HTTPException as e:
+            print(f"[DS] комната отряда: {e}")
+    ch = before.channel
+    if (ch and ch != after.channel and community_rules.is_squad_room(ch.name)
+            and ch.category_id == hub.category_id and not ch.members):
+        try:
+            await ch.delete(reason="PWP: отряд опустел")
+        except discord.HTTPException as e:
+            print(f"[DS] удалить комнату отряда: {e}")
 
 
 async def reports_loop():
     """Новые жалобы игроков → канал модераторов (config.DISCORD_REPORTS_CHANNEL_ID; 0 — выключено)."""
     await bot.wait_until_ready()
-    channel_id = int(getattr(config, "DISCORD_REPORTS_CHANNEL_ID", 0) or 0)
+    channel_id = community_ids.cfg_id(config, "DISCORD_REPORTS_CHANNEL_ID")
     if not channel_id:
         print("[DS] DISCORD_REPORTS_CHANNEL_ID не задан — жалобы в Discord не пересылаются")
         return
@@ -572,7 +706,7 @@ async def reports_loop():
 async def seeding_call_loop():
     """Призыв «нас уже N из M» в config.DISCORD_CALL_CHANNEL_ID (пусто/0 — выключено). Этап 9 беты."""
     await bot.wait_until_ready()
-    channel_id = int(getattr(config, "DISCORD_CALL_CHANNEL_ID", 0) or 0)
+    channel_id = community_ids.cfg_id(config, "DISCORD_CALL_CHANNEL_ID")
     if not channel_id:
         print("[DS] DISCORD_CALL_CHANNEL_ID не задан — призыв при половине онлайна выключен")
         return
@@ -581,7 +715,9 @@ async def seeding_call_loop():
     async def send(text):
         ch = bot.get_channel(channel_id)
         if ch:
-            await _send_retry(ch, text)
+            # роль-подписка «🔥 Сбор на бой» (bots/discord_layout.json), если сервер настроен скриптом
+            rid = community_ids.role_ids().get("notify_seeding")
+            await _send_retry(ch, (f"<@&{rid}> " if rid else "") + text)
 
     while not bot.is_closed():
         try:
@@ -594,8 +730,8 @@ async def seeding_call_loop():
 async def news_post_loop():
     """Новости core (пульт PWP / веб-модерация) → канал Discord красивым embed. Каналы — см. news_feed.py."""
     await bot.wait_until_ready()
-    channel_id = int(getattr(config, "DISCORD_NEWS_POST_CHANNEL_ID", 0) or getattr(config, "NEWS_CHANNEL_ID", 0)
-                     or getattr(config, "DISCORD_CALL_CHANNEL_ID", 0) or 0)
+    channel_id = (community_ids.cfg_id(config, "DISCORD_NEWS_POST_CHANNEL_ID") or int(getattr(config, "NEWS_CHANNEL_ID", 0) or 0)
+                  or community_ids.cfg_id(config, "DISCORD_CALL_CHANNEL_ID"))
     if not channel_id:
         print("[DS] канал новостей не задан — рассылка новостей в Discord выключена")
         return
@@ -605,7 +741,19 @@ async def news_post_loop():
         ch = bot.get_channel(channel_id)
         if ch is None:
             raise RuntimeError(f"канал {channel_id} не найден")
-        await ch.send(embed=discord.Embed.from_dict(news_feed.format_discord(n, site)))
+        roles = {**community_ids.role_ids(), **(getattr(config, "DISCORD_NEWS_PING_ROLES", None) or {})}
+        view = discord.ui.View(timeout=None)
+        for label, url in news_feed.buttons(site, await news_feed.fetch_site(api_get)):
+            view.add_item(discord.ui.Button(label=label, url=url))
+        msg = await ch.send(content=news_feed.discord_ping(n.get("tag"), roles) or None,
+                            embed=discord.Embed.from_dict(news_feed.format_discord(n, site)),
+                            view=view if view.children else None,
+                            allowed_mentions=discord.AllowedMentions(everyone=False, users=False, roles=True))
+        if ch.type == discord.ChannelType.news:
+            try:
+                await msg.publish()  # канал-объявление: подписавшиеся серверы получат пост у себя
+            except Exception as e:
+                print(f"[DS] публикация в подписчиков не удалась: {e}")
         print(f"[DS] новость разослана: {n.get('title')}")
 
     while not bot.is_closed():
@@ -616,7 +764,41 @@ async def news_post_loop():
         await asyncio.sleep(news_feed.POLL_SECONDS)
 
 
+async def countdown_loop():
+    """Обратный отсчёт до открытия (LAUNCH_AT в config.py; пусто — выключено) — в канал новостей. launch_countdown.py."""
+    await bot.wait_until_ready()
+    channel_id = community_ids.cfg_id(config, "DISCORD_NEWS_POST_CHANNEL_ID")
+    if not launch_countdown.launch_at(config) or not channel_id:
+        return
+    site = getattr(config, "SITE_URL", "")
+
+    async def get_links():
+        return dict(await news_feed.fetch_site(api_get), siteUrl=site)
+
+    async def send(post):
+        ch = bot.get_channel(channel_id)
+        if ch is None:
+            raise RuntimeError(f"канал {channel_id} не найден")
+        links = await get_links()
+        rid = community_ids.role_ids().get("notify_news")
+        view = discord.ui.View(timeout=None)
+        for label, url in news_feed.buttons(site, links):
+            view.add_item(discord.ui.Button(label=label, url=url))
+        await ch.send(content=(f"<@&{rid}>" if rid else None),
+                      embed=discord.Embed.from_dict(launch_countdown.format_discord(post, links)),
+                      view=view if view.children else None,
+                      allowed_mentions=discord.AllowedMentions(everyone=False, users=False, roles=True))
+
+    while not bot.is_closed():
+        try:
+            await launch_countdown.tick("discord", launch_countdown.launch_at(config), send, links=get_links)
+        except Exception as e:
+            print(f"[DS] обратный отсчёт: {e}")
+        await asyncio.sleep(launch_countdown.POLL_SECONDS)
+
+
 async def start(shared_state):
+    asyncio.create_task(countdown_loop())
     asyncio.create_task(news_post_loop())
     asyncio.create_task(reports_loop())
     asyncio.create_task(seeding_call_loop())

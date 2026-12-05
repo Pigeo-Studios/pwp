@@ -9,6 +9,7 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 | Живой план, этапы, что сделано | `docs/ROADMAP.md` |
 | Что проверить в игре | `docs/TEST_CHECKLIST.md` |
 | Запуск беты (владельцу) | `docs/LAUNCH_PLAN.md` |
+| Сообщество к открытию: Discord, Telegram, ролики, набор игроков | `docs/COMMUNITY_LAUNCH.md` |
 | Сервер одной командой, карта за 10 минут, правила `community` | `README.md` |
 | Развёртка на Linux-VPS (службы, бэкап БД, выкладка) | `docs/VPS_DEPLOY.md`, `tools/vps/` |
 
@@ -104,6 +105,13 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 - Новости — одна лента `news` core (сайт, лаунчер, игра); публикуют пульт PWP («Новости», превью сайт/лаунчер/TG/DS) и веб-модерация.
   Боты рассылают новые опубликованные с `notifyTg`/`notifyDiscord` — `bots/news_feed.py` (один раз, старое при первом запуске не шлют;
   каналы `TG_NEWS_CHAT_ID`/`DISCORD_NEWS_POST_CHANNEL_ID`, иначе каналы призыва; ссылка «на сайте» — `SITE_URL`).
+  Отложенная публикация — `publishAt` (core `news.publish_at`; в публичной ленте `createdAt` = время появления, боты
+  шлют по нему). Подзаголовок «Что нового:» — одно правило в пульте (`NEWS_HEADING`), на сайте и в `news_feed.HEADING`;
+  шаблоны новостей — `tools/panel/news_templates.json`.
+- Discord-сервер — раскладка `bots/discord_layout.json` → `bots/discord_setup.py` (сухой прогон по умолчанию, `--apply`,
+  ничего не удаляет; ID — `discord_layout_state.json`, боты читают через `community_ids.cfg_id`); тексты закрепов,
+  отсчёта открытия (`launch_countdown.py`, `LAUNCH_AT`) и TG-чата — `bots/community_texts/`. Тесты ботов —
+  из `bots/`: `py -3 -m unittest test_community test_news_feed test_seeding_call test_reports_feed`.
 - Ключ `match_history` — `match_id` (schema.sql), в старых БД core — `id`: в SQL только `MatchHistorySchema.id()`.
 - Новые таблицы — `CREATE TABLE IF NOT EXISTS` в `DatabaseManager` (+ `.sql` в `core-service/sql`). **Удалять таблицы/данные — только с «ок» владельца.** Импорт SQL с кириллицей — `cmd /c "mysql … < file.sql"`, не PowerShell-пайп.
 

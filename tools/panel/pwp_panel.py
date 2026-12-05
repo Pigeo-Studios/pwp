@@ -2101,6 +2101,31 @@ def bots_news_channels():
             "discord": has("DISCORD_NEWS_POST_CHANNEL_ID", "NEWS_CHANNEL_ID", "DISCORD_CALL_CHANNEL_ID")}
 
 
+NEWS_SCHEDULE_DAYS = 90  # как NewsController.SCHEDULE_MAX_DAYS в core
+
+
+def news_publish_at(raw):
+    """Отложенная публикация: мс эпохи (из поля «Опубликовать в…»). Пусто/0/прошлое — сразу (None)."""
+    if raw in (None, "", 0, False):
+        return None, None
+    try:
+        at = int(raw)
+    except (TypeError, ValueError):
+        return None, "время публикации — не дата"
+    now = int(time.time() * 1000)
+    if at <= now:
+        return None, None
+    if at > now + NEWS_SCHEDULE_DAYS * 86_400_000:
+        return None, f"запланировать можно не дальше чем на {NEWS_SCHEDULE_DAYS} дней"
+    return at, None
+
+
+def news_templates():
+    """Шаблоны новостей — tools/panel/news_templates.json (их же цитирует docs/COMMUNITY_LAUNCH.md)."""
+    data = read_json(HERE / "news_templates.json", {}) or {}
+    return {"templates": data.get("templates") or []}
+
+
 def news_list():
     if 8080 not in listening_ports():
         return {"up": False, "items": [], "bots": bots_news_channels()}
@@ -2124,18 +2149,29 @@ def news_save(b):
         errors["tag"] = "нет такого раздела"
     if image and (len(image) > 255 or not image.startswith(("https://", "http://"))):
         errors["imageUrl"] = "картинка — ссылка https://…"
+    publish_at, at_err = news_publish_at(b.get("publishAt"))
+    if at_err:
+        errors["publishAt"] = at_err
     if errors:
         return {"ok": False, "errors": errors, "error": "Проверьте поля"}
     payload = {"title": title, "body": body, "tag": tag, "imageUrl": image, "pinned": bool(b.get("pinned")),
                "published": b.get("published", True) is not False, "notifyTg": b.get("notifyTg", True) is not False,
-               "notifyDiscord": b.get("notifyDiscord", True) is not False}
+               "notifyDiscord": b.get("notifyDiscord", True) is not False, "publishAt": publish_at or 0}
+    scheduled = bool(publish_at) and payload["published"]
+    when = time.strftime("%d.%m %H:%M", time.localtime(publish_at / 1000)) if scheduled else ""
     nid = b.get("id")
     if nid:
         core_admin("PUT", f"/api/v1/admin/news/{int(nid)}", payload)
         STAND.event(f"Новость изменена: «{title}»", "ok")
+        if scheduled:
+            return {"ok": True, "message": f"Запланировано на {when}: в это время появится везде, боты разошлют сами", "id": int(nid)}
         return {"ok": True, "message": "Новость обновлена (на сайте и в лаунчере — сразу; боты повторно не шлют)", "id": int(nid)}
     res = core_admin("POST", "/api/v1/admin/news", payload)
     new_id = res.get("data")
+    if scheduled:
+        STAND.event(f"Новость запланирована на {when}: «{title}»", "ok")
+        return {"ok": True, "message": f"Запланировано на {when}: сайт, лаунчер и игра покажут её в это время, "
+                                       "боты разошлют сами (если запущены)", "id": new_id}
     where = ["сайт", "лаунчер", "игра"]
     bots = bots_news_channels()
     later = []  # куда уйдёт, только когда боты настроены и запущены
@@ -2376,6 +2412,8 @@ class Handler(BaseHTTPRequestHandler):
             return news_list()
         if path == "/api/news/save" and method == "POST":
             return news_save(b)
+        if path == "/api/news/templates":
+            return news_templates()
         if path == "/api/folders":
             return {k: str(v) for k, v in folders().items()}
         if path == "/api/quit" and method == "POST":

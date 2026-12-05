@@ -18,6 +18,8 @@ import java.util.Set;
  *       ({@code published=false}). Удаления нет: скрытая новость остаётся в БД.
  *   <li>{@code notifyTg}/{@code notifyDiscord} (по умолчанию true) — боты разошлют новость в Telegram и Discord
  *       (bots/news_feed.py; публикует пульт PWP — tools/panel).
+ *   <li>{@code publishAt} (мс, необязательно) — отложенная публикация: до этого времени новости нет в публичной
+ *       ленте, боты разошлют её, когда она появится. Не дальше {@link #SCHEDULE_MAX_DAYS} дней вперёд.
  * </ul>
  *
  * Права {@code /api/v1/admin/*} — общий {@code verifyAdmin} (CoreApplication). Тексты сайт выводит только через
@@ -28,6 +30,7 @@ public class NewsController {
     static final int TITLE_MAX = 120;
     static final int BODY_MAX = 8000;
     static final int URL_MAX = 255;
+    static final int SCHEDULE_MAX_DAYS = 90;
 
     public NewsController(Javalin app) {
         app.get("/api/v1/public/news", ctx -> {
@@ -98,6 +101,25 @@ public class NewsController {
         // рассылка ботами (bots/news_feed.py): по умолчанию — да, снимается галочкой в пульте или модерации
         boolean notifyTg = !o.has("notifyTg") || o.get("notifyTg").getAsBoolean();
         boolean notifyDiscord = !o.has("notifyDiscord") || o.get("notifyDiscord").getAsBoolean();
-        return new NewsRepository.News(title, body, tag, image, pinned, published, notifyTg, notifyDiscord);
+        return new NewsRepository.News(
+                title, body, tag, image, pinned, published, notifyTg, notifyDiscord,
+                publishAt(o, System.currentTimeMillis()));
+    }
+
+    /** {@code publishAt}: нет, null или 0 — сразу; иначе мс эпохи не дальше {@link #SCHEDULE_MAX_DAYS} дней вперёд. */
+    static Long publishAt(JsonObject o, long now) {
+        if (!o.has("publishAt") || o.get("publishAt").isJsonNull()) return null;
+        long at;
+        try {
+            at = o.get("publishAt").getAsLong();
+        } catch (RuntimeException e) {
+            throw new BadRequestResponse("publishAt: ms");
+        }
+        if (at < 0) throw new BadRequestResponse("publishAt: ms");
+        if (at == 0) return null;
+        if (at > now + SCHEDULE_MAX_DAYS * 86_400_000L) {
+            throw new BadRequestResponse("publishAt: <= " + SCHEDULE_MAX_DAYS + " days");
+        }
+        return at;
     }
 }

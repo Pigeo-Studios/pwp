@@ -288,6 +288,10 @@ public class DatabaseManager {
             // Миграция: новости — разослать ли ботами в Telegram и Discord (пульт PWP, bots/news_feed.py)
             try { s.execute("ALTER TABLE news ADD COLUMN notify_tg TINYINT NOT NULL DEFAULT 1 AFTER published"); } catch (Exception ignored) { migrationFailed(ignored); }
             try { s.execute("ALTER TABLE news ADD COLUMN notify_discord TINYINT NOT NULL DEFAULT 1 AFTER notify_tg"); } catch (Exception ignored) { migrationFailed(ignored); }
+            // Миграция: отложенная публикация новости — publish_at (мс): с этого момента новость видна в публичной ленте
+            // и боты рассылают её; у старых строк — время создания
+            migrateAddColumn(s, "news", "publish_at", "ALTER TABLE news ADD COLUMN publish_at BIGINT NOT NULL DEFAULT 0 AFTER updated_at");
+            try { s.execute("UPDATE news SET publish_at = created_at WHERE publish_at = 0"); } catch (Exception e) { migrationFailed(e); }
 
             // Migration: add missing columns to player_stats (safe, ignores duplicates)
             String[] migrations = {
@@ -561,6 +565,7 @@ public class DatabaseManager {
                 + "author VARCHAR(32) NOT NULL DEFAULT '', "
                 + "created_at BIGINT NOT NULL, "
                 + "updated_at BIGINT NOT NULL, "
+                + "publish_at BIGINT NOT NULL DEFAULT 0, "
                 + "INDEX idx_news_feed (published, pinned, created_at))",
 
                 // жалобы игроков (этап 10a): пишут игровые серверы, читают F6 и боты

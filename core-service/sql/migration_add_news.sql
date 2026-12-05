@@ -12,9 +12,12 @@ CREATE TABLE IF NOT EXISTS news (
     author VARCHAR(32) NOT NULL DEFAULT '',
     created_at BIGINT NOT NULL,
     updated_at BIGINT NOT NULL,
+    publish_at BIGINT NOT NULL DEFAULT 0,       -- отложенная публикация: с этого момента видна в ленте и рассылается
     INDEX idx_news_feed (published, pinned, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- Старые БД (до рассылки ботами): core добавит колонки сам при старте; вручную —
 -- ALTER TABLE news ADD COLUMN notify_tg TINYINT NOT NULL DEFAULT 1 AFTER published;
 -- ALTER TABLE news ADD COLUMN notify_discord TINYINT NOT NULL DEFAULT 1 AFTER notify_tg;
+-- ALTER TABLE news ADD COLUMN publish_at BIGINT NOT NULL DEFAULT 0 AFTER updated_at;
+-- UPDATE news SET publish_at = created_at WHERE publish_at = 0;

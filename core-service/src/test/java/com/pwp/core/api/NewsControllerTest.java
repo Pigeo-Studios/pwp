@@ -58,4 +58,27 @@ class NewsControllerTest {
                 BadRequestResponse.class,
                 () -> NewsController.parse(j("{\"title\":\"" + "x".repeat(121) + "\",\"body\":\"b\"}")));
     }
+
+    @Test
+    void publishAtOptionalAndBounded() {
+        long now = System.currentTimeMillis();
+        assertEquals(null, NewsController.parse(j("{\"title\":\"t\",\"body\":\"b\"}")).publishAt(), "по умолчанию — сразу");
+        assertEquals(null, NewsController.parse(j("{\"title\":\"t\",\"body\":\"b\",\"publishAt\":0}")).publishAt());
+        long at = now + 3_600_000L;
+        assertEquals(at, NewsController.parse(j("{\"title\":\"t\",\"body\":\"b\",\"publishAt\":" + at + "}")).publishAt());
+        assertThrows(BadRequestResponse.class,
+                () -> NewsController.parse(j("{\"title\":\"t\",\"body\":\"b\",\"publishAt\":-5}")));
+        assertThrows(BadRequestResponse.class,
+                () -> NewsController.parse(j("{\"title\":\"t\",\"body\":\"b\",\"publishAt\":\"завтра\"}")));
+        long tooFar = now + 91L * 86_400_000L;
+        assertThrows(BadRequestResponse.class,
+                () -> NewsController.parse(j("{\"title\":\"t\",\"body\":\"b\",\"publishAt\":" + tooFar + "}")));
+    }
+
+    @Test
+    void showAtFutureOrNow() {
+        assertEquals(500L, com.pwp.core.db.NewsRepository.showAt(500L, 100L));
+        assertEquals(100L, com.pwp.core.db.NewsRepository.showAt(50L, 100L), "прошлое — сейчас");
+        assertEquals(100L, com.pwp.core.db.NewsRepository.showAt(null, 100L));
+    }
 }

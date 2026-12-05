@@ -189,7 +189,7 @@ td a{color:var(--text);font-weight:600;text-decoration:none}td a:hover{color:var
 .news article:hover{transform:translateX(3px)}
 .news h3{margin:8px 0 8px;font-size:20px}
 .news img{max-width:100%;border-radius:6px;margin-top:8px}
-.news .nb p{margin:0 0 8px;white-space:pre-line}.news .nb ul{margin:0 0 8px;padding-left:20px}.news .nb li{margin:2px 0}.news .nb li::marker{color:var(--acc)}
+.news .nb p{margin:0 0 8px;white-space:pre-line}.news .nb ul{margin:0 0 8px;padding-left:20px}.news .nb li{margin:2px 0}.news .nb li::marker{color:var(--acc)}.news .nb h4.nh{margin:10px 0 4px;font-size:15px;color:var(--acc)}
 .news .nb>:last-child{margin-bottom:0}
 .news article.update{border-left-color:var(--ok)}.news article.event{border-left-color:var(--acc2)}.news article.maintenance{border-left-color:var(--red)}.news article.pin{border-left-color:var(--acc)}
 .news.compact article{padding:14px 16px}.news.compact h3{font-size:17px}.news.compact .nb{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;color:var(--muted);font-size:15px}
@@ -998,7 +998,10 @@ function newsBody(body) {
     const m = raw.match(/^\s*[-•*]\s+(.*)$/);
     if (m) { flushP(); if (!list) list = el('ul'); const li = el('li'); li.append(linkify(m[1])); list.append(li); continue; }
     if (!raw.trim()) { flushP(); flushL(); continue; }
-    flushL(); para.push(raw.trimEnd());
+    flushL();
+    // короткая строка с двоеточием в начале абзаца («Что нового:») — подзаголовок, как в пульте и у ботов
+    if (!para.length && /^[^\s\-•*].{0,58}:$/.test(raw.trim())) { box.append(el('h4', raw.trim(), 'nh')); continue; }
+    para.push(raw.trimEnd());
   }
   flushP(); flushL();
   return box;

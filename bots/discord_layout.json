@@ -1,0 +1,137 @@
+{
+  "_comment": "Раскладка Discord-сервера PWP: роли, категории, каналы и права. Применяет bots/discord_setup.py (по умолчанию — сухой прогон, печать плана; --apply — создать/поправить). Ничего не удаляет: лишнее на сервере только перечисляется. Сопоставление — по name (и aliases для переименований). План и причины — docs/COMMUNITY_LAUNCH.md.",
+
+  "everyone": {
+    "_comment": "Базовые права @everyone (гость, принявший правила Discord): читать, писать в общих каналах, реакции, команды бота. Без файлов, голоса и @everyone — это у роли «Игрок» после /link.",
+    "permissions": ["view_channel", "read_message_history", "send_messages", "send_messages_in_threads", "add_reactions",
+                    "use_application_commands", "change_nickname", "create_public_threads"]
+  },
+
+  "roles": [
+    {"key": "admin", "name": "🛡 Админ", "color": "#E2594A", "hoist": true,
+     "permissions": ["view_audit_log", "manage_channels", "manage_roles", "manage_messages", "manage_threads", "manage_nicknames",
+                     "manage_events", "kick_members", "ban_members", "moderate_members", "mute_members", "deafen_members",
+                     "move_members", "mention_everyone", "priority_speaker"]},
+    {"key": "moderator", "name": "🛡 Модератор", "color": "#3B82F6", "hoist": true,
+     "permissions": ["view_audit_log", "manage_messages", "manage_threads", "manage_nicknames", "kick_members",
+                     "moderate_members", "mute_members", "move_members"]},
+    {"key": "creator", "name": "🎬 Контент-мейкер", "color": "#A855F7", "hoist": true,
+     "permissions": ["priority_speaker", "stream"], "_how": "выдаёт админ по заявке: свои ролики/стримы про PWP"},
+    {"key": "tester", "name": "🧪 Бета-тестер", "color": "#14B8A6", "hoist": false, "permissions": [],
+     "_how": "выдаёт админ: доступ к закрытой категории тестов"},
+    {"key": "founder", "name": "🏅 Основатель", "color": "#D1AD52", "hoist": true, "permissions": [],
+     "auto": {"founder": true}, "_how": "бот: у игрока в профиле core есть награда беты «Основатель» (FounderAward)"},
+    {"key": "level_legend", "name": "⭐ Легенда", "color": "#F59E0B", "hoist": false, "permissions": [], "auto": {"level_min": 30}},
+    {"key": "level_veteran", "name": "⭐ Ветеран", "color": "#EAB308", "hoist": false, "permissions": [], "auto": {"level_min": 15}},
+    {"key": "level_fighter", "name": "⭐ Боец", "color": "#CA8A04", "hoist": false, "permissions": [], "auto": {"level_min": 5}},
+    {"key": "player", "name": "🎮 Игрок", "color": "#8FBF5A", "hoist": true, "config_key": "DISCORD_LINKED_ROLE_ID",
+     "permissions": ["attach_files", "embed_links", "connect", "speak", "use_vad", "stream", "use_external_emojis",
+                     "send_voice_messages"],
+     "_how": "бот после /link (аккаунт привязан — значит зарегистрирован через Telegram-бота)"},
+    {"key": "notify_news", "name": "🔔 Новости", "color": "#9CA3AF", "self_assign": true, "permissions": []},
+    {"key": "notify_updates", "name": "🛠 Обновления", "color": "#9CA3AF", "self_assign": true, "permissions": []},
+    {"key": "notify_events", "name": "🎯 Ивенты", "color": "#9CA3AF", "self_assign": true, "permissions": []},
+    {"key": "notify_seeding", "name": "🔥 Сбор на бой", "color": "#9CA3AF", "self_assign": true, "permissions": []},
+    {"key": "lang_en", "name": "🌍 English", "color": "#9CA3AF", "self_assign": true, "permissions": []}
+  ],
+
+  "presets": {
+    "_comment": "Наборы перезаписей прав канала: ключ — роль (everyone — @everyone), allow/deny — права. В канале: \"access\": \"<пресет>\".",
+    "public": {},
+    "info": {
+      "everyone": {"allow": ["view_channel", "read_message_history", "add_reactions"], "deny": ["send_messages", "create_public_threads", "send_messages_in_threads"]},
+      "moderator": {"allow": ["send_messages"]},
+      "admin": {"allow": ["send_messages"]}
+    },
+    "commands": {
+      "everyone": {"allow": ["view_channel", "use_application_commands"], "deny": ["send_messages", "create_public_threads", "add_reactions"]},
+      "admin": {"allow": ["send_messages"]}
+    },
+    "players_post": {
+      "everyone": {"allow": ["view_channel", "read_message_history"], "deny": ["send_messages", "create_public_threads"]},
+      "player": {"allow": ["send_messages", "attach_files", "embed_links"]}
+    },
+    "voice_players": {
+      "everyone": {"allow": ["view_channel"], "deny": ["connect"]},
+      "player": {"allow": ["connect", "speak", "use_vad", "stream"]}
+    },
+    "staff": {
+      "everyone": {"deny": ["view_channel"]},
+      "moderator": {"allow": ["view_channel", "send_messages", "read_message_history", "attach_files", "embed_links"]},
+      "admin": {"allow": ["view_channel", "send_messages", "read_message_history", "attach_files", "embed_links"]}
+    },
+    "creators": {
+      "everyone": {"deny": ["view_channel"]},
+      "creator": {"allow": ["view_channel", "send_messages", "attach_files", "embed_links", "connect", "speak"]},
+      "admin": {"allow": ["view_channel", "send_messages", "attach_files", "embed_links", "connect", "speak"]}
+    },
+    "testers": {
+      "everyone": {"deny": ["view_channel"]},
+      "tester": {"allow": ["view_channel", "send_messages", "attach_files", "embed_links", "connect", "speak"]},
+      "moderator": {"allow": ["view_channel"]},
+      "admin": {"allow": ["view_channel", "send_messages", "connect", "speak"]}
+    }
+  },
+
+  "categories": [
+    {"key": "cat_info", "name": "📌 ИНФОРМАЦИЯ", "channels": [
+      {"key": "welcome", "name": "👋・добро-пожаловать", "type": "text", "access": "info",
+       "topic": "Что такое PWP и как начать за 4 шага", "posts": ["welcome"]},
+      {"key": "rules", "name": "📜・правила", "type": "text", "access": "info",
+       "topic": "Правила Discord; правила игры — на сайте", "posts": ["rules"]},
+      {"key": "news", "name": "📢・новости", "type": "announcement", "access": "info", "config_key": "DISCORD_NEWS_POST_CHANNEL_ID",
+       "topic": "Новости и обновления: та же лента, что на сайте, в лаунчере и в игре"},
+      {"key": "events", "name": "🎯・ивенты", "type": "announcement", "access": "info",
+       "topic": "События, особые матчи и праздники"},
+      {"key": "roles", "name": "🎭・роли", "type": "text", "access": "info",
+       "topic": "Подписки на уведомления — кнопками", "posts": ["roles"], "role_panel": true},
+      {"key": "link", "name": "🔗・привязка", "type": "text", "access": "commands",
+       "topic": "/link <код из игры> — роль «Игрок»; /rank — обновить роль по уровню", "posts": ["link"]}
+    ]},
+    {"key": "cat_status", "name": "📊 PWP Network", "_comment": "имена категории и двух каналов статуса совпадают с discord_bot.ensure_channels — бот их узнаёт, дублей не будет",
+     "channels": [
+      {"key": "status", "name": "📊-статус", "type": "text", "access": "info", "topic": "Онлайн и статистика — обновляет бот"},
+      {"key": "match_status", "name": "⚔-статус-матча", "type": "text", "access": "info", "topic": "Текущий матч — обновляет бот"},
+      {"key": "seeding", "name": "🔥・сбор-на-бой", "type": "text", "access": "info", "config_key": "DISCORD_CALL_CHANNEL_ID",
+       "topic": "«Нас уже N из M» — бот зовёт, когда до боя не хватает пары человек", "posts": ["status"]},
+      {"key": "schedule", "name": "🗓・расписание", "type": "text", "access": "info", "config_key": "SCHEDULER_CHANNEL_ID",
+       "topic": "Когда идут бои — обновляет бот по расписанию сервера"}
+    ]},
+    {"key": "cat_community", "name": "💬 СООБЩЕСТВО", "channels": [
+      {"key": "general", "name": "💬・общий", "type": "text", "access": "public", "slowmode": 3, "topic": "Обо всём, что связано с PWP"},
+      {"key": "newbies", "name": "🆕・вопросы-новичков", "type": "text", "access": "public", "slowmode": 5,
+       "topic": "Не стесняйся спрашивать: как начать, как играть, что нажимать"},
+      {"key": "squad_search", "name": "🔎・поиск-отряда", "type": "text", "access": "players_post", "slowmode": 60,
+       "topic": "Ищем отряд и бойцов — по форме из закрепа", "posts": ["squad_search"]},
+      {"key": "clips", "name": "🎬・клипы", "type": "text", "access": "players_post", "slowmode": 30,
+       "topic": "Твои моменты из PWP; лучшие — в наши соцсети с указанием автора", "posts": ["clips"]},
+      {"key": "bugs", "name": "💡・баги-и-идеи", "type": "forum", "access": "public",
+       "topic": "Лучше из игры: Esc → «Меню PWP» → «Баг или идея» (лог прикрепится сам)",
+       "tags": [{"name": "Баг", "emoji": "🐞"}, {"name": "Идея", "emoji": "💡"}, {"name": "Вопрос", "emoji": "❓"}, {"name": "Решено", "emoji": "✅", "moderated": true}],
+       "guidelines": "bugs"},
+      {"key": "english", "name": "🌍・english", "type": "text", "access": "public", "topic": "English-speaking players", "posts": ["english"]}
+    ]},
+    {"key": "cat_voice", "name": "🔊 ГОЛОС", "channels": [
+      {"key": "voice_lobby", "name": "🔊 Лобби", "type": "voice", "access": "voice_players"},
+      {"key": "voice_squad_hub", "name": "➕ Создать отряд", "type": "voice", "access": "voice_players", "user_limit": 1,
+       "squad_hub": true, "_comment": "зашёл — бот создаёт «Отряд N» на 9 мест и переносит туда; пустой — удаляет"},
+      {"key": "voice_command", "name": "🎖 Командный", "type": "voice", "access": "voice_players", "user_limit": 10},
+      {"key": "voice_afk", "name": "💤 AFK", "type": "voice", "access": "voice_players"}
+    ]},
+    {"key": "cat_content", "name": "🎥 КОНТЕНТ", "channels": [
+      {"key": "creators", "name": "🎥・контент-мейкерам", "type": "text", "access": "creators",
+       "topic": "Сцены для съёмки, превью, график публикаций"},
+      {"key": "voice_record", "name": "🎙 Запись", "type": "voice", "access": "creators"}
+    ]},
+    {"key": "cat_test", "name": "🧪 ТЕСТ", "channels": [
+      {"key": "beta", "name": "🧪・бета-тест", "type": "text", "access": "testers", "topic": "Закрытые тесты: время, что проверяем, итоги"},
+      {"key": "voice_beta", "name": "🔊 Тест", "type": "voice", "access": "testers"}
+    ]},
+    {"key": "cat_staff", "name": "🛡 МОДЕРАЦИЯ", "channels": [
+      {"key": "reports", "name": "🚨・жалобы", "type": "text", "access": "staff", "config_key": "DISCORD_REPORTS_CHANNEL_ID",
+       "topic": "Жалобы и «Баг или идея» из игры — пересылает бот; разбор — F6 → «Обращения»"},
+      {"key": "staff_chat", "name": "🛠・модераторская", "type": "text", "access": "staff"},
+      {"key": "voice_staff", "name": "🔊 Штаб", "type": "voice", "access": "staff"}
+    ]}
+  ]
+}
