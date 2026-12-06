@@ -114,6 +114,12 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
   (без данных игроков), прогресс игрока — поле `quests` профиля. Текст новости — абзацы и пункты «- …», ссылки; сайт рисует их DOM-ом.
   Разделы и тексты сайта — `docs/SITE_CONTENT.md`; ссылки (лаунчер, Discord, Telegram-канал, бот регистрации `botUrl`) и текст
   расписания — `config.json → site` → `GET /api/v1/public/site` (наружу только `http(s)`). Регистрация — только Telegram-бот (core требует `telegram_id`).
+- Telegram-бот регистрации (`docs/TG_BOT_UX.md`): одна карточка — `bots/auth_handlers/bot.py`, тексты и кнопки —
+  `cards.py` (чистые функции), ник/пароль/ошибки игроку — `rules.py` (= core `AccountRules`: ник = логин = ник в игре,
+  3–16), шаг ввода — `session.py` (пароль на диск не пишется). Аккаунт — только в личке, в группе — «в личке».
+  Регистрация — `/auth/register` по ключу бота (`acceptPrivacy` тем же запросом), новый пароль — `/auth/tg/set-password`
+  (без админа), Telegram игрок не отвязывает. Сообщения core игроку (2FA, новый IP, бан) — только `BotOutbox`
+  (`config.json → bots.commandsDir`). Описание и меню команд бота — `bots/tg_profile.py` (`--apply`), не при старте.
 - Живые события лаунчера и сайта — SSE core `EventHub` (кольцо с `Last-Event-ID`, событие ≤300 байт, лимит потоков на IP):
   `GET /api/v1/public/events` (публичный) и `/api/v1/launcher/events` (сессия: + личное). Источники — `NewsController.announce`,
   `ReportRepository.addInbox` (`reply`), опрос `EventWatch` (`seeding`, `match` без счёта, `update` по подписи манифеста).
@@ -131,7 +137,7 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 - Discord-сервер — раскладка `bots/discord_layout.json` → `bots/discord_setup.py` (сухой прогон по умолчанию, `--apply`,
   ничего не удаляет; ID — `discord_layout_state.json`, боты читают через `community_ids.cfg_id`); тексты закрепов,
   отсчёта открытия (`launch_countdown.py`, `LAUNCH_AT`) и TG-чата — `bots/community_texts/`. Тесты ботов —
-  из `bots/`: `py -3 -m unittest test_community test_news_feed test_seeding_call test_reports_feed test_clan_bridge test_tournament_feed test_game_address`.
+  из `bots/`: `py -3 -m unittest test_community test_news_feed test_seeding_call test_reports_feed test_clan_bridge test_tournament_feed test_game_address test_tg_account test_tg_flow`.
 - Ключ `match_history` — `match_id` (schema.sql), в старых БД core — `id`: в SQL только `MatchHistorySchema.id()`.
 - Новые таблицы — `CREATE TABLE IF NOT EXISTS` в `DatabaseManager` (+ `.sql` в `core-service/sql`). **Удалять таблицы/данные — только с «ок» владельца.** Импорт SQL с кириллицей — `cmd /c "mysql … < file.sql"`, не PowerShell-пайп.
 
