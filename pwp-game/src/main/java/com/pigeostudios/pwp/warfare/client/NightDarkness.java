@@ -8,14 +8,13 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.pigeostudios.pwp.warfare.mixin.LightTextureAccessor;
 import com.pwp.api.util.LogOnce;
 import java.lang.reflect.Method;
-import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.PostPass;
 import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.LightLayer;
-import net.minecraft.world.level.chunk.DataLayer;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
@@ -57,8 +56,8 @@ public final class NightDarkness {
     /** Срезов сетки в ряд атласа. */
     private static final int TILES = 8;
 
-    private static final long NEAR_REFRESH_MS = 1000L;
-    private static final long FAR_REFRESH_MS = 5000L;
+    /** Отладка ({@code -Dpwp.night.debug=true}): левая половина кадра — уровни света и туман цветом. */
+    private static final boolean DEBUG = Boolean.getBoolean("pwp.night.debug");
 
     // кадр
     private static boolean active;
@@ -72,19 +71,12 @@ public final class NightDarkness {
     // GPU
     private static DynamicTexture ratioTex;
     private static DynamicTexture handTex;
-    private static DynamicTexture nearTex;
-    private static DynamicTexture farTex;
     private static TextureTarget before;
     private static TextureTarget swap;
     private static PostPass pass;
     private static PostPass blit;
     private static int width = -1, height = -1;
     private static boolean failed;
-
-    // сетки
-    private static int nearX = Integer.MIN_VALUE, nearY, nearZ;
-    private static int farX = Integer.MIN_VALUE, farY, farZ;
-    private static long nearBuiltAt, farBuiltAt;
 
     private static Method shaderPackInUse;
     private static Object irisApi;
@@ -142,6 +134,35 @@ public final class NightDarkness {
     /** {@code LightTextureHandMixin}: включили карту света, а рисуются руки — подставить затемнённую. */
     public static void onLightLayer() {
         if (inHand && active && handTex != null) RenderSystem.setShaderTexture(2, handTex.getId());
+    }
+
+    /** Строка для самопроверки: включён ли проход, туман кадра, начало ближней сетки. */
+    static String debugLine() {
+        return String.format(
+                java.util.Locale.ROOT,
+                "тьма %s/%s, туман %.1f..%.1f форма %.0f цвет %.3f %.3f %.3f %.3f, сетка %d %d %d, у глаз в сетке %s, ошибка %s",
+                active,
+                darkened,
+                fogStart,
+                fogEnd,
+                fogShape,
+                fogColor[0],
+                fogColor[1],
+                fogColor[2],
+                fogColor[3],
+                NEAR_GRID.x,
+                NEAR_GRID.y,
+                NEAR_GRID.z,
+                eyeLevels(),
+                failed);
+    }
+
+    private static String eyeLevels() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null) return "-";
+        Vec3 e = mc.player.getEyePosition();
+        int[] l = NEAR_GRID.levelsAt(e.x, e.y, e.z);
+        return l == null ? "нет" : "блоки " + l[0] + ", небо " + l[1];
     }
 
     private static void beginFrame() {
@@ -243,135 +264,141 @@ public final class NightDarkness {
 
     // ---------- сетки уровней света ----------
 
+    /**
+     * Сетка уровней света вокруг камеры: срезы по z в атласе {@link #TILES} в ряд, r — свет блоков, g — неба (×17).
+     * Уровни — только через {@code getBrightness}: Starlight подменяет движок света, и его «сырые» слои
+     * ({@code getDataLayerData}) расходятся с настоящим светом (свет факела не попадал в сетку). Строится по нескольку
+     * срезов за кадр в запасной картинке и показывается целиком, когда готова; далеко переехала — сразу вся.
+     */
+    private static final class Grid {
+        final int n, cell, perFrame;
+        final int[][] points;
+        DynamicTexture tex;
+        NativeImage work;
+        /** Показанное начало сетки (блоки) и начало строящейся. */
+        int x = Integer.MIN_VALUE, y, z, wx, wy, wz;
+
+        int slice = -1;
+
+        Grid(int n, int cell, int perFrame, int[][] points) {
+            this.n = n;
+            this.cell = cell;
+            this.perFrame = perFrame;
+            this.points = points;
+        }
+
+        int w() {
+            return TILES * n;
+        }
+
+        int h() {
+            return (n / TILES) * n;
+        }
+
+        void update(ClientLevel level, int dx, int dy, int dz) {
+            if (tex == null) {
+                tex = new DynamicTexture(w(), h(), true);
+                work = new NativeImage(w(), h(), true);
+            }
+            int span = n * cell / 2;
+            boolean far = x == Integer.MIN_VALUE
+                    || Math.abs(dx - x) > span
+                    || Math.abs(dy - y) > span
+                    || Math.abs(dz - z) > span;
+            if (far || slice < 0) {
+                wx = dx;
+                wy = dy;
+                wz = dz;
+                slice = 0;
+            }
+            int until = far ? n : Math.min(n, slice + perFrame);
+            BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+            for (; slice < until; slice++) fillSlice(level, slice, pos);
+            if (slice >= n) {
+                NativeImage shown = tex.getPixels();
+                if (shown != null) {
+                    shown.copyFrom(work);
+                    tex.upload();
+                    tex.setFilter(true, false);
+                    x = wx;
+                    y = wy;
+                    z = wz;
+                }
+                slice = -1;
+            }
+        }
+
+        private void fillSlice(ClientLevel level, int gz, BlockPos.MutableBlockPos pos) {
+            int min = level.getMinBuildHeight(), max = level.getMaxBuildHeight();
+            int tx = (gz % TILES) * n, ty = (gz / TILES) * n;
+            for (int gy = 0; gy < n; gy++) {
+                for (int gx = 0; gx < n; gx++) {
+                    // максимум по точкам клетки: одна может прийтись на стену (там свет 0)
+                    int block = 0, sky = 0;
+                    for (int[] o : points) {
+                        int by = wy + gy * cell + o[1];
+                        if (by >= max) {
+                            sky = 15;
+                            continue;
+                        }
+                        if (by < min) continue;
+                        pos.set(wx + gx * cell + o[0], by, wz + gz * cell + o[2]);
+                        block = Math.max(block, level.getBrightness(LightLayer.BLOCK, pos));
+                        sky = Math.max(sky, level.getBrightness(LightLayer.SKY, pos));
+                    }
+                    work.setPixelRGBA(tx + gx, ty + gy, 0xFF000000 | (sky * 17 << 8) | block * 17);
+                }
+            }
+        }
+
+        /** Уровни (блок, небо) в клетке, где точка мира, или null — вне сетки/ещё не построена. */
+        int[] levelsAt(double px, double py, double pz) {
+            NativeImage img = tex == null ? null : tex.getPixels();
+            if (img == null || x == Integer.MIN_VALUE) return null;
+            int gx = (int) Math.floor((px - x) / cell), gy = (int) Math.floor((py - y) / cell);
+            int gz = (int) Math.floor((pz - z) / cell);
+            if (gx < 0 || gy < 0 || gz < 0 || gx >= n || gy >= n || gz >= n) return null;
+            int c = img.getPixelRGBA((gz % TILES) * n + gx, (gz / TILES) * n + gy);
+            return new int[] {(c & 0xFF) / 17, ((c >> 8) & 0xFF) / 17};
+        }
+
+        void close() {
+            if (tex != null) tex.close();
+            if (work != null) work.close();
+            tex = null;
+            work = null;
+            x = Integer.MIN_VALUE;
+            slice = -1;
+        }
+    }
+
+    /** Ближняя: по блоку, целыми секциями вокруг камеры; 4 среза за кадр — обновление ~16 кадров. */
+    private static final Grid NEAR_GRID = new Grid(NEAR, 1, 4, new int[][] {{0, 0, 0}});
+    /** Дальняя: клетки по {@link #FAR_CELL} блока, 4 точки на клетку; срез за кадр — ~48 кадров. */
+    private static final Grid FAR_GRID =
+            new Grid(FAR, FAR_CELL, 1, new int[][] {{1, 1, 1}, {3, 1, 3}, {1, 3, 3}, {3, 3, 1}});
+
     private static void updateGrids(ClientLevel level, Vec3 camera) {
-        long now = Util.getMillis();
         int cx = SectionPos.blockToSectionCoord((int) Math.floor(camera.x));
         int cy = SectionPos.blockToSectionCoord((int) Math.floor(camera.y));
         int cz = SectionPos.blockToSectionCoord((int) Math.floor(camera.z));
         int half = NEAR / 32;
-        int nx = (cx - half) << 4, ny = (cy - half) << 4, nz = (cz - half) << 4;
-        if (nearTex == null || nx != nearX || ny != nearY || nz != nearZ || now - nearBuiltAt >= NEAR_REFRESH_MS) {
-            nearX = nx;
-            nearY = ny;
-            nearZ = nz;
-            nearBuiltAt = now;
-            buildNear(level);
-        }
+        NEAR_GRID.update(level, (cx - half) << 4, (cy - half) << 4, (cz - half) << 4);
         // дальняя — по зонам в 2 секции: переезжает реже ближней
         int span = FAR * FAR_CELL;
-        int fx = ((cx >> 1) << 5) + 16 - span / 2;
-        int fy = ((cy >> 1) << 5) + 16 - span / 2;
-        int fz = ((cz >> 1) << 5) + 16 - span / 2;
-        if (farTex == null || fx != farX || fy != farY || fz != farZ || now - farBuiltAt >= FAR_REFRESH_MS) {
-            farX = fx;
-            farY = fy;
-            farZ = fz;
-            farBuiltAt = now;
-            buildFar(level);
-        }
-    }
-
-    private static int texel(int block, int sky) {
-        return 0xFF000000 | (sky * 17 << 8) | block * 17;
-    }
-
-    private static void buildNear(ClientLevel level) {
-        if (nearTex == null) nearTex = new DynamicTexture(TILES * NEAR, (NEAR / TILES) * NEAR, true);
-        NativeImage img = nearTex.getPixels();
-        if (img == null) return;
-        int sections = NEAR / 16;
-        for (int sz = 0; sz < sections; sz++) {
-            for (int sy = 0; sy < sections; sy++) {
-                for (int sx = 0; sx < sections; sx++) {
-                    Layers l = layers(
-                            level,
-                            SectionPos.of(
-                                    SectionPos.blockToSectionCoord(nearX) + sx,
-                                    SectionPos.blockToSectionCoord(nearY) + sy,
-                                    SectionPos.blockToSectionCoord(nearZ) + sz));
-                    for (int z = 0; z < 16; z++) {
-                        int gz = sz * 16 + z;
-                        int ox = (gz % TILES) * NEAR + sx * 16, oy = (gz / TILES) * NEAR + sy * 16;
-                        for (int y = 0; y < 16; y++) {
-                            for (int x = 0; x < 16; x++) {
-                                img.setPixelRGBA(ox + x, oy + y, texel(l.block(x, y, z), l.sky(x, y, z)));
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        nearTex.upload();
-        nearTex.setFilter(true, false);
-    }
-
-    private static void buildFar(ClientLevel level) {
-        if (farTex == null) farTex = new DynamicTexture(TILES * FAR, (FAR / TILES) * FAR, true);
-        NativeImage img = farTex.getPixels();
-        if (img == null) return;
-        int per = 16 / FAR_CELL;
-        int sections = FAR / per;
-        for (int sz = 0; sz < sections; sz++) {
-            for (int sy = 0; sy < sections; sy++) {
-                for (int sx = 0; sx < sections; sx++) {
-                    Layers l = layers(
-                            level,
-                            SectionPos.of(
-                                    SectionPos.blockToSectionCoord(farX) + sx,
-                                    SectionPos.blockToSectionCoord(farY) + sy,
-                                    SectionPos.blockToSectionCoord(farZ) + sz));
-                    for (int cz = 0; cz < per; cz++) {
-                        int gz = sz * per + cz;
-                        for (int cy = 0; cy < per; cy++) {
-                            for (int cx = 0; cx < per; cx++) {
-                                // максимум по 8 точкам клетки: центр может прийтись на стену (там свет 0)
-                                int block = 0, sky = 0;
-                                for (int k = 0; k < 8; k++) {
-                                    int x = cx * FAR_CELL + 1 + (k & 1) * 2;
-                                    int y = cy * FAR_CELL + 1 + ((k >> 1) & 1) * 2;
-                                    int z = cz * FAR_CELL + 1 + ((k >> 2) & 1) * 2;
-                                    block = Math.max(block, l.block(x, y, z));
-                                    sky = Math.max(sky, l.sky(x, y, z));
-                                }
-                                int px = (gz % TILES) * FAR + sx * per + cx;
-                                int py = (gz / TILES) * FAR + sy * per + cy;
-                                img.setPixelRGBA(px, py, texel(block, sky));
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        farTex.upload();
-        farTex.setFilter(true, false);
-    }
-
-    /** Свет секции: слои движка света; слоя нет — ровное значение (неба — по центру секции, блоков — 0). */
-    private record Layers(DataLayer blockLayer, DataLayer skyLayer, int skyFlat) {
-        int block(int x, int y, int z) {
-            return blockLayer == null ? 0 : blockLayer.get(x, y, z);
-        }
-
-        int sky(int x, int y, int z) {
-            return skyLayer == null ? skyFlat : skyLayer.get(x, y, z);
-        }
-    }
-
-    private static Layers layers(ClientLevel level, SectionPos sp) {
-        if (sp.y() < level.getMinSection()) return new Layers(null, null, 0);
-        if (sp.y() >= level.getMaxSection()) return new Layers(null, null, 15);
-        var engine = level.getLightEngine();
-        DataLayer block = engine.getLayerListener(LightLayer.BLOCK).getDataLayerData(sp);
-        DataLayer sky = engine.getLayerListener(LightLayer.SKY).getDataLayerData(sp);
-        int skyFlat = sky == null ? level.getBrightness(LightLayer.SKY, sp.center()) : 0;
-        return new Layers(block, sky, skyFlat);
+        FAR_GRID.update(
+                level,
+                ((cx >> 1) << 5) + 16 - span / 2,
+                ((cy >> 1) << 5) + 16 - span / 2,
+                ((cz >> 1) << 5) + 16 - span / 2);
     }
 
     // ---------- проход ----------
 
     private static void darken(RenderLevelStageEvent e, boolean useBefore) {
         darkened = true;
-        if (!ensure() || nearTex == null || farTex == null || ratioTex == null) return;
+        if (!ensure() || NEAR_GRID.x == Integer.MIN_VALUE || FAR_GRID.x == Integer.MIN_VALUE || ratioTex == null)
+            return;
         Minecraft mc = Minecraft.getInstance();
         RenderTarget main = mc.getMainRenderTarget();
         boolean depthTest = GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
@@ -381,8 +408,10 @@ public final class NightDarkness {
             Matrix4f inv = new Matrix4f(e.getProjectionMatrix()).mul(VIEW).invert();
             var fx = pass.getEffect();
             fx.safeGetUniform("InvViewProj").set(inv);
-            fx.safeGetUniform("CamNear").set((float) (at.x - nearX), (float) (at.y - nearY), (float) (at.z - nearZ));
-            fx.safeGetUniform("CamFar").set((float) (at.x - farX), (float) (at.y - farY), (float) (at.z - farZ));
+            fx.safeGetUniform("CamNear")
+                    .set((float) (at.x - NEAR_GRID.x), (float) (at.y - NEAR_GRID.y), (float) (at.z - NEAR_GRID.z));
+            fx.safeGetUniform("CamFar")
+                    .set((float) (at.x - FAR_GRID.x), (float) (at.y - FAR_GRID.y), (float) (at.z - FAR_GRID.z));
             fx.safeGetUniform("NearN").set((float) NEAR);
             fx.safeGetUniform("FarN").set((float) FAR);
             fx.safeGetUniform("FarCell").set((float) FAR_CELL);
@@ -393,6 +422,7 @@ public final class NightDarkness {
             fx.safeGetUniform("FogColor").set(fogColor[0], fogColor[1], fogColor[2], fogColor[3]);
             fx.safeGetUniform("FogShape").set(fogShape);
             fx.safeGetUniform("UseBefore").set(useBefore ? 1F : 0F);
+            fx.safeGetUniform("Debug").set(DEBUG ? 1F : 0F);
             fx.safeGetUniform("OutSize").set((float) width, (float) height);
             RenderSystem.disableBlend();
             RenderSystem.disableDepthTest();
@@ -424,8 +454,8 @@ public final class NightDarkness {
             pass = new PostPass(mc.getResourceManager(), "pwpwarfare:night_dark", main, swap);
             pass.addAuxAsset("BeforeSampler", before::getColorTextureId, width, height);
             pass.addAuxAsset("DepthSampler", main::getDepthTextureId, width, height);
-            pass.addAuxAsset("NearSampler", () -> nearTex.getId(), TILES * NEAR, (NEAR / TILES) * NEAR);
-            pass.addAuxAsset("FarSampler", () -> farTex.getId(), TILES * FAR, (FAR / TILES) * FAR);
+            pass.addAuxAsset("NearSampler", () -> NEAR_GRID.tex.getId(), TILES * NEAR, (NEAR / TILES) * NEAR);
+            pass.addAuxAsset("FarSampler", () -> FAR_GRID.tex.getId(), TILES * FAR, (FAR / TILES) * FAR);
             pass.addAuxAsset("RatioSampler", () -> ratioTex.getId(), 16, 16);
             pass.setOrthoMatrix(ortho);
             blit = new PostPass(mc.getResourceManager(), "blit", swap, main);

@@ -26,6 +26,7 @@ uniform float FogEnd;
 uniform vec4 FogColor;
 uniform float FogShape;     // 0 — шар, 1 — цилиндр
 uniform float UseBefore;
+uniform float Debug;       // -Dpwp.night.debug: левая половина — r свет блоков, g неба, b туман
 
 in vec2 texCoord;
 out vec4 fragColor;
@@ -93,4 +94,5 @@ void main() {
     float selfLit = smoothstep(rl.g * 1.15 + 0.02, rl.g * 1.6 + 0.05, lum(surface));
     vec3 dark = mix(surface * rl.r, surface, selfLit);
     fragColor = vec4(mix(dark, FogColor.rgb, k) + added, now.a);
+    if (Debug > 0.5 && texCoord.x < 0.5) fragColor = vec4(levels.x, levels.y * 0.5, k, 1.0);
 }

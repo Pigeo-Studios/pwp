@@ -339,7 +339,7 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
   шлему) → пост-шейдер `NvgPostEffect`; шейдер и клавишу WRB перехватывают `WrbVisionShaderMixin`/`WrbNvgKeyMixin`
   (обновил WRB — проверь `VisionShaderManager.isNightVisionActive`, `NVGToggleHandler.handleVisionToggle`). Вид ПНВ без
   рук — клиент с `-Dpwp.nvg.autotest=true` (`NvgAutoTest`: ночь у себя, все приборы, кадры `screenshots/nvg_autotest_*`, выход). Тьма ночи — своя: пост-проход `NightDarkness` после фонарей Open
-  Lights (свет блоков по сеткам вокруг камеры, руки — затемнённая карта света; `docs/LAYERS_PLAN.md` §6.3), в трубке
+  Lights (свет блоков по сеткам вокруг камеры — только `getBrightness`, у игроков Starlight; руки — затемнённая карта света; `docs/LAYERS_PLAN.md` §6.3), в трубке
   ПНВ и с шейдер-паком его нет; рисуешь в `AFTER_LEVEL` поверх мира — приоритет LOWEST (после тьмы); мод True Darkness
   не нужен, если стоит — его глушит `TrueDarknessOffMixin`. Фонарь с лучом — Open Lights + TACZ Open Lights
   (насадка в слоте LASER, спека кита `laser`); конфликт его клавиши с K снимает `KeyDefaultsMigration.fixConflicts`.

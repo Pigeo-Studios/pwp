@@ -170,10 +170,11 @@ final class NvgAutoTest {
         if (inStep == STEP - 1) {
             BlockPos eye = BlockPos.containing(mc.player.getEyePosition());
             LOG.info(
-                    "ПНВ-самопроверка: {} — свет у глаз: небо {}, блоки {}",
+                    "ПНВ-самопроверка: {} — свет у глаз: небо {}, блоки {}; {}",
                     s.name,
                     mc.level.getBrightness(LightLayer.SKY, eye),
-                    mc.level.getBrightness(LightLayer.BLOCK, eye));
+                    mc.level.getBrightness(LightLayer.BLOCK, eye),
+                    NightDarkness.debugLine());
             Screenshot.grab(
                     mc.gameDirectory,
                     "nvg_autotest_" + s.name + ".png",
