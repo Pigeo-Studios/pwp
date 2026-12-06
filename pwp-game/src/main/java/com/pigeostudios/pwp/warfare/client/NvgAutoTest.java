@@ -103,7 +103,11 @@ final class NvgAutoTest {
         new Step("21_room_off", null, room(false)),
         new Step("22_room_mono", NvgDevice.MONO, room(false)),
         new Step("23_room_gpnvg", NvgDevice.GPNVG, room(false)),
-        new Step("24_window_mono", NvgDevice.MONO, room(true))
+        new Step("24_window_mono", NvgDevice.MONO, room(true)),
+        // тьма NightDarkness + фонарь Open Lights (тестовый луч от глаз, без ствола): пятно света в темноте
+        new Step("25_beam_off", null, NONE),
+        new Step("26_beam_room_off", null, room(false)),
+        new Step("27_beam_lamp_off", null, wall(6, 0, new Put(4, -1, 2, Blocks.TORCH.defaultBlockState())))
     };
 
     /** Комната 9×9 из камня вокруг глаз (пол — земля), {@code window} — проём 3×2 в стене перед взглядом. */
@@ -139,6 +143,7 @@ final class NvgAutoTest {
             return;
         }
         ticks++;
+        Beam.init();
         // ночь только у себя: сервер каждую секунду шлёт своё время — ставим каждый тик
         mc.level.setDayTime(18_000L);
         if (mc.screen != null) mc.setScreen(null);
@@ -153,11 +158,13 @@ final class NvgAutoTest {
             mc.player.bob = mc.player.oBob = 0.1F;
         }
         if (i >= STEPS.length) {
+            Beam.on = false;
             LOG.info("ПНВ-самопроверка: кадры сняты, выход");
             mc.stop();
             return;
         }
         Step s = STEPS[i];
+        Beam.on = s.name.contains("_beam");
         int inStep = (ticks - SETTLE) % STEP;
         if (inStep == 0) apply(s);
         if (inStep == STEP - 1) {
@@ -216,6 +223,64 @@ final class NvgAutoTest {
                     SectionPos.blockToSectionCoord(at.getX()),
                     SectionPos.blockToSectionCoord(at.getY()),
                     SectionPos.blockToSectionCoord(at.getZ()));
+        }
+    }
+
+    /**
+     * Тестовый луч Open Lights от глаз (как фонарь TACZ Open Lights, профиль по умолчанию): шаги {@code *_beam*}.
+     * Рефлексией — Open Lights необязателен и не в compileOnly.
+     */
+    private static final class Beam {
+        static boolean on;
+        private static boolean tried;
+        private static Object key;
+        private static java.lang.reflect.Method spot, defaults, add;
+
+        static {
+            if (ON) register();
+        }
+
+        @SuppressWarnings({"unchecked", "rawtypes"})
+        private static void register() {
+            try {
+                Class<?> event = Class.forName("com.cappleapple.openlights.api.client.CollectLightsEvent");
+                Class<?> keyCls = Class.forName("com.cappleapple.openlights.api.client.LightKey");
+                Class<?> lights = Class.forName("com.cappleapple.openlights.api.client.BeamLights");
+                Class<?> profiles = Class.forName("com.cappleapple.openlights.beam.BeamProfiles");
+                Class<?> profile = Class.forName("com.cappleapple.openlights.beam.BeamProfile");
+                Class<?> def = Class.forName("com.cappleapple.openlights.api.client.LightDefinition");
+                key = keyCls.getConstructor(net.minecraft.resources.ResourceLocation.class, java.util.UUID.class)
+                        .newInstance(
+                                new net.minecraft.resources.ResourceLocation("pwpwarfare", "autotest"),
+                                new java.util.UUID(0x5057504E5647L, 1L));
+                spot = lights.getMethod("spot", Vec3.class, Vec3.class, Vec3.class, profile);
+                defaults = profiles.getMethod("clientDefaults");
+                add = event.getMethod("add", keyCls, def);
+                net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(
+                        net.minecraftforge.eventbus.api.EventPriority.NORMAL,
+                        false,
+                        (Class) event,
+                        (java.util.function.Consumer) Beam::collect);
+            } catch (ReflectiveOperationException | LinkageError ex) {
+                LOG.warn("ПНВ-самопроверка: Open Lights нет — шаги с лучом без фонаря", ex);
+            }
+        }
+
+        static void init() {
+            if (!tried) tried = true; // загрузка класса регистрирует слушатель
+        }
+
+        private static void collect(Object event) {
+            Minecraft mc = Minecraft.getInstance();
+            if (!on || mc.player == null) return;
+            try {
+                Vec3 eye = mc.player.getEyePosition(mc.getFrameTime());
+                Vec3 look = mc.player.getViewVector(mc.getFrameTime());
+                Vec3 at = eye.add(look.scale(0.3)).add(0, -0.15, 0);
+                add.invoke(event, key, spot.invoke(null, at, look, new Vec3(0, 1, 0), defaults.invoke(null)));
+            } catch (ReflectiveOperationException | RuntimeException ex) {
+                com.pwp.api.util.LogOnce.warn(LOG, "nvg-autotest-beam", "ПНВ-самопроверка: луч не добавлен", ex);
+            }
         }
     }
 }

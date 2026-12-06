@@ -338,8 +338,10 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
   одно состояние, слой не разрешает — сервер поднимает очки. Картинка ПНВ — прибор `NvgDevice` (pwp-logic, профиль по
   шлему) → пост-шейдер `NvgPostEffect`; шейдер и клавишу WRB перехватывают `WrbVisionShaderMixin`/`WrbNvgKeyMixin`
   (обновил WRB — проверь `VisionShaderManager.isNightVisionActive`, `NVGToggleHandler.handleVisionToggle`). Вид ПНВ без
-  рук — клиент с `-Dpwp.nvg.autotest=true` (`NvgAutoTest`: ночь у себя, все приборы, кадры `screenshots/nvg_autotest_*`, выход). Тьма ночи — клиентский мод True Darkness (конфиг — `docs/LAYERS_PLAN.md` §6.3); в опущенной трубке её
-  снимает `TrueDarknessNvgMixin` (обновил мод — проверь `Darkness.isDark`). Фонарь с лучом — Open Lights + TACZ Open Lights
+  рук — клиент с `-Dpwp.nvg.autotest=true` (`NvgAutoTest`: ночь у себя, все приборы, кадры `screenshots/nvg_autotest_*`, выход). Тьма ночи — своя: пост-проход `NightDarkness` после фонарей Open
+  Lights (свет блоков по сеткам вокруг камеры, руки — затемнённая карта света; `docs/LAYERS_PLAN.md` §6.3), в трубке
+  ПНВ и с шейдер-паком его нет; рисуешь в `AFTER_LEVEL` поверх мира — приоритет LOWEST (после тьмы); мод True Darkness
+  не нужен, если стоит — его глушит `TrueDarknessOffMixin`. Фонарь с лучом — Open Lights + TACZ Open Lights
   (насадка в слоте LASER, спека кита `laser`); конфликт его клавиши с K снимает `KeyDefaultsMigration.fixConflicts`.
   Ночью (`Layer.flashlights`) фонарь на стволы ставит сервер — `NightLightsService.equip` в конце `applyKitToPlayer`
   (выбор насадки — `NightLights`, правило TaCZ `IGun.allowAttachment`), киты не трогать; лазер TaCZ — ИК, виден

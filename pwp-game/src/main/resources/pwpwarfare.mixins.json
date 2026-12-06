@@ -39,7 +39,10 @@
     "VehicleRenderDistanceMixin",
     "WrbVisionShaderMixin",
     "WrbNvgKeyMixin",
-    "TrueDarknessNvgMixin",
+    "TrueDarknessOffMixin",
+    "LightTextureAccessor",
+    "LightTextureHandMixin",
+    "GameRendererHandMixin",
     "TaczIrLaserMixin"
   ],
   "injectors": {

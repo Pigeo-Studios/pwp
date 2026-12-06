@@ -78,7 +78,7 @@ public final class WorldMarkersHud {
      * целиком, но Forge 47.x отдаёт туда PoseStack проекции (с покачиванием), а не камеры, поэтому поворот камеры
      * берём из AFTER_WEATHER того же кадра.
      */
-    @SubscribeEvent
+    @SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.LOWEST)
     public static void onRenderLevel(RenderLevelStageEvent e) {
         if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_WEATHER) {
             VIEW.set(e.getPoseStack().last().pose());
