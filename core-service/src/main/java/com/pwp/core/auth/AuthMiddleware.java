@@ -28,7 +28,6 @@ public class AuthMiddleware {
     private static final String[] PUBLIC_PATHS = {
         "/api/v1/health",
         "/api/v1/auth/login",
-        "/api/v1/auth/register",
         "/api/v1/auth/verify-2fa",
         "/api/v1/launcher/version",
         "/api/v1/launcher/manifest",

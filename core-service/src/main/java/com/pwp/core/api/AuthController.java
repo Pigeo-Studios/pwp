@@ -32,6 +32,10 @@ public class AuthController {
         app.get("/api/v1/auth/check-login", ctx -> {
             checkRateLimit(com.pwp.core.auth.ClientIp.of(ctx), "check", 30, config);
             String login = ctx.queryParam("login");
+            String nickErr = com.pwp.core.auth.AccountRules.nickError(login);
+            if (nickErr != null) {
+                ctx.json(ApiResponse.ok(Map.of("available", false, "error", nickErr))); return;
+            }
             boolean taken = false;
             Player byLogin = PlayerRepository.findByLogin(login);
             if (byLogin != null) {
@@ -55,40 +59,70 @@ public class AuthController {
 
         // ── Register ──────────────────────────────────────
         app.post("/api/v1/auth/register", ctx -> {
+            // Только бот регистрации (API-ключ, AccessPolicy.SERVER_ONLY). Логин = ник в игре (AccountRules);
+            // e-mail необязателен (у старых аккаунтов остаётся); acceptPrivacy — согласие в том же запросе.
             RegisterReq req = ctx.bodyAsClass(RegisterReq.class);
-            if (req.login == null || req.email == null || req.password == null) {
-                ctx.json(ApiResponse.error("login, email and password are required")); return;
+            String nickErr = com.pwp.core.auth.AccountRules.nickError(req.login);
+            if (nickErr != null) {
+                ctx.json(ApiResponse.error(nickErr)); return;
             }
-            if (req.login.length() < 3 || req.login.length() > 32) {
-                ctx.json(ApiResponse.error("login must be 3-32 characters")); return;
+            String passErr = com.pwp.core.auth.AccountRules.passwordError(req.password, req.login);
+            if (passErr != null) {
+                ctx.json(ApiResponse.error(passErr)); return;
             }
-            if (req.password.length() < 8) {
-                ctx.json(ApiResponse.error("password must be at least 8 characters")); return;
-            }
-            if (!EMAIL_PATTERN.matcher(req.email).matches()) {
+            String email = req.email == null || req.email.isBlank() ? null : req.email.trim();
+            if (email != null && !EMAIL_PATTERN.matcher(email).matches()) {
                 ctx.json(ApiResponse.error("invalid email format")); return;
             }
-            if (req.telegramId == 0) {
+            if (req.telegramId <= 0) {
                 ctx.json(ApiResponse.error("telegram_id is required")); return;
-            }
-            if (PlayerRepository.findByLogin(req.login) != null) {
-                ctx.json(ApiResponse.error("login already taken")); return;
-            }
-            if (PlayerRepository.findByEmail(req.email) != null) {
-                ctx.json(ApiResponse.error("email already registered")); return;
             }
             if (PlayerRepository.findByTelegramId(req.telegramId) != null) {
                 ctx.json(ApiResponse.error("telegram account already registered")); return;
             }
+            Player sameNick = PlayerRepository.findByNickname(req.login);
+            if (PlayerRepository.findByLogin(req.login) != null || (sameNick != null && sameNick.passwordHash != null)) {
+                ctx.json(ApiResponse.error("login already taken")); return;
+            }
+            if (email != null && PlayerRepository.findByEmail(email) != null) {
+                ctx.json(ApiResponse.error("email already registered")); return;
+            }
 
             String hash = BCrypt.hashpw(req.password, BCrypt.gensalt(12));
-            String uuid = UUID.randomUUID().toString();
-            Player pl = PlayerRepository.register(uuid, req.login, req.login, req.email, hash, req.telegramId);
+            // ник уже играл без аккаунта — register привяжет аккаунт к нему (тот же uuid)
+            Player pl = PlayerRepository.register(UUID.randomUUID().toString(), req.login, req.login, email, hash, req.telegramId);
             if (pl == null) {
                 ctx.json(ApiResponse.error("registration failed")); return;
             }
-            PlayerRepository.log(uuid, "register", com.pwp.core.auth.ClientIp.of(ctx), "registered via telegram");
-            ctx.json(ApiResponse.ok(Map.of("uuid", uuid, "login", req.login)));
+            if (req.acceptPrivacy) PlayerRepository.acceptPrivacy(pl.uuid);
+            PlayerRepository.log(pl.uuid, "register", com.pwp.core.auth.ClientIp.of(ctx), "registered via telegram");
+            ctx.json(ApiResponse.ok(Map.of("uuid", pl.uuid, "login", req.login)));
+        });
+
+        // ── Новый пароль из Telegram-бота (только API-ключ бота) ──
+        // Хозяин аккаунта — тот, к чьему Telegram он привязан (на этом держится вся регистрация), поэтому старый
+        // пароль и одобрение админа не нужны. revokeSessions — «в аккаунт зашёл не я»: выйти из всех лаунчеров.
+        app.post("/api/v1/auth/tg/set-password", ctx -> {
+            TgSetPasswordReq req = ctx.bodyAsClass(TgSetPasswordReq.class);
+            if (req.telegramId <= 0) {
+                ctx.json(ApiResponse.error("telegram_id is required")); return;
+            }
+            Player pl = PlayerRepository.findByTelegramId(req.telegramId);
+            if (pl == null) {
+                ctx.json(ApiResponse.error("player not found")); return;
+            }
+            String passErr = com.pwp.core.auth.AccountRules.passwordError(req.newPassword, pl.nickname);
+            if (passErr != null) {
+                ctx.json(ApiResponse.error(passErr)); return;
+            }
+            PlayerRepository.updatePassword(pl.uuid, BCrypt.hashpw(req.newPassword, BCrypt.gensalt(12)));
+            if (req.revokeSessions) {
+                PlayerRepository.deleteSessionsByUuid(pl.uuid);
+                PlayerRepository.revokeAllForAccount(pl.accountId);
+            }
+            PlayerRepository.log(pl.uuid, "tg_set_password", com.pwp.core.auth.ClientIp.of(ctx),
+                    req.revokeSessions ? "new password via telegram, sessions revoked" : "new password via telegram");
+            ctx.json(ApiResponse.ok(Map.of("login", pl.login == null ? pl.nickname : pl.login)));
         });
 
         // ── Accept Privacy Policy ─────────────────────────
@@ -579,7 +613,8 @@ public class AuthController {
 
     private static class RateBucket { long windowStart; int count; RateBucket(long n) { windowStart = n; } }
 
-    public static class RegisterReq { public String login, email, password; public long telegramId; }
+    public static class RegisterReq { public String login, email, password; public long telegramId; public boolean acceptPrivacy; }
+    public static class TgSetPasswordReq { public long telegramId; public String newPassword; public boolean revokeSessions; }
     public static class LoginReq { public String login, password; }
     public static class ReqUuid { public String uuid; }
     public static class Verify2faReq { public String uuid; public String code; }

@@ -85,6 +85,17 @@ public class SecurityController {
 
         app.post("/api/v1/auth/confirm-ip", ctx -> {
             var body = ctx.bodyAsClass(ConfirmIpReq.class);
+            if (!"allow".equals(body.action) && !"deny".equals(body.action)) {
+                ctx.json(ApiResponse.error("bad action")); return;
+            }
+            // кнопку «Это я / Не я» жмёт хозяин аккаунта: бот присылает Telegram нажавшего
+            if (body.telegramId > 0) {
+                String owner = uuidByConfirmId(body.confirmId);
+                Player pl = owner == null ? null : PlayerRepository.findByUuid(owner);
+                if (pl == null || pl.telegramId == null || pl.telegramId != body.telegramId) {
+                    ctx.json(ApiResponse.error("not your confirmation")); return;
+                }
+            }
             try (Connection c = DatabaseManager.getConnection();
                  PreparedStatement ps = c.prepareStatement(
                      "UPDATE ip_confirmations SET status = ?, responded_at = NOW() WHERE id = ? AND status = 'pending'")) {
@@ -199,7 +210,7 @@ public class SecurityController {
     }
 
     public static class VerifyIpReq { public String uuid; public String ip; }
-    public static class ConfirmIpReq { public long confirmId; public String action; }
+    public static class ConfirmIpReq { public long confirmId; public String action; public long telegramId; }
     public static class VerifyIpResp {
         public boolean success; public String error; public Long confirmId;
         public VerifyIpResp(boolean success, String error, Long confirmId) {

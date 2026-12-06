@@ -47,6 +47,9 @@ public final class AccessPolicy {
             p("POST /api/v1/reports/[^/]+/message"),
             p("POST /api/v1/punishments"),
             p("POST /api/v1/discord/(code|link)"),
+            // аккаунт через Telegram-бота: регистрация, новый пароль, отвязка и подтверждение IP — только бот
+            p("POST /api/v1/auth/(register|unlink-telegram|confirm-ip)"),
+            p("POST /api/v1/auth/tg/.+"),
             // этап 7 беты: «Баг или идея» и события воронки пишут только игровые серверы
             p("POST /api/v1/feedback"),
             p("POST /api/v1/feedback/[^/]+/message"),
