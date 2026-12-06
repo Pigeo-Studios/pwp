@@ -1019,8 +1019,9 @@ public class SquadMapRenderer {
             shown.add(record);
             at.add(new int[] {sx, sy});
         }
-        // техника в мейне стоит вплотную — значки разводятся кольцом вокруг стоянки, большая стопка без курсора
-        // сворачивается в значок с числом (MapIconSpread, pwp-logic); приближение разводит точки само
+        // техника в мейне стоит вплотную — значки раздвигаются от своих точек на наименьшее расстояние (ряд остаётся
+        // рядом, верхняя — сверху), большая стопка без курсора сворачивается в значок с числом (MapIconSpread,
+        // pwp-logic); приближение разводит точки само
         int[] xs = new int[shown.size()], ys = new int[shown.size()];
         for (int i = 0; i < xs.length; i++) {
             xs[i] = at.get(i)[0];
@@ -1041,7 +1042,7 @@ public class SquadMapRenderer {
                 });
         for (var grp : spread.groups()) {
             if (grp.collapsed() || !grp.centreFree()) continue;
-            // точка стоянки: значки разведены от неё — видно, где машины на самом деле
+            // точка стоянки (машины почти в одной точке): значки разошлись вокруг неё — видно, где они на самом деле
             g.pose().pushPose();
             g.pose().translate(0, 0, 145);
             g.fill(grp.cx() - 2, grp.cy() - 2, grp.cx() + 2, grp.cy() + 2, 0xE0101418);

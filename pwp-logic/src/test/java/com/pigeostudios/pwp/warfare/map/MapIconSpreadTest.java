@@ -46,7 +46,8 @@ class MapIconSpreadTest {
         var r = MapIconSpread.layout(xs, ys, SIZE, GAP, 0, FAR, FAR);
         assertEquals(9, r.icons().size());
         assertSpaced(r);
-        assertTrue(r.icons().stream().allMatch(MapIconSpread.Placed::moved));
+        // середина сетки 3×3 по симметрии может остаться на своей точке — остальные расходятся от неё
+        assertTrue(r.icons().stream().filter(p -> !p.moved()).count() <= 1);
     }
 
     @Test
@@ -110,15 +111,63 @@ class MapIconSpreadTest {
 
     @Test
     void ringCapacityKeepsChord() {
-        for (int n = 2; n <= 40; n++) {
-            double[][] s = MapIconSpread.slots(n, STEP);
-            for (int i = 0; i < n; i++) {
-                for (int j = i + 1; j < n; j++) {
-                    double d = Math.hypot(s[i][0] - s[j][0], s[i][1] - s[j][1]);
-                    assertTrue(d >= STEP - 1e-6, "n=" + n + " слоты " + i + "," + j + " d=" + d);
-                }
-            }
+        for (double r = STEP / 2.0; r <= STEP * 8; r += 1.5) {
+            int cap = MapIconSpread.capacity(r, STEP);
+            double chord = 2 * r * Math.sin(Math.PI / cap);
+            assertTrue(cap == 1 || chord >= STEP - 1e-6, "r=" + r + " cap=" + cap + " хорда=" + chord);
         }
+    }
+
+    @Test
+    void columnKeepsOrderAndStaysInPlace() {
+        // пять машин столбиком через 6 px (площадки в мейне при мелком зуме): столбик раздвигается вдоль себя,
+        // верхняя остаётся верхней, общий центр не уезжает, вбок никто не уходит
+        int[] xs = {300, 300, 300, 300, 300}, ys = {200, 206, 212, 218, 224};
+        var r = MapIconSpread.layout(xs, ys, SIZE, GAP, 0, FAR, FAR);
+        assertSpaced(r);
+        double cy = 0;
+        for (var p : r.icons()) {
+            assertEquals(300, p.x(), "столбик остаётся столбиком: " + p);
+            cy += p.y();
+        }
+        assertEquals(212, cy / 5, 1.0, "центр столбика на месте");
+        for (int i = 1; i < 5; i++) {
+            assertTrue(r.icons().get(i).y() > r.icons().get(i - 1).y(), "порядок сверху вниз: " + r.icons());
+        }
+    }
+
+    @Test
+    void rowKeepsOrder() {
+        int[] xs = {100, 108, 116, 124}, ys = {50, 50, 50, 50};
+        var r = MapIconSpread.layout(xs, ys, SIZE, GAP, 0, FAR, FAR);
+        assertSpaced(r);
+        for (int i = 0; i < 4; i++) assertEquals(50, r.icons().get(i).y());
+        for (int i = 1; i < 4; i++)
+            assertTrue(r.icons().get(i).x() > r.icons().get(i - 1).x());
+    }
+
+    @Test
+    void stackUnderObstacleIsNotThrownAway() {
+        // пять машин в одной точке, над ними подпись мейна: значки уходят от неё на наименьшее расстояние, а не
+        // кольцами вниз (раньше занятый верх перекидывал всю стопку на второе кольцо)
+        int[] xs = {400, 400, 400, 400, 400}, ys = {300, 300, 300, 300, 300};
+        List<int[]> obs = List.<int[]>of(new int[] {390, 270, 410, 292});
+        var r = MapIconSpread.layout(xs, ys, SIZE, GAP, 0, FAR, FAR, obs, null);
+        assertSpaced(r);
+        for (var p : r.icons()) {
+            assertTrue(Math.hypot(p.x() - 400, p.y() - 300) <= 2 * STEP, "значок далеко от стоянки: " + p);
+        }
+    }
+
+    @Test
+    void neighboursMoveAwayFromEachOtherNotAcross() {
+        // верхняя пара и нижняя пара: каждый значок остаётся на своей стороне общего центра
+        int[] xs = {200, 210, 200, 210}, ys = {100, 100, 110, 110};
+        var r = MapIconSpread.layout(xs, ys, SIZE, GAP, 0, FAR, FAR);
+        assertSpaced(r);
+        var ic = r.icons();
+        assertTrue(ic.get(0).y() < ic.get(2).y() && ic.get(1).y() < ic.get(3).y(), "верх остаётся верхом: " + ic);
+        assertTrue(ic.get(0).x() < ic.get(1).x() && ic.get(2).x() < ic.get(3).x(), "лево остаётся левом: " + ic);
     }
 
     // ---- живая раскладка мейнов «Такмачки» (maps/takmachka/map_config.json): спавн команды и площадки техники

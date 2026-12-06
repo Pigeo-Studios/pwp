@@ -5,32 +5,48 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Разведение слипшихся значков карты (техника в мейне): значки ближе шага {@code size + gap} собираются в группу и
- * встают кольцами вокруг её центра (первое кольцо — по хорде в шаг, дальше — кольца через шаг). Группа больше
- * {@code collapseAt} без курсора рядом сворачивается в один значок с числом; наведение (круг разведённой группы)
- * раскрывает её, приближение карты разводит точки само.
+ * Разведение слипшихся значков карты (техника в мейне) с наименьшим сдвигом: каждый значок начинает со своей точки,
+ * соседи ближе шага {@code size + gap} расталкиваются ровно настолько, чтобы не перекрываться (вдоль линии, их
+ * соединяющей), препятствие выталкивает значок по кратчайшей оси. Поэтому раскладка повторяет настоящую: ряд машин
+ * остаётся рядом (раздвинутым вдоль себя), верхняя машина — сверху, общий центр стопки не уезжает. Машины в одной точке
+ * расходятся плотной «подсолнечной» кучкой вокруг неё.
  *
- * <p>Препятствия — то, что уже нарисовано и не двигается (значок и подпись мейна, своя стрелка, плашки карты, подписи):
- * значок на препятствие не встаёт, а берёт следующее свободное место колец вокруг своей группы. Одиночный значок,
- * лежащий на препятствии, тоже отодвигается. Не нашлось места в {@link #MAX_RINGS} кольцах — значок остаётся на своём
- * месте раскладки (лучше наложение, чем пропавшая машина).
+ * <p>Группа — значки, которые пришлось раздвигать друг от друга. Группа больше {@code collapseAt} без курсора рядом
+ * сворачивается в один значок с числом; наведение (круг разведённой группы) раскрывает её, приближение карты разводит
+ * точки само.
  *
- * <p>Координаты — экранные пиксели. Порядок значков в группе — порядок входа: на одном и том же списке машин раскладка
- * не прыгает от кадра к кадру.
+ * <p>Препятствия — то, что уже нарисовано и не двигается (значок и подпись мейна, своя стрелка, плашки карты,
+ * подписи). Значок, которого расталкивание не вывело на свободное место (зажат между препятствиями), берёт ближайшее к
+ * своей точке свободное место; не нашлось и его — остаётся где есть (лучше наложение, чем пропавшая машина).
+ *
+ * <p>Координаты — экранные пиксели. Раскладка детерминирована: на том же входе кадр не прыгает.
  */
 public final class MapIconSpread {
     private MapIconSpread() {}
 
-    /** Сколько колец вокруг группы перебирать в поисках свободного места. */
+    /** Радиус поиска свободного места для зажатого значка — в шагах. */
     public static final int MAX_RINGS = 8;
+
+    /** Проходов расталкивания (значков на карте — десятки, проход — пары значков). */
+    private static final int ITERATIONS = 240;
+
+    /** Последние проходы — без притяжения к своей точке: в конце остаются только ограничения. */
+    private static final int FINAL_HARD = 40;
+
+    /** Притяжение к своей точке за проход: собирает раскладку плотнее, не давая ей расползаться. */
+    private static final double PULL = 0.08;
+
+    /** Золотой угол — направления «подсолнуха» для машин в одной точке. */
+    private static final double GOLDEN = Math.PI * (3 - Math.sqrt(5));
 
     /** Значок {@code index} входа на экране в ({@code x}, {@code y}); {@code moved} — сдвинут от своей точки. */
     public record Placed(int index, int x, int y, boolean moved) {}
 
     /**
-     * Группа слипшихся значков: центр, участники (индексы входа), радиус разведённой группы (центр → центр самого
-     * дальнего значка), свёрнута ли она (тогда в {@link Result#icons} один значок — первый участник) и свободен ли
-     * центр от препятствий (рисовать ли точку стоянки).
+     * Группа раздвинутых значков: центр (среднее настоящих точек), участники (индексы входа), радиус разведённой группы
+     * (центр → центр самого дальнего значка), свёрнута ли она (тогда в {@link Result#icons} один значок — первый
+     * участник) и рисовать ли точку стоянки ({@code centreFree}: машины стоят почти в одной точке, а сама точка не
+     * занята препятствием — значки разошлись вокруг неё, точка показывает, где они на самом деле).
      */
     public record Group(int cx, int cy, int[] members, int radius, boolean collapsed, boolean centreFree) {
         /** Курсор раскрывает группу, пока он в круге разведённой группы (с полшага запаса). */
@@ -69,88 +85,75 @@ public final class MapIconSpread {
             int[] bounds) {
         int n = Math.min(xs.length, ys.length);
         int step = Math.max(1, size + gap);
-        List<int[]> obs = obstacles == null ? List.of() : obstacles;
-        int[] parent = new int[n];
-        for (int i = 0; i < n; i++) parent[i] = i;
-        // слипшиеся точки
-        for (int i = 0; i < n; i++) {
-            for (int j = i + 1; j < n; j++) {
-                if (dist2(xs[i], ys[i], xs[j], ys[j]) < (long) step * step) union(parent, i, j);
-            }
-        }
-        // разведённые группы, задевшие соседа, сливаются; каждый проход хотя бы одно слияние или выход
-        for (int pass = 0; pass < n; pass++) {
-            List<int[]> gs = groups(parent, n);
-            boolean merged = false;
-            for (int a = 0; a < gs.size() && !merged; a++) {
-                double[] ca = centre(gs.get(a), xs, ys);
-                double ra = spreadRadius(gs.get(a).length, step) + step / 2.0;
-                for (int b = a + 1; b < gs.size(); b++) {
-                    double[] cb = centre(gs.get(b), xs, ys);
-                    double rb = spreadRadius(gs.get(b).length, step) + step / 2.0;
-                    double dx = ca[0] - cb[0], dy = ca[1] - cb[1];
-                    // +1 px — запас на округление слотов до пикселя
-                    if (Math.sqrt(dx * dx + dy * dy) < ra + rb + 1.0
-                            && (gs.get(a).length > 1 || gs.get(b).length > 1)) {
-                        union(parent, gs.get(a)[0], gs.get(b)[0]);
-                        merged = true;
-                        break;
-                    }
-                }
-            }
-            if (!merged) break;
-        }
+        Ctx ctx = new Ctx(size, gap, step, obstacles == null ? List.of() : obstacles, bounds);
 
-        // одиночки ставятся первыми (они на своих местах и не двигаются без нужды), затем группы — крупные раньше
-        List<int[]> order = groups(parent, n);
-        order.sort((p, q) -> {
-            if ((p.length == 1) != (q.length == 1)) return p.length == 1 ? -1 : 1;
-            if (p.length != q.length) return Integer.compare(q.length, p.length);
-            return Integer.compare(p[0], q[0]);
-        });
-        Ctx ctx = new Ctx(size, gap, step, obs, bounds);
-        List<Placed> icons = new ArrayList<>(n);
+        // раскрытая раскладка всех значков — по ней видны группы и их радиус (наведение)
+        double[] tx = new double[n], ty = new double[n];
+        for (int i = 0; i < n; i++) {
+            tx[i] = xs[i];
+            ty[i] = ys[i];
+        }
+        int[][] open = ctx.spread(tx, ty);
+        List<int[]> groups = groups(xs, ys, open, step);
+
         List<Group> out = new ArrayList<>();
-        for (int[] g : order) {
+        // какие значки остаются на экране: свёрнутая группа — один значок (первый участник) в её центре
+        int[] slot = new int[n];
+        Arrays.fill(slot, -1);
+        List<Integer> keep = new ArrayList<>();
+        List<double[]> pts = new ArrayList<>();
+        boolean anyCollapsed = false;
+        boolean[] done = new boolean[n];
+        for (int[] g : groups) {
             double[] c = centre(g, xs, ys);
             int cx = (int) Math.round(c[0]), cy = (int) Math.round(c[1]);
-            if (g.length == 1) {
-                int[] p = ctx.place(new double[][] {{xs[g[0]], ys[g[0]]}}, c, 1, true)[0];
-                ctx.commit(p);
-                icons.add(new Placed(g[0], p[0], p[1], p[0] != xs[g[0]] || p[1] != ys[g[0]]));
-                continue;
-            }
-            // раскрытая раскладка — пробно: по её радиусу решается, раскрывает ли курсор группу
-            double[][] pref = slots(g.length, step);
-            double[][] prefAbs = new double[g.length][];
-            for (int k = 0; k < g.length; k++) prefAbs[k] = new double[] {c[0] + pref[k][0], c[1] + pref[k][1]};
-            int[][] open = ctx.place(prefAbs, c, g.length, false);
             int radius = 0;
-            for (int[] p : open) radius = Math.max(radius, (int) Math.ceil(Math.hypot(p[0] - c[0], p[1] - c[1])));
+            boolean tight = true;
+            for (int i : g) {
+                radius = Math.max(radius, (int) Math.ceil(Math.hypot(open[i][0] - c[0], open[i][1] - c[1])));
+                if (Math.hypot(xs[i] - c[0], ys[i] - c[1]) > step / 2.0) tight = false;
+            }
             boolean collapsed = collapseAt > 1 && g.length > collapseAt && !near(cx, cy, radius, mx, my, step);
-            boolean centreFree = ctx.freeOfObstacles(cx, cy);
-            out.add(new Group(cx, cy, g, radius, collapsed, centreFree));
-            if (collapsed) {
-                int[] p = ctx.place(new double[][] {{cx, cy}}, c, 1, true)[0];
-                ctx.commit(p);
-                icons.add(new Placed(g[0], p[0], p[1], p[0] != xs[g[0]] || p[1] != ys[g[0]]));
-                continue;
-            }
-            for (int k = 0; k < g.length; k++) {
-                ctx.commit(open[k]);
-                icons.add(new Placed(g[k], open[k][0], open[k][1], open[k][0] != xs[g[k]] || open[k][1] != ys[g[k]]));
-            }
+            out.add(new Group(cx, cy, g, radius, collapsed, tight && ctx.freeOfObstacles(cx, cy)));
+            if (!collapsed) continue;
+            anyCollapsed = true;
+            slot[g[0]] = keep.size();
+            keep.add(g[0]);
+            pts.add(c);
+            for (int i : g) done[i] = true;
         }
-        icons.sort((p, q) -> Integer.compare(p.index(), q.index()));
+        if (!anyCollapsed) {
+            List<Placed> icons = new ArrayList<>(n);
+            for (int i = 0; i < n; i++) icons.add(placed(i, open[i], xs, ys));
+            return new Result(icons, out);
+        }
+        // свёрнутые группы стали одним значком — остальным больше не нужно от них отодвигаться
+        for (int i = 0; i < n; i++) {
+            if (done[i]) continue;
+            slot[i] = keep.size();
+            keep.add(i);
+            pts.add(new double[] {xs[i], ys[i]});
+        }
+        double[] kx = new double[keep.size()], ky = new double[keep.size()];
+        for (int k = 0; k < kx.length; k++) {
+            kx[k] = pts.get(k)[0];
+            ky[k] = pts.get(k)[1];
+        }
+        int[][] shut = ctx.spread(kx, ky);
+        List<Placed> icons = new ArrayList<>(keep.size());
+        for (int i = 0; i < n; i++) if (slot[i] >= 0) icons.add(placed(i, shut[slot[i]], xs, ys));
         return new Result(icons, out);
     }
 
-    /** Состояние раскладки кадра: препятствия, границы и уже поставленные значки. */
+    private static Placed placed(int i, int[] p, int[] xs, int[] ys) {
+        return new Placed(i, p[0], p[1], p[0] != xs[i] || p[1] != ys[i]);
+    }
+
+    /** Состояние раскладки кадра: препятствия и границы. */
     private static final class Ctx {
         final int half, pad, step;
         final List<int[]> obs;
         final int[] bounds;
-        final List<int[]> placed = new ArrayList<>();
 
         Ctx(int size, int gap, int step, List<int[]> obs, int[] bounds) {
             this.half = size / 2;
@@ -160,12 +163,8 @@ public final class MapIconSpread {
             this.bounds = bounds;
         }
 
-        void commit(int[] p) {
-            placed.add(p);
-        }
-
-        boolean freeOfObstacles(int x, int y) {
-            int x0 = x - half - pad, y0 = y - half - pad, x1 = x + half + pad, y1 = y + half + pad;
+        boolean freeOfObstacles(double x, double y) {
+            double x0 = x - half - pad, y0 = y - half - pad, x1 = x + half + pad, y1 = y + half + pad;
             for (int[] o : obs) if (x0 < o[2] && x1 > o[0] && y0 < o[3] && y1 > o[1]) return false;
             return true;
         }
@@ -178,62 +177,173 @@ public final class MapIconSpread {
                             && y + half <= bounds[3]);
         }
 
-        boolean free(int x, int y, List<int[]> extra) {
-            if (!freeOfObstacles(x, y)) return false;
-            // округление слотов до пикселя — допуск 1,5 px
-            double min = step - 1.5;
-            for (int[] p : placed) if (Math.hypot(p[0] - x, p[1] - y) < min) return false;
-            for (int[] p : extra) if (Math.hypot(p[0] - x, p[1] - y) < min) return false;
-            return true;
-        }
-
         /**
-         * Места для {@code count} значков: сначала предпочтённые {@code pref} (все свободны — берутся они), иначе —
-         * свободные места колец вокруг {@code c} ({@code withCentre} — сам центр первым кандидатом); не хватило —
-         * остаток на предпочтённых местах.
+         * Наименьшее расталкивание точек ({@code tx}, {@code ty}): пары ближе шага расходятся поровну вдоль линии между
+         * ними, препятствие выталкивает по кратчайшей оси, граница карты держит отодвинутый значок внутри. Значок,
+         * оставшийся на препятствии или на соседе, — на ближайшее свободное место у своей точки.
          */
-        int[][] place(double[][] pref, double[] c, int count, boolean withCentre) {
-            int[][] want = new int[count][];
-            for (int k = 0; k < count; k++)
-                want[k] = new int[] {(int) Math.round(pref[k][0]), (int) Math.round(pref[k][1])};
-            List<int[]> taken = new ArrayList<>();
-            boolean ok = true;
-            for (int[] p : want) {
-                if (!free(p[0], p[1], taken) || !placedInBoundsOrOwn(p, c)) {
-                    ok = false;
-                    break;
-                }
-                taken.add(p);
-            }
-            if (ok) return want;
-            taken.clear();
-            int[][] got = new int[count][];
-            int filled = 0;
-            if (withCentre) {
-                int x = (int) Math.round(c[0]), y = (int) Math.round(c[1]);
-                if (free(x, y, taken) && inBounds(x, y)) {
-                    got[filled++] = new int[] {x, y};
-                    taken.add(got[filled - 1]);
+        int[][] spread(double[] tx, double[] ty) {
+            int n = tx.length;
+            double[] x = tx.clone(), y = ty.clone();
+            // совпавшие точки разводятся «подсолнухом»: k-я — под золотым углом на k-м витке (сдвиг в тысячные px —
+            // только направление, расстояние набирает расталкивание)
+            for (int i = 0; i < n; i++) {
+                for (int j = 0; j < i; j++) {
+                    if (Math.abs(tx[i] - tx[j]) < 1e-6 && Math.abs(ty[i] - ty[j]) < 1e-6) {
+                        double r = 1e-3 * Math.sqrt(i + 0.5), a = -Math.PI / 2 + GOLDEN * i;
+                        x[i] += r * Math.cos(a);
+                        y[i] += r * Math.sin(a);
+                        break;
+                    }
                 }
             }
-            for (int ring = 1; ring <= MAX_RINGS && filled < count; ring++) {
-                double r = ring * (double) step;
-                int cap = capacity(r, step);
-                for (int k = 0; k < cap && filled < count; k++) {
-                    double a = -Math.PI / 2 + 2 * Math.PI * k / cap;
-                    int x = (int) Math.round(c[0] + r * Math.cos(a)), y = (int) Math.round(c[1] + r * Math.sin(a));
-                    if (!inBounds(x, y) || !free(x, y, taken)) continue;
-                    got[filled++] = new int[] {x, y};
-                    taken.add(got[filled - 1]);
+            // с запасом на округление до пикселя
+            double min = step + 0.1;
+            boolean any = false;
+            for (int i = 0; i < n && !any; i++) {
+                if (!freeOfObstacles(x[i], y[i])) any = true;
+                for (int j = i + 1; j < n && !any; j++) if (Math.hypot(x[i] - x[j], y[i] - y[j]) < min) any = true;
+            }
+            if (any) {
+                double[] ddx = new double[n], ddy = new double[n];
+                for (int it = 0; it < ITERATIONS; it++) {
+                    if (it < ITERATIONS - FINAL_HARD) {
+                        for (int i = 0; i < n; i++) {
+                            x[i] += (tx[i] - x[i]) * PULL;
+                            y[i] += (ty[i] - y[i]) * PULL;
+                        }
+                    }
+                    // мягкая фаза — сдвиги прохода от одного состояния с половинным шагом (средний значок ряда не
+                    // проскакивает соседей); жёсткая — по парам сразу: порядок уже сложился, остаются доли пикселя
+                    boolean soft = it < ITERATIONS - FINAL_HARD;
+                    Arrays.fill(ddx, 0);
+                    Arrays.fill(ddy, 0);
+                    boolean moved = false;
+                    for (int i = 0; i < n; i++) {
+                        for (int j = i + 1; j < n; j++) {
+                            double dx = x[j] - x[i], dy = y[j] - y[i];
+                            double d = Math.hypot(dx, dy);
+                            if (d >= min) continue;
+                            double overlap = min - d;
+                            if (d < 1e-9) {
+                                double a = -Math.PI / 2 + GOLDEN * j;
+                                dx = Math.cos(a);
+                                dy = Math.sin(a);
+                                d = 1;
+                            }
+                            double push = overlap / 2 / d;
+                            moved = true;
+                            if (soft) {
+                                ddx[i] -= dx * push;
+                                ddy[i] -= dy * push;
+                                ddx[j] += dx * push;
+                                ddy[j] += dy * push;
+                            } else {
+                                x[i] -= dx * push;
+                                y[i] -= dy * push;
+                                x[j] += dx * push;
+                                y[j] += dy * push;
+                            }
+                        }
+                    }
+                    if (soft) {
+                        for (int i = 0; i < n; i++) {
+                            x[i] += ddx[i] * 0.5;
+                            y[i] += ddy[i] * 0.5;
+                        }
+                    }
+                    for (int i = 0; i < n; i++) {
+                        moved |= pushOut(x, y, tx, ty, i);
+                        clamp(x, y, tx, ty, i);
+                    }
+                    if (!moved && it >= ITERATIONS - FINAL_HARD) break;
                 }
             }
-            for (int k = filled; k < count; k++) got[k] = want[k];
+            int[][] got = new int[n][];
+            for (int i = 0; i < n; i++) got[i] = new int[] {(int) Math.round(x[i]), (int) Math.round(y[i])};
+            // зажатые (между препятствиями, в углу карты) — на ближайшее к своей точке свободное место
+            for (int i = 0; i < n; i++) {
+                if (fits(got, i, got[i][0], got[i][1])) continue;
+                int[] spot = nearestFree(got, i, tx[i], ty[i]);
+                if (spot != null) got[i] = spot;
+            }
             return got;
         }
 
-        /** Предпочтённое место вне границ допустимо только если это исходная точка (центр одиночки). */
-        private boolean placedInBoundsOrOwn(int[] p, double[] c) {
-            return inBounds(p[0], p[1]) || (p[0] == (int) Math.round(c[0]) && p[1] == (int) Math.round(c[1]));
+        /**
+         * Вытолкнуть значок {@code i} из препятствий; true — сдвинут. Сторона — кратчайший выход своей точки, если она
+         * сама на препятствии (вся стопка на подписи мейна уходит в одну сторону, а не врассыпную), иначе — кратчайший
+         * выход значка оттуда, где он сейчас.
+         */
+        private boolean pushOut(double[] x, double[] y, double[] tx, double[] ty, int i) {
+            boolean moved = false;
+            int e = half + pad;
+            for (int[] o : obs) {
+                double left = x[i] + e - o[0], right = o[2] - (x[i] - e);
+                double up = y[i] + e - o[1], down = o[3] - (y[i] - e);
+                if (left <= 0 || right <= 0 || up <= 0 || down <= 0) continue;
+                int side = exitSide(left, right, up, down);
+                double tl = tx[i] + e - o[0], tr = o[2] - (tx[i] - e);
+                double tu = ty[i] + e - o[1], td = o[3] - (ty[i] - e);
+                if (tl > 0 && tr > 0 && tu > 0 && td > 0) side = exitSide(tl, tr, tu, td);
+                // +0,01 — чтобы край в край не считался касанием на следующем проходе
+                switch (side) {
+                    case 0 -> x[i] -= left + 0.01;
+                    case 1 -> x[i] += right + 0.01;
+                    case 2 -> y[i] -= up + 0.01;
+                    default -> y[i] += down + 0.01;
+                }
+                moved = true;
+            }
+            return moved;
+        }
+
+        /** Кратчайший выход: 0 — влево, 1 — вправо, 2 — вверх, 3 — вниз. */
+        private static int exitSide(double left, double right, double up, double down) {
+            double m = Math.min(Math.min(left, right), Math.min(up, down));
+            if (m == left) return 0;
+            if (m == right) return 1;
+            return m == up ? 2 : 3;
+        }
+
+        /** Значок внутри карты; если своя точка у самого края — не дальше неё (свою точку не отнимаем). */
+        private void clamp(double[] x, double[] y, double[] tx, double[] ty, int i) {
+            if (bounds == null) return;
+            x[i] = Math.max(Math.min(bounds[0] + half, tx[i]), Math.min(Math.max(bounds[2] - half, tx[i]), x[i]));
+            y[i] = Math.max(Math.min(bounds[1] + half, ty[i]), Math.min(Math.max(bounds[3] - half, ty[i]), y[i]));
+        }
+
+        /** Значок {@code i} в ({@code px}, {@code py}) не на препятствии и не ближе шага к остальным. */
+        private boolean fits(int[][] got, int i, int px, int py) {
+            if (!freeOfObstacles(px, py)) return false;
+            // округление до пикселя — допуск 1,5 px
+            double min = step - 1.5;
+            for (int j = 0; j < got.length; j++) {
+                if (j != i && Math.hypot(got[j][0] - px, got[j][1] - py) < min) return false;
+            }
+            return true;
+        }
+
+        /** Ближайшее к своей точке свободное место (кольца через полшага, обход сверху); null — нет в радиусе. */
+        private int[] nearestFree(int[][] got, int i, double ox, double oy) {
+            int[] best = null;
+            double bestD = Double.MAX_VALUE;
+            double dr = step / 2.0;
+            for (int ring = 0; ring <= 2 * MAX_RINGS; ring++) {
+                double r = ring * dr;
+                // кольцо дальше лучшего найденного ничего ближе не даст
+                if (r - 0.75 > bestD) break;
+                int cap = ring == 0 ? 1 : Math.max(8, capacity(r, dr));
+                for (int k = 0; k < cap; k++) {
+                    double a = -Math.PI / 2 + 2 * Math.PI * k / cap;
+                    int px = (int) Math.round(ox + r * Math.cos(a)), py = (int) Math.round(oy + r * Math.sin(a));
+                    double d = Math.hypot(px - ox, py - oy);
+                    if (d >= bestD || !inBounds(px, py) || !fits(got, i, px, py)) continue;
+                    best = new int[] {px, py};
+                    bestD = d;
+                }
+            }
+            return best;
         }
     }
 
@@ -243,47 +353,45 @@ public final class MapIconSpread {
         return dx * dx + dy * dy <= r * r;
     }
 
-    /** Радиус первого кольца на {@code m} значков: хорда между соседями — шаг (два значка — по полшага от центра). */
-    static double firstRing(int m, double step) {
-        if (m <= 1) return 0;
-        return step / (2 * Math.sin(Math.PI / m));
-    }
-
-    /** Вместимость кольца радиуса {@code r}: столько значков, сколько встанет с хордой не меньше шага. */
+    /** Вместимость кольца радиуса {@code r}: столько точек, сколько встанет с хордой не меньше {@code step}. */
     static int capacity(double r, double step) {
         if (r <= 0) return 1;
         double s = Math.min(1.0, step / (2 * r));
         return Math.max(1, (int) Math.floor(Math.PI / Math.asin(s) + 1e-9));
     }
 
-    /** Смещения слотов группы от центра: первое кольцо до 6 значков, дальше кольца через шаг; старт — сверху. */
-    static double[][] slots(int n, double step) {
-        double[][] out = new double[n][];
-        int placed = 0;
-        int firstCap = Math.min(n, 6);
-        double r = firstRing(firstCap, step);
-        int cap = firstCap;
-        while (placed < n) {
-            int m = Math.min(cap, n - placed);
-            // неполное внешнее кольцо — значки поровну по кругу
-            for (int k = 0; k < m; k++) {
-                double a = -Math.PI / 2 + 2 * Math.PI * k / m;
-                out[placed + k] = new double[] {r * Math.cos(a), r * Math.sin(a)};
+    /**
+     * Группы: значки, раздвинутые друг от друга, — настоящие точки ближе шага или сдвинутый значок встал вплотную к
+     * соседу. Только группы из двух и больше; участники — по порядку входа, группы — по первому участнику.
+     */
+    private static List<int[]> groups(int[] xs, int[] ys, int[][] at, int step) {
+        int n = at.length;
+        int[] parent = new int[n];
+        for (int i = 0; i < n; i++) parent[i] = i;
+        for (int i = 0; i < n; i++) {
+            boolean mi = at[i][0] != xs[i] || at[i][1] != ys[i];
+            for (int j = i + 1; j < n; j++) {
+                boolean mj = at[j][0] != xs[j] || at[j][1] != ys[j];
+                boolean stacked = dist2(xs[i], ys[i], xs[j], ys[j]) < (long) step * step;
+                boolean touching = (mi || mj) && Math.hypot(at[i][0] - at[j][0], at[i][1] - at[j][1]) < step + 1.5;
+                if (stacked || touching) union(parent, i, j);
             }
-            placed += m;
-            r += step;
-            cap = capacity(r, step);
+        }
+        List<int[]> out = new ArrayList<>();
+        int[] count = new int[n];
+        for (int i = 0; i < n; i++) count[find(parent, i)]++;
+        int[][] byRoot = new int[n][];
+        int[] fill = new int[n];
+        for (int i = 0; i < n; i++) {
+            int r = find(parent, i);
+            if (count[r] < 2) continue;
+            if (byRoot[r] == null) {
+                byRoot[r] = new int[count[r]];
+                out.add(byRoot[r]);
+            }
+            byRoot[r][fill[r]++] = i;
         }
         return out;
-    }
-
-    /** Радиус разведённой группы из {@code n} значков (центр → центр крайнего). */
-    static double spreadRadius(int n, double step) {
-        if (n <= 1) return 0;
-        double[][] s = slots(n, step);
-        double r = 0;
-        for (double[] p : s) r = Math.max(r, Math.hypot(p[0], p[1]));
-        return r;
     }
 
     private static double[] centre(int[] g, int[] xs, int[] ys) {
@@ -293,28 +401,6 @@ public final class MapIconSpread {
             sy += ys[i];
         }
         return new double[] {sx / g.length, sy / g.length};
-    }
-
-    private static List<int[]> groups(int[] parent, int n) {
-        List<int[]> out = new ArrayList<>();
-        int[] root = new int[n];
-        int[] count = new int[n];
-        for (int i = 0; i < n; i++) {
-            root[i] = find(parent, i);
-            count[root[i]]++;
-        }
-        int[][] byRoot = new int[n][];
-        int[] fill = new int[n];
-        for (int i = 0; i < n; i++) {
-            int r = root[i];
-            if (byRoot[r] == null) {
-                byRoot[r] = new int[count[r]];
-                out.add(byRoot[r]);
-            }
-            byRoot[r][fill[r]++] = i;
-        }
-        for (int[] g : out) Arrays.sort(g);
-        return out;
     }
 
     private static int find(int[] p, int i) {
