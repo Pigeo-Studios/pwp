@@ -239,6 +239,9 @@ public class PacketSyncGameData {
             b.writeBoolean(v.truck);
             b.writeVarInt(v.cargoBuild);
             b.writeVarInt(v.cargoAmmo);
+            // протокол 31: id метки (позиции — MapSyncService) и сетевой id сущности машины
+            b.writeVarInt(com.pigeostudios.pwp.warfare.server.MapSyncService.idOf(v.uuid));
+            b.writeVarInt(v.netId + 1);
         });
         buf.writeCollection(msg.hubs, (b, h) -> {
             b.writeBlockPos(h.pos);
@@ -354,6 +357,8 @@ public class PacketSyncGameData {
             v.truck = b.readBoolean();
             v.cargoBuild = b.readVarInt();
             v.cargoAmmo = b.readVarInt();
+            v.mapId = b.readVarInt();
+            v.netId = b.readVarInt() - 1;
             return v;
         });
         List<WarfareWorldData.HubInfo> hL = buf.readList(b -> {

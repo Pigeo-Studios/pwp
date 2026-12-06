@@ -95,7 +95,7 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 - Все `Packet*` warfare обязаны быть в `PacketHandler.register()` (иначе краш при первой отправке).
 
 ### Видимость по командам (античит карты)
-- Состояние матча (SyncGameData, отряды, нок, игроки на карте) — только через `PacketHandler.sendSync/sendToAllClients/syncSquadsAll/syncSquadsTo/syncDowned` и `PacketHandler.viewerKey` → `TeamVisibility`. Прямой `send(ALL, …)` таких пакетов — мап-хак.
+- Состояние матча (SyncGameData, отряды, нок, игроки на карте) — только через `PacketHandler.sendSync/sendToAllClients/syncSquadsAll/syncSquadsTo/syncDowned`, `MapSyncService` и `PacketHandler.viewerKey` → `TeamVisibility`. Прямой `send(ALL, …)` таких пакетов — мап-хак.
 - «Видит всё» — только модератор-наблюдатель (`viewerKey(team, spectator||creative, MODERATOR+)`). Не проверять `isSpectator()||isCreative()` напрямую.
 - Ники над головой: `HIDE_FOR_OTHER_TEAMS` (врагу никогда), `hideNametags` → `NEVER`.
 - Враг, раскрытый способностью (UAV и т.п.), уходит только обезличенным: `MapPlayerInfo.anonymous` (позиция + команда).
@@ -435,6 +435,11 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
   команды нет площадки с машиной снабжения (`VehicleRegistry.teamHasLogistics`), не по режиму. Убыль тикетов —
   `TicketBleed`. Слот техники с `"surface": true` встаёт на рельеф (`VehicleSlot.onSurface`). Значок режима —
   `ModeIcons` (PNG из `tools/generate_mode_icons.py`; новый режим — функция там же, тест `GameModesIconsTest`).
+- Метки карты (игроки и техника) — `MapSyncService`: раз в 4 тика на ключ видимости ростер со снимком (только при
+  изменениях, новому зрителю, при смене ключа) или разность сдвинувшихся (`MapPositionBook`, числа — `MapSync`,
+  pwp-logic); клиент — `MapTracks` раз в кадр пишет плавную точку (`MapTrack`; в прорисовке — по сущности) в
+  `MapPlayerInfo.x/z/rot` и `ClientData.clientVehicles`. Координаты техники через `SyncGameData` не гонять; замер —
+  сервер с `-Dpwp.mapsync.debug=true` (байты в минуту в логе).
 - Техника на карте — площадки слотов (`VehiclePad` в `VehicleRegistry.pads`, тик `VehiclePadService`, таймер `PadTimer`, размер и значок — `VehicleCategory`); выставление машины — только `VehicleSpawning.spawn` (его же зовёт старый блок-спавнер). Таймеры техники клиентам — `PacketHandler.syncSpawners` (только своей команде).
 - Площадки `GROUND`/`AIR` в `map_config` — универсальные: машины ставит дивизия (`DivisionPlan.fillGeneric`, остаток после
   слотов своих ролей по кругу). Скин машины — поле `skin` пула (SkinId SBW/FCP) → `VehicleSpawning.applySkin`.

@@ -18,6 +18,11 @@ public class MapPlayerInfo {
     public int vehicleId;
     public int seatIndex;
     public String team;
+    /**
+     * Короткий id метки ({@code MapSyncService}): по нему приходят позиции ({@code MapPositions}). Обезличенный враг —
+     * от {@link com.pigeostudios.pwp.warfare.map.MapSync#ANON_ID_BASE}.
+     */
+    public int mapId;
 
     // Конструктор, инициализирующий все поля информации об игроке
     public MapPlayerInfo(
@@ -55,7 +60,9 @@ public class MapPlayerInfo {
      * {@code index} даёт уникальный ключ {@code ?N} — клиент хранит игроков карты по имени.
      */
     public static MapPlayerInfo anonymous(MapPlayerInfo src, int index) {
-        return new MapPlayerInfo(
+        MapPlayerInfo out = new MapPlayerInfo(
                 "?" + index, new UUID(0L, index + 1L), src.x, src.z, 0F, -1, false, false, 0L, false, -1, 0, src.team);
+        out.mapId = com.pigeostudios.pwp.warfare.map.MapSync.ANON_ID_BASE + index;
+        return out;
     }
 }

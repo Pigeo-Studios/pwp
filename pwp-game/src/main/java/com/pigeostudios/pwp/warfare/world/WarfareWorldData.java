@@ -1526,6 +1526,10 @@ public class WarfareWorldData extends SavedData {
         public int cargoBuild, cargoAmmo;
         /** Машина — грузовик логистики (на карте подпись груза). */
         public boolean truck;
+        /** Id метки для позиций карты ({@code MapSyncService}); не сохраняется. */
+        public int mapId;
+        /** Сетевой id сущности машины (−1 — неизвестен): клиент рисует загруженную машину по ней; не сохраняется. */
+        public int netId = -1;
 
         public VehicleRecord(
                 UUID uuid,

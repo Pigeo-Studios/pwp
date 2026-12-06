@@ -19,7 +19,6 @@ import com.pigeostudios.pwp.warfare.network.MapPlayerInfo;
 import com.pigeostudios.pwp.warfare.network.PacketCaptureNotification;
 import com.pigeostudios.pwp.warfare.network.PacketHandler;
 import com.pigeostudios.pwp.warfare.network.PacketOpenVictoryScreen;
-import com.pigeostudios.pwp.warfare.network.PacketSyncMapPlayers;
 import com.pigeostudios.pwp.warfare.network.PacketSyncPoint;
 import com.pigeostudios.pwp.warfare.network.ResupplyHandler;
 import com.pigeostudios.pwp.warfare.sound.ModSounds;
@@ -305,98 +304,65 @@ public class GameLogicEvents {
                     // каждый тик: остов SBW жив как сущность, а чанк под ним может выгрузиться раньше редкой проверки
                     VehicleLossEvents.settleWrecks(level, data);
 
-                    if (globalTick % 2 == 0) {
-                        List<MapPlayerInfo> allPlayersInfo = buildPlayerInfo(level.players(), data);
-                        long nowTicks = com.pwp.api.time.GameClock.serverTicks(level.getServer());
-                        // кто кого видит — TeamVisibility через PacketHandler.viewerKey (этап 12): всё — только
-                        // модератор-наблюдатель; наказанный спектатор и игроки — только своя команда (+ разведка
-                        // командира). Пакет собирается и кодируется ОДИН раз на ключ зрителя, а не на каждого игрока
-                        // (10 раз в секунду × все игроки — раньше это было N кодирований одинаковых списков).
-                        java.util.Map<String, net.minecraft.network.protocol.Packet<?>> byKey =
-                                new java.util.HashMap<>();
-                        for (ServerPlayer p : level.players()) {
-                            String key = PacketHandler.viewerKey(p);
-                            if (com.pigeostudios.pwp.warfare.match.TeamVisibility.NONE.equals(key)) continue;
-                            net.minecraft.network.protocol.Packet<?> vp = byKey.computeIfAbsent(key, k -> {
-                                List<MapPlayerInfo> list;
-                                if (com.pigeostudios.pwp.warfare.match.TeamVisibility.ALL.equals(k)) {
-                                    list = allPlayersInfo;
-                                } else {
-                                    list = new java.util.ArrayList<>(allPlayersInfo.stream()
-                                            .filter(info -> k.equalsIgnoreCase(info.team))
-                                            .toList());
-                                    list.addAll(com.pigeostudios.pwp.warfare.server.CommanderAbilities.revealedFor(
-                                            k, allPlayersInfo, nowTicks));
-                                }
-                                return PacketHandler.INSTANCE.toVanillaPacket(
-                                        new PacketSyncMapPlayers(list),
-                                        net.minecraftforge.network.NetworkDirection.PLAY_TO_CLIENT);
-                            });
-                            p.connection.send(vp);
-                        }
-
-                        if (globalTick % 5 == 0) {
-                            boolean needsSync = false;
-
-                            for (WarfareWorldData.VehicleRecord record : data.vehicles.markedVehicles) {
-                                Entity vEntity = level.getEntity(record.uuid);
-                                if (vEntity != null && vEntity.isAlive()) {
-                                    float currentYaw = vEntity.getYRot();
-                                    int claim = WarfareData.of(vEntity).getInt(WarfareKeys.VEHICLE_CLAIM_SQUAD);
-                                    if (record.claimSquad != claim) {
-                                        record.claimSquad = claim;
-                                        needsSync = true;
-                                    }
-                                    boolean truck =
-                                            com.pigeostudios.pwp.warfare.server.LogisticsService.isTruck(vEntity);
-                                    int cb = truck
-                                            ? com.pigeostudios.pwp.warfare.server.LogisticsService.build(vEntity)
-                                            : 0;
-                                    int ca = truck
-                                            ? com.pigeostudios.pwp.warfare.server.LogisticsService.ammo(vEntity)
-                                            : 0;
-                                    if (record.truck != truck || record.cargoBuild != cb || record.cargoAmmo != ca) {
-                                        record.truck = truck;
-                                        record.cargoBuild = cb;
-                                        record.cargoAmmo = ca;
-                                        needsSync = true;
-                                    }
-                                    if (record.x != vEntity.getX() || record.yaw != currentYaw) {
-                                        record.x = vEntity.getX();
-                                        record.y = vEntity.getY();
-                                        record.z = vEntity.getZ();
-                                        record.yaw = currentYaw;
-                                        needsSync = true;
-                                    }
-                                }
-                            }
-
-                            if (needsSync) {
-                                data.setDirty();
-                                PacketHandler.sendToAllClients(level, data);
-                            }
-                        }
-
-                        if (globalTick % 40 == 0) {
-                            boolean changed = false;
-                            Iterator<WarfareWorldData.VehicleRecord> it = data.vehicles.markedVehicles.iterator();
-
-                            while (it.hasNext()) {
-                                WarfareWorldData.VehicleRecord record = it.next();
-                                Entity vEntity = level.getEntity(record.uuid);
-                                if (vEntity != null && !vEntity.isAlive()) {
-                                    it.remove();
-                                    changed = true;
-                                }
-                            }
-
-                            if (changed) {
-                                data.setDirty();
-                                PacketHandler.sendToAllClients(level, data);
-                            }
+                    // метки карты (игроки и техника): 5 раз в секунду, только сдвинувшиеся, ростер — при изменениях;
+                    // кто кого видит — TeamVisibility через PacketHandler.viewerKey (MapSyncService)
+                    if (globalTick % com.pigeostudios.pwp.warfare.map.MapSync.SEND_EVERY_TICKS == 0) {
+                        if (com.pigeostudios.pwp.warfare.server.MapSyncService.tick(
+                                level, data, buildPlayerInfo(level.players(), data))) {
+                            // у машины появился сетевой id — клиенту нужен, чтобы рисовать загруженную по сущности
+                            PacketHandler.sendToAllClients(level, data);
                         }
                     }
 
+                    // закрепление и груз техники (координаты — MapSyncService, не через SyncGameData)
+                    if (globalTick % 10 == 0) {
+                        boolean needsSync = false;
+
+                        for (WarfareWorldData.VehicleRecord record : data.vehicles.markedVehicles) {
+                            Entity vEntity = level.getEntity(record.uuid);
+                            if (vEntity != null && vEntity.isAlive()) {
+                                int claim = WarfareData.of(vEntity).getInt(WarfareKeys.VEHICLE_CLAIM_SQUAD);
+                                if (record.claimSquad != claim) {
+                                    record.claimSquad = claim;
+                                    needsSync = true;
+                                }
+                                boolean truck = com.pigeostudios.pwp.warfare.server.LogisticsService.isTruck(vEntity);
+                                int cb =
+                                        truck ? com.pigeostudios.pwp.warfare.server.LogisticsService.build(vEntity) : 0;
+                                int ca = truck ? com.pigeostudios.pwp.warfare.server.LogisticsService.ammo(vEntity) : 0;
+                                if (record.truck != truck || record.cargoBuild != cb || record.cargoAmmo != ca) {
+                                    record.truck = truck;
+                                    record.cargoBuild = cb;
+                                    record.cargoAmmo = ca;
+                                    needsSync = true;
+                                }
+                            }
+                        }
+
+                        if (needsSync) {
+                            data.setDirty();
+                            PacketHandler.sendToAllClients(level, data);
+                        }
+                    }
+
+                    if (globalTick % 40 == 0) {
+                        boolean changed = false;
+                        Iterator<WarfareWorldData.VehicleRecord> it = data.vehicles.markedVehicles.iterator();
+
+                        while (it.hasNext()) {
+                            WarfareWorldData.VehicleRecord record = it.next();
+                            Entity vEntity = level.getEntity(record.uuid);
+                            if (vEntity != null && !vEntity.isAlive()) {
+                                it.remove();
+                                changed = true;
+                            }
+                        }
+
+                        if (changed) {
+                            data.setDirty();
+                            PacketHandler.sendToAllClients(level, data);
+                        }
+                    }
                     if (globalTick % 200 == 0) {
                         long time = GameClock.worldTicks(level);
                         boolean removed = data.markers.activeMarkers.removeIf(mx -> time >= mx.expiryTick);
