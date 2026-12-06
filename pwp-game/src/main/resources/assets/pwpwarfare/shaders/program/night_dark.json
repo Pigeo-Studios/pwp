@@ -27,6 +27,7 @@
     { "name": "FogColor", "type": "float", "count": 4, "values": [ 0.0, 0.0, 0.0, 0.0 ] },
     { "name": "FogShape", "type": "float", "count": 1, "values": [ 0.0 ] },
     { "name": "UseBefore", "type": "float", "count": 1, "values": [ 0.0 ] },
+    { "name": "FlashGain", "type": "float", "count": 1, "values": [ 1.0 ] },
     { "name": "Debug", "type": "float", "count": 1, "values": [ 0.0 ] }
   ]
 }

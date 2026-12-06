@@ -43,7 +43,9 @@
     "LightTextureAccessor",
     "LightTextureHandMixin",
     "GameRendererHandMixin",
-    "TaczIrLaserMixin"
+    "TaczIrLaserMixin",
+    "OpenLightsBeamSpotMixin",
+    "OpenLightsBeamReachMixin"
   ],
   "injectors": {
     "defaultRequire": 1

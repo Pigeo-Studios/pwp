@@ -13,8 +13,10 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.PostPass;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
@@ -55,6 +57,20 @@ public final class NightDarkness {
     private static final int FAR = 48;
     /** Срезов сетки в ряд атласа. */
     private static final int TILES = 8;
+
+    /**
+     * Доля лунного света, что остаётся на открытом месте: силуэты и рельеф видны, цвета и детали — нет (как ночь Squad
+     * без ПНВ); в помещении луны нет — там темно. В технике больше: приборы и ночные прицелы экипажа.
+     */
+    private static final float MOON = 0.4F;
+
+    private static final float MOON_VEHICLE = 0.7F;
+    /** Сила тьмы у камеры (руки; мир — в night_dark.fsh: вдвое слабее рядом, к 48 блокам полная). */
+    private static final float DARK_NEAR = 0.5F;
+    /** Усиление фонаря сверх возврата вычтенной лунной сцены. */
+    private static final float FLASH_BOOST = 1.6F;
+    /** Множитель добавки фонарей этого кадра (по свету у камеры). */
+    private static float flashGain = 1F;
 
     /** Отладка ({@code -Dpwp.night.debug=true}): левая половина кадра — уровни света и туман цветом. */
     private static final boolean DEBUG = Boolean.getBoolean("pwp.night.debug");
@@ -172,8 +188,15 @@ public final class NightDarkness {
         if (!active) return;
         Minecraft mc = Minecraft.getInstance();
         try {
-            updateTables(mc, nightFactor(mc.level, mc.getFrameTime()));
-            updateGrids(mc.level, mc.gameRenderer.getMainCamera().getPosition());
+            Vec3 cam = mc.gameRenderer.getMainCamera().getPosition();
+            float moon = mc.player.isPassenger() ? MOON_VEHICLE : MOON;
+            NativeImage lm = updateTables(mc, nightFactor(mc.level, mc.getFrameTime()), moon);
+            updateGrids(mc.level, cam);
+            // Open Lights добавляет (отражение − сцена)·свет, где сцена ≈ отражение·свет карты у камеры: в темноте
+            // сцену мы гасим — возвращаем вычтенное, ÷(1 − свет у камеры), и чуть усиливаем
+            int[] at = NEAR_GRID.levelsAt(cam.x, cam.y, cam.z);
+            float ambient = at == null || lm == null ? 0F : Math.min(0.75F, lum(lm.getPixelRGBA(at[0], at[1])));
+            flashGain = Math.min(4F, FLASH_BOOST / (1F - ambient));
         } catch (RuntimeException ex) {
             LogOnce.warn(LOG, "night-dark-data", "Night darkness data failed; night stays moonlit", ex);
             active = false;
@@ -228,7 +251,7 @@ public final class NightDarkness {
      * Из ванильной карты света этого кадра: доля, что остаётся ночью (только свет блоков — его яркость сверх «пустой»
      * клетки без света), яркость клетки (для «светится сам») и затемнённая карта для рук.
      */
-    private static void updateTables(Minecraft mc, float night) {
+    private static NativeImage updateTables(Minecraft mc, float night, float moon) {
         NativeImage lm = ((LightTextureAccessor) mc.gameRenderer.lightTexture()).pwp$lightPixels();
         if (ratioTex == null) {
             ratioTex = new DynamicTexture(16, 16, true);
@@ -236,18 +259,23 @@ public final class NightDarkness {
         }
         NativeImage ratio = ratioTex.getPixels();
         NativeImage hand = handTex.getPixels();
-        if (ratio == null || hand == null) return;
+        if (ratio == null || hand == null) return lm;
         float empty = lum(lm.getPixelRGBA(0, 0));
         for (int b = 0; b < 16; b++) {
-            float blockOnly = Math.max(0F, lum(lm.getPixelRGBA(b, 0)) - empty);
+            float blockLum = lum(lm.getPixelRGBA(b, 0));
+            float blockOnly = Math.max(0F, blockLum - empty);
             for (int s = 0; s < 16; s++) {
                 int c = lm.getPixelRGBA(b, s);
                 float l = lum(c);
-                float keep = l > 1e-4F ? Math.min(1F, blockOnly / l) : 0F;
+                // остаётся свет блоков и доля луны (вклад неба сверх «блоки без неба»)
+                float skyPart = Math.max(0F, l - blockLum);
+                float keep = l > 1e-4F ? Math.min(1F, (blockOnly + moon * skyPart) / l) : 0F;
                 float r = 1F + (keep - 1F) * night;
                 ratio.setPixelRGBA(b, s, 0xFF000000 | (Math.round(l * 255F) << 8) | Math.round(r * 255F));
-                int cr = Math.round((c & 0xFF) * r), cg = Math.round(((c >> 8) & 0xFF) * r);
-                int cb = Math.round(((c >> 16) & 0xFF) * r);
+                // руки у камеры: тьма вблизи слабее (как в night_dark.fsh)
+                float rh = 1F + (r - 1F) * DARK_NEAR;
+                int cr = Math.round((c & 0xFF) * rh), cg = Math.round(((c >> 8) & 0xFF) * rh);
+                int cb = Math.round(((c >> 16) & 0xFF) * rh);
                 hand.setPixelRGBA(b, s, 0xFF000000 | (cb << 16) | (cg << 8) | cr);
             }
         }
@@ -255,6 +283,7 @@ public final class NightDarkness {
         ratioTex.setFilter(true, false);
         handTex.upload();
         handTex.setFilter(true, false);
+        return lm;
     }
 
     /** Яркость пикселя NativeImage (ABGR: красный в младшем байте). */
@@ -343,8 +372,23 @@ public final class NightDarkness {
                         }
                         if (by < min) continue;
                         pos.set(wx + gx * cell + o[0], by, wz + gz * cell + o[2]);
-                        block = Math.max(block, level.getBrightness(LightLayer.BLOCK, pos));
-                        sky = Math.max(sky, level.getBrightness(LightLayer.SKY, pos));
+                        int b = level.getBrightness(LightLayer.BLOCK, pos);
+                        int s = level.getBrightness(LightLayer.SKY, pos);
+                        if (b < 15 || s < 15) {
+                            // куст, листва, забор: блок держит свет, но не целый куб — игра рисует его и землю под ним
+                            // светом соседей; у нас клетка была бы тёмной («чёрный хитбокс» вокруг куста)
+                            BlockState st = level.getBlockState(pos);
+                            if (!st.isAir() && st.getLightBlock(level, pos) > 0 && !st.isSolidRender(level, pos)) {
+                                int ox = pos.getX(), oy = pos.getY(), oz = pos.getZ();
+                                for (Direction d : Direction.values()) {
+                                    pos.set(ox + d.getStepX(), oy + d.getStepY(), oz + d.getStepZ());
+                                    b = Math.max(b, level.getBrightness(LightLayer.BLOCK, pos) - 1);
+                                    s = Math.max(s, level.getBrightness(LightLayer.SKY, pos) - 1);
+                                }
+                            }
+                        }
+                        block = Math.max(block, b);
+                        sky = Math.max(sky, s);
                     }
                     work.setPixelRGBA(tx + gx, ty + gy, 0xFF000000 | (sky * 17 << 8) | block * 17);
                 }
@@ -422,6 +466,7 @@ public final class NightDarkness {
             fx.safeGetUniform("FogColor").set(fogColor[0], fogColor[1], fogColor[2], fogColor[3]);
             fx.safeGetUniform("FogShape").set(fogShape);
             fx.safeGetUniform("UseBefore").set(useBefore ? 1F : 0F);
+            fx.safeGetUniform("FlashGain").set(flashGain);
             fx.safeGetUniform("Debug").set(DEBUG ? 1F : 0F);
             fx.safeGetUniform("OutSize").set((float) width, (float) height);
             RenderSystem.disableBlend();

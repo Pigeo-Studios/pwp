@@ -2,7 +2,7 @@
 
 // Тьма ночного слоя (NightDarkness): мир нарисован обычной лунной ночью, фонари Open Lights уже досветили кадр.
 // Здесь у каждого пикселя остаётся только свет блоков: точка мира по глубине → уровни света блоков и неба из сеток
-// вокруг камеры → доля света блоков в ванильной карте света (RatioSampler.r). Добавку фонарей (кадр − кадр до Open
+// вокруг камеры → доля, что остаётся (RatioSampler.r: свет блоков + немного луны, см. NightDarkness). Добавку фонарей (кадр − кадр до Open
 // Lights) не трогаем. Пиксель ярче, чем его мог осветить свет этой точки (вспышка, трассер, ник), — светится сам и
 // остаётся как есть. Небо (глубина 1) и цвет тумана — как были: так же вела себя тьма True Darkness.
 
@@ -26,7 +26,12 @@ uniform float FogEnd;
 uniform vec4 FogColor;
 uniform float FogShape;     // 0 — шар, 1 — цилиндр
 uniform float UseBefore;
+uniform float FlashGain;   // добавка фонарей ×: Open Lights вычел из неё лунную сцену, которую мы гасим
 uniform float Debug;       // -Dpwp.night.debug: левая половина — r свет блоков, g неба, b туман
+
+const float DARK_NEAR = 0.5;   // сила тьмы у камеры
+const float DARK_FROM = 6.0;   // блоков: до сюда — DARK_NEAR
+const float DARK_FAR = 48.0;   // блоков: отсюда — полная
 
 in vec2 texCoord;
 out vec4 fragColor;
@@ -58,6 +63,15 @@ float inside(vec3 cell, float n) {
     return clamp((edge - 1.0) / 3.0, 0.0, 1.0);
 }
 
+// уровни (блок, небо) в точке мира (смещение от камеры): ближняя сетка, у её края — дальняя, за ней — открытое небо
+vec2 levelsAt(vec3 p) {
+    vec3 nearCell = CamNear + p;
+    vec3 farCell = (CamFar + p) / FarCell;
+    vec2 outside = vec2(0.0, 1.0);
+    vec2 far = mix(outside, gridLevels(FarSampler, farCell, FarN, FarAtlas), inside(farCell, FarN));
+    return mix(far, gridLevels(NearSampler, nearCell, NearN, NearAtlas), inside(nearCell, NearN));
+}
+
 void main() {
     vec4 now = texture(DiffuseSampler, texCoord);
     float depth = texture(DepthSampler, texCoord).r;
@@ -66,7 +80,7 @@ void main() {
         return;
     }
     vec3 base = UseBefore > 0.5 ? texture(BeforeSampler, texCoord).rgb : now.rgb;
-    vec3 added = max(now.rgb - base, vec3(0.0));
+    vec3 added = max(now.rgb - base, vec3(0.0)) * FlashGain;
 
     vec4 w = InvViewProj * vec4(texCoord * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0);
     vec3 rel = w.xyz / w.w;
@@ -74,14 +88,10 @@ void main() {
     float nl = length(normal);
     normal = nl > 1e-6 ? normal / nl : vec3(0.0, 1.0, 0.0);
     if (dot(normal, rel) > 0.0) normal = -normal;
-    // свет — с открытой стороны поверхности (внутри непрозрачного блока свет 0)
-    vec3 p = rel + normal * 0.55;
-
-    vec3 nearCell = CamNear + p;
-    vec3 farCell = (CamFar + p) / FarCell;
-    vec2 outside = vec2(0.0, 1.0);   // за дальней сеткой — открытое небо без света блоков
-    vec2 far = mix(outside, gridLevels(FarSampler, farCell, FarN, FarAtlas), inside(farCell, FarN));
-    vec2 levels = mix(far, gridLevels(NearSampler, nearCell, NearN, NearAtlas), inside(nearCell, NearN));
+    // свет — с открытой стороны поверхности (внутри непрозрачного блока свет 0). Нормаль по глубине врёт на краях и в
+    // дырах листвы (соседние пиксели — куст и земля за ним) — тогда выручает шаг к камере: там всегда открыто;
+    // а шаг к камере на скользящем взгляде остаётся в земле — тогда выручает нормаль. Берём больший свет.
+    vec2 levels = max(levelsAt(rel + normal * 0.55), levelsAt(rel - normalize(rel) * 0.55));
     vec2 rl = texture(RatioSampler, (levels * 15.0 + 0.5) / 16.0).rg;
 
     // туман ванили: mix(поверхность, цвет тумана, k)
@@ -90,9 +100,12 @@ void main() {
     k = min(k, 0.995);
     vec3 surface = max((base - FogColor.rgb * k) / (1.0 - k), vec3(0.0));
 
-    // светится сам: ярче, чем свет этой точки мог бы осветить даже белую поверхность
-    float selfLit = smoothstep(rl.g * 1.15 + 0.02, rl.g * 1.6 + 0.05, lum(surface));
-    vec3 dark = mix(surface * rl.r, surface, selfLit);
+    // светится сам: заметно ярче, чем свет этой точки мог бы осветить даже белую поверхность (запас — на
+    // сглаженное освещение и тени граней; иначе светлые блоки — снег, песок — «светились» в темноте)
+    float selfLit = smoothstep(rl.g * 1.8 + 0.06, rl.g * 2.6 + 0.12, lum(surface));
+    // вблизи тьма вдвое слабее, к DARK_FAR — полная: рядом видно, вдаль — ночь (руки — так же, NightDarkness.DARK_NEAR)
+    float strength = mix(DARK_NEAR, 1.0, smoothstep(DARK_FROM, DARK_FAR, dist));
+    vec3 dark = mix(surface * mix(1.0, rl.r, strength), surface, selfLit);
     fragColor = vec4(mix(dark, FogColor.rgb, k) + added, now.a);
     if (Debug > 0.5 && texCoord.x < 0.5) fragColor = vec4(levels.x, levels.y * 0.5, k, 1.0);
 }
