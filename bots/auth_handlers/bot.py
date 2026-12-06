@@ -1,396 +1,489 @@
+"""Аккаунт в Telegram-боте — вариант A «Одна карточка» (docs/TG_BOT_UX.md).
+
+Одно сообщение-карточка (panel_id) перерисовывается по кнопкам; тексты и кнопки — `cards.py`, правила — `rules.py`,
+шаг ввода переживает перезапуск (`session.py`), подписки — `subs.py`. Аккаунт — только в личке: в группе
+аккаунтные команды отвечают «в личке» со ссылкой на бота (`telegram_bot.py`).
+"""
 import config
-from telegram import Update, InlineKeyboardMarkup
+from telegram import Update
+from telegram.error import BadRequest
 from telegram.ext import ContextTypes
-from .session import State, get_session
-from .utils import api_get, api_call, safe_edit, safe_edit_by_id, typing
-from .screens.base import Screen, as_rows
 
-class ScreenRouter:
-    def __init__(self):
-        self._screens: dict[str, Screen] = {}
-        self._back: dict[str, str] = {}
-    def register(self, s: Screen):
-        self._screens[s.name] = s
-    def set_back(self, mapping: dict[str, str]):
-        self._back.update(mapping)
-    def get(self, name: str) -> Screen | None:
-        if not name:
-            return None
-        s = self._screens.get(name)
-        if s:
-            return s
-        if name.startswith("reg_"):
-            return self._screens.get("reg_login")
-        if name.startswith("security_"):
-            return self._screens.get("security")
-        if name.startswith("admin_"):
-            return self._screens.get("admin")
-        if (name.startswith("pass_") or name.startswith("login_") or name.startswith("reset_")
-                or name in ("password", "forgot")):
-            return self._screens.get("account")
-        return None
-    def back_target(self, state_value: str) -> str:
-        """Куда ведёт «⬅ Назад» из данного состояния (сначала явная карта, потом parent экрана)."""
-        t = self._back.get(state_value)
-        if t:
-            return t
-        s = self.get(state_value)
-        return s.parent if s else "main"
-from .screens.main import MainScreen
-from .screens.privacy import PrivacyScreen
-from .screens.account import AccountScreen
-from .screens.security import SecurityScreen
-from .screens.game import GameScreen
-from .screens.registration import RegistrationScreen
+import tg_commands
+from . import cards, rules, subs
+from .session import State, get_session, save, touch, ADMIN_STATES, SECRET_STATES, TEXT_STATES
+from .utils import api_get, api_call
 from .screens.admin import AdminScreen
-from .screens.status import StatusScreen
-from .screens.notify import NotifyScreen
-from .screens.base import NAV_BACK, NAV_HOME, NAV_CANCEL
+from .screens.base import markup, NAV_BACK, NAV_HOME, NAV_CANCEL
 
-# ── Init screens ──────────────────────────────────
-router = ScreenRouter()
-for s in [MainScreen(), PrivacyScreen(), AccountScreen(), SecurityScreen(),
-          GameScreen(), RegistrationScreen(), AdminScreen(),
-          StatusScreen(), NotifyScreen()]:
-    router.register(s)
+ADMIN = AdminScreen()
 
-# Явные back-цели для под-состояний: «Назад» из шага/ввода ведёт в меню категории,
-# а не в главную (раньше при регистрации/смене пароля прогресс терялся).
-router.set_back({
-    "reg_email": "reg_login", "reg_password": "reg_email", "reg_confirm": "reg_password",
-    "pass_old": "account", "pass_new": "account", "pass_confirm": "account",
-    "password": "account", "forgot": "account",
-    "login_confirm": "account", "login_pass": "account",
-    "login_raw_login": "account", "login_raw_pass": "account",
-    "reset_new": "account", "reset_confirm": "account",
-    "security_2fa": "security",
-    "admin_search": "admin", "admin_ban_reason": "admin", "admin_broadcast": "admin",
-    "admin_broadcast_preview": "admin",
-})
 
-# ── Helpers ───────────────────────────────────────
+def site_url():
+    return getattr(config, "SITE_URL", "") or ""
 
-async def _panel(bot, uid, last_id):
-    """Return an editable message object for the panel."""
-    if last_id:
-        class P:
-            def __init__(s, b, c, m): s.bot=b; s.chat_id=c; s.message_id=m
-            async def edit_text(s, text, **kw):
-                await safe_edit_by_id(s.bot, s.chat_id, s.message_id, text, **kw)
-        return P(bot, uid, last_id)
-    return None
 
-async def _render_to(screen, session, ctx, msg=None):
-    """Render a screen onto the panel message."""
-    text, kb_rows = screen.render(session)
-    rows = as_rows(kb_rows) if kb_rows else None
-    mk = InlineKeyboardMarkup(rows) if rows else None
-    if msg:
-        await safe_edit(msg, text, parse_mode="HTML", reply_markup=mk)
-    elif session.panel_id:
-        await safe_edit_by_id(ctx.bot, session.uid, session.panel_id, text, parse_mode="HTML", reply_markup=mk)
+# ── Данные core ───────────────────────────────────────────
 
-async def _navigate(screen_name, session, ctx, msg=None):
-    """Navigate to a screen and render it."""
-    s = router.get(screen_name)
-    if not s:
-        s = router.get("main")
-    await _render_to(s, session, ctx, msg)
+async def public(path):
+    r = await api_get(path)
+    return r.get("data") if r.get("success") else None
 
-async def _ensure_account(session, ctx):
-    """Load account from API, show privacy if needed."""
-    if session.uid in config.ADMIN_IDS:
-        session.role = "admin"
-        session.authorized = True
-        session.privacy_accepted = True
-        r = await api_get(f"/api/v1/auth/profile-by-tg?telegram_id={session.uid}")
-        if r.get("success") and r["data"]:
-            d = r["data"]
-            session.uuid = d.get("uuid", ""); session.login = d.get("login") or d.get("nickname", "")
-            session.role = d.get("role", "admin"); session.nickname = d.get("nickname", "")
-            session.email = d.get("email", ""); session.registered_at = d.get("registered_at", "")
-            session.twofa_enabled = d.get("2fa_enabled", False)
-            session.privacy_accepted = d.get("privacy_accepted", True)
-        else:
-            import secrets
-            login = f"admin_{session.uid}"[:32]
-            pw = secrets.token_urlsafe(12)
-            reg = await api_call("/api/v1/auth/register",
-                {"login": login, "email": f"admin{session.uid}@pwp.local", "password": pw, "telegramId": session.uid})
-            if reg.get("success"):
-                session.login = login; session.uuid = reg["data"].get("uuid", "")
-                prof = await api_get(f"/api/v1/auth/profile-by-tg?telegram_id={session.uid}")
-                if prof.get("success") and prof["data"]:
-                    session.uuid = prof["data"]["uuid"]
-                    await api_call("/api/v1/auth/accept-privacy", {"uuid": session.uuid})
-                    await api_call("/api/v1/admin/set-role", {"uuid": session.uuid, "role": "admin"},
-                                   extra_headers={"X-Admin-UUID": session.uuid})
-                try: await ctx.bot.send_message(session.uid,
-                    f"✅ <b>Аккаунт администратора создан!</b>\n\nЛогин: <code>{login}</code>\nПароль: <code>{pw}</code>",
-                    parse_mode="HTML")
-                except: pass
-        return "main"
+
+async def load_account(session):
+    """Аккаунт по Telegram из core; False — не привязан (или core молчит)."""
     r = await api_get(f"/api/v1/auth/profile-by-tg?telegram_id={session.uid}")
-    if r.get("success") and r["data"]:
-        d = r["data"]
-        session.uuid = d.get("uuid", ""); session.login = d.get("login") or d.get("nickname", "")
-        session.email = d.get("email", ""); session.role = d.get("role", "user")
-        session.nickname = d.get("nickname", ""); session.registered_at = d.get("registered_at", "")
-        session.last_login = d.get("last_login", ""); session.last_ip = d.get("last_ip", "")
-        session.twofa_enabled = d.get("2fa_enabled", False)
-        session.authorized = True
-        session.privacy_accepted = d.get("privacy_accepted", False)
-        if not session.privacy_accepted:
-            return "privacy"
-        return "main"
-    return "privacy"
+    d = r.get("data") if r.get("success") else None
+    if not d:
+        session.authorized = False
+        session.uuid = session.nickname = ""
+        session.role = "user"
+        return False
+    session.authorized = True
+    session.uuid = d.get("uuid", "")
+    session.nickname = d.get("nickname") or d.get("login") or ""
+    session.role = d.get("role", "user")
+    session.twofa_enabled = bool(d.get("2fa_enabled"))
+    if not d.get("privacy_accepted") and session.uuid:  # старый аккаунт: согласие — при первом заходе в бота
+        await api_call("/api/v1/auth/accept-privacy", {"uuid": session.uuid})
+    return True
 
-# ── Handlers ──────────────────────────────────────
+
+def is_admin(session):
+    return session.is_admin or session.uid in getattr(config, "ADMIN_IDS", [])
+
+
+async def home_card(session):
+    online = cards.online_line(await public("/api/v1/public/online"))
+    if not await load_account(session):
+        return cards.welcome(online)
+    from urllib.parse import quote
+    prof = await public(f"/api/v1/public/player/{quote(session.nickname)}") if session.nickname else None
+    return cards.menu(session.nickname, cards.profile_summary(prof), online, is_admin(session))
+
+
+# ── Карточка-панель ───────────────────────────────────────
+
+async def show(session, ctx, card, msg=None, new=False):
+    """Нарисовать карточку: правкой нажатого сообщения/панели или новым сообщением (старая панель удаляется)."""
+    text, rows = card
+    mk = markup(rows)
+    target = getattr(msg, "message_id", None) or (None if new else session.panel_id)
+    if target:
+        try:
+            await ctx.bot.edit_message_text(text, chat_id=session.uid, message_id=target, parse_mode="HTML",
+                                            reply_markup=mk, disable_web_page_preview=True)
+            session.panel_id = target
+            save()
+            return
+        except BadRequest as e:
+            if "not modified" in str(e).lower():
+                return
+            print(f"[TG] панель не правится ({e}) — шлю новую")
+    if new and session.panel_id:
+        try:
+            await ctx.bot.delete_message(session.uid, session.panel_id)
+        except Exception as e:  # старше 48 ч или уже удалена — не страшно
+            print(f"[TG] старая панель не удалена: {e}")
+    sent = await ctx.bot.send_message(session.uid, text, parse_mode="HTML", reply_markup=mk,
+                                      disable_web_page_preview=True)
+    session.panel_id = sent.message_id
+    save()
+
+
+async def send_password(session, ctx, password):
+    """Пароль — отдельным сообщением под карточкой (с кнопкой «Я сохранил — удалить»)."""
+    text, rows = cards.password_message(session.nickname or session.reg_nick, password)
+    await ctx.bot.send_message(session.uid, text, parse_mode="HTML", reply_markup=markup(rows))
+
+
+# ── Команды (только личка; группы — telegram_bot.private_only) ──
 
 async def handle_command_start(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
-    uid = update.effective_user.id
-    session = get_session(uid)
+    session = get_session(update.effective_user.id)
     session.reset()
-    session.uid = uid
+    arg = (ctx.args or [""])[0].lower() if ctx.args else ""
+    if arg == "register":
+        return await _start_registration(session, ctx, update.effective_user.username, new=True)
+    if arg in ("password", "notify") and await load_account(session):
+        card = cards.new_password() if arg == "password" else cards.notify(subs.of(session.uid))
+        return await show(session, ctx, card, new=True)
+    await show(session, ctx, await home_card(session), new=True)
 
-    screen = await _ensure_account(session, ctx)
-    msg = await update.message.reply_text("⚙️")
-    session.panel_id = msg.message_id
-    await _navigate(screen, session, ctx, msg)
-
-async def handle_command_myid(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
-    uid = update.effective_user.id
-    username = update.effective_user.username or "—"
-    await update.message.reply_text(f"📋 <b>Ваш Telegram ID</b>\n\n🆔 <code>{uid}</code>\n👤 @{username}", parse_mode="HTML")
 
 async def handle_command_register(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
-    uid = update.effective_user.id
-    session = get_session(uid)
+    session = get_session(update.effective_user.id)
     session.reset()
-    session.uid = uid
-    msg = await update.message.reply_text("📝")
-    session.panel_id = msg.message_id
-    screen = await _ensure_account(session, ctx)
-    if screen == "privacy":
-        await _navigate("privacy", session, ctx, msg)
-        return
-    if session.authorized:
-        await _navigate("main", session, ctx, msg)
-        return
-    await _navigate("reg_login", session, ctx, msg)
+    await _start_registration(session, ctx, update.effective_user.username, new=True)
+
+
+async def handle_command_password(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    session = get_session(update.effective_user.id)
+    session.reset()
+    if not await load_account(session):
+        return await show(session, ctx, cards.welcome(), new=True)
+    await show(session, ctx, cards.new_password(), new=True)
+
+
+async def handle_command_notify(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    session = get_session(update.effective_user.id)
+    session.reset()
+    await show(session, ctx, cards.notify(subs.of(session.uid)), new=True)
+
 
 async def handle_command_login(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
-    uid = update.effective_user.id
-    session = get_session(uid)
-    msg = await update.message.reply_text("🔑")
-    session.panel_id = msg.message_id
-    sc = router.get("account")
-    if sc:
-        result = await sc._start_login(session, ctx)
-        await _handle_result(result, session, ctx, msg)
+    session = get_session(update.effective_user.id)
+    session.reset()
+    if await load_account(session):
+        return await show(session, ctx, await home_card(session), new=True)
+    session.state = State.LEGACY_LOGIN
+    await show(session, ctx, cards.legacy_login(), new=True)
+
 
 async def handle_command_logout(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
-    uid = update.effective_user.id
-    session = get_session(uid)
-    msg = await update.message.reply_text("🚪")
-    session.panel_id = msg.message_id
-    sc = router.get("account")
-    if sc:
-        result = await sc._start_logout(session, ctx)
-        await _handle_result(result, session, ctx, msg)
+    await update.effective_message.reply_text(
+        "Отвязать Telegram от аккаунта может только администрация: так никто не заведёт второй аккаунт на "
+        "тот же Telegram. Сменить пароль — /password.")
 
-# ── Callback dispatcher ───────────────────────────
+
+async def handle_command_myid(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    await update.effective_message.reply_text(
+        f"🆔 Ваш Telegram ID: <code>{u.id}</code>", parse_mode="HTML")
+
+
+async def _start_registration(session, ctx, username, msg=None, new=False):
+    if await load_account(session):
+        return await show(session, ctx, await home_card(session), msg=msg, new=new)
+    session.state = State.REG_NICK
+    touch(session)
+    await show(session, ctx, cards.reg_nick(rules.suggest_nick(username)), msg=msg, new=new)
+
+
+# ── Кнопки ────────────────────────────────────────────────
 
 async def handle_callback(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
-    uid = update.effective_user.id
-    session = get_session(uid)
+    session = get_session(update.effective_user.id)
+    q = update.callback_query
     if session.processing:
-        try: await update.callback_query.answer()
-        except: pass
+        try:
+            await q.answer("Секунду…")
+        except Exception as e:
+            print(f"[TG] answer: {e}")
         return
     session.processing = True
     try:
-        await _callback(update, ctx)
+        try:
+            await q.answer()
+        except Exception as e:
+            print(f"[TG] answer: {e}")
+        await _callback(update, ctx, session, q)
+        touch(session)
+        save()
     finally:
         session.processing = False
 
-async def _callback(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
-    q = update.callback_query
-    try: await q.answer()
-    except: pass
-    await typing(update, ctx)
-    uid = update.effective_user.id
-    session = get_session(uid)
-    data = q.data
+
+async def _callback(update, ctx, session, q):
+    data = q.data or ""
     msg = q.message
+    if msg is not None and msg.chat.type != "private":
+        return  # старые панели в группах — молча (аккаунт только в личке)
 
-    # ── IP confirmation callbacks ──────────────────
     if data.startswith("ip_confirm_"):
-        parts = data.split("_")
-        confirm_id = parts[2]
-        action = parts[3]  # allow / deny
-        resp = await api_call("/api/v1/auth/confirm-ip", {"confirmId": int(confirm_id), "action": action})
-        if resp.get("success"):
-            if action == "allow":
-                await q.edit_message_text("\u2705 IP подтвержд\u0451н. Игрок может зайти.")
-            else:
-                await q.edit_message_text("\u274C IP отклон\u0451н, заблокирован на 1 час.")
-        else:
-            await q.edit_message_text(f"❌ Ошибка: {resp.get('error', '?')}")
-        return
-
-    # ── Одобрение/отклонение заявок на сброс пароля ──
-    # Обрабатывается ЗДЕСЬ, а не на экране админа: кнопки приходят из
-    # уведомления и должны работать независимо от текущего экрана админа.
-    if data.startswith("admin:approve_") or data.startswith("admin:reject_"):
-        rid = int(data.rsplit("_", 1)[1])
-        status = "approved" if data.startswith("admin:approve_") else "rejected"
-        player_uuid = None
-        resp = await api_get("/api/v1/admin/pending-resets")
-        if resp.get("success") and resp["data"]:
-            for r in resp["data"]:
-                if int(r.get("id", -1)) == rid:
-                    player_uuid = r.get("player_uuid")
-                    break
-        resolve = await api_call("/api/v1/admin/resolve-reset",
-            {"reset_id": rid, "adminUuid": "", "status": status})
-        if resolve.get("success"):
-            if player_uuid:
-                fu = await api_call("/api/v1/admin/find-user", {"query": player_uuid})
-                tg = None
-                if fu.get("success") and fu.get("data"):
-                    tg = fu["data"].get("telegram_id")
-                if tg:
-                    if status == "approved":
-                        s = get_session(int(tg))
-                        s.reset_pass = ""
-                        s.state = State.RESET_NEW
-                        pmsg = ("✅ <b>Заявка на сброс пароля одобрена!</b>\n\n"
-                                "Введите новый пароль:\n• от 8 символов\n• заглавная буква\n• цифра")
-                    else:
-                        pmsg = "❌ <b>Заявка на сброс пароля отклонена.</b>\n\nОбратитесь к администратору."
-                    try:
-                        await ctx.bot.send_message(int(tg), pmsg, parse_mode="HTML")
-                    except Exception:
-                        pass
-            # Кнопка нажата из списка заявок (панель) — обновить список, а не
-            # заменять его сообщение одиночным статусом.
-            if msg is not None and getattr(msg, "message_id", None) == session.panel_id:
-                screen = router.get("admin")
-                if screen:
-                    result = screen.on_callback("admin:resets", session, ctx)
-                    if hasattr(result, '__await__'):
-                        result = await result
-                    await _handle_result(result, session, ctx, msg)
-                    return
-            await q.edit_message_text(
-                f"✅ Заявка #{rid} {'одобрена' if status == 'approved' else 'отклонена'}.")
-        else:
-            await q.edit_message_text(f"❌ Ошибка: {resolve.get('error', '?')}")
-        return
-
-    # ── Navigation actions ─────────────────────────
-    if data == NAV_BACK:
-        target = router.back_target(session.state.value)
-        # Режим «Изменить» при регистрации: логин/email/пароль уже заполнены,
-        # «Назад» с шага изменения должен возвращать на шаг подтверждения.
-        if (session.state.value in ("reg_login", "reg_email", "reg_password")
-                and session.reg_email and session.reg_password):
-            target = "reg_confirm"
+        return await _ip_confirm(q, data, update.effective_user.id)
+    if data == cards.PW_DELETE:
         try:
-            session.state = State(target)
-        except ValueError:
-            pass
-        await _navigate(target, session, ctx, msg)
+            await msg.delete()
+        except Exception as e:
+            await q.answer("Удалите сообщение вручную — Telegram не дал")
+            print(f"[TG] пароль не удалён: {e}")
         return
-    if data == NAV_HOME:
+
+    # админ-экран
+    if data == cards.ADMIN or data.startswith("admin:") or (data == NAV_BACK and session.state in ADMIN_STATES):
+        if not is_admin(session):
+            await load_account(session)  # роль могли выдать после запуска бота
+        if not is_admin(session):
+            session.reset()
+            return await show(session, ctx, await home_card(session), msg=msg)
+        if data == cards.ADMIN or data == NAV_BACK:
+            return await _admin_result("admin", session, ctx, msg)
+        return await _admin_result(await _maybe_await(ADMIN.on_callback(data, session, ctx)), session, ctx, msg)
+
+    if data in (NAV_HOME, NAV_CANCEL, NAV_BACK, cards.HOME):
         session.reset()
-        await _navigate("main", session, ctx, msg)
-        return
-    if data == NAV_CANCEL:
+        return await show(session, ctx, await home_card(session), msg=msg)
+
+    if data == cards.CREATE:
         session.reset()
-        await _navigate("main", session, ctx, msg)
+        return await _start_registration(session, ctx, update.effective_user.username, msg=msg)
+    if data.startswith("reg:"):
+        return await _reg_callback(data, session, ctx, msg)
+    if data.startswith("acc:"):
+        return await _acc_callback(data, session, ctx, msg)
+    if data.startswith("notify:toggle"):
+        kind = data.rsplit(":", 1)[1]
+        if kind in subs.KINDS:
+            on = subs.toggle(session.uid, kind)
+            if data.startswith("notify:toggle_done"):
+                await load_account(session)
+                return await show(session, ctx, cards.reg_done(session.nickname, await public("/api/v1/public/site"),
+                                                               site_url(), notify_on=on), msg=msg)
+        return await show(session, ctx, cards.notify(subs.of(session.uid)), msg=msg)
+    if data.startswith("go:"):
+        session.reset()
+        return await show(session, ctx, await _page(data, session), msg=msg)
+    # кнопки старых панелей (до переделки) — в меню
+    session.reset()
+    await show(session, ctx, await home_card(session), msg=msg)
+
+
+async def _page(data, session):
+    links = await public("/api/v1/public/site")
+    if data == cards.ONLINE:
+        body = tg_commands.format_online(await public("/api/v1/public/online"))
+        seeding = await public("/api/v1/public/seeding")
+        if seeding:
+            body += "\n\n" + tg_commands.format_seeding(seeding)
+        return cards.wrap(body, extra=[[("🔄 Обновить", cards.ONLINE)]])
+    if data == cards.QUESTS:
+        return cards.wrap(await _quests_text(session), extra=[[("🔄 Обновить", cards.QUESTS)]])
+    if data == cards.LINKS:
+        return cards.wrap(tg_commands.format_links(links, site_url()),
+                          extra=[[("📜 Правила", cards.RULES), ("📜 Что мы храним", cards.PRIVACY)]])
+    if data == cards.RULES:
+        import tg_chat_guard
+        return cards.wrap(tg_chat_guard.rules_text(), extra=[[("⬅ Ссылки", cards.LINKS)]])
+    if data == cards.PRIVACY:
+        return cards.privacy()
+    if data == cards.LEGACY:
+        if await load_account(session):
+            return await home_card(session)
+        session.state = State.LEGACY_LOGIN
+        return cards.legacy_login()
+    if data == cards.NOTIFY:
+        return cards.notify(subs.of(session.uid))
+    # дальше — только с аккаунтом
+    if not await load_account(session):
+        return cards.welcome(cards.online_line(await public("/api/v1/public/online")))
+    if data == cards.PLAY:
+        return cards.play(session.nickname, links, site_url())
+    if data == cards.PROFILE:
+        from urllib.parse import quote
+        body = tg_commands.format_profile(await public(f"/api/v1/public/player/{quote(session.nickname)}"))
+        return cards.profile(body, session.nickname, site_url())
+    if data == cards.ACCESS:
+        return cards.access(session.twofa_enabled)
+    return await home_card(session)
+
+
+async def _quests_text(session):
+    from urllib.parse import quote
+    if session.nickname or await load_account(session):
+        prof = await public(f"/api/v1/public/player/{quote(session.nickname)}")
+        qs = (prof or {}).get("quests") or []
+        if qs:
+            return "\n".join(["🎯 <b>Задания недели</b> — ваш прогресс"]
+                             + [tg_commands.quest_line(q, with_progress=True) for q in qs])
+    return tg_commands.format_quests(await public("/api/v1/public/quests"))
+
+
+async def _reg_callback(data, session, ctx, msg):
+    if await load_account(session):
+        session.reset()
+        return await show(session, ctx, await home_card(session), msg=msg)
+    if data.startswith("reg:take:"):
+        return await _reg_nick(data[len("reg:take:"):], session, ctx, msg)
+    if not session.reg_nick:  # шаг потерян — начать с ника
+        session.state = State.REG_NICK
+        return await show(session, ctx, cards.reg_nick(), msg=msg)
+    if data == "reg:gen":
+        return await _register(session, ctx, rules.generate_password(), generated=True, msg=msg)
+    if data == "reg:own":
+        session.state = State.REG_OWN
+        return await show(session, ctx, cards.own_password(), msg=msg)
+
+
+async def _acc_callback(data, session, ctx, msg):
+    if not await load_account(session):
+        session.reset()
+        return await show(session, ctx, await home_card(session), msg=msg)
+    if data in ("acc:newpass", "acc:stolen"):
+        session.reset()
+        session.stolen = data == "acc:stolen"
+        return await show(session, ctx, cards.new_password(session.stolen), msg=msg)
+    if data == "acc:gen":
+        return await _set_password(session, ctx, rules.generate_password(), generated=True, msg=msg)
+    if data == "acc:own":
+        session.state = State.NEW_OWN
+        return await show(session, ctx, cards.own_password(back=cards.ACCESS), msg=msg)
+    if data == "acc:2fa":
+        r = await api_call("/api/v1/auth/toggle-2fa", {"uuid": session.uuid, "enabled": not session.twofa_enabled})
+        if r.get("success"):
+            session.twofa_enabled = not session.twofa_enabled
+        else:
+            return await show(session, ctx, cards.error_card(rules.translate_error(r.get("error")), cards.ACCESS), msg=msg)
+        return await show(session, ctx, cards.access(session.twofa_enabled), msg=msg)
+
+
+async def _ip_confirm(q, data, tg_id):
+    parts = data.split("_")
+    if len(parts) != 4 or parts[3] not in ("allow", "deny") or not parts[2].isdigit():
         return
+    resp = await api_call("/api/v1/auth/confirm-ip",
+                          {"confirmId": int(parts[2]), "action": parts[3], "telegramId": tg_id})
+    if resp.get("success"):
+        text = ("✅ Вход разрешён — можно играть." if parts[3] == "allow"
+                else "❌ Вход запрещён, этот адрес заблокирован на час. Смените пароль: /password")
+    else:
+        text = f"❌ {rules.translate_error(resp.get('error'))}"
+    try:
+        await q.edit_message_text(text)
+    except Exception as e:
+        print(f"[TG] ip confirm: {e}")
 
-    # ── Screen navigation (screen:xxx) ────────────
-    if data.startswith("screen:"):
-        screen_name = data[7:]
-        await _navigate(screen_name, session, ctx, msg)
+
+# ── Текст (шаги ввода, только личка) ──────────────────────
+
+async def handle_message(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    session = get_session(update.effective_user.id)
+    if session.processing:
         return
+    session.processing = True
+    try:
+        if session.state not in TEXT_STATES:
+            await update.message.reply_text(cards.unknown_text())
+            return
+        secret = session.state in SECRET_STATES
+        text = (update.message.text or "").strip()
+        try:  # чат чистый: ввод шага удаляем, пароль — обязательно
+            await update.message.delete()
+        except Exception as e:
+            if secret:
+                await update.message.reply_text("⚠️ Не смог удалить сообщение с паролем — удалите его сами.")
+            print(f"[TG] ввод не удалён: {e}")
+        await _text(text, session, ctx)
+        touch(session)
+        save()
+    finally:
+        session.processing = False
 
-    # ── Delegate to current screen ────────────────
-    current = router.get(session.state.value)
-    if current:
-        result = current.on_callback(data, session, ctx)
-        if hasattr(result, '__await__'):
-            result = await result
-        if result is None:
-            # Кросс-экранные кнопки (например, «Профиль» из главного меню
-            # — это действие экрана account): пробуем экран по префиксу.
-            prefix = data.split(":")[0]
-            alt = router.get(prefix)
-            if alt is not None and alt is not current:
-                result = alt.on_callback(data, session, ctx)
-                if hasattr(result, '__await__'):
-                    result = await result
-        await _handle_result(result, session, ctx, msg)
 
-async def _handle_result(result, session, ctx, msg):
+async def _text(text, session, ctx):
+    st = session.state
+    if st in ADMIN_STATES:
+        if is_admin(session):
+            return await _admin_result(await _maybe_await(ADMIN.on_text(text, session, ctx)), session, ctx, None)
+        session.reset()
+        return await show(session, ctx, await home_card(session))
+    if st == State.REG_NICK:
+        return await _reg_nick(text, session, ctx, None)
+    if st in (State.REG_OWN, State.NEW_OWN):
+        nick = session.reg_nick if st == State.REG_OWN else session.nickname
+        back = cards.CANCEL if st == State.REG_OWN else cards.ACCESS
+        err = rules.password_error(text, nick)
+        if err:
+            return await show(session, ctx, cards.own_password(error=rules.translate_error(err), back=back))
+        session.pass_first = text
+        session.state = State.REG_REPEAT if st == State.REG_OWN else State.NEW_REPEAT
+        return await show(session, ctx, cards.own_password(repeat=True, back=back))
+    if st in (State.REG_REPEAT, State.NEW_REPEAT):
+        reg = st == State.REG_REPEAT
+        if not session.pass_first or text != session.pass_first:
+            session.pass_first = ""
+            session.state = State.REG_OWN if reg else State.NEW_OWN
+            return await show(session, ctx, cards.own_password(error=rules.translate_error("password_mismatch"),
+                                                               back=cards.CANCEL if reg else cards.ACCESS))
+        session.pass_first = ""
+        if reg:
+            return await _register(session, ctx, text, generated=False)
+        return await _set_password(session, ctx, text, generated=False)
+    if st == State.LEGACY_LOGIN:
+        session.legacy_login = text[:32]
+        session.state = State.LEGACY_PASS
+        return await show(session, ctx, cards.legacy_password(session.legacy_login))
+    if st == State.LEGACY_PASS:
+        r = await api_call("/api/v1/auth/link-telegram",
+                           {"login": session.legacy_login, "password": text, "telegramId": session.uid})
+        if not r.get("success"):
+            session.state = State.LEGACY_LOGIN
+            return await show(session, ctx, cards.legacy_login(rules.translate_error(r.get("error"))))
+        session.reset()
+        return await show(session, ctx, await home_card(session))
+
+
+async def _reg_nick(nick, session, ctx, msg):
+    nick = nick.strip().lstrip("@")
+    err = rules.nick_error(nick)
+    if not err:
+        r = await api_get("/api/v1/auth/check-login", {"login": nick})
+        if not r.get("success"):
+            err = r.get("error") or "unavailable"
+        elif not (r.get("data") or {}).get("available", False):
+            err = (r.get("data") or {}).get("error") or "login already taken"
+    if err:
+        session.state = State.REG_NICK
+        return await show(session, ctx, cards.reg_nick(error=rules.translate_error(err), nick=nick), msg=msg)
+    session.reg_nick = nick
+    session.state = State.REG_PASS
+    await show(session, ctx, cards.reg_password(nick), msg=msg)
+
+
+async def _register(session, ctx, password, generated, msg=None):
+    nick = session.reg_nick
+    r = await api_call("/api/v1/auth/register", {"login": nick, "password": password, "telegramId": session.uid,
+                                                 "acceptPrivacy": True})
+    if not r.get("success"):
+        err = r.get("error")
+        if err in ("login already taken", "nick_length", "nick_chars"):
+            session.state = State.REG_NICK
+            return await show(session, ctx, cards.reg_nick(error=rules.translate_error(err), nick=nick), msg=msg)
+        if err == "telegram account already registered":
+            session.reset()
+            return await show(session, ctx, await home_card(session), msg=msg)
+        session.state = State.REG_PASS
+        return await show(session, ctx, cards.error_card(rules.translate_error(err), cards.CREATE), msg=msg)
+    session.reset()
+    await load_account(session)
+    session.nickname = session.nickname or nick
+    links = await public("/api/v1/public/site")
+    await show(session, ctx, cards.reg_done(session.nickname, links, site_url(),
+                                            notify_on=subs.of(session.uid).get("seeding"), generated=generated), msg=msg)
+    if generated:
+        await send_password(session, ctx, password)
+    print(f"[TG] зарегистрирован аккаунт {session.nickname}")
+
+
+async def _set_password(session, ctx, password, generated, msg=None):
+    stolen = session.stolen
+    r = await api_call("/api/v1/auth/tg/set-password",
+                       {"telegramId": session.uid, "newPassword": password, "revokeSessions": stolen})
+    if not r.get("success"):
+        session.state = State.NEW_OWN
+        return await show(session, ctx, cards.own_password(error=rules.translate_error(r.get("error")),
+                                                           back=cards.ACCESS), msg=msg)
+    session.reset()
+    await show(session, ctx, cards.password_changed(stolen, generated), msg=msg)
+    if generated:
+        await send_password(session, ctx, password)
+
+
+# ── Админ-экран (старый Screen-контракт) ──────────────────
+
+async def _maybe_await(x):
+    return await x if hasattr(x, "__await__") else x
+
+
+async def _admin_result(result, session, ctx, msg):
     if result is None:
         return
     if isinstance(result, str):
-        await _navigate(result, session, ctx, msg)
-        return
-    if isinstance(result, tuple) and len(result) == 2:
-        text, second = result
-        if isinstance(second, str):
-            await safe_edit(msg, text, parse_mode="HTML")
-            await _navigate(second, session, ctx, msg)
-        else:
-            rows = as_rows(second)
-            if rows and isinstance(rows, (list, tuple)) and not isinstance(rows[0], (list, tuple)):
-                rows = [rows]
-            try:
-                mk = InlineKeyboardMarkup(rows) if rows else None
-                await safe_edit(msg, text, parse_mode="HTML", reply_markup=mk)
-            except Exception as e:
-                print(f"[BOT] invalid keyboard: {e}")
-                await safe_edit(msg, text, parse_mode="HTML")
-
-# ── Text dispatcher ───────────────────────────────
-
-async def handle_message(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
-    uid = update.effective_user.id
-    session = get_session(uid)
-    if session.processing:
-        return
-    session.processing = True
-    try:
-        await _message(update, ctx)
-    finally:
-        session.processing = False
-    try: await ctx.bot.delete_message(uid, update.message.message_id)
-    except: pass
-
-async def _message(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
-    uid = update.effective_user.id
-    text = update.message.text.strip()
-    session = get_session(uid)
-
-    if not session.state or session.state == State.MAIN:
-        msg = await update.message.reply_text("⚙️")
-        session.panel_id = msg.message_id
-        screen = await _ensure_account(session, ctx)
-        await _navigate(screen, session, ctx, msg)
-        return
-
-    current = router.get(session.state.value)
-    if current and current.accepts_text:
-        msg = await _panel(ctx.bot, uid, session.panel_id)
-        if not msg:
-            msg = await update.message.reply_text("⚙️")
-            session.panel_id = msg.message_id
-        result = current.on_text(text, session, ctx)
-        if hasattr(result, '__await__'):
-            result = await result
-        await _handle_result(result, session, ctx, msg)
+        if result == "admin":
+            return await show(session, ctx, ADMIN.render(session), msg=msg)
+        session.reset()
+        return await show(session, ctx, await home_card(session), msg=msg)
+    text, second = result
+    if isinstance(second, str):
+        return await _admin_result(second, session, ctx, msg)
+    await show(session, ctx, (text, second), msg=msg)

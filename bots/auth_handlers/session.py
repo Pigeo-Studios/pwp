@@ -1,92 +1,160 @@
+"""Сессия игрока в боте: шаг ввода и карточка-панель. Переживает перезапуск бота (tg_sessions.json, в .gitignore).
+
+Пароль на диск не пишется никогда: первый ввод своего пароля живёт только в памяти (`pass_first`). После
+перезапуска шаг «повторите пароль» откатывается к «напишите пароль» (`restore`).
+"""
+import json
+import time
 from enum import Enum
+from pathlib import Path
+
+STATE_FILE = Path(__file__).resolve().parents[1] / "tg_sessions.json"
+KEEP_SECONDS = 7 * 86400  # шаги старше недели забываем
+
 
 class State(Enum):
     MAIN = "main"
-    PRIVACY = "privacy"
-    ACCOUNT = "account"
-    PASSWORD = "password"
-    PASS_OLD = "pass_old"
-    PASS_NEW = "pass_new"
-    PASS_CONFIRM = "pass_confirm"
-    FORGOT = "forgot"
-    LOGIN_CONFIRM = "login_confirm"
-    LOGIN_PASS = "login_pass"
-    LOGIN_RAW_LOGIN = "login_raw_login"
-    LOGIN_RAW_PASS = "login_raw_pass"
-    SECURITY = "security"
-    SECURITY_2FA = "security_2fa"
-    GAME = "game"
-    STATUS = "status"
-    NOTIFY = "notify"
-    REG_LOGIN = "reg_login"
-    REG_EMAIL = "reg_email"
-    REG_PASSWORD = "reg_password"
-    REG_CONFIRM = "reg_confirm"
+    REG_NICK = "reg_nick"
+    REG_PASS = "reg_pass"
+    REG_OWN = "reg_own"
+    REG_REPEAT = "reg_repeat"
+    NEW_OWN = "new_own"
+    NEW_REPEAT = "new_repeat"
+    LEGACY_LOGIN = "legacy_login"
+    LEGACY_PASS = "legacy_pass"
     ADMIN = "admin"
     ADMIN_SEARCH = "admin_search"
     ADMIN_BAN_REASON = "admin_ban_reason"
     ADMIN_BROADCAST = "admin_broadcast"
     ADMIN_BROADCAST_PREVIEW = "admin_broadcast_preview"
-    RESET_NEW = "reset_new"
-    RESET_CONFIRM = "reset_confirm"
+
+
+TEXT_STATES = {State.REG_NICK, State.REG_OWN, State.REG_REPEAT, State.NEW_OWN, State.NEW_REPEAT,
+               State.LEGACY_LOGIN, State.LEGACY_PASS, State.ADMIN_SEARCH, State.ADMIN_BAN_REASON,
+               State.ADMIN_BROADCAST}
+SECRET_STATES = {State.REG_OWN, State.REG_REPEAT, State.NEW_OWN, State.NEW_REPEAT, State.LEGACY_PASS}
+ADMIN_STATES = {State.ADMIN, State.ADMIN_SEARCH, State.ADMIN_BAN_REASON, State.ADMIN_BROADCAST,
+                State.ADMIN_BROADCAST_PREVIEW}
+_PERSIST = ("state", "panel_id", "reg_nick", "legacy_login", "stolen", "updated")
+
 
 class UserSession:
-    __slots__ = (
-        "uid", "uuid", "state", "authorized", "privacy_accepted",
-        "role", "login", "email", "nickname", "registered_at",
-        "last_login", "last_ip", "twofa_enabled", "panel_id",
-        "reg_login", "reg_email", "reg_password",
-        "pass_old", "pass_new", "reset_pass",
-        "admin_uuid", "admin_broadcast", "processing",
-    )
-
     def __init__(self, uid: int):
         self.uid = uid
-        self.uuid = ""
         self.state = State.MAIN
-        self.authorized = False
-        self.privacy_accepted = False
-        self.role = "user"
-        self.login = ""
-        self.email = ""
-        self.nickname = ""
-        self.registered_at = ""
-        self.last_login = ""
-        self.last_ip = ""
-        self.twofa_enabled = False
         self.panel_id = 0
-        self.reg_login = ""
-        self.reg_email = ""
-        self.reg_password = ""
-        self.pass_old = ""
-        self.pass_new = ""
-        self.reset_pass = ""
+        self.reg_nick = ""
+        self.legacy_login = ""
+        self.stolen = False
+        self.pass_first = ""  # только память
+        self.updated = 0.0
+        # аккаунт — из core при каждом показе меню
+        self.uuid = ""
+        self.nickname = ""
+        self.role = "user"
+        self.twofa_enabled = False
+        self.authorized = False
+        # админ-экран
         self.admin_uuid = ""
         self.admin_broadcast = ""
         self.processing = False
 
     def reset(self):
-        self.reg_login = ""
-        self.reg_email = ""
-        self.reg_password = ""
-        self.pass_old = ""
-        self.pass_new = ""
-        self.reset_pass = ""
+        self.state = State.MAIN
+        self.reg_nick = ""
+        self.legacy_login = ""
+        self.stolen = False
+        self.pass_first = ""
         self.admin_uuid = ""
         self.admin_broadcast = ""
-        self.state = State.MAIN
 
     @property
     def is_admin(self) -> bool:
         return self.role in ("admin", "owner")
 
     @property
-    def display_name(self) -> str:
-        return self.login or self.nickname or "—"
+    def login(self):
+        return self.nickname
+
+    def to_json(self):
+        d = {k: getattr(self, k) for k in _PERSIST}
+        d["state"] = self.state.value
+        return d
+
+    def restore(self, d):
+        try:
+            self.state = State(d.get("state", "main"))
+        except ValueError:
+            self.state = State.MAIN
+        self.panel_id = int(d.get("panel_id") or 0)
+        self.reg_nick = str(d.get("reg_nick") or "")
+        self.legacy_login = str(d.get("legacy_login") or "")
+        self.stolen = bool(d.get("stolen"))
+        self.updated = float(d.get("updated") or 0)
+        # пароль после перезапуска потерян — просим ввести заново, а не «повторить» пустоту
+        if self.state == State.REG_REPEAT:
+            self.state = State.REG_OWN
+        elif self.state == State.NEW_REPEAT:
+            self.state = State.NEW_OWN
+        if self.state in (State.REG_PASS, State.REG_OWN) and not self.reg_nick:
+            self.state = State.REG_NICK
+        if self.state == State.LEGACY_PASS and not self.legacy_login:
+            self.state = State.LEGACY_LOGIN
+
 
 _sessions: dict[int, UserSession] = {}
+_loaded = False
 
-def get_session(uid: int) -> UserSession:
+
+def _load(path=None):
+    try:
+        data = json.loads(Path(path or STATE_FILE).read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def get_session(uid: int, path=None) -> UserSession:
+    global _loaded
+    if not _loaded:
+        _loaded = True
+        now = time.time()
+        for k, d in _load(path).items():
+            try:
+                if now - float(d.get("updated") or 0) < KEEP_SECONDS:
+                    s = UserSession(int(k))
+                    s.restore(d)
+                    _sessions[s.uid] = s
+            except (TypeError, ValueError) as e:
+                print(f"[TG] сессия {k} пропущена: {e}")
     if uid not in _sessions:
         _sessions[uid] = UserSession(uid)
     return _sessions[uid]
+
+
+def save(path=None):
+    """Записать шаги всех сессий (атомарно). Зовётся после каждого действия игрока."""
+    p = Path(path or STATE_FILE)
+    now = time.time()
+    data = {}
+    for uid, s in _sessions.items():
+        if s.state == State.MAIN and not s.panel_id:
+            continue
+        s.updated = s.updated or now
+        data[str(uid)] = s.to_json()
+    try:
+        tmp = p.with_suffix(".tmp")
+        tmp.write_text(json.dumps(data), encoding="utf-8")
+        tmp.replace(p)
+    except OSError as e:
+        print(f"[TG] не сохранить сессии: {e}")
+
+
+def touch(session):
+    session.updated = time.time()
+
+
+def _reset_for_tests():
+    global _loaded
+    _sessions.clear()
+    _loaded = False

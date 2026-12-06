@@ -12,9 +12,12 @@ import tg_chat_guard
 import start_sources
 from urllib.parse import quote as _quote
 import tournament_feed
-from auth_handlers import handle_callback, handle_message, handle_command_start, handle_command_myid, handle_command_login, handle_command_logout, handle_command_register
+from auth_handlers.bot import (handle_callback, handle_message, handle_command_start, handle_command_myid,
+                           handle_command_login, handle_command_logout, handle_command_register,
+                           handle_command_password, handle_command_notify)
+from auth_handlers import cards, subs
+from auth_handlers.screens.base import markup
 from auth_handlers.utils import launcher_sign
-from auth_handlers.screens.notify import subscribers as notify_subscribers
 
 BASE = Path(__file__).parent.resolve()
 CMDS = BASE / config.COMMANDS_DIR
@@ -31,9 +34,22 @@ async def _bot_heartbeat():
     except: pass
 
 async def help_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
-    await update.message.reply_text(
-        tg_commands.help_text() + "\n\n<b>Аккаунт</b>\n/register — регистрация\n/login — вход\n/logout — выход\n"
-        "/myid — мой Telegram ID", parse_mode="HTML", disable_web_page_preview=True)
+    private = update.effective_chat.type == "private"
+    await update.effective_message.reply_text(tg_commands.help_text(private), parse_mode="HTML",
+                                              disable_web_page_preview=True)
+
+
+async def private_only(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    """Аккаунтная команда в группе: ответ «в личке» со ссылкой на бота, сам удаляется через минуту."""
+    msg = update.effective_message
+    cmd = (msg.text or "").split()[0].lstrip("/").split("@")[0].lower() if msg and msg.text else ""
+    arg = {"register": "register", "password": "password", "notify": "notify"}.get(cmd, "")
+    text, rows = cards.private_only(ctx.bot.username, arg)
+    try:
+        sent = await msg.reply_text(text, reply_markup=markup(rows))
+        asyncio.create_task(_delete_later(sent, 60))
+    except Exception as e:
+        print(f"[TG] ответ «в личке»: {e}")
 
 
 # ── Команды для игроков: публичное API core (tg_commands.py) ──
@@ -76,11 +92,14 @@ async def profile_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     if nick == "":
         await _reply(update, "Ник — латиница, цифры и «_», до 16 символов: /profile Ivan_Medic")
         return
+    if nick is None and update.effective_chat.type != "private":
+        await _reply(update, "Напишите ник: /profile Ivan_Medic")
+        return
     if nick is None:  # свой профиль — если аккаунт зарегистрирован через этого бота
         me = await _api_get(f"/api/v1/auth/profile-by-tg?telegram_id={update.effective_user.id}")
         nick = ((me or {}).get("data") or {}).get("nickname") if me and me.get("success") else None
         if not nick:
-            await _reply(update, "Напишите ник: /profile Ivan_Medic\nСвой профиль без ника — после регистрации: /register")
+            await _reply(update, "Напишите ник: /profile Ivan_Medic\nСвой профиль без ника — после регистрации: /start")
             return
     await _reply(update, tg_commands.format_profile(await _public(f"/api/v1/public/player/{_quote(nick)}")))
 
@@ -153,32 +172,31 @@ async def guard_message(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             print(f"[TG] предупреждение новичку: {e}")
 
 async def ping(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
-    await update.message.reply_text("pong" if True else "pang")
+    await update.effective_message.reply_text("pong")
 
 async def _error_handler(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
-    """Глобальный обработчик ошибок: лог + аварийный возврат в главное меню."""
+    """Глобальный обработчик ошибок: лог + понятный ответ и возврат в меню (только в личке)."""
     import traceback
     tb = "".join(traceback.format_exception(type(ctx.error), ctx.error, ctx.error.__traceback__))
     print(f"[TG] error: {tb}")
     try:
-        if not update:
+        if not isinstance(update, Update) or update.effective_user is None:
             return
-        q = getattr(update, "callback_query", None)
+        q = update.callback_query
         if q:
-            try: await q.answer("⚠️ Произошла ошибка")
-            except Exception: pass
-        user = update.effective_user
-        if user is None:
+            try:
+                await q.answer("⚠️ Что-то пошло не так — открываю меню")
+            except Exception as e:
+                print(f"[TG] answer: {e}")
+        if update.effective_chat is None or update.effective_chat.type != "private":
             return
-        from auth_handlers.bot import router, _render_to
+        from auth_handlers.bot import show, home_card
         from auth_handlers.session import get_session
-        s = get_session(user.id)
+        s = get_session(update.effective_user.id)
         s.reset()
-        screen = router.get("main")
-        if q:
-            await _render_to(screen, s, ctx, q.message)
-    except Exception:
-        pass
+        await show(s, ctx, await home_card(s), new=True)
+    except Exception as e:
+        print(f"[TG] обработчик ошибок сам упал: {e}")
 
 async def process_commands():
     hb_ticks = 0
@@ -213,13 +231,16 @@ async def process_commands():
 async def start(shared_state=None):
     global SHARED
     SHARED = shared_state
-    app.add_handler(CommandHandler("start", handle_command_start))
-    app.add_handler(CommandHandler("register", handle_command_register))
+    private, groups = filters.ChatType.PRIVATE, filters.ChatType.GROUPS
+    # аккаунт — только в личке; в группе те же команды отвечают «в личке» со ссылкой на бота
+    for name, fn in (("start", handle_command_start), ("register", handle_command_register),
+                     ("password", handle_command_password), ("notify", handle_command_notify),
+                     ("login", handle_command_login), ("logout", handle_command_logout),
+                     ("myid", handle_command_myid)):
+        app.add_handler(CommandHandler(name, fn, filters=private))
+        app.add_handler(CommandHandler(name, private_only, filters=groups))
     app.add_handler(CommandHandler("help", help_cmd))
-    app.add_handler(CommandHandler("ping", ping))
-    app.add_handler(CommandHandler("myid", handle_command_myid))
-    app.add_handler(CommandHandler("login", handle_command_login))
-    app.add_handler(CommandHandler("logout", handle_command_logout))
+    app.add_handler(CommandHandler("ping", ping, filters=private))
     for name, fn in (("profile", profile_cmd), ("online", online_cmd), ("servers", servers_cmd),
                      ("seeding", seeding_cmd), ("quests", quests_cmd), ("links", links_cmd), ("rules", rules_cmd)):
         app.add_handler(CommandHandler(name, fn))
@@ -228,8 +249,8 @@ async def start(shared_state=None):
     app.add_handler(MessageHandler(filters.StatusUpdate.NEW_CHAT_MEMBERS, on_join), group=-1)
     app.add_handler(CommandHandler("start", track_start), group=-1)
     app.add_handler(MessageHandler(filters.ChatType.GROUPS & ~filters.COMMAND, guard_message), group=-1)
-    # ввод логина/пароля и прочих шагов меню — только в личке с ботом, не в группах
-    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND & filters.ChatType.PRIVATE, handle_message))
+    # ввод шагов (ник, пароль) — только в личке с ботом, не в группах
+    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND & private, handle_message))
     app.add_error_handler(_error_handler)
 
     await app.initialize()
@@ -243,11 +264,7 @@ async def start(shared_state=None):
 
     me = await app.bot.get_me()
     print(f"[Telegram] @{me.username} (Pigeo Studios) ready")
-    try:  # меню команд у кнопки «/»
-        from telegram import BotCommand
-        await app.bot.set_my_commands([BotCommand(c, d) for c, d in tg_commands.COMMANDS])
-    except Exception as e:
-        print(f"[TG] меню команд: {e}")
+    # описание и меню команд бот при старте больше не трогает: py tg_profile.py (сухой прогон) → --apply
 
     try:
         await asyncio.gather(process_commands(), notify_loop(), reports_loop(), seeding_call_loop(), news_loop(),
@@ -285,11 +302,11 @@ async def reports_loop():
         await asyncio.sleep(30)
 
 async def seeding_call_loop():
-    """Призыв «нас уже N из M» в config.TG_CALL_CHAT_ID (пусто/0 — выключено). Этап 9 беты."""
+    """Призыв «нас уже N из M»: в config.TG_CALL_CHAT_ID (пусто/0 — в чат не шлём) и лично подписчикам
+    «Сбор на бой» (auth_handlers/subs.py, не чаще раза в 3 ч). Этап 9 беты."""
     chat_id = int(getattr(config, "TG_CALL_CHAT_ID", 0) or 0)
     if not chat_id:
-        print("[TG] TG_CALL_CHAT_ID не задан — призыв при половине онлайна выключен")
-        return
+        print("[TG] TG_CALL_CHAT_ID не задан — призыв в чат выключен, личные «Сбор на бой» работают")
     minutes = getattr(config, "SEEDING_CALL_MINUTES", seeding_call.DEFAULT_MINUTES)
 
     async def fetch():
@@ -299,7 +316,11 @@ async def seeding_call_loop():
         return data
 
     async def send(text):
-        await app.bot.send_message(chat_id=chat_id, text=text, parse_mode="HTML")
+        if chat_id:
+            await app.bot.send_message(chat_id=chat_id, text=text, parse_mode="HTML")
+        due = subs.seeding_due()
+        if due:
+            await _notify_all(due, text + "\n\n<i>Отключить: /notify</i>")
 
     while True:
         try:
@@ -389,33 +410,38 @@ async def notify_loop():
             if SHARED:
                 status = await SHARED.get_status()
                 if status:
-                    subs = notify_subscribers()
-                    if subs:
+                    ids = subs.subscribers("session")
+                    if ids:
                         if status.get("ping_warmup"):
                             key = status.get("next_game") or "?"
                             if keys["warmup"] != key:
                                 keys["warmup"] = key
-                                await _notify_all(subs, "🟡 <b>Скоро игра!</b>\n\nДо старта меньше часа. Собирайтесь!")
+                                await _notify_all(ids, _session_text("🟡 <b>Скоро бой</b> — до старта сессии меньше часа.", status))
                         if status.get("ping_start"):
                             key = status.get("session_id") or status.get("next_game") or "?"
                             if keys["start"] != key:
                                 keys["start"] = key
-                                await _notify_all(subs, "🟢 <b>Сервер запускается!</b>\n\nСессия начинается — заходите в игру!")
+                                await _notify_all(ids, _session_text("🟢 <b>Сервер запускается</b> — сессия начинается, заходите.", status))
                         if status.get("ping_online"):
                             key = status.get("session_id") or "?"
                             if keys["online"] != key:
                                 keys["online"] = key
-                                desc = (status.get("description") or "").replace("\n", "\n")
-                                await _notify_all(subs, f"🟢 <b>Игра идёт!</b>\n\n{desc}")
+                                await _notify_all(ids, _session_text("🟢 <b>Бой идёт</b> — заходите в лаунчер.", status))
                     if not any(status.get(k) for k in ("ping_warmup", "ping_start", "ping_online")):
                         keys = {"warmup": None, "start": None, "online": None}
         except Exception as e:
             print(f"[TG] notify error: {e}")
         await asyncio.sleep(10)
 
+def _session_text(head, status):
+    """Уведомление о сессии: заголовок + описание шедулера (если есть) + как отписаться."""
+    desc = str((status or {}).get("description") or "").strip()
+    return head + (f"\n\n{desc}" if desc else "") + "\n\nЛаунчер → «Играть». <i>Отключить: /notify</i>"
+
+
 async def _notify_all(ids, text):
     from telegram.error import Forbidden, BadRequest
-    from auth_handlers.screens.notify import unsubscribe
+    unsubscribe = subs.unsubscribe
     for uid in ids:
         try:
             await app.bot.send_message(uid, text, parse_mode="HTML")

@@ -3,23 +3,34 @@
 /profile [ник] — уровень, бои, K/D, любимая роль, задания недели (без ника — свой, если аккаунт привязан к Telegram)
 /online — онлайн и идущие бои; /servers — состояние серверов; /seeding — сколько не хватает до боя;
 /quests — задания недели; /links — лаунчер, сайт, Discord, канал, бот; /rules — правила чата.
-Меню команд (кнопка «/» в Telegram) — COMMANDS, бот ставит его при старте (set_my_commands).
+Меню команд (кнопка «/» в Telegram) — COMMANDS (личка) и GROUP_COMMANDS (группы); ставит их не бот при старте,
+а `py tg_profile.py` (сухой прогон, затем --apply).
 """
 import html
 import re
 from datetime import datetime, timezone
 
 COMMANDS = [
-    ("start", "Главное меню: регистрация, аккаунт, уведомления"),
-    ("profile", "Профиль игрока: /profile <ник>"),
+    ("start", "Меню: аккаунт, лаунчер, онлайн"),
+    ("profile", "Мой профиль или /profile <ник>"),
     ("online", "Кто сейчас в игре"),
-    ("servers", "Состояние серверов"),
+    ("quests", "Задания недели"),
+    ("password", "Новый пароль для лаунчера"),
+    ("notify", "Уведомления о боях"),
+    ("links", "Лаунчер, сайт, Discord, канал"),
+    ("help", "Все команды"),
+]
+GROUP_COMMANDS = [
+    ("online", "Кто сейчас в игре"),
     ("seeding", "Сколько не хватает до боя"),
     ("quests", "Задания недели"),
+    ("profile", "Профиль игрока: /profile <ник>"),
     ("links", "Лаунчер, сайт, Discord, канал"),
     ("rules", "Правила чата"),
-    ("help", "Список команд"),
 ]
+EXTRA_HELP = [("servers", "Состояние серверов"), ("seeding", "Сколько не хватает до боя"), ("rules", "Правила чата"),
+              ("register", "Создать аккаунт"), ("login", "Привязать старый аккаунт без Telegram"),
+              ("myid", "Мой Telegram ID")]
 
 MODES = {"aas": "Наступление", "raas": "Случайное наступление", "invasion": "Вторжение", "micro": "Плацдарм",
          "skirmish": "Стычка", "warmup": "Разминка", "training": "Стрельбище"}
@@ -50,8 +61,14 @@ def mode_name(m):
     return MODES.get(str(m or "").lower(), str(m or "—"))
 
 
-def help_text():
+def help_text(private=True):
+    if not private:
+        return "\n".join(["<b>Команды PWP</b>"] + [f"/{c} — {e(d)}" for c, d in GROUP_COMMANDS]
+                         + ["", "Аккаунт, пароль и уведомления — в личке с ботом: /start"])
+    seen = {c for c, _ in COMMANDS}
     lines = ["<b>Команды PWP</b>"] + [f"/{c} — {e(d)}" for c, d in COMMANDS]
+    lines += [f"/{c} — {e(d)}" for c, d in EXTRA_HELP if c not in seen]
+    lines += ["", "Всё то же — кнопками в меню: /start"]
     return "\n".join(lines)
 
 

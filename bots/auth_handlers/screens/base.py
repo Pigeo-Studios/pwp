@@ -16,11 +16,30 @@ def row(*btns):
 def back_row():
     return [btn("⬅ Назад", NAV_BACK), btn("🏠 Главная", NAV_HOME)]
 
+def _button(b):
+    """Кнопка из кортежа карточки (подпись, данные): http(s):// — ссылка, иначе callback_data."""
+    if isinstance(b, tuple):
+        label, data = b
+        if str(data).startswith(("http://", "https://")):
+            return InlineKeyboardButton(label, url=data)
+        return InlineKeyboardButton(label, callback_data=data)
+    return b
+
+
 def as_rows(x):
-    """Приводит клавиатуру к виду «список рядов»: InlineKeyboardMarkup -> inline_keyboard."""
+    """Приводит клавиатуру к виду «список рядов кнопок»: InlineKeyboardMarkup, ряды кнопок или кортежей карточек."""
     if isinstance(x, InlineKeyboardMarkup):
         return list(x.inline_keyboard)
-    return x
+    if not x:
+        return x
+    if not isinstance(x[0], (list, tuple)) or (isinstance(x[0], tuple) and len(x[0]) == 2 and isinstance(x[0][0], str)):
+        x = [x]  # один ряд
+    return [[_button(b) for b in r] for r in x]
+
+
+def markup(rows):
+    rows = as_rows(rows)
+    return InlineKeyboardMarkup(rows) if rows else None
 
 def back_kb():
     return kb([row(btn("⬅ Назад", NAV_BACK), btn("🏠 Главная", NAV_HOME))])

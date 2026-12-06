@@ -9,8 +9,8 @@ class AdminScreen(Screen):
     def render(self, session):
         session.state = State.ADMIN
         return ("⚙️ <b>Администрирование</b>",
-                [row(btn("👥 Пользователи", "admin:users"), btn("📨 Заявки", "admin:resets")),
-                 row(btn("📊 Статистика", "admin:stats"), btn("📢 Рассылка", "admin:broadcast")),
+                [row(btn("👥 Пользователи", "admin:users"), btn("📊 Статистика", "admin:stats")),
+                 row(btn("📢 Рассылка", "admin:broadcast")),
                  row(btn("📝 Логи", "admin:logs"), btn("🧾 Мои ID", "admin:myids")),
                  back_row()])
 
@@ -28,8 +28,6 @@ class AdminScreen(Screen):
             return self._find_user(data[len("admin:user_open_"):], session, ctx)
         if data == "admin:myids":
             return self._my_ids(session, ctx)
-        if data == "admin:resets":
-            return self._show_resets(session, ctx)
         if data == "admin:stats":
             return self._stats(session, ctx)
         if data == "admin:broadcast":
@@ -52,8 +50,6 @@ class AdminScreen(Screen):
         if data.startswith("admin:role_set_"):
             role = data.split("_")[-1]
             return self._set_role(session, role, ctx)
-        if data == "admin:reset":
-            return self._force_reset(session, ctx)
         if data == "admin:user_card":
             if not session.admin_uuid:
                 return "❌ Сначала найдите пользователя.", back_kb()
@@ -125,7 +121,6 @@ class AdminScreen(Screen):
                 f"🎮 UUID: <code>{d['uuid']}</code>",
                 [row(btn("⛔ Забанить" if not d['is_banned'] else "✅ Разбанить", "admin:ban_toggle" if not d['is_banned'] else "admin:unban"),
                      btn("👑 Выдать права", "admin:role")),
-                 row(btn("🔄 Сбросить пароль", "admin:reset")),
                  back_row()])
 
     async def _ban(self, session, text, ctx):
@@ -145,28 +140,6 @@ class AdminScreen(Screen):
                            extra_headers=admin_headers(session))
         return (f"✅ Роль изменена на {role}!" if r.get("success") else f"❌ {r.get('error','')}",
                 [row(btn("🔍 К пользователю", "admin:user_card")), back_row()])
-
-    async def _force_reset(self, session, ctx):
-        r = await api_call("/api/v1/auth/forgot-password", {"uuid": session.admin_uuid},
-                           extra_headers=admin_headers(session))
-        return ("✅ Заявка на сброс создана!" if r.get("success") else f"❌ {r.get('error','')}",
-                [row(btn("🔍 К пользователю", "admin:user_card")), back_row()])
-
-    async def _show_resets(self, session, ctx):
-        r = await api_get("/api/v1/admin/pending-resets", extra_headers=admin_headers(session))
-        text = "📨 <b>Заявки на сброс</b>\n\n"
-        if r.get("success") and r["data"]:
-            for req in r["data"]:
-                text += f"#{req['id']} — {req.get('login','?')} — {req.get('created_at','')[:16]} ⏳\n"
-            text += "\nВыберите заявку ниже:"
-            btns = []
-            for req in r["data"][:10]:
-                login = req.get('login', '?')[:14]
-                btns.append(row(btn(f"✅ {login}", f"admin:approve_{req['id']}"),
-                                btn(f"❌ {login}", f"admin:reject_{req['id']}")))
-            btns.append(back_row())
-            return text, btns
-        return text + "Нет активных заявок.", back_kb()
 
     async def _stats(self, session, ctx):
         r = await api_get("/api/v1/admin/stats", extra_headers=admin_headers(session))

@@ -1,6 +1,4 @@
-from .bot import (
-    handle_callback, handle_message,
-    handle_command_start, handle_command_myid,
-    handle_command_login, handle_command_logout,
-    handle_command_register,
-)
+"""Аккаунт в Telegram-боте: bot.py (обработчики), cards.py, rules.py, session.py, subs.py, screens/admin.py.
+
+Пакет ничего не импортирует сам: тесты грузят чистые модули без config.py (его нет в репозитории).
+"""

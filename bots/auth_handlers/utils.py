@@ -50,9 +50,17 @@ async def api_call(endpoint, data=None, method="POST", extra_headers=None):
                 r = await client.get(url, headers=headers, params=data)
             else:
                 r = await client.post(url, headers=headers, json=data)
-            return r.json()
+            try:
+                body = r.json()
+            except ValueError:
+                body = None
+            if not isinstance(body, dict) or "success" not in body:
+                # ответ Javalin об ошибке (429, 401…) — без success/error
+                title = body.get("title") if isinstance(body, dict) else None
+                return {"success": False, "error": title or f"http {r.status_code}"}
+            return body
         except Exception as e:
-            return {"success": False, "error": str(e)}
+            return {"success": False, "error": f"unavailable: {e}"}
 
 async def api_get(endpoint, params=None, extra_headers=None):
     return await api_call(endpoint, params, "GET", extra_headers)
