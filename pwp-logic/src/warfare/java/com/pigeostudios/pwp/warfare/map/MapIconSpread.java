@@ -11,10 +11,12 @@ import java.util.List;
  * остаётся рядом (раздвинутым вдоль себя), верхняя машина — сверху, общий центр стопки не уезжает. Машины в одной точке
  * расходятся плотной «подсолнечной» кучкой вокруг неё.
  *
- * <p>Группа — значки, которые пришлось раздвигать друг от друга. Группа больше {@code collapseAt} — или из трёх и
- * больше, которую пришлось бы развести дальше {@link #CROWD_SHIFT} шага от настоящих мест, — без курсора рядом сворачивается в один значок
- * с числом; наведение (круг разведённой группы) раскрывает её, приближение карты разводит
- * точки само.
+ * <p>Группа — значки, которые пришлось раздвигать друг от друга. Группа больше {@code collapseAt} — или такая, которую
+ * пришлось бы развести дальше {@link #CROWD_SHIFT} шага от настоящих мест, — без курсора рядом сворачивается в один
+ * значок с числом: машину, стоящую ближе всех к середине группы (или машину игрока), на её настоящей точке — значок
+ * всегда там, где машина есть. Наведение (круг разведённой группы) раскрывает её, приближение карты разводит точки
+ * само. Свернуть и развернуть — с запасом ({@link #CROWD_KEEP}): колонна, где расстояния «дышат» на пиксель, не мигает
+ * между значком с числом и разведёнными.
  *
  * <p>Препятствия — то, что уже нарисовано и не двигается. Техника на карте их не передаёт: обход значка мейна и своей
  * стрелки уводил машину на десятки блоков от настоящего места (стоишь у машины — на карте она далеко); препятствия —
@@ -44,6 +46,12 @@ public final class MapIconSpread {
      */
     static final double CROWD_SHIFT = 0.75;
 
+    /**
+     * Свёрнутая в прошлом кадре кучка разворачивается, только когда сдвиг стал меньше стольких шагов: запас больше
+     * дрожи едущей колонны и округления камеры, идущей за игроком (±1 px).
+     */
+    static final double CROWD_KEEP = 0.55;
+
     /** Золотой угол — направления «подсолнуха» для машин в одной точке. */
     private static final double GOLDEN = Math.PI * (3 - Math.sqrt(5));
 
@@ -51,12 +59,15 @@ public final class MapIconSpread {
     public record Placed(int index, int x, int y, boolean moved) {}
 
     /**
-     * Группа раздвинутых значков: центр (среднее настоящих точек), участники (индексы входа), радиус разведённой группы
-     * (центр → центр самого дальнего значка), свёрнута ли она (тогда в {@link Result#icons} один значок — первый
-     * участник) и рисовать ли точку стоянки ({@code centreFree}: машины стоят почти в одной точке, а сама точка не
-     * занята препятствием — значки разошлись вокруг неё, точка показывает, где они на самом деле).
+     * Группа раздвинутых значков: центр (среднее настоящих точек), участники (индексы входа; первый — значок свёрнутой
+     * группы), радиус разведённой группы (центр → центр самого дальнего значка), тесная ли она ({@code crowded}: без
+     * курсора свернулась бы — передай в следующий кадр как {@code wasCrowded}), свёрнута ли (тогда в
+     * {@link Result#icons} один значок — первый участник на своей точке) и рисовать ли точку стоянки
+     * ({@code centreFree}: машины стоят почти в одной точке, а сама точка не занята препятствием — значки разошлись
+     * вокруг неё, точка показывает, где они на самом деле).
      */
-    public record Group(int cx, int cy, int[] members, int radius, boolean collapsed, boolean centreFree) {
+    public record Group(
+            int cx, int cy, int[] members, int radius, boolean crowded, boolean collapsed, boolean centreFree) {
         /** Курсор раскрывает группу, пока он в круге разведённой группы (с полшага запаса). */
         public boolean hovered(int mx, int my, int step) {
             return near(cx, cy, radius, mx, my, step);
@@ -110,6 +121,26 @@ public final class MapIconSpread {
             List<int[]> obstacles,
             int[] bounds,
             int pinned) {
+        return layout(xs, ys, size, gap, collapseAt, mx, my, obstacles, bounds, pinned, null);
+    }
+
+    /**
+     * Раскладка с памятью прошлого кадра: {@code wasCrowded[i]} — значок {@code i} был в тесной группе
+     * ({@link Group#crowded}); такая группа остаётся свёрнутой, пока сдвиг не меньше {@link #CROWD_KEEP} шага. null —
+     * без памяти.
+     */
+    public static Result layout(
+            int[] xs,
+            int[] ys,
+            int size,
+            int gap,
+            int collapseAt,
+            int mx,
+            int my,
+            List<int[]> obstacles,
+            int[] bounds,
+            int pinned,
+            boolean[] wasCrowded) {
         int n = Math.min(xs.length, ys.length);
         int pin = pinned >= 0 && pinned < n ? pinned : -1;
         int step = Math.max(1, size + gap);
@@ -125,8 +156,7 @@ public final class MapIconSpread {
         List<int[]> groups = groups(xs, ys, open, step);
 
         List<Group> out = new ArrayList<>();
-        // какие значки остаются на экране: свёрнутая группа — один значок (первый участник) в её центре, а с машиной
-        // игрока — его машина на своей точке
+        // какие значки остаются на экране: свёрнутая группа — один значок (первый участник) на его настоящей точке
         int[] slot = new int[n];
         Arrays.fill(slot, -1);
         List<Integer> keep = new ArrayList<>();
@@ -138,30 +168,42 @@ public final class MapIconSpread {
             int cx = (int) Math.round(c[0]), cy = (int) Math.round(c[1]);
             int radius = 0;
             double shift = 0;
-            boolean tight = true;
+            boolean tight = true, was = false;
+            int face = g[0];
+            double faceD = Double.MAX_VALUE;
             for (int i : g) {
                 radius = Math.max(radius, (int) Math.ceil(Math.hypot(open[i][0] - c[0], open[i][1] - c[1])));
                 shift = Math.max(shift, Math.hypot(open[i][0] - xs[i], open[i][1] - ys[i]));
-                if (Math.hypot(xs[i] - c[0], ys[i] - c[1]) > step / 2.0) tight = false;
+                double d = Math.hypot(xs[i] - c[0], ys[i] - c[1]);
+                if (d > step / 2.0) tight = false;
+                // значок свёрнутой группы — машина ближе всех к середине (середина длинной группы бывает пустой)
+                if (d < faceD - 1e-9) {
+                    faceD = d;
+                    face = i;
+                }
+                if (wasCrowded != null && i < wasCrowded.length && wasCrowded[i]) was = true;
             }
-            // машина игрока — первым участником: свёрнутая группа показывает её значок
+            // машина игрока — значок группы всегда она
+            if (pin >= 0) for (int i : g) if (i == pin) face = pin;
             for (int k = 1; k < g.length; k++) {
-                if (g[k] != pin) continue;
+                if (g[k] != face) continue;
                 System.arraycopy(g, 0, g, 1, k);
-                g[0] = pin;
+                g[0] = face;
                 break;
             }
             // сворачивается большая стопка и кучка, которую пришлось бы развести далеко от настоящих мест:
-            // на мелком зуме пять машин мейна в 5 px друг от друга разошлись бы на ~25 px (десятки метров) —
-            // честнее один значок с числом на их месте, наведение раскроет
-            boolean crowded = g.length > collapseAt || (g.length >= 3 && shift > CROWD_SHIFT * step);
-            boolean collapsed = collapseAt > 1 && crowded && !near(cx, cy, radius, mx, my, step);
-            out.add(new Group(cx, cy, g, radius, collapsed, tight && ctx.freeOfObstacles(cx, cy)));
+            // на мелком зуме пять машин мейна в 5 px друг от друга разошлись бы на ~25 px (десятки метров), а
+            // сосед закреплённой машины отошёл бы на весь шаг — честнее один значок с числом, наведение раскроет.
+            // Свёрнутая в прошлом кадре держится до меньшего сдвига: на пороге колонна мигала бы
+            double limit = (was ? CROWD_KEEP : CROWD_SHIFT) * step;
+            boolean crowded = collapseAt > 1 && (g.length > collapseAt || shift > limit);
+            boolean collapsed = crowded && !near(cx, cy, radius, mx, my, step);
+            out.add(new Group(cx, cy, g, radius, crowded, collapsed, tight && ctx.freeOfObstacles(cx, cy)));
             if (!collapsed) continue;
             anyCollapsed = true;
             slot[g[0]] = keep.size();
             keep.add(g[0]);
-            pts.add(g[0] == pin ? new double[] {xs[pin], ys[pin]} : c);
+            pts.add(new double[] {xs[g[0]], ys[g[0]]});
             for (int i : g) done[i] = true;
         }
         if (!anyCollapsed) {

@@ -200,6 +200,52 @@ class MapIconSpreadTest {
     }
 
     @Test
+    void neighbourOfPinnedFoldsIntoItInsteadOfJumpingAStepAway() {
+        // своя машина закреплена, вторая — в 3 px: развести — сосед ушёл бы на целый шаг (40+ блоков на мелком зуме)
+        var r = MapIconSpread.layout(
+                new int[] {400, 403}, new int[] {300, 300}, SIZE, GAP, 8, FAR, FAR, List.of(), null, 0);
+        assertTrue(r.groups().get(0).collapsed());
+        assertEquals(1, r.icons().size());
+        assertEquals(400, r.icons().get(0).x(), "значок — своя машина на своей точке");
+        // без закрепа пара не сворачивается: каждая уходит на полшага, середина пары на месте
+        var free = MapIconSpread.layout(new int[] {400, 403}, new int[] {300, 300}, SIZE, GAP, 8, FAR, FAR);
+        assertFalse(free.groups().get(0).collapsed());
+    }
+
+    @Test
+    void collapsedIconStandsOnARealVehicle() {
+        // стопка больше порога вытянута дугой: середина (среднее точек) пустая — значок встаёт на машину, ближайшую к
+        // середине
+        int[] xs = {500, 503, 507, 511, 514}, ys = {500, 504, 506, 504, 500};
+        var r = MapIconSpread.layout(xs, ys, SIZE, GAP, 3, FAR, FAR);
+        assertTrue(r.groups().get(0).collapsed());
+        var p = r.icons().get(0);
+        assertEquals(2, p.index());
+        assertEquals(507, p.x());
+        assertEquals(506, p.y());
+        assertFalse(p.moved());
+    }
+
+    @Test
+    void collapseHoldsWithMarginSoConvoyDoesNotBlink() {
+        // три машины в ряд: при 4 px между ними разведение уводит крайние на 12 px — ниже порога, не свёрнуты
+        int[] xs = {500, 504, 508}, ys = {500, 500, 500};
+        var fresh = MapIconSpread.layout(xs, ys, SIZE, GAP, 8, FAR, FAR, List.of(), null, -1, null);
+        assertFalse(fresh.groups().get(0).crowded());
+        // но свёрнутая кадром раньше (машины были плотнее) держится, пока сдвиг не станет меньше запаса
+        boolean[] was = {true, true, true};
+        var held = MapIconSpread.layout(xs, ys, SIZE, GAP, 8, FAR, FAR, List.of(), null, -1, was);
+        assertTrue(held.groups().get(0).crowded());
+        assertTrue(held.groups().get(0).collapsed());
+        assertEquals(1, held.icons().size());
+        // разъехались — разворачивается и с памятью
+        int[] wide = {500, 509, 518};
+        var apart = MapIconSpread.layout(wide, ys, SIZE, GAP, 8, FAR, FAR, List.of(), null, -1, was);
+        assertFalse(apart.groups().get(0).crowded());
+        assertEquals(3, apart.icons().size());
+    }
+
+    @Test
     void crowdThatWouldSpreadFarCollapses() {
         // пять машин мейна в 2–4 px (мелкий зум): развести — ~шаг и дальше от мест; свёрнуты в значок с числом
         int[] xs = {500, 502, 504, 501, 503}, ys = {500, 501, 500, 503, 503};

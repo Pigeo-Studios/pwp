@@ -1028,6 +1028,12 @@ public class SquadMapRenderer {
             ys[i] = at.get(i)[1];
         }
         int gap = 3;
+        // курсор вне карты (мини-карта HUD шлёт −1, −1; мышь над боковой панелью) свёрнутую стопку не раскрывает
+        boolean pointer = isMouseOver(mx, my);
+        int hx = pointer ? mx : Integer.MIN_VALUE / 4, hy = pointer ? my : Integer.MIN_VALUE / 4;
+        // тесные в прошлом кадре: свернувшаяся стопка держится с запасом — колонна на пороге не мигает
+        boolean[] wasCrowded = new boolean[shown.size()];
+        for (int i = 0; i < wasCrowded.length; i++) wasCrowded[i] = crowdedLast.contains(shown.get(i).uuid);
         // без препятствий: машина — главное на карте, её место не уступает ни значку мейна, ни подписям, ни своей
         // стрелке. Раньше их обход отодвигал значок на 15–20 px (40–50 блоков при зуме «Разминки»): машина за спиной
         // «улетала» от подходящего игрока. Техника рисуется поверх декораций, своя стрелка и подпись MAIN — поверх
@@ -1038,11 +1044,16 @@ public class SquadMapRenderer {
                 2 * half,
                 gap,
                 VEHICLE_COLLAPSE_AT,
-                mx,
-                my,
+                hx,
+                hy,
                 List.of(),
                 new int[] {mapX, mapY, mapX + mapWidth, mapY + mapHeight},
-                myVehicleIndex(mc.player, shown, at, cx, cz, half));
+                myVehicleIndex(mc.player, shown, at, cx, cz, half),
+                wasCrowded);
+        crowdedLast.clear();
+        for (var grp : spread.groups()) {
+            if (grp.crowded()) for (int i : grp.members()) crowdedLast.add(shown.get(i).uuid);
+        }
         for (var grp : spread.groups()) {
             if (grp.collapsed() || !grp.centreFree()) continue;
             // точка стоянки (машины почти в одной точке): значки разошлись вокруг неё — видно, где они на самом деле
@@ -1085,10 +1096,17 @@ public class SquadMapRenderer {
         }
     }
 
+    /** Машины тесных групп прошлого кадра ({@code MapIconSpread.Group#crowded}) — запас сворачивания. */
+    private final java.util.Set<java.util.UUID> crowdedLast = new java.util.HashSet<>();
+
+    /** Машина, закреплённая за пешим игроком в прошлом кадре: держится, пока её значок у стрелки. */
+    private java.util.UUID pinnedOnFoot;
+
     /**
      * Машина игрока среди показанных: та, в которой он сидит (своя стрелка тогда не рисуется — он на карте и есть этот
-     * значок), иначе ближайшая, чей значок под его стрелкой (не дальше полузначка). −1 — нет такой. Её значок не
-     * двигается при разведении стопки: у себя игрок сверяет карту с тем, что видит.
+     * значок), иначе ближайшая, чей значок под его стрелкой (не дальше полузначка; прежняя держится до целого значка —
+     * идущий вдоль ряда машин не перекладывает раскладку на каждом шаге). −1 — нет такой. Её значок не двигается при
+     * разведении стопки: у себя игрок сверяет карту с тем, что видит.
      */
     private int myVehicleIndex(
             LocalPlayer self,
@@ -1098,6 +1116,18 @@ public class SquadMapRenderer {
             double cz,
             int half) {
         if (self == null) return -1;
+        int found = findMyVehicle(self, shown, at, cx, cz, half);
+        pinnedOnFoot = found >= 0 && self.getVehicle() == null ? shown.get(found).uuid : null;
+        return found;
+    }
+
+    private int findMyVehicle(
+            LocalPlayer self,
+            List<WarfareWorldData.VehicleRecord> shown,
+            List<int[]> at,
+            double cx,
+            double cz,
+            int half) {
         if (self.getVehicle() != null) {
             java.util.UUID seat = self.getVehicle().getUUID(),
                     root = self.getRootVehicle().getUUID();
@@ -1108,6 +1138,14 @@ public class SquadMapRenderer {
             return -1;
         }
         int px = toScreenX(self.getX(), cx), py = toScreenZ(self.getZ(), cz);
+        if (pinnedOnFoot != null) {
+            long keep = 4L * half * half;
+            for (int i = 0; i < shown.size(); i++) {
+                if (!pinnedOnFoot.equals(shown.get(i).uuid)) continue;
+                long dx = at.get(i)[0] - px, dy = at.get(i)[1] - py;
+                if (dx * dx + dy * dy <= keep) return i;
+            }
+        }
         int best = -1;
         long bestD = (long) half * half;
         for (int i = 0; i < at.size(); i++) {
