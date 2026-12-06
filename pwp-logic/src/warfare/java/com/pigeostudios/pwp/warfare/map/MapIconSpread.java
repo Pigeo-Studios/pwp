@@ -11,12 +11,14 @@ import java.util.List;
  * остаётся рядом (раздвинутым вдоль себя), верхняя машина — сверху, общий центр стопки не уезжает. Машины в одной точке
  * расходятся плотной «подсолнечной» кучкой вокруг неё.
  *
- * <p>Группа — значки, которые пришлось раздвигать друг от друга. Группа больше {@code collapseAt} без курсора рядом
- * сворачивается в один значок с числом; наведение (круг разведённой группы) раскрывает её, приближение карты разводит
+ * <p>Группа — значки, которые пришлось раздвигать друг от друга. Группа больше {@code collapseAt} — или из трёх и
+ * больше, которую пришлось бы развести дальше {@link #CROWD_SHIFT} шага от настоящих мест, — без курсора рядом сворачивается в один значок
+ * с числом; наведение (круг разведённой группы) раскрывает её, приближение карты разводит
  * точки само.
  *
- * <p>Препятствия — то, что уже нарисовано и не двигается (значок и подпись мейна, своя стрелка, плашки карты,
- * подписи). Значок, которого расталкивание не вывело на свободное место (зажат между препятствиями), берёт ближайшее к
+ * <p>Препятствия — то, что уже нарисовано и не двигается. Техника на карте их не передаёт: обход значка мейна и своей
+ * стрелки уводил машину на десятки блоков от настоящего места (стоишь у машины — на карте она далеко); препятствия —
+ * для значков, которым точность места не важнее читаемости. Значок, которого расталкивание не вывело на свободное место (зажат между препятствиями), берёт ближайшее к
  * своей точке свободное место; не нашлось и его — остаётся где есть (лучше наложение, чем пропавшая машина).
  *
  * <p>Координаты — экранные пиксели. Раскладка детерминирована: на том же входе кадр не прыгает.
@@ -35,6 +37,12 @@ public final class MapIconSpread {
 
     /** Притяжение к своей точке за проход: собирает раскладку плотнее, не давая ей расползаться. */
     private static final double PULL = 0.08;
+
+    /**
+     * Кучка сворачивается, если разведение увело бы значок дальше стольких шагов от его места: три-четыре машины в одной
+     * точке расходятся (сдвиг 0,58–0,71 шага), пять и больше — сворачиваются (пятиугольник — 0,85 шага).
+     */
+    static final double CROWD_SHIFT = 0.75;
 
     /** Золотой угол — направления «подсолнуха» для машин в одной точке. */
     private static final double GOLDEN = Math.PI * (3 - Math.sqrt(5));
@@ -83,7 +91,27 @@ public final class MapIconSpread {
             int my,
             List<int[]> obstacles,
             int[] bounds) {
+        return layout(xs, ys, size, gap, collapseAt, mx, my, obstacles, bounds, -1);
+    }
+
+    /**
+     * Раскладка с закреплённым значком {@code pinned} (индекс входа; −1 — нет): он стоит ровно на своей точке, соседи
+     * расходятся вокруг него; свёрнутая его группа — его значок на его точке. Это машина игрока — та, в которой он сидит или у которой
+     * стоит: рядом с собой игрок сверяет карту с тем, что видит, и там сдвиг значка обманывает сильнее всего.
+     */
+    public static Result layout(
+            int[] xs,
+            int[] ys,
+            int size,
+            int gap,
+            int collapseAt,
+            int mx,
+            int my,
+            List<int[]> obstacles,
+            int[] bounds,
+            int pinned) {
         int n = Math.min(xs.length, ys.length);
+        int pin = pinned >= 0 && pinned < n ? pinned : -1;
         int step = Math.max(1, size + gap);
         Ctx ctx = new Ctx(size, gap, step, obstacles == null ? List.of() : obstacles, bounds);
 
@@ -93,11 +121,12 @@ public final class MapIconSpread {
             tx[i] = xs[i];
             ty[i] = ys[i];
         }
-        int[][] open = ctx.spread(tx, ty);
+        int[][] open = ctx.spread(tx, ty, pin);
         List<int[]> groups = groups(xs, ys, open, step);
 
         List<Group> out = new ArrayList<>();
-        // какие значки остаются на экране: свёрнутая группа — один значок (первый участник) в её центре
+        // какие значки остаются на экране: свёрнутая группа — один значок (первый участник) в её центре, а с машиной
+        // игрока — его машина на своей точке
         int[] slot = new int[n];
         Arrays.fill(slot, -1);
         List<Integer> keep = new ArrayList<>();
@@ -108,18 +137,31 @@ public final class MapIconSpread {
             double[] c = centre(g, xs, ys);
             int cx = (int) Math.round(c[0]), cy = (int) Math.round(c[1]);
             int radius = 0;
+            double shift = 0;
             boolean tight = true;
             for (int i : g) {
                 radius = Math.max(radius, (int) Math.ceil(Math.hypot(open[i][0] - c[0], open[i][1] - c[1])));
+                shift = Math.max(shift, Math.hypot(open[i][0] - xs[i], open[i][1] - ys[i]));
                 if (Math.hypot(xs[i] - c[0], ys[i] - c[1]) > step / 2.0) tight = false;
             }
-            boolean collapsed = collapseAt > 1 && g.length > collapseAt && !near(cx, cy, radius, mx, my, step);
+            // машина игрока — первым участником: свёрнутая группа показывает её значок
+            for (int k = 1; k < g.length; k++) {
+                if (g[k] != pin) continue;
+                System.arraycopy(g, 0, g, 1, k);
+                g[0] = pin;
+                break;
+            }
+            // сворачивается большая стопка и кучка, которую пришлось бы развести далеко от настоящих мест:
+            // на мелком зуме пять машин мейна в 5 px друг от друга разошлись бы на ~25 px (десятки метров) —
+            // честнее один значок с числом на их месте, наведение раскроет
+            boolean crowded = g.length > collapseAt || (g.length >= 3 && shift > CROWD_SHIFT * step);
+            boolean collapsed = collapseAt > 1 && crowded && !near(cx, cy, radius, mx, my, step);
             out.add(new Group(cx, cy, g, radius, collapsed, tight && ctx.freeOfObstacles(cx, cy)));
             if (!collapsed) continue;
             anyCollapsed = true;
             slot[g[0]] = keep.size();
             keep.add(g[0]);
-            pts.add(c);
+            pts.add(g[0] == pin ? new double[] {xs[pin], ys[pin]} : c);
             for (int i : g) done[i] = true;
         }
         if (!anyCollapsed) {
@@ -139,7 +181,7 @@ public final class MapIconSpread {
             kx[k] = pts.get(k)[0];
             ky[k] = pts.get(k)[1];
         }
-        int[][] shut = ctx.spread(kx, ky);
+        int[][] shut = ctx.spread(kx, ky, pin >= 0 ? slot[pin] : -1);
         List<Placed> icons = new ArrayList<>(keep.size());
         for (int i = 0; i < n; i++) if (slot[i] >= 0) icons.add(placed(i, shut[slot[i]], xs, ys));
         return new Result(icons, out);
@@ -180,14 +222,16 @@ public final class MapIconSpread {
         /**
          * Наименьшее расталкивание точек ({@code tx}, {@code ty}): пары ближе шага расходятся поровну вдоль линии между
          * ними, препятствие выталкивает по кратчайшей оси, граница карты держит отодвинутый значок внутри. Значок,
-         * оставшийся на препятствии или на соседе, — на ближайшее свободное место у своей точки.
+         * оставшийся на препятствии или на соседе, — на ближайшее свободное место у своей точки. Значок {@code pin}
+         * (−1 — нет) не двигается: соседи отходят от него на весь шаг.
          */
-        int[][] spread(double[] tx, double[] ty) {
+        int[][] spread(double[] tx, double[] ty, int pin) {
             int n = tx.length;
             double[] x = tx.clone(), y = ty.clone();
             // совпавшие точки разводятся «подсолнухом»: k-я — под золотым углом на k-м витке (сдвиг в тысячные px —
             // только направление, расстояние набирает расталкивание)
             for (int i = 0; i < n; i++) {
+                if (i == pin) continue;
                 for (int j = 0; j < i; j++) {
                     if (Math.abs(tx[i] - tx[j]) < 1e-6 && Math.abs(ty[i] - ty[j]) < 1e-6) {
                         double r = 1e-3 * Math.sqrt(i + 0.5), a = -Math.PI / 2 + GOLDEN * i;
@@ -231,18 +275,20 @@ public final class MapIconSpread {
                                 dy = Math.sin(a);
                                 d = 1;
                             }
-                            double push = overlap / 2 / d;
+                            // закреплённый не двигается — второй отходит на всё перекрытие
+                            double pi = j == pin ? overlap / d : i == pin ? 0 : overlap / 2 / d;
+                            double pj = i == pin ? overlap / d : j == pin ? 0 : overlap / 2 / d;
                             moved = true;
                             if (soft) {
-                                ddx[i] -= dx * push;
-                                ddy[i] -= dy * push;
-                                ddx[j] += dx * push;
-                                ddy[j] += dy * push;
+                                ddx[i] -= dx * pi;
+                                ddy[i] -= dy * pi;
+                                ddx[j] += dx * pj;
+                                ddy[j] += dy * pj;
                             } else {
-                                x[i] -= dx * push;
-                                y[i] -= dy * push;
-                                x[j] += dx * push;
-                                y[j] += dy * push;
+                                x[i] -= dx * pi;
+                                y[i] -= dy * pi;
+                                x[j] += dx * pj;
+                                y[j] += dy * pj;
                             }
                         }
                     }
@@ -253,6 +299,7 @@ public final class MapIconSpread {
                         }
                     }
                     for (int i = 0; i < n; i++) {
+                        if (i == pin) continue;
                         moved |= pushOut(x, y, tx, ty, i);
                         clamp(x, y, tx, ty, i);
                     }
@@ -263,7 +310,7 @@ public final class MapIconSpread {
             for (int i = 0; i < n; i++) got[i] = new int[] {(int) Math.round(x[i]), (int) Math.round(y[i])};
             // зажатые (между препятствиями, в углу карты) — на ближайшее к своей точке свободное место
             for (int i = 0; i < n; i++) {
-                if (fits(got, i, got[i][0], got[i][1])) continue;
+                if (i == pin || fits(got, i, got[i][0], got[i][1])) continue;
                 int[] spot = nearestFree(got, i, tx[i], ty[i]);
                 if (spot != null) got[i] = spot;
             }

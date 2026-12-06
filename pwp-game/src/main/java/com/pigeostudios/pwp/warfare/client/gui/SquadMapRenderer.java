@@ -1028,18 +1028,21 @@ public class SquadMapRenderer {
             ys[i] = at.get(i)[1];
         }
         int gap = 3;
-        // препятствия — всё, что уже заняло место на карте: значок и подпись мейна (blockMainBases), площадки,
-        // постройки, плашки и полосы сетки; плюс своя стрелка (рисуется позже, поверх)
-        List<int[]> obstacles = new ArrayList<>(labels.blocked());
-        if (mc.player.getVehicle() == null) {
-            int px = toScreenX(mc.player.getX(), cx), py = toScreenZ(mc.player.getZ(), cz);
-            int sh = Math.round(5 * vs) + 1;
-            obstacles.add(new int[] {px - sh, py - sh, px + sh, py + sh});
-        }
+        // без препятствий: машина — главное на карте, её место не уступает ни значку мейна, ни подписям, ни своей
+        // стрелке. Раньше их обход отодвигал значок на 15–20 px (40–50 блоков при зуме «Разминки»): машина за спиной
+        // «улетала» от подходящего игрока. Техника рисуется поверх декораций, своя стрелка и подпись MAIN — поверх
+        // техники; расходятся только слипшиеся машины, а машина игрока стоит на месте — соседи расходятся вокруг неё
         var spread = com.pigeostudios.pwp.warfare.map.MapIconSpread.layout(
-                xs, ys, 2 * half, gap, VEHICLE_COLLAPSE_AT, mx, my, obstacles, new int[] {
-                    mapX, mapY, mapX + mapWidth, mapY + mapHeight
-                });
+                xs,
+                ys,
+                2 * half,
+                gap,
+                VEHICLE_COLLAPSE_AT,
+                mx,
+                my,
+                List.of(),
+                new int[] {mapX, mapY, mapX + mapWidth, mapY + mapHeight},
+                myVehicleIndex(mc.player, shown, at, cx, cz, half));
         for (var grp : spread.groups()) {
             if (grp.collapsed() || !grp.centreFree()) continue;
             // точка стоянки (машины почти в одной точке): значки разошлись вокруг неё — видно, где они на самом деле
@@ -1074,8 +1077,48 @@ public class SquadMapRenderer {
             if (Math.abs(mx - sx) <= half + 2 && Math.abs(my - sy) <= half + 2) hoveredVehicle = record;
         }
         for (var grp : spread.groups()) {
-            if (grp.collapsed()) stackBadge(g, grp.cx(), grp.cy(), half, grp.members().length);
+            if (!grp.collapsed()) continue;
+            // бейдж — у значка, которым свёрнута группа (с машиной игрока он на её точке, а не в центре)
+            for (var p : spread.icons()) {
+                if (p.index() == grp.members()[0]) stackBadge(g, p.x(), p.y(), half, grp.members().length);
+            }
         }
+    }
+
+    /**
+     * Машина игрока среди показанных: та, в которой он сидит (своя стрелка тогда не рисуется — он на карте и есть этот
+     * значок), иначе ближайшая, чей значок под его стрелкой (не дальше полузначка). −1 — нет такой. Её значок не
+     * двигается при разведении стопки: у себя игрок сверяет карту с тем, что видит.
+     */
+    private int myVehicleIndex(
+            LocalPlayer self,
+            List<WarfareWorldData.VehicleRecord> shown,
+            List<int[]> at,
+            double cx,
+            double cz,
+            int half) {
+        if (self == null) return -1;
+        if (self.getVehicle() != null) {
+            java.util.UUID seat = self.getVehicle().getUUID(),
+                    root = self.getRootVehicle().getUUID();
+            for (int i = 0; i < shown.size(); i++) {
+                java.util.UUID u = shown.get(i).uuid;
+                if (seat.equals(u) || root.equals(u)) return i;
+            }
+            return -1;
+        }
+        int px = toScreenX(self.getX(), cx), py = toScreenZ(self.getZ(), cz);
+        int best = -1;
+        long bestD = (long) half * half;
+        for (int i = 0; i < at.size(); i++) {
+            long dx = at.get(i)[0] - px, dy = at.get(i)[1] - py;
+            long d = dx * dx + dy * dy;
+            if (d <= bestD) {
+                bestD = d;
+                best = i;
+            }
+        }
+        return best;
     }
 
     /** Больше стольких машин в одной стопке — значок с числом, наведение раскрывает. */

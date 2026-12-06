@@ -170,6 +170,54 @@ class MapIconSpreadTest {
         assertTrue(ic.get(0).x() < ic.get(1).x() && ic.get(2).x() < ic.get(3).x(), "лево остаётся левом: " + ic);
     }
 
+    @Test
+    void pinnedIconStaysOnItsPoint() {
+        // машина игрока среди стопки: её значок ровно на месте (под стрелкой), остальные — вокруг
+        int[] xs = {400, 401, 400, 399, 400}, ys = {300, 300, 301, 300, 299};
+        for (int pin = 0; pin < 5; pin++) {
+            var r = MapIconSpread.layout(xs, ys, SIZE, GAP, 0, FAR, FAR, List.of(), null, pin);
+            assertSpaced(r);
+            var p = r.icons().get(pin);
+            assertEquals(xs[pin], p.x(), "pin=" + pin);
+            assertEquals(ys[pin], p.y(), "pin=" + pin);
+            assertFalse(p.moved());
+        }
+    }
+
+    @Test
+    void collapsedGroupWithPinShowsPinnedOnItsPoint() {
+        int[] xs = new int[10], ys = new int[10];
+        Arrays.fill(xs, 400);
+        Arrays.fill(ys, 300);
+        xs[3] = 403;
+        var r = MapIconSpread.layout(xs, ys, SIZE, GAP, 8, FAR, FAR, List.of(), null, 3);
+        var g = r.groups().get(0);
+        assertTrue(g.collapsed());
+        assertEquals(3, g.members()[0], "свёрнутая группа показывает машину игрока");
+        assertEquals(1, r.icons().size());
+        assertEquals(403, r.icons().get(0).x());
+        assertEquals(300, r.icons().get(0).y());
+    }
+
+    @Test
+    void crowdThatWouldSpreadFarCollapses() {
+        // пять машин мейна в 2–4 px (мелкий зум): развести — ~шаг и дальше от мест; свёрнуты в значок с числом
+        int[] xs = {500, 502, 504, 501, 503}, ys = {500, 501, 500, 503, 503};
+        var shut = MapIconSpread.layout(xs, ys, SIZE, GAP, 8, FAR, FAR);
+        assertEquals(1, shut.groups().size());
+        assertTrue(shut.groups().get(0).collapsed());
+        assertEquals(1, shut.icons().size());
+        // пара и тройка в полшага — разводятся (сдвиг меньше шага), не сворачиваются
+        var pair = MapIconSpread.layout(new int[] {500, 506}, new int[] {500, 500}, SIZE, GAP, 8, FAR, FAR);
+        assertFalse(pair.groups().get(0).collapsed());
+        var three = MapIconSpread.layout(new int[] {500, 508, 504}, new int[] {500, 500, 507}, SIZE, GAP, 8, FAR, FAR);
+        assertFalse(three.groups().get(0).collapsed());
+        // курсор раскрывает
+        var open = MapIconSpread.layout(xs, ys, SIZE, GAP, 8, 502, 501);
+        assertEquals(5, open.icons().size());
+        assertSpaced(open);
+    }
+
     // ---- живая раскладка мейнов «Такмачки» (maps/takmachka/map_config.json): спавн команды и площадки техники
 
     /** {спавн x, z, площадки x, z, …} — режимы warmup, micro и AAS обеих команд. */
