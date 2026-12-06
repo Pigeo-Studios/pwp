@@ -52,7 +52,9 @@ public class MapRegistry {
                 MapConfig cfg = GSON.fromJson(raw, MapConfig.class);
                 cfg.worldPath = subdir.getAbsolutePath();
                 List<String> layerErrors = new ArrayList<>();
-                cfg.layers = com.pwp.api.match.layer.Layers.parse(raw, layerErrors);
+                // ночной режим отложен (NightShelf): ночные слои лежат в map_config, но в лобби их нет
+                cfg.layers = com.pwp.api.match.layer.NightShelf.playable(
+                        com.pwp.api.match.layer.Layers.parse(raw, layerErrors));
                 for (String err : layerErrors) log.warn("map_config {}: слой пропущен — {}", subdir.getName(), err);
                 if (cfg.name != null && !cfg.name.isEmpty()) {
                     maps.put(cfg.name, cfg);

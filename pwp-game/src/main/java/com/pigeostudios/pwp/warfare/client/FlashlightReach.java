@@ -8,10 +8,10 @@ package com.pigeostudios.pwp.warfare.client;
  * Тени у Open Lights строятся по сцене в радиусе 32 блоков: дальше луч без теней.
  */
 public final class FlashlightReach {
-    /** Во сколько раз длиннее луч (24 → 120 блоков). */
-    public static final float RANGE = 5F;
+    /** Во сколько раз длиннее луч (24 → 120 блоков); ночь отложена (NightShelf) — как в Open Lights. */
+    public static final float RANGE = com.pwp.api.match.layer.NightShelf.SHELVED ? 1F : 5F;
     /** Во сколько раз ярче слои луча (композит Open Lights не даёт пикселю стать ярче его цвета — не слепит). */
-    public static final float POWER = 5F;
+    public static final float POWER = com.pwp.api.match.layer.NightShelf.SHELVED ? 1F : 5F;
     /** Потолок дальности источника вместо {@code maxRange} клиента. */
     public static final float MAX = 32F * RANGE;
 

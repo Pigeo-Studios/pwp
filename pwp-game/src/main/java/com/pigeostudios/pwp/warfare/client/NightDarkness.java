@@ -135,7 +135,7 @@ public final class NightDarkness {
 
     /** Тьму ночи делает этот проход (True Darkness выключен {@code TrueDarknessOffMixin}); false — шейдер-пак/ошибка. */
     public static boolean handlesNight() {
-        return !failed && !shaderPackInUse();
+        return !failed && !com.pwp.api.match.layer.NightShelf.SHELVED && !shaderPackInUse();
     }
 
     /** Руки ({@code GameRendererHandMixin}): с этого момента карта света — затемнённая. */
@@ -208,7 +208,8 @@ public final class NightDarkness {
      * не шейдер-пак (у него своя картинка).
      */
     private static boolean decide() {
-        if (failed) return false;
+        // ночной режим отложен (NightShelf): своей тьмы нет, ночь — ванильная лунная
+        if (failed || com.pwp.api.match.layer.NightShelf.SHELVED) return false;
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null || !mc.level.dimensionType().hasSkyLight()) return false;
         if (ClientLayerSky.nvgTubeDown()) return false;

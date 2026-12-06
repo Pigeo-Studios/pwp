@@ -26,7 +26,8 @@ public final class NightLightsService {
     /** Довесить фонари на стволы игрока, если слой ночной. */
     public static void equip(ServerPlayer player) {
         Layer layer = LayerSkyService.current();
-        if (layer == null || !layer.flashlights() || !ModList.get().isLoaded("tacz")) return;
+        if (!com.pwp.api.match.layer.NightShelf.flashlights(layer)
+                || !ModList.get().isLoaded("tacz")) return;
         Inventory inv = player.getInventory();
         for (int slot = 0; slot < Inventory.getSelectionSize(); slot++) {
             ItemStack gun = inv.getItem(slot);

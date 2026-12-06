@@ -22,6 +22,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class TrueDarknessOffMixin {
     @Inject(method = "isDark", at = @At("HEAD"), cancellable = true, remap = false, require = 0)
     private static void pwp$notDark(Level level, CallbackInfoReturnable<Boolean> cir) {
-        if (ClientLayerSky.nvgTubeDown() || NightDarkness.handlesNight()) cir.setReturnValue(false);
+        // ночь отложена (NightShelf) — и его тьмы нет
+        if (com.pwp.api.match.layer.NightShelf.SHELVED || ClientLayerSky.nvgTubeDown() || NightDarkness.handlesNight())
+            cir.setReturnValue(false);
     }
 }

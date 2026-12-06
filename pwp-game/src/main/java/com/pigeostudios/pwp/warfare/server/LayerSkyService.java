@@ -101,7 +101,8 @@ public final class LayerSkyService {
         if (rules.getBoolean(GameRules.RULE_WEATHER_CYCLE)) {
             rules.getRule(GameRules.RULE_WEATHER_CYCLE).set(false, server);
         }
-        long want = LayerSky.dayTime(l.time(), l.cycle(), GameClock.serverTicks(server) - appliedAt);
+        long want = com.pwp.api.match.layer.NightShelf.dayTime(
+                l.time(), l.cycle(), GameClock.serverTicks(server) - appliedAt);
         if (force || Math.abs(level.getDayTime() - want) > 1) level.setDayTime(want);
         LayerWeather w = l.weather();
         boolean rain = w.precipitation();
