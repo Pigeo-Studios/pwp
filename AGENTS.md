@@ -259,7 +259,8 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 - Мейн-зона (`MainZoneGuard`) стирает в мейне всё, кроме игроков, техники PWP, предметов и Display; служебная сущность
   PWP, которой там жить (снаряд удара, ящик сброса), — метка `WarfareKeys.MAIN_ZONE_EXEMPT` при создании.
 - Размер экранов PWP отдельно от GUI Minecraft — `ScreenScale` (настройка `core.screen_scale`); экраны — классы
-  `com.pwp.*`/`com.pigeostudios.*`.
+  `com.pwp.*`/`com.pigeostudios.*`. Масштаб окна меняет только `Init.Pre` показанного экрана (`== mc.screen`): моды
+  инициализируют скрытые экраны (ReplayMod — jGui-обёртку каждого экрана), и чужой init сбивал масштаб открытому PWP.
 - Пауза матча — `MatchPauseGuard` (всё замерло на сервере); огонь блокируется через `MainZoneFireGuard.isFireBlocked` (мейн-зона и пауза).
 - Прочность радио ФОБа под огнём — `FobDamage` (pwp-logic), события `FobDamageEvents` (взрывы по `ExplosionEvent.Start`,
   пули TaCZ/SBW); HP — `fobHealth` в Forge-TOML, своя команда не бьёт, чинят ПКМ лопатой; взрывом блок не сносится.

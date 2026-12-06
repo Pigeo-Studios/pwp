@@ -43,6 +43,11 @@ public final class ScreenScale {
     @SubscribeEvent
     public static void onInit(ScreenEvent.Init.Pre e) {
         Minecraft mc = Minecraft.getInstance();
+        // масштаб окна — дело показанного экрана: setScreen записывает mc.screen до init, resize и конец загрузки
+        // тоже пересобирают mc.screen. Служебные экраны, которые моды инициализируют, не показывая (ReplayMod
+        // заворачивает каждый экран в jGui и зовёт init у скрытого MinecraftGuiScreen), окно не трогают — иначе
+        // открытый экран PWP остаётся свёрстанным под свой масштаб, а рисуется в обычном (уезжает вправо-вниз).
+        if (e.getScreen() != mc.screen) return;
         Window w = mc.getWindow();
         float k = CoreUiSettings.SCREEN_SCALE.get();
         boolean pwp = isPwp(e.getScreen());
