@@ -678,15 +678,9 @@ public class AnticheatController {
             String chatId = id.trim();
             if (chatId.isEmpty()) continue;
             try {
-                File dir = new File("C:/Users/maska/OneDrive/Desktop/PWP/bots/commands");
-                dir.mkdirs();
-                String json = "{\"action\":\"send\",\"chat_id\":\"" + chatId + "\",\"text\":\""
-                    + text.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r")
-                    + "\",\"parse_mode\":\"HTML\"}";
-                java.nio.file.Files.writeString(new File(dir, "tg_ac_" + System.currentTimeMillis() + "_" + chatId + ".json").toPath(),
-                    json, StandardCharsets.UTF_8);
-            } catch (Exception e) {
-                log.warn("tg alert failed: {}", e.getMessage());
+                com.pwp.core.bots.BotOutbox.send(Long.parseLong(chatId), "ac", text);
+            } catch (NumberFormatException e) {
+                log.warn("adminTelegramIds: «{}» — не число", chatId, e);
             }
         }
     }

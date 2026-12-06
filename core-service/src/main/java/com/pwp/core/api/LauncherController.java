@@ -582,39 +582,18 @@ public class LauncherController {
         });
     }
 
-    private static final String TG_COMMANDS_DIR = "C:/Users/maska/OneDrive/Desktop/PWP/bots/commands";
-
     private static void sendBanTelegram(Long telegramId, String nickname, String reason, String duration) {
-        try {
-            File dir = new File(TG_COMMANDS_DIR);
-            dir.mkdirs();
-            String fileName = "tg_ban_" + System.currentTimeMillis() + ".json";
-            String text = "\u26D4 <b>\u0412\u042B \u0417\u0410\u0411\u041B\u041E\u041A\u0418\u0420\u041E\u0412\u0410\u041D\u042B</b>\n\n"
-                + "\u041F\u0440\u0438\u0447\u0438\u043D\u0430: " + reason + "\n"
-                + "\u0421\u0440\u043E\u043A: " + duration;
-            String escaped = text.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r");
-            String json = "{\"action\":\"send\",\"chat_id\":\"" + telegramId + "\",\"text\":\"" + escaped + "\",\"parse_mode\":\"HTML\"}";
-            Files.writeString(new File(dir, fileName).toPath(), json, StandardCharsets.UTF_8);
-            log.info("Ban notification sent to tg {}", telegramId);
-        } catch (Exception e) {
-            log.warn("Failed to send ban Telegram: {}", e.getMessage());
-        }
+        if (telegramId == null) return;
+        com.pwp.core.bots.BotOutbox.send(telegramId, "ban",
+                "⛔ <b>Аккаунт заблокирован</b>\n\n"
+                + "Причина: " + com.pwp.core.bots.BotOutbox.escapeHtml(reason) + "\n"
+                + "Срок: " + com.pwp.core.bots.BotOutbox.escapeHtml(duration) + "\n\n"
+                + "Не согласны — напишите администрации в Discord или в чат PWP.");
     }
 
     private static void sendUnbanTelegram(Long telegramId, String nickname) {
-        try {
-            File dir = new File(TG_COMMANDS_DIR);
-            dir.mkdirs();
-            String fileName = "tg_unban_" + System.currentTimeMillis() + ".json";
-            String text = "\u2705 <b>\u0412\u042B \u0420\u0410\u0417\u0411\u041B\u041E\u041A\u0418\u0420\u041E\u0412\u0410\u041D\u042B</b>\n\n"
-                + "\u041F\u0440\u0438\u044F\u0442\u043D\u043E\u0439 \u0438\u0433\u0440\u044B!";
-            String escaped = text.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r");
-            String json = "{\"action\":\"send\",\"chat_id\":\"" + telegramId + "\",\"text\":\"" + escaped + "\",\"parse_mode\":\"HTML\"}";
-            Files.writeString(new File(dir, fileName).toPath(), json, StandardCharsets.UTF_8);
-            log.info("Unban notification sent to tg {}", telegramId);
-        } catch (Exception e) {
-            log.warn("Failed to send unban Telegram: {}", e.getMessage());
-        }
+        if (telegramId == null) return;
+        com.pwp.core.bots.BotOutbox.send(telegramId, "unban", "✅ <b>Блокировка снята</b>\n\nМожно снова играть. Приятной игры!");
     }
 
     public static int parseDuration(String s) {

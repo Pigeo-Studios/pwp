@@ -246,6 +246,16 @@ public class CoreApplication {
         public BackupConfig backup = new BackupConfig();
         public SiteConfig site = new SiteConfig();
         public BetaConfig beta = new BetaConfig();
+        public BotsConfig bots = new BotsConfig();
+    }
+
+    /**
+     * Боты ({@code bots/}): {@code commandsDir} — папка команд Telegram-бота ({@code bots/<COMMANDS_DIR>}), куда core
+     * кладёт сообщения игрокам (код 2FA, вход с нового IP, бан). Пусто — {@code PWP_BOTS_COMMANDS_DIR} или
+     * {@code ../bots/commands} от рабочей папки core ({@code com.pwp.core.bots.BotOutbox}).
+     */
+    public static class BotsConfig {
+        public String commandsDir = "";
     }
 
     /**

@@ -568,22 +568,12 @@ public class AuthController {
         return local.charAt(0) + "***" + local.charAt(local.length() - 1) + "@" + domain;
     }
 
-    private static final String TG_COMMANDS_DIR = "C:/Users/maska/OneDrive/Desktop/PWP/bots/commands";
-
     private static void send2faToTelegram(Long telegramId, String code) {
         if (telegramId == null) return;
-        try {
-            java.io.File dir = new java.io.File(TG_COMMANDS_DIR);
-            dir.mkdirs();
-            String fileName = "tg_2fa_" + System.currentTimeMillis() + ".json";
-            String json = String.format(
-                "{\"action\":\"send\",\"chat_id\":\"%d\",\"text\":\"🔐 <b>Код подтверждения</b>\\n\\nВаш код: <code>%s</code>\\n\\nДействителен 5 минут.\"}",
-                telegramId, code);
-            java.nio.file.Files.writeString(new java.io.File(dir, fileName).toPath(), json,
-                    java.nio.charset.StandardCharsets.UTF_8);
+        if (com.pwp.core.bots.BotOutbox.send(telegramId, "2fa",
+                "🔐 <b>Код для входа в лаунчер</b>\n\nКод: <code>" + code + "</code>\n\n"
+                + "Действует 5 минут. Никому его не сообщайте — даже администрации.")) {
             log.info("2FA sent to tg {}", telegramId);
-        } catch (Exception e) {
-            log.warn("Failed to send 2FA: {}", e.getMessage());
         }
     }
 

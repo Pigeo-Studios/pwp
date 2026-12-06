@@ -1,6 +1,7 @@
 package com.pwp.core.api;
 
 import com.pwp.core.CoreApplication;
+import com.pwp.core.bots.BotOutbox;
 import com.pwp.core.db.DatabaseManager;
 import com.pwp.core.db.PlayerRepository;
 import com.pwp.core.model.ApiResponse;
@@ -21,7 +22,6 @@ import java.time.format.DateTimeFormatter;
 public class SecurityController {
 
     private static final Logger log = LoggerFactory.getLogger(SecurityController.class);
-    private static final String TG_COMMANDS_DIR = "C:/Users/maska/OneDrive/Desktop/PWP/bots/commands";
 
     public SecurityController(Javalin app, CoreApplication.Config config) {
 
@@ -186,29 +186,15 @@ public class SecurityController {
     }
 
     private static void sendIpConfirmTelegram(Long telegramId, String nickname, String ip, long confirmId) {
-        if (telegramId == null) return;
-        try {
-            File dir = new File(TG_COMMANDS_DIR);
-            dir.mkdirs();
-            String fileName = "tg_ipconfirm_" + System.currentTimeMillis() + ".json";
-
-            String text = String.format(
-                "\u26A0\uFE0F <b>Вход с нового IP</b>\n\n" +
-                "Ваш аккаунт <b>%s</b> заходит с нового IP:\n" +
-                "\uD83D\uDCCD <code>%s</code>\n\n" +
-                "Это вы?", nickname, ip);
-
-            String escaped = text.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r");
-            String json = String.format(
-                "{\"action\":\"send_keyboard\",\"chat_id\":\"%d\",\"text\":\"%s\"," +
-                "\"keyboard\":[[{\"text\":\"\u2705 Разрешить\",\"callback_data\":\"ip_confirm_%d_allow\"}," +
-                "{\"text\":\"\u274C Запретить на час\",\"callback_data\":\"ip_confirm_%d_deny\"}]]}",
-                telegramId, escaped, confirmId, confirmId);
-
-            Files.writeString(new File(dir, fileName).toPath(), json, StandardCharsets.UTF_8);
+        if (telegramId == null || confirmId <= 0) return;
+        String text = "⚠️ <b>Вход с нового IP</b>\n\n"
+                + "В аккаунт <b>" + BotOutbox.escapeHtml(nickname) + "</b> входят с нового адреса:\n"
+                + "📍 <code>" + BotOutbox.escapeHtml(ip) + "</code>\n\n"
+                + "Это вы? Если нет — запретите вход и смените пароль в боте.";
+        if (BotOutbox.sendKeyboard(telegramId, "ipconfirm", text, java.util.List.of(java.util.List.of(
+                BotOutbox.button("✅ Это я", "ip_confirm_" + confirmId + "_allow"),
+                BotOutbox.button("❌ Не я — запретить на час", "ip_confirm_" + confirmId + "_deny"))))) {
             log.info("IP confirm sent to tg {} (confirmId={})", telegramId, confirmId);
-        } catch (Exception e) {
-            log.warn("Failed to send IP confirm: {}", e.getMessage());
         }
     }
 

@@ -114,6 +114,8 @@ try {
     if (Test-Core) { Write-Host "== [4/5] core-service уже отвечает на :8080 (если он старый — перезапустите, чтобы взять новый jar)" }
     else {
         Write-Host "== [4/5] Запуск core-service ..."
+        # сообщения core игрокам (код 2FA, новый IP, бан) — в папку команд ботов этого репо, если в core-config нет bots.commandsDir
+        $env:PWP_BOTS_COMMANDS_DIR = Join-Path $repo "bots\commands"
         Start-Process -FilePath $java -ArgumentList "-Xmx512M", "-jar", "`"$coreJar`"", "`"$Local\core-config.json`"" -WorkingDirectory $Local
         Wait-Until { Test-Core } 90 "core-service (лог: $Local\logs)"
     }

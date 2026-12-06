@@ -192,7 +192,8 @@ data.setdefault("server", {})["publicHost"] = domain  # оттуда клиен�
 for section, key, value in (
         ("launcher", "filesDir", f"{unix_root}/Pwpfiles"),
         ("anticheat", "screenshotDir", f"{unix_root}/anticheat-screenshots"),
-        ("anticheat", "artifactsDir", f"{unix_root}/Pwpfiles/anticheat")):
+        ("anticheat", "artifactsDir", f"{unix_root}/Pwpfiles/anticheat"),
+        ("bots", "commandsDir", f"{unix_root}/bots/commands")):  # сообщения core → Telegram-бот
     block = data.setdefault(section, {})
     current = str(block.get(key) or "")
     if not current.startswith("/"):
