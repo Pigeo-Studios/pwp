@@ -28,6 +28,8 @@ public class PacketSyncSpawners {
             b.writeBoolean(s.hasSpawnedOnce);
             b.writeUtf(s.category == null ? "" : s.category);
             b.writeUtf(s.vehicleName == null ? "" : s.vehicleName);
+            b.writeUtf(s.vehicleId == null ? "" : s.vehicleId);
+            b.writeUtf(s.displayName == null ? "" : s.displayName);
             b.writeBoolean(s.blocked);
             b.writeVarInt(s.reservedSquad);
         });
@@ -46,6 +48,8 @@ public class PacketSyncSpawners {
                     b.readBoolean());
             s.category = b.readUtf();
             s.vehicleName = b.readUtf();
+            s.vehicleId = b.readUtf();
+            s.displayName = b.readUtf();
             s.blocked = b.readBoolean();
             s.reservedSquad = b.readVarInt();
             return s;

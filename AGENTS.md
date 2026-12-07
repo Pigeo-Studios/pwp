@@ -468,7 +468,8 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
   pwp-logic); клиент — `MapTracks` раз в кадр пишет плавную точку (`MapTrack`; в прорисовке — по сущности) в
   `MapPlayerInfo.x/z/rot` и `ClientData.clientVehicles`. Координаты техники через `SyncGameData` не гонять; замер —
   сервер с `-Dpwp.mapsync.debug=true` (байты в минуту в логе).
-- Техника на карте — площадки слотов (`VehiclePad` в `VehicleRegistry.pads`, тик `VehiclePadService`, таймер `PadTimer`, размер и значок — `VehicleCategory`); выставление машины — только `VehicleSpawning.spawn` (его же зовёт старый блок-спавнер). Таймеры техники клиентам — `PacketHandler.syncSpawners` (только своей команде).
+- Техника на карте — площадки слотов (`VehiclePad` в `VehicleRegistry.pads`, тик `VehiclePadService`, таймер `PadTimer`, размер и значок — `VehicleCategory`); выставление машины — только `VehicleSpawning.spawn` (его же зовёт старый блок-спавнер). Таймеры техники клиентам — `PacketHandler.syncSpawners` (только своей команде). Имя машины игроку — только
+  `VehicleNames` (перевод сущности мода по `vehicleId` → `display` пула); ключ пула (`vehicleName`) не показывать.
 - Площадки `GROUND`/`AIR` в `map_config` — универсальные: машины ставит дивизия (`DivisionPlan.fillGeneric`, остаток после
   слотов своих ролей по кругу). Скин машины — поле `skin` пула (SkinId SBW/FCP) → `VehicleSpawning.applySkin`.
 - Таймауты входа (Forge-рукопожатие дольше 30 с): клиент — `ConnectionTimeoutMixin`, сервер — `ServerLoginTimeoutMixin` и `-Dforge.readTimeout` (матчам ставит `ServerManager`).

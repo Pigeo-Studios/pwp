@@ -21,8 +21,12 @@ public final class VehiclePad {
     public String category;
 
     public final VehicleCategory.PadSize size;
+    /** Ключ пула (внутренний, игроку не показывать). */
     public String vehicleName = "";
+
     public String vehicleId = "";
+    /** Подпись пула ({@code display}) — запасное имя, если у сущности мода нет перевода. */
+    public String displayName = "";
     /** SkinId скина машины ("" — по умолчанию). */
     public String skin = "";
 
@@ -45,6 +49,7 @@ public final class VehiclePad {
     public void load(FactionVehicleData veh, String name) {
         vehicleName = name;
         vehicleId = veh.vehicleId == null ? "" : veh.vehicleId;
+        displayName = veh.displayName == null ? "" : veh.displayName;
         skin = veh.skin == null ? "" : veh.skin;
         yaw = veh.yaw;
         respawnSec = veh.respawnTime;
@@ -60,6 +65,7 @@ public final class VehiclePad {
     public void clear() {
         vehicleName = "";
         vehicleId = "";
+        displayName = "";
         timer.reset();
     }
 

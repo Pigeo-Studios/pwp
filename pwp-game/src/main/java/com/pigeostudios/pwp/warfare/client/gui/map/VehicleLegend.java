@@ -126,8 +126,11 @@ public final class VehicleLegend {
             Component who = name.isEmpty()
                     ? Component.translatable("gui.pwpwarfare.map.vehicle." + kind + "_num", num)
                     : Component.translatable("gui.pwpwarfare.map.vehicle." + kind + "_by", num, name);
-            String vn = s.vehicleName != null && !s.vehicleName.isEmpty() ? s.vehicleName + " — " : "";
-            lines.add(Component.literal(vn).append(who).withStyle(st -> st.withColor(WTheme.MAP_CLAIM_RING)));
+            Component vn = VehicleNames.of(s);
+            net.minecraft.network.chat.MutableComponent line = vn == null
+                    ? who.copy()
+                    : vn.copy().append(Component.literal(" — ")).append(who);
+            lines.add(line.withStyle(st -> st.withColor(WTheme.MAP_CLAIM_RING)));
         }
     }
 

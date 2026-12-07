@@ -262,10 +262,9 @@ public class SquadMapScreen extends Screen {
     /** Тултип площадки: имя машины пула (или категория), категория, за каким отрядом зарезервирован слот. */
     private static UITooltip.Content padTip(com.pigeostudios.pwp.warfare.world.WarfareWorldData.SpawnerInfo s) {
         String key = com.pigeostudios.pwp.warfare.vehicles.VehicleCategory.langKey(s.category);
-        boolean named = s.vehicleName != null && !s.vehicleName.isEmpty();
-        Component title = named
-                ? Component.literal(s.vehicleName)
-                : key != null ? Component.translatable(key) : Component.literal(s.type);
+        Component vn = com.pigeostudios.pwp.warfare.client.gui.map.VehicleNames.of(s);
+        boolean named = vn != null;
+        Component title = named ? vn : key != null ? Component.translatable(key) : Component.literal(s.type);
         List<Component> lines = new java.util.ArrayList<>();
         if (named && key != null) lines.add(Component.translatable(key));
         if (s.reservedSquad != 0) {
@@ -289,9 +288,9 @@ public class SquadMapScreen extends Screen {
                     Component.translatable("pwpwarfare.vehicle.category.mine"),
                     List.of(Component.translatable("gui.pwpwarfare.map.vehicle.own_mine")));
         String key = com.pigeostudios.pwp.warfare.vehicles.VehicleCategory.langKey(r.category);
-        String name = vehicleName(r);
+        Component name = vehicleName(r);
         Component category = key != null ? Component.translatable(key) : Component.literal(r.type);
-        Component title = name != null ? Component.literal(name) : category;
+        Component title = name != null ? name : category;
         List<Component> lines = new java.util.ArrayList<>();
         if (name != null) lines.add(category);
         var sq = SquadMapRenderer.claimSquad(r);
@@ -348,11 +347,13 @@ public class SquadMapScreen extends Screen {
         return Math.max(0, SquadUIHelper.displayNumber(p.squadId, p.team));
     }
 
-    /** Имя машины пула — с площадки, с которой она выехала (null — неизвестно). */
-    static String vehicleName(WarfareWorldData.VehicleRecord r) {
+    /** Имя машины — с площадки, с которой она выехала ({@code VehicleNames}; null — неизвестно). */
+    static Component vehicleName(WarfareWorldData.VehicleRecord r) {
         if (r.spawnerPos == null || ClientData.clientSpawners == null) return null;
         for (var s : ClientData.clientSpawners) {
-            if (r.spawnerPos.equals(s.pos) && s.vehicleName != null && !s.vehicleName.isEmpty()) return s.vehicleName;
+            if (!r.spawnerPos.equals(s.pos)) continue;
+            Component n = com.pigeostudios.pwp.warfare.client.gui.map.VehicleNames.of(s);
+            if (n != null) return n;
         }
         return null;
     }

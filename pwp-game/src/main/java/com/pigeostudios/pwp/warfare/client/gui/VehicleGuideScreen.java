@@ -31,12 +31,10 @@ import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
-import net.minecraftforge.registries.ForgeRegistries;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -252,10 +250,8 @@ public class VehicleGuideScreen extends Screen {
 
     /** Имя машины: перевод сущности мода, без перевода — подпись пула. */
     private static Component name(JsonObject v) {
-        ResourceLocation rl = ResourceLocation.tryParse(str(v, "id"));
-        var type = rl == null ? null : ForgeRegistries.ENTITY_TYPES.getValue(rl);
-        if (type != null && I18n.exists(type.getDescriptionId())) return type.getDescription();
-        return Component.literal(str(v, "display"));
+        Component n = com.pigeostudios.pwp.warfare.client.gui.map.VehicleNames.of(str(v, "id"), str(v, "display"));
+        return n != null ? n : Component.literal(str(v, "display"));
     }
 
     private static String str(JsonObject o, String k) {

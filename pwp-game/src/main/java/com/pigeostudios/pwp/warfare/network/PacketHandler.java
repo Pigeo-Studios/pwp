@@ -45,7 +45,8 @@ public class PacketHandler {
     // 30 (05.12.2026) — «Стрельбище»: заезд по трассе и трасса водителю (RangePackets)
     // 31 (06.12.2026) — метки карты: ростер со снимком + разность позиций, id техники в SyncGameData (MapSyncService)
     // 32 (07.12.2026) — стрельбище в лобби: взять/сдать снаряжение (LobbyRangePackets)
-    private static final String PROTOCOL_VERSION = "32";
+    // 33 (07.12.2026) — имена техники на карте: id сущности и подпись пула в PacketSyncSpawners (VehicleNames)
+    private static final String PROTOCOL_VERSION = "33";
 
     public static final SimpleChannel INSTANCE = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("pwpwarfare:main"),

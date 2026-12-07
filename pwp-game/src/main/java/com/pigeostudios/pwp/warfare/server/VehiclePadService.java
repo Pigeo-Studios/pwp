@@ -134,6 +134,8 @@ public final class VehiclePadService {
                     pad.timer.hasSpawnedOnce());
             info.category = pad.category;
             info.vehicleName = pad.vehicleName;
+            info.vehicleId = pad.vehicleId;
+            info.displayName = pad.displayName;
             info.blocked = pad.timer.blocked();
             if (pad.reservedSquad != 0 && squadOf(data, pad.team, pad.reservedSquad) == null) pad.reservedSquad = 0;
             info.reservedSquad = pad.reservedSquad;

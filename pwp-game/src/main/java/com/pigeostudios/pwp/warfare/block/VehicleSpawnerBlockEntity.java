@@ -233,7 +233,7 @@ public class VehicleSpawnerBlockEntity extends BlockEntity implements MenuProvid
         } else {
             return null;
         }
-        return new WarfareWorldData.SpawnerInfo(
+        var info = new WarfareWorldData.SpawnerInfo(
                 this.worldPosition,
                 team,
                 type,
@@ -242,6 +242,8 @@ public class VehicleSpawnerBlockEntity extends BlockEntity implements MenuProvid
                 this.targetSpawnTick,
                 false,
                 this.hasSpawnedOnce);
+        info.vehicleId = this.vehicleIdString == null ? "" : this.vehicleIdString;
+        return info;
     }
 
     public void load(CompoundTag tag) {

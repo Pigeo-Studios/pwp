@@ -1602,7 +1602,13 @@ public class WarfareWorldData extends SavedData {
         /** Категория пула (значок), имя машины пула, «время вышло, площадка занята» — площадки этапа 16b. */
         public String category = "";
 
+        /** Ключ пула — внутренний; имя игроку — {@code VehicleNames.of(vehicleId, displayName)}. */
         public String vehicleName = "";
+        /** Тип сущности машины (id реестра) — клиент берёт перевод мода на своём языке. */
+        public String vehicleId = "";
+        /** Подпись пула — запасное имя, если перевода у сущности нет. */
+        public String displayName = "";
+
         public boolean blocked;
         /** Слот зарезервирован за отрядом (номер), 0 — нет. */
         public int reservedSquad;
