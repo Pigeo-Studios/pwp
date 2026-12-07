@@ -13,6 +13,7 @@ import launch_countdown
 from urllib.parse import quote as _quote
 import tournament_feed
 import clan_bridge
+import discord_link
 from discord import app_commands
 
 BASE = Path(__file__).parent.resolve()
@@ -488,6 +489,8 @@ async def _save_news_text(text: str):
 async def on_message(msg):
     if msg.author.bot:
         return
+    if await _link_from_message(msg):
+        return
     clan_id = CLAN_CHANNELS["by_channel"].get(msg.channel.id)
     if clan_id:
         # канал клана → чат клана в игре (docs/SOCIAL_PLAN.md §6.4); core проверит, что автор — боец этого клана
@@ -546,34 +549,62 @@ async def _news_poll_loop():
 
 # ── Публичный сервер (этап 10): жалобы модераторам и привязка аккаунта ──
 
-@bot.tree.command(name="link", description="Привязать аккаунт PWP: код из игры (Esc → Сообщество → Привязать Discord)")
-async def link(interaction: discord.Interaction, code: str):
-    code = code.strip()
-    if not code.isdigit() or len(code) != 6:
-        await interaction.response.send_message("Код — 6 цифр из игры (Esc → Сообщество → Привязать Discord).", ephemeral=True)
-        return
-    r = await api_post("/api/v1/discord/link", {"code": code, "discordId": str(interaction.user.id)})
+LINK_HINT = "Код — 6 цифр из игры: «Меню PWP» → «Привязать Discord». Отправьте его боту: /link 123456 или просто вставьте."
+
+
+async def _link_account(user, code, guild=None):
+    """Привязать Discord по коду из игры; ответ игроку. Из лички гильдия — DISCORD_GUILD_ID (роли выдаются и там)."""
+    r = await api_post("/api/v1/discord/link", {"code": code, "discordId": str(user.id)})
     if not r or not r.get("success"):
-        await interaction.response.send_message("Код неверный или истёк (живёт 10 минут). Запросите новый в игре.", ephemeral=True)
-        return
+        return "Код неверный или истёк (живёт 10 минут). Запросите новый в игре."
     nick = (r.get("data") or {}).get("nickname") or "?"
-    role_id = community_ids.cfg_id(config, "DISCORD_LINKED_ROLE_ID")
-    if role_id and interaction.guild:
-        role = interaction.guild.get_role(role_id)
-        member = interaction.guild.get_member(interaction.user.id)
-        if role and member:
+    guild = guild or bot.get_guild(community_ids.cfg_id(config, "DISCORD_GUILD_ID") or 0)
+    member = guild.get_member(user.id) if guild else None
+    if member:
+        role_id = community_ids.cfg_id(config, "DISCORD_LINKED_ROLE_ID")
+        role = guild.get_role(role_id) if role_id else None
+        if role:
             try:
                 await member.add_roles(role, reason=f"PWP link: {nick}")
             except Exception as e:
                 print(f"[DS] link role error: {e}")
-    await interaction.response.send_message(f"Готово: Discord привязан к игроку **{nick}**.", ephemeral=True)
-    if interaction.guild:
-        member = interaction.guild.get_member(interaction.user.id)
-        if member:
-            try:
-                await _sync_auto_roles(interaction.guild, member, nick)
-            except Exception as e:
-                print(f"[DS] автороли после /link: {e}")
+        try:
+            await _sync_auto_roles(guild, member, nick)
+        except Exception as e:
+            print(f"[DS] автороли после /link: {e}")
+    return f"Готово: Discord привязан к игроку **{nick}**."
+
+
+async def _link_from_message(msg):
+    """Привязка обычным сообщением («/link 123456» вставкой, «link 123456», в личке — просто код). True — обработано."""
+    direct = msg.guild is None
+    code = discord_link.parse_code(msg.content, direct=direct)
+    if not code and not discord_link.looks_like_link(msg.content):
+        return False
+    reply = await _link_account(msg.author, code) if code else LINK_HINT
+    if direct:
+        await msg.reply(reply)
+        return True
+    try:
+        await msg.delete()  # код одноразовый, но в общем канале ему не место
+    except Exception as e:
+        print(f"[DS] сообщение с кодом не удалено: {e}")
+    try:
+        await msg.channel.send(f"{msg.author.mention} {reply}", delete_after=20,
+                               allowed_mentions=discord.AllowedMentions(users=[msg.author]))
+    except Exception as e:
+        print(f"[DS] ответ на привязку: {e}")
+    return True
+
+
+@bot.tree.command(name="link", description="Привязать аккаунт PWP: код из игры (Меню PWP → Привязать Discord)")
+async def link(interaction: discord.Interaction, code: str):
+    code = discord_link.parse_code(code, direct=True)
+    if not code:
+        await interaction.response.send_message(LINK_HINT, ephemeral=True)
+        return
+    await interaction.response.defer(ephemeral=True)
+    await interaction.followup.send(await _link_account(interaction.user, code, interaction.guild), ephemeral=True)
 
 
 # ── Сообщество: раскладка сервера (bots/discord_layout.json, discord_setup.py) ──

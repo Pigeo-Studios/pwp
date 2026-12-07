@@ -394,5 +394,25 @@ class NewsLookTest(unittest.TestCase):
         self.assertTrue(set(news_feed.PING_ROLE_KEYS.values()) <= keys)
 
 
+class DiscordLinkTest(unittest.TestCase):
+    def test_pasted_command_and_text(self):
+        import discord_link as dl
+        for t in ("/link 123456", "link 123456", "!link 123456", " Линк: 123456 ", "привязать 123456", "/ link 123456"):
+            self.assertEqual("123456", dl.parse_code(t), t)
+
+    def test_bare_code_only_in_dm(self):
+        import discord_link as dl
+        self.assertEqual("654321", dl.parse_code("654321", direct=True))
+        self.assertIsNone(dl.parse_code("654321"))  # в общем канале цифры — обычный разговор
+
+    def test_not_a_link(self):
+        import discord_link as dl
+        for t in ("", None, "link 12345", "link 1234567", "кинь link 123456", "ссылка на link pls"):
+            self.assertIsNone(dl.parse_code(t), t)
+        self.assertTrue(dl.looks_like_link("/link abc"))
+        self.assertFalse(dl.looks_like_link("линкор потонул"))
+        self.assertFalse(dl.looks_like_link("привет"))
+
+
 if __name__ == "__main__":
     unittest.main()

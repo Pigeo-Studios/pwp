@@ -24,6 +24,7 @@ LEGACY = "go:legacy"
 ADMIN = "screen:admin"
 CANCEL = "nav:cancel"
 PW_DELETE = "pw:del"
+COPY = "copy:"  # = screens.base.COPY: кнопка «скопировать текст» (не callback)
 
 REPO_LATEST = "https://github.com/Pigeo-Studios/Pwpfiles/releases/latest"
 
@@ -132,11 +133,14 @@ def own_password(repeat=False, error=None, back=CANCEL):
 
 def password_message(nick, password):
     """Отдельное сообщение с паролем (не карточка: карточка меняется, пароль не должен пропасть)."""
+    # Без спойлера: тап по <code> под спойлером только раскрывает его и не копирует. Кнопки copy_text — надёжно на
+    # всех клиентах; само сообщение игрок удаляет кнопкой.
     return (f"🔑 <b>Данные для входа в лаунчер</b>\n\n"
             f"Логин: <code>{e(nick)}</code>\n"
-            f"Пароль: <tg-spoiler><code>{e(password)}</code></tg-spoiler>\n\n"
-            "Нажмите на пароль, чтобы увидеть и скопировать. Сохраните его — потом удалите это сообщение."), \
-        [[("🗑 Я сохранил — удалить", PW_DELETE)]]
+            f"Пароль: <code>{e(password)}</code>\n\n"
+            "Скопируйте кнопками ниже или нажатием на текст. Сохраните пароль — потом удалите это сообщение."), \
+        [[("📋 Логин", COPY + str(nick)), ("📋 Пароль", COPY + str(password))],
+         [("🗑 Я сохранил — удалить", PW_DELETE)]]
 
 
 def reg_done(nick, links=None, site_url="", notify_on=False, generated=False):

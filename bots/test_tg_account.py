@@ -19,7 +19,7 @@ def all_buttons(card):
 
 
 def callbacks(card):
-    return [d for _, d in all_buttons(card) if not d.startswith("http")]
+    return [d for _, d in all_buttons(card) if not d.startswith(("http", cards.COPY))]
 
 
 class RulesTest(unittest.TestCase):
@@ -106,10 +106,15 @@ class CardsTest(unittest.TestCase):
         # без ссылок core — лаунчер всё равно есть (последний релиз)
         self.assertEqual(cards.REPO_LATEST, cards.reg_done("Ivan", None)[1][0][0][1])
 
-    def test_password_message_spoiler_and_delete(self):
+    def test_password_message_copy_and_delete(self):
         text, rows = cards.password_message("Ivan", "Ab3<x")
-        self.assertIn("<tg-spoiler><code>Ab3&lt;x</code></tg-spoiler>", text)
-        self.assertEqual(cards.PW_DELETE, rows[0][0][1])
+        self.assertIn("<code>Ab3&lt;x</code>", text)
+        self.assertNotIn("tg-spoiler", text)  # спойлер съедает тап — код не копируется
+        self.assertEqual([("📋 Логин", "copy:Ivan"), ("📋 Пароль", "copy:Ab3<x")], rows[0])
+        self.assertEqual(cards.PW_DELETE, rows[1][0][1])
+        buttons = as_rows(rows)
+        self.assertEqual("Ab3<x", buttons[0][1].copy_text.text)
+        self.assertIsNone(buttons[0][1].callback_data)
 
     def test_menu_admin_row(self):
         self.assertNotIn(cards.ADMIN, callbacks(cards.menu("n")))

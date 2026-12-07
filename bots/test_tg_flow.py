@@ -181,7 +181,8 @@ class FlowTest(unittest.TestCase):
         self.click("reg:gen", uid=2)
         pw = self.core.players[2]["password"]
         msg = self.bot.sent[-1]
-        self.assertIn(f"<tg-spoiler><code>{pw}</code></tg-spoiler>", msg[1])  # отдельным сообщением
+        self.assertIn(f"Пароль: <code>{pw}</code>", msg[1])  # отдельным сообщением, без спойлера
+        self.assertIn(pw, str(msg[2]))  # кнопка «📋 Пароль» (copy_text)
         self.assertIn(cards.PW_DELETE, str(msg[2]))
         self.click(cards.PW_DELETE, uid=2, message_id=msg[0])
         self.assertIn("q", self.bot.deleted)

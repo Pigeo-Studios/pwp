@@ -1,5 +1,6 @@
-from telegram import InlineKeyboardButton, InlineKeyboardMarkup
+from telegram import CopyTextButton, InlineKeyboardButton, InlineKeyboardMarkup
 
+COPY = "copy:"  # данные кнопки «copy:<текст>» — кнопка копирования в буфер (Bot API copy_text, до 256 символов)
 NAV_BACK = "nav:back"
 NAV_HOME = "nav:home"
 NAV_CANCEL = "nav:cancel"
@@ -17,11 +18,13 @@ def back_row():
     return [btn("⬅ Назад", NAV_BACK), btn("🏠 Главная", NAV_HOME)]
 
 def _button(b):
-    """Кнопка из кортежа карточки (подпись, данные): http(s):// — ссылка, иначе callback_data."""
+    """Кнопка из кортежа карточки (подпись, данные): http(s):// — ссылка, «copy:» — копирование, иначе callback_data."""
     if isinstance(b, tuple):
         label, data = b
         if str(data).startswith(("http://", "https://")):
             return InlineKeyboardButton(label, url=data)
+        if str(data).startswith(COPY):
+            return InlineKeyboardButton(label, copy_text=CopyTextButton(str(data)[len(COPY):]))
         return InlineKeyboardButton(label, callback_data=data)
     return b
 
