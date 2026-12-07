@@ -108,6 +108,14 @@ public final class CoreUiFixtures {
         UiGallery.register(
                 "core.tournaments.bracket",
                 () -> com.pwp.coreclient.social.PWPTournamentScreen.preview(false, false, "BRACKET"));
+        // справка «как это работает» (кланы и турниры): шаги турнира, «Что делать», пустой список, справка клана
+        UiGallery.register(
+                "core.tournaments.howto",
+                () -> com.pwp.coreclient.social.PWPTournamentScreen.preview(UiGallery.longStrings(), false, "HOWTO"));
+        UiGallery.register(
+                "core.tournaments.open", () -> com.pwp.coreclient.social.PWPTournamentScreen.previewSelected(2, null));
+        UiGallery.register("core.tournaments.empty", com.pwp.coreclient.social.PWPTournamentScreen::previewEmpty);
+        UiGallery.register("core.clan.help", com.pwp.coreclient.social.PWPClanScreen::previewHelp);
         UiGallery.register(
                 "core.tournaments.judge",
                 () -> com.pwp.coreclient.social.PWPTournamentScreen.preview(false, true, "JUDGE"));

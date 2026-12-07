@@ -8,7 +8,6 @@ import com.pigeostudios.pwp.warfare.data.state.WarfareData;
 import com.pigeostudios.pwp.warfare.data.state.WarfareKeys;
 import com.pigeostudios.pwp.warfare.network.PacketHandler;
 import com.pigeostudios.pwp.warfare.server.MarkerManager;
-import com.pigeostudios.pwp.warfare.server.PathManager;
 import com.pigeostudios.pwp.warfare.squad.SquadActions;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import net.minecraft.ChatFormatting;
@@ -150,7 +149,6 @@ public final class MatchCommands {
         // остаются на старой фракции и мерцают (ClientSkinManager.applyAllSkins)
         PacketHandler.broadcastPlayerSkin(player);
         MarkerManager.syncToPlayer(player);
-        PathManager.syncToPlayer(player);
         syncDataToAll(level, data);
         PacketHandler.syncSquadsAll(data.squadRegistry.squads);
         if (data.match.isGameStarted) {

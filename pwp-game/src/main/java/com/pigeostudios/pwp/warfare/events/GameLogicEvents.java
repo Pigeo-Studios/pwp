@@ -49,7 +49,6 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -407,10 +406,6 @@ public class GameLogicEvents {
                     boolean squadsChanged = false;
 
                     for (WarfareWorldData.Squad squad : data.squadRegistry.squads) {
-                        if (squad.rhombusMarkers.removeIf(rm -> now >= rm.expiryTick)) {
-                            squadsChanged = true;
-                        }
-
                         if (squad.rallyPos != null && squad.rallyExpiryTick != -1L && now >= squad.rallyExpiryTick) {
                             if (level.isLoaded(squad.rallyPos)) {
                                 if (level.getBlockEntity(squad.rallyPos) instanceof RallyPointBlockEntity rbe) {
@@ -1020,7 +1015,9 @@ public class GameLogicEvents {
 
         for (WarfareWorldData.HubInfo hub : data.structures.hubs) {
             if (hub.constructed && hub.dimension != null && hub.dimension.equals(dimKey) && level.isLoaded(hub.pos)) {
-                boolean nowBlocked = getEnemyCount(level, hub.pos, hub.team, hubRadius) >= hubEnemiesRequired;
+                // спавн выключают враги рядом и рация ниже 75 % / горящая (FobRadio, как в Squad)
+                boolean nowBlocked = getEnemyCount(level, hub.pos, hub.team, hubRadius) >= hubEnemiesRequired
+                        || (level.getBlockEntity(hub.pos) instanceof HubBlockEntity radio && !radio.spawnAllowed());
                 if (hub.isBlocked != nowBlocked) {
                     hub.isBlocked = nowBlocked;
                     changed = true;
@@ -1092,7 +1089,7 @@ public class GameLogicEvents {
                 pos -> level.isLoaded(pos) ? !(level.getBlockState(pos).getBlock() instanceof RallyPointBlock) : false);
     }
 
-    static int getEnemyCount(ServerLevel level, BlockPos pos, String allyTeamName, int radius) {
+    public static int getEnemyCount(ServerLevel level, BlockPos pos, String allyTeamName, int radius) {
         AABB checkArea = new AABB(pos).inflate(radius);
         List<ServerPlayer> enemies = level.getEntitiesOfClass(ServerPlayer.class, checkArea);
         int count = 0;
@@ -1266,13 +1263,8 @@ public class GameLogicEvents {
 
         String currentDim = level.dimension().location().toString();
 
+        DownedHandler.clearKicked(); // новый бой — исключённые за тимкиллы снова могут зайти
         for (ServerPlayer player : level.players()) {
-            if (WarfareData.of(player).getBoolean(WarfareKeys.TEAM_KILL_SPECTATOR)) {
-                WarfareData.of(player).remove(WarfareKeys.TEAM_KILL_SPECTATOR);
-                WarfareData.of(player).remove(WarfareKeys.TEAM_KILLS);
-                WarfareData.of(player).remove(WarfareKeys.BASE_RESTRICTED_UNTIL);
-                player.setGameMode(GameType.SURVIVAL);
-            }
 
             if (!player.isCreative() && !player.isSpectator()) {
                 if (WarfareData.of(player).getBoolean(WarfareKeys.IS_DOWNED)) {

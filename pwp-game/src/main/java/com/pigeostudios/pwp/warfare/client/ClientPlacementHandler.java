@@ -17,6 +17,7 @@ import com.pigeostudios.pwp.warfare.config.WarfareConfig;
 import com.pigeostudios.pwp.warfare.item.ModItems;
 import com.pigeostudios.pwp.warfare.network.PacketBuildRequest;
 import com.pigeostudios.pwp.warfare.network.PacketHandler;
+import com.pigeostudios.pwp.warfare.server.FcpEmplacements;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -186,6 +187,17 @@ public class ClientPlacementHandler {
                                                         .setValue(TOWConstructionBlock.FACING, Direction.NORTH))
                                                 .setValue(TOWConstructionBlock.VALID, isValid);
                                 renderGhostBlock(mc, towState, pose, 0, 0, 0);
+                            } else if (structureId >= 26 && structureId <= 28) {
+                                FcpEmplacements.Kind fcp = FcpEmplacements.of(
+                                        com.pigeostudios.pwp.warfare.build.Structure.byWireId(structureId));
+                                if (fcp != null)
+                                    renderGhostBlock(
+                                            mc,
+                                            FcpEmplacements.blockState(fcp, Direction.NORTH, isValid),
+                                            pose,
+                                            0,
+                                            0,
+                                            0);
                             } else if (structureId == 13) {
                                 BlockState wireState = (BlockState)
                                         ((BlockState) ((BlockState) ((Block) ModBlocks.BARBED_WIRE_BLOCK.get())
@@ -428,6 +440,10 @@ public class ClientPlacementHandler {
 
         if (structureId == 24) {
             cost = (Integer) WarfareConfig.REB_BUILD_COST.get();
+        }
+
+        if (structureId >= 26 && structureId <= 28) {
+            cost = FcpEmplacements.cost(com.pigeostudios.pwp.warfare.build.Structure.byWireId(structureId));
         }
 
         if (structureId == 25) {

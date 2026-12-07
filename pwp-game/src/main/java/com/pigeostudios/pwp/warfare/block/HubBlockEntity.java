@@ -1,6 +1,8 @@
 package com.pigeostudios.pwp.warfare.block;
 
+import com.pigeostudios.pwp.warfare.build.BuildStages;
 import com.pigeostudios.pwp.warfare.build.FobDamage;
+import com.pigeostudios.pwp.warfare.build.FobRadio;
 import com.pigeostudios.pwp.warfare.client.ClientHooks;
 import com.pigeostudios.pwp.warfare.config.WarfareConfig;
 import com.pigeostudios.pwp.warfare.network.PacketHandler;
@@ -92,16 +94,19 @@ public class HubBlockEntity extends BlockEntity {
         return true;
     }
 
-    /** Урон от взрыва или пули; на нуле радио уничтожено (штраф и сообщение — {@code HubBlock.onRemove}). */
+    /**
+     * Урон от взрыва или пули (свои рацию не бьют — {@code FobDamageEvents}). Рация на нуле не исчезает, а горит
+     * ({@link FobRadio}); горящую огнём больше не добить — только догорит или её отстроят.
+     */
     public void takeDamage(ServerLevel level, float amount) {
-        if (amount <= 0 || this.isRemoved()) return;
+        if (amount <= 0 || this.isRemoved() || this.isBurning()) return;
         int max = WarfareConfig.FOB_HEALTH.get();
         float before = this.damageTaken;
-        this.damageTaken = before + amount;
+        this.damageTaken = Math.min(max, before + amount);
         this.healthPercent = FobDamage.percent(this.damageTaken, max);
         this.setChanged();
-        if (this.damageTaken >= max) {
-            level.destroyBlock(this.worldPosition, false);
+        if (FobRadio.atZero(this.wear())) {
+            this.startBleed(level);
             return;
         }
         if (FobDamage.needsSync(before, this.damageTaken, max)) {
@@ -119,6 +124,11 @@ public class HubBlockEntity extends BlockEntity {
     }
 
     public void addDismantleProgress(boolean isEnemy) {
+        if (this.isBurning()) {
+            // горящую рацию враг не копает (Squad); свои — сносят её без потери тикетов
+            if (!isEnemy) this.bleedDiggers++;
+            return;
+        }
         if (this.dismantleProgress < 2400) {
             this.activeDiggers++;
             this.dismantleMultiplier = isEnemy ? 0.5F : 1.0F;
@@ -127,8 +137,105 @@ public class HubBlockEntity extends BlockEntity {
     }
 
     public void addCreativeDismantleProgress() {
+        if (this.isBurning()) {
+            this.bleedDig = FobRadio.BLEED_DIG_TICKS;
+            return;
+        }
         this.dismantleProgress = Math.min(this.dismantleProgress + 50, 2400);
         this.setChanged();
+    }
+
+    // ================================================================ рация как в Squad (FobRadio)
+
+    /** До какого тика мира горит рация (NBT «BleedUntil»); 0 — не горит. */
+    private long bleedUntil = 0L;
+    /** Свои с лопатой (ЛКМ) по горящей рации в этот тик и сколько тиков уже сносят (в памяти). */
+    private int bleedDiggers = 0;
+
+    private int bleedDig = 0;
+
+    /** Износ рации 0..1: подкоп/разбор лопатой + потерянная прочность ({@link FobRadio#wear}). */
+    public float wear() {
+        return FobRadio.wear(this.dismantleProgress, MAX_PROGRESS, this.healthPercent);
+    }
+
+    public boolean isBurning() {
+        return this.bleedUntil > 0L;
+    }
+
+    /** Секунд до конца горения (клиенту — по тикам мира). */
+    public int bleedSecondsLeft() {
+        return this.level == null ? 0 : FobRadio.secondsLeft(GameClock.worldTicks(this.level), this.bleedUntil);
+    }
+
+    /** Можно ли спавниться по состоянию рации: достроена, не горит, прочность не ниже 75 %. */
+    public boolean spawnAllowed() {
+        boolean constructed = this.getBlockState().hasProperty(HubBlock.CONSTRUCTED)
+                && this.getBlockState().getValue(HubBlock.CONSTRUCTED);
+        return FobRadio.spawnAllowed(constructed, this.isBurning(), this.wear());
+    }
+
+    /** Враг довёл рацию до нуля — горит {@link FobRadio#BLEED_SECONDS} с; своим — тревога. */
+    private void startBleed(ServerLevel level) {
+        if (this.isBurning()) return;
+        this.bleedUntil = FobRadio.bleedUntil(GameClock.worldTicks(level));
+        this.bleedDig = 0;
+        this.setChanged();
+        level.sendBlockUpdated(this.worldPosition, this.getBlockState(), this.getBlockState(), 3);
+        this.alertTeam(
+                level,
+                Component.translatable(
+                        "pwpwarfare.msg.fob.burning",
+                        this.worldPosition.getX(),
+                        this.worldPosition.getZ(),
+                        FobRadio.BLEED_SECONDS));
+        this.syncSpawn(level, this.worldPosition);
+    }
+
+    /** Тик горящей рации: снесли свои / отстроили / догорела. */
+    private void tickBleed(ServerLevel level, BlockPos pos, long now) {
+        this.bleedDig = this.bleedDiggers > 0 ? this.bleedDig + 1 : Math.max(0, this.bleedDig - 1);
+        this.bleedDiggers = 0;
+        this.activeDiggers = 0;
+        if (this.bleedDig >= FobRadio.BLEED_DIG_TICKS) {
+            // свои снесли горящую рацию — без потери тикетов; очки — врагу, который довёл её до нуля
+            this.wasDismantled = true;
+            if (!"NEUTRAL".equals(this.teamOwner))
+                com.pigeostudios.pwp.warfare.stats.MatchStatsTracker.get()
+                        .recordStructureKilled(level, pos, this.teamOwner, true);
+            level.destroyBlock(pos, false);
+            return;
+        }
+        if (FobRadio.saved(this.wear())) {
+            this.bleedUntil = 0L;
+            this.setChanged();
+            level.sendBlockUpdated(pos, this.getBlockState(), this.getBlockState(), 3);
+            tellTeam(
+                    level,
+                    this.teamOwner,
+                    Component.translatable("pwpwarfare.msg.fob.saved", pos.getX(), pos.getZ()),
+                    ChatFormatting.GREEN);
+            this.syncSpawn(level, pos);
+            return;
+        }
+        if (now >= this.bleedUntil) {
+            level.destroyBlock(pos, false); // догорела: тикеты, очки врагу, снос построек — HubBlock.onRemove
+            return;
+        }
+        if (now % 10L == 0L) {
+            level.sendParticles(
+                    ParticleTypes.LARGE_SMOKE,
+                    pos.getX() + 0.5,
+                    pos.getY() + 1.0,
+                    pos.getZ() + 0.5,
+                    3,
+                    0.3,
+                    0.2,
+                    0.3,
+                    0.02);
+            level.sendParticles(
+                    ParticleTypes.FLAME, pos.getX() + 0.5, pos.getY() + 0.8, pos.getZ() + 0.5, 4, 0.3, 0.2, 0.3, 0.01);
+        }
     }
 
     public void setTeam(String team) {
@@ -262,15 +369,14 @@ public class HubBlockEntity extends BlockEntity {
         }
 
         if (level.isClientSide) {
-            if ((Boolean) state.getValue(HubBlock.CONSTRUCTED)) {
+            // гул рации — у достроенной и не горящей
+            if ((Boolean) state.getValue(HubBlock.CONSTRUCTED) && !entity.isBurning()) {
                 entity.handleSoundClient();
             }
         } else if (!(Boolean) state.getValue(HubBlock.CONSTRUCTED)) {
-            if (state.getValue(HubBlock.BUILD_STAGE) == 0) {
-                level.setBlock(pos, (BlockState) state.setValue(HubBlock.BUILD_STAGE, 1), 3);
-            }
-
+            // чертёж — голограмма до первого удара лопатой (BuildStages.building), без мигания «чертёж → каркас»
             if (entity.activeDiggers > 0 || entity.currentProgress > 0) {
+                boolean working = entity.activeDiggers > 0;
                 if (entity.activeDiggers > 0) {
                     float speed = entity.activeDiggers == 1
                             ? 1.0F
@@ -313,58 +419,105 @@ public class HubBlockEntity extends BlockEntity {
                         }
                     }
                 } else {
-                    int newStage = entity.currentProgress >= 1200 ? 2 : 1;
+                    int newStage = BuildStages.building(entity.currentProgress, MAX_PROGRESS);
                     if (state.getValue(HubBlock.BUILD_STAGE) != newStage) {
                         level.setBlock(pos, (BlockState) state.setValue(HubBlock.BUILD_STAGE, newStage), 3);
                     }
                 }
 
-                if (GameClock.worldTicks(level) % 5L == 0L || entity.currentProgress >= 2400) {
+                if (BuildStages.shouldSync(
+                        GameClock.worldTicks(level), working, entity.currentProgress >= MAX_PROGRESS)) {
                     level.sendBlockUpdated(pos, state, state, 3);
                 }
             }
 
             entity.activeDiggers = 0;
         } else {
-            // Миграция старых сейвов: построенный хаб без стадии -> полная стадия
-            if (state.getValue(HubBlock.BUILD_STAGE) == 0 && entity.dismantleProgress == 0) {
-                level.setBlock(pos, (BlockState) state.setValue(HubBlock.BUILD_STAGE, 2), 3);
+            ServerLevel sl = (ServerLevel) level;
+            long now = GameClock.worldTicks(level);
+            if (entity.isBurning()) {
+                entity.tickBleed(sl, pos, now);
+                return;
+            }
+            boolean working = entity.activeDiggers > 0;
+            if (working) {
+                float speed = entity.activeDiggers == 1
+                        ? 1.0F
+                        : (entity.activeDiggers == 2 ? 1.34F : (entity.activeDiggers == 3 ? 2.0F : 4.0F));
+                float multiplier = ((Double) WarfareConfig.DIGGING_SPEED_MULTIPLIER.get()).floatValue();
+                speed *= multiplier;
+                speed *= entity.dismantleMultiplier;
+                entity.dismantleProgress = Math.min(MAX_PROGRESS, entity.dismantleProgress + (int) Math.ceil(speed));
+                entity.setChanged();
             }
 
-            if (entity.activeDiggers > 0 || entity.dismantleProgress > 0) {
-                if (entity.activeDiggers > 0) {
-                    float speed = entity.activeDiggers == 1
-                            ? 1.0F
-                            : (entity.activeDiggers == 2 ? 1.34F : (entity.activeDiggers == 3 ? 2.0F : 4.0F));
-                    float multiplier = ((Double) WarfareConfig.DIGGING_SPEED_MULTIPLIER.get()).floatValue();
-                    speed *= multiplier;
-                    speed *= entity.dismantleMultiplier;
-                    entity.dismantleProgress = entity.dismantleProgress + (int) Math.ceil(speed);
-                    entity.setChanged();
-                }
-
-                if (entity.dismantleProgress >= 2400) {
-                    entity.dismantleProgress = 2400;
-                    entity.handleDismantleComplete(level, pos, state);
+            float wear = entity.wear();
+            if (FobRadio.atZero(wear)) {
+                if (entity.dismantleMultiplier < 1.0F) {
+                    // враг довёл рацию до нуля — не исчезает, а горит (Squad)
+                    entity.startBleed(sl);
                 } else {
-                    // Стадии при разборке идут в обратном порядке
-                    int newStage = entity.dismantleProgress >= 1600 ? 0 : (entity.dismantleProgress >= 800 ? 1 : 2);
-                    if (state.getValue(HubBlock.BUILD_STAGE) != newStage) {
-                        level.setBlock(pos, (BlockState) state.setValue(HubBlock.BUILD_STAGE, newStage), 3);
-                    }
+                    // свои разобрали целиком — сразу и без тикетов
+                    entity.handleDismantleComplete(level, pos, state);
+                    entity.activeDiggers = 0;
+                    entity.dismantleMultiplier = 1.0F;
+                    return;
                 }
-
-                if (GameClock.worldTicks(level) % 5L == 0L || entity.dismantleProgress >= 2400) {
-                    level.sendBlockUpdated(pos, state, state, 3);
-                }
+            } else if (BuildStages.shouldSync(now, working, false)) {
+                level.sendBlockUpdated(pos, state, state, 3);
             }
+
+            // Вид — по износу рации (подкоп + огонь), обратно стройке; починили — стадия возвращается.
+            // Старые сейвы (построен, стадия 0, износа нет) — тоже сюда: полная стадия.
+            int newStage = BuildStages.dismantling(Math.round(wear * MAX_PROGRESS), MAX_PROGRESS);
+            if (state.getValue(HubBlock.BUILD_STAGE) != newStage) {
+                level.setBlock(pos, (BlockState) state.setValue(HubBlock.BUILD_STAGE, newStage), 3);
+            }
+            entity.syncSpawn(sl, pos);
 
             // враг подкапывает радио — тревога команде ФОБа, как в Squad (этап 17e)
-            if (entity.activeDiggers > 0 && entity.dismantleMultiplier < 1.0F && level instanceof ServerLevel sl) {
+            if (entity.activeDiggers > 0 && entity.dismantleMultiplier < 1.0F) {
                 entity.alertDigging(sl, pos);
             }
             entity.activeDiggers = 0;
             entity.dismantleMultiplier = 1.0F;
+        }
+    }
+
+    /** Последнее «спавн по рации можно», записанное в реестр (null — после загрузки ещё не сверяли). */
+    private Boolean spawnOn = null;
+
+    /**
+     * Спавн на ФОБе по состоянию рации ({@link FobRadio#spawnAllowed}) — в {@code HubInfo.isBlocked} (его же ставят
+     * враги рядом, {@code GameLogicEvents}): экран возрождения и карта видят ФОБ заблокированным. Своим — строка в чат.
+     */
+    private void syncSpawn(ServerLevel level, BlockPos pos) {
+        boolean now = this.spawnAllowed();
+        if (this.spawnOn != null && this.spawnOn == now) return;
+        boolean announce = this.spawnOn != null;
+        this.spawnOn = now;
+        WarfareWorldData data = WarfareWorldData.get(level);
+        for (WarfareWorldData.HubInfo h : data.structures.hubs) {
+            if (!h.pos.equals(pos)) continue;
+            boolean blocked = !now
+                    || com.pigeostudios.pwp.warfare.events.GameLogicEvents.getEnemyCount(
+                                    level, pos, h.team, WarfareConfig.HUB_BLOCK_RADIUS.get())
+                            >= WarfareConfig.HUB_BLOCK_ENEMY_COUNT.get();
+            if (h.isBlocked != blocked) {
+                h.isBlocked = blocked;
+                data.setDirty();
+                PacketHandler.sendToAllClients(level, data);
+            }
+            break;
+        }
+        // горение объявляет startBleed; здесь — «повреждён» и «снова работает»
+        if (announce && !this.isBurning() && !"NEUTRAL".equals(this.teamOwner)) {
+            String key = now ? "pwpwarfare.msg.fob.online" : "pwpwarfare.msg.fob.offline";
+            tellTeam(
+                    level,
+                    this.teamOwner,
+                    Component.translatable(key, pos.getX(), pos.getZ()),
+                    now ? ChatFormatting.GREEN : ChatFormatting.YELLOW);
         }
     }
 
@@ -425,8 +578,9 @@ public class HubBlockEntity extends BlockEntity {
                 this.wasDismantled = true;
                 com.pigeostudios.pwp.warfare.stats.BuildCredit.dismantledByOwnTeam(level, pos);
                 com.pigeostudios.pwp.warfare.stats.MatchStatsTracker.get().forgetStructure(level, pos);
-                if (!hubTeam.equals("NEUTRAL")) {
-                    int penalty = 10;
+                // как в Squad: свои разобрали рацию — без потери тикетов (fobDismantlePenalty, по умолчанию 0)
+                int penalty = WarfareConfig.FOB_DISMANTLE_PENALTY.get();
+                if (!hubTeam.equals("NEUTRAL") && penalty > 0) {
                     if (hubTeam.equalsIgnoreCase("BLUE")) {
                         data.match.blueTickets = Math.max(0, data.match.blueTickets - penalty);
                         tellTeam(
@@ -503,6 +657,7 @@ public class HubBlockEntity extends BlockEntity {
         tag.putInt("DismantleProgress", this.dismantleProgress);
         tag.putFloat("Damage", this.damageTaken);
         tag.putInt("HealthPercent", this.healthPercent);
+        tag.putLong("BleedUntil", this.bleedUntil);
     }
 
     public void load(CompoundTag tag) {
@@ -543,6 +698,7 @@ public class HubBlockEntity extends BlockEntity {
             this.damageTaken = tag.getFloat("Damage");
             this.healthPercent = tag.getInt("HealthPercent");
         }
+        this.bleedUntil = tag.getLong("BleedUntil");
     }
 
     public CompoundTag getUpdateTag() {

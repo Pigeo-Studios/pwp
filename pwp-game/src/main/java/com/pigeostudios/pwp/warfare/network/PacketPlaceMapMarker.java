@@ -81,7 +81,8 @@ public class PacketPlaceMapMarker {
                             strikePos,
                             "Artillery Request",
                             team,
-                            GameClock.worldTicks(level) + ArtyRequests.LIFE_TICKS));
+                            GameClock.worldTicks(level)
+                                    + com.pigeostudios.pwp.warfare.map.MapMarks.Kind.ART_REQUEST.life));
                     int cmdId = team.equals("BLUE") ? data.squadRegistry.blueCMDId : data.squadRegistry.redCMDId;
 
                     for (ServerPlayer p : level.players()) {

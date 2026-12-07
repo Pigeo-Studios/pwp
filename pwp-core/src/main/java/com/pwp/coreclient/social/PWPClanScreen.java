@@ -33,7 +33,8 @@ import org.slf4j.LoggerFactory;
  * «Клан» ({@code docs/SOCIAL_PLAN.md} §2.7, роли — {@code docs/CLAN_ROLES_PLAN.md}). В клане: шапка с крупным тегом,
  * плашка объявления (или заморозки/мута), вкладки «Состав», «Чат», «Прогресс», «Вызовы», «Заявки» и «Журнал»
  * (офицер+), «Настройки» (офицер+: объявление; заместитель+: описание, набор, цвет; глава: имя, роспуск), «Кланы».
- * Без клана: приглашения плашкой, «Кланы» (поиск, заявка с «о себе») и «Создать». Что можно с бойцом — только
+ * Без клана: приглашения плашкой, «Зачем клан» (справка {@link SocialHelp}), «Кланы» (поиск, заявка с «о себе») и
+ * «Создать»; в клане справка — кнопка «Справка» в шапке (вкладок и так до восьми). Что можно с бойцом — только
  * {@code ClanPermissions.menuFor} (та же таблица, что в core); недоступное — серым с причиной в подсказке. Права
  * проверяет core. Превью: {@code /pwpui open core.clan}.
  */
@@ -45,6 +46,7 @@ public class PWPClanScreen extends SocialScreen {
     private static final long CONFIRM_MS = 3000;
 
     private enum Tab {
+        ABOUT,
         MEMBERS,
         CHAT,
         PROGRESS,
@@ -108,6 +110,12 @@ public class PWPClanScreen extends SocialScreen {
     private Component caption = Component.empty();
     private Rect caption2Rect = Rect.of(0, 0, 0, 0);
     private Component caption2 = Component.empty();
+    /** Справка: без клана — вкладка «Зачем клан», в клане — кнопка «Справка» в шапке (вкладок и так до восьми). */
+    private Rect helpRect = Rect.of(0, 0, 0, 0);
+
+    private List<SocialHelp.Item> help = List.of();
+    private int helpScroll;
+    private boolean helpOpen;
 
     public PWPClanScreen(Screen parent) {
         this(parent, false);
@@ -126,6 +134,13 @@ public class PWPClanScreen extends SocialScreen {
         s.previewList = ClientClan.fixtureList();
         s.previewJournal = ClientClan.fixtureJournal();
         if (tab != null) s.tab = Tab.valueOf(tab);
+        return s;
+    }
+
+    /** Превью открытой «Справки» в клане. */
+    public static PWPClanScreen previewHelp() {
+        PWPClanScreen s = preview(true, false, null);
+        s.helpOpen = true;
         return s;
     }
 
@@ -195,6 +210,7 @@ public class PWPClanScreen extends SocialScreen {
             if (s.clan().can(com.pwp.api.social.ClanRules.Action.SET_MOTD)) out.add(Tab.SETTINGS);
             out.add(Tab.CLANS);
         } else {
+            out.add(Tab.ABOUT);
             out.add(Tab.CLANS);
             out.add(Tab.CREATE);
         }
@@ -214,6 +230,7 @@ public class PWPClanScreen extends SocialScreen {
         Font font = Minecraft.getInstance().font;
         int bh = Spacing.BUTTON_SMALL_HEIGHT;
         captionRect = Rect.of(0, 0, 0, 0);
+        helpRect = Rect.of(0, 0, 0, 0);
         caption2Rect = Rect.of(0, 0, 0, 0);
         inviteRect = Rect.of(0, 0, 0, 0);
         headRect = Rect.of(0, 0, 0, 0);
@@ -231,8 +248,19 @@ public class PWPClanScreen extends SocialScreen {
         if (tab == null || !tabs.contains(tab)) tab = tabs.get(0);
         Rect body = r;
         if (s.clan() != null) {
-            headRect = Rect.of(r.x(), r.y(), r.w(), font.lineHeight * 2 + Spacing.SM);
-            body = Rect.of(r.x(), headRect.bottom() + Spacing.XS, r.w(), r.h() - headRect.h() - Spacing.XS);
+            int headH = font.lineHeight * 2 + Spacing.SM;
+            int helpW = Math.max(60, Math.min(Spacing.BUTTON_WIDTH, r.w() / 5));
+            add(
+                    new UIButton(Component.translatable("pwp_core.clan.help.button"), () -> {
+                                helpOpen = !helpOpen;
+                                helpScroll = 0;
+                                rebuildWidgets();
+                            })
+                            .style(helpOpen ? UIButton.Style.ACCENT : UIButton.Style.DARK)
+                            .icon(UIIcon.INFO),
+                    Rect.of(r.right() - helpW, r.y() + (headH - bh) / 2, helpW, bh));
+            headRect = Rect.of(r.x(), r.y(), r.w() - helpW - Spacing.SM, headH);
+            body = Rect.of(r.x(), r.y() + headH + Spacing.XS, r.w(), r.h() - headH - Spacing.XS);
             if (!draftLoaded) {
                 descField.value(s.clan().description());
                 motdField.value(s.clan().manage().motd());
@@ -254,6 +282,8 @@ public class PWPClanScreen extends SocialScreen {
         for (Tab t : tabs) labels.add(tabLabel(t, s));
         UITabs tabsW = new UITabs(body.x(), body.y(), body.w(), labels, i -> {
             tab = tabs.get(i);
+            helpOpen = false;
+            helpScroll = 0;
             ticks = CHAT_POLL_TICKS;
             listRequested = false;
             journalRequested = false;
@@ -264,7 +294,13 @@ public class PWPClanScreen extends SocialScreen {
         layer.add(tabsW);
         int th = Spacing.BUTTON_TAB_HEIGHT + Spacing.SM;
         Rect content = Rect.of(body.x(), body.y() + th, body.w(), body.h() - th);
+        if (helpOpen && s.clan() != null) {
+            helpRect = content;
+            help = memberHelp(s.clan());
+            return;
+        }
         switch (tab) {
+            case ABOUT -> buildAbout(content, bh);
             case MEMBERS -> buildMembers(content, s.clan(), bh);
             case CHAT -> buildChat(content, s, bh);
             case PROGRESS -> buildProgress(content, s.clan(), bh);
@@ -1085,6 +1121,67 @@ public class PWPClanScreen extends SocialScreen {
         return com.pwp.api.social.ClanLevels.COLORS_4_LEVEL;
     }
 
+    // ───────────────────────────── справка ─────────────────────────────
+
+    /** «Зачем клан» (без клана): что даёт клан и как в него попасть, внизу — переход к поиску и созданию. */
+    private void buildAbout(Rect r, int bh) {
+        String k = "pwp_core.clan.about.";
+        help = List.of(
+                SocialHelp.Item.of(UIIcon.SHIELD, k + "tag"),
+                SocialHelp.Item.of(UIIcon.CHAT, k + "chat"),
+                SocialHelp.Item.of(UIIcon.PLAY, k + "together"),
+                SocialHelp.Item.of(UIIcon.STAR, k + "grow"),
+                SocialHelp.Item.of(UIIcon.PROFILE, k + "join"),
+                SocialHelp.Item.of(UIIcon.CHECK, k + "create"));
+        helpRect = Rect.of(r.x(), r.y(), r.w(), r.h() - bh - Spacing.XS);
+        Rect[] row = Flow.row(
+                Rect.of(r.x(), helpRect.bottom() + Spacing.XS, r.w(), bh),
+                Spacing.XS,
+                Flow.Justify.START,
+                Flow.flex(1),
+                Flow.flex(1));
+        add(
+                new UIButton(Component.translatable(k + "find"), () -> goTab(Tab.CLANS))
+                        .style(UIButton.Style.ACCENT)
+                        .icon(UIIcon.PROFILE),
+                row[0]);
+        add(
+                new UIButton(Component.translatable("pwp_core.clan.create"), () -> goTab(Tab.CREATE))
+                        .style(UIButton.Style.DARK)
+                        .icon(UIIcon.SHIELD),
+                row[1]);
+    }
+
+    private void goTab(Tab t) {
+        tab = t;
+        helpScroll = 0;
+        listRequested = false;
+        rebuildWidgets();
+    }
+
+    /** «Справка» в клане: что где в карточке и лестница ролей, со своей ролью. */
+    private static List<SocialHelp.Item> memberHelp(ClientClan.Clan c) {
+        String k = "pwp_core.clan.help.";
+        Component role = Component.translatable("pwp_core.clan.role." + c.role().toLowerCase(java.util.Locale.ROOT));
+        return List.of(
+                SocialHelp.Item.of(UIIcon.PROFILE, k + "members"),
+                SocialHelp.Item.of(UIIcon.CHAT, k + "chat"),
+                SocialHelp.Item.of(UIIcon.STAR, k + "progress"),
+                SocialHelp.Item.of(UIIcon.SHIELD, k + "challenges"),
+                SocialHelp.Item.of(UIIcon.SETTINGS, k + "officers"),
+                SocialHelp.Item.of(UIIcon.CHECK, k + "roles", role),
+                SocialHelp.Item.of(UIIcon.PLAY, k + "together"));
+    }
+
+    @Override
+    public boolean mouseScrolled(double mx, double my, double delta) {
+        if (helpRect.w() > 0 && helpRect.contains(mx, my)) {
+            helpScroll = SocialHelp.scroll(helpScroll, delta, Minecraft.getInstance().font, help, helpRect);
+            return true;
+        }
+        return super.mouseScrolled(mx, my, delta);
+    }
+
     // ───────────────────────────── рейтинг и поиск ─────────────────────────────
 
     private void buildClans(Rect r, ClientClan.State s, int bh) {
@@ -1356,6 +1453,7 @@ public class PWPClanScreen extends SocialScreen {
                     false);
         }
         if (captionRect.w() > 0) caption(g, font, caption, captionRect, PWPTheme.Text.MUTED);
+        if (helpRect.w() > 0) SocialHelp.draw(g, font, helpRect, help, helpScroll);
         if (caption2Rect.w() > 0) {
             Rect c2 = caption2Rect.h() > font.lineHeight * 2
                     ? caption2Rect

@@ -1,6 +1,7 @@
 package com.pigeostudios.pwp.warfare.block;
 
 import com.pigeostudios.pwp.warfare.entity.AGS30Entity;
+import com.pigeostudios.pwp.warfare.server.FcpEmplacements;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Direction.Plane;
@@ -36,7 +37,8 @@ public class AGSConstructionBlock extends BaseEntityBlock {
         super(Properties.of().strength(1.0F).noOcclusion());
         this.registerDefaultState(
                 (BlockState) ((BlockState) ((BlockState) this.stateDefinition.any()).setValue(FACING, Direction.NORTH))
-                        .setValue(VALID, true));
+                        .setValue(VALID, true)
+                        .setValue(FcpEmplacements.FCP, false));
     }
 
     public VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
@@ -48,7 +50,7 @@ public class AGSConstructionBlock extends BaseEntityBlock {
     }
 
     protected void createBlockStateDefinition(Builder<Block, BlockState> builder) {
-        builder.add(new Property[] {FACING, VALID});
+        builder.add(new Property[] {FACING, VALID, FcpEmplacements.FCP});
     }
 
     public RenderShape getRenderShape(BlockState state) {
@@ -69,6 +71,17 @@ public class AGSConstructionBlock extends BaseEntityBlock {
 
     // Завершает строительство - спаунит АГС-30 и удаляет блок
     public void finishConstruction(ServerLevel level, BlockPos pos, BlockState state) {
+        if (state.getValue(FcpEmplacements.FCP)) {
+            // каркас установки Frontline Combat Pack: сущность из FCP вместо своей/SBW
+            FcpEmplacements.spawn(
+                    level,
+                    pos,
+                    state.getValue(FACING),
+                    level.getBlockEntity(pos) instanceof AGSConstructionBlockEntity cbe ? cbe.getTeam() : "",
+                    FcpEmplacements.Kind.AGS);
+            level.removeBlock(pos, false);
+            return;
+        }
         AGS30Entity gun = new AGS30Entity(level, pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
         Direction facing = (Direction) state.getValue(FACING);
         float yaw = 0.0F;

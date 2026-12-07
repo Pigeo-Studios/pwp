@@ -1,9 +1,7 @@
 package com.pigeostudios.pwp.warfare.network;
 
-import com.pigeostudios.pwp.warfare.server.PathManager;
-import com.pigeostudios.pwp.warfare.util.PlayerFeedback;
+import com.pigeostudios.pwp.warfare.server.MarkerManager;
 import com.pigeostudios.pwp.warfare.world.PathPoint;
-import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -42,36 +40,17 @@ public class PacketPlacePath {
         UUID pathId = buf.readUUID();
         String team = buf.readUtf(), type = buf.readUtf();
         int squadNum = buf.readInt();
-        int size = buf.readInt();
+        int size = Math.min(buf.readInt(), com.pigeostudios.pwp.warfare.map.MapMarks.PATH_MAX_POINTS + 1);
         List<PathPoint> pts = new ArrayList<>();
         for (int i = 0; i < size; i++) pts.add(new PathPoint(buf.readDouble(), buf.readDouble()));
         return new PacketPlacePath(pathId, team, type, squadNum, pts);
     }
 
+    /** Поставить путь: право, тип (жёлтые — командиру) и команду решает {@link MarkerManager#placePath}. */
     public static void handle(PacketPlacePath msg, Supplier<NetworkEvent.Context> ctx) {
         ctx.get().enqueueWork(() -> {
             ServerPlayer p = ctx.get().getSender();
-            if (p == null) return;
-            String pName = p.getScoreboardName();
-            WarfareWorldData data = WarfareWorldData.get(p.serverLevel());
-            boolean authorized = false;
-            for (WarfareWorldData.Squad s : data.squadRegistry.squads) {
-                if (s.members.contains(pName)
-                        && (s.leader.equals(pName) || s.bravoLeader.equals(pName) || s.charlieLeader.equals(pName))) {
-                    authorized = true;
-                    break;
-                }
-            }
-            if (!authorized) {
-                PlayerFeedback.deny(p, "pwpwarfare.msg.marker.leaders_only");
-                return;
-            }
-            // команда пути — с сервера, не из пакета клиента (иначе путь «за другую команду»)
-            String team = p.getTeam() != null ? p.getTeam().getName() : "";
-            if (team.isEmpty() || msg.type.length() > 32 || msg.points.size() > 256) return;
-            PacketPlacePath safe = new PacketPlacePath(msg.pathId, team, msg.type, msg.squadNum, msg.points);
-            PathManager.add(p, safe);
-            PathManager.broadcastToTeam(p, safe);
+            if (p != null) MarkerManager.placePath(p, msg.pathId, msg.type, msg.squadNum, msg.points);
         });
         ctx.get().setPacketHandled(true);
     }

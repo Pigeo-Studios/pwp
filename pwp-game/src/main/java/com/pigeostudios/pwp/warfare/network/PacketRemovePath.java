@@ -1,8 +1,7 @@
 package com.pigeostudios.pwp.warfare.network;
 
 import com.pigeostudios.pwp.warfare.client.PathCache;
-import com.pigeostudios.pwp.warfare.server.PathManager;
-import com.pigeostudios.pwp.warfare.util.PlayerFeedback;
+import com.pigeostudios.pwp.warfare.server.MarkerManager;
 import java.util.UUID;
 import java.util.function.Supplier;
 import net.minecraft.network.FriendlyByteBuf;
@@ -28,18 +27,7 @@ public class PacketRemovePath {
         ctx.get().enqueueWork(() -> {
             if (ctx.get().getDirection().getReceptionSide().isServer()) {
                 ServerPlayer p = ctx.get().getSender();
-                if (p == null) return;
-                var stored = PathManager.findById(msg.pathId);
-                if (stored == null) return;
-                String pName = p.getScoreboardName();
-                boolean isCMD = PathManager.isTeamCMD(p, stored.team());
-                boolean isOwner = stored.owner().equals(pName);
-                if (!isOwner && !isCMD) {
-                    PlayerFeedback.deny(p, "pwpwarfare.msg.marker.not_owner");
-                    return;
-                }
-                PathManager.removeById(msg.pathId);
-                PathManager.broadcastRemovalToTeam(p, msg.pathId);
+                if (p != null) MarkerManager.removePath(p, msg.pathId);
             } else {
                 PathCache.serverPaths.remove(msg.pathId);
             }

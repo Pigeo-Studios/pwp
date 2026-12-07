@@ -121,8 +121,9 @@ public class WarfareOverlay {
         if (!com.pwp.coreclient.lobby.LobbyHud.isOnLobby() && !scoreboard) {
             TopHud.fromClient(TOP_MODEL, mc, partialTick);
             TOP.render(gui, PWPTheme.Fonts.display(), WHud.zones(), TOP_MODEL);
-            ClientRange.render(gui); // «Стрельбище»: трасса и итог заезда (стек верх-центра)
         }
+        // «Стрельбище» и танкодром лобби: трасса и итог заезда (стек верх-центра); данных нет — не рисует ничего
+        if (!scoreboard) ClientRange.render(gui);
         // боковые стеки (этап 4): голосования, арта, раненые у медика, голос; кровотечение
         // (pwp-medicine) заняло верх левого стека ещё в RenderGuiEvent.Pre. Под экраном выбора команды не рисуются:
         // плашка «СТАРТ МАТЧА» просвечивала из-под карточек команд (стенд 30.11, GUI 4) — у экрана свой таймер
@@ -277,7 +278,8 @@ public class WarfareOverlay {
                         }
 
                         buildActive = true;
-                        buildProgress = progress;
+                        buildProgress = com.pigeostudios.pwp.warfare.client.hud.BuildProgressView.of(
+                                blockHit.getBlockPos(), progress);
                         buildDestroy = finished || dismantling;
                         buildEnemy = isEnemy;
                         if (dismantling) {

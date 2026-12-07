@@ -1,5 +1,6 @@
 package com.pigeostudios.pwp.warfare.block;
 
+import com.pigeostudios.pwp.warfare.build.BuildStages;
 import com.pigeostudios.pwp.warfare.config.WarfareConfig;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import com.pwp.api.time.GameClock;
@@ -185,11 +186,9 @@ public class BarbedWireBlockEntity extends BlockEntity {
         if (!level.isClientSide) {
             boolean constructed = (Boolean) state.getValue(BarbedWireBlock.CONSTRUCTED);
             if (!constructed) {
-                if (state.getValue(BarbedWireBlock.BUILD_STAGE) == 0) {
-                    level.setBlock(pos, (BlockState) state.setValue(BarbedWireBlock.BUILD_STAGE, 1), 3);
-                }
-
+                // чертёж — голограмма до первого удара лопатой (BuildStages.building), без мигания «чертёж → каркас»
                 if (entity.activeDiggers > 0 || entity.currentProgress > 0) {
+                    boolean working = entity.activeDiggers > 0;
                     if (entity.activeDiggers > 0) {
                         float speed = entity.activeDiggers >= 3 ? 2.0F : 1.0F;
                         float multiplier = ((Double) WarfareConfig.DIGGING_SPEED_MULTIPLIER.get()).floatValue();
@@ -219,24 +218,20 @@ public class BarbedWireBlockEntity extends BlockEntity {
                                             0.03);
                         }
                     } else {
-                        int newStage = entity.currentProgress >= 600 ? 2 : 1;
+                        int newStage = BuildStages.building(entity.currentProgress, 1200);
                         if (state.getValue(BarbedWireBlock.BUILD_STAGE) != newStage) {
                             level.setBlock(pos, (BlockState) state.setValue(BarbedWireBlock.BUILD_STAGE, newStage), 3);
                         }
                     }
 
-                    if (GameClock.worldTicks(level) % 5L == 0L || entity.currentProgress >= 1200) {
+                    if (BuildStages.shouldSync(GameClock.worldTicks(level), working, entity.currentProgress >= 1200)) {
                         level.sendBlockUpdated(pos, state, state, 3);
                     }
                 }
 
                 entity.activeDiggers = 0;
             } else {
-                // Миграция старых сейвов: построенная проволока без стадии -> полная стадия
-                if (state.getValue(BarbedWireBlock.BUILD_STAGE) == 0 && entity.dismantleProgress == 0) {
-                    level.setBlock(pos, (BlockState) state.setValue(BarbedWireBlock.BUILD_STAGE, 2), 3);
-                }
-
+                boolean working = entity.activeDiggers > 0;
                 if (entity.activeDiggers > 0 || entity.dismantleProgress > 0) {
                     if (entity.activeDiggers > 0) {
                         float speed = entity.activeDiggers >= 3 ? 2.0F : 1.0F;
@@ -250,17 +245,19 @@ public class BarbedWireBlockEntity extends BlockEntity {
                     if (entity.dismantleProgress >= 1200) {
                         entity.dismantleProgress = 1200;
                         entity.handleDismantleComplete(level, pos, state);
-                    } else {
-                        // Стадии при разборке идут в обратном порядке
-                        int newStage = entity.dismantleProgress >= 800 ? 0 : (entity.dismantleProgress >= 400 ? 1 : 2);
-                        if (state.getValue(BarbedWireBlock.BUILD_STAGE) != newStage) {
-                            level.setBlock(pos, (BlockState) state.setValue(BarbedWireBlock.BUILD_STAGE, newStage), 3);
-                        }
+                        return;
                     }
 
-                    if (GameClock.worldTicks(level) % 5L == 0L || entity.dismantleProgress >= 1200) {
+                    if (BuildStages.shouldSync(GameClock.worldTicks(level), working, false)) {
                         level.sendBlockUpdated(pos, state, state, 3);
                     }
+                }
+
+                // Стадии при разборке идут обратно (BuildStages.dismantling); досыпали — стадия возвращается.
+                // Старые сейвы (построена, стадия 0, разбора нет) — тоже сюда: полная стадия.
+                int newStage = BuildStages.dismantling(entity.dismantleProgress, 1200);
+                if (state.getValue(BarbedWireBlock.BUILD_STAGE) != newStage) {
+                    level.setBlock(pos, (BlockState) state.setValue(BarbedWireBlock.BUILD_STAGE, newStage), 3);
                 }
 
                 entity.activeDiggers = 0;

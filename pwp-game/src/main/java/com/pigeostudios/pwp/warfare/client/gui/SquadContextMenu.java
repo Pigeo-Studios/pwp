@@ -34,13 +34,14 @@ import net.minecraft.resources.ResourceLocation;
  *                      | ▣ ПРИКАЗ: АТАКОВАТЬ     |   длинный — в несколько колонок, без обрезки)
  *                      +-------------------------+
  *   [командир][отряды][приказы][запросы] (•/корзина) [стрелка][пехота][техника][воздух][постройки]
- *    жёлтые (командир) зелёные  жёлтые               красные — враг
+ *    жёлтые (командир)  зелёные (лидеры)              красные — враг
  *   имя наведённого значка — плашкой под рядом
  * </pre>
  *
- * Приказы (зелёные) и запросы (жёлтые) — раздельно (прежде один список «команда» из 12 пунктов). Ответ наружу не
- * менялся: {@code (категория, id)} с категориями {@code team} (приказы и запросы), {@code enemy}, {@code cmd_top},
- * {@code cmd_squads} — экраны карты и деплоя разбирают его как раньше.
+ * Цвет значков = цвет метки на карте ({@link com.pigeostudios.pwp.warfare.map.MapMarks.Side}): жёлтое — только у
+ * командира, зелёное — лидеры, красное — враг. Способностей командира здесь нет — они во вкладке «Поддержка». Ответ
+ * наружу — {@code (категория, id)} с категориями {@code team} (приказы и запросы), {@code enemy}, {@code cmd_top},
+ * {@code cmd_squads}; разбирает его один {@link MapMarkInput} (карта M и карта деплоя).
  */
 public class SquadContextMenu {
 
@@ -80,14 +81,7 @@ public class SquadContextMenu {
         /** Подпись: ключ перевода или готовая строка (имя отряда). */
         String text() {
             boolean key = label.startsWith("gui.") || label.startsWith("pwp_ui_radial.");
-            String base = key ? Component.translatable(label).getString() : label;
-            // способности командира — с готовностью («Авиаудар · 3:20» / «· готово»)
-            String ability = label.startsWith("gui.pwpwarfare.map.menu.cmd_")
-                    ? com.pigeostudios.pwp.warfare.client.CommanderClient.abilityOfMapIcon(id)
-                    : null;
-            return ability == null
-                    ? base
-                    : base + " · " + com.pigeostudios.pwp.warfare.client.CommanderClient.readyText(ability);
+            return key ? Component.translatable(label).getString() : label;
         }
     }
 
@@ -101,7 +95,7 @@ public class SquadContextMenu {
     private static final Group ORDERS =
             new Group("orders", "team", "marker_move", "_g", Meaning.SQUAD_OWN, R + "orders", null);
     private static final Group REQUESTS =
-            new Group("requests", "team", "supply_request_marker", "_y", Meaning.REQUEST, R + "requests", null);
+            new Group("requests", "team", "supply_request_marker", "_g", Meaning.SQUAD_OWN, R + "requests", null);
     private static final Group CENTER = new Group("center", null, null, null, 0, R + "point", null);
     private static final Group ENEMY_ARROW =
             new Group("enemy_arrow", "enemy", "arrow_r", "_r", WTheme.MARKER_ENEMY, R + "enemy.arrow", "arrow");
@@ -112,7 +106,7 @@ public class SquadContextMenu {
     private static final Group ENEMY_AIR =
             new Group("enemy_air", "enemy", "drone_r", "_r", WTheme.MARKER_ENEMY, R + "enemy.air", null);
     private static final Group ENEMY_STRUCT =
-            new Group("enemy_structures", "enemy", "hab_r", "_r", WTheme.MARKER_ENEMY, R + "enemy.structures", null);
+            new Group("enemy_structures", "enemy", "fob_r", "_r", WTheme.MARKER_ENEMY, R + "enemy.structures", null);
 
     /** Приказы отряду — та же система, что Y → приказы (звено лидера/FTL, метка в мире). */
     private static final List<Item> ORDER_ITEMS = List.of(
@@ -122,31 +116,32 @@ public class SquadContextMenu {
             new Item("order_build", M + "order_build"),
             new Item("player_self", M + "move_mark"));
 
-    /** Запросы и разведметки команды — общая система с метками врага и споттингом. */
+    /** Запросы и метки лидеров — зелёные, видны всей команде (одна система с метками врага и «враг здесь»). */
     private static final List<Item> REQUEST_ITEMS = List.of(
             new Item("art_request", M + "art_request"),
-            new Item("fob_m", M + "fob"),
-            new Item("hab_m", M + "hab"),
-            new Item("mortar_m", M + "mortar"),
-            new Item("ammo_m", M + "ammo"),
-            new Item("repair_m", M + "repair"),
-            new Item("pickup_m", M + "capture"));
+            new Item("fob", M + "fob"),
+            new Item("mortar", M + "mortar"),
+            new Item("hmg", R + "hmg"),
+            new Item("atgm", R + "atgm"),
+            new Item("ammo", M + "ammo"),
+            new Item("repair", M + "repair"),
+            new Item("pickup", M + "capture"));
 
-    /** Командир: метки и способности (этап 3.5 перенесёт способности в панель поддержки). */
+    /**
+     * Командир: жёлтые метки и путь (видны всей команде — «чего хочет командир»). Способности (БПЛА, сброс, удары) —
+     * только во вкладке «Поддержка» карты, здесь их не дублируем.
+     */
     private static final List<Item> CMD_ITEMS = List.of(
             new Item("player_self", M + "move_mark"),
-            new Item("fob_m", M + "fob"),
-            new Item("hab_m", M + "hab"),
-            new Item("mortar_m", M + "mortar"),
-            new Item("ammo_m", M + "ammo"),
-            new Item("repair_m", M + "repair"),
-            new Item("pickup_m", M + "capture"),
-            new Item("logistic_m", M + "logistics"),
-            new Item("transport_m", M + "transport"),
-            new Item("drone", M + "cmd_uav"),
-            new Item("transport_helo", M + "cmd_supply"),
-            new Item("attack_helo", M + "cmd_cas"),
-            new Item("mortar", M + "cmd_artillery"));
+            new Item("fob", M + "fob"),
+            new Item("mortar", M + "mortar"),
+            new Item("hmg", R + "hmg"),
+            new Item("atgm", R + "atgm"),
+            new Item("ammo", M + "ammo"),
+            new Item("repair", M + "repair"),
+            new Item("pickup", M + "capture"),
+            new Item("logistic", M + "logistics"),
+            new Item("transport", M + "transport"));
 
     /** Враг: слова вместо LAT/HAT/LTV/APC/IFV/HMG (UI_SPEC UI-26). */
     private static final List<Item> ENEMY_INF_ITEMS = List.of(
@@ -170,8 +165,9 @@ public class SquadContextMenu {
             new Item("attack_helo", M + "attack_helo"));
 
     private static final List<Item> ENEMY_STRUCT_ITEMS = List.of(
-            new Item("hab", M + "hab"),
+            new Item("fob", M + "enemy_fob"),
             new Item("hmg", R + "hmg"),
+            new Item("atgm", R + "atgm"),
             new Item("mortar", M + "mortar"),
             new Item("mine", M + "mine"));
 
@@ -195,7 +191,6 @@ public class SquadContextMenu {
     }
 
     public void open(int mx, int my, boolean isCMD, BiConsumer<String, String> callback) {
-        if (isCMD) com.pigeostudios.pwp.warfare.client.CommanderClient.request();
         open(mx, my, isCMD, callback, null);
     }
 
@@ -492,7 +487,7 @@ public class SquadContextMenu {
                         true);
                 continue;
             }
-            String id = it.id().endsWith("_m") ? it.id().substring(0, it.id().length() - 2) : it.id();
+            String id = it.id();
             g.blit(
                     new ResourceLocation(
                             "pwpwarfare",
@@ -506,8 +501,7 @@ public class SquadContextMenu {
                     icon,
                     icon,
                     icon);
-            // колонка ужата экраном только у списка командира на минимальном окне (этап 3.5 уносит его в панель
-            // поддержки) — там лучше «…», чем наезд на соседнюю колонку
+            // колонка ужата экраном на минимальном окне — лучше «…», чем наезд на соседнюю колонку
             UIDraw.text(
                     g,
                     f,

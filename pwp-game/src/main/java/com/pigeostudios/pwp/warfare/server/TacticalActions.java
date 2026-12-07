@@ -4,12 +4,10 @@ import com.pigeostudios.pwp.warfare.data.state.WarfareData;
 import com.pigeostudios.pwp.warfare.data.state.WarfareKeys;
 import com.pigeostudios.pwp.warfare.match.TacticalRose;
 import com.pigeostudios.pwp.warfare.util.PlayerFeedback;
-import com.pigeostudios.pwp.warfare.world.MapMarker;
 import com.pwp.api.net.Net;
 import com.pwp.api.time.GameClock;
 import java.util.Locale;
 import java.util.Map;
-import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -74,17 +72,8 @@ public final class TacticalActions {
         }
         if (!cooldown(p, "spot", TacticalRose.SPOT_COOLDOWN_TICKS)) return;
         BlockPos pos = hit.getBlockPos().relative(hit.getDirection());
-        // тот же вид, что «враг» с карты (SquadMapScreen.place): видимость enemy, категория enemy, пехота
-        MapMarker m = new MapMarker(
-                UUID.randomUUID(),
-                "enemy",
-                "enemy",
-                "infantry",
-                pos,
-                p.getUUID(),
-                GameClock.worldTicks(p.serverLevel()));
-        MarkerManager.add(m, team);
-        MarkerManager.broadcastToTeam(p, m);
+        // тот же вид, что «враг» с карты: красная метка, видна всей команде (MapMarks)
+        MarkerManager.placeMark(p, "enemy", "infantry", pos);
         PlayerFeedback.info(p, "pwpwarfare.tactical.spotted");
     }
 

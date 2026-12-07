@@ -11,6 +11,7 @@ import com.pigeostudios.pwp.warfare.layout.MapLayoutCodec;
 import com.pigeostudios.pwp.warfare.layout.ModeLayout;
 import com.pigeostudios.pwp.warfare.layout.Team;
 import com.pigeostudios.pwp.warfare.network.PacketHandler;
+import com.pigeostudios.pwp.warfare.training.LobbyRange;
 import com.pigeostudios.pwp.warfare.training.RangeConfig;
 import com.pigeostudios.pwp.warfare.training.RangeCourse;
 import com.pigeostudios.pwp.warfare.training.RangeTargets;
@@ -64,6 +65,8 @@ public final class RangeService {
     private static final Logger LOG = LoggerFactory.getLogger(RangeService.class);
     /** Мишени ростовые — SBW. */
     static final String MOVING_TARGET_ID = "superbwarfare:target";
+    /** Ключ мишеней стрельбища лобби (команд там нет). */
+    static final String LOBBY = "LOBBY";
     /** Трасса проверяется раз в столько тиков. */
     private static final int COURSE_PERIOD = 2;
     /** Прочность корпусов-мишеней — раз в столько тиков (попадание → строка стрелку). */
@@ -105,14 +108,20 @@ public final class RangeService {
         MinecraftServer server = e.getServer();
         ServerLevel level = server.overworld();
         WarfareWorldData data = WarfareWorldData.get(level);
-        if (!GameModes.isTraining(data.match.gameMode)) {
+        boolean training = GameModes.isTraining(data.match.gameMode);
+        // лобби (LobbyRangeService): пехотные мишени, корпуса и трасса танкодрома — без команд
+        LobbyRange lobby = training ? null : LobbyRangeService.plan();
+        if (!training && lobby == null) {
             if (loaded) reset(level);
             return;
         }
         if (data.match.isPaused) return;
-        if (!loaded) load(level, data);
+        if (!loaded) {
+            if (training) load(level, data);
+            else loadLobby(level);
+        }
         long now = GameClock.serverTicks(server);
-        if (now % COURSE_PERIOD == 0) courses(level, data, now);
+        if (now % COURSE_PERIOD == 0) courses(level, data, now, training);
         targets(level, data, now);
     }
 
@@ -156,12 +165,7 @@ public final class RangeService {
         }
         TEAMS.put("BLUE", RangeConfig.forTeam(range, "BLUE", blue.x(), blue.z(), red.x(), red.z()));
         TEAMS.put("RED", RangeConfig.forTeam(range, "RED", red.x(), red.z(), blue.x(), blue.z()));
-        // сохранённые прошлым запуском мишени — убрать: их заменят новые
-        List<Entity> stale = new ArrayList<>();
-        for (Entity en : level.getAllEntities()) {
-            if (WarfareData.of(en).getBoolean(WarfareKeys.RANGE_TARGET)) stale.add(en);
-        }
-        stale.forEach(RangeService::removeTarget);
+        removeStale(level);
         for (var t : TEAMS.entrySet()) {
             for (RangeTargets.Spec s : t.getValue().targets()) TARGETS.add(new Target(t.getKey(), s));
         }
@@ -171,6 +175,29 @@ public final class RangeService {
                 TEAMS.get("RED").course().gates().size(),
                 TARGETS.size(),
                 range == null ? "по умолчанию" : "из map_config");
+    }
+
+    /** Лобби: пехотные стойки и движущиеся мишени, корпуса и трасса танкодрома ({@link LobbyRange}). */
+    static void loadLobby(ServerLevel level) {
+        loaded = true;
+        removeStale(level);
+        double[] fire = LobbyRange.tankFire();
+        TEAMS.put(LOBBY, new RangeConfig.Team(LobbyRange.course(), LobbyRange.hullTargets(), fire[0], fire[1]));
+        for (RangeTargets.Spec s : LobbyRange.infantryTargets()) TARGETS.add(new Target(LOBBY, s));
+        for (RangeTargets.Spec s : LobbyRange.hullTargets()) TARGETS.add(new Target(LOBBY, s));
+        LOG.info(
+                "Стрельбище лобби: мишеней {}, ворот трассы {}",
+                TARGETS.size(),
+                LobbyRange.course().gates().size());
+    }
+
+    /** Сохранённые прошлым запуском мишени — убрать: их заменят новые. */
+    private static void removeStale(ServerLevel level) {
+        List<Entity> stale = new ArrayList<>();
+        for (Entity en : level.getAllEntities()) {
+            if (WarfareData.of(en).getBoolean(WarfareKeys.RANGE_TARGET)) stale.add(en);
+        }
+        stale.forEach(RangeService::removeTarget);
     }
 
     /** Режим сменился — мишени убрать, заезды забыть. */
@@ -184,12 +211,16 @@ public final class RangeService {
 
     // ================================================================ трасса
 
-    private static void courses(ServerLevel level, WarfareWorldData data, long now) {
+    private static void courses(ServerLevel level, WarfareWorldData data, long now, boolean training) {
         for (ServerPlayer p : level.players()) {
-            RangeConfig.Team cfg = TEAMS.get(Teams.of(p));
+            RangeConfig.Team cfg = TEAMS.get(training ? Teams.of(p) : LOBBY);
             if (cfg == null) continue;
             Entity root = p.getVehicle() == null ? null : p.getVehicle().getRootVehicle();
-            boolean crew = root != null && WarfareData.of(root).contains(WarfareKeys.VEHICLE_TEAM);
+            // своя машина: в матче — машина PWP, в лобби — машина танкодрома
+            boolean crew = root != null
+                    && (training
+                            ? WarfareData.of(root).contains(WarfareKeys.VEHICLE_TEAM)
+                            : LobbyRangeService.isVehicle(root));
             boolean driving = crew && root.getFirstPassenger() == p;
             UUID id = p.getUUID();
             RangeCourse.Run run = RUNS.computeIfAbsent(id, k -> new RangeCourse.Run());
@@ -225,7 +256,9 @@ public final class RangeService {
     }
 
     private static String category(ServerPlayer p, Entity vehicle) {
-        return vehicle == null ? "" : VehicleActionService.category(p, vehicle);
+        if (vehicle == null) return "";
+        if (LobbyRangeService.isVehicle(vehicle)) return LobbyRangeService.kind(vehicle);
+        return VehicleActionService.category(p, vehicle);
     }
 
     private static void sendCourse(ServerPlayer p, RangeCourse course, String category, float fireX, float fireZ) {
@@ -286,9 +319,14 @@ public final class RangeService {
         if (t.spec.kind() == RangeTargets.Kind.MOVING) {
             id = MOVING_TARGET_ID;
         } else {
-            var enemyPool =
-                    "BLUE".equals(t.team) ? data.vehicles.redFactionVehicles : data.vehicles.blueFactionVehicles;
-            var veh = pickHull(enemyPool, t.spec.vehicle());
+            // лобби — машины всех фракций (LobbyRangeService), матч — пул врага
+            var veh = LOBBY.equals(t.team)
+                    ? LobbyRangeService.hullFor(t.spec.vehicle())
+                    : pickHull(
+                            "BLUE".equals(t.team)
+                                    ? data.vehicles.redFactionVehicles
+                                    : data.vehicles.blueFactionVehicles,
+                            t.spec.vehicle());
             if (veh == null) return null;
             id = veh.vehicleId;
             skin = veh.skin == null ? "" : veh.skin;
@@ -328,8 +366,9 @@ public final class RangeService {
 
     private static void moveTarget(ServerLevel level, Entity en, RangeTargets.Spec s, double[] at, long now) {
         double[] next = RangeTargets.positionAt(s, now + 1);
-        float yaw = (float) Math.toDegrees(Math.atan2(-(next[0] - at[0]), next[1] - at[1]));
+        float yaw = s.facing(next[0] - at[0], next[1] - at[1]);
         en.moveTo(at[0], surface(level, at[0], at[1]), at[1], yaw, 0F);
+        en.setYHeadRot(yaw);
     }
 
     private static void pollHull(ServerLevel level, Entity en, Target t, long now) {

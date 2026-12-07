@@ -1,6 +1,5 @@
 package com.pigeostudios.pwp.warfare.client.sound;
 
-import com.pigeostudios.pwp.warfare.block.HubBlock;
 import com.pigeostudios.pwp.warfare.block.HubBlockEntity;
 import com.pigeostudios.pwp.warfare.config.WarfareConfig;
 import com.pigeostudios.pwp.warfare.sound.ModSounds;
@@ -30,7 +29,7 @@ public class HubLoopingSound extends AbstractTickableSoundInstance {
     public void tick() {
         if (this.hub.isRemoved()) {
             this.stop();
-        } else if (!(Boolean) this.hub.getBlockState().getValue(HubBlock.CONSTRUCTED)) {
+        } else if (!com.pigeostudios.pwp.warfare.item.EntrenchingToolItem.isOperational(this.hub.getBlockState())) {
             this.stop();
         }
     }

@@ -63,15 +63,4 @@ public final class CommanderClient {
         if (s <= 0) return Component.translatable("gui.pwpwarfare.cmd.ready").getString();
         return String.format("%d:%02d", s / 60, s % 60);
     }
-
-    /** Значок пункта карты → способность (null — не способность). */
-    public static String abilityOfMapIcon(String icon) {
-        return switch (icon == null ? "" : icon) {
-            case "drone" -> "UAV";
-            case "transport_helo" -> "SUPPLY";
-            case "attack_helo" -> "CAS";
-            case "mortar" -> "ARTILLERY";
-            default -> null;
-        };
-    }
 }

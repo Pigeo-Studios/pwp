@@ -49,6 +49,21 @@ public final class RangeTargets {
             return new Spec(Kind.MOVING, x, z, x2, z2, speed, "", 0F);
         }
 
+        /** Неподвижная ростовая мишень (стойка), лицом по {@code yaw}. */
+        public static Spec post(double x, double z, float yaw) {
+            return new Spec(Kind.MOVING, x, z, x, z, DEFAULT_SPEED, "", yaw);
+        }
+
+        /**
+         * Куда смотрит ростовая мишень: задан {@code yaw} (не 0) — всегда туда (лицом к стрелку), иначе — по ходу
+         * движения ({@code dx, dz} — шаг за тик).
+         */
+        public float facing(double dx, double dz) {
+            if (yaw != 0F) return yaw;
+            if (Math.abs(dx) < 1e-9 && Math.abs(dz) < 1e-9) return 0F;
+            return (float) Math.toDegrees(Math.atan2(-dx, dz));
+        }
+
         /** Длина пути движущейся мишени. */
         public double length() {
             return Math.hypot(x2 - x, z2 - z);

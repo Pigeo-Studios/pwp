@@ -101,7 +101,7 @@ public final class SpawnRules {
      * @param dead игрок мёртв и ждёт возрождения (экран деплоя после смерти)
      * @param spectator режим наблюдателя (ждёт деплоя на экране выбора)
      * @param downed в ноке — запрос деплоя означает «сдаться» (обрабатывается отдельно)
-     * @param teamKillPunished наблюдатель-наказание за тимкилл — деплой запрещён
+     * @param teamKillPunished исключён из матча за тимкиллы — деплой запрещён
      */
     public record PlayerState(boolean dead, boolean spectator, boolean downed, boolean teamKillPunished) {}
 

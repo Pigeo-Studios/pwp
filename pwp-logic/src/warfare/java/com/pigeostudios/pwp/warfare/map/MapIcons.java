@@ -8,9 +8,9 @@ package com.pigeostudios.pwp.warfare.map;
 public final class MapIcons {
     private MapIcons() {}
 
-    /** Суффикс цвета: враг — красный, команда — жёлтый (приказ), отряд/свои — синий («_g»). */
+    /** Суффикс цвета по стороне метки — {@link MapMarks.Side}: враг «_r», командир «_y», лидеры «_g». */
     public static String suffix(String team) {
-        return "enemy".equals(team) ? "_r" : "team".equals(team) ? "_y" : "_g";
+        return MapMarks.Side.of(team).suffix;
     }
 
     public static String file(String id, String suffix) {

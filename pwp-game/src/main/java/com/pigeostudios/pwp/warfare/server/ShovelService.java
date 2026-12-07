@@ -66,6 +66,13 @@ public final class ShovelService {
         boolean enemy = !st.equals("NEUTRAL") && !st.equalsIgnoreCase(team) && !p.isCreative();
         switch (ShovelRules.onAttack(EntrenchingToolItem.isConstructed(state), enemy)) {
             case DISMANTLE, DIG -> {
+                // горящую рацию враг не копает (FobRadio, как в Squad): ждёт, пока догорит
+                if (enemy
+                        && be instanceof com.pigeostudios.pwp.warfare.block.HubBlockEntity radio
+                        && !com.pigeostudios.pwp.warfare.build.FobRadio.enemyMayDig(radio.isBurning())) {
+                    PlayerFeedback.info(p, "pwpwarfare.msg.fob.burning_no_dig");
+                    return;
+                }
                 if (p.isCreative()) EntrenchingToolItem.addCreativeDismantleProgressToBE(be);
                 else EntrenchingToolItem.addDismantleProgressToBE(be, enemy);
                 // подкоп вражеского радио — для очков «ФОБ разрушен»

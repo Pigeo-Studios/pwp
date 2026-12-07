@@ -6,7 +6,6 @@ import com.pigeostudios.pwp.warfare.client.gui.DownedScreen;
 import com.pigeostudios.pwp.warfare.client.gui.HubRadialScreen;
 import com.pigeostudios.pwp.warfare.client.gui.KitPreviewScreen;
 import com.pigeostudios.pwp.warfare.client.gui.RadioRadialScreen;
-import com.pigeostudios.pwp.warfare.client.gui.SquadMarkerRadialScreen;
 import com.pigeostudios.pwp.warfare.client.gui.deploy.DeployData;
 import com.pwp.coreclient.gui.devtest.UiGallery;
 import java.util.ArrayList;
@@ -81,7 +80,6 @@ public final class WarfareUiFixtures {
                                 null, com.pigeostudios.pwp.warfare.build.Structure.Category.EMPLACEMENT)
                         .asPreview());
         UiGallery.register("warfare.radial.hub", () -> new HubRadialScreen(BlockPos.ZERO).asPreview());
-        UiGallery.register("warfare.radial.markers", () -> new SquadMarkerRadialScreen(0, 0, null).asPreview());
         UiGallery.register("warfare.map_editor", WarfareUiFixtures::mapEditor);
         // низ HUD матча (хотбар, HP/броня, БК, припасы, контекстный ярус) на фикстурах
         UiGallery.register("hud", HudPreviewScreen::new);

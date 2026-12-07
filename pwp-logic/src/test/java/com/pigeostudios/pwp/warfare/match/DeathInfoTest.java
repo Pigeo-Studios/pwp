@@ -42,11 +42,15 @@ class DeathInfoTest {
         assertFalse(DeathInfo.revealName(Cause.WEAPON, false));
         assertTrue(DeathInfo.showBearing(Cause.WEAPON));
         assertTrue(DeathInfo.showWeapon(Cause.VEHICLE));
-        // тимкилл — ник своего можно
+        // тимкилл — ник своего при любой причине, где виноват союзник (как в Squad)
         assertTrue(DeathInfo.revealName(Cause.WEAPON, true));
         assertTrue(DeathInfo.revealName(Cause.VEHICLE, true));
-        // удар командира: ни ника, ни направления (командир не там, откуда прилетело)
-        assertFalse(DeathInfo.revealName(Cause.STRIKE, true));
+        assertTrue(DeathInfo.revealName(Cause.EXPLOSION, true)); // его мина/C4
+        assertTrue(DeathInfo.revealName(Cause.STRIKE, true)); // удар своего командира
+        // врагу командира не раскрываем никогда
+        assertFalse(DeathInfo.revealName(Cause.STRIKE, false));
+        assertFalse(DeathInfo.revealName(Cause.EXPLOSION, false));
+        // удар командира: без направления (командир не там, откуда прилетело)
         assertFalse(DeathInfo.showBearing(Cause.STRIKE));
         assertFalse(DeathInfo.showBearing(Cause.FALL));
         assertFalse(DeathInfo.revealName(Cause.SELF, true));

@@ -54,7 +54,7 @@ public class PacketPlacePing {
                                             target.getX(), target.getY(), target.getZ(), 0, time + 12000L, true);
                                 } else {
                                     s.pingPos = target;
-                                    s.pingExpiry = time + 400L;
+                                    s.pingExpiry = time + com.pigeostudios.pwp.warfare.map.MapMarks.Kind.PING.life;
                                 }
                             } else if (s.bravoLeader.equals(pName)) {
                                 if (msg.isMoveMarker) {
@@ -62,7 +62,7 @@ public class PacketPlacePing {
                                             target.getX(), target.getY(), target.getZ(), 0, time + 12000L, true);
                                 } else {
                                     s.bravoPingPos = target;
-                                    s.bravoPingExpiry = time + 400L;
+                                    s.bravoPingExpiry = time + com.pigeostudios.pwp.warfare.map.MapMarks.Kind.PING.life;
                                 }
                             } else {
                                 if (!s.charlieLeader.equals(pName)) {
@@ -74,7 +74,8 @@ public class PacketPlacePing {
                                             target.getX(), target.getY(), target.getZ(), 0, time + 12000L, true);
                                 } else {
                                     s.charliePingPos = target;
-                                    s.charliePingExpiry = time + 400L;
+                                    s.charliePingExpiry =
+                                            time + com.pigeostudios.pwp.warfare.map.MapMarks.Kind.PING.life;
                                 }
                             }
 

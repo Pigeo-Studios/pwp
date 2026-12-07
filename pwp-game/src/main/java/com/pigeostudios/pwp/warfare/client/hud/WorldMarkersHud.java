@@ -9,6 +9,7 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 import com.pigeostudios.pwp.warfare.client.ClientData;
 import com.pigeostudios.pwp.warfare.client.gui.ui.WHud;
 import com.pigeostudios.pwp.warfare.hud.WorldMarks;
+import com.pigeostudios.pwp.warfare.map.MapMarks;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import com.pwp.coreclient.gui.theme.PWPTheme;
 import net.minecraft.client.Minecraft;
@@ -178,16 +179,18 @@ public final class WorldMarkersHud {
     }
 
     private static void order(Ctx c, WarfareWorldData.SquadMarker m, ResourceLocation[] icons, long now) {
-        // тип 6 — путевой ромб (только карта); истёкший приказ не рисуем, даже если сервер ещё не снял его
+        // истёкший приказ не рисуем, даже если сервер ещё не снял его; к концу срока гаснет (MapMarks)
         if (m == null || m.type < 0 || m.type > 3 || now >= m.expiryTick) return;
+        float age = MapMarks.alphaUntil(MapMarks.Kind.ORDER, m.expiryTick, now);
         // приказ с карты стоит на Y=64 — поднимаем на рельеф (если чанк загружен)
         double y = m.isPhysical ? m.y : groundY(c.mc, m.x, m.z, m.y);
-        draw(c, icons[m.type], WorldMarks.Kind.ORDER, 1F, m.x + 0.5, y + LIFT, m.z + 0.5);
+        draw(c, icons[m.type], WorldMarks.Kind.ORDER, age, m.x + 0.5, y + LIFT, m.z + 0.5);
     }
 
     private static void ping(Ctx c, BlockPos pos, long expiry, ResourceLocation icon, long now, float blink) {
         if (pos == null || now >= expiry) return;
-        draw(c, icon, WorldMarks.Kind.PING, blink, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
+        float age = blink * MapMarks.alphaUntil(MapMarks.Kind.PING, expiry, now);
+        draw(c, icon, WorldMarks.Kind.PING, age, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
     }
 
     private static int groundY(Minecraft mc, int x, int z, int fallback) {

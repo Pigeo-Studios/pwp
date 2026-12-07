@@ -33,7 +33,8 @@ import org.slf4j.LoggerFactory;
 
 /**
  * «Турниры» ({@code docs/SOCIAL_PLAN.md} §3.6). Слева — список (идёт, регистрация, прошедшие), справа — выбранный:
- * «Обзор» (что это, моя команда, заявить/войти/выйти, «В бой»), «Сетка» (живая, раз в 20 с), «Команды», «Судья»
+ * «Обзор» (что это, «Что делать» сейчас, моя команда, заявить/войти/выйти, «В бой»), «Сетка» (живая, раз в 20 с),
+ * «Команды», «Как это работает» (шаги турнира, {@link SocialHelp}; она же — при пустом списке), «Судья»
  * (модератор: итог матча, переигровка; админ — статус турнира). Создают турнир на сайте модерации. Правила — core.
  * Превью: {@code /pwpui open core.tournaments}.
  */
@@ -49,6 +50,7 @@ public class PWPTournamentScreen extends SocialScreen {
         OVERVIEW,
         BRACKET,
         TEAMS,
+        HOWTO,
         JUDGE
     }
 
@@ -72,6 +74,9 @@ public class PWPTournamentScreen extends SocialScreen {
     private Rect captionRect = Rect.of(0, 0, 0, 0);
     private Component caption = Component.empty();
     private Rect codeRect = Rect.of(0, 0, 0, 0);
+    private Rect helpRect = Rect.of(0, 0, 0, 0);
+    private List<SocialHelp.Item> help = List.of();
+    private int helpScroll;
 
     public PWPTournamentScreen(Screen parent) {
         this(parent, false);
@@ -89,6 +94,20 @@ public class PWPTournamentScreen extends SocialScreen {
         s.previewView = ClientTournaments.fixtureView();
         s.selected = 1;
         if (tab != null) s.tab = Tab.valueOf(tab);
+        return s;
+    }
+
+    /** Превью выбранного турнира фикстуры (2 — регистрация сборных: строка «Что делать»). */
+    public static PWPTournamentScreen previewSelected(long id, String tab) {
+        PWPTournamentScreen s = preview(false, false, tab);
+        s.selected = id;
+        return s;
+    }
+
+    /** Превью пустого списка: подпись и справка «Как это работает». */
+    public static PWPTournamentScreen previewEmpty() {
+        PWPTournamentScreen s = preview(false, false, null);
+        s.previewState = new ClientTournaments.State(true, false, List.of(), false, false, true);
         return s;
     }
 
@@ -141,14 +160,20 @@ public class PWPTournamentScreen extends SocialScreen {
         bracketRect = Rect.of(0, 0, 0, 0);
         captionRect = Rect.of(0, 0, 0, 0);
         codeRect = Rect.of(0, 0, 0, 0);
+        helpRect = Rect.of(0, 0, 0, 0);
         if (!s.loaded() && !preview) {
             captionRect = r;
             caption = Component.translatable(s.error() ? "pwp_core.tournament.offline" : "pwp_core.tournament.loading");
             return;
         }
         if (s.list().isEmpty()) {
-            captionRect = r;
+            // турниров нет — сразу объясняем, как они устроены: первый раз игрок попадает сюда именно так
+            Font font = Minecraft.getInstance().font;
+            int ch = (font.lineHeight + PWPTheme.Text.LINE_GAP) * 2 + Spacing.SM;
+            captionRect = Rect.of(r.x(), r.y(), r.w(), ch);
             caption = Component.translatable("pwp_core.tournament.empty");
+            helpRect = Rect.of(r.x(), r.y() + ch, r.w(), r.h() - ch);
+            help = howto(null);
             return;
         }
         if (current(s) == null) selected = s.list().get(0).id();
@@ -166,7 +191,7 @@ public class PWPTournamentScreen extends SocialScreen {
         });
         layer.add(list);
         ClientTournaments.Tournament t = current(s);
-        List<Tab> tabs = new ArrayList<>(List.of(Tab.OVERVIEW, Tab.BRACKET, Tab.TEAMS));
+        List<Tab> tabs = new ArrayList<>(List.of(Tab.OVERVIEW, Tab.BRACKET, Tab.TEAMS, Tab.HOWTO));
         if (s.judge()) tabs.add(Tab.JUDGE);
         if (!tabs.contains(tab)) tab = Tab.OVERVIEW;
         List<Component> labels = new ArrayList<>();
@@ -176,6 +201,7 @@ public class PWPTournamentScreen extends SocialScreen {
         Rect right = cols[1];
         UITabs tabsW = new UITabs(right.x(), right.y(), right.w(), labels, i -> {
             tab = tabs.get(i);
+            helpScroll = 0;
             rebuildWidgets();
         });
         tabsW.select(tabs.indexOf(tab), false);
@@ -187,8 +213,45 @@ public class PWPTournamentScreen extends SocialScreen {
             case OVERVIEW -> buildOverview(content, s, t, bh);
             case BRACKET -> bracketRect = content;
             case TEAMS -> buildTeams(content);
+            case HOWTO -> {
+                helpRect = content;
+                help = howto(t);
+            }
             case JUDGE -> buildJudge(content, s, t, bh);
         }
+    }
+
+    // ───────────────────────────── как это работает ─────────────────────────────
+
+    /** Справка по шагам турнира; {@code t == null} — общая (турниров нет), иначе под вид и размер выбранного. */
+    private static List<SocialHelp.Item> howto(ClientTournaments.Tournament t) {
+        String k = "pwp_core.tournament.howto.";
+        List<SocialHelp.Item> out = new ArrayList<>();
+        out.add(SocialHelp.Item.of(UIIcon.STAR, k + "what"));
+        if (t == null || t.clan()) out.add(SocialHelp.Item.of(UIIcon.SHIELD, k + "clan"));
+        if (t == null || !t.clan()) out.add(SocialHelp.Item.of(UIIcon.PROFILE, k + "open"));
+        out.add(SocialHelp.Item.of(UIIcon.MAP, k + "bracket"));
+        if (t == null) out.add(SocialHelp.Item.of(UIIcon.PLAY, k + "day"));
+        else
+            out.add(SocialHelp.Item.of(
+                    UIIcon.PLAY, k + "day_n", com.pwp.api.social.TournamentRules.minToStart(t.teamSize())));
+        out.add(SocialHelp.Item.of(UIIcon.CHECK, k + "result"));
+        return out;
+    }
+
+    /** Что делать игроку прямо сейчас — по этапу турнира и его месту в нём; null — подсказывать нечего. */
+    private static String nextStep(ClientTournaments.Tournament t) {
+        ClientTournaments.MyTeam my = t.myTeam();
+        boolean bracket = "LOCKED".equals(t.status()) || "RUNNING".equals(t.status());
+        if (t.open() && my == null) {
+            if (!t.registerDeny().isEmpty() && !t.clanTeam()) return null; // причину отказа покажет строка deny
+            if (t.clan()) return t.clanTeam() ? "join_clan" : "register_clan";
+            return "open";
+        }
+        if (t.open()) return my.captain() ? "captain" : "member";
+        if (bracket && my != null && t.myMatch() == null) return "wait";
+        if (bracket && my == null) return "watch";
+        return null;
     }
 
     // ───────────────────────────── список ─────────────────────────────
@@ -377,6 +440,13 @@ public class PWPTournamentScreen extends SocialScreen {
                     Component.literal(t.myMatch().vs())));
         } else if (my == null && t.open() && !t.registerDeny().isEmpty()) {
             out.add(new Component[] {Component.translatable("pwp_core.tournament.deny." + t.registerDeny()), null});
+        }
+        String next = nextStep(t);
+        if (next != null) {
+            // третья ячейка — признак «что делать сейчас»: рисуется акцентом сразу под статусом, чтобы не обрезалось
+            out.add(1, new Component[] {
+                Component.translatable("pwp_core.tournament.next." + next), Component.empty(), Component.empty()
+            });
         }
         return out;
     }
@@ -574,6 +644,7 @@ public class PWPTournamentScreen extends SocialScreen {
         if (infoRect.w() > 0 && t != null) drawOverview(g, font, t);
         if (bracketRect.w() > 0) drawBracket(g, font, bracketRect);
         if (captionRect.w() > 0) caption(g, font, caption, captionRect, PWPTheme.Text.MUTED);
+        if (helpRect.w() > 0) SocialHelp.draw(g, font, helpRect, help, helpScroll);
         if (codeRect.w() > 0 && t != null && t.myTeam() != null) {
             Component c = Component.translatable(
                     "pwp_core.tournament.my_code", t.myTeam().code());
@@ -610,7 +681,9 @@ public class PWPTournamentScreen extends SocialScreen {
         for (Component[] l : overviewLines(t)) {
             for (var part : font.split(l[0], infoRect.w())) {
                 if (y + font.lineHeight > infoRect.bottom()) return;
-                g.drawString(font, part, x, y, l[1] == null ? PWPTheme.Text.MUTED : PWPTheme.Text.BODY, false);
+                int color =
+                        l.length > 2 ? PWPTheme.Text.ACCENT : l[1] == null ? PWPTheme.Text.MUTED : PWPTheme.Text.BODY;
+                g.drawString(font, part, x, y, color, false);
                 y += font.lineHeight + 2;
             }
         }
@@ -713,6 +786,10 @@ public class PWPTournamentScreen extends SocialScreen {
     public boolean mouseScrolled(double mx, double my, double delta) {
         if (bracketRect.w() > 0 && bracketRect.contains(mx, my)) {
             bracketScroll -= (int) (delta * BOX_H);
+            return true;
+        }
+        if (helpRect.w() > 0 && helpRect.contains(mx, my)) {
+            helpScroll = SocialHelp.scroll(helpScroll, delta, Minecraft.getInstance().font, help, helpRect);
             return true;
         }
         return super.mouseScrolled(mx, my, delta);

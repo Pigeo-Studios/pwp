@@ -25,5 +25,6 @@
   "pwp_ui_radial.marker.apc": "APC",
   "pwp_ui_radial.marker.ifv": "IFV",
   "pwp_ui_radial.marker.hmg": "Heavy machine gun",
+  "pwp_ui_radial.marker.atgm": "Anti-tank missile emplacement",
   "pwp_ui_radial.demo.truck": "Logistics truck"
 }

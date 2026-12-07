@@ -1284,7 +1284,7 @@ SCHEMA_SERVER = [
     {"path": "community.reportCooldownSeconds", "group": "Правила сервера (community)", "label": "Пауза между жалобами, с",
      "type": "int", "min": 0, "max": 3600, "hint": "Жалоба от одного игрока — не чаще."},
     {"path": "community.teamkillBanMinutes", "group": "Правила сервера (community)", "label": "Бан за тимкиллы, минут",
-     "type": "int", "min": 0, "max": 43200, "hint": "На пороге тимкиллов — бан вместо наблюдателя. 0 — без бана."},
+     "type": "int", "min": 0, "max": 43200, "hint": "На пороге тимкиллов — бан. 0 — без бана: исключение из матча (в наблюдатели не переводим)."},
     {"path": "community.seedingBelow", "group": "Правила сервера (community)", "label": "Сидинг: онлайн меньше",
      "type": "int", "min": 0, "max": 200,
      "hint": "Пока в лобби меньше игроков — в голосовании только малые режимы (если карта их объявила)."},

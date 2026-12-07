@@ -136,8 +136,13 @@ public final class ActionPromptHud {
                 && !team.equalsIgnoreCase(my)
                 && !mc.player.isCreative();
         boolean built = EntrenchingToolItem.isConstructed(state);
-        Component name = state.getBlock().getName();
-        if (be instanceof HubBlockEntity hub && built && !enemy) {
+        Component name = structureName(state);
+        if (be instanceof HubBlockEntity hub && built && hub.isBurning()) {
+            // рация на нуле горит (FobRadio): своим — сколько осталось и что чинить, врагу — просто «горит»
+            if (m.title == null || keepTitle)
+                m.title = Component.translatable(
+                        enemy ? K + "fob_burning_enemy" : K + "fob_burning", hub.bleedSecondsLeft());
+        } else if (be instanceof HubBlockEntity hub && built && !enemy) {
             Component t = Component.translatable(K + "fob_points", hub.getMaterials(), hub.getAmmo());
             if (hub.getHealthPercent() < 100)
                 t = t.copy().append("  ").append(Component.translatable(K + "fob_health", hub.getHealthPercent()));
@@ -151,7 +156,15 @@ public final class ActionPromptHud {
         boolean shovel = mc.player.getMainHandItem().getItem() instanceof EntrenchingToolItem
                 || mc.player.getOffhandItem().getItem() instanceof EntrenchingToolItem;
         float pct = percent(be);
-        if (shovel && pct >= 0F) m.progress = Math.max(0F, Math.min(1F, pct));
+        if (shovel && pct >= 0F) m.progress = Math.max(0F, Math.min(1F, BuildProgressView.of(bh.getBlockPos(), pct)));
+    }
+
+    /** Имя постройки игроку (ключ lang блока; у РЭБ один блок на оба размера — мини по свойству). */
+    static Component structureName(BlockState state) {
+        if (state.hasProperty(com.pigeostudios.pwp.warfare.block.RebConstructionBlock.MINI)
+                && state.getValue(com.pigeostudios.pwp.warfare.block.RebConstructionBlock.MINI))
+            return Component.translatable("block.pwpwarfare.reb_mini_construction");
+        return state.getBlock().getName();
     }
 
     /** Ход стройки постройки 0..1 или −1 (не постройка с прогрессом). */

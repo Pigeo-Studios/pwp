@@ -10,7 +10,6 @@ import com.pigeostudios.pwp.warfare.data.state.WarfareKeys;
 import com.pigeostudios.pwp.warfare.network.PacketHandler;
 import com.pigeostudios.pwp.warfare.network.ResupplyHandler;
 import com.pigeostudios.pwp.warfare.server.MarkerManager;
-import com.pigeostudios.pwp.warfare.server.PathManager;
 import com.pigeostudios.pwp.warfare.squad.SquadActions;
 import com.pigeostudios.pwp.warfare.staging.StagingPackets;
 import com.pigeostudios.pwp.warfare.stats.MatchStatsTracker;
@@ -96,7 +95,6 @@ public final class PlayerLifecycleEvents {
             PacketHandler.syncSquadsTo(player, data.squadRegistry.squads);
             PacketHandler.syncDowned(player, false);
             MarkerManager.syncToPlayer(player);
-            PathManager.syncToPlayer(player);
             // без команды команду выбирает сам игрок: клиент открывает экран выбора (ClientStaging/SyncGameData)
             String teamName = player.getTeam() != null ? player.getTeam().getName() : "";
             if (!teamName.equalsIgnoreCase("Blue") && !teamName.equalsIgnoreCase("Red")) {
@@ -219,14 +217,27 @@ public final class PlayerLifecycleEvents {
                     boolean enemyAttacker = lastAttacker instanceof ServerPlayer a
                             && a != victim
                             && (a.getTeam() == null || !a.getTeam().isAlliedTo(victim.getTeam()));
-                    if (enemyAttacker && lastAttacker instanceof ServerPlayer killer) {
+                    boolean allyKnocker = lastAttacker instanceof ServerPlayer a
+                            && a != victim
+                            && a.getTeam() != null
+                            && victim.getTeam() != null
+                            && a.getTeam().isAlliedTo(victim.getTeam());
+                    if (allyKnocker && lastAttacker instanceof ServerPlayer killer) {
+                        // как в Squad: уложил своего (или добил лежачего) — он умер, тимкилл твой, даже если
+                        // сдался или истёк кровью; удар командира и болванчик — без лестницы, как при сразу-смерти
+                        boolean strike = WarfareData.of(victim).getBoolean(WarfareKeys.KNOCKED_BY_STRIKE);
+                        if (!strike && !com.pwp.api.bot.Bots.isBot(victim)) {
+                            DownedHandler.handleTeamkill(killer, victim);
+                        }
+                        MatchStatsTracker.get().recordTeamKill(killer, victim);
+                    } else if (enemyAttacker && lastAttacker instanceof ServerPlayer killer) {
                         // как в Squad: нокнул — убийство твоё, даже если сам уже погиб; дальность — с момента нока
                         double dist = WarfareData.of(victim).contains(WarfareKeys.KNOCKED_DISTANCE)
                                 ? WarfareData.of(victim).getDouble(WarfareKeys.KNOCKED_DISTANCE)
                                 : killer.isAlive() ? killer.distanceTo(victim) : 0;
                         MatchStatsTracker.get().recordKill(killer, victim, "knockout", dist);
                     } else {
-                        // свой «добил» ранением или врага рядом нет — только смерть (не убийство и не очки)
+                        // врага рядом нет — только смерть (не убийство и не очки)
                         MatchStatsTracker.get().recordDeathOnly(victim);
                     }
                 }

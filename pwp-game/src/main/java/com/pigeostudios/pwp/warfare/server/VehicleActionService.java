@@ -75,7 +75,9 @@ public final class VehicleActionService {
             for (Action a : VehicleActions.available(s)) actions.add(a.id());
             boolean staff = com.pwp.api.security.PwpPermissions.has(p, com.pwp.api.security.AccessLevel.ADMIN);
             for (Action a : VehicleActions.admin(staff, padOf(p, v) != null)) actions.add(a.id());
-            for (Action a : VehicleActions.training(training(p), s.ownTeam(), padOf(p, v) != null)) actions.add(a.id());
+            boolean lobbyV = LobbyRangeService.isVehicle(v);
+            for (Action a : VehicleActions.training(
+                    training(p) || lobbyV, s.ownTeam() || lobbyV, padOf(p, v) != null || lobbyV)) actions.add(a.id());
             o.addProperty("mats", WarfareData.of(v).getInt(WarfareKeys.VEHICLE_MATS));
             o.addProperty("pool", hasPool(v));
             o.addProperty(
@@ -156,7 +158,9 @@ public final class VehicleActionService {
     /** Машина своей стороны рядом с игроком (или под ним); иначе null. */
     static Entity vehicle(ServerPlayer p, int entityId) {
         Entity v = p.serverLevel().getEntity(entityId);
-        if (v == null || !WarfareData.of(v).contains(WarfareKeys.VEHICLE_TEAM)) return null;
+        if (v == null) return null;
+        // машина PWP или машина танкодрома лобби (без команды: меню J — «Починить»/«Вернуть»)
+        if (!WarfareData.of(v).contains(WarfareKeys.VEHICLE_TEAM) && !LobbyRangeService.isVehicle(v)) return null;
         if (p.getVehicle() != v && p.distanceTo(v) > MAX_DIST) return null;
         return v;
     }
@@ -193,7 +197,7 @@ public final class VehicleActionService {
                 WarfareData.of(v).getBoolean(WarfareKeys.VEHICLE_LOCKED),
                 fresh,
                 pending,
-                !team.isEmpty() && PathManager.isTeamCMD(p, team),
+                !team.isEmpty() && MarkerManager.isCommander(p, team),
                 claimsOf(data, team, mySquad, v.getUUID()),
                 driverEngineOff);
     }
@@ -479,6 +483,12 @@ public final class VehicleActionService {
      * сразу). Право пересчитывает сервер: режим, своя машина, у возврата — площадка.
      */
     static void trainingAction(ServerPlayer p, Entity v, Action a) {
+        if (LobbyRangeService.isVehicle(v)) {
+            // танкодром лобби: починить — прочность и БК, вернуть — убрать (новую берут в карточке «Стрельбище»)
+            if (a == Action.RANGE_REPAIR) LobbyRangeService.repairVehicle(p, v);
+            else LobbyRangeService.returnVehicle(p, v);
+            return;
+        }
         VehicleActions.State s = state(p, v);
         var pad = padOf(p, v);
         if (!VehicleActions.training(training(p), s.ownTeam(), pad != null).contains(a)) {

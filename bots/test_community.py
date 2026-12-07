@@ -28,6 +28,7 @@ class FakeRest:
         self.roles = [{"id": gid, "name": "@everyone", "permissions": "0", "position": 0}]
         self.channels = []
         self.messages = {}
+        self.history = {}  # id канала → сообщения для GET (старые тексты людей)
         self.calls = []
 
     def _id(self):
@@ -66,6 +67,11 @@ class FakeRest:
         if method == "PATCH" and "/messages/" in path:
             self.messages[path.rsplit("/", 1)[1]] = body
             return None
+        if method == "DELETE" and "/messages/" in path:
+            self.messages.pop(path.rsplit("/", 1)[1], None)
+            return None
+        if method == "GET" and "/messages" in path:
+            return list(self.history.get(path.split("/")[2], []))
         if method == "PUT":
             return None
         raise AssertionError(f"неожиданный вызов {method} {path}")
@@ -115,6 +121,10 @@ class PlanApplyTest(unittest.TestCase):
         self.tmp.cleanup()
 
     def _apply(self, rest, state, posts=True):
+        return PlanApplyTest._apply_static(rest, state, posts)
+
+    @staticmethod
+    def _apply_static(rest, state, posts=True):
         actions, rids, cids = ds.plan(LAYOUT, rest.guild(), state, LINKS, with_posts=posts)
         return ds.apply(rest, rest.gid, LAYOUT, actions, state, rids, cids, log=lambda *_: None, links=LINKS), actions
 
@@ -200,14 +210,89 @@ class PlanApplyTest(unittest.TestCase):
         links2 = dict(LINKS, botUrl="https://t.me/other_bot")
         actions, _, _ = ds.plan(LAYOUT, rest.guild(), state, links2, with_posts=True)
         ops = {a["key"]: a["op"] for a in actions if a["op"].startswith("post.")}
-        self.assertEqual("post.update", ops.get("welcome/welcome"))
-        self.assertNotIn("rules/rules", ops)  # текст не менялся — не трогаем
+        self.assertEqual("post.update", ops.get("link/link"))
+        self.assertNotIn("squad_search/squad_search", ops)  # текст не менялся — не трогаем
 
     def test_channel_mentions_in_posts(self):
         text, missing = ds.render_text("welcome", LINKS, lambda k: f"<#{k}>")
         self.assertEqual([], missing)
         self.assertIn("<#link>", text)
         self.assertNotIn("{", text)
+
+
+class PagesTest(unittest.TestCase):
+    def test_chunks_fit_and_quote_closes_message(self):
+        sec = "━━━\n**{}**\n━━━\n\n" + "строка текста раздела\n" * 30
+        tail = "━━━\n**Ц**\n━━━\n\n>>> цитата\n\n━━━\n**ПОСЛЕ**\n━━━\n\nтекст"
+        text = "\n\n".join(sec.format(f"РАЗДЕЛ {i}") for i in range(12)) + "\n\n" + tail
+        chunks = ds.page_chunks(text)
+        self.assertTrue(all(len(c) <= ds.MSG_MAX for c in chunks))
+        self.assertGreater(len(chunks), 3)
+        quoted = next(c for c in chunks if ">>>" in c)
+        self.assertNotIn("ПОСЛЕ", quoted)  # цитата Discord тянется до конца сообщения — следующий раздел отдельно
+        self.assertEqual(text.count("строка текста раздела"), "".join(chunks).count("строка текста раздела"))
+
+    def test_long_paragraph_is_split(self):
+        chunks = ds.page_chunks("слово " * 1200)
+        self.assertTrue(all(len(c) <= ds.MSG_MAX for c in chunks))
+        self.assertGreater(len(chunks), 1)
+
+    def test_channel_base_and_refs(self):
+        self.assertEqual("пехота", ds.channel_base("⚔・пехота"))
+        self.assertEqual("краткий-экскурс", ds.channel_base("🪖-краткий-экскурс"))
+        rest = FakeRest()
+        state, _ = PlanApplyTest._apply_static(rest, {})
+        key = "tour/pages"
+        body = "".join(rest.messages[m]["content"] for m in state["messages"][key]["ids"])
+        roles = next(c for c in rest.channels if c["name"] == "🎒・роли-и-экипировка")
+        self.assertIn(f"<#{roles['id']}>", body)  # `#роли-и-экипировка` из гайда стал ссылкой
+        self.assertNotIn("{", body)
+
+    def test_all_pages_published_and_second_run_noop(self):
+        rest = FakeRest()
+        state, _ = PlanApplyTest._apply_static(rest, {})
+        pages = [ch for _, ch in ds.iter_channels(LAYOUT) if ch.get("pages")]
+        self.assertTrue(pages)
+        for ch in pages:
+            for mid in state["messages"][f"{ch['key']}/pages"]["ids"]:
+                msg = rest.messages[mid]
+                self.assertLessEqual(len(msg["content"]), 2000)
+                self.assertEqual(ds.SUPPRESS_EMBEDS, msg["flags"])
+        again, _, _ = ds.plan(LAYOUT, rest.guild(), state, LINKS, with_posts=True)
+        self.assertEqual([], [a for a in again if a["op"] == "pages.sync"])
+
+    def test_pages_edit_in_place_and_drop_extra(self):
+        rest = FakeRest()
+        state, _ = PlanApplyTest._apply_static(rest, {})
+        key = "rules/pages"
+        ids = list(state["messages"][key]["ids"])
+        state["messages"][key]["hashes"][0] = "старый"
+        extra = rest.call("POST", "/channels/x/messages", {"content": "лишнее"})["id"]
+        state["messages"][key]["ids"].append(extra)
+        state["messages"][key]["hashes"].append("x")
+        actions, rids, cids = ds.plan(LAYOUT, rest.guild(), state, LINKS, with_posts=True)
+        sync = next(a for a in actions if a["op"] == "pages.sync" and a["key"] == key)
+        self.assertIn("правок 1", sync["desc"])
+        self.assertIn("удалить 1", sync["desc"])
+        rest.calls.clear()
+        state = ds.apply(rest, rest.gid, LAYOUT, actions, state, rids, cids, log=lambda *_: None, links=LINKS)
+        self.assertEqual(ids, state["messages"][key]["ids"])
+        self.assertNotIn(extra, rest.messages)
+        self.assertFalse(any(m == "POST" and "/messages" in p for m, p in rest.calls))
+
+    def test_replace_old_only_flagged_channels_and_not_bot(self):
+        rest = FakeRest()
+        state, _ = PlanApplyTest._apply_static(rest, {})
+        g = rest.guild()
+        rules = next(c for c in g["channels"] if c["name"] == "📜・правила")
+        general = next(c for c in g["channels"] if c["name"] == "💬・общий")
+        mine = state["messages"]["rules/pages"]["ids"][0]
+        rest.history[rules["id"]] = [{"id": "h1", "author": {"id": "u1"}}, {"id": "h2", "author": {"id": "bot"}},
+                                     {"id": mine, "author": {"id": "u1"}}]
+        rest.history[general["id"]] = [{"id": "g1", "author": {"id": "u1"}}]  # общий чат не трогаем никогда
+        _, _, cids = ds.plan(LAYOUT, g, state, LINKS, with_posts=True)
+        acts = ds.plan_replace_old(LAYOUT, rest, cids, state, "bot")
+        self.assertEqual([["h1"]], [a["ids"] for a in acts])
 
 
 class RulesTest(unittest.TestCase):

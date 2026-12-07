@@ -1,6 +1,5 @@
 package com.pigeostudios.pwp.warfare.client.sound;
 
-import com.pigeostudios.pwp.warfare.block.VehicleStationBlock;
 import com.pigeostudios.pwp.warfare.block.VehicleStationBlockEntity;
 import com.pigeostudios.pwp.warfare.sound.ModSounds;
 import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
@@ -28,7 +27,7 @@ public class StationLoopingSound extends AbstractTickableSoundInstance {
     public void tick() {
         if (this.station.isRemoved()) {
             this.stop();
-        } else if (!(Boolean) this.station.getBlockState().getValue(VehicleStationBlock.CONSTRUCTED)) {
+        } else if (!com.pigeostudios.pwp.warfare.item.EntrenchingToolItem.isOperational(this.station.getBlockState())) {
             this.stop();
         }
     }

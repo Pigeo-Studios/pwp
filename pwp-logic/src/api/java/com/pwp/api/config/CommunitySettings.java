@@ -14,7 +14,7 @@ import java.util.List;
  *   "afkKickMinutes": 10,        // AFK в матче дольше — кик (за afkWarnSeconds до — предупреждение)
  *   "afkWarnSeconds": 60,
  *   "reportCooldownSeconds": 60, // жалоба от одного игрока не чаще
- *   "teamkillBanMinutes": 60,    // на пороге тимкиллов (teamkillSpectatorThreshold) — бан вместо наблюдателя
+ *   "teamkillBanMinutes": 60,    // на пороге тимкиллов (teamkillSpectatorThreshold) — бан; 0 — исключение из матча
  *   "seedingBelow": 12,          // онлайн лобби меньше — в голосовании только малые режимы (если карта их объявила)
  *   "reservedSlots": 4,          // слоты матча сверх публичного лимита — для модераторов и выше
  *   "chatFilter": true,          // мат/оскорбления — звёздочки (список — config/pwp_chat_filter.txt)

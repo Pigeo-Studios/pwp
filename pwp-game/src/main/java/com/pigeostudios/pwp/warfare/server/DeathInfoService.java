@@ -16,8 +16,8 @@ import net.minecraftforge.network.PacketDistributor;
 
 /**
  * «Чем убит» (этап 10 беты): при ноке или смерти без нока сервер шлёт жертве причину, оружие/технику, расстояние и
- * азимут до стрелка. Правила видимости — {@link DeathInfo} (враг без ника, ник — только своего при тимкилле, удар
- * командира без направления). Клиент показывает на экране нока, смерти и в меню деплоя ({@code ClientDeathInfo}).
+ * азимут до стрелка. Правила видимости — {@link DeathInfo} (враг без ника, ник своего при тимкилле — при любой
+ * причине, удар командира без направления). Клиент показывает на экране нока, смерти и в меню деплоя ({@code ClientDeathInfo}).
  *
  * <p>Точки вызова: {@code DownedHandler} (перед ноком) и {@code PlayerLifecycleEvents.onEntityDeath} (смерть без нока;
  * добивание/сдача из нока не перезаписывает — причина уже у клиента).
@@ -104,8 +104,7 @@ public final class DeathInfoService {
                 && shooter.getTeam() != null
                 && victim.getTeam() != null
                 && shooter.getTeam().isAlliedTo(victim.getTeam());
-        boolean revealName = DeathInfo.revealName(cause, sameTeam) || (charge && sameTeam);
-        String killer = shooter != null && revealName ? shooter.getScoreboardName() : "";
+        String killer = shooter != null && DeathInfo.revealName(cause, sameTeam) ? shooter.getScoreboardName() : "";
         int meters = -1;
         int bearing = -1;
         if (shooter != null && DeathInfo.showBearing(cause)) {

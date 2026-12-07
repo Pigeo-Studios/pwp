@@ -28,7 +28,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameRules;
-import net.minecraft.world.level.GameType;
 import net.minecraftforge.event.TickEvent.Phase;
 import net.minecraftforge.event.TickEvent.PlayerTickEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
@@ -79,14 +78,8 @@ public class DownedHandler {
                                         player, culprit, event.getSource().getDirectEntity());
                             }
                             if (event.getAmount() >= player.getHealth()) {
-                                // тимкилл — один за убитого: считается только добивающее попадание
-                                if (isPunishable(
-                                        culprit, player, event.getSource().getDirectEntity())) {
-                                    handleTeamkill(culprit, player);
-                                }
-                                if (culprit != null && culprit != player && isAlly(culprit, player)) {
-                                    MatchStatsTracker.get().recordTeamKillFinish(culprit, player);
-                                }
+                                // тимкилл добившему своему засчитает смерть (onKnockedDeath): он теперь
+                                // последний в KNOCKED_BY — один тимкилл за убитого
                                 event.setCanceled(true);
                                 // не здесь: kill() внутри события урона «убивал» дважды (ещё раз — внешний hurt()),
                                 // команда теряла двойные тикеты, а стрелку писались два убийства
@@ -117,6 +110,7 @@ public class DownedHandler {
                                 } else {
                                     WarfareData.of(player).remove(WarfareKeys.KNOCKED_BY);
                                     WarfareData.of(player).remove(WarfareKeys.KNOCKED_DISTANCE);
+                                    WarfareData.of(player).remove(WarfareKeys.KNOCKED_BY_STRIKE);
                                 }
 
                                 // «чем ранен» на экран нока и деплоя (этап 10): враг — без ника
@@ -161,6 +155,10 @@ public class DownedHandler {
     private static void rememberKnocker(
             ServerPlayer victim, Player attacker, net.minecraft.world.entity.Entity direct) {
         WarfareData.of(victim).putString(WarfareKeys.KNOCKED_BY, attacker.getScoreboardName());
+        WarfareData.of(victim)
+                .putBoolean(
+                        WarfareKeys.KNOCKED_BY_STRIKE,
+                        com.pigeostudios.pwp.warfare.server.StrikeShells.isStrike(direct));
         double distance = com.pigeostudios.pwp.warfare.util.DamageOwner.isCharge(direct)
                 ? 0 // мина: где хозяин — не дальность выстрела
                 : attacker.distanceTo(victim);
@@ -209,9 +207,6 @@ public class DownedHandler {
                 }
             }
             enforceBaseRestriction(player);
-            if (WarfareData.of(player).getBoolean(WarfareKeys.TEAM_KILL_SPECTATOR)) {
-                enforceTeamkillSpectator(player);
-            }
         }
     }
 
@@ -324,7 +319,10 @@ public class DownedHandler {
         }
     }
 
-    // Оживление игрока из состояния «ранен»
+    /**
+     * Тимкилл: строка стрелку и лестница наказаний. Зовут только из смерти жертвы ({@code PlayerLifecycleEvents}):
+     * убил сразу или жертва умерла из нока, в который её уложил (или где добил) союзник — как в Squad.
+     */
     public static void handleTeamkill(ServerPlayer attacker, ServerPlayer victim) {
         // болванчика наказывать некого и незачем
         if (com.pwp.api.bot.Bots.isBot(attacker)) return;
@@ -332,7 +330,7 @@ public class DownedHandler {
         int teamKills = WarfareData.of(attacker).getInt(WarfareKeys.TEAM_KILLS) + 1;
         WarfareData.of(attacker).putInt(WarfareKeys.TEAM_KILLS, teamKills);
 
-        // лестница (этап 10a): прежние ступени + бан вместо наблюдателя (community.teamkillBanMinutes),
+        // лестница (этап 10a): верх — бан (community.teamkillBanMinutes) или исключение из матча,
         // автожалоба модераторам на ступени ограничения, каждый тимкилл — в историю наказаний
         int banMinutes = com.pwp.api.ServerRole.settings().community().teamkillBanMinutes();
         com.pigeostudios.pwp.warfare.match.TeamkillLadder.Step step =
@@ -363,18 +361,20 @@ public class DownedHandler {
                                     .withPermission(4)
                                     .withSuppressedOutput(),
                             "pwpban " + name + " " + banMinutes + "m teamkill x" + teamKills);
-            attacker.connection.disconnect(Component.translatable("pwpwarfare.message.teamkill_ban_self", banMinutes));
+            disconnectLater(attacker, Component.translatable("pwpwarfare.message.teamkill_ban_self", banMinutes));
             return;
         }
-        if (step == com.pigeostudios.pwp.warfare.match.TeamkillLadder.Step.SPECTATE) {
-            attacker.setGameMode(GameType.SPECTATOR);
-            WarfareData.of(attacker).putBoolean(WarfareKeys.TEAM_KILL_SPECTATOR, true);
-            MutableComponent broadcast = Component.translatable(
-                            "pwpwarfare.message.teamkill_spectator_broadcast", attacker.getScoreboardName())
-                    .withStyle(ChatFormatting.RED);
-            attacker.server.getPlayerList().broadcastSystemMessage(broadcast, false);
-            attacker.sendSystemMessage(Component.translatable("pwpwarfare.message.teamkill_spectator_self")
-                    .withStyle(ChatFormatting.RED));
+        if (step == com.pigeostudios.pwp.warfare.match.TeamkillLadder.Step.KICK) {
+            // не в наблюдатели (решение владельца 07.12): наблюдатель видит всю карту и сливает её своим
+            KICKED.add(attacker.getUUID());
+            attacker.server
+                    .getPlayerList()
+                    .broadcastSystemMessage(
+                            Component.translatable(
+                                            "pwpwarfare.message.teamkill_kick_broadcast", attacker.getScoreboardName())
+                                    .withStyle(ChatFormatting.RED),
+                            false);
+            disconnectLater(attacker, Component.translatable("pwpwarfare.message.teamkill_kick_self"));
             return;
         }
 
@@ -387,16 +387,23 @@ public class DownedHandler {
             return;
         }
 
-        if (teamKills >= 1) {
-            sendTeamkillWarning(attacker);
+        // как в Squad: случайный тимкилл — красная строка по центру и в чат, без титра на весь экран; титр —
+        // только последнее предупреждение перед ограничением и сама ступень ограничения
+        com.pigeostudios.pwp.warfare.util.PlayerFeedback.deny(
+                attacker, "pwpwarfare.teamkill.you_killed", victim.getScoreboardName());
+        if (com.pigeostudios.pwp.warfare.match.TeamkillLadder.lastWarning(teamKills)) {
+            sendTeamkillWarning(attacker, "pwpwarfare.message.teamkill_last_warning");
         }
     }
 
     private static void sendTeamkillWarning(ServerPlayer target) {
+        sendTeamkillWarning(target, "pwpwarfare.message.teamkill_warn_subtitle");
+    }
+
+    private static void sendTeamkillWarning(ServerPlayer target, String subtitleKey) {
         target.connection.send(new ClientboundSetTitlesAnimationPacket(10, 140, 20));
-        target.connection.send(
-                new ClientboundSetSubtitleTextPacket(Component.translatable("pwpwarfare.message.teamkill_warn_subtitle")
-                        .withStyle(ChatFormatting.YELLOW)));
+        target.connection.send(new ClientboundSetSubtitleTextPacket(
+                Component.translatable(subtitleKey).withStyle(ChatFormatting.YELLOW)));
         target.connection.send(
                 new ClientboundSetTitleTextPacket(Component.translatable("pwpwarfare.msg.teamkill.warning_title")
                         .withStyle(new ChatFormatting[] {ChatFormatting.DARK_RED, ChatFormatting.BOLD})));
@@ -441,22 +448,45 @@ public class DownedHandler {
         player.playNotifySound(net.minecraft.sounds.SoundEvents.ENDERMAN_TELEPORT, SoundSource.MASTER, 1.0F, 1.0F);
     }
 
-    public static void enforceTeamkillSpectator(ServerPlayer player) {
-        if (WarfareData.of(player).getBoolean(WarfareKeys.TEAM_KILL_SPECTATOR)) {
-            if (player.gameMode.getGameModeForPlayer() != GameType.SPECTATOR) {
-                player.setGameMode(GameType.SPECTATOR);
-            }
+    /**
+     * Исключённые из матча за тимкиллы (верхняя ступень без бана): обратно в этот матч не пускаем. В памяти — до
+     * конца матча (процесс матча завершается вместе с ним), сброс боя — {@link #clearKicked()}.
+     */
+    private static final java.util.Set<java.util.UUID> KICKED = new java.util.HashSet<>();
+
+    /** Исключён из этого матча за тимкиллы. */
+    public static boolean isKickedForTeamkills(ServerPlayer player) {
+        return KICKED.contains(player.getUUID());
+    }
+
+    /** Новый бой на том же сервере — исключение снято. */
+    public static void clearKicked() {
+        KICKED.clear();
+    }
+
+    /** Исключённый за тимкиллы перезаходит в тот же матч — снова кик. */
+    @SubscribeEvent
+    public static void onKickedLogin(net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player && isKickedForTeamkills(player)) {
+            disconnectLater(player, Component.translatable("pwpwarfare.message.teamkill_kick_self"));
         }
+    }
+
+    /**
+     * Кик на следующем тике: тимкилл засчитывается внутри события смерти жертвы, а выход посреди боя — тоже смерть
+     * (LeaveRules), и вложенная смерть стрелка в чужом событии смерти путала бы статистику.
+     */
+    private static void disconnectLater(ServerPlayer player, Component reason) {
+        net.minecraft.server.MinecraftServer server = player.server;
+        server.tell(new net.minecraft.server.TickTask(server.getTickCount(), () -> {
+            if (!player.hasDisconnected()) player.connection.disconnect(reason);
+        }));
     }
 
     public static void clearTeamkillPunishment(ServerPlayer player) {
         WarfareData.of(player).remove(WarfareKeys.TEAM_KILLS);
         WarfareData.of(player).remove(WarfareKeys.BASE_RESTRICTED_UNTIL);
-        boolean wasSpectator = WarfareData.of(player).getBoolean(WarfareKeys.TEAM_KILL_SPECTATOR);
-        WarfareData.of(player).remove(WarfareKeys.TEAM_KILL_SPECTATOR);
-        if (wasSpectator && player.gameMode.getGameModeForPlayer() == GameType.SPECTATOR) {
-            player.setGameMode(GameType.SURVIVAL);
-        }
+        KICKED.remove(player.getUUID());
         player.sendSystemMessage(
                 Component.translatable("pwpwarfare.msg.teamkill.cleared").withStyle(ChatFormatting.GREEN));
     }

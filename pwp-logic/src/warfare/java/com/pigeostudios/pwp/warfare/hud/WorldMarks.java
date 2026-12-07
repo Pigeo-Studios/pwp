@@ -45,9 +45,9 @@ public final class WorldMarks {
         return squadLeader || inThatFireteam;
     }
 
-    /** Ставить метки и приказы может только лидер отряда или звена (SL/FTL), а не любой боец. */
+    /** Ставить метки и приказы может только лидер отряда или звена — {@link com.pigeostudios.pwp.warfare.map.MapMarks#canPlace}. */
     public static boolean canPlace(boolean squadLeader, boolean fireteamLeader) {
-        return squadLeader || fireteamLeader;
+        return com.pigeostudios.pwp.warfare.map.MapMarks.canPlace(squadLeader, fireteamLeader);
     }
 
     /** Ближе — значок не рисуется (стоишь на точке). */

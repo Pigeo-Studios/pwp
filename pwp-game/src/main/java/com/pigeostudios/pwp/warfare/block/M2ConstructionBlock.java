@@ -1,6 +1,7 @@
 package com.pigeostudios.pwp.warfare.block;
 
 import com.pigeostudios.pwp.warfare.entity.M2BrowningEntity;
+import com.pigeostudios.pwp.warfare.server.FcpEmplacements;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Direction.Plane;
@@ -35,7 +36,8 @@ public class M2ConstructionBlock extends BaseEntityBlock {
         super(Properties.of().strength(1.0F).noOcclusion());
         this.registerDefaultState(
                 (BlockState) ((BlockState) ((BlockState) this.stateDefinition.any()).setValue(FACING, Direction.NORTH))
-                        .setValue(VALID, true));
+                        .setValue(VALID, true)
+                        .setValue(FcpEmplacements.FCP, false));
     }
 
     public VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
@@ -47,7 +49,7 @@ public class M2ConstructionBlock extends BaseEntityBlock {
     }
 
     protected void createBlockStateDefinition(Builder<Block, BlockState> builder) {
-        builder.add(new Property[] {FACING, VALID});
+        builder.add(new Property[] {FACING, VALID, FcpEmplacements.FCP});
     }
 
     public RenderShape getRenderShape(BlockState state) {
@@ -68,6 +70,17 @@ public class M2ConstructionBlock extends BaseEntityBlock {
 
     // Завершает строительство - спаунит M2 Browning и удаляет блок
     public void finishConstruction(ServerLevel level, BlockPos pos, BlockState state) {
+        if (state.getValue(FcpEmplacements.FCP)) {
+            // каркас установки Frontline Combat Pack: сущность из FCP вместо своей/SBW
+            FcpEmplacements.spawn(
+                    level,
+                    pos,
+                    state.getValue(FACING),
+                    level.getBlockEntity(pos) instanceof M2ConstructionBlockEntity cbe ? cbe.getTeam() : "",
+                    FcpEmplacements.Kind.MG);
+            level.removeBlock(pos, false);
+            return;
+        }
         M2BrowningEntity gun = new M2BrowningEntity(level, pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
         Direction facing = (Direction) state.getValue(FACING);
         float yaw = 0.0F;

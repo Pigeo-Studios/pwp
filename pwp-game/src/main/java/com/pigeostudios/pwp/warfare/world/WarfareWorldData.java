@@ -153,10 +153,22 @@ public class WarfareWorldData extends SavedData {
 
     public void loadFactionVehiclesFromApi(String team, JsonObject apiResponse) {
         if (apiResponse == null || !apiResponse.has("data")) return;
-        JsonArray arr = apiResponse.getAsJsonArray("data");
         Map<String, FactionVehicleData> target =
                 team.equalsIgnoreCase("BLUE") ? this.vehicles.blueFactionVehicles : this.vehicles.redFactionVehicles;
         target.clear();
+        target.putAll(parseFactionVehicles(team, apiResponse));
+    }
+
+    /**
+     * Пул техники фракции из ответа core ({@code /kits/vehicles}) — имя → машина; маркер в слоте 0 — под команду
+     * {@code team}. Без записи в мир: пул танкодрома лобби берёт отсюда же.
+     */
+    public static Map<String, FactionVehicleData> parseFactionVehicles(String team, JsonObject apiResponse) {
+        Map<String, FactionVehicleData> target = new java.util.LinkedHashMap<>();
+        if (apiResponse == null
+                || !apiResponse.has("data")
+                || !apiResponse.get("data").isJsonArray()) return target;
+        JsonArray arr = apiResponse.getAsJsonArray("data");
         for (int i = 0; i < arr.size(); i++) {
             JsonObject obj = arr.get(i).getAsJsonObject();
             FactionVehicleData veh = new FactionVehicleData();
@@ -207,6 +219,7 @@ public class WarfareWorldData extends SavedData {
             }
             target.put(veh.vehicleName, veh);
         }
+        return target;
     }
 
     // Переопределяет маркер в слоте 0 под команду (blue_/red_), чтобы пул фракции
@@ -465,7 +478,14 @@ public class WarfareWorldData extends SavedData {
     }
 
     public record MarkerSnapshot(
-            UUID id, String team, String category, String iconType, BlockPos pos, UUID ownerUUID, long createdAt) {
+            UUID id,
+            String team,
+            String category,
+            String iconType,
+            BlockPos pos,
+            UUID ownerUUID,
+            long createdAt,
+            String ownerTeam) {
         public CompoundTag save() {
             CompoundTag t = new CompoundTag();
             t.putUUID("Id", id);
@@ -475,6 +495,7 @@ public class WarfareWorldData extends SavedData {
             t.putLong("Pos", pos.asLong());
             t.putUUID("Owner", ownerUUID);
             t.putLong("Created", createdAt);
+            t.putString("OwnerTeam", ownerTeam == null ? "" : ownerTeam);
             return t;
         }
 
@@ -486,7 +507,8 @@ public class WarfareWorldData extends SavedData {
                     t.getString("Icon"),
                     BlockPos.of(t.getLong("Pos")),
                     t.getUUID("Owner"),
-                    t.getLong("Created"));
+                    t.getLong("Created"),
+                    t.getString("OwnerTeam"));
         }
     }
 
@@ -555,7 +577,6 @@ public class WarfareWorldData extends SavedData {
 
     public CompoundTag save(CompoundTag tag) {
         com.pigeostudios.pwp.warfare.server.MarkerManager.saveTo(this);
-        com.pigeostudios.pwp.warfare.server.PathManager.saveTo(this);
         CompoundTag bKitsTag = new CompoundTag();
 
         for (WarfareWorldData.KitInfo k : this.blueKits.values()) {
@@ -604,7 +625,6 @@ public class WarfareWorldData extends SavedData {
         }
 
         com.pigeostudios.pwp.warfare.server.MarkerManager.loadFrom(data);
-        com.pigeostudios.pwp.warfare.server.PathManager.loadFrom(data);
         return data;
     }
 
@@ -1256,7 +1276,6 @@ public class WarfareWorldData extends SavedData {
         public long bravoPingExpiry = -1L;
         public BlockPos charliePingPos = null;
         public long charliePingExpiry = -1L;
-        public List<WarfareWorldData.SquadMarker> rhombusMarkers = new ArrayList<>();
         public WarfareWorldData.SquadMarker marker = null;
         public long rallyExpiryTick = -1L;
         public long slNoOfficerSince = -1L;
@@ -1331,13 +1350,6 @@ public class WarfareWorldData extends SavedData {
                 tag.put("CharlieMarker", this.charlieMarker.save());
             }
 
-            ListTag rhombusList = new ListTag();
-
-            for (WarfareWorldData.SquadMarker rm : this.rhombusMarkers) {
-                rhombusList.add(rm.save());
-            }
-
-            tag.put("RhombusList", rhombusList);
             ListTag memList = new ListTag();
 
             for (String m : this.members) {
@@ -1414,15 +1426,6 @@ public class WarfareWorldData extends SavedData {
 
             if (tag.contains("CharlieMarker")) {
                 s.charlieMarker = WarfareWorldData.SquadMarker.load(tag.getCompound("CharlieMarker"));
-            }
-
-            if (tag.contains("RhombusList")) {
-                ListTag list = tag.getList("RhombusList", 10);
-                s.rhombusMarkers.clear();
-
-                for (int i = 0; i < list.size(); i++) {
-                    s.rhombusMarkers.add(WarfareWorldData.SquadMarker.load(list.getCompound(i)));
-                }
             }
 
             if (tag.contains("Members")) {

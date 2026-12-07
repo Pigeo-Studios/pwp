@@ -1,12 +1,64 @@
 {
   "variants": {
-    "facing=north,valid=true":  { "model": "pwpwarfare:block/tow_ghost" },
-    "facing=east,valid=true":   { "model": "pwpwarfare:block/tow_ghost", "y": 90 },
-    "facing=south,valid=true":  { "model": "pwpwarfare:block/tow_ghost", "y": 180 },
-    "facing=west,valid=true":   { "model": "pwpwarfare:block/tow_ghost", "y": 270 },
-    "facing=north,valid=false": { "model": "pwpwarfare:block/tow_invalid" },
-    "facing=east,valid=false":  { "model": "pwpwarfare:block/tow_invalid", "y": 90 },
-    "facing=south,valid=false": { "model": "pwpwarfare:block/tow_invalid", "y": 180 },
-    "facing=west,valid=false":  { "model": "pwpwarfare:block/tow_invalid", "y": 270 }
+    "facing=north,fcp=false,valid=true": {
+      "model": "pwpwarfare:block/tow_ghost"
+    },
+    "facing=east,fcp=false,valid=true": {
+      "model": "pwpwarfare:block/tow_ghost",
+      "y": 90
+    },
+    "facing=south,fcp=false,valid=true": {
+      "model": "pwpwarfare:block/tow_ghost",
+      "y": 180
+    },
+    "facing=west,fcp=false,valid=true": {
+      "model": "pwpwarfare:block/tow_ghost",
+      "y": 270
+    },
+    "facing=north,fcp=false,valid=false": {
+      "model": "pwpwarfare:block/tow_invalid"
+    },
+    "facing=east,fcp=false,valid=false": {
+      "model": "pwpwarfare:block/tow_invalid",
+      "y": 90
+    },
+    "facing=south,fcp=false,valid=false": {
+      "model": "pwpwarfare:block/tow_invalid",
+      "y": 180
+    },
+    "facing=west,fcp=false,valid=false": {
+      "model": "pwpwarfare:block/tow_invalid",
+      "y": 270
+    },
+    "facing=north,fcp=true,valid=true": {
+      "model": "pwpwarfare:block/fcp_atgm_construction"
+    },
+    "facing=east,fcp=true,valid=true": {
+      "model": "pwpwarfare:block/fcp_atgm_construction",
+      "y": 90
+    },
+    "facing=south,fcp=true,valid=true": {
+      "model": "pwpwarfare:block/fcp_atgm_construction",
+      "y": 180
+    },
+    "facing=west,fcp=true,valid=true": {
+      "model": "pwpwarfare:block/fcp_atgm_construction",
+      "y": 270
+    },
+    "facing=north,fcp=true,valid=false": {
+      "model": "pwpwarfare:block/fcp_atgm_construction_invalid"
+    },
+    "facing=east,fcp=true,valid=false": {
+      "model": "pwpwarfare:block/fcp_atgm_construction_invalid",
+      "y": 90
+    },
+    "facing=south,fcp=true,valid=false": {
+      "model": "pwpwarfare:block/fcp_atgm_construction_invalid",
+      "y": 180
+    },
+    "facing=west,fcp=true,valid=false": {
+      "model": "pwpwarfare:block/fcp_atgm_construction_invalid",
+      "y": 270
+    }
   }
 }

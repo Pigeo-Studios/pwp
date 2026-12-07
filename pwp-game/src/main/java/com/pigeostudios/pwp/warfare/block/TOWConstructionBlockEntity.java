@@ -82,7 +82,9 @@ public class TOWConstructionBlockEntity extends BlockEntity {
                     block.finishConstruction((ServerLevel) level, pos, state);
                 }
 
-                if (GameClock.worldTicks(level) % 10L == 0L) {
+                // ход стройки — раз в BuildStages.SYNC_TICKS, пока копают: полоса у прицела без рывков
+                if (com.pigeostudios.pwp.warfare.build.BuildStages.shouldSync(
+                        GameClock.worldTicks(level), entity.activeDiggers > 0, false)) {
                     level.sendBlockUpdated(pos, state, state, 3);
                 }
             }

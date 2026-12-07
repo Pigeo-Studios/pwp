@@ -47,7 +47,6 @@ public final class CompassMarks {
     private static final float TEAM_MARKER_FAR_ALPHA = 0.35F;
     private static final float TEAM_MARKER_MID_ALPHA = 0.7F;
     private static final double CALC_MARKER_MAX = 300.0;
-    private static final float CALC_MARKER_LIFE_TICKS = 6000F;
     private static final double DOWNED_MAX = 50.0;
     private static final float POINT_ALPHA = 0.85F;
 
@@ -170,9 +169,15 @@ public final class CompassMarks {
             double dz = m.pos.getZ() + 0.5 - pz;
             double dist = Math.sqrt(dx * dx + dz * dz);
             if (dist > TEAM_MARKER_MAX) continue;
-            float a = dist > TEAM_MARKER_FAR
-                    ? TEAM_MARKER_FAR_ALPHA
-                    : dist > TEAM_MARKER_MID ? TEAM_MARKER_MID_ALPHA : 1F;
+            // по дистанции и по сроку (запрос арты гаснет, как на карте — MapMarks)
+            float a = (dist > TEAM_MARKER_FAR
+                            ? TEAM_MARKER_FAR_ALPHA
+                            : dist > TEAM_MARKER_MID ? TEAM_MARKER_MID_ALPHA : 1F)
+                    * com.pigeostudios.pwp.warfare.map.MapMarks.alphaUntil(
+                            com.pigeostudios.pwp.warfare.map.MapMarks.Kind.ART_REQUEST,
+                            m.expiryTick,
+                            mc.level.getGameTime());
+            if (a <= 0F) continue;
             addTexture(CompassMath.bearingTo(dx, dz), markerTexture(m.type), WTheme.TOP_MARK, a, false);
         }
 
@@ -182,7 +187,8 @@ public final class CompassMarks {
             double dx = m.pos.getX() + 0.5 - px;
             double dz = m.pos.getZ() + 0.5 - pz;
             if (Math.sqrt(dx * dx + dz * dz) > CALC_MARKER_MAX) continue;
-            float life = Math.max(0F, (CALC_MARKER_LIFE_TICKS - (now - m.createdAt)) / CALC_MARKER_LIFE_TICKS);
+            float life = m.getAlpha(now); // тот же срок и угасание, что на карте (MapMarks)
+            if (life <= 0F) continue;
             addTexture(CompassMath.bearingTo(dx, dz), calcTexture(m.iconType, m.team), WTheme.TOP_MARK, life, false);
         }
 

@@ -1,10 +1,6 @@
 package com.pigeostudios.pwp.warfare.network;
 
 import com.pigeostudios.pwp.warfare.server.MarkerManager;
-import com.pigeostudios.pwp.warfare.util.PlayerFeedback;
-import com.pigeostudios.pwp.warfare.world.MapMarker;
-import com.pwp.api.time.GameClock;
-import java.util.UUID;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
@@ -33,29 +29,11 @@ public class PacketPlaceMarker {
         return new PacketPlaceMarker(buf.readUtf(), buf.readUtf(), buf.readUtf(), buf.readBlockPos());
     }
 
+    /** Поставить метку: сторону/цвет, право и команду решает {@link MarkerManager#placeMark} ({@code team} пакета — не доверяем). */
     public static void handle(PacketPlaceMarker msg, Supplier<NetworkEvent.Context> ctx) {
         ctx.get().enqueueWork(() -> {
             ServerPlayer p = ctx.get().getSender();
-            if (p == null) return;
-            if (!MarkerManager.canPlace(p)) {
-                PlayerFeedback.deny(p, "pwpwarfare.msg.marker.leaders_only");
-                return;
-            }
-            // поле team из пакета — ВИДИМОСТЬ маркера (squad/team/enemy), не команда: команду берёт сервер
-            String scope = msg.team;
-            if (!"squad".equals(scope) && !"team".equals(scope) && !"enemy".equals(scope)) return;
-            if (msg.category.length() > 32 || msg.iconType.length() > 32) return;
-            String ownerTeam = p.getTeam() != null ? p.getTeam().getName() : "";
-            if (ownerTeam.isEmpty()) {
-                PlayerFeedback.deny(p, "pwpwarfare.msg.marker.no_team");
-                return;
-            }
-            // время меток — тики мира: метки сохраняются в SavedData, а клиент считает возраст по level.getGameTime()
-            long tick = GameClock.worldTicks(p.serverLevel());
-            MapMarker m =
-                    new MapMarker(UUID.randomUUID(), scope, msg.category, msg.iconType, msg.pos, p.getUUID(), tick);
-            MarkerManager.add(m, ownerTeam);
-            MarkerManager.broadcastToTeam(p, m);
+            if (p != null) MarkerManager.placeMark(p, msg.category, msg.iconType, msg.pos);
         });
         ctx.get().setPacketHandled(true);
     }

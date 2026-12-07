@@ -78,6 +78,17 @@ public class HubBlock extends BaseEntityBlock {
                 }
             }
 
+            // горящая рация (на нуле, ждёт ремонта — FobRadio) меню не открывает
+            if (hub.isBurning()) {
+                if (level.isClientSide) {
+                    player.displayClientMessage(
+                            Component.translatable("pwpwarfare.msg.fob.not_operational")
+                                    .withStyle(ChatFormatting.YELLOW),
+                            true);
+                }
+                return InteractionResult.FAIL;
+            }
+
             if (level.isClientSide) {
                 DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ClientHooks.openHubMenu(pos));
             }
@@ -132,6 +143,14 @@ public class HubBlock extends BaseEntityBlock {
             ServerLevel serverLevel = (ServerLevel) level;
             WarfareWorldData data = WarfareWorldData.get(serverLevel);
             data.structures.hubs.removeIf(h -> h.pos.equals(pos));
+            // рации нет — вместе с ней сносятся станции и установки вокруг (как в Squad)
+            int lost = com.pigeostudios.pwp.warfare.server.FobFall.clearAround(serverLevel, pos, hub.getTeam());
+            if (lost > 0 && !"NEUTRAL".equals(hub.getTeam()))
+                tellTeam(
+                        serverLevel,
+                        hub.getTeam(),
+                        Component.translatable("pwpwarfare.msg.fob.structures_lost", lost),
+                        ChatFormatting.YELLOW);
             if ((Boolean) state.getValue(CONSTRUCTED)) {
                 String hubTeam = hub.getTeam();
                 if (!hub.wasDismantled && !hubTeam.equals("NEUTRAL")) {

@@ -9,8 +9,16 @@
 макете не нужна (решение юзера).
 
 Обработка геометрии:
-- кубы с rotation/pivot бейкаются в AABB (поворот 8 вершин вокруг pivot,
-  порядок X -> Y -> Z) — Java-блокмодели не умеют многокоординатные повороты;
+- перевод Bedrock -> Java как в GeckoLib (так модель рисует сам мод): ось X
+  зеркалится (x -> -x, pivot тоже), углы поворота (-rx, -ry, rz), порядок
+  X -> Y -> Z. Раньше знаки были «как в математике», и наклонные ноги треноги
+  расходились наружу вместо схождения к корпусу;
+- кубы с rotation/pivot бейкаются в AABB (Java-блокмодели не умеют
+  многокоординатные повороты); длинные наклонные кубы (ноги, антенны) перед
+  этим режутся на ступеньки вдоль длинной оси — иначе AABB наклонной ноги
+  превращается в толстый куб;
+- модель ставится в центр блока по габариту (не в угол), в плане — в блок с
+  полем 1 px, по высоте — до 2 блоков (32 px), ось Y — от земли;
 - тонкие кубы с поворотом (пропеллеры) пропускаются целиком;
 - нулевая толщина без поворота -> 0.02 (Java-модель не умеет from == to);
 - у всех кубов эмитятся все 6 граней с [0,0,16,16] (текстура однотонная).
@@ -21,13 +29,14 @@ reb_mini_construction(.json/_invalid.json) — куб-форма мини-РЭБ
 alpha 140 — как у wall_ghost/wall_invalid), генерируются чистым Python
 (zlib + struct), pythonnet НЕ нужен.
 
-Запуск: py -3 tools/generate_reb_blueprint.py
+Запуск: py -3 tools/generate_reb_blueprint.py [reb_construction|reb_mini_construction]
 """
 import json
 import math
 import os
 import shutil
 import struct
+import sys
 import zlib
 import zipfile
 
@@ -38,20 +47,25 @@ OUT_MODELS = os.path.join(ASSETS, "models", "block")
 OUT_TEXTURES = os.path.join(ASSETS, "textures", "block")
 
 UFPV_JAR = os.path.join(BASE, "..", "Pwpfiles", "mods", "uncomplicated-fpv-1.0.0.jar")
+# геометрия берётся из форка (pwp-fpv), жарник — запасной путь
+GEO_DIR = os.path.join(BASE, "pwp-fpv", "src", "main", "resources", "assets", "uncomplicatedfpv", "geo")
 
 GREEN = (87, 182, 7, 140)
 RED = (237, 0, 0, 140)
 
 MIN_THICKNESS = 0.02
+MAX_HEIGHT = 32.0  # предел Java-блокмодели по высоте (2 блока)
 
 
 def extract_from_jar():
-    """Распаковывает geo.json РЭБ из жарника UFPV в %TEMP%\\opencode."""
+    """Возвращает папку с geo.json РЭБ: форк pwp-fpv, иначе распаковка из жарника UFPV."""
+    wanted = {"reb_max.geo.json", "reb_mini.geo.json"}
+    if all(os.path.exists(os.path.join(GEO_DIR, n)) for n in wanted):
+        return GEO_DIR
     if not os.path.exists(UFPV_JAR):
         print(f"WARN: UFPV jar не найден: {UFPV_JAR}")
-        return False
+        return None
     os.makedirs(TMP, exist_ok=True)
-    wanted = {"reb_max.geo.json", "reb_mini.geo.json"}
     found = set()
     with zipfile.ZipFile(UFPV_JAR) as z:
         for name in z.namelist():
@@ -62,11 +76,11 @@ def extract_from_jar():
                 found.add(base)
     for missing in wanted - found:
         print(f"WARN: {missing} не найден в жарнике")
-    return len(found) > 0
+    return TMP if found else None
 
 
 def rot_vec(v, deg):
-    """Поворот вектора вокруг осей X, Y, Z (порядок X -> Y -> Z, как в bedrock)."""
+    """Поворот вектора вокруг осей X, Y, Z (порядок X -> Y -> Z, углы в градусах, математические знаки)."""
     x, y, z = v
     rx, ry, rz = (math.radians(a) for a in deg)
     cosx, sinx = math.cos(rx), math.sin(rx)
@@ -78,17 +92,13 @@ def rot_vec(v, deg):
     return x, y, z
 
 
-def bake_rotation(origin, size, pivot, rotation):
-    """Поворачивает 8 вершин куба вокруг pivot и возвращает AABB (min, max)."""
+def bake_box(origin, size, pivot, rotation):
+    """AABB куба (min, max) после поворота вокруг pivot; всё уже в осях Java (x зеркален, углы GeckoLib)."""
     mins = [float("inf")] * 3
     maxs = [-float("inf")] * 3
     for corner in ((0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1), (1, 1, 0), (1, 0, 1), (0, 1, 1), (1, 1, 1)):
-        pt = (
-            origin[0] + size[0] * corner[0],
-            origin[1] + size[1] * corner[1],
-            origin[2] + size[2] * corner[2],
-        )
-        r = rot_vec((pt[0] - pivot[0], pt[1] - pivot[1], pt[2] - pivot[2]), rotation)
+        pt = [origin[i] + size[i] * corner[i] for i in range(3)]
+        r = rot_vec([pt[i] - pivot[i] for i in range(3)], rotation)
         for i in range(3):
             w = pivot[i] + r[i]
             mins[i] = min(mins[i], w)
@@ -97,7 +107,7 @@ def bake_rotation(origin, size, pivot, rotation):
 
 
 def load_cubes(geo_path):
-    """Читает геометрию кубов из geo.json (origin/size/rotation/pivot)."""
+    """Читает кубы из geo.json (origin/size/rotation/pivot) в осях Java, как их строит GeckoLib."""
     with open(geo_path, "r", encoding="utf-8") as f:
         data = json.load(f)
     geom = data["minecraft:geometry"][0]
@@ -114,8 +124,27 @@ def load_cubes(geo_path):
                 origin[1] + size[1] / 2.0,
                 origin[2] + size[2] / 2.0,
             ]
+            # Bedrock -> Java (GeckoLib): x зеркалится, углы (-rx, -ry, rz)
+            origin[0] = -(origin[0] + size[0])
+            pivot[0] = -pivot[0]
+            rotation = [-rotation[0], -rotation[1], rotation[2]]
             cubes.append({"origin": origin, "size": size, "rotation": rotation, "pivot": pivot})
     return cubes
+
+
+def split_long_axis(origin, size, thin):
+    """Режет повёрнутый куб на ступеньки вдоль длинной локальной оси (иначе AABB толстый)."""
+    axis = max(range(3), key=lambda i: size[i])
+    others = [size[i] for i in range(3) if i != axis]
+    thick = max(max(others), thin)
+    n = max(1, min(8, int(math.ceil(size[axis] / (1.5 * thick)))))
+    step = size[axis] / n
+    for k in range(n):
+        o = list(origin)
+        sz = list(size)
+        o[axis] = origin[axis] + step * k
+        sz[axis] = step
+        yield o, sz
 
 
 def prepare_cubes(raw_cubes):
@@ -137,46 +166,34 @@ def prepare_cubes(raw_cubes):
             for i in thin_axis:
                 size[i] = MIN_THICKNESS
         if rotated:
-            origin, size = bake_rotation(origin, size, pivot, rotation)
-            origin = list(origin)
-            size = [size[i] - origin[i] for i in range(3)]
-        prepared.append((tuple(origin), tuple(size)))
+            for o, sz in split_long_axis(origin, size, 0.7):
+                lo, hi = bake_box(o, sz, pivot, rotation)
+                prepared.append((lo, tuple(hi[i] - lo[i] for i in range(3))))
+        else:
+            prepared.append((tuple(origin), tuple(size)))
     return prepared, dropped
 
 
-def normalize(cubes):
-    """Сдвиг модели в блок: x/z с запасом 1, y с нуля."""
-    min_x = min(c[0][0] for c in cubes)
-    min_y = min(c[0][1] for c in cubes)
-    min_z = min(c[0][2] for c in cubes)
-    shift = (-min_x + 1.0, -min_y, -min_z + 1.0)
-    return [((o[0] + shift[0], o[1] + shift[1], o[2] + shift[2]), s) for o, s in cubes]
-
-
 def fit_into_block(cubes):
-    """Масштаб: если модель больше блока (16), вписываем её равномерно в блок.
-
-    Ось Y масштабируется от земли (y=0), оси X/Z — вокруг центра 8.
-    """
-    max_x = max(o[0] + s[0] for o, s in cubes)
-    max_y = max(o[1] + s[1] for o, s in cubes)
-    max_z = max(o[2] + s[2] for o, s in cubes)
-    extent = max(max_x, max_y, max_z)
-    if extent <= 16.0:
-        return cubes
-    scale = 16.0 / max_y
-    if max_x > 8.0:
-        scale = min(scale, 8.0 / (max_x - 8.0))
-    if max_z > 8.0:
-        scale = min(scale, 8.0 / (max_z - 8.0))
-    scaled = []
+    """Центр блока по габариту модели, равномерный масштаб с полем 1 px, Y — от земли."""
+    min_x = min(c[0][0] for c in cubes)
+    max_x = max(c[0][0] + c[1][0] for c in cubes)
+    min_y = min(c[0][1] for c in cubes)
+    max_y = max(c[0][1] + c[1][1] for c in cubes)
+    min_z = min(c[0][2] for c in cubes)
+    max_z = max(c[0][2] + c[1][2] for c in cubes)
+    cx = (min_x + max_x) / 2.0
+    cz = (min_z + max_z) / 2.0
+    # высота — до 2 блоков (потолок Java-модели 32 px; настоящий РЭБ ~2,2 блока), в плане — в пределах блока
+    scale = min(MAX_HEIGHT / (max_y - min_y), 14.0 / (max_x - min_x), 14.0 / (max_z - min_z), 1.0)
+    out = []
     for (ox, oy, oz), (sx, sy, sz) in cubes:
-        scaled.append((
-            (8.0 + (ox - 8.0) * scale, oy * scale, 8.0 + (oz - 8.0) * scale),
+        out.append((
+            (8.0 + (ox - cx) * scale, (oy - min_y) * scale, 8.0 + (oz - cz) * scale),
             (sx * scale, sy * scale, sz * scale),
         ))
-    print(f"масштаб {scale:.3f} (extent {extent:.1f} > 16)")
-    return scaled
+    print(f"масштаб {scale:.3f}, габарит {max_x - min_x:.1f}x{max_y - min_y:.1f}x{max_z - min_z:.1f}")
+    return out
 
 
 def build_model(cubes, texture):
@@ -227,9 +244,11 @@ def main():
     os.makedirs(OUT_MODELS, exist_ok=True)
     os.makedirs(OUT_TEXTURES, exist_ok=True)
 
-    if not extract_from_jar():
-        print("Останавливаюсь: geo.json РЭБ не распакованы из жарника")
+    geo_dir = extract_from_jar()
+    if geo_dir is None:
+        print("Останавливаюсь: geo.json РЭБ не найдены ни в pwp-fpv, ни в жарнике")
         return
+    only = set(sys.argv[1:])  # например: reb_construction — без аргументов обе модели
 
     variants = [
         # (имя geo, имя модели/текстуры, цвет ghost/invalid)
@@ -237,13 +256,14 @@ def main():
         ("reb_mini", "reb_mini_construction", GREEN, RED),
     ]
     for geo_name, out_name, ghost_color, invalid_color in variants:
-        geo_path = os.path.join(TMP, f"{geo_name}.geo.json")
+        if only and out_name not in only:
+            continue
+        geo_path = os.path.join(geo_dir, f"{geo_name}.geo.json")
         if not os.path.exists(geo_path):
             print(f"SKIP {geo_name}: {geo_path} not found")
             continue
 
         cubes, dropped = prepare_cubes(load_cubes(geo_path))
-        cubes = normalize(cubes)
         cubes = fit_into_block(cubes)
         if dropped:
             print(f"{geo_name}: пропущено повёрнутых тонких кубов: {dropped}")

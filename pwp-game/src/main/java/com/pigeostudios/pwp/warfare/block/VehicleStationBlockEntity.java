@@ -1,5 +1,6 @@
 package com.pigeostudios.pwp.warfare.block;
 
+import com.pigeostudios.pwp.warfare.build.BuildStages;
 import com.pigeostudios.pwp.warfare.client.ClientHooks;
 import com.pigeostudios.pwp.warfare.config.WarfareConfig;
 import com.pigeostudios.pwp.warfare.data.state.WarfareData;
@@ -119,7 +120,7 @@ public class VehicleStationBlockEntity extends BlockEntity {
 
     public static void tick(Level level, BlockPos pos, BlockState state, VehicleStationBlockEntity entity) {
         if (level.isClientSide) {
-            if ((Boolean) state.getValue(VehicleStationBlock.CONSTRUCTED)) {
+            if (com.pigeostudios.pwp.warfare.item.EntrenchingToolItem.isOperational(state)) {
                 entity.handleSoundClient();
             }
             return;
@@ -130,6 +131,7 @@ public class VehicleStationBlockEntity extends BlockEntity {
             return;
         }
 
+        boolean working = entity.activeDiggers > 0;
         if (entity.activeDiggers > 0 || entity.dismantleProgress > 0) {
             if (entity.activeDiggers > 0) {
                 float speed = entity.activeDiggers == 1
@@ -145,19 +147,18 @@ public class VehicleStationBlockEntity extends BlockEntity {
             if (entity.dismantleProgress >= MAX_PROGRESS) {
                 entity.dismantleProgress = MAX_PROGRESS;
                 entity.handleDismantleComplete(level, pos, state);
-            } else {
-                // Стадии при разборке идут в обратном порядке
-                int newStage = entity.dismantleProgress >= (MAX_PROGRESS * 2) / 3
-                        ? 0
-                        : (entity.dismantleProgress >= MAX_PROGRESS / 3 ? 1 : 2);
-                if (state.getValue(VehicleStationBlock.BUILD_STAGE) != newStage) {
-                    level.setBlock(pos, (BlockState) state.setValue(VehicleStationBlock.BUILD_STAGE, newStage), 3);
-                }
+                return;
             }
 
-            if (GameClock.worldTicks(level) % 5L == 0L || entity.dismantleProgress >= MAX_PROGRESS) {
+            if (BuildStages.shouldSync(GameClock.worldTicks(level), working, false)) {
                 level.sendBlockUpdated(pos, state, state, 3);
             }
+        }
+
+        // Стадии при разборке идут обратно; досыпали — стадия возвращается (и станция снова работает)
+        int newStage = BuildStages.dismantling(entity.dismantleProgress, MAX_PROGRESS);
+        if (state.getValue(VehicleStationBlock.BUILD_STAGE) != newStage) {
+            level.setBlock(pos, (BlockState) state.setValue(VehicleStationBlock.BUILD_STAGE, newStage), 3);
         }
 
         entity.activeDiggers = 0;
@@ -173,11 +174,9 @@ public class VehicleStationBlockEntity extends BlockEntity {
     // Строительство станции лопатой со сменой стадий
     private static void tickConstruction(
             Level level, BlockPos pos, BlockState state, VehicleStationBlockEntity entity) {
-        if (state.getValue(VehicleStationBlock.BUILD_STAGE) == 0) {
-            level.setBlock(pos, (BlockState) state.setValue(VehicleStationBlock.BUILD_STAGE, 1), 3);
-        }
-
+        // чертёж — голограмма до первого удара лопатой (BuildStages.building)
         if (entity.activeDiggers > 0 || entity.currentProgress > 0) {
+            boolean working = entity.activeDiggers > 0;
             if (entity.activeDiggers > 0) {
                 float speed = entity.activeDiggers == 1
                         ? 1.0F
@@ -195,13 +194,15 @@ public class VehicleStationBlockEntity extends BlockEntity {
                                 .setValue(VehicleStationBlock.BUILD_STAGE, 2),
                         3);
             } else {
-                int stage = entity.currentProgress >= MAX_PROGRESS / 2 ? 2 : 1;
+                int stage = BuildStages.building(entity.currentProgress, MAX_PROGRESS);
                 if (state.getValue(VehicleStationBlock.BUILD_STAGE) != stage) {
                     level.setBlock(pos, (BlockState) state.setValue(VehicleStationBlock.BUILD_STAGE, stage), 3);
                 }
             }
 
-            level.sendBlockUpdated(pos, state, state, 3);
+            if (BuildStages.shouldSync(GameClock.worldTicks(level), working, entity.currentProgress >= MAX_PROGRESS)) {
+                level.sendBlockUpdated(pos, state, state, 3);
+            }
         }
 
         entity.activeDiggers = 0;
@@ -209,7 +210,8 @@ public class VehicleStationBlockEntity extends BlockEntity {
 
     // Пополнение боезапаса техники в радиусе 10 блоков
     private static void tickResupply(Level level, BlockPos pos, VehicleStationBlockEntity entity) {
-        if (!(Boolean) level.getBlockState(pos).getValue(VehicleStationBlock.CONSTRUCTED)) {
+        // недострой и станция, с которой разбор снял первую стадию, не чинят и не пополняют
+        if (!com.pigeostudios.pwp.warfare.item.EntrenchingToolItem.isOperational(level.getBlockState(pos))) {
             return;
         }
 
@@ -367,7 +369,8 @@ public class VehicleStationBlockEntity extends BlockEntity {
         for (WarfareWorldData.HubInfo h : data.structures.hubs) {
             if (!h.constructed || h.team == null || !h.team.equalsIgnoreCase(team)) continue;
             double d = h.pos.distSqr(pos);
-            if (d <= bestD && level.getBlockEntity(h.pos) instanceof HubBlockEntity hub) {
+            // горящая рация (FobRadio) за ремонт не платит
+            if (d <= bestD && level.getBlockEntity(h.pos) instanceof HubBlockEntity hub && !hub.isBurning()) {
                 best = hub;
                 bestD = d;
             }

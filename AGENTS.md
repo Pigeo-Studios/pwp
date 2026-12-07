@@ -136,7 +136,10 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
   шаблоны новостей — `tools/panel/news_templates.json`.
 - Discord-сервер — раскладка `bots/discord_layout.json` → `bots/discord_setup.py` (сухой прогон по умолчанию, `--apply`,
   ничего не удаляет; ID — `discord_layout_state.json`, боты читают через `community_ids.cfg_id`); тексты закрепов,
-  отсчёта открытия (`launch_countdown.py`, `LAUNCH_AT`) и TG-чата — `bots/community_texts/`. Тесты ботов —
+  отсчёта открытия (`launch_countdown.py`, `LAUNCH_AT`) и TG-чата — `bots/community_texts/`; правила, приветствие,
+  экскурс и вики — страницы `guide/*.md` (поле `pages`: серия сообщений бота, `#имя-канала` → ссылка, правка на месте;
+  в Discord руками не править — правка файла и `--apply --posts`; `--replace-old` удаляет чужие сообщения только в
+  каналах с `replace_old`). Каналы сервера — все в раскладке (старые имена — `aliases`). Тесты ботов —
   из `bots/`: `py -3 -m unittest test_community test_news_feed test_seeding_call test_reports_feed test_clan_bridge test_tournament_feed test_game_address test_tg_account test_tg_flow`.
 - Ключ `match_history` — `match_id` (schema.sql), в старых БД core — `id`: в SQL только `MatchHistorySchema.id()`.
 - Новые таблицы — `CREATE TABLE IF NOT EXISTS` в `DatabaseManager` (+ `.sql` в `core-service/sql`). **Удалять таблицы/данные — только с «ок» владельца.** Импорт SQL с кириллицей — `cmd /c "mysql … < file.sql"`, не PowerShell-пайп.
@@ -268,11 +271,25 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
   `com.pwp.*`/`com.pigeostudios.*`. Масштаб окна меняет только `Init.Pre` показанного экрана (`== mc.screen`): моды
   инициализируют скрытые экраны (ReplayMod — jGui-обёртку каждого экрана), и чужой init сбивал масштаб открытому PWP.
 - Пауза матча — `MatchPauseGuard` (всё замерло на сервере); огонь блокируется через `MainZoneFireGuard.isFireBlocked` (мейн-зона и пауза).
+- Снос блоков взрывами и снарядами — одно правило `BlastRules` (pwp-logic) через `BlastGuard` (`com.pwp.blastprotection`):
+  постройки PWP (неймспейсы `pwpwarfare`/`pwp_medicine`, кроме ралли) не сносит ничто, мир — с долей уцелевших
+  (`pwpblast.toml`). Путей сноса четыре, закрыт каждый: калькулятор взрыва (ваниль, TaCZ, SBW — у SBW снос в отложенной
+  задаче, `ExplosionEvent.Detonate` приходит с пустым списком), детонация Forge (`BlastEvents`), прямой `destroyBlock`
+  снарядов SBW/DragonRise (`ProjectileBlockHitMixin`, SRG-имена), воронки Explosion Overhaul (`ExplosionOverhaulCraterMixin`
+  на его чёрный список). Обновил SBW, DragonRise или Explosion Overhaul — сверь эти места; новый путь сноса — через `BlastGuard`.
 - Прочность радио ФОБа под огнём — `FobDamage` (pwp-logic), события `FobDamageEvents` (взрывы по `ExplosionEvent.Start`,
   пули TaCZ/SBW); HP — `fobHealth` в Forge-TOML, своя команда не бьёт, чинят ПКМ лопатой; взрывом блок не сносится.
 - Ресурсы ФОБа — `FobSupply` (pwp-logic): «Стройка» (`HubBlockEntity.getMaterials`) и «Патроны» (`getAmmo`) раздельно, новый ФОБ с нуля (без логистики у команды — `SmallModeRules.fobStartSupply`); пополнение кита — `ResupplyHandler.refillKit`. Лопата — `ShovelRules` (ПКМ строит, ЛКМ разбирает/подкапывает, `ShovelService`).
+- Стадии построек (ФОБ, станция, стены, колючка) — `BuildStages` (pwp-logic): чертёж-голограмма до первого удара;
+  станция и колючка работают только целыми (`EntrenchingToolItem.isOperational(state)`). Ход стройки клиентам —
+  `BuildStages.shouldSync`, полоса — `BuildProgressView`. Имя постройки у прицела — ключ `block.pwpwarfare.<id>`.
+- Рация ФОБа — как в Squad, `FobRadio` (pwp-logic): износ = подкоп + огонь; ниже 75 % — спавна нет
+  (`HubBlockEntity.spawnAllowed` → `HubInfo.isBlocked`, остальное работает); враг довёл до нуля — горит 75 с
+  (`bleedUntil`, NBT `BleedUntil`): враг не копает, свои чинят лопатой или сносят без тикетов; догорела — тикеты
+  (`fobDestroyPenalty`). Свой полный разбор — без тикетов. Рации нет — `FobFall.clearAround` сносит станции и установки
+  в радиусе (стены и колючка остаются).
 - Логистика — `LogisticsService` + `TruckSupply`: бак грузовика (`VEHICLE_BUILD` + `VEHICLE_MATS` ≤ `VEHICLE_MAX_MATS`), выгрузка/загрузка — пункты меню техники J; радио ставят у своего грузовика, не в мейне и не ближе 30 блоков к своему (`FobPlacement`); выгружают и у недостроенного ФОБа, забирают — только с достроенного (`VehicleActions.logistics(…, fobBuilt, …)`). Ящик (`SupplyCrateEntity`) — только сброс командира.
-- Смена роли живым — `RoleChangeService` (+ `RoleSource`); мешок патронов — `AmmoBagService`; станция техники — `VehicleStationBlockEntity` (ремонт за стройку, БК за патроны); брошенная техника — `VehicleAbandonService`.
+- Смена роли живым — `RoleChangeService` (+ `RoleSource`); мешок патронов — `AmmoBagService`; станция техники — `VehicleStationBlockEntity` (ремонт за стройку, БК за патроны; одна на ФОБ, как в Squad — `PacketBuildRequest.stationAtFob`); брошенная техника — `VehicleAbandonService`.
 - Артналёт: расписание (пристрелка → тишина → 3 залпа) и зона (круг/полоса, контур для запрета по мейнам) —
   `ArtilleryPlan` (pwp-logic); зона в `ActiveStrike.zone()` (сохраняется и синхронизируется своей команде), выбор на
   карте — `SquadMapRenderer.artAim` → `CommanderAbilities.UseArtillery`.
@@ -299,9 +316,14 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
   без интерполяции — у игрока дёргается картинка. Проверка без второго клиента — приказ ботам «Тащить раненых» (F6).
 - Способности командира — `CommanderAbilities` (+ `CommanderRules`, готовность — тип данных `commanderState`); артналёт и подтверждение запроса лидера — одна способность. Удары — снаряды SBW по `StrikeArc` (`StrikeShells`), звук и дрон разведки — `AbilityEffects`; владелец снаряда — командир (`ActiveStrike.owner`), тимкилл ударом (`StrikeShells.isStrike`) — без лестницы; проверка без кулдауна — `/pwpwarfare strike <способность> <x> <z>`.
 - Таймер возрождения проверяет сервер (`PacketRespawnRequest`, `RespawnTimerMixin`).
-- Метки: приказы отряда/звена и пинги — в мире и на карте (дальномер только у приказа), метки карты и «враг здесь» —
-  только карта и компас; правила — `WorldMarks` (pwp-logic), рендер в мире — один `WorldMarkersHud` (мировые
-  координаты, не HUD-проекция). Ставят только SL/FTL — `MarkerManager.canPlace`.
+- Метки — одно правило `MapMarks` (pwp-logic `map`): кто ставит (SL/FTL, командир), цвет = сторона (враг — красная,
+  командир — жёлтая только со своей вкладки, лидеры — зелёная; решает сервер, не пакет), кто видит (метки, пути, запрос
+  арты — вся команда; приказы и пинги — отряд/звено), кто снимает (автор или командир — метку и путь одинаково), срок и
+  угасание каждого вида (`Kind`). Сервер меток и путей — один `MarkerManager` (поставить/снять/погасить/сохранить/синк);
+  ввод на карте M и карте деплоя — один `MapMarkInput` (меню `SquadContextMenu`, ПКМ по метке или пути — корзина);
+  своих сроков, цветов и копий ввода не заводить. Способности командира — только вкладка «Поддержка», не меню меток.
+  Приказы и пинги — в мире и на карте (дальномер только у приказа), метки карты и «враг здесь» — только карта и компас;
+  что рисовать в мире — `WorldMarks`, рендер — один `WorldMarkersHud` (мировые координаты, не HUD-проекция).
 - Обращения (жалобы и «позвать админа») — `ReportService.report/help/followUp/auto` → core `ReportController`. Антиспам и
   склейка повторов — только `TicketRules` (pwp-logic `src/progress`, общие с core: одно открытое обращение автора на
   игрока). Очередь F6 → «Обращения» → «Жалобы» группирует `ReportCases` (одно дело на нарушителя), подсказка наказания —
@@ -461,6 +483,7 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 - Прикапывание мин (удержание ПКМ лопатой) — `MineBurial` (pwp-logic) + `MineBurialService`: меняется только картинка
   (`MineBurialOffsetMixin`, клочки грунта `ClientMineBurial`), сущность не двигать — мины SBW срабатывают по хитбоксу;
   только TM-62 и BLU-43 (Claymore стоит над землёй); обновил SBW — проверь высоту их моделей (`Kind.sink`).
+- Установки Frontline Combat Pack (АГС-17, «Корнет», ДШК — `Structure.FCP_*`, wire id 26–28, раздел «Огневые точки») — `FcpEmplacements`: сущности `fcp:empl_*` из реестра (у FCP нет compile-зависимости, мод необязателен — `available()`), каркас — блок M2/АГС/ТОУ-стройки с флагом `fcp` (свой макет `fcp_*_construction`, ход стройки общий), цена — `WarfareConfig.FCP_*_BUILD_COST`. Достроенная установка пуста: патроны — у ФОБа (пункты «Станковое оружие», `PacketRequestAmmo` 5/6; ракеты «Корнета» — тот же пункт ПТРК). Макеты — `tools/generate_emplacement_blueprints.py` (геометрия из jar FCP, цепочка поворотов кубов и костей как в GeckoLib, масштаб 1:1 от центра блока). Они ЗАМЕНЯЮТ прежние M2 / АГС-30 / ТОУ (`FcpEmplacements.replacement/isReplaced`: пока мод FCP стоит, старых нет в радиалке стройки и в пунктах снабжения ящиков M2/АГС, сервер их отклоняет; без мода всё как раньше; код старых установок и построенные остаются); миномёт, РЭБ и мини-РЭБ не заменены. Метки карты «пулемёт/ПТРК» ставит лидер вручную, как «Emplaced HMG/AT» в Squad; сами постройки на карте не рисуются.
 - Разбор установок-сущностей лопатой — `Emplacements` (метка при постройке); прогрузка всей карты — `MapPregen` (флаг `data/pwp_map_pregen.txt`).
 - Совместимость со SBW 0.8.9.2: vvp — `VvpCompat`, DragonRise — `DamageModifierCompatMixin`; обновляешь SBW, vvp или DragonRise — проверь урон по их машинам.
 - Дроны uncomplicated-fpv — свой модуль `pwp-fpv` (оригинальный jar не ставить: тот же modid, деплой-скрипты его
@@ -486,9 +509,12 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
   (`m_6469_`): обновил SBW — проверь оба; патроны наводчика — `creative_ammo_box` в инвентаре бота (SBW ищет его
   у экипажа), тяга после «Сброса» — `VehicleEntity.POWER`. Сцены и наборы — вне мира (`~/pwp-director`,
   `-Dpwp.director.dir`): папку матча стирают. Камера — только клиент (`client/director/DirectorCamera`, наблюдатель; первую позу ставит сервер —
-  `CameraAt`, иначе «moved too quickly»). Правило ожидания боя (удержание в мейне и т. п.) актёров пропускает —
-  `BotDirection.isDirected`. Прогон без рук — сценарий `-Dpwp.director.autotest=<файл>` (`DirectorAutoTest`, кадры в
-  `screenshots/director/`); журнал вождения на сервере — `-Dpwp.director.debug=true`.
+  `CameraAt`, иначе «moved too quickly»). Правило ожидания боя (удержание в мейне и т. п.), правила посадки
+  (`EntityMountEvent`: кит экипажа, «до старта за руль нельзя», закрепление) и «суета» ботов актёров пропускают —
+  `BotDirection.isDirected` (ставить `direct` до посадки). Прогон без рук — сценарий `-Dpwp.director.autotest=<файл>` (`DirectorAutoTest`, кадры в
+  `screenshots/director/`); журнал вождения на сервере — `-Dpwp.director.debug=true`. Съёмка одной командой —
+  `tools\director\shoot.ps1 -Scene <scenes/*.txt>` (свой стенд :25590 с ролью `match`: папка не `match_*` → лобби,
+  где боты не думают — ни команды, ни ходьбы).
 - Гайд по технике: строки карточки и справочника — только `VehicleGuide` (pwp-logic: вид машины по категории, кто
   нужен, место, ремонт; ключи `gui.pwpwarfare.vguide.*`), HUD — `VehicleGuideHud` (левая колонка, счётчик посадок
   `config/pwp_vehicle_guide.json`), справочник — карточка «Техника» (`VehicleGuideScreen`, тип `vehicleGuide`, только своя фракция).
@@ -496,6 +522,18 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
   него — автокольцо и ряд мишеней), правила — `RangeCourse`/`RangeTargets`, сервер — `RangeService` (мишени с меткой
   `RANGE_TARGET`: без команды, не в `markedVehicles`, сесть нельзя), пакеты `RangePackets` → `ClientRange` (рекорд у
   клиента); весь пул на площадках — `DivisionPlan.everything`; пункты J «Починить»/«Вернуть» — `VehicleActions.training`.
+- Мир лобби — три зоны (решение владельца 07.12: стрельбище в лобби, отдельный матч не занимать; «общая платформа,
+  где ждут, и отдельные места подальше»): хаб у места появления, пехотное стрельбище к северу, танкодром к югу.
+  Раскладка от (0, 0) — `LobbyRange` (pwp-logic `training`: зоны `areas()`, дорожки, корпуса, площадки, трасса, точки
+  переноса, подписи, чанки; поменял — подними `VERSION`, мир перестроится). Постройка, починка сломанного по кругу,
+  место появления, огневые чанки (forced), киты и наземная техника всех фракций из core — `LobbyRangeService` (метка
+  `data/pwp_lobby_range.txt`; взрывы в лобби блоки не ломают); мишени и трасса — тот же `RangeService` (ключ `LOBBY`).
+  Машина танкодрома — метка `WarfareKeys.LOBBY_VEHICLE` без команды и типа: правила матча (посадка до старта, кит
+  экипажа, закрепление) её не видят; одна на игрока, уходит, если уехала с танкодрома (`LobbyRange.inTankZone`), брошена,
+  подбита или хозяин вышел; J — «Починить»/«Вернуть» (`VehicleActionService.trainingAction`). Карточка «Стрельбище»
+  (`LobbyRangeScreen`, тип `lobbyRange`): зоны (перенос), «Снаряжение»/«Техника», фракции флагами → `LobbyRangePackets`
+  (кит роли + бесконечный ящик TaCZ `AllTypeCreative`; машина на свободную площадку). Мир лобби — плоский без построек
+  (`generate-structures=false`), прорисовка ≥ `LobbyRange.VIEW_DISTANCE` (`tools/vps/configure.sh`).
 - Мотор FCP — только `FcpEngine` (рефлексия, FCP необязателен); раздел «Двигатель» меню J — правило `EngineMenu` (pwp-logic), сервер `EngineStartService` (удержание пункта = `WarfareRadialScreen.Entry.hold`).
 - Рация B/G — `RadioPtt` (клавиши опрашиваются раз в тик: автоповтор и кнопки мыши) шлёт канал и сам открывает микрофон
   SVC (`SvcRadioPttMixin`: SVC читает свою PTT сырым GLFW, `KeyMapping.setDown` на ней бесполезен); маршрут голоса и

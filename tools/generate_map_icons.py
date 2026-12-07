@@ -400,6 +400,13 @@ def m_hmg():  # крупнокалиберный пулемёт на трено�
     return Icon([(gun, "B"), (rect(3.4, 7.0, 6.0, 9.4), "W")])
 
 
+def m_atgm():  # ПТРК на треноге («Эмплейсмент ПТ»): толстая пусковая труба, блок наведения сверху
+    tube = union(rect(0.8, 4.4, 15.2, 8.0), rect(0.2, 3.9, 2.4, 8.5), rect(13.4, 3.9, 15.6, 8.5),
+                 rect(6.6, 2.4, 11.0, 4.4), rect(6.6, 8.0, 8.2, 11.0), line(7.4, 10.4, 2.0, 15.2, 1.8),
+                 line(7.4, 10.4, 12.8, 15.2, 1.8), rect(6.6, 10.4, 8.2, 15.2))
+    return Icon([(tube, "B"), (rect(3.6, 5.4, 6.0, 7.0), "W")])
+
+
 def m_mortar():  # миномёт: труба под углом на плите, двунога
     return Icon([(W.mortar(), "B")])
 
@@ -558,7 +565,7 @@ SETS = {  # база -> фигура; файлы <база>_g/_r/_y
     "transport_helo": v_heli_transport, "attack_helo": v_heli_attack, "drone": v_drone,
     # пехота и расчёты
     "infantry": m_infantry, "mg": m_mg, "marksman": m_marksman, "lat": m_lat, "hat": m_hat, "hmg": m_hmg,
-    "mortar": m_mortar, "mine": m_mine,
+    "atgm": m_atgm, "mortar": m_mortar, "mine": m_mine,
     # постройки, запросы, направления
     "fob": s_fob, "hab": s_hab, "ammo": s_ammo, "repair": s_repair, "pickup": s_flag, "rally": s_rally,
     "arrow": s_arrow, "player_self": s_pointer, "player_circle": s_disc,

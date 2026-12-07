@@ -23,6 +23,10 @@ abstract class SupplyRadialScreen extends WarfareRadialScreen {
     static final int AGS_COST = com.pigeostudios.pwp.warfare.network.PacketRequestAmmo.AGS_COST;
     static final int M2_COST = com.pigeostudios.pwp.warfare.network.PacketRequestAmmo.M2_COST;
     static final int SECTOR_TOW = 4;
+    /** Патроны к установкам Frontline Combat Pack: гранаты 40 мм (АГС-17) и тяжёлые (ДШК). */
+    static final int SECTOR_FCP_AGS_AMMO = 5;
+
+    static final int SECTOR_FCP_MG_AMMO = 6;
     static final int MORTAR_COST = 20;
     static final int TOW_COST = 50;
 
@@ -125,8 +129,14 @@ abstract class SupplyRadialScreen extends WarfareRadialScreen {
         out.add(gun("mortar", WarfareIcon.MORTAR, SECTOR_MORTAR, MORTAR_COST, mortarCooldownTicks()));
         out.add(gun("tow", WarfareIcon.ATGM, SECTOR_TOW, TOW_COST, towCooldownTicks()));
         if (heavyGuns()) {
-            out.add(gun("m2", WarfareIcon.M2, SECTOR_M2, M2_COST, m2CooldownTicks()));
-            out.add(gun("ags", WarfareIcon.AGS, SECTOR_AGS, AGS_COST, agsCooldownTicks()));
+            if (!com.pigeostudios.pwp.warfare.server.FcpEmplacements.available()) {
+                out.add(gun("m2", WarfareIcon.M2, SECTOR_M2, M2_COST, m2CooldownTicks()));
+                out.add(gun("ags", WarfareIcon.AGS, SECTOR_AGS, AGS_COST, agsCooldownTicks()));
+            } else {
+                int fcpCost = com.pigeostudios.pwp.warfare.network.PacketRequestAmmo.FCP_AMMO_COST;
+                out.add(gun("fcp_ags_ammo", WarfareIcon.AGS, SECTOR_FCP_AGS_AMMO, fcpCost, 0));
+                out.add(gun("fcp_mg_ammo", WarfareIcon.M2, SECTOR_FCP_MG_AMMO, fcpCost, 0));
+            }
         }
         return out;
     }

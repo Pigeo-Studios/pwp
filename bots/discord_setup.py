@@ -15,6 +15,10 @@ r"""Настройка Discord-сервера PWP из одного конфиг
 - ничего не удаляет: лишние роли/каналы сервера только перечисляются;
 - права канала: перезаписи ролей раскладки и @everyone приводятся к пресету, чужие роли и участники не трогаются;
 - закрепы: сообщение запоминается в discord_layout_state.json и правится на месте при изменении текста;
+- страницы ("pages": "guide/<файл>.md" — гайды и правила): длинный текст серией обычных сообщений ≤ 2000 знаков,
+  `#имя-канала` → ссылка на канал; правятся на месте, лишние сообщения бота удаляются;
+- --replace-old: в каналах с "replace_old": true удалить сообщения не от бота (старые тексты, которые заменили
+  страницы и закрепы); без флага чужие сообщения не трогаются никогда;
 - роли выше роли бота не трогаются (Discord не даст) — в плане они помечены.
 
 Токен — только из окружения (PWP_DISCORD_TOKEN, DISCORD_TOKEN) или bots/config.py (DISCORD_TOKEN); он не печатается.
@@ -35,7 +39,10 @@ import community_ids
 BASE = Path(__file__).parent.resolve()
 LAYOUT = BASE / "discord_layout.json"
 TEXTS = BASE / "community_texts"
+ROOT = BASE.parent  # пути страниц ("pages") — от корня репозитория
 API = "https://discord.com/api/v10"
+MSG_MAX = 1900  # Discord режет сообщение на 2000 знаков; запас на подстановку ссылок <#id>
+SUPPRESS_EMBEDS = 1 << 2  # превью ссылок в страницах не нужны
 
 # права Discord (битовые флаги, https://discord.com/developers/docs/topics/permissions)
 PERMS = {
@@ -140,6 +147,10 @@ def validate(layout, texts_dir=TEXTS):
             for t in (ch.get("posts") or []) + ([ch["guidelines"]] if ch.get("guidelines") else []):
                 if not (Path(texts_dir) / f"{t}.md").exists():
                     errors.append(f"канал {k}: нет текста community_texts/{t}.md")
+            if ch.get("pages") and not (ROOT / ch["pages"]).is_file():
+                errors.append(f"канал {k}: нет страниц {ch['pages']}")
+            if ch.get("pages") and TYPES.get(ch.get("type", "text")) not in (0, 5):
+                errors.append(f"канал {k}: страницы — только в текстовом канале")
     chan_keys = {ch["key"] for _, ch in iter_channels(layout) if ch.get("key")}
     for f in Path(texts_dir).glob("*.md"):
         for m in PLACEHOLDER.finditer(f.read_text(encoding="utf-8")):
@@ -183,6 +194,85 @@ def render_text(name, links, channel_ref, texts_dir=TEXTS):
         return val
 
     return PLACEHOLDER.sub(sub, raw), missing
+
+
+def channel_base(name):
+    """Имя канала без значка и разделителя: «⚔・пехота» → «пехота», «🪖-краткий-экскурс» → «краткий-экскурс»."""
+    return re.sub(r"^[^0-9a-zа-яё]+", "", norm(name).lower())
+
+
+CHANNEL_REF = re.compile(r"`?#([0-9a-zа-яё][0-9a-zа-яё-]*)`?")
+
+
+def page_chunks(text, limit=MSG_MAX):
+    """Длинный текст → сообщения ≤ limit. Режем по разделам (строка «━━», заголовок, «━━»), раздел, который
+    не влез, — по абзацам, абзац — по строкам. После раздела с «>>>» сообщение закрывается: цитата Discord
+    тянется до конца сообщения и захватила бы следующий раздел."""
+    lines = text.strip().split("\n")
+    blocks, cur = [], []
+    for i, ln in enumerate(lines):
+        if (cur and ln.startswith("━") and i + 2 < len(lines) and lines[i + 2].startswith("━")
+                and not lines[i + 1].startswith("━")):
+            blocks.append("\n".join(cur).strip())
+            cur = []
+        cur.append(ln)
+    if cur:
+        blocks.append("\n".join(cur).strip())
+
+    def split(block, seps):
+        if len(block) <= limit or not seps:
+            return [block[i:i + limit] for i in range(0, len(block), limit)] if len(block) > limit else [block]
+        out, buf = [], ""
+        for part in block.split(seps[0]):
+            for piece in split(part, seps[1:]):
+                if buf and len(buf) + len(seps[0]) + len(piece) > limit:
+                    out.append(buf)
+                    buf = piece
+                else:
+                    buf = piece if not buf else buf + seps[0] + piece
+        if buf:
+            out.append(buf)
+        return out
+
+    chunks, buf = [], ""
+    for b in blocks:
+        for piece in split(b, ["\n\n", "\n"]):
+            if buf and (len(buf) + 2 + len(piece) > limit or ">>>" in buf):
+                chunks.append(buf)
+                buf = piece
+            else:
+                buf = piece if not buf else buf + "\n\n" + piece
+    if buf:
+        chunks.append(buf)
+    return [c for c in (c.strip() for c in chunks) if c]
+
+
+def render_pages(path, links, chan_ids, layout):
+    """Страницы канала: (список сообщений, [чего не хватает]). {ссылки} и {ch:ключ} — как в закрепах,
+    `#имя-канала` → <#id>, если такой канал есть в раскладке (по имени без значка или старому имени)."""
+    raw = (ROOT / path).read_text(encoding="utf-8")
+    missing = []
+    by_base = {}
+    for _, ch in iter_channels(layout):
+        cid = str(chan_ids.get(ch["key"], ""))
+        if cid and not cid.startswith("new:"):
+            for nm in list(ch.get("aliases") or []) + [ch["name"]]:
+                by_base[channel_base(nm)] = cid
+
+    def sub(m):
+        ph = m.group(1)
+        if ph.startswith("ch:"):
+            cid = str(chan_ids.get(ph[3:], ""))
+            return f"<#{cid}>" if cid and not cid.startswith("new:") else "#" + ph[3:]
+        val = str((links or {}).get(ph) or "").strip().rstrip("/")
+        if not val.startswith(("http://", "https://")):
+            missing.append(ph)
+            return "{" + ph + "}"
+        return val
+
+    text = PLACEHOLDER.sub(sub, raw)
+    text = CHANNEL_REF.sub(lambda m: f"<#{by_base[m.group(1)]}>" if m.group(1) in by_base else m.group(0), text)
+    return page_chunks(text), missing
 
 
 def text_hash(*parts):
@@ -383,11 +473,51 @@ def plan_posts(layout, state, links, chan_ids, role_ids):
             op = "post.update" if have.get("id") else "post.create"
             out.append({"op": op, "key": key, "channel": ch["key"], "id": have.get("id"), "hash": h, "payload": payload,
                         "desc": f"закреп {key} — {'обновить' if have.get('id') else 'опубликовать'}"})
+        if ch.get("pages"):
+            out += plan_pages(layout, ch, msgs, links, chan_ids)
+    return out
+
+
+def plan_pages(layout, ch, msgs, links, chan_ids):
+    """Страницы канала: одно действие pages.sync (новые, правки на месте, лишние — удалить) или ничего."""
+    key = f"{ch['key']}/pages"
+    chunks, missing = render_pages(ch["pages"], links, chan_ids, layout)
+    if missing:
+        return [{"op": "skip", "desc": f"страницы {key}: нет ссылок {', '.join(sorted(set(missing)))} "
+                                       "(впишите site.* в config.json core или --site)"}]
+    have = msgs.get(key) or {}
+    ids, hashes = list(have.get("ids") or []), list(have.get("hashes") or [])
+    new_hashes = [text_hash(c) for c in chunks]
+    if ids and len(ids) == len(chunks) and hashes == new_hashes:
+        return []
+    edits = sum(1 for i, h in enumerate(new_hashes) if i < len(ids) and (i >= len(hashes) or hashes[i] != h))
+    adds, drops = max(0, len(chunks) - len(ids)), max(0, len(ids) - len(chunks))
+    parts = [f"новых {adds}" if adds else "", f"правок {edits}" if edits else "", f"удалить {drops}" if drops else ""]
+    return [{"op": "pages.sync", "key": key, "channel": ch["key"], "chunks": chunks, "hashes": new_hashes,
+             "ids": ids, "old_hashes": hashes,
+             "desc": f"страницы {key} ({ch['pages']}): {len(chunks)} сообщ. — {', '.join(p for p in parts if p)}"}]
+
+
+def plan_replace_old(layout, rest, chan_ids, state, bot_id):
+    """--replace-old: сообщения не от бота в каналах с "replace_old": true (их заменили страницы/закрепы)."""
+    out = []
+    keep = set()
+    for v in ((state or {}).get("messages") or {}).values():
+        keep |= {str(x) for x in (v.get("ids") or [])} | ({str(v["id"])} if v.get("id") else set())
+    for _, ch in iter_channels(layout):
+        cid = str(chan_ids.get(ch["key"], ""))
+        if not ch.get("replace_old") or not cid or cid.startswith("new:"):
+            continue
+        old = [m for m in rest.call("GET", f"/channels/{cid}/messages?limit=100") or []
+               if str(m["author"]["id"]) != str(bot_id) and str(m["id"]) not in keep]
+        if old:
+            out.append({"op": "messages.delete", "channel": ch["key"], "ids": [str(m["id"]) for m in old],
+                        "desc": f"канал «{ch['name']}»: удалить старых сообщений (не бота) — {len(old)}"})
     return out
 
 
 def format_plan(actions):
-    marks = {"skip": "!", "info": "·"}
+    marks = {"skip": "!", "info": "·", "messages.delete": "−"}
     lines = []
     for a in actions:
         lines.append(f"  {marks.get(a['op'], '+' if a['op'].endswith('create') else '~')} {a['desc']}")
@@ -455,8 +585,8 @@ def apply(rest, gid, layout, actions, state, role_ids, chan_ids, log=print, link
     state.setdefault("roles", {})
     state.setdefault("channels", {})
     state.setdefault("messages", {})
-    posts = [a for a in actions if a["op"].startswith("post.")]
-    actions = [a for a in actions if not a["op"].startswith("post.")]
+    posts = [a for a in actions if a["op"].startswith(("post.", "pages."))]
+    actions = [a for a in actions if not a["op"].startswith(("post.", "pages."))]
     if posts:
         actions = actions + [{"op": "posts.rebuild"}]
     for a in actions:
@@ -468,9 +598,18 @@ def apply(rest, gid, layout, actions, state, role_ids, chan_ids, log=print, link
                 if pa["op"] == "skip":
                     log(f"  ! {pa['desc']}")
                     continue
+                if pa["op"] == "pages.sync":
+                    _pages(rest, pa, fix(chan_ids.get(pa["channel"])), state, log)
+                    continue
                 _post(rest, pa, fix(chan_ids.get(pa["channel"])), state, log)
             continue
         if op in ("skip", "info"):
+            continue
+        if op == "messages.delete":
+            cid = fix(chan_ids.get(a["channel"]))
+            for mid in a["ids"]:
+                rest.call("DELETE", f"/channels/{cid}/messages/{mid}")
+            log(f"  ✓ {a['desc']}")
             continue
         p = fix(a.get("payload"))
         if op == "everyone.update":
@@ -515,6 +654,24 @@ def _post(rest, a, cid, state, log):
     log(f"  ✓ {a['desc']}")
 
 
+def _pages(rest, a, cid, state, log):
+    """Страницы: сообщение i — всегда кусок i (правка на месте), новые — в конец, лишние — удалить."""
+    ids, old = list(a["ids"]), list(a["old_hashes"])
+    out_ids = []
+    for i, (text, h) in enumerate(zip(a["chunks"], a["hashes"])):
+        body = {"content": text, "flags": SUPPRESS_EMBEDS, "allowed_mentions": {"parse": []}}
+        if i < len(ids):
+            if i >= len(old) or old[i] != h:
+                rest.call("PATCH", f"/channels/{cid}/messages/{ids[i]}", body)
+            out_ids.append(ids[i])
+        else:
+            out_ids.append(str(rest.call("POST", f"/channels/{cid}/messages", body)["id"]))
+        state["messages"][a["key"]] = {"channel": str(cid), "ids": out_ids, "hashes": a["hashes"][:len(out_ids)]}
+    for mid in ids[len(a["chunks"]):]:
+        rest.call("DELETE", f"/channels/{cid}/messages/{mid}")
+    log(f"  ✓ {a['desc']}")
+
+
 # ───────────────────────────── CLI
 
 def _cfg(name):
@@ -540,6 +697,11 @@ def _links(site_override):
     except Exception as e:  # core выключен — закрепы с недостающими ссылками будут пропущены
         print(f"(core недоступен: {e.__class__.__name__} — ссылки сайта не подставлены)")
     links["siteUrl"] = site_override or _cfg("SITE_URL")
+    # core ещё без ссылки (site.* пустое) — берём из config.py: BOT_URL, LAUNCHER_URL, DISCORD_URL, TELEGRAM_URL
+    for key, name in (("botUrl", "BOT_URL"), ("launcherUrl", "LAUNCHER_URL"), ("discordUrl", "DISCORD_URL"),
+                      ("telegramUrl", "TELEGRAM_URL")):
+        if not str(links.get(key) or "").strip():
+            links[key] = _cfg(name)
     return links
 
 
@@ -552,7 +714,9 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description="Раскладка Discord-сервера PWP (по умолчанию — сухой прогон)")
     ap.add_argument("--guild", help="id сервера (иначе DISCORD_GUILD_ID)")
     ap.add_argument("--apply", action="store_true", help="применить план (без флага — только печать)")
-    ap.add_argument("--posts", action="store_true", help="и закрепы из community_texts")
+    ap.add_argument("--posts", action="store_true", help="и закрепы из community_texts, и страницы (pages)")
+    ap.add_argument("--replace-old", action="store_true",
+                    help="удалить сообщения не от бота в каналах с replace_old (старые тексты; только с --posts)")
     ap.add_argument("--check", action="store_true", help="только проверить раскладку")
     ap.add_argument("--site", help="адрес сайта для ссылок в закрепах")
     ap.add_argument("--layout", default=str(LAYOUT))
@@ -591,6 +755,8 @@ def main(argv=None):
     if state.get("guild") and state["guild"] != str(gid):
         state = {}  # состояние от другого сервера
     actions, role_ids, chan_ids = plan(layout, guild, state, links, with_posts=a.posts)
+    if a.replace_old and a.posts:
+        actions += plan_replace_old(layout, rest, chan_ids, state, guild.get("bot_id"))
     print(f"Сервер «{guild.get('name')}» — {'ПРИМЕНЯЮ' if a.apply else 'сухой прогон'}:")
     print(format_plan(actions))
     if "COMMUNITY" not in guild["features"]:

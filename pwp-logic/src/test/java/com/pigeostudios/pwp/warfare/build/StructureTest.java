@@ -43,6 +43,18 @@ class StructureTest {
     }
 
     @Test
+    void fcpEmplacementsHaveOwnWireIds() {
+        assertEquals(Structure.FCP_AGS, Structure.byWireId(26));
+        assertEquals(Structure.FCP_ATGM, Structure.byWireId(27));
+        assertEquals(Structure.FCP_MG, Structure.byWireId(28));
+        for (Structure s : new Structure[] {Structure.FCP_AGS, Structure.FCP_ATGM, Structure.FCP_MG}) {
+            assertEquals(Structure.Category.EMPLACEMENT, s.category);
+            assertEquals(Structure.CONFIG_COST, s.cost);
+            assertTrue(s.perFob > 0, s.name());
+        }
+    }
+
+    @Test
     void everyCategoryHasItems() {
         for (Structure.Category c : Structure.Category.values())
             assertTrue(!Structure.of(c).isEmpty(), c.name());

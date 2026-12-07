@@ -1,7 +1,6 @@
 package com.pigeostudios.pwp.warfare.client.gui;
 
 import com.pigeostudios.pwp.warfare.client.ClientData;
-import com.pigeostudios.pwp.warfare.client.PathCache;
 import com.pigeostudios.pwp.warfare.client.gui.deploy.DeployData;
 import com.pigeostudios.pwp.warfare.client.gui.deploy.LoadoutPanel;
 import com.pigeostudios.pwp.warfare.client.gui.deploy.PortraitRenderer;
@@ -16,19 +15,13 @@ import com.pigeostudios.pwp.warfare.client.gui.ui.WDraw;
 import com.pigeostudios.pwp.warfare.client.gui.ui.WTheme;
 import com.pigeostudios.pwp.warfare.client.gui.ui.WarfareIcon;
 import com.pigeostudios.pwp.warfare.network.PacketHandler;
-import com.pigeostudios.pwp.warfare.network.PacketPlaceMarker;
-import com.pigeostudios.pwp.warfare.network.PacketPlacePath;
-import com.pigeostudios.pwp.warfare.network.PacketRemoveMarker;
 import com.pigeostudios.pwp.warfare.network.PacketRequestCMD;
 import com.pigeostudios.pwp.warfare.network.PacketRequestKitMenu;
 import com.pigeostudios.pwp.warfare.network.PacketRespawnRequest;
 import com.pigeostudios.pwp.warfare.network.PacketSelectKit;
 import com.pigeostudios.pwp.warfare.network.PacketSquadChat;
 import com.pigeostudios.pwp.warfare.squad.SquadPackets;
-import com.pigeostudios.pwp.warfare.world.MapMarker;
-import com.pigeostudios.pwp.warfare.world.PathPoint;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
-import com.pwp.api.util.Parse;
 import com.pwp.coreclient.gui.components.PWPContextMenu;
 import com.pwp.coreclient.gui.theme.PWPTheme;
 import com.pwp.coreclient.gui.theme.PWPTheme.Colors;
@@ -45,7 +38,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.BiConsumer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -154,11 +146,8 @@ public class DeployScreen extends Screen implements com.pwp.coreclient.ui.Screen
     private Rect lastMapRect;
 
     // Состояние рисования путей (та же логика, что и в M-меню)
-    private boolean pathActive;
-    private List<List<PathPoint>> activeGroups;
-    private int activeSquadId = -1;
-    private int activeSquadKey = -1;
-    private int pathCounter;
+    /** Метки и пути на карте — общий ввод с картой M (правила — MapMarks). */
+    private final MapMarkInput marks = new MapMarkInput(rightMapRenderer, mapCtx, this::send);
 
     /** Тест-стенд UI: данные уже лежат в DeployData, пакеты не отправляются. */
     private final boolean preview;
@@ -812,7 +801,7 @@ public class DeployScreen extends Screen implements com.pwp.coreclient.ui.Screen
     private final com.pwp.coreclient.ui.UITooltip.Hover spawnTip = new com.pwp.coreclient.ui.UITooltip.Hover();
 
     private void renderSpawnTip(GuiGraphics g, Layout l, Rect listArea, int mx, int my) {
-        if ((compactLoadout && loadout.windowOpen()) || contextMenu.isVisible() || mapCtx.visible || pathActive) {
+        if ((compactLoadout && loadout.windowOpen()) || contextMenu.isVisible() || mapCtx.visible || marks.drawing()) {
             spawnTip.clear();
             return;
         }
@@ -1567,7 +1556,7 @@ public class DeployScreen extends Screen implements com.pwp.coreclient.ui.Screen
             renderSpawnOverlay(g, l, mx, my);
             renderMapPlates(g, l.map(), mx, my, o);
             mapCtx.render(g, mx, my);
-            if (pathActive) {
+            if (marks.drawing()) {
                 Rect hint = l.map().top(font.lineHeight + Spacing.SM).inset(Spacing.XS, Spacing.XS, Spacing.XS, 0);
                 UIDraw.rect(g, hint.outset(Spacing.XXS), UIDraw.fade(PWPTheme.Styles.Tooltip.BG, o));
                 com.pigeostudios.pwp.warfare.client.gui.deploy.DeployText.text(
@@ -2069,17 +2058,6 @@ public class DeployScreen extends Screen implements com.pwp.coreclient.ui.Screen
 
     // ══════════════════ МЫШЬ ══════════════════
 
-    private static boolean isPlayerCMD(LocalPlayer p) {
-        String name = p.getScoreboardName();
-        String team = p.getTeam() != null ? p.getTeam().getName().toUpperCase() : "NEUTRAL";
-        int cmdId = team.contains("BLUE") ? ClientData.blueCMDId : ClientData.redCMDId;
-        if (cmdId == -1) return false;
-        for (var sq : ClientData.clientSquads) {
-            if (sq.id == cmdId && sq.members.contains(name)) return true;
-        }
-        return false;
-    }
-
     private int toWorldX(double mx) {
         LocalPlayer p = Minecraft.getInstance().player;
         if (p == null) return 0;
@@ -2234,59 +2212,13 @@ public class DeployScreen extends Screen implements com.pwp.coreclient.ui.Screen
     private boolean mapClicked(double mx, double my, int btn) {
         int wx = toWorldX(mx), wz = toWorldZ(my);
 
-        // Режим рисования пути: ЛКМ добавляет точку (как в M-меню)
-        if (pathActive && btn == 0) {
-            if (rightMapRenderer.previewStart != null && rightMapRenderer.previewEnd != null) {
-                if (activeSquadKey >= 0) {
-                    var sq = rightMapRenderer.pathGroupsSquad().get(activeSquadKey);
-                    if (sq != null) sq.add(new PathPoint(wx, wz));
-                } else if (activeGroups != null && !activeGroups.isEmpty()) {
-                    activeGroups.get(activeGroups.size() - 1).add(new PathPoint(wx, wz));
-                }
-            }
-            rightMapRenderer.previewStart = null;
-            rightMapRenderer.previewEnd = null;
-            pathActive = false;
-            activeSquadId = -1;
-            activeSquadKey = -1;
+        // рисуется путь: ЛКМ ставит его концом в точку клика (как на карте M)
+        if (marks.drawing() && btn == 0) {
+            marks.click(wx, wz);
             return true;
         }
 
-        if (btn == 1) {
-            LocalPlayer p = Minecraft.getInstance().player;
-            BiConsumer<String, String> pathCb = (cat, icon) -> {
-                int wx2 = toWorldX(mx), wz2 = toWorldZ(my);
-                if ("cmd_squads".equals(cat)) {
-                    int squadId = Parse.intOr(icon, Integer.MIN_VALUE);
-                    if (squadId != Integer.MIN_VALUE) startSquadPath(wx2, wz2, squadId);
-                    mapCtx.close();
-                } else if ("arrow".equals(icon) || "player_self".equals(icon)) {
-                    if ("team".equals(cat)) startPath(wx2, wz2, rightMapRenderer.pathGroups());
-                    else if ("enemy".equals(cat)) startPath(wx2, wz2, rightMapRenderer.pathGroupsRed());
-                    else startPath(wx2, wz2, rightMapRenderer.pathGroupsYellow());
-                    mapCtx.close();
-                } else place(cat, icon, wx2, wz2);
-            };
-            if (p != null) {
-                MapMarker hit = rightMapRenderer.hitMarker(
-                        (int) mx, (int) my, rightMapRenderer.getCenterX(p), rightMapRenderer.getCenterZ(p));
-                if (hit != null) {
-                    Runnable del = () -> send(new PacketRemoveMarker(hit.id));
-                    mapCtx.open((int) mx, (int) my, isPlayerCMD(p), pathCb, del);
-                    return true;
-                }
-            }
-            if (p != null && !SquadUIHelper.isSquadLeaderOrFTL(p)) {
-                // рядовому — причина, а не тишина (правило проекта «отказ — всегда с причиной»)
-                denyToast(
-                        "pwp_ui_map.deny.marks_leader_only",
-                        Component.translatable("pwp_ui_map.deny.marks_leader_only"));
-                return true;
-            }
-            boolean cmd = p != null && isPlayerCMD(p);
-            mapCtx.open((int) mx, (int) my, cmd, pathCb);
-            return true;
-        }
+        if (btn == 1) return marks.rightClick(mx, my, wx, wz);
         if (btn == 0) {
             String sid = getSpawnAtMap(mx, my);
             if (sid != null) {
@@ -2423,7 +2355,7 @@ public class DeployScreen extends Screen implements com.pwp.coreclient.ui.Screen
         // боец, которого несёт лидер, важнее портрета и карты
         if (activeTab == TAB_DEPLOY && btn == 0 && SquadList.drag(mx, my)) return true;
         if (activeTab == TAB_DEPLOY && portrait.drag(dx)) return true;
-        if (activeTab == TAB_DEPLOY && !mapCtx.visible && !pathActive) {
+        if (activeTab == TAB_DEPLOY && !mapCtx.visible && !marks.drawing()) {
             // перетаскивание продолжается и за краем карты (начато внутри — см. mapClicked)
             rightMapRenderer.mouseDragged(mx, my, btn, dx, dy);
         }
@@ -2432,8 +2364,7 @@ public class DeployScreen extends Screen implements com.pwp.coreclient.ui.Screen
 
     @Override
     public void mouseMoved(double mx, double my) {
-        if (pathActive && rightMapRenderer.previewStart != null && rightMapRenderer.inMap(mx, my))
-            rightMapRenderer.previewEnd = new PathPoint(toWorldX(mx), toWorldZ(my));
+        if (rightMapRenderer.inMap(mx, my)) marks.hover(toWorldX(mx), toWorldZ(my));
         super.mouseMoved(mx, my);
     }
 
@@ -2511,19 +2442,7 @@ public class DeployScreen extends Screen implements com.pwp.coreclient.ui.Screen
                 contextMenu.hide();
                 return true;
             }
-            if (pathActive) {
-                if (activeSquadKey >= 0) {
-                    rightMapRenderer.pathGroupsSquad().remove(activeSquadKey);
-                } else if (activeGroups != null && !activeGroups.isEmpty()) {
-                    activeGroups.get(activeGroups.size() - 1).clear();
-                }
-                rightMapRenderer.previewStart = null;
-                rightMapRenderer.previewEnd = null;
-                pathActive = false;
-                activeSquadId = -1;
-                activeSquadKey = -1;
-                return true;
-            }
+            if (marks.cancel()) return true;
             // Esc ВСЕГДА закрывает экран (после закрытия открытых меню) — раньше его глотало поле
             // ввода с фокусом (EditBox возвращает false на Esc → super.keyPressed не вызывался),
             // в т.ч. скрытое поле названия отряда после вступления в отряд.
@@ -2557,8 +2476,8 @@ public class DeployScreen extends Screen implements com.pwp.coreclient.ui.Screen
             onClose();
             return true;
         }
-        if ((key == 257 || key == 335) && pathActive) {
-            confirmPath();
+        if ((key == 257 || key == 335) && marks.drawing()) {
+            marks.confirm();
             return true;
         }
         return super.keyPressed(key, scan, mod);
@@ -2586,119 +2505,6 @@ public class DeployScreen extends Screen implements com.pwp.coreclient.ui.Screen
             }
         }
         return best;
-    }
-
-    // ───── Рисование путей и маркеров (та же логика, что и в M-меню) ─────
-
-    private void place(String cat, String icon, int wx, int wz) {
-        LocalPlayer p = Minecraft.getInstance().player;
-        if (p == null) return;
-        String cleanIcon = icon.endsWith("_m") ? icon.substring(0, icon.length() - 2) : icon;
-        String type = "squad";
-        if ("enemy".equals(cat)) type = "enemy";
-        else if ("cmd_top".equals(cat)) type = icon.endsWith("_m") ? "team" : "squad";
-        send(new PacketPlaceMarker(type, cat, cleanIcon, new BlockPos(wx, 64, wz)));
-    }
-
-    private void startPath(int wx, int wz, List<List<PathPoint>> groups) {
-        List<PathPoint> sub = new ArrayList<>();
-        sub.add(new PathPoint(wx, wz));
-        groups.add(sub);
-        activeGroups = groups;
-        activeSquadId = -1;
-        rightMapRenderer.previewStart = new PathPoint(wx, wz);
-        rightMapRenderer.previewEnd = null;
-        pathActive = true;
-    }
-
-    private void startSquadPath(int wx, int wz, int squadId) {
-        List<PathPoint> sub = new ArrayList<>();
-        sub.add(new PathPoint(wx, wz));
-        int key = pathCounter++;
-        rightMapRenderer.pathGroupsSquad().put(key, sub);
-        PathCache.squadNumForPath.put(key, squadId);
-        activeGroups = null;
-        activeSquadId = squadId;
-        activeSquadKey = key;
-        rightMapRenderer.previewStart = new PathPoint(wx, wz);
-        rightMapRenderer.previewEnd = null;
-        pathActive = true;
-    }
-
-    private void confirmPath() {
-        if (rightMapRenderer.previewStart != null && rightMapRenderer.previewEnd != null) {
-            double dx = rightMapRenderer.previewEnd.x - rightMapRenderer.previewStart.x;
-            double dz = rightMapRenderer.previewEnd.z - rightMapRenderer.previewStart.z;
-            double segLen = Math.sqrt(dx * dx + dz * dz);
-            if (segLen < SquadMapRenderer.PATH_MIN_LENGTH || segLen > SquadMapRenderer.PATH_MAX_LENGTH) {
-                if (Minecraft.getInstance().player != null)
-                    Minecraft.getInstance()
-                            .player
-                            .displayClientMessage(
-                                    Component.translatable(
-                                            "gui.pwpwarfare.deploy.map.path_length",
-                                            (int) segLen,
-                                            (int) SquadMapRenderer.PATH_MIN_LENGTH,
-                                            (int) SquadMapRenderer.PATH_MAX_LENGTH),
-                                    true);
-                rightMapRenderer.previewStart = null;
-                rightMapRenderer.previewEnd = null;
-                pathActive = false;
-                activeSquadId = -1;
-                activeSquadKey = -1;
-                return;
-            }
-            List<PathPoint> finalPoints;
-            String pathType;
-            int squadNum = -1;
-            if (activeSquadKey >= 0) {
-                var sq = rightMapRenderer.pathGroupsSquad().get(activeSquadKey);
-                if (sq == null) {
-                    rightMapRenderer.previewStart = null;
-                    rightMapRenderer.previewEnd = null;
-                    pathActive = false;
-                    activeSquadId = -1;
-                    activeSquadKey = -1;
-                    return;
-                }
-                sq.add(new PathPoint(rightMapRenderer.previewEnd.x, rightMapRenderer.previewEnd.z));
-                finalPoints = new ArrayList<>(sq);
-                pathType = "cmd_squads";
-                squadNum = activeSquadId;
-            } else if (activeGroups != null && !activeGroups.isEmpty()) {
-                var grp = activeGroups.get(activeGroups.size() - 1);
-                grp.add(new PathPoint(rightMapRenderer.previewEnd.x, rightMapRenderer.previewEnd.z));
-                finalPoints = new ArrayList<>(grp);
-                if (activeGroups == rightMapRenderer.pathGroups()) pathType = "squad";
-                else if (activeGroups == rightMapRenderer.pathGroupsRed()) pathType = "enemy";
-                else pathType = "team";
-            } else {
-                rightMapRenderer.previewStart = null;
-                rightMapRenderer.previewEnd = null;
-                pathActive = false;
-                activeSquadId = -1;
-                activeSquadKey = -1;
-                return;
-            }
-            long gameTime = Minecraft.getInstance().level != null
-                    ? Minecraft.getInstance().level.getGameTime()
-                    : 0;
-            if (activeSquadKey >= 0) {
-                PathCache.pathCreatedAt.put(activeSquadKey, gameTime);
-            } else if (activeGroups != null && !activeGroups.isEmpty()) {
-                int idx = activeGroups.size() - 1;
-                PathCache.pathCreatedAt.put(System.identityHashCode(activeGroups.get(idx)), gameTime);
-            }
-            rightMapRenderer.startPathAnim();
-            LocalPlayer p = Minecraft.getInstance().player;
-            String team = p != null && p.getTeam() != null ? p.getTeam().getName() : "";
-            java.util.UUID pathId = java.util.UUID.randomUUID();
-            send(new PacketPlacePath(pathId, team, pathType, squadNum, finalPoints));
-        }
-        rightMapRenderer.previewStart = null;
-        rightMapRenderer.previewEnd = null;
-        pathActive = false;
-        activeSquadId = -1;
     }
 
     /**

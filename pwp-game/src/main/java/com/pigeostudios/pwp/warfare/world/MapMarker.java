@@ -1,19 +1,31 @@
 package com.pigeostudios.pwp.warfare.world;
 
+import com.pigeostudios.pwp.warfare.map.MapMarks;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 
+/** Метка карты (сервер — {@code MarkerManager}, клиент — {@code MarkerClientCache}); правила — {@link MapMarks}. */
 public class MapMarker {
     public UUID id;
-    public String team, category, iconType;
+    /** Сторона (цвет) метки на проводе — {@link MapMarks.Side#wire}: squad / team / enemy. */
+    public String team;
+
+    public String category, iconType;
     public BlockPos pos;
     public UUID ownerUUID;
     public long createdAt;
-
-    public long clientExpiryTick;
+    /** Команда автора (BLUE/RED) — кому рассылать; только на сервере, клиенту не уходит. */
+    public String ownerTeam;
 
     public MapMarker(
-            UUID id, String team, String category, String iconType, BlockPos pos, UUID ownerUUID, long createdAt) {
+            UUID id,
+            String team,
+            String category,
+            String iconType,
+            BlockPos pos,
+            UUID ownerUUID,
+            long createdAt,
+            String ownerTeam) {
         this.id = id;
         this.team = team;
         this.category = category;
@@ -21,16 +33,18 @@ public class MapMarker {
         this.pos = pos;
         this.ownerUUID = ownerUUID;
         this.createdAt = createdAt;
+        this.ownerTeam = ownerTeam == null ? "" : ownerTeam;
+    }
+
+    public MapMarks.Side side() {
+        return MapMarks.Side.of(team);
     }
 
     public boolean isExpired(long now) {
-        return (now - createdAt) > 6000;
+        return MapMarks.expired(MapMarks.Kind.MARK, createdAt, now);
     }
 
     public float getAlpha(long now) {
-        long elapsed = now - createdAt;
-        if (elapsed >= 6000) return 0;
-        if (elapsed <= 4000) return 1;
-        return 1 - (elapsed - 4000) / 2000f;
+        return MapMarks.alpha(MapMarks.Kind.MARK, now - createdAt);
     }
 }

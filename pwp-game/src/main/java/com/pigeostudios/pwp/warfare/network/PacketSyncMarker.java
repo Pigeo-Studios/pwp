@@ -1,6 +1,7 @@
 package com.pigeostudios.pwp.warfare.network;
 
 import com.pigeostudios.pwp.warfare.client.MarkerClientCache;
+import com.pigeostudios.pwp.warfare.map.MapMarks;
 import com.pigeostudios.pwp.warfare.world.MapMarker;
 import com.pwp.api.time.GameClock;
 import java.util.UUID;
@@ -27,8 +28,7 @@ public class PacketSyncMarker {
         this.ownerUUID = m.ownerUUID;
         MinecraftServer s = ServerLifecycleHooks.getCurrentServer();
         long now = s != null && s.overworld() != null ? GameClock.worldTicks(s.overworld()) : 0;
-        long elapsed = Math.min(6000, now - m.createdAt);
-        this.remainingTicks = Math.max(0, 6000 - elapsed);
+        this.remainingTicks = MapMarks.remaining(MapMarks.Kind.MARK, m.createdAt, now);
     }
 
     private PacketSyncMarker(
@@ -67,9 +67,11 @@ public class PacketSyncMarker {
         ctx.get().enqueueWork(() -> {
             Minecraft mc = Minecraft.getInstance();
             long clientTick = mc.level != null ? mc.level.getGameTime() : 0;
-            long adjustedCreatedAt = clientTick - (6000 - Math.min(6000, msg.remainingTicks));
-            MapMarker m = new MapMarker(
-                    msg.id, msg.team, msg.category, msg.iconType, msg.pos, msg.ownerUUID, adjustedCreatedAt);
+            // возраст — по своим часам: клиент знает остаток жизни, а не серверное время создания
+            long life = MapMarks.Kind.MARK.life;
+            long createdAt = clientTick - (life - Math.min(life, msg.remainingTicks));
+            MapMarker m =
+                    new MapMarker(msg.id, msg.team, msg.category, msg.iconType, msg.pos, msg.ownerUUID, createdAt, "");
             MarkerClientCache.add(m);
         });
         ctx.get().setPacketHandled(true);

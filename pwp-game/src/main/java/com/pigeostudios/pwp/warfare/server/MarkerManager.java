@@ -1,12 +1,18 @@
 package com.pigeostudios.pwp.warfare.server;
 
+import com.pigeostudios.pwp.warfare.map.MapMarks;
 import com.pigeostudios.pwp.warfare.network.PacketHandler;
 import com.pigeostudios.pwp.warfare.network.PacketRemoveMarker;
+import com.pigeostudios.pwp.warfare.network.PacketRemovePath;
 import com.pigeostudios.pwp.warfare.network.PacketSyncMarker;
+import com.pigeostudios.pwp.warfare.network.PacketSyncPath;
+import com.pigeostudios.pwp.warfare.util.PlayerFeedback;
 import com.pigeostudios.pwp.warfare.world.MapMarker;
+import com.pigeostudios.pwp.warfare.world.PathPoint;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import com.pwp.api.time.GameClock;
 import java.util.*;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.event.TickEvent;
@@ -15,124 +21,234 @@ import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.server.ServerLifecycleHooks;
 
-@Mod.EventBusSubscriber
-public class MarkerManager {
-    private static final List<MapMarker> all = new ArrayList<>();
+/**
+ * Метки карты и пути — одна серверная точка входа (правила — {@link MapMarks}): поставить, снять (автор или командир),
+ * погасить по сроку, сохранить в мир, разослать своей команде. Пакеты, радиалка «враг здесь» и вход игрока зовут
+ * только её. Приказы отряда живут в отряде ({@code Squad.marker}), запрос арты — в очереди арты, но сроки и яркость у них
+ * тоже из {@link MapMarks}.
+ */
+@Mod.EventBusSubscriber(modid = "pwpwarfare")
+public final class MarkerManager {
+    private MarkerManager() {}
 
-    /** Команда владельца маркера (считается на сервере; поле {@code team} маркера — видимость). */
-    private static final Map<UUID, String> ownerTeams = new HashMap<>();
+    /** Путь на сервере: время — тики мира (как у клиента). */
+    public record StoredPath(
+            UUID id, String owner, String team, String type, int squadNum, List<PathPoint> points, long createdAt) {}
 
-    /**
-     * Ставить метки (карта, «враг здесь», приказы) может только лидер отряда или звена — {@link
-     * com.pigeostudios.pwp.warfare.hud.WorldMarks#canPlace}. Проверка по реестру отрядов сервера.
-     */
+    private static final List<MapMarker> marks = new ArrayList<>();
+    private static final List<StoredPath> paths = new ArrayList<>();
+
+    // ───── Кто ─────
+
+    /** Ставить метки, пути и приказы — лидер отряда или звена ({@link MapMarks#canPlace}), по реестру отрядов сервера. */
     public static boolean canPlace(ServerPlayer p) {
         String name = p.getScoreboardName();
         WarfareWorldData data = WarfareWorldData.get(p.serverLevel());
         for (WarfareWorldData.Squad s : data.squadRegistry.squads) {
             if (!s.members.contains(name)) continue;
-            return com.pigeostudios.pwp.warfare.hud.WorldMarks.canPlace(
-                    name.equals(s.leader), name.equals(s.bravoLeader) || name.equals(s.charlieLeader));
+            return MapMarks.canPlace(name.equals(s.leader), name.equals(s.bravoLeader) || name.equals(s.charlieLeader));
         }
         return false;
     }
 
-    public static void add(MapMarker m) {
-        all.add(m);
+    /** Командир команды {@code team}: лидер её отряда-штаба. */
+    public static boolean isCommander(ServerPlayer p, String team) {
+        WarfareWorldData data = WarfareWorldData.get(p.serverLevel());
+        if (data == null || team == null) return false;
+        int cmdId = team.toUpperCase(Locale.ROOT).contains("BLUE")
+                ? data.squadRegistry.blueCMDId
+                : data.squadRegistry.redCMDId;
+        if (cmdId == -1) return false;
+        String name = p.getScoreboardName();
+        for (var s : data.squadRegistry.squads) if (s.id == cmdId && s.leader.equals(name)) return true;
+        return false;
     }
 
-    public static void add(MapMarker m, String ownerTeam) {
-        all.add(m);
-        ownerTeams.put(m.id, ownerTeam);
+    private static String teamOf(ServerPlayer p) {
+        return p.getTeam() != null ? p.getTeam().getName() : "";
     }
 
-    public static void remove(MapMarker m) {
-        all.remove(m);
+    // ───── Метки ─────
+
+    /**
+     * Поставить метку от игрока: право ({@link #canPlace}), сторона/цвет — {@link MapMarks#side} по категории и роли
+     * (жёлтую ставит только командир), команда — с сервера. Видна всей команде, гаснет сама.
+     */
+    public static void placeMark(ServerPlayer p, String category, String icon, BlockPos pos) {
+        if (!canPlace(p)) {
+            PlayerFeedback.deny(p, "pwpwarfare.msg.marker.leaders_only");
+            return;
+        }
+        String team = teamOf(p);
+        if (team.isEmpty()) {
+            PlayerFeedback.deny(p, "pwpwarfare.msg.marker.no_team");
+            return;
+        }
+        if (category == null || icon == null || category.length() > 32 || icon.length() > 32) return;
+        MapMarks.Side side = MapMarks.side(category, isCommander(p, team));
+        // время меток — тики мира: метки сохраняются в SavedData, а клиент считает возраст по level.getGameTime()
+        MapMarker m = new MapMarker(
+                UUID.randomUUID(),
+                side.wire,
+                category,
+                icon,
+                pos,
+                p.getUUID(),
+                GameClock.worldTicks(p.serverLevel()),
+                team);
+        marks.add(m);
+        sendToTeam(team, new PacketSyncMarker(m));
     }
 
-    public static void removeById(UUID id) {
-        all.removeIf(m -> m.id.equals(id));
-        ownerTeams.remove(id);
+    /** Снять метку: автор или командир ({@link MapMarks#canRemove}). */
+    public static void removeMark(ServerPlayer p, UUID id) {
+        MapMarker m = findMark(id);
+        if (m == null) return;
+        if (!MapMarks.canRemove(p.getUUID().equals(m.ownerUUID), isCommander(p, m.ownerTeam))) {
+            PlayerFeedback.deny(p, "pwpwarfare.msg.marker.not_owner");
+            return;
+        }
+        marks.remove(m);
+        sendToTeam(m.ownerTeam, new PacketRemoveMarker(id));
     }
+
+    public static MapMarker findMark(UUID id) {
+        for (MapMarker m : marks) if (m.id.equals(id)) return m;
+        return null;
+    }
+
+    // ───── Пути ─────
+
+    /**
+     * Новый путь игрока: право, тип — {@link MapMarks#pathType} (жёлтые — только командиру), команда — с сервера; тот
+     * же автор, тип и отряд — старый путь снимается ({@link MapMarks#replaces}).
+     */
+    public static void placePath(ServerPlayer p, UUID id, String requestedType, int squadNum, List<PathPoint> points) {
+        if (!canPlace(p)) {
+            PlayerFeedback.deny(p, "pwpwarfare.msg.marker.leaders_only");
+            return;
+        }
+        String team = teamOf(p);
+        if (team.isEmpty() || id == null || points == null || points.size() < 2) return;
+        if (points.size() > MapMarks.PATH_MAX_POINTS) return;
+        String type = MapMarks.pathType(requestedType, isCommander(p, team));
+        if (type == null || findPath(id) != null) return;
+        long now = GameClock.worldTicks(p.serverLevel());
+        String owner = p.getScoreboardName();
+        paths.removeIf(old -> {
+            boolean drop = MapMarks.expired(MapMarks.Kind.PATH, old.createdAt(), now)
+                    || (old.team().equalsIgnoreCase(team)
+                            && MapMarks.replaces(owner, type, squadNum, old.owner(), old.type(), old.squadNum()));
+            if (drop) sendToTeam(old.team(), new PacketRemovePath(old.id()));
+            return drop;
+        });
+        StoredPath path = new StoredPath(id, owner, team, type, squadNum, List.copyOf(points), now);
+        paths.add(path);
+        sendToTeam(team, sync(path));
+    }
+
+    /** Снять путь — как метку: автор или командир. */
+    public static void removePath(ServerPlayer p, UUID id) {
+        StoredPath path = findPath(id);
+        if (path == null) return;
+        if (!MapMarks.canRemove(path.owner().equals(p.getScoreboardName()), isCommander(p, path.team()))) {
+            PlayerFeedback.deny(p, "pwpwarfare.msg.marker.not_owner");
+            return;
+        }
+        paths.remove(path);
+        sendToTeam(path.team(), new PacketRemovePath(id));
+    }
+
+    public static StoredPath findPath(UUID id) {
+        for (StoredPath s : paths) if (s.id().equals(id)) return s;
+        return null;
+    }
+
+    private static PacketSyncPath sync(StoredPath p) {
+        return new PacketSyncPath(p.id(), p.team(), p.type(), p.squadNum(), p.createdAt(), p.points());
+    }
+
+    // ───── Рассылка ─────
+
+    /** Метки и пути — только своей команде (как в Squad; врагу — никогда). */
+    private static void sendToTeam(String team, Object packet) {
+        MinecraftServer s = ServerLifecycleHooks.getCurrentServer();
+        if (s == null || team == null || team.isEmpty()) return;
+        for (ServerPlayer p : s.getPlayerList().getPlayers())
+            if (teamOf(p).equalsIgnoreCase(team))
+                PacketHandler.INSTANCE.send(PacketDistributor.PLAYER.with(() -> p), packet);
+    }
+
+    /** Вход/смена команды: все живые метки и пути своей команды. */
+    public static void syncToPlayer(ServerPlayer player) {
+        String team = teamOf(player);
+        if (team.isEmpty()) return;
+        for (MapMarker m : marks)
+            if (team.equalsIgnoreCase(m.ownerTeam))
+                PacketHandler.INSTANCE.send(PacketDistributor.PLAYER.with(() -> player), new PacketSyncMarker(m));
+        for (StoredPath p : paths)
+            if (team.equalsIgnoreCase(p.team()))
+                PacketHandler.INSTANCE.send(PacketDistributor.PLAYER.with(() -> player), sync(p));
+    }
+
+    // ───── Сохранение ─────
 
     public static void clearAll() {
-        all.clear();
-        ownerTeams.clear();
-    }
-
-    public static MapMarker findById(UUID id) {
-        return all.stream().filter(m -> m.id.equals(id)).findFirst().orElse(null);
-    }
-
-    public static void broadcastToTeam(ServerPlayer player, MapMarker m) {
-        String teamName = player.getTeam() != null ? player.getTeam().getName() : "";
-        MinecraftServer s = ServerLifecycleHooks.getCurrentServer();
-        if (s == null) return;
-        for (ServerPlayer p : s.getPlayerList().getPlayers()) {
-            String pt = p.getTeam() != null ? p.getTeam().getName() : "";
-            if (pt.equalsIgnoreCase(teamName))
-                PacketHandler.INSTANCE.send(PacketDistributor.PLAYER.with(() -> p), new PacketSyncMarker(m));
-        }
-    }
-
-    public static void broadcastRemoval(UUID id) {
-        PacketHandler.INSTANCE.send(PacketDistributor.ALL.noArg(), new PacketRemoveMarker(id));
-    }
-
-    public static void syncToPlayer(ServerPlayer player) {
-        String teamName = player.getTeam() != null ? player.getTeam().getName() : "";
-        for (MapMarker m : all) {
-            if (ownerTeams.getOrDefault(m.id, m.team).equalsIgnoreCase(teamName))
-                PacketHandler.INSTANCE.send(PacketDistributor.PLAYER.with(() -> player), new PacketSyncMarker(m));
-        }
+        marks.clear();
+        paths.clear();
     }
 
     public static void saveTo(WarfareWorldData data) {
         data.markers.savedMarkers.clear();
-        for (MapMarker m : all) {
+        for (MapMarker m : marks)
             data.markers.savedMarkers.add(new WarfareWorldData.MarkerSnapshot(
-                    m.id, m.team, m.category, m.iconType, m.pos, m.ownerUUID, m.createdAt));
-        }
+                    m.id, m.team, m.category, m.iconType, m.pos, m.ownerUUID, m.createdAt, m.ownerTeam));
+        data.markers.savedPaths.clear();
+        for (StoredPath p : paths)
+            data.markers.savedPaths.add(new WarfareWorldData.PathSnapshot(
+                    p.id(), p.owner(), p.team(), p.type(), p.squadNum(), p.createdAt(), new ArrayList<>(p.points())));
     }
 
     public static void loadFrom(WarfareWorldData data) {
-        all.clear();
-        for (var snap : data.markers.savedMarkers) {
-            all.add(new MapMarker(
-                    snap.id(),
-                    snap.team(),
-                    snap.category(),
-                    snap.iconType(),
-                    snap.pos(),
-                    snap.ownerUUID(),
-                    snap.createdAt()));
-        }
+        marks.clear();
+        for (var s : data.markers.savedMarkers)
+            marks.add(new MapMarker(
+                    s.id(),
+                    s.team(),
+                    s.category(),
+                    s.iconType(),
+                    s.pos(),
+                    s.ownerUUID(),
+                    s.createdAt(),
+                    s.ownerTeam()));
+        paths.clear();
+        for (var s : data.markers.savedPaths)
+            paths.add(new StoredPath(
+                    s.id(), s.owner(), s.team(), s.type(), s.squadNum(), List.copyOf(s.points()), s.createdAt()));
     }
 
+    // ───── Срок жизни ─────
+
+    /** Раз в секунду: истёкшие метки и пути снимаются у команды и из сохранения. */
     @SubscribeEvent
     public static void onTick(TickEvent.ServerTickEvent e) {
         if (e.phase != TickEvent.Phase.END) return;
         MinecraftServer s = ServerLifecycleHooks.getCurrentServer();
         if (s == null || GameClock.serverTicks(s) % 20 != 0 || s.overworld() == null) return;
-        // возраст меток — в тиках мира (как createdAt и клиентский level.getGameTime())
         long now = GameClock.worldTicks(s.overworld());
-        boolean changed = false;
-        var it = all.iterator();
-        while (it.hasNext()) {
-            MapMarker m = it.next();
-            if (m.isExpired(now)) {
-                broadcastRemoval(m.id);
-                ownerTeams.remove(m.id);
-                it.remove();
-                changed = true;
-            }
-        }
+        boolean changed = marks.removeIf(m -> {
+            boolean drop = MapMarks.expired(MapMarks.Kind.MARK, m.createdAt, now);
+            if (drop) sendToTeam(m.ownerTeam, new PacketRemoveMarker(m.id));
+            return drop;
+        });
+        changed |= paths.removeIf(p -> {
+            boolean drop = MapMarks.expired(MapMarks.Kind.PATH, p.createdAt(), now);
+            if (drop) sendToTeam(p.team(), new PacketRemovePath(p.id()));
+            return drop;
+        });
         if (changed) {
-            var level = s.overworld();
-            if (level != null) {
-                WarfareWorldData data = WarfareWorldData.get(level);
-                if (data != null) saveTo(data);
-            }
+            WarfareWorldData data = WarfareWorldData.get(s.overworld());
+            if (data != null) saveTo(data);
         }
     }
 }

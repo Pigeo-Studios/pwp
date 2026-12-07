@@ -304,8 +304,9 @@ public final class DirectorService {
                     b -> b.getVehicle() == v && DirectorDrive.seatsFor(v, role).contains(v.getSeatIndex(b)));
             if (bots.isEmpty()) return null;
         }
-        int n = DirectorDrive.seat(v, bots, role);
+        // до посадки: правила посадки (кит экипажа, до старта, закрепление) актёров пропускают по BotDirection
         for (ServerPlayer bot : bots) BotDirection.direct(bot);
+        int n = DirectorDrive.seat(v, bots, role);
         track(v);
         if (n > 0 || role.equals(DirectorDrive.ROLE_OUT)) return null;
         LOG.info(

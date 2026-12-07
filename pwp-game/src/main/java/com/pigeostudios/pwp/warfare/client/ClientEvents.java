@@ -72,6 +72,7 @@ public class ClientEvents {
     @SubscribeEvent
     public static void onClientLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
         MarkerClientCache.clear();
+        PathCache.clear();
         ClientData.activeMarkers.clear();
         ClientData.matchSynced = false;
         // роль прошлого сервера не переносится на следующий (лобби → матч → лобби): сервер пришлёт свою при входе
@@ -86,6 +87,7 @@ public class ClientEvents {
     @SubscribeEvent
     public static void onClientLoggingIn(ClientPlayerNetworkEvent.LoggingIn event) {
         MarkerClientCache.clear();
+        PathCache.clear();
         ClientData.activeMarkers.clear();
     }
 

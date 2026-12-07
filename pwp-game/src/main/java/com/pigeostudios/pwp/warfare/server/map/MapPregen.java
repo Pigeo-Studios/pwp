@@ -96,7 +96,10 @@ public final class MapPregen {
         if (level == null) return;
         boolean empty = server.getPlayerList().getPlayerCount() == 0;
         if (QUEUE.isEmpty()) {
-            if (empty && ++tick >= AUTO_CHECK_TICKS) {
+            // лобби (мир — стрельбище, LobbyRangeService) карту матча не прогружает: 16 тыс. чанков впустую
+            if (empty
+                    && !com.pigeostudios.pwp.warfare.server.LobbyRangeService.active()
+                    && ++tick >= AUTO_CHECK_TICKS) {
                 tick = 0;
                 double[] b = MapTileService.zoneBounds(level);
                 if (b != null && !PregenPlan.signature(b[0], b[1], b[2], b[3]).equals(readFlag(level))) {

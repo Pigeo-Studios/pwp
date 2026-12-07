@@ -12,7 +12,7 @@
      "permissions": ["view_audit_log", "manage_channels", "manage_roles", "manage_messages", "manage_threads", "manage_nicknames",
                      "manage_events", "kick_members", "ban_members", "moderate_members", "mute_members", "deafen_members",
                      "move_members", "mention_everyone", "priority_speaker"]},
-    {"key": "moderator", "name": "🛡 Модератор", "color": "#3B82F6", "hoist": true,
+    {"key": "moderator", "name": "🛡 Модератор", "aliases": ["Модератор"], "color": "#3B82F6", "hoist": true,
      "permissions": ["view_audit_log", "manage_messages", "manage_threads", "manage_nicknames", "kick_members",
                      "moderate_members", "mute_members", "move_members"]},
     {"key": "creator", "name": "🎬 Контент-мейкер", "color": "#A855F7", "hoist": true,
@@ -24,7 +24,7 @@
     {"key": "level_legend", "name": "⭐ Легенда", "color": "#F59E0B", "hoist": false, "permissions": [], "auto": {"level_min": 30}},
     {"key": "level_veteran", "name": "⭐ Ветеран", "color": "#EAB308", "hoist": false, "permissions": [], "auto": {"level_min": 15}},
     {"key": "level_fighter", "name": "⭐ Боец", "color": "#CA8A04", "hoist": false, "permissions": [], "auto": {"level_min": 5}},
-    {"key": "player", "name": "🎮 Игрок", "color": "#8FBF5A", "hoist": true, "config_key": "DISCORD_LINKED_ROLE_ID",
+    {"key": "player", "name": "🎮 Игрок", "aliases": ["Игрок"], "color": "#8FBF5A", "hoist": true, "config_key": "DISCORD_LINKED_ROLE_ID",
      "permissions": ["attach_files", "embed_links", "connect", "speak", "use_vad", "stream", "use_external_emojis",
                      "send_voice_messages"],
      "_how": "бот после /link (аккаунт привязан — значит зарегистрирован через Telegram-бота)"},
@@ -74,48 +74,95 @@
   },
 
   "categories": [
-    {"key": "cat_info", "name": "📌 ИНФОРМАЦИЯ", "channels": [
-      {"key": "welcome", "name": "👋・добро-пожаловать", "type": "text", "access": "info",
-       "topic": "Что такое PWP и как начать за 4 шага", "posts": ["welcome"]},
-      {"key": "rules", "name": "📜・правила", "type": "text", "access": "info",
-       "topic": "Правила Discord; правила игры — на сайте", "posts": ["rules"]},
-      {"key": "news", "name": "📢・новости", "type": "announcement", "access": "info", "config_key": "DISCORD_NEWS_POST_CHANNEL_ID",
+    {"key": "cat_info", "name": "📌 ИНФОРМАЦИЯ", "aliases": ["🎮ИНФОРМАЦИЯ🎮"], "channels": [
+      {"key": "welcome", "name": "👋・добро-пожаловать", "aliases": ["🥰-добро-пожаловать"], "type": "text", "access": "info",
+       "topic": "Что такое PWP и как начать", "pages": "guide/000_welcome.md", "replace_old": true},
+      {"key": "rules", "name": "📜・правила", "aliases": ["📘-правила"], "type": "text", "access": "info",
+       "topic": "Правила игры, Discord и Telegram", "pages": "guide/003_rules.md", "replace_old": true},
+      {"key": "important", "name": "⚠️・важно", "aliases": ["⚠️важно⚠️"], "type": "text", "access": "info",
+       "topic": "Почему сервер иногда недоступен", "posts": ["important"], "replace_old": true},
+      {"key": "news", "name": "📢・новости", "aliases": ["📬-новости"], "type": "announcement", "access": "info", "config_key": "DISCORD_NEWS_POST_CHANNEL_ID",
        "topic": "Новости и обновления: та же лента, что на сайте, в лаунчере и в игре"},
       {"key": "events", "name": "🎯・ивенты", "type": "announcement", "access": "info",
        "topic": "События, особые матчи и праздники"},
       {"key": "roles", "name": "🎭・роли", "type": "text", "access": "info",
        "topic": "Подписки на уведомления — кнопками", "posts": ["roles"], "role_panel": true},
       {"key": "link", "name": "🔗・привязка", "type": "text", "access": "commands",
-       "topic": "/link <код из игры> — роль «Игрок»; /rank — обновить роль по уровню", "posts": ["link"]}
+       "topic": "/link <код из игры> — роль «Игрок»; /rank — обновить роль по уровню", "posts": ["link"]},
+      {"key": "socials", "name": "🌐・соцсети", "aliases": ["🛜-соц-сети"], "type": "text", "access": "info",
+       "topic": "Telegram, бот регистрации, лаунчер, Discord", "posts": ["socials"], "replace_old": true},
+      {"key": "patchnotes", "name": "🛠・патчноуты", "aliases": ["📔-patch-note"], "type": "text", "access": "info",
+       "topic": "Где читать обновления", "posts": ["patchnotes"], "replace_old": true},
+      {"key": "ticket", "name": "🎫・тикет", "aliases": ["📋-тикет"], "type": "text", "access": "info",
+       "topic": "Проблема с игрой или аккаунтом — создай тикет кнопкой ниже"},
+      {"key": "support", "name": "💵・поддержать-проект", "aliases": ["💵-поддержать-проэкт"], "type": "text", "access": "info",
+       "topic": "На стабильный хостинг", "posts": ["support"], "replace_old": true}
+    ]},
+    {"key": "cat_newbie", "name": "🎓 НОВИЧКАМ", "aliases": ["📔-НОВИЧЕК? - ❗СЮДА❗"], "channels": [
+      {"key": "tour", "name": "🪖・краткий-экскурс", "aliases": ["🪖-краткий-экскурс"], "type": "text", "access": "info",
+       "topic": "2 минуты — и ты не обуза для отряда", "pages": "guide/001_quick_start.md", "replace_old": true},
+      {"key": "modes_intro", "name": "📡・описание-режимов", "aliases": ["📡-описание-режимов"], "type": "text", "access": "info",
+       "topic": "Режимы PWP: как идёт бой и как победить", "pages": "guide/105_modes.md", "replace_old": true},
+      {"key": "guides", "name": "🛠・гайды", "aliases": ["🛠️-гайды"], "type": "forum", "access": "info",
+       "topic": "Гайды от опытных игроков"}
     ]},
     {"key": "cat_status", "name": "📊 PWP Network", "_comment": "имена категории и двух каналов статуса совпадают с discord_bot.ensure_channels — бот их узнаёт, дублей не будет",
      "channels": [
       {"key": "status", "name": "📊-статус", "type": "text", "access": "info", "topic": "Онлайн и статистика — обновляет бот"},
       {"key": "match_status", "name": "⚔-статус-матча", "type": "text", "access": "info", "topic": "Текущий матч — обновляет бот"},
-      {"key": "seeding", "name": "🔥・сбор-на-бой", "type": "text", "access": "info", "config_key": "DISCORD_CALL_CHANNEL_ID",
+      {"key": "seeding", "name": "🔥・сбор-на-бой", "aliases": ["🗓️-уведомление-о-запуске"], "type": "text", "access": "info", "config_key": "DISCORD_CALL_CHANNEL_ID",
        "topic": "«Нас уже N из M» — бот зовёт, когда до боя не хватает пары человек", "posts": ["status"]},
-      {"key": "schedule", "name": "🗓・расписание", "type": "text", "access": "info", "config_key": "SCHEDULER_CHANNEL_ID",
+      {"key": "schedule", "name": "🗓・расписание", "aliases": ["🕑-расписание-игры"], "type": "text", "access": "info", "config_key": "SCHEDULER_CHANNEL_ID",
        "topic": "Когда идут бои — обновляет бот по расписанию сервера"}
     ]},
-    {"key": "cat_community", "name": "💬 СООБЩЕСТВО", "channels": [
-      {"key": "general", "name": "💬・общий", "type": "text", "access": "public", "slowmode": 3, "topic": "Обо всём, что связано с PWP"},
+    {"key": "cat_community", "name": "💬 СООБЩЕСТВО", "aliases": ["🔎GENERAL🔎"], "channels": [
+      {"key": "general", "name": "💬・общий", "aliases": ["💨чат"], "type": "text", "access": "public", "slowmode": 3, "topic": "Обо всём, что связано с PWP"},
       {"key": "newbies", "name": "🆕・вопросы-новичков", "type": "text", "access": "public", "slowmode": 5,
        "topic": "Не стесняйся спрашивать: как начать, как играть, что нажимать"},
       {"key": "squad_search", "name": "🔎・поиск-отряда", "type": "text", "access": "players_post", "slowmode": 60,
        "topic": "Ищем отряд и бойцов — по форме из закрепа", "posts": ["squad_search"]},
-      {"key": "clips", "name": "🎬・клипы", "type": "text", "access": "players_post", "slowmode": 30,
+      {"key": "clips", "name": "🎬・клипы", "aliases": ["📹community-media📺"], "type": "text", "access": "players_post", "slowmode": 30,
        "topic": "Твои моменты из PWP; лучшие — в наши соцсети с указанием автора", "posts": ["clips"]},
-      {"key": "bugs", "name": "💡・баги-и-идеи", "type": "forum", "access": "public",
+      {"key": "bugs", "name": "💡・баги-и-идеи", "aliases": ["🐛-bug-log"], "type": "forum", "access": "public",
        "topic": "Лучше из игры: Esc → «Меню PWP» → «Баг или идея» (лог прикрепится сам)",
        "tags": [{"name": "Баг", "emoji": "🐞"}, {"name": "Идея", "emoji": "💡"}, {"name": "Вопрос", "emoji": "❓"}, {"name": "Решено", "emoji": "✅", "moderated": true}],
        "guidelines": "bugs"},
-      {"key": "english", "name": "🌍・english", "type": "text", "access": "public", "topic": "English-speaking players", "posts": ["english"]}
+      {"key": "english", "name": "🌍・english", "type": "text", "access": "public", "topic": "English-speaking players", "posts": ["english"]},
+      {"key": "ideas", "name": "🖊・предложения", "aliases": ["🖊️-ваши-предложения"], "type": "forum", "access": "public",
+       "topic": "Идеи для PWP: одна идея — одна ветка"},
+      {"key": "balance", "name": "⚖・баланс", "aliases": ["по-поводу-баланса-китов-режимов-урона-итд"], "type": "forum", "access": "public",
+       "topic": "Баланс китов, режимов, урона и техники"},
+      {"key": "reviews", "name": "🌟・отзывы", "aliases": ["🌟-отзывы"], "type": "forum", "access": "public",
+       "topic": "Как тебе PWP? Хорошее и плохое — всё пригодится"}
     ]},
-    {"key": "cat_voice", "name": "🔊 ГОЛОС", "channels": [
-      {"key": "voice_lobby", "name": "🔊 Лобби", "type": "voice", "access": "voice_players"},
+    {"key": "cat_wiki", "name": "📚 ВИКИ", "aliases": ["Вики"], "channels": [
+      {"key": "wiki_roles", "name": "🎒・роли-и-экипировка", "aliases": ["роли-и-экипировка"], "type": "text", "access": "info",
+       "topic": "Что брать, медицина, техника", "pages": "guide/002_roles_and_gear.md", "replace_old": true},
+      {"key": "wiki_infantry", "name": "⚔・пехота", "aliases": ["пехота"], "type": "text", "access": "info",
+       "topic": "Гайд для пехоты", "pages": "guide/100_infantry.md", "replace_old": true},
+      {"key": "wiki_sl", "name": "🎖・сквадной", "aliases": ["сквадной"], "type": "text", "access": "info",
+       "topic": "Лидер отряда", "pages": "guide/101_squad_leader.md", "replace_old": true},
+      {"key": "wiki_drg", "name": "🕵・дрг", "aliases": ["дрг"], "type": "text", "access": "info",
+       "topic": "Диверсионно-разведывательная группа", "pages": "guide/102_drg.md", "replace_old": true},
+      {"key": "wiki_vehicles", "name": "🚜・техника-и-логистика", "aliases": ["техника-и-логистика"], "type": "text", "access": "info",
+       "topic": "Экипажи, снабжение, ФОБы", "pages": "guide/103_vehicles.md", "replace_old": true},
+      {"key": "wiki_commander", "name": "📡・командир", "aliases": ["командир"], "type": "text", "access": "info",
+       "topic": "Командир стороны", "pages": "guide/104_commander.md", "replace_old": true},
+      {"key": "wiki_modes", "name": "🎮・режимы", "aliases": ["режимы"], "type": "text", "access": "info",
+       "topic": "Все режимы подробно", "pages": "guide/105_modes.md", "replace_old": true},
+      {"key": "wiki_clans", "name": "🛡・кланы-и-турниры", "type": "text", "access": "info",
+       "topic": "Клан: зачем, как вступить, роли. Турниры: заявка и день матча", "pages": "guide/107_clans_tournaments.md", "replace_old": true},
+      {"key": "wiki_slang", "name": "📖・словарь", "aliases": ["словарь"], "type": "text", "access": "info",
+       "topic": "Сленг Squad и PWP", "pages": "guide/106_slang.md", "replace_old": true}
+    ]},
+    {"key": "cat_voice", "name": "🔊 ГОЛОС", "aliases": ["Голосовые каналы"], "channels": [
+      {"key": "voice_lobby", "name": "🔊 Лобби", "aliases": ["🎙️ | мейн"], "type": "voice", "access": "voice_players"},
       {"key": "voice_squad_hub", "name": "➕ Создать отряд", "type": "voice", "access": "voice_players", "user_limit": 1,
        "squad_hub": true, "_comment": "зашёл — бот создаёт «Отряд N» на 9 мест и переносит туда; пустой — удаляет"},
       {"key": "voice_command", "name": "🎖 Командный", "type": "voice", "access": "voice_players", "user_limit": 10},
+      {"key": "voice_waiting", "name": "⏳ Ожидание", "aliases": ["🎙️ | Ожидание"], "type": "voice", "access": "voice_players"},
+      {"key": "voice_custom", "name": "🎙 Свой войс", "aliases": ["🎙️ | Создать свой войс"], "type": "voice", "access": "voice_players",
+       "_comment": "зашёл — VoiceMaster создаёт личную комнату"},
       {"key": "voice_afk", "name": "💤 AFK", "type": "voice", "access": "voice_players"}
     ]},
     {"key": "cat_content", "name": "🎥 КОНТЕНТ", "channels": [
@@ -127,11 +174,15 @@
       {"key": "beta", "name": "🧪・бета-тест", "type": "text", "access": "testers", "topic": "Закрытые тесты: время, что проверяем, итоги"},
       {"key": "voice_beta", "name": "🔊 Тест", "type": "voice", "access": "testers"}
     ]},
-    {"key": "cat_staff", "name": "🛡 МОДЕРАЦИЯ", "channels": [
+    {"key": "cat_staff", "name": "🛡 МОДЕРАЦИЯ", "aliases": ["админ"], "channels": [
       {"key": "reports", "name": "🚨・жалобы", "type": "text", "access": "staff", "config_key": "DISCORD_REPORTS_CHANNEL_ID",
        "topic": "Жалобы и «Баг или идея» из игры — пересылает бот; разбор — F6 → «Обращения»"},
-      {"key": "staff_chat", "name": "🛠・модераторская", "type": "text", "access": "staff"},
-      {"key": "voice_staff", "name": "🔊 Штаб", "type": "voice", "access": "staff"}
+      {"key": "staff_chat", "name": "🛠・модераторская", "aliases": ["moderator-only"], "type": "text", "access": "staff"},
+      {"key": "voice_staff", "name": "🔊 Штаб", "type": "voice", "access": "staff"},
+      {"key": "staff_commands", "name": "📋・команды", "aliases": ["команды"], "type": "text", "access": "staff"},
+      {"key": "staff_maps", "name": "🗺・карты", "aliases": ["карты"], "type": "text", "access": "staff"},
+      {"key": "staff_notes", "name": "📝・не-забыть", "aliases": ["не-забыть"], "type": "text", "access": "staff"},
+      {"key": "staff_memes", "name": "😂・мемы", "aliases": ["meme"], "type": "text", "access": "staff"}
     ]}
   ]
 }

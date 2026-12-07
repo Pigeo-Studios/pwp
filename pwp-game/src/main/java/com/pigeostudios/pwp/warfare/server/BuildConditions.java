@@ -71,8 +71,40 @@ public final class BuildConditions {
                             level, center, radius, com.pigeostudios.pwp.warfare.entity.ModEntities.M2_BROWNING.get());
             case AGS -> blocks(level, center, radius, ModBlocks.AGS_CONSTRUCTION_BE.get())
                     + ownEntities(level, center, radius, com.pigeostudios.pwp.warfare.entity.ModEntities.AGS_30.get());
+            case FCP_AGS, FCP_ATGM, FCP_MG -> fcpCount(level, center, radius, s);
             default -> 0;
         };
+    }
+
+    /** Установки FCP одного вида у ФОБа: каркасы с флагом {@code fcp} (по блок-сущностям) и готовые сущности FCP. */
+    private static int fcpCount(ServerLevel level, BlockPos center, int radius, Structure s) {
+        FcpEmplacements.Kind kind = FcpEmplacements.of(s);
+        if (kind == null) return 0;
+        BlockEntityType<?> type =
+                switch (kind) {
+                    case AGS -> ModBlocks.AGS_CONSTRUCTION_BE.get();
+                    case ATGM -> ModBlocks.TOW_CONSTRUCTION_BE.get();
+                    case MG -> ModBlocks.M2_CONSTRUCTION_BE.get();
+                };
+        int count = 0;
+        double r2 = (double) radius * radius;
+        ChunkPos min = new ChunkPos(center.offset(-radius, 0, -radius));
+        ChunkPos max = new ChunkPos(center.offset(radius, 0, radius));
+        for (int cx = min.x; cx <= max.x; cx++) {
+            for (int cz = min.z; cz <= max.z; cz++) {
+                if (!level.hasChunk(cx, cz)) continue;
+                for (var be : level.getChunk(cx, cz).getBlockEntities().values()) {
+                    if (be.getType() == type
+                            && be.getBlockState().hasProperty(FcpEmplacements.FCP)
+                            && be.getBlockState().getValue(FcpEmplacements.FCP)
+                            && be.getBlockPos().distSqr(center) <= r2) count++;
+                }
+            }
+        }
+        EntityType<?> et = ForgeRegistries.ENTITY_TYPES.getValue(kind.entityId());
+        if (et != null && ForgeRegistries.ENTITY_TYPES.containsKey(kind.entityId()))
+            count += ownEntities(level, center, radius, et);
+        return count;
     }
 
     private static int blocks(ServerLevel level, BlockPos center, int radius, BlockEntityType<?> type) {

@@ -1,6 +1,6 @@
 package com.pwp.blastprotection.mixin;
 
-import com.pwp.blastprotection.util.PWPBlastLogic;
+import com.pwp.blastprotection.util.BlastGuard;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.BlockGetter;
@@ -11,6 +11,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+// Калькулятор взрыва от сущности (EntityBasedExplosionDamageCalculator спрашивает саму сущность).
 @Mixin(Entity.class)
 public abstract class EntityShouldBlockExplodeMixin {
 
@@ -26,9 +27,6 @@ public abstract class EntityShouldBlockExplodeMixin {
             BlockState state,
             float power,
             CallbackInfoReturnable<Boolean> cir) {
-        if (!cir.getReturnValueZ()) return;
-        if (PWPBlastLogic.shouldProtect(state)) {
-            cir.setReturnValue(false);
-        }
+        if (cir.getReturnValueZ() && !BlastGuard.explosionBreaks(state)) cir.setReturnValue(false);
     }
 }

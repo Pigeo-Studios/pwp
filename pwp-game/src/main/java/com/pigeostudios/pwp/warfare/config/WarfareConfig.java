@@ -65,7 +65,7 @@ public class WarfareConfig {
                     "How long a medic holds right-click with the revive item to revive a downed teammate (seconds)")
             .defineInRange("reviveTimeSeconds", 5, 0, 30);
     public static final IntValue TEAMKILL_SPECTATOR_THRESHOLD = BUILDER.comment(
-                    "Team kills after which the player is moved to spectator")
+                    "Team kills after which the player is banned (community.teamkillBanMinutes) or, if that is 0, removed from the match")
             .defineInRange("teamkillSpectatorThreshold", 8, 1, 100);
     public static final IntValue REVIVE_COOLDOWN_SECONDS = BUILDER.comment(
                     "Time in seconds where dying again results in instant death")
@@ -169,6 +169,17 @@ public class WarfareConfig {
     public static final IntValue REB_MAX_PER_TEAM =
             BUILDER.comment("Max REB/mini-REB entities per team (anti-spam)").defineInRange("rebMaxPerTeam", 3, 1, 20);
 
+    // ===== Установки Frontline Combat Pack через стройку (АГС-17, «Корнет», ДШК) =====
+
+    public static final IntValue FCP_AGS_BUILD_COST = BUILDER.comment(
+                    "Materials cost to build an FCP AGS-17 emplacement")
+            .defineInRange("fcpAgsBuildCost", 150, 10, 1000);
+    public static final IntValue FCP_ATGM_BUILD_COST = BUILDER.comment(
+                    "Materials cost to build an FCP Kornet ATGM emplacement")
+            .defineInRange("fcpAtgmBuildCost", 250, 10, 1000);
+    public static final IntValue FCP_MG_BUILD_COST = BUILDER.comment("Materials cost to build an FCP DShK emplacement")
+            .defineInRange("fcpMgBuildCost", 120, 10, 1000);
+
     // этап 2: значения, раньше зашитые в код
     public static final IntValue WAITING_PHASE_SECONDS = BUILDER.comment(
                     "Waiting-for-players phase before the match countdown, seconds (was hardcoded 300)")
@@ -184,11 +195,11 @@ public class WarfareConfig {
                     "Battle time limit in minutes; on timeout the team with more tickets wins (0 = no limit)")
             .defineInRange("matchMaxMinutes", 120, 0, 600);
     public static final IntValue FOB_DISMANTLE_PENALTY = BUILDER.comment(
-                    "Tickets lost when a team dismantles its own FOB (was hardcoded 10)")
-            .defineInRange("fobDismantlePenalty", 10, 0, 1000);
+                    "Tickets lost when a team dismantles its own FOB radio (Squad: 0)")
+            .defineInRange("fobDismantlePenalty", 0, 0, 1000);
     public static final IntValue FOB_DESTROY_PENALTY = BUILDER.comment(
-                    "Tickets lost when a team's FOB is destroyed by the enemy (was hardcoded 30)")
-            .defineInRange("fobDestroyPenalty", 30, 0, 1000);
+                    "Tickets lost when a team's FOB radio burns out after the enemy took it to zero (Squad: 20)")
+            .defineInRange("fobDestroyPenalty", 20, 0, 1000);
     /** Как в Squad: вражескую точку сбивают только от стольких своих на ней (нейтральную берёт и один). */
     public static final IntValue CAPTURE_MIN_ENEMY = BUILDER.comment(
                     "Players of a team needed on an enemy-held point to neutralize it, like in Squad (neutral: 1)")

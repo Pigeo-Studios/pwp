@@ -53,6 +53,9 @@ hat_y command hat
 hmg_g friendly hmg
 hmg_r enemy hmg hmg_x
 hmg_y command hmg
+atgm_g friendly atgm
+atgm_r enemy atgm atgm_x
+atgm_y command atgm
 mortar_g friendly mortar
 mortar_r enemy mortar mortar_x
 mortar_y command mortar

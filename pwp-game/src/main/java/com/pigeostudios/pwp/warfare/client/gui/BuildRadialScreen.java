@@ -6,6 +6,7 @@ import com.pigeostudios.pwp.warfare.client.ClientPlacementHandler;
 import com.pigeostudios.pwp.warfare.client.gui.ui.WarfareIcon;
 import com.pigeostudios.pwp.warfare.client.gui.ui.WarfareRadialScreen;
 import com.pigeostudios.pwp.warfare.config.WarfareConfig;
+import com.pigeostudios.pwp.warfare.server.FcpEmplacements;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import java.util.ArrayList;
 import java.util.List;
@@ -57,6 +58,9 @@ public class BuildRadialScreen extends WarfareRadialScreen {
             case AGS -> WarfareIcon.AGS;
             case REB -> WarfareIcon.REB;
             case REB_MINI -> WarfareIcon.REB_MINI;
+            case FCP_AGS -> WarfareIcon.AGS;
+            case FCP_ATGM -> WarfareIcon.ATGM;
+            case FCP_MG -> WarfareIcon.M2;
             case VEHICLE_STATION -> WarfareIcon.VEHICLE_STATION;
         };
     }
@@ -64,6 +68,7 @@ public class BuildRadialScreen extends WarfareRadialScreen {
     /** Цена для показа: из каталога или (РЭБ) из конфига. */
     static int cost(Structure s) {
         if (s.cost != Structure.CONFIG_COST) return s.cost;
+        if (FcpEmplacements.of(s) != null) return FcpEmplacements.cost(s);
         return s == Structure.REB_MINI ? WarfareConfig.REB_MINI_BUILD_COST.get() : WarfareConfig.REB_BUILD_COST.get();
     }
 
@@ -105,6 +110,10 @@ public class BuildRadialScreen extends WarfareRadialScreen {
                 && Minecraft.getInstance().player.isCreative();
         List<Entry> out = new ArrayList<>();
         for (Structure s : Structure.of(category)) {
+            // установки Frontline Combat Pack — только если мод стоит (иначе нечего строить)
+            if (FcpEmplacements.of(s) != null && !FcpEmplacements.available()) continue;
+            // старые M2 / АГС-30 / ТОУ заменены установками FCP
+            if (FcpEmplacements.isReplaced(s)) continue;
             int c = cost(s);
             boolean shortage = !creative && materials >= 0 && materials < c;
             // как Squad G_0358: в центре цена со значком молотка (красная, если не хватает), сбоку — почему и лимит

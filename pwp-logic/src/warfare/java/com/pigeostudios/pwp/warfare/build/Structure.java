@@ -25,6 +25,13 @@ public enum Structure {
     AGS(21, Category.EMPLACEMENT, 150, 1),
     REB(24, Category.EMPLACEMENT, Structure.CONFIG_COST, 0),
     REB_MINI(25, Category.EMPLACEMENT, Structure.CONFIG_COST, 0),
+    /**
+     * Установки Frontline Combat Pack (сущности {@code fcp:empl_*}): АГС-17, «Корнет», ДШК. Цена — из конфига; рядом с
+     * одним ФОБом — не больше {@code perFob} каждой. Строить их можно, только если мод FCP стоит на сервере.
+     */
+    FCP_AGS(26, Category.EMPLACEMENT, Structure.CONFIG_COST, 1),
+    FCP_ATGM(27, Category.EMPLACEMENT, Structure.CONFIG_COST, 1),
+    FCP_MG(28, Category.EMPLACEMENT, Structure.CONFIG_COST, 2),
     VEHICLE_STATION(18, Category.LOGISTICS, 100, 1);
 
     /** Цена берётся из конфига сервера. */

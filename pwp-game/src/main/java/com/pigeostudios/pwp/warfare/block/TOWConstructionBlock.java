@@ -1,5 +1,6 @@
 package com.pigeostudios.pwp.warfare.block;
 
+import com.pigeostudios.pwp.warfare.server.FcpEmplacements;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Direction.Plane;
@@ -39,7 +40,8 @@ public class TOWConstructionBlock extends BaseEntityBlock {
         super(Properties.of().strength(1.0F).noOcclusion());
         this.registerDefaultState(
                 (BlockState) ((BlockState) ((BlockState) this.stateDefinition.any()).setValue(FACING, Direction.NORTH))
-                        .setValue(VALID, true));
+                        .setValue(VALID, true)
+                        .setValue(FcpEmplacements.FCP, false));
     }
 
     public VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
@@ -51,7 +53,7 @@ public class TOWConstructionBlock extends BaseEntityBlock {
     }
 
     protected void createBlockStateDefinition(Builder<Block, BlockState> builder) {
-        builder.add(new Property[] {FACING, VALID});
+        builder.add(new Property[] {FACING, VALID, FcpEmplacements.FCP});
     }
 
     public RenderShape getRenderShape(BlockState state) {
@@ -72,6 +74,17 @@ public class TOWConstructionBlock extends BaseEntityBlock {
 
     // Завершает строительство - спаунит TOW и удаляет блок
     public void finishConstruction(ServerLevel level, BlockPos pos, BlockState state) {
+        if (state.getValue(FcpEmplacements.FCP)) {
+            // каркас установки Frontline Combat Pack: сущность из FCP вместо своей/SBW
+            FcpEmplacements.spawn(
+                    level,
+                    pos,
+                    state.getValue(FACING),
+                    level.getBlockEntity(pos) instanceof TOWConstructionBlockEntity cbe ? cbe.getTeam() : "",
+                    FcpEmplacements.Kind.ATGM);
+            level.removeBlock(pos, false);
+            return;
+        }
         double x = pos.getX() + 0.5;
         double y = pos.getY();
         double z = pos.getZ() + 0.5;

@@ -61,7 +61,7 @@ public record PacketRespawnRequest(String type) implements Net.C2S {
                 player.isDeadOrDying(),
                 player.gameMode.getGameModeForPlayer() == GameType.SPECTATOR,
                 WarfareData.of(player).getBoolean(WarfareKeys.IS_DOWNED),
-                WarfareData.of(player).getBoolean(WarfareKeys.TEAM_KILL_SPECTATOR)));
+                com.pigeostudios.pwp.warfare.events.DownedHandler.isKickedForTeamkills(player)));
         if (denied != null) {
             player.sendSystemMessage(Component.translatable(denied).withStyle(ChatFormatting.RED));
             return;
@@ -214,6 +214,18 @@ public record PacketRespawnRequest(String type) implements Net.C2S {
                         int hubRadius = (Integer) WarfareConfig.HUB_BLOCK_RADIUS.get();
                         int hubEnemiesReq = (Integer) WarfareConfig.HUB_BLOCK_ENEMY_COUNT.get();
                         int enemyCount = GameLogicEvents.getEnemyCount(level, reqPos, team);
+                        // рация ниже 75 % или горит — спавна нет (FobRadio, как в Squad), со своей причиной
+                        if (!player.isCreative()
+                                && level.isLoaded(reqPos)
+                                && level.getBlockEntity(reqPos) instanceof HubBlockEntity radio
+                                && !radio.spawnAllowed()) {
+                            player.sendSystemMessage(Component.translatable(
+                                            radio.isBurning()
+                                                    ? "pwpwarfare.msg.spawn.fob_burning"
+                                                    : "pwpwarfare.msg.spawn.fob_damaged")
+                                    .withStyle(ChatFormatting.RED));
+                            return;
+                        }
                         if ((h.isBlocked || enemyCount >= hubEnemiesReq) && !player.isCreative()) {
                             player.sendSystemMessage(Component.translatable("pwpwarfare.msg.spawn.fob_threat")
                                     .withStyle(ChatFormatting.RED));

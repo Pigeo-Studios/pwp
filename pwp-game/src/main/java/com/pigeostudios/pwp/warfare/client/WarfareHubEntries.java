@@ -79,6 +79,15 @@ public final class WarfareHubEntries {
                 p -> new com.pigeostudios.pwp.warfare.client.gui.VehicleGuideScreen(p),
                 WarfareHubEntries::inMatch,
                 null);
+        // стрельбище в лобби: снаряжение любой роли любой фракции, бесконечные патроны (LobbyRangeService)
+        PwpHub.register(
+                PwpHub.Section.PLAY,
+                "lobby_range",
+                25,
+                UIIcon.DIRECT_COMBAT,
+                p -> new com.pigeostudios.pwp.warfare.client.gui.LobbyRangeScreen(p),
+                LobbyHud::isOnLobby,
+                null);
 
         // наблюдение модератора: трассеры, камера за игроком (права проверяет сервер)
         PwpHub.register(

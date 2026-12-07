@@ -105,6 +105,7 @@ public class WarfareMod {
             com.pigeostudios.pwp.warfare.server.DivisionMatchup.registerData();
             com.pigeostudios.pwp.warfare.server.DivisionVoteService.registerData();
             com.pigeostudios.pwp.warfare.server.VehicleGuideData.register();
+            com.pigeostudios.pwp.warfare.server.LobbyRangeService.register();
             com.pigeostudios.pwp.warfare.stats.ScoreboardData.register();
             com.pigeostudios.pwp.warfare.server.VehicleActionService.register();
             com.pigeostudios.pwp.warfare.server.CommanderAbilities.init();
@@ -467,7 +468,6 @@ public class WarfareMod {
             data.match.votes.clear();
             // маркеры/пути прошлого матча стираются здесь, а не на GO (решение 2: план стейджинга живёт весь матч)
             com.pigeostudios.pwp.warfare.server.MarkerManager.clearAll();
-            com.pigeostudios.pwp.warfare.server.PathManager.clearAll();
             data.markers.savedMarkers.clear();
             data.markers.savedPaths.clear();
             // техника — с начала ожидания (решение 8; выезд из мейна до GO закрыт удержанием)

@@ -33,6 +33,9 @@ public class PacketRequestAmmo {
 
     public static final int M2_COST = 15;
 
+    /** Цена пачки патронов к АГС-17 / ДШК из пака FCP (боеприпасы ФОБа). */
+    public static final int FCP_AMMO_COST = 15;
+
     public static void encode(PacketRequestAmmo msg, FriendlyByteBuf buf) {
         buf.writeBlockPos(msg.pos);
         buf.writeInt(msg.type);
@@ -49,6 +52,19 @@ public class PacketRequestAmmo {
             if (player != null) {
                 if (!(player.distanceToSqr(msg.pos.getX(), msg.pos.getY(), msg.pos.getZ()) > 64.0)) {
                     if (player.level().getBlockEntity(msg.pos) instanceof HubBlockEntity hub) {
+                        // ящики к старым M2 и АГС-30 заменены патронами к установкам FCP (ракеты ПТРК — прежние)
+                        if ((msg.type == 1 || msg.type == 2)
+                                && com.pigeostudios.pwp.warfare.server.FcpEmplacements.available()) {
+                            com.pigeostudios.pwp.warfare.util.PlayerFeedback.deny(
+                                    player, "pwpwarfare.msg.build.replaced");
+                            return;
+                        }
+                        // горящая рация (Squad: на нуле, ждёт ремонта) не пополняет
+                        if (hub.isBurning()) {
+                            com.pigeostudios.pwp.warfare.util.PlayerFeedback.deny(
+                                    player, "pwpwarfare.msg.fob.not_operational");
+                            return;
+                        }
                         int cost = 0;
                         int cooldownTime = 0;
                         boolean isOnCooldown = false;
@@ -102,6 +118,12 @@ public class PacketRequestAmmo {
                                     isOnCooldown = true;
                                 }
                                 break;
+                            case 5:
+                            case 6:
+                                // патроны к установкам Frontline Combat Pack: 5 — гранаты 40 мм (АГС-17), 6 — тяжёлые
+                                // (ДШК)
+                                cost = FCP_AMMO_COST;
+                                break;
                             case 4:
                                 cost = 50;
                                 cooldownTime = 2400;
@@ -141,6 +163,8 @@ public class PacketRequestAmmo {
                             }
 
                             success = true;
+                        } else if (msg.type == 5 || msg.type == 6) {
+                            success = giveFcpAmmo(player, msg.type == 5);
                         } else if (msg.type == 4) {
                             Item towItem = (Item) ForgeRegistries.ITEMS.getValue(
                                     new ResourceLocation("superbwarfare", "medium_anti_ground_missile"));
@@ -173,6 +197,16 @@ public class PacketRequestAmmo {
             }
         });
         ctx.get().setPacketHandled(true);
+    }
+
+    /** Патроны SBW, которыми заряжаются установки FCP: гранаты 40 мм (АГС-17) или тяжёлые (ДШК). */
+    private static boolean giveFcpAmmo(ServerPlayer player, boolean grenades) {
+        Item item = ForgeRegistries.ITEMS.getValue(
+                new ResourceLocation("superbwarfare", grenades ? "grenade_40mm" : "heavy_ammo"));
+        if (item == null || item == Items.AIR) return false;
+        ItemStack stack = new ItemStack(item, grenades ? 32 : 64);
+        if (!player.getInventory().add(stack)) player.drop(stack, false);
+        return true;
     }
 
     /** Полный ящик к станковому оружию (тяжёлый предмет: несут медленно, ставят на землю ПКМ). */

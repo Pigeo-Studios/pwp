@@ -1,0 +1,97 @@
+# Штурм деревни днём (takmachka, окраина ≈ -537, 238): синие бегут к домам, камера низко за спинами,
+# артналёт через 7 с после «Мотор!» + подрывы TNT у точки. Кадры — as_day_NNN.
+# Формат строк — шапка DirectorAutoTest.java; запуск — tools/director/shoot.ps1 -Scene assault_day
+wait 5
+close
+cmd gamemode creative
+cmd effect give @s minecraft:instant_health 1 10 true
+wait 0.5
+cmd effect clear @s
+team AUTO
+wait 3
+close
+cmd gamemode creative
+cmd pwpbot remove
+wait 1
+cmd kill @e[type=superbwarfare:bmp_2]
+cmd kill @e[type=superbwarfare:lav_25]
+wait 1
+send scene new
+wait 1
+cmd pwpbot add 10 blue
+wait 0.5
+cmd pwpbot add 6 red
+wait 8
+send env day clear true true
+wait 0.5
+cmd give @s tacz:modern_kinetic_gun{GunId:"tacz:ak47",GunCurrentAmmoCount:30,HasBulletInBarrel:1b} 1
+cmd give @s tacz:ammo{AmmoId:"tacz:762x39"} 64
+wait 1
+send kit ALL $me
+wait 2
+close
+shot t_env
+wait 0.5
+wait 0.5
+
+# ── штурм
+cmd spreadplayers -590 238 0 1 false @s
+wait 4
+cmd tp @s -592 ~12 238 -90 9.5
+wait 6
+cmd summon minecraft:marker -537 90 238 {Tags:["tg"]}
+send scene assault
+wait 3
+close
+send strike true 7
+wait 0.5
+cmd spreadplayers -588 238 0 1 false @s
+wait 4
+look -90 4
+wait 1
+camera clear
+camera key
+cmd tp @s -571 ~ 238 -90 4
+wait 2
+camera key
+camera mode path
+camera speed 1
+camera ramp 1
+close
+action
+burst as_day 100 4
+wait 6
+cmd execute at @e[tag=tg,limit=1] positioned over world_surface run summon minecraft:tnt ~-10 ~ ~6 {Fuse:2}
+wait 0.8
+cmd execute at @e[tag=tg,limit=1] positioned over world_surface run summon minecraft:tnt ~13 ~ ~12 {Fuse:2}
+wait 0.8
+cmd execute at @e[tag=tg,limit=1] positioned over world_surface run summon minecraft:tnt ~-12 ~ ~-4 {Fuse:2}
+wait 0.8
+cmd execute at @e[tag=tg,limit=1] positioned over world_surface run summon minecraft:tnt ~-11 ~ ~3 {Fuse:2}
+wait 0.8
+cmd execute at @e[tag=tg,limit=1] positioned over world_surface run summon minecraft:tnt ~10 ~ ~2 {Fuse:2}
+wait 0.8
+cmd execute at @e[tag=tg,limit=1] positioned over world_surface run summon minecraft:tnt ~1 ~ ~8 {Fuse:2}
+wait 0.8
+cmd execute at @e[tag=tg,limit=1] positioned over world_surface run summon minecraft:tnt ~-2 ~ ~-6 {Fuse:2}
+wait 0.8
+cmd execute at @e[tag=tg,limit=1] positioned over world_surface run summon minecraft:tnt ~-11 ~ ~3 {Fuse:2}
+wait 0.8
+cmd execute at @e[tag=tg,limit=1] positioned over world_surface run summon minecraft:tnt ~-14 ~ ~0 {Fuse:2}
+wait 0.8
+cmd execute at @e[tag=tg,limit=1] positioned over world_surface run summon minecraft:tnt ~-1 ~ ~7 {Fuse:2}
+wait 0.8
+cmd execute at @e[tag=tg,limit=1] positioned over world_surface run summon minecraft:tnt ~10 ~ ~12 {Fuse:2}
+wait 0.8
+cmd execute at @e[tag=tg,limit=1] positioned over world_surface run summon minecraft:tnt ~-14 ~ ~10 {Fuse:2}
+wait 0.8
+cmd execute at @e[tag=tg,limit=1] positioned over world_surface run summon minecraft:tnt ~0 ~ ~-4 {Fuse:2}
+wait 0.8
+cmd execute at @e[tag=tg,limit=1] positioned over world_surface run summon minecraft:tnt ~9 ~ ~-5 {Fuse:2}
+wait 0.8
+wait 2
+camera stop
+reset
+wait 4
+cmd kill @e[tag=tg]
+quit

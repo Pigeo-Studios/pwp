@@ -9,6 +9,7 @@ import com.pigeostudios.pwp.warfare.block.ModBlocks;
 import com.pigeostudios.pwp.warfare.block.MortarShellStackBlock;
 import com.pigeostudios.pwp.warfare.block.TOWMissileStackBlock;
 import com.pigeostudios.pwp.warfare.block.WallBlock;
+import com.pigeostudios.pwp.warfare.bots.BotDirection;
 import com.pigeostudios.pwp.warfare.client.ClientData;
 import com.pigeostudios.pwp.warfare.config.WarfareConfig;
 import com.pigeostudios.pwp.warfare.data.state.WarfareData;
@@ -446,6 +447,7 @@ public class InteractionEvents {
 
         if (!(Boolean) WarfareConfig.REQUIRE_SL_PERMISSION_TO_DRIVE.get()) return;
         if (player.isCreative() || player.isSpectator()) return;
+        if (BotDirection.isDirected(player)) return; // актёра «Режиссёра» садит сервер, правила экипажа не для съёмки
 
         Entity vehicle = event.getEntityBeingMounted();
         if (!WarfareData.of(vehicle).contains(WarfareKeys.VEHICLE_TEAM)) return;
@@ -531,6 +533,7 @@ public class InteractionEvents {
         WarfareWorldData data = WarfareWorldData.get(player.serverLevel());
         if (data.match.isGameStarted) return;
         if (com.pwp.api.security.PwpPermissions.has(player, com.pwp.api.security.AccessLevel.MODERATOR)) return;
+        if (BotDirection.isDirected(player)) return; // съёмка «Режиссёра» идёт и до старта боя
         event.setCanceled(true);
         com.pigeostudios.pwp.warfare.util.PlayerFeedback.deny(player, "pwpwarfare.msg.vehicle.before_start");
     }
@@ -543,6 +546,7 @@ public class InteractionEvents {
         Entity vehicle = event.getEntityBeingMounted();
         if (!WarfareData.of(vehicle).contains(WarfareKeys.VEHICLE_TEAM)) return;
         if (player.isSpectator()) return;
+        if (BotDirection.isDirected(player)) return; // актёр не закрепляет машину и не упирается в чужое закрепление
         boolean driver = vehicle.getPassengers().isEmpty();
 
         String team = player.getTeam() == null ? "" : player.getTeam().getName();

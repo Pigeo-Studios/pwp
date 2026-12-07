@@ -307,6 +307,21 @@ public class EntrenchingToolItem extends Item implements GeoItem {
         }
     }
 
+    /**
+     * Постройка работает (спавн, пополнение, ремонт, урон колючки): достроена и разбор не снял первую стадию —
+     * {@link com.pigeostudios.pwp.warfare.build.BuildStages#operational}. Стадию держит тик постройки.
+     */
+    public static boolean isOperational(BlockState state) {
+        if (!isConstructed(state)) return false;
+        for (net.minecraft.world.level.block.state.properties.Property<?> p : state.getProperties()) {
+            if (p instanceof net.minecraft.world.level.block.state.properties.IntegerProperty ip
+                    && "build_stage".equals(p.getName())) {
+                return com.pigeostudios.pwp.warfare.build.BuildStages.operational(true, state.getValue(ip));
+            }
+        }
+        return true; // без стадий (маскосеть) — целиком
+    }
+
     private void addProgressToBE(BlockEntity be, Player player) {
         if (be instanceof HubBlockEntity b) {
             b.addProgress();

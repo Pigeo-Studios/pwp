@@ -52,7 +52,8 @@ public class BarbedWireBlock extends BaseEntityBlock {
 
     // Наносит урон и замедляет сущность при прохождении через проволоку
     public void entityInside(BlockState state, Level level, BlockPos pos, Entity entity) {
-        if ((Boolean) state.getValue(CONSTRUCTED)) {
+        // держит и ранит только целая колючка: разбор снял первую стадию — уже не преграда (BuildStages.operational)
+        if (com.pigeostudios.pwp.warfare.item.EntrenchingToolItem.isOperational(state)) {
             entity.makeStuckInBlock(state, new Vec3(0.25, 0.05, 0.25));
             if (!level.isClientSide && entity instanceof LivingEntity && GameClock.worldTicks(level) % 20L == 0L) {
                 entity.hurt(level.damageSources().cactus(), 3.0F);

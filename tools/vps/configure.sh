@@ -110,9 +110,16 @@ jvm_args "$template" "$match_xms" "$match_xmx"
 echo "== server.properties лобби"
 props="$lobby/server.properties"
 if [ ! -f "$props" ]; then
+  # мир лобби — плоский: на нём мод строит стрельбище (LobbyRange). Без построек: плоский мир без
+  # structure_overrides включает ВСЕ наборы построек, и постройки модов висят в небе над площадкой
   printf '%s\n' level-name=world gamemode=adventure difficulty=peaceful allow-flight=true spawn-animals=false \
-    spawn-monsters=false max-players=100 view-distance=6 simulation-distance=4 "motd=PWP Tactical Warfare" >"$props"
+    spawn-monsters=false max-players=100 view-distance=16 simulation-distance=4 "motd=PWP Tactical Warfare" \
+    'level-type=minecraft\:flat' generate-structures=false \
+    'generator-settings={"layers":[{"block":"minecraft:bedrock","height":1},{"block":"minecraft:dirt","height":2},{"block":"minecraft:grass_block","height":1}],"biome":"minecraft:plains","structure_overrides":[]}' \
+    >"$props"
 fi
+# стрельбище лобби: мишень на 200 м видна при прорисовке от 14 чанков (LobbyRange.VIEW_DISTANCE)
+set_prop "$props" view-distance 16
 set_prop "$props" server-port 25565
 set_prop "$props" online-mode true
 set_prop "$props" enforce-secure-profile false

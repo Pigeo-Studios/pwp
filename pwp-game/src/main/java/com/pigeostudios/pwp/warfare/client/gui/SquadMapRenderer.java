@@ -80,21 +80,8 @@ public class SquadMapRenderer {
                 aim[0], aim[1], Math.hypot(aim[3] - aim[0], aim[4] - aim[1]));
     }
 
-    public List<List<PathPoint>> pathGroups() {
-        return com.pigeostudios.pwp.warfare.client.PathCache.groups;
-    }
-
-    public List<List<PathPoint>> pathGroupsRed() {
-        return com.pigeostudios.pwp.warfare.client.PathCache.groupsRed;
-    }
-
-    public List<List<PathPoint>> pathGroupsYellow() {
-        return com.pigeostudios.pwp.warfare.client.PathCache.groupsYellow;
-    }
-
-    public Map<Integer, List<PathPoint>> pathGroupsSquad() {
-        return com.pigeostudios.pwp.warfare.client.PathCache.groupsSquad;
-    }
+    /** Тип рисуемого сейчас пути ({@link MapMarkInput}) — цвет превью; null — не рисуется. */
+    public String drawingType;
 
     private static final Map<String, ResourceLocation> TEX = new java.util.concurrent.ConcurrentHashMap<>();
 
@@ -271,7 +258,6 @@ public class SquadMapRenderer {
         renderAllPlayers(g, p, cx, cz, bpp);
         renderSquadMarkerLogic(g, cx, cz, bpp);
         renderTacticalMarkers(g, cx, cz, bpp);
-        renderSquadRhombusMarkers(g, cx, cz, bpp);
         renderSquadPings(g, cx, cz, bpp);
         drawMarkers(g, cx, cz);
         drawPath(g, cx, cz);
@@ -1587,6 +1573,11 @@ public class SquadMapRenderer {
             int color,
             boolean withDash) {
         Minecraft mc = Minecraft.getInstance();
+        // приказ гаснет к концу срока, как все метки (MapMarks), а не пропадает щелчком
+        float age = com.pigeostudios.pwp.warfare.map.MapMarks.alphaUntil(
+                com.pigeostudios.pwp.warfare.map.MapMarks.Kind.ORDER, m.expiryTick, gameTime());
+        if (age <= 0F) return;
+        color = UIDraw.fade(color, age);
         int mx = toScreenX(m.x, cx);
         int my = toScreenZ(m.z, cz);
         int px = toScreenX(mc.player.getX(), cx);
@@ -1594,7 +1585,7 @@ public class SquadMapRenderer {
         if (withDash) drawDashedLine(g, px, py, mx, my, color);
         if (inMap(mx, my)) {
             RenderSystem.enableBlend();
-            RenderSystem.setShaderColor(1, 1, 1, markerAlpha(1F));
+            RenderSystem.setShaderColor(1, 1, 1, markerAlpha(age));
             pushIconScale(g, mx, my);
             g.blit(icon, mx - 6, my - 6, 0, 0, 12, 12, 12, 12);
             g.pose().popPose();
@@ -1680,9 +1671,10 @@ public class SquadMapRenderer {
         long currentTime = mc.level.getGameTime();
         for (var m : ClientData.activeMarkers) {
             if (!m.team.equalsIgnoreCase(myTeam)) continue;
-            long timeLeft = m.expiryTick - currentTime;
-            if (timeLeft <= 0) continue;
-            float alpha = Mth.clamp((float) timeLeft / 3600f, 0, 1);
+            // запрос арты гаснет по общему правилу (MapMarks), пока командир не ответил
+            float alpha = com.pigeostudios.pwp.warfare.map.MapMarks.alphaUntil(
+                    com.pigeostudios.pwp.warfare.map.MapMarks.Kind.ART_REQUEST, m.expiryTick, currentTime);
+            if (alpha <= 0F) continue;
             int sx = toScreenX(m.pos.getX(), cx);
             int sy = toScreenZ(m.pos.getZ(), cz);
             if (!inMap(sx, sy)) continue;
@@ -1706,42 +1698,6 @@ public class SquadMapRenderer {
         return com.pigeostudios.pwp.warfare.client.Tex.of("textures/gui/map_icons/" + path + "_marker.png");
     }
 
-    private void renderSquadRhombusMarkers(GuiGraphics g, double cx, double cz, double bpp) {
-        Minecraft mc = Minecraft.getInstance();
-        long time = mc.level.getGameTime();
-        String myName = mc.player.getScoreboardName();
-        String myTeam = getPlayerTeamStrict();
-        boolean amISquadLeader = isSquadLeaderOrFTL(mc.player);
-        var rhombusTex = com.pigeostudios.pwp.warfare.client.Tex.of("textures/gui/map_icons/squad_rhombus.png");
-        var f = Minecraft.getInstance().font;
-        for (var squad : ClientData.clientSquads) {
-            if (!squad.team.equalsIgnoreCase(myTeam)) continue;
-            boolean canSee = squad.members.contains(myName) || amISquadLeader;
-            if (!canSee) continue;
-            for (var rm : squad.rhombusMarkers) {
-                long timeLeft = rm.expiryTick - time;
-                if (timeLeft <= 0) continue;
-                float alpha = Mth.clamp((float) timeLeft / 3600f, 0.1f, 1);
-                int mx = toScreenX(rm.x, cx);
-                int my = toScreenZ(rm.z, cz);
-                if (!inMap(mx, my)) continue;
-                RenderSystem.enableBlend();
-                RenderSystem.setShaderColor(1, 1, 1, markerAlpha(alpha));
-                pushIconScale(g, mx, my);
-                g.blit(rhombusTex, mx - 8, my - 8, 0, 0, 16, 16, 16, 16);
-                g.pose().popPose();
-                // номер отряда — по общему правилу (SquadUIHelper), шрифтом в полный размер: при 0.5 выходило ~4 px
-                g.pose().pushPose();
-                g.pose().translate(mx, my, 500);
-                String numStr = String.valueOf(SquadUIHelper.displayNumber(squad));
-                int whiteWithAlpha = Math.max(4, (int) (alpha * 255)) << 24 | 0xFFFFFF;
-                drawSquadNumber(g, f, numStr, -(f.width(numStr) / 2), -f.lineHeight / 2 + 1, whiteWithAlpha);
-                g.pose().popPose();
-            }
-        }
-        RenderSystem.setShaderColor(1, 1, 1, 1);
-    }
-
     private void renderSquadPings(GuiGraphics g, double cx, double cz, double bpp) {
         Minecraft mc = Minecraft.getInstance();
         String myName = mc.player.getScoreboardName();
@@ -1761,6 +1717,7 @@ public class SquadMapRenderer {
             drawPingOnMap(
                     g,
                     mySquad.pingPos,
+                    mySquad.pingExpiry,
                     com.pigeostudios.pwp.warfare.client.Tex.of("textures/gui/map_icons/ping_eye.png"),
                     cx,
                     cz,
@@ -1769,6 +1726,7 @@ public class SquadMapRenderer {
             drawPingOnMap(
                     g,
                     mySquad.bravoPingPos,
+                    mySquad.bravoPingExpiry,
                     com.pigeostudios.pwp.warfare.client.Tex.of("textures/gui/map_icons/ping_eye_bravo.png"),
                     cx,
                     cz,
@@ -1777,18 +1735,22 @@ public class SquadMapRenderer {
             drawPingOnMap(
                     g,
                     mySquad.charliePingPos,
+                    mySquad.charliePingExpiry,
                     com.pigeostudios.pwp.warfare.client.Tex.of("textures/gui/map_icons/ping_eye_charlie.png"),
                     cx,
                     cz,
                     bpp);
     }
 
-    private void drawPingOnMap(GuiGraphics g, BlockPos pos, ResourceLocation icon, double cx, double cz, double bpp) {
+    private void drawPingOnMap(
+            GuiGraphics g, BlockPos pos, long expiry, ResourceLocation icon, double cx, double cz, double bpp) {
         int px = toScreenX(pos.getX() + 0.5, cx);
         int py = toScreenZ(pos.getZ() + 0.5, cz);
-        if (inMap(px, py)) {
+        float age = com.pigeostudios.pwp.warfare.map.MapMarks.alphaUntil(
+                com.pigeostudios.pwp.warfare.map.MapMarks.Kind.PING, expiry, gameTime());
+        if (age > 0F && inMap(px, py)) {
             RenderSystem.enableBlend();
-            RenderSystem.setShaderColor(1, 1, 1, markerAlpha(1F));
+            RenderSystem.setShaderColor(1, 1, 1, markerAlpha(age));
             pushIconScale(g, px, py);
             g.blit(icon, px - 6, py - 6, 0, 0, 12, 12, 12, 12);
             g.pose().popPose();
@@ -1899,271 +1861,182 @@ public class SquadMapRenderer {
         RenderSystem.setShaderColor(1, 1, 1, 1);
     }
 
-    static final float PATH_MIN_LENGTH = 50.0F;
-    static final float PATH_MAX_LENGTH = 1500.0F;
+    /** Свой только что поставленный путь — прорисовывается за секунду (остальные — сразу). */
+    private java.util.UUID animPath;
 
-    public float pathAnimProgress = 1.0F;
-    public float pathFadeAlpha = 1.0F;
     private long animStart = -1;
 
-    public void startPathAnim() {
+    public void animatePath(java.util.UUID id) {
+        animPath = id;
         animStart = System.currentTimeMillis();
-        pathAnimProgress = 0;
     }
 
-    public void tickAnim() {
-        if (animStart < 0) return;
-        pathAnimProgress = Math.min(1, (System.currentTimeMillis() - animStart) / 1000.0F);
-        if (pathAnimProgress >= 1) animStart = -1;
+    /** Ход прорисовки пути 0..1. */
+    private float pathAnim(java.util.UUID id) {
+        if (animStart < 0 || !id.equals(animPath)) return 1F;
+        float t = (System.currentTimeMillis() - animStart) / 1000F;
+        if (t >= 1F) animStart = -1;
+        return Math.min(1F, t);
     }
 
-    private float pathFadeFor(List<PathPoint> pts) {
-        if (pts == null || pts.isEmpty()) return 1.0f;
-        long now = Minecraft.getInstance().level != null
-                ? Minecraft.getInstance().level.getGameTime()
-                : 0;
-        int key = System.identityHashCode(pts);
-        Long created = com.pigeostudios.pwp.warfare.client.PathCache.pathCreatedAt.get(key);
-        if (created == null) {
-            // Check if this is a server path with createdAt in ServerPath record
-            for (var ep : com.pigeostudios.pwp.warfare.client.PathCache.serverPaths.entrySet()) {
-                if (ep.getValue().points() == pts) {
-                    created = ep.getValue().createdAt();
-                    break;
-                }
-            }
-        }
-        if (created == null || created <= 0) return 1.0f;
-        return com.pigeostudios.pwp.warfare.map.PathLife.alpha(now - created);
-    }
+    /** Совместимость: экраны зовут каждый кадр; прорисовка считается от времени. */
+    public void tickAnim() {}
 
     /** Прозрачность путей (настройка «Прозрачность путей»); вне drawPath — 1 (превью). */
     private float pathOpacity = 1F;
 
-    private void drawPath(GuiGraphics g, double cx, double cz) {
-        pathOpacity = WarfareUiSettings.MAP_PATH_OPACITY.get();
-        // истёкшие маршруты сервера — убрать из кэша (раньше копились до конца матча)
-        long nowTick = Minecraft.getInstance().level != null
+    /** Цвет линии пути по стороне ({@link com.pigeostudios.pwp.warfare.map.MapMarks.Side}). */
+    private static int pathColor(String type) {
+        return switch (com.pigeostudios.pwp.warfare.map.MapMarks.Side.of(type)) {
+            case ENEMY -> WTheme.MAP_LINE_ENEMY;
+            case COMMAND -> WTheme.MAP_LINE_TEAM;
+            case SQUAD -> WTheme.MAP_LINE_SQUAD;
+        };
+    }
+
+    private static long gameTime() {
+        return Minecraft.getInstance().level != null
                 ? Minecraft.getInstance().level.getGameTime()
                 : 0L;
+    }
+
+    /** Пути команды (с сервера): цвет по стороне, гаснут по {@link com.pigeostudios.pwp.warfare.map.MapMarks}. */
+    private void drawPath(GuiGraphics g, double cx, double cz) {
+        pathOpacity = WarfareUiSettings.MAP_PATH_OPACITY.get();
+        long now = gameTime();
+        var mm = com.pigeostudios.pwp.warfare.map.MapMarks.Kind.PATH;
+        // истёкшие — из кэша (сервер снимет и сам; это на случай потерянного пакета)
         com.pigeostudios.pwp.warfare.client.PathCache.serverPaths
                 .values()
-                .removeIf(sp -> com.pigeostudios.pwp.warfare.map.PathLife.expired(sp.createdAt(), nowTick));
-        pathFadeAlpha = 1.0f;
-        drawGroup(g, cx, cz, pathGroups(), WTheme.MAP_LINE_SQUAD);
-        drawGroup(g, cx, cz, pathGroupsRed(), WTheme.MAP_LINE_ENEMY);
-        drawGroup(g, cx, cz, pathGroupsYellow(), WTheme.MAP_LINE_TEAM);
-        drawSquadPaths(g, cx, cz);
-        // маршруты с сервера: без анимации, гаснут по времени (PathLife)
-        float savedAnim = pathAnimProgress;
-        pathAnimProgress = 1.0F;
-        for (var entry : com.pigeostudios.pwp.warfare.client.PathCache.serverPaths.entrySet()) {
-            var sp = entry.getValue();
-            if ("cmd_squads".equals(sp.type())) {
-                // Temporarily add to squad paths map for rendering
-                var saved = pathGroupsSquad().put(sp.squadNum(), sp.points());
-                drawSquadPaths(g, cx, cz);
-                if (saved != null) pathGroupsSquad().put(sp.squadNum(), saved);
-                else pathGroupsSquad().remove(sp.squadNum());
-            } else {
-                int c = "squad".equals(sp.type())
-                        ? WTheme.MAP_LINE_SQUAD
-                        : "enemy".equals(sp.type()) ? WTheme.MAP_LINE_ENEMY : WTheme.MAP_LINE_TEAM;
-                drawGroup(g, cx, cz, List.of(sp.points()), c);
-            }
+                .removeIf(sp -> com.pigeostudios.pwp.warfare.map.MapMarks.expired(mm, sp.createdAt(), now));
+        String myTeam = getPlayerTeamStrict();
+        for (var e : com.pigeostudios.pwp.warfare.client.PathCache.serverPaths.entrySet()) {
+            var sp = e.getValue();
+            float fade = com.pigeostudios.pwp.warfare.map.MapMarks.alpha(mm, now - sp.createdAt());
+            if (fade <= 0.001F) continue;
+            String label = com.pigeostudios.pwp.warfare.map.MapMarks.PATH_TO_SQUAD.equals(sp.type())
+                    ? String.valueOf(SquadUIHelper.displayNumber(sp.squadNum(), myTeam))
+                    : null;
+            drawOnePath(g, cx, cz, sp.points(), pathColor(sp.type()), fade, pathAnim(e.getKey()), label);
         }
-        pathAnimProgress = savedAnim;
         pathOpacity = 1F;
     }
 
-    private void drawSquadPaths(GuiGraphics g, double cx, double cz) {
-        var font = Minecraft.getInstance().font;
-        for (var entry : pathGroupsSquad().entrySet()) {
-            int pathKey = entry.getKey();
-            int squadNum = com.pigeostudios.pwp.warfare.client.PathCache.squadNumForPath.getOrDefault(pathKey, pathKey);
-            var pts = entry.getValue();
-            if (pts.size() < 2) continue;
-            pathFadeAlpha = pathFadeFor(pts);
-            if (pathFadeAlpha <= 0.001f) continue;
-
-            int col = WTheme.MAP_LINE_TEAM;
-            int lineCol = (col & 0x00FFFFFF) | 0xE6000000;
-            float r = ((col >> 16) & 0xFF) / 255.0F;
-            float gr = ((col >> 8) & 0xFF) / 255.0F;
-            float b = (col & 0xFF) / 255.0F;
-
-            int n = pts.size();
-            double[] segX = new double[n], segY = new double[n];
-            double[] segStarts = new double[n - 1];
-            double totalLen = 0;
+    /** ПКМ по пути (для корзины, как у метки): id ближайшего видимого пути ближе радиуса попадания или null. */
+    public java.util.UUID hitPath(double mx, double my, double cx, double cz) {
+        long now = gameTime();
+        java.util.UUID best = null;
+        double bestD = com.pigeostudios.pwp.warfare.map.MapMarks.HIT_RADIUS;
+        for (var e : com.pigeostudios.pwp.warfare.client.PathCache.serverPaths.entrySet()) {
+            var sp = e.getValue();
+            if (com.pigeostudios.pwp.warfare.map.MapMarks.alpha(
+                            com.pigeostudios.pwp.warfare.map.MapMarks.Kind.PATH, now - sp.createdAt())
+                    <= 0F) continue;
+            int n = sp.points().size();
+            double[] xs = new double[n], ys = new double[n];
             for (int i = 0; i < n; i++) {
-                segX[i] = toScreenX(pts.get(i).x, cx);
-                segY[i] = toScreenZ(pts.get(i).z, cz);
-                if (i > 0) {
-                    segStarts[i - 1] = totalLen;
-                    totalLen += Math.hypot(segX[i] - segX[i - 1], segY[i] - segY[i - 1]);
-                }
+                xs[i] = toScreenX(sp.points().get(i).x, cx);
+                ys[i] = toScreenZ(sp.points().get(i).z, cz);
             }
-            double prog = pathAnimProgress * totalLen;
-
-            for (int i = 0; i < n - 1; i++) {
-                if (prog <= segStarts[i]) break;
-                double lx1 = segX[i], ly1 = segY[i];
-                if (i == 0 && n > 1) {
-                    double dx = segX[1] - segX[0], dy = segY[1] - segY[0];
-                    double segLen = Math.hypot(dx, dy);
-                    if (segLen > 11) {
-                        lx1 += dx * 11 / segLen;
-                        ly1 += dy * 11 / segLen;
-                    }
-                }
-                double t = Math.min(
-                        1,
-                        (prog - segStarts[i])
-                                / (segStarts[i]
-                                        + Math.hypot(segX[i + 1] - segX[i], segY[i + 1] - segY[i])
-                                        - segStarts[i]));
-                int lx2 = (int) (lx1 + (segX[i + 1] - lx1) * t);
-                int ly2 = (int) (ly1 + (segY[i + 1] - ly1) * t);
-                var pose = g.pose();
-                pose.pushPose();
-                pose.translate((int) lx1, (int) ly1, 200);
-                float angle = (float) Math.toDegrees(Math.atan2(ly2 - (int) ly1, lx2 - (int) lx1));
-                pose.mulPose(Axis.ZP.rotationDegrees(angle));
-                float clen = (float) Math.hypot(lx2 - lx1, ly2 - ly1);
-                g.fill(0, -1, (int) clen, 2, UIDraw.fade(0x66000000, pathOpacity * pathFadeAlpha));
-                g.fill(0, 0, (int) clen, 1, UIDraw.fade(lineCol, pathOpacity * pathFadeAlpha));
-                pose.popPose();
-                if (t < 1) break;
-            }
-
-            if (pathAnimProgress > 0.05F) {
-                int sx = (int) segX[0], sy = (int) segY[0];
-                // без смешивания альфа шейдера игнорируется — наконечник был плотным при любом ползунке
-                RenderSystem.enableBlend();
-                RenderSystem.defaultBlendFunc();
-                RenderSystem.setShaderColor(r, gr, b, 0.9F * pathFadeAlpha * pathOpacity);
-                g.blit(ICON_CIRCLE, sx - 9, sy - 9, 18, 18, 0, 0, 16, 16, 16, 16);
-                RenderSystem.setShaderColor(1, 1, 1, 1);
-                String numStr = String.valueOf(squadNum);
-                int tw = font.width(numStr);
-                int tx = sx - tw / 2, ty = sy - 4;
-                float na = Math.max(0.05F, pathFadeAlpha * pathOpacity);
-                int outline = UIDraw.fade(0xFF000000, na), white = UIDraw.fade(0xFFFFFFFF, na);
-                g.drawString(font, numStr, tx - 1, ty, outline, false);
-                g.drawString(font, numStr, tx + 1, ty, outline, false);
-                g.drawString(font, numStr, tx, ty - 1, outline, false);
-                g.drawString(font, numStr, tx, ty + 1, outline, false);
-                g.drawString(font, numStr, tx, ty, white, false);
-            }
-
-            if (pathAnimProgress > 0.8F) {
-                int ex2 = (int) segX[n - 1], ey2 = (int) segY[n - 1];
-                int px = (int) segX[n - 2], py = (int) segY[n - 2];
-                float edx = ex2 - px, edy = ey2 - py;
-                float elen = (float) Math.hypot(edx, edy);
-                if (elen >= 5) {
-                    var pose = g.pose();
-                    pose.pushPose();
-                    pose.translate(ex2, ey2, 200);
-                    float eAngle = (float) Math.toDegrees(Math.atan2(edy, edx)) + 90;
-                    pose.mulPose(Axis.ZP.rotationDegrees(eAngle));
-                    // без смешивания альфа шейдера игнорируется — наконечник был плотным при любом ползунке
-                    RenderSystem.enableBlend();
-                    RenderSystem.defaultBlendFunc();
-                    RenderSystem.setShaderColor(r, gr, b, 0.9F * pathFadeAlpha * pathOpacity);
-                    g.blit(ICON_ARROW, -7, -7, 14, 14, 0, 0, 16, 16, 16, 16);
-                    RenderSystem.setShaderColor(1, 1, 1, 1);
-                    pose.popPose();
-                }
+            double d = com.pigeostudios.pwp.warfare.map.MapMarks.distanceToPath(mx, my, xs, ys);
+            if (d <= bestD) {
+                bestD = d;
+                best = e.getKey();
             }
         }
+        return best;
     }
 
-    private void drawGroup(GuiGraphics g, double cx, double cz, List<List<PathPoint>> groups, int col) {
+    /**
+     * Один путь: линия от кружка начала до стрелки конца; {@code anim} — доля прорисовки, {@code label} — номер отряда в
+     * кружке (путь командира отряду) или null.
+     */
+    private void drawOnePath(
+            GuiGraphics g, double cx, double cz, List<PathPoint> pts, int col, float fade, float anim, String label) {
+        int n = pts.size();
+        if (n < 2) return;
+        float a = fade * pathOpacity;
         float r = ((col >> 16) & 0xFF) / 255.0F;
-        float gr2 = ((col >> 8) & 0xFF) / 255.0F;
+        float gr = ((col >> 8) & 0xFF) / 255.0F;
         float b = (col & 0xFF) / 255.0F;
         int lineCol = (col & 0x00FFFFFF) | 0xE6000000;
-        for (var pts : groups) {
-            if (pts.size() < 2) continue;
-            pathFadeAlpha = pathFadeFor(pts);
-            if (pathFadeAlpha <= 0.001f) continue;
-            double totalLen = 0;
-            int n = pts.size();
-            double[] segX = new double[n], segY = new double[n];
-            double[] segStarts = new double[n - 1];
-            for (int i = 0; i < n; i++) {
-                segX[i] = toScreenX(pts.get(i).x, cx);
-                segY[i] = toScreenZ(pts.get(i).z, cz);
-                if (i > 0) {
-                    segStarts[i - 1] = totalLen;
-                    totalLen += Math.hypot(segX[i] - segX[i - 1], segY[i] - segY[i - 1]);
+        double[] segX = new double[n], segY = new double[n];
+        double[] segStarts = new double[n - 1];
+        double totalLen = 0;
+        for (int i = 0; i < n; i++) {
+            segX[i] = toScreenX(pts.get(i).x, cx);
+            segY[i] = toScreenZ(pts.get(i).z, cz);
+            if (i > 0) {
+                segStarts[i - 1] = totalLen;
+                totalLen += Math.hypot(segX[i] - segX[i - 1], segY[i] - segY[i - 1]);
+            }
+        }
+        double prog = anim * totalLen;
+        float savedFade = pathFadeAlpha;
+        pathFadeAlpha = fade;
+        for (int i = 0; i < n - 1; i++) {
+            if (prog <= segStarts[i]) break;
+            double lx1 = segX[i], ly1 = segY[i];
+            if (i == 0) {
+                // линия начинается от края кружка, а не из центра
+                double dx = segX[1] - segX[0], dy = segY[1] - segY[0];
+                double segLen = Math.hypot(dx, dy);
+                if (segLen > 11) {
+                    lx1 += dx * 11 / segLen;
+                    ly1 += dy * 11 / segLen;
                 }
             }
-            double prog = pathAnimProgress * totalLen;
-
-            // Draw lines up to progress, with 14px gap from circle center
-            for (int i = 0; i < n - 1; i++) {
-                if (prog <= segStarts[i]) break;
-                double lx1 = segX[i], ly1 = segY[i];
-                // Offset first line start 14px from circle center
-                if (i == 0 && n > 1) {
-                    double dx = segX[1] - segX[0], dy = segY[1] - segY[0];
-                    double segLen = Math.hypot(dx, dy);
-                    if (segLen > 11) {
-                        lx1 += dx * 11 / segLen;
-                        ly1 += dy * 11 / segLen;
-                    }
-                }
-                double lSegLen = Math.hypot(segX[i + 1] - lx1, segY[i + 1] - ly1);
-                if (prog <= segStarts[i]) break;
-                double t = Math.min(
-                        1,
-                        (prog - segStarts[i])
-                                / (segStarts[i]
-                                        + Math.hypot(segX[i + 1] - segX[i], segY[i + 1] - segY[i])
-                                        - segStarts[i]));
-                int lx2 = (int) (lx1 + (segX[i + 1] - lx1) * t);
-                int ly2 = (int) (ly1 + (segY[i + 1] - ly1) * t);
-                drawPathLine(g, (int) lx1, (int) ly1, lx2, ly2, lineCol);
-                if (t < 1) break;
+            double seg = Math.hypot(segX[i + 1] - segX[i], segY[i + 1] - segY[i]);
+            double t = seg <= 0 ? 1 : Math.min(1, (prog - segStarts[i]) / seg);
+            drawPathLine(
+                    g,
+                    (int) lx1,
+                    (int) ly1,
+                    (int) (lx1 + (segX[i + 1] - lx1) * t),
+                    (int) (ly1 + (segY[i + 1] - ly1) * t),
+                    lineCol);
+            if (t < 1) break;
+        }
+        pathFadeAlpha = savedFade;
+        // без смешивания альфа шейдера игнорируется — наконечник был плотным при любом ползунке
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        if (anim > 0.05F) {
+            int sx = (int) segX[0], sy = (int) segY[0];
+            int size = label != null ? 18 : 16;
+            RenderSystem.setShaderColor(r, gr, b, 0.9F * a);
+            g.blit(ICON_CIRCLE, sx - size / 2, sy - size / 2, size, size, 0, 0, 16, 16, 16, 16);
+            RenderSystem.setShaderColor(1, 1, 1, 1);
+            if (label != null) {
+                var font = Minecraft.getInstance().font;
+                int tx = sx - font.width(label) / 2, ty = sy - 4;
+                float na = Math.max(0.05F, a);
+                int outline = UIDraw.fade(0xFF000000, na), white = UIDraw.fade(0xFFFFFFFF, na);
+                g.drawString(font, label, tx - 1, ty, outline, false);
+                g.drawString(font, label, tx + 1, ty, outline, false);
+                g.drawString(font, label, tx, ty - 1, outline, false);
+                g.drawString(font, label, tx, ty + 1, outline, false);
+                g.drawString(font, label, tx, ty, white, false);
             }
-
-            // Start circle (appears at progress > 5% of first segment)
-            if (pathAnimProgress > 0.05F) {
-                int sx = (int) segX[0], sy = (int) segY[0];
-                // без смешивания альфа шейдера игнорируется — наконечник был плотным при любом ползунке
-                RenderSystem.enableBlend();
-                RenderSystem.defaultBlendFunc();
-                RenderSystem.setShaderColor(r, gr2, b, 0.9F * pathFadeAlpha * pathOpacity);
-                g.blit(ICON_CIRCLE, sx - 8, sy - 8, 16, 16, 0, 0, 16, 16, 16, 16);
+        }
+        if (anim > 0.8F) {
+            int ex2 = (int) segX[n - 1], ey2 = (int) segY[n - 1];
+            float edx = ex2 - (int) segX[n - 2], edy = ey2 - (int) segY[n - 2];
+            if (Math.hypot(edx, edy) >= 5) {
+                var pose = g.pose();
+                pose.pushPose();
+                pose.translate(ex2, ey2, 200);
+                pose.mulPose(Axis.ZP.rotationDegrees((float) Math.toDegrees(Math.atan2(edy, edx)) + 90));
+                RenderSystem.setShaderColor(r, gr, b, 0.9F * a);
+                g.blit(ICON_ARROW, -7, -7, 14, 14, 0, 0, 16, 16, 16, 16);
                 RenderSystem.setShaderColor(1, 1, 1, 1);
-            }
-
-            // End arrow (appears at progress > 80%)
-            if (pathAnimProgress > 0.8F) {
-                int ex2 = (int) segX[n - 1], ey2 = (int) segY[n - 1];
-                int px = (int) segX[n - 2], py = (int) segY[n - 2];
-                float edx = ex2 - px, edy = ey2 - py;
-                float elen = (float) Math.hypot(edx, edy);
-                if (elen >= 5) {
-                    var pose = g.pose();
-                    pose.pushPose();
-                    pose.translate(ex2, ey2, 200);
-                    float eAngle = (float) Math.toDegrees(Math.atan2(edy, edx)) + 90;
-                    pose.mulPose(Axis.ZP.rotationDegrees(eAngle));
-                    // без смешивания альфа шейдера игнорируется — наконечник был плотным при любом ползунке
-                    RenderSystem.enableBlend();
-                    RenderSystem.defaultBlendFunc();
-                    RenderSystem.setShaderColor(r, gr2, b, 0.9F * pathFadeAlpha * pathOpacity);
-                    g.blit(ICON_ARROW, -7, -7, 14, 14, 0, 0, 16, 16, 16, 16);
-                    RenderSystem.setShaderColor(1, 1, 1, 1);
-                    pose.popPose();
-                }
+                pose.popPose();
             }
         }
     }
+
+    /** Непрозрачность линии пути (угасание) для {@link #drawPathLine}; вне пути — 1. */
+    private float pathFadeAlpha = 1F;
 
     private void drawPathLine(GuiGraphics g, int x1, int y1, int x2, int y2, int col) {
         float dx = x2 - x1, dy = y2 - y1, len = (float) Math.sqrt(dx * dx + dy * dy);
@@ -2204,7 +2077,9 @@ public class SquadMapRenderer {
         if (previewStart == null || previewEnd == null) return;
         int x1 = toScreenX(previewStart.x, cx), y1 = toScreenZ(previewStart.z, cz);
         int x2 = toScreenX(previewEnd.x, cx), y2 = toScreenZ(previewEnd.z, cz);
-        drawPathLine(g, x1, y1, x2, y2, 0x55FFFFFF);
+        // превью — цветом будущего пути (жёлтый у командира, красный — враг), полупрозрачно
+        int col = drawingType != null ? (pathColor(drawingType) & 0x00FFFFFF) | 0x88000000 : 0x55FFFFFF;
+        drawPathLine(g, x1, y1, x2, y2, col);
         RenderSystem.setShaderColor(1, 1, 1, 0.5F);
         g.blit(ICON_CIRCLE, x1 - 8, y1 - 8, 16, 16, 0, 0, 16, 16, 16, 16);
         RenderSystem.setShaderColor(1, 1, 1, 1);

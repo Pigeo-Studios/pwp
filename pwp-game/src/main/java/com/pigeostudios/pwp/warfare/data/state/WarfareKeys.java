@@ -37,12 +37,14 @@ public final class WarfareKeys {
     public static final WarfareKey<Float> DOWNED_PITCH = reg(WarfareKey.floatKey(PREFIX + "DownedPitch"));
     public static final WarfareKey<String> KNOCKED_BY = reg(WarfareKey.string(PREFIX + "KnockedBy"));
     public static final WarfareKey<Double> KNOCKED_DISTANCE = reg(WarfareKey.doubleKey(PREFIX + "KnockedDistance"));
+    /** Последнее попадание по лежачему — удар командира (тимкилл им — без лестницы наказаний). */
+    public static final WarfareKey<Boolean> KNOCKED_BY_STRIKE = reg(WarfareKey.bool(PREFIX + "KnockedByStrike"));
+
     public static final WarfareKey<Long> LAST_REVIVE_TIME = reg(WarfareKey.longKey(PREFIX + "LastReviveTime"));
     public static final WarfareKey<Long> LAST_MEDIC_SHOUT = reg(WarfareKey.longKey(PREFIX + "LastMedicShout"));
     public static final WarfareKey<Long> LAST_MEDIC_SHOUT_TIME_MS =
             reg(WarfareKey.longKey(PREFIX + "LastMedicShoutTimeMS"));
     public static final WarfareKey<Integer> TEAM_KILLS = reg(WarfareKey.integer(PREFIX + "TeamKills"));
-    public static final WarfareKey<Boolean> TEAM_KILL_SPECTATOR = reg(WarfareKey.bool(PREFIX + "TeamKillSpectator"));
     public static final WarfareKey<Long> BASE_RESTRICTED_UNTIL =
             reg(WarfareKey.longKey(PREFIX + "BaseRestrictedUntil"));
     public static final WarfareKey<Integer> TICKET_PENALTY = reg(WarfareKey.integer(PREFIX + "TicketPenalty"));
@@ -118,6 +120,14 @@ public final class WarfareKeys {
 
     /** Мишень «Стрельбища» (корпус или ростовая, {@code RangeService}): сесть нельзя, чужая сохранённая — стирается. */
     public static final WarfareKey<Boolean> RANGE_TARGET = reg(WarfareKey.bool(PREFIX + "RangeTarget"));
+
+    /**
+     * Машина танкодрома лобби ({@code LobbyRangeService}): uuid взявшего игрока. Команды и типа экипажа у неё нет —
+     * правила матча (посадка до старта, кит экипажа, закрепление) её не трогают; J — «Починить»/«Вернуть».
+     */
+    public static final WarfareKey<String> LOBBY_VEHICLE = reg(WarfareKey.string(PREFIX + "LobbyVehicle"));
+    /** Вид машины танкодрома лобби (категория пула): рекорд трассы — по виду. */
+    public static final WarfareKey<String> LOBBY_VEHICLE_KIND = reg(WarfareKey.string(PREFIX + "LobbyVehicleKind"));
 
     public static final WarfareKey<Integer> DRONE_FALLBACK_TICKS =
             reg(WarfareKey.integer(PREFIX + "DroneFallbackTicks"));

@@ -1,5 +1,6 @@
 package com.pigeostudios.pwp.warfare.block;
 
+import com.pigeostudios.pwp.warfare.build.BuildStages;
 import com.pigeostudios.pwp.warfare.config.WarfareConfig;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import com.pwp.api.time.GameClock;
@@ -225,11 +226,9 @@ public class WallBlockEntity extends BlockEntity {
         if (!level.isClientSide) {
             boolean constructed = (Boolean) state.getValue(WallBlock.CONSTRUCTED);
             if (!constructed) {
-                if (state.getValue(WallBlock.BUILD_STAGE) == 0) {
-                    level.setBlock(pos, (BlockState) state.setValue(WallBlock.BUILD_STAGE, 1), 3);
-                }
-
+                // чертёж — голограмма до первого удара лопатой (BuildStages.building), без мигания «чертёж → каркас»
                 if (entity.activeDiggers > 0 || entity.currentProgress > 0) {
+                    boolean working = entity.activeDiggers > 0;
                     if (entity.activeDiggers > 0) {
                         float speed;
                         if (entity.activeDiggers == 1) {
@@ -284,24 +283,20 @@ public class WallBlockEntity extends BlockEntity {
                                             0.05);
                         }
                     } else {
-                        int newStage = entity.currentProgress >= max / 2 ? 2 : 1;
+                        int newStage = BuildStages.building(entity.currentProgress, max);
                         if (state.getValue(WallBlock.BUILD_STAGE) != newStage) {
                             level.setBlock(pos, (BlockState) state.setValue(WallBlock.BUILD_STAGE, newStage), 3);
                         }
                     }
 
-                    if (GameClock.worldTicks(level) % 5L == 0L || entity.currentProgress >= max) {
+                    if (BuildStages.shouldSync(GameClock.worldTicks(level), working, entity.currentProgress >= max)) {
                         level.sendBlockUpdated(pos, state, state, 3);
                     }
                 }
 
                 entity.activeDiggers = 0;
             } else {
-                // Миграция старых сейвов: построенная стена без стадии -> полная стадия
-                if (state.getValue(WallBlock.BUILD_STAGE) == 0 && entity.dismantleProgress == 0) {
-                    level.setBlock(pos, (BlockState) state.setValue(WallBlock.BUILD_STAGE, 2), 3);
-                }
-
+                boolean working = entity.activeDiggers > 0;
                 if (entity.activeDiggers > 0 || entity.dismantleProgress > 0) {
                     if (entity.activeDiggers > 0) {
                         float speed;
@@ -326,19 +321,19 @@ public class WallBlockEntity extends BlockEntity {
                     if (entity.dismantleProgress >= max) {
                         entity.dismantleProgress = max;
                         entity.handleDismantleComplete(level, pos, state);
-                    } else {
-                        // Стадии при разборке идут в обратном порядке
-                        int newStage = entity.dismantleProgress >= (max * 2) / 3
-                                ? 0
-                                : (entity.dismantleProgress >= max / 3 ? 1 : 2);
-                        if (state.getValue(WallBlock.BUILD_STAGE) != newStage) {
-                            level.setBlock(pos, (BlockState) state.setValue(WallBlock.BUILD_STAGE, newStage), 3);
-                        }
+                        return;
                     }
 
-                    if (GameClock.worldTicks(level) % 5L == 0L || entity.dismantleProgress >= max) {
+                    if (BuildStages.shouldSync(GameClock.worldTicks(level), working, false)) {
                         level.sendBlockUpdated(pos, state, state, 3);
                     }
+                }
+
+                // Стадии при разборке идут обратно (BuildStages.dismantling); досыпали — стадия возвращается.
+                // Старые сейвы (построена, стадия 0, разбора нет) — тоже сюда: полная стадия.
+                int newStage = BuildStages.dismantling(entity.dismantleProgress, entity.getMaxProgress());
+                if (state.getValue(WallBlock.BUILD_STAGE) != newStage) {
+                    level.setBlock(pos, (BlockState) state.setValue(WallBlock.BUILD_STAGE, newStage), 3);
                 }
 
                 entity.activeDiggers = 0;

@@ -167,7 +167,7 @@ public final class VehiclePadService {
             com.pigeostudios.pwp.warfare.util.PlayerFeedback.deny(p, "pwpwarfare.msg.pad.not_found");
             return;
         }
-        boolean commander = PathManager.isTeamCMD(p, team);
+        boolean commander = MarkerManager.isCommander(p, team);
         int cmdId = team.toUpperCase(java.util.Locale.ROOT).contains("BLUE")
                 ? data.squadRegistry.blueCMDId
                 : data.squadRegistry.redCMDId;

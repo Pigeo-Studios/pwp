@@ -20,6 +20,7 @@ import com.pigeostudios.pwp.warfare.config.WarfareConfig;
 import com.pigeostudios.pwp.warfare.data.state.WarfareData;
 import com.pigeostudios.pwp.warfare.data.state.WarfareKeys;
 import com.pigeostudios.pwp.warfare.item.ModItems;
+import com.pigeostudios.pwp.warfare.server.FcpEmplacements;
 import com.pigeostudios.pwp.warfare.util.PlayerFeedback;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import java.util.ArrayList;
@@ -126,6 +127,10 @@ public class PacketBuildRequest {
                             } else {
                                 PlayerFeedback.deny(player, ruleDeny);
                             }
+                            return;
+                        }
+                        if (FcpEmplacements.isReplaced(structure)) {
+                            PlayerFeedback.deny(player, "pwpwarfare.msg.build.replaced");
                             return;
                         }
                         if (msg.structureId == 10) {
@@ -459,6 +464,12 @@ public class PacketBuildRequest {
                                 sendBlockedMessage(player);
                                 return;
                             }
+                            // как в Squad: одна станция техники на ФОБ
+                            if (!isCreative && stationAtFob(level, msg.pos, team)) {
+                                com.pigeostudios.pwp.warfare.util.PlayerFeedback.deny(
+                                        player, "pwpwarfare.msg.build.station_limit");
+                                return;
+                            }
 
                             if (!isCreative && !hasMaterials(level, msg.pos, team, cost)) {
                                 sendNoMaterialsMessage(player, cost);
@@ -513,6 +524,8 @@ public class PacketBuildRequest {
                             }
                         } else if (msg.structureId == 20 || msg.structureId == 21) {
                             placeGun(player, level, msg.pos, team, facing, structure, isCreative);
+                        } else if (FcpEmplacements.of(structure) != null) {
+                            placeFcp(player, level, msg.pos, team, facing, structure, isCreative);
                         } else if (msg.structureId == 23) {
                             int cost = Structure.TOW.cost;
                             if (!canPlaceAt(level, msg.pos)) {
@@ -637,6 +650,39 @@ public class PacketBuildRequest {
         player.sendSystemMessage(
                 Component.translatable(m2 ? "pwpwarfare.msg.build.m2_placed" : "pwpwarfare.msg.build.ags_placed")
                         .withStyle(ChatFormatting.GREEN));
+    }
+
+    /** Каркас установки Frontline Combat Pack (АГС-17, «Корнет», ДШК): проверки те же, что у остальных установок. */
+    private static void placeFcp(
+            ServerPlayer player,
+            ServerLevel level,
+            BlockPos pos,
+            String team,
+            Direction facing,
+            Structure structure,
+            boolean isCreative) {
+        FcpEmplacements.Kind kind = FcpEmplacements.of(structure);
+        if (kind == null) return;
+        if (!FcpEmplacements.available()) {
+            PlayerFeedback.deny(player, "pwpwarfare.msg.build.fcp_missing");
+            return;
+        }
+        if (!canPlaceAt(level, pos)) {
+            sendBlockedMessage(player);
+            return;
+        }
+        int cost = FcpEmplacements.cost(structure);
+        if (!isCreative && !hasMaterials(level, pos, team, cost)) {
+            sendNoMaterialsMessage(player, cost);
+            return;
+        }
+        if (!isCreative) consumeMaterials(level, pos, team, cost);
+        if (!level.setBlock(pos, FcpEmplacements.blockState(kind, facing, true), 3)) return;
+        FcpEmplacements.setTeam(level, pos, team);
+        player.sendSystemMessage(Component.translatable(
+                        "pwpwarfare.msg.build.fcp_placed",
+                        Component.translatable("gui.pwpwarfare.radial.item." + structure.id()))
+                .withStyle(ChatFormatting.GREEN));
     }
 
     private static boolean canPlaceAt(ServerLevel level, BlockPos pos) {
@@ -765,6 +811,27 @@ public class PacketBuildRequest {
     }
 
     // Проверяет, достаточно ли материалов у команды в радиусе строительства
+    /** У ближайшего своего ФОБа (в радиусе стройки от {@code pos}) уже есть станция техники в его радиусе. */
+    private static boolean stationAtFob(ServerLevel level, BlockPos pos, String team) {
+        WarfareWorldData data = WarfareWorldData.get(level);
+        double r2 = Math.pow(WarfareConfig.HUB_BUILD_RADIUS.get(), 2);
+        WarfareWorldData.HubInfo fob = null;
+        double best = r2;
+        for (WarfareWorldData.HubInfo h : data.structures.hubs) {
+            if (h.team == null || !h.team.equalsIgnoreCase(team)) continue;
+            double d = h.pos.distSqr(pos);
+            if (d <= best) {
+                best = d;
+                fob = h;
+            }
+        }
+        if (fob == null) return false;
+        for (WarfareWorldData.VehicleStationInfo s : data.structures.vehicleStations) {
+            if (team.equalsIgnoreCase(s.team) && s.pos.distSqr(fob.pos) <= r2) return true;
+        }
+        return false;
+    }
+
     private static boolean hasMaterials(ServerLevel level, BlockPos pos, String team, int cost) {
         int totalMaterials = 0;
         WarfareWorldData data = WarfareWorldData.get(level);

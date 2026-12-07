@@ -1,0 +1,164 @@
+# Колонна на закате (takmachka, дорога x ≈ -676 на юг): BMP-2, LAV-25, BMP-2 с ботами, камера follow за
+# LAV-25, артналёт по дороге впереди + TNT у машин. Кадры — col_follow_NNN.
+# Формат строк — шапка DirectorAutoTest.java; запуск — tools/director/shoot.ps1 -Scene column_sunset
+wait 5
+close
+cmd gamemode creative
+cmd effect give @s minecraft:instant_health 1 10 true
+wait 0.5
+cmd effect clear @s
+team AUTO
+wait 3
+close
+cmd gamemode creative
+cmd pwpbot remove
+wait 1
+cmd kill @e[type=superbwarfare:bmp_2]
+cmd kill @e[type=superbwarfare:lav_25]
+wait 1
+send scene new
+wait 1
+cmd pwpbot add 8 blue
+wait 0.5
+cmd pwpbot add 4 red
+wait 8
+send env sunset clear true true
+wait 0.5
+cmd give @s tacz:modern_kinetic_gun{GunId:"tacz:ak47",GunCurrentAmmoCount:30,HasBulletInBarrel:1b} 1
+cmd give @s tacz:ammo{AmmoId:"tacz:762x39"} 64
+wait 1
+send kit ALL $me
+wait 2
+close
+shot t_env
+wait 0.5
+wait 0.5
+
+# ── колонна
+cmd spreadplayers -676 20 0 1 false @s
+wait 4
+cmd tp @s -676 ~ 20 0 8
+wait 2
+close
+
+wait 1
+cmd summon superbwarfare:bmp_2 ~ ~1 ~12 {Tags:["d1"]}
+cmd summon superbwarfare:lav_25 ~8 ~1 ~12 {Tags:["d2"]}
+cmd summon superbwarfare:bmp_2 ~-8 ~1 ~12 {Tags:["d3"]}
+wait 3
+cmd execute at @e[tag=d1,limit=1] run tp @s ~ ~2 ~-9 facing entity @e[tag=d1,limit=1]
+wait 1
+send crew BOT:BOT_01 driver
+wait 0.5
+send crew BOT:BOT_02 passengers
+wait 0.5
+cmd execute at @e[tag=d2,limit=1] run tp @s ~ ~2 ~-9 facing entity @e[tag=d2,limit=1]
+wait 1
+send crew BOT:BOT_03 driver
+wait 0.5
+cmd execute at @e[tag=d3,limit=1] run tp @s ~ ~2 ~-9 facing entity @e[tag=d3,limit=1]
+wait 1
+send crew BOT:BOT_04 driver
+wait 0.5
+send crew BOT:BOT_05 gunner
+wait 2
+close
+
+# маршрут — точки по дороге на юг
+cmd tp @s -676 66 20 0 8
+wait 1
+send route clear 25 9
+wait 0.5
+send route add 25 9
+wait 0.5
+cmd tp @s -676 ~ 90
+wait 3
+send route add 25 9
+wait 0.5
+cmd tp @s -676 ~ 160
+wait 3
+send route add 25 9
+wait 0.5
+cmd tp @s -676 ~ 230
+wait 3
+send route add 25 9
+wait 0.5
+cmd tp @s -676 ~ 300
+wait 3
+send route add 25 9
+wait 0.5
+send route speed 30 9
+wait 0.5
+send route line 30 9
+wait 2
+close
+
+wait 2
+# наводчик бьёт в точку впереди по дороге
+cmd tp @s -676 ~3 230 0 10
+wait 1
+send gunner point
+wait 0.5
+# точка взгляда перед «Запомнить» — над дорогой впереди колонны
+cmd tp @s -676 ~ 30 0 25
+wait 1
+wait 0.5
+send take remember
+wait 2
+close
+
+wait 1
+# камера — follow за средней машиной
+cmd tp @s -676 ~4 -6 0 10
+wait 1.5
+cmd execute as @s at @s run tp @s ~ ~ ~ facing entity @e[tag=d2,limit=1]
+wait 0.7
+camera mode follow
+camera behind 13
+camera target
+action
+burst col_follow 110 4
+cmd pwpwarfare strike artillery -676 110
+wait 3
+cmd execute at @e[tag=d1,limit=1] run summon minecraft:tnt ~-11 ~ ~9 {Fuse:2}
+wait 1
+cmd execute at @e[tag=d2,limit=1] run summon minecraft:tnt ~-10 ~ ~-2 {Fuse:2}
+wait 1
+cmd execute at @e[tag=d3,limit=1] run summon minecraft:tnt ~-10 ~ ~4 {Fuse:2}
+cmd execute at @e[tag=d3,limit=1] run summon minecraft:tnt ~10 ~ ~9 {Fuse:2}
+wait 1
+cmd execute at @e[tag=d2,limit=1] run summon minecraft:tnt ~-12 ~ ~17 {Fuse:2}
+wait 1
+cmd execute at @e[tag=d1,limit=1] run summon minecraft:tnt ~-12 ~ ~12 {Fuse:2}
+wait 1
+cmd execute at @e[tag=d3,limit=1] run summon minecraft:tnt ~12 ~ ~12 {Fuse:2}
+cmd execute at @e[tag=d3,limit=1] run summon minecraft:tnt ~-12 ~ ~17 {Fuse:2}
+wait 1
+cmd execute at @e[tag=d2,limit=1] run summon minecraft:tnt ~-12 ~ ~-1 {Fuse:2}
+wait 1
+cmd execute at @e[tag=d1,limit=1] run summon minecraft:tnt ~10 ~ ~-3 {Fuse:2}
+wait 1
+cmd execute at @e[tag=d2,limit=1] run summon minecraft:tnt ~13 ~ ~10 {Fuse:2}
+cmd execute at @e[tag=d2,limit=1] run summon minecraft:tnt ~-13 ~ ~15 {Fuse:2}
+wait 1
+cmd execute at @e[tag=d3,limit=1] run summon minecraft:tnt ~12 ~ ~0 {Fuse:2}
+wait 1
+cmd execute at @e[tag=d2,limit=1] run summon minecraft:tnt ~9 ~ ~-1 {Fuse:2}
+wait 1
+cmd execute at @e[tag=d1,limit=1] run summon minecraft:tnt ~13 ~ ~9 {Fuse:2}
+cmd execute at @e[tag=d1,limit=1] run summon minecraft:tnt ~-13 ~ ~14 {Fuse:2}
+wait 1
+cmd execute at @e[tag=d3,limit=1] run summon minecraft:tnt ~-14 ~ ~-2 {Fuse:2}
+wait 1
+cmd execute at @e[tag=d2,limit=1] run summon minecraft:tnt ~10 ~ ~-1 {Fuse:2}
+wait 1
+cmd execute at @e[tag=d1,limit=1] run summon minecraft:tnt ~14 ~ ~13 {Fuse:2}
+cmd execute at @e[tag=d1,limit=1] run summon minecraft:tnt ~-14 ~ ~18 {Fuse:2}
+wait 1
+cmd execute at @e[tag=d2,limit=1] run summon minecraft:tnt ~-13 ~ ~1 {Fuse:2}
+wait 1
+wait 2
+camera stop
+reset
+wait 6
+quit
