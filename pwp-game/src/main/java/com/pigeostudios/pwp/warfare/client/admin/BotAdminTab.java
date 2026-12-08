@@ -119,7 +119,7 @@ public class BotAdminTab implements AdminTab {
                     .section(Component.translatable("pwpwarfare.bots.orders"))
                     .buttons(order("join", UIIcon.PLAY))
                     .gap()
-                    .text(() -> Component.translatable("pwpwarfare.bots.hint_lobby"), () -> PWPTheme.Text.MUTED);
+                    .paragraph(() -> Component.translatable("pwpwarfare.bots.hint_lobby"), () -> PWPTheme.Text.MUTED);
         } else {
             f.control(Component.translatable("pwpwarfare.bots.squads"), toggle("squads", true))
                     .control(Component.translatable("pwpwarfare.bots.respawn"), toggle("respawn", true))
@@ -143,9 +143,9 @@ public class BotAdminTab implements AdminTab {
                     .buttons(order("fight", UIIcon.DIRECT_COMBAT), order("destroy", UIIcon.FIRE_SUPPORT))
                     .buttons(order("stats", UIIcon.PROFILE), order("drag", UIIcon.SUPPORT))
                     .gap()
-                    .text(() -> Component.translatable("pwpwarfare.bots.hint"), () -> PWPTheme.Text.MUTED)
-                    .text(() -> Component.translatable("pwpwarfare.bots.hint_report"), () -> PWPTheme.Text.MUTED)
-                    .text(() -> Component.translatable("pwpwarfare.bots.hint_stats"), () -> PWPTheme.Text.MUTED);
+                    .paragraph(() -> Component.translatable("pwpwarfare.bots.hint"), () -> PWPTheme.Text.MUTED)
+                    .paragraph(() -> Component.translatable("pwpwarfare.bots.hint_report"), () -> PWPTheme.Text.MUTED)
+                    .paragraph(() -> Component.translatable("pwpwarfare.bots.hint_stats"), () -> PWPTheme.Text.MUTED);
         }
         host.add(f.build(area));
     }

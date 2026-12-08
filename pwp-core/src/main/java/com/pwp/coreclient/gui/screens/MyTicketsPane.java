@@ -268,6 +268,8 @@ final class MyTicketsPane {
         if (i.open() && i.answered()) g.fill(x, y, x + 2, y + h - 1, PWPTheme.Text.ACCENT);
         UIDraw.text(g, font, UIDraw.ellipsize(font, i.title(), w - 8), x + 5, y + 3, PWPTheme.Text.BODY, false);
         Component sub = i.state().copy().append(" · ").append(TicketJson.ago(i.createdAt()));
+        // не влезло — давность убираем, статус важнее, чем «…» посреди слова
+        if (font.width(sub) > w - 8) sub = i.state();
         UIDraw.text(
                 g,
                 font,

@@ -768,7 +768,7 @@
     "pwpwarfare.admin.player.squad_disbanded_you": "Администратор распустил ваш отряд",
     "pwpwarfare.admin.player.dismounted_you": "Администратор высадил вас из техники",
     "pwpwarfare.admin.player.error.not_in_vehicle": "Игрок не в технике",
-    "pwpwarfare.admin.match.to_lobby": "Завершить → лобби (новая карта)",
+    "pwpwarfare.admin.match.to_lobby": "В лобби (новая карта)",
     "pwpwarfare.admin.match.to_lobby_confirm": "Завершить матч сейчас (итоги по тикетам) и отправить всех в лобби — голосовать за следующую карту?",
     "pwpwarfare.admin.match.skip_waiting": "Пропустить фазу",
     "pwpwarfare.admin.match.pause": "Пауза / продолжить",

@@ -95,7 +95,12 @@ public final class HubTile extends UIWidget {
         Component live = style.live();
         Component sub = live != null ? live : Component.translatable(entry.descKey());
         int subColor = live != null ? PWPTheme.Text.ACCENT : PWPTheme.Text.MUTED;
-        int maxLines = hero ? 3 : (r.h() >= 3 * font.lineHeight + 3 * pad ? 2 : 1);
+        // описание целиком: три строки, если плитка высокая (без «…» посреди фразы), иначе две/одна
+        int maxLines = hero
+                ? 3
+                : r.h() >= 5 * font.lineHeight + 2 * pad + Spacing.XS
+                        ? 3
+                        : r.h() >= 3 * font.lineHeight + 3 * pad ? 2 : 1;
         List<FormattedCharSequence> lines = UIDraw.wrap(font, sub, textW, maxLines);
         int lh = font.lineHeight;
         int scale = hero && font.width(Component.translatable(entry.titleKey())) * 2 <= textW ? 2 : 1;

@@ -1136,9 +1136,9 @@ public class SkinInventoryScreen extends Screen {
         Component nick = Component.literal(source.myName());
         int room = w - 2 * Spacing.XS;
         int lh = font.lineHeight;
-        int minBadge = lh + 3 + font.width("Абв…");
-        NameBadgeFit.Fit fit = NameBadgeFit.fit(
-                room, font.width(nick), CosmeticBadges.width(font, tId, tName, pIcon), minBadge, Spacing.XS);
+        // превью место имеет: титул целиком, при нехватке места — второй строкой, без «…» в первой
+        int badgeW = CosmeticBadges.width(font, tId, tName, pIcon);
+        NameBadgeFit.Fit fit = NameBadgeFit.fit(room, font.width(nick), badgeW, badgeW, Spacing.XS);
         int h = (fit.secondLine() ? 2 * lh + Spacing.XXS : lh) + 4;
         return new SeenRow(nick, tId, tName, pIcon, fit, h);
     }

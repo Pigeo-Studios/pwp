@@ -265,7 +265,7 @@ public class DivisionAdminTab implements AdminTab {
                             .style(UIButton.Style.DANGER)
                             .icon(UIIcon.CLOSE));
         }
-        f.text(() -> Component.translatable("pwpwarfare.admin.division.hint"), () -> PWPTheme.Text.MUTED);
+        f.paragraph(() -> Component.translatable("pwpwarfare.admin.division.hint"), () -> PWPTheme.Text.MUTED);
         host.add(f.build(area));
     }
 

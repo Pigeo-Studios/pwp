@@ -1615,7 +1615,7 @@
     "pwp_core.feedback.error.contact": "For a bug, enter your Telegram or Discord name so we can reach you.",
     "pwp_core.feedback.item.bug": "Bug %s",
     "pwp_core.feedback.item.idea": "Idea %s",
-    "pwp_core.feedback.status.open": "received, not reviewed yet",
+    "pwp_core.feedback.status.open": "not reviewed yet",
     "pwp_core.feedback.status.work": "in progress",
     "pwp_core.feedback.status.planned": "planned",
     "pwp_core.feedback.status.done": "done",

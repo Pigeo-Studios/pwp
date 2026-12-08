@@ -128,7 +128,7 @@ public class CosmeticAdminScreen extends Screen {
                 .buttons(new UIButton(Component.translatable("pwp_cosmetics.admin.save"), this::save)
                         .style(UIButton.Style.ACCENT)
                         .icon(UIIcon.CHECK))
-                .text(() -> Component.translatable("pwp_cosmetics.admin.license"), () -> PWPTheme.Text.MUTED)
+                .paragraph(() -> Component.translatable("pwp_cosmetics.admin.license"), () -> PWPTheme.Text.MUTED)
                 .gap()
                 .section(Component.translatable("pwp_cosmetics.admin.section.grant"));
         UIButton online = new UIButton(onlineLabel(), this::nextOnline).style(UIButton.Style.DARK);

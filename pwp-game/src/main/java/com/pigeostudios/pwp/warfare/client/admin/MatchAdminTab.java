@@ -277,7 +277,7 @@ public class MatchAdminTab implements AdminTab {
                                 MatchAdminPackets.SET_WAITING,
                                 "waitingDefault"))
                 .buttons(saveWaiting)
-                .text(() -> Component.translatable("pwpwarfare.admin.match.hint"), () -> PWPTheme.Text.MUTED);
+                .paragraph(() -> Component.translatable("pwpwarfare.admin.match.hint"), () -> PWPTheme.Text.MUTED);
         host.add(f.build(area));
     }
 

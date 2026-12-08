@@ -1615,7 +1615,7 @@
     "pwp_core.feedback.error.contact": "Для бага вкажіть нік у Telegram або Discord — за ним ми з вами зв’яжемося.",
     "pwp_core.feedback.item.bug": "Баг %s",
     "pwp_core.feedback.item.idea": "Ідея %s",
-    "pwp_core.feedback.status.open": "отримано, ще не розглядали",
+    "pwp_core.feedback.status.open": "ще не розглядали",
     "pwp_core.feedback.status.work": "взяли в роботу",
     "pwp_core.feedback.status.planned": "у планах",
     "pwp_core.feedback.status.done": "зроблено",

@@ -768,7 +768,7 @@
     "pwpwarfare.admin.player.squad_disbanded_you": "Адміністратор розпустив ваш загін",
     "pwpwarfare.admin.player.dismounted_you": "Адміністратор висадив вас із техніки",
     "pwpwarfare.admin.player.error.not_in_vehicle": "Гравець не в техніці",
-    "pwpwarfare.admin.match.to_lobby": "Завершити → лобі (нова мапа)",
+    "pwpwarfare.admin.match.to_lobby": "В лобі (нова мапа)",
     "pwpwarfare.admin.match.to_lobby_confirm": "Завершити матч зараз (підсумки за тикетами) і відправити всіх у лобі — голосувати за наступну мапу?",
     "pwpwarfare.admin.match.skip_waiting": "Пропустити фазу",
     "pwpwarfare.admin.match.pause": "Пауза / продовжити",

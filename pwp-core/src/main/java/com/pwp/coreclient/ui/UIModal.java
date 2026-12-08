@@ -69,15 +69,26 @@ public class UIModal extends UIWidget {
         int gap = Spacing.SM;
         int n = buttons.size();
         if (n == 0) return;
-        // кнопки не шире рамки окна: на узком окне (GUI 4) делят ширину поровну (раньше вылезали за края)
+        // кнопки не шире рамки окна, но и не уже своей подписи («Победа синих» резалось «…»): ширина по тексту,
+        // не влезли в рамку — сжимаем пропорционально (раньше на узком окне вылезали за края)
         int avail = Math.max(0, width - 2 * Spacing.PANEL_PADDING);
-        int bw = UIMath.shareWidth(avail, n, Spacing.BUTTON_WIDTH, gap);
-        int total = bw * n + gap * (n - 1);
+        int[] ws = new int[n];
+        int sum = 0;
+        for (int i = 0; i < n; i++) {
+            ws[i] = Math.max(Spacing.BUTTON_WIDTH, font().width(buttons.get(i).label()) + 2 * Spacing.LG);
+            sum += ws[i];
+        }
+        int room = Math.max(n, avail - gap * (n - 1));
+        if (sum > room) {
+            for (int i = 0; i < n; i++) ws[i] = Math.max(1, ws[i] * room / sum);
+        }
+        int total = gap * (n - 1);
+        for (int w : ws) total += w;
         int bx = x + (width - total) / 2;
         int by = y + height - Spacing.PANEL_PADDING - Spacing.BUTTON_HEIGHT;
-        for (UIButton b : buttons) {
-            b.setBounds(bx, by, bw, Spacing.BUTTON_HEIGHT);
-            bx += bw + gap;
+        for (int i = 0; i < n; i++) {
+            buttons.get(i).setBounds(bx, by, ws[i], Spacing.BUTTON_HEIGHT);
+            bx += ws[i] + gap;
         }
     }
 

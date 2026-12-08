@@ -358,7 +358,7 @@ public class ReportsTab implements AdminTab {
             y += bh + Spacing.XXS;
         }
         Rect[] input = Flow.row(
-                Rect.of(r.x(), y, r.w(), bh), Spacing.XS, Flow.Justify.START, Flow.flex(1), Math.max(60, r.w() / 4));
+                Rect.of(r.x(), y, r.w(), bh), Spacing.XS, Flow.Justify.START, Flow.flex(1), Math.max(96, r.w() / 3));
         reply.setBounds(input[0]);
         reply.setEnabled(actionable);
         host.add(reply);
