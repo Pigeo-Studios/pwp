@@ -6,6 +6,7 @@ import com.pwp.api.feedback.FeedbackLimits;
 import com.pwp.api.feedback.FeedbackRules;
 import com.pwp.api.moderation.TicketRules;
 import com.pwp.api.time.GameClock;
+import com.pwp.api.util.PlayerFeedback;
 import com.pwp.api.util.ServerThread;
 import com.pwp.coreclient.network.data.DataRequests;
 import java.util.List;
@@ -99,7 +100,7 @@ public final class FeedbackService {
         long now = GameClock.realMillis();
         Long last = LAST_MESSAGE.get(p.getStringUUID());
         if (last != null && now - last < MESSAGE_COOLDOWN_MS) {
-            say(p, "pwp_core.report.error.cooldown", ChatFormatting.RED);
+            PlayerFeedback.deny(p, "pwp_core.report.error.cooldown");
             return;
         }
         LAST_MESSAGE.put(p.getStringUUID(), now);
@@ -115,12 +116,11 @@ public final class FeedbackService {
             }
             LAST_MESSAGE.remove(online.getStringUUID());
             String code = resp != null && resp.has("error") ? resp.get("error").getAsString() : "";
-            say(
+            PlayerFeedback.deny(
                     online,
                     "closed".equals(code)
                             ? "pwp_core.report.error.closed"
-                            : TicketRules.Decision.parse(code) != null ? "pwp_core.report.error." + code : ERR_CORE,
-                    ChatFormatting.RED);
+                            : TicketRules.Decision.parse(code) != null ? "pwp_core.report.error." + code : ERR_CORE);
         });
     }
 
@@ -199,6 +199,7 @@ public final class FeedbackService {
         r.addProperty("key", key);
         r.addProperty("arg", arg);
         DataRequests.send(p, com.pwp.coreclient.network.data.ProgressData.FEEDBACK_RESULT_TYPE, r.toString());
-        p.sendSystemMessage(Component.translatable(key, arg).withStyle(ok ? ChatFormatting.GREEN : ChatFormatting.RED));
+        if (ok) p.sendSystemMessage(Component.translatable(key, arg).withStyle(ChatFormatting.GREEN));
+        else PlayerFeedback.deny(p, key, arg);
     }
 }

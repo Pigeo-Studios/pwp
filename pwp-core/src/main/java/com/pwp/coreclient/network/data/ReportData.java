@@ -15,9 +15,7 @@ import com.pwp.coreserver.community.TicketInbox;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
-import net.minecraft.ChatFormatting;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
@@ -201,7 +199,7 @@ public final class ReportData {
     }
 
     private static void sayError(ServerPlayer sender, String key) {
-        if (key != null) sender.sendSystemMessage(Component.translatable(key).withStyle(ChatFormatting.RED));
+        if (key != null) com.pwp.api.util.PlayerFeedback.deny(sender, key);
     }
 
     /** Жалоба: ник цели, причина (из {@link ReportService#REASONS}), подробности (необязательно). */

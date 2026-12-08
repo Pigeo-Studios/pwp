@@ -567,8 +567,7 @@ public class MatchAllocator {
     public static void joinActiveMatch(ServerPlayer player) {
         MatchInfo mi = getActiveMatch();
         if (mi == null || mi.phase != MatchPhase.PLAYING) {
-            player.sendSystemMessage(
-                    Component.translatable("pwp_lobby.msg.no_match_to_join").withStyle(ChatFormatting.RED), false);
+            com.pwp.api.util.PlayerFeedback.deny(player, "pwp_lobby.msg.no_match_to_join");
             return;
         }
         connectOrQueue(player, mi);
@@ -582,8 +581,7 @@ public class MatchAllocator {
             return;
         }
         if (mi == null || mi.phase != MatchPhase.PLAYING) {
-            player.sendSystemMessage(
-                    Component.translatable("pwp_lobby.msg.match_unavailable").withStyle(ChatFormatting.RED), false);
+            com.pwp.api.util.PlayerFeedback.deny(player, "pwp_lobby.msg.match_unavailable");
             return;
         }
         connectOrQueue(player, mi);

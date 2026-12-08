@@ -9,6 +9,7 @@ import com.pwp.api.moderation.TicketRules;
 import com.pwp.api.security.AccessLevel;
 import com.pwp.api.security.PwpPermissions;
 import com.pwp.api.time.GameClock;
+import com.pwp.api.util.PlayerFeedback;
 import com.pwp.api.util.ServerThread;
 import com.pwp.coreclient.network.data.DataRequests;
 import java.nio.file.Path;
@@ -118,7 +119,7 @@ public final class ReportService {
                                 Component.translatable("pwp_core.ticket.staff_message", name, clean),
                                 name);
                     } else {
-                        tell(online, Component.translatable(errorKey(resp)), ChatFormatting.RED);
+                        PlayerFeedback.deny(online, errorKey(resp));
                     }
                 });
         return null;
@@ -175,7 +176,7 @@ public final class ReportService {
                     && resp.has("error")
                     && TicketRules.Decision.parse(resp.get("error").getAsString()) != null) {
                 // core отказал по лимиту: модераторов не тревожим
-                if (p != null) tell(p, Component.translatable(errorKey(resp)), ChatFormatting.RED);
+                if (p != null) PlayerFeedback.deny(p, errorKey(resp));
             } else {
                 LOG.warn("Обращение не записано в core (останется только на этом сервере)");
                 accepted(server, r, p, keepLocal(r));
