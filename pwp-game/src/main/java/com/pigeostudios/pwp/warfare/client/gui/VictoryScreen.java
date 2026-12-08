@@ -912,11 +912,17 @@ public class VictoryScreen extends Screen {
         String text = body.getString();
         List<String> wrapped = new java.util.ArrayList<>();
         if (b != null) {
-            String nick = bestName(b).getString();
-            if (!nick.isEmpty() && font.width(nick) > in.w() && text.startsWith(nick)) {
+            String full = bestName(b).getString();
+            if (!full.isEmpty() && font.width(full) > in.w() && text.startsWith(full)) {
+                // как NameBadgeFit: ник не режется ради титула — титул своей строкой («…» только если и он шире)
+                String nick = b.get("name").getAsString();
+                String title = full.substring(nick.length()).trim();
                 wrapped.add(
                         UIDraw.ellipsize(font, Component.literal(nick), in.w()).getString());
-                text = text.substring(nick.length()).replaceFirst("^\\s*·\\s*", "");
+                if (!title.isEmpty() && wrapped.size() < lines)
+                    wrapped.add(UIDraw.ellipsize(font, Component.literal(title), in.w())
+                            .getString());
+                text = text.substring(full.length()).replaceFirst("^\\s*·\\s*", "");
             }
         }
         if (wrapped.size() < lines) {

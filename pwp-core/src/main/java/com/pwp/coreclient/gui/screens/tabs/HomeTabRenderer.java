@@ -484,8 +484,11 @@ public class HomeTabRenderer implements LobbyTabView {
         }
         int ly = y;
         for (Component line : heroLines(v)) {
-            // строки с переносом (раньше резались троеточием при GUI 3–4)
-            for (var part : UIDraw.wrap(font, line, in.right() - tx, 2)) {
+            // строки с переносом — сколько влезает до низа подробностей (жёсткие 2 строки резали «…» рядом с
+            // картинкой карты: «настоящий бой «Плацда…»)
+            int step = font.lineHeight + PWPTheme.Text.LINE_GAP;
+            int room = Math.max(1, (detailsBottom - ly + PWPTheme.Text.LINE_GAP) / step);
+            for (var part : UIDraw.wrap(font, line, in.right() - tx, room)) {
                 if (ly + font.lineHeight > detailsBottom) break;
                 g.drawString(font, part, tx, ly, UIDraw.fade(PWPTheme.Text.BODY, fade), false);
                 ly += font.lineHeight + PWPTheme.Text.LINE_GAP;
