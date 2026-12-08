@@ -139,6 +139,8 @@ public class RallyPointBlock extends BaseEntityBlock {
                 }
                 GameLogicEvents.checkSirenManual(serverLevel, data);
                 GameLogicEvents.checkGameOver(serverLevel, data);
+                // тикеты клиентам сразу (иначе табло показывает старое число до ближайшей синхронизации)
+                if (penalty > 0) PacketHandler.sendToAllClients(serverLevel, data);
             }
             rallyBe.cleanupData(serverLevel);
             data.setDirty();

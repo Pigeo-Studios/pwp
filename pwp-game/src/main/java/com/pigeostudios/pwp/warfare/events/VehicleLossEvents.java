@@ -86,7 +86,6 @@ public final class VehicleLossEvents {
                     if (!isInSetupAttackerVehicle) {
                         int penalty =
                                 data.match.ticketCost(WarfareData.of(entity).getInt(WarfareKeys.TICKET_PENALTY));
-                        String vType = WarfareData.of(entity).getString(WarfareKeys.VEHICLE_TYPE);
                         WarfareData.of(entity).remove(WarfareKeys.TICKET_PENALTY);
                         if (penalty > 0) {
                             if (vTeam.equalsIgnoreCase("BLUE")) {
@@ -96,7 +95,10 @@ public final class VehicleLossEvents {
                                 com.pigeostudios.pwp.warfare.network.PacketHandler.tellTeam(
                                         level.getServer(),
                                         "BLUE",
-                                        Component.translatable("pwpwarfare.msg.vehicle.lost.blue", vType, penalty)
+                                        Component.translatable(
+                                                        "pwpwarfare.msg.vehicle.lost.blue",
+                                                        entity.getType().getDescription(),
+                                                        penalty)
                                                 .withStyle(ChatFormatting.BLUE));
                             } else if (vTeam.equalsIgnoreCase("RED")) {
                                 data.match.redTickets = Math.max(0, data.match.redTickets - penalty);
@@ -104,7 +106,10 @@ public final class VehicleLossEvents {
                                 com.pigeostudios.pwp.warfare.network.PacketHandler.tellTeam(
                                         level.getServer(),
                                         "RED",
-                                        Component.translatable("pwpwarfare.msg.vehicle.lost.red", vType, penalty)
+                                        Component.translatable(
+                                                        "pwpwarfare.msg.vehicle.lost.red",
+                                                        entity.getType().getDescription(),
+                                                        penalty)
                                                 .withStyle(ChatFormatting.RED));
                             }
                         }
@@ -218,7 +223,6 @@ public final class VehicleLossEvents {
             }
 
             int penalty = data.match.ticketCost(WarfareData.of(entity).getInt(WarfareKeys.TICKET_PENALTY));
-            String vType = WarfareData.of(entity).getString(WarfareKeys.VEHICLE_TYPE);
             WarfareData.of(entity).remove(WarfareKeys.TICKET_PENALTY);
             boolean markerRemoved = data.vehicles.markedVehicles.removeIf(v -> v.uuid.equals(entity.getUUID()));
             data.removeApprovedDrivers(entity.getUUID());
@@ -230,7 +234,10 @@ public final class VehicleLossEvents {
                     com.pigeostudios.pwp.warfare.network.PacketHandler.tellTeam(
                             level.getServer(),
                             "BLUE",
-                            Component.translatable("pwpwarfare.msg.vehicle.lost.blue", vType, penalty)
+                            Component.translatable(
+                                            "pwpwarfare.msg.vehicle.lost.blue",
+                                            entity.getType().getDescription(),
+                                            penalty)
                                     .withStyle(ChatFormatting.BLUE));
                 } else if (vTeam.equalsIgnoreCase("RED")) {
                     data.match.redTickets = Math.max(0, data.match.redTickets - penalty);
@@ -238,7 +245,10 @@ public final class VehicleLossEvents {
                     com.pigeostudios.pwp.warfare.network.PacketHandler.tellTeam(
                             level.getServer(),
                             "RED",
-                            Component.translatable("pwpwarfare.msg.vehicle.lost.red", vType, penalty)
+                            Component.translatable(
+                                            "pwpwarfare.msg.vehicle.lost.red",
+                                            entity.getType().getDescription(),
+                                            penalty)
                                     .withStyle(ChatFormatting.RED));
                 }
                 if (ticketsChanged || markerRemoved) {
