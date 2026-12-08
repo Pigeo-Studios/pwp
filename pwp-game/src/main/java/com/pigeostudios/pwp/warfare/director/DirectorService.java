@@ -809,7 +809,7 @@ public final class DirectorService {
                         (int) Math.floor(scene.strike[0]),
                         (int) Math.floor(scene.strike[2]),
                         by.getYRot());
-                if (err != null) com.pigeostudios.pwp.warfare.util.PlayerFeedback.deny(by, err);
+                if (err != null) com.pwp.api.util.PlayerFeedback.deny(by, err);
             }
         }
         // бессмертие переживает возрождение (новый игрок — новый флаг)

@@ -21,8 +21,8 @@ import com.pigeostudios.pwp.warfare.data.state.WarfareData;
 import com.pigeostudios.pwp.warfare.data.state.WarfareKeys;
 import com.pigeostudios.pwp.warfare.item.ModItems;
 import com.pigeostudios.pwp.warfare.server.FcpEmplacements;
-import com.pigeostudios.pwp.warfare.util.PlayerFeedback;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
+import com.pwp.api.util.PlayerFeedback;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
@@ -466,8 +466,7 @@ public class PacketBuildRequest {
                             }
                             // как в Squad: одна станция техники на ФОБ
                             if (!isCreative && stationAtFob(level, msg.pos, team)) {
-                                com.pigeostudios.pwp.warfare.util.PlayerFeedback.deny(
-                                        player, "pwpwarfare.msg.build.station_limit");
+                                com.pwp.api.util.PlayerFeedback.deny(player, "pwpwarfare.msg.build.station_limit");
                                 return;
                             }
 

@@ -2,7 +2,7 @@ package com.pigeostudios.pwp.warfare.network;
 
 import com.pigeostudios.pwp.warfare.config.WarfareConfig;
 import com.pigeostudios.pwp.warfare.entity.SupplyCrateEntity;
-import com.pigeostudios.pwp.warfare.util.PlayerFeedback;
+import com.pwp.api.util.PlayerFeedback;
 import java.util.function.Supplier;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.FriendlyByteBuf;
@@ -44,8 +44,7 @@ public class PacketRequestCrateAmmo {
                     if (!(player.distanceToSqr(crate) > 64.0)) {
                         if (!crate.isAmmoCrate()) {
                             // ящик стройматериалов — для ФОБа и стройки, не для патронов
-                            com.pigeostudios.pwp.warfare.util.PlayerFeedback.deny(
-                                    player, "pwpwarfare.msg.crate.build_only");
+                            com.pwp.api.util.PlayerFeedback.deny(player, "pwpwarfare.msg.crate.build_only");
                             return;
                         }
                         int cost = 0;

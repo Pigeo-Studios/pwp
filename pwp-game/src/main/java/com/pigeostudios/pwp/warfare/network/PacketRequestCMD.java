@@ -50,17 +50,15 @@ public class PacketRequestCMD {
 
                             data.setDirty();
                             PacketHandler.sendToAllClients(player.serverLevel(), data);
-                            com.pigeostudios.pwp.warfare.util.PlayerFeedback.info(
-                                    player, "pwpwarfare.msg.cmd.vote_started");
+                            com.pwp.api.util.PlayerFeedback.info(player, "pwpwarfare.msg.cmd.vote_started");
                         } else {
-                            com.pigeostudios.pwp.warfare.util.PlayerFeedback.deny(
-                                    player, "pwpwarfare.msg.cmd.need_leader");
+                            com.pwp.api.util.PlayerFeedback.deny(player, "pwpwarfare.msg.cmd.need_leader");
                         }
                     } else {
-                        com.pigeostudios.pwp.warfare.util.PlayerFeedback.deny(player, "pwpwarfare.msg.cmd.already");
+                        com.pwp.api.util.PlayerFeedback.deny(player, "pwpwarfare.msg.cmd.already");
                     }
                 } else {
-                    com.pigeostudios.pwp.warfare.util.PlayerFeedback.deny(player, "pwpwarfare.msg.cmd.vote_running");
+                    com.pwp.api.util.PlayerFeedback.deny(player, "pwpwarfare.msg.cmd.vote_running");
                 }
             }
         });

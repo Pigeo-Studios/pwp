@@ -7,9 +7,9 @@ import com.pigeostudios.pwp.warfare.network.PacketHandler;
 import com.pigeostudios.pwp.warfare.network.ResupplyHandler;
 import com.pigeostudios.pwp.warfare.server.FactionDataLoader;
 import com.pigeostudios.pwp.warfare.squad.SquadActions;
-import com.pigeostudios.pwp.warfare.util.PlayerFeedback;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import com.pwp.api.time.GameClock;
+import com.pwp.api.util.PlayerFeedback;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -121,7 +121,7 @@ public final class StagingService {
         if (com.pigeostudios.pwp.warfare.social.TournamentMatch.active()) {
             String forced = com.pigeostudios.pwp.warfare.social.TournamentMatch.teamOf(player);
             if (forced == null) {
-                com.pigeostudios.pwp.warfare.util.PlayerFeedback.deny(player, "pwpwarfare.tournament.no_team");
+                com.pwp.api.util.PlayerFeedback.deny(player, "pwpwarfare.tournament.no_team");
                 return "pwpwarfare.tournament.no_team";
             }
             target = forced;
@@ -136,8 +136,7 @@ public final class StagingService {
             result = "pwpwarfare.party.wait_team";
         }
         if (v == TeamBalance.Verdict.COOLDOWN) {
-            com.pigeostudios.pwp.warfare.util.PlayerFeedback.deny(
-                    player, "pwpwarfare.team.switch_cooldown", cooldownLeft);
+            com.pwp.api.util.PlayerFeedback.deny(player, "pwpwarfare.team.switch_cooldown", cooldownLeft);
         }
         // секунды кулдауна смены клиенту: отказ — сколько осталось, смена в бою — новый полный (меню K покажет причину)
         int cooldownForClient = v == TeamBalance.Verdict.COOLDOWN ? cooldownLeft : 0;

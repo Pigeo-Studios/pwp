@@ -106,7 +106,7 @@ public class EntrenchingToolItem extends Item implements GeoItem {
                 if (useAct == com.pigeostudios.pwp.warfare.build.ShovelRules.Action.NONE) {
                     // ПКМ строит только свой каркас; разборка/подкоп — ЛКМ (ShovelService)
                     if (!level.isClientSide && player instanceof net.minecraft.server.level.ServerPlayer sp) {
-                        com.pigeostudios.pwp.warfare.util.PlayerFeedback.info(sp, "gui.pwpwarfare.prompt.use_lmb");
+                        com.pwp.api.util.PlayerFeedback.info(sp, "gui.pwpwarfare.prompt.use_lmb");
                     }
                     return InteractionResultHolder.pass(itemstack);
                 }

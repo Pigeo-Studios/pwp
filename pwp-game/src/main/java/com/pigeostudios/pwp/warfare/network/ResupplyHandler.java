@@ -4,8 +4,8 @@ import com.pigeostudios.pwp.warfare.data.state.WarfareData;
 import com.pigeostudios.pwp.warfare.data.state.WarfareKeys;
 import com.pigeostudios.pwp.warfare.events.GameLogicEvents;
 import com.pigeostudios.pwp.warfare.item.ModItems;
-import com.pigeostudios.pwp.warfare.util.PlayerFeedback;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
+import com.pwp.api.util.PlayerFeedback;
 import java.util.*;
 import java.util.Map.Entry;
 import net.minecraft.nbt.CompoundTag;
@@ -257,9 +257,9 @@ public class ResupplyHandler {
     /** Сообщение игроку по итогу пополнения (полное / частичное / отказ). */
     public static void tellRefill(ServerPlayer player, com.pigeostudios.pwp.warfare.build.FobSupply.Refill r) {
         if (r.denyKey() != null) {
-            com.pigeostudios.pwp.warfare.util.PlayerFeedback.deny(player, r.denyKey());
+            com.pwp.api.util.PlayerFeedback.deny(player, r.denyKey());
         } else if (r.fraction() < 1) {
-            com.pigeostudios.pwp.warfare.util.PlayerFeedback.info(
+            com.pwp.api.util.PlayerFeedback.info(
                     player, "pwpwarfare.msg.resupply.partial", r.spend(), Math.round(r.fraction() * 100));
         } else {
             player.displayClientMessage(

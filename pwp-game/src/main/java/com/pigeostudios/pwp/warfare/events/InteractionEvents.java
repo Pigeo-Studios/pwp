@@ -18,9 +18,9 @@ import com.pigeostudios.pwp.warfare.item.AGSAmmoItem;
 import com.pigeostudios.pwp.warfare.item.M2AmmoItem;
 import com.pigeostudios.pwp.warfare.item.ModItems;
 import com.pigeostudios.pwp.warfare.network.ResupplyHandler;
-import com.pigeostudios.pwp.warfare.util.PlayerFeedback;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import com.pwp.api.time.GameClock;
+import com.pwp.api.util.PlayerFeedback;
 import java.util.Set;
 import java.util.UUID;
 import net.minecraft.ChatFormatting;
@@ -536,7 +536,7 @@ public class InteractionEvents {
         if (com.pwp.api.security.PwpPermissions.has(player, com.pwp.api.security.AccessLevel.MODERATOR)) return;
         if (BotDirection.isDirected(player)) return; // съёмка «Режиссёра» идёт и до старта боя
         event.setCanceled(true);
-        com.pigeostudios.pwp.warfare.util.PlayerFeedback.deny(player, "pwpwarfare.msg.vehicle.before_start");
+        com.pwp.api.util.PlayerFeedback.deny(player, "pwpwarfare.msg.vehicle.before_start");
     }
 
     @SubscribeEvent(priority = EventPriority.HIGH)
@@ -579,7 +579,7 @@ public class InteractionEvents {
                 && mine > 0
                 && (claim == 0 || owner == null)
                 && !com.pigeostudios.pwp.warfare.vehicles.VehicleClaim.canClaimMore(squadClaims)) {
-            com.pigeostudios.pwp.warfare.util.PlayerFeedback.info(
+            com.pwp.api.util.PlayerFeedback.info(
                     player,
                     "pwpwarfare.msg.vehicle.claim_limit",
                     com.pigeostudios.pwp.warfare.vehicles.VehicleClaim.MAX_PER_SQUAD);
@@ -587,7 +587,7 @@ public class InteractionEvents {
         switch (decision) {
             case DENY -> {
                 event.setCanceled(true);
-                com.pigeostudios.pwp.warfare.util.PlayerFeedback.deny(
+                com.pwp.api.util.PlayerFeedback.deny(
                         player,
                         driver ? "pwpwarfare.msg.vehicle.claimed" : "pwpwarfare.vehicle_menu.locked_deny",
                         owner == null ? "?" : owner.name);
@@ -601,8 +601,7 @@ public class InteractionEvents {
                         .map(s -> s.name)
                         .findFirst()
                         .orElse("#" + mySquad);
-                com.pigeostudios.pwp.warfare.util.PlayerFeedback.info(
-                        player, "pwpwarfare.msg.vehicle.claimed_by_you", squadName);
+                com.pwp.api.util.PlayerFeedback.info(player, "pwpwarfare.msg.vehicle.claimed_by_you", squadName);
             }
             case ALLOW -> {}
         }

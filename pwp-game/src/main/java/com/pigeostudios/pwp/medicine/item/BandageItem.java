@@ -11,7 +11,7 @@ import com.pigeostudios.pwp.warfare.server.DragService;
 import com.pigeostudios.pwp.warfare.server.ReviveFeedback;
 import com.pigeostudios.pwp.warfare.stats.MatchStatsTracker;
 import com.pigeostudios.pwp.warfare.util.Downed;
-import com.pigeostudios.pwp.warfare.util.PlayerFeedback;
+import com.pwp.api.util.PlayerFeedback;
 import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;

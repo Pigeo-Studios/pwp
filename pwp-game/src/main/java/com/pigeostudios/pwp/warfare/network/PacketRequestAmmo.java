@@ -3,8 +3,8 @@ package com.pigeostudios.pwp.warfare.network;
 import com.pigeostudios.pwp.warfare.block.HubBlockEntity;
 import com.pigeostudios.pwp.warfare.data.state.WarfareData;
 import com.pigeostudios.pwp.warfare.data.state.WarfareKeys;
-import com.pigeostudios.pwp.warfare.util.PlayerFeedback;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
+import com.pwp.api.util.PlayerFeedback;
 import java.util.function.Supplier;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -56,14 +56,12 @@ public class PacketRequestAmmo {
                         // ящики к старым M2 и АГС-30 заменены патронами к установкам FCP (ракеты ПТРК — прежние)
                         if ((msg.type == 1 || msg.type == 2)
                                 && com.pigeostudios.pwp.warfare.server.FcpEmplacements.available()) {
-                            com.pigeostudios.pwp.warfare.util.PlayerFeedback.deny(
-                                    player, "pwpwarfare.msg.build.replaced");
+                            com.pwp.api.util.PlayerFeedback.deny(player, "pwpwarfare.msg.build.replaced");
                             return;
                         }
                         // горящая рация (Squad: на нуле, ждёт ремонта) не пополняет
                         if (hub.isBurning()) {
-                            com.pigeostudios.pwp.warfare.util.PlayerFeedback.deny(
-                                    player, "pwpwarfare.msg.fob.not_operational");
+                            com.pwp.api.util.PlayerFeedback.deny(player, "pwpwarfare.msg.fob.not_operational");
                             return;
                         }
                         int cost = 0;
@@ -81,7 +79,7 @@ public class PacketRequestAmmo {
                                         // смена роли на ФОБе — как пополнение по цене новой роли
                                         int pc = com.pigeostudios.pwp.warfare.build.FobSupply.roleCost(pendingKit);
                                         if (!player.isCreative() && hub.getAmmo() < pc) {
-                                            com.pigeostudios.pwp.warfare.util.PlayerFeedback.deny(
+                                            com.pwp.api.util.PlayerFeedback.deny(
                                                     player, "pwpwarfare.msg.resupply.not_enough", pc);
                                             return;
                                         }
@@ -138,8 +136,7 @@ public class PacketRequestAmmo {
                         }
 
                         if (!player.isCreative() && hub.getAmmo() < cost) {
-                            com.pigeostudios.pwp.warfare.util.PlayerFeedback.deny(
-                                    player, "pwpwarfare.msg.resupply.not_enough", cost);
+                            com.pwp.api.util.PlayerFeedback.deny(player, "pwpwarfare.msg.resupply.not_enough", cost);
                             return;
                         }
 

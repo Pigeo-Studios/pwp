@@ -12,9 +12,9 @@ import com.pigeostudios.pwp.warfare.block.TOWConstructionBlockEntity;
 import com.pigeostudios.pwp.warfare.config.WarfareConfig;
 import com.pigeostudios.pwp.warfare.data.state.WarfareData;
 import com.pigeostudios.pwp.warfare.data.state.WarfareKeys;
-import com.pigeostudios.pwp.warfare.util.PlayerFeedback;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import com.pwp.api.time.GameClock;
+import com.pwp.api.util.PlayerFeedback;
 import java.util.function.Supplier;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -164,7 +164,7 @@ public class PacketRadioAction {
                 var where = com.pigeostudios.pwp.warfare.match.FobPlacement.check(
                         targetPos.getX() + 0.5, targetPos.getZ() + 0.5, zones);
                 if (where != com.pigeostudios.pwp.warfare.match.FobPlacement.Verdict.OK) {
-                    com.pigeostudios.pwp.warfare.util.PlayerFeedback.deny(
+                    com.pwp.api.util.PlayerFeedback.deny(
                             player,
                             "pwpwarfare.msg.radio.fob_" + where.name().toLowerCase(java.util.Locale.ROOT),
                             com.pigeostudios.pwp.warfare.match.FobPlacement.OWN_MAIN_BUFFER);

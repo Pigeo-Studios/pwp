@@ -8,9 +8,9 @@ import com.pigeostudios.pwp.warfare.network.PacketHandler;
 import com.pigeostudios.pwp.warfare.network.PacketSyncDownedState;
 import com.pigeostudios.pwp.warfare.sound.ModSounds;
 import com.pigeostudios.pwp.warfare.stats.MatchStatsTracker;
-import com.pigeostudios.pwp.warfare.util.PlayerFeedback;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import com.pwp.api.time.GameClock;
+import com.pwp.api.util.PlayerFeedback;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -388,8 +388,7 @@ public class DownedHandler {
 
         // как в Squad: случайный тимкилл — красная строка по центру и в чат, без титра на весь экран; титр —
         // только последнее предупреждение перед ограничением и сама ступень ограничения
-        com.pigeostudios.pwp.warfare.util.PlayerFeedback.deny(
-                attacker, "pwpwarfare.teamkill.you_killed", victim.getScoreboardName());
+        com.pwp.api.util.PlayerFeedback.deny(attacker, "pwpwarfare.teamkill.you_killed", victim.getScoreboardName());
         if (com.pigeostudios.pwp.warfare.match.TeamkillLadder.lastWarning(teamKills)) {
             sendTeamkillWarning(attacker, "pwpwarfare.message.teamkill_last_warning");
         }
@@ -499,7 +498,7 @@ public class DownedHandler {
         player.setPose(Pose.STANDING);
         PacketHandler.syncDowned(player, false);
         // как в Squad: поднятый — «ранен» (1 сердце, регенерации нет, повторный нок вскоре — смерть)
-        com.pigeostudios.pwp.warfare.util.PlayerFeedback.info(
+        com.pwp.api.util.PlayerFeedback.info(
                 player, "pwpwarfare.revive.wounded", WarfareConfig.REVIVE_COOLDOWN_SECONDS.get());
     }
 

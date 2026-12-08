@@ -9,9 +9,9 @@ import com.pigeostudios.pwp.warfare.events.DownedHandler;
 import com.pigeostudios.pwp.warfare.events.GameLogicEvents;
 import com.pigeostudios.pwp.warfare.match.SpawnRules;
 import com.pigeostudios.pwp.warfare.server.FactionDataLoader;
-import com.pigeostudios.pwp.warfare.util.PlayerFeedback;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import com.pwp.api.net.Net;
+import com.pwp.api.util.PlayerFeedback;
 import com.pwp.api.util.RequestGuard;
 import java.util.Map;
 import java.util.Random;
@@ -70,7 +70,7 @@ public record PacketRespawnRequest(String type) implements Net.C2S {
         // таймер возрождения — на сервере (нок = «сдаться», его не держим)
         int left = respawnSecondsLeft(player);
         if (left > 0) {
-            com.pigeostudios.pwp.warfare.util.PlayerFeedback.deny(player, "pwpwarfare.msg.spawn.wait", left);
+            com.pwp.api.util.PlayerFeedback.deny(player, "pwpwarfare.msg.spawn.wait", left);
             return;
         }
         // волны у ралли и ФОБа (как в Squad): клиент ставит деплой в очередь и шлёт в окно волны
@@ -82,7 +82,7 @@ public record PacketRespawnRequest(String type) implements Net.C2S {
             int wave = SpawnRules.waveSecondsLeft(player.serverLevel().getGameTime(), WAVE_TOLERANCE_TICKS);
             if (wave > 0) {
                 WAVE_BLOCKED.put(player.getUUID(), com.pwp.api.time.GameClock.serverTicks(player.server));
-                com.pigeostudios.pwp.warfare.util.PlayerFeedback.deny(player, "pwpwarfare.msg.spawn.wave", wave);
+                com.pwp.api.util.PlayerFeedback.deny(player, "pwpwarfare.msg.spawn.wave", wave);
                 return;
             }
         }
@@ -241,8 +241,7 @@ public record PacketRespawnRequest(String type) implements Net.C2S {
                             String deny = com.pigeostudios.pwp.warfare.build.FobSupply.spawnDeny(
                                     true, hubBe.getAmmo(), spawnCost);
                             if (deny != null) {
-                                com.pigeostudios.pwp.warfare.util.PlayerFeedback.deny(
-                                        player, deny, hubBe.getAmmo(), spawnCost);
+                                com.pwp.api.util.PlayerFeedback.deny(player, deny, hubBe.getAmmo(), spawnCost);
                                 return;
                             }
 

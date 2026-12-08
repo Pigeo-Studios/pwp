@@ -52,7 +52,7 @@ public class PacketConfirmArtStrike {
                                     Float.NaN);
                             if (err != null) {
                                 // на кулдауне/далеко — запрос остаётся, командир ответит позже
-                                if (!err.isEmpty()) com.pigeostudios.pwp.warfare.util.PlayerFeedback.deny(player, err);
+                                if (!err.isEmpty()) com.pwp.api.util.PlayerFeedback.deny(player, err);
                                 return;
                             }
                         }

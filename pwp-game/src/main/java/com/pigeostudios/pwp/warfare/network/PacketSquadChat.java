@@ -1,7 +1,7 @@
 package com.pigeostudios.pwp.warfare.network;
 
-import com.pigeostudios.pwp.warfare.util.PlayerFeedback;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
+import com.pwp.api.util.PlayerFeedback;
 import java.util.List;
 import java.util.function.Supplier;
 import net.minecraft.ChatFormatting;

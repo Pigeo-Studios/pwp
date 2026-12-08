@@ -4,7 +4,7 @@ import com.pigeostudios.pwp.medicine.config.PWPConfig;
 import com.pigeostudios.pwp.medicine.effect.ModEffects;
 import com.pigeostudios.pwp.medicine.item.client.MedkitRenderer;
 import com.pigeostudios.pwp.medicine.sound.ModSounds;
-import com.pigeostudios.pwp.warfare.util.PlayerFeedback;
+import com.pwp.api.util.PlayerFeedback;
 import java.util.function.Consumer;
 import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
 import net.minecraft.sounds.SoundSource;

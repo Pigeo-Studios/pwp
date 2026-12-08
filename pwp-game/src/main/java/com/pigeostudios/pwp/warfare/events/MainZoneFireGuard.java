@@ -83,11 +83,11 @@ public class MainZoneFireGuard {
     public static void notifyBlocked(ServerPlayer player) {
         if (player == null || player.level() == null) return;
         if (MatchPauseGuard.isFrozen(player)) {
-            com.pigeostudios.pwp.warfare.util.PlayerFeedback.deny(player, "pwpwarfare.pause.denied");
+            com.pwp.api.util.PlayerFeedback.deny(player, "pwpwarfare.pause.denied");
             return;
         }
         if (com.pigeostudios.pwp.warfare.server.DragService.isDragging(player)) {
-            com.pigeostudios.pwp.warfare.util.PlayerFeedback.deny(player, "pwpwarfare.drag.no_fire");
+            com.pwp.api.util.PlayerFeedback.deny(player, "pwpwarfare.drag.no_fire");
             return;
         }
         long now = GameClock.worldTicks(player.level());

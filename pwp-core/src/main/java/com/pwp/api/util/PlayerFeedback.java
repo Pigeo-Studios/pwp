@@ -1,4 +1,4 @@
-package com.pigeostudios.pwp.warfare.util;
+package com.pwp.api.util;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
