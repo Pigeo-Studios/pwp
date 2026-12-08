@@ -68,7 +68,7 @@ public final class VehicleLossEvents {
                     boolean isInSetupAttacker =
                             data.match.invasionSetupActive && !teamName.equalsIgnoreCase(data.match.invasionDefender);
                     if (!isInSetupAttacker) {
-                        int cost = data.match.deathTicketCost;
+                        int cost = data.match.ticketCost(data.match.deathTicketCost);
                         if (teamName.equalsIgnoreCase("Blue")) {
                             data.match.blueTickets = Math.max(0, data.match.blueTickets - cost);
                             ticketsChanged = true;
@@ -84,7 +84,8 @@ public final class VehicleLossEvents {
                     boolean isInSetupAttackerVehicle =
                             data.match.invasionSetupActive && !vTeam.equalsIgnoreCase(data.match.invasionDefender);
                     if (!isInSetupAttackerVehicle) {
-                        int penalty = WarfareData.of(entity).getInt(WarfareKeys.TICKET_PENALTY);
+                        int penalty =
+                                data.match.ticketCost(WarfareData.of(entity).getInt(WarfareKeys.TICKET_PENALTY));
                         String vType = WarfareData.of(entity).getString(WarfareKeys.VEHICLE_TYPE);
                         WarfareData.of(entity).remove(WarfareKeys.TICKET_PENALTY);
                         if (penalty > 0) {
@@ -216,7 +217,7 @@ public final class VehicleLossEvents {
                 return;
             }
 
-            int penalty = WarfareData.of(entity).getInt(WarfareKeys.TICKET_PENALTY);
+            int penalty = data.match.ticketCost(WarfareData.of(entity).getInt(WarfareKeys.TICKET_PENALTY));
             String vType = WarfareData.of(entity).getString(WarfareKeys.VEHICLE_TYPE);
             WarfareData.of(entity).remove(WarfareKeys.TICKET_PENALTY);
             boolean markerRemoved = data.vehicles.markedVehicles.removeIf(v -> v.uuid.equals(entity.getUUID()));

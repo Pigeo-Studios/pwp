@@ -78,20 +78,20 @@ public class RallyPointBlock extends BaseEntityBlock {
                 rallyBe.setChanged();
                 ServerLevel serverLevel = (ServerLevel) level;
                 WarfareWorldData data = WarfareWorldData.get(serverLevel);
-                int penalty = 10;
-                if (rallyTeam.equals("BLUE")) {
+                int penalty = data.match.ticketCost(10);
+                if (penalty > 0 && rallyTeam.equals("BLUE")) {
                     data.match.blueTickets = Math.max(0, data.match.blueTickets - penalty);
                     tellTeam(
                             serverLevel,
                             "BLUE",
-                            Component.translatable("pwpwarfare.msg.rally.dismantled.blue", 10),
+                            Component.translatable("pwpwarfare.msg.rally.dismantled.blue", penalty),
                             ChatFormatting.BLUE);
-                } else if (rallyTeam.equals("RED")) {
+                } else if (penalty > 0 && rallyTeam.equals("RED")) {
                     data.match.redTickets = Math.max(0, data.match.redTickets - penalty);
                     tellTeam(
                             serverLevel,
                             "RED",
-                            Component.translatable("pwpwarfare.msg.rally.dismantled.red", 10),
+                            Component.translatable("pwpwarfare.msg.rally.dismantled.red", penalty),
                             ChatFormatting.RED);
                 }
                 int squadId = rallyBe.getSquadId();
@@ -118,18 +118,18 @@ public class RallyPointBlock extends BaseEntityBlock {
             ServerLevel serverLevel = (ServerLevel) level;
             WarfareWorldData data = WarfareWorldData.get(serverLevel);
             if (!rallyBe.isDecay && !rallyBe.wasDismantled) {
-                int penalty = 20;
+                int penalty = data.match.ticketCost(20);
                 String owner = state.getBlock() == ModBlocks.BLUE_RALLY_BLOCK.get() ? "BLUE" : "RED";
                 com.pigeostudios.pwp.warfare.stats.MatchStatsTracker.get()
                         .recordStructureKilled(serverLevel, pos, owner, false);
-                if (state.getBlock() == ModBlocks.BLUE_RALLY_BLOCK.get()) {
+                if (penalty > 0 && state.getBlock() == ModBlocks.BLUE_RALLY_BLOCK.get()) {
                     data.match.blueTickets = Math.max(0, data.match.blueTickets - penalty);
                     tellTeam(
                             serverLevel,
                             "BLUE",
                             Component.translatable("pwpwarfare.msg.rally.destroyed.blue", penalty),
                             ChatFormatting.BLUE);
-                } else if (state.getBlock() == ModBlocks.RED_RALLY_BLOCK.get()) {
+                } else if (penalty > 0 && state.getBlock() == ModBlocks.RED_RALLY_BLOCK.get()) {
                     data.match.redTickets = Math.max(0, data.match.redTickets - penalty);
                     tellTeam(
                             serverLevel,

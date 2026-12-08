@@ -470,7 +470,7 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 - Техника — во всех режимах (`Mode.vehicles`, тест `ModeLayoutTest`: у каждой команды ≥1 площадка); «Разминка» — 2 MRAP +
   транспорт в мейне и своя граница участка (`modes.warmup.mapBounds`, ~1,1 км), без снабжения (ФОБ без грузовика).
   Малый режим («Плацдарм», «Стычка», «Разминка» — `GameModes.isSmall`): ближе ралли/ФОБы, ожидание ≤ 90 с —
-  `SmallModeRules`, лёгкая дивизия — `DivisionPlan.sizeFor`. ФОБ без грузовика и с запасом 500/500 — только если у
+  `SmallModeRules`, лёгкая дивизия — `DivisionPlan.sizeFor`. Списать тикеты (смерть, ФОБ, ралли, техника) — только через `MatchState.ticketCost`: в «Разминке» и на «Стрельбище» он даёт 0. ФОБ без грузовика и с запасом 500/500 — только если у
   команды нет площадки с машиной снабжения (`VehicleRegistry.teamHasLogistics`), не по режиму. Убыль тикетов —
   `TicketBleed`. Слот техники с `"surface": true` встаёт на рельеф (`VehicleSlot.onSurface`). Значок режима —
   `ModeIcons` (PNG из `tools/generate_mode_icons.py`; новый режим — функция там же, тест `GameModesIconsTest`).

@@ -111,15 +111,15 @@ public class HubBlock extends BaseEntityBlock {
                 hub.setChanged();
                 ServerLevel serverLevel = (ServerLevel) level;
                 WarfareWorldData data = WarfareWorldData.get(serverLevel);
-                int penalty = WarfareConfig.FOB_DISMANTLE_PENALTY.get();
-                if (hubTeam.equalsIgnoreCase("BLUE")) {
+                int penalty = data.match.ticketCost(WarfareConfig.FOB_DISMANTLE_PENALTY.get());
+                if (penalty > 0 && hubTeam.equalsIgnoreCase("BLUE")) {
                     data.match.blueTickets = Math.max(0, data.match.blueTickets - penalty);
                     tellTeam(
                             serverLevel,
                             "BLUE",
                             Component.translatable("pwpwarfare.msg.fob.dismantled.blue", penalty),
                             ChatFormatting.BLUE);
-                } else if (hubTeam.equalsIgnoreCase("RED")) {
+                } else if (penalty > 0 && hubTeam.equalsIgnoreCase("RED")) {
                     data.match.redTickets = Math.max(0, data.match.redTickets - penalty);
                     tellTeam(
                             serverLevel,
@@ -157,15 +157,15 @@ public class HubBlock extends BaseEntityBlock {
                     // врагу, разрушившему ФОБ, — только «+XP» (тикеты ему не видны)
                     com.pigeostudios.pwp.warfare.stats.MatchStatsTracker.get()
                             .recordStructureKilled(serverLevel, pos, hubTeam, true);
-                    int penalty = WarfareConfig.FOB_DESTROY_PENALTY.get();
-                    if (hubTeam.equalsIgnoreCase("BLUE")) {
+                    int penalty = data.match.ticketCost(WarfareConfig.FOB_DESTROY_PENALTY.get());
+                    if (penalty > 0 && hubTeam.equalsIgnoreCase("BLUE")) {
                         data.match.blueTickets = Math.max(0, data.match.blueTickets - penalty);
                         tellTeam(
                                 serverLevel,
                                 "BLUE",
                                 Component.translatable("pwpwarfare.msg.fob.destroyed.blue", penalty),
                                 ChatFormatting.BLUE);
-                    } else if (hubTeam.equalsIgnoreCase("RED")) {
+                    } else if (penalty > 0 && hubTeam.equalsIgnoreCase("RED")) {
                         data.match.redTickets = Math.max(0, data.match.redTickets - penalty);
                         tellTeam(
                                 serverLevel,

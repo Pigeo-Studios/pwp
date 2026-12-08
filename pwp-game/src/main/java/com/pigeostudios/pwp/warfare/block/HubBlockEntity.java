@@ -579,7 +579,7 @@ public class HubBlockEntity extends BlockEntity {
                 com.pigeostudios.pwp.warfare.stats.BuildCredit.dismantledByOwnTeam(level, pos);
                 com.pigeostudios.pwp.warfare.stats.MatchStatsTracker.get().forgetStructure(level, pos);
                 // как в Squad: свои разобрали рацию — без потери тикетов (fobDismantlePenalty, по умолчанию 0)
-                int penalty = WarfareConfig.FOB_DISMANTLE_PENALTY.get();
+                int penalty = data.match.ticketCost(WarfareConfig.FOB_DISMANTLE_PENALTY.get());
                 if (!hubTeam.equals("NEUTRAL") && penalty > 0) {
                     if (hubTeam.equalsIgnoreCase("BLUE")) {
                         data.match.blueTickets = Math.max(0, data.match.blueTickets - penalty);

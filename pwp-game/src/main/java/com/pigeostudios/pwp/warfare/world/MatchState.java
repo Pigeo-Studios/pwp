@@ -22,6 +22,15 @@ public final class MatchState {
     public int redStartTickets = 0;
     public int respawnTimer = 10;
     public int deathTicketCost = 2;
+
+    /**
+     * Сколько тикетов реально снять за потерю (смерть, ФОБ, ралли, техника): в режимах без счёта
+     * («Разминка», «Стрельбище» — {@code GameModes.isUnscored}) — 0. Любое списание тикетов — через этот метод.
+     */
+    public int ticketCost(int cost) {
+        return com.pwp.api.match.GameModes.isUnscored(gameMode) ? 0 : Math.max(0, cost);
+    }
+
     public String blueFaction = "none";
     public String redFaction = "none";
     /** Дивизия команды (этап 6 ROADMAP): id выбранной/запрошенной; "" — выбрать автоматически под режим и карту. */
