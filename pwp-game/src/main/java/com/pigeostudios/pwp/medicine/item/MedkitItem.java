@@ -4,9 +4,9 @@ import com.pigeostudios.pwp.medicine.config.PWPConfig;
 import com.pigeostudios.pwp.medicine.effect.ModEffects;
 import com.pigeostudios.pwp.medicine.item.client.MedkitRenderer;
 import com.pigeostudios.pwp.medicine.sound.ModSounds;
+import com.pigeostudios.pwp.warfare.util.PlayerFeedback;
 import java.util.function.Consumer;
 import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
-import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
@@ -60,8 +60,8 @@ public class MedkitItem extends Item implements GeoItem {
             Player player2 = toHeal = target != null ? target : player;
             if (toHeal.hasEffect(ModEffects.BLEEDING.get())) {
                 if (player.tickCount % 20 == 0) {
-                    player.sendSystemMessage(Component.translatable("pwp_medicine.msg.target_bleeding")
-                            .withStyle(net.minecraft.ChatFormatting.RED));
+                    if (player instanceof net.minecraft.server.level.ServerPlayer sp)
+                        PlayerFeedback.deny(sp, "pwp_medicine.msg.target_bleeding");
                 }
                 return;
             }

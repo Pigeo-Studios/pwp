@@ -18,6 +18,7 @@ import com.pigeostudios.pwp.warfare.item.AGSAmmoItem;
 import com.pigeostudios.pwp.warfare.item.M2AmmoItem;
 import com.pigeostudios.pwp.warfare.item.ModItems;
 import com.pigeostudios.pwp.warfare.network.ResupplyHandler;
+import com.pigeostudios.pwp.warfare.util.PlayerFeedback;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import com.pwp.api.time.GameClock;
 import java.util.Set;
@@ -230,8 +231,7 @@ public class InteractionEvents {
                     if (!data.match.isGameStarted
                             && !com.pigeostudios.pwp.warfare.staging.StagingService.isStaging(data)
                             && !sPlayer.isCreative()) {
-                        sPlayer.sendSystemMessage(Component.translatable("pwpwarfare.message.match_not_started")
-                                .withStyle(ChatFormatting.RED));
+                        PlayerFeedback.deny(sPlayer, "pwpwarfare.message.match_not_started");
                         event.setCanceled(true);
                         return;
                     }
@@ -241,8 +241,7 @@ public class InteractionEvents {
                                 ? sPlayer.getTeam().getName().toUpperCase()
                                 : "";
                         if (!pTeam.equalsIgnoreCase(data.match.invasionDefender)) {
-                            sPlayer.sendSystemMessage(Component.translatable("pwpwarfare.msg.main_supply.setup")
-                                    .withStyle(ChatFormatting.RED));
+                            PlayerFeedback.deny(sPlayer, "pwpwarfare.msg.main_supply.setup");
                             event.setCanceled(true);
                             return;
                         }

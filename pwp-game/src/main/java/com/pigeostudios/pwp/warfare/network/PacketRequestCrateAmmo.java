@@ -2,6 +2,7 @@ package com.pigeostudios.pwp.warfare.network;
 
 import com.pigeostudios.pwp.warfare.config.WarfareConfig;
 import com.pigeostudios.pwp.warfare.entity.SupplyCrateEntity;
+import com.pigeostudios.pwp.warfare.util.PlayerFeedback;
 import java.util.function.Supplier;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.FriendlyByteBuf;
@@ -67,9 +68,7 @@ public class PacketRequestCrateAmmo {
                             }
                             ResupplyHandler.tellRefill(player, r);
                         } else if (!player.isCreative() && crate.getMaterials() < cost) {
-                            player.sendSystemMessage(
-                                    Component.translatable("pwpwarfare.msg.resupply.crate_not_enough", cost)
-                                            .withStyle(ChatFormatting.RED));
+                            PlayerFeedback.deny(player, "pwpwarfare.msg.resupply.crate_not_enough", cost);
                         } else {
                             boolean success = false;
                             if (msg.type == 3) {

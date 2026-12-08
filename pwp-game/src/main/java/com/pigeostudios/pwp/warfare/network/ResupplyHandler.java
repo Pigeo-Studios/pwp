@@ -4,12 +4,11 @@ import com.pigeostudios.pwp.warfare.data.state.WarfareData;
 import com.pigeostudios.pwp.warfare.data.state.WarfareKeys;
 import com.pigeostudios.pwp.warfare.events.GameLogicEvents;
 import com.pigeostudios.pwp.warfare.item.ModItems;
+import com.pigeostudios.pwp.warfare.util.PlayerFeedback;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import java.util.*;
 import java.util.Map.Entry;
-import net.minecraft.ChatFormatting;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
@@ -393,11 +392,11 @@ public class ResupplyHandler {
             applyKitToPlayer(player, kit);
             return;
         }
-        player.sendSystemMessage(Component.translatable(
-                        "pwpwarfare.message.kit_unavailable_spawn",
-                        KitAccess.displayName(kitName),
-                        KitReasonText.withHint(reason))
-                .withStyle(ChatFormatting.RED));
+        PlayerFeedback.deny(
+                player,
+                "pwpwarfare.message.kit_unavailable_spawn",
+                KitAccess.displayName(kitName),
+                KitReasonText.withHint(reason));
         WarfareWorldData.KitInfo unassigned = kits.get(KitAccess.UNASSIGNED);
         if (unassigned != null) {
             applyKitToPlayer(player, unassigned);

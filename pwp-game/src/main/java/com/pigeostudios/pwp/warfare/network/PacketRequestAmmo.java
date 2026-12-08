@@ -3,6 +3,7 @@ package com.pigeostudios.pwp.warfare.network;
 import com.pigeostudios.pwp.warfare.block.HubBlockEntity;
 import com.pigeostudios.pwp.warfare.data.state.WarfareData;
 import com.pigeostudios.pwp.warfare.data.state.WarfareKeys;
+import com.pigeostudios.pwp.warfare.util.PlayerFeedback;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import java.util.function.Supplier;
 import net.minecraft.ChatFormatting;
@@ -98,8 +99,7 @@ public class PacketRequestAmmo {
                                     return;
                                 }
 
-                                player.sendSystemMessage(Component.translatable("pwpwarfare.msg.kit.not_equipped")
-                                        .withStyle(ChatFormatting.RED));
+                                PlayerFeedback.deny(player, "pwpwarfare.msg.kit.not_equipped");
                                 return;
                             case 1:
                                 cost = AGS_COST;
@@ -133,8 +133,7 @@ public class PacketRequestAmmo {
                         }
 
                         if (!player.isCreative() && isOnCooldown) {
-                            player.sendSystemMessage(Component.translatable("pwpwarfare.msg.resupply.supply_cooldown")
-                                    .withStyle(ChatFormatting.RED));
+                            PlayerFeedback.deny(player, "pwpwarfare.msg.resupply.supply_cooldown");
                             return;
                         }
 

@@ -4,6 +4,7 @@ import com.pigeostudios.pwp.warfare.data.state.WarfareData;
 import com.pigeostudios.pwp.warfare.data.state.WarfareKeys;
 import com.pigeostudios.pwp.warfare.events.KitUtil;
 import com.pigeostudios.pwp.warfare.server.FactionDataLoader;
+import com.pigeostudios.pwp.warfare.util.PlayerFeedback;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import com.pwp.api.net.Net;
 import com.pwp.api.net.Validate;
@@ -79,11 +80,11 @@ public record PacketSelectKit(String kitName, Map<String, Integer> slotSelection
         WarfareWorldData.KitInfo kit = kits != null ? kits.get(kitName) : null;
         String reason = kit == null ? KitReasonText.NOT_FOUND : KitAccess.unavailableReason(player, data, kitName, kit);
         if (reason != null) {
-            player.sendSystemMessage(Component.translatable(
-                            "pwpwarfare.message.kit_unavailable",
-                            KitAccess.displayName(kitName),
-                            KitReasonText.withHint(reason))
-                    .withStyle(ChatFormatting.RED));
+            PlayerFeedback.deny(
+                    player,
+                    "pwpwarfare.message.kit_unavailable",
+                    KitAccess.displayName(kitName),
+                    KitReasonText.withHint(reason));
             if (kits != null) PacketRequestKitMenu.sendKitMenu(player, data);
             return;
         }

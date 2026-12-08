@@ -8,6 +8,7 @@ import com.pigeostudios.pwp.warfare.network.PacketHandler;
 import com.pigeostudios.pwp.warfare.network.PacketSyncDownedState;
 import com.pigeostudios.pwp.warfare.sound.ModSounds;
 import com.pigeostudios.pwp.warfare.stats.MatchStatsTracker;
+import com.pigeostudios.pwp.warfare.util.PlayerFeedback;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import com.pwp.api.time.GameClock;
 import net.minecraft.ChatFormatting;
@@ -147,8 +148,7 @@ public class DownedHandler {
     }
 
     private static void tellShooter(ServerPlayer shooter, String key, ServerPlayer victim) {
-        shooter.sendSystemMessage(
-                Component.translatable(key, victim.getScoreboardName()).withStyle(ChatFormatting.RED));
+        PlayerFeedback.deny(shooter, key, victim.getScoreboardName());
     }
 
     /** Кто нокнул и с какого расстояния: к моменту сдачи стрелок может быть мёртв или уже на другом конце карты. */
@@ -382,8 +382,7 @@ public class DownedHandler {
             sendTeamkillWarning(attacker);
             long restrictionUntil = GameClock.worldTicks(attacker.level()) + 20L * 60L * 5L;
             WarfareData.of(attacker).putLong(WarfareKeys.BASE_RESTRICTED_UNTIL, restrictionUntil);
-            attacker.sendSystemMessage(Component.translatable("pwpwarfare.message.teamkill_restrict")
-                    .withStyle(ChatFormatting.RED));
+            PlayerFeedback.deny(attacker, "pwpwarfare.message.teamkill_restrict");
             return;
         }
 
@@ -443,8 +442,7 @@ public class DownedHandler {
 
         player.teleportTo(spawn.getX() + 0.5, spawn.getY(), spawn.getZ() + 0.5);
         long remaining = (restrictedUntil - GameClock.worldTicks(player.level())) / 20L;
-        player.sendSystemMessage(Component.translatable("pwpwarfare.message.teamkill_restrict_remaining", remaining)
-                .withStyle(ChatFormatting.RED));
+        PlayerFeedback.deny(player, "pwpwarfare.message.teamkill_restrict_remaining", remaining);
         player.playNotifySound(net.minecraft.sounds.SoundEvents.ENDERMAN_TELEPORT, SoundSource.MASTER, 1.0F, 1.0F);
     }
 

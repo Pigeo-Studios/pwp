@@ -567,15 +567,13 @@ public class PacketBuildRequest {
                             // Нельзя строить РЭБ внутри уже стоящей сущности РЭБ
                             // (визуал большой — сущность 1x2 хитбоксом не перекрывает место)
                             if (!rebAreaFree(level, msg.pos, mini)) {
-                                player.sendSystemMessage(Component.translatable("pwpwarfare.msg.build.reb_exists")
-                                        .withStyle(ChatFormatting.RED));
+                                PlayerFeedback.deny(player, "pwpwarfare.msg.build.reb_exists");
                                 return;
                             }
 
                             if (!isCreative
                                     && countTeamRebs(level, team) >= (Integer) WarfareConfig.REB_MAX_PER_TEAM.get()) {
-                                player.sendSystemMessage(Component.translatable("pwpwarfare.msg.build.reb_limit")
-                                        .withStyle(ChatFormatting.RED));
+                                PlayerFeedback.deny(player, "pwpwarfare.msg.build.reb_limit");
                                 return;
                             }
 
@@ -730,13 +728,11 @@ public class PacketBuildRequest {
     }
 
     private static void sendBlockedMessage(ServerPlayer player) {
-        player.sendSystemMessage(
-                Component.translatable("pwpwarfare.msg.build.blocked").withStyle(ChatFormatting.RED));
+        PlayerFeedback.deny(player, "pwpwarfare.msg.build.blocked");
     }
 
     private static void sendNoMaterialsMessage(ServerPlayer player, int cost) {
-        player.sendSystemMessage(
-                Component.translatable("pwpwarfare.msg.build.need_mats", cost).withStyle(ChatFormatting.RED));
+        PlayerFeedback.deny(player, "pwpwarfare.msg.build.need_mats", cost);
     }
 
     private static BlockPos getRelativePos(BlockPos start, Direction facing) {

@@ -1,5 +1,6 @@
 package com.pigeostudios.pwp.warfare.network;
 
+import com.pigeostudios.pwp.warfare.util.PlayerFeedback;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import java.util.List;
 import java.util.function.Supplier;
@@ -66,8 +67,7 @@ public class PacketSquadChat {
             }
         } else if (mode == 1) {
             if (senderTeam.equals("NEUTRAL")) {
-                sender.sendSystemMessage(
-                        Component.translatable("pwpwarfare.chat.no_team").withStyle(ChatFormatting.RED));
+                PlayerFeedback.deny(sender, "pwpwarfare.chat.no_team");
                 return;
             }
 
@@ -94,8 +94,7 @@ public class PacketSquadChat {
             }
 
             if (playerSquad == null) {
-                sender.sendSystemMessage(
-                        Component.translatable("pwpwarfare.chat.no_squad").withStyle(ChatFormatting.RED));
+                PlayerFeedback.deny(sender, "pwpwarfare.chat.no_squad");
                 return;
             }
 

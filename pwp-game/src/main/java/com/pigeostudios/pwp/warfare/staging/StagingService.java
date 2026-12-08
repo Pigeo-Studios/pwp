@@ -7,6 +7,7 @@ import com.pigeostudios.pwp.warfare.network.PacketHandler;
 import com.pigeostudios.pwp.warfare.network.ResupplyHandler;
 import com.pigeostudios.pwp.warfare.server.FactionDataLoader;
 import com.pigeostudios.pwp.warfare.squad.SquadActions;
+import com.pigeostudios.pwp.warfare.util.PlayerFeedback;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import com.pwp.api.time.GameClock;
 import java.util.HashMap;
@@ -230,8 +231,7 @@ public final class StagingService {
         BlockPos spawn =
                 TeamBalance.BLUE.equals(target) ? data.match.blueSpawns.get(dim) : data.match.redSpawns.get(dim);
         if (spawn == null) {
-            player.sendSystemMessage(
-                    Component.translatable("pwpwarfare.main.no_spawn").withStyle(ChatFormatting.RED));
+            PlayerFeedback.deny(player, "pwpwarfare.main.no_spawn");
             return;
         }
         if (data.match.isGameStarted || isStaging(data)) {

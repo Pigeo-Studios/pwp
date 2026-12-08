@@ -9,6 +9,7 @@ import com.pigeostudios.pwp.warfare.events.DownedHandler;
 import com.pigeostudios.pwp.warfare.events.GameLogicEvents;
 import com.pigeostudios.pwp.warfare.match.SpawnRules;
 import com.pigeostudios.pwp.warfare.server.FactionDataLoader;
+import com.pigeostudios.pwp.warfare.util.PlayerFeedback;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import com.pwp.api.net.Net;
 import com.pwp.api.util.RequestGuard;
@@ -63,7 +64,7 @@ public record PacketRespawnRequest(String type) implements Net.C2S {
                 WarfareData.of(player).getBoolean(WarfareKeys.IS_DOWNED),
                 com.pigeostudios.pwp.warfare.events.DownedHandler.isKickedForTeamkills(player)));
         if (denied != null) {
-            player.sendSystemMessage(Component.translatable(denied).withStyle(ChatFormatting.RED));
+            PlayerFeedback.deny(player, denied);
             return;
         }
         // таймер возрождения — на сервере (нок = «сдаться», его не держим)
@@ -177,22 +178,19 @@ public record PacketRespawnRequest(String type) implements Net.C2S {
                 WarfareWorldData.Squad mySquad = getPlayerSquad(pName, data);
                 if (mySquad != null && mySquad.rallyPos != null) {
                     if (mySquad.isRallyBlocked && !player.isCreative()) {
-                        player.sendSystemMessage(Component.translatable("pwpwarfare.msg.spawn.rally_threat")
-                                .withStyle(ChatFormatting.RED));
+                        PlayerFeedback.deny(player, "pwpwarfare.msg.spawn.rally_threat");
                         return;
                     }
 
                     String rallyDim = mySquad.rallyDimension != null ? mySquad.rallyDimension : "minecraft:overworld";
                     if (!rallyDim.equals(currentDim)) {
-                        player.sendSystemMessage(Component.translatable("pwpwarfare.msg.spawn.rally_other_dim")
-                                .withStyle(ChatFormatting.RED));
+                        PlayerFeedback.deny(player, "pwpwarfare.msg.spawn.rally_other_dim");
                         return;
                     }
 
                     if (!level.isLoaded(mySquad.rallyPos)
                             || !(level.getBlockState(mySquad.rallyPos).getBlock() instanceof RallyPointBlock)) {
-                        player.sendSystemMessage(Component.translatable("pwpwarfare.msg.spawn.rally_destroyed")
-                                .withStyle(ChatFormatting.RED));
+                        PlayerFeedback.deny(player, "pwpwarfare.msg.spawn.rally_destroyed");
                         return;
                     }
 
@@ -219,16 +217,15 @@ public record PacketRespawnRequest(String type) implements Net.C2S {
                                 && level.isLoaded(reqPos)
                                 && level.getBlockEntity(reqPos) instanceof HubBlockEntity radio
                                 && !radio.spawnAllowed()) {
-                            player.sendSystemMessage(Component.translatable(
-                                            radio.isBurning()
-                                                    ? "pwpwarfare.msg.spawn.fob_burning"
-                                                    : "pwpwarfare.msg.spawn.fob_damaged")
-                                    .withStyle(ChatFormatting.RED));
+                            PlayerFeedback.deny(
+                                    player,
+                                    radio.isBurning()
+                                            ? "pwpwarfare.msg.spawn.fob_burning"
+                                            : "pwpwarfare.msg.spawn.fob_damaged");
                             return;
                         }
                         if ((h.isBlocked || enemyCount >= hubEnemiesReq) && !player.isCreative()) {
-                            player.sendSystemMessage(Component.translatable("pwpwarfare.msg.spawn.fob_threat")
-                                    .withStyle(ChatFormatting.RED));
+                            PlayerFeedback.deny(player, "pwpwarfare.msg.spawn.fob_threat");
                             return;
                         }
 
@@ -237,8 +234,7 @@ public record PacketRespawnRequest(String type) implements Net.C2S {
                         if (spawnCosts) {
                             level.getChunkSource().getChunk(reqPos.getX() >> 4, reqPos.getZ() >> 4, true);
                             if (!(level.getBlockEntity(reqPos) instanceof HubBlockEntity hubBe)) {
-                                player.sendSystemMessage(Component.translatable("pwpwarfare.msg.spawn.fob_missing")
-                                        .withStyle(ChatFormatting.RED));
+                                PlayerFeedback.deny(player, "pwpwarfare.msg.spawn.fob_missing");
                                 return;
                             }
 
@@ -291,8 +287,7 @@ public record PacketRespawnRequest(String type) implements Net.C2S {
                     com.pigeostudios.pwp.warfare.stats.MatchStatsTracker.get().recordSpawnOn(player, spawnOwner);
                 }
             } else {
-                player.sendSystemMessage(Component.translatable("pwpwarfare.msg.spawn.unavailable")
-                        .withStyle(ChatFormatting.RED));
+                PlayerFeedback.deny(player, "pwpwarfare.msg.spawn.unavailable");
             }
         }
     }
