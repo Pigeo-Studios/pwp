@@ -12,6 +12,9 @@ import zipfile
 sys.stdout.reconfigure(encoding="utf-8")
 
 SRG = re.compile(rb"[mf]_\d+_")
+# Без рефмапа по устройству: все миксины remap = false, ванильные цели названы и mcp-, и SRG-именем
+# (форк PiP-прицелов, как у оригинала). SRG-имена в классах миксинов всё равно обязательны.
+NO_REFMAP = ("tacz-pip-scope-",)
 bad = 0
 for jar in sorted(glob.glob("*/build/libs/*.jar")):
     if "core-service" in jar or jar.endswith("-sources.jar"):
@@ -24,7 +27,7 @@ for jar in sorted(glob.glob("*/build/libs/*.jar")):
         refmaps = [n for n in names if n.endswith(".refmap.json")]
         mc = re.search(r"MixinConfigs: ?([^\r\n]+)", manifest)
         problems = []
-        if mixins and not refmaps:
+        if mixins and not refmaps and not any(p in jar for p in NO_REFMAP):
             problems.append("нет рефмапа")
         if mixins and not mc:
             problems.append("нет MixinConfigs")

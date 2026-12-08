@@ -95,7 +95,7 @@ public class HubBlockEntity extends BlockEntity {
     }
 
     /**
-     * Урон от взрыва или пули (свои рацию не бьют — {@code FobDamageEvents}). Рация на нуле не исчезает, а горит
+     * Урон от взрыва или пули (свои рацию не бьют — {@code StructureFireEvents}). Рация на нуле не исчезает, а горит
      * ({@link FobRadio}); горящую огнём больше не добить — только догорит или её отстроят.
      */
     public void takeDamage(ServerLevel level, float amount) {

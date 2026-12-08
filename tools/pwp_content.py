@@ -371,7 +371,7 @@ def require(d: dict, keys, where: str):
 # В описании и имени кита {x} — подпись переменной (у ствола — его name). [slots] в ките: "14" = false убирает
 # слот шаблона, "14" = { item = … } заменяет (resupply/saveNbt — из шаблона, если не заданы).
 KIT_RESERVED = {"role", "slots", "slotSkins", *KIT_FIELDS}
-# laser — слот лазера/фонаря TaCZ (PEQ-15, Nightstick…; луч света — мод TACZ Open Lights, docs/LAYERS_PLAN.md п. 6.1)
+# laser — слот лазера/фонаря TaCZ (PEQ-15, Nightstick…; луча света нет: TACZ Open Lights убран 07.12, docs/LAYERS_PLAN.md п. 6.1)
 ATTACH = (("scope", "AttachmentSCOPE"), ("muzzle", "AttachmentMUZZLE"), ("grip", "AttachmentGRIP"),
           ("stock", "AttachmentSTOCK"), ("laser", "AttachmentLASER"))
 GUN_KEYS = {"gun", "mag", "mode", "label", "title", *(k for k, _ in ATTACH)}

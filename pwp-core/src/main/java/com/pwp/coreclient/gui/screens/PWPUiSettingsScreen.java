@@ -149,20 +149,59 @@ public class PWPUiSettingsScreen extends Screen {
         int rowH = d == Fit.Density.COMPACT ? Spacing.SETTING_ROW_H_COMPACT : Spacing.SETTING_ROW_H;
         int gap = Spacing.XXS;
         List<UiSettings.Setting> list = UiSettings.settings(categories.get(selected));
-        int total = list.size() * (rowH + gap);
+        // заголовок раздела — ряд той же высоты; перед не первым — отступ; подраздел — подзаголовок с отступом
+        int total = 0;
+        for (int i = 0; i < list.size(); i++) {
+            if (UiSettings.startsSection(list, i)) total += (i == 0 ? 0 : Spacing.SM) + rowH + gap;
+            else if (UiSettings.startsSubsection(list, i)) total += Spacing.XS;
+            if (UiSettings.startsSubsection(list, i)) total += rowH + gap;
+            total += rowH + gap;
+        }
         int w = rows.contentWidth(total);
-        int ctrlW = SettingsLayout.controlWidth(
-                w,
-                Spacing.SM,
-                Spacing.SETTING_CONTROL_MIN_W,
-                Spacing.SETTING_CONTROL_MAX_W,
-                Spacing.SETTING_LABEL_MIN_W);
+        int indent = Spacing.LG;
+        int y = 0;
+        int stripe = 0;
+        int guideTop = -1; // верх линии текущего подраздела
         for (int i = 0; i < list.size(); i++) {
             UiSettings.Setting s = list.get(i);
-            Rect row = Rect.of(0, i * (rowH + gap), w, rowH);
+            boolean newSection = UiSettings.startsSection(list, i);
+            boolean newSub = UiSettings.startsSubsection(list, i);
+            if (guideTop >= 0 && (newSection || newSub || s.subsectionKey() == null)) {
+                rows.place(
+                        new SubsectionGuide(), Rect.of(Spacing.XS, guideTop, indent - Spacing.XS, y - gap - guideTop));
+                guideTop = -1;
+            }
+            if (newSection) {
+                if (i > 0) y += Spacing.SM;
+                rows.place(new SectionHeader(Component.translatable(s.sectionKey())), Rect.of(0, y, w, rowH));
+                y += rowH + gap;
+                stripe = 0;
+            } else if (newSub) {
+                y += Spacing.XS;
+            }
+            if (newSub) {
+                rows.place(
+                        new SubsectionHeader(Component.translatable(s.subsectionKey())),
+                        Rect.of(Spacing.XS, y, w - Spacing.XS, rowH));
+                guideTop = y + rowH / 2; // линия — от подписи подраздела вниз вдоль его рядов
+                y += rowH + gap;
+                stripe = 0;
+            }
+            int x = s.subsectionKey() != null ? indent : 0;
+            Rect row = Rect.of(x, y, w - x, rowH);
+            int ctrlW = SettingsLayout.controlWidth(
+                    row.w(),
+                    Spacing.SM,
+                    Spacing.SETTING_CONTROL_MIN_W,
+                    Spacing.SETTING_CONTROL_MAX_W,
+                    Spacing.SETTING_LABEL_MIN_W);
             Rect[] parts = Flow.row(row, Spacing.SM, Flow.Justify.START, Flow.flex(1), ctrlW);
-            rows.place(new SettingLabel(s, i % 2 == 1, parts[0].w()), row);
+            rows.place(new SettingLabel(s, stripe++ % 2 == 1, parts[0].w()), row);
             rows.place(control(s), parts[1]);
+            y += rowH + gap;
+        }
+        if (guideTop >= 0) {
+            rows.place(new SubsectionGuide(), Rect.of(Spacing.XS, guideTop, indent - Spacing.XS, y - gap - guideTop));
         }
     }
 
@@ -279,6 +318,77 @@ public class PWPUiSettingsScreen extends Screen {
     public boolean mouseScrolled(double mx, double my, double delta) {
         if (layer.mouseScrolled(mx, my, delta)) return true;
         return super.mouseScrolled(mx, my, delta);
+    }
+
+    /** Заголовок раздела внутри вкладки ({@link UiSettings.Setting#sectionKey()}). */
+    private static final class SectionHeader extends UIWidget {
+        private final Component title;
+
+        SectionHeader(Component title) {
+            super(0, 0, 0, 0);
+            this.title = title;
+        }
+
+        @Override
+        public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+            Rect r = bounds();
+            var font = font();
+            int ty = r.y() + r.h() - font.lineHeight - Spacing.XXS;
+            UIDraw.sectionTitle(
+                    g,
+                    font,
+                    Rect.of(r.x() + Spacing.XS, ty, r.w() - Spacing.XS, font.lineHeight),
+                    title,
+                    PWPTheme.Text.HEADING,
+                    opacity);
+            UIDraw.rect(g, Rect.of(r.x(), r.bottom() - 1, r.w(), 1), UIDraw.fade(Styles.Setting.ROW_DIVIDER, opacity));
+        }
+    }
+
+    /** Подзаголовок подраздела ({@link UiSettings.Setting#subsectionKey()}): со сдвигом, «ветка» от раздела. */
+    private static final class SubsectionHeader extends UIWidget {
+        private final Component title;
+
+        SubsectionHeader(Component title) {
+            super(0, 0, 0, 0);
+            this.title = title;
+        }
+
+        @Override
+        public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+            Rect r = bounds();
+            var font = font();
+            int cy = r.y() + r.h() / 2;
+            int line = UIDraw.fade(Styles.Control.ACCENT_BAR, opacity * 0.6F);
+            // «┌─» к подписи; вниз вдоль рядов линию тянет SubsectionGuide
+            UIDraw.rect(g, Rect.of(r.x(), cy, Spacing.SM, 1), line);
+            int tx = r.x() + Spacing.SM + Spacing.XS;
+            UIDraw.text(
+                    g,
+                    font,
+                    UIDraw.ellipsize(font, title, r.right() - tx),
+                    tx,
+                    cy - font.lineHeight / 2 + 1,
+                    UIDraw.fade(PWPTheme.Text.ACCENT, opacity),
+                    true);
+            UIDraw.rect(
+                    g,
+                    Rect.of(tx, r.bottom() - 1, r.right() - tx, 1),
+                    UIDraw.fade(Styles.Setting.ROW_DIVIDER, opacity));
+        }
+    }
+
+    /** Вертикальная линия слева от рядов подраздела: видно, что они вложены. */
+    private static final class SubsectionGuide extends UIWidget {
+        SubsectionGuide() {
+            super(0, 0, 0, 0);
+        }
+
+        @Override
+        public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+            Rect r = bounds();
+            UIDraw.rect(g, Rect.of(r.x(), r.y(), 1, r.h()), UIDraw.fade(Styles.Control.ACCENT_BAR, opacity * 0.6F));
+        }
     }
 
     /** Подпись ряда: «…» по ширине, акцент — если значение не по умолчанию, тултип с описанием. */

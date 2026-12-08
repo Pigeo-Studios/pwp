@@ -57,6 +57,8 @@ public class ClientModEvents {
     public static void onClientSetup(FMLClientSetupEvent event) {
         // настройки карты/HUD в реестре интерфейса core-client (значения из файла применятся сами)
         WarfareUiSettings.init();
+        // вкладка «Графика»: PiP-прицелы (мод tacz_pip_scope, если стоит) — пишет в его конфиг
+        event.enqueueWork(PipScopeSettings::init);
         // режим для дальтоников (docs/COLORBLIND.md): цвета смысла WTheme и значки карты — по палитре TeamColors
         com.pwp.coreclient.gui.theme.TeamColors.onChange(
                 com.pigeostudios.pwp.warfare.client.gui.ui.WTheme::refreshPalette);

@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * Воронки Explosion Overhaul (ванильные взрывы и TaCZ) копают блоки сами, мимо калькулятора взрыва; спрашивают только
- * свой чёрный список. Блок, который {@link BlastGuard} бережёт, для воронки — «в чёрном списке». Обновил Explosion
+ * свой чёрный список. Воронка копает только грунт ({@link BlastGuard#craterBreaks}): дом и камень для неё — «в чёрном списке». Обновил Explosion
  * Overhaul — сверь {@code ExplosionOverhaul.isBlockBlacklisted/isBlockStateBlacklisted} (зовут CraterDeformer и
  * AsyncCraterManager).
  */
@@ -26,7 +26,7 @@ public abstract class ExplosionOverhaulCraterMixin {
             remap = false,
             require = 0)
     private static void pwp$spareBlock(Block block, CallbackInfoReturnable<Boolean> cir) {
-        if (!BlastGuard.explosionBreaks(block.defaultBlockState())) cir.setReturnValue(true);
+        if (!BlastGuard.craterBreaks(block.defaultBlockState())) cir.setReturnValue(true);
     }
 
     @Inject(
@@ -36,6 +36,6 @@ public abstract class ExplosionOverhaulCraterMixin {
             remap = false,
             require = 0)
     private static void pwp$spareState(BlockState state, CallbackInfoReturnable<Boolean> cir) {
-        if (!BlastGuard.explosionBreaks(state)) cir.setReturnValue(true);
+        if (!BlastGuard.craterBreaks(state)) cir.setReturnValue(true);
     }
 }

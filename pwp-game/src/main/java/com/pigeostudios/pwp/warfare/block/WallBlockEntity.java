@@ -1,6 +1,7 @@
 package com.pigeostudios.pwp.warfare.block;
 
 import com.pigeostudios.pwp.warfare.build.BuildStages;
+import com.pigeostudios.pwp.warfare.build.StructureFire;
 import com.pigeostudios.pwp.warfare.config.WarfareConfig;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import com.pwp.api.time.GameClock;
@@ -219,6 +220,48 @@ public class WallBlockEntity extends BlockEntity {
                 }
             }
         }
+    }
+
+    /** Ключ всей стены (одинаковый у всех её блоков): огонь бьёт стену один раз, а не каждый блок. */
+    public long structureKey() {
+        long key = this.worldPosition.asLong();
+        for (BlockPos p : this.linkedWalls) key = Math.min(key, p.asLong());
+        return key;
+    }
+
+    /**
+     * Износ от огня ({@code StructureFireEvents}, правило {@link StructureFire}): как подкоп врага — стадии оседают,
+     * свои досыпают лопатой, на нуле стена рушится без возврата материалов. Недостроенную огонь отбрасывает назад.
+     * Стена из нескольких блоков изнашивается вместе.
+     */
+    public void takeFire(float wear) {
+        if (!(this.level instanceof ServerLevel server)) return;
+        int max = this.getMaxProgress();
+        int step = StructureFire.dismantleStep(wear, max);
+        if (step <= 0) return;
+        BlockState state = this.getBlockState();
+        boolean constructed = state.hasProperty(WallBlock.CONSTRUCTED) && state.getValue(WallBlock.CONSTRUCTED);
+        this.addFire(step, constructed);
+        if (this.isMultiWall) {
+            for (BlockPos link : this.linkedWalls) {
+                if (!link.equals(this.worldPosition)
+                        && server.isLoaded(link)
+                        && server.getBlockEntity(link) instanceof WallBlockEntity w) w.addFire(step, constructed);
+            }
+        }
+        if (constructed && this.dismantleProgress >= max) {
+            this.dismantleProgress = max;
+            this.dismantleMultiplier = 0.5F; // как подкоп врага: без возврата материалов и снятия очков стройки
+            this.handleDismantleComplete(server, this.worldPosition, state);
+            return;
+        }
+        server.sendBlockUpdated(this.worldPosition, state, state, 3);
+    }
+
+    private void addFire(int step, boolean constructed) {
+        if (constructed) this.dismantleProgress = Math.min(this.getMaxProgress(), this.dismantleProgress + step);
+        else this.currentProgress = Math.max(0, this.currentProgress - step);
+        this.setChanged();
     }
 
     // Тик строительства и демонтажа - обновляет прогресс, завершает по достижении максимума

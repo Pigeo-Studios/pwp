@@ -84,6 +84,10 @@ public class LobbyRangeScreen extends Screen {
     private Rect statusRect = Rect.of(0, 0, 0, 0);
     private final List<UIWidget> dynamic = new ArrayList<>();
     private int laidOutFor = -1;
+    /** Имена фракций под флагами влезают целиком (иначе — только флаги, имя при наведении и над списком). */
+    private boolean flagNames = true;
+    /** Фракция под мышью в этом кадре — для подсказки с именем. */
+    private String hoveredFaction;
 
     public LobbyRangeScreen(Screen parent) {
         this(parent, false);
@@ -165,7 +169,7 @@ public class LobbyRangeScreen extends Screen {
                             font.width(Component.translatable("gui.pwpwarfare.lobby_range.mode.gear")),
                             font.width(Component.translatable("gui.pwpwarfare.lobby_range.mode.vehicles")))
                     + Spacing.ICON_SIZE
-                    + 24;
+                    + 40;
             Rect row = v[1];
             modeRect = Rect.of(row.x(), row.y() + (row.h() - actionH) / 2, 2 * modeW + Spacing.XS, actionH);
             int fx = modeRect.right() + Spacing.SM;
@@ -256,7 +260,13 @@ public class LobbyRangeScreen extends Screen {
 
     /** «Снаряжение» | «Техника». */
     private void layoutModes() {
-        int bw = Math.min(Spacing.BUTTON_WIDTH + Spacing.LG, modeRect.w() / 2);
+        // вкладка не уже своей надписи (иначе «Снаряжен…»)
+        int need = Math.max(
+                        font.width(Component.translatable("gui.pwpwarfare.lobby_range.mode.gear")),
+                        font.width(Component.translatable("gui.pwpwarfare.lobby_range.mode.vehicles")))
+                + Spacing.ICON_SIZE
+                + 40;
+        int bw = Math.min(Math.max(Spacing.BUTTON_WIDTH + Spacing.LG, need), (modeRect.w() - Spacing.XS) / 2);
         Rect[] r = Flow.row(modeRect, Spacing.XS, Flow.Justify.START, bw, bw, Flow.flex(1));
         dyn(new UIButton(Component.translatable("gui.pwpwarfare.lobby_range.mode.gear"), () -> setMode(Mode.GEAR))
                         .icon(UIIcon.DIRECT_COMBAT)
@@ -282,6 +292,8 @@ public class LobbyRangeScreen extends Screen {
         if (fs.isEmpty()) return;
         int n = fs.size();
         int tw = Math.min(96, (flagsRect.w() - Spacing.XS * (n - 1)) / n);
+        // имена под флагами — у всех или ни у кого
+        flagNames = fs.stream().allMatch(f -> font.width(LobbyText.faction(str(f, "id"))) <= tw - 4);
         for (int i = 0; i < n; i++) {
             String id = str(fs.get(i), "id");
             dyn(new FlagTab(id))
@@ -465,10 +477,16 @@ public class LobbyRangeScreen extends Screen {
             boolean h = isMouseOver(mx, my);
             hover = UISound.hoverEdge(hover, h && !sel);
             UIDraw.glass(g, b, opacity(), sel || h);
-            int fh = Math.max(10, b.h() - font.lineHeight - 8);
+            if (h) hoveredFaction = id;
+            Component name = LobbyText.faction(id);
+            // имя — только целиком (обрубки «Гер…» хуже, чем ничего): не влезло — флаг крупнее, имя в подсказке
+            // при наведении и в строке над списком
+            boolean named = flagNames;
+            int fh = Math.max(10, b.h() - (named ? font.lineHeight + 8 : 6));
             int fw = Math.min(b.w() - 6, fh * 64 / 36);
             fh = fw * 36 / 64;
-            Rect fr = Rect.of(b.x() + (b.w() - fw) / 2, b.y() + 3, fw, fh);
+            int fy = named ? b.y() + 3 : b.y() + (b.h() - fh) / 2;
+            Rect fr = Rect.of(b.x() + (b.w() - fw) / 2, fy, fw, fh);
             if (flag != null) {
                 RenderSystem.enableBlend();
                 g.blit(flag, fr.x(), fr.y(), fr.w(), fr.h(), 0, 0, 64, 36, 64, 36);
@@ -477,15 +495,15 @@ public class LobbyRangeScreen extends Screen {
             } else {
                 UIDraw.rect(g, fr, 0x66000000);
             }
-            Component name = LobbyText.faction(id);
-            FormattedCharSequence line = cut(font, name, b.w() - 4);
-            int lw = font.width(line);
-            g.drawString(
-                    font,
-                    line,
-                    b.x() + (b.w() - lw) / 2,
-                    b.bottom() - font.lineHeight - 2,
-                    sel ? PWPTheme.Colors.TEXT_ACCENT : PWPTheme.Colors.TEXT_SECONDARY);
+            if (named) {
+                int lw = font.width(name);
+                g.drawString(
+                        font,
+                        name,
+                        b.x() + (b.w() - lw) / 2,
+                        b.bottom() - font.lineHeight - 2,
+                        sel ? PWPTheme.Colors.TEXT_ACCENT : PWPTheme.Colors.TEXT_SECONDARY);
+            }
             if (sel) UIDraw.outline(g, b, PWPTheme.Colors.ACCENT);
         }
 
@@ -595,14 +613,15 @@ public class LobbyRangeScreen extends Screen {
             return Component.translatable("gui.pwpwarfare.lobby_range.lobby_only");
         if (!data.has("ready") || !data.get("ready").getAsBoolean())
             return Component.translatable("gui.pwpwarfare.lobby_range.loading");
+        // имя выбранной фракции — первым: под флагами его может не быть
+        Component f = LobbyText.faction(faction).copy().withStyle(s -> s.withColor(PWPTheme.Colors.TEXT_PRIMARY));
         if (mode == Mode.VEHICLES) {
             if (list(currentFaction(), "vehicles").isEmpty())
                 return Component.translatable("gui.pwpwarfare.lobby_range.no_vehicles");
-            return Component.translatable(
-                    "gui.pwpwarfare.lobby_range.hint_vehicles", LobbyRange.HULLS[0][1], LobbyRange.maxHullDistance());
+            return Component.translatable("gui.pwpwarfare.lobby_range.hint_vehicles", f);
         }
         return Component.translatable(
-                "gui.pwpwarfare.lobby_range.hint", LobbyRange.DISTANCES[0], LobbyRange.maxDistance());
+                "gui.pwpwarfare.lobby_range.hint", f, LobbyRange.DISTANCES[0], LobbyRange.maxDistance());
     }
 
     /** Строка в подвале: своя машина и занятые площадки. */
@@ -632,14 +651,20 @@ public class LobbyRangeScreen extends Screen {
             g.drawString(font, line, hintRect.x(), y, PWPTheme.Colors.TEXT_SECONDARY);
             y += font.lineHeight + 2;
         }
-        Component st = status();
-        g.drawString(
-                font,
-                cut(font, st, statusRect.w()),
-                statusRect.x() + Spacing.XS,
-                statusRect.y() + (statusRect.h() - font.lineHeight) / 2,
-                PWPTheme.Colors.TEXT_SECONDARY);
+        // подвал: строка, а длинное (имя машины) — в две строки, третья не влезет
+        int sw = Math.max(0, statusRect.w() - Spacing.XS);
+        List<FormattedCharSequence> st = font.split(status(), sw);
+        int shown = Math.min(2, st.size());
+        int lh = font.lineHeight + 1;
+        int sy = statusRect.y() + (statusRect.h() - shown * lh + 1) / 2;
+        for (int i = 0; i < shown; i++) {
+            FormattedCharSequence line = i == 1 && st.size() > 2 ? cutEllipsis(font, st, sw) : st.get(i);
+            g.drawString(font, line, statusRect.x() + Spacing.XS, sy + i * lh, PWPTheme.Colors.TEXT_SECONDARY);
+        }
+        hoveredFaction = null;
         layer.render(g, mouseX, mouseY, partialTick, width, height);
+        if (hoveredFaction != null && !flagNames)
+            g.renderTooltip(font, LobbyText.faction(hoveredFaction), mouseX, mouseY);
     }
 
     @Override

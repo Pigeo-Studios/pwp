@@ -27,6 +27,6 @@ public abstract class EntityShouldBlockExplodeMixin {
             BlockState state,
             float power,
             CallbackInfoReturnable<Boolean> cir) {
-        if (cir.getReturnValueZ() && !BlastGuard.explosionBreaks(state)) cir.setReturnValue(false);
+        if (cir.getReturnValueZ() && !BlastGuard.explosionBreaks(explosion, pos, state)) cir.setReturnValue(false);
     }
 }

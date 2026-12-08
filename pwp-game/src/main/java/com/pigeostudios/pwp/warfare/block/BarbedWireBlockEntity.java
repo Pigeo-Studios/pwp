@@ -1,6 +1,7 @@
 package com.pigeostudios.pwp.warfare.block;
 
 import com.pigeostudios.pwp.warfare.build.BuildStages;
+import com.pigeostudios.pwp.warfare.build.StructureFire;
 import com.pigeostudios.pwp.warfare.config.WarfareConfig;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import com.pwp.api.time.GameClock;
@@ -182,6 +183,44 @@ public class BarbedWireBlockEntity extends BlockEntity {
     }
 
     // Тик строительства и демонтажа - обновляет прогресс, завершает по достижении MAX_PROGRESS
+    /** Ключ всей колючки (одинаковый у всех её блоков): огонь бьёт её один раз, а не каждый блок. */
+    public long structureKey() {
+        long key = this.worldPosition.asLong();
+        for (BlockPos p : this.linkedWires) key = Math.min(key, p.asLong());
+        return key;
+    }
+
+    /** Износ от огня — как у стены ({@link WallBlockEntity#takeFire}). */
+    public void takeFire(float wear) {
+        if (!(this.level instanceof ServerLevel server)) return;
+        int step = StructureFire.dismantleStep(wear, 1200);
+        if (step <= 0) return;
+        BlockState state = this.getBlockState();
+        boolean constructed =
+                state.hasProperty(BarbedWireBlock.CONSTRUCTED) && state.getValue(BarbedWireBlock.CONSTRUCTED);
+        this.addFire(step, constructed);
+        if (this.isMultiWire) {
+            for (BlockPos link : this.linkedWires) {
+                if (!link.equals(this.worldPosition)
+                        && server.isLoaded(link)
+                        && server.getBlockEntity(link) instanceof BarbedWireBlockEntity w) w.addFire(step, constructed);
+            }
+        }
+        if (constructed && this.dismantleProgress >= 1200) {
+            this.dismantleProgress = 1200;
+            this.dismantleMultiplier = 0.5F;
+            this.handleDismantleComplete(server, this.worldPosition, state);
+            return;
+        }
+        server.sendBlockUpdated(this.worldPosition, state, state, 3);
+    }
+
+    private void addFire(int step, boolean constructed) {
+        if (constructed) this.dismantleProgress = Math.min(1200, this.dismantleProgress + step);
+        else this.currentProgress = Math.max(0, this.currentProgress - step);
+        this.setChanged();
+    }
+
     public static void tick(Level level, BlockPos pos, BlockState state, BarbedWireBlockEntity entity) {
         if (!level.isClientSide) {
             boolean constructed = (Boolean) state.getValue(BarbedWireBlock.CONSTRUCTED);

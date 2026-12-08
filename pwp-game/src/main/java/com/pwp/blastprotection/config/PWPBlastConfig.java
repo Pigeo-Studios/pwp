@@ -6,8 +6,8 @@ import net.minecraftforge.common.ForgeConfigSpec.Builder;
 import net.minecraftforge.common.ForgeConfigSpec.DoubleValue;
 
 /**
- * {@code pwpblast.toml}: что взрывы и снаряды делают с блоками. Правило — {@code BlastRules} (pwp-logic). Ключи доли
- * уцелевших названы заново (раньше были множители): старые файлы на серверах получат новые значения по умолчанию.
+ * {@code pwpblast.toml}: что взрывы и снаряды делают с блоками. Правило — {@code BlastRules} (pwp-logic). Старые ключи
+ * долей уцелевших ({@code softSurvival} и др.) больше не читаются: Forge их выбросит при следующем сохранении.
  */
 public class PWPBlastConfig {
     public static final Builder BUILDER = new Builder();
@@ -21,17 +21,14 @@ public class PWPBlastConfig {
                     "Постройки PWP (ФОБ, стены, колючка, станции, установки) взрывы и снаряды не сносят. Ралли сносится.")
             .define("structuresImmune", true);
 
-    public static final DoubleValue SOFT_SURVIVAL = BUILDER.comment(
-                    "Доля уцелевших блоков земли, песка, гравия, снега во взрыве (0 — всё сносится, 1 — ничего).")
-            .defineInRange("softSurvival", 0.7, 0.0, 1.0);
+    public static final DoubleValue BREACH_SCALE = BUILDER.comment(
+                    "Размер пробоин от взрывов в мире (1 — по умолчанию: фугас автопушки бьёт только блок, в который попал, и тот",
+                    "вылетает с нескольких попаданий; танковый — дыра около 3×3, бомба — воронка; 0 — взрывы мир не ломают).")
+            .defineInRange("breachScale", 1.0, 0.0, 3.0);
 
-    public static final DoubleValue HARD_SURVIVAL = BUILDER.comment(
-                    "Доля уцелевших блоков камня, дерева, терракоты, льда и тега pwpblast:hard_blast во взрыве.")
-            .defineInRange("hardSurvival", 0.85, 0.0, 1.0);
-
-    public static final DoubleValue OTHER_SURVIVAL = BUILDER.comment(
-                    "Доля уцелевших прочих блоков (бетон, кирпич, стекло, шерсть…) во взрыве.")
-            .defineInRange("otherSurvival", 0.8, 0.0, 1.0);
+    public static final BooleanValue GROUND_CRATERS = BUILDER.comment(
+                    "Воронки Explosion Overhaul в грунте (земля, песок, гравий, снег). Дома и камень воронки не копают.")
+            .define("groundCraters", true);
 
     public static final BooleanValue DIRECT_HITS_BREAK_BLOCKS = BUILDER.comment(
                     "Прямое попадание снаряда (пушка БТР, танк, ракета, бомба, C4) выбивает блок и без взрыва.",

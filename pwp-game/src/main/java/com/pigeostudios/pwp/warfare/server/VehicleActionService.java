@@ -161,6 +161,8 @@ public final class VehicleActionService {
         if (v == null) return null;
         // машина PWP или машина танкодрома лобби (без команды: меню J — «Починить»/«Вернуть»)
         if (!WarfareData.of(v).contains(WarfareKeys.VEHICLE_TEAM) && !LobbyRangeService.isVehicle(v)) return null;
+        // постройка-установка (ДШК, АГС, «Корнет», миномёт, РЭБ) — не техника: ни закрепления, ни замка, ни ролей
+        if (Emplacements.is(v)) return null;
         if (p.getVehicle() != v && p.distanceTo(v) > MAX_DIST) return null;
         return v;
     }

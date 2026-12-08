@@ -1,6 +1,7 @@
 package com.pigeostudios.pwp.warfare.block;
 
 import com.pigeostudios.pwp.warfare.build.BuildStages;
+import com.pigeostudios.pwp.warfare.build.StructureFire;
 import com.pigeostudios.pwp.warfare.client.ClientHooks;
 import com.pigeostudios.pwp.warfare.config.WarfareConfig;
 import com.pigeostudios.pwp.warfare.data.state.WarfareData;
@@ -116,6 +117,30 @@ public class VehicleStationBlockEntity extends BlockEntity {
         if (this.level != null) {
             this.level.sendBlockUpdated(this.worldPosition, this.getBlockState(), this.getBlockState(), 3);
         }
+    }
+
+    /** Износ от огня — как у стены ({@link WallBlockEntity#takeFire}): ниже полной стадии станция не работает. */
+    public void takeFire(float wear) {
+        if (!(this.level instanceof ServerLevel server)) return;
+        int step = StructureFire.dismantleStep(wear, MAX_PROGRESS);
+        if (step <= 0) return;
+        BlockState state = this.getBlockState();
+        boolean constructed =
+                state.hasProperty(VehicleStationBlock.CONSTRUCTED) && state.getValue(VehicleStationBlock.CONSTRUCTED);
+        if (!constructed) {
+            this.currentProgress = Math.max(0, this.currentProgress - step);
+            this.setChanged();
+            server.sendBlockUpdated(this.worldPosition, state, state, 3);
+            return;
+        }
+        this.dismantleProgress = Math.min(MAX_PROGRESS, this.dismantleProgress + step);
+        this.setChanged();
+        if (this.dismantleProgress >= MAX_PROGRESS) {
+            this.dismantleMultiplier = 0.5F;
+            this.handleDismantleComplete(server, this.worldPosition, state);
+            return;
+        }
+        server.sendBlockUpdated(this.worldPosition, state, state, 3);
     }
 
     public static void tick(Level level, BlockPos pos, BlockState state, VehicleStationBlockEntity entity) {

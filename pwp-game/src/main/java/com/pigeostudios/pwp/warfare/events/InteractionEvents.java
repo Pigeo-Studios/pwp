@@ -451,6 +451,7 @@ public class InteractionEvents {
 
         Entity vehicle = event.getEntityBeingMounted();
         if (!WarfareData.of(vehicle).contains(WarfareKeys.VEHICLE_TEAM)) return;
+        if (com.pigeostudios.pwp.warfare.server.Emplacements.is(vehicle)) return;
 
         String vType = WarfareData.of(vehicle).getString(WarfareKeys.VEHICLE_TYPE);
         if (!com.pigeostudios.pwp.warfare.vehicles.CrewRules.isSpecialist(vType)) return;
@@ -529,6 +530,7 @@ public class InteractionEvents {
         if (!(event.getEntityMounting() instanceof ServerPlayer player)) return;
         Entity vehicle = event.getEntityBeingMounted();
         if (!WarfareData.of(vehicle).contains(WarfareKeys.VEHICLE_TEAM)
+                || com.pigeostudios.pwp.warfare.server.Emplacements.is(vehicle)
                 || !vehicle.getPassengers().isEmpty()) return;
         WarfareWorldData data = WarfareWorldData.get(player.serverLevel());
         if (data.match.isGameStarted) return;
@@ -545,6 +547,8 @@ public class InteractionEvents {
         boolean autoClaim = com.pwp.api.ServerRole.settings().community().vehicleClaim();
         Entity vehicle = event.getEntityBeingMounted();
         if (!WarfareData.of(vehicle).contains(WarfareKeys.VEHICLE_TEAM)) return;
+        // постройка-установка не закрепляется за отрядом: за пулемёт садится любой свой (как в Squad)
+        if (com.pigeostudios.pwp.warfare.server.Emplacements.is(vehicle)) return;
         if (player.isSpectator()) return;
         if (BotDirection.isDirected(player)) return; // актёр не закрепляет машину и не упирается в чужое закрепление
         boolean driver = vehicle.getPassengers().isEmpty();

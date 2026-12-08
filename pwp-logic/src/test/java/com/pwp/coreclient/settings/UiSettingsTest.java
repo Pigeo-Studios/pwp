@@ -141,6 +141,36 @@ class UiSettingsTest {
     }
 
     @Test
+    void sectionsStartWhereKeyChanges() {
+        UiSettings.toggle("t.plain", cat, "l", true);
+        UiSettings.toggle("t.a", cat, "l", true).section("s.scope");
+        UiSettings.slider("t.b", cat, "l", 0F, 1F, 0.1F, 0.5F, UiSettings.Format.PERCENT)
+                .section("s.scope");
+        UiSettings.choice("t.c", cat, "l", List.of("x", "y"), "x", "o.").section("s.perf");
+        var list = UiSettings.settings(cat);
+        assertEquals("s.scope", list.get(1).sectionKey());
+        assertFalse(UiSettings.startsSection(list, 0)); // без раздела — без заголовка
+        assertTrue(UiSettings.startsSection(list, 1));
+        assertFalse(UiSettings.startsSection(list, 2));
+        assertTrue(UiSettings.startsSection(list, 3));
+    }
+
+    @Test
+    void subsectionsNestInsideSection() {
+        UiSettings.toggle("t.a", cat, "l", true).section("s.scope");
+        UiSettings.toggle("t.b", cat, "l", true).section("s.scope").subsection("s.hip");
+        UiSettings.toggle("t.c", cat, "l", true).section("s.scope").subsection("s.hip");
+        UiSettings.toggle("t.d", cat, "l", true).section("s.scope").subsection("s.glass");
+        UiSettings.toggle("t.e", cat, "l", true).section("s.other").subsection("s.glass");
+        var list = UiSettings.settings(cat);
+        assertFalse(UiSettings.startsSubsection(list, 0)); // без подраздела
+        assertTrue(UiSettings.startsSubsection(list, 1));
+        assertFalse(UiSettings.startsSubsection(list, 2));
+        assertTrue(UiSettings.startsSubsection(list, 3));
+        assertTrue(UiSettings.startsSubsection(list, 4)); // тот же ключ, но новый раздел
+    }
+
+    @Test
     void registryRulesAndCategoryOrder() {
         UiSettings.toggle("t.a", cat, "l", true);
         assertThrows(IllegalArgumentException.class, () -> UiSettings.toggle("t.a", cat, "l", true));

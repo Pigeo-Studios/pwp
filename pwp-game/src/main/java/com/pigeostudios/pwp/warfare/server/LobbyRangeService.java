@@ -107,6 +107,7 @@ public final class LobbyRangeService {
     private static int repairArea;
     private static long repairCursor;
     private static int repaired;
+    private static String repairSample = "";
     private static long repairAt;
     /** Фракция → кит → снаряжение (порядок — как отдаёт core). */
     private static final Map<String, Map<String, WarfareWorldData.KitInfo>> KITS = new LinkedHashMap<>();
@@ -420,13 +421,18 @@ public final class LobbyRangeService {
                 if (m == null) continue;
                 BlockState want = block(m).defaultBlockState();
                 pos.set(x, y, z);
-                if (level.getBlockState(pos) == want) continue;
+                BlockState have = level.getBlockState(pos);
+                if (have == want) continue;
+                // трава под валом/стеной сама становится землёй (и обратно, открывшись) — это не поломка, иначе
+                // починка вечно спорит со случайными тиками
+                if (m == LobbyRange.Material.GROUND && have.is(Blocks.DIRT)) continue;
+                if (repaired == 0) repairSample = x + "," + y + "," + z + " " + have.getBlock() + "→" + m;
                 level.setBlock(pos, want, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
                 repaired++;
             }
         }
         if (repairArea < areas.size()) return;
-        if (repaired > 0) LOG.info("Стрельбище лобби: починено блоков — {}", repaired);
+        if (repaired > 0) LOG.info("Стрельбище лобби: починено блоков — {} (первый: {})", repaired, repairSample);
         restoreLabels(level);
         repairArea = 0;
         repairCursor = 0;

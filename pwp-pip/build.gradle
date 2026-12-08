@@ -1,0 +1,77 @@
+plugins {
+    id 'net.minecraftforge.gradle' version '[6.0.16,6.2)'
+}
+
+// Форк «TaCZ Enhanced PiP Scopes» (автор shumoi; разрешение на использование в PWP получено владельцем 07.12.2026).
+// PiP-прицелы TaCZ: мир рисуется второй раз с узкой проекцией и показывается только в линзе прицела.
+// modid, пакет, ключи конфига (config/tacz_pip_scope-client.toml) и ассеты — как у оригинала.
+// Отдельный клиентский мод без зависимости от pwp-core. Миксины — remap = false с mcp- и SRG-именами
+// (refmap не нужен, как у оригинала). Журнал правок — MODLOG.md.
+
+group = 'com.shumai.taczpip'
+version = '0.1.0-pwp'
+base.archivesName = 'tacz-pip-scope'
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(17)
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 17
+}
+
+minecraft {
+    mappings channel: 'official', version: '1.20.1'
+    accessTransformer = file('src/main/resources/META-INF/accesstransformer.cfg')
+}
+
+def pwpfiles = System.getenv('PWPFILES_DIR') ?: "${rootProject.rootDir}/../Pwpfiles"
+def prodJar = { String mask ->
+    def found = fileTree("${pwpfiles}/mods") { include mask }.files
+    if (found.size() != 1) throw new GradleException("Нужен ровно один ${mask} в ${pwpfiles}/mods, найдено: ${found*.name}")
+    return found.iterator().next()
+}
+
+repositories {
+    mavenCentral()
+    // Прод-jar модов из Pwpfiles для fg.deobf ("pwpfiles:<имя>:<версия>" → <имя>-<версия>.jar)
+    flatDir { dirs "${pwpfiles}/mods" }
+}
+
+dependencies {
+    minecraft 'net.minecraftforge:forge:1.20.1-47.3.0'
+
+    // TaCZ — через fg.deobf: миксины и наследники моделей TaCZ видят ванильные типы в official-именах
+    def taczFile = prodJar('tacz-forge-1.20.1-*.jar')
+    def taczVersion = taczFile.name.replaceFirst(/^tacz-forge-/, '').replaceFirst(/\.jar$/, '')
+    compileOnly fg.deobf("pwpfiles:tacz-forge:${taczVersion}")
+}
+
+jar {
+    manifest {
+        attributes([
+                "Specification-Title"     : "tacz_pip_scope",
+                "Specification-Vendor"    : "shumoi, pigeostudios",
+                "Specification-Version"   : "1",
+                "Implementation-Title"    : "tacz-pip-scope",
+                "Implementation-Version"  : project.version,
+                "Implementation-Vendor"   : "shumoi, pigeostudios",
+                "MixinConfigs"            : "tacz_pip_scope.mixins.json",
+        ])
+    }
+    finalizedBy 'reobfJar'
+}
+
+tasks.named('jar') {
+    doLast {
+        // Деплой копирует все tacz-pip-scope-*.jar — оставляем только свежий
+        def built = archiveFile.get().asFile
+        fileTree('build/libs') { include 'tacz-pip-scope-*.jar' }.each { f ->
+            if (!f.canonicalPath.equalsIgnoreCase(built.canonicalPath)) {
+                f.delete()
+                println "Removed stale jar: ${f.name}"
+            }
+        }
+    }
+}

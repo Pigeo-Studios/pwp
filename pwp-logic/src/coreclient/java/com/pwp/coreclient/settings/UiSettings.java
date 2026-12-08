@@ -83,6 +83,8 @@ public final class UiSettings {
         private final Category category;
         private final String labelKey;
         private String tooltipKey;
+        private String sectionKey;
+        private String subsectionKey;
         private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
 
         Setting(String id, Category category, String labelKey) {
@@ -110,6 +112,24 @@ public final class UiSettings {
 
         void setTooltipKey(String key) {
             this.tooltipKey = key;
+        }
+
+        /** Ключ заголовка раздела внутри вкладки или null (без заголовка). */
+        public String sectionKey() {
+            return sectionKey;
+        }
+
+        void setSectionKey(String key) {
+            this.sectionKey = key;
+        }
+
+        /** Ключ подраздела внутри раздела или null: подраздел рисуется с отступом под заголовком раздела. */
+        public String subsectionKey() {
+            return subsectionKey;
+        }
+
+        void setSubsectionKey(String key) {
+            this.subsectionKey = key;
         }
 
         /** Слушатель изменения значения (вызывается и при загрузке/сбросе). */
@@ -158,6 +178,18 @@ public final class UiSettings {
 
         public Slider tooltip(String key) {
             setTooltipKey(key);
+            return this;
+        }
+
+        /** Раздел внутри вкладки: подряд идущие настройки с одним ключом — под одним заголовком. */
+        public Slider section(String key) {
+            setSectionKey(key);
+            return this;
+        }
+
+        /** Подраздел раздела (например «От бедра» внутри «Прицела»): свой подзаголовок и отступ рядов. */
+        public Slider subsection(String key) {
+            setSubsectionKey(key);
             return this;
         }
 
@@ -254,6 +286,18 @@ public final class UiSettings {
             return this;
         }
 
+        /** Раздел внутри вкладки: подряд идущие настройки с одним ключом — под одним заголовком. */
+        public Toggle section(String key) {
+            setSectionKey(key);
+            return this;
+        }
+
+        /** Подраздел раздела (например «От бедра» внутри «Прицела»): свой подзаголовок и отступ рядов. */
+        public Toggle subsection(String key) {
+            setSubsectionKey(key);
+            return this;
+        }
+
         public boolean get() {
             return value;
         }
@@ -324,6 +368,18 @@ public final class UiSettings {
 
         public Choice<T> tooltip(String key) {
             setTooltipKey(key);
+            return this;
+        }
+
+        /** Раздел внутри вкладки: подряд идущие настройки с одним ключом — под одним заголовком. */
+        public Choice<T> section(String key) {
+            setSectionKey(key);
+            return this;
+        }
+
+        /** Подраздел раздела (например «От бедра» внутри «Прицела»): свой подзаголовок и отступ рядов. */
+        public Choice<T> subsection(String key) {
+            setSubsectionKey(key);
             return this;
         }
 
@@ -464,6 +520,21 @@ public final class UiSettings {
             if (s.category().id().equals(c.id())) out.add(s);
         }
         return out;
+    }
+
+    /** Перед настройкой {@code i} списка вкладки — заголовок раздела (раздел задан и сменился). */
+    public static boolean startsSection(List<Setting> list, int i) {
+        String key = list.get(i).sectionKey();
+        return key != null && (i == 0 || !key.equals(list.get(i - 1).sectionKey()));
+    }
+
+    /** Перед настройкой {@code i} — подзаголовок: подраздел задан и сменился (или начался новый раздел). */
+    public static boolean startsSubsection(List<Setting> list, int i) {
+        String key = list.get(i).subsectionKey();
+        return key != null
+                && (i == 0
+                        || startsSection(list, i)
+                        || !key.equals(list.get(i - 1).subsectionKey()));
     }
 
     public static synchronized List<Setting> all() {

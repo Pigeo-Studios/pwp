@@ -157,6 +157,9 @@
 
 ### 6.1. Фонарь с лучом — Open Lights + TACZ Open Lights (05.12, выбран владельцем)
 
+> **07.12: оба мода убраны со всех серверов и клиентов** (решение владельца: ночных карт не будет). Миксины луча ×5
+> (`OpenLightsBeam*`, `FlashlightReach`) удалены — вернуть из git вместе с модами, если ночь вернётся.
+
 Ванильный свет круглый (как факел), конуса в Minecraft нет. Выбрано: **Open Lights 2.0.1** (библиотека света,
 CC BY-NC-SA 4.0 с разрешением для сборок и серверов) + **TACZ Open Lights 1.2.1** (Apache-2.0) — оба с GitHub автора
 `CappleApple/open-lights`, `CappleApple/tacz-open-lights`. Отвергнуты: Flashier Flashlights (All Rights Reserved),

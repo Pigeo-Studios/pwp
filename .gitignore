@@ -98,3 +98,6 @@ bots/launch_countdown_state.json
 bots/tg_chat_state.json
 bots/tg_sessions.json
 bots/start_sources.json
+
+# кадры автотестов (director, pip, nvg)
+screenshots/

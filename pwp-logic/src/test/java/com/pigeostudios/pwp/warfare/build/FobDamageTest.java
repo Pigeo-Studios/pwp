@@ -10,11 +10,14 @@ class FobDamageTest {
     private static final int HP = 1000;
 
     @Test
-    void explosionHurtsAndBulletsAreSlow() {
+    void explosionHurtsAndBulletsDoNothing() {
         float fpv = FobDamage.explosion(80, 5, 0, false); // FPV с зарядом ПГ впритык
         assertEquals(320F, fpv, 0.01F);
         assertTrue(FobDamage.explosion(300, 10, 0.5, false) >= HP, "C4 впритык сносит радио");
-        assertEquals(500, Math.round(HP / FobDamage.bullet(8)), "автоматных пуль нужно много");
+        assertEquals(
+                0F,
+                StructureFire.directHit(StructureFire.Target.FOB_RADIO, StructureFire.Caliber.SMALL_ARMS),
+                "стрелковое рацию не берёт (Squad)");
     }
 
     @Test

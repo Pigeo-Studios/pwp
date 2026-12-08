@@ -46,6 +46,7 @@ public class PacketVehicleDriveRequest {
         Entity vehicle = level.getEntity(vehicleId);
         if (vehicle == null) return;
         if (!WarfareData.of(vehicle).contains(WarfareKeys.VEHICLE_TEAM)) return;
+        if (com.pigeostudios.pwp.warfare.server.Emplacements.is(vehicle)) return;
 
         String vType = WarfareData.of(vehicle).getString(WarfareKeys.VEHICLE_TYPE);
         if (!com.pigeostudios.pwp.warfare.vehicles.CrewRules.isSpecialist(vType)) return;

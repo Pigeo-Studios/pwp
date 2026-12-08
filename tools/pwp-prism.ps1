@@ -6,7 +6,7 @@
   Создаёт (или обновляет) инстанс Prism «1.20.1» — тот же, в который кладёт jar tools\pwp-local.ps1 (второй инстанс
   не заводить) — с той же сборкой, что у игроков:
     - Minecraft 1.20.1 + Forge той же версии, что в установщике Pwpfiles (forge-installer.jar);
-    - моды из Pwpfiles\mods (кроме клиента античита — он работает только с лаунчером PWP) + 4 jar PWP из build\libs (pwp-core, pwp-game, sbwchunkload, uncomplicated-fpv из pwp-fpv);
+    - моды из Pwpfiles\mods (кроме клиента античита — он работает только с лаунчером PWP) + jar PWP из build\libs (pwp-core, pwp-game, sbwchunkload, uncomplicated-fpv из pwp-fpv, клиентский tacz-pip-scope из pwp-pip);
     - config, ганпаки tacz, pointblank, ресурспаки, шейдеры, options.txt из Pwpfiles — только недостающие файлы
       (свои настройки не перетираются; -ForceConfig — перезаписать config из Pwpfiles);
     - minecraft\config\pwp_server_host.txt = -ServerHost (по умолчанию 127.0.0.1 — локальный стенд tools\pwp-local.ps1).
@@ -58,6 +58,9 @@ $pwpJars = @(
         Where-Object { $_.Name -notmatch "sources|dev|slim" } | Select-Object -First 1 -ExpandProperty FullName),
     # дроны — форк uncomplicated-fpv из модуля pwp-fpv (заменяет оригинал из Pwpfiles)
     (Get-ChildItem (Join-Path $repo "pwp-fpv\build\libs") -Filter "uncomplicated-fpv-*.jar" -ErrorAction SilentlyContinue |
+        Select-Object -First 1 -ExpandProperty FullName),
+    # PiP-прицелы TaCZ — форк из модуля pwp-pip (только клиент: серверам не нужен)
+    (Get-ChildItem (Join-Path $repo "pwp-pip\build\libs") -Filter "tacz-pip-scope-*.jar" -ErrorAction SilentlyContinue |
         Select-Object -First 1 -ExpandProperty FullName)
 )
 foreach ($j in $pwpJars) { if (-not $j -or -not (Test-Path -LiteralPath $j)) { throw "Нет jar PWP ($j) — запустите с -Build" } }
@@ -120,7 +123,8 @@ $pack = @"
 $mods = Join-Path $mc "mods"
 $want = @{}
 foreach ($f in Get-ChildItem -LiteralPath (Join-Path $Pwpfiles "mods") -Filter "*.jar" -File) {
-    if ($f.Name -match '^pwp-|^sbwchunkload-|^uncomplicated-fpv-') { continue } # свои jar — только из build\libs
+    # свои jar — только из build\libs (оригинал PiP-прицелов — тот же modid, два jar = краш)
+    if ($f.Name -match '^pwp-|^sbwchunkload-|^uncomplicated-fpv-|^tacz-pip-scope-|^tacz-enhanced-pip-scopes-') { continue }
     # клиент античита — только с лаунчером PWP (агент + сессия); на стенде его сервера нет, без лаунчера мешает запуску
     if ($f.Name -match '^anticheat-') { continue }
     $want[$f.Name] = $f.FullName

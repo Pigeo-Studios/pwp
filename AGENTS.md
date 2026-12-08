@@ -30,6 +30,10 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 | `sbwchunkload` | `sbwchunkload` | серверный аддон SBW: чанки для снарядов и дронов |
 | `uncomplicated-fpv` (модуль `pwp-fpv`) | `uncomplicatedfpv` | форк мода дронов lava_frai на Java (`ru.lavafrai.uncomplicatedfpv`, разрешение автора): FPV/Mavic, РЭБ, Шахед. id/ассеты/NBT как у оригинала; без зависимости от pwp-core; журнал — `pwp-fpv/MODLOG.md` |
 
+- `pwp-pip` (jar `tacz-pip-scope`, modid `tacz_pip_scope`) — только клиент: PiP-прицелы TaCZ (мир второй раз с узкой
+  проекцией — только в линзе, вокруг обычный FOV). Форк «TaCZ Enhanced PiP Scopes» (автор shumoi, разрешение,
+  без упоминаний); пакет/конфиг как у оригинала, правки под TaCZ 1.2.0 и что сверять при обновлении — `pwp-pip/MODLOG.md`.
+  Миксины без рефмапа (`remap = false`, имена mcp+SRG). Тепловизор/ПНВ TaCZ — родной рендер TaCZ.
 - `pwp-logic` — чистая логика без Minecraft (JUnit 5, `gradlew :pwp-logic:test` ~3 с). Не jar: `src/api`+`src/coreclient` компилируются в pwp-core, `src/warfare` — в pwp-game. Импорты `net.minecraft`/`net.minecraftforge`/`io.netty` там запрещены; Gson — compileOnly. **Новая логика с правилами — сюда, с тестами.**
 - `core-service` — HTTP API + MySQL (Javalin), свой Gradle (`core-service/gradlew shadowJar`), тесты `core-service/src/test`.
 - `bots/` (TG/Discord, `py run.py`), `pwp-scheduler/` (расписание сервера), `maps/` (карты, киты, техника, дивизии), `tools/` (генераторы, проверки, запуск), `guide/` (гайды игрокам).
@@ -272,13 +276,21 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
   инициализируют скрытые экраны (ReplayMod — jGui-обёртку каждого экрана), и чужой init сбивал масштаб открытому PWP.
 - Пауза матча — `MatchPauseGuard` (всё замерло на сервере); огонь блокируется через `MainZoneFireGuard.isFireBlocked` (мейн-зона и пауза).
 - Снос блоков взрывами и снарядами — одно правило `BlastRules` (pwp-logic) через `BlastGuard` (`com.pwp.blastprotection`):
-  постройки PWP (неймспейсы `pwpwarfare`/`pwp_medicine`, кроме ралли) не сносит ничто, мир — с долей уцелевших
-  (`pwpblast.toml`). Путей сноса четыре, закрыт каждый: калькулятор взрыва (ваниль, TaCZ, SBW — у SBW снос в отложенной
+  постройки PWP (неймспейсы `pwpwarfare`/`pwp_medicine`, кроме ралли) не сносит ничто, мир — только в пробоине
+  `BlastRules.breachRadius` по калибру снаряда (`StructureFireEvents.caliberOf`) или радиусу взрыва; блок копит износ
+  (`BlockWearBook`, трещины `destroyBlockProgress`; свой обход пробоины в `ExplosionEvent.Start` — `BlastGuard.wearAround`, он же бережёт мейн-зоны и лобби — защиты в `Detonate` его не видят; дерево — `BlastRules.blastHardness`; КПВТ и бронебойный автопушки точат блок прямым попаданием — `BlastRules.directWear` → `BlastGuard.directWear`; воронки EO у мейна и в лобби гасит `ExplosionOverhaulCraterSiteMixin`,
+  калькулятор взрыва сносит только ралли: лучи SBW до камня у малых взрывов не доходят) и вылетает по прочности от твёрдости: кирпич от автопушки — с 4–7,
+  песок — с пары, танк — дыра около 3×3 (`breachScale` в `pwpblast.toml`; воронки EO — только грунт). Путей сноса четыре, закрыт каждый: калькулятор взрыва (ваниль, TaCZ, SBW — у SBW снос в отложенной
   задаче, `ExplosionEvent.Detonate` приходит с пустым списком), детонация Forge (`BlastEvents`), прямой `destroyBlock`
   снарядов SBW/DragonRise (`ProjectileBlockHitMixin`, SRG-имена), воронки Explosion Overhaul (`ExplosionOverhaulCraterMixin`
   на его чёрный список). Обновил SBW, DragonRise или Explosion Overhaul — сверь эти места; новый путь сноса — через `BlastGuard`.
-- Прочность радио ФОБа под огнём — `FobDamage` (pwp-logic), события `FobDamageEvents` (взрывы по `ExplosionEvent.Start`,
-  пули TaCZ/SBW); HP — `fobHealth` в Forge-TOML, своя команда не бьёт, чинят ПКМ лопатой; взрывом блок не сносится.
+- Огонь по постройкам (рация ФОБа, стены, колючка, станция техники) — одно правило `StructureFire` (pwp-logic): прямое
+  попадание — по калибру (таблица «сколько попаданий держит», стрелковое не берёт; числа урона снарядов FCP мелкие —
+  не брать), осколки снаряда — доля попадания со спадом, взрыв без калибра (FPV, C4, миномёт) — по силе (`FobDamage`).
+  События — `StructureFireEvents` (`ExplosionEvent.Start`, попадания TaCZ/SBW; калибр — `caliberOf` по классу снаряда
+  SBW: обновил SBW/FCP — сверь). Износ стены/колючки/станции = прогресс разбора (`takeFire`: стадии оседают, свои
+  досыпают лопатой, на нуле — снос без возврата материалов); рация — `HubBlockEntity.takeDamage` (HP `fobHealth`).
+  Своя команда не бьёт; блоки построек взрыв не сносит (`BlastGuard`).
 - Ресурсы ФОБа — `FobSupply` (pwp-logic): «Стройка» (`HubBlockEntity.getMaterials`) и «Патроны» (`getAmmo`) раздельно, новый ФОБ с нуля (без логистики у команды — `SmallModeRules.fobStartSupply`); пополнение кита — `ResupplyHandler.refillKit`. Лопата — `ShovelRules` (ПКМ строит, ЛКМ разбирает/подкапывает, `ShovelService`).
 - Стадии построек (ФОБ, станция, стены, колючка) — `BuildStages` (pwp-logic): чертёж-голограмма до первого удара;
   станция и колючка работают только целыми (`EntrenchingToolItem.isOperational(state)`). Ход стройки клиентам —
@@ -369,13 +381,12 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
   рук — клиент с `-Dpwp.nvg.autotest=true` (`NvgAutoTest`: ночь у себя, все приборы, кадры `screenshots/nvg_autotest_*`, выход). Тьма ночи — своя: пост-проход `NightDarkness` после фонарей Open
   Lights (свет блоков по сеткам вокруг камеры — только `getBrightness`, у игроков Starlight; руки — затемнённая карта света; `docs/LAYERS_PLAN.md` §6.3), в трубке
   ПНВ и с шейдер-паком его нет; рисуешь в `AFTER_LEVEL` поверх мира — приоритет LOWEST (после тьмы); мод True Darkness
-  не нужен, если стоит — его глушит `TrueDarknessOffMixin`. Фонарь с лучом — Open Lights + TACZ Open Lights (дальность и сила луча ×5 — `FlashlightReach`, миксины `OpenLightsBeam*`; обновил Open Lights — проверь `BeamLights.spot`, `OpenLightRenderer.bounded/beamLayer`)
-  (насадка в слоте LASER, спека кита `laser`); конфликт его клавиши с K снимает `KeyDefaultsMigration.fixConflicts`.
+  не нужен, если стоит — его глушит `TrueDarknessOffMixin`. Фонарь с лучом — моды Open Lights + TACZ Open Lights, **убраны со всех серверов и клиентов 07.12** (решение владельца;
+  вернуть — только с ночью: jar в Pwpfiles, лобби и шаблон; миксины луча ×5 удалены, искать в git) (насадка в слоте LASER, спека кита `laser`); конфликт его клавиши с K снимает `KeyDefaultsMigration.fixConflicts`.
   Ночью (`Layer.flashlights`) фонарь на стволы ставит сервер — `NightLightsService.equip` в конце `applyKitToPlayer`
   (выбор насадки — `NightLights`, правило TaCZ `IGun.allowAttachment`), киты не трогать; лазер TaCZ — ИК, виден
   только в опущенном ПНВ (`TaczIrLaserMixin`; обновил TaCZ — проверь `BeamRenderer.renderLaserBeam*`). Ореол ПНВ —
-  от источников из мира (`NvgLights`: светящиеся блоки + фонари Open Lights, `WeaponLightManager.activeLights` —
-  обновил TACZ Open Lights, проверь), не по яркости пикселей; вид засветки (белое пятно + дымка) подогнан по кадрам
+  от источников из мира (`NvgLights`: светящиеся блоки + фонари Open Lights, если мод стоит, — `WeaponLightManager.activeLights`), не по яркости пикселей; вид засветки (белое пятно + дымка) подогнан по кадрам
   Tarkov — профиль и коэффициенты в `docs/LAYERS_PLAN.md` §6.2, менять — со сверкой самопроверкой.
   Подписи слоя — `LayerText` по частям (карта, режим, время, погода), не ключ lang на слой.
 - Пати, кланы, турниры — `docs/SOCIAL_PLAN.md`. Пати: правила `PartyBook`/`PartyRules` (pwp-logic `src/api`), лобби
@@ -485,7 +496,8 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
   (`MineBurialOffsetMixin`, клочки грунта `ClientMineBurial`), сущность не двигать — мины SBW срабатывают по хитбоксу;
   только TM-62 и BLU-43 (Claymore стоит над землёй); обновил SBW — проверь высоту их моделей (`Kind.sink`).
 - Установки Frontline Combat Pack (АГС-17, «Корнет», ДШК — `Structure.FCP_*`, wire id 26–28, раздел «Огневые точки») — `FcpEmplacements`: сущности `fcp:empl_*` из реестра (у FCP нет compile-зависимости, мод необязателен — `available()`), каркас — блок M2/АГС/ТОУ-стройки с флагом `fcp` (свой макет `fcp_*_construction`, ход стройки общий), цена — `WarfareConfig.FCP_*_BUILD_COST`. Достроенная установка пуста: патроны — у ФОБа (пункты «Станковое оружие», `PacketRequestAmmo` 5/6; ракеты «Корнета» — тот же пункт ПТРК). Макеты — `tools/generate_emplacement_blueprints.py` (геометрия из jar FCP, цепочка поворотов кубов и костей как в GeckoLib, масштаб 1:1 от центра блока). Они ЗАМЕНЯЮТ прежние M2 / АГС-30 / ТОУ (`FcpEmplacements.replacement/isReplaced`: пока мод FCP стоит, старых нет в радиалке стройки и в пунктах снабжения ящиков M2/АГС, сервер их отклоняет; без мода всё как раньше; код старых установок и построенные остаются); миномёт, РЭБ и мини-РЭБ не заменены. Метки карты «пулемёт/ПТРК» ставит лидер вручную, как «Emplaced HMG/AT» в Squad; сами постройки на карте не рисуются.
-- Разбор установок-сущностей лопатой — `Emplacements` (метка при постройке); прогрузка всей карты — `MapPregen` (флаг `data/pwp_map_pregen.txt`).
+- Разбор установок-сущностей лопатой — `Emplacements` (метка при постройке). Установка несёт `VEHICLE_TEAM`, но это не
+  техника: меню J, закрепление/замок, запрос на вождение и правила экипажа её пропускают (`Emplacements.is`) — новое правило техники тоже; прогрузка всей карты — `MapPregen` (флаг `data/pwp_map_pregen.txt`).
 - Совместимость со SBW 0.8.9.2: vvp — `VvpCompat`, DragonRise — `DamageModifierCompatMixin`; обновляешь SBW, vvp или DragonRise — проверь урон по их машинам.
 - Дроны uncomplicated-fpv — свой модуль `pwp-fpv` (оригинальный jar не ставить: тот же modid, деплой-скрипты его
   убирают). Правила матча — API мода `DroneLinkPolicy` (в PWP — `DroneLinkRules`: деплой, мейн-зона), не миксины на

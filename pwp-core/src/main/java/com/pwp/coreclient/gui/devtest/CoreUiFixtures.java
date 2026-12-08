@@ -145,6 +145,10 @@ public final class CoreUiFixtures {
         // меню паузы (превью: «Отключиться» только пишет в лог) и настройки интерфейса
         UiGallery.register("core.pause", () -> new com.pwp.coreclient.gui.screens.PWPPauseScreen(true));
         UiGallery.register("core.ui_settings", () -> new com.pwp.coreclient.gui.screens.PWPUiSettingsScreen(null));
+        // вкладка «Графика» с разделами (есть, если стоит мод PiP-прицелов; иначе — первая вкладка)
+        UiGallery.register(
+                "core.ui_settings.graphics",
+                () -> new com.pwp.coreclient.gui.screens.PWPUiSettingsScreen(null, "graphics"));
         // выбор режима для дальтоников (docs/COLORBLIND.md); как при первом запуске
         UiGallery.register("core.color_vision", () -> new com.pwp.coreclient.gui.screens.ColorVisionScreen(null, true));
         // экран «Управление» на копии клавиш (реальные назначения не трогаются)

@@ -1,14 +1,12 @@
 package com.pigeostudios.pwp.warfare.build;
 
 /**
- * Прочность радио ФОБа под огнём (кроме подкопа лопатой): взрывы бьют больно, пулями — долго. При 1000 HP это около
- * четырёх FPV с зарядом ПГ, один C4 или ~500 автоматных пуль.
+ * Прочность радио ФОБа под огнём (кроме подкопа лопатой): взрывы без калибра (FPV, C4, миномёт) — по силе; при 1000 HP
+ * это около четырёх FPV с зарядом ПГ или один C4. Прямые попадания по калибру — {@link StructureFire}.
  */
 public final class FobDamage {
     /** Урон взрыва по радио = урон взрыва × это. */
     public static final float EXPLOSION_MULTIPLIER = 4F;
-    /** Урон пули/снаряда прямым попаданием × это. */
-    public static final float BULLET_MULTIPLIER = 0.25F;
     /** Взрыв за преградой (мешки, стена, склон). */
     public static final float COVER_FACTOR = 0.35F;
     /** Ближе этого к блоку взрыв бьёт в полную силу. */
@@ -38,10 +36,6 @@ public final class FobDamage {
         if (damage <= 0 || distance >= radius) return 0F;
         double falloff = distance <= FULL_DAMAGE_DISTANCE ? 1.0 : (radius - distance) / (radius - FULL_DAMAGE_DISTANCE);
         return (float) (damage * EXPLOSION_MULTIPLIER * falloff * (covered ? COVER_FACTOR : 1F));
-    }
-
-    public static float bullet(float damage) {
-        return Math.max(0F, damage) * BULLET_MULTIPLIER;
     }
 
     /** Остаток прочности в процентах: 100 только у целого, 0 только у уничтоженного. */

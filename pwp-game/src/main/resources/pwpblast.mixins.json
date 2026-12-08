@@ -8,7 +8,8 @@
     "EntityShouldBlockExplodeMixin",
     "ExplosionDamageCalculatorMixin",
     "ProjectileBlockHitMixin",
-    "ExplosionOverhaulCraterMixin"
+    "ExplosionOverhaulCraterMixin",
+    "ExplosionOverhaulCraterSiteMixin"
   ],
   "client": [],
   "server": []

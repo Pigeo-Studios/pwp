@@ -1,0 +1,34 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="All Rights Reserved"
+
+[[mods]]
+modId="tacz_pip_scope"
+version="${file.jarVersion}"
+displayName="TaCZ Enhanced PiP Scopes"
+logoFile="icon.png"
+authors="shumoi, pigeostudios"
+description='''PiP-прицелы для TaCZ: увеличение только внутри линзы прицела. Форк для PWP (TaCZ 1.2.0).'''
+# Только клиент: серверу мод не нужен, разные версии у клиента и сервера не мешают входу
+displayTest="IGNORE_ALL_VERSION"
+
+[[dependencies.tacz_pip_scope]]
+modId="forge"
+mandatory=true
+versionRange="[47,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.tacz_pip_scope]]
+modId="minecraft"
+mandatory=true
+versionRange="[1.20.1,1.20.2)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.tacz_pip_scope]]
+modId="tacz"
+mandatory=true
+versionRange="[1.2.0,)"
+ordering="AFTER"
+side="CLIENT"

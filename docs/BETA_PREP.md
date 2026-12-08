@@ -59,7 +59,7 @@
 |---|---|---|
 | 12 | Агент: пройти минимум чек-листа на стенде (раздел «Что проверить»), два клиента | отмеченные пункты с датой, `[!]` исправлены |
 | 13 | Агент: обфусцированные jar (`gradlew obfuscatePwpMods`) на стенде | цикл матча без ошибок в логах |
-| 14 | Ты: **обновить `Pwpfiles`** — убрать 9 старых `pwp-*.jar` и `uncomplicated-fpv-1.0.0`; положить `pwp-core`, `pwp-game`, `sbwchunkload`, `uncomplicated-fpv-1.1.1-pwp`, `openlights`, `taczopenlights`, `darkness` (с двумя его конфигами; последние три — из Prism-инстанса стенда); `gen.ps1`, подпись манифеста. Пушить **одновременно** с сервером той же версии | чистая установка лаунчером на чужом ПК запускает игру и заходит на сервер |
+| 14 | Ты: **обновить `Pwpfiles`** — убрать 9 старых `pwp-*.jar` и `uncomplicated-fpv-1.0.0`; положить `pwp-core`, `pwp-game`, `sbwchunkload`, `uncomplicated-fpv-1.1.1-pwp` (Open Lights, TACZ Open Lights и `darkness` не класть — ночь отложена, Open Lights убран 07.12); `gen.ps1`, подпись манифеста. Пушить **одновременно** с сервером той же версии | чистая установка лаунчером на чужом ПК запускает игру и заходит на сервер |
 | 15 | Ты + агент: **лаунчер 5.0** — новый адрес в `src-tauri/src/config.rs` (`DEFAULT_API_URL`, `PUBLIC_GAME_HOST`, два списка разрешённых хостов), `npm run tauri build`, выпуск и `launcher-version.json`; старые jar из `mods/` лаунчер удаляет | установщик с нуля и обновление с 4.1.19 работают |
 | 16 | (по желанию, €0) Репетиция **на домашнем сервере** с Caddy/HTTPS: 5–10 друзей, 1–2 вечера. Старый адрес уже в коде и лаунчере, шаги 5–7 для этого не нужны. Живой сервер обновляешь ты сам, со старыми папками в копии | два вечера без падений; баги записаны |
 
@@ -116,7 +116,7 @@
 | Куда | Что | Откуда |
 |---|---|---|
 | `lobby/` | `libraries/`, `run.sh` | установщик Forge **47.4.20** `--installServer` на сервере |
-| `lobby/mods/`, `PWP-Server/match_template/mods/` | серверный набор (на стенде 59 jar, в том числе `pwp-core`, `pwp-game`, `sbwchunkload`, `uncomplicated-fpv-pwp`, `openlights`, `taczopenlights`). Клиентские моды (embeddium, oculus и т. п.) не класть | как `mods` лобби стенда; jar PWP — `upload.ps1` (после шага 7) |
+| `lobby/mods/`, `PWP-Server/match_template/mods/` | серверный набор (на стенде 59 jar, в том числе `pwp-core`, `pwp-game`, `sbwchunkload`, `uncomplicated-fpv-pwp`; Open Lights убран 07.12). Клиентские моды (embeddium, oculus и т. п.) не класть | как `mods` лобби стенда; jar PWP — `upload.ps1` (после шага 7) |
 | `lobby/`, шаблон: `config/`, `tacz/`, `pointblank/`, `defaultconfigs/` | конфиги и оружейные паки (`tacz` ≈ 340 МБ) | стенд / `Pwpfiles` |
 | `lobby/world/` | мир лобби (на стенде ≈ 560 МБ — проверить, нет ли лишнего) | живой сервер или стенд — выбираешь ты |
 | `lobby/maps/takmachka/` | `region/`, `map_config.json`, `metadata.json`, `icon.png` (≈ 330 МБ) | стенд; `map_config.json` — из репозитория `maps\` |

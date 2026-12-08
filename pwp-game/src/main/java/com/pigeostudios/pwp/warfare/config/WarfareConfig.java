@@ -206,7 +206,7 @@ public class WarfareConfig {
             .defineInRange("captureMinEnemy", 3, 1, 20);
 
     public static final IntValue FOB_HEALTH = BUILDER.comment(
-                    "FOB radio hit points against explosions and bullets (shovel digging is separate)")
+                    "FOB radio hit points against explosions without a caliber (FPV, C4, mortar); direct hits by caliber take a fixed share (StructureFire)")
             .defineInRange("fobHealth", 1000, 100, 100000);
     /** Новый ключ в минутах (29.11): прежний vehicleAbandonSeconds = 180 записан в конфигах серверов и не читается. */
     public static final IntValue VEHICLE_ABANDON_MINUTES = BUILDER.comment(
