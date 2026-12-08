@@ -174,7 +174,7 @@ CC BY-NC-SA 4.0 с разрешением для сборок и серверо�
   автоопределение «фонарных» костей у `rfp:dbala2`, `kpp:nemesislaser`, `gucci_attachments:laser_hs507c`.
   `tacz:laser_compact` надстройка исключает.
 - Луч: конус 30°/46°, лёгкая пыль в луче. Дальность и сила — ×5 к настройкам Open Lights (06.12, владелец: «в 5 раз
-  удлини и усиль»): 24 → 120 блоков, слои луча ярче в 5 раз — `FlashlightReach` + миксины `OpenLightsBeamSpotMixin`
+  удлини и усиль»): 24 → 120 блоков, слои луча ярче в 5 раз (удалено 07.12, искать в git) — `FlashlightReach` + миксины `OpenLightsBeamSpotMixin`
   (дальность источника в `BeamLights.spot`) и `OpenLightsBeamReachMixin` (потолок `maxRange` клиента в `bounded`,
   дальность и яркость слоёв в `beamLayer`); конфиги Open Lights до 32 блоков не пускают. Композит Open Lights не делает
   пиксель ярче его цвета — вблизи не слепит. Тени у Open Lights — по сцене в радиусе 32 блоков: дальше луч без теней. Выбирается не больше 8 источников
