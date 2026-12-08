@@ -1227,7 +1227,7 @@
     "pwpwarfare.msg.radio.blueprint_placed": "%s: blueprint placed.",
     "pwpwarfare.msg.radio.structure.mortar": "Mortar",
     "pwpwarfare.msg.radio.structure.tow": "ATGM",
-    "pwpwarfare.msg.radio.too_close_point": "Too close to a capture point — move further away",
+    "pwpwarfare.msg.radio.too_close_point": "Too close to a capture point: %s m, need at least %s m — move further away",
     "pwpwarfare.msg.radio.enemies_near": "Enemies nearby — move away from them to place the rally",
     "pwpwarfare.msg.radio.need_member": "You need one more squad member nearby — wait for your squad",
     "pwpwarfare.msg.resupply.cooldown": "Resupply on cooldown: %ss",

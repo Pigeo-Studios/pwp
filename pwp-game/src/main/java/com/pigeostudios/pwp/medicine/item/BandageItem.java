@@ -76,8 +76,7 @@ public class BandageItem extends Item implements GeoItem {
         if (target != null && Downed.is(target)) {
             if (!pLevel.isClientSide
                     && (pPlayer.getTeam() == null || !pPlayer.getTeam().isAlliedTo(target.getTeam()))) {
-                pPlayer.sendSystemMessage(Component.translatable("pwp_medicine.msg.cannot_revive_enemy")
-                        .withStyle(net.minecraft.ChatFormatting.RED));
+                if (pPlayer instanceof ServerPlayer sp) PlayerFeedback.deny(sp, "pwp_medicine.msg.cannot_revive_enemy");
                 return InteractionResultHolder.fail(pPlayer.getItemInHand(pUsedHand));
             }
             startRevive(pPlayer.getItemInHand(pUsedHand), target);
@@ -96,11 +95,10 @@ public class BandageItem extends Item implements GeoItem {
         if (toHeal.getHealth() >= 14.0f && !toHeal.hasEffect(ModEffects.BLEEDING.get())) {
             if (!pLevel.isClientSide) {
                 if (toHeal == pPlayer) {
-                    pPlayer.sendSystemMessage(Component.translatable("pwp_medicine.msg.medkit_required")
-                            .withStyle(net.minecraft.ChatFormatting.RED));
+                    if (pPlayer instanceof ServerPlayer sp) PlayerFeedback.deny(sp, "pwp_medicine.msg.medkit_required");
                 } else {
-                    pPlayer.sendSystemMessage(Component.translatable("pwp_medicine.msg.no_bandage_needed")
-                            .withStyle(net.minecraft.ChatFormatting.RED));
+                    if (pPlayer instanceof ServerPlayer sp)
+                        PlayerFeedback.deny(sp, "pwp_medicine.msg.no_bandage_needed");
                 }
             }
             return InteractionResultHolder.fail(pPlayer.getItemInHand(pUsedHand));
@@ -283,8 +281,8 @@ public class BandageItem extends Item implements GeoItem {
             if (Downed.is(target)) {
                 if (!pPlayer.level().isClientSide
                         && (pPlayer.getTeam() == null || !pPlayer.getTeam().isAlliedTo(target.getTeam()))) {
-                    pPlayer.sendSystemMessage(Component.translatable("pwp_medicine.msg.cannot_revive_enemy")
-                            .withStyle(net.minecraft.ChatFormatting.RED));
+                    if (pPlayer instanceof ServerPlayer sp)
+                        PlayerFeedback.deny(sp, "pwp_medicine.msg.cannot_revive_enemy");
                     return InteractionResult.FAIL;
                 }
                 startRevive(pStack, target);
@@ -303,8 +301,8 @@ public class BandageItem extends Item implements GeoItem {
             }
             if (target.getHealth() >= 14.0f && !target.hasEffect(ModEffects.BLEEDING.get())) {
                 if (!pPlayer.level().isClientSide) {
-                    pPlayer.sendSystemMessage(Component.translatable("pwp_medicine.msg.no_bandage_needed")
-                            .withStyle(net.minecraft.ChatFormatting.RED));
+                    if (pPlayer instanceof ServerPlayer sp)
+                        PlayerFeedback.deny(sp, "pwp_medicine.msg.no_bandage_needed");
                 }
                 return InteractionResult.FAIL;
             }

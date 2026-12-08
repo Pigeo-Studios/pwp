@@ -12,6 +12,7 @@ import com.pigeostudios.pwp.warfare.block.TOWConstructionBlockEntity;
 import com.pigeostudios.pwp.warfare.config.WarfareConfig;
 import com.pigeostudios.pwp.warfare.data.state.WarfareData;
 import com.pigeostudios.pwp.warfare.data.state.WarfareKeys;
+import com.pigeostudios.pwp.warfare.util.PlayerFeedback;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import com.pwp.api.time.GameClock;
 import java.util.function.Supplier;
@@ -69,20 +70,17 @@ public class PacketRadioAction {
 
                 if (!player.isCreative()) {
                     if (player.getTeam() == null) {
-                        player.sendSystemMessage(Component.translatable("pwpwarfare.msg.radio.need_team")
-                                .withStyle(ChatFormatting.RED));
+                        PlayerFeedback.deny(player, "pwpwarfare.msg.radio.need_team");
                         return;
                     }
 
                     if (playerSquad == null) {
-                        player.sendSystemMessage(Component.translatable("pwpwarfare.msg.radio.need_squad")
-                                .withStyle(ChatFormatting.RED));
+                        PlayerFeedback.deny(player, "pwpwarfare.msg.radio.need_squad");
                         return;
                     }
 
                     if (!isLeader) {
-                        player.sendSystemMessage(Component.translatable("pwpwarfare.msg.radio.need_leader")
-                                .withStyle(ChatFormatting.RED));
+                        PlayerFeedback.deny(player, "pwpwarfare.msg.radio.need_leader");
                         return;
                     }
                 }
@@ -93,8 +91,7 @@ public class PacketRadioAction {
                     long lastUse = playerSquad.nextRallyAvailableTick;
                     if (currentGameTime < lastUse && !player.isCreative()) {
                         long timeLeft = (lastUse - currentGameTime) / 20L;
-                        player.sendSystemMessage(Component.translatable("pwpwarfare.msg.radio.rally_cooldown", timeLeft)
-                                .withStyle(ChatFormatting.RED));
+                        PlayerFeedback.deny(player, "pwpwarfare.msg.radio.rally_cooldown", timeLeft);
                         return;
                     }
 
@@ -147,8 +144,7 @@ public class PacketRadioAction {
             // лимит ФОБов — свой у дивизии команды (фича 8 AAS), иначе базовый maxHubsPerTeam
             int fobLimit = data.divisionParams(playerTeam).fobLimit(WarfareConfig.MAX_HUBS_PER_TEAM.get());
             if (hubCount >= fobLimit && !player.isCreative()) {
-                player.sendSystemMessage(
-                        Component.translatable("pwpwarfare.msg.radio.fob_limit").withStyle(ChatFormatting.RED));
+                PlayerFeedback.deny(player, "pwpwarfare.msg.radio.fob_limit");
                 return;
             }
 
@@ -183,8 +179,7 @@ public class PacketRadioAction {
             for (WarfareWorldData.HubInfo existingHub : data.structures.hubs) {
                 if (existingHub.team.equalsIgnoreCase(playerTeam)
                         && existingHub.pos.distSqr(targetPos) < (double) minHub * minHub) {
-                    player.sendSystemMessage(Component.translatable("pwpwarfare.msg.radio.fob_too_close")
-                            .withStyle(ChatFormatting.RED));
+                    PlayerFeedback.deny(player, "pwpwarfare.msg.radio.fob_too_close");
                     return;
                 }
             }
@@ -206,8 +201,7 @@ public class PacketRadioAction {
                                                 .equalsIgnoreCase(playerTeam))
                         .isEmpty();
                 if (!truck) {
-                    player.sendSystemMessage(Component.translatable("pwpwarfare.msg.radio.fob_need_truck")
-                            .withStyle(ChatFormatting.RED));
+                    PlayerFeedback.deny(player, "pwpwarfare.msg.radio.fob_need_truck");
                     return;
                 }
             }
@@ -295,8 +289,8 @@ public class PacketRadioAction {
             double dx = pos.getX() + 0.5 - center.x;
             double dz = pos.getZ() + 0.5 - center.z;
             if (dx * dx + dz * dz < (double) minRally * minRally) {
-                player.sendSystemMessage(Component.translatable("pwpwarfare.msg.radio.too_close_point")
-                        .withStyle(ChatFormatting.RED));
+                PlayerFeedback.deny(
+                        player, "pwpwarfare.msg.radio.too_close_point", (int) Math.sqrt(dx * dx + dz * dz), minRally);
                 return false;
             }
         }
@@ -308,8 +302,7 @@ public class PacketRadioAction {
             if (!p.isSpectator()
                     && p.getTeam() != null
                     && !p.getTeam().getName().equalsIgnoreCase(team)) {
-                player.sendSystemMessage(Component.translatable("pwpwarfare.msg.radio.enemies_near")
-                        .withStyle(ChatFormatting.RED));
+                PlayerFeedback.deny(player, "pwpwarfare.msg.radio.enemies_near");
                 return false;
             }
         }
@@ -328,8 +321,7 @@ public class PacketRadioAction {
         }
 
         if (squadMatesNearby < 1 && !player.isCreative()) {
-            player.sendSystemMessage(
-                    Component.translatable("pwpwarfare.msg.radio.need_member").withStyle(ChatFormatting.RED));
+            PlayerFeedback.deny(player, "pwpwarfare.msg.radio.need_member");
             return false;
         }
 

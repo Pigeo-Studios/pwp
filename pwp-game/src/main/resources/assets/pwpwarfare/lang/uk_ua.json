@@ -1227,7 +1227,7 @@
     "pwpwarfare.msg.radio.blueprint_placed": "%s — блюпринт встановлено.",
     "pwpwarfare.msg.radio.structure.mortar": "Міномет",
     "pwpwarfare.msg.radio.structure.tow": "ПТРК",
-    "pwpwarfare.msg.radio.too_close_point": "Надто близько до точки захоплення — відійдіть далі",
+    "pwpwarfare.msg.radio.too_close_point": "Надто близько до точки захоплення: %s м, треба від %s м — відійдіть далі",
     "pwpwarfare.msg.radio.enemies_near": "Поруч вороги — відійдіть від них, щоб поставити ралі",
     "pwpwarfare.msg.radio.need_member": "Потрібен ще боєць загону поруч — дочекайтеся своїх",
     "pwpwarfare.msg.resupply.cooldown": "Поповнення на кулдауні: %sс",
