@@ -2208,7 +2208,7 @@
     "gui.pwpwarfare.lobby_range.lane": "%s м",
     "gui.pwpwarfare.lobby_range.lane_moving": "Движущаяся · %s м",
     "gui.pwpwarfare.lobby_range.board": "Пехотное стрельбище\nСнаряжение: Меню PWP → «Стрельбище»",
-    "gui.pwpwarfare.lobby_range.hint": "%1$s — любая роль, патроны бесконечные. Мишени %2$s–%3$s м — на пехотном стрельбище.",
+    "gui.pwpwarfare.lobby_range.hint": "%1$s — нажмите на роль: её снаряжение и бесконечные патроны. Мишени %2$s–%3$s м — на пехотном стрельбище.",
     "gui.pwpwarfare.lobby_range.loading": "Роли и техника загружаются из базы — откройте экран через пару секунд",
     "gui.pwpwarfare.lobby_range.lobby_only": "Стрельбище есть только в лобби",
     "gui.pwpwarfare.lobby_range.take": "Взять",
@@ -2233,7 +2233,7 @@
     "gui.pwpwarfare.lobby_range.zone.tanks": "Танкодром",
     "gui.pwpwarfare.lobby_range.zone.tanks.desc": "Трасса и мишени",
     "gui.pwpwarfare.lobby_range.here": "Вы здесь",
-    "gui.pwpwarfare.lobby_range.hint_vehicles": "%1$s — машина встаёт на площадку танкодрома, вы за рулём. J — починить или вернуть.",
+    "gui.pwpwarfare.lobby_range.hint_vehicles": "%1$s — нажмите на машину: она встанет на площадку танкодрома, вы за рулём. J — починить или вернуть.",
     "gui.pwpwarfare.lobby_range.no_vehicles": "У этой фракции нет наземной техники — выберите другую",
     "gui.pwpwarfare.lobby_range.to_pad": "На площадку",
     "gui.pwpwarfare.lobby_range.pads": "Площадки танкодрома: занято %s/%s",
@@ -2302,5 +2302,7 @@
     "gui.pwpwarfare.hub.deploy.take_kit": "Возьми снаряжение",
     "gui.pwpwarfare.hub.deploy.go_main": "Вернись в главную базу за снаряжением",
     "gui.pwpwarfare.hub.deploy.wait_start": "Бой через %s — держись отряда",
-    "gui.pwpwarfare.hub.deploy.fight": "Снаряжён — в бой"
+    "gui.pwpwarfare.hub.deploy.fight": "Снаряжён — в бой",
+  "gui.pwpwarfare.lobby_range.live.infantry": "Вы здесь: пехотное стрельбище",
+  "gui.pwpwarfare.lobby_range.live.tanks": "Вы здесь: танкодром"
 }

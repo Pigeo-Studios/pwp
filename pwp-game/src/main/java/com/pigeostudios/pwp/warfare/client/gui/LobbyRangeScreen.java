@@ -17,11 +17,13 @@ import com.pwp.coreclient.gui.theme.PWPTheme;
 import com.pwp.coreclient.gui.theme.PWPTheme.Spacing;
 import com.pwp.coreclient.network.data.ClientDataResponses;
 import com.pwp.coreclient.network.data.DataRequest;
+import com.pwp.coreclient.ui.UIAnim;
 import com.pwp.coreclient.ui.UIButton;
 import com.pwp.coreclient.ui.UIDraw;
 import com.pwp.coreclient.ui.UIIcon;
 import com.pwp.coreclient.ui.UILayer;
 import com.pwp.coreclient.ui.UIScrollArea;
+import com.pwp.coreclient.ui.UISegmented;
 import com.pwp.coreclient.ui.UISound;
 import com.pwp.coreclient.ui.UIWidget;
 import com.pwp.coreclient.ui.layout.Fit;
@@ -44,17 +46,19 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * «Стрельбище» в «Меню PWP» (только в лобби). Сверху — три зоны лобби (хаб, пехотное стрельбище, танкодром): клик
- * переносит, своя помечена «Вы здесь». Ниже — «Снаряжение» или «Техника»: фракция флагом, роли («Взять» — снаряжение
- * роли и бесконечный ящик патронов) или машины («На площадку» — машина на свободную площадку танкодрома, ты за рулём).
+ * «Стрельбище» в «Меню PWP» и в лобби (только в лобби). Сверху — три зоны лобби (хаб, пехотное стрельбище, танкодром):
+ * клик переносит, своя помечена «Вы здесь». Ниже — переключатель «Снаряжение | Техника» и фракции флагами, под ними
+ * плитки, как выбор роли в Squad (переделка 09.12, docs/ui-mocks/lobby.md): клик по роли — её снаряжение и бесконечный
+ * ящик патронов, по машине — машина на свободную площадку танкодрома, ты за рулём.
  * Данные — тип {@link LobbyRangeService#TYPE}, действия — {@link LobbyRangePackets}. Тест-стенд: {@code /pwpui} →
  * {@code warfare.lobby_range}.
  */
 @OnlyIn(Dist.CLIENT)
 public class LobbyRangeScreen extends Screen {
     private static final Logger LOG = LoggerFactory.getLogger(LobbyRangeScreen.class);
-    private static final int ROW_H = 40;
-    private static final int TAKE_W = 84;
+    private static final int TILE_MIN_W = 100;
+    private static final int TILE_H = 66;
+    private static final int TILE_H_TIGHT = 52;
     private static final int ZONE_H = 46;
     private static final int FLAG_H = 40;
     private static final int ZONE_H_TIGHT = 30;
@@ -86,6 +90,8 @@ public class LobbyRangeScreen extends Screen {
     private int laidOutFor = -1;
     /** Имена фракций под флагами влезают целиком (иначе — только флаги, имя при наведении и над списком). */
     private boolean flagNames = true;
+    /** Низкий экран: зоны и плитки ниже. */
+    private boolean tight;
     /** Фракция под мышью в этом кадре — для подсказки с именем. */
     private String hoveredFaction;
 
@@ -156,46 +162,41 @@ public class LobbyRangeScreen extends Screen {
         Rect body = Rect.of((width - w) / 2, top + m / 2, w, height - top - footer - m);
         // низкий экран (GUI 3–4 на 900 px): зоны ниже, вкладки и флаги в одну строку, подсказка в строку —
         // иначе на список остаётся полторы строки
-        int listMin = 3 * (ROW_H + Spacing.XS);
-        int full = ZONE_H + actionH + font.lineHeight * 2 + Spacing.XS + FLAG_H + actionH + 5 * Spacing.SM;
-        boolean tight = body.h() - full < listMin;
-        Rect[] v;
-        if (tight) {
-            int hintH = font.lineHeight + 2;
-            v = Flow.column(
-                    body, Spacing.XS, Flow.Justify.START, ZONE_H_TIGHT, FLAG_H_TIGHT, hintH, Flow.flex(1), actionH);
-            zonesRect = v[0];
-            int modeW = Math.max(
-                            font.width(Component.translatable("gui.pwpwarfare.lobby_range.mode.gear")),
-                            font.width(Component.translatable("gui.pwpwarfare.lobby_range.mode.vehicles")))
-                    + Spacing.ICON_SIZE
-                    + 40;
-            Rect row = v[1];
-            modeRect = Rect.of(row.x(), row.y() + (row.h() - actionH) / 2, 2 * modeW + Spacing.XS, actionH);
-            int fx = modeRect.right() + Spacing.SM;
-            flagsRect = Rect.of(fx, row.y(), Math.max(0, row.right() - fx), row.h());
-            hintRect = v[2];
-            area = layer.add(new UIScrollArea());
-            area.setBounds(v[3]);
-            v = new Rect[] {v[0], v[1], v[2], v[1], v[3], v[4]};
-        } else {
-            int hintH = font.lineHeight * 2 + Spacing.XS;
-            v = Flow.column(
-                    body, Spacing.SM, Flow.Justify.START, ZONE_H, actionH, hintH, FLAG_H, Flow.flex(1), actionH);
-            zonesRect = v[0];
-            modeRect = v[1];
-            hintRect = v[2];
-            flagsRect = v[3];
-            area = layer.add(new UIScrollArea());
-            area.setBounds(v[4]);
-        }
-        int bw = Math.min(Spacing.BUTTON_WIDTH + Spacing.LG, w / 3);
+        // зоны, строка «Снаряжение | Техника» + флаги, подсказка, плитки, подвал; низкий экран — зоны ниже
+        int segW = new UISegmented(
+                        List.of(
+                                Component.translatable("gui.pwpwarfare.lobby_range.mode.gear"),
+                                Component.translatable("gui.pwpwarfare.lobby_range.mode.vehicles")),
+                        () -> 0,
+                        i -> {})
+                .icon(0, UIIcon.DIRECT_COMBAT)
+                .icon(1, UIIcon.VEHICLE)
+                .preferredWidth();
+        int listMin = 2 * (TILE_H + Spacing.XS);
+        tight = body.h() - (ZONE_H + FLAG_H + 2 * font.lineHeight + 3 + actionH + 4 * Spacing.SM) < listMin;
+        int zoneH = tight ? ZONE_H_TIGHT : ZONE_H;
+        int rowH = tight ? FLAG_H_TIGHT : FLAG_H;
+        // подсказка в две строки (имя фракции и что делает клик) — целиком, без обрезки
+        int hintH = 2 * font.lineHeight + 3;
+        Rect[] v = Flow.column(body, Spacing.SM, Flow.Justify.START, zoneH, rowH, hintH, Flow.flex(1), actionH);
+        zonesRect = v[0];
+        Rect row = v[1];
+        segW = Math.min(segW, row.w() / 2);
+        modeRect = Rect.of(row.x(), row.y() + (row.h() - actionH) / 2, segW, actionH);
+        int fx = modeRect.right() + Spacing.MD;
+        flagsRect = Rect.of(fx, row.y(), Math.max(0, row.right() - fx), row.h());
+        hintRect = v[2];
+        area = layer.add(new UIScrollArea());
+        area.setBounds(v[3]);
+        v = new Rect[] {v[0], v[1], v[2], v[1], v[3], v[4]};
+        UIButton stripBtn = new UIButton(Component.translatable("gui.pwpwarfare.lobby_range.strip"), this::strip)
+                .style(UIButton.Style.GHOST)
+                .icon(UIIcon.CLOSE);
+        // «Здати спорядження» целиком: по подписи, но не шире трети
+        int bw = Math.min(Math.max(Spacing.BUTTON_WIDTH + Spacing.LG, stripBtn.preferredWidth()), w / 3);
         Rect[] foot =
                 Flow.row(v[5], Spacing.SM, Flow.Justify.START, bw, Flow.flex(1), Math.min(Spacing.BUTTON_WIDTH, w / 4));
-        layer.add(new UIButton(Component.translatable("gui.pwpwarfare.lobby_range.strip"), this::strip)
-                        .style(UIButton.Style.GHOST)
-                        .icon(UIIcon.CLOSE))
-                .setBounds(foot[0]);
+        layer.add(stripBtn).setBounds(foot[0]);
         statusRect = foot[1];
         layer.add(new UIButton(Component.translatable("pwp_core.ui_settings.done"), this::onClose)
                         .style(UIButton.Style.ACCENT)
@@ -258,28 +259,17 @@ public class LobbyRangeScreen extends Screen {
         for (int i = 0; i < zones.length; i++) dyn(new ZoneCard(zones[i])).setBounds(cells[i]);
     }
 
-    /** «Снаряжение» | «Техника». */
+    /** «Снаряжение | Техника» — один выбор из двух, сегментным переключателем. */
     private void layoutModes() {
-        // вкладка не уже своей надписи (иначе «Снаряжен…»)
-        int need = Math.max(
-                        font.width(Component.translatable("gui.pwpwarfare.lobby_range.mode.gear")),
-                        font.width(Component.translatable("gui.pwpwarfare.lobby_range.mode.vehicles")))
-                + Spacing.ICON_SIZE
-                + 40;
-        int bw = Math.min(Math.max(Spacing.BUTTON_WIDTH + Spacing.LG, need), (modeRect.w() - Spacing.XS) / 2);
-        Rect[] r = Flow.row(modeRect, Spacing.XS, Flow.Justify.START, bw, bw, Flow.flex(1));
-        dyn(new UIButton(Component.translatable("gui.pwpwarfare.lobby_range.mode.gear"), () -> setMode(Mode.GEAR))
-                        .icon(UIIcon.DIRECT_COMBAT)
-                        .style(mode == Mode.GEAR ? UIButton.Style.ACCENT : UIButton.Style.DARK)
-                        .selected(mode == Mode.GEAR))
-                .setBounds(r[0]);
-        dyn(new UIButton(
-                                Component.translatable("gui.pwpwarfare.lobby_range.mode.vehicles"),
-                                () -> setMode(Mode.VEHICLES))
-                        .icon(UIIcon.VEHICLE)
-                        .style(mode == Mode.VEHICLES ? UIButton.Style.ACCENT : UIButton.Style.DARK)
-                        .selected(mode == Mode.VEHICLES))
-                .setBounds(r[1]);
+        dyn(new UISegmented(
+                                List.of(
+                                        Component.translatable("gui.pwpwarfare.lobby_range.mode.gear"),
+                                        Component.translatable("gui.pwpwarfare.lobby_range.mode.vehicles")),
+                                () -> mode == Mode.VEHICLES ? 1 : 0,
+                                i -> setMode(i == 1 ? Mode.VEHICLES : Mode.GEAR))
+                        .icon(0, UIIcon.DIRECT_COMBAT)
+                        .icon(1, UIIcon.VEHICLE))
+                .setBounds(modeRect);
     }
 
     private void setMode(Mode m) {
@@ -291,7 +281,7 @@ public class LobbyRangeScreen extends Screen {
     private void layoutFlags(List<JsonObject> fs) {
         if (fs.isEmpty()) return;
         int n = fs.size();
-        int tw = Math.min(96, (flagsRect.w() - Spacing.XS * (n - 1)) / n);
+        int tw = Math.min(80, (flagsRect.w() - Spacing.XS * (n - 1)) / n);
         // имена под флагами — у всех или ни у кого
         flagNames = fs.stream().allMatch(f -> font.width(LobbyText.faction(str(f, "id"))) <= tw - 4);
         for (int i = 0; i < n; i++) {
@@ -301,23 +291,18 @@ public class LobbyRangeScreen extends Screen {
         }
     }
 
-    /** Строки в одну-две колонки по ширине. */
+    /** Плитки сеткой: колонок — сколько влезает (2–6), высота — от высоты экрана. */
     private Rect[] grid(int count) {
         int gap = Spacing.XS;
         Rect box = area.bounds();
-        int cols = box.w() >= 2 * 280 + gap ? 2 : 1;
+        int cols = Math.max(2, Math.min(6, (box.w() + gap) / (TILE_MIN_W + gap)));
+        int th = tight ? TILE_H_TIGHT : TILE_H;
         int rows = (count + cols - 1) / cols;
-        int full = area.contentWidth(rows * (ROW_H + gap));
+        int full = area.contentWidth(rows * (th + gap));
         int cw = (full - gap * (cols - 1)) / cols;
         Rect[] out = new Rect[count];
-        for (int i = 0; i < count; i++)
-            out[i] = Rect.of((i % cols) * (cw + gap), (i / cols) * (ROW_H + gap), cw, ROW_H);
+        for (int i = 0; i < count; i++) out[i] = Rect.of((i % cols) * (cw + gap), (i / cols) * (th + gap), cw, th);
         return out;
-    }
-
-    private Rect takeButton(Rect row) {
-        int bh = Spacing.BUTTON_SMALL_HEIGHT;
-        return Rect.of(row.x() + row.w() - TAKE_W - Spacing.XS, row.y() + (ROW_H - bh) / 2, TAKE_W, bh);
     }
 
     private void layoutKits() {
@@ -328,16 +313,14 @@ public class LobbyRangeScreen extends Screen {
         for (int i = 0; i < kits.size(); i++) {
             String kit = str(kits.get(i), "name");
             area.place(
-                    new Row(
+                    new PickTile(
                             KitListScreen.kitIcon(kit),
-                            null,
+                            32,
                             com.pigeostudios.pwp.warfare.network.KitAccess.displayName(kit),
-                            RoleGrid.whatYouDo(kit)),
+                            RoleGrid.whatYouDo(kit),
+                            Component.translatable("gui.pwpwarfare.lobby_range.take"),
+                            () -> take(f, kit)),
                     cells[i]);
-            area.place(
-                    new UIButton(Component.translatable("gui.pwpwarfare.lobby_range.take"), () -> take(f, kit))
-                            .style(UIButton.Style.PRIMARY),
-                    takeButton(cells[i]));
         }
     }
 
@@ -353,21 +336,17 @@ public class LobbyRangeScreen extends Screen {
             String icon = VehicleCategory.icon(cat, true);
             String key = VehicleCategory.langKey(cat);
             area.place(
-                    new Row(
-                            null,
+                    new PickTile(
                             icon == null
                                     ? null
                                     : com.pigeostudios.pwp.warfare.client.Tex.of(
                                             "textures/gui/map_icons/" + icon + ".png"),
+                            64,
                             Component.literal(str(v, "display")),
-                            key == null ? null : Component.translatable(key)),
+                            key == null ? null : Component.translatable(key),
+                            Component.translatable("gui.pwpwarfare.lobby_range.to_pad"),
+                            () -> takeVehicle(f, name)),
                     cells[i]);
-            area.place(
-                    new UIButton(
-                                    Component.translatable("gui.pwpwarfare.lobby_range.to_pad"),
-                                    () -> takeVehicle(f, name))
-                            .style(UIButton.Style.PRIMARY),
-                    takeButton(cells[i]));
         }
     }
 
@@ -524,59 +503,64 @@ public class LobbyRangeScreen extends Screen {
                 .isPresent());
     }
 
-    /** Строка списка: значок роли (белый) или значок машины, имя и пояснение в две строки; справа — кнопка. */
-    private final class Row extends UIWidget {
-        private final ResourceLocation roleIcon;
-        private final ResourceLocation vehicleIcon;
+    /**
+     * Плитка роли или машины, как выбор роли в Squad: силуэт крупно по центру, имя и что делает; при наведении — подпись
+     * действия («Взять» / «На площадку») вместо пояснения и жёлтая линия снизу. Клик — действие.
+     */
+    private final class PickTile extends UIWidget {
+        private final ResourceLocation icon;
+        private final int tex;
         private final Component name;
         private final Component what;
+        private final Component action;
+        private final Runnable onPress;
+        private final UIAnim hover = new UIAnim(0F, PWPTheme.Animations.DURATION_FAST, UIAnim.EASE_OUT_CUBIC);
+        private boolean hoverSound;
 
-        Row(ResourceLocation roleIcon, ResourceLocation vehicleIcon, Component name, Component what) {
+        PickTile(ResourceLocation icon, int tex, Component name, Component what, Component action, Runnable onPress) {
             super(0, 0, 0, 0);
-            this.roleIcon = roleIcon;
-            this.vehicleIcon = vehicleIcon;
+            this.icon = icon;
+            this.tex = tex;
             this.name = name;
             this.what = what;
+            this.action = action;
+            this.onPress = onPress;
         }
 
         @Override
         public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+            boolean over = isMouseOver(mouseX, mouseY);
+            hoverSound = UISound.hoverEdge(hoverSound, over);
+            float h = hover.to(over ? 1F : 0F).value();
             Rect b = bounds();
-            UIDraw.glass(g, b, opacity(), false);
-            int s = Spacing.ICON_SIZE + 6;
-            int x = b.x() + Spacing.XS;
-            int iy = b.y() + (b.h() - s) / 2;
-            ResourceLocation icon = roleIcon != null ? roleIcon : vehicleIcon;
+            UIDraw.rect(g, b, PWPTheme.Colors.lerp(PWPTheme.Colors.SURFACE, PWPTheme.Colors.SURFACE_LIGHT, h));
+            int lh = font.lineHeight;
+            int s = Math.max(16, Math.min(32, b.h() - 2 * lh - 10));
             if (icon != null) {
                 RenderSystem.enableBlend();
-                int tex = roleIcon != null ? 32 : 64;
-                g.blit(icon, x, iy, s, s, 0, 0, tex, tex, tex, tex);
+                int ix = b.x() + (b.w() - s) / 2;
+                g.blit(icon, ix, b.y() + 4 - Math.round(h), s, s, 0, 0, tex, tex, tex, tex);
                 RenderSystem.disableBlend();
             }
-            int tx = x + s + Spacing.XS;
-            int tw = Math.max(0, b.right() - TAKE_W - 2 * Spacing.XS - tx);
-            if (what == null) {
-                g.drawString(
-                        font,
-                        cut(font, name, tw),
-                        tx,
-                        b.y() + (b.h() - font.lineHeight) / 2,
-                        PWPTheme.Colors.TEXT_PRIMARY);
-                return;
+            int ny = b.y() + 4 + s + 3;
+            Component n = UIDraw.ellipsize(font, name, b.w() - 6);
+            UIDraw.text(g, font, n, b.x() + (b.w() - font.width(n)) / 2, ny, PWPTheme.Colors.TEXT_PRIMARY, true);
+            Component sub = h > 0.5F ? action : what;
+            if (sub != null && ny + 2 * lh <= b.bottom()) {
+                Component t = UIDraw.ellipsize(font, sub, b.w() - 6);
+                int c = h > 0.5F ? PWPTheme.Colors.TEXT_ACCENT : PWPTheme.Colors.TEXT_SECONDARY;
+                UIDraw.text(g, font, t, b.x() + (b.w() - font.width(t)) / 2, ny + lh + 1, c, false);
             }
-            List<FormattedCharSequence> lines = font.split(what, tw);
-            int shown = Math.min(2, lines.size());
-            int total = font.lineHeight + 2 + shown * (font.lineHeight + 1);
-            int y = b.y() + (b.h() - total) / 2;
-            g.drawString(font, cut(font, name, tw), tx, y, PWPTheme.Colors.TEXT_PRIMARY);
-            y += font.lineHeight + 2;
-            for (int i = 0; i < shown; i++) {
-                FormattedCharSequence line = lines.get(i);
-                // не влезло в две строки — вторая с «…»
-                if (i == 1 && lines.size() > 2) line = cutEllipsis(font, lines, tw);
-                g.drawString(font, line, tx, y, PWPTheme.Colors.TEXT_SECONDARY);
-                y += font.lineHeight + 1;
-            }
+            int lw = Math.round(b.w() * h);
+            if (lw > 0) UIDraw.rect(g, Rect.of(b.x(), b.bottom() - 2, lw, 2), PWPTheme.Colors.ACCENT);
+        }
+
+        @Override
+        public boolean mouseClicked(double mx, double my, int button) {
+            if (button != 0 || !isMouseOver(mx, my)) return false;
+            UISound.click();
+            onPress.run();
+            return true;
         }
     }
 
@@ -644,7 +628,8 @@ public class LobbyRangeScreen extends Screen {
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         PWPPauseScreen.renderMenuBackground(g, width, height);
         Fit.Density d = PWPChrome.density(width, height);
-        PWPChrome.topBar(g, PWPTheme.Fonts.display(), width, d, 1F, title);
+        Rect bar = PWPChrome.topBar(g, PWPTheme.Fonts.display(), width, d, 1F, null);
+        PWPChrome.profileStrip(g, PWPTheme.Fonts.display(), bar, width, preview);
         int y = hintRect.y();
         for (FormattedCharSequence line : font.split(hint(), hintRect.w())) {
             if (y + font.lineHeight > hintRect.y() + hintRect.h()) break;

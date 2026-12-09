@@ -1,10 +1,7 @@
 package com.pwp.coreclient.gui.screens;
 
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.pwp.api.progress.LevelCurve;
-import com.pwp.coreclient.PlayerData;
 import com.pwp.coreclient.gui.theme.PWPTheme;
-import com.pwp.coreclient.gui.theme.PWPTheme.Colors;
 import com.pwp.coreclient.gui.theme.PWPTheme.Spacing;
 import com.pwp.coreclient.hub.HubBento;
 import com.pwp.coreclient.hub.HubTile;
@@ -297,7 +294,7 @@ public class PWPHubScreen extends Screen {
         Font font = PWPTheme.Fonts.display();
         Fit.Density d = PWPChrome.density(width, height);
         Rect bar = PWPChrome.topBar(g, font, width, d, 1F, null);
-        profileStrip(g, font, bar);
+        PWPChrome.profileStrip(g, font, bar, width, preview);
         if (soldierArea.w() > 0) soldier(g, font, mouseX, mouseY);
 
         long t = Util.getMillis() - tilesSince;
@@ -332,52 +329,6 @@ public class PWPHubScreen extends Screen {
         int line = 0x0CFFFFFF;
         for (int x = Math.floorMod(ox, GRID_STEP); x < width; x += GRID_STEP) UIDraw.vline(g, x, 0, height, line);
         for (int y = Math.floorMod(oy, GRID_STEP); y < height; y += GRID_STEP) UIDraw.hline(g, 0, width, y, line);
-    }
-
-    /** Ник, уровень с полосой XP и Coins — справа в верхней полосе. */
-    private void profileStrip(GuiGraphics g, Font font, Rect bar) {
-        Minecraft mc = Minecraft.getInstance();
-        String name = mc.getUser().getName();
-        LevelCurve.Level lvl = null;
-        long coins = -1;
-        if (ProgressClient.weekly != null && ProgressClient.weekly.has("level")) {
-            lvl = ProgressClient.level(ProgressClient.weekly.getAsJsonObject("level"));
-        }
-        if (mc.player != null) {
-            PlayerData.CachedProfile cp = PlayerData.get(mc.player.getUUID());
-            if (cp != null) {
-                if (lvl == null) lvl = new LevelCurve.Level(cp.getLevel(), 0);
-                coins = cp.getCoins();
-            }
-        }
-        if (preview) {
-            lvl = new LevelCurve.Level(14, 9200);
-            coins = 1240;
-        }
-        int m = PWPChrome.margin(width);
-        int x = width - m;
-        int ty = bar.y() + (bar.h() - font.lineHeight) / 2 + 1;
-        if (coins >= 0) {
-            Component c = Component.literal(String.format("%,d", coins).replace(',', ' '));
-            x -= font.width(c);
-            UIDraw.text(g, font, c, x, ty, PWPTheme.Text.HEADING, true);
-            x -= Spacing.ICON_SIZE + 2;
-            UIDraw.icon(g, UIIcon.COIN, x, ty - 4, Spacing.ICON_SIZE, Colors.ACCENT);
-            x -= Spacing.LG;
-        }
-        if (lvl != null) {
-            int bw = 44;
-            x -= bw;
-            UIDraw.rect(g, Rect.of(x, ty + 2, bw, 3), 0x40FFFFFF);
-            UIDraw.rect(g, Rect.of(x, ty + 2, Math.round(bw * lvl.fraction()), 3), Colors.ACCENT);
-            Component lv = Component.translatable("pwp_core.hub.level", lvl.level());
-            x -= font.width(lv) + Spacing.XS;
-            UIDraw.text(g, font, lv, x, ty, PWPTheme.Text.ACCENT, true);
-            x -= Spacing.SM;
-        }
-        Component n = Component.literal(name);
-        x -= font.width(n);
-        UIDraw.text(g, font, n, x, ty, PWPTheme.Text.HEADING, true);
     }
 
     /** Твой солдат как есть (снаряжение, ствол, скин), смотрит на курсор; под ним — ник. */

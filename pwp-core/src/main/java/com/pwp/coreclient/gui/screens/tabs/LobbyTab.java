@@ -4,5 +4,7 @@ public enum LobbyTab {
     IGRA,
     GOLOSOVANIE,
     LIDERY,
-    PROFIL
+    PROFIL,
+    /** Список идущих матчей (раздел появляется, когда матчи есть). */
+    MATCHI
 }

@@ -42,14 +42,10 @@ public class CoreClientMod {
             com.pwp.coreclient.gui.screens.TicketNotices.init();
             // этапы 5–7 беты: кэш заданий/уровня, прогресс после матча, ответ «Баг или идея»
             com.pwp.coreclient.progress.ProgressClient.init();
-            // правая колонка «Главной» лобби: уровень и задания недели (слот HomeTabRenderer.sideSlot)
-            // сверху — блок «Пати» (docs/SOCIAL_PLAN.md §1.8), под ним прежняя карточка
             com.pwp.coreclient.social.ClientParty.init();
             com.pwp.coreclient.social.ClientClan.init();
             com.pwp.coreclient.social.ClientFriends.init();
             com.pwp.coreclient.social.ClientTournaments.init();
-            com.pwp.coreclient.gui.screens.tabs.HomeTabRenderer.sideSlot = new com.pwp.coreclient.social.PartyHomeSlot(
-                    com.pwp.coreclient.progress.LobbyProgressPanel.INSTANCE);
             com.pwp.coreclient.settings.UiSettingsFile.load();
             // тест-стенд UI (/pwpui): только -Dpwp.uitest=true или dev-окружение
             com.pwp.coreclient.gui.devtest.UiTestCommand.init();

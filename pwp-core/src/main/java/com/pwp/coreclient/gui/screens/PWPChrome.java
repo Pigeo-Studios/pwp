@@ -1,11 +1,17 @@
 package com.pwp.coreclient.gui.screens;
 
+import com.pwp.api.progress.LevelCurve;
+import com.pwp.coreclient.PlayerData;
 import com.pwp.coreclient.gui.theme.PWPTheme;
+import com.pwp.coreclient.gui.theme.PWPTheme.Colors;
 import com.pwp.coreclient.gui.theme.PWPTheme.Spacing;
+import com.pwp.coreclient.progress.ProgressClient;
 import com.pwp.coreclient.ui.UIBackdrop;
 import com.pwp.coreclient.ui.UIDraw;
+import com.pwp.coreclient.ui.UIIcon;
 import com.pwp.coreclient.ui.layout.Fit;
 import com.pwp.coreclient.ui.layout.Rect;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
@@ -104,5 +110,51 @@ public final class PWPChrome {
             UIDraw.text(g, font, UIDraw.ellipsize(font, left, leftW), inner.x(), ty, PWPTheme.Text.MUTED, false);
         }
         return bar;
+    }
+
+    /** Ник, уровень с полосой XP и Coins — справа в верхней полосе («Меню PWP», лобби); превью — числа фикстуры. */
+    public static void profileStrip(GuiGraphics g, Font font, Rect bar, int width, boolean preview) {
+        Minecraft mc = Minecraft.getInstance();
+        String name = mc.getUser().getName();
+        LevelCurve.Level lvl = null;
+        long coins = -1;
+        if (ProgressClient.weekly != null && ProgressClient.weekly.has("level")) {
+            lvl = ProgressClient.level(ProgressClient.weekly.getAsJsonObject("level"));
+        }
+        if (mc.player != null) {
+            PlayerData.CachedProfile cp = PlayerData.get(mc.player.getUUID());
+            if (cp != null) {
+                if (lvl == null) lvl = new LevelCurve.Level(cp.getLevel(), 0);
+                coins = cp.getCoins();
+            }
+        }
+        if (preview) {
+            lvl = new LevelCurve.Level(14, 9200);
+            coins = 1240;
+        }
+        int m = margin(width);
+        int x = width - m;
+        int ty = bar.y() + (bar.h() - font.lineHeight) / 2 + 1;
+        if (coins >= 0) {
+            Component c = Component.literal(String.format("%,d", coins).replace(',', ' '));
+            x -= font.width(c);
+            UIDraw.text(g, font, c, x, ty, PWPTheme.Text.HEADING, true);
+            x -= Spacing.ICON_SIZE + 2;
+            UIDraw.icon(g, UIIcon.COIN, x, ty - 4, Spacing.ICON_SIZE, Colors.ACCENT);
+            x -= Spacing.LG;
+        }
+        if (lvl != null) {
+            int bw = 44;
+            x -= bw;
+            UIDraw.rect(g, Rect.of(x, ty + 2, bw, 3), 0x40FFFFFF);
+            UIDraw.rect(g, Rect.of(x, ty + 2, Math.round(bw * lvl.fraction()), 3), Colors.ACCENT);
+            Component lv = Component.translatable("pwp_core.hub.level", lvl.level());
+            x -= font.width(lv) + Spacing.XS;
+            UIDraw.text(g, font, lv, x, ty, PWPTheme.Text.ACCENT, true);
+            x -= Spacing.SM;
+        }
+        Component n = Component.literal(name);
+        x -= font.width(n);
+        UIDraw.text(g, font, n, x, ty, PWPTheme.Text.HEADING, true);
     }
 }

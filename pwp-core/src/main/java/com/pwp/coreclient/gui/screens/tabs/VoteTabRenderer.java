@@ -85,10 +85,15 @@ public class VoteTabRenderer implements LobbyTabView {
     private static final int BIG_CARD_MAX_H = 112;
 
     private static final int FACTION_CARD_MAX_H = 44;
+    /** Строка карты в голосовании: не ниже (имя + флаги) и не выше (дальше — пустая картинка). */
+    private static final int MAP_BANNER_MIN_H = 32;
+
+    private static final int MAP_BANNER_MAX_H = 64;
     private static final int FACTION_COL_W = 300;
     private static final int MATCH_PANEL_MAX_W = 420;
 
     private Rect area = Rect.of(0, 0, 0, 0);
+    private Rect sheetR;
     private Rect titleR = area, infoR = area, bodyR = area;
     private final Rect[] teamLabelR = {area, area};
     private Phase builtPhase;
@@ -186,12 +191,16 @@ public class VoteTabRenderer implements LobbyTabView {
 
         if (voting) {
             int labels = phase == Phase.FACTION ? lh + Spacing.XS : 0;
+            // «лист голосования»: карта › режим › стороны — что уже выбрано, что сейчас, что дальше
+            int sheetH = compact() ? 2 * lh + 2 * Spacing.XS + 2 : 3 * lh + 2 * Spacing.XS + 4;
             Rect[] col = Flow.column(
                     area,
                     0,
                     Flow.Justify.START,
                     lh,
-                    Spacing.XS,
+                    Spacing.SM,
+                    sheetH,
+                    Spacing.SM,
                     lh,
                     Spacing.XXS,
                     Spacing.VOTE_BAR_H,
@@ -201,10 +210,11 @@ public class VoteTabRenderer implements LobbyTabView {
                     Spacing.SM,
                     btnH);
             titleR = col[0];
-            infoR = col[2];
-            turnout.setBounds(col[4]);
-            Rect labelsR = col[6];
-            bodyR = col[7];
+            sheetR = col[2];
+            infoR = col[4];
+            turnout.setBounds(col[6]);
+            Rect labelsR = col[8];
+            bodyR = col[9];
             layer.add(turnout);
             grid.setBounds(bodyR);
             layer.add(grid);
@@ -220,8 +230,8 @@ public class VoteTabRenderer implements LobbyTabView {
                                 .icon(UIIcon.CHECK)
                                 .preferredWidth());
             }
-            int bw = Math.min(col[9].w(), Math.max(Spacing.BUTTON_WIDTH + Spacing.XXL, longest));
-            voteButton.setBounds(col[9].align(bw, btnH, Align.CENTER, Align.STRETCH));
+            int bw = Math.min(col[11].w(), Math.max(Spacing.BUTTON_WIDTH + Spacing.XXL, longest));
+            voteButton.setBounds(col[11].align(bw, btnH, Align.CENTER, Align.STRETCH));
             layer.add(voteButton);
             if (phase == Phase.FACTION) buildFactions(labelsR);
             else buildOptions();
@@ -269,6 +279,10 @@ public class VoteTabRenderer implements LobbyTabView {
     private void buildOptions() {
         int n = optionCount();
         if (n == 0) return;
+        if (phase == Phase.MAP) {
+            buildMapBanners(n);
+            return;
+        }
         int gap = Spacing.GRID_GAP;
         int minH = compact() ? Spacing.VOTE_CARD_H : Spacing.VOTE_CARD_H_LARGE;
         // описание режима — правило, по которому голосуют: целиком (до 4 строк), а не «…теряет тике…» (UX-аудит 30.11);
@@ -288,6 +302,22 @@ public class VoteTabRenderer implements LobbyTabView {
             VoteCard c = new VoteCard(() -> select(idx));
             if (phase == Phase.MAP) c.icon(UIIcon.MAP); // нет превью карты — значок, а не пустое место
             cards.add(grid.place(c, cells[i]));
+        }
+    }
+
+    /**
+     * Карты — строками во всю ширину, как в макете A (docs/ui-mocks/lobby.md): картинка карты фоном, имя, флаги сторон
+     * и режим слоя, голоса крупно справа, полоса доли снизу; не влезают — прокрутка.
+     */
+    private void buildMapBanners(int n) {
+        int gap = Spacing.XS;
+        int cardH = Math.max(MAP_BANNER_MIN_H, Math.min(MAP_BANNER_MAX_H, (bodyR.h() - (n - 1) * gap) / n));
+        int contentH = n * cardH + (n - 1) * gap;
+        int w = grid.contentWidth(contentH);
+        for (int i = 0; i < n; i++) {
+            final int idx = i;
+            VoteCard c = new VoteCard(() -> select(idx));
+            cards.add(grid.place(c, Rect.of(0, i * (cardH + gap), w, cardH)));
         }
     }
 
@@ -366,7 +396,7 @@ public class VoteTabRenderer implements LobbyTabView {
                 // стороны — если слой их закрепил
                 String time = at(st.layerTimes, i), weather = at(st.layerWeathers, i), nvg = at(st.layerNvg, i);
                 int fog = at(st.layerFog, i);
-                title = com.pwp.coreclient.lobby.LayerText.name(title, layerMode, "day", "clear");
+                // режим слоя — значком и подписью в строке сторон, в имени не повторяем
                 boolean special = com.pwp.coreclient.lobby.LayerText.sky(time, weather) != null || fog > 0;
                 boolean sides = notBlank(at(st.layerSides, i));
                 if (special) {
@@ -387,6 +417,13 @@ public class VoteTabRenderer implements LobbyTabView {
             c.selected(i == selMap);
             ResourceLocation preview = PWPLobbyScreen.getTexture("preview", at(st.worldPaths, i), "vote_");
             c.image(preview, 1, 1);
+            boolean sides = notBlank(blue) && notBlank(red);
+            ((VoteCard) c)
+                    .banner(
+                            sides ? LobbyText.flag(blue) : null,
+                            sides ? LobbyText.flag(red) : null,
+                            layerMode,
+                            notBlank(layerMode) ? Component.literal(modeLabel(layerMode)) : null);
             c.tooltip(tooltip(name, desc, at(st.maxPlayers, i)));
         }
     }
@@ -449,8 +486,9 @@ public class VoteTabRenderer implements LobbyTabView {
                 int v = at(votes, r);
                 c.label(LobbyText.faction(id));
                 ((VoteCard) c).votes(v, r == vot);
-                c.share(total > 0 ? v / (float) total : 0F, color)
-                        .image(present ? LobbyText.flag(id) : null, LobbyText.FLAG_W, LobbyText.FLAG_H);
+                c.share(total > 0 ? v / (float) total : 0F, color);
+                // строка стороны: флаг крупно слева, имя, голоса справа, полоса цвета команды
+                ((VoteCard) c).banner(null, null, null, null).lead(present ? LobbyText.flag(id) : null);
                 c.selected(r == sel);
                 c.setEnabled(present);
             }
@@ -542,7 +580,10 @@ public class VoteTabRenderer implements LobbyTabView {
         }
 
         switch (phase) {
-            case MAP, MODE, FACTION -> renderVoteHeader(g, font, fade);
+            case MAP, MODE, FACTION -> {
+                renderVoteHeader(g, font, fade);
+                renderSheet(g, font, fade);
+            }
             case IDLE -> renderIdle(g, font, fade);
             case FINISHED -> renderFinished(g, font, elapsed, fade);
             case MATCH -> renderMatch(g, font, fade);
@@ -612,35 +653,206 @@ public class VoteTabRenderer implements LobbyTabView {
 
         if (st == null) return;
         Component votes = Component.translatable("pwp_core.lobby.vote.turnout", st.totalVotes, st.onlinePlayers);
-        Component mine = myChoice();
-        if (mine != null) {
-            // свой голос — словами рядом с явкой (на карточке — галочка, рамка и счётчик акцентом)
-            votes = votes.copy()
-                    .append("  ·  ")
-                    .append(Component.translatable("pwp_core.lobby.vote.your_choice", mine)
-                            .withStyle(s -> s.withColor(Colors.TEXT_ACCENT)));
-        }
-        int vw = Math.min(font.width(votes), notBlank(st.leadingName) ? infoR.w() * 2 / 3 : infoR.w());
+        // свой голос и лидер — в листе голосования; здесь только явка
         UIDraw.text(
                 g,
                 font,
-                UIDraw.ellipsize(font, votes, vw),
+                UIDraw.ellipsize(font, votes, infoR.w()),
                 infoR.x(),
                 infoR.y(),
                 UIDraw.fade(PWPTheme.Text.MUTED, fade),
                 false);
-        if (notBlank(st.leadingName)) {
-            Component lead = Component.translatable("pwp_core.lobby.vote.leading", st.leadingName);
-            Component shown = UIDraw.ellipsize(font, lead, infoR.w() - vw - Spacing.LG);
+    }
+
+    // ================================================================ лист голосования
+
+    private enum SlotState {
+        DONE,
+        NOW,
+        NEXT
+    }
+
+    /**
+     * «Лист голосования» (просьба владельца 09.12: «всё, что выбрано, на одном листе»): три ячейки «Карта › Режим ›
+     * Стороны». Выбранное — картинкой (превью карты, значок режима, флаги) и словом; идущая фаза — в рамке акцента со
+     * своим голосом или лидером; будущая — приглушённо «Далее».
+     */
+    private void renderSheet(GuiGraphics g, Font font, float fade) {
+        if (st == null || sheetR == null || sheetR.h() <= 0) return;
+        int gap = Spacing.MD;
+        Rect[] cells = Flow.row(sheetR, gap, Flow.Justify.START, Flow.flex(1), Flow.flex(1), Flow.flex(1));
+        Phase[] order = {Phase.MAP, Phase.MODE, Phase.FACTION};
+        for (int i = 0; i < 3; i++) {
+            SlotState state = order[i] == phase
+                    ? SlotState.NOW
+                    : order[i].ordinal() < phase.ordinal() ? SlotState.DONE : SlotState.NEXT;
+            renderSlot(g, font, cells[i], i, state, fade);
+            if (i < 2) {
+                Component chev = Component.literal("›");
+                UIDraw.text(
+                        g,
+                        font,
+                        chev,
+                        cells[i].right() + (gap - font.width(chev)) / 2 + 1,
+                        cells[i].y() + (cells[i].h() - font.lineHeight) / 2 + 1,
+                        UIDraw.fade(PWPTheme.Text.MUTED, fade),
+                        false);
+            }
+        }
+    }
+
+    private void renderSlot(GuiGraphics g, Font font, Rect r, int which, SlotState state, float fade) {
+        int lh = font.lineHeight;
+        boolean now = state == SlotState.NOW;
+        boolean next = state == SlotState.NEXT;
+        UIDraw.rect(g, r, UIDraw.fade(now ? Colors.SURFACE_LIGHT : Colors.SURFACE, fade * (next ? 0.55F : 1F)));
+        if (now) {
+            UIDraw.rect(g, Rect.of(r.x(), r.y(), Spacing.ACCENT_BAR_SELECTED, r.h()), UIDraw.fade(Colors.ACCENT, fade));
+            UIDraw.outline(g, r, UIDraw.fade(Colors.ACCENT, fade * 0.6F));
+        }
+        int pad = Spacing.XS;
+        int sz = r.h() - 2 * pad;
+        int x = r.x() + pad + (now ? Spacing.ACCENT_BAR_SELECTED : 0);
+        int y = r.y() + pad;
+
+        // что выбрано (или выбирается) в этой ячейке
+
+        Component value = null;
+        Component detail;
+        int detailColor = PWPTheme.Text.MUTED;
+        ResourceLocation thumb = null;
+        String modeId = null;
+        String f1 = null, f2 = null;
+        if (which == 0) {
+            int idx = now
+                    ? (votMap >= 0 ? votMap : -1)
+                    : state == SlotState.DONE
+                            ? Math.max(indexOf(st.mapNames, st.resultMap), indexOf(st.mapDisplayNames, st.resultMap))
+                            : -1;
+            if (now && idx < 0) idx = indexOf(st.mapDisplayNames, st.leadingName);
+            if (now && idx < 0) idx = argmax(st.voteCounts);
+            if (idx >= 0) {
+                String n = at(st.mapDisplayNames, idx);
+                value = Component.literal(notBlank(n) ? n : at(st.mapNames, idx));
+                thumb = PWPLobbyScreen.getTexture("preview", at(st.worldPaths, idx), "vote_");
+            } else if (state == SlotState.DONE && notBlank(st.resultMap)) {
+                value = Component.literal(st.resultMap);
+            }
+        } else if (which == 1) {
+            if (now) {
+                int idx = votMode >= 0 ? votMode : argmax(st.modeVoteCounts);
+                modeId = at(st.modeNames, idx);
+            } else if (state == SlotState.DONE) {
+                modeId = st.resultMode;
+            }
+            if (notBlank(modeId)) value = modeName(modeId);
+        } else {
+            if (now && votF1 >= 0 && votF2 >= 0) {
+                f1 = at(st.team1Factions, votF1);
+                f2 = at(st.team2Factions, votF2);
+            } else if (now) {
+                f1 = at(st.team1Factions, argmax(st.team1Votes));
+                f2 = at(st.team2Factions, argmax(st.team2Votes));
+            } else if (state == SlotState.DONE) {
+                f1 = st.resultF1;
+                f2 = st.resultF2;
+            }
+            if (notBlank(f1) && notBlank(f2))
+                value = Component.translatable("pwp_core.lobby.versus", LobbyText.faction(f1), LobbyText.faction(f2));
+        }
+        boolean mine = now && myChoice() != null;
+        if (next) {
+            detail = Component.translatable("pwp_core.lobby.sheet.next");
+        } else if (now) {
+            detail = Component.translatable(
+                    mine
+                            ? "pwp_core.lobby.sheet.mine"
+                            : value != null ? "pwp_core.lobby.sheet.leading" : "pwp_core.lobby.sheet.pick");
+            detailColor = mine ? Colors.TEXT_ACCENT : PWPTheme.Text.MUTED;
+        } else {
+            detail = Component.translatable("pwp_core.lobby.sheet.done");
+            detailColor = Colors.TEXT_ACCENT;
+        }
+
+        // картинка слева: превью карты, значок режима, два флага; будущее — силуэт
+        int tw = sz;
+        com.mojang.blaze3d.systems.RenderSystem.enableBlend();
+        if (thumb != null) {
+            g.blit(thumb, x, y, sz, sz, 56, 0, 144, 256, 256, 256);
+            UIDraw.outline(g, Rect.of(x, y, sz, sz), UIDraw.fade(0x99000000, fade));
+        } else if (notBlank(modeId)) {
+            UIDraw.image(
+                    g,
+                    com.pwp.coreclient.gui.ModeIcons.of(modeId, sz),
+                    Rect.of(x, y, sz, sz),
+                    UIDraw.fade(0xFFFFFFFF, fade));
+        } else if (notBlank(f1) && notBlank(f2)) {
+            int fh = (sz - 2) / 2;
+            tw = fh * LobbyText.FLAG_W / LobbyText.FLAG_H;
+            UIDraw.image(g, LobbyText.flag(f1), Rect.of(x, y, tw, fh), UIDraw.fade(0xFFFFFFFF, fade));
+            UIDraw.image(g, LobbyText.flag(f2), Rect.of(x, y + fh + 2, tw, fh), UIDraw.fade(0xFFFFFFFF, fade));
+        } else {
+            UIIcon icon = which == 0 ? UIIcon.MAP : which == 1 ? UIIcon.DIRECT_COMBAT : UIIcon.SHIELD;
+            int is = Math.min(sz, Spacing.ICON_SIZE);
+            int ic = next ? PWPTheme.Text.MUTED : PWPTheme.Text.BODY;
+            UIDraw.icon(g, icon, x + (sz - is) / 2, y + (sz - is) / 2, is, UIDraw.fade(ic, fade));
+        }
+        com.mojang.blaze3d.systems.RenderSystem.disableBlend();
+
+        int tx = x + tw + Spacing.SM;
+        int tW = Math.max(0, r.right() - pad - tx);
+        String capKey = which == 0
+                ? "pwp_core.lobby.result.map"
+                : which == 1 ? "pwp_core.lobby.result.mode" : "pwp_core.lobby.result.sides";
+        boolean three = r.h() >= 3 * lh + 2 * pad;
+        int ty = r.y() + (r.h() - (three ? 3 * lh + 2 : 2 * lh + 1)) / 2 + 1;
+        // длинное значение («Украина — Россия») не режем: подпись ячейки уступает ему строку
+        if (three
+                && value != null
+                && font.width(value) > tW
+                && font.split(value, tW).size() == 2) {
+            for (var line : font.split(value, tW)) {
+                g.drawString(font, line, tx, ty, UIDraw.fade(PWPTheme.Text.HEADING, fade), true);
+                ty += lh + 1;
+            }
+            UIDraw.text(g, font, UIDraw.ellipsize(font, detail, tW), tx, ty, UIDraw.fade(detailColor, fade), false);
+            return;
+        }
+        if (three) {
             UIDraw.text(
                     g,
                     font,
-                    shown,
-                    infoR.right() - font.width(shown),
-                    infoR.y(),
-                    UIDraw.fade(PWPTheme.Text.MUTED, fade),
+                    UIDraw.ellipsize(font, Component.translatable(capKey), tW),
+                    tx,
+                    ty,
+                    UIDraw.fade(PWPTheme.Text.CAPTION, fade * (next ? 0.6F : 1F)),
                     false);
+            ty += lh + 1;
         }
+        Component shown = value != null ? value : three ? Component.literal("—") : Component.translatable(capKey);
+        UIDraw.text(
+                g,
+                font,
+                UIDraw.ellipsize(font, shown, tW),
+                tx,
+                ty,
+                UIDraw.fade(next ? PWPTheme.Text.MUTED : PWPTheme.Text.HEADING, fade),
+                true);
+        ty += lh + 1;
+        UIDraw.text(g, font, UIDraw.ellipsize(font, detail, tW), tx, ty, UIDraw.fade(detailColor, fade), false);
+    }
+
+    private static int indexOf(String[] a, String v) {
+        if (a == null || v == null) return -1;
+        for (int i = 0; i < a.length; i++) if (v.equals(a[i])) return i;
+        return -1;
+    }
+
+    private static int argmax(int[] a) {
+        int best = -1;
+        if (a == null) return best;
+        for (int i = 0; i < a.length; i++) if (best < 0 || a[i] > a[best]) best = i;
+        return best;
     }
 
     /** Мой голос в текущей фазе словами (карта / режим / «сторона против стороны»); не голосовал — null. */
@@ -938,8 +1150,40 @@ public class VoteTabRenderer implements LobbyTabView {
             marked(mine);
         }
 
+        private boolean banner;
+        private ResourceLocation bg, flagA, flagB;
+        private String modeId;
+        private Component modeText;
+        private float shareValue;
+        private int shareColor = 0xFFB8B4A8;
+        private ResourceLocation lead;
+
+        /** Флаг крупно в начале строки (голосование за стороны). */
+        VoteCard lead(ResourceLocation flag) {
+            this.lead = flag;
+            return this;
+        }
+
+        /** Вид строки карты: картинка фоном, флаги сторон (null — подпись), режим слоя значком и словом. */
+        VoteCard banner(ResourceLocation flagA, ResourceLocation flagB, String modeId, Component modeText) {
+            this.banner = true;
+            this.flagA = flagA;
+            this.flagB = flagB;
+            this.modeId = modeId;
+            this.modeText = modeText;
+            return this;
+        }
+
+        @Override
+        public UICard share(float value, int color) {
+            shareValue = Math.max(0F, Math.min(1F, value));
+            shareColor = color;
+            return super.share(value, color);
+        }
+
         @Override
         public UICard image(ResourceLocation image, int w, int h) {
+            bg = image;
             hasImage = image != null;
             imageW = Math.max(1, w);
             imageH = Math.max(1, h);
@@ -948,6 +1192,10 @@ public class VoteTabRenderer implements LobbyTabView {
 
         @Override
         protected void renderContent(GuiGraphics g, int textColor) {
+            if (banner) {
+                renderBanner(g, textColor);
+                return;
+            }
             super.renderContent(g, textColor);
             Font font = font();
             int lh = font.lineHeight;
@@ -983,6 +1231,123 @@ public class VoteTabRenderer implements LobbyTabView {
                     UIDraw.fade(color, opacity),
                     true);
             if (mine) UIDraw.outline(g, b, UIDraw.fade(Colors.ACCENT, opacity));
+        }
+
+        private void renderBanner(GuiGraphics g, int textColor) {
+            Font font = font();
+            int lh = font.lineHeight;
+            Rect b = bounds();
+            float h = hover.value();
+            g.enableScissor(b.x(), b.y(), b.right(), b.bottom());
+            if (bg != null) {
+                // кадр по ширине строки — середина картинки; при наведении чуть светлее
+                int virt = 256;
+                int vh = Math.max(1, Math.round(virt * b.h() / (float) Math.max(1, b.w())));
+                com.mojang.blaze3d.systems.RenderSystem.setShaderColor(1F, 1F, 1F, opacity);
+                g.blit(
+                        bg,
+                        b.x(),
+                        b.y(),
+                        b.w(),
+                        b.h(),
+                        0,
+                        Math.max(0, (virt - vh) / 2),
+                        virt,
+                        Math.min(virt, vh),
+                        virt,
+                        virt);
+                com.mojang.blaze3d.systems.RenderSystem.setShaderColor(1F, 1F, 1F, 1F);
+                UIDraw.gradientH(
+                        g,
+                        b,
+                        UIDraw.fade(Colors.lerp(0xE0141311, 0xC0141311, h), opacity),
+                        UIDraw.fade(Colors.lerp(0x80141311, 0x50141311, h), opacity));
+            }
+            g.disableScissor();
+
+            int pad = Spacing.SM + Spacing.ACCENT_BAR_SELECTED;
+            Component count = Component.literal(String.valueOf(votes));
+            int scale = b.h() >= 2 * lh + 2 * Spacing.SM ? 2 : 1;
+            int cw = font.width(count) * scale;
+            int countColor = mine || selected ? Colors.TEXT_ACCENT : PWPTheme.Text.HEADING;
+            int textRight = b.right() - pad - Math.max(cw, 2 * font.width("99")) - Spacing.MD;
+
+            // имя и строка «флаг vs флаг · режим» — по центру высоты
+            int rowH = lh + 3;
+            boolean row = b.h() >= 2 * lh + Spacing.XS + 4 && (flagA != null || modeText != null);
+            int blockH = lh + (row ? Spacing.XS + rowH : 0);
+            int x = b.x() + pad;
+            if (lead != null) {
+                int fh = Math.min(b.h() - 2 * Spacing.SM, 3 * lh);
+                int fw = fh * LobbyText.FLAG_W / LobbyText.FLAG_H;
+                x = flag(g, lead, x, b.y() + (b.h() - fh) / 2, fw, fh) + Spacing.MD;
+            }
+            int y = b.y() + (b.h() - blockH) / 2 + 1;
+            UIDraw.text(
+                    g, font, UIDraw.ellipsize(font, label, textRight - x), x, y, UIDraw.fade(textColor, opacity), true);
+            if (row) {
+                int ry = y + lh + Spacing.XS;
+                int rx = x;
+                if (flagA != null && flagB != null) {
+                    int fw = rowH * LobbyText.FLAG_W / LobbyText.FLAG_H;
+                    rx = flag(g, flagA, rx, ry, fw, rowH);
+                    Component vs = Component.translatable("pwp_core.lobby.vote.vs");
+                    UIDraw.text(g, font, vs, rx + Spacing.XS, ry + 2, UIDraw.fade(PWPTheme.Text.MUTED, opacity), true);
+                    rx = flag(g, flagB, rx + Spacing.XS + font.width(vs) + Spacing.XS, ry, fw, rowH) + Spacing.MD;
+                }
+                if (modeText != null && rx < textRight - rowH) {
+                    UIDraw.image(
+                            g,
+                            com.pwp.coreclient.gui.ModeIcons.of(modeId, rowH),
+                            Rect.of(rx, ry, rowH, rowH),
+                            UIDraw.fade(0xFFFFFFFF, opacity));
+                    rx += rowH + Spacing.XS;
+                    UIDraw.text(
+                            g,
+                            font,
+                            UIDraw.ellipsize(font, modeText, Math.max(0, textRight - rx)),
+                            rx,
+                            ry + 2,
+                            UIDraw.fade(PWPTheme.Text.BODY, opacity),
+                            true);
+                }
+            }
+
+            // голоса крупно справа; мой голос — плашка «Ваш голос» над числом и рамка акцента
+            int cy = b.y() + (b.h() - lh * scale) / 2 + 1;
+            if (mine && b.h() >= lh * scale + 2 * lh) {
+                Component chip = Component.translatable("pwp_core.lobby.vote.mine");
+                int chipW = font.width(chip) + Spacing.ICON_SIZE / 2 + 3 * Spacing.XS;
+                Rect cr = Rect.of(b.right() - pad - chipW, b.y() + Spacing.XS, chipW, lh + 3);
+                UIDraw.rect(g, cr, UIDraw.fade(Colors.ACCENT, opacity));
+                UIDraw.icon(g, UIIcon.CHECK, cr.x() + Spacing.XS, cr.y() + 1, lh + 1, UIDraw.fade(0xFF1A1813, opacity));
+                UIDraw.text(
+                        g,
+                        font,
+                        chip,
+                        cr.x() + Spacing.XS + lh + 2,
+                        cr.y() + 2,
+                        UIDraw.fade(0xFF1A1813, opacity),
+                        false);
+                cy = Math.max(cy, cr.bottom() + 1);
+            }
+            UIDraw.textScaled(g, font, count, b.right() - pad - cw, cy, scale, UIDraw.fade(countColor, opacity), true);
+
+            Rect track = b.inset(Spacing.HAIRLINE).bottomStrip(Spacing.SHARE_BAR_H);
+            UIDraw.rect(g, track, UIDraw.fade(0x40FFFFFF, opacity));
+            int fw = Math.round(track.w() * shareValue);
+            UIDraw.rect(
+                    g,
+                    track.withWidth(fw),
+                    UIDraw.fade(mine ? Colors.ACCENT : lead != null ? shareColor : 0xFFB8B4A8, opacity));
+            if (mine || selected) UIDraw.outline(g, b, UIDraw.fade(Colors.ACCENT, opacity));
+        }
+
+        /** Флаг с тёмной рамкой; возвращает правый край. */
+        private int flag(GuiGraphics g, ResourceLocation f, int x, int y, int w, int h) {
+            UIDraw.rect(g, Rect.of(x - 1, y - 1, w + 2, h + 2), UIDraw.fade(0x99000000, opacity));
+            UIDraw.image(g, f, Rect.of(x, y, w, h), UIDraw.fade(0xFFFFFFFF, opacity));
+            return x + w;
         }
 
         /** Плашка со значками неба внизу слева на превью (день и ясно — солнце, чтобы карточки были ровными). */

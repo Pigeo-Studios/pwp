@@ -249,6 +249,7 @@ public final class CoreUiFixtures {
 
     private static LobbyStatePacket voteMode() {
         LobbyStateFixture f = new LobbyStateFixture();
+        f.resultMap = name("Такмачка", 0);
         f.phase = LobbyStatePacket.PHASE_MODE_VOTE;
         f.remainingSeconds = 8; // «срочный» таймер
         if (!empty()) {
@@ -268,6 +269,9 @@ public final class CoreUiFixtures {
         LobbyStateFixture f = new LobbyStateFixture();
         f.phase = LobbyStatePacket.PHASE_FACTION_VOTE;
         f.mode = "invasion";
+        // «лист голосования»: карта и режим уже выбраны
+        f.resultMap = name("Такмачка", 0);
+        f.resultMode = "invasion";
         f.team1Factions = empty() ? new String[] {"", "", ""} : new String[] {"usa", "ukraine", "nato"};
         f.team2Factions = empty() ? new String[] {"", "", ""} : new String[] {"russia", "insurgency", "pmc"};
         f.team1Votes = new int[] {6, 3, 0};

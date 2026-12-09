@@ -1162,6 +1162,9 @@ public class LobbyMod {
     /** Новый цикл (голосование за карту началось) — прошлые голоса не в счёт. */
     public static void newCycle() {
         CYCLE_VOTERS.clear();
+        // итоги прошлого цикла — не в «лист голосования» нового (карта › режим › стороны заполняются заново)
+        resMap = resMode = resF1 = resF2 = null;
+        resMapVotes = resModeVotes = resF1Votes = resF2Votes = 0;
     }
 
     /** «[PWP] текст» из lang: префикс жёлтый, текст цвета color, аргументы-не-компоненты — жёлтые. */

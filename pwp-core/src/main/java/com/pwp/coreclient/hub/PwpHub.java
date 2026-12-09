@@ -108,6 +108,8 @@ public final class PwpHub {
         Cover cover;
         IntSupplier hero = () -> 0;
         boolean home;
+        Supplier<Component> title;
+        Supplier<Component> nowLabel;
 
         public Tile size(HubBento.Size s) {
             size = s;
@@ -135,8 +137,40 @@ public final class PwpHub {
             return this;
         }
 
+        /** Заголовок плитки вместо {@code titleKey} карточки (живой: «Выбор карты · 0:45»); добавлено 09.12. */
+        public Tile title(Supplier<Component> s) {
+            title = s;
+            return this;
+        }
+
+        /** Подпись «сейчас» у большой плитки вместо {@code pwp_core.hub.now} (лобби: «Бой начался»); добавлено 09.12. */
+        public Tile nowLabel(Supplier<Component> s) {
+            nowLabel = s;
+            return this;
+        }
+
         public HubBento.Size size() {
             return size;
+        }
+
+        /** Свой заголовок или null — тогда {@code titleKey} карточки. */
+        public Component title() {
+            if (title == null) return null;
+            try {
+                return title.get();
+            } catch (RuntimeException e) {
+                return null;
+            }
+        }
+
+        /** Своя подпись «сейчас» или null — тогда {@code pwp_core.hub.now}. */
+        public Component nowLabel() {
+            if (nowLabel == null) return null;
+            try {
+                return nowLabel.get();
+            } catch (RuntimeException e) {
+                return null;
+            }
         }
 
         public Component live() {

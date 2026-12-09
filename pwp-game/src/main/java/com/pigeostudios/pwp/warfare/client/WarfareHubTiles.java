@@ -41,6 +41,16 @@ final class WarfareHubTiles {
                 .live(() -> MatchNames.mapAndMode(ClientData.currentMapImage, ClientData.gameMode))
                 .cover(WarfareHubTiles::mapCover);
         PwpHub.tile("divisions").cover(WarfareHubTiles::versusCover);
+        // стрельбище лобби: где ты сейчас (пехота / танкодром), иначе — описание карточки
+        PwpHub.tile("lobby_range").size(HubBento.Size.WIDE).live(() -> {
+            var p = net.minecraft.client.Minecraft.getInstance().player;
+            if (p == null) return null;
+            if (com.pigeostudios.pwp.warfare.training.LobbyRange.inTankZone(p.getX(), p.getZ()))
+                return Component.translatable("gui.pwpwarfare.lobby_range.live.tanks");
+            if (com.pigeostudios.pwp.warfare.training.LobbyRange.atRange(p.getX(), p.getZ()))
+                return Component.translatable("gui.pwpwarfare.lobby_range.live.infantry");
+            return null;
+        });
     }
 
     /** Мёртвому и раненому деплой важнее всего; живому без снаряжения — важен; в бою — просто главный. */

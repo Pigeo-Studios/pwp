@@ -11,11 +11,12 @@ import com.pwp.coreclient.gui.screens.tabs.ProfileTabRenderer;
 import com.pwp.coreclient.gui.screens.tabs.VoteTabRenderer;
 import com.pwp.coreclient.gui.theme.PWPTheme;
 import com.pwp.coreclient.gui.theme.PWPTheme.Spacing;
+import com.pwp.coreclient.hub.HubRailItem;
+import com.pwp.coreclient.hub.PwpHub;
 import com.pwp.coreclient.network.LobbyStatePacket;
 import com.pwp.coreclient.ui.UIDraw;
+import com.pwp.coreclient.ui.UIIcon;
 import com.pwp.coreclient.ui.UILayer;
-import com.pwp.coreclient.ui.UITabs;
-import com.pwp.coreclient.ui.layout.Align;
 import com.pwp.coreclient.ui.layout.Fit;
 import com.pwp.coreclient.ui.layout.Rect;
 import java.io.FileInputStream;
@@ -33,10 +34,10 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 
 /**
- * Лобби PWP: верхняя полоса (логотип + онлайн), вкладки ИГРА / ГОЛОСОВАНИЕ / ЛИДЕРЫ /
- * ПРОФИЛЬ, контент вкладки ({@link LobbyTabView}) в области под вкладками, подвал. Всё
- * состояние — из {@link LobbyStatePacket} (сервер шлёт раз в секунду и при изменениях);
- * раскладка — в {@link #init()} через Rect (пересчёт при каждом изменении окна/GUI scale).
+ * Лобби PWP — как «Меню PWP» (решение владельца 09.12, docs/ui-mocks/lobby.md): сверху полоса с ником, уровнем и
+ * Coins, слева колонка разделов (Главная, Голосование, Матчи — если идут, Лидеры, Профиль; ниже — «Стрельбище» и
+ * «Меню PWP»), справа — раздел ({@link LobbyTabView}), снизу — онлайн и подготовка матча. Всё состояние — из
+ * {@link LobbyStatePacket} (сервер шлёт раз в секунду и при изменениях); раскладка — в {@link #init()} через Rect.
  */
 public class PWPLobbyScreen extends Screen {
     private static final org.slf4j.Logger PWP_LOG = org.slf4j.LoggerFactory.getLogger(PWPLobbyScreen.class);
@@ -44,15 +45,15 @@ public class PWPLobbyScreen extends Screen {
     private static PWPLobbyScreen instance;
     private static final Map<String, ResourceLocation> imageCache = new HashMap<>();
 
-    private static final String[] TAB_KEYS = {
-        "pwp_core.lobby.tab.home", "pwp_core.lobby.tab.vote", "pwp_core.lobby.tab.leaders", "pwp_core.lobby.tab.profile"
-    };
     private static final long OPEN_FADE_MS = 200;
 
     private LobbyTab currentTab = LobbyTab.IGRA;
     private final UILayer layer = new UILayer();
-    private UITabs tabs;
     private Rect content;
+    /** Раздел «Матчи» в колонке — когда матчи идут (пересборка колонки при смене). */
+    private boolean matchesShown;
+    /** Бой собран или идёт: вкладка голосования подписана «Матч». */
+    private boolean matchPhase;
 
     // вкладки
     private final PlayTabRenderer playTab = new PlayTabRenderer();
@@ -60,7 +61,7 @@ public class PWPLobbyScreen extends Screen {
     private final LeaderTabRenderer leaderTab = new LeaderTabRenderer();
     private final ProfileTabRenderer profileTab = new ProfileTabRenderer();
     /** Первая вкладка — «Главная»: что сейчас, главное действие, матчи (playTab), профиль и лидеры коротко. */
-    private final HomeTabRenderer homeTab = new HomeTabRenderer(playTab, this::switchTab, this::openHub);
+    private final HomeTabRenderer homeTab = new HomeTabRenderer(this::switchTab, this::openHub);
 
     private LobbyStatePacket lastState;
     private int onlinePlayers = 0;
@@ -188,10 +189,13 @@ public class PWPLobbyScreen extends Screen {
                         LobbyStatePacket.PHASE_FACTION_VOTE -> LobbyTab.GOLOSOVANIE;
                 default -> LobbyTab.IGRA;
             };
-            if (tabs != null) tabs.select(currentTab.ordinal(), false);
         }
         lastState = pkt;
         onlinePlayers = pkt.onlinePlayers;
+        if (content != null && (matchesShown != (pkt.matchCount > 0) || matchPhase != isMatchPhase(pkt))) {
+            if (pkt.matchCount == 0 && currentTab == LobbyTab.MATCHI) currentTab = LobbyTab.IGRA;
+            init(Minecraft.getInstance(), width, height);
+        }
         playTab.applyState(pkt);
         homeTab.applyState(pkt);
         voteTab.applyState(pkt);
@@ -288,26 +292,85 @@ public class PWPLobbyScreen extends Screen {
         super.init();
         layer.clear();
         Fit.Density d = PWPChrome.density(width, height);
-        int m = PWPChrome.margin(width);
-        int top = PWPChrome.topBarHeight(d) + (d == Fit.Density.COMPACT ? Spacing.XS : Spacing.SM);
-        int tabH = d.pick(Spacing.LOBBY_TAB_H, Spacing.LOBBY_TAB_H, Spacing.LOBBY_TAB_H_LARGE);
-        List<Component> labels = new ArrayList<>();
-        for (String k : TAB_KEYS) labels.add(Component.translatable(k));
-        tabs = new UITabs(0, 0, 0, labels, i -> switchTab(LobbyTab.values()[i]));
-        int tabW = Math.min(width - 2 * m, tabs.preferredWidth());
-        tabs.setBounds(Rect.of(m, top, width - 2 * m, tabH).align(tabW, tabH, Align.CENTER, Align.STRETCH));
-        tabs.select(currentTab.ordinal(), false);
-        layer.add(tabs);
+        int m = d == Fit.Density.COMPACT ? Spacing.SM : PWPChrome.margin(width);
+        int top = PWPChrome.topBarHeight(d) + Spacing.SM;
+        Rect body = Rect.of(m, top, width - 2 * m, height - top - PWPChrome.footerHeight(d) - Spacing.SM);
+        matchesShown = lastState != null && lastState.matchCount > 0;
+        matchPhase = lastState != null && isMatchPhase(lastState);
 
-        int gap = d == Fit.Density.COMPACT ? Spacing.XS : Spacing.MD;
-        int contentTop = top + tabH + gap;
-        int bottom = height - PWPChrome.footerHeight(d) - gap;
-        content = Rect.of(m, contentTop, width - 2 * m, bottom - contentTop);
+        // колонка разделов — по самому длинному названию, не уже 96 и не шире четверти (как в «Меню PWP»)
+        var font = PWPTheme.Fonts.display();
+        List<Object[]> rail = new ArrayList<>();
+        rail.add(new Object[] {UIIcon.PLAY, "home", LobbyTab.IGRA});
+        // вкладка голосования, когда бой уже собран или идёт, показывает матч — и подписана «Матч»
+        rail.add(new Object[] {UIIcon.CHECK, matchPhase ? "match" : "vote", LobbyTab.GOLOSOVANIE});
+        if (matchesShown) rail.add(new Object[] {UIIcon.MAP, "matches", LobbyTab.MATCHI});
+        rail.add(new Object[] {UIIcon.STAR, "leaders", LobbyTab.LIDERY});
+        rail.add(new Object[] {UIIcon.PROFILE, "profile", LobbyTab.PROFIL});
+        PwpHub.Entry range = rangeEntry();
+        if (range != null) rail.add(new Object[] {UIIcon.DIRECT_COMBAT, "range", (Runnable) () -> openEntry(range)});
+        rail.add(new Object[] {UIIcon.SETTINGS, "hub", (Runnable) this::openHub});
+        int labelW = 0;
+        for (Object[] r : rail) labelW = Math.max(labelW, font.width(railLabel((String) r[1])));
+        int railW = Math.max(96, Math.min(body.w() / 4, labelW + Spacing.ICON_SIZE + 3 * Spacing.SM));
+        int rowH = Spacing.BUTTON_HEIGHT;
+        int y = body.y();
+        boolean actions = false;
+        for (Object[] r : rail) {
+            if (r[2] instanceof Runnable run) {
+                // разделы лобби — сверху, переходы в другие экраны — отдельной группой ниже
+                if (!actions) y += Spacing.MD;
+                actions = true;
+                layer.add(new HubRailItem((UIIcon) r[0], railLabel((String) r[1]), 0, () -> false, run))
+                        .setBounds(Rect.of(body.x(), y, railW, rowH));
+            } else {
+                LobbyTab tab = (LobbyTab) r[2];
+                layer.add(new HubRailItem(
+                                (UIIcon) r[0],
+                                railLabel((String) r[1]),
+                                0,
+                                () -> currentTab == tab,
+                                () -> switchTab(tab)))
+                        .setBounds(Rect.of(body.x(), y, railW, rowH));
+            }
+            y += rowH + 2;
+        }
+        int cx = body.x() + railW + Spacing.MD;
+        content = Rect.of(cx, body.y(), body.right() - cx, body.h());
         for (LobbyTabView v : views()) v.layout(content);
     }
 
+    private static boolean isMatchPhase(LobbyStatePacket pkt) {
+        return pkt.phase == LobbyStatePacket.PHASE_MATCH_STARTING || pkt.phase == LobbyStatePacket.PHASE_MATCH_PLAYING;
+    }
+
+    private static Component railLabel(String id) {
+        return Component.translatable("pwp_core.lobby.rail." + id);
+    }
+
+    /** Карточка «Стрельбище» из «Меню PWP» (её регистрирует warfare), если видна; в превью — если есть. */
+    private PwpHub.Entry rangeEntry() {
+        for (PwpHub.Entry e : preview ? PwpHub.all(PwpHub.Section.PLAY) : PwpHub.visible(PwpHub.Section.PLAY)) {
+            if ("lobby_range".equals(e.id())) return e;
+        }
+        return null;
+    }
+
+    private void openEntry(PwpHub.Entry e) {
+        if (preview) {
+            PWP_LOG.info("[PWPUI] лобби: {} (превью — не открываю)", e.id());
+            return;
+        }
+        try {
+            Screen next = e.open().apply(this);
+            if (next != null) Minecraft.getInstance().setScreen(next);
+        } catch (RuntimeException ex) {
+            PWP_LOG.warn("Лобби: {} не открылось", e.id(), ex);
+        }
+    }
+
     private LobbyTabView[] views() {
-        return new LobbyTabView[] {homeTab, voteTab, leaderTab, profileTab};
+        return new LobbyTabView[] {homeTab, voteTab, leaderTab, profileTab, playTab};
     }
 
     private LobbyTabView view() {
@@ -323,7 +386,6 @@ public class PWPLobbyScreen extends Screen {
         if (newTab == currentTab) return;
         currentTab = newTab;
         tabSwitchTime = System.currentTimeMillis();
-        if (tabs != null) tabs.select(newTab.ordinal(), true);
         view().onShow();
         if (newTab == LobbyTab.LIDERY) leaderTab.requestData("score", 1);
         if (newTab == LobbyTab.PROFIL) {
@@ -340,7 +402,8 @@ public class PWPLobbyScreen extends Screen {
         var font = PWPTheme.Fonts.display();
         Fit.Density d = PWPChrome.density(width, height);
         PWPRotatingBackground.render(gui, 0, 0, width, height);
-        PWPChrome.topBar(gui, font, width, d, 1F, Component.translatable("pwp_core.lobby.online", onlinePlayers));
+        Rect bar = PWPChrome.topBar(gui, font, width, d, 1F, null);
+        PWPChrome.profileStrip(gui, font, bar, width, preview);
         layer.render(gui, mouseX, mouseY, partialTick, width, height);
         view().render(gui, mouseX, mouseY, partialTick);
         renderTabSwitchFade(gui, now);
@@ -351,7 +414,7 @@ public class PWPLobbyScreen extends Screen {
                 width,
                 height,
                 d,
-                Component.translatable("pwp_core.lobby.status"),
+                Component.translatable("pwp_core.lobby.footer.online", onlinePlayers),
                 com.pwp.coreclient.lobby.LobbyHud.prepLine(com.pwp.coreclient.lobby.LobbyHud.lastState()));
         renderOpenFade(gui, now);
     }

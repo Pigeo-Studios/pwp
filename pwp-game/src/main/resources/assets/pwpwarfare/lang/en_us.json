@@ -2208,7 +2208,7 @@
     "gui.pwpwarfare.lobby_range.lane": "%s m",
     "gui.pwpwarfare.lobby_range.lane_moving": "Moving · %s m",
     "gui.pwpwarfare.lobby_range.board": "Infantry range\nGear: PWP Menu → \"Firing Range\"",
-    "gui.pwpwarfare.lobby_range.hint": "%1$s — any role, endless ammo. Targets at %2$s–%3$s m on the infantry range.",
+    "gui.pwpwarfare.lobby_range.hint": "%1$s — click a role: its gear and endless ammo. Targets %2$s–%3$s m are on the infantry range.",
     "gui.pwpwarfare.lobby_range.loading": "Roles and vehicles are loading from the database — reopen in a couple of seconds",
     "gui.pwpwarfare.lobby_range.lobby_only": "The firing range is only in the lobby",
     "gui.pwpwarfare.lobby_range.take": "Take",
@@ -2233,7 +2233,7 @@
     "gui.pwpwarfare.lobby_range.zone.tanks": "Tank range",
     "gui.pwpwarfare.lobby_range.zone.tanks.desc": "Course and targets",
     "gui.pwpwarfare.lobby_range.here": "You are here",
-    "gui.pwpwarfare.lobby_range.hint_vehicles": "%1$s — the vehicle spawns on a tank-range pad, you drive. J — repair or return.",
+    "gui.pwpwarfare.lobby_range.hint_vehicles": "%1$s — click a vehicle: it appears on a tank range pad with you driving. J — repair or return.",
     "gui.pwpwarfare.lobby_range.no_vehicles": "This faction has no ground vehicles — pick another one",
     "gui.pwpwarfare.lobby_range.to_pad": "To the pad",
     "gui.pwpwarfare.lobby_range.pads": "Tank range pads: %s/%s taken",
@@ -2302,5 +2302,7 @@
     "gui.pwpwarfare.hub.deploy.take_kit": "Take your kit",
     "gui.pwpwarfare.hub.deploy.go_main": "Go back to main base for your kit",
     "gui.pwpwarfare.hub.deploy.wait_start": "Battle in %s — stay with your squad",
-    "gui.pwpwarfare.hub.deploy.fight": "Equipped — go fight"
+    "gui.pwpwarfare.hub.deploy.fight": "Equipped — go fight",
+  "gui.pwpwarfare.lobby_range.live.infantry": "You are here: infantry range",
+  "gui.pwpwarfare.lobby_range.live.tanks": "You are here: tank range"
 }

@@ -178,8 +178,16 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
   шлёт только ник и пинг (ни очков, ни тикетов). Тикеты врага клиенту не уходят вообще (`TeamVisibility.tickets`
   → `HIDDEN_TICKETS`, на экране — `ticketsText`); сменилась команда/наблюдение — досылает `PacketHandler.viewersChanged`. Плашки в технике — `ClientVehicleSeats.vehicleStack()` (справа снизу HUD SBW). Номер отряда игроку — `SquadUIHelper.displayNumber`, не `squad.id`.
 - Имя карты и режима игроку — `MatchNames` (warfare-клиент: `gui.pwpwarfare.map.name.<id>`, `pwp_core.mode.<id>`), не id.
-- «Главная» лобби — `HomeTabRenderer`: «ждём N игроков» до старта/«Плацдарма»/больших режимов — `LobbyHome.goal`, пороги —
-  тип `DataRequests` `lobbySeeding`; карточка в правую колонку (задания, уровень) — `HomeTabRenderer.sideSlot`.
+- Лобби (`PWPLobbyScreen`) — как «Меню PWP» (решение владельца 09.12): колонка разделов `HubRailItem`, «Главная» —
+  плитки `HubTile`/`HubBento` (`HomeTabRenderer`): «Сейчас» (этап, шаги, карта фоном, кнопка действия в углу) и
+  карточки «Меню PWP» по id (`lobby_range`, `quests`, `party` — их обложки и живые строки, `PwpHub.tile`); новая плитка
+  лобби — карточка «Меню PWP» + id в `HomeTabRenderer.layout`. «Ждём N игроков» — `LobbyHome.goal`, пороги — тип
+  `DataRequests` `lobbySeeding`. Живой заголовок плитки — `PwpHub.Tile.title`. Голосование — «лист» сверху
+  (`VoteTabRenderer.renderSheet`: карта › режим › стороны, выбранное — из `result*` пакета, сброс в `LobbyMod.newCycle`). Один выбор из нескольких (2–5) —
+  `UISegmented`, не пара кнопок ACCENT/DARK.
+- «Тихое стрельбище» — `LobbyQuiet` (pwp-logic): на пехоте/танкодроме меню лобби само не всплывает, чат цикла не
+  сыплется, в матч без голоса за цикл не перебрасывает; где игрок — сервер `LobbyPresence`, клиент
+  `LobbyHud.setRangeCheck`. Попадания на стрельбище — одна плашка на очередь (`HitStreak`).
 - Цвета смысла (свои/враг/отряд/команда, BLUE/RED, успех/опасность) — только `TeamPalette` (pwp-logic, тест
   различимости в симуляции дальтонизма) → `TeamColors` → поля `PWPTheme`/`HudTheme`/`WTheme` (не `final`, их присваивает
   `applyPalette`/`refreshPalette`); своих литералов команды не зашивать. Форма «враг — ромб, свой — круг» — только
@@ -440,7 +448,7 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 - Уровень, задания недели, «Основатель», воронка, D1/D7 — правила в `pwp-logic/src/progress/java` (`LevelCurve`,
   `WeeklyQuests`, `FounderAward`, `Funnel`, `Retention`); эти исходники компилируют pwp-core И core-service — одна формула.
   Прогресс заданий начисляет core при записи матча (`MatchController` → `QuestService.applyMatch`), не клиент. Показ:
-  тип `weeklyQuests` (карточка «Задания», слот лобби `LobbyProgressPanel`), после матча — тип `matchProgress`.
+  тип `weeklyQuests` (карточка «Задания», плитка на «Главной» лобби), после матча — тип `matchProgress`.
 - Воронка новичка — только сервер: `FunnelEvents.record` (шаг раз за сессию лобби/за матч, пачкой в core); лобби —
   вход и голоса, матч — `MatchFunnel` (раз в секунду по состоянию). Метрики — `/api/v1/admin/metrics/funnel|retention`.
 - Командная игра (ФОБ, ралли, спавн на твоём, разрушенное вражеское, защита, подвоз, помощь по технике): когда
@@ -544,7 +552,8 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
   Машина танкодрома — метка `WarfareKeys.LOBBY_VEHICLE` без команды и типа: правила матча (посадка до старта, кит
   экипажа, закрепление) её не видят; одна на игрока, уходит, если уехала с танкодрома (`LobbyRange.inTankZone`), брошена,
   подбита или хозяин вышел; J — «Починить»/«Вернуть» (`VehicleActionService.trainingAction`). Карточка «Стрельбище»
-  (`LobbyRangeScreen`, тип `lobbyRange`): зоны (перенос), «Снаряжение»/«Техника», фракции флагами → `LobbyRangePackets`
+  (`LobbyRangeScreen`, тип `lobbyRange`): зоны (перенос), «Снаряжение | Техника» (`UISegmented`), фракции флагами,
+  роли и машины плитками (клик — взять) → `LobbyRangePackets`
   (кит роли + бесконечный ящик TaCZ `AllTypeCreative`; машина на свободную площадку). Мир лобби — плоский без построек
   (`generate-structures=false`), прорисовка ≥ `LobbyRange.VIEW_DISTANCE` (`tools/vps/configure.sh`).
 - Мотор FCP — только `FcpEngine` (рефлексия, FCP необязателен); раздел «Двигатель» меню J — правило `EngineMenu` (pwp-logic), сервер `EngineStartService` (удержание пункта = `WarfareRadialScreen.Entry.hold`).

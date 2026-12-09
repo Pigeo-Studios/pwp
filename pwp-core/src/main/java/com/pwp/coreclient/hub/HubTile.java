@@ -103,10 +103,12 @@ public final class HubTile extends UIWidget {
                         : r.h() >= 3 * font.lineHeight + 3 * pad ? 2 : 1;
         List<FormattedCharSequence> lines = UIDraw.wrap(font, sub, textW, maxLines);
         int lh = font.lineHeight;
-        int scale = hero && font.width(Component.translatable(entry.titleKey())) * 2 <= textW ? 2 : 1;
+        Component full = style.title();
+        if (full == null) full = Component.translatable(entry.titleKey());
+        int scale = hero && font.width(full) * 2 <= textW ? 2 : 1;
         int titleH = (lh - 1) * scale;
         int y0 = r.bottom() - pad - lines.size() * lh - Spacing.XS - titleH;
-        Component title = UIDraw.ellipsize(font, Component.translatable(entry.titleKey()), textW / scale);
+        Component title = UIDraw.ellipsize(font, full, textW / scale);
         UIDraw.textScaled(g, font, title, r.x() + pad, y0, scale, UIDraw.fade(PWPTheme.Text.HEADING, a), true);
         int ly = y0 + titleH + Spacing.XS;
         for (FormattedCharSequence line : lines) {
@@ -116,7 +118,8 @@ public final class HubTile extends UIWidget {
 
         // «сейчас» у главной плитки и клавиша справа сверху
         if (hero) {
-            Component now = Component.translatable("pwp_core.hub.now");
+            Component now = style.nowLabel();
+            if (now == null) now = Component.translatable("pwp_core.hub.now");
             UIDraw.rect(g, Rect.of(r.x(), r.y() + pad, 2, lh), UIDraw.fade(Colors.ACCENT, a));
             UIDraw.text(g, font, now, r.x() + pad, r.y() + pad + 1, UIDraw.fade(PWPTheme.Text.ACCENT, a), true);
         }
