@@ -36,7 +36,7 @@ public class SkinV2Controller {
                 while (rs.next()) list.add(rs.getString("skin_id"));
                 ctx.json(ApiResponse.ok(list));
             } catch (Exception e) {
-                ctx.json(ApiResponse.error(e.getMessage()));
+                ctx.json(ApiResponse.internal("SkinV2Controller", e));
             }
         });
 
@@ -51,7 +51,7 @@ public class SkinV2Controller {
                 ps.executeUpdate();
                 ctx.json(ApiResponse.ok("granted"));
             } catch (Exception e) {
-                ctx.json(ApiResponse.error(e.getMessage()));
+                ctx.json(ApiResponse.internal("SkinV2Controller", e));
             }
         });
 
@@ -77,7 +77,7 @@ public class SkinV2Controller {
                 }
                 ctx.json(ApiResponse.ok(list));
             } catch (Exception e) {
-                ctx.json(ApiResponse.error(e.getMessage()));
+                ctx.json(ApiResponse.internal("SkinV2Controller", e));
             }
         });
 
@@ -94,7 +94,7 @@ public class SkinV2Controller {
                 ps.executeUpdate();
                 ctx.json(ApiResponse.ok("bound"));
             } catch (Exception e) {
-                ctx.json(ApiResponse.error(e.getMessage()));
+                ctx.json(ApiResponse.internal("SkinV2Controller", e));
             }
         });
 
@@ -109,7 +109,7 @@ public class SkinV2Controller {
                 ps.executeUpdate();
                 ctx.json(ApiResponse.ok("unbound"));
             } catch (Exception e) {
-                ctx.json(ApiResponse.error(e.getMessage()));
+                ctx.json(ApiResponse.internal("SkinV2Controller", e));
             }
         });
     }

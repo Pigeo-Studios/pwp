@@ -348,7 +348,7 @@ public class LauncherController {
                     }
                 }
             } catch (Exception e) {
-                ctx.json(ApiResponse.error(e.getMessage()));
+                ctx.json(ApiResponse.internal("LauncherController", e));
             }
         });
 
@@ -477,7 +477,7 @@ public class LauncherController {
                 ctx.json(ApiResponse.ok(Map.of("uuid", uuid, "nickname", nickname, "duration", displayDuration)));
             } catch (Exception e) {
                 log.error("Ban error", e);
-                ctx.status(500).json(ApiResponse.error(e.getMessage()));
+                ctx.status(500).json(ApiResponse.internal("LauncherController", e));
             }
         });
 
@@ -540,7 +540,7 @@ public class LauncherController {
                 ctx.json(ApiResponse.ok(Map.of("uuid", uuid, "nickname", nickname)));
             } catch (Exception e) {
                 log.error("Unban error", e);
-                ctx.status(500).json(ApiResponse.error(e.getMessage()));
+                ctx.status(500).json(ApiResponse.internal("LauncherController", e));
             }
         });
 
@@ -577,7 +577,7 @@ public class LauncherController {
                 ctx.json(ApiResponse.ok(Map.of("uuid", uuid, "nickname", nickname)));
             } catch (Exception e) {
                 log.error("Warn error", e);
-                ctx.status(500).json(ApiResponse.error(e.getMessage()));
+                ctx.status(500).json(ApiResponse.internal("LauncherController", e));
             }
         });
     }

@@ -355,7 +355,7 @@ public class AuthController {
                 PlayerRepository.log(req.uuid, "reset_password_set", com.pwp.core.auth.ClientIp.of(ctx), "new password set after reset approval");
                 ctx.json(ApiResponse.ok("password updated"));
             } catch (Exception e) {
-                ctx.json(ApiResponse.error("internal error: " + e.getMessage()));
+                ctx.json(ApiResponse.internal("AuthController", e));
             }
         });
 
@@ -460,7 +460,7 @@ public class AuthController {
                     "hmac_secret", newHmacSecret
                 )));
             } catch (Exception e) {
-                ctx.json(ApiResponse.error("refresh failed: " + e.getMessage()));
+                ctx.json(ApiResponse.internal("AuthController", e));
             }
         });
 

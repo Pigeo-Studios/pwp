@@ -79,7 +79,7 @@ public class SecurityController {
                 }
             } catch (Exception e) {
                 log.error("check-ip-confirm error", e);
-                ctx.status(500).json(ApiResponse.error(e.getMessage()));
+                ctx.status(500).json(ApiResponse.internal("SecurityController", e));
             }
         });
 
@@ -135,7 +135,7 @@ public class SecurityController {
                 ctx.json(ApiResponse.ok("OK"));
             } catch (Exception e) {
                 log.error("confirm-ip error", e);
-                ctx.status(500).json(ApiResponse.error(e.getMessage()));
+                ctx.status(500).json(ApiResponse.internal("SecurityController", e));
             }
         });
     }

@@ -74,7 +74,10 @@ public class AuthLibController {
             ));
         } catch (BanException e) {
             ctx.status(403).json(err(e.getMessage()));
-        } catch (Exception e) { ctx.status(500).json(err(e.getMessage())); }
+        } catch (Exception e) {
+            org.slf4j.LoggerFactory.getLogger(AuthLibController.class).warn("authlib: внутренняя ошибка", e);
+            ctx.status(500).json(err("internal error"));
+        }
     }
 
     private void handleRefresh(io.javalin.http.Context ctx) {
@@ -93,7 +96,10 @@ public class AuthLibController {
             ));
         } catch (BanException e) {
             ctx.status(403).json(err(e.getMessage()));
-        } catch (Exception e) { ctx.status(500).json(err(e.getMessage())); }
+        } catch (Exception e) {
+            org.slf4j.LoggerFactory.getLogger(AuthLibController.class).warn("authlib: внутренняя ошибка", e);
+            ctx.status(500).json(err("internal error"));
+        }
     }
 
     private void handleValidate(io.javalin.http.Context ctx) {
@@ -103,7 +109,10 @@ public class AuthLibController {
             String uuid = PlayerRepository.findUuidByAccessToken(body.accessToken);
             if (uuid == null) { ctx.status(403).json(err("Invalid")); return; }
             ctx.status(204).result("");
-        } catch (Exception e) { ctx.status(500).json(err(e.getMessage())); }
+        } catch (Exception e) {
+            org.slf4j.LoggerFactory.getLogger(AuthLibController.class).warn("authlib: внутренняя ошибка", e);
+            ctx.status(500).json(err("internal error"));
+        }
     }
 
     private void handleJoin(io.javalin.http.Context ctx) {
@@ -123,7 +132,10 @@ public class AuthLibController {
             ctx.status(204).result("");
         } catch (BanException e) {
             ctx.status(403).json(err(e.getMessage()));
-        } catch (Exception e) { ctx.status(500).json(err(e.getMessage())); }
+        } catch (Exception e) {
+            org.slf4j.LoggerFactory.getLogger(AuthLibController.class).warn("authlib: внутренняя ошибка", e);
+            ctx.status(500).json(err("internal error"));
+        }
     }
 
     private void handleHasJoined(io.javalin.http.Context ctx) {
@@ -148,7 +160,10 @@ public class AuthLibController {
                 "id", entry.uuid.replace("-", ""), "name", entry.username,
                 "properties", java.util.List.of(Map.of("name", "textures", "value", buildTexture(entry.uuid, entry.username)))
             ));
-        } catch (Exception e) { ctx.status(500).json(err(e.getMessage())); }
+        } catch (Exception e) {
+            org.slf4j.LoggerFactory.getLogger(AuthLibController.class).warn("authlib: внутренняя ошибка", e);
+            ctx.status(500).json(err("internal error"));
+        }
     }
 
     private void handleProfile(io.javalin.http.Context ctx) {
@@ -161,7 +176,10 @@ public class AuthLibController {
                 "id", rawUuid, "name", pl.nickname,
                 "properties", java.util.List.of(Map.of("name", "textures", "value", buildTexture(pl.uuid, pl.nickname)))
             ));
-        } catch (Exception e) { ctx.status(500).json(err(e.getMessage())); }
+        } catch (Exception e) {
+            org.slf4j.LoggerFactory.getLogger(AuthLibController.class).warn("authlib: внутренняя ошибка", e);
+            ctx.status(500).json(err("internal error"));
+        }
     }
 
     /** Вписанное в конфиг → голый домен; пусто или не адрес — адрес по умолчанию. */
