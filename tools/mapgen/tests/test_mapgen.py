@@ -189,3 +189,76 @@ class MapPlanTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+DD_JAR = os.path.join(os.environ.get("APPDATA", ""), "PrismLauncher", "instances", "1.20.1", "minecraft", "mods",
+                      "doomsday_decoration-1.1.3-forge-1.20.1.jar")
+
+
+@unittest.skipUnless(os.path.exists(DD_JAR), "нет jar Doomsday Decoration")
+class DoomsdayAxesTest(unittest.TestCase):
+    """Клетки, которые генератор отводит модели Doomsday, совпадают с её JSON-моделью (facing=north, без поворота):
+    не путаем оси — двухклеточная кровать тянется к стене, стол влево, и т. д."""
+
+    @classmethod
+    def setUpClass(cls):
+        import json
+        import zipfile
+        cls.z = zipfile.ZipFile(DD_JAR)
+        cls.json = json
+
+    def _elements(self, name):
+        path = f"assets/doomsday_decoration/models/block/{name}.json"
+        seen = set()
+        while path and path not in seen:
+            seen.add(path)
+            try:
+                m = self.json.loads(self.z.read(path))
+            except KeyError:
+                return None
+            if m.get("elements"):
+                return m["elements"]
+            par = m.get("parent", "")
+            path = f"assets/doomsday_decoration/models/{par.split(':')[1]}.json" if par.startswith("doomsday_decoration:") else None
+        return None
+
+    def _cells(self, el):
+        """Клетки, в которые заходит модель хотя бы на 4/16 (мелкие выступы ручек не считаем)."""
+        cells = set()
+        for e in el:
+            for cx in range(-2, 3):
+                for cz in range(-2, 3):
+                    ox = min(e["to"][0], cx * 16 + 16) - max(e["from"][0], cx * 16)
+                    oz = min(e["to"][2], cz * 16 + 16) - max(e["from"][2], cz * 16)
+                    if ox >= 4 and oz >= 4:
+                        cells.add((cx, cz))
+        return cells
+
+    def test_footprints_match_models(self):
+        from mapgen import deco
+        from mapgen.furnish import DDS
+        bad = []
+        for table in (DDS, deco.OUT):
+            for name, (cells, _h) in table.items():
+                el = self._elements(name)
+                if not el:
+                    continue
+                model = self._cells(el)
+                if not model <= set(cells):
+                    bad.append(f"{name}: модель {sorted(model)} ⊄ отведено {sorted(cells)}")
+        self.assertEqual(bad, [])
+
+    def test_chairs_face_where_told(self):
+        """Спинка стула — с противоположной стороны от взгляда сидящего (по высоким элементам модели)."""
+        from mapgen.furnish import chair
+        for name in ("chair", "plasticchair", "foldingchair", "office_chair", "classroomchairs"):
+            el = self._elements(name)
+            top = max(e["to"][1] for e in el)
+            hi = [e for e in el if e["from"][1] >= 0.55 * top]
+            back_z = sum((e["from"][2] + e["to"][2]) / 2 for e in hi) / len(hi)
+            back = "south" if back_z > 8 else "north"  # где спинка при facing=north
+            st = chair(name, "north")
+            facing = st.split("facing=")[1].rstrip("]")
+            # при facing=north спинка на back; при развороте на 180° — наоборот
+            back_now = back if facing == "north" else {"north": "south", "south": "north"}[back]
+            self.assertEqual(back_now, "south", f"{name}: смотрит не туда ({st})")

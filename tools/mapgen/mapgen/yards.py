@@ -402,7 +402,7 @@ class Plot:
             if not pos:
                 return
             x, z = pos
-            name = r.choice(["oildrum", "woodencrate", "plasticbox", "woodenpallets", "gastank", "toolbox"])
+            name = r.choice(["oildrum", "woodencrate", "plasticbox", "gastank", "toolbox"])
             if deco.dd_put(self.s, name, x, 0, z, r.choice(["north", "south", "east", "west"])):
                 self._claim(x, z, 1, 1)
 

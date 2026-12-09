@@ -634,7 +634,7 @@ def elevator(pal, rng) -> Struct:
             s.fill(x, 0, z, x, 5, z, "iron_bars" if False else "stone_brick_wall")
     s.fill(nx0, 6, nz0, nx1, 6, nz1, _slab("smooth_stone_slab"))
     for x in range(nx0 + 1, nx1, 6):
-        s.set(x, 0, nz0 + 3, "doomsday_decoration:woodenpallets[facing=north]")
+        s.set(x, 0, nz0 + 3, "doomsday_decoration:woodencrate[facing=north]")
         s.set(x + 2, 0, nz0 + 3, "hay_block[axis=y]")
     return s
 
@@ -899,7 +899,7 @@ def construction(pal, rng) -> Struct:
     for _ in range(8):
         x, z = rng.randint(X0, X1), rng.randint(Z1 + 2, Z1 + 7)
         if s.get(x, 0, z) == -1:
-            s.set(x, 0, z, rng.choice(["doomsday_decoration:woodenpallets[facing=north]",
+            s.set(x, 0, z, rng.choice(["doomsday_decoration:woodencrate[facing=north]",
                                         "doomsday_decoration:cement[facing=north]" if False else "bricks",
                                         "gravel", "doomsday_decoration:plasticbox[facing=east]", "stone_bricks"]))
     # кран рядом

@@ -463,6 +463,10 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
   `PublicStatsRepository.countedMode`. «Плацдарм» — при
   онлайне ≤ 20 (`Seeding.withinPlayerCap`); подсказка «Главной» — `LobbyHome.goal(…, warmup, micro)` по режимам,
   объявленным картами (тип `lobbySeeding`), чтобы не обещать режим, которого сидинг не выберет.
+- Новая карта — генератором `tools/mapgen` (Python, по seed: тема, рельеф, дома с интерьерами, мосты; README там):
+  `py -3 tools/mapgen/gen.py <id>` пишет мир в `pwp-local\mapgen-out\<id>`, `maps/<id>/map_config.json`, PNG и lang.
+  Точки — сеть слоёв (RAAS) + линии `LANES` (свободные паттерны AAS/«Вторжения»). Ориентация моделей Doomsday —
+  перед на север при `facing=north` (у стены — `facing=OPP[стена]`, стул — `furnish.chair`); тест сверяет с jar.
 - Своя раскладка режима — `modes.<режим>` в `map_config` (`pattern` + `mainZones`/`spawns`/`mapBounds`/`vehicleSpawners`),
   наложение — `ModeLayout.apply` (pwp-logic) в `WarfareMod.applyMapConfig`; паттерн режима закреплён за ним
   (`ModePatterns.choose`: AAS его не получит). Спавн без `y` — на поверхности (`WarfareMod.spawnPos`). Версия раскладки

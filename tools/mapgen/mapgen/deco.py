@@ -13,7 +13,7 @@ OUT = {
     "gastank": ([(0, 0)], 1), "gravestone": ([(0, 0)], 1), "bench": ([(0, 0)], 1), "toolbox": ([(0, 0)], 1),
     "trashcan": ([(0, 0)], 1), "trashcan_2": ([(0, 0)], 2), "generator": ([(0, 0)], 1),
     "hesco": ([(0, 0), (1, 0), (0, 1), (1, 1)], 2), "sandbag": ([(-1, 0), (0, 0), (1, 0)], 1),
-    "sandbag_4": ([(-1, 0), (0, 0), (1, 0)], 1), "woodenpallets": ([(0, 0)], 1), "acrate": ([(0, 0)], 1),
+    "sandbag_4": ([(-1, 0), (0, 0), (1, 0)], 1), "woodenpallets": ([(dx, dz) for dx in (-1, 0, 1) for dz in (-1, 0, 1)], 1), "acrate": ([(0, 0)], 1),
     "parkbenches": ([(-1, 0), (0, 0), (1, 0)], 2), "bus_stop_board": ([(0, 0)], 1),
     "floodlight": ([(0, 0)], 1), "trailergenerator": ([(0, 0), (0, 1)], 1),
 }

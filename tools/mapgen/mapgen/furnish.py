@@ -17,6 +17,16 @@ OPP = {"north": "south", "south": "north", "west": "east", "east": "west"}
 LEFT_OF = {"north": "west", "west": "south", "south": "east", "east": "north"}
 DD = "doomsday_decoration:"
 
+# Ориентация моделей Doomsday сверена по их JSON (facing=north, без поворота): перед — на север (ручки, экран,
+# сиденье), спинка/задняя стенка — на юг, у стены — с южного края клетки. Значит предмету у стены wd — facing=OPP[wd],
+# стулу «сидящий смотрит на X» — facing=X. Исключение — складной стул: у него спинка на севере (развёрнут наоборот).
+CHAIR_BACKWARD = {"foldingchair"}
+
+
+def chair(name: str, look: str) -> str:
+    """Стул Doomsday, сидящий на котором смотрит в сторону look."""
+    return f"{DD}{name}[facing={OPP[look] if name in CHAIR_BACKWARD else look}]"
+
 BED_COLORS = ["red", "white", "light_blue", "blue", "green", "brown", "yellow", "light_gray", "pink", "cyan"]
 CARPETS = ["red", "brown", "green", "blue", "gray", "light_gray", "orange", "cyan", "purple", "black", "white",
            "yellow", "magenta"]
@@ -28,13 +38,13 @@ POTTED = ["potted_red_tulip", "potted_fern", "potted_dandelion", "potted_poppy",
 # высота в блоках. Модель смотрит «лицом» в facing, задом — к стене (wall_dir).
 DDS = {
     "sofa": ([(0, 0)], 1), "sofa_2": ([(-1, 0), (0, 0), (1, 0)], 1), "fridge": ([(0, 0)], 2),
-    "fridge_2": ([(0, 0)], 2), "crt": ([(0, 0)], 1), "oldtv": ([(0, 0)], 1), "oldtv_2": ([(0, 0)], 1),
+    "fridge_2": ([(0, 0)], 2), "crt": ([(-1, 0), (0, 0)], 1), "oldtv": ([(0, 0)], 1), "oldtv_2": ([(0, 0)], 1),
     "washingmachine": ([(0, 0)], 1), "bathtub": ([(0, 0), (0, 1)], 1), "closestool": ([(0, 0)], 1),
     "washbasin": ([(0, 0)], 1), "chair": ([(0, 0)], 1), "table": ([(0, 0)], 1), "desk": ([(-1, 0), (0, 0)], 1),
     "desk_2": ([(0, 0), (1, 0)], 1), "cabinet": ([(0, 0), (1, 0)], 2), "cabinet_2": ([(0, 0), (1, 0)], 2),
     "woodencabinet": ([(0, 0)], 1), "bed": ([(0, 0), (0, 1)], 1), "tablelamp": ([(0, 0)], 1),
     "radiator": ([(0, 0)], 1), "bookpile": ([(0, 0)], 1), "carton": ([(0, 0)], 1), "carton_2": ([(0, 0)], 1),
-    "woodencrate": ([(0, 0)], 1), "woodenpallets": ([(0, 0)], 1), "sandbag": ([(-1, 0), (0, 0), (1, 0)], 1),
+    "woodencrate": ([(0, 0)], 1), "woodenpallets": ([(dx, dz) for dx in (-1, 0, 1) for dz in (-1, 0, 1)], 1), "sandbag": ([(-1, 0), (0, 0), (1, 0)], 1),
     "sandbag_2": ([(0, 0)], 1), "trashcan": ([(0, 0)], 1), "trashbag": ([(0, 0)], 1), "oildrum": ([(0, 0)], 1),
     "generator": ([(0, 0)], 1), "kettle": ([(0, 0)], 1), "microwaveoven": ([(0, 0)], 1),
     "electricoven": ([(0, 0)], 1), "shelf": ([(0, 0), (1, 0)], 2), "woodendrawer": ([(0, 0)], 1),
@@ -168,8 +178,6 @@ class RoomCtx:
         if not self.dd:
             return False
         cells, h = self.dd_cells(name, x, z, wd)
-        anchor = cells[[c for c in DDS[name][0]].index(next(c for c in DDS[name][0] if c == (0, max(k for _, k in DDS[name][0])) or c == (0, 0)))] \
-            if False else None
         # якорь — клетка модели (0,0)
         loc = DDS[name][0]
         kmax = max(k for _, k in loc)
@@ -403,8 +411,8 @@ def it_desk(ctx, x, z, wd):
             for (cx, cz) in cells[:1]:
                 if ctx.free(cx + dx, cz + dz):
                     ctx.try_place([(cx + dx, cz + dz)], lambda cx=cx, cz=cz: ctx.put(
-                        cx + dx, 0, cz + dz, f"{DD}{ctx.rng.choice(['office_chair', 'chair', 'foldingchair'])}[facing={wd}]"))
-            ctx.put(cells[0][0], 1, cells[0][1], f"{DD}{ctx.rng.choice(['monitor', 'tablelamp', 'bookpile', 'phone', 'crt'])}[facing={face}]")
+                        cx + dx, 0, cz + dz, chair(ctx.rng.choice(['office_chair', 'chair', 'foldingchair']), wd)))
+            ctx.put(cells[0][0], 1, cells[0][1], f"{DD}{ctx.rng.choice(['monitor', 'tablelamp', 'bookpile', 'phone'])}[facing={face}]")
             return True
     dx, dz = DIRS[face]
     cells = [(x, z), (x + dx, z + dz)]
@@ -492,7 +500,7 @@ def it_washer(ctx, x, z, wd):
 def it_tv(ctx, x, z, wd):
     face = OPP[wd]
     if ctx.dd:
-        tv = ctx.rng.choice(["oldtv", "oldtv_2", "crt"])
+        tv = ctx.rng.choice(["oldtv", "oldtv_2"])
         if ctx.dd_place(ctx.rng.choice(["woodendrawer", "woodencabinet"]), x, z, wd, on_top=f"{DD}{tv}[facing={face}]"):
             return True
 
@@ -554,7 +562,7 @@ def it_crates(ctx, x, z, wd):
     def w():
         for (cx, cz) in cells:
             if ctx.dd and ctx.rng.random() < 0.5:
-                ctx.put(cx, 0, cz, f"{DD}{ctx.rng.choice(['woodencrate', 'woodenpallets', 'carton', 'carton_2', 'luggage', 'knapsack', 'oildrum'])}[facing={OPP[wd]}]")
+                ctx.put(cx, 0, cz, f"{DD}{ctx.rng.choice(['woodencrate', 'carton', 'carton_2', 'luggage', 'knapsack', 'oildrum'])}[facing={OPP[wd]}]")
                 continue
             ctx.put(cx, 0, cz, ctx.rng.choice(["barrel[facing=up]", "spruce_planks", "oak_planks", "hay_block",
                                                 "chest[facing=" + OPP[wd] + "]"]))
@@ -688,7 +696,7 @@ def _center_table(ctx: RoomCtx):
         for d, (dx, dz) in DIRS.items():
             x, z = tx + dx, tz + dz
             if ctx.rng.random() < 0.65 and ctx.free(x, z):
-                st = f"{DD}{ctx.rng.choice(['chair', 'plasticchair', 'foldingchair'])}[facing={OPP[d]}]" if use_dd \
+                st = chair(ctx.rng.choice(['chair', 'plasticchair', 'foldingchair']), OPP[d]) if use_dd \
                     else f"{ctx.m['wood']}_stairs[facing={d},half=bottom]"
                 ctx.try_place([(x, z)], lambda x=x, z=z, st=st: ctx.put(x, 0, z, st))
 
