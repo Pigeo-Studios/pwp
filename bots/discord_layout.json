@@ -93,8 +93,8 @@
        "topic": "Telegram, бот регистрации, лаунчер, Discord", "posts": ["socials"], "replace_old": true},
       {"key": "patchnotes", "name": "🛠・патчноуты", "aliases": ["📔-patch-note"], "type": "text", "access": "info",
        "topic": "Где читать обновления", "posts": ["patchnotes"], "replace_old": true},
-      {"key": "ticket", "name": "🎫・тикет", "aliases": ["📋-тикет"], "type": "text", "access": "info",
-       "topic": "Проблема с игрой или аккаунтом — создай тикет кнопкой ниже"},
+      {"key": "ticket", "name": "🎫・обращения", "aliases": ["📋-тикет", "🎫・тикет"], "type": "text", "access": "info",
+       "topic": "Проблема с игрой или аккаунтом — создай обращение кнопкой ниже"},
       {"key": "support", "name": "💵・поддержать-проект", "aliases": ["💵-поддержать-проэкт"], "type": "text", "access": "info",
        "topic": "На стабильный хостинг", "posts": ["support"], "replace_old": true}
     ]},
