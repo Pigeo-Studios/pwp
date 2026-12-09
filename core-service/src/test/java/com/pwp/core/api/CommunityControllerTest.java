@@ -71,7 +71,8 @@ class CommunityControllerTest {
         assertTrue(AccessPolicy.serverOnly("POST", "/api/v1/punishments"));
         assertTrue(AccessPolicy.serverOnly("POST", "/api/v1/discord/code"));
         assertTrue(AccessPolicy.serverOnly("POST", "/api/v1/discord/link"));
-        assertFalse(AccessPolicy.serverOnly("GET", "/api/v1/discord/by-uuid/" + A));
+        // привязку Discord читают только бот и серверы (по ключу): сессии чужой Discord ID не отдаётся
+        assertTrue(AccessPolicy.serverOnly("GET", "/api/v1/discord/by-uuid/" + A));
     }
 
     @Test

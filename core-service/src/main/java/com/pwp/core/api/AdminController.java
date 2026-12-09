@@ -742,6 +742,19 @@ public class AdminController {
     }
 
     public static void verifyAdmin(io.javalin.http.Context ctx) {
+        String ip = com.pwp.core.auth.ClientIp.of(ctx);
+        if (com.pwp.core.auth.AuthMiddleware.adminBlocked(ip)) {
+            throw new io.javalin.http.TooManyRequestsResponse("too many failed attempts");
+        }
+        try {
+            verifyAdminToken(ctx);
+        } catch (io.javalin.http.UnauthorizedResponse e) {
+            com.pwp.core.auth.AuthMiddleware.adminFailed(ip);
+            throw e;
+        }
+    }
+
+    private static void verifyAdminToken(io.javalin.http.Context ctx) {
         String authHeader = ctx.header("Authorization");
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
             throw new io.javalin.http.UnauthorizedResponse("Missing or invalid Authorization header");
@@ -765,10 +778,9 @@ public class AdminController {
         }
 
         // Fallback: check API key (for bot/admin scripts)
-        if (CoreApplication.config != null && CoreApplication.config.api.keys != null) {
-            for (String key : CoreApplication.config.api.keys) {
-                if (key.equals(token)) return;
-            }
+        if (CoreApplication.config != null
+                && com.pwp.core.auth.AuthMiddleware.isApiKey(token, CoreApplication.config.api.keys)) {
+            return;
         }
 
         throw new io.javalin.http.UnauthorizedResponse("unauthorized");

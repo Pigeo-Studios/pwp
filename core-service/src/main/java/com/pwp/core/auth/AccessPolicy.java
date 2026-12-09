@@ -15,8 +15,10 @@ import java.util.regex.Pattern;
  *
  * <p>Правила: 1) серверные эндпоинты ({@link #SERVER_ONLY}) — только по API-ключу (игровые
  * серверы, боты); 2) изменяющий запрос (POST/PUT/DELETE) сессии может касаться только её
- * владельца: каждый uuid в пути и в полях тела {@link #UUID_FIELDS} должен совпадать с uuid сессии.
- * Чтение (GET) не ограничиваем — профили, лидерборд, скины других игроков лаунчер показывает.
+ * владельца: каждый uuid в пути и в полях тела {@link #UUID_FIELDS} должен совпадать с uuid сессии;
+ * 3) чтение (GET) — белый список {@link #SESSION_READ}: свои данные, справочники и публичный вид других игроков
+ * ({@link #PUBLIC_PLAYER_VIEW}). Раньше «GET всем» отдавал любой сессии чужую валюту, привязки Discord, профиль по
+ * Telegram и адреса серверов. Лаунчер читает только {@code /launcher}, {@code /auth}, {@code /public}.
  */
 public final class AccessPolicy {
     private AccessPolicy() {}
@@ -60,7 +62,32 @@ public final class AccessPolicy {
             p("(GET|POST) /api/v1/clans(/.*)?"),
             p("(GET|POST) /api/v1/tournaments(/.*)?"),
             // друзья, ЛС, лента сообщества, настройки сообщества (чтение) — только игровые серверы и бот
-            p("(GET|POST) /api/v1/social(/.*)?"));
+            p("(GET|POST) /api/v1/social(/.*)?"),
+            // чтение для бота и серверов: профиль по Telegram, привязки Discord, голосовые муты, адреса серверов
+            p("GET /api/v1/auth/profile-by-tg"),
+            p("GET /api/v1/discord/.+"),
+            p("GET /api/v1/voicemutes"),
+            p("GET /api/v1/network/(status|match-policy)"));
+
+    /** Что сессия игрока может читать (полный путь). uuid в пути — только свой, кроме {@link #PUBLIC_PLAYER_VIEW}. */
+    static final List<Pattern> SESSION_READ = List.of(
+            Pattern.compile("^/api/v1/(launcher|auth|public)/.+$"),
+            Pattern.compile("^/api/v1/health/?$"),
+            // справочники без личных данных
+            Pattern.compile("^/api/v1/(kits|factions|skins|shop|cases|ranks|maps)(/.*)?$"),
+            Pattern.compile("^/api/v2/skins/(weapon-tags|owned/[^/]+|equipped/[^/]+)/?$"),
+            Pattern.compile("^/api/v1/(rewards/config|leaderboard)/?$"),
+            Pattern.compile("^/api/v1/network/(statistics|top|release)/?$"),
+            // данные игрока по uuid
+            Pattern.compile("^/api/v1/player/[^/]+(/rank|/role)?/?$"),
+            Pattern.compile("^/api/v1/(currency|xp|cosmetics|cosmetics/arsenal|equipment|quests|voicemute)/[^/]+/?$"));
+
+    /** Чтение про ДРУГОГО игрока: только то, что и так видно (ник, статистика, ранг, надетые скины). */
+    static final List<Pattern> PUBLIC_PLAYER_VIEW = List.of(
+            Pattern.compile("^/api/v1/player/[^/]+(/rank|/role)?/?$"),
+            Pattern.compile("^/api/v1/ranks/player/[^/]+/?$"),
+            Pattern.compile("^/api/v1/equipment/[^/]+/?$"),
+            Pattern.compile("^/api/v2/skins/equipped/[^/]+/?$"));
 
     static final List<String> UUID_FIELDS = List.of("uuid", "playerUuid", "player_uuid", "targetUuid", "target_uuid");
 
@@ -87,8 +114,9 @@ public final class AccessPolicy {
     public static String denyReason(String method, String path, String body, String sessionUuid) {
         String m = method.toUpperCase(Locale.ROOT);
         if (serverOnly(m, path)) return "server only";
-        if (m.equals("GET") || m.equals("HEAD") || m.equals("OPTIONS")) return null;
+        if (m.equals("OPTIONS")) return null;
         String owner = norm(sessionUuid);
+        if (m.equals("GET") || m.equals("HEAD")) return readDeny(path, owner);
         Matcher pm = UUID_IN_PATH.matcher(path);
         while (pm.find()) {
             if (!norm(pm.group(1)).equals(owner)) return "foreign uuid";
@@ -109,6 +137,22 @@ public final class AccessPolicy {
             }
         }
         return null;
+    }
+
+    private static String readDeny(String path, String owner) {
+        if (!matchesAny(SESSION_READ, path)) return "session read not allowed";
+        Matcher pm = UUID_IN_PATH.matcher(path);
+        while (pm.find()) {
+            if (!norm(pm.group(1)).equals(owner) && !matchesAny(PUBLIC_PLAYER_VIEW, path)) return "foreign uuid";
+        }
+        return null;
+    }
+
+    private static boolean matchesAny(List<Pattern> rules, String path) {
+        for (Pattern r : rules) {
+            if (r.matcher(path).matches()) return true;
+        }
+        return false;
     }
 
     /** uuid без дефисов в нижнем регистре; null → "" (не совпадёт ни с одним uuid). */

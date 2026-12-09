@@ -56,7 +56,7 @@ class AccessPolicyTest {
     void readsAndOwnActionsAreAllowed() {
         assertFalse(AccessPolicy.serverOnly("GET", "/api/v1/kits/faction/usa/Rifleman"));
         assertFalse(AccessPolicy.serverOnly("POST", "/api/v1/currency/spend"));
-        assertNull(AccessPolicy.denyReason("GET", "/api/v1/currency/" + OTHER, null, ME));
+        assertNull(AccessPolicy.denyReason("GET", "/api/v1/currency/" + ME, null, ME));
         assertNull(AccessPolicy.denyReason("POST", "/api/v1/cosmetics/equip", "{\"uuid\":\"" + ME + "\"}", ME));
         // uuid без дефисов и в другом регистре — тот же игрок
         assertNull(AccessPolicy.denyReason(
@@ -78,5 +78,34 @@ class AccessPolicyTest {
         // сессия без игрока не может менять чужое
         assertEquals("foreign uuid",
                 AccessPolicy.denyReason("POST", "/api/v1/cosmetics/equip", "{\"uuid\":\"" + ME + "\"}", null));
+    }
+
+    @Test
+    void sessionReadsAreWhitelisted() {
+        // лаунчер: свои пути, публичное API, справочники
+        assertNull(AccessPolicy.denyReason("GET", "/api/v1/launcher/progress", null, ME));
+        assertNull(AccessPolicy.denyReason("GET", "/api/v1/launcher/events", null, ME));
+        assertNull(AccessPolicy.denyReason("GET", "/api/v1/auth/profile", null, ME));
+        assertNull(AccessPolicy.denyReason("GET", "/api/v1/public/news", null, ME));
+        assertNull(AccessPolicy.denyReason("GET", "/api/v1/health", null, ME));
+        assertNull(AccessPolicy.denyReason("GET", "/api/v1/kits/faction/usa/Rifleman", null, ME));
+        assertNull(AccessPolicy.denyReason("GET", "/api/v1/leaderboard", null, ME));
+        // публичный вид другого игрока — можно; его кошелёк, XP, инвентарь, задания — нет
+        assertNull(AccessPolicy.denyReason("GET", "/api/v1/player/" + OTHER, null, ME));
+        assertNull(AccessPolicy.denyReason("GET", "/api/v1/player/" + OTHER + "/rank", null, ME));
+        assertNull(AccessPolicy.denyReason("GET", "/api/v2/skins/equipped/" + OTHER, null, ME));
+        assertEquals("foreign uuid", AccessPolicy.denyReason("GET", "/api/v1/currency/" + OTHER, null, ME));
+        assertEquals("foreign uuid", AccessPolicy.denyReason("GET", "/api/v1/xp/" + OTHER, null, ME));
+        assertEquals("foreign uuid", AccessPolicy.denyReason("GET", "/api/v1/cosmetics/" + OTHER, null, ME));
+        assertEquals("foreign uuid", AccessPolicy.denyReason("GET", "/api/v2/skins/owned/" + OTHER, null, ME));
+        assertNull(AccessPolicy.denyReason("GET", "/api/v1/xp/" + ME, null, ME));
+        // бот и серверы: профиль по Telegram, привязки Discord, муты, адреса серверов
+        assertEquals("server only", AccessPolicy.denyReason("GET", "/api/v1/auth/profile-by-tg", null, ME));
+        assertEquals("server only", AccessPolicy.denyReason("GET", "/api/v1/discord/by-uuid/" + ME, null, ME));
+        assertEquals("server only", AccessPolicy.denyReason("GET", "/api/v1/voicemutes", null, ME));
+        assertEquals("server only", AccessPolicy.denyReason("GET", "/api/v1/network/status", null, ME));
+        // неизвестное чтение — закрыто по умолчанию
+        assertEquals("session read not allowed", AccessPolicy.denyReason("GET", "/api/v1/something/new", null, ME));
+        assertNull(AccessPolicy.denyReason("OPTIONS", "/api/v1/something/new", null, ME));
     }
 }

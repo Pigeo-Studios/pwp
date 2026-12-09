@@ -12,7 +12,6 @@ import org.slf4j.LoggerFactory;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
-import java.util.Arrays;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -82,7 +81,7 @@ public class AuthMiddleware {
         String authHeader = ctx.header("Authorization");
         if (authHeader != null && authHeader.startsWith("Bearer ")) {
             String token = authHeader.substring("Bearer ".length());
-            if (apiConfig.keys != null && Arrays.asList(apiConfig.keys).contains(token)) {
+            if (isApiKey(token, apiConfig.keys)) {
                 if (!isBypassKey(token, apiConfig) && !checkRateLimit(token, apiConfig)) {
                     log.warn("Rate limit exceeded for key");
                     throw new TooManyRequestsResponse("Rate limit exceeded");
@@ -222,11 +221,49 @@ public class AuthMiddleware {
     }
 
     private static boolean isBypassKey(String token, CoreApplication.ApiConfig apiConfig) {
-        if (apiConfig.rateLimitBypassKeys == null) return false;
-        for (String k : apiConfig.rateLimitBypassKeys) {
-            if (k.equals(token)) return true;
+        return isApiKey(token, apiConfig.rateLimitBypassKeys);
+    }
+
+    /**
+     * Токен равен одному из ключей. Сравнение за постоянное время и без раннего выхода по списку: по времени
+     * ответа ключ не подобрать.
+     */
+    public static boolean isApiKey(String token, String[] keys) {
+        if (token == null || keys == null) return false;
+        byte[] t = token.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        boolean found = false;
+        for (String k : keys) {
+            if (k == null || k.isEmpty()) continue;
+            found |= java.security.MessageDigest.isEqual(t, k.getBytes(java.nio.charset.StandardCharsets.UTF_8));
         }
-        return false;
+        return found;
+    }
+
+    /**
+     * Неудачные входы в {@code /api/v1/admin/*} с одного IP за минуту, после которых IP получает 429. Админ-пути
+     * проходят мимо общего лимита (их проверяет {@code AdminController.verifyAdmin}) — без этого ключ подбирался
+     * без ограничений. Считаются только отказы: пульт и веб-модерация с верным ключом лимит не тратят.
+     */
+    public static final int ADMIN_FAILS_PER_MINUTE = 20;
+
+    private static final Map<String, RateBucket> adminFailBuckets = new ConcurrentHashMap<>();
+
+    public static boolean adminBlocked(String ip) {
+        RateBucket b = adminFailBuckets.get(ip);
+        if (b == null) return false;
+        synchronized (b) {
+            return System.currentTimeMillis() - b.windowStart <= 60_000 && b.count >= ADMIN_FAILS_PER_MINUTE;
+        }
+    }
+
+    public static void adminFailed(String ip) {
+        long now = System.currentTimeMillis();
+        if (adminFailBuckets.size() > 10_000) adminFailBuckets.entrySet().removeIf(e -> now - e.getValue().windowStart > 120_000);
+        RateBucket b = adminFailBuckets.computeIfAbsent(ip, k -> new RateBucket(now));
+        synchronized (b) {
+            if (now - b.windowStart > 60_000) { b.windowStart = now; b.count = 0; }
+            b.count++;
+        }
     }
 
     private static boolean checkRateLimit(String key, CoreApplication.ApiConfig apiConfig) {
