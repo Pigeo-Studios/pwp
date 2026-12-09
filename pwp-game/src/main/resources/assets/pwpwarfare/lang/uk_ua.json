@@ -1832,6 +1832,7 @@
     "gui.pwpwarfare.tutorial.rally": "Ралі — точка відродження загону. Ставить лідер, коли в загоні 2+ людини: [%s] → «Точка збору»",
     "gui.pwpwarfare.tutorial.supply": "ФОБ — передова база: відродження, набої та будівництво. Біля ФОБу чи ящика — ПКМ → «Поповнити БК»",
     "gui.pwpwarfare.vehicle_menu.no_vehicle": "Підійдіть до техніки й подивіться на неї — тоді [%s] відкриє її меню",
+    "gui.pwpwarfare.map.name.zarechye": "Заріччя",
     "gui.pwpwarfare.map.name.takmachka": "Такмачка",
     "gui.pwpwarfare.map.point_next": "%s — наступна",
     "pwpwarfare.admin.tab.bots": "Боти",

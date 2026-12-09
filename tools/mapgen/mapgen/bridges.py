@@ -1,0 +1,167 @@
+"""Мосты: каменный арочный (дорога), стальной ферменный, взорванный железнодорожный (пешком по обломкам).
+
+Ось моста — x. y=0 — уровень дороги на берегах (въезды), настил поднят на rise. Под пролётами — SKIP
+(остаются вода и русло), опоры досыпаются до дна фундаментом.
+"""
+
+from __future__ import annotations
+
+import math
+
+from .struct import Struct
+
+OPP = {"north": "south", "south": "north", "east": "west", "west": "east"}
+
+
+def _stair(name, facing, half="bottom"):
+    return f"{name}[facing={facing},half={half},shape=straight,waterlogged=false]"
+
+
+def _slab(name, t="bottom"):
+    return f"{name}[type={t},waterlogged=false]"
+
+
+def arch_bridge(pal, rng, span_len: int, width: int = 9, rise: int = 3, depth: int = 7, ramp: int = None) -> Struct:
+    """span_len — длина над водой; въезды-пандусы по ramp с каждой стороны (полублоками)."""
+    ramp = ramp if ramp is not None else rise * 2 + 2
+    L = span_len + 2 * ramp
+    stone = rng.choice(["stone_bricks", "stone_bricks", "bricks", "polished_andesite", "mossy_stone_bricks"])
+    st_stairs = {"stone_bricks": "stone_brick_stairs", "bricks": "brick_stairs",
+                 "polished_andesite": "polished_andesite_stairs", "mossy_stone_bricks": "mossy_stone_brick_stairs"}[stone]
+    st_slab = st_stairs.replace("_stairs", "_slab")
+    wall = {"stone_bricks": "stone_brick_wall", "bricks": "brick_wall", "polished_andesite": "andesite_wall",
+            "mossy_stone_bricks": "mossy_stone_brick_wall"}[stone]
+    road = rng.choice(["polished_andesite", "gray_concrete", "stone_bricks"])
+    road_slab = {"polished_andesite": "polished_andesite_slab", "gray_concrete": "smooth_stone_slab",
+                 "stone_bricks": "stone_brick_slab"}[road]
+    s = Struct(pal, L, width, rise + depth + 6, -depth - 1)
+    s.found_state = stone
+    # профиль настила: 2*высота в полублоках
+    def deck_half(x):
+        if x < ramp:
+            return min(2 * rise, int(round((x + 0.5) / ramp * 2 * rise)))
+        if x >= L - ramp:
+            return min(2 * rise, int(round((L - x - 0.5) / ramp * 2 * rise)))
+        return 2 * rise
+
+    # опоры и арки
+    n_arch = max(1, round(span_len / 11))
+    piers = [ramp + round(i * span_len / n_arch) for i in range(n_arch + 1)]
+    for x in range(L):
+        hh = deck_half(x)
+        top = hh // 2  # блок дороги
+        half = hh % 2
+        for z in range(width):
+            parapet = z in (0, width - 1)
+            # тело под настилом
+            if ramp <= x < L - ramp:
+                # пролёт: ищем арку
+                k = max(i for i in range(len(piers)) if piers[i] <= x) if x >= piers[0] else 0
+                k = min(k, len(piers) - 2)
+                a, b = piers[k] + 1, piers[k + 1] - 1
+                cx = (a + b) / 2
+                r = (b - a + 1) / 2
+                crown = top - 1
+                spring = crown - r
+                pier = x in piers or (x - 1) in piers and False
+                for y in range(-depth, top):
+                    if x <= piers[k] + 0 or x >= piers[k + 1]:
+                        s.set(x, y, z, stone)  # опора
+                        s.found[z, x] = True
+                        continue
+                    dx = abs(x + 0.5 - (cx + 0.5))
+                    if y >= spring:
+                        inside = (y - spring) < math.sqrt(max(r * r - dx * dx, 0)) - 0.3
+                        if not inside:
+                            s.set(x, y, z, stone)
+                # вода опор: рёбра-волнорезы
+            else:
+                for y in range(0, top):
+                    s.set(x, y, z, stone)
+                s.found[z, x] = True
+            # настил
+            if half:
+                s.set(x, top, z, stone if parapet else road)
+                s.set(x, top + 1, z, _slab(st_slab if parapet else road_slab))
+                surf = top + 1
+            else:
+                s.set(x, top, z, stone if parapet else road)
+                surf = top
+            if parapet:
+                s.set(x, surf + 1, z, wall)
+    # волнорезы у опор
+    for px in piers[1:-1]:
+        for z in (-1, width):
+            pass
+    # фонари на парапетах
+    for x in range(ramp, L - ramp, 8):
+        for z in (0, width - 1):
+            top = deck_half(x) // 2
+            s.set(x, top + 1, z, wall)
+            s.set(x, top + 2, z, wall)
+            s.set(x, top + 3, z, "lantern[hanging=false,waterlogged=false]")
+    s.meta.tags.add("bridge")
+    return s
+
+
+def truss_bridge(pal, rng, span_len: int, width: int = 7, rise: int = 1, depth: int = 7, rail=False,
+                 blown: tuple | None = None, ramp: int = 3) -> Struct:
+    """Ферменный стальной мост; blown=(x0, x1) — вырванный пролёт с упавшими в воду концами."""
+    L = span_len + 2 * ramp
+    chord = rng.choice(["gray_concrete", "black_concrete", "light_gray_concrete"]) if not rail else "gray_concrete"
+    deck = "smooth_stone" if not rail else "gravel"
+    s = Struct(pal, L, width, rise + depth + 10, -depth - 1)
+    s.found_state = "stone_bricks"
+    piers = [ramp + round(i * span_len / max(1, round(span_len / 14))) for i in range(round(span_len / 14) + 1)]
+    for x in range(L):
+        for z in range(width):
+            if x < ramp or x >= L - ramp:
+                for y in range(0, rise + 1):
+                    s.set(x, y, z, "stone_bricks" if y < rise else deck)
+                s.found[z, x] = True
+                continue
+            s.set(x, rise, z, deck if 0 < z < width - 1 else chord)
+            if x in piers:
+                for y in range(-depth, rise):
+                    s.set(x, y, z, "stone_bricks")
+                s.found[z, x] = True
+        if rail and ramp <= x < L - ramp or (rail and True):
+            s.set(x, rise + 1, width // 2, "rail[shape=east_west,waterlogged=false]")
+    # фермы
+    th = 6
+    for x in range(ramp, L - ramp):
+        for z in (0, width - 1):
+            s.set(x, rise + 1, z, "iron_bars")
+            s.set(x, rise + th, z, chord)
+            k = (x - ramp) % 6
+            if k == 0:
+                for y in range(rise + 1, rise + th):
+                    s.set(x, y, z, chord)
+            else:
+                yy = rise + 1 + (k if k <= 3 else 6 - k)
+                s.set(x, yy, z, "iron_bars")
+        if (x - ramp) % 6 == 0:
+            for z in range(1, width - 1):
+                s.set(x, rise + th, z, chord)
+    if blown:
+        x0, x1 = blown
+        for x in range(x0, x1 + 1):
+            for z in range(width):
+                for y in range(rise, rise + th + 1):
+                    s.set(x, y, z, -1)
+        # упавшие концы: наклонные плиты настила в воду с каждой стороны
+        steps = max(1, (x1 - x0 + 1) // 2 - 1)
+        mat = "waxed_weathered_cut_copper_stairs"
+        for i in range(steps):
+            y = rise - 1 - i
+            if y < -depth + 1:
+                break
+            for z in range(1, width - 1):
+                s.set(x0 + i, y, z, _stair(mat, "west"))
+                s.set(x1 - i, y, z, _stair(mat, "east"))
+            # погнутые фермы
+            s.set(x0 + i, y + 1, 0, "iron_bars")
+            s.set(x1 - i, y + 1, width - 1, "iron_bars")
+        s.meta.tags.add("blown")
+    s.meta.tags.add("bridge")
+    return s

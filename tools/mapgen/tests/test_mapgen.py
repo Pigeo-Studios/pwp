@@ -1,0 +1,191 @@
+"""Проверки генератора без игры: дома проходимы, точки с укрытиями, дороги связаны, базы ровные.
+
+    py -3 -m unittest discover -s tools/mapgen/tests        (из корня репозитория, ~1 мин)
+"""
+
+from __future__ import annotations
+
+import os
+import random
+import sys
+import unittest
+from collections import deque
+
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+
+from mapgen import anvil, buildings as B, nbt  # noqa: E402
+from mapgen.anvil import Palette  # noqa: E402
+from mapgen.houses import build_house  # noqa: E402
+from mapgen.themes import VILLAGE_EE  # noqa: E402
+from mapgen.walk import check_struct  # noqa: E402
+from mapgen.world import MAIN, ROAD, connect  # noqa: E402
+from mapgen.yards import Plot, plot_size  # noqa: E402
+
+
+class FormatTest(unittest.TestCase):
+    def test_nbt_roundtrip(self):
+        root = {"a": nbt.Int(5), "s": "текст", "l": nbt.List(8, ["x", "y"]), "arr": nbt.LongArray([1, -2, 3])}
+        back = nbt.loads(nbt.dumps(root))
+        self.assertEqual(back["a"], 5)
+        self.assertEqual(back["s"], "текст")
+
+    def test_pack_unpack(self):
+        rng = np.random.default_rng(1)
+        for bits in (4, 5, 7, 9):
+            idx = rng.integers(0, 1 << bits, 4096)
+            self.assertTrue((anvil.unpack(anvil._pack(idx, bits), bits)[:4096] == idx).all())
+
+    def test_fence_connect(self):
+        pal = Palette()
+        vol = np.zeros((3, 3, 3), dtype=np.uint16)
+        f = pal.id("oak_fence")
+        vol[1, 1, 0] = f
+        vol[1, 1, 1] = f
+        vol[1, 1, 2] = pal.id("stone")
+        connect(vol, pal)
+        self.assertIn("east=true", pal.states[vol[1, 1, 0]])
+        self.assertIn("east=true", pal.states[vol[1, 1, 1]])
+        self.assertIn("west=true", pal.states[vol[1, 1, 1]])
+
+
+class HousesTest(unittest.TestCase):
+    """Каждая клетка пола каждой комнаты достижима с улицы и обратно (BFS шагами игрока)."""
+
+    def test_houses_walkable(self):
+        pal = Palette()
+        for kind in ("hata", "dom", "kirpich2", "dacha"):
+            for seed in range(25):
+                s = build_house(pal, random.Random(seed), VILLAGE_EE, kind)
+                pr, _ = check_struct(s, pal)
+                self.assertEqual(pr, [], f"{kind} seed={seed}: {pr[:5]}")
+
+    def test_plots_walkable(self):
+        pal = Palette()
+        for kind in ("hata", "dom", "kirpich2", "dacha"):
+            for seed in range(12):
+                r = random.Random(seed * 7 + 1)
+                PW, PD = plot_size(r, kind)
+                p = Plot(pal, r, VILLAGE_EE, kind, PW, PD)
+                s = p.build()
+                pr, _ = check_struct(s, pal, start=(p.gate_x, 0, PD - 2))
+                self.assertEqual(pr, [], f"усадьба {kind} seed={seed}: {pr[:5]}")
+
+    def test_houses_not_empty(self):
+        """Комнаты обставлены: в доме не меньше 6 предметов мебели (не «коробка с кроватью»)."""
+        pal = Palette()
+        furn = ("doomsday", "bed", "chest", "barrel", "bookshelf", "stairs", "lantern", "carpet", "furnace", "smoker",
+                "cauldron", "flower_pot", "composter", "lectern", "loom")
+        for kind in ("hata", "dom", "kirpich2"):
+            for seed in range(10):
+                s = build_house(pal, random.Random(seed), VILLAGE_EE, kind)
+                ids = np.unique(s.a[s.a > 0])
+                names = [pal.states[i] for i in ids]
+                cnt = sum(int((s.a == i).sum()) for i, n in zip(ids, names) if any(k in n for k in furn))
+                self.assertGreaterEqual(cnt, 6, f"{kind} seed={seed}")
+
+
+class BuildingsTest(unittest.TestCase):
+    def test_special_buildings_walkable(self):
+        pal = Palette()
+        makers = {
+            "school": lambda r: B.public(pal, r, VILLAGE_EE, "school", 34, 13, 2),
+            "selsovet": lambda r: B.public(pal, r, VILLAGE_EE, "selsovet", 20, 11, 2),
+            "shop": lambda r: B.public(pal, r, VILLAGE_EE, "shop", 14, 10, 1),
+            "elevator": lambda r: B.elevator(pal, r),
+            "barn": lambda r: B.barn(pal, r),
+            "garages": lambda r: B.garages(pal, r),
+            "construction": lambda r: B.construction(pal, r),
+        }
+        for name, mk in makers.items():
+            for seed in range(4):
+                s = mk(random.Random(seed))
+                pr, _ = check_struct(s, pal)
+                self.assertEqual(pr, [], f"{name} seed={seed}: {pr[:5]}")
+
+    def test_elevator_top_reachable(self):
+        """На верх башни элеватора можно подняться пешком (винтовая лестница)."""
+        pal = Palette()
+        s = B.elevator(pal, random.Random(3))
+        _, fwd = check_struct(s, pal)
+        top = max(iy for (_, iy, _) in fwd) + s.ylo
+        self.assertGreater(top, 30)
+
+
+class MapPlanTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, os.path.dirname(HERE))
+        from gen import make_plan
+        cls.spec, cls.plan, cls.b = make_plan("zarechye")
+
+    def _near_road(self, x, z, r):
+        p = self.plan
+        a, b = p.iz(z - r), p.iz(z + r)
+        c, d = p.ix(x - r), p.ix(x + r)
+        zz, xx = np.nonzero(p.zone[a:b, c:d] == ROAD)
+        return [(int(i + a), int(k + c)) for i, k in zip(zz, xx)]
+
+    def test_roads_connected(self):
+        """Из синей базы по дорогам (вкл. мосты) — до красной базы и каждой точки."""
+        p = self.plan
+        road = (p.zone == ROAD) | (p.zone == MAIN)  # по ровной базе машина проедет
+        bx, bz, br = self.spec.MAINS["BLUE"]
+        start = self._near_road(bx, bz, br)[0]
+        seen = np.zeros_like(road)
+        q = deque([start])
+        seen[start] = True
+        while q:
+            i, k = q.popleft()
+            for di, dk in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)):
+                a, b = i + di, k + dk
+                if 0 <= a < p.n and 0 <= b < p.n and road[a, b] and not seen[a, b]:
+                    seen[a, b] = True
+                    q.append((a, b))
+        targets = [("RED", *self.spec.MAINS["RED"])] + [(n, x, z, r) for (n, x, z, r) in self.spec.POINTS]
+        bad = [n for (n, x, z, r) in targets if not any(seen[c] for c in self._near_road(x, z, r + 20))]
+        self.assertEqual(bad, [], "нет дороги до точек")
+
+    def test_mains_flat(self):
+        p = self.plan
+        xs, zs = p.grid.coords()
+        for team, (x, z, r) in self.spec.MAINS.items():
+            m = np.hypot(xs[None, :] - x, zs[:, None] - z) <= r
+            h = np.round(p.h[m])
+            self.assertLessEqual(float(h.max() - h.min()), 1.0, f"база {team} не ровная")
+            self.assertTrue((p.water[m] <= p.h[m]).all(), f"вода на базе {team}")
+
+    def test_points_have_cover(self):
+        """В каждой точке есть постройки — укрытия (не голое поле)."""
+        from mapgen.mapcfg import footprint_map
+        p = self.plan
+        fp = footprint_map(p)
+        xs, zs = p.grid.coords()
+        bad = {}
+        for (n, x, z, r) in self.spec.POINTS:
+            m = np.hypot(xs[None, :] - x, zs[:, None] - z) <= r
+            c = int((fp[m] == 1).sum())
+            if c <= 300:
+                bad[n] = c
+        self.assertEqual(bad, {}, "мало укрытий в точках")
+
+    def test_mode_distances(self):
+        """«Плацдарм» и «Разминка»: 250–400 блоков от базы до ближайшей точки (как ModeLayoutTest)."""
+        for lane, names in self.spec.LANES.items():
+            self.assertEqual(len(names), 5, lane)
+            self.assertTrue(all(n in {q[0] for q in self.spec.POINTS} for n in names), lane)
+        pts = {n: (x, z) for (n, x, z, _) in self.spec.POINTS}
+        for team in ("BLUE", "RED"):
+            mx, mz, _ = self.spec.MICRO[team]
+            d = min(np.hypot(pts[n][0] - mx, pts[n][1] - mz) for n in self.spec.MICRO["points"])
+            self.assertTrue(250 <= d <= 400, f"micro {team}: {d:.0f}")
+            wx, wz, _ = self.spec.WARMUP[team]
+            px, pz = pts[self.spec.WARMUP["point"]]
+            d = np.hypot(px - wx, pz - wz)
+            self.assertTrue(250 <= d <= 400, f"warmup {team}: {d:.0f}")
+
+
+if __name__ == "__main__":
+    unittest.main()
