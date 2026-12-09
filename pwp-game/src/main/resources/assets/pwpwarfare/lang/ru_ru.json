@@ -1832,6 +1832,7 @@
     "gui.pwpwarfare.tutorial.rally": "Ралли — точка возрождения отряда. Ставит лидер, когда в отряде 2+ человека: [%s] → «Точка сбора»",
     "gui.pwpwarfare.tutorial.supply": "ФОБ — передовая база: возрождение, патроны и стройка. У ФОБа или ящика — ПКМ → «Пополнить БК»",
     "gui.pwpwarfare.vehicle_menu.no_vehicle": "Подойдите к технике и посмотрите на неё — тогда [%s] откроет её меню",
+    "gui.pwpwarfare.map.name.novoselki": "Новосёлки",
     "gui.pwpwarfare.map.name.krutoy_yar": "Крутой Яр",
     "gui.pwpwarfare.map.name.zarechye": "Заречье",
     "gui.pwpwarfare.map.name.takmachka": "Такмачка",

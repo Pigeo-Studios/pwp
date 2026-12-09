@@ -35,29 +35,43 @@ MICRO_ROLES = ["SUPPLY"] + ["GROUND"] * 13 + ["AIR"] * 2
 WARM_ROLES = ["MRAP", "MRAP", "TRANSPORT"]
 
 
-def _pads(plan, cx, cz, roles, toward_x, spacing=13):
-    """Площадки рядами поперёк направления на врага (toward_x: +1 восток, -1 запад): наземные — сеткой у центра,
-    вертолётные — своими рядами позади (шире: винты)."""
+PAD_LEN, PAD_WID = 13, 7  # площадка машины: длина вдоль выезда (к врагу), ширина поперёк
+PAD_PITCH = 9  # шаг площадок в ряду (2 блока между)
+ROW_PITCH = 25  # шаг рядов: площадка 13 + проезд 12
+HELI_PITCH = 16
+
+
+def pad_layout(n_ground, n_air):
+    """Раскладка площадок базы в её осях: u — к врагу (выезд), v — поперёк. Наземные — рядами поперёк выезда
+    (между рядами проезд 12 блоков, первый в списке — в центре переднего ряда, у выезда: туда дивизия ставит
+    снабжение), вертолётные — отдельным полем позади места появления. [(u, v)] в порядке ролей."""
+    per_row = n_ground if n_ground <= 4 else (n_ground + 1) // 2
+    rows = (n_ground + per_row - 1) // per_row if n_ground else 0
     out = []
+    for i in range(n_ground):
+        row, k = divmod(i, per_row)
+        in_row = min(per_row, n_ground - row * per_row)
+        # от центра к краям: 0, +1, -1, +2, -2 ...
+        idx = sorted(range(in_row), key=lambda j: (abs(j - (in_row - 1) / 2), j))[k]
+        u = 14 + ROW_PITCH * (rows - 1 - row)
+        out.append((u, (idx - (in_row - 1) / 2) * PAD_PITCH))
+    for i in range(n_air):
+        row, k = divmod(i, 4)
+        in_row = min(4, n_air - row * 4)
+        out.append((-28 - HELI_PITCH * row, (k - (in_row - 1) / 2) * HELI_PITCH))
+    return out
+
+
+def _pads(plan, cx, cz, roles, toward_x, spacing=13):
+    """Площадки базы в мировых координатах (toward_x: +1 — враг на востоке); машины смотрят к выезду."""
     yaw = 270 if toward_x > 0 else 90
     ground = [r for r in roles if r != "AIR"]
     air = [r for r in roles if r == "AIR"]
-    gcols = 6 if len(ground) > 8 else 4
-    gs = spacing - 1 if len(ground) > 8 else spacing
-    acols, as_ = 4, 15
-    rows_g = (len(ground) + gcols - 1) // gcols
-
-    def add(role, u, v):
-        x, z = int(round(cx - toward_x * u)), int(round(cz + v))
+    lay = pad_layout(len(ground), len(air))
+    out = []
+    for role, (u, v) in zip(ground + air, lay):
+        x, z = int(round(cx + toward_x * u)), int(round(cz + v))
         out.append({"role": role, "x": x, "y": plan.height_at(x, z) + 1, "z": z, "yaw": yaw, "surface": True})
-
-    for i, role in enumerate(ground):
-        row, col = divmod(i, gcols)
-        add(role, row * gs + 8, (col - (gcols - 1) / 2) * gs)
-    back = (rows_g - 1) * gs + 8 + 14 if ground else 8
-    for i, role in enumerate(air):
-        row, col = divmod(i, acols)
-        add(role, back + row * as_, (col - (acols - 1) / 2) * as_)
     return out
 
 

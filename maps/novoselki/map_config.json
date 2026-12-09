@@ -1,0 +1,2079 @@
+{
+  "name": "novoselki",
+  "displayName": "Novoselki",
+  "description": "Маленький райцентр: сетка улиц, кирпичные трёхэтажки с подъездами и квартирами, площадь с памятником, школа, больница, дом культуры, рынок и автостанция. Частный сектор и гаражи на окраинах, мост через речку на западе, нефтебаза, лесопилка и консервный завод.",
+  "maxPlayers": 80,
+  "minPlayers": 2,
+  "image": "novoselki",
+  "version": "1.0",
+  "mode": "aas",
+  "modeDisplayName": "Наступление и оборона",
+  "availableFactions": [
+    "ukraine",
+    "russia",
+    "usa",
+    "nato",
+    "insurgency",
+    "pmc",
+    "germany",
+    "militia"
+  ],
+  "modes": {
+    "invasion": {
+      "attackerTickets": 300,
+      "defenderTickets": 1400,
+      "captureBonus": 100,
+      "setupPhaseSeconds": 300
+    },
+    "raas": {
+      "pattern": "raas"
+    },
+    "micro": {
+      "pattern": "micro",
+      "mainZones": [
+        {
+          "team": "BLUE",
+          "shape": "cylinder",
+          "pos1": {
+            "x": -586,
+            "y": -64,
+            "z": -216
+          },
+          "pos2": {
+            "x": -454,
+            "y": 200,
+            "z": -84
+          }
+        },
+        {
+          "team": "RED",
+          "shape": "cylinder",
+          "pos1": {
+            "x": 464,
+            "y": -64,
+            "z": 109
+          },
+          "pos2": {
+            "x": 596,
+            "y": 200,
+            "z": 241
+          }
+        }
+      ],
+      "spawns": {
+        "BLUE": {
+          "dimension": "minecraft:overworld",
+          "x": -520,
+          "z": -150
+        },
+        "RED": {
+          "dimension": "minecraft:overworld",
+          "x": 530,
+          "z": 175
+        }
+      },
+      "vehicleSpawners": {
+        "BLUE": [
+          {
+            "role": "SUPPLY",
+            "x": -481,
+            "y": 67,
+            "z": -150,
+            "yaw": 270,
+            "surface": true
+          },
+          {
+            "role": "GROUND",
+            "x": -481,
+            "y": 67,
+            "z": -159,
+            "yaw": 270,
+            "surface": true
+          },
+          {
+            "role": "GROUND",
+            "x": -481,
+            "y": 67,
+            "z": -141,
+            "yaw": 270,
+            "surface": true
+          },
+          {
+            "role": "GROUND",
+            "x": -481,
+            "y": 67,
+            "z": -168,
+            "yaw": 270,
+            "surface": true
+          },
+          {
+            "role": "GROUND",
+            "x": -481,
+            "y": 67,
+            "z": -132,
+            "yaw": 270,
+            "surface": true
+          },
+          {
+            "role": "GROUND",
+            "x": -481,
+            "y": 67,
+            "z": -177,
+            "yaw": 270,
+            "surface": true
+          },
+          {
+            "role": "GROUND",
+            "x": -481,
+            "y": 67,
+            "z": -123,
+            "yaw": 270,
+            "surface": true
+          },
+          {
+            "role": "GROUND",
+            "x": -506,
+            "y": 67,
+            "z": -150,
+            "yaw": 270,
+            "surface": true
+          },
+          {
+            "role": "GROUND",
+            "x": -506,
+            "y": 67,
+            "z": -159,
+            "yaw": 270,
+            "surface": true
+          },
+          {
+            "role": "GROUND",
+            "x": -506,
+            "y": 67,
+            "z": -141,
+            "yaw": 270,
+            "surface": true
+          },
+          {
+            "role": "GROUND",
+            "x": -506,
+            "y": 67,
+            "z": -168,
+            "yaw": 270,
+            "surface": true
+          },
+          {
+            "role": "GROUND",
+            "x": -506,
+            "y": 67,
+            "z": -132,
+            "yaw": 270,
+            "surface": true
+          },
+          {
+            "role": "GROUND",
+            "x": -506,
+            "y": 67,
+            "z": -177,
+            "yaw": 270,
+            "surface": true
+          },
+          {
+            "role": "GROUND",
+            "x": -506,
+            "y": 67,
+            "z": -123,
+            "yaw": 270,
+            "surface": true
+          },
+          {
+            "role": "AIR",
+            "x": -548,
+            "y": 67,
+            "z": -158,
+            "yaw": 270,
+            "surface": true
+          },
+          {
+            "role": "AIR",
+            "x": -548,
+            "y": 67,
+            "z": -142,
+            "yaw": 270,
+            "surface": true
+          }
+        ],
+        "RED": [
+          {
+            "role": "SUPPLY",
+            "x": 491,
+            "y": 68,
+            "z": 175,
+            "yaw": 90,
+            "surface": true
+          },
+          {
+            "role": "GROUND",
+            "x": 491,
+            "y": 68,
+            "z": 166,
+            "yaw": 90,
+            "surface": true
+          },
+          {
+            "role": "GROUND",
+            "x": 491,
+            "y": 68,
+            "z": 184,
+            "yaw": 90,
+            "surface": true
+          },
+          {
+            "role": "GROUND",
+            "x": 491,
+            "y": 68,
+            "z": 157,
+            "yaw": 90,
+            "surface": true
+          },
+          {
+            "role": "GROUND",
+            "x": 491,
+            "y": 68,
+            "z": 193,
+            "yaw": 90,
+            "surface": true
+          },
+          {
+            "role": "GROUND",
+            "x": 491,
+            "y": 68,
+            "z": 148,
+            "yaw": 90,
+            "surface": true
+          },
+          {
+            "role": "GROUND",
+            "x": 491,
+            "y": 68,
+            "z": 202,
+            "yaw": 90,
+            "surface": true
+          },
+          {
+            "role": "GROUND",
+            "x": 516,
+            "y": 68,
+            "z": 175,
+            "yaw": 90,
+            "surface": true
+          },
+          {
+            "role": "GROUND",
+            "x": 516,
+            "y": 68,
+            "z": 166,
+            "yaw": 90,
+            "surface": true
+          },
+          {
+            "role": "GROUND",
+            "x": 516,
+            "y": 68,
+            "z": 184,
+            "yaw": 90,
+            "surface": true
+          },
+          {
+            "role": "GROUND",
+            "x": 516,
+            "y": 68,
+            "z": 157,
+            "yaw": 90,
+            "surface": true
+          },
+          {
+            "role": "GROUND",
+            "x": 516,
+            "y": 68,
+            "z": 193,
+            "yaw": 90,
+            "surface": true
+          },
+          {
+            "role": "GROUND",
+            "x": 516,
+            "y": 68,
+            "z": 148,
+            "yaw": 90,
+            "surface": true
+          },
+          {
+            "role": "GROUND",
+            "x": 516,
+            "y": 68,
+            "z": 202,
+            "yaw": 90,
+            "surface": true
+          },
+          {
+            "role": "AIR",
+            "x": 558,
+            "y": 68,
+            "z": 167,
+            "yaw": 90,
+            "surface": true
+          },
+          {
+            "role": "AIR",
+            "x": 558,
+            "y": 68,
+            "z": 183,
+            "yaw": 90,
+            "surface": true
+          }
+        ]
+      }
+    },
+    "warmup": {
+      "pattern": "warmup",
+      "mainZones": [
+        {
+          "team": "BLUE",
+          "shape": "cylinder",
+          "pos1": {
+            "x": -325,
+            "y": -64,
+            "z": 110
+          },
+          "pos2": {
+            "x": -245,
+            "y": 200,
+            "z": 190
+          }
+        },
+        {
+          "team": "RED",
+          "shape": "cylinder",
+          "pos1": {
+            "x": 260,
+            "y": -64,
+            "z": -190
+          },
+          "pos2": {
+            "x": 340,
+            "y": 200,
+            "z": -110
+          }
+        }
+      ],
+      "spawns": {
+        "BLUE": {
+          "dimension": "minecraft:overworld",
+          "x": -285,
+          "z": 150
+        },
+        "RED": {
+          "dimension": "minecraft:overworld",
+          "x": 300,
+          "z": -150
+        }
+      },
+      "vehicleSpawners": {
+        "BLUE": [
+          {
+            "role": "MRAP",
+            "x": -271,
+            "y": 70,
+            "z": 150,
+            "yaw": 270,
+            "surface": true
+          },
+          {
+            "role": "MRAP",
+            "x": -271,
+            "y": 70,
+            "z": 141,
+            "yaw": 270,
+            "surface": true
+          },
+          {
+            "role": "TRANSPORT",
+            "x": -271,
+            "y": 70,
+            "z": 159,
+            "yaw": 270,
+            "surface": true
+          }
+        ],
+        "RED": [
+          {
+            "role": "MRAP",
+            "x": 286,
+            "y": 68,
+            "z": -150,
+            "yaw": 90,
+            "surface": true
+          },
+          {
+            "role": "MRAP",
+            "x": 286,
+            "y": 68,
+            "z": -159,
+            "yaw": 90,
+            "surface": true
+          },
+          {
+            "role": "TRANSPORT",
+            "x": 286,
+            "y": 68,
+            "z": -141,
+            "yaw": 90,
+            "surface": true
+          }
+        ]
+      },
+      "mapBounds": {
+        "centerX": 7,
+        "centerZ": 0,
+        "sizeBlocks": 1000
+      }
+    }
+  },
+  "layers": [
+    {
+      "id": "novoselki_aas_center",
+      "mode": "aas",
+      "pattern": "Центр"
+    },
+    {
+      "id": "novoselki_aas_north",
+      "mode": "aas",
+      "pattern": "Север"
+    },
+    {
+      "id": "novoselki_aas_south",
+      "mode": "aas",
+      "pattern": "Юг"
+    },
+    {
+      "id": "novoselki_aas_river",
+      "mode": "aas",
+      "pattern": "Райцентр"
+    },
+    {
+      "id": "novoselki_aas_dusk",
+      "mode": "aas",
+      "time": "dusk",
+      "weather": "rain",
+      "weight": 6
+    },
+    {
+      "id": "novoselki_raas_v1",
+      "mode": "raas"
+    },
+    {
+      "id": "novoselki_raas_dawn",
+      "mode": "raas",
+      "time": "dawn",
+      "weather": "fog",
+      "fog": 160,
+      "weight": 6
+    },
+    {
+      "id": "novoselki_invasion_v1",
+      "mode": "invasion"
+    },
+    {
+      "id": "novoselki_invasion_south",
+      "mode": "invasion",
+      "pattern": "Юг",
+      "weight": 6
+    },
+    {
+      "id": "novoselki_micro_v1",
+      "mode": "micro"
+    },
+    {
+      "id": "novoselki_micro_fog",
+      "mode": "micro",
+      "weather": "fog",
+      "fog": 96,
+      "weight": 6
+    },
+    {
+      "id": "novoselki_warmup",
+      "mode": "warmup"
+    }
+  ],
+  "teams": {
+    "BLUE": {
+      "faction": "ukraine",
+      "tickets": 800,
+      "spawn": {
+        "dimension": "minecraft:overworld",
+        "x": -660,
+        "y": 69,
+        "z": 0
+      }
+    },
+    "RED": {
+      "faction": "russia",
+      "tickets": 800,
+      "spawn": {
+        "dimension": "minecraft:overworld",
+        "x": 660,
+        "y": 67,
+        "z": 0
+      }
+    }
+  },
+  "settings": {
+    "respawnTimer": 15,
+    "deathTicketCost": 2
+  },
+  "mainZones": [
+    {
+      "team": "BLUE",
+      "shape": "cylinder",
+      "pos1": {
+        "x": -730,
+        "y": -64,
+        "z": -70
+      },
+      "pos2": {
+        "x": -590,
+        "y": 200,
+        "z": 70
+      }
+    },
+    {
+      "team": "RED",
+      "shape": "cylinder",
+      "pos1": {
+        "x": 590,
+        "y": -64,
+        "z": -70
+      },
+      "pos2": {
+        "x": 730,
+        "y": 200,
+        "z": 70
+      }
+    }
+  ],
+  "capturePoints": [
+    {
+      "name": "Нефтебаза",
+      "shape": "cylinder",
+      "pos1": {
+        "x": -516,
+        "y": -64,
+        "z": -376
+      },
+      "pos2": {
+        "x": -424,
+        "y": 200,
+        "z": -284
+      },
+      "bluePriority": 1,
+      "redPriority": 15,
+      "captureTimeMinutes": 2,
+      "ticketPenalty": 60,
+      "captureDeduction": 0,
+      "lockDurationMinutes": 0
+    },
+    {
+      "name": "Лесопилка",
+      "shape": "cylinder",
+      "pos1": {
+        "x": -506,
+        "y": -64,
+        "z": 304
+      },
+      "pos2": {
+        "x": -414,
+        "y": 200,
+        "z": 396
+      },
+      "bluePriority": 2,
+      "redPriority": 14,
+      "captureTimeMinutes": 2,
+      "ticketPenalty": 60,
+      "captureDeduction": 0,
+      "lockDurationMinutes": 0
+    },
+    {
+      "name": "Гаражи у моста",
+      "shape": "cylinder",
+      "pos1": {
+        "x": -484,
+        "y": -64,
+        "z": -14
+      },
+      "pos2": {
+        "x": -396,
+        "y": 200,
+        "z": 74
+      },
+      "bluePriority": 3,
+      "redPriority": 13,
+      "captureTimeMinutes": 2,
+      "ticketPenalty": 60,
+      "captureDeduction": 0,
+      "lockDurationMinutes": 0
+    },
+    {
+      "name": "Стадион",
+      "shape": "cylinder",
+      "pos1": {
+        "x": -263,
+        "y": -64,
+        "z": 272
+      },
+      "pos2": {
+        "x": -167,
+        "y": 200,
+        "z": 368
+      },
+      "bluePriority": 4,
+      "redPriority": 12,
+      "captureTimeMinutes": 2,
+      "ticketPenalty": 60,
+      "captureDeduction": 0,
+      "lockDurationMinutes": 0
+    },
+    {
+      "name": "Почта",
+      "shape": "cylinder",
+      "pos1": {
+        "x": -247,
+        "y": -64,
+        "z": 18
+      },
+      "pos2": {
+        "x": -163,
+        "y": 200,
+        "z": 102
+      },
+      "bluePriority": 5,
+      "redPriority": 11,
+      "captureTimeMinutes": 2,
+      "ticketPenalty": 60,
+      "captureDeduction": 0,
+      "lockDurationMinutes": 0
+    },
+    {
+      "name": "Школа",
+      "shape": "cylinder",
+      "pos1": {
+        "x": -244,
+        "y": -64,
+        "z": -209
+      },
+      "pos2": {
+        "x": -156,
+        "y": 200,
+        "z": -121
+      },
+      "bluePriority": 6,
+      "redPriority": 10,
+      "captureTimeMinutes": 2,
+      "ticketPenalty": 60,
+      "captureDeduction": 0,
+      "lockDurationMinutes": 0
+    },
+    {
+      "name": "Площадь",
+      "shape": "cylinder",
+      "pos1": {
+        "x": -44,
+        "y": -64,
+        "z": -44
+      },
+      "pos2": {
+        "x": 44,
+        "y": 200,
+        "z": 44
+      },
+      "bluePriority": 7,
+      "redPriority": 9,
+      "captureTimeMinutes": 2,
+      "ticketPenalty": 60,
+      "captureDeduction": 0,
+      "lockDurationMinutes": 0
+    },
+    {
+      "name": "Пятиэтажки",
+      "shape": "cylinder",
+      "pos1": {
+        "x": -41,
+        "y": -64,
+        "z": -366
+      },
+      "pos2": {
+        "x": 51,
+        "y": 200,
+        "z": -274
+      },
+      "bluePriority": 8,
+      "redPriority": 8,
+      "captureTimeMinutes": 2,
+      "ticketPenalty": 60,
+      "captureDeduction": 0,
+      "lockDurationMinutes": 0
+    },
+    {
+      "name": "Рынок",
+      "shape": "cylinder",
+      "pos1": {
+        "x": -34,
+        "y": -64,
+        "z": 256
+      },
+      "pos2": {
+        "x": 54,
+        "y": 200,
+        "z": 344
+      },
+      "bluePriority": 9,
+      "redPriority": 7,
+      "captureTimeMinutes": 2,
+      "ticketPenalty": 60,
+      "captureDeduction": 0,
+      "lockDurationMinutes": 0
+    },
+    {
+      "name": "Дом культуры",
+      "shape": "cylinder",
+      "pos1": {
+        "x": 173,
+        "y": -64,
+        "z": -87
+      },
+      "pos2": {
+        "x": 257,
+        "y": 200,
+        "z": -3
+      },
+      "bluePriority": 10,
+      "redPriority": 6,
+      "captureTimeMinutes": 2,
+      "ticketPenalty": 60,
+      "captureDeduction": 0,
+      "lockDurationMinutes": 0
+    },
+    {
+      "name": "Больница",
+      "shape": "cylinder",
+      "pos1": {
+        "x": 179,
+        "y": -64,
+        "z": 169
+      },
+      "pos2": {
+        "x": 271,
+        "y": 200,
+        "z": 261
+      },
+      "bluePriority": 11,
+      "redPriority": 5,
+      "captureTimeMinutes": 2,
+      "ticketPenalty": 60,
+      "captureDeduction": 0,
+      "lockDurationMinutes": 0
+    },
+    {
+      "name": "Церковь",
+      "shape": "cylinder",
+      "pos1": {
+        "x": 191,
+        "y": -64,
+        "z": -374
+      },
+      "pos2": {
+        "x": 279,
+        "y": 200,
+        "z": -286
+      },
+      "bluePriority": 12,
+      "redPriority": 4,
+      "captureTimeMinutes": 2,
+      "ticketPenalty": 60,
+      "captureDeduction": 0,
+      "lockDurationMinutes": 0
+    },
+    {
+      "name": "Автостанция",
+      "shape": "cylinder",
+      "pos1": {
+        "x": 414,
+        "y": -64,
+        "z": -31
+      },
+      "pos2": {
+        "x": 506,
+        "y": 200,
+        "z": 61
+      },
+      "bluePriority": 13,
+      "redPriority": 3,
+      "captureTimeMinutes": 2,
+      "ticketPenalty": 60,
+      "captureDeduction": 0,
+      "lockDurationMinutes": 0
+    },
+    {
+      "name": "Автобаза",
+      "shape": "cylinder",
+      "pos1": {
+        "x": 422,
+        "y": -64,
+        "z": -388
+      },
+      "pos2": {
+        "x": 518,
+        "y": 200,
+        "z": -292
+      },
+      "bluePriority": 14,
+      "redPriority": 2,
+      "captureTimeMinutes": 2,
+      "ticketPenalty": 60,
+      "captureDeduction": 0,
+      "lockDurationMinutes": 0
+    },
+    {
+      "name": "Консервный завод",
+      "shape": "cylinder",
+      "pos1": {
+        "x": 420,
+        "y": -64,
+        "z": 285
+      },
+      "pos2": {
+        "x": 520,
+        "y": 200,
+        "z": 385
+      },
+      "bluePriority": 15,
+      "redPriority": 1,
+      "captureTimeMinutes": 2,
+      "ticketPenalty": 60,
+      "captureDeduction": 0,
+      "lockDurationMinutes": 0
+    }
+  ],
+  "capturePointPatterns": [
+    {
+      "name": "Центр",
+      "points": [
+        {
+          "name": "Гаражи у моста",
+          "shape": "cylinder",
+          "pos1": {
+            "x": -484,
+            "y": -64,
+            "z": -14
+          },
+          "pos2": {
+            "x": -396,
+            "y": 200,
+            "z": 74
+          },
+          "bluePriority": 1,
+          "redPriority": 5,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        },
+        {
+          "name": "Почта",
+          "shape": "cylinder",
+          "pos1": {
+            "x": -247,
+            "y": -64,
+            "z": 18
+          },
+          "pos2": {
+            "x": -163,
+            "y": 200,
+            "z": 102
+          },
+          "bluePriority": 2,
+          "redPriority": 4,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        },
+        {
+          "name": "Площадь",
+          "shape": "cylinder",
+          "pos1": {
+            "x": -44,
+            "y": -64,
+            "z": -44
+          },
+          "pos2": {
+            "x": 44,
+            "y": 200,
+            "z": 44
+          },
+          "bluePriority": 3,
+          "redPriority": 3,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        },
+        {
+          "name": "Дом культуры",
+          "shape": "cylinder",
+          "pos1": {
+            "x": 173,
+            "y": -64,
+            "z": -87
+          },
+          "pos2": {
+            "x": 257,
+            "y": 200,
+            "z": -3
+          },
+          "bluePriority": 4,
+          "redPriority": 2,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        },
+        {
+          "name": "Автостанция",
+          "shape": "cylinder",
+          "pos1": {
+            "x": 414,
+            "y": -64,
+            "z": -31
+          },
+          "pos2": {
+            "x": 506,
+            "y": 200,
+            "z": 61
+          },
+          "bluePriority": 5,
+          "redPriority": 1,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        }
+      ]
+    },
+    {
+      "name": "Север",
+      "points": [
+        {
+          "name": "Нефтебаза",
+          "shape": "cylinder",
+          "pos1": {
+            "x": -516,
+            "y": -64,
+            "z": -376
+          },
+          "pos2": {
+            "x": -424,
+            "y": 200,
+            "z": -284
+          },
+          "bluePriority": 1,
+          "redPriority": 5,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        },
+        {
+          "name": "Школа",
+          "shape": "cylinder",
+          "pos1": {
+            "x": -244,
+            "y": -64,
+            "z": -209
+          },
+          "pos2": {
+            "x": -156,
+            "y": 200,
+            "z": -121
+          },
+          "bluePriority": 2,
+          "redPriority": 4,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        },
+        {
+          "name": "Пятиэтажки",
+          "shape": "cylinder",
+          "pos1": {
+            "x": -41,
+            "y": -64,
+            "z": -366
+          },
+          "pos2": {
+            "x": 51,
+            "y": 200,
+            "z": -274
+          },
+          "bluePriority": 3,
+          "redPriority": 3,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        },
+        {
+          "name": "Церковь",
+          "shape": "cylinder",
+          "pos1": {
+            "x": 191,
+            "y": -64,
+            "z": -374
+          },
+          "pos2": {
+            "x": 279,
+            "y": 200,
+            "z": -286
+          },
+          "bluePriority": 4,
+          "redPriority": 2,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        },
+        {
+          "name": "Автобаза",
+          "shape": "cylinder",
+          "pos1": {
+            "x": 422,
+            "y": -64,
+            "z": -388
+          },
+          "pos2": {
+            "x": 518,
+            "y": 200,
+            "z": -292
+          },
+          "bluePriority": 5,
+          "redPriority": 1,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        }
+      ]
+    },
+    {
+      "name": "Юг",
+      "points": [
+        {
+          "name": "Лесопилка",
+          "shape": "cylinder",
+          "pos1": {
+            "x": -506,
+            "y": -64,
+            "z": 304
+          },
+          "pos2": {
+            "x": -414,
+            "y": 200,
+            "z": 396
+          },
+          "bluePriority": 1,
+          "redPriority": 5,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        },
+        {
+          "name": "Стадион",
+          "shape": "cylinder",
+          "pos1": {
+            "x": -263,
+            "y": -64,
+            "z": 272
+          },
+          "pos2": {
+            "x": -167,
+            "y": 200,
+            "z": 368
+          },
+          "bluePriority": 2,
+          "redPriority": 4,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        },
+        {
+          "name": "Рынок",
+          "shape": "cylinder",
+          "pos1": {
+            "x": -34,
+            "y": -64,
+            "z": 256
+          },
+          "pos2": {
+            "x": 54,
+            "y": 200,
+            "z": 344
+          },
+          "bluePriority": 3,
+          "redPriority": 3,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        },
+        {
+          "name": "Больница",
+          "shape": "cylinder",
+          "pos1": {
+            "x": 179,
+            "y": -64,
+            "z": 169
+          },
+          "pos2": {
+            "x": 271,
+            "y": 200,
+            "z": 261
+          },
+          "bluePriority": 4,
+          "redPriority": 2,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        },
+        {
+          "name": "Консервный завод",
+          "shape": "cylinder",
+          "pos1": {
+            "x": 420,
+            "y": -64,
+            "z": 285
+          },
+          "pos2": {
+            "x": 520,
+            "y": 200,
+            "z": 385
+          },
+          "bluePriority": 5,
+          "redPriority": 1,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        }
+      ]
+    },
+    {
+      "name": "Райцентр",
+      "points": [
+        {
+          "name": "Гаражи у моста",
+          "shape": "cylinder",
+          "pos1": {
+            "x": -484,
+            "y": -64,
+            "z": -14
+          },
+          "pos2": {
+            "x": -396,
+            "y": 200,
+            "z": 74
+          },
+          "bluePriority": 1,
+          "redPriority": 5,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        },
+        {
+          "name": "Школа",
+          "shape": "cylinder",
+          "pos1": {
+            "x": -244,
+            "y": -64,
+            "z": -209
+          },
+          "pos2": {
+            "x": -156,
+            "y": 200,
+            "z": -121
+          },
+          "bluePriority": 2,
+          "redPriority": 4,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        },
+        {
+          "name": "Площадь",
+          "shape": "cylinder",
+          "pos1": {
+            "x": -44,
+            "y": -64,
+            "z": -44
+          },
+          "pos2": {
+            "x": 44,
+            "y": 200,
+            "z": 44
+          },
+          "bluePriority": 3,
+          "redPriority": 3,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        },
+        {
+          "name": "Больница",
+          "shape": "cylinder",
+          "pos1": {
+            "x": 179,
+            "y": -64,
+            "z": 169
+          },
+          "pos2": {
+            "x": 271,
+            "y": 200,
+            "z": 261
+          },
+          "bluePriority": 4,
+          "redPriority": 2,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        },
+        {
+          "name": "Автостанция",
+          "shape": "cylinder",
+          "pos1": {
+            "x": 414,
+            "y": -64,
+            "z": -31
+          },
+          "pos2": {
+            "x": 506,
+            "y": 200,
+            "z": 61
+          },
+          "bluePriority": 5,
+          "redPriority": 1,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        }
+      ]
+    },
+    {
+      "name": "raas",
+      "points": [
+        {
+          "name": "Нефтебаза",
+          "shape": "cylinder",
+          "pos1": {
+            "x": -516,
+            "y": -64,
+            "z": -376
+          },
+          "pos2": {
+            "x": -424,
+            "y": 200,
+            "z": -284
+          },
+          "bluePriority": 1,
+          "redPriority": 15,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        },
+        {
+          "name": "Лесопилка",
+          "shape": "cylinder",
+          "pos1": {
+            "x": -506,
+            "y": -64,
+            "z": 304
+          },
+          "pos2": {
+            "x": -414,
+            "y": 200,
+            "z": 396
+          },
+          "bluePriority": 2,
+          "redPriority": 14,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        },
+        {
+          "name": "Гаражи у моста",
+          "shape": "cylinder",
+          "pos1": {
+            "x": -484,
+            "y": -64,
+            "z": -14
+          },
+          "pos2": {
+            "x": -396,
+            "y": 200,
+            "z": 74
+          },
+          "bluePriority": 3,
+          "redPriority": 13,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        },
+        {
+          "name": "Стадион",
+          "shape": "cylinder",
+          "pos1": {
+            "x": -263,
+            "y": -64,
+            "z": 272
+          },
+          "pos2": {
+            "x": -167,
+            "y": 200,
+            "z": 368
+          },
+          "bluePriority": 4,
+          "redPriority": 12,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        },
+        {
+          "name": "Почта",
+          "shape": "cylinder",
+          "pos1": {
+            "x": -247,
+            "y": -64,
+            "z": 18
+          },
+          "pos2": {
+            "x": -163,
+            "y": 200,
+            "z": 102
+          },
+          "bluePriority": 5,
+          "redPriority": 11,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        },
+        {
+          "name": "Школа",
+          "shape": "cylinder",
+          "pos1": {
+            "x": -244,
+            "y": -64,
+            "z": -209
+          },
+          "pos2": {
+            "x": -156,
+            "y": 200,
+            "z": -121
+          },
+          "bluePriority": 6,
+          "redPriority": 10,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        },
+        {
+          "name": "Площадь",
+          "shape": "cylinder",
+          "pos1": {
+            "x": -44,
+            "y": -64,
+            "z": -44
+          },
+          "pos2": {
+            "x": 44,
+            "y": 200,
+            "z": 44
+          },
+          "bluePriority": 7,
+          "redPriority": 9,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        },
+        {
+          "name": "Пятиэтажки",
+          "shape": "cylinder",
+          "pos1": {
+            "x": -41,
+            "y": -64,
+            "z": -366
+          },
+          "pos2": {
+            "x": 51,
+            "y": 200,
+            "z": -274
+          },
+          "bluePriority": 8,
+          "redPriority": 8,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        },
+        {
+          "name": "Рынок",
+          "shape": "cylinder",
+          "pos1": {
+            "x": -34,
+            "y": -64,
+            "z": 256
+          },
+          "pos2": {
+            "x": 54,
+            "y": 200,
+            "z": 344
+          },
+          "bluePriority": 9,
+          "redPriority": 7,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        },
+        {
+          "name": "Дом культуры",
+          "shape": "cylinder",
+          "pos1": {
+            "x": 173,
+            "y": -64,
+            "z": -87
+          },
+          "pos2": {
+            "x": 257,
+            "y": 200,
+            "z": -3
+          },
+          "bluePriority": 10,
+          "redPriority": 6,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        },
+        {
+          "name": "Больница",
+          "shape": "cylinder",
+          "pos1": {
+            "x": 179,
+            "y": -64,
+            "z": 169
+          },
+          "pos2": {
+            "x": 271,
+            "y": 200,
+            "z": 261
+          },
+          "bluePriority": 11,
+          "redPriority": 5,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        },
+        {
+          "name": "Церковь",
+          "shape": "cylinder",
+          "pos1": {
+            "x": 191,
+            "y": -64,
+            "z": -374
+          },
+          "pos2": {
+            "x": 279,
+            "y": 200,
+            "z": -286
+          },
+          "bluePriority": 12,
+          "redPriority": 4,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        },
+        {
+          "name": "Автостанция",
+          "shape": "cylinder",
+          "pos1": {
+            "x": 414,
+            "y": -64,
+            "z": -31
+          },
+          "pos2": {
+            "x": 506,
+            "y": 200,
+            "z": 61
+          },
+          "bluePriority": 13,
+          "redPriority": 3,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        },
+        {
+          "name": "Автобаза",
+          "shape": "cylinder",
+          "pos1": {
+            "x": 422,
+            "y": -64,
+            "z": -388
+          },
+          "pos2": {
+            "x": 518,
+            "y": 200,
+            "z": -292
+          },
+          "bluePriority": 14,
+          "redPriority": 2,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        },
+        {
+          "name": "Консервный завод",
+          "shape": "cylinder",
+          "pos1": {
+            "x": 420,
+            "y": -64,
+            "z": 285
+          },
+          "pos2": {
+            "x": 520,
+            "y": 200,
+            "z": 385
+          },
+          "bluePriority": 15,
+          "redPriority": 1,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        }
+      ]
+    },
+    {
+      "name": "micro",
+      "points": [
+        {
+          "name": "Школа",
+          "shape": "cylinder",
+          "pos1": {
+            "x": -244,
+            "y": -64,
+            "z": -209
+          },
+          "pos2": {
+            "x": -156,
+            "y": 200,
+            "z": -121
+          },
+          "bluePriority": 1,
+          "redPriority": 3,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        },
+        {
+          "name": "Площадь",
+          "shape": "cylinder",
+          "pos1": {
+            "x": -44,
+            "y": -64,
+            "z": -44
+          },
+          "pos2": {
+            "x": 44,
+            "y": 200,
+            "z": 44
+          },
+          "bluePriority": 2,
+          "redPriority": 2,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        },
+        {
+          "name": "Больница",
+          "shape": "cylinder",
+          "pos1": {
+            "x": 179,
+            "y": -64,
+            "z": 169
+          },
+          "pos2": {
+            "x": 271,
+            "y": 200,
+            "z": 261
+          },
+          "bluePriority": 3,
+          "redPriority": 1,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        }
+      ]
+    },
+    {
+      "name": "warmup",
+      "points": [
+        {
+          "name": "Площадь",
+          "shape": "cylinder",
+          "pos1": {
+            "x": -44,
+            "y": -64,
+            "z": -44
+          },
+          "pos2": {
+            "x": 44,
+            "y": 200,
+            "z": 44
+          },
+          "bluePriority": 1,
+          "redPriority": 1,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        }
+      ]
+    }
+  ],
+  "vehicleSpawners": {
+    "BLUE": [
+      {
+        "role": "GROUND",
+        "x": -621,
+        "y": 69,
+        "z": -4,
+        "yaw": 270,
+        "surface": true
+      },
+      {
+        "role": "GROUND",
+        "x": -621,
+        "y": 69,
+        "z": 4,
+        "yaw": 270,
+        "surface": true
+      },
+      {
+        "role": "GROUND",
+        "x": -621,
+        "y": 69,
+        "z": -14,
+        "yaw": 270,
+        "surface": true
+      },
+      {
+        "role": "GROUND",
+        "x": -621,
+        "y": 69,
+        "z": 14,
+        "yaw": 270,
+        "surface": true
+      },
+      {
+        "role": "GROUND",
+        "x": -621,
+        "y": 69,
+        "z": -22,
+        "yaw": 270,
+        "surface": true
+      },
+      {
+        "role": "GROUND",
+        "x": -621,
+        "y": 69,
+        "z": 22,
+        "yaw": 270,
+        "surface": true
+      },
+      {
+        "role": "GROUND",
+        "x": -621,
+        "y": 69,
+        "z": -32,
+        "yaw": 270,
+        "surface": true
+      },
+      {
+        "role": "GROUND",
+        "x": -621,
+        "y": 69,
+        "z": 32,
+        "yaw": 270,
+        "surface": true
+      },
+      {
+        "role": "GROUND",
+        "x": -646,
+        "y": 69,
+        "z": -4,
+        "yaw": 270,
+        "surface": true
+      },
+      {
+        "role": "GROUND",
+        "x": -646,
+        "y": 69,
+        "z": 4,
+        "yaw": 270,
+        "surface": true
+      },
+      {
+        "role": "GROUND",
+        "x": -646,
+        "y": 69,
+        "z": -14,
+        "yaw": 270,
+        "surface": true
+      },
+      {
+        "role": "GROUND",
+        "x": -646,
+        "y": 69,
+        "z": 14,
+        "yaw": 270,
+        "surface": true
+      },
+      {
+        "role": "GROUND",
+        "x": -646,
+        "y": 69,
+        "z": -22,
+        "yaw": 270,
+        "surface": true
+      },
+      {
+        "role": "GROUND",
+        "x": -646,
+        "y": 69,
+        "z": 22,
+        "yaw": 270,
+        "surface": true
+      },
+      {
+        "role": "GROUND",
+        "x": -646,
+        "y": 69,
+        "z": -32,
+        "yaw": 270,
+        "surface": true
+      },
+      {
+        "role": "GROUND",
+        "x": -646,
+        "y": 69,
+        "z": 32,
+        "yaw": 270,
+        "surface": true
+      },
+      {
+        "role": "AIR",
+        "x": -688,
+        "y": 69,
+        "z": -24,
+        "yaw": 270,
+        "surface": true
+      },
+      {
+        "role": "AIR",
+        "x": -688,
+        "y": 69,
+        "z": -8,
+        "yaw": 270,
+        "surface": true
+      },
+      {
+        "role": "AIR",
+        "x": -688,
+        "y": 69,
+        "z": 8,
+        "yaw": 270,
+        "surface": true
+      },
+      {
+        "role": "AIR",
+        "x": -688,
+        "y": 69,
+        "z": 24,
+        "yaw": 270,
+        "surface": true
+      },
+      {
+        "role": "AIR",
+        "x": -704,
+        "y": 69,
+        "z": -24,
+        "yaw": 270,
+        "surface": true
+      },
+      {
+        "role": "AIR",
+        "x": -704,
+        "y": 69,
+        "z": -8,
+        "yaw": 270,
+        "surface": true
+      },
+      {
+        "role": "AIR",
+        "x": -704,
+        "y": 69,
+        "z": 8,
+        "yaw": 270,
+        "surface": true
+      },
+      {
+        "role": "AIR",
+        "x": -704,
+        "y": 69,
+        "z": 24,
+        "yaw": 270,
+        "surface": true
+      }
+    ],
+    "RED": [
+      {
+        "role": "GROUND",
+        "x": 621,
+        "y": 67,
+        "z": -4,
+        "yaw": 90,
+        "surface": true
+      },
+      {
+        "role": "GROUND",
+        "x": 621,
+        "y": 67,
+        "z": 4,
+        "yaw": 90,
+        "surface": true
+      },
+      {
+        "role": "GROUND",
+        "x": 621,
+        "y": 67,
+        "z": -14,
+        "yaw": 90,
+        "surface": true
+      },
+      {
+        "role": "GROUND",
+        "x": 621,
+        "y": 67,
+        "z": 14,
+        "yaw": 90,
+        "surface": true
+      },
+      {
+        "role": "GROUND",
+        "x": 621,
+        "y": 67,
+        "z": -22,
+        "yaw": 90,
+        "surface": true
+      },
+      {
+        "role": "GROUND",
+        "x": 621,
+        "y": 67,
+        "z": 22,
+        "yaw": 90,
+        "surface": true
+      },
+      {
+        "role": "GROUND",
+        "x": 621,
+        "y": 67,
+        "z": -32,
+        "yaw": 90,
+        "surface": true
+      },
+      {
+        "role": "GROUND",
+        "x": 621,
+        "y": 67,
+        "z": 32,
+        "yaw": 90,
+        "surface": true
+      },
+      {
+        "role": "GROUND",
+        "x": 646,
+        "y": 67,
+        "z": -4,
+        "yaw": 90,
+        "surface": true
+      },
+      {
+        "role": "GROUND",
+        "x": 646,
+        "y": 67,
+        "z": 4,
+        "yaw": 90,
+        "surface": true
+      },
+      {
+        "role": "GROUND",
+        "x": 646,
+        "y": 67,
+        "z": -14,
+        "yaw": 90,
+        "surface": true
+      },
+      {
+        "role": "GROUND",
+        "x": 646,
+        "y": 67,
+        "z": 14,
+        "yaw": 90,
+        "surface": true
+      },
+      {
+        "role": "GROUND",
+        "x": 646,
+        "y": 67,
+        "z": -22,
+        "yaw": 90,
+        "surface": true
+      },
+      {
+        "role": "GROUND",
+        "x": 646,
+        "y": 67,
+        "z": 22,
+        "yaw": 90,
+        "surface": true
+      },
+      {
+        "role": "GROUND",
+        "x": 646,
+        "y": 67,
+        "z": -32,
+        "yaw": 90,
+        "surface": true
+      },
+      {
+        "role": "GROUND",
+        "x": 646,
+        "y": 67,
+        "z": 32,
+        "yaw": 90,
+        "surface": true
+      },
+      {
+        "role": "AIR",
+        "x": 688,
+        "y": 67,
+        "z": -24,
+        "yaw": 90,
+        "surface": true
+      },
+      {
+        "role": "AIR",
+        "x": 688,
+        "y": 67,
+        "z": -8,
+        "yaw": 90,
+        "surface": true
+      },
+      {
+        "role": "AIR",
+        "x": 688,
+        "y": 67,
+        "z": 8,
+        "yaw": 90,
+        "surface": true
+      },
+      {
+        "role": "AIR",
+        "x": 688,
+        "y": 67,
+        "z": 24,
+        "yaw": 90,
+        "surface": true
+      },
+      {
+        "role": "AIR",
+        "x": 704,
+        "y": 67,
+        "z": -24,
+        "yaw": 90,
+        "surface": true
+      },
+      {
+        "role": "AIR",
+        "x": 704,
+        "y": 67,
+        "z": -8,
+        "yaw": 90,
+        "surface": true
+      },
+      {
+        "role": "AIR",
+        "x": 704,
+        "y": 67,
+        "z": 8,
+        "yaw": 90,
+        "surface": true
+      },
+      {
+        "role": "AIR",
+        "x": 704,
+        "y": 67,
+        "z": 24,
+        "yaw": 90,
+        "surface": true
+      }
+    ]
+  },
+  "mapBounds": {
+    "centerX": 0,
+    "centerZ": 0,
+    "sizeBlocks": 1536
+  }
+}

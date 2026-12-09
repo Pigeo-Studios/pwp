@@ -113,14 +113,20 @@ def _windows_col(s, z0, z1, x, y, step=3, pane="glass_pane", w=2):
 def public(pal, rng, theme, kind: str, W: int, D: int, floors: int, war=0.0) -> Struct:
     roles = {"school": ["classroom"], "selsovet": ["office", "office", "storage", "hall"],
              "shop": ["shop"], "station": ["hall", "office", "storage"], "office": ["office", "storage"],
-             "clinic": ["office", "storage", "bath"]}[kind]
+             "clinic": ["office", "storage", "bath"], "post": ["office", "storage", "hall"],
+             "busstation": ["hall", "office", "shop"], "hospital": ["barracks", "office", "barracks", "bath", "storage"],
+             "rayon": ["office", "office", "hall", "storage"]}[kind]
     m = pick_mats(rng, theme, "kirpich2")
     wall = {"school": rng.choice(["white_terracotta", "bricks", "light_gray_terracotta", "yellow_terracotta"]),
             "selsovet": rng.choice(["white_terracotta", "yellow_terracotta", "bricks"]),
             "shop": rng.choice(["white_terracotta", "light_blue_terracotta", "bricks", "polished_diorite"]),
             "station": rng.choice(["yellow_terracotta", "white_terracotta", "bricks"]),
             "office": rng.choice(["polished_andesite", "white_terracotta"]),
-            "clinic": "white_terracotta"}[kind]
+            "clinic": "white_terracotta",
+            "post": rng.choice(["light_blue_terracotta", "white_terracotta"]),
+            "busstation": rng.choice(["yellow_terracotta", "white_terracotta", "light_gray_terracotta"]),
+            "hospital": rng.choice(["white_terracotta", "white_terracotta", "bricks"]),
+            "rayon": rng.choice(["yellow_terracotta", "white_terracotta", "polished_diorite"])}[kind]
     trim = rng.choice(["smooth_quartz", "polished_andesite", "stone_bricks", "calcite"])
     m.update({"wall": wall, "trim": trim, "inner": rng.choice(["white_terracotta", "calcite", "smooth_quartz"]),
               "floor": rng.choice(["polished_andesite", "spruce_planks", "oak_planks", "smooth_stone"])})
@@ -186,10 +192,13 @@ def public(pal, rng, theme, kind: str, W: int, D: int, floors: int, war=0.0) -> 
                     s.set(dx, b + 2, cz0 - 1, "air")
             role = roles[(i + f) % len(roles)]
             zz1 = cz0 - 2 if kind != "shop" else cz1
-            s.meta.rooms.append(Room(rx0, Z0 + 1, rx1, zz1, b, role))
+            if rx1 >= rx0:  # узкое здание: между лестничными клетками комнате места нет
+                s.meta.rooms.append(Room(rx0, Z0 + 1, rx1, zz1, b, role))
             x += wdt
-        s.meta.rooms.append(Room(sx1 + 2, cz0, ex0 - 2, cz1, b, "hall") if kind != "shop" else
-                            Room(sx0, cz0, sx1, cz1, b, "hall"))
+        if kind == "shop":
+            s.meta.rooms.append(Room(sx0, cz0, sx1, cz1, b, "hall"))
+        elif ex0 - 2 >= sx1 + 2:
+            s.meta.rooms.append(Room(sx1 + 2, cz0, ex0 - 2, cz1, b, "hall"))
     # лестницы: марш вдоль торцевой стены (x = sx0, sx0+1), с юга на север
     for (lx0, side) in ((sx0, "w"), (ex1 - 1, "e")):
         for f in range(floors - 1):
@@ -208,7 +217,9 @@ def public(pal, rng, theme, kind: str, W: int, D: int, floors: int, war=0.0) -> 
                 for dx in (0, 1):
                     s.set(lx0 + dx, b + FH, cz1 - dz, "air")
             rail_x = lx0 + 2 if side == "w" else lx0 - 1
-            for dz in (0, 1, 2):
+            # проём над маршем: открыта только клетка у торца (cz1), над остальными — ступени следующего марша,
+            # на них заходят с площадки; перила — над открытой клеткой, на верхнем этаже — вдоль всего проёма
+            for dz in ((0, 1, 2) if f == floors - 2 else (0,)):
                 s.set(rail_x, b + FH + 1, cz1 - dz, "iron_bars")
             for dx in (0, 1):
                 s.set(lx0 + dx, b + FH + 1, cz1 + 0, "iron_bars") if False else None
@@ -259,7 +270,8 @@ def public(pal, rng, theme, kind: str, W: int, D: int, floors: int, war=0.0) -> 
     s.set(hx, top, hz, "spruce_trapdoor[facing=south,half=top,open=true,powered=false,waterlogged=false]")
     # вывеска
     title = {"school": ["ШКОЛА"], "selsovet": ["СЕЛЬСОВЕТ"], "shop": ["ПРОДУКТЫ"], "station": ["ВОКЗАЛ"],
-             "office": ["КОНТОРА"], "clinic": ["МЕДПУНКТ"]}[kind]
+             "office": ["КОНТОРА"], "clinic": ["МЕДПУНКТ"], "post": ["ПОЧТА"], "busstation": ["АВТОСТАНЦИЯ"],
+             "hospital": ["БОЛЬНИЦА"], "rayon": ["РАЙИСПОЛКОМ"]}[kind]
     sx, sy, sz = mx, 3, Z1 + 1
     s.set(sx, sy, sz, "spruce_wall_sign[facing=south,waterlogged=false]")
     s.be[(sx, sy, sz)] = deco.sign_text(["", title[0]])

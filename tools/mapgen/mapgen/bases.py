@@ -13,7 +13,7 @@ import numpy as np
 
 from . import deco
 from .buildings import _ladder, lookout_tower
-from .mapcfg import MAIN_ROLES, MICRO_ROLES, WARM_ROLES, _pads
+from .mapcfg import MAIN_ROLES, MICRO_ROLES, PAD_LEN, PAD_WID, WARM_ROLES, _pads
 from .struct import Room, Struct
 from .world import BUILD, FIELD, FOREST, FREE, MAIN, ROAD, SPECIAL
 
@@ -130,7 +130,7 @@ def helipad(plan, x, z, r=5):
             plan.over[i, k] = 0
 
 
-def vehicle_pad(plan, x, z, w=4, d=6):
+def vehicle_pad(plan, x, z, w=PAD_LEN // 2, d=PAD_WID // 2):
     pal = plan.pal
     for dz in range(-d, d + 1):
         for dx in range(-w, w + 1):
@@ -172,12 +172,16 @@ class _Camp:
         sub = self.p.rect_zone(x0, z0, x1, z1)
         sub[np.isin(sub, (FREE, FIELD, FOREST))] = BUILD
 
-    def free(self, x0, z0, w, d, pad=1):
+    def free(self, x0, z0, w, d, pad=1, ring=True):
         p = self.p
         a, b_ = p.iz(z0 - pad), p.iz(z0 + d - 1 + pad)
         c, e = p.ix(x0 - pad), p.ix(x0 + w - 1 + pad)
         if a < 0 or c < 0 or b_ >= p.n or e >= p.n:
             return False
+        lim = (self.r - 5) ** 2 if ring else 1e12  # внутри периметра
+        for (qx, qz) in ((x0, z0), (x0 + w - 1, z0), (x0, z0 + d - 1), (x0 + w - 1, z0 + d - 1)):
+            if (qx - self.cx) ** 2 + (qz - self.cz) ** 2 > lim:
+                return False
         zone = p.zone[a:b_ + 1, c:e + 1]
         if not np.isin(zone, OK_ZONES).all() or self.keep[a:b_ + 1, c:e + 1].any():
             return False
@@ -202,88 +206,90 @@ class _Camp:
 
 
 def dress_main(b, cx, cz, r, roles, toward, spacing=13, big=True):
-    """Обустроить базу в (cx, cz) радиуса r. roles/spacing — как у площадок mapcfg (те же координаты)."""
+    """Обустроить базу в (cx, cz) радиуса r — как мейн в Squad. Оси базы: u — к врагу (ворота), v — поперёк.
+    Спереди назад: ворота и площадь перед ними, ряды площадок техники с проездами между рядами и боковыми
+    объездами, место появления в центре, позади — вертолётное поле, по бокам и в тылу — штаб, палатки, склад.
+    Площадки — те же, что пишет mapcfg (_pads)."""
     p, rng = b.p, b.rng
     c = _Camp(b, cx, cz, r, toward)
     pads = _pads(p, cx, cz, roles, toward, spacing=spacing)
-    # площадки: покрытие и запас вокруг
+    gate = 14
+    # покрытие площадок
+    us_g, vs_g = [], []
     for pd in pads:
+        u, v = toward * (pd["x"] - cx), pd["z"] - cz
         if pd["role"] == "AIR":
             helipad(p, pd["x"], pd["z"], 5)
             c.reserve_circle(pd["x"], pd["z"], 9)
         else:
             vehicle_pad(p, pd["x"], pd["z"])
-            c.reserve_circle(pd["x"], pd["z"], 8)
-    # центр (появление) и проезд от площадок к воротам — к врагу
-    c.reserve_circle(cx, cz, 8)
-    if pads:
-        us = [-toward * (pd["x"] - cx) for pd in pads]
-        vs = [pd["z"] - cz for pd in pads]
-        x0, _ = c.w(-max(us) - 6, 0)
-        x1, _ = c.w(r + 4, 0)
-        c.reserve_rect(min(x0, x1), cz - 7, max(x0, x1), cz + 7)  # главный проезд по оси
-        c.reserve_rect(*c.w(-max(us) - 8, min(vs) - 8), *c.w(-min(us) + 8, max(vs) + 8))
-    # дороги через базу: запас 3 блока
+            us_g.append(u)
+            vs_g.append(v)
+    c.reserve_circle(cx, cz, 8)  # место появления
+    half = (max(abs(v) for v in vs_g) + PAD_WID / 2) if vs_g else gate
+    u_back = (min(us_g) - PAD_LEN / 2 - 2) if us_g else 0
+    # дороги через базу: запас 3 блока (их пересечение с кольцом — выезды)
     a0, a1 = p.iz(cz - r - 6), p.iz(cz + r + 6)
     k0, k1 = p.ix(cx - r - 6), p.ix(cx + r + 6)
     road = p.zone[a0:a1, k0:k1] == ROAD
     if road.any():
         from .terrain import box_blur
         c.keep[a0:a1, k0:k1] |= box_blur(road.astype(np.float32), 3) > 0
-    # периметр HESCO: кольцо r-3, ворота к врагу (±10 по v) и разрывы у дорог
+    # ворота: не ставить ничего в створе
+    c.reserve_rect(*c.w(r - 8, -gate), *c.w(r + 6, gate))
+    # периметр HESCO: кольцо r-3, разрывы у ворот и дорог
     n = int(2 * math.pi * (r - 3) / 2)
     for i in range(n):
         ang = 2 * math.pi * i / n
         u, v = (r - 3) * math.cos(ang), (r - 3) * math.sin(ang)
-        if u > 0 and abs(v) < 10:
-            continue
         x, z = c.w(u, v)
-        if not c.free(x, z, 2, 2, pad=0):
+        if not c.free(x, z, 2, 2, pad=0, ring=False):
             continue
         s = Struct(p.pal, 2, 2, 2, 0)
         deco.dd_put(s, "hesco", 0, 0, 0, "north", force=True)
         p.place(s, x, p.height_at(x, z) + 1, z, name="hesco")
         c.reserve_rect(x, z, x + 1, z + 1)
         c.claim(x, z, x + 1, z + 1)
+    # у ворот: гнёзда из мешков по бокам створа, вышки чуть глубже
+    nest_rot = 1 if toward > 0 else 3
+    for vv in (-(gate + 4), gate + 4):
+        c.put(sandbag_nest(p.pal, rng), r - 9, vv, rot=nest_rot, name="гнездо", search=3)
     if big:
-        # вышки по углам и у ворот
-        for (u, v) in ((r * 0.62, r * 0.62), (r * 0.62, -r * 0.62), (-r * 0.62, r * 0.62), (-r * 0.62, -r * 0.62)):
-            c.put(lookout_tower(p.pal, rng, rng.randint(8, 10)), u, v, name="вышка базы", search=8)
-        # штаб впереди у оси, рядом гнёзда из мешков у ворот
+        for vv in (-(gate + 16), gate + 16):
+            c.put(lookout_tower(p.pal, rng, rng.randint(8, 10)), r - 12, vv, name="вышка базы", search=4)
+    # автопарк: ряды, проезды между ними, площадь до ворот и боковые объезды — пусто
+    c.reserve_rect(*c.w(u_back, -half - 12), *c.w(r - 6, half + 12))
+    if big:
+        # тыловые вышки
+        for vv in (r * 0.6, -r * 0.6):
+            c.put(lookout_tower(p.pal, rng, rng.randint(8, 10)), -r * 0.6, vv, name="вышка базы", search=8)
+        # штаб — у места появления сбоку
         hq = tent(p.pal, rng, 11, 9, kind="hq")
-        for (u, v) in ((18, 16), (18, -16), (30, 22), (30, -22), (6, 24), (6, -24), (40, 10), (40, -10)):
-            if c.put(hq, u, v, rot=0, name="штаб", search=6):
+        for (u, v) in ((-8, 22), (-8, -22), (-18, 24), (-18, -24), (-2, 30), (-2, -30)):
+            if c.put(hq, u, v, rot=0, name="штаб", search=4):
                 break
-        for vv in (-14, 14):
-            c.put(sandbag_nest(p.pal, rng), r - 10, vv, rot=1 if toward > 0 else 3, name="гнездо", search=4)
-        # жилые палатки рядами по бокам (улицы между рядами)
+        c.put(tent(p.pal, rng, 9, 7, kind="barracks", canvas="white_wool"), -8, -22, rot=2, name="палатка",
+              search=6)  # медпункт
+        # жилые палатки рядами в тылу по бокам от вертолётного поля
         for side in (1, -1):
-            for v in (34, 46):
-                for u in range(-4, int(r * 0.6), 11):
-                    c.put(tent(p.pal, rng, rng.choice([7, 9]), 7), u, side * v, rot=0 if side * v > 0 else 2,
+            for v in (37, 48):
+                for u in range(-12, -int(r * 0.85), -11):
+                    c.put(tent(p.pal, rng, rng.choice([7, 9]), 7), u, side * v, rot=0 if side > 0 else 2,
                           name="палатка", search=3)
-        # медпункт — белая палатка
-        c.put(tent(p.pal, rng, 9, 7, kind="barracks", canvas="white_wool"), 30, -18, rot=0, name="палатка",
-              search=6)
-        # ремонтный навес у площадок (боксы) и контейнерный двор в тылу
-        from .buildings import garages
-        c.put(garages(p.pal, rng, 4), -16, 58, rot=0, name="боксы базы", search=4)
-        c.put(garages(p.pal, rng, 4), -16, -58, rot=2, name="боксы базы", search=4)
-        for v in (41, 46, 51):
-            for u in (-40, -32, -24):
-                for side in (1, -1):
-                    if rng.random() < 0.75:
-                        c.put(container(p.pal, rng), u, side * v, rot=0, name="контейнер", search=2)
+        # склад: контейнеры за вертолётным полем
+        for u in (-58, -52):
+            for v in range(-24, 25, 4):
+                if rng.random() < 0.7:
+                    c.put(container(p.pal, rng), u, v, rot=0, name="контейнер", search=2)
         _props(c, rng, 40)
     else:
-        c.put(tent(p.pal, rng, 9, 7, kind="hq"), 14, 16, rot=0, name="штаб", search=6)
-        c.put(tent(p.pal, rng, 7, 7), 14, -18, rot=2, name="палатка", search=6)
-        c.put(tent(p.pal, rng, 7, 7), 25, -18, rot=2, name="палатка", search=6)
-        c.put(container(p.pal, rng), 26, 18, rot=1, name="контейнер", search=6)
-        c.put(sandbag_nest(p.pal, rng), r - 8, -12, rot=1 if toward > 0 else 3, name="гнездо", search=4)
-        c.put(sandbag_nest(p.pal, rng), r - 8, 12, rot=1 if toward > 0 else 3, name="гнездо", search=4)
-        c.put(lookout_tower(p.pal, rng, 7), -r * 0.6, r * 0.6, name="вышка базы", search=6)
-        _props(c, rng, 8)
+        for (u, v, t) in ((-8, 20, "hq"), (-8, -20, "barracks"), (-19, 20, "barracks"), (-19, -20, "barracks")):
+            c.put(tent(p.pal, rng, 9 if t == "hq" else 7, 7, kind=t), u, v, rot=0 if v > 0 else 2,
+                  name="штаб" if t == "hq" else "палатка", search=5)
+        for v in (-6, 0, 6):
+            c.put(container(p.pal, rng), -r + 14, v, rot=0, name="контейнер", search=3)
+        c.put(lookout_tower(p.pal, rng, 7), -r * 0.55, r * 0.55, name="вышка базы", search=6)
+        _props(c, rng, 10)
 
 
 def _props(c: _Camp, rng, n):
@@ -294,7 +300,7 @@ def _props(c: _Camp, rng, n):
     for _ in range(n * 6):
         if placed >= n:
             break
-        ang = rng.random() * 2 * math.pi
+        ang = math.pi / 2 + rng.random() * math.pi  # тыловая половина базы
         rad = c.r * (0.25 + 0.6 * rng.random())
         name = rng.choice(things)
         f = rng.choice(["north", "south", "east", "west"])
@@ -306,7 +312,7 @@ def _props(c: _Camp, rng, n):
 
 
 def dress_mains(b, mains, micro, warmup):
-    """Все базы карты: большие мейны (9 наземных + 3 вертолётные площадки), «Плацдарм» и «Разминка»."""
+    """Все базы карты: большие мейны, «Плацдарм» и «Разминка» (площадки — mapcfg.*_ROLES)."""
     for team, (x, z, rr) in mains.items():
         dress_main(b, x, z, rr, MAIN_ROLES, 1 if x < 0 else -1, spacing=13, big=True)
     for team in ("BLUE", "RED"):

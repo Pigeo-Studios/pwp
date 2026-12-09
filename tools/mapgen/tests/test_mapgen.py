@@ -256,6 +256,45 @@ class MapPlanTest(unittest.TestCase):
             self.assertTrue(250 <= d <= 400, f"warmup {team}: {d:.0f}")
 
 
+class NovoselkiPlanTest(MapPlanTest):
+    MAP = "novoselki"
+
+    def test_town_buildings_walkable(self):
+        """Каждая поставленная трёхэтажка, больница, школа и т. п. проходима на всех этажах."""
+        pal = self.plan.pal
+        kinds = ("apartments", "hospital", "rayon", "school", "post", "busstation", "clinic", "office", "shop")
+        seen = 0
+        for pl in self.plan.places:
+            if getattr(pl.s.meta, "kind", None) in kinds:
+                pr, _ = check_struct(pl.s, pal)
+                self.assertEqual(pr, [], f"{pl.name} у ({pl.x},{pl.z}): {pr[:5]}")
+                seen += 1
+        self.assertGreater(seen, 25)
+
+    def test_apartment_blocks(self):
+        names = [pl.name for pl in self.plan.places]
+        self.assertGreaterEqual(names.count("трёхэтажка"), 10)
+        self.assertGreaterEqual(names.count("пятиэтажка"), 4)
+        for n in ("больница", "райисполком", "школа", "автостанция", "рынок"):
+            self.assertIn(n, names)
+
+    def test_town_structures_walkable(self):
+        from mapgen import town as T
+        pal = Palette()
+        for name, mk in (("котельная", T.boiler_house), ("рынок", T.market)):
+            for seed in range(3):
+                pr, _ = check_struct(mk(pal, random.Random(seed)), pal)
+                self.assertEqual(pr, [], f"{name} seed={seed}: {pr[:5]}")
+        for e in (2, 3, 4):
+            for fl in (3, 4):
+                for seed in range(3):
+                    s = T.apartments(pal, random.Random(seed), VILLAGE_EE, e, fl)
+                    pr, fwd = check_struct(s, pal)
+                    self.assertEqual(pr, [], f"дом {e} подъезда {fl} эт. seed={seed}: {pr[:5]}")
+                    top = max(iy for (_, iy, _) in fwd) + s.ylo
+                    self.assertGreaterEqual(top, fl * 4, "на крышу не выйти")
+
+
 class KrutoyYarPlanTest(MapPlanTest):
     MAP = "krutoy_yar"
 
