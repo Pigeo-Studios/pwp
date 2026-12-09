@@ -17,7 +17,6 @@ from auth_handlers.bot import (handle_callback, handle_message, handle_command_s
                            handle_command_password, handle_command_notify)
 from auth_handlers import cards, subs
 from auth_handlers.screens.base import markup
-from auth_handlers.utils import launcher_sign
 
 BASE = Path(__file__).parent.resolve()
 CMDS = BASE / config.COMMANDS_DIR
@@ -28,7 +27,7 @@ SHARED = None
 
 async def _bot_heartbeat():
     try:
-        headers = {"Authorization": f"Bearer {config.CORE_API_KEY}", "Content-Type": "application/json", "X-PWP-Sign": launcher_sign("/api/v1/network/bot-heartbeat")}
+        headers = {"Authorization": f"Bearer {config.CORE_API_KEY}", "Content-Type": "application/json"}
         async with httpx.AsyncClient(timeout=5) as h:
             await h.post(f"{config.CORE_API_URL}/api/v1/network/bot-heartbeat", headers=headers, json={"name": "telegram"})
     except: pass
@@ -276,7 +275,7 @@ async def start(shared_state=None):
 
 async def _api_get(path):
     try:
-        headers = {"Authorization": f"Bearer {config.CORE_API_KEY}", "X-PWP-Sign": launcher_sign(path.split("?")[0])}
+        headers = {"Authorization": f"Bearer {config.CORE_API_KEY}"}
         async with httpx.AsyncClient(timeout=5) as h:
             r = await h.get(f"{config.CORE_API_URL}{path}", headers=headers)
             return r.json()

@@ -22,19 +22,11 @@ CHANNELS_FILE = BASE / "channels.json"
 DATA_FILE = BASE / "dashboard.json"
 API_BASE = config.CORE_API_URL
 H = {"Authorization": f"Bearer {config.CORE_API_KEY}"}
-LAUNCHER_SECRET = b"pwp_launcher_secret_2024"
 STATUS_COLOR = 0xf59e0b
 
 intents = discord.Intents.default()
 intents.message_content = True
 bot = commands.Bot(command_prefix="!", intents=intents, help_command=None)
-
-def _sign(path):
-    ts = str(int(time.time() * 1000))
-    clean = path.split("?")[0]
-    data = (ts + ":" + clean).encode()
-    sig = hmac.new(LAUNCHER_SECRET, data, hashlib.sha256).hexdigest()
-    return f"{ts}:{sig}"
 
 _HTTP = None
 
@@ -48,7 +40,7 @@ def _http():
 async def api_get(path):
     try:
         url = f"{API_BASE}{path}"
-        headers = {**H, "X-PWP-Sign": _sign(path)}
+        headers = H
         r = await _http().get(url, headers=headers)
         return r.json()
     except Exception as e:
@@ -58,7 +50,7 @@ async def api_get(path):
 async def api_post(path, body):
     try:
         url = f"{API_BASE}{path}"
-        headers = {**H, "Content-Type": "application/json", "X-PWP-Sign": _sign(path)}
+        headers = {**H, "Content-Type": "application/json"}
         r = await _http().post(url, headers=headers, json=body)
         return r.json()
     except Exception as e:
