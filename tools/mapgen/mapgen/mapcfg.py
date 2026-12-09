@@ -37,6 +37,7 @@ WARM_ROLES = ["MRAP", "MRAP", "TRANSPORT"]
 
 PAD_LEN, PAD_WID = 13, 7  # площадка машины: длина вдоль выезда (к врагу), ширина поперёк
 PAD_PITCH = 9  # шаг площадок в ряду (2 блока между)
+LANE = 11  # проезд к воротам посередине рядов площадок
 ROW_PITCH = 25  # шаг рядов: площадка 13 + проезд 12
 HELI_PITCH = 16
 
@@ -52,9 +53,16 @@ def pad_layout(n_ground, n_air):
         row, k = divmod(i, per_row)
         in_row = min(per_row, n_ground - row * per_row)
         # от центра к краям: 0, +1, -1, +2, -2 ...
-        idx = sorted(range(in_row), key=lambda j: (abs(j - (in_row - 1) / 2), j))[k]
+        # посередине ряда — проезд к воротам шириной LANE (машина заднего ряда едет прямо, не упираясь
+        # в передний): площадки по обе стороны от него, первые — у проезда, дальше — к краям
+        left = in_row // 2
+        side = 1 if k % 2 == 0 else -1
+        n = k // 2
+        if side < 0 and n >= left or side > 0 and n >= in_row - left:
+            side, n = -side, k - min(left, in_row - left) * 1  # одна сторона кончилась — дальше по другой
+        v = side * (LANE / 2 + PAD_WID / 2 + n * PAD_PITCH)
         u = 14 + ROW_PITCH * (rows - 1 - row)
-        out.append((u, (idx - (in_row - 1) / 2) * PAD_PITCH))
+        out.append((u, v))
     for i in range(n_air):
         row, k = divmod(i, 4)
         in_row = min(4, n_air - row * 4)

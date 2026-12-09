@@ -105,7 +105,8 @@ def apartments(pal, rng, theme, entrances=3, floors=3, war=0.0) -> Struct:
         _door(s, sx0 + 3, 1, Z1, "south", wood=m["wood"], hinge="right")
         s.meta.doors.append((sx0 + 2, 0, Z1, "south"))
         for x in range(sx0 + 1, sx0 + 5):
-            s.set(x, 0, Z1 + 1, "stone_bricks")
+            # ступень крыльца: пол подъезда на блок выше земли — заходят без прыжка
+            s.set(x, 0, Z1 + 1, _stair("stone_brick_stairs", "north"))
             s.set(x, 4, Z1 + 1, _slab("smooth_stone_slab", "top"))
         s.found[Z1 + 1, sx0 + 1 : sx0 + 5] = True
         # окно клетки между этажами

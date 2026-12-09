@@ -230,7 +230,7 @@ def public(pal, rng, theme, kind: str, W: int, D: int, floors: int, war=0.0) -> 
     # крыльцо с козырьком
     for x in range(mx - 2, mx + 4):
         s.set(x, 0, Z1 + 1, "stone_bricks")
-        s.set(x, 0, Z1 + 2, _stair("stone_brick_stairs", "south") if x not in (mx - 2, mx + 3) else "stone_bricks")
+        s.set(x, 0, Z1 + 2, _stair("stone_brick_stairs", "north") if x not in (mx - 2, mx + 3) else "stone_bricks")
         s.set(x, 4, Z1 + 1, _slab("smooth_stone_slab", "top"))
         s.set(x, 4, Z1 + 2, _slab("smooth_stone_slab", "top"))
     for x in (mx - 2, mx + 3):
@@ -404,12 +404,12 @@ def church(pal, rng) -> Struct:
         s.set(mx, y, tz1, "air")
     _door(s, mx, 1, tz1, "south", wood="dark_oak", open_=False)
     s.set(mx, 3, tz1, "air")
-    s.set(mx, 0, tz1 + 1, _stair("stone_brick_stairs", "south"))
+    s.set(mx, 0, tz1 + 1, _stair("stone_brick_stairs", "north"))  # ступень ведёт вверх к двери
     s.found[tz1 + 1, mx] = True
     s.meta.doors.append((mx, 0, tz1, "south"))
     # боковой выход из нефа
     _door(s, X1, 1, Z1 - 3, "east", wood="dark_oak")
-    s.set(X1 + 1, 0, Z1 - 3, _stair("stone_brick_stairs", "east"))
+    s.set(X1 + 1, 0, Z1 - 3, _stair("stone_brick_stairs", "west"))
     s.found[Z1 - 3, X1 + 1] = True
     # лестница на звонницу: у западной стены башни
     lx, lz = tx0 + 1, tz0 + 1
