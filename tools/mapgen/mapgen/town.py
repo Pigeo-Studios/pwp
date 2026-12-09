@@ -75,8 +75,8 @@ def apartments(pal, rng, theme, entrances=3, floors=3, war=0.0) -> Struct:
                 for (dx, role) in ((a0 + 1, "kitchen"), (a1 - 1, "bedroom")):
                     s.set(dx, b + 1, pz, "air")
                     s.set(dx, b + 2, pz, "air")
-                # входная дверь квартиры с площадки / из-под марша
-                dz = Z0 + 6
+                # входная дверь квартиры — у клетки перед маршем (на верхних этажах там пол)
+                dz = Z1 - 1
                 _door(s, door_x, b + 1, dz, facing, wood=m["wood"])
                 s.meta.rooms.append(Room(a0, pz + 1, a1, Z1 - 1, b, "living"))
                 k0, k1 = (a0, mid - 1) if facing == "west" else (mid + 1, a1)
@@ -86,18 +86,19 @@ def apartments(pal, rng, theme, entrances=3, floors=3, war=0.0) -> Struct:
                 for z in (dz - 1, dz, dz + 1):
                     keep.add((door_x - 1 if facing == "west" else door_x + 1, z))
             s.meta.rooms.append(Room(sx0 + 2, Z0 + 1, sx0 + 3, Z1 - 1, b, "empty"))
-        # марши: вдоль x = sx0, sx0+1, с юга на север, по 4 ступени на этаж
+        # марши: вдоль x = sx0, sx0+1, с юга на север, по 4 ступени на этаж. Перед первой ступенью — клетка
+        # площадки (Z1-1): на марш заходят с низкой стороны, а не сбоку на висящую ступень
         for f in range(floors - 1):
             b = f * FH
             for i in range(4):
                 for dx in (0, 1):
-                    s.set(sx0 + dx, b + 1 + i, Z1 - 1 - i, _stair("stone_brick_stairs", "north"))
-            for dz in (0, 1, 2):
+                    s.set(sx0 + dx, b + 1 + i, Z1 - 2 - i, _stair("stone_brick_stairs", "north"))
+            for dz in (1, 2, 3):
                 for dx in (0, 1):
                     s.set(sx0 + dx, b + FH, Z1 - 1 - dz, "air")
-            # перила вдоль проёма; у первой ступени следующего марша — проход с площадки
+            # перила вдоль проёма; над первой ступенью следующего марша не нужны — она на уровне пола
             last = f == floors - 2
-            for dz in ((0, 1, 2) if last else (1, 2)):
+            for dz in ((1, 2, 3) if last else (2, 3)):
                 s.set(sx0 + 2, b + FH + 1, Z1 - 1 - dz, "iron_bars")
         # вход в подъезд: двойная дверь на площадку, крыльцо с козырьком
         _door(s, sx0 + 2, 1, Z1, "south", wood=m["wood"], hinge="left")

@@ -260,8 +260,8 @@ def build(b: Builder):
     b.struct_centered(S.kurgan_top(p.pal, r), 480, -80, name="курган", allow=(0, 6, 7, 8), search=4)
     b.struct_centered(S.field_camp(p.pal, r), 450, -30, rot=2, name="полевой стан")
     b.struct_centered(B.barn(p.pal, r, 20, 10), 520, -40, rot=1, name="навес у кургана")
-    b.struct_centered(B.garages(p.pal, r, 3), 450, -112, rot=0, name="блиндажи у кургана")
-    b.struct_centered(S.field_camp(p.pal, r), 515, -115, rot=3, name="стан у кургана")
+    b.struct_centered(B.garages(p.pal, r, 3), 455, -102, rot=0, name="блиндажи у кургана")
+    b.struct_centered(S.field_camp(p.pal, r), 508, -104, rot=3, name="стан у кургана")
     for ring in ((26, 0.0, 4.4), (40, 0.6, 5.6)):
         rr, a0, span = ring
         pts = [(480 + rr * math.cos(a0 + t * span / 8), -80 + rr * math.sin(a0 + t * span / 8)) for t in range(9)]

@@ -220,7 +220,7 @@ def dress_main(b, cx, cz, r, roles, toward, spacing=13, big=True):
         u, v = toward * (pd["x"] - cx), pd["z"] - cz
         if pd["role"] == "AIR":
             helipad(p, pd["x"], pd["z"], 5)
-            c.reserve_circle(pd["x"], pd["z"], 9)
+            c.reserve_circle(pd["x"], pd["z"], 13)  # винты «Чинука» не задевают палатки
         else:
             vehicle_pad(p, pd["x"], pd["z"])
             us_g.append(u)

@@ -898,7 +898,7 @@ class Builder:
         while a < a1:
             pt, t, hroad = road.at(a)
             nx, nz = -t[1] * side, t[0] * side
-            off = road.width / 2 + 1.5
+            off = road.width / 2 + 2.5  # столб — за обочиной: машина по краю дороги его не цепляет
             x, z = int(round(pt[0] + nx * off)), int(round(pt[1] + nz * off))
             i, k = p.iz(z), p.ix(x)
             if 0 <= i < p.n and 0 <= k < p.n and p.zone[i, k] in (FREE, YARD, FIELD, ROAD) and p.water[i, k] == 0 \
