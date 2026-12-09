@@ -57,7 +57,7 @@ import org.slf4j.LoggerFactory;
 public class LobbyRangeScreen extends Screen {
     private static final Logger LOG = LoggerFactory.getLogger(LobbyRangeScreen.class);
     private static final int TILE_MIN_W = 100;
-    private static final int TILE_H = 66;
+    private static final int TILE_H = 74;
     private static final int TILE_H_TIGHT = 52;
     private static final int ZONE_H = 46;
     private static final int FLAG_H = 40;
@@ -90,6 +90,8 @@ public class LobbyRangeScreen extends Screen {
     private int laidOutFor = -1;
     /** Имена фракций под флагами влезают целиком (иначе — только флаги, имя при наведении и над списком). */
     private boolean flagNames = true;
+    /** Пояснение плитки под мышью, если на плитке оно не влезло (подсказкой). */
+    private Component hoveredWhat;
     /** Низкий экран: зоны и плитки ниже. */
     private boolean tight;
     /** Фракция под мышью в этом кадре — для подсказки с именем. */
@@ -542,15 +544,32 @@ public class LobbyRangeScreen extends Screen {
                 g.blit(icon, ix, b.y() + 4 - Math.round(h), s, s, 0, 0, tex, tex, tex, tex);
                 RenderSystem.disableBlend();
             }
+            // имя целиком — в две строки, если надо («Механик-водитель», «Тяжёлый пулемётчик»), без «…»;
+            // пояснение — строкой под именем, только если влезает целиком, иначе подсказкой при наведении
+            int tw = b.w() - 6;
             int ny = b.y() + 4 + s + 3;
-            Component n = UIDraw.ellipsize(font, name, b.w() - 6);
-            UIDraw.text(g, font, n, b.x() + (b.w() - font.width(n)) / 2, ny, PWPTheme.Colors.TEXT_PRIMARY, true);
-            Component sub = h > 0.5F ? action : what;
-            if (sub != null && ny + 2 * lh <= b.bottom()) {
-                Component t = UIDraw.ellipsize(font, sub, b.w() - 6);
-                int c = h > 0.5F ? PWPTheme.Colors.TEXT_ACCENT : PWPTheme.Colors.TEXT_SECONDARY;
-                UIDraw.text(g, font, t, b.x() + (b.w() - font.width(t)) / 2, ny + lh + 1, c, false);
+            List<FormattedCharSequence> nameLines = font.split(name, tw);
+            int shown = Math.min(2, nameLines.size());
+            int room = (b.bottom() - 2 - ny) / (lh + 1);
+            if (shown > room) shown = Math.max(1, room);
+            for (int i = 0; i < shown; i++) {
+                FormattedCharSequence line = i == shown - 1 && nameLines.size() > shown
+                        ? (i == 0
+                                ? cut(font, name, tw)
+                                : cutEllipsis(font, nameLines.subList(i - 1, nameLines.size()), tw))
+                        : nameLines.get(i);
+                g.drawString(
+                        font, line, b.x() + (b.w() - font.width(line)) / 2, ny, PWPTheme.Colors.TEXT_PRIMARY, true);
+                ny += lh + 1;
             }
+            boolean whatFits = what != null && font.width(what) <= tw;
+            Component sub = h > 0.5F ? action : whatFits ? what : null;
+            if (sub != null && ny + lh <= b.bottom() - 2) {
+                Component t = UIDraw.ellipsize(font, sub, tw);
+                int c = h > 0.5F ? PWPTheme.Colors.TEXT_ACCENT : PWPTheme.Colors.TEXT_SECONDARY;
+                UIDraw.text(g, font, t, b.x() + (b.w() - font.width(t)) / 2, ny, c, false);
+            }
+            if (over && what != null && !whatFits) hoveredWhat = what;
             int lw = Math.round(b.w() * h);
             if (lw > 0) UIDraw.rect(g, Rect.of(b.x(), b.bottom() - 2, lw, 2), PWPTheme.Colors.ACCENT);
         }
@@ -647,7 +666,9 @@ public class LobbyRangeScreen extends Screen {
             g.drawString(font, line, statusRect.x() + Spacing.XS, sy + i * lh, PWPTheme.Colors.TEXT_SECONDARY);
         }
         hoveredFaction = null;
+        hoveredWhat = null;
         layer.render(g, mouseX, mouseY, partialTick, width, height);
+        if (hoveredWhat != null) g.renderTooltip(font, font.split(hoveredWhat, 200), mouseX, mouseY);
         if (hoveredFaction != null && !flagNames)
             g.renderTooltip(font, LobbyText.faction(hoveredFaction), mouseX, mouseY);
     }

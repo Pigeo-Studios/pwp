@@ -736,7 +736,7 @@ public class VoteTabRenderer implements LobbyTabView {
                 value = Component.literal(notBlank(n) ? n : at(st.mapNames, idx));
                 thumb = PWPLobbyScreen.getTexture("preview", at(st.worldPaths, idx), "vote_");
             } else if (state == SlotState.DONE && notBlank(st.resultMap)) {
-                value = Component.literal(st.resultMap);
+                value = mapDisplay(st.resultMap);
             }
         } else if (which == 1) {
             if (now) {
@@ -925,8 +925,10 @@ public class VoteTabRenderer implements LobbyTabView {
                 font,
                 cells[0],
                 "pwp_core.lobby.result.map",
-                text(st.resultMap),
-                Component.translatable("pwp_core.lobby.result.votes", st.resultMapVotes),
+                mapDisplay(st.resultMap),
+                st.resultMapVotes > 0
+                        ? Component.translatable("pwp_core.lobby.result.votes", st.resultMapVotes)
+                        : Component.empty(),
                 stagger(elapsed, 0));
         renderResult(
                 g,
@@ -934,7 +936,9 @@ public class VoteTabRenderer implements LobbyTabView {
                 cells[1],
                 "pwp_core.lobby.result.mode",
                 modeName(st.resultMode),
-                Component.translatable("pwp_core.lobby.result.votes", st.resultModeVotes),
+                st.resultModeVotes > 0
+                        ? Component.translatable("pwp_core.lobby.result.votes", st.resultModeVotes)
+                        : Component.empty(),
                 stagger(elapsed, 1),
                 notBlank(st.resultMode) ? st.resultMode : null);
         renderResult(
@@ -949,6 +953,15 @@ public class VoteTabRenderer implements LobbyTabView {
 
     private static float stagger(long elapsed, int i) {
         return UIMath.stagger(elapsed, i, 0, Animations.STAGGER_SLOW * 2, Animations.ENTER);
+    }
+
+    /** Имя карты итога: подпись из списка карт, иначе id с заглавной («takmachka» → «Takmachka»). */
+    private Component mapDisplay(String id) {
+        if (!notBlank(id)) return Component.literal("—");
+        int idx = Math.max(indexOf(st.mapNames, id), indexOf(st.mapDisplayNames, id));
+        String n = idx >= 0 ? at(st.mapDisplayNames, idx) : null;
+        if (!notBlank(n)) n = Character.toUpperCase(id.charAt(0)) + id.substring(1);
+        return Component.literal(n);
     }
 
     private static Component text(String s) {

@@ -458,16 +458,18 @@ public class HomeTabRenderer implements LobbyTabView {
                 com.mojang.blaze3d.systems.RenderSystem.setShaderColor(1F, 1F, 1F, 1F);
                 UIDraw.rect(g, r, UIDraw.fade(0x99141311, a));
             }
+            // значок режима — водяным знаком справа, как силуэты на плитках «Меню PWP»: крупный заголовок над ним
+            // читается, а не упирается в него
             String mode = modeId();
-            int icon = Math.min(48, r.h() / 3);
+            int icon = Math.min(64, r.h() / 2);
             if (mode != null && !mode.isBlank() && icon >= 16) {
                 int ix = r.right() - Spacing.MD - icon + Math.round(px * 3F);
-                int iy = r.y() + r.h() / 2 - icon / 2 + Math.round(py * 2F);
+                int iy = r.bottom() - Spacing.MD - icon + Math.round(py * 2F);
                 UIDraw.image(
                         g,
                         com.pwp.coreclient.gui.ModeIcons.of(mode, icon),
                         Rect.of(ix, iy, icon, icon),
-                        UIDraw.fade(0xCCFFFFFF, a));
+                        UIDraw.fade(0x55FFFFFF, a));
             }
         }
         int pad = Spacing.MD;
@@ -624,6 +626,8 @@ public class HomeTabRenderer implements LobbyTabView {
         }
         layer.render(g, mx, my, pt, win.getGuiScaledWidth(), win.getGuiScaledHeight());
         if (action.isVisible()) {
+            // тост «Началось голосование» не закрывает кнопку «Голосовать»
+            com.pwp.coreclient.ui.UIToast.avoid(action.bounds());
             action.setAppearance(tiles.isEmpty() ? 1F : tiles.get(0).opacity(), 0, 0);
             action.render(g, mx, my, pt);
         }
