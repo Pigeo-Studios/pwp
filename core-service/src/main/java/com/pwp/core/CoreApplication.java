@@ -66,6 +66,7 @@ public class CoreApplication {
             com.pwp.core.api.GsonMapper.apply(cfg);
         });
 
+        com.pwp.core.api.ApiErrors.install(app); // один формат ошибки {success:false,error} на /api/*
         com.pwp.core.metrics.Metrics.install(app); // замер времени — до авторизации, чтобы считать и отказы
         app.before("/api/*", ctx -> AuthMiddleware.handle(ctx, config.api));
         // дашборд: сама страница данных не содержит, данные — /api/v1/admin/metrics по токену админа
