@@ -134,22 +134,6 @@ public class CaseRepository {
         }
     }
 
-    public static String openCase(String caseId) throws SQLException {
-        List<CaseLootEntry> loot = getLoot(caseId);
-        if (loot.isEmpty()) return null;
-
-        int totalWeight = 0;
-        for (CaseLootEntry e : loot) totalWeight += e.weight;
-
-        int roll = (int) (Math.random() * totalWeight);
-        int cumulative = 0;
-        for (CaseLootEntry e : loot) {
-            cumulative += e.weight;
-            if (roll < cumulative) return e.skinId;
-        }
-        return loot.get(loot.size() - 1).skinId;
-    }
-
     private static CaseDefinition map(ResultSet rs) throws SQLException {
         CaseDefinition cd = new CaseDefinition();
         cd.caseId = rs.getString("case_id");
