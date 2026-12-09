@@ -396,12 +396,14 @@ public class LauncherController {
                 String expiresClause = "NULL";
                 String displayDuration = "\u043D\u0430\u0432\u0441\u0435\u0433\u0434\u0430";
                 Integer durationMinutes = null;
-                if (durationStr != null && !durationStr.isEmpty() && !"perm".equals(durationStr) && !"0".equals(durationStr)) {
-                    try {
-                        durationMinutes = parseDuration(durationStr);
-                        expiresClause = "DATE_ADD(NOW(), INTERVAL " + durationMinutes + " MINUTE)";
-                        displayDuration = formatDuration(durationMinutes);
-                    } catch (Exception ignored) { log.warn("LauncherController.LauncherController: исключение", ignored); }
+                int parsed = BanDuration.minutes(durationStr);
+                if (parsed == BanDuration.INVALID) {
+                    ctx.json(ApiResponse.error("bad duration")); return; // не «навсегда» по опечатке
+                }
+                if (parsed > 0) {
+                    durationMinutes = parsed;
+                    expiresClause = "DATE_ADD(NOW(), INTERVAL " + durationMinutes + " MINUTE)";
+                    displayDuration = formatDuration(durationMinutes);
                 }
 
                 // Lookup target by UUID or nickname
@@ -596,12 +598,11 @@ public class LauncherController {
         com.pwp.core.bots.BotOutbox.send(telegramId, "unban", "✅ <b>Блокировка снята</b>\n\nМожно снова играть. Приятной игры!");
     }
 
+    /** Минуты срока; мусор — исключение (правило — {@link BanDuration}). */
     public static int parseDuration(String s) {
-        s = s.trim().toLowerCase();
-        if (s.endsWith("m")) return Integer.parseInt(s.substring(0, s.length() - 1));
-        if (s.endsWith("h")) return Integer.parseInt(s.substring(0, s.length() - 1)) * 60;
-        if (s.endsWith("d")) return Integer.parseInt(s.substring(0, s.length() - 1)) * 1440;
-        return Integer.parseInt(s) * 60; // default: hours
+        int m = BanDuration.minutes(s);
+        if (m <= 0) throw new IllegalArgumentException("bad duration: " + s);
+        return m;
     }
 
     private static String formatDuration(int minutes) {

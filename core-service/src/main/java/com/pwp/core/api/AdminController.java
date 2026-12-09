@@ -62,12 +62,13 @@ public class AdminController {
             // duration — формат как в /pwpban: "30m", "2h", "7d", "perm" (по умолчанию вечно)
             String expiresClause = "NULL";
             Integer durationMinutes = null;
-            if (req.duration != null && !req.duration.isEmpty()
-                    && !"perm".equalsIgnoreCase(req.duration) && !"0".equals(req.duration)) {
-                try {
-                    durationMinutes = LauncherController.parseDuration(req.duration);
-                    expiresClause = "DATE_ADD(NOW(), INTERVAL " + durationMinutes + " MINUTE)";
-                } catch (Exception ignored) { log.warn("AdminController.AdminController: исключение", ignored); }
+            int parsed = BanDuration.minutes(req.duration);
+            if (parsed == BanDuration.INVALID) {
+                ctx.json(ApiResponse.error("bad duration")); return; // не «навсегда» по опечатке
+            }
+            if (parsed > 0) {
+                durationMinutes = parsed;
+                expiresClause = "DATE_ADD(NOW(), INTERVAL " + durationMinutes + " MINUTE)";
             }
             java.sql.Timestamp expiresTs = durationMinutes != null
                     ? new java.sql.Timestamp(System.currentTimeMillis() + durationMinutes * 60000L) : null;

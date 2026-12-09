@@ -106,8 +106,8 @@ public class PlayerController {
 
         app.get("/api/v1/leaderboard", ctx -> {
             String orderBy = ctx.queryParam("orderBy") != null ? ctx.queryParam("orderBy") : "kills";
-            int page = ctx.queryParam("page") != null ? Integer.parseInt(ctx.queryParam("page")) : 1;
-            int limit = ctx.queryParam("limit") != null ? Integer.parseInt(ctx.queryParam("limit")) : 50;
+            int page = Params.intParam(ctx, "page", 1, 1, 10_000);
+            int limit = Params.intParam(ctx, "limit", 50, 1, 100);
             int offset = (page - 1) * limit;
 
             List<PlayerProfile> list = PlayerRepository.getLeaderboard(orderBy, limit, offset);
@@ -128,16 +128,13 @@ public class PlayerController {
             ctx.json(ApiResponse.ok(new RankResponse(uuid, player.nickname, rank, total, stats)));
         });
 
-        app.post("/api/v1/player/ban", ctx -> {
-            BanRequest req = ctx.bodyAsClass(BanRequest.class);
-            ctx.json(ApiResponse.ok("not implemented"));
-        });
+        // заглушка отвечала success:true «not implemented» — вызывающий думал, что бан выдан. Бан — /api/v1/launcher/ban
+        app.post("/api/v1/player/ban", ctx -> ctx.status(410).json(ApiResponse.error("use /api/v1/launcher/ban")));
     }
 
     private static class LoadRequest { public String uuid; }
     private static class CreateRequest { public String uuid; public String nickname; }
     private static class SaveRequest { public String uuid; public PlayerStats stats; }
-    private static class BanRequest { public String uuid; public String reason; }
     private static class LeaderboardResponse {
         public List<PlayerProfile> players; public long total; public int page; public int limit;
         LeaderboardResponse(List<PlayerProfile> p, long t, int pg, int lim) {
