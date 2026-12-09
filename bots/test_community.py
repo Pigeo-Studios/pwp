@@ -106,7 +106,7 @@ class LayoutTest(unittest.TestCase):
         # discord_bot.ensure_channels ищет ровно эти имена — раскладка не должна плодить дубли
         cat = next(c for c in LAYOUT["categories"] if c["key"] == "cat_status")
         self.assertEqual("📊 PWP Network", cat["name"])
-        self.assertTrue({"📊-статус", "⚔-статус-матча"} <= {ch["name"] for ch in cat["channels"]})
+        self.assertTrue({"📊・статус", "⚔・статус-матча"} <= {ch["name"] for ch in cat["channels"]})
 
     def test_permission_bits(self):
         self.assertEqual(1 << 10 | 1 << 11, ds.bits(["view_channel", "send_messages"]))

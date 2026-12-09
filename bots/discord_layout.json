@@ -108,8 +108,8 @@
     ]},
     {"key": "cat_status", "name": "📊 PWP Network", "_comment": "имена категории и двух каналов статуса совпадают с discord_bot.ensure_channels — бот их узнаёт, дублей не будет",
      "channels": [
-      {"key": "status", "name": "📊-статус", "type": "text", "access": "info", "topic": "Онлайн и статистика — обновляет бот"},
-      {"key": "match_status", "name": "⚔-статус-матча", "type": "text", "access": "info", "topic": "Текущий матч — обновляет бот"},
+      {"key": "status", "name": "📊・статус", "aliases": ["📊-статус"], "type": "text", "access": "info", "topic": "Онлайн и статистика — обновляет бот"},
+      {"key": "match_status", "name": "⚔・статус-матча", "aliases": ["⚔-статус-матча"], "type": "text", "access": "info", "topic": "Текущий матч — обновляет бот"},
       {"key": "seeding", "name": "🔥・сбор-на-бой", "aliases": ["🗓️-уведомление-о-запуске"], "type": "text", "access": "info", "config_key": "DISCORD_CALL_CHANNEL_ID",
        "topic": "«Нас уже N из M» — бот зовёт, когда до боя не хватает пары человек", "posts": ["status"]},
       {"key": "schedule", "name": "🗓・расписание", "aliases": ["🕑-расписание-игры"], "type": "text", "access": "info", "config_key": "SCHEDULER_CHANNEL_ID",

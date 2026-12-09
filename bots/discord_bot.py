@@ -85,11 +85,15 @@ async def ensure_channels():
         if cat is None:
             try: cat = await guild.create_category("📊 PWP Network")
             except: return
-        for name, key in [("📊-статус", "channel_📊-статус"), ("⚔-статус-матча", "channel_match-status")]:
+        # имена = discord_layout.json (разделитель «・»); старое имя через дефис — узнаём, дубля не создаём
+        for name, old, key in [
+            ("📊・статус", "📊-статус", "channel_📊-статус"),
+            ("⚔・статус-матча", "⚔-статус-матча", "channel_match-status"),
+        ]:
             cid = bot.dash_data.get(key)
             ch = guild.get_channel(int(cid)) if cid else None
             if ch is None:
-                ch = discord.utils.get(cat.channels, name=name)
+                ch = discord.utils.get(cat.channels, name=name) or discord.utils.get(cat.channels, name=old)
             if ch is None:
                 try:
                     ch = await guild.create_text_channel(name, category=cat)
