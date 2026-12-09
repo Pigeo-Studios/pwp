@@ -35,6 +35,7 @@ import time
 from pathlib import Path
 
 import community_ids
+import theme
 
 BASE = Path(__file__).parent.resolve()
 LAYOUT = BASE / "discord_layout.json"
@@ -59,7 +60,7 @@ PERMS = {
 }
 TYPES = {"text": 0, "voice": 2, "category": 4, "announcement": 5, "forum": 15}
 TEXT_LIKE = {0, 5, 15}
-POST_COLOR = 0xD1AD52
+POST_COLOR = theme.embed_color("post")
 PLACEHOLDER = re.compile(r"\{(ch:[a-z_]+|[A-Za-z]+)\}")
 LINK_KEYS = ("siteUrl", "launcherUrl", "discordUrl", "telegramUrl", "botUrl")
 # права, которые бот должен иметь при приглашении (ссылка печатается в конце)

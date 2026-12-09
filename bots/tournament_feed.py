@@ -15,6 +15,7 @@ SITE_URL — ссылка на страницу турнира с живой с�
 import html
 import json
 from pathlib import Path
+import theme
 
 STATE = Path(__file__).parent.resolve() / "tournament_feed_state.json"
 POLL_SECONDS = 30
@@ -31,7 +32,7 @@ EVENTS = {
     "finished": ("🏆", "{title}: чемпион — {text}!"),
     "cancelled": ("✖️", "{title}: турнир отменён"),
 }
-COLOR = 0xE6AE3E
+COLOR = theme.embed_color("tournament")
 
 
 def _load(path):

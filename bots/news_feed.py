@@ -28,16 +28,17 @@ import re
 import time
 from datetime import datetime, timezone
 from pathlib import Path
+import theme
 
 STATE = Path(__file__).parent.resolve() / "news_feed_state.json"
 POLL_SECONDS = 30
 KEEP_IDS = 300
 
 TAGS = {
-    "news": ("📰", "Новость", 0xD1AD52),
-    "update": ("🛠", "Обновление", 0x8FBF5A),
-    "event": ("🎯", "Событие", 0xE6AE3E),
-    "maintenance": ("⚙️", "Тех. работы", 0xE2594A),
+    "news": ("📰", "Новость", theme.embed_color("news")),
+    "update": ("🛠", "Обновление", theme.embed_color("update")),
+    "event": ("🎯", "Событие", theme.embed_color("event")),
+    "maintenance": ("⚙️", "Тех. работы", theme.embed_color("maintenance")),
 }
 BULLET = re.compile(r"^\s*[-•*]\s+")
 # подзаголовок — как NEWS_HEADING пульта (tools/panel/web/app.js) и сайта: в начале абзаца, ≤ 60 символов, «:» в конце

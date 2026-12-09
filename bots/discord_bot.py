@@ -15,6 +15,7 @@ import tournament_feed
 import clan_bridge
 import discord_link
 from discord import app_commands
+import theme
 
 BASE = Path(__file__).parent.resolve()
 CMDS = BASE / config.COMMANDS_DIR
@@ -22,7 +23,7 @@ CHANNELS_FILE = BASE / "channels.json"
 DATA_FILE = BASE / "dashboard.json"
 API_BASE = config.CORE_API_URL
 H = {"Authorization": f"Bearer {config.CORE_API_KEY}"}
-STATUS_COLOR = 0xf59e0b
+STATUS_COLOR = theme.embed_color("status")
 
 intents = discord.Intents.default()
 intents.message_content = True
@@ -175,7 +176,7 @@ async def online(interaction: discord.Interaction):
     d = r["data"]
     total = d.get("online", 0)
     servers = d.get("servers", [])
-    embed = discord.Embed(title="👥 Онлайн", color=0x3498db)
+    embed = discord.Embed(title="👥 Онлайн", color=theme.embed_color("online"))
     embed.add_field(name="Всего", value=f"{total} игроков", inline=False)
     if servers:
         for s in servers:
@@ -192,7 +193,7 @@ async def stats(interaction: discord.Interaction):
         await interaction.followup.send("❌ Core Service недоступен")
         return
     d = r["data"]
-    embed = discord.Embed(title="📊 Статистика PWP", color=0x2ecc71)
+    embed = discord.Embed(title="📊 Статистика PWP", color=theme.embed_color("stats"))
     embed.add_field(name="👤 Аккаунтов", value=d.get("accounts", "?"), inline=True)
     embed.add_field(name="📅 Сегодня", value=f"{d.get('todayPlayers', 0)} игроков", inline=True)
     embed.add_field(name="🏆 Рекорд онлайн", value=str(d.get("recordOnline", 0)), inline=True)
@@ -206,7 +207,7 @@ async def top(interaction: discord.Interaction):
     if not r or not r.get("success") or not r["data"]:
         await interaction.followup.send("❌ Нет данных")
         return
-    embed = discord.Embed(title="🏆 Топ игроков", color=0xf1c40f)
+    embed = discord.Embed(title="🏆 Топ игроков", color=theme.embed_color("top"))
     for p in r["data"][:10]:
         embed.add_field(name=f"{p.get('medal', '')} {p['nickname']}",
                         value=f"{p['playtimeHours']} часов", inline=False)
@@ -304,7 +305,7 @@ async def update_match_loop():
 # ── Scheduler integration ──
 def _build_scheduler_embed(status):
     if not status:
-        return discord.Embed(title="\u23f3 \u041e\u0436\u0438\u0434\u0430\u043d\u0438\u0435...", color=0x808080)
+        return discord.Embed(title="\u23f3 \u041e\u0436\u0438\u0434\u0430\u043d\u0438\u0435...", color=theme.embed_color("waiting"))
     title = status.get("title", status.get("state", "IDLE"))
     desc = status.get("description", "")
     pct = status.get("progress_pct", 0)
@@ -316,7 +317,7 @@ def _build_scheduler_embed(status):
     if bar:
         desc += f"\n\n\u25b6 {bar} {pct}%"
 
-    embed = discord.Embed(title=title, description=desc, color=0xf59e0b)
+    embed = discord.Embed(title=title, description=desc, color=theme.embed_color("status"))
     if next_game:
         if status.get("has_current_session"):
             label = "\u0422\u0435\u043a\u0443\u0449\u0430\u044f \u0441\u0435\u0441\u0441\u0438\u044f"
