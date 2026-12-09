@@ -369,6 +369,15 @@ CREATE TABLE skin_serials (
     next_serial INT NOT NULL DEFAULT 0
 );
 
+-- повтор с тем же Idempotency-Key отдаёт сохранённый ответ (api/Idempotency): награды матча не задваиваются
+CREATE TABLE api_idempotency (
+    idem_key VARCHAR(200) PRIMARY KEY,
+    status INT NOT NULL,
+    body MEDIUMTEXT NOT NULL,
+    created_at BIGINT NOT NULL,
+    INDEX idx_idem_created (created_at)
+);
+
 -- ============================================================
 -- 11. ОПРЕДЕЛЕНИЯ СКИНОВ (мастер-список всех скинов)
 -- ============================================================

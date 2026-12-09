@@ -651,7 +651,10 @@ public class MatchStatsTracker {
         for (PlayerMatchStats ps : this.players.values()) {
             if (botIds.contains(ps.uuid)) CoreApi.await(CoreApi.registerPlayer(ps.uuid, ps.nickname));
         }
-        JsonObject response = CoreApi.await(CoreApi.saveMatch(match));
+        // ключ повтора на этот матч: core не ответил — повторяем, и повтор не задвоит запись и награды (Idempotency)
+        String run = "m-" + java.util.UUID.randomUUID();
+        CoreApi.Retry retry = new CoreApi.Retry(20_000); // меньше экрана итогов (MatchStopTiming.END_SCREEN_SECONDS)
+        JsonObject response = retry.await(() -> CoreApi.saveMatch(match, run + ":match"));
         if (response != null) log.info("Match saved successfully");
         else log.warn("Could not save match result (Core API may be down)");
         // задания недели и «Основатель» начисляет core при записи матча (этап 6): ответ — по игрокам
@@ -666,8 +669,13 @@ public class MatchStatsTracker {
                 boolean isWin = ps.team.equals(winner);
                 long xp = rewards.get(ps.uuid)[0];
                 long coins = rewards.get(ps.uuid)[1];
-                JsonObject xpResp = xp > 0 ? CoreApi.await(CoreApi.addXp(ps.uuid, xp, "MATCH")) : null;
-                if (coins > 0) CoreApi.await(CoreApi.addCurrency(ps.uuid, coins, "MATCH_REWARD"));
+                JsonObject xpResp = xp > 0
+                        ? retry.await(() -> CoreApi.addXp(ps.uuid, xp, "MATCH", run + ":" + ps.uuid + ":xp"))
+                        : null;
+                if (coins > 0) {
+                    retry.await(
+                            () -> CoreApi.addCurrency(ps.uuid, coins, "MATCH_REWARD", run + ":" + ps.uuid + ":coins"));
+                }
                 // уровень «было → стало» и задания — на экран итогов (этап 5–6)
                 MatchSummary.sendProgress(ps.uuid, xp, xpResp, questsByPlayer, eventByPlayer);
                 CoreApi.await(CoreApi.checkRank(ps.uuid));
@@ -695,7 +703,8 @@ public class MatchStatsTracker {
                 statsDelta.addProperty("airVehiclesDestroyed", ps.airVehiclesDestroyed);
                 statsDelta.addProperty("teamKills", ps.teamKills);
                 addTeamPlay(statsDelta, ps);
-                JsonObject saveResult = CoreApi.await(CoreApi.saveStats(ps.uuid, statsDelta));
+                JsonObject saveResult =
+                        retry.await(() -> CoreApi.saveStats(ps.uuid, statsDelta, run + ":" + ps.uuid + ":stats"));
                 if (saveResult != null) {
                     log.info(
                             "Stats saved for {}: {}k/{}d/{}a/{}v/{}vd/{}pt",

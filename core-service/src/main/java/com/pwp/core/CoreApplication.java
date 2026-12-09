@@ -88,6 +88,9 @@ public class CoreApplication {
             com.pwp.core.api.AdminController.verifyAdmin(ctx);
         });
 
+        // повтор записи матча/наград с тем же Idempotency-Key — сохранённый ответ, без второго начисления
+        com.pwp.core.api.Idempotency.install(app, new com.pwp.core.db.IdempotencyRepository());
+
         app.get("/api/v1/health", ctx -> ctx.json(java.util.Map.of("status", "ok")));
         app.get("/api/v1/version", ctx -> ctx.json(java.util.Map.of(
             "launcher", projectVersion,

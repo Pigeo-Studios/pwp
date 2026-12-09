@@ -74,6 +74,40 @@ public final class CoreApi {
         return future.join();
     }
 
+    /** Паузы между повторами {@link Retry}. */
+    static final long[] RETRY_DELAYS_MS = {2_000, 5_000, 10_000};
+
+    /**
+     * Повторы с общим бюджетом времени (на матч — меньше экрана итогов): core лёг целиком — первые запросы потратят
+     * бюджет, остальные пойдут по одному разу, а не по 17 с на каждого игрока. Повторять можно только запросы с
+     * ключом повтора ({@code Idempotency-Key}) или без побочных эффектов: иначе повтор начислит второй раз.
+     * Ответ null — сеть, тайм-аут, 5xx; деловой отказ {@code success:false} не повторяется. Только фоновый поток.
+     */
+    public static final class Retry {
+        private final long deadline;
+
+        public Retry(long budgetMs) {
+            this.deadline = System.currentTimeMillis() + budgetMs;
+        }
+
+        public JsonObject await(java.util.function.Supplier<CompletableFuture<JsonObject>> call) {
+            JsonObject r = CoreApi.await(call.get());
+            for (int i = 0; r == null && i < RETRY_DELAYS_MS.length; i++) {
+                long wait = Math.min(RETRY_DELAYS_MS[i], deadline - System.currentTimeMillis());
+                if (wait <= 0) break;
+                try {
+                    Thread.sleep(wait);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    LOG.warn("Core API: повтор прерван", e);
+                    return null;
+                }
+                r = CoreApi.await(call.get());
+            }
+            return r;
+        }
+    }
+
     // ====== PLAYER ======
 
     /** Игрок вошёл: создать запись или обновить ник (без лаунчера ник в БД оставался «unknown»). */
@@ -90,6 +124,14 @@ public final class CoreApi {
         body.addProperty("uuid", uuid);
         body.add("stats", stats);
         return post("/api/v1/player/save", body);
+    }
+
+    /** То же с ключом повтора: повтор с тем же ключом core не засчитает второй раз ({@code Idempotency}). */
+    public static CompletableFuture<JsonObject> saveStats(String uuid, JsonObject stats, String idemKey) {
+        JsonObject body = new JsonObject();
+        body.addProperty("uuid", uuid);
+        body.add("stats", stats);
+        return send("POST", "/api/v1/player/save", body, idemKey);
     }
 
     // ====== BANS ======
@@ -120,6 +162,15 @@ public final class CoreApi {
         return post("/api/v1/xp/add", map("uuid", uuid, "amount", amount, "reason", reason));
     }
 
+    /** Начисления с ключом повтора ({@code Idempotency-Key}): повтор не задвоит. */
+    public static CompletableFuture<JsonObject> addCurrency(String uuid, long amount, String reason, String idemKey) {
+        return send("POST", "/api/v1/currency/add", map("uuid", uuid, "amount", amount, "reason", reason), idemKey);
+    }
+
+    public static CompletableFuture<JsonObject> addXp(String uuid, long amount, String reason, String idemKey) {
+        return send("POST", "/api/v1/xp/add", map("uuid", uuid, "amount", amount, "reason", reason), idemKey);
+    }
+
     public static CompletableFuture<JsonObject> checkRank(String uuid) {
         return post("/api/v1/ranks/check", map("uuid", uuid));
     }
@@ -128,6 +179,11 @@ public final class CoreApi {
 
     public static CompletableFuture<JsonObject> saveMatch(JsonObject matchData) {
         return post("/api/v1/match/save", matchData);
+    }
+
+    /** Запись матча с ключом повтора: повтор не создаст второй матч и не начислит задания дважды. */
+    public static CompletableFuture<JsonObject> saveMatch(JsonObject matchData, String idemKey) {
+        return send("POST", "/api/v1/match/save", matchData, idemKey);
     }
 
     public static CompletableFuture<JsonObject> calculateRewards(
@@ -816,17 +872,22 @@ public final class CoreApi {
     }
 
     private static CompletableFuture<JsonObject> send(String method, String path, Object body) {
+        return send(method, path, body, null);
+    }
+
+    private static CompletableFuture<JsonObject> send(String method, String path, Object body, String idemKey) {
         HttpRequest request;
         try {
             HttpRequest.BodyPublisher publisher = body == null
                     ? HttpRequest.BodyPublishers.noBody()
                     : HttpRequest.BodyPublishers.ofString(GSON.toJson(body), StandardCharsets.UTF_8);
-            request = HttpRequest.newBuilder(URI.create(baseUrl + path))
+            HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(baseUrl + path))
                     .timeout(TIMEOUT)
                     .header("Authorization", "Bearer " + apiKey)
                     .header("Content-Type", "application/json")
-                    .method(method, publisher)
-                    .build();
+                    .method(method, publisher);
+            if (idemKey != null) b.header("Idempotency-Key", idemKey);
+            request = b.build();
         } catch (IllegalArgumentException e) {
             LOG.warn("Core API: некорректный запрос {} {}", method, path, e);
             return CompletableFuture.completedFuture(null);

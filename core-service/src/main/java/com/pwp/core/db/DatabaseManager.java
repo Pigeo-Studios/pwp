@@ -860,7 +860,14 @@ public class DatabaseManager {
             // порядковые номера экземпляров скина на весь сервер («#12»)
             "CREATE TABLE IF NOT EXISTS skin_serials ("
                     + "skin_id VARCHAR(64) PRIMARY KEY, "
-                    + "next_serial INT NOT NULL DEFAULT 0)"
+                    + "next_serial INT NOT NULL DEFAULT 0)",
+            // повтор запроса с тем же Idempotency-Key отдаёт сохранённый ответ (Idempotency): награды матча не задваиваются
+            "CREATE TABLE IF NOT EXISTS api_idempotency ("
+                    + "idem_key VARCHAR(200) PRIMARY KEY, "
+                    + "status INT NOT NULL, "
+                    + "body MEDIUMTEXT NOT NULL, "
+                    + "created_at BIGINT NOT NULL, "
+                    + "INDEX idx_idem_created (created_at))"
         };
     }
 
