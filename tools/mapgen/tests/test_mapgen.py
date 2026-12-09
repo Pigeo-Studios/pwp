@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import math
 import os
 import random
 import sys
@@ -62,6 +63,16 @@ class HousesTest(unittest.TestCase):
                 pr, _ = check_struct(s, pal)
                 self.assertEqual(pr, [], f"{kind} seed={seed}: {pr[:5]}")
 
+    def test_base_tents_walkable(self):
+        from mapgen.bases import tent
+        pal = Palette()
+        for kind in ("hq", "barracks"):
+            for W, D in ((7, 7), (9, 7), (11, 9)):
+                for seed in range(4):
+                    s = tent(pal, random.Random(seed), W, D, kind=kind)
+                    pr, _ = check_struct(s, pal)
+                    self.assertEqual(pr, [], f"палатка {kind} {W}x{D} seed={seed}: {pr[:5]}")
+
     def test_plots_walkable(self):
         pal = Palette()
         for kind in ("hata", "dom", "kirpich2", "dacha"):
@@ -114,6 +125,42 @@ class BuildingsTest(unittest.TestCase):
         self.assertGreater(top, 30)
 
 
+class VehiclePadsTest(unittest.TestCase):
+    """Площадок в мейне хватает всей технике любой дивизии (одна машина на площадку — DivisionPlan)."""
+
+    AIR = {"HELI_TRANSPORT", "HELI_ATTACK", "CAS_FIGHTER"}
+
+    def _divisions(self):
+        import glob
+        import tomllib
+        root = os.path.join(os.path.dirname(__file__), "..", "..", "..", "content", "factions")
+        for f in glob.glob(os.path.join(root, "*", "divisions", "*.toml")):
+            with open(f, "rb") as fh:
+                d = tomllib.load(fh)
+            g = sum(v["count"] for v in d.get("vehicles", []) if v["role"] not in self.AIR)
+            a = sum(v["count"] for v in d.get("vehicles", []) if v["role"] in self.AIR)
+            yield os.path.basename(os.path.dirname(os.path.dirname(f))) + "/" + os.path.basename(f), d, g, a
+
+    def test_main_pads_fit_every_division(self):
+        from mapgen.mapcfg import MAIN_ROLES
+        g_pads, a_pads = sum(r != "AIR" for r in MAIN_ROLES), MAIN_ROLES.count("AIR")
+        divs = list(self._divisions())
+        self.assertTrue(divs, "дивизии не найдены")
+        for name, _, g, a in divs:
+            self.assertLessEqual(g, g_pads, f"{name}: {g} наземных, площадок {g_pads}")
+            self.assertLessEqual(a, a_pads, f"{name}: {a} воздушных, площадок {a_pads}")
+
+    def test_micro_pads_fit_small_divisions(self):
+        from mapgen.mapcfg import MICRO_ROLES
+        g_pads, a_pads = sum(r != "AIR" for r in MICRO_ROLES), MICRO_ROLES.count("AIR")
+        for name, d, g, a in self._divisions():
+            sizes = d.get("map_sizes", "")
+            if sizes and "SMALL" not in sizes:
+                continue
+            self.assertLessEqual(g, g_pads, f"{name}: {g} наземных, площадок «Плацдарма» {g_pads}")
+            self.assertLessEqual(a, a_pads, f"{name}: {a} воздушных, площадок «Плацдарма» {a_pads}")
+
+
 class MapPlanTest(unittest.TestCase):
     """Общие проверки плана карты; подклассы задают MAP (каждая карта генератора)."""
     MAP = "zarechye"
@@ -159,6 +206,25 @@ class MapPlanTest(unittest.TestCase):
             h = np.round(p.h[m])
             self.assertLessEqual(float(h.max() - h.min()), 1.0, f"база {team} не ровная")
             self.assertTrue((p.water[m] <= p.h[m]).all(), f"вода на базе {team}")
+
+    def test_mains_dressed(self):
+        """База — лагерь: палатки, штаб, HESCO; место появления и площадки техники свободны."""
+        from mapgen.mapcfg import MAIN_ROLES, _pads
+        p = self.plan
+        for team, (x, z, r) in self.spec.MAINS.items():
+            near = [pl for pl in p.places if math.hypot(pl.x + pl.s.w / 2 - x, pl.z + pl.s.d / 2 - z) <= r]
+            names = [pl.name for pl in near]
+            self.assertGreaterEqual(names.count("палатка"), 5, f"база {team}: мало палаток")
+            self.assertIn("штаб", names, f"база {team}: нет штаба")
+            self.assertGreaterEqual(names.count("hesco"), 60, f"база {team}: нет периметра")
+            keep = [(x, z, 7)] + [(pd["x"], pd["z"], 6) for pd in
+                                  _pads(p, x, z, MAIN_ROLES, 1 if x < 0 else -1, spacing=13)]
+            for pl in near:
+                for (kx, kz, kr) in keep:
+                    cx = min(max(kx, pl.x), pl.x + pl.s.w - 1)
+                    cz = min(max(kz, pl.z), pl.z + pl.s.d - 1)
+                    self.assertGreater(math.hypot(cx - kx, cz - kz), kr,
+                                       f"база {team}: {pl.name} у ({pl.x},{pl.z}) на месте появления/площадке")
 
     def test_points_have_cover(self):
         """В каждой точке есть постройки — укрытия (не голое поле)."""

@@ -35,28 +35,28 @@
           "team": "BLUE",
           "shape": "cylinder",
           "pos1": {
-            "x": -520,
+            "x": -540,
             "y": -64,
-            "z": -230
+            "z": -250
           },
           "pos2": {
-            "x": -440,
+            "x": -420,
             "y": 200,
-            "z": -150
+            "z": -130
           }
         },
         {
           "team": "RED",
           "shape": "cylinder",
           "pos1": {
-            "x": 460,
+            "x": 440,
             "y": -64,
-            "z": 130
+            "z": 110
           },
           "pos2": {
-            "x": 540,
+            "x": 560,
             "y": 200,
-            "z": 210
+            "z": 230
           }
         }
       ],
@@ -78,15 +78,127 @@
             "role": "SUPPLY",
             "x": -488,
             "y": 97,
-            "z": -208,
+            "z": -218,
             "yaw": 270,
             "surface": true
           },
           {
-            "role": "MRAP",
+            "role": "GROUND",
+            "x": -488,
+            "y": 97,
+            "z": -206,
+            "yaw": 270,
+            "surface": true
+          },
+          {
+            "role": "GROUND",
             "x": -488,
             "y": 97,
             "z": -196,
+            "yaw": 270,
+            "surface": true
+          },
+          {
+            "role": "GROUND",
+            "x": -488,
+            "y": 97,
+            "z": -184,
+            "yaw": 270,
+            "surface": true
+          },
+          {
+            "role": "GROUND",
+            "x": -488,
+            "y": 97,
+            "z": -174,
+            "yaw": 270,
+            "surface": true
+          },
+          {
+            "role": "GROUND",
+            "x": -488,
+            "y": 97,
+            "z": -162,
+            "yaw": 270,
+            "surface": true
+          },
+          {
+            "role": "GROUND",
+            "x": -499,
+            "y": 97,
+            "z": -218,
+            "yaw": 270,
+            "surface": true
+          },
+          {
+            "role": "GROUND",
+            "x": -499,
+            "y": 97,
+            "z": -206,
+            "yaw": 270,
+            "surface": true
+          },
+          {
+            "role": "GROUND",
+            "x": -499,
+            "y": 97,
+            "z": -196,
+            "yaw": 270,
+            "surface": true
+          },
+          {
+            "role": "GROUND",
+            "x": -499,
+            "y": 97,
+            "z": -184,
+            "yaw": 270,
+            "surface": true
+          },
+          {
+            "role": "GROUND",
+            "x": -499,
+            "y": 97,
+            "z": -174,
+            "yaw": 270,
+            "surface": true
+          },
+          {
+            "role": "GROUND",
+            "x": -499,
+            "y": 97,
+            "z": -162,
+            "yaw": 270,
+            "surface": true
+          },
+          {
+            "role": "GROUND",
+            "x": -510,
+            "y": 97,
+            "z": -218,
+            "yaw": 270,
+            "surface": true
+          },
+          {
+            "role": "GROUND",
+            "x": -510,
+            "y": 97,
+            "z": -206,
+            "yaw": 270,
+            "surface": true
+          },
+          {
+            "role": "AIR",
+            "x": -524,
+            "y": 97,
+            "z": -212,
+            "yaw": 270,
+            "surface": true
+          },
+          {
+            "role": "AIR",
+            "x": -524,
+            "y": 97,
+            "z": -198,
             "yaw": 270,
             "surface": true
           }
@@ -96,15 +208,127 @@
             "role": "SUPPLY",
             "x": 508,
             "y": 93,
-            "z": 152,
+            "z": 142,
             "yaw": 90,
             "surface": true
           },
           {
-            "role": "MRAP",
+            "role": "GROUND",
+            "x": 508,
+            "y": 93,
+            "z": 154,
+            "yaw": 90,
+            "surface": true
+          },
+          {
+            "role": "GROUND",
             "x": 508,
             "y": 93,
             "z": 164,
+            "yaw": 90,
+            "surface": true
+          },
+          {
+            "role": "GROUND",
+            "x": 508,
+            "y": 93,
+            "z": 176,
+            "yaw": 90,
+            "surface": true
+          },
+          {
+            "role": "GROUND",
+            "x": 508,
+            "y": 93,
+            "z": 186,
+            "yaw": 90,
+            "surface": true
+          },
+          {
+            "role": "GROUND",
+            "x": 508,
+            "y": 93,
+            "z": 198,
+            "yaw": 90,
+            "surface": true
+          },
+          {
+            "role": "GROUND",
+            "x": 519,
+            "y": 93,
+            "z": 142,
+            "yaw": 90,
+            "surface": true
+          },
+          {
+            "role": "GROUND",
+            "x": 519,
+            "y": 93,
+            "z": 154,
+            "yaw": 90,
+            "surface": true
+          },
+          {
+            "role": "GROUND",
+            "x": 519,
+            "y": 93,
+            "z": 164,
+            "yaw": 90,
+            "surface": true
+          },
+          {
+            "role": "GROUND",
+            "x": 519,
+            "y": 93,
+            "z": 176,
+            "yaw": 90,
+            "surface": true
+          },
+          {
+            "role": "GROUND",
+            "x": 519,
+            "y": 93,
+            "z": 186,
+            "yaw": 90,
+            "surface": true
+          },
+          {
+            "role": "GROUND",
+            "x": 519,
+            "y": 93,
+            "z": 198,
+            "yaw": 90,
+            "surface": true
+          },
+          {
+            "role": "GROUND",
+            "x": 530,
+            "y": 93,
+            "z": 142,
+            "yaw": 90,
+            "surface": true
+          },
+          {
+            "role": "GROUND",
+            "x": 530,
+            "y": 93,
+            "z": 154,
+            "yaw": 90,
+            "surface": true
+          },
+          {
+            "role": "AIR",
+            "x": 544,
+            "y": 93,
+            "z": 148,
+            "yaw": 90,
+            "surface": true
+          },
+          {
+            "role": "AIR",
+            "x": 544,
+            "y": 93,
+            "z": 162,
             "yaw": 90,
             "surface": true
           }
@@ -1463,7 +1687,15 @@
         "role": "GROUND",
         "x": -668,
         "y": 96,
-        "z": -40,
+        "z": -50,
+        "yaw": 270,
+        "surface": true
+      },
+      {
+        "role": "GROUND",
+        "x": -668,
+        "y": 96,
+        "z": -38,
         "yaw": 270,
         "surface": true
       },
@@ -1487,21 +1719,37 @@
         "role": "GROUND",
         "x": -668,
         "y": 96,
-        "z": 0,
+        "z": -2,
         "yaw": 270,
         "surface": true
       },
       {
         "role": "GROUND",
-        "x": -681,
+        "x": -668,
         "y": 96,
-        "z": -40,
+        "z": 10,
         "yaw": 270,
         "surface": true
       },
       {
         "role": "GROUND",
-        "x": -681,
+        "x": -680,
+        "y": 96,
+        "z": -50,
+        "yaw": 270,
+        "surface": true
+      },
+      {
+        "role": "GROUND",
+        "x": -680,
+        "y": 96,
+        "z": -38,
+        "yaw": 270,
+        "surface": true
+      },
+      {
+        "role": "GROUND",
+        "x": -680,
         "y": 96,
         "z": -26,
         "yaw": 270,
@@ -1509,7 +1757,7 @@
       },
       {
         "role": "GROUND",
-        "x": -681,
+        "x": -680,
         "y": 96,
         "z": -14,
         "yaw": 270,
@@ -1517,31 +1765,47 @@
       },
       {
         "role": "GROUND",
-        "x": -681,
+        "x": -680,
         "y": 96,
-        "z": 0,
+        "z": -2,
         "yaw": 270,
         "surface": true
       },
       {
         "role": "GROUND",
-        "x": -694,
+        "x": -680,
         "y": 96,
-        "z": -40,
+        "z": 10,
         "yaw": 270,
         "surface": true
       },
       {
-        "role": "AIR",
-        "x": -694,
+        "role": "GROUND",
+        "x": -692,
+        "y": 96,
+        "z": -50,
+        "yaw": 270,
+        "surface": true
+      },
+      {
+        "role": "GROUND",
+        "x": -692,
+        "y": 96,
+        "z": -38,
+        "yaw": 270,
+        "surface": true
+      },
+      {
+        "role": "GROUND",
+        "x": -692,
         "y": 96,
         "z": -26,
         "yaw": 270,
         "surface": true
       },
       {
-        "role": "AIR",
-        "x": -694,
+        "role": "GROUND",
+        "x": -692,
         "y": 96,
         "z": -14,
         "yaw": 270,
@@ -1549,9 +1813,65 @@
       },
       {
         "role": "AIR",
-        "x": -694,
+        "x": -706,
         "y": 96,
-        "z": 0,
+        "z": -42,
+        "yaw": 270,
+        "surface": true
+      },
+      {
+        "role": "AIR",
+        "x": -706,
+        "y": 96,
+        "z": -28,
+        "yaw": 270,
+        "surface": true
+      },
+      {
+        "role": "AIR",
+        "x": -706,
+        "y": 96,
+        "z": -12,
+        "yaw": 270,
+        "surface": true
+      },
+      {
+        "role": "AIR",
+        "x": -706,
+        "y": 96,
+        "z": 2,
+        "yaw": 270,
+        "surface": true
+      },
+      {
+        "role": "AIR",
+        "x": -721,
+        "y": 96,
+        "z": -42,
+        "yaw": 270,
+        "surface": true
+      },
+      {
+        "role": "AIR",
+        "x": -721,
+        "y": 96,
+        "z": -28,
+        "yaw": 270,
+        "surface": true
+      },
+      {
+        "role": "AIR",
+        "x": -721,
+        "y": 96,
+        "z": -12,
+        "yaw": 270,
+        "surface": true
+      },
+      {
+        "role": "AIR",
+        "x": -721,
+        "y": 96,
+        "z": 2,
         "yaw": 270,
         "surface": true
       }
@@ -1561,7 +1881,15 @@
         "role": "GROUND",
         "x": 668,
         "y": 93,
-        "z": 0,
+        "z": -10,
+        "yaw": 90,
+        "surface": true
+      },
+      {
+        "role": "GROUND",
+        "x": 668,
+        "y": 93,
+        "z": 2,
         "yaw": 90,
         "surface": true
       },
@@ -1585,21 +1913,37 @@
         "role": "GROUND",
         "x": 668,
         "y": 93,
-        "z": 40,
+        "z": 38,
         "yaw": 90,
         "surface": true
       },
       {
         "role": "GROUND",
-        "x": 681,
+        "x": 668,
         "y": 93,
-        "z": 0,
+        "z": 50,
         "yaw": 90,
         "surface": true
       },
       {
         "role": "GROUND",
-        "x": 681,
+        "x": 680,
+        "y": 93,
+        "z": -10,
+        "yaw": 90,
+        "surface": true
+      },
+      {
+        "role": "GROUND",
+        "x": 680,
+        "y": 93,
+        "z": 2,
+        "yaw": 90,
+        "surface": true
+      },
+      {
+        "role": "GROUND",
+        "x": 680,
         "y": 93,
         "z": 14,
         "yaw": 90,
@@ -1607,7 +1951,7 @@
       },
       {
         "role": "GROUND",
-        "x": 681,
+        "x": 680,
         "y": 93,
         "z": 26,
         "yaw": 90,
@@ -1615,31 +1959,47 @@
       },
       {
         "role": "GROUND",
-        "x": 681,
+        "x": 680,
         "y": 93,
-        "z": 40,
+        "z": 38,
         "yaw": 90,
         "surface": true
       },
       {
         "role": "GROUND",
-        "x": 694,
+        "x": 680,
         "y": 93,
-        "z": 0,
+        "z": 50,
         "yaw": 90,
         "surface": true
       },
       {
-        "role": "AIR",
-        "x": 694,
+        "role": "GROUND",
+        "x": 692,
+        "y": 93,
+        "z": -10,
+        "yaw": 90,
+        "surface": true
+      },
+      {
+        "role": "GROUND",
+        "x": 692,
+        "y": 93,
+        "z": 2,
+        "yaw": 90,
+        "surface": true
+      },
+      {
+        "role": "GROUND",
+        "x": 692,
         "y": 93,
         "z": 14,
         "yaw": 90,
         "surface": true
       },
       {
-        "role": "AIR",
-        "x": 694,
+        "role": "GROUND",
+        "x": 692,
         "y": 93,
         "z": 26,
         "yaw": 90,
@@ -1647,9 +2007,65 @@
       },
       {
         "role": "AIR",
-        "x": 694,
+        "x": 706,
         "y": 93,
-        "z": 40,
+        "z": -2,
+        "yaw": 90,
+        "surface": true
+      },
+      {
+        "role": "AIR",
+        "x": 706,
+        "y": 93,
+        "z": 12,
+        "yaw": 90,
+        "surface": true
+      },
+      {
+        "role": "AIR",
+        "x": 706,
+        "y": 93,
+        "z": 28,
+        "yaw": 90,
+        "surface": true
+      },
+      {
+        "role": "AIR",
+        "x": 706,
+        "y": 93,
+        "z": 42,
+        "yaw": 90,
+        "surface": true
+      },
+      {
+        "role": "AIR",
+        "x": 721,
+        "y": 93,
+        "z": -2,
+        "yaw": 90,
+        "surface": true
+      },
+      {
+        "role": "AIR",
+        "x": 721,
+        "y": 93,
+        "z": 12,
+        "yaw": 90,
+        "surface": true
+      },
+      {
+        "role": "AIR",
+        "x": 721,
+        "y": 93,
+        "z": 28,
+        "yaw": 90,
+        "surface": true
+      },
+      {
+        "role": "AIR",
+        "x": 721,
+        "y": 93,
+        "z": 42,
         "yaw": 90,
         "surface": true
       }

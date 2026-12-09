@@ -26,18 +26,38 @@ def _point(name, x, z, r, bp, rp):
     return d
 
 
+# Площадки техники: одна машина на площадку (DivisionPlan). Наземные GROUND/AIR — универсальные: дивизия ставит
+# на них свои машины по кругу ролей. Самая большая дивизия — 14 наземных и 7 воздушных, берём с запасом.
+MAIN_ROLES = ["GROUND"] * 16 + ["AIR"] * 8
+# «Плацдарм» берёт лёгкую дивизию (DivisionPlan.sizeFor): до 14 наземных и 2 воздушных; снабжение — своим слотом
+MICRO_ROLES = ["SUPPLY"] + ["GROUND"] * 13 + ["AIR"] * 2
+# «Разминка» — 2 MRAP и транспорт (AGENTS.md)
+WARM_ROLES = ["MRAP", "MRAP", "TRANSPORT"]
+
+
 def _pads(plan, cx, cz, roles, toward_x, spacing=13):
-    """Площадки рядами поперёк направления на врага (toward_x: +1 восток, -1 запад)."""
+    """Площадки рядами поперёк направления на врага (toward_x: +1 восток, -1 запад): наземные — сеткой у центра,
+    вертолётные — своими рядами позади (шире: винты)."""
     out = []
     yaw = 270 if toward_x > 0 else 90
-    n = len(roles)
-    cols = 4
-    for i, role in enumerate(roles):
-        row, col = divmod(i, cols)
-        x = cx - toward_x * (row * spacing + 8)
-        z = cz + (col - (cols - 1) / 2) * spacing
-        x, z = int(round(x)), int(round(z))
+    ground = [r for r in roles if r != "AIR"]
+    air = [r for r in roles if r == "AIR"]
+    gcols = 6 if len(ground) > 8 else 4
+    gs = spacing - 1 if len(ground) > 8 else spacing
+    acols, as_ = 4, 15
+    rows_g = (len(ground) + gcols - 1) // gcols
+
+    def add(role, u, v):
+        x, z = int(round(cx - toward_x * u)), int(round(cz + v))
         out.append({"role": role, "x": x, "y": plan.height_at(x, z) + 1, "z": z, "yaw": yaw, "surface": True})
+
+    for i, role in enumerate(ground):
+        row, col = divmod(i, gcols)
+        add(role, row * gs + 8, (col - (gcols - 1) / 2) * gs)
+    back = (rows_g - 1) * gs + 8 + 14 if ground else 8
+    for i, role in enumerate(air):
+        row, col = divmod(i, acols)
+        add(role, back + row * as_, (col - (acols - 1) / 2) * as_)
     return out
 
 
@@ -58,7 +78,7 @@ def build_config(spec, plan) -> dict:
         toward = 1 if x < 0 else -1
         teams[team] = {"faction": "ukraine" if team == "BLUE" else "russia", "tickets": 800,
                        "spawn": {"dimension": "minecraft:overworld", "x": x, "y": plan.height_at(x, z) + 1, "z": z}}
-        pads[team] = _pads(plan, x, z, ["GROUND"] * 9 + ["AIR"] * 3, toward)
+        pads[team] = _pads(plan, x, z, MAIN_ROLES, toward)
     # линии AAS / «Вторжения» (свободные паттерны: лобби берёт случайную, слой может закрепить свою)
     lanes = []
     for lname, names in spec.LANES.items():
@@ -73,11 +93,11 @@ def build_config(spec, plan) -> dict:
     for team in ("BLUE", "RED"):
         x, z, r = spec.MICRO[team]
         mz = {"team": team}
-        mz.update(_cyl(x, z, 40))
+        mz.update(_cyl(x, z, max(40, r + 6)))
         micro["mainZones"].append(mz)
         micro["spawns"][team] = {"dimension": "minecraft:overworld", "x": x, "z": z}
         toward = 1 if x < 0 else -1
-        micro["vehicleSpawners"][team] = _pads(plan, x, z, ["SUPPLY", "MRAP"], toward, spacing=12)
+        micro["vehicleSpawners"][team] = _pads(plan, x, z, MICRO_ROLES, toward, spacing=12)
     # «Разминка»
     wp = spec.WARMUP
     n = wp["point"]
@@ -91,7 +111,7 @@ def build_config(spec, plan) -> dict:
         warm["mainZones"].append(mz)
         warm["spawns"][team] = {"dimension": "minecraft:overworld", "x": x, "z": z}
         toward = 1 if x < 0 else -1
-        warm["vehicleSpawners"][team] = _pads(plan, x, z, ["MRAP", "MRAP", "TRANSPORT"], toward, spacing=12)
+        warm["vehicleSpawners"][team] = _pads(plan, x, z, WARM_ROLES, toward, spacing=12)
     bx = (wp["BLUE"][0] + wp["RED"][0]) // 2
     bz = (wp["BLUE"][1] + wp["RED"][1]) // 2
     warm["mapBounds"] = {"centerX": bx, "centerZ": bz, "sizeBlocks": wp["size"]}
