@@ -36,6 +36,13 @@
    владельца; `NightShelf`, причины и где остановились — `LAYERS_PLAN` §6); Starlight глушит вспышки `tacz_x_guns_lights_addon`; профиль `spark` матча на 90 игроков; сообщение автору
    Tactical Movement о мусоре `STDOUT` (`Events:render:150`) в логе клиента.
 3. Проверить на проде таймаут входа (`fix(net)`): переход лобби → матч с полной сборкой у игроков на слабых ПК.
+4. **Единый стиль и нормальный бэкенд (09.12, «всё сам»)** — планы `docs/DESIGN_SYSTEM_PLAN.md` (фронт: игра, сайт,
+   боты, иконки) и `docs/BACKEND_NORMALIZE_PLAN.md` (core, `CoreApi`, сеть, боты), стиль кланов/пати —
+   `docs/CLAN_PARTY_STYLE_PLAN.md`, инвентарь — `docs/INVENTORY_UX_PLAN.md`. Сделано: утечка секретов профиля, белый
+   список чтения сессии, защита админ-путей, текст исключений, повтор наград матча без задвоения (`Idempotency-Key`),
+   сроки банов, цвета сайта и ботов как в игре, канал «обращения», `UIStatus`, правила стиля кланов в pwp-logic.
+   Дальше: выбор варианта «Сообщества» по снимкам (`docs/ui-mocks/community.md`) → `SocialHubScreen`; единый конверт
+   ошибок core и `CoreApi.parse`; версия миграций; пакеты warfare в сеть v2; токены `design/tokens.json`.
 
 ## Состояние (✅ сделано в коде)
 Что сделано по датам и почему — `git log`.
@@ -406,6 +413,9 @@
   `player_role_time`; в `faction_divisions` добавлены колонки `max_fobs`, `supply_bonus`, `start_tickets`).
 
 ## Сделать владельцу (вне репо)
+- **Discord:** `py -3 bots/discord_setup.py --apply` — каналы «🎫・обращения», «📊・статус», «⚔・статус-матча»
+  переименуются (старые имена в `aliases`, ничего не удаляется); core и боты пересобрать/перезапустить (защита
+  профиля, повтор наград).
 - **Моды SBW/TaCZ (стенд обновлён 28.11):** SBW 0.8.9.2, TaCZ 1.2.0-hotfix, tacz-tweaks 2.15.0, taczaddon 1.2.0-hotfix,
   guns lights 2.9.0, lrtactical 0.4.4, FCP 2.0.0, superb_extras 1.1.2, uncomplicated-fpv 1.0.2, drone hud 2.1, sbwchunkload 2.4.1;
   убраны несовместимые `sbw_ew_addon` 1.1.1, `taczadditions` 1.3.6, MCSP 1.0.10. FCP решён (29.11, разрешение автора) — можно
