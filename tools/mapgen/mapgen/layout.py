@@ -155,7 +155,9 @@ class Builder:
         p.surf[hard] = ids[sel][hard]
         p.sub[sl > steep * 0.8] = p.pal.id(cl[0])
         p.plants[hard] = 0.05
-        midm = free & (sl > mid) & ~hard & (r < 0.45)
+        if p.theme.get("strata"):
+            p.bare[hard] = True  # обрыв — пласты мела полосами по высоте
+        midm = free & (sl > mid) & ~hard & (r < 0.2)
         p.surf[midm] = p.pal.id("coarse_dirt")
         p.plants[free & (sl > mid) & ~hard] *= 0.6
         self.slope = sl

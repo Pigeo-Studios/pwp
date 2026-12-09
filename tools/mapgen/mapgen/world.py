@@ -42,6 +42,8 @@ class Plan:
         self.h = np.zeros((n, n), dtype=np.float32)
         self.surf = np.full((n, n), self.pal.id(theme["surface"]), dtype=np.uint16)
         self.sub = np.full((n, n), self.pal.id(theme["subsurface"]), dtype=np.uint16)
+        # голая порода: верх колонки (поверхность и подпочва) — пласты по высоте, а не surf/sub (обрывы полосами)
+        self.bare = np.zeros((n, n), dtype=bool)
         self.water = np.zeros((n, n), dtype=np.int16)
         self.zone = np.zeros((n, n), dtype=np.uint8)
         self.plants = np.ones((n, n), dtype=np.float32)  # плотность травы/цветов 0..1
@@ -164,6 +166,10 @@ class Plan:
         vol[m] = np.broadcast_to(sub[None], vol.shape)[m]
         m = y == hh
         vol[m] = np.broadcast_to(surf[None], vol.shape)[m]
+        bare = self.bare[sl]
+        if bare.any():
+            m = (y > hh - 4) & (y <= hh) & bare[None]
+            vol[m] = np.broadcast_to(self._rock_by_y()[:, None, None], vol.shape)[m]
         wid = pal.id("water[level=0]")
         m = (y > hh) & (y <= water[None])
         vol[m] = wid
