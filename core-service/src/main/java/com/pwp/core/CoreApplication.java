@@ -93,6 +93,9 @@ public class CoreApplication {
         com.pwp.core.api.Idempotency.install(app, new com.pwp.core.db.IdempotencyRepository());
 
         app.get("/api/v1/health", ctx -> ctx.json(java.util.Map.of("status", "ok")));
+        // какие миграции не применились при старте (пусто — схема полная); права — verifyAdmin выше
+        app.get("/api/v1/admin/schema", ctx -> ctx.json(com.pwp.core.model.ApiResponse.ok(
+                java.util.Map.of("problems", com.pwp.core.db.DatabaseManager.schemaProblems()))));
         app.get("/api/v1/version", ctx -> ctx.json(java.util.Map.of(
             "launcher", projectVersion,
             "server", projectVersion,

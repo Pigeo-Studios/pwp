@@ -39,6 +39,18 @@ public class DatabaseManager {
         log.info("Database pool initialized: {}:{}/{}", cfg.host, cfg.port, cfg.name);
 
         createTables();
+        if (!SCHEMA_PROBLEMS.isEmpty()) {
+            // раньше такие ошибки уходили в warn и core молча работал на неполной схеме
+            log.error("Схема БД неполная: не применено миграций — {} (список — GET /api/v1/admin/schema): {}",
+                    SCHEMA_PROBLEMS.size(), SCHEMA_PROBLEMS);
+        }
+    }
+
+    /** Миграции, упавшие не по «уже есть» (таблица/колонка/ключ): схема неполная, смотреть лог. */
+    private static final java.util.List<String> SCHEMA_PROBLEMS = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    public static java.util.List<String> schemaProblems() {
+        return java.util.List.copyOf(SCHEMA_PROBLEMS);
     }
 
     private static void createTables() {
@@ -751,7 +763,8 @@ public class DatabaseManager {
             try { s.execute("ALTER TABLE donation_transactions ADD UNIQUE KEY uq_donation_payment (payment_id)"); }
             catch (Exception e) { migrationFailed(e); }
         } catch (Exception e) {
-            log.warn("Could not create tables (may already exist): {}", e.getMessage());
+            log.error("Таблицы не созданы: {}", e.getMessage(), e);
+            SCHEMA_PROBLEMS.add("createTables: " + e.getMessage());
         }
     }
 
@@ -921,5 +934,6 @@ public class DatabaseManager {
             }
         }
         log.warn("DatabaseManager.createTables: миграция не применена: {}", e.getMessage());
+        SCHEMA_PROBLEMS.add(String.valueOf(e.getMessage()));
     }
 }
