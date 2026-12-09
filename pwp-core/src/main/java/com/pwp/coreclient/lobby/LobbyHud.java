@@ -48,6 +48,8 @@ public final class LobbyHud {
     private static LobbyStatePacket last;
     private static long lastAt;
     private static int prevPhase = -1;
+    /** «Игрок на стрельбище лобби» (ставит pwp-game по раскладке LobbyRange); нет — все в хабе. */
+    private static volatile java.util.function.BooleanSupplier rangeCheck = () -> false;
 
     private LobbyHud() {}
 
@@ -67,9 +69,29 @@ public final class LobbyHud {
         e.registerAboveAll("pwp_lobby_hint", (gui, g, pt, w, h) -> renderHud(g, w));
     }
 
+    /** Проверка «на стрельбище» (pwp-game): такому игроку меню само не открывается ({@code LobbyQuiet}). */
+    public static void setRangeCheck(java.util.function.BooleanSupplier check) {
+        rangeCheck = check == null ? () -> false : check;
+    }
+
+    /** Мы на лобби и стоим на стрельбище (пехота, танкодром). */
+    public static boolean atRange() {
+        try {
+            return isOnLobby() && rangeCheck.getAsBoolean();
+        } catch (RuntimeException e) {
+            com.pwp.api.util.LogOnce.warn(LOG, "LobbyHud:range", "Проверка «на стрельбище» упала", e);
+            return false;
+        }
+    }
+
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(LobbyHud.class);
+
     /** Приём состояния лобби (главный поток): тост/автооткрытие при старте голосования. */
     public static void onState(LobbyStatePacket pkt) {
         boolean voteStarted = prevPhase != -1 && isVotePhase(pkt.phase) && !isVotePhase(prevPhase);
+        boolean matchStarted = prevPhase != -1
+                && pkt.phase == LobbyStatePacket.PHASE_MATCH_PLAYING
+                && prevPhase != LobbyStatePacket.PHASE_MATCH_PLAYING;
         prevPhase = pkt.phase;
         last = pkt;
         lastAt = System.currentTimeMillis();
@@ -80,8 +102,17 @@ public final class LobbyHud {
                     Component.translatable("pwp_core.lobby.hint.vote_started", keyName()),
                     UIToast.Kind.INFO,
                     TOAST_MS);
-            // автооткрытие — только если игрок не в другом экране (чат, инвентарь, пауза…)
-            if (Minecraft.getInstance().screen == null) PWPLobbyScreen.openManually(pkt);
+            // автооткрытие — только если игрок не в другом экране (чат, инвентарь, пауза…) и не стреляет на стрельбище
+            if (Minecraft.getInstance().screen == null && com.pwp.api.lobby.LobbyQuiet.autoOpen(atRange()))
+                PWPLobbyScreen.openManually(pkt);
+        }
+        // со стрельбища без голоса в матч не перебрасывает (LobbyQuiet) — сказать один раз, как войти
+        if (matchStarted && atRange()) {
+            UIToast.show(
+                    "lobby_match_started",
+                    Component.translatable("pwp_core.lobby.hint.match_started_range", keyName()),
+                    UIToast.Kind.INFO,
+                    TOAST_MS);
         }
     }
 
@@ -169,12 +200,17 @@ public final class LobbyHud {
         Component prep = prepLine(last);
         Component base = voting
                 ? Component.translatable("pwp_core.lobby.hint.voting", keyName(), last.remainingSeconds)
-                : last.phase == LobbyStatePacket.PHASE_IDLE
-                                && last.minPlayers > 0
-                                && last.onlinePlayers < last.minPlayers
-                        ? Component.translatable(
-                                "pwp_core.lobby.hint.waiting_players", keyName(), last.onlinePlayers, last.minPlayers)
-                        : Component.translatable("pwp_core.lobby.hint.open", keyName());
+                : last.phase == LobbyStatePacket.PHASE_MATCH_PLAYING && atRange()
+                        ? Component.translatable("pwp_core.lobby.hint.match_running", keyName())
+                        : last.phase == LobbyStatePacket.PHASE_IDLE
+                                        && last.minPlayers > 0
+                                        && last.onlinePlayers < last.minPlayers
+                                ? Component.translatable(
+                                        "pwp_core.lobby.hint.waiting_players",
+                                        keyName(),
+                                        last.onlinePlayers,
+                                        last.minPlayers)
+                                : Component.translatable("pwp_core.lobby.hint.open", keyName());
         Component text = prep == null ? base : base.copy().append(" · ").append(prep);
         boolean failed = last.prepState == LobbyStatePacket.PREP_FAILED;
         var font = mc.font;

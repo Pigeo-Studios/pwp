@@ -175,6 +175,8 @@ public final class LobbyRangeService {
     @SubscribeEvent
     public static void onStarted(ServerStartedEvent e) {
         if (!active()) return;
+        // «тихое стрельбище»: кто на пехоте или танкодроме, того лобби не дёргает (LobbyQuiet)
+        com.pwp.api.lobby.LobbyPresence.install(p -> plan != null && LobbyRange.atRange(p.getX(), p.getZ()));
         try {
             prepare(e.getServer().overworld());
         } catch (RuntimeException ex) {
@@ -184,6 +186,7 @@ public final class LobbyRangeService {
 
     @SubscribeEvent
     public static void onStopped(ServerStoppedEvent e) {
+        com.pwp.api.lobby.LobbyPresence.install(null);
         plan = null;
         repairArea = 0;
         repairCursor = 0;

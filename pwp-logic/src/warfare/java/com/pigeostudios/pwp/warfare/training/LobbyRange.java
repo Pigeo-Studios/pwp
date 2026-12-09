@@ -402,6 +402,16 @@ public final class LobbyRange {
         return new double[] {0.5, TANK_FIRE_Z + 0.5};
     }
 
+    /**
+     * Игрок на стрельбище — в зоне пехоты или танкодрома (хаб и тропы — нет). Правило «тихого стрельбища»
+     * ({@code com.pwp.api.lobby.LobbyQuiet}): такого лобби не дёргает. Границы зон от высоты земли не зависят.
+     */
+    public static boolean atRange(double x, double z) {
+        int bx = (int) Math.floor(x), bz = (int) Math.floor(z);
+        return (bx >= infMinX() && bx <= infMaxX() && bz >= infMinZ() && bz <= infMaxZ())
+                || (bx >= tankMinX() && bx <= tankMaxX() && bz >= tankMinZ() && bz <= tankMaxZ());
+    }
+
     /** Машина ещё на танкодроме (с запасом {@link #TANK_LEAVE_MARGIN}). */
     public static boolean inTankZone(double x, double z) {
         return x >= tankMinX() - TANK_LEAVE_MARGIN

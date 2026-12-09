@@ -2195,6 +2195,8 @@
     "gui.pwpwarfare.vehicle_menu.range.reset.detail": "A fresh vehicle appears on its pad right away",
     "pwpwarfare.range.hit": "Hit: %s m",
     "pwpwarfare.range.hit_hull": "Hit: %s m, −%s HP",
+    "pwpwarfare.range.hits": "Hits: %s · %s m",
+    "pwpwarfare.range.hits_hull": "Hits: %s · %s m · −%s HP",
     "pwpwarfare.range.destroyed": "Target destroyed at %s m — new one in %s s",
     "pwpwarfare.range.no_mount": "That's a target — you can't get in",
     "pwpwarfare.range.menu_denied": "Quick repair works only on the range and on your team's vehicle",

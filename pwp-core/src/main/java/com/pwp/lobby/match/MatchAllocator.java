@@ -559,7 +559,10 @@ public class MatchAllocator {
 
     private static void broadcast(Component c) {
         var server = ServerLifecycleHooks.getCurrentServer();
-        if (server != null) server.getPlayerList().getPlayers().forEach(p -> p.sendSystemMessage(c, false));
+        if (server != null)
+            server.getPlayerList().getPlayers().forEach(p -> {
+                if (LobbyMod.hearsCycle(p)) p.sendSystemMessage(c, false);
+            });
     }
 
     // ====== Подключение к матчу ======
@@ -661,11 +664,25 @@ public class MatchAllocator {
 
         // Локальные игроки получают LAN-адрес сервера (NAT-loopback роутера
         // теряет обратные пакеты после первого соединения), внешние — домен
+        int moved = 0;
+        int stayed = 0;
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             if (!lobbyPlayers.contains(player.getStringUUID())) continue;
+            // на стрельбище и не голосовал — стреляет дальше; вход — «Играть» в меню лобби (LobbyQuiet)
+            if (!com.pwp.api.lobby.LobbyQuiet.autoTransfer(
+                    com.pwp.api.lobby.LobbyPresence.atRange(player), LobbyMod.votedThisCycle(player.getUUID()))) {
+                stayed++;
+                continue;
+            }
             connectPlayerToMatch(player, mi, TransferHosts.resolveTransferHost(player));
+            moved++;
         }
-        log.info("Transferring {} players to match {} on port {}", lobbyPlayers.size(), mi.mapName, mi.port);
+        log.info(
+                "Transferring {} players to match {} on port {} ({} stay at the range)",
+                moved,
+                mi.mapName,
+                mi.port,
+                stayed);
     }
 
     private static final long STOP_TIMEOUT_MS = MatchStopTiming.lobbyKillAfterMs();

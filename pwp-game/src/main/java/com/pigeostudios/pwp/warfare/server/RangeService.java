@@ -11,6 +11,7 @@ import com.pigeostudios.pwp.warfare.layout.MapLayoutCodec;
 import com.pigeostudios.pwp.warfare.layout.ModeLayout;
 import com.pigeostudios.pwp.warfare.layout.Team;
 import com.pigeostudios.pwp.warfare.network.PacketHandler;
+import com.pigeostudios.pwp.warfare.training.HitStreak;
 import com.pigeostudios.pwp.warfare.training.LobbyRange;
 import com.pigeostudios.pwp.warfare.training.RangeConfig;
 import com.pigeostudios.pwp.warfare.training.RangeCourse;
@@ -81,6 +82,9 @@ public final class RangeService {
 
     private static final List<Target> TARGETS = new ArrayList<>();
     private static final Set<UUID> LIVE = new HashSet<>();
+    /** Стрелок → серия попаданий: одна плашка на очередь, а не на каждую пулю ({@link HitStreak}). */
+    private static final Map<UUID, HitStreak> STREAKS = new HashMap<>();
+
     private static boolean loaded;
 
     private RangeService() {}
@@ -123,6 +127,7 @@ public final class RangeService {
         long now = GameClock.serverTicks(server);
         if (now % COURSE_PERIOD == 0) courses(level, data, now, training);
         targets(level, data, now);
+        streaks(server, now);
     }
 
     @SubscribeEvent
@@ -132,6 +137,7 @@ public final class RangeService {
         CREW.clear();
         TARGETS.clear();
         LIVE.clear();
+        STREAKS.clear();
         loaded = false;
     }
 
@@ -376,12 +382,16 @@ public final class RangeService {
             if (t.respawnAt == 0) {
                 t.respawnAt = now + RangeTargets.RESPAWN_TICKS;
                 ServerPlayer shooter = lastShooter(level, en);
-                if (shooter != null)
+                if (shooter != null) {
                     PlayerFeedback.info(
                             shooter,
                             "pwpwarfare.range.destroyed",
                             distance(shooter, en),
                             RangeTargets.RESPAWN_TICKS / 20);
+                    // хвост серии попаданий не перебивает «Цель уничтожена»
+                    HitStreak s = STREAKS.get(shooter.getUUID());
+                    if (s != null) s.shown(now);
+                }
             }
             if (now >= t.respawnAt) {
                 removeTarget(en);
@@ -392,9 +402,7 @@ public final class RangeService {
         float hp = health(en);
         if (t.lastHp >= 0 && hp < t.lastHp - 0.5F) {
             ServerPlayer shooter = lastShooter(level, en);
-            if (shooter != null)
-                PlayerFeedback.info(
-                        shooter, "pwpwarfare.range.hit_hull", distance(shooter, en), Math.round(t.lastHp - hp));
+            if (shooter != null) streakHit(shooter, en, Math.round(t.lastHp - hp), now);
         }
         t.lastHp = hp;
         t.respawnAt = 0;
@@ -437,7 +445,42 @@ public final class RangeService {
         if (e.getEntity().level().isClientSide()) return;
         if (!WarfareData.of(e.getEntity()).getBoolean(WarfareKeys.RANGE_TARGET)) return;
         ServerPlayer shooter = DamageOwner.of(e.getSource(), e.getEntity().getServer());
-        if (shooter != null) PlayerFeedback.info(shooter, "pwpwarfare.range.hit", distance(shooter, e.getEntity()));
+        if (shooter != null) streakHit(shooter, e.getEntity(), 0, GameClock.serverTicks(shooter.getServer()));
+    }
+
+    // ================================================================ плашки попаданий
+
+    private static void streakHit(ServerPlayer shooter, Entity target, int damage, long now) {
+        HitStreak s = STREAKS.computeIfAbsent(shooter.getUUID(), k -> new HitStreak());
+        s.hit(now, distance(shooter, target), damage);
+        if (s.due(now)) show(shooter, s, now);
+    }
+
+    /** Хвост очереди (попадание под паузой плашки) — показать, когда пауза прошла; кончившиеся серии — забыть. */
+    private static void streaks(MinecraftServer server, long now) {
+        if (STREAKS.isEmpty()) return;
+        for (var it = STREAKS.entrySet().iterator(); it.hasNext(); ) {
+            var e = it.next();
+            HitStreak s = e.getValue();
+            if (s.due(now)) {
+                ServerPlayer p = server.getPlayerList().getPlayer(e.getKey());
+                if (p != null) show(p, s, now);
+                else s.shown(now);
+            }
+            if (s.idle(now)) it.remove();
+        }
+    }
+
+    private static void show(ServerPlayer p, HitStreak s, long now) {
+        s.shown(now);
+        if (s.hits() <= 1) {
+            if (s.damage() > 0) PlayerFeedback.info(p, "pwpwarfare.range.hit_hull", s.distance(), s.damage());
+            else PlayerFeedback.info(p, "pwpwarfare.range.hit", s.distance());
+        } else if (s.damage() > 0) {
+            PlayerFeedback.info(p, "pwpwarfare.range.hits_hull", s.hits(), s.distance(), s.damage());
+        } else {
+            PlayerFeedback.info(p, "pwpwarfare.range.hits", s.hits(), s.distance());
+        }
     }
 
     /** В мишень не садятся (это корпус для стрельбы, а не машина). */

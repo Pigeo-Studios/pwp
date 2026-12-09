@@ -2195,6 +2195,8 @@
     "gui.pwpwarfare.vehicle_menu.range.reset.detail": "Новая машина встанет на площадке сразу",
     "pwpwarfare.range.hit": "Попадание: %s м",
     "pwpwarfare.range.hit_hull": "Попадание: %s м, −%s прочности",
+    "pwpwarfare.range.hits": "Попаданий: %s · %s м",
+    "pwpwarfare.range.hits_hull": "Попаданий: %s · %s м · −%s прочности",
     "pwpwarfare.range.destroyed": "Цель уничтожена с %s м — новая через %s с",
     "pwpwarfare.range.no_mount": "Это мишень — в неё не сесть",
     "pwpwarfare.range.menu_denied": "Быстрый ремонт — только на стрельбище и у своей машины",

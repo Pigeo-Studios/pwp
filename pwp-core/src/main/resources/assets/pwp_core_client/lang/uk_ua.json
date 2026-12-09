@@ -924,6 +924,8 @@
     "key.categories.pwp": "PWP",
     "pwp_core.lobby.hint.open": "[%s] Меню лобі",
     "pwp_core.lobby.hint.voting": "Триває голосування — [%s] · %s с",
+    "pwp_core.lobby.hint.match_started_range": "Бій почався — [%s] → «У бій», щоб увійти. Зі стрільбища без голосу не перекидаємо",
+    "pwp_core.lobby.hint.match_running": "[%s] Іде бій — увійти з меню лобі",
     "pwp_core.lobby.hint.vote_started": "Почалося голосування — натисніть [%s]",
     "pwp_core.pause.disconnect": "Від'єднатися",
     "pwp_core.pause.save_quit": "Зберегти і вийти в меню",

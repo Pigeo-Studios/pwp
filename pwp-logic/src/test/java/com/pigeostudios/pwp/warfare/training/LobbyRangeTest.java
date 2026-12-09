@@ -22,6 +22,22 @@ class LobbyRangeTest {
     // ------------------------------------------------------------ зоны
 
     @Test
+    void atRangeMatchesZones() {
+        for (Zone z : Zone.values()) {
+            double[] at = R.spawn(z);
+            assertEquals(z != Zone.HUB, LobbyRange.atRange(at[0], at[2]), "точка переноса: " + z);
+        }
+        // каждая клетка: «на стрельбище» ровно там, где зона пехоты или танкодрома
+        for (Area a : R.areas())
+            for (int x = a.x0(); x <= a.x1(); x += 3)
+                for (int z = a.z0(); z <= a.z1(); z += 3) {
+                    Zone zone = R.zoneAt(x, z);
+                    assertEquals(zone == Zone.INFANTRY || zone == Zone.TANKS, LobbyRange.atRange(x + 0.5, z + 0.5));
+                }
+        assertFalse(LobbyRange.atRange(0.5, 0.5), "хаб");
+    }
+
+    @Test
     void zonesApartAndHubBetween() {
         assertTrue(LobbyRange.infMinZ() > LobbyRange.HUB_HALF + 50, "пехота далеко от хаба");
         assertTrue(LobbyRange.tankMaxZ() < -LobbyRange.HUB_HALF - 50, "танкодром далеко от хаба, с другой стороны");

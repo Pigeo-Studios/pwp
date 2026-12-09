@@ -37,6 +37,11 @@ public final class WarfareHubEntries {
 
     public static void register() {
         WarfareHubTiles.register();
+        // «тихое стрельбище» (LobbyQuiet): на пехоте и танкодроме меню лобби само не всплывает
+        LobbyHud.setRangeCheck(() -> {
+            var p = Minecraft.getInstance().player;
+            return p != null && com.pigeostudios.pwp.warfare.training.LobbyRange.atRange(p.getX(), p.getZ());
+        });
         PwpHub.register(
                 PwpHub.Section.PLAY,
                 "deploy",

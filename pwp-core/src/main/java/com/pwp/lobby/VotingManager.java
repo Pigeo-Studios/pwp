@@ -69,6 +69,7 @@ public class VotingManager {
             return "pwp_core.admin.lobby.error.no_maps";
         }
         announceSeeding(layers, online, below);
+        LobbyMod.newCycle();
         active = true;
         finished = false;
         accelerated = false;
@@ -147,6 +148,7 @@ public class VotingManager {
         if (mapName.equals(current)) return false;
         votes.put(playerUuid, mapName);
         com.pwp.coreserver.metrics.FunnelEvents.record(playerUuid, com.pwp.api.progress.Funnel.Step.VOTE);
+        LobbyMod.noteVote(playerUuid);
         lastVoteAt = GameClock.realMillis();
 
         int total = votes.size();

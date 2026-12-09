@@ -1128,11 +1128,40 @@ public class LobbyMod {
                                 }))));
     }
 
+    /**
+     * Строка цикла лобби (голосования, таймеры, итоги, запуск матча) в чат — всем, кроме тех, кто на стрельбище
+     * ({@link com.pwp.api.lobby.LobbyQuiet#cycleChat}): им фаза и таймер видны в плашке HUD.
+     */
     public static void serverBroadcast(Component msg) {
         var server = ServerLifecycleHooks.getCurrentServer();
         if (server != null) {
-            server.getPlayerList().getPlayers().forEach(p -> p.sendSystemMessage(msg, false));
+            server.getPlayerList().getPlayers().forEach(p -> {
+                if (hearsCycle(p)) p.sendSystemMessage(msg, false);
+            });
         }
+    }
+
+    /** Слать ли игроку строки цикла лобби в чат (на стрельбище — нет, {@link com.pwp.api.lobby.LobbyQuiet}). */
+    public static boolean hearsCycle(ServerPlayer p) {
+        return com.pwp.api.lobby.LobbyQuiet.cycleChat(com.pwp.api.lobby.LobbyPresence.atRange(p));
+    }
+
+    /** Голосовавшие в текущем цикле (карта, режим, стороны): их перебрасывает в матч и со стрельбища. */
+    private static final Set<UUID> CYCLE_VOTERS = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /** Игрок проголосовал в этом цикле. */
+    public static void noteVote(UUID uuid) {
+        CYCLE_VOTERS.add(uuid);
+    }
+
+    /** Голосовал ли игрок в текущем цикле. */
+    public static boolean votedThisCycle(UUID uuid) {
+        return CYCLE_VOTERS.contains(uuid);
+    }
+
+    /** Новый цикл (голосование за карту началось) — прошлые голоса не в счёт. */
+    public static void newCycle() {
+        CYCLE_VOTERS.clear();
     }
 
     /** «[PWP] текст» из lang: префикс жёлтый, текст цвета color, аргументы-не-компоненты — жёлтые. */
@@ -1282,6 +1311,7 @@ public class LobbyMod {
         if (modeName.equals(current)) return;
         modeVotes.put(playerUuid, modeName);
         com.pwp.coreserver.metrics.FunnelEvents.record(playerUuid, com.pwp.api.progress.Funnel.Step.VOTE);
+        noteVote(playerUuid);
         modeLastVoteAt = GameClock.realMillis();
         broadcastLobbyState();
     }

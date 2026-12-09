@@ -924,6 +924,8 @@
     "key.categories.pwp": "PWP",
     "pwp_core.lobby.hint.open": "[%s] Lobby menu",
     "pwp_core.lobby.hint.voting": "Voting in progress — [%s] · %s s",
+    "pwp_core.lobby.hint.match_started_range": "The battle has started — [%s] → “Join Battle” to join. You stay at the range unless you voted",
+    "pwp_core.lobby.hint.match_running": "[%s] Battle in progress — join from the lobby menu",
     "pwp_core.lobby.hint.vote_started": "Voting has started — press [%s]",
     "pwp_core.pause.disconnect": "Disconnect",
     "pwp_core.pause.save_quit": "Save and quit to menu",

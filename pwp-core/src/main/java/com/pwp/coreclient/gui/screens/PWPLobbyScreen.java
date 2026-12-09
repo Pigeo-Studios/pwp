@@ -147,6 +147,10 @@ public class PWPLobbyScreen extends Screen {
                         && (isMatchPhase(pkt.phase) || (isVotePhase(pkt.phase) && hasVotedInPhase(pkt)));
             }
             lastSeenPhase = pkt.phase;
+            // на стрельбище меню само не всплывает — только клавишей (LobbyQuiet)
+            if (open && !com.pwp.api.lobby.LobbyQuiet.autoOpen(com.pwp.coreclient.lobby.LobbyHud.atRange())) {
+                open = false;
+            }
             if (open) {
                 ensureOpenOrCreate(s -> s.applyState(pkt, false));
             }
