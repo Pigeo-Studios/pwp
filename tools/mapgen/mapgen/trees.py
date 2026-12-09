@@ -144,7 +144,28 @@ def bush(pal, rng, kind=None):
     return s
 
 
-TREES = {"oak": oak, "birch": birch, "apple": apple, "poplar": poplar, "spruce": spruce, "willow": willow,
+def acacia(pal, rng):
+    """Белая акация степных сёл: наклонный ствол, раскидистая плоская крона."""
+    h = rng.randint(4, 6)
+    r = rng.uniform(2.6, 3.6)
+    R = int(r) + 3
+    s = Struct(pal, 2 * R + 1, 2 * R + 1, h + 5, 0)
+    c = R
+    dx, dz = rng.choice([(1, 0), (-1, 0), (0, 1), (0, -1)])
+    x, z = c, c
+    for y in range(h):
+        if y == h // 2 + 1:
+            x, z = x + dx, z + dz
+        s.set(x, y, z, LOG.format(w="acacia"))
+    _blob(s, x, h, z, r, 1.3, r, leaf("acacia"), rng, holes=0.18)
+    if rng.random() < 0.6:
+        bx, bz = c - dx * 2, c - dz * 2
+        s.set(c - dx, h // 2, c - dz, f"acacia_log[axis={'x' if dx else 'z'}]")
+        _blob(s, bx, h // 2 + 1.5, bz, 1.8, 1.0, 1.8, leaf("acacia"), rng, holes=0.2)
+    return s
+
+
+TREES = {"acacia": acacia, "oak": oak, "birch": birch, "apple": apple, "poplar": poplar, "spruce": spruce, "willow": willow,
          "dead": dead}
 
 

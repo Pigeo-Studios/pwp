@@ -165,3 +165,84 @@ def truss_bridge(pal, rng, span_len: int, width: int = 7, rise: int = 1, depth: 
         s.meta.tags.add("blown")
     s.meta.tags.add("bridge")
     return s
+
+
+def viaduct(pal, rng, ground, width: int = 9, rail: bool = True, pier_step: int = 15) -> Struct:
+    """Кирпичный арочный виадук. ground[x] — высота земли под осью относительно настила (y=0 — блок настила,
+    отрицательная — глубже). Опоры уходят до земли (фундамент), между ними полуциркульные арки под настилом,
+    у глубоких пролётов — второй ярус арок-распорок. На двух опорах — стремянка с люком в настиле."""
+    L = len(ground)
+    depth = max(2, -min(ground) + 1)
+    s = Struct(pal, L, width, depth + 8, -depth - 1)
+    brick = rng.choice(["bricks", "bricks", "mud_bricks"])
+    trim = "stone_bricks"
+    wall = {"bricks": "brick_wall", "mud_bricks": "mud_brick_wall"}[brick]
+    s.found_state = brick
+    # опоры: по краям — устои, между ними через pier_step
+    n = max(1, round((L - 6) / pier_step))
+    piers = [0] + [round(3 + i * (L - 6) / n) for i in range(1, n)] + [L - 3]
+    pier_cells = set()
+    for px in piers:
+        for x in range(px, min(px + 3, L)):
+            pier_cells.add(x)
+    deep_tier = depth > 22
+    for x in range(L):
+        g = ground[x]
+        for z in range(width):
+            s.set(x, -1, z, trim if z in (0, width - 1) else brick)  # плита под настилом
+        if x in pier_cells or g >= -3:
+            for z in range(width):
+                for y in range(max(g + 1, -depth), -1):
+                    s.set(x, y, z, brick)
+                s.found[z, x] = True
+            continue
+        # пролёт: ближайшие опоры
+        left = max(px + 2 for px in piers if px + 2 < x)
+        right = min(px for px in piers if px > x)
+        a, b = left + 1, right - 1
+        r = (b - a + 1) / 2
+        cx = (a + b) / 2
+        crown = -2
+        spring = crown - r
+        dx = abs(x - cx)
+        yarch = spring + math.sqrt(max(r * r - dx * dx, 0.0))
+        gmin = min(ground[a : b + 1])
+        ytie = (gmin + spring) / 2 + 0.5 * math.sqrt(max(r * r - dx * dx, 0.0)) * 0.5
+        for z in range(width):
+            for y in range(max(g + 1, -depth), -1):
+                if y >= yarch - 0.2:
+                    s.set(x, y, z, brick)
+                elif deep_tier and ytie <= y <= ytie + 1.2 and y > g + 4:
+                    s.set(x, y, z, brick)
+    # карниз и настил
+    deck = "gravel" if rail else "polished_andesite"
+    for x in range(L):
+        for z in range(width):
+            if z in (0, width - 1):
+                s.set(x, 0, z, trim)
+                s.set(x, 1, z, wall)
+            else:
+                s.set(x, 0, z, deck)
+        if rail:
+            s.set(x, 1, width // 2, "rail[shape=east_west,waterlogged=false]")
+    for x in range(4, L - 4, 16):
+        for z in (0, width - 1):
+            s.set(x, 2, z, wall)
+            s.set(x, 3, z, "lantern[hanging=false,waterlogged=false]")
+    # стремянки: на западной грани двух внутренних опор, люк в настиле у парапета
+    inner = [px for px in piers[1:-1] if ground[px] < -8]
+    for px in inner[:: max(1, len(inner) // 2)][:2]:
+        lx = px - 1
+        if lx < 0:
+            continue
+        g = max(ground[lx], -depth)
+        for y in range(g + 1, 1):
+            s.set(lx, y, 1, _ladder_w())
+        s.set(lx, 1, 1, "air")
+    s.meta.tags.add("bridge")
+    s.meta.tags.add("viaduct")
+    return s
+
+
+def _ladder_w():
+    return "ladder[facing=west,waterlogged=false]"

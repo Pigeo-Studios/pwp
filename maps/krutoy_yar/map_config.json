@@ -1,0 +1,1663 @@
+{
+  "name": "krutoy_yar",
+  "displayName": "Krutoy Yar",
+  "description": "Степь на мелу и глубокий яр через всю карту: меловые обрывы, ручей по дну, виадук железной дороги, дамба со ставком и брод у водяной мельницы. Сёла на обоих краях яра, ветряки на бугре, меловой карьер, курган с окопами.",
+  "maxPlayers": 80,
+  "minPlayers": 2,
+  "image": "krutoy_yar",
+  "version": "1.0",
+  "mode": "aas",
+  "modeDisplayName": "Наступление и оборона",
+  "availableFactions": [
+    "ukraine",
+    "russia",
+    "usa",
+    "nato",
+    "insurgency",
+    "pmc",
+    "germany",
+    "militia"
+  ],
+  "modes": {
+    "invasion": {
+      "attackerTickets": 300,
+      "defenderTickets": 1400,
+      "captureBonus": 100,
+      "setupPhaseSeconds": 300
+    },
+    "raas": {
+      "pattern": "raas"
+    },
+    "micro": {
+      "pattern": "micro",
+      "mainZones": [
+        {
+          "team": "BLUE",
+          "shape": "cylinder",
+          "pos1": {
+            "x": -520,
+            "y": -64,
+            "z": -230
+          },
+          "pos2": {
+            "x": -440,
+            "y": 200,
+            "z": -150
+          }
+        },
+        {
+          "team": "RED",
+          "shape": "cylinder",
+          "pos1": {
+            "x": 460,
+            "y": -64,
+            "z": 130
+          },
+          "pos2": {
+            "x": 540,
+            "y": 200,
+            "z": 210
+          }
+        }
+      ],
+      "spawns": {
+        "BLUE": {
+          "dimension": "minecraft:overworld",
+          "x": -480,
+          "z": -190
+        },
+        "RED": {
+          "dimension": "minecraft:overworld",
+          "x": 500,
+          "z": 170
+        }
+      },
+      "vehicleSpawners": {
+        "BLUE": [
+          {
+            "role": "SUPPLY",
+            "x": -488,
+            "y": 97,
+            "z": -208,
+            "yaw": 270,
+            "surface": true
+          },
+          {
+            "role": "MRAP",
+            "x": -488,
+            "y": 97,
+            "z": -196,
+            "yaw": 270,
+            "surface": true
+          }
+        ],
+        "RED": [
+          {
+            "role": "SUPPLY",
+            "x": 508,
+            "y": 93,
+            "z": 152,
+            "yaw": 90,
+            "surface": true
+          },
+          {
+            "role": "MRAP",
+            "x": 508,
+            "y": 93,
+            "z": 164,
+            "yaw": 90,
+            "surface": true
+          }
+        ]
+      }
+    },
+    "warmup": {
+      "pattern": "warmup",
+      "mainZones": [
+        {
+          "team": "BLUE",
+          "shape": "cylinder",
+          "pos1": {
+            "x": -340,
+            "y": -64,
+            "z": 100
+          },
+          "pos2": {
+            "x": -260,
+            "y": 200,
+            "z": 180
+          }
+        },
+        {
+          "team": "RED",
+          "shape": "cylinder",
+          "pos1": {
+            "x": 250,
+            "y": -64,
+            "z": -170
+          },
+          "pos2": {
+            "x": 330,
+            "y": 200,
+            "z": -90
+          }
+        }
+      ],
+      "spawns": {
+        "BLUE": {
+          "dimension": "minecraft:overworld",
+          "x": -300,
+          "z": 140
+        },
+        "RED": {
+          "dimension": "minecraft:overworld",
+          "x": 290,
+          "z": -130
+        }
+      },
+      "vehicleSpawners": {
+        "BLUE": [
+          {
+            "role": "MRAP",
+            "x": -308,
+            "y": 92,
+            "z": 122,
+            "yaw": 270,
+            "surface": true
+          },
+          {
+            "role": "MRAP",
+            "x": -308,
+            "y": 92,
+            "z": 134,
+            "yaw": 270,
+            "surface": true
+          },
+          {
+            "role": "TRANSPORT",
+            "x": -308,
+            "y": 92,
+            "z": 146,
+            "yaw": 270,
+            "surface": true
+          }
+        ],
+        "RED": [
+          {
+            "role": "MRAP",
+            "x": 298,
+            "y": 83,
+            "z": -148,
+            "yaw": 90,
+            "surface": true
+          },
+          {
+            "role": "MRAP",
+            "x": 298,
+            "y": 83,
+            "z": -136,
+            "yaw": 90,
+            "surface": true
+          },
+          {
+            "role": "TRANSPORT",
+            "x": 298,
+            "y": 83,
+            "z": -124,
+            "yaw": 90,
+            "surface": true
+          }
+        ]
+      },
+      "mapBounds": {
+        "centerX": -5,
+        "centerZ": 5,
+        "sizeBlocks": 1000
+      }
+    }
+  },
+  "layers": [
+    {
+      "id": "krutoy_yar_aas_center",
+      "mode": "aas",
+      "pattern": "Центр"
+    },
+    {
+      "id": "krutoy_yar_aas_north",
+      "mode": "aas",
+      "pattern": "Север"
+    },
+    {
+      "id": "krutoy_yar_aas_south",
+      "mode": "aas",
+      "pattern": "Юг"
+    },
+    {
+      "id": "krutoy_yar_aas_river",
+      "mode": "aas",
+      "pattern": "Плотина"
+    },
+    {
+      "id": "krutoy_yar_aas_dusk",
+      "mode": "aas",
+      "time": "dusk",
+      "weather": "rain",
+      "weight": 6
+    },
+    {
+      "id": "krutoy_yar_raas_v1",
+      "mode": "raas"
+    },
+    {
+      "id": "krutoy_yar_raas_dawn",
+      "mode": "raas",
+      "time": "dawn",
+      "weather": "fog",
+      "fog": 160,
+      "weight": 6
+    },
+    {
+      "id": "krutoy_yar_invasion_v1",
+      "mode": "invasion"
+    },
+    {
+      "id": "krutoy_yar_invasion_south",
+      "mode": "invasion",
+      "pattern": "Юг",
+      "weight": 6
+    },
+    {
+      "id": "krutoy_yar_micro_v1",
+      "mode": "micro"
+    },
+    {
+      "id": "krutoy_yar_micro_fog",
+      "mode": "micro",
+      "weather": "fog",
+      "fog": 96,
+      "weight": 6
+    },
+    {
+      "id": "krutoy_yar_warmup",
+      "mode": "warmup"
+    }
+  ],
+  "teams": {
+    "BLUE": {
+      "faction": "ukraine",
+      "tickets": 800,
+      "spawn": {
+        "dimension": "minecraft:overworld",
+        "x": -660,
+        "y": 96,
+        "z": -20
+      }
+    },
+    "RED": {
+      "faction": "russia",
+      "tickets": 800,
+      "spawn": {
+        "dimension": "minecraft:overworld",
+        "x": 660,
+        "y": 93,
+        "z": 20
+      }
+    }
+  },
+  "settings": {
+    "respawnTimer": 15,
+    "deathTicketCost": 2
+  },
+  "mainZones": [
+    {
+      "team": "BLUE",
+      "shape": "cylinder",
+      "pos1": {
+        "x": -730,
+        "y": -64,
+        "z": -90
+      },
+      "pos2": {
+        "x": -590,
+        "y": 200,
+        "z": 50
+      }
+    },
+    {
+      "team": "RED",
+      "shape": "cylinder",
+      "pos1": {
+        "x": 590,
+        "y": -64,
+        "z": -50
+      },
+      "pos2": {
+        "x": 730,
+        "y": 200,
+        "z": 90
+      }
+    }
+  ],
+  "capturePoints": [
+    {
+      "name": "Ветряки",
+      "shape": "cylinder",
+      "pos1": {
+        "x": -514,
+        "y": -64,
+        "z": -404
+      },
+      "pos2": {
+        "x": -426,
+        "y": 200,
+        "z": -316
+      },
+      "bluePriority": 1,
+      "redPriority": 15,
+      "captureTimeMinutes": 2,
+      "ticketPenalty": 60,
+      "captureDeduction": 0,
+      "lockDurationMinutes": 0
+    },
+    {
+      "name": "Птичник",
+      "shape": "cylinder",
+      "pos1": {
+        "x": -516,
+        "y": -64,
+        "z": 64
+      },
+      "pos2": {
+        "x": -424,
+        "y": 200,
+        "z": 156
+      },
+      "bluePriority": 2,
+      "redPriority": 14,
+      "captureTimeMinutes": 2,
+      "ticketPenalty": 60,
+      "captureDeduction": 0,
+      "lockDurationMinutes": 0
+    },
+    {
+      "name": "Меловой карьер",
+      "shape": "cylinder",
+      "pos1": {
+        "x": -490,
+        "y": -64,
+        "z": 395
+      },
+      "pos2": {
+        "x": -390,
+        "y": 200,
+        "z": 495
+      },
+      "bluePriority": 3,
+      "redPriority": 13,
+      "captureTimeMinutes": 2,
+      "ticketPenalty": 60,
+      "captureDeduction": 0,
+      "lockDurationMinutes": 0
+    },
+    {
+      "name": "Мехдвор",
+      "shape": "cylinder",
+      "pos1": {
+        "x": -296,
+        "y": -64,
+        "z": -346
+      },
+      "pos2": {
+        "x": -204,
+        "y": 200,
+        "z": -254
+      },
+      "bluePriority": 4,
+      "redPriority": 12,
+      "captureTimeMinutes": 2,
+      "ticketPenalty": 60,
+      "captureDeduction": 0,
+      "lockDurationMinutes": 0
+    },
+    {
+      "name": "Водокачка",
+      "shape": "cylinder",
+      "pos1": {
+        "x": -284,
+        "y": -64,
+        "z": 256
+      },
+      "pos2": {
+        "x": -196,
+        "y": 200,
+        "z": 344
+      },
+      "bluePriority": 5,
+      "redPriority": 11,
+      "captureTimeMinutes": 2,
+      "ticketPenalty": 60,
+      "captureDeduction": 0,
+      "lockDurationMinutes": 0
+    },
+    {
+      "name": "Школа",
+      "shape": "cylinder",
+      "pos1": {
+        "x": -259,
+        "y": -64,
+        "z": -84
+      },
+      "pos2": {
+        "x": -171,
+        "y": 200,
+        "z": 4
+      },
+      "bluePriority": 6,
+      "redPriority": 10,
+      "captureTimeMinutes": 2,
+      "ticketPenalty": 60,
+      "captureDeduction": 0,
+      "lockDurationMinutes": 0
+    },
+    {
+      "name": "Дамба",
+      "shape": "cylinder",
+      "pos1": {
+        "x": -58,
+        "y": -64,
+        "z": -18
+      },
+      "pos2": {
+        "x": 34,
+        "y": 200,
+        "z": 74
+      },
+      "bluePriority": 7,
+      "redPriority": 9,
+      "captureTimeMinutes": 2,
+      "ticketPenalty": 60,
+      "captureDeduction": 0,
+      "lockDurationMinutes": 0
+    },
+    {
+      "name": "Мельница",
+      "shape": "cylinder",
+      "pos1": {
+        "x": -41,
+        "y": -64,
+        "z": 374
+      },
+      "pos2": {
+        "x": 51,
+        "y": 200,
+        "z": 466
+      },
+      "bluePriority": 8,
+      "redPriority": 8,
+      "captureTimeMinutes": 2,
+      "ticketPenalty": 60,
+      "captureDeduction": 0,
+      "lockDurationMinutes": 0
+    },
+    {
+      "name": "Виадук",
+      "shape": "cylinder",
+      "pos1": {
+        "x": -13,
+        "y": -64,
+        "z": -528
+      },
+      "pos2": {
+        "x": 83,
+        "y": 200,
+        "z": -432
+      },
+      "bluePriority": 9,
+      "redPriority": 7,
+      "captureTimeMinutes": 2,
+      "ticketPenalty": 60,
+      "captureDeduction": 0,
+      "lockDurationMinutes": 0
+    },
+    {
+      "name": "Церковь",
+      "shape": "cylinder",
+      "pos1": {
+        "x": 191,
+        "y": -64,
+        "z": -344
+      },
+      "pos2": {
+        "x": 279,
+        "y": 200,
+        "z": -256
+      },
+      "bluePriority": 10,
+      "redPriority": 6,
+      "captureTimeMinutes": 2,
+      "ticketPenalty": 60,
+      "captureDeduction": 0,
+      "lockDurationMinutes": 0
+    },
+    {
+      "name": "Клуб",
+      "shape": "cylinder",
+      "pos1": {
+        "x": 201,
+        "y": -64,
+        "z": -4
+      },
+      "pos2": {
+        "x": 289,
+        "y": 200,
+        "z": 84
+      },
+      "bluePriority": 11,
+      "redPriority": 5,
+      "captureTimeMinutes": 2,
+      "ticketPenalty": 60,
+      "captureDeduction": 0,
+      "lockDurationMinutes": 0
+    },
+    {
+      "name": "Кошара",
+      "shape": "cylinder",
+      "pos1": {
+        "x": 209,
+        "y": -64,
+        "z": 299
+      },
+      "pos2": {
+        "x": 301,
+        "y": 200,
+        "z": 391
+      },
+      "bluePriority": 12,
+      "redPriority": 4,
+      "captureTimeMinutes": 2,
+      "ticketPenalty": 60,
+      "captureDeduction": 0,
+      "lockDurationMinutes": 0
+    },
+    {
+      "name": "Элеватор",
+      "shape": "cylinder",
+      "pos1": {
+        "x": 418,
+        "y": -64,
+        "z": -502
+      },
+      "pos2": {
+        "x": 522,
+        "y": 200,
+        "z": -398
+      },
+      "bluePriority": 13,
+      "redPriority": 3,
+      "captureTimeMinutes": 2,
+      "ticketPenalty": 60,
+      "captureDeduction": 0,
+      "lockDurationMinutes": 0
+    },
+    {
+      "name": "Совхоз",
+      "shape": "cylinder",
+      "pos1": {
+        "x": 422,
+        "y": -64,
+        "z": 282
+      },
+      "pos2": {
+        "x": 518,
+        "y": 200,
+        "z": 378
+      },
+      "bluePriority": 14,
+      "redPriority": 2,
+      "captureTimeMinutes": 2,
+      "ticketPenalty": 60,
+      "captureDeduction": 0,
+      "lockDurationMinutes": 0
+    },
+    {
+      "name": "Курган",
+      "shape": "cylinder",
+      "pos1": {
+        "x": 434,
+        "y": -64,
+        "z": -126
+      },
+      "pos2": {
+        "x": 526,
+        "y": 200,
+        "z": -34
+      },
+      "bluePriority": 15,
+      "redPriority": 1,
+      "captureTimeMinutes": 2,
+      "ticketPenalty": 60,
+      "captureDeduction": 0,
+      "lockDurationMinutes": 0
+    }
+  ],
+  "capturePointPatterns": [
+    {
+      "name": "Центр",
+      "points": [
+        {
+          "name": "Птичник",
+          "shape": "cylinder",
+          "pos1": {
+            "x": -516,
+            "y": -64,
+            "z": 64
+          },
+          "pos2": {
+            "x": -424,
+            "y": 200,
+            "z": 156
+          },
+          "bluePriority": 1,
+          "redPriority": 5,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        },
+        {
+          "name": "Школа",
+          "shape": "cylinder",
+          "pos1": {
+            "x": -259,
+            "y": -64,
+            "z": -84
+          },
+          "pos2": {
+            "x": -171,
+            "y": 200,
+            "z": 4
+          },
+          "bluePriority": 2,
+          "redPriority": 4,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        },
+        {
+          "name": "Дамба",
+          "shape": "cylinder",
+          "pos1": {
+            "x": -58,
+            "y": -64,
+            "z": -18
+          },
+          "pos2": {
+            "x": 34,
+            "y": 200,
+            "z": 74
+          },
+          "bluePriority": 3,
+          "redPriority": 3,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        },
+        {
+          "name": "Клуб",
+          "shape": "cylinder",
+          "pos1": {
+            "x": 201,
+            "y": -64,
+            "z": -4
+          },
+          "pos2": {
+            "x": 289,
+            "y": 200,
+            "z": 84
+          },
+          "bluePriority": 4,
+          "redPriority": 2,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        },
+        {
+          "name": "Курган",
+          "shape": "cylinder",
+          "pos1": {
+            "x": 434,
+            "y": -64,
+            "z": -126
+          },
+          "pos2": {
+            "x": 526,
+            "y": 200,
+            "z": -34
+          },
+          "bluePriority": 5,
+          "redPriority": 1,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        }
+      ]
+    },
+    {
+      "name": "Север",
+      "points": [
+        {
+          "name": "Ветряки",
+          "shape": "cylinder",
+          "pos1": {
+            "x": -514,
+            "y": -64,
+            "z": -404
+          },
+          "pos2": {
+            "x": -426,
+            "y": 200,
+            "z": -316
+          },
+          "bluePriority": 1,
+          "redPriority": 5,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        },
+        {
+          "name": "Мехдвор",
+          "shape": "cylinder",
+          "pos1": {
+            "x": -296,
+            "y": -64,
+            "z": -346
+          },
+          "pos2": {
+            "x": -204,
+            "y": 200,
+            "z": -254
+          },
+          "bluePriority": 2,
+          "redPriority": 4,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        },
+        {
+          "name": "Виадук",
+          "shape": "cylinder",
+          "pos1": {
+            "x": -13,
+            "y": -64,
+            "z": -528
+          },
+          "pos2": {
+            "x": 83,
+            "y": 200,
+            "z": -432
+          },
+          "bluePriority": 3,
+          "redPriority": 3,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        },
+        {
+          "name": "Церковь",
+          "shape": "cylinder",
+          "pos1": {
+            "x": 191,
+            "y": -64,
+            "z": -344
+          },
+          "pos2": {
+            "x": 279,
+            "y": 200,
+            "z": -256
+          },
+          "bluePriority": 4,
+          "redPriority": 2,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        },
+        {
+          "name": "Элеватор",
+          "shape": "cylinder",
+          "pos1": {
+            "x": 418,
+            "y": -64,
+            "z": -502
+          },
+          "pos2": {
+            "x": 522,
+            "y": 200,
+            "z": -398
+          },
+          "bluePriority": 5,
+          "redPriority": 1,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        }
+      ]
+    },
+    {
+      "name": "Юг",
+      "points": [
+        {
+          "name": "Меловой карьер",
+          "shape": "cylinder",
+          "pos1": {
+            "x": -490,
+            "y": -64,
+            "z": 395
+          },
+          "pos2": {
+            "x": -390,
+            "y": 200,
+            "z": 495
+          },
+          "bluePriority": 1,
+          "redPriority": 5,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        },
+        {
+          "name": "Водокачка",
+          "shape": "cylinder",
+          "pos1": {
+            "x": -284,
+            "y": -64,
+            "z": 256
+          },
+          "pos2": {
+            "x": -196,
+            "y": 200,
+            "z": 344
+          },
+          "bluePriority": 2,
+          "redPriority": 4,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        },
+        {
+          "name": "Мельница",
+          "shape": "cylinder",
+          "pos1": {
+            "x": -41,
+            "y": -64,
+            "z": 374
+          },
+          "pos2": {
+            "x": 51,
+            "y": 200,
+            "z": 466
+          },
+          "bluePriority": 3,
+          "redPriority": 3,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        },
+        {
+          "name": "Кошара",
+          "shape": "cylinder",
+          "pos1": {
+            "x": 209,
+            "y": -64,
+            "z": 299
+          },
+          "pos2": {
+            "x": 301,
+            "y": 200,
+            "z": 391
+          },
+          "bluePriority": 4,
+          "redPriority": 2,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        },
+        {
+          "name": "Совхоз",
+          "shape": "cylinder",
+          "pos1": {
+            "x": 422,
+            "y": -64,
+            "z": 282
+          },
+          "pos2": {
+            "x": 518,
+            "y": 200,
+            "z": 378
+          },
+          "bluePriority": 5,
+          "redPriority": 1,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        }
+      ]
+    },
+    {
+      "name": "Плотина",
+      "points": [
+        {
+          "name": "Ветряки",
+          "shape": "cylinder",
+          "pos1": {
+            "x": -514,
+            "y": -64,
+            "z": -404
+          },
+          "pos2": {
+            "x": -426,
+            "y": 200,
+            "z": -316
+          },
+          "bluePriority": 1,
+          "redPriority": 5,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        },
+        {
+          "name": "Школа",
+          "shape": "cylinder",
+          "pos1": {
+            "x": -259,
+            "y": -64,
+            "z": -84
+          },
+          "pos2": {
+            "x": -171,
+            "y": 200,
+            "z": 4
+          },
+          "bluePriority": 2,
+          "redPriority": 4,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        },
+        {
+          "name": "Дамба",
+          "shape": "cylinder",
+          "pos1": {
+            "x": -58,
+            "y": -64,
+            "z": -18
+          },
+          "pos2": {
+            "x": 34,
+            "y": 200,
+            "z": 74
+          },
+          "bluePriority": 3,
+          "redPriority": 3,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        },
+        {
+          "name": "Церковь",
+          "shape": "cylinder",
+          "pos1": {
+            "x": 191,
+            "y": -64,
+            "z": -344
+          },
+          "pos2": {
+            "x": 279,
+            "y": 200,
+            "z": -256
+          },
+          "bluePriority": 4,
+          "redPriority": 2,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        },
+        {
+          "name": "Курган",
+          "shape": "cylinder",
+          "pos1": {
+            "x": 434,
+            "y": -64,
+            "z": -126
+          },
+          "pos2": {
+            "x": 526,
+            "y": 200,
+            "z": -34
+          },
+          "bluePriority": 5,
+          "redPriority": 1,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        }
+      ]
+    },
+    {
+      "name": "raas",
+      "points": [
+        {
+          "name": "Ветряки",
+          "shape": "cylinder",
+          "pos1": {
+            "x": -514,
+            "y": -64,
+            "z": -404
+          },
+          "pos2": {
+            "x": -426,
+            "y": 200,
+            "z": -316
+          },
+          "bluePriority": 1,
+          "redPriority": 15,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        },
+        {
+          "name": "Птичник",
+          "shape": "cylinder",
+          "pos1": {
+            "x": -516,
+            "y": -64,
+            "z": 64
+          },
+          "pos2": {
+            "x": -424,
+            "y": 200,
+            "z": 156
+          },
+          "bluePriority": 2,
+          "redPriority": 14,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        },
+        {
+          "name": "Меловой карьер",
+          "shape": "cylinder",
+          "pos1": {
+            "x": -490,
+            "y": -64,
+            "z": 395
+          },
+          "pos2": {
+            "x": -390,
+            "y": 200,
+            "z": 495
+          },
+          "bluePriority": 3,
+          "redPriority": 13,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        },
+        {
+          "name": "Мехдвор",
+          "shape": "cylinder",
+          "pos1": {
+            "x": -296,
+            "y": -64,
+            "z": -346
+          },
+          "pos2": {
+            "x": -204,
+            "y": 200,
+            "z": -254
+          },
+          "bluePriority": 4,
+          "redPriority": 12,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        },
+        {
+          "name": "Водокачка",
+          "shape": "cylinder",
+          "pos1": {
+            "x": -284,
+            "y": -64,
+            "z": 256
+          },
+          "pos2": {
+            "x": -196,
+            "y": 200,
+            "z": 344
+          },
+          "bluePriority": 5,
+          "redPriority": 11,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        },
+        {
+          "name": "Школа",
+          "shape": "cylinder",
+          "pos1": {
+            "x": -259,
+            "y": -64,
+            "z": -84
+          },
+          "pos2": {
+            "x": -171,
+            "y": 200,
+            "z": 4
+          },
+          "bluePriority": 6,
+          "redPriority": 10,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        },
+        {
+          "name": "Дамба",
+          "shape": "cylinder",
+          "pos1": {
+            "x": -58,
+            "y": -64,
+            "z": -18
+          },
+          "pos2": {
+            "x": 34,
+            "y": 200,
+            "z": 74
+          },
+          "bluePriority": 7,
+          "redPriority": 9,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        },
+        {
+          "name": "Мельница",
+          "shape": "cylinder",
+          "pos1": {
+            "x": -41,
+            "y": -64,
+            "z": 374
+          },
+          "pos2": {
+            "x": 51,
+            "y": 200,
+            "z": 466
+          },
+          "bluePriority": 8,
+          "redPriority": 8,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        },
+        {
+          "name": "Виадук",
+          "shape": "cylinder",
+          "pos1": {
+            "x": -13,
+            "y": -64,
+            "z": -528
+          },
+          "pos2": {
+            "x": 83,
+            "y": 200,
+            "z": -432
+          },
+          "bluePriority": 9,
+          "redPriority": 7,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        },
+        {
+          "name": "Церковь",
+          "shape": "cylinder",
+          "pos1": {
+            "x": 191,
+            "y": -64,
+            "z": -344
+          },
+          "pos2": {
+            "x": 279,
+            "y": 200,
+            "z": -256
+          },
+          "bluePriority": 10,
+          "redPriority": 6,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        },
+        {
+          "name": "Клуб",
+          "shape": "cylinder",
+          "pos1": {
+            "x": 201,
+            "y": -64,
+            "z": -4
+          },
+          "pos2": {
+            "x": 289,
+            "y": 200,
+            "z": 84
+          },
+          "bluePriority": 11,
+          "redPriority": 5,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        },
+        {
+          "name": "Кошара",
+          "shape": "cylinder",
+          "pos1": {
+            "x": 209,
+            "y": -64,
+            "z": 299
+          },
+          "pos2": {
+            "x": 301,
+            "y": 200,
+            "z": 391
+          },
+          "bluePriority": 12,
+          "redPriority": 4,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        },
+        {
+          "name": "Элеватор",
+          "shape": "cylinder",
+          "pos1": {
+            "x": 418,
+            "y": -64,
+            "z": -502
+          },
+          "pos2": {
+            "x": 522,
+            "y": 200,
+            "z": -398
+          },
+          "bluePriority": 13,
+          "redPriority": 3,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        },
+        {
+          "name": "Совхоз",
+          "shape": "cylinder",
+          "pos1": {
+            "x": 422,
+            "y": -64,
+            "z": 282
+          },
+          "pos2": {
+            "x": 518,
+            "y": 200,
+            "z": 378
+          },
+          "bluePriority": 14,
+          "redPriority": 2,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        },
+        {
+          "name": "Курган",
+          "shape": "cylinder",
+          "pos1": {
+            "x": 434,
+            "y": -64,
+            "z": -126
+          },
+          "pos2": {
+            "x": 526,
+            "y": 200,
+            "z": -34
+          },
+          "bluePriority": 15,
+          "redPriority": 1,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        }
+      ]
+    },
+    {
+      "name": "micro",
+      "points": [
+        {
+          "name": "Школа",
+          "shape": "cylinder",
+          "pos1": {
+            "x": -259,
+            "y": -64,
+            "z": -84
+          },
+          "pos2": {
+            "x": -171,
+            "y": 200,
+            "z": 4
+          },
+          "bluePriority": 1,
+          "redPriority": 3,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        },
+        {
+          "name": "Дамба",
+          "shape": "cylinder",
+          "pos1": {
+            "x": -58,
+            "y": -64,
+            "z": -18
+          },
+          "pos2": {
+            "x": 34,
+            "y": 200,
+            "z": 74
+          },
+          "bluePriority": 2,
+          "redPriority": 2,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        },
+        {
+          "name": "Клуб",
+          "shape": "cylinder",
+          "pos1": {
+            "x": 201,
+            "y": -64,
+            "z": -4
+          },
+          "pos2": {
+            "x": 289,
+            "y": 200,
+            "z": 84
+          },
+          "bluePriority": 3,
+          "redPriority": 1,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        }
+      ]
+    },
+    {
+      "name": "warmup",
+      "points": [
+        {
+          "name": "Дамба",
+          "shape": "cylinder",
+          "pos1": {
+            "x": -58,
+            "y": -64,
+            "z": -18
+          },
+          "pos2": {
+            "x": 34,
+            "y": 200,
+            "z": 74
+          },
+          "bluePriority": 1,
+          "redPriority": 1,
+          "captureTimeMinutes": 2,
+          "ticketPenalty": 60,
+          "captureDeduction": 0,
+          "lockDurationMinutes": 0
+        }
+      ]
+    }
+  ],
+  "vehicleSpawners": {
+    "BLUE": [
+      {
+        "role": "GROUND",
+        "x": -668,
+        "y": 96,
+        "z": -40,
+        "yaw": 270,
+        "surface": true
+      },
+      {
+        "role": "GROUND",
+        "x": -668,
+        "y": 96,
+        "z": -26,
+        "yaw": 270,
+        "surface": true
+      },
+      {
+        "role": "GROUND",
+        "x": -668,
+        "y": 96,
+        "z": -14,
+        "yaw": 270,
+        "surface": true
+      },
+      {
+        "role": "GROUND",
+        "x": -668,
+        "y": 96,
+        "z": 0,
+        "yaw": 270,
+        "surface": true
+      },
+      {
+        "role": "GROUND",
+        "x": -681,
+        "y": 96,
+        "z": -40,
+        "yaw": 270,
+        "surface": true
+      },
+      {
+        "role": "GROUND",
+        "x": -681,
+        "y": 96,
+        "z": -26,
+        "yaw": 270,
+        "surface": true
+      },
+      {
+        "role": "GROUND",
+        "x": -681,
+        "y": 96,
+        "z": -14,
+        "yaw": 270,
+        "surface": true
+      },
+      {
+        "role": "GROUND",
+        "x": -681,
+        "y": 96,
+        "z": 0,
+        "yaw": 270,
+        "surface": true
+      },
+      {
+        "role": "GROUND",
+        "x": -694,
+        "y": 96,
+        "z": -40,
+        "yaw": 270,
+        "surface": true
+      },
+      {
+        "role": "AIR",
+        "x": -694,
+        "y": 96,
+        "z": -26,
+        "yaw": 270,
+        "surface": true
+      },
+      {
+        "role": "AIR",
+        "x": -694,
+        "y": 96,
+        "z": -14,
+        "yaw": 270,
+        "surface": true
+      },
+      {
+        "role": "AIR",
+        "x": -694,
+        "y": 96,
+        "z": 0,
+        "yaw": 270,
+        "surface": true
+      }
+    ],
+    "RED": [
+      {
+        "role": "GROUND",
+        "x": 668,
+        "y": 93,
+        "z": 0,
+        "yaw": 90,
+        "surface": true
+      },
+      {
+        "role": "GROUND",
+        "x": 668,
+        "y": 93,
+        "z": 14,
+        "yaw": 90,
+        "surface": true
+      },
+      {
+        "role": "GROUND",
+        "x": 668,
+        "y": 93,
+        "z": 26,
+        "yaw": 90,
+        "surface": true
+      },
+      {
+        "role": "GROUND",
+        "x": 668,
+        "y": 93,
+        "z": 40,
+        "yaw": 90,
+        "surface": true
+      },
+      {
+        "role": "GROUND",
+        "x": 681,
+        "y": 93,
+        "z": 0,
+        "yaw": 90,
+        "surface": true
+      },
+      {
+        "role": "GROUND",
+        "x": 681,
+        "y": 93,
+        "z": 14,
+        "yaw": 90,
+        "surface": true
+      },
+      {
+        "role": "GROUND",
+        "x": 681,
+        "y": 93,
+        "z": 26,
+        "yaw": 90,
+        "surface": true
+      },
+      {
+        "role": "GROUND",
+        "x": 681,
+        "y": 93,
+        "z": 40,
+        "yaw": 90,
+        "surface": true
+      },
+      {
+        "role": "GROUND",
+        "x": 694,
+        "y": 93,
+        "z": 0,
+        "yaw": 90,
+        "surface": true
+      },
+      {
+        "role": "AIR",
+        "x": 694,
+        "y": 93,
+        "z": 14,
+        "yaw": 90,
+        "surface": true
+      },
+      {
+        "role": "AIR",
+        "x": 694,
+        "y": 93,
+        "z": 26,
+        "yaw": 90,
+        "surface": true
+      },
+      {
+        "role": "AIR",
+        "x": 694,
+        "y": 93,
+        "z": 40,
+        "yaw": 90,
+        "surface": true
+      }
+    ]
+  },
+  "mapBounds": {
+    "centerX": 0,
+    "centerZ": 0,
+    "sizeBlocks": 1536
+  }
+}

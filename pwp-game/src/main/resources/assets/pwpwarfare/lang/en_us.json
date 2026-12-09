@@ -1832,6 +1832,7 @@
     "gui.pwpwarfare.tutorial.rally": "Rally — the squad's spawn point. The leader places it when the squad has 2+ players: [%s] → «Rally point»",
     "gui.pwpwarfare.tutorial.supply": "FOB — forward base: spawn, ammo and building supplies. At a FOB or ammo crate — right click → «Resupply»",
     "gui.pwpwarfare.vehicle_menu.no_vehicle": "Walk up to a vehicle and look at it — then [%s] opens its menu",
+    "gui.pwpwarfare.map.name.krutoy_yar": "Krutoy Yar",
     "gui.pwpwarfare.map.name.zarechye": "Zarechye",
     "gui.pwpwarfare.map.name.takmachka": "Takmachka",
     "gui.pwpwarfare.map.point_next": "%s — next",

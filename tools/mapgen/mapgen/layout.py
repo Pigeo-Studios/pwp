@@ -66,17 +66,194 @@ class Builder:
         wob = 0.75 + 0.5 * fbm(self.p.n, 60.0, self.nrng, octaves=2)
         self.p.h += height * k * wob
 
-    def ravine(self, pts, width, depth, floor=4):
-        """Балка (овраг): дно шириной floor, крутые склоны до width, глубина depth к устью растёт."""
+    def ravine(self, pts, width, depth, floor=4, head=0.4, steep=0.7):
+        """Балка (овраг): дно шириной floor, крутые склоны до width, глубина depth к устью растёт.
+
+        head — доля глубины у истока (0 — балка начинается с нуля, по её дну можно съехать в яр),
+        steep — показатель крутизны склонов (меньше — круче у дна)."""
         P, arc = resample(chaikin(pts, 3), 1.0)
         dist, arcf = polyline_field(self.p.grid, P, width)
         fin = np.isfinite(dist)
         d = np.where(fin, dist, width)
         L = max(float(arc[-1]), 1.0)
-        grow = np.clip(np.where(fin, arcf, 0) / L, 0, 1) * 0.6 + 0.4  # исток мельче устья
+        grow = np.clip(np.where(fin, arcf, 0) / L, 0, 1) * (1 - head) + head  # исток мельче устья
         k = 1 - smoothstep(floor / 2, width, d)
-        k = k ** 0.7  # склоны круче к дну
+        k = k ** steep
         self.p.h -= depth * grow * k * fin
+
+    # ---------- яр: глубокий овраг-каньон с меловыми обрывами ----------
+    def yar(self, ctrl, smooth=3, noise=5.0):
+        """Глубокий яр по ломаной ctrl = [(x, z, полуширина_лево, полуширина_право, дно_y, обрыв_лево,
+        обрыв_право, полуширина_дна)]. «Лево» — по ходу ломаной (с севера на юг — запад).
+
+        Дно ровное на высоте дно_y (по длине — плавно), склоны до бровки; обрыв 0..1 — доля крутого
+        мелового уступа (1 — стена с осыпью у подножия, 0 — пологий склон, по нему можно спуститься).
+        Склоны — белые от мела, если круто. Возвращает (P, arc, floor_y по точкам P) — для ручья и дамбы."""
+        p = self.p
+        xy = [(c[0], c[1]) for c in ctrl]
+        P, arc = resample(chaikin(xy, smooth), 1.0)
+        # параметры по доле длины контрольной ломаной
+        seg = [0.0]
+        for a, b in zip(xy[:-1], xy[1:]):
+            seg.append(seg[-1] + math.hypot(b[0] - a[0], b[1] - a[1]))
+        cf = np.array(seg) / seg[-1]
+        tf = arc / max(float(arc[-1]), 1.0)
+        par = {k: np.interp(tf, cf, [c[i] for c in ctrl]) for i, k in
+               enumerate(("x", "z", "wl", "wr", "fy", "cl", "cr", "fw"))}
+        wmax = float(max(par["wl"].max(), par["wr"].max())) + noise + 2
+        dist, arcf = polyline_field(p.grid, P, wmax)
+        fin = np.isfinite(dist)
+        zz, xx = np.nonzero(fin)
+        idx = np.clip(np.searchsorted(arc, arcf[zz, xx]), 0, len(P) - 1)
+        T = np.zeros_like(P)
+        T[1:-1] = P[2:] - P[:-2]
+        T[0], T[-1] = P[1] - P[0], P[-1] - P[-2]
+        T /= np.maximum(np.hypot(T[:, 0], T[:, 1]), 1e-6)[:, None]
+        wx = xx.astype(np.float32) - p.ext
+        wz = zz.astype(np.float32) - p.ext
+        vx, vz = wx - P[idx, 0], wz - P[idx, 1]
+        left = (T[idx, 0] * vz - T[idx, 1] * vx) > 0
+        wob = fbm(p.n, 26.0, self.nrng, octaves=2)[zz, xx] * noise
+        d = dist[zz, xx] + wob
+        w = np.where(left, par["wl"][idx], par["wr"][idx])
+        cliff = np.where(left, par["cl"][idx], par["cr"][idx])
+        fw = par["fw"][idx]
+        fy = par["fy"][idx]
+        u = np.clip((d - fw) / np.maximum(w - fw, 1.0), 0.0, 1.0)
+        g_soft = 1 - u * u * (3 - 2 * u)
+        a = 0.5
+        t = np.clip((u - a) / (1 - a), 0, 1)
+        g_cliff = np.where(u < a, 1 - 0.25 * (u / a) ** 1.4, 0.75 * (1 - t) ** 0.6)
+        g = g_soft * (1 - cliff) + g_cliff * cliff
+        h0 = p.h[zz, xx]
+        inside = (d < w) & (h0 > fy)
+        hn = fy + (h0 - fy) * (1 - g)
+        p.h[zz[inside], xx[inside]] = hn[inside]
+        # отметка «здесь яр» для мела на склонах и для дамбы
+        if not hasattr(self, "yar_mask"):
+            self.yar_mask = np.zeros(p.h.shape, dtype=bool)
+        self.yar_mask[zz[inside], xx[inside]] = True
+        self.yar_P, self.yar_arc, self.yar_floor = P, arc, par["fy"]
+        self.yar_fw = par["fw"]
+        return P, arc, par["fy"]
+
+    def chalk_slopes(self, steep=1.25, mid=0.75):
+        """Крутые склоны — голый мел (поверхность и подпочва), средние — трава вперемешку с щебнем."""
+        p = self.p
+        hs = p.h
+        gx = np.zeros_like(hs)
+        gz = np.zeros_like(hs)
+        gx[:, 1:-1] = (hs[:, 2:] - hs[:, :-2]) / 2
+        gz[1:-1, :] = (hs[2:, :] - hs[:-2, :]) / 2
+        sl = np.hypot(gx, gz)
+        free = ~np.isin(p.zone, (ROAD, RIVER, MAIN, PLOT, BUILD)) & (p.water <= p.h)
+        cl = p.theme.get("cliff", ["stone"])
+        ids = np.array([p.pal.id(c) for c in cl], dtype=np.uint16)
+        r = self.nrng.random(hs.shape)
+        hard = free & (sl > steep)
+        sel = (r * len(ids)).astype(int).clip(0, len(ids) - 1)
+        p.surf[hard] = ids[sel][hard]
+        p.sub[sl > steep * 0.8] = p.pal.id(cl[0])
+        p.plants[hard] = 0.05
+        midm = free & (sl > mid) & ~hard & (r < 0.45)
+        p.surf[midm] = p.pal.id("coarse_dirt")
+        p.plants[free & (sl > mid) & ~hard] *= 0.6
+        self.slope = sl
+        return sl
+
+    def dam(self, a, b, top, crest=12, batter=2.2):
+        """Земляная дамба поперёк яра по отрезку a-b: гребень шириной crest на высоте top, откосы 1:batter."""
+        p = self.p
+        P, _ = resample([a, b], 1.0)
+        dist, _ = polyline_field(p.grid, P, crest / 2 + 60)
+        fin = np.isfinite(dist)
+        prof = top - np.maximum(dist - crest / 2, 0) / batter
+        m = fin & (prof > p.h)
+        p.h[m] = prof[m]
+        p.surf[m & (dist > crest / 2 + 1)] = p.pal.id("grass_block")
+        p.sub[m] = p.pal.id("dirt")
+        self.dam_line = (a, b)
+
+    def reservoir(self, seed, level, bbox):
+        """Ставок: залить водой до level всё ниже уровня, связанное с seed (внутри bbox x0,z0,x1,z1)."""
+        p = self.p
+        x0, z0, x1, z1 = bbox
+        A, B, C, D = p.iz(z0), p.iz(z1), p.ix(x0), p.ix(x1)
+        sub = p.h[A:B + 1, C:D + 1]
+        cand = sub < level - 0.5
+        m = np.zeros_like(cand)
+        si, sk = p.iz(seed[1]) - A, p.ix(seed[0]) - C
+        if not cand[si, sk]:
+            self.log.append(f"ставок: затравка над водой у {seed}")
+            return
+        m[si, sk] = True
+        while True:
+            g = m.copy()
+            g[1:, :] |= m[:-1, :]
+            g[:-1, :] |= m[1:, :]
+            g[:, 1:] |= m[:, :-1]
+            g[:, :-1] |= m[:, 1:]
+            g &= cand
+            if (g == m).all():
+                break
+            m = g
+        zz, xx = np.nonzero(m)
+        zz, xx = zz + A, xx + C
+        p.water[zz, xx] = level - 1
+        p.zone[zz, xx] = RIVER
+        rr = self.nrng.random(len(zz))
+        p.surf[zz, xx] = np.where(rr < 0.5, p.pal.id("clay"), p.pal.id("mud"))
+        p.plants[zz, xx] = 0
+        # берег: песок и тростник по урезу
+        ring = np.zeros(p.h.shape, dtype=bool)
+        mm = np.zeros(p.h.shape, dtype=bool)
+        mm[zz, xx] = True
+        for di, dk in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            ring |= np.roll(np.roll(mm, di, 0), dk, 1)
+        ring &= ~mm & (p.zone == FREE)
+        p.surf[ring] = p.pal.id("sand")
+        reed = ring & (self.nrng.random(p.h.shape) < 0.3)
+        p.over[reed] = p.pal.id("sugar_cane[age=0]")
+        self.log.append(f"ставок: {len(zz)} клеток воды на {level - 1}")
+
+    def trench(self, pts, depth=2, width=2, sandbags=True):
+        """Окоп: узкая траншея глубиной depth вдоль ломаной, бруствер насыпан по краям."""
+        p = self.p
+        P, _ = resample(chaikin(pts, 2), 1.0)
+        dist, _ = polyline_field(p.grid, P, width / 2 + 2.5)
+        fin = np.isfinite(dist)
+        core = fin & (dist <= width / 2)
+        berm = fin & (dist > width / 2) & (dist <= width / 2 + 2.0)
+        top = p.h.copy()
+        p.h[core] = np.floor(top[core]) - depth
+        p.h[berm] = np.floor(top[berm]) + 1
+        p.surf[core] = p.pal.id("coarse_dirt")
+        p.surf[berm] = p.pal.id("dirt") if not sandbags else p.surf[berm]
+        p.plants[core | berm] = 0.1
+        p.zone[core & (p.zone == FREE)] = SPECIAL
+
+    def pit(self, cx, cz, rx, rz, depth, steps=3, rim_noise=6.0):
+        """Карьер: овальная выработка с уступами (мел), пол ровный."""
+        p = self.p
+        xs, zs = p.grid.coords()
+        n = fbm(p.n, 30.0, self.nrng, octaves=2) * rim_noise
+        d = np.hypot((xs[None, :] - cx) / rx, (zs[:, None] - cz) / rz) * min(rx, rz) + n
+        R = min(rx, rz)
+        m = d < R
+        top = float(np.median(p.h[m]))
+        floor = top - depth
+        # уступы: равные по ширине кольца
+        k = np.clip((R - d) / R, 0, 1)  # 0 на бровке, 1 в центре
+        lvl = np.minimum(np.floor(k * steps * 1.6) / steps, 1.0)
+        target = top - depth * lvl
+        mm = m & (target < p.h)
+        p.h[mm] = target[mm]
+        cl = p.theme.get("cliff", ["stone"])
+        p.surf[mm] = p.pal.id(cl[0])
+        p.sub[mm] = p.pal.id(cl[0])
+        p.plants[mm] = 0.02
+        p.zone[mm & (p.zone == FREE)] = SPECIAL
+        return floor
 
     def river(self, pts, width=22, depth=4, fords=(), valley=70):
         p = self.p
@@ -241,8 +418,11 @@ class Builder:
         return (x, z, level, s)
 
     # ================= дороги =================
-    def road(self, name, pts, width, kind, smooth=40, max_slope=0.16, ford=None, bridge=None, deck_rise=3):
-        """kind: main | secondary | dirt | rail. bridge: 'arch' | 'truss' | 'blown' | None (через реку)."""
+    def road(self, name, pts, width, kind, smooth=40, max_slope=0.16, ford=None, bridge=None, deck_rise=3,
+             gaps=None):
+        """kind: main | secondary | dirt | rail | trail (тропа со ступенями-полублоками).
+        bridge: 'arch' | 'truss' | 'blown' | None (через реку). gaps: [((xa, za), (xb, zb))] — виадук над
+        оврагом между двумя устоями: настил на уровне бровок, под ним рельеф не трогается."""
         p = self.p
         pts = chaikin(pts, 3)
         P, arc = resample(pts, 1.0)
@@ -265,6 +445,16 @@ class Builder:
                 i += 1
         prof = hs.copy()
         bridge_spans = []
+        custom = []
+        for (pa, pb) in (gaps or []):
+            ia = int(np.argmin(np.hypot(P[:, 0] - pa[0], P[:, 1] - pa[1])))
+            ib = int(np.argmin(np.hypot(P[:, 0] - pb[0], P[:, 1] - pb[1])))
+            ia, ib = min(ia, ib), max(ia, ib)
+            custom.append((ia, ib))
+            bank = max(hs[ia], hs[ib])
+            prof[ia : ib + 1] = bank
+            bridge_spans.append((ia, ib, int(round(bank)), ia, ib, 0, "viaduct"))
+        spans = [sp for sp in spans if not any(a <= sp[0] and sp[1] <= b for (a, b) in custom)]
         for (a, b) in spans:
             if ford is not None:
                 fx, fz, fr = ford
@@ -346,6 +536,9 @@ class Builder:
         elif kind == "rail":
             mats = [pal.id("gravel")]
             edge = pal.id("gravel")
+        elif kind == "trail":
+            mats = [pal.id("dirt_path"), pal.id("coarse_dirt"), pal.id("dirt_path")]
+            edge = pal.id("coarse_dirt")
         else:
             mats = [pal.id(x) for x in rs["dirt"]]
             edge = pal.id("coarse_dirt")
@@ -367,10 +560,10 @@ class Builder:
         p.plants[shoulder & (dist < half + 1.5)] *= 0.3
         # плиты на полублоках (асфальт и гравий-щебень)
         p.over[core_land] = 0
-        if kind in ("main", "secondary"):
+        if kind in ("main", "secondary", "trail"):
             frac = hr - np.floor(hr)
-            slab = pal.id(("polished_andesite_slab" if kind == "main" else "andesite_slab") +
-                          "[type=bottom,waterlogged=false]")
+            sname = {"main": "polished_andesite_slab", "secondary": "andesite_slab", "trail": "spruce_slab"}[kind]
+            slab = pal.id(sname + "[type=bottom,waterlogged=false]")
             up = core_land & (frac >= 0.5)
             hf[up] = np.floor(hr[up])
             p.over[up] = slab
@@ -400,6 +593,9 @@ class Builder:
         d = P[b0] - P[a0]
         along_x = abs(d[0]) >= abs(d[1])
         mid = (P[a0] + P[b0]) / 2
+        if kind == "viaduct":
+            self._viaduct(road, a0, b0, bank, width, rkind)
+            return
         if kind == "arch":
             s = bridges.arch_bridge(p.pal, self.rng, span, width=width + 2, rise=rise, ramp=ramp)
         elif kind == "blown":
@@ -417,6 +613,32 @@ class Builder:
         sub = p.rect_zone(x, z, x + s.w - 1, z + s.d - 1)
         sub[:] = ROAD  # настил над рекой — тоже дорога (связность, тактическая карта)
         self.log.append(f"мост {kind} на {road.name}: {span} блоков у ({int(mid[0])},{int(mid[1])})")
+
+    def _viaduct(self, road: Road, a0, b0, bank, width, rkind):
+        """Кирпичный арочный виадук над яром: опоры до дна, арки под настилом, стремянки на двух опорах."""
+        p = self.p
+        P = road.P
+        d = P[b0] - P[a0]
+        along_x = abs(d[0]) >= abs(d[1])
+        mid = (P[a0] + P[b0]) / 2
+        L = int(round(abs(d[0]) if along_x else abs(d[1]))) + 1
+        W = width + 2
+        ground = []
+        for i in range(L):
+            if along_x:
+                wx, wz = int(round(min(P[a0][0], P[b0][0]))) + i, int(round(mid[1]))
+            else:
+                wx, wz = int(round(mid[0])), int(round(min(P[a0][1], P[b0][1]))) + i
+            ground.append(int(round(float(p.h[p.iz(wz), p.ix(wx)]))) - bank)
+        s = bridges.viaduct(p.pal, self.rng, ground, width=W, rail=rkind == "rail")
+        if not along_x:
+            s = s.rotated(1)
+        x = int(round(mid[0] - s.w / 2))
+        z = int(round(mid[1] - s.d / 2))
+        p.place(s, x, bank, z, name=f"виадук {road.name}")
+        sub = p.rect_zone(x, z, x + s.w - 1, z + s.d - 1)
+        sub[:] = ROAD
+        self.log.append(f"виадук на {road.name}: {L} блоков, глубина {-min(ground)} у ({int(mid[0])},{int(mid[1])})")
 
     # ================= усадьбы =================
     def plots_along(self, road: Road, a0, a1, side: int, kinds, war=0.0, setback=2, gap=(1, 4), density=1.0,

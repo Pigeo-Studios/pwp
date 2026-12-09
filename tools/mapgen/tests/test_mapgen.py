@@ -115,11 +115,14 @@ class BuildingsTest(unittest.TestCase):
 
 
 class MapPlanTest(unittest.TestCase):
+    """Общие проверки плана карты; подклассы задают MAP (каждая карта генератора)."""
+    MAP = "zarechye"
+
     @classmethod
     def setUpClass(cls):
         sys.path.insert(0, os.path.dirname(HERE))
         from gen import make_plan
-        cls.spec, cls.plan, cls.b = make_plan("zarechye")
+        cls.spec, cls.plan, cls.b = make_plan(cls.MAP)
 
     def _near_road(self, x, z, r):
         p = self.plan
@@ -185,6 +188,45 @@ class MapPlanTest(unittest.TestCase):
             px, pz = pts[self.spec.WARMUP["point"]]
             d = np.hypot(px - wx, pz - wz)
             self.assertTrue(250 <= d <= 400, f"warmup {team}: {d:.0f}")
+
+
+class KrutoyYarPlanTest(MapPlanTest):
+    MAP = "krutoy_yar"
+
+    def test_yar_deep(self):
+        """Яр глубокий: от бровки до дна 35+ блоков у виадука и выше мельницы, обрывы круче 2 блоков на блок."""
+        p = self.plan
+        for (x, z) in ((35, -480), (40, 350), (60, 170)):
+            row = p.h[p.iz(z), p.ix(x - 130):p.ix(x + 130)]
+            self.assertGreaterEqual(float(row.max() - row.min()), 35, f"мелко у ({x},{z})")
+        self.assertGreater(float(self.b.slope.max()), 2.0, "нет обрывов")
+
+    def test_viaduct_and_dam(self):
+        names = [pl.name for pl in self.plan.places]
+        self.assertTrue(any(n.startswith("виадук") for n in names), "нет виадука")
+        self.assertTrue((self.plan.water > 0).sum() > 5000, "нет ставка")
+        main = self.b.roads["main"]
+        self.assertGreaterEqual(float(main.prof.min()), 75, "главная дорога ныряет в яр — дамба низкая")
+
+    def test_steppe_buildings_walkable(self):
+        from mapgen import steppe as S
+        from mapgen.themes import STEPPE_YAR
+        pal = Palette()
+        for mk in (S.windmill, S.watermill, S.sluice, S.crusher, S.field_camp, S.kosara):
+            for seed in range(3):
+                s = mk(pal, random.Random(seed))
+                pr, fwd = check_struct(s, pal)
+                self.assertEqual(pr, [], f"{mk.__name__} seed={seed}: {pr[:5]}")
+        # на ветряк (галерея) и дробилку (крыша) можно залезть
+        _, fwd = check_struct(S.windmill(pal, random.Random(1)), pal)
+        self.assertGreaterEqual(max(iy for (_, iy, _) in fwd) - 1, 8)
+        _, fwd = check_struct(S.crusher(pal, random.Random(1)), pal)
+        self.assertGreaterEqual(max(iy for (_, iy, _) in fwd) - 1, 20)
+        for kind in ("hata", "dom", "kirpich2", "dacha"):
+            for seed in range(8):
+                s = build_house(pal, random.Random(seed), STEPPE_YAR, kind)
+                pr, _ = check_struct(s, pal)
+                self.assertEqual(pr, [], f"степь {kind} seed={seed}: {pr[:5]}")
 
 
 if __name__ == "__main__":

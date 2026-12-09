@@ -111,6 +111,22 @@ class Plan:
                 log(f"  регион {rx},{rz}: {n} чанков, {time.time() - t:.1f} с")
         return total
 
+    def _rock_by_y(self):
+        """Порода по высоте: тема может задать пласты (мел с прослойками) — видны в обрывах."""
+        pal = self.pal
+        st = self.theme.get("strata")
+        ys = np.arange(STORE_H) + STORE_Y0
+        out = np.full(STORE_H, pal.id(self.theme["rock"]), dtype=np.uint16)
+        if not st:
+            return out
+        below, y0 = st["below"]
+        out[:] = pal.id(st["base"])
+        k = (ys - y0) % st["period"]
+        for (off, blk) in st["bands"]:
+            out[k == off] = pal.id(blk)
+        out[ys < y0] = pal.id(below)
+        return out
+
     def _plant_ids(self):
         pal = self.pal
         th = self.theme
@@ -140,9 +156,10 @@ class Plan:
         water = self.water[sl]
         y = (np.arange(STORE_H, dtype=np.int32) + STORE_Y0)[:, None, None]
         hh = h[None]
-        rock = pal.id(self.theme["rock"])
         vol = np.zeros((STORE_H, D, W), dtype=np.uint16)
-        vol[y <= hh - 4] = rock
+        deep = y <= hh - 4
+        vol[deep] = np.broadcast_to(self._rock_by_y()[:, None, None], vol.shape)[deep]
+        del deep
         m = (y > hh - 4) & (y < hh)
         vol[m] = np.broadcast_to(sub[None], vol.shape)[m]
         m = y == hh
