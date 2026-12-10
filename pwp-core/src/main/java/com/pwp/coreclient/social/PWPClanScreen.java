@@ -354,7 +354,16 @@ public class PWPClanScreen extends SocialScreen {
         for (Tab t : tabs) if (!secs.contains(sectionOf(t, inClan))) secs.add(sectionOf(t, inClan));
         Section cur = sectionOf(tab, inClan);
         List<Component> labels = new ArrayList<>();
-        for (Section sec : secs) labels.add(sectionLabel(sec, s));
+        // вкладки равной ширины: «Управление (2)» рядом с колонкой разделов резалось — тогда короче, «Заявки: 2»
+        int tabText = body.w() / Math.max(1, secs.size()) - 2 * Spacing.XS;
+        for (Section sec : secs) {
+            Component label = sectionLabel(sec, s);
+            if (sec == Section.MANAGE && font.width(label) > tabText && s.clan() != null)
+                label = Component.translatable(
+                        "pwp_core.clan.section.manage_short",
+                        s.clan().requests().size());
+            labels.add(label);
+        }
         UITabs tabsW = new UITabs(body.x(), body.y(), body.w(), labels, i -> {
             Section pick = secs.get(i);
             for (Tab t : tabs) {

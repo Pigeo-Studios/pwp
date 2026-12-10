@@ -515,6 +515,7 @@
     "pwp_core.clan.section.compete": "Compete",
     "pwp_core.clan.section.manage": "Manage",
     "pwp_core.clan.section.manage_n": "Manage (%s)",
+    "pwp_core.clan.section.manage_short": "Requests: %s",
     "pwp_core.clan.section.find": "Find a clan",
     "pwp_core.clan.section.members": "Roster",
     "pwp_core.clan.section.chat": "Chat",

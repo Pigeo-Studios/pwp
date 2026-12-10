@@ -515,6 +515,7 @@
     "pwp_core.clan.section.compete": "Соревнование",
     "pwp_core.clan.section.manage": "Управление",
     "pwp_core.clan.section.manage_n": "Управление (%s)",
+    "pwp_core.clan.section.manage_short": "Заявки: %s",
     "pwp_core.clan.section.find": "Найти клан",
     "pwp_core.clan.section.members": "Состав",
     "pwp_core.clan.section.chat": "Чат",
