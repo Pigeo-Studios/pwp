@@ -1282,6 +1282,9 @@ public class WarfareWorldData extends SavedData {
         public long nextRallyAvailableTick = -1L;
         public BlockPos pingPos = null;
         public long pingExpiry = -1L;
+        /** Пинг отряда поставил рядовой боец («Наблюдать»), а не командир отряда; не сохраняется. */
+        public transient boolean pingByMember;
+
         public boolean isRallyBlocked = false;
 
         public Squad(int id, String name, String team, String leader, String dimension) {

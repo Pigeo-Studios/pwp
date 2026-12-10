@@ -101,4 +101,14 @@ class MapMarksTest {
         assertTrue(MapMarks.pathLengthOk(200));
         assertFalse(MapMarks.pathLengthOk(5000));
     }
+
+    @org.junit.jupiter.api.Test
+    void observeByAnyMember() {
+        org.junit.jupiter.api.Assertions.assertEquals(0, MapMarks.observeWait(1000, -1));
+        org.junit.jupiter.api.Assertions.assertEquals(150, MapMarks.observeWait(1050, 1000));
+        org.junit.jupiter.api.Assertions.assertEquals(0, MapMarks.observeWait(1000 + MapMarks.OBSERVE_COOLDOWN, 1000));
+        org.junit.jupiter.api.Assertions.assertTrue(MapMarks.observeReplaces(false, false));
+        org.junit.jupiter.api.Assertions.assertTrue(MapMarks.observeReplaces(true, true));
+        org.junit.jupiter.api.Assertions.assertFalse(MapMarks.observeReplaces(true, false));
+    }
 }

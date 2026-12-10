@@ -31,6 +31,29 @@ public class PacketPlacePing {
         return new PacketPlacePing(buf.readBoolean());
     }
 
+    /** Когда боец последний раз ставил «Наблюдать» (тики мира); в памяти, чистится при выходе из матча с миром. */
+    private static final java.util.Map<java.util.UUID, Long> OBSERVE_AT =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static boolean observe(ServerPlayer player, WarfareWorldData.Squad s, BlockPos target, long time) {
+        Long last = OBSERVE_AT.get(player.getUUID());
+        long wait = com.pigeostudios.pwp.warfare.map.MapMarks.observeWait(time, last == null ? -1 : last);
+        if (wait > 0) {
+            com.pwp.api.util.PlayerFeedback.deny(player, "pwpwarfare.msg.observe.cooldown", (wait + 19) / 20);
+            return false;
+        }
+        boolean alive = s.pingPos != null && time < s.pingExpiry;
+        if (!com.pigeostudios.pwp.warfare.map.MapMarks.observeReplaces(alive, s.pingByMember)) {
+            com.pwp.api.util.PlayerFeedback.deny(player, "pwpwarfare.msg.observe.leader_ping");
+            return false;
+        }
+        OBSERVE_AT.put(player.getUUID(), time);
+        s.pingPos = target;
+        s.pingExpiry = time + com.pigeostudios.pwp.warfare.map.MapMarks.Kind.PING.life;
+        s.pingByMember = true;
+        return true;
+    }
+
     // Выполняет рейкаст и устанавливает пинг или маркер перемещения отряда
     public static void handle(PacketPlacePing msg, Supplier<Context> ctx) {
         ctx.get().enqueueWork(() -> {
@@ -55,6 +78,7 @@ public class PacketPlacePing {
                                 } else {
                                     s.pingPos = target;
                                     s.pingExpiry = time + com.pigeostudios.pwp.warfare.map.MapMarks.Kind.PING.life;
+                                    s.pingByMember = false;
                                 }
                             } else if (s.bravoLeader.equals(pName)) {
                                 if (msg.isMoveMarker) {
@@ -66,6 +90,10 @@ public class PacketPlacePing {
                                 }
                             } else {
                                 if (!s.charlieLeader.equals(pName)) {
+                                    // «Наблюдать»: рядовой боец — в общий пинг отряда (MapMarks.observe*)
+                                    if (msg.isMoveMarker || !observe(player, s, target, time)) break;
+                                    data.setDirty();
+                                    PacketHandler.syncSquadsAll(data.squadRegistry.squads);
                                     break;
                                 }
 

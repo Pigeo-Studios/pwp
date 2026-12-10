@@ -166,17 +166,21 @@ public class ClientEvents {
     private static void tryPlacePingLogic(Minecraft mc) {
         String myName = mc.player.getScoreboardName();
         boolean canPing = false;
+        boolean leader = false;
 
         for (WarfareWorldData.Squad s : ClientData.clientSquads) {
             if (s.leader.equals(myName) || s.bravoLeader.equals(myName) || s.charlieLeader.equals(myName)) {
                 canPing = true;
+                leader = true;
                 break;
             }
+            // «Наблюдать»: рядовой боец отряда тоже ставит пинг (перерыв и приоритет командира — на сервере)
+            if (s.members.contains(myName)) canPing = true;
         }
 
-        // пинг ставят только лидеры отряда/звена (сервер проверяет сам; креатив правом не является)
+        // пинг — любой боец отряда, метка движения (Shift) — только лидеры (сервер проверяет сам)
         if (canPing) {
-            boolean isShift = Screen.hasShiftDown();
+            boolean isShift = leader && Screen.hasShiftDown();
             PacketHandler.INSTANCE.sendToServer(new PacketPlacePing(isShift));
             mc.player.playSound((SoundEvent) SoundEvents.UI_BUTTON_CLICK.get(), 0.3F, 1.5F);
         }

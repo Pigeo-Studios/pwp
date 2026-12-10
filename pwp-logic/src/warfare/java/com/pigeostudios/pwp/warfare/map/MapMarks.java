@@ -83,6 +83,23 @@ public final class MapMarks {
         return squadLeader || fireteamLeader;
     }
 
+    /**
+     * «Наблюдать» (как в Squad 10.6): пинг «смотри сюда» может поставить любой боец отряда, не только лидер —
+     * в общий пинг отряда, с перерывом {@link #OBSERVE_COOLDOWN} и не поверх ещё живого пинга командира отряда.
+     */
+    public static final long OBSERVE_COOLDOWN = 200L;
+
+    /** Тиков до следующего «Наблюдать» бойца (0 — можно); {@code lastPlaced < 0} — ещё не ставил. */
+    public static long observeWait(long now, long lastPlaced) {
+        if (lastPlaced < 0 || now < lastPlaced) return 0;
+        return Math.max(0, OBSERVE_COOLDOWN - (now - lastPlaced));
+    }
+
+    /** Пинг бойца не затирает живой пинг командира отряда (свой прежний — затирает). */
+    public static boolean observeReplaces(boolean currentAlive, boolean currentByMember) {
+        return !currentAlive || currentByMember;
+    }
+
     /** Снять метку или путь может автор или командир своей команды. */
     public static boolean canRemove(boolean author, boolean commander) {
         return author || commander;

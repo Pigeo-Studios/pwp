@@ -1227,6 +1227,8 @@
     "pwpwarfare.msg.radio.need_squad": "Нужно быть в отряде — нажмите «В ОТРЯД» в меню отряда",
     "pwpwarfare.msg.radio.need_leader": "Это может только лидер отряда",
     "pwpwarfare.msg.radio.rally_cooldown": "Кулдаун рали: %sс",
+    "pwpwarfare.msg.observe.cooldown": "«Наблюдать» можно снова через %sс",
+    "pwpwarfare.msg.observe.leader_ping": "Сейчас действует пинг командира отряда",
     "pwpwarfare.msg.radio.rally_deployed": "Ралли отряда развёрнуто!",
     "pwpwarfare.msg.radio.fob_limit": "Лимит ФОБов — используйте существующий или разберите старый",
     "pwpwarfare.msg.radio.fob_too_close": "Слишком близко к своему ФОБу — поставьте дальше",

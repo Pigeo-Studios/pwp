@@ -1227,6 +1227,8 @@
     "pwpwarfare.msg.radio.need_squad": "Потрібно бути в загоні — натисніть «ДО ЗАГОНУ» в меню загону",
     "pwpwarfare.msg.radio.need_leader": "Це може лише лідер загону",
     "pwpwarfare.msg.radio.rally_cooldown": "Кулдаун ралі: %sс",
+    "pwpwarfare.msg.observe.cooldown": "«Спостерігати» можна знову через %sс",
+    "pwpwarfare.msg.observe.leader_ping": "Зараз діє пінг командира загону",
     "pwpwarfare.msg.radio.rally_deployed": "Ралі загону розгорнуто!",
     "pwpwarfare.msg.radio.fob_limit": "Ліміт ФОБів — використайте наявний або розберіть старий",
     "pwpwarfare.msg.radio.fob_too_close": "Надто близько до свого ФОБу — поставте далі",
