@@ -1158,6 +1158,7 @@
     "pwp_core.controls.hint.squad_ptt": "Squad radio: only your squad hears you.",
     "pwp_core.controls.hint.command_ptt": "Command radio: squad leaders and the commander.",
     "pwp_core.controls.hint.direct_ptt": "Squad leader direct line: numpad 1–9 — that squad\u2019s leader, 0 — the commander.",
+    "pwp_core.controls.hint.focus": "While aiming: less sway and a slight zoom. Breath lasts 6 seconds; no help under fire.",
     "pwp_core.controls.hint.vehicle_duplicate": "Vehicle movement copy; normally the same as walking keys.",
     "pwp_core.controls.hint.admin_only": "Works only for moderators and admins.",
     "pwp_core.controls.hint.commander": "Commander only: answer an artillery request.",

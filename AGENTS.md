@@ -587,6 +587,9 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 - Раскачка прицела (усталость, подавление, ранение) — одна кривая `AimSway` (pwp-logic), применяет `AimSwayClient`
   каждый кадр по настоящему взгляду (TaCZ стреляет по повороту на сервере). Не крутить камеру в `ComputeCameraAngles`
   и не вешать `CONFUSION`: картинка расходится с направлением пули.
+  «Фокус» (задержка дыхания при прицеливании, клавиша `FOCUS_KEY`, как Shift в Squad) — `Focus` (pwp-logic) +
+  `FocusClient`: режет раскачку от усталости и ранения (не подавление), приближение — множитель FOV кадра.
+- «Наблюдать» — пинг любого бойца отряда в общий пинг отряда: `MapMarks.observeWait/observeReplaces`, `PacketPlacePing.observe`.
 - Выход с сервера посреди боя — смерть (`LeaveRules`, `PlayerLifecycleEvents.onPlayerLoggedOut`); время маршрутов карты — `PathLife` (тики мира с обеих сторон).
 - Краш-отчёты матча лобби копирует в `crash-reports/match_NN-<время>/` до удаления папки матча (`ServerManager.archiveCrashReports`).
 

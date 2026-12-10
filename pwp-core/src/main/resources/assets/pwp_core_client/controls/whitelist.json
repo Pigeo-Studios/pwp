@@ -33,6 +33,7 @@
         {"id": "key.parcool.Crawl", "category": "movement", "order": 150, "advanced": true},
         {"id": "key.parcool.Breakfall", "category": "movement", "order": 160, "advanced": true},
         {"id": "key.attack", "category": "combat", "order": 10},
+        {"id": "key.pwpwarfare.focus", "category": "combat", "order": 15, "hintKey": "pwp_core.controls.hint.focus"},
         {"id": "key.tacz.shoot.desc", "category": "combat", "order": 20},
         {"id": "key.use", "category": "combat", "order": 30},
         {"id": "key.tacz.reload.desc", "category": "combat", "order": 40},

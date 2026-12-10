@@ -30,6 +30,10 @@ public class ModKeyBindings {
             "key.pwpwarfare.squad_ptt", KeyConflictContext.IN_GAME, Type.KEYSYM, 66, "key.categories.pwpwarfare");
     public static final KeyMapping COMMAND_PTT_KEY = new KeyMapping(
             "key.pwpwarfare.command_ptt", KeyConflictContext.IN_GAME, Type.KEYSYM, 71, "key.categories.pwpwarfare");
+    /** «Фокус»: задержка дыхания и лёгкое приближение при прицеливании (Squad — Shift; тут Shift — присед). */
+    public static final KeyMapping FOCUS_KEY = new KeyMapping(
+            "key.pwpwarfare.focus", KeyConflictContext.IN_GAME, Type.KEYSYM, 342, "key.categories.pwpwarfare");
+
     /** Прямая рация командира отряда, как в Squad: нампад 0 — командиру, 1–9 — командиру отряда с этим номером. */
     public static final KeyMapping[] DIRECT_PTT_KEYS = directPttKeys();
 
@@ -130,6 +134,7 @@ public class ModKeyBindings {
         event.register(PLACE_PING_KEY);
         event.register(SQUAD_PTT_KEY);
         event.register(COMMAND_PTT_KEY);
+        event.register(FOCUS_KEY);
         for (KeyMapping k : DIRECT_PTT_KEYS) event.register(k);
         event.register(VOTE_START_YES_KEY);
         event.register(VOTE_START_NO_KEY);

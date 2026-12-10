@@ -42,9 +42,11 @@ public final class AimSwayClient {
         prevSupp = supp;
         prevWound = wound;
         boolean free = mc.screen == null && p.isAlive() && !p.isSpectator() && !p.isCreative();
-        stamina = free ? StaminaClient.swayAmp() : 0F;
+        // «фокус» (задержка дыхания) режет раскачку от усталости и ранения; подавление — нет
+        float focus = FocusClient.swayFactor();
+        stamina = free ? StaminaClient.swayAmp() * focus : 0F;
         supp = free ? SuppressionClient.swayAmp() : 0F;
-        wound = free ? AimSway.woundAmp(p.getHealth()) : 0F;
+        wound = free ? AimSway.woundAmp(p.getHealth()) * focus : 0F;
     }
 
     private static void onRender(TickEvent.RenderTickEvent e) {
