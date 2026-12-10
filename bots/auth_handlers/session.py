@@ -7,6 +7,8 @@ import json
 import time
 from enum import Enum
 from pathlib import Path
+import logging
+log = logging.getLogger(__name__)
 
 STATE_FILE = Path(__file__).resolve().parents[1] / "tg_sessions.json"
 KEEP_SECONDS = 7 * 86400  # шаги старше недели забываем
@@ -126,7 +128,7 @@ def get_session(uid: int, path=None) -> UserSession:
                     s.restore(d)
                     _sessions[s.uid] = s
             except (TypeError, ValueError) as e:
-                print(f"[TG] сессия {k} пропущена: {e}")
+                log.warning("[TG] сессия %s пропущена: %s", k, e)
     if uid not in _sessions:
         _sessions[uid] = UserSession(uid)
     return _sessions[uid]
@@ -147,7 +149,7 @@ def save(path=None):
         tmp.write_text(json.dumps(data), encoding="utf-8")
         tmp.replace(p)
     except OSError as e:
-        print(f"[TG] не сохранить сессии: {e}")
+        log.warning("[TG] не сохранить сессии: %s", e)
 
 
 def touch(session):

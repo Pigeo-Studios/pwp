@@ -17,6 +17,8 @@ from auth_handlers.bot import (handle_callback, handle_message, handle_command_s
                            handle_command_password, handle_command_notify)
 from auth_handlers import cards, subs
 from auth_handlers.screens.base import markup
+import logging
+log = logging.getLogger(__name__)
 
 BASE = Path(__file__).parent.resolve()
 CMDS = BASE / config.COMMANDS_DIR
@@ -48,7 +50,7 @@ async def private_only(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         sent = await msg.reply_text(text, reply_markup=markup(rows))
         asyncio.create_task(_delete_later(sent, 60))
     except Exception as e:
-        print(f"[TG] ответ «в личке»: {e}")
+        log.warning("[TG] ответ «в личке»: %s", e)
 
 
 # ── Команды для игроков: публичное API core (tg_commands.py) ──
@@ -109,7 +111,7 @@ async def track_start(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         try:
             start_sources.record(update.effective_user.id, ctx.args[0])
         except Exception as e:
-            print(f"[TG] метка /start: {e}")
+            log.warning("[TG] метка /start: %s", e)
 
 
 # ── Чат игроков: приветствие и защита от спам-ботов (tg_chat_guard.py) ──
@@ -134,7 +136,7 @@ async def on_join(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             sent = await msg.reply_text(tg_chat_guard.welcome_text(u.first_name, links), disable_web_page_preview=True)
             asyncio.create_task(_delete_later(sent, tg_chat_guard.WELCOME_TTL))
         except Exception as e:
-            print(f"[TG] приветствие: {e}")
+            log.warning("[TG] приветствие: %s", e)
 
 
 async def _delete_later(message, seconds):
@@ -142,7 +144,7 @@ async def _delete_later(message, seconds):
     try:
         await message.delete()
     except Exception as e:
-        print(f"[TG] не удалить приветствие: {e}")
+        log.warning("[TG] не удалить приветствие: %s", e)
 
 
 async def guard_message(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
@@ -159,7 +161,7 @@ async def guard_message(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     try:
         await msg.delete()
     except Exception as e:
-        print(f"[TG] не удалить ссылку новичка: {e}")
+        log.warning("[TG] не удалить ссылку новичка: %s", e)
         return
     if (msg.chat_id, user.id) not in _WARNED:
         _WARNED.add((msg.chat_id, user.id))
@@ -168,7 +170,7 @@ async def guard_message(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
                                               "новичкам нельзя слать ссылки — защита от спам-ботов. Правила: /rules")
             asyncio.create_task(_delete_later(warn, 60))
         except Exception as e:
-            print(f"[TG] предупреждение новичку: {e}")
+            log.warning("[TG] предупреждение новичку: %s", e)
 
 async def ping(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     await update.effective_message.reply_text("pong")
@@ -177,7 +179,7 @@ async def _error_handler(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     """Глобальный обработчик ошибок: лог + понятный ответ и возврат в меню (только в личке)."""
     import traceback
     tb = "".join(traceback.format_exception(type(ctx.error), ctx.error, ctx.error.__traceback__))
-    print(f"[TG] error: {tb}")
+    log.error("[TG] error: %s", tb)
     try:
         if not isinstance(update, Update) or update.effective_user is None:
             return
@@ -186,7 +188,7 @@ async def _error_handler(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             try:
                 await q.answer("⚠️ Что-то пошло не так — открываю меню")
             except Exception as e:
-                print(f"[TG] answer: {e}")
+                log.warning("[TG] answer: %s", e)
         if update.effective_chat is None or update.effective_chat.type != "private":
             return
         from auth_handlers.bot import show, home_card
@@ -195,7 +197,7 @@ async def _error_handler(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         s.reset()
         await show(s, ctx, await home_card(s), new=True)
     except Exception as e:
-        print(f"[TG] обработчик ошибок сам упал: {e}")
+        log.error("[TG] обработчик ошибок сам упал: %s", e)
 
 async def process_commands():
     hb_ticks = 0
@@ -219,7 +221,7 @@ async def process_commands():
                                                parse_mode="HTML", reply_markup=kb)
                 f.unlink()
             except Exception as e:
-                print(f"[TG] cmd error: {e}")
+                log.error("[TG] cmd error: %s", e)
                 f.unlink()
         hb_ticks += 1
         if hb_ticks >= 30:
@@ -262,7 +264,7 @@ async def start(shared_state=None):
     await app.updater.start_polling()
 
     me = await app.bot.get_me()
-    print(f"[Telegram] @{me.username} (Pigeo Studios) ready")
+    log.info("[Telegram] @%s (Pigeo Studios) ready", me.username)
     # описание и меню команд бот при старте больше не трогает: py tg_profile.py (сухой прогон) → --apply
 
     try:
@@ -280,14 +282,14 @@ async def _api_get(path):
             r = await h.get(f"{config.CORE_API_URL}{path}", headers=headers)
             return r.json()
     except Exception as e:
-        print(f"[TG] GET {path}: {e}")
+        log.warning("[TG] GET %s: %s", path, e)
         return None
 
 async def reports_loop():
     """Новые жалобы игроков → чат модераторов (config.TG_REPORTS_CHAT_ID; 0 — выключено). Этап 10a."""
     chat_id = int(getattr(config, "TG_REPORTS_CHAT_ID", 0) or 0)
     if not chat_id:
-        print("[TG] TG_REPORTS_CHAT_ID не задан — жалобы в Telegram не пересылаются")
+        log.warning("[TG] TG_REPORTS_CHAT_ID не задан — жалобы в Telegram не пересылаются")
         return
     while True:
         try:
@@ -297,7 +299,7 @@ async def reports_loop():
             for r in await reports_feed.poll_feedback("telegram", _api_get):
                 await app.bot.send_message(chat_id=chat_id, text=reports_feed.format_feedback(r, html=True), parse_mode="HTML")
         except Exception as e:
-            print(f"[TG] reports loop error: {e}")
+            log.error("[TG] reports loop error: %s", e)
         await asyncio.sleep(30)
 
 async def seeding_call_loop():
@@ -305,7 +307,7 @@ async def seeding_call_loop():
     «Сбор на бой» (auth_handlers/subs.py, не чаще раза в 3 ч). Этап 9 беты."""
     chat_id = int(getattr(config, "TG_CALL_CHAT_ID", 0) or 0)
     if not chat_id:
-        print("[TG] TG_CALL_CHAT_ID не задан — призыв в чат выключен, личные «Сбор на бой» работают")
+        log.warning("[TG] TG_CALL_CHAT_ID не задан — призыв в чат выключен, личные «Сбор на бой» работают")
     minutes = getattr(config, "SEEDING_CALL_MINUTES", seeding_call.DEFAULT_MINUTES)
 
     async def fetch():
@@ -325,14 +327,14 @@ async def seeding_call_loop():
         try:
             await seeding_call.tick("telegram", fetch, send, minutes=minutes)
         except Exception as e:
-            print(f"[TG] seeding call error: {e}")
+            log.error("[TG] seeding call error: %s", e)
         await asyncio.sleep(seeding_call.POLL_SECONDS)
 
 async def news_loop():
     """Новости core (пульт PWP / веб-модерация) → чат Telegram (HTML, картинка превью). Каналы — см. news_feed.py."""
     chat_id = int(getattr(config, "TG_NEWS_CHAT_ID", 0) or getattr(config, "TG_CALL_CHAT_ID", 0) or 0)
     if not chat_id:
-        print("[TG] чат новостей не задан — рассылка новостей в Telegram выключена")
+        log.warning("[TG] чат новостей не задан — рассылка новостей в Telegram выключена")
         return
     site = getattr(config, "SITE_URL", "")
 
@@ -346,17 +348,17 @@ async def news_loop():
                 await app.bot.send_photo(chat_id=chat_id, photo=photo[0], caption=photo[1], parse_mode="HTML", reply_markup=kb)
                 photo = "sent"
             except Exception as e:  # Telegram не скачал картинку — шлём текстом с превью
-                print(f"[TG] фото новости не ушло ({e}) — шлю текстом")
+                log.warning("[TG] фото новости не ушло (%s) — шлю текстом", e)
         if photo != "sent":
             await app.bot.send_message(chat_id=chat_id, text=news_feed.format_telegram(n, site, with_link=not btns),
                                        parse_mode="HTML", reply_markup=kb)
-        print(f"[TG] новость разослана: {n.get('title')}")
+        log.info("[TG] новость разослана: %s", n.get('title'))
 
     while True:
         try:
             await news_feed.tick("telegram", lambda: news_feed.fetch_public(_api_get), send, "notifyTg")
         except Exception as e:
-            print(f"[TG] news loop error: {e}")
+            log.error("[TG] news loop error: %s", e)
         await asyncio.sleep(news_feed.POLL_SECONDS)
 
 async def countdown_loop():
@@ -381,7 +383,7 @@ async def countdown_loop():
         try:
             await launch_countdown.tick("telegram", launch_countdown.launch_at(config), send, links=get_links)
         except Exception as e:
-            print(f"[TG] обратный отсчёт: {e}")
+            log.warning("[TG] обратный отсчёт: %s", e)
         await asyncio.sleep(launch_countdown.POLL_SECONDS)
 
 async def tournament_loop():
@@ -398,7 +400,7 @@ async def tournament_loop():
         try:
             await tournament_feed.tick("telegram", _api_get, send)
         except Exception as e:
-            print(f"[TG] tournament loop error: {e}")
+            log.error("[TG] tournament loop error: %s", e)
         await asyncio.sleep(tournament_feed.POLL_SECONDS)
 
 async def notify_loop():
@@ -429,7 +431,7 @@ async def notify_loop():
                     if not any(status.get(k) for k in ("ping_warmup", "ping_start", "ping_online")):
                         keys = {"warmup": None, "start": None, "online": None}
         except Exception as e:
-            print(f"[TG] notify error: {e}")
+            log.error("[TG] notify error: %s", e)
         await asyncio.sleep(10)
 
 def _session_text(head, status):
@@ -446,11 +448,11 @@ async def _notify_all(ids, text):
             await app.bot.send_message(uid, text, parse_mode="HTML")
         except Forbidden:
             unsubscribe(uid)  # бот заблокирован — иначе вечные повторы рассылки
-            print(f"[TG] подписчик {uid} заблокировал бота — отписан")
+            log.info("[TG] подписчик %s заблокировал бота — отписан", uid)
         except BadRequest as e:
             if "chat not found" in str(e).lower():
                 unsubscribe(uid)
-            print(f"[TG] рассылка {uid}: {e}")
+            log.warning("[TG] рассылка %s: %s", uid, e)
         except Exception as e:
-            print(f"[TG] рассылка {uid}: {e}")
+            log.warning("[TG] рассылка %s: %s", uid, e)
         await asyncio.sleep(0.05)  # лимит Telegram ~30 сообщений/с

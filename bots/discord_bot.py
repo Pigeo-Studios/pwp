@@ -16,6 +16,8 @@ import clan_bridge
 import discord_link
 from discord import app_commands
 import theme
+import logging
+log = logging.getLogger(__name__)
 
 BASE = Path(__file__).parent.resolve()
 CMDS = BASE / config.COMMANDS_DIR
@@ -45,7 +47,7 @@ async def api_get(path):
         r = await _http().get(url, headers=headers)
         return r.json()
     except Exception as e:
-        print(f"[Discord] GET {path}: {e}")
+        log.warning("[Discord] GET %s: %s", path, e)
         return None
 
 async def api_post(path, body):
@@ -55,12 +57,12 @@ async def api_post(path, body):
         r = await _http().post(url, headers=headers, json=body)
         return r.json()
     except Exception as e:
-        print(f"[Discord] POST {path}: {e}")
+        log.warning("[Discord] POST %s: %s", path, e)
         return None
 
 @bot.event
 async def on_ready():
-    print(f"[Discord] {bot.user} ready on {len(bot.guilds)} guild(s)")
+    log.info("[Discord] %s ready on %s guild(s)", bot.user, len(bot.guilds))
     dump_channels()
     bot.dash_data = {}
     if DATA_FILE.exists():
@@ -282,7 +284,7 @@ async def update_dashboard_loop():
             if sr and sr.get("success"):
                 await bot.change_presence(activity=discord.Activity(type=discord.ActivityType.playing, name=f"🟢 {sr['data'].get('online', 0)} игроков онлайн"))
         except Exception as e:
-            print(f"[DS] dashboard loop error: {e}")
+            log.error("[DS] dashboard loop error: %s", e)
         await asyncio.sleep(60)
 
 async def update_match_loop():
@@ -303,7 +305,7 @@ async def update_match_loop():
                     if msg: await msg.edit(embed=embed)
                     else: await match_ch.send(embed=embed)
         except Exception as e:
-            print(f"[DS] match loop error: {e}")
+            log.error("[DS] match loop error: %s", e)
         await asyncio.sleep(30)
 
 # ── Scheduler integration ──
@@ -365,7 +367,7 @@ async def update_scheduler_loop(shared_state):
                 await shared_state.set_flags({"last_session_id": sid})
 
         except Exception as e:
-            print(f"[DS] scheduler loop error: {e}")
+            log.error("[DS] scheduler loop error: %s", e)
         await asyncio.sleep(10)
 
 # ── File command processing (for AI/admin sends) ──
@@ -381,15 +383,15 @@ async def _send_retry(channel, text):
         if stripped and stripped != text:
             try:
                 await channel.send(stripped)
-                print(f"[DS] sent without ping to {channel.name} ({channel.id})")
+                log.info("[DS] sent without ping to %s (%s)", channel.name, channel.id)
                 return True
             except Exception as e:
-                print(f"[DS] send failed in {channel.name} ({channel.id}): {e}")
+                log.warning("[DS] send failed in %s (%s): %s", channel.name, channel.id, e)
         else:
-            print(f"[DS] FORBIDDEN in {channel.name} ({channel.id}): Send Messages denied")
+            log.warning("[DS] FORBIDDEN in %s (%s): Send Messages denied", channel.name, channel.id)
         return False
     except Exception as e:
-        print(f"[DS] send error in {channel.name} ({channel.id}): {e}")
+        log.error("[DS] send error in %s (%s): %s", channel.name, channel.id, e)
         return False
 
 async def process_commands():
@@ -412,7 +414,7 @@ async def process_commands():
                     dump_channels()
                 f.unlink()
             except Exception as e:
-                print(f"[DS] cmd error: {e}")
+                log.error("[DS] cmd error: %s", e)
                 f.unlink()
         await asyncio.sleep(config.POLL_INTERVAL)
 
@@ -479,7 +481,7 @@ async def _save_news_text(text: str):
 
     news = news[:MAX_NEWS]
     NEWS_FILE.write_text(json.dumps(news, indent=2, ensure_ascii=False), encoding="utf-8")
-    print(f"[News] Saved: {title}")
+    log.info("[News] Saved: %s", title)
 
 
 @bot.event
@@ -500,7 +502,7 @@ async def on_message(msg):
                 try:
                     await msg.add_reaction("❔")
                 except Exception as e:
-                    print(f"[DS] clan reaction: {e}")
+                    log.warning("[DS] clan reaction: %s", e)
         return
     if msg.channel.id != config.NEWS_CHANNEL_ID:
         return
@@ -521,7 +523,7 @@ async def _poll_news_channel():
             "User-Agent": ua,
         }) as resp:
             if resp.status != 200:
-                print(f"[News] Poll failed: {resp.status}")
+                log.warning("[News] Poll failed: %s", resp.status)
                 return
             messages = await resp.json()
             for msg in messages:
@@ -539,7 +541,7 @@ async def _news_poll_loop():
         try:
             await _poll_news_channel()
         except Exception as e:
-            print(f"[News] Poll error: {e}")
+            log.error("[News] Poll error: %s", e)
         await asyncio.sleep(30)
 
 
@@ -564,11 +566,11 @@ async def _link_account(user, code, guild=None):
             try:
                 await member.add_roles(role, reason=f"PWP link: {nick}")
             except Exception as e:
-                print(f"[DS] link role error: {e}")
+                log.error("[DS] link role error: %s", e)
         try:
             await _sync_auto_roles(guild, member, nick)
         except Exception as e:
-            print(f"[DS] автороли после /link: {e}")
+            log.warning("[DS] автороли после /link: %s", e)
     return f"Готово: Discord привязан к игроку **{nick}**."
 
 
@@ -585,12 +587,12 @@ async def _link_from_message(msg):
     try:
         await msg.delete()  # код одноразовый, но в общем канале ему не место
     except Exception as e:
-        print(f"[DS] сообщение с кодом не удалено: {e}")
+        log.warning("[DS] сообщение с кодом не удалено: %s", e)
     try:
         await msg.channel.send(f"{msg.author.mention} {reply}", delete_after=20,
                                allowed_mentions=discord.AllowedMentions(users=[msg.author]))
     except Exception as e:
-        print(f"[DS] ответ на привязку: {e}")
+        log.warning("[DS] ответ на привязку: %s", e)
     return True
 
 
@@ -615,7 +617,7 @@ def _layout():
         try:
             _LAYOUT = json.loads((BASE / "discord_layout.json").read_text(encoding="utf-8"))
         except Exception as e:
-            print(f"[DS] discord_layout.json: {e}")
+            log.warning("[DS] discord_layout.json: %s", e)
             _LAYOUT = {}
     return _LAYOUT
 
@@ -717,14 +719,14 @@ async def squad_rooms(member, before, after):
                 overwrites=hub.overwrites, reason=f"PWP: отряд для {member}")
             await member.move_to(room, reason="PWP: свой отряд")
         except discord.HTTPException as e:
-            print(f"[DS] комната отряда: {e}")
+            log.warning("[DS] комната отряда: %s", e)
     ch = before.channel
     if (ch and ch != after.channel and community_rules.is_squad_room(ch.name)
             and ch.category_id == hub.category_id and not ch.members):
         try:
             await ch.delete(reason="PWP: отряд опустел")
         except discord.HTTPException as e:
-            print(f"[DS] удалить комнату отряда: {e}")
+            log.warning("[DS] удалить комнату отряда: %s", e)
 
 
 async def reports_loop():
@@ -732,7 +734,7 @@ async def reports_loop():
     await bot.wait_until_ready()
     channel_id = community_ids.cfg_id(config, "DISCORD_REPORTS_CHANNEL_ID")
     if not channel_id:
-        print("[DS] DISCORD_REPORTS_CHANNEL_ID не задан — жалобы в Discord не пересылаются")
+        log.warning("[DS] DISCORD_REPORTS_CHANNEL_ID не задан — жалобы в Discord не пересылаются")
         return
     while not bot.is_closed():
         try:
@@ -744,7 +746,7 @@ async def reports_loop():
                 for r in await reports_feed.poll_feedback("discord", api_get):
                     await _send_retry(ch, reports_feed.format_feedback(r))
         except Exception as e:
-            print(f"[DS] reports loop error: {e}")
+            log.error("[DS] reports loop error: %s", e)
         await asyncio.sleep(30)
 
 
@@ -753,7 +755,7 @@ async def seeding_call_loop():
     await bot.wait_until_ready()
     channel_id = community_ids.cfg_id(config, "DISCORD_CALL_CHANNEL_ID")
     if not channel_id:
-        print("[DS] DISCORD_CALL_CHANNEL_ID не задан — призыв при половине онлайна выключен")
+        log.warning("[DS] DISCORD_CALL_CHANNEL_ID не задан — призыв при половине онлайна выключен")
         return
     minutes = getattr(config, "SEEDING_CALL_MINUTES", seeding_call.DEFAULT_MINUTES)
 
@@ -768,7 +770,7 @@ async def seeding_call_loop():
         try:
             await seeding_call.tick("discord", lambda: seeding_call.fetch_public(api_get), send, minutes=minutes)
         except Exception as e:
-            print(f"[DS] seeding call error: {e}")
+            log.error("[DS] seeding call error: %s", e)
         await asyncio.sleep(seeding_call.POLL_SECONDS)
 
 
@@ -778,7 +780,7 @@ async def news_post_loop():
     channel_id = (community_ids.cfg_id(config, "DISCORD_NEWS_POST_CHANNEL_ID") or int(getattr(config, "NEWS_CHANNEL_ID", 0) or 0)
                   or community_ids.cfg_id(config, "DISCORD_CALL_CHANNEL_ID"))
     if not channel_id:
-        print("[DS] канал новостей не задан — рассылка новостей в Discord выключена")
+        log.warning("[DS] канал новостей не задан — рассылка новостей в Discord выключена")
         return
     site = getattr(config, "SITE_URL", "")
 
@@ -798,14 +800,14 @@ async def news_post_loop():
             try:
                 await msg.publish()  # канал-объявление: подписавшиеся серверы получат пост у себя
             except Exception as e:
-                print(f"[DS] публикация в подписчиков не удалась: {e}")
-        print(f"[DS] новость разослана: {n.get('title')}")
+                log.warning("[DS] публикация в подписчиков не удалась: %s", e)
+        log.info("[DS] новость разослана: %s", n.get('title'))
 
     while not bot.is_closed():
         try:
             await news_feed.tick("discord", lambda: news_feed.fetch_public(api_get), send, "notifyDiscord")
         except Exception as e:
-            print(f"[DS] news loop error: {e}")
+            log.error("[DS] news loop error: %s", e)
         await asyncio.sleep(news_feed.POLL_SECONDS)
 
 
@@ -838,7 +840,7 @@ async def countdown_loop():
         try:
             await launch_countdown.tick("discord", launch_countdown.launch_at(config), send, links=get_links)
         except Exception as e:
-            print(f"[DS] обратный отсчёт: {e}")
+            log.warning("[DS] обратный отсчёт: %s", e)
         await asyncio.sleep(launch_countdown.POLL_SECONDS)
 
 
@@ -861,7 +863,7 @@ async def tournament_loop():
         try:
             await tournament_feed.tick("discord", api_get, send)
         except Exception as e:
-            print(f"[DS] tournament loop error: {e}")
+            log.error("[DS] tournament loop error: %s", e)
         await asyncio.sleep(tournament_feed.POLL_SECONDS)
 
 
@@ -949,7 +951,7 @@ async def clan_bridge_loop():
             # опрос и без связанных каналов: id ленты идут вперёд — новый канал не получит старый хвост
             await clan_bridge.tick(api_get, send, CLAN_CHANNELS["by_clan"])
         except Exception as e:
-            print(f"[DS] clan bridge error: {e}")
+            log.error("[DS] clan bridge error: %s", e)
         await asyncio.sleep(clan_bridge.POLL_SECONDS)
 
 

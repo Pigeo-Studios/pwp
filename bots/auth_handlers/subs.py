@@ -7,6 +7,8 @@
 import json
 import time
 from pathlib import Path
+import logging
+log = logging.getLogger(__name__)
 
 FILE = Path(__file__).resolve().parents[1] / "notify_subs.json"
 KINDS = ("seeding", "session")
@@ -32,7 +34,7 @@ def save(data, path=None):
         tmp.write_text(json.dumps(data), encoding="utf-8")
         tmp.replace(p)  # атомарно: оборванная запись не обнуляет подписчиков
     except OSError as e:
-        print(f"[notify] не удалось сохранить подписчиков: {e}")
+        log.warning("[notify] не удалось сохранить подписчиков: %s", e)
 
 
 def of(uid, path=None):

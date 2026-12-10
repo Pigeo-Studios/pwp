@@ -15,6 +15,8 @@ from .session import State, get_session, save, touch, ADMIN_STATES, SECRET_STATE
 from .utils import api_get, api_call
 from .screens.admin import AdminScreen
 from .screens.base import markup, NAV_BACK, NAV_HOME, NAV_CANCEL
+import logging
+log = logging.getLogger(__name__)
 
 ADMIN = AdminScreen()
 
@@ -79,12 +81,12 @@ async def show(session, ctx, card, msg=None, new=False):
         except BadRequest as e:
             if "not modified" in str(e).lower():
                 return
-            print(f"[TG] панель не правится ({e}) — шлю новую")
+            log.warning("[TG] панель не правится (%s) — шлю новую", e)
     if new and session.panel_id:
         try:
             await ctx.bot.delete_message(session.uid, session.panel_id)
         except Exception as e:  # старше 48 ч или уже удалена — не страшно
-            print(f"[TG] старая панель не удалена: {e}")
+            log.warning("[TG] старая панель не удалена: %s", e)
     sent = await ctx.bot.send_message(session.uid, text, parse_mode="HTML", reply_markup=mk,
                                       disable_web_page_preview=True)
     session.panel_id = sent.message_id
@@ -169,14 +171,14 @@ async def handle_callback(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         try:
             await q.answer("Секунду…")
         except Exception as e:
-            print(f"[TG] answer: {e}")
+            log.warning("[TG] answer: %s", e)
         return
     session.processing = True
     try:
         try:
             await q.answer()
         except Exception as e:
-            print(f"[TG] answer: {e}")
+            log.warning("[TG] answer: %s", e)
         await _callback(update, ctx, session, q)
         touch(session)
         save()
@@ -197,7 +199,7 @@ async def _callback(update, ctx, session, q):
             await msg.delete()
         except Exception as e:
             await q.answer("Удалите сообщение вручную — Telegram не дал")
-            print(f"[TG] пароль не удалён: {e}")
+            log.warning("[TG] пароль не удалён: %s", e)
         return
 
     # админ-экран
@@ -341,7 +343,7 @@ async def _ip_confirm(q, data, tg_id):
     try:
         await q.edit_message_text(text)
     except Exception as e:
-        print(f"[TG] ip confirm: {e}")
+        log.warning("[TG] ip confirm: %s", e)
 
 
 # ── Текст (шаги ввода, только личка) ──────────────────────
@@ -362,7 +364,7 @@ async def handle_message(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         except Exception as e:
             if secret:
                 await update.message.reply_text("⚠️ Не смог удалить сообщение с паролем — удалите его сами.")
-            print(f"[TG] ввод не удалён: {e}")
+            log.warning("[TG] ввод не удалён: %s", e)
         await _text(text, session, ctx)
         touch(session)
         save()
@@ -452,7 +454,7 @@ async def _register(session, ctx, password, generated, msg=None):
                                             notify_on=subs.of(session.uid).get("seeding"), generated=generated), msg=msg)
     if generated:
         await send_password(session, ctx, password)
-    print(f"[TG] зарегистрирован аккаунт {session.nickname}")
+    log.info("[TG] зарегистрирован аккаунт %s", session.nickname)
 
 
 async def _set_password(session, ctx, password, generated, msg=None):

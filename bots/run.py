@@ -2,25 +2,27 @@ import asyncio, subprocess, os
 from pathlib import Path
 import config
 from shared_state import SharedState
+import logging, sys
+log = logging.getLogger(__name__)
 
 PWP_ROOT = Path(__file__).parent.parent.resolve()
 
 async def ensure_infrastructure():
-    print("[PWP] Проверка инфраструктуры...")
+    log.info("[PWP] Проверка инфраструктуры...")
 
     if not await _check_port(3306):
-        print("[PWP] MySQL не запущен. Запускаю...")
+        log.info("[PWP] MySQL не запущен. Запускаю...")
         subprocess.Popen("C:\\xampp\\mysql\\bin\\mysqld.exe", shell=True)
         for _ in range(15):
             await asyncio.sleep(1)
             if await _check_port(3306):
-                print("[PWP] MySQL запущен")
+                log.info("[PWP] MySQL запущен")
                 break
         else:
-            print("[PWP] WARNING: MySQL не запустился за 15 сек")
+            log.warning("[PWP] MySQL не запустился за 15 сек")
 
     if not await _check_health("http://127.0.0.1:8080/api/v1/health"):
-        print("[PWP] Core Service не запущен. Запускаю...")
+        log.info("[PWP] Core Service не запущен. Запускаю...")
         _kill_port(8080)
         core_jar = PWP_ROOT / "core-service" / "build" / "libs" / "core-service-1.0.0.jar"
         subprocess.Popen(
@@ -31,13 +33,13 @@ async def ensure_infrastructure():
         for _ in range(30):
             await asyncio.sleep(1)
             if await _check_health("http://127.0.0.1:8080/api/v1/health"):
-                print("[PWP] Core Service запущен")
+                log.info("[PWP] Core Service запущен")
                 break
         else:
-            print("[PWP] WARNING: Core Service не запустился за 30 сек")
+            log.warning("[PWP] Core Service не запустился за 30 сек")
 
     if not await _check_port(443):
-        print("[PWP] Caddy не запущен. Запускаю...")
+        log.info("[PWP] Caddy не запущен. Запускаю...")
         caddy = os.path.expandvars(
             "%USERPROFILE%\\AppData\\Local\\Microsoft\\WinGet\\Packages\\"
             "CaddyServer.Caddy_Microsoft.Winget.Source_8wekyb3d8bbwe\\caddy.exe"
@@ -49,10 +51,10 @@ async def ensure_infrastructure():
         for _ in range(10):
             await asyncio.sleep(1)
             if await _check_port(443):
-                print("[PWP] Caddy запущен")
+                log.info("[PWP] Caddy запущен")
                 break
         else:
-            print("[PWP] WARNING: Caddy не запустился за 10 сек")
+            log.warning("[PWP] Caddy не запустился за 10 сек")
 
 async def _check_port(port: int) -> bool:
     try:
@@ -97,7 +99,7 @@ async def scheduler_status_loop(shared: SharedState):
                     await shared.set_status(json.loads(STATUS_FILE.read_text(encoding="utf-8")))
                     last_mtime = mtime
         except Exception as e:
-            print(f"[run] scheduler_status.json: {e}")
+            log.warning("[run] scheduler_status.json: %s", e)
         await asyncio.sleep(5)
 
 async def main():
@@ -115,10 +117,15 @@ async def main():
         tasks.append(telegram_bot.start(shared))
 
     if len(tasks) == 1:
-        print("No tokens set. Add TELEGRAM_TOKEN and/or DISCORD_TOKEN to .env")
+        log.error("No tokens set. Add TELEGRAM_TOKEN and/or DISCORD_TOKEN to .env")
         return
 
     await asyncio.gather(*tasks)
 
 if __name__ == "__main__":
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+        stream=sys.stdout,
+    )
     asyncio.run(main())

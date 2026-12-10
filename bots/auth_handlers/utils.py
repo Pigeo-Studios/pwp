@@ -1,6 +1,8 @@
 import config
 from telegram import Update
 from telegram.ext import ContextTypes
+import logging
+log = logging.getLogger(__name__)
 
 
 async def safe_edit(msg, text, **kwargs):
@@ -9,7 +11,7 @@ async def safe_edit(msg, text, **kwargs):
     except Exception as e:
         err = str(e)
         if "Message is not modified" not in err and "message can't be edited" not in err:
-            print(f"[safe_edit] {err}")
+            log.warning("[safe_edit] %s", err)
 
 async def safe_edit_by_id(bot, chat_id, message_id, text, **kwargs):
     try:
@@ -17,7 +19,7 @@ async def safe_edit_by_id(bot, chat_id, message_id, text, **kwargs):
     except Exception as e:
         err = str(e)
         if "Message is not modified" not in err and "message can't be edited" not in err:
-            print(f"[safe_edit_by_id] {err}")
+            log.warning("[safe_edit_by_id] %s", err)
 
 async def typing(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     try:
