@@ -137,6 +137,7 @@ public class WarfareOverlay {
 
         ClientLogistics.render(gui); // груз грузовика и подсказка, что делать
         com.pigeostudios.pwp.warfare.client.hud.AmmoBagHud.render(gui); // остаток мешка с патронами в руке
+        com.pigeostudios.pwp.warfare.client.hud.MagazineHud.render(gui); // магазины под блоком оружия TaCZ
         ClientVehicleSeats.render(gui); // место в технике и как пересесть (как в Squad)
         renderVehicleAmmo(gui, mc, width, height);
         renderPlacementHints(gui, mc, width, height);
