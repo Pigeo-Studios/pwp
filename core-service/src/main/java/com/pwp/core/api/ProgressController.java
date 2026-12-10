@@ -94,7 +94,7 @@ public class ProgressController {
         });
 
         app.post("/api/v1/feedback/{id}/message", ctx -> {
-            long id = parseLong(ctx.pathParam("id"), -1);
+            long id = Params.longOr(ctx.pathParam("id"), -1);
             if (id <= 0) throw new BadRequestResponse("bad id");
             JsonObject o = body(ctx.body(), MAX_FEEDBACK_BODY);
             String text = TicketRules.clean(str(o, "text"), TicketRules.TEXT_MAX);
@@ -111,8 +111,8 @@ public class ProgressController {
             String st = ctx.queryParam("status");
             String status = st == null || st.isBlank() ? "open" : st.toLowerCase(Locale.ROOT);
             if (!Set.of("open", "closed", "all").contains(status)) throw new BadRequestResponse("bad status");
-            long after = parseLong(ctx.queryParam("after"), 0);
-            int limit = (int) Math.max(1, Math.min(200, parseLong(ctx.queryParam("limit"), 50)));
+            long after = Params.longOr(ctx.queryParam("after"), 0);
+            int limit = (int) Math.max(1, Math.min(200, Params.longOr(ctx.queryParam("limit"), 50)));
             ctx.json(ApiResponse.ok(list(ProgressRepository.feedback(
                     "all".equals(status) ? null : status, after, limit, "1".equals(ctx.queryParam("newest"))))));
         });
@@ -121,7 +121,7 @@ public class ProgressController {
                 ctx.json(ApiResponse.ok(list(ProgressRepository.feedbackBy(uuid(ctx.pathParam("uuid")), MY_LIMIT)))));
 
         app.post("/api/v1/admin/feedback/{id}/update", ctx -> {
-            long id = parseLong(ctx.pathParam("id"), -1);
+            long id = Params.longOr(ctx.pathParam("id"), -1);
             if (id <= 0) throw new BadRequestResponse("bad id");
             Answer a = parseAnswer(body(ctx.body(), MAX_FEEDBACK_BODY));
             switch (ProgressRepository.updateFeedback(id, a.by(), a.status(), a.reply(), System.currentTimeMillis())) {
@@ -132,7 +132,7 @@ public class ProgressController {
         });
 
         app.get("/api/v1/admin/feedback/{id}", ctx -> {
-            long id = parseLong(ctx.pathParam("id"), -1);
+            long id = Params.longOr(ctx.pathParam("id"), -1);
             if (id <= 0) throw new BadRequestResponse("bad id");
             ProgressRepository.Feedback f = ProgressRepository.feedbackById(id);
             if (f == null) {
@@ -146,7 +146,7 @@ public class ProgressController {
         });
 
         app.post("/api/v1/admin/feedback/{id}/close", ctx -> {
-            long id = parseLong(ctx.pathParam("id"), -1);
+            long id = Params.longOr(ctx.pathParam("id"), -1);
             if (id <= 0) throw new BadRequestResponse("bad id");
             boolean ok = ProgressRepository.closeFeedback(id, System.currentTimeMillis());
             ctx.json(ok ? ApiResponse.ok("closed") : ApiResponse.error("not found or already closed"));
@@ -277,7 +277,7 @@ public class ProgressController {
             JsonObject ev = e.getAsJsonObject();
             Funnel.Step step = Funnel.Step.byId(str(ev, "step"));
             if (step == null) throw new BadRequestResponse("bad step");
-            long at = parseLong(str(ev, "at"), now);
+            long at = Params.longOr(str(ev, "at"), now);
             // батч копится на сервере секунды; часы серверов не уводят событие в будущее или в далёкое прошлое
             at = Math.max(now - DAY_MS, Math.min(now, at));
             out.add(new ProgressRepository.FunnelEvent(uuid(str(ev, "uuid")), step.id(), server, at));
@@ -345,7 +345,7 @@ public class ProgressController {
     }
 
     static int days(String q, int def) {
-        return (int) Math.max(1, Math.min(365, parseLong(q, def)));
+        return (int) Math.max(1, Math.min(365, Params.longOr(q, def)));
     }
 
     static Map<String, Object> view(ProgressRepository.Feedback f) {
@@ -405,12 +405,4 @@ public class ProgressController {
         return t.length() > max ? t.substring(0, max) : t;
     }
 
-    private static long parseLong(String s, long def) {
-        if (s == null || s.isBlank()) return def;
-        try {
-            return Long.parseLong(s.trim());
-        } catch (NumberFormatException e) {
-            return def;
-        }
-    }
 }

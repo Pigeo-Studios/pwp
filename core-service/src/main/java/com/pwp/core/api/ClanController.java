@@ -209,12 +209,12 @@ public class ClanController {
         });
 
         app.get("/api/v1/clans/chat/{clanId}", ctx -> {
-            long id = parseLong(ctx.pathParam("clanId"), 0);
+            long id = Params.longOr(ctx.pathParam("clanId"), 0);
             ctx.json(ApiResponse.ok(chatJson(ClanRepository.chatHistory(id, 50))));
         });
 
         app.get("/api/v1/clans/chat-feed", ctx -> {
-            long after = parseLong(ctx.queryParam("after"), -1);
+            long after = Params.longOr(ctx.queryParam("after"), -1);
             if (after < 0) {
                 // первый опрос сервера: только «с какого id ждать»
                 ctx.json(ApiResponse.ok(Map.of("last", ClanRepository.lastChatId(), "messages", List.of())));
@@ -224,7 +224,7 @@ public class ClanController {
             String raw = ctx.queryParam("clans");
             if (raw != null) {
                 for (String s : raw.split(",")) {
-                    long id = parseLong(s, 0);
+                    long id = Params.longOr(s, 0);
                     if (id > 0 && clans.size() < 500) clans.add(id);
                 }
             }
@@ -301,8 +301,8 @@ public class ClanController {
 
         app.get("/api/v1/clans/discord/feed", ctx -> {
             // боту: новые строки чата из игры (без пришедших из Discord) и журнал кланов со связанными каналами
-            long afterChat = parseLong(ctx.queryParam("afterChat"), -1);
-            long afterHist = parseLong(ctx.queryParam("afterHistory"), -1);
+            long afterChat = Params.longOr(ctx.queryParam("afterChat"), -1);
+            long afterHist = Params.longOr(ctx.queryParam("afterHistory"), -1);
             Map<String, Object> m = new LinkedHashMap<>();
             if (afterChat < 0 || afterHist < 0) {
                 m.put("lastChat", ClanRepository.lastChatId());
@@ -376,7 +376,7 @@ public class ClanController {
 
         app.post("/api/v1/admin/clans/{id}/rename", ctx -> {
             JsonObject o = CommunityController.body(ctx.body());
-            long id = parseLong(ctx.pathParam("id"), 0);
+            long id = Params.longOr(ctx.pathParam("id"), 0);
             boolean approve = o.has("approve") && o.get("approve").isJsonPrimitive() && o.get("approve").getAsBoolean();
             String deny = ClanRepository.decideRename(id, approve, CommunityController.clip(str(o, "by"), 32), now());
             String leader = deny == null ? ClanRepository.leaderOf(id) : null;
@@ -388,7 +388,7 @@ public class ClanController {
         app.get("/api/v1/admin/clans/search", ctx -> ctx.json(ApiResponse.ok(ClanAdminRepository.search(query(ctx)))));
 
         app.get("/api/v1/admin/clans/card/{id}", ctx -> {
-            Map<String, Object> card = ClanAdminRepository.card(parseLong(ctx.pathParam("id"), 0), now());
+            Map<String, Object> card = ClanAdminRepository.card(Params.longOr(ctx.pathParam("id"), 0), now());
             ctx.json(card == null ? ApiResponse.error("no_clan") : ApiResponse.ok(card));
         });
 
@@ -500,14 +500,6 @@ public class ClanController {
         return e != null && e.isJsonPrimitive() ? e.getAsString() : "";
     }
 
-    private static long parseLong(String s, long def) {
-        if (s == null) return def;
-        try {
-            return Long.parseLong(s.trim());
-        } catch (NumberFormatException e) {
-            return def;
-        }
-    }
 
     private static long now() {
         return System.currentTimeMillis();

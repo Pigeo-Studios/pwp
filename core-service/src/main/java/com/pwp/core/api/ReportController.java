@@ -63,8 +63,8 @@ public class ReportController {
             String st = ctx.queryParam("status");
             String status = st == null || st.isBlank() ? "open" : st.toLowerCase(Locale.ROOT);
             if (!Set.of("open", "closed", "all").contains(status)) throw new BadRequestResponse("bad status");
-            long after = parseLong(ctx.queryParam("after"), 0);
-            int limit = (int) Math.max(1, Math.min(200, parseLong(ctx.queryParam("limit"), 50)));
+            long after = Params.longOr(ctx.queryParam("after"), 0);
+            int limit = (int) Math.max(1, Math.min(200, Params.longOr(ctx.queryParam("limit"), 50)));
             List<ReportRepository.Report> rows =
                     ReportRepository.reports("all".equals(status) ? null : status, after, limit);
             ctx.json(ApiResponse.ok(view(rows, "1".equals(ctx.queryParam("messages")))));
@@ -166,7 +166,7 @@ public class ReportController {
         Set<Long> ids = new LinkedHashSet<>();
         if (o.has("ids") && o.get("ids").isJsonArray()) {
             for (JsonElement e : o.getAsJsonArray("ids")) {
-                long id = e.isJsonPrimitive() ? parseLong(e.getAsString(), -1) : -1;
+                long id = e.isJsonPrimitive() ? Params.longOr(e.getAsString(), -1) : -1;
                 if (id > 0) ids.add(id);
                 if (ids.size() >= IDS_MAX) break;
             }
@@ -189,7 +189,7 @@ public class ReportController {
     }
 
     private static long id(String s) {
-        long id = parseLong(s, -1);
+        long id = Params.longOr(s, -1);
         if (id <= 0) throw new BadRequestResponse("bad id");
         return id;
     }
@@ -199,12 +199,4 @@ public class ReportController {
         return e != null && e.isJsonPrimitive() ? e.getAsString() : "";
     }
 
-    private static long parseLong(String s, long def) {
-        if (s == null) return def;
-        try {
-            return Long.parseLong(s.trim());
-        } catch (NumberFormatException e) {
-            return def;
-        }
-    }
 }

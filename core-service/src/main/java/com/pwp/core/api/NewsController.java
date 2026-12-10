@@ -36,12 +36,7 @@ public class NewsController {
 
     public NewsController(Javalin app) {
         app.get("/api/v1/public/news", ctx -> {
-            int limit = 20;
-            try {
-                limit = Math.max(1, Math.min(50, Integer.parseInt(ctx.queryParam("limit"))));
-            } catch (NumberFormatException e) {
-                // нет параметра — 20
-            }
+            int limit = Params.intParam(ctx, "limit", 20, 1, 50);
             ctx.json(ApiResponse.ok(NewsRepository.list(limit, false)));
         });
 

@@ -66,12 +66,7 @@ public class PublicController {
         app.get("/api/v1/public/top", ctx -> {
             String by = ctx.queryParam("by");
             if (by == null || !ORDER.contains(by)) by = "kd";
-            int limit = 25;
-            try {
-                limit = Math.max(1, Math.min(100, Integer.parseInt(ctx.queryParam("limit"))));
-            } catch (NumberFormatException e) {
-                // нет параметра — 25
-            }
+            int limit = Params.intParam(ctx, "limit", 25, 1, 100);
             List<Map<String, Object>> out = new ArrayList<>();
             int place = 1;
             for (PlayerProfile pp : PlayerRepository.getLeaderboard(by, limit, 0)) {

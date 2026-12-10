@@ -130,7 +130,7 @@ public class TournamentController {
         app.get("/api/v1/public/tournament/{id}", ctx -> view(ctx, false));
 
         app.get("/api/v1/public/tournament-events", ctx -> {
-            long after = parse(ctx.queryParam("after"), 0);
+            long after = Params.longOr(ctx.queryParam("after"), 0);
             List<Map<String, Object>> ev = TournamentRepository.events(Math.max(0, after), 100);
             ctx.json(ApiResponse.ok(ev));
         });
@@ -150,7 +150,7 @@ public class TournamentController {
     }
 
     private static long id(Context ctx) {
-        return parse(ctx.pathParam("id"), 0);
+        return Params.longOr(ctx.pathParam("id"), 0);
     }
 
     private static String str(JsonObject o, String k) {
@@ -159,17 +159,9 @@ public class TournamentController {
     }
 
     private static long num(JsonObject o, String k) {
-        return parse(str(o, k), 0);
+        return Params.longOr(str(o, k), 0);
     }
 
-    private static long parse(String s, long def) {
-        if (s == null) return def;
-        try {
-            return Long.parseLong(s.trim());
-        } catch (NumberFormatException e) {
-            return def;
-        }
-    }
 
     private static long now() {
         return System.currentTimeMillis();

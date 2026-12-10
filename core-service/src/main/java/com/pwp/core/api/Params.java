@@ -21,6 +21,16 @@ public final class Params {
         }
     }
 
+    /** Длинное число из строки; null/пусто/мусор — {@code def}. */
+    public static long longOr(String raw, long def) {
+        if (raw == null || raw.isBlank()) return def;
+        try {
+            return Long.parseLong(raw.trim());
+        } catch (NumberFormatException e) {
+            return def;
+        }
+    }
+
     public static int intParam(Context ctx, String name, int def, int min, int max) {
         return clampInt(ctx.queryParam(name), def, min, max);
     }

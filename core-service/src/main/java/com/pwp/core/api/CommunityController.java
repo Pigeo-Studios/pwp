@@ -156,14 +156,6 @@ public class CommunityController {
         return t.length() > max ? t.substring(0, max) : t;
     }
 
-    private static long parseLong(String s, long def) {
-        if (s == null) return def;
-        try {
-            return Long.parseLong(s.trim());
-        } catch (NumberFormatException e) {
-            return def;
-        }
-    }
 
     /** Ник для публичных страниц: существующий игрок или null. */
     static Player byNickname(String nick) throws java.sql.SQLException {
