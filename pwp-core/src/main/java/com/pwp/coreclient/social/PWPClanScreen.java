@@ -430,7 +430,9 @@ public class PWPClanScreen extends SocialScreen {
     private void buildMembers(Rect r, ClientClan.Clan c, int bh) {
         boolean inviter = c.can(com.pwp.api.social.ClanRules.Action.INVITE);
         boolean actions = c.officer();
-        int rows = 1 + (inviter ? 1 : 0) + (actions ? 1 : 0);
+        // низкое широкое окно: приглашение, счётчик и «Выйти» — одним рядом, список получает строку
+        boolean merge = inviter && r.h() < 150 && r.w() >= 400;
+        int rows = 1 + (inviter && !merge ? 1 : 0) + (actions ? 1 : 0);
         Rect listR = Rect.of(r.x(), r.y(), r.w(), Math.max(ROW_H, r.h() - rows * (bh + Spacing.XS)));
         UIScrollList<ClientClan.Member> list =
                 new UIScrollList<>(listR.x(), listR.y(), listR.w(), listR.h(), ROW_H, this::memberRow);
@@ -451,19 +453,30 @@ public class PWPClanScreen extends SocialScreen {
             buildMemberActions(Rect.of(r.x(), y, r.w(), bh), c, sel);
             y += bh + Spacing.XS;
         }
+        Rect last = Rect.of(r.x(), y, r.w(), bh);
         if (inviter) {
             int bw = Math.max(60, Math.min(Spacing.BUTTON_WIDTH, r.w() / 4));
-            Rect[] n = Flow.row(Rect.of(r.x(), y, r.w(), bh), Spacing.XS, Flow.Justify.START, Flow.flex(1), bw);
+            Rect inv = last;
+            if (merge) {
+                int iw = r.w() / 2 - Spacing.SM;
+                inv = Rect.of(r.x(), y, iw, bh);
+                last = Rect.of(r.x() + iw + Spacing.SM, y, r.w() - iw - Spacing.SM, bh);
+                bw = Math.max(60, Math.min(bw, iw / 3));
+            }
+            Rect[] n = Flow.row(inv, Spacing.XS, Flow.Justify.START, Flow.flex(1), bw);
             add(nick, n[0]);
             add(
                     new UIButton(Component.translatable("pwp_core.clan.invite"), this::inviteTyped)
                             .style(UIButton.Style.ACCENT)
                             .icon(UIIcon.PROFILE),
                     n[1]);
-            y += bh + Spacing.XS;
+            if (!merge) {
+                y += bh + Spacing.XS;
+                last = Rect.of(r.x(), y, r.w(), bh);
+            }
         }
-        int lw = Math.min(Spacing.BUTTON_WIDTH, r.w() / 3);
-        Rect[] b = Flow.row(Rect.of(r.x(), y, r.w(), bh), Spacing.XS, Flow.Justify.START, Flow.flex(1), lw);
+        int lw = Math.min(Spacing.BUTTON_WIDTH, last.w() / 3 + (merge ? last.w() / 6 : 0));
+        Rect[] b = Flow.row(last, Spacing.XS, Flow.Justify.START, Flow.flex(1), lw);
         caption2Rect = b[0];
         caption2 = Component.translatable("pwp_core.clan.members_count", c.memberCount(), c.maxMembers());
         boolean confirming = confirmUntil > net.minecraft.Util.getMillis() && confirmKey.equals("leave");
@@ -1034,7 +1047,11 @@ public class PWPClanScreen extends SocialScreen {
 
     // ───────────────────────────── настройки (офицер+, по ролям) ─────────────────────────────
 
-    private void buildSettings(Rect r, ClientClan.Clan c, Font font, int bh) {
+    private void buildSettings(Rect whole, ClientClan.Clan c, Font font, int bh) {
+        // низкое широкое окно (GUI 3–4): объявление и набор — слева, имя, цвет и роспуск — справа
+        boolean two = whole.h() < 150 && whole.w() >= 400 && c.deputy();
+        int half = (whole.w() - Spacing.MD) / 2;
+        Rect r = two ? Rect.of(whole.x(), whole.y(), half, whole.h()) : whole;
         int lh = font.lineHeight + Spacing.XS;
         int bw = Math.max(70, Math.min(Spacing.BUTTON_WIDTH, r.w() / 3));
         int y = r.y();
@@ -1097,6 +1114,10 @@ public class PWPClanScreen extends SocialScreen {
                         .icon(UIIcon.CHECK),
                 pol[4]);
         y += bh + Spacing.MD;
+        if (two) {
+            r = Rect.of(whole.right() - half, whole.y(), half, whole.h());
+            y = r.y();
+        }
         if (c.leader()) {
             // имя — глава (уходит на модерацию)
             long days = (c.renameCooldownMs() + 86_399_999L) / 86_400_000L;
