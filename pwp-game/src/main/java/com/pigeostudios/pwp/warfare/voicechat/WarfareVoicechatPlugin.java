@@ -63,6 +63,62 @@ public class WarfareVoicechatPlugin implements VoicechatPlugin {
         ensureCleanupRegistered();
     }
 
+    /** Адресат прямой рации командира отряда (id отряда или {@code DirectRadio.COMMANDER}); нет записи — выключена. */
+    private static final Map<UUID, Integer> directTargets = new ConcurrentHashMap<>();
+
+    public static void setDirectTarget(UUID uuid, int target) {
+        if (target == com.pigeostudios.pwp.warfare.match.DirectRadio.OFF) directTargets.remove(uuid);
+        else directTargets.put(uuid, target);
+    }
+
+    /**
+     * Прямая рация (как в Squad, нампад): командир отряда говорит одному адресату — командиру другого отряда или
+     * командиру команды; звук у адресата — из правого уха, как командный канал. true — пакет обработан.
+     */
+    private boolean directVoice(
+            MicrophonePacketEvent event, ServerPlayer sender, UUID senderId, WarfareWorldData data, String team) {
+        Integer target = directTargets.get(senderId);
+        if (target == null) return false;
+        String name = sender.getScoreboardName();
+        WarfareWorldData.Squad own = getPlayerSquad(name, data);
+        if (own == null) return false;
+        int id = target;
+        if (id == com.pigeostudios.pwp.warfare.match.DirectRadio.COMMANDER) {
+            id = team.toUpperCase(java.util.Locale.ROOT).contains("BLUE")
+                    ? data.squadRegistry.blueCMDId
+                    : data.squadRegistry.redCMDId;
+        }
+        if (!com.pigeostudios.pwp.warfare.match.DirectRadio.allowed(name.equals(own.leader), own.id, id)) return false;
+        ServerPlayer listener = null;
+        for (WarfareWorldData.Squad s : data.squadRegistry.squads) {
+            if (s.id != id || s.team == null || !s.team.equalsIgnoreCase(team)) continue;
+            if (s.leader != null && !s.leader.isEmpty() && s.members.contains(s.leader)) {
+                listener = sender.server.getPlayerList().getPlayerByName(s.leader);
+            }
+        }
+        if (listener == null || listener == sender) return false;
+        // эксклюзивная рация: рядом стоящие прямой канал не слышат
+        event.cancel();
+        VoicechatConnection conn = serverApi.getConnectionOf(listener.getUUID());
+        if (conn != null) {
+            LocationalSoundPacket pkt = event.getPacket()
+                    .locationalSoundPacketBuilder()
+                    .channelId(senderId)
+                    .position(earPosition(listener, true))
+                    .build();
+            serverApi.sendLocationalSoundPacketTo(conn, pkt);
+        }
+        long now = GameClock.realMillis();
+        if (now - lastVoiceActivity.getOrDefault(senderId, 0L) > 150L) {
+            lastVoiceActivity.put(senderId, now);
+            PacketRadioVoiceActivity rpkt = new PacketRadioVoiceActivity(name);
+            ServerPlayer to = listener;
+            PacketHandler.INSTANCE.send(PacketDistributor.PLAYER.with(() -> to), rpkt);
+            PacketHandler.INSTANCE.send(PacketDistributor.PLAYER.with(() -> sender), rpkt);
+        }
+        return true;
+    }
+
     public static void setPlayerChannel(UUID uuid, Channel channel) {
         if (channel == Channel.LOCAL) {
             playerChannels.remove(uuid);
@@ -131,6 +187,7 @@ public class WarfareVoicechatPlugin implements VoicechatPlugin {
 
             Channel channel = playerChannels.getOrDefault(playerUuid, Channel.LOCAL);
             WarfareWorldData data = WarfareWorldData.get(sender.serverLevel());
+            if (directVoice(event, sender, playerUuid, data, senderTeam)) return;
             // Канал, которым игрок пользоваться не может (G без лидерства, B без отряда), голос НЕ глушит:
             // остаётся близость (LOCAL), клиент показывает подсказку (решение 6, этап 4)
             WarfareWorldData.Squad own = getPlayerSquad(pName, data);
@@ -320,6 +377,7 @@ public class WarfareVoicechatPlugin implements VoicechatPlugin {
         try {
             if (event.getEntity() instanceof ServerPlayer sp) {
                 playerChannels.remove(sp.getUUID());
+                directTargets.remove(sp.getUUID());
                 lastVoiceActivity.remove(sp.getUUID());
                 invalidateMuteCache(sp.getUUID());
             }

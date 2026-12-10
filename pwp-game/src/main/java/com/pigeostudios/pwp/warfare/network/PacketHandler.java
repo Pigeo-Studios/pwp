@@ -436,6 +436,8 @@ public class PacketHandler {
         id = com.pigeostudios.pwp.warfare.server.MapSyncService.register(INSTANCE, id);
         // 32 (07.12.2026): стрельбище в лобби — взять снаряжение роли, сдать (только C2S)
         id = com.pigeostudios.pwp.warfare.server.LobbyRangePackets.register(INSTANCE, id);
+        // 10.12.2026: прямая рация командира отряда (нампад) — только C2S
+        id = DirectVoicePacket.register(INSTANCE, id);
     }
 
     private static String getFactionName(String currentFaction, boolean isBlue) {

@@ -578,6 +578,11 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 - Рация B/G — `RadioPtt` (клавиши опрашиваются раз в тик: автоповтор и кнопки мыши) шлёт канал и сам открывает микрофон
   SVC (`SvcRadioPttMixin`: SVC читает свою PTT сырым GLFW, `KeyMapping.setDown` на ней бесполезен); маршрут голоса и
   строки «кто говорит» — `WarfareVoicechatPlugin`.
+  Прямая рация командира отряда (нампад 1–9 — командиру отряда с этим номером, 0 — командиру, как в Squad) —
+  `DirectRadio` (pwp-logic) + `DirectVoicePacket` (только адресат; право и адресата сервер проверяет на каждом пакете голоса).
+- Ряд магазинов под блоком оружия TaCZ — `MagazineRow` (pwp-logic) + `MagazineHud` (запас — россыпь TaCZ, делённая на
+  ёмкость магазина; обновил TaCZ — сверь `IGun`/`IAmmoBox`/`AttachmentDataUtils`). Волны возрождения — `SpawnRules.waveTicks`
+  (ралли — 60 с, ФОБ — 20 с); цена смерти в тикетах — `DeathTickets` (командир вдвое дороже).
 - Выносливость одна — `Stamina` (pwp-logic): клиент `StaminaClient` (на нуле бег не включается — `SprintBlockMixin`, не гасить бег в конце тика: руки дёргаются), сервер `StaminaServer`. ParCool — только анимации и перелазы: его выносливость держит полной и полоску прячет `ParCoolStaminaOff`.
 - Раскачка прицела (усталость, подавление, ранение) — одна кривая `AimSway` (pwp-logic), применяет `AimSwayClient`
   каждый кадр по настоящему взгляду (TaCZ стреляет по повороту на сервере). Не крутить камеру в `ComputeCameraAngles`

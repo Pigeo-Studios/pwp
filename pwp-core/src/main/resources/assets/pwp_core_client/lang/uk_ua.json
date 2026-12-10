@@ -1155,6 +1155,7 @@
     "pwp_core.controls.hint.proximity_ptt": "Голос поруч: чують гравці неподалік.",
     "pwp_core.controls.hint.squad_ptt": "Радіо загону: чує лише ваш загін.",
     "pwp_core.controls.hint.command_ptt": "Командне радіо: командири загонів і командир.",
+    "pwp_core.controls.hint.direct_ptt": "Прямий зв\u2019язок командира загону: нампад 1–9 — командиру загону з цим номером, 0 — командиру.",
     "pwp_core.controls.hint.vehicle_duplicate": "Дубль руху в техніці; зазвичай збігається з клавішами ходьби.",
     "pwp_core.controls.hint.admin_only": "Працює лише для модераторів і адміністраторів.",
     "pwp_core.controls.hint.commander": "Лише командир: відповідь на запит артилерії.",

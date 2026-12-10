@@ -30,6 +30,22 @@ public class ModKeyBindings {
             "key.pwpwarfare.squad_ptt", KeyConflictContext.IN_GAME, Type.KEYSYM, 66, "key.categories.pwpwarfare");
     public static final KeyMapping COMMAND_PTT_KEY = new KeyMapping(
             "key.pwpwarfare.command_ptt", KeyConflictContext.IN_GAME, Type.KEYSYM, 71, "key.categories.pwpwarfare");
+    /** Прямая рация командира отряда, как в Squad: нампад 0 — командиру, 1–9 — командиру отряда с этим номером. */
+    public static final KeyMapping[] DIRECT_PTT_KEYS = directPttKeys();
+
+    private static KeyMapping[] directPttKeys() {
+        KeyMapping[] keys = new KeyMapping[com.pigeostudios.pwp.warfare.match.DirectRadio.KEYS];
+        for (int i = 0; i < keys.length; i++) {
+            // GLFW_KEY_KP_0 = 320
+            keys[i] = new KeyMapping(
+                    "key.pwpwarfare.direct_ptt_" + i,
+                    KeyConflictContext.IN_GAME,
+                    Type.KEYSYM,
+                    320 + i,
+                    "key.categories.pwpwarfare");
+        }
+        return keys;
+    }
     // Голосования и запрос арты: раньше — сырые коды GLFW в ClientEvents, подписи на HUD — текстом.
     // Дефолты прежние (F9/F10, F7/F8, PgUp/PgDn), теперь переназначаются и подписываются из KeyMapping.
     // 02.12 (решение №5, как в Squad): все запросы — общими PageUp/PageDown (ART_CONFIRM/ART_DENY → ClientRequests);
@@ -114,6 +130,7 @@ public class ModKeyBindings {
         event.register(PLACE_PING_KEY);
         event.register(SQUAD_PTT_KEY);
         event.register(COMMAND_PTT_KEY);
+        for (KeyMapping k : DIRECT_PTT_KEYS) event.register(k);
         event.register(VOTE_START_YES_KEY);
         event.register(VOTE_START_NO_KEY);
         event.register(VOTE_CMD_YES_KEY);
