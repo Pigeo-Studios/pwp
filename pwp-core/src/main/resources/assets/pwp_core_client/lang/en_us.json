@@ -1801,7 +1801,7 @@
     "pwp_core.social.loading": "Loading...",
     "pwp_core.social.empty.list": "Your party, clan and friends will show up here",
     "pwp_core.social.empty.title": "No one yet",
-    "pwp_core.social.empty.text": "Add a friend by nickname or form a party in the lobby to play together. A clan gives a tag next to your name, its own chat and weekly quests.",
+    "pwp_core.social.empty.text": "Add a friend by nickname or form a party in the lobby to play together. A clan gives a tag next to your name and its own chat.",
     "pwp_core.social.empty.add_friend": "Add a friend",
     "pwp_core.social.empty.party": "Form a party",
     "pwp_core.social.empty.clan": "Find a clan"

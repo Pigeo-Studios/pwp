@@ -262,7 +262,10 @@ public class PWPFriendsScreen extends SocialScreen {
         if (!s.dm()) bubbles.add(UIChat.Bubble.note(Component.translatable("pwp_core.friend.dm_off")));
         else if (bubbles.isEmpty()) bubbles.add(UIChat.Bubble.note(Component.translatable("pwp_core.friend.dm_empty")));
         add(chatView.thread("dm:" + f.uuid(), bubbles), v[0]);
-        int sw = Math.max(50, Math.min(Spacing.BUTTON_WIDTH, r.w() / 4));
+        net.minecraft.client.gui.Font bf = PWPTheme.Fonts.display();
+        // «Отправить» целиком: ширина по подписи, а не четверть ряда (в колонке «Сообщества» ряд уже)
+        int sendNeed = bf.width(Component.translatable("pwp_core.friend.send")) + Spacing.ICON_SIZE + 3 * Spacing.SM;
+        int sw = Math.max(50, Math.min(Math.max(sendNeed, Spacing.BUTTON_WIDTH / 2), r.w() / 3));
         Rect[] in = Flow.row(v[1], Spacing.XS, Flow.Justify.START, Flow.flex(1), sw);
         add(dmField, in[0]);
         UIButton sendB = add(
@@ -271,14 +274,31 @@ public class PWPFriendsScreen extends SocialScreen {
                         .icon(UIIcon.CHAT),
                 in[1]);
         sendB.setEnabled(s.dm());
-        Rect[] a =
-                Flow.row(v[2], Spacing.XS, Flow.Justify.START, Flow.flex(1), Flow.flex(1), Flow.flex(1), Flow.flex(1));
+        // ширины по подписям (длинное «Удалить» шире короткого «Блок»); не влезают с значками — без значков
+        String[] rowKeys = {
+            "pwp_core.friend.party", "pwp_core.friend.join", "pwp_core.friend.remove", "pwp_core.friend.block"
+        };
+        int[] need = new int[4];
+        int needSum = 0;
+        for (int i = 0; i < 4; i++) {
+            need[i] = bf.width(Component.translatable(rowKeys[i])) + 2 * Spacing.SM;
+            needSum += need[i] + Spacing.ICON_SIZE + Spacing.XS;
+        }
+        boolean rowIcons = needSum + 3 * Spacing.XS <= v[2].w();
+        Rect[] a = Flow.row(
+                v[2],
+                Spacing.XS,
+                Flow.Justify.START,
+                Flow.flex(need[0]),
+                Flow.flex(need[1]),
+                Flow.flex(need[2]),
+                Flow.flex(need[3]));
         UIButton party = add(
                 new UIButton(
                                 Component.translatable("pwp_core.friend.party"),
                                 () -> send(new PartyData.Invite(f.name()), "party " + f.name()))
                         .style(UIButton.Style.DARK)
-                        .icon(UIIcon.PROFILE),
+                        .icon(rowIcons ? UIIcon.PROFILE : null),
                 a[0]);
         // в пати зовут только в лобби — и только того, кто сейчас тоже в лобби
         party.setEnabled(s.canJoin() && "LOBBY".equals(f.status()));
@@ -287,7 +307,7 @@ public class PWPFriendsScreen extends SocialScreen {
                                 Component.translatable("pwp_core.friend.join"),
                                 () -> send(new FriendData.JoinFriend(f.uuid()), "join " + f.name()))
                         .style(UIButton.Style.ACCENT)
-                        .icon(UIIcon.PLAY),
+                        .icon(rowIcons ? UIIcon.PLAY : null),
                 a[1]);
         join.setEnabled(s.canJoin() && f.inMatch());
         boolean confirmRemove = confirming("remove" + f.uuid());
@@ -299,7 +319,7 @@ public class PWPFriendsScreen extends SocialScreen {
                                         "remove" + f.uuid(),
                                         () -> send(new FriendData.Touch(f.uuid(), "remove"), "remove " + f.name())))
                         .style(UIButton.Style.DARK)
-                        .icon(UIIcon.CLOSE),
+                        .icon(rowIcons ? UIIcon.CLOSE : null),
                 a[2]);
         boolean confirmBlock = confirming("block" + f.uuid());
         add(

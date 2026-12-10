@@ -392,11 +392,16 @@ public class SocialHubScreen extends SocialScreen {
     private void buildEmptyCard(Rect r) {
         Font f = PWPTheme.Fonts.display();
         int bh = Spacing.BUTTON_SMALL_HEIGHT;
+        ClientParty.State ps = party();
+        boolean partyBtn = ps.lobby() && !ps.inParty();
+        boolean clanBtn = clan() == null;
+        int buttons = bh + 2 + Spacing.XS + (partyBtn ? bh + 2 : 0) + (clanBtn ? bh + 2 : 0);
         int lines = f.split(Component.translatable("pwp_core.social.empty.text"), Math.max(10, r.w()))
                 .size();
-        int y = r.y() + 22 + lines * (f.lineHeight + PWPTheme.Text.LINE_GAP) + Spacing.SM;
+        int textBottom = r.y() + 22 + lines * (f.lineHeight + PWPTheme.Text.LINE_GAP) + Spacing.SM;
+        // кнопки не вылезают за карточку: не помещаются под текстом — прижаты к низу, текст режется по строкам
+        int y = Math.min(textBottom, r.bottom() - buttons);
         cardButtonsTop = y;
-        ClientParty.State ps = party();
         add(
                 new UIButton(
                                 Component.translatable("pwp_core.social.empty.add_friend"),
@@ -405,7 +410,7 @@ public class SocialHubScreen extends SocialScreen {
                         .icon(UIIcon.PROFILE),
                 Rect.of(r.x(), y, r.w(), bh + 2));
         y += bh + 2 + Spacing.XS;
-        if (ps.lobby() && !ps.inParty()) {
+        if (partyBtn) {
             add(
                     new UIButton(
                                     Component.translatable("pwp_core.social.empty.party"),
@@ -415,7 +420,7 @@ public class SocialHubScreen extends SocialScreen {
                     Rect.of(r.x(), y, r.w(), bh));
             y += bh + 2;
         }
-        if (clan() == null) {
+        if (clanBtn) {
             add(
                     new UIButton(Component.translatable("pwp_core.social.empty.clan"), () -> go(SocialHub.Section.CLAN))
                             .style(UIButton.Style.DARK)
@@ -737,10 +742,10 @@ public class SocialHubScreen extends SocialScreen {
             String tag = "[" + c.tag() + "]";
             g.drawString(font, tag, x, y, ClanLevels.rgb(c.progress().tagColor()) | 0xFF000000, true);
             x += font.width(tag) + 4;
-            Component rest = Component.literal(c.name())
+            Component rest = Component.translatable(
+                            "pwp_core.clan.role." + p.clanRole().name().toLowerCase(Locale.ROOT))
                     .append(" · ")
-                    .append(Component.translatable(
-                            "pwp_core.clan.role." + p.clanRole().name().toLowerCase(Locale.ROOT)));
+                    .append(c.name()); // роль первой: длинное имя клана режется, роль — нет
             UIDraw.text(
                     g,
                     font,
