@@ -509,6 +509,8 @@
     "pwp_core.clan.name_hint": "Clan name",
     "pwp_core.clan.desc_hint": "A few words about the clan",
     "pwp_core.clan.section.overview": "Overview",
+    "pwp_core.clan.online_line": "Online %s: %s",
+    "pwp_core.clan.online_none": "Nobody is online right now",
     "pwp_core.clan.section.compete": "Compete",
     "pwp_core.clan.section.manage": "Manage",
     "pwp_core.clan.section.manage_n": "Manage (%s)",

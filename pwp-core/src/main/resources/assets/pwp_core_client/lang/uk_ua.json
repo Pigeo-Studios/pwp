@@ -509,6 +509,8 @@
     "pwp_core.clan.name_hint": "Назва клану",
     "pwp_core.clan.desc_hint": "Кілька слів про клан",
     "pwp_core.clan.section.overview": "Огляд",
+    "pwp_core.clan.online_line": "У мережі %s: %s",
+    "pwp_core.clan.online_none": "Зараз нікого немає в мережі",
     "pwp_core.clan.section.compete": "Змагання",
     "pwp_core.clan.section.manage": "Керування",
     "pwp_core.clan.section.manage_n": "Керування (%s)",

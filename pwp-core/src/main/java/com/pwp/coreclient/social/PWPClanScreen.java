@@ -74,6 +74,24 @@ public class PWPClanScreen extends SocialScreen {
         CREATE
     }
 
+    /** «В сети N: ники» для баннера; null — статусов нет (старый core). */
+    private static Component onlineLine(ClientClan.Clan c) {
+        boolean known = false;
+        int n = 0;
+        StringBuilder names = new StringBuilder();
+        for (ClientClan.Member m : c.members()) {
+            if (!m.known()) continue;
+            known = true;
+            if ("OFFLINE".equals(m.status())) continue;
+            if (n++ > 0) names.append(", ");
+            names.append(m.name());
+        }
+        if (!known) return null;
+        return n == 0
+                ? Component.translatable("pwp_core.clan.online_none")
+                : Component.translatable("pwp_core.clan.online_line", n, names.toString());
+    }
+
     private static Section sectionOf(Tab t, boolean inClan) {
         return switch (t) {
             case PROGRESS -> Section.OVERVIEW;
@@ -1452,11 +1470,15 @@ public class PWPClanScreen extends SocialScreen {
             int maxLines = Math.max(2, (headRect.h() - 2 * Spacing.XS) / lh);
             int nameN = Math.min(maxLines - 1, nameLines.size());
             int subN = Math.min(maxLines - nameN, subLines.size());
-            int ty = py + (headRect.h() - 2 * Spacing.XS - (nameN + subN) * lh) / 2 + 1;
+            // «Обзор» в баннере: кто из клана сейчас в сети (статус — из core; старый core его не шлёт)
+            Component online = maxLines - nameN - subN >= 1 ? onlineLine(c) : null;
+            int ty = py + (headRect.h() - 2 * Spacing.XS - (nameN + subN + (online != null ? 1 : 0)) * lh) / 2 + 1;
             for (int i = 0; i < nameN; i++, ty += lh)
                 g.drawString(font, nameLines.get(i), tx, ty, PWPTheme.Text.HEADING, false);
             for (int i = 0; i < subN; i++, ty += lh)
                 g.drawString(font, subLines.get(i), tx, ty, PWPTheme.Text.MUTED, false);
+            if (online != null)
+                UIDraw.text(g, font, UIDraw.ellipsize(font, online, room), tx, ty, PWPTheme.Text.BODY, false);
         }
         if (inviteRect.w() > 0) {
             List<ClientClan.Request> inv = s.invites();
