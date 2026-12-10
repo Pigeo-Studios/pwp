@@ -11,6 +11,7 @@ import com.pwp.coreclient.ui.UIChat;
 import com.pwp.coreclient.ui.UIDraw;
 import com.pwp.coreclient.ui.UIIcon;
 import com.pwp.coreclient.ui.UIScrollList;
+import com.pwp.coreclient.ui.UISegmented;
 import com.pwp.coreclient.ui.UITabs;
 import com.pwp.coreclient.ui.UITextField;
 import com.pwp.coreclient.ui.UITooltip;
@@ -56,6 +57,34 @@ public class PWPClanScreen extends SocialScreen {
         SETTINGS,
         CLANS,
         CREATE
+    }
+
+    /**
+     * Разделы страницы клана (верхняя полоса). Прежние вкладки {@link Tab} — подразделы внутри раздела
+     * ({@code UISegmented}, 2–5 вариантов), а не вторая полоса вкладок.
+     */
+    private enum Section {
+        OVERVIEW,
+        MEMBERS,
+        CHAT,
+        COMPETE,
+        MANAGE,
+        ABOUT,
+        FIND,
+        CREATE
+    }
+
+    private static Section sectionOf(Tab t, boolean inClan) {
+        return switch (t) {
+            case PROGRESS -> Section.OVERVIEW;
+            case MEMBERS -> Section.MEMBERS;
+            case CHAT -> Section.CHAT;
+            case CHALLENGES -> Section.COMPETE;
+            case REQUESTS, SETTINGS, JOURNAL -> Section.MANAGE;
+            case ABOUT -> Section.ABOUT;
+            case CLANS -> inClan ? Section.COMPETE : Section.FIND;
+            case CREATE -> Section.CREATE;
+        };
     }
 
     private final UITextField nick = new UITextField(Component.translatable("pwp_core.clan.nick_hint"), 16);
@@ -104,6 +133,9 @@ public class PWPClanScreen extends SocialScreen {
     private List<ClientClan.ClanRow> previewList;
 
     private Rect headRect = Rect.of(0, 0, 0, 0);
+    /** Правый край текста шапки (левее кнопки «Справка»). */
+    private int headTextRight;
+
     private Rect inviteRect = Rect.of(0, 0, 0, 0);
     private Rect inviteText = Rect.of(0, 0, 0, 0);
     private Rect captionRect = Rect.of(0, 0, 0, 0);
@@ -201,14 +233,14 @@ public class PWPClanScreen extends SocialScreen {
     private List<Tab> tabs(ClientClan.State s) {
         List<Tab> out = new ArrayList<>();
         if (s.clan() != null) {
+            out.add(Tab.PROGRESS);
             out.add(Tab.MEMBERS);
             out.add(Tab.CHAT);
-            out.add(Tab.PROGRESS);
             out.add(Tab.CHALLENGES);
-            if (s.clan().officer()) out.add(Tab.REQUESTS);
-            if (s.clan().can(com.pwp.api.social.ClanRules.Action.VIEW_JOURNAL)) out.add(Tab.JOURNAL);
-            if (s.clan().can(com.pwp.api.social.ClanRules.Action.SET_MOTD)) out.add(Tab.SETTINGS);
             out.add(Tab.CLANS);
+            if (s.clan().officer()) out.add(Tab.REQUESTS);
+            if (s.clan().can(com.pwp.api.social.ClanRules.Action.SET_MOTD)) out.add(Tab.SETTINGS);
+            if (s.clan().can(com.pwp.api.social.ClanRules.Action.VIEW_JOURNAL)) out.add(Tab.JOURNAL);
         } else {
             out.add(Tab.ABOUT);
             out.add(Tab.CLANS);
@@ -222,6 +254,22 @@ public class PWPClanScreen extends SocialScreen {
             return Component.translatable(
                     "pwp_core.clan.tab.requests_n", s.clan().requests().size());
         return Component.translatable("pwp_core.clan.tab." + t.name().toLowerCase(java.util.Locale.ROOT));
+    }
+
+    private Component sectionLabel(Section sec, ClientClan.State s) {
+        if (sec == Section.MANAGE && s.clan() != null && !s.clan().requests().isEmpty())
+            return Component.translatable(
+                    "pwp_core.clan.section.manage_n", s.clan().requests().size());
+        return Component.translatable("pwp_core.clan.section." + sec.name().toLowerCase(java.util.Locale.ROOT));
+    }
+
+    private void resetTabState() {
+        helpOpen = false;
+        helpScroll = 0;
+        ticks = CHAT_POLL_TICKS;
+        listRequested = false;
+        journalRequested = false;
+        mutePicking = false;
     }
 
     @Override
@@ -248,7 +296,7 @@ public class PWPClanScreen extends SocialScreen {
         if (tab == null || !tabs.contains(tab)) tab = tabs.get(0);
         Rect body = r;
         if (s.clan() != null) {
-            int headH = font.lineHeight * 2 + Spacing.SM;
+            int headH = (font.lineHeight + 2) * 3 + 2 * Spacing.XS;
             int helpW = Math.max(60, Math.min(Spacing.BUTTON_WIDTH, r.w() / 5));
             add(
                     new UIButton(Component.translatable("pwp_core.clan.help.button"), () -> {
@@ -258,8 +306,9 @@ public class PWPClanScreen extends SocialScreen {
                             })
                             .style(helpOpen ? UIButton.Style.ACCENT : UIButton.Style.DARK)
                             .icon(UIIcon.INFO),
-                    Rect.of(r.right() - helpW, r.y() + (headH - bh) / 2, helpW, bh));
-            headRect = Rect.of(r.x(), r.y(), r.w() - helpW - Spacing.SM, headH);
+                    Rect.of(r.right() - helpW - Spacing.XS, r.y() + Spacing.XS, helpW, bh));
+            headRect = Rect.of(r.x(), r.y(), r.w(), headH);
+            headTextRight = r.right() - helpW - 2 * Spacing.XS;
             body = Rect.of(r.x(), r.y() + headH + Spacing.XS, r.w(), r.h() - headH - Spacing.XS);
             if (!draftLoaded) {
                 descField.value(s.clan().description());
@@ -278,22 +327,40 @@ public class PWPClanScreen extends SocialScreen {
             buildInvite(v[0], s.invites());
             body = v[1];
         }
+        boolean inClan = s.clan() != null;
+        List<Section> secs = new ArrayList<>();
+        for (Tab t : tabs) if (!secs.contains(sectionOf(t, inClan))) secs.add(sectionOf(t, inClan));
+        Section cur = sectionOf(tab, inClan);
         List<Component> labels = new ArrayList<>();
-        for (Tab t : tabs) labels.add(tabLabel(t, s));
+        for (Section sec : secs) labels.add(sectionLabel(sec, s));
         UITabs tabsW = new UITabs(body.x(), body.y(), body.w(), labels, i -> {
-            tab = tabs.get(i);
-            helpOpen = false;
-            helpScroll = 0;
-            ticks = CHAT_POLL_TICKS;
-            listRequested = false;
-            journalRequested = false;
-            mutePicking = false;
+            Section pick = secs.get(i);
+            for (Tab t : tabs) {
+                if (sectionOf(t, inClan) == pick) {
+                    tab = t;
+                    break;
+                }
+            }
+            resetTabState();
             rebuildWidgets();
         });
-        tabsW.select(tabs.indexOf(tab), false);
+        tabsW.select(secs.indexOf(cur), false);
         layer.add(tabsW);
         int th = Spacing.BUTTON_TAB_HEIGHT + Spacing.SM;
         Rect content = Rect.of(body.x(), body.y() + th, body.w(), body.h() - th);
+        List<Tab> subs = new ArrayList<>();
+        for (Tab t : tabs) if (sectionOf(t, inClan) == cur) subs.add(t);
+        if (subs.size() > 1 && !helpOpen) {
+            List<Component> subLabels = new ArrayList<>();
+            for (Tab t : subs) subLabels.add(tabLabel(t, s));
+            UISegmented seg = new UISegmented(subLabels, () -> subs.indexOf(tab), i -> {
+                tab = subs.get(i);
+                resetTabState();
+                rebuildWidgets();
+            });
+            add(seg, Rect.of(content.x(), content.y(), Math.min(content.w(), seg.preferredWidth()), bh));
+            content = Rect.of(content.x(), content.y() + bh + Spacing.SM, content.w(), content.h() - bh - Spacing.SM);
+        }
         if (helpOpen && s.clan() != null) {
             helpRect = content;
             help = memberHelp(s.clan());
@@ -1334,29 +1401,22 @@ public class PWPClanScreen extends SocialScreen {
         Font font = Minecraft.getInstance().font;
         if (s.clan() != null && headRect.w() > 0) {
             ClientClan.Clan c = s.clan();
-            // одна запоминающаяся деталь: крупный тег клана, как он стоит у ника в Tab
+            // баннер клана (вариант C): подложка в цвете тега, крупный тег, как он стоит у ника в Tab,
+            // название целиком (до двух строк) и строка «уровень · роль · состав · очки»
+            int tc = com.pwp.api.social.ClanLevels.rgb(c.progress().tagColor()) & 0xFFFFFF;
+            UIDraw.box(g, headRect.x(), headRect.y(), headRect.w(), headRect.h(), 0, 0x26000000 | tc, 0x80000000 | tc);
+            g.fill(headRect.x(), headRect.y(), headRect.x() + 2, headRect.bottom(), 0xFF000000 | tc);
             String tag = "[" + c.tag() + "]";
+            int lh = font.lineHeight + 2;
+            int px = headRect.x() + Spacing.SM;
+            int py = headRect.y() + Spacing.XS;
             g.pose().pushPose();
-            g.pose().translate(headRect.x(), headRect.y(), 0);
+            g.pose().translate(px, py + (headRect.h() - 2 * Spacing.XS - font.lineHeight * 2) / 2F, 0);
             g.pose().scale(2F, 2F, 1F);
-            g.drawString(
-                    font,
-                    tag,
-                    0,
-                    0,
-                    com.pwp.api.social.ClanLevels.rgb(c.progress().tagColor()) | 0xFF000000,
-                    true);
+            g.drawString(font, tag, 0, 0, 0xFF000000 | tc, true);
             g.pose().popPose();
-            int tx = headRect.x() + font.width(tag) * 2 + Spacing.MD;
-            int room = headRect.right() - tx;
-            UIDraw.text(
-                    g,
-                    font,
-                    UIDraw.ellipsize(font, Component.literal(c.name()), room),
-                    tx,
-                    headRect.y(),
-                    PWPTheme.Text.HEADING,
-                    false);
+            int tx = px + font.width(tag) * 2 + Spacing.MD;
+            int room = Math.max(40, headTextRight - tx);
             Component sub = Component.translatable(
                     "pwp_core.clan.head_sub_lvl",
                     c.progress().level(),
@@ -1364,14 +1424,15 @@ public class PWPClanScreen extends SocialScreen {
                     c.memberCount(),
                     c.maxMembers(),
                     c.points());
-            UIDraw.text(
-                    g,
-                    font,
-                    UIDraw.ellipsize(font, sub, room),
-                    tx,
-                    headRect.y() + font.lineHeight + 2,
-                    PWPTheme.Text.MUTED,
-                    false);
+            List<net.minecraft.util.FormattedCharSequence> nameLines = font.split(Component.literal(c.name()), room);
+            List<net.minecraft.util.FormattedCharSequence> subLines = font.split(sub, room);
+            int nameN = Math.min(2, nameLines.size());
+            int subN = Math.min(3 - nameN, subLines.size());
+            int ty = py + (headRect.h() - 2 * Spacing.XS - (nameN + subN) * lh) / 2 + 1;
+            for (int i = 0; i < nameN; i++, ty += lh)
+                g.drawString(font, nameLines.get(i), tx, ty, PWPTheme.Text.HEADING, false);
+            for (int i = 0; i < subN; i++, ty += lh)
+                g.drawString(font, subLines.get(i), tx, ty, PWPTheme.Text.MUTED, false);
         }
         if (inviteRect.w() > 0) {
             List<ClientClan.Request> inv = s.invites();
