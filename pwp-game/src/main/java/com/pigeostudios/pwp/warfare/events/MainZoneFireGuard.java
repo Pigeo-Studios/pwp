@@ -130,7 +130,15 @@ public class MainZoneFireGuard {
         if (entity instanceof ProjectileLike) return true;
         if (entity instanceof FastThrowableProjectile) return true;
         if (entity instanceof ProjectileEntity) return true;
-        return entity instanceof TaserBulletEntity;
+        if (entity instanceof TaserBulletEntity) return true;
+        // гранаты китов — LR Tactical (осколочные, светошумовые, дымы): в мейне не бросают, как в Squad.
+        // Мод — без compile-зависимости, узнаём по неймспейсу типа сущности; граната при отказе тратится
+        // (пополняется там же, в мейне)
+        if (entity instanceof net.minecraft.world.entity.projectile.Projectile) {
+            var key = net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES.getKey(entity.getType());
+            return key != null && "lrtactical".equals(key.getNamespace());
+        }
+        return false;
     }
 
     // Синхронизация клиенту состояния «в мейн-зоне» (вход/выход) раз в полсекунды
