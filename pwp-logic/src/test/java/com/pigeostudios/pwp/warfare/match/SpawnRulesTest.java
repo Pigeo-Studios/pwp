@@ -82,6 +82,12 @@ class SpawnRulesTest {
         // запас сервера: чуть до и чуть после окна — ещё можно
         assertEquals(0, SpawnRules.waveSecondsLeft(SpawnRules.WAVE_TICKS - 5, 10));
         assertEquals(0, SpawnRules.waveSecondsLeft(SpawnRules.WAVE_WINDOW_TICKS + 5, 10));
+        // ралли — волна раз в минуту, ФОБ — раз в 20 с
+        int rally = SpawnRules.waveTicks(SpawnRules.SpawnType.Kind.RALLY);
+        assertEquals(60 * 20, rally);
+        assertEquals(SpawnRules.WAVE_TICKS, SpawnRules.waveTicks(SpawnRules.SpawnType.Kind.HUB));
+        assertEquals(0, SpawnRules.waveSecondsLeft(rally + 5, 0, rally));
+        assertEquals(40, SpawnRules.waveSecondsLeft(SpawnRules.WAVE_TICKS, 0, rally)); // 400-й тик из 1200
         org.junit.jupiter.api.Assertions.assertTrue(SpawnRules.waved(SpawnRules.SpawnType.Kind.HUB));
         org.junit.jupiter.api.Assertions.assertFalse(SpawnRules.waved(SpawnRules.SpawnType.Kind.MAIN));
     }

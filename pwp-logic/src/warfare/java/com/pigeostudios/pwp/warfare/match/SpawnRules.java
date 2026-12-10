@@ -73,12 +73,25 @@ public final class SpawnRules {
         return kind == SpawnType.Kind.RALLY || kind == SpawnType.Kind.HUB;
     }
 
+    /** Волна ралли — раз в минуту, как в Squad (там у ралли отсчёт 60 с, общий для отряда). */
+    public static final int RALLY_WAVE_TICKS = 60 * 20;
+
+    /** Период волны для вида спавна: ралли — {@link #RALLY_WAVE_TICKS}, ФОБ — {@link #WAVE_TICKS}. */
+    public static int waveTicks(SpawnType.Kind kind) {
+        return kind == SpawnType.Kind.RALLY ? RALLY_WAVE_TICKS : WAVE_TICKS;
+    }
+
     /** Секунд до ближайшей волны (0 — сейчас окно волны). {@code toleranceTicks} — запас сети на сервере. */
     public static int waveSecondsLeft(long gameTime, int toleranceTicks) {
-        long phase = Math.floorMod(gameTime, (long) WAVE_TICKS);
+        return waveSecondsLeft(gameTime, toleranceTicks, WAVE_TICKS);
+    }
+
+    /** То же для волны с периодом {@code periodTicks} ({@link #waveTicks}). */
+    public static int waveSecondsLeft(long gameTime, int toleranceTicks, int periodTicks) {
+        long phase = Math.floorMod(gameTime, (long) periodTicks);
         if (phase < WAVE_WINDOW_TICKS + toleranceTicks) return 0;
-        if (phase >= WAVE_TICKS - toleranceTicks) return 0;
-        long left = WAVE_TICKS - phase;
+        if (phase >= periodTicks - toleranceTicks) return 0;
+        long left = periodTicks - phase;
         return (int) ((left + 19) / 20);
     }
 

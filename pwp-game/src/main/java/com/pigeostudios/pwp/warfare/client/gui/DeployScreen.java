@@ -699,7 +699,8 @@ public class DeployScreen extends Screen implements com.pwp.coreclient.ui.Screen
         if (mc.level == null || mc.player == null || mc.player.isCreative()) return 0;
         var st = com.pigeostudios.pwp.warfare.match.SpawnRules.parse(selectedSpawn);
         if (st == null || !com.pigeostudios.pwp.warfare.match.SpawnRules.waved(st.kind())) return 0;
-        return com.pigeostudios.pwp.warfare.match.SpawnRules.waveSecondsLeft(mc.level.getGameTime(), 0);
+        return com.pigeostudios.pwp.warfare.match.SpawnRules.waveSecondsLeft(
+                mc.level.getGameTime(), 0, com.pigeostudios.pwp.warfare.match.SpawnRules.waveTicks(st.kind()));
     }
 
     // ══════════════════ РИСОВАНИЕ ══════════════════

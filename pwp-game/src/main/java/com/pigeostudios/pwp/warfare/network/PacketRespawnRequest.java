@@ -79,7 +79,8 @@ public record PacketRespawnRequest(String type) implements Net.C2S {
                 && SpawnRules.waved(st.kind())
                 && !player.isCreative()
                 && !WarfareData.of(player).getBoolean(WarfareKeys.IS_DOWNED)) {
-            int wave = SpawnRules.waveSecondsLeft(player.serverLevel().getGameTime(), WAVE_TOLERANCE_TICKS);
+            int wave = SpawnRules.waveSecondsLeft(
+                    player.serverLevel().getGameTime(), WAVE_TOLERANCE_TICKS, SpawnRules.waveTicks(st.kind()));
             if (wave > 0) {
                 WAVE_BLOCKED.put(player.getUUID(), com.pwp.api.time.GameClock.serverTicks(player.server));
                 com.pwp.api.util.PlayerFeedback.deny(player, "pwpwarfare.msg.spawn.wave", wave);
