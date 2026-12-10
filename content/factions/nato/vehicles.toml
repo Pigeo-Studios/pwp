@@ -1,6 +1,7 @@
 # Пул техники фракции (FCP 2.0.0; CAS_FIGHTER — DragonRise/SBW, в FCP самолётов нет). Одна запись — одна
 # машина; в роли может быть несколько машин, какие выставить — решает дивизия. skin — SkinId скина
 # (data/fcp/sbw/vehicle_skins/<машина>.json), БК — по орудиям машины из json FCP.
+# Патроны по типу (RifleAmmo/HeavyAmmo) — одна superbwarfare:ammo_box на тип, запас в NBT; снаряды и ракеты — стопками (docs/VEHICLE_AMMO.md).
 
 [[vehicle]]
 name = "supply"
@@ -43,16 +44,7 @@ inventory = [
   { slot = 0, item = { id = "pwpwarfare:blue_combat_vehicle", Count = 1 } },
   { slot = 1, item = { id = "superbwarfare:large_battery_pack", Count = 1, tag = { Energy = 20000000 } } },
   { slot = 2, item = { id = "superbwarfare:large_battery_pack", Count = 1, tag = { Energy = 20000000 } } },
-  { slot = 3, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
-  { slot = 4, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
-  { slot = 5, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
-  { slot = 6, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
-  { slot = 7, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
-  { slot = 8, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
-  { slot = 9, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
-  { slot = 10, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
-  { slot = 11, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
-  { slot = 12, item = { id = "superbwarfare:rifle_ammo", Count = 24 } },
+  { slot = 3, item = { id = "superbwarfare:ammo_box", Count = 1, tag = { RifleAmmo = 2000 } } },
 ]
 
 [[vehicle]]
@@ -68,16 +60,7 @@ inventory = [
   { slot = 0, item = { id = "pwpwarfare:blue_apc", Count = 1 } },
   { slot = 1, item = { id = "superbwarfare:large_battery_pack", Count = 1, tag = { Energy = 20000000 } } },
   { slot = 2, item = { id = "superbwarfare:large_battery_pack", Count = 1, tag = { Energy = 20000000 } } },
-  { slot = 3, item = { id = "superbwarfare:heavy_ammo", Count = 64 } },
-  { slot = 4, item = { id = "superbwarfare:heavy_ammo", Count = 64 } },
-  { slot = 5, item = { id = "superbwarfare:heavy_ammo", Count = 64 } },
-  { slot = 6, item = { id = "superbwarfare:heavy_ammo", Count = 64 } },
-  { slot = 7, item = { id = "superbwarfare:heavy_ammo", Count = 64 } },
-  { slot = 8, item = { id = "superbwarfare:heavy_ammo", Count = 64 } },
-  { slot = 9, item = { id = "superbwarfare:heavy_ammo", Count = 64 } },
-  { slot = 10, item = { id = "superbwarfare:heavy_ammo", Count = 64 } },
-  { slot = 11, item = { id = "superbwarfare:heavy_ammo", Count = 64 } },
-  { slot = 12, item = { id = "superbwarfare:heavy_ammo", Count = 24 } },
+  { slot = 3, item = { id = "superbwarfare:ammo_box", Count = 1, tag = { HeavyAmmo = 1200 } } },
 ]
 
 [[vehicle]]
@@ -98,16 +81,7 @@ inventory = [
   { slot = 6, item = { id = "superbwarfare:small_shell_he", Count = 64 } },
   { slot = 7, item = { id = "superbwarfare:small_shell_he", Count = 64 } },
   { slot = 8, item = { id = "superbwarfare:small_shell_he", Count = 22 } },
-  { slot = 9, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
-  { slot = 10, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
-  { slot = 11, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
-  { slot = 12, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
-  { slot = 13, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
-  { slot = 14, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
-  { slot = 15, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
-  { slot = 16, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
-  { slot = 17, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
-  { slot = 18, item = { id = "superbwarfare:rifle_ammo", Count = 24 } },
+  { slot = 9, item = { id = "superbwarfare:ammo_box", Count = 1, tag = { RifleAmmo = 2000 } } },
 ]
 
 [[vehicle]]
@@ -129,16 +103,7 @@ inventory = [
   { slot = 6, item = { id = "superbwarfare:small_shell_he", Count = 64 } },
   { slot = 7, item = { id = "superbwarfare:small_shell_he", Count = 64 } },
   { slot = 8, item = { id = "superbwarfare:small_shell_he", Count = 22 } },
-  { slot = 9, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
-  { slot = 10, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
-  { slot = 11, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
-  { slot = 12, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
-  { slot = 13, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
-  { slot = 14, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
-  { slot = 15, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
-  { slot = 16, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
-  { slot = 17, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
-  { slot = 18, item = { id = "superbwarfare:rifle_ammo", Count = 24 } },
+  { slot = 9, item = { id = "superbwarfare:ammo_box", Count = 1, tag = { RifleAmmo = 2000 } } },
   { slot = 19, item = { id = "superbwarfare:medium_anti_ground_missile", Count = 2 } },
 ]
 
@@ -159,16 +124,7 @@ inventory = [
   { slot = 4, item = { id = "superbwarfare:large_shell_ap", Count = 4 } },
   { slot = 5, item = { id = "superbwarfare:large_shell_he", Count = 12 } },
   { slot = 6, item = { id = "superbwarfare:large_shell_gs", Count = 4 } },
-  { slot = 7, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
-  { slot = 8, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
-  { slot = 9, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
-  { slot = 10, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
-  { slot = 11, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
-  { slot = 12, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
-  { slot = 13, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
-  { slot = 14, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
-  { slot = 15, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
-  { slot = 16, item = { id = "superbwarfare:rifle_ammo", Count = 24 } },
+  { slot = 7, item = { id = "superbwarfare:ammo_box", Count = 1, tag = { RifleAmmo = 2000 } } },
 ]
 
 [[vehicle]]
@@ -187,16 +143,7 @@ inventory = [
   { slot = 4, item = { id = "superbwarfare:large_shell_ap", Count = 4 } },
   { slot = 5, item = { id = "superbwarfare:large_shell_he", Count = 12 } },
   { slot = 6, item = { id = "superbwarfare:large_shell_gs", Count = 4 } },
-  { slot = 7, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
-  { slot = 8, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
-  { slot = 9, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
-  { slot = 10, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
-  { slot = 11, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
-  { slot = 12, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
-  { slot = 13, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
-  { slot = 14, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
-  { slot = 15, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
-  { slot = 16, item = { id = "superbwarfare:rifle_ammo", Count = 24 } },
+  { slot = 7, item = { id = "superbwarfare:ammo_box", Count = 1, tag = { RifleAmmo = 2000 } } },
 ]
 
 [[vehicle]]
@@ -325,16 +272,7 @@ inventory = [
   { slot = 0, item = { id = "pwpwarfare:blue_combat_vehicle", Count = 1 } },
   { slot = 1, item = { id = "superbwarfare:large_battery_pack", Count = 1, tag = { Energy = 20000000 } } },
   { slot = 2, item = { id = "superbwarfare:large_battery_pack", Count = 1, tag = { Energy = 20000000 } } },
-  { slot = 3, item = { id = "superbwarfare:heavy_ammo", Count = 64 } },
-  { slot = 4, item = { id = "superbwarfare:heavy_ammo", Count = 64 } },
-  { slot = 5, item = { id = "superbwarfare:heavy_ammo", Count = 64 } },
-  { slot = 6, item = { id = "superbwarfare:heavy_ammo", Count = 64 } },
-  { slot = 7, item = { id = "superbwarfare:heavy_ammo", Count = 64 } },
-  { slot = 8, item = { id = "superbwarfare:heavy_ammo", Count = 64 } },
-  { slot = 9, item = { id = "superbwarfare:heavy_ammo", Count = 64 } },
-  { slot = 10, item = { id = "superbwarfare:heavy_ammo", Count = 64 } },
-  { slot = 11, item = { id = "superbwarfare:heavy_ammo", Count = 64 } },
-  { slot = 12, item = { id = "superbwarfare:heavy_ammo", Count = 24 } },
+  { slot = 3, item = { id = "superbwarfare:ammo_box", Count = 1, tag = { HeavyAmmo = 1200 } } },
 ]
 
 [[vehicle]]
@@ -412,16 +350,7 @@ inventory = [
   { slot = 1, item = { id = "superbwarfare:large_battery_pack", Count = 1, tag = { Energy = 20000000 } } },
   { slot = 2, item = { id = "superbwarfare:large_battery_pack", Count = 1, tag = { Energy = 20000000 } } },
   { slot = 3, item = { id = "superbwarfare:medium_anti_ground_missile", Count = 2 } },
-  { slot = 4, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
-  { slot = 5, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
-  { slot = 6, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
-  { slot = 7, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
-  { slot = 8, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
-  { slot = 9, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
-  { slot = 10, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
-  { slot = 11, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
-  { slot = 12, item = { id = "superbwarfare:rifle_ammo", Count = 64 } },
-  { slot = 13, item = { id = "superbwarfare:rifle_ammo", Count = 24 } },
+  { slot = 4, item = { id = "superbwarfare:ammo_box", Count = 1, tag = { RifleAmmo = 2000 } } },
   { slot = 14, item = { id = "superbwarfare:small_shell_ap", Count = 64 } },
   { slot = 15, item = { id = "superbwarfare:small_shell_ap", Count = 64 } },
   { slot = 16, item = { id = "superbwarfare:small_shell_ap", Count = 22 } },

@@ -9,6 +9,7 @@ import com.pigeostudios.pwp.warfare.data.state.WarfareKeys;
 import com.pigeostudios.pwp.warfare.entity.AGS30Entity;
 import com.pigeostudios.pwp.warfare.entity.M2BrowningEntity;
 import com.pigeostudios.pwp.warfare.entity.SupplyCrateEntity;
+import com.pigeostudios.pwp.warfare.vehicles.VehicleRearm;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import com.pwp.api.time.GameClock;
 import java.util.List;
@@ -453,31 +454,75 @@ public class VehicleStationBlockEntity extends BlockEntity {
                 continue;
             }
 
-            int targetCount = targetStack.getCount();
-            result.targetTotal += targetCount;
             ItemStack currentStack = handler.getStackInSlot(slot);
             if (!currentStack.isEmpty() && !ItemStack.isSameItem(currentStack, targetStack)) {
-                result.currentTotal += currentStack.getCount();
+                result.targetTotal += amount(targetStack);
+                result.currentTotal += amount(currentStack);
+                continue;
+            }
+            if (isAmmoBox(targetStack)) {
+                rearmAmmoBox(handler, slot, targetStack, currentStack, result);
                 continue;
             }
 
+            int targetCount = targetStack.getCount();
+            result.targetTotal += targetCount;
             int currentCount = currentStack.isEmpty() ? 0 : currentStack.getCount();
-            if (currentCount >= targetCount) {
-                result.currentTotal += currentCount;
-                continue;
+            int next = VehicleRearm.next(targetCount, currentCount);
+            if (next != currentCount) {
+                ItemStack newStack = targetStack.copy();
+                newStack.setCount(next);
+                handler.setStackInSlot(slot, newStack);
+                result.changed = true;
             }
-
-            int deficit = targetCount - currentCount;
-            int step = Math.max(1, (int) Math.ceil(targetCount * 0.01));
-            int toAdd = Math.min(deficit, step);
-            ItemStack newStack = targetStack.copy();
-            newStack.setCount(currentCount + toAdd);
-            handler.setStackInSlot(slot, newStack);
-            result.changed = true;
-            result.currentTotal += currentCount + toAdd;
+            result.currentTotal += next;
         }
 
         return result;
+    }
+
+    /** Коробка патронов SBW: запас — патроны по типу в NBT ({@link VehicleRearm#AMMO_KEYS}), а не число предметов. */
+    private static boolean isAmmoBox(ItemStack stack) {
+        CompoundTag tag = stack.getTag();
+        if (tag == null) return false;
+        for (String key : VehicleRearm.AMMO_KEYS) {
+            if (tag.contains(key, net.minecraft.nbt.Tag.TAG_INT)) return true;
+        }
+        return false;
+    }
+
+    /** Запас слота: патроны коробки или число предметов. */
+    private static int amount(ItemStack stack) {
+        if (stack.isEmpty()) return 0;
+        if (!isAmmoBox(stack)) return stack.getCount();
+        int sum = 0;
+        for (String key : VehicleRearm.AMMO_KEYS) sum += stack.getTag().getInt(key);
+        return sum;
+    }
+
+    /** Шаг пополнения коробки: каждый тип патронов из сохранённой коробки — до её запаса. */
+    private static void rearmAmmoBox(
+            IItemHandlerModifiable handler, int slot, ItemStack target, ItemStack current, LoadoutResult result) {
+        // SBW обнуляет ключ израсходованного типа, но коробку оставляет; пропавшую коробку кладём заново
+        ItemStack box = current.isEmpty() ? target.copy() : current.copy();
+        CompoundTag have = current.isEmpty() ? new CompoundTag() : current.getOrCreateTag();
+        CompoundTag boxTag = box.getOrCreateTag();
+        CompoundTag want = target.getTag();
+        boolean changed = current.isEmpty();
+        for (String key : VehicleRearm.AMMO_KEYS) {
+            int goal = want.getInt(key);
+            if (goal <= 0) continue;
+            int cur = have.getInt(key);
+            int next = VehicleRearm.next(goal, cur);
+            boxTag.putInt(key, next);
+            changed |= next != cur;
+            result.targetTotal += goal;
+            result.currentTotal += next;
+        }
+        if (changed) {
+            handler.setStackInSlot(slot, box);
+            result.changed = true;
+        }
     }
 
     // Завершение разборки: возврат 50 материалов в ближайший хаб команды и удаление
