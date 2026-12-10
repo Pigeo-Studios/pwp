@@ -669,7 +669,7 @@ public class PWPClanScreen extends SocialScreen {
                 cy,
                 color,
                 false);
-        UIDraw.text(g, font, role, x + w - rw - 4, cy, roleColor(m.role()), false);
+        UIDraw.text(g, font, role, x + w - font.width(role) - 4, cy, roleColor(m.role()), false);
     }
 
     private void inviteTyped() {
@@ -731,7 +731,9 @@ public class PWPClanScreen extends SocialScreen {
         int qh = pr.questsOn() ? lh * (1 + Math.max(1, pr.quests().size())) : lh;
         questsRect = Rect.of(r.x(), y, r.w(), qh);
         y = questsRect.bottom() + Spacing.SM;
-        Rect feedR = Rect.of(r.x(), y + lh, r.w(), Math.max(ROW_H, r.bottom() - y - lh));
+        // низкое окно: ленте нет места — не рисуем её за панелью (события клана видны в «Чате»)
+        if (r.bottom() - y - lh < ROW_H) return;
+        Rect feedR = Rect.of(r.x(), y + lh, r.w(), r.bottom() - y - lh);
         caption2Rect = Rect.of(r.x(), y, r.w(), lh);
         caption2 = Component.translatable(
                 "pwp_core.clan.feed_head",
@@ -1075,10 +1077,14 @@ public class PWPClanScreen extends SocialScreen {
         int lh = font.lineHeight + Spacing.XS;
         int bw = Math.max(70, Math.min(Spacing.BUTTON_WIDTH, r.w() / 3));
         int y = r.y();
+        // в колонках каждая строка на счету: группы ближе, подпись объявления не рисуем (в поле есть подсказка)
+        int group = two ? Spacing.XS : Spacing.MD;
         // объявление — офицер+
-        captionRect = Rect.of(r.x(), y, r.w(), lh);
-        caption = Component.translatable("pwp_core.clan.set.motd");
-        y += lh;
+        if (!two) {
+            captionRect = Rect.of(r.x(), y, r.w(), lh);
+            caption = Component.translatable("pwp_core.clan.set.motd");
+            y += lh;
+        }
         Rect[] mo = Flow.row(Rect.of(r.x(), y, r.w(), bh), Spacing.XS, Flow.Justify.START, Flow.flex(1), bw);
         add(motdField, mo[0]);
         add(
@@ -1088,7 +1094,7 @@ public class PWPClanScreen extends SocialScreen {
                         .style(UIButton.Style.ACCENT)
                         .icon(UIIcon.NEWS),
                 mo[1]);
-        y += bh + Spacing.MD;
+        y += bh + group;
         if (!c.deputy()) return;
         // описание и набор — заместитель+
         add(descField, Rect.of(r.x(), y, r.w(), bh));
@@ -1099,7 +1105,8 @@ public class PWPClanScreen extends SocialScreen {
             // в колонке ряд на пять частей резал подписи: набор и «Сохранить» — первым рядом, уровень — вторым
             Rect[] p1 = Flow.row(Rect.of(r.x(), y, r.w(), bh), Spacing.XS, Flow.Justify.START, Flow.flex(1), bw);
             y += bh + Spacing.XS;
-            Rect[] p2 = Flow.row(Rect.of(r.x(), y, r.w(), bh), Spacing.XS, Flow.Justify.START, bh, Flow.flex(1), bh);
+            Rect[] p2 = Flow.row(
+                    Rect.of(r.x(), y, r.w(), bh), Spacing.XS, Flow.Justify.START, 2 * bh, Flow.flex(1), 2 * bh);
             pol = new Rect[] {p1[0], p2[0], p2[1], p2[2], p1[1]};
         } else {
             pol = Flow.row(
@@ -1107,9 +1114,9 @@ public class PWPClanScreen extends SocialScreen {
                     Spacing.XS,
                     Flow.Justify.START,
                     Flow.flex(3),
-                    bh,
+                    2 * bh,
                     Flow.flex(2),
-                    bh,
+                    2 * bh,
                     bw);
         }
         add(
@@ -1149,7 +1156,7 @@ public class PWPClanScreen extends SocialScreen {
                         .style(UIButton.Style.ACCENT)
                         .icon(UIIcon.CHECK),
                 pol[4]);
-        y += bh + Spacing.MD;
+        y += bh + group;
         if (two) {
             r = Rect.of(whole.right() - half, whole.y(), half, whole.h());
             y = r.y();
@@ -1191,20 +1198,19 @@ public class PWPClanScreen extends SocialScreen {
                             .icon(UIIcon.SETTINGS),
                     rn[2]);
             rename.setEnabled(c.pendingTag().isEmpty() && days <= 0);
-            y += bh + Spacing.MD;
+            y += bh + group;
         }
         // цвет — заместитель+; роспуск — глава, справа в том же ряду
-        int dw = c.leader() && !two ? bw + Spacing.SM : 0;
+        int dw = c.leader() ? bw + Spacing.SM : 0;
         buildColors(Rect.of(r.x(), y, r.w() - dw, bh), c);
         if (!c.leader()) return;
-        if (two) y += bh + Spacing.XS;
         boolean confirming = confirmUntil > net.minecraft.Util.getMillis() && confirmKey.equals("disband");
         add(
                 new UIButton(
                                 Component.translatable(confirming ? "pwp_core.clan.confirm" : "pwp_core.clan.disband"),
                                 () -> confirm("disband", () -> send(new ClanData.Disband(), "disband")))
                         .style(UIButton.Style.DANGER),
-                two ? Rect.of(r.x(), y, r.w(), bh) : Rect.of(r.right() - bw, y, bw, bh));
+                Rect.of(r.right() - bw, y, bw, bh));
     }
 
     /** Цвет тега: 10 образцов, закрытые уровнем — тусклые (номер — {@code ClanLevels.TAG_COLORS}). */
