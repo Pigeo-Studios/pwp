@@ -7,25 +7,18 @@ discord_setup.py --apply пишет bots/discord_layout_state.json (в .gitignor
 
 Правило: значение из config.py главнее (владелец может переопределить), иначе — из состояния раскладки, иначе 0.
 """
-import json
+import state_file
 from pathlib import Path
 
 STATE = Path(__file__).parent.resolve() / "discord_layout_state.json"
 
 
 def load_state(path=STATE):
-    try:
-        data = json.loads(Path(path).read_text(encoding="utf-8"))
-        return data if isinstance(data, dict) else {}
-    except (OSError, ValueError):
-        return {}
+    return state_file.load(path)
 
 
 def save_state(data, path=STATE):
-    path = Path(path)
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
-    tmp.replace(path)
+    state_file.save(path, data, pretty=True)
 
 
 def _int(v):

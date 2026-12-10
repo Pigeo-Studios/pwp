@@ -11,8 +11,8 @@ r"""Обратный отсчёт до открытия: посты «за 14/7/
 
 Сухой прогон: py launch_countdown.py --at 2027-01-20T19:00 — расписание вех и тексты, ничего не отправляет.
 """
+import state_file
 import argparse
-import json
 import re
 import sys
 import time
@@ -124,17 +124,11 @@ def format_telegram(post, links=None, with_link=True):
 
 
 def _load(path):
-    try:
-        return json.loads(Path(path).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
+    return state_file.load(path)
 
 
 def _save(path, data):
-    path = Path(path)
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(data), encoding="utf-8")
-    tmp.replace(path)
+    state_file.save(path, data)
 
 
 async def tick(bot_key, at, send, links=None, now=None, state_path=STATE, texts=TEXTS):

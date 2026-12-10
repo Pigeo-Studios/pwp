@@ -12,8 +12,8 @@ GET /api/v1/public/tournament-events?after=<id> (без uuid) и рассыла�
 Каналы — те же, что у новостей (news_feed.py): TG_NEWS_CHAT_ID / DISCORD_NEWS_POST_CHANNEL_ID и запасные.
 SITE_URL — ссылка на страницу турнира с живой сеткой.
 """
+import state_file
 import html
-import json
 from pathlib import Path
 import theme
 
@@ -36,16 +36,11 @@ COLOR = theme.embed_color("tournament")
 
 
 def _load(path):
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
+    return state_file.load(path)
 
 
 def _save(path, data):
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(data), encoding="utf-8")
-    tmp.replace(path)
+    state_file.save(path, data)
 
 
 def line(ev):

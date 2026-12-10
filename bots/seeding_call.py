@@ -14,7 +14,7 @@ battle = {target, half, halfway}. Правило «пора звать» (half �
 
 Каналы — из config.py: DISCORD_CALL_CHANNEL_ID / TG_CALL_CHAT_ID; пусто или 0 — призыв выключен.
 """
-import json
+import state_file
 import time
 from pathlib import Path
 
@@ -24,16 +24,11 @@ POLL_SECONDS = 60
 
 
 def _load(path):
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
+    return state_file.load(path)
 
 
 def _save(path, data):
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(data), encoding="utf-8")
-    tmp.replace(path)
+    state_file.save(path, data)
 
 
 def decide(data, state, now, min_interval_s):

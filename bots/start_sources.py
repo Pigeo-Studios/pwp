@@ -4,6 +4,7 @@ r"""Откуда приходят в Telegram-бота: метка ссылки 
 считаются. Сводка: py start_sources.py — сколько людей пришло с каждой площадки. Так видно, какие ролики приводят
 игроков, а не только просмотры (docs/COMMUNITY_LAUNCH.md, раздел 3).
 """
+import state_file
 import json
 import re
 import sys
@@ -15,11 +16,7 @@ TAG = re.compile(r"^[a-z0-9_]{1,32}$")
 
 
 def _load(path):
-    try:
-        data = json.loads(Path(path).read_text(encoding="utf-8"))
-        return data if isinstance(data, dict) else {}
-    except (OSError, ValueError):
-        return {}
+    return state_file.load(path)
 
 
 def record(user_id, arg, now=None, path=STATE):

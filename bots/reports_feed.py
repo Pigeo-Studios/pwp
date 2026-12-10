@@ -6,7 +6,7 @@ core-service хранит жалобы в player_reports; боты раз в 30 
 поэтому после рестарта старые жалобы повторно не приходят. На первом запуске
 отправляются только жалобы, пришедшие после старта (историю не вываливаем).
 """
-import json
+import state_file
 from pathlib import Path
 
 STATE = Path(__file__).parent.resolve() / "reports_state.json"
@@ -23,16 +23,11 @@ REASONS = {
 
 
 def _load():
-    try:
-        return json.loads(STATE.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
+    return state_file.load(STATE)
 
 
 def _save(data):
-    tmp = STATE.with_suffix(".tmp")
-    tmp.write_text(json.dumps(data), encoding="utf-8")
-    tmp.replace(STATE)
+    state_file.save(STATE, data)
 
 
 async def poll_new(bot_key, api_get):

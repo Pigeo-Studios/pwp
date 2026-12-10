@@ -22,8 +22,8 @@
 Каналы — config.py: TG_NEWS_CHAT_ID (иначе TG_CALL_CHAT_ID), DISCORD_NEWS_POST_CHANNEL_ID (иначе NEWS_CHANNEL_ID,
 иначе DISCORD_CALL_CHANNEL_ID); 0 или пусто везде — рассылка выключена. SITE_URL — ссылка «Читать на сайте».
 """
+import state_file
 import html
-import json
 import re
 import time
 from datetime import datetime, timezone
@@ -55,16 +55,11 @@ def tag_info(tag):
 
 
 def _load(path):
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
+    return state_file.load(path)
 
 
 def _save(path, data):
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(data), encoding="utf-8")
-    tmp.replace(path)
+    state_file.save(path, data)
 
 
 def body_lines(body):

@@ -149,8 +149,9 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
   экскурс и вики — страницы `guide/*.md` (поле `pages`: серия сообщений бота, `#имя-канала` → ссылка, правка на месте;
   в Discord руками не править — правка файла и `--apply --posts`; `--replace-old` удаляет чужие сообщения только в
   каналах с `replace_old`). Каналы сервера — все в раскладке (старые имена — `aliases`). Тесты ботов —
-  из `bots/`: `py -3 -m unittest test_community test_news_feed test_seeding_call test_reports_feed test_clan_bridge test_tournament_feed test_game_address test_tg_account test_tg_flow test_theme`.
+  из `bots/`: `py -3 -m unittest test_community test_news_feed test_seeding_call test_reports_feed test_clan_bridge test_tournament_feed test_game_address test_tg_account test_tg_flow test_theme test_state_file`.
   Цвета сообщений ботов — только `bots/theme.py` (`embed_color(вид)`, = PWPTheme/TeamPalette; `test_theme` ловит литералы).
+  Файлы состояния ботов (что отправлено, ID) — только `bots/state_file.py` (`load`/`save`: битый файл — `{}`, запись через `.tmp`).
 - Ключ `match_history` — `match_id` (schema.sql), в старых БД core — `id`: в SQL только `MatchHistorySchema.id()`.
 - Новые таблицы — `CREATE TABLE IF NOT EXISTS` в `DatabaseManager` (+ `.sql` в `core-service/sql`). **Удалять таблицы/данные — только с «ок» владельца.** Импорт SQL с кириллицей — `cmd /c "mysql … < file.sql"`, не PowerShell-пайп.
 
@@ -174,6 +175,7 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
   Вид плитки — `PwpHub.tile(id)`: размер (`HubBento`, pwp-logic), обложка `Cover` (core — `HubCovers`, warfare —
   `WarfareHubTiles`), «живая строка» состояния, вес большой плитки «сейчас» (`hero`), место на «Главной» (`home()`).
 - Статус человека (в лобби / в бою / не в сети — формой) и счётчик «новое» — только `UIStatus`.
+- Строка игрока в списках «Сообщества» — только `UIPlayerRow` (ник не режется ради тега, роли, «где»).
 - Звук интерфейса — только `UISound` (`click/back/open`, наведение — `UISound.hoverEdge` в `render` кликабельного
   виджета; звуки — `tools/generate_ui_sounds.py`, мягкие и глухие); ванильный `UI_BUTTON_CLICK` в экранах PWP не играть.
 - HUD — только зоны `Hud.zones()`/`HudZones` (перекрытий нет по построению, тест на разрешения); гейт `WHud.hudVisible()`.
@@ -415,6 +417,11 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
   Болванчики ни в пати, ни в кланах, ни в составах — кроме тест-флага «Боты в пати» (вкладка «Боты», `/pwpbot party`,
   `Bots.partyAllowed`): бот сам принимает приглашение, в матче команду и отряд ему даёт `PartyMatch`. Имя (и uuid)
   бота переживает переброс лобби ↔ матч (`BotHandoff.names`).
+- «Сообщество» — одно окно (`docs/ui-mocks/community.md`, вариант B): «Главная» `SocialHubScreen` (все люди
+  списком — `SocialRoster`, pwp-logic: один человек — одна строка, сведения сливаются по uuid; справа карточка с
+  действиями `SocialMenu`, приглашения — полосой сверху), слева колонка разделов `SocialHub` — у «Главной» и у экранов
+  друзей/пати/клана/турниров (`SocialScreen.inHub`); переход по колонке заменяет экран. Новый раздел — `SocialHub.Section`;
+  плитка «Меню PWP» раздела открывает его через `SocialHub.open`. Статус соклановцев — поле `status` в `/clans/me` (как у друзей).
 - Соц-2 (`docs/SOCIAL_PLAN.md` §6–7): настройки пати/кланов/друзей/Discord — одна таблица `SocialConfig` (pwp-logic
   `src/progress`, core `social_config`), в моде — только `SocialSettings.get()` (кэш 60 с), правка — карточка «Настройки
   сообщества» (`SocialConfigScreen` → `SocialAdmin.Set` → `AdminAction`); новое поле — в `FIELDS` + lang

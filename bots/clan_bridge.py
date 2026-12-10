@@ -13,7 +13,7 @@
 - строки, пришедшие из Discord, core в ленту не отдаёт — эха нет;
 - всё выключается настройками админа в игре («Меню PWP» → Админ → «Сообщество» → Discord).
 """
-import json
+import state_file
 import re
 from pathlib import Path
 
@@ -48,16 +48,11 @@ _MENTION = re.compile(r"@(everyone|here)", re.IGNORECASE)
 
 
 def load_state(path=STATE):
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
+    return state_file.load(path)
 
 
 def save_state(data, path=STATE):
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(data), encoding="utf-8")
-    tmp.replace(path)
+    state_file.save(path, data)
 
 
 def safe(text):

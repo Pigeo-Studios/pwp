@@ -8,7 +8,7 @@
 Боту в чате нужны права администратора «Удалять сообщения» (и выключенный privacy mode у BotFather, иначе он не
 видит обычные сообщения). Время входа — tg_chat_state.json (в .gitignore), старше 2 суток чистится.
 """
-import json
+import state_file
 import re
 import time
 from pathlib import Path
@@ -49,17 +49,11 @@ def rules_text():
 
 
 def _load(path=STATE):
-    try:
-        return json.loads(Path(path).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
+    return state_file.load(path)
 
 
 def _save(data, path=STATE):
-    path = Path(path)
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(data), encoding="utf-8")
-    tmp.replace(path)
+    state_file.save(path, data)
 
 
 def remember_join(chat_id, user_id, now=None, path=STATE):
