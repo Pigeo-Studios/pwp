@@ -296,7 +296,8 @@ public class PWPClanScreen extends SocialScreen {
         if (tab == null || !tabs.contains(tab)) tab = tabs.get(0);
         Rect body = r;
         if (s.clan() != null) {
-            int headH = (font.lineHeight + 2) * 3 + 2 * Spacing.XS;
+            // низкая панель (GUI 3–4): баннер в две строки, иначе содержимому раздела не хватает высоты
+            int headH = (font.lineHeight + 2) * (r.h() < 200 ? 2 : 3) + 2 * Spacing.XS;
             int helpW = Math.max(60, Math.min(Spacing.BUTTON_WIDTH, r.w() / 5));
             add(
                     new UIButton(Component.translatable("pwp_core.clan.help.button"), () -> {
@@ -317,7 +318,8 @@ public class PWPClanScreen extends SocialScreen {
                 minLevelDraft = Math.max(1, s.clan().manage().minJoinLevel());
                 draftLoaded = true;
             }
-            if (buildBanner(s.clan())) {
+            // объявление клана — часть «Обзора»; заморозка и мой мут видны в любом разделе
+            if (buildBanner(s.clan()) && (bannerAlarm || tab == Tab.PROGRESS)) {
                 bannerRect = Rect.of(body.x(), body.y(), body.w(), font.lineHeight + 2 * Spacing.XS);
                 body = Rect.of(
                         body.x(), bannerRect.bottom() + Spacing.XS, body.w(), body.h() - bannerRect.h() - Spacing.XS);
@@ -1426,8 +1428,9 @@ public class PWPClanScreen extends SocialScreen {
                     c.points());
             List<net.minecraft.util.FormattedCharSequence> nameLines = font.split(Component.literal(c.name()), room);
             List<net.minecraft.util.FormattedCharSequence> subLines = font.split(sub, room);
-            int nameN = Math.min(2, nameLines.size());
-            int subN = Math.min(3 - nameN, subLines.size());
+            int maxLines = Math.max(2, (headRect.h() - 2 * Spacing.XS) / lh);
+            int nameN = Math.min(maxLines - 1, nameLines.size());
+            int subN = Math.min(maxLines - nameN, subLines.size());
             int ty = py + (headRect.h() - 2 * Spacing.XS - (nameN + subN) * lh) / 2 + 1;
             for (int i = 0; i < nameN; i++, ty += lh)
                 g.drawString(font, nameLines.get(i), tx, ty, PWPTheme.Text.HEADING, false);
