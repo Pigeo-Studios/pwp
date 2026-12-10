@@ -1094,8 +1094,24 @@ public class PWPClanScreen extends SocialScreen {
         add(descField, Rect.of(r.x(), y, r.w(), bh));
         y += bh + Spacing.XS;
         boolean closed = policyDraft == com.pwp.api.social.ClanJoinPolicy.Policy.CLOSED;
-        Rect[] pol = Flow.row(
-                Rect.of(r.x(), y, r.w(), bh), Spacing.XS, Flow.Justify.START, Flow.flex(3), bh, Flow.flex(2), bh, bw);
+        Rect[] pol;
+        if (two) {
+            // в колонке ряд на пять частей резал подписи: набор и «Сохранить» — первым рядом, уровень — вторым
+            Rect[] p1 = Flow.row(Rect.of(r.x(), y, r.w(), bh), Spacing.XS, Flow.Justify.START, Flow.flex(1), bw);
+            y += bh + Spacing.XS;
+            Rect[] p2 = Flow.row(Rect.of(r.x(), y, r.w(), bh), Spacing.XS, Flow.Justify.START, bh, Flow.flex(1), bh);
+            pol = new Rect[] {p1[0], p2[0], p2[1], p2[2], p1[1]};
+        } else {
+            pol = Flow.row(
+                    Rect.of(r.x(), y, r.w(), bh),
+                    Spacing.XS,
+                    Flow.Justify.START,
+                    Flow.flex(3),
+                    bh,
+                    Flow.flex(2),
+                    bh,
+                    bw);
+        }
         add(
                 new UIButton(Component.translatable(policyDraft.labelKey()), () -> {
                             var all = com.pwp.api.social.ClanJoinPolicy.Policy.values();
@@ -1148,8 +1164,17 @@ public class PWPClanScreen extends SocialScreen {
                             ? Component.translatable("pwp_core.clan.rename_cooldown", days)
                             : Component.translatable("pwp_core.clan.rename_head");
             y += lh;
-            Rect[] rn = Flow.row(
-                    Rect.of(r.x(), y, r.w(), bh), Spacing.XS, Flow.Justify.START, Flow.flex(1), Flow.flex(2), bw);
+            Rect[] rn;
+            if (two) {
+                // в колонке: поля — рядом, кнопка — своим рядом во всю ширину подписи
+                Rect[] f2 = Flow.row(
+                        Rect.of(r.x(), y, r.w(), bh), Spacing.XS, Flow.Justify.START, Flow.flex(1), Flow.flex(2));
+                y += bh + Spacing.XS;
+                rn = new Rect[] {f2[0], f2[1], Rect.of(r.x(), y, r.w(), bh)};
+            } else {
+                rn = Flow.row(
+                        Rect.of(r.x(), y, r.w(), bh), Spacing.XS, Flow.Justify.START, Flow.flex(1), Flow.flex(2), bw);
+            }
             if (tagField.value().isEmpty()) tagField.value(c.tag());
             if (nameField.value().isEmpty()) nameField.value(c.name());
             add(tagField, rn[0]);
@@ -1169,16 +1194,17 @@ public class PWPClanScreen extends SocialScreen {
             y += bh + Spacing.MD;
         }
         // цвет — заместитель+; роспуск — глава, справа в том же ряду
-        int dw = c.leader() ? bw + Spacing.SM : 0;
+        int dw = c.leader() && !two ? bw + Spacing.SM : 0;
         buildColors(Rect.of(r.x(), y, r.w() - dw, bh), c);
         if (!c.leader()) return;
+        if (two) y += bh + Spacing.XS;
         boolean confirming = confirmUntil > net.minecraft.Util.getMillis() && confirmKey.equals("disband");
         add(
                 new UIButton(
                                 Component.translatable(confirming ? "pwp_core.clan.confirm" : "pwp_core.clan.disband"),
                                 () -> confirm("disband", () -> send(new ClanData.Disband(), "disband")))
                         .style(UIButton.Style.DANGER),
-                Rect.of(r.right() - bw, y, bw, bh));
+                two ? Rect.of(r.x(), y, r.w(), bh) : Rect.of(r.right() - bw, y, bw, bh));
     }
 
     /** Цвет тега: 10 образцов, закрытые уровнем — тусклые (номер — {@code ClanLevels.TAG_COLORS}). */

@@ -151,6 +151,9 @@ public final class HudV2Fixtures {
             UIAudit.suspend(true);
             try {
                 drawGunStub(g);
+                // ряд магазинов PWP под блоком TaCZ: 22 из 30 в стволе, 5 полных и неполный в запасе
+                com.pigeostudios.pwp.warfare.client.hud.MagazineHud.draw(
+                        g, z, width, com.pigeostudios.pwp.warfare.hud.MagazineRow.of(22, 30, 165, 8), false);
             } finally {
                 UIAudit.suspend(false);
             }

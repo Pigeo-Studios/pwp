@@ -52,16 +52,23 @@ public final class MagazineHud {
             recount(mc.player.getInventory(), gun, iGun);
         }
         if (magSize <= 0) return;
-        HudZones z = WHud.zones();
+        int current = iGun.getCurrentAmmoCount(gun) + (iGun.hasBulletInBarrel(gun) ? 1 : 0);
+        draw(
+                g,
+                WHud.zones(),
+                mc.getWindow().getGuiScaledWidth(),
+                MagazineRow.of(current, magSize, endless ? 0 : reserve, MAX_ICONS),
+                endless);
+    }
+
+    /** Ряд магазинов по готовому виду (игра и галерея HUD — одна отрисовка). */
+    public static void draw(GuiGraphics g, HudZones z, int guiW, MagazineRow.View v, boolean endless) {
         Rect hud = z.gunHud();
         int right = hud.right() - HudZones.EDGE;
         int bottom = hud.bottom() + HudZones.GUN_HUD_BOTTOM - 3;
         // узкое окно: хотбар доходит до блока оружия — ряд не рисуем, чтобы не лечь на слоты
-        if (mc.getWindow().getGuiScaledWidth() / 2 + 95 > hud.x()) return;
-
-        int current = iGun.getCurrentAmmoCount(gun) + (iGun.hasBulletInBarrel(gun) ? 1 : 0);
-        MagazineRow.View v = MagazineRow.of(current, magSize, endless ? 0 : reserve, MAX_ICONS);
-        Font font = mc.font;
+        if (guiW / 2 + 95 > hud.x()) return;
+        Font font = Minecraft.getInstance().font;
         int x = right;
         if (endless) {
             String inf = "∞";

@@ -204,8 +204,8 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
   получает их сам. Режимы и проверка — `docs/COLORBLIND.md`.
 - Подписи на картах — через `map/LabelPlacer` (`reset` → `block` иконок → `place`), а не голым `drawString`.
 - Экраны с `EditBox`: Esc обрабатывать до делегирования в поле. Экраны в превью (`/pwpui`, `-Dpwp.uitest=true`) не шлют пакетов — сеть через слой «источник данных».
-- Снимки «до/после» всей галереи — `UiGalleryShooter` (`-Dpwp.uitest.shoot=all|<префиксы>`, `.combos=ru_ru:3,en_us:3`,
-  `.dir`, `.quit`; кадры в `screenshots/<dir>/<язык>/`), разбор — `docs/UI_AUDIT.md`. В JvmArgs Prism значение — в кавычках
+- Снимки «до/после» всей галереи — `UiGalleryShooter` (`-Dpwp.uitest.shoot=all|<префиксы>`, `-Dpwp.uitest.shoot.combos=ru_ru:3,en_us:3`,
+  `-Dpwp.uitest.shoot.dir`, `-Dpwp.uitest.shoot.quit`; кадры в `screenshots/<dir>/<язык>/`), разбор — `docs/UI_AUDIT.md`. В JvmArgs Prism значение — в кавычках
   (иначе Prism режет по запятым).
 - Текст игроку — только ключи lang (`en_us`/`ru_ru`/`uk_ua`), аргументы `%s`, цвет `withStyle`, §-коды запрещены. Новый ключ — сразу во все три языка (`tools/pwp_doctor.py` проверяет).
 - Иконки — процедурные силуэты, ячейка 32 px на прежний экранный размер: UI-кит `tools/generate_ui_textures.py`
