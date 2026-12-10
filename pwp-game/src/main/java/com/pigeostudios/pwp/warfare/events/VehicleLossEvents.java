@@ -68,7 +68,10 @@ public final class VehicleLossEvents {
                     boolean isInSetupAttacker =
                             data.match.invasionSetupActive && !teamName.equalsIgnoreCase(data.match.invasionDefender);
                     if (!isInSetupAttacker) {
-                        int cost = data.match.ticketCost(data.match.deathTicketCost);
+                        // как в Squad: командир стоит команде вдвое дороже рядового
+                        int cost = data.match.ticketCost(com.pigeostudios.pwp.warfare.match.DeathTickets.cost(
+                                data.match.deathTicketCost,
+                                com.pigeostudios.pwp.warfare.server.MarkerManager.isCommander(player, teamName)));
                         if (teamName.equalsIgnoreCase("Blue")) {
                             data.match.blueTickets = Math.max(0, data.match.blueTickets - cost);
                             ticketsChanged = true;
