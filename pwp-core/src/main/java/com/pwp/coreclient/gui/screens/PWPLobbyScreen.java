@@ -72,6 +72,12 @@ public class PWPLobbyScreen extends Screen {
     private static int lastSeenPhase = -1;
 
     private final long openTime;
+    /**
+     * Клики глушатся первые {@link #OPEN_FADE_MS} после каждого показа (и после возврата из дочернего экрана —
+     * стрельбища, «Меню PWP»): второй клик, начатый там, иначе попадал в плитку «Главной» под мышью — в «Профиль».
+     */
+    private long clickGuardFrom;
+
     private long tabSwitchTime = -1;
     /** Тест-стенд UI: ничего не отправляется на сервер, данные — из фикстур. */
     private boolean preview;
@@ -290,6 +296,7 @@ public class PWPLobbyScreen extends Screen {
     @Override
     protected void init() {
         super.init();
+        clickGuardFrom = System.currentTimeMillis();
         layer.clear();
         Fit.Density d = PWPChrome.density(width, height);
         int m = d == Fit.Density.COMPACT ? Spacing.SM : PWPChrome.margin(width);
@@ -448,7 +455,7 @@ public class PWPLobbyScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
-        if (System.currentTimeMillis() - openTime < OPEN_FADE_MS) return false;
+        if (System.currentTimeMillis() - Math.max(openTime, clickGuardFrom) < OPEN_FADE_MS) return false;
         if (layer.mouseClicked(mx, my, button)) return true;
         if (view().mouseClicked(mx, my, button)) return true;
         return super.mouseClicked(mx, my, button);

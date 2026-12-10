@@ -361,17 +361,26 @@ public class LobbyRangeScreen extends Screen {
 
     private void take(String f, String kit) {
         send(new LobbyRangePackets.Take(f, kit));
-        if (!preview) onClose();
+        if (!preview) closeToWorld();
     }
 
     private void takeVehicle(String f, String name) {
         send(new LobbyRangePackets.TakeVehicle(f, name));
-        if (!preview) onClose();
+        if (!preview) closeToWorld();
     }
 
     private void goZone(LobbyRange.Zone z) {
         send(new LobbyRangePackets.GoZone((byte) z.ordinal()));
-        if (!preview) onClose();
+        if (!preview) closeToWorld();
+    }
+
+    /**
+     * Действие сделано (роль, машина, перенос) — в мир, а не обратно в меню лобби: лобби под мышью ловило
+     * следующий клик (плитка «Профиль» на месте плиток ролей). «Готово» и Esc по-прежнему возвращают к родителю.
+     */
+    private void closeToWorld() {
+        if (parent instanceof com.pwp.coreclient.gui.screens.PWPLobbyScreen lobby) lobby.onClose();
+        else Minecraft.getInstance().setScreen(null);
     }
 
     private void strip() {
