@@ -146,6 +146,8 @@ public class PWPClanScreen extends SocialScreen {
     private long confirmUntil;
     private int ticks;
     private boolean listRequested;
+    /** «Найти клан»: показывать только кланы с открытым набором. */
+    private boolean onlyRecruiting;
 
     private ClientClan.State previewState;
     private List<ClientClan.ClanRow> previewList;
@@ -1295,23 +1297,35 @@ public class PWPClanScreen extends SocialScreen {
     private void buildClans(Rect r, ClientClan.State s, int bh) {
         int bw = Math.max(60, Math.min(Spacing.BUTTON_WIDTH, r.w() / 4));
         boolean canApply = s.clan() == null;
-        Rect[] top = Flow.row(Rect.of(r.x(), r.y(), r.w(), bh), Spacing.XS, Flow.Justify.START, Flow.flex(1), bw);
+        Rect[] top = Flow.row(
+                Rect.of(r.x(), r.y(), r.w(), bh), Spacing.XS, Flow.Justify.START, Flow.flex(1), bw + bw / 2, bw);
         add(search, top[0]);
+        // фильтр «набор открыт»: кланы, куда можно подать заявку прямо сейчас
+        add(
+                new UIButton(Component.translatable("pwp_core.clan.filter_open"), () -> {
+                            onlyRecruiting = !onlyRecruiting;
+                            rebuildWidgets();
+                        })
+                        .style(onlyRecruiting ? UIButton.Style.ACCENT : UIButton.Style.DARK)
+                        .icon(onlyRecruiting ? UIIcon.CHECK : UIIcon.PROFILE),
+                top[1]);
+        List<ClientClan.ClanRow> shown = new ArrayList<>();
+        for (ClientClan.ClanRow c : rows()) if (!onlyRecruiting || c.recruiting()) shown.add(c);
         add(
                 new UIButton(Component.translatable("pwp_core.clan.find"), this::doSearch)
                         .style(UIButton.Style.DARK)
                         .icon(UIIcon.INFO),
-                top[1]);
+                top[2]);
         int bottom = canApply ? bh + Spacing.XS : 0;
         Rect listR = Rect.of(r.x(), top[0].bottom() + Spacing.XS, r.w(), r.h() - bh - Spacing.XS - bottom);
         UIScrollList<ClientClan.ClanRow> list =
                 new UIScrollList<>(listR.x(), listR.y(), listR.w(), listR.h(), ROW_H, this::clanRow);
-        list.setItems(rows());
+        list.setItems(shown);
         ClientClan.ClanRow sel = null;
-        for (int i = 0; i < rows().size(); i++) {
-            if (rows().get(i).tag().equals(selectedClan)) {
+        for (int i = 0; i < shown.size(); i++) {
+            if (shown.get(i).tag().equals(selectedClan)) {
                 list.select(i);
-                sel = rows().get(i);
+                sel = shown.get(i);
             }
         }
         list.onSelect(c -> {
@@ -1319,7 +1333,7 @@ public class PWPClanScreen extends SocialScreen {
             rebuildWidgets();
         });
         layer.add(list);
-        if (rows().isEmpty()) {
+        if (shown.isEmpty()) {
             captionRect = listR;
             caption = Component.translatable("pwp_core.clan.list_empty");
         }

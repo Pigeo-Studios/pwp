@@ -511,6 +511,7 @@
     "pwp_core.clan.section.overview": "Обзор",
     "pwp_core.clan.online_line": "В сети %s: %s",
     "pwp_core.clan.online_none": "Сейчас никого нет в сети",
+    "pwp_core.clan.filter_open": "Набор открыт",
     "pwp_core.clan.section.compete": "Соревнование",
     "pwp_core.clan.section.manage": "Управление",
     "pwp_core.clan.section.manage_n": "Управление (%s)",
