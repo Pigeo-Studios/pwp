@@ -341,10 +341,18 @@ public class SocialHubScreen extends SocialScreen {
             entryButton(primaryEntry, p, Rect.of(r.x(), y, r.w(), bh + 2), true);
             y += bh + 2 + Spacing.XS;
         }
-        int cols = r.w() >= 170 ? 2 : 1;
         for (Block b : new Block[] {Block.CONTACT, Block.PARTY, Block.FRIENDS, Block.CLAN}) {
             List<SocialMenu.Entry> es = blocks.get(b);
             if (es == null || es.isEmpty()) continue;
+            // два в ряд — только если каждая подпись целиком влезает в половину (без «Закрыть чат кла…»)
+            int half = (r.w() - Spacing.XS) / 2;
+            int cols = 2;
+            for (SocialMenu.Entry e : es) {
+                int need = f.width(label(e, p))
+                        + (iconOf(e) != null ? Spacing.ICON_SIZE + Spacing.XS : 0)
+                        + 2 * Spacing.SM;
+                if (need > half) cols = 1;
+            }
             if (b != Block.CONTACT) {
                 if (y + GROUP_H + bh > linksTop - Spacing.XS) break;
                 headers.add(new Object[] {
@@ -384,7 +392,9 @@ public class SocialHubScreen extends SocialScreen {
     private void buildEmptyCard(Rect r) {
         Font f = PWPTheme.Fonts.display();
         int bh = Spacing.BUTTON_SMALL_HEIGHT;
-        int y = r.y() + f.lineHeight * 2 + 4 + 4 * (f.lineHeight + 2) + Spacing.SM;
+        int lines = f.split(Component.translatable("pwp_core.social.empty.text"), Math.max(10, r.w()))
+                .size();
+        int y = r.y() + 22 + lines * (f.lineHeight + PWPTheme.Text.LINE_GAP) + Spacing.SM;
         cardButtonsTop = y;
         ClientParty.State ps = party();
         add(

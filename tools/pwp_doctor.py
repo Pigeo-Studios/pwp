@@ -107,6 +107,36 @@ def check_lang():
                 warn("lang", f"в {l} нет {len(lag)} ключей en_us (напр. {', '.join(lag[:3])})", jar)
 
 
+# Глоссарий (docs/GLOSSARY.md): слова, которые игроку не пишем, и «тикет» вне смысла «очки команды».
+GLOSSARY_BANNED = [
+    (re.compile(r"(?i)\bрепорт"), "«репорт» — пишем «жалоба» / «обращение»"),
+    (re.compile(r"(?i)\bсквад"), "«сквад» — пишем «отряд»"),
+    (re.compile(r"\bГМ\b"), "«ГМ» — пишем «модератор» / «админ»"),
+]
+GLOSSARY_TICKET_AREA = re.compile(
+    r"^(pwp_core\.(ticket|admin\.tickets|report|feedback|community\.(ticket|my))|.*\.(report|feedback|inbox)\.)")
+
+
+def check_glossary():
+    for base in JARS.values():
+        for f in (base / "src/main/resources/assets").glob("*/lang/*.json"):
+            if f.stem not in ("ru_ru", "uk_ua"):
+                continue
+            try:
+                d = read_json(f)
+            except ValueError:
+                continue  # битый JSON уже отметил check_lang
+            for k, v in d.items():
+                if not isinstance(v, str):
+                    continue
+                for pat, why in GLOSSARY_BANNED:
+                    if pat.search(v):
+                        err("glossary", f"{k}: {why}", str(f.relative_to(ROOT)))
+                if GLOSSARY_TICKET_AREA.match(k) and re.search(r"(?i)тикет|тікет", v):
+                    err("glossary", f"{k}: «тикет» — это очки команды; обращение к админам — «обращение»",
+                        str(f.relative_to(ROOT)))
+
+
 # ------------------------------------------------------------------ реестры и справочники
 def registered_names() -> set[str]:
     names = set()
@@ -661,6 +691,7 @@ def main():
         return balance_table()
     regs = registered_names()
     check_lang()
+    check_glossary()
     check_content()
     kit_roles = check_kits(regs)
     check_ammo()

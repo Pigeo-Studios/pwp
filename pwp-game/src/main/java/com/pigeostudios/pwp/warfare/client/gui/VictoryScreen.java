@@ -658,7 +658,7 @@ public class VictoryScreen extends Screen {
         long elapsed = System.currentTimeMillis() - openTime;
         float bg = UIMath.stagger(elapsed, 0, 0, 0, BG_MS);
         float content = UIMath.stagger(elapsed, 0, CONTENT_DELAY_MS, 0, CONTENT_MS);
-        int team = won() ? Colors.ACCENT : lost() ? LOSE_COLOR : isBlueWinner ? Colors.TEAM_BLUE : Colors.TEAM_RED;
+        int team = won() ? Colors.ACCENT : lost() ? Colors.DANGER : isBlueWinner ? Colors.TEAM_BLUE : Colors.TEAM_RED;
         if (bg > 0F) {
             UIBackdrop.overlay(g, width, height, UIBackdrop.Shade.NONE);
             // поражение — мир за экраном темнее и холоднее
@@ -791,7 +791,7 @@ public class VictoryScreen extends Screen {
                     dr.centerX() - font.width(shown) * s / 2,
                     dr.y(),
                     s,
-                    UIDraw.fade(lost() ? 0xFFD08A7A : Colors.TEXT_ACCENT, da),
+                    UIDraw.fade(lost() ? PWPTheme.Text.DANGER : Colors.TEXT_ACCENT, da),
                     true);
         }
         Rect w = lay.winner();
@@ -1022,7 +1022,6 @@ public class VictoryScreen extends Screen {
     }
 
     /** Цвет полосы и подсветки при поражении — приглушённый красный. */
-    private static final int LOSE_COLOR = 0xFF8A2E2E;
 
     /**
      * Вердикт с ударом: влетает крупнее (×1,6 → ×1) с проявлением; у победы — проблеск по буквам. В конце масштаб

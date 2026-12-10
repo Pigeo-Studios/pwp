@@ -1,12 +1,21 @@
 package com.pwp.coreclient.social;
 
+import com.pwp.coreclient.gui.theme.PWPTheme;
+import com.pwp.coreclient.gui.theme.PWPTheme.Colors;
 import com.pwp.coreclient.gui.theme.PWPTheme.Spacing;
 import com.pwp.coreclient.hub.HubRailItem;
+import com.pwp.coreclient.ui.UIAnim;
+import com.pwp.coreclient.ui.UIDraw;
 import com.pwp.coreclient.ui.UIIcon;
 import com.pwp.coreclient.ui.UILayer;
+import com.pwp.coreclient.ui.UISound;
+import com.pwp.coreclient.ui.UITooltip;
+import com.pwp.coreclient.ui.UIWidget;
 import com.pwp.coreclient.ui.layout.Rect;
 import java.util.Locale;
+import java.util.function.BooleanSupplier;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraftforge.api.distmarker.Dist;
@@ -56,9 +65,17 @@ public final class SocialHub {
         return screen(s, parent);
     }
 
-    /** Ширина колонки разделов при ширине экрана {@code width}. */
-    public static int railWidth(int width) {
-        return Math.max(84, Math.min(130, width / 6));
+    /** Узкая колонка — одни значки (подпись — подсказкой). */
+    public static final int RAIL_COMPACT = Spacing.ICON_SIZE + 2 * Spacing.SM;
+
+    /**
+     * Ширина колонки: полная (значок + название), если содержимому справа остаётся его обычная ширина
+     * ({@code Spacing.MENU_WIDTH_MAX * 2}); иначе узкая из значков — старые экраны друзей, пати и клана не ужимаются
+     * ради колонки (на GUI 3 при 1600×900 полная съедала у них кнопки до «В па…»).
+     */
+    public static int railWidth(int width, int available) {
+        int full = Math.max(84, Math.min(130, width / 6));
+        return available - full - Spacing.SM >= Spacing.MENU_WIDTH_MAX * 2 ? full : RAIL_COMPACT;
     }
 
     /** Высота пункта колонки. */
@@ -75,13 +92,69 @@ public final class SocialHub {
         int h = itemHeight();
         for (Section s : Section.values()) {
             if (y + h > r.bottom()) break;
-            HubRailItem item = new HubRailItem(s.icon, s.title(), count(s, preview), () -> s == current, () -> {
+            Runnable go = () -> {
                 if (s == current || preview) return;
                 Minecraft.getInstance().setScreen(screen(s, root));
-            });
+            };
+            UIWidget item = r.w() <= RAIL_COMPACT
+                    ? new RailIcon(s, count(s, preview), () -> s == current, go)
+                    : new HubRailItem(s.icon, s.title(), count(s, preview), () -> s == current, go);
             item.setBounds(Rect.of(r.x(), y, r.w(), h));
             layer.add(item);
             y += h + 2;
+        }
+    }
+
+    /** Пункт узкой колонки: значок, подсказка с названием, точка «есть новое»; выбор — как у {@link HubRailItem}. */
+    static final class RailIcon extends UIWidget {
+        private final Section section;
+        private final int count;
+        private final BooleanSupplier selected;
+        private final Runnable onPress;
+        private final UIAnim hover = new UIAnim(0F, PWPTheme.Animations.DURATION_FAST, UIAnim.EASE_OUT_CUBIC);
+        private boolean hoverSound;
+
+        RailIcon(Section section, int count, BooleanSupplier selected, Runnable onPress) {
+            super(0, 0, 0, 0);
+            this.section = section;
+            this.count = count;
+            this.selected = selected;
+            this.onPress = onPress;
+            Component tip = count > 0 ? section.title().copy().append("  " + count) : section.title();
+            tooltip(UITooltip.Content.of(tip));
+        }
+
+        @Override
+        public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+            boolean over = isMouseOver(mouseX, mouseY);
+            boolean sel = selected.getAsBoolean();
+            hoverSound = UISound.hoverEdge(hoverSound, over && !sel);
+            float h = hover.to(over ? 1F : 0F).value();
+            Rect r = bounds();
+            if (sel) UIDraw.rect(g, r, UIDraw.fade(0x26FFFFFF, opacity));
+            if (h > 0.01F) UIDraw.rect(g, r, UIDraw.fade(0x14FFFFFF, opacity * h));
+            if (sel) UIDraw.rect(g, Rect.of(r.x(), r.y(), 2, r.h()), UIDraw.fade(Colors.ACCENT, opacity));
+            int is = Spacing.ICON_SIZE;
+            int color = sel ? Colors.ACCENT : Colors.lerp(PWPTheme.Text.MUTED, Colors.ACCENT, h * 0.5F);
+            UIDraw.icon(
+                    g,
+                    section.icon,
+                    r.x() + (r.w() - is) / 2,
+                    r.y() + (r.h() - is) / 2,
+                    is,
+                    UIDraw.fade(color, opacity));
+            if (count > 0) {
+                int d = 4;
+                UIDraw.rect(g, Rect.of(r.right() - d - 3, r.y() + 3, d, d), UIDraw.fade(Colors.ACCENT, opacity));
+            }
+        }
+
+        @Override
+        public boolean mouseClicked(double mx, double my, int button) {
+            if (button != 0 || !isMouseOver(mx, my)) return false;
+            if (!selected.getAsBoolean()) UISound.click();
+            onPress.run();
+            return true;
         }
     }
 

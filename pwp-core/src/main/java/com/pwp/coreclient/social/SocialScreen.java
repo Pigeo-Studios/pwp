@@ -71,7 +71,7 @@ public abstract class SocialScreen extends Screen {
         int top = PWPChrome.topBarHeight(density);
         int footer = PWPChrome.footerHeight(density);
         int actionH = density == Fit.Density.COMPACT ? Spacing.BUTTON_SMALL_HEIGHT : Spacing.BUTTON_HEIGHT;
-        int railW = hubSection == null ? 0 : SocialHub.railWidth(width);
+        int railW = hubSection == null ? 0 : SocialHub.railWidth(width, width - 2 * m);
         int gap = railW > 0 ? Spacing.SM : 0;
         int w = Math.min(width - 2 * m, Spacing.MENU_WIDTH_MAX * 2 + railW + gap);
         Rect all = Rect.of((width - w) / 2, top + m / 2, w, height - top - footer - m);
