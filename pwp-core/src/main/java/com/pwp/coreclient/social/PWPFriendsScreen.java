@@ -88,6 +88,14 @@ public class PWPFriendsScreen extends SocialScreen {
         blockNick.onEnter(this::blockTyped);
     }
 
+    /** Раздел «Друзья» с открытой перепиской с {@code uuid} (кнопка «Написать» в «Сообществе»). */
+    public static PWPFriendsScreen chatWith(Screen root, String uuid) {
+        PWPFriendsScreen s = new PWPFriendsScreen(root);
+        s.selected = uuid == null ? "" : uuid;
+        s.inHub(SocialHub.Section.FRIENDS);
+        return s;
+    }
+
     public static PWPFriendsScreen preview(boolean longNames, String tab) {
         PWPFriendsScreen s = new PWPFriendsScreen(null, true);
         s.previewState = ClientFriends.fixture(longNames);

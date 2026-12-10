@@ -91,6 +91,17 @@ public final class CoreUiFixtures {
         UiGallery.register(
                 "core.clan.frozen", () -> com.pwp.coreclient.social.PWPClanScreen.previewAs("MEMBER", true, null));
         UiGallery.register("core.friends", () -> com.pwp.coreclient.social.PWPFriendsScreen.preview(false, null));
+        // «Сообщество / Главная» (вариант B) и прежний раздел с колонкой разделов слева
+        UiGallery.register(
+                "core.social",
+                () -> com.pwp.coreclient.social.SocialHubScreen.preview(
+                        UiGallery.emptyData(), UiGallery.longStrings()));
+        UiGallery.register("core.social.friends", () -> com.pwp.coreclient.social.PWPFriendsScreen.preview(
+                        UiGallery.longStrings(), null)
+                .inHub(com.pwp.coreclient.social.SocialHub.Section.FRIENDS));
+        UiGallery.register("core.social.clan", () -> com.pwp.coreclient.social.PWPClanScreen.preview(
+                        true, UiGallery.longStrings(), null)
+                .inHub(com.pwp.coreclient.social.SocialHub.Section.CLAN));
         UiGallery.register("core.friends.long", () -> com.pwp.coreclient.social.PWPFriendsScreen.preview(true, null));
         UiGallery.register(
                 "core.friends.requests", () -> com.pwp.coreclient.social.PWPFriendsScreen.preview(false, "REQUESTS"));

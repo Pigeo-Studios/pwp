@@ -64,7 +64,10 @@ public class ClanController {
     public ClanController(Javalin app) {
         app.get("/api/v1/clans/me/{uuid}", ctx -> {
             String uuid = CommunityController.uuid(ctx.pathParam("uuid"));
-            ctx.json(ApiResponse.ok(ClanRepository.me(uuid, now())));
+            long now = now();
+            Map<String, Object> me = ClanRepository.me(uuid, now);
+            withPresence(me, now);
+            ctx.json(ApiResponse.ok(me));
         });
 
         app.get("/api/v1/clans/list", ctx -> ctx.json(ApiResponse.ok(ClanRepository.list(query(ctx), 100, now()))));
@@ -508,5 +511,25 @@ public class ClanController {
 
     private static long now() {
         return System.currentTimeMillis();
+    }
+
+    /**
+     * Где соклановцы сейчас — как у друзей ({@code SocialController}): {@code status} LOBBY/MATCH/OFFLINE, в матче —
+     * карта и режим. Видят только члены того же клана (это ответ {@code /clans/me}).
+     */
+    @SuppressWarnings("unchecked")
+    static void withPresence(Map<String, Object> me, long now) {
+        if (me == null || !(me.get("clan") instanceof Map<?, ?> clan)) return;
+        if (!(clan.get("members") instanceof List<?> members)) return;
+        for (Object o : members) {
+            if (!(o instanceof Map<?, ?> raw)) continue;
+            Map<String, Object> m = (Map<String, Object>) raw;
+            com.pwp.core.social.Presence.Where w = com.pwp.core.social.Presence.of(String.valueOf(m.get("uuid")), now);
+            m.put("status", w == null ? "OFFLINE" : w.lobby() ? "LOBBY" : "MATCH");
+            if (w != null && !w.lobby()) {
+                m.put("map", w.map());
+                m.put("mode", w.mode());
+            }
+        }
     }
 }

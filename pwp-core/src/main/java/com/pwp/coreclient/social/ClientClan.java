@@ -35,9 +35,27 @@ public final class ClientClan {
      * Боец клана; {@code recruit} — вступил меньше суток назад ({@code ClanRules.isRecruit}), {@code mutedUntil} —
      * до какого времени закрыт чат клана (видят только те, кто может мутить; иначе 0).
      */
-    public record Member(String uuid, String name, String role, boolean recruit, long mutedUntil) {
+    public record Member(
+            String uuid, String name, String role, boolean recruit, long mutedUntil, String status, String map) {
         public Member(String uuid, String name, String role) {
             this(uuid, name, role, false, 0);
+        }
+
+        public Member(String uuid, String name, String role, boolean recruit, long mutedUntil) {
+            this(uuid, name, role, recruit, mutedUntil, "", "");
+        }
+
+        /** Статус от core (LOBBY/MATCH/OFFLINE); пусто — старый core, где статуса нет. */
+        public boolean known() {
+            return status != null && !status.isEmpty();
+        }
+
+        public boolean online() {
+            return "LOBBY".equals(status) || "MATCH".equals(status);
+        }
+
+        public boolean inMatch() {
+            return "MATCH".equals(status);
         }
 
         public ClanRules.Role roleEnum() {
@@ -340,6 +358,10 @@ public final class ClientClan {
         PacketHandler.INSTANCE.sendToServer(new DataRequest(LIST_TYPE, q.toString()));
     }
 
+    private static String nz(String v) {
+        return v == null ? "" : v;
+    }
+
     static State parse(JsonObject o) {
         if (o.has("error")) return new State(true, true, null, List.of(), List.of(), 1, 5, 0, 0, 0, 0, 0);
         Clan clan = null;
@@ -349,7 +371,13 @@ public final class ClientClan {
             for (JsonElement e : arr(c, "members")) {
                 JsonObject m = e.getAsJsonObject();
                 members.add(new Member(
-                        str(m, "uuid"), str(m, "name"), str(m, "role"), bool(m, "recruit"), lng(m, "mutedUntil")));
+                        str(m, "uuid"),
+                        str(m, "name"),
+                        str(m, "role"),
+                        bool(m, "recruit"),
+                        lng(m, "mutedUntil"),
+                        nz(str(m, "status")),
+                        nz(str(m, "map"))));
             }
             clan = new Clan(
                     str(c, "tag"),
@@ -511,12 +539,19 @@ public final class ClientClan {
         String n = longNames ? "Очень_Длинный_Ник" : "Пилот";
         long muted = System.currentTimeMillis() + 40 * 60_000L;
         List<Member> members = List.of(
-                new Member(FIXTURE_ME, "PIGEO", "LEADER"),
-                new Member("00000000-0000-0000-0000-000000000006", "Kombat", "DEPUTY"),
-                new Member("00000000-0000-0000-0000-000000000002", n + "1", "OFFICER"),
-                new Member("00000000-0000-0000-0000-000000000003", "Medic_Ivan", "MEMBER", false, muted),
-                new Member("00000000-0000-0000-0000-000000000004", n + "2", "MEMBER"),
-                new Member("00000000-0000-0000-0000-000000000005", "Sapper", "MEMBER", true, 0));
+                new Member(FIXTURE_ME, "PIGEO", "LEADER", false, 0, "LOBBY", ""),
+                new Member("00000000-0000-0000-0000-000000000006", "Kombat", "DEPUTY", false, 0, "MATCH", "fallujah"),
+                new Member("00000000-0000-0000-0000-000000000002", n + "1", "OFFICER", false, 0, "LOBBY", ""),
+                new Member(
+                        "00000000-0000-0000-0000-000000000003",
+                        "Medic_Ivan",
+                        "MEMBER",
+                        false,
+                        muted,
+                        "MATCH",
+                        "fallujah"),
+                new Member("00000000-0000-0000-0000-000000000004", n + "2", "MEMBER", false, 0, "OFFLINE", ""),
+                new Member("00000000-0000-0000-0000-000000000005", "Sapper", "MEMBER", true, 0, "OFFLINE", ""));
         List<Request> reqs = List.of(
                 new Request(
                         11,

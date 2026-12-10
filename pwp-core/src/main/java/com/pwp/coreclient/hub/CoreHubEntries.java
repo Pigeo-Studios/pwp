@@ -112,13 +112,23 @@ public final class CoreHubEntries {
                 PWPCommunityScreen::new,
                 CoreHubEntries::online,
                 null);
+        // «Сообщество» одним окном (docs/CLAN_PARTY_STYLE_PLAN.md §3.1): «Главная» — все люди списком и карточка
+        // выбранного; плитки друзей, пати, клана и турниров открывают свой раздел того же окна
+        PwpHub.register(
+                PwpHub.Section.COMMUNITY,
+                "social",
+                1,
+                UIIcon.PROFILE,
+                com.pwp.coreclient.social.SocialHubScreen::new,
+                CoreHubEntries::online,
+                null);
         // друзья (docs/SOCIAL_PLAN.md §6.2): кто в сети и где, личные сообщения, позвать в пати, «к другу» в матч
         PwpHub.register(
                 PwpHub.Section.COMMUNITY,
                 "friends",
                 2,
                 UIIcon.CHAT,
-                com.pwp.coreclient.social.PWPFriendsScreen::new,
+                p -> com.pwp.coreclient.social.SocialHub.open(com.pwp.coreclient.social.SocialHub.Section.FRIENDS, p),
                 CoreHubEntries::online,
                 null);
         // пати (docs/SOCIAL_PLAN.md §1): собрать друзей в лобби и идти вместе в матч, команду и отряд
@@ -127,7 +137,7 @@ public final class CoreHubEntries {
                 "party",
                 3,
                 UIIcon.PROFILE,
-                com.pwp.coreclient.social.PWPPartyScreen::new,
+                p -> com.pwp.coreclient.social.SocialHub.open(com.pwp.coreclient.social.SocialHub.Section.PARTY, p),
                 CoreHubEntries::online,
                 null);
         // кланы (docs/SOCIAL_PLAN.md §2): тег у ника, состав, чат клана, рейтинг сезона
@@ -136,7 +146,7 @@ public final class CoreHubEntries {
                 "clan",
                 4,
                 UIIcon.SHIELD,
-                com.pwp.coreclient.social.PWPClanScreen::new,
+                p -> com.pwp.coreclient.social.SocialHub.open(com.pwp.coreclient.social.SocialHub.Section.CLAN, p),
                 CoreHubEntries::online,
                 null);
         // турниры (docs/SOCIAL_PLAN.md §3): сетка, заявка клана или сборной, «В бой», судья
@@ -145,7 +155,8 @@ public final class CoreHubEntries {
                 "tournaments",
                 5,
                 UIIcon.STAR,
-                com.pwp.coreclient.social.PWPTournamentScreen::new,
+                p -> com.pwp.coreclient.social.SocialHub.open(
+                        com.pwp.coreclient.social.SocialHub.Section.TOURNAMENTS, p),
                 CoreHubEntries::online,
                 null);
         // этап 7 беты: «Баг или идея» — с координатами, картой, версиями и хвостом лога

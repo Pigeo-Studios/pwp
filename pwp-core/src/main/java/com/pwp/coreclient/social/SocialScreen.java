@@ -37,11 +37,21 @@ public abstract class SocialScreen extends Screen {
     private Component status = Component.empty();
     private int statusColor = PWPTheme.Text.MUTED;
     private int builtVersion = -1;
+    /** Раздел «Сообщества», если экран открыт из него (слева — колонка разделов); null — сам по себе. */
+    protected SocialHub.Section hubSection;
+
+    protected Rect railRect = Rect.of(0, 0, 0, 0);
 
     protected SocialScreen(Component title, Screen parent, boolean preview) {
         super(title);
         this.parent = parent;
         this.preview = preview;
+    }
+
+    /** Показать экран разделом «Сообщества»: слева колонка разделов, Esc — туда, откуда «Сообщество» открыли. */
+    public SocialScreen inHub(SocialHub.Section section) {
+        this.hubSection = section;
+        return this;
     }
 
     /** Содержимое панели (без рамки и «Готово»). */
@@ -61,8 +71,15 @@ public abstract class SocialScreen extends Screen {
         int top = PWPChrome.topBarHeight(density);
         int footer = PWPChrome.footerHeight(density);
         int actionH = density == Fit.Density.COMPACT ? Spacing.BUTTON_SMALL_HEIGHT : Spacing.BUTTON_HEIGHT;
-        int w = Math.min(width - 2 * m, Spacing.MENU_WIDTH_MAX * 2);
-        Rect body = Rect.of((width - w) / 2, top + m / 2, w, height - top - footer - m);
+        int railW = hubSection == null ? 0 : SocialHub.railWidth(width);
+        int gap = railW > 0 ? Spacing.SM : 0;
+        int w = Math.min(width - 2 * m, Spacing.MENU_WIDTH_MAX * 2 + railW + gap);
+        Rect all = Rect.of((width - w) / 2, top + m / 2, w, height - top - footer - m);
+        Rect body = Rect.of(all.x() + railW + gap, all.y(), all.w() - railW - gap, all.h());
+        if (railW > 0) {
+            railRect = Rect.of(all.x(), all.y(), railW, all.h());
+            SocialHub.rail(layer, railRect, hubSection, parent, preview);
+        }
         Rect[] v = Flow.column(body, Spacing.SM, Flow.Justify.START, Flow.flex(1), actionH);
         panel = v[0];
         builtVersion = dataVersion();
