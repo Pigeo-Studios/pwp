@@ -47,7 +47,7 @@ public final class CaseService {
             + "source, serial, wear, pattern, origin_case) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
     static final String SQL_OPENING = "INSERT INTO case_openings (request_id, uuid, case_id, price, skin_id, grade, "
             + "item_uuid, roll) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
-    static final String SQL_SALVAGE_LOCK = "SELECT skin_id, rarity, deletable, salvaged_at FROM player_cosmetics "
+    static final String SQL_SALVAGE_LOCK = "SELECT skin_id, rarity, deletable, salvaged_at, origin_case FROM player_cosmetics "
             + "WHERE item_uuid = ? AND player_uuid = ? FOR UPDATE";
     static final String SQL_SALVAGE_MARK =
             "UPDATE player_cosmetics SET salvaged_at = NOW() WHERE item_uuid = ? AND salvaged_at IS NULL";
@@ -199,6 +199,9 @@ public final class CaseService {
                         if (!rs.getBoolean("deletable")) throw new Refusal("pwp_cosmetics.salvage.error.locked");
                         skinId = rs.getString("skin_id");
                         grade = CaseGrade.of(rs.getString("rarity"));
+                        // Coins возвращаются только за выпавшее из кейса: выданное админом, купленное и полученное на
+                        // событии несёт ту же ступень, но за него не платили — иначе «выдал → распылил» печатает Coins
+                        if (rs.getString("origin_case") == null) grade = null;
                     }
                 }
                 if (grade == null) throw new Refusal("pwp_cosmetics.salvage.error.not_case");

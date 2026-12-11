@@ -11,7 +11,6 @@ public class CosmeticsMod {
     public static final SimpleChannel NETWORK = com.pwp.coreclient.network.PacketHandler.INSTANCE;
 
     public CosmeticsMod() {
-        SkinRegistry.initDefaults();
         // скины стволов: GunDisplayId на стволах инвентаря (этап 11)
         WeaponSkinService.init();
         // титул и нашивка, которые видят другие (этап 8)
