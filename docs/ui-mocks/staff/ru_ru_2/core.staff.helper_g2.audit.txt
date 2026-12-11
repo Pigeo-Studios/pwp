@@ -1,0 +1,7 @@
+id=core.staff.helper lang=ru_ru gui=2 window=current data=toggles
+screen=AdminPanelScreen size=800x450 margin=12 entries=45
+P1=4 P2=0 P3=0 FAIL
+P1 OUT_OF_BOUNDS BUTTON[398,393,165,18] <-> CONTAINER[48,48,704,360] — торчит из контейнера
+P1 OUT_OF_BOUNDS BUTTON[571,393,164,18] <-> CONTAINER[48,48,704,360] — торчит из контейнера
+P1 OVERLAP CONTAINER[48,48,704,360] <-> BUTTON[398,393,165,18]
+P1 OVERLAP CONTAINER[48,48,704,360] <-> BUTTON[571,393,164,18]

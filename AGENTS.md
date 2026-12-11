@@ -165,7 +165,17 @@ PWP — «Squad в Minecraft» (Forge 1.20.1: сборка против 47.3.0, 
   общее с core; выбор адреса игрока — только `TransferHosts.resolveTransferHost`); core — `config.json →
   server.publicHost` (скины authlib); боты — `GAME_ADDRESS` в `bots/config.py` или `PWP_GAME_ADDRESS`
   (`bots/game_address.py`). Клиенту адрес «Играть» даёт лаунчер (`-Dpwp.serverHost`), адреса перебросов — сервер.
-- Права: `PwpPermissions.has(player, AccessLevel)` — PLAYER < MODERATOR < ADMIN < OWNER (op 2–3 = ADMIN, op 4 = OWNER, либо роль в БД). Проверка — на сервере в каждом пакете; `isCreative()` правом не является.
+- Права: роли `AccessLevel` PLAYER < HELPER < MODERATOR < ADMIN < OWNER (op 2–3 = ADMIN, op 4 = OWNER, либо роль в БД:
+  `helper`, `moderator`, старое `support` = модератор). Новое — по именованному праву: `PwpPermissions.has(player, StaffPerm)`
+  (мод), `StaffAccess.require(ctx, perm)` (core); таблица — `StaffPerm` (pwp-logic `src/progress`, общая с core),
+  переопределения владельца — core `staff_permissions` (`StaffPermTable`, мод перечитывает `StaffPermsSync`); маршрут
+  `/api/v1/admin/*` → право — `StaffRoutes` (без строки — ADMIN). Проверка — на сервере в каждом пакете; `isCreative()`
+  правом не является. Модель и таблица «роль → что может → где» — `docs/STAFF_PLAN.md`.
+- Действие персонала (наказание, выдача, заметка…) — одна регистрация `StaffActions.register(StaffAction)` (поля
+  `StaffField`, право, `permFor`): из неё сами F6 «Персонал» (`StaffTab`), `/pwp staff <id>`, `/pwp help` и журнал
+  (копия в core `staff_audit`). Выдача и отзыв — core `GrantController` (`/admin/grant`, `/revoke`, причина и
+  `Idempotency-Key`); новый титул/нашивка — «Создать» (`grant/item`, имена на трёх языках в `names_json`,
+  показ — `CatalogNames`), без Java и ключей lang. Веб-модерация — те же права: вход по паролю, разделы по `/admin/me`.
 - Админ-действие — только через `AdminAction.runLocal/run` (иначе его нет в аудит-логе `logs/pwp-admin-audit.log`).
 - Админ-команда (консоль/op) — запись `AdminAudit.recordSource(src, …)`. Строка-ответ сервера в пакете — ключ lang, клиент показывает `I18n.get`.
 

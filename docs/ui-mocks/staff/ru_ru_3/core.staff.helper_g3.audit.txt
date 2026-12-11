@@ -1,0 +1,4 @@
+id=core.staff.helper lang=ru_ru gui=3 window=current data=toggles
+screen=AdminPanelScreen size=534x300 margin=12 entries=36
+P1=1 P2=0 P3=0 FAIL
+P1 CLIP_TEXT TEXT[279,259,24,9] "чате" <-> CONTAINER[32,40,470,226] — торчит из контейнера
