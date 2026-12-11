@@ -1,0 +1,388 @@
+package com.pwp.coreserver.staff;
+
+import com.google.gson.JsonObject;
+import com.pwp.api.core.CoreApi;
+import com.pwp.api.security.AccessLevel;
+import com.pwp.api.security.PwpPermissions;
+import com.pwp.api.security.StaffPerm;
+import com.pwp.api.security.StaffPermsSync;
+import com.pwp.api.staff.StaffAction;
+import com.pwp.api.staff.StaffActions;
+import com.pwp.api.staff.StaffContext;
+import com.pwp.api.staff.StaffField;
+import com.pwp.coreserver.community.ChatGuard;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+
+/**
+ * Встроенные действия персонала pwp-core (docs/STAFF_PLAN.md §5–7): предупреждение, мут чата и голоса, кик, бан,
+ * разбан, заметка, телепорт и наблюдение, объявление, роль, выдача и отзыв, таблица прав. Каждое — одна
+ * регистрация: панель, команда и журнал появляются сами. Матчевые действия регистрирует warfare.
+ */
+public final class CoreStaffActions {
+    public static final String ERR_PLAYER = "pwp_core.staff.error.player";
+    public static final String ERR_OFFLINE = "pwp_core.admin.mod.error.offline";
+    public static final String ERR_RANK = "pwp_core.admin.mod.error.rank";
+    public static final String ERR_SELF = "pwp_core.admin.mod.error.self";
+    public static final String ERR_CORE = "pwp_core.admin.error.core_down";
+    public static final String ERR_CONSOLE = "pwp_core.staff.error.console";
+    public static final String ERR_UNAVAILABLE = "pwp_core.admin.mod.error.unavailable";
+
+    /** Виды выдачи; право — {@link #grantPerm}. */
+    public static final List<String> GRANT_KINDS = List.of("cosmetic", "coins", "xp", "donor");
+
+    public static final List<String> ROLES = List.of("user", "helper", "moderator", "admin", "owner");
+
+    private CoreStaffActions() {}
+
+    private static CompletableFuture<String> ok() {
+        return CompletableFuture.completedFuture(null);
+    }
+
+    private static CompletableFuture<String> err(String key) {
+        return CompletableFuture.completedFuture(key);
+    }
+
+    /** Ошибка ответа core: null — успех, текст core — отказ, нет ответа — «core недоступен». */
+    static String coreError(JsonObject r) {
+        if (CoreApi.isSuccess(r)) return null;
+        if (r != null && r.has("error") && r.get("error").isJsonPrimitive())
+            return r.get("error").getAsString();
+        return ERR_CORE;
+    }
+
+    public static StaffPerm grantPerm(String kind) {
+        return switch (kind == null ? "" : kind) {
+            case "coins", "xp" -> StaffPerm.GRANT_CURRENCY;
+            case "donor" -> StaffPerm.GRANT_DONOR;
+            default -> StaffPerm.GRANT_COSMETIC;
+        };
+    }
+
+    public static StaffPerm rolePerm(String role) {
+        return AccessLevel.fromRole(role).atLeast(AccessLevel.ADMIN)
+                ? StaffPerm.STAFF_ROLES
+                : StaffPerm.STAFF_ROLES_JUNIOR;
+    }
+
+    /** Уведомить игрока, если он здесь (главный поток). */
+    private static void tell(StaffContext ctx, String name, Component msg) {
+        ctx.server().execute(() -> {
+            ServerPlayer p = ctx.online(name);
+            if (p != null) p.sendSystemMessage(msg);
+        });
+    }
+
+    /** Цель в сети старше исполнителя — нельзя (офлайн-цель проверит core по роли). */
+    private static String rankError(StaffContext ctx) {
+        ServerPlayer t = ctx.targetOnline();
+        return t != null && !ctx.outranks(t) ? ERR_RANK : null;
+    }
+
+    /** Наказание с записью в историю core (номер дела). */
+    private static CompletableFuture<String> punish(
+            StaffContext ctx, String type, Integer minutes, Runnable effect, Component notice) {
+        String rank = rankError(ctx);
+        if (rank != null) return err(rank);
+        String name = ctx.target();
+        String reason = ctx.text("reason", "-");
+        String category = ctx.str("template");
+        return ctx.uuidOf(name).thenCompose(uuid -> {
+            if (uuid == null) return err(ERR_PLAYER);
+            return ctx.server()
+                    .submit(() -> {
+                        if (effect != null) effect.run();
+                        if (notice != null) tell(ctx, name, notice);
+                        return uuid;
+                    })
+                    .thenCompose(u -> CoreApi.isConfigured()
+                            ? CoreApi.recordPunishment(u, type, reason, ctx.actorUuid(), minutes, category)
+                                    .thenApply(r -> (String) null)
+                            : ok());
+        });
+    }
+
+    public static void register() {
+        StaffActions.register(StaffAction.builder("warn", StaffPerm.PLAYER_WARN)
+                .player()
+                .field(StaffField.template("template"))
+                .reason(false)
+                .handle(ctx -> punish(
+                        ctx,
+                        "WARN",
+                        null,
+                        null,
+                        Component.translatable("pwp_core.staff.notice.warn", ctx.text("reason", "-"))
+                                .withStyle(ChatFormatting.GOLD))));
+
+        StaffActions.register(StaffAction.builder("mute", StaffPerm.CHAT_MUTE_SHORT)
+                .player()
+                .field(StaffField.number("minutes", 1, com.pwp.api.security.ModerationInput.MUTE_MINUTES_MAX))
+                .field(StaffField.template("template"))
+                .reason(false)
+                .permFor(a -> StaffPerm.forMute(parse(a.get("minutes"))))
+                .handle(ctx -> {
+                    int min = (int) ctx.number("minutes");
+                    return punish(
+                            ctx,
+                            "MUTE",
+                            min,
+                            () -> {
+                                ServerPlayer t = ctx.targetOnline();
+                                if (t != null) ChatGuard.mute(t.getUUID(), min);
+                            },
+                            Component.translatable("pwp_core.chat.muted_you", min, ctx.text("reason", "-"))
+                                    .withStyle(ChatFormatting.RED));
+                }));
+
+        StaffActions.register(StaffAction.builder("unmute", StaffPerm.CHAT_MUTE_SHORT)
+                .player()
+                .online()
+                .reason(true)
+                .handle(ctx -> {
+                    ServerPlayer t = ctx.targetOnline();
+                    if (t == null) return err(ERR_OFFLINE);
+                    ChatGuard.unmute(t.getUUID());
+                    t.sendSystemMessage(Component.translatable("pwp_core.staff.notice.unmute")
+                            .withStyle(ChatFormatting.GREEN));
+                    return ok();
+                }));
+
+        StaffActions.register(StaffAction.builder("voice_mute", StaffPerm.VOICE_MUTE)
+                .player()
+                .field(StaffField.number("minutes", 1, com.pwp.api.security.ModerationInput.MUTE_MINUTES_MAX))
+                .reason(false)
+                .handle(ctx -> command(
+                        ctx,
+                        "pwpwarfare voicemute " + ctx.target() + " " + ctx.number("minutes") + " "
+                                + ctx.text("reason", "-"))));
+
+        StaffActions.register(StaffAction.builder("voice_unmute", StaffPerm.VOICE_MUTE)
+                .player()
+                .handle(ctx -> command(ctx, "pwpwarfare voiceunmute " + ctx.target())));
+
+        StaffActions.register(StaffAction.builder("kick", StaffPerm.PUNISH_KICK)
+                .player()
+                .online()
+                .field(StaffField.template("template"))
+                .reason(false)
+                .dangerous()
+                .handle(ctx -> {
+                    ServerPlayer t = ctx.targetOnline();
+                    if (t == null) return err(ERR_OFFLINE);
+                    String reason = ctx.text("reason", "-");
+                    return punish(
+                            ctx,
+                            "KICK",
+                            null,
+                            () -> {
+                                ServerPlayer v = ctx.targetOnline();
+                                if (v != null)
+                                    v.connection.disconnect(
+                                            Component.translatable("pwp_core.staff.notice.kick", reason));
+                            },
+                            null);
+                }));
+
+        StaffActions.register(StaffAction.builder("ban", StaffPerm.PUNISH_BAN_TEMP)
+                .player()
+                .field(StaffField.duration("duration"))
+                .field(StaffField.template("template"))
+                .reason(false)
+                .dangerous()
+                .permFor(a -> StaffPerm.forBan(StaffPerm.durationMinutes(a.get("duration"))))
+                .handle(ctx -> {
+                    String rank = rankError(ctx);
+                    if (rank != null) return err(rank);
+                    String reason = ctx.text("reason", "-");
+                    String duration = ctx.str("duration").toLowerCase(Locale.ROOT);
+                    return CoreApi.banPlayer(ctx.target(), reason, duration, ctx.actorUuid(), ctx.str("template"))
+                            .thenApply(r -> {
+                                String e = coreError(r);
+                                if (e == null) {
+                                    ctx.server().execute(() -> {
+                                        ServerPlayer v = ctx.targetOnline();
+                                        if (v != null) {
+                                            v.connection.disconnect(Component.translatable(
+                                                    "pwp_core.staff.notice.ban", reason, duration));
+                                        }
+                                    });
+                                }
+                                return e;
+                            });
+                }));
+
+        StaffActions.register(StaffAction.builder("unban", StaffPerm.PUNISH_REVOKE)
+                .player()
+                .reason(true)
+                .handle(ctx ->
+                        CoreApi.unbanPlayer(ctx.target(), ctx.actorUuid()).thenApply(CoreStaffActions::coreError)));
+
+        StaffActions.register(StaffAction.builder("note", StaffPerm.PLAYER_NOTE)
+                .player()
+                .field(StaffField.text("text", false))
+                .handle(ctx -> ctx.uuidOf(ctx.target())
+                        .thenCompose(uuid -> uuid == null
+                                ? err(ERR_PLAYER)
+                                : CoreApi.addStaffNote(uuid, ctx.text("text", ""), ctx.actorName())
+                                        .thenApply(CoreStaffActions::coreError))));
+
+        StaffActions.register(StaffAction.builder("teleport", StaffPerm.OBSERVE)
+                .player()
+                .online()
+                .handle(ctx -> {
+                    ServerPlayer me = ctx.actor();
+                    if (me == null) return err(ERR_CONSOLE);
+                    ServerPlayer t = ctx.targetOnline();
+                    if (t == null) return err(ERR_OFFLINE);
+                    if (t == me) return err(ERR_SELF);
+                    me.teleportTo(t.serverLevel(), t.getX(), t.getY(), t.getZ(), t.getYRot(), t.getXRot());
+                    return ok();
+                }));
+
+        StaffActions.register(StaffAction.builder("spectate", StaffPerm.OBSERVE)
+                .player()
+                .online()
+                .handle(ctx -> {
+                    ServerPlayer me = ctx.actor();
+                    if (me == null) return err(ERR_CONSOLE);
+                    return CompletableFuture.completedFuture(
+                            com.pwp.coreclient.network.data.ModerationAction.watch(me, ctx.target()));
+                }));
+
+        StaffActions.register(StaffAction.builder("broadcast", StaffPerm.CHAT_BROADCAST)
+                .field(StaffField.text("text", false))
+                .handle(ctx -> {
+                    Component msg = Component.translatable(
+                                    "pwp_core.staff.notice.broadcast", ctx.actorName(), ctx.text("text", ""))
+                            .withStyle(ChatFormatting.YELLOW);
+                    for (ServerPlayer p :
+                            new ArrayList<>(ctx.server().getPlayerList().getPlayers())) {
+                        p.sendSystemMessage(msg);
+                    }
+                    return ok();
+                }));
+
+        StaffActions.register(StaffAction.builder("set_role", StaffPerm.STAFF_ROLES_JUNIOR)
+                .player()
+                .field(StaffField.choice("role", ROLES))
+                .reason(false)
+                .dangerous()
+                .permFor(a -> rolePerm(a.get("role")))
+                .handle(CoreStaffActions::setRole));
+
+        StaffActions.register(StaffAction.builder("grant", StaffPerm.GRANT_COSMETIC)
+                .player()
+                .field(StaffField.choice("kind", GRANT_KINDS))
+                .field(StaffField.catalog("item", true))
+                .field(new StaffField("amount", StaffField.Type.NUMBER, -1_000_000, 1_000_000, null, true))
+                .reason(false)
+                .dangerous()
+                .permFor(a -> grantPerm(a.get("kind")))
+                .handle(ctx -> grant(ctx, false)));
+
+        StaffActions.register(StaffAction.builder("revoke", StaffPerm.GRANT_COSMETIC)
+                .player()
+                .field(StaffField.choice("kind", List.of("cosmetic", "donor")))
+                .field(StaffField.catalog("item", true))
+                .reason(false)
+                .dangerous()
+                .permFor(a -> grantPerm(a.get("kind")))
+                .handle(ctx -> grant(ctx, true)));
+
+        List<String> perms = new ArrayList<>();
+        for (StaffPerm p : StaffPerm.values()) perms.add(p.id);
+        StaffActions.register(StaffAction.builder("perm_set", StaffPerm.STAFF_PERMS)
+                .field(StaffField.choice("perm", perms))
+                .field(StaffField.choice("level", List.of("default", "HELPER", "MODERATOR", "ADMIN", "OWNER")))
+                .dangerous()
+                .handle(ctx -> {
+                    String level = ctx.str("level");
+                    return CoreApi.setStaffPermission(
+                                    ctx.str("perm"), level.equals("default") ? "" : level, ctx.actorName())
+                            .thenApply(r -> {
+                                String e = coreError(r);
+                                if (e == null) StaffPermsSync.refresh();
+                                return e;
+                            });
+                }));
+    }
+
+    private static int parse(String s) {
+        try {
+            return Integer.parseInt(s == null ? "" : s.trim());
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+
+    /** Существующая команда мода от имени исполнителя (её нет на этом сервере — «недоступно»). */
+    private static CompletableFuture<String> command(StaffContext ctx, String command) {
+        String rank = rankError(ctx);
+        if (rank != null) return err(rank);
+        String root = command.substring(0, command.indexOf(' '));
+        var dispatcher = ctx.server().getCommands().getDispatcher();
+        if (dispatcher.getRoot().getChild(root) == null) return err(ERR_UNAVAILABLE);
+        int r = ctx.server().getCommands().performPrefixedCommand(ctx.source().withPermission(4), command);
+        return r > 0 ? ok() : err("pwp_core.admin.mod.error.failed");
+    }
+
+    /** Роль персонала: снять или выдать старшего — staff.roles; цель-старший тоже защищён правом. */
+    private static CompletableFuture<String> setRole(StaffContext ctx) {
+        String role = ctx.str("role");
+        return ctx.uuidOf(ctx.target()).thenCompose(uuid -> {
+            if (uuid == null) return err(ERR_PLAYER);
+            return CoreApi.staffPlayerCard(uuid).thenCompose(card -> {
+                String current = card != null
+                                && card.has("data")
+                                && card.getAsJsonObject("data").has("role")
+                        ? card.getAsJsonObject("data").get("role").getAsString()
+                        : "user";
+                if (AccessLevel.fromRole(current).atLeast(AccessLevel.ADMIN)
+                        && !PwpPermissions.has(ctx.source(), StaffPerm.STAFF_ROLES)) {
+                    return err(ERR_RANK);
+                }
+                return CoreApi.setRole(uuid, role).thenApply(r -> {
+                    String e = coreError(r);
+                    if (e == null) {
+                        ctx.server().execute(() -> {
+                            PwpPermissions.setDbRole(UUID.fromString(uuid), AccessLevel.fromRole(role));
+                            ServerPlayer p = ctx.server().getPlayerList().getPlayer(UUID.fromString(uuid));
+                            if (p != null) com.pwp.coreclient.network.AccessSync.pushIfChanged(p);
+                        });
+                    }
+                    return e;
+                });
+            });
+        });
+    }
+
+    /** Выдача/отзыв через core: причина обязательна, повтор в ту же минуту не начисляет второй раз. */
+    private static CompletableFuture<String> grant(StaffContext ctx, boolean revoke) {
+        String kind = ctx.str("kind");
+        String item = ctx.str("item");
+        long amount = ctx.number("amount");
+        if (kind.equals("cosmetic") && item.isEmpty()) return err("pwp_core.staff.error.item");
+        if ((kind.equals("coins") || kind.equals("xp")) && amount == 0) return err("pwp_core.staff.error.amount");
+        return ctx.uuidOf(ctx.target()).thenCompose(uuid -> {
+            if (uuid == null) return err(ERR_PLAYER);
+            JsonObject b = new JsonObject();
+            b.addProperty("kind", kind);
+            b.addProperty("target", uuid);
+            if (!item.isEmpty()) b.addProperty("item", item);
+            if (amount != 0) b.addProperty("amount", amount);
+            b.addProperty("reason", ctx.text("reason", "-"));
+            b.addProperty("by", ctx.actorName());
+            if (revoke) return CoreApi.staffRevoke(b).thenApply(CoreStaffActions::coreError);
+            String key = "staff-grant:" + ctx.actorName() + ":" + uuid + ":" + kind + ":" + item + ":" + amount + ":"
+                    + (System.currentTimeMillis() / 60_000L);
+            return CoreApi.staffGrant(b, key).thenApply(CoreStaffActions::coreError);
+        });
+    }
+}

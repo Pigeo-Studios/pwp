@@ -23,7 +23,8 @@ public class PacketHandler {
     // 20 (05.12.2026): «Соц-2» — друзья и ЛС (FriendData.*), цвет тега и вызовы кланов, настройки сообщества админу
     // (05.12.2026): «Соц-3» — ClanData.Mute/Motd/Settings/ApplyNote и ClanAdmin.Act в конце; старый клиент их не
     // шлёт — версия та же
-    private static final String PROTOCOL_VERSION = "20";
+    // 21 (11.12.2026): персонал — StaffData.Run в конце (панель F6 «Персонал», docs/STAFF_PLAN.md)
+    private static final String PROTOCOL_VERSION = "21";
     public static final SimpleChannel INSTANCE = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(CoreClientMod.MODID, "network"),
             () -> PROTOCOL_VERSION,
@@ -392,6 +393,10 @@ public class PacketHandler {
                         com.pwp.coreclient.network.data.ClanAdmin.Act.class,
                         com.pwp.coreclient.network.data.ClanAdmin.Act::encode,
                         com.pwp.coreclient.network.data.ClanAdmin.Act::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.StaffData.Run.class,
+                        com.pwp.coreclient.network.data.StaffData.Run::encode,
+                        com.pwp.coreclient.network.data.StaffData.Run::decode)
                 .nextId();
     }
 }

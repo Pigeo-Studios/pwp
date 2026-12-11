@@ -1,0 +1,234 @@
+package com.pwp.coreclient.network.data;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.pwp.api.core.CoreApi;
+import com.pwp.api.moderation.PunishTemplates;
+import com.pwp.api.net.Net;
+import com.pwp.api.security.AccessLevel;
+import com.pwp.api.security.PwpPermissions;
+import com.pwp.api.security.StaffPerm;
+import com.pwp.api.security.StaffPermTable;
+import com.pwp.api.staff.StaffActions;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.regex.Pattern;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.server.level.ServerPlayer;
+
+/**
+ * Сеть панели F6 «Персонал» (docs/STAFF_PLAN.md §5, §8): типы данных {@link #ACTIONS} (роль, права, действия из
+ * реестра, шаблоны), {@link #CARD} (карточка игрока: core-карточка + история наказаний + заметки + в сети ли),
+ * {@link #SUMMARY} (итог смены), {@link #AUDIT} (журнал персонала), {@link #CATALOG} (каталог выдачи) и пакет
+ * {@link Run} — одно действие реестра. Право проверяет сервер в каждом запросе; клиент получает только то, что роли
+ * можно видеть.
+ */
+public final class StaffData {
+    public static final String ACTIONS = "staffActions";
+    public static final String CARD = "staffCard";
+    public static final String SUMMARY = "staffSummary";
+    public static final String AUDIT = "staffAudit";
+    public static final String CATALOG = "staffGrantCatalog";
+    /** Префикс действия в {@code actionResult}: {@code staff.<id>}. */
+    public static final String ACTION_PREFIX = "staff.";
+
+    public static final int ARGS_MAX = 2048;
+    private static final Pattern NAME = Pattern.compile("[A-Za-z0-9_]{1,16}");
+
+    private StaffData() {}
+
+    private static CompletableFuture<JsonObject> done(JsonObject o) {
+        return CompletableFuture.completedFuture(o);
+    }
+
+    private static String dataOrError(JsonObject r) {
+        if (r == null) return "{\"error\":\"" + "pwp_core.admin.error.core_down" + "\"}";
+        return r.toString();
+    }
+
+    public static void registerData() {
+        DataRequests.register(ACTIONS, new DataRequests.Handler() {
+            @Override
+            public CompletableFuture<JsonObject> fetch(ServerPlayer p, JsonObject q) {
+                AccessLevel level = PwpPermissions.level(p);
+                JsonObject o = new JsonObject();
+                o.addProperty("role", level.name());
+                JsonArray perms = new JsonArray();
+                for (StaffPerm perm : StaffPermTable.current().granted(level)) perms.add(perm.id);
+                o.add("perms", perms);
+                o.add("actions", level.isStaff() ? StaffActions.spec(level) : new JsonArray());
+                JsonArray tpls = new JsonArray();
+                for (PunishTemplates.Template t : PunishTemplates.ALL) {
+                    JsonObject to = new JsonObject();
+                    to.addProperty("id", t.id());
+                    JsonArray steps = new JsonArray();
+                    for (PunishTemplates.Step s : t.ladder()) {
+                        JsonObject so = new JsonObject();
+                        so.addProperty("kind", s.kind().name());
+                        so.addProperty("minutes", s.minutes());
+                        steps.add(so);
+                    }
+                    to.add("ladder", steps);
+                    tpls.add(to);
+                }
+                o.add("templates", tpls);
+                return done(o);
+            }
+
+            @Override
+            public String toJson(ServerPlayer p, JsonObject q, JsonObject r) {
+                return r.toString();
+            }
+        });
+
+        DataRequests.register(CARD, new DataRequests.Handler() {
+            @Override
+            public CompletableFuture<JsonObject> fetch(ServerPlayer p, JsonObject q) {
+                if (!PwpPermissions.has(p, StaffPerm.PLAYER_CARD)) return done(null);
+                String name = DataRequests.str(q, "name", "").trim();
+                if (!NAME.matcher(name).matches()) return done(null);
+                ServerPlayer online = p.server.getPlayerList().getPlayerByName(name);
+                CompletableFuture<String> uuidF = online != null
+                        ? CompletableFuture.completedFuture(online.getStringUUID())
+                        : CoreApi.staffFindUser(name).thenApply(r -> {
+                            JsonObject d = CoreApi.dataObject(r);
+                            return d != null && d.has("uuid") ? d.get("uuid").getAsString() : null;
+                        });
+                boolean seeNotes = PwpPermissions.has(p, StaffPerm.PLAYER_CARD);
+                return uuidF.thenCompose(uuid -> {
+                    if (uuid == null) {
+                        JsonObject nf = new JsonObject();
+                        nf.addProperty("error", "pwp_core.staff.error.player");
+                        return done(nf);
+                    }
+                    CompletableFuture<JsonObject> card = CoreApi.staffPlayerCard(uuid);
+                    CompletableFuture<JsonObject> pun = CoreApi.getPunishments(uuid);
+                    CompletableFuture<JsonObject> notes =
+                            seeNotes ? CoreApi.staffNotes(uuid) : CompletableFuture.completedFuture(null);
+                    return CompletableFuture.allOf(card, pun, notes).thenApply(v -> {
+                        JsonObject o = new JsonObject();
+                        o.addProperty("uuid", uuid);
+                        o.addProperty(
+                                "name", online != null ? online.getGameProfile().getName() : name);
+                        o.addProperty("here", online != null);
+                        JsonObject c = CoreApi.dataObject(card.join());
+                        o.add("card", c == null ? new JsonObject() : c);
+                        o.add("punishments", arrayOf(pun.join()));
+                        o.add("notes", arrayOf(notes.join()));
+                        if (card.join() == null) o.addProperty("coreDown", true);
+                        return o;
+                    });
+                });
+            }
+
+            @Override
+            public String toJson(ServerPlayer p, JsonObject q, JsonObject r) {
+                return r == null ? "{\"error\":\"pwp_core.staff.error.player\"}" : r.toString();
+            }
+        });
+
+        DataRequests.register(SUMMARY, new DataRequests.Handler() {
+            @Override
+            public CompletableFuture<JsonObject> fetch(ServerPlayer p, JsonObject q) {
+                if (!PwpPermissions.level(p).isStaff()) return done(null);
+                return CoreApi.staffSummary();
+            }
+
+            @Override
+            public String toJson(ServerPlayer p, JsonObject q, JsonObject r) {
+                return dataOrError(r);
+            }
+        });
+
+        DataRequests.register(AUDIT, new DataRequests.Handler() {
+            @Override
+            public CompletableFuture<JsonObject> fetch(ServerPlayer p, JsonObject q) {
+                if (!PwpPermissions.has(p, StaffPerm.STAFF_AUDIT)) return done(null);
+                String actor = DataRequests.str(q, "actor", "");
+                String target = DataRequests.str(q, "target", "");
+                return CoreApi.staffAuditList(clip(actor, 36), clip(target, 36), 100);
+            }
+
+            @Override
+            public String toJson(ServerPlayer p, JsonObject q, JsonObject r) {
+                return dataOrError(r);
+            }
+        });
+
+        DataRequests.register(CATALOG, new DataRequests.Handler() {
+            @Override
+            public CompletableFuture<JsonObject> fetch(ServerPlayer p, JsonObject q) {
+                if (!PwpPermissions.has(p, StaffPerm.GRANT_COSMETIC)) return done(null);
+                return CoreApi.staffGrantCatalog();
+            }
+
+            @Override
+            public String toJson(ServerPlayer p, JsonObject q, JsonObject r) {
+                return dataOrError(r);
+            }
+        });
+    }
+
+    private static String clip(String s, int max) {
+        return s.length() > max ? s.substring(0, max) : s;
+    }
+
+    private static JsonArray arrayOf(JsonObject r) {
+        if (r != null && r.has("data") && r.get("data").isJsonArray()) return r.getAsJsonArray("data");
+        return new JsonArray();
+    }
+
+    /** Аргументы {@code {"поле":"значение"}} → карта; не объект, не строки, лишняя длина — null. */
+    static Map<String, String> parseArgs(String json) {
+        try {
+            JsonElement e = JsonParser.parseString(json.isEmpty() ? "{}" : json);
+            if (!e.isJsonObject()) return null;
+            Map<String, String> out = new LinkedHashMap<>();
+            for (var en : e.getAsJsonObject().entrySet()) {
+                if (en.getKey().length() > 32 || !en.getValue().isJsonPrimitive()) return null;
+                out.put(en.getKey(), en.getValue().getAsString());
+            }
+            return out.size() > 16 ? null : out;
+        } catch (RuntimeException ex) {
+            return null;
+        }
+    }
+
+    /** Одно действие реестра: {@code id} и аргументы JSON-объектом строк. Право, поля и журнал — на сервере. */
+    public record Run(String id, String args) implements Net.C2S {
+        public static void encode(Run m, FriendlyByteBuf b) {
+            b.writeUtf(m.id, 32);
+            b.writeUtf(m.args, ARGS_MAX);
+        }
+
+        public static Run decode(FriendlyByteBuf b) {
+            return new Run(b.readUtf(32), b.readUtf(ARGS_MAX));
+        }
+
+        @Override
+        public String validate() {
+            if (!id.matches("[a-z_]{2,32}")) return "id: не действие";
+            return parseArgs(args) == null ? "args: не объект строк" : null;
+        }
+
+        @Override
+        public void handle(ServerPlayer sender) {
+            Map<String, String> map = parseArgs(args);
+            String action = ACTION_PREFIX + id;
+            StaffActions.execute(sender.createCommandSourceStack(), id, map, (error, details) -> {
+                ServerPlayer online = sender.server.getPlayerList().getPlayer(sender.getUUID());
+                if (online == null) return;
+                AdminAction.reply(online, action, error == null, error);
+                String target = map.get("target");
+                if (target != null && !target.isEmpty()) {
+                    JsonObject q = new JsonObject();
+                    q.addProperty("name", target);
+                    DataRequests.refresh(online, CARD, q);
+                }
+            });
+        }
+    }
+}

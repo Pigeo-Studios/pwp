@@ -148,6 +148,28 @@ public final class CoreApi {
         return post("/api/v1/launcher/ban", map("target", target, "reason", reason, "duration", duration));
     }
 
+    /** Бан из панели персонала: кто банит и категория шаблона (номер дела — поле {@code case} ответа). */
+    public static CompletableFuture<JsonObject> banPlayer(
+            String target, String reason, String duration, String adminUuid, String category) {
+        return post(
+                "/api/v1/launcher/ban",
+                map(
+                        "target",
+                        target,
+                        "reason",
+                        reason,
+                        "duration",
+                        duration,
+                        "adminUuid",
+                        adminUuid == null ? "" : adminUuid,
+                        "category",
+                        category == null ? "" : category));
+    }
+
+    public static CompletableFuture<JsonObject> unbanPlayer(String target, String adminUuid) {
+        return post("/api/v1/launcher/unban", map("target", target, "adminUuid", adminUuid == null ? "" : adminUuid));
+    }
+
     public static CompletableFuture<JsonObject> unbanPlayer(String target) {
         return post("/api/v1/launcher/unban", map("target", target));
     }
@@ -346,6 +368,83 @@ public final class CoreApi {
         return get("/api/v1/player/" + enc(uuid) + "/role");
     }
 
+    // ====== ПЕРСОНАЛ (docs/STAFF_PLAN.md) ======
+
+    /** Переопределения таблицы прав: {@code {data:{overrides:{id: ROLE}}}}. */
+    public static CompletableFuture<JsonObject> staffPermissions() {
+        return get("/api/v1/staff/permissions");
+    }
+
+    /** Таблица прав с отметками для панели «Права». */
+    public static CompletableFuture<JsonObject> staffPermissionTable() {
+        return get("/api/v1/admin/staff/permissions");
+    }
+
+    /** Переопределить право ({@code role} пусто — вернуть умолчание). */
+    public static CompletableFuture<JsonObject> setStaffPermission(String perm, String role, String by) {
+        return post("/api/v1/admin/staff/permissions", map("perm", perm, "role", role, "by", by));
+    }
+
+    /** Строка общего журнала персонала (фоновая отправка, ответ не нужен). */
+    public static CompletableFuture<JsonObject> staffAudit(JsonObject entry) {
+        return post("/api/v1/staff/audit", entry);
+    }
+
+    public static CompletableFuture<JsonObject> staffAuditList(String actor, String target, int limit) {
+        return get("/api/v1/admin/staff/audit?limit=" + limit
+                + (actor == null || actor.isEmpty() ? "" : "&actor=" + enc(actor))
+                + (target == null || target.isEmpty() ? "" : "&target=" + enc(target)));
+    }
+
+    public static CompletableFuture<JsonObject> staffSummary() {
+        return get("/api/v1/admin/staff/summary");
+    }
+
+    /** Карточка игрока (роль, бан, донат-тир, онлайн, античит). */
+    /** Роль персонала в core (user|helper|moderator|admin|owner); право проверяет core по ключу/роли. */
+    public static CompletableFuture<JsonObject> setRole(String uuid, String role) {
+        JsonObject o = new JsonObject();
+        o.addProperty("uuid", uuid);
+        o.addProperty("role", role);
+        return post("/api/v1/admin/set-role", o);
+    }
+
+    public static CompletableFuture<JsonObject> staffPlayerCard(String uuid) {
+        return get("/api/v1/admin/player/" + enc(uuid) + "/card");
+    }
+
+    public static CompletableFuture<JsonObject> staffNotes(String uuid) {
+        return get("/api/v1/admin/player/" + enc(uuid) + "/notes");
+    }
+
+    public static CompletableFuture<JsonObject> addStaffNote(String uuid, String text, String by) {
+        return post("/api/v1/admin/player/" + enc(uuid) + "/notes", map("text", text, "by", by));
+    }
+
+    /** Следующая ступень шаблона по истории игрока. */
+    public static CompletableFuture<JsonObject> staffSuggest(String uuid, String template) {
+        return get("/api/v1/admin/player/" + enc(uuid) + "/suggest?template=" + enc(template));
+    }
+
+    /** Поиск аккаунта по нику/логину (для карточки офлайн-игрока). */
+    public static CompletableFuture<JsonObject> staffFindUser(String query) {
+        return post("/api/v1/admin/find-user", map("query", query));
+    }
+
+    /** Выдача из каталога: {kind, target, item?, amount?, reason, by}. Повтор с тем же ключом — без второй выдачи. */
+    public static CompletableFuture<JsonObject> staffGrant(JsonObject body, String idemKey) {
+        return send("POST", "/api/v1/admin/grant", body, idemKey);
+    }
+
+    public static CompletableFuture<JsonObject> staffRevoke(JsonObject body) {
+        return post("/api/v1/admin/revoke", body);
+    }
+
+    /** Что можно выдать: предметы каталога с именами на языках, тиры, роли. */
+    public static CompletableFuture<JsonObject> staffGrantCatalog() {
+        return get("/api/v1/admin/grant/catalog");
+    }
+
     // ====== NETWORK ======
 
     public static CompletableFuture<JsonObject> getMatchPolicy() {
@@ -495,6 +594,19 @@ public final class CoreApi {
     }
 
     /** Запись в историю наказаний: type KICK|WARN|MUTE|TEAMKILL|AFK; minutes может быть null. */
+    /** Наказание с категорией шаблона (PunishTemplates); ответ — {@code {data:{case}}}, номер дела. */
+    public static CompletableFuture<JsonObject> recordPunishment(
+            String uuid, String type, String reason, String adminUuid, Integer minutes, String category) {
+        JsonObject o = new JsonObject();
+        o.addProperty("uuid", uuid);
+        o.addProperty("type", type);
+        o.addProperty("reason", reason == null ? "" : reason);
+        if (adminUuid != null) o.addProperty("adminUuid", adminUuid);
+        if (minutes != null) o.addProperty("minutes", minutes);
+        if (category != null && !category.isEmpty()) o.addProperty("category", category);
+        return post("/api/v1/punishments", o);
+    }
+
     public static CompletableFuture<JsonObject> recordPunishment(
             String uuid, String type, String reason, String adminUuid, Integer minutes) {
         JsonObject o = new JsonObject();

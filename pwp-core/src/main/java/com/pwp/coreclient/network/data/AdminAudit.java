@@ -38,7 +38,14 @@ public final class AdminAudit {
     /** Записать действие {@code actor}. {@code error} — ключ/текст ошибки или null/"" при успехе. */
     public static void record(
             ServerPlayer actor, String action, String details, AuditTrail.Result result, String error) {
-        write(actor.getGameProfile().getName(), PwpPermissions.level(actor).name(), action, details, result, error);
+        write(
+                actor.getStringUUID(),
+                actor.getGameProfile().getName(),
+                PwpPermissions.level(actor).name(),
+                action,
+                details,
+                result,
+                error);
     }
 
     /**
@@ -53,6 +60,7 @@ public final class AdminAudit {
             String error) {
         ServerPlayer p = src.getPlayer();
         write(
+                p != null ? p.getStringUUID() : "console",
                 src.getTextName(),
                 p != null ? PwpPermissions.level(p).name() : "CONSOLE",
                 action,
@@ -62,7 +70,14 @@ public final class AdminAudit {
     }
 
     private static void write(
-            String actor, String level, String action, String details, AuditTrail.Result result, String error) {
+            String actorId,
+            String actor,
+            String level,
+            String action,
+            String details,
+            AuditTrail.Result result,
+            String error) {
+        forward(actorId, actor, action, details, result, error);
         AuditTrail.Entry e =
                 TRAIL.add(com.pwp.api.time.GameClock.realMillis(), actor, level, action, details, result, error);
         String line = AuditTrail.format(e) + System.lineSeparator();
@@ -75,6 +90,43 @@ public final class AdminAudit {
                 LogOnce.warn(LOG, "admin_audit_write", "Аудит-лог не пишется в " + FILE, ex);
             }
         });
+    }
+
+    /**
+     * Копия в общий журнал core ({@code staff_audit}): файл матча пропадает вместе с папкой {@code match_NN}, а
+     * журнал персонала на сайте должен видеть и игру. Без ответа — только локальный файл (отправка в фоне).
+     */
+    private static void forward(
+            String actorId, String actor, String action, String details, AuditTrail.Result result, String error) {
+        if (!com.pwp.api.core.CoreApi.isConfigured()) return;
+        com.google.gson.JsonObject o = new com.google.gson.JsonObject();
+        o.addProperty("at", com.pwp.api.time.GameClock.realMillis());
+        o.addProperty("actor", actorId);
+        o.addProperty("actorName", actor);
+        o.addProperty("server", serverName());
+        o.addProperty("action", action);
+        String d = details == null ? "" : details;
+        o.addProperty("target", targetOf(d));
+        o.addProperty("details", error == null || error.isEmpty() ? d : d + " → " + error);
+        o.addProperty("result", result.name());
+        com.pwp.api.core.CoreApi.staffAudit(o);
+    }
+
+    /** Цель для фильтра журнала: первое слово деталей, если похоже на ник или uuid. */
+    static String targetOf(String details) {
+        String first = details.trim().split("[\\s,;]", 2)[0];
+        return first.matches("[A-Za-z0-9_]{3,16}|[0-9a-fA-F-]{32,36}") ? first : "";
+    }
+
+    private static String serverName() {
+        try {
+            String dir =
+                    java.nio.file.Path.of("").toAbsolutePath().getFileName().toString();
+            return com.pwp.api.ServerRole.isMatchServer() ? com.pwp.api.lobby.MatchServerName.of(dir) : "lobby";
+        } catch (RuntimeException e) {
+            LogOnce.warn(LOG, "admin_audit_server", "Имя сервера для журнала не определено", e);
+            return "";
+        }
     }
 
     /** Последние {@code n} записей, новые первыми. */

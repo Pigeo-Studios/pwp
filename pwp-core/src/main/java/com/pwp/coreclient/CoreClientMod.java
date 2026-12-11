@@ -69,6 +69,7 @@ public class CoreClientMod {
             // праздничные события: магазин дня, рынок, дорожка (тип eventShop, docs/HOLIDAY_EVENTS_PLAN.md)
             com.pwp.cosmetics.EventData.registerData();
             com.pwp.coreclient.network.data.CaseAdmin.registerData();
+            com.pwp.coreclient.network.data.StaffData.registerData();
             // пати лобби (docs/SOCIAL_PLAN.md §1): тип party
             com.pwp.coreclient.network.data.PartyData.registerData();
             com.pwp.coreclient.network.data.ClanData.registerData();

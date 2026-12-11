@@ -45,9 +45,11 @@ public class AdminController {
             }
             Map<String, Object> m = new HashMap<>();
             m.put("uuid", pl.uuid); m.put("login", pl.login); m.put("nickname", pl.nickname);
-            m.put("email", maskEmail(pl.email)); m.put("telegram_id", pl.telegramId);
+            // почта, Telegram и IP — только с правом player.private (помощнику и модератору — нет)
+            boolean priv = com.pwp.core.staff.StaffAccess.has(ctx, com.pwp.api.security.StaffPerm.PLAYER_PRIVATE);
+            if (priv) { m.put("email", maskEmail(pl.email)); m.put("telegram_id", pl.telegramId); m.put("last_ip", pl.lastIp); }
             m.put("role", pl.role); m.put("is_banned", pl.isBanned); m.put("ban_reason", pl.banReason);
-            m.put("registered_at", pl.firstJoin); m.put("last_login", pl.lastJoin); m.put("last_ip", pl.lastIp);
+            m.put("registered_at", pl.firstJoin); m.put("last_login", pl.lastJoin);
             m.put("2fa_enabled", pl.launcher2faEnabled); m.put("privacy_accepted", pl.privacyPolicyAccepted);
             ctx.json(ApiResponse.ok(m));
         });

@@ -51,7 +51,8 @@ public final class StaffRoutes {
             r("POST staff/permissions", StaffPerm.STAFF_PERMS),
             r("GET (staff/audit|audit|logs)", StaffPerm.STAFF_AUDIT),
             // игроки: поиск, карточка, история, заметки, предупреждение
-            r("GET (find-user|players|player/[^/]+/(card|punishments|notes|suggest))", StaffPerm.PLAYER_CARD),
+            r("POST find-user", StaffPerm.PLAYER_CARD),
+            r("GET (players|player/[^/]+/(card|punishments|notes|suggest))", StaffPerm.PLAYER_CARD),
             r("POST player/[^/]+/notes", StaffPerm.PLAYER_NOTE),
             r("POST warn", StaffPerm.PLAYER_WARN),
             // обращения
