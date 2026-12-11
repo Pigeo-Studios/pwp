@@ -6,15 +6,19 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.stream.Stream;
 import java.util.zip.GZIPOutputStream;
 import org.slf4j.Logger;
@@ -79,12 +83,17 @@ public final class BackupService {
     }
 
     /** Снять бэкап сейчас (из расписания или по кнопке админа). false — уже идёт или ошибка. */
+    /** Недописанный дамп текущего запуска — удаляется при ошибке. */
+    private static Path partialFile;
+
     public static synchronized boolean runNow() {
         if (cfg == null || db == null || running) return false;
         running = true;
         Path out = null;
         try {
             Files.createDirectories(dir());
+            // хвосты убитых посреди дампа запусков
+            for (String f : list()) if (f.endsWith(".partial")) Files.deleteIfExists(dir().resolve(f));
             out = dir().resolve(BackupPlan.fileName(db.name, LocalDateTime.now()));
             String exe = findDump();
             if (exe == null) throw new IOException("mysqldump не найден — укажите backup.mysqldump в config.json");
@@ -94,14 +103,31 @@ public final class BackupService {
             pb.environment().put("MYSQL_PWD", db.password == null ? "" : db.password);
             pb.redirectError(ProcessBuilder.Redirect.DISCARD);
             Process p = pb.start();
-            try (InputStream in = p.getInputStream(); OutputStream gz = new GZIPOutputStream(Files.newOutputStream(out))) {
-                in.transferTo(gz);
+            // дамп пишется во временный файл и переименовывается в конце: убитый посреди дампа core (панель, systemd)
+            // оставлял обрезанный *.sql.gz с настоящим именем — расписание считало бэкап снятым, ротация удаляла
+            // хорошие копии. Чтение — в своём потоке: иначе зависший mysqldump не обрывался таймаутом.
+            final Path partial = out.resolveSibling(out.getFileName() + ".partial");
+            partialFile = partial;
+            CompletableFuture<Void> copy = CompletableFuture.runAsync(() -> {
+                try (InputStream in = p.getInputStream();
+                        OutputStream gz = new GZIPOutputStream(Files.newOutputStream(partial))) {
+                    in.transferTo(gz);
+                } catch (IOException e) {
+                    throw new java.io.UncheckedIOException(e);
+                }
+            });
+            boolean done = p.waitFor(30, TimeUnit.MINUTES);
+            if (!done) p.destroyForcibly();
+            try {
+                copy.get(1, TimeUnit.MINUTES);
+            } catch (ExecutionException | TimeoutException e) {
+                throw new IOException("дамп не записан: " + e.getMessage(), e);
             }
-            if (!p.waitFor(30, TimeUnit.MINUTES) || p.exitValue() != 0) {
-                p.destroyForcibly();
-                throw new IOException("mysqldump завершился с ошибкой (код " + (p.isAlive() ? "timeout" : p.exitValue()) + ")");
+            if (!done || p.exitValue() != 0) {
+                throw new IOException("mysqldump завершился с ошибкой (код " + (done ? p.exitValue() : "timeout") + ")");
             }
-            if (Files.size(out) < 100) throw new IOException("пустой дамп");
+            if (Files.size(partial) < 100) throw new IOException("пустой дамп");
+            Files.move(partial, out, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
             lastFile = out.getFileName().toString();
             lastAt = System.currentTimeMillis();
             lastError = "";
@@ -114,13 +140,14 @@ public final class BackupService {
         } catch (IOException | RuntimeException e) {
             lastError = e.getMessage();
             log.error("Бэкап БД не удался: {}", e.getMessage());
-            deleteQuietly(out);
+            deleteQuietly(partialFile);
             return false;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            deleteQuietly(out);
+            deleteQuietly(partialFile);
             return false;
         } finally {
+            partialFile = null;
             running = false;
         }
     }
