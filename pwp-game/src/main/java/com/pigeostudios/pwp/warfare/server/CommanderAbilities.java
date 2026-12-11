@@ -389,7 +389,7 @@ public final class CommanderAbilities {
 
         @Override
         public String validate() {
-            if (shape != ArtilleryPlan.CIRCLE && shape != ArtilleryPlan.RECT) return "shape: " + shape;
+            if (!ArtilleryPlan.validShape(shape)) return "shape: " + shape;
             return Validate.first(
                     Validate.range("x", x, -30_000_000, 30_000_000),
                     Validate.range("z", z, -30_000_000, 30_000_000),
@@ -399,9 +399,8 @@ public final class CommanderAbilities {
         }
 
         ArtilleryPlan.Zone zone() {
-            return shape == ArtilleryPlan.RECT
-                    ? ArtilleryPlan.Zone.rect(x + 0.5, z + 0.5, ex + 0.5, ez + 0.5, size)
-                    : ArtilleryPlan.Zone.circle(x + 0.5, z + 0.5, size);
+            // круг, прямоугольник или ползущий огонь (ArtilleryPlan.CREEP); размеры приводит Zone
+            return ArtilleryPlan.Zone.of(shape, x + 0.5, z + 0.5, ex + 0.5, ez + 0.5, size);
         }
 
         @Override

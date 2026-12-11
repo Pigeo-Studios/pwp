@@ -1,6 +1,7 @@
 package com.pigeostudios.pwp.warfare.match;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -114,5 +115,62 @@ class ArtilleryPlanTest {
         assertEquals(4, r.corners().length);
         assertNotNull(r.corners()[0]);
         assertEquals(0, ArtilleryPlan.Zone.circle(0, 0, 30).corners().length);
+    }
+
+    @Test
+    void creepingBarrageStepsForwardEachSalvo() {
+        // на восток 90 блоков, ширина 20: залп s — своя треть длины
+        var z = ArtilleryPlan.Zone.creep(0, 0, 90, 0, 20);
+        assertEquals(ArtilleryPlan.CREEP, z.shape());
+        assertEquals(90, z.length(), 1e-9);
+        for (int s = 0; s < ArtilleryPlan.SALVOS; s++) {
+            for (double u : new double[] {0, 0.5, 0.999}) {
+                double[] pt = z.point(new ArtilleryPlan.Shot(ArtilleryPlan.Kind.SALVO, s, 3), u, 0.5);
+                assertTrue(pt[0] >= s * 30 - 1e-9 && pt[0] <= (s + 1) * 30 + 1e-9, "залп " + s + ": " + pt[0]);
+                assertEquals(0, pt[1], 1e-9);
+            }
+        }
+        // пристрелка — у самого начала первой полосы
+        double[] r = z.point(new ArtilleryPlan.Shot(ArtilleryPlan.Kind.RANGING, -1, 0), 1, 0.5);
+        assertTrue(r[0] <= 5, "пристрелка: " + r[0]);
+        // поперёк — в пределах ширины
+        double[] side = z.point(new ArtilleryPlan.Shot(ArtilleryPlan.Kind.SALVO, 1, 0), 0.5, 1);
+        assertEquals(10, Math.abs(side[1]), 1e-9);
+    }
+
+    @Test
+    void creepLengthClampedAndOutlineCoversWholeStrip() {
+        assertEquals(
+                ArtilleryPlan.CREEP_LENGTH_MIN,
+                ArtilleryPlan.Zone.creep(0, 0, 10, 0, 20).length(),
+                1e-9);
+        assertEquals(
+                ArtilleryPlan.CREEP_LENGTH_MAX,
+                ArtilleryPlan.Zone.creep(0, 0, 0, 500, 20).length(),
+                1e-9);
+        var z = ArtilleryPlan.Zone.creep(0, 0, 0, -100, 20);
+        double maxAlong = 0;
+        for (double[] pt : z.outline()) maxAlong = Math.max(maxAlong, -pt[1]);
+        assertEquals(100, maxAlong, 1e-9); // запрет по мейнам — по всей полосе, не только по первой трети
+        assertEquals(ArtilleryPlan.SALVOS - 1, z.bandEdges().length);
+        assertEquals(4, z.corners().length);
+        assertEquals(0, ArtilleryPlan.Zone.rect(0, 0, 50, 0, 20).bandEdges().length);
+    }
+
+    @Test
+    void shapesCycleAndValidate() {
+        assertEquals(ArtilleryPlan.RECT, ArtilleryPlan.nextShape(ArtilleryPlan.CIRCLE));
+        assertEquals(ArtilleryPlan.CREEP, ArtilleryPlan.nextShape(ArtilleryPlan.RECT));
+        assertEquals(ArtilleryPlan.CIRCLE, ArtilleryPlan.nextShape(ArtilleryPlan.CREEP));
+        assertTrue(ArtilleryPlan.validShape(ArtilleryPlan.CREEP));
+        assertFalse(ArtilleryPlan.validShape((byte) 7));
+        assertTrue(ArtilleryPlan.linear(ArtilleryPlan.CREEP));
+        assertFalse(ArtilleryPlan.linear(ArtilleryPlan.CIRCLE));
+        assertEquals(
+                ArtilleryPlan.CREEP,
+                ArtilleryPlan.Zone.of(ArtilleryPlan.CREEP, 0, 0, 80, 0, 20).shape());
+        assertEquals(
+                ArtilleryPlan.CIRCLE,
+                ArtilleryPlan.Zone.of((byte) 9, 0, 0, 0, 0, 30).shape());
     }
 }
