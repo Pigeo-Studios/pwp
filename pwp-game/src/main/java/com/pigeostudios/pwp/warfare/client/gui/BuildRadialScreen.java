@@ -61,6 +61,7 @@ public class BuildRadialScreen extends WarfareRadialScreen {
             case FCP_AGS -> WarfareIcon.AGS;
             case FCP_ATGM -> WarfareIcon.ATGM;
             case FCP_MG -> WarfareIcon.M2;
+            case HAB -> WarfareIcon.HAB;
             case VEHICLE_STATION -> WarfareIcon.VEHICLE_STATION;
         };
     }

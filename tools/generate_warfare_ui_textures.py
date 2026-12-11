@@ -19,6 +19,7 @@
   48 WALL_2X2   49 WALL_3X3    50 VEHICLE_STATION 51 UAV 52 ARTILLERY 53 CAS 54 M2 55 AGS
   56 GROUP_COMMAND 57 GROUP_DIRECT 58 GROUP_FIRE 59 GROUP_SPECIALIST (заголовки рядов выбора роли)
   60 FLAG_ENEMY (вражеская точка при формах, docs/COLORBLIND.md)
+  61 HAB (спавн-бункер ФОБа: купол из мешков со входом — как значок HAB на карте)
 
 Постройки и способности — у каждой свой силуэт (радиалки стройки/снабжения/командира):
 миномёт — труба под углом на плите с двуногой, ПТРК — ракета в трубе на треноге, РЭБ — мачта
@@ -451,6 +452,10 @@ def ags():  # АГС-30: широкий короткий ствол, кругл�
     return union(barrel, receiver, drum, legs)
 
 
+def hab():  # спавн-бункер ФОБа (HAB): купол из мешков со входом — та же маска, что у значка HAB на карте
+    return mask_shape("s_hab", fit=15.0)
+
+
 def _group_badge():
     """Знак-заголовок ряда ролей: залитый шестиугольник во всю ячейку (значки ролей — контурные, этот — сплошной)."""
     return poly((8, 0.4), (15.2, 4.2), (15.2, 11.8), (8, 15.6), (0.8, 11.8), (0.8, 4.2))
@@ -492,7 +497,7 @@ ICONS = [
     mouse(True), mouse(False), hammer(), ammo(), shovel(), wrench(), flag_icon(), eye(),
     mortar(), atgm(), reb(), reb_mini(), bunker(), embrasure(), wall_wire(), wall_1x1(),
     wall_2x2(), wall_3x3(), vehicle_station(), uav(), artillery(), cas(), m2(), ags(),
-    group_command(), group_direct(), group_fire(), group_specialist(), flag_enemy(),
+    group_command(), group_direct(), group_fire(), group_specialist(), flag_enemy(), hab(),
 ]
 COLS, ROWS = 8, 8
 

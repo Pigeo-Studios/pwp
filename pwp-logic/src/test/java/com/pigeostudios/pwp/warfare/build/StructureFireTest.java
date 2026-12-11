@@ -42,7 +42,8 @@ class StructureFireTest {
                 Target.WALL, 600,
                 Target.WALL_LARGE, 1200,
                 Target.WIRE, 1200,
-                Target.VEHICLE_STATION, 3000);
+                Target.VEHICLE_STATION, 3000,
+                Target.HAB, 3000);
         for (Target t : Target.values()) {
             for (Caliber c : Caliber.values()) {
                 int expected = StructureFire.hits(t, c);

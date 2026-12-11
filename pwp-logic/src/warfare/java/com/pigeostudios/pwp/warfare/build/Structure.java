@@ -32,6 +32,12 @@ public enum Structure {
     FCP_AGS(26, Category.EMPLACEMENT, Structure.CONFIG_COST, 1),
     FCP_ATGM(27, Category.EMPLACEMENT, Structure.CONFIG_COST, 1),
     FCP_MG(28, Category.EMPLACEMENT, Structure.CONFIG_COST, 2),
+    /**
+     * Спавн-бункер ФОБа (HAB, как в Squad): без него на ФОБе не появляются ({@link FobSpawn}). Один на ФОБ. Цена 500
+     * — как в Squad (~500 стройки) и ровно столько стройки, сколько везёт грузовик в раскладе по умолчанию
+     * ({@link TruckSupply#half} от {@link TruckSupply#CAPACITY}): один рейс логистики — один бункер.
+     */
+    HAB(19, Category.LOGISTICS, 500, 1),
     VEHICLE_STATION(18, Category.LOGISTICS, 100, 1);
 
     /** Цена берётся из конфига сервера. */

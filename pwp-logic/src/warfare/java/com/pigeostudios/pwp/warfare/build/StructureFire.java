@@ -44,7 +44,9 @@ public final class StructureFire {
         /** Стена 3×3, амбразура, бункер. */
         WALL_LARGE(1000),
         WIRE(150),
-        VEHICLE_STATION(700);
+        VEHICLE_STATION(700),
+        /** Спавн-бункер ФОБа: мешки с крышей — крепче станции, крупнокалиберный точит его долго. */
+        HAB(1000);
 
         public final int blastHp;
 
@@ -77,6 +79,7 @@ public final class StructureFire {
         /* WALL_LARGE      */ {0, 80, 20, 10, 12, 3, 2, 3},
         /* WIRE            */ {0, 0, 0, 2, 2, 0, 1, 1},
         /* VEHICLE_STATION */ {0, 40, 10, 6, 8, 2, 1, 2},
+        /* HAB             */ {0, 50, 20, 12, 15, 4, 2, 3},
     };
 
     /** Сколько прямых попаданий держит целая постройка; 0 — калибр её не берёт. */

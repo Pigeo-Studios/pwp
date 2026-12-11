@@ -94,7 +94,9 @@ public enum WarfareIcon {
     /** Группа «Специалисты»: знак с прорезью — молния. */
     GROUP_SPECIALIST,
     /** Вражеская точка при формах (режим дальтоника): контур ромба с флагом внутри. */
-    FLAG_ENEMY;
+    FLAG_ENEMY,
+    /** Спавн-бункер ФОБа (HAB): купол из мешков со входом — как значок HAB на карте. */
+    HAB;
 
     private static final int COLUMNS = WTheme.ICONS_W / WTheme.ICON_CELL;
 
