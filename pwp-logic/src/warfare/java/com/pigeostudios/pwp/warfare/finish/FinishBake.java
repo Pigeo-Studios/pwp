@@ -16,8 +16,9 @@ import java.util.Map;
  * <p>Не у всякого кубика это возможно. У «палитровых» моделей грань показывает пятнышко в пару пикселей, общее для
  * десятков кубиков — запекать нечего. Поэтому у кубика один из трёх режимов ({@link Mode}): {@code BAKED} — узор в его
  * текселях; {@code TINT} — тексели серые, цвет даёт вершинный цвет кубика (прежний путь, {@link GunFinish#cube});
- * {@code FOLLOW} — своих текселей мало, показывает запечённые соседей (вершинный цвет не трогаем). Режим зависит только
- * от модели и размера текстуры, не от отделки.
+ * {@code FOLLOW} — развёртка редкая (фаски, мелочь): запекается грубо по своим граням там, где тексель не занят плотным
+ * кубиком, остальное показывает чужое запечённое (вершинный цвет не трогаем). Режим зависит только от модели и размера
+ * текстуры, не от отделки.
  *
  * <p>Чистая логика: грани приходят уже в системе модели (смещения и повороты костей применил клиент).
  */
@@ -161,27 +162,41 @@ public final class FinishBake {
             for (int y = m.by0; y < m.by1; y++)
                 for (int x = m.bx0; x < m.bx1; x++) if (owner[y * w + x] < 0) owner[y * w + x] = i;
         }
-        // 4: кубики без своих текселей: показывают чужие запечённые — или остаются на вершинном цвете
-        int[] seen = new int[cubes], baked = new int[cubes];
-        for (Fm m : faces) {
-            if (!m.valid || skip[m.cube] || modes[m.cube] == Mode.BAKED) continue;
-            if (m.bx1 <= m.bx0 || m.by1 <= m.by0) {
-                // вырожденная развёртка: одна точка
-                int x = Math.max(0, Math.min(w - 1, (int) Math.floor(m.u0)));
-                int y = Math.max(0, Math.min(h - 1, (int) Math.floor(m.v0)));
-                seen[m.cube]++;
-                if (owner[y * w + x] >= 0) baked[m.cube]++;
-                continue;
-            }
-            for (int y = m.by0; y < m.by1; y++) {
-                for (int x = m.bx0; x < m.bx1; x++) {
-                    seen[m.cube]++;
-                    if (owner[y * w + x] >= 0) baked[m.cube]++;
+        // 4: кубики без плотной развёртки (тонкие фаски, детали на паре пикселей): их тексели, если ничьи, тоже
+        // запекаются — по их же граням, грубо, но в узоре. Серой основы под ними нет: проверка в игре показала
+        // светло-серые фаски там, где кубик «шёл за соседями», а часть его текселей оставалась ничьей.
+        // На вершинном цвете (TINT) остаётся лишь «палитровый» кубик: большая поверхность на паре пикселей.
+        int[] seen = new int[cubes];
+        for (int pass = 0; pass < 2; pass++) {
+            for (int i = 0; i < faces.length; i++) {
+                Fm m = faces[i];
+                if (!m.valid || skip[m.cube] || modes[m.cube] == Mode.BAKED) continue;
+                if (pass == 1 && modes[m.cube] != Mode.FOLLOW) continue;
+                int x0 = m.bx0, y0 = m.by0, x1 = m.bx1, y1 = m.by1;
+                if (x1 <= x0 || y1 <= y0) {
+                    // вырожденная развёртка: одна точка
+                    x0 = Math.max(0, Math.min(w - 1, (int) Math.floor(m.u0)));
+                    y0 = Math.max(0, Math.min(h - 1, (int) Math.floor(m.v0)));
+                    x1 = x0 + 1;
+                    y1 = y0 + 1;
+                }
+                for (int y = y0; y < y1; y++) {
+                    for (int x = x0; x < x1; x++) {
+                        int k = y * w + x;
+                        if (pass == 0) {
+                            seen[m.cube]++;
+                        } else if (owner[k] < 0
+                                || (modes[faces[owner[k]].cube] != Mode.BAKED && faces[owner[k]].area < m.area)) {
+                            owner[k] = i;
+                        }
+                    }
                 }
             }
+            if (pass == 0)
+                for (int c = 0; c < cubes; c++)
+                    if (modes[c] == Mode.TINT && !skip[c] && seen[c] > 0 && !palette(seen[c], area[c]))
+                        modes[c] = Mode.FOLLOW;
         }
-        for (int c = 0; c < cubes; c++)
-            if (modes[c] == Mode.TINT && !skip[c] && seen[c] > 0 && baked[c] * 2 > seen[c]) modes[c] = Mode.FOLLOW;
         edges(faces, modes, box);
         return new Plan(w, h, modes, owner, faces, minSide);
     }
@@ -204,6 +219,8 @@ public final class FinishBake {
                 }
                 int o = p.owner[k];
                 if (o < 0) {
+                    // ничей тексель: его не показывает ни одна грань запекаемого кубика; под кубиком на вершинном
+                    // цвете — серая основа, как в прежнем пути
                     out[k] = !Float.isNaN(partLum[k])
                             ? GunFinish.neutralOnPart(px, partLum[k], x, y, w, h, wearMilli)
                             : GunFinish.neutral(px, range[0], range[1], x, y, w, h, wearMilli);
@@ -230,6 +247,11 @@ public final class FinishBake {
             }
         }
         return out;
+    }
+
+    /** «Палитра»: заметная поверхность (от 8 единиц²) на считаных пикселях — запекать нечего, красим вершинным цветом. */
+    private static boolean palette(int texels, double area) {
+        return area >= 8 && texels < area * 0.1;
     }
 
     private static double clamp01(double v) {

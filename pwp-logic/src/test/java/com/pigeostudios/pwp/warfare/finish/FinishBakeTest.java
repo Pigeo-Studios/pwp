@@ -156,6 +156,28 @@ class FinishBakeTest {
     }
 
     @Test
+    void sparseCubeBakesItsOwnFreeTexels() {
+        // фаска: маленький кубик, на грань — один пиксель; половина его пикселей занята плотным соседом.
+        // Раньше свободные оставались серой основой без цвета — в игре фаски были светло-серыми.
+        List<Face> faces = new ArrayList<>();
+        box(faces, 0, new double[] {0, 0, 0, 8, 8, 8}, strip(0, 0, 8));
+        int[][] px = new int[6][];
+        for (int i = 0; i < 6; i++) px[i] = new int[] {i < 3 ? 2 + i : 40 + i, i < 3 ? 2 : 40, 1, 1};
+        box(faces, 1, new double[] {20, 0, 0, 22, 2, 2}, px);
+        Plan p = FinishBake.plan(W, H, 2, new boolean[2], faces);
+        assertEquals(Mode.FOLLOW, p.modes[1]);
+        for (int i = 3; i < 6; i++) {
+            int k = 40 * W + 40 + i;
+            assertTrue(p.owned(k), "свободный тексель фаски запекается");
+            assertEquals(1, p.faces[p.owner[k]].cube);
+        }
+        assertEquals(0, p.faces[p.owner[2 * W + 2]].cube, "занятый плотным кубиком — остаётся его");
+        int[] out = bake(p, GunFinish.COBALT, 0, 0);
+        int c = out[40 * W + 43];
+        assertTrue((c & 0xFF) > ((c >> 16) & 0xFF) + 20, "в цвете отделки, не серый");
+    }
+
+    @Test
     void onlyOpenEdgesWear() {
         // два кубика вровень встык: кромка стыка закрыта, наружные — открыты
         List<Face> faces = new ArrayList<>();
