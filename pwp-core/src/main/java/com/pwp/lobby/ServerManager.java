@@ -37,6 +37,17 @@ public class ServerManager {
     });
 
     /**
+     * Уборка снятых матчей (архив крэшей, удаление папки ~1,5 ГБ) — свой поток: копия следующего матча не ждёт её.
+     * Номер снятого матча освобождается только в конце уборки, поэтому папку с тем же номером никто не копирует,
+     * пока её удаляют.
+     */
+    private static final ExecutorService cleanupExecutor = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "match-server-cleanup");
+        t.setDaemon(true);
+        return t;
+    });
+
+    /**
      * Снятие дерева процессов матча (ждёт до ~12 с) — не на главном потоке лобби и не в очереди копирования:
      * зависший матч иначе подвешивал лобби на каждый тик.
      */
@@ -67,6 +78,8 @@ public class ServerManager {
         volatile long logDoneAt; // when "Done" was found in log file (0 = not yet)
         /** Снят ({@link #stopServer}) — фоновая подготовка не должна запускать процесс. */
         volatile boolean stopped;
+        /** Подготовка папки: уборка (свой поток) ждёт её конца — иначе удаляла бы папку посреди копии. */
+        volatile Future<?> prepTask;
         /** Папка готова (шаблон, мир, сброс файлов канала): до этого настройки лобби ждут в {@link #pendingSettings}. */
         boolean prepared; // под synchronized(this)
 
@@ -122,7 +135,7 @@ public class ServerManager {
         ServerInstance instance = new ServerInstance(serverId, port, serverDir);
         servers.put(serverId, instance);
 
-        backgroundExecutor.submit(() -> {
+        instance.prepTask = backgroundExecutor.submit(() -> {
             try {
                 // Зомби прошлого запуска мог остаться висеть на порту (окно "PWP Match N") —
                 // освобождаем порт до старта, иначе сервер упадёт с "port in use"
@@ -547,8 +560,8 @@ public class ServerManager {
         Process proc = si.process;
         if (proc == null || !proc.isAlive()) {
             // папка матча — копия шаблона и мира (сотни мегабайт): удаление на главном потоке подвешивало лобби
-            // на ~6 с в конце каждого матча. Очередь одна с подготовкой: копия следующего матча — после уборки
-            backgroundExecutor.submit(() -> cleanUp(si));
+            // на ~6 с в конце каждого матча. Уборка — свой поток, копия следующего матча её не ждёт
+            cleanupExecutor.submit(() -> cleanUp(si));
             return;
         }
         // снятие дерева ждёт до ~12 с — в фоне; уборка папки встаёт в очередь, когда процессы сняты
@@ -557,12 +570,24 @@ public class ServerManager {
             try {
                 si.survivors.addAll(killTree(proc));
             } finally {
-                backgroundExecutor.submit(() -> cleanUp(si));
+                cleanupExecutor.submit(() -> cleanUp(si));
             }
         });
     }
 
     private static void cleanUp(ServerInstance si) {
+        Future<?> prep = si.prepTask;
+        if (prep != null) {
+            try {
+                prep.get(15, TimeUnit.MINUTES);
+            } catch (ExecutionException | CancellationException e) {
+                log.debug("Match {} preparation ended with error before cleanup", si.serverId, e);
+            } catch (TimeoutException e) {
+                log.warn("Match {}: preparation still running after 15 min, cleaning up anyway", si.serverId);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
         try {
             archiveCrashReports(si);
             deleteDirectory(si.directory);
@@ -575,7 +600,7 @@ public class ServerManager {
 
     /**
      * Номер (папка и порты) снова свободен — только когда от матча не осталось процессов. Папку к этому моменту уже
-     * удалили; фоновая подготовка снятого матча идёт в той же однопоточной очереди раньше подготовки нового.
+     * удалили (или не смогли — тогда подготовка нового матча с этим номером откажет, а не смешает старое с новым).
      */
     private static void releaseNumber(ServerInstance si) {
         List<ProcessHandle> alive =
@@ -709,29 +734,83 @@ public class ServerManager {
         return dirName.startsWith("mods_backup_");
     }
 
-    /** Убить процесс, слушающий порт (зомби матч-сервер от прошлого запуска). */
+    /**
+     * Убить процесс, слушающий порт (зомби матч-сервер от прошлого запуска). Сам лобби не трогает: на стенде без
+     * {@code configure.sh} RCON лобби (25575) совпадает с портом матча №10, и {@code fuser -k}/{@code taskkill}
+     * убивали лобби.
+     */
     private static void killPort(int port) {
-        if (!WINDOWS) {
-            try {
-                Process p = new ProcessBuilder("sh", "-c", "fuser -k " + port + "/tcp || true").start();
-                p.waitFor(30, TimeUnit.SECONDS);
-            } catch (Exception e) {
-                log.warn("Failed to free port {}: {}", port, e.getMessage());
+        long self = ProcessHandle.current().pid();
+        for (long pid : listeningPids(port)) {
+            if (pid == self || pid <= 0) {
+                if (pid == self) log.warn("Port {} is held by the lobby itself — not killing", port);
+                continue;
             }
-            return;
+            ProcessHandle.of(pid).ifPresent(h -> {
+                log.info(
+                        "Port {}: killing leftover process {} ({})",
+                        port,
+                        pid,
+                        h.info().command().orElse("?"));
+                h.destroyForcibly();
+            });
         }
+    }
+
+    /** PID процессов, слушающих TCP-порт: Windows — {@code netstat -ano}, Linux — {@code fuser}. */
+    static List<Long> listeningPids(int port) {
+        ProcessBuilder pb = WINDOWS
+                ? new ProcessBuilder("netstat", "-ano", "-p", "TCP")
+                : new ProcessBuilder("sh", "-c", "fuser -n tcp " + port + " 2>/dev/null || true");
+        pb.redirectErrorStream(true);
+        List<Long> out = new ArrayList<>();
+        Process p = null;
         try {
-            ProcessBuilder pb = new ProcessBuilder(
-                    "cmd.exe",
-                    "/c",
-                    "for /f \"tokens=5\" %a in ('netstat -ano ^| findstr \":" + port
-                            + " \" ^| findstr \"LISTENING\"') do @taskkill /F /PID %a");
-            Process p = pb.start();
-            p.waitFor(30, TimeUnit.SECONDS);
-            log.info("Port {} freed (killed zombie if any)", port);
-        } catch (Exception e) {
-            log.warn("Failed to free port {}: {}", port, e.getMessage());
+            p = pb.start();
+            String text;
+            try (var in = p.getInputStream()) {
+                text = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            }
+            if (!p.waitFor(30, TimeUnit.SECONDS)) p.destroyForcibly();
+            out.addAll(WINDOWS ? netstatPids(text, port) : fuserPids(text));
+        } catch (IOException e) {
+            log.warn("Cannot list processes on port {}: {}", port, e.getMessage());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            if (p != null) p.destroyForcibly();
         }
+        return out;
+    }
+
+    /** Строки {@code TCP  0.0.0.0:25566  0.0.0.0:0  LISTENING  1234} — PID слушающих ровно этот порт. */
+    static List<Long> netstatPids(String text, int port) {
+        List<Long> out = new ArrayList<>();
+        for (String line : text.split("\\R")) {
+            String[] f = line.trim().split("\\s+");
+            if (f.length < 5 || !"LISTENING".equalsIgnoreCase(f[3])) continue;
+            if (!f[1].endsWith(":" + port)) continue;
+            try {
+                long pid = Long.parseLong(f[4]);
+                if (!out.contains(pid)) out.add(pid);
+            } catch (NumberFormatException e) {
+                log.debug("netstat: unexpected PID '{}'", f[4]);
+            }
+        }
+        return out;
+    }
+
+    /** Вывод {@code fuser -n tcp 25566}: PID через пробел (имя порта fuser пишет в stderr, его тут нет). */
+    static List<Long> fuserPids(String text) {
+        List<Long> out = new ArrayList<>();
+        for (String tok : text.trim().split("[^0-9]+")) {
+            if (tok.isEmpty()) continue;
+            try {
+                out.add(Long.parseLong(tok));
+            } catch (NumberFormatException e) {
+                log.debug("fuser: unexpected token '{}'", tok);
+            }
+        }
+        return out;
     }
 
     private static void robocopy(Path source, Path target) throws IOException {
@@ -774,10 +853,27 @@ public class ServerManager {
         }
     }
 
+    /**
+     * Удалить папку целиком. Windows держит файлы чужими хэндлами (антивирус, только что умерший java) — три попытки с
+     * паузой; осталось хоть что-то — исключение: иначе новый матч с этим номером копировался поверх мира и
+     * {@code playerdata} прошлого.
+     */
     private static void deleteDirectory(Path dir) throws IOException {
-        if (Files.exists(dir)) {
-            Files.walk(dir).sorted(Comparator.reverseOrder()).map(Path::toFile).forEach(File::delete);
+        for (int attempt = 1; attempt <= 3 && Files.exists(dir); attempt++) {
+            try (var walk = Files.walk(dir)) {
+                walk.sorted(Comparator.reverseOrder()).map(Path::toFile).forEach(File::delete);
+            } catch (IOException | java.io.UncheckedIOException e) {
+                log.debug("Delete pass {} of {}: {}", attempt, dir, e.getMessage());
+            }
+            if (!Files.exists(dir)) return;
+            try {
+                Thread.sleep(500L * attempt);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                break;
+            }
         }
+        if (Files.exists(dir)) throw new IOException("Cannot fully delete " + dir + " (files are held)");
     }
 
     /**
