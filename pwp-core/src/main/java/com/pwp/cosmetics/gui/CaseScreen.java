@@ -152,7 +152,8 @@ public class CaseScreen extends Screen {
     record CaseView(String id, String name, String description, int price, List<Loot> loot) {}
 
     /** Что выпало. */
-    record Drop(Loot loot, int serial, int wear, int pattern, long balance) {}
+    /** {@code itemUuid} — выпавший экземпляр: «Надеть» надевает его, а не старый того же скина. */
+    record Drop(Loot loot, int serial, int wear, int pattern, long balance, String itemUuid) {}
 
     private enum Phase {
         BROWSE,
@@ -348,7 +349,10 @@ public class CaseScreen extends Screen {
         int y = body.bottom() - btnH;
         int x = body.centerX() - w / 2;
         UIButton equip = new UIButton(Component.translatable("pwp_cosmetics.case.equip"), () -> {
-                    source.equip(drop.loot().skinId());
+                    source.equip(
+                            drop.itemUuid().isEmpty()
+                                    ? drop.loot().skinId()
+                                    : drop.loot().skinId() + "|" + drop.itemUuid());
                     UIToast.show(Component.translatable("pwp_cosmetics.status.equipping"), UIToast.Kind.INFO);
                 })
                 .style(UIButton.Style.ACCENT)
@@ -414,7 +418,8 @@ public class CaseScreen extends Screen {
                 (int) num(o, "serial", 0),
                 (int) num(o, "wear", 0),
                 (int) num(o, "pattern", 0),
-                num(o, "balance", -1));
+                num(o, "balance", -1),
+                str(o, "itemUuid"));
         if (drop.balance() >= 0) coins = drop.balance();
         List<CaseOdds.Entry> entries = new ArrayList<>();
         for (Loot l : cv.loot()) entries.add(l.entry());

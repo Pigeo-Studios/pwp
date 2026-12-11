@@ -307,7 +307,8 @@ public class ClanAdminScreen extends SocialScreen {
             shownResult = version;
             status(lastResult, lastOk);
         }
-        Rect[] cols = Flow.row(r, Spacing.SM, Flow.Justify.START, Flow.flex(2), Flow.flex(5));
+        // карточке — больше места: в ней ряды по 4–5 кнопок действий (список кланов — только тег и имя)
+        Rect[] cols = Flow.row(r, Spacing.SM, Flow.Justify.START, Flow.flex(2), Flow.flex(7));
         buildList(cols[0], bh);
         Card c = current();
         if (c == null) {

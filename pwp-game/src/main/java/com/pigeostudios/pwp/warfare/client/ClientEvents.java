@@ -139,9 +139,24 @@ public class ClientEvents {
                         ClientData.awaitingRespawn = false;
                         ClientData.deployRequested = false;
                         ClientData.deployBlockedUntil = 0L;
+                        ClientData.deadWithoutScreenSince = 0L;
                         if (mc.screen instanceof DeployScreen || mc.screen instanceof WarfareDeathScreen) {
                             mc.setScreen(null);
                         }
+                    } else if (mc.screen == null && System.currentTimeMillis() >= ClientData.deployBlockedUntil) {
+                        // мёртв, флаги глушат экран смерти, а экрана нет: сервер отказал в респавне (таймер волны,
+                        // повторный /kill) или игрок закрыл деплой Esc. Без сброса флагов он висел мёртвым без
+                        // экрана — через секунду отдаём ванильному DeathScreen (→ наш экран смерти → деплой)
+                        long now = System.currentTimeMillis();
+                        if (ClientData.deadWithoutScreenSince == 0L) ClientData.deadWithoutScreenSince = now;
+                        else if (now - ClientData.deadWithoutScreenSince > 1000L) {
+                            ClientData.awaitingRespawn = false;
+                            ClientData.deployRequested = false;
+                            ClientData.deadWithoutScreenSince = 0L;
+                            mc.setScreen(null); // мёртвому setScreen(null) сам ставит DeathScreen
+                        }
+                    } else {
+                        ClientData.deadWithoutScreenSince = 0L;
                     }
                 }
             }

@@ -31,22 +31,29 @@ public class RankController {
                 return;
             }
 
-            RankDefinition nextRank = RankRepository.getRankForLevel(xpData.level);
-            if (nextRank == null) {
-                ctx.json(ApiResponse.ok(new CheckResult(false, null, false)));
-                return;
-            }
-
-            boolean alreadyHas = RankRepository.hasRank(req.uuid, nextRank.rankId);
-            if (!alreadyHas) {
-                RankRepository.grantRank(req.uuid, nextRank.rankId);
+            // все звания до текущего уровня: за матч можно перешагнуть несколько порогов — раньше выдавалось только
+            // старшее, промежуточные (и награды за них) терялись. Повтор запроса ничего не выдаёт дважды (hasRank).
+            RankDefinition newest = null;
+            for (RankDefinition r : dueRanks(RankRepository.getAll(), xpData.level)) {
+                if (RankRepository.hasRank(req.uuid, r.rankId)) continue;
+                RankRepository.grantRank(req.uuid, r.rankId);
                 LogRepository.log(req.uuid, "RANK_UP", 0,
-                        "{\"rank_id\":" + nextRank.rankId + ",\"rank_name\":\"" + nextRank.rankName + "\"}");
-                ctx.json(ApiResponse.ok(new CheckResult(true, nextRank.rankName, true)));
-            } else {
-                ctx.json(ApiResponse.ok(new CheckResult(false, null, false)));
+                        "{\"rank_id\":" + r.rankId + ",\"rank_name\":\"" + r.rankName + "\"}");
+                newest = r;
             }
+            ctx.json(ApiResponse.ok(newest == null
+                    ? new CheckResult(false, null, false)
+                    : new CheckResult(true, newest.rankName, true)));
         });
+    }
+
+    /** Звания, положенные на уровне {@code level}, по возрастанию порога (последнее — старшее). */
+    static List<RankDefinition> dueRanks(List<RankDefinition> all, int level) {
+        return all.stream()
+                .filter(r -> r.levelRequired <= level)
+                .sorted(java.util.Comparator.comparingInt((RankDefinition r) -> r.levelRequired)
+                        .thenComparingInt(r -> r.rankId))
+                .toList();
     }
 
     private static class CheckRequest {

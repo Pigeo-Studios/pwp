@@ -68,6 +68,7 @@
     "pwp_cosmetics.arsenal.equip": "Equip",
     "pwp_cosmetics.arsenal.unequip": "Unequip",
     "pwp_cosmetics.arsenal.buy": "Buy for %s Coins",
+    "pwp_cosmetics.arsenal.buy_short": "Buy · %s",
     "pwp_cosmetics.arsenal.locked": "Not unlocked yet",
     "pwp_cosmetics.arsenal.pick": "Pick an item in the grid",
     "pwp_cosmetics.arsenal.seen_as": "Others see you as:",

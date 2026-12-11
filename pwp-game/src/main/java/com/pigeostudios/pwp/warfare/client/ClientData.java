@@ -144,6 +144,8 @@ public class ClientData {
     public static boolean deployRequested = false;
     public static boolean awaitingRespawn = false;
     public static long deployBlockedUntil = 0L;
+    /** С какого момента мёртвый игрок без экрана при поднятых флагах деплоя (страховка ClientEvents). */
+    public static long deadWithoutScreenSince = 0L;
     /** Момент, когда игрок сам закрыл меню деплоя (Esc/K/«Закрыть») — без самопереоткрытия. */
     public static long deployDismissedAt = 0L;
     /** Момент закрытия меню деплоя клавишей K — то же нажатие не должно открыть его снова. */

@@ -45,7 +45,7 @@ public class PlayerController {
             } catch (java.sql.SQLException e) {
                 profile.roleTime = java.util.Map.of();
             }
-            ctx.json(ApiResponse.ok(profile));
+            ctx.json(ApiResponse.ok(isOtherSession(ctx, uuid) ? publicView(profile) : profile));
         });
 
         app.post("/api/v1/player/create", ctx -> {
@@ -92,7 +92,7 @@ public class PlayerController {
             } catch (java.sql.SQLException e) {
                 profile.roleTime = java.util.Map.of();
             }
-            ctx.json(ApiResponse.ok(profile));
+            ctx.json(ApiResponse.ok(isOtherSession(ctx, uuid) ? publicView(profile) : profile));
         });
 
         // Роль игрока (user/support/admin/owner) — для уровня доступа в игре (PwpPermissions), без профиля
@@ -146,5 +146,42 @@ public class PlayerController {
         RankResponse(String u, String n, int r, long t, PlayerStats s) {
             uuid = u; nickname = n; rank = r; total = t; stats = s;
         }
+    }
+
+    /** Сессия лаунчера смотрит чужой профиль (сервер по ключу и сам игрок получают полный). */
+    static boolean isOtherSession(io.javalin.http.Context ctx, String uuid) {
+        if (!"session".equals(ctx.attribute(com.pwp.core.auth.AuthMiddleware.AUTH_KIND))) return false;
+        String own = ctx.attribute(com.pwp.core.auth.AuthMiddleware.SESSION_UUID);
+        return own == null || !own.equalsIgnoreCase(uuid);
+    }
+
+    /**
+     * Чужой профиль — то, что и так видно в игре и на сайте: ник, статистика, уровень, надетое, титул, ранги ролей.
+     * Без Coins, номера аккаунта, логина, доната, причины и срока бана и без всего инвентаря (только надетое).
+     */
+    static PlayerProfile publicView(PlayerProfile full) {
+        PlayerProfile v = new PlayerProfile();
+        if (full.player != null) {
+            Player p = new Player();
+            p.uuid = full.player.uuid;
+            p.nickname = full.player.nickname;
+            p.role = full.player.role;
+            p.firstJoin = full.player.firstJoin;
+            p.lastJoin = full.player.lastJoin;
+            p.isBanned = full.player.isBanned;
+            v.player = p;
+        }
+        v.stats = full.stats;
+        v.xp = full.xp;
+        v.level = full.level;
+        v.prestige = full.prestige;
+        v.cosmetics = full.cosmetics == null
+                ? null
+                : full.cosmetics.stream().filter(c -> c.equipped).toList();
+        v.title = full.title;
+        v.titleName = full.titleName;
+        v.patch = full.patch;
+        v.roleTime = full.roleTime;
+        return v;
     }
 }

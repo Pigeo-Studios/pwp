@@ -81,7 +81,8 @@ public final class CoreApi {
      * Повторы с общим бюджетом времени (на матч — меньше экрана итогов): core лёг целиком — первые запросы потратят
      * бюджет, остальные пойдут по одному разу, а не по 17 с на каждого игрока. Повторять можно только запросы с
      * ключом повтора ({@code Idempotency-Key}) или без побочных эффектов: иначе повтор начислит второй раз.
-     * Ответ null — сеть, тайм-аут, 5xx; деловой отказ {@code success:false} не повторяется. Только фоновый поток.
+     * Ответ null — сеть, тайм-аут, 5xx, 429; деловой отказ {@code success:false} (и 4xx — {@link #fromHttp}) не
+     * повторяется. Только фоновый поток.
      */
     public static final class Retry {
         private final long deadline;
@@ -906,14 +907,54 @@ public final class CoreApi {
         int code = response.statusCode();
         if (code != 200 && code != 201) {
             LOG.warn("Core API {} {} вернул {}: {}", method, path, code, response.body());
-            return null;
         }
+        JsonObject r = fromHttp(code, response.body());
+        if (r == null && (code == 200 || code == 201)) LOG.warn("Core API {} {}: ответ не JSON-объект", method, path);
+        return r;
+    }
+
+    /**
+     * Ответ core по коду. null — «core недоступен» (сеть, 5xx, 408, 429, не JSON): такое повторяет {@link Retry}.
+     * Прочие 4xx (400 неверный запрос, 403 нет права, 404 нет такого) — отказ {@code success:false} с полем
+     * {@code httpStatus} и текстом core: раньше и они были null, игрок видел «core недоступен», а Retry долбил
+     * заведомо отказной запрос до конца бюджета.
+     */
+    static JsonObject fromHttp(int code, String body) {
+        if (code == 200 || code == 201) {
+            try {
+                return GSON.fromJson(body, JsonObject.class);
+            } catch (JsonParseException e) {
+                LOG.debug("Core API: тело не JSON", e);
+                return null;
+            }
+        }
+        if (code >= 500 || code == 408 || code == 429 || code < 400) return null;
+        JsonObject out = new JsonObject();
+        out.addProperty("success", false);
+        out.addProperty("httpStatus", code);
+        String error = "http " + code;
         try {
-            return GSON.fromJson(response.body(), JsonObject.class);
-        } catch (JsonParseException e) {
-            LOG.warn("Core API {} {}: ответ не JSON-объект", method, path, e);
-            return null;
+            JsonObject parsed = body == null || body.isBlank() ? null : GSON.fromJson(body, JsonObject.class);
+            if (parsed != null) {
+                for (String k : new String[] {"error", "message", "title"}) {
+                    if (parsed.has(k) && parsed.get(k).isJsonPrimitive()) {
+                        error = parsed.get(k).getAsString();
+                        break;
+                    }
+                }
+            }
+        } catch (JsonParseException | IllegalStateException e) {
+            LOG.debug("Core API: тело отказа {} не JSON", code, e);
         }
+        out.addProperty("error", error);
+        return out;
+    }
+
+    /** HTTP-код отказа core (403, 404 …) или 0 — успех либо core недоступен. */
+    public static int httpStatus(JsonObject response) {
+        return response != null && response.has("httpStatus")
+                ? response.get("httpStatus").getAsInt()
+                : 0;
     }
 
     static JsonObject map(Object... keysValues) {

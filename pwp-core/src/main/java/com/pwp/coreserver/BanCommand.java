@@ -46,8 +46,8 @@ public class BanCommand {
             if (json == null) {
                 source.sendFailure(Component.translatable("pwp_core.ban.failed_core"));
                 AdminAudit.recordSource(source, ACTION, details, AuditTrail.Result.FAILED, "core");
-            } else if (json.has("error")) {
-                String err = json.get("error").getAsString();
+            } else if (!CoreApi.isSuccess(json)) {
+                String err = json.has("error") ? json.get("error").getAsString() : "rejected";
                 source.sendFailure(Component.translatable("pwp_core.ban.error", err));
                 AdminAudit.recordSource(source, ACTION, details, AuditTrail.Result.FAILED, err);
             } else {

@@ -695,7 +695,8 @@ public class PWPTheme {
         }
 
         public static class Tooltip {
-            public static final int BG = 0xCC0E1117;
+            // почти непрозрачный: сквозь 80 % фона читалась строка подсказок под подсказкой (экран команды)
+            public static final int BG = 0xF50E1117;
             public static final int BORDER = Colors.BORDER_LIGHT;
             public static final int TEXT = Colors.TEXT_PRIMARY;
         }

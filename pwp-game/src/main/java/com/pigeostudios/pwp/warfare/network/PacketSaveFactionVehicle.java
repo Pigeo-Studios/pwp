@@ -123,7 +123,7 @@ public class PacketSaveFactionVehicle {
                         player,
                         () -> CoreApi.saveFactionVehicle(msg.faction, msg.vehicleName, payload),
                         (online, resp) -> {
-                            if (resp == null) {
+                            if (!CoreApi.isSuccess(resp)) {
                                 online.displayClientMessage(
                                         Component.translatable("pwpwarfare.msg.save.vehicle_failed")
                                                 .withStyle(net.minecraft.ChatFormatting.RED),

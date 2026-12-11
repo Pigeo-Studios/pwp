@@ -58,7 +58,7 @@ public final class ClanData {
 
             @Override
             public String toJson(ServerPlayer p, JsonObject params, JsonObject response) {
-                return response != null ? response.toString() : "{\"data\":[],\"error\":true}";
+                return CoreApi.isSuccess(response) ? response.toString() : "{\"data\":[],\"error\":true}";
             }
         });
     }

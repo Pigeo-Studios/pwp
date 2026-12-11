@@ -509,8 +509,9 @@ public class SkinInventoryScreen extends Screen {
             case OWNED -> new UIButton(Component.translatable("pwp_cosmetics.arsenal.equip"), () -> toggle(it))
                     .style(UIButton.Style.ACCENT)
                     .icon(UIIcon.CHECK);
+                // на кнопке уже значок монеты: «Купить · 1 200» (полное «за … Coins» на GUI 3 резалось троеточием)
             case AFFORDABLE -> new UIButton(
-                            Component.translatable("pwp_cosmetics.arsenal.buy", fmt(it.price())), () -> buy(it))
+                            Component.translatable("pwp_cosmetics.arsenal.buy_short", fmt(it.price())), () -> buy(it))
                     .style(UIButton.Style.ACCENT)
                     .icon(UIIcon.COIN);
             case EXPENSIVE -> disabled(

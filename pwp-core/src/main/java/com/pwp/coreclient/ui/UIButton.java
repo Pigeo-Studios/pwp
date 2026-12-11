@@ -399,15 +399,35 @@ public class UIButton extends UIWidget {
         return text;
     }
 
-    /** Содержимое кнопки: иконка (если влезает) + подпись с «…» по ширине. */
+    /** Подпись в прошлом кадре не влезла и показана с «…»: полный текст — во всплывающей подсказке. */
+    private boolean labelCut;
+
+    /**
+     * Своя подсказка, а если её нет и подпись обрезана — полный текст подписи: на узких кнопках (GUI 3, длинные
+     * переводы) иначе было не узнать, что за «Сбросить…».
+     */
+    @Override
+    public UITooltip.Content tooltip() {
+        UITooltip.Content own = super.tooltip();
+        if (own != null || !labelCut || label == null) return own;
+        return UITooltip.Content.of(label);
+    }
+
+    /**
+     * Содержимое кнопки: иконка + подпись с «…» по ширине. Подпись важнее иконки: не влезает целиком — иконка
+     * уступает ей место (раньше на GUI 3 оставалась иконка и «Исключ…»).
+     */
     protected void renderContent(GuiGraphics g, int textColor) {
         var font = font();
         int pad = Spacing.SM + (align == Align.CENTER ? 0 : Spacing.ACCENT_BAR_SELECTED);
         Rect inner = bounds().inset(pad, 0, Spacing.SM, 0).translate(0, contentShift);
         int iconSize = Spacing.ICON_SIZE;
         boolean showIcon = icon != null && height >= iconSize + 2 * Spacing.XXS && inner.w() > iconSize * 2;
+        int labelW = label == null ? 0 : font.width(label);
+        if (showIcon && labelW > 0 && iconSize + Spacing.SM + labelW > inner.w()) showIcon = false;
         int iconBlock = showIcon ? iconSize + Spacing.SM : 0;
         Component shown = UIDraw.ellipsize(font, label, inner.w() - iconBlock);
+        labelCut = labelW > inner.w() - iconBlock;
         int contentW = iconBlock + font.width(shown);
         int startX = inner.x() + align.offset(inner.w(), contentW);
         int textY = inner.y() + (height - font.lineHeight) / 2 + 1;
