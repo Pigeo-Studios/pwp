@@ -22,7 +22,7 @@ import java.util.Set;
  *   <li>{@code GET /api/v1/public/online} — общий онлайн и серверы (карта, режим, фракции, тикеты)
  *   <li>{@code GET /api/v1/public/top?by=kd|kills|wins|playtime&limit=} — таблица лидеров
  *   <li>{@code GET /api/v1/public/player/{nickname}} — профиль игрока
- *   <li>{@code GET /api/v1/public/bans} — активные баны (ник, причина, до)
+ *   <li>{@code GET /api/v1/public/bans} — активные баны (ник, с, до; без причины)
  *   <li>{@code GET /api/v1/public/stats?days=7|30} — итоги сервера, онлайн и пик, график матчей/игроков по дням,
  *       популярные режимы и роли (этап 11, кэш 60 с)
  *   <li>{@code GET /api/v1/public/site} — ссылки сайта (лаунчер, Discord, Telegram, бот) и текст расписания

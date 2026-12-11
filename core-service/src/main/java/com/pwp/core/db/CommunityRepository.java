@@ -44,9 +44,12 @@ public class CommunityRepository {
         return out;
     }
 
-    /** Активные баны (последняя запись BAN/UNBAN игрока — BAN и не истёк) — для сайта, без uuid/IP. */
+    /**
+     * Активные баны (последняя запись BAN/UNBAN игрока — BAN и не истёк) — для сайта, без uuid/IP и без текста
+     * причины: его набирает модератор (бывают детали античита, чужие ники).
+     */
     public static List<Map<String, Object>> activeBans(int limit) throws SQLException {
-        String sql = "SELECT p.nickname, ph.reason, ph.created_at, ph.expires_at FROM punishment_history ph "
+        String sql = "SELECT p.nickname, ph.created_at, ph.expires_at FROM punishment_history ph "
                 + "JOIN (SELECT player_uuid, MAX(id) AS max_id FROM punishment_history "
                 + "      WHERE type IN ('BAN', 'UNBAN') GROUP BY player_uuid) m ON ph.id = m.max_id "
                 + "JOIN players p ON p.uuid = ph.player_uuid "
@@ -60,7 +63,6 @@ public class CommunityRepository {
                 while (rs.next()) {
                     Map<String, Object> m = new LinkedHashMap<>();
                     m.put("nickname", rs.getString("nickname"));
-                    m.put("reason", rs.getString("reason"));
                     Timestamp created = rs.getTimestamp("created_at");
                     Timestamp expires = rs.getTimestamp("expires_at");
                     m.put("createdAt", created == null ? 0 : created.getTime());

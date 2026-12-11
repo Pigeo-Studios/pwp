@@ -137,7 +137,8 @@ public class AdminController {
         app.post("/api/v1/admin/resolve-reset", ctx -> {
             verifyAdmin(ctx);
             ResolveResetReq req = ctx.bodyAsClass(ResolveResetReq.class);
-            PlayerRepository.resolveReset(req.resetId, req.adminUuid, req.status);
+            // кто решил — из проверенной сессии; по ключу — uuid из тела, только если это и правда админ
+            PlayerRepository.resolveReset(req.resetId, actorUuid(ctx, req.adminUuid), req.status);
             ctx.json(ApiResponse.ok(Map.of("status", req.status)));
         });
 
@@ -151,11 +152,11 @@ public class AdminController {
         app.post("/api/v1/admin/broadcast", ctx -> {
             verifyAdmin(ctx);
             BroadcastReq req = ctx.bodyAsClass(BroadcastReq.class);
-            if (req.message == null || req.adminUuid == null) {
-                ctx.json(ApiResponse.error("message and admin_uuid required")); return;
+            if (req.message == null || req.message.isBlank()) {
+                ctx.json(ApiResponse.error("message required")); return;
             }
             List<Long> tgIds = PlayerRepository.getTelegramIdsForBroadcast();
-            PlayerRepository.log(req.adminUuid, "broadcast", com.pwp.core.auth.ClientIp.of(ctx), "sent to " + tgIds.size() + " users");
+            PlayerRepository.log(actorUuid(ctx, req.adminUuid), "broadcast", com.pwp.core.auth.ClientIp.of(ctx), "sent to " + tgIds.size() + " users");
             // рассылает бот: ему нужен список адресатов (раньше уходило только число — бот слал пустому списку)
             ctx.json(ApiResponse.ok(Map.of("recipient_count", tgIds.size(), "telegram_ids", tgIds)));
         });
@@ -730,6 +731,20 @@ public class AdminController {
     /** Кто действует (для аудита): uuid модератора-сессии или «api-key». */
     private static String adminName(io.javalin.http.Context ctx) {
         return adminName(ctx, null);
+    }
+
+    /**
+     * uuid исполнителя для колонок аудита с внешним ключом на {@code players}: у сессии — её админ (проверен
+     * {@link #verifyAdmin}); по API-ключу (бот) — uuid из тела, только если это существующий admin/owner, иначе null.
+     * Раньше любой вызов по ключу мог записать в журнал чужого «исполнителя».
+     */
+    static String actorUuid(io.javalin.http.Context ctx, String claimed) throws java.sql.SQLException {
+        String session = ctx.attribute("adminUuid");
+        if (session != null) return session;
+        if (claimed == null || claimed.isBlank()) return null;
+        Player p = PlayerRepository.findByUuid(claimed.trim());
+        if (p == null || p.role == null) return null;
+        return p.role.equalsIgnoreCase("admin") || p.role.equalsIgnoreCase("owner") ? p.uuid : null;
     }
 
     /**
