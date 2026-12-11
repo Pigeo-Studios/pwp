@@ -13,6 +13,7 @@
     "gui.pwpwarfare.hudv2.prompt.materials": "Materials: %s",
     "gui.pwpwarfare.hudv2.prompt.crate_ammo": "Ammo: %s",
     "gui.pwpwarfare.hudv2.prompt.fob_health": "Integrity %s%%",
+    "gui.pwpwarfare.hudv2.prompt.fob_no_hab": "No spawn bunker — place one (Build → Logistics)",
     "gui.pwpwarfare.hudv2.prompt.reviving": "Reviving %s",
     "gui.pwpwarfare.hudv2.request.art": "Artillery request",
     "gui.pwpwarfare.hudv2.request.art_sub": "%s · %s, %s",

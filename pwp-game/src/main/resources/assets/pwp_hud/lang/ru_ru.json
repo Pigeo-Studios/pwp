@@ -13,6 +13,7 @@
     "gui.pwpwarfare.hudv2.prompt.materials": "Материалы: %s",
     "gui.pwpwarfare.hudv2.prompt.crate_ammo": "Патроны: %s",
     "gui.pwpwarfare.hudv2.prompt.fob_health": "Прочность %s%%",
+    "gui.pwpwarfare.hudv2.prompt.fob_no_hab": "Нет спавн-бункера — поставьте его (стройка → Логистика)",
     "gui.pwpwarfare.hudv2.prompt.reviving": "Поднимаете %s",
     "gui.pwpwarfare.hudv2.request.art": "Запрос артиллерии",
     "gui.pwpwarfare.hudv2.request.art_sub": "%s · %s, %s",

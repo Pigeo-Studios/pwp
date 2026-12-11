@@ -107,6 +107,12 @@ public class SquadMapRenderer {
             new ResourceLocation("pwpwarfare", "textures/gui/map_icons/main_base_selected.png");
     private static final ResourceLocation STATION_ICON =
             new ResourceLocation("pwpwarfare", "textures/gui/map_icons/vehicle_station.png");
+    /** Спавн-бункер ФОБа (HAB): значок генератора карты, {@code _g} — своя сторона, {@code _r} — чужая. */
+    private static final ResourceLocation HAB_ICON =
+            new ResourceLocation("pwpwarfare", "textures/gui/map_icons/hab_g.png");
+
+    private static final ResourceLocation HAB_ICON_ENEMY =
+            new ResourceLocation("pwpwarfare", "textures/gui/map_icons/hab_r.png");
     private static final ResourceLocation FLAG_NEUTRAL =
             new ResourceLocation("pwpwarfare", "textures/gui/flags/neutral.png");
     private static final ResourceLocation ICON_CIRCLE =
@@ -894,6 +900,24 @@ public class SquadMapRenderer {
                 labels.block((int) sx - 6, (int) sy - 6, 12, 12);
                 // стройка и патроны ФОБа (как в Squad: два запаса, логистика возит оба)
                 supplyLabel(g, (int) sx, (int) sy, hub.materials, hub.ammo);
+            }
+        }
+
+        // спавн-бункеры ФОБов (FobSpawn): точка, у которой появляются бойцы
+        for (var hub : ClientData.clientHubs) {
+            if (hub.habPos == null) continue;
+            if (!hub.team.equalsIgnoreCase(myTeam) && !isObserver) continue;
+            float sx = (float) toScreenX(hub.habPos.getX() + 0.5, cx);
+            float sy = (float) toScreenZ(hub.habPos.getZ() + 0.5, cz);
+            if (inMap((int) sx, (int) sy)) {
+                ResourceLocation tex = hub.team.equalsIgnoreCase(myTeam) ? HAB_ICON : HAB_ICON_ENEMY;
+                setFilter(tex, true);
+                g.pose().pushPose();
+                g.pose().translate(sx, sy, 155);
+                RenderSystem.setShaderColor(1, 1, 1, 1);
+                g.blit(tex, -5, -5, 10, 10, 0, 0, 16, 16, 16, 16);
+                g.pose().popPose();
+                setFilter(tex, false);
             }
         }
 

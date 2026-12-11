@@ -13,6 +13,7 @@
     "gui.pwpwarfare.hudv2.prompt.materials": "Матеріали: %s",
     "gui.pwpwarfare.hudv2.prompt.crate_ammo": "Набої: %s",
     "gui.pwpwarfare.hudv2.prompt.fob_health": "Міцність %s%%",
+    "gui.pwpwarfare.hudv2.prompt.fob_no_hab": "Немає спавн-бункера — поставте його (будівництво → Логістика)",
     "gui.pwpwarfare.hudv2.prompt.reviving": "Піднімаєте %s",
     "gui.pwpwarfare.hudv2.request.art": "Запит артилерії",
     "gui.pwpwarfare.hudv2.request.art_sub": "%s · %s, %s",

@@ -146,6 +146,13 @@ public final class ActionPromptHud {
             Component t = Component.translatable(K + "fob_points", hub.getMaterials(), hub.getAmmo());
             if (hub.getHealthPercent() < 100)
                 t = t.copy().append("  ").append(Component.translatable(K + "fob_health", hub.getHealthPercent()));
+            // как в Squad: рация сама спавна не даёт — у ФОБа без спавн-бункера подсказка его поставить (FobSpawn)
+            for (var info : com.pigeostudios.pwp.warfare.client.ClientData.clientHubs) {
+                if (info.pos.equals(bh.getBlockPos()) && info.habNeeded && info.habPos == null) {
+                    t = t.copy().append("  ").append(Component.translatable(K + "fob_no_hab"));
+                    break;
+                }
+            }
             if (m.title == null || keepTitle) m.title = t;
         } else if (m.title == null || keepTitle) {
             m.title = enemy
