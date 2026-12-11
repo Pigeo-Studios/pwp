@@ -103,6 +103,7 @@ public final class MarkerManager {
                 team);
         marks.add(m);
         sendToTeam(team, new PacketSyncMarker(m));
+        StaffLog.markAdded(p, side.wire, icon, pos);
     }
 
     /** Снять метку: автор или командир ({@link MapMarks#canRemove}). */
@@ -117,6 +118,7 @@ public final class MarkerManager {
         }
         marks.remove(m);
         sendToTeam(m.ownerTeam, new PacketRemoveMarker(id));
+        StaffLog.markRemoved(p, m.iconType, String.valueOf(m.ownerUUID), m.pos);
     }
 
     public static MapMarker findMark(UUID id) {
@@ -152,6 +154,8 @@ public final class MarkerManager {
         StoredPath path = new StoredPath(id, owner, team, type, squadNum, List.copyOf(points), now);
         paths.add(path);
         sendToTeam(team, sync(path));
+        PathPoint first = points.get(0);
+        StaffLog.pathAdded(p, type, squadNum, points.size(), BlockPos.containing(first.x, 64, first.z));
     }
 
     /** Снять путь — как метку: автор или командир. */
@@ -165,6 +169,7 @@ public final class MarkerManager {
         }
         paths.remove(path);
         sendToTeam(path.team(), new PacketRemovePath(id));
+        StaffLog.pathRemoved(p, path.type(), path.owner());
     }
 
     public static StoredPath findPath(UUID id) {
