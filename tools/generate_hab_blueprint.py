@@ -3,17 +3,18 @@
 """
 Генератор моделей спавн-бункера ФОБа (HAB, блок pwpwarfare:hab) и его blockstate.
 
-Бункер — одна клетка-ядро (столкновение — только оно, 16x24x16, см. HabBlock), а модель рисует низкий бункер из
+Бункер — одна клетка-ядро (столкновение — только оно, опора 10x29x10, см. HabBlock), а модель рисует низкий бункер из
 мешков на 3x3 блока (Java-блокмодель допускает координаты -16..32):
-  - ядро — короб из мешков 14x20x14 в центре клетки, сверху крыша-плита 22x4x22 (свес 3 px);
-  - вокруг по краю 3x3 — низкий вал из мешков (высота 8 px) с проходом посередине каждой стороны
-    (4 выхода, как «нужны >= 3 выхода» у HAB в Squad).
+  - по краю 3x3 — стена из мешков по грудь (22 px) с проходом посередине каждой стороны
+    (4 выхода, как «нужны >= 3 выхода» у HAB в Squad);
+  - по углам — стойки до крыши, между стеной и крышей — щель-амбразура;
+  - крыша-плита на все 3x3 (29..32 px, девять плиток 16x16), в центре — опора из мешков до крыши (ядро).
 
 Варианты (как у станции техники и стен — BuildStages):
   hab_ghost    — чертёж до первого удара лопатой (вся форма, wall_ghost, полупрозрачно);
   hab_invalid  — макет на занятом месте (wall_invalid);
-  hab_stage1   — первая стадия: вал вполовину и нижняя половина ядра;
-  hab_stage2   — вторая стадия: вал и ядро целиком, без крыши;
+  hab_stage1   — первая стадия: стена вполовину и нижняя половина опоры;
+  hab_stage2   — вторая стадия: стена, стойки и опора целиком, без крыши;
   hab_solid    — готовый бункер (мешки wall_solid, крыша wall_slab_solid).
 Текстуры — существующие текстуры стен PWP, новых картинок генератор не рисует.
 
@@ -30,11 +31,26 @@ MODELS = os.path.join(ASSETS, "models", "block")
 STATES = os.path.join(ASSETS, "blockstates")
 
 # Геометрия в пикселях модели (клетка ядра — 0..16, вокруг — по блоку в каждую сторону)
-CORE = ((1, 0, 1), (15, 20, 15))
-ROOF = ((-3, 20, -3), (19, 24, 19))
-RING_H = 8
-GAP = (4, 12)  # проход посередине стороны
-LO, HI, T = -16, 32, 4  # край 3x3 и толщина вала
+CORE = ((3, 0, 3), (13, 29, 13))
+ROOF_Y = (29, 32)
+RING_H = 22
+GAP = (1, 15)  # проход посередине стороны (почти блок)
+LO, HI, T = -16, 32, 5  # край 3x3 и толщина стены
+POST = 4  # угловая стойка от стены до крыши
+
+
+def roof():
+    """Крыша на все 3x3 — девять плиток по клетке, чтобы текстура не растягивалась."""
+    cells = (-16, 0, 16)
+    return [((x, ROOF_Y[0], z), (x + 16, ROOF_Y[1], z + 16)) for x in cells for z in cells]
+
+
+def posts():
+    out = []
+    for x in (LO, HI - POST):
+        for z in (LO, HI - POST):
+            out.append(((x, RING_H, z), (x + POST, ROOF_Y[0], z + POST)))
+    return out
 
 
 def ring(height):
@@ -87,8 +103,12 @@ def model(elements, textures, translucent=False):
     return m
 
 
+def walls():
+    return [element(*CORE)] + [element(*r) for r in ring(RING_H)] + [element(*p) for p in posts()]
+
+
 def full_shape(roof_kind):
-    return [element(*CORE)] + [element(*r) for r in ring(RING_H)] + [element(*ROOF, kind=roof_kind)]
+    return walls() + [element(*r, kind=roof_kind) for r in roof()]
 
 
 def build():
@@ -102,10 +122,10 @@ def build():
     half_core = ((cx0, cy0, cz0), (cx1, cy1 // 2, cz1))
     return {
         # у чертежа и красного макета крыша — той же текстурой (однотонной), не своей UV-полосой
-        "hab_ghost": model([element(*CORE)] + [element(*r) for r in ring(RING_H)] + [element(*ROOF)], ghost, True),
-        "hab_invalid": model([element(*CORE)] + [element(*r) for r in ring(RING_H)] + [element(*ROOF)], invalid, True),
+        "hab_ghost": model(full_shape("bags"), ghost, True),
+        "hab_invalid": model(full_shape("bags"), invalid, True),
         "hab_stage1": model([element(*half_core)] + [element(*r) for r in ring(RING_H // 2)], bags),
-        "hab_stage2": model([element(*CORE)] + [element(*r) for r in ring(RING_H)], bags),
+        "hab_stage2": model(walls(), bags),
         "hab_solid": model(full_shape("roof"), bags),
     }
 

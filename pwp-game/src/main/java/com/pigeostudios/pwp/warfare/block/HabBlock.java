@@ -25,7 +25,7 @@ import org.jetbrains.annotations.Nullable;
  * игрок застревал бы в них, а появляются бойцы как раз вокруг бункера.
  */
 public class HabBlock extends VehicleStationBlock {
-    private static final VoxelShape SHAPE = Block.box(0, 0, 0, 16, 24, 16);
+    private static final VoxelShape SHAPE = Block.box(3, 0, 3, 13, 29, 13);
 
     public HabBlock() {
         super(Properties.of().mapColor(MapColor.SAND).strength(3.0F, 20.0F).noOcclusion());
