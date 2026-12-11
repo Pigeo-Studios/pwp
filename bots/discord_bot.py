@@ -16,6 +16,8 @@ import clan_bridge
 import discord_link
 from discord import app_commands
 import theme
+import tg_commands
+import reminders
 import logging
 log = logging.getLogger(__name__)
 
@@ -206,18 +208,158 @@ async def stats(interaction: discord.Interaction):
     embed.add_field(name="⏳ Наиграно", value=f"{d.get('playtimeHours', 0)} часов", inline=True)
     await interaction.followup.send(embed=embed)
 
-@bot.tree.command(name="top", description="Топ игроков по наигранному времени")
-async def top(interaction: discord.Interaction):
+# ── Команды игроков: те же тексты, что у Telegram-бота (tg_commands.py → to_markdown) ──
+
+async def _public(path):
+    r = await api_get(path)
+    return r.get("data") if r and r.get("success") else None
+
+
+def _site_url():
+    u = str(getattr(config, "SITE_URL", "") or "").strip().rstrip("/")
+    return u if u.startswith(("http://", "https://")) else ""
+
+
+def _card(html_text, kind="stats"):
+    return discord.Embed(description=tg_commands.to_markdown(html_text)[:4000], color=theme.embed_color(kind))
+
+
+TOP_CHOICES = [app_commands.Choice(name=f"по {v}", value=k) for k, v in tg_commands.TOP_BY.items()]
+PERIOD_CHOICES = [app_commands.Choice(name=v, value=k) for k, v in tg_commands.PERIODS.items()]
+
+
+@bot.tree.command(name="top", description="Таблица лидеров: показатель и срок")
+@app_commands.describe(by="Показатель (по умолчанию — очки)", days="Срок (по умолчанию — неделя)")
+@app_commands.choices(by=TOP_CHOICES, days=PERIOD_CHOICES)
+async def top(interaction: discord.Interaction, by: app_commands.Choice[str] = None,
+              days: app_commands.Choice[int] = None):
     await interaction.response.defer()
-    r = await api_get("/api/v1/network/top")
-    if not r or not r.get("success") or not r["data"]:
-        await interaction.followup.send("❌ Нет данных")
+    key, period = (by.value if by else "score"), (days.value if days else 7)
+    rows = await _public(tg_commands.top_path(key, period))
+    text = tg_commands.format_top(rows, key, period, _site_url(), more="Другой показатель и срок — параметры by и days.")
+    await interaction.followup.send(embed=_card(text, "top"))
+
+
+@bot.tree.command(name="profile", description="Профиль игрока PWP: уровень, бои, K/D, задания недели")
+@app_commands.describe(nick="Ник в игре")
+async def profile(interaction: discord.Interaction, nick: str):
+    n = tg_commands.nick_arg([nick])
+    if not n:
+        await interaction.response.send_message("Ник — латиница, цифры и «_», до 16 символов.", ephemeral=True)
         return
-    embed = discord.Embed(title="🏆 Топ игроков", color=theme.embed_color("top"))
-    for p in r["data"][:10]:
-        embed.add_field(name=f"{p.get('medal', '')} {p['nickname']}",
-                        value=f"{p['playtimeHours']} часов", inline=False)
-    await interaction.followup.send(embed=embed)
+    await interaction.response.defer()
+    prof = await _public(f"/api/v1/public/player/{_quote(n)}")
+    view = None
+    if prof and _site_url():
+        view = discord.ui.View()
+        view.add_item(discord.ui.Button(label="Профиль на сайте",
+                                        url=f"{_site_url()}/#player/{_quote(prof.get('nickname') or n)}"))
+    await interaction.followup.send(embed=_card(tg_commands.format_profile(prof), "stats"), view=view or discord.utils.MISSING)
+
+
+@bot.tree.command(name="quests", description="Задания недели — одни на всех")
+async def quests(interaction: discord.Interaction):
+    await interaction.response.defer()
+    await interaction.followup.send(embed=_card(tg_commands.format_quests(await _public("/api/v1/public/quests"))))
+
+
+@bot.tree.command(name="seeding", description="Сколько игроков не хватает до боя")
+async def seeding(interaction: discord.Interaction):
+    await interaction.response.defer()
+    await interaction.followup.send(embed=_card(tg_commands.format_seeding(await _public("/api/v1/public/seeding")),
+                                                "online"))
+
+
+@bot.tree.command(name="servers", description="Состояние серверов: TPS и стабильность")
+async def servers(interaction: discord.Interaction):
+    await interaction.response.defer()
+    await interaction.followup.send(embed=_card(tg_commands.format_servers(await _public("/api/v1/public/health")),
+                                                "status"))
+
+
+@bot.tree.command(name="links", description="Лаунчер, сайт, Discord, Telegram")
+async def links(interaction: discord.Interaction):
+    await interaction.response.defer()
+    await interaction.followup.send(embed=_card(tg_commands.format_links(await _public("/api/v1/public/site"),
+                                                                         _site_url())))
+
+
+async def _upcoming():
+    news = await _public("/api/v1/public/news?limit=30")
+    tours = await _public("/api/v1/public/tournaments")
+    if news is None and tours is None:
+        return None
+    return tg_commands.upcoming(news, tours, int(time.time() * 1000))
+
+
+@bot.tree.command(name="events", description="Что скоро: ивенты и турниры — напомню в личку за 15 минут")
+async def events(interaction: discord.Interaction):
+    await interaction.response.defer()
+    items = await _upcoming()
+    if items is None:
+        await interaction.followup.send(tg_commands.DOWN)
+        return
+    site = await _public("/api/v1/public/site") or {}
+    now = int(time.time() * 1000)
+    view = discord.ui.View(timeout=None)
+    for it in [i for i in items if i["at"] > now][:5]:
+        view.add_item(discord.ui.Button(label=f"Напомнить: {it['title'][:60]}", custom_id=reminders.button_data(it),
+                                        style=discord.ButtonStyle.secondary))
+    text = tg_commands.format_events(items, now, _site_url(), site.get("schedule") or "")
+    await interaction.followup.send(embed=_card(text, "event"), view=view)
+
+
+REMIND_REPLY = {"added": "Готово — напишу в личку за 15 минут до начала: «{t}».", "again": "Уже напоминаю про «{t}».",
+                "past": "«{t}» уже началось — заходи: лаунчер → «Играть».",
+                "full": "Слишком много напоминаний — дождитесь ближайших.",
+                "gone": "Этого события больше нет в расписании — список: /events"}
+
+
+@bot.listen("on_interaction")
+async def remind_buttons(interaction: discord.Interaction):
+    """Кнопки «Напомнить» под /events (custom_id rem:<n|t>:<id>): время берём из core, не из кнопки."""
+    if interaction.type != discord.InteractionType.component:
+        return
+    parsed = reminders.parse_button(str((interaction.data or {}).get("custom_id", "")))
+    if not parsed:
+        return
+    items = await _upcoming()
+    it = reminders.find(items or [], *parsed)
+    if items is None:
+        text = tg_commands.DOWN
+    elif not it:
+        text = REMIND_REPLY["gone"]
+    else:
+        book = reminders.load()
+        res = reminders.add(book, f"ds:{interaction.user.id}", it, int(time.time() * 1000))
+        reminders.save(book)
+        text = REMIND_REPLY[res].format(t=it["title"])
+    await interaction.response.send_message(text, ephemeral=True)
+
+
+async def reminders_loop():
+    """Раз в минуту: напоминания Discord (ds:<id>) — в личку; закрытая личка — молча пропускаем."""
+    await bot.wait_until_ready()
+    while True:
+        try:
+            if any(k.startswith("ds:") for k in reminders.load()):
+                items = await _upcoming()
+                now = int(time.time() * 1000)
+                book = reminders.load()  # заново и без await до save: книгу правит и Telegram-бот
+                if items is not None:
+                    reminders.reschedule(book, {(i["kind"], i["id"]): i["at"] for i in items})
+                due = reminders.due(book, now, "ds:")
+                reminders.save(book)
+                for who, r in due:
+                    try:
+                        user = bot.get_user(int(who[3:])) or await bot.fetch_user(int(who[3:]))
+                        await user.send(tg_commands.to_markdown(reminders.text(r, now, _site_url())))
+                    except (discord.Forbidden, discord.NotFound, discord.HTTPException) as e:
+                        log.info("[Discord] напоминание %s не доставлено: %s", who, e)
+        except Exception as e:
+            log.error("[Discord] reminders loop error: %s", e)
+        await asyncio.sleep(60)
+
 
 async def update_match_embed():
     sr = await api_get("/api/v1/network/status")
@@ -956,6 +1098,7 @@ async def clan_bridge_loop():
 
 
 async def start(shared_state):
+    asyncio.create_task(reminders_loop())
     asyncio.create_task(clan_bridge_loop())
     asyncio.create_task(countdown_loop())
     asyncio.create_task(news_post_loop())

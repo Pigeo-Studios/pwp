@@ -78,8 +78,8 @@
 
 | Где | Меню у «/» (`tg_commands`) | Ещё работает |
 |---|---|---|
-| Личка | `/start`, `/profile`, `/online`, `/quests`, `/password`, `/notify`, `/links`, `/help` | `/register`, `/login`, `/logout`, `/myid`, `/servers`, `/seeding`, `/rules` |
-| Группа (чат канала) | `/online`, `/seeding`, `/quests`, `/profile <ник>`, `/links`, `/rules` | `/help`, `/servers` |
+| Личка | `/start`, `/profile`, `/online`, `/quests`, `/top`, `/events`, `/password`, `/notify`, `/links`, `/help` | `/register`, `/login`, `/logout`, `/myid`, `/servers`, `/seeding`, `/rules` |
+| Группа (чат канала) | `/online`, `/seeding`, `/quests`, `/top`, `/events`, `/profile <ник>`, `/links`, `/rules` | `/help`, `/servers` |
 
 В группе аккаунтные команды (`/start`, `/register`, `/password`, `/notify`, `/login`, `/logout`, `/myid`)
 отвечают «Аккаунт и пароль — только в личке» с кнопкой-ссылкой на бота (с нужным `?start=`), ответ удаляется через
@@ -88,11 +88,27 @@
 
 Текст вне шага ввода — подсказка «Я понимаю кнопки и команды. Меню — /start», а не новая панель.
 
+- `/top [показатель] [срок]` — лидеры (публичное `/api/v1/public/leaders`): показатель `score|kills|kd|wins|revives|captures`
+  или по-русски («убийства», «подъёмы»…), срок `7|30|всё`, порядок любой; по умолчанию — очки за неделю. Ссылка «Вся
+  таблица на сайте» — `SITE_URL/#top`.
+- `/events` — ближайшие ивенты (новости с тегом `event` и `startsAt`) и турниры, время по МСК; под каждым будущим —
+  кнопка «⏰ Напомнить» (`rem:<n|t>:<id>`): бот пишет за 15 минут до начала (`bots/reminders.py`, книга
+  `reminders.json`; время всегда берётся из core, перенос подхватывается). Напоминание приходит со звуком и ночью.
+- `/profile` — под ответом кнопка «🌐 Профиль на сайте».
+- Ссылки с сайта: `t.me/<бот>?start=remind_n<id>` / `remind_t<id>` — записать напоминание, `?start=p_<ник>` — профиль;
+  меню `/start` в этих случаях не рисуется.
+- Discord-бот отвечает теми же текстами (`tg_commands.to_markdown`): `/top by days`, `/profile`, `/quests`, `/seeding`,
+  `/servers`, `/links`, `/events` (кнопки «Напомнить» — напоминание в личку Discord).
+
 ## 4. Уведомления в личку
 
 `🔔 Уведомления` / `/notify`:
 - **Сбор на бой** — тот же призыв, что в чат (`seeding_call`), лично, не чаще раза в 3 ч на человека.
+- **Бой начался** — лобби ушло в матч (`/public/seeding`: появился `match`), не чаще раза в 2 ч.
 - **Сессии по расписанию** — флаги шедулера: за час до старта, при запуске сервера и «бой идёт».
+- **Новости** — те же новости, что бот шлёт в канал (флаг `notifyTg`), старые при первом запуске не приходят.
+
+С 23:00 до 10:00 МСК подписки приходят без звука (`subs.quiet`), напоминания об ивентах — со звуком.
 
 Всегда, без подписки (шлёт core через папку команд ботов, `BotOutbox`): код входа в лаунчер, «вход с нового IP» с
 кнопками «✅ Это я / ❌ Не я», бан с причиной и сроком, разбан. Заблокировал бота — отписывается от всего сам.
@@ -128,9 +144,10 @@
 | Подписки (`notify_subs.json`) | `bots/auth_handlers/subs.py` |
 | Админ-экран | `bots/auth_handlers/screens/admin.py` |
 | Регистрация обработчиков, группы, рассылки | `bots/telegram_bot.py` |
-| Меню команд, публичные тексты | `bots/tg_commands.py` |
+| Меню команд, публичные тексты (и для Discord — `to_markdown`) | `bots/tg_commands.py` |
+| Напоминания об ивентах (`reminders.json`, общая книга TG и DS) | `bots/reminders.py` |
 | Описание, короткое описание, меню команд (Bot API) | `bots/tg_profile.py` + `community_texts/tg_bot_profile.md` |
-| Тесты | `bots/test_tg_account.py`, `bots/test_tg_flow.py` |
+| Тесты | `bots/test_tg_account.py`, `bots/test_tg_flow.py`, `bots/test_reminders.py` |
 
 ## 8. Что проверить руками (владельцу)
 

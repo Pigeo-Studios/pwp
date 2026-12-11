@@ -250,17 +250,23 @@ def password_changed(stolen=False, generated=False):
 
 
 def notify(subs):
-    """subs — {"seeding": bool, "session": bool}."""
+    """subs — {"seeding": bool, "session": bool, "news": bool, "match": bool}."""
     def mark(on):
         return "✅" if on else "▫️"
     return ("🔔 <b>Уведомления</b>\n\n"
             f"{mark(subs.get('seeding'))} <b>Сбор на бой</b> — когда до боя не хватает нескольких человек "
             "(не чаще раза в 3 часа).\n"
+            f"{mark(subs.get('match'))} <b>Бой начался</b> — лобби ушло в матч, можно зайти в идущий бой "
+            "(не чаще раза в 2 часа).\n"
             f"{mark(subs.get('session'))} <b>Сессии по расписанию</b> — за час до старта и когда сервер "
-            "запустился.\n\n"
+            "запустился.\n"
+            f"{mark(subs.get('news'))} <b>Новости</b> — обновления и ивенты, как в канале.\n\n"
+            "С 23:00 до 10:00 МСК приходят без звука. Напоминания об ивентах — кнопкой в /events.\n"
             "Код входа, «вход с нового IP», бан и разбан приходят всегда."), \
-        [[(f"{mark(subs.get('seeding'))} Сбор на бой", "notify:toggle:seeding")],
-         [(f"{mark(subs.get('session'))} Сессии по расписанию", "notify:toggle:session")],
+        [[(f"{mark(subs.get('seeding'))} Сбор на бой", "notify:toggle:seeding"),
+          (f"{mark(subs.get('match'))} Бой начался", "notify:toggle:match")],
+         [(f"{mark(subs.get('session'))} Сессии", "notify:toggle:session"),
+          (f"{mark(subs.get('news'))} Новости", "notify:toggle:news")],
          [("🏠 Меню", HOME)]]
 
 

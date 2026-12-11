@@ -135,6 +135,7 @@ public class CoreApplication {
         new TournamentController(app); // турниры (docs/SOCIAL_PLAN.md)
         new com.pwp.core.api.SocialController(app); // друзья, ЛС, настройки сообщества (docs/SOCIAL_PLAN.md §6)
         new PublicController(app);
+        new SiteController(app); // гайды, матч, топ за период, превью для шаринга (docs/SITE_BOTS_PLAN.md)
         new NewsController(app);
         new ProgressController(app);
         new com.pwp.core.api.CosmeticAdminController(app); // этап 8: Арсенал, выдача косметики админом
@@ -335,6 +336,8 @@ public class CoreApplication {
         public String telegramUrl = "https://t.me/PROJECTWARFAREPIGEO";
         public String botUrl = "";
         public String schedule = "";
+        /** Адрес сайта для страниц-превью {@code /p/<ник>} (Open Graph): {@code https://…}; пусто — из запроса. */
+        public String url = "";
     }
 
     /** Ночной бэкап БД (этап 10a). mysqldump пусто — ищется XAMPP, затем mysqldump/mariadb-dump в PATH. */

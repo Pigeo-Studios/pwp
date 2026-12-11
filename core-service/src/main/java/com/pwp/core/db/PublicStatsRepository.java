@@ -76,7 +76,7 @@ public final class PublicStatsRepository {
     static String lastMatchesSql(String idColumn) {
         return "SELECT mh.map_name, mh.mode, mh.winner, mh.ended_at,"
                 + " mh.duration_seconds, mp.team, mp.kills, mp.deaths, mp.assists, mp.score, mp.revives,"
-                + " mp.captures, mp.role FROM match_players mp JOIN match_history mh ON mh." + idColumn
+                + " mp.captures, mp.role, mh." + idColumn + " FROM match_players mp JOIN match_history mh ON mh." + idColumn
                 + " = mp.match_id WHERE mp.uuid = ? AND " + countedMode("mh.mode")
                 + " ORDER BY mh." + idColumn + " DESC LIMIT ?";
     }
@@ -170,6 +170,7 @@ public final class PublicStatsRepository {
                     m.put("revives", rs.getInt(11));
                     m.put("captures", rs.getInt(12));
                     m.put("role", rs.getString(13));
+                    m.put("id", rs.getLong(14)); // страница матча #match/<id>
                     out.add(m);
                 }
             }

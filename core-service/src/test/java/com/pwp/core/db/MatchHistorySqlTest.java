@@ -24,7 +24,10 @@ class MatchHistorySqlTest {
                 PublicStatsRepository.recentMatchesSql(id),
                 PublicStatsRepository.recentPlayersSql(id),
                 PublicStatsRepository.lastMatchesSql(id),
-                PublicStatsRepository.roleCountsSql(id));
+                PublicStatsRepository.roleCountsSql(id),
+                SiteRepository.leaderRowsSql(id, true),
+                SiteRepository.matchSql(id),
+                SiteRepository.recentSql(id));
     }
 
     /** Разминка и стрельбище не идут в статистику; удержание (D1/D7) их считает — человек играл. */
@@ -36,7 +39,10 @@ class MatchHistorySqlTest {
                 PublicStatsRepository.recentMatchesSql("match_id"),
                 PublicStatsRepository.recentPlayersSql("match_id"),
                 PublicStatsRepository.lastMatchesSql("match_id"),
-                PublicStatsRepository.roleCountsSql("match_id"))) {
+                PublicStatsRepository.roleCountsSql("match_id"),
+                SiteRepository.leaderRowsSql("match_id", false),
+                SiteRepository.matchSql("match_id"),
+                SiteRepository.recentSql("match_id"))) {
             assertTrue(sql.contains(filter), sql);
         }
         assertFalse(ProgressRepository.playedMatchesSql("match_id").contains(filter));
