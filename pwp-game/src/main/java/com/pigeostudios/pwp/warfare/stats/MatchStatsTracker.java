@@ -626,6 +626,16 @@ public class MatchStatsTracker {
         // матч с болванчиками — как без core: награды на экран, ничего не сохраняется
         boolean core = CoreApi.isConfigured() && (!testMatch || saveBots);
         Map<String, long[]> rewards = new HashMap<>();
+        // Coins всех игроков запрашиваем разом и ждём с общим сроком: по одному подряд зависший core держал
+        // экран наград до 5 с на каждого игрока
+        Map<String, java.util.concurrent.CompletableFuture<JsonObject>> coinCalls = new HashMap<>();
+        if (core) {
+            for (PlayerMatchStats ps : this.players.values()) {
+                if (!saveBots && botIds.contains(ps.uuid)) continue;
+                coinCalls.put(ps.uuid, coinsCall(ps, winner, durationSec));
+            }
+        }
+        long coinDeadline = com.pwp.api.time.GameClock.realMillis() + 8_000;
         for (PlayerMatchStats ps : this.players.values()) {
             if (!saveBots && botIds.contains(ps.uuid)) continue;
             boolean isWin = ps.team.equals(winner);
@@ -633,7 +643,7 @@ public class MatchStatsTracker {
             long base = XpRules.matchXp(score, durationSec / 60, isWin);
             long xp = com.pwp.api.social.FriendRules.withBonus(base, together.getOrDefault(ps.uuid, 0));
             if (xp > base) sendTogether(ps.uuid, (int) (xp - base));
-            long coins = core ? coinsFromCore(ps, winner, durationSec) : -1;
+            long coins = core ? coinsFromCore(coinCalls.get(ps.uuid), coinDeadline) : -1;
             if (coins < 0) coins = XpRules.fallbackCoins(score, isWin);
             rewards.put(ps.uuid, new long[] {xp, coins});
             sendRewards(ps.uuid, xp, coins, ps.assists);
@@ -741,27 +751,41 @@ public class MatchStatsTracker {
         o.addProperty("vehicleAssists", ps.vehicleAssists);
     }
 
-    /** Coins за матч по reward_config core; -1 — core не ответил. */
-    private static long coinsFromCore(PlayerMatchStats ps, String winner, int durationSec) {
+    /** Запрос Coins за матч по reward_config core. */
+    private static java.util.concurrent.CompletableFuture<JsonObject> coinsCall(
+            PlayerMatchStats ps, String winner, int durationSec) {
+        return CoreApi.calculateRewards(
+                ps.uuid,
+                ps.team,
+                winner,
+                ps.kills,
+                ps.assists,
+                ps.vehicleKills,
+                ps.captures,
+                ps.revives,
+                0,
+                durationSec / 60);
+    }
+
+    /** Coins из ответа core к сроку {@code deadline}; -1 — нет ответа. Только фоновый поток. */
+    private static long coinsFromCore(java.util.concurrent.CompletableFuture<JsonObject> call, long deadline) {
+        if (call == null) return -1;
         try {
-            JsonObject r = CoreApi.await(CoreApi.calculateRewards(
-                    ps.uuid,
-                    ps.team,
-                    winner,
-                    ps.kills,
-                    ps.assists,
-                    ps.vehicleKills,
-                    ps.captures,
-                    ps.revives,
-                    0,
-                    durationSec / 60));
+            long left = Math.max(1, deadline - com.pwp.api.time.GameClock.realMillis());
+            JsonObject r = call.get(left, java.util.concurrent.TimeUnit.MILLISECONDS);
             if (r != null && r.has("data"))
                 return Math.max(0, r.getAsJsonObject("data").get("coins").getAsLong());
-        } catch (RuntimeException e) {
-            log.warn("Coins для {}: core ответил не так ({}), считаем локально", ps.nickname, e.toString());
+        } catch (java.util.concurrent.TimeoutException e) {
+            log.warn("Coins: core-service не ответил к сроку, считаем локально");
+            return -1;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return -1;
+        } catch (java.util.concurrent.ExecutionException | RuntimeException e) {
+            log.warn("Coins: core ответил не так ({}), считаем локально", e.toString());
             return -1;
         }
-        log.warn("Coins для {} рассчитаны локально (core-service не ответил)", ps.nickname);
+        log.warn("Coins рассчитаны локально (core-service не ответил)");
         return -1;
     }
 
