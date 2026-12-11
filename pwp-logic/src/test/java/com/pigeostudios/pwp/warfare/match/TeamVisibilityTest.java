@@ -44,6 +44,8 @@ class TeamVisibilityTest {
         assertEquals(388, TeamVisibility.tickets("RED", 388, TeamVisibility.ALL));
         assertEquals("—", TeamVisibility.ticketsText(TeamVisibility.HIDDEN_TICKETS));
         assertEquals("0", TeamVisibility.ticketsText(0));
+        assertEquals("∞", TeamVisibility.ticketsText(com.pwp.api.match.GameModes.UNLIMITED_TICKETS));
+        assertEquals("9998", TeamVisibility.ticketsText(9998));
     }
 
     @Test

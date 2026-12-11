@@ -76,6 +76,42 @@ public final class PlayerLifecycleEvents {
         return "Unknown";
     }
 
+    private static boolean hasSide(ServerPlayer player) {
+        String t = player.getTeam() != null ? player.getTeam().getName() : "";
+        return t.equalsIgnoreCase("Blue") || t.equalsIgnoreCase("Red");
+    }
+
+    /**
+     * Игрок без команды входит в точку появления мира, а у карт матча она бывает под рельефом (y = −64): он падал в
+     * пустоту, умирал и вместо выбора команды видел экран смерти. Ставим его на поверхность в той же колонке.
+     */
+    private static void liftToSurface(ServerPlayer player, ServerLevel level) {
+        if (!com.pwp.api.ServerRole.isMatchServer()) return;
+        BlockPos at = player.blockPosition();
+        level.getChunk(at.getX() >> 4, at.getZ() >> 4);
+        int top = level.getHeight(
+                net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, at.getX(), at.getZ());
+        if (top > level.getMinBuildHeight() && player.getY() < top) {
+            player.teleportTo(at.getX() + 0.5, top, at.getZ() + 0.5);
+        }
+    }
+
+    /** До выбора команды игрок в матче не участвует: урон по нему не проходит (кроме {@code /kill}). */
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onTeamlessAttack(net.minecraftforge.event.entity.living.LivingAttackEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player) || !com.pwp.api.ServerRole.isMatchServer()) return;
+        if (com.pwp.api.bot.Bots.isBot(player) || hasSide(player)) return;
+        if (event.getSource().is(net.minecraft.world.damagesource.DamageTypes.GENERIC_KILL)) return;
+        event.setCanceled(true);
+        // падение в пустоту урон уже не остановит — вернуть на поверхность
+        if (player.getY() < player.serverLevel().getMinBuildHeight()) {
+            player.fallDistance = 0F;
+            BlockPos spawn = player.serverLevel().getSharedSpawnPos();
+            player.teleportTo(spawn.getX() + 0.5, spawn.getY(), spawn.getZ() + 0.5);
+            liftToSurface(player, player.serverLevel());
+        }
+    }
+
     @SubscribeEvent
     public static void onPlayerLoggedIn(PlayerLoggedInEvent event) {
         if (!event.getEntity().level().isClientSide) {
@@ -99,6 +135,7 @@ public final class PlayerLifecycleEvents {
             String teamName = player.getTeam() != null ? player.getTeam().getName() : "";
             if (!teamName.equalsIgnoreCase("Blue") && !teamName.equalsIgnoreCase("Red")) {
                 player.setGameMode(GameType.ADVENTURE);
+                liftToSurface(player, level);
                 // экран выбора команды открывается сам (ClientStaging), клавиша в тексте не нужна
                 player.sendSystemMessage(
                         Component.translatable("pwpwarfare.team.choose").withStyle(ChatFormatting.GOLD));

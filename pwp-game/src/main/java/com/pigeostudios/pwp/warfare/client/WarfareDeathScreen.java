@@ -125,7 +125,13 @@ public class WarfareDeathScreen extends Screen {
             deployOpened = true;
             ClientData.deathFadePlayed = true;
             ClientData.deployRequested = true;
-            Minecraft.getInstance().setScreen(new DeployScreen());
+            // без команды деплоиться некуда: сначала выбор стороны, деплой откроется после него (ClientStaging)
+            boolean matchServer = !ClientData.blueSpawns.isEmpty() || !ClientData.redSpawns.isEmpty();
+            Minecraft.getInstance()
+                    .setScreen(
+                            matchServer && !ClientStaging.hasTeam()
+                                    ? new com.pigeostudios.pwp.warfare.client.gui.TeamSelectionScreen()
+                                    : new DeployScreen());
         }
     }
 

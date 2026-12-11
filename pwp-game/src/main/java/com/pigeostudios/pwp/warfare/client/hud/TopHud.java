@@ -386,8 +386,11 @@ public final class TopHud {
         int x = bw / 2 - total / 2;
         int h = WTheme.TOP_SCORE_H;
         // чужие тикеты сервер не шлёт (креатив/спектатор без прав модератора): прочерк, без плавной смены
-        boolean blueHidden = m.blueTickets == TeamVisibility.HIDDEN_TICKETS;
-        boolean redHidden = m.redTickets == TeamVisibility.HIDDEN_TICKETS;
+        // безлимит («Разминка») — тоже готовой надписью «∞», считать нечего
+        boolean blueHidden = m.blueTickets == TeamVisibility.HIDDEN_TICKETS
+                || m.blueTickets >= com.pwp.api.match.GameModes.UNLIMITED_TICKETS;
+        boolean redHidden = m.redTickets == TeamVisibility.HIDDEN_TICKETS
+                || m.redTickets >= com.pwp.api.match.GameModes.UNLIMITED_TICKETS;
         blueShown = blueHidden ? Float.NaN : tween(blueShown, m.blueTickets, dt);
         redShown = redHidden ? Float.NaN : tween(redShown, m.redTickets, dt);
         String blueText = blueHidden ? TeamVisibility.ticketsText(m.blueTickets) : blueNum.of(Math.round(blueShown));

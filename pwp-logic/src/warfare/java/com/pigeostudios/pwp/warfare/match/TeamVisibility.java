@@ -46,9 +46,11 @@ public final class TeamVisibility {
         return visible(ownerTeam, viewerKey) ? tickets : HIDDEN_TICKETS;
     }
 
-    /** Надпись тикетов на клиенте: скрытые — прочерк. */
+    /** Надпись тикетов на клиенте: скрытые — прочерк, безлимит («Разминка», «Стрельбище») — «∞», а не «9999». */
     public static String ticketsText(int tickets) {
-        return tickets == HIDDEN_TICKETS ? "—" : Integer.toString(tickets);
+        if (tickets == HIDDEN_TICKETS) return "—";
+        if (tickets >= com.pwp.api.match.GameModes.UNLIMITED_TICKETS) return "∞";
+        return Integer.toString(tickets);
     }
 
     /** "BLUE"/"RED" или null для пустого, "NEUTRAL", "NONE" и прочего. */
