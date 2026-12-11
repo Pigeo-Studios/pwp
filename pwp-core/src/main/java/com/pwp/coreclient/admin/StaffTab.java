@@ -473,6 +473,20 @@ public class StaffTab implements AdminTab {
         };
     }
 
+    /** Срок поля DURATION («30m», «1d», «perm») — словами на языке клиента. */
+    static Component durationText(String d) {
+        if (d.equalsIgnoreCase("perm")) return Component.translatable("pwp_core.staff.unit.perm");
+        if (d.length() < 2) return Component.literal(d);
+        int n = com.pwp.api.util.Parse.intOr(d.substring(0, d.length() - 1), -1);
+        if (n < 0) return Component.literal(d);
+        return switch (Character.toLowerCase(d.charAt(d.length() - 1))) {
+            case 'm' -> minutesText(n);
+            case 'h' -> minutesText(n * 60);
+            case 'd' -> minutesText(n * 1440);
+            default -> Component.literal(d);
+        };
+    }
+
     private static Component minutesText(int m) {
         if (m % 1440 == 0) return Component.translatable("pwp_core.staff.unit.days", m / 1440);
         if (m % 60 == 0) return Component.translatable("pwp_core.staff.unit.hours", m / 60);
@@ -584,6 +598,7 @@ public class StaffTab implements AdminTab {
                                             ? Component.translatable("pwp_core.staff.tpl.none")
                                             : Component.translatable("pwp_core.staff.tpl." + id)));
                 }
+                case "DURATION" -> f.control(label, cycle(fs.name(), fs.options(), StaffTab::durationText));
                 default -> f.control(
                         label,
                         cycle(

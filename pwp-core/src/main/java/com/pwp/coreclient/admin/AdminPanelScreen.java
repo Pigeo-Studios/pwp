@@ -98,6 +98,11 @@ public class AdminPanelScreen extends Screen implements AdminTab.Host {
         int catW = Math.max(Spacing.SETTING_CAT_MIN_W, Math.min(Spacing.SETTING_CAT_MAX_W, body.w() / 4));
         Rect[] cols = Flow.row(body, pad, Flow.Justify.START, catW, Flow.flex(1));
         int tabH = d == Fit.Density.COMPACT ? Spacing.MENU_BUTTON_H_COMPACT : Spacing.MENU_BUTTON_H;
+        // разделов много (у админа 9), а панель на GUI 3 низкая — кнопки ужимаются, чтобы последняя не вылезала
+        if (!specs.isEmpty()) {
+            int fit = (cols[0].h() + Spacing.XXS) / specs.size() - Spacing.XXS;
+            tabH = Math.max(font.lineHeight + 4, Math.min(tabH, fit));
+        }
         if (selected >= specs.size()) selected = 0;
         for (int i = 0; i < specs.size(); i++) {
             final int idx = i;
