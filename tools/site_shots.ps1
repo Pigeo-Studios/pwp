@@ -19,7 +19,7 @@ $profile = Join-Path $env:TEMP "pwp-site-shots"
 foreach ($s in $Sections) {
     foreach ($w in @(@{size = "375,2600"; tag = "phone"}, @{size = "1366,2200"; tag = "desk"})) {
         $file = Join-Path (Resolve-Path $Out) (($s -replace '[/#?]', '_') + "_" + $w.tag + ".png")
-        $url = if ($s.StartsWith("/")) { "$Base$s" } else { "$Base/#$s" }
+        $url = if ($s.StartsWith("/")) { "$Base$s" } else { "$Base/?nolive#$s" }
         # Chrome не сужает окно меньше ~500 px: телефон — через страницу-рамку стенда (/__phone?<раздел>), если она есть
         if ($w.tag -eq "phone" -and $Frame) { $url = "$Base/__phone?$s"; $w = @{size = "375,2600"; tag = "phone"} }
         Start-Process -FilePath $Chrome -Wait -ArgumentList '--headless=new', '--disable-gpu', '--hide-scrollbars',
