@@ -188,7 +188,7 @@ if not data:
         "server": {"host": "127.0.0.1", "port": 8080},
         "database": {"host": "127.0.0.1", "port": 3306, "name": "pwp_core", "user": "pwp",
                      "password": os.environ["DB_PASSWORD"], "poolSize": 10},
-        "api": {"keys": [os.environ["CORE_KEY"]], "rateLimitPerMinute": 600, "rateLimitPerMinuteAdmin": 6000,
+        "api": {"keys": [os.environ["CORE_KEY"]], "rateLimitPerMinute": 3000, "rateLimitPerMinuteAdmin": 6000,
                 "adminTelegramIds": ""},
         "launcher": {},
         "anticheat": {},
@@ -196,6 +196,11 @@ if not data:
         "beta": {"founderUntil": ""},
     }
 data.setdefault("server", {})["publicHost"] = domain  # оттуда клиент берёт скины
+# лимит ключа серверов: конец матча на 90+ игроков — ~5 запросов на игрока (XP, Coins, ранг, статистика) плюс
+# heartbeat лобби и матчей; при 500–600 в минуту хвост игроков оставался без наград (аудит 12.2026)
+api = data.setdefault("api", {})
+if int(api.get("rateLimitPerMinute", 0) or 0) < 3000:
+    api["rateLimitPerMinute"] = 3000
 for section, key, value in (
         ("launcher", "filesDir", f"{unix_root}/Pwpfiles"),
         ("anticheat", "screenshotDir", f"{unix_root}/anticheat-screenshots"),

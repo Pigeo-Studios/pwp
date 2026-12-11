@@ -351,7 +351,8 @@ public class CoreApplication {
 
     public static class ApiConfig {
         public String[] keys = {};
-        public int rateLimitPerMinute = 500;
+        /** Ключ серверов: конец матча на 90+ игроков — ~5 запросов на игрока плюс heartbeat (было 500 — хвост без наград). */
+        public int rateLimitPerMinute = 3000;
         public int rateLimitPerMinuteAdmin = 10;
         public String adminTelegramIds = "";
         public String[] rateLimitBypassKeys = {};

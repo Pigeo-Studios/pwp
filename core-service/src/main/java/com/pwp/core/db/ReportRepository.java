@@ -154,10 +154,14 @@ public final class ReportRepository {
 
     // ---------------------------------------------------------------- чтение
 
-    /** Обращения со статусом {@code status} (null — все) и id больше {@code afterId}, новые сверху. */
+    /**
+     * Обращения со статусом {@code status} (null — все) и id больше {@code afterId}. Без курсора — новые сверху
+     * (очереди F6 и сайта); с курсором — по возрастанию: лента бота забирает по {@code limit} без пропусков (раньше
+     * DESC отдавал 50 новейших, курсор прыгал на максимум и более старые новые жалобы терялись).
+     */
     public static List<Report> reports(String status, long afterId, int limit) throws SQLException {
         String sql = "SELECT * FROM player_reports WHERE id > ?" + (status == null ? "" : " AND status = ?")
-                + " ORDER BY id DESC LIMIT ?";
+                + (afterId > 0 ? " ORDER BY id ASC LIMIT ?" : " ORDER BY id DESC LIMIT ?");
         try (Connection c = DatabaseManager.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
             int i = 1;

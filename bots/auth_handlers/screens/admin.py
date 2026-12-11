@@ -1,6 +1,11 @@
+import logging
+
 from .base import Screen, btn, row, back_kb, back_cancel_kb, back_row
 from ..utils import api_call, api_get, admin_headers
 from ..session import State
+
+log = logging.getLogger(__name__)
+
 
 class AdminScreen(Screen):
     name = "admin"
@@ -173,6 +178,7 @@ class AdminScreen(Screen):
             count = 0
             for tid in ids:
                 try: await ctx.bot.send_message(tid, f"📢 <b>Рассылка</b>\n\n{session.admin_broadcast}", parse_mode="HTML"); count += 1
-                except: pass
+                except Exception as e:
+                    log.warning("рассылка: не доставлено %s: %s", tid, e)
             return f"✅ Разослано {count} пользователям.", back_kb()
         return f"❌ {r.get('error','')}", back_kb()

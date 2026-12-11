@@ -156,7 +156,8 @@ public class AdminController {
             }
             List<Long> tgIds = PlayerRepository.getTelegramIdsForBroadcast();
             PlayerRepository.log(req.adminUuid, "broadcast", com.pwp.core.auth.ClientIp.of(ctx), "sent to " + tgIds.size() + " users");
-            ctx.json(ApiResponse.ok(Map.of("recipient_count", tgIds.size())));
+            // рассылает бот: ему нужен список адресатов (раньше уходило только число — бот слал пустому списку)
+            ctx.json(ApiResponse.ok(Map.of("recipient_count", tgIds.size(), "telegram_ids", tgIds)));
         });
 
         app.post("/api/v1/admin/delete-account", ctx -> {
