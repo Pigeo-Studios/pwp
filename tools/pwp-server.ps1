@@ -6,7 +6,7 @@
   1. -Build: gradlew build (моды + тесты; reobf-гарантия внутри сборки).
   2. Берёт 4 jar: pwp-core, pwp-game, sbwchunkload, uncomplicated-fpv (форк, модуль pwp-fpv) — по одному свежему из build/libs.
   3. В каждой папке -Server: старые jar PWP (в т.ч. 11 бывших модов до слияния 25.11.2026) ПЕРЕНОСИТ
-     в mods_backup_<дата> (не удаляет), кладёт новые 3 jar; map_config.json карт — из репозитория maps\
+     в mods_backup_<дата> (хранит последние 10), кладёт новые 3 jar; map_config.json карт — из репозитория maps\
      (в папки карт, которые ищет лобби; старый — в maps_backup_<дата>).
   4. -Start: запускает run.bat первой папки (обычно лобби) в отдельном окне.
 
@@ -101,6 +101,16 @@ foreach ($dir in $Server) {
     foreach ($j in $new) { Copy-Item -LiteralPath $j.FullName -Destination $mods }
     Write-Host "  $dir : положены $($new.Name -join ', ')"
     Sync-MapConfigs $dir
+    # бэкапы прошлых деплоев: последние 10 (каждый — сотни МБ jar), имя с датой — сортировка по времени
+    foreach ($pattern in @((Join-Path $dir "mods_backup_*"), (Join-Path (Split-Path -Parent $dir) "maps_backup_*"))) {
+        $all = @(Get-ChildItem -Path $pattern -Directory -ErrorAction SilentlyContinue | Sort-Object Name)
+        if ($all.Count -gt 10) {
+            $all | Select-Object -First ($all.Count - 10) | ForEach-Object {
+                Remove-Item -LiteralPath $_.FullName -Recurse -Force
+                Write-Host "  убран старый бэкап $($_.FullName)"
+            }
+        }
+    }
 }
 
 if ($Start) {

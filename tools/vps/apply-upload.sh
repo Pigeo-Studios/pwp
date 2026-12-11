@@ -22,9 +22,19 @@ old_prefixes=(pwp-api- pwp-core-client- pwp-core-server- pwp-lobby- pwp-cosmetic
   pwp-movement- pwp-limits- pwp-blast-protection- pwp-drone- pwp-core- pwp-game- sbwchunkload- uncomplicated-fpv-)
 
 backup="$ROOT/backups/mods_$stamp"
-for side in lobby PWP-Server/match_template; do
+sides=(lobby PWP-Server/match_template)
+# 1) новые jar — рядом под временным именем: упадёт cp (диск, права) — старые на месте, сервер запустится как был
+for side in "${sides[@]}"; do
   mods="$ROOT/$side/mods"
   mkdir -p "$mods"
+  rm -f "$mods"/*.jar.new
+  for jar in "$STAGE"/mods/*.jar; do
+    cp "$jar" "$mods/${jar##*/}.new"
+  done
+done
+# 2) подмена — только mv в пределах диска: окно, когда лобби или копия шаблона видит неполный набор, — миллисекунды
+for side in "${sides[@]}"; do
+  mods="$ROOT/$side/mods"
   for jar in "$mods"/*.jar; do
     name="${jar##*/}"
     for prefix in "${old_prefixes[@]}"; do
@@ -35,7 +45,9 @@ for side in lobby PWP-Server/match_template; do
       fi
     done
   done
-  cp "$STAGE"/mods/*.jar "$mods/"
+  for jar in "$mods"/*.jar.new; do
+    mv "$jar" "${jar%.new}"
+  done
   echo "моды: $mods"
 done
 
@@ -47,6 +59,10 @@ if [ -f "$ROOT/core/core-service.jar" ]; then
 fi
 cp "$STAGE/core/core-service.jar" "$ROOT/core/core-service.jar.new"
 mv "$ROOT/core/core-service.jar.new" "$ROOT/core/core-service.jar"
+# версия для /api/v1/version (core читает из рабочего каталога; без них — «dev» и предупреждения в логе)
+for f in version.txt commit.txt changelog.txt; do
+  [ -f "$STAGE/core/$f" ] && cp "$STAGE/core/$f" "$ROOT/core/$f"
+done
 echo "core: $ROOT/core/core-service.jar"
 
 # карты: только map_config.json и прочее из репозитория, region/ не трогаем
@@ -88,6 +104,17 @@ if [ -d "$STAGE/code" ]; then
     fi
   fi
 fi
+
+# бэкапы прошлых выкладок: последние 10 jar-наборов и 10 копий map_config, остальное — прочь (рос диск)
+prune() {
+  local keep="$1"; shift
+  local dirs=("$@")  # glob уже раскрыт bash (nullglob, по имени = по времени)
+  local n=$(( ${#dirs[@]} - keep ))
+  local i
+  for (( i = 0; i < n; i++ )); do rm -rf -- "${dirs[$i]}"; done
+}
+prune 10 "$ROOT"/backups/mods_*/
+prune 10 "$ROOT"/backups/maps_*/
 
 case "$STAGE" in
   "$(cd "$ROOT" && pwd)"/staging/?*) cd / && rm -rf "$STAGE" ;;

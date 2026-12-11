@@ -68,6 +68,11 @@ if ($StageOnly) {
 foreach ($d in "mods", "core", "maps", "db", "code") { New-Item -ItemType Directory -Force -Path (Join-Path $stage $d) | Out-Null }
 foreach ($j in $mods) { Copy-Item -LiteralPath $j.FullName -Destination (Join-Path $stage "mods") }
 Copy-Item -LiteralPath $core.FullName -Destination (Join-Path $stage "core\core-service.jar")
+# версия core (/api/v1/version): файлы пишет сборка core-service (writeVersionFiles)
+foreach ($f in "version.txt", "commit.txt", "changelog.txt") {
+    $src = Join-Path $repo "core-service\$f"
+    if (Test-Path -LiteralPath $src) { Copy-Item -LiteralPath $src -Destination (Join-Path $stage "core\$f") }
+}
 
 # карты — папки maps\<карта> с map_config.json (киты и пулы техники потом — pwp_content.py push)
 Get-ChildItem (Join-Path $repo "maps") -Directory |
