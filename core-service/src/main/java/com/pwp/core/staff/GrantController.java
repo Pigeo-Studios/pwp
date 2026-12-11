@@ -187,8 +187,8 @@ public final class GrantController {
                     str(b, "skinId"),
                     ru,
                     str(b, "slotType").toUpperCase(Locale.ROOT),
-                    str(b, "weaponTag"),
                     str(b, "rarity").toUpperCase(Locale.ROOT),
+                    str(b, "weaponTag"),
                     str(b, "modelPath"),
                     price);
             String bad = CosmeticRules.validate(it);
