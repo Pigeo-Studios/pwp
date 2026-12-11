@@ -8,17 +8,14 @@
 отряда — белый). Имя файла — DeployData.kitIconFileName(имя кита); рисуют RoleGrid / SquadList /
 SquadListHud / KitListScreen / DeployScreen целой текстурой в нужный размер (UV нормированы).
 
-Как в Squad, группа роли видна по рамке, роль — по символу внутри (группы — DeployData.KIT_GROUP):
-  командиры (COMMANDER)  — щит:            officer — два шеврона, mechanic_officer — руль, pilot_officer — винт
-  пехота (INFANTRY)      — ромб:           rifleman — патрон, medic — крест, lmg — два патрона,
-                                           assault — двойной шеврон «вперёд»
-  специалисты (SPECIALIST) — круг:         grenadier — граната, marksman — оптика, sniper — перекрестье,
-                                           hmg — пулемёт на треноге, lat — прямая труба, hat — ракета с крупной БЧ,
-                                           sapper — мина, scout — бинокль
-  экипажи (CREWMAN)      — скруглённый квадрат: pilot — винт, mechanic — руль, drone_operator — квадрокоптер,
-                                           anti_air — ракета вверх
+Как в Squad: рамок нет, символ роли занимает всю ячейку (читается и в 10 GUI-пикселях строки отряда); группу
+показывает ряд сетки ролей (DeployData.KIT_GROUP), командира — звезда:
+  командиры   officer — звезда, mechanic_officer — руль + звезда, pilot_officer — винт + звезда
+  пехота      rifleman — автомат, medic — крест, lmg — пулемёт на сошках, assault — двойной шеврон «вперёд»
+  специалисты grenadier — выстрел ВОГ, marksman — автомат с оптикой, sniper — перекрестье, hmg — пулемёт на
+              треноге, lat — РПГ, hat — РПГ с крупной БЧ, sapper — мина, scout — бинокль
+  экипажи     pilot — винт, mechanic — руль, drone_operator — квадрокоптер, anti_air — ракета вверх
   none — перечёркнутый круг (роль не выбрана).
-Офицер и его экипаж делят символ (руль, винт), различаются рамкой: щит — командир.
 
 Фигуры — в дизайн-сетке 16x16 (как атласы UI: tools/generate_ui_textures.py), растеризация с суперсэмплингом.
 
@@ -66,35 +63,20 @@ def bullet(x0, y0, x1, y1):
     return union(rect(x0, tip, x1, y1), poly((x0, tip + 0.05), (x0 + w / 2, y0), (x1, tip + 0.05)))
 
 
-# ---------------------------------------------------------------- рамки групп (обводка 1.5)
+# ---------------------------------------------------------------- общие детали
 
-def _diamond(r):
-    return poly((8, 8 - r), (8 + r, 8), (8, 8 + r), (8 - r, 8))
-
-
-def frame_infantry():
-    return minus(_diamond(7.8), _diamond(6.0))
+def scale(shape, k, cx=8.0, cy=8.0):
+    return lambda x, y: shape(cx + (x - cx) / k, cy + (y - cy) / k)
 
 
-def frame_specialist():
-    return ring(8, 8, 6.1, 7.6)
+def star(cx, cy, R, r):
+    pts = []
+    for i in range(10):
+        a = -math.pi / 2 + i * math.pi / 5
+        rad = R if i % 2 == 0 else r
+        pts.append((cx + rad * math.cos(a), cy + rad * math.sin(a)))
+    return poly(*pts)
 
-
-def frame_crew():
-    return minus(rrect(0.6, 0.6, 15.4, 15.4, 3.2), rrect(2.1, 2.1, 13.9, 13.9, 2.0))
-
-
-def _shield(inset):
-    i = inset
-    return poly((1.0 + i, 0.6 + i), (15.0 - i, 0.6 + i), (15.0 - i, 8.4 - i * 0.2),
-                (8, 15.6 - i * 1.3), (1.0 + i, 8.4 - i * 0.2))
-
-
-def frame_leader():
-    return minus(_shield(0), _shield(1.5))
-
-
-# ---------------------------------------------------------------- символы
 
 def chevrons2(cy, w=5.2, h=2.6, t=1.6, gap=2.4):  # два шеврона остриём вверх
     parts = []
@@ -114,101 +96,121 @@ def rotor(cx, cy, r):  # винт: ступица и три лопасти
     return union(circle(cx, cy, 1.4), *blades)
 
 
+def big(shape):  # символ во всю ячейку
+    return scale(shape, 1.38)
+
+
+def crew_leader(shape):  # командир экипажа: символ экипажа + звезда в углу (вырез — чтобы не слиплась)
+    return union(minus(big(shape), circle(12.6, 3.4, 3.6)), star(12.6, 3.4, 3.0, 1.25))
+
+
+def _rifle():  # автомат стволом вправо
+    return union(rect(8.4, 7.3, 13.4, 8.1), rect(8.0, 7.0, 11.2, 8.7), rect(5.6, 6.8, 8.4, 9.0),
+                 poly((2.4, 7.2), (5.7, 6.9), (5.7, 9.0), (2.4, 10.2)),
+                 poly((7.0, 8.9), (8.4, 8.9), (9.2, 11.8), (7.8, 12.1)),
+                 poly((5.8, 8.9), (6.9, 8.9), (6.4, 10.8), (5.3, 10.8)),
+                 rect(12.5, 6.4, 13.1, 7.4))
+
+
+def _launcher(head):  # труба с раструбом, рукоятью и боевой частью
+    return rot(union(rect(4.0, 7.3, 10.4, 8.7), poly((4.0, 7.3), (2.4, 6.4), (2.4, 9.6), (4.0, 8.7)),
+                     head, rect(6.6, 8.7, 7.6, 10.8), rect(8.4, 6.3, 9.2, 7.4)), 8, 8, -25)
+
+
 # ---------------------------------------------------------------- роли
 
 def officer():
-    return union(frame_leader(), chevrons2(4.4))
+    return big(star(8, 8.3, 5.2, 2.1))
 
 
 def mechanic_officer():
-    return union(frame_leader(), wheel(8, 6.8, 3.7))
+    return crew_leader(wheel(8, 8, 4.6))
 
 
 def pilot_officer():
-    return union(frame_leader(), rotor(8, 6.9, 4.2))
+    return crew_leader(rotor(8, 8.4, 5.0))
 
 
 def rifleman():
-    return union(frame_infantry(), bullet(6.9, 3.6, 9.1, 12.4))
+    return big(rot(_rifle(), 8, 8, -28))
 
 
 def medic():
-    return union(frame_infantry(), rect(7.0, 3.6, 9.0, 12.4), rect(3.6, 7.0, 12.4, 9.0))
+    return big(union(rect(7.0, 3.6, 9.0, 12.4), rect(3.6, 7.0, 12.4, 9.0)))
 
 
-def lmg():
-    return union(frame_infantry(), bullet(5.4, 4.6, 7.4, 11.4), bullet(8.6, 4.6, 10.6, 11.4))
+def lmg():  # пулемёт на сошках с коробом
+    return big(union(rect(8.2, 6.6, 13.8, 7.6), rect(7.6, 6.2, 10.6, 8.2), rect(4.8, 5.9, 8.0, 8.6),
+                     poly((2.0, 6.3), (4.9, 6.0), (4.9, 8.5), (2.0, 9.6)), rect(5.6, 8.5, 8.6, 11.2),
+                     poly((4.2, 8.5), (5.2, 8.5), (4.8, 10.2), (3.8, 10.2)),
+                     line(11.6, 7.6, 10.4, 11.6, 1.0), line(11.6, 7.6, 13.0, 11.6, 1.0)))
 
 
 def assault():
-    return union(frame_infantry(), chevrons2(5.0, w=3.6, h=2.4, t=1.5, gap=2.8))
+    return big(chevrons2(4.6, w=4.4, h=2.8, t=1.7, gap=3.2))
 
 
-def grenadier():
-    body = minus(ellipse(7.6, 9.4, 3.1, 3.3), rect(4, 9.0, 11, 9.8))
-    return union(frame_specialist(), body, rect(6.6, 4.8, 8.8, 6.4), line(8.8, 5.0, 10.8, 8.0, 1.2))
+def grenadier():  # выстрел ВОГ
+    body = union(rrect(6.0, 6.4, 10.0, 12.8, 0.7), ellipse(8, 6.5, 2.0, 3.0))
+    return big(minus(body, rect(5.5, 9.8, 10.5, 10.5)))
 
 
-def marksman():
-    scope = union(rect(4.6, 7.1, 10.0, 8.9), poly((9.8, 7.1), (11.0, 5.6), (12.6, 5.6), (12.6, 10.4), (11.0, 10.4),
-                                                   (9.8, 8.9)),
-                  rect(3.4, 6.3, 4.8, 9.7), rect(6.6, 5.2, 8.2, 7.2))
-    return union(frame_specialist(), scope)
+def marksman():  # автомат с оптикой
+    scope = union(rect(6.0, 4.9, 10.4, 6.1), rect(5.4, 4.6, 6.4, 6.4), rect(10.0, 4.6, 11.0, 6.4),
+                  rect(7.0, 6.0, 7.8, 7.0), rect(9.0, 6.0, 9.8, 7.0))
+    return big(rot(union(_rifle(), scope), 8, 8.4, -20))
 
 
 def sniper():
-    hair = union(rect(7.3, 2.0, 8.7, 6.2), rect(7.3, 9.8, 8.7, 14.0), rect(2.0, 7.3, 6.2, 8.7),
-                 rect(9.8, 7.3, 14.0, 8.7), circle(8, 8, 1.1))
-    return union(frame_specialist(), hair)
+    return big(union(rect(7.3, 2.0, 8.7, 6.2), rect(7.3, 9.8, 8.7, 14.0), rect(2.0, 7.3, 6.2, 8.7),
+                     rect(9.8, 7.3, 14.0, 8.7), circle(8, 8, 1.1), ring(8, 8, 4.3, 5.1)))
 
 
 def hmg():
-    gun = union(rect(4.0, 5.6, 9.4, 7.8), rect(9.2, 6.1, 12.6, 7.3), rect(3.2, 5.8, 4.2, 7.6),
-                line(7.0, 7.6, 4.6, 11.6, 1.3), line(7.0, 7.6, 9.4, 11.6, 1.3))
-    return union(frame_specialist(), gun)
+    return big(union(rect(4.0, 5.6, 9.4, 7.8), rect(9.2, 6.1, 12.6, 7.3), rect(3.2, 5.8, 4.2, 7.6),
+                     line(7.0, 7.6, 4.6, 11.6, 1.3), line(7.0, 7.6, 9.4, 11.6, 1.3)))
 
 
 def lat():
-    tube = union(rect(3.4, 6.9, 12.6, 9.1), rect(8.4, 5.4, 9.6, 7.0), rect(5.6, 9.1, 6.8, 11.0))
-    return union(frame_specialist(), tube)
+    return big(_launcher(poly((10.3, 7.1), (11.6, 6.2), (13.8, 8.0), (11.6, 9.8), (10.3, 8.9))))
 
 
-def hat():
-    rpg = union(rect(3.2, 7.4, 8.6, 8.6), poly((8.4, 7.6), (9.4, 5.6), (11.0, 5.8), (12.9, 8.0), (11.0, 10.2),
-                                              (9.4, 10.4), (8.4, 8.4)), rect(5.2, 8.6, 6.4, 10.6))
-    return union(frame_specialist(), rot(rpg, 8, 8, -30))
+def hat():  # та же труба, боевая часть вдвое крупнее (тандем)
+    head = union(poly((10.2, 6.6), (11.4, 5.0), (12.6, 5.0), (14.6, 8.0), (12.6, 11.0), (11.4, 11.0), (10.2, 9.4)),
+                 rect(9.4, 6.2, 10.4, 9.8))
+    return big(scale(_launcher(head), 0.92))
 
 
 def sapper():
     dome = lambda x, y: ((x - 8) / 4.6) ** 2 + ((y - 9.6) / 3.2) ** 2 <= 1 and y <= 9.6
-    return union(frame_specialist(), dome, rect(6.9, 5.2, 9.1, 6.8), rect(3.6, 9.6, 12.4, 10.8))
+    return big(scale(union(dome, rect(6.9, 5.2, 9.1, 6.8), rect(3.6, 9.6, 12.4, 10.8)), 1.0, 8, 8.4))
 
 
 def scout():
     left = union(rect(4.0, 7.0, 7.4, 11.6), rect(4.6, 4.6, 6.8, 7.2))
     right = union(rect(8.6, 7.0, 12.0, 11.6), rect(9.2, 4.6, 11.4, 7.2))
-    return union(frame_specialist(), left, right, rect(7.2, 7.6, 8.8, 9.4))
+    return big(union(left, right, rect(7.2, 7.6, 8.8, 9.4)))
 
 
 def pilot():
-    return union(frame_crew(), rotor(8, 8, 5.0))
+    return big(rotor(8, 8.4, 5.0))
 
 
 def mechanic():
-    return union(frame_crew(), wheel(8, 8, 4.6))
+    return big(wheel(8, 8, 4.6))
 
 
 def drone_operator():
     arms = union(line(4.6, 4.6, 11.4, 11.4, 1.3), line(11.4, 4.6, 4.6, 11.4, 1.3), rect(6.8, 6.8, 9.2, 9.2))
     rotors = union(*[ring(cx, cy, 0.7, 1.9) for cx in (4.8, 11.2) for cy in (4.8, 11.2)])
-    return union(frame_crew(), arms, rotors)
+    return big(union(arms, rotors))
 
 
 def anti_air():
     missile = union(poly((6.8, 5.6), (8, 3.0), (9.2, 5.6)), rect(6.8, 5.4, 9.2, 11.0),
                     poly((6.8, 8.6), (5.0, 10.8), (5.0, 12.4), (6.8, 11.6)),
                     poly((9.2, 8.6), (11.0, 10.8), (11.0, 12.4), (9.2, 11.6)))
-    return union(frame_crew(), missile, poly((7.0, 11.8), (9.0, 11.8), (8, 13.4)))
+    return big(union(missile, poly((7.0, 11.8), (9.0, 11.8), (8, 13.4))))
 
 
 def none():  # роль не выбрана: перечёркнутый круг
@@ -230,7 +232,7 @@ def main():
     for name, fn in KITS.items():
         px = K.rasterize(fn(), SIZE, COLOR)
         filled = sum(1 for row in px for p in row if p[3] >= 128)
-        assert SIZE * SIZE // 12 < filled < SIZE * SIZE * 11 // 12, f"{name}: {filled} px"
+        assert SIZE * SIZE // 16 < filled < SIZE * SIZE * 11 // 12, f"{name}: {filled} px"
         path = os.path.join(OUT, name + ".png")
         K.write_png(path, SIZE, SIZE, px)
     print(f"OK kits: {len(KITS)} x {SIZE}x{SIZE} -> {os.path.relpath(OUT, BASE)}")
