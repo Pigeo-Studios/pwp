@@ -349,9 +349,10 @@ public class CaseScreen extends Screen {
         int y = body.bottom() - btnH;
         int x = body.centerX() - w / 2;
         UIButton equip = new UIButton(Component.translatable("pwp_cosmetics.case.equip"), () -> {
-                    source.equip(drop.itemUuid().isEmpty()
-                            ? drop.loot().skinId()
-                            : drop.loot().skinId() + "|" + drop.itemUuid());
+                    source.equip(
+                            drop.itemUuid().isEmpty()
+                                    ? drop.loot().skinId()
+                                    : drop.loot().skinId() + "|" + drop.itemUuid());
                     UIToast.show(Component.translatable("pwp_cosmetics.status.equipping"), UIToast.Kind.INFO);
                 })
                 .style(UIButton.Style.ACCENT)

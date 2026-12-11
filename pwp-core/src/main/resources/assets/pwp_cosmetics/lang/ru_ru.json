@@ -68,6 +68,7 @@
     "pwp_cosmetics.arsenal.equip": "Надеть",
     "pwp_cosmetics.arsenal.unequip": "Снять",
     "pwp_cosmetics.arsenal.buy": "Купить за %s Coins",
+    "pwp_cosmetics.arsenal.buy_short": "Купить · %s",
     "pwp_cosmetics.arsenal.locked": "Ещё не получено",
     "pwp_cosmetics.arsenal.pick": "Выберите предмет в сетке",
     "pwp_cosmetics.arsenal.seen_as": "Так вас видят другие:",
