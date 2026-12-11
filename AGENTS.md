@@ -259,7 +259,7 @@ PWP — «Squad в Minecraft» (Forge 1.20.1: сборка против 47.3.0, 
   проверь отделки; узор 3D — цвет кубиков `TaczCubeTintMixin` по `GunFinish.cube` в системе модели (смещения костей);
   VBO-меш TaCZ вне первого лица для ствола с отделкой пропускается). Узор по умолчанию запекается в текстуру по
   текселям в системе модели — `FinishBake` (pwp-logic `warfare/finish`: план развёртки, режим кубика BAKED/TINT/FOLLOW,
-  износ по открытым кромкам; фон-поток, кэш по байтам GPU в `GunFinishTextures`), цвет кубиков остаётся «бедным»
+  износ по открытым кромкам; фон-поток, кэш по байтам GPU в `GunFinishTextures`), цвет кубиков остаётся «палитровым»
   кубикам и ★-анимированным; узор экземпляра — NBT `PwpFinishSeed` (`GunFinish.seedShift`). Точки TaCZ сверяет
   `GunFinishHooks` (строка в логе клиента при старте), лист без игры — `FinishPreview`; решение — `docs/COSMETICS_DESIGN.md`.
   Выключатели: `gunFinishBake` (новый путь) и `gunFinishes` в `pwpwarfare-common.toml` (выключить до денег без «да» авторов паков).
