@@ -277,7 +277,7 @@ public final class WTheme {
     public static final int RADIAL2_ICON = 16;
 
     public static final int RADIAL2_ICON_BIG = 24;
-    public static final int RADIAL2_BIG_RING = 40;
+    public static final int RADIAL2_BIG_RING = 32;
     /** Белое кольцо по внутреннему краю: толщина и разрыв на границе секторов (градусы). */
     public static final int RADIAL2_RING_W = 2;
 

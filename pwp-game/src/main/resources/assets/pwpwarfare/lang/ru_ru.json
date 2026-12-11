@@ -2243,7 +2243,7 @@
     "gui.pwpwarfare.lobby_range.mode.vehicles": "Техника",
     "gui.pwpwarfare.lobby_range.zone.hub": "Хаб",
     "gui.pwpwarfare.lobby_range.zone.hub.desc": "Здесь ждут матч",
-    "gui.pwpwarfare.lobby_range.zone.infantry": "Пехотное стрельбище",
+    "gui.pwpwarfare.lobby_range.zone.infantry": "Стрельбище",
     "gui.pwpwarfare.lobby_range.zone.infantry.desc": "16 дорожек, 25–200 м",
     "gui.pwpwarfare.lobby_range.zone.tanks": "Танкодром",
     "gui.pwpwarfare.lobby_range.zone.tanks.desc": "Трасса и мишени",
