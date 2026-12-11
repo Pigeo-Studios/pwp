@@ -62,6 +62,9 @@ mortar_y command mortar
 mine_g friendly mine
 mine_r enemy mine mine_x
 mine_y command mine
+fire_mission_g friendly fire_mission
+fire_mission_r enemy fire_mission fire_mission_x
+fire_mission_y command fire_mission
 fob_g friendly fob
 fob_r enemy fob fob_x
 fob_y command fob

@@ -189,7 +189,7 @@ public class PacketSaveFactionKit {
                         player,
                         () -> CoreApi.saveFactionKit(msg.faction, msg.kitName, kitPayload),
                         (online, saveResult) -> {
-                            if (saveResult == null) {
+                            if (!CoreApi.isSuccess(saveResult)) {
                                 LogUtils.getLogger()
                                         .warn("Core API save failed for faction kit {}/{}", msg.faction, msg.kitName);
                                 online.displayClientMessage(

@@ -40,7 +40,9 @@ import net.minecraftforge.items.IItemHandlerModifiable;
 // Строится лопатой (стадии 0-2), после постройки раз в секунду пополняет боезапас
 // M2/AGS и лоудаут техники в радиусе 10 блоков, чинит повреждённые предметы.
 // Готовая станция разбирается лопатой: при демонтаже стадии идут в обратном порядке,
-// по завершении возвращается 50 материалов в ближайший хаб команды
+// по завершении возвращается 50 материалов в ближайший хаб команды.
+// Спавн-бункер ФОБа (HabBlockEntity) — тот же каркас стройки/разбора/огня: наследник с другими крючками
+// (что делает целым, сколько возвращает разбор, мишень огня, звук).
 public class VehicleStationBlockEntity extends BlockEntity {
     public static final int MAX_PROGRESS = 3000;
     private int currentProgress = 0;
@@ -52,6 +54,31 @@ public class VehicleStationBlockEntity extends BlockEntity {
 
     public VehicleStationBlockEntity(BlockPos pos, BlockState state) {
         super((BlockEntityType) ModBlocks.VEHICLE_STATION_BE.get(), pos, state);
+    }
+
+    /** Для наследников (спавн-бункер): свой тип блок-сущности, тот же каркас стройки. */
+    protected VehicleStationBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
+        super(type, pos, state);
+    }
+
+    /** Мишень огня по постройке ({@code StructureFireEvents}). */
+    public StructureFire.Target fireTarget() {
+        return StructureFire.Target.VEHICLE_STATION;
+    }
+
+    /** Сколько стройки возвращает ФОБу полный разбор своими. */
+    protected int dismantleRefund() {
+        return 50;
+    }
+
+    /** Работа целой постройки раз в секунду (станция — ремонт и БК техники рядом). */
+    protected void tickWorking(Level level, BlockPos pos) {
+        tickResupply(level, pos, this);
+    }
+
+    /** Гудит ли целая постройка (звук станции). */
+    protected boolean hasWorkSound() {
+        return true;
     }
 
     public void addProgress() {
@@ -146,7 +173,7 @@ public class VehicleStationBlockEntity extends BlockEntity {
 
     public static void tick(Level level, BlockPos pos, BlockState state, VehicleStationBlockEntity entity) {
         if (level.isClientSide) {
-            if (com.pigeostudios.pwp.warfare.item.EntrenchingToolItem.isOperational(state)) {
+            if (entity.hasWorkSound() && com.pigeostudios.pwp.warfare.item.EntrenchingToolItem.isOperational(state)) {
                 entity.handleSoundClient();
             }
             return;
@@ -194,7 +221,7 @@ public class VehicleStationBlockEntity extends BlockEntity {
             return;
         }
 
-        tickResupply(level, pos, entity);
+        entity.tickWorking(level, pos);
     }
 
     // Строительство станции лопатой со сменой стадий
@@ -528,7 +555,7 @@ public class VehicleStationBlockEntity extends BlockEntity {
         }
     }
 
-    // Завершение разборки: возврат 50 материалов в ближайший хаб команды и удаление
+    // Завершение разборки: возврат стройки (dismantleRefund) в ближайший хаб команды и удаление
     private void handleDismantleComplete(Level level, BlockPos pos, BlockState state) {
         if (level.getBlockState(pos).isAir()) return;
         if (this.dismantleMultiplier >= 1.0F)
@@ -550,7 +577,7 @@ public class VehicleStationBlockEntity extends BlockEntity {
             }
 
             if (nearestHub != null && level.getBlockEntity(nearestHub) instanceof HubBlockEntity hub) {
-                hub.addMaterials(50);
+                hub.addMaterials(this.dismantleRefund());
             }
         }
 

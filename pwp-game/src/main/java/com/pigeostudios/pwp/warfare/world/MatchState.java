@@ -67,7 +67,7 @@ public final class MatchState {
     public int waitingTimer = 0;
     public boolean invasionSetupActive = false;
     public int invasionSetupTimer = 300;
-    /** Запросы артиллерии по командам, старые первыми ({@code ArtyRequests}). */
+    /** Запросы поддержки (арта, UAV, сброс, CAS) по командам, старые первыми ({@code SupportRequests}). */
     public final java.util.List<WarfareWorldData.ArtStrikeRequest> blueArtRequests = new java.util.ArrayList<>();
 
     public final java.util.List<WarfareWorldData.ArtStrikeRequest> redArtRequests = new java.util.ArrayList<>();
@@ -269,6 +269,7 @@ public final class MatchState {
             req.putLong("Pos", r.pos.asLong());
             req.putInt("Timer", r.timer);
             req.putInt("Squad", r.squadId);
+            req.putString("Kind", r.kind.name());
             list.add(req);
         }
         return list;
@@ -280,8 +281,10 @@ public final class MatchState {
             CompoundTag req = list.getCompound(i);
             WarfareWorldData.ArtStrikeRequest r =
                     new WarfareWorldData.ArtStrikeRequest(req.getString("Name"), BlockPos.of(req.getLong("Pos")));
-            r.timer = req.getInt("Timer");
+            // старые миры: окно было 10 минут, вида не было — артналёт (SupportRequests)
+            r.timer = com.pigeostudios.pwp.warfare.match.SupportRequests.savedTimer(req.getInt("Timer"));
             r.squadId = req.getInt("Squad");
+            r.kind = com.pigeostudios.pwp.warfare.match.SupportRequests.ofSaved(req.getString("Kind"));
             into.add(r);
         }
     }

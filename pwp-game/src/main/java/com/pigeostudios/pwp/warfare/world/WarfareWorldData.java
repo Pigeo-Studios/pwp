@@ -671,12 +671,16 @@ public class WarfareWorldData extends SavedData {
         }
     }
 
+    /** Запрос поддержки лидера отряда (имя класса и ключи NBT — прежние, от запроса арты). */
     public static class ArtStrikeRequest {
         public String requesterName;
         public BlockPos pos;
-        public int timer = com.pigeostudios.pwp.warfare.match.ArtyRequests.LIFE_TICKS;
+        public int timer = com.pigeostudios.pwp.warfare.match.SupportRequests.LIFE_TICKS;
         /** Отряд заказчика: у отряда не больше одного запроса. */
         public int squadId = -1;
+        /** Вид запроса поддержки (арта, UAV, сброс, CAS); старые миры — арта ({@code SupportRequests.ofSaved}). */
+        public com.pigeostudios.pwp.warfare.match.SupportRequests.Kind kind =
+                com.pigeostudios.pwp.warfare.match.SupportRequests.Kind.ARTILLERY;
 
         public ArtStrikeRequest(String name, BlockPos p) {
             this.requesterName = name;
@@ -875,6 +879,19 @@ public class WarfareWorldData extends SavedData {
         public int ammo;
         /** Кто поставил радио (uuid): очки «союзник появился на твоём ФОБе» и «ФОБ достроен». */
         public String owner = "";
+        /**
+         * Спавн-бункер ФОБа (HAB) — не сохраняется: каждую секунду сверяет {@code FobSpawnService} (ближайший свой
+         * бункер в радиусе стройки), клиенту — в {@code PacketSyncGameData}. null — бункера нет.
+         */
+        public BlockPos habPos;
+        /** Бункер целый (достроен и разбор не снял стадию). */
+        public boolean habBuilt;
+        /** Нужен ли этому ФОБу бункер ({@code FobSpawn.needsHab}). */
+        public boolean habNeeded;
+        /** Почему спавна нет — {@code FobSpawn.Reason.code}, 0 — можно. */
+        public int spawnReason;
+        /** Спавн уже сверяли после загрузки (первая сверка строк команде не шлёт). */
+        public boolean spawnChecked;
 
         public HubInfo(BlockPos pos, String team, boolean constructed, String dimension) {
             this.pos = pos;

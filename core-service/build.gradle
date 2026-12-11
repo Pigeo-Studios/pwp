@@ -69,3 +69,13 @@ task writeVersionFiles {
 }
 
 processResources.dependsOn writeVersionFiles
+
+// гайды игрокам (guide/*.md) — раздел «Гайды» сайта: GET /api/v1/public/guides (SiteController)
+processResources {
+    from(file('../guide')) { include '*.md'; into 'guides' }
+    inputs.dir(file('../guide'))
+    doLast {
+        def dir = new File(destinationDir, 'guides')
+        if (dir.exists()) new File(dir, 'index.txt').setText(dir.list().findAll { it.endsWith('.md') }.sort().join('\n'), 'UTF-8')
+    }
+}

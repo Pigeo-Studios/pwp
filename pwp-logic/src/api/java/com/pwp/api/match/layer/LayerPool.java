@@ -20,8 +20,10 @@ import java.util.Set;
  *   <li>В голосовании нет «Стычки» и «Разминки» ({@link GameModes#inVote}); слой в рамках онлайна ({@link
  *       Layer#fitsOnline}); «Плацдарм» — при онлайне не больше {@link GameModes#MICRO_MAX_PLAYERS}; сидинг — только
  *       малые слои. Фильтр, после которого не осталось ничего, не применяется (лучше бой, чем никакого).
- *   <li>Без повторов: последние {@code noRepeat} сыгранных слоёв не предлагаются; тот же «карта + режим», что в
- *       прошлый раз, — с весом в 4 раза меньше.
+ *   <li>Без повторов: последние {@code noRepeat} сыгранных слоёв не предлагаются; карта последних {@link
+ *       #MAP_NO_REPEAT} раундов (любой её слой) — тоже, как в Squad 10.3, если вариантов хватает (не хватает — запрет
+ *       ослабляется по одному раунду); тот же «карта + режим», что в прошлый раз, — с весом в 4 раза меньше. Фракции
+ *       без повторов — {@link FactionRotation}.
  *   <li>Разнообразие: до {@code options} вариантов случайно по весу; уже выбранный режим — вес /6, та же пара «карта +
  *       режим» — /12. Идёт событие и у него есть слой — он первым вариантом.
  * </ol>
@@ -33,6 +35,9 @@ public final class LayerPool {
     public static final int MAX_OPTIONS = 4;
     /** Сколько последних слоёв не предлагать снова. */
     public static final int DEFAULT_NO_REPEAT = 2;
+    /** Сколько раундов карта не повторяется (Squad 10.3). */
+    public static final int MAP_NO_REPEAT = 2;
+
     /** Сколько последних слоёв помнит лобби. */
     public static final int HISTORY = 10;
 
@@ -79,7 +84,7 @@ public final class LayerPool {
         }
         List<Layer> vote = votable(base, r);
         if (vote.isEmpty()) return List.of();
-        List<Layer> fresh = avoidRecent(vote, r.recent(), r.noRepeat());
+        List<Layer> fresh = avoidRecentMaps(avoidRecent(vote, r.recent(), r.noRepeat()), r, r.options());
         List<Layer> out = new ArrayList<>();
         for (Layer l : fresh) {
             if (l.event() != null && out.isEmpty()) out.add(l); // слой события — первым
@@ -194,6 +199,25 @@ public final class LayerPool {
             List<String> skip = recent.subList(0, k);
             List<Layer> out = filter(in, l -> !skip.contains(l.id()));
             if (!out.isEmpty()) return out;
+        }
+        return in;
+    }
+
+    /**
+     * Без карт последних {@link #MAP_NO_REPEAT} раундов, пока остаётся не меньше {@code want} слоёв (или хоть один,
+     * если и так меньше); иначе запрет ослабляется по одному раунду. Слой истории, которого больше нет, раунд
+     * занимает, но карты не запрещает.
+     */
+    static List<Layer> avoidRecentMaps(List<Layer> in, Request r, int want) {
+        int need = Math.max(1, Math.min(want, in.size()));
+        for (int k = Math.min(MAP_NO_REPEAT, r.recent().size()); k > 0; k--) {
+            Set<String> maps = new java.util.HashSet<>();
+            for (String id : r.recent().subList(0, k)) {
+                Layer l = find(r.layers(), id);
+                if (l != null) maps.add(l.map());
+            }
+            List<Layer> out = filter(in, l -> !maps.contains(l.map()));
+            if (out.size() >= need) return out;
         }
         return in;
     }

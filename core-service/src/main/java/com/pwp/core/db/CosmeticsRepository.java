@@ -76,13 +76,14 @@ public class CosmeticsRepository {
     }
 
     public static boolean equipItem(String uuid, String itemUuid, String slotType, String role) throws SQLException {
-        // Verify item belongs to this player (распылённое не надеть)
-        String checkSql =
-                "SELECT COUNT(*) FROM player_cosmetics WHERE item_uuid = ? AND player_uuid = ? AND salvaged_at IS NULL";
+        // предмет этого игрока, не распылён и того же слота (нож не встаёт в слот ствола)
+        String checkSql = "SELECT COUNT(*) FROM player_cosmetics WHERE item_uuid = ? AND player_uuid = ? "
+                + "AND salvaged_at IS NULL AND slot_type = ?";
         try (Connection c = DatabaseManager.getConnection();
              PreparedStatement ps = c.prepareStatement(checkSql)) {
             ps.setString(1, itemUuid);
             ps.setString(2, uuid);
+            ps.setString(3, slotType);
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next() && rs.getInt(1) == 0) return false;
             }

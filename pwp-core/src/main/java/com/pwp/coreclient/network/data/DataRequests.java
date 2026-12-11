@@ -111,7 +111,7 @@ public final class DataRequests {
         }
         JsonObject params = parse(player, type, paramsJson);
         ServerThread.guardedForPlayer(GUARD, type, player, () -> handler.fetch(player, params), (online, response) -> {
-            String json = handler.toJson(online, params, response);
+            String json = handler.toJson(online, params, unrejected(response));
             send(online, type, json);
         });
     }
@@ -131,7 +131,15 @@ public final class DataRequests {
         ServerThread.thenForPlayer(
                 handler.fetch(player, params),
                 player,
-                (online, response) -> send(online, type, handler.toJson(online, params, response)));
+                (online, response) -> send(online, type, handler.toJson(online, params, unrejected(response))));
+    }
+
+    /**
+     * Отказ core 4xx ({@link CoreApi#fromHttp}: {@code httpStatus}) обработчики данных видят как раньше — null, и
+     * клиент получает их запасной ответ ({@code {"data":[]}} …), а не объект без {@code data}.
+     */
+    static JsonObject unrejected(JsonObject response) {
+        return CoreApi.httpStatus(response) > 0 ? null : response;
     }
 
     /** Отправка ответа; слишком большой ответ заменяется пустым с ошибкой в логе (а не крашем канала). */

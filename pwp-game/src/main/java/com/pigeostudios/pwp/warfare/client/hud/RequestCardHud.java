@@ -53,7 +53,9 @@ public final class RequestCardHud {
         }
         switch (top) {
             case ART -> {
-                title = Component.translatable(K + "art");
+                title = m.artKind == com.pigeostudios.pwp.warfare.match.SupportRequests.Kind.ARTILLERY
+                        ? Component.translatable(K + "art")
+                        : Component.translatable(K + "support", Component.translatable(m.artKind.langKey()));
                 sub = Component.translatable(K + "art_sub", m.artFrom, m.artX, m.artZ);
             }
             case INVITE -> {

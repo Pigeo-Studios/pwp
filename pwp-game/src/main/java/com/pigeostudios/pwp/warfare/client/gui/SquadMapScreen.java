@@ -1069,7 +1069,7 @@ public class SquadMapScreen extends Screen {
     @Override
     public boolean mouseScrolled(double mx, double my, double d) {
         if (vehiclesOpen) return true;
-        if (map.artAim != null && map.artAim[2] == com.pigeostudios.pwp.warfare.match.ArtilleryPlan.RECT) {
+        if (map.artAim != null && com.pigeostudios.pwp.warfare.match.ArtilleryPlan.linear((byte) map.artAim[2])) {
             // ширина прямоугольника артналёта — колесом, шаг 5 блоков
             map.artAim[5] = Math.max(
                     com.pigeostudios.pwp.warfare.match.ArtilleryPlan.WIDTH_MIN,
@@ -1086,6 +1086,10 @@ public class SquadMapScreen extends Screen {
         var z = SquadMapRenderer.artZone(map.artAim);
         Component tab = com.pwp.coreclient.ui.KeyNames.of(
                 com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM.getOrCreate(org.lwjgl.glfw.GLFW.GLFW_KEY_TAB));
+        if (z.shape() == com.pigeostudios.pwp.warfare.match.ArtilleryPlan.CREEP) {
+            return Component.translatable(
+                    "gui.pwpwarfare.map.art_aim_creep", Math.round(z.length()), Math.round(z.size()), tab);
+        }
         return z.shape() == com.pigeostudios.pwp.warfare.match.ArtilleryPlan.RECT
                 ? Component.translatable(
                         "gui.pwpwarfare.map.art_aim_rect", Math.round(z.length()), Math.round(z.size()), tab)
@@ -1095,10 +1099,8 @@ public class SquadMapScreen extends Screen {
     @Override
     public boolean keyPressed(int k, int sc, int mod) {
         if (map.artAim != null && k == org.lwjgl.glfw.GLFW.GLFW_KEY_TAB) {
-            // форма артналёта: круг ↔ прямоугольник
-            map.artAim[2] = map.artAim[2] == com.pigeostudios.pwp.warfare.match.ArtilleryPlan.RECT
-                    ? com.pigeostudios.pwp.warfare.match.ArtilleryPlan.CIRCLE
-                    : com.pigeostudios.pwp.warfare.match.ArtilleryPlan.RECT;
+            // форма артналёта: круг → прямоугольник → ползущий огонь → круг
+            map.artAim[2] = com.pigeostudios.pwp.warfare.match.ArtilleryPlan.nextShape((byte) map.artAim[2]);
             return true;
         }
         // только Esc: прежнее «k == 50» (цифра 2) закрывало карту при наборе «2» в поле имени отряда — в Squad

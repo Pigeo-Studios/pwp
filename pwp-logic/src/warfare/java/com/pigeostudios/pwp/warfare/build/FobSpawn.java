@@ -30,6 +30,17 @@ public final class FobSpawn {
 
     public static final int MAX_RADIUS = 80;
 
+    /**
+     * Клетки, которые бункер занимает (смещения x, y, z от ядра): мешки вокруг 3×3 и крыша до полутора блоков — место
+     * должно быть свободно и на клиенте (макет красный), и на сервере. От поворота не зависит.
+     */
+    public static java.util.List<int[]> habFootprint() {
+        java.util.List<int[]> out = new java.util.ArrayList<>();
+        for (int y = 0; y <= 1; y++)
+            for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) out.add(new int[] {x, y, z});
+        return out;
+    }
+
     /** Почему на ФОБе нельзя появиться; {@link #code} — номер в пакете синхронизации (не менять). */
     public enum Reason {
         /** Бункера у ФОБа нет — лидеру поставить. */

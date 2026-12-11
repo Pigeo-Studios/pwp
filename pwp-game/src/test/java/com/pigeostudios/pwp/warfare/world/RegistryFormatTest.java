@@ -104,5 +104,22 @@ class RegistryFormatTest {
         assertEquals(1, r.hubs.size());
         assertEquals(new BlockPos(5, 6, 7), r.hubs.get(0).pos);
         assertEquals(1, r.blueRallies.size());
+        assertTrue(r.habs.isEmpty(), "старый сейв без бункеров");
+    }
+
+    @Test
+    void structureRegistryKeepsHabs() {
+        StructureRegistry s = new StructureRegistry();
+        s.habs.add(new WarfareWorldData.VehicleStationInfo(new BlockPos(8, 64, -3), "BLUE", "minecraft:overworld"));
+        CompoundTag tag = new CompoundTag();
+        s.save(tag);
+        assertTrue(tag.contains("Habs"));
+
+        StructureRegistry r = new StructureRegistry();
+        r.load(tag);
+        assertEquals(1, r.habs.size());
+        assertEquals(new BlockPos(8, 64, -3), r.habs.get(0).pos);
+        assertEquals("BLUE", r.habs.get(0).team);
+        assertTrue(r.vehicleStations.isEmpty(), "бункер — не станция техники");
     }
 }

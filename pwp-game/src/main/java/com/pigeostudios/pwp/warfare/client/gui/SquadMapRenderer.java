@@ -66,15 +66,17 @@ public class SquadMapRenderer {
     /** Прицеливание авиаудара командиром: центр (x,z) и азимут захода; null — не идёт. */
     public double[] casAim;
     /**
-     * Прицел артналёта командира: {x, z — центр/начало, форма (ArtilleryPlan.CIRCLE/RECT), x, z — курсор, ширина}.
+     * Прицел артналёта командира: {x, z — центр/начало, форма (ArtilleryPlan.CIRCLE/RECT/CREEP), x, z — курсор,
+     * ширина}.
      * null — не целится.
      */
     public double[] artAim;
 
     /** Зона из прицела: круг — радиус до курсора, прямоугольник — от начала к курсору (размеры приводит Zone). */
     public static com.pigeostudios.pwp.warfare.match.ArtilleryPlan.Zone artZone(double[] aim) {
-        if (aim[2] == com.pigeostudios.pwp.warfare.match.ArtilleryPlan.RECT) {
-            return com.pigeostudios.pwp.warfare.match.ArtilleryPlan.Zone.rect(aim[0], aim[1], aim[3], aim[4], aim[5]);
+        if (com.pigeostudios.pwp.warfare.match.ArtilleryPlan.linear((byte) aim[2])) {
+            return com.pigeostudios.pwp.warfare.match.ArtilleryPlan.Zone.of(
+                    (byte) aim[2], aim[0], aim[1], aim[3], aim[4], aim[5]);
         }
         return com.pigeostudios.pwp.warfare.match.ArtilleryPlan.Zone.circle(
                 aim[0], aim[1], Math.hypot(aim[3] - aim[0], aim[4] - aim[1]));
@@ -107,6 +109,12 @@ public class SquadMapRenderer {
             new ResourceLocation("pwpwarfare", "textures/gui/map_icons/main_base_selected.png");
     private static final ResourceLocation STATION_ICON =
             new ResourceLocation("pwpwarfare", "textures/gui/map_icons/vehicle_station.png");
+    /** Спавн-бункер ФОБа (HAB): значок генератора карты, {@code _g} — своя сторона, {@code _r} — чужая. */
+    private static final ResourceLocation HAB_ICON =
+            new ResourceLocation("pwpwarfare", "textures/gui/map_icons/hab_g.png");
+
+    private static final ResourceLocation HAB_ICON_ENEMY =
+            new ResourceLocation("pwpwarfare", "textures/gui/map_icons/hab_r.png");
     private static final ResourceLocation FLAG_NEUTRAL =
             new ResourceLocation("pwpwarfare", "textures/gui/flags/neutral.png");
     private static final ResourceLocation ICON_CIRCLE =
@@ -750,6 +758,10 @@ public class SquadMapRenderer {
             double[] a = c[i], b = c[(i + 1) % c.length];
             drawPathLine(g, toScreenX(a[0], cx), toScreenZ(a[1], cz), toScreenX(b[0], cx), toScreenZ(b[1], cz), color);
         }
+        // ползущий огонь: границы полос залпов поперёк хода огня
+        for (double[] e : z.bandEdges()) {
+            drawPathLine(g, toScreenX(e[0], cx), toScreenZ(e[1], cz), toScreenX(e[2], cx), toScreenZ(e[3], cz), color);
+        }
         if (!arrow) return;
         int x1 = toScreenX(z.x(), cx), y1 = toScreenZ(z.z(), cz);
         int x2 = toScreenX(z.ex(), cx), y2 = toScreenZ(z.ez(), cz);
@@ -894,6 +906,24 @@ public class SquadMapRenderer {
                 labels.block((int) sx - 6, (int) sy - 6, 12, 12);
                 // стройка и патроны ФОБа (как в Squad: два запаса, логистика возит оба)
                 supplyLabel(g, (int) sx, (int) sy, hub.materials, hub.ammo);
+            }
+        }
+
+        // спавн-бункеры ФОБов (FobSpawn): точка, у которой появляются бойцы
+        for (var hub : ClientData.clientHubs) {
+            if (hub.habPos == null) continue;
+            if (!hub.team.equalsIgnoreCase(myTeam) && !isObserver) continue;
+            float sx = (float) toScreenX(hub.habPos.getX() + 0.5, cx);
+            float sy = (float) toScreenZ(hub.habPos.getZ() + 0.5, cz);
+            if (inMap((int) sx, (int) sy)) {
+                ResourceLocation tex = hub.team.equalsIgnoreCase(myTeam) ? HAB_ICON : HAB_ICON_ENEMY;
+                setFilter(tex, true);
+                g.pose().pushPose();
+                g.pose().translate(sx, sy, 155);
+                RenderSystem.setShaderColor(1, 1, 1, 1);
+                g.blit(tex, -5, -5, 10, 10, 0, 0, 16, 16, 16, 16);
+                g.pose().popPose();
+                setFilter(tex, false);
             }
         }
 

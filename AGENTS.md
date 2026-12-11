@@ -114,6 +114,10 @@ PWP — «Squad в Minecraft» (Forge 1.20.1: сборка против 47.3.0, 
   Начисление, которое повторяют (запись матча, XP, Coins, статистика), — с заголовком `Idempotency-Key` (`api/Idempotency.PATHS`,
   ответ хранится 7 дней); мод повторяет такие запросы через `CoreApi.Retry` (общий бюджет на матч).
 - Сайт и веб-модерация — `core-service/src/main/resources/site/` (отдаёт core на `/` и `/admin/moderation`); только публичное API или `/api/v1/admin/*` с ключом, вывод — `textContent`.
+  Страницы сайта сверх статистики — `SiteController` (правила — `SitePages`, SQL — `SiteRepository`, тест `SitePagesTest`):
+  топ за период `/public/leaders`, бои `/public/matches`, `/public/match/{id}`, гайды `/public/guides[?q=]`/`guide/{id}`
+  (`guide/*.md` кладёт в jar `processResources`), превью для мессенджеров `/p/<ник>`, `/m/<id>`, `/n/<id>` (OG-мета,
+  адрес — `config.json → site.url`). Снимки сайта — `tools/site_shots.ps1` (`?nolive` глушит SSE, `-Frame` — телефон).
   Модерация одна — `/admin/moderation`: жалобы, баны, **античит** (детекты с фильтрами и вердиктом, кадры, сигнатуры,
   сессии, HWID-баны) и **карточка игрока** (`/api/v1/admin/player/{uuid}/card`, донат-тир, наказания, жалобы, баги);
   ссылки `#ac`, `#player/<uuid>`, `#find/<ник>` (F6 — `ModerationSite`, пульт — `OPENABLE`). Правила античита в core —
@@ -127,7 +131,9 @@ PWP — «Squad в Minecraft» (Forge 1.20.1: сборка против 47.3.0, 
   `cards.py` (чистые функции), ник/пароль/ошибки игроку — `rules.py` (= core `AccountRules`: ник = логин = ник в игре,
   3–16), шаг ввода — `session.py` (пароль на диск не пишется). Аккаунт — только в личке, в группе — «в личке».
   Регистрация — `/auth/register` по ключу бота (`acceptPrivacy` тем же запросом), новый пароль — `/auth/tg/set-password`
-  (без админа), Telegram игрок не отвязывает. Сообщения core игроку (2FA, новый IP, бан) — только `BotOutbox`
+  (без админа), Telegram игрок не отвязывает. Тексты команд игроков — `tg_commands.py`, Discord берёт те же через
+  `to_markdown`; напоминания об ивентах — `reminders.py` (одна книга на оба бота, `due(…, "tg:"|"ds:")`, без `await`
+  между чтением и записью); подписки в личку — `subs.KINDS` (+ тихие часы `subs.quiet`). Сообщения core игроку (2FA, новый IP, бан) — только `BotOutbox`
   (`config.json → bots.commandsDir`). Описание и меню команд бота — `bots/tg_profile.py` (`--apply`), не при старте.
 - Живые события лаунчера и сайта — SSE core `EventHub` (кольцо с `Last-Event-ID`, событие ≤300 байт, лимит потоков на IP):
   `GET /api/v1/public/events` (публичный) и `/api/v1/launcher/events` (сессия: + личное). Источники — `NewsController.announce`,
@@ -149,7 +155,7 @@ PWP — «Squad в Minecraft» (Forge 1.20.1: сборка против 47.3.0, 
   экскурс и вики — страницы `guide/*.md` (поле `pages`: серия сообщений бота, `#имя-канала` → ссылка, правка на месте;
   в Discord руками не править — правка файла и `--apply --posts`; `--replace-old` удаляет чужие сообщения только в
   каналах с `replace_old`). Каналы сервера — все в раскладке (старые имена — `aliases`). Тесты ботов —
-  из `bots/`: `py -3 -m unittest test_community test_news_feed test_seeding_call test_reports_feed test_clan_bridge test_tournament_feed test_game_address test_tg_account test_tg_flow test_theme test_state_file`.
+  из `bots/`: `py -3 -m unittest test_community test_news_feed test_seeding_call test_reports_feed test_clan_bridge test_tournament_feed test_game_address test_tg_account test_tg_flow test_theme test_state_file test_reminders`.
   Цвета сообщений ботов — только `bots/theme.py` (`embed_color(вид)`, = PWPTheme/TeamPalette; `test_theme` ловит литералы).
   Файлы состояния ботов (что отправлено, ID) — только `bots/state_file.py` (`load`/`save`: битый файл — `{}`, запись через `.tmp`).
 - Ключ `match_history` — `match_id` (schema.sql), в старых БД core — `id`: в SQL только `MatchHistorySchema.id()`.
@@ -321,15 +327,24 @@ PWP — «Squad в Minecraft» (Forge 1.20.1: сборка против 47.3.0, 
 - Рация ФОБа — как в Squad, `FobRadio` (pwp-logic): износ = подкоп + огонь; ниже 75 % — спавна нет
   (`HubBlockEntity.spawnAllowed` → `HubInfo.isBlocked`, остальное работает); враг довёл до нуля — горит 75 с
   (`bleedUntil`, NBT `BleedUntil`): враг не копает, свои чинят лопатой или сносят без тикетов; догорела — тикеты
-  (`fobDestroyPenalty`). Свой полный разбор — без тикетов. Рации нет — `FobFall.clearAround` сносит станции и установки
-  в радиусе (стены и колючка остаются).
+  (`fobDestroyPenalty`). Свой полный разбор — без тикетов. Рации нет — `FobFall.clearAround` сносит станции, спавн-бункеры
+  и установки в радиусе (стены и колючка остаются).
+- Спавн на ФОБе — как в Squad, одно правило `FobSpawn` (pwp-logic): рация сама спавна не даёт, лидер строит у неё
+  спавн-бункер (`Structure.HAB`, wire 19, 500 стройки, один на ФОБ; блок `HabBlock`/`HabBlockEntity` — наследники станции
+  техники, модель — `tools/generate_hab_blueprint.py`), бойцы появляются вокруг бункера; выключают его рация (горит/<75 %),
+  недострой/разбор бункера и перевес врагов 2 в 20 … 8 в 80 блоков (`habOverrun`). Бункер не нужен (`needsHab`) в малых
+  режимах, на «Стрельбище» и без логистики — там спавн у рации и прежнее `hubBlockRadius`/`hubBlockEnemyCount`. Сервер —
+  только `FobSpawnService` (тик матча, рация, `PacketRespawnRequest`): бункер ФОБа — ближайший свой в `hubBuildRadius`
+  (реестр `structures.habs`), причина — `HubInfo.spawnReason` → клиенту (статус деплоя `NO_HAB`/`HAB_DOWN`).
 - Логистика — `LogisticsService` + `TruckSupply`: бак грузовика (`VEHICLE_BUILD` + `VEHICLE_MATS` ≤ `VEHICLE_MAX_MATS`), выгрузка/загрузка — пункты меню техники J; радио ставят у своего грузовика, не в мейне и не ближе 30 блоков к своему и только с бойцами отряда рядом (`FobPlacement`, `matesNeeded`); выгружают и у недостроенного ФОБа, забирают — только с достроенного (`VehicleActions.logistics(…, fobBuilt, …)`). Ящик (`SupplyCrateEntity`) — только сброс командира.
-- Смена роли живым — `RoleChangeService` (+ `RoleSource`); мешок патронов — `AmmoBagService`; станция техники — `VehicleStationBlockEntity` (ремонт за стройку, БК за патроны; одна на ФОБ, как в Squad — `PacketBuildRequest.stationAtFob`); брошенная техника — `VehicleAbandonService`.
+- Смена роли живым — `RoleChangeService` (+ `RoleSource`); мешок патронов — `AmmoBagService` (100 очков, цена предмета —
+  `AmmoBagCost`, выдача — `ResupplyHandler.refillFromBag`); полевой ремонт ключом SBW — до потолка категории `FieldRepair`
+  (`SbwRepairToolCapMixin`, обновил SBW — проверь `RepairToolItem.onRayHitEntity`); станция техники — `VehicleStationBlockEntity` (ремонт за стройку, БК за патроны; одна на ФОБ, как в Squad — `PacketBuildRequest.stationAtFob`); брошенная техника — `VehicleAbandonService`.
 - БК техники — слоты пула `vehicles.toml` (правило и таблица — `docs/VEHICLE_AMMO.md`). Патроны по типу (`@RifleAmmo`,
   `@HeavyAmmo` …) — одна `superbwarfare:ammo_box` на тип с запасом в NBT (`tag = { HeavyAmmo = N }`), не стопки
   `rifle_ammo`/`heavy_ammo` (1 патрон = 1 предмет, 64 в слоте — машине не хватало лент); снаряды и ракеты — стопками.
   Пополнение станцией — `VehicleRearm` (pwp-logic: шаг, ключи NBT коробки).
-- Артналёт: расписание (пристрелка → тишина → 3 залпа) и зона (круг/полоса, контур для запрета по мейнам) —
+- Артналёт: расписание (пристрелка → тишина → 3 залпа) и зона (круг/полоса/ползущий `CREEP` — залп бьёт свою треть полосы; контур для запрета по мейнам) —
   `ArtilleryPlan` (pwp-logic); зона в `ActiveStrike.zone()` (сохраняется и синхронизируется своей команде), выбор на
   карте — `SquadMapRenderer.artAim` → `CommanderAbilities.UseArtillery`.
 - Подъём раненого: бинтом — любой боец своей команды (`BandageItem`, 8 с, цель запоминается в начале; решение
@@ -341,7 +356,9 @@ PWP — «Squad в Minecraft» (Forge 1.20.1: сборка против 47.3.0, 
   `WarfareWorldData.activeDivision` даёт null и площадки команды ждут), экран `DivisionVoteScreen`.
 - Киты и лимиты в бою — только `WarfareWorldData.effectiveKits` и `KitAccess.rule` (киты фракции + `kits`/`limits`
   дивизии); `blueKits`/`redKits` напрямую — только редактор. Свой кит дивизии: `kits = [{ base = "<файл кита>", … }]`.
-- Запросы арты — очередь по отрядам `MatchState.artRequests` (`ArtyRequests`); звуки связи — `ClientRadioSounds`
+- Запросы поддержки (арта, разведка, сброс, CAS) — одна очередь по отрядам `MatchState.artRequests` (`SupportRequests`,
+  сервер `SupportRequestService`: 60 с на ответ, подтверждение — та же способность командира с её кулдауном, тост отряду);
+  журнал персонала (метки, пути, запросы, деплой) — `StaffLog` → `logs/pwp-staff.log` (строка — `StaffLogLine`); звуки связи — `ClientRadioSounds`
   (`tools/generate_radio_sounds.py`); флаги и скины «Германии» и «Ополчения» — `tools/generate_faction_art.py`.
 - Смерть игрока не вызывать (`kill()`) изнутри `LivingHurtEvent`: внешний `hurt()` убьёт его второй раз (двойные
   тикеты и убийства). Добитый лежачий — `DownedHandler.FINISHING`, `forceGiveUp` на его тике.
@@ -358,7 +375,8 @@ PWP — «Squad в Minecraft» (Forge 1.20.1: сборка против 47.3.0, 
   `MatchPauseGuard.matchTicks` (`PauseClock`, pwp-logic); новое «ждать N с в бою» — по ним же, не `serverTicks`.
 - Метки — одно правило `MapMarks` (pwp-logic `map`): кто ставит (SL/FTL, командир), цвет = сторона (враг — красная,
   командир — жёлтая только со своей вкладки, лидеры — зелёная; решает сервер, не пакет), кто видит (метки, пути, запрос
-  арты — вся команда; приказы и пинги — отряд/звено), кто снимает (автор или командир — метку и путь одинаково), срок и
+  арты — вся команда; приказы и пинги — отряд/звено), кто снимает (автор или командир — метку и путь одинаково), какие значки у какой стороны (`ENEMY_ICONS`/`OWN_ICONS`,
+  `iconAllowed` — сервер отбрасывает чужой), срок и
   угасание каждого вида (`Kind`). Сервер меток и путей — один `MarkerManager` (поставить/снять/погасить/сохранить/синк);
   ввод на карте M и карте деплоя — один `MapMarkInput` (меню `SquadContextMenu`, ПКМ по метке или пути — корзина);
   своих сроков, цветов и копий ввода не заводить. Способности командира — только вкладка «Поддержка», не меню меток.
@@ -398,7 +416,8 @@ PWP — «Squad в Minecraft» (Forge 1.20.1: сборка против 47.3.0, 
   звуки начала и конца матча — `ModSounds.MATCH_*` (`tools/generate_match_sounds.py`, нужен ffmpeg).
 - Слои карт (`docs/LAYERS_PLAN.md`; **ночь отложена** — `NightShelf.SHELVED`: ночных слоёв нет в лобби, тьмы/ПНВ/фонарей нет): слой = карта + режим + раскладка + стороны + время/погода — `map_config.layers`,
   разбор и значения по умолчанию — `Layers` (pwp-logic `api/match/layer`), выбор вариантов/ротация/без повторов —
-  `LayerPool`, пул и «следующий» — `config/pwp-layers.json` (`LayerSettings`, лобби — `LobbyLayers`; админ — F6
+  `LayerPool` (карта — не 2 раунда подряд, `MAP_NO_REPEAT`; фракции — `FactionRotation`, 5 раундов, история
+  `factionHistory`), пул и «следующий» — `config/pwp-layers.json` (`LayerSettings`, лобби — `LobbyLayers`; админ — F6
   «Лобби» → «Слои» через `AdminAction.LobbyLayer`, пульт, `/pwp server layer|nextlayer`). Лобби → матч — поле `layer`
   в `lobby_settings.json` (`MatchHandoff.Settings`) → `map_config.layer`; небо матча держит `LayerSkyService` (время,
   погода, ПНВ — право проверяет сервер), клиент — `ClientLayerSky` (туман `LayerSky`, потолок яркости, фильтр ПНВ).

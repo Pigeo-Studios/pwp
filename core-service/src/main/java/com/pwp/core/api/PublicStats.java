@@ -248,6 +248,7 @@ public final class PublicStats {
             r.put("map", key(m.map()));
             r.put("mode", key(m.mode()));
             r.put("date", dayById.get(p.matchId()).toString());
+            r.put("matchId", p.matchId()); // ссылка на страницу матча #match/<id>
             records.add(r);
         }
 
@@ -260,6 +261,7 @@ public final class PublicStats {
         for (int i = 0; i < recent.size() && i < RECENT; i++) {
             MatchRow m = recent.get(i);
             Map<String, Object> r = new LinkedHashMap<>();
+            r.put("id", m.id()); // страница матча #match/<id>
             r.put("map", key(m.map()));
             r.put("mode", key(m.mode()));
             r.put("winner", side(m.winner()));

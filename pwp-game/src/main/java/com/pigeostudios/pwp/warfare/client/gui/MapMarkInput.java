@@ -3,6 +3,7 @@ package com.pigeostudios.pwp.warfare.client.gui;
 import com.pigeostudios.pwp.warfare.client.ClientData;
 import com.pigeostudios.pwp.warfare.client.PathCache;
 import com.pigeostudios.pwp.warfare.map.MapMarks;
+import com.pigeostudios.pwp.warfare.match.SupportRequests;
 import com.pigeostudios.pwp.warfare.network.PacketPlaceMapMarker;
 import com.pigeostudios.pwp.warfare.network.PacketPlaceMarker;
 import com.pigeostudios.pwp.warfare.network.PacketPlacePath;
@@ -103,9 +104,9 @@ public final class MapMarkInput {
             if ("team".equals(cat) && icon.startsWith("order_")) {
                 // приказ отряда/звена — одна система с Y → «Приказы» (метка в мире у отряда)
                 send.accept(new PacketSquadMarker(wx, wz, orderType(icon)));
-            } else if ("team".equals(cat) && "art_request".equals(icon)) {
-                // запрос арты лидером — командир получает окно «подтвердить / отклонить»
-                send.accept(new PacketPlaceMapMarker(wx, wz, "Artillery Request"));
+            } else if ("team".equals(cat) && SupportRequests.ofMenu(icon) != null) {
+                // запрос поддержки лидером (арта, UAV, сброс, CAS) — командир получает окно «подтвердить / отклонить»
+                send.accept(new PacketPlaceMapMarker(wx, wz, SupportRequests.ofMenu(icon).markerType));
             } else if (MapMarks.PATH_TO_SQUAD.equals(cat)) {
                 int squadId = Parse.intOr(icon, Integer.MIN_VALUE);
                 if (squadId != Integer.MIN_VALUE) startPath(wx, wz, MapMarks.PATH_TO_SQUAD, squadId);

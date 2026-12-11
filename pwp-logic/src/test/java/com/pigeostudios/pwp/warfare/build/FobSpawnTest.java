@@ -86,6 +86,20 @@ class FobSpawnTest {
     }
 
     @Test
+    void footprintIsThreeByThreeTwoHigh() {
+        var cells = FobSpawn.habFootprint();
+        assertEquals(18, cells.size());
+        Set<String> uniq = new HashSet<>();
+        for (int[] c : cells) {
+            assertTrue(Math.abs(c[0]) <= 1 && Math.abs(c[2]) <= 1 && c[1] >= 0 && c[1] <= 1);
+            uniq.add(c[0] + "," + c[1] + "," + c[2]);
+        }
+        assertEquals(18, uniq.size());
+        assertTrue(uniq.contains("0,0,0"), "ядро");
+        assertTrue(FobSpawn.HAB_SPAWN_MIN_OFFSET > 1, "появляются за мешками, не в них");
+    }
+
+    @Test
     void habInCatalog() {
         assertEquals(Structure.HAB, Structure.byWireId(19));
         assertEquals(Structure.Category.LOGISTICS, Structure.HAB.category);

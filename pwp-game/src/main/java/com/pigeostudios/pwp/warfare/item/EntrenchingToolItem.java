@@ -243,7 +243,8 @@ public class EntrenchingToolItem extends Item implements GeoItem {
                 || state.is((Block) ModBlocks.MORTAR_CONSTRUCTION_BLOCK.get())
                 || state.is((Block) ModBlocks.TOW_CONSTRUCTION_BLOCK.get())
                 || state.is((Block) ModBlocks.REB_CONSTRUCTION_BLOCK.get())
-                || state.is((Block) ModBlocks.VEHICLE_STATION_BLOCK.get());
+                || state.is((Block) ModBlocks.VEHICLE_STATION_BLOCK.get())
+                || state.is((Block) ModBlocks.HAB_BLOCK.get());
     }
 
     public static String getStructureTeam(BlockEntity be) {

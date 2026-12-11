@@ -62,6 +62,10 @@ public final class BuildConditions {
             case VEHICLE_STATION -> (int) WarfareWorldData.get(level).structures.vehicleStations.stream()
                     .filter(v -> v.pos != null && v.pos.distSqr(center) <= r2)
                     .count();
+            case HAB -> (int) WarfareWorldData.get(level).structures.habs.stream()
+                    .filter(h -> h.pos != null && h.team != null && h.team.equalsIgnoreCase(team))
+                    .filter(h -> h.pos.distSqr(center) <= r2)
+                    .count();
             case MORTAR -> blocks(level, center, radius, ModBlocks.MORTAR_CONSTRUCTION_BE.get())
                     + entities(level, center, radius, team, "mortar");
             case TOW -> blocks(level, center, radius, ModBlocks.TOW_CONSTRUCTION_BE.get())
