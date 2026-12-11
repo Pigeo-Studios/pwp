@@ -51,9 +51,15 @@ public class CommunityController {
             String admin = str(o, "adminUuid");
             Integer minutes = o.has("minutes") && o.get("minutes").isJsonPrimitive() ? o.get("minutes").getAsInt() : null;
             PlayerRepository.ensurePlayerExists(uuid);
-            PunishmentRepository.addRecord(
-                    uuid, type, clip(str(o, "reason"), 500), admin.isEmpty() ? null : uuid(admin), minutes, null);
-            ctx.json(ApiResponse.ok("recorded"));
+            // предупреждение живёт WARN_DAYS (потом в лестницу не идёт), мут — свой срок
+            long now = System.currentTimeMillis();
+            java.sql.Timestamp expires = type.equals("WARN")
+                    ? new java.sql.Timestamp(now + com.pwp.api.moderation.PunishTemplates.WARN_DAYS * 86_400_000L)
+                    : minutes != null && minutes > 0 ? new java.sql.Timestamp(now + minutes * 60_000L) : null;
+            long id = PunishmentRepository.addRecord(uuid, type, clip(str(o, "reason"), 500),
+                    admin.isEmpty() ? null : uuid(admin), minutes, expires,
+                    com.pwp.core.staff.StaffController.category(str(o, "category")));
+            ctx.json(ApiResponse.ok(Map.of("case", id)));
         });
 
         app.get("/api/v1/admin/player/{uuid}/punishments", ctx -> {

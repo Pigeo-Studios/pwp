@@ -290,7 +290,7 @@ public final class ClanAdminRepository {
         return switch (role.toLowerCase(java.util.Locale.ROOT)) {
             case "owner" -> Level.OWNER;
             case "admin" -> Level.ADMIN;
-            case "moderator" -> Level.MODERATOR;
+            case "moderator", "support" -> Level.MODERATOR;
             default -> null;
         };
     }

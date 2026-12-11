@@ -22,7 +22,9 @@ class CoreApiDataTest {
         assertEquals(429, CoreApi.httpStatus(html));
         assertEquals("http 429", html.get("error").getAsString());
         assertEquals(0, CoreApi.httpStatus(null));
-        assertEquals(0, CoreApi.httpStatus(JsonParser.parseString("{\"success\":true}").getAsJsonObject()));
+        assertEquals(
+                0,
+                CoreApi.httpStatus(JsonParser.parseString("{\"success\":true}").getAsJsonObject()));
     }
 
     @Test

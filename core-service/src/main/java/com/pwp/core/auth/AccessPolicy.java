@@ -69,7 +69,9 @@ public final class AccessPolicy {
             p("GET /api/v1/auth/profile"),
             p("GET /api/v1/discord/.+"),
             p("GET /api/v1/voicemutes"),
-            p("GET /api/v1/network/(status|match-policy)"));
+            p("GET /api/v1/network/(status|match-policy)"),
+            // персонал: переопределения прав и журнал игры — только игровые серверы (docs/STAFF_PLAN.md)
+            p("(GET|POST) /api/v1/staff(/.*)?"));
 
     /** Что сессия игрока может читать (полный путь). uuid в пути — только свой, кроме {@link #PUBLIC_PLAYER_VIEW}. */
     static final List<Pattern> SESSION_READ = List.of(

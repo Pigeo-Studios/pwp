@@ -82,6 +82,8 @@ public enum StaffPerm {
 
     // --- персонал ---
     STAFF_AUDIT(Group.STAFF, "staff.audit", AccessLevel.MODERATOR),
+    /** Назначить или снять помощника и модератора. */
+    STAFF_ROLES_JUNIOR(Group.STAFF, "staff.roles.junior", AccessLevel.ADMIN),
     STAFF_ROLES(Group.STAFF, "staff.roles", AccessLevel.OWNER, true),
     STAFF_PERMS(Group.STAFF, "staff.perms", AccessLevel.OWNER, true);
 

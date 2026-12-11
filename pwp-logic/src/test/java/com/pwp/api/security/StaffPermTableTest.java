@@ -71,7 +71,8 @@ class StaffPermTableTest {
         assertEquals(AccessLevel.MODERATOR, t.minRole(StaffPerm.OBSERVE));
         assertEquals(1, t.overrides().size());
         // можно и поднять закрытое? — оно уже у владельца; поднять обычное — да
-        assertEquals(AccessLevel.OWNER, StaffPermTable.of(Map.of("news", "OWNER")).minRole(StaffPerm.NEWS));
+        assertEquals(
+                AccessLevel.OWNER, StaffPermTable.of(Map.of("news", "OWNER")).minRole(StaffPerm.NEWS));
     }
 
     @Test
