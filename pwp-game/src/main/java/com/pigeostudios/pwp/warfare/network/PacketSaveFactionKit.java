@@ -6,7 +6,6 @@ import com.mojang.logging.LogUtils;
 import com.pigeostudios.pwp.warfare.menu.KitEditorMenu;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import com.pwp.api.core.CoreApi;
-import com.pwp.api.security.PwpPermissions;
 import com.pwp.api.util.RequestGuard;
 import com.pwp.api.util.ServerThread;
 import java.util.*;
@@ -129,8 +128,7 @@ public class PacketSaveFactionKit {
     public static void handle(PacketSaveFactionKit msg, Supplier<Context> ctx) {
         ctx.get().enqueueWork(() -> {
             ServerPlayer player = ctx.get().getSender();
-            if (player != null
-                    && PwpPermissions.isAdmin(player)
+            if (EditorAudit.allowed(player, "kit.saveFaction", msg.faction + "/" + msg.kitName)
                     && player.containerMenu instanceof KitEditorMenu menu) {
                 WarfareWorldData data = WarfareWorldData.get(player.serverLevel());
 
@@ -195,10 +193,14 @@ public class PacketSaveFactionKit {
                                         .warn("Core API save failed for faction kit {}/{}", msg.faction, msg.kitName);
                                 online.displayClientMessage(
                                         Component.translatable("pwpwarfare.msg.save.kit_failed"), false);
+                                EditorAudit.failed(online, "kit.saveFaction", msg.faction + "/" + msg.kitName, "core");
+                            } else {
+                                EditorAudit.ok(online, "kit.saveFaction", msg.faction + "/" + msg.kitName);
                             }
                         });
                 if (!started) {
                     player.displayClientMessage(Component.translatable("pwpwarfare.msg.save.in_progress"), true);
+                    EditorAudit.failed(player, "kit.saveFaction", msg.faction + "/" + msg.kitName, "busy");
                     return;
                 }
 

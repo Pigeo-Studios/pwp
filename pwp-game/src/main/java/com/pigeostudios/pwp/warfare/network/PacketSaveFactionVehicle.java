@@ -3,7 +3,6 @@ package com.pigeostudios.pwp.warfare.network;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.pwp.api.core.CoreApi;
-import com.pwp.api.security.PwpPermissions;
 import com.pwp.api.util.RequestGuard;
 import com.pwp.api.util.ServerThread;
 import java.util.function.Supplier;
@@ -84,7 +83,7 @@ public class PacketSaveFactionVehicle {
     public static void handle(PacketSaveFactionVehicle msg, Supplier<Context> ctx) {
         ctx.get().enqueueWork(() -> {
             ServerPlayer player = ctx.get().getSender();
-            if (player != null && PwpPermissions.isAdmin(player)) {
+            if (EditorAudit.allowed(player, "vehicle.saveFaction", msg.faction + "/" + msg.vehicleName)) {
                 JsonArray itemsArray = new JsonArray();
                 for (int i = 0; i < 33; i++) {
                     ItemStack stack = msg.inventory[i];
@@ -128,13 +127,17 @@ public class PacketSaveFactionVehicle {
                                         Component.translatable("pwpwarfare.msg.save.vehicle_failed")
                                                 .withStyle(net.minecraft.ChatFormatting.RED),
                                         true);
+                                EditorAudit.failed(
+                                        online, "vehicle.saveFaction", msg.faction + "/" + msg.vehicleName, "core");
                             } else {
                                 online.displayClientMessage(
                                         Component.translatable("gui.pwpwarfare.faction_vehicle.saved"), true);
+                                EditorAudit.ok(online, "vehicle.saveFaction", msg.faction + "/" + msg.vehicleName);
                             }
                         });
                 if (!started) {
                     player.displayClientMessage(Component.translatable("pwpwarfare.msg.save.in_progress"), true);
+                    EditorAudit.failed(player, "vehicle.saveFaction", msg.faction + "/" + msg.vehicleName, "busy");
                 }
             }
         });

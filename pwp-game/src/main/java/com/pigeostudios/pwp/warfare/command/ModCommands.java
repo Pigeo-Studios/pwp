@@ -9,6 +9,8 @@ import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.mojang.brigadier.tree.CommandNode;
+import com.mojang.brigadier.tree.LiteralCommandNode;
 import com.pigeostudios.pwp.warfare.config.WarfareConfig;
 import com.pigeostudios.pwp.warfare.data.state.WarfareData;
 import com.pigeostudios.pwp.warfare.data.state.WarfareKeys;
@@ -18,9 +20,12 @@ import com.pigeostudios.pwp.warfare.network.PacketOpenSkinInventory;
 import com.pigeostudios.pwp.warfare.network.PacketVehicleDriveAnswer;
 import com.pigeostudios.pwp.warfare.network.PacketVehicleDriveRequest;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
+import com.pwp.api.security.PwpPermissions;
+import com.pwp.api.security.StaffPerm;
 import com.pwp.api.time.GameClock;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
@@ -32,10 +37,63 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.network.PacketDistributor;
 
 public class ModCommands {
+    /**
+     * Право на подкоманды {@code /pwpwarfare}, открытые персоналу ниже админа: предупреждение, голосовой мут,
+     * команда игрока. Остальные подкоманды — {@link StaffPerm#MATCH_CONTROL}.
+     */
+    private static final Map<String, StaffPerm> SUB_PERMS = Map.of(
+            "warn", StaffPerm.PLAYER_WARN,
+            "voicemute", StaffPerm.VOICE_MUTE,
+            "voiceunmute", StaffPerm.VOICE_MUTE,
+            "teamjoin", StaffPerm.MATCH_TEAM,
+            "cleartenkill", StaffPerm.MATCH_TEAM);
+
+    /**
+     * Право источника: игрок — по таблице {@link StaffPerm}, не игрок (консоль, командный блок) — по op, как раньше
+     * (консоль — op 4).
+     */
+    private static boolean may(CommandSourceStack s, StaffPerm perm) {
+        return s.getEntity() instanceof Player ? PwpPermissions.has(s, perm) : s.hasPermission(2);
+    }
+
+    /**
+     * Дерево команд собирается на временном диспетчере, а в настоящий переносится с правами на каждую подкоманду
+     * {@code /pwpwarfare}: корень открыт персоналу (помощник и выше) и op 2, а каждая подкоманда — своим правом.
+     * Остальные корни ({@code /pwp}, {@code /ready}…) переносятся как есть.
+     */
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+        CommandDispatcher<CommandSourceStack> tmp = new CommandDispatcher<>();
+        registerTree(tmp);
+        for (CommandNode<CommandSourceStack> top : tmp.getRoot().getChildren()) {
+            if (!"pwpwarfare".equals(top.getName())) {
+                dispatcher.getRoot().addChild(top);
+                continue;
+            }
+            LiteralArgumentBuilder<CommandSourceStack> root = Commands.literal("pwpwarfare")
+                    .requires(s -> s.getEntity() instanceof Player
+                            ? PwpPermissions.level(s).isStaff()
+                            : s.hasPermission(2));
+            for (CommandNode<CommandSourceStack> sub : top.getChildren()) {
+                StaffPerm perm = SUB_PERMS.getOrDefault(sub.getName(), StaffPerm.MATCH_CONTROL);
+                if (!(sub instanceof LiteralCommandNode<CommandSourceStack> lit)) {
+                    root.then(sub);
+                    continue;
+                }
+                LiteralArgumentBuilder<CommandSourceStack> b = Commands.literal(lit.getLiteral())
+                        .requires(lit.getRequirement().and(s -> may(s, perm)));
+                if (lit.getCommand() != null) b.executes(lit.getCommand());
+                for (CommandNode<CommandSourceStack> child : lit.getChildren()) b.then(child);
+                root.then(b);
+            }
+            dispatcher.register(root);
+        }
+    }
+
+    private static void registerTree(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register((LiteralArgumentBuilder) ((LiteralArgumentBuilder) ((LiteralArgumentBuilder)
                                 ((LiteralArgumentBuilder) ((LiteralArgumentBuilder) ((LiteralArgumentBuilder)
                                                                 ((LiteralArgumentBuilder)

@@ -4,8 +4,8 @@ import com.google.gson.JsonObject;
 import com.pigeostudios.pwp.warfare.bots.BotFire;
 import com.pwp.api.net.Net;
 import com.pwp.api.net.Validate;
-import com.pwp.api.security.AccessLevel;
 import com.pwp.api.security.PwpPermissions;
+import com.pwp.api.security.StaffPerm;
 import com.pwp.coreclient.network.data.AdminAction;
 import com.pwp.coreclient.network.data.DataRequests;
 import java.util.concurrent.CompletableFuture;
@@ -36,7 +36,7 @@ public final class DirectorPackets {
     private DirectorPackets() {}
 
     private static void run(ServerPlayer s, String action, String details, Supplier<String> body) {
-        AdminAction.runLocal(s, action, AccessLevel.ADMIN, details, body);
+        AdminAction.runLocal(s, action, StaffPerm.DIRECTOR, details, body);
     }
 
     private static String sel(String spec) {
@@ -52,7 +52,7 @@ public final class DirectorPackets {
 
             @Override
             public String toJson(ServerPlayer p, JsonObject q, JsonObject r) {
-                if (!PwpPermissions.has(p, AccessLevel.ADMIN)) {
+                if (!PwpPermissions.has(p, StaffPerm.DIRECTOR)) {
                     JsonObject o = new JsonObject();
                     o.addProperty("error", AdminAction.ERR_NO_PERMISSION);
                     return o.toString();

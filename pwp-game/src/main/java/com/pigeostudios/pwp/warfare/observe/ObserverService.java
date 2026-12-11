@@ -8,8 +8,8 @@ import com.pigeostudios.pwp.warfare.events.KitUtil;
 import com.pigeostudios.pwp.warfare.match.TeamVisibility;
 import com.pigeostudios.pwp.warfare.network.PacketHandler;
 import com.pwp.api.bot.Bots;
-import com.pwp.api.security.AccessLevel;
 import com.pwp.api.security.PwpPermissions;
+import com.pwp.api.security.StaffPerm;
 import com.pwp.api.time.GameClock;
 import com.pwp.coreclient.network.data.AdminAction;
 import com.tacz.guns.api.event.common.EntityHurtByGunEvent;
@@ -60,14 +60,14 @@ public final class ObserverService {
             return;
         }
         // включение — админ-действие: права и запись в аудит
-        AdminAction.runLocal(p, ACTION, AccessLevel.MODERATOR, () -> {
+        AdminAction.runLocal(p, ACTION, StaffPerm.OBSERVE, "", () -> {
             SUBSCRIBERS.add(p.getUUID());
             return null;
         });
     }
 
     private static boolean eligible(ServerPlayer p) {
-        return PwpPermissions.has(p, AccessLevel.MODERATOR) && TeamVisibility.ALL.equals(PacketHandler.viewerKey(p));
+        return PwpPermissions.has(p, StaffPerm.OBSERVE) && TeamVisibility.ALL.equals(PacketHandler.viewerKey(p));
     }
 
     private static List<ServerPlayer> watchers(MinecraftServer server) {

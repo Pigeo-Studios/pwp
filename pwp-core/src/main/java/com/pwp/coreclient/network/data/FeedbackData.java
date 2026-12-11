@@ -6,8 +6,8 @@ import com.pwp.api.feedback.FeedbackStatus;
 import com.pwp.api.moderation.TicketRules;
 import com.pwp.api.net.Net;
 import com.pwp.api.net.Validate;
-import com.pwp.api.security.AccessLevel;
 import com.pwp.api.security.PwpPermissions;
+import com.pwp.api.security.StaffPerm;
 import com.pwp.api.util.ServerThread;
 import com.pwp.coreserver.community.FeedbackService;
 import com.pwp.coreserver.community.TicketInbox;
@@ -34,7 +34,7 @@ public final class FeedbackData {
     private FeedbackData() {}
 
     private static boolean staff(ServerPlayer p) {
-        return PwpPermissions.has(p, AccessLevel.ADMIN);
+        return PwpPermissions.has(p, StaffPerm.TICKETS_BUGS);
     }
 
     private static JsonObject list(JsonObject response) {
@@ -135,7 +135,7 @@ public final class FeedbackData {
 
         @Override
         public void handle(ServerPlayer sender) {
-            AdminAction.runLocal(sender, ACTION_ANSWER, AccessLevel.ADMIN, id + " " + status + " " + text, () -> {
+            AdminAction.runLocal(sender, ACTION_ANSWER, StaffPerm.TICKETS_BUGS, id + " " + status + " " + text, () -> {
                 ServerThread.thenForPlayer(
                         CoreApi.answerFeedback(id, sender.getGameProfile().getName(), status, text),
                         sender,

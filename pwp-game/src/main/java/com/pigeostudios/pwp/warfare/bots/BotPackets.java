@@ -3,8 +3,8 @@ package com.pigeostudios.pwp.warfare.bots;
 import com.google.gson.JsonObject;
 import com.pwp.api.net.Net;
 import com.pwp.api.net.Validate;
-import com.pwp.api.security.AccessLevel;
 import com.pwp.api.security.PwpPermissions;
+import com.pwp.api.security.StaffPerm;
 import com.pwp.coreclient.network.data.AdminAction;
 import com.pwp.coreclient.network.data.DataRequests;
 import java.util.concurrent.CompletableFuture;
@@ -24,7 +24,7 @@ public final class BotPackets {
     private BotPackets() {}
 
     private static void run(ServerPlayer s, String action, String details, Supplier<String> body) {
-        AdminAction.runLocal(s, action, AccessLevel.ADMIN, details, body);
+        AdminAction.runLocal(s, action, StaffPerm.BOTS, details, body);
     }
 
     public static void registerData() {
@@ -36,7 +36,7 @@ public final class BotPackets {
 
             @Override
             public String toJson(ServerPlayer p, JsonObject q, JsonObject r) {
-                if (!PwpPermissions.has(p, AccessLevel.ADMIN)) {
+                if (!PwpPermissions.has(p, StaffPerm.BOTS)) {
                     JsonObject o = new JsonObject();
                     o.addProperty("error", AdminAction.ERR_NO_PERMISSION);
                     return o.toString();

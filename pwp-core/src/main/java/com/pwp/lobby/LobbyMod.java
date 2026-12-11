@@ -4,6 +4,8 @@ import com.mojang.brigadier.Command;
 import com.pwp.api.core.CoreApi;
 import com.pwp.api.core.Heartbeat;
 import com.pwp.api.core.MatchPolicy;
+import com.pwp.api.security.PwpPermissions;
+import com.pwp.api.security.StaffPerm;
 import com.pwp.api.time.GameClock;
 import com.pwp.coreclient.network.LobbyStatePacket;
 import com.pwp.coreclient.network.PacketHandler;
@@ -640,7 +642,7 @@ public class LobbyMod {
                     return Command.SINGLE_SUCCESS;
                 }))
                 .then(Commands.literal("server")
-                        .requires(s -> s.hasPermission(2))
+                        .requires(s -> PwpPermissions.has(s, StaffPerm.LOBBY_CONTROL))
                         // /pwp server start — full voting cycle
                         .then(Commands.literal("start")
                                 .executes(ctx -> {
@@ -893,7 +895,7 @@ public class LobbyMod {
                         .then(Commands.literal("prewarm")
                                 .then(Commands.literal("on").executes(ctx -> {
                                     ServerConfig.setPrewarm(
-                                            true, ctx.getSource().hasPermission(4));
+                                            true, PwpPermissions.has(ctx.getSource(), StaffPerm.SERVER_PERSIST));
                                     ctx.getSource()
                                             .sendSuccess(
                                                     () -> Component.translatable("pwp_lobby.msg.cmd.prewarm_on"), true);
@@ -901,7 +903,7 @@ public class LobbyMod {
                                 }))
                                 .then(Commands.literal("off").executes(ctx -> {
                                     ServerConfig.setPrewarm(
-                                            false, ctx.getSource().hasPermission(4));
+                                            false, PwpPermissions.has(ctx.getSource(), StaffPerm.SERVER_PERSIST));
                                     ctx.getSource()
                                             .sendSuccess(
                                                     () -> Component.translatable("pwp_lobby.msg.cmd.prewarm_off"),
@@ -912,7 +914,7 @@ public class LobbyMod {
                         .then(Commands.literal("autostart")
                                 .then(Commands.literal("on").executes(ctx -> {
                                     ServerConfig.setAutoStartEnabled(
-                                            true, ctx.getSource().hasPermission(4));
+                                            true, PwpPermissions.has(ctx.getSource(), StaffPerm.SERVER_PERSIST));
                                     ctx.getSource()
                                             .sendSuccess(
                                                     () -> Component.translatable("pwp_lobby.msg.cmd.autostart_on"),
@@ -921,7 +923,7 @@ public class LobbyMod {
                                 }))
                                 .then(Commands.literal("off").executes(ctx -> {
                                     ServerConfig.setAutoStartEnabled(
-                                            false, ctx.getSource().hasPermission(4));
+                                            false, PwpPermissions.has(ctx.getSource(), StaffPerm.SERVER_PERSIST));
                                     ctx.getSource()
                                             .sendSuccess(
                                                     () -> Component.translatable("pwp_lobby.msg.cmd.autostart_off"),
@@ -936,7 +938,7 @@ public class LobbyMod {
                                             int n = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(
                                                     ctx, "count");
                                             ServerConfig.setMaxMatches(
-                                                    n, ctx.getSource().hasPermission(4));
+                                                    n, PwpPermissions.has(ctx.getSource(), StaffPerm.SERVER_PERSIST));
                                             ctx.getSource()
                                                     .sendSuccess(
                                                             () -> Component.translatable(

@@ -9,6 +9,7 @@ import com.pwp.api.net.Net;
 import com.pwp.api.net.Validate;
 import com.pwp.api.security.AccessLevel;
 import com.pwp.api.security.PwpPermissions;
+import com.pwp.api.security.StaffPerm;
 import com.pwp.api.util.RateLimiter;
 import com.pwp.api.util.RequestGuard;
 import com.pwp.api.util.ServerThread;
@@ -54,7 +55,7 @@ public final class AdminAction {
 
         @Override
         public void handle(ServerPlayer sender) {
-            runLocal(sender, LOBBY_START_VOTE, AccessLevel.ADMIN, () -> {
+            runLocal(sender, LOBBY_START_VOTE, StaffPerm.LOBBY_CONTROL, "", () -> {
                 LobbyActions lobby = LobbyActions.get();
                 return lobby == null ? ERR_NO_LOBBY : lobby.adminStartVote(sender);
             });
@@ -71,7 +72,7 @@ public final class AdminAction {
 
         @Override
         public void handle(ServerPlayer sender) {
-            runLocal(sender, LOBBY_STOP_VOTE, AccessLevel.ADMIN, () -> {
+            runLocal(sender, LOBBY_STOP_VOTE, StaffPerm.LOBBY_CONTROL, "", () -> {
                 LobbyActions lobby = LobbyActions.get();
                 return lobby == null ? ERR_NO_LOBBY : lobby.adminStopVote(sender);
             });
@@ -106,13 +107,18 @@ public final class AdminAction {
 
         @Override
         public void handle(ServerPlayer sender) {
-            runLocal(sender, LOBBY_SAVE_SETTINGS, persist ? AccessLevel.OWNER : AccessLevel.ADMIN, () -> {
-                LobbyActions lobby = LobbyActions.get();
-                return lobby == null
-                        ? ERR_NO_LOBBY
-                        : lobby.adminSaveSettings(
-                                sender, new LobbySettings(autostart, maxMatches, minPlayers), persist);
-            });
+            runLocal(
+                    sender,
+                    LOBBY_SAVE_SETTINGS,
+                    persist ? StaffPerm.SERVER_PERSIST : StaffPerm.LOBBY_CONTROL,
+                    "",
+                    () -> {
+                        LobbyActions lobby = LobbyActions.get();
+                        return lobby == null
+                                ? ERR_NO_LOBBY
+                                : lobby.adminSaveSettings(
+                                        sender, new LobbySettings(autostart, maxMatches, minPlayers), persist);
+                    });
         }
     }
 
@@ -141,7 +147,7 @@ public final class AdminAction {
 
         @Override
         public void handle(ServerPlayer sender) {
-            runLocal(sender, LOBBY_LAYER + "." + op, AccessLevel.ADMIN, () -> {
+            runLocal(sender, LOBBY_LAYER + "." + op, StaffPerm.LAYERS, "", () -> {
                 LobbyActions lobby = LobbyActions.get();
                 return lobby == null ? ERR_NO_LOBBY : lobby.adminLayer(sender, op, layer);
             });
@@ -163,8 +169,27 @@ public final class AdminAction {
      */
     public static void runLocal(
             ServerPlayer player, String action, AccessLevel required, String details, Supplier<String> body) {
-        if (!PwpPermissions.has(player, required)) {
-            AdminAudit.record(player, action, details, AuditTrail.Result.DENIED, required.name());
+        runLocalChecked(player, action, PwpPermissions.has(player, required), required.name(), details, body);
+    }
+
+    /**
+     * Синхронное действие по именованному праву ({@link com.pwp.api.security.StaffPerm}, таблица — {@code
+     * StaffPermTable.current()}): новые действия персонала — только так. В аудите отказа — id права.
+     */
+    public static void runLocal(
+            ServerPlayer player, String action, StaffPerm perm, String details, Supplier<String> body) {
+        runLocalChecked(player, action, PwpPermissions.has(player, perm), perm.id, details, body);
+    }
+
+    private static void runLocalChecked(
+            ServerPlayer player,
+            String action,
+            boolean allowed,
+            String required,
+            String details,
+            Supplier<String> body) {
+        if (!allowed) {
+            AdminAudit.record(player, action, details, AuditTrail.Result.DENIED, required);
             LOG.warn(
                     "Игрок {} (уровень {}) без прав {} прислал админ-действие {}",
                     player.getGameProfile().getName(),
@@ -247,7 +272,7 @@ public final class AdminAction {
 
         @Override
         public void handle(ServerPlayer sender) {
-            run(sender, SAVE_SKIN, () -> CoreApi.saveSkin(
+            run(sender, SAVE_SKIN, StaffPerm.CATALOG_EDIT, () -> CoreApi.saveSkin(
                             skinId, name, description, slotType, weaponTag, rarity, modelPath)
                     .whenComplete((r, e) -> com.pwp.cosmetics.SkinCatalog.invalidate()));
         }
@@ -270,7 +295,7 @@ public final class AdminAction {
 
         @Override
         public void handle(ServerPlayer sender) {
-            run(sender, DELETE_SKIN, () -> CoreApi.deleteSkin(skinId)
+            run(sender, DELETE_SKIN, StaffPerm.CATALOG_EDIT, () -> CoreApi.deleteSkin(skinId)
                     .whenComplete((r, e) -> com.pwp.cosmetics.SkinCatalog.invalidate()));
         }
     }
@@ -293,8 +318,18 @@ public final class AdminAction {
 
         @Override
         public void handle(ServerPlayer sender) {
-            run(sender, DELETE_FACTION_VEHICLE, () -> CoreApi.deleteFactionVehicle(faction, vehicleName));
+            run(
+                    sender,
+                    DELETE_FACTION_VEHICLE,
+                    StaffPerm.CONTENT_KITS,
+                    () -> CoreApi.deleteFactionVehicle(faction, vehicleName));
         }
+    }
+
+    /** Путь по именованному праву: проверка права → антиспам → HTTP в фоне → ответ игроку (по UUID). */
+    private static void run(
+            ServerPlayer player, String action, StaffPerm perm, Supplier<CompletableFuture<JsonObject>> call) {
+        run(player, action, "", perm, call);
     }
 
     /** Общий путь: право op 2+ на сервере → антиспам → HTTP в фоне → ответ игроку (по UUID). */
@@ -318,12 +353,32 @@ public final class AdminAction {
             String details,
             AccessLevel required,
             Supplier<CompletableFuture<JsonObject>> call) {
-        if (!PwpPermissions.has(player, required)) {
+        runChecked(player, action, details, PwpPermissions.has(player, required), required.name(), call);
+    }
+
+    /** HTTP-действие по именованному праву (см. {@link #runLocal(ServerPlayer, String, com.pwp.api.security.StaffPerm, String, Supplier)}). */
+    public static void run(
+            ServerPlayer player,
+            String action,
+            String details,
+            StaffPerm perm,
+            Supplier<CompletableFuture<JsonObject>> call) {
+        runChecked(player, action, details, PwpPermissions.has(player, perm), perm.id, call);
+    }
+
+    private static void runChecked(
+            ServerPlayer player,
+            String action,
+            String details,
+            boolean allowed,
+            String required,
+            Supplier<CompletableFuture<JsonObject>> call) {
+        if (!allowed) {
             LOG.warn(
                     "Игрок {} без прав прислал админ-действие {}",
                     player.getGameProfile().getName(),
                     action);
-            AdminAudit.record(player, action, details, AuditTrail.Result.DENIED, required.name());
+            AdminAudit.record(player, action, details, AuditTrail.Result.DENIED, required);
             reply(player, action, false, ERR_NO_PERMISSION);
             return;
         }

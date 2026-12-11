@@ -73,7 +73,7 @@ public final class VehicleActionService {
             }
             for (Action a : VehicleActions.supply(s.ownTeam(), hasPool(v))) actions.add(a.id());
             for (Action a : VehicleActions.available(s)) actions.add(a.id());
-            boolean staff = com.pwp.api.security.PwpPermissions.has(p, com.pwp.api.security.AccessLevel.ADMIN);
+            boolean staff = com.pwp.api.security.PwpPermissions.has(p, com.pwp.api.security.StaffPerm.VEHICLES);
             for (Action a : VehicleActions.admin(staff, padOf(p, v) != null)) actions.add(a.id());
             boolean lobbyV = LobbyRangeService.isVehicle(v);
             for (Action a : VehicleActions.training(
@@ -460,7 +460,7 @@ public final class VehicleActionService {
         String details = v.getType().toShortString() + " " + v.getStringUUID() + " @"
                 + v.blockPosition().toShortString();
         com.pwp.coreclient.network.data.AdminAction.runLocal(
-                p, action, com.pwp.api.security.AccessLevel.ADMIN, details, () -> {
+                p, action, com.pwp.api.security.StaffPerm.VEHICLES, details, () -> {
                     WarfareWorldData data = WarfareWorldData.get(level);
                     var pad = padOf(p, v);
                     if (respawnNow && pad == null) return "pwpwarfare.vehicle_menu.admin.no_pad";

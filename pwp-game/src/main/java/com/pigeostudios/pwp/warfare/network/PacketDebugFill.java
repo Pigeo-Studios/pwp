@@ -1,7 +1,6 @@
 package com.pigeostudios.pwp.warfare.network;
 
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
-import com.pwp.api.security.PwpPermissions;
 import java.util.function.Supplier;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerLevel;
@@ -22,7 +21,7 @@ public class PacketDebugFill {
     public static void handle(PacketDebugFill msg, Supplier<Context> ctx) {
         ctx.get().enqueueWork(() -> {
             ServerPlayer player = ctx.get().getSender();
-            if (player != null && PwpPermissions.isAdmin(player)) {
+            if (EditorAudit.allowed(player, "debug.fill", "capture point")) {
                 ServerLevel level = player.serverLevel();
                 WarfareWorldData data = WarfareWorldData.get(level);
                 String pTeam =

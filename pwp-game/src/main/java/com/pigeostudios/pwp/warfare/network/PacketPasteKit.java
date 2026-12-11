@@ -1,7 +1,6 @@
 package com.pigeostudios.pwp.warfare.network;
 
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
-import com.pwp.api.security.PwpPermissions;
 import java.util.function.Supplier;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
@@ -35,7 +34,7 @@ public class PacketPasteKit {
     public static void handle(PacketPasteKit msg, Supplier<Context> ctx) {
         ctx.get().enqueueWork(() -> {
             ServerPlayer player = ctx.get().getSender();
-            if (player != null && PwpPermissions.isAdmin(player)) {
+            if (EditorAudit.allowed(player, "kit.paste", msg.team + "/" + msg.kitName)) {
                 WarfareWorldData worldData = WarfareWorldData.get(player.serverLevel());
                 WarfareWorldData.KitInfo newKit = WarfareWorldData.KitInfo.load(msg.tag);
                 newKit.name = msg.kitName;
@@ -47,6 +46,7 @@ public class PacketPasteKit {
 
                 worldData.setDirty();
                 PacketHandler.sendToAllClients(player.serverLevel(), worldData);
+                EditorAudit.ok(player, "kit.paste", msg.team + "/" + msg.kitName);
             }
         });
         ctx.get().setPacketHandled(true);

@@ -6,6 +6,7 @@ import com.pwp.api.net.Net;
 import com.pwp.api.net.Validate;
 import com.pwp.api.security.AccessLevel;
 import com.pwp.api.security.PwpPermissions;
+import com.pwp.api.security.StaffPerm;
 import com.pwp.api.social.ClanAdminRules;
 import com.pwp.api.social.ClanRules;
 import com.pwp.coreserver.social.ClanService;
@@ -31,7 +32,7 @@ public final class ClanAdmin {
         DataRequests.register(SEARCH, new DataRequests.Handler() {
             @Override
             public CompletableFuture<JsonObject> fetch(ServerPlayer p, JsonObject q) {
-                if (!PwpPermissions.has(p, AccessLevel.MODERATOR)) return CompletableFuture.completedFuture(null);
+                if (!PwpPermissions.has(p, StaffPerm.CLANS_MODERATE)) return CompletableFuture.completedFuture(null);
                 String s = DataRequests.str(q, "q", "");
                 return CoreApi.adminClanSearch(s.length() > 24 ? s.substring(0, 24) : s);
             }
@@ -44,7 +45,7 @@ public final class ClanAdmin {
         DataRequests.register(CARD, new DataRequests.Handler() {
             @Override
             public CompletableFuture<JsonObject> fetch(ServerPlayer p, JsonObject q) {
-                if (!PwpPermissions.has(p, AccessLevel.MODERATOR)) return CompletableFuture.completedFuture(null);
+                if (!PwpPermissions.has(p, StaffPerm.CLANS_MODERATE)) return CompletableFuture.completedFuture(null);
                 long id = q != null && q.has("id") && q.get("id").isJsonPrimitive()
                         ? q.get("id").getAsLong()
                         : 0;

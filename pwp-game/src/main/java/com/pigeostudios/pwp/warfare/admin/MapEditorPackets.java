@@ -12,8 +12,8 @@ import com.pwp.api.admin.AuditTrail;
 import com.pwp.api.core.CoreApi;
 import com.pwp.api.net.Net;
 import com.pwp.api.net.Validate;
-import com.pwp.api.security.AccessLevel;
 import com.pwp.api.security.PwpPermissions;
+import com.pwp.api.security.StaffPerm;
 import com.pwp.api.util.RequestGuard;
 import com.pwp.api.util.ServerThread;
 import com.pwp.coreclient.network.data.AdminAction;
@@ -61,7 +61,7 @@ public final class MapEditorPackets {
 
             @Override
             public String toJson(ServerPlayer p, JsonObject q, JsonObject r) {
-                if (!PwpPermissions.has(p, AccessLevel.ADMIN)) return noPermission();
+                if (!PwpPermissions.has(p, StaffPerm.CONTENT_MAPS)) return noPermission();
                 return editorJson(p).toString();
             }
         });
@@ -69,7 +69,9 @@ public final class MapEditorPackets {
             @Override
             public CompletableFuture<JsonObject> fetch(ServerPlayer p, JsonObject q) {
                 String map = MapLayoutService.mapName();
-                if (!PwpPermissions.has(p, AccessLevel.ADMIN) || map.isEmpty() || !MapLayoutService.coreAvailable()) {
+                if (!PwpPermissions.has(p, StaffPerm.CONTENT_MAPS)
+                        || map.isEmpty()
+                        || !MapLayoutService.coreAvailable()) {
                     return DataRequests.empty();
                 }
                 return CoreApi.listMapLayouts(map);
@@ -77,7 +79,7 @@ public final class MapEditorPackets {
 
             @Override
             public String toJson(ServerPlayer p, JsonObject q, JsonObject r) {
-                if (!PwpPermissions.has(p, AccessLevel.ADMIN)) return noPermission();
+                if (!PwpPermissions.has(p, StaffPerm.CONTENT_MAPS)) return noPermission();
                 JsonObject o = new JsonObject();
                 o.addProperty("available", r != null && CoreApi.httpStatus(r) == 0);
                 o.add(
@@ -102,7 +104,7 @@ public final class MapEditorPackets {
         o.addProperty("loaded", explicit != null);
         o.addProperty("mapName", MapLayoutService.mapName());
         o.addProperty("source", MapLayoutState.source());
-        o.addProperty("canPersist", PwpPermissions.has(p, AccessLevel.OWNER));
+        o.addProperty("canPersist", PwpPermissions.has(p, StaffPerm.SERVER_PERSIST));
         o.addProperty("coreAvailable", MapLayoutService.coreAvailable());
         o.addProperty("matchRunning", MapLayoutService.matchRunning(data));
         o.addProperty("matchEdit", data.mapEdit.hasMatchLayout());
@@ -112,7 +114,7 @@ public final class MapEditorPackets {
     }
 
     private static void refresh(ServerPlayer p) {
-        if (PwpPermissions.has(p, AccessLevel.ADMIN)) {
+        if (PwpPermissions.has(p, StaffPerm.CONTENT_MAPS)) {
             DataRequests.send(p, DATA_EDITOR, editorJson(p).toString());
         }
     }
@@ -145,7 +147,8 @@ public final class MapEditorPackets {
             AdminAction.runLocal(
                     s,
                     APPLY_MATCH,
-                    AccessLevel.ADMIN,
+                    StaffPerm.CONTENT_MAPS,
+                    "",
                     () -> MapLayoutService.applyForMatch(
                             s.serverLevel(), json, s.getGameProfile().getName()));
             refresh(s);
@@ -174,11 +177,16 @@ public final class MapEditorPackets {
 
         @Override
         public void handle(ServerPlayer s) {
-            if (!PwpPermissions.has(s, AccessLevel.OWNER)) {
+            if (!PwpPermissions.has(s, StaffPerm.SERVER_PERSIST)) {
                 LOG.warn(
-                        "{} без OWNER пытался сохранить раскладку навсегда",
+                        "{} без права server.persist пытался сохранить раскладку навсегда",
                         s.getGameProfile().getName());
-                AdminAudit.record(s, SAVE_PERMANENT, MapLayoutService.mapName(), AuditTrail.Result.DENIED, "OWNER");
+                AdminAudit.record(
+                        s,
+                        SAVE_PERMANENT,
+                        MapLayoutService.mapName(),
+                        AuditTrail.Result.DENIED,
+                        StaffPerm.SERVER_PERSIST.id);
                 AdminAction.reply(s, SAVE_PERMANENT, false, AdminAction.ERR_NO_PERMISSION);
                 return;
             }
@@ -235,8 +243,8 @@ public final class MapEditorPackets {
 
         @Override
         public void handle(ServerPlayer s) {
-            if (!PwpPermissions.has(s, AccessLevel.OWNER)) {
-                AdminAudit.record(s, ROLLBACK, "id=" + id, AuditTrail.Result.DENIED, "OWNER");
+            if (!PwpPermissions.has(s, StaffPerm.SERVER_PERSIST)) {
+                AdminAudit.record(s, ROLLBACK, "id=" + id, AuditTrail.Result.DENIED, StaffPerm.SERVER_PERSIST.id);
                 AdminAction.reply(s, ROLLBACK, false, AdminAction.ERR_NO_PERMISSION);
                 return;
             }

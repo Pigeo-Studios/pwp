@@ -32,7 +32,9 @@ public final class BotCommands {
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         var root = Commands.literal("pwpbot")
-                .requires(s -> s.hasPermission(2))
+                .requires(s -> s.getEntity() instanceof net.minecraft.world.entity.player.Player
+                        ? com.pwp.api.security.PwpPermissions.has(s, com.pwp.api.security.StaffPerm.BOTS)
+                        : s.hasPermission(2))
                 .then(Commands.literal("add")
                         .then(Commands.argument("count", IntegerArgumentType.integer(1, BotRules.MAX_BOTS))
                                 .executes(ctx -> add(ctx, "AUTO"))

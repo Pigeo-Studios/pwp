@@ -5,6 +5,7 @@ import com.pwp.api.core.CoreApi;
 import com.pwp.api.net.Net;
 import com.pwp.api.net.Validate;
 import com.pwp.api.security.PwpPermissions;
+import com.pwp.api.security.StaffPerm;
 import com.pwp.api.social.SocialConfig;
 import com.pwp.coreserver.social.SocialSettings;
 import java.util.concurrent.CompletableFuture;
@@ -26,7 +27,7 @@ public final class SocialAdmin {
         DataRequests.register(TYPE, new DataRequests.Handler() {
             @Override
             public CompletableFuture<JsonObject> fetch(ServerPlayer p, JsonObject q) {
-                if (!PwpPermissions.isAdmin(p)) return CompletableFuture.completedFuture(null);
+                if (!PwpPermissions.has(p, StaffPerm.SOCIAL_CONFIG)) return CompletableFuture.completedFuture(null);
                 return CoreApi.adminSocialConfig();
             }
 
@@ -63,11 +64,17 @@ public final class SocialAdmin {
             String details = key + "=" + value;
             String bad = SocialConfig.deny(key, value);
             if (bad != null) {
-                AdminAction.run(sender, SET, details, () -> CompletableFuture.completedFuture(error(bad)));
+                AdminAction.run(
+                        sender,
+                        SET,
+                        details,
+                        StaffPerm.SOCIAL_CONFIG,
+                        () -> CompletableFuture.completedFuture(error(bad)));
                 return;
             }
             String by = sender.getGameProfile().getName();
-            AdminAction.run(sender, SET, details, () -> CoreApi.adminSocialConfigSet(key, value, by)
+            AdminAction.run(sender, SET, details, StaffPerm.SOCIAL_CONFIG, () -> CoreApi.adminSocialConfigSet(
+                            key, value, by)
                     .whenComplete((r, e) -> sender.server.execute(() -> {
                         if (CoreApi.isSuccess(r)) SocialSettings.accept(CoreApi.dataObject(r));
                         ServerPlayer online = sender.server.getPlayerList().getPlayer(sender.getUUID());

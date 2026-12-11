@@ -6,8 +6,8 @@ import com.google.gson.JsonObject;
 import com.pwp.api.ServerRole;
 import com.pwp.api.bot.Bots;
 import com.pwp.api.core.CoreApi;
-import com.pwp.api.security.AccessLevel;
 import com.pwp.api.security.PwpPermissions;
+import com.pwp.api.security.StaffPerm;
 import com.pwp.api.social.TournamentRules;
 import com.pwp.api.util.ServerThread;
 import com.pwp.coreclient.network.data.AdminAction;
@@ -41,7 +41,7 @@ public final class TournamentService {
     public static CompletableFuture<JsonObject> fetchList(ServerPlayer p) {
         if (Bots.isBot(p) || !CoreApi.isConfigured()) return DataRequests.empty();
         CompletableFuture<JsonObject> me = CoreApi.tournamentsMe(p.getStringUUID());
-        if (!PwpPermissions.has(p, AccessLevel.ADMIN)) return me;
+        if (!PwpPermissions.has(p, StaffPerm.TOURNAMENT_MANAGE)) return me;
         // админу — ещё черновики и закрытые (управление статусом)
         return me.thenCombine(CoreApi.adminTournaments(), (m, all) -> {
             if (m == null) return null;
@@ -55,15 +55,15 @@ public final class TournamentService {
     public static String listJson(ServerPlayer p, JsonObject resp) {
         JsonObject d = CoreApi.isSuccess(resp) ? CoreApi.dataObject(resp) : null;
         if (d == null) return "{\"error\":true}";
-        d.addProperty("judge", PwpPermissions.has(p, AccessLevel.MODERATOR));
-        d.addProperty("admin", PwpPermissions.has(p, AccessLevel.ADMIN));
+        d.addProperty("judge", PwpPermissions.has(p, StaffPerm.TOURNAMENT_JUDGE));
+        d.addProperty("admin", PwpPermissions.has(p, StaffPerm.TOURNAMENT_MANAGE));
         d.addProperty("lobby", !ServerRole.isMatchServer());
         return d.toString();
     }
 
     public static CompletableFuture<JsonObject> fetchView(ServerPlayer p, long id) {
         if (Bots.isBot(p) || !CoreApi.isConfigured() || id <= 0) return DataRequests.empty();
-        return CoreApi.tournamentView(id, PwpPermissions.has(p, AccessLevel.ADMIN));
+        return CoreApi.tournamentView(id, PwpPermissions.has(p, StaffPerm.TOURNAMENT_MANAGE));
     }
 
     /** Составы — ники; команда игрока помечена {@code mine}. */
@@ -160,7 +160,7 @@ public final class TournamentService {
             body.addProperty("by", p.getGameProfile().getName());
         }
         String details = "tournament " + id + " match " + (match + 1) + (winner > 0 ? " winner " + winner : " reset");
-        AdminAction.run(p, "tournament." + action, details, AccessLevel.MODERATOR, () -> CoreApi.adminTournament(
+        AdminAction.run(p, "tournament." + action, details, StaffPerm.TOURNAMENT_JUDGE, () -> CoreApi.adminTournament(
                         id, action, body)
                 .thenApply(TournamentService::localizeError)
                 .whenComplete((r, e) -> after(p, id, r)));
@@ -176,7 +176,7 @@ public final class TournamentService {
                 p,
                 "tournament.status",
                 "tournament " + id + " -> " + to,
-                AccessLevel.ADMIN,
+                StaffPerm.TOURNAMENT_MANAGE,
                 () -> CoreApi.adminTournament(id, "status", body)
                         .thenApply(TournamentService::localizeError)
                         .whenComplete((r, e) -> after(p, id, r)));

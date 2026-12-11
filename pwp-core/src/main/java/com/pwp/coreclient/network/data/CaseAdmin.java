@@ -11,6 +11,7 @@ import com.pwp.api.cosmetics.CaseOdds;
 import com.pwp.api.net.Net;
 import com.pwp.api.net.Validate;
 import com.pwp.api.security.PwpPermissions;
+import com.pwp.api.security.StaffPerm;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -33,7 +34,7 @@ public final class CaseAdmin {
         DataRequests.register(TYPE, new DataRequests.Handler() {
             @Override
             public CompletableFuture<JsonObject> fetch(ServerPlayer p, JsonObject q) {
-                if (!PwpPermissions.isAdmin(p)) return CompletableFuture.completedFuture(null);
+                if (!PwpPermissions.has(p, StaffPerm.CATALOG_EDIT)) return CompletableFuture.completedFuture(null);
                 return CoreApi.adminCases();
             }
 
@@ -72,6 +73,7 @@ public final class CaseAdmin {
                         sender,
                         SAVE,
                         "bad json",
+                        StaffPerm.CATALOG_EDIT,
                         () -> CompletableFuture.completedFuture(error("pwp_cosmetics.case.error.item")));
                 return;
             }
@@ -98,7 +100,12 @@ public final class CaseAdmin {
             String details = caseId + " price=" + price + " items=" + entries.size();
             String bad = CaseAdminRules.validate(caseId, name, price, entries);
             if (bad != null) {
-                AdminAction.run(sender, SAVE, details, () -> CompletableFuture.completedFuture(error(bad)));
+                AdminAction.run(
+                        sender,
+                        SAVE,
+                        details,
+                        StaffPerm.CATALOG_EDIT,
+                        () -> CompletableFuture.completedFuture(error(bad)));
                 return;
             }
             JsonObject body = new JsonObject();
@@ -113,8 +120,8 @@ public final class CaseAdmin {
             body.addProperty("price", price);
             body.addProperty("enabled", in.has("enabled") && in.get("enabled").getAsBoolean());
             body.add("items", items);
-            AdminAction.run(
-                    sender, SAVE, details, () -> CoreApi.adminSaveCase(body).whenComplete((r, e) -> {
+            AdminAction.run(sender, SAVE, details, StaffPerm.CATALOG_EDIT, () -> CoreApi.adminSaveCase(body)
+                    .whenComplete((r, e) -> {
                         // новые ступени предметов — в каталог сервера; формы и кейсы перечитают с новыми процентами
                         com.pwp.cosmetics.SkinCatalog.invalidate();
                         sender.server.execute(() -> {

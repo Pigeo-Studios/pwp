@@ -5,6 +5,8 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.pwp.api.admin.AuditTrail;
 import com.pwp.api.core.CoreApi;
+import com.pwp.api.security.PwpPermissions;
+import com.pwp.api.security.StaffPerm;
 import com.pwp.api.util.ServerThread;
 import com.pwp.coreclient.network.data.AdminAudit;
 import net.minecraft.ChatFormatting;
@@ -17,7 +19,7 @@ public class BanCommand {
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("pwpban")
-                .requires(s -> s.hasPermission(2))
+                .requires(s -> PwpPermissions.has(s, StaffPerm.PUNISH_BAN_TEMP))
                 .then(Commands.argument("player", StringArgumentType.string())
                         .then(Commands.argument("duration", StringArgumentType.string())
                                 .suggests((ctx, b) -> {
@@ -42,6 +44,22 @@ public class BanCommand {
     private static int ban(CommandContext<CommandSourceStack> ctx, String target, String duration, String reason) {
         CommandSourceStack source = ctx.getSource();
         String details = target + " " + duration + " " + reason;
+        // право зависит от срока (на срок — модератор, дольше недели и навсегда — админ), цель не старше по роли
+        StaffPerm perm = StaffPerm.forBan(StaffPerm.durationMinutes(duration));
+        if (!PwpPermissions.has(source, perm)) {
+            source.sendFailure(Component.translatable("pwp_core.admin.error.no_permission"));
+            AdminAudit.recordSource(source, ACTION, details, AuditTrail.Result.DENIED, perm.id);
+            return 0;
+        }
+        var victim = source.getServer().getPlayerList().getPlayerByName(target);
+        if (victim != null
+                && !PwpPermissions.level(source).outranks(PwpPermissions.level(victim))
+                && !(source.getEntity() != null
+                        && victim.getUUID().equals(source.getEntity().getUUID()))) {
+            source.sendFailure(Component.translatable("pwp_core.admin.mod.error.rank"));
+            AdminAudit.recordSource(source, ACTION, details, AuditTrail.Result.DENIED, "rank");
+            return 0;
+        }
         ServerThread.thenOnServer(CoreApi.banPlayer(target, reason, duration), source.getServer(), json -> {
             if (json == null) {
                 source.sendFailure(Component.translatable("pwp_core.ban.failed_core"));

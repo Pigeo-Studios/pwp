@@ -39,7 +39,7 @@ import org.slf4j.LoggerFactory;
  * Админ-панель PWP — единая точка входа (клавиша F6 «Админ-панель» и блок кнопок в меню паузы).
  *
  * <p>Доступ: уровень {@link AccessLevel} приходит с сервера пакетом {@code AccessLevelPacket} (при входе
- * и при смене op/роли) и ответом {@code adminInfo}. Ниже MODERATOR — ни кнопок, ни клавиши. Это только
+ * и при смене op/роли) и ответом {@code adminInfo}. Ниже HELPER — ни кнопок, ни клавиши. Это только
  * скрытие UI: каждое действие сервер проверяет заново.
  *
  * <p>Реестр вкладок: моды регистрируют {@link #registerTab} (id, ключ заголовка, порядок, минимальный
@@ -144,7 +144,7 @@ public final class AdminPanel {
                 "reports",
                 "pwp_core.admin.tab.reports",
                 15,
-                AccessLevel.MODERATOR,
+                AccessLevel.HELPER,
                 AdminPanel::tickets,
                 c -> c.has(AdminInfo.FEATURE_MODERATION));
         registerTab(
@@ -167,7 +167,7 @@ public final class AdminPanel {
                 c -> c.has(AdminInfo.FEATURE_LOBBY));
     }
 
-    /** «Обращения»: жалобы и помощь — модераторам, баги и идеи (там связь игроков) — ADMIN+. */
+    /** «Обращения»: жалобы и помощь — помощникам и выше, баги и идеи (там связь игроков) — ADMIN+. */
     private static AdminTab tickets(Context c) {
         boolean admin = c.atLeast(AccessLevel.ADMIN);
         if (!c.preview()) return new TicketsTab(new ReportsTab(), admin ? new FeedbackTab() : null);
@@ -183,7 +183,7 @@ public final class AdminPanel {
 
     /** Есть ли у игрока хоть какой-то админ-доступ (кнопки паузы, клавиша). */
     public static boolean hasAccess() {
-        return level.atLeast(AccessLevel.MODERATOR);
+        return level.isStaff();
     }
 
     public static Set<String> features() {

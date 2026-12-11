@@ -1,7 +1,7 @@
 package com.pigeostudios.pwp.warfare.admin;
 
 import com.pwp.api.net.Net;
-import com.pwp.api.security.AccessLevel;
+import com.pwp.api.security.StaffPerm;
 import com.pwp.coreclient.network.data.AdminAction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
@@ -19,7 +19,7 @@ public final class MapTeleport {
     public static final String ACTION = "map.teleport";
 
     static void teleport(ServerPlayer p, int x, int z) {
-        AdminAction.runLocal(p, ACTION, AccessLevel.ADMIN, x + " " + z, () -> {
+        AdminAction.runLocal(p, ACTION, StaffPerm.OBSERVE, x + " " + z, () -> {
             ServerLevel level = p.serverLevel();
             var border = level.getWorldBorder();
             int cx = (int) Math.floor(Math.max(border.getMinX() + 1, Math.min(border.getMaxX() - 1, x + 0.5)));

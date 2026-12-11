@@ -4,9 +4,9 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.pwp.api.net.Net;
 import com.pwp.api.net.Validate;
-import com.pwp.api.security.AccessLevel;
 import com.pwp.api.security.ModerationInput;
 import com.pwp.api.security.PwpPermissions;
+import com.pwp.api.security.StaffPerm;
 import com.pwp.api.util.LogOnce;
 import java.util.List;
 import java.util.Map;
@@ -23,7 +23,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Вкладка «Модерация» (уровень MODERATOR+): действия над игроками онлайн. Каждый пакет — одно действие;
+ * Вкладка «Модерация» (уровень HELPER+, права — по {@link StaffPerm}): действия над игроками онлайн. Каждый пакет — одно действие;
  * сервер проверяет уровень, ник и поля ({@link ModerationInput}) и сам собирает строку СУЩЕСТВУЮЩЕЙ
  * команды ({@code /kick}, {@code /pwpban}, {@code /pwpwarfare warn|voicemute|teamjoin|cleartenkill}),
  * которую выполняет от имени модератора с правом op 4 (ответы команды приходят модератору в чат). Логика
@@ -70,7 +70,16 @@ public final class ModerationAction {
 
         @Override
         public void handle(ServerPlayer sender) {
-            run(sender, KICK, target, true, "KICK", reason, null, () -> ModerationInput.kick(target, reason));
+            run(
+                    sender,
+                    KICK,
+                    StaffPerm.PUNISH_KICK,
+                    target,
+                    true,
+                    "KICK",
+                    reason,
+                    null,
+                    () -> ModerationInput.kick(target, reason));
         }
     }
 
@@ -94,7 +103,18 @@ public final class ModerationAction {
         @Override
         public void handle(ServerPlayer sender) {
             // бан пишет историю сам (core /launcher/ban)
-            run(sender, BAN, target, true, null, reason, null, () -> ModerationInput.ban(target, duration, reason));
+            // право зависит от срока: на срок — модератор, дольше недели и навсегда — админ
+            StaffPerm perm = StaffPerm.forBan(StaffPerm.durationMinutes(duration));
+            run(
+                    sender,
+                    BAN,
+                    perm,
+                    target,
+                    true,
+                    null,
+                    reason,
+                    null,
+                    () -> ModerationInput.ban(target, duration, reason));
         }
     }
 
@@ -115,7 +135,16 @@ public final class ModerationAction {
 
         @Override
         public void handle(ServerPlayer sender) {
-            run(sender, WARN, target, false, "WARN", message, null, () -> ModerationInput.warn(target, message));
+            run(
+                    sender,
+                    WARN,
+                    StaffPerm.PLAYER_WARN,
+                    target,
+                    true,
+                    "WARN",
+                    message,
+                    null,
+                    () -> ModerationInput.warn(target, message));
         }
     }
 
@@ -142,6 +171,7 @@ public final class ModerationAction {
             run(
                     sender,
                     VOICE_MUTE,
+                    StaffPerm.VOICE_MUTE,
                     target,
                     true,
                     "MUTE",
@@ -174,6 +204,7 @@ public final class ModerationAction {
             run(
                     sender,
                     CHAT_MUTE,
+                    StaffPerm.forMute(minutes),
                     target,
                     true,
                     "MUTE",
@@ -200,7 +231,16 @@ public final class ModerationAction {
 
         @Override
         public void handle(ServerPlayer sender) {
-            run(sender, TEAM_JOIN, target, false, null, null, null, () -> ModerationInput.teamJoin(target, team));
+            run(
+                    sender,
+                    TEAM_JOIN,
+                    StaffPerm.MATCH_TEAM,
+                    target,
+                    false,
+                    null,
+                    null,
+                    null,
+                    () -> ModerationInput.teamJoin(target, team));
         }
     }
 
@@ -215,24 +255,34 @@ public final class ModerationAction {
 
         @Override
         public void handle(ServerPlayer sender) {
-            run(sender, CLEAR_TEAMKILL, target, false, null, null, null, () -> ModerationInput.clearTeamkill(target));
+            run(
+                    sender,
+                    CLEAR_TEAMKILL,
+                    StaffPerm.MATCH_TEAM,
+                    target,
+                    false,
+                    null,
+                    null,
+                    null,
+                    () -> ModerationInput.clearTeamkill(target));
         }
     }
 
     /**
-     * Общий путь: MODERATOR+ → ник корректен и онлайн → (для наказаний) цель не выше по уровню →
+     * Общий путь: право по {@link StaffPerm} → ник корректен и онлайн → (для наказаний) цель не выше по уровню →
      * команда есть на сервере → выполнение от имени модератора с op 4.
      */
     private static void run(
             ServerPlayer sender,
             String action,
+            StaffPerm perm,
             String target,
             boolean punish,
             String historyType,
             String reason,
             Integer minutes,
             java.util.function.Supplier<String> cmd) {
-        AdminAction.runLocal(sender, action, AccessLevel.MODERATOR, target, () -> {
+        AdminAction.runLocal(sender, action, perm, target, () -> {
             if (!ModerationInput.validName(target)) return ERR_NAME;
             MinecraftServer server = sender.getServer();
             if (server == null) return ERR_FAILED;
@@ -241,7 +291,7 @@ public final class ModerationAction {
             // наказывать равного/старшего нельзя (модератор не кикает админа); себя — можно не трогать
             if (punish
                     && !victim.getUUID().equals(sender.getUUID())
-                    && !PwpPermissions.level(sender).atLeast(next(PwpPermissions.level(victim)))) {
+                    && !PwpPermissions.level(sender).outranks(PwpPermissions.level(victim))) {
                 return ERR_RANK;
             }
             String command = cmd.get();
@@ -261,13 +311,7 @@ public final class ModerationAction {
         });
     }
 
-    /** Следующий уровень (OWNER — потолок: OWNER может наказать OWNER). */
-    private static AccessLevel next(AccessLevel l) {
-        AccessLevel[] all = AccessLevel.values();
-        return all[Math.min(all.length - 1, l.ordinal() + 1)];
-    }
-
-    /** Тип {@code adminPlayers}: игроки онлайн (ник, команда, уровень). Ниже MODERATOR — ошибка. */
+    /** Тип {@code adminPlayers}: игроки онлайн (ник, команда, уровень). Без права {@link StaffPerm#PLAYER_CARD} — ошибка. */
     static final DataRequests.Handler PLAYERS = new DataRequests.Handler() {
         @Override
         public CompletableFuture<JsonObject> fetch(ServerPlayer p, JsonObject q) {
@@ -277,7 +321,7 @@ public final class ModerationAction {
         @Override
         public String toJson(ServerPlayer p, JsonObject q, JsonObject r) {
             JsonObject o = new JsonObject();
-            if (!PwpPermissions.has(p, AccessLevel.MODERATOR)) {
+            if (!PwpPermissions.has(p, StaffPerm.PLAYER_CARD)) {
                 o.addProperty("error", AdminAction.ERR_NO_PERMISSION);
                 return o.toString();
             }
@@ -324,7 +368,7 @@ public final class ModerationAction {
         ACTIONS.add(id);
     }
 
-    // ---------- телепорт и наблюдение (MODERATOR) ----------
+    // ---------- телепорт и наблюдение (OBSERVE) ----------
 
     public static final String TELEPORT = "mod.teleport";
     public static final String SPECTATE = "mod.spectate";
@@ -366,7 +410,7 @@ public final class ModerationAction {
 
         @Override
         public void handle(ServerPlayer sender) {
-            AdminAction.runLocal(sender, TELEPORT, AccessLevel.MODERATOR, target, () -> {
+            AdminAction.runLocal(sender, TELEPORT, StaffPerm.OBSERVE, target, () -> {
                 ServerPlayer t = online(sender, target);
                 if (t == null) return ERR_OFFLINE;
                 if (t == sender) return ERR_SELF;
@@ -391,7 +435,7 @@ public final class ModerationAction {
 
         @Override
         public void handle(ServerPlayer sender) {
-            AdminAction.runLocal(sender, SPECTATE, AccessLevel.MODERATOR, target, () -> {
+            AdminAction.runLocal(sender, SPECTATE, StaffPerm.OBSERVE, target, () -> {
                 GameType prev = SPECTATE_PREV.remove(sender.getUUID());
                 if (prev != null) {
                     returnFromSpectate(sender, prev);

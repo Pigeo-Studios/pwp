@@ -4,7 +4,6 @@ import com.google.gson.JsonObject;
 import com.pigeostudios.pwp.warfare.menu.KitEditorMenu;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import com.pwp.api.core.CoreApi;
-import com.pwp.api.security.PwpPermissions;
 import com.pwp.api.util.RequestGuard;
 import com.pwp.api.util.ServerThread;
 import java.util.*;
@@ -46,7 +45,7 @@ public class PacketOpenFactionKitEditor {
     public static void handle(PacketOpenFactionKitEditor msg, Supplier<Context> ctx) {
         ctx.get().enqueueWork(() -> {
             ServerPlayer player = ctx.get().getSender();
-            if (player != null && PwpPermissions.isAdmin(player)) {
+            if (EditorAudit.canView(player)) {
                 // API — источник истины: в памяти (blueKits/redKits) могут лежать устаревшие NBT-киты
                 ServerThread.guardedForPlayer(
                         GUARD,
