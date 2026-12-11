@@ -2041,5 +2041,8 @@
     "pwp_core.staff.error.names.name": "Нужно имя хотя бы на одном языке",
     "pwp_core.staff.error.names.text": "Недопустимые символы в имени",
     "pwp_core.staff.error.names.long": "Имя слишком длинное",
-    "pwp_core.staff.error.not_owned": "У игрока этого предмета нет"
+    "pwp_core.staff.error.not_owned": "У игрока этого предмета нет",
+    "pwp_core.staff.action.ticket_escalate": "Передать старшему",
+    "pwp_core.staff.action.ticket_escalate.desc": "Обращение уйдёт в очередь модераторов с вашим ником.",
+    "pwp_core.staff.field.ticket": "Номер обращения"
 }

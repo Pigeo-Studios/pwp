@@ -210,6 +210,13 @@ public class AdminController {
             verifyAdmin(ctx);
             String adminUuid = ctx.attribute("adminUuid");
             Player pl = adminUuid == null ? null : PlayerRepository.findByUuid(adminUuid);
+            if (adminUuid == null) {
+                // вход по ключу API: всё, что можно владельцу
+                List<String> all = new java.util.ArrayList<>();
+                for (com.pwp.api.security.StaffPerm p : com.pwp.api.security.StaffPerm.values()) all.add(p.id);
+                ctx.json(ApiResponse.ok(Map.of("login", "api-key", "level", "OWNER", "role", "owner", "perms", all)));
+                return;
+            }
             if (pl == null) {
                 ctx.json(ApiResponse.error("not found"));
                 return;

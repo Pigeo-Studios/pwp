@@ -56,7 +56,7 @@ public final class StaffRoutes {
             r("POST player/[^/]+/notes", StaffPerm.PLAYER_NOTE),
             r("POST warn", StaffPerm.PLAYER_WARN),
             // обращения
-            r("GET (reports|reports/target/[^/]+|reports/by-reporter/[^/]+|reports/mine)", StaffPerm.TICKETS_VIEW),
+            r("GET (reports|reports/target/[^/]+|reports/by-reporter/[^/]+)", StaffPerm.TICKETS_VIEW),
             r("POST (reports/claim|reports/reply|inbox/claim)", StaffPerm.TICKETS_REPLY),
             r("POST reports/escalate", StaffPerm.TICKETS_ESCALATE),
             r("POST (reports/resolve|reports/[^/]+/close)", StaffPerm.TICKETS_RESOLVE),

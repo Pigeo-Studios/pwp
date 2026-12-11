@@ -2041,5 +2041,8 @@
     "pwp_core.staff.error.names.name": "Потрібне ім'я хоча б однією мовою",
     "pwp_core.staff.error.names.text": "Неприпустимі символи в імені",
     "pwp_core.staff.error.names.long": "Ім'я задовге",
-    "pwp_core.staff.error.not_owned": "У гравця немає цього предмета"
+    "pwp_core.staff.error.not_owned": "У гравця немає цього предмета",
+    "pwp_core.staff.action.ticket_escalate": "Передати старшому",
+    "pwp_core.staff.action.ticket_escalate.desc": "Звернення піде в чергу модераторів з вашим ніком.",
+    "pwp_core.staff.field.ticket": "Номер звернення"
 }

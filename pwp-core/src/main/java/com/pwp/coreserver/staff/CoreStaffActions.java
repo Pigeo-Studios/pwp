@@ -296,6 +296,13 @@ public final class CoreStaffActions {
                 .permFor(a -> grantPerm(a.get("kind")))
                 .handle(ctx -> grant(ctx, true)));
 
+        // помощник отдаёт обращение модератору (номер — из очереди «Обращения»)
+        StaffActions.register(StaffAction.builder("ticket_escalate", StaffPerm.TICKETS_ESCALATE)
+                .field(StaffField.number("ticket", 1, Long.MAX_VALUE / 2))
+                .reason(true)
+                .handle(ctx -> CoreApi.escalateReport(ctx.number("ticket"), ctx.actorName())
+                        .thenApply(CoreStaffActions::coreError)));
+
         // «Создать»: титул или нашивка без кода — имена на языках идут в каталог, выдача видит предмет сразу
         List<String> rarities = new ArrayList<>();
         for (com.pwp.api.cosmetics.CosmeticRules.Rarity r : com.pwp.api.cosmetics.CosmeticRules.Rarity.values()) {

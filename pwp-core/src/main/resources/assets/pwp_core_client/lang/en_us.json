@@ -2041,5 +2041,8 @@
     "pwp_core.staff.error.names.name": "A name in at least one language is required",
     "pwp_core.staff.error.names.text": "Invalid characters in the name",
     "pwp_core.staff.error.names.long": "Name is too long",
-    "pwp_core.staff.error.not_owned": "The player does not own this item"
+    "pwp_core.staff.error.not_owned": "The player does not own this item",
+    "pwp_core.staff.action.ticket_escalate": "Escalate",
+    "pwp_core.staff.action.ticket_escalate.desc": "The ticket goes to the moderators' queue with your name.",
+    "pwp_core.staff.field.ticket": "Ticket number"
 }

@@ -437,6 +437,16 @@ public final class CoreApi {
         return send("POST", "/api/v1/admin/grant", body, idemKey);
     }
 
+    /** «Передать старшему»: обращение {@code id} уходит в очередь модераторов. */
+    public static CompletableFuture<JsonObject> escalateReport(long id, String by) {
+        JsonObject o = new JsonObject();
+        com.google.gson.JsonArray ids = new com.google.gson.JsonArray();
+        ids.add(id);
+        o.add("ids", ids);
+        o.addProperty("by", by);
+        return post("/api/v1/admin/reports/escalate", o);
+    }
+
     /** «Создать»: предмет каталога с именами на языках ({@code CatalogNames}), сразу доступен выдаче. */
     public static CompletableFuture<JsonObject> staffCreateItem(JsonObject body) {
         return post("/api/v1/admin/grant/item", body);
