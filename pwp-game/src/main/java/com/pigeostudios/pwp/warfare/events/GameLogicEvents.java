@@ -136,7 +136,10 @@ public class GameLogicEvents {
                     com.pigeostudios.pwp.warfare.match.MainZoneGuard.tick(level, data);
                     boolean blueIsBleeding = false;
                     boolean redIsBleeding = false;
-                    if (data.match.isPaused) continue;
+                    if (data.match.isPaused) {
+                        syncWhilePaused(level, data, globalTick);
+                        continue;
+                    }
                     if (data.squadRegistry.blueCmdVoteActive) {
                         data.squadRegistry.blueCmdVoteTimer--;
                         checkCmdVoteStatus(level, server, data, "BLUE");
@@ -1077,6 +1080,28 @@ public class GameLogicEvents {
 
         if (changed || anySquadStatusChanged) {
             data.setDirty();
+        }
+    }
+
+    /**
+     * На паузе бой стоит, но команду игрок сменить может: без досылки у него остаются чужой состав на карте и
+     * вкладке «Команды» и старые тикеты (ключ видимости сменился, а MapSync и SyncGameData на паузе молчали).
+     */
+    static void syncWhilePaused(ServerLevel level, WarfareWorldData data, long globalTick) {
+        if (globalTick % com.pigeostudios.pwp.warfare.map.MapSync.SEND_EVERY_TICKS == 0) {
+            com.pigeostudios.pwp.warfare.server.MapSyncService.tick(
+                    level, data, buildPlayerInfo(level.players(), data));
+        }
+        if (globalTick % 20 == 0 && PacketHandler.viewersChanged(level.players())) {
+            String dimKey = level.dimension().location().toString();
+            sendSyncPacket(
+                    level,
+                    data,
+                    false,
+                    false,
+                    lastBlueBlockedMap.getOrDefault(dimKey, false),
+                    lastRedBlockedMap.getOrDefault(dimKey, false));
+            PacketHandler.syncSquadsAll(data.squadRegistry.squads);
         }
     }
 
