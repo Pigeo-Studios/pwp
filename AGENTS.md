@@ -319,12 +319,14 @@ PWP — «Squad в Minecraft» (Forge 1.20.1: сборка против 47.3.0, 
   (`fobDestroyPenalty`). Свой полный разбор — без тикетов. Рации нет — `FobFall.clearAround` сносит станции и установки
   в радиусе (стены и колючка остаются).
 - Логистика — `LogisticsService` + `TruckSupply`: бак грузовика (`VEHICLE_BUILD` + `VEHICLE_MATS` ≤ `VEHICLE_MAX_MATS`), выгрузка/загрузка — пункты меню техники J; радио ставят у своего грузовика, не в мейне и не ближе 30 блоков к своему и только с бойцами отряда рядом (`FobPlacement`, `matesNeeded`); выгружают и у недостроенного ФОБа, забирают — только с достроенного (`VehicleActions.logistics(…, fobBuilt, …)`). Ящик (`SupplyCrateEntity`) — только сброс командира.
-- Смена роли живым — `RoleChangeService` (+ `RoleSource`); мешок патронов — `AmmoBagService`; станция техники — `VehicleStationBlockEntity` (ремонт за стройку, БК за патроны; одна на ФОБ, как в Squad — `PacketBuildRequest.stationAtFob`); брошенная техника — `VehicleAbandonService`.
+- Смена роли живым — `RoleChangeService` (+ `RoleSource`); мешок патронов — `AmmoBagService` (100 очков, цена предмета —
+  `AmmoBagCost`, выдача — `ResupplyHandler.refillFromBag`); полевой ремонт ключом SBW — до потолка категории `FieldRepair`
+  (`SbwRepairToolCapMixin`, обновил SBW — проверь `RepairToolItem.onRayHitEntity`); станция техники — `VehicleStationBlockEntity` (ремонт за стройку, БК за патроны; одна на ФОБ, как в Squad — `PacketBuildRequest.stationAtFob`); брошенная техника — `VehicleAbandonService`.
 - БК техники — слоты пула `vehicles.toml` (правило и таблица — `docs/VEHICLE_AMMO.md`). Патроны по типу (`@RifleAmmo`,
   `@HeavyAmmo` …) — одна `superbwarfare:ammo_box` на тип с запасом в NBT (`tag = { HeavyAmmo = N }`), не стопки
   `rifle_ammo`/`heavy_ammo` (1 патрон = 1 предмет, 64 в слоте — машине не хватало лент); снаряды и ракеты — стопками.
   Пополнение станцией — `VehicleRearm` (pwp-logic: шаг, ключи NBT коробки).
-- Артналёт: расписание (пристрелка → тишина → 3 залпа) и зона (круг/полоса, контур для запрета по мейнам) —
+- Артналёт: расписание (пристрелка → тишина → 3 залпа) и зона (круг/полоса/ползущий `CREEP` — залп бьёт свою треть полосы; контур для запрета по мейнам) —
   `ArtilleryPlan` (pwp-logic); зона в `ActiveStrike.zone()` (сохраняется и синхронизируется своей команде), выбор на
   карте — `SquadMapRenderer.artAim` → `CommanderAbilities.UseArtillery`.
 - Подъём раненого: бинтом — любой боец своей команды (`BandageItem`, 8 с, цель запоминается в начале; решение
@@ -336,7 +338,9 @@ PWP — «Squad в Minecraft» (Forge 1.20.1: сборка против 47.3.0, 
   `WarfareWorldData.activeDivision` даёт null и площадки команды ждут), экран `DivisionVoteScreen`.
 - Киты и лимиты в бою — только `WarfareWorldData.effectiveKits` и `KitAccess.rule` (киты фракции + `kits`/`limits`
   дивизии); `blueKits`/`redKits` напрямую — только редактор. Свой кит дивизии: `kits = [{ base = "<файл кита>", … }]`.
-- Запросы арты — очередь по отрядам `MatchState.artRequests` (`ArtyRequests`); звуки связи — `ClientRadioSounds`
+- Запросы поддержки (арта, разведка, сброс, CAS) — одна очередь по отрядам `MatchState.artRequests` (`SupportRequests`,
+  сервер `SupportRequestService`: 60 с на ответ, подтверждение — та же способность командира с её кулдауном, тост отряду);
+  журнал персонала (метки, пути, запросы, деплой) — `StaffLog` → `logs/pwp-staff.log` (строка — `StaffLogLine`); звуки связи — `ClientRadioSounds`
   (`tools/generate_radio_sounds.py`); флаги и скины «Германии» и «Ополчения» — `tools/generate_faction_art.py`.
 - Смерть игрока не вызывать (`kill()`) изнутри `LivingHurtEvent`: внешний `hurt()` убьёт его второй раз (двойные
   тикеты и убийства). Добитый лежачий — `DownedHandler.FINISHING`, `forceGiveUp` на его тике.
@@ -353,7 +357,8 @@ PWP — «Squad в Minecraft» (Forge 1.20.1: сборка против 47.3.0, 
   `MatchPauseGuard.matchTicks` (`PauseClock`, pwp-logic); новое «ждать N с в бою» — по ним же, не `serverTicks`.
 - Метки — одно правило `MapMarks` (pwp-logic `map`): кто ставит (SL/FTL, командир), цвет = сторона (враг — красная,
   командир — жёлтая только со своей вкладки, лидеры — зелёная; решает сервер, не пакет), кто видит (метки, пути, запрос
-  арты — вся команда; приказы и пинги — отряд/звено), кто снимает (автор или командир — метку и путь одинаково), срок и
+  арты — вся команда; приказы и пинги — отряд/звено), кто снимает (автор или командир — метку и путь одинаково), какие значки у какой стороны (`ENEMY_ICONS`/`OWN_ICONS`,
+  `iconAllowed` — сервер отбрасывает чужой), срок и
   угасание каждого вида (`Kind`). Сервер меток и путей — один `MarkerManager` (поставить/снять/погасить/сохранить/синк);
   ввод на карте M и карте деплоя — один `MapMarkInput` (меню `SquadContextMenu`, ПКМ по метке или пути — корзина);
   своих сроков, цветов и копий ввода не заводить. Способности командира — только вкладка «Поддержка», не меню меток.
@@ -393,7 +398,8 @@ PWP — «Squad в Minecraft» (Forge 1.20.1: сборка против 47.3.0, 
   звуки начала и конца матча — `ModSounds.MATCH_*` (`tools/generate_match_sounds.py`, нужен ffmpeg).
 - Слои карт (`docs/LAYERS_PLAN.md`; **ночь отложена** — `NightShelf.SHELVED`: ночных слоёв нет в лобби, тьмы/ПНВ/фонарей нет): слой = карта + режим + раскладка + стороны + время/погода — `map_config.layers`,
   разбор и значения по умолчанию — `Layers` (pwp-logic `api/match/layer`), выбор вариантов/ротация/без повторов —
-  `LayerPool`, пул и «следующий» — `config/pwp-layers.json` (`LayerSettings`, лобби — `LobbyLayers`; админ — F6
+  `LayerPool` (карта — не 2 раунда подряд, `MAP_NO_REPEAT`; фракции — `FactionRotation`, 5 раундов, история
+  `factionHistory`), пул и «следующий» — `config/pwp-layers.json` (`LayerSettings`, лобби — `LobbyLayers`; админ — F6
   «Лобби» → «Слои» через `AdminAction.LobbyLayer`, пульт, `/pwp server layer|nextlayer`). Лобби → матч — поле `layer`
   в `lobby_settings.json` (`MatchHandoff.Settings`) → `map_config.layer`; небо матча держит `LayerSkyService` (время,
   погода, ПНВ — право проверяет сервер), клиент — `ClientLayerSky` (туман `LayerSky`, потолок яркости, фильтр ПНВ).
