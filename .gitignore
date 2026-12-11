@@ -101,3 +101,6 @@ bots/start_sources.json
 
 # кадры автотестов (director, pip, nvg)
 screenshots/
+
+# Graphify: граф кода строится локально (graphify update .), в репозиторий не идёт
+graphify-out/

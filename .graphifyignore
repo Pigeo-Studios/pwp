@@ -1,0 +1,15 @@
+# Graphify: граф строится по коду; данные, картинки и секреты в него не идут
+core-service/config.json
+bots/config.py
+**/build.bat
+**/start.bat
+maps/
+content/
+screens/
+screenshots/
+guide/
+**/assets/**/*.json
+**/data/**/*.json
+*.png
+*.ogg
+*.pgm
