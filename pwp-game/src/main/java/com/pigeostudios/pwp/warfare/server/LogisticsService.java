@@ -183,7 +183,7 @@ public final class LogisticsService {
      * {@code buildPercent} — только для {@link Job#SPLIT}.
      */
     public static synchronized void start(ServerPlayer p, Entity v, Job job, int buildPercent) {
-        if (!isTruck(v)) return;
+        if (!isTruck(v) || com.pigeostudios.pwp.warfare.events.VehicleLossEvents.isWreck(v)) return;
         Task cur = TASKS.get(v.getId());
         if (cur != null && cur.job == job) {
             TASKS.remove(v.getId());
@@ -225,13 +225,19 @@ public final class LogisticsService {
         synchronized (LogisticsService.class) {
             sendCargo(e.getServer());
             if (TASKS.isEmpty()) return;
+            // пауза матча: перенос груза стоит вместе со всеми (задачи не теряются)
+            var overworld = e.getServer().overworld();
+            if (com.pigeostudios.pwp.warfare.events.MatchPauseGuard.isPaused(overworld)) return;
             var it = TASKS.entrySet().iterator();
             while (it.hasNext()) {
                 var en = it.next();
                 Task t = en.getValue();
                 Entity v = t.level.getEntity(en.getKey());
                 ServerPlayer p = e.getServer().getPlayerList().getPlayer(t.player);
-                String stop = v == null || !v.isAlive() ? "pwpwarfare.msg.logistics.cancelled" : step(t, v);
+                String stop =
+                        v == null || !v.isAlive() || com.pigeostudios.pwp.warfare.events.VehicleLossEvents.isWreck(v)
+                                ? "pwpwarfare.msg.logistics.cancelled"
+                                : step(t, v);
                 if (stop == null) {
                     if (p != null) progress(p, t, v);
                     continue;

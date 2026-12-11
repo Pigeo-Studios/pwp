@@ -67,6 +67,11 @@ public record PacketRespawnRequest(String type) implements Net.C2S {
             PlayerFeedback.deny(player, denied);
             return;
         }
+        // пауза: мёртвые не деплоятся (и не тратят патроны ФОБа), пока матч стоит
+        if (com.pigeostudios.pwp.warfare.events.MatchPauseGuard.isFrozen(player)) {
+            PlayerFeedback.deny(player, "pwpwarfare.pause.denied");
+            return;
+        }
         // таймер возрождения — на сервере (нок = «сдаться», его не держим)
         int left = respawnSecondsLeft(player);
         if (left > 0) {
@@ -230,6 +235,12 @@ public record PacketRespawnRequest(String type) implements Net.C2S {
                             return;
                         }
 
+                        // сначала место, потом цена: раньше патроны ФОБа списывались, а игрока без места слали в мейн
+                        BlockPos fobSpot = findRandomSafeSpawn(level, reqPos, 10);
+                        if (fobSpot == null) {
+                            PlayerFeedback.deny(player, "pwpwarfare.msg.spawn.fob_blocked");
+                            return;
+                        }
                         boolean spawnCosts = (Boolean) WarfareConfig.HUB_SPAWN_COSTS_MATERIALS.get();
                         int spawnCost = (Integer) WarfareConfig.HUB_SPAWN_MATERIAL_COST.get();
                         if (spawnCosts) {
@@ -252,15 +263,9 @@ public record PacketRespawnRequest(String type) implements Net.C2S {
                             PacketHandler.sendToAllClients(level, data);
                         }
 
-                        targetPos = findRandomSafeSpawn(level, reqPos, 10);
+                        targetPos = fobSpot;
                         useCustomSpawn = true;
-                        if (targetPos == null) {
-                            targetPos = mainSpawns.get(currentDim);
-                            player.sendSystemMessage(Component.translatable("pwpwarfare.msg.spawn.fob_blocked")
-                                    .withStyle(ChatFormatting.YELLOW));
-                        } else {
-                            spawnOwner = h.owner;
-                        }
+                        spawnOwner = h.owner;
                         break;
                     }
                 }

@@ -240,6 +240,11 @@ public class VehicleStationBlockEntity extends BlockEntity {
         if (!com.pigeostudios.pwp.warfare.item.EntrenchingToolItem.isOperational(level.getBlockState(pos))) {
             return;
         }
+        // пауза матча: станция не чинит и не пополняет (не тратит запас ФОБа, пока все стоят)
+        if (level instanceof net.minecraft.server.level.ServerLevel sl
+                && com.pigeostudios.pwp.warfare.events.MatchPauseGuard.isPaused(sl)) {
+            return;
+        }
 
         boolean stationHasTeam =
                 entity.teamOwner != null && !entity.teamOwner.isBlank() && !entity.teamOwner.equals("NEUTRAL");
@@ -260,10 +265,8 @@ public class VehicleStationBlockEntity extends BlockEntity {
             if (WarfareData.of(vehicle).contains(WarfareKeys.VEHICLE_TEAM)) {
                 vTeam = WarfareData.of(vehicle).getString(WarfareKeys.VEHICLE_TEAM);
             } else {
-                vTeam = p.getTeam() != null ? p.getTeam().getName().toUpperCase() : "";
-                if (!vTeam.isBlank()) {
-                    WarfareData.of(vehicle).putString(WarfareKeys.VEHICLE_TEAM, vTeam);
-                }
+                // машину без команды (стрельбище лобби, чужой мод) станция не «усыновляет»: командой она не становится
+                vTeam = "";
             }
 
             if (vTeam == null || vTeam.isBlank()) {

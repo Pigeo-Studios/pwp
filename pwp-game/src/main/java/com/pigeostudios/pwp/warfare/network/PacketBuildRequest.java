@@ -70,6 +70,14 @@ public class PacketBuildRequest {
             ServerPlayer player = ctx.get().getSender();
             if (player != null) {
                 ServerLevel level = player.serverLevel();
+                // пауза, нок, смерть, наблюдатель: строить нельзя (setBlock не шлёт события, гард паузы его не видит)
+                if (com.pigeostudios.pwp.warfare.events.MatchPauseGuard.isFrozen(player)) {
+                    PlayerFeedback.deny(player, "pwpwarfare.pause.denied");
+                    return;
+                }
+                if (player.isDeadOrDying()
+                        || player.isSpectator()
+                        || com.pigeostudios.pwp.warfare.util.Downed.is(player)) return;
                 // раньше оба отказа были молчаливыми — игрок не понимал, почему стройка не ставится
                 if (player.distanceToSqr(msg.pos.getX(), msg.pos.getY(), msg.pos.getZ()) > 64.0) {
                     PlayerFeedback.deny(player, "pwpwarfare.msg.build.too_far");

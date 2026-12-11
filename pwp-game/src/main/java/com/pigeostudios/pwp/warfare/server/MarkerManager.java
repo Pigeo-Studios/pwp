@@ -42,6 +42,11 @@ public final class MarkerManager {
 
     /** Ставить метки, пути и приказы — лидер отряда или звена ({@link MapMarks#canPlace}), по реестру отрядов сервера. */
     public static boolean canPlace(ServerPlayer p) {
+        // мёртвый, раненый, наблюдатель и замороженный паузой команде ничего не рисуют
+        if (p.isDeadOrDying()
+                || p.isSpectator()
+                || com.pigeostudios.pwp.warfare.util.Downed.is(p)
+                || com.pigeostudios.pwp.warfare.events.MatchPauseGuard.isFrozen(p)) return false;
         String name = p.getScoreboardName();
         WarfareWorldData data = WarfareWorldData.get(p.serverLevel());
         for (WarfareWorldData.Squad s : data.squadRegistry.squads) {
@@ -104,7 +109,9 @@ public final class MarkerManager {
     public static void removeMark(ServerPlayer p, UUID id) {
         MapMarker m = findMark(id);
         if (m == null) return;
-        if (!MapMarks.canRemove(p.getUUID().equals(m.ownerUUID), isCommander(p, m.ownerTeam))) {
+        // автор, ушедший в другую команду, чужую (бывшую свою) метку уже не снимает
+        boolean sameTeam = teamOf(p).equalsIgnoreCase(m.ownerTeam);
+        if (!MapMarks.canRemove(sameTeam && p.getUUID().equals(m.ownerUUID), isCommander(p, m.ownerTeam))) {
             PlayerFeedback.deny(p, "pwpwarfare.msg.marker.not_owner");
             return;
         }
@@ -151,7 +158,8 @@ public final class MarkerManager {
     public static void removePath(ServerPlayer p, UUID id) {
         StoredPath path = findPath(id);
         if (path == null) return;
-        if (!MapMarks.canRemove(path.owner().equals(p.getScoreboardName()), isCommander(p, path.team()))) {
+        boolean sameTeam = teamOf(p).equalsIgnoreCase(path.team());
+        if (!MapMarks.canRemove(sameTeam && path.owner().equals(p.getScoreboardName()), isCommander(p, path.team()))) {
             PlayerFeedback.deny(p, "pwpwarfare.msg.marker.not_owner");
             return;
         }
@@ -177,6 +185,20 @@ public final class MarkerManager {
         for (ServerPlayer p : s.getPlayerList().getPlayers())
             if (teamOf(p).equalsIgnoreCase(team))
                 PacketHandler.INSTANCE.send(PacketDistributor.PLAYER.with(() -> p), packet);
+    }
+
+    /**
+     * Игрок уходит из команды {@code oldTeam}: её метки и пути у его клиента снимаются — иначе после смены стороны он
+     * видел бы план бывшей (теперь вражеской) команды.
+     */
+    public static void forgetTeam(ServerPlayer player, String oldTeam) {
+        if (oldTeam == null || oldTeam.isEmpty()) return;
+        for (MapMarker m : marks)
+            if (oldTeam.equalsIgnoreCase(m.ownerTeam))
+                PacketHandler.INSTANCE.send(PacketDistributor.PLAYER.with(() -> player), new PacketRemoveMarker(m.id));
+        for (StoredPath p : paths)
+            if (oldTeam.equalsIgnoreCase(p.team()))
+                PacketHandler.INSTANCE.send(PacketDistributor.PLAYER.with(() -> player), new PacketRemovePath(p.id()));
     }
 
     /** Вход/смена команды: все живые метки и пути своей команды. */

@@ -63,21 +63,26 @@ public final class BuildConditions {
                     .filter(v -> v.pos != null && v.pos.distSqr(center) <= r2)
                     .count();
             case MORTAR -> blocks(level, center, radius, ModBlocks.MORTAR_CONSTRUCTION_BE.get())
-                    + entities(level, center, radius, "mortar");
+                    + entities(level, center, radius, team, "mortar");
             case TOW -> blocks(level, center, radius, ModBlocks.TOW_CONSTRUCTION_BE.get())
-                    + entities(level, center, radius, "tow");
+                    + entities(level, center, radius, team, "tow");
             case M2 -> blocks(level, center, radius, ModBlocks.M2_CONSTRUCTION_BE.get())
                     + ownEntities(
-                            level, center, radius, com.pigeostudios.pwp.warfare.entity.ModEntities.M2_BROWNING.get());
+                            level,
+                            center,
+                            radius,
+                            team,
+                            com.pigeostudios.pwp.warfare.entity.ModEntities.M2_BROWNING.get());
             case AGS -> blocks(level, center, radius, ModBlocks.AGS_CONSTRUCTION_BE.get())
-                    + ownEntities(level, center, radius, com.pigeostudios.pwp.warfare.entity.ModEntities.AGS_30.get());
-            case FCP_AGS, FCP_ATGM, FCP_MG -> fcpCount(level, center, radius, s);
+                    + ownEntities(
+                            level, center, radius, team, com.pigeostudios.pwp.warfare.entity.ModEntities.AGS_30.get());
+            case FCP_AGS, FCP_ATGM, FCP_MG -> fcpCount(level, center, radius, team, s);
             default -> 0;
         };
     }
 
     /** Установки FCP одного вида у ФОБа: каркасы с флагом {@code fcp} (по блок-сущностям) и готовые сущности FCP. */
-    private static int fcpCount(ServerLevel level, BlockPos center, int radius, Structure s) {
+    private static int fcpCount(ServerLevel level, BlockPos center, int radius, String team, Structure s) {
         FcpEmplacements.Kind kind = FcpEmplacements.of(s);
         if (kind == null) return 0;
         BlockEntityType<?> type =
@@ -103,7 +108,7 @@ public final class BuildConditions {
         }
         EntityType<?> et = ForgeRegistries.ENTITY_TYPES.getValue(kind.entityId());
         if (et != null && ForgeRegistries.ENTITY_TYPES.containsKey(kind.entityId()))
-            count += ownEntities(level, center, radius, et);
+            count += ownEntities(level, center, radius, team, et);
         return count;
     }
 
@@ -123,16 +128,22 @@ public final class BuildConditions {
         return count;
     }
 
-    private static int entities(ServerLevel level, BlockPos center, int radius, String sbwId) {
+    private static int entities(ServerLevel level, BlockPos center, int radius, String team, String sbwId) {
         EntityType<?> type = ForgeRegistries.ENTITY_TYPES.getValue(new ResourceLocation("superbwarfare", sbwId));
         if (type == null) return 0;
-        return ownEntities(level, center, radius, type);
+        return ownEntities(level, center, radius, team, type);
     }
 
-    private static int ownEntities(ServerLevel level, BlockPos center, int radius, EntityType<?> type) {
+    /** Установки своей команды у ФОБа: вражеская (поставленная рядом) лимит не занимает; без метки команды — считается. */
+    private static int ownEntities(ServerLevel level, BlockPos center, int radius, String team, EntityType<?> type) {
         double r2 = (double) radius * radius;
         AABB box = new AABB(center).inflate(radius);
-        return level.getEntities(type, box, e -> e.blockPosition().distSqr(center) <= r2)
+        return level.getEntities(type, box, e -> {
+                    if (e.blockPosition().distSqr(center) > r2) return false;
+                    String owner = com.pigeostudios.pwp.warfare.data.state.WarfareData.of(e)
+                            .getString(com.pigeostudios.pwp.warfare.data.state.WarfareKeys.VEHICLE_TEAM);
+                    return owner == null || owner.isEmpty() || owner.equalsIgnoreCase(team);
+                })
                 .size();
     }
 }

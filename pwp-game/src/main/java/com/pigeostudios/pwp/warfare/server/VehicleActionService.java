@@ -334,6 +334,11 @@ public final class VehicleActionService {
             trainingAction(p, v, a);
             return;
         }
+        // остов — не машина: груз не выгрузить, кит не пополнить, не закрепить, не сесть (админ и стрельбище — выше)
+        if (com.pigeostudios.pwp.warfare.events.VehicleLossEvents.isWreck(v)) {
+            PlayerFeedback.deny(p, "pwpwarfare.vehicle_menu.error.wreck");
+            return;
+        }
         if (a == Action.ENTER || a == Action.EJECT || a == Action.MOVE_SEAT) {
             passengers(p, v, a, target);
             return;

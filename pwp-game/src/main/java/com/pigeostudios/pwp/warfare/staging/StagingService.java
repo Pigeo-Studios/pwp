@@ -185,6 +185,7 @@ public final class StagingService {
 
     /** Смена команды: отряд, роль и снаряжение прежней команды не переезжают. */
     private static void leaveForNewTeam(ServerPlayer player, WarfareWorldData data) {
+        com.pigeostudios.pwp.warfare.server.MarkerManager.forgetTeam(player, teamOf(player));
         FactionDataLoader.cancelDeploy(player, "pwpwarfare.msg.deploy.cancel_team");
         SquadActions.leaveCurrentSquad(player, data);
         WarfareData.of(player).putString(WarfareKeys.CURRENT_KIT, "Unassigned");
@@ -242,6 +243,8 @@ public final class StagingService {
             player.displayClientMessage(msg.copy().withStyle(ChatFormatting.YELLOW), true);
         }
         StagingPackets.sendState(player, data);
+        // метки и пути новой команды: на входе без команды их не слали (MarkerManager.syncToPlayer)
+        com.pigeostudios.pwp.warfare.server.MarkerManager.syncToPlayer(player);
         com.pigeostudios.pwp.warfare.social.PartyMatch.onTeamJoined(player);
     }
 
