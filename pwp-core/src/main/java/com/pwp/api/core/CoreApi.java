@@ -396,11 +396,11 @@ public final class CoreApi {
                 + (target == null || target.isEmpty() ? "" : "&target=" + enc(target)));
     }
 
-    public static CompletableFuture<JsonObject> staffSummary() {
-        return get("/api/v1/admin/staff/summary");
+    /** Итог смены исполнителя за сутки (по ключу API — исполнитель {@code actor}, uuid игрока). */
+    public static CompletableFuture<JsonObject> staffSummary(String actor) {
+        return get("/api/v1/admin/staff/summary?actor=" + enc(actor));
     }
 
-    /** Карточка игрока (роль, бан, донат-тир, онлайн, античит). */
     /** Роль персонала в core (user|helper|moderator|admin|owner); право проверяет core по ключу/роли. */
     public static CompletableFuture<JsonObject> setRole(String uuid, String role) {
         JsonObject o = new JsonObject();
@@ -409,6 +409,7 @@ public final class CoreApi {
         return post("/api/v1/admin/set-role", o);
     }
 
+    /** Карточка игрока (роль, бан, донат-тир, онлайн, античит). */
     public static CompletableFuture<JsonObject> staffPlayerCard(String uuid) {
         return get("/api/v1/admin/player/" + enc(uuid) + "/card");
     }

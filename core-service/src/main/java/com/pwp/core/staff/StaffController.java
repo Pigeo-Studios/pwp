@@ -98,7 +98,9 @@ public final class StaffController {
         app.get("/api/v1/admin/staff/templates", ctx -> ctx.json(ApiResponse.ok(templates())));
 
         app.get("/api/v1/admin/staff/summary", ctx -> {
-            String who = actor(ctx);
+            // сессия — сам вошедший; ключ API (сервер PWP) — исполнитель из запроса (uuid игрока)
+            String q = ctx.queryParam("actor");
+            String who = adminUuid(ctx) == null && q != null && UUID.matcher(q).matches() ? q : actor(ctx);
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("role", StaffAccess.role(ctx).name());
             m.put("last24h", StaffRepository.summary(who, System.currentTimeMillis() - DAY));

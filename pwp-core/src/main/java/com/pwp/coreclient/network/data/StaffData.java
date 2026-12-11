@@ -60,6 +60,15 @@ public final class StaffData {
                 for (StaffPerm perm : StaffPermTable.current().granted(level)) perms.add(perm.id);
                 o.add("perms", perms);
                 o.add("actions", level.isStaff() ? StaffActions.spec(level) : new JsonArray());
+                // таблица «право → с какой роли» — тому, кто может её менять
+                if (StaffPermTable.current().allows(level, StaffPerm.STAFF_PERMS)) {
+                    JsonObject table = new JsonObject();
+                    for (StaffPerm perm : StaffPerm.values()) {
+                        table.addProperty(
+                                perm.id, StaffPermTable.current().minRole(perm).name());
+                    }
+                    o.add("table", table);
+                }
                 JsonArray tpls = new JsonArray();
                 for (PunishTemplates.Template t : PunishTemplates.ALL) {
                     JsonObject to = new JsonObject();
@@ -134,7 +143,7 @@ public final class StaffData {
             @Override
             public CompletableFuture<JsonObject> fetch(ServerPlayer p, JsonObject q) {
                 if (!PwpPermissions.level(p).isStaff()) return done(null);
-                return CoreApi.staffSummary();
+                return CoreApi.staffSummary(p.getStringUUID());
             }
 
             @Override

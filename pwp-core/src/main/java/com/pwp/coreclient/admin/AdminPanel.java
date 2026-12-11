@@ -140,6 +140,14 @@ public final class AdminPanel {
                 AccessLevel.MODERATOR,
                 c -> new ModerationTab(c.level(), c.preview() ? ModerationTab.fixture(UiGallery.emptyData()) : null),
                 c -> c.has(AdminInfo.FEATURE_MODERATION));
+        // «Персонал»: поиск, карточка, действия реестра StaffActions по праву (docs/STAFF_PLAN.md §8)
+        registerTab(
+                "staff",
+                "pwp_core.admin.tab.staff",
+                5,
+                AccessLevel.HELPER,
+                c -> c.preview() ? new StaffTab(StaffTab.fixture(UiGallery.emptyData())) : new StaffTab(),
+                null);
         registerTab(
                 "reports",
                 "pwp_core.admin.tab.reports",

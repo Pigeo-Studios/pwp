@@ -44,6 +44,13 @@ public final class CoreUiFixtures {
         return longs() ? (i % 2 == 0 ? LONG_RU : LONG_UK) : normal;
     }
 
+    private static net.minecraft.client.gui.screens.Screen staffPanel(com.pwp.api.security.AccessLevel level) {
+        return new com.pwp.coreclient.admin.AdminPanelScreen(
+                null,
+                new com.pwp.coreclient.admin.AdminPanel.Context(level, java.util.Set.of("moderation"), true),
+                com.pwp.coreclient.admin.AdminBackend.PREVIEW);
+    }
+
     public static void registerAll() {
         // макеты «Сообщества» (docs/ui-mocks/community.md) — до выбора варианта владельцем
         com.pwp.coreclient.gui.devtest.mock.CommunityMockScreen.register();
@@ -57,6 +64,15 @@ public final class CoreUiFixtures {
                                 java.util.Set.of("moderation", "lobby", "match", "map"),
                                 true),
                         com.pwp.coreclient.admin.AdminBackend.PREVIEW));
+        // «Персонал» (docs/ui-mocks/staff): глазами помощника и форма бана у модератора
+        UiGallery.register("core.staff.helper", () -> {
+            com.pwp.coreclient.admin.StaffTab.previewForm = null;
+            return staffPanel(com.pwp.api.security.AccessLevel.HELPER);
+        });
+        UiGallery.register("core.staff.form", () -> {
+            com.pwp.coreclient.admin.StaffTab.previewForm = "ban";
+            return staffPanel(com.pwp.api.security.AccessLevel.MODERATOR);
+        });
         UiGallery.register("core.main_menu", PWPMainMenuScreen::new);
         UiGallery.register("core.howto", () -> new com.pwp.coreclient.gui.screens.PWPHowToPlayScreen(null));
         UiGallery.register(
