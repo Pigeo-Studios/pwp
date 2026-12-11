@@ -195,6 +195,9 @@ Cosmetic Armor — силуэт) не подходят — только своё
 [CS2: Skins](https://developer.valvesoftware.com/wiki/Counter-Strike_2_Workshop_Tools/Skins). Часть списка (Valorant,
 Battlefield, CoD) — по общим знаниям, без проверки страницами.
 
+Контент по этим видам (титулы по тематикам, нашивки, испытания со ступенями, предметы каждого вида, фильтры списка,
+порядок внедрения, новые счётчики) — `docs/COSMETICS_CONTENT_PLAN.md`.
+
 ## 8. Проверка
 
 **Глазами в игре** (11.12.2026, клиент Prism, одиночный мир, TaCZ 1.2.0-hotfix; кадры `docs/ui-mocks/cosmetics/game_*`):
