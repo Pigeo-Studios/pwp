@@ -167,6 +167,8 @@ public enum GunFinish {
 
     /** NBT ствола: износ экземпляра отделки, тысячные 0..999 ({@link ItemTraits}). */
     public static final String WEAR_TAG = "PwpFinishWear";
+    /** NBT ствола: узор экземпляра 0..999 ({@link ItemTraits#PATTERN_MAX}) — сдвиг узора по модели. */
+    public static final String SEED_TAG = "PwpFinishSeed";
     /** Цвет пыли и грязи (серо-бежевый). */
     static final int DUST = 0xA89C84;
 
@@ -262,9 +264,41 @@ public enum GunFinish {
      * {@code minSide} — самая тонкая сторона кубика: тонкие детали (спуск, мушка, планки) — акценты у части отделок.
      */
     public CubeTint cube(double x, double y, double z, double minSide, double t, int wearMilli) {
+        return cube(x, y, z, minSide, t, wearMilli, 0);
+    }
+
+    /** То же с узором экземпляра {@code seed} (0..999, {@link ItemTraits}): узор сдвинут по модели ({@link #seedShift}). */
+    public CubeTint cube(double x, double y, double z, double minSide, double t, int wearMilli, int seed) {
+        double[] sh = seedShift(seed);
+        x += sh[0];
+        y += sh[1];
+        z += sh[2];
+        int packed = pattern(x, y, z, minSide < THIN, t);
+        int rgb = packed & 0xFFFFFF;
+        boolean glow = (packed & GLOW_BIT) != 0;
+        // износ: краска выцветает к серому, часть кубиков — сколы до металла (нейтральная текстура как есть)
+        if (wearMilli > 0 && !glow) {
+            double w = Math.max(0, Math.min(999, wearMilli)) / 999.0;
+            int grey =
+                    (int) Math.round(0.299 * ((rgb >> 16) & 0xFF) + 0.587 * ((rgb >> 8) & 0xFF) + 0.114 * (rgb & 0xFF));
+            rgb = mix(rgb, (grey << 16) | (grey << 8) | grey, 0.35 * w);
+            if (noise3(x, y, z, 6, ordinal() * 7919 + 116) > 1 - 0.18 * w * w) rgb = 0xC8C8C8;
+        }
+        return new CubeTint(((rgb >> 16) & 0xFF) / 255F, ((rgb >> 8) & 0xFF) / 255F, (rgb & 0xFF) / 255F, glow);
+    }
+
+    /** Тоньше этого (самая тонкая сторона кубика, единицы модели) — «тонкая деталь»: акцент у части отделок. */
+    static final double THIN = 0.75;
+
+    private static final int GLOW_BIT = 1 << 24;
+
+    /**
+     * Цвет узора в точке модели (RGB; бит 24 — точка светится). Один узор для кубика целиком ({@link #cube}) и для
+     * текселя запечённой текстуры ({@link #texel}); {@code x} — поперёк ствола, {@code y} — вверх, {@code z} — вдоль.
+     */
+    int pattern(double x, double y, double z, boolean thin, double t) {
         int seed = ordinal() * 7919 + 17;
         int[] c = palette;
-        boolean thin = minSide < 0.75;
         int rgb;
         boolean glow = false;
         switch (style) {
@@ -332,15 +366,83 @@ public enum GunFinish {
             }
             default -> rgb = 0xFFFFFF;
         }
-        // износ: краска выцветает к серому, часть кубиков — сколы до металла (нейтральная текстура как есть)
-        if (wearMilli > 0 && !glow) {
+        return (rgb & 0xFFFFFF) | (glow ? GLOW_BIT : 0);
+    }
+
+    /**
+     * Сдвиг узора по модели для узора экземпляра {@code seed} (0..999): у двух экземпляров одной отделки пятна и полосы
+     * лежат в разных местах, как pattern seed в CS. 0 — без сдвига (старые предметы, проба админа).
+     */
+    public static double[] seedShift(int seed) {
+        int s = Math.max(0, Math.min(ItemTraits.PATTERN_MAX, seed));
+        if (s == 0) return new double[] {0, 0, 0};
+        return new double[] {
+            (hash(s, 11, 7001) - 0.5) * 64, (hash(s, 23, 7002) - 0.5) * 96, (hash(s, 37, 7003) - 0.5) * 400
+        };
+    }
+
+    /** Ширина кромки, где краска стирается первой, при полном износе (единицы модели). */
+    static final double EDGE_WIDTH = 0.9;
+
+    /**
+     * Тексель запечённой текстуры ствола (ARGB): узор в точке модели {@code x,y,z} (уже в системе модели, сдвиг
+     * {@link #seedShift} добавляется здесь) поверх светотени родного пикселя. Износ — как у настоящей краски: первой
+     * стирается на открытых кромках ({@code edge} — расстояние до ближайшей открытой кромки детали в единицах модели,
+     * {@link Double#MAX_VALUE} — кромки рядом нет), сколы открывают родной пиксель {@code nativeArgb}, по плоскостям —
+     * выцветание и пыль. {@code detail} — множитель светотени детали ({@link #detailOnPart}). Светящихся деталей нет —
+     * анимированные отделки (★) запекать нельзя, они идут цветом кубиков.
+     */
+    public int texel(
+            double x,
+            double y,
+            double z,
+            double minSide,
+            int seed,
+            int wearMilli,
+            double edge,
+            int nativeArgb,
+            double detail) {
+        int a = nativeArgb >>> 24;
+        if (a == 0) return nativeArgb;
+        double[] sh = seedShift(seed);
+        double px = x + sh[0], py = y + sh[1], pz = z + sh[2];
+        int rgb = pattern(px, py, pz, minSide < THIN, 0) & 0xFFFFFF;
+        if (wearMilli > 0) {
             double w = Math.max(0, Math.min(999, wearMilli)) / 999.0;
+            int sd = ordinal() * 7919 + 4049;
+            // сколы: мелкий шум + кромка; на кромке порог ниже тем сильнее, чем больше износ
+            double chip = noise3(px, py, pz, 1.8, sd) * 0.6 + noise3(px, py, pz, 5, sd + 1) * 0.4;
+            double width = 0.25 + EDGE_WIDTH * w;
+            if (edge < width) {
+                double e = 1 - edge / width;
+                // кромка стирается не вся: участками — по низкой частоте
+                double along = Math.max(0, noise3(px, py, pz, 7, sd + 5) - 0.35) * 1.5;
+                chip += e * along * 0.5 * Math.pow(w, 0.8);
+            }
+            if (chip > 0.95 - 0.24 * w) {
+                // голый материал — родной пиксель, чуть светлее (потёртый)
+                int r0 = (nativeArgb >> 16) & 0xFF, g0 = (nativeArgb >> 8) & 0xFF, b0 = nativeArgb & 0xFF;
+                return (a << 24)
+                        | (clamp((int) Math.round(r0 * 1.12 + 14)) << 16)
+                        | (clamp((int) Math.round(g0 * 1.12 + 14)) << 8)
+                        | clamp((int) Math.round(b0 * 1.12 + 14));
+            }
             int grey =
                     (int) Math.round(0.299 * ((rgb >> 16) & 0xFF) + 0.587 * ((rgb >> 8) & 0xFF) + 0.114 * (rgb & 0xFF));
-            rgb = mix(rgb, (grey << 16) | (grey << 8) | grey, 0.35 * w);
-            if (noise3(x, y, z, 6, seed + 99) > 1 - 0.18 * w * w) rgb = 0xC8C8C8;
+            rgb = mix(rgb, (grey << 16) | (grey << 8) | grey, 0.3 * w);
+            double dust = noise3(px, py, pz, 9, sd + 2) * 0.75 + noise3(px, py, pz, 2.5, sd + 3) * 0.25;
+            double da = Math.max(0, dust - (0.8 - 0.3 * w)) * 1.3 * Math.pow(w, 0.7);
+            rgb = mix(rgb, DUST, Math.min(0.4, da));
         }
-        return new CubeTint(((rgb >> 16) & 0xFF) / 255F, ((rgb >> 8) & 0xFF) / 255F, (rgb & 0xFF) / 255F, glow);
+        return (a << 24) | shade(rgb, detail);
+    }
+
+    /**
+     * Светотень детали под краской, множитель 0,45..1 (как {@link #neutralOnPart}): от родной текстуры остаются только
+     * отклонения пикселя от средней яркости детали {@code partLum} — швы, тени, надписи.
+     */
+    public static double detailOnPart(int argb, double partLum) {
+        return Math.max(0.45, Math.min(1.0, PAINT_TONE + (lum(argb) - partLum) * DETAIL));
     }
 
     /**

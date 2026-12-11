@@ -71,15 +71,17 @@ public final class CommunityCommands {
                                         net.minecraft.commands.arguments.ResourceLocationArgument.getId(ctx, "display")
                                                 .toString()))))
                 .then(Commands.literal("clear").executes(ctx -> trySkin(ctx.getSource(), "")))
-                // проба отделки стволов (тест вида): /pwpskin finish <id> [износ 0..999], /pwpskin finish off
+                // проба отделки стволов (тест вида): /pwpskin finish <id> [износ 0..999] [узор 0..999], /pwpskin finish
+                // off
                 .then(Commands.literal("finish")
-                        .then(Commands.literal("off").executes(ctx -> tryFinish(ctx.getSource(), "", 0)))
+                        .then(Commands.literal("off").executes(ctx -> tryFinish(ctx.getSource(), "", 0, 0)))
                         .then(Commands.argument("id", StringArgumentType.word())
                                 .suggests((c, b) -> net.minecraft.commands.SharedSuggestionProvider.suggest(
                                         java.util.Arrays.stream(com.pwp.api.cosmetics.GunFinish.values())
                                                 .map(com.pwp.api.cosmetics.GunFinish::id),
                                         b))
-                                .executes(ctx -> tryFinish(ctx.getSource(), StringArgumentType.getString(ctx, "id"), 0))
+                                .executes(ctx ->
+                                        tryFinish(ctx.getSource(), StringArgumentType.getString(ctx, "id"), 0, 0))
                                 .then(Commands.argument(
                                                 "wear",
                                                 com.mojang.brigadier.arguments.IntegerArgumentType.integer(0, 999))
@@ -87,7 +89,19 @@ public final class CommunityCommands {
                                                 ctx.getSource(),
                                                 StringArgumentType.getString(ctx, "id"),
                                                 com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(
-                                                        ctx, "wear")))))));
+                                                        ctx, "wear"),
+                                                0))
+                                        .then(Commands.argument(
+                                                        "seed",
+                                                        com.mojang.brigadier.arguments.IntegerArgumentType.integer(
+                                                                0, 999))
+                                                .executes(ctx -> tryFinish(
+                                                        ctx.getSource(),
+                                                        StringArgumentType.getString(ctx, "id"),
+                                                        com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(
+                                                                ctx, "wear"),
+                                                        com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(
+                                                                ctx, "seed"))))))));
 
         // мут текстового чата (кнопка «Мут чата» в F6 → ModerationAction.ChatMute); op 2+
         d.register(Commands.literal("pwpmute")
@@ -153,7 +167,7 @@ public final class CommunityCommands {
     }
 
     /** Проба отделки на своих стволах до перезахода (op 2+, аудит). Пусто — убрать пробу. */
-    private static int tryFinish(CommandSourceStack src, String id, int wear) {
+    private static int tryFinish(CommandSourceStack src, String id, int wear, int seed) {
         ServerPlayer p = src.getPlayer();
         if (p == null) return 0;
         com.pwp.api.cosmetics.GunFinish f = id.isEmpty() ? null : com.pwp.api.cosmetics.GunFinish.of(id);
@@ -162,10 +176,10 @@ public final class CommunityCommands {
             return 0;
         }
         com.pwp.cosmetics.WeaponSkinService.trialFinish(
-                p.getUUID(), f == null ? null : new com.pwp.cosmetics.WeaponSkinService.FinishPick(f, wear));
+                p.getUUID(), f == null ? null : new com.pwp.cosmetics.WeaponSkinService.FinishPick(f, wear, seed));
         com.pwp.cosmetics.WeaponSkinService.apply(p);
         com.pwp.coreclient.network.data.AdminAudit.recordSource(
-                src, "skin.finish.try", id + " " + wear, com.pwp.api.admin.AuditTrail.Result.OK, null);
+                src, "skin.finish.try", id + " " + wear + " " + seed, com.pwp.api.admin.AuditTrail.Result.OK, null);
         src.sendSuccess(
                 () -> f == null
                         ? Component.translatable("pwp_core.skin.finish.off")

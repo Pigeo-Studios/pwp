@@ -67,6 +67,8 @@ public class ResupplyHandler {
         applySlotSelections(player, kit);
         // ночной слой — фонари на стволы (после выбора альтернатив: ставятся на итоговые стволы)
         com.pigeostudios.pwp.warfare.server.NightLightsService.equip(player);
+        // скин, отделка и нож — сразу на выданные предметы (иначе до 2 с ствол без отделки)
+        com.pwp.cosmetics.WeaponSkinService.apply(player);
 
         PacketHandler.broadcastPlayerSkin(player);
     }

@@ -1,5 +1,6 @@
 package com.pigeostudios.pwp.warfare.client;
 
+import com.pigeostudios.pwp.warfare.finish.FinishBake;
 import com.pigeostudios.pwp.warfare.finish.GunParts;
 import com.pigeostudios.pwp.warfare.finish.GunParts.Material;
 import com.pwp.api.cosmetics.GunFinish;
@@ -21,9 +22,20 @@ public final class GunFinishRender {
     public static final boolean DEBUG_PARTS = Boolean.getBoolean("pwp.finish.debugParts");
 
     /** Отделка, износ, время кадра и разметка модели (null — модель не размечена, ничего не тонируем). */
-    public record Ctx(GunFinish finish, int wear, double t, GunFinishParts.Parts parts) {}
+    public record Ctx(
+            GunFinish finish, int wear, int seed, double t, GunFinishParts.Parts parts, FinishBake.Plan plan) {}
+
+    /** Подробности запекания в лог ({@code -Dpwp.finish.debug=true}): время, сколько кубиков в каком режиме. */
+    public static final boolean DEBUG_LOG = DEBUG_PARTS || Boolean.getBoolean("pwp.finish.debug");
+
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(GunFinishRender.class);
+    /** Столько стволов подряд нарисовано без единого вызова миксина кубиков — он не встал. */
+    private static final int TINT_STRIKES = 30;
 
     private static Ctx current;
+    private static int tintCalls;
+    private static int tintStrikes;
+    private static boolean tintBroken;
     /** Цвет последнего кубика: TaCZ спрашивает 4 раза подряд (r, g, b, свет) — считаем один раз. */
     private static Object lastCube;
 
@@ -34,16 +46,48 @@ public final class GunFinishRender {
 
     /** Начать рисование ствола: отделка из NBT и разметка модели (нет отделки — пусто). */
     public static void begin(ItemStack stack, GunFinishParts.Parts parts) {
+        begin(stack, parts, null);
+    }
+
+    /**
+     * То же с планом запекания: узор уже лежит в текстуре, вершинным цветом красятся только кубики, оставшиеся в режиме
+     * {@link FinishBake.Mode#TINT}.
+     */
+    public static void begin(ItemStack stack, GunFinishParts.Parts parts, FinishBake.Plan plan) {
         current = null;
         if (stack == null || !stack.hasTag()) return;
         GunFinish f = GunFinish.of(stack.getTag().getString(GunFinish.TAG));
         if (f == null) return;
         int wear = Math.max(0, Math.min(999, stack.getTag().getInt(GunFinish.WEAR_TAG)));
-        current = new Ctx(f, wear, net.minecraft.Util.getMillis() / 1000.0, parts);
+        int seed = Math.max(0, Math.min(999, stack.getTag().getInt(GunFinish.SEED_TAG)));
+        current = new Ctx(f, wear, seed, net.minecraft.Util.getMillis() / 1000.0, parts, plan);
     }
 
     public static void end() {
+        Ctx ctx = current;
         current = null;
+        // самопроверка: ствол с разметкой нарисован, а миксин кубиков (TaczCubeTintMixin, require = 0) ни разу не
+        // спросил цвет — после обновления TaCZ он не встал. Тогда серая основа осталась бы серой: откатываемся
+        if (ctx != null && ctx.parts() != null && !tintBroken) {
+            if (tintCalls > 0) tintStrikes = 0;
+            else if (++tintStrikes >= TINT_STRIKES) {
+                tintBroken = true;
+                LOG.warn("Отделки стволов: миксин цвета кубиков TaCZ не работает (TaCZ обновился?). Запечённые"
+                        + " отделки рисуются без вершинного цвета, анимированные (★) выключены до исправления"
+                        + " TaczCubeTintMixin.");
+            }
+        }
+        tintCalls = 0;
+    }
+
+    /** Миксин кубиков спросил цвет (значит, он на месте). */
+    public static void tintHookSeen() {
+        tintCalls++;
+    }
+
+    /** Миксин цвета кубиков не встал — вершинным цветом красить нельзя. */
+    public static boolean tintBroken() {
+        return tintBroken;
     }
 
     public static Ctx current() {
@@ -65,16 +109,11 @@ public final class GunFinishRender {
             int c = info.material().debugRgb;
             res = new GunFinish.CubeTint(((c >> 16) & 0xFF) / 255F, ((c >> 8) & 0xFF) / 255F, (c & 0xFF) / 255F, false);
         } else if (!GunParts.paints(ctx.finish(), info.material())) res = null;
+        else if (ctx.plan() != null && ctx.plan().modes[info.index()] != FinishBake.Mode.TINT) res = null;
         else {
             double minSide = Math.min(Math.abs(x1 - x0), Math.min(Math.abs(y1 - y0), Math.abs(z1 - z0)));
-            res = ctx.finish()
-                    .cube(
-                            info.ox() + (x0 + x1) * 0.5,
-                            info.oy() + (y0 + y1) * 0.5,
-                            info.oz() + (z0 + z1) * 0.5,
-                            minSide,
-                            ctx.t(),
-                            ctx.wear());
+            org.joml.Vector3f c = info.toModel((x0 + x1) * 0.5F, (y0 + y1) * 0.5F, (z0 + z1) * 0.5F);
+            res = ctx.finish().cube(c.x, c.y, c.z, minSide, ctx.t(), ctx.wear(), ctx.seed());
         }
         lastCube = cube;
         lastCtx = ctx;

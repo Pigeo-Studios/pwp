@@ -31,6 +31,16 @@ public class WarfareConfig {
                     "real-money sales unless the gunpack authors gave written permission.")
             .define("gunFinishes", true);
 
+    /**
+     * Как клиент кладёт узор отделки: {@code true} — запекает в текстуру ствола по текселям в системе модели
+     * (docs/COSMETICS_DESIGN.md), {@code false} — прежний путь, цвет кубика целиком. Анимированные (★) всегда цветом
+     * кубиков.
+     */
+    public static final BooleanValue GUN_FINISH_BAKE = BUILDER.comment(
+                    "Bake gun finish patterns into the gun texture per texel in model space (sharper pattern, edge wear,",
+                    "pattern seed). false = previous path: one colour per model cube.")
+            .define("gunFinishBake", true);
+
     /** Паки (неймспейсы GunId), чьи авторы согласились на отделки; {@code *} — все. Убрал пак — его стволы снова родные. */
     public static final ConfigValue<java.util.List<? extends String>> GUN_FINISH_PACKS = BUILDER.comment(
                     "Gunpack namespaces (GunId prefix, e.g. tacz, cib, maxstuff, rfp) whose authors agreed to finishes.",
