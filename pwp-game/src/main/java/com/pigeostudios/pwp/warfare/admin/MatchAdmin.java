@@ -153,7 +153,10 @@ public final class MatchAdmin {
         boolean ff = !data.match.isPaused;
         if (blueTeam != null) blueTeam.setAllowFriendlyFire(ff);
         if (redTeam != null) redTeam.setAllowFriendlyFire(ff);
-        for (ServerPlayer p : level.players()) {
+        // всем игрокам сервера (не только мира матча); снятие — ClearTitles: пустой заголовок с нулевыми временами
+        // оставлял «Игра на паузе» на экране после возобновления (живая проверка 11.12)
+        for (ServerPlayer p :
+                java.util.List.copyOf(level.getServer().getPlayerList().getPlayers())) {
             if (data.match.isPaused) {
                 p.connection.send(new ClientboundSetTitlesAnimationPacket(10, 999999, 10));
                 p.connection.send(new ClientboundSetSubtitleTextPacket(
@@ -162,9 +165,7 @@ public final class MatchAdmin {
                         new ClientboundSetTitleTextPacket(Component.translatable("pwpwarfare.admin.match.paused_title")
                                 .withStyle(ChatFormatting.RED, ChatFormatting.BOLD)));
             } else {
-                p.connection.send(new ClientboundSetTitlesAnimationPacket(0, 0, 0));
-                p.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal("")));
-                p.connection.send(new ClientboundSetTitleTextPacket(Component.literal("")));
+                p.connection.send(new net.minecraft.network.protocol.game.ClientboundClearTitlesPacket(true));
             }
         }
         level.getServer()
