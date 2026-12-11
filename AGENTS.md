@@ -316,8 +316,15 @@ PWP — «Squad в Minecraft» (Forge 1.20.1: сборка против 47.3.0, 
 - Рация ФОБа — как в Squad, `FobRadio` (pwp-logic): износ = подкоп + огонь; ниже 75 % — спавна нет
   (`HubBlockEntity.spawnAllowed` → `HubInfo.isBlocked`, остальное работает); враг довёл до нуля — горит 75 с
   (`bleedUntil`, NBT `BleedUntil`): враг не копает, свои чинят лопатой или сносят без тикетов; догорела — тикеты
-  (`fobDestroyPenalty`). Свой полный разбор — без тикетов. Рации нет — `FobFall.clearAround` сносит станции и установки
-  в радиусе (стены и колючка остаются).
+  (`fobDestroyPenalty`). Свой полный разбор — без тикетов. Рации нет — `FobFall.clearAround` сносит станции, спавн-бункеры
+  и установки в радиусе (стены и колючка остаются).
+- Спавн на ФОБе — как в Squad, одно правило `FobSpawn` (pwp-logic): рация сама спавна не даёт, лидер строит у неё
+  спавн-бункер (`Structure.HAB`, wire 19, 500 стройки, один на ФОБ; блок `HabBlock`/`HabBlockEntity` — наследники станции
+  техники, модель — `tools/generate_hab_blueprint.py`), бойцы появляются вокруг бункера; выключают его рация (горит/<75 %),
+  недострой/разбор бункера и перевес врагов 2 в 20 … 8 в 80 блоков (`habOverrun`). Бункер не нужен (`needsHab`) в малых
+  режимах, на «Стрельбище» и без логистики — там спавн у рации и прежнее `hubBlockRadius`/`hubBlockEnemyCount`. Сервер —
+  только `FobSpawnService` (тик матча, рация, `PacketRespawnRequest`): бункер ФОБа — ближайший свой в `hubBuildRadius`
+  (реестр `structures.habs`), причина — `HubInfo.spawnReason` → клиенту (статус деплоя `NO_HAB`/`HAB_DOWN`).
 - Логистика — `LogisticsService` + `TruckSupply`: бак грузовика (`VEHICLE_BUILD` + `VEHICLE_MATS` ≤ `VEHICLE_MAX_MATS`), выгрузка/загрузка — пункты меню техники J; радио ставят у своего грузовика, не в мейне и не ближе 30 блоков к своему и только с бойцами отряда рядом (`FobPlacement`, `matesNeeded`); выгружают и у недостроенного ФОБа, забирают — только с достроенного (`VehicleActions.logistics(…, fobBuilt, …)`). Ящик (`SupplyCrateEntity`) — только сброс командира.
 - Смена роли живым — `RoleChangeService` (+ `RoleSource`); мешок патронов — `AmmoBagService`; станция техники — `VehicleStationBlockEntity` (ремонт за стройку, БК за патроны; одна на ФОБ, как в Squad — `PacketBuildRequest.stationAtFob`); брошенная техника — `VehicleAbandonService`.
 - БК техники — слоты пула `vehicles.toml` (правило и таблица — `docs/VEHICLE_AMMO.md`). Патроны по типу (`@RifleAmmo`,
