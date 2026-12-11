@@ -270,8 +270,8 @@ public class DatabaseManager {
                 try { s.execute(sql); } catch (Exception ignored) { migrationFailed(ignored); }
             }
 
-            // Migration: drop server_tokens table (replaced by auth_tokens)
-            try { s.execute("DROP TABLE IF EXISTS server_tokens"); } catch (Exception ignored) { migrationFailed(ignored); }
+            // server_tokens заменена auth_tokens и кодом не читается; саму таблицу core не удаляет: удаление таблиц
+            // и данных — только вручную с «ок» владельца (BACKEND_NORMALIZE_PLAN, этап 5)
             // Migration: add accountId as permanent player identity
             try { s.execute("ALTER TABLE players ADD COLUMN id BIGINT AUTO_INCREMENT UNIQUE FIRST"); } catch (Exception ignored) { migrationFailed(ignored); }
 
