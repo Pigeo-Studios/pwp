@@ -440,6 +440,7 @@
     "gui.pwpwarfare.radial.bag_points": "Запас: %s / %s",
     "gui.pwpwarfare.prompt.bag_menu": "Мешок: пополнить / забрать",
     "pwpwarfare.msg.ammo_bag.enemy": "Это мешок противника",
+    "pwpwarfare.msg.crate.enemy": "Это ящик противника",
     "pwpwarfare.msg.ammo_bag.not_yours": "Забрать мешок может только хозяин или стрелок",
     "pwpwarfare.msg.ammo_bag.empty": "Мешок опустел",
     "pwpwarfare.msg.role.no_ammo_points": "Не хватает боеприпасов на смену роли",

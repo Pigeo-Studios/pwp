@@ -42,6 +42,11 @@ public class PacketRequestCrateAmmo {
             if (player != null) {
                 if (player.level().getEntity(msg.entityId) instanceof SupplyCrateEntity crate) {
                     if (!(player.distanceToSqr(crate) > 64.0)) {
+                        if (!PacketRequestAmmo.canResupply(player)) return;
+                        if (!PacketRequestAmmo.sameTeam(player, crate.getTeamOwner())) {
+                            PlayerFeedback.deny(player, "pwpwarfare.msg.crate.enemy");
+                            return;
+                        }
                         if (!crate.isAmmoCrate()) {
                             // ящик стройматериалов — для ФОБа и стройки, не для патронов
                             com.pwp.api.util.PlayerFeedback.deny(player, "pwpwarfare.msg.crate.build_only");

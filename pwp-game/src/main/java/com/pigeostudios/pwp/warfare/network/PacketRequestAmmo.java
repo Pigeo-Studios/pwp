@@ -47,12 +47,37 @@ public class PacketRequestAmmo {
     }
 
     // Обрабатывает запрос: проверяет дистанцию, стоимость, кулдаун и выдаёт предметы
+    /** Живой, не раненый, не заморожен паузой — может брать патроны у рации или ящика. */
+    static boolean canResupply(ServerPlayer player) {
+        if (player.isDeadOrDying() || player.isSpectator()) return false;
+        if (WarfareData.of(player).getBoolean(WarfareKeys.IS_DOWNED)) return false;
+        if (com.pigeostudios.pwp.warfare.events.MatchPauseGuard.isFrozen(player)) {
+            com.pwp.api.util.PlayerFeedback.deny(player, "pwpwarfare.pause.denied");
+            return false;
+        }
+        return true;
+    }
+
+    /** Команда игрока совпадает с командой постройки (творческий — модератор, ему можно). */
+    static boolean sameTeam(ServerPlayer player, String team) {
+        if (player.isCreative() || "NEUTRAL".equalsIgnoreCase(team)) return true;
+        return player.getTeam() != null
+                && team != null
+                && player.getTeam().getName().equalsIgnoreCase(team);
+    }
+
     public static void handle(PacketRequestAmmo msg, Supplier<Context> ctx) {
         ctx.get().enqueueWork(() -> {
             ServerPlayer player = ctx.get().getSender();
             if (player != null) {
                 if (!(player.distanceToSqr(msg.pos.getX(), msg.pos.getY(), msg.pos.getZ()) > 64.0)) {
                     if (player.level().getBlockEntity(msg.pos) instanceof HubBlockEntity hub) {
+                        // клиенту не доверяем: живой, не раненый, не на паузе и только у своей рации
+                        if (!canResupply(player)) return;
+                        if (!sameTeam(player, hub.getTeam())) {
+                            com.pwp.api.util.PlayerFeedback.deny(player, "pwpwarfare.msg.hub.enemy_access");
+                            return;
+                        }
                         // ящики к старым M2 и АГС-30 заменены патронами к установкам FCP (ракеты ПТРК — прежние)
                         if ((msg.type == 1 || msg.type == 2)
                                 && com.pigeostudios.pwp.warfare.server.FcpEmplacements.available()) {

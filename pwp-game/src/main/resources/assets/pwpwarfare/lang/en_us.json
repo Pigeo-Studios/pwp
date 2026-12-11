@@ -440,6 +440,7 @@
     "gui.pwpwarfare.radial.bag_points": "Supply: %s / %s",
     "gui.pwpwarfare.prompt.bag_menu": "Ammo bag: rearm / pick up",
     "pwpwarfare.msg.ammo_bag.enemy": "This is an enemy ammo bag",
+    "pwpwarfare.msg.crate.enemy": "This is an enemy crate",
     "pwpwarfare.msg.ammo_bag.not_yours": "Only the owner or a rifleman can pick up this bag",
     "pwpwarfare.msg.ammo_bag.empty": "The ammo bag is empty",
     "pwpwarfare.msg.role.no_ammo_points": "Not enough ammo points to change role",

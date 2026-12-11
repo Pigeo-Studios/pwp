@@ -440,6 +440,7 @@
     "gui.pwpwarfare.radial.bag_points": "Запас: %s / %s",
     "gui.pwpwarfare.prompt.bag_menu": "Сумка: поповнити / забрати",
     "pwpwarfare.msg.ammo_bag.enemy": "Це сумка супротивника",
+    "pwpwarfare.msg.crate.enemy": "Це ящик противника",
     "pwpwarfare.msg.ammo_bag.not_yours": "Забрати сумку може лише власник або стрілець",
     "pwpwarfare.msg.ammo_bag.empty": "Сумка спорожніла",
     "pwpwarfare.msg.role.no_ammo_points": "Бракує боєприпасів на зміну ролі",

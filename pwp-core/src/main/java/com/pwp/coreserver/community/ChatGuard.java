@@ -36,6 +36,8 @@ public final class ChatGuard {
      * (мат заменён звёздочками).
      */
     public static String filter(ServerPlayer player, String message) {
+        // §-коды, переводы строк и длина — до всех проверок (ChatText, pwp-logic)
+        message = com.pwp.api.chat.ChatText.clean(message);
         if (message == null) return null;
         Long until = MUTED.get(player.getUUID());
         if (until != null) {

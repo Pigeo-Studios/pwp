@@ -77,6 +77,14 @@ public class PacketVehicleDriveAnswer {
             return;
         }
 
+        // только машина своей команды (изменённый клиент слал id вражеской — и закреплял её за отрядом издалека)
+        String vehTeam = WarfareData.of(vehicle).getString(WarfareKeys.VEHICLE_TEAM);
+        if (!vehTeam.equalsIgnoreCase(slTeam)
+                || com.pigeostudios.pwp.warfare.events.VehicleLossEvents.isWreck(vehicle)) {
+            PlayerFeedback.deny(slPlayer, "pwpwarfare.msg.vehicle.enemy");
+            return;
+        }
+
         UUID vehicleUUID = vehicle.getUUID();
         com.pigeostudios.pwp.warfare.server.VehicleActionService.noteAnswer(vehicle, requesterUUID);
 
