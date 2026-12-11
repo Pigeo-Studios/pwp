@@ -119,7 +119,11 @@ public class SquadContextMenu {
     /** Запросы и метки лидеров — зелёные, видны всей команде (одна система с метками врага и «враг здесь»). */
     private static final List<Item> REQUEST_ITEMS = List.of(
             new Item("art_request", M + "art_request"),
+            new Item("uav_request", M + "uav_request"),
+            new Item("supply_request", M + "supply_request"),
+            new Item("cas_request", M + "cas_request"),
             new Item("fob", M + "fob"),
+            new Item("fire_mission", M + "fire_mission"),
             new Item("mortar", M + "mortar"),
             new Item("hmg", R + "hmg"),
             new Item("atgm", R + "atgm"),
@@ -134,6 +138,7 @@ public class SquadContextMenu {
     private static final List<Item> CMD_ITEMS = List.of(
             new Item("player_self", M + "move_mark"),
             new Item("fob", M + "fob"),
+            new Item("fire_mission", M + "fire_mission"),
             new Item("mortar", M + "mortar"),
             new Item("hmg", R + "hmg"),
             new Item("atgm", R + "atgm"),

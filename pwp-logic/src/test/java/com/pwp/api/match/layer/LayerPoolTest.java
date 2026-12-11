@@ -197,4 +197,80 @@ class LayerPoolTest {
         assertTrue(p.isEmpty()); // снова все
         assertTrue(LayerPool.inPool(p, "b"));
     }
+
+    // ---------- Squad 10.3: карта — 2 раунда, фракция — 5 раундов ----------
+
+    private static final List<Layer> MAPS = List.of(
+            layer("m1_aas", "m1", "aas"),
+            layer("m1_raas", "m1", "raas"),
+            layer("m2_aas", "m2", "aas"),
+            layer("m3_aas", "m3", "aas"),
+            layer("m4_aas", "m4", "aas"),
+            layer("m5_aas", "m5", "aas"));
+
+    @Test
+    void mapOfLastTwoRoundsNotOfferedWhenEnoughOptions() {
+        // сыграли m1 (другой слой той же карты тоже нельзя) и до того m2
+        for (int seed = 0; seed < 100; seed++) {
+            List<Layer> c =
+                    LayerPool.candidates(req(MAPS, 40, 0, List.of("m1_aas", "m2_aas"), Set.of()), new Random(seed));
+            for (Layer l : c) {
+                assertFalse(l.map().equals("m1") || l.map().equals("m2"), l.id());
+            }
+        }
+    }
+
+    @Test
+    void mapRuleRelaxesOneRoundAtATime() {
+        List<Layer> three =
+                List.of(layer("m1_aas", "m1", "aas"), layer("m2_aas", "m2", "aas"), layer("m3_aas", "m3", "aas"));
+        // 3 варианта нужны, свежая только m3 → запрет на 2 раунда ослаблен до 1: m1 (прошлый раунд) нельзя, m2 можно
+        var r = new LayerPool.Request(three, Set.of(), 40, 0, Set.of(), List.of("m1_aas", "m2_aas"), 0, 2);
+        List<Layer> fresh = LayerPool.avoidRecentMaps(three, r, 2);
+        assertEquals(List.of("m2_aas", "m3_aas"), ids(fresh));
+        // совсем не хватает — без запрета
+        var r1 = new LayerPool.Request(three, Set.of(), 40, 0, Set.of(), List.of("m1_aas"), 0, 3);
+        assertEquals(3, LayerPool.avoidRecentMaps(three, r1, 3).size());
+    }
+
+    @Test
+    void forgottenLayerInHistoryDoesNotBlockMaps() {
+        var r = new LayerPool.Request(MAPS, Set.of(), 40, 0, Set.of(), List.of("gone_layer", "m1_aas"), 0, 3);
+        List<Layer> fresh = LayerPool.avoidRecentMaps(MAPS, r, 3);
+        assertFalse(ids(fresh).contains("m1_aas"));
+        assertEquals(4, fresh.size()); // m2..m5
+    }
+
+    @Test
+    void factionsOfLastFiveRoundsSkippedWhileEnough() {
+        List<String> all = List.of(
+                "usa", "russia", "nato", "ukraine", "pmc", "germany", "militia", "insurgency", "a", "b", "c", "d");
+        List<String> recent = List.of("usa", "russia", "nato", "ukraine", "pmc", "germany");
+        List<String> v = FactionRotation.forVote(all, recent);
+        assertEquals(List.of("militia", "insurgency", "a", "b", "c", "d"), v);
+    }
+
+    @Test
+    void factionRuleRelaxesOneRoundAtATime() {
+        List<String> all = List.of("usa", "russia", "nato", "ukraine", "pmc", "germany", "militia", "insurgency");
+        // последние 3 раунда: (usa, russia) новейший, (nato, ukraine), (pmc, germany) — для 6 вариантов запрет
+        // ослабляется: забываются (pmc, germany), затем (nato, ukraine); остаются без usa/russia
+        List<String> recent = List.of("usa", "russia", "nato", "ukraine", "pmc", "germany");
+        List<String> v = FactionRotation.forVote(all, recent);
+        assertEquals(List.of("nato", "ukraine", "pmc", "germany", "militia", "insurgency"), v);
+        // фракций меньше шести — все, без запрета
+        assertEquals(List.of("usa", "russia"), FactionRotation.forVote(List.of("usa", "russia"), List.of("usa")));
+    }
+
+    @Test
+    void factionHistoryKeepsFiveRounds() {
+        List<String> h = List.of();
+        for (int i = 0; i < 7; i++) h = FactionRotation.remember(h, "b" + i, "r" + i);
+        assertEquals(FactionRotation.HISTORY, h.size());
+        assertEquals(List.of("b6", "r6"), h.subList(0, 2));
+        LayerSettings s = LayerSettings.DEFAULT.playedFactions("USA", "Russia");
+        assertEquals(List.of("usa", "russia"), s.factionHistory());
+        // сохраняется и читается из pwp-layers.json
+        assertEquals(s, LayerSettings.fromJson(s.toJson(), new java.util.ArrayList<>()));
+    }
 }

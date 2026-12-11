@@ -2,8 +2,9 @@ package com.pigeostudios.pwp.warfare.match;
 
 /**
  * Артналёт командира с пристрелкой (фича 7, docs/AAS_FEATURES.md): подлёт, 3 пристрелочных снаряда, 5 с тишины, затем
- * 3 залпа по 15 с с паузами 10 с. Форма — круг (центр и радиус) или прямоугольник (начало, конец, ширина; огонь идёт от
- * начала к концу). Числа — стартовые, проверяются в игре (у AAS зоны в 2–3 раза больше — для наших карт много).
+ * 3 залпа по 15 с с паузами 10 с. Форма — круг (центр и радиус), прямоугольник (начало, конец, ширина; огонь идёт от
+ * начала к концу внутри каждого залпа) или «ползущий» огонь ({@link #CREEP}, как в Squad: полоса разрывов, которая с
+ * каждым залпом сдвигается вперёд по направлению — залп {@code s} бьёт свою треть длины). Числа — стартовые, проверяются в игре (у AAS зоны в 2–3 раза больше — для наших карт много).
  *
  * <p>Время — тики от подтверждения удара ({@code elapsed}). Запрет по мейнам проверяется по всему контуру зоны
  * ({@link Zone#outline}), а не только по центру.
@@ -27,8 +28,35 @@ public final class ArtilleryPlan {
     public static final int LENGTH_MIN = 40, LENGTH_MAX = 120;
     public static final int WIDTH_MIN = 15, WIDTH_MAX = 40, WIDTH_DEFAULT = 25;
 
+    /**
+     * Длина «ползущего» огня: на треть длиннее прямоугольника — каждый из трёх залпов накрывает свою полосу 20–50 м.
+     * Выбрано, в Squad не опубликовано.
+     */
+    public static final int CREEP_LENGTH_MIN = 60, CREEP_LENGTH_MAX = 150;
+
     public static final byte CIRCLE = 0;
     public static final byte RECT = 1;
+    /** Ползущий огонь: полоса разрывов шагает вперёд от залпа к залпу. */
+    public static final byte CREEP = 2;
+
+    /** Известная форма (пакет командира). */
+    public static boolean validShape(byte shape) {
+        return shape == CIRCLE || shape == RECT || shape == CREEP;
+    }
+
+    /** Вытянутая форма (начало → конец, ширина): прямоугольник или ползущий огонь. */
+    public static boolean linear(byte shape) {
+        return shape == RECT || shape == CREEP;
+    }
+
+    /** Следующая форма по Tab в прицеле: круг → прямоугольник → ползущий → круг. */
+    public static byte nextShape(byte shape) {
+        return switch (shape) {
+            case CIRCLE -> RECT;
+            case RECT -> CREEP;
+            default -> CIRCLE;
+        };
+    }
 
     /** Начало залпа {@code s} (0…{@link #SALVOS}−1) в тиках от подтверждения. */
     public static int salvoStart(int s) {
@@ -98,12 +126,28 @@ public final class ArtilleryPlan {
      * начало, ({@code ex},{@code ez}) — конец, {@code size} — ширина.
      */
     public record Zone(byte shape, double x, double z, double ex, double ez, double size) {
+        /** Зона по форме (из пакета или прицела); неизвестная форма — круг. */
+        public static Zone of(byte shape, double x, double z, double ex, double ez, double size) {
+            if (shape == RECT) return rect(x, z, ex, ez, size);
+            if (shape == CREEP) return creep(x, z, ex, ez, size);
+            return circle(x, z, Math.max(size, 0));
+        }
+
         public static Zone circle(double x, double z, double radius) {
             return new Zone(CIRCLE, x, z, x, z, clamp(radius, RADIUS_MIN, RADIUS_MAX));
         }
 
         /** Длина приводится к {@link #LENGTH_MIN}…{@link #LENGTH_MAX} вдоль направления; без направления — на север. */
         public static Zone rect(double x, double z, double ex, double ez, double width) {
+            return linear(RECT, x, z, ex, ez, width, LENGTH_MIN, LENGTH_MAX);
+        }
+
+        /** Ползущий огонь: как прямоугольник, длина {@link #CREEP_LENGTH_MIN}…{@link #CREEP_LENGTH_MAX}. */
+        public static Zone creep(double x, double z, double ex, double ez, double width) {
+            return linear(CREEP, x, z, ex, ez, width, CREEP_LENGTH_MIN, CREEP_LENGTH_MAX);
+        }
+
+        private static Zone linear(byte shape, double x, double z, double ex, double ez, double width, int lo, int hi) {
             double dx = ex - x, dz = ez - z;
             double len = Math.sqrt(dx * dx + dz * dz);
             if (len < 1e-6) {
@@ -111,9 +155,9 @@ public final class ArtilleryPlan {
                 dz = -1;
                 len = 1;
             }
-            double want = clamp(len, LENGTH_MIN, LENGTH_MAX);
+            double want = clamp(len, lo, hi);
             double k = want / len;
-            return new Zone(RECT, x, z, x + dx * k, z + dz * k, clamp(width, WIDTH_MIN, WIDTH_MAX));
+            return new Zone(shape, x, z, x + dx * k, z + dz * k, clamp(width, WIDTH_MIN, WIDTH_MAX));
         }
 
         public double length() {
@@ -137,7 +181,15 @@ public final class ArtilleryPlan {
             double len = length();
             double ux = (ex - x) / len, uz = (ez - z) / len;
             double nx = -uz, nz = ux; // поперёк
-            double t = shot.kind() == Kind.RANGING ? 0.15 * u1 : (shot.index() + clamp(u1, 0, 1)) / SALVO_SHELLS;
+            double t;
+            if (shape == CREEP) {
+                // ползущий: пристрелка — в начале первой полосы, залп s — своя треть длины (полоса шагает вперёд)
+                t = shot.kind() == Kind.RANGING
+                        ? 0.15 / SALVOS * clamp(u1, 0, 1)
+                        : (clamp(shot.salvo(), 0, SALVOS - 1) + clamp(u1, 0, 1)) / SALVOS;
+            } else {
+                t = shot.kind() == Kind.RANGING ? 0.15 * u1 : (shot.index() + clamp(u1, 0, 1)) / SALVO_SHELLS;
+            }
             double along = t * len;
             double side = (clamp(u2, 0, 1) - 0.5) * size;
             return new double[] {x + ux * along + nx * side, z + uz * along + nz * side};
@@ -169,6 +221,23 @@ public final class ArtilleryPlan {
                 {ex, ez},
                 {mx, mz}
             };
+        }
+
+        /**
+         * Границы полос ползущего огня поперёк направления (для рисования): {@code SALVOS - 1} отрезков {x1, z1, x2, z2};
+         * у других форм — пусто.
+         */
+        public double[][] bandEdges() {
+            if (shape != CREEP) return new double[0][];
+            double len = length();
+            double ux = (ex - x) / len, uz = (ez - z) / len;
+            double hx = -uz * size / 2, hz = ux * size / 2;
+            double[][] out = new double[SALVOS - 1][];
+            for (int i = 1; i < SALVOS; i++) {
+                double mx = x + ux * len * i / SALVOS, mz = z + uz * len * i / SALVOS;
+                out[i - 1] = new double[] {mx + hx, mz + hz, mx - hx, mz - hz};
+            }
+            return out;
         }
 
         /** Углы прямоугольника по кругу (для рисования); у круга — пусто. */

@@ -66,6 +66,17 @@ public final class SideHud {
     private static final Component CMD_RULE = Component.translatable(HUD + "cmd_vote.rule");
     private static final Component CMD_WAITING = Component.translatable(HUD + "cmd_vote.waiting");
     private static final Component ART_TITLE = Component.translatable(HUD + "art.title");
+    /** Заголовок плашки по виду запроса поддержки (SupportRequests.Kind, порядок — ordinal). */
+    private static final Component[] SUPPORT_TITLES = {
+        ART_TITLE,
+        Component.translatable(HUD + "support.title.uav"),
+        Component.translatable(HUD + "support.title.supply"),
+        Component.translatable(HUD + "support.title.cas")
+    };
+
+    private static final WarfareIcon[] SUPPORT_ICONS = {
+        WarfareIcon.ARTILLERY, WarfareIcon.UAV, WarfareIcon.CRATE, WarfareIcon.CAS
+    };
     /** Сколько после крика раненый подсвечен у медика (крик возможен раз в 15 с). */
     private static final long MEDIC_CALL_TICKS = 300L;
 
@@ -191,6 +202,9 @@ public final class SideHud {
 
         /** Запрос арты (командиру). */
         public boolean art;
+        /** Вид верхнего запроса поддержки (арта, UAV, сброс, CAS) — по метке запроса в точке. */
+        public com.pigeostudios.pwp.warfare.match.SupportRequests.Kind artKind =
+                com.pigeostudios.pwp.warfare.match.SupportRequests.Kind.ARTILLERY;
 
         public String artFrom = "";
         public int artX;
@@ -331,6 +345,7 @@ public final class SideHud {
                 boolean leader = sq != null && me.getScoreboardName().equals(sq.leader);
                 if (me.isCreative() || leader && sq.id == cmdSquad) {
                     m.art = true;
+                    m.artKind = supportKindAt(pos, teamName);
                     m.artFrom = requester;
                     m.artX = pos.getX();
                     m.artZ = pos.getZ();
@@ -377,6 +392,16 @@ public final class SideHud {
             m.mapX = WarfareOverlay.sideMapX(sw, sh);
             m.mapY = WarfareOverlay.sideMapY(sh);
         }
+    }
+
+    /** Вид запроса поддержки по его метке в точке (метки запросов приходят своей команде); нет — арта. */
+    public static com.pigeostudios.pwp.warfare.match.SupportRequests.Kind supportKindAt(BlockPos pos, String team) {
+        for (var mk : ClientData.activeMarkers) {
+            if (mk.pos == null || !mk.pos.equals(pos) || !mk.team.equalsIgnoreCase(team)) continue;
+            var kind = com.pigeostudios.pwp.warfare.match.SupportRequests.ofMarker(mk.type);
+            if (kind != null) return kind;
+        }
+        return com.pigeostudios.pwp.warfare.match.SupportRequests.Kind.ARTILLERY;
     }
 
     private static int vote(Map<UUID, Boolean> votes, UUID id) {
@@ -752,7 +777,18 @@ public final class SideHud {
         float o = 1F;
         beginPanel(g, z, w, slide);
         HudDraw.plate(g, 0, 0, w, fixed, WTheme.HUD_DANGER, o);
-        header(g, font, w, WarfareIcon.ARTILLERY, ART_TITLE, artText.title, null, HudTheme.VALUE, WTheme.HUD_DANGER, o);
+        int k = m.artKind.ordinal();
+        header(
+                g,
+                font,
+                w,
+                SUPPORT_ICONS[k],
+                SUPPORT_TITLES[k],
+                artText.title,
+                null,
+                HudTheme.VALUE,
+                WTheme.HUD_DANGER,
+                o);
         int y = headH(font);
         artFrom.of(m.artFrom);
         line(g, font, artText.lines[0], artFrom.string(), y, w, HudTheme.VALUE, o);

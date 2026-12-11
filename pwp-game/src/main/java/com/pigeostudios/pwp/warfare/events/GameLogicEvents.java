@@ -506,6 +506,7 @@ public class GameLogicEvents {
                             com.pigeostudios.pwp.warfare.server.MatchIntroService.send(level, data);
                             data.match.blueArtRequests.clear();
                             data.match.redArtRequests.clear();
+                            com.pigeostudios.pwp.warfare.server.SupportRequestService.reset();
                             com.pigeostudios.pwp.warfare.server.CommanderAbilities.onBattleStart(
                                     level.getServer(), data.match.gameMode);
                             if (com.pwp.api.match.GameModes.isWarmup(data.match.gameMode)) {
@@ -663,22 +664,8 @@ public class GameLogicEvents {
                         PacketHandler.syncSpawners(level.players(), data.vehicles.spawnerInfos);
                     }
 
-                    for (String team : new String[] {"BLUE", "RED"}) {
-                        var requests = data.match.artRequests(team);
-                        boolean expired = false;
-                        for (var it = requests.iterator(); it.hasNext(); ) {
-                            var request = it.next();
-                            if (--request.timer > 0) continue;
-                            it.remove();
-                            com.pigeostudios.pwp.warfare.network.PacketPlaceMapMarker.removeRequestMarker(
-                                    data, team, request.pos);
-                            expired = true;
-                        }
-                        if (expired) {
-                            data.setDirty();
-                            PacketHandler.sendToAllClients(level, data);
-                        }
-                    }
+                    // запросы поддержки без ответа командира гаснут (SupportRequests, 60 с)
+                    com.pigeostudios.pwp.warfare.server.SupportRequestService.tick(level, data);
                 }
             }
 

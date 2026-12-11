@@ -254,6 +254,52 @@ public class ResupplyHandler {
         return r;
     }
 
+    /**
+     * Пополнение из мешка стрелка по цене предметов ({@link com.pigeostudios.pwp.warfare.build.AmmoBagCost}): каждый
+     * предмет кита стоит своё, дешёвое выдаётся первым. Сам выдаёт предметы; списать {@code spend()} — вызывающему.
+     * Итог — в форме {@code Refill} (доля — выдано из недостающего) для общего {@link #tellRefill}.
+     */
+    public static com.pigeostudios.pwp.warfare.build.FobSupply.Refill refillFromBag(
+            ServerPlayer player, int available) {
+        String kitName = WarfareData.of(player).getString(WarfareKeys.CURRENT_KIT);
+        WarfareWorldData data = WarfareWorldData.get(player.serverLevel());
+        String t = player.getTeam() != null ? player.getTeam().getName().toUpperCase() : "NEUTRAL";
+        WarfareWorldData.KitInfo kit = kitName.isEmpty() || kitName.equals("Unassigned")
+                ? null
+                : data.effectiveKits(t).get(kitName);
+        if (kit == null) {
+            return new com.pigeostudios.pwp.warfare.build.FobSupply.Refill(0, 0, "pwpwarfare.msg.kit.not_equipped");
+        }
+        List<int[]> defs = deficits(player, kit, true);
+        List<com.pigeostudios.pwp.warfare.build.AmmoBagCost.Need> needs = new ArrayList<>();
+        int missing = 0;
+        for (int[] d : defs) {
+            ItemStack st = kit.inventory.get(d[0]);
+            String id = String.valueOf(net.minecraftforge.registries.ForgeRegistries.ITEMS.getKey(st.getItem()));
+            needs.add(new com.pigeostudios.pwp.warfare.build.AmmoBagCost.Need(
+                    com.pigeostudios.pwp.warfare.build.AmmoBagCost.kindOf(id), Math.max(0, d[1])));
+            missing += Math.max(0, d[1]);
+        }
+        var plan = com.pigeostudios.pwp.warfare.build.AmmoBagCost.plan(needs, available, player.isCreative());
+        if (plan.denyKey() != null) {
+            return new com.pigeostudios.pwp.warfare.build.FobSupply.Refill(0, 0, plan.denyKey());
+        }
+        Inventory pInv = player.getInventory();
+        for (int i = 0; i < defs.size(); i++) {
+            int left = plan.give()[i];
+            ItemStack target = kit.inventory.get(defs.get(i)[0]);
+            while (left > 0) {
+                int n = Math.min(left, target.getMaxStackSize());
+                ItemStack add = target.copy();
+                add.setCount(n);
+                if (!pInv.add(add)) player.drop(add, false);
+                left -= n;
+            }
+        }
+        double fraction = missing <= 0 ? 1 : Math.min(1, plan.given() / (double) missing);
+        return new com.pigeostudios.pwp.warfare.build.FobSupply.Refill(plan.spend(), fraction, null);
+    }
+
     /** Сообщение игроку по итогу пополнения (полное / частичное / отказ). */
     public static void tellRefill(ServerPlayer player, com.pigeostudios.pwp.warfare.build.FobSupply.Refill r) {
         if (r.denyKey() != null) {

@@ -25,8 +25,9 @@ import net.minecraft.world.item.ItemStack;
  * Мешок с патронами стрелка — единственная точка правил (как в Squad):
  *
  * <ul>
- *   <li>пополнить кит может любой игрок команды хозяина; цена — как у ящика ({@link ResupplyHandler#refillKit}), из
- *       запаса мешка; пустой мешок исчезает;
+ *   <li>пополнить кит может любой игрок команды хозяина; цена — по предметам ({@link ResupplyHandler#refillFromBag},
+ *       таблица {@code AmmoBagCost}: магазин дешевле гранаты, труба дороже всего), из запаса мешка (100 очков); пустой
+ *       мешок исчезает;
  *   <li>забрать — хозяин или стрелок той же команды; запас уходит в предмет ({@link AmmoBagBlock#ITEM_POINTS});
  *   <li>враг не пользуется и не забирает;
  *   <li>один мешок в мире на игрока — новый убирает прежний.
@@ -117,7 +118,7 @@ public final class AmmoBagService {
             level.playSound(null, pos, SoundEvents.ITEM_PICKUP, SoundSource.BLOCKS, 1F, 1F);
             return;
         }
-        var r = ResupplyHandler.refillKit(p, bag.points(), true);
+        var r = ResupplyHandler.refillFromBag(p, bag.points());
         ResupplyHandler.tellRefill(p, r);
         if (r.denyKey() != null) return;
         bag.spend(r.spend());

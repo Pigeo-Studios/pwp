@@ -287,6 +287,8 @@ public record PacketRespawnRequest(String type) implements Net.C2S {
                 if (data.match.isGameStarted && spawnOwner != null && !spawnOwner.isEmpty()) {
                     com.pigeostudios.pwp.warfare.stats.MatchStatsTracker.get().recordSpawnOn(player, spawnOwner);
                 }
+                // журнал персонала: кто где появился (logs/pwp-staff.log)
+                com.pigeostudios.pwp.warfare.server.StaffLog.deploy(player, type, targetPos);
             } else {
                 PlayerFeedback.deny(player, "pwpwarfare.msg.spawn.unavailable");
             }

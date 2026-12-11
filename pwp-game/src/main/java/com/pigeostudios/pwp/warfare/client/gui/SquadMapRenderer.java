@@ -66,15 +66,17 @@ public class SquadMapRenderer {
     /** Прицеливание авиаудара командиром: центр (x,z) и азимут захода; null — не идёт. */
     public double[] casAim;
     /**
-     * Прицел артналёта командира: {x, z — центр/начало, форма (ArtilleryPlan.CIRCLE/RECT), x, z — курсор, ширина}.
+     * Прицел артналёта командира: {x, z — центр/начало, форма (ArtilleryPlan.CIRCLE/RECT/CREEP), x, z — курсор,
+     * ширина}.
      * null — не целится.
      */
     public double[] artAim;
 
     /** Зона из прицела: круг — радиус до курсора, прямоугольник — от начала к курсору (размеры приводит Zone). */
     public static com.pigeostudios.pwp.warfare.match.ArtilleryPlan.Zone artZone(double[] aim) {
-        if (aim[2] == com.pigeostudios.pwp.warfare.match.ArtilleryPlan.RECT) {
-            return com.pigeostudios.pwp.warfare.match.ArtilleryPlan.Zone.rect(aim[0], aim[1], aim[3], aim[4], aim[5]);
+        if (com.pigeostudios.pwp.warfare.match.ArtilleryPlan.linear((byte) aim[2])) {
+            return com.pigeostudios.pwp.warfare.match.ArtilleryPlan.Zone.of(
+                    (byte) aim[2], aim[0], aim[1], aim[3], aim[4], aim[5]);
         }
         return com.pigeostudios.pwp.warfare.match.ArtilleryPlan.Zone.circle(
                 aim[0], aim[1], Math.hypot(aim[3] - aim[0], aim[4] - aim[1]));
@@ -755,6 +757,10 @@ public class SquadMapRenderer {
         for (int i = 0; i < c.length; i++) {
             double[] a = c[i], b = c[(i + 1) % c.length];
             drawPathLine(g, toScreenX(a[0], cx), toScreenZ(a[1], cz), toScreenX(b[0], cx), toScreenZ(b[1], cz), color);
+        }
+        // ползущий огонь: границы полос залпов поперёк хода огня
+        for (double[] e : z.bandEdges()) {
+            drawPathLine(g, toScreenX(e[0], cx), toScreenZ(e[1], cz), toScreenX(e[2], cx), toScreenZ(e[3], cz), color);
         }
         if (!arrow) return;
         int x1 = toScreenX(z.x(), cx), y1 = toScreenZ(z.z(), cz);

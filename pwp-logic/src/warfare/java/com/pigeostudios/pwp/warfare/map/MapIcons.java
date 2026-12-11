@@ -16,7 +16,8 @@ public final class MapIcons {
     public static String file(String id, String suffix) {
         if (id == null || id.isEmpty()) return "circle";
         if (id.startsWith("order_")) return "marker_" + id.substring("order_".length());
-        if ("art_request".equals(id)) return "artillery_request_marker";
+        var request = com.pigeostudios.pwp.warfare.match.SupportRequests.ofMenu(id);
+        if (request != null) return request.iconFile();
         return id + (suffix == null ? "" : suffix);
     }
 }

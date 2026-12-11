@@ -1418,6 +1418,8 @@ public class LobbyMod {
 
     /** Все голосования завершены: настройки → матч-серверу. null — принято, иначе ключ ошибки (уже в чате). */
     public static String startMatchAfterFactionVote(MapConfig map, String blueFaction, String redFaction) {
+        // история фракций — для «без повторов 5 раундов» (FactionRotation)
+        LobbyLayers.update(st -> st.playedFactions(blueFaction, redFaction));
         boolean isInvasion = modeVoteWinner != null && modeVoteWinner.equals("invasion");
         boolean invasionDefenderIsRed = true;
 

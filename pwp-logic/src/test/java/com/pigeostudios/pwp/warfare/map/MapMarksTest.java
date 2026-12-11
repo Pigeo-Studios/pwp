@@ -111,4 +111,27 @@ class MapMarksTest {
         org.junit.jupiter.api.Assertions.assertTrue(MapMarks.observeReplaces(true, true));
         org.junit.jupiter.api.Assertions.assertFalse(MapMarks.observeReplaces(true, false));
     }
+
+    @Test
+    void enemySubtypesAndOwnMarks() {
+        // подтипы врага как в Squad: пехота, пулемёт, ПТ-расчёт, лёгкая и бронетехника, вертолёт
+        for (String icon : new String[] {
+            "infantry", "mg", "lat", "hat", "light_veh", "apc", "ifv", "tank", "attack_helo", "transport_helo"
+        }) {
+            assertTrue(MapMarks.iconAllowed(MapMarks.Side.ENEMY, icon), icon);
+        }
+        // свои: огневая задача миномёту и планируемый ФОБ — зелёные и жёлтые
+        assertTrue(MapMarks.iconAllowed(MapMarks.Side.SQUAD, "fire_mission"));
+        assertTrue(MapMarks.iconAllowed(MapMarks.Side.COMMAND, "fob"));
+        // огневая задача — не метка врага, пехота — не своя
+        assertFalse(MapMarks.iconAllowed(MapMarks.Side.ENEMY, "fire_mission"));
+        assertFalse(MapMarks.iconAllowed(MapMarks.Side.SQUAD, "infantry"));
+        assertFalse(MapMarks.iconAllowed(MapMarks.Side.SQUAD, null));
+        assertFalse(MapMarks.iconAllowed(MapMarks.Side.ENEMY, "../../evil"));
+    }
+
+    @Test
+    void marksLiveFiveMinutes() {
+        assertEquals(20L * 60 * 5, MapMarks.Kind.MARK.life);
+    }
 }
