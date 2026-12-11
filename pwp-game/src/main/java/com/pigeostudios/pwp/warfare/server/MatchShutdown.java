@@ -83,11 +83,17 @@ public final class MatchShutdown {
         Path stopSignal = Path.of("stop.signal");
         if (GameClock.serverTicks(server) % MatchStopTiming.SIGNAL_POLL_TICKS == 0 && Files.exists(stopSignal)) {
             LOGGER.info("Stop signal received, shutting down gracefully");
+            // сигнал снимаем первым: сбой остановки не должен повторять её каждую секунду
+            try {
+                Files.deleteIfExists(stopSignal);
+            } catch (Exception e) {
+                LOGGER.warn("Cannot delete stop signal", e);
+            }
             try {
                 stopGracefully(ServerLifecycleHooks.getCurrentServer());
-                Files.delete(stopSignal);
             } catch (Exception e) {
-                LOGGER.warn("Failed to process stop signal: {}", e.getMessage());
+                LOGGER.warn("Failed to process stop signal, halting via schedule", e);
+                schedule(server, 10);
             }
         }
     }
@@ -100,19 +106,18 @@ public final class MatchShutdown {
     public static void stopGracefully(MinecraftServer srv) {
         if (srv == null) return;
         WarfareWorldData matchData = WarfareWorldData.get(srv.overworld());
-        if (matchData.match.isGameStarted) {
-            String leader = matchData.match.blueTickets > matchData.match.redTickets
-                    ? "BLUE"
-                    : (matchData.match.redTickets > matchData.match.blueTickets ? "RED" : "NONE");
-            // finalizeMatch сам планирует остановку сервера (scheduleServerShutdown)
-            MatchStatsTracker.get().finalizeMatch(leader, matchData.match.blueTickets, matchData.match.redTickets);
-        } else {
-            MatchStatsTracker tracker = MatchStatsTracker.get();
-            if (tracker.isActive()) {
-                tracker.finalizeMatch("NONE", matchData.match.blueTickets, matchData.match.redTickets);
-            } else {
-                schedule(srv, 10);
-            }
+        MatchStatsTracker tracker = MatchStatsTracker.get();
+        // finalizeMatch сам планирует остановку (scheduleServerShutdown), но только при активном трекере:
+        // без него (бой из старого мира, трекер не включился) — прямой возврат в лобби, иначе лобби добивало матч
+        if (!tracker.isActive()) {
+            schedule(srv, 10);
+            return;
         }
+        String leader = !matchData.match.isGameStarted
+                ? "NONE"
+                : matchData.match.blueTickets > matchData.match.redTickets
+                        ? "BLUE"
+                        : (matchData.match.redTickets > matchData.match.blueTickets ? "RED" : "NONE");
+        tracker.finalizeMatch(leader, matchData.match.blueTickets, matchData.match.redTickets);
     }
 }
