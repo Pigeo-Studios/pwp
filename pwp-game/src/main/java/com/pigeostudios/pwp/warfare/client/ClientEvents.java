@@ -135,7 +135,20 @@ public class ClientEvents {
                 // Респавн завершился — игрок ожил: сбрасываем защиту от экрана смерти
                 // и закрываем застрявший деплой/экран смерти (цикл смерти/респавна)
                 if (ClientData.awaitingRespawn || ClientData.deployRequested) {
-                    if (!mc.player.isDeadOrDying()) {
+                    if (mc.player.isDeadOrDying()
+                            && mc.screen == null
+                            && System.currentTimeMillis() >= ClientData.deployBlockedUntil
+                            && ClientData.deployBlockedUntil > 0L) {
+                        // деплой отклонил сервер (таймер, волна, пауза): игрок всё ещё мёртв, а флаги глушат
+                        // экран смерти — без этого после повторной смерти нет ни экрана смерти, ни деплоя.
+                        // Сбрасываем и открываем экран заново; таймер ожидания не перезапускаем
+                        long keepDeath = ClientData.globalDeathTimestamp;
+                        ClientData.awaitingRespawn = false;
+                        ClientData.deployRequested = false;
+                        ClientData.deployBlockedUntil = 0L;
+                        mc.setScreen(null);
+                        if (keepDeath > 0L) ClientData.globalDeathTimestamp = keepDeath;
+                    } else if (!mc.player.isDeadOrDying()) {
                         ClientData.awaitingRespawn = false;
                         ClientData.deployRequested = false;
                         ClientData.deployBlockedUntil = 0L;
