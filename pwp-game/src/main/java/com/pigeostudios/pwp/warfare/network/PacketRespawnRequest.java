@@ -6,7 +6,6 @@ import com.pigeostudios.pwp.warfare.config.WarfareConfig;
 import com.pigeostudios.pwp.warfare.data.state.WarfareData;
 import com.pigeostudios.pwp.warfare.data.state.WarfareKeys;
 import com.pigeostudios.pwp.warfare.events.DownedHandler;
-import com.pigeostudios.pwp.warfare.events.GameLogicEvents;
 import com.pigeostudios.pwp.warfare.match.SpawnRules;
 import com.pigeostudios.pwp.warfare.server.FactionDataLoader;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
@@ -200,7 +199,7 @@ public record PacketRespawnRequest(String type) implements Net.C2S {
                         return;
                     }
 
-                    targetPos = findRandomSafeSpawn(level, mySquad.rallyPos, 10);
+                    targetPos = findRandomSafeSpawn(level, mySquad.rallyPos, 10, 0);
                     useCustomSpawn = true;
                     if (targetPos == null) {
                         targetPos = mainSpawns.get(currentDim);
@@ -215,28 +214,25 @@ public record PacketRespawnRequest(String type) implements Net.C2S {
 
                 for (WarfareWorldData.HubInfo h : data.structures.hubs) {
                     if (h.pos.equals(reqPos) && h.team.equalsIgnoreCase(team) && h.constructed) {
-                        int hubRadius = (Integer) WarfareConfig.HUB_BLOCK_RADIUS.get();
-                        int hubEnemiesReq = (Integer) WarfareConfig.HUB_BLOCK_ENEMY_COUNT.get();
-                        int enemyCount = GameLogicEvents.getEnemyCount(level, reqPos, team);
-                        // рация ниже 75 % или горит — спавна нет (FobRadio, как в Squad), со своей причиной
-                        if (!player.isCreative()
-                                && level.isLoaded(reqPos)
-                                && level.getBlockEntity(reqPos) instanceof HubBlockEntity radio
-                                && !radio.spawnAllowed()) {
-                            PlayerFeedback.deny(
-                                    player,
-                                    radio.isBurning()
-                                            ? "pwpwarfare.msg.spawn.fob_burning"
-                                            : "pwpwarfare.msg.spawn.fob_damaged");
-                            return;
-                        }
-                        if ((h.isBlocked || enemyCount >= hubEnemiesReq) && !player.isCreative()) {
-                            PlayerFeedback.deny(player, "pwpwarfare.msg.spawn.fob_threat");
+                        // как в Squad (FobSpawn): рация не ниже 75 % и не горит, целый спавн-бункер (где он нужен),
+                        // нет перевеса врагов — каждое со своей причиной
+                        com.pigeostudios.pwp.warfare.build.FobSpawn.Reason why =
+                                com.pigeostudios.pwp.warfare.server.FobSpawnService.evaluate(level, data, h);
+                        if (why != null && !player.isCreative()) {
+                            PlayerFeedback.deny(player, why.langKey);
                             return;
                         }
 
-                        // сначала место, потом цена: раньше патроны ФОБа списывались, а игрока без места слали в мейн
-                        BlockPos fobSpot = findRandomSafeSpawn(level, reqPos, 10);
+                        // сначала место, потом цена: раньше патроны ФОБа списывались, а игрока без места слали в мейн;
+                        // у бункера — вокруг него за мешками, без бункера — у рации, как раньше
+                        BlockPos center = com.pigeostudios.pwp.warfare.server.FobSpawnService.spawnCenter(h);
+                        BlockPos fobSpot = center.equals(reqPos)
+                                ? findRandomSafeSpawn(level, reqPos, 10, 0)
+                                : findRandomSafeSpawn(
+                                        level,
+                                        center,
+                                        com.pigeostudios.pwp.warfare.build.FobSpawn.HAB_SPAWN_RADIUS,
+                                        com.pigeostudios.pwp.warfare.build.FobSpawn.HAB_SPAWN_MIN_OFFSET);
                         if (fobSpot == null) {
                             PlayerFeedback.deny(player, "pwpwarfare.msg.spawn.fob_blocked");
                             return;
@@ -307,13 +303,17 @@ public record PacketRespawnRequest(String type) implements Net.C2S {
         return null;
     }
 
-    // Ищет случайную безопасную точку для возрождения в радиусе от центра
-    private static BlockPos findRandomSafeSpawn(ServerLevel level, BlockPos center, int radius) {
+    /**
+     * Случайная безопасная точка для возрождения в радиусе от центра; {@code minOffset} — ближе этого по обеим осям не
+     * брать (спавн-бункер: ядро и мешки вокруг).
+     */
+    private static BlockPos findRandomSafeSpawn(ServerLevel level, BlockPos center, int radius, int minOffset) {
         Random rand = new Random();
 
         for (int i = 0; i < 100; i++) {
             int dx = rand.nextInt(radius * 2 + 1) - radius;
             int dz = rand.nextInt(radius * 2 + 1) - radius;
+            if (Math.abs(dx) < minOffset && Math.abs(dz) < minOffset) continue;
             BlockPos surface = level.getHeightmapPos(Types.MOTION_BLOCKING_NO_LEAVES, center.offset(dx, 0, dz));
 
             for (int dy = 1; dy >= -2; dy--) {

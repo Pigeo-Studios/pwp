@@ -39,7 +39,12 @@ public class VehicleStationBlock extends BaseEntityBlock {
     private static final VoxelShape SHAPE = Shapes.block();
 
     public VehicleStationBlock() {
-        super(Properties.of().mapColor(MapColor.METAL).strength(3.0F, 20.0F).noOcclusion());
+        this(Properties.of().mapColor(MapColor.METAL).strength(3.0F, 20.0F).noOcclusion());
+    }
+
+    /** Для наследников (спавн-бункер): свои свойства блока, те же состояния стройки. */
+    protected VehicleStationBlock(Properties properties) {
+        super(properties);
         this.registerDefaultState((BlockState)
                 ((BlockState) ((BlockState) ((BlockState) this.stateDefinition.any()).setValue(FACING, Direction.NORTH))
                                 .setValue(CONSTRUCTED, false))
@@ -81,14 +86,18 @@ public class VehicleStationBlock extends BaseEntityBlock {
         if (!state.is(newState.getBlock())
                 && !level.isClientSide
                 && level.getBlockEntity(pos) instanceof VehicleStationBlockEntity) {
-            com.pigeostudios.pwp.warfare.world.WarfareWorldData data =
-                    WarfareWorldData.get((net.minecraft.server.level.ServerLevel) level);
-            data.structures.vehicleStations.removeIf(s -> s.pos.equals(pos));
+            WarfareWorldData data = WarfareWorldData.get((net.minecraft.server.level.ServerLevel) level);
+            this.unregister(data, pos);
             data.setDirty();
             PacketHandler.sendToAllClients((net.minecraft.server.level.ServerLevel) level, data);
         }
 
         super.onRemove(state, level, pos, newState, isMoving);
+    }
+
+    /** Убрать постройку из реестра мира (блок снесён). */
+    protected void unregister(WarfareWorldData data, BlockPos pos) {
+        data.structures.vehicleStations.removeIf(s -> s.pos.equals(pos));
     }
 
     @Nullable

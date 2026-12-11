@@ -251,6 +251,12 @@ public class PacketSyncGameData {
             b.writeBoolean(h.isBlocked);
             b.writeInt(h.materials);
             b.writeInt(h.ammo);
+            // протокол 34: спавн-бункер ФОБа (FobSpawn) — нужен ли, где, целый ли, причина «спавна нет»
+            b.writeBoolean(h.habNeeded);
+            b.writeBoolean(h.habPos != null);
+            if (h.habPos != null) b.writeBlockPos(h.habPos);
+            b.writeBoolean(h.habBuilt);
+            b.writeVarInt(h.spawnReason);
         });
         buf.writeCollection(msg.vehicleStations, (b, s) -> {
             b.writeBlockPos(s.pos);
@@ -367,6 +373,10 @@ public class PacketSyncGameData {
             h.isBlocked = b.readBoolean();
             h.materials = b.readInt();
             h.ammo = b.readInt();
+            h.habNeeded = b.readBoolean();
+            h.habPos = b.readBoolean() ? b.readBlockPos() : null;
+            h.habBuilt = b.readBoolean();
+            h.spawnReason = b.readVarInt();
             return h;
         });
         List<WarfareWorldData.VehicleStationInfo> sL =

@@ -94,7 +94,9 @@ public class SpawnPanel {
     public static boolean blocked(DeployData.SpawnPoint sp) {
         return sp.status() == DeployData.SpawnStatus.BLOCKED
                 || sp.status() == DeployData.SpawnStatus.DESTROYED
-                || sp.status() == DeployData.SpawnStatus.NO_AMMO;
+                || sp.status() == DeployData.SpawnStatus.NO_AMMO
+                || sp.status() == DeployData.SpawnStatus.NO_HAB
+                || sp.status() == DeployData.SpawnStatus.HAB_DOWN;
     }
 
     public static WarfareIcon typeIcon(String id) {
@@ -112,7 +114,7 @@ public class SpawnPanel {
         return switch (st) {
             case SAFE, HEALTHY -> WTheme.STATUS_OK;
             case COOLDOWN -> WTheme.STATUS_WARN;
-            case BLOCKED, DESTROYED, NO_AMMO -> WTheme.STATUS_BAD;
+            case BLOCKED, DESTROYED, NO_AMMO, NO_HAB, HAB_DOWN -> WTheme.STATUS_BAD;
         };
     }
 
@@ -227,6 +229,8 @@ public class SpawnPanel {
                     com.pigeostudios.pwp.warfare.client.ClientData.serverHubSpawnCostAmount,
                     sp.supplies());
             case COOLDOWN -> Component.translatable("pwp_ui_game.spawn.why.cooldown");
+            case NO_HAB -> Component.translatable("pwp_ui_game.spawn.why.no_hab");
+            case HAB_DOWN -> Component.translatable("pwp_ui_game.spawn.why.hab_down");
             default -> null;
         };
     }

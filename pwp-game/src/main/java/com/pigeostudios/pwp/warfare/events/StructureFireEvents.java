@@ -232,9 +232,9 @@ public final class StructureFireEvents {
             return new Hit(StructureFire.wallBySize(wall.getMaxProgress()), wall, wall.getTeam(), wall.structureKey());
         if (be instanceof BarbedWireBlockEntity wire)
             return new Hit(Target.WIRE, wire, wire.getTeam(), wire.structureKey());
+        // станция техники и спавн-бункер (наследник): мишень — у самой постройки
         if (be instanceof VehicleStationBlockEntity st)
-            return new Hit(
-                    Target.VEHICLE_STATION, st, st.getTeam(), be.getBlockPos().asLong());
+            return new Hit(st.fireTarget(), st, st.getTeam(), be.getBlockPos().asLong());
         return null;
     }
 
@@ -285,9 +285,9 @@ public final class StructureFireEvents {
                 && attacker.getTeam().getName().equalsIgnoreCase(team);
     }
 
-    /** Преграда осколкам считается у рации и станции; стена сама себе укрытие. */
+    /** Преграда осколкам считается у рации, станции и бункера; стена сама себе укрытие. */
     private static boolean shielded(Target target) {
-        return target == Target.FOB_RADIO || target == Target.VEHICLE_STATION;
+        return target == Target.FOB_RADIO || target == Target.VEHICLE_STATION || target == Target.HAB;
     }
 
     /** Один луч от взрыва к постройке: попал в другой блок — взрыв за преградой. */

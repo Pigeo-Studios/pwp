@@ -875,6 +875,19 @@ public class WarfareWorldData extends SavedData {
         public int ammo;
         /** Кто поставил радио (uuid): очки «союзник появился на твоём ФОБе» и «ФОБ достроен». */
         public String owner = "";
+        /**
+         * Спавн-бункер ФОБа (HAB) — не сохраняется: каждую секунду сверяет {@code FobSpawnService} (ближайший свой
+         * бункер в радиусе стройки), клиенту — в {@code PacketSyncGameData}. null — бункера нет.
+         */
+        public BlockPos habPos;
+        /** Бункер целый (достроен и разбор не снял стадию). */
+        public boolean habBuilt;
+        /** Нужен ли этому ФОБу бункер ({@code FobSpawn.needsHab}). */
+        public boolean habNeeded;
+        /** Почему спавна нет — {@code FobSpawn.Reason.code}, 0 — можно. */
+        public int spawnReason;
+        /** Спавн уже сверяли после загрузки (первая сверка строк команде не шлёт). */
+        public boolean spawnChecked;
 
         public HubInfo(BlockPos pos, String team, boolean constructed, String dimension) {
             this.pos = pos;

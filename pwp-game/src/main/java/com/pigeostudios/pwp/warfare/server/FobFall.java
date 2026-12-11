@@ -19,7 +19,7 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.AABB;
 
 /**
- * Рации ФОБа нет — вместе с ней сносятся её постройки, как в Squad: станции техники, чертежи установок и сами
+ * Рации ФОБа нет — вместе с ней сносятся её постройки, как в Squad: станции техники, спавн-бункеры, чертежи установок и сами
  * установки (миномёт, ПТРК, РЭБ, пулемёты) своей команды в радиусе стройки. Стены, мешки и колючка остаются. То, что
  * прикрывает другая своя рация, не трогаем.
  */
@@ -38,6 +38,14 @@ public final class FobFall {
             if (!team.equalsIgnoreCase(s.team) || s.pos.distSqr(radio) > r2) continue;
             if (coveredByOther(data, radio, team, s.pos, r2) || !level.isLoaded(s.pos)) continue;
             level.destroyBlock(s.pos, false);
+            removed++;
+        }
+
+        // спавн-бункеры (HAB) — как станции: рации нет — бункеру не к чему подключаться
+        for (WarfareWorldData.VehicleStationInfo h : new ArrayList<>(data.structures.habs)) {
+            if (!team.equalsIgnoreCase(h.team) || h.pos.distSqr(radio) > r2) continue;
+            if (coveredByOther(data, radio, team, h.pos, r2) || !level.isLoaded(h.pos)) continue;
+            level.destroyBlock(h.pos, false);
             removed++;
         }
 

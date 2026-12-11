@@ -17,7 +17,11 @@ public class DeployData {
         DESTROYED,
         HEALTHY,
         /** ФОБ без патронов на спавн — выбрать нельзя. */
-        NO_AMMO
+        NO_AMMO,
+        /** У ФОБа нет спавн-бункера (FobSpawn) — лидеру поставить. */
+        NO_HAB,
+        /** Спавн-бункер не достроен или повреждён. */
+        HAB_DOWN
     }
 
     public record SpawnPoint(String id, String name, BlockPos pos, SpawnStatus status, int supplies, int distance) {}

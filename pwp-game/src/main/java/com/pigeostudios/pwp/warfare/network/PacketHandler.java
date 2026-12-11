@@ -46,7 +46,8 @@ public class PacketHandler {
     // 31 (06.12.2026) — метки карты: ростер со снимком + разность позиций, id техники в SyncGameData (MapSyncService)
     // 32 (07.12.2026) — стрельбище в лобби: взять/сдать снаряжение (LobbyRangePackets)
     // 33 (07.12.2026) — имена техники на карте: id сущности и подпись пула в PacketSyncSpawners (VehicleNames)
-    private static final String PROTOCOL_VERSION = "33";
+    // 34 (11.12.2026) — спавн-бункер ФОБа: HAB и причина «спавна нет» у ФОБа в SyncGameData (FobSpawn)
+    private static final String PROTOCOL_VERSION = "34";
 
     public static final SimpleChannel INSTANCE = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("pwpwarfare:main"),

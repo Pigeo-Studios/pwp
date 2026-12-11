@@ -5,12 +5,18 @@ import java.util.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.*;
 
-/** Постройки и зоны: ралли, хабы, станции техники, блоки старта игры, мейн-зоны. Часть {@link WarfareWorldData}. */
+/**
+ * Постройки и зоны: ралли, хабы, станции техники, спавн-бункеры ФОБов, блоки старта игры, мейн-зоны. Часть {@link
+ * WarfareWorldData}.
+ */
 public final class StructureRegistry {
     public List<BlockPos> blueRallies = new ArrayList<>();
     public List<BlockPos> redRallies = new ArrayList<>();
     public List<WarfareWorldData.HubInfo> hubs = new ArrayList<>();
     public List<WarfareWorldData.VehicleStationInfo> vehicleStations = new ArrayList<>();
+    /** Спавн-бункеры ФОБов (HAB): позиция, команда, измерение — та же запись, что у станции техники. */
+    public List<WarfareWorldData.VehicleStationInfo> habs = new ArrayList<>();
+
     public List<BlockPos> triggerBlocks = new ArrayList<>();
     public List<WarfareWorldData.MainProtectionZone> mainZones = new ArrayList<>();
 
@@ -58,6 +64,13 @@ public final class StructureRegistry {
         }
 
         tag.put("VehicleStations", supplyList);
+        ListTag habList = new ListTag();
+
+        for (WarfareWorldData.VehicleStationInfo h : this.habs) {
+            habList.add(h.save());
+        }
+
+        tag.put("Habs", habList);
     }
 
     /** Читает свои ключи из корня тега WarfareWorldData. */
@@ -108,6 +121,14 @@ public final class StructureRegistry {
 
             for (int i = 0; i < list.size(); i++) {
                 this.vehicleStations.add(WarfareWorldData.VehicleStationInfo.load(list.getCompound(i)));
+            }
+        }
+
+        if (tag.contains("Habs")) {
+            ListTag list = tag.getList("Habs", 10);
+
+            for (int i = 0; i < list.size(); i++) {
+                this.habs.add(WarfareWorldData.VehicleStationInfo.load(list.getCompound(i)));
             }
         }
     }

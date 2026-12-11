@@ -1013,18 +1013,10 @@ public class GameLogicEvents {
         String dimKey = level.dimension().location().toString();
         changed |= validateRallies(level, data.structures.blueRallies);
         changed |= validateRallies(level, data.structures.redRallies);
-        int hubRadius = (Integer) WarfareConfig.HUB_BLOCK_RADIUS.get();
-        int hubEnemiesRequired = (Integer) WarfareConfig.HUB_BLOCK_ENEMY_COUNT.get();
-
         for (WarfareWorldData.HubInfo hub : data.structures.hubs) {
             if (hub.constructed && hub.dimension != null && hub.dimension.equals(dimKey) && level.isLoaded(hub.pos)) {
-                // спавн выключают враги рядом и рация ниже 75 % / горящая (FobRadio, как в Squad)
-                boolean nowBlocked = getEnemyCount(level, hub.pos, hub.team, hubRadius) >= hubEnemiesRequired
-                        || (level.getBlockEntity(hub.pos) instanceof HubBlockEntity radio && !radio.spawnAllowed());
-                if (hub.isBlocked != nowBlocked) {
-                    hub.isBlocked = nowBlocked;
-                    changed = true;
-                }
+                // спавн выключают рация ниже 75 % / горящая, нет целого спавн-бункера, враги рядом (FobSpawn, Squad)
+                changed |= com.pigeostudios.pwp.warfare.server.FobSpawnService.refresh(level, data, hub);
 
                 if (level.getBlockEntity(hub.pos) instanceof HubBlockEntity hubBe
                         && (hub.materials != hubBe.getMaterials() || hub.ammo != hubBe.getAmmo())) {

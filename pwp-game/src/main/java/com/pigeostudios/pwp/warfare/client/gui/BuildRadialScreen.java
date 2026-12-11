@@ -116,13 +116,29 @@ public class BuildRadialScreen extends WarfareRadialScreen {
             // старые M2 / АГС-30 / ТОУ заменены установками FCP
             if (FcpEmplacements.isReplaced(s)) continue;
             int c = cost(s);
+            // спавн-бункер в малом режиме / без логистики не нужен (FobSpawn.needsHab) — сервер откажет, пункт серый
+            WarfareWorldData.HubInfo fob = nearFob();
+            if (s == Structure.HAB && fob != null && !fob.habNeeded && !creative) {
+                out.add(Entry.of(Component.translatable("gui.pwpwarfare.radial.item." + s.id()), icon(s), () -> {
+                            ClientPlacementHandler.startPlacing(s.wireId);
+                            onClose();
+                        })
+                        .cost(Component.literal(Integer.toString(c)), WarfareIcon.HAMMER)
+                        .description(Component.translatable("pwp_ui_game.radial.hab_not_needed"))
+                        .warn(true));
+                continue;
+            }
             boolean shortage = !creative && materials >= 0 && materials < c;
             // как Squad G_0358: в центре цена со значком молотка (красная, если не хватает), сбоку — почему и лимит
             Component why = shortage
                     ? Component.translatable("pwp_ui_game.radial.need_build", c - materials)
                     : materials < 0 && !creative
                             ? Component.translatable("pwp_ui_game.radial.no_fob")
-                            : s.perFob > 0 ? Component.translatable("pwp_ui_game.radial.limit_fob", s.perFob) : null;
+                            : s == Structure.HAB
+                                    ? Component.translatable("pwp_ui_game.radial.desc.hab")
+                                    : s.perFob > 0
+                                            ? Component.translatable("pwp_ui_game.radial.limit_fob", s.perFob)
+                                            : null;
             out.add(Entry.of(Component.translatable("gui.pwpwarfare.radial.item." + s.id()), icon(s), () -> {
                         ClientPlacementHandler.startPlacing(s.wireId);
                         onClose();

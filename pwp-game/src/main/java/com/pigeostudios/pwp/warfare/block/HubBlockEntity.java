@@ -414,6 +414,17 @@ public class HubBlockEntity extends BlockEntity {
                                 h.constructed = true;
                                 data.setDirty();
                                 PacketHandler.sendToAllClients((ServerLevel) level, data);
+                                // как в Squad: рация сама спавна не даёт — подсказка поставить спавн-бункер
+                                if (com.pigeostudios.pwp.warfare.server.FobSpawnService.habNeeded(data, h.team)
+                                        && com.pigeostudios.pwp.warfare.server.FobSpawnService.habOf(
+                                                        data, pos, h.team, h.dimension)
+                                                == null)
+                                    tellTeam(
+                                            (ServerLevel) level,
+                                            h.team,
+                                            Component.translatable(
+                                                    "pwpwarfare.msg.fob.need_hab", pos.getX(), pos.getZ()),
+                                            ChatFormatting.YELLOW);
                                 break;
                             }
                         }
@@ -488,28 +499,17 @@ public class HubBlockEntity extends BlockEntity {
     private Boolean spawnOn = null;
 
     /**
-     * Спавн на ФОБе по состоянию рации ({@link FobRadio#spawnAllowed}) — в {@code HubInfo.isBlocked} (его же ставят
-     * враги рядом, {@code GameLogicEvents}): экран возрождения и карта видят ФОБ заблокированным. Своим — строка в чат.
+     * Спавн на ФОБе по состоянию рации ({@link FobRadio#spawnAllowed}) — в {@code HubInfo.isBlocked} через {@code
+     * FobSpawnService} (там же спавн-бункер и враги рядом): экран возрождения и карта видят ФОБ заблокированным.
+     * Своим — строка в чат.
      */
     private void syncSpawn(ServerLevel level, BlockPos pos) {
         boolean now = this.spawnAllowed();
         if (this.spawnOn != null && this.spawnOn == now) return;
         boolean announce = this.spawnOn != null;
         this.spawnOn = now;
-        WarfareWorldData data = WarfareWorldData.get(level);
-        for (WarfareWorldData.HubInfo h : data.structures.hubs) {
-            if (!h.pos.equals(pos)) continue;
-            boolean blocked = !now
-                    || com.pigeostudios.pwp.warfare.events.GameLogicEvents.getEnemyCount(
-                                    level, pos, h.team, WarfareConfig.HUB_BLOCK_RADIUS.get())
-                            >= WarfareConfig.HUB_BLOCK_ENEMY_COUNT.get();
-            if (h.isBlocked != blocked) {
-                h.isBlocked = blocked;
-                data.setDirty();
-                PacketHandler.sendToAllClients(level, data);
-            }
-            break;
-        }
+        // рация, спавн-бункер и враги — одно правило FobSpawn
+        com.pigeostudios.pwp.warfare.server.FobSpawnService.refreshAt(level, pos);
         // горение объявляет startBleed; здесь — «повреждён» и «снова работает»
         if (announce && !this.isBurning() && !"NEUTRAL".equals(this.teamOwner)) {
             String key = now ? "pwpwarfare.msg.fob.online" : "pwpwarfare.msg.fob.offline";

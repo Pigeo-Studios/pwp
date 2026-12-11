@@ -279,6 +279,13 @@ public class ClientPlacementHandler {
                                                         .setValue(VehicleStationBlock.FACING, Direction.NORTH))
                                                 .setValue(VehicleStationBlock.VALID, isValid);
                                 renderGhostBlock(mc, stationState, pose, 0, 0, 0);
+                            } else if (structureId == 19) {
+                                // спавн-бункер: одна клетка-ядро, модель сама рисует мешки на 3×3
+                                BlockState habState = (BlockState) ((BlockState) ((Block) ModBlocks.HAB_BLOCK.get())
+                                                .defaultBlockState()
+                                                .setValue(VehicleStationBlock.FACING, Direction.NORTH))
+                                        .setValue(VehicleStationBlock.VALID, isValid);
+                                renderGhostBlock(mc, habState, pose, 0, 0, 0);
                             } else if (structureId == 24 || structureId == 25) {
                                 BlockState rebState = (BlockState)
                                         ((BlockState) ((BlockState) ((Block) ModBlocks.REB_CONSTRUCTION_BLOCK.get())
@@ -438,6 +445,10 @@ public class ClientPlacementHandler {
             cost = 100;
         }
 
+        if (structureId == 19) {
+            cost = com.pigeostudios.pwp.warfare.build.Structure.HAB.cost;
+        }
+
         if (structureId == 24) {
             cost = (Integer) WarfareConfig.REB_BUILD_COST.get();
         }
@@ -532,6 +543,11 @@ public class ClientPlacementHandler {
                         }
                     }
                 }
+            }
+            case 19 -> {
+                // спавн-бункер: мешки вокруг 3×3 и крыша — то же место, что проверяет сервер (FobSpawn.habFootprint)
+                for (int[] c : com.pigeostudios.pwp.warfare.build.FobSpawn.habFootprint())
+                    parts.add(pos.offset(c[0], c[1], c[2]));
             }
             default -> {}
         }

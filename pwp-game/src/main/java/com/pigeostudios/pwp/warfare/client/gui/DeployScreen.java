@@ -214,19 +214,28 @@ public class DeployScreen extends Screen implements com.pwp.coreclient.ui.Screen
         for (WarfareWorldData.HubInfo hub : ClientData.clientHubs) {
             if (!hub.team.equalsIgnoreCase(team) || !hub.constructed || !hub.dimension.equals(dim)) continue;
             String id = "HUB:" + hub.pos.getX() + ":" + hub.pos.getY() + ":" + hub.pos.getZ();
-            var st = hub.isBlocked
-                    ? DeployData.SpawnStatus.BLOCKED
-                    : (com.pigeostudios.pwp.warfare.build.FobSupply.spawnDeny(
-                                            ClientData.serverHubSpawnCosts,
-                                            hub.ammo,
-                                            ClientData.serverHubSpawnCostAmount)
-                                    != null
-                            ? DeployData.SpawnStatus.NO_AMMO
-                            : DeployData.SpawnStatus.SAFE);
-            int dh = (int) Math.sqrt(hub.pos.distSqr(pp));
+            // причина с сервера (FobSpawn): нет спавн-бункера / бункер не цел — своей строкой, остальное —
+            // «заблокирован»
+            var why = com.pigeostudios.pwp.warfare.build.FobSpawn.Reason.byCode(hub.spawnReason);
+            var st = why == com.pigeostudios.pwp.warfare.build.FobSpawn.Reason.NO_HAB
+                    ? DeployData.SpawnStatus.NO_HAB
+                    : why == com.pigeostudios.pwp.warfare.build.FobSpawn.Reason.HAB_DOWN
+                            ? DeployData.SpawnStatus.HAB_DOWN
+                            : hub.isBlocked
+                                    ? DeployData.SpawnStatus.BLOCKED
+                                    : (com.pigeostudios.pwp.warfare.build.FobSupply.spawnDeny(
+                                                            ClientData.serverHubSpawnCosts,
+                                                            hub.ammo,
+                                                            ClientData.serverHubSpawnCostAmount)
+                                                    != null
+                                            ? DeployData.SpawnStatus.NO_AMMO
+                                            : DeployData.SpawnStatus.SAFE);
+            // как в Squad: появляются у спавн-бункера — точка на карте у него (id — по рации, его ждёт сервер)
+            BlockPos at = hub.habNeeded && hub.habPos != null ? hub.habPos : hub.pos;
+            int dh = (int) Math.sqrt(at.distSqr(pp));
             // в карточке — патроны ФОБа: ими платят за спавн (стройка — для построек)
-            DeployData.spawns.add(new DeployData.SpawnPoint(
-                    id, tr("gui.pwpwarfare.deploy.spawn.fob", hi), hub.pos, st, hub.ammo, dh));
+            DeployData.spawns.add(
+                    new DeployData.SpawnPoint(id, tr("gui.pwpwarfare.deploy.spawn.fob", hi), at, st, hub.ammo, dh));
             hi++;
         }
 

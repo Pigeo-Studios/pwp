@@ -500,6 +500,8 @@ public class PacketBuildRequest {
                             if (level.getBlockEntity(msg.pos) instanceof VehicleStationBlockEntity supply) {
                                 supply.setTeam(team);
                             }
+                        } else if (structure == Structure.HAB) {
+                            placeHab(player, level, msg.pos, team, facing, isCreative);
                         } else if (msg.structureId == 22) {
                             int cost = Structure.MORTAR.cost;
                             if (!canPlaceAt(level, msg.pos)) {
@@ -692,6 +694,63 @@ public class PacketBuildRequest {
 
     private static boolean canPlaceAt(ServerLevel level, BlockPos pos) {
         return level.getBlockState(pos).canBeReplaced();
+    }
+
+    /**
+     * Спавн-бункер ФОБа (как в Squad, {@code FobSpawn}): только у своей достроенной рации и только там, где бункер нужен
+     * (большой режим с логистикой); место 3×3 в два блока свободно; один на ФОБ — общее правило {@code StructureRules}.
+     */
+    private static void placeHab(
+            ServerPlayer player, ServerLevel level, BlockPos pos, String team, Direction facing, boolean creative) {
+        WarfareWorldData data = WarfareWorldData.get(level);
+        if (!creative && !com.pigeostudios.pwp.warfare.server.FobSpawnService.habNeeded(data, team)) {
+            PlayerFeedback.deny(player, "pwpwarfare.msg.build.hab_not_needed");
+            return;
+        }
+        WarfareWorldData.HubInfo fob = nearestOwnHub(level, pos, team);
+        if (!creative && (fob == null || !fob.constructed)) {
+            PlayerFeedback.deny(player, "pwpwarfare.msg.build.hab_need_fob");
+            return;
+        }
+        for (int[] c : com.pigeostudios.pwp.warfare.build.FobSpawn.habFootprint()) {
+            if (!canPlaceAt(level, pos.offset(c[0], c[1], c[2]))) {
+                sendBlockedMessage(player);
+                return;
+            }
+        }
+        int cost = Structure.HAB.cost;
+        if (!creative && !hasMaterials(level, pos, team, cost)) {
+            sendNoMaterialsMessage(player, cost);
+            return;
+        }
+        if (!creative) consumeMaterials(level, pos, team, cost);
+
+        BlockState state =
+                ((Block) ModBlocks.HAB_BLOCK.get()).defaultBlockState().setValue(VehicleStationBlock.FACING, facing);
+        level.setBlock(pos, state, 3);
+        data.structures.habs.removeIf(s -> s.pos.equals(pos));
+        data.structures.habs.add(new WarfareWorldData.VehicleStationInfo(
+                pos, team, level.dimension().location().toString()));
+        data.setDirty();
+        PacketHandler.sendToAllClients(level, data);
+        if (level.getBlockEntity(pos) instanceof VehicleStationBlockEntity hab) hab.setTeam(team);
+    }
+
+    /** Ближайшая своя рация в радиусе стройки (null — нет). */
+    private static WarfareWorldData.HubInfo nearestOwnHub(ServerLevel level, BlockPos pos, String team) {
+        double best = Math.pow(WarfareConfig.HUB_BUILD_RADIUS.get(), 2);
+        String dim = level.dimension().location().toString();
+        WarfareWorldData.HubInfo out = null;
+        for (WarfareWorldData.HubInfo h : WarfareWorldData.get(level).structures.hubs) {
+            if (h.team == null || !h.team.equalsIgnoreCase(team)) continue;
+            if (h.dimension != null && !h.dimension.equals(dim)) continue;
+            double d = h.pos.distSqr(pos);
+            if (d <= best) {
+                best = d;
+                out = h;
+            }
+        }
+        return out;
     }
 
     // Свободна ли зона для нового РЭБ: не пересекается ли с уже стоящей сущностью

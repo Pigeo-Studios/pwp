@@ -35,6 +35,9 @@ public class ModBlocks {
     public static final RegistryObject<Block> MAIN_SUPPLY_BLOCK = BLOCKS.register("main_supply", MainSupplyBlock::new);
     public static final RegistryObject<Block> VEHICLE_STATION_BLOCK =
             BLOCKS.register("vehicle_station", VehicleStationBlock::new);
+    /** Спавн-бункер ФОБа (HAB): structureId 19, правило спавна — FobSpawn. */
+    public static final RegistryObject<Block> HAB_BLOCK = BLOCKS.register("hab", HabBlock::new);
+
     public static final RegistryObject<Block> SUPPLY_CRATE_VISUAL = BLOCKS.register(
             "crate_dropped",
             () -> new Block(Properties.of().mapColor(MapColor.METAL).noOcclusion()));
@@ -82,6 +85,9 @@ public class ModBlocks {
     public static final RegistryObject<BlockEntityType<VehicleStationBlockEntity>> VEHICLE_STATION_BE =
             BLOCK_ENTITIES.register("vehicle_station_be", () -> Builder.of(
                             VehicleStationBlockEntity::new, new Block[] {(Block) VEHICLE_STATION_BLOCK.get()})
+                    .build(null));
+    public static final RegistryObject<BlockEntityType<HabBlockEntity>> HAB_BE = BLOCK_ENTITIES.register(
+            "hab_be", () -> Builder.of(HabBlockEntity::new, new Block[] {(Block) HAB_BLOCK.get()})
                     .build(null));
     public static final RegistryObject<BlockEntityType<MortarConstructionBlockEntity>> MORTAR_CONSTRUCTION_BE =
             BLOCK_ENTITIES.register("mortar_construction_be", () -> Builder.of(
