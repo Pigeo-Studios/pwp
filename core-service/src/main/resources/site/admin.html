@@ -179,7 +179,7 @@ a.pl{color:var(--acc);cursor:pointer;text-decoration:underline}
     <div class="card"><h3>Выдать или забрать</h3>
       <div class="row">
         <input id="gTarget" placeholder="ник или uuid" size="22">
-        <select id="gKind"><option value="cosmetic">Предмет каталога</option><option value="coins">Coins</option><option value="xp">XP</option><option value="donor">Донат-тир</option></select>
+        <select id="grKind"><option value="cosmetic">Предмет каталога</option><option value="coins">Coins</option><option value="xp">XP</option><option value="donor">Донат-тир</option></select>
         <select id="gItem"></select>
         <input id="gAmount" type="number" placeholder="сколько" size="8" style="display:none">
         <input id="gReason" placeholder="причина (обязательно)" size="28" maxlength="200">
@@ -210,7 +210,7 @@ a.pl{color:var(--acc);cursor:pointer;text-decoration:underline}
   <section id="staff">
     <div class="card"><h3>Моя смена</h3><div id="sMe"></div></div>
     <div class="card" id="sAuditBox"><h3>Журнал персонала</h3>
-      <div class="row"><input id="sActor" placeholder="кто (ник или uuid)" size="18"><input id="sTarget" placeholder="над кем (uuid/ник)" size="18"><button id="sLoad">Показать</button></div>
+      <div class="row"><input id="sActor" placeholder="кто (ник или uuid)" size="18"><input id="sTarget" placeholder="над кем (uuid/ник)" size="18"><button id="stLoad">Показать</button></div>
       <div class="tbl" style="margin-top:8px"><table><thead><tr><th>Когда</th><th>Кто</th><th>Где</th><th>Действие</th><th>Подробности</th><th>Итог</th></tr></thead><tbody id="sBody"></tbody></table></div>
     </div>
     <div class="card" id="sPermBox"><h3>Кому что можно</h3>
@@ -849,19 +849,19 @@ async function openPlayer(uuid) {
     ['Античит', p.detections + ' детектов (не разобрано ' + p.detections_open + '), кадров ' + p.screenshots]
   ]));
   const act = el('div', null, 'row'); act.style.marginTop = '10px';
-  if (p.is_banned) {
+  if (p.is_banned && can('punish.revoke')) {
     const un = el('button', 'Разбанить');
     un.onclick = async () => { if (!confirm('Разбанить ' + p.nickname + '?')) return; if (await call('POST', '/api/v1/admin/unban', {uuid: p.uuid})) { say('Разбанен', true); openPlayer(p.uuid); } };
     act.append(un);
-  } else { const b = el('button', 'Бан', 'bad'); b.onclick = () => banForm(p.uuid, ''); act.append(b); }
-  if (p.hwid && !p.hwid_banned) {
+  } else if (!p.is_banned && can('punish.ban.temp')) { const b = el('button', 'Бан', 'bad'); b.onclick = () => banForm(p.uuid, ''); act.append(b); }
+  if (p.hwid && !p.hwid_banned && can('punish.hwid')) {
     const hb = el('button', 'Бан по HWID', 'bad');
     hb.onclick = async () => { const r = prompt('Причина бана по HWID'); if (r && await banHwid(p.hwid, r.trim())) openPlayer(p.uuid); };
     act.append(hb);
   }
   const shot = el('button', 'Запросить кадр');
   shot.onclick = () => { const r = prompt('Причина запроса кадра (пишется в журнал)'); if (r) requestShot(p.uuid, r.trim()); };
-  act.append(shot);
+  if (can('anticheat.manage')) act.append(shot);
   if (can('player.warn')) { const w = el('button', 'Предупредить'); w.onclick = () => warnForm(p); act.append(w); }
   if (can('grant.cosmetic')) { const g = el('button', 'Выдать…'); g.onclick = () => { $('gTarget').value = p.nickname || p.uuid; document.querySelector('.tabs [data-t=grant]').click(); }; act.append(g); }
   main.append(act); box.append(main);
@@ -869,14 +869,16 @@ async function openPlayer(uuid) {
   box.append(await notesBlock(p));
 
   const id = encodeURIComponent(p.uuid);
+  // запросы — только разделов, на которые у роли есть право (иначе 403 и красная плашка помощнику)
+  const opt = (perm, path) => can(perm) ? call('GET', path) : Promise.resolve(null);
   const [pun, hw, mine, against, fb, det, shots] = await Promise.all([
     call('GET', '/api/v1/admin/player/' + id + '/punishments'),
-    call('GET', '/api/v1/admin/player-hwid?uuid=' + id),
-    call('GET', '/api/v1/admin/reports/by-reporter/' + id),
-    call('GET', '/api/v1/admin/reports/target/' + id),
-    call('GET', '/api/v1/admin/feedback/by-player/' + id),
-    call('GET', '/api/v1/admin/anticheat/detections?limit=30&player=' + id),
-    call('GET', '/api/v1/admin/anticheat/screenshots?limit=24&uuid=' + id)]);
+    opt('punish.hwid', '/api/v1/admin/player-hwid?uuid=' + id),
+    opt('tickets.view', '/api/v1/admin/reports/by-reporter/' + id),
+    opt('tickets.view', '/api/v1/admin/reports/target/' + id),
+    opt('tickets.bugs', '/api/v1/admin/feedback/by-player/' + id),
+    opt('anticheat.view', '/api/v1/admin/anticheat/detections?limit=30&player=' + id),
+    opt('anticheat.view', '/api/v1/admin/anticheat/screenshots?limit=24&uuid=' + id)]);
 
   const bp = block('Наказания');
   if (pun && pun.length) {
@@ -1228,7 +1230,7 @@ async function loadGrant() {
   $('cGo').parentElement.parentElement.style.display = can('catalog.edit') ? '' : 'none';
 }
 function fillItems() {
-  const kind = $('gKind').value, sel = $('gItem'); sel.replaceChildren();
+  const kind = $('grKind').value, sel = $('gItem'); sel.replaceChildren();
   $('gAmount').style.display = kind === 'coins' || kind === 'xp' ? '' : 'none';
   sel.style.display = kind === 'cosmetic' || kind === 'donor' ? '' : 'none';
   $('gTake').style.display = kind === 'cosmetic' || kind === 'donor' ? '' : 'none';
@@ -1236,9 +1238,9 @@ function fillItems() {
     : (CATALOG && CATALOG.items || []).map(it => ({id: it.id, label: catName(it) + ' (' + it.id + ')'}));
   for (const x of list) { const o = el('option', x.label); o.value = x.id; sel.append(o); }
 }
-$('gKind').onchange = fillItems;
+$('grKind').onchange = fillItems;
 async function grant(path) {
-  const kind = $('gKind').value, reason = $('gReason').value.trim(), target = $('gTarget').value.trim();
+  const kind = $('grKind').value, reason = $('gReason').value.trim(), target = $('gTarget').value.trim();
   if (!target || !reason) { say('Нужны игрок и причина', false); return; }
   const body = {kind, target, reason, item: $('gItem').value};
   if (kind === 'coins' || kind === 'xp') body.amount = Number($('gAmount').value) || 0;
@@ -1289,7 +1291,7 @@ async function loadAudit() {
     body.append(tr);
   }
 }
-$('sLoad').onclick = loadAudit;
+$('stLoad').onclick = loadAudit;
 async function loadPerms() {
   const d = await call('GET', '/api/v1/admin/staff/permissions');
   const body = $('sPerms'); body.replaceChildren();
