@@ -2334,5 +2334,6 @@
     "gui.pwpwarfare.hub.deploy.wait_start": "Бой через %s — держись отряда",
     "gui.pwpwarfare.hub.deploy.fight": "Снаряжён — в бой",
   "gui.pwpwarfare.lobby_range.live.infantry": "Вы здесь: пехотное стрельбище",
-  "gui.pwpwarfare.lobby_range.live.tanks": "Вы здесь: танкодром"
+  "gui.pwpwarfare.lobby_range.live.tanks": "Вы здесь: танкодром",
+    "pwpwarfare.repair.field_cap": "В поле чинится до %s%% — дальше только на станции техники"
 }

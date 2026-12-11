@@ -2334,5 +2334,6 @@
     "gui.pwpwarfare.hub.deploy.wait_start": "Бій через %s — тримайся загону",
     "gui.pwpwarfare.hub.deploy.fight": "Спорядився — у бій",
   "gui.pwpwarfare.lobby_range.live.infantry": "Ви тут: піхотне стрільбище",
-  "gui.pwpwarfare.lobby_range.live.tanks": "Ви тут: танкодром"
+  "gui.pwpwarfare.lobby_range.live.tanks": "Ви тут: танкодром",
+    "pwpwarfare.repair.field_cap": "У полі ремонт до %s%% — далі лише на станції техніки"
 }

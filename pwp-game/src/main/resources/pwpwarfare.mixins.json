@@ -9,6 +9,7 @@
      "SbwVehicleEffectsMixin",
      "SbwVehicleWreckMixin",
      "SbwVehicleArmorMixin",
+     "SbwRepairToolCapMixin",
      "MavicChunkReturnMixin",
      "RespawnTimerMixin",
      "BotPlayerListMixin",
