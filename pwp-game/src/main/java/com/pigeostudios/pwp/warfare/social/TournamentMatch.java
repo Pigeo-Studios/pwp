@@ -143,16 +143,23 @@ public final class TournamentMatch {
                     r.match());
             return;
         }
-        CoreApi.tournamentResult(r.tournamentId(), r.match(), winner, "server").whenComplete((resp, ex) -> {
-            if (ex != null || !CoreApi.isSuccess(resp)) {
-                LOG.warn(
-                        "[Tournament] итог турнира {} матча {} не принят: {}",
-                        r.tournamentId(),
-                        r.match(),
-                        ex != null ? ex.getMessage() : resp);
-            } else {
-                LOG.info("[Tournament] итог турнира {} матча {}: победила {}", r.tournamentId(), r.match(), name);
-            }
-        });
+        // итог турнира — единственный раз за матч: при обрыве повторяем (до 60 с, экран итогов дольше не живёт)
+        java.util.concurrent.CompletableFuture.supplyAsync(() -> new CoreApi.Retry(60_000)
+                        .await(() -> CoreApi.tournamentResult(r.tournamentId(), r.match(), winner, "server")))
+                .whenComplete((resp, ex) -> {
+                    if (ex != null || !CoreApi.isSuccess(resp)) {
+                        LOG.warn(
+                                "[Tournament] итог турнира {} матча {} не принят: {}",
+                                r.tournamentId(),
+                                r.match(),
+                                ex != null ? ex.getMessage() : resp);
+                    } else {
+                        LOG.info(
+                                "[Tournament] итог турнира {} матча {}: победила {}",
+                                r.tournamentId(),
+                                r.match(),
+                                name);
+                    }
+                });
     }
 }
