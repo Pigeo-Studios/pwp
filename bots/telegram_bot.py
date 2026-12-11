@@ -171,8 +171,14 @@ async def remind_button(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
 
 
 async def remind_start(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
-    """Ссылка с сайта t.me/<бот>?start=remind_n<id> — записать напоминание (меню /start в этом случае не рисуется)."""
-    parsed = reminders.parse_start(ctx.args[0]) if ctx.args else None
+    """Ссылки с сайта: t.me/<бот>?start=remind_n<id> — записать напоминание, ?start=p_<ник> — профиль игрока
+    (меню /start в этих случаях не рисуется — auth_handlers.bot.handle_command_start их пропускает)."""
+    arg = str(ctx.args[0]) if ctx.args else ""
+    if arg.lower().startswith("p_"):
+        ctx.args = [arg[2:]]
+        await profile_cmd(update, ctx)
+        return
+    parsed = reminders.parse_start(arg)
     if parsed:
         await _reply(update, await _remind(update.effective_user.id, *parsed))
 

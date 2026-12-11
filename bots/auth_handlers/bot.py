@@ -105,7 +105,7 @@ async def handle_command_start(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     session = get_session(update.effective_user.id)
     session.reset()
     arg = (ctx.args or [""])[0].lower() if ctx.args else ""
-    if arg.startswith("remind_"):  # напоминание с сайта — отвечает telegram_bot.remind_start, меню не рисуем
+    if arg.startswith(("remind_", "p_")):  # напоминание / профиль с сайта — отвечает telegram_bot.remind_start
         return
     if arg == "register":
         return await _start_registration(session, ctx, update.effective_user.username, new=True)

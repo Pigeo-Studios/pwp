@@ -114,6 +114,10 @@ PWP — «Squad в Minecraft» (Forge 1.20.1: сборка против 47.3.0, 
   Начисление, которое повторяют (запись матча, XP, Coins, статистика), — с заголовком `Idempotency-Key` (`api/Idempotency.PATHS`,
   ответ хранится 7 дней); мод повторяет такие запросы через `CoreApi.Retry` (общий бюджет на матч).
 - Сайт и веб-модерация — `core-service/src/main/resources/site/` (отдаёт core на `/` и `/admin/moderation`); только публичное API или `/api/v1/admin/*` с ключом, вывод — `textContent`.
+  Страницы сайта сверх статистики — `SiteController` (правила — `SitePages`, SQL — `SiteRepository`, тест `SitePagesTest`):
+  топ за период `/public/leaders`, бои `/public/matches`, `/public/match/{id}`, гайды `/public/guides[?q=]`/`guide/{id}`
+  (`guide/*.md` кладёт в jar `processResources`), превью для мессенджеров `/p/<ник>`, `/m/<id>`, `/n/<id>` (OG-мета,
+  адрес — `config.json → site.url`). Снимки сайта — `tools/site_shots.ps1` (`?nolive` глушит SSE, `-Frame` — телефон).
   Модерация одна — `/admin/moderation`: жалобы, баны, **античит** (детекты с фильтрами и вердиктом, кадры, сигнатуры,
   сессии, HWID-баны) и **карточка игрока** (`/api/v1/admin/player/{uuid}/card`, донат-тир, наказания, жалобы, баги);
   ссылки `#ac`, `#player/<uuid>`, `#find/<ник>` (F6 — `ModerationSite`, пульт — `OPENABLE`). Правила античита в core —
@@ -127,7 +131,9 @@ PWP — «Squad в Minecraft» (Forge 1.20.1: сборка против 47.3.0, 
   `cards.py` (чистые функции), ник/пароль/ошибки игроку — `rules.py` (= core `AccountRules`: ник = логин = ник в игре,
   3–16), шаг ввода — `session.py` (пароль на диск не пишется). Аккаунт — только в личке, в группе — «в личке».
   Регистрация — `/auth/register` по ключу бота (`acceptPrivacy` тем же запросом), новый пароль — `/auth/tg/set-password`
-  (без админа), Telegram игрок не отвязывает. Сообщения core игроку (2FA, новый IP, бан) — только `BotOutbox`
+  (без админа), Telegram игрок не отвязывает. Тексты команд игроков — `tg_commands.py`, Discord берёт те же через
+  `to_markdown`; напоминания об ивентах — `reminders.py` (одна книга на оба бота, `due(…, "tg:"|"ds:")`, без `await`
+  между чтением и записью); подписки в личку — `subs.KINDS` (+ тихие часы `subs.quiet`). Сообщения core игроку (2FA, новый IP, бан) — только `BotOutbox`
   (`config.json → bots.commandsDir`). Описание и меню команд бота — `bots/tg_profile.py` (`--apply`), не при старте.
 - Живые события лаунчера и сайта — SSE core `EventHub` (кольцо с `Last-Event-ID`, событие ≤300 байт, лимит потоков на IP):
   `GET /api/v1/public/events` (публичный) и `/api/v1/launcher/events` (сессия: + личное). Источники — `NewsController.announce`,
@@ -149,7 +155,7 @@ PWP — «Squad в Minecraft» (Forge 1.20.1: сборка против 47.3.0, 
   экскурс и вики — страницы `guide/*.md` (поле `pages`: серия сообщений бота, `#имя-канала` → ссылка, правка на месте;
   в Discord руками не править — правка файла и `--apply --posts`; `--replace-old` удаляет чужие сообщения только в
   каналах с `replace_old`). Каналы сервера — все в раскладке (старые имена — `aliases`). Тесты ботов —
-  из `bots/`: `py -3 -m unittest test_community test_news_feed test_seeding_call test_reports_feed test_clan_bridge test_tournament_feed test_game_address test_tg_account test_tg_flow test_theme test_state_file`.
+  из `bots/`: `py -3 -m unittest test_community test_news_feed test_seeding_call test_reports_feed test_clan_bridge test_tournament_feed test_game_address test_tg_account test_tg_flow test_theme test_state_file test_reminders`.
   Цвета сообщений ботов — только `bots/theme.py` (`embed_color(вид)`, = PWPTheme/TeamPalette; `test_theme` ловит литералы).
   Файлы состояния ботов (что отправлено, ID) — только `bots/state_file.py` (`load`/`save`: битый файл — `{}`, запись через `.tmp`).
 - Ключ `match_history` — `match_id` (schema.sql), в старых БД core — `id`: в SQL только `MatchHistorySchema.id()`.
