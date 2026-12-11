@@ -197,7 +197,7 @@
     "pwp_cosmetics.caseadmin.items": "Вміст: ступінь — клік змінює, вага — −/+",
     "pwp_cosmetics.caseadmin.catalog": "Каталог — клік додає",
     "pwp_cosmetics.caseadmin.empty": "Додай предмети з каталогу праворуч",
-    "pwp_cosmetics.caseadmin.summary": "Предметів: %s · розпилення поверне ~%s%% ціни",
+    "pwp_cosmetics.caseadmin.summary": "Предметів: %s · розпилення ~%s%% ціни",
     "pwp_cosmetics.caseadmin.saved": "Кейс збережено",
     "pwp_cosmetics.caseadmin.footer": "Гравці бачать ті самі шанси. Розпилення тримай ≤ 25 %.",
     "pwp_cosmetics.case.error.id": "Невірний id кейса",

@@ -31,6 +31,7 @@ import com.pwp.coreclient.ui.UITooltip;
 import com.pwp.coreclient.ui.UIWidget;
 import com.pwp.coreclient.ui.layout.Fit;
 import com.pwp.coreclient.ui.layout.Rect;
+import com.pwp.coreclient.ui.layout.TextFit;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -100,6 +101,7 @@ public class CaseAdminScreen extends Screen {
     private boolean ok = true;
     private volatile JsonObject last;
     private boolean listening;
+    private int capLines = 1;
     private Rect summaryR = Rect.of(0, 0, 0, 0);
     private Rect itemsR = summaryR;
     private Rect catalogR = summaryR;
@@ -236,8 +238,8 @@ public class CaseAdminScreen extends Screen {
         Rect area = Rect.of(m, top, width - 2 * m, height - top - PWPChrome.footerHeight(dn) - Spacing.SM);
         int btnH = dn == Fit.Density.COMPACT ? Spacing.BUTTON_SMALL_HEIGHT : Spacing.BUTTON_HEIGHT;
         // узко (GUI 3–4): колонки уже, центру — минимум ~240 px
-        int leftW = Math.max(64, Math.min(130, area.w() / 6));
-        int rightW = Math.max(84, Math.min(170, area.w() / 5));
+        int leftW = Math.max(80, Math.min(150, area.w() / 5));
+        int rightW = Math.max(96, Math.min(190, area.w() / 4));
         Rect left = Rect.of(area.x(), area.y(), leftW, area.h());
         Rect right = Rect.of(area.right() - rightW, area.y(), rightW, area.h());
         Rect mid = Rect.of(left.right() + Spacing.SM, area.y(), right.x() - left.right() - 2 * Spacing.SM, area.h());
@@ -288,6 +290,23 @@ public class CaseAdminScreen extends Screen {
             layer.add(tg).setBounds(Rect.of(row.right() - toggleW, row.y(), toggleW, btnH));
         }
         int lh = font.lineHeight;
+        // подписи колонок переносятся (две строки), обе колонки начинаются на одной высоте
+        capLines = Math.max(
+                TextFit.wrap(
+                                Component.translatable("pwp_cosmetics.caseadmin.items")
+                                        .getString(),
+                                mid.w(),
+                                2,
+                                font::width)
+                        .size(),
+                TextFit.wrap(
+                                Component.translatable("pwp_cosmetics.caseadmin.catalog")
+                                        .getString(),
+                                right.w(),
+                                2,
+                                font::width)
+                        .size());
+        int capH = capLines * (lh + 1) + Spacing.XXS;
         Rect save = Rect.of(mid.right() - 120, mid.bottom() - btnH, 120, btnH);
         layer.add(new UIButton(Component.translatable("pwp_cosmetics.admin.save"), this::save)
                         .style(UIButton.Style.ACCENT)
@@ -296,14 +315,14 @@ public class CaseAdminScreen extends Screen {
         summaryR = Rect.of(mid.x(), save.y(), mid.w() - save.w() - Spacing.SM, btnH);
         itemsR = Rect.of(
                 mid.x(),
-                row.bottom() + Spacing.SM + lh + Spacing.XXS,
+                row.bottom() + Spacing.SM + capH,
                 mid.w(),
-                save.y() - Spacing.SM - (row.bottom() + Spacing.SM + lh + Spacing.XXS));
+                save.y() - Spacing.SM - (row.bottom() + Spacing.SM + capH));
         itemsArea.setBounds(itemsR);
         layer.add(itemsArea);
         if (d != null) {
             List<CaseOdds.Chance> ch = CaseOdds.chances(entries(d));
-            int rowH = lh + 8;
+            int rowH = 2 * lh + 4; // имя предмета — до двух строк
             int cw = itemsArea.contentWidth(d.items.size() * (rowH + 2));
             for (int i = 0; i < d.items.size(); i++) {
                 DraftItem it = d.items.get(i);
@@ -314,7 +333,7 @@ public class CaseAdminScreen extends Screen {
         }
 
         // каталог справа
-        catalogR = Rect.of(right.x(), right.y() + lh + Spacing.XXS, right.w(), right.h() - lh - Spacing.XXS);
+        catalogR = Rect.of(right.x(), right.y() + capH, right.w(), right.h() - capH);
         catalogArea.setBounds(catalogR);
         layer.add(catalogArea);
         Set<String> inCase = new HashSet<>();
@@ -419,22 +438,8 @@ public class CaseAdminScreen extends Screen {
         Fit.Density dn = PWPChrome.density(width, height);
         PWPChrome.topBar(g, font, width, dn, 1F, this.title);
         int lh = font.lineHeight;
-        UIDraw.text(
-                g,
-                font,
-                Component.translatable("pwp_cosmetics.caseadmin.items"),
-                itemsR.x(),
-                itemsR.y() - lh - Spacing.XXS,
-                PWPTheme.Text.CAPTION,
-                false);
-        UIDraw.text(
-                g,
-                font,
-                Component.translatable("pwp_cosmetics.caseadmin.catalog"),
-                catalogR.x(),
-                catalogR.y() - lh - Spacing.XXS,
-                PWPTheme.Text.CAPTION,
-                false);
+        caption(g, font, Component.translatable("pwp_cosmetics.caseadmin.items"), itemsR);
+        caption(g, font, Component.translatable("pwp_cosmetics.caseadmin.catalog"), catalogR);
         layer.render(g, mx, my, pt, width, height);
         Draft d = draft();
         if (loading && cases.isEmpty() && !preview) {
@@ -460,16 +465,24 @@ public class CaseAdminScreen extends Screen {
                     ? Component.translatable(bad)
                     : Component.translatable("pwp_cosmetics.caseadmin.summary", d.items.size(), pct);
             int color = bad != null ? PWPTheme.Text.DANGER : pct > 25 ? PWPTheme.Text.ACCENT : PWPTheme.Text.BODY;
-            UIDraw.text(
-                    g,
-                    font,
-                    UIDraw.ellipsize(font, sum, summaryR.w()),
-                    summaryR.x(),
-                    summaryR.y() + (summaryR.h() - lh) / 2 + 1,
-                    color,
-                    false);
+            java.util.List<String> sl = TextFit.wrap(sum.getString(), summaryR.w(), 2, font::width);
+            int sy = summaryR.y() + (summaryR.h() - sl.size() * (lh + 1) + 1) / 2 + 1;
+            for (String line : sl) {
+                g.drawString(font, line, summaryR.x(), sy, color, false);
+                sy += lh + 1;
+            }
         }
         PWPChrome.footer(g, font, width, height, dn, Component.translatable("pwp_cosmetics.caseadmin.footer"), null);
+    }
+
+    /** Подпись колонки над её областью: до двух строк по ширине колонки, без «…». */
+    private void caption(GuiGraphics g, Font font, Component text, Rect col) {
+        int lh = font.lineHeight + 1;
+        int y = col.y() - capLines * lh - Spacing.XXS;
+        for (String line : TextFit.wrap(text.getString(), col.w(), 2, font::width)) {
+            g.drawString(font, line, col.x(), y, PWPTheme.Text.CAPTION, false);
+            y += lh;
+        }
     }
 
     // ================================================================ ввод
@@ -586,14 +599,13 @@ public class CaseAdminScreen extends Screen {
             UIDraw.text(g, font, pct, px, ty, PWPTheme.Text.ACCENT, false);
             int nameW = px - Spacing.SM - nx;
             if (nameW >= 16) { // совсем узко — имя только в подсказке строки
-                UIDraw.text(
-                        g,
-                        font,
-                        UIDraw.ellipsize(font, Component.literal(display(it.skinId, it.name)), nameW),
-                        nx,
-                        ty,
-                        PWPTheme.Text.HEADING,
-                        false);
+                String nm = display(it.skinId, it.name);
+                java.util.List<String> nl = TextFit.wrap(nm, nameW, 2, font::width);
+                int ny = r.y() + (r.h() - nl.size() * lh) / 2 + 1;
+                for (String line : nl) {
+                    g.drawString(font, line, nx, ny, PWPTheme.Text.HEADING, false);
+                    ny += lh;
+                }
             }
         }
 
