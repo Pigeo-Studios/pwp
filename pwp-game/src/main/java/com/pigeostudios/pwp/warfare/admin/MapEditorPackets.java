@@ -79,7 +79,7 @@ public final class MapEditorPackets {
             public String toJson(ServerPlayer p, JsonObject q, JsonObject r) {
                 if (!PwpPermissions.has(p, AccessLevel.ADMIN)) return noPermission();
                 JsonObject o = new JsonObject();
-                o.addProperty("available", r != null);
+                o.addProperty("available", CoreApi.isSuccess(r));
                 o.add(
                         "versions",
                         r != null && r.has("data") && r.get("data").isJsonArray() ? r.get("data") : new JsonArray());

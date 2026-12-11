@@ -24,8 +24,8 @@ public class UnbanCommand {
                         if (json == null) {
                             source.sendFailure(Component.translatable("pwp_core.unban.failed_core"));
                             AdminAudit.recordSource(source, ACTION, target, AuditTrail.Result.FAILED, "core");
-                        } else if (json.has("error")) {
-                            String err = json.get("error").getAsString();
+                        } else if (!CoreApi.isSuccess(json)) {
+                            String err = json.has("error") ? json.get("error").getAsString() : "rejected";
                             source.sendFailure(Component.translatable("pwp_core.unban.error", err));
                             AdminAudit.recordSource(source, ACTION, target, AuditTrail.Result.FAILED, err);
                         } else {

@@ -127,9 +127,15 @@ public final class CosmeticService {
                 GUARD_KEY,
                 player,
                 () -> CoreApi.unequipItem(uuid, slotType, role)
-                        .thenCompose(resp -> CoreApi.loadPlayer(uuid))
-                        .thenApply(fresh -> Result.ok(slotType, null, fresh)),
+                        .thenCompose(resp -> CoreApi.isSuccess(resp)
+                                ? CoreApi.loadPlayer(uuid).thenApply(fresh -> Result.ok(slotType, null, fresh))
+                                : CompletableFuture.completedFuture(Result.fail("pwp_core.skin.equip.core_rejected"))),
                 (online, result) -> {
+                    if (!result.success) {
+                        // core отказал — вид на сервере не трогаем, игрок видит причину
+                        reply(online, result);
+                        return;
+                    }
                     if (com.pwp.api.cosmetics.WeaponSkin.SLOT.equals(slotType)) {
                         WeaponSkinService.remove(online.getUUID(), role);
                         WeaponSkinService.apply(online);

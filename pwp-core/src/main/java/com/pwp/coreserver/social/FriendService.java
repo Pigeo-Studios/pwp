@@ -148,7 +148,7 @@ public final class FriendService {
             o.addProperty("other", other.toLowerCase(Locale.ROOT));
             JsonElement msgs = CoreApi.isSuccess(resp) ? resp.get("data") : null;
             o.add("messages", msgs != null && msgs.isJsonArray() ? msgs : new JsonArray());
-            if (resp == null) o.addProperty("error", true);
+            if (!CoreApi.isSuccess(resp)) o.addProperty("error", true);
             return o;
         });
     }
