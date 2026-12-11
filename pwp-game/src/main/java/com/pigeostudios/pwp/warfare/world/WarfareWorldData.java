@@ -671,12 +671,16 @@ public class WarfareWorldData extends SavedData {
         }
     }
 
+    /** Запрос поддержки лидера отряда (имя класса и ключи NBT — прежние, от запроса арты). */
     public static class ArtStrikeRequest {
         public String requesterName;
         public BlockPos pos;
-        public int timer = com.pigeostudios.pwp.warfare.match.ArtyRequests.LIFE_TICKS;
+        public int timer = com.pigeostudios.pwp.warfare.match.SupportRequests.LIFE_TICKS;
         /** Отряд заказчика: у отряда не больше одного запроса. */
         public int squadId = -1;
+        /** Вид запроса поддержки (арта, UAV, сброс, CAS); старые миры — арта ({@code SupportRequests.ofSaved}). */
+        public com.pigeostudios.pwp.warfare.match.SupportRequests.Kind kind =
+                com.pigeostudios.pwp.warfare.match.SupportRequests.Kind.ARTILLERY;
 
         public ArtStrikeRequest(String name, BlockPos p) {
             this.requesterName = name;

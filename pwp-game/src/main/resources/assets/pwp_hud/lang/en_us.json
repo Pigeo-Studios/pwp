@@ -26,5 +26,6 @@
     "gui.pwpwarfare.hudv2.seat.more": "+%s seats",
     "gui.pwpwarfare.hudv2.vkey.seat": "Change seat",
     "gui.pwpwarfare.hudv2.vkey.menu": "Vehicle menu",
-    "gui.pwpwarfare.hudv2.vkey.engine": "Engine (hold)"
+    "gui.pwpwarfare.hudv2.vkey.engine": "Engine (hold)",
+    "gui.pwpwarfare.hudv2.request.support": "Request: %s"
 }

@@ -411,6 +411,12 @@ def m_mortar():  # миномёт: труба под углом на плите,
     return Icon([(W.mortar(), "B")])
 
 
+def m_fire_mission():  # огневая задача миномёту: перекрестье прицела с точкой разрыва
+    ret = union(ring(8, 8, 4.6, 6.4), rect(7.2, 0.6, 8.8, 4.4), rect(7.2, 11.6, 8.8, 15.4),
+                rect(0.6, 7.2, 4.4, 8.8), rect(11.6, 7.2, 15.4, 8.8))
+    return Icon([(ret, "B"), (circle(8, 8, 2.2), "W")])
+
+
 def m_mine():  # противотанковая мина сбоку: низкий купол на грунте, взрыватель сверху
     dome = lambda x, y: ((x - 8) / 7.0) ** 2 + ((y - 11.4) / 5.0) ** 2 <= 1 and y <= 11.4
     fuse = union(rect(6.2, 4.4, 9.8, 6.8), rect(7.2, 3.2, 8.8, 4.6))
@@ -520,6 +526,19 @@ def o_supply_request():  # запрос снабжения: ящик с воск
                  (rect(7.1, 11.4, 8.9, 13.0), "D")])
 
 
+def o_uav_request():  # запрос разведки (UAV): квадрокоптер в кольце
+    frame = union(line(5.0, 5.0, 11.0, 11.0, 1.4), line(11.0, 5.0, 5.0, 11.0, 1.4), circle(8, 8, 1.8))
+    rotors = union(*[circle(cx, cy, 1.5) for cx in (5.0, 11.0) for cy in (5.0, 11.0)])
+    return Icon([(ring(8, 8, 6.0, 7.6), "B"), (union(frame, rotors), "W")])
+
+
+def o_cas_request():  # запрос авиаудара (CAS): самолёт сверху в кольце
+    jet = union(poly((8, 2.6), (9.0, 5.0), (9.0, 12.4), (7.0, 12.4), (7.0, 5.0)),
+                poly((3.0, 9.2), (8, 6.4), (13.0, 9.2), (13.0, 10.2), (3.0, 10.2)),
+                poly((5.6, 13.4), (8, 11.6), (10.4, 13.4), (10.4, 14.0), (5.6, 14.0)))
+    return Icon([(ring(8, 8, 6.0, 7.6), "B"), (jet, "W")])
+
+
 def o_rhombus():  # ромб отряда (номер пишет код поверх): тёмная середина, ободок цвета
     outer = poly((8, 0.4), (15.6, 8), (8, 15.6), (0.4, 8))
     inner = poly((8, 2.6), (13.4, 8), (8, 13.4), (2.6, 8))
@@ -565,7 +584,7 @@ SETS = {  # база -> фигура; файлы <база>_g/_r/_y
     "transport_helo": v_heli_transport, "attack_helo": v_heli_attack, "drone": v_drone,
     # пехота и расчёты
     "infantry": m_infantry, "mg": m_mg, "marksman": m_marksman, "lat": m_lat, "hat": m_hat, "hmg": m_hmg,
-    "atgm": m_atgm, "mortar": m_mortar, "mine": m_mine,
+    "atgm": m_atgm, "mortar": m_mortar, "mine": m_mine, "fire_mission": m_fire_mission,
     # постройки, запросы, направления
     "fob": s_fob, "hab": s_hab, "ammo": s_ammo, "repair": s_repair, "pickup": s_flag, "rally": s_rally,
     "arrow": s_arrow, "player_self": s_pointer, "player_circle": s_disc,
@@ -580,6 +599,8 @@ SINGLES = {  # имя файла -> (фигура, цвет корпуса, цв
     "squad_rhombus": (o_rhombus, ORDER_MOVE, RIM_DARK),
     "artillery_request_marker": (o_art_request, SIDES["_y"][0], SIDES["_y"][1]),
     "supply_request_marker": (o_supply_request, SIDES["_y"][0], SIDES["_y"][1]),
+    "uav_request_marker": (o_uav_request, SIDES["_y"][0], SIDES["_y"][1]),
+    "cas_request_marker": (o_cas_request, SIDES["_y"][0], SIDES["_y"][1]),
     "marker_move": (o_move, ORDER_MOVE, RIM_DARK),
     "marker_attack": (o_attack, ORDER_ATTACK, RIM_DARK),
     "marker_defend": (o_defend, ORDER_DEFEND, RIM_DARK),

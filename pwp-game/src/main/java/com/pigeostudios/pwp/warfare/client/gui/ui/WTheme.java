@@ -674,7 +674,7 @@ public final class WTheme {
     /** Порог голосования за командира: 50% голосов лидеров отрядов (как в правиле). */
     public static final float SIDE_CMD_PASS = 0.5F;
     /** Окно ответа на запрос арты, тики (полоса = остаток; прежнее значение HUD). */
-    public static final int SIDE_ART_WINDOW_TICKS = com.pigeostudios.pwp.warfare.match.ArtyRequests.LIFE_TICKS;
+    public static final int SIDE_ART_WINDOW_TICKS = com.pigeostudios.pwp.warfare.match.SupportRequests.LIFE_TICKS;
     /** Раненые дальше — не в списке медика (блоки). */
     public static final int SIDE_MEDIC_RANGE = 100;
     /** Говорящий пропадает, если пакета голоса нет дольше (мс). */

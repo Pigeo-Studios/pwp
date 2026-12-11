@@ -26,5 +26,6 @@
     "gui.pwpwarfare.hudv2.seat.more": "ещё мест: %s",
     "gui.pwpwarfare.hudv2.vkey.seat": "Пересесть",
     "gui.pwpwarfare.hudv2.vkey.menu": "Меню техники",
-    "gui.pwpwarfare.hudv2.vkey.engine": "Завести (держать)"
+    "gui.pwpwarfare.hudv2.vkey.engine": "Завести (держать)",
+    "gui.pwpwarfare.hudv2.request.support": "Запрос: %s"
 }

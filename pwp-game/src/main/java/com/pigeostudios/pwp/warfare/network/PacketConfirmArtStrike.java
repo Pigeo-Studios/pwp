@@ -1,16 +1,11 @@
 package com.pigeostudios.pwp.warfare.network;
 
-import com.pigeostudios.pwp.warfare.data.state.WarfareData;
-import com.pigeostudios.pwp.warfare.data.state.WarfareKeys;
-import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import java.util.function.Supplier;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.network.NetworkEvent.Context;
 
-// Пакет подтверждения или отклонения артиллерийского удара командиром
-// Отправляется командиром в ответ на запрос артиллерии
+// Ответ командира на запрос поддержки лидера (имя пакета прежнее — от запроса арты): подтвердить / отклонить
 public class PacketConfirmArtStrike {
     private final boolean accept;
 
@@ -26,44 +21,11 @@ public class PacketConfirmArtStrike {
         return new PacketConfirmArtStrike(buf.readBoolean());
     }
 
-    // Обрабатывает решение командира: при подтверждении создаёт активный
-    // артиллерийский удар в указанной позиции и оповещает всех игроков
+    // Решение командира по самому старому запросу поддержки (арта, UAV, сброс, CAS) — SupportRequestService
     public static void handle(PacketConfirmArtStrike msg, Supplier<Context> ctx) {
         ctx.get().enqueueWork(() -> {
             ServerPlayer player = ctx.get().getSender();
-            if (player != null) {
-                ServerLevel level = player.serverLevel();
-                WarfareWorldData data = WarfareWorldData.get(level);
-                String team =
-                        player.getTeam() != null ? player.getTeam().getName().toUpperCase() : "";
-                int mySquadId = WarfareData.of(player).getInt(WarfareKeys.SQUAD_ID);
-                boolean isSL = WarfareData.of(player).getBoolean(WarfareKeys.IS_SQUAD_LEADER);
-                int teamCmdId = team.equals("BLUE") ? data.squadRegistry.blueCMDId : data.squadRegistry.redCMDId;
-                if (mySquadId == teamCmdId && teamCmdId != -1 && isSL) {
-                    WarfareWorldData.ArtStrikeRequest request = data.match.artRequest(team);
-                    if (request != null) {
-                        if (msg.accept) {
-                            // одна точка: способность командира «Артналёт» (кулдаун, сообщение команде)
-                            String err = com.pigeostudios.pwp.warfare.server.CommanderAbilities.use(
-                                    player,
-                                    com.pigeostudios.pwp.warfare.match.CommanderRules.Ability.ARTILLERY,
-                                    request.pos.getX(),
-                                    request.pos.getZ(),
-                                    Float.NaN);
-                            if (err != null) {
-                                // на кулдауне/далеко — запрос остаётся, командир ответит позже
-                                if (!err.isEmpty()) com.pwp.api.util.PlayerFeedback.deny(player, err);
-                                return;
-                            }
-                        }
-
-                        data.match.artRequests(team).remove(request);
-                        PacketPlaceMapMarker.removeRequestMarker(data, team, request.pos);
-                        data.setDirty();
-                        PacketHandler.sendToAllClients(level, data);
-                    }
-                }
-            }
+            if (player != null) com.pigeostudios.pwp.warfare.server.SupportRequestService.answer(player, msg.accept);
         });
         ctx.get().setPacketHandled(true);
     }

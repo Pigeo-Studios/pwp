@@ -91,6 +91,8 @@ public final class MarkerManager {
         }
         if (category == null || icon == null || category.length() > 32 || icon.length() > 32) return;
         MapMarks.Side side = MapMarks.side(category, isCommander(p, team));
+        // значок — из списка своей стороны (MapMarks): чужое — битый пакет
+        if (!MapMarks.iconAllowed(side, icon)) return;
         // время меток — тики мира: метки сохраняются в SavedData, а клиент считает возраст по level.getGameTime()
         MapMarker m = new MapMarker(
                 UUID.randomUUID(),

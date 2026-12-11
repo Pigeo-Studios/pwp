@@ -1,6 +1,7 @@
 package com.pigeostudios.pwp.warfare.map;
 
-import com.pigeostudios.pwp.warfare.match.ArtyRequests;
+import com.pigeostudios.pwp.warfare.match.SupportRequests;
+import java.util.Set;
 
 /**
  * Единое правило меток карты (как в Squad) — одно место на всё: кто ставит, какого цвета метка, кто её видит, кто
@@ -54,8 +55,8 @@ public final class MapMarks {
         PATH(12_000L),
         /** Приказ отряда/звена (двигаться/атаковать/оборонять/строить). */
         ORDER(6_000L),
-        /** Запрос артналёта лидера (живёт, пока командир не ответит). */
-        ART_REQUEST(ArtyRequests.LIFE_TICKS),
+        /** Запрос поддержки лидера — арта, UAV, сброс, CAS (живёт, пока командир не ответит, {@link SupportRequests}). */
+        ART_REQUEST(SupportRequests.LIFE_TICKS),
         /** Пинг лидера «смотри сюда» (короткий, отряд/звено). */
         PING(400L);
 
@@ -195,6 +196,57 @@ public final class MapMarks {
             best = Math.min(best, Math.hypot(x - (ax + t * dx), y - (ay + t * dy)));
         }
         return best;
+    }
+
+    /**
+     * Значки меток врага (как в Squad: лидер и командир помечают, что видят): пехота, пулемёт, снайпер, ПТ-расчёт
+     * (лёгкий/тяжёлый гранатомёт), лёгкая техника, бронетехника (БТР, БМП, танк, МТ-ЛБ, ЗСУ), авиация (дрон, вертолёты),
+     * постройки (ФОБ, станковые пулемёт и ПТРК, миномёт, мины) и стрелка направления.
+     */
+    public static final Set<String> ENEMY_ICONS = Set.of(
+            "infantry",
+            "mg",
+            "marksman",
+            "lat",
+            "hat",
+            "light_veh",
+            "apc",
+            "ifv",
+            "tank",
+            "tracked_ifv",
+            "aaa",
+            "drone",
+            "transport_helo",
+            "attack_helo",
+            "fob",
+            "hmg",
+            "atgm",
+            "mortar",
+            "mine",
+            "arrow");
+
+    /**
+     * Значки своих меток: точка движения, планируемый ФОБ, огневая задача миномёту, позиции миномёта и станковых,
+     * снабжение, ремонт, захват, логистика и транспорт (командир), стрелка.
+     */
+    public static final Set<String> OWN_ICONS = Set.of(
+            "player_self",
+            "fob",
+            "fire_mission",
+            "mortar",
+            "hmg",
+            "atgm",
+            "ammo",
+            "repair",
+            "pickup",
+            "logistic",
+            "transport",
+            "arrow");
+
+    /** Можно ли поставить метку с этим значком этой стороны (иное — битый пакет, сервер молча отбрасывает). */
+    public static boolean iconAllowed(Side side, String icon) {
+        if (icon == null) return false;
+        return side == Side.ENEMY ? ENEMY_ICONS.contains(icon) : OWN_ICONS.contains(icon);
     }
 
     /** Радиус попадания ПКМ по метке или пути, пиксели экрана. */
