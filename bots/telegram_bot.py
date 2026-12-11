@@ -10,6 +10,8 @@ import launch_countdown
 import tg_commands
 import tg_chat_guard
 import start_sources
+import reminders
+import time
 from urllib.parse import quote as _quote
 import tournament_feed
 from auth_handlers.bot import (handle_callback, handle_message, handle_command_start, handle_command_myid,
@@ -60,8 +62,9 @@ async def _public(path):
     return r.get("data") if r and r.get("success") else None
 
 
-async def _reply(update, text):
-    await update.effective_message.reply_text(text, parse_mode="HTML", disable_web_page_preview=True)
+async def _reply(update, text, rows=None):
+    await update.effective_message.reply_text(text, parse_mode="HTML", disable_web_page_preview=True,
+                                              reply_markup=markup(rows) if rows else None)
 
 
 async def online_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
@@ -102,7 +105,76 @@ async def profile_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         if not nick:
             await _reply(update, "Напишите ник: /profile Ivan_Medic\nСвой профиль без ника — после регистрации: /start")
             return
-    await _reply(update, tg_commands.format_profile(await _public(f"/api/v1/public/player/{_quote(nick)}")))
+    prof = await _public(f"/api/v1/public/player/{_quote(nick)}")
+    site = _site_url()
+    rows = [[("🌐 Профиль на сайте", f"{site}/#player/{_quote(prof.get('nickname') or nick)}")]] if prof and site else None
+    await _reply(update, tg_commands.format_profile(prof), rows)
+
+
+def _site_url():
+    u = str(getattr(config, "SITE_URL", "") or "").strip().rstrip("/")
+    return u if u.startswith(("http://", "https://")) else ""
+
+
+async def top_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    by, days = tg_commands.top_args(ctx.args)
+    await _reply(update, tg_commands.format_top(await _public(tg_commands.top_path(by, days)), by, days, _site_url()))
+
+
+async def _upcoming():
+    """Ближайшие ивенты и турниры из публичного API; None — core не ответил."""
+    news = await _public("/api/v1/public/news?limit=30")
+    tours = await _public("/api/v1/public/tournaments")
+    if news is None and tours is None:
+        return None
+    return tg_commands.upcoming(news, tours, int(time.time() * 1000))
+
+
+async def events_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    items = await _upcoming()
+    if items is None:
+        await _reply(update, tg_commands.DOWN)
+        return
+    site = await _public("/api/v1/public/site") or {}
+    now = int(time.time() * 1000)
+    rows = [[(f"⏰ Напомнить: {it['title'][:40]}", reminders.button_data(it))] for it in items if it["at"] > now]
+    await _reply(update, tg_commands.format_events(items, now, _site_url(), site.get("schedule") or ""), rows)
+
+
+REMIND_REPLY = {"added": "Готово — напомню за 15 минут до начала: «{t}».", "again": "Уже напоминаю про «{t}».",
+                "past": "«{t}» уже началось — заходи: лаунчер → «Играть».",
+                "full": "Слишком много напоминаний — дождитесь ближайших.",
+                "gone": "Этого события больше нет в расписании — список: /events"}
+
+
+async def _remind(user_id, kind, item_id):
+    """Записать напоминание; вернуть ответ игроку. Время берём из core, не из кнопки или ссылки."""
+    items = await _upcoming()
+    if items is None:
+        return tg_commands.DOWN
+    it = reminders.find(items, kind, item_id)
+    if not it:
+        return REMIND_REPLY["gone"]
+    book = reminders.load()
+    res = reminders.add(book, f"tg:{user_id}", it, int(time.time() * 1000))
+    reminders.save(book)
+    return REMIND_REPLY[res].format(t=it["title"])
+
+
+async def remind_button(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    q = update.callback_query
+    parsed = reminders.parse_button(q.data)
+    if not parsed:
+        await q.answer()
+        return
+    await q.answer(await _remind(update.effective_user.id, *parsed), show_alert=True)
+
+
+async def remind_start(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    """Ссылка с сайта t.me/<бот>?start=remind_n<id> — записать напоминание (меню /start в этом случае не рисуется)."""
+    parsed = reminders.parse_start(ctx.args[0]) if ctx.args else None
+    if parsed:
+        await _reply(update, await _remind(update.effective_user.id, *parsed))
 
 
 async def track_start(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
@@ -243,12 +315,15 @@ async def start(shared_state=None):
     app.add_handler(CommandHandler("help", help_cmd))
     app.add_handler(CommandHandler("ping", ping, filters=private))
     for name, fn in (("profile", profile_cmd), ("online", online_cmd), ("servers", servers_cmd),
-                     ("seeding", seeding_cmd), ("quests", quests_cmd), ("links", links_cmd), ("rules", rules_cmd)):
+                     ("seeding", seeding_cmd), ("quests", quests_cmd), ("links", links_cmd), ("rules", rules_cmd),
+                     ("top", top_cmd), ("events", events_cmd)):
         app.add_handler(CommandHandler(name, fn))
+    app.add_handler(CallbackQueryHandler(remind_button, pattern=r"^rem:"))
     app.add_handler(CallbackQueryHandler(handle_callback))
     # чат игроков — до всего остального и отдельной группой обработчиков (не мешает командам)
     app.add_handler(MessageHandler(filters.StatusUpdate.NEW_CHAT_MEMBERS, on_join), group=-1)
     app.add_handler(CommandHandler("start", track_start), group=-1)
+    app.add_handler(CommandHandler("start", remind_start, filters=private), group=-2)
     app.add_handler(MessageHandler(filters.ChatType.GROUPS & ~filters.COMMAND, guard_message), group=-1)
     # ввод шагов (ник, пароль) — только в личке с ботом, не в группах
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND & private, handle_message))
@@ -269,7 +344,7 @@ async def start(shared_state=None):
 
     try:
         await asyncio.gather(process_commands(), notify_loop(), reports_loop(), seeding_call_loop(), news_loop(),
-                             tournament_loop(), countdown_loop())
+                             tournament_loop(), countdown_loop(), reminders_loop(), news_dm_loop(), match_loop())
     finally:
         await app.updater.stop()
         await app.stop()
@@ -321,7 +396,8 @@ async def seeding_call_loop():
             await app.bot.send_message(chat_id=chat_id, text=text, parse_mode="HTML")
         due = subs.seeding_due()
         if due:
-            await _notify_all(due, text + "\n\n<i>Отключить: /notify</i>")
+            await _notify_all(due, text + "\n\n<i>Отключить: /notify</i>",
+                              preview=True)
 
     while True:
         try:
@@ -440,12 +516,14 @@ def _session_text(head, status):
     return head + (f"\n\n{desc}" if desc else "") + "\n\nЛаунчер → «Играть». <i>Отключить: /notify</i>"
 
 
-async def _notify_all(ids, text):
+async def _notify_all(ids, text, preview=False, loud=False):
+    """Рассылка в личку; в тихие часы (subs.quiet) — без звука, кроме loud (напоминание, о котором просили сами)."""
     from telegram.error import Forbidden, BadRequest
     unsubscribe = subs.unsubscribe
     for uid in ids:
         try:
-            await app.bot.send_message(uid, text, parse_mode="HTML")
+            await app.bot.send_message(uid, text, parse_mode="HTML", disable_notification=not loud and subs.quiet(),
+                                       disable_web_page_preview=not preview)
         except Forbidden:
             unsubscribe(uid)  # бот заблокирован — иначе вечные повторы рассылки
             log.info("[TG] подписчик %s заблокировал бота — отписан", uid)
@@ -456,3 +534,60 @@ async def _notify_all(ids, text):
         except Exception as e:
             log.warning("[TG] рассылка %s: %s", uid, e)
         await asyncio.sleep(0.05)  # лимит Telegram ~30 сообщений/с
+
+
+async def reminders_loop():
+    """Раз в минуту: кому пора напомнить об ивенте (reminders.py); время сверяется с core — перенос подхватывается."""
+    while True:
+        try:
+            if any(k.startswith("tg:") for k in reminders.load()):
+                items = await _upcoming()
+                now = int(time.time() * 1000)
+                book = reminders.load()  # заново и без await до save: книгу правит и Discord-бот
+                if items is not None:
+                    reminders.reschedule(book, {(i["kind"], i["id"]): i["at"] for i in items})
+                due = reminders.due(book, now, "tg:")
+                reminders.save(book)
+                for who, r in due:
+                    await _notify_all([int(who[3:])], reminders.text(r, now, _site_url()), loud=True)
+        except Exception as e:
+            log.error("[TG] reminders loop error: %s", e)
+        await asyncio.sleep(60)
+
+
+async def news_dm_loop():
+    """Новости — подписчикам «Новости» в личку (тот же флаг notifyTg, что у канала; старые при первом запуске не шлём)."""
+    site = getattr(config, "SITE_URL", "")
+
+    async def send(n):
+        ids = subs.subscribers("news")
+        if ids:
+            await _notify_all(ids, news_feed.format_telegram(n, site, with_link=True) + "\n\n<i>Отключить: /notify</i>",
+                              preview=True)
+
+    while True:
+        try:
+            await news_feed.tick("telegram_dm", lambda: news_feed.fetch_public(_api_get), send, "notifyTg")
+        except Exception as e:
+            log.error("[TG] news dm loop error: %s", e)
+        await asyncio.sleep(news_feed.POLL_SECONDS)
+
+
+async def match_loop():
+    """«Бой начался» — подписчикам: лобби ушло в матч (по /public/seeding, раз в минуту; не чаще раза в 2 ч)."""
+    prev = None
+    while True:
+        try:
+            cur = await _public("/api/v1/public/seeding")
+            if cur is not None:
+                if prev is not None and subs.match_started(prev, cur):
+                    ids = subs.match_due()
+                    if ids:
+                        m = cur.get("match") or {}
+                        await _notify_all(ids, f"⚔ <b>Бой начался</b>: {tg_commands.e(m.get('map'))}, "
+                                               f"{tg_commands.e(tg_commands.mode_name(m.get('mode')))}.\n"
+                                               "Можно зайти в идущий бой: лаунчер → «Играть».\n\n<i>Отключить: /notify</i>")
+                prev = cur
+        except Exception as e:
+            log.error("[TG] match loop error: %s", e)
+        await asyncio.sleep(60)

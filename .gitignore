@@ -78,6 +78,7 @@ bots/clan_bridge_state.json
 # локальное: ярлыки Windows, подписчики бота
 *.lnk
 bots/notify_subs.json
+bots/reminders.json
 # секреты core-service: пароль БД и ключи — только локально
 core-service/config.json
 

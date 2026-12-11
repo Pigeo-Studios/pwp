@@ -146,6 +146,8 @@ class CardsTest(unittest.TestCase):
         text, rows = cards.notify({"seeding": True, "session": False})
         self.assertIn("✅ <b>Сбор на бой", text)
         self.assertIn("notify:toggle:session", callbacks((text, rows)))
+        for kind in subs.KINDS:  # у каждого вида подписки — своя кнопка
+            self.assertIn(f"notify:toggle:{kind}", callbacks((text, rows)))
 
 
 class MarkupTest(unittest.TestCase):
@@ -204,20 +206,38 @@ class SubsTest(unittest.TestCase):
     def test_old_list_format_is_session(self):
         self.path.write_text("[5, 6]", encoding="utf-8")
         self.assertEqual([5, 6], subs.subscribers("session", self.path))
-        self.assertEqual({"seeding": False, "session": True}, subs.of(5, self.path))
+        self.assertEqual({"seeding": False, "session": True, "news": False, "match": False}, subs.of(5, self.path))
 
     def test_toggle_and_unsubscribe(self):
         self.assertTrue(subs.toggle(7, "seeding", self.path))
         self.assertTrue(subs.toggle(7, "session", self.path))
         self.assertFalse(subs.toggle(7, "session", self.path))
         subs.unsubscribe(7, self.path)
-        self.assertEqual({"seeding": False, "session": False}, subs.of(7, self.path))
+        self.assertFalse(any(subs.of(7, self.path).values()))
 
     def test_seeding_not_more_than_every_3h(self):
         subs.toggle(8, "seeding", self.path)
         self.assertEqual([8], subs.seeding_due(1000, self.path))
         self.assertEqual([], subs.seeding_due(1000 + 3600, self.path))
         self.assertEqual([8], subs.seeding_due(1000 + subs.SEEDING_GAP_S, self.path))
+
+    def test_match_started_and_gap(self):
+        self.assertTrue(subs.match_started({"match": None}, {"match": {"map": "Такмачка"}}))
+        self.assertFalse(subs.match_started({"match": {"map": "A"}}, {"match": {"map": "A"}}))
+        self.assertFalse(subs.match_started(None, {"match": {}}))
+        self.assertEqual([], subs.match_due(10_000, self.path))  # подписчиков нет — отметку не ставим
+        subs.toggle(9, "match", self.path)
+        self.assertEqual([9], subs.match_due(10_000, self.path))
+        self.assertEqual([], subs.match_due(10_000 + 60, self.path))
+        self.assertEqual([9], subs.match_due(10_000 + subs.MATCH_GAP_S, self.path))
+
+    def test_quiet_hours_msk(self):
+        # 20:00 UTC = 23:00 МСК — тихо; 07:00 UTC = 10:00 МСК — уже со звуком; 06:59 UTC — тихо
+        day = 86400 * 20000
+        self.assertTrue(subs.quiet(day + 20 * 3600))
+        self.assertFalse(subs.quiet(day + 7 * 3600))
+        self.assertTrue(subs.quiet(day + 7 * 3600 - 60))
+        self.assertFalse(subs.quiet(day + 12 * 3600))
 
 
 class ProfileAndHelpTest(unittest.TestCase):
