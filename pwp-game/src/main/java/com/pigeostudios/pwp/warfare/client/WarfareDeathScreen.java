@@ -31,7 +31,7 @@ public class WarfareDeathScreen extends Screen {
 
     public WarfareDeathScreen(Component cause, boolean hardcore) {
         this(false);
-        ClientData.globalDeathTimestamp = System.currentTimeMillis();
+        ClientData.globalDeathTimestamp = ClientData.PAUSE_CLOCK.now(System.currentTimeMillis());
         ClientData.deathFadeStartTime = System.currentTimeMillis();
     }
 

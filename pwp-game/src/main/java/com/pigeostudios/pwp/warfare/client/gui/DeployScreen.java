@@ -555,8 +555,10 @@ public class DeployScreen extends Screen implements com.pwp.coreclient.ui.Screen
 
     /** Секунд до возможности деплоя (как раньше: от общего времени смерти). */
     private static int secondsLeft() {
-        long dt = ClientData.globalDeathTimestamp > 0 ? ClientData.globalDeathTimestamp : System.currentTimeMillis();
-        int el = (int) ((System.currentTimeMillis() - dt) / 1000);
+        // часы без пауз матча: на паузе отсчёт стоит (сервер считает так же — MatchPauseGuard.matchTicks)
+        long nowMs = ClientData.PAUSE_CLOCK.now(System.currentTimeMillis());
+        long dt = ClientData.globalDeathTimestamp > 0 ? ClientData.globalDeathTimestamp : nowMs;
+        int el = (int) ((nowMs - dt) / 1000);
         return Math.max(0, DeployData.deployTimer - el);
     }
 
