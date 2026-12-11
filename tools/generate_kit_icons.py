@@ -10,11 +10,12 @@ SquadListHud / KitListScreen / DeployScreen целой текстурой в н�
 
 Как в Squad: рамок нет, символ роли занимает всю ячейку (читается и в 10 GUI-пикселях строки отряда); группу
 показывает ряд сетки ролей (DeployData.KIT_GROUP), командира — звезда:
-  командиры   officer — звезда, mechanic_officer — руль + звезда, pilot_officer — винт + звезда
-  пехота      rifleman — автомат, medic — крест, lmg — пулемёт на сошках, assault — двойной шеврон «вперёд»
-  специалисты grenadier — выстрел ВОГ, marksman — автомат с оптикой, sniper — перекрестье, hmg — пулемёт на
-              треноге, lat — РПГ, hat — РПГ с крупной БЧ, sapper — мина, scout — бинокль
-  экипажи     pilot — винт, mechanic — руль, drone_operator — квадрокоптер, anti_air — ракета вверх
+  командиры   officer — звезда, mechanic_officer — руль + звезда, pilot_officer — вертолёт + звезда
+  пехота      rifleman — боец в шлеме, medic — крест, lmg — пулемёт, assault — двойной шеврон «вперёд»
+  специалисты grenadier — граната, marksman — винтовка с оптикой, sniper — перекрестье, hmg — станковый пулемёт,
+              lat — гранатомёт, hat — РПГ с выстрелом, sapper — мина, scout — бинокль
+  экипажи     pilot — вертолёт, mechanic — руль, drone_operator — квадрокоптер, anti_air — ракета вверх
+Оружие, боец, мина, вертолёт и дрон — те же нарисованные силуэты, что у меток карты (tools/icon_src, mask()).
   none — перечёркнутый круг (роль не выбрана).
 
 Фигуры — в дизайн-сетке 16x16 (как атласы UI: tools/generate_ui_textures.py), растеризация с суперсэмплингом.
@@ -41,6 +42,7 @@ W = _load("pwp_warfare_tex", "generate_warfare_ui_textures.py")
 
 rect, circle, ring, poly, union, minus = K.rect, K.circle, K.ring, K.poly, K.union, K.minus
 line, ellipse, arc, rot = W.line, W.ellipse, W.arc, W.rot
+mask = W.mask_shape  # нарисованные силуэты значков карты (tools/icon_src): роль выглядит как её метка на карте
 
 OUT = os.path.join(BASE, "pwp-game", "src", "main", "resources", "assets", "pwpwarfare", "textures", "gui", "kits")
 SIZE = 64
@@ -128,22 +130,19 @@ def mechanic_officer():
 
 
 def pilot_officer():
-    return crew_leader(rotor(8, 8.4, 5.0))
+    return union(minus(mask("v_heli_transport", fit=13.4, cx=7.2, cy=8.8), circle(12.8, 3.2, 3.6)), star(12.8, 3.2, 3.0, 1.25))
 
 
-def rifleman():
-    return big(rot(_rifle(), 8, 8, -28))
+def rifleman():  # боец в шлеме (прорезь — очки)
+    return mask("m_infantry", values=(1,), fit=14.4)
 
 
 def medic():
     return big(union(rect(7.0, 3.6, 9.0, 12.4), rect(3.6, 7.0, 12.4, 9.0)))
 
 
-def lmg():  # пулемёт на сошках с коробом (длинный — масштаб меньше, чтобы не резался краем ячейки)
-    return scale(union(rect(8.2, 6.6, 13.8, 7.6), rect(7.6, 6.2, 10.6, 8.2), rect(4.8, 5.9, 8.0, 8.6),
-                     poly((2.0, 6.3), (4.9, 6.0), (4.9, 8.5), (2.0, 9.6)), rect(5.6, 8.5, 8.6, 11.2),
-                     poly((4.2, 8.5), (5.2, 8.5), (4.8, 10.2), (3.8, 10.2)),
-                     line(11.6, 7.6, 10.4, 11.6, 1.2), line(11.6, 7.6, 13.0, 11.6, 1.2)), 1.24, 7.9, 8.6)
+def lmg():
+    return mask("m_mg", fit=15.4)
 
 
 def assault():
@@ -156,10 +155,8 @@ def grenadier():  # ручная граната: рубчатый корпус, 
                        rect(4.8, 4.2, 6.4, 5.0)), 1.12, 8, 8.6)
 
 
-def marksman():  # автомат с оптикой
-    scope = union(rect(6.0, 4.9, 10.4, 6.1), rect(5.4, 4.6, 6.4, 6.4), rect(10.0, 4.6, 11.0, 6.4),
-                  rect(7.0, 6.0, 7.8, 7.0), rect(9.0, 6.0, 9.8, 7.0))
-    return big(rot(union(_rifle(), scope), 8, 8.4, -20))
+def marksman():
+    return mask("m_marksman", fit=15.0)
 
 
 def sniper():
@@ -168,33 +165,30 @@ def sniper():
 
 
 def hmg():
-    return big(union(rect(4.0, 5.6, 9.4, 7.8), rect(9.2, 6.1, 12.6, 7.3), rect(3.2, 5.8, 4.2, 7.6),
-                     line(7.0, 7.6, 4.6, 11.6, 1.3), line(7.0, 7.6, 9.4, 11.6, 1.3)))
+    return mask("m_hmg", fit=15.4)
 
 
 def lat():
-    return big(_launcher(poly((10.3, 7.1), (11.6, 6.2), (13.8, 8.0), (11.6, 9.8), (10.3, 8.9))))
+    return mask("m_lat", fit=14.6)
 
 
-def hat():  # та же труба, боевая часть вдвое крупнее (тандем)
-    head = union(poly((10.2, 6.6), (11.4, 5.0), (12.6, 5.0), (14.6, 8.0), (12.6, 11.0), (11.4, 11.0), (10.2, 9.4)),
-                 rect(9.4, 6.2, 10.4, 9.8))
-    return big(scale(_launcher(head), 0.92))
+def hat():
+    return mask("m_hat", fit=15.0)
 
 
 def sapper():
-    dome = lambda x, y: ((x - 8) / 4.6) ** 2 + ((y - 9.6) / 3.2) ** 2 <= 1 and y <= 9.6
-    return big(scale(union(dome, rect(6.9, 5.2, 9.1, 6.8), rect(3.6, 9.6, 12.4, 10.8)), 1.0, 8, 8.4))
+    return mask("m_mine", values=(1, 3), fit=15.0)
 
 
-def scout():
-    left = union(rect(4.0, 7.0, 7.4, 11.6), rect(4.6, 4.6, 6.8, 7.2))
-    right = union(rect(8.6, 7.0, 12.0, 11.6), rect(9.2, 4.6, 11.4, 7.2))
-    return big(union(left, right, rect(7.2, 7.6, 8.8, 9.4)))
+def scout():  # бинокль: две трубы с окулярами и объективами, перемычка
+    def tube(cx):
+        return union(rrect(cx - 2.5, 5.2, cx + 2.5, 13.6, 1.6), rrect(cx - 1.7, 2.4, cx + 1.7, 6.4, 0.9))
+    lens = union(rect(3.0, 11.0, 6.6, 11.7), rect(9.4, 11.0, 13.0, 11.7))
+    return scale(minus(union(tube(4.8), tube(11.2), rrect(6.6, 6.6, 9.4, 9.6, 0.8)), lens), 1.2)
 
 
 def pilot():
-    return big(rotor(8, 8.4, 5.0))
+    return mask("v_heli_transport", fit=15.0)
 
 
 def mechanic():
@@ -202,9 +196,7 @@ def mechanic():
 
 
 def drone_operator():
-    arms = union(line(4.6, 4.6, 11.4, 11.4, 1.3), line(11.4, 4.6, 4.6, 11.4, 1.3), rect(6.8, 6.8, 9.2, 9.2))
-    rotors = union(*[ring(cx, cy, 0.7, 1.9) for cx in (4.8, 11.2) for cy in (4.8, 11.2)])
-    return big(union(arms, rotors))
+    return mask("v_drone", values=(1,), fit=15.0)
 
 
 def anti_air():

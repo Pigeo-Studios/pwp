@@ -134,6 +134,38 @@ def deploy():  # стрелка вниз на «землю»
     return union(rect(6.5, 1, 9.5, 8), poly((2.5, 7.5), (13.5, 7.5), (8, 12.5)), rect(1.5, 13.5, 14.5, 15))
 
 
+# ---------------------------------------------------------------- формы из масок (tools/icon_src)
+# Те же нарисованные силуэты, что у значков карты (tools/generate_map_icons.py): оружие и техника в меню выглядят
+# так же, как на карте. Маска — P5 256x256, значения 0/85/170/255 = пусто / корпус / тёмная линия / светлая деталь.
+
+_MASKS = {}
+
+
+def _mask(name):
+    if name not in _MASKS:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "icon_src", name + ".pgm"), "rb") as f:
+            parts = f.read().split(b"\n", 3)
+        w, h = (int(v) for v in parts[1].split())
+        _MASKS[name] = (w, h, parts[3])
+    return _MASKS[name]
+
+
+def mask_shape(name, values=(1, 3), fit=14.6, cx=8.0, cy=8.0):
+    """Силуэт из маски, вписанный в квадрат fit x fit дизайн-сетки с центром (cx, cy)."""
+    w, h, px = _mask(name)
+    on = [[(px[y * w + x] + 42) // 85 in values for x in range(w)] for y in range(h)]
+    xs = [x for y in range(h) for x in range(w) if on[y][x]]
+    ys = [y for y in range(h) for x in range(w) if on[y][x]]
+    x0, x1, y0, y1 = min(xs), max(xs) + 1, min(ys), max(ys) + 1
+    k = max(x1 - x0, y1 - y0) / fit
+    mx, my = (x0 + x1) / 2.0, (y0 + y1) / 2.0
+
+    def f(x, y):
+        i, j = int(mx + (x - cx) * k), int(my + (y - cy) * k)
+        return 0 <= i < w and 0 <= j < h and on[j][i]
+    return f
+
+
 def person():
     # голова и плечи (обычный знак «человек»), а не фигурка из кубиков
     return union(circle(8, 4.4, 3.2), poly((2.4, 15.4), (2.8, 11.6), (5.4, 8.8), (10.6, 8.8), (13.2, 11.6), (13.6, 15.4)))
@@ -258,17 +290,12 @@ def mouse(left):
     return union(outline, divider, button)
 
 
-def hammer():  # очки стройки («молоточки»)
-    # молоток наискось: боёк, шейка, гвоздодёр, рукоять (прежний читался буквой «Т»)
-    head = union(rect(2.6, 2.2, 6.2, 6.8), rect(6.2, 3.0, 10.4, 6.0), poly((10.4, 3.0), (14.2, 1.4), (13.0, 4.6), (10.4, 6.0)))
-    return rot(union(head, rect(7.0, 6.0, 9.2, 15.6)), 7.2, 8.6, 38)
+def hammer():  # очки стройки: молоток — тот же, что у приказа «Строить» на карте
+    return mask_shape("o_build")
 
 
-def ammo():  # боеприпасы: три патрона с острыми пулями
-    parts = []
-    for x in (2.2, 6.6, 11.0):
-        parts += [rect(x, 7.5, x + 2.8, 14.5), poly((x, 7.5), (x + 1.4, 3), (x + 2.8, 7.5))]
-    return union(*parts)
+def ammo():  # боеприпасы: три патрона — как метка патронов на карте
+    return mask_shape("s_ammo")
 
 
 def shovel():
@@ -276,8 +303,8 @@ def shovel():
                  poly((4.5, 9), (11.5, 9), (11.5, 12.5), (8, 15.5), (4.5, 12.5)))
 
 
-def wrench():
-    return union(line(3.5, 12.5, 10, 6, 2.4), minus(circle(11.5, 4.5, 3.4), circle(12.6, 3.4, 1.8)))
+def wrench():  # гаечный ключ — как метка ремонта на карте
+    return mask_shape("s_repair")
 
 
 def flag_icon():  # флаг: прямоугольное полотнище с волной (не вымпел ралли)
@@ -297,12 +324,8 @@ def eye():
 
 # ---------------------------------------------------------------- постройки и способности (40+)
 
-def mortar():  # миномёт: ствол под углом на опорной плите, двунога
-    tube = line(4.6, 12.6, 11.6, 2.2, 3.2)
-    muzzle = line(10.6, 1.6, 13.2, 3.4, 1.6)
-    plate = poly((0.8, 15.2), (2.2, 12.6), (7.4, 12.6), (8.6, 15.2))
-    legs = union(line(9.4, 6.4, 13.8, 15, 1.6), line(9.4, 6.4, 10.4, 15, 1.6), rect(9.4, 13.8, 15, 15.2))
-    return union(tube, muzzle, plate, legs)
+def mortar():  # миномёт — как метка миномёта на карте
+    return mask_shape("m_mortar")
 
 
 def atgm():  # ПТРК: длинная пусковая труба с ракетой, задрана вверх, на треноге; прицел сверху
@@ -385,10 +408,8 @@ def vehicle_station():  # станция техники: ангар (крыша)
     return union(roof, posts, key)
 
 
-def uav():  # БПЛА разведки: квадрокоптер сверху — рама крестом, четыре винта-кольца
-    frame = union(line(5, 5, 11, 11, 1.8), line(11, 5, 5, 11, 1.8), rect(6, 6, 10, 10))
-    rotors = union(*[ring(cx, cy, 1.5, 3.2) for cx in (3.5, 12.5) for cy in (3.5, 12.5)])
-    return minus(union(frame, rotors), circle(8, 8, 0.9))
+def uav():  # БПЛА разведки: квадрокоптер — как метка дрона на карте
+    return mask_shape("v_drone", values=(1,))
 
 
 def _shell(cx, cy, length, deg):
@@ -418,12 +439,8 @@ def cas():  # штурмовик: реактивный самолёт сверх
                 (6.8, 6.2), (6.8, 3))
 
 
-def m2():  # пулемёт M2: длинный ствол с дульным срезом, ствольная коробка с рукоятками, тренога и короб
-    barrel = union(rect(7.6, 5.4, 15.6, 7), rect(14.2, 4.6, 15.6, 7.8))
-    receiver = union(rect(2.6, 4, 8.4, 8.4), rect(0.6, 4.4, 2.6, 5.6), rect(0.6, 6.8, 2.6, 8))
-    box = rect(8.8, 8, 11.8, 11)
-    legs = union(line(5.4, 8.4, 1.6, 15.2, 1.7), line(5.4, 8.4, 9, 15.2, 1.7))
-    return union(barrel, receiver, box, legs)
+def m2():  # станковый пулемёт — как метка «пулемёт» на карте
+    return mask_shape("m_hmg", fit=15.2)
 
 
 def ags():  # АГС-30: широкий короткий ствол, круглый барабан с лентой, тренога
