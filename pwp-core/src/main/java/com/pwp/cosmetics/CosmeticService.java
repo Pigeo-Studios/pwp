@@ -33,8 +33,15 @@ public final class CosmeticService {
 
     private CosmeticService() {}
 
-    /** Экипировать скин, которым игрок владеет. */
-    public static void equip(ServerPlayer player, String skinId, String role) {
+    /**
+     * Экипировать скин, которым игрок владеет. {@code key} — skinId или «skinId|itemUuid»: конкретный экземпляр
+     * (только что выпавший из кейса, со своим номером и износом); без него — первый экземпляр skinId. Формат строки
+     * совместим со старым клиентом (протокол не меняется).
+     */
+    public static void equip(ServerPlayer player, String key, String role) {
+        int bar = key.indexOf('|');
+        String skinId = bar < 0 ? key : key.substring(0, bar);
+        String itemUuid = bar < 0 ? null : key.substring(bar + 1);
         String uuid = player.getStringUUID();
         boolean admin = PwpPermissions.isAdmin(player);
         if (!ServerThread.guardedForPlayer(
@@ -48,7 +55,7 @@ public final class CosmeticService {
                     com.pwp.api.cosmetics.GunFinish f = def == null ? null : def.finish();
                     // скин ствола: один на оружие (role = GunId); нож и отделка — одни на все роли
                     String r = w != null ? w.gunId() : k != null || f != null ? "ALL" : role;
-                    return equipFlow(uuid, skinId, r, admin).thenApply(res -> new Pair(res, w, k, f));
+                    return equipFlow(uuid, skinId, itemUuid, r, admin).thenApply(res -> new Pair(res, w, k, f));
                 }),
                 (online, pr) -> {
                     Result result = pr.result();
@@ -82,9 +89,10 @@ public final class CosmeticService {
             com.pwp.api.cosmetics.KnifeSkin knife,
             com.pwp.api.cosmetics.GunFinish finish) {}
 
-    private static CompletableFuture<Result> equipFlow(String uuid, String skinId, String role, boolean admin) {
+    private static CompletableFuture<Result> equipFlow(
+            String uuid, String skinId, String itemUuid, String role, boolean admin) {
         return CoreApi.loadPlayer(uuid).thenCompose(profile -> {
-            JsonObject owned = findOwned(profile, skinId);
+            JsonObject owned = findOwned(profile, skinId, itemUuid);
             if (owned == null && admin) {
                 // Админ (op 2+) может надеть любой скин: выдаём ему предмет, право проверено сервером
                 return CoreApi.grantItem(uuid, skinId, "admin")
@@ -204,8 +212,25 @@ public final class CosmeticService {
 
     /** Предмет инвентаря игрока с данным skinId или null, если не владеет. */
     static JsonObject findOwned(JsonObject profile, String skinId) {
+        return findOwned(profile, skinId, null);
+    }
+
+    /** Экземпляр {@code itemUuid} этого skinId, если задан и есть у игрока; иначе — первый экземпляр skinId. */
+    static JsonObject findOwned(JsonObject profile, String skinId, String itemUuid) {
         JsonArray cosmetics = cosmeticsOf(profile);
         if (cosmetics == null || skinId == null) return null;
+        if (itemUuid != null && !itemUuid.isEmpty()) {
+            for (JsonElement e : cosmetics) {
+                JsonObject c = e.getAsJsonObject();
+                if (c.has("itemUuid")
+                        && itemUuid.equals(c.get("itemUuid").getAsString())
+                        && c.has("skinId")
+                        && skinId.equals(c.get("skinId").getAsString())
+                        && c.has("slotType")) {
+                    return c;
+                }
+            }
+        }
         for (JsonElement e : cosmetics) {
             JsonObject c = e.getAsJsonObject();
             if (c.has("skinId")
