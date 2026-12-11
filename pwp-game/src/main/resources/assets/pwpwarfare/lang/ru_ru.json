@@ -1231,6 +1231,7 @@
     "pwpwarfare.msg.observe.cooldown": "«Наблюдать» можно снова через %sс",
     "pwpwarfare.msg.observe.leader_ping": "Сейчас действует пинг командира отряда",
     "pwpwarfare.msg.radio.rally_deployed": "Ралли отряда развёрнуто!",
+    "pwpwarfare.msg.radio.fob_need_mates": "Радио ставят с отрядом: рядом нужно бойцов вашего отряда — %s (в %s блоках)",
     "pwpwarfare.msg.radio.fob_limit": "Лимит ФОБов — используйте существующий или разберите старый",
     "pwpwarfare.msg.radio.fob_too_close": "Слишком близко к своему ФОБу — поставьте дальше",
     "pwpwarfare.msg.radio.fob_in_own_main": "ФОБ в мейне не ставят — выдвиньтесь в поле",

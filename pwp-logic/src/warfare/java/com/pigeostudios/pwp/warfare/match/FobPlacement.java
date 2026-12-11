@@ -19,7 +19,24 @@ public final class FobPlacement {
     /** Своему ФОБу не ближе стольких блоков к границе своего мейна (по горизонтали). */
     public static final int OWN_MAIN_BUFFER = 30;
 
+    /** Бойцы своего отряда считаются «рядом» в стольких блоках от места радио (по горизонтали и высоте). */
+    public static final int MATES_RADIUS = 10;
+
     private FobPlacement() {}
+
+    /**
+     * Сколько бойцов своего отряда должно стоять рядом, чтобы поставить радио (как в Squad: ФОБ — дело отряда, а
+     * не одиночки): командиру отряда пехоты — 1, командиру экипажа или звена пилотов — 3 (экипаж ФОБы не строит).
+     * В малом режиме («Разминка», «Стычка», «Плацдарм») и на стрельбище требования нет: там в отряде может быть
+     * один человек.
+     *
+     * @param roleKey ключ роли лидера ({@code RoleRank.roleKey}): {@code mechanic_officer}, {@code pilot_officer} …
+     */
+    public static int matesNeeded(String roleKey, boolean smallMode) {
+        if (smallMode) return 0;
+        String r = roleKey == null ? "" : roleKey;
+        return r.equals("mechanic_officer") || r.equals("pilot_officer") ? 3 : 1;
+    }
 
     /** Почему нельзя (ключ lang — {@code pwpwarfare.msg.radio.fob_<имя в нижнем регистре>}); {@link #OK} — можно. */
     public enum Verdict {

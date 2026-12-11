@@ -41,4 +41,13 @@ class FobPlacementTest {
         assertEquals(Verdict.OK, FobPlacement.check(0, 0, null));
         assertEquals(Verdict.OK, FobPlacement.check(0, 0, List.of()));
     }
+
+    @Test
+    void matesNeededLikeSquad() {
+        assertEquals(1, FobPlacement.matesNeeded("officer", false));
+        assertEquals(1, FobPlacement.matesNeeded(null, false));
+        assertEquals(3, FobPlacement.matesNeeded("mechanic_officer", false));
+        assertEquals(3, FobPlacement.matesNeeded("pilot_officer", false));
+        assertEquals(0, FobPlacement.matesNeeded("pilot_officer", true));
+    }
 }

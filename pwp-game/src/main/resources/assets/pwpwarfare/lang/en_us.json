@@ -1231,6 +1231,7 @@
     "pwpwarfare.msg.observe.cooldown": "You can mark \"Observe\" again in %ss",
     "pwpwarfare.msg.observe.leader_ping": "The squad leader\u2019s ping is still active",
     "pwpwarfare.msg.radio.rally_deployed": "Squad rally deployed!",
+    "pwpwarfare.msg.radio.fob_need_mates": "A radio is placed with your squad: squad members needed nearby — %s (within %s blocks)",
     "pwpwarfare.msg.radio.fob_limit": "FOB limit reached — use an existing FOB or dismantle an old one",
     "pwpwarfare.msg.radio.fob_too_close": "Too close to a friendly FOB — place it further away",
     "pwpwarfare.msg.radio.fob_in_own_main": "No FOBs in your main — move out into the field",

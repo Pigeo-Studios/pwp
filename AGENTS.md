@@ -317,7 +317,7 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
   (`bleedUntil`, NBT `BleedUntil`): враг не копает, свои чинят лопатой или сносят без тикетов; догорела — тикеты
   (`fobDestroyPenalty`). Свой полный разбор — без тикетов. Рации нет — `FobFall.clearAround` сносит станции и установки
   в радиусе (стены и колючка остаются).
-- Логистика — `LogisticsService` + `TruckSupply`: бак грузовика (`VEHICLE_BUILD` + `VEHICLE_MATS` ≤ `VEHICLE_MAX_MATS`), выгрузка/загрузка — пункты меню техники J; радио ставят у своего грузовика, не в мейне и не ближе 30 блоков к своему (`FobPlacement`); выгружают и у недостроенного ФОБа, забирают — только с достроенного (`VehicleActions.logistics(…, fobBuilt, …)`). Ящик (`SupplyCrateEntity`) — только сброс командира.
+- Логистика — `LogisticsService` + `TruckSupply`: бак грузовика (`VEHICLE_BUILD` + `VEHICLE_MATS` ≤ `VEHICLE_MAX_MATS`), выгрузка/загрузка — пункты меню техники J; радио ставят у своего грузовика, не в мейне и не ближе 30 блоков к своему и только с бойцами отряда рядом (`FobPlacement`, `matesNeeded`); выгружают и у недостроенного ФОБа, забирают — только с достроенного (`VehicleActions.logistics(…, fobBuilt, …)`). Ящик (`SupplyCrateEntity`) — только сброс командира.
 - Смена роли живым — `RoleChangeService` (+ `RoleSource`); мешок патронов — `AmmoBagService`; станция техники — `VehicleStationBlockEntity` (ремонт за стройку, БК за патроны; одна на ФОБ, как в Squad — `PacketBuildRequest.stationAtFob`); брошенная техника — `VehicleAbandonService`.
 - БК техники — слоты пула `vehicles.toml` (правило и таблица — `docs/VEHICLE_AMMO.md`). Патроны по типу (`@RifleAmmo`,
   `@HeavyAmmo` …) — одна `superbwarfare:ammo_box` на тип с запасом в NBT (`tag = { HeavyAmmo = N }`), не стопки

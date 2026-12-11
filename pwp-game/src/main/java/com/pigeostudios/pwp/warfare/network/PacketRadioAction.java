@@ -174,6 +174,28 @@ public class PacketRadioAction {
 
             // малые режимы («Плацдарм», «Стычка») — ближе (SmallModeRules), участок маленький
             String mode = data.match.gameMode;
+
+            // как в Squad: радио ставят с отрядом — рядом нужны свои бойцы (FobPlacement.matesNeeded)
+            if (!player.isCreative()) {
+                int need = com.pigeostudios.pwp.warfare.match.FobPlacement.matesNeeded(
+                        com.pwp.api.progress.RoleRank.roleKey(
+                                com.pigeostudios.pwp.warfare.events.KitUtil.getEffectiveKit(player)),
+                        com.pwp.api.match.GameModes.isSmall(mode) || com.pwp.api.match.GameModes.isTraining(mode));
+                int squadId = WarfareData.of(player).getInt(WarfareKeys.SQUAD_ID);
+                int r = com.pigeostudios.pwp.warfare.match.FobPlacement.MATES_RADIUS;
+                long near = need == 0
+                        ? 0
+                        : level.getEntitiesOfClass(ServerPlayer.class, new AABB(targetPos).inflate(r)).stream()
+                                .filter(p -> p != player && !p.isSpectator() && p.isAlive())
+                                .filter(p -> squadId != 0
+                                        && WarfareData.of(p).getInt(WarfareKeys.SQUAD_ID) == squadId
+                                        && p.getTeam() == player.getTeam())
+                                .count();
+                if (near < need) {
+                    PlayerFeedback.deny(player, "pwpwarfare.msg.radio.fob_need_mates", need, r);
+                    return;
+                }
+            }
             int minHub = com.pigeostudios.pwp.warfare.match.SmallModeRules.minHubDistance(
                     mode, WarfareConfig.MIN_HUB_DISTANCE.get());
             for (WarfareWorldData.HubInfo existingHub : data.structures.hubs) {

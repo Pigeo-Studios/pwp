@@ -1231,6 +1231,7 @@
     "pwpwarfare.msg.observe.cooldown": "«Спостерігати» можна знову через %sс",
     "pwpwarfare.msg.observe.leader_ping": "Зараз діє пінг командира загону",
     "pwpwarfare.msg.radio.rally_deployed": "Ралі загону розгорнуто!",
+    "pwpwarfare.msg.radio.fob_need_mates": "Радіо ставлять із загоном: поруч потрібно бійців вашого загону — %s (у %s блоках)",
     "pwpwarfare.msg.radio.fob_limit": "Ліміт ФОБів — використайте наявний або розберіть старий",
     "pwpwarfare.msg.radio.fob_too_close": "Надто близько до свого ФОБу — поставте далі",
     "pwpwarfare.msg.radio.fob_in_own_main": "ФОБ у мейні не ставлять — висуньтеся в поле",
