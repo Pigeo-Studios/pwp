@@ -927,8 +927,10 @@ public class DatabaseManager {
     private static void migrationFailed(Exception e) {
         if (e instanceof java.sql.SQLException sql) {
             int code = sql.getErrorCode();
-            // 1050 table exists, 1060 dup column, 1061 dup key, 1091 can't drop, 1826 dup FK
-            if (code == 1050 || code == 1060 || code == 1061 || code == 1091 || code == 1826) {
+            // 1050 table exists, 1060 dup column, 1061 dup key, 1091 can't drop, 1826 dup FK;
+            // 1146 no such table — чистая БД: ALTER старых таблиц (sessions, player_reports, password_resets) идут до
+            // их CREATE TABLE IF NOT EXISTS, а CREATE уже с полной схемой. Пропавший CREATE заметит свой catch
+            if (code == 1050 || code == 1060 || code == 1061 || code == 1091 || code == 1146 || code == 1826) {
                 log.debug("migration skipped: {}", sql.getMessage());
                 return;
             }
