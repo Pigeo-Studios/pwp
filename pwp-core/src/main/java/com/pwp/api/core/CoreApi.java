@@ -904,6 +904,12 @@ public final class CoreApi {
 
     private static JsonObject parse(String method, String path, HttpResponse<String> response) {
         int code = response.statusCode();
+        if (code >= 400 && code < 500) {
+            // Деловой отказ (400 мусор, 403 нет права, 404, 409, 429 лимит) — не «core недоступен»: вызывающий видит
+            // success:false, текст ошибки и код в поле HTTP_STATUS. null остаётся только для сети, тайм-аута и 5xx.
+            LOG.warn("Core API {} {} вернул {}: {}", method, path, code, response.body());
+            return refusal(code, response.body());
+        }
         if (code != 200 && code != 201) {
             LOG.warn("Core API {} {} вернул {}: {}", method, path, code, response.body());
             return null;
@@ -914,6 +920,35 @@ public final class CoreApi {
             LOG.warn("Core API {} {}: ответ не JSON-объект", method, path, e);
             return null;
         }
+    }
+
+    /** Поле ответа с HTTP-кодом делового отказа (4xx); в ответах 200 его нет. */
+    public static final String HTTP_STATUS = "httpStatus";
+
+    /** HTTP-код отказа core (403, 429 …) или 0: ответ успешный либо core не ответил вовсе (null). */
+    public static int httpStatus(JsonObject response) {
+        if (response == null || !response.has(HTTP_STATUS)) return 0;
+        try {
+            return response.get(HTTP_STATUS).getAsInt();
+        } catch (RuntimeException e) {
+            LOG.warn("Core API: поле {} не число", HTTP_STATUS, e);
+            return 0;
+        }
+    }
+
+    /** Отказ 4xx как ответ {@code success:false}: тело core, если это JSON-объект, иначе пустое, + код. */
+    static JsonObject refusal(int code, String body) {
+        JsonObject o = null;
+        try {
+            o = body == null || body.isBlank() ? null : GSON.fromJson(body, JsonObject.class);
+        } catch (JsonParseException e) {
+            LOG.debug("Core API: тело отказа {} не JSON", code, e);
+        }
+        if (o == null) o = new JsonObject();
+        o.addProperty("success", false);
+        if (!o.has("error")) o.addProperty("error", "http " + code);
+        o.addProperty(HTTP_STATUS, code);
+        return o;
     }
 
     static JsonObject map(Object... keysValues) {

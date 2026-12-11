@@ -50,7 +50,8 @@ public final class DataRequests {
 
         /** JSON для клиента (главный поток, игрок онлайн). По умолчанию — ответ API или {@code {}}. */
         default String toJson(ServerPlayer player, JsonObject params, JsonObject response) {
-            return response != null ? response.toString() : "{}";
+            // отказ core (4xx) для GUI — то же, что «core недоступен»: пустой ответ, не success:false как данные
+            return response != null && CoreApi.httpStatus(response) == 0 ? response.toString() : "{}";
         }
     }
 
@@ -79,7 +80,7 @@ public final class DataRequests {
             @Override
             public String toJson(ServerPlayer p, JsonObject q, JsonObject r) {
                 if (str(q, "faction", "").isEmpty()) return "{}";
-                return r != null ? r.toString() : "{\"data\":[]}";
+                return r != null && CoreApi.httpStatus(r) == 0 ? r.toString() : "{\"data\":[]}";
             }
         });
         register("factionVehicle", new Handler() {
@@ -93,7 +94,7 @@ public final class DataRequests {
             @Override
             public String toJson(ServerPlayer p, JsonObject q, JsonObject r) {
                 if (str(q, "faction", "").isEmpty() || str(q, "vehicle", "").isEmpty()) return "{}";
-                return r != null ? r.toString() : "{\"data\":{}}";
+                return r != null && CoreApi.httpStatus(r) == 0 ? r.toString() : "{\"data\":{}}";
             }
         });
     }
@@ -156,7 +157,7 @@ public final class DataRequests {
 
             @Override
             public String toJson(ServerPlayer p, JsonObject q, JsonObject r) {
-                return r != null ? r.toString() : fallback;
+                return r != null && CoreApi.httpStatus(r) == 0 ? r.toString() : fallback;
             }
         };
     }

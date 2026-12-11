@@ -665,7 +665,8 @@ public class MatchStatsTracker {
         String run = "m-" + java.util.UUID.randomUUID();
         CoreApi.Retry retry = new CoreApi.Retry(20_000); // меньше экрана итогов (MatchStopTiming.END_SCREEN_SECONDS)
         JsonObject response = retry.await(() -> CoreApi.saveMatch(match, run + ":match"));
-        if (response != null) log.info("Match saved successfully");
+        if (response != null && CoreApi.httpStatus(response) == 0) log.info("Match saved successfully");
+        else if (response != null) log.warn("Core отказал в записи матча: {}", response);
         else log.warn("Could not save match result (Core API may be down)");
         // задания недели и «Основатель» начисляет core при записи матча (этап 6): ответ — по игрокам
         JsonObject questsByPlayer = MatchSummary.questsByPlayer(response);
@@ -715,7 +716,7 @@ public class MatchStatsTracker {
                 addTeamPlay(statsDelta, ps);
                 JsonObject saveResult =
                         retry.await(() -> CoreApi.saveStats(ps.uuid, statsDelta, run + ":" + ps.uuid + ":stats"));
-                if (saveResult != null) {
+                if (saveResult != null && CoreApi.httpStatus(saveResult) == 0) {
                     log.info(
                             "Stats saved for {}: {}k/{}d/{}a/{}v/{}vd/{}pt",
                             ps.nickname,
@@ -726,7 +727,7 @@ public class MatchStatsTracker {
                             ps.vehiclesDestroyed,
                             durationSec);
                 } else {
-                    log.warn("Статистика {} не сохранена (core не ответил)", ps.nickname);
+                    log.warn("Статистика {} не сохранена (core не ответил или отказал)", ps.nickname);
                 }
             } catch (Exception e) {
                 log.error("Failed to save match data for {}: {}", ps.nickname, e.getMessage(), e);
