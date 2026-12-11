@@ -2335,5 +2335,6 @@
     "gui.pwpwarfare.hub.deploy.fight": "Спорядився — у бій",
   "gui.pwpwarfare.lobby_range.live.infantry": "Ви тут: піхотне стрільбище",
   "gui.pwpwarfare.lobby_range.live.tanks": "Ви тут: танкодром",
-    "pwpwarfare.repair.field_cap": "У полі ремонт до %s%% — далі лише на станції техніки"
+    "pwpwarfare.repair.field_cap": "У полі ремонт до %s%% — далі лише на станції техніки",
+    "pwpwarfare.msg.ammo_bag.too_little": "У мішку замало — на потрібне не вистачає"
 }

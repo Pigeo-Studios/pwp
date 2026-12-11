@@ -2335,5 +2335,6 @@
     "gui.pwpwarfare.hub.deploy.fight": "Equipped — go fight",
   "gui.pwpwarfare.lobby_range.live.infantry": "You are here: infantry range",
   "gui.pwpwarfare.lobby_range.live.tanks": "You are here: tank range",
-    "pwpwarfare.repair.field_cap": "Field repair is capped at %s%% — the rest only at a vehicle station"
+    "pwpwarfare.repair.field_cap": "Field repair is capped at %s%% — the rest only at a vehicle station",
+    "pwpwarfare.msg.ammo_bag.too_little": "Not enough left in the bag for what you are missing"
 }
