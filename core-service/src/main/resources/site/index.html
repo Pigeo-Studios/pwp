@@ -6,6 +6,10 @@
 <title>PWP — Squad в Minecraft</title>
 <meta name="description" content="PWP — командный тактический шутер в Minecraft по мотивам Squad: отряды, точки, тикеты, медики, ФОБы и техника. Малая бета: бои на 4–20 игроков.">
 <meta name="theme-color" content="#121411">
+<meta property="og:type" content="website">
+<meta property="og:title" content="PWP — Squad в Minecraft">
+<meta property="og:description" content="Командный тактический шутер в Minecraft по мотивам Squad: отряды, точки, тикеты, медики, ФОБы и техника.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23111310'/%3E%3Cpath d='M6 24V8h8a5 5 0 0 1 0 10H10v6z' fill='%23ebcb35'/%3E%3Cpath d='m18 24 3-8 3 8 3-12' fill='none' stroke='%238a9a52' stroke-width='2.4'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=JetBrains+Mono:wght@500;700&family=Inter:wght@400;500;600;800&display=swap" rel="stylesheet">
@@ -14,7 +18,7 @@
    Только свои CSS/JS, вывод данных — DOM + textContent, внешних скриптов нет. */
 :root{/* акцент — как в игре (PWPTheme.ACCENT #EBCB35), см. docs/DESIGN_SYSTEM_PLAN.md */
   --bg:#111310;--bg2:#161914;--panel:#1b1f18;--panel2:#22271f;--panel3:#2a3026;--line:#323829;--line2:#4a5240;
-  --text:#e6e7dc;--muted:#9ca290;--dim:#737a68;--olive:#5f6b3a;--olive2:#8a9a52;--khaki:#c2b283;--acc:#ebcb35;--acc2:#f2d866;
+  --text:#e6e7dc;--muted:#9ca290;--dim:#8a9180;--olive:#5f6b3a;--olive2:#8a9a52;--khaki:#c2b283;--acc:#ebcb35;--acc2:#f2d866;
   --blue:#5b8ff0;--red:#ef5a48;--ok:#5daa35;--bad:#e2594a;
   --stencil:"Black Ops One",Impact,"Arial Narrow",sans-serif;--mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
   --sans:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
@@ -34,6 +38,7 @@ a:hover{color:var(--acc)}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:3px}
 .wrap{max-width:1180px;margin:0 auto;padding:0 20px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.skip{position:absolute;left:12px;top:-60px;z-index:100;background:var(--acc);color:#14120a;padding:10px 14px;border-radius:6px;font-weight:600;text-decoration:none}.skip:focus{top:12px}
 svg.ic{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .mono{font-family:var(--mono)}
 .muted{color:var(--muted)}
@@ -155,7 +160,8 @@ h3{font-size:19px;margin:0 0 6px}
 /* ===== карточки ===== */
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
 .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
-.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:14px}
+.two>*{min-width:0}
 .card{position:relative;background:linear-gradient(180deg,rgba(34,39,31,.92),rgba(27,31,24,.92));border:1px solid var(--line);border-radius:10px;padding:20px 22px;min-width:0}
 .card.br::before,.card.br::after{content:"";position:absolute;width:12px;height:12px;border:2px solid var(--olive2);opacity:.65}
 .card.br::before{top:7px;left:7px;border-right:0;border-bottom:0}.card.br::after{bottom:7px;right:7px;border-left:0;border-top:0}
@@ -418,7 +424,7 @@ footer{border-top:1px solid var(--line);color:var(--muted);padding:34px 0 40px;f
   .step:nth-child(2)::after{display:none}
   nav a{padding:8px 8px}
 }
-@media (max-width:940px){
+@media (max-width:1100px){
   :root{--head:58px}
   .burger{display:inline-flex}
   nav{position:fixed;top:var(--head);left:0;right:0;flex-direction:column;align-items:stretch;gap:0;margin:0;padding:8px 16px 18px;background:#121411;box-shadow:0 30px 40px -10px rgba(0,0,0,.6);border-bottom:1px solid var(--line);
@@ -435,6 +441,7 @@ footer{border-top:1px solid var(--line);color:var(--muted);padding:34px 0 40px;f
 }
 @media (max-width:620px){
   body{font-size:15px}
+  .more,.hero .links a,.foot a{display:inline-flex;align-items:center;min-height:36px;padding:6px 4px}
   .wrap{padding:0 16px}
   .hero h1{font-size:44px}
   h1{font-size:34px}h2{font-size:24px}
@@ -472,6 +479,7 @@ footer{border-top:1px solid var(--line);color:var(--muted);padding:34px 0 40px;f
 </style>
 </head>
 <body>
+<a class="skip" href="#main">К содержимому</a>
 <canvas id="terrain" aria-hidden="true"></canvas>
 <!-- значки (свои, без внешних библиотек) -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -517,7 +525,7 @@ footer{border-top:1px solid var(--line);color:var(--muted);padding:34px 0 40px;f
   </nav>
 </div></header>
 
-<main class="wrap">
+<main class="wrap" id="main">
   <!-- ===================== ГЛАВНАЯ ===================== -->
   <section id="home" class="page">
     <div id="season" class="season" hidden></div>
@@ -555,7 +563,7 @@ footer{border-top:1px solid var(--line);color:var(--muted);padding:34px 0 40px;f
       <ol class="path">
         <li class="step reveal"><span class="n">01</span><span class="ico"><svg class="ic"><use href="#i-tg"/></svg></span>
           <h3>Аккаунт в Telegram-боте</h3><p>Открой бота PWP → «Регистрация»: логин, почта, пароль. Один человек — один аккаунт, пароль восстановишь там же.</p>
-          <a class="btn acc" data-link="botUrl" data-fallback="telegramUrl" href="#"><svg class="ic"><use href="#i-bot"/></svg><span>Открыть бота</span></a></li>
+          <a class="btn acc" data-link="botUrl" data-fallback="telegramUrl" href="#" hidden><svg class="ic"><use href="#i-bot"/></svg><span>Открыть бота</span></a></li>
         <li class="step reveal d1"><span class="n">02</span><span class="ico"><svg class="ic"><use href="#i-dl"/></svg></span>
           <h3>Скачай лаунчер</h3><p>Запусти — он сам поставит Minecraft 1.20.1, Forge и все моды PWP. Обновления — тоже сам.</p>
           <a class="btn" data-link="launcherUrl" href="https://github.com/Pigeo-Studios/Pwpfiles/releases/latest"><svg class="ic"><use href="#i-dl"/></svg>Скачать</a></li>
@@ -622,7 +630,7 @@ footer{border-top:1px solid var(--line);color:var(--muted);padding:34px 0 40px;f
     <ol class="path">
       <li class="step reveal"><span class="n">01</span><span class="ico"><svg class="ic"><use href="#i-tg"/></svg></span>
         <h3>Аккаунт</h3><p>В Telegram-боте PWP: «Регистрация» → логин, почта, пароль. Регистрация есть только в боте — так один человек остаётся одним аккаунтом.</p>
-        <a class="btn acc" data-link="botUrl" data-fallback="telegramUrl" href="#"><svg class="ic"><use href="#i-bot"/></svg><span>Открыть бота</span></a></li>
+        <a class="btn acc" data-link="botUrl" data-fallback="telegramUrl" href="#" hidden><svg class="ic"><use href="#i-bot"/></svg><span>Открыть бота</span></a></li>
       <li class="step reveal d1"><span class="n">02</span><span class="ico"><svg class="ic"><use href="#i-dl"/></svg></span>
         <h3>Лаунчер</h3><p>Скачай и запусти. Лаунчер сам поставит Minecraft 1.20.1, Forge и моды PWP и будет обновлять их. Лицензия Minecraft не нужна.</p>
         <a class="btn" data-link="launcherUrl" href="https://github.com/Pigeo-Studios/Pwpfiles/releases/latest"><svg class="ic"><use href="#i-dl"/></svg>Скачать лаунчер</a></li>
@@ -818,7 +826,16 @@ footer{border-top:1px solid var(--line);color:var(--muted);padding:34px 0 40px;f
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
-const api = async p => { try { const r = await fetch('/api/v1/public/' + p); const j = await r.json(); return j && j.success ? j.data : null; } catch (e) { return null; } };
+// lastFail: 'net' — нет связи с сервером, 'http' — сервер ответил ошибкой (жив, упал один запрос)
+let lastFail = null;
+const api = async p => {
+  let r;
+  try { r = await fetch('/api/v1/public/' + p); } catch (e) { lastFail = 'net'; return null; }
+  try { const j = await r.json(); if (j && j.success) return j.data; } catch (e) { /* не JSON — ошибка сервера */ }
+  lastFail = 'http'; return null;
+};
+// текст пустого блока при ошибке: различаем «нет связи» и «не загрузилось»
+const downText = () => lastFail === 'http' ? 'Не удалось загрузить — обнови страницу чуть позже' : 'Сервер недоступен';
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = String(text); if (cls) e.className = cls; return e; };
 const date = ms => ms ? new Date(ms).toLocaleDateString('ru-RU') : 'навсегда';
 const REDUCED = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1046,7 +1063,7 @@ function newsBody(body) {
 async function loadNews(box, limit, compact) {
   const d = await api('news?limit=' + limit);
   box.replaceChildren();
-  if (!d || !d.length) { box.append(el('div', d ? 'Новостей пока нет' : 'Сервер недоступен', 'empty')); return; }
+  if (!d || !d.length) { box.append(el('div', d ? 'Новостей пока нет' : downText(), 'empty')); return; }
   for (const n of d) {
     const tag = TAGS[n.tag] ? n.tag : 'news';
     const a = el('article', null, tag + (n.pinned ? ' pin' : ''));
@@ -1143,7 +1160,7 @@ async function loadOnline() {
   const d = await api('online');
   lastOnline = d;
   const box = $('servers'); box.replaceChildren();
-  if (!d) { $('onlineTotal').textContent = 'Сервер недоступен'; $('homeOnline').textContent = '—'; setLive(false); renderFront(); return; }
+  if (!d) { $('onlineTotal').textContent = downText(); $('homeOnline').textContent = '—'; setLive(false); renderFront(); return; }
   $('onlineTotal').textContent = 'Сейчас играют: ' + players(d.online) + '. Лобби и идущие бои с тикетами команд.';
   countTo($('homeOnline'), d.online);
   radarBlips(d.online > 0 ? Math.min(12, d.online) : 3);
@@ -1185,7 +1202,7 @@ function emptyRow(body, text, cols) { const tr = el('tr'); const td = el('td', t
 async function loadHomeTop() {
   const body = $('homeTop'); body.replaceChildren();
   const d = await api('top?by=kills&limit=5');
-  if (!d || !d.length) { emptyRow(body, d ? 'Пока пусто — сыграй первый матч!' : 'Сервер недоступен', 5); return; }
+  if (!d || !d.length) { emptyRow(body, d ? 'Пока пусто — сыграй первый матч!' : downText(), 5); return; }
   for (const p of d) {
     const tr = el('tr'); const name = el('td'); name.append(playerLink(p.nickname));
     tr.append(placeCell(p.place), name, el('td', p.level, 'num'), el('td', p.kills, 'num'), el('td', p.wins, 'num'));
@@ -1702,7 +1719,7 @@ async function loadTop(by) {
   document.querySelectorAll('#topTabs button').forEach(b => b.classList.toggle('on', b.dataset.by === by));
   const body = $('topBody'); body.replaceChildren();
   const d = await api('top?by=' + encodeURIComponent(by) + '&limit=50');
-  if (!d || !d.length) { emptyRow(body, d ? 'Пока пусто — сыграй первый матч!' : 'Сервер недоступен', 8); return; }
+  if (!d || !d.length) { emptyRow(body, d ? 'Пока пусто — сыграй первый матч!' : downText(), 8); return; }
   for (const p of d) {
     const tr = el('tr'); const name = el('td'); name.append(playerLink(p.nickname));
     tr.append(placeCell(p.place), name, el('td', p.level, 'num'), el('td', Number(p.kd).toFixed(2), 'num'), el('td', p.kills, 'num'), el('td', p.wins, 'num'), el('td', p.matches, 'num'), el('td', p.playtimeHours, 'num'));
@@ -1720,7 +1737,7 @@ async function loadClans(q) {
   $('clansList').hidden = false; $('clanOut').replaceChildren(); $('clansTitle').textContent = 'Кланы'; $('clansLead').hidden = false;
   const body = $('clansBody'); body.replaceChildren();
   const d = await api('clans' + (q ? '?q=' + encodeURIComponent(q) : ''));
-  if (!d || !d.length) { emptyRow(body, d ? (q ? 'Ничего не нашлось' : 'Кланов пока нет — создай первый в игре') : 'Сервер недоступен', 5); return; }
+  if (!d || !d.length) { emptyRow(body, d ? (q ? 'Ничего не нашлось' : 'Кланов пока нет — создай первый в игре') : downText(), 5); return; }
   for (const c of d) {
     const tr = el('tr'); const nm = el('td'); nm.append(clanLink(c.tag, c.name));
     tr.append(placeCell(c.place), nm, el('td', c.members, 'num'), el('td', fmt(c.points), 'num'), el('td', c.recruiting ? 'открыт' : '—'));
@@ -1771,7 +1788,7 @@ async function loadTournaments() {
   $('tourList').hidden = false; $('tourLead').hidden = false; $('tourOut').replaceChildren(); $('tourTitle').textContent = 'Турниры';
   const body = $('tourBody'); body.replaceChildren();
   const d = await api('tournaments');
-  if (!d || !d.length) { emptyRow(body, d ? 'Турниров пока нет — анонсы в новостях и каналах PWP' : 'Сервер недоступен', 6); return; }
+  if (!d || !d.length) { emptyRow(body, d ? 'Турниров пока нет — анонсы в новостях и каналах PWP' : downText(), 6); return; }
   for (const t of d) {
     const tr = el('tr'); const nm = el('td'); const a = el('a', t.title); a.href = '#tournaments/' + t.id; nm.append(a);
     tr.append(nm, el('td', TOUR_STATUS[t.status] || t.status), el('td', tourFormat(t)), el('td', t.teams + ' / ' + t.maxTeams, 'num'),
@@ -1933,7 +1950,7 @@ function renderQuests(box, list) {
 }
 async function loadHomeQuests() {
   const d = await api('quests');
-  if (!d) { $('homeQuests').replaceChildren(el('span', 'Сервер недоступен', 'muted')); return; }
+  if (!d) { $('homeQuests').replaceChildren(el('span', downText(), 'muted')); return; }
   renderQuests($('homeQuests'), d.quests);
   $('homeQuestsEnd').textContent = 'Одни на всех. Новые задания ' + untilText(d.endsAt) + ' (понедельник, 00:00 МСК).';
 }
@@ -1971,7 +1988,7 @@ async function loadHomeMe() {
 async function loadBans() {
   const body = $('banBody'); body.replaceChildren();
   const d = await api('bans');
-  if (!d || !d.length) { emptyRow(body, d ? 'Активных банов нет' : 'Сервер недоступен', 4); return; }
+  if (!d || !d.length) { emptyRow(body, d ? 'Активных банов нет' : downText(), 4); return; }
   for (const b of d) { const tr = el('tr'); tr.append(el('td', b.nickname), el('td', b.reason || '—'), el('td', date(b.createdAt)), el('td', date(b.expiresAt))); body.append(tr); }
 }
 
