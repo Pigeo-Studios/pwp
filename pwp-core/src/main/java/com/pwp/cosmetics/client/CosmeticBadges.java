@@ -26,11 +26,31 @@ public final class CosmeticBadges {
 
     private CosmeticBadges() {}
 
-    /** Текст титула: перевод {@code pwp_cosmetics.title_text.<id>}, иначе имя из каталога, иначе id. */
+    /**
+     * Текст титула: перевод {@code pwp_cosmetics.title_text.<id>}, иначе имя из каталога (строка или имена на языках
+     * JSON-ом — предмет, созданный без кода), иначе id.
+     */
     public static Component title(String titleId, String fallback) {
         if (titleId == null || titleId.isEmpty()) return Component.empty();
-        String fb = fallback == null || fallback.isEmpty() ? titleId : fallback;
+        String fb = catalogName(fallback, "");
+        if (fb.isEmpty()) fb = titleId;
         return Component.translatableWithFallback(CosmeticRules.titleKey(titleId), fb);
+    }
+
+    /**
+     * Имя предмета каталога на языке клиента: {@code names} — JSON имён ({@code CatalogNames}), иначе {@code name}
+     * (тоже может оказаться JSON-ом — так его несёт вид игрока {@code titleName}).
+     */
+    public static String catalogName(String names, String name) {
+        String lang = net.minecraft.client.Minecraft.getInstance().options.languageCode;
+        for (String s : new String[] {names, name}) {
+            if (s == null || s.isBlank()) continue;
+            if (!s.trim().startsWith("{")) return s;
+            String picked = com.pwp.api.cosmetics.CatalogNames.pick(
+                    com.pwp.api.cosmetics.CatalogNames.parse(s), com.pwp.api.cosmetics.CatalogNames.NAME, lang);
+            if (!picked.isEmpty()) return picked;
+        }
+        return "";
     }
 
     public static ResourceLocation patchTexture(String icon) {

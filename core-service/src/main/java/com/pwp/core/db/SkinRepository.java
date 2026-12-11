@@ -100,6 +100,7 @@ public class SkinRepository {
         s.price = rs.getInt("price");
         s.enabled = rs.getBoolean("enabled");
         s.createdAt = rs.getString("created_at");
+        s.namesJson = rs.getString("names_json");
         return s;
     }
 }

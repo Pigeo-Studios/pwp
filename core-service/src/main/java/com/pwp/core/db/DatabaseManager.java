@@ -242,6 +242,9 @@ public class DatabaseManager {
                 try { s.execute(sql); } catch (Exception e) { migrationFailed(e); }
             }
             // категория наказания (шаблон лестницы PunishTemplates): повтор по категории — строже
+            // имена предмета каталога на языках (выдача без кода, docs/STAFF_PLAN.md §6)
+            migrateAddColumn(s, "skin_definitions", "names_json",
+                    "ALTER TABLE skin_definitions ADD COLUMN names_json TEXT DEFAULT NULL");
             migrateAddColumn(s, "punishment_history", "category",
                     "ALTER TABLE punishment_history ADD COLUMN category VARCHAR(24) DEFAULT NULL AFTER type");
             // кейсы (docs/SKINS_CASES_PLAN.md): у экземпляра предмета — номер, износ, узор, счётчик, гравировка,

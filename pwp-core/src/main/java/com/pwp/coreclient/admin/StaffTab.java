@@ -555,11 +555,13 @@ public class StaffTab implements AdminTab {
                                     ? Component.translatable("pwp_core.staff.field.optional")
                                     : Component.empty());
             switch (fs.type()) {
-                case "PLAYER", "TEXT", "NUMBER", "CATALOG" -> {
+                case "PLAYER", "TEXT", "LINE", "NUMBER", "CATALOG" -> {
                     UITextField in = inputs.computeIfAbsent(fs.name(), n -> {
                         UITextField t = new UITextField(
                                 Component.translatable("pwp_core.staff.field." + n),
-                                fs.type().equals("TEXT") ? (int) Math.max(16, fs.max()) : 64);
+                                fs.type().equals("TEXT") || fs.type().equals("LINE")
+                                        ? (int) Math.max(16, fs.max())
+                                        : 64);
                         t.value(values.getOrDefault(n, ""));
                         t.responder(v -> values.put(n, v));
                         return t;

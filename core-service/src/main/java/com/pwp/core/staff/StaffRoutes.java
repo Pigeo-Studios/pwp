@@ -73,6 +73,7 @@ public final class StaffRoutes {
             r("POST delete-account", StaffPerm.SERVER_ACCOUNTS),
             r("POST broadcast", StaffPerm.CHAT_BROADCAST),
             // выдача: вид хэндлер уточняет (монеты, роль, донат)
+            r("POST grant/item", StaffPerm.CATALOG_EDIT),
             r("(GET|POST) (grant|grant/catalog|revoke|cosmetics/grant|cosmetics/grant-beta)", StaffPerm.GRANT_COSMETIC),
             r("(GET|POST) (cosmetics/item|cases|cases/save|catalog(/.*)?)", StaffPerm.CATALOG_EDIT),
             // сообщество

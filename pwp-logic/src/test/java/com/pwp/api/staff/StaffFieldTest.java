@@ -10,6 +10,15 @@ import org.junit.jupiter.api.Test;
 
 class StaffFieldTest {
     @Test
+    void lineIsShortTextNotGreedy() {
+        StaffField f = StaffField.line("name_ru", 8, false);
+        assertNull(f.check("Ветеран"));
+        assertEquals("text", f.check("Очень длинное имя"));
+        assertEquals("text", f.check("\u00A7cКрасный"));
+        assertFalse(f.greedy());
+    }
+
+    @Test
     void checksByType() {
         assertNull(StaffField.player("target").check("Steve_1"));
         assertEquals("name", StaffField.player("target").check("bad name"));

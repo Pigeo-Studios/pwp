@@ -296,6 +296,24 @@ public final class CoreStaffActions {
                 .permFor(a -> grantPerm(a.get("kind")))
                 .handle(ctx -> grant(ctx, true)));
 
+        // «Создать»: титул или нашивка без кода — имена на языках идут в каталог, выдача видит предмет сразу
+        List<String> rarities = new ArrayList<>();
+        for (com.pwp.api.cosmetics.CosmeticRules.Rarity r : com.pwp.api.cosmetics.CosmeticRules.Rarity.values()) {
+            rarities.add(r.name());
+        }
+        StaffActions.register(StaffAction.builder("catalog_create", StaffPerm.CATALOG_EDIT)
+                .field(StaffField.catalog("item", false))
+                .field(StaffField.choice(
+                        "slot",
+                        List.of(com.pwp.api.cosmetics.CosmeticRules.TITLE, com.pwp.api.cosmetics.CosmeticRules.PATCH)))
+                .field(StaffField.choice("rarity", rarities))
+                .field(StaffField.line("name_ru", com.pwp.api.cosmetics.CatalogNames.TEXT_MAX, false))
+                .field(StaffField.line("name_en", com.pwp.api.cosmetics.CatalogNames.TEXT_MAX, true))
+                .field(StaffField.line("name_uk", com.pwp.api.cosmetics.CatalogNames.TEXT_MAX, true))
+                .field(StaffField.catalog("icon", true))
+                .field(StaffField.text("desc", true))
+                .handle(CoreStaffActions::createItem));
+
         List<String> perms = new ArrayList<>();
         for (StaffPerm p : StaffPerm.values()) perms.add(p.id);
         StaffActions.register(StaffAction.builder("perm_set", StaffPerm.STAFF_PERMS)
@@ -312,6 +330,34 @@ public final class CoreStaffActions {
                                 return e;
                             });
                 }));
+    }
+
+    private static CompletableFuture<String> createItem(StaffContext ctx) {
+        JsonObject names = new JsonObject();
+        JsonObject name = new JsonObject();
+        for (String l : List.of("ru", "en", "uk")) {
+            String v = ctx.str("name_" + l).trim();
+            if (!v.isEmpty()) name.addProperty(l, v);
+        }
+        names.add(com.pwp.api.cosmetics.CatalogNames.NAME, name);
+        String desc = ctx.text("desc", "");
+        if (!desc.isEmpty()) {
+            JsonObject d = new JsonObject();
+            d.addProperty("ru", desc);
+            names.add(com.pwp.api.cosmetics.CatalogNames.DESC, d);
+        }
+        JsonObject b = new JsonObject();
+        b.addProperty("skinId", ctx.str("item"));
+        b.addProperty("slotType", ctx.str("slot"));
+        b.addProperty("rarity", ctx.str("rarity"));
+        b.addProperty("modelPath", ctx.str("icon"));
+        b.addProperty("priceCoins", 0);
+        b.add("names", names);
+        return CoreApi.staffCreateItem(b).thenApply(r -> {
+            String e = coreError(r);
+            if (e == null) com.pwp.cosmetics.SkinCatalog.invalidate();
+            return e;
+        });
     }
 
     private static int parse(String s) {

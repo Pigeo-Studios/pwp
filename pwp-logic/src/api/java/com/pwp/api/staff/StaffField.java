@@ -17,6 +17,11 @@ public record StaffField(String name, Type type, long min, long max, List<String
         PLAYER,
         /** Короткий текст (причина, заметка): без § и управляющих, ≤ {@link ModerationInput#TEXT_MAX}. */
         TEXT,
+        /**
+         * Строка до {@link #max} (имя предмета): в панели — с пробелами, в команде — одно слово, «_» значит пробел.
+         * Может стоять не последним.
+         */
+        LINE,
         /** Целое в [min, max] (минуты мута, сумма Coins). */
         NUMBER,
         /** Срок бана: {@code 30m}, {@code 12h}, {@code 7d}, {@code perm}. */
@@ -41,6 +46,10 @@ public record StaffField(String name, Type type, long min, long max, List<String
 
     public static StaffField text(String name, boolean optional) {
         return new StaffField(name, Type.TEXT, 0, ModerationInput.TEXT_MAX, null, optional);
+    }
+
+    public static StaffField line(String name, int max, boolean optional) {
+        return new StaffField(name, Type.LINE, 0, max, null, optional);
     }
 
     public static StaffField number(String name, long min, long max) {
@@ -86,7 +95,7 @@ public record StaffField(String name, Type type, long min, long max, List<String
         if (v.isEmpty()) return optional ? null : "empty";
         return switch (type) {
             case PLAYER -> ModerationInput.validName(v) ? null : "name";
-            case TEXT -> v.length() > max
+            case TEXT, LINE -> v.length() > max
                             || v.indexOf('\u00A7') >= 0
                             || v.chars().anyMatch(Character::isISOControl)
                     ? "text"

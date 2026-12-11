@@ -437,6 +437,11 @@ public final class CoreApi {
         return send("POST", "/api/v1/admin/grant", body, idemKey);
     }
 
+    /** «Создать»: предмет каталога с именами на языках ({@code CatalogNames}), сразу доступен выдаче. */
+    public static CompletableFuture<JsonObject> staffCreateItem(JsonObject body) {
+        return post("/api/v1/admin/grant/item", body);
+    }
+
     public static CompletableFuture<JsonObject> staffRevoke(JsonObject body) {
         return post("/api/v1/admin/revoke", body);
     }

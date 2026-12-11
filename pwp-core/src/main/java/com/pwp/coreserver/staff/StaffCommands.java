@@ -70,7 +70,7 @@ public final class StaffCommands {
             String tok = sp < 0 ? rest : rest.substring(0, sp);
             rest = sp < 0 ? "" : rest.substring(sp + 1).trim();
             // «-» — пропустить необязательное поле (шаблон, предмет)
-            if (!tok.equals("-")) out.put(f.name(), tok);
+            if (!tok.equals("-")) out.put(f.name(), f.type() == StaffField.Type.LINE ? tok.replace('_', ' ') : tok);
         }
         return out;
     }
