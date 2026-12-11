@@ -241,7 +241,9 @@ public class LauncherController {
         // ── Upload launcher logs ────────────────────────────
         app.post("/api/v1/launcher/logs", ctx -> {
             // публичный эндпоинт: ограничиваем размер тела и число записей (раньше — до 64 МБ и без лимита)
-            if (ctx.contentLength() > MAX_LOG_BODY_BYTES) {
+            // chunked-тело приходит без Content-Length (-1): мерим само тело
+            if (ctx.contentLength() > MAX_LOG_BODY_BYTES
+                    || (ctx.contentLength() < 0 && ctx.bodyAsBytes().length > MAX_LOG_BODY_BYTES)) {
                 ctx.status(413).json(ApiResponse.error("logs too large"));
                 return;
             }

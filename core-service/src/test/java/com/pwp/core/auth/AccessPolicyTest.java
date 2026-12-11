@@ -103,6 +103,7 @@ class AccessPolicyTest {
         // профиль по uuid из query (логин, роль, почта) и доверие IP по Telegram — не сессии (аудит 12.2026)
         assertEquals("server only", AccessPolicy.denyReason("GET", "/api/v1/auth/profile", null, ME));
         assertEquals("server only", AccessPolicy.denyReason("POST", "/api/v1/auth/confirm-login", "{}", ME));
+        assertEquals("server only", AccessPolicy.denyReason("POST", "/api/v1/launcher/ban-check", "{}", ME));
         assertEquals("server only", AccessPolicy.denyReason("GET", "/api/v1/discord/by-uuid/" + ME, null, ME));
         assertEquals("server only", AccessPolicy.denyReason("GET", "/api/v1/voicemutes", null, ME));
         assertEquals("server only", AccessPolicy.denyReason("GET", "/api/v1/network/status", null, ME));

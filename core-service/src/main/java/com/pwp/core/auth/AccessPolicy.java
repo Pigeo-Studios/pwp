@@ -31,7 +31,7 @@ public final class AccessPolicy {
             p("POST /api/v2/skins/grant"),
             p("POST /api/v1/player/(ban|save|create)"),
             p("POST /api/v1/match/save"),
-            p("POST /api/v1/launcher/(ban|unban|warn)"),
+            p("POST /api/v1/launcher/(ban|unban|warn|ban-check)"),
             p("POST /api/v1/(voicemute|voiceunmute)"),
             p("POST /api/v1/rewards/config/update"),
             p("POST /api/v1/skins/(save|delete)"),

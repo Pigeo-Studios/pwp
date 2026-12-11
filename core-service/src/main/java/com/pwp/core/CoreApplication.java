@@ -211,6 +211,16 @@ public class CoreApplication {
             }
             ctx.header("X-Content-Type-Options", "nosniff");
             ctx.header("Referrer-Policy", "same-origin");
+            // скрипты и стили страниц — свои, встроенные; чужих скриптов, фреймов и отправки форм наружу нет.
+            // Картинки новостей — любые https, шрифты — Google Fonts (docs/SITE_CONTENT.md)
+            ctx.header(
+                    "Content-Security-Policy",
+                    "default-src 'self'; script-src 'self' 'unsafe-inline'; "
+                            + "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+                            + "font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; "
+                            + "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; "
+                            + "object-src 'none'");
+            ctx.header("X-Frame-Options", "DENY");
             ctx.contentType("text/html; charset=utf-8")
                     .result(new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8));
         }

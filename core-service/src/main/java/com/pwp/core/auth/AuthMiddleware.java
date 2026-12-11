@@ -54,6 +54,14 @@ public class AuthMiddleware {
         }
 
         // Public endpoints — no auth required (rate limit only)
+        // публичные пути с записью или памятью на каждый запрос — с лимитом по IP (логи лаунчера писали БД без
+        // предела, join authlib растил кэш)
+        if (path.startsWith("/api/v1/launcher/logs") && !checkIpRateLimit("logs:" + ClientIp.of(ctx), 20)) {
+            throw new TooManyRequestsResponse("Rate limit exceeded");
+        }
+        if (path.startsWith("/authlib/") && !checkIpRateLimit("authlib:" + ClientIp.of(ctx), 120)) {
+            throw new TooManyRequestsResponse("Rate limit exceeded");
+        }
         for (String p : PUBLIC_PATHS) {
             if (path.startsWith(p)) return;
         }

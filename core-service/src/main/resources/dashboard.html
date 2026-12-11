@@ -60,15 +60,15 @@ async function load() {
     ].map(([k, v]) => `<div class="card"><span>${k}</span><b>${esc(v)}</b></div>`).join('');
     const s = Object.entries(d.servers || {});
     $('srv').innerHTML = '<tr><th>Сервер</th><th class="n">Онлайн</th><th class="n">MSPT</th><th class="n">TPS</th><th class="n">Память, МБ</th><th class="n">Heartbeat</th></tr>' +
-      (s.length ? s.map(([k, v]) => `<tr><td>${esc(k)}</td><td class="n">${v.online}</td>` +
-        `<td class="n ${cls(v.mspt, 40, 50)}">${v.mspt || '—'}</td><td class="n">${v.tps || '—'}</td>` +
-        `<td class="n">${v.heapMaxMb ? v.heapUsedMb + ' / ' + v.heapMaxMb : '—'}</td>` +
-        `<td class="n ${cls(v.ageSec, 30, 60)}">${v.ageSec} с назад</td></tr>`).join('')
+      (s.length ? s.map(([k, v]) => `<tr><td>${esc(k)}</td><td class="n">${esc(v.online)}</td>` +
+        `<td class="n ${cls(v.mspt, 40, 50)}">${esc(v.mspt || '—')}</td><td class="n">${esc(v.tps || '—')}</td>` +
+        `<td class="n">${esc(v.heapMaxMb ? v.heapUsedMb + ' / ' + v.heapMaxMb : '—')}</td>` +
+        `<td class="n ${cls(v.ageSec, 30, 60)}">${esc(v.ageSec)} с назад</td></tr>`).join('')
         : '<tr><td colspan="6">Нет heartbeat от серверов</td></tr>');
     $('rt').innerHTML = '<tr><th>Маршрут</th><th class="n">Запросов</th><th class="n">5xx</th><th class="n">p50, мс</th><th class="n">p95, мс</th><th class="n">max, мс</th></tr>' +
-      (d.routes || []).map(r => `<tr><td>${esc(r.route)}</td><td class="n">${r.count}</td>` +
-        `<td class="n ${r.errors5xx ? 'bad' : ''}">${r.errors5xx}</td><td class="n">${r.p50ms}</td>` +
-        `<td class="n ${cls(r.p95ms, 200, 1000)}">${r.p95ms}</td><td class="n">${r.maxMs}</td></tr>`).join('');
+      (d.routes || []).map(r => `<tr><td>${esc(r.route)}</td><td class="n">${esc(r.count)}</td>` +
+        `<td class="n ${r.errors5xx ? 'bad' : ''}">${esc(r.errors5xx)}</td><td class="n">${esc(r.p50ms)}</td>` +
+        `<td class="n ${cls(r.p95ms, 200, 1000)}">${esc(r.p95ms)}</td><td class="n">${esc(r.maxMs)}</td></tr>`).join('');
   } catch (e) { $('err').textContent = 'Нет связи: ' + e.message; }
 }
 load(); setInterval(load, 5000);

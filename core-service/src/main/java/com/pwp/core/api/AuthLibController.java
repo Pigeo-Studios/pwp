@@ -127,7 +127,10 @@ public class AuthLibController {
             if (!pu.equalsIgnoreCase(uuid)) { ctx.status(403).json(err("UUID mismatch")); return; }
             var pl = PlayerRepository.findByUuid(uuid);
             checkBan(pl);
-            joinCache.put(body.serverId, new JoinEntry(uuid, pl.nickname, System.currentTimeMillis()));
+            long nowJoin = System.currentTimeMillis();
+            // записи уходят только по hasJoined: спам join со случайным serverId растил карту без предела
+            if (joinCache.size() > 2_000) joinCache.values().removeIf(e -> nowJoin - e.timestamp > JOIN_CACHE_TTL);
+            joinCache.put(body.serverId, new JoinEntry(uuid, pl.nickname, nowJoin));
             log.info("JOIN: uuid={}, name={}, serverId={}", uuid, pl.nickname, body.serverId);
             ctx.status(204).result("");
         } catch (BanException e) {
