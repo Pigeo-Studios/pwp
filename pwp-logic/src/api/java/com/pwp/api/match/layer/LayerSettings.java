@@ -29,7 +29,8 @@ import java.util.function.Consumer;
  *   "pool": [],           // id включённых слоёв; пусто — все слои карт
  *   "events": [],         // идущие события («halloween») — их слои попадают в голосование
  *   "next": "",           // следующий слой без голосования (раз; ставит админ)
- *   "history": []         // последние сыгранные слои, новый первым (пишет лобби)
+ *   "history": [],        // последние сыгранные слои, новый первым (пишет лобби)
+ *   "factionHistory": []  // фракции последних раундов, новые первыми (FactionRotation, пишет лобби)
  * }
  * </pre>
  */
@@ -40,12 +41,20 @@ public record LayerSettings(
         List<String> pool,
         List<String> events,
         String next,
-        List<String> history) {
+        List<String> history,
+        List<String> factionHistory) {
 
     public static final String FILE_NAME = "pwp-layers.json";
 
     public static final LayerSettings DEFAULT = new LayerSettings(
-            true, LayerPool.DEFAULT_OPTIONS, LayerPool.DEFAULT_NO_REPEAT, List.of(), List.of(), "", List.of());
+            true,
+            LayerPool.DEFAULT_OPTIONS,
+            LayerPool.DEFAULT_NO_REPEAT,
+            List.of(),
+            List.of(),
+            "",
+            List.of(),
+            List.of());
 
     public LayerSettings {
         options = Math.max(1, Math.min(LayerPool.MAX_OPTIONS, options));
@@ -54,24 +63,39 @@ public record LayerSettings(
         events = clean(events);
         next = next == null ? "" : next.trim().toLowerCase(Locale.ROOT);
         history = history == null ? List.of() : List.copyOf(history);
+        factionHistory = factionHistory == null ? List.of() : List.copyOf(factionHistory);
     }
 
     public LayerSettings withNext(String v) {
-        return new LayerSettings(vote, options, noRepeat, pool, events, v, history);
+        return new LayerSettings(vote, options, noRepeat, pool, events, v, history, factionHistory);
     }
 
     public LayerSettings withPool(List<String> v) {
-        return new LayerSettings(vote, options, noRepeat, v, events, next, history);
+        return new LayerSettings(vote, options, noRepeat, v, events, next, history, factionHistory);
     }
 
     public LayerSettings withVote(boolean v) {
-        return new LayerSettings(v, options, noRepeat, pool, events, next, history);
+        return new LayerSettings(v, options, noRepeat, pool, events, next, history, factionHistory);
     }
 
     /** Бой на слое начался: в историю, «следующий» снят, если это он. */
     public LayerSettings played(String layerId) {
         String n = layerId != null && layerId.equalsIgnoreCase(next) ? "" : next;
-        return new LayerSettings(vote, options, noRepeat, pool, events, n, LayerPool.remember(history, layerId));
+        return new LayerSettings(
+                vote, options, noRepeat, pool, events, n, LayerPool.remember(history, layerId), factionHistory);
+    }
+
+    /** Раунд начался с этими сторонами: в историю фракций ({@link FactionRotation}). */
+    public LayerSettings playedFactions(String blue, String red) {
+        return new LayerSettings(
+                vote,
+                options,
+                noRepeat,
+                pool,
+                events,
+                next,
+                history,
+                FactionRotation.remember(factionHistory, blue, red));
     }
 
     /** Вход выбора {@link LayerPool}. */
@@ -88,6 +112,7 @@ public record LayerSettings(
         o.add("events", array(events));
         o.addProperty("next", next);
         o.add("history", array(history));
+        o.add("factionHistory", array(factionHistory));
         return o;
     }
 
@@ -101,7 +126,8 @@ public record LayerSettings(
                 strings(o, "pool", warnings),
                 strings(o, "events", warnings),
                 str(o, "next", warnings),
-                strings(o, "history", warnings));
+                strings(o, "history", warnings),
+                strings(o, "factionHistory", warnings));
     }
 
     /** Прочитать файл; нет файла — по умолчанию (и файл создаётся, если {@code create}). */

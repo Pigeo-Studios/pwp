@@ -48,7 +48,9 @@ public class FactionVotingManager {
         finished = false;
         startTime = GameClock.realMillis();
         mapName = map;
-        availableFactions = new ArrayList<>(available);
+        // без фракций последних 5 раундов, если вариантов хватает (Squad 10.3, FactionRotation)
+        availableFactions = new ArrayList<>(com.pwp.api.match.layer.FactionRotation.forVote(
+                available, LobbyLayers.reload().factionHistory()));
         Collections.shuffle(availableFactions);
         votes.clear();
         LobbyMod.broadcastLobbyState();
