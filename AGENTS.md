@@ -284,14 +284,15 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
 - Визуалы основателя («демон»: крылья, нимб, печать, частицы, перелив ника на табло) — только OWNER в креативе (`FounderFx`,
   pwp-logic); кто горит — сервер `FounderService` → `FounderFxPacket`, рисует клиент (`FounderLayer`, `FounderFxClient`).
   Крылья — Icarus с разрешения автора, авторы в `textures/founder/CREDITS.md`; текстуры — `tools/generate_founder_fx.py`.
-- Чат — только через `ChatGuard.filter` (фильтр `config/pwp_chat_filter.txt` + антиспам + мут `/pwpmute`); новый канал чата обязан идти через него.
+- Чат — только через `ChatGuard.filter` (`ChatText.clean`: без `§` и управляющих, ≤ 256; фильтр `config/pwp_chat_filter.txt` + антиспам + мут `/pwpmute`); новый канал чата обязан идти через него.
 - Уведомления игроку — одна система `UIToast` (на экранах — справа сверху, в HUD — ярус ленты `HudZones.feed()`); сервер → клиент — `PacketNotification` (ключ lang). Своих тостов/лент не заводить.
 - Мейн-зона (`MainZoneGuard`) стирает в мейне всё, кроме игроков, техники PWP, предметов и Display; служебная сущность
   PWP, которой там жить (снаряд удара, ящик сброса), — метка `WarfareKeys.MAIN_ZONE_EXEMPT` при создании.
 - Размер экранов PWP отдельно от GUI Minecraft — `ScreenScale` (настройка `core.screen_scale`); экраны — классы
   `com.pwp.*`/`com.pigeostudios.*`. Масштаб окна меняет только `Init.Pre` показанного экрана (`== mc.screen`): моды
   инициализируют скрытые экраны (ReplayMod — jGui-обёртку каждого экрана), и чужой init сбивал масштаб открытому PWP.
-- Пауза матча — `MatchPauseGuard` (всё замерло на сервере); огонь блокируется через `MainZoneFireGuard.isFireBlocked` (мейн-зона и пауза).
+- Пауза матча — `MatchPauseGuard` (всё замерло на сервере; тик матча пропускается, но видимость — MapSync и досылка
+  сменившим команду — идёт: `GameLogicEvents.syncWhilePaused`; заголовок паузы снимает `ClientboundClearTitlesPacket`); огонь блокируется через `MainZoneFireGuard.isFireBlocked` (мейн-зона и пауза).
 - Снос блоков взрывами и снарядами — одно правило `BlastRules` (pwp-logic) через `BlastGuard` (`com.pwp.blastprotection`):
   постройки PWP (неймспейсы `pwpwarfare`/`pwp_medicine`, кроме ралли) не сносит ничто, мир — только в пробоине
   `BlastRules.breachRadius` по калибру снаряда (`StructureFireEvents.caliberOf`) или радиусу взрыва; блок копит износ
@@ -348,7 +349,8 @@ PWP — «Squad в Minecraft» (Forge 1.20.1-47.3.0, Java 17, official mappings,
   двигает его клиент (`DragRules.followStep`), сервер лишь поправляет при отрыве: телепорт каждый тик ставит позицию
   без интерполяции — у игрока дёргается картинка. Проверка без второго клиента — приказ ботам «Тащить раненых» (F6).
 - Способности командира — `CommanderAbilities` (+ `CommanderRules`, готовность — тип данных `commanderState`); артналёт и подтверждение запроса лидера — одна способность. Удары — снаряды SBW по `StrikeArc` (`StrikeShells`), звук и дрон разведки — `AbilityEffects`; владелец снаряда — командир (`ActiveStrike.owner`), тимкилл ударом (`StrikeShells.isStrike`) — без лестницы; проверка без кулдауна — `/pwpwarfare strike <способность> <x> <z>`.
-- Таймер возрождения проверяет сервер (`PacketRespawnRequest`, `RespawnTimerMixin`).
+- Таймер возрождения проверяет сервер (`PacketRespawnRequest`, `RespawnTimerMixin`) по часам матча без пауз —
+  `MatchPauseGuard.matchTicks` (`PauseClock`, pwp-logic); новое «ждать N с в бою» — по ним же, не `serverTicks`.
 - Метки — одно правило `MapMarks` (pwp-logic `map`): кто ставит (SL/FTL, командир), цвет = сторона (враг — красная,
   командир — жёлтая только со своей вкладки, лидеры — зелёная; решает сервер, не пакет), кто видит (метки, пути, запрос
   арты — вся команда; приказы и пинги — отряд/звено), кто снимает (автор или командир — метку и путь одинаково), срок и
