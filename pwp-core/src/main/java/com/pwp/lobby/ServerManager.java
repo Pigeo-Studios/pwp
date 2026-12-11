@@ -758,10 +758,10 @@ public class ServerManager {
                 "/NJS",
                 "/R:0",
                 "/W:0");
+        // вывод (с /NFL /NDL — почти пустой) — в никуда: чтение до EOF раньше waitFor вешало единственный поток
+        // подготовки на зависшем robocopy, и таймаут 5 мин не срабатывал
+        pb.redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD);
         Process p = pb.start();
-        try (BufferedReader br = new BufferedReader(new InputStreamReader(p.getInputStream()))) {
-            while (br.readLine() != null) {}
-        }
         try {
             if (!p.waitFor(5, TimeUnit.MINUTES)) {
                 p.destroyForcibly();
