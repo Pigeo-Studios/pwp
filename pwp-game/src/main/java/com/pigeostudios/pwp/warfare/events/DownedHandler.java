@@ -243,7 +243,10 @@ public class DownedHandler {
                             .withStyle(ChatFormatting.GRAY);
                 }
 
-                player.server.getPlayerList().broadcastSystemMessage(logMsg, false);
+                // потери — только своей команде и модератору-наблюдателю (врагу ник и момент гибели не уходят)
+                String victimTeam =
+                        player.getTeam() == null ? "NEUTRAL" : player.getTeam().getName();
+                PacketHandler.tellTeam(player.server, victimTeam, logMsg);
             }
         }
 
