@@ -42,6 +42,17 @@ public final class TitleFit {
         subtitle = c == null ? Component.empty() : c;
     }
 
+    /**
+     * Вход на сервер (переброс лобби ↔ матч): заголовок прошлого сервера не переезжает. «Игра на паузе» висит
+     * 999999 тиков — без сброса она оставалась поверх нового матча (живая проверка 11.12).
+     */
+    @SubscribeEvent
+    public static void onLogin(net.minecraftforge.client.event.ClientPlayerNetworkEvent.LoggingIn e) {
+        Minecraft.getInstance().gui.clear();
+        title = Component.empty();
+        subtitle = Component.empty();
+    }
+
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onPre(RenderGuiOverlayEvent.Pre e) {
         if (!e.getOverlay().id().equals(VanillaGuiOverlay.TITLE_TEXT.id())) return;
