@@ -21,7 +21,10 @@ public class ServerManager {
     private static final Logger log = LoggerFactory.getLogger(ServerManager.class);
 
     // Шаблон и порты матчей — из config/pwp-server.json (matchServers.template/basePort; раньше зашиты здесь)
+    /** Загрузка Forge матча — от запуска процесса (не от постановки в очередь: копия шаблона и уборка не в счёт). */
     private static final long SERVER_START_TIMEOUT_MS = 300_000;
+    /** Подготовка папки (очередь, уборка прошлого матча, копия шаблона и мира) до запуска процесса. */
+    private static final long SERVER_PREPARE_TIMEOUT_MS = 900_000;
 
     private static final Map<Integer, ServerInstance> servers = new ConcurrentHashMap<>();
     /** Номер занят, пока жив процесс матча: наименьший свободный держит порты в открытом диапазоне. */
@@ -33,12 +36,26 @@ public class ServerManager {
         return t;
     });
 
+    /**
+     * Снятие дерева процессов матча (ждёт до ~12 с) — не на главном потоке лобби и не в очереди копирования:
+     * зависший матч иначе подвешивал лобби на каждый тик.
+     */
+    private static final ExecutorService reaper = Executors.newCachedThreadPool(r -> {
+        Thread t = new Thread(r, "match-server-reaper");
+        t.setDaemon(true);
+        return t;
+    });
+
     private static class ServerInstance {
         final int serverId;
         final int port;
         final Path directory;
         final long createdAt;
         volatile Process process;
+        /** Когда запущен процесс (0 — ещё готовится папка). */
+        volatile long launchedAt;
+        /** Снятие дерева уже поручено {@link #reaper}: не повторять каждый тик. */
+        volatile boolean killRequested;
         /** Процессы дерева матча, пережившие {@link #killTree}: пока живы, номер не освобождается. */
         final Queue<ProcessHandle> survivors = new ConcurrentLinkedQueue<>();
 
@@ -276,6 +293,7 @@ public class ServerManager {
                     return;
                 }
                 instance.process = pb.start();
+                instance.launchedAt = GameClock.realMillis();
                 if (instance.stopped) {
                     // снят ровно во время запуска: stopServer процесса ещё не видел. Номер уже мог освободиться —
                     // новый матч с ним ждёт в этой же очереди и начнётся после снятия процесса
@@ -303,13 +321,25 @@ public class ServerManager {
     public static void tick() {
         long now = GameClock.realMillis();
         for (ServerInstance si : servers.values()) {
-            if (si.failed || (!si.booted && now - si.createdAt > SERVER_START_TIMEOUT_MS)) {
+            boolean timedOut = !si.booted
+                    && (si.launchedAt > 0
+                            ? now - si.launchedAt > SERVER_START_TIMEOUT_MS
+                            : now - si.createdAt > SERVER_PREPARE_TIMEOUT_MS);
+            if (si.failed || timedOut) {
                 if (!si.failed) {
-                    log.warn("Server {} timed out after {}ms", si.serverId, SERVER_START_TIMEOUT_MS);
+                    log.warn(
+                            "Server {} timed out ({}): {}ms",
+                            si.serverId,
+                            si.launchedAt > 0 ? "boot" : "prepare",
+                            si.launchedAt > 0 ? now - si.launchedAt : now - si.createdAt);
                     si.failed = true;
                     si.error = "start timeout";
                 }
-                if (si.process != null && si.process.isAlive()) si.survivors.addAll(killTree(si.process));
+                if (si.process != null && si.process.isAlive() && !si.killRequested) {
+                    si.killRequested = true;
+                    Process proc = si.process;
+                    reaper.submit(() -> si.survivors.addAll(killTree(proc)));
+                }
                 continue;
             }
             if (si.process == null) continue; // still starting (copying template/map)
@@ -514,12 +544,22 @@ public class ServerManager {
         ServerInstance si = servers.remove(serverId);
         if (si == null) return;
         si.stopped = true;
-        if (si.process != null && si.process.isAlive()) {
-            si.survivors.addAll(killTree(si.process));
+        Process proc = si.process;
+        if (proc == null || !proc.isAlive()) {
+            // папка матча — копия шаблона и мира (сотни мегабайт): удаление на главном потоке подвешивало лобби
+            // на ~6 с в конце каждого матча. Очередь одна с подготовкой: копия следующего матча — после уборки
+            backgroundExecutor.submit(() -> cleanUp(si));
+            return;
         }
-        // папка матча — копия шаблона и мира (сотни мегабайт): удаление на главном потоке подвешивало лобби на ~6 с
-        // в конце каждого матча. Очередь одна с подготовкой, поэтому копия следующего матча начнётся после уборки
-        backgroundExecutor.submit(() -> cleanUp(si));
+        // снятие дерева ждёт до ~12 с — в фоне; уборка папки встаёт в очередь, когда процессы сняты
+        si.killRequested = true;
+        reaper.submit(() -> {
+            try {
+                si.survivors.addAll(killTree(proc));
+            } finally {
+                backgroundExecutor.submit(() -> cleanUp(si));
+            }
+        });
     }
 
     private static void cleanUp(ServerInstance si) {
