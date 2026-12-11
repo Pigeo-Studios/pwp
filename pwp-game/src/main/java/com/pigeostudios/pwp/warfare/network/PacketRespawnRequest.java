@@ -108,7 +108,7 @@ public record PacketRespawnRequest(String type) implements Net.C2S {
         WarfareWorldData data = WarfareWorldData.get(player.serverLevel());
         return SpawnRules.respawnSecondsLeft(
                 DIED_AT.getOrDefault(player.getUUID(), -1L),
-                com.pwp.api.time.GameClock.serverTicks(player.server),
+                com.pigeostudios.pwp.warfare.events.MatchPauseGuard.matchTicks(player.server),
                 data.match.respawnTimer);
     }
 
@@ -120,12 +120,12 @@ public record PacketRespawnRequest(String type) implements Net.C2S {
         return respawnSecondsLeft(player) > 0;
     }
 
-    /** Момент смерти игрока (serverTicks) — для таймера возрождения. */
+    /** Момент смерти игрока (тики матча без пауз, {@code MatchPauseGuard.matchTicks}) — для таймера возрождения. */
     private static final java.util.Map<java.util.UUID, Long> DIED_AT = new java.util.concurrent.ConcurrentHashMap<>();
 
     /** Запомнить смерть игрока (зовёт обработчик смерти). */
     public static void recordDeath(ServerPlayer player) {
-        DIED_AT.put(player.getUUID(), com.pwp.api.time.GameClock.serverTicks(player.server));
+        DIED_AT.put(player.getUUID(), com.pigeostudios.pwp.warfare.events.MatchPauseGuard.matchTicks(player.server));
     }
 
     /** Забыть игрока в антиспаме и таймере возрождения (выход с сервера). */

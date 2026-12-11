@@ -39,6 +39,24 @@ public final class MatchPauseGuard {
 
     private static final Map<UUID, Long> LAST_MSG = new HashMap<>();
 
+    /** Часы матча без пауз (таймер возрождения стоит, пока матч на паузе). */
+    private static final com.pigeostudios.pwp.warfare.match.PauseClock CLOCK =
+            new com.pigeostudios.pwp.warfare.match.PauseClock();
+
+    @SubscribeEvent
+    public static void onServerTick(TickEvent.ServerTickEvent event) {
+        if (event.phase != TickEvent.Phase.START) return;
+        net.minecraft.server.MinecraftServer server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+        if (server == null) return;
+        ServerLevel level = server.overworld();
+        CLOCK.tick(GameClock.serverTicks(server), level != null && isPaused(level));
+    }
+
+    /** Тики матча без пауз — для ожиданий, которые пауза замораживает (возрождение). */
+    public static long matchTicks(net.minecraft.server.MinecraftServer server) {
+        return CLOCK.now(GameClock.serverTicks(server));
+    }
+
     public static boolean isPaused(ServerLevel level) {
         WarfareWorldData data = WarfareWorldData.get(level);
         return data != null && data.match.isPaused;
