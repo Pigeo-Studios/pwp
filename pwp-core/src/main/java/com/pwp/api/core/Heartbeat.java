@@ -45,8 +45,41 @@ public final class Heartbeat {
         return this;
     }
 
-    /** CPU процесса, % всей машины; -1 — JVM не отдаёт (модуль jdk.management недоступен). */
+    /** Последний замер CPU процесса (фоновый поток раз в 5 с); -1 — ещё нет или JVM не отдаёт. */
+    private static volatile double lastCpu = -1;
+
+    private static volatile boolean cpuSamplerStarted;
+
+    /**
+     * CPU процесса для heartbeat — из кэша. Сам замер ({@code getProcessCpuLoad}) на Windows занимает десятки мс:
+     * на главном потоке матча раз в 10 с давал просадку тика ~38 мс (замер spark, аудит 12.2026).
+     */
     static double processCpu() {
+        if (!cpuSamplerStarted) startCpuSampler();
+        return lastCpu;
+    }
+
+    private static synchronized void startCpuSampler() {
+        if (cpuSamplerStarted) return;
+        cpuSamplerStarted = true;
+        Thread t = new Thread(
+                () -> {
+                    while (true) {
+                        lastCpu = sampleProcessCpu();
+                        try {
+                            Thread.sleep(5_000);
+                        } catch (InterruptedException e) {
+                            return;
+                        }
+                    }
+                },
+                "pwp-heartbeat-cpu");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    /** CPU процесса, % всей машины; -1 — JVM не отдаёт (модуль jdk.management недоступен). */
+    static double sampleProcessCpu() {
         try {
             if (java.lang.management.ManagementFactory.getOperatingSystemMXBean()
                     instanceof com.sun.management.OperatingSystemMXBean os) {

@@ -183,10 +183,20 @@ public final class LobbyHandoff {
         return new Status(stage, settingsApplied && !awaiting, p[0], p[1], error);
     }
 
+    /** Последний записанный отчёт и когда: файл пишем при изменении и раз в 30 с, а не каждую секунду всего матча. */
+    private static MatchHandoff.Status lastWritten;
+
+    private static long lastWrittenAt;
+
     private static void writeStatus() {
+        MatchHandoff.Status st = status();
+        long now = GameClock.realMillis();
+        if (st.equals(lastWritten) && now - lastWrittenAt < 30_000) return;
+        lastWritten = st;
+        lastWrittenAt = now;
         try {
             Path tmp = STATUS.resolveSibling(STATUS.getFileName() + ".tmp");
-            Files.writeString(tmp, status().toJson(GameClock.realMillis()).toString(), StandardCharsets.UTF_8);
+            Files.writeString(tmp, st.toJson(now).toString(), StandardCharsets.UTF_8);
             Files.move(tmp, STATUS, StandardCopyOption.REPLACE_EXISTING);
         } catch (IOException e) {
             com.pwp.api.util.LogOnce.warn(LOG, "lobby-handoff-status", "[LobbyHandoff] cannot write " + STATUS, e);
