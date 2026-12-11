@@ -54,7 +54,15 @@ public class KitPreviewScreen extends Screen implements com.pwp.coreclient.ui.Sc
     private Rect variantArea(Rect col, Rect body, Rect panel) {
         int m = GridGuide.margin(width);
         int w = col.x() - GridGuide.gap(width) - m;
-        return w >= 120 ? Rect.of(m, body.y(), w, body.h()) : panel;
+        // окно ровно такой ширины, какую ему даст DeployKitLayout.variants: уже — оно выйдет за слева-область и закроет
+        // шапку колонки снаряжения («ОСНОВНОЕ ОРУЖИЕ» под плитками), поэтому тесно — поверх панели
+        int need = (int) Math.round(
+                net.minecraft.client.Minecraft.getInstance().getWindow().getGuiScaledWidth()
+                        * com.pwp.coreclient.ui.layout.DeployKitLayout.VARIANT_WINDOW_W);
+        if (w >= Math.max(120, need)) return Rect.of(m, body.y(), w, body.h());
+        // поверх панели — под подписью слота («ОСНОВНОЕ ОРУЖИЕ» и имя ствола остаются видны)
+        int skip = 2 * font.lineHeight + 6;
+        return Rect.of(panel.x(), panel.y() + skip, panel.w(), Math.max(0, panel.h() - skip));
     }
 
     /** Кит из списка предметов инвентаря (как раньше раскладывался по ячейкам). */

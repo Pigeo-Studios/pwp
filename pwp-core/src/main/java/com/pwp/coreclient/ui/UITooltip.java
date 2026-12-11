@@ -73,7 +73,11 @@ public final class UITooltip {
         int bw = w + 2 * pad;
         int bh = h + 2 * pad - Spacing.XXS;
         int tx = UIMath.keepInside(mouseX + Spacing.MD, bw, screenW, Spacing.XS);
-        int ty = UIMath.keepInside(mouseY + Spacing.MD, bh, screenH, Spacing.XS);
+        // не влезает под курсором — над ним (раньше прижималась к низу экрана и закрывала строку подсказок внизу)
+        int below = mouseY + Spacing.MD;
+        int ty = below + bh + Spacing.XS > screenH && mouseY - Spacing.XS - bh >= Spacing.XS
+                ? mouseY - Spacing.XS - bh
+                : UIMath.keepInside(below, bh, screenH, Spacing.XS);
         g.pose().pushPose();
         g.pose().translate(0, 0, 400);
         UIDraw.box(
