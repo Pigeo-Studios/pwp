@@ -9,6 +9,15 @@ PWP_ROOT = Path(__file__).parent.parent.resolve()
 
 async def ensure_infrastructure():
     log.info("[PWP] Проверка инфраструктуры...")
+    if os.name != "nt":
+        # Linux (VPS): MySQL, core и Caddy — службы systemd (tools/vps), запускать их отсюда нельзя.
+        # Ждём core, чтобы первые запросы ботов не падали сразу после рестарта всего набора служб.
+        for _ in range(90):
+            if await _check_health("http://127.0.0.1:8080/api/v1/health"):
+                return
+            await asyncio.sleep(1)
+        log.warning("[PWP] Core Service не ответил за 90 сек — боты стартуют без него и повторят запросы позже")
+        return
 
     if not await _check_port(3306):
         log.info("[PWP] MySQL не запущен. Запускаю...")
