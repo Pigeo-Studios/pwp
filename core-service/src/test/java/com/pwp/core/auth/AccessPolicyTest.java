@@ -85,7 +85,6 @@ class AccessPolicyTest {
         // лаунчер: свои пути, публичное API, справочники
         assertNull(AccessPolicy.denyReason("GET", "/api/v1/launcher/progress", null, ME));
         assertNull(AccessPolicy.denyReason("GET", "/api/v1/launcher/events", null, ME));
-        assertNull(AccessPolicy.denyReason("GET", "/api/v1/auth/profile", null, ME));
         assertNull(AccessPolicy.denyReason("GET", "/api/v1/public/news", null, ME));
         assertNull(AccessPolicy.denyReason("GET", "/api/v1/health", null, ME));
         assertNull(AccessPolicy.denyReason("GET", "/api/v1/kits/faction/usa/Rifleman", null, ME));
@@ -101,6 +100,9 @@ class AccessPolicyTest {
         assertNull(AccessPolicy.denyReason("GET", "/api/v1/xp/" + ME, null, ME));
         // бот и серверы: профиль по Telegram, привязки Discord, муты, адреса серверов
         assertEquals("server only", AccessPolicy.denyReason("GET", "/api/v1/auth/profile-by-tg", null, ME));
+        // профиль по uuid из query (логин, роль, почта) и доверие IP по Telegram — не сессии (аудит 12.2026)
+        assertEquals("server only", AccessPolicy.denyReason("GET", "/api/v1/auth/profile", null, ME));
+        assertEquals("server only", AccessPolicy.denyReason("POST", "/api/v1/auth/confirm-login", "{}", ME));
         assertEquals("server only", AccessPolicy.denyReason("GET", "/api/v1/discord/by-uuid/" + ME, null, ME));
         assertEquals("server only", AccessPolicy.denyReason("GET", "/api/v1/voicemutes", null, ME));
         assertEquals("server only", AccessPolicy.denyReason("GET", "/api/v1/network/status", null, ME));

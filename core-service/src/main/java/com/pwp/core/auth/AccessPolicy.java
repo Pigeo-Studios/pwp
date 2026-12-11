@@ -50,7 +50,7 @@ public final class AccessPolicy {
             p("POST /api/v1/punishments"),
             p("POST /api/v1/discord/(code|link)"),
             // аккаунт через Telegram-бота: регистрация, новый пароль, отвязка и подтверждение IP — только бот
-            p("POST /api/v1/auth/(register|unlink-telegram|confirm-ip)"),
+            p("POST /api/v1/auth/(register|unlink-telegram|confirm-ip|confirm-login)"),
             p("POST /api/v1/auth/tg/.+"),
             // этап 7 беты: «Баг или идея» и события воронки пишут только игровые серверы
             p("POST /api/v1/feedback"),
@@ -65,6 +65,8 @@ public final class AccessPolicy {
             p("(GET|POST) /api/v1/social(/.*)?"),
             // чтение для бота и серверов: профиль по Telegram, привязки Discord, голосовые муты, адреса серверов
             p("GET /api/v1/auth/profile-by-tg"),
+            // профиль по uuid из query (логин, роль, почта): AccessPolicy query не видит — только сервер и бот
+            p("GET /api/v1/auth/profile"),
             p("GET /api/v1/discord/.+"),
             p("GET /api/v1/voicemutes"),
             p("GET /api/v1/network/(status|match-policy)"));

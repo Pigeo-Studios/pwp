@@ -110,6 +110,20 @@ public class AdminController {
             if (!valid.contains(req.role)) {
                 ctx.json(ApiResponse.error("invalid role: " + String.join(", ", valid))); return;
             }
+            // сессия админа: admin/owner выдаёт и снимает только владелец (иначе админ делал себя владельцем);
+            // API-ключ (бот, первичная настройка) — без ограничения
+            String callerUuid = ctx.attribute("adminUuid");
+            if (callerUuid != null) {
+                Player caller = PlayerRepository.findByUuid(callerUuid);
+                Player target = PlayerRepository.findByUuid(req.uuid);
+                boolean callerOwner = caller != null && "owner".equalsIgnoreCase(caller.role);
+                boolean touchesStaff = req.role.equals("admin") || req.role.equals("owner")
+                        || (target != null && target.role != null
+                                && (target.role.equalsIgnoreCase("admin") || target.role.equalsIgnoreCase("owner")));
+                if (touchesStaff && !callerOwner) {
+                    ctx.status(403).json(ApiResponse.error("only owner can grant or revoke admin/owner")); return;
+                }
+            }
             PlayerRepository.setRole(req.uuid, req.role);
             PlayerRepository.log(req.uuid, "role_change", com.pwp.core.auth.ClientIp.of(ctx), "new role: " + req.role + " by " + adminName(ctx));
             ctx.json(ApiResponse.ok("role changed to " + req.role));

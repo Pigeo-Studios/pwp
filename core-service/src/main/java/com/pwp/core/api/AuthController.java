@@ -200,6 +200,8 @@ public class AuthController {
             if (req.uuid == null || req.code == null) {
                 ctx.json(ApiResponse.error("uuid and code required")); return;
             }
+            // код из 6 цифр: кроме лимита по IP — лимит по аккаунту, иначе перебор с разных адресов
+            checkRateLimit(req.uuid.toLowerCase(java.util.Locale.ROOT), "2fa-uuid", 5, config);
             if (!PlayerRepository.validate2faCode(req.uuid, req.code)) {
                 ctx.json(ApiResponse.error("invalid or expired code")); return;
             }
@@ -377,6 +379,9 @@ public class AuthController {
             if (req.login == null || req.password == null || req.telegramId == 0) {
                 ctx.json(ApiResponse.error("login, password and telegram_id required")); return;
             }
+            // проверка пароля: лимит по логину и по Telegram (ключ бота лимит по IP не проходит — иначе перебор)
+            checkRateLimit(req.login.toLowerCase(java.util.Locale.ROOT), "link-tg-login", 5, config);
+            checkRateLimit(String.valueOf(req.telegramId), "link-tg-id", 10, config);
             Player pl = PlayerRepository.findByLogin(req.login);
             if (pl == null) {
                 ctx.json(ApiResponse.error("invalid login or password")); return;
