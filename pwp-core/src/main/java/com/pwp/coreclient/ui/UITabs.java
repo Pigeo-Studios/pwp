@@ -63,8 +63,34 @@ public class UITabs extends UIWidget {
         return labels.size() * (max + 2 * Spacing.LOBBY_TAB_PAD);
     }
 
-    private int tabWidth() {
-        return labels.isEmpty() ? width : width / labels.size();
+    /**
+     * Ширины вкладок раздела: каждой — по подписи, остаток поровну; не влезают все — пропорционально подписям. Так
+     * длинная подпись («Как это работает») не режется «…», пока соседи с запасом (раньше — все равной ширины).
+     */
+    private int[] tabWidths() {
+        int n = labels.size();
+        int[] w = new int[n];
+        if (n == 0) return w;
+        long sum = 0;
+        int[] base = new int[n];
+        for (int i = 0; i < n; i++) {
+            base[i] = font().width(labels.get(i)) + 2 * Spacing.XS;
+            sum += base[i];
+        }
+        int used = 0;
+        for (int i = 0; i < n; i++) {
+            w[i] = sum <= width ? base[i] + (int) ((width - sum) / n) : (int) (base[i] * (long) width / sum);
+            used += w[i];
+        }
+        w[n - 1] += width - used; // остаток округления — последней
+        return w;
+    }
+
+    /** Левый край вкладки {@code i} при ширинах {@code w}. */
+    private int tabStart(int[] w, int i) {
+        int sx = x;
+        for (int k = 0; k < i; k++) sx += w[k];
+        return sx;
     }
 
     /**
@@ -129,9 +155,10 @@ public class UITabs extends UIWidget {
         }
         // тосты экрана обходят вкладки (раньше закрывали «ПРОФИЛЬ» лобби — UX-аудит 30.11)
         UIToast.avoid(bounds());
-        int tw = tabWidth();
+        int[] tws = tabWidths();
         for (int i = 0; i < labels.size(); i++) {
-            int tx = x + i * tw;
+            int tw = tws[i];
+            int tx = tabStart(tws, i);
             Rect tab = Rect.of(tx, y, tw, height);
             boolean hovered = enabled && tab.contains(mouseX, mouseY);
             boolean active = i == selected;
@@ -152,12 +179,18 @@ public class UITabs extends UIWidget {
                 x + width,
                 y + height - 1,
                 UIDraw.fade(Colors.withAlpha(Styles.Glass.HEADER_DIVIDER, 0x33), opacity));
-        int ix = x + Math.round(indicator.value() * tw);
+        // подчёркивание плавно переезжает между вкладками разной ширины
+        float iv = Math.max(0F, Math.min(labels.size() - 1, indicator.value()));
+        int i0 = (int) Math.floor(iv);
+        int i1 = Math.min(labels.size() - 1, i0 + 1);
+        float f = iv - i0;
+        int ix = Math.round(tabStart(tws, i0) * (1F - f) + tabStart(tws, i1) * f);
+        int iw = Math.round(tws[i0] * (1F - f) + tws[i1] * f);
         UIDraw.accentBarH(
                 g,
                 ix,
                 y + height - Spacing.ACCENT_BAR,
-                tw,
+                iw,
                 Spacing.ACCENT_BAR,
                 UIDraw.fade(Styles.Tab.BORDER_ACTIVE, opacity));
     }
@@ -165,7 +198,15 @@ public class UITabs extends UIWidget {
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
         if (!enabled || button != 0 || !isMouseOver(mx, my) || labels.isEmpty()) return false;
-        int index = Math.min(labels.size() - 1, (int) ((mx - x) / tabWidth()));
+        int[] tws = tabWidths();
+        int index = labels.size() - 1;
+        for (int i = 0, edge = x; i < tws.length; i++) {
+            edge += tws[i];
+            if (mx < edge) {
+                index = i;
+                break;
+            }
+        }
         if (navFits()) {
             index = -1;
             for (int i = 0; i < labels.size(); i++) if (navTab(i).contains(mx, my)) index = i;

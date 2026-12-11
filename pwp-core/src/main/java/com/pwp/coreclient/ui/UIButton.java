@@ -167,6 +167,20 @@ public class UIButton extends UIWidget {
         return style == Style.ACTION || style == Style.OUTLINE || style == Style.LINK || style == Style.JOIN || urgent;
     }
 
+    /**
+     * Строки подписи, если она не влезает в одну и кнопка достаточно высока для двух: перенос по словам. {@code null} —
+     * рисуем одной строкой (влезает, кнопка низкая, слово шире кнопки или нужно больше двух строк — тогда «…»).
+     */
+    private java.util.List<String> wrappedLines(net.minecraft.client.gui.Font font, int availW) {
+        if (availW <= 0 || height < 2 * font.lineHeight + 2 || font.width(label) <= availW) return null;
+        String text = label.getString();
+        for (String word : text.split(" +")) {
+            if (font.width(word) > availW) return null;
+        }
+        java.util.List<String> lines = com.pwp.coreclient.ui.layout.TextFit.wrap(text, availW, 0, font::width);
+        return lines.size() == 2 ? lines : null;
+    }
+
     /** Ширина «по контенту»: иконка + подпись + поля. */
     public int preferredWidth() {
         int w = font().width(label) + 2 * Spacing.MD + Spacing.ACCENT_BAR_SELECTED;
@@ -407,6 +421,36 @@ public class UIButton extends UIWidget {
         int iconSize = Spacing.ICON_SIZE;
         boolean showIcon = icon != null && height >= iconSize + 2 * Spacing.XXS && inner.w() > iconSize * 2;
         int iconBlock = showIcon ? iconSize + Spacing.SM : 0;
+        // подпись не влезает рядом с иконкой — иконка (украшение) уступает место тексту, а не режет его «…»
+        if (showIcon && font.width(label) > inner.w() - iconBlock) {
+            showIcon = false;
+            iconBlock = 0;
+        }
+        // длинная подпись в кнопке повыше двух строк — переносится по словам (смысл не режется «…»)
+        java.util.List<String> lines = wrappedLines(font, inner.w() - iconBlock);
+        if (lines != null) {
+            int lh = font.lineHeight;
+            int blockH = lines.size() * lh;
+            int ty = inner.y() + (height - blockH) / 2 + 1;
+            if (showIcon) {
+                UIDraw.icon(g, icon, inner.x(), inner.y() + (height - iconSize) / 2, iconSize, contentIconColor);
+            }
+            int availW = inner.w() - iconBlock;
+            for (String line : lines) {
+                int lw = font.width(line);
+                int lx = inner.x() + iconBlock + align.offset(availW, lw);
+                UIDraw.text(
+                        g,
+                        font,
+                        Component.literal(line).withStyle(label.getStyle()),
+                        lx,
+                        ty,
+                        textColor,
+                        style != Style.ACCENT && !squadStyle());
+                ty += lh;
+            }
+            return;
+        }
         Component shown = UIDraw.ellipsize(font, label, inner.w() - iconBlock);
         int contentW = iconBlock + font.width(shown);
         int startX = inner.x() + align.offset(inner.w(), contentW);

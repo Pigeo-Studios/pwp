@@ -95,21 +95,29 @@ public final class HubTile extends UIWidget {
         Component live = style.live();
         Component sub = live != null ? live : Component.translatable(entry.descKey());
         int subColor = live != null ? PWPTheme.Text.ACCENT : PWPTheme.Text.MUTED;
-        // описание целиком: три строки, если плитка высокая (без «…» посреди фразы), иначе две/одна
-        int maxLines = hero
-                ? 3
-                : r.h() >= 5 * font.lineHeight + 2 * pad + Spacing.XS
-                        ? 3
-                        : r.h() >= 3 * font.lineHeight + 3 * pad ? 2 : 1;
-        List<FormattedCharSequence> lines = UIDraw.wrap(font, sub, textW, maxLines);
+        // описание целиком: сколько строк влезает под названием (до четырёх), без «…» посреди фразы
         int lh = font.lineHeight;
         Component full = style.title();
         if (full == null) full = Component.translatable(entry.titleKey());
         int scale = hero && font.width(full) * 2 <= textW ? 2 : 1;
-        int titleH = (lh - 1) * scale;
+        // длинное название — две строки, а не «Задания и урове…»
+        List<FormattedCharSequence> titleLines =
+                scale == 1 && font.width(full) > textW ? UIDraw.wrap(font, full, textW, 2) : null;
+        int titleH = titleLines != null ? titleLines.size() * lh : (lh - 1) * scale;
+        int room = r.h() - 2 * pad - Spacing.XS - titleH - (hero ? lh + Spacing.XS : 0);
+        int maxLines = Math.max(1, Math.min(hero ? 3 : 4, room / lh));
+        List<FormattedCharSequence> lines = UIDraw.wrap(font, sub, textW, maxLines);
         int y0 = r.bottom() - pad - lines.size() * lh - Spacing.XS - titleH;
-        Component title = UIDraw.ellipsize(font, full, textW / scale);
-        UIDraw.textScaled(g, font, title, r.x() + pad, y0, scale, UIDraw.fade(PWPTheme.Text.HEADING, a), true);
+        if (titleLines != null) {
+            int ty = y0;
+            for (FormattedCharSequence tl : titleLines) {
+                UIDraw.text(g, font, tl, r.x() + pad, ty, UIDraw.fade(PWPTheme.Text.HEADING, a), true);
+                ty += lh;
+            }
+        } else {
+            Component title = UIDraw.ellipsize(font, full, textW / scale);
+            UIDraw.textScaled(g, font, title, r.x() + pad, y0, scale, UIDraw.fade(PWPTheme.Text.HEADING, a), true);
+        }
         int ly = y0 + titleH + Spacing.XS;
         for (FormattedCharSequence line : lines) {
             UIDraw.text(g, font, line, r.x() + pad, ly, UIDraw.fade(subColor, a), true);
