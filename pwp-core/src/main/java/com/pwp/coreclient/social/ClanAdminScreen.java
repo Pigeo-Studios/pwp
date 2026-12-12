@@ -403,8 +403,14 @@ public class ClanAdminScreen extends SocialScreen {
         for (ClanRules.Role x :
                 new ClanRules.Role[] {ClanRules.Role.MEMBER, ClanRules.Role.OFFICER, ClanRules.Role.DEPUTY})
             if (x != role) others.add(x);
-        Rect[] a = Flow.row(r, Spacing.XS, Flow.Justify.START, flex(3 + others.size()));
         boolean muted = sel.mutedUntil() > System.currentTimeMillis();
+        // ширина кнопки — по подписи (раньше поровну: «Исключ…», «Замест…», «Сдела…»)
+        List<Component> labels = new ArrayList<>();
+        labels.add(Component.translatable("pwp_core.clan_admin.kick"));
+        labels.add(Component.translatable(muted ? "pwp_core.clan_admin.unmute" : "pwp_core.clan_admin.mute"));
+        for (ClanRules.Role to : others) labels.add(Component.translatable(to.labelKey()));
+        labels.add(Component.translatable("pwp_core.clan_admin.make_leader"));
+        Rect[] a = Flow.row(r, Spacing.XS, Flow.Justify.START, weights(labels));
         String nick = sel.name();
         opButton(
                         a[0],
@@ -454,7 +460,16 @@ public class ClanAdminScreen extends SocialScreen {
             caption = Component.translatable("pwp_core.clan_admin.restore_hint");
             return;
         }
-        Rect[] a = Flow.row(r, Spacing.XS, Flow.Justify.START, flex(4));
+        Rect[] a = Flow.row(
+                r,
+                Spacing.XS,
+                Flow.Justify.START,
+                weights(List.of(
+                        Component.translatable("pwp_core.clan_admin.reset_text"),
+                        Component.translatable("pwp_core.clan_admin.reset_color"),
+                        Component.translatable(
+                                c.frozen() ? "pwp_core.clan_admin.unfreeze" : "pwp_core.clan_admin.freeze"),
+                        Component.translatable("pwp_core.clan_admin.disband"))));
         opButton(
                 a[0],
                 "reset_text",
@@ -550,9 +565,15 @@ public class ClanAdminScreen extends SocialScreen {
                         false));
     }
 
-    private static int[] flex(int n) {
-        int[] out = new int[n];
-        for (int i = 0; i < n; i++) out[i] = Flow.flex(1);
+    /** Вес гибкой ширины по подписи кнопки: подпись + поля (иконка уступает место тексту, см. UIButton). */
+    private int[] weights(List<Component> labels) {
+        int[] out = new int[labels.size()];
+        for (int i = 0; i < out.length; i++) {
+            // по самому длинному слову: двусловная подпись переносится на две строки (UIButton), слово — нет
+            int longest = 0;
+            for (String word : labels.get(i).getString().split(" +")) longest = Math.max(longest, font.width(word));
+            out[i] = Flow.flex(longest + 2 * Spacing.MD);
+        }
         return out;
     }
 

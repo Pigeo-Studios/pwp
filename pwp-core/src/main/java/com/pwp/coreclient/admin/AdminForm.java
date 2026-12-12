@@ -56,10 +56,11 @@ public final class AdminForm {
         return this;
     }
 
-    /** Строка текста (обрезается «…»), цвет — поставщик (ошибка/предупреждение). */
+    /** Строка текста (длинная переносится на строки ряда), цвет — поставщик (ошибка/предупреждение). */
     public AdminForm text(Supplier<Component> text, IntSupplier color) {
         rows.add(new Row(
-                rowH, (area, r) -> area.place(new Line((g, b) -> label(g, b, text.get(), color.getAsInt())), r)));
+                w -> labelHeight(text.get(), w),
+                (area, r) -> area.place(new Line((g, b) -> label(g, b, text.get(), color.getAsInt())), r)));
         return this;
     }
 
@@ -75,6 +76,8 @@ public final class AdminForm {
                             Font font = font();
                             int y = b.y() + Spacing.XS;
                             for (var line : paragraphLines(text.get(), b.w())) {
+                                // текст вырос после раскладки — не залезать на ряды ниже
+                                if (y + font.lineHeight > b.y() + b.h()) break;
                                 g.drawString(font, line, b.x() + Spacing.XS, y, color.getAsInt(), false);
                                 y += font.lineHeight + 1;
                             }
@@ -94,9 +97,10 @@ public final class AdminForm {
 
     /** Подпись слева, контрол и (необязательно) кнопка «Применить» справа. */
     public AdminForm control(Component label, UIWidget control, UIButton apply) {
-        rows.add(new Row(rowH, (area, r) -> {
-            int ctrlW = Math.max(Spacing.SETTING_CONTROL_MIN_W, Math.min(Spacing.SETTING_CONTROL_MAX_W, r.w() * 2 / 5));
-            int applyW = Math.min(Spacing.BUTTON_WIDTH, r.w() / 5);
+        // длинная подпись переносится на строки, ряд растёт по тексту (раньше «Цена, Coins (0 — не продаётс…»)
+        rows.add(new Row(w -> labelHeight(label, labelWidth(w, apply != null)), (area, r) -> {
+            int ctrlW = ctrlWidth(r.w());
+            int applyW = applyWidth(r.w());
             Rect[] p = apply == null
                     ? Flow.row(r, Spacing.SM, Flow.Justify.START, Flow.flex(1), ctrlW)
                     : Flow.row(r, Spacing.SM, Flow.Justify.START, Flow.flex(1), ctrlW, applyW);
@@ -105,6 +109,20 @@ public final class AdminForm {
             if (apply != null) area.place(apply, buttonBox(p[2]));
         }));
         return this;
+    }
+
+    private static int ctrlWidth(int w) {
+        return Math.max(Spacing.SETTING_CONTROL_MIN_W, Math.min(Spacing.SETTING_CONTROL_MAX_W, w * 2 / 5));
+    }
+
+    private static int applyWidth(int w) {
+        return Math.min(Spacing.BUTTON_WIDTH, w / 5);
+    }
+
+    /** Ширина колонки подписи в ряду «подпись — контрол [— применить]» шириной {@code w} (как {@code Flow.row}). */
+    private static int labelWidth(int w, boolean apply) {
+        int used = ctrlWidth(w) + Spacing.SM + (apply ? applyWidth(w) + Spacing.SM : 0);
+        return Math.max(20, w - used);
     }
 
     /** Ряд кнопок равной ширины. */
@@ -159,10 +177,33 @@ public final class AdminForm {
         return Minecraft.getInstance().font;
     }
 
+    /** Строки подписи в колонке шириной {@code w}: перенос по словам, не больше трёх. */
+    private static List<String> labelLines(Component text, int w) {
+        return com.pwp.coreclient.ui.layout.TextFit.wrap(
+                text.getString(), Math.max(20, w - Spacing.SM), 3, font()::width);
+    }
+
+    private static int labelHeight(Component text, int w) {
+        int lines = Math.max(1, labelLines(text, w).size());
+        return Math.max(rowHeight(), lines * (font().lineHeight + 1) + Spacing.XS * 2);
+    }
+
+    private static int rowHeight() {
+        return Spacing.SETTING_ROW_H;
+    }
+
+    /** Подпись в своей колонке: переносится по словам, лишнее сверх строк ряда — «…» (стиль текста не нужен). */
     private static void label(GuiGraphics g, Rect b, Component text, int color) {
         Font font = font();
-        Component shown = UIDraw.ellipsize(font, text, b.w() - Spacing.SM);
-        UIDraw.text(g, font, shown, b.x() + Spacing.XS, b.y() + (b.h() - font.lineHeight) / 2 + 1, color, false);
+        int lh = font.lineHeight + 1;
+        int maxLines = Math.max(1, (b.h() - Spacing.XS) / lh);
+        List<String> lines = com.pwp.coreclient.ui.layout.TextFit.wrap(
+                text.getString(), Math.max(20, b.w() - Spacing.SM), maxLines, font::width);
+        int y = b.y() + (b.h() - lines.size() * lh + 1) / 2 + 1;
+        for (String line : lines) {
+            g.drawString(font, line, b.x() + Spacing.XS, y, color, false);
+            y += lh;
+        }
     }
 
     /** Кнопка по высоте малой кнопки, по центру ряда. */

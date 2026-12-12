@@ -1210,7 +1210,8 @@ public class PWPClanScreen extends SocialScreen {
             y += bh + group;
         }
         // цвет — заместитель+; роспуск — глава, справа в том же ряду
-        int dw = c.leader() ? bw + Spacing.SM : 0;
+        int dbw = bw; // «Распустить клан» длиннее кнопки — UIButton переносит подпись на две строки
+        int dw = c.leader() ? dbw + Spacing.SM : 0;
         buildColors(Rect.of(r.x(), y, r.w() - dw, bh), c);
         if (!c.leader()) return;
         boolean confirming = confirmUntil > net.minecraft.Util.getMillis() && confirmKey.equals("disband");
@@ -1219,7 +1220,7 @@ public class PWPClanScreen extends SocialScreen {
                                 Component.translatable(confirming ? "pwp_core.clan.confirm" : "pwp_core.clan.disband"),
                                 () -> confirm("disband", () -> send(new ClanData.Disband(), "disband")))
                         .style(UIButton.Style.DANGER),
-                Rect.of(r.right() - bw, y, bw, bh));
+                Rect.of(r.right() - dbw, y, dbw, bh));
     }
 
     /** Цвет тега: 10 образцов, закрытые уровнем — тусклые (номер — {@code ClanLevels.TAG_COLORS}). */
@@ -1227,7 +1228,8 @@ public class PWPClanScreen extends SocialScreen {
         ClientClan.Progress pr = c.progress();
         Font font = Minecraft.getInstance().font;
         int n = com.pwp.api.social.ClanLevels.TAG_COLORS.length;
-        int labelW = Math.min(r.w() / 3, font.width(Component.translatable("pwp_core.clan.tag_color")) + Spacing.SM);
+        int labelW =
+                Math.min(r.w() * 2 / 5, font.width(Component.translatable("pwp_core.clan.tag_color")) + Spacing.SM);
         colorsRect = Rect.of(r.x(), r.y(), labelW, r.h());
         int cell = Math.max(10, Math.min(r.h(), (r.w() - labelW) / n - 2));
         int x = r.x() + labelW;
@@ -1564,14 +1566,13 @@ public class PWPClanScreen extends SocialScreen {
         }
         if (levelRect.w() > 0 && s.clan() != null && tab == Tab.PROGRESS) drawProgress(g, font, s.clan());
         if (colorsRect.w() > 0 && tab == Tab.SETTINGS) {
-            UIDraw.text(
-                    g,
-                    font,
-                    UIDraw.ellipsize(font, Component.translatable("pwp_core.clan.tag_color"), colorsRect.w()),
-                    colorsRect.x(),
-                    colorsRect.y() + (colorsRect.h() - font.lineHeight) / 2 + 1,
-                    PWPTheme.Text.BODY,
-                    false);
+            java.util.List<String> cl = com.pwp.coreclient.ui.layout.TextFit.wrap(
+                    Component.translatable("pwp_core.clan.tag_color").getString(), colorsRect.w(), 2, font::width);
+            int cy = colorsRect.y() + (colorsRect.h() - cl.size() * font.lineHeight) / 2 + 1;
+            for (String line : cl) {
+                g.drawString(font, line, colorsRect.x(), cy, PWPTheme.Text.BODY, false);
+                cy += font.lineHeight;
+            }
         }
         if (policyLabelRect.w() > 0 && tab == Tab.SETTINGS) {
             Component t = Component.translatable("pwp_core.clan.set.min_level", minLevelDraft);

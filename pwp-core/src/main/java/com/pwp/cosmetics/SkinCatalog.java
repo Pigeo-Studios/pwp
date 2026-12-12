@@ -73,7 +73,16 @@ public final class SkinCatalog {
                 String id = str(s, "skinId");
                 if (id.isEmpty()) continue;
                 String mp = str(s, "modelPath");
-                d.put(id, new Def(id, str(s, "slotType"), str(s, "weaponTag"), mp, str(s, "name")));
+                // имя: имена на языках из каталога (JSON, клиент выберет язык — CosmeticBadges.title), иначе name
+                String names = str(s, "namesJson");
+                d.put(
+                        id,
+                        new Def(
+                                id,
+                                str(s, "slotType"),
+                                str(s, "weaponTag"),
+                                mp,
+                                names.isBlank() ? str(s, "name") : names));
                 if (!mp.isEmpty()) map.put(id, mp);
             }
             defs = Collections.unmodifiableMap(d);

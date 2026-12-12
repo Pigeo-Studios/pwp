@@ -12,8 +12,8 @@ import com.pigeostudios.pwp.warfare.squad.SquadActions;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import com.pwp.api.net.Net;
 import com.pwp.api.net.Validate;
-import com.pwp.api.security.AccessLevel;
 import com.pwp.api.security.ModerationInput;
+import com.pwp.api.security.StaffPerm;
 import com.pwp.coreclient.network.data.AdminAction;
 import com.pwp.coreclient.network.data.ModerationAction;
 import java.util.function.Function;
@@ -68,7 +68,7 @@ public final class PlayerAdminPackets {
     }
 
     private static void run(ServerPlayer s, String action, String target, Function<ServerPlayer, String> body) {
-        AdminAction.runLocal(s, action, AccessLevel.ADMIN, target, () -> {
+        AdminAction.runLocal(s, action, StaffPerm.MATCH_CONTROL, target, () -> {
             if (!ModerationInput.validName(target)) return ERR_OFFLINE;
             ServerPlayer t = s.server.getPlayerList().getPlayerByName(target);
             return t == null ? ERR_OFFLINE : body.apply(t);

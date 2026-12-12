@@ -254,6 +254,18 @@ public class ClanController {
             reply(ctx, ClanRepository.setColor(uuid, color), Map.of());
         });
 
+        app.post("/api/v1/clans/style", ctx -> {
+            JsonObject o = CommunityController.body(ctx.body());
+            String uuid = CommunityController.uuid(str(o, "uuid"));
+            reply(ctx, ClanRepository.setStyle(uuid, str(o, "style")), Map.of());
+        });
+
+        app.post("/api/v1/clans/emblem", ctx -> {
+            JsonObject o = CommunityController.body(ctx.body());
+            String uuid = CommunityController.uuid(str(o, "uuid"));
+            reply(ctx, ClanRepository.setEmblem(uuid, str(o, "emblem")), Map.of());
+        });
+
         app.post("/api/v1/clans/challenge", ctx -> {
             JsonObject o = CommunityController.body(ctx.body());
             String uuid = CommunityController.uuid(str(o, "uuid"));

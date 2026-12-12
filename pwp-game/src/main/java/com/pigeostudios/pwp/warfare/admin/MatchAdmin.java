@@ -10,8 +10,8 @@ import com.pigeostudios.pwp.warfare.layout.StartGate;
 import com.pigeostudios.pwp.warfare.match.AdminInput;
 import com.pigeostudios.pwp.warfare.network.PacketHandler;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
-import com.pwp.api.security.AccessLevel;
 import com.pwp.api.security.PwpPermissions;
+import com.pwp.api.security.StaffPerm;
 import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -105,7 +105,7 @@ public final class MatchAdmin {
                         "pwpwarfare.admin.match.blocked_chat", d.errors().size())
                 .withStyle(ChatFormatting.RED);
         for (ServerPlayer p : level.getServer().getPlayerList().getPlayers()) {
-            if (PwpPermissions.has(p, AccessLevel.ADMIN)) p.sendSystemMessage(msg);
+            if (PwpPermissions.has(p, StaffPerm.MATCH_CONTROL)) p.sendSystemMessage(msg);
         }
     }
 

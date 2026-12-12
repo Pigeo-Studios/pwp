@@ -149,6 +149,28 @@ public final class CoreApi {
         return post("/api/v1/launcher/ban", map("target", target, "reason", reason, "duration", duration));
     }
 
+    /** Бан из панели персонала: кто банит и категория шаблона (номер дела — поле {@code case} ответа). */
+    public static CompletableFuture<JsonObject> banPlayer(
+            String target, String reason, String duration, String adminUuid, String category) {
+        return post(
+                "/api/v1/launcher/ban",
+                map(
+                        "target",
+                        target,
+                        "reason",
+                        reason,
+                        "duration",
+                        duration,
+                        "adminUuid",
+                        adminUuid == null ? "" : adminUuid,
+                        "category",
+                        category == null ? "" : category));
+    }
+
+    public static CompletableFuture<JsonObject> unbanPlayer(String target, String adminUuid) {
+        return post("/api/v1/launcher/unban", map("target", target, "adminUuid", adminUuid == null ? "" : adminUuid));
+    }
+
     public static CompletableFuture<JsonObject> unbanPlayer(String target) {
         return post("/api/v1/launcher/unban", map("target", target));
     }
@@ -347,6 +369,99 @@ public final class CoreApi {
         return get("/api/v1/player/" + enc(uuid) + "/role");
     }
 
+    // ====== ПЕРСОНАЛ (docs/STAFF_PLAN.md) ======
+
+    /** Переопределения таблицы прав: {@code {data:{overrides:{id: ROLE}}}}. */
+    public static CompletableFuture<JsonObject> staffPermissions() {
+        return get("/api/v1/staff/permissions");
+    }
+
+    /** Таблица прав с отметками для панели «Права». */
+    public static CompletableFuture<JsonObject> staffPermissionTable() {
+        return get("/api/v1/admin/staff/permissions");
+    }
+
+    /** Переопределить право ({@code role} пусто — вернуть умолчание). */
+    public static CompletableFuture<JsonObject> setStaffPermission(String perm, String role, String by) {
+        return post("/api/v1/admin/staff/permissions", map("perm", perm, "role", role, "by", by));
+    }
+
+    /** Строка общего журнала персонала (фоновая отправка, ответ не нужен). */
+    public static CompletableFuture<JsonObject> staffAudit(JsonObject entry) {
+        return post("/api/v1/staff/audit", entry);
+    }
+
+    public static CompletableFuture<JsonObject> staffAuditList(String actor, String target, int limit) {
+        return get("/api/v1/admin/staff/audit?limit=" + limit
+                + (actor == null || actor.isEmpty() ? "" : "&actor=" + enc(actor))
+                + (target == null || target.isEmpty() ? "" : "&target=" + enc(target)));
+    }
+
+    /** Итог смены исполнителя за сутки (по ключу API — исполнитель {@code actor}, uuid игрока). */
+    public static CompletableFuture<JsonObject> staffSummary(String actor) {
+        return get("/api/v1/admin/staff/summary?actor=" + enc(actor));
+    }
+
+    /** Роль персонала в core (user|helper|moderator|admin|owner); право проверяет core по ключу/роли. */
+    public static CompletableFuture<JsonObject> setRole(String uuid, String role) {
+        JsonObject o = new JsonObject();
+        o.addProperty("uuid", uuid);
+        o.addProperty("role", role);
+        return post("/api/v1/admin/set-role", o);
+    }
+
+    /** Карточка игрока (роль, бан, донат-тир, онлайн, античит). */
+    public static CompletableFuture<JsonObject> staffPlayerCard(String uuid) {
+        return get("/api/v1/admin/player/" + enc(uuid) + "/card");
+    }
+
+    public static CompletableFuture<JsonObject> staffNotes(String uuid) {
+        return get("/api/v1/admin/player/" + enc(uuid) + "/notes");
+    }
+
+    public static CompletableFuture<JsonObject> addStaffNote(String uuid, String text, String by) {
+        return post("/api/v1/admin/player/" + enc(uuid) + "/notes", map("text", text, "by", by));
+    }
+
+    /** Следующая ступень шаблона по истории игрока. */
+    public static CompletableFuture<JsonObject> staffSuggest(String uuid, String template) {
+        return get("/api/v1/admin/player/" + enc(uuid) + "/suggest?template=" + enc(template));
+    }
+
+    /** Поиск аккаунта по нику/логину (для карточки офлайн-игрока). */
+    public static CompletableFuture<JsonObject> staffFindUser(String query) {
+        return post("/api/v1/admin/find-user", map("query", query));
+    }
+
+    /** Выдача из каталога: {kind, target, item?, amount?, reason, by}. Повтор с тем же ключом — без второй выдачи. */
+    public static CompletableFuture<JsonObject> staffGrant(JsonObject body, String idemKey) {
+        return send("POST", "/api/v1/admin/grant", body, idemKey);
+    }
+
+    /** «Передать старшему»: обращение {@code id} уходит в очередь модераторов. */
+    public static CompletableFuture<JsonObject> escalateReport(long id, String by) {
+        JsonObject o = new JsonObject();
+        com.google.gson.JsonArray ids = new com.google.gson.JsonArray();
+        ids.add(id);
+        o.add("ids", ids);
+        o.addProperty("by", by);
+        return post("/api/v1/admin/reports/escalate", o);
+    }
+
+    /** «Создать»: предмет каталога с именами на языках ({@code CatalogNames}), сразу доступен выдаче. */
+    public static CompletableFuture<JsonObject> staffCreateItem(JsonObject body) {
+        return post("/api/v1/admin/grant/item", body);
+    }
+
+    public static CompletableFuture<JsonObject> staffRevoke(JsonObject body) {
+        return post("/api/v1/admin/revoke", body);
+    }
+
+    /** Что можно выдать: предметы каталога с именами на языках, тиры, роли. */
+    public static CompletableFuture<JsonObject> staffGrantCatalog() {
+        return get("/api/v1/admin/grant/catalog");
+    }
+
     // ====== NETWORK ======
 
     public static CompletableFuture<JsonObject> getMatchPolicy() {
@@ -496,6 +611,19 @@ public final class CoreApi {
     }
 
     /** Запись в историю наказаний: type KICK|WARN|MUTE|TEAMKILL|AFK; minutes может быть null. */
+    /** Наказание с категорией шаблона (PunishTemplates); ответ — {@code {data:{case}}}, номер дела. */
+    public static CompletableFuture<JsonObject> recordPunishment(
+            String uuid, String type, String reason, String adminUuid, Integer minutes, String category) {
+        JsonObject o = new JsonObject();
+        o.addProperty("uuid", uuid);
+        o.addProperty("type", type);
+        o.addProperty("reason", reason == null ? "" : reason);
+        if (adminUuid != null) o.addProperty("adminUuid", adminUuid);
+        if (minutes != null) o.addProperty("minutes", minutes);
+        if (category != null && !category.isEmpty()) o.addProperty("category", category);
+        return post("/api/v1/punishments", o);
+    }
+
     public static CompletableFuture<JsonObject> recordPunishment(
             String uuid, String type, String reason, String adminUuid, Integer minutes) {
         JsonObject o = new JsonObject();
@@ -905,6 +1033,13 @@ public final class CoreApi {
 
     private static JsonObject parse(String method, String path, HttpResponse<String> response) {
         int code = response.statusCode();
+        if (code >= 400 && code < 500 && code != 408 && code != 429) {
+            // Деловой отказ (400 мусор, 403 нет права, 404, 409) — не «core недоступен»: вызывающий видит
+            // success:false, текст ошибки и код в поле HTTP_STATUS. null — сеть, тайм-аут, 5xx, 408 и 429 (их повторяет
+            // Retry).
+            LOG.warn("Core API {} {} вернул {}: {}", method, path, code, response.body());
+            return refusal(code, response.body());
+        }
         if (code != 200 && code != 201) {
             LOG.warn("Core API {} {} вернул {}: {}", method, path, code, response.body());
         }
@@ -950,11 +1085,33 @@ public final class CoreApi {
         return out;
     }
 
-    /** HTTP-код отказа core (403, 404 …) или 0 — успех либо core недоступен. */
+    /** Поле ответа с HTTP-кодом делового отказа (4xx); в ответах 200 его нет. */
+    public static final String HTTP_STATUS = "httpStatus";
+
+    /** HTTP-код отказа core (403, 429 …) или 0: ответ успешный либо core не ответил вовсе (null). */
     public static int httpStatus(JsonObject response) {
-        return response != null && response.has("httpStatus")
-                ? response.get("httpStatus").getAsInt()
-                : 0;
+        if (response == null || !response.has(HTTP_STATUS)) return 0;
+        try {
+            return response.get(HTTP_STATUS).getAsInt();
+        } catch (RuntimeException e) {
+            LOG.warn("Core API: поле {} не число", HTTP_STATUS, e);
+            return 0;
+        }
+    }
+
+    /** Отказ 4xx как ответ {@code success:false}: тело core, если это JSON-объект, иначе пустое, + код. */
+    static JsonObject refusal(int code, String body) {
+        JsonObject o = null;
+        try {
+            o = body == null || body.isBlank() ? null : GSON.fromJson(body, JsonObject.class);
+        } catch (JsonParseException e) {
+            LOG.debug("Core API: тело отказа {} не JSON", code, e);
+        }
+        if (o == null) o = new JsonObject();
+        o.addProperty("success", false);
+        if (!o.has("error")) o.addProperty("error", "http " + code);
+        o.addProperty(HTTP_STATUS, code);
+        return o;
     }
 
     static JsonObject map(Object... keysValues) {

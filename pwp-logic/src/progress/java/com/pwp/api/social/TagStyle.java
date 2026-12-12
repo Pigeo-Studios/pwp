@@ -171,6 +171,24 @@ public record TagStyle(Effect effect, int c1, int c2, Frame frame) {
         return null;
     }
 
+    /**
+     * Вид, который показывать клану этого уровня: сохранённый, если он ещё разрешён, иначе один цвет — старый номер,
+     * если он открыт, или обычный. Уровень мог упасть (выключили уровни, поменяли пороги), награда — истечь: показ не
+     * должен давать того, что сейчас поставить нельзя.
+     */
+    public static TagStyle shown(
+            String raw,
+            int legacyColor,
+            int level,
+            SocialConfig c,
+            boolean seasonTop,
+            boolean cupHolder,
+            boolean animatedAllowed) {
+        TagStyle s = parse(raw, legacyColor);
+        if (deny(s, level, c, seasonTop, cupHolder, animatedAllowed) == null) return s;
+        return solid(ClanLevels.colorAllowed(legacyColor, level, c) ? legacyColor : 0);
+    }
+
     /** Участвует ли второй цвет (градиент, пульс и перелив по двум цветам). */
     public boolean usesSecondColor() {
         return effect == Effect.GRADIENT || effect == Effect.PULSE || effect == Effect.SHIMMER;

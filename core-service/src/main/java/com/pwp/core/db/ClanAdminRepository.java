@@ -150,7 +150,7 @@ public final class ClanAdminRepository {
                     tellHeads(c, clanId, "reset_text", tag, reason, now);
                 }
                 case RESET_COLOR -> {
-                    ClanRepository.update(c, "UPDATE clans SET tag_color = 0 WHERE id = ?", clanId);
+                    ClanRepository.update(c, "UPDATE clans SET tag_color = 0, tag_style = '', emblem = '' WHERE id = ?", clanId);
                     ClanRepository.history(c, clanId, "admin_reset_color", ACTOR, "", reason, now);
                     tellHeads(c, clanId, "reset_color", tag, reason, now);
                 }
@@ -290,7 +290,7 @@ public final class ClanAdminRepository {
         return switch (role.toLowerCase(java.util.Locale.ROOT)) {
             case "owner" -> Level.OWNER;
             case "admin" -> Level.ADMIN;
-            case "moderator" -> Level.MODERATOR;
+            case "moderator", "support" -> Level.MODERATOR;
             default -> null;
         };
     }

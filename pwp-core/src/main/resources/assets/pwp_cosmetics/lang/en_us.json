@@ -198,7 +198,7 @@
     "pwp_cosmetics.caseadmin.items": "Contents: grade — click to change, weight — −/+",
     "pwp_cosmetics.caseadmin.catalog": "Catalog — click to add",
     "pwp_cosmetics.caseadmin.empty": "Add items from the catalog on the right",
-    "pwp_cosmetics.caseadmin.summary": "%s items · salvage returns ~%s%% of the price",
+    "pwp_cosmetics.caseadmin.summary": "%s items · salvage ~%s%% of price",
     "pwp_cosmetics.caseadmin.saved": "Case saved",
     "pwp_cosmetics.caseadmin.footer": "Players see the same odds. Keep salvage ≤ 25%.",
     "pwp_cosmetics.case.error.id": "Bad case id",

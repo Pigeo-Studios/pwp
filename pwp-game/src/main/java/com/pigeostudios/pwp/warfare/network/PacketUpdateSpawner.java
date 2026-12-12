@@ -1,7 +1,6 @@
 package com.pigeostudios.pwp.warfare.network;
 
 import com.pigeostudios.pwp.warfare.block.VehicleSpawnerBlockEntity;
-import com.pwp.api.security.PwpPermissions;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
@@ -42,8 +41,7 @@ public class PacketUpdateSpawner {
     public static void handle(PacketUpdateSpawner msg, Supplier<Context> ctx) {
         ctx.get().enqueueWork(() -> {
             ServerPlayer player = ctx.get().getSender();
-            if (player != null
-                    && PwpPermissions.isAdmin(player)
+            if (EditorAudit.allowed(player, "spawner.update", msg.pos.toShortString())
                     && player.level().getBlockEntity(msg.pos) instanceof VehicleSpawnerBlockEntity spawner) {
                 spawner.respawnTimeSettings = msg.respawnTime;
                 spawner.initialTimeSettings = msg.initialTime;
@@ -52,6 +50,7 @@ public class PacketUpdateSpawner {
                 spawner.setChanged();
                 player.level().sendBlockUpdated(msg.pos, spawner.getBlockState(), spawner.getBlockState(), 3);
                 spawner.syncToWorldData();
+                EditorAudit.ok(player, "spawner.update", msg.pos.toShortString() + " " + msg.vehicleId);
             }
         });
         ctx.get().setPacketHandled(true);

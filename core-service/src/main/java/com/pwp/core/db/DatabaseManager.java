@@ -237,6 +237,16 @@ public class DatabaseManager {
             for (String sql : com.pwp.core.holiday.HolidayRepository.TABLES) {
                 try { s.execute(sql); } catch (Exception e) { migrationFailed(e); }
             }
+            // персонал (docs/STAFF_PLAN.md): переопределения прав, журнал игры и сайта, заметки о игроке
+            for (String sql : com.pwp.core.staff.StaffRepository.TABLES) {
+                try { s.execute(sql); } catch (Exception e) { migrationFailed(e); }
+            }
+            // категория наказания (шаблон лестницы PunishTemplates): повтор по категории — строже
+            // имена предмета каталога на языках (выдача без кода, docs/STAFF_PLAN.md §6)
+            migrateAddColumn(s, "skin_definitions", "names_json",
+                    "ALTER TABLE skin_definitions ADD COLUMN names_json TEXT DEFAULT NULL");
+            migrateAddColumn(s, "punishment_history", "category",
+                    "ALTER TABLE punishment_history ADD COLUMN category VARCHAR(24) DEFAULT NULL AFTER type");
             // кейсы (docs/SKINS_CASES_PLAN.md): у экземпляра предмета — номер, износ, узор, счётчик, гравировка,
             // откуда выпал и мягкое «распылено» (история остаётся, Арсенал видит только salvaged_at IS NULL)
             for (String[] col : PLAYER_COSMETICS_CASE_COLUMNS) {

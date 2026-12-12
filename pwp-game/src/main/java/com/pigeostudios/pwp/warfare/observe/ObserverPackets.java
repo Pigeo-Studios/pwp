@@ -2,7 +2,7 @@ package com.pigeostudios.pwp.warfare.observe;
 
 import com.pwp.api.net.Net;
 import com.pwp.api.net.Validate;
-import com.pwp.api.security.AccessLevel;
+import com.pwp.api.security.StaffPerm;
 import com.pwp.coreclient.network.data.AdminAction;
 import com.pwp.coreclient.network.data.ModerationAction;
 import java.util.ArrayList;
@@ -73,7 +73,7 @@ public final class ObserverPackets {
             AdminAction.runLocal(
                     sender,
                     ModerationAction.SPECTATE,
-                    AccessLevel.MODERATOR,
+                    StaffPerm.OBSERVE,
                     target.isEmpty() ? "free camera" : target,
                     () -> ModerationAction.watch(sender, target));
         }

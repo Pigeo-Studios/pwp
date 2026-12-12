@@ -84,7 +84,9 @@ public final class PWPChrome {
         int ty = bar.y() + (bar.h() - font.lineHeight) / 2 + 1;
         int rightEdge = w - m;
         if (right != null) {
-            Component r = UIDraw.ellipsize(font, right, Math.max(0, (w - 2 * m) / 3));
+            // название экрана справа важнее подзаголовка проекта: ему вся полоса правее логотипа (раньше — треть
+            // ширины, «Косметика — каталог и выд…»), подзаголовок берёт остаток или уступает
+            Component r = UIDraw.ellipsize(font, right, Math.max(0, rightEdge - sx - Spacing.LG));
             int rw = font.width(r);
             UIDraw.text(g, font, r, rightEdge - rw, ty, UIDraw.fade(PWPTheme.Text.MUTED, opacity), false);
             rightEdge -= rw + Spacing.LG;

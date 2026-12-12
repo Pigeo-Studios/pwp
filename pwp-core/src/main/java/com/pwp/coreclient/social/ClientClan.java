@@ -143,9 +143,21 @@ public final class ClientClan {
             List<Quest> quests,
             List<FeedLine> feed,
             boolean discord,
-            List<ChallengeRow> challenges) {
-        public static final Progress NONE =
-                new Progress(false, 0, 1, 0, -1, 1000, 0, 2, 1, false, 200, List.of(), List.of(), false, List.of());
+            List<ChallengeRow> challenges,
+            String tagStyle,
+            String emblem) {
+        public static final Progress NONE = new Progress(
+                false, 0, 1, 0, -1, 1000, 0, 2, 1, false, 200, List.of(), List.of(), false, List.of(), "", "");
+
+        /** Вид тега (core уже отдал разрешённый уровнем; старый core — один цвет {@code tagColor}). */
+        public com.pwp.api.social.TagStyle style() {
+            return com.pwp.api.social.TagStyle.parse(tagStyle, tagColor);
+        }
+
+        /** Герб клана (пусто у старого core — герб по умолчанию). */
+        public com.pwp.api.social.ClanEmblem emblemParts() {
+            return com.pwp.api.social.ClanEmblem.parse(emblem);
+        }
 
         /** Доля пути к следующему уровню (на последнем — 1). */
         public float toNext() {
@@ -472,7 +484,9 @@ public final class ClientClan {
                 quests,
                 feed,
                 bool(c, "discord"),
-                ch);
+                ch,
+                str(c, "tagStyle"),
+                str(c, "emblem"));
     }
 
     private static Manage manage(JsonObject c) {
@@ -600,7 +614,9 @@ public final class ClientClan {
                         true,
                         List.of(
                                 new ChallengeRow(31, true, "SPN", 1010, 5, "PENDING", 0),
-                                new ChallengeRow(32, false, "RU1", 1066, 10, "ACCEPTED", 7))),
+                                new ChallengeRow(32, false, "RU1", 1066, 10, "ACCEPTED", 7)),
+                        "SHIMMER:2:4:ANGLE",
+                        "shield:wolf:1:2"),
                 new Manage(
                         longNames
                                 ? "Тренировка в пятницу в 20:00, голос обязателен, сбор в лобби у таблицы отрядов заранее"

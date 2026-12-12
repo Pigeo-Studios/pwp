@@ -2,7 +2,6 @@ package com.pigeostudios.pwp.warfare.network;
 
 import com.pigeostudios.pwp.warfare.menu.KitEditorMenu;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
-import com.pwp.api.security.PwpPermissions;
 import java.util.*;
 import java.util.function.Supplier;
 import net.minecraft.network.FriendlyByteBuf;
@@ -110,8 +109,7 @@ public class PacketSaveKit {
     public static void handle(PacketSaveKit msg, Supplier<Context> ctx) {
         ctx.get().enqueueWork(() -> {
             ServerPlayer player = ctx.get().getSender();
-            if (player != null
-                    && PwpPermissions.isAdmin(player)
+            if (EditorAudit.allowed(player, "kit.save", msg.team + "/" + msg.kitName)
                     && player.containerMenu instanceof KitEditorMenu menu) {
                 WarfareWorldData data = WarfareWorldData.get(player.serverLevel());
                 WarfareWorldData.KitInfo kit =
@@ -141,6 +139,9 @@ public class PacketSaveKit {
                             PacketRequestKitMenu.sendKitMenu(p, data);
                         }
                     }
+                    EditorAudit.ok(player, "kit.save", msg.team + "/" + msg.kitName);
+                } else {
+                    EditorAudit.failed(player, "kit.save", msg.team + "/" + msg.kitName, "kit_not_found");
                 }
             }
         });

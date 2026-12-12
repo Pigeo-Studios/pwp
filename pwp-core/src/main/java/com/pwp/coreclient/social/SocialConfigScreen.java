@@ -249,12 +249,12 @@ public class SocialConfigScreen extends SocialScreen {
                     ctl,
                     Spacing.XS,
                     Flow.Justify.START,
-                    Flow.flex(2),
                     Flow.flex(1),
                     Flow.flex(1),
                     Flow.flex(1),
                     Flow.flex(1),
-                    Flow.flex(2));
+                    Flow.flex(1),
+                    Flow.flex(3)); // «По умолчанию (N)» — длинная подпись, ей места больше
             stepButton(a[1], "−" + big, f, v - big);
             stepButton(a[2], "−1", f, v - 1);
             stepButton(a[3], "+1", f, v + 1);

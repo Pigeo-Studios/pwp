@@ -108,6 +108,16 @@ public class ReportController {
             ctx.json(ApiResponse.ok(Map.of("count", ReportRepository.claim(ids(o), by, System.currentTimeMillis()))));
         });
 
+        // «Передать старшему» (tickets.escalate): помощник отдаёт дело модератору — метка в claimed_by,
+        // очередь старших на сайте и в F6 — по префиксу ReportRepository.ESCALATED
+        app.post("/api/v1/admin/reports/escalate", ctx -> {
+            JsonObject o = CommunityController.body(ctx.body());
+            String by = CommunityController.clip(str(o, "by"), 24);
+            ctx.json(ApiResponse.ok(Map.of(
+                    "count",
+                    ReportRepository.claim(ids(o), ReportRepository.ESCALATED + by, System.currentTimeMillis()))));
+        });
+
         app.post("/api/v1/admin/inbox/claim", ctx -> {
             JsonObject o = CommunityController.body(ctx.body());
             Set<String> uuids = new LinkedHashSet<>();

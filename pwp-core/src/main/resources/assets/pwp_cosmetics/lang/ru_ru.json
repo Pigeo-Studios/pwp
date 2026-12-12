@@ -198,7 +198,7 @@
     "pwp_cosmetics.caseadmin.items": "Содержимое: ступень — клик меняет, вес — −/+",
     "pwp_cosmetics.caseadmin.catalog": "Каталог — клик добавляет",
     "pwp_cosmetics.caseadmin.empty": "Добавь предметы из каталога справа",
-    "pwp_cosmetics.caseadmin.summary": "Предметов: %s · распыление вернёт ~%s%% цены",
+    "pwp_cosmetics.caseadmin.summary": "Предметов: %s · распыление ~%s%% цены",
     "pwp_cosmetics.caseadmin.saved": "Кейс сохранён",
     "pwp_cosmetics.caseadmin.footer": "Игроки видят те же шансы. Распыление держи ≤ 25 %.",
     "pwp_cosmetics.case.error.id": "Неверный id кейса",

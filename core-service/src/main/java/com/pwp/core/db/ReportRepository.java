@@ -295,6 +295,9 @@ public final class ReportRepository {
         return n;
     }
 
+    /** Метка «передано старшему» в {@code claimed_by}: {@code escalated:<кто передал>}. */
+    public static final String ESCALATED = "escalated:";
+
     /** «Беру в работу» ({@code by} пустой — отпустить). */
     public static int claim(Collection<Long> ids, String by, long now) throws SQLException {
         int n = 0;

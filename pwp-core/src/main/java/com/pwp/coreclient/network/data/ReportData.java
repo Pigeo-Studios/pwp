@@ -7,8 +7,8 @@ import com.pwp.api.core.CoreApi;
 import com.pwp.api.moderation.TicketRules;
 import com.pwp.api.net.Net;
 import com.pwp.api.net.Validate;
-import com.pwp.api.security.AccessLevel;
 import com.pwp.api.security.PwpPermissions;
+import com.pwp.api.security.StaffPerm;
 import com.pwp.api.util.ServerThread;
 import com.pwp.coreserver.community.ReportService;
 import com.pwp.coreserver.community.TicketInbox;
@@ -45,7 +45,7 @@ public final class ReportData {
     private ReportData() {}
 
     private static boolean staff(ServerPlayer p) {
-        return PwpPermissions.has(p, AccessLevel.MODERATOR);
+        return PwpPermissions.has(p, StaffPerm.TICKETS_VIEW);
     }
 
     private static JsonObject denied() {
@@ -294,10 +294,11 @@ public final class ReportData {
     private static void act(
             ServerPlayer sender,
             String action,
+            StaffPerm perm,
             String details,
             String status,
             java.util.function.Supplier<CompletableFuture<JsonObject>> call) {
-        AdminAction.runLocal(sender, action, AccessLevel.MODERATOR, details, () -> {
+        AdminAction.runLocal(sender, action, perm, details, () -> {
             ServerThread.thenForPlayer(call.get(), sender, (online, resp) -> {
                 if (!CoreApi.isSuccess(resp)) {
                     JsonObject o = new JsonObject();
@@ -336,6 +337,7 @@ public final class ReportData {
             act(
                     sender,
                     ACTION_CLAIM,
+                    StaffPerm.TICKETS_REPLY,
                     ids + (take ? " take" : " release"),
                     REPORTS_TYPE,
                     () -> CoreApi.claimReports(ids, by));
@@ -363,6 +365,7 @@ public final class ReportData {
             act(
                     sender,
                     ACTION_REPLY,
+                    StaffPerm.TICKETS_REPLY,
                     ids + " " + text,
                     REPORTS_TYPE,
                     () -> CoreApi.replyReports(ids, sender.getGameProfile().getName(), text));
@@ -392,6 +395,7 @@ public final class ReportData {
             act(
                     sender,
                     ACTION_RESOLVE,
+                    StaffPerm.TICKETS_RESOLVE,
                     ids + " " + verdict + " " + text,
                     REPORTS_TYPE,
                     () -> CoreApi.resolveReports(ids, sender.getGameProfile().getName(), verdict, text));

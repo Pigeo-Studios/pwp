@@ -92,6 +92,11 @@ public final class ChatGuard {
         MUTED.put(player, GameClock.realMillis() + minutes * 60_000L);
     }
 
+    /** Снять мут чата досрочно (действие персонала «unmute»). */
+    public static boolean unmute(java.util.UUID player) {
+        return MUTED.remove(player) != null;
+    }
+
     public static void forget(ServerPlayer player) {
         RATE.forget(player.getStringUUID());
     }

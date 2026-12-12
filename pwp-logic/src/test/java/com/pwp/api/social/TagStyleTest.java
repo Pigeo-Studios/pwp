@@ -167,4 +167,26 @@ class TagStyleTest {
             assertFalse(f.open.isEmpty() || f.close.isEmpty(), f.name());
         }
     }
+
+    @Test
+    void shownFallsBackWhenLevelDropped() {
+        String grad = new TagStyle(Effect.GRADIENT, 1, 2, Frame.SQUARE).encode();
+        assertEquals(
+                Effect.GRADIENT,
+                TagStyle.shown(grad, 1, 5, ON, false, false, true).effect());
+        // уровень упал ниже градиента — один цвет, старый номер открыт
+        TagStyle low = TagStyle.shown(grad, 1, 4, ON, false, false, true);
+        assertEquals(Effect.SOLID, low.effect());
+        assertEquals(1, low.c1());
+        // награда истекла — тоже откат
+        String gold = new TagStyle(Effect.SEASON_GOLD, 0, 0, Frame.SQUARE).encode();
+        assertEquals(
+                Effect.SOLID,
+                TagStyle.shown(gold, 0, 10, ON, false, false, true).effect());
+        assertEquals(
+                Effect.SEASON_GOLD,
+                TagStyle.shown(gold, 0, 10, ON, true, false, true).effect());
+        // пусто — старый цвет; старый цвет не открыт — обычный
+        assertEquals(0, TagStyle.shown("", 9, 1, ON, false, false, true).c1());
+    }
 }

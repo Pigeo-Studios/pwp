@@ -140,6 +140,9 @@ public class CoreApplication {
         new ProgressController(app);
         new com.pwp.core.api.CosmeticAdminController(app); // этап 8: Арсенал, выдача косметики админом
         new com.pwp.core.holiday.HolidayController(app); // праздничные события (docs/HOLIDAY_EVENTS_PLAN.md)
+        new com.pwp.core.staff.StaffController(app); // персонал: права, журнал, заметки (docs/STAFF_PLAN.md)
+        com.pwp.core.staff.StaffController.install(app);
+        new com.pwp.core.staff.GrantController(app); // выдача без кода: каталог, выдать/забрать, «Создать»
         // праздник — единственный источник: события core в БД (HolidayService), GET /api/v1/public/season — там же;
         // рост общей цели — событие season через EventHub, начало и конец праздника — EventWatch
         com.pwp.core.holiday.HolidayService.publisher = com.pwp.core.events.EventHub.INSTANCE::publish;

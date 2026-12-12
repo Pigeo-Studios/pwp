@@ -45,9 +45,11 @@ public class AdminController {
             }
             Map<String, Object> m = new HashMap<>();
             m.put("uuid", pl.uuid); m.put("login", pl.login); m.put("nickname", pl.nickname);
-            m.put("email", maskEmail(pl.email)); m.put("telegram_id", pl.telegramId);
+            // почта, Telegram и IP — только с правом player.private (помощнику и модератору — нет)
+            boolean priv = com.pwp.core.staff.StaffAccess.has(ctx, com.pwp.api.security.StaffPerm.PLAYER_PRIVATE);
+            if (priv) { m.put("email", maskEmail(pl.email)); m.put("telegram_id", pl.telegramId); m.put("last_ip", pl.lastIp); }
             m.put("role", pl.role); m.put("is_banned", pl.isBanned); m.put("ban_reason", pl.banReason);
-            m.put("registered_at", pl.firstJoin); m.put("last_login", pl.lastJoin); m.put("last_ip", pl.lastIp);
+            m.put("registered_at", pl.firstJoin); m.put("last_login", pl.lastJoin);
             m.put("2fa_enabled", pl.launcher2faEnabled); m.put("privacy_accepted", pl.privacyPolicyAccepted);
             ctx.json(ApiResponse.ok(m));
         });
@@ -70,6 +72,10 @@ public class AdminController {
                 durationMinutes = parsed;
                 expiresClause = "DATE_ADD(NOW(), INTERVAL " + durationMinutes + " MINUTE)";
             }
+            // бан дольше недели и навсегда — punish.ban.perm; наказать равного/старшего нельзя
+            com.pwp.core.staff.StaffAccess.require(ctx,
+                    com.pwp.api.security.StaffPerm.forBan(durationMinutes == null ? 0 : durationMinutes));
+            com.pwp.core.staff.StaffAccess.requireOutranks(ctx, pl.role);
             java.sql.Timestamp expiresTs = durationMinutes != null
                     ? new java.sql.Timestamp(System.currentTimeMillis() + durationMinutes * 60000L) : null;
             PlayerRepository.setBan(req.uuid, true, req.reason, expiresTs);
@@ -77,7 +83,8 @@ public class AdminController {
             PlayerRepository.log(req.uuid, "ban", com.pwp.core.auth.ClientIp.of(ctx), "reason: " + req.reason);
             try {
                 PunishmentRepository.addRecord(req.uuid, "BAN", req.reason,
-                        ctx.attribute("adminUuid"), durationMinutes, expiresTs);
+                        ctx.attribute("adminUuid"), durationMinutes, expiresTs,
+                        com.pwp.core.staff.StaffController.category(req.category));
             } catch (Exception ignored) { log.warn("AdminController.AdminController: исключение", ignored); }
             ctx.json(ApiResponse.ok("user banned"));
         });
@@ -106,24 +113,21 @@ public class AdminController {
             if (PlayerRepository.findByUuid(req.uuid) == null) {
                 ctx.json(ApiResponse.error("user not found")); return;
             }
-            List<String> valid = List.of("user", "support", "admin", "owner");
-            if (!valid.contains(req.role)) {
+            List<String> valid = List.of("user", "helper", "moderator", "support", "admin", "owner");
+            if (req.role == null || !valid.contains(req.role)) {
                 ctx.json(ApiResponse.error("invalid role: " + String.join(", ", valid))); return;
             }
-            // сессия админа: admin/owner выдаёт и снимает только владелец (иначе админ делал себя владельцем);
-            // API-ключ (бот, первичная настройка) — без ограничения
-            String callerUuid = ctx.attribute("adminUuid");
-            if (callerUuid != null) {
-                Player caller = PlayerRepository.findByUuid(callerUuid);
-                Player target = PlayerRepository.findByUuid(req.uuid);
-                boolean callerOwner = caller != null && "owner".equalsIgnoreCase(caller.role);
-                boolean touchesStaff = req.role.equals("admin") || req.role.equals("owner")
-                        || (target != null && target.role != null
-                                && (target.role.equalsIgnoreCase("admin") || target.role.equalsIgnoreCase("owner")));
-                if (touchesStaff && !callerOwner) {
-                    ctx.status(403).json(ApiResponse.error("only owner can grant or revoke admin/owner")); return;
-                }
-            }
+            // помощника и модератора назначает staff.roles.junior (админ), админа и владельца — staff.roles
+            // (владелец); снять старшего — то же право, что назначить. Ключ API (бот, первичная настройка) — всё.
+            Player target = PlayerRepository.findByUuid(req.uuid);
+            com.pwp.api.security.AccessLevel newLevel = com.pwp.api.security.AccessLevel.fromRole(req.role);
+            com.pwp.api.security.AccessLevel oldLevel = com.pwp.api.security.AccessLevel.fromRole(
+                    target == null ? null : target.role);
+            boolean senior = newLevel.atLeast(com.pwp.api.security.AccessLevel.ADMIN)
+                    || oldLevel.atLeast(com.pwp.api.security.AccessLevel.ADMIN);
+            com.pwp.core.staff.StaffAccess.require(ctx, senior
+                    ? com.pwp.api.security.StaffPerm.STAFF_ROLES
+                    : com.pwp.api.security.StaffPerm.STAFF_ROLES_JUNIOR);
             PlayerRepository.setRole(req.uuid, req.role);
             PlayerRepository.log(req.uuid, "role_change", com.pwp.core.auth.ClientIp.of(ctx), "new role: " + req.role + " by " + adminName(ctx));
             ctx.json(ApiResponse.ok("role changed to " + req.role));
@@ -207,15 +211,29 @@ public class AdminController {
             verifyAdmin(ctx);
             String adminUuid = ctx.attribute("adminUuid");
             Player pl = adminUuid == null ? null : PlayerRepository.findByUuid(adminUuid);
+            if (adminUuid == null) {
+                // вход по ключу API: всё, что можно владельцу
+                List<String> all = new java.util.ArrayList<>();
+                for (com.pwp.api.security.StaffPerm p : com.pwp.api.security.StaffPerm.values()) all.add(p.id);
+                ctx.json(ApiResponse.ok(Map.of("login", "api-key", "level", "OWNER", "role", "owner", "perms", all)));
+                return;
+            }
             if (pl == null) {
                 ctx.json(ApiResponse.error("not found"));
                 return;
+            }
+            com.pwp.api.security.AccessLevel level = com.pwp.api.security.AccessLevel.fromRole(pl.role);
+            List<String> perms = new java.util.ArrayList<>();
+            for (com.pwp.api.security.StaffPerm p : com.pwp.api.security.StaffPermTable.current().granted(level)) {
+                perms.add(p.id);
             }
             ctx.json(ApiResponse.ok(Map.of(
                 "uuid", pl.uuid,
                 "login", pl.login == null ? pl.nickname : pl.login,
                 "nickname", pl.nickname,
-                "role", pl.role
+                "role", pl.role,
+                "level", level.name(),
+                "perms", perms
             )));
         });
 
@@ -690,7 +708,7 @@ public class AdminController {
                         m.put("is_banned", rs.getBoolean("is_banned"));
                         m.put("ban_reason", rs.getString("ban_reason"));
                         m.put("banned_until", rs.getTimestamp("banned_until") == null ? null : String.valueOf(rs.getTimestamp("banned_until")));
-                        m.put("hwid", hwid);
+                        if (com.pwp.core.staff.StaffAccess.has(ctx, com.pwp.api.security.StaffPerm.PLAYER_PRIVATE)) m.put("hwid", hwid);
                         m.put("donate_tier", rs.getString("donate_tier"));
                         m.put("first_join", rs.getTimestamp("first_join") == null ? null : String.valueOf(rs.getTimestamp("first_join")));
                         m.put("last_join", rs.getTimestamp("last_join") == null ? null : String.valueOf(rs.getTimestamp("last_join")));
@@ -792,25 +810,36 @@ public class AdminController {
         }
         String token = authHeader.substring("Bearer ".length());
 
-        // Try session token first (for web/launcher admins)
+        // Сессия персонала (сайт, лаунчер): пускает по праву маршрута (StaffRoutes), не только admin/owner —
+        // помощник и модератор видят на сайте свою часть (docs/STAFF_PLAN.md).
         try {
             String playerUuid = PlayerRepository.findSessionPlayer(token);
             if (playerUuid != null) {
                 Player admin = PlayerRepository.findByUuid(playerUuid);
-                if (admin == null || admin.role == null
-                        || (!admin.role.equalsIgnoreCase("admin") && !admin.role.equalsIgnoreCase("owner"))) {
-                    throw new io.javalin.http.UnauthorizedResponse("not an admin");
+                com.pwp.api.security.AccessLevel role = admin == null
+                        ? com.pwp.api.security.AccessLevel.PLAYER
+                        : com.pwp.api.security.AccessLevel.fromRole(admin.role);
+                if (!role.isStaff()) {
+                    throw new io.javalin.http.UnauthorizedResponse("not staff");
                 }
                 ctx.attribute("adminUuid", playerUuid);
+                ctx.attribute(com.pwp.core.staff.StaffAccess.ROLE_ATTR, role);
+                com.pwp.core.staff.StaffRoutes.Need need =
+                        com.pwp.core.staff.StaffRoutes.of(ctx.method().name(), ctx.path());
+                if (!need.allows(role, com.pwp.api.security.StaffPermTable.current())) {
+                    // нет права — 403 (не 401: в счётчик неудачных входов не идёт)
+                    throw new io.javalin.http.ForbiddenResponse("forbidden: " + need.describe());
+                }
                 return;
             }
         } catch (java.sql.SQLException e) {
             throw new io.javalin.http.UnauthorizedResponse("admin verification failed");
         }
 
-        // Fallback: check API key (for bot/admin scripts)
+        // Ключ API (игровые серверы, боты, пульт): право человека проверил сам сервер
         if (CoreApplication.config != null
                 && com.pwp.core.auth.AuthMiddleware.isApiKey(token, CoreApplication.config.api.keys)) {
+            ctx.attribute(com.pwp.core.staff.StaffAccess.ROLE_ATTR, com.pwp.api.security.AccessLevel.OWNER);
             return;
         }
 
@@ -862,7 +891,7 @@ public class AdminController {
     }
 
     public static class FindUserReq { public String query; }
-    public static class BanReq { public String uuid; public String reason; public String duration; }
+    public static class BanReq { public String uuid; public String reason; public String duration; public String category; }
     public static class ReqUuid { public String uuid; }
     public static class SetRoleReq { public String uuid; public String role; }
     public static class ResolveResetReq { public int resetId; public String adminUuid; public String status; }

@@ -2,7 +2,9 @@ package com.pwp.core.db;
 
 import com.pwp.api.social.ClanJoinPolicy;
 import com.pwp.api.social.ClanJoinPolicy.Policy;
+import com.pwp.api.social.ClanEmblem;
 import com.pwp.api.social.ClanLevels;
+import com.pwp.api.social.TagStyle;
 import com.pwp.api.social.ClanPermissions;
 import com.pwp.api.social.ClanRules;
 import com.pwp.api.social.ClanRules.Action;
@@ -51,7 +53,9 @@ public final class ClanRepository {
             int minJoinLevel,
             boolean frozen,
             String frozenReason,
-            long leaderWarnedAt) {
+            long leaderWarnedAt,
+            String tagStyle,
+            String emblem) {
         public int level() {
             return ClanLevels.level(xp);
         }
@@ -108,7 +112,29 @@ public final class ClanRepository {
                 rs.getInt("min_join_level"),
                 rs.getInt("frozen") != 0,
                 rs.getString("frozen_reason"),
-                rs.getLong("leader_warned_at"));
+                rs.getLong("leader_warned_at"),
+                str(rs, "tag_style"),
+                str(rs, "emblem"));
+    }
+
+    /** Строковая колонка или пусто (старая БД до миграции вида клана). */
+    private static String str(ResultSet rs, String col) {
+        try {
+            String v = rs.getString(col);
+            return v == null ? "" : v;
+        } catch (SQLException e) {
+            return "";
+        }
+    }
+
+    /** Вид тега, который показывать (уровень мог упасть — {@link TagStyle#shown}). */
+    static TagStyle shownStyle(Clan clan) {
+        return TagStyle.shown(clan.tagStyle(), clan.tagColor(), clan.level(), cfg(), false, false, true);
+    }
+
+    /** Герб, который показывать. */
+    static ClanEmblem shownEmblem(Clan clan) {
+        return ClanEmblem.shown(clan.emblem(), clan.level(), cfg());
     }
 
     /** Клан заморожен модерацией: нельзя приглашать, принимать, писать в чат, вызывать, заявляться в турнир. */
@@ -976,6 +1002,8 @@ public final class ClanRepository {
         cj.put("nextLevelAt", ClanLevels.nextLevelAt(level));
         cj.put("elo", clan.elo());
         cj.put("tagColor", clan.tagColor());
+        cj.put("tagStyle", shownStyle(clan).encode());
+        cj.put("emblem", shownEmblem(clan).encode());
         cj.put("frozen", clan.frozen());
         if (!clan.pendingTag().isEmpty()) {
             cj.put("pendingTag", clan.pendingTag());
@@ -1302,13 +1330,48 @@ public final class ClanRepository {
         }
     }
 
-    /** Тег и цвет тега игроков: uuid → {t, c}. */
+    /**
+     * Вид тега (заместитель+, то же право, что цвет): строка {@link TagStyle#encode}, проверка открытий — {@link
+     * TagStyle#deny}. Первый цвет пишется и в {@code tag_color} — его читают места, где тег одним цветом.
+     */
+    public static synchronized String setStyle(String uuid, String raw) throws SQLException {
+        try (Connection c = DatabaseManager.getConnection()) {
+            long clanId = clanOf(c, uuid);
+            String deny = ClanRules.deny(Action.SET_COLOR, clanId == 0 ? null : roleOf(c, uuid, clanId), null);
+            if (deny != null) return deny;
+            Clan clan = clanById(c, clanId);
+            TagStyle st = TagStyle.parse(raw, -1);
+            if (raw == null || !st.encode().equalsIgnoreCase(raw.trim())) return "style_bad";
+            String no = TagStyle.deny(st, clan.level(), cfg(), false, false, true);
+            if (no != null) return no;
+            update(c, "UPDATE clans SET tag_style = ?, tag_color = ? WHERE id = ?", st.encode(), st.legacyColor(), clanId);
+            return null;
+        }
+    }
+
+    /** Герб клана (заместитель+): строка {@link ClanEmblem#encode}, проверка — {@link ClanEmblem#deny}. */
+    public static synchronized String setEmblem(String uuid, String raw) throws SQLException {
+        try (Connection c = DatabaseManager.getConnection()) {
+            long clanId = clanOf(c, uuid);
+            String deny = ClanRules.deny(Action.SET_COLOR, clanId == 0 ? null : roleOf(c, uuid, clanId), null);
+            if (deny != null) return deny;
+            Clan clan = clanById(c, clanId);
+            ClanEmblem e = ClanEmblem.parse(raw);
+            if (raw == null || !e.encode().equals(raw.trim().toLowerCase(java.util.Locale.ROOT))) return "emblem_bad";
+            String no = ClanEmblem.deny(e, clan.level(), cfg());
+            if (no != null) return no;
+            update(c, "UPDATE clans SET emblem = ? WHERE id = ?", e.encode(), clanId);
+            return null;
+        }
+    }
+
+    /** Тег и цвет тега игроков: uuid → {t, c, s}. */
     public static Map<String, Map<String, Object>> tagInfo(Collection<String> uuids) throws SQLException {
         Map<String, Map<String, Object>> out = new LinkedHashMap<>();
         if (uuids.isEmpty()) return out;
         boolean levels = cfg().on(SocialConfig.CLAN_LEVELS);
         try (Connection c = DatabaseManager.getConnection();
-                PreparedStatement ps = c.prepareStatement("SELECT m.uuid, c.tag, c.tag_color, c.xp FROM clan_members m "
+                PreparedStatement ps = c.prepareStatement("SELECT m.uuid, c.tag, c.tag_color, c.xp, c.tag_style FROM clan_members m "
                         + "JOIN clans c ON c.id = m.clan_id WHERE c.disbanded = 0 AND m.uuid IN (" + marks(uuids.size()) + ")")) {
             int i = 1;
             for (String u : uuids) ps.setString(i++, u);
@@ -1320,6 +1383,9 @@ public final class ClanRepository {
                     // уровень мог упасть ниже цвета (выключили уровни/поменяли пороги) — показываем только открытый
                     if (levels && !ClanLevels.colorAllowed(color, ClanLevels.level(rs.getLong(4)), cfg())) color = 0;
                     x.put("c", color);
+                    // вид тега (градиент, рамка): застывший кадр в Tab и чате рисует мод
+                    x.put("s", TagStyle.shown(rs.getString(5), color, ClanLevels.level(rs.getLong(4)), cfg(), false, false, true)
+                            .encode());
                     out.put(rs.getString(1), x);
                 }
             }

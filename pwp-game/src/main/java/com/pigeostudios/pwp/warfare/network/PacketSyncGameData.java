@@ -85,6 +85,12 @@ public class PacketSyncGameData {
      */
     public long matchElapsedTicks;
 
+    /**
+     * Матч на паузе (админ или перемирие): клиент замораживает отсчёт деплоя. Пишется после времени боя; старый сервер
+     * его не шлёт — {@code false}.
+     */
+    public boolean matchPaused;
+
     public PacketSyncGameData(
             int blueTickets,
             int redTickets,
@@ -205,6 +211,10 @@ public class PacketSyncGameData {
         this.blueReady = blueReady;
         this.redReady = redReady;
         this.matchElapsedTicks = com.pigeostudios.pwp.warfare.server.MatchClockService.elapsedTicks();
+        var server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+        this.matchPaused = server != null
+                && server.overworld() != null
+                && com.pigeostudios.pwp.warfare.events.MatchPauseGuard.isPaused(server.overworld());
     }
 
     public static void encode(PacketSyncGameData msg, FriendlyByteBuf buf) {
@@ -327,6 +337,7 @@ public class PacketSyncGameData {
         buf.writeBoolean(msg.redReady);
         // время боя — последним полем (+1: без боя пишется 0, а не 10-байтовое отрицательное)
         buf.writeVarLong(Math.max(-1L, msg.matchElapsedTicks) + 1L);
+        buf.writeBoolean(msg.matchPaused);
     }
 
     public static PacketSyncGameData decode(FriendlyByteBuf buf) {
@@ -441,6 +452,7 @@ public class PacketSyncGameData {
         boolean rReady = buf.readBoolean();
         // старый сервер этого поля не пишет — времени боя нет (клиент считает по-старому)
         long elapsed = buf.isReadable() ? buf.readVarLong() - 1L : -1L;
+        boolean paused = buf.isReadable() && buf.readBoolean();
         PacketSyncGameData msg = new PacketSyncGameData(
                 bT,
                 rT,
@@ -502,6 +514,7 @@ public class PacketSyncGameData {
                 bReady,
                 rReady);
         msg.matchElapsedTicks = elapsed;
+        msg.matchPaused = paused;
         return msg;
     }
 

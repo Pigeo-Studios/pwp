@@ -657,7 +657,7 @@ public class SkinInventoryScreen extends Screen {
                     : k != null ? com.pwp.cosmetics.SkinCatalog.knifeStack(k.displayId()) : ItemStack.EMPTY;
             out.add(new Item(
                     id,
-                    str(j, "name"),
+                    com.pwp.cosmetics.client.CosmeticBadges.catalogName(str(j, "names"), str(j, "name")),
                     slot,
                     grade.isEmpty() ? str(j, "rarity") : grade,
                     w == null ? "" : w.gunId(),

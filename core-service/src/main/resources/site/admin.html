@@ -69,26 +69,34 @@ a.pl{color:var(--acc);cursor:pointer;text-decoration:underline}
 <div class="wrap">
   <h1>PWP · модерация</h1>
   <div class="row">
-    <input id="tok" type="password" placeholder="API-ключ или токен admin/owner" size="40" autocomplete="off">
-    <button class="acc" id="go">Войти</button>
-    <span class="muted">Ключ хранится только в этой вкладке.</span>
+    <input id="lLogin" placeholder="логин" size="14" autocomplete="username">
+    <input id="lPass" type="password" placeholder="пароль" size="14" autocomplete="current-password">
+    <input id="l2fa" placeholder="код из Telegram" size="10" style="display:none" autocomplete="one-time-code">
+    <button class="acc" id="lGo">Войти</button>
+    <span class="muted">или</span>
+    <input id="tok" type="password" placeholder="API-ключ / токен" size="22" autocomplete="off">
+    <button id="go">По ключу</button>
+    <span class="muted" id="me">Помощник, модератор и админ видят свои разделы. Вход хранится только в этой вкладке.</span>
   </div>
   <div class="tabs">
-    <button data-t="reports" class="on">Жалобы</button>
-    <button data-t="ac">Античит</button>
-    <button data-t="players">Игроки</button>
-    <button data-t="bans">Баны</button>
-    <button data-t="backup">Бэкап БД</button>
-    <button data-t="news">Новости</button>
-    <button data-t="feedback">Баги и идеи</button>
-    <button data-t="metrics">Метрики</button>
-    <button data-t="clans">Кланы</button>
-    <button data-t="tours">Турниры</button>
+    <button data-t="reports" data-p="tickets.view" class="on">Жалобы</button>
+    <button data-t="ac" data-p="anticheat.view">Античит</button>
+    <button data-t="players" data-p="player.card">Игроки</button>
+    <button data-t="bans" data-p="punish.ban.temp">Баны</button>
+    <button data-t="grant" data-p="grant.cosmetic">Выдать</button>
+    <button data-t="staff" data-p="player.card">Персонал</button>
+    <button data-t="backup" data-p="server.backup">Бэкап БД</button>
+    <button data-t="news" data-p="news">Новости</button>
+    <button data-t="feedback" data-p="tickets.bugs">Баги и идеи</button>
+    <button data-t="metrics" data-p="server.metrics">Метрики</button>
+    <button data-t="clans" data-p="clans.moderate">Кланы</button>
+    <button data-t="tours" data-p="tournament.judge">Турниры</button>
   </div>
   <div class="msg" id="msg"></div>
 
   <section id="reports" class="on">
-    <div class="row"><select id="rStatus"><option value="open">Открытые</option><option value="closed">Закрытые</option><option value="all">Все</option></select><button id="rLoad">Обновить</button>
+    <div class="row"><select id="rStatus"><option value="open">Открытые</option><option value="closed">Закрытые</option><option value="all">Все</option></select>
+      <select id="rQueue"><option value="all">Вся очередь</option><option value="mine">Моя очередь</option><option value="up">Передано старшим</option></select><button id="rLoad">Обновить</button>
       <span class="muted">Жалобы на одного игрока склеены в одно дело. Ответ получат все его авторы.</span></div>
     <div id="rList" style="margin-top:10px"></div>
   </section>
@@ -165,6 +173,50 @@ a.pl{color:var(--acc);cursor:pointer;text-decoration:underline}
     </div>
     <div class="row"><button id="bLoad">Обновить список</button></div>
     <div class="tbl" style="margin-top:10px"><table><thead><tr><th>Игрок</th><th>Статус</th><th>Причина</th><th>С</th><th>До</th><th></th></tr></thead><tbody id="bBody"></tbody></table></div>
+  </section>
+
+  <section id="grant">
+    <div class="card"><h3>Выдать или забрать</h3>
+      <div class="row">
+        <input id="gTarget" placeholder="ник или uuid" size="22">
+        <select id="grKind"><option value="cosmetic">Предмет каталога</option><option value="coins">Coins</option><option value="xp">XP</option><option value="donor">Донат-тир</option></select>
+        <select id="gItem"></select>
+        <input id="gAmount" type="number" placeholder="сколько" size="8" style="display:none">
+        <input id="gReason" placeholder="причина (обязательно)" size="28" maxlength="200">
+        <button class="acc" id="gGo">Выдать</button>
+        <button class="bad" id="gTake">Забрать</button>
+      </div>
+      <div class="muted">Повтор той же выдачи в ту же минуту не начислит второй раз. Всё — в журнале персонала и игрока.</div>
+    </div>
+    <div class="card"><h3>Создать предмет</h3>
+      <div class="row">
+        <input id="cId" placeholder="id: title_veteran" size="18" maxlength="64">
+        <select id="cSlot"><option value="TITLE">Титул</option><option value="PATCH">Нашивка</option></select>
+        <select id="cRarity"><option>COMMON</option><option>RARE</option><option>EPIC</option><option>LEGENDARY</option></select>
+        <input id="cIcon" placeholder="значок нашивки (id)" size="16">
+      </div>
+      <div class="row">
+        <input id="cRu" placeholder="Имя (рус.)" size="20" maxlength="64">
+        <input id="cEn" placeholder="Name (English)" size="20" maxlength="64">
+        <input id="cUk" placeholder="Ім'я (укр.)" size="20" maxlength="64">
+        <input id="cDesc" placeholder="описание (рус.)" size="30" maxlength="200">
+        <button class="acc" id="cGo">Создать</button>
+      </div>
+      <div class="muted">Предмет сразу появится в выдаче и в игре — без сборки и ключей перевода.</div>
+    </div>
+    <div class="card"><h3>Каталог</h3><div id="gCat" class="muted">—</div></div>
+  </section>
+
+  <section id="staff">
+    <div class="card"><h3>Моя смена</h3><div id="sMe"></div></div>
+    <div class="card" id="sAuditBox"><h3>Журнал персонала</h3>
+      <div class="row"><input id="sActor" placeholder="кто (ник или uuid)" size="18"><input id="sTarget" placeholder="над кем (uuid/ник)" size="18"><button id="stLoad">Показать</button></div>
+      <div class="tbl" style="margin-top:8px"><table><thead><tr><th>Когда</th><th>Кто</th><th>Где</th><th>Действие</th><th>Подробности</th><th>Итог</th></tr></thead><tbody id="sBody"></tbody></table></div>
+    </div>
+    <div class="card" id="sPermBox"><h3>Кому что можно</h3>
+      <div class="muted">Право — с какой роли доступно. Права владельца ниже владельца не опускаются, ниже помощника — ни одно.</div>
+      <div class="tbl" style="margin-top:8px"><table><thead><tr><th>Право</th><th>С роли</th></tr></thead><tbody id="sPerms"></tbody></table></div>
+    </div>
   </section>
 
   <section id="news">
@@ -253,7 +305,8 @@ async function call(method, path, body) {
   if (!token) { say('Введите ключ', false); return null; }
   try {
     const r = await fetch(path, { method, headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
-    if (r.status === 401 || r.status === 403) { say('Нет доступа: неверный ключ или не admin/owner', false); return null; }
+    if (r.status === 401) { say('Нет доступа: войдите заново', false); return null; }
+    if (r.status === 403) { say('Нет права на это действие у вашей роли', false); return null; }
     const j = await r.json();
     if (!j.success) { say(j.error || 'Ошибка', false); return null; }
     return j.data === undefined ? {} : j.data;
@@ -264,9 +317,9 @@ document.querySelector('.tabs').onclick = e => {
   const t = e.target.dataset.t; if (!t) return;
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
   document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === t));
-  ({reports: loadReports, ac: loadAc, players: () => {}, bans: loadBans, backup: loadBackup, news: loadNews, feedback: loadFeedback, metrics: loadMetrics, clans: loadClans, tours: loadTours})[t]();
+  ({reports: loadReports, ac: loadAc, players: () => {}, bans: loadBans, grant: loadGrant, staff: loadStaff, backup: loadBackup, news: loadNews, feedback: loadFeedback, metrics: loadMetrics, clans: loadClans, tours: loadTours})[t]();
 };
-$('go').onclick = () => { token = $('tok').value.trim(); try { sessionStorage.setItem('pwpTok', token); } catch (e) {} say('', true); if (!fromHash()) loadReports(); };
+$('go').onclick = () => { token = $('tok').value.trim(); try { sessionStorage.setItem('pwpTok', token); } catch (e) {} say('', true); start(); };
 
 const VERDICTS = {action: 'Меры приняты', clean: 'Нет нарушения', unclear: 'Мало данных', answered: 'Помогли', rejected: 'Отклонено'};
 // общее для жалоб и багов: реплика переписки (игрок слева, админ справа) и черновики ответов, переживающие обновление
@@ -344,11 +397,15 @@ async function loadReports() {
   const key = r => r.kind === 'help' ? 'help:' + r.id : (r.targetUuid || r.target) + ':' + r.status;
   const groups = new Map();
   for (const r of d) { const k = key(r); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(r); }
-  const list = [...groups.values()].sort((a, b) => (b[0].kind === 'help') - (a[0].kind === 'help') || b.length - a.length);
+  // «Моя очередь»: никем не взятые и взятые мной; «Передано старшим» — помеченные помощником
+  const q = $('rQueue').value, claimed = g => g[0].claimedBy || '';
+  const pick = g => q === 'mine' ? (!claimed(g) || claimed(g) === ME.login) : q === 'up' ? claimed(g).startsWith('escalated:') : true;
+  const list = [...groups.values()].filter(pick).sort((a, b) => (b[0].kind === 'help') - (a[0].kind === 'help') || b.length - a.length);
   for (const group of list) box.append(reportCard(group));
 }
 $('rLoad').onclick = loadReports;
 $('rStatus').onchange = loadReports;
+$('rQueue').onchange = loadReports;
 
 async function loadBans() {
   const d = await call('GET', '/api/v1/admin/anticheat/bans');
@@ -740,7 +797,7 @@ $('hBan').onclick = async () => { if (await banHwid($('hHwid').value.trim(), $('
 
 // ===== Игроки: поиск и карточка (роль, баны, HWID, донат, жалобы, баги, античит) =====
 const TIERS = ['NONE', 'SILVER', 'GOLD', 'PLATINUM'];
-const ROLES = ['user', 'support', 'admin', 'owner'];
+const ROLES = ['user', 'helper', 'moderator', 'admin', 'owner'];
 async function findPlayers() {
   const q = $('pQ').value.trim();
   const d = await call('GET', '/api/v1/admin/players?limit=50' + (q ? '&q=' + encodeURIComponent(q) : ''));
@@ -778,7 +835,8 @@ async function openPlayer(uuid) {
     else tier.value = p.donate_tier || 'NONE';
   };
   const role = el('select'); for (const r of ROLES) { const o = el('option', r); o.value = r; role.append(o); }
-  role.value = ROLES.includes(p.role) ? p.role : 'user';
+  role.value = ROLES.includes(p.role) ? p.role : (p.role === 'support' ? 'moderator' : 'user');
+  role.disabled = !can('staff.roles.junior'); tier.disabled = !can('grant.donor');
   role.onchange = async () => {
     if (confirm('Роль ' + (p.nickname || p.login) + ': ' + role.value + '?') && await call('POST', '/api/v1/admin/set-role', {uuid: p.uuid, role: role.value})) { say('Роль: ' + role.value, true); p.role = role.value; }
     else role.value = ROLES.includes(p.role) ? p.role : 'user';
@@ -791,30 +849,36 @@ async function openPlayer(uuid) {
     ['Античит', p.detections + ' детектов (не разобрано ' + p.detections_open + '), кадров ' + p.screenshots]
   ]));
   const act = el('div', null, 'row'); act.style.marginTop = '10px';
-  if (p.is_banned) {
+  if (p.is_banned && can('punish.revoke')) {
     const un = el('button', 'Разбанить');
     un.onclick = async () => { if (!confirm('Разбанить ' + p.nickname + '?')) return; if (await call('POST', '/api/v1/admin/unban', {uuid: p.uuid})) { say('Разбанен', true); openPlayer(p.uuid); } };
     act.append(un);
-  } else { const b = el('button', 'Бан', 'bad'); b.onclick = () => banForm(p.uuid, ''); act.append(b); }
-  if (p.hwid && !p.hwid_banned) {
+  } else if (!p.is_banned && can('punish.ban.temp')) { const b = el('button', 'Бан', 'bad'); b.onclick = () => banForm(p.uuid, ''); act.append(b); }
+  if (p.hwid && !p.hwid_banned && can('punish.hwid')) {
     const hb = el('button', 'Бан по HWID', 'bad');
     hb.onclick = async () => { const r = prompt('Причина бана по HWID'); if (r && await banHwid(p.hwid, r.trim())) openPlayer(p.uuid); };
     act.append(hb);
   }
   const shot = el('button', 'Запросить кадр');
   shot.onclick = () => { const r = prompt('Причина запроса кадра (пишется в журнал)'); if (r) requestShot(p.uuid, r.trim()); };
-  act.append(shot);
+  if (can('anticheat.manage')) act.append(shot);
+  if (can('player.warn')) { const w = el('button', 'Предупредить'); w.onclick = () => warnForm(p); act.append(w); }
+  if (can('grant.cosmetic')) { const g = el('button', 'Выдать…'); g.onclick = () => { $('gTarget').value = p.nickname || p.uuid; document.querySelector('.tabs [data-t=grant]').click(); }; act.append(g); }
   main.append(act); box.append(main);
+  box.append(await templatesBlock(p));
+  box.append(await notesBlock(p));
 
   const id = encodeURIComponent(p.uuid);
+  // запросы — только разделов, на которые у роли есть право (иначе 403 и красная плашка помощнику)
+  const opt = (perm, path) => can(perm) ? call('GET', path) : Promise.resolve(null);
   const [pun, hw, mine, against, fb, det, shots] = await Promise.all([
     call('GET', '/api/v1/admin/player/' + id + '/punishments'),
-    call('GET', '/api/v1/admin/player-hwid?uuid=' + id),
-    call('GET', '/api/v1/admin/reports/by-reporter/' + id),
-    call('GET', '/api/v1/admin/reports/target/' + id),
-    call('GET', '/api/v1/admin/feedback/by-player/' + id),
-    call('GET', '/api/v1/admin/anticheat/detections?limit=30&player=' + id),
-    call('GET', '/api/v1/admin/anticheat/screenshots?limit=24&uuid=' + id)]);
+    opt('punish.hwid', '/api/v1/admin/player-hwid?uuid=' + id),
+    opt('tickets.view', '/api/v1/admin/reports/by-reporter/' + id),
+    opt('tickets.view', '/api/v1/admin/reports/target/' + id),
+    opt('tickets.bugs', '/api/v1/admin/feedback/by-player/' + id),
+    opt('anticheat.view', '/api/v1/admin/anticheat/detections?limit=30&player=' + id),
+    opt('anticheat.view', '/api/v1/admin/anticheat/screenshots?limit=24&uuid=' + id)]);
 
   const bp = block('Наказания');
   if (pun && pun.length) {
@@ -881,7 +945,7 @@ function fromHash() {
 }
 window.addEventListener('hashchange', fromHash);
 
-if (token && !fromHash()) loadReports();
+if (token) start();
 
 // кланы (docs/SOCIAL_PLAN.md §2): переименования на модерации и роспуск за нарушение
 const modName = () => 'web-moderator';
@@ -1061,7 +1125,192 @@ $('tCreate').onclick = async () => {
   if (r) { say('Турнир создан (черновик)', true); $('tTitle').value = ''; $('tDesc').value = ''; loadTours(); }
 };
 
-if (token) loadReports();
+// ─────────────── персонал (docs/STAFF_PLAN.md §5–8): вход по паролю, разделы по правам, выдача, журнал, права
+let ME = {login: '', level: 'PLAYER', perms: []};
+const can = perm => ME.perms.includes(perm);
+const ROLE_RU = {PLAYER: 'игрок', HELPER: 'помощник', MODERATOR: 'модератор', ADMIN: 'администратор', OWNER: 'владелец'};
+async function start() {
+  const me = await call('GET', '/api/v1/admin/me');
+  if (!me) return;
+  ME = {login: me.login || me.nickname || '', level: me.level || 'PLAYER', perms: me.perms || []};
+  $('me').textContent = 'Вы: ' + (me.nickname || ME.login) + ' · ' + (ROLE_RU[ME.level] || ME.level);
+  let first = null;
+  document.querySelectorAll('.tabs button').forEach(b => {
+    const ok = !b.dataset.p || can(b.dataset.p);
+    b.style.display = ok ? '' : 'none';
+    if (ok && !first) first = b;
+  });
+  if (!fromHash() && first) first.click();
+}
+$('lGo').onclick = async () => {
+  const login = $('lLogin').value.trim(), password = $('lPass').value;
+  if (!login || !password) { say('Введите логин и пароль', false); return; }
+  try {
+    let r = await (await fetch('/api/v1/auth/login', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({login, password})})).json();
+    if (r.success && r.data && r.data['2fa_required']) {
+      const code = $('l2fa'); code.style.display = '';
+      if (!code.value.trim()) { say('Код отправлен в Telegram — введите его и нажмите «Войти»', true); code.focus(); return; }
+      r = await (await fetch('/api/v1/auth/confirm-login', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({uuid: r.data.uuid, code: code.value.trim()})})).json();
+    }
+    if (!r.success || !r.data || !r.data.authToken) { say(r.error || 'Вход не удался', false); return; }
+    token = r.data.authToken; $('lPass').value = ''; $('l2fa').value = ''; $('l2fa').style.display = 'none';
+    try { sessionStorage.setItem('pwpTok', token); } catch (e) {}
+    say('', true); start();
+  } catch (e) { say('core-service недоступен', false); }
+};
+
+// карточка игрока: следующая ступень по шаблонам и заметки персонала
+let TEMPLATES = null;
+const TPL_RU = {insult: 'Оскорбления', spam: 'Спам', teamkill: 'Тимкилл', grief: 'Вредительство', role_abuse: 'Роль не по делу', ads: 'Реклама', cheat: 'Читы'};
+const STEP_RU = (k, m) => k === 'WARN' ? 'предупреждение' : k === 'KICK' ? 'кик (в игре)' : k === 'MUTE' ? 'мут ' + dur(m) : m <= 0 ? 'бан навсегда' : 'бан ' + dur(m);
+const dur = m => m % 1440 === 0 ? (m / 1440) + ' дн' : m % 60 === 0 ? (m / 60) + ' ч' : m + ' мин';
+const banDur = m => m <= 0 ? 'perm' : m % 1440 === 0 ? (m / 1440) + 'd' : m % 60 === 0 ? (m / 60) + 'h' : m + 'm';
+async function templatesBlock(p) {
+  const b = block('Шаблоны наказаний');
+  if (!TEMPLATES) TEMPLATES = await call('GET', '/api/v1/admin/staff/templates');
+  const sel = el('select'); for (const t of TEMPLATES || []) { const o = el('option', TPL_RU[t.id] || t.id); o.value = t.id; sel.append(o); }
+  const out = el('div', '—', 'muted');
+  const go = el('button', 'Применить ступень', 'bad');
+  let step = null;
+  const refresh = async () => {
+    step = await call('GET', '/api/v1/admin/player/' + encodeURIComponent(p.uuid) + '/suggest?template=' + encodeURIComponent(sel.value));
+    if (!step) { out.textContent = '—'; return; }
+    out.textContent = 'Было по шаблону: ' + step.prior + ' · следующая ступень: ' + STEP_RU(step.kind, step.minutes) + (step.allowed ? '' : ' — нужна роль старше, передайте старшему');
+    go.disabled = !step.allowed || step.kind === 'KICK' || step.kind === 'MUTE';
+    go.title = step.kind === 'KICK' || step.kind === 'MUTE' ? 'Кик и мут — в игре (F6 → Персонал): сайт не видит игроков онлайн' : '';
+  };
+  sel.onchange = refresh;
+  go.onclick = async () => {
+    if (!step) return;
+    const reason = prompt('Причина (' + (TPL_RU[sel.value] || sel.value) + ')', TPL_RU[sel.value] || '');
+    if (!reason) return;
+    const ok = step.kind === 'WARN'
+      ? await call('POST', '/api/v1/admin/warn', {uuid: p.uuid, reason: reason.trim(), category: sel.value})
+      : confirm('Бан ' + (p.nickname || p.uuid) + ': ' + STEP_RU(step.kind, step.minutes) + '?') && await call('POST', '/api/v1/admin/ban', {uuid: p.uuid, reason: reason.trim(), duration: banDur(step.minutes), category: sel.value});
+    if (ok) { say('Готово', true); openPlayer(p.uuid); }
+  };
+  const row = el('div', null, 'row'); row.append(sel, go); b.append(row, out);
+  refresh();
+  return b;
+}
+function warnForm(p) {
+  const reason = prompt('Причина предупреждения для ' + (p.nickname || p.uuid));
+  if (!reason) return;
+  call('POST', '/api/v1/admin/warn', {uuid: p.uuid, reason: reason.trim()}).then(ok => { if (ok) { say('Предупреждение записано (90 дней)', true); openPlayer(p.uuid); } });
+}
+async function notesBlock(p) {
+  const b = block('Заметки персонала');
+  const notes = await call('GET', '/api/v1/admin/player/' + encodeURIComponent(p.uuid) + '/notes');
+  if (notes && notes.length) for (const n of notes) b.append(el('div', when(n.createdAt) + ' · ' + (n.author || '—') + ': ' + n.text));
+  else b.append(el('div', 'Заметок нет', 'muted'));
+  if (can('player.note')) {
+    const input = replyBox('note:' + p.uuid, 'Заметка видна только персоналу');
+    const add = el('button', 'Добавить заметку');
+    add.onclick = async () => {
+      const text = input.value.trim(); if (!text) return;
+      if (await call('POST', '/api/v1/admin/player/' + encodeURIComponent(p.uuid) + '/notes', {text})) { drafts.delete('note:' + p.uuid); say('Заметка добавлена', true); openPlayer(p.uuid); }
+    };
+    b.append(input, add);
+  }
+  return b;
+}
+
+// «Выдать»: каталог из core (имена на языках), предмет / Coins / XP / донат-тир
+let CATALOG = null;
+const catName = it => (it.names && it.names.name && (it.names.name.ru || it.names.name.en || it.names.name.uk)) || it.name || it.id;
+async function loadGrant() {
+  CATALOG = await call('GET', '/api/v1/admin/grant/catalog');
+  const box = $('gCat'); box.replaceChildren();
+  if (!CATALOG) return;
+  fillItems();
+  const items = CATALOG.items || [];
+  box.className = '';
+  for (const it of items.slice(0, 200)) box.append(el('div', it.id + ' · ' + it.slot + ' · ' + it.rarity + ' · ' + catName(it)));
+  if (!items.length) box.append(el('div', 'Каталог пуст', 'muted'));
+  $('cGo').parentElement.parentElement.style.display = can('catalog.edit') ? '' : 'none';
+}
+function fillItems() {
+  const kind = $('grKind').value, sel = $('gItem'); sel.replaceChildren();
+  $('gAmount').style.display = kind === 'coins' || kind === 'xp' ? '' : 'none';
+  sel.style.display = kind === 'cosmetic' || kind === 'donor' ? '' : 'none';
+  $('gTake').style.display = kind === 'cosmetic' || kind === 'donor' ? '' : 'none';
+  const list = kind === 'donor' ? (CATALOG && CATALOG.tiers || []).map(t => ({id: t, label: t}))
+    : (CATALOG && CATALOG.items || []).map(it => ({id: it.id, label: catName(it) + ' (' + it.id + ')'}));
+  for (const x of list) { const o = el('option', x.label); o.value = x.id; sel.append(o); }
+}
+$('grKind').onchange = fillItems;
+async function grant(path) {
+  const kind = $('grKind').value, reason = $('gReason').value.trim(), target = $('gTarget').value.trim();
+  if (!target || !reason) { say('Нужны игрок и причина', false); return; }
+  const body = {kind, target, reason, item: $('gItem').value};
+  if (kind === 'coins' || kind === 'xp') body.amount = Number($('gAmount').value) || 0;
+  if (path.endsWith('revoke') && !confirm('Забрать у ' + target + ': ' + (body.item || kind) + '?')) return;
+  try {
+    const r = await fetch(path, {method: 'POST', headers: {Authorization: 'Bearer ' + token, 'Content-Type': 'application/json',
+      'Idempotency-Key': 'web-grant:' + [ME.login, target, kind, body.item, body.amount || 0, Math.floor(Date.now() / 60000)].join(':').replace(/[^A-Za-z0-9._:-]/g, '_').slice(0, 120)},
+      body: JSON.stringify(body)});
+    if (r.status === 403) { say('Нет права на этот вид выдачи', false); return; }
+    const j = await r.json();
+    say(j.success ? (path.endsWith('revoke') ? 'Забрано' : 'Выдано') + ': ' + target : (j.error || 'Ошибка'), j.success);
+  } catch (e) { say('core-service недоступен', false); }
+}
+$('gGo').onclick = () => grant('/api/v1/admin/grant');
+$('gTake').onclick = () => grant('/api/v1/admin/revoke');
+$('cGo').onclick = async () => {
+  const name = {}; for (const [k, id] of [['ru', 'cRu'], ['en', 'cEn'], ['uk', 'cUk']]) { const v = $(id).value.trim(); if (v) name[k] = v; }
+  const names = {name}; const d = $('cDesc').value.trim(); if (d) names.desc = {ru: d};
+  const body = {skinId: $('cId').value.trim(), slotType: $('cSlot').value, rarity: $('cRarity').value, modelPath: $('cIcon').value.trim(), priceCoins: 0, names};
+  if (await call('POST', '/api/v1/admin/grant/item', body)) { say('Предмет создан: ' + body.skinId, true); loadGrant(); }
+};
+
+// «Персонал»: смена, журнал, таблица прав
+const KIND_RU = {staff: 'действия в игре', report: 'обращения', web: 'через сайт', moderation: 'модерация'};
+async function loadStaff() {
+  const sum = await call('GET', '/api/v1/admin/staff/summary');
+  const me = $('sMe'); me.replaceChildren();
+  me.append(el('div', 'Роль: ' + (ROLE_RU[ME.level] || ME.level) + ' · прав: ' + ME.perms.length));
+  const day = sum && sum.last24h || {};
+  const keys = Object.keys(day);
+  if (!keys.length) me.append(el('div', 'За сутки действий нет', 'muted'));
+  for (const k of keys) me.append(el('div', (KIND_RU[k] || k) + ': ' + day[k]));
+  $('sAuditBox').style.display = can('staff.audit') ? '' : 'none';
+  $('sPermBox').style.display = can('staff.perms') ? '' : 'none';
+  if (can('staff.audit')) loadAudit();
+  if (can('staff.perms')) loadPerms();
+}
+async function loadAudit() {
+  const q = '?limit=200' + ($('sActor').value.trim() ? '&actor=' + encodeURIComponent($('sActor').value.trim()) : '') + ($('sTarget').value.trim() ? '&target=' + encodeURIComponent($('sTarget').value.trim()) : '');
+  const d = await call('GET', '/api/v1/admin/staff/audit' + q);
+  const body = $('sBody'); body.replaceChildren();
+  if (!d) return;
+  if (!d.length) { tableEmpty(body, 6, 'Записей нет'); return; }
+  for (const x of d) {
+    const tr = el('tr');
+    for (const v of [when(x.at), x.actorName || x.actor, (x.source || '') + (x.server ? ' · ' + x.server : ''), x.action, x.details || '', x.result]) tr.append(el('td', v));
+    if (x.result === 'DENIED') tr.lastChild.className = 'err';
+    body.append(tr);
+  }
+}
+$('stLoad').onclick = loadAudit;
+async function loadPerms() {
+  const d = await call('GET', '/api/v1/admin/staff/permissions');
+  const body = $('sPerms'); body.replaceChildren();
+  if (!d) return;
+  for (const p of d.perms) {
+    const tr = el('tr');
+    tr.append(el('td', p.id + (p.overridden ? ' (изменено)' : '')));
+    const sel = el('select');
+    for (const r of ['HELPER', 'MODERATOR', 'ADMIN', 'OWNER']) { const o = el('option', ROLE_RU[r]); o.value = r; sel.append(o); }
+    const def = el('option', 'по умолчанию (' + ROLE_RU[p.defaultRole] + ')'); def.value = ''; sel.append(def);
+    sel.value = p.role; sel.disabled = p.locked;
+    sel.onchange = async () => {
+      if (!confirm('Право ' + p.id + ': с роли «' + (sel.value ? ROLE_RU[sel.value] : 'по умолчанию') + '»?')) { sel.value = p.role; return; }
+      const r = await call('POST', '/api/v1/admin/staff/permissions', {perm: p.id, role: sel.value});
+      if (r) { say('Право ' + p.id + ' — с роли «' + ROLE_RU[r.role] + '»', true); loadPerms(); } else sel.value = p.role;
+    };
+    const td = el('td'); td.append(sel); tr.append(td); body.append(tr);
+  }
+}
 </script>
 </body>
 </html>

@@ -1,7 +1,6 @@
 package com.pigeostudios.pwp.warfare.network;
 
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
-import com.pwp.api.security.PwpPermissions;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Supplier;
@@ -46,7 +45,7 @@ public class PacketPasteTeam {
     public static void handle(PacketPasteTeam msg, Supplier<Context> ctx) {
         ctx.get().enqueueWork(() -> {
             ServerPlayer player = ctx.get().getSender();
-            if (player != null && PwpPermissions.isAdmin(player)) {
+            if (EditorAudit.allowed(player, "kit.pasteTeam", msg.team)) {
                 WarfareWorldData worldData = WarfareWorldData.get(player.serverLevel());
                 Map<String, WarfareWorldData.KitInfo> target =
                         msg.team.equals("BLUE") ? worldData.blueKits : worldData.redKits;
@@ -57,6 +56,7 @@ public class PacketPasteTeam {
                 });
                 worldData.setDirty();
                 PacketHandler.sendToAllClients(player.serverLevel(), worldData);
+                EditorAudit.ok(player, "kit.pasteTeam", msg.team + " " + msg.kits.size() + " kits");
             }
         });
         ctx.get().setPacketHandled(true);

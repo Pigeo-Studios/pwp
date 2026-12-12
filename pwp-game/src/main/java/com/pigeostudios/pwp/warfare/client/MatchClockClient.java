@@ -18,10 +18,12 @@ public final class MatchClockClient {
     @SubscribeEvent
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut e) {
         ClientData.matchStartTime = 0L;
+        ClientData.PAUSE_CLOCK.reset();
     }
 
     @SubscribeEvent
     public static void onLogin(ClientPlayerNetworkEvent.LoggingIn e) {
         ClientData.matchStartTime = 0L;
+        ClientData.PAUSE_CLOCK.reset();
     }
 }

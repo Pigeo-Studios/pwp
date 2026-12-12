@@ -137,7 +137,13 @@ public class ClientData {
     public static boolean teamSelectSent = false;
     public static long teamSelectSentTime = 0L;
     public static int RESPAWN_TIME = 10;
+    /** Метка смерти по {@link #PAUSE_CLOCK} (часы без пауз матча), мс. */
     public static long globalDeathTimestamp = 0L;
+
+    /** Часы без пауз матча: отсчёт деплоя замирает, пока сервер сообщает паузу ({@code PacketSyncGameData.matchPaused}). */
+    public static final com.pigeostudios.pwp.warfare.match.ClientPauseClock PAUSE_CLOCK =
+            new com.pigeostudios.pwp.warfare.match.ClientPauseClock();
+
     public static long deathFadeStartTime = 0L;
     public static boolean deathFadePlayed = false;
     public static long downedTimestamp = 0L;

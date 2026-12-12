@@ -22,6 +22,8 @@ class AccessLevelTest {
         assertEquals(AccessLevel.MODERATOR, AccessLevel.fromRole("Support"));
         assertEquals(AccessLevel.ADMIN, AccessLevel.fromRole("admin"));
         assertEquals(AccessLevel.OWNER, AccessLevel.fromRole(" OWNER "));
+        assertEquals(AccessLevel.MODERATOR, AccessLevel.fromRole("moderator"));
+        assertEquals(AccessLevel.HELPER, AccessLevel.fromRole("helper"));
         assertEquals(AccessLevel.PLAYER, AccessLevel.fromRole("hacker"));
         assertEquals(AccessLevel.PLAYER, AccessLevel.fromRole(null));
     }
@@ -49,5 +51,26 @@ class AccessLevelTest {
         assertEquals(AccessLevel.ADMIN, AccessLevel.parse("admin"));
         assertEquals(AccessLevel.PLAYER, AccessLevel.parse("GOD"));
         assertEquals(AccessLevel.PLAYER, AccessLevel.parse(null));
+    }
+
+    @Test
+    void helperSitsBetweenPlayerAndModerator() {
+        assertTrue(AccessLevel.HELPER.atLeast(AccessLevel.PLAYER));
+        assertFalse(AccessLevel.HELPER.atLeast(AccessLevel.MODERATOR));
+        assertTrue(AccessLevel.HELPER.isStaff());
+        assertFalse(AccessLevel.PLAYER.isStaff());
+    }
+
+    @Test
+    void dbRoleRoundTrips() {
+        for (AccessLevel l : AccessLevel.values()) assertEquals(l, AccessLevel.fromRole(l.dbRole()));
+    }
+
+    @Test
+    void outranksOnlyJuniors() {
+        assertTrue(AccessLevel.MODERATOR.outranks(AccessLevel.HELPER));
+        assertFalse(AccessLevel.MODERATOR.outranks(AccessLevel.MODERATOR));
+        assertFalse(AccessLevel.HELPER.outranks(AccessLevel.ADMIN));
+        assertTrue(AccessLevel.OWNER.outranks(AccessLevel.OWNER));
     }
 }

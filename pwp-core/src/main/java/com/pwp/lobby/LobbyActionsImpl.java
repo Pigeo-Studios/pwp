@@ -4,6 +4,7 @@ import com.google.gson.JsonObject;
 import com.pwp.api.config.LobbySettings;
 import com.pwp.api.lobby.LobbyActions;
 import com.pwp.api.security.PwpPermissions;
+import com.pwp.api.security.StaffPerm;
 import com.pwp.coreclient.network.data.DataRequests;
 import com.pwp.lobby.maps.MapRegistry;
 import com.pwp.lobby.match.MatchAllocator;
@@ -92,7 +93,7 @@ final class LobbyActionsImpl implements LobbyActions {
             @Override
             public String toJson(ServerPlayer p, JsonObject q, JsonObject r) {
                 JsonObject o = new JsonObject();
-                if (!PwpPermissions.isAdmin(p)) {
+                if (!PwpPermissions.has(p, StaffPerm.LOBBY_CONTROL)) {
                     o.addProperty("error", "pwp_core.admin.error.no_permission");
                     return o.toString();
                 }

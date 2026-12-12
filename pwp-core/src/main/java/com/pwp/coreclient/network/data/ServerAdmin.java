@@ -8,8 +8,8 @@ import com.pwp.api.admin.LineRing;
 import com.pwp.api.core.CoreApi;
 import com.pwp.api.net.Net;
 import com.pwp.api.net.Validate;
-import com.pwp.api.security.AccessLevel;
 import com.pwp.api.security.PwpPermissions;
+import com.pwp.api.security.StaffPerm;
 import java.lang.management.ManagementFactory;
 import java.util.List;
 import java.util.Locale;
@@ -43,14 +43,15 @@ public final class ServerAdmin {
         @Override
         public CompletableFuture<JsonObject> fetch(ServerPlayer p, JsonObject q) {
             // метрики сети — только админам и только если core настроен (иначе пустой ответ, не ошибка)
-            if (!PwpPermissions.has(p, AccessLevel.MODERATOR) || !CoreApi.isConfigured()) return DataRequests.empty();
+            if (!PwpPermissions.has(p, StaffPerm.SERVER_METRICS) || !CoreApi.isConfigured())
+                return DataRequests.empty();
             return CoreApi.getAdminMetrics();
         }
 
         @Override
         public String toJson(ServerPlayer p, JsonObject q, JsonObject r) {
             JsonObject o = new JsonObject();
-            if (!PwpPermissions.has(p, AccessLevel.MODERATOR)) {
+            if (!PwpPermissions.has(p, StaffPerm.SERVER_METRICS)) {
                 o.addProperty("error", AdminAction.ERR_NO_PERMISSION);
                 return o.toString();
             }
@@ -69,7 +70,7 @@ public final class ServerAdmin {
             }
             o.add("errors", errors);
             JsonArray audit = new JsonArray();
-            if (PwpPermissions.has(p, AccessLevel.ADMIN)) {
+            if (PwpPermissions.has(p, StaffPerm.STAFF_AUDIT)) {
                 for (AuditTrail.Entry e : AdminAudit.recent(AUDIT_SHOWN)) audit.add(AuditTrail.format(e));
             }
             o.add("audit", audit);
@@ -131,7 +132,7 @@ public final class ServerAdmin {
 
         @Override
         public void handle(ServerPlayer s) {
-            AdminAction.runLocal(s, ANNOUNCE, AccessLevel.MODERATOR, template + " → " + team, () -> {
+            AdminAction.runLocal(s, ANNOUNCE, StaffPerm.CHAT_BROADCAST, template + " → " + team, () -> {
                 Component text = Component.translatable("pwp_core.admin.announce.prefix")
                         .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
                         .append(Component.translatable("pwp_core.admin.announce." + template)

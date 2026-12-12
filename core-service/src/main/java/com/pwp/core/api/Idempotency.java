@@ -28,7 +28,12 @@ public final class Idempotency {
 
     /** Пути, где повтор начислил бы второй раз. */
     public static final Set<String> PATHS = Set.of(
-            "/api/v1/match/save", "/api/v1/xp/add", "/api/v1/currency/add", "/api/v1/player/save");
+            "/api/v1/match/save",
+            "/api/v1/xp/add",
+            "/api/v1/currency/add",
+            "/api/v1/player/save",
+            // выдача персонала (повтор той же формы не начисляет второй раз)
+            "/api/v1/admin/grant");
 
     private static final Pattern KEY = Pattern.compile("[A-Za-z0-9._:-]{8,120}");
     private static final String REPLAYED = "idemReplayed";

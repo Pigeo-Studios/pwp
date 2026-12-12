@@ -135,4 +135,10 @@ public record ClanEmblem(String shape, String symbol, int bg, int fg) {
         if (!ClanLevels.colorAllowed(e.fg, level, c)) return "emblem_color_locked";
         return null;
     }
+
+    /** Герб, который показывать клану этого уровня: сохранённый, если ещё разрешён, иначе {@link #DEFAULT}. */
+    public static ClanEmblem shown(String raw, int level, SocialConfig c) {
+        ClanEmblem e = parse(raw);
+        return deny(e, level, c) == null ? e : DEFAULT;
+    }
 }

@@ -4,6 +4,8 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.pwp.api.admin.AuditTrail;
 import com.pwp.api.core.CoreApi;
+import com.pwp.api.security.PwpPermissions;
+import com.pwp.api.security.StaffPerm;
 import com.pwp.api.util.ServerThread;
 import com.pwp.coreclient.network.data.AdminAudit;
 import net.minecraft.ChatFormatting;
@@ -16,7 +18,7 @@ public class UnbanCommand {
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("pwpunban")
-                .requires(s -> s.hasPermission(2))
+                .requires(s -> PwpPermissions.has(s, StaffPerm.PUNISH_REVOKE))
                 .then(Commands.argument("player", StringArgumentType.string()).executes(ctx -> {
                     String target = StringArgumentType.getString(ctx, "player");
                     CommandSourceStack source = ctx.getSource();

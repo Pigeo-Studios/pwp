@@ -289,6 +289,7 @@ public class ClientHooks {
         // а не с момента входа; между синками досчитывается локально
         ClientData.matchStartTime = com.pigeostudios.pwp.warfare.match.MatchClock.startMillis(
                 msg.isGameStarted, msg.matchElapsedTicks, System.currentTimeMillis(), ClientData.matchStartTime);
+        ClientData.PAUSE_CLOCK.update(msg.matchPaused, System.currentTimeMillis());
         ClientData.isGameStarted = msg.isGameStarted;
         ClientData.invasionSetupActive = msg.invasionSetupActive;
         ClientData.invasionSetupTimer = msg.invasionSetupTimer;

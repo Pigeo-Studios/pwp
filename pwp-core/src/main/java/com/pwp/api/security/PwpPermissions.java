@@ -32,6 +32,27 @@ public final class PwpPermissions {
         return player != null && level(player).atLeast(required);
     }
 
+    /**
+     * Именованное право персонала ({@link StaffPerm}) по действующей таблице {@link StaffPermTable#current()}
+     * (умолчания + переопределения владельца из core). Новые проверки — только так, не по лестнице.
+     */
+    public static boolean has(Player player, StaffPerm perm) {
+        return player != null && StaffPermTable.current().allows(level(player), perm);
+    }
+
+    /** Источник команды: консоль и командный блок — всё (право проверено доступом к консоли), игрок — по праву. */
+    public static boolean has(net.minecraft.commands.CommandSourceStack source, StaffPerm perm) {
+        if (source == null) return false;
+        if (source.getEntity() instanceof Player p) return has(p, perm);
+        return source.hasPermission(4);
+    }
+
+    /** Роль источника команды (консоль — OWNER). */
+    public static AccessLevel level(net.minecraft.commands.CommandSourceStack source) {
+        if (source != null && source.getEntity() instanceof Player p) return level(p);
+        return source != null && source.hasPermission(4) ? AccessLevel.OWNER : AccessLevel.PLAYER;
+    }
+
     /** Итоговый уровень игрока. */
     public static AccessLevel level(Player player) {
         if (player == null) return AccessLevel.PLAYER;

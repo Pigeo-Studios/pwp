@@ -29,6 +29,8 @@ public class CoreServerMod {
             MinecraftForge.EVENT_BUS.addListener(this::onRegisterCommands);
             MinecraftForge.EVENT_BUS.addListener(this::onLogout);
             com.pwp.coreserver.community.ReservedSlots.init();
+            // действия персонала: панель F6 «Персонал», /pwp staff, журнал (docs/STAFF_PLAN.md §5)
+            com.pwp.coreserver.staff.CoreStaffActions.register();
             new BanEnforcer();
             // ответы модераторов на обращения — игрокам онлайн
             MinecraftForge.EVENT_BUS.register(new com.pwp.coreserver.community.TicketInbox());
@@ -61,6 +63,7 @@ public class CoreServerMod {
         UnbanCommand.register(event.getDispatcher());
         com.pwp.coreserver.community.CommunityCommands.register(event.getDispatcher());
         com.pwp.coreserver.social.ClanCommands.register(event.getDispatcher());
+        com.pwp.coreserver.staff.StaffCommands.register(event.getDispatcher());
         log.info("Ban/Unban + report/a/link/pwpchat commands registered");
     }
 

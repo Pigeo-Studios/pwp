@@ -767,3 +767,7 @@ ALTER TABLE clans ADD COLUMN frozen_reason VARCHAR(64) NOT NULL DEFAULT '';
 ALTER TABLE clans ADD COLUMN frozen_at BIGINT NOT NULL DEFAULT 0;
 ALTER TABLE clans ADD COLUMN leader_warned_at BIGINT NOT NULL DEFAULT 0;
 ALTER TABLE clan_requests ADD COLUMN message VARCHAR(80) NOT NULL DEFAULT '';
+
+-- вид клана (docs/CLAN_PARTY_STYLE_PLAN.md §4): то же, что sql/migration_add_clan_look.sql
+ALTER TABLE clans ADD COLUMN tag_style VARCHAR(40) NOT NULL DEFAULT '';
+ALTER TABLE clans ADD COLUMN emblem VARCHAR(40) NOT NULL DEFAULT '';

@@ -5,6 +5,7 @@ import com.pwp.api.core.CoreApi;
 import com.pwp.api.cosmetics.CosmeticRules;
 import com.pwp.api.net.Net;
 import com.pwp.api.net.Validate;
+import com.pwp.api.security.StaffPerm;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
@@ -64,7 +65,12 @@ public final class CosmeticAdmin {
             String details = skinId + " " + slot + " " + rarity + " " + price;
             if (err != null) {
                 // форма неверна — тоже через run (аудит + права), но без HTTP
-                AdminAction.run(sender, SAVE, details, () -> CompletableFuture.completedFuture(error(err)));
+                AdminAction.run(
+                        sender,
+                        SAVE,
+                        details,
+                        StaffPerm.CATALOG_EDIT,
+                        () -> CompletableFuture.completedFuture(error(err)));
                 return;
             }
             JsonObject body = new JsonObject();
@@ -75,7 +81,7 @@ public final class CosmeticAdmin {
             body.addProperty("weaponTag", weaponTag);
             body.addProperty("modelPath", modelPath.trim());
             body.addProperty("priceCoins", price);
-            AdminAction.run(sender, SAVE, details, () -> CoreApi.adminSaveCosmetic(body)
+            AdminAction.run(sender, SAVE, details, StaffPerm.CATALOG_EDIT, () -> CoreApi.adminSaveCosmetic(body)
                     .whenComplete((r, e) -> com.pwp.cosmetics.SkinCatalog.invalidate()));
         }
     }
@@ -105,11 +111,12 @@ public final class CosmeticAdmin {
                         sender,
                         GRANT,
                         details,
+                        StaffPerm.GRANT_COSMETIC,
                         () -> CompletableFuture.completedFuture(error("pwp_cosmetics.admin.error.skin")));
                 return;
             }
             if (beta) {
-                AdminAction.run(sender, GRANT, details, () -> CoreApi.adminGrantBeta(skinId));
+                AdminAction.run(sender, GRANT, details, StaffPerm.GRANT_COSMETIC, () -> CoreApi.adminGrantBeta(skinId));
                 return;
             }
             if (CosmeticRules.target(target) == CosmeticRules.TargetKind.BAD) {
@@ -117,13 +124,14 @@ public final class CosmeticAdmin {
                         sender,
                         GRANT,
                         details,
+                        StaffPerm.GRANT_COSMETIC,
                         () -> CompletableFuture.completedFuture(error("pwp_cosmetics.admin.error.target")));
                 return;
             }
             // онлайн-игрок по нику — его uuid с сервера (ник в core мог устареть)
             ServerPlayer online = sender.server.getPlayerList().getPlayerByName(target.trim());
             String to = online != null ? online.getStringUUID() : target.trim();
-            AdminAction.run(sender, GRANT, details, () -> CoreApi.adminGrantCosmetic(
+            AdminAction.run(sender, GRANT, details, StaffPerm.GRANT_COSMETIC, () -> CoreApi.adminGrantCosmetic(
                             skinId, to, CosmeticRules.SOURCE_ADMIN)
                     .whenComplete((r, e) -> {
                         // выданное — сразу в Арсенал и в «как видят другие», если игрок здесь

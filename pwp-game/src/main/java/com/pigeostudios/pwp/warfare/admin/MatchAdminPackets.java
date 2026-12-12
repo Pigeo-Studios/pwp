@@ -4,8 +4,8 @@ import com.google.gson.JsonObject;
 import com.pigeostudios.pwp.warfare.match.AdminInput;
 import com.pwp.api.net.Net;
 import com.pwp.api.net.Validate;
-import com.pwp.api.security.AccessLevel;
 import com.pwp.api.security.PwpPermissions;
+import com.pwp.api.security.StaffPerm;
 import com.pwp.coreclient.network.data.AdminAction;
 import com.pwp.coreclient.network.data.AdminInfo;
 import com.pwp.coreclient.network.data.DataRequests;
@@ -45,7 +45,7 @@ public final class MatchAdminPackets {
 
             @Override
             public String toJson(ServerPlayer p, JsonObject q, JsonObject r) {
-                if (!PwpPermissions.has(p, AccessLevel.ADMIN)) {
+                if (!PwpPermissions.has(p, StaffPerm.MATCH_CONTROL)) {
                     JsonObject o = new JsonObject();
                     o.addProperty("error", AdminAction.ERR_NO_PERMISSION);
                     return o.toString();
@@ -55,12 +55,11 @@ public final class MatchAdminPackets {
         });
     }
 
-    private static void run(
-            ServerPlayer sender, Object packet, String action, AccessLevel level, Supplier<String> body) {
+    private static void run(ServerPlayer sender, Object packet, String action, StaffPerm perm, Supplier<String> body) {
         // запись пакета (record toString: поля действия) уходит в аудит-лог как details
-        AdminAction.runLocal(sender, action, level, packet.toString(), body);
+        AdminAction.runLocal(sender, action, perm, packet.toString(), body);
         // свежее состояние сразу (не ждать опроса вкладки)
-        if (PwpPermissions.has(sender, AccessLevel.ADMIN)) {
+        if (PwpPermissions.has(sender, StaffPerm.MATCH_CONTROL)) {
             DataRequests.send(
                     sender,
                     MatchAdmin.DATA_TYPE,
@@ -79,7 +78,7 @@ public final class MatchAdminPackets {
 
         @Override
         public void handle(ServerPlayer s) {
-            run(s, this, START, AccessLevel.ADMIN, () -> MatchAdmin.start(s.serverLevel(), force));
+            run(s, this, START, StaffPerm.MATCH_CONTROL, () -> MatchAdmin.start(s.serverLevel(), force));
         }
     }
 
@@ -92,7 +91,7 @@ public final class MatchAdminPackets {
 
         @Override
         public void handle(ServerPlayer s) {
-            run(s, this, STOP, AccessLevel.ADMIN, () -> MatchAdmin.stop(s.serverLevel()));
+            run(s, this, STOP, StaffPerm.MATCH_CONTROL, () -> MatchAdmin.stop(s.serverLevel()));
         }
     }
 
@@ -105,7 +104,7 @@ public final class MatchAdminPackets {
 
         @Override
         public void handle(ServerPlayer s) {
-            run(s, this, PAUSE, AccessLevel.ADMIN, () -> {
+            run(s, this, PAUSE, StaffPerm.MATCH_CONTROL, () -> {
                 MatchAdmin.togglePause(s.serverLevel());
                 return null;
             });
@@ -123,7 +122,7 @@ public final class MatchAdminPackets {
 
         @Override
         public void handle(ServerPlayer s) {
-            run(s, this, SKIP_WAITING, AccessLevel.ADMIN, () -> MatchAdmin.skipWaiting(s.serverLevel(), force));
+            run(s, this, SKIP_WAITING, StaffPerm.MATCH_CONTROL, () -> MatchAdmin.skipWaiting(s.serverLevel(), force));
         }
     }
 
@@ -143,7 +142,7 @@ public final class MatchAdminPackets {
 
         @Override
         public void handle(ServerPlayer s) {
-            run(s, this, SET_MODE, AccessLevel.ADMIN, () -> MatchAdmin.setMode(s.serverLevel(), mode));
+            run(s, this, SET_MODE, StaffPerm.MATCH_CONTROL, () -> MatchAdmin.setMode(s.serverLevel(), mode));
         }
     }
 
@@ -163,7 +162,7 @@ public final class MatchAdminPackets {
 
         @Override
         public void handle(ServerPlayer s) {
-            run(s, this, SET_DEFENDER, AccessLevel.ADMIN, () -> MatchAdmin.setDefender(s.serverLevel(), team));
+            run(s, this, SET_DEFENDER, StaffPerm.MATCH_CONTROL, () -> MatchAdmin.setDefender(s.serverLevel(), team));
         }
     }
 
@@ -184,7 +183,12 @@ public final class MatchAdminPackets {
 
         @Override
         public void handle(ServerPlayer s) {
-            run(s, this, SET_FACTION, AccessLevel.ADMIN, () -> MatchAdmin.setFaction(s.serverLevel(), team, faction));
+            run(
+                    s,
+                    this,
+                    SET_FACTION,
+                    StaffPerm.MATCH_CONTROL,
+                    () -> MatchAdmin.setFaction(s.serverLevel(), team, faction));
         }
     }
 
@@ -207,7 +211,12 @@ public final class MatchAdminPackets {
 
         @Override
         public void handle(ServerPlayer s) {
-            run(s, this, SET_TICKETS, AccessLevel.ADMIN, () -> MatchAdmin.setTickets(s.serverLevel(), team, amount));
+            run(
+                    s,
+                    this,
+                    SET_TICKETS,
+                    StaffPerm.MATCH_CONTROL,
+                    () -> MatchAdmin.setTickets(s.serverLevel(), team, amount));
         }
     }
 
@@ -233,7 +242,7 @@ public final class MatchAdminPackets {
                     s,
                     this,
                     SET_WAITING,
-                    persist ? AccessLevel.OWNER : AccessLevel.ADMIN,
+                    persist ? StaffPerm.SERVER_PERSIST : StaffPerm.MATCH_CONTROL,
                     () -> MatchAdmin.setWaitingSeconds(s.serverLevel(), seconds, persist));
         }
     }
@@ -272,7 +281,7 @@ public final class MatchAdminPackets {
 
         @Override
         public void handle(ServerPlayer s) {
-            run(s, this, TO_LOBBY, AccessLevel.ADMIN, () -> {
+            run(s, this, TO_LOBBY, StaffPerm.MATCH_CONTROL, () -> {
                 if (com.pigeostudios.pwp.warfare.events.GameLogicEvents.returningToLobby()) {
                     return MatchAdmin.ERR_RETURNING;
                 }
@@ -292,7 +301,7 @@ public final class MatchAdminPackets {
 
         @Override
         public void handle(ServerPlayer s) {
-            run(s, this, MAP_PREGEN, AccessLevel.ADMIN, () -> {
+            run(s, this, MAP_PREGEN, StaffPerm.MATCH_CONTROL, () -> {
                 String err = com.pigeostudios.pwp.warfare.server.map.MapPregen.start(s.serverLevel());
                 return err; // null — запущено (ответ «OK» и статус во вкладке)
             });
@@ -322,7 +331,7 @@ public final class MatchAdminPackets {
 
         @Override
         public void handle(ServerPlayer s) {
-            run(s, this, RESTART, AccessLevel.ADMIN, () -> MatchAdmin.restart(s.serverLevel()));
+            run(s, this, RESTART, StaffPerm.MATCH_CONTROL, () -> MatchAdmin.restart(s.serverLevel()));
         }
     }
 
@@ -335,7 +344,7 @@ public final class MatchAdminPackets {
 
         @Override
         public void handle(ServerPlayer s) {
-            run(s, this, EXTEND_WAITING, AccessLevel.ADMIN, () -> MatchAdmin.extendWaiting(s.serverLevel()));
+            run(s, this, EXTEND_WAITING, StaffPerm.MATCH_CONTROL, () -> MatchAdmin.extendWaiting(s.serverLevel()));
         }
     }
 
@@ -355,7 +364,7 @@ public final class MatchAdminPackets {
 
         @Override
         public void handle(ServerPlayer s) {
-            run(s, this, FORCE_WIN, AccessLevel.ADMIN, () -> MatchAdmin.forceWin(s.serverLevel(), team));
+            run(s, this, FORCE_WIN, StaffPerm.MATCH_CONTROL, () -> MatchAdmin.forceWin(s.serverLevel(), team));
         }
     }
 
@@ -368,7 +377,7 @@ public final class MatchAdminPackets {
 
         @Override
         public void handle(ServerPlayer s) {
-            run(s, this, RELOAD_CONFIG, AccessLevel.ADMIN, () -> MatchAdmin.reloadMapConfig(s.serverLevel()));
+            run(s, this, RELOAD_CONFIG, StaffPerm.MATCH_CONTROL, () -> MatchAdmin.reloadMapConfig(s.serverLevel()));
         }
     }
 
@@ -381,7 +390,12 @@ public final class MatchAdminPackets {
 
         @Override
         public void handle(ServerPlayer s) {
-            run(s, this, RELOAD_FACTION_DATA, AccessLevel.ADMIN, () -> MatchAdmin.reloadFactionData(s.serverLevel()));
+            run(
+                    s,
+                    this,
+                    RELOAD_FACTION_DATA,
+                    StaffPerm.MATCH_CONTROL,
+                    () -> MatchAdmin.reloadFactionData(s.serverLevel()));
         }
     }
 
@@ -407,7 +421,7 @@ public final class MatchAdminPackets {
                     s,
                     this,
                     SET_DIVISION,
-                    AccessLevel.ADMIN,
+                    StaffPerm.MATCH_CONTROL,
                     () -> MatchAdmin.setDivision(s.serverLevel(), team, division));
         }
     }

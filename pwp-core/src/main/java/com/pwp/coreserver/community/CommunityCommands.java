@@ -3,8 +3,8 @@ package com.pwp.coreserver.community;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.pwp.api.core.CoreApi;
-import com.pwp.api.security.AccessLevel;
 import com.pwp.api.security.PwpPermissions;
+import com.pwp.api.security.StaffPerm;
 import com.pwp.api.util.RequestGuard;
 import com.pwp.api.util.ServerThread;
 import net.minecraft.ChatFormatting;
@@ -53,7 +53,7 @@ public final class CommunityCommands {
                                                 StringArgumentType.getString(ctx, "details")))))));
 
         d.register(Commands.literal("a")
-                .requires(s -> s.getPlayer() == null || PwpPermissions.has(s.getPlayer(), AccessLevel.MODERATOR))
+                .requires(s -> PwpPermissions.has(s, StaffPerm.CHAT_STAFF))
                 .then(Commands.argument("message", StringArgumentType.greedyString())
                         .executes(ctx -> adminChat(ctx.getSource(), StringArgumentType.getString(ctx, "message")))));
 
@@ -91,7 +91,7 @@ public final class CommunityCommands {
 
         // мут текстового чата (кнопка «Мут чата» в F6 → ModerationAction.ChatMute); op 2+
         d.register(Commands.literal("pwpmute")
-                .requires(s -> s.hasPermission(2))
+                .requires(s -> PwpPermissions.has(s, StaffPerm.CHAT_MUTE_SHORT))
                 .then(Commands.argument("player", net.minecraft.commands.arguments.EntityArgument.player())
                         .then(Commands.argument(
                                         "minutes",
@@ -102,9 +102,11 @@ public final class CommunityCommands {
                                         .executes(ctx -> mute(
                                                 ctx.getSource(), ctx, StringArgumentType.getString(ctx, "reason")))))));
         d.register(Commands.literal("pwpchat")
-                .requires(s -> s.hasPermission(2))
+                .requires(s -> PwpPermissions.has(s, StaffPerm.SERVER_SETTINGS))
                 .then(Commands.literal("reload").executes(ctx -> {
                     int n = ChatGuard.reload();
+                    com.pwp.coreclient.network.data.AdminAudit.recordSource(
+                            ctx.getSource(), "chat.reload", "", com.pwp.api.admin.AuditTrail.Result.OK, null);
                     ctx.getSource().sendSuccess(() -> Component.translatable("pwp_core.chat.reloaded", n), true);
                     return n;
                 })));
@@ -115,6 +117,22 @@ public final class CommunityCommands {
             throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         ServerPlayer t = net.minecraft.commands.arguments.EntityArgument.getPlayer(ctx, "player");
         int minutes = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "minutes");
+        String who = t.getGameProfile().getName() + " " + minutes + "m";
+        // срок — тоже право: короткий мут у помощника, долгий — у модератора; старшего по роли не заткнуть
+        StaffPerm perm = StaffPerm.forMute(minutes);
+        boolean self = src.getEntity() != null && src.getEntity().getUUID().equals(t.getUUID());
+        if (!PwpPermissions.has(src, perm)) {
+            src.sendFailure(Component.translatable("pwp_core.admin.error.no_permission"));
+            com.pwp.coreclient.network.data.AdminAudit.recordSource(
+                    src, "chat.mute", who, com.pwp.api.admin.AuditTrail.Result.DENIED, perm.id);
+            return 0;
+        }
+        if (!self && !PwpPermissions.level(src).outranks(PwpPermissions.level(t))) {
+            src.sendFailure(Component.translatable("pwp_core.admin.mod.error.rank"));
+            com.pwp.coreclient.network.data.AdminAudit.recordSource(
+                    src, "chat.mute", who, com.pwp.api.admin.AuditTrail.Result.DENIED, "rank");
+            return 0;
+        }
         ChatGuard.mute(t.getUUID(), minutes);
         t.sendSystemMessage(Component.translatable("pwp_core.chat.muted_you", minutes, reason.isEmpty() ? "-" : reason)
                 .withStyle(net.minecraft.ChatFormatting.RED));
@@ -203,7 +221,7 @@ public final class CommunityCommands {
                 .append(Component.literal(" " + name + ": ").withStyle(ChatFormatting.WHITE))
                 .append(Component.literal(text).withStyle(ChatFormatting.GOLD));
         for (ServerPlayer p : src.getServer().getPlayerList().getPlayers()) {
-            if (PwpPermissions.has(p, AccessLevel.MODERATOR)) p.sendSystemMessage(line);
+            if (PwpPermissions.has(p, StaffPerm.CHAT_STAFF)) p.sendSystemMessage(line);
         }
         src.getServer().sendSystemMessage(line);
         return 1;

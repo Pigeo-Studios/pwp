@@ -12,4 +12,6 @@ public class SkinDefinition {
     public int price;
     public boolean enabled;
     public String createdAt;
+    /** Имена и описание на языках ({@code CatalogNames}): {"name":{ru,en,uk},"desc":{…}}; пусто — только name. */
+    public String namesJson;
 }

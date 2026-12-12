@@ -67,4 +67,13 @@ class ClanEmblemTest {
             }
         }
     }
+
+    @Test
+    void shownFallsBackToDefault() {
+        String wolf = new ClanEmblem("round", "wolf", 1, 0).encode();
+        assertEquals("wolf", ClanEmblem.shown(wolf, 10, SocialConfig.defaults()).symbol());
+        // символ уровней: на первом уровне — герб по умолчанию
+        assertEquals(ClanEmblem.DEFAULT, ClanEmblem.shown(wolf, 1, SocialConfig.defaults()));
+        assertEquals(ClanEmblem.DEFAULT, ClanEmblem.shown("мусор", 10, SocialConfig.defaults()));
+    }
 }

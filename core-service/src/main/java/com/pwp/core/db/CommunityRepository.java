@@ -17,7 +17,7 @@ public class CommunityRepository {
 
     /** Последние {@code limit} записей игрока (новые сверху): type, reason, admin, minutes, created, expires. */
     public static List<Map<String, Object>> punishments(String uuid, int limit) throws SQLException {
-        String sql = "SELECT ph.type, ph.reason, ph.duration_minutes, ph.created_at, ph.expires_at, p.nickname AS admin "
+        String sql = "SELECT ph.id, ph.type, ph.category, ph.reason, ph.duration_minutes, ph.created_at, ph.expires_at, p.nickname AS admin "
                 + "FROM punishment_history ph LEFT JOIN players p ON p.uuid = ph.admin_uuid "
                 + "WHERE ph.player_uuid = ? ORDER BY ph.id DESC LIMIT ?";
         List<Map<String, Object>> out = new ArrayList<>();
@@ -28,7 +28,9 @@ public class CommunityRepository {
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("id", rs.getLong("id"));
                     m.put("type", rs.getString("type"));
+                    m.put("category", rs.getString("category"));
                     m.put("reason", rs.getString("reason"));
                     int min = rs.getInt("duration_minutes");
                     m.put("minutes", rs.wasNull() ? null : min);

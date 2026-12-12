@@ -50,12 +50,12 @@ public final class AdminInfo {
         }
     };
 
-    /** JSON ответа; ниже MODERATOR список разделов не отдаётся. */
+    /** JSON ответа; игроку (ниже помощника) список разделов не отдаётся. */
     static JsonObject build(AccessLevel level, Set<String> features) {
         JsonObject o = new JsonObject();
         o.addProperty("level", level.name());
         JsonArray arr = new JsonArray();
-        if (level.atLeast(AccessLevel.MODERATOR)) new TreeSet<>(features).forEach(arr::add);
+        if (level.isStaff()) new TreeSet<>(features).forEach(arr::add);
         o.add("features", arr);
         return o;
     }

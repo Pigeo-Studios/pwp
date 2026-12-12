@@ -11,6 +11,23 @@ import org.junit.jupiter.api.Test;
 
 class CoreApiDataTest {
     @Test
+    void refusalKeepsCoreErrorAndStatus() {
+        // 403/429 — деловой отказ, не «core недоступен»: текст core и код доходят до вызывающего
+        JsonObject r = CoreApi.refusal(403, "{\"success\":false,\"error\":\"forbidden\"}");
+        assertFalse(r.get("success").getAsBoolean());
+        assertEquals("forbidden", r.get("error").getAsString());
+        assertEquals(403, CoreApi.httpStatus(r));
+
+        JsonObject html = CoreApi.refusal(429, "<html>Too Many</html>");
+        assertEquals(429, CoreApi.httpStatus(html));
+        assertEquals("http 429", html.get("error").getAsString());
+        assertEquals(0, CoreApi.httpStatus(null));
+        assertEquals(
+                0,
+                CoreApi.httpStatus(JsonParser.parseString("{\"success\":true}").getAsJsonObject()));
+    }
+
+    @Test
     void heartbeatWithoutMatchIsMinimal() {
         JsonObject body = new Heartbeat("lobby", 12).toJson();
         assertEquals("lobby", body.get("server").getAsString());

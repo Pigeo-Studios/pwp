@@ -123,6 +123,8 @@ public final class CosmeticAwards {
     public static final class ArsenalItem {
         public String skinId;
         public String name;
+        /** Имена на языках из каталога (предмет, созданный формой «Создать»); null — только name. */
+        public String names;
         public String slotType;
         public String rarity;
         public String weaponTag;
@@ -175,7 +177,9 @@ public final class CosmeticAwards {
                 // предметы кейсов — коллекция: в Арсенале только свои (что внутри — на экране кейса)
                 if ((KNIFE.equals(d.slotType) || FINISH.equals(d.slotType)) && !mine.containsKey(d.skinId)) continue;
                 int price = prices == null ? 0 : prices.getOrDefault(d.skinId, 0);
-                out.put(d.skinId, item(d.skinId, d.name, d.slotType, d.rarity, d.weaponTag, d.modelPath, price));
+                ArsenalItem a = item(d.skinId, d.name, d.slotType, d.rarity, d.weaponTag, d.modelPath, price);
+                a.names = d.namesJson;
+                out.put(d.skinId, a);
             }
         }
         for (CosmeticItem c : mine.values()) {

@@ -8,8 +8,8 @@ import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import com.pwp.api.core.CoreApi;
 import com.pwp.api.net.Net;
 import com.pwp.api.net.Validate;
-import com.pwp.api.security.AccessLevel;
 import com.pwp.api.security.PwpPermissions;
+import com.pwp.api.security.StaffPerm;
 import com.pwp.api.util.PlayerFeedback;
 import com.pwp.api.util.ServerThread;
 import com.pwp.coreclient.network.data.AdminAction;
@@ -53,7 +53,7 @@ public final class DivisionAdmin {
             @Override
             public String toJson(ServerPlayer p, JsonObject q, JsonObject r) {
                 JsonObject o = new JsonObject();
-                if (!PwpPermissions.has(p, AccessLevel.ADMIN)) {
+                if (!PwpPermissions.has(p, StaffPerm.CONTENT_KITS)) {
                     o.addProperty("error", AdminAction.ERR_NO_PERMISSION);
                     return o.toString();
                 }
@@ -148,7 +148,7 @@ public final class DivisionAdmin {
 
         @Override
         public void handle(ServerPlayer s) {
-            AdminAction.runLocal(s, SAVE, AccessLevel.ADMIN, team + " " + divisionId + " " + spec, () -> {
+            AdminAction.runLocal(s, SAVE, StaffPerm.CONTENT_KITS, team + " " + divisionId + " " + spec, () -> {
                 ServerLevel level = s.serverLevel();
                 String faction = faction(level, team);
                 if (faction == null) return ERR_NO_FACTION;
@@ -213,7 +213,7 @@ public final class DivisionAdmin {
 
         @Override
         public void handle(ServerPlayer s) {
-            AdminAction.runLocal(s, DELETE, AccessLevel.ADMIN, team + " " + divisionId, () -> {
+            AdminAction.runLocal(s, DELETE, StaffPerm.CONTENT_KITS, team + " " + divisionId, () -> {
                 String faction = faction(s.serverLevel(), team);
                 if (faction == null) return ERR_NO_FACTION;
                 ServerThread.thenForPlayer(CoreApi.deleteFactionDivision(faction, divisionId), s, (p, resp) -> {

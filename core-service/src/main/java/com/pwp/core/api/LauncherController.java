@@ -470,15 +470,18 @@ public class LauncherController {
 
                 log.info("Player {} ({}) banned ({}): {}", nickname, uuid, displayDuration, req.reason);
 
+                long caseId = 0;
                 try {
                     java.sql.Timestamp expiresTs = null;
                     if (durationMinutes != null) {
                         expiresTs = new java.sql.Timestamp(System.currentTimeMillis() + durationMinutes * 60000L);
                     }
-                    PunishmentRepository.addRecord(uuid, "BAN", req.reason, req.adminUuid, durationMinutes, expiresTs);
-                } catch (Exception ignored) { log.warn("LauncherController.LauncherController: исключение", ignored); }
+                    caseId = PunishmentRepository.addRecord(uuid, "BAN", req.reason, req.adminUuid, durationMinutes,
+                            expiresTs, com.pwp.core.staff.StaffController.category(req.category));
+                } catch (Exception e) { log.warn("Бан {}: запись истории не сохранена", uuid, e); }
 
-                ctx.json(ApiResponse.ok(Map.of("uuid", uuid, "nickname", nickname, "duration", displayDuration)));
+                ctx.json(ApiResponse.ok(Map.of("uuid", uuid, "nickname", nickname, "duration", displayDuration,
+                        "case", caseId)));
             } catch (Exception e) {
                 log.error("Ban error", e);
                 ctx.status(500).json(ApiResponse.internal("LauncherController", e));
@@ -755,6 +758,8 @@ public class LauncherController {
         public String reason;
         public String duration; // "30m", "2h", "7d", "perm"
         public String adminUuid;
+        /** Категория шаблона наказаний (PunishTemplates), необязательно. */
+        public String category;
     }
 
     public static class UnbanReq {
