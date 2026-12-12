@@ -11,7 +11,9 @@ import com.google.gson.JsonParser;
 import com.pwp.api.cosmetics.CosmeticRules.Earned;
 import com.pwp.api.cosmetics.CosmeticRules.Item;
 import com.pwp.api.cosmetics.CosmeticRules.Mastery;
+import com.pwp.api.cosmetics.CosmeticRules.MatchFacts;
 import com.pwp.api.cosmetics.CosmeticRules.MatchLine;
+import com.pwp.api.cosmetics.CosmeticRules.Progress;
 import com.pwp.api.cosmetics.CosmeticRules.Track;
 import com.pwp.api.progress.FounderAward;
 import java.io.IOException;
@@ -20,6 +22,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
@@ -58,13 +61,121 @@ class CosmeticRulesTest {
     void thresholdsGrowWithinTrack() {
         for (Track t : Track.values()) {
             int prev = 0;
+            Set<String> seen = new HashSet<>();
             for (Earned e : CosmeticRules.EARNED) {
                 if (e.track() != t) continue;
-                assertTrue(e.threshold() > prev, e.skinId());
+                assertTrue(e.threshold() >= prev, e.skinId());
+                if (t.counted())
+                    assertTrue(seen.add(e.slot() + e.threshold()), "две награды слота на пороге: " + e.skinId());
                 prev = e.threshold();
             }
             assertTrue(prev > 0, "у дорожки " + t + " нет наград");
         }
+    }
+
+    @Test
+    void trackIdsAreUniqueAndStatKeysKnown() {
+        Set<String> ids = new HashSet<>();
+        for (Track t : Track.values()) assertTrue(ids.add(t.id), t.id);
+        // ключи статистики — имена колонок player_stats, которые core кладёт в Progress.stats
+        Set<String> cols = Set.of(
+                "kills",
+                "assists",
+                "captures",
+                "vehicle_kills",
+                "vehicles_destroyed",
+                "air_vehicles_destroyed",
+                "healing_done",
+                "longest_kill",
+                "best_kill_streak",
+                "best_win_streak",
+                "matches_played",
+                "build_ticks",
+                "fobs_built",
+                "rallies_placed",
+                "spawns_on",
+                "fob_kills",
+                "rally_kills",
+                "defends",
+                "transports",
+                "vehicle_assists");
+        for (Track t : Track.values()) if (t.src == CosmeticRules.Src.STAT) assertTrue(cols.contains(t.key), t.key);
+    }
+
+    @Test
+    void progressValuesByUnits() {
+        Progress p = new Progress(
+                7,
+                new Mastery(30, 12_000, 2),
+                Map.of("build_ticks", 18_000L, "kills", 150L, "longest_kill", 176L),
+                Map.of("lmg", 20_000L, "hmg", 16_000L, "officer", 90_000L, "medic", 13 * 600L),
+                31);
+        assertEquals(15, CosmeticRules.value(Track.BUILD, p), "тики лопаты → минуты");
+        assertEquals(10, CosmeticRules.value(Track.ROLE_MG, p), "часы двух ролей суммой");
+        assertEquals(25, CosmeticRules.value(Track.LEADER_HOURS, p));
+        assertEquals((20_000 + 16_000 + 90_000 + 7_800) / 3600, CosmeticRules.value(Track.HOURS, p));
+        assertEquals(31, CosmeticRules.value(Track.DAYS, p));
+        assertEquals(0, CosmeticRules.value(Track.ARMOR, p), "чего нет — 0");
+        assertEquals(0, CosmeticRules.value(Track.FEAT, p));
+        List<String> due = CosmeticRules.due(p, Set.of("title_level_5", "patch_medic_1")).stream()
+                .map(Earned::skinId)
+                .toList();
+        assertTrue(
+                due.containsAll(List.of(
+                        "patch_logi_1",
+                        "patch_build_1",
+                        "title_lg_digger",
+                        "title_mg_gunner",
+                        "title_sl_section",
+                        "title_cb_tested",
+                        "patch_marks_1",
+                        "title_sn_long",
+                        "patch_days_1",
+                        "title_age_oldtimer")),
+                due.toString());
+        assertFalse(due.contains("title_sn_still_wind"));
+        assertFalse(due.contains("patch_medic_1"), "своё не выдаётся второй раз");
+        assertTrue(
+                due.stream().noneMatch(id -> CosmeticRules.earned(id).track() == Track.FEAT),
+                "подвиги — не от счётчиков");
+    }
+
+    @Test
+    void rolesAtRankCountsRolesNotHours() {
+        long rank5 = com.pwp.api.progress.RoleRank.pointsTo(5) * 600L;
+        Map<String, Long> six =
+                Map.of("a", rank5, "b", rank5, "c", rank5, "d", rank5, "e", rank5, "f", rank5, "g", 60L);
+        Progress p = new Progress(1, Mastery.ZERO, Map.of(), six, 0);
+        assertEquals(6, CosmeticRules.value(Track.ROLES_5, p));
+        assertEquals(0, CosmeticRules.value(Track.ROLES_20, p));
+    }
+
+    @Test
+    void featsNeedARealMatch() {
+        MatchFacts pacifist = new MatchFacts("aas", 40 * 60, 20, false, true, 120, 0, 3, 350, 2, 0, 0, 30 * 60);
+        assertEquals(List.of("title_fn_pacifist", "patch_dove"), CosmeticRules.feats(pacifist));
+        // боты, мало людей, разминка, короткий матч — подвигов нет
+        assertTrue(CosmeticRules.feats(new MatchFacts("aas", 2400, 20, true, true, 120, 0, 3, 350, 2, 0, 0, 1800))
+                .isEmpty());
+        assertTrue(CosmeticRules.feats(new MatchFacts("aas", 2400, 9, false, true, 120, 0, 3, 350, 2, 0, 0, 1800))
+                .isEmpty());
+        assertTrue(CosmeticRules.feats(new MatchFacts("warmup", 2400, 20, false, true, 120, 0, 3, 350, 2, 0, 0, 1800))
+                .isEmpty());
+        assertTrue(CosmeticRules.feats(new MatchFacts("aas", 500, 20, false, false, 0, 0, 0, 0, 15, 4, 12, 0))
+                .isEmpty());
+        // в коротком (но засчитанном) матче — только то, что не требует 30 минут
+        assertEquals(
+                List.of("title_med_shift", "title_at_graveyard", "title_fn_minibus"),
+                CosmeticRules.feats(new MatchFacts("raas", 900, 12, false, false, 0, 9, 0, 10, 15, 4, 12, 600)));
+        assertEquals(
+                List.of("title_cb_untouchable", "title_fn_photo_finish"),
+                CosmeticRules.feats(new MatchFacts("aas", 1900, 12, false, true, 7, 8, 0, 500, 0, 0, 0, 1800)));
+        assertEquals(
+                List.of("title_fn_magnet", "title_fn_marathon"),
+                CosmeticRules.feats(new MatchFacts("aas", 5500, 12, false, false, 0, 3, 20, 100, 0, 0, 0, 3700)));
+        for (String id : CosmeticRules.feats(pacifist))
+            assertEquals(Track.FEAT, CosmeticRules.earned(id).track());
+        assertEquals(new CosmeticRules.How("feat", 0), CosmeticRules.howToGet("title_fn_magnet", 0));
     }
 
     @Test
@@ -174,17 +285,25 @@ class CosmeticRulesTest {
                         : "pwp_cosmetics.patch." + e.skinId();
                 assertTrue(o.has(key), lang + ": " + key);
             }
-            for (String kind : List.of(
-                    "founder",
-                    "level",
-                    "medic",
-                    "logistics",
-                    "leader",
-                    "quest",
-                    "price",
-                    "special",
-                    "tournament_win",
-                    "tournament_final")) assertTrue(o.has("pwp_cosmetics.how." + kind), lang + ": how." + kind);
+            for (String kind : List.of("founder", "quest", "price", "special", "tournament_win", "tournament_final"))
+                assertTrue(o.has("pwp_cosmetics.how." + kind), lang + ": how." + kind);
+            for (Track t : Track.values()) {
+                if (t.counted()) assertTrue(o.has("pwp_cosmetics.how." + t.id), lang + ": how." + t.id);
+            }
+            for (CosmeticRules.Theme th : CosmeticRules.Theme.values())
+                assertTrue(o.has("pwp_cosmetics.theme." + th.id), lang + ": theme." + th.id);
+            for (Earned e : CosmeticRules.EARNED) {
+                if (e.track() == Track.FEAT)
+                    assertTrue(o.has("pwp_cosmetics.feat." + e.skinId()), lang + ": feat " + e.skinId());
+                if (e.hidden()) assertTrue(o.has("pwp_cosmetics.hint." + e.skinId()), lang + ": hint " + e.skinId());
+                if (e.slot().equals(CosmeticRules.TITLE))
+                    assertTrue(
+                            o.get(CosmeticRules.titleKey(e.skinId()))
+                                            .getAsString()
+                                            .length()
+                                    <= CosmeticRules.MAX_TITLE_LEN,
+                            lang + ": длинный титул " + e.skinId());
+            }
         }
     }
 
