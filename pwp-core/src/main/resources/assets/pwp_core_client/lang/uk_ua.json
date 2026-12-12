@@ -1972,6 +1972,7 @@
     "pwp_core.staff.notice.ban": "Вас забанено (%2$s): %1$s",
     "pwp_core.staff.notice.broadcast": "[Оголошення] %s: %s",
     "pwp_core.staff.done": "Готово: %s %s",
+    "pwp_core.staff.error.denied": "Немає права «%s» — воно з ролі «%s»",
     "pwp_core.staff.help.header": "Дії персоналу — роль: %s",
     "pwp_core.staff.help.none": "Дій для вашої ролі немає",
     "pwp_core.admin.tab.staff": "Персонал",

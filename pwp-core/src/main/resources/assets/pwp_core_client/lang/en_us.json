@@ -1972,6 +1972,7 @@
     "pwp_core.staff.notice.ban": "You are banned (%2$s): %1$s",
     "pwp_core.staff.notice.broadcast": "[Announcement] %s: %s",
     "pwp_core.staff.done": "Done: %s %s",
+    "pwp_core.staff.error.denied": "Missing permission “%s” — it starts at role “%s”",
     "pwp_core.staff.help.header": "Staff actions — role: %s",
     "pwp_core.staff.help.none": "No actions for your role",
     "pwp_core.admin.tab.staff": "Staff",

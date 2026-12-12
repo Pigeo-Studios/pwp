@@ -144,6 +144,9 @@ public class StaffTab implements AdminTab {
         if (++ticks >= POLL_TICKS) {
             ticks = 0;
             backend.request(ModerationAction.PLAYERS_TYPE, "");
+            // роль сменили, пока вкладка открыта (список действий пришёл до смены) — перезапросить
+            if (!role.isEmpty() && !role.equalsIgnoreCase(AdminPanel.level().name()))
+                backend.request(StaffData.ACTIONS, "");
         }
     }
 
@@ -204,6 +207,8 @@ public class StaffTab implements AdminTab {
                     JsonObject o = el.getAsJsonObject();
                     JsonObject d = o.has("data") && o.get("data").isJsonObject() ? o.getAsJsonObject("data") : o;
                     catalog = d.has("items") && d.get("items").isJsonArray() ? d.getAsJsonArray("items") : null;
+                    // высота подсказки считается при раскладке — пересчитать под пришедший каталог
+                    if (form != null) relayout();
                 }
                 case ModerationAction.PLAYERS_TYPE -> {
                     online.clear();
@@ -651,7 +656,7 @@ public class StaffTab implements AdminTab {
                     && !name.toLowerCase(Locale.ROOT).contains(q)) {
                 continue;
             }
-            if (n++ >= 6) break;
+            if (n++ >= 4) break;
             if (sb.length() > 0) sb.append(" · ");
             sb.append(id).append(" — ").append(name);
         }

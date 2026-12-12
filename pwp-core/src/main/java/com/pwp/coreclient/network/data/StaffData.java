@@ -230,7 +230,7 @@ public final class StaffData {
             StaffActions.execute(sender.createCommandSourceStack(), id, map, (error, details) -> {
                 ServerPlayer online = sender.server.getPlayerList().getPlayer(sender.getUUID());
                 if (online == null) return;
-                AdminAction.reply(online, action, error == null, error);
+                AdminAction.reply(online, action, error == null, error, StaffActions.errorArgs(error, details));
                 String target = map.get("target");
                 if (target != null && !target.isEmpty()) {
                     JsonObject q = new JsonObject();

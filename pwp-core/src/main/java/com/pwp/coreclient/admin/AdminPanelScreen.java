@@ -165,6 +165,18 @@ public class AdminPanelScreen extends Screen implements AdminTab.Host {
         }
     }
 
+    /** Аргументы текста ошибки — ключи lang ({@code AdminAction.reply} с args); нет ключа — хвост после точки. */
+    private static Object[] args(JsonObject o) {
+        if (!o.has("args") || !o.get("args").isJsonArray()) return new Object[0];
+        com.google.gson.JsonArray a = o.getAsJsonArray("args");
+        Object[] out = new Object[a.size()];
+        for (int i = 0; i < a.size(); i++) {
+            String k = a.get(i).getAsString();
+            out[i] = Component.translatableWithFallback(k, k.substring(k.lastIndexOf('.') + 1));
+        }
+        return out;
+    }
+
     private static void toastResult(String json) {
         try {
             JsonObject o = JsonParser.parseString(json).getAsJsonObject();
@@ -175,7 +187,7 @@ public class AdminPanelScreen extends Screen implements AdminTab.Host {
             String action = o.has("action") ? o.get("action").getAsString() : "";
             UIToast.show(
                     "admin_" + action,
-                    ok ? Component.translatable("pwp_core.admin.done") : Component.translatable(error),
+                    ok ? Component.translatable("pwp_core.admin.done") : Component.translatable(error, args(o)),
                     ok ? UIToast.Kind.SUCCESS : UIToast.Kind.ERROR,
                     TOAST_MS);
         } catch (JsonParseException | IllegalStateException | UnsupportedOperationException e) {

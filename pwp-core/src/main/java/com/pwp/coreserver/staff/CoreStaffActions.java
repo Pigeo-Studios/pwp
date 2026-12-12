@@ -26,6 +26,7 @@ import net.minecraft.server.level.ServerPlayer;
  * регистрация: панель, команда и журнал появляются сами. Матчевые действия регистрирует warfare.
  */
 public final class CoreStaffActions {
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(CoreStaffActions.class);
     public static final String ERR_PLAYER = "pwp_core.staff.error.player";
     public static final String ERR_OFFLINE = "pwp_core.admin.mod.error.offline";
     public static final String ERR_RANK = "pwp_core.admin.mod.error.rank";
@@ -432,10 +433,32 @@ public final class CoreStaffActions {
             if (amount != 0) b.addProperty("amount", amount);
             b.addProperty("reason", ctx.text("reason", "-"));
             b.addProperty("by", ctx.actorName());
-            if (revoke) return CoreApi.staffRevoke(b).thenApply(CoreStaffActions::coreError);
-            String key = "staff-grant:" + ctx.actorName() + ":" + uuid + ":" + kind + ":" + item + ":" + amount + ":"
-                    + (System.currentTimeMillis() / 60_000L);
-            return CoreApi.staffGrant(b, key).thenApply(CoreStaffActions::coreError);
+            CompletableFuture<String> done;
+            if (revoke) {
+                done = CoreApi.staffRevoke(b).thenApply(CoreStaffActions::coreError);
+            } else {
+                String key = "staff-grant:" + ctx.actorName() + ":" + uuid + ":" + kind + ":" + item + ":" + amount
+                        + ":" + (System.currentTimeMillis() / 60_000L);
+                done = CoreApi.staffGrant(b, key).thenApply(CoreStaffActions::coreError);
+            }
+            // игрок в сети: титул/нашивку и скины перечитать сразу, иначе отозванный титул видят до перезахода
+            return done.thenApply(error -> {
+                if (error == null && kind.equals("cosmetic")) reloadLook(ctx, uuid);
+                return error;
+            });
+        });
+    }
+
+    private static void reloadLook(StaffContext ctx, String uuid) {
+        ctx.server().execute(() -> {
+            ServerPlayer p;
+            try {
+                p = ctx.server().getPlayerList().getPlayer(java.util.UUID.fromString(uuid));
+            } catch (IllegalArgumentException e) {
+                LOG.warn("Персонал: битый uuid {} после выдачи", uuid, e);
+                return;
+            }
+            if (p != null) com.pwp.cosmetics.CosmeticService.loadForPlayer(p);
         });
     }
 }

@@ -36,6 +36,9 @@ public final class StaffActions {
     public static final String ERR_FIELD = "pwp_core.staff.error.field";
     public static final String ERR_BUSY = "pwp_core.admin.error.busy";
     public static final String ERR_NO_PERMISSION = "pwp_core.admin.error.no_permission";
+    /** Отказ по праву с причиной: {@code details} = «id права|роль», текст — «нет права … — с роли …». */
+    public static final String ERR_DENIED = "pwp_core.staff.error.denied";
+
     public static final String ERR_INTERNAL = "pwp_core.admin.error.internal";
 
     private StaffActions() {}
@@ -78,7 +81,13 @@ public final class StaffActions {
         if (!PwpPermissions.has(source, need)) {
             AdminAudit.recordSource(source, action, details, AuditTrail.Result.DENIED, need.id);
             LOG.warn("Персонал: {} без права {} — {}", source.getTextName(), need.id, action);
-            reply.accept(ERR_NO_PERMISSION, need.id);
+            reply.accept(
+                    ERR_DENIED,
+                    need.id + "|"
+                            + com.pwp.api.security.StaffPermTable.current()
+                                    .minRole(need)
+                                    .name()
+                                    .toLowerCase(java.util.Locale.ROOT));
             return;
         }
         for (StaffField f : a.fields) {
@@ -115,6 +124,23 @@ public final class StaffActions {
     }
 
     /** Строка для журнала: цель первой, затем остальные поля «имя=значение». */
+    /**
+     * Аргументы текста ошибки — ключи lang (клиент переводит каждый): отказ по праву — право и роль, ошибка поля —
+     * имя поля; у прочих ошибок аргументов нет.
+     */
+    public static java.util.List<String> errorArgs(String error, String details) {
+        if (error == null || details == null || details.isEmpty()) return java.util.List.of();
+        if (error.equals(ERR_DENIED)) {
+            int bar = details.indexOf('|');
+            if (bar < 0) return java.util.List.of("pwp_core.staff.perm." + details);
+            return java.util.List.of(
+                    "pwp_core.staff.perm." + details.substring(0, bar),
+                    "pwp_core.staff.role." + details.substring(bar + 1));
+        }
+        if (error.startsWith(ERR_FIELD)) return java.util.List.of("pwp_core.staff.field." + details);
+        return java.util.List.of();
+    }
+
     static String details(StaffAction a, Map<String, String> args) {
         if (args == null || args.isEmpty()) return "";
         StringBuilder sb = new StringBuilder();

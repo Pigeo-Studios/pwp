@@ -81,18 +81,20 @@ public final class StaffCommands {
             src.sendFailure(Component.translatable(StaffActions.ERR_UNKNOWN));
             return 0;
         }
-        StaffActions.execute(src, id, parse(a, raw), (error, details) -> {
+        java.util.Map<String, String> parsed = parse(a, raw);
+        String target = parsed.getOrDefault("target", "");
+        StaffActions.execute(src, id, parsed, (error, details) -> {
             if (error == null) {
+                // «Готово: Мут чата BOT_03» — без сырых «minutes=10 reason=…»: они в журнале
                 src.sendSuccess(
-                        () -> Component.translatable(
-                                        "pwp_core.staff.done", Component.translatable(a.langKey()), details)
+                        () -> Component.translatable("pwp_core.staff.done", Component.translatable(a.langKey()), target)
                                 .withStyle(ChatFormatting.GREEN),
                         true);
-            } else if (error.startsWith(StaffActions.ERR_FIELD)) {
-                src.sendFailure(
-                        Component.translatable(error, Component.translatable("pwp_core.staff.field." + details)));
             } else {
-                src.sendFailure(Component.translatable(error, details));
+                Object[] args = StaffActions.errorArgs(error, details).stream()
+                        .map(k -> (Object) Component.translatableWithFallback(k, k.substring(k.lastIndexOf('.') + 1)))
+                        .toArray();
+                src.sendFailure(Component.translatable(error, args));
             }
         });
         return 1;

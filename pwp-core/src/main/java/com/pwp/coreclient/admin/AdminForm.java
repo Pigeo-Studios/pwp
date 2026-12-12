@@ -76,6 +76,8 @@ public final class AdminForm {
                             Font font = font();
                             int y = b.y() + Spacing.XS;
                             for (var line : paragraphLines(text.get(), b.w())) {
+                                // текст вырос после раскладки — не залезать на ряды ниже
+                                if (y + font.lineHeight > b.y() + b.h()) break;
                                 g.drawString(font, line, b.x() + Spacing.XS, y, color.getAsInt(), false);
                                 y += font.lineHeight + 1;
                             }

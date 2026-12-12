@@ -396,6 +396,19 @@ public final class AdminAction {
     }
 
     /** Ответ {@code actionResult}; {@code error} — текст или ключ перевода (клиент переводит, если ключ есть). */
+    /** Ответ с аргументами текста ошибки: каждый — ключ lang, клиент переводит его ({@code args} в JSON). */
+    public static void reply(
+            ServerPlayer player, String action, boolean success, String error, java.util.List<String> args) {
+        JsonObject result = new JsonObject();
+        result.addProperty("action", action);
+        result.addProperty("success", success);
+        result.addProperty("error", error);
+        com.google.gson.JsonArray arr = new com.google.gson.JsonArray();
+        for (String a : args) arr.add(a);
+        result.add("args", arr);
+        DataRequests.send(player, DataRequests.ACTION_RESULT, result.toString());
+    }
+
     public static void reply(ServerPlayer player, String action, boolean success, String error) {
         JsonObject result = new JsonObject();
         result.addProperty("action", action);
