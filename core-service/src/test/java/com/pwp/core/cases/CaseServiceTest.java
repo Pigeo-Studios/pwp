@@ -89,6 +89,9 @@ class CaseServiceTest {
         // номер — атомарно через блокировку строки skin_serials (LAST_INSERT_ID в той же транзакции)
         assertTrue(CaseService.SQL_SERIAL.contains("ON DUPLICATE KEY UPDATE next_serial = LAST_INSERT_ID(next_serial + 1)"));
         assertTrue(CaseService.SQL_SALVAGE_LOCK.endsWith("FOR UPDATE"));
+        assertTrue(
+                CaseService.SQL_SALVAGE_LOCK.contains("origin_case"),
+                "распыляется только выпавшее из кейса — выданное админом Coins не даёт");
         assertTrue(CaseService.SQL_SALVAGE_MARK.contains("salvaged_at IS NULL"), "второе распыление ничего не даёт");
         assertFalse(CaseService.SQL_REFUND_COINS.contains("total_earned"), "распыление — не заработок за матч");
     }

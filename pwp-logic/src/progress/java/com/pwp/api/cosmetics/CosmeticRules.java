@@ -1,10 +1,13 @@
 package com.pwp.api.cosmetics;
 
 import com.pwp.api.progress.FounderAward;
+import com.pwp.api.progress.RoleRank;
+import com.pwp.api.progress.StatModes;
 import com.pwp.api.progress.WeeklyQuests;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -80,49 +83,267 @@ public final class CosmeticRules {
         }
     }
 
-    /** Откуда заработанный предмет. */
-    public enum Track {
-        LEVEL("level"),
+    /** Тематика заработанного — фильтр «Тема» витрины (lang {@code pwp_cosmetics.theme.<id>}). */
+    public enum Theme {
+        PROGRESS("progress"),
         MEDIC("medic"),
         LOGISTICS("logistics"),
         LEADER("leader"),
-        /** Турниры: 1 — финал, 2 — победа; выдаёт core по итогам сетки ({@code TournamentRepository}), не матч. */
+        COMBAT("combat"),
+        ARMOR("armor"),
+        TEAMPLAY("teamplay"),
+        SERVICE("service"),
+        RARE("rare"),
         TOURNAMENT("tournament");
 
         public final String id;
 
-        Track(String id) {
+        Theme(String id) {
             this.id = id;
         }
     }
 
-    /** Заработанный предмет: порог по счётчику {@code track}; {@code patchIcon} — у нашивки, у титула пусто. */
-    public record Earned(String skinId, String slot, String rarity, Track track, int threshold, String patchIcon) {}
+    /** Откуда берётся число дорожки. */
+    public enum Src {
+        LEVEL,
+        /** {@code player_mastery}: revives / supplies / squad_wins. */
+        MASTERY,
+        /** Накопленная статистика {@code player_stats}: ключ — имя колонки. */
+        STAT,
+        /** Часы живым на ролях ({@code player_role_time}): ключ — роли через запятую, {@code *} — все. */
+        ROLE_HOURS,
+        /** Сколько ролей с рангом {@code RoleRank} не ниже ключа. */
+        ROLES_AT_RANK,
+        /** Дни, в которые были матчи. */
+        DAYS,
+        /** Не от счётчиков: итог турнира. */
+        TOURNAMENT,
+        /** Подвиг за один матч ({@link #feats}); прогресса нет. */
+        FEAT
+    }
 
     /**
-     * Все заработанные предметы. Пороги: уровень (кривая N × 1000 XP), медик — подъёмы (накопительно), логист/водитель
-     * — единицы снабжения, довезённые в свой ФОБ (полный грузовик 1000), лидер — победы команды, в которой игрок вёл
-     * отряд. Менять skinId нельзя — это ключ записи у игроков.
+     * Дорожка заработанного: один счётчик игрока. {@code id} — ключ lang {@code pwp_cosmetics.how.<id>} («как
+     * получить», аргумент — порог); {@code div} — делитель сырого значения (тики лопаты → минуты).
+     */
+    public enum Track {
+        LEVEL("level", Theme.PROGRESS, Src.LEVEL, "", 1),
+        MEDIC("medic", Theme.MEDIC, Src.MASTERY, "revives", 1),
+        LOGISTICS("logistics", Theme.LOGISTICS, Src.MASTERY, "supplies", 1),
+        LEADER("leader", Theme.LEADER, Src.MASTERY, "squad_wins", 1),
+        /** Турниры: 1 — финал, 2 — победа; выдаёт core по итогам сетки ({@code TournamentRepository}), не матч. */
+        TOURNAMENT("tournament", Theme.TOURNAMENT, Src.TOURNAMENT, "", 1),
+        HEALING("healing", Theme.MEDIC, Src.STAT, "healing_done", 1),
+        ROLE_SAPPER("role_sapper", Theme.TEAMPLAY, Src.ROLE_HOURS, "sapper", 1),
+        FOB_KILLS("fob_kills", Theme.TEAMPLAY, Src.STAT, "fob_kills", 1),
+        ARMOR("armor", Theme.ARMOR, Src.STAT, "vehicles_destroyed", 1),
+        ROLE_HAT("role_hat", Theme.ARMOR, Src.ROLE_HOURS, "hat", 1),
+        AIR("air", Theme.ARMOR, Src.STAT, "air_vehicles_destroyed", 1),
+        VEHICLE_ASSISTS("vehicle_assists", Theme.ARMOR, Src.STAT, "vehicle_assists", 1),
+        ROLE_MG("role_mg", Theme.COMBAT, Src.ROLE_HOURS, "lmg,hmg", 1),
+        ROLE_MARKSMAN("role_marksman", Theme.COMBAT, Src.ROLE_HOURS, "marksman", 1),
+        ROLE_RECON("role_recon", Theme.COMBAT, Src.ROLE_HOURS, "sniper,scout", 1),
+        LONG_SHOT("long_shot", Theme.COMBAT, Src.STAT, "longest_kill", 1),
+        LEADER_HOURS("leader_hours", Theme.LEADER, Src.ROLE_HOURS, "officer,mechanic_officer,pilot_officer", 1),
+        RALLIES("rallies", Theme.LEADER, Src.STAT, "rallies_placed", 1),
+        SPAWNS("spawns", Theme.LEADER, Src.STAT, "spawns_on", 1),
+        ROLE_CREW("role_crew", Theme.ARMOR, Src.ROLE_HOURS, "mechanic,mechanic_officer", 1),
+        CREW_KILLS("crew_kills", Theme.ARMOR, Src.STAT, "vehicle_kills", 1),
+        TRANSPORTS("transports", Theme.LOGISTICS, Src.STAT, "transports", 1),
+        ROLE_PILOT("role_pilot", Theme.ARMOR, Src.ROLE_HOURS, "pilot,pilot_officer", 1),
+        ROLE_DRONE("role_drone", Theme.COMBAT, Src.ROLE_HOURS, "drone_operator", 1),
+        /** Минуты лопатой на достроенном (20 тиков × 60). */
+        BUILD("build", Theme.LOGISTICS, Src.STAT, "build_ticks", 1200),
+        FOBS("fobs", Theme.LOGISTICS, Src.STAT, "fobs_built", 1),
+        DEFENDS("defends", Theme.TEAMPLAY, Src.STAT, "defends", 1),
+        CAPTURES("captures", Theme.TEAMPLAY, Src.STAT, "captures", 1),
+        ASSISTS("assists", Theme.TEAMPLAY, Src.STAT, "assists", 1),
+        RALLY_KILLS("rally_kills", Theme.TEAMPLAY, Src.STAT, "rally_kills", 1),
+        KILLS("kills", Theme.COMBAT, Src.STAT, "kills", 1),
+        STREAK("streak", Theme.COMBAT, Src.STAT, "best_kill_streak", 1),
+        WIN_STREAK("win_streak", Theme.COMBAT, Src.STAT, "best_win_streak", 1),
+        MATCHES("matches", Theme.SERVICE, Src.STAT, "matches_played", 1),
+        DAYS("days", Theme.SERVICE, Src.DAYS, "", 1),
+        HOURS("hours", Theme.SERVICE, Src.ROLE_HOURS, "*", 1),
+        ROLES_5("roles_5", Theme.SERVICE, Src.ROLES_AT_RANK, "5", 1),
+        ROLES_20("roles_20", Theme.SERVICE, Src.ROLES_AT_RANK, "20", 1),
+        FEAT("feat", Theme.RARE, Src.FEAT, "", 1);
+
+        public final String id;
+        public final Theme theme;
+        public final Src src;
+        public final String key;
+        public final int div;
+
+        Track(String id, Theme theme, Src src, String key, int div) {
+            this.id = id;
+            this.theme = theme;
+            this.src = src;
+            this.key = key;
+            this.div = div;
+        }
+
+        /** У дорожки есть число «сейчас» (полоса прогресса); у турнира и подвигов — нет. */
+        public boolean counted() {
+            return src != Src.TOURNAMENT && src != Src.FEAT;
+        }
+    }
+
+    /**
+     * Заработанный предмет: порог по счётчику {@code track}; {@code patchIcon} — у нашивки, у титула пусто;
+     * {@code hidden} — в списке «???» с подсказкой, пока не получен.
+     */
+    public record Earned(
+            String skinId, String slot, String rarity, Track track, int threshold, String patchIcon, boolean hidden) {
+        public Earned(String skinId, String slot, String rarity, Track track, int threshold, String patchIcon) {
+            this(skinId, slot, rarity, track, threshold, patchIcon, false);
+        }
+    }
+
+    private static Earned title(String id, String rarity, Track t, int n) {
+        return new Earned("title_" + id, TITLE, rarity, t, n, "");
+    }
+
+    private static Earned patch(String icon, String rarity, Track t, int n) {
+        return new Earned("patch_" + icon, PATCH, rarity, t, n, icon);
+    }
+
+    private static Earned feat(String skinId, String rarity, boolean hidden) {
+        boolean p = skinId.startsWith("patch_");
+        return new Earned(
+                skinId, p ? PATCH : TITLE, rarity, Track.FEAT, 1, p ? skinId.substring("patch_".length()) : "", hidden);
+    }
+
+    /**
+     * Все заработанные предметы (контент — {@code docs/COSMETICS_CONTENT_PLAN.md}). Пороги: уровень (кривая N × 1000
+     * XP), медик — подъёмы, логист — единицы снабжения в свой ФОБ (полный грузовик 1000), лидер — победы команды, в
+     * которой игрок вёл отряд; остальное — накопленная статистика, часы ролей и дни с матчами. Внутри дорожки — по
+     * возрастанию порога. Менять skinId нельзя — это ключ записи у игроков.
      */
     public static final List<Earned> EARNED = List.of(
-            new Earned("title_level_5", TITLE, "COMMON", Track.LEVEL, 5, ""),
-            new Earned("title_level_10", TITLE, "COMMON", Track.LEVEL, 10, ""),
-            new Earned("title_level_20", TITLE, "RARE", Track.LEVEL, 20, ""),
-            new Earned("title_level_30", TITLE, "EPIC", Track.LEVEL, 30, ""),
-            new Earned("title_level_50", TITLE, "LEGENDARY", Track.LEVEL, 50, ""),
-            new Earned("patch_medic_1", PATCH, "COMMON", Track.MEDIC, 25, "medic_1"),
-            new Earned("patch_medic_2", PATCH, "RARE", Track.MEDIC, 100, "medic_2"),
-            new Earned("title_medic", TITLE, "EPIC", Track.MEDIC, 300, ""),
-            new Earned("patch_logi_1", PATCH, "COMMON", Track.LOGISTICS, 10_000, "logi_1"),
-            new Earned("patch_logi_2", PATCH, "RARE", Track.LOGISTICS, 50_000, "logi_2"),
-            new Earned("title_logi", TITLE, "EPIC", Track.LOGISTICS, 150_000, ""),
-            new Earned("patch_lead_1", PATCH, "COMMON", Track.LEADER, 5, "lead_1"),
-            new Earned("patch_lead_2", PATCH, "RARE", Track.LEADER, 25, "lead_2"),
-            new Earned("title_lead", TITLE, "EPIC", Track.LEADER, 75, ""),
-            new Earned("title_tournament_finalist", TITLE, "EPIC", Track.TOURNAMENT, 1, ""),
-            new Earned("title_tournament_champion", TITLE, "LEGENDARY", Track.TOURNAMENT, 2, ""));
+            title("level_5", "COMMON", Track.LEVEL, 5),
+            title("level_10", "COMMON", Track.LEVEL, 10),
+            title("level_20", "RARE", Track.LEVEL, 20),
+            title("level_30", "EPIC", Track.LEVEL, 30),
+            title("level_50", "LEGENDARY", Track.LEVEL, 50),
+            // медицина
+            patch("medic_1", "COMMON", Track.MEDIC, 25),
+            title("med_orderly", "COMMON", Track.MEDIC, 50),
+            patch("medic_2", "RARE", Track.MEDIC, 100),
+            title("medic", "EPIC", Track.MEDIC, 300),
+            patch("medic_3", "EPIC", Track.MEDIC, 600),
+            title("med_living_water", "LEGENDARY", Track.MEDIC, 1000),
+            title("med_field", "RARE", Track.HEALING, 15_000),
+            // логистика и стройка
+            patch("logi_1", "COMMON", Track.LOGISTICS, 10_000),
+            title("lg_supplier", "COMMON", Track.LOGISTICS, 25_000),
+            patch("logi_2", "RARE", Track.LOGISTICS, 50_000),
+            title("logi", "EPIC", Track.LOGISTICS, 150_000),
+            patch("logi_3", "EPIC", Track.LOGISTICS, 300_000),
+            title("lg_quartermaster", "LEGENDARY", Track.LOGISTICS, 500_000),
+            patch("build_1", "COMMON", Track.BUILD, 15),
+            title("lg_digger", "COMMON", Track.BUILD, 15),
+            patch("build_2", "RARE", Track.BUILD, 60),
+            title("lg_foreman", "RARE", Track.BUILD, 120),
+            patch("build_3", "EPIC", Track.BUILD, 300),
+            patch("fob_1", "COMMON", Track.FOBS, 5),
+            patch("fob_2", "RARE", Track.FOBS, 25),
+            patch("fob_3", "EPIC", Track.FOBS, 100),
+            title("lg_engineer", "EPIC", Track.FOBS, 100),
+            patch("transport_1", "COMMON", Track.TRANSPORTS, 50),
+            patch("transport_2", "RARE", Track.TRANSPORTS, 300),
+            title("cr_taxi", "RARE", Track.TRANSPORTS, 300),
+            // лидерство
+            patch("lead_1", "COMMON", Track.LEADER, 5),
+            patch("lead_2", "RARE", Track.LEADER, 25),
+            title("lead", "EPIC", Track.LEADER, 75),
+            patch("lead_3", "EPIC", Track.LEADER, 150),
+            title("sl_iron", "LEGENDARY", Track.LEADER, 250),
+            title("sl_section", "RARE", Track.LEADER_HOURS, 25),
+            title("sl_batya", "EPIC", Track.LEADER_HOURS, 100),
+            patch("rally_1", "COMMON", Track.RALLIES, 50),
+            title("sl_nomad", "RARE", Track.RALLIES, 250),
+            title("sl_rally_point", "RARE", Track.SPAWNS, 500),
+            title("tp_lifeline", "EPIC", Track.SPAWNS, 2000),
+            // техника, ПТ и ПВО
+            patch("at_1", "COMMON", Track.ARMOR, 10),
+            title("at_hunter", "RARE", Track.ARMOR, 25),
+            patch("at_2", "RARE", Track.ARMOR, 50),
+            title("at_opener", "EPIC", Track.ARMOR, 100),
+            patch("at_3", "EPIC", Track.ARMOR, 150),
+            title("at_heavy", "RARE", Track.ROLE_HAT, 15),
+            patch("aa_1", "RARE", Track.AIR, 5),
+            title("aa_clear_sky", "EPIC", Track.AIR, 15),
+            title("at_beater", "RARE", Track.VEHICLE_ASSISTS, 75),
+            title("cr_crew", "COMMON", Track.ROLE_CREW, 10),
+            patch("crew_1", "COMMON", Track.CREW_KILLS, 50),
+            patch("crew_2", "RARE", Track.CREW_KILLS, 250),
+            title("cr_gunner", "RARE", Track.CREW_KILLS, 250),
+            patch("crew_3", "EPIC", Track.CREW_KILLS, 1000),
+            title("cr_ace", "EPIC", Track.CREW_KILLS, 1000),
+            title("pl_pilot", "RARE", Track.ROLE_PILOT, 15),
+            title("pl_air_bridge", "EPIC", Track.ROLE_PILOT, 60),
+            // бой и роли
+            title("sap_sapper", "COMMON", Track.ROLE_SAPPER, 10),
+            title("sap_demolition", "RARE", Track.FOB_KILLS, 15),
+            title("mg_gunner", "COMMON", Track.ROLE_MG, 10),
+            title("sn_marksman", "COMMON", Track.ROLE_MARKSMAN, 10),
+            title("sn_shadow", "RARE", Track.ROLE_RECON, 15),
+            title("dr_operator", "COMMON", Track.ROLE_DRONE, 10),
+            patch("marks_1", "RARE", Track.LONG_SHOT, 150),
+            title("sn_long", "RARE", Track.LONG_SHOT, 175),
+            title("sn_still_wind", "EPIC", Track.LONG_SHOT, 240),
+            title("cb_tested", "COMMON", Track.KILLS, 100),
+            title("cb_thousand", "EPIC", Track.KILLS, 1000),
+            patch("streak_1", "COMMON", Track.STREAK, 5),
+            patch("streak_2", "RARE", Track.STREAK, 10),
+            title("cb_unstoppable", "RARE", Track.STREAK, 10),
+            title("cb_reaper", "EPIC", Track.STREAK, 20),
+            title("cb_win_streak", "RARE", Track.WIN_STREAK, 7),
+            // командная игра
+            patch("defend_1", "COMMON", Track.DEFENDS, 50),
+            title("tp_sentry", "COMMON", Track.DEFENDS, 100),
+            patch("defend_2", "RARE", Track.DEFENDS, 200),
+            patch("defend_3", "EPIC", Track.DEFENDS, 600),
+            title("tp_unbending", "EPIC", Track.DEFENDS, 600),
+            patch("capture_1", "COMMON", Track.CAPTURES, 50),
+            patch("capture_2", "RARE", Track.CAPTURES, 200),
+            title("tp_banner", "RARE", Track.CAPTURES, 200),
+            patch("capture_3", "EPIC", Track.CAPTURES, 750),
+            title("tp_heights", "EPIC", Track.CAPTURES, 750),
+            title("tp_second", "RARE", Track.ASSISTS, 750),
+            title("tp_saboteur", "RARE", Track.RALLY_KILLS, 50),
+            // стаж и универсальность
+            title("age_conscript", "COMMON", Track.MATCHES, 1),
+            title("age_500_battles", "EPIC", Track.MATCHES, 500),
+            title("age_ever_present", "LEGENDARY", Track.MATCHES, 1000),
+            patch("days_1", "COMMON", Track.DAYS, 30),
+            title("age_oldtimer", "RARE", Track.DAYS, 30),
+            patch("days_2", "RARE", Track.DAYS, 100),
+            title("age_100_days", "EPIC", Track.DAYS, 100),
+            patch("days_3", "EPIC", Track.DAYS, 200),
+            patch("hours_1", "RARE", Track.HOURS, 100),
+            title("age_100_hours", "RARE", Track.HOURS, 100),
+            patch("hours_2", "EPIC", Track.HOURS, 500),
+            title("age_500_hours", "EPIC", Track.HOURS, 500),
+            title("un_all_rounder", "RARE", Track.ROLES_5, 6),
+            patch("allroles", "EPIC", Track.ROLES_5, 10),
+            title("un_jack", "LEGENDARY", Track.ROLES_20, 5),
+            // подвиги за один матч (выдаёт feats при записи матча)
+            feat("title_med_shift", "EPIC", false),
+            feat("title_at_graveyard", "EPIC", false),
+            feat("title_cb_untouchable", "EPIC", false),
+            feat("title_fn_pacifist", "EPIC", true),
+            feat("patch_dove", "EPIC", true),
+            feat("title_fn_magnet", "RARE", true),
+            feat("title_fn_marathon", "RARE", true),
+            feat("title_fn_photo_finish", "EPIC", true),
+            feat("title_fn_minibus", "RARE", true),
+            // турниры
+            title("tournament_finalist", "EPIC", Track.TOURNAMENT, 1),
+            title("tournament_champion", "LEGENDARY", Track.TOURNAMENT, 2));
 
-    /** Нашивки, которые есть в ассетах (свои пиксельные PNG 16×16); админ выбирает из них. */
+    /** Нашивки, которые есть в ассетах (свои пиксельные PNG 16×16); админ выбирает из них. Новые — в конец. */
     public static final List<String> PATCH_ICONS = List.of(
             "medic_1",
             "medic_2",
@@ -137,7 +358,42 @@ public final class CosmeticRules {
             "ny_tree",
             "ny_snowflake",
             "ny_gift",
-            "ny_star");
+            "ny_star",
+            "medic_3",
+            "logi_3",
+            "lead_3",
+            "at_1",
+            "at_2",
+            "at_3",
+            "aa_1",
+            "build_1",
+            "build_2",
+            "build_3",
+            "fob_1",
+            "fob_2",
+            "fob_3",
+            "rally_1",
+            "defend_1",
+            "defend_2",
+            "defend_3",
+            "capture_1",
+            "capture_2",
+            "capture_3",
+            "transport_1",
+            "transport_2",
+            "crew_1",
+            "crew_2",
+            "crew_3",
+            "marks_1",
+            "streak_1",
+            "streak_2",
+            "days_1",
+            "days_2",
+            "days_3",
+            "hours_1",
+            "hours_2",
+            "allroles",
+            "dove");
 
     /** Накопленные счётчики мастерства игрока (таблица core {@code player_mastery}). */
     public record Mastery(int revives, int supplies, int squadWins) {
@@ -167,25 +423,120 @@ public final class CosmeticRules {
         return new MatchLine(Math.max(0, revives), Math.max(0, supplies), win);
     }
 
-    /** Значение счётчика дорожки. */
-    public static int value(Track t, int level, Mastery m) {
-        Mastery mm = m == null ? Mastery.ZERO : m;
-        return switch (t) {
-            case LEVEL -> level;
-            case MEDIC -> mm.revives();
-            case LOGISTICS -> mm.supplies();
-            case LEADER -> mm.squadWins();
-            case TOURNAMENT -> 0; // не от матчей: выдаёт итог турнира
-        };
+    /**
+     * Снимок счётчиков игрока для дорожек: уровень, мастерство, статистика ({@code player_stats}: имя колонки →
+     * значение), секунды на ролях ({@code player_role_time}), дни с матчами. Собирает core; чего нет — 0.
+     */
+    public record Progress(
+            int level, Mastery mastery, Map<String, Long> stats, Map<String, Long> roleSeconds, int days) {
+        public Progress {
+            mastery = mastery == null ? Mastery.ZERO : mastery;
+            stats = stats == null ? Map.of() : stats;
+            roleSeconds = roleSeconds == null ? Map.of() : roleSeconds;
+        }
+
+        public static Progress of(int level, Mastery m) {
+            return new Progress(level, m, Map.of(), Map.of(), 0);
+        }
     }
 
-    /** Что выдать сейчас: порог достигнут, у игрока ещё нет. */
+    /** Значение счётчика дорожки (совместимость: только уровень и мастерство). */
+    public static int value(Track t, int level, Mastery m) {
+        return (int) Math.min(Integer.MAX_VALUE, value(t, Progress.of(level, m)));
+    }
+
+    /** Значение счётчика дорожки в её единицах (часы, минуты лопаты, штуки). */
+    public static long value(Track t, Progress p) {
+        if (p == null) return 0;
+        long raw =
+                switch (t.src) {
+                    case LEVEL -> p.level();
+                    case MASTERY -> switch (t.key) {
+                        case "revives" -> p.mastery().revives();
+                        case "supplies" -> p.mastery().supplies();
+                        default -> p.mastery().squadWins();
+                    };
+                    case STAT -> Math.max(0, p.stats().getOrDefault(t.key, 0L));
+                    case ROLE_HOURS -> roleSeconds(t.key, p.roleSeconds()) / 3600;
+                    case ROLES_AT_RANK -> rolesAtRank(Integer.parseInt(t.key), p.roleSeconds());
+                    case DAYS -> p.days();
+                    case TOURNAMENT, FEAT -> 0; // не от счётчиков
+                };
+        return raw / t.div;
+    }
+
+    private static long roleSeconds(String roles, Map<String, Long> time) {
+        long sum = 0;
+        if ("*".equals(roles)) {
+            for (Long v : time.values()) sum += v == null ? 0 : Math.max(0, v);
+            return sum;
+        }
+        for (String r : roles.split(",")) sum += Math.max(0, time.getOrDefault(r, 0L));
+        return sum;
+    }
+
+    private static int rolesAtRank(int rank, Map<String, Long> time) {
+        int n = 0;
+        for (Long v : time.values()) if (v != null && RoleRank.level(v) >= rank) n++;
+        return n;
+    }
+
+    /** Что выдать сейчас: порог достигнут, у игрока ещё нет (совместимость: уровень и мастерство). */
     public static List<Earned> due(int level, Mastery m, Set<String> owned) {
+        return due(Progress.of(level, m), owned);
+    }
+
+    /** Что выдать сейчас по всем дорожкам со счётчиком: порог достигнут, у игрока ещё нет. */
+    public static List<Earned> due(Progress p, Set<String> owned) {
         List<Earned> out = new ArrayList<>();
         for (Earned e : EARNED) {
+            if (!e.track().counted()) continue;
             if (owned != null && owned.contains(e.skinId())) continue;
-            if (value(e.track(), level, m) >= e.threshold()) out.add(e);
+            if (value(e.track(), p) >= e.threshold()) out.add(e);
         }
+        return out;
+    }
+
+    /**
+     * Матч глазами одного игрока — для подвигов. {@code ownTickets} — остаток тикетов своей команды на конец,
+     * {@code roleSeconds} — сколько он был в бою живым, {@code humans} — людей в матче (без ботов).
+     */
+    public record MatchFacts(
+            String mode,
+            int durationSec,
+            int humans,
+            boolean bots,
+            boolean won,
+            int ownTickets,
+            int kills,
+            int deaths,
+            int score,
+            int revives,
+            int vehiclesDestroyed,
+            int transports,
+            long roleSeconds) {}
+
+    /** Матч идёт в подвиги: режим со статистикой, без ботов, людей от 10, не короче 10 минут. */
+    public static boolean featMatch(MatchFacts f) {
+        return f != null && StatModes.counts(f.mode()) && !f.bots() && f.humans() >= 10 && f.durationSec() >= 600;
+    }
+
+    /** Подвиги этого матча (skinId из {@link #EARNED} с дорожкой {@link Track#FEAT}). */
+    public static List<String> feats(MatchFacts f) {
+        List<String> out = new ArrayList<>();
+        if (!featMatch(f)) return out;
+        boolean full = f.durationSec() >= 30 * 60;
+        if (f.revives() >= 15) out.add("title_med_shift");
+        if (f.vehiclesDestroyed() >= 4) out.add("title_at_graveyard");
+        if (full && f.deaths() == 0 && f.kills() >= 8) out.add("title_cb_untouchable");
+        if (full && f.won() && f.kills() == 0 && f.score() >= 300) {
+            out.add("title_fn_pacifist");
+            out.add("patch_dove");
+        }
+        if (full && f.deaths() >= 20) out.add("title_fn_magnet");
+        if (f.durationSec() >= 90 * 60 && f.roleSeconds() >= 60 * 60) out.add("title_fn_marathon");
+        if (f.won() && f.ownTickets() > 0 && f.ownTickets() <= 10) out.add("title_fn_photo_finish");
+        if (f.transports() >= 12) out.add("title_fn_minibus");
         return out;
     }
 
@@ -201,7 +552,7 @@ public final class CosmeticRules {
 
     /**
      * «Как получить» для экрана: {@code kind} — ключ {@code pwp_cosmetics.how.<kind>}, {@code n} — порог/цена.
-     * founder — за бету; level/medic/logistics/leader — порог дорожки; quest — задание; price — за Coins; special —
+     * founder — за бету; id дорожки ({@link Track#id}) — её порог; feat — подвиг за матч; quest — задание; price — за Coins; special —
      * только выдача (событие, админ).
      */
     public record How(String kind, int n) {}
@@ -211,6 +562,7 @@ public final class CosmeticRules {
         Earned e = earned(skinId);
         if (e != null && e.track() == Track.TOURNAMENT)
             return new How(e.threshold() >= 2 ? "tournament_win" : "tournament_final", 0);
+        if (e != null && e.track() == Track.FEAT) return new How("feat", 0);
         if (e != null) return new How(e.track().id, e.threshold());
         if (skinId != null && skinId.startsWith(QUEST_PREFIX)) return new How("quest", 0);
         if (priceCoins > 0) return new How("price", priceCoins);

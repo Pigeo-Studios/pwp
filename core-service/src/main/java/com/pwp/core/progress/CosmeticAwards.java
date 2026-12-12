@@ -29,17 +29,27 @@ public final class CosmeticAwards {
 
     private CosmeticAwards() {}
 
-    /** Матч: мастерство (подъёмы, подвоз, победа отряда) → пороги дорожек. Ответ — выданное по игрокам. */
+    /** Матч: мастерство (подъёмы, подвоз, победа отряда) → пороги дорожек; подвиги за матч. Ответ — выданное по игрокам. */
     public static Map<String, List<String>> applyMatch(MatchResult m, long now) {
         Map<String, List<String>> out = new LinkedHashMap<>();
         if (m == null || m.players == null) return out;
+        int humans = 0;
+        boolean bots = false;
         for (MatchPlayer p : m.players) {
-            if (!QuestService.played(p)) continue;
+            if (p.bot) bots = true;
+            else if (QuestService.played(p)) humans++;
+        }
+        for (MatchPlayer p : m.players) {
+            if (!QuestService.played(p) || p.bot) continue;
             try {
                 CosmeticRules.MatchLine line = CosmeticRules.line(
                         m.mode, p.team, m.winner, p.revives, p.suppliesDelivered, p.wasSquadLeader);
                 if (!line.empty()) CosmeticProgressRepository.addMastery(p.uuid, line, now);
-                List<String> granted = checkEarned(p.uuid);
+                List<String> granted = new ArrayList<>(checkEarned(p.uuid));
+                for (String id : CosmeticRules.feats(facts(m, p, humans, bots))) {
+                    CosmeticRules.Earned e = CosmeticRules.earned(id);
+                    if (e != null && grantEarned(p.uuid, e, SOURCE_FEAT)) granted.add(id);
+                }
                 if (!granted.isEmpty()) out.put(p.uuid, granted);
             } catch (Exception e) {
                 LOG.warn("Косметика: игрок {} не обновлён: {}", p.uuid, e.getMessage());
@@ -48,24 +58,75 @@ public final class CosmeticAwards {
         return out;
     }
 
-    /** Все дорожки игрока (уровень + мастерство): выдать достигнутое. */
-    public static List<String> checkEarned(String uuid) throws Exception {
+    /** Источник выдачи подвига за матч ({@code player_cosmetics.source}). */
+    static final String SOURCE_FEAT = "FEAT";
+
+    /** Матч глазами игрока — для подвигов ({@link CosmeticRules#feats}). Счёт команды в записи — остаток тикетов. */
+    static CosmeticRules.MatchFacts facts(MatchResult m, MatchPlayer p, int humans, boolean bots) {
+        boolean blue = "BLUE".equalsIgnoreCase(p.team);
+        boolean won = p.team != null && !p.team.isBlank() && p.team.equalsIgnoreCase(m.winner == null ? "" : m.winner);
+        long alive = 0;
+        if (p.roleSeconds != null) for (Long v : p.roleSeconds.values()) alive += v == null ? 0 : Math.max(0, v);
+        return new CosmeticRules.MatchFacts(
+                m.mode, m.durationSeconds, humans, bots, won, blue ? m.teamBlueScore : m.teamRedScore, p.kills,
+                p.deaths, p.score, p.revives, p.vehiclesDestroyed, p.transports, alive);
+    }
+
+    /** Накопленная статистика игрока для дорожек: имя колонки {@code player_stats} → значение. */
+    public static Map<String, Long> stats(com.pwp.core.model.PlayerStats s) {
+        Map<String, Long> out = new LinkedHashMap<>();
+        if (s == null) return out;
+        out.put("kills", (long) s.kills);
+        out.put("assists", (long) s.assists);
+        out.put("captures", (long) s.captures);
+        out.put("vehicle_kills", (long) s.vehicleKills);
+        out.put("vehicles_destroyed", (long) s.vehiclesDestroyed);
+        out.put("air_vehicles_destroyed", (long) s.airVehiclesDestroyed);
+        out.put("healing_done", (long) s.healingDone);
+        out.put("longest_kill", (long) s.longestKill);
+        out.put("best_kill_streak", (long) s.bestKillStreak);
+        out.put("best_win_streak", (long) s.bestWinStreak);
+        out.put("matches_played", (long) s.matchesPlayed);
+        for (com.pwp.core.db.MatchPlayerColumns.Col<com.pwp.core.model.PlayerStats> c :
+                com.pwp.core.db.MatchPlayerColumns.CAREER) out.put(c.name(), c.value().applyAsLong(s));
+        return out;
+    }
+
+    /** Снимок всех счётчиков игрока (уровень, мастерство, статистика, часы ролей, дни с матчами). */
+    public static CosmeticRules.Progress progress(String uuid) throws Exception {
         XpRepository.XpData xp = XpRepository.get(uuid);
-        int level = xp == null ? 1 : xp.level;
-        CosmeticRules.Mastery mastery = CosmeticProgressRepository.mastery(uuid);
+        return new CosmeticRules.Progress(
+                xp == null ? 1 : xp.level,
+                CosmeticProgressRepository.mastery(uuid),
+                stats(com.pwp.core.db.PlayerRepository.getStats(uuid)),
+                com.pwp.core.db.RoleTimeRepository.byPlayer(uuid),
+                CosmeticProgressRepository.playDays(uuid));
+    }
+
+    /**
+     * Все дорожки игрока: выдать достигнутое. Идемпотентно — этим же догоняется выдача задним числом (первый вход
+     * после обновления, статистика матча, пришедшая после его записи): зовут запись матча, начисление XP и «Арсенал».
+     */
+    public static List<String> checkEarned(String uuid) throws Exception {
+        return checkEarned(uuid, progress(uuid));
+    }
+
+    public static List<String> checkEarned(String uuid, CosmeticRules.Progress progress) throws Exception {
         Set<String> owned = CosmeticProgressRepository.ownedIds(uuid);
         List<String> granted = new ArrayList<>();
-        for (CosmeticRules.Earned e : CosmeticRules.due(level, mastery, owned)) {
+        for (CosmeticRules.Earned e : CosmeticRules.due(progress, owned)) {
             String source = e.track() == CosmeticRules.Track.LEVEL
                     ? CosmeticRules.SOURCE_LEVEL
                     : CosmeticRules.SOURCE_MASTERY;
-            if (CosmeticProgressRepository.grantOnce(uuid, e.skinId(), e.slot(), e.rarity(), source, true)) {
-                granted.add(e.skinId());
-                LogRepository.log(uuid, "ITEM_GRANT", 0,
-                        "{\"skin_id\":\"" + e.skinId() + "\",\"source\":\"" + source + "\"}");
-            }
+            if (grantEarned(uuid, e, source)) granted.add(e.skinId());
         }
         return granted;
+    }
+
+    private static boolean grantEarned(String uuid, CosmeticRules.Earned e, String source) throws Exception {
+        if (!CosmeticProgressRepository.grantOnce(uuid, e.skinId(), e.slot(), e.rarity(), source, true)) return false;
+        LogRepository.log(uuid, "ITEM_GRANT", 0, "{\"skin_id\":\"" + e.skinId() + "\",\"source\":\"" + source + "\"}");
+        return true;
     }
 
     /** После начисления XP: титулы за уровень (без исключений наружу — XP уже начислен). */
@@ -136,6 +197,12 @@ public final class CosmeticAwards {
         public String how;
 
         public int howN;
+        /** Значение дорожки «сейчас» в её единицах (-1 — дорожки с числом нет): полоса и «осталось N». */
+        public long cur = -1;
+        /** Тематика заработанного ({@code CosmeticRules.Theme.id}) или пусто. */
+        public String theme = "";
+        /** Скрытый: пока не получен, клиент показывает «???» и подсказку. */
+        public boolean hidden;
         /** Ступень кейса ({@code CaseGrade}) или пусто — обычная косметика. */
         public String grade = "";
         /** Сколько экземпляров у игрока (повторы из кейсов). */
@@ -151,11 +218,39 @@ public final class CosmeticAwards {
             String itemUuid, int serial, int wear, int pattern, int kills, String nametag, boolean equipped) {}
 
     /**
+     * Сетка Арсенала игрока из БД. Заработанное догоняется при открытии: выдача задним числом и статистика, пришедшая
+     * после записи матча (сбой прогресса сетку не ломает — будет без «сейчас N»).
+     */
+    public static List<ArsenalItem> arsenalFor(String uuid) throws Exception {
+        CosmeticRules.Progress progress = null;
+        try {
+            progress = progress(uuid);
+            checkEarned(uuid, progress);
+        } catch (Exception e) {
+            LOG.warn("Арсенал: прогресс игрока {} не прочитан: {}", uuid, e.getMessage());
+        }
+        return arsenal(
+                SkinRepository.getAllEnabled(),
+                CosmeticProgressRepository.prices(),
+                com.pwp.core.db.CosmeticsRepository.getInventory(uuid),
+                progress);
+    }
+
+    /**
      * Сетка Арсенала: заработанные (с «Основателем»), каталог (только титулы, нашивки и скины стволов — старые
      * скины-предметы больше ничего не меняют) и то, что уже есть у игрока. Порядок: надетое, своё, остальное.
      */
     public static List<ArsenalItem> arsenal(
             List<SkinDefinition> catalog, Map<String, Integer> prices, List<CosmeticItem> inventory) {
+        return arsenal(catalog, prices, inventory, null);
+    }
+
+    /** То же с прогрессом игрока: у заработанного — {@code cur} (сколько уже есть по дорожке). */
+    public static List<ArsenalItem> arsenal(
+            List<SkinDefinition> catalog,
+            Map<String, Integer> prices,
+            List<CosmeticItem> inventory,
+            CosmeticRules.Progress progress) {
         Map<String, CosmeticItem> mine = new LinkedHashMap<>();
         Map<String, List<CosmeticItem>> copies = new LinkedHashMap<>();
         Set<String> equipped = new LinkedHashSet<>();
@@ -194,6 +289,13 @@ public final class CosmeticAwards {
             a.how = h.kind();
             a.howN = h.n();
             if (!"price".equals(a.how)) a.price = 0; // заработанное не продаётся, даже если строка магазина есть
+            CosmeticRules.Earned earned = CosmeticRules.earned(a.skinId);
+            if (earned != null) {
+                a.theme = earned.track().theme.id;
+                a.hidden = earned.hidden();
+                if (progress != null && earned.track().counted())
+                    a.cur = CosmeticRules.value(earned.track(), progress);
+            }
             List<CosmeticItem> own = copies.getOrDefault(a.skinId, List.of());
             a.count = own.size();
             for (CosmeticItem c : own) {

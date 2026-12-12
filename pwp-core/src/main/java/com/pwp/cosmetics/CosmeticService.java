@@ -53,8 +53,10 @@ public final class CosmeticService {
                     com.pwp.api.cosmetics.WeaponSkin w = def == null ? null : def.weapon();
                     com.pwp.api.cosmetics.KnifeSkin k = def == null ? null : def.knife();
                     com.pwp.api.cosmetics.GunFinish f = def == null ? null : def.finish();
-                    // скин ствола: один на оружие (role = GunId); нож и отделка — одни на все роли
-                    String r = w != null ? w.gunId() : k != null || f != null ? "ALL" : role;
+                    // скин ствола: один на оружие (role = GunId); всё остальное (нож, отделка, титул, нашивка) — одно
+                    // на все роли. Роль из пакета не берём: строка клиента плодила бы записи экипировки и давала бы
+                    // надеть два титула разом
+                    String r = w != null ? w.gunId() : "ALL";
                     return equipFlow(uuid, skinId, itemUuid, r, admin).thenApply(res -> new Pair(res, w, k, f));
                 }),
                 (online, pr) -> {
@@ -182,7 +184,10 @@ public final class CosmeticService {
                     int wear = c.has("wear") && c.get("wear").isJsonPrimitive()
                             ? c.get("wear").getAsInt()
                             : 0;
-                    WeaponSkinService.putFinish(playerUuid, f, wear);
+                    int seed = c.has("pattern") && c.get("pattern").isJsonPrimitive()
+                            ? c.get("pattern").getAsInt()
+                            : 0;
+                    WeaponSkinService.putFinish(playerUuid, f, wear, seed);
                 }
                 // старые скины-предметы (нож, форма, «основное») с этапа 8 ничего не меняют: предмет кита — как есть
             }

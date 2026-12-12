@@ -279,6 +279,22 @@ public final class CosmeticsUiFixtures {
                     "event_flag", "Флаг сезона", "PATCH", "EPIC", "", "patch:flag", 0, false, false, "special", 0));
             items.add(item(
                     "quest_shield", "Щит недели", "PATCH", "RARE", "", "patch:shield", 0, false, false, "quest", 0));
+            // заработанное по дорожкам: «сейчас N» присылает core — в фикстуре число от id (стабильное), часть получена
+            java.util.Set<String> have = new java.util.HashSet<>();
+            for (com.google.gson.JsonElement e : items)
+                have.add(e.getAsJsonObject().get("skinId").getAsString());
+            for (com.pwp.api.cosmetics.CosmeticRules.Earned e : com.pwp.api.cosmetics.CosmeticRules.EARNED) {
+                if (!have.add(e.skinId())) continue;
+                com.pwp.api.cosmetics.CosmeticRules.How h = com.pwp.api.cosmetics.CosmeticRules.howToGet(e.skinId(), 0);
+                boolean counted = e.track().counted();
+                long cur = counted ? Math.floorMod(e.skinId().hashCode(), 140) * (long) e.threshold() / 100 : -1;
+                boolean owned = counted ? cur >= e.threshold() : e.skinId().equals("title_med_shift");
+                JsonObject o = item(e.skinId(), "", e.slot(), e.rarity(), "", "", 0, owned, false, h.kind(), h.n());
+                o.addProperty("cur", cur);
+                o.addProperty("theme", e.track().theme.id);
+                o.addProperty("hidden", e.hidden());
+                items.add(o);
+            }
             // ножи из кейса: ступень, повторы, номер и износ экземпляра
             items.add(knife("knife_karobsidian", "Керамбит | Обсидиан", "COVERT", 1, true));
             items.add(knife("knife_css", "Классический нож", "CONSUMER", 3, false));

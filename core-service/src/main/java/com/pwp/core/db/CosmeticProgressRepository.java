@@ -33,6 +33,19 @@ public final class CosmeticProgressRepository {
         return CosmeticRules.Mastery.ZERO;
     }
 
+    /** Разных дней, в которые у игрока записан матч (дорожка «Стаж»). */
+    public static int playDays(String uuid) throws SQLException {
+        String sql = "SELECT COUNT(DISTINCT DATE(mh.ended_at)) FROM match_players mp JOIN match_history mh ON mh."
+                + MatchHistorySchema.id() + " = mp.match_id WHERE mp.uuid = ?";
+        try (Connection c = DatabaseManager.getConnection();
+                PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, uuid);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getInt(1) : 0;
+            }
+        }
+    }
+
     /** Прибавить вклад матча (атомарно, без чтения). */
     public static void addMastery(String uuid, CosmeticRules.MatchLine l, long now) throws SQLException {
         try (Connection c = DatabaseManager.getConnection();

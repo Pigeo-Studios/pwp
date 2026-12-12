@@ -261,9 +261,17 @@ PWP — «Squad в Minecraft» (Forge 1.20.1: сборка против 47.3.0, 
   (сервер) в ответах, прошедших видимость (табло — только своей команде); рисовать — только `CosmeticBadges.draw`
   (рядом с ником — раскладка `NameBadgeFit`: ник не режется ради титула, не влезают — титул второй строкой).
   Значки нашивок — `tools/generate_patch_icons.py` (список = `CosmeticRules.PATCH_ICONS`). Поле ввода в UI-ките — `UITextField`.
+  Заработанное (контент — `docs/COSMETICS_CONTENT_PLAN.md`): предмет = строка `CosmeticRules.EARNED` с дорожкой
+  `Track` (счётчик: уровень, мастерство, колонка `player_stats`, часы ролей, дни с матчами; подвиг за матч — `feats`,
+  только бой от 10 людей без ботов); все счётчики игрока — core `CosmeticAwards.progress`, выдача идемпотентна и
+  догоняется задним числом (`checkEarned`: запись матча, XP, открытие «Арсенала»). Новый титул/нашивка — строка в
+  `EARNED` (+ значок в `PATCH_ICONS` и генераторе) и lang ×3 (`title_text.*`/`patch.*`, дорожка — `how.<Track.id>`,
+  подвиг — `feat.<id>`, скрытый — `hint.<id>`); клиент правил не знает — «сейчас N», тему и «скрыт» шлёт core в
+  `arsenal` (`cur`, `theme`, `hidden`). Поиск, «Есть | Почти | Нет», тема, сортировка — `CatalogQuery` (pwp-logic),
+  избранное — `CosmeticPrefs` (`config/pwp_cosmetics.json`, только клиент).
 - Кейсы и ножи (`docs/SKINS_CASES_PLAN.md`): ступени, шансы, распыление — `CaseGrade`/`CaseOdds`/`ItemTraits`
   (pwp-logic `src/progress`, общие с core); выпадение — только core `cases/CaseService` (одна транзакция, `SecureRandom`,
-  `requestId` UNIQUE в `case_openings`, номер — `skin_serials`), встроенный кейс — `catalog/knife_cases.json` (сеет
+  `requestId` UNIQUE в `case_openings`, номер — `skin_serials`); распыляется только выпавшее из кейса (`origin_case`), выдача — нет, встроенный кейс — `catalog/knife_cases.json` (сеет
   `CaseCatalog` при старте). Мод: тип `cases` + `CaseData.Open/Salvage`, выпавшее — тип `caseOpened`, экран `CaseScreen`
   (лента `CaseReel`), звуки — `tools/generate_case_sounds.py`. Ножи — пак ножей CS2 (`cs2_wt`, Pwpfiles/mods; решение
   владельца 30.11): кит-нож — нож пака, скин — `KnifeSkin`: NBT LR Tactical `DisplayId` = display другого ножа пака (только
@@ -273,7 +281,12 @@ PWP — «Squad в Minecraft» (Forge 1.20.1: сборка против 47.3.0, 
   `GunFinish` (pwp-logic, одна на все стволы, NBT `PwpFinish` ставит `WeaponSkinService`), перекраску родной текстуры
   делает клиент (`GunFinishTextures` + `TaczGunFinishMixin` на лямбды рендера TaCZ, `require = 0` — обновил TaCZ,
   проверь отделки; узор 3D — цвет кубиков `TaczCubeTintMixin` по `GunFinish.cube` в системе модели (смещения костей);
-  VBO-меш TaCZ вне первого лица для ствола с отделкой пропускается); выключатель `gunFinishes` в `pwpwarfare-common.toml` (выключить до денег без «да» авторов паков).
+  VBO-меш TaCZ вне первого лица для ствола с отделкой пропускается). Узор по умолчанию запекается в текстуру по
+  текселям в системе модели — `FinishBake` (pwp-logic `warfare/finish`: план развёртки, режим кубика BAKED/TINT/FOLLOW,
+  износ по открытым кромкам; фон-поток, кэш по байтам GPU в `GunFinishTextures`), цвет кубиков остаётся «палитровым»
+  кубикам и ★-анимированным; узор экземпляра — NBT `PwpFinishSeed` (`GunFinish.seedShift`). Точки TaCZ сверяет
+  `GunFinishHooks` (строка в логе клиента при старте), лист без игры — `FinishPreview`; решение — `docs/COSMETICS_DESIGN.md`.
+  Выключатели: `gunFinishBake` (новый путь) и `gunFinishes` в `pwpwarfare-common.toml` (выключить до денег без «да» авторов паков).
   Что из чего у ствола — только `GunParts` (pwp-logic `warfare/finish`: роль по имени кости и предков, кости-контейнеры
   без роли, дерево по цвету, длинный тонкий — металл, сглаживание; что красит отделка — `GunParts.paints`), разметка
   модели — `GunFinishParts` (кубик → материал), текстура — серая только под крашеными кубиками, тон краски на детали

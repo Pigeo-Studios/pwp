@@ -30,8 +30,12 @@ public final class WeaponSkinService {
     private static final Map<UUID, Map<String, String>> EQUIPPED = new ConcurrentHashMap<>();
     /** Надетый нож: игрок → display скина ({@code cs2_wt:karobsidian}). */
     private static final Map<UUID, String> KNIVES = new ConcurrentHashMap<>();
-    /** Отделка на стволах игрока и износ её экземпляра (тысячные 0..999). */
-    public record FinishPick(com.pwp.api.cosmetics.GunFinish finish, int wear) {}
+    /** Отделка на стволах игрока, износ её экземпляра (тысячные 0..999) и узор экземпляра (0..999, сдвиг узора). */
+    public record FinishPick(com.pwp.api.cosmetics.GunFinish finish, int wear, int seed) {
+        public FinishPick(com.pwp.api.cosmetics.GunFinish finish, int wear) {
+            this(finish, wear, 0);
+        }
+    }
 
     /** Надетая отделка стволов: игрок → отделка (одна на все стволы). */
     private static final Map<UUID, FinishPick> FINISHES = new ConcurrentHashMap<>();
@@ -52,6 +56,12 @@ public final class WeaponSkinService {
     public static void init() {
         MinecraftForge.EVENT_BUS.addListener(WeaponSkinService::onTick);
         MinecraftForge.EVENT_BUS.addListener(WeaponSkinService::onLogout);
+        MinecraftForge.EVENT_BUS.addListener(WeaponSkinService::onPickup);
+    }
+
+    /** Подобрал предмет — вид ставим сразу, а не через период опроса. */
+    private static void onPickup(net.minecraftforge.event.entity.player.PlayerEvent.ItemPickupEvent e) {
+        if (e.getEntity() instanceof ServerPlayer p) apply(p);
     }
 
     public static void put(UUID player, WeaponSkin skin) {
@@ -72,7 +82,11 @@ public final class WeaponSkinService {
     }
 
     public static void putFinish(UUID player, com.pwp.api.cosmetics.GunFinish f, int wear) {
-        FINISHES.put(player, new FinishPick(f, Math.max(0, Math.min(999, wear))));
+        putFinish(player, f, wear, 0);
+    }
+
+    public static void putFinish(UUID player, com.pwp.api.cosmetics.GunFinish f, int wear, int seed) {
+        FINISHES.put(player, new FinishPick(f, Math.max(0, Math.min(999, wear)), Math.max(0, Math.min(999, seed))));
     }
 
     public static void removeFinish(UUID player) {
@@ -153,13 +167,18 @@ public final class WeaponSkinService {
         int wantWear = allowed ? finish.wear() : 0;
         String cur = tag.getString(com.pwp.api.cosmetics.GunFinish.TAG);
         int curWear = tag.getInt(com.pwp.api.cosmetics.GunFinish.WEAR_TAG);
-        if (want.equals(cur) && wantWear == curWear) return false;
+        int wantSeed = allowed ? finish.seed() : 0;
+        int curSeed = tag.getInt(com.pwp.api.cosmetics.GunFinish.SEED_TAG);
+        if (want.equals(cur) && wantWear == curWear && wantSeed == curSeed) return false;
         if (want.isEmpty()) {
             tag.remove(com.pwp.api.cosmetics.GunFinish.TAG);
             tag.remove(com.pwp.api.cosmetics.GunFinish.WEAR_TAG);
+            tag.remove(com.pwp.api.cosmetics.GunFinish.SEED_TAG);
         } else {
             tag.putString(com.pwp.api.cosmetics.GunFinish.TAG, want);
             tag.putInt(com.pwp.api.cosmetics.GunFinish.WEAR_TAG, wantWear);
+            if (wantSeed > 0) tag.putInt(com.pwp.api.cosmetics.GunFinish.SEED_TAG, wantSeed);
+            else tag.remove(com.pwp.api.cosmetics.GunFinish.SEED_TAG);
         }
         return true;
     }

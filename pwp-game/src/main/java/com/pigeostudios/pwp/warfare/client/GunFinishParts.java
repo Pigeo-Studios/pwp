@@ -1,5 +1,6 @@
 package com.pigeostudios.pwp.warfare.client;
 
+import com.pigeostudios.pwp.warfare.finish.FinishBake;
 import com.pigeostudios.pwp.warfare.finish.GunParts;
 import com.pigeostudios.pwp.warfare.finish.GunParts.Material;
 import com.pigeostudios.pwp.warfare.mixin.TaczCubeBoxAccessor;
@@ -24,6 +25,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -33,16 +36,25 @@ import org.slf4j.LoggerFactory;
  * ({@code assets/pwpwarfare/gun_parts.json}, можно перекрыть ресурспаком). Считается один раз на модель и ствол.
  *
  * <p>Кубики, которых нет в разметке (насадки, гильзы, патроны ленты — их TaCZ рисует внутри рендера ствола), отделка
- * не тонирует вовсе. Для 3D-узора у каждого кубика хранится смещение кости в системе модели: координаты кубика TaCZ —
- * от точки вращения своей кости, без смещения узор рвался бы на каждом стыке костей.
+ * не тонирует вовсе. Для узора у каждого кубика хранится положение кости в системе модели (поза покоя): координаты
+ * кубика TaCZ — от точки вращения своей кости, без этого узор рвался бы на каждом стыке костей. Грани кубиков в системе
+ * модели ({@link Parts#faces}) — вход запекания узора по текселям ({@link FinishBake}).
  */
 @OnlyIn(Dist.CLIENT)
 public final class GunFinishParts {
     private static final Logger LOG = LoggerFactory.getLogger(GunFinishParts.class);
     private static final ResourceLocation OVERRIDES = new ResourceLocation("pwpwarfare", "gun_parts.json");
 
-    /** Кубик модели: материал и смещение его кости в системе модели (пиксели модели). */
-    public record Info(Material material, float ox, float oy, float oz) {}
+    /**
+     * Кубик модели: материал, номер в разметке (для плана запекания {@link FinishBake.Plan#modes}) и положение его
+     * кости в системе модели — смещения и повороты позы покоя всех предков (пиксели модели).
+     */
+    public record Info(Material material, int index, Matrix4f bone) {
+        /** Точка кубика (система кости) в системе модели. */
+        public Vector3f toModel(float x, float y, float z) {
+            return bone.transformPosition(x, y, z, new Vector3f());
+        }
+    }
 
     /** Разметка одной модели: кубик → материал; UV-прямоугольники граней — для карты материалов текстуры. */
     public static final class Parts {
@@ -54,6 +66,22 @@ public final class GunFinishParts {
         final List<double[]> boxes = new ArrayList<>();
 
         final List<Material> boxMats = new ArrayList<>();
+        /** Грани кубиков в системе модели — для запекания узора по текселям ({@link FinishBake}). */
+        final List<FinishBake.Face> faces = new ArrayList<>();
+
+        private final Map<Long, FinishBake.Plan> plans = new HashMap<>();
+
+        /**
+         * План запекания под текстуру w×h (считается один раз; можно звать из фонового потока — разметка к этому
+         * моменту готова и больше не меняется).
+         */
+        public synchronized FinishBake.Plan plan(int w, int h) {
+            return plans.computeIfAbsent(((long) w << 32) | h, k -> {
+                boolean[] skip = new boolean[cubes.size()];
+                for (Info i : cubes.values()) skip[i.index()] = i.material() == Material.SKIP;
+                return FinishBake.plan(w, h, skip.length, skip, faces);
+            });
+        }
 
         Parts(Object model) {
             this.model = model;
@@ -147,7 +175,7 @@ public final class GunFinishParts {
             Map<String, Material> manual =
                     overrides().get(gunId == null ? "" : gunId.toLowerCase(java.util.Locale.ROOT));
             List<String> path = new ArrayList<>();
-            for (BedrockPart top : gm.getShouldRender()) walk(top, path, 0, 0, 0, manual, argb, w, h, p, ref);
+            for (BedrockPart top : gm.getShouldRender()) walk(top, path, new Matrix4f(), manual, argb, w, h, p, ref);
         } catch (RuntimeException e) {
             LogOnce.warn(LOG, "gunParts." + gunId, "Разметка ствола " + gunId + " не удалась", e);
             return null;
@@ -160,9 +188,7 @@ public final class GunFinishParts {
     private static void walk(
             BedrockPart part,
             List<String> path,
-            float px,
-            float py,
-            float pz,
+            Matrix4f parent,
             Map<String, Material> manual,
             int[] argb,
             int w,
@@ -172,10 +198,15 @@ public final class GunFinishParts {
         if (part == null) return;
         // путь — от кости к корню
         path.add(0, part.name == null ? "" : part.name);
-        float ox = px + part.x, oy = py + part.y, oz = pz + part.z;
+        // поза покоя, как TaCZ ставит кость при рисовании (translateAndRotateAndScale), но в пикселях модели и без
+        // анимации: узор привязан к детали и не «плывёт», когда затвор или магазин двигаются
+        Matrix4f m = new Matrix4f(parent).translate(part.x, part.y, part.z);
+        if (part.getInitRotZ() != 0) m.rotateZ(part.getInitRotZ());
+        if (part.getInitRotY() != 0) m.rotateY(part.getInitRotY());
+        if (part.getInitRotX() != 0) m.rotateX(part.getInitRotX());
         try {
-            if (!part.cubes.isEmpty()) classify(part, path, ox, oy, oz, manual, argb, w, h, out, ref);
-            for (BedrockPart child : part.children) walk(child, path, ox, oy, oz, manual, argb, w, h, out, ref);
+            if (!part.cubes.isEmpty()) classify(part, path, m, manual, argb, w, h, out, ref);
+            for (BedrockPart child : part.children) walk(child, path, m, manual, argb, w, h, out, ref);
         } finally {
             path.remove(0);
         }
@@ -184,9 +215,7 @@ public final class GunFinishParts {
     private static void classify(
             BedrockPart part,
             List<String> path,
-            float ox,
-            float oy,
-            float oz,
+            Matrix4f bone,
             Map<String, Material> manual,
             int[] argb,
             int w,
@@ -214,7 +243,7 @@ public final class GunFinishParts {
             if (ref != null && forced == null && role != GunParts.Role.SKIP) {
                 // LOD: имена костей там грубые (у Glock кожух Slide — потомок Barrel), материал — у полной модели в том
                 // же месте; имя решает, только если голосовать не по чему
-                Material v = GunParts.vote(modelBox(cubes.get(i), ox, oy, oz), ref.boxes, ref.boxMats);
+                Material v = GunParts.vote(modelBox(cubes.get(i), bone), ref.boxes, ref.boxMats);
                 if (v != null) {
                     mats[i] = v;
                     amb[i] = false;
@@ -226,11 +255,13 @@ public final class GunFinishParts {
         boolean hidden = GunParts.hiddenVariant(path);
         for (int i = 0; i < objs.size(); i++) {
             Material m = GunParts.finalMaterial(mats[i], forced, role, manual);
-            out.cubes.put(objs.get(i), new Info(m, ox, oy, oz));
+            int index = out.cubes.size();
+            out.cubes.put(objs.get(i), new Info(m, index, bone));
+            addFaces(objs.get(i), index, bone, out.faces);
             out.count[m.ordinal()]++;
             here[m.ordinal()]++;
             if (!hidden) {
-                out.boxes.add(modelBox(cubes.get(i), ox, oy, oz));
+                out.boxes.add(modelBox(cubes.get(i), bone));
                 out.boxMats.add(m);
             }
         }
@@ -252,9 +283,47 @@ public final class GunFinishParts {
         }
     }
 
-    /** Коробка кубика в системе модели: границы в системе кости + смещение кости. */
-    private static double[] modelBox(GunParts.Cube c, float ox, float oy, float oz) {
-        return new double[] {ox + c.x0(), oy + c.y0(), oz + c.z0(), ox + c.x1(), oy + c.y1(), oz + c.z1()};
+    /** Коробка кубика в системе модели: охват его восьми углов после переноса из системы кости. */
+    private static double[] modelBox(GunParts.Cube c, Matrix4f bone) {
+        double[] b = {1e9, 1e9, 1e9, -1e9, -1e9, -1e9};
+        Vector3f v = new Vector3f();
+        for (int i = 0; i < 8; i++) {
+            bone.transformPosition(
+                    (float) ((i & 1) == 0 ? c.x0() : c.x1()),
+                    (float) ((i & 2) == 0 ? c.y0() : c.y1()),
+                    (float) ((i & 4) == 0 ? c.z0() : c.z1()),
+                    v);
+            b[0] = Math.min(b[0], v.x);
+            b[1] = Math.min(b[1], v.y);
+            b[2] = Math.min(b[2], v.z);
+            b[3] = Math.max(b[3], v.x);
+            b[4] = Math.max(b[4], v.y);
+            b[5] = Math.max(b[5], v.z);
+        }
+        return b;
+    }
+
+    /** Грани кубика (четырёхугольники TaCZ: вершины в системе кости, UV в долях текстуры) → система модели. */
+    private static void addFaces(Object cube, int index, Matrix4f bone, List<FinishBake.Face> into) {
+        BedrockPolygon[] polys = cube instanceof TaczCubeBoxAccessor a
+                ? a.pwp$polygons()
+                : cube instanceof TaczCubePerFaceAccessor p ? p.pwp$polygons() : null;
+        if (polys == null) return;
+        Vector3f v = new Vector3f();
+        for (BedrockPolygon poly : polys) {
+            if (poly == null || poly.vertices == null || poly.vertices.length != 4) continue;
+            float[] pos = new float[12], uv = new float[8];
+            for (int i = 0; i < 4; i++) {
+                BedrockVertex bv = poly.vertices[i];
+                bone.transformPosition(bv.pos.x(), bv.pos.y(), bv.pos.z(), v);
+                pos[i * 3] = v.x;
+                pos[i * 3 + 1] = v.y;
+                pos[i * 3 + 2] = v.z;
+                uv[i * 2] = bv.u;
+                uv[i * 2 + 1] = bv.v;
+            }
+            into.add(new FinishBake.Face(index, pos, uv));
+        }
     }
 
     /** Границы кубика (пиксели модели, система кости): x0, y0, z0, x1, y1, z1. */

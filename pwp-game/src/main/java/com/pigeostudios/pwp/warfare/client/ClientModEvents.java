@@ -57,6 +57,9 @@ public class ClientModEvents {
     public static void onClientSetup(FMLClientSetupEvent event) {
         // настройки карты/HUD в реестре интерфейса core-client (значения из файла применятся сами)
         WarfareUiSettings.init();
+        // отделки стволов: запекание по выключателю gunFinishBake; сверка точек входа с установленным TaCZ — в лог
+        GunFinishTextures.bakeEnabled = () -> com.pigeostudios.pwp.warfare.config.WarfareConfig.GUN_FINISH_BAKE.get();
+        GunFinishHooks.report();
         // вкладка «Графика»: PiP-прицелы (мод tacz_pip_scope, если стоит) — пишет в его конфиг
         event.enqueueWork(PipScopeSettings::init);
         // режим для дальтоников (docs/COLORBLIND.md): цвета смысла WTheme и значки карты — по палитре TeamColors

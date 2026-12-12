@@ -25,6 +25,7 @@ public abstract class TaczCubeTintMixin {
 
     private GunFinish.CubeTint pwp$tint() {
         if (GunFinishRender.current() == null) return null;
+        GunFinishRender.tintHookSeen();
         Object self = this;
         if (self instanceof BedrockCubeBox b)
             return GunFinishRender.tint(self, b.minX, b.minY, b.minZ, b.maxX, b.maxY, b.maxZ);

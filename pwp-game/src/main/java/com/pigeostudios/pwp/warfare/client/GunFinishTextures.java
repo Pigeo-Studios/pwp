@@ -2,6 +2,7 @@ package com.pigeostudios.pwp.warfare.client;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.pigeostudios.pwp.warfare.finish.FinishBake;
 import com.pigeostudios.pwp.warfare.finish.GunParts;
 import com.pigeostudios.pwp.warfare.finish.GunParts.Material;
 import com.pwp.api.cosmetics.GunFinish;
@@ -31,7 +32,11 @@ import org.slf4j.LoggerFactory;
  * ганпаков не меняются и никуда не уходят). Отделку выбирает сервер — NBT {@link GunFinish#TAG} на стволе; миксин в
  * рендер TaCZ ({@code TaczGunFinishMixin}) подменяет текстуру.
  *
- * <p>3D-модель: текстура по карте материалов ({@link GunFinishParts.Parts#masks}) — пиксели кубиков, которые отделка
+ * <p>3D-модель, основной путь ({@code gunFinishBake}, docs/COSMETICS_DESIGN.md): узор запечён в текстуру по текселям в
+ * системе модели ({@link FinishBake}) — считается в фоновом потоке, до готовности ствол рисуется родным. Кэш ограничен
+ * по видеопамяти ({@link #BUDGET_BYTES}), пиксели в оперативной памяти не хранятся.
+ *
+ * <p>3D-модель, прежний путь (★ и выключенное запекание): текстура по карте материалов ({@link GunFinishParts.Parts#masks}) — пиксели кубиков, которые отделка
  * красит, серые (светотень, цвет даёт кубик), остальные (металл, дерево у обычных отделок, патроны) — родные. 2D-иконка
  * слота — узор по картинке ({@link GunFinish#apply}). Не вышло прочитать текстуру или разметить модель — ствол
  * рисуется как есть (запоминаем, второй раз не пробуем).
@@ -69,7 +74,44 @@ public final class GunFinishTextures {
 
     private static int tickCounter;
     private static final Logger LOG = LoggerFactory.getLogger(GunFinishTextures.class);
-    private static final Map<String, ResourceLocation> CACHE = new HashMap<>();
+    /** Готовая текстура в кэше: сколько весит в видеопамяти и когда последний раз рисовалась. */
+    private static final class Entry {
+        final ResourceLocation rl;
+        final long bytes;
+        long lastUsed;
+
+        Entry(ResourceLocation rl, long bytes) {
+            this.rl = rl;
+            this.bytes = bytes;
+            this.lastUsed = net.minecraft.Util.getMillis();
+        }
+    }
+
+    private static final Map<String, Entry> CACHE = new HashMap<>();
+    /**
+     * Потолок видеопамяти под текстуры отделок: запечённая текстура своя на каждую пару «ствол × отделка × износ × узор
+     * экземпляра», в матче на сотню игроков их набегают сотни. Сверх потолка уходят давно не рисовавшиеся.
+     */
+    private static final long BUDGET_BYTES = 160L << 20;
+    /** Текстуру, которую рисовали только что, не вытесняем (иначе мигание на кадре). */
+    private static final long KEEP_MS = 3000;
+
+    private static long cacheBytes;
+    /** Запекается в фоне прямо сейчас (ключи кэша). */
+    private static final Set<String> PENDING = new HashSet<>();
+    /** Перезагрузка ресурсов обесценивает фоновые задачи: результат со старым номером выбрасывается. */
+    private static int generation;
+
+    private static final java.util.concurrent.ExecutorService BAKER =
+            java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+                Thread t = new Thread(r, "pwp-finish-bake");
+                t.setDaemon(true);
+                t.setPriority(Thread.MIN_PRIORITY);
+                return t;
+            });
+    /** Запекать узор в текстуру ({@code gunFinishBake}); выкл — прежний путь, цвет кубика целиком. */
+    public static volatile java.util.function.BooleanSupplier bakeEnabled = () -> true;
+
     private static final Map<ResourceLocation, Src> SOURCES = new HashMap<>();
 
     private static final Set<String> FAILED = new HashSet<>();
@@ -100,9 +142,14 @@ public final class GunFinishTextures {
         // износ — ступенями по 25 тысячных (не плодим текстуры на каждую единицу)
         int wear = ctx.wear() / 25 * 25;
         String gunId = stack.getTag().getString("GunId");
+        // ★ (свечение и движение — только вершинным цветом) и отладка разметки — прежним путём
+        boolean bake = bakeEnabled.getAsBoolean() && !f.animated && !GunFinishRender.DEBUG_PARTS;
+        boolean tintOk = !GunFinishRender.tintBroken();
+        if (!bake && !tintOk) return original; // кубики не красятся — серую основу показывать нельзя
         String variant = GunFinishRender.DEBUG_PARTS ? "D" : f.wrap() ? "W" : "N";
         String key = variant + "|" + System.identityHashCode(model) + (refModel != null ? "|lod" : "") + "|" + gunId
-                + "|" + original + "|" + wear;
+                + "|" + original + "|" + wear
+                + (bake ? "|B|" + f.id() + "|" + ctx.seed() + (tintOk ? "" : "|nt") : "");
         if (FAILED.contains(key)) return original;
         try {
             Src src = source(original);
@@ -117,25 +164,146 @@ public final class GunFinishTextures {
                 FAILED.add(key);
                 return original;
             }
-            ResourceLocation done = CACHE.get(key);
-            if (done == null) {
-                Predicate<Material> painted =
-                        GunFinishRender.DEBUG_PARTS ? m -> m != Material.SKIP : m -> GunParts.paints(f, m);
-                done = buildNeutral(
-                        src,
-                        parts.masks(src.w, src.h, painted),
-                        parts.partLum(src.w, src.h, src.argb, painted),
-                        wear,
-                        key);
-                CACHE.put(key, done);
+            Entry done = CACHE.get(key);
+            Predicate<Material> painted =
+                    GunFinishRender.DEBUG_PARTS ? m -> m != Material.SKIP : m -> GunParts.paints(f, m);
+            if (done == null && bake) {
+                // запекание — в фоне: до готовности ствол рисуется родным (доли секунды), кадр не дёргается
+                if (PENDING.add(key)) bakeAsync(key, src, parts, painted, f, wear, ctx.seed(), tintOk);
+                return original;
             }
-            GunFinishRender.begin(stack, parts);
-            return done;
+            if (done == null) {
+                done = put(
+                        key,
+                        buildNeutral(
+                                src,
+                                parts.masks(src.w, src.h, painted),
+                                parts.partLum(src.w, src.h, src.argb, painted),
+                                wear),
+                        "gun_finish/neutral/" + wear + "/" + hex(key));
+            }
+            done.lastUsed = net.minecraft.Util.getMillis();
+            GunFinishRender.begin(stack, parts, bake ? parts.plan(src.w, src.h) : null);
+            return done.rl;
         } catch (RuntimeException e) {
             LogOnce.warn(LOG, "gunFinish." + key, "Отделка " + f.id() + " для " + original + " не построена", e);
             FAILED.add(key);
             return original;
         }
+    }
+
+    /** План, карта материалов и узор считаются в фоновом потоке; в видеопамять текстура уходит на потоке рендера. */
+    private static void bakeAsync(
+            String key,
+            Src src,
+            GunFinishParts.Parts parts,
+            Predicate<Material> painted,
+            GunFinish f,
+            int wear,
+            int seed,
+            boolean tintOk) {
+        int gen = generation;
+        BAKER.execute(() -> {
+            int[] out = null;
+            try {
+                long t0 = System.nanoTime();
+                FinishBake.Plan plan = parts.plan(src.w, src.h);
+                BitSet paint = parts.masks(src.w, src.h, painted)[0];
+                if (!tintOk) {
+                    // вершинный цвет не работает (миксин кубиков не встал): серую основу не оставляем — такие
+                    // тексели остаются родными, отделка видна там, где запечена
+                    for (int k = paint.nextSetBit(0); k >= 0; k = paint.nextSetBit(k + 1))
+                        if (!plan.owned(k)) paint.clear(k);
+                }
+                float[] partLum = parts.partLum(src.w, src.h, src.argb, painted);
+                out = FinishBake.bake(plan, src.argb, paint, partLum, paintedRange(src, paint), f, wear, seed);
+                if (GunFinishRender.DEBUG_LOG)
+                    LOG.info(
+                            "Отделка {}: запечена {}x{} за {} мс — кубиков запечено {}, цветом {}, по соседям {}",
+                            f.id(),
+                            src.w,
+                            src.h,
+                            (System.nanoTime() - t0) / 1_000_000,
+                            plan.count(FinishBake.Mode.BAKED),
+                            plan.count(FinishBake.Mode.TINT),
+                            plan.count(FinishBake.Mode.FOLLOW));
+            } catch (RuntimeException e) {
+                LogOnce.warn(LOG, "gunFinish.bake." + key, "Отделка " + f.id() + " не запечена (" + key + ")", e);
+            }
+            int[] result = out;
+            Minecraft.getInstance().execute(() -> {
+                if (gen != generation) return; // ресурсы перезагружены, пока считали
+                PENDING.remove(key);
+                if (result == null) {
+                    FAILED.add(key);
+                    return;
+                }
+                NativeImage img = new NativeImage(src.w, src.h, false);
+                for (int y = 0; y < src.h; y++) {
+                    for (int x = 0; x < src.w; x++) {
+                        int r = result[y * src.w + x];
+                        img.setPixelRGBA(x, y, (r & 0xFF00FF00) | ((r & 0xFF) << 16) | ((r >> 16) & 0xFF));
+                    }
+                }
+                put(key, img, "gun_finish/baked/" + f.id() + "/" + hex(key));
+            });
+        });
+    }
+
+    /** Диапазон яркости крашеных пикселей (светотень там, где средняя яркость детали неизвестна). */
+    private static double[] paintedRange(Src src, BitSet paint) {
+        int[] painted = new int[paint.cardinality()];
+        int n = 0;
+        for (int k = paint.nextSetBit(0); k >= 0 && n < painted.length; k = paint.nextSetBit(k + 1))
+            painted[n++] = src.argb[k];
+        return GunFinish.lumRange(n > 0 ? painted : src.argb);
+    }
+
+    /**
+     * Текстуру — в видеопамять и в кэш; пиксели в оперативной памяти сразу освобождаются (статичной текстуре они не
+     * нужны). Сверх потолка {@link #BUDGET_BYTES} вытесняются давно не рисовавшиеся.
+     */
+    private static Entry put(String key, NativeImage img, String path) {
+        ResourceLocation rl = new ResourceLocation("pwpwarfare", path);
+        long bytes = (long) img.getWidth() * img.getHeight() * 4;
+        Minecraft.getInstance().getTextureManager().register(rl, new Uploaded(img));
+        Entry e = new Entry(rl, bytes);
+        Entry old = CACHE.put(key, e);
+        if (old != null) cacheBytes -= old.bytes;
+        cacheBytes += bytes;
+        evict();
+        return e;
+    }
+
+    private static void evict() {
+        if (cacheBytes <= BUDGET_BYTES) return;
+        long now = net.minecraft.Util.getMillis();
+        var tm = Minecraft.getInstance().getTextureManager();
+        java.util.List<Map.Entry<String, Entry>> all = new java.util.ArrayList<>(CACHE.entrySet());
+        all.sort(java.util.Comparator.comparingLong(x -> x.getValue().lastUsed));
+        for (Map.Entry<String, Entry> x : all) {
+            if (cacheBytes <= BUDGET_BYTES * 3 / 4) break;
+            Entry e = x.getValue();
+            if (now - e.lastUsed < KEEP_MS || LIVE.containsKey(e.rl)) continue;
+            tm.release(e.rl);
+            CACHE.remove(x.getKey());
+            cacheBytes -= e.bytes;
+        }
+    }
+
+    /** Статичная текстура: залита в видеопамять один раз, копии пикселей в оперативной памяти нет. */
+    private static final class Uploaded extends AbstractTexture {
+        Uploaded(NativeImage img) {
+            RenderSystem.assertOnRenderThread();
+            try (img) {
+                com.mojang.blaze3d.platform.TextureUtil.prepareImage(getId(), img.getWidth(), img.getHeight());
+                bind();
+                img.upload(0, 0, 0, false);
+            }
+        }
+
+        @Override
+        public void load(net.minecraft.server.packs.resources.ResourceManager rm) {}
     }
 
     /** Плоская текстура (иконка слота): узор по картинке, как в превью. Нет отделки — {@code original}. */
@@ -145,11 +313,12 @@ public final class GunFinishTextures {
         if (f == null) return original;
         int wear = Math.max(0, Math.min(999, stack.getTag().getInt(GunFinish.WEAR_TAG))) / 25 * 25;
         String key = "P|" + f.id() + "|" + original + "|" + wear;
-        ResourceLocation done = CACHE.get(key);
+        Entry done = CACHE.get(key);
         if (done != null) {
-            Live live = LIVE.get(done);
-            if (live != null) live.lastUsed = net.minecraft.Util.getMillis();
-            return done;
+            done.lastUsed = net.minecraft.Util.getMillis();
+            Live live = LIVE.get(done.rl);
+            if (live != null) live.lastUsed = done.lastUsed;
+            return done.rl;
         }
         if (FAILED.contains(key)) return original;
         try {
@@ -160,8 +329,10 @@ public final class GunFinishTextures {
             }
             NativeImage out = new NativeImage(src.w, src.h, true);
             paint(out, src.argb, src.w, src.h, f, net.minecraft.Util.getMillis() / 1000.0, wear);
-            ResourceLocation rl = register(out, "gun_finish/" + f.id() + "/" + wear + "/" + hex(original.toString()));
-            if (f.animated) {
+            String path = "gun_finish/" + f.id() + "/" + wear + "/" + hex(original.toString());
+            if (!f.animated) return put(key, out, path).rl;
+            ResourceLocation rl = register(out, path);
+            {
                 Live live = new Live(
                         (DynamicTexture)
                                 Minecraft.getInstance().getTextureManager().getTexture(rl),
@@ -173,7 +344,8 @@ public final class GunFinishTextures {
                 live.lastUsed = net.minecraft.Util.getMillis();
                 LIVE.put(rl, live);
             }
-            CACHE.put(key, rl);
+            CACHE.put(key, new Entry(rl, (long) src.w * src.h * 4));
+            cacheBytes += (long) src.w * src.h * 4;
             return rl;
         } catch (RuntimeException e) {
             LogOnce.warn(LOG, "gunFinish." + key, "Отделка " + f.id() + " для " + original + " не построена", e);
@@ -185,25 +357,24 @@ public final class GunFinishTextures {
     /** Сброс (перезагрузка ресурсов): текстуры освобождаются, при следующем кадре строятся заново. */
     public static void clear() {
         var tm = Minecraft.getInstance().getTextureManager();
-        for (ResourceLocation rl : CACHE.values()) tm.release(rl);
+        for (Entry e : CACHE.values()) tm.release(e.rl);
         CACHE.clear();
+        cacheBytes = 0;
+        PENDING.clear();
+        generation++;
         SOURCES.clear();
         LIVE.clear();
         FAILED.clear();
         GunFinishParts.clear();
     }
 
-    private static ResourceLocation buildNeutral(Src src, BitSet[] masks, float[] partLum, int wear, String key) {
+    private static NativeImage buildNeutral(Src src, BitSet[] masks, float[] partLum, int wear) {
         int w = src.w, h = src.h;
         BitSet paint = masks[0];
         // светотень — в контрасте только крашеных пикселей: светлое дерево и хром не должны загонять тёмную
         // ствольную коробку в низ диапазона (узор на ней выходил почти чёрным)
-        int[] painted = new int[paint.cardinality()];
-        int n = 0;
-        for (int k = paint.nextSetBit(0); k >= 0 && n < painted.length; k = paint.nextSetBit(k + 1))
-            painted[n++] = src.argb[k];
-        double[] range = GunFinish.lumRange(n > 0 ? painted : src.argb);
-        NativeImage out = new NativeImage(w, h, true);
+        double[] range = paintedRange(src, paint);
+        NativeImage out = new NativeImage(w, h, false);
         for (int y = 0; y < h; y++) {
             for (int x = 0; x < w; x++) {
                 int k = y * w + x, p = src.argb[k];
@@ -214,7 +385,7 @@ public final class GunFinishTextures {
                 out.setPixelRGBA(x, y, (r & 0xFF00FF00) | ((r & 0xFF) << 16) | ((r >> 16) & 0xFF));
             }
         }
-        return register(out, "gun_finish/neutral/" + wear + "/" + hex(key));
+        return out;
     }
 
     private static ResourceLocation register(NativeImage img, String path) {

@@ -43,10 +43,7 @@ public class CosmeticAdminController {
             String uuid = ctx.pathParam("uuid");
             if (CosmeticRules.target(uuid) != CosmeticRules.TargetKind.UUID) throw new BadRequestResponse("bad uuid");
             Map<String, Object> o = new LinkedHashMap<>();
-            o.put("items", CosmeticAwards.arsenal(
-                    SkinRepository.getAllEnabled(),
-                    CosmeticProgressRepository.prices(),
-                    CosmeticsRepository.getInventory(uuid)));
+            o.put("items", CosmeticAwards.arsenalFor(uuid));
             o.put("coins", CurrencyRepository.getBalance(uuid));
             XpRepository.XpData xp = XpRepository.get(uuid);
             o.put("level", xp == null ? 1 : xp.level);

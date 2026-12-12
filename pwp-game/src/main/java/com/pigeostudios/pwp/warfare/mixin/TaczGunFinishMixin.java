@@ -19,15 +19,33 @@ import org.spongepowered.asm.mixin.injection.Redirect;
  * Отделки стволов (кейсы): TaCZ 1.2.0 берёт текстуру ствола {@code GunDisplayInstance.getModelTexture()} в двух местах —
  * от первого лица ({@code lambda$renderFirstPerson$5}) и всё остальное: другие игроки, земля, GUI
  * ({@code lambda$renderByItem$6}). В обоих есть стек ствола — по его {@code PwpFinish} подставляем перекрашенную
- * текстуру ({@link GunFinishTextures}). {@code require = 0}: обновился TaCZ и лямбды переименованы — отделок нет, игра
- * работает (проверить после обновления TaCZ, AGENTS.md).
+ * текстуру ({@link GunFinishTextures}). {@code require = 0}: обновился TaCZ и рендер переписан — отделок нет, игра
+ * работает, в логе одно предупреждение ({@code GunFinishHooks}; проверить после обновления TaCZ, AGENTS.md).
  */
 @OnlyIn(Dist.CLIENT)
 @Mixin(value = GunItemRendererWrapper.class, remap = false)
 public abstract class TaczGunFinishMixin {
+    /**
+     * Лямбды рендера ствола находим по сигнатуре, а не по номеру: номер ({@code $6}, {@code $5}) сдвигается от любой
+     * правки класса в TaCZ, сигнатура — только если рендер переписали. Сверка при старте — {@code GunFinishHooks}.
+     */
+    private static final String WORLD =
+            "name=/^lambda\\$renderByItem\\$\\d+$/ desc=/^\\(Lnet\\/minecraft\\/world\\/item\\/ItemDisplayContext;"
+                    + "Lcom\\/mojang\\/blaze3d\\/vertex\\/PoseStack;"
+                    + "Lnet\\/minecraft\\/client\\/renderer\\/MultiBufferSource;II"
+                    + "Lnet\\/minecraft\\/world\\/item\\/ItemStack;"
+                    + "Lcom\\/tacz\\/guns\\/client\\/resource\\/GunDisplayInstance;\\)V$/";
+
+    private static final String FIRST =
+            "name=/^lambda\\$renderFirstPerson\\$\\d+$/ desc=/^\\(Lnet\\/minecraft\\/world\\/item\\/ItemStack;"
+                    + "Lnet\\/minecraft\\/client\\/player\\/LocalPlayer;F"
+                    + "Lcom\\/mojang\\/blaze3d\\/vertex\\/PoseStack;"
+                    + "Lnet\\/minecraft\\/world\\/item\\/ItemDisplayContext;I"
+                    + "Lnet\\/minecraft\\/client\\/renderer\\/MultiBufferSource;"
+                    + "Lcom\\/tacz\\/guns\\/client\\/resource\\/GunDisplayInstance;\\)V$/";
+
     @Redirect(
-            method =
-                    "lambda$renderByItem$6(Lnet/minecraft/world/item/ItemDisplayContext;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;IILnet/minecraft/world/item/ItemStack;Lcom/tacz/guns/client/resource/GunDisplayInstance;)V",
+            method = WORLD,
             at =
                     @At(
                             value = "INVOKE",
@@ -47,8 +65,7 @@ public abstract class TaczGunFinishMixin {
     }
 
     @Redirect(
-            method =
-                    "lambda$renderFirstPerson$5(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/client/player/LocalPlayer;FLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/world/item/ItemDisplayContext;ILnet/minecraft/client/renderer/MultiBufferSource;Lcom/tacz/guns/client/resource/GunDisplayInstance;)V",
+            method = FIRST,
             at =
                     @At(
                             value = "INVOKE",
@@ -73,8 +90,7 @@ public abstract class TaczGunFinishMixin {
      * через модель, где кубики красит {@code TaczCubeTintMixin}; без отделки — как было.
      */
     @Redirect(
-            method =
-                    "lambda$renderByItem$6(Lnet/minecraft/world/item/ItemDisplayContext;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;IILnet/minecraft/world/item/ItemStack;Lcom/tacz/guns/client/resource/GunDisplayInstance;)V",
+            method = WORLD,
             at =
                     @At(
                             value = "INVOKE",
@@ -101,8 +117,7 @@ public abstract class TaczGunFinishMixin {
 
     /** Иконка ствола в инвентаре и хотбаре — 2D-текстура слота, её тоже перекрашиваем. */
     @Redirect(
-            method =
-                    "lambda$renderByItem$6(Lnet/minecraft/world/item/ItemDisplayContext;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;IILnet/minecraft/world/item/ItemStack;Lcom/tacz/guns/client/resource/GunDisplayInstance;)V",
+            method = WORLD,
             at =
                     @At(
                             value = "INVOKE",
@@ -123,8 +138,7 @@ public abstract class TaczGunFinishMixin {
 
     /** Упрощённая модель (LOD — ствол на земле и вдали): её текстура — правая часть пары (модель, текстура). */
     @Redirect(
-            method =
-                    "lambda$renderByItem$6(Lnet/minecraft/world/item/ItemDisplayContext;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;IILnet/minecraft/world/item/ItemStack;Lcom/tacz/guns/client/resource/GunDisplayInstance;)V",
+            method = WORLD,
             at = @At(value = "INVOKE", target = "Lorg/apache/commons/lang3/tuple/Pair;getRight()Ljava/lang/Object;"),
             require = 0)
     private static Object pwp$finishLod(
@@ -147,11 +161,7 @@ public abstract class TaczGunFinishMixin {
                 display == null ? null : display.getModelTexture());
     }
     /** Ствол дорисован — кубики других моделей TaCZ больше не красим. */
-    @org.spongepowered.asm.mixin.injection.Inject(
-            method =
-                    "lambda$renderByItem$6(Lnet/minecraft/world/item/ItemDisplayContext;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;IILnet/minecraft/world/item/ItemStack;Lcom/tacz/guns/client/resource/GunDisplayInstance;)V",
-            at = @At("RETURN"),
-            require = 0)
+    @org.spongepowered.asm.mixin.injection.Inject(method = WORLD, at = @At("RETURN"), require = 0)
     private static void pwp$endWorld(
             ItemDisplayContext ctx,
             PoseStack pose,
@@ -164,11 +174,7 @@ public abstract class TaczGunFinishMixin {
         com.pigeostudios.pwp.warfare.client.GunFinishRender.end();
     }
 
-    @org.spongepowered.asm.mixin.injection.Inject(
-            method =
-                    "lambda$renderFirstPerson$5(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/client/player/LocalPlayer;FLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/world/item/ItemDisplayContext;ILnet/minecraft/client/renderer/MultiBufferSource;Lcom/tacz/guns/client/resource/GunDisplayInstance;)V",
-            at = @At("RETURN"),
-            require = 0)
+    @org.spongepowered.asm.mixin.injection.Inject(method = FIRST, at = @At("RETURN"), require = 0)
     private void pwp$endFirstPerson(
             ItemStack stack,
             LocalPlayer player,
