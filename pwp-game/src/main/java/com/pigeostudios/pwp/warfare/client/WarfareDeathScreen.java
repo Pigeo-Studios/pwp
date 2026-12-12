@@ -124,6 +124,15 @@ public class WarfareDeathScreen extends Screen {
         if (!deployOpened && ClientData.deathFadeStartTime == 0L) {
             deployOpened = true;
             ClientData.deathFadePlayed = true;
+            if (com.pwp.coreclient.lobby.LobbyHud.isOnLobby()) {
+                // лобби: деплоя нет (ни базы, ни ралли, ни ФОБов — меню K не дало бы точки) — сразу ванильное
+                // возрождение у места появления лобби; отказ сервера ClientEvents переждёт и повторит экраном смерти
+                ClientData.awaitingRespawn = true;
+                ClientData.deployBlockedUntil = System.currentTimeMillis() + 5000;
+                p.respawn();
+                Minecraft.getInstance().setScreen(null);
+                return;
+            }
             ClientData.deployRequested = true;
             // без команды деплоиться некуда: сначала выбор стороны, деплой откроется после него (ClientStaging)
             boolean matchServer = !ClientData.blueSpawns.isEmpty() || !ClientData.redSpawns.isEmpty();

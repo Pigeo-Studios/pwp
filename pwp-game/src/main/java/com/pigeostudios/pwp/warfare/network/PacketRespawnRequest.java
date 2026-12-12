@@ -101,9 +101,10 @@ public record PacketRespawnRequest(String type) implements Net.C2S {
     private static final java.util.Map<java.util.UUID, Long> WAVE_BLOCKED =
             new java.util.concurrent.ConcurrentHashMap<>();
 
-    /** Сколько секунд игроку ещё ждать деплоя (0 — можно); нок и креатив не ждут. */
+    /** Сколько секунд игроку ещё ждать деплоя (0 — можно); нок, креатив и лобби (там нет матча) не ждут. */
     public static int respawnSecondsLeft(ServerPlayer player) {
         if (WarfareData.of(player).getBoolean(WarfareKeys.IS_DOWNED) || player.isCreative()) return 0;
+        if (com.pwp.api.lobby.LobbyActions.get() != null) return 0;
         WarfareWorldData data = WarfareWorldData.get(player.serverLevel());
         return SpawnRules.respawnSecondsLeft(
                 DIED_AT.getOrDefault(player.getUUID(), -1L),
