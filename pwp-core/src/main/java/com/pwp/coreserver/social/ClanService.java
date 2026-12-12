@@ -55,12 +55,21 @@ public final class ClanService {
             "motd",
             "rename",
             "color",
+            "style",
+            "emblem",
             "challenge",
             "challenge/answer",
             "challenge/start");
 
-    /** Клан игрока онлайн: тег, id (для чата) и цвет тега ({@code ClanLevels.TAG_COLORS}, Соц-2). */
-    public record Info(long clanId, String tag, int color) {
+    /**
+     * Клан игрока онлайн: тег, id (для чата), цвет тега ({@code ClanLevels.TAG_COLORS}, Соц-2) и вид тега ({@link
+     * com.pwp.api.social.TagStyle}; core отдаёт уже разрешённый уровнем).
+     */
+    public record Info(long clanId, String tag, int color, com.pwp.api.social.TagStyle style) {
+        public Info(long clanId, String tag, int color) {
+            this(clanId, tag, color, com.pwp.api.social.TagStyle.solid(color));
+        }
+
         public int rgb() {
             return com.pwp.api.social.ClanLevels.rgb(color);
         }
@@ -103,9 +112,26 @@ public final class ClanService {
     public static Component taggedName(UUID uuid, String name) {
         Info i = INFO.get(uuid);
         if (i == null) return Component.literal(name);
-        return Component.literal("[" + i.tag() + "] ")
-                .withStyle(s -> s.withColor(i.rgb()))
-                .append(Component.literal(name));
+        return tagComponent(i.style(), i.tag()).append(" ").append(Component.literal(name));
+    }
+
+    /**
+     * Тег в рамке вида клана буква за буквой — застывший кадр ({@code still}): ванильный чат и Tab не анимируются,
+     * анимацию рисует клиент на экранах PWP ({@code CosmeticBadges.drawTag}).
+     */
+    public static net.minecraft.network.chat.MutableComponent tagComponent(
+            com.pwp.api.social.TagStyle style, String tag) {
+        String s = style.framed(tag);
+        int len = s.codePointCount(0, s.length());
+        net.minecraft.network.chat.MutableComponent out = Component.empty();
+        int i = 0;
+        for (int off = 0; off < s.length(); i++) {
+            int cp = s.codePointAt(off);
+            int rgb = style.rgbAt(i, len, 0, true);
+            out.append(Component.literal(new String(Character.toChars(cp))).withStyle(st -> st.withColor(rgb)));
+            off += Character.charCount(cp);
+        }
+        return out;
     }
 
     @SubscribeEvent
@@ -169,7 +195,10 @@ public final class ClanService {
                     new Info(
                             clan.get("id").getAsLong(),
                             str(clan, "tag"),
-                            clan.has("tagColor") ? clan.get("tagColor").getAsInt() : 0));
+                            clan.has("tagColor") ? clan.get("tagColor").getAsInt() : 0,
+                            com.pwp.api.social.TagStyle.parse(
+                                    str(clan, "tagStyle"),
+                                    clan.has("tagColor") ? clan.get("tagColor").getAsInt() : 0)));
     }
 
     /**
@@ -336,7 +365,7 @@ public final class ClanService {
                     else reloadIfOnline(server, str(d, "target"), toast, tag);
                 }
             }
-            case "color" -> {
+            case "color", "style", "emblem" -> {
                 // новый цвет тега — всем бойцам клана на этом сервере (Tab и чат)
                 if (before == null) return;
                 for (ServerPlayer p : new ArrayList<>(server.getPlayerList().getPlayers())) {

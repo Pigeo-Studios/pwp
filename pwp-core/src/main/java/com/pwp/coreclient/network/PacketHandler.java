@@ -397,6 +397,14 @@ public class PacketHandler {
                         com.pwp.coreclient.network.data.StaffData.Run.class,
                         com.pwp.coreclient.network.data.StaffData.Run::encode,
                         com.pwp.coreclient.network.data.StaffData.Run::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.ClanData.Style.class,
+                        com.pwp.coreclient.network.data.ClanData.Style::encode,
+                        com.pwp.coreclient.network.data.ClanData.Style::decode)
+                .c2s(
+                        com.pwp.coreclient.network.data.ClanData.Emblem.class,
+                        com.pwp.coreclient.network.data.ClanData.Emblem::encode,
+                        com.pwp.coreclient.network.data.ClanData.Emblem::decode)
                 .nextId();
     }
 }

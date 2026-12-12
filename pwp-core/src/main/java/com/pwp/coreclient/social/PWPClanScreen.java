@@ -55,6 +55,7 @@ public class PWPClanScreen extends SocialScreen {
         REQUESTS,
         JOURNAL,
         SETTINGS,
+        LOOK,
         CLANS,
         CREATE
     }
@@ -98,7 +99,7 @@ public class PWPClanScreen extends SocialScreen {
             case MEMBERS -> Section.MEMBERS;
             case CHAT -> Section.CHAT;
             case CHALLENGES -> Section.COMPETE;
-            case REQUESTS, SETTINGS, JOURNAL -> Section.MANAGE;
+            case REQUESTS, SETTINGS, LOOK, JOURNAL -> Section.MANAGE;
             case ABOUT -> Section.ABOUT;
             case CLANS -> inClan ? Section.COMPETE : Section.FIND;
             case CREATE -> Section.CREATE;
@@ -260,6 +261,7 @@ public class PWPClanScreen extends SocialScreen {
             out.add(Tab.CLANS);
             if (s.clan().officer()) out.add(Tab.REQUESTS);
             if (s.clan().can(com.pwp.api.social.ClanRules.Action.SET_MOTD)) out.add(Tab.SETTINGS);
+            if (s.clan().can(com.pwp.api.social.ClanRules.Action.SET_COLOR)) out.add(Tab.LOOK);
             if (s.clan().can(com.pwp.api.social.ClanRules.Action.VIEW_JOURNAL)) out.add(Tab.JOURNAL);
         } else {
             out.add(Tab.ABOUT);
@@ -290,6 +292,8 @@ public class PWPClanScreen extends SocialScreen {
         listRequested = false;
         journalRequested = false;
         mutePicking = false;
+        styleDraft = null;
+        emblemDraft = null;
     }
 
     @Override
@@ -307,6 +311,8 @@ public class PWPClanScreen extends SocialScreen {
         levelRect = Rect.of(0, 0, 0, 0);
         questsRect = Rect.of(0, 0, 0, 0);
         colorsRect = Rect.of(0, 0, 0, 0);
+        lookPreview = Rect.of(0, 0, 0, 0);
+        lookLabels.clear();
         if (!s.loaded() && !preview) {
             captionRect = r;
             caption = Component.translatable(s.error() ? "pwp_core.clan.offline" : "pwp_core.clan.loading");
@@ -406,6 +412,7 @@ public class PWPClanScreen extends SocialScreen {
             case REQUESTS -> buildRequests(content, s.clan(), bh);
             case JOURNAL -> buildJournal(content);
             case SETTINGS -> buildSettings(content, s.clan(), font, bh);
+            case LOOK -> buildLook(content, s.clan(), bh);
             case CLANS -> buildClans(content, s, bh);
             case CREATE -> buildCreate(content, s, font, bh);
         }
@@ -1212,7 +1219,13 @@ public class PWPClanScreen extends SocialScreen {
         // цвет — заместитель+; роспуск — глава, справа в том же ряду
         int dbw = bw; // «Распустить клан» длиннее кнопки — UIButton переносит подпись на две строки
         int dw = c.leader() ? dbw + Spacing.SM : 0;
-        buildColors(Rect.of(r.x(), y, r.w() - dw, bh), c);
+        // цвет и весь вид тега, герб — подраздел «Вид» (там же предпросмотр и замки по уровню)
+        if (c.can(com.pwp.api.social.ClanRules.Action.SET_COLOR))
+            add(
+                    new UIButton(Component.translatable("pwp_core.clan.look.open"), () -> goTab(Tab.LOOK))
+                            .style(UIButton.Style.DARK)
+                            .icon(UIIcon.STAR),
+                    Rect.of(r.x(), y, Math.min(r.w() - dw, Spacing.BUTTON_WIDTH * 3 / 2), bh));
         if (!c.leader()) return;
         boolean confirming = confirmUntil > net.minecraft.Util.getMillis() && confirmKey.equals("disband");
         add(
@@ -1221,6 +1234,315 @@ public class PWPClanScreen extends SocialScreen {
                                 () -> confirm("disband", () -> send(new ClanData.Disband(), "disband")))
                         .style(UIButton.Style.DANGER),
                 Rect.of(r.right() - dbw, y, dbw, bh));
+    }
+
+    // ───────────────────────────── вид клана: тег и герб (docs/CLAN_PARTY_STYLE_PLAN.md §4)
+    // ─────────────────────────────
+
+    private record Label(Rect r, Component text) {}
+
+    private Rect lookPreview = Rect.of(0, 0, 0, 0);
+    private final List<Label> lookLabels = new ArrayList<>();
+    /** Подраздел «Вид»: false — тег, true — герб. */
+    private boolean lookEmblem;
+
+    private com.pwp.api.social.TagStyle styleDraft;
+    private com.pwp.api.social.ClanEmblem emblemDraft;
+
+    /** Эффекты, которые клан выбирает сам (награды сезона и турнира ставит core). */
+    private static final com.pwp.api.social.TagStyle.Effect[] LOOK_EFFECTS = {
+        com.pwp.api.social.TagStyle.Effect.SOLID,
+        com.pwp.api.social.TagStyle.Effect.GRADIENT,
+        com.pwp.api.social.TagStyle.Effect.PULSE,
+        com.pwp.api.social.TagStyle.Effect.SHIMMER
+    };
+
+    /** Уровень, с которого открыто (0 — уже открыто: уровни выключены или достигнут). */
+    private static int needLevel(ClientClan.Progress pr, com.pwp.api.social.ClanPerks.Perk perk) {
+        if (perk == null || !pr.levels() || pr.level() >= perk.level()) return 0;
+        return perk.level();
+    }
+
+    private static int colorNeed(ClientClan.Progress pr, int idx) {
+        return idx < pr.colorsUnlocked() ? 0 : lockLevel(idx);
+    }
+
+    private static int symbolNeed(ClientClan.Progress pr, String symbol) {
+        int lvl = com.pwp.api.social.ClanEmblem.symbolLevel(symbol);
+        return !pr.levels() || pr.level() >= lvl ? 0 : lvl;
+    }
+
+    private void buildLook(Rect r, ClientClan.Clan c, int bh) {
+        ClientClan.Progress pr = c.progress();
+        if (styleDraft == null) styleDraft = pr.style();
+        if (emblemDraft == null) emblemDraft = pr.emblemParts();
+        Font font = Minecraft.getInstance().font;
+        // слева — предпросмотр (герб, живой тег) и «Сохранить», справа — выбор
+        int pw = Math.max(70, Math.min(120, r.w() / 3));
+        Rect left = Rect.of(r.x(), r.y(), pw, r.h());
+        Rect right = Rect.of(r.x() + pw + Spacing.SM, r.y(), r.w() - pw - Spacing.SM, r.h());
+        lookPreview = Rect.of(left.x(), left.y(), left.w(), left.h() - bh - Spacing.XS);
+        boolean changed = !styleDraft.equals(pr.style()) || !emblemDraft.equals(pr.emblemParts());
+        UIButton save = add(
+                new UIButton(Component.translatable("pwp_core.clan.look.save"), () -> {
+                            if (!styleDraft.equals(c.progress().style()))
+                                send(new ClanData.Style(styleDraft.encode()), "style " + styleDraft.encode());
+                            if (!emblemDraft.equals(c.progress().emblemParts()))
+                                send(new ClanData.Emblem(emblemDraft.encode()), "emblem " + emblemDraft.encode());
+                        })
+                        .style(UIButton.Style.ACCENT)
+                        .icon(UIIcon.CHECK),
+                Rect.of(left.x(), left.bottom() - bh, left.w(), bh));
+        save.setEnabled(changed);
+        UISegmented seg = new UISegmented(
+                List.of(
+                        Component.translatable("pwp_core.clan.look.tag"),
+                        Component.translatable("pwp_core.clan.look.emblem")),
+                () -> lookEmblem ? 1 : 0,
+                i -> {
+                    lookEmblem = i == 1;
+                    rebuildWidgets();
+                });
+        add(seg, Rect.of(right.x(), right.y(), Math.min(right.w(), seg.preferredWidth()), bh));
+        int labelW = 0;
+        String[] keys = lookEmblem
+                ? new String[] {"shape", "symbol", "bg", "fg"}
+                : new String[] {"effect", "color1", "color2", "frame"};
+        for (String k : keys) labelW = Math.max(labelW, font.width(Component.translatable("pwp_core.clan.look." + k)));
+        labelW = Math.min(right.w() / 3, labelW + Spacing.SM);
+        int x0 = right.x() + labelW;
+        int w = right.right() - x0;
+        int rowH = Math.max(12, Math.min(bh, 16));
+        int y = right.y() + bh + Spacing.SM;
+        if (!lookEmblem) {
+            row(right.x(), y, labelW, rowH, "effect");
+            int ew = (w - 3 * 2) / LOOK_EFFECTS.length;
+            for (int i = 0; i < LOOK_EFFECTS.length; i++) {
+                com.pwp.api.social.TagStyle.Effect e = LOOK_EFFECTS[i];
+                int need = needLevel(pr, e.perk());
+                UIButton b = add(
+                        new UIButton(
+                                        Component.translatable("pwp_core.clan.look.effect."
+                                                + e.name().toLowerCase(java.util.Locale.ROOT)),
+                                        () -> {
+                                            styleDraft = new com.pwp.api.social.TagStyle(
+                                                    e, styleDraft.c1(), styleDraft.c2(), styleDraft.frame());
+                                            rebuildWidgets();
+                                        })
+                                .style(styleDraft.effect() == e ? UIButton.Style.ACCENT : UIButton.Style.DARK),
+                        Rect.of(x0 + i * (ew + 2), y, ew, rowH));
+                b.setEnabled(need == 0);
+                if (need > 0)
+                    b.tooltip(UITooltip.Content.of(Component.translatable("pwp_core.clan.look.locked", need)));
+            }
+            y += rowH + Spacing.XS;
+            row(right.x(), y, labelW, rowH, "color1");
+            swatches(
+                    x0,
+                    y,
+                    w,
+                    rowH,
+                    com.pwp.api.social.ClanLevels.TAG_COLORS.length,
+                    i -> com.pwp.api.social.ClanLevels.rgb(i),
+                    i -> styleDraft.c1() == i,
+                    i -> colorNeed(pr, i),
+                    i -> styleDraft = new com.pwp.api.social.TagStyle(
+                            styleDraft.effect(), i, styleDraft.c2(), styleDraft.frame()));
+            y += rowH + Spacing.XS;
+            if (styleDraft.usesSecondColor()) {
+                row(right.x(), y, labelW, rowH, "color2");
+                swatches(
+                        x0,
+                        y,
+                        w,
+                        rowH,
+                        com.pwp.api.social.ClanLevels.TAG_COLORS.length,
+                        i -> com.pwp.api.social.ClanLevels.rgb(i),
+                        i -> styleDraft.c2() == i,
+                        i -> colorNeed(pr, i),
+                        i -> styleDraft = new com.pwp.api.social.TagStyle(
+                                styleDraft.effect(), styleDraft.c1(), i, styleDraft.frame()));
+                y += rowH + Spacing.XS;
+            }
+            row(right.x(), y, labelW, rowH, "frame");
+            com.pwp.api.social.TagStyle.Frame[] frames = com.pwp.api.social.TagStyle.Frame.values();
+            int fw = Math.max(rowH, (w - (frames.length - 1) * 2) / frames.length);
+            for (int i = 0; i < frames.length; i++) {
+                com.pwp.api.social.TagStyle.Frame f = frames[i];
+                int need = needLevel(pr, f.perk());
+                UIButton b = add(
+                        new UIButton(Component.literal(f.open + " " + f.close), () -> {
+                                    styleDraft = new com.pwp.api.social.TagStyle(
+                                            styleDraft.effect(), styleDraft.c1(), styleDraft.c2(), f);
+                                    rebuildWidgets();
+                                })
+                                .style(styleDraft.frame() == f ? UIButton.Style.ACCENT : UIButton.Style.DARK),
+                        Rect.of(x0 + i * (fw + 2), y, fw, rowH));
+                b.setEnabled(need == 0);
+                if (need > 0)
+                    b.tooltip(UITooltip.Content.of(Component.translatable("pwp_core.clan.look.locked", need)));
+            }
+            return;
+        }
+        // герб: форма, символ (сетка), фон, цвет символа
+        List<String> shapes = com.pwp.api.social.ClanEmblem.SHAPES;
+        row(right.x(), y, labelW, rowH, "shape");
+        int cs = Math.max(10, Math.min(rowH + 2, (w - (shapes.size() - 1) * 2) / shapes.size()));
+        for (int i = 0; i < shapes.size(); i++) {
+            String sh = shapes.get(i);
+            cell(
+                    Rect.of(x0 + i * (cs + 2), y, cs, cs),
+                    0,
+                    () -> emblemDraft.shape().equals(sh),
+                    (g, rr) -> com.pwp.cosmetics.client.CosmeticBadges.drawEmblem(
+                            g,
+                            new com.pwp.api.social.ClanEmblem(
+                                    sh, emblemDraft.symbol(), emblemDraft.bg(), emblemDraft.fg()),
+                            rr.x() + 1,
+                            rr.y() + 1,
+                            rr.w() - 2,
+                            1F),
+                    () -> emblemDraft = new com.pwp.api.social.ClanEmblem(
+                            sh, emblemDraft.symbol(), emblemDraft.bg(), emblemDraft.fg()));
+        }
+        y += cs + Spacing.XS;
+        List<String> syms = com.pwp.api.social.ClanEmblem.SYMBOLS;
+        row(right.x(), y, labelW, rowH, "symbol");
+        int ss = Math.max(10, Math.min(16, rowH));
+        int perRow = Math.max(1, (w + 2) / (ss + 2));
+        for (int i = 0; i < syms.size(); i++) {
+            String sy = syms.get(i);
+            int need = symbolNeed(pr, sy);
+            int cx = x0 + (i % perRow) * (ss + 2);
+            int cy = y + (i / perRow) * (ss + 2);
+            cell(
+                    Rect.of(cx, cy, ss, ss),
+                    need,
+                    () -> emblemDraft.symbol().equals(sy),
+                    (g, rr) -> com.pwp.cosmetics.client.CosmeticBadges.drawEmblem(
+                            g,
+                            new com.pwp.api.social.ClanEmblem("square", sy, emblemDraft.bg(), emblemDraft.fg()),
+                            rr.x() + 1,
+                            rr.y() + 1,
+                            rr.w() - 2,
+                            need == 0 ? 1F : 0.3F),
+                    () -> emblemDraft = new com.pwp.api.social.ClanEmblem(
+                            emblemDraft.shape(), sy, emblemDraft.bg(), emblemDraft.fg()));
+        }
+        y += ((syms.size() + perRow - 1) / perRow) * (ss + 2) + Spacing.XS - 2;
+        row(right.x(), y, labelW, rowH, "bg");
+        swatches(
+                x0,
+                y,
+                w,
+                rowH,
+                com.pwp.api.social.ClanEmblem.BACKGROUNDS.length,
+                i -> com.pwp.api.social.ClanEmblem.BACKGROUNDS[i],
+                i -> emblemDraft.bg() == i,
+                i -> 0,
+                i -> emblemDraft = new com.pwp.api.social.ClanEmblem(
+                        emblemDraft.shape(), emblemDraft.symbol(), i, emblemDraft.fg()));
+        y += rowH + Spacing.XS;
+        row(right.x(), y, labelW, rowH, "fg");
+        swatches(
+                x0,
+                y,
+                w,
+                rowH,
+                com.pwp.api.social.ClanLevels.TAG_COLORS.length,
+                i -> com.pwp.api.social.ClanLevels.rgb(i),
+                i -> emblemDraft.fg() == i,
+                i -> colorNeed(pr, i),
+                i -> emblemDraft = new com.pwp.api.social.ClanEmblem(
+                        emblemDraft.shape(), emblemDraft.symbol(), emblemDraft.bg(), i));
+    }
+
+    private void row(int x, int y, int w, int h, String key) {
+        lookLabels.add(new Label(Rect.of(x, y, w, h), Component.translatable("pwp_core.clan.look." + key)));
+    }
+
+    private interface CellPaint {
+        void paint(GuiGraphics g, Rect r);
+    }
+
+    /** Кликабельная ячейка выбора: рамка выбранной, затемнение закрытой (подсказка — с какого уровня). */
+    private void cell(Rect r, int need, java.util.function.BooleanSupplier selected, CellPaint paint, Runnable pick) {
+        UIWidget w = new UIWidget(r.x(), r.y(), r.w(), r.h()) {
+            @Override
+            public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+                Rect b = bounds();
+                if (selected.getAsBoolean()) g.fill(b.x(), b.y(), b.right(), b.bottom(), 0xFFFFFFFF);
+                else if (need == 0 && isMouseOver(mouseX, mouseY))
+                    g.fill(b.x(), b.y(), b.right(), b.bottom(), 0x50FFFFFF);
+                paint.paint(g, b);
+            }
+
+            @Override
+            public boolean mouseClicked(double mx, double my, int button) {
+                if (need > 0 || button != 0 || !isMouseOver(mx, my) || selected.getAsBoolean()) return false;
+                com.pwp.coreclient.ui.UISound.click();
+                pick.run();
+                rebuildWidgets();
+                return true;
+            }
+        };
+        if (need > 0) w.tooltip(UITooltip.Content.of(Component.translatable("pwp_core.clan.look.locked", need)));
+        layer.add(w);
+    }
+
+    /** Ряд образцов цвета; ячейка не уже 8, ряд не шире {@code w}. */
+    private void swatches(
+            int x,
+            int y,
+            int w,
+            int h,
+            int n,
+            java.util.function.IntUnaryOperator rgb,
+            java.util.function.IntPredicate selected,
+            java.util.function.IntUnaryOperator need,
+            java.util.function.IntConsumer pick) {
+        int cw = Math.max(8, Math.min(h + 4, (w - (n - 1) * 2) / n));
+        for (int i = 0; i < n; i++) {
+            final int idx = i;
+            int nd = need.applyAsInt(i);
+            cell(
+                    Rect.of(x + i * (cw + 2), y, cw, h),
+                    nd,
+                    () -> selected.test(idx),
+                    (g, r) -> {
+                        int c = rgb.applyAsInt(idx) & 0xFFFFFF;
+                        g.fill(
+                                r.x() + 2,
+                                r.y() + 2,
+                                r.right() - 2,
+                                r.bottom() - 2,
+                                (nd == 0 ? 0xFF000000 : 0x40000000) | c);
+                    },
+                    () -> pick.accept(idx));
+        }
+    }
+
+    private void drawLook(GuiGraphics g, Font font, ClientClan.Clan c) {
+        for (Label l : lookLabels)
+            UIDraw.text(
+                    g,
+                    font,
+                    UIDraw.ellipsize(font, l.text(), l.r().w() - 2),
+                    l.r().x(),
+                    l.r().y() + (l.r().h() - font.lineHeight) / 2 + 1,
+                    PWPTheme.Text.MUTED,
+                    false);
+        Rect p = lookPreview;
+        if (p.w() <= 0 || styleDraft == null || emblemDraft == null) return;
+        UIDraw.box(g, p.x(), p.y(), p.w(), p.h(), 2, Colors.SURFACE_DIM, Colors.BORDER);
+        int tagW1 = com.pwp.cosmetics.client.CosmeticBadges.tagWidth(font, styleDraft, c.tag());
+        int scale = tagW1 * 2 <= p.w() - 2 * Spacing.SM ? 2 : 1;
+        int es = Math.max(16, Math.min(p.w() - 2 * Spacing.SM, p.h() - font.lineHeight * scale - 3 * Spacing.SM));
+        int total = es + Spacing.SM + font.lineHeight * scale;
+        int ey = p.y() + Math.max(Spacing.SM, (p.h() - total) / 2);
+        com.pwp.cosmetics.client.CosmeticBadges.drawEmblem(g, emblemDraft, p.x() + (p.w() - es) / 2, ey, es, 1F);
+        com.pwp.cosmetics.client.CosmeticBadges.drawTag(
+                g, font, styleDraft, c.tag(), p.x() + (p.w() - tagW1 * scale) / 2, ey + es + Spacing.SM, scale, false);
     }
 
     /** Цвет тега: 10 образцов, закрытые уровнем — тусклые (номер — {@code ClanLevels.TAG_COLORS}). */
@@ -1504,16 +1826,17 @@ public class PWPClanScreen extends SocialScreen {
             int tc = com.pwp.api.social.ClanLevels.rgb(c.progress().tagColor()) & 0xFFFFFF;
             UIDraw.box(g, headRect.x(), headRect.y(), headRect.w(), headRect.h(), 0, 0x26000000 | tc, 0x80000000 | tc);
             g.fill(headRect.x(), headRect.y(), headRect.x() + 2, headRect.bottom(), 0xFF000000 | tc);
-            String tag = "[" + c.tag() + "]";
             int lh = font.lineHeight + 2;
             int px = headRect.x() + Spacing.SM;
             int py = headRect.y() + Spacing.XS;
-            g.pose().pushPose();
-            g.pose().translate(px, py + (headRect.h() - 2 * Spacing.XS - font.lineHeight * 2) / 2F, 0);
-            g.pose().scale(2F, 2F, 1F);
-            g.drawString(font, tag, 0, 0, 0xFF000000 | tc, true);
-            g.pose().popPose();
-            int tx = px + font.width(tag) * 2 + Spacing.MD;
+            // вариант C: герб клана во всю высоту баннера, рядом — живой тег вида клана (эффект идёт во времени)
+            int es = headRect.h() - 2 * Spacing.XS;
+            com.pwp.cosmetics.client.CosmeticBadges.drawEmblem(g, c.progress().emblemParts(), px, py, es, 1F);
+            px += es + Spacing.SM;
+            com.pwp.api.social.TagStyle style = c.progress().style();
+            int tagW = com.pwp.cosmetics.client.CosmeticBadges.drawTag(
+                    g, font, style, c.tag(), px, headRect.y() + (headRect.h() - font.lineHeight * 2) / 2, 2, false);
+            int tx = px + tagW + Spacing.MD;
             int room = Math.max(40, headTextRight - tx);
             Component sub = Component.translatable(
                     "pwp_core.clan.head_sub_lvl",
@@ -1565,6 +1888,7 @@ public class PWPClanScreen extends SocialScreen {
                     false);
         }
         if (levelRect.w() > 0 && s.clan() != null && tab == Tab.PROGRESS) drawProgress(g, font, s.clan());
+        if (tab == Tab.LOOK && s.clan() != null) drawLook(g, font, s.clan());
         if (colorsRect.w() > 0 && tab == Tab.SETTINGS) {
             java.util.List<String> cl = com.pwp.coreclient.ui.layout.TextFit.wrap(
                     Component.translatable("pwp_core.clan.tag_color").getString(), colorsRect.w(), 2, font::width);

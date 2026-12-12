@@ -53,6 +53,95 @@ public final class CosmeticBadges {
         return "";
     }
 
+    /** Атлас гербов: ряд 0 — заливка формы, ряд 1 — обводка, ряды 2–5 — символы ({@code tools/generate_clan_emblems.py}). */
+    private static final ResourceLocation EMBLEMS =
+            new ResourceLocation("pwp_core_client", "textures/gui/ui/clan_emblems.png");
+
+    private static final int EMBLEM_CELL = 32;
+    private static final int EMBLEM_ATLAS = 256;
+
+    /**
+     * Тег клана в рамке вида буква за буквой ({@link com.pwp.api.social.TagStyle#rgbAt}). Одна отрисовка тега на
+     * экранах PWP: {@code still} — застывший кадр (длинные списки), иначе эффект идёт во времени. Ванильный чат и Tab —
+     * застывший компонент сервера ({@code ClanService.tagComponent}).
+     *
+     * @param scale целый масштаб (1 — строка, 2 — баннер)
+     * @return ширина нарисованного в экранных пикселях
+     */
+    public static int drawTag(
+            GuiGraphics g,
+            net.minecraft.client.gui.Font font,
+            com.pwp.api.social.TagStyle style,
+            String tag,
+            int x,
+            int y,
+            int scale,
+            boolean still) {
+        if (tag == null || tag.isEmpty()) return 0;
+        String s = style.framed(tag);
+        long now = net.minecraft.Util.getMillis();
+        int len = s.codePointCount(0, s.length());
+        g.pose().pushPose();
+        g.pose().translate(x, y, 0);
+        if (scale != 1) g.pose().scale(scale, scale, 1F);
+        int cx = 0;
+        int i = 0;
+        for (int off = 0; off < s.length(); i++) {
+            int cp = s.codePointAt(off);
+            String ch = new String(Character.toChars(cp));
+            g.drawString(font, ch, cx, 0, style.rgbAt(i, len, now, still) | 0xFF000000, true);
+            cx += font.width(ch);
+            off += Character.charCount(cp);
+        }
+        g.pose().popPose();
+        return cx * scale;
+    }
+
+    /** Ширина тега в рамке вида при масштабе 1. */
+    public static int tagWidth(net.minecraft.client.gui.Font font, com.pwp.api.social.TagStyle style, String tag) {
+        return tag == null || tag.isEmpty() ? 0 : font.width(style.framed(tag));
+    }
+
+    /**
+     * Герб клана квадратом {@code size}: форма фоном, обводка и символ цветом герба. Символ — ~60 % формы (у креста
+     * меньше: перекладины узкие).
+     */
+    public static void drawEmblem(GuiGraphics g, com.pwp.api.social.ClanEmblem e, int x, int y, int size, float alpha) {
+        if (e == null || size <= 0) return;
+        int shape = Math.max(0, com.pwp.api.social.ClanEmblem.SHAPES.indexOf(e.shape()));
+        int symbol = Math.max(0, com.pwp.api.social.ClanEmblem.SYMBOLS.indexOf(e.symbol()));
+        int a = Math.round(Math.max(0F, Math.min(1F, alpha)) * 255F) << 24;
+        emblemCell(g, shape, 0, x, y, size, a | e.bgRgb());
+        emblemCell(g, shape, 1, x, y, size, a | e.fgRgb());
+        float k = "cross".equals(e.shape()) ? 0.46F : "pennant".equals(e.shape()) ? 0.52F : 0.6F;
+        int ss = Math.max(4, Math.round(size * k));
+        // у щита, флажка и шеврона низ уже — символ чуть выше центра
+        int lift =
+                switch (e.shape()) {
+                    case "shield", "pennant", "chevron" -> Math.round(size * 0.06F);
+                    default -> 0;
+                };
+        emblemCell(g, symbol % 8, 2 + symbol / 8, x + (size - ss) / 2, y + (size - ss) / 2 - lift, ss, a | e.fgRgb());
+    }
+
+    private static void emblemCell(GuiGraphics g, int col, int row, int x, int y, int size, int argb) {
+        com.pwp.coreclient.ui.UIDraw.blitTinted(
+                g,
+                argb,
+                () -> g.blit(
+                        EMBLEMS,
+                        x,
+                        y,
+                        size,
+                        size,
+                        (float) (col * EMBLEM_CELL),
+                        (float) (row * EMBLEM_CELL),
+                        EMBLEM_CELL,
+                        EMBLEM_CELL,
+                        EMBLEM_ATLAS,
+                        EMBLEM_ATLAS));
+    }
+
     public static ResourceLocation patchTexture(String icon) {
         return new ResourceLocation("pwp_cosmetics", "textures/patch/" + icon + ".png");
     }

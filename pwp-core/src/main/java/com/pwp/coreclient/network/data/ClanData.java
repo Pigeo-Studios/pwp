@@ -319,6 +319,54 @@ public final class ClanData {
         }
     }
 
+    /** Вид тега (заместитель+): строка {@code TagStyle.encode}; открытия по уровню проверяет core. */
+    public record Style(String style) implements Net.C2S {
+        public static void encode(Style m, FriendlyByteBuf b) {
+            b.writeUtf(m.style, 40);
+        }
+
+        public static Style decode(FriendlyByteBuf b) {
+            return new Style(b.readUtf(40));
+        }
+
+        @Override
+        public String validate() {
+            com.pwp.api.social.TagStyle t = com.pwp.api.social.TagStyle.parse(style, -1);
+            return style != null && t.encode().equals(style) ? null : "style";
+        }
+
+        @Override
+        public void handle(ServerPlayer sender) {
+            act(sender, "style", obj("style", style));
+        }
+    }
+
+    /** Герб клана (заместитель+): строка {@code ClanEmblem.encode}; открытия по уровню проверяет core. */
+    public record Emblem(String emblem) implements Net.C2S {
+        public static void encode(Emblem m, FriendlyByteBuf b) {
+            b.writeUtf(m.emblem, 40);
+        }
+
+        public static Emblem decode(FriendlyByteBuf b) {
+            return new Emblem(b.readUtf(40));
+        }
+
+        @Override
+        public String validate() {
+            return emblem != null
+                            && com.pwp.api.social.ClanEmblem.parse(emblem)
+                                    .encode()
+                                    .equals(emblem)
+                    ? null
+                    : "emblem";
+        }
+
+        @Override
+        public void handle(ServerPlayer sender) {
+            act(sender, "emblem", obj("emblem", emblem));
+        }
+    }
+
     /** Вызвать клан по тегу на матч N на N (офицер+). */
     public record Challenge(String tag, int teamSize) implements Net.C2S {
         public static void encode(Challenge m, FriendlyByteBuf b) {

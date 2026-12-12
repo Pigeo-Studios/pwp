@@ -72,7 +72,8 @@ public record TagStyle(Effect effect, int c1, int c2, Frame frame) {
             this.tier = tier;
         }
 
-        ClanPerks.Perk perk() {
+        /** Открытие уровня, которое нужно (null — всегда). */
+        public ClanPerks.Perk perk() {
             return tier == 0 ? null : tier == 1 ? ClanPerks.Perk.TAG_FRAMES_1 : ClanPerks.Perk.TAG_FRAMES_2;
         }
     }
