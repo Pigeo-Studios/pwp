@@ -251,6 +251,14 @@ PWP — «Squad в Minecraft» (Forge 1.20.1: сборка против 47.3.0, 
   (сервер) в ответах, прошедших видимость (табло — только своей команде); рисовать — только `CosmeticBadges.draw`
   (рядом с ником — раскладка `NameBadgeFit`: ник не режется ради титула, не влезают — титул второй строкой).
   Значки нашивок — `tools/generate_patch_icons.py` (список = `CosmeticRules.PATCH_ICONS`). Поле ввода в UI-ките — `UITextField`.
+  Заработанное (контент — `docs/COSMETICS_CONTENT_PLAN.md`): предмет = строка `CosmeticRules.EARNED` с дорожкой
+  `Track` (счётчик: уровень, мастерство, колонка `player_stats`, часы ролей, дни с матчами; подвиг за матч — `feats`,
+  только бой от 10 людей без ботов); все счётчики игрока — core `CosmeticAwards.progress`, выдача идемпотентна и
+  догоняется задним числом (`checkEarned`: запись матча, XP, открытие «Арсенала»). Новый титул/нашивка — строка в
+  `EARNED` (+ значок в `PATCH_ICONS` и генераторе) и lang ×3 (`title_text.*`/`patch.*`, дорожка — `how.<Track.id>`,
+  подвиг — `feat.<id>`, скрытый — `hint.<id>`); клиент правил не знает — «сейчас N», тему и «скрыт» шлёт core в
+  `arsenal` (`cur`, `theme`, `hidden`). Поиск, «Есть | Почти | Нет», тема, сортировка — `CatalogQuery` (pwp-logic),
+  избранное — `CosmeticPrefs` (`config/pwp_cosmetics.json`, только клиент).
 - Кейсы и ножи (`docs/SKINS_CASES_PLAN.md`): ступени, шансы, распыление — `CaseGrade`/`CaseOdds`/`ItemTraits`
   (pwp-logic `src/progress`, общие с core); выпадение — только core `cases/CaseService` (одна транзакция, `SecureRandom`,
   `requestId` UNIQUE в `case_openings`, номер — `skin_serials`); распыляется только выпавшее из кейса (`origin_case`), выдача — нет, встроенный кейс — `catalog/knife_cases.json` (сеет
