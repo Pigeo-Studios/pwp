@@ -5,6 +5,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.pwp.api.cosmetics.CosmeticRules;
 import com.pwp.api.util.LogOnce;
+import com.pwp.coreclient.cosmetics.CatalogQuery;
 import com.pwp.coreclient.cosmetics.Showcase;
 import com.pwp.coreclient.gui.screens.PWPChrome;
 import com.pwp.coreclient.gui.screens.PWPRotatingBackground;
@@ -23,8 +24,11 @@ import com.pwp.coreclient.ui.UIDraw;
 import com.pwp.coreclient.ui.UIIcon;
 import com.pwp.coreclient.ui.UILayer;
 import com.pwp.coreclient.ui.UIScrollArea;
+import com.pwp.coreclient.ui.UISegmented;
+import com.pwp.coreclient.ui.UITextField;
 import com.pwp.coreclient.ui.UIToast;
 import com.pwp.coreclient.ui.UITooltip;
+import com.pwp.coreclient.ui.UIWidget;
 import com.pwp.coreclient.ui.layout.Fit;
 import com.pwp.coreclient.ui.layout.Flow;
 import com.pwp.coreclient.ui.layout.Grid;
@@ -242,9 +246,17 @@ public class SkinInventoryScreen extends Screen {
             int count,
             String traits,
             String salvageUuid,
-            int salvageCoins) {
+            int salvageCoins,
+            long cur,
+            String theme,
+            boolean hidden) {
         boolean buyable() {
             return !owned && price > 0;
+        }
+
+        /** Скрытая награда, которой ещё нет: имя и условие не показываем — «???» и подсказка. */
+        boolean secret() {
+            return hidden && !owned;
         }
     }
 
@@ -261,6 +273,13 @@ public class SkinInventoryScreen extends Screen {
     private final UILayer layer = new UILayer();
     private final UIScrollArea grid = new UIScrollArea();
     private Filter filter;
+    /** Поиск и фильтры витрины живут до закрытия игры (свои у «Арсенала» и «Моего вида»). */
+    private static final Map<Mode, CatalogQuery.Query> QUERIES = new java.util.EnumMap<>(Mode.class);
+
+    private static final Map<Mode, CatalogQuery.Sort> SORTS = new java.util.EnumMap<>(Mode.class);
+    private final UITextField search =
+            new UITextField(Component.translatable("pwp_cosmetics.query.search"), 32).responder(this::onSearch);
+    private Rect resetR = Rect.of(0, 0, 0, 0);
     private List<Item> all = new ArrayList<>();
     private String selected = "";
     private boolean waiting;
@@ -392,6 +411,7 @@ public class SkinInventoryScreen extends Screen {
             cx += w + Spacing.XS;
         }
         int headerH = (row + 1) * chipH + row * Spacing.XS;
+        headerH += layoutQueryRow(font, Rect.of(area.x(), area.y() + headerH + Spacing.XS, area.w(), chipH));
         headerR = Rect.of(area.x(), area.y(), area.w(), headerH);
 
         Rect body = area.below(headerH, Spacing.SM);
@@ -407,7 +427,33 @@ public class SkinInventoryScreen extends Screen {
         int btnH = d == Fit.Density.COMPACT ? Spacing.BUTTON_SMALL_HEIGHT : Spacing.BUTTON_HEIGHT;
         Rect in = panelR.inset(Spacing.SM);
         buttonR = Rect.of(in.x(), in.bottom() - btnH, in.w(), btnH);
-        if (sel != null) layer.add(actionButton(sel, font)).setBounds(buttonR);
+        if (sel != null) {
+            // ★ справа от главной кнопки: отметить предмет (фильтр «★» в ряду поиска)
+            boolean star = CosmeticPrefs.favorite(sel.id());
+            UIButton favBtn = new UIButton(Component.literal(star ? "★" : "☆"), () -> {
+                        CosmeticPrefs.toggle(sel.id());
+                        relayout();
+                    })
+                    .style(UIButton.Style.DARK)
+                    .selected(star);
+            favBtn.tooltip(UITooltip.Content.of(
+                    Component.translatable(star ? "pwp_cosmetics.query.unstar" : "pwp_cosmetics.query.star")));
+            layer.add(favBtn).setBounds(Rect.of(in.right() - btnH, buttonR.y(), btnH, btnH));
+            buttonR = Rect.of(in.x(), buttonR.y(), in.w() - btnH - Spacing.XS, btnH);
+            layer.add(actionButton(sel, font)).setBounds(buttonR);
+        }
+        // пусто из-за фильтров — кнопка «Сбросить фильтры» под надписью
+        resetR = Rect.of(0, 0, 0, 0);
+        if (!all.isEmpty() && query().active() && shown().isEmpty()) {
+            UIButton reset = new UIButton(Component.translatable("pwp_cosmetics.query.reset"), () -> {
+                        search.value("");
+                        setQuery(CatalogQuery.Query.NONE);
+                    })
+                    .style(UIButton.Style.ACCENT);
+            int rw = Math.min(gridR.w() - 2 * Spacing.SM, reset.preferredWidth());
+            resetR = Rect.of(gridR.centerX() - rw / 2, gridR.centerY() + 3 * font.lineHeight, rw, btnH);
+            layer.add(reset).setBounds(resetR);
+        }
         salvageR = Rect.of(0, 0, 0, 0);
         if (sel != null && !sel.salvageUuid().isEmpty()) {
             salvageR = Rect.of(in.x(), buttonR.y() - Spacing.XS - btnH, in.w(), btnH);
@@ -422,6 +468,109 @@ public class SkinInventoryScreen extends Screen {
             b.tooltip(UITooltip.Content.of(Component.translatable("pwp_cosmetics.salvage.hint")));
             layer.add(b).setBounds(salvageR);
         }
+    }
+
+    /**
+     * Ряд под вкладками: поиск, «Все | Есть | Почти | Нет», тема (у заработанного), сортировка, ★. Не влезло в ширину —
+     * переносится на следующую строку. Возвращает занятую высоту вместе с отступом сверху.
+     */
+    private int layoutQueryRow(Font font, Rect row) {
+        CatalogQuery.Query q = query();
+        List<UIWidget> ws = new ArrayList<>();
+        List<Integer> widths = new ArrayList<>();
+        if (!search.value().equals(q.search())) search.value(q.search());
+        ws.add(search);
+        widths.add(Math.min(150, Math.max(90, row.w() / 5)));
+
+        List<Component> haveLabels = new ArrayList<>();
+        for (CatalogQuery.Have h : CatalogQuery.Have.values())
+            haveLabels.add(Component.translatable("pwp_cosmetics.query.have." + h.name()));
+        UISegmented have = new UISegmented(
+                haveLabels,
+                () -> query().have().ordinal(),
+                i -> setQuery(new CatalogQuery.Query(
+                        query().search(), CatalogQuery.Have.values()[i], query().theme(), query().favoritesOnly())));
+        ws.add(have);
+        widths.add(have.preferredWidth());
+
+        List<String> themes = new ArrayList<>();
+        for (Item it : all) if (!it.theme().isEmpty() && !themes.contains(it.theme())) themes.add(it.theme());
+        if (!themes.isEmpty()) {
+            Component label = q.theme().isEmpty()
+                    ? Component.translatable("pwp_cosmetics.query.theme")
+                    : Component.translatable("pwp_cosmetics.theme." + q.theme());
+            UIButton[] holder = new UIButton[1];
+            UIButton theme = new UIButton(label, () -> openThemeMenu(holder[0], themes))
+                    .style(UIButton.Style.DARK)
+                    .selected(!q.theme().isEmpty());
+            holder[0] = theme;
+            ws.add(theme);
+            widths.add(theme.preferredWidth());
+        }
+
+        UIButton[] sortHolder = new UIButton[1];
+        UIButton sortBtn = new UIButton(
+                        Component.translatable("pwp_cosmetics.query.sort." + sort().name()),
+                        () -> openSortMenu(sortHolder[0]))
+                .style(UIButton.Style.DARK)
+                .selected(sort() != CatalogQuery.Sort.RECOMMENDED);
+        sortBtn.tooltip(UITooltip.Content.of(Component.translatable("pwp_cosmetics.query.sort")));
+        sortHolder[0] = sortBtn;
+        ws.add(sortBtn);
+        widths.add(sortBtn.preferredWidth());
+
+        UIButton fav = new UIButton(
+                        Component.literal("★"),
+                        () -> setQuery(new CatalogQuery.Query(
+                                query().search(), query().have(), query().theme(), !query().favoritesOnly())))
+                .style(UIButton.Style.DARK)
+                .selected(q.favoritesOnly());
+        fav.tooltip(UITooltip.Content.of(Component.translatable("pwp_cosmetics.query.favorites")));
+        ws.add(fav);
+        widths.add(row.h());
+
+        int x = 0;
+        int line = 0;
+        for (int i = 0; i < ws.size(); i++) {
+            int w = Math.min(row.w(), widths.get(i));
+            if (x > 0 && x + w > row.w()) {
+                line++;
+                x = 0;
+            }
+            ws.get(i).setBounds(Rect.of(row.x() + x, row.y() + line * (row.h() + Spacing.XS), w, row.h()));
+            layer.add(ws.get(i));
+            x += w + Spacing.XS;
+        }
+        return Spacing.XS + (line + 1) * row.h() + line * Spacing.XS;
+    }
+
+    private void openThemeMenu(UIButton at, List<String> themes) {
+        List<com.pwp.coreclient.ui.UIAction> acts = new ArrayList<>();
+        acts.add(com.pwp.coreclient.ui.UIAction.of(
+                Component.translatable("pwp_cosmetics.query.theme_all"), () -> setTheme("")));
+        for (String t : themes) {
+            acts.add(com.pwp.coreclient.ui.UIAction.of(
+                    Component.translatable("pwp_cosmetics.theme." + t), () -> setTheme(t)));
+        }
+        Rect b = at.bounds();
+        layer.contextMenu().openAt(b.x(), b.bottom(), width, height, acts);
+    }
+
+    private void setTheme(String theme) {
+        setQuery(new CatalogQuery.Query(query().search(), query().have(), theme, query().favoritesOnly()));
+    }
+
+    private void openSortMenu(UIButton at) {
+        List<com.pwp.coreclient.ui.UIAction> acts = new ArrayList<>();
+        for (CatalogQuery.Sort so : CatalogQuery.Sort.values()) {
+            acts.add(com.pwp.coreclient.ui.UIAction.of(
+                    Component.translatable("pwp_cosmetics.query.sort." + so.name()), () -> {
+                        SORTS.put(mode, so);
+                        relayout();
+                    }));
+        }
+        Rect b = at.bounds();
+        layer.contextMenu().openAt(b.x(), b.bottom(), width, height, acts);
     }
 
     /** Плитки витрины в прокрутке: колонки по ширине, высота — под самое длинное название (до 3 строк). */
@@ -546,7 +695,8 @@ public class SkinInventoryScreen extends Screen {
     }
 
     /** Текущее значение дорожки «как получить» (-1 — дорожки нет). */
-    private int progressValue(Item it) {
+    private long progressValue(Item it) {
+        if (it.cur() >= 0) return it.cur(); // core прислал значение дорожки
         return switch (it.how()) {
             case "level" -> level;
             case "medic" -> revives;
@@ -557,15 +707,56 @@ public class SkinInventoryScreen extends Screen {
     }
 
     private double progressShare(Item it) {
-        int cur = progressValue(it);
+        long cur = progressValue(it);
         return cur < 0 ? 0D : Showcase.progress(cur, it.howN());
     }
 
-    /** Предметы вкладки в порядке витрины. */
+    private CatalogQuery.Query query() {
+        return QUERIES.getOrDefault(mode, CatalogQuery.Query.NONE);
+    }
+
+    private CatalogQuery.Sort sort() {
+        return SORTS.getOrDefault(mode, CatalogQuery.Sort.RECOMMENDED);
+    }
+
+    private void setQuery(CatalogQuery.Query q) {
+        QUERIES.put(mode, q);
+        List<Item> s = shown();
+        if (s.stream().noneMatch(it -> it.id().equals(selected)) && !s.isEmpty())
+            selected = s.get(0).id();
+        relayout();
+    }
+
+    private void onSearch(String text) {
+        CatalogQuery.Query q = query();
+        if (CatalogQuery.norm(text).equals(CatalogQuery.norm(q.search()))) return;
+        setQuery(new CatalogQuery.Query(text, q.have(), q.theme(), q.favoritesOnly()));
+    }
+
+    /** Предмет глазами фильтра: текст поиска — имя и «как получить» (у скрытого — только подсказка). */
+    private CatalogQuery.Entry entry(Item it) {
+        boolean track = !it.owned() && progressValue(it) >= 0 && it.howN() > 0;
+        return new CatalogQuery.Entry(
+                name(it).getString() + " " + how(it).getString(),
+                it.theme(),
+                rarityRank(it.rarity()),
+                it.owned(),
+                track ? progressShare(it) : -1D,
+                CosmeticPrefs.favorite(it.id()));
+    }
+
+    private static int rarityRank(String rarity) {
+        com.pwp.api.cosmetics.CaseGrade grade = com.pwp.api.cosmetics.CaseGrade.of(rarity);
+        if (grade != null) return 10 + grade.ordinal();
+        return CosmeticRules.Rarity.of(rarity).ordinal();
+    }
+
+    /** Предметы вкладки, прошедшие поиск и фильтры, в выбранном порядке. */
     private List<Item> shown() {
         List<Item> out = new ArrayList<>();
-        for (Item it : all) if (filter.accepts(it)) out.add(it);
-        out.sort(Showcase.order(this::state, this::progressShare));
+        CatalogQuery.Query q = query();
+        for (Item it : all) if (filter.accepts(it) && CatalogQuery.matches(entry(it), q)) out.add(it);
+        out.sort(CatalogQuery.order(sort(), this::entry, Showcase.order(this::state, this::progressShare)));
         return out;
     }
 
@@ -582,6 +773,7 @@ public class SkinInventoryScreen extends Screen {
     @Override
     public void tick() {
         super.tick();
+        UITextField.tickFocused();
         JsonObject o = source.poll();
         if (o != null) {
             waiting = false;
@@ -672,7 +864,10 @@ public class SkinInventoryScreen extends Screen {
                     (int) num(j, "count", 0),
                     traits,
                     cg == null ? "" : salvageUuid,
-                    cg == null ? 0 : cg.salvage));
+                    cg == null ? 0 : cg.salvage,
+                    num(j, "cur", -1),
+                    str(j, "theme"),
+                    j.has("hidden") && j.get("hidden").getAsBoolean()));
         }
         return out;
     }
@@ -722,6 +917,7 @@ public class SkinInventoryScreen extends Screen {
 
     /** Имя для экрана: тексты заработанных — из lang, остальное — из каталога. */
     static Component name(Item it) {
+        if (it.secret()) return Component.translatable("pwp_cosmetics.hidden.name");
         String fb = it.name().isEmpty() ? it.id() : it.name();
         if (CosmeticRules.TITLE.equals(it.slot())) return CosmeticBadges.title(it.id(), fb);
         if (CosmeticRules.PATCH.equals(it.slot()))
@@ -738,32 +934,34 @@ public class SkinInventoryScreen extends Screen {
         if (com.pwp.api.cosmetics.KnifeSkin.SLOT.equals(it.slot())
                 || com.pwp.api.cosmetics.GunFinish.SLOT.equals(it.slot()))
             return Component.translatable("pwp_cosmetics.how.case");
-        String n = fmt(it.howN());
-        return switch (it.how()) {
-            case "level", "medic", "logistics", "leader", "price" -> Component.translatable(
-                    "pwp_cosmetics.how." + it.how(), n);
-            case "founder", "quest" -> Component.translatable("pwp_cosmetics.how." + it.how());
-            default -> Component.translatable("pwp_cosmetics.how.special");
-        };
+        if (it.secret())
+            return Component.translatable(
+                    "pwp_cosmetics.hidden.how", Component.translatable("pwp_cosmetics.hint." + it.id()));
+        if ("feat".equals(it.how())) return Component.translatable("pwp_cosmetics.feat." + it.id());
+        // дорожка заработанного (CosmeticRules.Track.id) или цена: текст с порогом
+        String key = "pwp_cosmetics.how." + it.how();
+        if (!it.how().isEmpty() && net.minecraft.client.resources.language.I18n.exists(key))
+            return Component.translatable(key, fmt(it.howN()));
+        return Component.translatable("pwp_cosmetics.how.special");
     }
 
-    /** «Как получить» коротко — для главной кнопки («Как получить: уровень 10»). */
+    /** «Как получить» коротко — для главной кнопки («Как получить: уровень 10»); короткого текста нет — полный. */
     private static Component shortHow(Item it) {
-        String n = fmt(it.howN());
-        return switch (it.how()) {
-            case "level", "medic", "logistics", "leader" -> Component.translatable(
-                    "pwp_cosmetics.short." + it.how(), n);
-            case "founder", "quest" -> Component.translatable("pwp_cosmetics.short." + it.how());
-            default -> Component.translatable("pwp_cosmetics.short.special");
-        };
+        if (it.secret()) return Component.translatable("pwp_cosmetics.card.hidden");
+        String key = "pwp_cosmetics.short." + it.how();
+        if (!it.how().isEmpty() && net.minecraft.client.resources.language.I18n.exists(key))
+            return Component.translatable(key, fmt(it.howN()));
+        return how(it);
     }
 
-    /** Коротко для плитки закрытого предмета: «Ур. 10», «42%» по дорожке мастерства, «Задание», «Бета», «Событие». */
+    /** Коротко для плитки закрытого предмета: «Ур. 10», «42%» по дорожке, «Подвиг», «Секрет», «Задание», «Бета». */
     private Component cardHow(Item it) {
+        if (it.secret()) return Component.translatable("pwp_cosmetics.card.hidden");
+        if ("level".equals(it.how())) return Component.translatable("pwp_cosmetics.card.level", fmt(it.howN()));
+        if (progressValue(it) >= 0 && it.howN() > 0)
+            return Component.literal(Showcase.percent(progressValue(it), it.howN()) + "%");
         return switch (it.how()) {
-            case "level" -> Component.translatable("pwp_cosmetics.card.level", fmt(it.howN()));
-            case "medic", "logistics", "leader" -> Component.literal(
-                    Showcase.percent(Math.max(0, progressValue(it)), it.howN()) + "%");
+            case "feat" -> Component.translatable("pwp_cosmetics.card.feat");
             case "quest" -> Component.translatable("pwp_cosmetics.card.quest");
             case "founder" -> Component.translatable("pwp_cosmetics.card.founder");
             default -> Component.translatable("pwp_cosmetics.card.special");
@@ -783,10 +981,12 @@ public class SkinInventoryScreen extends Screen {
     }
 
     private Component progress(Item it) {
-        if (it.owned()) return null;
-        int cur = progressValue(it);
+        if (it.owned() || it.secret() || it.howN() <= 0) return null;
+        long cur = progressValue(it);
         if (cur < 0) return null;
-        return Component.translatable("pwp_cosmetics.how.progress", fmt(Math.min(cur, it.howN())), fmt(it.howN()));
+        return Component.translatable("pwp_cosmetics.how.progress", fmt(Math.min(cur, it.howN())), fmt(it.howN()))
+                .append(Component.literal(" · "))
+                .append(Component.translatable("pwp_cosmetics.how.left", fmt(CatalogQuery.left(cur, it.howN()))));
     }
 
     /** Число с пробелами между тысячами («10 000»), как в остальных экранах PWP. */
@@ -893,6 +1093,15 @@ public class SkinInventoryScreen extends Screen {
                     gridR,
                     UIIcon.WARNING,
                     Component.translatable("pwp_cosmetics.arsenal.unavailable"),
+                    null,
+                    1F);
+        } else if (shown().isEmpty() && query().active()) {
+            UIDraw.emptyState(
+                    g,
+                    font,
+                    gridR.withHeight(Math.max(1, resetR.y() - gridR.y())),
+                    UIIcon.INFO,
+                    Component.translatable("pwp_cosmetics.query.nothing"),
                     null,
                     1F);
         } else if (shown().isEmpty()) {
@@ -1129,8 +1338,8 @@ public class SkinInventoryScreen extends Screen {
 
     private SeenRow seenRow(Font font, Item it, int w) {
         // выбранное + надетое во втором слоте: так строка выглядит в табло после «Надеть»
-        Item title = CosmeticRules.TITLE.equals(it.slot()) ? it : equippedOf(CosmeticRules.TITLE);
-        Item patch = CosmeticRules.PATCH.equals(it.slot()) ? it : equippedOf(CosmeticRules.PATCH);
+        Item title = CosmeticRules.TITLE.equals(it.slot()) && !it.secret() ? it : equippedOf(CosmeticRules.TITLE);
+        Item patch = CosmeticRules.PATCH.equals(it.slot()) && !it.secret() ? it : equippedOf(CosmeticRules.PATCH);
         String tId = title == null ? "" : title.id();
         String tName = title == null ? "" : title.name();
         String pIcon = patch == null ? "" : patch.patch();
@@ -1234,7 +1443,7 @@ public class SkinInventoryScreen extends Screen {
                 g.pose().popPose();
                 return;
             }
-            if (CosmeticRules.PATCH.equals(it.slot()) && !it.patch().isEmpty()) {
+            if (CosmeticRules.PATCH.equals(it.slot()) && !it.patch().isEmpty() && !it.secret()) {
                 int s = 16 * Math.max(1, Math.min(big ? 4 : 2, side / 16));
                 CosmeticBadges.patch(g, it.patch(), box.centerX() - s / 2, box.centerY() - s / 2, s);
                 return;
@@ -1267,6 +1476,28 @@ public class SkinInventoryScreen extends Screen {
     }
 
     @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        // Esc — до делегирования в поле: сначала снимает фокус с поиска, потом закрывает экран
+        if (keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) {
+            if (layer.keyPressed(keyCode, scanCode, modifiers)) return true;
+            if (UITextField.hasFocus()) {
+                UITextField.clearFocus();
+                return true;
+            }
+            onClose();
+            return true;
+        }
+        if (UITextField.hasFocus() && UITextField.keyPressedFocused(keyCode, scanCode, modifiers)) return true;
+        if (layer.keyPressed(keyCode, scanCode, modifiers)) return true;
+        return super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
+    @Override
+    public boolean charTyped(char c, int modifiers) {
+        return UITextField.charTypedFocused(c, modifiers) || super.charTyped(c, modifiers);
+    }
+
+    @Override
     public boolean mouseReleased(double mx, double my, int button) {
         layer.mouseReleased(mx, my, button);
         return super.mouseReleased(mx, my, button);
@@ -1281,6 +1512,7 @@ public class SkinInventoryScreen extends Screen {
     @Override
     public void removed() {
         super.removed();
+        UITextField.clearFocus();
         CosmeticClientState.setListener(null);
     }
 

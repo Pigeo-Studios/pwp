@@ -438,5 +438,22 @@
     "pwp_cosmetics.theme.teamplay": "Teamplay",
     "pwp_cosmetics.theme.service": "Service",
     "pwp_cosmetics.theme.rare": "Rarities",
-    "pwp_cosmetics.theme.tournament": "Tournaments"
+    "pwp_cosmetics.theme.tournament": "Tournaments",
+    "pwp_cosmetics.query.search": "Search",
+    "pwp_cosmetics.query.have.ALL": "All",
+    "pwp_cosmetics.query.have.OWNED": "Owned",
+    "pwp_cosmetics.query.have.NEAR": "Almost",
+    "pwp_cosmetics.query.have.MISSING": "Missing",
+    "pwp_cosmetics.query.theme": "Theme",
+    "pwp_cosmetics.query.theme_all": "All themes",
+    "pwp_cosmetics.query.sort": "Tile order",
+    "pwp_cosmetics.query.sort.RECOMMENDED": "Mine first",
+    "pwp_cosmetics.query.sort.CLOSEST": "Closest to earning",
+    "pwp_cosmetics.query.sort.RARITY": "Rarest first",
+    "pwp_cosmetics.query.sort.NAME": "By name",
+    "pwp_cosmetics.query.favorites": "Favorites only",
+    "pwp_cosmetics.query.star": "Add to favorites",
+    "pwp_cosmetics.query.unstar": "Remove from favorites",
+    "pwp_cosmetics.query.nothing": "Nothing found",
+    "pwp_cosmetics.query.reset": "Reset filters"
 }

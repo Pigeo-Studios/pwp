@@ -438,5 +438,22 @@
     "pwp_cosmetics.theme.teamplay": "Команда",
     "pwp_cosmetics.theme.service": "Стаж",
     "pwp_cosmetics.theme.rare": "Рідкості",
-    "pwp_cosmetics.theme.tournament": "Турніри"
+    "pwp_cosmetics.theme.tournament": "Турніри",
+    "pwp_cosmetics.query.search": "Пошук",
+    "pwp_cosmetics.query.have.ALL": "Усі",
+    "pwp_cosmetics.query.have.OWNED": "Є",
+    "pwp_cosmetics.query.have.NEAR": "Майже",
+    "pwp_cosmetics.query.have.MISSING": "Немає",
+    "pwp_cosmetics.query.theme": "Тема",
+    "pwp_cosmetics.query.theme_all": "Усі теми",
+    "pwp_cosmetics.query.sort": "Порядок плиток",
+    "pwp_cosmetics.query.sort.RECOMMENDED": "Спочатку своє",
+    "pwp_cosmetics.query.sort.CLOSEST": "Ближче до отримання",
+    "pwp_cosmetics.query.sort.RARITY": "Спочатку рідкісне",
+    "pwp_cosmetics.query.sort.NAME": "За абеткою",
+    "pwp_cosmetics.query.favorites": "Лише обране",
+    "pwp_cosmetics.query.star": "До обраного",
+    "pwp_cosmetics.query.unstar": "Прибрати з обраного",
+    "pwp_cosmetics.query.nothing": "Нічого не знайшлося",
+    "pwp_cosmetics.query.reset": "Скинути фільтри"
 }

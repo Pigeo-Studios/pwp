@@ -438,5 +438,22 @@
     "pwp_cosmetics.theme.teamplay": "Команда",
     "pwp_cosmetics.theme.service": "Стаж",
     "pwp_cosmetics.theme.rare": "Редкости",
-    "pwp_cosmetics.theme.tournament": "Турниры"
+    "pwp_cosmetics.theme.tournament": "Турниры",
+    "pwp_cosmetics.query.search": "Поиск",
+    "pwp_cosmetics.query.have.ALL": "Все",
+    "pwp_cosmetics.query.have.OWNED": "Есть",
+    "pwp_cosmetics.query.have.NEAR": "Почти",
+    "pwp_cosmetics.query.have.MISSING": "Нет",
+    "pwp_cosmetics.query.theme": "Тема",
+    "pwp_cosmetics.query.theme_all": "Все темы",
+    "pwp_cosmetics.query.sort": "Порядок плиток",
+    "pwp_cosmetics.query.sort.RECOMMENDED": "Сначала своё",
+    "pwp_cosmetics.query.sort.CLOSEST": "Ближе к получению",
+    "pwp_cosmetics.query.sort.RARITY": "Сначала редкое",
+    "pwp_cosmetics.query.sort.NAME": "По алфавиту",
+    "pwp_cosmetics.query.favorites": "Только избранное",
+    "pwp_cosmetics.query.star": "В избранное",
+    "pwp_cosmetics.query.unstar": "Убрать из избранного",
+    "pwp_cosmetics.query.nothing": "Ничего не нашлось",
+    "pwp_cosmetics.query.reset": "Сбросить фильтры"
 }
