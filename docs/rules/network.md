@@ -10,6 +10,9 @@
   серверу S→C-пакет и сервер его разбирает (массив длиной из пакета, клиентские кэши на сервере). Без направления —
   только пакеты, что ходят в обе стороны (`PacketRemoveMarker`, `PacketRemovePath`). C→S-обработчик не верит ни одному
   числу/id клиента: право, владение, дистанция, `Float.isFinite`, пределы — на сервере (пример — `LaunchShahedPacket`).
+- Бюджет пакетов игрока — `PacketFloodGuard` (правило `PacketBudget`, pwp-logic): v2 считает `Net.handleC2S`, старый
+  C→S `registerMessage` — только с обработчиком `PacketFloodGuard.guard(...)`. Пакет, что рассылает состояние многим
+  (отряды, голосования, метки) или пишет в core, — в `markCostly` при регистрации канала (4 в секунду).
 - Сервер без проверки аккаунтов (`online-mode=false`, стенд) пускает только с 127.0.0.1 — `OfflineLoginGuard`
   (правило `OfflineLogin`, pwp-logic). Игра с другими людьми — `online-mode=true` + authlib-injector.
 - Каналы `pwpwarfare:main` и `pwp_core_client:network`: удаление/перестановка/новый пакет, без которого старый клиент сломается, — поднять `PROTOCOL_VERSION`.

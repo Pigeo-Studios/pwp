@@ -96,6 +96,8 @@ HTTP к core, правила core, сайт и веб-модерация, соб
   выключены по умолчанию (стенд, Prism). Игрока `anticheat/init` берёт из сессии (`AuthMiddleware.SESSION_UUID`).
   Маршруты и настройки P5 (`p5/*`, `p5Enforce`, `p5Secret`) не используются.
 - Токен сессии — только заголовок `X-PWP-Access` или тело (`AuthMiddleware.sessionToken`); из адреса не принимается.
+  В БД токены входа (`sessions.token/access_token/refresh_token`, `auth_tokens.token`) — только `TokenHash.of(...)`
+  (SHA-256): новый запрос с токеном в SQL — тоже через него.
   Проверка пароля — с паузой по аккаунту `LoginLockout` (вход, смена пароля, привязка Telegram); новый пароль —
   `AccountRules.passwordError`, смена закрывает остальные сессии. Веб-модерация входит `access_token` из
   `/auth/login`, 2FA — `/auth/verify-2fa`.

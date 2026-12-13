@@ -189,13 +189,14 @@ public final class AdminAction {
             String details,
             Supplier<String> body) {
         if (!allowed) {
-            AdminAudit.record(player, action, details, AuditTrail.Result.DENIED, required);
-            LOG.warn(
-                    "Игрок {} (уровень {}) без прав {} прислал админ-действие {}",
-                    player.getGameProfile().getName(),
-                    PwpPermissions.level(player),
-                    required,
-                    action);
+            // повторные отказы в аудит и лог не пишутся (AdminAudit.DENIED)
+            if (AdminAudit.record(player, action, details, AuditTrail.Result.DENIED, required))
+                LOG.warn(
+                        "Игрок {} (уровень {}) без прав {} прислал админ-действие {}",
+                        player.getGameProfile().getName(),
+                        PwpPermissions.level(player),
+                        required,
+                        action);
             reply(player, action, false, ERR_NO_PERMISSION);
             return;
         }
@@ -374,11 +375,12 @@ public final class AdminAction {
             String required,
             Supplier<CompletableFuture<JsonObject>> call) {
         if (!allowed) {
-            LOG.warn(
-                    "Игрок {} без прав прислал админ-действие {}",
-                    player.getGameProfile().getName(),
-                    action);
-            AdminAudit.record(player, action, details, AuditTrail.Result.DENIED, required);
+            if (AdminAudit.record(player, action, details, AuditTrail.Result.DENIED, required)) {
+                LOG.warn(
+                        "Игрок {} без прав прислал админ-действие {}",
+                        player.getGameProfile().getName(),
+                        action);
+            }
             reply(player, action, false, ERR_NO_PERMISSION);
             return;
         }

@@ -30,7 +30,7 @@ public class CosmeticsMod {
                 PacketCosmeticEquip.class,
                 PacketCosmeticEquip::encode,
                 PacketCosmeticEquip::decode,
-                PacketCosmeticEquip::handle,
+                com.pwp.api.net.PacketFloodGuard.guard(PacketCosmeticEquip::handle),
                 Optional.of(NetworkDirection.PLAY_TO_SERVER));
         ch.registerMessage(
                 id++,

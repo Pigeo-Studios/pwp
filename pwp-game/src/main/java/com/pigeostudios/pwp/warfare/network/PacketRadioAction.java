@@ -52,6 +52,15 @@ public class PacketRadioAction {
         ctx.get().enqueueWork(() -> {
             ServerPlayer player = ctx.get().getSender();
             if (player != null) {
+                // пауза, нок, смерть, наблюдатель — как у PacketBuildRequest: ралли и ФОБ не ставятся
+                // (проверка безопасности 13.12)
+                if (com.pigeostudios.pwp.warfare.events.MatchPauseGuard.isFrozen(player)) {
+                    PlayerFeedback.deny(player, "pwpwarfare.pause.denied");
+                    return;
+                }
+                if (player.isDeadOrDying()
+                        || player.isSpectator()
+                        || com.pigeostudios.pwp.warfare.util.Downed.is(player)) return;
                 ServerLevel currentLevel = player.serverLevel();
                 WarfareWorldData data = WarfareWorldData.get(currentLevel);
                 String pName = player.getScoreboardName();

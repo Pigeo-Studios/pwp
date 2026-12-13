@@ -45,7 +45,11 @@ public final class VehicleActionService {
 
             @Override
             public String toJson(ServerPlayer p, JsonObject q, JsonObject r) {
-                int id = q != null && q.has("entityId") ? q.get("entityId").getAsInt() : -1;
+                // кривое значение от клиента — «нет машины», а не исключение со стеком в лог на каждый запрос
+                int id = -1;
+                if (q != null && q.get("entityId") instanceof com.google.gson.JsonPrimitive prim && prim.isNumber()) {
+                    id = prim.getAsInt();
+                }
                 return describe(p, id).toString();
             }
         });

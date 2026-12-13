@@ -94,6 +94,8 @@ public final class Net {
     private static <T extends C2S> void handleC2S(T msg, Supplier<NetworkEvent.Context> ctx) {
         ServerPlayer sender = ctx.get().getSender();
         if (sender == null || sender.hasDisconnected()) return;
+        // общий бюджет пакетов игрока (PacketFloodGuard): сверх — молча мимо, флудера отключают
+        if (!PacketFloodGuard.allow(sender, msg.getClass())) return;
         String error;
         try {
             error = msg.validate();

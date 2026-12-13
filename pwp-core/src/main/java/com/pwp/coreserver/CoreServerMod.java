@@ -72,6 +72,7 @@ public class CoreServerMod {
     private void onLogout(net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() instanceof net.minecraft.server.level.ServerPlayer p) {
             com.pwp.coreserver.community.ChatGuard.forget(p);
+            com.pwp.api.net.PacketFloodGuard.forget(p);
             com.pwp.coreserver.community.ReportService.forget(p);
         }
     }

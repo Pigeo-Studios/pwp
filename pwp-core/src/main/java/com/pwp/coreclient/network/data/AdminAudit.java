@@ -33,12 +33,22 @@ public final class AdminAudit {
         return t;
     });
 
+    /**
+     * Отказ по правам одного актёра на одно действие — в журнал не чаще раза в 10 с: игрок без прав, слающий
+     * админ-пакет в цикле, иначе засыпал core запросами, лог — строками и вытеснял настоящие записи из кольца
+     * (проверка безопасности 13.12). Успехи и ошибки пишутся всегда.
+     */
+    private static final com.pwp.api.util.RateLimiter DENIED = new com.pwp.api.util.RateLimiter(10_000);
+
     private AdminAudit() {}
 
-    /** Записать действие {@code actor}. {@code error} — ключ/текст ошибки или null/"" при успехе. */
-    public static void record(
+    /**
+     * Записать действие {@code actor}. {@code error} — ключ/текст ошибки или null/"" при успехе. false — повторный отказ
+     * подавлен (вызывающему не нужно и логировать его).
+     */
+    public static boolean record(
             ServerPlayer actor, String action, String details, AuditTrail.Result result, String error) {
-        write(
+        return write(
                 actor.getStringUUID(),
                 actor.getGameProfile().getName(),
                 PwpPermissions.level(actor).name(),
@@ -52,14 +62,14 @@ public final class AdminAudit {
      * Действие из команды (консоль, RCON, op-команда, лестница тимкиллов от имени сервера): актёр — имя
      * источника, уровень — игрока или {@code CONSOLE}.
      */
-    public static void recordSource(
+    public static boolean recordSource(
             net.minecraft.commands.CommandSourceStack src,
             String action,
             String details,
             AuditTrail.Result result,
             String error) {
         ServerPlayer p = src.getPlayer();
-        write(
+        return write(
                 p != null ? p.getStringUUID() : "console",
                 src.getTextName(),
                 p != null ? PwpPermissions.level(p).name() : "CONSOLE",
@@ -69,7 +79,7 @@ public final class AdminAudit {
                 error);
     }
 
-    private static void write(
+    private static boolean write(
             String actorId,
             String actor,
             String level,
@@ -77,6 +87,7 @@ public final class AdminAudit {
             String details,
             AuditTrail.Result result,
             String error) {
+        if (result == AuditTrail.Result.DENIED && !DENIED.tryAcquire(actorId + "|" + action)) return false;
         forward(actorId, actor, action, details, result, error);
         AuditTrail.Entry e =
                 TRAIL.add(com.pwp.api.time.GameClock.realMillis(), actor, level, action, details, result, error);
@@ -90,6 +101,7 @@ public final class AdminAudit {
                 LogOnce.warn(LOG, "admin_audit_write", "Аудит-лог не пишется в " + FILE, ex);
             }
         });
+        return true;
     }
 
     /**

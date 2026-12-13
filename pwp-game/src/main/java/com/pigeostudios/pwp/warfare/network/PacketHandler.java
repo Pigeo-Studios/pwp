@@ -63,6 +63,27 @@ public class PacketHandler {
     // обе
     // стороны (PacketRemoveMarker, PacketRemovePath: в них только UUID).
     public static void register() {
+        // дорогие пакеты (рассылают отряды, голосования, метки всей команде; правки китов) — 4 в секунду на игрока
+        com.pwp.api.net.PacketFloodGuard.markCostly(
+                com.pigeostudios.pwp.warfare.squad.SquadPackets.class,
+                com.pigeostudios.pwp.warfare.staging.StagingPackets.QuickJoinSquad.class,
+                com.pigeostudios.pwp.warfare.server.VehiclePadService.Reserve.class,
+                com.pigeostudios.pwp.warfare.server.DivisionVoteService.Vote.class,
+                PacketVoteAction.class,
+                PacketCMDVote.class,
+                PacketTeamSelect.class,
+                PacketRequestCMD.class,
+                PacketRadioAction.class,
+                PacketPlaceMarker.class,
+                PacketPlaceMapMarker.class,
+                PacketPlacePath.class,
+                PacketSquadMarker.class,
+                PacketDebugFill.class,
+                PacketSaveKit.class,
+                PacketSaveFactionKit.class,
+                PacketSaveFactionVehicle.class,
+                PacketPasteKit.class,
+                PacketPasteTeam.class);
         int id = 0;
         INSTANCE.registerMessage(
                 id++,
@@ -83,14 +104,14 @@ public class PacketHandler {
                 PacketDebugFill.class,
                 PacketDebugFill::encode,
                 PacketDebugFill::decode,
-                PacketDebugFill::handle,
+                com.pwp.api.net.PacketFloodGuard.guard(PacketDebugFill::handle),
                 Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
                 id++,
                 PacketApplyMarker.class,
                 PacketApplyMarker::encode,
                 PacketApplyMarker::decode,
-                PacketApplyMarker::handle,
+                com.pwp.api.net.PacketFloodGuard.guard(PacketApplyMarker::handle),
                 Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
                 id++,
@@ -104,35 +125,35 @@ public class PacketHandler {
                 PacketBuildRequest.class,
                 PacketBuildRequest::encode,
                 PacketBuildRequest::decode,
-                PacketBuildRequest::handle,
+                com.pwp.api.net.PacketFloodGuard.guard(PacketBuildRequest::handle),
                 Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
                 id++,
                 PacketToggleAim.class,
                 PacketToggleAim::encode,
                 PacketToggleAim::decode,
-                PacketToggleAim::handle,
+                com.pwp.api.net.PacketFloodGuard.guard(PacketToggleAim::handle),
                 Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
                 id++,
                 PacketVehicleShoot.class,
                 PacketVehicleShoot::encode,
                 PacketVehicleShoot::decode,
-                PacketVehicleShoot::handle,
+                com.pwp.api.net.PacketFloodGuard.guard(PacketVehicleShoot::handle),
                 Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
                 id++,
                 PacketRequestAmmo.class,
                 PacketRequestAmmo::encode,
                 PacketRequestAmmo::decode,
-                PacketRequestAmmo::handle,
+                com.pwp.api.net.PacketFloodGuard.guard(PacketRequestAmmo::handle),
                 Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
                 id++,
                 PacketUpdateSpawner.class,
                 PacketUpdateSpawner::encode,
                 PacketUpdateSpawner::decode,
-                PacketUpdateSpawner::handle,
+                com.pwp.api.net.PacketFloodGuard.guard(PacketUpdateSpawner::handle),
                 Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
                 id++,
@@ -153,14 +174,14 @@ public class PacketHandler {
                 PacketTeamSelect.class,
                 PacketTeamSelect::encode,
                 PacketTeamSelect::decode,
-                PacketTeamSelect::handle,
+                com.pwp.api.net.PacketFloodGuard.guard(PacketTeamSelect::handle),
                 Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
                 id++,
                 PacketSquadChat.class,
                 PacketSquadChat::encode,
                 PacketSquadChat::decode,
-                PacketSquadChat::handle,
+                com.pwp.api.net.PacketFloodGuard.guard(PacketSquadChat::handle),
                 Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
                 id++,
@@ -174,21 +195,21 @@ public class PacketHandler {
                 PacketOpenKitEditor.class,
                 PacketOpenKitEditor::encode,
                 PacketOpenKitEditor::decode,
-                PacketOpenKitEditor::handle,
+                com.pwp.api.net.PacketFloodGuard.guard(PacketOpenKitEditor::handle),
                 Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
                 id++,
                 PacketSaveKit.class,
                 PacketSaveKit::encode,
                 PacketSaveKit::decode,
-                PacketSaveKit::handle,
+                com.pwp.api.net.PacketFloodGuard.guard(PacketSaveKit::handle),
                 Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
                 id++,
                 PacketRequestKitMenu.class,
                 PacketRequestKitMenu::encode,
                 PacketRequestKitMenu::decode,
-                PacketRequestKitMenu::handle,
+                com.pwp.api.net.PacketFloodGuard.guard(PacketRequestKitMenu::handle),
                 Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
                 id++,
@@ -202,14 +223,14 @@ public class PacketHandler {
                 PacketRequestCrateAmmo.class,
                 PacketRequestCrateAmmo::encode,
                 PacketRequestCrateAmmo::decode,
-                PacketRequestCrateAmmo::handle,
+                com.pwp.api.net.PacketFloodGuard.guard(PacketRequestCrateAmmo::handle),
                 Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
                 id++,
                 PacketRequestKitData.class,
                 PacketRequestKitData::encode,
                 PacketRequestKitData::decode,
-                PacketRequestKitData::handle,
+                com.pwp.api.net.PacketFloodGuard.guard(PacketRequestKitData::handle),
                 Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
                 id++,
@@ -223,21 +244,21 @@ public class PacketHandler {
                 PacketPasteKit.class,
                 PacketPasteKit::encode,
                 PacketPasteKit::decode,
-                PacketPasteKit::handle,
+                com.pwp.api.net.PacketFloodGuard.guard(PacketPasteKit::handle),
                 Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
                 id++,
                 PacketPasteTeam.class,
                 PacketPasteTeam::encode,
                 PacketPasteTeam::decode,
-                PacketPasteTeam::handle,
+                com.pwp.api.net.PacketFloodGuard.guard(PacketPasteTeam::handle),
                 Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
                 id++,
                 PacketDownedAction.class,
                 PacketDownedAction::encode,
                 PacketDownedAction::decode,
-                PacketDownedAction::handle,
+                com.pwp.api.net.PacketFloodGuard.guard(PacketDownedAction::handle),
                 Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
                 id++,
@@ -251,28 +272,28 @@ public class PacketHandler {
                 PacketSquadMarker.class,
                 PacketSquadMarker::encode,
                 PacketSquadMarker::decode,
-                PacketSquadMarker::handle,
+                com.pwp.api.net.PacketFloodGuard.guard(PacketSquadMarker::handle),
                 Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
                 id++,
                 PacketPlaceMapMarker.class,
                 PacketPlaceMapMarker::encode,
                 PacketPlaceMapMarker::decode,
-                PacketPlaceMapMarker::handle,
+                com.pwp.api.net.PacketFloodGuard.guard(PacketPlaceMapMarker::handle),
                 Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
                 id++,
                 PacketRadioAction.class,
                 PacketRadioAction::encode,
                 PacketRadioAction::decode,
-                PacketRadioAction::handle,
+                com.pwp.api.net.PacketFloodGuard.guard(PacketRadioAction::handle),
                 Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
                 id++,
                 PacketVoteAction.class,
                 PacketVoteAction::encode,
                 PacketVoteAction::decode,
-                PacketVoteAction::handle,
+                com.pwp.api.net.PacketFloodGuard.guard(PacketVoteAction::handle),
                 Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
                 id++,
@@ -286,28 +307,28 @@ public class PacketHandler {
                 PacketPlacePing.class,
                 PacketPlacePing::encode,
                 PacketPlacePing::decode,
-                PacketPlacePing::handle,
+                com.pwp.api.net.PacketFloodGuard.guard(PacketPlacePing::handle),
                 Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
                 id++,
                 PacketRequestCMD.class,
                 PacketRequestCMD::encode,
                 PacketRequestCMD::decode,
-                PacketRequestCMD::handle,
+                com.pwp.api.net.PacketFloodGuard.guard(PacketRequestCMD::handle),
                 Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
                 id++,
                 PacketCMDVote.class,
                 PacketCMDVote::encode,
                 PacketCMDVote::decode,
-                PacketCMDVote::handle,
+                com.pwp.api.net.PacketFloodGuard.guard(PacketCMDVote::handle),
                 Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
                 id++,
                 PacketConfirmArtStrike.class,
                 PacketConfirmArtStrike::encode,
                 PacketConfirmArtStrike::decode,
-                PacketConfirmArtStrike::handle,
+                com.pwp.api.net.PacketFloodGuard.guard(PacketConfirmArtStrike::handle),
                 Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
                 id++,
@@ -321,21 +342,21 @@ public class PacketHandler {
                 PacketOpenFactionKitEditor.class,
                 PacketOpenFactionKitEditor::encode,
                 PacketOpenFactionKitEditor::decode,
-                PacketOpenFactionKitEditor::handle,
+                com.pwp.api.net.PacketFloodGuard.guard(PacketOpenFactionKitEditor::handle),
                 Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
                 id++,
                 PacketSaveFactionKit.class,
                 PacketSaveFactionKit::encode,
                 PacketSaveFactionKit::decode,
-                PacketSaveFactionKit::handle,
+                com.pwp.api.net.PacketFloodGuard.guard(PacketSaveFactionKit::handle),
                 Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
                 id++,
                 PacketSaveFactionVehicle.class,
                 PacketSaveFactionVehicle::encode,
                 PacketSaveFactionVehicle::decode,
-                PacketSaveFactionVehicle::handle,
+                com.pwp.api.net.PacketFloodGuard.guard(PacketSaveFactionVehicle::handle),
                 Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
                 id++,
@@ -356,7 +377,7 @@ public class PacketHandler {
                 PacketVoiceChannelState.class,
                 PacketVoiceChannelState::encode,
                 PacketVoiceChannelState::decode,
-                PacketVoiceChannelState::handle,
+                com.pwp.api.net.PacketFloodGuard.guard(PacketVoiceChannelState::handle),
                 Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
                 id++,
@@ -384,21 +405,21 @@ public class PacketHandler {
                 PacketVehicleDriveRequest.class,
                 PacketVehicleDriveRequest::encode,
                 PacketVehicleDriveRequest::decode,
-                PacketVehicleDriveRequest::handle,
+                com.pwp.api.net.PacketFloodGuard.guard(PacketVehicleDriveRequest::handle),
                 Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
                 id++,
                 PacketVehicleDriveAnswer.class,
                 PacketVehicleDriveAnswer::encode,
                 PacketVehicleDriveAnswer::decode,
-                PacketVehicleDriveAnswer::handle,
+                com.pwp.api.net.PacketFloodGuard.guard(PacketVehicleDriveAnswer::handle),
                 Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
                 id++,
                 PacketPlaceMarker.class,
                 PacketPlaceMarker::encode,
                 PacketPlaceMarker::decode,
-                PacketPlaceMarker::handle,
+                com.pwp.api.net.PacketFloodGuard.guard(PacketPlaceMarker::handle),
                 Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
                 id++,
@@ -425,7 +446,7 @@ public class PacketHandler {
                 PacketPlacePath.class,
                 PacketPlacePath::encode,
                 PacketPlacePath::decode,
-                PacketPlacePath::handle,
+                com.pwp.api.net.PacketFloodGuard.guard(PacketPlacePath::handle),
                 Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
                 id++,

@@ -3,7 +3,6 @@ package com.pigeostudios.pwp.warfare.network;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.pwp.api.core.CoreApi;
-import com.pwp.api.security.PwpPermissions;
 import com.pwp.api.util.RequestGuard;
 import com.pwp.api.util.ServerThread;
 import java.util.function.Supplier;
@@ -84,7 +83,9 @@ public class PacketSaveFactionVehicle {
     public static void handle(PacketSaveFactionVehicle msg, Supplier<Context> ctx) {
         ctx.get().enqueueWork(() -> {
             ServerPlayer player = ctx.get().getSender();
-            if (player != null && PwpPermissions.isAdmin(player)) {
+            // право редакторов (CONTENT_KITS) и аудит — как у остальных редакторов (проверка безопасности 13.12)
+            if (player != null
+                    && EditorAudit.allowed(player, "factionVehicle.save", msg.faction + "/" + msg.vehicleName)) {
                 JsonArray itemsArray = new JsonArray();
                 for (int i = 0; i < 33; i++) {
                     ItemStack stack = msg.inventory[i];
@@ -123,12 +124,15 @@ public class PacketSaveFactionVehicle {
                         player,
                         () -> CoreApi.saveFactionVehicle(msg.faction, msg.vehicleName, payload),
                         (online, resp) -> {
+                            String what = msg.faction + "/" + msg.vehicleName;
                             if (!CoreApi.isSuccess(resp)) {
+                                EditorAudit.failed(online, "factionVehicle.save", what, "core");
                                 online.displayClientMessage(
                                         Component.translatable("pwpwarfare.msg.save.vehicle_failed")
                                                 .withStyle(net.minecraft.ChatFormatting.RED),
                                         true);
                             } else {
+                                EditorAudit.ok(online, "factionVehicle.save", what);
                                 online.displayClientMessage(
                                         Component.translatable("gui.pwpwarfare.faction_vehicle.saved"), true);
                             }

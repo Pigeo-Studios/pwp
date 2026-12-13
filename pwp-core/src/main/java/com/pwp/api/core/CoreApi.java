@@ -46,6 +46,17 @@ public final class CoreApi {
     private static final HttpClient HTTP =
             HttpClient.newBuilder().connectTimeout(TIMEOUT).executor(EXECUTOR).build();
 
+    /**
+     * Запросов в полёте не больше: очередь HttpClient без предела, и несколько игроков, дёргающих запросы данных,
+     * копили бы тысячи ожидающих (проверка безопасности 13.12). Сверх — сразу null, как «core недоступен».
+     */
+    static final int MAX_IN_FLIGHT = 256;
+
+    private static final java.util.concurrent.Semaphore IN_FLIGHT = new java.util.concurrent.Semaphore(MAX_IN_FLIGHT);
+
+    /** Предупреждения об отказах core — не чаще раза в 30 с на (метод, код, путь без id): игрок не льёт ими лог. */
+    private static final com.pwp.api.util.RateLimiter REFUSAL_LOG = new com.pwp.api.util.RateLimiter(30_000);
+
     // 127.0.0.1, не localhost: Java на Windows резолвит localhost в ::1, а core слушает IPv4 loopback
     private static volatile String baseUrl = "http://127.0.0.1:8080";
     private static volatile String apiKey = "";
@@ -1090,7 +1101,16 @@ public final class CoreApi {
             LOG.warn("Core API: некорректный запрос {} {}", method, path, e);
             return CompletableFuture.completedFuture(null);
         }
+        if (!IN_FLIGHT.tryAcquire()) {
+            com.pwp.api.util.LogOnce.warn(
+                    LOG,
+                    "core_in_flight",
+                    "Core API: " + MAX_IN_FLIGHT + " запросов в полёте — новые отклоняются",
+                    null);
+            return CompletableFuture.completedFuture(null);
+        }
         return HTTP.sendAsync(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8))
+                .whenComplete((r, e) -> IN_FLIGHT.release())
                 .thenApply(response -> parse(method, path, response))
                 .exceptionally(error -> {
                     Throwable cause =
@@ -1106,7 +1126,9 @@ public final class CoreApi {
             // Деловой отказ (400 мусор, 403 нет права, 404, 409) — не «core недоступен»: вызывающий видит
             // success:false, текст ошибки и код в поле HTTP_STATUS. null — сеть, тайм-аут, 5xx, 408 и 429 (их повторяет
             // Retry).
-            LOG.warn("Core API {} {} вернул {}: {}", method, path, code, response.body());
+            if (REFUSAL_LOG.tryAcquire(method + code + path.replaceAll("[0-9a-fA-F-]{8,}|\\d+", "*"))) {
+                LOG.warn("Core API {} {} вернул {}: {}", method, path, code, response.body());
+            }
             return refusal(code, response.body());
         }
         if (code != 200 && code != 201) {

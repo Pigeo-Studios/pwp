@@ -39,6 +39,12 @@ public class PacketHandler {
     private static int id = 0;
 
     public static void register() {
+        // дорогие пакеты (вход в матч, пати, кланы, турниры — рассылки и запросы в core) — 4 в секунду на игрока
+        com.pwp.api.net.PacketFloodGuard.markCostly(
+                JoinMatchServerPacket.class,
+                com.pwp.coreclient.network.data.PartyData.class,
+                com.pwp.coreclient.network.data.ClanData.class,
+                com.pwp.coreclient.network.data.TournamentData.class);
         // старые registerMessage — с направлением: Forge проверяет его до decode (без него сервер разбирал
         // LobbyStatePacket от клиента — массив длиной из пакета; проверка безопасности 13.12)
         // S→C: переход на другой сервер (лобби ↔ матч)

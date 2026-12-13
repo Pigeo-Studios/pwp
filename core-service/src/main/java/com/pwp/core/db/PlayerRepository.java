@@ -490,8 +490,8 @@ public class PlayerRepository {
         String sql = "SELECT s.player_uuid, p.is_banned FROM sessions s JOIN players p ON s.player_uuid = p.uuid WHERE (s.access_token = ? OR s.token = ?) AND s.expires_at > CURRENT_TIMESTAMP";
         try (Connection c = DatabaseManager.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setString(1, token);
-            ps.setString(2, token);
+            ps.setString(1, com.pwp.core.auth.TokenHash.of(token));
+            ps.setString(2, com.pwp.core.auth.TokenHash.of(token));
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next() && !rs.getBoolean("is_banned")) {
                     return rs.getString("player_uuid");
@@ -505,7 +505,7 @@ public class PlayerRepository {
         String sql = "DELETE FROM sessions WHERE token = ?";
         try (Connection c = DatabaseManager.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setString(1, token);
+            ps.setString(1, com.pwp.core.auth.TokenHash.of(token));
             ps.executeUpdate();
         }
     }
@@ -535,9 +535,10 @@ public class PlayerRepository {
         try (Connection c = DatabaseManager.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setString(1, playerUuid);
-            ps.setString(2, accessToken); // token column for backward compat
-            ps.setString(3, accessToken);
-            ps.setString(4, refreshToken);
+            // в базе — только SHA-256 токенов (TokenHash): дамп не даёт живых входов
+            ps.setString(2, com.pwp.core.auth.TokenHash.of(accessToken)); // token column for backward compat
+            ps.setString(3, com.pwp.core.auth.TokenHash.of(accessToken));
+            ps.setString(4, com.pwp.core.auth.TokenHash.of(refreshToken));
             ps.setString(5, sessionKey);
             ps.setString(6, hmacSecret);
             ps.setString(7, ip);
@@ -549,8 +550,8 @@ public class PlayerRepository {
         String sql = "SELECT hmac_secret FROM sessions WHERE (access_token = ? OR token = ?) AND expires_at > CURRENT_TIMESTAMP AND hmac_secret IS NOT NULL";
         try (Connection c = DatabaseManager.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setString(1, accessToken);
-            ps.setString(2, accessToken);
+            ps.setString(1, com.pwp.core.auth.TokenHash.of(accessToken));
+            ps.setString(2, com.pwp.core.auth.TokenHash.of(accessToken));
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) return rs.getString("hmac_secret");
             }
@@ -562,7 +563,7 @@ public class PlayerRepository {
         String sql = "SELECT hmac_secret FROM sessions WHERE refresh_token = ? AND expires_at > CURRENT_TIMESTAMP AND hmac_secret IS NOT NULL";
         try (Connection c = DatabaseManager.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setString(1, refreshToken);
+            ps.setString(1, com.pwp.core.auth.TokenHash.of(refreshToken));
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) return rs.getString("hmac_secret");
             }
@@ -575,8 +576,8 @@ public class PlayerRepository {
                     + "WHERE (s.access_token = ? OR s.token = ?) AND s.expires_at > CURRENT_TIMESTAMP";
         try (Connection c = DatabaseManager.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setString(1, accessToken);
-            ps.setString(2, accessToken);
+            ps.setString(1, com.pwp.core.auth.TokenHash.of(accessToken));
+            ps.setString(2, com.pwp.core.auth.TokenHash.of(accessToken));
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next() && !rs.getBoolean("is_banned")) {
                     return rs.getString("player_uuid");
@@ -590,8 +591,8 @@ public class PlayerRepository {
         String sql = "SELECT session_key FROM sessions WHERE (access_token = ? OR token = ?) AND expires_at > CURRENT_TIMESTAMP";
         try (Connection c = DatabaseManager.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setString(1, accessToken);
-            ps.setString(2, accessToken);
+            ps.setString(1, com.pwp.core.auth.TokenHash.of(accessToken));
+            ps.setString(2, com.pwp.core.auth.TokenHash.of(accessToken));
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) return rs.getString("session_key");
             }
@@ -605,12 +606,12 @@ public class PlayerRepository {
                     + "WHERE refresh_token = ? AND expires_at > CURRENT_TIMESTAMP";
         try (Connection c = DatabaseManager.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setString(1, newAccessToken);
-            ps.setString(2, newAccessToken);
-            ps.setString(3, newRefreshToken);
+            ps.setString(1, com.pwp.core.auth.TokenHash.of(newAccessToken));
+            ps.setString(2, com.pwp.core.auth.TokenHash.of(newAccessToken));
+            ps.setString(3, com.pwp.core.auth.TokenHash.of(newRefreshToken));
             ps.setString(4, newSessionKey);
             ps.setString(5, newHmacSecret);
-            ps.setString(6, refreshToken);
+            ps.setString(6, com.pwp.core.auth.TokenHash.of(refreshToken));
             return ps.executeUpdate() > 0;
         }
     }
@@ -620,7 +621,7 @@ public class PlayerRepository {
                     + "expires_at = DATE_ADD(CURRENT_TIMESTAMP, INTERVAL 7 DAY) WHERE access_token = ? AND expires_at > CURRENT_TIMESTAMP";
         try (Connection c = DatabaseManager.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setString(1, accessToken);
+            ps.setString(1, com.pwp.core.auth.TokenHash.of(accessToken));
             return ps.executeUpdate() > 0;
         }
     }
@@ -639,8 +640,8 @@ public class PlayerRepository {
         try (Connection c = DatabaseManager.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setString(1, playerUuid);
-            ps.setString(2, keepToken);
-            ps.setString(3, keepToken);
+            ps.setString(2, com.pwp.core.auth.TokenHash.of(keepToken));
+            ps.setString(3, com.pwp.core.auth.TokenHash.of(keepToken));
             return ps.executeUpdate();
         }
     }
@@ -809,7 +810,7 @@ public class PlayerRepository {
         try (Connection c = DatabaseManager.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setLong(1, accountId);
-            ps.setString(2, token);
+            ps.setString(2, com.pwp.core.auth.TokenHash.of(token));
             ps.executeUpdate();
         }
         return token;
@@ -833,7 +834,7 @@ public class PlayerRepository {
             try (PreparedStatement ps = c.prepareStatement("INSERT INTO auth_tokens (account_id, token, expires_at) "
                     + "VALUES (?, ?, DATE_ADD(CURRENT_TIMESTAMP, INTERVAL 1 DAY))")) {
                 ps.setLong(1, accountId);
-                ps.setString(2, token);
+                ps.setString(2, com.pwp.core.auth.TokenHash.of(token));
                 ps.executeUpdate();
             }
         }
@@ -849,7 +850,7 @@ public class PlayerRepository {
                 + "WHERE a.token = ? AND a.revoked = FALSE AND a.expires_at > CURRENT_TIMESTAMP";
         try (Connection c = DatabaseManager.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setString(1, token);
+            ps.setString(1, com.pwp.core.auth.TokenHash.of(token));
             try (ResultSet rs = ps.executeQuery()) {
                 if (!rs.next() || rs.getBoolean("is_banned")) return null;
                 String uuid = rs.getString(1);
@@ -870,7 +871,7 @@ public class PlayerRepository {
                 + "WHERE a.token = ?";
         try (Connection c = DatabaseManager.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setString(1, token);
+            ps.setString(1, com.pwp.core.auth.TokenHash.of(token));
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
                     boolean revoked = rs.getBoolean("revoked");
@@ -879,7 +880,7 @@ public class PlayerRepository {
                     // Update last_used
                     try (PreparedStatement up = c.prepareStatement(
                             "UPDATE auth_tokens SET last_used_at = CURRENT_TIMESTAMP WHERE token = ?")) {
-                        up.setString(1, token);
+                        up.setString(1, com.pwp.core.auth.TokenHash.of(token));
                         up.executeUpdate();
                     }
                     return mapPlayer(rs);
@@ -902,7 +903,7 @@ public class PlayerRepository {
         String sql = "UPDATE auth_tokens SET revoked = TRUE WHERE token = ?";
         try (Connection c = DatabaseManager.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setString(1, token);
+            ps.setString(1, com.pwp.core.auth.TokenHash.of(token));
             ps.executeUpdate();
         }
     }

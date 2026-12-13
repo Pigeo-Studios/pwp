@@ -71,6 +71,25 @@ public class MatchAllocator {
     /** Онлайн матча старше — не знаем реальной заполненности (core молчит): пускаем без очереди. */
     private static final long ONLINE_STALE_MS = 60_000L;
 
+    /**
+     * Кого уже отправили в матч и до какого времени (мс): повторное «Войти» того же игрока не занимает второе место
+     * (раньше каждый пакет делал {@code playerCount++} — один игрок «заполнял» матч до heartbeat; проверка безопасности
+     * 13.12). Ключ — «serverId|uuid».
+     */
+    private static final Map<String, Long> SENT = new ConcurrentHashMap<>();
+
+    private static final long SENT_TTL_MS = 30_000L;
+
+    /** Занять место до heartbeat — один раз на игрока за {@link #SENT_TTL_MS}. */
+    private static void countOnce(MatchInfo mi, ServerPlayer p) {
+        long now = GameClock.realMillis();
+        if (SENT.size() > 1024) SENT.values().removeIf(until -> until < now);
+        Long until = SENT.get(mi.serverId + "|" + p.getStringUUID());
+        if (until != null && until >= now) return;
+        SENT.put(mi.serverId + "|" + p.getStringUUID(), now + SENT_TTL_MS);
+        mi.playerCount++;
+    }
+
     private static int queueTicks;
 
     static int reservedSlots() {
@@ -108,7 +127,7 @@ public class MatchAllocator {
         boolean first = q.size() == 0 || q.position(player.getStringUUID()) == 1;
         if (free && first) {
             q.leave(player.getStringUUID());
-            mi.playerCount++; // до следующего heartbeat — чтобы не пустить лишних
+            countOnce(mi, player); // до следующего heartbeat — чтобы не пустить лишних
             connectPlayerToMatch(player, mi, TransferHosts.resolveTransferHost(player));
             return;
         }
@@ -132,7 +151,7 @@ public class MatchAllocator {
             q.leave(key);
             for (ServerPlayer p : group) {
                 q.leave(p.getStringUUID());
-                mi.playerCount++;
+                countOnce(mi, p);
                 connectPlayerToMatch(p, mi, TransferHosts.resolveTransferHost(p));
             }
             return;
@@ -197,7 +216,7 @@ public class MatchAllocator {
                     for (String member : com.pwp.lobby.party.PartyService.lobbyMembers(pid)) {
                         ServerPlayer p = server.getPlayerList().getPlayer(UUID.fromString(member));
                         if (p == null) continue;
-                        mi.playerCount++;
+                        countOnce(mi, p);
                         p.sendSystemMessage(
                                 Component.translatable("pwp_lobby.msg.queue_admitted")
                                         .withStyle(ChatFormatting.GREEN),
@@ -208,7 +227,7 @@ public class MatchAllocator {
                 }
                 ServerPlayer p = server.getPlayerList().getPlayer(UUID.fromString(id));
                 if (p == null) continue;
-                mi.playerCount++;
+                countOnce(mi, p);
                 p.sendSystemMessage(
                         Component.translatable("pwp_lobby.msg.queue_admitted").withStyle(ChatFormatting.GREEN), false);
                 connectPlayerToMatch(p, mi, TransferHosts.resolveTransferHost(p));
