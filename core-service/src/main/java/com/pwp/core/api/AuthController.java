@@ -295,12 +295,14 @@ public class AuthController {
             if (req.uuid == null || req.oldPassword == null || req.newPassword == null) {
                 ctx.json(ApiResponse.error("uuid, old_password and new_password required")); return;
             }
-            if (req.newPassword.length() < 8) {
-                ctx.json(ApiResponse.error("password must be at least 8 characters")); return;
-            }
             Player pl = PlayerRepository.findByUuid(req.uuid);
             if (pl == null) {
                 ctx.json(ApiResponse.error("player not found")); return;
+            }
+            // те же правила, что при регистрации (длина, не ник)
+            String passErr = com.pwp.core.auth.AccountRules.passwordError(req.newPassword, pl.nickname);
+            if (passErr != null) {
+                ctx.json(ApiResponse.error(passErr)); return;
             }
             String lockKey = lockKey(pl, null);
             if (lockedOut(ctx, lockKey)) return;
@@ -311,7 +313,11 @@ public class AuthController {
             succeeded(lockKey);
             String newHash = BCrypt.hashpw(req.newPassword, BCrypt.gensalt(12));
             PlayerRepository.updatePassword(req.uuid, newHash);
-            PlayerRepository.log(req.uuid, "change_password", com.pwp.core.auth.ClientIp.of(ctx), "password changed");
+            // остальные входы аккаунта закрываются: тот, кто знал старый пароль, выходит; текущая сессия остаётся
+            int closed = PlayerRepository.deleteOtherSessions(req.uuid, com.pwp.core.auth.AuthMiddleware.sessionToken(ctx));
+            PlayerRepository.revokeAllForAccount(pl.accountId);
+            PlayerRepository.log(req.uuid, "change_password", com.pwp.core.auth.ClientIp.of(ctx),
+                    "password changed, other sessions closed: " + closed);
             ctx.json(ApiResponse.ok("password changed"));
         });
 
@@ -335,9 +341,6 @@ public class AuthController {
                 if (req.uuid == null || req.newPassword == null) {
                     ctx.json(ApiResponse.error("uuid and new_password required")); return;
                 }
-                if (req.newPassword.length() < 8) {
-                    ctx.json(ApiResponse.error("password must be at least 8 characters")); return;
-                }
                 // Только после ОДОБРЕНИЯ заявки администратором (pending/любые другие — нельзя)
                 var approved = PlayerRepository.findApprovedReset(req.uuid);
                 if (approved == null) {
@@ -347,8 +350,15 @@ public class AuthController {
                 if (pl == null) {
                     ctx.json(ApiResponse.error("player not found")); return;
                 }
+                String passErr = com.pwp.core.auth.AccountRules.passwordError(req.newPassword, pl.nickname);
+                if (passErr != null) {
+                    ctx.json(ApiResponse.error(passErr)); return;
+                }
                 String newHash = BCrypt.hashpw(req.newPassword, BCrypt.gensalt(12));
                 PlayerRepository.updatePassword(req.uuid, newHash);
+                // пароль сброшен — значит, старый мог быть у чужого: закрываются все входы
+                PlayerRepository.deleteSessionsByUuid(req.uuid);
+                PlayerRepository.revokeAllForAccount(pl.accountId);
                 PlayerRepository.markResetUsed(approved.id);
                 PlayerRepository.log(req.uuid, "reset_password_set", com.pwp.core.auth.ClientIp.of(ctx), "new password set after reset approval");
                 ctx.json(ApiResponse.ok("password updated"));

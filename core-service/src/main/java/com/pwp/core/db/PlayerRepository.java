@@ -574,6 +574,26 @@ public class PlayerRepository {
         }
     }
 
+    /** Закрыть все сессии игрока, кроме той, что с токеном {@code keepToken} (null — все). Сколько закрыто. */
+    public static int deleteOtherSessions(String playerUuid, String keepToken) throws SQLException {
+        if (keepToken == null || keepToken.isEmpty()) {
+            String sql = "DELETE FROM sessions WHERE player_uuid = ?";
+            try (Connection c = DatabaseManager.getConnection();
+                 PreparedStatement ps = c.prepareStatement(sql)) {
+                ps.setString(1, playerUuid);
+                return ps.executeUpdate();
+            }
+        }
+        String sql = "DELETE FROM sessions WHERE player_uuid = ? AND NOT (access_token <=> ? OR token <=> ?)";
+        try (Connection c = DatabaseManager.getConnection();
+             PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, playerUuid);
+            ps.setString(2, keepToken);
+            ps.setString(3, keepToken);
+            return ps.executeUpdate();
+        }
+    }
+
     public static void deleteSessionsByUuid(String playerUuid) throws SQLException {
         String sql = "DELETE FROM sessions WHERE player_uuid = ?";
         try (Connection c = DatabaseManager.getConnection();

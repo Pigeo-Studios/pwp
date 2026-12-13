@@ -324,6 +324,25 @@ public class AuthMiddleware {
     private static final Gson GSON = new Gson();
 
     /** Access-токен лаунчера из заголовка {@code X-PWP-Access} (null — нет или мусор). */
+    /**
+     * Токен сессии лаунчера этого запроса: заголовок {@code X-PWP-Access} или поле {@code accessToken}/{@code
+     * access_token} тела; null — нет (запрос по ключу).
+     */
+    public static String sessionToken(Context ctx) {
+        String token = headerToken(ctx);
+        if (token != null) return token;
+        try {
+            String body = ctx.body();
+            if (body == null || body.isBlank() || !body.trim().startsWith("{")) return null;
+            JsonObject json = GSON.fromJson(body, JsonObject.class);
+            if (json.has("accessToken") && json.get("accessToken").isJsonPrimitive()) return json.get("accessToken").getAsString();
+            if (json.has("access_token") && json.get("access_token").isJsonPrimitive()) return json.get("access_token").getAsString();
+        } catch (RuntimeException e) {
+            log.debug("sessionToken: тело не JSON: {}", e.getMessage());
+        }
+        return null;
+    }
+
     static String headerToken(Context ctx) {
         String h = ctx.header("X-PWP-Access");
         if (h == null) return null;
