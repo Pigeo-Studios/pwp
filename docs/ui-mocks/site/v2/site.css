@@ -42,7 +42,7 @@ h1,h2,h3{font-family:var(--head);text-transform:uppercase;letter-spacing:.01em;l
 
 /* ── первый экран ── */
 .hero{position:relative;min-height:760px;display:flex;align-items:flex-end;overflow:hidden;isolation:isolate}
-.hero::before{content:"";position:absolute;inset:0;z-index:-2;background:url(img/hero.jpg) center 42%/cover;filter:saturate(.9) contrast(1.08)}
+.hero::before{content:"";position:absolute;inset:0;z-index:-2;background:url(img/hero.jpg) center 50%/cover;filter:saturate(.9) contrast(1.08)}
 .hero::after{content:"";position:absolute;inset:0;z-index:-1;
   background:linear-gradient(180deg,rgba(13,15,12,.72) 0%,rgba(13,15,12,0) 22%,rgba(13,15,12,.1) 48%,rgba(13,15,12,.9) 86%,var(--bg) 100%),
              linear-gradient(90deg,rgba(13,15,12,.78) 0%,rgba(13,15,12,.2) 55%,rgba(13,15,12,0) 100%)}
@@ -240,3 +240,11 @@ footer nav{display:flex;gap:22px}
 .col>.msgs{flex:1}
 .side .links{margin-top:18px;font-size:12.5px;color:var(--dim);display:flex;justify-content:space-between;gap:10px;white-space:nowrap}
 @media (max-width:760px){.hero .wrap{padding-top:96px}.strip,.modes,.tiles,.news,.podium{min-width:0}}
+
+/* значки из gen/icons (белые силуэты с альфой) */
+.ic{display:block;width:var(--s,24px);height:var(--s,24px);flex:none;object-fit:contain}
+.btn.acc .ic{filter:brightness(0)}
+.rail a .ic{opacity:.6}
+.rail a:hover .ic{opacity:1}
+.rail a.on .ic{filter:brightness(0);opacity:1}
+.step .ic{--s:28px}
