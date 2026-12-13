@@ -28,6 +28,8 @@ public class CoreServerMod {
             FMLJavaModLoadingContext.get().getModEventBus().addListener(this::commonSetup);
             MinecraftForge.EVENT_BUS.addListener(this::onRegisterCommands);
             MinecraftForge.EVENT_BUS.addListener(this::onLogout);
+            // online-mode=false — вход только с этого ПК (иначе любой войдёт под ником владельца с его op)
+            OfflineLoginGuard.init();
             com.pwp.coreserver.community.ReservedSlots.init();
             // действия персонала: панель F6 «Персонал», /pwp staff, журнал (docs/STAFF_PLAN.md §5)
             com.pwp.coreserver.staff.CoreStaffActions.register();

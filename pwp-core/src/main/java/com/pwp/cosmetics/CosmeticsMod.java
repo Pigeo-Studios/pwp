@@ -2,6 +2,8 @@ package com.pwp.cosmetics;
 
 import com.pwp.cosmetics.network.PacketCosmeticEquip;
 import com.pwp.cosmetics.network.PacketCosmeticEquipResult;
+import java.util.Optional;
+import net.minecraftforge.network.NetworkDirection;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 /** Косметика (часть pwp-core). Пакеты — в канале core ({@link com.pwp.coreclient.network.PacketHandler}). */
@@ -28,13 +30,15 @@ public class CosmeticsMod {
                 PacketCosmeticEquip.class,
                 PacketCosmeticEquip::encode,
                 PacketCosmeticEquip::decode,
-                PacketCosmeticEquip::handle);
+                PacketCosmeticEquip::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
         ch.registerMessage(
                 id++,
                 PacketCosmeticEquipResult.class,
                 PacketCosmeticEquipResult::encode,
                 PacketCosmeticEquipResult::decode,
-                PacketCosmeticEquipResult::handle);
+                PacketCosmeticEquipResult::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         return id;
     }
 }

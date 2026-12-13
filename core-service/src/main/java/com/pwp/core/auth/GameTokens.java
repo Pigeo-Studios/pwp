@@ -12,8 +12,8 @@ import com.pwp.core.db.PlayerRepository;
  * лаунчера и кабинета ищут токен в {@code sessions} (HMAC-секрет сессии лаунчера) или веб-сессию по cookie — игрового
  * токена там нет, и подписи у его владельца нет.
  *
- * <p>Совместимость: старый лаунчер отдаёт игре токен сессии аккаунта — authlib принимает и его, пока
- * {@code config.json → account.gameTokenOnly} выключена (по умолчанию). Включённая — только игровой токен.
+ * <p>Совместимость: лаунчер до 13.12 отдаёт игре токен сессии аккаунта — authlib принимает его, только если
+ * {@code config.json → account.gameTokenOnly} = false. По умолчанию (true) — только игровой токен.
  */
 public final class GameTokens {
     private GameTokens() {}

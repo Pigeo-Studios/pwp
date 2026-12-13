@@ -6,7 +6,9 @@ import com.pwp.coreclient.network.data.AdminAction;
 import com.pwp.coreclient.network.data.DataRequest;
 import com.pwp.coreclient.network.data.DataResponse;
 import com.pwp.coreclient.network.data.ModerationAction;
+import java.util.Optional;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraftforge.network.NetworkDirection;
 import net.minecraftforge.network.NetworkRegistry;
 import net.minecraftforge.network.simple.SimpleChannel;
 
@@ -37,20 +39,24 @@ public class PacketHandler {
     private static int id = 0;
 
     public static void register() {
+        // старые registerMessage — с направлением: Forge проверяет его до decode (без него сервер разбирал
+        // LobbyStatePacket от клиента — массив длиной из пакета; проверка безопасности 13.12)
         // S→C: переход на другой сервер (лобби ↔ матч)
         INSTANCE.registerMessage(
                 id++,
                 ConnectToServerPacket.class,
                 ConnectToServerPacket::encode,
                 ConnectToServerPacket::decode,
-                ConnectToServerPacket::handle);
+                ConnectToServerPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         // S→C: авторитетное состояние лобби для GUI
         INSTANCE.registerMessage(
                 id++,
                 LobbyStatePacket.class,
                 LobbyStatePacket::encode,
                 LobbyStatePacket::decode,
-                LobbyStatePacket::handle);
+                LobbyStatePacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         // Сеть v2 (record-DTO, проверка на сервере). Новые пакеты — только в конец.
         Net.Registrar v2 = new Net.Registrar(INSTANCE, id)
                 .c2s(JoinMatchServerPacket.class, JoinMatchServerPacket::encode, JoinMatchServerPacket::decode)

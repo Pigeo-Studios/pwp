@@ -29,6 +29,8 @@ public final class AccessPolicy {
             p("POST /api/v1/xp/add"),
             p("POST /api/v1/cosmetics/grant"),
             p("POST /api/v2/skins/grant"),
+            // владение скином не проверяет (проверка безопасности 13.12); вызывающих нет — только сервер
+            p("POST /api/v2/skins/(bind|unbind)"),
             p("POST /api/v1/player/(ban|save|create)"),
             p("POST /api/v1/match/save"),
             p("POST /api/v1/launcher/(ban|unban|warn|ban-check)"),

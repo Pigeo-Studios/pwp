@@ -69,7 +69,7 @@ public class CoreApplication {
         com.pwp.core.api.ApiErrors.install(app); // один формат ошибки {success:false,error} на /api/*
         com.pwp.core.metrics.Metrics.install(app); // замер времени — до авторизации, чтобы считать и отказы
         app.before("/api/*", ctx -> AuthMiddleware.handle(ctx, config.api));
-        app.before("/authlib/*", AuthMiddleware::limitBody); // тело authlib — килобайты, не 64 МБ
+        app.before("/authlib/*", AuthMiddleware::authlib); // тело — килобайты, лимит частоты по адресу
         // дашборд: сама страница данных не содержит, данные — /api/v1/admin/metrics по токену админа
         // сайт (этап 13): главная — публичные страницы на /api/v1/public, /admin/moderation — жалобы/баны/бэкап
         // (ключ вводится на странице, права — тот же verifyAdmin у /api/v1/admin/*)
@@ -125,7 +125,7 @@ public class CoreApplication {
         new AuthController(app, config);
         new com.pwp.core.api.AccountController(app); // аккаунт без Telegram (волна 2)
         // вход на сайт и личный кабинет (волна 2): cookie веб-сессии — Secure по настройке account.cookieSecure
-        com.pwp.core.auth.GameTokens.configure(config.account != null && config.account.gameTokenOnly);
+        com.pwp.core.auth.GameTokens.configure(config.account == null || config.account.gameTokenOnly);
         com.pwp.core.auth.WebAuth.configure(com.pwp.core.auth.WebAuth.DB,
                 config.account == null || config.account.cookieSecure);
         new com.pwp.core.api.WebController(app);
@@ -325,8 +325,11 @@ public class CoreApplication {
         public int perIpDay = com.pwp.api.security.AccountLimits.DEFAULT_PER_IP_DAY;
         public int perDevice = com.pwp.api.security.AccountLimits.DEFAULT_PER_DEVICE;
         public boolean cookieSecure = true;
-        /** true — authlib принимает только игровой токен ({@code GameTokens}); старые лаунчеры не войдут в игру. */
-        public boolean gameTokenOnly = false;
+        /**
+         * true (по умолчанию с 13.12) — authlib принимает только игровой токен ({@code GameTokens}): лаунчер 5.0 от
+         * 13.12 отдаёт игре его. false — и токен сессии аккаунта (лаунчеры до 13.12; токен виден в аргументах игры).
+         */
+        public boolean gameTokenOnly = true;
         /**
          * Защита регистрации на сайте и в лаунчере от ботов — сложность задачи {@code RegistrationPow} (бит нулей
          * SHA-256, до 24); 0 — без задачи (старые лаунчеры без неё не зарегистрируют).

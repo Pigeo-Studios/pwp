@@ -16,6 +16,7 @@ PWP — «Squad в Minecraft» (Forge 1.20.1: сборка против 47.3.0, 
 | Сервер одной командой, карта за 10 минут, правила `community` | `README.md` |
 | Развёртка на Linux-VPS с нуля (`setup.sh` → `upload.ps1` → `configure.sh` → `init-db.sh`, службы, консоль `/run/pwp/lobby.in`, копии БД) | `docs/VPS_DEPLOY.md`, `tools/vps/` |
 | Какой сервер брать, что мешает переезду (зашитый адрес, порты, RCON) | `docs/HOSTING_PLAN.md` |
+| Безопасность: модель угроз, найденные дыры, что сделать руками (Radmin, роутер, брандмауэр, DDoS) | `docs/SECURITY_REVIEW.md` |
 
 История решений и инцидентов — в git (`git log`, старые версии этого файла). Здесь только то, что нужно соблюдать.
 

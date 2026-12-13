@@ -1460,6 +1460,7 @@
     "pwp_core.admin.mod.history.type.teamkill": "тімкіл",
     "pwp_core.admin.mod.history.type.afk": "AFK",
     "pwp_core.reserved.full": "Матч заповнений — поверніться в лобі, там ви станете в чергу",
+    "pwp_core.offline.remote": "Сервер у режимі стенда (без перевірки акаунтів): увійти можна лише з комп’ютера сервера",
     "pwp_core.pause.hub": "Меню PWP",
     "pwp_core.hub.title": "Меню PWP",
     "pwp_core.hub.section.play": "Гра",

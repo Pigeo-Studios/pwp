@@ -10,6 +10,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 import net.minecraft.core.BlockPos;
@@ -55,7 +56,12 @@ public class PacketHandler {
             PROTOCOL_VERSION::equals,
             PROTOCOL_VERSION::equals);
 
-    // Регистрирует все пакеты мода с их кодеками и обработчиками
+    // Регистрирует все пакеты мода с их кодеками и обработчиками.
+    // Старые registerMessage — всегда с направлением (Optional.of(NetworkDirection…)): Forge проверяет его ДО decode, а
+    // без него клиент слал серверу «серверный» пакет и сервер разбирал его (new String[длина от клиента] — гигабайты,
+    // кэши клиента на сервере без чистки; проверка безопасности 13.12). Без направления — только пакеты, что ходят в
+    // обе
+    // стороны (PacketRemoveMarker, PacketRemovePath: в них только UUID).
     public static void register() {
         int id = 0;
         INSTANCE.registerMessage(
@@ -63,251 +69,344 @@ public class PacketHandler {
                 PacketSyncGameData.class,
                 PacketSyncGameData::encode,
                 PacketSyncGameData::decode,
-                PacketSyncGameData::handle);
+                PacketSyncGameData::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         INSTANCE.registerMessage(
-                id++, PacketSyncPoint.class, PacketSyncPoint::encode, PacketSyncPoint::decode, PacketSyncPoint::handle);
+                id++,
+                PacketSyncPoint.class,
+                PacketSyncPoint::encode,
+                PacketSyncPoint::decode,
+                PacketSyncPoint::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         INSTANCE.registerMessage(
-                id++, PacketDebugFill.class, PacketDebugFill::encode, PacketDebugFill::decode, PacketDebugFill::handle);
+                id++,
+                PacketDebugFill.class,
+                PacketDebugFill::encode,
+                PacketDebugFill::decode,
+                PacketDebugFill::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
                 id++,
                 PacketApplyMarker.class,
                 PacketApplyMarker::encode,
                 PacketApplyMarker::decode,
-                PacketApplyMarker::handle);
+                PacketApplyMarker::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
                 id++,
                 PacketSpawnGhost.class,
                 PacketSpawnGhost::encode,
                 PacketSpawnGhost::decode,
-                PacketSpawnGhost::handle);
+                PacketSpawnGhost::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         INSTANCE.registerMessage(
                 id++,
                 PacketBuildRequest.class,
                 PacketBuildRequest::encode,
                 PacketBuildRequest::decode,
-                PacketBuildRequest::handle);
+                PacketBuildRequest::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
-                id++, PacketToggleAim.class, PacketToggleAim::encode, PacketToggleAim::decode, PacketToggleAim::handle);
+                id++,
+                PacketToggleAim.class,
+                PacketToggleAim::encode,
+                PacketToggleAim::decode,
+                PacketToggleAim::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
                 id++,
                 PacketVehicleShoot.class,
                 PacketVehicleShoot::encode,
                 PacketVehicleShoot::decode,
-                PacketVehicleShoot::handle);
+                PacketVehicleShoot::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
                 id++,
                 PacketRequestAmmo.class,
                 PacketRequestAmmo::encode,
                 PacketRequestAmmo::decode,
-                PacketRequestAmmo::handle);
+                PacketRequestAmmo::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
                 id++,
                 PacketUpdateSpawner.class,
                 PacketUpdateSpawner::encode,
                 PacketUpdateSpawner::decode,
-                PacketUpdateSpawner::handle);
+                PacketUpdateSpawner::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
-                id++, PacketRecoil.class, PacketRecoil::encode, PacketRecoil::decode, PacketRecoil::handle);
+                id++,
+                PacketRecoil.class,
+                PacketRecoil::encode,
+                PacketRecoil::decode,
+                PacketRecoil::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         INSTANCE.registerMessage(
                 id++,
                 PacketSyncSquads.class,
                 PacketSyncSquads::encode,
                 PacketSyncSquads::new,
-                PacketSyncSquads::handle);
+                PacketSyncSquads::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         INSTANCE.registerMessage(
                 id++,
                 PacketTeamSelect.class,
                 PacketTeamSelect::encode,
                 PacketTeamSelect::decode,
-                PacketTeamSelect::handle);
+                PacketTeamSelect::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
-                id++, PacketSquadChat.class, PacketSquadChat::encode, PacketSquadChat::decode, PacketSquadChat::handle);
+                id++,
+                PacketSquadChat.class,
+                PacketSquadChat::encode,
+                PacketSquadChat::decode,
+                PacketSquadChat::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
                 id++,
                 PacketSyncMapPlayers.class,
                 PacketSyncMapPlayers::encode,
                 PacketSyncMapPlayers::decode,
-                PacketSyncMapPlayers::handle);
+                PacketSyncMapPlayers::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         INSTANCE.registerMessage(
                 id++,
                 PacketOpenKitEditor.class,
                 PacketOpenKitEditor::encode,
                 PacketOpenKitEditor::decode,
-                PacketOpenKitEditor::handle);
+                PacketOpenKitEditor::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
-                id++, PacketSaveKit.class, PacketSaveKit::encode, PacketSaveKit::decode, PacketSaveKit::handle);
+                id++,
+                PacketSaveKit.class,
+                PacketSaveKit::encode,
+                PacketSaveKit::decode,
+                PacketSaveKit::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
                 id++,
                 PacketRequestKitMenu.class,
                 PacketRequestKitMenu::encode,
                 PacketRequestKitMenu::decode,
-                PacketRequestKitMenu::handle);
+                PacketRequestKitMenu::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
                 id++,
                 PacketOpenPlayerKitMenu.class,
                 PacketOpenPlayerKitMenu::encode,
                 PacketOpenPlayerKitMenu::decode,
-                PacketOpenPlayerKitMenu::handle);
+                PacketOpenPlayerKitMenu::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         INSTANCE.registerMessage(
                 id++,
                 PacketRequestCrateAmmo.class,
                 PacketRequestCrateAmmo::encode,
                 PacketRequestCrateAmmo::decode,
-                PacketRequestCrateAmmo::handle);
+                PacketRequestCrateAmmo::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
                 id++,
                 PacketRequestKitData.class,
                 PacketRequestKitData::encode,
                 PacketRequestKitData::decode,
-                PacketRequestKitData::handle);
+                PacketRequestKitData::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
                 id++,
                 PacketSendKitData.class,
                 PacketSendKitData::encode,
                 PacketSendKitData::decode,
-                PacketSendKitData::handle);
+                PacketSendKitData::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         INSTANCE.registerMessage(
-                id++, PacketPasteKit.class, PacketPasteKit::encode, PacketPasteKit::decode, PacketPasteKit::handle);
+                id++,
+                PacketPasteKit.class,
+                PacketPasteKit::encode,
+                PacketPasteKit::decode,
+                PacketPasteKit::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
-                id++, PacketPasteTeam.class, PacketPasteTeam::encode, PacketPasteTeam::decode, PacketPasteTeam::handle);
+                id++,
+                PacketPasteTeam.class,
+                PacketPasteTeam::encode,
+                PacketPasteTeam::decode,
+                PacketPasteTeam::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
                 id++,
                 PacketDownedAction.class,
                 PacketDownedAction::encode,
                 PacketDownedAction::decode,
-                PacketDownedAction::handle);
+                PacketDownedAction::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
                 id++,
                 PacketSyncDownedState.class,
                 PacketSyncDownedState::encode,
                 PacketSyncDownedState::decode,
-                PacketSyncDownedState::handle);
+                PacketSyncDownedState::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         INSTANCE.registerMessage(
                 id++,
                 PacketSquadMarker.class,
                 PacketSquadMarker::encode,
                 PacketSquadMarker::decode,
-                PacketSquadMarker::handle);
+                PacketSquadMarker::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
                 id++,
                 PacketPlaceMapMarker.class,
                 PacketPlaceMapMarker::encode,
                 PacketPlaceMapMarker::decode,
-                PacketPlaceMapMarker::handle);
+                PacketPlaceMapMarker::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
                 id++,
                 PacketRadioAction.class,
                 PacketRadioAction::encode,
                 PacketRadioAction::decode,
-                PacketRadioAction::handle);
+                PacketRadioAction::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
                 id++,
                 PacketVoteAction.class,
                 PacketVoteAction::encode,
                 PacketVoteAction::decode,
-                PacketVoteAction::handle);
+                PacketVoteAction::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
                 id++,
                 PacketCaptureNotification.class,
                 PacketCaptureNotification::encode,
                 PacketCaptureNotification::decode,
-                PacketCaptureNotification::handle);
+                PacketCaptureNotification::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         INSTANCE.registerMessage(
-                id++, PacketPlacePing.class, PacketPlacePing::encode, PacketPlacePing::decode, PacketPlacePing::handle);
+                id++,
+                PacketPlacePing.class,
+                PacketPlacePing::encode,
+                PacketPlacePing::decode,
+                PacketPlacePing::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
                 id++,
                 PacketRequestCMD.class,
                 PacketRequestCMD::encode,
                 PacketRequestCMD::decode,
-                PacketRequestCMD::handle);
+                PacketRequestCMD::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
-                id++, PacketCMDVote.class, PacketCMDVote::encode, PacketCMDVote::decode, PacketCMDVote::handle);
+                id++,
+                PacketCMDVote.class,
+                PacketCMDVote::encode,
+                PacketCMDVote::decode,
+                PacketCMDVote::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
                 id++,
                 PacketConfirmArtStrike.class,
                 PacketConfirmArtStrike::encode,
                 PacketConfirmArtStrike::decode,
-                PacketConfirmArtStrike::handle);
+                PacketConfirmArtStrike::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
-                id++, PacketSyncMyKit.class, PacketSyncMyKit::encode, PacketSyncMyKit::decode, PacketSyncMyKit::handle);
+                id++,
+                PacketSyncMyKit.class,
+                PacketSyncMyKit::encode,
+                PacketSyncMyKit::decode,
+                PacketSyncMyKit::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         INSTANCE.registerMessage(
                 id++,
                 PacketOpenFactionKitEditor.class,
                 PacketOpenFactionKitEditor::encode,
                 PacketOpenFactionKitEditor::decode,
-                PacketOpenFactionKitEditor::handle);
+                PacketOpenFactionKitEditor::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
                 id++,
                 PacketSaveFactionKit.class,
                 PacketSaveFactionKit::encode,
                 PacketSaveFactionKit::decode,
-                PacketSaveFactionKit::handle);
+                PacketSaveFactionKit::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
                 id++,
                 PacketSaveFactionVehicle.class,
                 PacketSaveFactionVehicle::encode,
                 PacketSaveFactionVehicle::decode,
-                PacketSaveFactionVehicle::handle);
+                PacketSaveFactionVehicle::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
                 id++,
                 PacketVoiceActivity.class,
                 PacketVoiceActivity::encode,
                 PacketVoiceActivity::decode,
-                PacketVoiceActivity::handle);
+                PacketVoiceActivity::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         INSTANCE.registerMessage(
                 id++,
                 PacketRadioVoiceActivity.class,
                 PacketRadioVoiceActivity::encode,
                 PacketRadioVoiceActivity::decode,
-                PacketRadioVoiceActivity::handle);
+                PacketRadioVoiceActivity::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         INSTANCE.registerMessage(
                 id++,
                 PacketVoiceChannelState.class,
                 PacketVoiceChannelState::encode,
                 PacketVoiceChannelState::decode,
-                PacketVoiceChannelState::handle);
+                PacketVoiceChannelState::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
                 id++,
                 PacketOpenVictoryScreen.class,
                 PacketOpenVictoryScreen::encode,
                 PacketOpenVictoryScreen::decode,
-                PacketOpenVictoryScreen::handle);
+                PacketOpenVictoryScreen::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         INSTANCE.registerMessage(
                 id++,
                 PacketOpenSkinInventory.class,
                 PacketOpenSkinInventory::encode,
                 PacketOpenSkinInventory::decode,
-                PacketOpenSkinInventory::handle);
+                PacketOpenSkinInventory::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         INSTANCE.registerMessage(
                 id++,
                 PacketSyncPlayerSkin.class,
                 PacketSyncPlayerSkin::encode,
                 PacketSyncPlayerSkin::decode,
-                PacketSyncPlayerSkin::handle);
+                PacketSyncPlayerSkin::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         INSTANCE.registerMessage(
                 id++,
                 PacketVehicleDriveRequest.class,
                 PacketVehicleDriveRequest::encode,
                 PacketVehicleDriveRequest::decode,
-                PacketVehicleDriveRequest::handle);
+                PacketVehicleDriveRequest::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
                 id++,
                 PacketVehicleDriveAnswer.class,
                 PacketVehicleDriveAnswer::encode,
                 PacketVehicleDriveAnswer::decode,
-                PacketVehicleDriveAnswer::handle);
+                PacketVehicleDriveAnswer::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
                 id++,
                 PacketPlaceMarker.class,
                 PacketPlaceMarker::encode,
                 PacketPlaceMarker::decode,
-                PacketPlaceMarker::handle);
+                PacketPlaceMarker::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
                 id++,
                 PacketSyncMarker.class,
                 PacketSyncMarker::encode,
                 PacketSyncMarker::decode,
-                PacketSyncMarker::handle);
+                PacketSyncMarker::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         INSTANCE.registerMessage(
                 id++,
                 PacketRemoveMarker.class,
@@ -319,11 +418,22 @@ public class PacketHandler {
                 PacketSyncSpawners.class,
                 PacketSyncSpawners::encode,
                 PacketSyncSpawners::decode,
-                PacketSyncSpawners::handle);
+                PacketSyncSpawners::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         INSTANCE.registerMessage(
-                id++, PacketPlacePath.class, PacketPlacePath::encode, PacketPlacePath::decode, PacketPlacePath::handle);
+                id++,
+                PacketPlacePath.class,
+                PacketPlacePath::encode,
+                PacketPlacePath::decode,
+                PacketPlacePath::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
         INSTANCE.registerMessage(
-                id++, PacketSyncPath.class, PacketSyncPath::encode, PacketSyncPath::decode, PacketSyncPath::handle);
+                id++,
+                PacketSyncPath.class,
+                PacketSyncPath::encode,
+                PacketSyncPath::decode,
+                PacketSyncPath::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         INSTANCE.registerMessage(
                 id++,
                 PacketRemovePath.class,
@@ -335,13 +445,15 @@ public class PacketHandler {
                 PacketMainZoneState.class,
                 PacketMainZoneState::encode,
                 PacketMainZoneState::decode,
-                PacketMainZoneState::handle);
+                PacketMainZoneState::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         INSTANCE.registerMessage(
                 id++,
                 PacketNotification.class,
                 PacketNotification::encode,
                 PacketNotification::decode,
-                PacketNotification::handle);
+                PacketNotification::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         // Регистрируется ПОСЛЕДНИМ, чтобы не сдвигать индексы существующих пакетов
         // (клиенты со старым jar остаются совместимы до обновления).
         INSTANCE.registerMessage(
@@ -349,14 +461,16 @@ public class PacketHandler {
                 PacketVehicleStatus.class,
                 PacketVehicleStatus::encode,
                 PacketVehicleStatus::decode,
-                PacketVehicleStatus::handle);
+                PacketVehicleStatus::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         // Тоже в конец: деплой дронов (сервер -> клиент).
         INSTANCE.registerMessage(
                 id++,
                 PacketDroneDeployState.class,
                 PacketDroneDeployState::encode,
                 PacketDroneDeployState::decode,
-                PacketDroneDeployState::handle);
+                PacketDroneDeployState::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         // Сеть v2 (record-DTO, проверка на сервере). Новые пакеты — только в конец.
         com.pwp.api.net.Net.Registrar v2 = new com.pwp.api.net.Net.Registrar(INSTANCE, id);
         com.pigeostudios.pwp.warfare.squad.SquadPackets.register(v2);

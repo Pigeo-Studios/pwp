@@ -1460,6 +1460,7 @@
     "pwp_core.admin.mod.history.type.teamkill": "teamkill",
     "pwp_core.admin.mod.history.type.afk": "AFK",
     "pwp_core.reserved.full": "The match is full — return to the lobby, you will get a queue place",
+    "pwp_core.offline.remote": "The server is in test-stand mode (no account check): you can only join from the server computer",
     "pwp_core.pause.hub": "PWP menu",
     "pwp_core.hub.title": "PWP menu",
     "pwp_core.hub.section.play": "Play",

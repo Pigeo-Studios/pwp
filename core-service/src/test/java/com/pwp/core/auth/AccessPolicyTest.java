@@ -19,6 +19,8 @@ class AccessPolicyTest {
         assertFalse(AccessPolicy.serverOnly("POST", "/api/v1/launcher/web-code"));
         assertTrue(AccessPolicy.serverOnly("post", "/api/v1/xp/add"));
         assertTrue(AccessPolicy.serverOnly("POST", "/api/v2/skins/grant"));
+        assertTrue(AccessPolicy.serverOnly("POST", "/api/v2/skins/bind"));
+        assertTrue(AccessPolicy.serverOnly("POST", "/api/v2/skins/unbind"));
         assertTrue(AccessPolicy.serverOnly("POST", "/api/v1/match/save"));
         assertTrue(AccessPolicy.serverOnly("POST", "/api/v1/player/ban"));
         assertTrue(AccessPolicy.serverOnly("PUT", "/api/v1/kits/faction/usa/Rifleman"));
