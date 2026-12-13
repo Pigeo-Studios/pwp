@@ -171,7 +171,8 @@ class WebSessionTest {
 
     @Test
     void passwordGuessingHitsThePause() throws Exception {
-        String body = "{\"login\":\"NoSuchNick_" + System.nanoTime() + "\",\"password\":\"wrong-password\"}";
+        // ник по правилам (3–16 знаков): мусорный ник отсекается до счёта и паузы не получает
+        String body = "{\"login\":\"NoSuch" + (System.nanoTime() % 1_000_000_000L) + "\",\"password\":\"wrong-password\"}";
         String last = "";
         for (int i = 0; i < 6; i++) last = post("/api/v1/web/login", body, null, true, null).body();
         assertTrue(last.contains("too many failed attempts"), last);

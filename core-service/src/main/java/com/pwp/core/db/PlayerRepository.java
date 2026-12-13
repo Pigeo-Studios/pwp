@@ -641,6 +641,16 @@ public class PlayerRepository {
         return codeStr;
     }
 
+    /** Погасить все живые коды 2FA игрока (после TWOFA_MAX_WRONG неверных вводов — LoginGuard). */
+    public static void burn2faCodes(String playerUuid) throws SQLException {
+        try (Connection c = DatabaseManager.getConnection();
+             PreparedStatement ps = c.prepareStatement(
+                     "UPDATE twofa_codes SET used = TRUE WHERE player_uuid = ? AND used = FALSE")) {
+            ps.setString(1, playerUuid);
+            ps.executeUpdate();
+        }
+    }
+
     public static boolean validate2faCode(String playerUuid, String code) throws SQLException {
         String sql = "SELECT id FROM twofa_codes WHERE player_uuid = ? AND code = ? AND used = FALSE AND expires_at > CURRENT_TIMESTAMP ORDER BY id DESC LIMIT 1";
         try (Connection c = DatabaseManager.getConnection();
@@ -747,8 +757,14 @@ public class PlayerRepository {
         byte[] bytes = new byte[32];
         TOKEN_RNG.nextBytes(bytes);
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-        // Revoke any existing tokens for this account
-        revokeAllForAccount(accountId);
+        // Прежние токены не гасим: в auth_tokens лежат и игровые токены (GameTokens) — вход лаунчера на втором ПК
+        // выбивал бы игру на первом. Убираем только истёкшие и отозванные. «Выйти везде» и смена пароля гасят все.
+        try (Connection c = DatabaseManager.getConnection();
+             PreparedStatement ps = c.prepareStatement(
+                     "DELETE FROM auth_tokens WHERE account_id = ? AND (revoked = TRUE OR expires_at < NOW())")) {
+            ps.setLong(1, accountId);
+            ps.executeUpdate();
+        }
         // Insert new token
         String sql = "INSERT INTO auth_tokens (account_id, token, expires_at) VALUES (?, ?, DATE_ADD(CURRENT_TIMESTAMP, INTERVAL 7 DAY))";
         try (Connection c = DatabaseManager.getConnection();

@@ -185,13 +185,13 @@ public class MeController {
             ctx.json(was ? ApiResponse.ok("revoked") : ApiResponse.error("not_found"));
         });
 
-        // «выйти везде»: остальные веб-сессии, все лаунчеры, игровые токены; эта вкладка остаётся
+        // «выйти везде»: остальные веб-сессии, все лаунчеры, игровые токены; эта вкладка остаётся. С текущим паролем:
+        // вор с украденной cookie не выбьет хозяина
         app.post("/api/v1/me/sessions/revoke-all", ctx -> {
             Player me = me(ctx);
-            int web = AccountRepository.deleteWebSessions(me.uuid, WebAuth.sessionId(ctx));
-            PlayerRepository.deleteSessionsByUuid(me.uuid);
-            PlayerRepository.revokeAllForAccount(me.accountId);
-            PlayerRepository.log(me.uuid, "revoke_sessions", ClientIp.of(ctx), "all sessions revoked (site), web: " + web);
+            if (!passwordOk(ctx, me, raw(CommunityController.body(ctx.body()), "password"), "invalid login or password")) return;
+            int closed = Accounts.closeSessions(me, null, WebAuth.sessionId(ctx));
+            PlayerRepository.log(me.uuid, "revoke_sessions", ClientIp.of(ctx), "all sessions revoked (site), closed: " + closed);
             ctx.json(ApiResponse.ok("revoked"));
         });
 
@@ -208,9 +208,7 @@ public class MeController {
             if (!passwordOk(ctx, me, raw(o, "oldPassword"), "old password is incorrect")) return;
             PlayerRepository.updatePassword(me.uuid, BCrypt.hashpw(newPassword, BCrypt.gensalt(12)));
             // кто знал старый пароль — выходит отовсюду; эта вкладка остаётся
-            AccountRepository.deleteWebSessions(me.uuid, WebAuth.sessionId(ctx));
-            PlayerRepository.deleteSessionsByUuid(me.uuid);
-            PlayerRepository.revokeAllForAccount(me.accountId);
+            Accounts.closeSessions(me, null, WebAuth.sessionId(ctx));
             PlayerRepository.log(me.uuid, "change_password", ClientIp.of(ctx), "password changed on site, other sessions closed");
             ctx.json(ApiResponse.ok("password changed"));
         });
@@ -223,12 +221,15 @@ public class MeController {
             ctx.json(ApiResponse.ok(Map.of("recoveryCode", code)));
         });
 
+        // привязка Telegram — с текущим паролем: иначе вор с cookie (или чужая ссылка «Открыть сайт») привяжет свой
+        // Telegram и заберёт восстановление
         app.post("/api/v1/me/telegram", ctx -> {
             Player me = me(ctx);
             if (me.telegramId != null) {
                 ctx.json(ApiResponse.error("telegram already linked"));
                 return;
             }
+            if (!passwordOk(ctx, me, raw(CommunityController.body(ctx.body()), "password"), "invalid login or password")) return;
             String bot = botUrl();
             if (bot.isEmpty()) {
                 ctx.json(ApiResponse.error("bot not configured"));
@@ -241,20 +242,30 @@ public class MeController {
 
         app.post("/api/v1/me/2fa", ctx -> {
             Player me = me(ctx);
-            boolean on = bool(CommunityController.body(ctx.body()), "enabled");
+            JsonObject o = CommunityController.body(ctx.body());
+            boolean on = bool(o, "enabled");
             if (on && me.telegramId == null) {
                 ctx.json(ApiResponse.error("2fa requires telegram")); // код входа приходит в Telegram
                 return;
             }
+            // выключить 2FA — только с текущим паролем (cookie мало)
+            if (!on && !passwordOk(ctx, me, raw(o, "password"), "invalid login or password")) return;
             PlayerRepository.toggle2fa(me.uuid, on);
             PlayerRepository.log(me.uuid, "toggle_2fa", ClientIp.of(ctx), "2fa: " + on + " (site)");
             ctx.json(ApiResponse.ok(Map.of("enabled", on)));
         });
     }
 
+    /** Игрок по uuid. Шов для тестов. */
+    interface Lookup {
+        Player find(String uuid) throws Exception;
+    }
+
+    static volatile Lookup byUuid = PlayerRepository::findByUuid;
+
     /** Игрок веб-сессии. */
     private static Player me(Context ctx) throws Exception {
-        Player p = PlayerRepository.findByUuid(WebAuth.uuid(ctx));
+        Player p = byUuid.find(WebAuth.uuid(ctx));
         if (p == null) throw new io.javalin.http.UnauthorizedResponse("not logged in");
         return p;
     }
@@ -311,14 +322,18 @@ public class MeController {
 
     /** Пароль игрока верен (счёт LoginGuard); иначе ответ уже отправлен. */
     private static boolean passwordOk(Context ctx, Player me, String password, String error) throws Exception {
-        String key = LoginGuard.key(me, null);
-        if (LoginGuard.lockedOut(ctx, key)) return false;
-        if (me.passwordHash == null || password.isEmpty() || !BCrypt.checkpw(password, me.passwordHash)) {
-            LoginGuard.failed(key, me);
+        if (password == null || password.isEmpty() || password.length() > 256) {
+            ctx.json(ApiResponse.error("password required"));
+            return false;
+        }
+        LoginGuard.Attempt attempt = LoginGuard.begin(ctx, me, null);
+        if (attempt == null) return false;
+        if (me.passwordHash == null || !BCrypt.checkpw(password, me.passwordHash)) {
+            LoginGuard.failed(attempt);
             ctx.json(ApiResponse.error(error));
             return false;
         }
-        LoginGuard.succeeded(key);
+        LoginGuard.succeeded(attempt);
         return true;
     }
 

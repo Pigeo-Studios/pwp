@@ -69,6 +69,7 @@ public class CoreApplication {
         com.pwp.core.api.ApiErrors.install(app); // один формат ошибки {success:false,error} на /api/*
         com.pwp.core.metrics.Metrics.install(app); // замер времени — до авторизации, чтобы считать и отказы
         app.before("/api/*", ctx -> AuthMiddleware.handle(ctx, config.api));
+        app.before("/authlib/*", AuthMiddleware::limitBody); // тело authlib — килобайты, не 64 МБ
         // дашборд: сама страница данных не содержит, данные — /api/v1/admin/metrics по токену админа
         // сайт (этап 13): главная — публичные страницы на /api/v1/public, /admin/moderation — жалобы/баны/бэкап
         // (ключ вводится на странице, права — тот же verifyAdmin у /api/v1/admin/*)

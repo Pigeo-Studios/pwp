@@ -47,34 +47,55 @@ public final class Accounts {
         if (passErr != null) return Created.fail(passErr);
         boolean open = telegramId == null;
         long now = System.currentTimeMillis();
+        // адрес для лимита: IPv6 — сеть /64 (у абонента их миллиарды)
+        String ipGroup = com.pwp.api.security.LoginLockout.ipGroup(ip);
+        RegistrationGate.Ticket[] ticket = new RegistrationGate.Ticket[1];
         if (open) {
             CoreApplication.AccountConfig cfg = config();
             if (!cfg.openRegistration) return Created.fail("registration closed");
             if (!acceptPrivacy) return Created.fail("privacy policy not accepted");
-            List<String> onDevice = AccountRepository.accountsOnDevice(hwid);
-            String deny = AccountLimits.registerDeny(
-                    AccountRepository.registrationsFromIp(ip, now - 60 * 60_000L),
-                    AccountRepository.registrationsFromIp(ip, now - WebAccess.DAY_MS),
-                    onDevice.size(),
-                    cfg.limits());
+            // бронь до bcrypt: одновременные регистрации с одного адреса считаются вместе с идущими
+            String deny = GATE.reserve(ipGroup, hwid, cfg.limits(), ticket);
             if (deny != null) return Created.fail(deny);
         } else if (PlayerRepository.findByTelegramId(telegramId) != null) {
             return Created.fail("telegram account already registered");
         }
-        if (PlayerRepository.findByLogin(login) != null || PlayerRepository.findByNickname(login) != null) {
-            return Created.fail("login already taken");
+        try {
+            if (PlayerRepository.findByLogin(login) != null || PlayerRepository.findByNickname(login) != null) {
+                return Created.fail("login already taken");
+            }
+            String hash = BCrypt.hashpw(password, BCrypt.gensalt(12));
+            // новый uuid всегда; ник, занятый между проверкой и записью, — тоже «занят»
+            Player pl = PlayerRepository.register(UUID.randomUUID().toString(), login, login, email, hash, telegramId);
+            if (pl == null) return Created.fail("login already taken");
+            if (acceptPrivacy) PlayerRepository.acceptPrivacy(pl.uuid);
+            String code = open ? newRecoveryCode(pl.uuid) : null;
+            // бот — не считается в лимит IP (его IP — сервер ботов)
+            AccountRepository.recordRegistration(pl.uuid, via, open ? ipGroup : "", hwid, now);
+            PlayerRepository.log(pl.uuid, "register", ip, "registered via " + via);
+            return new Created(pl, code, null);
+        } finally {
+            GATE.release(ticket[0]);
         }
-        String hash = BCrypt.hashpw(password, BCrypt.gensalt(12));
-        // новый uuid всегда; ник, занятый между проверкой и записью, — тоже «занят»
-        Player pl = PlayerRepository.register(UUID.randomUUID().toString(), login, login, email, hash, telegramId);
-        if (pl == null) return Created.fail("login already taken");
-        if (acceptPrivacy) PlayerRepository.acceptPrivacy(pl.uuid);
-        String code = open ? newRecoveryCode(pl.uuid) : null;
-        // бот — не считается в лимит IP (его IP — сервер ботов)
-        AccountRepository.recordRegistration(pl.uuid, via, open ? ip : "", hwid, now);
-        PlayerRepository.log(pl.uuid, "register", ip, "registered via " + via);
-        return new Created(pl, code, null);
     }
+
+    /** Брони регистраций: лимиты адреса и устройства из базы плюс идущие регистрации. */
+    public static final RegistrationGate GATE = new RegistrationGate(new RegistrationGate.Counts() {
+        @Override
+        public int ipHour(String ipGroup) throws Exception {
+            return AccountRepository.registrationsFromIp(ipGroup, System.currentTimeMillis() - 60 * 60_000L);
+        }
+
+        @Override
+        public int ipDay(String ipGroup) throws Exception {
+            return AccountRepository.registrationsFromIp(ipGroup, System.currentTimeMillis() - WebAccess.DAY_MS);
+        }
+
+        @Override
+        public int device(String hwid) throws Exception {
+            return AccountRepository.accountsOnDevice(hwid).size();
+        }
+    });
 
     /** Выдать новый код восстановления (прежний перестаёт действовать); сам код — только в ответе. */
     public static String newRecoveryCode(String uuid) throws Exception {
@@ -92,18 +113,22 @@ public final class Accounts {
      */
     public static Recovered recover(io.javalin.http.Context ctx, String login, String code, String newPassword)
             throws Exception {
-        Player pl = login == null ? null : PlayerRepository.findByLogin(login.trim());
-        String key = LoginGuard.key(pl, login);
-        if (LoginGuard.lockedOut(ctx, key)) return new Recovered(null, null, true);
+        // ник не по правилам — такого аккаунта нет: ответ тот же, ключей в памяти не заводим
+        if (!LoginGuard.loginShapeOk(login) || code == null || code.length() > 64) {
+            return new Recovered(null, "invalid login or recovery code", false);
+        }
+        Player pl = PlayerRepository.findByLogin(login.trim());
+        LoginGuard.Attempt attempt = LoginGuard.begin(ctx, pl, login);
+        if (attempt == null) return new Recovered(null, null, true);
         String typed = WebAccess.normalizeRecovery(code);
         String hash = pl == null ? null : AccountRepository.recoveryHash(pl.uuid);
         if (pl == null || typed == null || hash == null || !BCrypt.checkpw(typed, hash)) {
-            LoginGuard.failed(key, pl);
+            LoginGuard.failed(attempt);
             return new Recovered(null, "invalid login or recovery code", false);
         }
+        LoginGuard.succeeded(attempt); // код верный — счёт не растёт, даже если пароль не подошёл по правилам
         String passErr = AccountRules.passwordError(newPassword, pl.nickname);
-        if (passErr != null) return new Recovered(null, passErr, false); // код верный — счёт не растёт
-        LoginGuard.succeeded(key);
+        if (passErr != null) return new Recovered(null, passErr, false);
         PlayerRepository.updatePassword(pl.uuid, BCrypt.hashpw(newPassword, BCrypt.gensalt(12)));
         closeAllSessions(pl);
         String fresh = newRecoveryCode(pl.uuid);
@@ -111,11 +136,53 @@ public final class Accounts {
         return new Recovered(fresh, null, false);
     }
 
+    /** Где лежат входы аккаунта. Шов для тестов. */
+    public interface Sessions {
+        /** Сессии лаунчера, кроме {@code keepToken} (null — все); сколько закрыто. */
+        int launcher(String uuid, String keepToken) throws Exception;
+
+        /** Веб-сессии сайта, кроме {@code keepId} (0 — все); сколько закрыто. */
+        int web(String uuid, long keepId) throws Exception;
+
+        /** Токены аккаунта в {@code auth_tokens}, в том числе игровые. */
+        void tokens(long accountId) throws Exception;
+    }
+
+    public static volatile Sessions sessions = new Sessions() {
+        @Override
+        public int launcher(String uuid, String keepToken) throws Exception {
+            return PlayerRepository.deleteOtherSessions(uuid, keepToken);
+        }
+
+        @Override
+        public int web(String uuid, long keepId) throws Exception {
+            return AccountRepository.deleteWebSessions(uuid, keepId);
+        }
+
+        @Override
+        public void tokens(long accountId) throws Exception {
+            PlayerRepository.revokeAllForAccount(accountId);
+        }
+    };
+
     /** Закрыть все входы аккаунта: лаунчер, сайт, игровые токены. */
     public static void closeAllSessions(Player pl) throws Exception {
-        PlayerRepository.deleteSessionsByUuid(pl.uuid);
-        AccountRepository.deleteWebSessions(pl.uuid, 0);
-        PlayerRepository.revokeAllForAccount(pl.accountId);
+        closeSessions(pl, null, 0);
+    }
+
+    /**
+     * Единственный путь закрыть входы аккаунта (проверка безопасности 13.12, п. 3): лаунчер, сайт и игровые токены —
+     * всегда вместе; можно оставить только ту сессию, из которой пришёл запрос. Новое «закрыть входы» — сюда, тест
+     * {@code SessionCloseTest} не пустит прямые удаления в обход.
+     *
+     * @return сколько сессий закрыто (лаунчер + сайт)
+     */
+    public static int closeSessions(Player pl, String keepLauncherToken, long keepWebSession) throws Exception {
+        Sessions s = sessions;
+        int n = s.launcher(pl.uuid, keepLauncherToken);
+        n += s.web(pl.uuid, keepWebSession);
+        s.tokens(pl.accountId);
+        return n;
     }
 
     /** Устройство пускает аккаунт в игру ({@code anticheat/init})? null — да, иначе причина игроку. */

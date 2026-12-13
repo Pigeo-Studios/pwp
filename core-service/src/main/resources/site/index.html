@@ -2379,7 +2379,8 @@ const ERR_ACC = {
   'registration closed': 'Регистрация на сайте сейчас закрыта — зарегистрируйтесь в Telegram-боте.',
   too_many_from_ip_hour: 'С вашего адреса уже заводили аккаунты в этот час — попробуйте позже.',
   too_many_from_ip_day: 'С вашего адреса сегодня уже заводили много аккаунтов — попробуйте завтра.',
-  too_many_on_device: 'На этом компьютере уже есть несколько аккаунтов PWP.',
+  too_many_on_device: 'На этом компьютере уже есть аккаунт PWP. Один игрок — один аккаунт. Если это ошибка — напишите в поддержку.',
+  'password required': 'Введите пароль от аккаунта — без него это действие недоступно.',
   'invalid login or recovery code': 'Ник или код восстановления не подходят.',
   'invalid or expired code': 'Код не подошёл или устарел.', 'uuid and code required': 'Введите код из Telegram.',
   'account is banned': 'Аккаунт заблокирован.', 'player not found or banned': 'Аккаунт не найден или заблокирован.',
@@ -2548,6 +2549,18 @@ function forgotForm(out) {
 }
 
 // «Открыть сайт» из лаунчера: #login/<код> → веб-сессия; код стирается из адреса до запроса
+function signedAs(nick) {
+  const bar = el('div', null, 'card br');
+  bar.style.cssText = 'position:fixed;left:50%;top:76px;transform:translateX(-50%);z-index:60;max-width:92vw;padding:14px 18px;display:flex;gap:14px;align-items:center;box-shadow:0 10px 40px #000a';
+  const t = el('div'); t.append(el('div', 'Вы вошли как', 'muted small'), el('div', nick, 'big'));
+  t.lastChild.style.cssText = 'font-size:22px;font-weight:700';
+  const out = el('button', 'Это не я — выйти', 'btn sm'); out.type = 'button';
+  out.onclick = async () => { await acc('web/logout', {}); ME = null; bar.remove(); setNavMe(); if (meStream) { meStream.close(); meStream = null; } loadHomeMe(); showMe(''); toast('Вы вышли'); };
+  const ok = el('button', 'Понятно', 'btn sm acc'); ok.type = 'button'; ok.onclick = () => bar.remove();
+  bar.append(t, out, ok); document.body.append(bar);
+  setTimeout(() => bar.remove(), 15000);
+}
+
 async function exchangeCode(code, sub) {
   // код сразу убираем из адреса и истории; вкладку кабинета — только из списка (плашка лаунчера «Привяжите Telegram» → security)
   const tab = ME_TABS.some(t => t[0] === sub) ? sub : '';
@@ -2557,6 +2570,8 @@ async function exchangeCode(code, sub) {
   if (!r.ok) toast('Ссылка из лаунчера устарела — войдите паролем или откройте сайт из лаунчера ещё раз');
   await loadAccount();
   show(hash);
+  // чужая ссылка из лаунчера открыла бы чужой аккаунт — показываем крупно, кем вошли
+  if (r.ok && ME) signedAs(ME.nickname);
 }
 
 const ME_TABS = [['overview', 'Обзор'], ['arsenal', 'Арсенал'], ['friends', 'Друзья'], ['clan', 'Клан'], ['tickets', 'Обращения'], ['security', 'Безопасность']];
@@ -2737,13 +2752,16 @@ async function meSecurity(box) {
   // Telegram и 2FA
   const tg = el('div', null, 'card br'); tg.append(el('h3', 'Telegram и код входа'));
   tg.append(el('p', ME.telegram ? 'Telegram привязан ✓ — в боте можно задать новый пароль и включить код входа.' : 'Telegram не привязан. С ним можно сменить забытый пароль в боте и включить код входа (2FA).', 'muted'));
+  // привязка Telegram и выключение кода входа — с паролем: одной cookie (или чужой ссылки из лаунчера) мало
+  const tp = field('Пароль от аккаунта — для привязки и выключения кода', 'password', {max: 128, ac: 'current-password'});
+  if (!ME.telegram || ME.twofa) tg.append(tp);
   if (!ME.telegram) {
     const b = el('button', 'Привязать Telegram', 'btn acc'); b.type = 'button';
-    b.onclick = async () => { const x = await acc('me/telegram', {}); if (!x.ok) { toast(accErr(x.error)); return; } window.open(x.data.url, '_blank', 'noopener'); toast('Нажмите «Старт» в боте — ссылка работает 15 минут'); };
+    b.onclick = async () => { const x = await acc('me/telegram', {password: tp.input.value}); tp.input.value = ''; if (!x.ok) { toast(accErr(x.error)); return; } window.open(x.data.url, '_blank', 'noopener'); toast('Нажмите «Старт» в боте — ссылка работает 15 минут'); };
     tg.append(b);
   }
   const fa = check('Код входа из Telegram при входе с нового адреса (2FA)'); fa.box.checked = !!ME.twofa; fa.box.disabled = !ME.telegram;
-  fa.box.onchange = async () => { const x = await acc('me/2fa', {enabled: fa.box.checked}); if (!x.ok) { fa.box.checked = !fa.box.checked; toast(accErr(x.error)); return; } ME.twofa = x.data.enabled; toast(ME.twofa ? 'Код входа включён' : 'Код входа выключен'); };
+  fa.box.onchange = async () => { const x = await acc('me/2fa', {enabled: fa.box.checked, password: tp.input.value}); tp.input.value = ''; if (!x.ok) { fa.box.checked = !fa.box.checked; toast(accErr(x.error)); return; } ME.twofa = x.data.enabled; toast(ME.twofa ? 'Код входа включён' : 'Код входа выключен'); meSecurity(box); };
   tg.append(fa);
   if (!ME.telegram) tg.append(el('div', 'Код входа приходит в Telegram — без привязки его не включить.', 'muted small'));
   two.append(tg);
@@ -2774,9 +2792,12 @@ async function meSecurity(box) {
     for (const s of r.data.launcher || []) {
       const row = el('div', null, 'arow'); row.append(el('div', '🎮 Лаунчер', 'an'), el('span', s.ip + ' · ' + when(s.lastSeen), 'muted small')); ss.append(row);
     }
-    const all = el('button', 'Выйти везде, кроме этой вкладки', 'btn sm'); all.type = 'button'; all.style.marginTop = '12px';
-    all.onclick = async () => { if (!confirm('Закрыть все входы: лаунчер, другие браузеры? Эта вкладка останется.')) return; const x = await acc('me/sessions/revoke-all', {}); toast(x.ok ? 'Все остальные входы закрыты' : accErr(x.error)); meSecurity(box); };
-    ss.append(all);
+    // «выйти везде» — с паролем: вор с украденной cookie не выбьет хозяина
+    const ap = field('Пароль от аккаунта', 'password', {max: 128, ac: 'current-password'});
+    const all = el('button', 'Выйти везде, кроме этой вкладки', 'btn sm');
+    const af = el('form', null, 'accf'); af.style.marginTop = '12px'; af.msg = el('div', null, 'fmsg'); af.append(ap, af.msg, all);
+    af.onsubmit = async e => { e.preventDefault(); say(af, ''); busy(all, true); const x = await acc('me/sessions/revoke-all', {password: ap.input.value}); busy(all, false); ap.input.value = ''; if (!x.ok) { say(af, accErr(x.error)); return; } toast('Все остальные входы закрыты: лаунчер, другие браузеры, запущенная игра'); meSecurity(box); };
+    ss.append(af);
   }
   box.append(ss);
 }

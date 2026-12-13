@@ -67,15 +67,20 @@ public class WebController {
                 ctx.json(ApiResponse.error("login and password required"));
                 return;
             }
-            Player pl = byLogin.find(login);
-            String key = LoginGuard.key(pl, login);
-            if (LoginGuard.lockedOut(ctx, key)) return;
-            if (pl == null || pl.passwordHash == null || !BCrypt.checkpw(password, pl.passwordHash)) {
-                LoginGuard.failed(key, pl);
+            // ник не по правилам — такого аккаунта нет: ответ тот же, ключей в памяти не заводим
+            if (!LoginGuard.loginShapeOk(login) || password.length() > 256) {
                 ctx.json(ApiResponse.error("invalid login or password"));
                 return;
             }
-            LoginGuard.succeeded(key);
+            Player pl = byLogin.find(login);
+            LoginGuard.Attempt attempt = LoginGuard.begin(ctx, pl, login);
+            if (attempt == null) return;
+            if (pl == null || pl.passwordHash == null || !BCrypt.checkpw(password, pl.passwordHash)) {
+                LoginGuard.failed(attempt);
+                ctx.json(ApiResponse.error("invalid login or password"));
+                return;
+            }
+            LoginGuard.succeeded(attempt);
             if (pl.isBanned && !PlayerRepository.isBanExpired(pl)) {
                 ctx.json(AuthController.banned(pl));
                 return;
@@ -90,7 +95,7 @@ public class WebController {
             }
             String ip = ClientIp.of(ctx);
             if (pl.launcher2faEnabled && pl.telegramId != null && !PlayerRepository.isIpTrusted(pl.uuid, ip)) {
-                String code = PlayerRepository.create2faCode(pl.uuid, ip);
+                String code = LoginGuard.issue2fa(pl.uuid, ip);
                 PlayerRepository.log(pl.uuid, "2fa_sent", ip, "2fa code sent (site)");
                 AuthController.send2faToTelegram(pl.telegramId, code);
                 ctx.json(ApiResponse.ok(Map.of("2fa_required", true, "uuid", pl.uuid)));
@@ -101,17 +106,14 @@ public class WebController {
 
         app.post("/api/v1/web/verify-2fa", ctx -> {
             JsonObject o = CommunityController.body(ctx.body());
-            String uuid = str(o, "uuid");
+            String uuid = LoginGuard.uuid(str(o, "uuid"));
             String code = str(o, "code");
-            if (uuid.isEmpty() || code.isEmpty()) {
+            if (uuid == null || code.isEmpty()) {
                 ctx.json(ApiResponse.error("uuid and code required"));
                 return;
             }
-            // 6 цифр: лимит по аккаунту (не только по IP), иначе перебор с разных адресов
-            if (!AuthMiddleware.checkIpRateLimit("web2fa:" + uuid.toLowerCase(Locale.ROOT), 5)) {
-                throw new io.javalin.http.TooManyRequestsResponse("rate limit exceeded");
-            }
-            if (!PlayerRepository.validate2faCode(uuid, code)) {
+            // 6 цифр: один счёт на аккаунт с лаунчером (LoginGuard), код гаснет после 5 неверных вводов
+            if (!LoginGuard.check2fa(uuid, code)) {
                 ctx.json(ApiResponse.error("invalid or expired code"));
                 return;
             }

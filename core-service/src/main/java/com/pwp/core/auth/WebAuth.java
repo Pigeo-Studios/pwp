@@ -106,7 +106,7 @@ public final class WebAuth {
     /** Проверка {@code /api/v1/me/*} (зовёт AuthMiddleware): сессия по cookie, для записи — заголовок и Origin. */
     public static void handle(Context ctx) {
         if (ctx.method() == HandlerType.OPTIONS) return;
-        if (!AuthMiddleware.checkIpRateLimit("me:" + ClientIp.of(ctx), ME_PER_MINUTE)) {
+        if (!AuthMiddleware.checkIpRateLimit("me:" + ClientIp.group(ctx), ME_PER_MINUTE)) {
             throw new TooManyRequestsResponse("Rate limit exceeded");
         }
         String token = ctx.cookie(COOKIE);
@@ -127,7 +127,7 @@ public final class WebAuth {
     /** Вход сайта {@code /api/v1/web/*}: лимит по IP; запись — с заголовком и без чужого Origin ({@code site}). */
     public static void handlePublic(Context ctx, boolean site) {
         if (ctx.method() == HandlerType.OPTIONS) return;
-        if (!AuthMiddleware.checkIpRateLimit("web:" + ClientIp.of(ctx), PUBLIC_PER_MINUTE)) {
+        if (!AuthMiddleware.checkIpRateLimit("web:" + ClientIp.group(ctx), PUBLIC_PER_MINUTE)) {
             throw new TooManyRequestsResponse("Rate limit exceeded");
         }
         if (site && writes(ctx)) requireSameSite(ctx);

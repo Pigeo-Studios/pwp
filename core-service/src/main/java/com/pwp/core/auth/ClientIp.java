@@ -22,6 +22,11 @@ public final class ClientIp {
         return last.isEmpty() || last.length() > 64 ? direct : last;
     }
 
+    /** Адрес для счётов и лимитов: IPv4 как есть, IPv6 — сеть /64 ({@code LoginLockout.ipGroup}). */
+    public static String group(Context ctx) {
+        return com.pwp.api.security.LoginLockout.ipGroup(of(ctx));
+    }
+
     /** true, если запрос пришёл напрямую с этой машины, а не через прокси (игровые серверы, боты). */
     public static boolean isLocalDirect(Context ctx) {
         return isLoopback(ctx.ip()) && (ctx.header("X-Forwarded-For") == null);

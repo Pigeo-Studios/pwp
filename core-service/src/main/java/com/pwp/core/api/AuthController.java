@@ -26,11 +26,18 @@ public class AuthController {
     private static final ConcurrentHashMap<String, RateBucket> loginBuckets = new ConcurrentHashMap<>();
     private static final ConcurrentHashMap<String, RateBucket> resetBuckets = new ConcurrentHashMap<>();
 
+    /** Игрок по логину. Шов для тестов. */
+    interface Lookup {
+        Player find(String login) throws Exception;
+    }
+
+    static volatile Lookup byLogin = PlayerRepository::findByLogin;
+
     public AuthController(Javalin app, CoreApplication.Config config) {
 
         // ── Check availability (rate-limited) ─────────────
         app.get("/api/v1/auth/check-login", ctx -> {
-            checkRateLimit(com.pwp.core.auth.ClientIp.of(ctx), "check", 30, config);
+            checkRateLimit(com.pwp.core.auth.ClientIp.group(ctx), "check", 30, config);
             String login = ctx.queryParam("login");
             String nickErr = com.pwp.core.auth.AccountRules.nickError(login);
             if (nickErr != null) {
@@ -42,7 +49,7 @@ public class AuthController {
         });
 
         app.get("/api/v1/auth/check-email", ctx -> {
-            checkRateLimit(com.pwp.core.auth.ClientIp.of(ctx), "check", 30, config);
+            checkRateLimit(com.pwp.core.auth.ClientIp.group(ctx), "check", 30, config);
             String email = ctx.queryParam("email");
             boolean taken = email != null && PlayerRepository.findByEmail(email) != null;
             ctx.json(ApiResponse.ok(Map.of("available", !taken)));
@@ -90,10 +97,7 @@ public class AuthController {
                 ctx.json(ApiResponse.error(passErr)); return;
             }
             PlayerRepository.updatePassword(pl.uuid, BCrypt.hashpw(req.newPassword, BCrypt.gensalt(12)));
-            if (req.revokeSessions) {
-                PlayerRepository.deleteSessionsByUuid(pl.uuid);
-                PlayerRepository.revokeAllForAccount(pl.accountId);
-            }
+            if (req.revokeSessions) com.pwp.core.auth.Accounts.closeAllSessions(pl); // лаунчер, сайт, игра
             PlayerRepository.log(pl.uuid, "tg_set_password", com.pwp.core.auth.ClientIp.of(ctx),
                     req.revokeSessions ? "new password via telegram, sessions revoked" : "new password via telegram");
             ctx.json(ApiResponse.ok(Map.of("login", pl.login == null ? pl.nickname : pl.login)));
@@ -113,20 +117,24 @@ public class AuthController {
 
         // ── Login (rate-limited per IP) ──────────────────
         app.post("/api/v1/auth/login", ctx -> {
-            checkRateLimit(com.pwp.core.auth.ClientIp.of(ctx), "login", 10, config);
+            checkRateLimit(com.pwp.core.auth.ClientIp.group(ctx), "login", 10, config);
             LoginReq req = ctx.bodyAsClass(LoginReq.class);
             if (req.login == null || req.password == null) {
                 ctx.json(ApiResponse.error("login and password required")); return;
             }
-            Player pl = PlayerRepository.findByLogin(req.login);
-            // перебор по аккаунту (не только по IP): несуществующий логин считается так же — ответ не отличается
-            String lockKey = lockKey(pl, req.login);
-            if (lockedOut(ctx, lockKey)) return;
-            if (pl == null || pl.passwordHash == null || !BCrypt.checkpw(req.password, pl.passwordHash)) {
-                failed(lockKey, pl);
+            // ник не по правилам — такого аккаунта нет: ответ тот же, ключей в памяти не заводим
+            if (!com.pwp.core.auth.LoginGuard.loginShapeOk(req.login) || req.password.length() > 256) {
                 ctx.json(ApiResponse.error("invalid login or password")); return;
             }
-            succeeded(lockKey);
+            Player pl = byLogin.find(req.login.trim());
+            // перебор: пара «аккаунт + адрес» и аккаунт целиком (LoginGuard); попытка засчитана до проверки
+            var attempt = com.pwp.core.auth.LoginGuard.begin(ctx, pl, req.login);
+            if (attempt == null) return;
+            if (pl == null || pl.passwordHash == null || !BCrypt.checkpw(req.password, pl.passwordHash)) {
+                com.pwp.core.auth.LoginGuard.failed(attempt);
+                ctx.json(ApiResponse.error("invalid login or password")); return;
+            }
+            com.pwp.core.auth.LoginGuard.succeeded(attempt);
             // Бан — после пароля: причину и срок видит только владелец аккаунта
             if (pl.isBanned) {
                 ctx.json(banned(pl)); return;
@@ -141,7 +149,7 @@ public class AuthController {
                     && !PlayerRepository.isIpTrusted(pl.uuid, clientIp);
 
             if (needs2fa) {
-                String code = PlayerRepository.create2faCode(pl.uuid, clientIp);
+                String code = com.pwp.core.auth.LoginGuard.issue2fa(pl.uuid, clientIp);
                 PlayerRepository.log(pl.uuid, "2fa_sent", clientIp, "2fa code sent"); // сам код в лог НЕ пишем
                 send2faToTelegram(pl.telegramId, code);
                 // telegram_id наружу не отдаём: лаунчеру и сайту нужен только uuid для verify-2fa, а это личные данные
@@ -174,17 +182,17 @@ public class AuthController {
 
         // ── Verify 2FA (rate-limited) ────────────────────
         app.post("/api/v1/auth/verify-2fa", ctx -> {
-            checkRateLimit(com.pwp.core.auth.ClientIp.of(ctx), "2fa", 10, config);
+            checkRateLimit(com.pwp.core.auth.ClientIp.group(ctx), "2fa", 10, config);
             Verify2faReq req = ctx.bodyAsClass(Verify2faReq.class);
             if (req.uuid == null || req.code == null) {
                 ctx.json(ApiResponse.error("uuid and code required")); return;
             }
-            // код из 6 цифр: кроме лимита по IP — лимит по аккаунту, иначе перебор с разных адресов
-            checkRateLimit(req.uuid.toLowerCase(java.util.Locale.ROOT), "2fa-uuid", 5, config);
-            if (!PlayerRepository.validate2faCode(req.uuid, req.code)) {
+            // код из 6 цифр: один счёт на аккаунт с сайтом (LoginGuard), код гаснет после 5 неверных вводов
+            String uuid2fa = com.pwp.core.auth.LoginGuard.uuid(req.uuid);
+            if (uuid2fa == null || !com.pwp.core.auth.LoginGuard.check2fa(uuid2fa, req.code.trim())) {
                 ctx.json(ApiResponse.error("invalid or expired code")); return;
             }
-            Player pl = PlayerRepository.findByUuid(req.uuid);
+            Player pl = PlayerRepository.findByUuid(uuid2fa);
             if (pl == null || pl.isBanned) {
                 ctx.json(ApiResponse.error("player not found or banned")); return;
             }
@@ -291,18 +299,17 @@ public class AuthController {
             if (passErr != null) {
                 ctx.json(ApiResponse.error(passErr)); return;
             }
-            String lockKey = lockKey(pl, null);
-            if (lockedOut(ctx, lockKey)) return;
-            if (pl.passwordHash == null || !BCrypt.checkpw(req.oldPassword, pl.passwordHash)) {
-                failed(lockKey, pl);
+            var attempt = com.pwp.core.auth.LoginGuard.begin(ctx, pl, null);
+            if (attempt == null) return;
+            if (pl.passwordHash == null || req.oldPassword == null || !BCrypt.checkpw(req.oldPassword, pl.passwordHash)) {
+                com.pwp.core.auth.LoginGuard.failed(attempt);
                 ctx.json(ApiResponse.error("old password is incorrect")); return;
             }
-            succeeded(lockKey);
+            com.pwp.core.auth.LoginGuard.succeeded(attempt);
             String newHash = BCrypt.hashpw(req.newPassword, BCrypt.gensalt(12));
             PlayerRepository.updatePassword(req.uuid, newHash);
             // остальные входы аккаунта закрываются: тот, кто знал старый пароль, выходит; текущая сессия остаётся
-            int closed = PlayerRepository.deleteOtherSessions(req.uuid, com.pwp.core.auth.AuthMiddleware.sessionToken(ctx));
-            PlayerRepository.revokeAllForAccount(pl.accountId);
+            int closed = com.pwp.core.auth.Accounts.closeSessions(pl, com.pwp.core.auth.AuthMiddleware.sessionToken(ctx), 0);
             PlayerRepository.log(req.uuid, "change_password", com.pwp.core.auth.ClientIp.of(ctx),
                     "password changed, other sessions closed: " + closed);
             ctx.json(ApiResponse.ok("password changed"));
@@ -344,8 +351,7 @@ public class AuthController {
                 String newHash = BCrypt.hashpw(req.newPassword, BCrypt.gensalt(12));
                 PlayerRepository.updatePassword(req.uuid, newHash);
                 // пароль сброшен — значит, старый мог быть у чужого: закрываются все входы
-                PlayerRepository.deleteSessionsByUuid(req.uuid);
-                PlayerRepository.revokeAllForAccount(pl.accountId);
+                com.pwp.core.auth.Accounts.closeAllSessions(pl);
                 PlayerRepository.markResetUsed(approved.id);
                 PlayerRepository.log(req.uuid, "reset_password_set", com.pwp.core.auth.ClientIp.of(ctx), "new password set after reset approval");
                 ctx.json(ApiResponse.ok("password updated"));
@@ -375,17 +381,20 @@ public class AuthController {
             if (req.login == null || req.password == null || req.telegramId == 0) {
                 ctx.json(ApiResponse.error("login, password and telegram_id required")); return;
             }
-            // проверка пароля: лимит по логину и по Telegram (ключ бота лимит по IP не проходит — иначе перебор)
-            checkRateLimit(req.login.toLowerCase(java.util.Locale.ROOT), "link-tg-login", 5, config);
-            checkRateLimit(String.valueOf(req.telegramId), "link-tg-id", 10, config);
-            Player pl = PlayerRepository.findByLogin(req.login);
-            String lockKey = lockKey(pl, req.login);
-            if (lockedOut(ctx, lockKey)) return;
-            if (pl == null || pl.passwordHash == null || !BCrypt.checkpw(req.password, pl.passwordHash)) {
-                failed(lockKey, pl);
+            if (!com.pwp.core.auth.LoginGuard.loginShapeOk(req.login) || req.password.length() > 256) {
                 ctx.json(ApiResponse.error("invalid login or password")); return;
             }
-            succeeded(lockKey);
+            // проверка пароля: лимит по логину и по Telegram (ключ бота лимит по IP не проходит — иначе перебор)
+            checkRateLimit(req.login.trim().toLowerCase(java.util.Locale.ROOT), "link-tg-login", 5, config);
+            checkRateLimit(String.valueOf(req.telegramId), "link-tg-id", 10, config);
+            Player pl = PlayerRepository.findByLogin(req.login.trim());
+            var attempt = com.pwp.core.auth.LoginGuard.begin(ctx, pl, req.login);
+            if (attempt == null) return;
+            if (pl == null || pl.passwordHash == null || !BCrypt.checkpw(req.password, pl.passwordHash)) {
+                com.pwp.core.auth.LoginGuard.failed(attempt);
+                ctx.json(ApiResponse.error("invalid login or password")); return;
+            }
+            com.pwp.core.auth.LoginGuard.succeeded(attempt);
             // Check if telegram already linked to another account
             Player existing = PlayerRepository.findByTelegramId(req.telegramId);
             if (existing != null && !existing.uuid.equals(pl.uuid)) {
@@ -506,11 +515,10 @@ public class AuthController {
             }
             try {
                 String uuid = PlayerRepository.findUuidByAccessToken(req.accessToken);
-                if (uuid != null) {
-                    PlayerRepository.deleteSessionsByUuid(uuid);
-                    // «выйти везде» гасит и игровые токены (GameTokens): запущенная игра больше не войдёт на сервер
-                    Player owner = PlayerRepository.findByUuid(uuid);
-                    if (owner != null) PlayerRepository.revokeAllForAccount(owner.accountId);
+                Player owner = uuid == null ? null : PlayerRepository.findByUuid(uuid);
+                if (owner != null) {
+                    // «выйти везде»: лаунчеры, сайт и игровые токены (запущенная игра больше не войдёт на сервер)
+                    com.pwp.core.auth.Accounts.closeAllSessions(owner);
                     PlayerRepository.log(uuid, "revoke_sessions", com.pwp.core.auth.ClientIp.of(ctx), "all sessions revoked");
                 }
                 ctx.json(ApiResponse.ok("sessions revoked"));
@@ -561,7 +569,7 @@ public class AuthController {
             if (pl.telegramId == null) {
                 ctx.json(ApiResponse.error("no telegram linked")); return;
             }
-            String code = PlayerRepository.create2faCode(pl.uuid, com.pwp.core.auth.ClientIp.of(ctx));
+            String code = com.pwp.core.auth.LoginGuard.issue2fa(pl.uuid, com.pwp.core.auth.ClientIp.of(ctx));
             PlayerRepository.log(pl.uuid, "2fa_external", com.pwp.core.auth.ClientIp.of(ctx), "2fa sent externally");
             send2faToTelegram(pl.telegramId, code);
             ctx.json(ApiResponse.ok(Map.of("sent", true)));
@@ -619,23 +627,6 @@ public class AuthController {
     }
 
     private static class RateBucket { long windowStart; int count; RateBucket(long n) { windowStart = n; } }
-
-    // перебор пароля по аккаунту — общий счёт LoginGuard (вход лаунчера и сайта, смена пароля, привязка, код)
-    private static String lockKey(Player pl, String login) {
-        return com.pwp.core.auth.LoginGuard.key(pl, login);
-    }
-
-    private static boolean lockedOut(io.javalin.http.Context ctx, String key) {
-        return com.pwp.core.auth.LoginGuard.lockedOut(ctx, key);
-    }
-
-    private static void failed(String key, Player pl) {
-        com.pwp.core.auth.LoginGuard.failed(key, pl);
-    }
-
-    private static void succeeded(String key) {
-        com.pwp.core.auth.LoginGuard.succeeded(key);
-    }
 
     public static class RegisterReq { public String login, email, password; public long telegramId; public boolean acceptPrivacy; }
     public static class TgSetPasswordReq { public long telegramId; public String newPassword; public boolean revokeSessions; }

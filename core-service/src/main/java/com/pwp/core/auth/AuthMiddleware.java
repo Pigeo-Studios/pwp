@@ -44,8 +44,31 @@ public class AuthMiddleware {
         "/launcher/files/"
     };
 
+    /** Потолок тела запросов входа и аккаунта: им хватает килобайт, а общий предел core — 64 МБ (кадры античита). */
+    public static final long SMALL_BODY_BYTES = 32 * 1024;
+    private static final String[] SMALL_BODY_PATHS = {
+        "/api/v1/auth/", "/api/v1/account/", "/api/v1/web/", "/api/v1/me", "/authlib/"
+    };
+
+    /**
+     * Маленькое тело для входа, аккаунта, сайта и authlib (проверка безопасности 13.12, п. 2): длиннее
+     * {@link #SMALL_BODY_BYTES} или без длины (chunked) — 413 до чтения тела.
+     */
+    public static void limitBody(Context ctx) {
+        String path = ctx.path();
+        for (String p : SMALL_BODY_PATHS) {
+            if (!path.startsWith(p)) continue;
+            long len = ctx.contentLength();
+            if (len > SMALL_BODY_BYTES || (len < 0 && ctx.header("Transfer-Encoding") != null)) {
+                throw new io.javalin.http.ContentTooLargeResponse("request body too large");
+            }
+            return;
+        }
+    }
+
     public static void handle(Context ctx, CoreApplication.ApiConfig apiConfig) {
         String path = ctx.path();
+        limitBody(ctx);
 
         // Сайт (волна 2): /api/v1/me/* — только веб-сессия по cookie (uuid из сессии), ни ключ, ни токен лаунчера;
         // вход сайта — без ключа, со своим лимитом по IP и защитой записи (WebAuth)
@@ -59,7 +82,7 @@ public class AuthMiddleware {
         }
         // Открытая регистрация и восстановление (волна 2): без ключа, со своим лимитом по IP
         if (path.startsWith("/api/v1/account/")) {
-            if (!checkIpRateLimit("account:" + ClientIp.of(ctx), ACCOUNT_PER_MINUTE)) {
+            if (!checkIpRateLimit("account:" + ClientIp.group(ctx), ACCOUNT_PER_MINUTE)) {
                 throw new TooManyRequestsResponse("Rate limit exceeded");
             }
             return;
