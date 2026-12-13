@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PWP — макет «Сообщества» v2</title>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<!-- Макет на выдуманных данных: слева люди, в центре переписка, справа карточка человека. Тот же каркас — у лаунчера. -->
+<header class="top solid">
+  <div class="wrap" style="max-width:none">
+    <a class="logo" href="home.html">P<b>W</b>P</a>
+    <nav class="nav">
+      <a href="home.html">Играть</a>
+      <a href="#">Новости</a>
+      <a class="on" href="#">Сообщество</a>
+      <a href="#">Гайды</a>
+    </nav>
+    <span class="sp"></span>
+    <span class="chip"><i class="dot"></i>На сайте</span>
+    <a class="btn" href="#"><span class="ava s" style="margin-left:-10px"><img class="px" src="img/patch_capture_3.png" alt=""></span>TestNick</a>
+  </div>
+</header>
+
+<div class="app">
+  <!-- узкая полоса разделов кабинета -->
+  <nav class="rail">
+    <a class="on" href="#" title="Люди и переписки"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span class="badge">3</span></a>
+    <a href="#" title="Клан"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3 4 6v6c0 4.5 3.2 7.7 8 9 4.8-1.3 8-4.5 8-9V6z"/></svg></a>
+    <a href="#" title="Профиль"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.2-4 4.3-6 8-6s6.800 2 8 6"/></svg></a>
+    <a href="#" title="Арсенал"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h13l5 3v2H10l-1 4H6l1-4H3z"/></svg></a>
+    <a href="#" title="Обращения"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v5M12 16.5v.5"/><circle cx="12" cy="12" r="9"/></svg></a>
+    <span style="flex:1"></span>
+    <a href="#" title="Безопасность"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></a>
+  </nav>
+
+  <!-- люди -->
+  <div class="col">
+    <div class="hd"><h2>Сообщество</h2><a class="btn sm" href="#">+ Друг</a></div>
+
+    <div class="party">
+      <div class="t"><span>Пати · 2 из 5</span><span class="mono" style="color:var(--muted)">K7QX</span></div>
+      <div class="slots">
+        <span class="slot me"><img class="px" src="img/patch_capture_3.png" alt=""></span>
+        <span class="slot"><img class="px" src="img/patch_medic_2.png" alt=""></span>
+        <span class="slot add">+</span><span class="slot add">+</span><span class="slot add">+</span>
+      </div>
+      <a class="btn acc sm" href="#" style="width:100%;justify-content:center">В бой вместе</a>
+    </div>
+
+    <div class="search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.500-3.500"/></svg>Найти игрока</div>
+
+    <div class="grp">Чаты</div>
+    <a class="row" href="#"><span class="who"><span class="emb" style="width:36px;height:36px;font-size:13px;border-radius:8px">ABC</span></span>
+      <div style="min-width:0"><div class="nm">Чат клана</div><div class="sub">Ranger: я в 20:00</div></div><span class="rt"><span class="unread">2</span></span></a>
+
+    <div class="grp">В сети · 4</div>
+    <a class="row on" href="#"><span class="who"><span class="ava s"><img class="px" src="img/patch_medic_2.png" alt=""></span><i class="dot"></i></span>
+      <div style="min-width:0"><div class="nm"><span class="tagc">[ABC]</span>Ranger</div><div class="sub">В лобби · в пати 2/5</div></div></a>
+    <a class="row" href="#"><span class="who"><span class="ava s"><img class="px" src="img/patch_lead_3.png" alt=""></span><i class="dot busy"></i></span>
+      <div style="min-width:0"><div class="nm"><span class="tagc">[ABC]</span>Lead</div><div class="sub">В бою · Тачмачка · Плацдарм</div></div><span class="rt"><span class="unread">1</span></span></a>
+    <a class="row" href="#"><span class="who"><span class="ava s"><img class="px" src="img/patch_at_3.png" alt=""></span><i class="dot"></i></span>
+      <div style="min-width:0"><div class="nm">Sniper_K</div><div class="sub">В лаунчере</div></div><span class="rt"><span class="pill g">Ищу пати</span></span></a>
+    <a class="row" href="#"><span class="who"><span class="ava s"><img class="px" src="img/patch_logi_1.png" alt=""></span><i class="dot"></i></span>
+      <div style="min-width:0"><div class="nm"><span class="tagc">[ABC]</span>Medic_Ann</div><div class="sub">На сайте</div></div></a>
+
+    <div class="grp">Не в сети · 2</div>
+    <a class="row" href="#" style="opacity:.6"><span class="who"><span class="ava s"><img class="px" src="img/patch_fob_2.png" alt=""></span><i class="dot off"></i></span>
+      <div style="min-width:0"><div class="nm">OldPal</div><div class="sub">был вчера</div></div></a>
+    <a class="row" href="#" style="opacity:.6"><span class="who"><span class="ava s"><img class="px" src="img/patch_defend_1.png" alt=""></span><i class="dot off"></i></span>
+      <div style="min-width:0"><div class="nm">Tanker</div><div class="sub">заявка отправлена</div></div><span class="rt"><span class="pill n">ждём</span></span></a>
+  </div>
+
+  <!-- переписка -->
+  <div class="chat col">
+    <div class="hd">
+      <div style="display:flex;align-items:center;gap:12px">
+        <span class="who"><span class="ava s"><img class="px" src="img/patch_medic_2.png" alt=""></span><i class="dot"></i></span>
+        <div><div class="nm"><span class="tagc">[ABC]</span>Ranger</div><div style="font-size:13px;color:var(--muted)">В лобби · в пати 2/5</div></div>
+      </div>
+      <div style="display:flex;gap:8px"><a class="btn sm" href="#">Профиль</a></div>
+    </div>
+    <div class="msgs">
+      <span class="day">Сегодня</span>
+      <div class="m"><span class="ava s"><img class="px" src="img/patch_medic_2.png" alt=""></span><div class="b"><div class="a"><b>Ranger</b> · 19:41 · из игры</div>Зайдёшь сегодня? Нужен второй в экипаж</div></div>
+      <div class="m me"><div class="b"><div class="a">19:43 · с сайта</div>Да, через 10 минут буду</div></div>
+      <div class="invite">
+        <span class="slots" style="margin:0"><span class="slot"><img class="px" src="img/patch_medic_2.png" alt=""></span></span>
+        <div><b>Ranger зовёт в пати</b><div style="font-size:13px;color:var(--muted)">1 из 5 · ждёт в лобби</div></div>
+        <a class="btn acc sm" href="#">Принять</a><a class="btn sm" href="#">Нет</a>
+      </div>
+      <span class="sys">Вы в пати Ranger</span>
+      <div class="m"><span class="ava s"><img class="px" src="img/patch_medic_2.png" alt=""></span><div class="b"><div class="a"><b>Ranger</b> · 19:46 · из игры</div>Беру БТР, ты наводчик</div></div>
+      <div class="m me"><div class="b"><div class="a">19:46 · с сайта</div>Принял, запускаю игру</div></div>
+    </div>
+    <div class="send"><div class="in">Сообщение для Ranger</div><a class="btn acc" href="#">Отправить</a></div>
+  </div>
+
+  <!-- карточка человека -->
+  <aside class="col side">
+    <div class="prof">
+      <span class="ava xl"><img class="px" src="img/patch_medic_2.png" alt=""></span>
+      <div class="nick"><span class="tagc" style="font-size:18px">[ABC]</span>Ranger</div>
+      <div class="where"><i class="dot"></i>В лобби</div>
+      <div class="tags"><span class="pill">в пати 2/5</span><span class="pill g">✓ проверен</span><span class="pill n">медик</span></div>
+    </div>
+    <div class="acts">
+      <a class="btn acc" href="#">В бой вместе</a><a class="btn" href="#">Профиль</a>
+    </div>
+    <div class="stats">
+      <div class="stat"><b>17</b><span>уровень</span></div>
+      <div class="stat"><b>312</b><span>подъёмов</span></div>
+      <div class="stat"><b>64%</b><span>побед</span></div>
+    </div>
+    <div class="lvl"><div class="l"><span>До 18 уровня</span><span class="mono">2 400 / 4 000</span></div><div class="bar"><i style="width:60%"></i></div></div>
+    <a class="clanc" href="#"><span class="emb">ABC</span><div><b>Alpha Bravo</b><div style="font-size:13px;color:var(--muted)">офицер · 6 бойцов · 4 в сети</div></div></a>
+    <div class="links"><a href="#">Заблокировать</a><a href="#">Убрать из друзей</a><a href="#">Пожаловаться</a></div>
+  </aside>
+</div>
+</body>
+</html>

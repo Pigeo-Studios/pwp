@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PWP — макет главной v2</title>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<!-- Макет на выдуманных данных. Картинки — кадры «Режиссёра» из игры; на живом сайте их заменят лучшие скриншоты. -->
+<header class="top">
+  <div class="wrap">
+    <a class="logo" href="#">P<b>W</b>P</a>
+    <nav class="nav">
+      <a class="on" href="#">Играть</a>
+      <a href="#">Новости</a>
+      <a href="community.html">Сообщество</a>
+      <a href="#">Гайды</a>
+    </nav>
+    <span class="sp"></span>
+    <a class="ico-btn" href="#" title="Найти игрока">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    </a>
+    <a class="btn" href="#">Войти</a>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="wrap">
+    <div>
+      <span class="chip"><i class="dot"></i>Сервер открыт · 14 в сети</span>
+      <h1>Squad<br><em>в Minecraft</em></h1>
+      <p class="lead">Отряды, техника и стройка. Побеждает команда, а не одиночка.</p>
+      <div class="cta">
+        <a class="btn acc big" href="#">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>
+          Играть бесплатно
+        </a>
+        <a class="btn big ghost" href="#">Как начать</a>
+      </div>
+      <div class="free">Лицензия Minecraft не нужна · лаунчер ставит всё сам</div>
+    </div>
+
+    <aside class="now">
+      <div class="t"><span>Сейчас идёт бой</span><span class="mono">18:42</span></div>
+      <div class="map">Тачмачка</div>
+      <div class="mode">«Плацдарм» · 14 из 20 игроков</div>
+      <div class="score">
+        <img class="px" src="img/flag_russia.png" alt="">
+        <span class="n b">212</span><i class="sep"></i><span class="n r">198</span>
+        <img class="px" src="img/flag_usa.png" alt="">
+      </div>
+      <div class="ppl">
+        <span class="faces">
+          <img class="px" src="img/patch_lead_3.png" alt=""><img class="px" src="img/patch_medic_2.png" alt=""><img class="px" src="img/patch_at_3.png" alt=""><img class="px" src="img/patch_crew_2.png" alt="">
+        </span>
+        Lead, Ranger и ещё 12 в бою
+      </div>
+    </aside>
+  </div>
+</section>
+
+<div class="steps">
+  <div class="wrap">
+    <div class="step"><span class="n">1</span><div><b>Создай аккаунт</b><span>ник и пароль — одна минута</span></div></div>
+    <div class="step"><span class="n">2</span><div><b>Скачай лаунчер</b><span>игру и моды поставит сам</span></div></div>
+    <div class="step"><span class="n">3</span><div><b>Нажми «Играть»</b><span>сервер подключится без IP</span></div></div>
+  </div>
+</div>
+
+<section class="s">
+  <div class="wrap">
+    <div class="sh"><div><div class="eyebrow">Что тебя ждёт</div><h2>Война, в которой нужен каждый</h2></div></div>
+    <div class="tiles">
+      <a class="tile" href="#"><img class="bg" src="img/tile_infantry.jpg" alt="">
+        <div><h3>Пехота</h3><p>Стрелок, медик, пулемётчик, гранатомётчик</p></div></a>
+      <a class="tile" href="#"><img class="bg" src="img/tile_vehicles.jpg" alt="">
+        <div><h3>Техника</h3><p>От грузовика до танка и вертолёта</p></div></a>
+      <a class="tile" href="#"><img class="bg" src="img/tile_squad.jpg" alt="">
+        <div><h3>Отряд</h3><p>Лидер, метки, ФОБы и общий план</p></div></a>
+    </div>
+  </div>
+</section>
+
+<section class="s">
+  <div class="wrap">
+    <div class="sh"><div><div class="eyebrow">Выбери сторону</div><h2>8 фракций · 5 режимов</h2></div><a class="more" href="#">Все гайды →</a></div>
+    <div class="strip">
+      <div class="fac"><img class="px" src="img/flag_russia.png" alt=""><b>Россия</b></div>
+      <div class="fac"><img class="px" src="img/flag_ukraine.png" alt=""><b>Украина</b></div>
+      <div class="fac"><img class="px" src="img/flag_usa.png" alt=""><b>США</b></div>
+      <div class="fac"><img class="px" src="img/flag_nato.png" alt=""><b>НАТО</b></div>
+      <div class="fac"><img class="px" src="img/flag_germany.png" alt=""><b>Германия</b></div>
+      <div class="fac"><img class="px" src="img/flag_pmc.png" alt=""><b>ЧВК</b></div>
+      <div class="fac"><img class="px" src="img/flag_militia.png" alt=""><b>Ополчение</b></div>
+      <div class="fac"><img class="px" src="img/flag_insurgency.png" alt=""><b>Повстанцы</b></div>
+    </div>
+    <div class="modes">
+      <div class="mode"><img class="px" src="img/mode_micro.png" alt=""><div><b>Плацдарм</b><span>до 20 игроков</span></div></div>
+      <div class="mode"><img class="px" src="img/mode_aas.png" alt=""><div><b>AAS</b><span>точки по порядку</span></div></div>
+      <div class="mode"><img class="px" src="img/mode_raas.png" alt=""><div><b>RAAS</b><span>точки вслепую</span></div></div>
+      <div class="mode"><img class="px" src="img/mode_invasion.png" alt=""><div><b>Invasion</b><span>штурм и оборона</span></div></div>
+      <div class="mode"><img class="px" src="img/mode_skirmish.png" alt=""><div><b>Стычка</b><span>быстрый бой</span></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="s">
+  <div class="wrap">
+    <div class="sh"><h2>Новости</h2><a class="more" href="#">Все новости →</a></div>
+    <div class="news">
+      <a class="card lg" href="#"><img class="ph" src="img/news1.jpg" alt=""><div class="in"><span class="d">6 декабря · обновление</span><h3>PWP готовится к закрытой бете</h3></div></a>
+      <a class="card" href="#"><img class="ph" src="img/news2.jpg" alt=""><div class="in"><span class="d">2 декабря · ивент</span><h3>Субботний бой 50 на 50</h3></div></a>
+      <a class="card" href="#"><img class="ph" src="img/news3.jpg" alt=""><div class="in"><span class="d">28 ноября · карта</span><h3>Новая карта «Крутой Яр»</h3></div></a>
+    </div>
+  </div>
+</section>
+
+<section class="s">
+  <div class="wrap">
+    <div class="sh"><div><div class="eyebrow">Неделя</div><h2>Лучшие бойцы</h2></div><a class="more" href="#">Весь топ →</a></div>
+    <div class="podium">
+      <a class="pod first" href="#"><span class="place">1</span><span class="ava"><img class="px" src="img/patch_lead_3.png" alt=""></span>
+        <div><div class="nick"><span class="tagc">[ABC]</span>Lead</div><div class="st">54 убийства · 18 побед · 31 подъём</div></div></a>
+      <a class="pod" href="#"><span class="place">2</span><span class="ava"><img class="px" src="img/patch_medic_2.png" alt=""></span>
+        <div><div class="nick"><span class="tagc">[ABC]</span>Medic_Ann</div><div class="st">12 убийств · 15 побед · 96 подъёмов</div></div></a>
+      <a class="pod" href="#"><span class="place">3</span><span class="ava"><img class="px" src="img/patch_at_3.png" alt=""></span>
+        <div><div class="nick">Sniper_K</div><div class="st">41 убийство · 11 побед · 7 танков</div></div></a>
+    </div>
+  </div>
+</section>
+
+<section class="final">
+  <div class="wrap">
+    <h2>Твой отряд уже собирается</h2>
+    <a class="btn acc big" href="#">Играть бесплатно</a>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span>Pigeo Studios · неофициальный проект, не связан с Mojang и Microsoft</span>
+    <nav><a href="#">Правила</a><a href="#">FAQ</a><a href="#">Статистика</a><a href="#">Банлист</a><a href="#">Discord</a><a href="#">Telegram</a></nav>
+  </div>
+</footer>
+</body>
+</html>
