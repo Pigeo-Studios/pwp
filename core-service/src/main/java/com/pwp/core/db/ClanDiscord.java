@@ -129,6 +129,16 @@ public final class ClanDiscord {
         }
         String t = sanitize(text);
         if (t.isEmpty()) return "empty";
+        // строка не из игры — правила core при входе (волна 3Б): очистка, мут из базы, частота, фильтр слов
+        try {
+            com.pwp.core.social.OffGameChat.Check check = com.pwp.core.social.OffGameChat.check(uuid, t, now);
+            if (!check.ok()) return check.deny();
+            t = check.text();
+        } catch (SQLException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new SQLException(e);
+        }
         ClanRepository.Posted p = ClanRepository.chat(uuid, name, t, "ds", now);
         return p.deny();
     }

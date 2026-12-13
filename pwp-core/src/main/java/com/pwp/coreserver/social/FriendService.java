@@ -319,7 +319,13 @@ public final class FriendService {
                         UUID from = parse(str(m, "from"));
                         ServerPlayer fp =
                                 from == null ? null : server.getPlayerList().getPlayer(from);
-                        deliverDm(t, fp, from, str(m, "fromName"), str(m, "text"));
+                        deliverDm(
+                                t,
+                                fp,
+                                from,
+                                str(m, "fromName"),
+                                str(m, "text"),
+                                com.pwp.coreclient.chat.ChatNet.sourceFlag(str(m, "source")));
                     }
                 }
             }
@@ -372,7 +378,13 @@ public final class FriendService {
 
     /** Входящее ЛС: автор на этом сервере — со стороной и аватаркой, иначе — по uuid и нику (вне матча). */
     private static void deliverDm(ServerPlayer to, ServerPlayer fromOnline, UUID fromUuid, String from, String text) {
-        if (fromOnline != null)
+        deliverDm(to, fromOnline, fromUuid, from, text, 0);
+    }
+
+    /** {@code flags} — откуда строка ({@code ChatNet.FLAG_SITE}/{@code FLAG_LAUNCHER}, волна 3Б). */
+    private static void deliverDm(
+            ServerPlayer to, ServerPlayer fromOnline, UUID fromUuid, String from, String text, int flags) {
+        if (fromOnline != null && flags == 0)
             com.pwp.coreserver.chat.ChatLines.send(to, com.pwp.api.chat.ChatChannel.DM_IN, fromOnline, text);
         else
             com.pwp.coreserver.chat.ChatLines.sendRemote(
@@ -382,7 +394,7 @@ public final class FriendService {
                     from,
                     text,
                     fromUuid == null ? null : com.pwp.coreserver.social.ClanService.infoOf(fromUuid),
-                    0);
+                    flags);
         ReportService.notice(to, Component.translatable("pwp_core.friend.toast.dm", from), "info");
         DataRequests.refresh(to, CHAT_TYPE);
     }

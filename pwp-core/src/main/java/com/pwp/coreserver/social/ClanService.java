@@ -510,10 +510,10 @@ public final class ClanService {
                     deliver(server, clanId, eventLine(str(m, "text")));
                     continue;
                 }
-                // строка игрока с другого сервера или из Discord — структурой, как свои (волна 3); из Discord — свой
-                // мат-фильтр сервера ещё раз (бот чистит, но правила сервера — здесь)
+                // строка игрока с другого сервера, сайта, лаунчера или из Discord — структурой, как свои (волна 3);
+                // не из игры её уже проверил core при входе (OffGameChat: мут, частота, фильтр слов — волна 3Б)
                 boolean ds = "ds".equals(source);
-                String text = ds ? ChatGuard.mask(str(m, "text")) : str(m, "text");
+                String text = str(m, "text");
                 UUID from = ds ? null : parseUuid(str(m, "uuid"));
                 for (ServerPlayer to : members(server, clanId))
                     com.pwp.coreserver.chat.ChatLines.sendRemote(
@@ -523,7 +523,7 @@ public final class ClanService {
                             str(m, "name"),
                             text,
                             clan,
-                            ds ? com.pwp.coreclient.chat.ChatNet.FLAG_DISCORD : 0);
+                            com.pwp.coreclient.chat.ChatNet.sourceFlag(source));
             }
             if (SENT.size() > 500) SENT.clear();
         });

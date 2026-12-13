@@ -227,7 +227,9 @@ public final class SocialSchema {
             "ALTER TABLE clan_requests ADD COLUMN message VARCHAR(80) NOT NULL DEFAULT ''",
             // вид клана (docs/CLAN_PARTY_STYLE_PLAN.md §4): TagStyle.encode и ClanEmblem.encode, пусто — как раньше
             "ALTER TABLE clans ADD COLUMN tag_style VARCHAR(40) NOT NULL DEFAULT ''",
-            "ALTER TABLE clans ADD COLUMN emblem VARCHAR(40) NOT NULL DEFAULT ''"
+            "ALTER TABLE clans ADD COLUMN emblem VARCHAR(40) NOT NULL DEFAULT ''",
+            // откуда ЛС (волна 3Б): '' — игра, site — сайт, launcher — лаунчер
+            "ALTER TABLE direct_messages ADD COLUMN source VARCHAR(8) NOT NULL DEFAULT ''"
         };
     }
 }

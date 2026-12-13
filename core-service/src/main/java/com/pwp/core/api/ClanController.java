@@ -475,7 +475,7 @@ public class ClanController {
         ctx.json(deny != null ? ApiResponse.error(deny) : ApiResponse.ok(data));
     }
 
-    private static List<Map<String, Object>> chatJson(List<ClanRepository.Chat> msgs) {
+    static List<Map<String, Object>> chatJson(List<ClanRepository.Chat> msgs) {
         List<Map<String, Object>> out = new ArrayList<>();
         for (ClanRepository.Chat c : msgs) {
             Map<String, Object> m = new LinkedHashMap<>();

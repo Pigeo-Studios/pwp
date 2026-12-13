@@ -1431,6 +1431,8 @@
     "pwp_core.chat.channel.dm_out": "DM →",
     "pwp_core.chat.channel.staff": "STAFF",
     "pwp_core.chat.nick_hover": "Profile and actions",
+    "pwp_core.chat.from.site": "website",
+    "pwp_core.chat.from.launcher": "launcher",
     "pwp_core.link.code": "Your Discord code: %s — open chat, click the code and paste it in Discord to our bot or on the PWP server (valid 10 minutes)",
     "pwp_core.link.copy": "Copy",
     "pwp_core.link.error": "Could not get a code — the server database is unavailable, try later",

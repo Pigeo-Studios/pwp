@@ -1431,6 +1431,8 @@
     "pwp_core.chat.channel.dm_out": "ПП →",
     "pwp_core.chat.channel.staff": "ПЕРСОНАЛ",
     "pwp_core.chat.nick_hover": "Профіль і дії",
+    "pwp_core.chat.from.site": "сайт",
+    "pwp_core.chat.from.launcher": "лаунчер",
     "pwp_core.link.code": "Ваш код для Discord: %s — відкрийте чат, натисніть на код і вставте в Discord боту або на сервері PWP (діє 10 хвилин)",
     "pwp_core.link.copy": "Скопіювати",
     "pwp_core.link.error": "Не вдалося отримати код — база сервера недоступна, спробуйте пізніше",

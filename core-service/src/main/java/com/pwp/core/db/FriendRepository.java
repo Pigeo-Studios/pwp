@@ -27,7 +27,8 @@ public final class FriendRepository {
 
     public record Req(long id, String from, String fromName, String to, String toName, long createdAt) {}
 
-    public record Dm(long id, String from, String fromName, String to, String text, long createdAt) {}
+    /** ЛС; {@code source} — откуда: пусто — игра, {@code site}, {@code launcher} (волна 3Б). */
+    public record Dm(long id, String from, String fromName, String to, String text, long createdAt, String source) {}
 
     private static SocialConfig cfg() {
         return SocialConfigStore.get();
@@ -273,7 +274,12 @@ public final class FriendRepository {
     public record Sent(String deny, long id) {}
 
     /** ЛС другу (текст уже прошёл фильтр чата на сервере игрока). */
-    public static synchronized Sent dm(String from, String fromName, String to, String text, long now)
+    public static Sent dm(String from, String fromName, String to, String text, long now) throws SQLException {
+        return dm(from, fromName, to, text, "", now);
+    }
+
+    /** То же с источником ({@code site}/{@code launcher} — текст уже прошёл {@code OffGameChat}). */
+    public static synchronized Sent dm(String from, String fromName, String to, String text, String source, long now)
             throws SQLException {
         String f = n(from), t = n(to);
         String clean = text == null ? "" : text.replaceAll("\\p{Cntrl}", " ").trim();
@@ -282,9 +288,11 @@ public final class FriendRepository {
             if (deny != null) return new Sent(deny, 0);
             long id;
             try (PreparedStatement ps = c.prepareStatement(
-                    "INSERT INTO direct_messages (from_uuid, to_uuid, from_name, text, created_at) VALUES (?, ?, ?, ?, ?)",
+                    "INSERT INTO direct_messages (from_uuid, to_uuid, from_name, text, created_at, source) VALUES (?, ?, ?, ?, ?, ?)",
                     Statement.RETURN_GENERATED_KEYS)) {
-                ClanRepository.bind(ps, new Object[] {f, t, ClanRepository.clip(fromName, 16), clean, now});
+                ClanRepository.bind(ps, new Object[] {
+                    f, t, ClanRepository.clip(fromName, 16), clean, now, source == null ? "" : source
+                });
                 ps.executeUpdate();
                 try (ResultSet rs = ps.getGeneratedKeys()) {
                     rs.next();
@@ -368,7 +376,8 @@ public final class FriendRepository {
                 rs.getString("from_name"),
                 rs.getString("to_uuid"),
                 rs.getString("text"),
-                rs.getLong("created_at"));
+                rs.getLong("created_at"),
+                rs.getString("source") == null ? "" : rs.getString("source"));
     }
 
     // ───────────────────────────── сводка ─────────────────────────────

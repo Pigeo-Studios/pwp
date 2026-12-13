@@ -64,6 +64,25 @@ public final class ChatPreviewScreen extends Screen {
                 ChatNet.FLAG_DISCORD));
         out.add(line(ChatChannel.DM_IN, "Golf", "в пати?", "", "", ChatRelation.NONE, "p:star", 0));
         out.add(line(ChatChannel.DM_OUT, "Golf", "да, зову", "", "", ChatRelation.NONE, "p:star", 0));
+        // волна 3Б: строки, написанные вне игры, — с пометкой источника
+        out.add(line(
+                ChatChannel.DM_IN,
+                "India",
+                "зайду через 5 минут",
+                "",
+                "",
+                ChatRelation.NONE,
+                "",
+                ChatNet.FLAG_LAUNCHER));
+        out.add(line(
+                ChatChannel.CLAN,
+                "Juliet",
+                "собираемся в 20:00",
+                "PWP",
+                clan,
+                ChatRelation.NONE,
+                "",
+                ChatNet.FLAG_SITE));
         out.add(line(ChatChannel.STAFF, "Hotel", "проверьте жалобу на Bravo", "", "", ChatRelation.NONE, "", 0));
         return out;
     }
@@ -77,7 +96,9 @@ public final class ChatPreviewScreen extends Screen {
             ChatRelation rel,
             String avatar,
             int flags) {
-        String uuid = flags != 0 ? "" : "00000000-0000-0000-0000-00000000000" + Math.abs(nick.hashCode() % 10);
+        String uuid = flags == ChatNet.FLAG_DISCORD
+                ? ""
+                : "00000000-0000-0000-0000-00000000000" + Math.abs(nick.hashCode() % 10);
         return new ChatNet.Line(ch.ordinal(), uuid, nick, text, tag, style, rel.ordinal(), avatar, flags);
     }
 

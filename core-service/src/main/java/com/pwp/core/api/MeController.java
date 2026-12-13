@@ -103,6 +103,9 @@ public class MeController {
         // ── друзья: те же правила и события, что в игре ──
         app.get("/api/v1/me/friends", ctx -> ctx.json(ApiResponse.ok(SocialController.friendsView(WebAuth.uuid(ctx)))));
 
+        // переписки вне игры (волна 3Б): ЛС друзей и чат клана — те же правила, что у игры (OffGameChat)
+        OffGameChatController.register(app, "/api/v1/me", WebAuth::uuid, "site");
+
         app.post("/api/v1/me/friends/request", ctx -> {
             Player me = me(ctx);
             JsonObject o = CommunityController.body(ctx.body());

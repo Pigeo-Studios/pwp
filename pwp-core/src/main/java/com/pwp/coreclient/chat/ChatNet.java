@@ -21,6 +21,20 @@ public final class ChatNet {
 
     /** Флаг {@link Line#flags}: строка клана из Discord. */
     public static final int FLAG_DISCORD = 1;
+    /** Флаги {@link Line#flags} (волна 3Б): строка написана на сайте / в лаунчере. */
+    public static final int FLAG_SITE = 2;
+
+    public static final int FLAG_LAUNCHER = 4;
+
+    /** Флаг по источнику строки core ({@code ds}, {@code site}, {@code launcher}; пусто — игра). */
+    public static int sourceFlag(String source) {
+        return switch (source == null ? "" : source) {
+            case "ds" -> FLAG_DISCORD;
+            case "site" -> FLAG_SITE;
+            case "launcher" -> FLAG_LAUNCHER;
+            default -> 0;
+        };
+    }
 
     /**
      * Строка чата: канал ({@link ChatChannel}), автор (uuid — пусто у Discord и консоли), текст, тег клана и его вид

@@ -136,6 +136,14 @@ public final class ClientChat {
                             HoverEvent.Action.SHOW_TEXT, Component.translatable("pwp_core.chat.nick_hover"))));
         }
         out.append(nick);
+        // откуда строка, если не из игры (волна 3Б): «· сайт», «· лаунчер»
+        String from = (line.flags() & ChatNet.FLAG_SITE) != 0
+                ? "site"
+                : (line.flags() & ChatNet.FLAG_LAUNCHER) != 0 ? "launcher" : null;
+        if (from != null)
+            out.append(Component.literal(" · ")
+                    .append(Component.translatable("pwp_core.chat.from." + from))
+                    .withStyle(s -> s.withColor(rgb(PWPTheme.Text.MUTED))));
         out.append(Component.literal(": ").withStyle(s -> s.withColor(rgb(PWPTheme.Text.MUTED))));
         int textColor = mention ? PWPTheme.Colors.ACCENT : PWPTheme.Text.BODY;
         out.append(Component.literal(line.text()).withStyle(s -> s.withColor(rgb(textColor))));

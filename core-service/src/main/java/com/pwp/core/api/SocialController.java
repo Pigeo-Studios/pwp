@@ -186,7 +186,7 @@ public class SocialController {
         });
     }
 
-    private static Map<String, Object> dmJson(FriendRepository.Dm d) {
+    static Map<String, Object> dmJson(FriendRepository.Dm d) {
         Map<String, Object> x = new LinkedHashMap<>();
         x.put("id", d.id());
         x.put("from", d.from());
@@ -194,6 +194,7 @@ public class SocialController {
         x.put("to", d.to());
         x.put("text", d.text());
         x.put("at", d.createdAt());
+        if (!d.source().isEmpty()) x.put("source", d.source()); // волна 3Б: сайт / лаунчер
         return x;
     }
 
@@ -212,7 +213,7 @@ public class SocialController {
         return targetUuid(o, "target");
     }
 
-    private static String targetUuid(JsonObject o, String field) throws java.sql.SQLException {
+    static String targetUuid(JsonObject o, String field) throws java.sql.SQLException {
         String raw = str(o, field);
         if (raw.length() == 36) return CommunityController.uuid(raw);
         Player p = CommunityController.byNickname(raw);
