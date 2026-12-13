@@ -90,10 +90,15 @@ public final class PartyController {
             reply(ctx, PartyHub.act(actor, str(o, "actorName"), str(o, "action"), o, true, System.currentTimeMillis()));
         });
 
-        app.get("/api/v1/me/party", ctx -> ctx.json(ApiResponse.ok(PartyHub.view(WebAuth.uuid(ctx), System.currentTimeMillis()))));
-        app.post("/api/v1/me/party/{action}", ctx -> {
-            String uuid = WebAuth.uuid(ctx);
-            Player me = players.byUuid(uuid);
+        personal(app, "/api/v1/me", WebAuth::uuid);
+        personal(app, "/api/v1/launcher/social", LauncherSocial::uuid);
+    }
+
+    /** Пати человека: кабинет сайта и лаунчер (волна 3Б K) — один обработчик, uuid только из сессии. */
+    static void personal(Javalin app, String prefix, java.util.function.Function<Context, String> uuidOf) {
+        app.get(prefix + "/party", ctx -> ctx.json(ApiResponse.ok(PartyHub.view(uuidOf.apply(ctx), System.currentTimeMillis()))));
+        app.post(prefix + "/party/{action}", ctx -> {
+            Player me = players.byUuid(uuidOf.apply(ctx));
             if (me == null) {
                 ctx.json(ApiResponse.error("not_found"));
                 return;

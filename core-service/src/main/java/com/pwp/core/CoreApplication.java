@@ -130,6 +130,7 @@ public class CoreApplication {
                 config.account == null || config.account.cookieSecure);
         new com.pwp.core.api.WebController(app);
         new com.pwp.core.api.MeController(app);
+        com.pwp.core.api.LauncherSocial.register(app); // «Сообщество» лаунчера (волна 3Б K)
         new AdminController(app);
         new NetworkController(app);
         new LauncherController(app);

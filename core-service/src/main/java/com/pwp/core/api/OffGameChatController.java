@@ -38,17 +38,9 @@ public final class OffGameChatController {
      * clan/chat}.
      */
     public static void register(Javalin app, String prefix, Function<Context, String> uuidOf, String source) {
-        app.get(prefix + "/dm/{other}", ctx -> {
-            String me = uuidOf.apply(ctx);
-            String other = CommunityController.uuid(ctx.pathParam("other"));
-            List<Map<String, Object>> out = new ArrayList<>();
-            for (FriendRepository.Dm d : FriendRepository.history(me, other, 50)) {
-                Map<String, Object> m = SocialController.dmJson(d);
-                m.put("mine", d.from().equalsIgnoreCase(me));
-                out.add(m);
-            }
-            ctx.json(ApiResponse.ok(out));
-        });
+        app.get(prefix + "/dm/{other}", ctx -> history(ctx, uuidOf.apply(ctx), ctx.pathParam("other")));
+        // то же с собеседником в query: сессии лаунчера AccessPolicy не даёт чужой uuid в пути
+        app.get(prefix + "/dm", ctx -> history(ctx, uuidOf.apply(ctx), ctx.queryParam("with")));
 
         app.post(prefix + "/dm", ctx -> {
             Player me = me(ctx, uuidOf);
@@ -105,6 +97,17 @@ public final class OffGameChatController {
             }
             ctx.json(ApiResponse.ok(Map.of("id", p.id(), "text", c.text())));
         });
+    }
+
+    private static void history(Context ctx, String me, String rawOther) throws Exception {
+        String other = CommunityController.uuid(rawOther == null ? "" : rawOther);
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (FriendRepository.Dm d : FriendRepository.history(me, other, 50)) {
+            Map<String, Object> m = SocialController.dmJson(d);
+            m.put("mine", d.from().equalsIgnoreCase(me));
+            out.add(m);
+        }
+        ctx.json(ApiResponse.ok(out));
     }
 
     private static Player me(Context ctx, Function<Context, String> uuidOf) throws Exception {

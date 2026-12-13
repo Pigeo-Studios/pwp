@@ -70,6 +70,8 @@ class PartyCoreTest {
             ctx.attribute(AuthMiddleware.AUTH_KIND, "web");
             ctx.attribute(AuthMiddleware.SESSION_UUID, ctx.header("X-Test-Uuid"));
         });
+        // сессия лаунчера (волна 3Б K): тот же заголовок теста
+        app.before("/api/v1/launcher/*", ctx -> ctx.attribute(AuthMiddleware.SESSION_UUID, ctx.header("X-Test-Uuid")));
         PartyController.routes(app);
         app.start(0);
         base = "http://127.0.0.1:" + app.port();
@@ -161,5 +163,33 @@ class PartyCoreTest {
     void serverRoutesNeedKey() {
         assertNotNull(AccessPolicy.denyReason("POST", "/api/v1/party/state", null, B));
         assertNotNull(AccessPolicy.denyReason("POST", "/api/v1/party/action", null, B));
+    }
+
+    @Test
+    void launcherAndSiteShareOneParty() throws Exception {
+        // B зовёт C из лаунчера, C принимает на сайте; лаунчер B видит C в составе
+        assertTrue(ok(post("/api/v1/launcher/social/party/invite", B, "{\"name\":\"Charlie\"}")));
+        assertTrue(ok(post("/api/v1/me/party/answer", C, "{\"accept\":true}")));
+        JsonObject v = JsonParser.parseString(http.send(
+                                HttpRequest.newBuilder(URI.create(base + "/api/v1/launcher/social/party"))
+                                        .header("X-Test-Uuid", B)
+                                        .build(),
+                                HttpResponse.BodyHandlers.ofString())
+                        .body())
+                .getAsJsonObject()
+                .getAsJsonObject("data");
+        assertEquals(2, v.getAsJsonObject("party").getAsJsonArray("members").size());
+        // без сессии лаунчера — отказ
+        assertFalse(ok(post("/api/v1/launcher/social/party/leave", null, "{}")));
+    }
+
+    @Test
+    void launcherSessionCannotReachForeignUuid() {
+        // история ЛС лаунчера — собеседник в query; в пути чужой uuid сессии не дают; чужой uuid в теле — тоже
+        assertNull(AccessPolicy.denyReason("GET", "/api/v1/launcher/social/dm", null, B));
+        assertEquals("foreign uuid", AccessPolicy.denyReason("GET", "/api/v1/launcher/social/dm/" + C, null, B));
+        assertEquals("foreign uuid",
+                AccessPolicy.denyReason("POST", "/api/v1/launcher/social/party/leave", "{\"uuid\":\"" + C + "\"}", B));
+        assertNull(AccessPolicy.denyReason("POST", "/api/v1/launcher/social/dm", "{\"to\":\"" + C + "\",\"text\":\"hi\"}", B));
     }
 }

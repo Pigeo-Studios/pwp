@@ -233,7 +233,11 @@ public class LauncherController {
             m.put("level", xp == null ? com.pwp.api.progress.LevelCurve.FIRST_LEVEL : xp.level);
             m.put("telegram", pl.telegramId != null);
             m.put("twofa", pl.launcher2faEnabled);
-            m.put("patch", com.pwp.core.db.PublicStatsRepository.badges(uuid).getOrDefault("patch", ""));
+            Map<String, String> badges = com.pwp.core.db.PublicStatsRepository.badges(uuid);
+            m.put("patch", badges.getOrDefault("patch", ""));
+            m.put("title", badges.getOrDefault("title", "")); // волна 3Б K: профиль во вкладке «Сообщество»
+            Map<String, String> tag = com.pwp.core.db.ClanRepository.tags(java.util.List.of(uuid));
+            m.put("clan", tag.getOrDefault(uuid, ""));
             m.put("avatar", PlayerRepository.avatar(uuid)); // волна 3: аватарка в шапке лаунчера
             ctx.json(ApiResponse.ok(m));
         });

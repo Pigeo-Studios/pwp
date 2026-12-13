@@ -101,7 +101,6 @@ public class MeController {
         });
 
         // ── друзья: те же правила и события, что в игре ──
-        app.get("/api/v1/me/friends", ctx -> ctx.json(ApiResponse.ok(SocialController.friendsView(WebAuth.uuid(ctx)))));
 
         // переписки вне игры (волна 3Б): ЛС друзей и чат клана — те же правила, что у игры (OffGameChat)
         OffGameChatController.register(app, "/api/v1/me", WebAuth::uuid, "site");
@@ -113,38 +112,7 @@ public class MeController {
             return passwordOk(ctx, me, raw(o, "password"), "invalid login or password");
         });
 
-        app.post("/api/v1/me/friends/request", ctx -> {
-            Player me = me(ctx);
-            JsonObject o = CommunityController.body(ctx.body());
-            ctx.json(SocialController.requestFriend(me.uuid, me.nickname, "", str(o, "target")));
-        });
-
-        app.post("/api/v1/me/friends/answer", ctx -> {
-            Player me = me(ctx);
-            JsonObject o = CommunityController.body(ctx.body());
-            SocialController.reply(ctx, SocialController.answerFriend(
-                    me.uuid, me.nickname, CommunityController.uuid(str(o, "from")), bool(o, "accept")));
-        });
-
-        app.post("/api/v1/me/friends/cancel", ctx -> SocialController.reply(ctx,
-                com.pwp.core.db.FriendRepository.cancel(WebAuth.uuid(ctx), target(ctx))));
-
-        app.post("/api/v1/me/friends/remove", ctx -> SocialController.reply(ctx,
-                com.pwp.core.db.FriendRepository.remove(WebAuth.uuid(ctx), target(ctx))));
-
-        app.post("/api/v1/me/friends/block", ctx -> {
-            String uuid = WebAuth.uuid(ctx);
-            JsonObject o = CommunityController.body(ctx.body());
-            Player t = CommunityController.byNickname(str(o, "target"));
-            if (t == null) {
-                ctx.json(ApiResponse.error("not_found"));
-                return;
-            }
-            SocialController.reply(ctx, com.pwp.core.db.FriendRepository.block(uuid, t.uuid, System.currentTimeMillis()));
-        });
-
-        app.post("/api/v1/me/friends/unblock", ctx -> SocialController.reply(ctx,
-                com.pwp.core.db.FriendRepository.unblock(WebAuth.uuid(ctx), target(ctx))));
+        friendRoutes(app, "/api/v1/me", WebAuth::uuid);
 
         // ── клан: вид с подсказкой кнопок (can/acts); дела — ClanController.cabinet, те же права, что в игре ──
         app.get("/api/v1/me/clan", ctx -> {
@@ -275,6 +243,47 @@ public class MeController {
     static volatile Lookup byUuid = PlayerRepository::findByUuid;
 
     /** Игрок веб-сессии. */
+    /**
+     * Друзья из кабинета сайта ({@code /api/v1/me}) и лаунчера ({@code /api/v1/launcher/social}, волна 3Б K): те же
+     * правила и события, что в игре; uuid — только из сессии.
+     */
+    static void friendRoutes(Javalin app, String prefix, java.util.function.Function<Context, String> uuidOf) {
+        app.get(prefix + "/friends", ctx -> ctx.json(ApiResponse.ok(SocialController.friendsView(uuidOf.apply(ctx)))));
+        app.post(prefix + "/friends/request", ctx -> {
+            Player me = player(uuidOf.apply(ctx));
+            JsonObject o = CommunityController.body(ctx.body());
+            ctx.json(SocialController.requestFriend(me.uuid, me.nickname, "", str(o, "target")));
+        });
+        app.post(prefix + "/friends/answer", ctx -> {
+            Player me = player(uuidOf.apply(ctx));
+            JsonObject o = CommunityController.body(ctx.body());
+            SocialController.reply(ctx, SocialController.answerFriend(
+                    me.uuid, me.nickname, CommunityController.uuid(str(o, "from")), bool(o, "accept")));
+        });
+        app.post(prefix + "/friends/cancel", ctx -> SocialController.reply(ctx,
+                com.pwp.core.db.FriendRepository.cancel(uuidOf.apply(ctx), target(ctx))));
+        app.post(prefix + "/friends/remove", ctx -> SocialController.reply(ctx,
+                com.pwp.core.db.FriendRepository.remove(uuidOf.apply(ctx), target(ctx))));
+        app.post(prefix + "/friends/block", ctx -> {
+            String uuid = uuidOf.apply(ctx);
+            JsonObject o = CommunityController.body(ctx.body());
+            Player t = CommunityController.byNickname(str(o, "target"));
+            if (t == null) {
+                ctx.json(ApiResponse.error("not_found"));
+                return;
+            }
+            SocialController.reply(ctx, com.pwp.core.db.FriendRepository.block(uuid, t.uuid, System.currentTimeMillis()));
+        });
+        app.post(prefix + "/friends/unblock", ctx -> SocialController.reply(ctx,
+                com.pwp.core.db.FriendRepository.unblock(uuidOf.apply(ctx), target(ctx))));
+    }
+
+    private static Player player(String uuid) throws Exception {
+        Player p = byUuid.find(uuid);
+        if (p == null) throw new io.javalin.http.UnauthorizedResponse("not logged in");
+        return p;
+    }
+
     private static Player me(Context ctx) throws Exception {
         Player p = byUuid.find(WebAuth.uuid(ctx));
         if (p == null) throw new io.javalin.http.UnauthorizedResponse("not logged in");
