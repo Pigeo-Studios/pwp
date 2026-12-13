@@ -1195,18 +1195,29 @@ async function start() {
   });
   if (!fromHash() && first) first.click();
 }
+// Вход паролем: сессия персонала — access_token из /auth/login (её ищет verifyAdminToken в sessions; authToken —
+// другой, игровой). С 2FA: первый «Войти» шлёт код в Telegram и запоминает, чей он; второй — сразу /auth/verify-2fa
+// (повторный /auth/login выпустил бы новый код и погасил введённый)
+let pending2fa = null;
+const post = async (path, body) => (await fetch(path, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)})).json();
 $('lGo').onclick = async () => {
-  const login = $('lLogin').value.trim(), password = $('lPass').value;
-  if (!login || !password) { say('Введите логин и пароль', false); return; }
+  const login = $('lLogin').value.trim(), password = $('lPass').value, code = $('l2fa');
   try {
-    let r = await (await fetch('/api/v1/auth/login', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({login, password})})).json();
-    if (r.success && r.data && r.data['2fa_required']) {
-      const code = $('l2fa'); code.style.display = '';
-      if (!code.value.trim()) { say('Код отправлен в Telegram — введите его и нажмите «Войти»', true); code.focus(); return; }
-      r = await (await fetch('/api/v1/auth/confirm-login', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({uuid: r.data.uuid, code: code.value.trim()})})).json();
+    let r;
+    if (pending2fa && pending2fa.login === login && code.value.trim()) {
+      r = await post('/api/v1/auth/verify-2fa', {uuid: pending2fa.uuid, code: code.value.trim()});
+      if (!r.success) { say(r.error || 'Код не подошёл', false); code.focus(); return; }
+    } else {
+      if (!login || !password) { say('Введите логин и пароль', false); return; }
+      r = await post('/api/v1/auth/login', {login, password});
+      if (r.success && r.data && r.data['2fa_required']) {
+        pending2fa = {login, uuid: r.data.uuid}; code.value = ''; code.style.display = '';
+        say('Код отправлен в Telegram — введите его и нажмите «Войти»', true); code.focus(); return;
+      }
     }
-    if (!r.success || !r.data || !r.data.authToken) { say(r.error || 'Вход не удался', false); return; }
-    token = r.data.authToken; $('lPass').value = ''; $('l2fa').value = ''; $('l2fa').style.display = 'none';
+    if (!r.success || !r.data || !r.data.access_token) { say(r.error || 'Вход не удался', false); return; }
+    token = r.data.access_token; pending2fa = null;
+    $('lPass').value = ''; code.value = ''; code.style.display = 'none';
     try { sessionStorage.setItem('pwpTok', token); } catch (e) {}
     say('', true); start();
   } catch (e) { say('core-service недоступен', false); }
