@@ -150,7 +150,7 @@ public class AnticheatController {
                 ctx.json(ApiResponse.ok(Map.of(
                     "allowed", false,
                     "launchToken", "",
-                    "reason", "Ваше устройство заблокировано системой защиты.")));
+                    "reason", "Это устройство заблокировано.")));
                 return;
             }
             // мультиаккаунт (решение 13.12, MultiAccount): второй аккаунт на устройстве или связь с баном — в игру не

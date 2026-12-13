@@ -1,7 +1,7 @@
 {
     "name": "takmachka",
     "displayName": "Takmachka",
-    "description": "Ожесточённые бои в районе села Такмачка. Лесистая местность с полями, фермами и разрушенной деревней на юге.",
+    "description": "Лес, поля и фермы вокруг села Такмачка. На юге разрушенная деревня.",
     "maxPlayers": 80,
     "minPlayers": 2,
     "image": "takmachka",

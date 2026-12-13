@@ -128,6 +128,7 @@ public final class TopHud {
     private final WHud.Clock matchClock = new WHud.Clock();
     private final WHud.Clock invasionClock = new WHud.Clock();
     private final WHud.Fmt needFmt = new WHud.Fmt(HUD + "point.need");
+    private final WHud.Fmt opensFmt = new WHud.Fmt(HUD + "point.opens");
     private final WHud.Fmt capturedFmt = new WHud.Fmt(HUD + "capture.captured");
     private final WHud.Fmt neutralizedFmt = new WHud.Fmt(HUD + "capture.neutralized");
     private final String[] cardinals = new String[CARDINAL_KEYS.length];
@@ -635,8 +636,10 @@ public final class TopHud {
         }
 
         if (needLine) {
-            needFmt.of(m.need);
-            HudDraw.text(g, font, needFmt.string(), pad, by + bh + HudTheme.PAD_Y + 1, HudTheme.LABEL, false);
+            boolean timer = m.need.charAt(0) == '@'; // сервер: таймер до открытия, не название точки
+            WHud.Fmt line = timer ? opensFmt : needFmt;
+            line.of(timer ? m.need.substring(1) : m.need);
+            HudDraw.text(g, font, line.string(), pad, by + bh + HudTheme.PAD_Y + 1, HudTheme.LABEL, false);
         }
         HudDraw.end(g);
     }
