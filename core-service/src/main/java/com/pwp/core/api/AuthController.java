@@ -135,12 +135,14 @@ public class AuthController {
                 ctx.json(ApiResponse.error("login and password required")); return;
             }
             Player pl = PlayerRepository.findByLogin(req.login);
-            if (pl == null) {
+            // перебор по аккаунту (не только по IP): несуществующий логин считается так же — ответ не отличается
+            String lockKey = lockKey(pl, req.login);
+            if (lockedOut(ctx, lockKey)) return;
+            if (pl == null || pl.passwordHash == null || !BCrypt.checkpw(req.password, pl.passwordHash)) {
+                failed(lockKey, pl);
                 ctx.json(ApiResponse.error("invalid login or password")); return;
             }
-            if (pl.passwordHash == null || !BCrypt.checkpw(req.password, pl.passwordHash)) {
-                ctx.json(ApiResponse.error("invalid login or password")); return;
-            }
+            succeeded(lockKey);
             // Бан — после пароля: причину и срок видит только владелец аккаунта
             if (pl.isBanned) {
                 ctx.json(banned(pl)); return;
@@ -300,9 +302,13 @@ public class AuthController {
             if (pl == null) {
                 ctx.json(ApiResponse.error("player not found")); return;
             }
+            String lockKey = lockKey(pl, null);
+            if (lockedOut(ctx, lockKey)) return;
             if (pl.passwordHash == null || !BCrypt.checkpw(req.oldPassword, pl.passwordHash)) {
+                failed(lockKey, pl);
                 ctx.json(ApiResponse.error("old password is incorrect")); return;
             }
+            succeeded(lockKey);
             String newHash = BCrypt.hashpw(req.newPassword, BCrypt.gensalt(12));
             PlayerRepository.updatePassword(req.uuid, newHash);
             PlayerRepository.log(req.uuid, "change_password", com.pwp.core.auth.ClientIp.of(ctx), "password changed");
@@ -373,12 +379,13 @@ public class AuthController {
             checkRateLimit(req.login.toLowerCase(java.util.Locale.ROOT), "link-tg-login", 5, config);
             checkRateLimit(String.valueOf(req.telegramId), "link-tg-id", 10, config);
             Player pl = PlayerRepository.findByLogin(req.login);
-            if (pl == null) {
+            String lockKey = lockKey(pl, req.login);
+            if (lockedOut(ctx, lockKey)) return;
+            if (pl == null || pl.passwordHash == null || !BCrypt.checkpw(req.password, pl.passwordHash)) {
+                failed(lockKey, pl);
                 ctx.json(ApiResponse.error("invalid login or password")); return;
             }
-            if (pl.passwordHash == null || !BCrypt.checkpw(req.password, pl.passwordHash)) {
-                ctx.json(ApiResponse.error("invalid login or password")); return;
-            }
+            succeeded(lockKey);
             // Check if telegram already linked to another account
             Player existing = PlayerRepository.findByTelegramId(req.telegramId);
             if (existing != null && !existing.uuid.equals(pl.uuid)) {
@@ -607,6 +614,47 @@ public class AuthController {
     }
 
     private static class RateBucket { long windowStart; int count; RateBucket(long n) { windowStart = n; } }
+
+    // ── Перебор пароля по аккаунту (правило — pwp-logic LoginLockout; состояние — в памяти core) ──
+    private static final ConcurrentHashMap<String, com.pwp.api.security.LoginLockout.State> lockouts = new ConcurrentHashMap<>();
+
+    /** Ключ счёта: аккаунт, а для несуществующего логина — сам логин (ответ одинаковый, перебор ников не помогает). */
+    private static String lockKey(Player pl, String login) {
+        if (pl != null) return "acct:" + pl.uuid;
+        return "login:" + (login == null ? "" : login.trim().toLowerCase(java.util.Locale.ROOT));
+    }
+
+    /** Пауза ещё идёт — ответ «попробуйте через N с» уже отправлен (пароль при этом не проверяется). */
+    private static boolean lockedOut(io.javalin.http.Context ctx, String key) {
+        long wait = com.pwp.api.security.LoginLockout.waitMs(lockouts.get(key), System.currentTimeMillis());
+        if (wait <= 0) return false;
+        ctx.json(ApiResponse.error("too many failed attempts, try again in "
+                + com.pwp.api.security.LoginLockout.waitSeconds(wait) + " s"));
+        return true;
+    }
+
+    private static void failed(String key, Player pl) {
+        long now = System.currentTimeMillis();
+        if (lockouts.size() > 10_000) {
+            lockouts.entrySet().removeIf(e -> e.getValue().fresh(now).fails() == 0);
+        }
+        com.pwp.api.security.LoginLockout.State s =
+                lockouts.compute(key, (k, old) -> com.pwp.api.security.LoginLockout.fail(old, now));
+        if (s.fails() == com.pwp.api.security.LoginLockout.FREE_FAILS) {
+            log.warn("Перебор пароля: {} неудач подряд по {}", s.fails(), key);
+            if (pl != null) {
+                try {
+                    PlayerRepository.log(pl.uuid, "login_locked", "", s.fails() + " failed attempts in a row");
+                } catch (java.sql.SQLException e) {
+                    log.warn("login_locked: запись в журнал не удалась", e);
+                }
+            }
+        }
+    }
+
+    private static void succeeded(String key) {
+        lockouts.remove(key);
+    }
 
     public static class RegisterReq { public String login, email, password; public long telegramId; public boolean acceptPrivacy; }
     public static class TgSetPasswordReq { public long telegramId; public String newPassword; public boolean revokeSessions; }
