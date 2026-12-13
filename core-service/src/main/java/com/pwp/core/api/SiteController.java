@@ -29,6 +29,8 @@ import java.util.Map;
  */
 public class SiteController {
     private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(SiteController.class);
+    /** Имя картинки оформления: без путей и точек сверх расширения — никакого выхода из /site/img. */
+    private static final java.util.regex.Pattern SITE_IMG = java.util.regex.Pattern.compile("[a-z0-9_]{1,40}\\.(webp|jpg|png)");
     static final PublicStats.Cached CACHE = new PublicStats.Cached(PublicStats.TTL_MS, System::currentTimeMillis);
     /** Гайды из jar: {@code guides/index.txt} + файлы (кладёт processResources из {@code ../guide}). */
     private static volatile Map<String, String> guides;
@@ -140,6 +142,25 @@ public class SiteController {
                 ctx.header("Cache-Control", "public, max-age=86400");
                 ctx.header("X-Content-Type-Options", "nosniff");
                 ctx.contentType("image/png").result(in.readAllBytes());
+            }
+        });
+
+        // картинки оформления сайта (главная, плитки, шапки страниц) — из ресурсов /site/img, имя — только [a-z0-9_]
+        app.get("/img/{file}", ctx -> {
+            String file = ctx.pathParam("file");
+            if (!SITE_IMG.matcher(file).matches()) {
+                ctx.status(404).result("not found");
+                return;
+            }
+            try (java.io.InputStream in = SiteController.class.getResourceAsStream("/site/img/" + file)) {
+                if (in == null) {
+                    ctx.status(404).result("not found");
+                    return;
+                }
+                ctx.header("Cache-Control", "public, max-age=604800");
+                ctx.header("X-Content-Type-Options", "nosniff");
+                ctx.contentType(file.endsWith(".webp") ? "image/webp" : file.endsWith(".png") ? "image/png" : "image/jpeg")
+                        .result(in.readAllBytes());
             }
         });
 

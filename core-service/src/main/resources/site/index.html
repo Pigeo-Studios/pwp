@@ -492,6 +492,32 @@ footer{border-top:1px solid var(--line);color:var(--muted);padding:34px 0 40px;f
 .foot a{color:var(--muted);text-decoration:none}.foot a:hover{color:var(--text)}
 .foot small{display:block;margin-top:8px;color:var(--dim)}
 
+/* ===== картинки оформления: GET /img/* (SiteController), исходники — docs/ui-mocks/site/v2/out ===== */
+#home .hero{position:relative;isolation:isolate;min-height:min(640px,calc(100vh - var(--head)));padding:72px 0 56px}
+#home .hero::before{content:"";position:absolute;z-index:-1;top:0;bottom:-48px;left:50%;width:100vw;transform:translateX(-50%);
+  background:linear-gradient(90deg,rgba(12,14,11,.9) 0%,rgba(12,14,11,.66) 36%,rgba(12,14,11,.06) 68%,rgba(12,14,11,.22) 100%),
+    linear-gradient(180deg,rgba(12,14,11,.25) 55%,var(--bg) 100%),url(/img/hero.webp) 68% 40%/cover no-repeat}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:14px}
+.tile{position:relative;isolation:isolate;aspect-ratio:16/11;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:var(--panel)}
+.tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;transition:transform .7s var(--ease)}
+.tile::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(10,12,9,0) 30%,rgba(10,12,9,.93) 100%)}
+.tile:hover img{transform:scale(1.05)}
+.tile .tx{position:absolute;left:20px;right:20px;bottom:16px}
+.tile h3{font-size:26px;margin:0 0 4px}
+.tile p{margin:0;color:#d9dbcf;font-size:14px;line-height:1.45}
+.pagehead{position:relative;isolation:isolate;padding:68px 0 30px}
+.pagehead::before{content:"";position:absolute;z-index:-1;top:0;bottom:0;left:50%;width:100vw;transform:translateX(-50%);
+  background:linear-gradient(90deg,rgba(12,14,11,.92) 0%,rgba(12,14,11,.6) 45%,rgba(12,14,11,.18) 100%),
+    linear-gradient(180deg,rgba(12,14,11,.1) 35%,var(--bg) 100%),var(--ph,url(/img/bg_base.webp)) center 45%/cover no-repeat}
+#start,#rules,#faq,#bans{--ph:url(/img/bg_base.webp)}
+#guides,#stats{--ph:url(/img/bg_canyon.webp)}
+#news{--ph:url(/img/bg_march.webp)}
+#online,#match,#tournaments{--ph:url(/img/bg_assault.webp)}
+#clans{--ph:url(/img/tile_squad.webp)}
+#top{--ph:url(/img/tile_vehicles.webp)}
+#me,#player{--ph:url(/img/bg_camp.webp)}
+@media (max-width:1000px){.tiles{grid-template-columns:1fr}#home .hero{min-height:0}}
+
 @media (max-width:1060px){
   .path{grid-template-columns:repeat(2,1fr)}
   .step:nth-child(2)::after{display:none}
@@ -653,10 +679,12 @@ footer{border-top:1px solid var(--line);color:var(--muted);padding:34px 0 40px;f
 
     <div class="block">
       <div class="bhead reveal"><div><span class="kicker">почему PWP</span><h2 style="margin-top:10px">Тактика, а не кликер</h2></div></div>
+      <div class="tiles">
+        <div class="tile reveal"><img src="/img/tile_infantry.webp" alt="" loading="lazy" style="object-position:50% 35%"><div class="tx"><h3>Пехота</h3><p>Стрелок, медик, пулемётчик, гранатомётчик. Нок и подъём, деплой — только после смерти.</p></div></div>
+        <div class="tile reveal d1"><img src="/img/tile_vehicles.webp" alt="" loading="lazy" style="object-position:22% 50%"><div class="tx"><h3>Техника</h3><p>От грузовика снабжения до БТР, танков и вертолётов — по дивизиям фракций.</p></div></div>
+        <div class="tile reveal d2"><img src="/img/tile_squad.webp" alt="" loading="lazy" style="object-position:45% 50%"><div class="tx"><h3>Отряд</h3><p>Лидер, метки, ралли и ФОБы. Точку берут вместе — один в поле не воин.</p></div></div>
+      </div>
       <div class="grid3">
-        <div class="card feat reveal"><span class="ico"><svg class="ic"><use href="#i-squad"/></svg></span><div><h3>Командная игра</h3><p>Отряд, лидер, роли: стрелок, медик, пулемётчик, гранатомётчик. Один в поле не воин — точку берут вместе.</p></div></div>
-        <div class="card feat reveal d1"><span class="ico"><svg class="ic"><use href="#i-flag"/></svg></span><div><h3>Как в Squad</h3><p>Тикеты, точки, нок и медики, ралли и ФОБы. Деплой — только после смерти.</p></div></div>
-        <div class="card feat reveal d2"><span class="ico"><svg class="ic"><use href="#i-truck"/></svg></span><div><h3>Техника</h3><p>Грузовик снабжения и MRAP, а в больших режимах — БТР, танки и вертолёты по дивизиям фракций.</p></div></div>
         <div class="card feat reveal"><span class="ico"><svg class="ic"><use href="#i-scale"/></svg></span><div><h3>Под любой онлайн</h3><p>1–5 игроков — разминка, с 6 — бой «Плацдарм» до 20, больше народу — большие режимы.</p></div></div>
         <div class="card feat reveal d1"><span class="ico"><svg class="ic"><use href="#i-star"/></svg></span><div><h3>Честный вклад</h3><p>Опыт за подъёмы, захват, подвоз и стройку — не только за убийства. Задания недели — одни на всех.</p></div></div>
         <div class="card feat reveal d2"><span class="ico"><svg class="ic"><use href="#i-box"/></svg></span><div><h3>Без возни</h3><p>Один лаунчер ставит игру и моды. Ничего не нужно настраивать руками.</p></div></div>
