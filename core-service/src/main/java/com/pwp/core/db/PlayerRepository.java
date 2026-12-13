@@ -300,21 +300,9 @@ public class PlayerRepository {
     }
 
     public static Player register(String uuid, String nickname, String login, String email, String passwordHash, long telegramId) throws SQLException {
-        // Check if this nickname already exists — link account to existing player
-        Player existing = findByNickname(nickname);
-        if (existing != null) {
-            String sql = "UPDATE players SET login = ?, email = ?, password_hash = ?, telegram_id = ? WHERE uuid = ?";
-            try (Connection c = DatabaseManager.getConnection();
-                 PreparedStatement ps = c.prepareStatement(sql)) {
-                ps.setString(1, login);
-                ps.setString(2, email);
-                ps.setString(3, passwordHash);
-                ps.setLong(4, telegramId);
-                ps.setString(5, existing.uuid);
-                ps.executeUpdate();
-            }
-            return findByUuid(existing.uuid);
-        }
+        // Ник уже есть в любом виде (аккаунт, игрок без пароля, болванчик) — занят: null. Раньше регистрация
+        // «усыновляла» строку без пароля, и чужой ник со статистикой доставался первому, кто его назвал.
+        if (findByNickname(nickname) != null) return null;
         String sql = "INSERT INTO players (uuid, nickname, login, email, password_hash, telegram_id) VALUES (?, ?, ?, ?, ?, ?)";
         try (Connection c = DatabaseManager.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {

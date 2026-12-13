@@ -36,17 +36,8 @@ public class AuthController {
             if (nickErr != null) {
                 ctx.json(ApiResponse.ok(Map.of("available", false, "error", nickErr))); return;
             }
-            boolean taken = false;
-            Player byLogin = PlayerRepository.findByLogin(login);
-            if (byLogin != null) {
-                taken = true; // login already linked
-            } else {
-                Player byNick = PlayerRepository.findByNickname(login);
-                // nickname exists but has no launcher account — allow linking
-                if (byNick != null && byNick.passwordHash != null) {
-                    taken = true;
-                }
-            }
+            // ник занят в любом виде — и аккаунтом, и строкой игрока без пароля (привязки к чужому нику нет)
+            boolean taken = PlayerRepository.findByLogin(login) != null || PlayerRepository.findByNickname(login) != null;
             ctx.json(ApiResponse.ok(Map.of("available", !taken)));
         });
 
@@ -80,8 +71,7 @@ public class AuthController {
             if (PlayerRepository.findByTelegramId(req.telegramId) != null) {
                 ctx.json(ApiResponse.error("telegram account already registered")); return;
             }
-            Player sameNick = PlayerRepository.findByNickname(req.login);
-            if (PlayerRepository.findByLogin(req.login) != null || (sameNick != null && sameNick.passwordHash != null)) {
+            if (PlayerRepository.findByLogin(req.login) != null || PlayerRepository.findByNickname(req.login) != null) {
                 ctx.json(ApiResponse.error("login already taken")); return;
             }
             if (email != null && PlayerRepository.findByEmail(email) != null) {
@@ -89,10 +79,10 @@ public class AuthController {
             }
 
             String hash = BCrypt.hashpw(req.password, BCrypt.gensalt(12));
-            // ник уже играл без аккаунта — register привяжет аккаунт к нему (тот же uuid)
+            // новый uuid всегда; ник, занятый между проверкой и записью, — тоже «занят»
             Player pl = PlayerRepository.register(UUID.randomUUID().toString(), req.login, req.login, email, hash, req.telegramId);
             if (pl == null) {
-                ctx.json(ApiResponse.error("registration failed")); return;
+                ctx.json(ApiResponse.error("login already taken")); return;
             }
             if (req.acceptPrivacy) PlayerRepository.acceptPrivacy(pl.uuid);
             PlayerRepository.log(pl.uuid, "register", com.pwp.core.auth.ClientIp.of(ctx), "registered via telegram");
