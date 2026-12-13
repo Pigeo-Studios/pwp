@@ -2,6 +2,8 @@
 
 **Выбран B «лента» (владелец, 13.12), внедрён:** `ChatPanel`, `ChatComponentStyleMixin`, `ChatScreenStyleMixin`,
 `ClientChat.tag`. Макеты A/C удалены, вид — в галерее `core.chat.lines` / `core.chat.input`.
+Доводка после оценки 3,5/5: полоса канала 3 px, скругление панели, подпись цветов каналов в открытом чате,
+«T — чат» над закрытым, «Tab — канал» → «Tab» или ничего на узком экране (`ChatPanel.tabHint`).
 
 ## Бриф
 

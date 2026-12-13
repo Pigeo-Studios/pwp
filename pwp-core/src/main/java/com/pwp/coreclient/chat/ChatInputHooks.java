@@ -47,7 +47,10 @@ public final class ChatInputHooks {
         int pw = plateWidth(Minecraft.getInstance().font);
         input.setX(4 + pw);
         // поле — шириной с чат (вид «лента», ChatPanel), подсказка «Tab — канал» справа в той же строке
-        input.setWidth(Math.max(40, inputRight(cs.width) - 4 - pw - tabHintWidth(Minecraft.getInstance().font)));
+        Font font = Minecraft.getInstance().font;
+        Component hint = tabHint(font, inputRight(cs.width) - 4 - pw);
+        int hintW = hint == null ? 0 : font.width(hint) + 8;
+        input.setWidth(Math.max(40, inputRight(cs.width) - 4 - pw - hintW));
         // клан канала ещё не знаем (экран «Клан» не открывали) — спросить, к следующему Tab он будет
         if (!ClientClan.state().loaded()) ClientClan.request();
     }
@@ -64,12 +67,15 @@ public final class ChatInputHooks {
         return ChatPanel.INPUT_ALPHA << 24 | ChatPanel.TONE;
     }
 
-    private static Component tabHint() {
-        return Component.translatable("pwp_core.chat.tab_hint");
-    }
-
-    private static int tabHintWidth(Font font) {
-        return font.width(tabHint()) + 8;
+    /** Подсказка Tab по ширине строки ввода ({@link ChatPanel#tabHint}): полная, «Tab» или никакой (null). */
+    private static Component tabHint(Font font, int space) {
+        Component full = Component.translatable("pwp_core.chat.tab_hint");
+        Component brief = Component.translatable("pwp_core.chat.tab_hint_short");
+        return switch (ChatPanel.tabHint(space, font.width(full) + 8, font.width(brief) + 8)) {
+            case FULL -> full;
+            case SHORT -> brief;
+            case NONE -> null;
+        };
     }
 
     @SubscribeEvent
@@ -82,10 +88,10 @@ public final class ChatInputHooks {
         // полоса канала под всей строкой ввода — тем же цветом, что полоса строк этого канала
         g.fill(2, cs.height - 3, right, cs.height - 2, ClientChat.color(ch) | 0xFF000000);
         drawPlate(g, font, cs.height, ch);
-        Component hint = tabHint();
+        Component hint = tabHint(font, right - 4 - plateWidth(font));
         // строка с «/» — команда: Tab там ванильный, подсказку не показываем
         EditBox input = ((ChatScreenAccessor) cs).pwp$input();
-        if (input == null || ChatChannel.tabSwitches(input.getValue())) {
+        if (hint != null && (input == null || ChatChannel.tabSwitches(input.getValue()))) {
             g.drawString(font, hint, right - font.width(hint) - 4, cs.height - 11, PWPTheme.Text.MUTED, false);
         }
     }

@@ -19,7 +19,8 @@
   `pwp_core_client:avatar` (`AvatarGlyphs`, файл шрифта — `tools/generate_avatar_font.py`, тест сверяет со списками
   нашивок и ролей); вне чата — `AvatarIcon.draw`. Плашка канала и Tab в строке ввода — `ChatInputHooks`; канал и
   история — `ClientChat` (общие с чатом меню K). Вид HUD-чата — «лента» (`ChatPanel`, pwp-logic; решение 13.12): подложка
-  строк — тон темы, тише в закрытом чате (`ChatComponentStyleMixin`); канал — цветная полоса = метка строки
+  строк — одна панель тона темы со скруглёнными углами, тише в закрытом чате (`ChatComponentStyleMixin` → `ChatLook`);
+  над панелью — «T — чат» (закрыт) или подпись цветов каналов (открыт); канал — полоса 3 px = метка строки
   `ClientChat.tag` (упоминание — акцентом), в строке HUD «[КАНАЛ]» нет (`format(…, false)`), в истории K/деплоя — есть;
   строка ввода — шириной с чат (`ChatScreenStyleMixin`, `ChatInputHooks.inputRight`). Фикстуры: `core.chat.lines`,
   `core.chat.input`, `core.profile`.

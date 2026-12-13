@@ -28,4 +28,26 @@ class ChatPanelTest {
         assertEquals(398, ChatPanel.inputRight(600, 400, 120), "не шире экрана");
         assertEquals(2 + 120, ChatPanel.inputRight(40, 800, 120), "не уже минимума");
     }
+
+    @Test
+    void roundedCornersTwoRows() {
+        assertEquals(2, ChatPanel.cornerInset(0));
+        assertEquals(1, ChatPanel.cornerInset(1));
+        assertEquals(0, ChatPanel.cornerInset(2));
+        assertEquals(0, ChatPanel.cornerInset(-1));
+    }
+
+    @Test
+    void hintFadesWithLine() {
+        assertEquals(1F, ChatPanel.fade(127 << 24, 0.5), 0.01F);
+        assertEquals(0.5F, ChatPanel.fade(63 << 24, 0.5), 0.02F);
+        assertEquals(1F, ChatPanel.fade(0, 0.0), "фон выключен — подсказка не гаснет от него");
+    }
+
+    @Test
+    void tabHintShrinksOnNarrowInput() {
+        assertEquals(ChatPanel.TabHint.FULL, ChatPanel.tabHint(300, 70, 25));
+        assertEquals(ChatPanel.TabHint.SHORT, ChatPanel.tabHint(160, 70, 25));
+        assertEquals(ChatPanel.TabHint.NONE, ChatPanel.tabHint(130, 70, 25));
+    }
 }

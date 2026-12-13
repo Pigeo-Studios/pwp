@@ -1441,6 +1441,8 @@
     "pwp_core.chat.from.launcher": "launcher",
     "pwp_core.chat.from.discord": "Discord",
     "pwp_core.chat.tab_hint": "Tab: channel",
+    "pwp_core.chat.tab_hint_short": "Tab",
+    "pwp_core.chat.open_hint": "%s: chat",
     "pwp_core.link.code": "Your Discord code: %s — open chat, click the code and paste it in Discord to our bot or on the PWP server (valid 10 minutes)",
     "pwp_core.link.copy": "Copy",
     "pwp_core.link.error": "Could not get a code — the server database is unavailable, try later",

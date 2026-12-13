@@ -122,7 +122,7 @@ public final class ChatPreviewScreen extends Screen {
         int y = bottom - rows.size() * 9;
         for (int i = 0; i < rows.size(); i++) {
             g.fill(0, y, chatW + 8, y + 9, bg);
-            g.fill(0, y, 2, y + 9, stripes.get(i));
+            g.fill(0, y, com.pwp.coreclient.ui.hud.ChatPanel.STRIPE_W, y + 9, stripes.get(i));
             g.drawString(font, rows.get(i), 4, y + 1, PWPTheme.Text.BODY, true);
             y += 9;
         }
