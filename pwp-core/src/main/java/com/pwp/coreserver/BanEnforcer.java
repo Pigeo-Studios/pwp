@@ -4,25 +4,35 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.pwp.api.core.CoreApi;
+import com.pwp.api.security.LauncherPresence;
+import com.pwp.api.time.GameClock;
 import com.pwp.api.util.ServerThread;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 
 /**
- * Проверяет баны через core-service и кикает забаненных:
- * раз в 20с весь онлайн + сразу при входе игрока (страховка от обхода authlib).
+ * Проверяет баны через core-service и кикает забаненных: раз в 20 с весь онлайн + сразу при входе игрока
+ * (страховка от обхода authlib). Тот же ответ core ({@code ban-check}) при {@code anticheat.requireLauncher} несёт
+ * состояние сессии лаунчера игрока: без живой сессии — кик с причиной (правило — {@link LauncherPresence}, после
+ * отсрочки входа). Болванчики не проверяются.
  */
 public class BanEnforcer {
 
     private static final int POLL_INTERVAL_TICKS = 400; // 20 секунд
     private int ticks;
+    /** Когда игрок вошёл (тики сервера): отсрочка кика «нет лаунчера». */
+    private final Map<String, Long> joinedAt = new ConcurrentHashMap<>();
 
     public BanEnforcer() {
         MinecraftForge.EVENT_BUS.register(this);
@@ -41,7 +51,7 @@ public class BanEnforcer {
             players.add(new PlayerRef(p.getStringUUID(), p.getGameProfile().getName(), safeIp(p)));
         }
         if (players.isEmpty()) return; // на сервере одни болванчики — спрашивать не о ком
-        ServerThread.thenOnServer(fetchKicks(players), server, kicks -> kickAll(server, kicks));
+        ServerThread.thenOnServer(fetch(players), server, answer -> kickAll(server, answer));
     }
 
     @SubscribeEvent
@@ -51,14 +61,20 @@ public class BanEnforcer {
         // болванчик не должен попасть в БД игроков
         if (com.pwp.api.bot.Bots.isBot(player)) return;
         MinecraftServer server = player.server;
+        joinedAt.put(player.getStringUUID(), GameClock.serverTicks(server));
         List<PlayerRef> one = new ArrayList<>();
         one.add(new PlayerRef(player.getStringUUID(), player.getGameProfile().getName(), safeIp(player)));
-        ServerThread.thenOnServer(fetchKicks(one), server, kicks -> kickAll(server, kicks));
+        ServerThread.thenOnServer(fetch(one), server, answer -> kickAll(server, answer));
         // ник в БД = ник в игре (профиль, лидеры, сайт); ответ не нужен, сбой — в лог CoreApi
         CoreApi.registerPlayer(player.getStringUUID(), player.getGameProfile().getName());
     }
 
-    private static java.util.concurrent.CompletableFuture<List<Kick>> fetchKicks(List<PlayerRef> players) {
+    @SubscribeEvent
+    public void onPlayerLoggedOut(PlayerLoggedOutEvent event) {
+        joinedAt.remove(event.getEntity().getStringUUID());
+    }
+
+    private static java.util.concurrent.CompletableFuture<Answer> fetch(List<PlayerRef> players) {
         JsonArray arr = new JsonArray();
         for (PlayerRef ref : players) {
             JsonObject o = new JsonObject();
@@ -67,48 +83,74 @@ public class BanEnforcer {
             o.addProperty("ip", ref.ip != null ? ref.ip : "");
             arr.add(o);
         }
-        return CoreApi.checkBans(arr).thenApply(BanEnforcer::parseKicks);
+        return CoreApi.checkBans(arr).thenApply(BanEnforcer::parse);
     }
 
-    private static List<Kick> parseKicks(JsonObject resp) {
-        List<Kick> kicks = new ArrayList<>();
+    /** Разбор ответа core: баны и (если core требует лаунчер) состояние сессий; новые поля необязательны. */
+    private static Answer parse(JsonObject resp) {
+        Answer a = new Answer();
         try {
-            if (resp == null || !resp.has("data")) return kicks;
+            if (resp == null || !resp.has("data") || !resp.get("data").isJsonObject()) return a;
             JsonObject data = resp.getAsJsonObject("data");
-            if (!data.has("kicks")) return kicks;
-            for (JsonElement e : data.get("kicks").getAsJsonArray()) {
-                JsonObject k = e.getAsJsonObject();
-                if (!k.has("uuid") || k.get("uuid").isJsonNull()) continue;
-                String reason = k.has("reason") && !k.get("reason").isJsonNull()
-                        ? k.get("reason").getAsString()
-                        : "";
-                kicks.add(new Kick(k.get("uuid").getAsString(), reason));
-            }
-        } catch (Exception e) {
-            CoreServerMod.log.warn("ban-check: не удалось разобрать ответ", e);
-        }
-        return kicks;
-    }
-
-    private static void kickAll(MinecraftServer server, List<Kick> kicks) {
-        for (Kick k : kicks) {
-            ServerPlayer p = null;
-            for (ServerPlayer sp : server.getPlayerList().getPlayers()) {
-                if (sp.getStringUUID().equals(k.uuid)) {
-                    p = sp;
-                    break;
+            if (data.has("kicks") && data.get("kicks").isJsonArray()) {
+                for (JsonElement e : data.get("kicks").getAsJsonArray()) {
+                    JsonObject k = e.getAsJsonObject();
+                    if (!k.has("uuid") || k.get("uuid").isJsonNull()) continue;
+                    String reason = k.has("reason") && !k.get("reason").isJsonNull()
+                            ? k.get("reason").getAsString()
+                            : "";
+                    a.bans.put(k.get("uuid").getAsString(), reason);
                 }
             }
-            if (p == null) continue;
-            String reason = k.reason;
-            p.connection.disconnect(
-                    reason.isEmpty()
-                            ? Component.translatable("pwp_core.ban.kicked_no_reason")
-                                    .withStyle(net.minecraft.ChatFormatting.RED)
-                            : Component.translatable("pwp_core.ban.kicked", reason)
-                                    .withStyle(net.minecraft.ChatFormatting.RED));
+            a.requireLauncher = data.has("requireLauncher")
+                    && data.get("requireLauncher").isJsonPrimitive()
+                    && data.get("requireLauncher").getAsBoolean();
+            if (a.requireLauncher
+                    && data.has("launcher")
+                    && data.get("launcher").isJsonArray()) {
+                for (JsonElement e : data.get("launcher").getAsJsonArray()) {
+                    JsonObject s = e.getAsJsonObject();
+                    if (!s.has("uuid") || !s.has("state")) continue;
+                    LauncherPresence.State st =
+                            LauncherPresence.State.parse(s.get("state").getAsString());
+                    if (st != null) a.launcher.put(s.get("uuid").getAsString(), st);
+                }
+            }
+        } catch (RuntimeException e) {
+            CoreServerMod.log.warn("ban-check: не удалось разобрать ответ", e);
+        }
+        return a;
+    }
+
+    private void kickAll(MinecraftServer server, Answer answer) {
+        long now = GameClock.serverTicks(server);
+        // по копии: disconnect на серверном потоке сразу убирает игрока из списка
+        for (ServerPlayer p : List.copyOf(server.getPlayerList().getPlayers())) {
+            if (com.pwp.api.bot.Bots.isBot(p)) continue;
+            String uuid = p.getStringUUID();
+            String ban = answer.bans.get(uuid);
+            if (ban != null) {
+                p.connection.disconnect(
+                        ban.isEmpty()
+                                ? Component.translatable("pwp_core.ban.kicked_no_reason")
+                                        .withStyle(net.minecraft.ChatFormatting.RED)
+                                : Component.translatable("pwp_core.ban.kicked", ban)
+                                        .withStyle(net.minecraft.ChatFormatting.RED));
+                CoreServerMod.log.info(
+                        "Kicked banned player {}: {}", p.getGameProfile().getName(), ban);
+                continue;
+            }
+            LauncherPresence.State state = answer.launcher.get(uuid);
+            // вход не записан (мод поднялся позже) — отсрочка с этой минуты
+            long joined = joinedAt.computeIfAbsent(uuid, k -> now);
+            long msSinceJoin = (now - joined) * 50L;
+            if (!LauncherPresence.shouldKick(answer.requireLauncher, state, msSinceJoin)) continue;
+            p.connection.disconnect(Component.translatable("pwp_core.launcher.kick." + state.code())
+                    .withStyle(net.minecraft.ChatFormatting.RED));
             CoreServerMod.log.info(
-                    "Kicked banned player {}: {}", p.getGameProfile().getName(), reason);
+                    "Кик без лаунчера {}: сессия лаунчера — {}",
+                    p.getGameProfile().getName(),
+                    state.code());
         }
     }
 
@@ -134,13 +176,10 @@ public class BanEnforcer {
         }
     }
 
-    private static class Kick {
-        final String uuid;
-        final String reason;
-
-        Kick(String uuid, String reason) {
-            this.uuid = uuid;
-            this.reason = reason;
-        }
+    /** Ответ ban-check: uuid → причина бана; требуется ли лаунчер и состояние сессии по uuid. */
+    private static class Answer {
+        final Map<String, String> bans = new HashMap<>();
+        final Map<String, LauncherPresence.State> launcher = new HashMap<>();
+        boolean requireLauncher;
     }
 }

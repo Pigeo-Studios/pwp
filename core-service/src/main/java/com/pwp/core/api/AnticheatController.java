@@ -273,6 +273,12 @@ public class AnticheatController {
                         path + " (SHA-256 не совпадает)", "", 9);
                 }
             }
+            // «Только через лаунчер» (anticheat.enforceFiles): файлы не совпали — сессия лаунчера отзывается с причиной
+            // files, игровой сервер по ban-check кикает «файлы игры изменены» (LauncherPresence). Автобана нет
+            if (!unknown.isEmpty() && CoreApplication.config.anticheat.enforceFiles && playerUuid != null) {
+                revokeSession(req.launchToken, com.pwp.api.security.LauncherPresence.REVOKE_FILES);
+                log.warn("AC files: сессия {} отозвана — {} файл(ов) не совпали с манифестом", playerUuid, unknown.size());
+            }
             // Посторонний/подменённый jar — детект severity 9; кик только если порог это позволяет
             boolean kickFiles = !unknown.isEmpty()
                 && AnticheatPolicy.shouldKick(9, CoreApplication.config.anticheat.banSeverity);
@@ -521,6 +527,45 @@ public class AnticheatController {
             log.warn("revoke heartbeat query failed: {}", e.getMessage());
         }
         return null;
+    }
+
+    /** Отозвать сессию лаунчера с причиной (агент получит kick на heartbeat, сервер — состояние в ban-check). */
+    private static void revokeSession(String launchToken, String reason) {
+        try (Connection c = DatabaseManager.getConnection();
+             PreparedStatement ps = c.prepareStatement(
+                 "UPDATE anticheat_sessions SET revoked = 1, revoke_reason = ? WHERE launch_token = ?")) {
+            ps.setString(1, reason);
+            ps.setString(2, launchToken);
+            ps.executeUpdate();
+        } catch (Exception e) {
+            log.warn("AC: отзыв сессии не удался", e);
+        }
+    }
+
+    /**
+     * Состояние сессии лаунчера игрока по последней его сессии ({@link com.pwp.api.security.LauncherPresence}). Время
+     * считает БД (TIMESTAMPDIFF): часы core и БД не сверяются. Сбой БД — LIVE (fail-open: из-за базы не кикаем).
+     */
+    public static com.pwp.api.security.LauncherPresence.State launcherState(String playerUuid) {
+        try (Connection c = DatabaseManager.getConnection();
+             PreparedStatement ps = c.prepareStatement(
+                 "SELECT revoked, revoke_reason, TIMESTAMPDIFF(SECOND, created_at, CURRENT_TIMESTAMP) AS age, "
+                 + "CASE WHEN last_heartbeat IS NULL THEN -1 "
+                 + "ELSE TIMESTAMPDIFF(SECOND, last_heartbeat, CURRENT_TIMESTAMP) END AS hb "
+                 // неистёкшие: heartbeat продлевает срок на 30 мин, давно брошенная сессия — уже «нет сессии»
+                 + "FROM anticheat_sessions WHERE player_uuid = ? AND expires_at > CURRENT_TIMESTAMP "
+                 + "ORDER BY id DESC LIMIT 1")) {
+            ps.setString(1, playerUuid);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) return com.pwp.api.security.LauncherPresence.of(false, false, "", 0, -1);
+                long hb = rs.getLong("hb");
+                return com.pwp.api.security.LauncherPresence.of(true, rs.getInt("revoked") == 1,
+                    rs.getString("revoke_reason"), rs.getLong("age") * 1000L, hb < 0 ? -1 : hb * 1000L);
+            }
+        } catch (Exception e) {
+            log.warn("AC: состояние сессии лаунчера {} не прочитано", playerUuid, e);
+            return com.pwp.api.security.LauncherPresence.State.LIVE;
+        }
     }
 
     private static void touchHeartbeat(String launchToken) {

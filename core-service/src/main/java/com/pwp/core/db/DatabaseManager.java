@@ -526,6 +526,7 @@ public class DatabaseManager {
                 + "hwid VARCHAR(64) DEFAULT NULL, "
                 + "last_heartbeat DATETIME DEFAULT NULL, "
                 + "revoked TINYINT NOT NULL DEFAULT 0, "
+                + "revoke_reason VARCHAR(32) NOT NULL DEFAULT '', "
                 + "created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, "
                 + "expires_at DATETIME NOT NULL, "
                 + "FOREIGN KEY (player_uuid) REFERENCES players(uuid) ON DELETE CASCADE, "
@@ -754,6 +755,9 @@ public class DatabaseManager {
                 "ALTER TABLE anticheat_blacklist ADD COLUMN updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP AFTER created_at");
             migrateAddColumn(s, "anticheat_sessions", "revoked",
                 "ALTER TABLE anticheat_sessions ADD COLUMN revoked TINYINT NOT NULL DEFAULT 0 AFTER last_heartbeat");
+            // почему отозвана: files — файлы игры не совпали с манифестом (LauncherPresence, anticheat.enforceFiles)
+            migrateAddColumn(s, "anticheat_sessions", "revoke_reason",
+                "ALTER TABLE anticheat_sessions ADD COLUMN IF NOT EXISTS revoke_reason VARCHAR(32) NOT NULL DEFAULT '' AFTER revoked");
             migrateAddColumn(s, "anticheat_detections", "details",
                 "ALTER TABLE anticheat_detections ADD COLUMN details TEXT AFTER signature");
             // веб-модерация: вердикт по детекту (ложное срабатывание / подтверждён) и кто его вынес

@@ -355,12 +355,19 @@ public class LauncherController {
         });
 
         // ── Batch ban check (игровой сервер опрашивает раз в ~20с) ──
+        // Баны + (при anticheat.requireLauncher) состояние сессии лаунчера: {kicks, requireLauncher?, launcher?:
+        // [{uuid, state}]}. Новые поля старый мод пропускает; новый мод без них не кикает (LauncherPresence).
         app.post("/api/v1/launcher/ban-check", ctx -> {
             BanCheckReq req = ctx.bodyAsClass(BanCheckReq.class);
             List<Map<String, Object>> kicks = new ArrayList<>();
+            List<Map<String, Object>> launcher = new ArrayList<>();
+            boolean requireLauncher = CoreApplication.config.anticheat.requireLauncher;
             List<BanCheckPlayer> players = req.players != null ? req.players : Collections.emptyList();
             for (BanCheckPlayer p : players) {
                 if (p.uuid == null || p.uuid.isEmpty()) continue;
+                if (requireLauncher) {
+                    launcher.add(Map.of("uuid", p.uuid, "state", AnticheatController.launcherState(p.uuid).code()));
+                }
                 String reason = effectiveBanReason(p.uuid, p.ip);
                 if (reason == null) continue;
                 Map<String, Object> k = new HashMap<>();
@@ -370,7 +377,13 @@ public class LauncherController {
                 kicks.add(k);
                 log.info("ban-check KICK {} ({}): {}", p.nickname, p.uuid, reason);
             }
-            ctx.json(ApiResponse.ok(Map.of("kicks", kicks)));
+            Map<String, Object> out = new HashMap<>();
+            out.put("kicks", kicks);
+            if (requireLauncher) {
+                out.put("requireLauncher", true);
+                out.put("launcher", launcher);
+            }
+            ctx.json(ApiResponse.ok(out));
         });
 
         // ── HWID ban check ──────────────────────────────────

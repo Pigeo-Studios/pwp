@@ -323,6 +323,17 @@ public class CoreApplication {
         public boolean p5Enforce = false;
         public int banSeverity = 100;
         public int heartbeatTimeoutSec = 60;
+        /**
+         * «Только через лаунчер» (docs/LAUNCH_PROGRAM.md, решение 1): ban-check отдаёт серверу состояние сессии
+         * лаунчера игрока, сервер кикает без живой сессии (правило — pwp-logic {@code LauncherPresence}). Выключено —
+         * локальный стенд и Prism-клиент входят как раньше; на боевом сервере включить.
+         */
+        public boolean requireLauncher = false;
+        /**
+         * Файлы игры не совпали с манифестом (детект {@code unknown-mod}/{@code tampered-mod} из {@code /files}) —
+         * сессия лаунчера отзывается, сервер кикает «файлы игры изменены». Пустой манифест — ничего не проверяется.
+         */
+        public boolean enforceFiles = false;
         public String screenshotDir = "C:/Users/maska/OneDrive/Desktop/PWP-Server/anticheat-screenshots";
         public String artifactsDir = "C:/Users/maska/OneDrive/Desktop/Pwpfiles/anticheat";
     }
