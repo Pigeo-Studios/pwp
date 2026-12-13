@@ -31,6 +31,21 @@ public class AuthController {
         Player find(String login) throws Exception;
     }
 
+    /** Швы для тестов без базы: игрок по uuid и запись 2FA (с журналом). */
+    interface ByUuid {
+        Player find(String uuid) throws Exception;
+    }
+
+    interface TwoFaWrite {
+        void set(String uuid, boolean on, String ip) throws Exception;
+    }
+
+    static volatile ByUuid byUuid = PlayerRepository::findByUuid;
+    static volatile TwoFaWrite twofaWrite = (uuid, on, ip) -> {
+        PlayerRepository.toggle2fa(uuid, on);
+        PlayerRepository.log(uuid, "toggle_2fa", ip, "2fa: " + on);
+    };
+
     static volatile Lookup byLogin = PlayerRepository::findByLogin;
 
     public AuthController(Javalin app, CoreApplication.Config config) {
@@ -363,15 +378,28 @@ public class AuthController {
         // ── Toggle 2FA ────────────────────────────────────
         app.post("/api/v1/auth/toggle-2fa", ctx -> {
             Toggle2faReq req = ctx.bodyAsClass(Toggle2faReq.class);
-            Player pl = PlayerRepository.findByUuid(req.uuid);
+            Player pl = byUuid.find(req.uuid);
             if (pl == null) {
                 ctx.json(ApiResponse.error("player not found")); return;
             }
             if (req.enabled && pl.telegramId == null) {
                 ctx.json(ApiResponse.error("2fa requires telegram")); return; // код входа приходит в Telegram
             }
-            PlayerRepository.toggle2fa(req.uuid, req.enabled);
-            PlayerRepository.log(req.uuid, "toggle_2fa", com.pwp.core.auth.ClientIp.of(ctx), "2fa: " + req.enabled);
+            // сессия игрока (лаунчер) — только с текущим паролем, как в кабинете: украденная сессия не снимает 2FA.
+            // Бот (ключ API) — нет: он уже говорит с владельцем Telegram, а Telegram и есть второй фактор
+            if ("session".equals(ctx.attribute(com.pwp.core.auth.AuthMiddleware.AUTH_KIND))) {
+                if (req.password == null || req.password.isEmpty() || req.password.length() > 256) {
+                    ctx.json(ApiResponse.error("password required")); return;
+                }
+                var attempt = com.pwp.core.auth.LoginGuard.begin(ctx, pl, null);
+                if (attempt == null) return;
+                if (pl.passwordHash == null || !BCrypt.checkpw(req.password, pl.passwordHash)) {
+                    com.pwp.core.auth.LoginGuard.failed(attempt);
+                    ctx.json(ApiResponse.error("invalid password")); return;
+                }
+                com.pwp.core.auth.LoginGuard.succeeded(attempt);
+            }
+            twofaWrite.set(req.uuid, req.enabled, com.pwp.core.auth.ClientIp.of(ctx));
             ctx.json(ApiResponse.ok("2fa " + (req.enabled ? "enabled" : "disabled")));
         });
 
@@ -637,7 +665,7 @@ public class AuthController {
     public static class ConfirmLoginReq { public long telegramId; public String ip; }
     public static class ChangePasswordReq { public String uuid; public String oldPassword, newPassword; }
     public static class SetPasswordReq { public String uuid; public String newPassword; }
-    public static class Toggle2faReq { public String uuid; public boolean enabled; }
+    public static class Toggle2faReq { public String uuid; public boolean enabled; public String password; }
     public static class Send2faReq { public String uuid; }
     public static class LinkTelegramReq { public String login, password; public long telegramId; }
     public static class VerifyTokenReq { public String token; }
