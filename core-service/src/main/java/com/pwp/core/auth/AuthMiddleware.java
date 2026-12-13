@@ -47,6 +47,16 @@ public class AuthMiddleware {
     public static void handle(Context ctx, CoreApplication.ApiConfig apiConfig) {
         String path = ctx.path();
 
+        // Сайт (волна 2): /api/v1/me/* — только веб-сессия по cookie (uuid из сессии), ни ключ, ни токен лаунчера;
+        // вход сайта — без ключа, со своим лимитом по IP и защитой записи (WebAuth)
+        if (WebAuth.isMe(path)) {
+            WebAuth.handle(ctx);
+            return;
+        }
+        if (path.startsWith("/api/v1/web/")) {
+            WebAuth.handlePublic(ctx, true);
+            return;
+        }
         // Открытая регистрация и восстановление (волна 2): без ключа, со своим лимитом по IP
         if (path.startsWith("/api/v1/account/")) {
             if (!checkIpRateLimit("account:" + ClientIp.of(ctx), ACCOUNT_PER_MINUTE)) {

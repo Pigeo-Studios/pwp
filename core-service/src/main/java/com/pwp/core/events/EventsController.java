@@ -29,6 +29,8 @@ public final class EventsController {
     public static final long PING_MS = 25_000;
     public static final String PUBLIC_PATH = "/api/v1/public/events";
     public static final String LAUNCHER_PATH = "/api/v1/launcher/events";
+    /** Личные события сайта: тот же поток, что у лаунчера, по веб-сессии (cookie; WebAuth ставит uuid). */
+    public static final String ME_PATH = "/api/v1/me/events";
 
     private final EventHub hub;
     private final Function<Context, String> ip;
@@ -48,15 +50,18 @@ public final class EventsController {
 
         app.before(PUBLIC_PATH, this::limit);
         app.before(LAUNCHER_PATH, this::limit);
+        app.before(ME_PATH, this::limit);
         app.sse(PUBLIC_PATH, c -> open(c, null));
-        app.sse(LAUNCHER_PATH, c -> {
-            String uuid = uuidOf.apply(c.ctx());
-            if (uuid == null) {
-                c.close(); // ключ сервера, а не сессия игрока: личного потока нет
-                return;
-            }
-            open(c, uuid);
-        });
+        for (String personal : new String[] {LAUNCHER_PATH, ME_PATH}) {
+            app.sse(personal, c -> {
+                String uuid = uuidOf.apply(c.ctx());
+                if (uuid == null) {
+                    c.close(); // ключ сервера, а не сессия игрока: личного потока нет
+                    return;
+                }
+                open(c, uuid);
+            });
+        }
 
         pinger = Executors.newSingleThreadScheduledExecutor(r -> {
             Thread t = new Thread(r, "pwp-events-ping");

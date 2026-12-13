@@ -14,6 +14,9 @@ class AccessPolicyTest {
     @Test
     void economyAndModerationAreServerOnly() {
         assertTrue(AccessPolicy.serverOnly("POST", "/api/v1/currency/add"));
+        // привязка Telegram по коду из кабинета (волна 2) — только бот; код лаунчера на сайт — сессии можно
+        assertTrue(AccessPolicy.serverOnly("POST", "/api/v1/auth/tg/link"));
+        assertFalse(AccessPolicy.serverOnly("POST", "/api/v1/launcher/web-code"));
         assertTrue(AccessPolicy.serverOnly("post", "/api/v1/xp/add"));
         assertTrue(AccessPolicy.serverOnly("POST", "/api/v2/skins/grant"));
         assertTrue(AccessPolicy.serverOnly("POST", "/api/v1/match/save"));

@@ -42,19 +42,9 @@ public class CosmeticAdminController {
         app.get("/api/v1/cosmetics/arsenal/{uuid}", ctx -> {
             String uuid = ctx.pathParam("uuid");
             if (CosmeticRules.target(uuid) != CosmeticRules.TargetKind.UUID) throw new BadRequestResponse("bad uuid");
-            Map<String, Object> o = new LinkedHashMap<>();
-            o.put("items", CosmeticAwards.arsenalFor(uuid));
-            o.put("coins", CurrencyRepository.getBalance(uuid));
-            XpRepository.XpData xp = XpRepository.get(uuid);
-            o.put("level", xp == null ? 1 : xp.level);
-            CosmeticRules.Mastery m = CosmeticProgressRepository.mastery(uuid);
-            o.put("revives", m.revives());
-            o.put("supplies", m.supplies());
-            o.put("squadWins", m.squadWins());
-            // ранги ролей (фича 9 AAS): роль → секунды; уровень считает клиент по RoleRank
-            o.put("roleTime", com.pwp.core.db.RoleTimeRepository.byPlayer(uuid));
-            ctx.json(ApiResponse.ok(o));
+            ctx.json(ApiResponse.ok(arsenal(uuid)));
         });
+
 
         app.post("/api/v1/admin/cosmetics/item", ctx -> {
             JsonObject b = body(ctx.body());
@@ -156,5 +146,21 @@ public class CosmeticAdminController {
 
     private static String clip(String s, int max) {
         return s.length() > max ? s.substring(0, max) : s;
+    }
+
+    /** Сетка Арсенала игрока: предметы, Coins, уровень, мастерство, время ролей — общий вид для игры и кабинета. */
+    static Map<String, Object> arsenal(String uuid) throws Exception {
+        Map<String, Object> o = new LinkedHashMap<>();
+        o.put("items", CosmeticAwards.arsenalFor(uuid));
+        o.put("coins", CurrencyRepository.getBalance(uuid));
+        XpRepository.XpData xp = XpRepository.get(uuid);
+        o.put("level", xp == null ? 1 : xp.level);
+        CosmeticRules.Mastery m = CosmeticProgressRepository.mastery(uuid);
+        o.put("revives", m.revives());
+        o.put("supplies", m.supplies());
+        o.put("squadWins", m.squadWins());
+        // ранги ролей (фича 9 AAS): роль → секунды; уровень считает клиент по RoleRank
+        o.put("roleTime", com.pwp.core.db.RoleTimeRepository.byPlayer(uuid));
+        return o;
     }
 }

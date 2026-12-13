@@ -69,54 +69,12 @@ public class SocialController {
             ctx.json(deny != null ? ApiResponse.error(deny) : ApiResponse.ok(Map.of("values", SocialConfigStore.get().toMap())));
         });
 
-        app.get("/api/v1/social/friends/{uuid}", ctx -> {
-            String uuid = CommunityController.uuid(ctx.pathParam("uuid"));
-            Map<String, Object> m = FriendRepository.me(uuid);
-            long now = now();
-            Object list = m.get("friends");
-            if (list instanceof List<?> l) {
-                for (Object e : l) {
-                    @SuppressWarnings("unchecked")
-                    Map<String, Object> f = (Map<String, Object>) e;
-                    Presence.Where w = Presence.of(String.valueOf(f.get("uuid")), now);
-                    f.put("status", w == null ? "OFFLINE" : w.lobby() ? "LOBBY" : "MATCH");
-                    if (w != null && !w.lobby()) {
-                        f.put("server", w.server());
-                        f.put("map", w.map());
-                        f.put("mode", w.mode());
-                    }
-                }
-            }
-            SocialConfig cfg = SocialConfigStore.get();
-            m.put("maxFriends", cfg.get(SocialConfig.FRIENDS_MAX));
-            m.put("dm", cfg.on(SocialConfig.DIRECT_MESSAGES));
-            ctx.json(ApiResponse.ok(m));
-        });
+        app.get("/api/v1/social/friends/{uuid}", ctx ->
+                ctx.json(ApiResponse.ok(friendsView(CommunityController.uuid(ctx.pathParam("uuid"))))));
 
         app.post("/api/v1/social/friends/request", ctx -> {
             JsonObject o = CommunityController.body(ctx.body());
-            String uuid = CommunityController.uuid(str(o, "uuid"));
-            String target = str(o, "targetUuid");
-            boolean bot = false;
-            if (target.isEmpty()) {
-                Player p = CommunityController.byNickname(str(o, "target"));
-                if (p == null) {
-                    ctx.json(ApiResponse.error("not_found"));
-                    return;
-                }
-                target = p.uuid;
-                bot = p.nickname != null && p.nickname.startsWith("BOT_");
-            } else {
-                target = CommunityController.uuid(target);
-            }
-            FriendRepository.Requested r = FriendRepository.request(uuid, target, bot, now());
-            if (r.deny() != null) {
-                ctx.json(ApiResponse.error(r.deny()));
-                return;
-            }
-            String myName = safeName(str(o, "name"));
-            SocialEvents.direct(r.accepted() ? "accepted" : "request", uuid, myName, r.target(), now());
-            ctx.json(ApiResponse.ok(Map.of("accepted", r.accepted(), "target", r.target(), "name", r.targetName())));
+            ctx.json(requestFriend(CommunityController.uuid(str(o, "uuid")), str(o, "name"), str(o, "targetUuid"), str(o, "target")));
         });
 
         app.post("/api/v1/social/friends/answer", ctx -> {
@@ -124,12 +82,8 @@ public class SocialController {
             String uuid = CommunityController.uuid(str(o, "uuid"));
             String from = CommunityController.uuid(str(o, "from"));
             boolean accept = o.has("accept") && o.get("accept").isJsonPrimitive() && o.get("accept").getAsBoolean();
-            String deny = FriendRepository.answer(uuid, from, accept, now());
-            if (deny == null && accept)
-                SocialEvents.direct("accepted", uuid, safeName(str(o, "name")), from, now());
-            reply(ctx, deny);
+            reply(ctx, answerFriend(uuid, str(o, "name"), from, accept));
         });
-
         app.post("/api/v1/social/friends/cancel", ctx -> {
             JsonObject o = CommunityController.body(ctx.body());
             reply(ctx, FriendRepository.cancel(CommunityController.uuid(str(o, "uuid")), CommunityController.uuid(str(o, "target"))));
@@ -286,7 +240,7 @@ public class SocialController {
         }
     }
 
-    private static void reply(Context ctx, String deny) {
+    static void reply(Context ctx, String deny) {
         ctx.json(deny != null ? ApiResponse.error(deny) : ApiResponse.ok(Map.of()));
     }
 
@@ -306,5 +260,55 @@ public class SocialController {
 
     private static long now() {
         return System.currentTimeMillis();
+    }
+
+    /** Друзья, заявки и блок игрока с присутствием (игра, лобби, матч) — общий вид для игры и личного кабинета. */
+    static Map<String, Object> friendsView(String uuid) throws java.sql.SQLException {
+        Map<String, Object> m = FriendRepository.me(uuid);
+        long now = now();
+        Object list = m.get("friends");
+        if (list instanceof List<?> l) {
+            for (Object e : l) {
+                @SuppressWarnings("unchecked")
+                Map<String, Object> f = (Map<String, Object>) e;
+                Presence.Where w = Presence.of(String.valueOf(f.get("uuid")), now);
+                f.put("status", w == null ? "OFFLINE" : w.lobby() ? "LOBBY" : "MATCH");
+                if (w != null && !w.lobby()) {
+                    f.put("server", w.server());
+                    f.put("map", w.map());
+                    f.put("mode", w.mode());
+                }
+            }
+        }
+        SocialConfig cfg = SocialConfigStore.get();
+        m.put("maxFriends", cfg.get(SocialConfig.FRIENDS_MAX));
+        m.put("dm", cfg.on(SocialConfig.DIRECT_MESSAGES));
+        return m;
+    }
+
+    /** Заявка в друзья по uuid или по нику; {@code myName} — имя для события получателю. */
+    static ApiResponse requestFriend(String uuid, String myName, String targetUuid, String targetNick)
+            throws java.sql.SQLException {
+        String target = targetUuid == null ? "" : targetUuid;
+        boolean bot = false;
+        if (target.isEmpty()) {
+            Player p = CommunityController.byNickname(targetNick);
+            if (p == null) return ApiResponse.error("not_found");
+            target = p.uuid;
+            bot = p.nickname != null && p.nickname.startsWith("BOT_");
+        } else {
+            target = CommunityController.uuid(target);
+        }
+        FriendRepository.Requested r = FriendRepository.request(uuid, target, bot, now());
+        if (r.deny() != null) return ApiResponse.error(r.deny());
+        SocialEvents.direct(r.accepted() ? "accepted" : "request", uuid, safeName(myName), r.target(), now());
+        return ApiResponse.ok(Map.of("accepted", r.accepted(), "target", r.target(), "name", r.targetName()));
+    }
+
+    /** Ответ на заявку; принятая — событие отправителю. null — готово, иначе код отказа. */
+    static String answerFriend(String uuid, String myName, String from, boolean accept) throws java.sql.SQLException {
+        String deny = FriendRepository.answer(uuid, from, accept, now());
+        if (deny == null && accept) SocialEvents.direct("accepted", uuid, safeName(myName), from, now());
+        return deny;
     }
 }
