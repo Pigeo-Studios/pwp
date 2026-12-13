@@ -248,3 +248,8 @@ footer nav{display:flex;gap:22px}
 .rail a:hover .ic{opacity:1}
 .rail a.on .ic{filter:brightness(0);opacity:1}
 .step .ic{--s:28px}
+/* плитки из сгенерированных кадров: широкий формат */
+.tile{aspect-ratio:16/11}
+.tile img.bg[src*="tile_vehicles"]{object-position:22% 50%}
+.tile img.bg[src*="tile_squad"]{object-position:45% 50%}
+.tile img.bg[src*="tile_infantry"]{object-position:50% 40%}
