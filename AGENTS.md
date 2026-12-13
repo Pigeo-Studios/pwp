@@ -73,6 +73,9 @@ PWP — «Squad в Minecraft» (Forge 1.20.1: сборка против 47.3.0, 
   номер не уникален за жизнь лобби — состояние по `serverId` сбрасывать, имена архивов делать неповторимыми; RCON матчам
   выключен (в `server.properties` матча). Команда запуска — `MatchLaunch` (Windows — `.\run.bat`, не голое имя:
   при `NoDefaultCurrentDirectoryInExePath` cmd его не найдёт). VPS — `tools\vps\upload.ps1 -Target pwp@<IP> -Build`.
+- Сборщик мусора: клиент — `CLIENT_GC_FLAGS` лаунчера (`launch/runner.rs`, тот же набор — `tools/pwp-prism.ps1`),
+  серверы — `G1_FLAGS` в `tools/vps/configure.sh`; ZGC на Java 17 не брать (без поколений). Миры матчей и лобби —
+  `sync-chunk-writes=false` (матчу пишет `ServerManager`).
 - JDK 17: `-Dorg.gradle.java.home=<JDK17>`; Pwpfiles по умолчанию `../Pwpfiles` (или `PWPFILES_DIR`). Новый compileOnly-жарник — добавить в sparse-checkout CI (`.github/workflows/build.yml`).
 - Сервер Linux настраивают только скрипты `tools/vps/` (файлы там руками не правят): новый jar, SQL начальной базы,
   настройка сервера или служба — дописать в `upload.ps1`/`apply-upload.sh`/`configure.sh`/`init-db.sh`/`setup.sh`.

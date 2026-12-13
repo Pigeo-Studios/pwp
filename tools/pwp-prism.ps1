@@ -102,6 +102,8 @@ AutomaticJava=true
 OverrideMemory=true
 MinMemAlloc=1024
 MaxMemAlloc=$MemoryMb
+OverrideJavaArgs=true
+JvmArgs="-XX:+UseG1GC -XX:MaxGCPauseMillis=37 -XX:+ParallelRefProcEnabled -XX:+UnlockExperimentalVMOptions -XX:G1NewSizePercent=20 -XX:G1ReservePercent=20 -XX:G1HeapRegionSize=16M -XX:+DisableExplicitGC"
 notes=PWP: стенд разработки (tools\\pwp-prism.ps1). Сервер — minecraft\\config\\pwp_server_host.txt
 "@
     [IO.File]::WriteAllText($cfg, $cfgText.Replace("`r`n", "`n"), $utf8)

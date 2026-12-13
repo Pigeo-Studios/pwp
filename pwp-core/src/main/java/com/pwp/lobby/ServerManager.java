@@ -238,6 +238,9 @@ public class ServerManager {
                 props.append("difficulty=peaceful\n");
                 props.append("gamemode=adventure\n");
                 props.append("allow-flight=true\n");
+                // мир матча — одноразовая копия карты: синхронная запись регионов (fsync на каждый чанк)
+                // ему не нужна, а автосохранение с ней подвешивает тик
+                props.append("sync-chunk-writes=false\n");
                 if (matchConfig != null && matchConfig.server != null) {
                     props.append("view-distance=")
                             .append(matchConfig.server.viewDistance)

@@ -169,8 +169,8 @@ VeryCloud 8G, €19,99) — итого ≈ €119/мес. С игрового с
 | MariaDB | — | 1 ГБ |
 | core-service | `-Xmx1G` | 1,5 ГБ |
 | боты, планировщик, Caddy | — | 0,5 ГБ |
-| лобби | `-Xms1G -Xmx3G -XX:+UseG1GC -XX:MaxGCPauseMillis=100` | 4 ГБ |
-| матч × 2 | `-Xms4G -Xmx10G -XX:+UseG1GC -XX:MaxGCPauseMillis=100` | 24 ГБ |
+| лобби | `-Xms1G -Xmx3G -XX:+UseG1GC -XX:MaxGCPauseMillis=100` + флаги Aikar (`G1_FLAGS` в `configure.sh`) | 4 ГБ |
+| матч × 2 | `-Xms4G -Xmx10G -XX:+UseG1GC -XX:MaxGCPauseMillis=100` + флаги Aikar | 24 ГБ |
 | запас (третий матч, прогрев, пики) | — | ~27 ГБ |
 
 На 32 ГБ — `maxMatches: 1`, матч `-Xmx8G`. Прогретый заранее матч (`prewarm`) занимает память как обычный.

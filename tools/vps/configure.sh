@@ -69,6 +69,13 @@ set_prop() {
   mv "$tmp" "$file"
 }
 
+# Сборщик мусора серверов — флаги Aikar (молодое поколение крупнее, смешанные сборки мельче): короче паузы тика.
+# Без -XX:+AlwaysPreTouch и Xms=Xmx: на одной машине несколько матчей, память не занимаем заранее.
+G1_FLAGS="-XX:+ParallelRefProcEnabled -XX:+DisableExplicitGC -XX:+UnlockExperimentalVMOptions -XX:G1NewSizePercent=30
+-XX:G1MaxNewSizePercent=40 -XX:G1HeapRegionSize=8M -XX:G1ReservePercent=20 -XX:G1HeapWastePercent=5
+-XX:G1MixedGCCountTarget=4 -XX:InitiatingHeapOccupancyPercent=15 -XX:G1MixedGCLiveThresholdPercent=90
+-XX:G1RSetUpdatingPauseTimePercent=5 -XX:SurvivorRatio=32 -XX:+PerfDisableSharedMem -XX:MaxTenuringThreshold=1"
+
 jvm_args() { # jvm_args <папка сервера> <Xms> <Xmx>
   local file="$1/user_jvm_args.txt"
   if grep -q "^$MARK" "$file" 2>/dev/null; then
@@ -78,7 +85,7 @@ jvm_args() { # jvm_args <папка сервера> <Xms> <Xmx>
   [ -f "$file" ] && cp "$file" "$file.orig"
   printf '%s\n' \
     "$MARK: записано configure.sh; повторный запуск не перезапишет, пока эта строка на месте" \
-    "-Xms$2" "-Xmx$3" "-XX:+UseG1GC" "-XX:MaxGCPauseMillis=100" "$AUTHLIB" >"$file"
+    "-Xms$2" "-Xmx$3" "-XX:+UseG1GC" "-XX:MaxGCPauseMillis=100" $G1_FLAGS "$AUTHLIB" >"$file"
   echo "   $file: -Xmx$3"
 }
 
@@ -120,6 +127,8 @@ if [ ! -f "$props" ]; then
 fi
 # стрельбище лобби: мишень на 200 м видна при прорисовке от 14 чанков (LobbyRange.VIEW_DISTANCE)
 set_prop "$props" view-distance 16
+# мир лобби мод перестраивает сам (LobbyRange): fsync на каждый чанк при автосохранении только подвешивает тик
+set_prop "$props" sync-chunk-writes false
 set_prop "$props" server-port 25565
 set_prop "$props" online-mode true
 set_prop "$props" enforce-secure-profile false
