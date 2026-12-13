@@ -28,9 +28,12 @@ public final class LauncherSeason {
 
     private LauncherSeason() {}
 
-    /** Сезон для лаунчера идёт, пока событие видно игрокам после старта: идёт, перерыв между окнами, «после». */
+    /**
+     * Сезон для лаунчера идёт с тизера (13.12: «нет праздничного оформления» за неделю до Нового года — снег, цвет и
+     * открытка «С наступающим» уже нужны) и пока событие видно игрокам: идёт, перерыв между окнами, «после».
+     */
     static boolean shown(SeasonPhase p) {
-        return p == SeasonPhase.LIVE || p == SeasonPhase.BREAK || p == SeasonPhase.AFTERGLOW;
+        return p == SeasonPhase.TEASER || p == SeasonPhase.LIVE || p == SeasonPhase.BREAK || p == SeasonPhase.AFTERGLOW;
     }
 
     /** {@code active} лаунчера по событию. */
@@ -38,7 +41,8 @@ public final class LauncherSeason {
         HolidayConfig c = e.cfg();
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", e.id());
-        m.put("start", e.window().start().toString());
+        // начало — с тизера (лаунчер показывает сезон с start по end); одно на весь сезон — открытка придёт один раз
+        m.put("start", (e.window().teaser() != null ? e.window().teaser() : e.window().start()).toString());
         m.put("end", (e.window().afterglowUntil() != null ? e.window().afterglowUntil() : e.window().end()).toString());
         m.put("title", texts(c.title, TITLE_MAX));
         m.put("body", texts(c.greeting, BODY_MAX));

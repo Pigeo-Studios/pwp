@@ -8,7 +8,8 @@ HTTP к core, правила core, сайт и веб-модерация, соб
 - Адрес core в модах — `http://127.0.0.1:8080`, не `localhost` (на Windows резолвится в `::1`).
 - В core: `/api/v1/admin/*` проверяет один `verifyAdmin` (сессия admin/owner или API-ключ); изменения экономики/матча/модерации/контента — в `AccessPolicy.SERVER_ONLY`; сессия меняет только свой uuid; `/api/v1/public/*` — без ключа, без uuid/IP/портов. IP клиента — `ClientIp.of(ctx)`.
   Сессия лаунчера читает только белый список `AccessPolicy.SESSION_READ` (про чужого — `PUBLIC_PLAYER_VIEW`; новый GET
-  для лаунчера — туда; «Сообщество» лаунчера — `/api/v1/launcher/social/*` целиком, uuid только из сессии:
+  для лаунчера — туда; «Сообщество» лаунчера — `/api/v1/launcher/social/*` целиком (справочник гербов — `clan/look`, позвать в клан — `clan/invite`, атлас —
+  публичный `/clan-emblems.png`, его тянет Rust лаунчера), uuid только из сессии:
   `LauncherSocial.uuid`, чужой uuid в пути — отказ, поэтому история ЛС — `?with=<uuid>`); секреты аккаунта в `Player` — `transient` (в JSON не уходят). Ошибка 500 — `ApiResponse.internal(где, e)`
   (текст исключения клиенту не отдавать); числа запроса — `Params.intParam`; срок бана — `BanDuration` (мусор — ошибка).
   Начисление, которое повторяют (запись матча, XP, Coins, статистика), — с заголовком `Idempotency-Key` (`api/Idempotency.PATHS`,
@@ -63,7 +64,8 @@ HTTP к core, правила core, сайт и веб-модерация, соб
   личные события сообщества — `dm`, `clan` (`{kind, from}`, текст — запросом), `party` (`invite`/`changed`).
   Новый тип — `publish`/`publishTo` из места события; в событие — только id и заголовок, полное — обычным запросом.
 - Праздники лаунчера — те же события core в БД (`HolidayService`, отдельного календаря нет): `GET /api/v1/public/season`
-  с ETag — `active`/`next` в формате `pwp-launcher/docs/SEASONS.md` (`LauncherSeason`) + полное `event` для сайта;
+  с ETag — `active`/`next` в формате `pwp-launcher/docs/SEASONS.md` (`LauncherSeason`; `active` — с фазы тизера, `start` = день
+  тизера) + полное `event` для сайта;
   начало/конец — событие `season` от `EventWatch` по `HolidayService.activeSeasonId`, рост цели — `HolidayService.publisher`.
 - Новости — одна лента `news` core (сайт, лаунчер, игра); публикуют пульт PWP («Новости», превью сайт/лаунчер/TG/DS) и веб-модерация.
   У ивента — `startsAt` (мс; не прислан — правка его не трогает): лаунчер предлагает «Напомнить за 15 мин».

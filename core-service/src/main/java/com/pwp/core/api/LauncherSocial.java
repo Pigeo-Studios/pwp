@@ -14,7 +14,7 @@ import java.util.Map;
  * — те же, что у кабинета сайта: {@code MeController.friendRoutes}, {@code PartyController.personal},
  * {@code OffGameChatController} (источник {@code launcher}); тяжёлое (управление кланом, турниры) — на сайте через
  * {@code web-code}. История ЛС — {@code GET .../dm?with=<uuid>}: uuid собеседника в пути {@code AccessPolicy} для
- * сессии считает чужим.
+ * сессии считает чужим. Справочник гербов — {@code GET .../clan/look} (атлас — публичный {@code /clan-emblems.png}).
  */
 public final class LauncherSocial {
     static final String PREFIX = "/api/v1/launcher/social";
@@ -30,17 +30,27 @@ public final class LauncherSocial {
     public static void register(Javalin app) {
         MeController.friendRoutes(app, PREFIX, LauncherSocial::uuid);
         OffGameChatController.register(app, PREFIX, LauncherSocial::uuid, "launcher");
-        // клан — коротко: свой клан и состав с «где», приглашения; ответить на приглашение (те же права, что в игре)
+        // клан — коротко: свой клан и состав с «где», приглашения
         app.get(PREFIX + "/clan", ctx -> {
             long now = System.currentTimeMillis();
             Map<String, Object> me = ClanRepository.me(uuid(ctx), now);
             ClanController.withPresence(me, now);
             ctx.json(ApiResponse.ok(me));
         });
-        app.post(PREFIX + "/clan/answer", ctx -> {
-            ClanController.Act a = ClanController.ACTS.get("answer");
-            if (a == null) throw new io.javalin.http.NotFoundResponse();
-            a.run(ctx, uuid(ctx), CommunityController.body(ctx.body()));
+        // справочник гербов (формы, символы в порядке атласа, фоны, цвета) — лаунчер рисует герб клана по атласу
+        // /clan-emblems.png тем же правилом, что игра и сайт; данных игроков тут нет
+        app.get(PREFIX + "/clan/look", ctx -> {
+            uuid(ctx);
+            int level = Params.intParam(ctx, "level", 1, 1, com.pwp.api.social.ClanLevels.MAX_LEVEL);
+            ctx.json(ApiResponse.ok(ClanController.lookCatalog(level, com.pwp.core.db.SocialConfigStore.get())));
         });
+        // ответить на приглашение и позвать в клан (13.12: из карточки друга) — те же дела и права, что в игре и на сайте
+        for (String name : java.util.List.of("answer", "invite")) {
+            app.post(PREFIX + "/clan/" + name, ctx -> {
+                ClanController.Act a = ClanController.ACTS.get(name);
+                if (a == null) throw new io.javalin.http.NotFoundResponse();
+                a.run(ctx, uuid(ctx), CommunityController.body(ctx.body()));
+            });
+        }
     }
 }

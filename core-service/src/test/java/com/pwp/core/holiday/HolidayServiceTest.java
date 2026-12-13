@@ -142,7 +142,7 @@ class HolidayServiceTest {
         long now = msk(2026, 12, 31, 20);
         java.util.Map<String, Object> a = LauncherSeason.active(e, now, null);
         // лаунчер сравнивает start/end строками с местной датой yyyy-MM-dd
-        assertEquals("2026-12-19", a.get("start"));
+        assertEquals("2026-12-12", a.get("start")); // с тизера: оформление за неделю до начала
         assertEquals("2027-01-21", a.get("end"));
         assertEquals("#9fd8ff", a.get("accent"));
         assertEquals("snow", a.get("particles"));
@@ -151,7 +151,7 @@ class HolidayServiceTest {
         assertTrue(((java.util.Map<?, ?>) a.get("title")).containsKey("ru"));
         assertTrue(LauncherSeason.json(a).getBytes(java.nio.charset.StandardCharsets.UTF_8).length < 4096);
         assertTrue(LauncherSeason.shown(SeasonPhase.AFTERGLOW));
-        assertFalse(LauncherSeason.shown(SeasonPhase.TEASER));
+        assertTrue(LauncherSeason.shown(SeasonPhase.TEASER));
     }
 
     @Test
