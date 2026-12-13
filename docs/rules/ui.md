@@ -42,7 +42,7 @@
   Значки карты, компаса и меток (`textures/gui/map_icons`, техника видом сверху, `_g/_r/_y` — сторона) — только
   `tools/generate_map_icons.py` (`--prune` убирает файлы не от генератора); «до/после» — `tools/icon_contact_sheet.py`.
   Форму значка можно взять из листа генератора картинок: `tools/slice_icon_sheet.py` режет его в маску
-  `tools/icon_src/<функция фигуры>.pgm`, цвет и ободок кладёт генератор (промпты и формат — `docs/ui-mocks/markers/PROMPTS.md`).
+  `tools/icon_src/<функция фигуры>.pgm`, цвет и ободок кладёт генератор (промпты и формат — `docs/ui-mocks/icons/regen/PROMPTS.md`).
   Все маски значков карты теперь из листов ChatGPT (`docs/ui-mocks/icons/regen/out/05,06`); роли китов без маски (командиры, медик,
   штурмовик, граната, снайпер, разведчик, механик, ПВО, none) — `tools/icon_src/kits/*.png` из листа `out/02` (`tools/slice_kit_sheet.py`).
 - Клавиши — `KeyMapping` (переназначаемые); важная клавиша — в `assets/pwp_core_client/controls/whitelist.json`.

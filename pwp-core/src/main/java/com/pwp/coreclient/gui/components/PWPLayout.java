@@ -1,6 +1,5 @@
 package com.pwp.coreclient.gui.components;
 
-import com.pwp.coreclient.gui.theme.PWPIcons;
 import com.pwp.coreclient.gui.theme.PWPTheme;
 import com.pwp.coreclient.gui.theme.PWPTheme.Spacing;
 import com.pwp.coreclient.gui.theme.PWPTheme.Styles;
@@ -39,28 +38,17 @@ public class PWPLayout {
     }
 
     public static void renderHeader(GuiGraphics gui, String title, int screenWidth) {
-        renderHeader(gui, title, -1, screenWidth, PWPTheme.Spacing.MD);
+        renderHeader(gui, title, screenWidth, PWPTheme.Spacing.MD);
     }
 
-    public static void renderHeader(GuiGraphics gui, String title, int icon, int screenWidth) {
-        renderHeader(gui, title, icon, screenWidth, PWPTheme.Spacing.MD);
-    }
-
-    public static void renderHeader(GuiGraphics gui, String title, int icon, int screenWidth, int topPadding) {
+    public static void renderHeader(GuiGraphics gui, String title, int screenWidth, int topPadding) {
         var font = PWPTheme.Fonts.display();
-        int iconW = icon >= 0 ? Spacing.ICON_SIZE + Spacing.XS : 0;
-        Component t = UIDraw.ellipsize(font, Component.literal(title), screenWidth - 2 * Spacing.MD - iconW);
+        Component t = UIDraw.ellipsize(font, Component.literal(title), screenWidth - 2 * Spacing.MD);
         int tw = font.width(t);
-        int x = (screenWidth - tw - iconW) / 2;
-        if (icon >= 0) PWPIcons.render(gui, icon, x, topPadding - 4);
-        UIDraw.text(gui, font, t, x + iconW, topPadding, PWPTheme.Text.HEADING, true);
+        int x = (screenWidth - tw) / 2;
+        UIDraw.text(gui, font, t, x, topPadding, PWPTheme.Text.HEADING, true);
         UIDraw.accentBarH(
-                gui,
-                x + iconW,
-                topPadding + font.lineHeight + Spacing.XXS,
-                tw,
-                Spacing.ACCENT_BAR,
-                Styles.Control.ACCENT_BAR);
+                gui, x, topPadding + font.lineHeight + Spacing.XXS, tw, Spacing.ACCENT_BAR, Styles.Control.ACCENT_BAR);
     }
 
     public static void renderFooter(GuiGraphics gui, String text, int screenWidth, int screenHeight) {

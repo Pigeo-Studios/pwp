@@ -131,7 +131,7 @@ public class ComponentsDemoScreen extends Screen {
         PWPRotatingBackground.render(g, 0, 0, width, height);
         var font = PWPTheme.Fonts.display();
         long age = System.currentTimeMillis() - openMs;
-        PWPLayout.renderHeader(g, text("COMPONENTS"), -1, width, PWPTheme.Spacing.SM);
+        PWPLayout.renderHeader(g, text("COMPONENTS"), width, PWPTheme.Spacing.SM);
         if (cells.length < 8) return;
         // 3: PWPCard 4 состояния
         Rect[] c = Flow.row(cells[3].inset(Spacing.XS), Spacing.XS, Flow.Justify.START, -1, -1, -1, -1);
