@@ -835,6 +835,11 @@ public final class CoreApi {
 
     // ── Кланы (docs/SOCIAL_PLAN.md §2; ClanController core, только API-ключ сервера) ──
 
+    /** Публичный профиль игрока и его клан (профиль в игре, волна 3) — тот же вид, что сайту. */
+    public static CompletableFuture<JsonObject> playerPublic(String uuid) {
+        return get("/api/v1/player/" + enc(uuid) + "/public");
+    }
+
     public static CompletableFuture<JsonObject> clanMe(String uuid) {
         return get("/api/v1/clans/me/" + enc(uuid));
     }

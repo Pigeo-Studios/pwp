@@ -1,5 +1,6 @@
 package com.pwp.coreclient.social;
 
+import com.google.gson.JsonObject;
 import com.pwp.api.social.ClanLevels;
 import com.pwp.api.social.ClanPermissions;
 import com.pwp.api.social.ClanRules;
@@ -86,6 +87,11 @@ public class SocialHubScreen extends SocialScreen {
     private int stripButtonsW;
     private final List<Object[]> headers = new ArrayList<>();
     private final List<Object[]> hits = new ArrayList<>();
+    /** Режим «профиль игрока» (волна 3): слева профиль, справа та же карточка действий; пусто — «Главная». */
+    private String profileUuid = "";
+
+    private String profileName = "";
+    private JsonObject previewProfileJson;
 
     public SocialHubScreen(Screen parent) {
         this(parent, false);
@@ -94,6 +100,37 @@ public class SocialHubScreen extends SocialScreen {
     private SocialHubScreen(Screen parent, boolean preview) {
         super(Component.translatable("pwp_core.social.title"), parent, preview);
         inHub(SocialHub.Section.HOME);
+    }
+
+    /**
+     * Профиль любого игрока (из «Сообщества», клика по нику в чате): публичный профиль слева ({@link ClientProfiles}),
+     * справа — те же действия {@link SocialMenu}, что на «Главной».
+     */
+    public static SocialHubScreen profile(Screen parent, String uuid, String name) {
+        SocialHubScreen s = new SocialHubScreen(parent, false);
+        s.profileUuid = uuid;
+        s.profileName = name == null ? "" : name;
+        s.selected = uuid;
+        return s;
+    }
+
+    /** Превью профиля (галерея {@code core.profile}, «не снято»). */
+    public static SocialHubScreen previewProfile(boolean longNames) {
+        SocialHubScreen s = preview(false, longNames);
+        String uuid = "00000000-0000-0000-0000-000000000009";
+        s.profileUuid = uuid;
+        s.profileName = longNames ? "Very_Long_Nick_16" : "Kilo";
+        s.selected = uuid;
+        s.previewProfileJson = ClientProfiles.fixture(uuid, s.profileName);
+        return s;
+    }
+
+    private boolean profileMode() {
+        return !profileUuid.isEmpty();
+    }
+
+    private JsonObject profileJson() {
+        return previewProfileJson != null ? previewProfileJson : ClientProfiles.get(profileUuid);
     }
 
     /** Превью галереи: {@code empty} — никого, {@code longNames} — длинные ники. */
@@ -132,7 +169,11 @@ public class SocialHubScreen extends SocialScreen {
     @Override
     protected int dataVersion() {
         if (preview) return localVersion;
-        return localVersion + 31 * ClientParty.version() + 961 * ClientFriends.version() + 29791 * ClientClan.version();
+        return localVersion
+                + 31 * ClientParty.version()
+                + 961 * ClientFriends.version()
+                + 29791 * ClientClan.version()
+                + 923521 * ClientProfiles.version();
     }
 
     @Override
@@ -142,6 +183,7 @@ public class SocialHubScreen extends SocialScreen {
         ClientParty.request();
         ClientFriends.request();
         ClientClan.request();
+        if (profileMode()) ClientProfiles.request(profileUuid);
     }
 
     @Override
@@ -200,6 +242,8 @@ public class SocialHubScreen extends SocialScreen {
         for (ClientFriends.Friend f : fs.friends())
             b.friend(f.uuid(), f.name(), presence(f.status()), f.map(), f.lastJoin());
         for (ClientFriends.Person p : fs.recent()) b.recent(p.uuid(), p.name());
+        // профиль незнакомца (клик по нику в чате): в «Недавних», чтобы у карточки были те же действия
+        if (profileMode()) b.recent(profileUuid, profileName);
         for (ClientFriends.Person p : fs.outgoing()) b.requestSent(p.uuid());
         for (ClientFriends.Person p : fs.blocked()) b.blocked(p.uuid());
         return b.build();
@@ -241,6 +285,7 @@ public class SocialHubScreen extends SocialScreen {
     @Override
     protected void build(Rect content) {
         rows = buildRows();
+        if (profileMode()) selected = profileUuid;
         if (selectedRow() == null) {
             selected = "";
             for (SocialRoster.Row r : rows) {
@@ -250,7 +295,7 @@ public class SocialHubScreen extends SocialScreen {
                 }
             }
         }
-        boolean hasStrip = buildStrip(content);
+        boolean hasStrip = !profileMode() && buildStrip(content);
         int top = hasStrip ? strip.bottom() + Spacing.SM : content.y();
         int lw = content.w() * 11 / 20;
         listRect = Rect.of(content.x(), top, lw - Spacing.SM / 2, content.bottom() - top);
@@ -323,7 +368,7 @@ public class SocialHubScreen extends SocialScreen {
 
         List<SocialMenu.Entry> menu = new ArrayList<>();
         for (SocialMenu.Entry e : SocialMenu.menuFor(viewer(), p.target(), capacity())) {
-            if (e.item() != SocialMenu.Item.PROFILE) menu.add(e); // профиля игрока в игре ещё нет
+            if (e.item() != SocialMenu.Item.PROFILE || !profileMode()) menu.add(e); // в профиле — уже он
         }
         SocialMenu.Item primary = primaryOf(menu, row.group());
         Map<Block, List<SocialMenu.Entry>> blocks = new EnumMap<>(Block.class);
@@ -536,6 +581,10 @@ public class SocialHubScreen extends SocialScreen {
         String name = p.name();
         Minecraft mc = Minecraft.getInstance();
         switch (e.item()) {
+            case PROFILE -> {
+                if (preview) LOG.info("[PWPUI] social: profile {} (preview)", name);
+                else mc.setScreen(profile(this, id, name));
+            }
             case MESSAGE -> {
                 if (!preview) mc.setScreen(PWPFriendsScreen.chatWith(parent, id));
             }
@@ -606,7 +655,8 @@ public class SocialHubScreen extends SocialScreen {
         }
         UIDraw.box(g, listRect.x(), listRect.y(), listRect.w(), listRect.h(), 2, 0x33000000, Colors.BORDER);
         UIDraw.box(g, cardRect.x(), cardRect.y(), cardRect.w(), cardRect.h(), 2, 0x33000000, Colors.BORDER);
-        renderList(g, font, mouseX, mouseY);
+        if (profileMode()) renderProfile(g, font);
+        else renderList(g, font, mouseX, mouseY);
         if (rows.isEmpty()) renderEmpty(g, font);
         else renderCard(g, font);
         for (Object[] h : headers) {
@@ -651,6 +701,36 @@ public class SocialHubScreen extends SocialScreen {
         g.disableScissor();
     }
 
+    /** Профиль слева: аватарка, ник, тег и клан, «проверен», титул, уровень, главные цифры, ранги ролей. */
+    private void renderProfile(GuiGraphics g, Font font) {
+        hits.clear();
+        Rect in = listRect.inset(Spacing.SM);
+        JsonObject o = profileJson();
+        if (o == null || o.has("error") || !o.has("profile")) {
+            Component c =
+                    Component.translatable(o == null ? "pwp_core.gui.loading_profile" : "pwp_core.profile.unavailable");
+            caption(g, font, c, in, PWPTheme.Text.MUTED);
+            return;
+        }
+        PlayerProfileView.render(g, font, in, o, kindOf(profileUuid), whereOf(profileUuid));
+    }
+
+    /** «Где сейчас» — как у друзей и клана (те же источники); не друг и не соклановец — неизвестно. */
+    private UIStatus.Kind kindOf(String uuid) {
+        SocialRoster.Row r = rowOf(uuid);
+        return r == null || r.person().presence() == null ? null : kind(r.person());
+    }
+
+    private Component whereOf(String uuid) {
+        SocialRoster.Row r = rowOf(uuid);
+        return r == null || r.person().presence() == null ? null : whereLong(r.person());
+    }
+
+    private SocialRoster.Row rowOf(String uuid) {
+        for (SocialRoster.Row r : rows) if (r.person().uuid().equalsIgnoreCase(uuid)) return r;
+        return null;
+    }
+
     private Component groupTitle(SocialRoster.Group g) {
         if (g == SocialRoster.Group.PARTY) {
             ClientParty.State ps = party();
@@ -674,7 +754,27 @@ public class SocialHubScreen extends SocialScreen {
         else if (p.clanRole() != null && p.clanRole() != ClanRules.Role.MEMBER)
             role = Component.translatable(
                     "pwp_core.clan.role." + p.clanRole().name().toLowerCase(Locale.ROOT));
-        return new UIPlayerRow.Data(kind(p), tag, rgb, p.name(), role, whereShort(p), p.presence() == Presence.MATCH);
+        return new UIPlayerRow.Data(
+                kind(p), tag, rgb, p.name(), role, whereShort(p), p.presence() == Presence.MATCH, avatarOf(p));
+    }
+
+    /**
+     * Аватарка строки ({@code Avatar}: вне боя — нашивка или нейтральный): своя — из своего профиля, чужая — если
+     * профиль уже открывали; списки друзей и клана нашивок не несут — нейтральный значок.
+     */
+    private com.pwp.api.social.Avatar avatarOf(SocialRoster.Person p) {
+        JsonObject prof = null;
+        if (p.me() && !preview) {
+            var mine = com.pwp.coreclient.PlayerData.get(java.util.UUID.fromString(myUuid()));
+            prof = mine == null ? null : mine.data;
+        } else {
+            JsonObject o = p.uuid().equalsIgnoreCase(profileUuid) ? profileJson() : ClientProfiles.get(p.uuid());
+            if (o != null && o.has("profile") && o.get("profile").isJsonObject()) prof = o.getAsJsonObject("profile");
+        }
+        String patch = prof != null && prof.has("patch") && prof.get("patch").isJsonPrimitive()
+                ? prof.get("patch").getAsString()
+                : "";
+        return com.pwp.api.social.Avatar.choose(patch, "", false, false);
     }
 
     private static UIStatus.Kind kind(SocialRoster.Person p) {

@@ -97,6 +97,43 @@ public class PlayerController {
             ctx.json(ApiResponse.ok(isOtherSession(ctx, uuid) ? publicView(profile) : profile));
         });
 
+        // Профиль игрока в игре (волна 3): только публичный вид (publicView — как сайту и чужой сессии) и клан.
+        // Читает игровой сервер по ключу (сессии лаунчера этот путь не открыт: SESSION_READ его не знает).
+        app.get("/api/v1/player/{uuid}/public", ctx -> {
+            String uuid = ctx.pathParam("uuid");
+            Player player = PlayerRepository.findByUuid(uuid);
+            if (player == null) throw new NotFoundResponse();
+            PlayerProfile profile = new PlayerProfile();
+            profile.player = player;
+            profile.stats = PlayerRepository.getStats(uuid);
+            XpRepository.XpData xp = XpRepository.get(uuid);
+            profile.xp = xp != null ? xp.xp : 0;
+            profile.level = xp != null ? xp.level : 1;
+            profile.prestige = xp != null ? xp.prestige : 0;
+            profile.cosmetics = CosmeticsRepository.getInventory(uuid);
+            profile.verified = player.telegramId != null;
+            PlayerRepository.fillBadge(profile, uuid);
+            try {
+                profile.roleTime = com.pwp.core.db.RoleTimeRepository.byPlayer(uuid);
+            } catch (SQLException e) {
+                profile.roleTime = java.util.Map.of();
+            }
+            java.util.Map<String, Object> out = new java.util.LinkedHashMap<>();
+            out.put("profile", publicView(profile));
+            java.util.Map<String, Object> tag = com.pwp.core.db.ClanRepository.tagInfo(List.of(player.uuid))
+                    .get(player.uuid);
+            if (tag != null) {
+                java.util.Map<String, Object> clan = new java.util.LinkedHashMap<>();
+                clan.put("tag", tag.get("t"));
+                clan.put("color", tag.get("c"));
+                clan.put("style", tag.get("s"));
+                com.pwp.core.db.ClanRepository.Clan c = com.pwp.core.db.ClanRepository.byTag(String.valueOf(tag.get("t")));
+                clan.put("name", c == null ? "" : c.name());
+                out.put("clan", clan);
+            }
+            ctx.json(ApiResponse.ok(out));
+        });
+
         // Роль игрока (user/support/admin/owner) — для уровня доступа в игре (PwpPermissions), без профиля
         app.get("/api/v1/player/{uuid}/role", ctx -> {
             String uuid = ctx.pathParam("uuid");

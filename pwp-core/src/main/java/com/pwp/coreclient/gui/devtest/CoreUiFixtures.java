@@ -56,6 +56,10 @@ public final class CoreUiFixtures {
         com.pwp.coreclient.gui.devtest.mock.CommunityMockScreen.register();
         // чат PWP (волна 3): строки всех каналов и строка ввода с плашкой канала
         ChatPreviewScreen.register();
+        // профиль игрока (волна 3): слева профиль, справа действия «Сообщества»
+        UiGallery.register(
+                "core.profile",
+                () -> com.pwp.coreclient.social.SocialHubScreen.previewProfile(UiGallery.longStrings()));
         // админ-панель с фикстурами всех вкладок (лобби/матч/карта), без пакетов
         UiGallery.register(
                 "core.admin_panel",

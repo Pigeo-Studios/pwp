@@ -1,5 +1,7 @@
 package com.pwp.coreclient.ui;
 
+import com.pwp.api.social.Avatar;
+import com.pwp.coreclient.chat.AvatarIcon;
 import com.pwp.coreclient.gui.theme.PWPTheme;
 import com.pwp.coreclient.gui.theme.PWPTheme.Colors;
 import com.pwp.coreclient.ui.layout.Rect;
@@ -33,6 +35,7 @@ public final class UIPlayerRow {
      * @param role роль рядом с ником акцентом (null — нет)
      * @param where где он, справа (null — нет)
      * @param whereHot «где» акцентом (в бою)
+     * @param avatar аватарка перед тегом ({@code Avatar}, одно правило с чатом и табло; null — нет)
      */
     public record Data(
             UIStatus.Kind status,
@@ -41,7 +44,20 @@ public final class UIPlayerRow {
             String nick,
             Component role,
             Component where,
-            boolean whereHot) {}
+            boolean whereHot,
+            Avatar avatar) {
+        /** Без аватарки (как до волны 3). */
+        public Data(
+                UIStatus.Kind status,
+                String tag,
+                int tagRgb,
+                String nick,
+                Component role,
+                Component where,
+                boolean whereHot) {
+            this(status, tag, tagRgb, nick, role, where, whereHot, null);
+        }
+    }
 
     /** Строка в {@code r}: выбранная — светлая подложка с акцентной рамкой, наведение — лёгкая подсветка. */
     public static void draw(GuiGraphics g, Font font, Rect r, Data d, boolean selected, boolean hover) {
@@ -51,6 +67,7 @@ public final class UIPlayerRow {
         int x = r.x() + 4;
         UIStatus.dot(g, d.status(), x, r.y() + (r.h() - UIStatus.DOT) / 2);
         x += UIStatus.DOT + 4;
+        if (d.avatar() != null) x += AvatarIcon.draw(g, font, d.avatar(), x, cy, PWPTheme.Text.MUTED);
         int room = r.right() - 4 - x;
 
         String tag = d.tag() == null || d.tag().isEmpty() ? null : "[" + d.tag() + "]";

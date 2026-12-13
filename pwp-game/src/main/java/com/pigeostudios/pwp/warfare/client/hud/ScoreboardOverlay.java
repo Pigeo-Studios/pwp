@@ -535,12 +535,24 @@ public final class ScoreboardOverlay {
                     ty,
                     PWPTheme.Text.SECONDARY);
         int nameColor = mine ? PWPTheme.Colors.TEXT_ACCENT : r.downed() ? PWPTheme.Text.DANGER : PWPTheme.Text.PRIMARY;
-        Component name = UIDraw.ellipsize(font, r.taggedText(), c.nameW());
+        // аватарка (Avatar, как в чате): нашивка, иначе значок роли цветом стороны — табло своей команды
+        com.pwp.api.social.Avatar avatar = com.pwp.api.social.Avatar.choose(
+                raw.has("patch") ? raw.get("patch").getAsString() : "", r.role(), true, false);
+        int aw = com.pwp.coreclient.chat.AvatarIcon.draw(
+                g,
+                font,
+                avatar,
+                x + c.nameX(),
+                ty,
+                mine
+                        ? com.pwp.coreclient.gui.theme.TeamColors.squad()
+                        : com.pwp.coreclient.gui.theme.TeamColors.friendly());
+        Component name = UIDraw.ellipsize(font, r.taggedText(), Math.max(1, c.nameW() - aw));
         if (founder) {
             // основатель в креативе: ник переливом адского огня (FounderFx)
             name = com.pwp.cosmetics.client.founder.FounderText.shimmer(name.getString(), System.currentTimeMillis());
         }
-        text(g, font, name, x + c.nameX(), ty, nameColor);
+        text(g, font, name, x + c.nameX() + aw, ty, nameColor);
         int rank = com.pwp.cosmetics.client.CosmeticBadges.rankOf(raw);
         if (c.badgeX() >= 0 && rank > 0)
             com.pwp.cosmetics.client.CosmeticBadges.rank(

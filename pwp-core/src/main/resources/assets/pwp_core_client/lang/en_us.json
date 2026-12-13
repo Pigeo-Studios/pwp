@@ -874,6 +874,8 @@
     "pwp_core.lobby.leaders.cat.playtime": "Playtime",
     "pwp_core.profile.verified": " ✓ verified",
     "pwp_core.profile.level": "LVL %s",
+    "pwp_core.profile.ranks": "Role ranks",
+    "pwp_core.profile.hours": "%s h",
     "pwp_core.profile.unavailable": "PROFILE UNAVAILABLE",
     "pwp_core.profile.unavailable_hint": "The statistics server did not respond. Try again later.",
     "pwp_core.profile.section.combat": "COMBAT",

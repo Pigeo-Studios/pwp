@@ -19,7 +19,6 @@ import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.ResourceLocation;
 
 /**
  * Чат PWP на клиенте (волна 3): выбранный канал строки ввода (один на сессию — и ванильный чат T, и чат меню K),
@@ -31,7 +30,6 @@ public final class ClientChat {
     private ClientChat() {}
 
     public static final int HISTORY = 50;
-    static final ResourceLocation FONT = new ResourceLocation(AvatarGlyphs.FONT);
 
     /** Свой отряд в бою — ставит pwp-game (клиентские отряды); по умолчанию — нет. */
     public static volatile BooleanSupplier squadProbe = () -> false;
@@ -120,11 +118,7 @@ public final class ClientChat {
         int nickColor = nickColor(rel);
         MutableComponent out = Component.empty();
         if (mention) out.append(Component.literal("▌").withStyle(s -> s.withColor(rgb(PWPTheme.Colors.ACCENT))));
-        Avatar avatar = Avatar.parse(line.avatar());
-        int glyph = AvatarGlyphs.glyph(avatar);
-        int tint = AvatarGlyphs.tinted(avatar) ? nickColor : 0xFFFFFF;
-        out.append(Component.literal(new String(Character.toChars(glyph)))
-                .withStyle(s -> s.withFont(FONT).withColor(rgb(tint))));
+        out.append(AvatarIcon.of(Avatar.parse(line.avatar()), nickColor));
         out.append(" ");
         Component plate = (line.flags() & ChatNet.FLAG_DISCORD) != 0
                 ? Component.translatable("pwp_core.chat.channel.clan_ds")

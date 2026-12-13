@@ -67,6 +67,8 @@ public final class DataRequests {
         register(ModerationAction.PLAYERS_TYPE, ModerationAction.PLAYERS);
         register(ServerAdmin.TYPE, ServerAdmin.DATA);
         register("profile", (p, q) -> CoreApi.loadPlayer(p.getStringUUID()));
+        // профиль любого игрока (волна 3): публичный вид и клан
+        register(com.pwp.coreserver.social.PlayerProfiles.TYPE, com.pwp.coreserver.social.PlayerProfiles.HANDLER);
         register("leaderboard", (p, q) -> CoreApi.getLeaderboard(str(q, "orderBy", "kills"), page(q), 20));
         register("skins", withDefault((p, q) -> CoreApi.getSkins(), "{\"data\":[]}"));
         register("factions", withDefault((p, q) -> CoreApi.getFactions(), "{\"data\":[]}"));

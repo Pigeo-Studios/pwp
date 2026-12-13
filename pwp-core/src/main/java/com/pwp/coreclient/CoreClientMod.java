@@ -45,6 +45,7 @@ public class CoreClientMod {
             com.pwp.coreclient.social.ClientParty.init();
             com.pwp.coreclient.social.ClientClan.init();
             com.pwp.coreclient.social.ClientFriends.init();
+            com.pwp.coreclient.social.ClientProfiles.init();
             com.pwp.coreclient.social.ClientTournaments.init();
             com.pwp.coreclient.settings.UiSettingsFile.load();
             // тест-стенд UI (/pwpui): только -Dpwp.uitest=true или dev-окружение

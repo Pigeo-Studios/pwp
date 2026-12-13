@@ -874,6 +874,8 @@
     "pwp_core.lobby.leaders.cat.playtime": "Наиграно",
     "pwp_core.profile.verified": " ✓ проверен",
     "pwp_core.profile.level": "УР. %s",
+    "pwp_core.profile.ranks": "Ранги ролей",
+    "pwp_core.profile.hours": "%s ч",
     "pwp_core.profile.unavailable": "ПРОФИЛЬ НЕДОСТУПЕН",
     "pwp_core.profile.unavailable_hint": "Сервер статистики не ответил. Попробуйте позже.",
     "pwp_core.profile.section.combat": "БОЙ",
