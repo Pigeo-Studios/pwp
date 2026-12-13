@@ -8,7 +8,8 @@ HTTP к core, правила core, сайт и веб-модерация, соб
 - Адрес core в модах — `http://127.0.0.1:8080`, не `localhost` (на Windows резолвится в `::1`).
 - В core: `/api/v1/admin/*` проверяет один `verifyAdmin` (сессия admin/owner или API-ключ); изменения экономики/матча/модерации/контента — в `AccessPolicy.SERVER_ONLY`; сессия меняет только свой uuid; `/api/v1/public/*` — без ключа, без uuid/IP/портов. IP клиента — `ClientIp.of(ctx)`.
   Сессия лаунчера читает только белый список `AccessPolicy.SESSION_READ` (про чужого — `PUBLIC_PLAYER_VIEW`; новый GET
-  для лаунчера — туда); секреты аккаунта в `Player` — `transient` (в JSON не уходят). Ошибка 500 — `ApiResponse.internal(где, e)`
+  для лаунчера — туда; «Сообщество» лаунчера — `/api/v1/launcher/social/*` целиком, uuid только из сессии:
+  `LauncherSocial.uuid`, чужой uuid в пути — отказ, поэтому история ЛС — `?with=<uuid>`); секреты аккаунта в `Player` — `transient` (в JSON не уходят). Ошибка 500 — `ApiResponse.internal(где, e)`
   (текст исключения клиенту не отдавать); числа запроса — `Params.intParam`; срок бана — `BanDuration` (мусор — ошибка).
   Начисление, которое повторяют (запись матча, XP, Coins, статистика), — с заголовком `Idempotency-Key` (`api/Idempotency.PATHS`,
   ответ хранится 7 дней); мод повторяет такие запросы через `CoreApi.Retry` (общий бюджет на матч).
@@ -29,7 +30,9 @@ HTTP к core, правила core, сайт и веб-модерация, соб
   Allow-Credentials — ответы с cookie чужим сайтам не открыты). Правила кабинета — те же репозитории, что у игры
   (друзья — `SocialController.friendsView/requestFriend/answerFriend`, Арсенал — `CosmeticAdminController.arsenal`,
   обращения — `ReportRepository` + `TicketRules`); второго слоя правил не заводить. Личные события сайту — SSE
-  `/api/v1/me/events`. «Мой профиль» — тот, кто вошёл; чужие профили (`#player/<ник>`) — без входа. Прогресс заданий —
+  `/api/v1/me/events`. Клан из кабинета — `ClanController.cabinet` (`/api/v1/me/clan/<действие>` = те же `ACTS`, что у
+  игры, плюс `journal` и `look`; права в ответе — `withCan`); эмблемы — `/clan-emblems.png` (атлас мода копирует
+  сборка core). «Мой профиль» — тот, кто вошёл; чужие профили (`#player/<ник>`) — без входа. Прогресс заданий —
   личное: в публичном профиле его нет (только `founder`), владельцу — `/api/v1/me/quests`, боту и игре —
   `/api/v1/quests/{uuid}`; задания недели без данных игроков — `GET /api/v1/public/quests`. «Открыть сайт» из лаунчера —
   `POST /api/v1/launcher/web-code` → `<site.url>/#login/<код>` (код на минуту, один раз, во фрагменте; сайт стирает его
@@ -52,7 +55,8 @@ HTTP к core, правила core, сайт и веб-модерация, соб
   Telegram после регистрации — одноразовый код кабинета → бот `t.me/<бот>?start=link_<код>` → `/auth/tg/link`.
 - Живые события лаунчера и сайта — SSE core `EventHub` (кольцо с `Last-Event-ID`, событие ≤300 байт, лимит потоков на IP):
   `GET /api/v1/public/events` (публичный) и `/api/v1/launcher/events` (сессия: + личное). Источники — `NewsController.announce`,
-  `ReportRepository.addInbox` (`reply`), опрос `EventWatch` (`seeding`, `match` без счёта, `update` по подписи манифеста).
+  `ReportRepository.addInbox` (`reply`), опрос `EventWatch` (`seeding`, `match` без счёта, `update` по подписи манифеста);
+  личные события сообщества — `dm`, `clan` (`{kind, from}`, текст — запросом), `party` (`invite`/`changed`).
   Новый тип — `publish`/`publishTo` из места события; в событие — только id и заголовок, полное — обычным запросом.
 - Праздники лаунчера — те же события core в БД (`HolidayService`, отдельного календаря нет): `GET /api/v1/public/season`
   с ETag — `active`/`next` в формате `pwp-launcher/docs/SEASONS.md` (`LauncherSeason`) + полное `event` для сайта;

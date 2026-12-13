@@ -5,6 +5,10 @@
 входа области. Нашёл новую точку входа — допиши сюда коротко; устаревшее удаляй.
 
 - Чат — только через `ChatGuard.filter` (`ChatText.clean`: без `§` и управляющих, ≤ 256; фильтр `config/pwp_chat_filter.txt` + антиспам + мут); новый канал чата обязан идти через него.
+- Строка не из игры (сайт, лаунчер, Discord) — только core `OffGameChat.check` (тот же `ChatText`/`ChatRate`/`ChatFilter`
+  из pwp-logic `src/progress`, мут из `chat_mutes`, свой `config/pwp_chat_filter.txt` core). Маскируем на входе в PWP,
+  показ не маскирует. Откуда строка — колонка `source` (`direct_messages`, `clan_chat`: site/launcher/ds), в игре —
+  `ChatNet.sourceFlag` → пометка « · сайт/лаунчер». Маршруты — `OffGameChatController.register(app, префикс, uuidOf, source)`.
 - Строка чата игрока — только `ChatLines.send/sendRemote` (S2C `ChatNet.Line`, сеть core v22): канал `ChatChannel`
   (номер на проводе — новые только в конец), кем автор читателю — `ChatRelation`, аватарка — `Avatar.choose`
   (pwp-logic `src/progress`; врагу в бою — нейтральная). Ввод — C2S `ChatNet.Say` → `ChatLines.say`; бой
@@ -16,8 +20,10 @@
   → клиентская команда `/pwpplayer <uuid> <ник>`); данные — `DataRequests` `playerProfile` (`PlayerProfiles` →
   core `GET /player/{uuid}/public`, только публичный вид). Сайт и лаунчер — поле `avatar` и `GET /patch/<значок>.png`
   (PNG кладёт сборка core из текстур мода).
-- Пати, кланы, турниры — `docs/SOCIAL_PLAN.md`. Пати: правила `PartyBook`/`PartyRules` (pwp-logic `src/api`), лобби
-  `PartyService` (книга в памяти, файл `lobby_parties.json` в матчи, присутствие по `match_online.json`), матч
+- Пати, кланы, турниры — `docs/SOCIAL_PLAN.md`. Пати: правила `PartyBook`/`PartyRules`, снимок `PartyJson` (pwp-logic
+  `src/progress`); книга одна — core `PartyHub` (таблица `party_state`, место APP — «в сети вне игры»), лобби
+  `PartyService` — зеркало из опроса core (действия — в core; core недоступен — последнее зеркало; файл
+  `lobby_parties.json` в матчи), кабинет и лаунчер — `PartyController.personal(app, префикс, uuidOf)`; матч
   `PartyMatch`; в очередь пати встаёт одной записью (`JoinQueue`). Кланы: `ClanRules` (`src/progress`, общие с core),
   core `ClanRepository`/`ClanController` (всё `SERVER_ONLY`, сайт — `/public/clans`), мод `ClanService` (тег в Tab и
   чате, чат клана опросом core). Турниры: `Bracket`/`TournamentRules` (`src/progress`; сетка не хранится — посев +
@@ -32,6 +38,13 @@
   действиями `SocialMenu`, приглашения — полосой сверху), слева колонка разделов `SocialHub` — у «Главной» и у экранов
   друзей/пати/клана/турниров (`SocialScreen.inHub`); переход по колонке заменяет экран. Новый раздел — `SocialHub.Section`;
   плитка «Меню PWP» раздела открывает его через `SocialHub.open`. Статус соклановцев — поле `status` в `/clans/me` (как у друзей).
+  «Где человек» — только `WhereNow` (pwp-logic `src/progress`; своим — место, чужим — «в сети / нет»), core `Presence`.
+- То же «Сообщество» вне игры (волна 3Б): сайт — вкладки кабинета `#me/community`, `#me/clan` (`site/index.html`:
+  `meCommunity`, `meClan`; отказы `SOC_ERR` = lang игры, тест `SiteDenyTextsTest`); лаунчер — вкладка «Сообщество»
+  (`pwp-launcher` `src/screens/Community.tsx`, команда Rust `social` → core `LauncherSocial`, `/api/v1/launcher/social/*`).
+  Действие клана с сайта — те же обработчики `ClanController.ACTS` (набор `CABINET`, опасное — с паролем); новое
+  действие клана — в `ACTS`, и если ему место в кабинете — в `CABINET`. Лаунчер берёт из клана только ответ на
+  приглашение и чат, остальное — `open_site("clan")`.
 - Соц-2 (`docs/SOCIAL_PLAN.md` §6–7): настройки пати/кланов/друзей/Discord — одна таблица `SocialConfig` (pwp-logic
   `src/progress`, core `social_config`), в моде — только `SocialSettings.get()` (кэш 60 с), правка — карточка «Настройки
   сообщества» (`SocialConfigScreen` → `SocialAdmin.Set` → `AdminAction`); новое поле — в `FIELDS` + lang
