@@ -154,10 +154,24 @@ class ModeLayoutTest {
                         LayoutDerive.resolve(p.layout()).layout());
                 assertFalse(Issue.hasErrors(issues), cfg + " " + mode + ": " + issues);
             }
-            // обычные режимы не получают закреплённые паттерны
+            // обычные режимы не получают паттерн, закреплённый за ДРУГИМ режимом (свободные линии точек —
+            // можно: как варианты слоя AAS в Squad; свой закреплённый — например, полный набор точек RAAS)
+            Map<String, String> owned = new HashMap<>();
+            for (var e : map.getAsJsonObject("modes").entrySet()) {
+                JsonObject m = e.getValue().getAsJsonObject();
+                if (m.has("pattern")) owned.put(m.get("pattern").getAsString().toLowerCase(), e.getKey());
+            }
+            JsonArray pats = map.has("capturePointPatterns") ? map.getAsJsonArray("capturePointPatterns") : new JsonArray();
             for (String mode : List.of("aas", "raas")) {
                 JsonObject r = matchRoot(map, mode);
-                assertFalse(r.has("capturePointPatternIndex"), cfg + " " + mode + " получил паттерн режима");
+                if (!r.has("capturePointPatternIndex")) continue;
+                String name = pats.get(r.get("capturePointPatternIndex").getAsInt())
+                        .getAsJsonObject()
+                        .get("name")
+                        .getAsString()
+                        .toLowerCase();
+                String owner = owned.get(name);
+                assertTrue(owner == null || owner.equalsIgnoreCase(mode), cfg + " " + mode + " получил паттерн режима " + owner);
             }
         }
     }

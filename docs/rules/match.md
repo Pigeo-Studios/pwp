@@ -119,6 +119,10 @@
 - Команда при входе — выбор игрока (экран команды, автоназначения нет); правило выбора/смены — `TeamBalance.check`
   (как в Squad: сменить — до и после старта боя, только в меньшую; в бою после смены — кулдаун 5 мин), сервер —
   `StagingService.selectTeam`.
+- Новая карта — генератором `tools/mapgen` (Python, по seed: тема, рельеф, дома с интерьерами, мосты; README там):
+  `py -3 tools/mapgen/gen.py <id>` пишет мир в `pwp-local\mapgen-out\<id>`, `maps/<id>/map_config.json`, PNG и lang.
+  Точки — сеть слоёв (RAAS) + линии `LANES` (свободные паттерны AAS/«Вторжения»). Ориентация моделей Doomsday —
+  перед на север при `facing=north` (у стены — `facing=OPP[стена]`, стул — `furnish.chair`); тест сверяет с jar.
 - Своя раскладка режима — `modes.<режим>` в `map_config` (`pattern` + `mainZones`/`spawns`/`mapBounds`/`vehicleSpawners`),
   наложение — `ModeLayout.apply` (pwp-logic) в `WarfareMod.applyMapConfig`; паттерн режима закреплён за ним
   (`ModePatterns.choose`: AAS его не получит). Спавн без `y` — на поверхности (`WarfareMod.spawnPos`). Версия раскладки
