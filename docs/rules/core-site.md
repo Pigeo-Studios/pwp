@@ -33,7 +33,11 @@ HTTP к core, правила core, сайт и веб-модерация, соб
   личное: в публичном профиле его нет (только `founder`), владельцу — `/api/v1/me/quests`, боту и игре —
   `/api/v1/quests/{uuid}`; задания недели без данных игроков — `GET /api/v1/public/quests`. «Открыть сайт» из лаунчера —
   `POST /api/v1/launcher/web-code` → `<site.url>/#login/<код>` (код на минуту, один раз, во фрагменте; сайт стирает его
-  из адреса до обмена). Тест — `WebSessionTest`. Текст новости — абзацы и пункты «- …», ссылки; сайт рисует их DOM-ом.
+  из адреса до обмена; `#login/<код>/<вкладка>` открывает вкладку кабинета). Тест — `WebSessionTest`.
+  Игре — игровой токен, не токен сессии лаунчера: выдаёт `/launcher/server-token` (`PlayerRepository.createGameToken`,
+  `auth_tokens`, сутки со скольжением, ≤ 7 дней), принимает только authlib через `GameTokens.uuidFor` (токен сессии —
+  пока `account.gameTokenOnly` = false); маршрутов аккаунта он не открывает (тест `GameTokenTest`). Новый маршрут
+  authlib — тоже через `GameTokens`. Шапка лаунчера — `GET /api/v1/launcher/account`. Текст новости — абзацы и пункты «- …», ссылки; сайт рисует их DOM-ом.
   Разделы и тексты сайта — `docs/SITE_CONTENT.md`; ссылки (лаунчер, Discord, Telegram-канал, бот регистрации `botUrl`) и текст
   расписания — `config.json → site` → `GET /api/v1/public/site` (наружу только `http(s)`). Регистрация — одна (`Accounts.register`): сайт `/api/v1/web/register`, лаунчер `/api/v1/account/register` (с HWID),
   Telegram-бот `/auth/register`; `telegram_id` необязателен (2FA и подтверждение IP без Telegram не включаются — игроку

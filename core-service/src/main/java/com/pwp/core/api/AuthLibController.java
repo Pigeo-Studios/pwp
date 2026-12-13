@@ -24,6 +24,13 @@ public class AuthLibController {
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(AuthLibController.class);
 
     private static final ConcurrentHashMap<String, JoinEntry> joinCache = new ConcurrentHashMap<>();
+
+    /** Игрок по uuid (шов для теста без базы). Токен — {@link com.pwp.core.auth.GameTokens#uuidFor}. */
+    public interface Players {
+        Player find(String uuid) throws Exception;
+    }
+
+    public static volatile Players players = PlayerRepository::findByUuid;
     private static final long JOIN_CACHE_TTL = 60_000;
 
     /** Домен, с которого клиент берёт скины ({@code config.json → server.publicHost}). */
@@ -61,9 +68,9 @@ public class AuthLibController {
         try {
             var body = ctx.bodyAsClass(AuthReq.class);
             if (body.username == null || body.password == null) { ctx.status(400).json(err("Credentials")); return; }
-            String uuid = PlayerRepository.findUuidByAccessToken(body.password);
+            String uuid = com.pwp.core.auth.GameTokens.uuidFor(body.password);
             if (uuid == null) { ctx.status(403).json(err("Invalid credentials")); return; }
-            var pl = PlayerRepository.findByUuid(uuid);
+            var pl = players.find(uuid);
             checkBan(pl);
             String ct = body.clientToken != null ? body.clientToken : UUID.randomUUID().toString().replace("-", "");
             ctx.json(Map.of(
@@ -84,9 +91,9 @@ public class AuthLibController {
         try {
             var body = ctx.bodyAsClass(RefreshReq.class);
             if (body.accessToken == null) { ctx.status(400).json(err("accessToken required")); return; }
-            String uuid = PlayerRepository.findUuidByAccessToken(body.accessToken);
+            String uuid = com.pwp.core.auth.GameTokens.uuidFor(body.accessToken);
             if (uuid == null) { ctx.status(403).json(err("Invalid token")); return; }
-            var pl = PlayerRepository.findByUuid(uuid);
+            var pl = players.find(uuid);
             checkBan(pl);
             String ct = body.clientToken != null ? body.clientToken : UUID.randomUUID().toString().replace("-", "");
             ctx.json(Map.of(
@@ -106,7 +113,7 @@ public class AuthLibController {
         try {
             var body = ctx.bodyAsClass(ValidateReq.class);
             if (body.accessToken == null) { ctx.status(204).result(""); return; }
-            String uuid = PlayerRepository.findUuidByAccessToken(body.accessToken);
+            String uuid = com.pwp.core.auth.GameTokens.uuidFor(body.accessToken);
             if (uuid == null) { ctx.status(403).json(err("Invalid")); return; }
             ctx.status(204).result("");
         } catch (Exception e) {
@@ -121,11 +128,11 @@ public class AuthLibController {
             if (body.accessToken == null || body.selectedProfile == null || body.serverId == null) {
                 ctx.status(400).json(err("Missing fields")); return;
             }
-            String uuid = PlayerRepository.findUuidByAccessToken(body.accessToken);
+            String uuid = com.pwp.core.auth.GameTokens.uuidFor(body.accessToken);
             if (uuid == null) { ctx.status(403).json(err("Invalid token")); return; }
             String pu = body.selectedProfile.replaceAll("(\\w{8})(\\w{4})(\\w{4})(\\w{4})(\\w{12})", "$1-$2-$3-$4-$5");
             if (!pu.equalsIgnoreCase(uuid)) { ctx.status(403).json(err("UUID mismatch")); return; }
-            var pl = PlayerRepository.findByUuid(uuid);
+            var pl = players.find(uuid);
             checkBan(pl);
             long nowJoin = System.currentTimeMillis();
             // записи уходят только по hasJoined: спам join со случайным serverId растил карту без предела

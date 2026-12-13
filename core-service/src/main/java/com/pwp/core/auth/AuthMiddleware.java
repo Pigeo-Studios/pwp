@@ -369,18 +369,28 @@ public class AuthMiddleware {
         return h.isEmpty() || h.length() > 256 ? null : h;
     }
 
+    /**
+     * HMAC-секрет сессии лаунчера по её access-токену (шов для теста без базы). Ищется только в {@code sessions}: игровой
+     * токен ({@link GameTokens}, {@code auth_tokens}) здесь не находится — маршрутов лаунчера и аккаунта он не открывает.
+     */
+    interface SecretLookup {
+        String secret(String accessToken) throws Exception;
+    }
+
+    static volatile SecretLookup secretByAccess = PlayerRepository::findHmacSecretByAccessToken;
+
     private static String findSessionSecret(Context ctx) {
         try {
             String fromHeader = headerToken(ctx);
-            if (fromHeader != null) return PlayerRepository.findHmacSecretByAccessToken(fromHeader);
+            if (fromHeader != null) return secretByAccess.secret(fromHeader);
             String body = ctx.body();
             if (body != null && !body.isBlank()) {
                 JsonObject json = GSON.fromJson(body, JsonObject.class);
                 if (json.has("accessToken")) {
-                    return PlayerRepository.findHmacSecretByAccessToken(json.get("accessToken").getAsString());
+                    return secretByAccess.secret(json.get("accessToken").getAsString());
                 }
                 if (json.has("access_token")) {
-                    return PlayerRepository.findHmacSecretByAccessToken(json.get("access_token").getAsString());
+                    return secretByAccess.secret(json.get("access_token").getAsString());
                 }
                 if (json.has("refreshToken")) {
                     return PlayerRepository.findHmacSecretByRefreshToken(json.get("refreshToken").getAsString());

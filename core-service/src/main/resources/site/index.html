@@ -1083,8 +1083,8 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') setMenu(fals
 let current = '';
 const TITLE = document.title;
 function show(hash) {
-  let [name, arg] = String(hash || '').split('/');
-  if (name === 'login' && arg) { exchangeCode(arg); return; } // «Открыть сайт» из лаунчера
+  let [name, arg, sub] = String(hash || '').split('/');
+  if (name === 'login' && arg) { exchangeCode(arg, sub); return; } // «Открыть сайт» из лаунчера: #login/<код>[/<вкладка>]
   let anchor = null;
   const target = name && document.getElementById(name);
   if (target && !target.classList.contains('page')) { anchor = target; const sec = target.closest('section.page'); name = sec ? sec.id : 'home'; }
@@ -2548,12 +2548,15 @@ function forgotForm(out) {
 }
 
 // «Открыть сайт» из лаунчера: #login/<код> → веб-сессия; код стирается из адреса до запроса
-async function exchangeCode(code) {
-  history.replaceState(null, '', location.pathname + location.search + '#me');
+async function exchangeCode(code, sub) {
+  // код сразу убираем из адреса и истории; вкладку кабинета — только из списка (плашка лаунчера «Привяжите Telegram» → security)
+  const tab = ME_TABS.some(t => t[0] === sub) ? sub : '';
+  const hash = tab ? 'me/' + tab : 'me';
+  history.replaceState(null, '', location.pathname + location.search + '#' + hash);
   const r = await acc('web/exchange', {code});
   if (!r.ok) toast('Ссылка из лаунчера устарела — войдите паролем или откройте сайт из лаунчера ещё раз');
   await loadAccount();
-  show('me');
+  show(hash);
 }
 
 const ME_TABS = [['overview', 'Обзор'], ['arsenal', 'Арсенал'], ['friends', 'Друзья'], ['clan', 'Клан'], ['tickets', 'Обращения'], ['security', 'Безопасность']];

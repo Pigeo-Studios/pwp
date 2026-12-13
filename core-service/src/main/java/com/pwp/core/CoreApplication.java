@@ -122,6 +122,7 @@ public class CoreApplication {
         new AuthController(app, config);
         new com.pwp.core.api.AccountController(app); // аккаунт без Telegram (волна 2)
         // вход на сайт и личный кабинет (волна 2): cookie веб-сессии — Secure по настройке account.cookieSecure
+        com.pwp.core.auth.GameTokens.configure(config.account != null && config.account.gameTokenOnly);
         com.pwp.core.auth.WebAuth.configure(com.pwp.core.auth.WebAuth.DB,
                 config.account == null || config.account.cookieSecure);
         new com.pwp.core.api.WebController(app);
@@ -320,6 +321,8 @@ public class CoreApplication {
         public int perIpDay = com.pwp.api.security.AccountLimits.DEFAULT_PER_IP_DAY;
         public int perDevice = com.pwp.api.security.AccountLimits.DEFAULT_PER_DEVICE;
         public boolean cookieSecure = true;
+        /** true — authlib принимает только игровой токен ({@code GameTokens}); старые лаунчеры не войдут в игру. */
+        public boolean gameTokenOnly = false;
 
         public com.pwp.api.security.AccountLimits.Limits limits() {
             return new com.pwp.api.security.AccountLimits.Limits(perIpHour, perIpDay, perDevice);

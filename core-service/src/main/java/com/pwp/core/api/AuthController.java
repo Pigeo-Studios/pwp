@@ -508,6 +508,9 @@ public class AuthController {
                 String uuid = PlayerRepository.findUuidByAccessToken(req.accessToken);
                 if (uuid != null) {
                     PlayerRepository.deleteSessionsByUuid(uuid);
+                    // «выйти везде» гасит и игровые токены (GameTokens): запущенная игра больше не войдёт на сервер
+                    Player owner = PlayerRepository.findByUuid(uuid);
+                    if (owner != null) PlayerRepository.revokeAllForAccount(owner.accountId);
                     PlayerRepository.log(uuid, "revoke_sessions", com.pwp.core.auth.ClientIp.of(ctx), "all sessions revoked");
                 }
                 ctx.json(ApiResponse.ok("sessions revoked"));

@@ -48,6 +48,7 @@
 | Выложить на Linux-VPS | `tools\vps\upload.ps1 -Target pwp@<IP> -Build`; первая установка — по [`VPS_DEPLOY.md`](VPS_DEPLOY.md): `setup.sh` → Forge → `configure.sh` → `init-db.sh` |
 | Обновить файлы игроков | jar в `Pwpfiles\mods` → `gen.ps1` → подпись манифеста; на VPS — `db-manifest.sh` |
 | Копия базы к себе | `tools\vps\pull-backup.ps1 -Target pwp@<IP>` (на сервере дамп и так раз в 6 ч) |
+| Выпустить лаунчер | репо `pwp-launcher`: поднять версию в `package.json`, `src-tauri\tauri.conf.json`, `src-tauri\Cargo.toml` → `.\Build.ps1` (внутри `npx tauri build`; голый `cargo build` даёт exe, открывающий localhost) → `publish\PWPLauncher.exe` в релиз GitHub `Pigeo-Studios/Pwpfiles` → в `Pwpfiles\launcher-version.json` версия, `download_url` релиза, `sha256` exe, `mandatory` → `node scripts\sign-file.mjs <путь>\launcher-version.json` (ключ подписи — `%APPDATA%\.pwplauncher\.private`) → залить Pwpfiles. Лаунчеры игроков обновятся сами |
 
 Подробно о сервере одной командой и правилах публичного сервера — [`README.md`](../README.md); какой сервер брать —
 [`HOSTING_PLAN.md`](HOSTING_PLAN.md); бета по шагам — [`BETA_PREP.md`](BETA_PREP.md); сообщество — [`COMMUNITY_LAUNCH.md`](COMMUNITY_LAUNCH.md).
@@ -90,7 +91,10 @@
     (10) — сколько аккаунтов можно завести с одного адреса за час и сутки, `perDevice` (3) — сколько аккаунтов на одном
     компьютере (проверка и в античите при входе в игру), 0 — без ограничения; `cookieSecure` (true — вход на сайте только
     по https; для локального стенда по http поставить false). Сайт должен отдаваться с того же адреса, что и core
-    (Caddy), иначе cookie входа не дойдёт.
+    (Caddy), иначе cookie входа не дойдёт. `gameTokenOnly` (false): игра входит только по игровому токену (его
+    выдаёт новый лаунчер — сутки, только вход в игру); старый лаунчер отдаёт игре токен всей сессии аккаунта, и с
+    true он в игру не войдёт. Включать, когда новый лаунчер (с регистрацией в самом лаунчере) выложен и у игроков
+    обновился; перезапуск core.
 
 **Потом, по желанию**
 - Репетиция на домашнем сервере с 5–10 друзьями; 1–2 модератора и расписание вечеров.

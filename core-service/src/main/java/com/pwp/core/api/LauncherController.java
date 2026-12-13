@@ -201,16 +201,40 @@ public class LauncherController {
                 ctx.json(AuthController.banned(pl));
                 return;
             }
-            // Create auth token (7 days)
-            String authToken = PlayerRepository.createAuthToken(pl.accountId);
+            // Игровой токен (GameTokens): лаунчер отдаёт его игре вместо токена сессии аккаунта
+            String authToken = PlayerRepository.createGameToken(pl.accountId);
             ctx.json(ApiResponse.ok(Map.of(
                 "server_token", authToken,
                 "accountId", pl.accountId,
                 "uuid", playerUuid,
                 "username", pl.nickname,
                 "role", pl.role,
-                "expires_in", 604800
+                "expires_in", 86400,
+                // новый лаунчер отдаёт игре этот токен, только если core так сказал (старый core его authlib не знает)
+                "game_token", true
             )));
+        });
+
+        // ── Шапка лаунчера (волна 2): ник, уровень, надетая нашивка (название), есть ли Telegram — только своё ──
+        app.get("/api/v1/launcher/account", ctx -> {
+            String uuid = ctx.attribute(com.pwp.core.auth.AuthMiddleware.SESSION_UUID);
+            if (uuid == null) {
+                ctx.status(401).json(ApiResponse.error("session required"));
+                return;
+            }
+            Player pl = PlayerRepository.findByUuid(uuid);
+            if (pl == null) {
+                ctx.json(ApiResponse.error("player not found"));
+                return;
+            }
+            com.pwp.core.db.XpRepository.XpData xp = com.pwp.core.db.XpRepository.get(uuid);
+            Map<String, Object> m = new HashMap<>();
+            m.put("nickname", pl.nickname);
+            m.put("level", xp == null ? com.pwp.api.progress.LevelCurve.FIRST_LEVEL : xp.level);
+            m.put("telegram", pl.telegramId != null);
+            m.put("twofa", pl.launcher2faEnabled);
+            m.put("patch", com.pwp.core.db.PublicStatsRepository.badges(uuid).getOrDefault("patch", ""));
+            ctx.json(ApiResponse.ok(m));
         });
 
         // ── Verify auth token (server-to-server) ──────

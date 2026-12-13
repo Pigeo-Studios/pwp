@@ -760,6 +760,55 @@ public class PlayerRepository {
         return token;
     }
 
+    /**
+     * Игровой токен (волна 2, {@code GameTokens}): тот же {@code auth_tokens}, но другие токены аккаунта не гасятся
+     * (вторая игра или вход с другого ПК не рвут идущую) — только просроченные. Сутки, продление — {@link
+     * #findUuidByGameToken}.
+     */
+    public static String createGameToken(long accountId) throws SQLException {
+        byte[] bytes = new byte[32];
+        TOKEN_RNG.nextBytes(bytes);
+        String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+        try (Connection c = DatabaseManager.getConnection()) {
+            try (PreparedStatement del = c.prepareStatement(
+                    "DELETE FROM auth_tokens WHERE account_id = ? AND (expires_at < CURRENT_TIMESTAMP OR revoked = TRUE)")) {
+                del.setLong(1, accountId);
+                del.executeUpdate();
+            }
+            try (PreparedStatement ps = c.prepareStatement("INSERT INTO auth_tokens (account_id, token, expires_at) "
+                    + "VALUES (?, ?, DATE_ADD(CURRENT_TIMESTAMP, INTERVAL 1 DAY))")) {
+                ps.setLong(1, accountId);
+                ps.setString(2, token);
+                ps.executeUpdate();
+            }
+        }
+        return token;
+    }
+
+    /**
+     * uuid по игровому токену (не отозван, не истёк, игрок не забанен); каждое обращение продлевает его на сутки, но
+     * не дальше 7 дней с выпуска — долгая игра и переходы лобби ↔ матч не рвутся, украденный токен не живёт вечно.
+     */
+    public static String findUuidByGameToken(String token) throws SQLException {
+        String sql = "SELECT p.uuid, p.is_banned, a.id FROM auth_tokens a JOIN players p ON a.account_id = p.id "
+                + "WHERE a.token = ? AND a.revoked = FALSE AND a.expires_at > CURRENT_TIMESTAMP";
+        try (Connection c = DatabaseManager.getConnection();
+             PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, token);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next() || rs.getBoolean("is_banned")) return null;
+                String uuid = rs.getString(1);
+                try (PreparedStatement up = c.prepareStatement("UPDATE auth_tokens SET last_used_at = CURRENT_TIMESTAMP, "
+                        + "expires_at = LEAST(DATE_ADD(created_at, INTERVAL 7 DAY), DATE_ADD(CURRENT_TIMESTAMP, INTERVAL 1 DAY)) "
+                        + "WHERE id = ?")) {
+                    up.setLong(1, rs.getLong(3));
+                    up.executeUpdate();
+                }
+                return uuid;
+            }
+        }
+    }
+
     public static Player findByAuthToken(String token) throws SQLException {
         String sql = "SELECT p.*, a.id as aid, a.expires_at, a.revoked FROM auth_tokens a "
                 + "JOIN players p ON a.account_id = p.id "
