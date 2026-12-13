@@ -858,6 +858,19 @@ JOB_DEFS = [
      "icon": "save", "hidden": True},
     {"id": "db_restore", "group": "База", "title": "Восстановление базы", "desc": "", "icon": "restore", "hidden": True},
 ]
+# ВРЕМЕННО (docs/RADMIN_PLAYTEST.md): кнопки Radmin есть, пока есть папка tools/radmin — удалили её, кнопки пропали
+RADMIN_SCRIPT = REPO / "tools" / "radmin" / "pwp-radmin.ps1"
+if RADMIN_SCRIPT.is_file():
+    JOB_DEFS += [
+        {"id": "radmin_on", "group": "Radmin (временно)", "title": "Включить игру через Radmin",
+         "desc": "Адрес Radmin в лобби, шаблоне и core, проверка аккаунтов (вход только через лаунчер), брандмауэр (окно UAC). "
+                 "Потом «Остановить всё» → «Запустить всё». tools\\radmin\\pwp-radmin.ps1 -On", "icon": "shield"},
+        {"id": "radmin_off", "group": "Radmin (временно)", "title": "Выключить Radmin",
+         "desc": "Вернуть настройки как были, удалить правила брандмауэра (окно UAC), затем перезапустить стенд. -Off",
+         "icon": "restart"},
+        {"id": "radmin_status", "group": "Radmin (временно)", "title": "Проверить Radmin",
+         "desc": "Адрес Radmin, текущие настройки, правила брандмауэра, кто слушает порты. -Status", "icon": "search"},
+    ]
 JOB_DEF = {j["id"]: j for j in JOB_DEFS}
 
 
@@ -1061,6 +1074,9 @@ def start_job(kind, opts):
         cmd = ["py", "-3", "tools/pwp_content.py", "build"]
     elif kind == "content_check":
         cmd = ["py", "-3", "tools/pwp_content.py", "check"]
+    elif kind in ("radmin_on", "radmin_off", "radmin_status"):
+        cmd = ps_cmd(RADMIN_SCRIPT, {"radmin_on": "-On", "radmin_off": "-Off", "radmin_status": "-Status"}[kind],
+                     "-Lobby", LOBBY, "-Template", TEMPLATE, "-Local", LOCAL)
     else:
         return False, "Неизвестная задача", None
     if gradle_busy and kind in ("stand_build_start", "stand_build", "prism", "logic_test", "spotless") and \
