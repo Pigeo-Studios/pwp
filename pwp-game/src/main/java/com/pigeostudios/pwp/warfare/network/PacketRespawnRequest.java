@@ -115,6 +115,8 @@ public record PacketRespawnRequest(String type) implements Net.C2S {
     /** Ванильное «возродиться» (RespawnTimerMixin): мёртвый игрок не встаёт раньше таймера. */
     public static boolean respawnBlocked(ServerPlayer player) {
         if (!player.isDeadOrDying()) return false;
+        // пауза: деплой уже отклонён, ванильное «возродиться» тоже ждёт конца паузы
+        if (com.pigeostudios.pwp.warfare.events.MatchPauseGuard.isFrozen(player)) return true;
         Long w = WAVE_BLOCKED.get(player.getUUID());
         if (w != null && com.pwp.api.time.GameClock.serverTicks(player.server) - w < 40) return true;
         return respawnSecondsLeft(player) > 0;

@@ -129,6 +129,7 @@
         {"id": "key.voice_chat_settings", "category": "voice", "order": 80, "advanced": true},
         {"id": "key.voice_chat_adjust_volumes", "category": "voice", "order": 90, "advanced": true},
         {"id": "key.pwpwarfare.show_map", "category": "interface", "order": 10},
+        {"id": "key.pwpwarfare.open_map", "category": "interface", "order": 15},
         {"id": "key.inventory", "category": "interface", "order": 20},
         {"id": "key.playerlist", "category": "interface", "order": 30},
         {"id": "key.pwp_core.lobby_menu", "category": "interface", "order": 40},

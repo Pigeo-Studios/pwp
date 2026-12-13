@@ -40,6 +40,8 @@ public class PacketDownedAction {
                 if (msg.action == 1) {
                     DownedHandler.forceGiveUp(player);
                 } else if (msg.action == 0) {
+                    // кричит только раненый: кнопка есть лишь на экране нока, живой — заведомо битый ввод
+                    if (!com.pigeostudios.pwp.warfare.util.Downed.is(player)) return;
                     long currentTime = GameClock.worldTicks(level);
                     long lastCall = WarfareData.of(player).getLong(WarfareKeys.LAST_MEDIC_SHOUT);
                     if (currentTime - lastCall >= 300L) {
