@@ -39,6 +39,16 @@
   друзей/пати/клана/турниров (`SocialScreen.inHub`); переход по колонке заменяет экран. Новый раздел — `SocialHub.Section`;
   плитка «Меню PWP» раздела открывает его через `SocialHub.open`. Статус соклановцев — поле `status` в `/clans/me` (как у друзей).
   «Где человек» — только `WhereNow` (pwp-logic `src/progress`; своим — место, чужим — «в сети / нет»), core `Presence`.
+- Строка статуса с тегами — только `StatusLine` (pwp-logic `src/progress`): место, в бою своим — «карта · режим», «В
+  пати N/M» своим, «Ищу пати» всем, кто видит человека в сети; ник — «[ТЕГ] Ник ✓». Слова — таблица `StatusLine.WORDS`
+  (ru/uk/en); копии слово в слово: lang игры `pwp_core.status.*`, сайт `STATUS_WORDS`, лаунчер `status.*` — тест
+  `StatusWordsTest` (core-service). Теги в ответах core кладёт `Presence.put` (`lfg`, `partySize`/`partyMax`), игра
+  собирает строку в `ClientStatus`, сайт — `statusLine`, лаунчер — `src/lib/status.ts`.
+- «Ищу пати» — действие пати `lfg` (`PartyHub`, в памяти core; снимается само в пати и вне сети — `StatusLine.keepLfg`):
+  игра `PartyData.Lfg` → `PartyService.lfg`, сайт и лаунчер — `…/party/lfg`. Других ручных статусов не заводить.
+- Discord лаунчера строится из своего статуса core (`GET …/launcher/social/status`, `PartyController.status`): фронт
+  `src/lib/presence.ts` → команда `discord_presence`. Стороны и фракции там нет; отдельного канала игра → лаунчер нет
+  (`LauncherStatusReporter` удалён, `/status` лаунчер принимает и молчит).
 - То же «Сообщество» вне игры (волна 3Б): сайт — вкладки кабинета `#me/community`, `#me/clan` (`site/index.html`:
   `meCommunity`, `meClan`; отказы `SOC_ERR` = lang игры, тест `SiteDenyTextsTest`); лаунчер — вкладка «Сообщество»
   (`pwp-launcher` `src/screens/Community.tsx`, команда Rust `social` → core `LauncherSocial`, `/api/v1/launcher/social/*`).

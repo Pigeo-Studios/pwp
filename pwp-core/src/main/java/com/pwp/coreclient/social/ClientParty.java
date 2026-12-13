@@ -42,7 +42,8 @@ public final class ClientParty {
             String inviteFrom,
             int inviteSeconds,
             int inviteSize,
-            List<Online> online) {
+            List<Online> online,
+            boolean lfg) {
         public boolean inParty() {
             return code != null;
         }
@@ -52,7 +53,7 @@ public final class ClientParty {
         }
     }
 
-    public static final State EMPTY = new State(false, null, false, 9, 0, List.of(), null, 0, 0, List.of());
+    public static final State EMPTY = new State(false, null, false, 9, 0, List.of(), null, 0, 0, List.of(), false);
 
     private static volatile State state = EMPTY;
     /** Растёт при каждом новом состоянии — экраны пересобирают виджеты. */
@@ -144,7 +145,18 @@ public final class ClientParty {
             }
             online.sort((x, y) -> String.CASE_INSENSITIVE_ORDER.compare(x.name(), y.name()));
         }
-        return new State(lobby, code, leader, max, queue, List.copyOf(members), from, secs, size, List.copyOf(online));
+        return new State(
+                lobby,
+                code,
+                leader,
+                max,
+                queue,
+                List.copyOf(members),
+                from,
+                secs,
+                size,
+                List.copyOf(online),
+                bool(o, "lfg"));
     }
 
     private static String str(JsonObject o, String k) {
@@ -179,7 +191,8 @@ public final class ClientParty {
                         new Online("Gunner", true),
                         new Online("Kowalski", false),
                         new Online(longNames ? "Another_Long_Nick" : "Ranger", false),
-                        new Online("Tank_Commander", false)));
+                        new Online("Tank_Commander", false)),
+                false);
     }
 
     /** Фикстура: не в пати, пришло приглашение. */
@@ -194,6 +207,7 @@ public final class ClientParty {
                 "PIGEO",
                 42,
                 3,
-                List.of(new Online("PIGEO", true), new Online("Steve", true), new Online("Ranger", false)));
+                List.of(new Online("PIGEO", true), new Online("Steve", true), new Online("Ranger", false)),
+                false);
     }
 }

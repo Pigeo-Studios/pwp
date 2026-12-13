@@ -232,6 +232,22 @@ public final class PartyData {
         }
     }
 
+    /** «Ищу пати» вкл/выкл (волна 3Б, M): свой выбор, сам снимается в пати и вне сети — решает core. */
+    public record Lfg(boolean on) implements Net.C2S {
+        public static void encode(Lfg m, FriendlyByteBuf b) {
+            b.writeBoolean(m.on);
+        }
+
+        public static Lfg decode(FriendlyByteBuf b) {
+            return new Lfg(b.readBoolean());
+        }
+
+        @Override
+        public void handle(ServerPlayer sender) {
+            act(sender, "lfg", p -> com.pwp.lobby.party.PartyService.lfg(p, on));
+        }
+    }
+
     /** «По одному» в очереди матча (лидер). */
     public record Split() implements Net.C2S {
         public static void encode(Split m, FriendlyByteBuf b) {}

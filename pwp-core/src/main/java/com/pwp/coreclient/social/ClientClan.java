@@ -382,6 +382,7 @@ public final class ClientClan {
             List<Member> members = new ArrayList<>();
             for (JsonElement e : arr(c, "members")) {
                 JsonObject m = e.getAsJsonObject();
+                ClientStatus.read(m); // теги статуса соклановца (волна 3Б, M)
                 members.add(new Member(
                         str(m, "uuid"),
                         str(m, "name"),

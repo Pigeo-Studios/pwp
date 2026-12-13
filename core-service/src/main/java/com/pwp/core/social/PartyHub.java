@@ -59,6 +59,11 @@ public final class PartyHub {
 
     private static final PartyBook BOOK = new PartyBook();
     private static final Map<String, Long> REPORTED = new ConcurrentHashMap<>();
+    /**
+     * «Ищу пати» (волна 3Б, M): кто включил. В памяти — перезапуск core снимает флаг; сам снимается, когда человек
+     * вошёл в пати или вышел из сети ({@code StatusLine.keepLfg}).
+     */
+    private static final Set<String> LFG = ConcurrentHashMap.newKeySet();
     private static int savedRevision = -1;
 
     private PartyHub() {}
@@ -119,7 +124,43 @@ public final class PartyHub {
         List<String> removed = BOOK.tick(now);
         if (BOOK.revision() != rev) notifyChanged(before);
         for (String id : removed) LOG.info("Пати: {} выбыл — давно не в сети", id);
+        dropStaleLfg(nowMs);
         save(nowMs);
+    }
+
+    /** «Ищу пати» держится, пока человек в сети и не в пати; снятый — событие ему (лаунчер и сайт перечитают). */
+    private static void dropStaleLfg(long nowMs) {
+        for (String u : List.copyOf(LFG)) {
+            if (lfgHolds(u, nowMs)) continue;
+            LFG.remove(u);
+            notifyChanged(List.of(u));
+        }
+    }
+
+    private static boolean lfgHolds(String u, long nowMs) {
+        boolean online = where(u, nowMs) != PartyBook.Presence.OFFLINE;
+        return com.pwp.api.social.StatusLine.keepLfg(
+                true,
+                online ? com.pwp.api.social.WhereNow.Status.ONLINE : com.pwp.api.social.WhereNow.Status.OFFLINE,
+                BOOK.partyOf(u) != null);
+    }
+
+    /** Включён ли «Ищу пати» (и держится ли сейчас). */
+    public static boolean lfg(String uuid, long nowMs) {
+        String u = norm(uuid);
+        return LFG.contains(u) && lfgHolds(u, nowMs);
+    }
+
+    /** Размер пати человека и предел: {@code {size, max}}; не в пати — null. */
+    public static synchronized int[] partySize(String uuid) {
+        PartyBook.Party p = BOOK.partyOf(norm(uuid));
+        return p == null ? null : new int[] {p.size(), BOOK.maxSize()};
+    }
+
+    /** Код пати человека («» — не в пати): из него лаунчер делает непрозрачный id пати для Discord. */
+    public static synchronized String partyCode(String uuid) {
+        PartyBook.Party p = BOOK.partyOf(norm(uuid));
+        return p == null || p.code == null ? "" : p.code;
     }
 
     private static void save(long nowMs) {
@@ -153,12 +194,16 @@ public final class PartyHub {
     public static synchronized JsonObject state(Collection<String> present, int since, long nowMs) {
         for (String u : present) REPORTED.put(norm(u), nowMs);
         REPORTED.values().removeIf(t -> nowMs - t > REPORT_MS * 4);
+        JsonObject o;
         if (since == BOOK.revision()) {
-            JsonObject o = new JsonObject();
+            o = new JsonObject();
             o.addProperty("revision", since);
-            return o;
-        }
-        return PartyJson.write(BOOK.snapshot(ticks(nowMs)));
+        } else o = PartyJson.write(BOOK.snapshot(ticks(nowMs)));
+        // «Ищу пати» ревизию книги не двигает — список идёт в каждом ответе (зеркало лобби показывает его своим)
+        com.google.gson.JsonArray lfg = new com.google.gson.JsonArray();
+        for (String u : LFG) if (lfgHolds(u, nowMs)) lfg.add(u);
+        o.add("lfg", lfg);
+        return o;
     }
 
     // ───────────────────────────── действия ─────────────────────────────
@@ -226,8 +271,20 @@ public final class PartyHub {
             case "promote" -> deny = BOOK.promote(actor, norm(str(body, "target")));
             case "code" -> deny = BOOK.newCode(actor);
             case "disband" -> deny = BOOK.disband(actor);
+            case "lfg" -> {
+                // «Ищу пати» — свой выбор; в пати не нужен, вне сети не держится
+                if (!bool(body, "on")) {
+                    LFG.remove(actor);
+                    deny = null;
+                } else if (BOOK.partyOf(actor) != null) deny = PartyBook.DENY + "already_in_party";
+                else {
+                    LFG.add(actor); // не в сети — тик снимет флаг сам
+                    deny = null;
+                }
+            }
             default -> deny = PartyBook.DENY + "unknown";
         }
+        if (BOOK.partyOf(actor) != null) LFG.remove(actor); // вошёл в пати — флаг снят
         if (deny == null) {
             BOOK.presence(actor, where(actor, nowMs), now);
             touched.addAll(members(actor));
@@ -268,6 +325,7 @@ public final class PartyHub {
             out.put("invite", Map.of(
                     "from", inv.inviterName(), "seconds", inv.secondsLeft(now), "size", ip == null ? 0 : ip.size()));
         }
+        out.put("lfg", lfg(me, nowMs));
         return out;
     }
 
@@ -304,6 +362,7 @@ public final class PartyHub {
     static synchronized void reset() {
         BOOK.load(new PartyBook.Snapshot(0, 1, 0, PartyBook.MAX_SIZE, List.of(), List.of()), 0);
         REPORTED.clear();
+        LFG.clear();
         savedRevision = -1;
     }
 

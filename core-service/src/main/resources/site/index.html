@@ -2736,8 +2736,19 @@ const SOC_ERR = {"clan.account_not_verified":"Создать клан может
 SOC_ERR['chat.muted'] = 'Чат для вас закрыт: действует мут.';
 SOC_ERR['chat.empty'] = 'Пустое сообщение.';
 const socErr = (area, e) => SOC_ERR[area + '.' + e] || SOC_ERR['chat.' + e] || SOC_ERR['friend.' + e] || accErr(e);
-const PRESENCE = {OFFLINE: 'не в сети', ONLINE: 'в сети', LAUNCHER: 'в лаунчере', SITE: 'на сайте', LOBBY: 'в лобби', MATCH: 'в бою', APP: 'вне игры'};
-const presenceText = x => (PRESENCE[x.status || x.presence] || '') + (x.map ? ' · ' + x.map + (x.mode ? ', ' + x.mode : '') : '');
+// слова статуса — копия таблицы StatusLine.WORDS (ru) из pwp-logic, те же в игре, лаунчере и Discord (тест StatusWordsTest)
+const STATUS_WORDS = {OFFLINE: 'Не в сети', ONLINE: 'В сети', LAUNCHER: 'В лаунчере', SITE: 'На сайте', LOBBY: 'В лобби', MATCH: 'В бою', PARTY: 'В пати %s/%s', LFG: 'Ищу пати'};
+const placeWord = s => STATUS_WORDS[s === 'APP' ? 'ONLINE' : s] || STATUS_WORDS.OFFLINE;
+// строка статуса — как StatusLine.line: место (в бою — карта и режим), «В пати N/M», «Ищу пати»; full=false — строка списка
+const statusLine = (x, full) => {
+  const s = x.status || x.presence || 'OFFLINE'; const parts = [placeWord(s)];
+  if (s === 'MATCH' && x.map) parts.push(mapName(x.map));
+  if (full && s === 'MATCH' && x.mode) parts.push(modeName(x.mode));
+  if (full && x.partySize > 0) parts.push(STATUS_WORDS.PARTY.replace('%s', x.partySize).replace('%s', x.partyMax));
+  if (x.lfg && s !== 'OFFLINE') parts.push(STATUS_WORDS.LFG);
+  return parts.join(' · ');
+};
+const presenceText = x => statusLine(x, true);
 const dotOf = s => !s || s === 'OFFLINE' ? 'off' : (s === 'MATCH' ? 'busy' : 'on');
 const sbtn = (text, cls, fn) => { const x = el('button', text, 'btn sm' + (cls ? ' ' + cls : '')); x.type = 'button'; x.onclick = fn; return x; };
 let socSel = null; // выбранный в списке: {uuid, name}
@@ -2784,7 +2795,7 @@ async function meCommunity(box) {
     for (const x of rows) {
       people.set(x.uuid, x);
       const b = el('button', null, 'prow' + (socSel && socSel.uuid === x.uuid ? ' on' : '')); b.type = 'button';
-      b.append(el('i', null, 'dot ' + dotOf(x.status || x.presence)), avatarEl(x.avatar, x.name), el('span', x.name, 'pn'), el('span', x.badge || presenceText(x), 'muted small'));
+      b.append(el('i', null, 'dot ' + dotOf(x.status || x.presence)), avatarEl(x.avatar, x.name), el('span', x.name, 'pn'), el('span', x.badge || statusLine(x, false), 'muted small'));
       b.onclick = () => { socSel = {uuid: x.uuid, name: x.name}; again(); };
       left.append(b);
     }
@@ -2799,7 +2810,7 @@ async function meCommunity(box) {
   if (socWant) { for (const x of people.values()) if (x.name.toLowerCase() === socWant.toLowerCase()) socSel = {uuid: x.uuid, name: x.name}; socWant = ''; }
   // справа: карточка выбранного или своя пати
   if (socSel && people.has(socSel.uuid)) personCard(right, people.get(socSel.uuid), {d, p, clan, fAct, pAct});
-  else { socSel = null; socOpenDm = null; partyCard(right, p, pAct); }
+  else { socSel = null; socOpenDm = null; partyCard(right, p, pAct, party.lfg); }
   if ((d.blocked || []).length) {
     const bl = el('div', null, 'card'); bl.style.marginTop = '12px'; bl.append(el('h3', 'Заблокированы · ' + d.blocked.length));
     for (const x of d.blocked) { const row = el('div', null, 'arow'); row.append(el('span', x.name), el('span', null, 'sp'), sbtn('Разблокировать', '', () => fAct('unblock', {target: x.uuid}))); bl.append(row); }
@@ -2807,17 +2818,21 @@ async function meCommunity(box) {
   }
 }
 
-function partyCard(card, p, pAct) {
+function partyCard(card, p, pAct, lfg) {
   card.append(el('h3', 'Пати'));
   if (!p) {
     card.append(el('div', 'Вы не в пати. Пригласите друга в пати — выберите его слева и нажмите «В пати»; с пати вы попадаете в бой одной командой и одним отрядом.', 'empty'));
+    // «Ищу пати» (волна 3Б, M): видят друзья и все, кто видит вас в сети; в пати и вне сети снимается сам
+    const l = el('div', null, 'acts'); l.style.marginTop = '10px';
+    l.append(sbtn(lfg ? 'Выключить «Ищу пати»' : 'Включить «Ищу пати»', lfg ? 'acc' : '', () => pAct('lfg', {on: !lfg}, lfg ? '«Ищу пати» выключен' : '«Ищу пати» включён')));
+    card.append(l);
     return;
   }
   card.append(el('p', 'Код пати: ' + p.code + ' · ' + p.members.length + ' из ' + p.max, 'muted'));
   const leader = p.members.some(m => m.me && m.leader);
   for (const m of p.members) {
     const row = el('div', null, 'arow');
-    row.append(el('i', null, 'dot ' + dotOf(m.presence)), el('span', m.name + (m.me ? ' (вы)' : ''), 'an'), el('span', m.leader ? 'лидер' : (PRESENCE[m.presence] || ''), 'muted small'), el('span', null, 'sp'));
+    row.append(el('i', null, 'dot ' + dotOf(m.presence)), el('span', m.name + (m.me ? ' (вы)' : ''), 'an'), el('span', m.leader ? 'лидер' : placeWord(m.presence), 'muted small'), el('span', null, 'sp'));
     if (leader && !m.me) row.append(sbtn('Сделать лидером', '', () => pAct('promote', {target: m.uuid})), sbtn('Исключить', '', () => pAct('kick', {target: m.uuid})));
     card.append(row);
   }

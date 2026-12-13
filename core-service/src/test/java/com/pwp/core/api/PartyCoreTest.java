@@ -38,6 +38,7 @@ class PartyCoreTest {
     String base;
     PartyController.Players oldPlayers;
     String blocked = "";
+    PartyController.ClanTag oldClanTag;
 
     @BeforeEach
     void start() {
@@ -50,6 +51,7 @@ class PartyCoreTest {
                 .orElse(null);
         PartyHub.blocks = (a, b) -> blocked.equals(a + b) || blocked.equals(b + a);
         oldPlayers = PartyController.players;
+        oldClanTag = PartyController.clanTag;
         PartyController.players = uuid -> {
             if (!NICK.containsKey(uuid)) return null;
             Player p = new Player();
@@ -81,6 +83,7 @@ class PartyCoreTest {
     void stop() {
         app.stop();
         PartyController.players = oldPlayers;
+        PartyController.clanTag = oldClanTag;
         com.pwp.core.social.Presence.appClose(B, com.pwp.core.social.Presence.App.LAUNCHER);
         com.pwp.core.social.Presence.appClose(C, com.pwp.core.social.Presence.App.SITE);
     }
@@ -181,6 +184,38 @@ class PartyCoreTest {
         assertEquals(2, v.getAsJsonObject("party").getAsJsonArray("members").size());
         // без сессии лаунчера — отказ
         assertFalse(ok(post("/api/v1/launcher/social/party/leave", null, "{}")));
+    }
+
+    @Test
+    void lookingForPartyShowsToOthersAndDropsInParty() throws Exception {
+        PartyController.clanTag = uuid -> B.equals(uuid) ? "ABC" : "";
+        // C (сайт) включает «Ищу пати» — чужой видит только «в сети» и флаг, без пати
+        assertTrue(ok(post("/api/v1/me/party/lfg", C, "{\"on\":true}")));
+        assertTrue(view(C).get("lfg").getAsBoolean());
+        java.util.Map<String, Object> other = new java.util.HashMap<>();
+        com.pwp.core.social.Presence.put(other, C, com.pwp.api.social.WhereNow.Viewer.OTHER, System.currentTimeMillis());
+        assertEquals("ONLINE", other.get("status"));
+        assertEquals(true, other.get("lfg"));
+        assertFalse(other.containsKey("partySize"));
+        // B (лаунчер) зовёт C, C принимает — флаг снят сам; свой статус B — с пати, тегом клана и без стороны
+        assertTrue(ok(post("/api/v1/launcher/social/party/invite", B, "{\"name\":\"Charlie\"}")));
+        assertTrue(ok(post("/api/v1/me/party/answer", C, "{\"accept\":true}")));
+        assertFalse(view(C).get("lfg").getAsBoolean());
+        JsonObject st = JsonParser.parseString(http.send(
+                                HttpRequest.newBuilder(URI.create(base + "/api/v1/launcher/social/status"))
+                                        .header("X-Test-Uuid", B)
+                                        .build(),
+                                HttpResponse.BodyHandlers.ofString())
+                        .body())
+                .getAsJsonObject()
+                .getAsJsonObject("data");
+        assertEquals("LAUNCHER", st.get("status").getAsString());
+        assertEquals("ABC", st.get("clan").getAsString());
+        assertEquals(2, st.get("partySize").getAsInt());
+        assertTrue(st.get("partyId").getAsString().matches("[0-9a-f]{16}"));
+        assertFalse(st.has("server") || st.has("faction") || st.has("team"));
+        // в пати «Ищу пати» не включить
+        assertEquals("already_in_party", post("/api/v1/me/party/lfg", C, "{\"on\":true}").get("error").getAsString());
     }
 
     @Test

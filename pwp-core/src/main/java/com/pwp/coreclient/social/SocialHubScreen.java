@@ -137,7 +137,7 @@ public class SocialHubScreen extends SocialScreen {
     public static SocialHubScreen preview(boolean empty, boolean longNames) {
         SocialHubScreen s = new SocialHubScreen(null, true);
         if (empty) {
-            s.previewParty = new ClientParty.State(true, null, false, 9, 0, List.of(), null, 0, 0, List.of());
+            s.previewParty = new ClientParty.State(true, null, false, 9, 0, List.of(), null, 0, 0, List.of(), true);
             s.previewFriends = new ClientFriends.State(
                     true, false, List.of(), List.of(), List.of(), List.of(), List.of(), 100, true, true);
             s.previewClan = ClientClan.fixtureNoClan();
@@ -146,6 +146,9 @@ public class SocialHubScreen extends SocialScreen {
             s.previewFriends = ClientFriends.fixture(longNames);
             s.previewClan = ClientClan.fixtureLeader(longNames);
             s.selected = "00000000-0000-0000-0000-000000000002";
+            // теги статуса (волна 3Б, M): выбранный друг в бою и в пати, другой — «Ищу пати»
+            ClientStatus.fixture("00000000-0000-0000-0000-000000000002", false, 3, 9, "aas");
+            ClientStatus.fixture("00000000-0000-0000-0000-000000000003", true, 0, 0, "");
         }
         return s;
     }
@@ -442,7 +445,7 @@ public class SocialHubScreen extends SocialScreen {
         ClientParty.State ps = party();
         boolean partyBtn = ps.lobby() && !ps.inParty();
         boolean clanBtn = clan() == null;
-        int buttons = bh + 2 + Spacing.XS + (partyBtn ? bh + 2 : 0) + (clanBtn ? bh + 2 : 0);
+        int buttons = bh + 2 + Spacing.XS + (partyBtn ? 2 * (bh + 2) : 0) + (clanBtn ? bh + 2 : 0);
         int lines = f.split(Component.translatable("pwp_core.social.empty.text"), Math.max(10, r.w()))
                 .size();
         int textBottom = r.y() + 22 + lines * (f.lineHeight + PWPTheme.Text.LINE_GAP) + Spacing.SM;
@@ -464,6 +467,16 @@ public class SocialHubScreen extends SocialScreen {
                                     () -> send(new PartyData.Create(), "party create"))
                             .style(UIButton.Style.DARK)
                             .icon(UIIcon.SUPPORT),
+                    Rect.of(r.x(), y, r.w(), bh));
+            y += bh + 2;
+            // «Ищу пати» (волна 3Б, M): виден друзьям и всем, кто видит вас в сети; в пати снимается сам
+            boolean lfg = ps.lfg();
+            add(
+                    new UIButton(
+                                    Component.translatable(lfg ? "pwp_core.social.lfg.off" : "pwp_core.social.lfg.on"),
+                                    () -> send(new PartyData.Lfg(!lfg), "party lfg " + !lfg))
+                            .style(lfg ? UIButton.Style.ACCENT : UIButton.Style.DARK)
+                            .icon(UIIcon.STAR),
                     Rect.of(r.x(), y, r.w(), bh));
             y += bh + 2;
         }
@@ -791,23 +804,16 @@ public class SocialHubScreen extends SocialScreen {
         return I18n.exists(key) ? Component.translatable(key) : Component.literal(map);
     }
 
-    /** «где» в строке: карта боя, «лобби», «не в сети»; неизвестно — ничего. */
+    /** «где» в строке — та же строка статуса, что на сайте и в лаунчере (место, «Ищу пати»); неизвестно — ничего. */
     private static Component whereShort(SocialRoster.Person p) {
         if (p.presence() == null) return null;
-        if (p.presence() == Presence.MATCH && p.map() != null && !p.map().isEmpty()) return mapName(p.map());
-        return Component.translatable(
-                "pwp_core.friend.status_short." + p.presence().name().toLowerCase(Locale.ROOT));
+        return ClientStatus.line(p.uuid(), p.presence().name(), p.map(), false);
     }
 
-    /** «где» в карточке полностью: «В бою: Фаллуджа», «В лобби», «Не в сети». */
+    /** «где» в карточке полностью: «В бою · Фаллуджа · Наступление · В пати 2/5 · Ищу пати». */
     private static Component whereLong(SocialRoster.Person p) {
         if (p.presence() == null) return Component.translatable("pwp_core.social.status.unknown");
-        if (p.presence() == Presence.MATCH)
-            return p.map() == null || p.map().isEmpty()
-                    ? Component.translatable("pwp_core.social.status.match")
-                    : Component.translatable("pwp_core.social.status.match_map", mapName(p.map()));
-        return Component.translatable(
-                "pwp_core.friend.status." + p.presence().name().toLowerCase(Locale.ROOT));
+        return ClientStatus.line(p.uuid(), p.presence().name(), p.map(), true);
     }
 
     private void renderCard(GuiGraphics g, Font font) {

@@ -72,9 +72,7 @@ public class ClientEvents {
         // роль прошлого сервера не переносится на следующий (лобби → матч → лобби): сервер пришлёт свою при входе
         ClientData.myCurrentKit = "Unassigned";
         ClientData.availableKits = new java.util.ArrayList<>();
-        Minecraft mc = Minecraft.getInstance();
-        String nick = mc.player != null ? mc.player.getScoreboardName() : "";
-        LauncherStatusReporter.onDisconnect(nick);
+        // статус для Discord лаунчер берёт из core (волна 3Б, M) — отдельного канала игра → лаунчер нет
     }
 
     // Защитно очищаем при входе на сервер: метки заполнятся заново из синка сервера

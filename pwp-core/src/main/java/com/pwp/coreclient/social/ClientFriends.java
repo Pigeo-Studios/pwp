@@ -139,6 +139,7 @@ public final class ClientFriends {
         List<Friend> friends = new ArrayList<>();
         for (JsonElement e : arr(o, "friends")) {
             JsonObject f = e.getAsJsonObject();
+            ClientStatus.read(f); // теги статуса: «Ищу пати», пати, режим (волна 3Б, M)
             friends.add(new Friend(
                     str(f, "uuid").toLowerCase(Locale.ROOT),
                     str(f, "name"),

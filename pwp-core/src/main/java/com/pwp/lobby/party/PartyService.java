@@ -50,6 +50,9 @@ public final class PartyService {
     private static int sentRevision = -1;
     private static String sentMatches = "";
     private static boolean pushAll;
+    /** Зеркало «Ищу пати» из core (uuid в нижнем регистре). */
+    private static final java.util.Set<String> LFG = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
     private static boolean polling;
     private static boolean pollSoon;
     /** Приглашения, о которых уже сказали (кому → от кого и куда). */
@@ -129,12 +132,28 @@ public final class PartyService {
             polling = false;
             JsonObject d = CoreApi.isSuccess(resp) ? CoreApi.dataObject(resp) : null;
             PartyBook.Snapshot snap = d == null ? null : PartyJson.read(d);
+            if (d != null) readLfg(d);
             if (snap != null) {
                 BOOK.load(snap, now());
                 tellNewInvites(server);
             }
             if (then != null) then.run();
         });
+    }
+
+    /** Кто включил «Ищу пати» — приходит в каждом ответе core (ревизию книги не двигает). */
+    private static void readLfg(JsonObject d) {
+        java.util.Set<String> now = new java.util.HashSet<>();
+        if (d.has("lfg") && d.get("lfg").isJsonArray()) {
+            for (com.google.gson.JsonElement e : d.getAsJsonArray("lfg")) {
+                if (e.isJsonPrimitive()) now.add(e.getAsString().toLowerCase(java.util.Locale.ROOT));
+            }
+        }
+        if (!now.equals(LFG)) {
+            LFG.clear();
+            LFG.addAll(now);
+            pushAll = true;
+        }
     }
 
     /** Новое приглашение игроку в лобби: тост и строка (с других серверов скажет лента друзей). */
@@ -196,6 +215,7 @@ public final class PartyService {
         o.addProperty("lobby", enabled);
         if (!enabled) return o.toString();
         String me = viewer.getStringUUID();
+        o.addProperty("lfg", LFG.contains(me.toLowerCase(java.util.Locale.ROOT)));
         long now = now();
         Party party = BOOK.partyOf(me);
         if (party != null) {
@@ -296,6 +316,14 @@ public final class PartyService {
     }
 
     private static final Object[] NO_ARGS = new Object[0];
+
+    /** «Ищу пати» (волна 3Б, M) — в core; флаг виден друзьям в «Сообществе», на сайте, в лаунчере и в Discord. */
+    public static void lfg(ServerPlayer p, boolean on) {
+        if (!guard(p)) return;
+        JsonObject extra = new JsonObject();
+        extra.addProperty("on", on);
+        act(p, "lfg", extra, on ? K + "ok.lfg_on" : K + "ok.lfg_off", NO_ARGS, null);
+    }
 
     public static void create(ServerPlayer p) {
         if (!guard(p)) return;

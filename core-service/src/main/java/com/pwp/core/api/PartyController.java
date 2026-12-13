@@ -28,7 +28,8 @@ import java.util.Set;
  */
 public final class PartyController {
     /** Действия кабинета и лаунчера (у сервера те же). */
-    static final Set<String> ACTIONS = Set.of("create", "invite", "answer", "join", "leave", "kick", "promote", "code", "disband");
+    static final Set<String> ACTIONS =
+            Set.of("create", "invite", "answer", "join", "leave", "kick", "promote", "code", "disband", "lfg");
 
     /** Игрок по uuid сессии (шов для тестов). */
     interface Players {
@@ -97,6 +98,15 @@ public final class PartyController {
     /** Пати человека: кабинет сайта и лаунчер (волна 3Б K) — один обработчик, uuid только из сессии. */
     static void personal(Javalin app, String prefix, java.util.function.Function<Context, String> uuidOf) {
         app.get(prefix + "/party", ctx -> ctx.json(ApiResponse.ok(PartyHub.view(uuidOf.apply(ctx), System.currentTimeMillis()))));
+        // свой статус целиком (волна 3Б, M): то же, что видит друг, — из него лаунчер строит Discord
+        app.get(prefix + "/status", ctx -> {
+            Player me = players.byUuid(uuidOf.apply(ctx));
+            if (me == null) {
+                ctx.json(ApiResponse.error("not_found"));
+                return;
+            }
+            ctx.json(ApiResponse.ok(status(me, System.currentTimeMillis())));
+        });
         app.post(prefix + "/party/{action}", ctx -> {
             Player me = players.byUuid(uuidOf.apply(ctx));
             if (me == null) {
@@ -106,6 +116,47 @@ public final class PartyController {
             act(ctx, me.uuid, me.nickname, ctx.pathParam("action"));
         });
     }
+
+    /**
+     * Свой статус: место как видит друг ({@code Presence.put}, свой — {@code CLOSE}), теги и ник с тегом клана. Сервера
+     * и стороны в ответе нет — Discord видят все.
+     */
+    static Map<String, Object> status(Player me, long now) throws Exception {
+        Map<String, Object> m = new java.util.LinkedHashMap<>();
+        com.pwp.core.social.Presence.put(m, me.uuid, com.pwp.api.social.WhereNow.Viewer.CLOSE, now);
+        m.remove("server");
+        m.put("name", me.nickname);
+        m.put("clan", clanTag.of(me.uuid));
+        m.put("verified", me.telegramId != null);
+        String code = PartyHub.partyCode(me.uuid);
+        // id пати для Discord — непрозрачный: сам код пати (по нему входят) наружу не уходит
+        if (!code.isEmpty()) m.put("partyId", partyId(code));
+        return m;
+    }
+
+    /** Ключ id пати для Discord: HMAC кода — по id код не восстановить (ключ живёт до перезапуска core). */
+    private static final byte[] PARTY_KEY = new byte[32];
+
+    static {
+        new java.security.SecureRandom().nextBytes(PARTY_KEY);
+    }
+
+    static String partyId(String code) throws Exception {
+        javax.crypto.Mac mac = javax.crypto.Mac.getInstance("HmacSHA256");
+        mac.init(new javax.crypto.spec.SecretKeySpec(PARTY_KEY, "HmacSHA256"));
+        byte[] h = mac.doFinal(code.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < 8; i++) b.append(String.format("%02x", h[i]));
+        return b.toString();
+    }
+
+    /** Тег клана по uuid (шов для тестов). */
+    interface ClanTag {
+        String of(String uuid) throws Exception;
+    }
+
+    static volatile ClanTag clanTag =
+            uuid -> com.pwp.core.db.ClanRepository.tags(java.util.List.of(uuid)).getOrDefault(uuid, "");
 
     /** Действие человека из кабинета или лаунчера: цель — только ник из базы. */
     static void act(Context ctx, String uuid, String name, String action) throws Exception {

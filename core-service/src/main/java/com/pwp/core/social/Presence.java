@@ -111,7 +111,8 @@ public final class Presence {
 
     /**
      * Поля статуса для ответа: {@code status} по правилу видимости; карта и режим боя — только своим
-     * ({@code WhereNow.showsMatchDetails}).
+     * ({@code WhereNow.showsMatchDetails}); {@code lfg} — «Ищу пати», {@code partySize}/{@code partyMax} — своим.
+     * Строку из них собирает {@code StatusLine} у клиента.
      */
     public static void put(java.util.Map<String, Object> m, String uuid, com.pwp.api.social.WhereNow.Viewer viewer, long now) {
         com.pwp.api.social.WhereNow.Status s = status(uuid, now);
@@ -122,6 +123,16 @@ public final class Presence {
                 m.put("server", w.server());
                 m.put("map", w.map());
                 m.put("mode", w.mode());
+            }
+        }
+        // теги статуса (волна 3Б, M, StatusLine.seen): «Ищу пати» — всем, кто видит человека в сети; пати — своим
+        boolean online = com.pwp.api.social.WhereNow.online(s);
+        if (online && PartyHub.lfg(uuid, now)) m.put("lfg", true);
+        if (online && viewer == com.pwp.api.social.WhereNow.Viewer.CLOSE) {
+            int[] party = PartyHub.partySize(uuid);
+            if (party != null) {
+                m.put("partySize", party[0]);
+                m.put("partyMax", party[1]);
             }
         }
     }

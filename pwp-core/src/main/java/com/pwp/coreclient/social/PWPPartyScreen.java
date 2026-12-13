@@ -13,7 +13,6 @@ import com.pwp.coreclient.ui.UIScrollList;
 import com.pwp.coreclient.ui.UITextField;
 import com.pwp.coreclient.ui.layout.Flow;
 import com.pwp.coreclient.ui.layout.Rect;
-import java.util.Locale;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -275,8 +274,7 @@ public class PWPPartyScreen extends SocialScreen {
         int dy = y + (h - dot) / 2;
         g.fill(x + 4, dy, x + 4 + dot, dy + dot, presenceColor(m.presence()));
         int tx = x + 4 + dot + Spacing.XS;
-        Component where = Component.translatable("pwp_core.party.presence."
-                + (m.presence() == null ? "offline" : m.presence().toLowerCase(Locale.ROOT)));
+        Component where = ClientStatus.place(m.presence()); // те же слова статуса, что везде (волна 3Б, M)
         int whereW = font.width(where);
         int nameRoom = w - (tx - x) - whereW - Spacing.SM - (m.leader() ? 10 : 0);
         if (m.leader()) {

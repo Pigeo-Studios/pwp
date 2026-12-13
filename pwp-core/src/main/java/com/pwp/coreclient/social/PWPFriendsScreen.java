@@ -18,12 +18,10 @@ import com.pwp.coreclient.ui.layout.Flow;
 import com.pwp.coreclient.ui.layout.Rect;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
@@ -340,8 +338,7 @@ public class PWPFriendsScreen extends SocialScreen {
         int dy = y + (h - 4) / 2;
         g.fill(x + 4, dy, x + 8, dy + 4, statusColor(f.status()));
         int cy = y + (h - font.lineHeight) / 2 + 1;
-        Component right = Component.translatable(
-                "pwp_core.friend.status_short." + f.status().toLowerCase(Locale.ROOT));
+        Component right = ClientStatus.line(f.uuid(), f.status(), "", false);
         int rw = font.width(right);
         UIDraw.text(
                 g,
@@ -655,16 +652,9 @@ public class PWPFriendsScreen extends SocialScreen {
         if (captionRect.w() > 0) caption(g, font, caption, captionRect, PWPTheme.Text.MUTED);
     }
 
-    /** «В бою: Фаллуджа · Наступление» / «В лобби» / «Не в сети». */
+    /** Строка статуса — как везде ({@link ClientStatus}): «В бою · Фаллуджа · Наступление · Ищу пати». */
     private static Component statusLine(ClientFriends.Friend f) {
-        if (f.inMatch()) {
-            String mapKey = "gui.pwpwarfare.map.name." + f.map();
-            Component map = I18n.exists(mapKey) ? Component.translatable(mapKey) : Component.literal(f.map());
-            String modeKey = "pwp_core.mode." + f.mode();
-            Component mode = I18n.exists(modeKey) ? Component.translatable(modeKey) : Component.literal(f.mode());
-            return Component.translatable("pwp_core.friend.status.match", map, mode);
-        }
-        return Component.translatable("pwp_core.friend.status." + f.status().toLowerCase(Locale.ROOT));
+        return ClientStatus.line(f.uuid(), f.status(), f.map(), true);
     }
 
     public static void open() {
