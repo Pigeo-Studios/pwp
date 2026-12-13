@@ -220,6 +220,7 @@ public class PlayerRepository {
                 "JOIN player_currency pc ON p.uuid = pc.uuid " +
                 "JOIN player_xp px ON p.uuid = px.uuid " +
                 BADGE_JOINS +
+                "WHERE " + RANKED + " " +
                 "ORDER BY " + column + " DESC LIMIT ? OFFSET ?";
         List<PlayerProfile> list = new ArrayList<>();
         try (Connection c = DatabaseManager.getConnection();
@@ -323,6 +324,25 @@ public class PlayerRepository {
     }
 
     /** Привязать Telegram к аккаунту (код из ссылки личного кабинета; проверки — у вызывающего). */
+    /**
+     * Аккаунт проверен — Telegram привязан 1 к 1 ({@code AccountTrust}): топы, клан, турниры, роль персонала, 2FA.
+     */
+    public static boolean isVerified(Connection c, String uuid) throws SQLException {
+        if (uuid == null || uuid.isEmpty()) return false;
+        try (PreparedStatement ps = c.prepareStatement("SELECT telegram_id FROM players WHERE uuid = ?")) {
+            ps.setString(1, uuid);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() && rs.getObject(1) != null;
+            }
+        }
+    }
+
+    public static boolean isVerified(String uuid) throws SQLException {
+        try (Connection c = DatabaseManager.getConnection()) {
+            return isVerified(c, uuid);
+        }
+    }
+
     public static void setTelegram(String uuid, long telegramId) throws SQLException {
         try (Connection c = DatabaseManager.getConnection();
              PreparedStatement ps = c.prepareStatement("UPDATE players SET telegram_id = ? WHERE uuid = ?")) {
@@ -964,10 +984,17 @@ public class PlayerRepository {
      * без них MySQL брал {@code ps} внешнего запроса, условие становилось «значение > само себя» и место было
      * всегда 1 (баг до 26.11.2026 — на сайте и в профиле у всех №1).
      */
+    /**
+     * Кто в топах и рекордах: только проверенные аккаунты (Telegram 1 к 1, {@code AccountTrust.Feature.LEADERBOARDS}).
+     * Статистика непроверенного копится как у всех и появится в топах сразу после привязки. Псевдоним {@code p} — players.
+     */
+    public static final String RANKED = "p.telegram_id IS NOT NULL";
+
     static String rankSql(String column) {
         return "SELECT 1 + COUNT(*) AS rank FROM player_stats ps "
                 + "JOIN player_xp px ON ps.uuid = px.uuid "
-                + "WHERE " + column + " > (SELECT " + column + " FROM player_stats ps "
+                + "JOIN players p ON p.uuid = ps.uuid "
+                + "WHERE " + RANKED + " AND " + column + " > (SELECT " + column + " FROM player_stats ps "
                 + "JOIN player_xp px ON ps.uuid = px.uuid WHERE ps.uuid = ?)";
     }
 
@@ -975,7 +1002,9 @@ public class PlayerRepository {
         return ORDER_BY_COLUMNS.getOrDefault(orderBy, "ps.kills");
     }
 
+    /** Место в топе; -1 — не в топе (нет статистики или аккаунт не проверен). */
     public static int getPlayerRank(String uuid, String orderBy) throws SQLException {
+        if (!isVerified(uuid)) return -1;
         String column = ORDER_BY_COLUMNS.getOrDefault(orderBy, "ps.kills");
         String sql = rankSql(column);
         try (Connection c = DatabaseManager.getConnection();
@@ -986,6 +1015,17 @@ public class PlayerRepository {
             }
         }
         return -1;
+    }
+
+    /** Сколько игроков в топе (проверенные со статистикой) — «из N» к списку и месту. */
+    public static long getRankedCount() throws SQLException {
+        String sql = "SELECT COUNT(*) FROM players p JOIN player_stats ps ON ps.uuid = p.uuid WHERE " + RANKED;
+        try (Connection c = DatabaseManager.getConnection();
+             Statement s = c.createStatement();
+             ResultSet rs = s.executeQuery(sql)) {
+            if (rs.next()) return rs.getLong(1);
+        }
+        return 0;
     }
 
     public static long getPlayerCount() throws SQLException {

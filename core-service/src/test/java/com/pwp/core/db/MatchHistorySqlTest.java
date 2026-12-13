@@ -30,6 +30,13 @@ class MatchHistorySqlTest {
                 SiteRepository.recentSql(id));
     }
 
+    /** Топ и рекорды сайта — только проверенные аккаунты: ник отдаётся лишь им (AccountTrust.Feature.LEADERBOARDS). */
+    @Test
+    void leadersAndRecordsShowOnlyVerified() {
+        for (String sql : List.of(PublicStatsRepository.recentPlayersSql("match_id"), SiteRepository.leaderRowsSql("match_id", true)))
+            assertTrue(sql.contains(PublicStatsRepository.RANKED_NICK) && PublicStatsRepository.RANKED_NICK.contains(PlayerRepository.RANKED), sql);
+    }
+
     /** Разминка и стрельбище не идут в статистику; удержание (D1/D7) их считает — человек играл. */
     @Test
     void warmupIsNotInStats() {

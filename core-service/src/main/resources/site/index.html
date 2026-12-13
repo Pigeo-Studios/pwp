@@ -2035,9 +2035,9 @@ async function findPlayer(nick) {
     copyLink(location.origin + '/p/' + encodeURIComponent(p.nickname), 'Ссылка на профиль');
   };
   head.append(meBtn, share); card.append(head);
-  if (p.title || p.patch || p.founder) { const chips = el('div'); chips.style.marginTop = '8px'; if (p.founder) chips.append(el('span', '★ Основатель', 'chip')); if (p.title) chips.append(el('span', p.title, 'chip')); if (p.patch) chips.append(el('span', 'нашивка: ' + p.patch, 'chip')); card.append(chips); }
+  if (p.title || p.patch || p.founder || p.verified) { const chips = el('div'); chips.style.marginTop = '8px'; if (p.verified) { const v = el('span', '✓ проверен', 'chip'); v.title = 'Аккаунт подтверждён в Telegram'; chips.append(v); } if (p.founder) chips.append(el('span', '★ Основатель', 'chip')); if (p.title) chips.append(el('span', p.title, 'chip')); if (p.patch) chips.append(el('span', 'нашивка: ' + p.patch, 'chip')); card.append(chips); }
   if (p.banned) card.append(el('div', 'Заблокирован', 'red'));
-  const meta = el('div', 'Место в топе по K/D: ' + (p.rankKd || '—') + (p.firstJoin ? ' · в игре с ' + new Date(String(p.firstJoin).replace(' ', 'T')).toLocaleDateString('ru-RU') : '') + (p.favoriteRole ? ' · любимая роль: ' + roleName(p.favoriteRole) : ''), 'muted');
+  const meta = el('div', 'Место в топе по K/D: ' + (p.rankKd > 0 ? p.rankKd : p.verified ? '—' : 'после подтверждения аккаунта') + (p.firstJoin ? ' · в игре с ' + new Date(String(p.firstJoin).replace(' ', 'T')).toLocaleDateString('ru-RU') : '') + (p.favoriteRole ? ' · любимая роль: ' + roleName(p.favoriteRole) : ''), 'muted');
   meta.style.marginTop = '10px'; card.append(meta);
   // уровень с полосой
   const b2 = el('div'); b2.style.margin = '16px 0';
@@ -2380,6 +2380,8 @@ const ERR_ACC = {
   too_many_from_ip_hour: 'С вашего адреса уже заводили аккаунты в этот час — попробуйте позже.',
   too_many_from_ip_day: 'С вашего адреса сегодня уже заводили много аккаунтов — попробуйте завтра.',
   too_many_on_device: 'На этом компьютере уже есть аккаунт PWP. Один игрок — один аккаунт. Если это ошибка — напишите в поддержку.',
+  linked_to_banned: 'Регистрация закрыта: адрес или компьютер связаны с заблокированным аккаунтом. Если это ошибка — напишите в поддержку.',
+  account_not_verified: 'Это доступно только подтверждённому аккаунту — привяжите Telegram в личном кабинете.',
   'password required': 'Введите пароль от аккаунта — без него это действие недоступно.',
   'invalid login or recovery code': 'Ник или код восстановления не подходят.',
   'invalid or expired code': 'Код не подошёл или устарел.', 'uuid and code required': 'Введите код из Telegram.',
@@ -2562,7 +2564,7 @@ function signedAs(nick) {
 }
 
 async function exchangeCode(code, sub) {
-  // код сразу убираем из адреса и истории; вкладку кабинета — только из списка (плашка лаунчера «Привяжите Telegram» → security)
+  // код сразу убираем из адреса и истории; вкладку кабинета — только из списка (плашка лаунчера «Подтвердите аккаунт в Telegram» → security)
   const tab = ME_TABS.some(t => t[0] === sub) ? sub : '';
   const hash = tab ? 'me/' + tab : 'me';
   history.replaceState(null, '', location.pathname + location.search + '#' + hash);
@@ -2750,13 +2752,13 @@ async function meSecurity(box) {
   box.replaceChildren();
   const two = el('div', null, 'two'); box.append(two);
   // Telegram и 2FA
-  const tg = el('div', null, 'card br'); tg.append(el('h3', 'Telegram и код входа'));
-  tg.append(el('p', ME.telegram ? 'Telegram привязан ✓ — в боте можно задать новый пароль и включить код входа.' : 'Telegram не привязан. С ним можно сменить забытый пароль в боте и включить код входа (2FA).', 'muted'));
+  const tg = el('div', null, 'card br'); tg.append(el('h3', 'Подтверждение и код входа'));
+  tg.append(el('p', ME.telegram ? 'Аккаунт подтверждён в Telegram ✓ — топы, кланы, турниры, код входа и восстановление пароля в боте.' : 'Аккаунт не подтверждён. Подтвердите его в Telegram: топы, клан, турниры, код входа (2FA) и восстановление пароля. Статистика уже копится — в топах она появится сразу после подтверждения.', ME.telegram ? 'muted' : ''));
   // привязка Telegram и выключение кода входа — с паролем: одной cookie (или чужой ссылки из лаунчера) мало
   const tp = field('Пароль от аккаунта — для привязки и выключения кода', 'password', {max: 128, ac: 'current-password'});
   if (!ME.telegram || ME.twofa) tg.append(tp);
   if (!ME.telegram) {
-    const b = el('button', 'Привязать Telegram', 'btn acc'); b.type = 'button';
+    const b = el('button', 'Подтвердить в Telegram', 'btn acc'); b.type = 'button';
     b.onclick = async () => { const x = await acc('me/telegram', {password: tp.input.value}); tp.input.value = ''; if (!x.ok) { toast(accErr(x.error)); return; } window.open(x.data.url, '_blank', 'noopener'); toast('Нажмите «Старт» в боте — ссылка работает 15 минут'); };
     tg.append(b);
   }

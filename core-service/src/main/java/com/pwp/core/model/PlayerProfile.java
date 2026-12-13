@@ -12,6 +12,8 @@ public class PlayerProfile {
     public int level;
     public int prestige;
     public List<CosmeticItem> cosmetics;
+    /** Аккаунт проверен (Telegram 1 к 1, AccountTrust) — значок «проверен» в профиле; номер Telegram не уходит. */
+    public boolean verified;
     /** Этап 8: надетый титул (skinId), запасной текст из каталога, значок нашивки (id PNG) — в «Лидерах». */
     public String title;
 

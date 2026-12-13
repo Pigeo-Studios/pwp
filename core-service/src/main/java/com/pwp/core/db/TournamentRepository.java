@@ -241,6 +241,7 @@ public final class TournamentRepository {
         try (Connection c = DatabaseManager.getConnection()) {
             Tournament t = get(c, tid);
             if (t == null) return "no_tournament";
+            if (!PlayerRepository.isVerified(c, uuid)) return com.pwp.api.security.AccountTrust.NOT_VERIFIED; // состав — только проверенные
             long clanId = ClanRepository.clanOf(c, uuid);
             ClanRules.Role role = clanId == 0 ? null : ClanRepository.roleOf(c, uuid, clanId);
             boolean clanTaken = clanId > 0
@@ -287,6 +288,7 @@ public final class TournamentRepository {
         try (Connection c = DatabaseManager.getConnection()) {
             Tournament t = get(c, tid);
             if (t == null) return "no_tournament";
+            if (!PlayerRepository.isVerified(c, uuid)) return com.pwp.api.security.AccountTrust.NOT_VERIFIED; // состав — только проверенные
             Team target = null;
             if (t.kind() == Kind.CLAN) {
                 long clanId = ClanRepository.clanOf(c, uuid);
@@ -606,6 +608,7 @@ public final class TournamentRepository {
             }
             long clanId = ClanRepository.clanOf(c, uuid);
             ClanRules.Role role = clanId == 0 ? null : ClanRepository.roleOf(c, uuid, clanId);
+            boolean verified = PlayerRepository.isVerified(c, uuid);
             for (Tournament t : ts) {
                 Map<String, Object> x = summary(c, t);
                 Team team = teamOf(c, t.id(), uuid);
@@ -638,6 +641,7 @@ public final class TournamentRepository {
                             && count(c, "SELECT COUNT(*) FROM tournament_teams WHERE tournament_id = ? AND clan_id = ?", t.id(), clanId) > 0;
                     String deny = TournamentRules.registerDeny(
                             t.status(), t.kind(), teams(c, t.id()).size(), t.maxTeams(), false, role, clanTaken);
+                    if (deny == null && !verified) deny = com.pwp.api.security.AccountTrust.NOT_VERIFIED;
                     x.put("registerDeny", deny == null ? "" : deny);
                     x.put("clanTeam", clanTaken);
                 }

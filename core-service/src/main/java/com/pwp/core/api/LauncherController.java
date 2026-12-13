@@ -393,7 +393,11 @@ public class LauncherController {
                     launcher.add(Map.of("uuid", p.uuid, "state", AnticheatController.launcherState(p.uuid).code()));
                 }
                 String reason = effectiveBanReason(p.uuid, p.ip);
-                if (reason == null) continue;
+                if (reason == null) {
+                    // мультиаккаунт по адресу подключения — только пометка и обращение, без кика (раз в 6 ч на пару)
+                    com.pwp.core.auth.MultiAccounts.serverJoin(p.uuid, p.nickname, p.ip);
+                    continue;
+                }
                 Map<String, Object> k = new HashMap<>();
                 k.put("uuid", p.uuid);
                 k.put("nickname", p.nickname != null ? p.nickname : "");

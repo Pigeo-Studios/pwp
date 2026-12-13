@@ -410,6 +410,7 @@ public class AuthController {
                 ctx.json(ApiResponse.error("link failed")); return;
             }
             PlayerRepository.log(pl.uuid, "link_telegram", com.pwp.core.auth.ClientIp.of(ctx), "telegram linked via login");
+            com.pwp.core.auth.TrustReward.grant(pl.uuid); // разовая награда за подтверждение (AccountTrust)
             ctx.json(ApiResponse.ok(Map.of("uuid", pl.uuid, "login", pl.login, "role", pl.role)));
         });
 

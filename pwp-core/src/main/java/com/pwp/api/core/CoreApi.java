@@ -410,6 +410,17 @@ public final class CoreApi {
         return post("/api/v1/admin/set-role", o);
     }
 
+    /**
+     * Исключение «один компьютер на двоих» (мультиаккаунт): пара аккаунт–последнее устройство, причина обязательна;
+     * право — anticheat.manage (core проверяет по ключу и роли).
+     */
+    public static CompletableFuture<JsonObject> multiExemption(String uuid, String reason) {
+        JsonObject o = new JsonObject();
+        o.addProperty("uuid", uuid);
+        o.addProperty("reason", reason);
+        return post("/api/v1/admin/anticheat/multi-exemption", o);
+    }
+
     /** Карточка игрока (роль, бан, донат-тир, онлайн, античит). */
     public static CompletableFuture<JsonObject> staffPlayerCard(String uuid) {
         return get("/api/v1/admin/player/" + enc(uuid) + "/card");

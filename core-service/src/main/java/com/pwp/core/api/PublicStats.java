@@ -313,6 +313,8 @@ public final class PublicStats {
 
     /** Лучший участник по показателю: больше — лучше, при равенстве — раньше (меньший id матча); ноль — не рекорд. */
     private static void record(Map<String, PlayerRow> best, String kind, PlayerRow p) {
+        // без ника — непроверенный аккаунт (SQL отдаёт ник только проверенным, PlayerRepository.RANKED): не в рекордах
+        if (p.nickname() == null || p.nickname().isBlank()) return;
         double v = value(kind, p);
         if (v <= 0) return;
         PlayerRow cur = best.get(kind);

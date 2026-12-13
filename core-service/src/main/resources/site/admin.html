@@ -305,11 +305,17 @@ const ERR_RU = {
   ticket_higher: 'Обращение передано уровню выше вашего',
   ticket_not_yours: 'Отпустить можно только своё',
   ticket_top: 'Выше передавать некому',
-  ticket_reason: 'Укажите причину передачи'
+  ticket_reason: 'Укажите причину передачи',
+  account_not_verified: 'Аккаунт не подтверждён в Telegram: роль персонала — только подтверждённому',
+  'reason required': 'Укажите причину',
+  'device unknown': 'Устройство игрока неизвестно: он ещё не входил через лаунчер'
 };
 const LEVELS = ['PLAYER', 'HELPER', 'MODERATOR', 'ADMIN', 'OWNER'];
 const NEXT_UP = {HELPER: 'MODERATOR', MODERATOR: 'ADMIN', ADMIN: 'OWNER'};
-const REASONS = {teamkill: 'Тимкилл', grief: 'Гриф', cheat: 'Читы', toxic: 'Оскорбления', spam: 'Спам', afk: 'AFK', rules: 'Другое'};
+const REASONS = {teamkill: 'Тимкилл', grief: 'Гриф', cheat: 'Читы', toxic: 'Оскорбления', spam: 'Спам', afk: 'AFK', rules: 'Другое', multiaccount: 'Мультиаккаунт'};
+// «Связанные аккаунты» (MultiAccounts.linked): как связаны и откуда
+const LINK_HOW = {device: 'устройство', ip: 'адрес'};
+const LINK_SRC = {hwid_history: 'входы', anticheat: 'античит', registration: 'регистрация', login: 'входы'};
 function say(text, ok) { const m = $('msg'); m.textContent = text; m.className = 'msg ' + (ok ? 'ok' : 'err'); }
 async function call(method, path, body) {
   if (!token) { say('Введите ключ', false); return null; }
@@ -931,6 +937,7 @@ async function openPlayer(uuid) {
     opt('tickets.bugs', '/api/v1/admin/feedback/by-player/' + id),
     opt('anticheat.view', '/api/v1/admin/anticheat/detections?limit=30&player=' + id),
     opt('anticheat.view', '/api/v1/admin/anticheat/screenshots?limit=24&uuid=' + id)]);
+  const links = await opt('anticheat.view', '/api/v1/admin/anticheat/linked/' + id);
 
   const bp = block('Наказания');
   if (pun && pun.length) {
@@ -943,6 +950,8 @@ async function openPlayer(uuid) {
     for (const h of hw) bh.append(el('div', when(h.created_at) + ' · ' + h.hwid + (h.pc_name ? ' · ' + h.pc_name : '') + (h.flags ? ' · флаги ' + h.flags : '')));
   } else bh.append(el('div', 'Нет', 'muted'));
   box.append(bh);
+
+  if (links) box.append(linkedBlock(p, links));
 
   const br = block('Жалобы');
   if (against) br.append(el('div', 'На него: открыто ' + against.open + ', закрыто ' + against.closed + ', с мерами ' + against.action));
@@ -973,6 +982,34 @@ async function openPlayer(uuid) {
 
   const bs = block('Античит — кадры'); const grid = el('div', null, 'shots'); bs.append(grid); box.append(bs);
   renderShots(grid, shots || []);
+}
+// «Связанные аккаунты»: мультиаккаунт запрещён (один игрок — один аккаунт); общий адрес — только повод посмотреть.
+// Исключение «один компьютер на двоих» — на пару аккаунт–последнее устройство, с причиной (право anticheat.manage).
+function linkedBlock(p, links) {
+  const b = block('Связанные аккаунты');
+  const accs = links.filter(x => x.kind === 'account');
+  const ex = links.find(x => x.kind === 'exemption');
+  if (ex) b.append(el('div', 'Исключение «один компьютер на двоих»: ' + (ex.reason || '—') + ' · ' + (ex.by || '—') + ' · ' + when(ex.at), 'muted'));
+  if (!accs.length) b.append(el('div', 'Нет', 'muted'));
+  for (const a of accs) {
+    const line = el('div');
+    const nick = el('a', a.nickname || a.uuid); nick.href = '#player/' + a.uuid;
+    line.append(nick);
+    if (a.banned) { line.append(' '); line.append(el('span', 'в бане', 'tag cf')); }
+    const how = (a.links || []).map(l => (LINK_HOW[l.how] || l.how) + ' (' + (LINK_SRC[l.source] || l.source) + (l.at ? ', ' + when(l.at) : '') + ')');
+    line.append(' · ' + how.join('; '));
+    b.append(line);
+  }
+  if (can('anticheat.manage') && accs.some(a => (a.links || []).some(l => l.how === 'device'))) {
+    const btn = el('button', 'Исключение: один компьютер на двоих'); btn.style.marginTop = '6px';
+    btn.onclick = async () => {
+      const reason = (prompt('Почему этому аккаунту можно играть с общего компьютера? (попадёт в журнал)') || '').trim();
+      if (!reason) return;
+      if (await call('POST', '/api/v1/admin/anticheat/multi-exemption', {uuid: p.uuid, reason})) { say('Исключение выдано', true); openPlayer(p.uuid); }
+    };
+    b.append(btn);
+  }
+  return b;
 }
 // из F6: #find/<ник> — найти игрока; один точный — сразу карточка
 async function findByNick(nick) {

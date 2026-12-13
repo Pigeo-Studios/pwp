@@ -6,7 +6,6 @@ import com.pwp.core.CoreApplication;
 import com.pwp.core.db.AccountRepository;
 import com.pwp.core.db.PlayerRepository;
 import com.pwp.core.model.Player;
-import java.util.List;
 import java.util.UUID;
 import org.mindrot.jbcrypt.BCrypt;
 
@@ -64,6 +63,13 @@ public final class Accounts {
             if (PlayerRepository.findByLogin(login) != null || PlayerRepository.findByNickname(login) != null) {
                 return Created.fail("login already taken");
             }
+            if (open) {
+                // мультиаккаунт (MultiAccount): связь с баном — отказ и обращение; общий адрес — пометка (у нового
+                // аккаунта её нет — увидят в карточке по общему адресу); второй на устройстве уже отрезал GATE
+                com.pwp.api.security.MultiAccount.Decision ma = MultiAccounts.check(
+                        com.pwp.api.security.MultiAccount.Where.REGISTER, null, login, hwid, ip);
+                if (ma.denied()) return Created.fail(ma.reason());
+            }
             String hash = BCrypt.hashpw(password, BCrypt.gensalt(12));
             // новый uuid всегда; ник, занятый между проверкой и записью, — тоже «занят»
             Player pl = PlayerRepository.register(UUID.randomUUID().toString(), login, login, email, hash, telegramId);
@@ -73,6 +79,7 @@ public final class Accounts {
             // бот — не считается в лимит IP (его IP — сервер ботов)
             AccountRepository.recordRegistration(pl.uuid, via, open ? ipGroup : "", hwid, now);
             PlayerRepository.log(pl.uuid, "register", ip, "registered via " + via);
+            if (telegramId != null) TrustReward.grant(pl.uuid); // через бота — проверен сразу, награда тоже
             return new Created(pl, code, null);
         } finally {
             GATE.release(ticket[0]);
@@ -183,18 +190,6 @@ public final class Accounts {
         n += s.web(pl.uuid, keepWebSession);
         s.tokens(pl.accountId);
         return n;
-    }
-
-    /** Устройство пускает аккаунт в игру ({@code anticheat/init})? null — да, иначе причина игроку. */
-    public static String deviceDeny(String uuid, String hwid) throws Exception {
-        if (hwid == null || hwid.isEmpty()) return null;
-        List<String> known = AccountRepository.accountsOnDevice(hwid);
-        boolean mine = known.stream().anyMatch(u -> u.equalsIgnoreCase(uuid));
-        int others = mine ? known.size() - 1 : known.size();
-        int max = config().perDevice;
-        if (AccountLimits.deviceAllows(others, mine, max)) return null;
-        return "С этого компьютера уже играют другие аккаунты PWP (" + others + "), а больше " + max
-                + " с одного устройства нельзя. Зайдите одним из них; если это ошибка — напишите в поддержку.";
     }
 
     private static CoreApplication.AccountConfig config() {

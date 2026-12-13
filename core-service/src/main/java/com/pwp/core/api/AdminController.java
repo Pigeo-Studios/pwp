@@ -128,6 +128,10 @@ public class AdminController {
             com.pwp.core.staff.StaffAccess.require(ctx, senior
                     ? com.pwp.api.security.StaffPerm.STAFF_ROLES
                     : com.pwp.api.security.StaffPerm.STAFF_ROLES_JUNIOR);
+            // роль персонала — только проверенному аккаунту (Telegram 1 к 1, AccountTrust); снять роль можно всегда
+            if (newLevel.atLeast(com.pwp.api.security.AccessLevel.HELPER) && target != null && target.telegramId == null) {
+                ctx.json(ApiResponse.error(com.pwp.api.security.AccountTrust.NOT_VERIFIED)); return;
+            }
             PlayerRepository.setRole(req.uuid, req.role);
             PlayerRepository.log(req.uuid, "role_change", com.pwp.core.auth.ClientIp.of(ctx), "new role: " + req.role + " by " + adminName(ctx));
             ctx.json(ApiResponse.ok("role changed to " + req.role));
@@ -742,7 +746,47 @@ public class AdminController {
                 return;
             }
             m.put("in_game", hasLiveSession(uuid));
+            // проверен ли аккаунт (Telegram 1 к 1, AccountTrust) — номер Telegram не уходит
+            try {
+                m.put("verified", PlayerRepository.isVerified(uuid));
+            } catch (Exception e) {
+                log.warn("player card: verified", e);
+            }
+            // «Связанные аккаунты» (мультиаккаунт) — право как у остального античита
+            if (com.pwp.core.staff.StaffAccess.has(ctx, com.pwp.api.security.StaffPerm.ANTICHEAT_VIEW)) {
+                try {
+                    m.put("linked_accounts", com.pwp.core.auth.MultiAccounts.linked(uuid));
+                } catch (Exception e) {
+                    log.warn("player card: linked accounts", e);
+                }
+            }
             ctx.json(ApiResponse.ok(m));
+        });
+
+        // «Связанные аккаунты» отдельно — для веб-модерации (StaffRoutes: GET anticheat/* — anticheat.view)
+        app.get("/api/v1/admin/anticheat/linked/{uuid}", ctx -> {
+            verifyAdmin(ctx);
+            String uuid = com.pwp.core.auth.LoginGuard.uuid(ctx.pathParam("uuid"));
+            if (uuid == null) { ctx.json(ApiResponse.error("bad uuid")); return; }
+            ctx.json(ApiResponse.ok(com.pwp.core.auth.MultiAccounts.linked(uuid)));
+        });
+
+        // исключение «один компьютер на двоих» на пару аккаунт–устройство (StaffRoutes: POST anticheat/* —
+        // anticheat.manage); причина обязательна, запись — в player_logs (и в журнал действий игры, если из F6)
+        app.post("/api/v1/admin/anticheat/multi-exemption", ctx -> {
+            verifyAdmin(ctx);
+            com.google.gson.JsonObject o = com.google.gson.JsonParser.parseString(ctx.body()).getAsJsonObject();
+            String uuid = com.pwp.core.auth.LoginGuard.uuid(o.has("uuid") ? o.get("uuid").getAsString() : "");
+            String reason = o.has("reason") ? o.get("reason").getAsString().trim() : "";
+            String hwid = o.has("hwid") ? o.get("hwid").getAsString().trim() : "";
+            if (uuid == null || PlayerRepository.findByUuid(uuid) == null) { ctx.json(ApiResponse.error("player not found")); return; }
+            if (reason.isEmpty() || reason.length() > 200) { ctx.json(ApiResponse.error("reason required")); return; }
+            if (hwid.isEmpty()) hwid = com.pwp.core.auth.MultiAccounts.lastDevice(uuid); // устройство, с которого входит
+            if (hwid.isEmpty() || hwid.length() > 64) { ctx.json(ApiResponse.error("device unknown")); return; }
+            String by = adminName(ctx);
+            com.pwp.core.auth.MultiAccounts.exempt(uuid, hwid, reason, by == null ? "" : by);
+            PlayerRepository.log(uuid, "multiaccount_exemption", com.pwp.core.auth.ClientIp.of(ctx), "by " + by + ": " + reason);
+            ctx.json(ApiResponse.ok("exemption granted"));
         });
     }
 

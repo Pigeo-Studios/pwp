@@ -54,6 +54,15 @@ public final class AccountRepository {
                 + "created_at BIGINT NOT NULL, "
                 + "INDEX idx_account_reg_ip (ip, created_at), "
                 + "INDEX idx_account_reg_hwid (hwid), "
+                + "FOREIGN KEY (player_uuid) REFERENCES players(uuid) ON DELETE CASCADE)",
+        // исключения «один компьютер на двоих» (MultiAccounts): пара аккаунт–устройство, кто и почему выдал
+        "CREATE TABLE IF NOT EXISTS multiaccount_exemptions ("
+                + "player_uuid VARCHAR(36) NOT NULL, "
+                + "hwid VARCHAR(64) NOT NULL, "
+                + "reason VARCHAR(200) NOT NULL DEFAULT '', "
+                + "granted_by VARCHAR(64) NOT NULL DEFAULT '', "
+                + "created_at BIGINT NOT NULL, "
+                + "PRIMARY KEY (player_uuid, hwid), "
                 + "FOREIGN KEY (player_uuid) REFERENCES players(uuid) ON DELETE CASCADE)"
     };
 

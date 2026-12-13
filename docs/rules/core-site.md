@@ -41,8 +41,13 @@ HTTP к core, правила core, сайт и веб-модерация, соб
   Разделы и тексты сайта — `docs/SITE_CONTENT.md`; ссылки (лаунчер, Discord, Telegram-канал, бот регистрации `botUrl`) и текст
   расписания — `config.json → site` → `GET /api/v1/public/site` (наружу только `http(s)`). Регистрация — одна (`Accounts.register`): сайт `/api/v1/web/register`, лаунчер `/api/v1/account/register` (с HWID),
   Telegram-бот `/auth/register`; `telegram_id` необязателен (2FA и подтверждение IP без Telegram не включаются — игроку
-  причина). Лимиты по IP и устройству — `AccountLimits` (pwp-logic, числа — `config.json → account`); устройство ещё
-  раз — в `anticheat/init` (`Accounts.deviceDeny`). Код восстановления — только bcrypt-хэш (`players.recovery_hash`),
+  причина). Лимиты по IP и устройству — `AccountLimits` (pwp-logic, числа — `config.json → account`), бронь до bcrypt —
+  `RegistrationGate`. Мультиаккаунт — одно правило `MultiAccount` (pwp-logic) и одна служба `MultiAccounts` (core):
+  регистрация, `anticheat/init` (отказ `code = multi_account`), `ban-check` (только пометка); связи модератору —
+  `MultiAccounts.linked` (карточка, право `anticheat.view`), исключение — `multiaccount_exemptions`. Проверенный аккаунт
+  (Telegram 1 к 1) — `AccountTrust` (pwp-logic): код `account_not_verified`, топы — `PlayerRepository.RANKED` и
+  `PublicStatsRepository.RANKED_NICK`, награда за привязку — `TrustReward.grant` в каждом месте записи `telegram_id`.
+  Код восстановления — только bcrypt-хэш (`players.recovery_hash`),
   «Забыли пароль» — `/api/v1/account/recover` (через `LoginGuard`, закрывает все входы, выдаёт новый код). Привязка
   Telegram после регистрации — одноразовый код кабинета → бот `t.me/<бот>?start=link_<код>` → `/auth/tg/link`.
 - Живые события лаунчера и сайта — SSE core `EventHub` (кольцо с `Last-Event-ID`, событие ≤300 байт, лимит потоков на IP):

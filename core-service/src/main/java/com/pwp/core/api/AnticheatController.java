@@ -153,18 +153,18 @@ public class AnticheatController {
                     "reason", "Ваше устройство заблокировано системой защиты.")));
                 return;
             }
-            // лимит аккаунтов на устройство (волна 2, AccountLimits): новый аккаунт на устройстве, где уже есть
-            // account.perDevice других, в игру не входит; свой — всегда
-            if (req.hwid != null && !req.hwid.isEmpty()) {
-                String deny = null;
-                try {
-                    deny = com.pwp.core.auth.Accounts.deviceDeny(playerUuid, req.hwid);
-                } catch (Exception e) {
-                    log.warn("AC init: лимит устройства не проверен", e); // сбой БД — не кикаем
-                }
-                if (deny != null) {
-                    log.warn("AC init blocked (device limit) uuid={}", playerUuid);
-                    ctx.json(ApiResponse.ok(Map.of("allowed", false, "launchToken", "", "reason", deny)));
+            // мультиаккаунт (решение 13.12, MultiAccount): второй аккаунт на устройстве или связь с баном — в игру не
+            // входит; общий адрес — пометка. Сбой БД — не кикаем (MultiAccounts пускает и пишет в журнал).
+            {
+                com.pwp.core.model.Player me = PlayerRepository.findByUuid(playerUuid);
+                com.pwp.api.security.MultiAccount.Decision ma = com.pwp.core.auth.MultiAccounts.check(
+                        com.pwp.api.security.MultiAccount.Where.GAME_LOGIN, playerUuid, me == null ? "" : me.nickname,
+                        req.hwid, com.pwp.core.auth.ClientIp.of(ctx));
+                if (ma.denied()) {
+                    log.warn("AC init blocked (multiaccount: {}) uuid={}", ma.reason(), playerUuid);
+                    // code — лаунчеру (свой текст на трёх языках вместо «античит остановил игру»), reason — старым
+                    ctx.json(ApiResponse.ok(Map.of("allowed", false, "launchToken", "", "code", "multi_account",
+                            "reason", com.pwp.core.auth.MultiAccounts.playerText(ma.reason()))));
                     return;
                 }
             }

@@ -124,6 +124,9 @@ public final class StaffData {
                                 "name", online != null ? online.getGameProfile().getName() : name);
                         o.addProperty("here", online != null);
                         JsonObject c = CoreApi.dataObject(card.join());
+                        // core отвечает серверу по ключу (всё); игроку-персоналу — только по его правам
+                        if (c != null && !PwpPermissions.has(p, StaffPerm.ANTICHEAT_VIEW)) c.remove("linked_accounts");
+                        if (c != null && !PwpPermissions.has(p, StaffPerm.PLAYER_PRIVATE)) c.remove("hwid");
                         o.add("card", c == null ? new JsonObject() : c);
                         o.add("punishments", arrayOf(pun.join()));
                         o.add("notes", arrayOf(notes.join()));

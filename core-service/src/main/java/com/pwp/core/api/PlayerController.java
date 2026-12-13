@@ -39,6 +39,7 @@ public class PlayerController {
             profile.level = xp != null ? xp.level : 1;
             profile.prestige = xp != null ? xp.prestige : 0;
             profile.cosmetics = cosmetics;
+            profile.verified = player.telegramId != null; // значок «проверен» (AccountTrust)
             PlayerRepository.fillBadge(profile, uuid); // этап 8: титул и нашивка у ника
             try {
                 profile.roleTime = com.pwp.core.db.RoleTimeRepository.byPlayer(uuid); // ранги ролей (фича 9 AAS)
@@ -86,6 +87,7 @@ public class PlayerController {
             profile.level = xp != null ? xp.level : 1;
             profile.prestige = xp != null ? xp.prestige : 0;
             profile.cosmetics = cosmetics;
+            profile.verified = player.telegramId != null; // значок «проверен» (AccountTrust)
             PlayerRepository.fillBadge(profile, uuid); // этап 8: титул и нашивка у ника
             try {
                 profile.roleTime = com.pwp.core.db.RoleTimeRepository.byPlayer(uuid); // ранги ролей (фича 9 AAS)
@@ -111,7 +113,7 @@ public class PlayerController {
             int offset = (page - 1) * limit;
 
             List<PlayerProfile> list = PlayerRepository.getLeaderboard(orderBy, limit, offset);
-            long total = PlayerRepository.getPlayerCount();
+            long total = PlayerRepository.getRankedCount();
             ctx.json(ApiResponse.ok(new LeaderboardResponse(list, total, page, limit)));
         });
 
@@ -123,7 +125,7 @@ public class PlayerController {
 
             PlayerStats stats = PlayerRepository.getStats(uuid);
             int rank = PlayerRepository.getPlayerRank(uuid, orderBy);
-            long total = PlayerRepository.getPlayerCount();
+            long total = PlayerRepository.getRankedCount();
 
             ctx.json(ApiResponse.ok(new RankResponse(uuid, player.nickname, rank, total, stats)));
         });
@@ -178,6 +180,7 @@ public class PlayerController {
         v.cosmetics = full.cosmetics == null
                 ? null
                 : full.cosmetics.stream().filter(c -> c.equipped).toList();
+        v.verified = full.verified;
         v.title = full.title;
         v.titleName = full.titleName;
         v.patch = full.patch;

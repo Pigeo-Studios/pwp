@@ -11,7 +11,8 @@ public final class AccountLimits {
 
     public static final int DEFAULT_PER_IP_HOUR = 3;
     public static final int DEFAULT_PER_IP_DAY = 10;
-    public static final int DEFAULT_PER_DEVICE = 3;
+    /** Один игрок — один аккаунт (решение 13.12.2026): на устройстве — один аккаунт, исключения выдаёт персонал. */
+    public static final int DEFAULT_PER_DEVICE = 1;
 
     /** Коды отказа (core переводит их игроку): лимит IP за час / за сутки, лимит устройства. */
     public static final String IP_HOUR = "too_many_from_ip_hour";

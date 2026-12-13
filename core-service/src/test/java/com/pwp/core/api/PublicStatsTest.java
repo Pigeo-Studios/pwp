@@ -17,6 +17,19 @@ class PublicStatsTest {
     }
 
     @SuppressWarnings("unchecked")
+    /** Непроверенный аккаунт (SQL отдаёт ему пустой ник) в рекорды не попадает, хоть и лучший; бой и игрок считаются. */
+    @Test
+    void unverifiedPlayerIsNotARecordHolder() {
+        LocalDate today = LocalDate.of(2026, 11, 30);
+        var matches = List.of(new PublicStats.MatchRow(10, msk(2026, 11, 30, 20), null, "aas", "x", "BLUE", 600));
+        var players = List.of(
+                new PublicStats.PlayerRow(10, "a", "Rifleman", "Alpha", 3, 1, 1, 100, 50),
+                new PublicStats.PlayerRow(10, "e", "Rifleman", "", 99, 99, 99, 9999, 999));
+        Map<String, Object> m = PublicStats.aggregate(matches, players, today, 7);
+        for (Map<String, Object> r : list(m, "records")) assertEquals("Alpha", r.get("nickname"), String.valueOf(r.get("kind")));
+        assertEquals(2, ((Map<?, ?>) m.get("summary")).get("players"));
+    }
+
     private static List<Map<String, Object>> list(Map<String, Object> m, String k) {
         return (List<Map<String, Object>>) m.get(k);
     }

@@ -111,8 +111,12 @@ public final class LoginLockout {
         if (s.indexOf(':') < 0) return s.length() > 64 ? s.substring(0, 64) : s;
         String[] groups = expandV6(s.toLowerCase(java.util.Locale.ROOT));
         if (groups == null) return s.length() > 64 ? s.substring(0, 64) : s;
-        if (groups[0].equals("0") && groups[1].equals("0") && groups[2].equals("0") && groups[3].equals("0")
-                && groups[4].equals("0") && groups[5].equals("ffff")) {
+        if (groups[0].equals("0")
+                && groups[1].equals("0")
+                && groups[2].equals("0")
+                && groups[3].equals("0")
+                && groups[4].equals("0")
+                && groups[5].equals("ffff")) {
             return s.substring(s.lastIndexOf(':') + 1); // ::ffff:1.2.3.4 — это IPv4
         }
         return groups[0] + ":" + groups[1] + ":" + groups[2] + ":" + groups[3] + "::/64";

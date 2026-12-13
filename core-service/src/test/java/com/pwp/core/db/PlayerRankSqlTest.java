@@ -21,6 +21,8 @@ class PlayerRankSqlTest {
             assertTrue(sub.contains("FROM player_stats ps JOIN player_xp px ON ps.uuid = px.uuid"), by);
             assertTrue(sub.contains("WHERE ps.uuid = ?"), by);
             assertEquals(2, count(sql, "FROM player_stats ps"), by);
+            // в топе — только проверенные: и место, и список считают одних и тех же
+            assertTrue(sql.contains(PlayerRepository.RANKED) && sql.indexOf(PlayerRepository.RANKED) < sql.indexOf("(SELECT"), by);
         }
     }
 

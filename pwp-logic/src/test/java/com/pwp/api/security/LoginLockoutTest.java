@@ -70,7 +70,8 @@ class LoginLockoutTest {
             account = a.account();
         }
         assertEquals(LoginLockout.FREE_FAILS, passed);
-        LoginLockout.State one = LoginLockout.begin(LoginLockout.State.NONE, null, false, T).pair();
+        LoginLockout.State one =
+                LoginLockout.begin(LoginLockout.State.NONE, null, false, T).pair();
         assertEquals(LoginLockout.State.NONE, LoginLockout.undo(one));
         assertEquals(2, LoginLockout.undo(new LoginLockout.State(3, T)).fails());
     }

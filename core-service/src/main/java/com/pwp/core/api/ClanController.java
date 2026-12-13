@@ -89,6 +89,13 @@ public class ClanController {
             JsonObject o = CommunityController.body(ctx.body());
             String uuid = CommunityController.uuid(str(o, "uuid"));
             PlayerRepository.ensurePlayerExists(uuid);
+            // создать клан — только проверенный аккаунт (Telegram 1 к 1, AccountTrust); вступить может любой
+            String trust = com.pwp.api.security.AccountTrust.deny(PlayerRepository.isVerified(uuid),
+                    com.pwp.api.security.AccountTrust.Feature.CREATE_CLAN);
+            if (trust != null) {
+                ctx.json(ApiResponse.error(trust));
+                return;
+            }
             ClanRepository.Created r = ClanRepository.create(uuid, str(o, "tag"), str(o, "name"), level(uuid), now());
             ctx.json(r.deny() != null ? ApiResponse.error(r.deny()) : ApiResponse.ok(Map.of("id", r.id())));
         });

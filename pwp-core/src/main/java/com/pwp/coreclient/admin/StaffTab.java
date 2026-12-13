@@ -422,8 +422,55 @@ public class StaffTab implements AdminTab {
                     str(n, "text"));
             f.paragraph(() -> line, () -> PWPTheme.Text.BODY);
         }
+        appendLinked(f, c);
         appendActions(f, true, here);
         return f.build(r);
+    }
+
+    /**
+     * «Связанные аккаунты» (мультиаккаунт, право anticheat.view — сервер убирает блок без права): ник, бан, как и когда
+     * связаны. Исключение «один компьютер на двоих» — действие «multi_exempt» ниже.
+     */
+    private void appendLinked(AdminForm f, JsonObject c) {
+        if (!c.has("linked_accounts") || !c.get("linked_accounts").isJsonArray()) return;
+        JsonArray links = c.getAsJsonArray("linked_accounts");
+        int accounts = 0;
+        for (JsonElement e : links) if ("account".equals(str(e.getAsJsonObject(), "kind"))) accounts++;
+        f.section(Component.translatable("pwp_core.staff.card.linked", accounts));
+        if (links.isEmpty()) {
+            f.text(() -> Component.translatable("pwp_core.staff.card.linked_none"), () -> PWPTheme.Text.MUTED);
+            return;
+        }
+        for (JsonElement e : links) {
+            JsonObject a = e.getAsJsonObject();
+            if ("exemption".equals(str(a, "kind"))) {
+                Component line = Component.translatable(
+                        "pwp_core.staff.card.linked_exemption",
+                        str(a, "reason"),
+                        str(a, "by"),
+                        date(a.has("at") ? a.get("at").getAsLong() : 0));
+                f.text(() -> line, () -> PWPTheme.Text.MUTED);
+                continue;
+            }
+            List<String> how = new ArrayList<>();
+            if (a.has("links") && a.get("links").isJsonArray()) {
+                for (JsonElement le : a.getAsJsonArray("links")) {
+                    JsonObject l = le.getAsJsonObject();
+                    how.add(Component.translatable(
+                                    "pwp_core.staff.card.linked_via",
+                                    Component.translatable("pwp_core.staff.card.linked_how." + str(l, "how")),
+                                    Component.translatable("pwp_core.staff.card.linked_src." + str(l, "source")),
+                                    date(l.has("at") ? l.get("at").getAsLong() : 0))
+                            .getString());
+                }
+            }
+            boolean banned = bool(a, "banned");
+            Component line = Component.translatable(
+                    banned ? "pwp_core.staff.card.linked_line_banned" : "pwp_core.staff.card.linked_line",
+                    str(a, "nickname").isEmpty() ? str(a, "uuid") : str(a, "nickname"),
+                    String.join("; ", how));
+            f.paragraph(() -> line, () -> banned ? PWPTheme.Text.DANGER : PWPTheme.Text.BODY);
+        }
     }
 
     /** Подсказка ступеней: по шаблонам, по которым у игрока уже есть дела (и «оскорбления»/«тимкилл» всегда). */

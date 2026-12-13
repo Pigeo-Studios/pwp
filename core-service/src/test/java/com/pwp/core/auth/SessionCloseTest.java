@@ -41,4 +41,28 @@ class SessionCloseTest {
         }
         assertTrue(bad.isEmpty(), "закрывать входы — через Accounts.closeSessions:\n" + String.join("\n", bad));
     }
+
+    /**
+     * Шаг D (AccountTrust): каждое место, где аккаунт становится проверенным (пишется telegram_id или аккаунт
+     * заводит бот), начисляет разовую награду {@link TrustReward#grant}.
+     */
+    @Test
+    void everyTelegramLinkRewardsOnce() throws IOException {
+        Path root = Path.of("src", "main", "java");
+        List<String> bad = new ArrayList<>();
+        int links = 0;
+        try (Stream<Path> files = Files.walk(root)) {
+            for (Path f : (Iterable<Path>) files.filter(p -> p.toString().endsWith(".java"))::iterator) {
+                if (f.getFileName().toString().equals("PlayerRepository.java")) continue; // само хранилище
+                String src = Files.readString(f, StandardCharsets.UTF_8);
+                // привязка по ссылке/входу или регистрация через бота (VIA_BOT)
+                if (!src.contains("SET telegram_id = ?") && !src.contains("PlayerRepository.setTelegram(")
+                        && !src.contains("VIA_BOT")) continue;
+                links++;
+                if (!src.contains("TrustReward.grant(")) bad.add(f.toString());
+            }
+        }
+        assertTrue(links >= 3, "мест привязки меньше ожидаемого: " + links);
+        assertTrue(bad.isEmpty(), "привязка Telegram без награды TrustReward.grant:\n" + String.join("\n", bad));
+    }
 }

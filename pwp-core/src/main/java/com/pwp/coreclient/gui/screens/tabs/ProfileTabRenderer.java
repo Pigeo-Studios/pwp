@@ -259,10 +259,16 @@ public class ProfileTabRenderer implements LobbyTabView {
                         font, title, com.pwp.cosmetics.client.CosmeticBadges.str(profileData, "titleName"), patch),
                 (head.w() - lw) / 2);
         int nameW = head.w() - lw - Spacing.SM - (badgeW > 0 ? badgeW + Spacing.SM : 0);
-        UIDraw.sectionTitle(g, font, head.withWidth(nameW), Component.literal(name), PWPTheme.Text.HEADING, fade);
+        // «✓ проверен» у ника — аккаунт подтверждён в Telegram (AccountTrust, поле verified профиля core)
+        Component nameC = Component.literal(name);
+        if (profileData.has("verified") && profileData.get("verified").getAsBoolean())
+            nameC = nameC.copy()
+                    .append(Component.translatable("pwp_core.profile.verified")
+                            .withStyle(s -> s.withColor(PWPTheme.Colors.SUCCESS_LIGHT & 0xFFFFFF)));
+        UIDraw.sectionTitle(g, font, head.withWidth(nameW), nameC, PWPTheme.Text.HEADING, fade);
         if (badgeW > 0) {
             int pad = Spacing.ACCENT_BAR + Spacing.XS; // как в sectionTitle
-            int bx = head.x() + pad + Math.min(font.width(name), nameW - pad) + Spacing.SM;
+            int bx = head.x() + pad + Math.min(font.width(nameC), nameW - pad) + Spacing.SM;
             com.pwp.cosmetics.client.CosmeticBadges.draw(
                     g,
                     font,

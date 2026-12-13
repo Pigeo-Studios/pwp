@@ -28,6 +28,8 @@ import net.minecraft.server.level.ServerPlayer;
 public final class CoreStaffActions {
     private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(CoreStaffActions.class);
     public static final String ERR_PLAYER = "pwp_core.staff.error.player";
+    public static final String ERR_NOT_VERIFIED = "pwp_core.staff.error.not_verified";
+    public static final String ERR_DEVICE_UNKNOWN = "pwp_core.staff.error.device_unknown";
     public static final String ERR_OFFLINE = "pwp_core.admin.mod.error.offline";
     public static final String ERR_RANK = "pwp_core.admin.mod.error.rank";
     public static final String ERR_SELF = "pwp_core.admin.mod.error.self";
@@ -167,6 +169,20 @@ public final class CoreStaffActions {
         StaffActions.register(StaffAction.builder("voice_unmute", StaffPerm.VOICE_MUTE)
                 .player()
                 .handle(ctx -> command(ctx, "pwpwarfare voiceunmute " + ctx.target())));
+
+        // мультиаккаунт: исключение «один компьютер на двоих» на пару аккаунт–устройство (журнал действий — сам
+        // execute)
+        StaffActions.register(StaffAction.builder("multi_exempt", StaffPerm.ANTICHEAT_MANAGE)
+                .player()
+                .reason(false)
+                .handle(ctx -> ctx.uuidOf(ctx.target()).thenCompose(uuid -> {
+                    if (uuid == null) return err(ERR_PLAYER);
+                    return CoreApi.multiExemption(uuid, ctx.text("reason", "")).thenApply(r -> {
+                        String e = coreError(r);
+                        if ("device unknown".equals(e)) return ERR_DEVICE_UNKNOWN;
+                        return e;
+                    });
+                })));
 
         StaffActions.register(StaffAction.builder("kick", StaffPerm.PUNISH_KICK)
                 .player()
@@ -416,6 +432,8 @@ public final class CoreStaffActions {
                             if (p != null) com.pwp.coreclient.network.AccessSync.pushIfChanged(p);
                         });
                     }
+                    // роль персонала — только проверенному аккаунту (AccountTrust): понятная причина вместо кода core
+                    if (com.pwp.api.security.AccountTrust.NOT_VERIFIED.equals(e)) return ERR_NOT_VERIFIED;
                     return e;
                 });
             });

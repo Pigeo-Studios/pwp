@@ -84,6 +84,7 @@ public class AccountController {
             }
             PlayerRepository.setTelegram(pl.uuid, tg);
             PlayerRepository.log(pl.uuid, "link_telegram", ClientIp.of(ctx), "telegram linked via site link");
+            com.pwp.core.auth.TrustReward.grant(pl.uuid); // разовая награда за подтверждение (AccountTrust)
             ctx.json(ApiResponse.ok(Map.of("nickname", pl.nickname)));
         });
     }

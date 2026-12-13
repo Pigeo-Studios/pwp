@@ -89,7 +89,9 @@ public class PublicController {
             Map<String, Object> m = stats(p.nickname, s == null ? new PlayerStats() : s);
             m.put("firstJoin", p.firstJoin);
             m.put("lastJoin", p.lastJoin);
-            m.put("rankKd", PlayerRepository.getPlayerRank(p.uuid, "kd"));
+            int rank = PlayerRepository.getPlayerRank(p.uuid, "kd");
+            m.put("rankKd", rank > 0 ? rank : 0); // 0 — не в топе (непроверенный аккаунт или без статистики)
+            m.put("verified", p.telegramId != null); // значок «проверен» (AccountTrust); номер Telegram не уходит
             m.put("banned", p.isBanned && !PlayerRepository.isBanExpired(p));
             m.put("suppliesDelivered", s == null ? 0 : s.suppliesDelivered);
             // командная игра за всё время — свои дела игрока, не текущий бой: врагу ничего не раскрывает

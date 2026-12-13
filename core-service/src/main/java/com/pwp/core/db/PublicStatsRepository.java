@@ -59,8 +59,12 @@ public final class PublicStatsRepository {
                 + " WHERE (saved_at >= ? OR (saved_at = 0 AND ended_at >= ?)) AND " + countedMode("mode");
     }
 
+    /** Ник участника для топов и рекордов: пустой у непроверенного — такие строки топ и рекорды пропускают. */
+    static final String RANKED_NICK = "CASE WHEN " + PlayerRepository.RANKED + " THEN COALESCE(p.nickname, '') ELSE '' END";
+
     static String recentPlayersSql(String idColumn) {
-        return "SELECT mp.match_id, mp.uuid, mp.role, COALESCE(p.nickname, ''), mp.kills, mp.revives, mp.captures,"
+        // ник — только проверенным (рекорды и топы, PlayerRepository.RANKED); счёт игроков и боёв — по всем
+        return "SELECT mp.match_id, mp.uuid, mp.role, " + RANKED_NICK + ", mp.kills, mp.revives, mp.captures,"
                 + " mp.score, mp.longest_kill, mp.deaths, mp.shots_fired, mp.shots_hit, mp.headshots FROM match_players mp"
                 + " JOIN match_history mh ON mh." + idColumn + " = mp.match_id"
                 + " LEFT JOIN players p ON p.uuid = mp.uuid"

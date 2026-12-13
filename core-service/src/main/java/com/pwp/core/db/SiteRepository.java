@@ -18,7 +18,8 @@ public final class SiteRepository {
     private SiteRepository() {}
 
     static String leaderRowsSql(String idColumn, boolean period) {
-        return "SELECT COALESCE(p.nickname, ''), mp.team, mh.winner, mp.kills, mp.deaths, mp.revives, mp.captures, mp.score"
+        // в топ сайта — только проверенные: у остальных ник пустой, SitePages.leaders такие строки пропускает
+        return "SELECT " + PublicStatsRepository.RANKED_NICK + ", mp.team, mh.winner, mp.kills, mp.deaths, mp.revives, mp.captures, mp.score"
                 + " FROM match_players mp JOIN match_history mh ON mh." + idColumn + " = mp.match_id"
                 + " LEFT JOIN players p ON p.uuid = mp.uuid WHERE " + PublicStatsRepository.countedMode("mh.mode")
                 + (period ? " AND (mh.saved_at >= ? OR (mh.saved_at = 0 AND mh.ended_at >= ?))" : "");
