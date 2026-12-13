@@ -290,6 +290,19 @@ input:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px rgba(235,2
 .me{display:flex;align-items:center;gap:12px;margin:4px 0 2px}.me .nick{font:700 22px var(--mono);overflow:hidden;text-overflow:ellipsis}
 .phead{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.phead h2{margin:0}.phead .sp{flex:1}
 .psec{margin:26px 0 12px;font-size:20px}
+/* аккаунт и личный кабинет */
+.accf{max-width:520px;display:flex;flex-direction:column;gap:12px}.accf h2{margin:0}.accf p{margin:0}
+.fld{display:flex;flex-direction:column;gap:6px}.fld span{font:600 13px var(--sans);color:var(--muted)}
+.chk{display:flex;align-items:flex-start;gap:10px;cursor:pointer;font-size:15px}.chk input{flex:none;width:18px;height:18px;margin:2px 0 0;accent-color:var(--acc)}
+.chk a{margin-left:4px}
+.fmsg{min-height:0;font-weight:600}.fmsg.bad{color:var(--red)}.fmsg.ok{color:var(--ok)}
+.rcode{font:700 clamp(16px,5vw,24px)/1.3 var(--mono);letter-spacing:.06em;color:var(--acc);background:var(--panel2);border:1px dashed var(--acc);border-radius:8px;padding:14px 16px;text-align:center;overflow-wrap:anywhere;user-select:all}
+.arow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 0;border-bottom:1px solid var(--line)}.arow:last-child{border-bottom:0}
+.arow .an{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis}.arow .sp{flex:1}.arow .chip{margin:0}
+.bubble{margin:8px 0;padding:10px 12px;border-radius:8px;background:var(--panel2);border:1px solid var(--line);max-width:640px}
+.bubble.staff{border-color:var(--khaki);margin-left:auto}
+.metabs{margin-top:16px}
+.btn.wait,.btn:disabled{opacity:.55;pointer-events:none}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--acc);padding:12px 18px;border-radius:8px;font:600 15px var(--sans);z-index:40;animation:pageIn .3s var(--ease);box-shadow:0 10px 30px rgba(0,0,0,.5)}
 
 /* ===== статистика ===== */
@@ -573,7 +586,7 @@ footer{border-top:1px solid var(--line);color:var(--muted);padding:34px 0 40px;f
     <a href="#clans" data-s="clans">Кланы</a>
     <a href="#tournaments" data-s="tournaments">Турниры</a>
     <a href="#stats" data-s="stats">Статистика</a>
-    <a href="#player" data-s="player" class="me"><svg class="ic"><use href="#i-user"/></svg><span id="navMe">Профиль</span></a>
+    <a href="#me" data-s="me" class="me"><svg class="ic"><use href="#i-user"/></svg><span id="navMe">Войти</span></a>
   </nav>
 </div></header>
 
@@ -591,7 +604,7 @@ footer{border-top:1px solid var(--line);color:var(--muted);padding:34px 0 40px;f
           <a class="btn acc xl" id="playBtn" data-link="botUrl" data-keep="1" data-default="#start" href="#start"><svg class="ic"><use href="#i-play"/></svg><span>Играть бесплатно</span></a>
         </div>
         <div class="hstatus" id="heroStatus" role="status"><i class="dot"></i><span>Связь с сервером…</span></div>
-        <div class="alt">Уже есть аккаунт? <a data-link="launcherUrl" href="https://github.com/Pigeo-Studios/Pwpfiles/releases/latest">Скачать лаунчер</a> · <a href="#player">Мой профиль</a> · <a href="#guides">Гайды</a></div>
+        <div class="alt">Уже есть аккаунт? <a data-link="launcherUrl" href="https://github.com/Pigeo-Studios/Pwpfiles/releases/latest">Скачать лаунчер</a> · <a href="#me">Войти</a> · <a href="#guides">Гайды</a></div>
         <div class="socials">
           <a data-link="discordUrl" href="#" hidden><svg class="ic"><use href="#i-ds"/></svg>Discord</a>
           <a data-link="telegramUrl" href="#" hidden><svg class="ic"><use href="#i-tg"/></svg>Telegram</a>
@@ -674,14 +687,15 @@ footer{border-top:1px solid var(--line);color:var(--muted);padding:34px 0 40px;f
     <div class="pagehead"><span class="kicker">новичку</span><h1 style="margin-top:12px">Как начать играть</h1>
       <p class="lead">Всё по шагам: где завести аккаунт, что скачать, куда нажать в лобби и что делать в первом бою.</p></div>
     <ol class="path">
-      <li class="step reveal"><span class="n">01</span><span class="ico"><svg class="ic"><use href="#i-tg"/></svg></span>
-        <h3>Аккаунт</h3><p>В Telegram-боте PWP: «Регистрация» → логин, почта, пароль. Регистрация есть только в боте — так один человек остаётся одним аккаунтом.</p>
-        <a class="btn acc" data-link="botUrl" data-fallback="telegramUrl" href="#" hidden><svg class="ic"><use href="#i-bot"/></svg><span>Открыть бота</span></a></li>
+      <li class="step reveal"><span class="n">01</span><span class="ico"><svg class="ic"><use href="#i-user"/></svg></span>
+        <h3>Аккаунт</h3><p>Здесь, на сайте, или в лаунчере: ник и пароль — минута, Telegram не нужен. Сохрани код восстановления — он вернёт аккаунт, если забудешь пароль. Можно и через Telegram-бота.</p>
+        <a class="btn acc" href="#me/register"><svg class="ic"><use href="#i-user"/></svg><span>Создать аккаунт</span></a>
+        <a class="btn" data-link="botUrl" data-fallback="telegramUrl" data-keep="1" href="#" hidden><svg class="ic"><use href="#i-bot"/></svg><span>Через бота</span></a></li>
       <li class="step reveal d1"><span class="n">02</span><span class="ico"><svg class="ic"><use href="#i-dl"/></svg></span>
         <h3>Лаунчер</h3><p>Скачай и запусти. Лаунчер сам поставит Minecraft 1.20.1, Forge и моды PWP и будет обновлять их. Лицензия Minecraft не нужна.</p>
         <a class="btn" data-link="launcherUrl" href="https://github.com/Pigeo-Studios/Pwpfiles/releases/latest"><svg class="ic"><use href="#i-dl"/></svg>Скачать лаунчер</a></li>
       <li class="step reveal d2"><span class="n">03</span><span class="ico"><svg class="ic"><use href="#i-play"/></svg></span>
-        <h3>«Играть»</h3><p>Войди логином и паролем из бота и нажми «Играть». Сервер подключится сам. Открыт по вечерам — расписание на главной.</p>
+        <h3>«Играть»</h3><p>Войди в лаунчере своим ником и паролем и нажми «Играть». Сервер подключится сам. Открыт по вечерам — расписание на главной.</p>
         <a class="btn" href="#home"><svg class="ic"><use href="#i-clock"/></svg>Открыт ли сейчас</a></li>
       <li class="step reveal d3"><span class="n">04</span><span class="ico"><svg class="ic"><use href="#i-vote"/></svg></span>
         <h3>Лобби</h3><p>Голосование: карта → режим → стороны. Матч-сервер поднимется сам и перенесёт всех. Мало народу — разминка, с 6 игроков — бой.</p>
@@ -839,11 +853,17 @@ footer{border-top:1px solid var(--line);color:var(--muted);padding:34px 0 40px;f
       <p class="muted small" style="margin-top:14px">Статистика не врёт. Иногда округляет.</p></div>
   </section>
 
+  <!-- ===================== АККАУНТ ===================== -->
+  <section id="me" class="page">
+    <div class="pagehead"><h1 id="meTitle">Аккаунт</h1></div>
+    <div id="meOut"></div>
+  </section>
+
   <!-- ===================== ПРОФИЛЬ ===================== -->
   <section id="player" class="page">
     <div class="pagehead"><h1>Профиль игрока</h1>
-      <p class="lead">Найди себя по нику и нажми «Это я» — сайт запомнит, и «Мой профиль» будет сразу открывать твою страницу: уровень,
-        задания недели, последние матчи. Ссылкой на профиль можно поделиться с отрядом.</p></div>
+      <p class="lead">Уровень, статистика и последние матчи любого игрока — по нику. Ссылкой на профиль можно поделиться с отрядом.
+        Свой прогресс заданий, Арсенал и друзья — в <a href="#me">личном кабинете</a>.</p></div>
     <form class="row" id="pForm"><label class="sr" for="pNick">Ник в игре</label><input id="pNick" placeholder="Ник в игре" maxlength="16" autocomplete="off"><button class="btn acc">Найти</button></form>
     <div id="pOut"></div>
   </section>
@@ -927,7 +947,7 @@ const FAQ = [
   ['Потянет ли мой компьютер?', 'Нужен ПК, который тянет Minecraft 1.20.1 с модами — сборка тяжелее обычного Minecraft.'],
   ['Как попасть в отряд к другу?', 'Пусть лидер отряда позовёт тебя: K → «Команды» → «Позвать». Так можно войти и в закрытый отряд.'],
   ['Что даёт уровень?', 'Титулы и нашивки рядом с ником и косметику за Coins в «Арсенале». Преимущества в бою — никакого.'],
-  ['Как найти свою статистику?', 'Раздел «Профиль» → ник → «Это я». Сайт запомнит тебя в этом браузере, и «Мой профиль» будет открывать твою страницу.'],
+  ['Как найти свою статистику?', 'Войди на сайте тем же ником и паролем, что в лаунчере: в личном кабинете — уровень, задания недели с прогрессом, Арсенал и друзья. Чужой профиль — поиском по нику в шапке.'],
   ['Нашёл баг или есть идея?', 'В игре: Esc → «Меню PWP» → «Баг или идея». Сообщение уйдёт разработчикам вместе с логом.'],
   ['Меня забанили — что делать?', 'Напиши в Discord, в канал апелляций: ник и примерное время. Активные баны — в банлисте.']
 ];
@@ -1064,6 +1084,7 @@ let current = '';
 const TITLE = document.title;
 function show(hash) {
   let [name, arg] = String(hash || '').split('/');
+  if (name === 'login' && arg) { exchangeCode(arg); return; } // «Открыть сайт» из лаунчера
   let anchor = null;
   const target = name && document.getElementById(name);
   if (target && !target.classList.contains('page')) { anchor = target; const sec = target.closest('section.page'); name = sec ? sec.id : 'home'; }
@@ -1087,6 +1108,7 @@ function show(hash) {
     const nick = arg ? decodeURIComponent(arg) : getMe();
     if (nick) { $('pNick').value = nick; findPlayer(nick); }
   }
+  if (name === 'me') showMe(arg || '');
   reveal($(name));
   const behavior = REDUCED ? 'auto' : 'smooth';
   if (anchor) requestAnimationFrame(() => anchor.scrollIntoView({behavior, block: 'start'}));
@@ -2007,8 +2029,7 @@ async function findPlayer(nick) {
   if (p.clan) head.append(clanLink(p.clan, ''));
   head.append(el('span', null, 'sp'));
   const mine = getMe() && getMe().toLowerCase() === p.nickname.toLowerCase();
-  const meBtn = el('button', mine ? 'Это вы ✓ — забыть' : 'Это я', 'btn sm' + (mine ? '' : ' acc'));
-  meBtn.onclick = () => { setMe(mine ? '' : p.nickname); findPlayer(p.nickname); loadHomeMe(); toast(mine ? 'Сайт забыл ваш ник' : 'Запомнили: «Мой профиль» теперь открывает вашу страницу'); };
+  const meBtn = el('a', 'Личный кабинет', 'btn sm acc'); meBtn.href = '#me'; meBtn.hidden = !mine;
   const share = el('button', 'Ссылка на профиль', 'btn sm');
   share.onclick = async () => {
     copyLink(location.origin + '/p/' + encodeURIComponent(p.nickname), 'Ссылка на профиль');
@@ -2028,10 +2049,12 @@ async function findPlayer(nick) {
   const items = [['K/D', Number(p.kd).toFixed(2)], ['У / С / П', kda], ['Подъёмы', p.revives], ['Захваты', p.captures], ['Подвоз', p.suppliesDelivered ?? 0], ['Матчи', p.matches], ['Победы', p.wins], ['Поражения', p.losses], ['Уничтожено техники', p.vehiclesDestroyed], ['Часов в игре', p.playtimeHours]];
   for (const [k, v] of items) { const c = el('div', null, 'tile'); c.append(el('div', k, 'k'), el('div', v, 'v')); st.append(c); }
   card.append(st);
-  if (p.quests && p.quests.length) {
+  // прогресс заданий — личное: только себе, из своей сессии (в публичном профиле его нет)
+  const mq = mine ? await acc('me/quests') : null;
+  if (mq && mq.ok && (mq.data.quests || []).length) {
     card.append(el('h2', 'Задания недели', 'psec'));
-    const q = el('div'); renderQuests(q, p.quests); card.append(q);
-    if (p.questsEndAt) card.append(el('div', 'Новые задания ' + untilText(p.questsEndAt) + ' · прогресс засчитывается в конце матча', 'muted'));
+    const q = el('div'); renderQuests(q, mq.data.quests); card.append(q);
+    if (mq.data.endsAt) card.append(el('div', 'Новые задания ' + untilText(mq.data.endsAt) + ' · прогресс засчитывается в конце матча', 'muted'));
   }
   if (p.lastMatches && p.lastMatches.length) {
     card.append(el('h2', 'Последние матчи', 'psec'));
@@ -2052,9 +2075,8 @@ async function findPlayer(nick) {
 }
 $('pForm').onsubmit = e => { e.preventDefault(); const n = $('pNick').value.trim(); if (location.hash === '#player/' + encodeURIComponent(n)) findPlayer(n); else location.hash = '#player/' + encodeURIComponent(n); };
 
-// «Мой профиль» без входа: сайт помнит ник (только в этом браузере) и сразу открывает его страницу
-const getMe = () => { try { return localStorage.getItem('pwp.me') || ''; } catch (e) { return ''; } };
-const setMe = nick => { try { nick ? localStorage.setItem('pwp.me', nick) : localStorage.removeItem('pwp.me'); } catch (e) { /* приватный режим */ } $('navMe').textContent = nick ? 'Мой профиль' : 'Профиль'; };
+// «Мой профиль» — тот, кто вошёл (веб-сессия); без входа чужие профили открываются как раньше
+const getMe = () => ME ? ME.nickname : '';
 function toast(text) { const t = el('div', text, 'toast'); t.setAttribute('role', 'status'); document.body.append(t); setTimeout(() => t.remove(), 2600); }
 const QUESTS = {matches: 'Сыграть %s матчей (от 5 минут)', kills: 'Убить %s врагов', captures: 'Захватить %s точек', revives: 'Поднять %s союзников', logistics: 'Набрать %s очков логистики (подвоз и стройка)'};
 function untilText(ms) {
@@ -2084,31 +2106,31 @@ async function loadHomeMe() {
   const box = $('homeMe'); box.replaceChildren();
   const me = getMe();
   if (!me) {
-    box.append(el('span', 'Найди себя по нику — увидишь уровень, задания недели с прогрессом и последние матчи. Сайт запомнит тебя в этом браузере.', 'muted'));
-    const f = el('form', null, 'row'); f.style.marginTop = '14px';
-    const i = el('input'); i.placeholder = 'Ник в игре'; i.maxLength = 16; i.autocomplete = 'off'; i.setAttribute('aria-label', 'Ник в игре');
-    const b = el('button', 'Найти', 'btn acc'); f.append(i, b);
-    f.onsubmit = e => { e.preventDefault(); const n = i.value.trim(); if (n) location.hash = '#player/' + encodeURIComponent(n); };
-    box.append(f);
+    box.append(el('span', 'Войдите — увидите уровень, задания недели со своим прогрессом, Арсенал, друзей и обращения.', 'muted'));
+    const acts = el('div', null, 'acts');
+    const login = el('a', 'Войти', 'btn sm acc'); login.href = '#me';
+    const reg = el('a', 'Создать аккаунт', 'btn sm'); reg.href = '#me/register';
+    acts.append(login, reg); box.append(acts);
     return;
   }
   const p = await api('player/' + encodeURIComponent(me));
-  if (!p) { box.append(el('span', 'Игрок «' + me + '» не найден. ', 'muted')); const a = el('a', 'Сменить'); a.href = '#'; a.onclick = e => { e.preventDefault(); setMe(''); loadHomeMe(); }; box.append(a); return; }
+  if (!p) { box.append(el('span', downText(), 'muted')); return; }
   const row = el('div', null, 'me');
   row.append(el('div', p.level ?? 1, 'badge'), el('div', p.nickname, 'nick'));
   box.append(row);
   const m = el('div', null, 'meter'); const mi = el('i'); m.append(mi); box.append(m);
   box.append(el('div', 'Уровень ' + (p.level ?? 1) + ' · до следующего ' + fmt(Math.max(0, (p.xpNext ?? 0) - (p.xp ?? 0))) + ' XP · матчей ' + fmt(p.matches) + ' · K/D ' + Number(p.kd || 0).toFixed(2), 'muted'));
   fill(mi, Math.round(100 * Math.max(0, Math.min(1, Number(p.levelProgress) || 0))) + '%');
-  if (p.quests && p.quests.length) {
-    const done = p.quests.filter(q => q.done).length;
-    box.append(el('div', 'Задания недели: ' + done + ' из ' + p.quests.length, 'muted'));
-    renderQuests($('homeQuests'), p.quests); // на главной — уже мой прогресс
+  const mq = await acc('me/quests');
+  const qs = mq.ok ? mq.data.quests || [] : [];
+  if (qs.length) {
+    box.append(el('div', 'Задания недели: ' + qs.filter(q => q.done).length + ' из ' + qs.length, 'muted'));
+    renderQuests($('homeQuests'), qs); // на главной — уже мой прогресс
   }
   const acts = el('div', null, 'acts');
   const open = el('a', 'Открыть профиль', 'btn sm acc'); open.href = '#player/' + encodeURIComponent(p.nickname);
-  const change = el('a', 'Это не я', 'btn sm'); change.href = '#'; change.onclick = e => { e.preventDefault(); setMe(''); loadHomeMe(); loadHomeQuests(); };
-  acts.append(open, change); box.append(acts);
+  const cab = el('a', 'Личный кабинет', 'btn sm'); cab.href = '#me';
+  acts.append(open, cab); box.append(acts);
 }
 
 // строка таблицы — ссылка (клик и Enter)
@@ -2341,6 +2363,421 @@ function liveEvents() {
   });
 }
 
+// ===== аккаунт: вход, регистрация, «забыл пароль», личный кабинет (docs/SITE_CONTENT.md, «Аккаунт») =====
+// Веб-сессия — cookie HttpOnly (скрипт её не видит); /api/v1/me/* — только свой аккаунт, запись — с X-PWP-Web.
+// Код из лаунчера приходит во фрагменте #login/<код> и сразу стирается из адреса.
+let ME = null;
+let meTab = 'overview';
+let meStream = null;
+const NICK_RE = /^[A-Za-z0-9_]{3,16}$/;
+const ERR_ACC = {
+  nick_required: 'Напишите ник.', nick_length: 'Ник — от 3 до 16 символов.', nick_chars: 'В нике только латиница, цифры и «_».',
+  password_required: 'Напишите пароль.', password_short: 'Пароль — от 8 символов.', password_long: 'Пароль слишком длинный.',
+  password_is_nick: 'Пароль не должен совпадать с ником.', 'login already taken': 'Этот ник уже занят — придумайте другой.',
+  'invalid login or password': 'Неверный ник или пароль.', 'old password is incorrect': 'Текущий пароль не подходит.',
+  'privacy policy not accepted': 'Нужно согласиться с правилами и политикой данных.',
+  'registration closed': 'Регистрация на сайте сейчас закрыта — зарегистрируйтесь в Telegram-боте.',
+  too_many_from_ip_hour: 'С вашего адреса уже заводили аккаунты в этот час — попробуйте позже.',
+  too_many_from_ip_day: 'С вашего адреса сегодня уже заводили много аккаунтов — попробуйте завтра.',
+  too_many_on_device: 'На этом компьютере уже есть несколько аккаунтов PWP.',
+  'invalid login or recovery code': 'Ник или код восстановления не подходят.',
+  'invalid or expired code': 'Код не подошёл или устарел.', 'uuid and code required': 'Введите код из Telegram.',
+  'account is banned': 'Аккаунт заблокирован.', 'player not found or banned': 'Аккаунт не найден или заблокирован.',
+  'rate limit exceeded': 'Слишком много попыток — подождите минуту.', '2fa requires telegram': 'Код входа приходит в Telegram — сначала привяжите его.',
+  'telegram already linked': 'Telegram уже привязан.', 'bot not configured': 'Бот пока не подключён к сайту — напишите администрации.',
+  not_found: 'Игрок не найден.', not_owned: 'Этого предмета у вас нет.', closed: 'Обращение уже закрыто.', not_logged_in: 'Войдите заново.'
+};
+const accErr = e => {
+  const s = String(e || '');
+  const wait = /try again in (\d+) s/.exec(s);
+  if (wait) return 'Слишком много неудачных попыток — попробуйте через ' + wait[1] + ' с.';
+  return ERR_ACC[s] || (s ? 'Не получилось: ' + s : 'Сервер недоступен — попробуйте позже.');
+};
+// запрос к аккаунтному API: {ok, data, error, status}; cookie уходит сама (тот же сайт)
+async function acc(path, body) {
+  const opt = {credentials: 'same-origin', headers: {}};
+  if (body !== undefined) { opt.method = 'POST'; opt.headers['Content-Type'] = 'application/json'; opt.headers['X-PWP-Web'] = '1'; opt.body = JSON.stringify(body); }
+  let r;
+  try { r = await fetch('/api/v1/' + path, opt); } catch (e) { return {ok: false, error: '', status: 0}; }
+  let j = null;
+  try { j = await r.json(); } catch (e) { /* не JSON */ }
+  if (r.status === 401 && path.startsWith('me')) { ME = null; setNavMe(); return {ok: false, error: 'not_logged_in', status: 401}; }
+  return {ok: !!(j && j.success), data: j && j.data, error: j && j.error, status: r.status};
+}
+const setNavMe = () => { $('navMe').textContent = ME ? ME.nickname : 'Войти'; };
+async function loadAccount() {
+  const r = await acc('me');
+  ME = r.ok ? r.data : null;
+  setNavMe();
+  if (ME) meEvents(); else if (meStream) { meStream.close(); meStream = null; }
+  return ME;
+}
+// личные события: ответ модератора на обращение
+function meEvents() {
+  if (meStream || !window.EventSource || /[?&]nolive\b/.test(location.search)) return;
+  meStream = new EventSource('/api/v1/me/events');
+  meStream.addEventListener('reply', () => { toast('Модератор ответил на ваше обращение'); if (current === 'me' && meTab === 'tickets') showMe('tickets'); });
+  meStream.onerror = () => { if (meStream && meStream.readyState === 2) meStream = null; };
+}
+
+// поля форм
+function field(label, type, opts = {}) {
+  const w = el('label', null, 'fld');
+  w.append(el('span', label));
+  const i = el('input'); i.type = type; if (opts.max) i.maxLength = opts.max; if (opts.ac) i.autocomplete = opts.ac;
+  if (opts.ph) i.placeholder = opts.ph;
+  w.append(i); w.input = i; return w;
+}
+function check(text, linkText, href) {
+  const w = el('label', null, 'chk'); const c = el('input'); c.type = 'checkbox'; w.append(c, el('span', text));
+  if (linkText) { const a = el('a', linkText); a.href = href; a.target = '_blank'; w.append(a); }
+  w.box = c; return w;
+}
+function formCard(title, lead) {
+  const f = el('form', null, 'card br accf'); f.noValidate = true;
+  f.append(el('h2', title)); if (lead) f.append(el('p', lead, 'muted'));
+  f.msg = el('div', null, 'fmsg'); f.msg.setAttribute('role', 'alert');
+  return f;
+}
+const say = (f, text, good) => { f.msg.textContent = text || ''; f.msg.className = 'fmsg' + (good ? ' ok' : text ? ' bad' : ''); };
+function busy(btn, on) { btn.disabled = on; btn.classList.toggle('wait', on); }
+
+// код восстановления: показываем один раз, дальше — только «я сохранил»
+function recoveryCard(code, title, then) {
+  const c = el('div', null, 'card br accf');
+  c.append(el('h2', title), el('p', 'Код восстановления — единственный способ вернуть аккаунт без Telegram, если забудете пароль. Мы показываем его один раз и не храним в открытом виде.', 'muted'));
+  const box = el('div', code, 'rcode'); box.setAttribute('aria-label', 'Код восстановления');
+  const copy = el('button', 'Скопировать', 'btn sm'); copy.type = 'button';
+  copy.onclick = async () => { try { await navigator.clipboard.writeText(code); toast('Код скопирован'); } catch (e) { prompt('Код восстановления', code); } };
+  const ok = check('Я сохранил код в надёжном месте (менеджер паролей, заметка, листок)');
+  const done = el('button', 'Готово', 'btn acc'); done.type = 'button'; done.disabled = true;
+  ok.box.onchange = () => { done.disabled = !ok.box.checked; };
+  done.onclick = then;
+  const acts = el('div', null, 'acts'); acts.append(copy);
+  c.append(box, acts, ok, done);
+  return c;
+}
+
+function loginForm(out) {
+  const f = formCard('Вход', 'Ник и пароль — те же, что в лаунчере.');
+  const nick = field('Ник', 'text', {max: 16, ac: 'username'}), pass = field('Пароль', 'password', {max: 128, ac: 'current-password'});
+  const code = field('Код из Telegram', 'text', {max: 6, ac: 'one-time-code', ph: '6 цифр'}); code.hidden = true;
+  const agree = check('Согласен с ', 'правилами и политикой данных', '#rules'); agree.hidden = true;
+  const btn = el('button', 'Войти', 'btn acc');
+  const links = el('div', null, 'acts');
+  const reg = el('a', 'Создать аккаунт', 'btn sm'); reg.href = '#me/register';
+  const forgot = el('a', 'Забыли пароль?', 'btn sm'); forgot.href = '#me/forgot';
+  links.append(reg, forgot);
+  let pending = null;
+  f.append(nick, pass, code, agree, f.msg, btn, links);
+  f.onsubmit = async e => {
+    e.preventDefault(); say(f, '');
+    const login = nick.input.value.trim(), password = pass.input.value;
+    busy(btn, true);
+    let r;
+    if (pending && pending.login === login && code.input.value.trim()) r = await acc('web/verify-2fa', {uuid: pending.uuid, code: code.input.value.trim()});
+    else {
+      if (!login || !password) { busy(btn, false); say(f, 'Введите ник и пароль'); return; }
+      r = await acc('web/login', {login, password, acceptPrivacy: agree.box.checked});
+    }
+    busy(btn, false);
+    if (r.ok && r.data && r.data['2fa_required']) { pending = {login, uuid: r.data.uuid}; code.hidden = false; code.input.value = ''; code.input.focus(); say(f, 'Код отправлен в Telegram — введите его и нажмите «Войти»', true); return; }
+    if (!r.ok) { if (r.error === 'privacy policy not accepted') agree.hidden = false; say(f, r.data && r.data.banned ? 'Аккаунт заблокирован' + (r.data.reason ? ': ' + r.data.reason : '') : accErr(r.error)); return; }
+    pass.input.value = ''; code.input.value = '';
+    await loadAccount(); location.hash = '#me'; showMe('');
+  };
+  out.append(f);
+  nick.input.focus();
+}
+
+function registerForm(out) {
+  const f = formCard('Создать аккаунт', 'Ник — он же логин и имя в игре: латиница, цифры и «_», 3–16 символов. Telegram не нужен — привязать его можно потом.');
+  const nick = field('Ник', 'text', {max: 16, ac: 'username'}), pass = field('Пароль (от 8 символов)', 'password', {max: 128, ac: 'new-password'}), pass2 = field('Пароль ещё раз', 'password', {max: 128, ac: 'new-password'});
+  const agree = check('Принимаю ', 'правила и политику данных', '#rules');
+  const btn = el('button', 'Создать аккаунт', 'btn acc');
+  const links = el('div', null, 'acts'); const login = el('a', 'У меня есть аккаунт', 'btn sm'); login.href = '#me'; links.append(login);
+  const hint = el('div', null, 'muted small');
+  nick.input.onblur = async () => {
+    const n = nick.input.value.trim(); hint.textContent = '';
+    if (!n) return;
+    if (!NICK_RE.test(n)) { hint.textContent = 'Ник — латиница, цифры и «_», 3–16 символов'; return; }
+    const r = await acc('account/check-nick?login=' + encodeURIComponent(n));
+    if (r.ok) hint.textContent = r.data.available ? 'Ник свободен ✓' : (r.data.error ? accErr(r.data.error) : 'Этот ник уже занят');
+  };
+  f.append(nick, hint, pass, pass2, agree, f.msg, btn, links);
+  f.onsubmit = async e => {
+    e.preventDefault(); say(f, '');
+    const login = nick.input.value.trim();
+    if (!NICK_RE.test(login)) { say(f, 'Ник — латиница, цифры и «_», 3–16 символов'); return; }
+    if (pass.input.value !== pass2.input.value) { say(f, 'Пароли не совпали'); return; }
+    if (!agree.box.checked) { say(f, accErr('privacy policy not accepted')); return; }
+    busy(btn, true);
+    const r = await acc('web/register', {login, password: pass.input.value, acceptPrivacy: true});
+    busy(btn, false);
+    if (!r.ok) { say(f, accErr(r.error)); return; }
+    pass.input.value = pass2.input.value = '';
+    out.replaceChildren(recoveryCard(r.data.recoveryCode, 'Аккаунт ' + r.data.nickname + ' создан', async () => { await loadAccount(); location.hash = '#me'; }));
+    toast('Аккаунт создан — вы вошли');
+  };
+  out.append(f);
+  nick.input.focus();
+}
+
+function forgotForm(out) {
+  const f = formCard('Забыли пароль', 'Нужен код восстановления, который сайт или лаунчер показали при регистрации. Все входы в аккаунт закроются, а вы получите новый код.');
+  const nick = field('Ник', 'text', {max: 16, ac: 'username'}), code = field('Код восстановления', 'text', {max: 24, ph: 'XXXX-XXXX-XXXX-XXXX'});
+  const pass = field('Новый пароль', 'password', {max: 128, ac: 'new-password'}), pass2 = field('Новый пароль ещё раз', 'password', {max: 128, ac: 'new-password'});
+  const btn = el('button', 'Задать пароль', 'btn acc');
+  const tg = el('p', 'Нет кода, но аккаунт привязан к Telegram — задайте новый пароль в боте: «Пароль и вход».', 'muted small');
+  const bot = el('a', 'Открыть бота', 'btn sm'); bot.hidden = true;
+  if (siteLinks && /^https:\/\//.test(siteLinks.botUrl || '')) { bot.href = siteLinks.botUrl; bot.target = '_blank'; bot.rel = 'noopener'; bot.hidden = false; }
+  const links = el('div', null, 'acts'); const back = el('a', 'Ко входу', 'btn sm'); back.href = '#me'; links.append(back, bot);
+  f.append(nick, code, pass, pass2, f.msg, btn, tg, links);
+  f.onsubmit = async e => {
+    e.preventDefault(); say(f, '');
+    if (pass.input.value !== pass2.input.value) { say(f, 'Пароли не совпали'); return; }
+    busy(btn, true);
+    const r = await acc('account/recover', {login: nick.input.value.trim(), code: code.input.value, newPassword: pass.input.value});
+    busy(btn, false);
+    if (!r.ok) { say(f, accErr(r.error)); return; }
+    pass.input.value = pass2.input.value = code.input.value = '';
+    out.replaceChildren(recoveryCard(r.data.recoveryCode, 'Пароль изменён — вот новый код', () => { location.hash = '#me'; showMe(''); toast('Войдите с новым паролем'); }));
+  };
+  out.append(f);
+  nick.input.focus();
+}
+
+// «Открыть сайт» из лаунчера: #login/<код> → веб-сессия; код стирается из адреса до запроса
+async function exchangeCode(code) {
+  history.replaceState(null, '', location.pathname + location.search + '#me');
+  const r = await acc('web/exchange', {code});
+  if (!r.ok) toast('Ссылка из лаунчера устарела — войдите паролем или откройте сайт из лаунчера ещё раз');
+  await loadAccount();
+  show('me');
+}
+
+const ME_TABS = [['overview', 'Обзор'], ['arsenal', 'Арсенал'], ['friends', 'Друзья'], ['clan', 'Клан'], ['tickets', 'Обращения'], ['security', 'Безопасность']];
+async function showMe(arg) {
+  const out = $('meOut');
+  if (arg === 'register' || arg === 'forgot') {
+    out.replaceChildren(); $('meTitle').textContent = arg === 'register' ? 'Регистрация' : 'Восстановление пароля';
+    if (ME && arg === 'register') { location.hash = '#me'; return; }
+    (arg === 'register' ? registerForm : forgotForm)(out); return;
+  }
+  if (!ME) await loadAccount();
+  out.replaceChildren();
+  if (!ME) { $('meTitle').textContent = 'Аккаунт'; loginForm(out); return; }
+  meTab = ME_TABS.some(t => t[0] === arg) ? arg : meTab;
+  $('meTitle').textContent = 'Личный кабинет';
+  const head = el('div', null, 'card br');
+  const ph = el('div', null, 'phead');
+  ph.append(el('div', ME.level ?? 1, 'badge'), el('h2', ME.nickname));
+  if (ME.clan) ph.append(clanLink(ME.clan, ''));
+  ph.append(el('span', null, 'sp'));
+  const pub = el('a', 'Публичный профиль', 'btn sm'); pub.href = '#player/' + encodeURIComponent(ME.nickname);
+  const out2 = el('button', 'Выйти', 'btn sm'); out2.type = 'button';
+  out2.onclick = async () => { await acc('web/logout', {}); ME = null; setNavMe(); if (meStream) { meStream.close(); meStream = null; } loadHomeMe(); showMe(''); toast('Вы вышли'); };
+  ph.append(pub, out2); head.append(ph);
+  const m = el('div', null, 'meter'); const mi = el('i'); m.append(mi);
+  head.append(el('div', 'Уровень ' + (ME.level ?? 1) + ' · ' + fmt(ME.xp) + ' / ' + fmt(ME.xpNext) + ' XP · ' + fmt(ME.coins) + ' Coins', 'muted'), m);
+  fill(mi, Math.round(100 * Math.max(0, Math.min(1, Number(ME.levelProgress) || 0))) + '%');
+  const tabs = el('div', null, 'tabs metabs'); tabs.setAttribute('role', 'tablist');
+  for (const [id, name] of ME_TABS) {
+    const b = el('button', name); b.type = 'button'; b.className = id === meTab ? 'on' : ''; b.setAttribute('role', 'tab');
+    b.onclick = () => { location.hash = '#me/' + id; };
+    tabs.append(b);
+  }
+  const body = el('div'); body.style.marginTop = '16px';
+  out.append(head, tabs, body);
+  body.append(el('div', 'загрузка…', 'muted'));
+  const draw = {overview: meOverview, arsenal: meArsenal, friends: meFriends, clan: meClan, tickets: meTickets, security: meSecurity}[meTab];
+  await draw(body);
+}
+const failed = (box, r) => box.replaceChildren(el('div', accErr(r && r.error), 'empty'));
+
+async function meOverview(box) {
+  const r = await acc('me/quests');
+  box.replaceChildren();
+  const c = el('div', null, 'card br'); c.append(el('h3', 'Задания недели'));
+  if (!r.ok) { failed(box, r); return; }
+  const q = el('div'); renderQuests(q, r.data.quests || []); c.append(q);
+  if (r.data.endsAt) c.append(el('div', 'Новые задания ' + untilText(r.data.endsAt) + ' · прогресс засчитывается в конце матча', 'muted small'));
+  const links = el('div', null, 'card br'); links.append(el('h3', 'Привязки'));
+  links.append(el('p', 'Telegram: ' + (ME.telegram ? 'привязан ✓' : 'не привязан') + ' · Discord: ' + (ME.discord ? 'привязан ✓' : 'не привязан') + ' · код входа (2FA): ' + (ME.twofa ? 'включён' : 'выключен'), 'muted'));
+  if (!ME.recoveryCode && !ME.telegram) links.append(el('p', 'У аккаунта нет ни кода восстановления, ни Telegram — забудете пароль, вернуть аккаунт будет нечем. Получите код в «Безопасности».', 'red'));
+  const go = el('a', 'Безопасность', 'btn sm'); go.href = '#me/security'; links.append(go);
+  const two = el('div', null, 'two'); two.append(c, links); box.append(two);
+}
+
+const SLOTS = {WEAPON: 'Скины оружия', KNIFE: 'Ножи', TITLE: 'Титулы', PATCH: 'Нашивки'};
+const RARITY = {COMMON: 'обычный', RARE: 'редкий', EPIC: 'эпический', LEGENDARY: 'легендарный'};
+async function meArsenal(box) {
+  const r = await acc('me/arsenal');
+  box.replaceChildren();
+  if (!r.ok) { failed(box, r); return; }
+  const own = (r.data.items || []).filter(i => i.owned);
+  box.append(el('p', 'Своё из Арсенала: надеть и снять можно здесь, в игре вид сменится при следующем появлении. Купить и открыть кейс — в игре.', 'muted'));
+  if (!own.length) { box.append(el('div', 'Пока ничего нет — предметы дают уровень, задания и мастерство ролей.', 'empty')); return; }
+  const groups = {};
+  for (const i of own) (groups[i.slotType] = groups[i.slotType] || []).push(i);
+  for (const [slot, list] of Object.entries(groups)) {
+    const c = el('div', null, 'card'); c.style.marginTop = '12px';
+    c.append(el('h3', SLOTS[slot] || slot));
+    for (const i of list) {
+      const row = el('div', null, 'arow');
+      row.append(el('div', i.name || i.skinId, 'an'));
+      if (i.rarity) row.append(el('span', RARITY[i.rarity] || i.rarity, 'chip'));
+      if (i.count > 1) row.append(el('span', '×' + i.count, 'muted small'));
+      row.append(el('span', null, 'sp'));
+      const b = el('button', i.equipped ? 'Снять' : 'Надеть', 'btn sm' + (i.equipped ? '' : ' acc')); b.type = 'button';
+      b.onclick = async () => {
+        busy(b, true);
+        const x = i.equipped ? await acc('me/arsenal/unequip', {slotType: i.slotType}) : await acc('me/arsenal/equip', {skinId: i.skinId});
+        busy(b, false);
+        if (!x.ok) { toast(accErr(x.error)); return; }
+        toast(i.equipped ? 'Снято' : 'Надето'); meArsenal(box);
+      };
+      row.append(b); c.append(row);
+    }
+    box.append(c);
+  }
+}
+
+const PRESENCE = {LOBBY: 'в лобби', MATCH: 'в бою', OFFLINE: 'не в игре'};
+const FRIEND_ERR = {self: 'Нельзя добавить себя.', blocked: 'Этот игрок недоступен.', already: 'Уже в друзьях.', pending: 'Заявка уже отправлена.', limit: 'Список друзей полон.', not_found: 'Игрок не найден.'};
+const friendErr = e => FRIEND_ERR[e] || accErr(e);
+async function meFriends(box) {
+  const r = await acc('me/friends');
+  box.replaceChildren();
+  if (!r.ok) { failed(box, r); return; }
+  const d = r.data;
+  const act = async (path, body, okText) => { const x = await acc('me/friends/' + path, body); if (!x.ok) { toast(friendErr(x.error)); return; } if (okText) toast(okText); meFriends(box); };
+  const add = el('form', null, 'row'); add.style.marginBottom = '14px';
+  const i = el('input'); i.placeholder = 'Ник друга'; i.maxLength = 16; i.setAttribute('aria-label', 'Ник друга');
+  const b = el('button', 'Добавить', 'btn acc'); add.append(i, b);
+  add.onsubmit = e => { e.preventDefault(); const n = i.value.trim(); if (n) act('request', {target: n}, 'Заявка отправлена'); };
+  box.append(add);
+  const list = (title, rows, render, empty) => {
+    const c = el('div', null, 'card'); c.style.marginTop = '12px'; c.append(el('h3', title + (rows.length ? ' · ' + rows.length : '')));
+    if (!rows.length) c.append(el('div', empty, 'muted small'));
+    for (const x of rows) { const row = el('div', null, 'arow'); render(row, x); c.append(row); }
+    box.append(c);
+  };
+  const btn = (text, cls, fn) => { const x = el('button', text, 'btn sm' + (cls ? ' ' + cls : '')); x.type = 'button'; x.onclick = fn; return x; };
+  if ((d.incoming || []).length) list('Заявки вам', d.incoming, (row, x) => row.append(playerLink(x.name), el('span', null, 'sp'),
+    btn('Принять', 'acc', () => act('answer', {from: x.uuid, accept: true}, 'Теперь вы друзья')), btn('Отклонить', '', () => act('answer', {from: x.uuid, accept: false}))), '');
+  list('Друзья', d.friends || [], (row, x) => row.append(playerLink(x.name), el('span', PRESENCE[x.status] || '', 'muted small'), el('span', null, 'sp'),
+    btn('Убрать', '', () => { if (confirm('Убрать ' + x.name + ' из друзей?')) act('remove', {target: x.uuid}); }),
+    btn('Блок', '', () => { if (confirm('Заблокировать ' + x.name + '? Он не сможет писать вам и звать в друзья.')) act('block', {target: x.name}); })), 'Пока никого — добавьте по нику.');
+  if ((d.outgoing || []).length) list('Ваши заявки', d.outgoing, (row, x) => row.append(playerLink(x.name), el('span', null, 'sp'), btn('Отменить', '', () => act('cancel', {target: x.uuid}))), '');
+  if ((d.blocked || []).length) list('Заблокированы', d.blocked, (row, x) => row.append(el('span', x.name), el('span', null, 'sp'), btn('Разблокировать', '', () => act('unblock', {target: x.uuid}))), '');
+}
+
+const ME_CLAN_ROLE = {LEADER: 'глава', DEPUTY: 'заместитель', OFFICER: 'офицер', MEMBER: 'боец'};
+async function meClan(box) {
+  const r = await acc('me/clan');
+  box.replaceChildren();
+  if (!r.ok) { failed(box, r); return; }
+  const c = r.data.clan;
+  if (!c) {
+    box.append(el('div', 'Вы не в клане. Вступить или создать клан — в игре: «Меню PWP» → «Сообщество» → «Кланы».', 'empty'));
+    const all = el('a', 'Все кланы', 'btn sm'); all.href = '#clans'; all.style.marginTop = '12px'; box.append(all);
+    return;
+  }
+  const card = el('div', null, 'card br');
+  const h = el('div', null, 'phead'); h.append(el('h2', '[' + c.tag + '] ' + c.name), el('span', null, 'sp'));
+  const open = el('a', 'Страница клана', 'btn sm'); open.href = '#clans/' + encodeURIComponent(c.tag); h.append(open);
+  card.append(h, el('p', 'Вы — ' + (ME_CLAN_ROLE[c.role] || c.role) + ' · бойцов ' + c.memberCount + ' из ' + c.maxMembers + ' · очков сезона ' + fmt(c.points), 'muted'));
+  if (c.motd) card.append(el('p', '«' + c.motd + '»' + (c.motdBy ? ' — ' + c.motdBy : '')));
+  const list = el('div');
+  for (const m of c.members || []) { const row = el('div', null, 'arow'); row.append(playerLink(m.name), el('span', ME_CLAN_ROLE[m.role] || m.role, 'muted small'), el('span', null, 'sp'), el('span', PRESENCE[m.status] || '', 'muted small')); list.append(row); }
+  card.append(list, el('p', 'Управлять кланом — в игре: там права ролей клана.', 'muted small'));
+  box.append(card);
+}
+
+const T_STATUS = {open: 'открыто', closed: 'закрыто', resolved: 'решено'};
+async function meTickets(box) {
+  const r = await acc('me/tickets');
+  box.replaceChildren();
+  if (!r.ok) { failed(box, r); return; }
+  if (!r.data.length) { box.append(el('div', 'Обращений нет. Пожаловаться на игрока или задать вопрос — в игре: «Меню PWP» → «Помощь».', 'empty')); return; }
+  for (const t of r.data) {
+    const c = el('div', null, 'card'); c.style.marginTop = '12px';
+    const h = el('div', null, 'phead');
+    h.append(el('h3', (t.kind === 'help' ? 'Вопрос' : 'Жалоба' + (t.target ? ' на ' + t.target : '')) + ' #' + t.id), el('span', null, 'sp'), el('span', T_STATUS[t.status] || t.status, 'chip'));
+    c.append(h);
+    if (t.reason || t.details) c.append(el('p', [t.reason, t.details].filter(Boolean).join(' — '), 'muted'));
+    if (t.escalated) c.append(el('p', 'Передано старшему модератору', 'muted small'));
+    for (const m of t.messages || []) {
+      const b = el('div', null, 'bubble' + (m.staff ? ' staff' : ''));
+      b.append(el('div', (m.staff ? '🛡 ' : '') + m.author + ' · ' + new Date(m.at).toLocaleString('ru-RU', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}), 'muted small'), el('div', m.text));
+      c.append(b);
+    }
+    if (t.verdict) c.append(el('p', 'Итог: ' + t.verdict, 'w'));
+    if (t.status === 'open') {
+      const f = el('form', null, 'row'); f.style.marginTop = '10px'; f.style.maxWidth = '100%';
+      const i = el('input'); i.maxLength = 200; i.placeholder = 'Дополнить обращение'; i.setAttribute('aria-label', 'Сообщение модератору');
+      const b = el('button', 'Отправить', 'btn acc'); f.append(i, b);
+      f.onsubmit = async e => { e.preventDefault(); const text = i.value.trim(); if (!text) return; busy(b, true); const x = await acc('me/tickets/' + t.id + '/message', {text}); busy(b, false); if (!x.ok) { toast(accErr(x.error)); return; } meTickets(box); };
+      c.append(f);
+    }
+    box.append(c);
+  }
+}
+
+const agentName = a => { const s = String(a || ''); const b = /Edg\//.test(s) ? 'Edge' : /OPR\//.test(s) ? 'Opera' : /YaBrowser/.test(s) ? 'Яндекс' : /Firefox\//.test(s) ? 'Firefox' : /Chrome\//.test(s) ? 'Chrome' : /Safari\//.test(s) ? 'Safari' : 'Браузер'; const os = /Android/.test(s) ? 'Android' : /iPhone|iPad/.test(s) ? 'iOS' : /Windows/.test(s) ? 'Windows' : /Mac OS/.test(s) ? 'macOS' : /Linux/.test(s) ? 'Linux' : ''; return b + (os ? ', ' + os : ''); };
+const when = ms => ms ? new Date(ms).toLocaleString('ru-RU', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}) : '—';
+async function meSecurity(box) {
+  const r = await acc('me/sessions');
+  box.replaceChildren();
+  const two = el('div', null, 'two'); box.append(two);
+  // Telegram и 2FA
+  const tg = el('div', null, 'card br'); tg.append(el('h3', 'Telegram и код входа'));
+  tg.append(el('p', ME.telegram ? 'Telegram привязан ✓ — в боте можно задать новый пароль и включить код входа.' : 'Telegram не привязан. С ним можно сменить забытый пароль в боте и включить код входа (2FA).', 'muted'));
+  if (!ME.telegram) {
+    const b = el('button', 'Привязать Telegram', 'btn acc'); b.type = 'button';
+    b.onclick = async () => { const x = await acc('me/telegram', {}); if (!x.ok) { toast(accErr(x.error)); return; } window.open(x.data.url, '_blank', 'noopener'); toast('Нажмите «Старт» в боте — ссылка работает 15 минут'); };
+    tg.append(b);
+  }
+  const fa = check('Код входа из Telegram при входе с нового адреса (2FA)'); fa.box.checked = !!ME.twofa; fa.box.disabled = !ME.telegram;
+  fa.box.onchange = async () => { const x = await acc('me/2fa', {enabled: fa.box.checked}); if (!x.ok) { fa.box.checked = !fa.box.checked; toast(accErr(x.error)); return; } ME.twofa = x.data.enabled; toast(ME.twofa ? 'Код входа включён' : 'Код входа выключен'); };
+  tg.append(fa);
+  if (!ME.telegram) tg.append(el('div', 'Код входа приходит в Telegram — без привязки его не включить.', 'muted small'));
+  two.append(tg);
+  // код восстановления
+  const rc = el('div', null, 'card br'); rc.append(el('h3', 'Код восстановления'));
+  rc.append(el('p', ME.recoveryCode ? 'Код есть. Потеряли — получите новый, старый перестанет работать.' : 'Кода нет. Получите его — без кода и без Telegram забытый пароль не вернуть.', ME.recoveryCode ? 'muted' : 'red'));
+  const rp = field('Пароль от аккаунта', 'password', {max: 128, ac: 'current-password'});
+  const rb = el('button', ME.recoveryCode ? 'Новый код' : 'Получить код', 'btn sm acc');
+  const rf = el('form', null, 'accf'); rf.msg = el('div', null, 'fmsg'); rf.append(rp, rf.msg, rb);
+  rf.onsubmit = async e => { e.preventDefault(); say(rf, ''); busy(rb, true); const x = await acc('me/recovery-code', {password: rp.input.value}); busy(rb, false); rp.input.value = ''; if (!x.ok) { say(rf, accErr(x.error)); return; } ME.recoveryCode = true; box.replaceChildren(recoveryCard(x.data.recoveryCode, 'Новый код восстановления', () => showMe('security'))); };
+  rc.append(rf); two.append(rc);
+  // смена пароля
+  const pw = formCard('Сменить пароль', 'Остальные входы (лаунчер, другие браузеры) закроются — эта вкладка останется.');
+  const p0 = field('Текущий пароль', 'password', {max: 128, ac: 'current-password'}), p1 = field('Новый пароль', 'password', {max: 128, ac: 'new-password'}), p2 = field('Новый пароль ещё раз', 'password', {max: 128, ac: 'new-password'});
+  const pb = el('button', 'Сменить пароль', 'btn acc'); pw.append(p0, p1, p2, pw.msg, pb);
+  pw.onsubmit = async e => { e.preventDefault(); say(pw, ''); if (p1.input.value !== p2.input.value) { say(pw, 'Пароли не совпали'); return; } busy(pb, true); const x = await acc('me/password', {oldPassword: p0.input.value, newPassword: p1.input.value}); busy(pb, false); if (!x.ok) { say(pw, accErr(x.error)); return; } p0.input.value = p1.input.value = p2.input.value = ''; say(pw, 'Пароль изменён, остальные входы закрыты', true); };
+  pw.style.marginTop = '14px'; box.append(pw);
+  // входы
+  const ss = el('div', null, 'card br'); ss.style.marginTop = '14px'; ss.append(el('h3', 'Где выполнен вход'));
+  if (!r.ok) ss.append(el('div', accErr(r.error), 'muted'));
+  else {
+    for (const s of r.data.web || []) {
+      const row = el('div', null, 'arow');
+      row.append(el('div', '🌐 ' + agentName(s.agent) + (s.current ? ' — эта вкладка' : ''), 'an'), el('span', s.ip + ' · ' + when(s.lastSeen), 'muted small'), el('span', null, 'sp'));
+      if (!s.current) { const b = el('button', 'Выйти', 'btn sm'); b.type = 'button'; b.onclick = async () => { const x = await acc('me/sessions/revoke', {id: s.id}); if (!x.ok) toast(accErr(x.error)); meSecurity(box); }; row.append(b); }
+      ss.append(row);
+    }
+    for (const s of r.data.launcher || []) {
+      const row = el('div', null, 'arow'); row.append(el('div', '🎮 Лаунчер', 'an'), el('span', s.ip + ' · ' + when(s.lastSeen), 'muted small')); ss.append(row);
+    }
+    const all = el('button', 'Выйти везде, кроме этой вкладки', 'btn sm'); all.type = 'button'; all.style.marginTop = '12px';
+    all.onclick = async () => { if (!confirm('Закрыть все входы: лаунчер, другие браузеры? Эта вкладка останется.')) return; const x = await acc('me/sessions/revoke-all', {}); toast(x.ok ? 'Все остальные входы закрыты' : accErr(x.error)); meSecurity(box); };
+    ss.append(all);
+  }
+  box.append(ss);
+}
+
 // поиск по нику в шапке — на любой странице
 $('hSearch').onsubmit = e => {
   e.preventDefault();
@@ -2365,10 +2802,10 @@ renderFaq($('faqList'), FAQ);
 renderFaq($('homeFaq'), FAQ.slice(0, 4));
 loadSite();
 loadSeason();
-setMe(getMe());
+try { localStorage.removeItem('pwp.me'); } catch (e) { /* ник «Это я» прежнего сайта больше не нужен */ }
 mskClock(); setInterval(mskClock, 15000);
 loadNews($('homeNews'), 3, true);
-loadHomeQuests().then(loadHomeMe);
+Promise.all([loadHomeQuests(), loadAccount()]).then(loadHomeMe);
 show(location.hash.slice(1) || 'home');
 loadOnline();
 loadSeeding();

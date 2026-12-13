@@ -175,10 +175,9 @@ public class PublicController {
             m.put("favoriteRole", PublicStats.favorite(com.pwp.core.db.PublicStatsRepository.roleCounts(uuid)));
             m.put("lastMatches", com.pwp.core.db.PublicStatsRepository.lastMatches(uuid, 10));
             m.putAll(com.pwp.core.db.PublicStatsRepository.badges(uuid));
-            // прогресс заданий этой недели — для «Мой профиль» на сайте (uuid наружу не уходит)
+            // прогресс заданий — личное (волна 2): только владельцу — /api/v1/me/quests (сайт), /api/v1/quests/{uuid}
+            // (бот и игра по ключу); публично — лишь знак «Основатель»
             Map<String, Object> q = com.pwp.core.progress.QuestService.current(uuid, System.currentTimeMillis());
-            m.put("quests", q.get("quests"));
-            m.put("questsEndAt", q.get("endsAt"));
             m.put("founder", q.get("founder"));
             return m;
         } catch (Exception e) {

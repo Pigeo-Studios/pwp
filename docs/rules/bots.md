@@ -7,8 +7,11 @@
 - Telegram-бот регистрации (`docs/TG_BOT_UX.md`): одна карточка — `bots/auth_handlers/bot.py`, тексты и кнопки —
   `cards.py` (чистые функции), ник/пароль/ошибки игроку — `rules.py` (= core `AccountRules`: ник = логин = ник в игре,
   3–16), шаг ввода — `session.py` (пароль на диск не пишется). Аккаунт — только в личке, в группе — «в личке».
-  Регистрация — `/auth/register` по ключу бота (`acceptPrivacy` тем же запросом), новый пароль — `/auth/tg/set-password`
-  (без админа), Telegram игрок не отвязывает. Тексты команд игроков — `tg_commands.py`, Discord берёт те же через
+  Регистрация — `/auth/register` по ключу бота (`acceptPrivacy` тем же запросом; тот же `Accounts.register`, что у сайта
+  и лаунчера), новый пароль — `/auth/tg/set-password` (без админа), Telegram игрок не отвязывает. Аккаунт с сайта или
+  из лаунчера привязывает Telegram ссылкой `?start=link_<код>` из кабинета → `_link_telegram` → `/auth/tg/link`
+  (карточка `cards.tg_linked`). Прогресс заданий игрока — `/api/v1/quests/<uuid>` по ключу (`_my_quests`): в
+  публичном профиле его больше нет. Тексты команд игроков — `tg_commands.py`, Discord берёт те же через
   `to_markdown`; напоминания об ивентах — `reminders.py` (одна книга на оба бота, `due(…, "tg:"|"ds:")`, без `await`
   между чтением и записью); подписки в личку — `subs.KINDS` (+ тихие часы `subs.quiet`). Сообщения core игроку (2FA, новый IP, бан) — только `BotOutbox`
   (`config.json → bots.commandsDir`). Описание и меню команд бота — `bots/tg_profile.py` (`--apply`), не при старте.

@@ -61,7 +61,20 @@ async def home_card(session):
         return cards.welcome(online)
     from urllib.parse import quote
     prof = await public(f"/api/v1/public/player/{quote(session.nickname)}") if session.nickname else None
-    return cards.menu(session.nickname, cards.profile_summary(prof), online, is_admin(session))
+    return cards.menu(session.nickname, cards.profile_summary(await _with_quests(session, prof)), online, is_admin(session))
+
+
+async def _my_quests(session):
+    """Задания недели с прогрессом — только свои (/api/v1/quests/<uuid> по ключу бота); в публичном профиле их нет."""
+    if not session.uuid:
+        return None
+    r = await api_get(f"/api/v1/quests/{session.uuid}")
+    return ((r or {}).get("data") or {}).get("quests") if (r or {}).get("success") else None
+
+
+async def _with_quests(session, prof):
+    qs = await _my_quests(session) if prof is not None else None
+    return {**prof, "quests": qs} if qs else prof
 
 
 # ── Карточка-панель ───────────────────────────────────────
@@ -287,7 +300,8 @@ async def _page(data, session):
         return cards.play(session.nickname, links, site_url())
     if data == cards.PROFILE:
         from urllib.parse import quote
-        body = tg_commands.format_profile(await public(f"/api/v1/public/player/{quote(session.nickname)}"))
+        prof = await public(f"/api/v1/public/player/{quote(session.nickname)}")
+        body = tg_commands.format_profile(await _with_quests(session, prof))
         return cards.profile(body, session.nickname, site_url())
     if data == cards.ACCESS:
         return cards.access(session.twofa_enabled)
@@ -295,10 +309,8 @@ async def _page(data, session):
 
 
 async def _quests_text(session):
-    from urllib.parse import quote
-    if session.nickname or await load_account(session):
-        prof = await public(f"/api/v1/public/player/{quote(session.nickname)}")
-        qs = (prof or {}).get("quests") or []
+    if session.uuid or await load_account(session):
+        qs = await _my_quests(session) or []
         if qs:
             return "\n".join(["🎯 <b>Задания недели</b> — ваш прогресс"]
                              + [tg_commands.quest_line(q, with_progress=True) for q in qs])

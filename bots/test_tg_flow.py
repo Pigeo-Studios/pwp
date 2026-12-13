@@ -38,6 +38,9 @@ class FakeCore:
         if path == "/api/v1/auth/check-login":
             taken = any(p["nickname"].lower() == params["login"].lower() for p in self.players.values())
             return {"success": True, "data": {"available": not taken}}
+        if path.startswith("/api/v1/quests/"):  # свои задания — по ключу бота, не из публичного профиля
+            return {"success": True, "data": {"quests": [{"kind": "kills", "target": 30, "progress": 12,
+                                                          "rewardXp": 500, "rewardCoins": 50}]}}
         if path.startswith("/api/v1/public/site"):
             return {"success": True, "data": {"launcherUrl": "https://dl.example/l"}}
         if path.startswith("/api/v1/public/"):
@@ -242,6 +245,13 @@ class FlowTest(unittest.TestCase):
         self.assertEqual({"code": "a" * 32, "telegramId": 8}, call)
         t = self.start(uid=9, args=["link_" + "b" * 32])
         self.assertIn("Ссылка устарела", t)
+
+    def test_own_quests_come_from_private_route(self):
+        s = NS(uuid="u5", nickname="Ivan")
+        t = run(B._quests_text(s))
+        self.assertIn("ваш прогресс", t)
+        self.assertIn(("GET", "/api/v1/quests/u5", None), self.core.calls)
+        self.assertIsNone(run(B._my_quests(NS(uuid="", nickname=""))))
 
 
 if __name__ == "__main__":

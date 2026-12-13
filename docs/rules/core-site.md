@@ -22,10 +22,25 @@ HTTP к core, правила core, сайт и веб-модерация, соб
   ссылки `#ac`, `#player/<uuid>`, `#find/<ник>` (F6 — `ModerationSite`, пульт — `OPENABLE`). Правила античита в core —
   `AnticheatPolicy`: серьёзность — из правила БД (клиенту — потолок 9), кадр экрана агент снимает только по запросу
   (`anticheat_screenshot_requests` — он же аудит: правило при кике или модератор с причиной).
-  «Мой профиль» на сайте — без входа: ник в `localStorage` (`pwp.me`), ссылки `#player/<ник>`; задания недели — `GET /api/v1/public/quests`
-  (без данных игроков), прогресс игрока — поле `quests` профиля. Текст новости — абзацы и пункты «- …», ссылки; сайт рисует их DOM-ом.
+  Аккаунт на сайте (волна 2): веб-сессия — `WebAuth` (cookie `pwp_web` HttpOnly+SameSite=Strict, Secure по
+  `account.cookieSecure`; в базе только хэш, `web_sessions`, 30 дней со скольжением — `WebAccess`), вход/регистрация/обмен
+  кода лаунчера/выход — `WebController` (`/api/v1/web/*`), личный кабинет — `MeController` (`/api/v1/me/*`: uuid только из
+  сессии, запись — с заголовком `X-PWP-Web: 1` и без чужого `Origin`; CORS `anyHost()` отдаёт `*` без
+  Allow-Credentials — ответы с cookie чужим сайтам не открыты). Правила кабинета — те же репозитории, что у игры
+  (друзья — `SocialController.friendsView/requestFriend/answerFriend`, Арсенал — `CosmeticAdminController.arsenal`,
+  обращения — `ReportRepository` + `TicketRules`); второго слоя правил не заводить. Личные события сайту — SSE
+  `/api/v1/me/events`. «Мой профиль» — тот, кто вошёл; чужие профили (`#player/<ник>`) — без входа. Прогресс заданий —
+  личное: в публичном профиле его нет (только `founder`), владельцу — `/api/v1/me/quests`, боту и игре —
+  `/api/v1/quests/{uuid}`; задания недели без данных игроков — `GET /api/v1/public/quests`. «Открыть сайт» из лаунчера —
+  `POST /api/v1/launcher/web-code` → `<site.url>/#login/<код>` (код на минуту, один раз, во фрагменте; сайт стирает его
+  из адреса до обмена). Тест — `WebSessionTest`. Текст новости — абзацы и пункты «- …», ссылки; сайт рисует их DOM-ом.
   Разделы и тексты сайта — `docs/SITE_CONTENT.md`; ссылки (лаунчер, Discord, Telegram-канал, бот регистрации `botUrl`) и текст
-  расписания — `config.json → site` → `GET /api/v1/public/site` (наружу только `http(s)`). Регистрация — только Telegram-бот (core требует `telegram_id`).
+  расписания — `config.json → site` → `GET /api/v1/public/site` (наружу только `http(s)`). Регистрация — одна (`Accounts.register`): сайт `/api/v1/web/register`, лаунчер `/api/v1/account/register` (с HWID),
+  Telegram-бот `/auth/register`; `telegram_id` необязателен (2FA и подтверждение IP без Telegram не включаются — игроку
+  причина). Лимиты по IP и устройству — `AccountLimits` (pwp-logic, числа — `config.json → account`); устройство ещё
+  раз — в `anticheat/init` (`Accounts.deviceDeny`). Код восстановления — только bcrypt-хэш (`players.recovery_hash`),
+  «Забыли пароль» — `/api/v1/account/recover` (через `LoginGuard`, закрывает все входы, выдаёт новый код). Привязка
+  Telegram после регистрации — одноразовый код кабинета → бот `t.me/<бот>?start=link_<код>` → `/auth/tg/link`.
 - Живые события лаунчера и сайта — SSE core `EventHub` (кольцо с `Last-Event-ID`, событие ≤300 байт, лимит потоков на IP):
   `GET /api/v1/public/events` (публичный) и `/api/v1/launcher/events` (сессия: + личное). Источники — `NewsController.announce`,
   `ReportRepository.addInbox` (`reply`), опрос `EventWatch` (`seeding`, `match` без счёта, `update` по подписи манифеста).
