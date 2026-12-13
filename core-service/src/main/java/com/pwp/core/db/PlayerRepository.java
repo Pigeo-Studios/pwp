@@ -610,6 +610,14 @@ public class PlayerRepository {
     public static String create2faCode(String playerUuid, String ip) throws SQLException {
         int code = RNG.nextInt(1000000);
         String codeStr = String.format("%06d", code);
+        // действует только последний выданный код: прежние гасятся (иначе каждый повтор входа добавлял ещё один
+        // живой код на перебор)
+        try (Connection c = DatabaseManager.getConnection();
+             PreparedStatement ps = c.prepareStatement(
+                     "UPDATE twofa_codes SET used = TRUE WHERE player_uuid = ? AND used = FALSE")) {
+            ps.setString(1, playerUuid);
+            ps.executeUpdate();
+        }
         String sql = "INSERT INTO twofa_codes (player_uuid, code, ip, expires_at) VALUES (?, ?, ?, DATE_ADD(CURRENT_TIMESTAMP, INTERVAL 5 MINUTE))";
         try (Connection c = DatabaseManager.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {

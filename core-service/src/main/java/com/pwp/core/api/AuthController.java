@@ -158,7 +158,8 @@ public class AuthController {
                 String code = PlayerRepository.create2faCode(pl.uuid, clientIp);
                 PlayerRepository.log(pl.uuid, "2fa_sent", clientIp, "2fa code sent"); // сам код в лог НЕ пишем
                 send2faToTelegram(pl.telegramId, code);
-                ctx.json(ApiResponse.ok(Map.of("2fa_required", true, "uuid", pl.uuid, "telegram_id", pl.telegramId)));
+                // telegram_id наружу не отдаём: лаунчеру и сайту нужен только uuid для verify-2fa, а это личные данные
+                ctx.json(ApiResponse.ok(Map.of("2fa_required", true, "uuid", pl.uuid)));
             } else {
                 String accessToken = PlayerRepository.generateTokenPart();
                 String refreshToken = PlayerRepository.generateTokenPart();
