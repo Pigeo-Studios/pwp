@@ -243,7 +243,7 @@ public class AuthController {
         // ── Get profile (requires session token OR API key) ──
         app.get("/api/v1/auth/profile", ctx -> {
             String uuid = ctx.queryParam("uuid");
-            String sessionToken = ctx.queryParam("token");
+            String sessionToken = com.pwp.core.auth.AuthMiddleware.sessionToken(ctx);
             // Allow if valid session token for this UUID or if called with API key (admin/bot)
             if (sessionToken != null) {
                 String found = PlayerRepository.findSessionPlayer(sessionToken);
@@ -439,7 +439,8 @@ public class AuthController {
 
         // ── Validate session ──────────────────────────────
         app.get("/api/v1/auth/validate-session", ctx -> {
-            String token = ctx.queryParam("token");
+            // токен — заголовком X-PWP-Access (из адреса не принимается)
+            String token = com.pwp.core.auth.AuthMiddleware.sessionToken(ctx);
             if (token == null) {
                 ctx.json(ApiResponse.error("token required")); return;
             }

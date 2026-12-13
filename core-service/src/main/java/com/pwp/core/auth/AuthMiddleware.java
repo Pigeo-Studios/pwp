@@ -170,9 +170,7 @@ public class AuthMiddleware {
                 if (json.has("accessToken")) token = json.get("accessToken").getAsString();
                 else if (json.has("access_token")) token = json.get("access_token").getAsString();
             }
-            if (token == null) token = ctx.queryParam("accessToken");
-            if (token == null) token = ctx.queryParam("access_token");
-            if (token == null) token = ctx.queryParam("token");
+            // из адресной строки токен не принимается: адрес оседает в логах прокси и истории (лаунчер шлёт заголовок)
             return token == null ? null : PlayerRepository.findSessionPlayer(token);
         } catch (Exception e) {
             log.debug("Failed to find session uuid: {}", e.getMessage());
@@ -370,10 +368,6 @@ public class AuthMiddleware {
                     return PlayerRepository.findHmacSecretByRefreshToken(json.get("refresh_token").getAsString());
                 }
             }
-            String token = ctx.queryParam("accessToken");
-            if (token == null) token = ctx.queryParam("access_token");
-            if (token == null) token = ctx.queryParam("token");
-            if (token != null) return PlayerRepository.findHmacSecretByAccessToken(token);
         } catch (Exception e) {
             log.debug("Failed to find session secret: {}", e.getMessage());
         }

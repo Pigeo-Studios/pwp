@@ -136,7 +136,10 @@ public class AnticheatController {
                 ctx.status(400).json(ApiResponse.error("invalid body"));
                 return;
             }
-            String playerUuid = PlayerRepository.findUuidByAccessToken(ctx.queryParam("access_token"));
+            // игрок — из сессии, которую уже проверил AuthMiddleware (заголовок X-PWP-Access + подпись). Раньше init читал
+            // только ?access_token=, а лаунчер шлёт заголовок: init отвечал «invalid session», лаунчер запускал игру
+            // без launch-токена, и сессия античита не создавалась вовсе
+            String playerUuid = ctx.attribute(com.pwp.core.auth.AuthMiddleware.SESSION_UUID);
             if (playerUuid == null) {
                 ctx.json(ApiResponse.error("invalid session"));
                 return;
