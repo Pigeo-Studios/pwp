@@ -120,6 +120,7 @@ public class CoreApplication {
         new DivisionController(app);
         new VoiceMuteController(app);
         new AuthController(app, config);
+        new com.pwp.core.api.AccountController(app); // аккаунт без Telegram (волна 2)
         new AdminController(app);
         new NetworkController(app);
         new LauncherController(app);
@@ -298,6 +299,26 @@ public class CoreApplication {
         public SiteConfig site = new SiteConfig();
         public BetaConfig beta = new BetaConfig();
         public BotsConfig bots = new BotsConfig();
+        public AccountConfig account = new AccountConfig();
+    }
+
+    /**
+     * Аккаунт вне лаунчера (docs/LAUNCH_PROGRAM.md, волна 2). {@code openRegistration} — регистрация на сайте и в
+     * лаунчере без Telegram (бот остаётся вторым путём). Лимиты новых аккаунтов — с IP за час/сутки и на устройство
+     * (HWID: регистрация из лаунчера и вход в игру), 0 — без лимита; правило — pwp-logic {@code AccountLimits}.
+     * {@code cookieSecure} — cookie веб-сессии только по HTTPS (за Caddy); выключать только на стенде без HTTPS, где
+     * браузер не считает адрес безопасным (127.0.0.1 и localhost — считает).
+     */
+    public static class AccountConfig {
+        public boolean openRegistration = true;
+        public int perIpHour = com.pwp.api.security.AccountLimits.DEFAULT_PER_IP_HOUR;
+        public int perIpDay = com.pwp.api.security.AccountLimits.DEFAULT_PER_IP_DAY;
+        public int perDevice = com.pwp.api.security.AccountLimits.DEFAULT_PER_DEVICE;
+        public boolean cookieSecure = true;
+
+        public com.pwp.api.security.AccountLimits.Limits limits() {
+            return new com.pwp.api.security.AccountLimits.Limits(perIpHour, perIpDay, perDevice);
+        }
     }
 
     /**

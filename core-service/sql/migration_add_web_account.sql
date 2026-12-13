@@ -1,0 +1,7 @@
+-- Аккаунт вне лаунчера (docs/LAUNCH_PROGRAM.md, волна 2, 13.12.2026): веб-сессии сайта, одноразовые коды
+-- («лаунчер → сайт», привязка Telegram), журнал регистраций (лимиты по IP и устройству), код восстановления.
+-- Core делает это сам при старте (DatabaseManager + AccountRepository.TABLES); файл — для ручного импорта.
+CREATE TABLE IF NOT EXISTS web_sessions (id BIGINT AUTO_INCREMENT PRIMARY KEY, token_hash CHAR(64) NOT NULL UNIQUE, player_uuid VARCHAR(36) NOT NULL, ip VARCHAR(45) NOT NULL DEFAULT '', agent VARCHAR(160) NOT NULL DEFAULT '', created_at BIGINT NOT NULL, last_seen BIGINT NOT NULL, expires_at BIGINT NOT NULL, INDEX idx_web_sessions_player (player_uuid), FOREIGN KEY (player_uuid) REFERENCES players(uuid) ON DELETE CASCADE);
+CREATE TABLE IF NOT EXISTS account_codes (code_hash CHAR(64) PRIMARY KEY, kind VARCHAR(16) NOT NULL, player_uuid VARCHAR(36) NOT NULL, created_at BIGINT NOT NULL, expires_at BIGINT NOT NULL, INDEX idx_account_codes_player (player_uuid, kind), FOREIGN KEY (player_uuid) REFERENCES players(uuid) ON DELETE CASCADE);
+CREATE TABLE IF NOT EXISTS account_registrations (id BIGINT AUTO_INCREMENT PRIMARY KEY, player_uuid VARCHAR(36) NOT NULL, via VARCHAR(16) NOT NULL, ip VARCHAR(45) NOT NULL DEFAULT '', hwid VARCHAR(64) NOT NULL DEFAULT '', created_at BIGINT NOT NULL, INDEX idx_account_reg_ip (ip, created_at), INDEX idx_account_reg_hwid (hwid), FOREIGN KEY (player_uuid) REFERENCES players(uuid) ON DELETE CASCADE);
+ALTER TABLE players ADD COLUMN IF NOT EXISTS recovery_hash VARCHAR(100) DEFAULT NULL;

@@ -48,6 +48,12 @@ public class SecurityController {
                 return;
             }
 
+            // подтвердить новый IP можно только кнопкой в Telegram: без привязки — понятный отказ, а не вечное ожидание
+            if (pl.telegramId == null) {
+                ctx.json(new VerifyIpResp(false, "no telegram linked", null));
+                return;
+            }
+
             // Create pending confirmation
             long confirmId = createConfirmation(uuid, clientIp);
 

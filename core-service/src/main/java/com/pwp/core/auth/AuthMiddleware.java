@@ -24,6 +24,9 @@ public class AuthMiddleware {
     /** Лимит публичного API на IP в минуту (сайт делает 3–4 запроса на страницу). */
     static final int PUBLIC_PER_MINUTE = 120;
 
+    /** Лимит открытых путей аккаунта ({@code /api/v1/account/*}) на IP в минуту. */
+    static final int ACCOUNT_PER_MINUTE = 30;
+
     private static final String[] PUBLIC_PATHS = {
         "/api/v1/health",
         "/api/v1/auth/login",
@@ -43,6 +46,14 @@ public class AuthMiddleware {
 
     public static void handle(Context ctx, CoreApplication.ApiConfig apiConfig) {
         String path = ctx.path();
+
+        // Открытая регистрация и восстановление (волна 2): без ключа, со своим лимитом по IP
+        if (path.startsWith("/api/v1/account/")) {
+            if (!checkIpRateLimit("account:" + ClientIp.of(ctx), ACCOUNT_PER_MINUTE)) {
+                throw new TooManyRequestsResponse("Rate limit exceeded");
+            }
+            return;
+        }
 
         // Публичное API сайта (этап 10d/13): без ключа, но со своим лимитом по IP — раньше публичные пути
         // возвращались до любой проверки и не ограничивались вовсе

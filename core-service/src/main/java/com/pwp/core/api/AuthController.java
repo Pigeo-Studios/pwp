@@ -53,14 +53,6 @@ public class AuthController {
             // Только бот регистрации (API-ключ, AccessPolicy.SERVER_ONLY). Логин = ник в игре (AccountRules);
             // e-mail необязателен (у старых аккаунтов остаётся); acceptPrivacy — согласие в том же запросе.
             RegisterReq req = ctx.bodyAsClass(RegisterReq.class);
-            String nickErr = com.pwp.core.auth.AccountRules.nickError(req.login);
-            if (nickErr != null) {
-                ctx.json(ApiResponse.error(nickErr)); return;
-            }
-            String passErr = com.pwp.core.auth.AccountRules.passwordError(req.password, req.login);
-            if (passErr != null) {
-                ctx.json(ApiResponse.error(passErr)); return;
-            }
             String email = req.email == null || req.email.isBlank() ? null : req.email.trim();
             if (email != null && !EMAIL_PATTERN.matcher(email).matches()) {
                 ctx.json(ApiResponse.error("invalid email format")); return;
@@ -68,25 +60,17 @@ public class AuthController {
             if (req.telegramId <= 0) {
                 ctx.json(ApiResponse.error("telegram_id is required")); return;
             }
-            if (PlayerRepository.findByTelegramId(req.telegramId) != null) {
-                ctx.json(ApiResponse.error("telegram account already registered")); return;
-            }
-            if (PlayerRepository.findByLogin(req.login) != null || PlayerRepository.findByNickname(req.login) != null) {
-                ctx.json(ApiResponse.error("login already taken")); return;
-            }
             if (email != null && PlayerRepository.findByEmail(email) != null) {
                 ctx.json(ApiResponse.error("email already registered")); return;
             }
-
-            String hash = BCrypt.hashpw(req.password, BCrypt.gensalt(12));
-            // новый uuid всегда; ник, занятый между проверкой и записью, — тоже «занят»
-            Player pl = PlayerRepository.register(UUID.randomUUID().toString(), req.login, req.login, email, hash, req.telegramId);
-            if (pl == null) {
-                ctx.json(ApiResponse.error("login already taken")); return;
+            // тот же код, что у открытой регистрации сайта и лаунчера (Accounts); у бота — с Telegram, без лимитов IP
+            com.pwp.core.auth.Accounts.Created r = com.pwp.core.auth.Accounts.register(req.login, req.password, email,
+                    req.acceptPrivacy, req.telegramId, com.pwp.core.auth.Accounts.VIA_BOT,
+                    com.pwp.core.auth.ClientIp.of(ctx), "");
+            if (r.error() != null) {
+                ctx.json(ApiResponse.error(r.error())); return;
             }
-            if (req.acceptPrivacy) PlayerRepository.acceptPrivacy(pl.uuid);
-            PlayerRepository.log(pl.uuid, "register", com.pwp.core.auth.ClientIp.of(ctx), "registered via telegram");
-            ctx.json(ApiResponse.ok(Map.of("uuid", pl.uuid, "login", req.login)));
+            ctx.json(ApiResponse.ok(Map.of("uuid", r.player().uuid, "login", req.login)));
         });
 
         // ── Новый пароль из Telegram-бота (только API-ключ бота) ──
@@ -152,7 +136,9 @@ public class AuthController {
             }
 
             String clientIp = com.pwp.core.auth.ClientIp.of(ctx);
-            boolean needs2fa = pl.launcher2faEnabled && !PlayerRepository.isIpTrusted(pl.uuid, clientIp);
+            // 2FA шлёт код в Telegram: без привязки (аккаунт сайта) код слать некуда — 2FA такому аккаунту не включить
+            boolean needs2fa = pl.launcher2faEnabled && pl.telegramId != null
+                    && !PlayerRepository.isIpTrusted(pl.uuid, clientIp);
 
             if (needs2fa) {
                 String code = PlayerRepository.create2faCode(pl.uuid, clientIp);
@@ -375,6 +361,9 @@ public class AuthController {
             if (pl == null) {
                 ctx.json(ApiResponse.error("player not found")); return;
             }
+            if (req.enabled && pl.telegramId == null) {
+                ctx.json(ApiResponse.error("2fa requires telegram")); return; // код входа приходит в Telegram
+            }
             PlayerRepository.toggle2fa(req.uuid, req.enabled);
             PlayerRepository.log(req.uuid, "toggle_2fa", com.pwp.core.auth.ClientIp.of(ctx), "2fa: " + req.enabled);
             ctx.json(ApiResponse.ok("2fa " + (req.enabled ? "enabled" : "disabled")));
@@ -425,7 +414,8 @@ public class AuthController {
             if (pl == null || !Long.valueOf(req.telegramId).equals(pl.telegramId)) {
                 ctx.json(ApiResponse.error("account not found or telegram mismatch")); return;
             }
-            String sql = "UPDATE players SET telegram_id = NULL WHERE uuid = ?";
+            // без Telegram код 2FA слать некуда — 2FA выключается вместе с привязкой
+            String sql = "UPDATE players SET telegram_id = NULL, launcher_2fa_enabled = FALSE WHERE uuid = ?";
             try (var c = com.pwp.core.db.DatabaseManager.getConnection();
                  var ps = c.prepareStatement(sql)) {
                 ps.setString(1, req.uuid);
@@ -616,7 +606,7 @@ public class AuthController {
         return local.charAt(0) + "***" + local.charAt(local.length() - 1) + "@" + domain;
     }
 
-    private static void send2faToTelegram(Long telegramId, String code) {
+    static void send2faToTelegram(Long telegramId, String code) {
         if (telegramId == null) return;
         if (com.pwp.core.bots.BotOutbox.send(telegramId, "2fa",
                 "🔐 <b>Код для входа в лаунчер</b>\n\nКод: <code>" + code + "</code>\n\n"
@@ -627,45 +617,21 @@ public class AuthController {
 
     private static class RateBucket { long windowStart; int count; RateBucket(long n) { windowStart = n; } }
 
-    // ── Перебор пароля по аккаунту (правило — pwp-logic LoginLockout; состояние — в памяти core) ──
-    private static final ConcurrentHashMap<String, com.pwp.api.security.LoginLockout.State> lockouts = new ConcurrentHashMap<>();
-
-    /** Ключ счёта: аккаунт, а для несуществующего логина — сам логин (ответ одинаковый, перебор ников не помогает). */
+    // перебор пароля по аккаунту — общий счёт LoginGuard (вход лаунчера и сайта, смена пароля, привязка, код)
     private static String lockKey(Player pl, String login) {
-        if (pl != null) return "acct:" + pl.uuid;
-        return "login:" + (login == null ? "" : login.trim().toLowerCase(java.util.Locale.ROOT));
+        return com.pwp.core.auth.LoginGuard.key(pl, login);
     }
 
-    /** Пауза ещё идёт — ответ «попробуйте через N с» уже отправлен (пароль при этом не проверяется). */
     private static boolean lockedOut(io.javalin.http.Context ctx, String key) {
-        long wait = com.pwp.api.security.LoginLockout.waitMs(lockouts.get(key), System.currentTimeMillis());
-        if (wait <= 0) return false;
-        ctx.json(ApiResponse.error("too many failed attempts, try again in "
-                + com.pwp.api.security.LoginLockout.waitSeconds(wait) + " s"));
-        return true;
+        return com.pwp.core.auth.LoginGuard.lockedOut(ctx, key);
     }
 
     private static void failed(String key, Player pl) {
-        long now = System.currentTimeMillis();
-        if (lockouts.size() > 10_000) {
-            lockouts.entrySet().removeIf(e -> e.getValue().fresh(now).fails() == 0);
-        }
-        com.pwp.api.security.LoginLockout.State s =
-                lockouts.compute(key, (k, old) -> com.pwp.api.security.LoginLockout.fail(old, now));
-        if (s.fails() == com.pwp.api.security.LoginLockout.FREE_FAILS) {
-            log.warn("Перебор пароля: {} неудач подряд по {}", s.fails(), key);
-            if (pl != null) {
-                try {
-                    PlayerRepository.log(pl.uuid, "login_locked", "", s.fails() + " failed attempts in a row");
-                } catch (java.sql.SQLException e) {
-                    log.warn("login_locked: запись в журнал не удалась", e);
-                }
-            }
-        }
+        com.pwp.core.auth.LoginGuard.failed(key, pl);
     }
 
     private static void succeeded(String key) {
-        lockouts.remove(key);
+        com.pwp.core.auth.LoginGuard.succeeded(key);
     }
 
     public static class RegisterReq { public String login, email, password; public long telegramId; public boolean acceptPrivacy; }

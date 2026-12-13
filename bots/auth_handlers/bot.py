@@ -109,6 +109,8 @@ async def handle_command_start(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         return
     if arg == "register":
         return await _start_registration(session, ctx, update.effective_user.username, new=True)
+    if arg.startswith("link_"):  # «Привязать Telegram» из личного кабинета сайта: одноразовый код в ссылке
+        return await _link_telegram(session, ctx, arg[len("link_"):])
     if arg in ("password", "notify") and await load_account(session):
         card = cards.new_password() if arg == "password" else cards.notify(subs.of(session.uid))
         return await show(session, ctx, card, new=True)
@@ -154,6 +156,16 @@ async def handle_command_myid(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     u = update.effective_user
     await update.effective_message.reply_text(
         f"🆔 Ваш Telegram ID: <code>{u.id}</code>", parse_mode="HTML")
+
+
+async def _link_telegram(session, ctx, code):
+    r = await api_call("/api/v1/auth/tg/link", {"code": code, "telegramId": session.uid})
+    if not r.get("success"):
+        return await show(session, ctx, cards.error_card(rules.translate_error(r.get("error"))), new=True)
+    nick = (r.get("data") or {}).get("nickname") or ""
+    await load_account(session)
+    log.info("[TG] Telegram привязан по ссылке к аккаунту %s", nick)
+    await show(session, ctx, cards.tg_linked(nick), new=True)
 
 
 async def _start_registration(session, ctx, username, msg=None, new=False):

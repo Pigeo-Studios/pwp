@@ -56,6 +56,11 @@ class FakeCore:
             return {"success": True, "data": {}}
         if path == "/api/v1/auth/confirm-ip":
             return {"success": True, "data": "OK"}
+        if path == "/api/v1/auth/tg/link":
+            if data["code"] != "a" * 32:
+                return {"success": False, "error": "invalid or expired code"}
+            self.players[data["telegramId"]] = {"nickname": "SiteNick", "password": "x"}
+            return {"success": True, "data": {"nickname": "SiteNick"}}
         return {"success": False, "error": "unknown"}
 
 
@@ -229,6 +234,14 @@ class FlowTest(unittest.TestCase):
     def test_deep_link_register(self):
         t = self.start(uid=7, args=["register"])
         self.assertIn("Шаг 1 из 2", t)
+
+    def test_deep_link_links_telegram(self):
+        t = self.start(uid=8, args=["link_" + "a" * 32])
+        self.assertIn("Telegram привязан к аккаунту SiteNick", t)
+        call = [c for c in self.core.calls if c[1] == "/api/v1/auth/tg/link"][-1][2]
+        self.assertEqual({"code": "a" * 32, "telegramId": 8}, call)
+        t = self.start(uid=9, args=["link_" + "b" * 32])
+        self.assertIn("Ссылка устарела", t)
 
 
 if __name__ == "__main__":

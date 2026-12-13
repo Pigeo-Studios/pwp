@@ -299,7 +299,8 @@ public class PlayerRepository {
         return null;
     }
 
-    public static Player register(String uuid, String nickname, String login, String email, String passwordHash, long telegramId) throws SQLException {
+    /** telegramId null — аккаунт без Telegram (открытая регистрация сайта и лаунчера). */
+    public static Player register(String uuid, String nickname, String login, String email, String passwordHash, Long telegramId) throws SQLException {
         // Ник уже есть в любом виде (аккаунт, игрок без пароля, болванчик) — занят: null. Раньше регистрация
         // «усыновляла» строку без пароля, и чужой ник со статистикой доставался первому, кто его назвал.
         if (findByNickname(nickname) != null) return null;
@@ -311,13 +312,24 @@ public class PlayerRepository {
             ps.setString(3, login);
             ps.setString(4, email);
             ps.setString(5, passwordHash);
-            ps.setLong(6, telegramId);
+            if (telegramId == null) ps.setNull(6, java.sql.Types.BIGINT);
+            else ps.setLong(6, telegramId);
             ps.executeUpdate();
         }
         ensureRowExists(uuid, "player_stats");
         ensureRowExists(uuid, "player_currency");
         ensureRowExists(uuid, "player_xp");
         return findByUuid(uuid);
+    }
+
+    /** Привязать Telegram к аккаунту (код из ссылки личного кабинета; проверки — у вызывающего). */
+    public static void setTelegram(String uuid, long telegramId) throws SQLException {
+        try (Connection c = DatabaseManager.getConnection();
+             PreparedStatement ps = c.prepareStatement("UPDATE players SET telegram_id = ? WHERE uuid = ?")) {
+            ps.setLong(1, telegramId);
+            ps.setString(2, uuid);
+            ps.executeUpdate();
+        }
     }
 
     public static void updatePassword(String uuid, String newHash) throws SQLException {

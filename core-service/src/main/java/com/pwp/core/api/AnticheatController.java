@@ -153,6 +153,21 @@ public class AnticheatController {
                     "reason", "Ваше устройство заблокировано системой защиты.")));
                 return;
             }
+            // лимит аккаунтов на устройство (волна 2, AccountLimits): новый аккаунт на устройстве, где уже есть
+            // account.perDevice других, в игру не входит; свой — всегда
+            if (req.hwid != null && !req.hwid.isEmpty()) {
+                String deny = null;
+                try {
+                    deny = com.pwp.core.auth.Accounts.deviceDeny(playerUuid, req.hwid);
+                } catch (Exception e) {
+                    log.warn("AC init: лимит устройства не проверен", e); // сбой БД — не кикаем
+                }
+                if (deny != null) {
+                    log.warn("AC init blocked (device limit) uuid={}", playerUuid);
+                    ctx.json(ApiResponse.ok(Map.of("allowed", false, "launchToken", "", "reason", deny)));
+                    return;
+                }
+            }
             // Логируем детекты, пришедшие с init
             List<Map<String, Object>> detections = req.detections != null ? req.detections : Collections.emptyList();
             // кап: init приходит до launch-токена, без лимита таблица заливалась одним запросом

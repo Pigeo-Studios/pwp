@@ -241,6 +241,13 @@ public class DatabaseManager {
             for (String sql : com.pwp.core.staff.StaffRepository.TABLES) {
                 try { s.execute(sql); } catch (Exception e) { migrationFailed(e); }
             }
+            // аккаунт вне лаунчера (docs/LAUNCH_PROGRAM.md, волна 2): веб-сессии, одноразовые коды, журнал регистраций
+            for (String sql : AccountRepository.TABLES) {
+                try { s.execute(sql); } catch (Exception e) { migrationFailed(e); }
+            }
+            // код восстановления пароля (bcrypt; сам код показывается игроку один раз)
+            migrateAddColumn(s, "players", "recovery_hash",
+                    "ALTER TABLE players ADD COLUMN IF NOT EXISTS recovery_hash VARCHAR(100) DEFAULT NULL");
             // категория наказания (шаблон лестницы PunishTemplates): повтор по категории — строже
             // имена предмета каталога на языках (выдача без кода, docs/STAFF_PLAN.md §6)
             migrateAddColumn(s, "skin_definitions", "names_json",
