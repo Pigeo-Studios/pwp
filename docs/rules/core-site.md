@@ -1,0 +1,57 @@
+# Правила PWP: Core-service и сайт
+
+HTTP к core, правила core, сайт и веб-модерация, события, новости, статистика, прогресс, античит.
+Общие правила (сборка, конвенции кода, «не трогать», graphify) — в корневом `AGENTS.md`; этот файл — точки
+входа области. Нашёл новую точку входа — допиши сюда коротко; устаревшее удаляй.
+
+- HTTP к core — только `CoreApi`. На главном потоке сервера не ждать: `ServerThread.thenOnServer`; с игроком — `thenForPlayer` (игрок ищется заново по UUID); из пакета игрока — `guardedForPlayer` + `RequestGuard`. `CoreApi.await` — только в фоне.
+- Адрес core в модах — `http://127.0.0.1:8080`, не `localhost` (на Windows резолвится в `::1`).
+- В core: `/api/v1/admin/*` проверяет один `verifyAdmin` (сессия admin/owner или API-ключ); изменения экономики/матча/модерации/контента — в `AccessPolicy.SERVER_ONLY`; сессия меняет только свой uuid; `/api/v1/public/*` — без ключа, без uuid/IP/портов. IP клиента — `ClientIp.of(ctx)`.
+  Сессия лаунчера читает только белый список `AccessPolicy.SESSION_READ` (про чужого — `PUBLIC_PLAYER_VIEW`; новый GET
+  для лаунчера — туда); секреты аккаунта в `Player` — `transient` (в JSON не уходят). Ошибка 500 — `ApiResponse.internal(где, e)`
+  (текст исключения клиенту не отдавать); числа запроса — `Params.intParam`; срок бана — `BanDuration` (мусор — ошибка).
+  Начисление, которое повторяют (запись матча, XP, Coins, статистика), — с заголовком `Idempotency-Key` (`api/Idempotency.PATHS`,
+  ответ хранится 7 дней); мод повторяет такие запросы через `CoreApi.Retry` (общий бюджет на матч).
+- Сайт и веб-модерация — `core-service/src/main/resources/site/` (отдаёт core на `/` и `/admin/moderation`); только публичное API или `/api/v1/admin/*` с ключом, вывод — `textContent`.
+  Страницы сайта сверх статистики — `SiteController` (правила — `SitePages`, SQL — `SiteRepository`, тест `SitePagesTest`):
+  топ за период `/public/leaders`, бои `/public/matches`, `/public/match/{id}`, гайды `/public/guides[?q=]`/`guide/{id}`
+  (`guide/*.md` кладёт в jar `processResources`), превью для мессенджеров `/p/<ник>`, `/m/<id>`, `/n/<id>` (OG-мета,
+  адрес — `config.json → site.url`). Снимки сайта — `tools/site_shots.ps1` (`?nolive` глушит SSE, `-Frame` — телефон).
+  Модерация одна — `/admin/moderation`: жалобы, баны, **античит** (детекты с фильтрами и вердиктом, кадры, сигнатуры,
+  сессии, HWID-баны) и **карточка игрока** (`/api/v1/admin/player/{uuid}/card`, донат-тир, наказания, жалобы, баги);
+  ссылки `#ac`, `#player/<uuid>`, `#find/<ник>` (F6 — `ModerationSite`, пульт — `OPENABLE`). Правила античита в core —
+  `AnticheatPolicy`: серьёзность — из правила БД (клиенту — потолок 9), кадр экрана агент снимает только по запросу
+  (`anticheat_screenshot_requests` — он же аудит: правило при кике или модератор с причиной).
+  «Мой профиль» на сайте — без входа: ник в `localStorage` (`pwp.me`), ссылки `#player/<ник>`; задания недели — `GET /api/v1/public/quests`
+  (без данных игроков), прогресс игрока — поле `quests` профиля. Текст новости — абзацы и пункты «- …», ссылки; сайт рисует их DOM-ом.
+  Разделы и тексты сайта — `docs/SITE_CONTENT.md`; ссылки (лаунчер, Discord, Telegram-канал, бот регистрации `botUrl`) и текст
+  расписания — `config.json → site` → `GET /api/v1/public/site` (наружу только `http(s)`). Регистрация — только Telegram-бот (core требует `telegram_id`).
+- Живые события лаунчера и сайта — SSE core `EventHub` (кольцо с `Last-Event-ID`, событие ≤300 байт, лимит потоков на IP):
+  `GET /api/v1/public/events` (публичный) и `/api/v1/launcher/events` (сессия: + личное). Источники — `NewsController.announce`,
+  `ReportRepository.addInbox` (`reply`), опрос `EventWatch` (`seeding`, `match` без счёта, `update` по подписи манифеста).
+  Новый тип — `publish`/`publishTo` из места события; в событие — только id и заголовок, полное — обычным запросом.
+- Праздники лаунчера — те же события core в БД (`HolidayService`, отдельного календаря нет): `GET /api/v1/public/season`
+  с ETag — `active`/`next` в формате `pwp-launcher/docs/SEASONS.md` (`LauncherSeason`) + полное `event` для сайта;
+  начало/конец — событие `season` от `EventWatch` по `HolidayService.activeSeasonId`, рост цели — `HolidayService.publisher`.
+- Новости — одна лента `news` core (сайт, лаунчер, игра); публикуют пульт PWP («Новости», превью сайт/лаунчер/TG/DS) и веб-модерация.
+  У ивента — `startsAt` (мс; не прислан — правка его не трогает): лаунчер предлагает «Напомнить за 15 мин».
+  Боты рассылают новые опубликованные с `notifyTg`/`notifyDiscord` — `bots/news_feed.py` (один раз, старое при первом запуске не шлют;
+  каналы `TG_NEWS_CHAT_ID`/`DISCORD_NEWS_POST_CHANNEL_ID`, иначе каналы призыва; ссылка «на сайте» — `SITE_URL`).
+  Отложенная публикация — `publishAt` (core `news.publish_at`; в публичной ленте `createdAt` = время появления, боты
+  шлют по нему). Подзаголовок «Что нового:» — одно правило в пульте (`NEWS_HEADING`), на сайте и в `news_feed.HEADING`;
+  шаблоны новостей — `tools/panel/news_templates.json`.
+- Ключ `match_history` — `match_id` (schema.sql), в старых БД core — `id`: в SQL только `MatchHistorySchema.id()`.
+- Новые таблицы — `CREATE TABLE IF NOT EXISTS` в `DatabaseManager` (+ `.sql` в `core-service/sql`). **Удалять таблицы/данные — только с «ок» владельца.** Импорт SQL с кириллицей — `cmd /c "mysql … < file.sql"`, не PowerShell-пайп.
+- Публичная статистика сайта — `PublicStats.aggregate` (сборка без SQL, тест `PublicStatsTest`, кэш 60 с) + `PublicStatsRepository`;
+  uuid наружу не отдаётся, ник — только в рекордах. Новый график — поле в `aggregate`, рисунок — своя функция `draw*` сайта.
+- «Состояние серверов» сайта — `GET /api/v1/public/health`: журнал heartbeat'ов за час в памяти core `ServerHealth`
+  (статус, стабильность, просадки, обрывы, поминутная история; тест `ServerHealthTest`) + нагрузка машины `HostLoad`;
+  данные шлёт `Heartbeat.perf` (TPS/MSPT, heap, CPU процесса, аптайм). Новая метрика — поле в `perf` и в `ServerHealth.Sample`.
+- Уровень, задания недели, «Основатель», воронка, D1/D7 — правила в `pwp-logic/src/progress/java` (`LevelCurve`,
+  `WeeklyQuests`, `FounderAward`, `Funnel`, `Retention`); эти исходники компилируют pwp-core И core-service — одна формула.
+  Прогресс заданий начисляет core при записи матча (`MatchController` → `QuestService.applyMatch`), не клиент. Показ:
+  тип `weeklyQuests` (карточка «Задания», плитка на «Главной» лобби), после матча — тип `matchProgress`.
+- Воронка новичка — только сервер: `FunnelEvents.record` (шаг раз за сессию лобби/за матч, пачкой в core); лобби —
+  вход и голоса, матч — `MatchFunnel` (раз в секунду по состоянию). Метрики — `/api/v1/admin/metrics/funnel|retention`.
+- Java-агент никогда не кикает сам: репортит в core и кикает только по ответу `{action: kick}`. Seed-маркеры — телеметрия; кик — правила из БД с severity ≥ `anticheat.banSeverity` (по умолчанию 100 = только отчёты).
+- Эвристика нестандартных имён классов — только вне доверенных корней (`-Dac.trusted`).

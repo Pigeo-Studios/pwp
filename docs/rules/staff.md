@@ -1,0 +1,51 @@
+# Правила PWP: Персонал
+
+Права и роли, действия персонала, админ-аудит, обращения, наблюдение, болванчики, «Режиссёр».
+Общие правила (сборка, конвенции кода, «не трогать», graphify) — в корневом `AGENTS.md`; этот файл — точки
+входа области. Нашёл новую точку входа — допиши сюда коротко; устаревшее удаляй.
+
+- Права: роли `AccessLevel` PLAYER < HELPER < MODERATOR < ADMIN < OWNER (op 2–3 = ADMIN, op 4 = OWNER, либо роль в БД:
+  `helper`, `moderator`, старое `support` = модератор). Новое — по именованному праву: `PwpPermissions.has(player, StaffPerm)`
+  (мод), `StaffAccess.require(ctx, perm)` (core); таблица — `StaffPerm` (pwp-logic `src/progress`, общая с core),
+  переопределения владельца — core `staff_permissions` (`StaffPermTable`, мод перечитывает `StaffPermsSync`); маршрут
+  `/api/v1/admin/*` → право — `StaffRoutes` (без строки — ADMIN). Проверка — на сервере в каждом пакете; `isCreative()`
+  правом не является. Модель и таблица «роль → что может → где» — `docs/STAFF_PLAN.md`.
+- Действие персонала (наказание, выдача, заметка…) — одна регистрация `StaffActions.register(StaffAction)` (поля
+  `StaffField`, право, `permFor`): из неё сами F6 «Персонал» (`StaffTab`), `/pwp staff <id>`, `/pwp help` и журнал
+  (копия в core `staff_audit`). Выдача и отзыв — core `GrantController` (`/admin/grant`, `/revoke`, причина и
+  `Idempotency-Key`); новый титул/нашивка — «Создать» (`grant/item`, имена на трёх языках в `names_json`,
+  показ — `CatalogNames`), без Java и ключей lang. Веб-модерация — те же права: вход по паролю, разделы по `/admin/me`.
+- Админ-действие — только через `AdminAction.runLocal/run` (иначе его нет в аудит-логе `logs/pwp-admin-audit.log`).
+- Админ-команда (консоль/op) — запись `AdminAudit.recordSource(src, …)`. Строка-ответ сервера в пакете — ключ lang, клиент показывает `I18n.get`.
+- Обращения (жалобы и «позвать админа») — `ReportService.report/help/followUp/auto` → core `ReportController`. Антиспам и
+  склейка повторов — только `TicketRules` (pwp-logic `src/progress`, общие с core: одно открытое обращение автора на
+  игрока). Очередь F6 → «Обращения» → «Жалобы» группирует `ReportCases` (одно дело на нарушителя), подсказка наказания —
+  `ModerationAdvice`; ответы авторам — core `player_inbox` → `TicketInbox` (опрос на любом сервере). История
+  наказаний — `CoreApi.recordPunishment`.
+- Наблюдение модератора (трассеры, рамки, пути пуль, камера за игроком) — сервер `warfare/observe/ObserverService`
+  (счётчики — `ShotBook`, pwp-logic), клиент `client/observe`. Позиции и пули шлются только при `viewerKey == ALL`
+  и правах MODERATOR+: любой новый поток «всё про всех» — через ту же проверку, иначе это wallhack.
+- Все обращения — одним видом: у админа вкладка F6 «Обращения» (`TicketsTab`: `ReportsTab` + `FeedbackTab`, баги —
+  ADMIN+), у игрока «Мои обращения» (`MyTicketsPane`, общая для «Сообщества» и «Бага или идеи»). Переписка рисуется
+  только `UIChat` (реплики — `TicketBubbles`), в веб-модерации — те же карточки с пузырями.
+- Болванчики (тестовые игроки лобби и матча; вкладка «Боты» админ-панели, фолбэк `/pwpbot`) — `BotService`/`BotBrain`,
+  приказы `BotOrders`, взгляд и стрельба `BotGaze`, «суета» `BotChaos`, переброс лобби ↔ матч `BotTravel` (файлы `pwp_bots_*.json`), правила —
+  `BotRules`/`BotSteering`/`BotHandoff` (pwp-logic). Это `ServerPlayer` с `BotConnection` (тикает сервис), действуют теми
+  же путями, что и люди; ответ сервера боту — `Bots.takeReply` (отчёт «кому отказано»). Касается людей (core, баны,
+  AFK, воронка, наказания, роли, сторож пустого матча) — пропускай `Bots.isBot`; считает занятые места (онлайн,
+  очередь, резерв, сидинг) — `Bots.slotCount`/`occupiesSlot`. Матч с ботами пишется в core (боты — игроки
+  `BOT_NN`) только при включённой «Писать статистику в базу».
+- «Режиссёр» (съёмка на ботах, ADMIN+, карточка «Меню PWP», `docs/BOT_DIRECTOR.md`) — сервер `director/DirectorService`
+  (киты/наборы, сцены, дубль «Запомнить/Мотор!/Сброс», погода), вождение и наводчик `DirectorDrive`, пакеты
+  `DirectorPackets` (тип данных `director`); правила — `RouteDriver`/`SplinePath`/`CameraPath`/`DirectorScene`
+  (pwp-logic `warfare/director`). Ботом управляет только через `BotDirection` (мозг сам не ходит, пока `directed`).
+  Машину SBW ведёт `VehicleEntity.processInput(битовые клавиши)` на сервере; «без урона» — `SbwVehicleArmorMixin`
+  (`m_6469_`): обновил SBW — проверь оба; патроны наводчика — `creative_ammo_box` в инвентаре бота (SBW ищет его
+  у экипажа), тяга после «Сброса» — `VehicleEntity.POWER`. Сцены и наборы — вне мира (`~/pwp-director`,
+  `-Dpwp.director.dir`): папку матча стирают. Камера — только клиент (`client/director/DirectorCamera`, наблюдатель; первую позу ставит сервер —
+  `CameraAt`, иначе «moved too quickly»). Правило ожидания боя (удержание в мейне и т. п.), правила посадки
+  (`EntityMountEvent`: кит экипажа, «до старта за руль нельзя», закрепление) и «суета» ботов актёров пропускают —
+  `BotDirection.isDirected` (ставить `direct` до посадки). Прогон без рук — сценарий `-Dpwp.director.autotest=<файл>` (`DirectorAutoTest`, кадры в
+  `screenshots/director/`); журнал вождения на сервере — `-Dpwp.director.debug=true`. Съёмка одной командой —
+  `tools\director\shoot.ps1 -Scene <scenes/*.txt>` (свой стенд :25590 с ролью `match`: папка не `match_*` → лобби,
+  где боты не думают — ни команды, ни ходьбы).

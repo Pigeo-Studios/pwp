@@ -1,0 +1,23 @@
+# Правила PWP: Боты Telegram и Discord
+
+Бот регистрации, тексты команд, раскладка Discord-сервера.
+Общие правила (сборка, конвенции кода, «не трогать», graphify) — в корневом `AGENTS.md`; этот файл — точки
+входа области. Нашёл новую точку входа — допиши сюда коротко; устаревшее удаляй.
+
+- Telegram-бот регистрации (`docs/TG_BOT_UX.md`): одна карточка — `bots/auth_handlers/bot.py`, тексты и кнопки —
+  `cards.py` (чистые функции), ник/пароль/ошибки игроку — `rules.py` (= core `AccountRules`: ник = логин = ник в игре,
+  3–16), шаг ввода — `session.py` (пароль на диск не пишется). Аккаунт — только в личке, в группе — «в личке».
+  Регистрация — `/auth/register` по ключу бота (`acceptPrivacy` тем же запросом), новый пароль — `/auth/tg/set-password`
+  (без админа), Telegram игрок не отвязывает. Тексты команд игроков — `tg_commands.py`, Discord берёт те же через
+  `to_markdown`; напоминания об ивентах — `reminders.py` (одна книга на оба бота, `due(…, "tg:"|"ds:")`, без `await`
+  между чтением и записью); подписки в личку — `subs.KINDS` (+ тихие часы `subs.quiet`). Сообщения core игроку (2FA, новый IP, бан) — только `BotOutbox`
+  (`config.json → bots.commandsDir`). Описание и меню команд бота — `bots/tg_profile.py` (`--apply`), не при старте.
+- Discord-сервер — раскладка `bots/discord_layout.json` → `bots/discord_setup.py` (сухой прогон по умолчанию, `--apply`,
+  ничего не удаляет; ID — `discord_layout_state.json`, боты читают через `community_ids.cfg_id`); тексты закрепов,
+  отсчёта открытия (`launch_countdown.py`, `LAUNCH_AT`) и TG-чата — `bots/community_texts/`; правила, приветствие,
+  экскурс и вики — страницы `guide/*.md` (поле `pages`: серия сообщений бота, `#имя-канала` → ссылка, правка на месте;
+  в Discord руками не править — правка файла и `--apply --posts`; `--replace-old` удаляет чужие сообщения только в
+  каналах с `replace_old`). Каналы сервера — все в раскладке (старые имена — `aliases`). Тесты ботов —
+  из `bots/`: `py -3 -m unittest test_community test_news_feed test_seeding_call test_reports_feed test_clan_bridge test_tournament_feed test_game_address test_tg_account test_tg_flow test_theme test_state_file test_reminders`.
+  Цвета сообщений ботов — только `bots/theme.py` (`embed_color(вид)`, = PWPTheme/TeamPalette; `test_theme` ловит литералы).
+  Файлы состояния ботов (что отправлено, ID) — только `bots/state_file.py` (`load`/`save`: битый файл — `{}`, запись через `.tmp`).

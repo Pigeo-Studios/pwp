@@ -1,0 +1,23 @@
+# Правила PWP: Сеть и видимость
+
+Пакеты, каналы, что и кому сервер шлёт (античит карты), синхронизация карты, таймауты входа.
+Общие правила (сборка, конвенции кода, «не трогать», graphify) — в корневом `AGENTS.md`; этот файл — точки
+входа области. Нашёл новую точку входа — допиши сюда коротко; устаревшее удаляй.
+
+- Новый пакет — сеть v2: record `Net.C2S` (с `validate()`) / `Net.S2C`, регистрация через `Net.Registrar` **в конец** канала. Один пакет = одно действие. Большие строки S→C — `Payloads.writeLarge`.
+- Каналы `pwpwarfare:main` и `pwp_core_client:network`: удаление/перестановка/новый пакет, без которого старый клиент сломается, — поднять `PROTOCOL_VERSION`.
+- Данные для GUI — тип в `DataRequests.register`, не новый пакет.
+- Все `Packet*` warfare обязаны быть в `PacketHandler.register()` (иначе краш при первой отправке).
+- Состояние матча (SyncGameData, отряды, нок, игроки на карте) — только через `PacketHandler.sendSync/sendToAllClients/syncSquadsAll/syncSquadsTo/syncDowned`, `MapSyncService` и `PacketHandler.viewerKey` → `TeamVisibility`. Прямой `send(ALL, …)` таких пакетов — мап-хак.
+- «Видит всё» — только модератор-наблюдатель (`viewerKey(team, spectator||creative, MODERATOR+)`). Не проверять `isSpectator()||isCreative()` напрямую.
+- Ники над головой: `HIDE_FOR_OTHER_TEAMS` (врагу никогда), `hideNametags` → `NEVER`.
+- Враг, раскрытый способностью (UAV и т.п.), уходит только обезличенным: `MapPlayerInfo.anonymous` (позиция + команда).
+- Метки карты (игроки и техника) — `MapSyncService`: раз в 4 тика на ключ видимости ростер со снимком (только при
+  изменениях, новому зрителю, при смене ключа) или разность сдвинувшихся (`MapPositionBook`, числа — `MapSync`,
+  pwp-logic); клиент — `MapTracks` раз в кадр пишет плавную точку (`MapTrack`; в прорисовке — по сущности) в
+  `MapPlayerInfo.x/z/rot` и `ClientData.clientVehicles`. Координаты техники через `SyncGameData` не гонять; замер —
+  сервер с `-Dpwp.mapsync.debug=true` (байты в минуту в логе).
+- Таймауты входа (Forge-рукопожатие дольше 30 с): клиент — `ConnectionTimeoutMixin`, сервер — `ServerLoginTimeoutMixin` и `-Dforge.readTimeout` (матчам ставит `ServerManager`).
+  «Превышено время ожидания» при переходе лобби ↔ матч было не медленным входом, а гонкой Forge: сокет переставал
+  читаться. Чинит `ConnectionReadResumeMixin` (явный `read()` после `Connection.setProtocol`) — не убирать, таймауты её
+  не лечат; обновил Forge — проверь `setProtocol` и `sendPacket`.

@@ -1,0 +1,53 @@
+# Правила PWP: Сообщество
+
+Чат, пати, кланы, турниры, друзья, «Баг или идея».
+Общие правила (сборка, конвенции кода, «не трогать», graphify) — в корневом `AGENTS.md`; этот файл — точки
+входа области. Нашёл новую точку входа — допиши сюда коротко; устаревшее удаляй.
+
+- Чат — только через `ChatGuard.filter` (`ChatText.clean`: без `§` и управляющих, ≤ 256; фильтр `config/pwp_chat_filter.txt` + антиспам + мут `/pwpmute`); новый канал чата обязан идти через него.
+- Пати, кланы, турниры — `docs/SOCIAL_PLAN.md`. Пати: правила `PartyBook`/`PartyRules` (pwp-logic `src/api`), лобби
+  `PartyService` (книга в памяти, файл `lobby_parties.json` в матчи, присутствие по `match_online.json`), матч
+  `PartyMatch`; в очередь пати встаёт одной записью (`JoinQueue`). Кланы: `ClanRules` (`src/progress`, общие с core),
+  core `ClanRepository`/`ClanController` (всё `SERVER_ONLY`, сайт — `/public/clans`), мод `ClanService` (тег в Tab и
+  чате, чат клана опросом core). Турниры: `Bracket`/`TournamentRules` (`src/progress`; сетка не хранится — посев +
+  `tournament_results`), core `TournamentRepository`/`TournamentController`; лобби `TournamentLauncher` (`claim` →
+  отдельный сервер с `lobby_roster.json` = `TournamentRoster`, `MatchInfo.tournament` — чужих не пускает), матч
+  `TournamentMatch` (только составы и MODERATOR+, команда по сетке, итог в core); судья — `AdminAction` MODERATOR+.
+  Болванчики ни в пати, ни в кланах, ни в составах — кроме тест-флага «Боты в пати» (вкладка «Боты», `/pwpbot party`,
+  `Bots.partyAllowed`): бот сам принимает приглашение, в матче команду и отряд ему даёт `PartyMatch`. Имя (и uuid)
+  бота переживает переброс лобби ↔ матч (`BotHandoff.names`).
+- «Сообщество» — одно окно (`docs/ui-mocks/community.md`, вариант B): «Главная» `SocialHubScreen` (все люди
+  списком — `SocialRoster`, pwp-logic: один человек — одна строка, сведения сливаются по uuid; справа карточка с
+  действиями `SocialMenu`, приглашения — полосой сверху), слева колонка разделов `SocialHub` — у «Главной» и у экранов
+  друзей/пати/клана/турниров (`SocialScreen.inHub`); переход по колонке заменяет экран. Новый раздел — `SocialHub.Section`;
+  плитка «Меню PWP» раздела открывает его через `SocialHub.open`. Статус соклановцев — поле `status` в `/clans/me` (как у друзей).
+- Соц-2 (`docs/SOCIAL_PLAN.md` §6–7): настройки пати/кланов/друзей/Discord — одна таблица `SocialConfig` (pwp-logic
+  `src/progress`, core `social_config`), в моде — только `SocialSettings.get()` (кэш 60 с), правка — карточка «Настройки
+  сообщества» (`SocialConfigScreen` → `SocialAdmin.Set` → `AdminAction`); новое поле — в `FIELDS` + lang
+  `pwp_core.social_cfg.<ключ_в_нижнем_регистре>` и `.desc`. Друзья — core `FriendRepository`/`SocialController`, мод
+  `FriendService` + `FriendData`, экран `PWPFriendsScreen`; онлайн и «где друг» — из heartbeat (`Heartbeat.players`,
+  без ботов). Блок (`FriendService.blocks/blockedEither`) обязан уважать любой новый способ писать или звать игрока.
+  События клана — системные строки `clan_chat` (`source = sys`, `вид|кто|кого|число`), текст — `ClanFeedText`;
+  новое событие — в `ClanRepository.SYSTEM_LINES` + lang `pwp_core.clan.feed.<вид>`. Уровень/задания/вызовы клана —
+  `ClanLevels`/`ClanQuests`/`ChallengeRules`; бонус «вместе» к XP — `TogetherBonus` (конец матча). Мост с Discord —
+  `bots/clan_bridge.py` (опрос ленты core, каналы от `/pwp-clan link`).
+- Вид клана (`docs/CLAN_PARTY_STYLE_PLAN.md` §4): тег — `TagStyle`, герб — `ClanEmblem` (pwp-logic `src/progress`,
+  что показывать при упавшем уровне — `shown`); core — колонки `clans.tag_style`/`emblem`, `/api/v1/clans/style|emblem`
+  (`ClanData.Style/Emblem`), отдаёт в `/clans/me` и `tagInfo` (`s`). Рисовать тег и герб на экранах PWP — только
+  `CosmeticBadges.drawTag/drawEmblem` (атлас — `tools/generate_clan_emblems.py`, порядок = `SHAPES`/`SYMBOLS`, новые —
+  в конец); ванильный чат и Tab — застывший `ClanService.tagComponent`. Редактор — «Клан › Управление › Вид».
+- Управление кланом (Соц-3, `docs/CLAN_ROLES_PLAN.md`): роль и право в клане — только `ClanPermissions` (pwp-logic
+  `src/progress`, core и мод; меню бойца — `menuFor`, клиент — `ClientClan.Clan.can/menuFor`), не `== LEADER`/`"OFFICER"`.
+  Лестница `Role` MEMBER < OFFICER < DEPUTY < LEADER (в БД — имя), новобранец — метка `ClanRules.isRecruit`. Набор —
+  `ClanJoinPolicy` (`join_policy = -1` — старый `recruiting`); автопередача главы — `ClanSuccession` + core
+  `ClanSuccessionJob` (раз в час); создать клан — заслужить: `ClanRules.CreateNeeds` (уровень, дни с матчами,
+  Coins списываются в транзакции создания, пороги — `SocialConfig`); модерация — `ClanAdminRules` (уровень на действие) → core `ClanAdminRepository`
+  (`/api/v1/admin/clans/search|card|action`), в игре — `ClanAdmin.Act` через `AdminAction` и `ClanAdminScreen`;
+  в журнал — `actor = moderation` и причина, ник модератора — только в аудит. Письма клана — `player_inbox` вида
+  `clan` (`TicketInbox` → `pwp_core.clan.inbox.<вид>`). Событие `admin_*`/`mute`/`settings` в Discord не уходит
+  (`ClanRepository.discordHidden`).
+- «Баг или идея» — карточка `PWPFeedbackScreen` → `ProgressData.SendFeedback` → `FeedbackService.submit` (кулдаун,
+  координаты, карта/режим через `FeedbackService.matchContext`, версии, хвост лога) → core `player_feedback` → боты
+  (`reports_feed.poll_feedback`). Лог чистится дважды — `FeedbackRules` (pwp-logic): клиенту не доверяем.
+  У бага обязательна связь Telegram/Discord (`FeedbackContact`, видят только админы). Статусы — `FeedbackStatus`,
+  переписка — `feedback_messages`; ответ/статус (`FeedbackData.Answer`, веб-модерация) уходит автору через `player_inbox`.
