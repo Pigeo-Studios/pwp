@@ -1430,6 +1430,7 @@
     "pwp_core.chat.channel.all": "ВСЕ",
     "pwp_core.chat.channel.team": "КОМАНДА",
     "pwp_core.chat.channel.squad": "ОТРЯД",
+    "pwp_core.chat.channel.party": "ПАТИ",
     "pwp_core.chat.channel.clan": "КЛАН",
     "pwp_core.chat.channel.clan_ds": "КЛАН·DS",
     "pwp_core.chat.channel.dm_in": "ЛС",

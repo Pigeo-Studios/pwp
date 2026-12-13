@@ -67,6 +67,11 @@ public final class ClientParty {
     public static void init() {
         if (listening) return;
         listening = true;
+        // ушли с сервера (лобби → матч и обратно) — пати этого сервера больше не наша: лобби пришлёт свою при входе,
+        // матч не шлёт вовсе (иначе в матче оставался канал чата «Пати», которого там нет)
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(
+                (net.minecraftforge.client.event.ClientPlayerNetworkEvent.LoggingOut e) ->
+                        Minecraft.getInstance().execute(() -> set(EMPTY)));
         ClientDataResponses.listen((type, json) -> {
             if (!PartyData.TYPE.equals(type)) return;
             try {

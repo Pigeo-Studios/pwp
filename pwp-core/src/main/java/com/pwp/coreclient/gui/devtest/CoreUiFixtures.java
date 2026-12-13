@@ -54,6 +54,8 @@ public final class CoreUiFixtures {
     public static void registerAll() {
         // макеты «Сообщества» (docs/ui-mocks/community.md) — до выбора варианта владельцем
         com.pwp.coreclient.gui.devtest.mock.CommunityMockScreen.register();
+        // макеты «Чат и кто здесь» в меню лобби (docs/ui-mocks/lobby-chat.md) — до выбора варианта владельцем
+        com.pwp.coreclient.gui.devtest.mock.LobbyChatMock.register();
         // чат PWP (волна 3): строки всех каналов и строка ввода с плашкой канала
         ChatPreviewScreen.register();
         // профиль игрока (волна 3): слева профиль, справа действия «Сообщества»
@@ -249,6 +251,13 @@ public final class CoreUiFixtures {
     }
 
     // ================================================================ лобби
+
+    /** Лобби для макетов с панелью сбоку ({@code core.mock.lobby_chat.*}): «Главная» во время голосования или сбора. */
+    public static Screen lobbyMock(boolean vote, LobbyTab tab, PWPLobbyScreen.SidePanel side) {
+        Supplier<JsonObject> leaders = () -> empty() ? emptyLeaderboard() : leaderboard();
+        return PWPLobbyScreen.preview(
+                vote ? voteMap() : waitingPlayers(), leaders, uuid -> empty() ? null : profile(), tab, side);
+    }
 
     private static Screen lobby(LobbyStatePacket state, LobbyTab tab) {
         Supplier<JsonObject> leaders = () -> empty() ? emptyLeaderboard() : leaderboard();

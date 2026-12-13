@@ -63,6 +63,28 @@ public final class PartyService {
     /** Из {@code LobbyMod} на лобби-сервере. */
     public static void enable() {
         enabled = true;
+        com.pwp.coreserver.chat.ChatLines.partyChat = PartyService::chat;
+    }
+
+    /**
+     * Строка в канал «Пати» ({@code ChatChannel.PARTY}): участникам пати, которые в лобби. Фильтр и мут —
+     * {@code ChatGuard}; кто кого заблокировал, тот того не читает ({@code FriendService.blockedEither}).
+     */
+    public static void chat(ServerPlayer p, String raw) {
+        if (Bots.isBot(p)) return;
+        Party party = enabled ? BOOK.partyOf(p.getStringUUID()) : null;
+        if (party == null) {
+            com.pwp.api.util.PlayerFeedback.deny(p, K + "deny.no_party");
+            return;
+        }
+        String text = com.pwp.coreserver.community.ChatGuard.filter(p, raw);
+        if (text == null || text.isBlank()) return;
+        for (String id : lobbyMembers(party.id)) {
+            ServerPlayer m = online(id);
+            if (m == null) continue;
+            if (m != p && com.pwp.coreserver.social.FriendService.blockedEither(p.getUUID(), m.getUUID())) continue;
+            com.pwp.coreserver.chat.ChatLines.send(m, com.pwp.api.chat.ChatChannel.PARTY, p, text);
+        }
     }
 
     public static boolean enabled() {

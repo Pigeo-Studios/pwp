@@ -12,7 +12,9 @@
 - Строка чата игрока — только `ChatLines.send/sendRemote` (S2C `ChatNet.Line`, сеть core v22): канал `ChatChannel`
   (номер на проводе — новые только в конец), кем автор читателю — `ChatRelation`, аватарка — `Avatar.choose`
   (pwp-logic `src/progress`; врагу в бою — нейтральная). Ввод — C2S `ChatNet.Say` → `ChatLines.say`; бой
-  (все/команда/отряд) — хук `ChatLines.matchChat` = `PacketSquadChat.route` (pwp-game). Системные строки — ванильные.
+  (все/команда/отряд) — хук `ChatLines.matchChat` = `PacketSquadChat.route` (pwp-game); пати (`ChatChannel.PARTY`, только
+  лобби) — хук `ChatLines.partyChat` = `PartyService.chat` (участники в лобби, `ChatGuard`, блоки). Клиент — канал
+  есть, если `ClientParty` в лобби и в пати (состояние пати сбрасывается при выходе с сервера). Системные строки — ванильные.
 - Мут чата — в core (`chat_mutes`, `ChatMuteController`, срок `BanDuration`, правило `ChatMute`): выдаёт и снимает
   только действие персонала «mute»/«unmute» (`CoreStaffActions`; `/pwpmute` и «Мут чата» F6 идут в него же);
   серверы узнают о мутах опросом `ban-check` (`BanEnforcer` → `ChatGuard.syncFromCore`).

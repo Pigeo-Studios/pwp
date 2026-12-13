@@ -50,13 +50,19 @@ public final class ClientChat {
         return ClientClan.state().clan() != null;
     }
 
+    /** В пати и пати работает здесь (лобби) — канал «Пати». */
+    public static boolean hasParty() {
+        var st = com.pwp.coreclient.social.ClientParty.state();
+        return st.lobby() && st.inParty();
+    }
+
     public static List<ChatChannel> available() {
-        return ChatChannel.selectable(hasTeam(), squadProbe.getAsBoolean(), hasClan());
+        return ChatChannel.selectable(hasTeam(), squadProbe.getAsBoolean(), hasParty(), hasClan());
     }
 
     /** Канал, в который сейчас уйдёт строка: выбранный, если он есть, иначе по умолчанию (в бою — команда). */
     public static ChatChannel channel() {
-        return ChatChannel.effective(chosen, hasTeam(), squadProbe.getAsBoolean(), hasClan());
+        return ChatChannel.effective(chosen, hasTeam(), squadProbe.getAsBoolean(), hasParty(), hasClan());
     }
 
     /** Tab: следующий доступный (выбор помнится до выхода из игры). */
@@ -75,7 +81,7 @@ public final class ClientChat {
         return switch (ch) {
             case ALL -> PWPTheme.Text.MUTED;
             case TEAM -> TeamColors.friendly();
-            case SQUAD -> TeamColors.squad();
+            case SQUAD, PARTY -> TeamColors.squad();
             case CLAN -> PWPTheme.Colors.INFO;
             case DM_IN, DM_OUT -> PWPTheme.Colors.ACCENT;
             case STAFF -> PWPTheme.Text.DANGER;

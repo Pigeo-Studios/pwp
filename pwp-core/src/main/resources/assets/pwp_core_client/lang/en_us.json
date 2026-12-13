@@ -1430,6 +1430,7 @@
     "pwp_core.chat.channel.all": "ALL",
     "pwp_core.chat.channel.team": "TEAM",
     "pwp_core.chat.channel.squad": "SQUAD",
+    "pwp_core.chat.channel.party": "PARTY",
     "pwp_core.chat.channel.clan": "CLAN",
     "pwp_core.chat.channel.clan_ds": "CLAN·DS",
     "pwp_core.chat.channel.dm_in": "DM",

@@ -33,6 +33,20 @@ class ChatChannelTest {
     }
 
     @Test
+    void partyChannelInLobbyBetweenSquadAndClan() {
+        List<ChatChannel> lobby = ChatChannel.selectable(false, false, true, true);
+        assertEquals(List.of(ChatChannel.ALL, ChatChannel.PARTY, ChatChannel.CLAN), lobby);
+        assertEquals(ChatChannel.PARTY, ChatChannel.next(ChatChannel.ALL, lobby));
+        assertTrue(ChatChannel.PARTY.selectable());
+        // вышел из пати — пишем «всем»
+        assertEquals(ChatChannel.ALL, ChatChannel.effective(ChatChannel.PARTY, false, false, false, false));
+        assertEquals(ChatChannel.PARTY, ChatChannel.effective(ChatChannel.PARTY, false, false, true, false));
+        // номер на проводе — в конец, старые не сдвинулись
+        assertEquals(ChatChannel.STAFF.ordinal() + 1, ChatChannel.PARTY.ordinal());
+        assertEquals(ChatChannel.PARTY, ChatChannel.byId(ChatChannel.PARTY.ordinal()));
+    }
+
+    @Test
     void tabIsVanillaForCommands() {
         assertFalse(ChatChannel.tabSwitches("/msg Alpha"));
         assertFalse(ChatChannel.tabSwitches("  /tp"));
