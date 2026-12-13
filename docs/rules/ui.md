@@ -18,7 +18,11 @@
 - Строку чата собирает клиент (`ClientChat.format`) и кладёт в ванильный `ChatComponent`; аватарка — глиф шрифта
   `pwp_core_client:avatar` (`AvatarGlyphs`, файл шрифта — `tools/generate_avatar_font.py`, тест сверяет со списками
   нашивок и ролей); вне чата — `AvatarIcon.draw`. Плашка канала и Tab в строке ввода — `ChatInputHooks`; канал и
-  история — `ClientChat` (общие с чатом меню K). Фикстуры: `core.chat.lines`, `core.chat.input`, `core.profile`.
+  история — `ClientChat` (общие с чатом меню K). Вид HUD-чата — «лента» (`ChatPanel`, pwp-logic; решение 13.12): подложка
+  строк — тон темы, тише в закрытом чате (`ChatComponentStyleMixin`); канал — цветная полоса = метка строки
+  `ClientChat.tag` (упоминание — акцентом), в строке HUD «[КАНАЛ]» нет (`format(…, false)`), в истории K/деплоя — есть;
+  строка ввода — шириной с чат (`ChatScreenStyleMixin`, `ChatInputHooks.inputRight`). Фикстуры: `core.chat.lines`,
+  `core.chat.input`, `core.profile`.
 - Подсказка-текст в HUD — `WHud.hintPlate` (перенос строк), не `stackPlate` с `null`-значением (режет троеточием).
   Отказ `PlayerFeedback` (экшенбар → `FeedbackMessageBlock`) переносится в ширину низа-центра, /title ужимает `TitleFit`.
   Табло (тильда «`», Ё; Tab — боковая карта) — колонки только через `ScoreboardLayout` (pwp-logic, тест на окнах и GUI 2/3/4); про врага `ScoreboardData`
