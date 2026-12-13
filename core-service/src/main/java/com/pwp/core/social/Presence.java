@@ -102,6 +102,30 @@ public final class Presence {
         return null;
     }
 
+    /** Где человек по одному правилу {@code WhereNow} (игра важнее лаунчера и сайта). */
+    public static com.pwp.api.social.WhereNow.Status status(String uuid, long now) {
+        Where w = of(uuid, now);
+        App a = app(uuid, now);
+        return com.pwp.api.social.WhereNow.of(w == null ? null : w.lobby(), a == null ? null : a.name());
+    }
+
+    /**
+     * Поля статуса для ответа: {@code status} по правилу видимости; карта и режим боя — только своим
+     * ({@code WhereNow.showsMatchDetails}).
+     */
+    public static void put(java.util.Map<String, Object> m, String uuid, com.pwp.api.social.WhereNow.Viewer viewer, long now) {
+        com.pwp.api.social.WhereNow.Status s = status(uuid, now);
+        m.put("status", com.pwp.api.social.WhereNow.shown(s, viewer).name());
+        if (com.pwp.api.social.WhereNow.showsMatchDetails(s, viewer)) {
+            Where w = of(uuid, now);
+            if (w != null) {
+                m.put("server", w.server());
+                m.put("map", w.map());
+                m.put("mode", w.mode());
+            }
+        }
+    }
+
     /** Только для тестов. */
     static void clear() {
         WHERE.clear();

@@ -44,11 +44,13 @@ public final class SocialMenu {
         LOBBY
     }
 
-    /** Где игрок сейчас. */
+    /** Где игрок сейчас ({@code WhereNow}: лаунчер и сайт — в сети вне игры, звать можно, «к нему» — нельзя). */
     public enum Presence {
         LOBBY,
         MATCH,
-        OFFLINE
+        OFFLINE,
+        LAUNCHER,
+        SITE
     }
 
     /** Пункт: действие, можно ли, код причины (null — можно), пункт клана для {@link Item#CLAN_ACTION}. */

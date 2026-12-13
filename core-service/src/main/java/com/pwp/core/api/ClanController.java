@@ -536,12 +536,9 @@ public class ClanController {
         for (Object o : members) {
             if (!(o instanceof Map<?, ?> raw)) continue;
             Map<String, Object> m = (Map<String, Object>) raw;
-            com.pwp.core.social.Presence.Where w = com.pwp.core.social.Presence.of(String.valueOf(m.get("uuid")), now);
-            m.put("status", w == null ? "OFFLINE" : w.lobby() ? "LOBBY" : "MATCH");
-            if (w != null && !w.lobby()) {
-                m.put("map", w.map());
-                m.put("mode", w.mode());
-            }
+            com.pwp.core.social.Presence.put(
+                    m, String.valueOf(m.get("uuid")), com.pwp.api.social.WhereNow.Viewer.CLOSE, now);
+            m.remove("server"); // соклановцам — как раньше: карта и режим, без имени сервера
         }
     }
 }

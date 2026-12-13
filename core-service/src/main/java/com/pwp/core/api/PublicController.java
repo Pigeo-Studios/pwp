@@ -93,6 +93,8 @@ public class PublicController {
             m.put("rankKd", rank > 0 ? rank : 0); // 0 — не в топе (непроверенный аккаунт или без статистики)
             m.put("verified", p.telegramId != null); // значок «проверен» (AccountTrust); номер Telegram не уходит
             m.put("avatar", PlayerRepository.avatar(p.uuid)); // волна 3: нашивка или пусто (картинка — /patch/<id>.png)
+            // чужим — только «в сети / не в сети» (WhereNow, волна 3Б); друзья видят место в кабинете
+            m.put("online", com.pwp.api.social.WhereNow.online(com.pwp.core.social.Presence.status(p.uuid, System.currentTimeMillis())));
             m.put("banned", p.isBanned && !PlayerRepository.isBanExpired(p));
             m.put("suppliesDelivered", s == null ? 0 : s.suppliesDelivered);
             // командная игра за всё время — свои дела игрока, не текущий бой: врагу ничего не раскрывает

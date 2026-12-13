@@ -51,7 +51,7 @@ public final class ClientClan {
         }
 
         public boolean online() {
-            return "LOBBY".equals(status) || "MATCH".equals(status);
+            return com.pwp.api.social.WhereNow.online(com.pwp.api.social.WhereNow.parse(status));
         }
 
         public boolean inMatch() {

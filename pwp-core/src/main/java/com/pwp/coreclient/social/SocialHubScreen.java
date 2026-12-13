@@ -254,6 +254,8 @@ public class SocialHubScreen extends SocialScreen {
         return switch (s.toUpperCase(Locale.ROOT)) {
             case "LOBBY" -> Presence.LOBBY;
             case "MATCH" -> Presence.MATCH;
+            case "LAUNCHER" -> Presence.LAUNCHER; // волна 3Б: в сети вне игры (WhereNow)
+            case "SITE" -> Presence.SITE;
             default -> Presence.OFFLINE;
         };
     }
@@ -778,9 +780,10 @@ public class SocialHubScreen extends SocialScreen {
     }
 
     private static UIStatus.Kind kind(SocialRoster.Person p) {
-        if (p.presence() == Presence.LOBBY) return UIStatus.Kind.ONLINE;
-        if (p.presence() == Presence.MATCH) return UIStatus.Kind.BUSY;
-        return UIStatus.Kind.OFFLINE;
+        if (p.presence() == null) return UIStatus.Kind.OFFLINE;
+        // та же форма точки, что на сайте и в лаунчере (WhereNow.dot)
+        return UIStatus.Kind.valueOf(com.pwp.api.social.WhereNow.dot(
+                com.pwp.api.social.WhereNow.parse(p.presence().name())));
     }
 
     private static Component mapName(String map) {

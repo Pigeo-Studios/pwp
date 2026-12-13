@@ -271,13 +271,8 @@ public class SocialController {
             for (Object e : l) {
                 @SuppressWarnings("unchecked")
                 Map<String, Object> f = (Map<String, Object>) e;
-                Presence.Where w = Presence.of(String.valueOf(f.get("uuid")), now);
-                f.put("status", w == null ? "OFFLINE" : w.lobby() ? "LOBBY" : "MATCH");
-                if (w != null && !w.lobby()) {
-                    f.put("server", w.server());
-                    f.put("map", w.map());
-                    f.put("mode", w.mode());
-                }
+                // друзьям — место (в т. ч. лаунчер/сайт), в бою — карта и режим (WhereNow, волна 3Б)
+                Presence.put(f, String.valueOf(f.get("uuid")), com.pwp.api.social.WhereNow.Viewer.CLOSE, now);
             }
         }
         SocialConfig cfg = SocialConfigStore.get();

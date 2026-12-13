@@ -56,7 +56,7 @@ public final class SocialRoster {
             boolean clanMuted,
             boolean blockedByMe) {
         public boolean online() {
-            return presence == Presence.LOBBY || presence == Presence.MATCH;
+            return presence != null && presence != Presence.OFFLINE;
         }
 
         /** Где он для меню: неизвестно — как «не в сети» (ничего не обещаем). */
@@ -217,7 +217,8 @@ public final class SocialRoster {
     private static int presenceOrder(Person p) {
         if (p.presence() == Presence.LOBBY) return 0;
         if (p.presence() == Presence.MATCH) return 1;
-        return 2;
+        if (p.presence() == Presence.LAUNCHER || p.presence() == Presence.SITE) return 2;
+        return 3;
     }
 
     private static String byName(Person p) {
@@ -263,8 +264,10 @@ public final class SocialRoster {
             if (p == null) return -1;
             return switch (p) {
                 case OFFLINE -> 0;
-                case LOBBY -> 1;
-                case MATCH -> 2;
+                case SITE -> 1; // вне игры — слабее игры (WhereNow: игра важнее приложения)
+                case LAUNCHER -> 2;
+                case LOBBY -> 3;
+                case MATCH -> 4;
             };
         }
 
