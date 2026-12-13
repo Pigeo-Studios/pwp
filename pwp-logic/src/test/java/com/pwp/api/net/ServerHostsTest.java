@@ -42,6 +42,14 @@ class ServerHostsTest {
     }
 
     @Test
+    void vpnOverlayPlayersGetPublicAddressNotLan() {
+        // Radmin VPN раздаёт адреса 26.x (не частные): игроку из VPN — адрес владельца в VPN из publicHost,
+        // даже когда у сервера есть LAN-адрес (tools/radmin/pwp-radmin.ps1)
+        assertEquals("26.0.0.1", ServerHosts.transferHost("26.1.2.3", "26.0.0.1", "", DETECTED));
+        assertEquals("26.0.0.1", ServerHosts.clean("26.0.0.1"));
+    }
+
+    @Test
     void sameMachineGetsLoopback() {
         assertEquals("127.0.0.1", ServerHosts.transferHost("127.0.0.1", PUBLIC, "192.168.1.9", DETECTED));
     }

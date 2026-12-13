@@ -263,7 +263,10 @@ public class ServerManager {
                 Path vcConfig = serverDir.resolve("config/voicechat/voicechat-server.properties");
                 if (Files.exists(vcConfig)) {
                     String vcContent = Files.readString(vcConfig);
-                    vcContent = vcContent.replaceAll("port=\\d+", "port=" + MatchNumbers.voicePort(serverId));
+                    vcContent = vcContent.replaceAll("(?m)^port=\\d+", "port=" + MatchNumbers.voicePort(serverId));
+                    // Группы SVC в матче — голос мимо отряда и команды (в т. ч. с противником): в матче только
+                    // близость и рации PWP, как в Squad. Пати в лобби работает своим каналом, не группами.
+                    vcContent = vcContent.replaceAll("(?m)^enable_groups=\\w+", "enable_groups=false");
                     Files.writeString(vcConfig, vcContent);
                 }
 

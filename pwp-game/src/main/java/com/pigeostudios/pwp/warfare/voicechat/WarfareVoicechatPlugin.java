@@ -90,8 +90,8 @@ public class WarfareVoicechatPlugin implements VoicechatPlugin {
         }
         if (!com.pigeostudios.pwp.warfare.match.DirectRadio.allowed(name.equals(own.leader), own.id, id)) return false;
         ServerPlayer listener = null;
-        for (WarfareWorldData.Squad s : data.squadRegistry.squads) {
-            if (s.id != id || s.team == null || !s.team.equalsIgnoreCase(team)) continue;
+        for (WarfareWorldData.Squad s : snapshot(data.squadRegistry.squads)) {
+            if (s == null || s.id != id || s.team == null || !s.team.equalsIgnoreCase(team)) continue;
             if (s.leader != null && !s.leader.isEmpty() && s.members.contains(s.leader)) {
                 listener = sender.server.getPlayerList().getPlayerByName(s.leader);
             }
@@ -127,8 +127,14 @@ public class WarfareVoicechatPlugin implements VoicechatPlugin {
         }
     }
 
-    /** Дальше этого участник пати слышит пати «по рации» (ближе и так слышит обычный голос — не дублируем). */
-    private static final double PARTY_NEAR_SQ = 24.0 * 24.0;
+    /**
+     * Снимок списка для потока голосового чата: отряды меняет серверный поток, обход живого {@code ArrayList}
+     * отсюда даёт ConcurrentModificationException (пакет голоса теряется, лог засыпает предупреждениями).
+     * Копия через {@code toArray} не бросает CME; удалённый в этот миг элемент может прийти как null.
+     */
+    private static <T> java.util.List<T> snapshot(java.util.List<T> list) {
+        return list == null ? java.util.List.of() : new java.util.ArrayList<>(list);
+    }
 
     /**
      * Голос пати в лобби ({@code docs/SOCIAL_PLAN.md} §1.7): у игроков без команды участники пати слышат друг друга
@@ -143,7 +149,9 @@ public class WarfareVoicechatPlugin implements VoicechatPlugin {
             if (id.equals(senderId.toString())) continue;
             ServerPlayer member = sender.server.getPlayerList().getPlayer(UUID.fromString(id));
             if (member == null || member.getTeam() != null) continue;
-            if (member.level() == sender.level() && member.distanceToSqr(sender) < PARTY_NEAR_SQ) continue;
+            // ближе дальности обычного голоса (max_voice_distance) участник и так слышит — не дублируем
+            double near = serverApi.getVoiceChatDistance();
+            if (member.level() == sender.level() && member.distanceToSqr(sender) < near * near) continue;
             VoicechatConnection conn = serverApi.getConnectionOf(member.getUUID());
             if (conn == null) continue;
             serverApi.sendStaticSoundPacketTo(
@@ -211,8 +219,8 @@ public class WarfareVoicechatPlugin implements VoicechatPlugin {
                 if (squad != null) {
                     // Отрядный канал: у слушателей звук из левого уха.
                     // channelId = UUID говорящего (стабильный), иначе клиент создаёт новый аудио-канал на каждый пакет
-                    for (String memberName : squad.members) {
-                        if (memberName.equals(pName)) continue;
+                    for (String memberName : snapshot(squad.members)) {
+                        if (memberName == null || memberName.equals(pName)) continue;
                         ServerPlayer member = sender.server.getPlayerList().getPlayerByName(memberName);
                         if (member != null) {
                             VoicechatConnection conn = serverApi.getConnectionOf(member.getUUID());
@@ -238,8 +246,8 @@ public class WarfareVoicechatPlugin implements VoicechatPlugin {
                                 || (squad.charlieLeader != null && squad.charlieLeader.equals(pName)));
                 if (isLeader) {
                     // Командирский канал: у слушателей звук из правого уха
-                    for (WarfareWorldData.Squad s : data.squadRegistry.squads) {
-                        if (!s.team.equalsIgnoreCase(senderTeam)) continue;
+                    for (WarfareWorldData.Squad s : snapshot(data.squadRegistry.squads)) {
+                        if (s == null || s.team == null || !s.team.equalsIgnoreCase(senderTeam)) continue;
                         if (s.leader != null
                                 && !s.leader.isEmpty()
                                 && s.members.contains(s.leader)
@@ -297,7 +305,8 @@ public class WarfareVoicechatPlugin implements VoicechatPlugin {
                     WarfareWorldData.Squad squad = getPlayerSquad(pName, data);
                     if (squad != null) {
                         PacketVoiceActivity vpkt = new PacketVoiceActivity(pName);
-                        for (String memberName : squad.members) {
+                        for (String memberName : snapshot(squad.members)) {
+                            if (memberName == null) continue;
                             ServerPlayer p = sender.server.getPlayerList().getPlayerByName(memberName);
                             if (p != null) {
                                 PacketHandler.INSTANCE.send(PacketDistributor.PLAYER.with(() -> p), vpkt);
@@ -309,8 +318,8 @@ public class WarfareVoicechatPlugin implements VoicechatPlugin {
 
                 if (channel == Channel.COMMAND) {
                     PacketRadioVoiceActivity rpkt = new PacketRadioVoiceActivity(pName);
-                    for (WarfareWorldData.Squad s : data.squadRegistry.squads) {
-                        if (!s.team.equalsIgnoreCase(senderTeam)) continue;
+                    for (WarfareWorldData.Squad s : snapshot(data.squadRegistry.squads)) {
+                        if (s == null || s.team == null || !s.team.equalsIgnoreCase(senderTeam)) continue;
                         if (s.leader != null && !s.leader.isEmpty() && s.members.contains(s.leader)) {
                             ServerPlayer p = sender.server.getPlayerList().getPlayerByName(s.leader);
                             if (p != null) {
@@ -413,8 +422,8 @@ public class WarfareVoicechatPlugin implements VoicechatPlugin {
     }
 
     public static WarfareWorldData.Squad getPlayerSquad(String playerName, WarfareWorldData data) {
-        for (WarfareWorldData.Squad s : data.squadRegistry.squads) {
-            if (s.members.contains(playerName)) {
+        for (WarfareWorldData.Squad s : snapshot(data.squadRegistry.squads)) {
+            if (s != null && s.members.contains(playerName)) {
                 return s;
             }
         }

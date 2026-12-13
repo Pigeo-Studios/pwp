@@ -40,6 +40,7 @@
 |---|---|
 | Управлять всем кнопками | ярлык «PWP Панель» → окно на `127.0.0.1:8765`: запуск и остановка БД, core, лобби, матчей, ботов; логи; настройки серверов и модов с копией перед записью; база и бэкап; сборка и деплой; новости (`tools\pwp-control.ps1` → `tools\panel\pwp_panel.py`) |
 | Поднять стенд у себя | `tools\pwp-local.ps1 -Build -Start` — MariaDB → core → лобби `PWP-TestLobby` → матчи с порта 25566 |
+| ВРЕМЕННО: друзья через Radmin VPN | пульт → «Radmin (временно)» или `tools\radmin\pwp-radmin.ps1 -On/-Off/-Status`, памятки — [`RADMIN_PLAYTEST.md`](RADMIN_PLAYTEST.md); удалить целиком: `-Off -Purge`, затем папку `tools\radmin` и `RADMIN_PLAYTEST.md` |
 | Клиент для проверки | `tools\pwp-prism.ps1 -Build` — один инстанс Prism `1.20.1` с модами как у игроков, сервер `127.0.0.1` |
 | Проверить контент без игры | `py -3 tools\pwp_doctor.py` (киты, оружие, техника, дивизии, карты, переводы) |
 | Поменять киты/технику/дивизии | правка в `content\` → `py -3 tools\pwp_content.py build` → в живую базу `push` (план) и `push --apply` (ключ в `PWP_CORE_KEY`) |
