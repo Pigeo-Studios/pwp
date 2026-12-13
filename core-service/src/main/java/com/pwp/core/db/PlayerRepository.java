@@ -204,6 +204,25 @@ public class PlayerRepository {
         }
     }
 
+    /**
+     * Аватарка для сайта и лаунчера (волна 3): вне боя — надетая нашивка, иначе нейтральная ({@code Avatar.choose});
+     * код {@code p:<значок>} или пусто. Картинка — {@code /patch/<значок>.png} сайта.
+     */
+    public static String avatar(String uuid) throws SQLException {
+        String sql = "SELECT cp.skin_id AS patch_id, sp.model_path AS patch_model FROM players p " + BADGE_JOINS
+                + "WHERE p.uuid = ?";
+        try (Connection c = DatabaseManager.getConnection();
+             PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, uuid);
+            try (ResultSet rs = ps.executeQuery()) {
+                String icon = rs.next()
+                        ? com.pwp.api.cosmetics.CosmeticRules.patchIcon(nz(rs.getString("patch_id")), rs.getString("patch_model"))
+                        : "";
+                return com.pwp.api.social.Avatar.choose(icon, null, false, false).encode();
+            }
+        }
+    }
+
     public static List<PlayerProfile> getLeaderboard(String orderBy, int limit, int offset) throws SQLException {
         String column = ORDER_BY_COLUMNS.getOrDefault(orderBy, "ps.kills");
         String sql = "SELECT p.uuid, p.nickname, ps.kills, ps.deaths, ps.assists, ps.wins, ps.losses, " +

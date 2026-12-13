@@ -234,6 +234,7 @@ public class LauncherController {
             m.put("telegram", pl.telegramId != null);
             m.put("twofa", pl.launcher2faEnabled);
             m.put("patch", com.pwp.core.db.PublicStatsRepository.badges(uuid).getOrDefault("patch", ""));
+            m.put("avatar", PlayerRepository.avatar(uuid)); // волна 3: аватарка в шапке лаунчера
             ctx.json(ApiResponse.ok(m));
         });
 

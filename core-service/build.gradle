@@ -73,6 +73,8 @@ processResources.dependsOn writeVersionFiles
 // гайды игрокам (guide/*.md) — раздел «Гайды» сайта: GET /api/v1/public/guides (SiteController)
 processResources {
     from(file('../guide')) { include '*.md'; into 'guides' }
+    // аватарки-нашивки сайта и лаунчера (волна 3): текстуры мода, не копии руками — GET /patch/<значок>.png
+    from(file('../pwp-core/src/main/resources/assets/pwp_cosmetics/textures/patch')) { include '*.png'; into 'site/patch' }
     inputs.dir(file('../guide'))
     doLast {
         def dir = new File(destinationDir, 'guides')

@@ -110,6 +110,26 @@ public class SiteController {
             ctx.json(ApiResponse.ok(m));
         });
 
+        // аватарка-нашивка (волна 3) — сайту и лаунчеру; PNG кладёт сборка из текстур мода (build.gradle), имя —
+        // только из списка значков CosmeticRules.PATCH_ICONS
+        app.get("/patch/{file}", ctx -> {
+            String file = ctx.pathParam("file");
+            String icon = file.endsWith(".png") ? file.substring(0, file.length() - 4) : "";
+            if (!com.pwp.api.cosmetics.CosmeticRules.PATCH_ICONS.contains(icon)) {
+                ctx.status(404).result("not found");
+                return;
+            }
+            try (java.io.InputStream in = SiteController.class.getResourceAsStream("/site/patch/" + icon + ".png")) {
+                if (in == null) {
+                    ctx.status(404).result("not found");
+                    return;
+                }
+                ctx.header("Cache-Control", "public, max-age=86400");
+                ctx.header("X-Content-Type-Options", "nosniff");
+                ctx.contentType("image/png").result(in.readAllBytes());
+            }
+        });
+
         if (com.pwp.core.CoreApplication.config.site == null || com.pwp.core.CoreApplication.config.site.enabled) {
             app.get("/p/{nick}", SiteController::sharePlayer);
             app.get("/m/{id}", SiteController::shareMatch);

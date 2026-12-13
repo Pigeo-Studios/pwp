@@ -289,6 +289,7 @@ input:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px rgba(235,2
 .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
 .me{display:flex;align-items:center;gap:12px;margin:4px 0 2px}.me .nick{font:700 22px var(--mono);overflow:hidden;text-overflow:ellipsis}
 .phead{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.phead h2{margin:0}.phead .sp{flex:1}
+.pav{width:40px;height:40px;border-radius:6px;border:1px solid var(--khaki);display:inline-flex;align-items:center;justify-content:center;font:700 18px/1 var(--mono);color:var(--khaki);image-rendering:pixelated;flex:none}
 .psec{margin:26px 0 12px;font-size:20px}
 /* аккаунт и личный кабинет */
 .accf{max-width:520px;display:flex;flex-direction:column;gap:12px}.accf h2{margin:0}.accf p{margin:0}
@@ -2018,6 +2019,12 @@ async function loadTournament(id) {
 setInterval(() => { if (current === 'tournaments' && tourId) loadTournament(tourId); }, 20000);
 
 const RESULT = {win: 'Победа', loss: 'Поражение', draw: 'Ничья'};
+// аватарка (волна 3): нашивка — картинка из текстур игры (GET /patch/<значок>.png), иначе первая буква ника
+function avatarEl(code, nick) {
+  const m = /^p:([A-Za-z0-9_-]{1,64})$/.exec(code || '');
+  if (m) { const i = el('img', null, 'pav'); i.src = '/patch/' + m[1] + '.png'; i.alt = ''; return i; }
+  const d = el('div', (nick || '?').charAt(0).toUpperCase(), 'pav'); d.setAttribute('aria-hidden', 'true'); return d;
+}
 async function findPlayer(nick) {
   const out = $('pOut'); out.replaceChildren();
   if (!/^[A-Za-z0-9_]{1,16}$/.test(nick)) { out.append(el('div', 'Ник — латиница, цифры и _, до 16 символов', 'empty')); out.firstChild.style.marginTop = '16px'; return; }
@@ -2025,7 +2032,7 @@ async function findPlayer(nick) {
   if (!p) { const e = el('div', 'Игрок «' + nick + '» не найден. Ник — как в игре; статистика появляется после первого матча.', 'empty'); e.style.marginTop = '16px'; out.append(e); return; }
   const card = el('div', null, 'card br'); card.style.marginTop = '18px'; card.style.animation = REDUCED ? '' : 'pageIn .4s var(--ease)';
   const head = el('div', null, 'phead');
-  head.append(el('div', p.level ?? 1, 'badge'), el('h2', p.nickname));
+  head.append(avatarEl(p.avatar, p.nickname), el('div', p.level ?? 1, 'badge'), el('h2', p.nickname));
   if (p.clan) head.append(clanLink(p.clan, ''));
   head.append(el('span', null, 'sp'));
   const mine = getMe() && getMe().toLowerCase() === p.nickname.toLowerCase();
@@ -2034,6 +2041,12 @@ async function findPlayer(nick) {
   share.onclick = async () => {
     copyLink(location.origin + '/p/' + encodeURIComponent(p.nickname), 'Ссылка на профиль');
   };
+  // «В друзья» — тому, кто вошёл, на чужом профиле (тот же /me, что в кабинете); написать — только в игре
+  if (getMe() && !mine) {
+    const add = el('button', 'В друзья', 'btn sm');
+    add.onclick = async () => { const x = await acc('me/friends/request', {target: p.nickname}); toast(x.ok ? 'Заявка отправлена' : friendErr(x.error)); };
+    head.append(add);
+  }
   head.append(meBtn, share); card.append(head);
   if (p.title || p.patch || p.founder || p.verified) { const chips = el('div'); chips.style.marginTop = '8px'; if (p.verified) { const v = el('span', '✓ проверен', 'chip'); v.title = 'Аккаунт подтверждён в Telegram'; chips.append(v); } if (p.founder) chips.append(el('span', '★ Основатель', 'chip')); if (p.title) chips.append(el('span', p.title, 'chip')); if (p.patch) chips.append(el('span', 'нашивка: ' + p.patch, 'chip')); card.append(chips); }
   if (p.banned) card.append(el('div', 'Заблокирован', 'red'));
