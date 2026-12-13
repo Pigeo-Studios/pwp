@@ -219,14 +219,21 @@ public final class FriendService {
                 return;
             }
             JsonObject d = CoreApi.dataObject(resp);
-            online.sendSystemMessage(Component.translatable("pwp_core.friend.dm.out", toName, text)
-                    .withStyle(ChatFormatting.LIGHT_PURPLE));
             UUID target = parse(to);
+            // эхо отправителю: «ЛС → ник» (строка с ником и аватаркой получателя, волна 3)
+            com.pwp.coreserver.chat.ChatLines.sendRemote(
+                    online,
+                    com.pwp.api.chat.ChatChannel.DM_OUT,
+                    target,
+                    toName,
+                    text,
+                    target == null ? null : com.pwp.coreserver.social.ClanService.infoOf(target),
+                    0);
             ServerPlayer t =
                     target == null ? null : online.server.getPlayerList().getPlayer(target);
             if (t != null && d != null && d.has("id")) {
                 SENT.add(d.get("id").getAsLong());
-                deliverDm(t, name, text);
+                deliverDm(t, online, online.getUUID(), name, text);
             }
             DataRequests.refresh(online, CHAT_TYPE);
         });
@@ -308,7 +315,12 @@ public final class FriendService {
                     JsonObject m = e.getAsJsonObject();
                     if (SENT.remove(m.get("id").getAsLong())) continue;
                     ServerPlayer t = player(server, str(m, "to"));
-                    if (t != null) deliverDm(t, str(m, "fromName"), str(m, "text"));
+                    if (t != null) {
+                        UUID from = parse(str(m, "from"));
+                        ServerPlayer fp =
+                                from == null ? null : server.getPlayerList().getPlayer(from);
+                        deliverDm(t, fp, from, str(m, "fromName"), str(m, "text"));
+                    }
                 }
             }
             if (d.has("events") && d.get("events").isJsonArray()) {
@@ -351,9 +363,19 @@ public final class FriendService {
         }
     }
 
-    private static void deliverDm(ServerPlayer to, String from, String text) {
-        to.sendSystemMessage(
-                Component.translatable("pwp_core.friend.dm.in", from, text).withStyle(ChatFormatting.LIGHT_PURPLE));
+    /** Входящее ЛС: автор на этом сервере — со стороной и аватаркой, иначе — по uuid и нику (вне матча). */
+    private static void deliverDm(ServerPlayer to, ServerPlayer fromOnline, UUID fromUuid, String from, String text) {
+        if (fromOnline != null)
+            com.pwp.coreserver.chat.ChatLines.send(to, com.pwp.api.chat.ChatChannel.DM_IN, fromOnline, text);
+        else
+            com.pwp.coreserver.chat.ChatLines.sendRemote(
+                    to,
+                    com.pwp.api.chat.ChatChannel.DM_IN,
+                    fromUuid,
+                    from,
+                    text,
+                    fromUuid == null ? null : com.pwp.coreserver.social.ClanService.infoOf(fromUuid),
+                    0);
         ReportService.notice(to, Component.translatable("pwp_core.friend.toast.dm", from), "info");
         DataRequests.refresh(to, CHAT_TYPE);
     }

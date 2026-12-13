@@ -107,6 +107,14 @@ public class WarfareMod {
             com.pigeostudios.pwp.warfare.server.VehicleGuideData.register();
             com.pigeostudios.pwp.warfare.server.LobbyRangeService.register();
             com.pigeostudios.pwp.warfare.stats.ScoreboardData.register();
+            // чат PWP (pwp-core ChatLines): «все/команда/отряд», отряд и роль для аватарки
+            com.pwp.coreserver.chat.ChatLines.matchChat = com.pigeostudios.pwp.warfare.network.PacketSquadChat::route;
+            com.pwp.coreserver.chat.ChatLines.sameSquad = (a, b) -> {
+                var s = com.pigeostudios.pwp.warfare.network.PacketSquadChat.squadOf(a);
+                return s != null && s.members.contains(b.getScoreboardName());
+            };
+            com.pwp.coreserver.chat.ChatLines.role = p -> com.pigeostudios.pwp.warfare.data.state.WarfareData.of(p)
+                    .getString(com.pigeostudios.pwp.warfare.data.state.WarfareKeys.CURRENT_KIT);
             com.pigeostudios.pwp.warfare.server.VehicleActionService.register();
             com.pigeostudios.pwp.warfare.server.CommanderAbilities.init();
             com.pigeostudios.pwp.warfare.server.CommanderAbilities.registerData();

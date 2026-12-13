@@ -49,6 +49,11 @@ public final class UISound {
         play(CLICK, jitter(0.82F, 0.03F), 0.45F);
     }
 
+    /** Меня упомянули в чате ({@code @ник}): тихий высокий отзвук открытия, без нового звука. */
+    public static void mention() {
+        play(OPEN, jitter(1.45F, 0.03F), 0.3F);
+    }
+
     /** Открытие большого меню («Меню PWP»). */
     public static void open() {
         play(OPEN, jitter(1F, 0.03F), 0.6F);

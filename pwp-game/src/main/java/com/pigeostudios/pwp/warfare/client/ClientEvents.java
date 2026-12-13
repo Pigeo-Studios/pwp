@@ -38,7 +38,6 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.HitResult.Type;
 import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.ClientChatReceivedEvent;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.client.event.ComputeFovModifierEvent;
 import net.minecraftforge.client.event.InputEvent.Key;
@@ -61,11 +60,6 @@ public class ClientEvents {
     private static float downedCameraProgress = 0.0F;
     private static float initialPitchOnFall = 0.0F;
     private static boolean wasDownedLastFrame = false;
-
-    @SubscribeEvent
-    public static void onChatReceived(ClientChatReceivedEvent event) {
-        ClientData.addChatMessage(event.getMessage());
-    }
 
     // При отключении от сервера сбрасываем метки и возвращаем Discord RPC в базовый статус.
     // Иначе тактические метки остаются в клиентском кэше и «переезжают» на следующий сервер.

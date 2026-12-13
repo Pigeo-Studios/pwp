@@ -481,6 +481,7 @@ public class ClanController {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("id", c.id());
             m.put("clanId", c.clanId());
+            if (c.uuid() != null && !c.uuid().isEmpty()) m.put("uuid", c.uuid());
             m.put("name", c.name());
             m.put("text", c.text());
             m.put("at", c.createdAt());

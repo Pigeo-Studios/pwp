@@ -54,6 +54,8 @@ public final class CoreUiFixtures {
     public static void registerAll() {
         // макеты «Сообщества» (docs/ui-mocks/community.md) — до выбора варианта владельцем
         com.pwp.coreclient.gui.devtest.mock.CommunityMockScreen.register();
+        // чат PWP (волна 3): строки всех каналов и строка ввода с плашкой канала
+        ChatPreviewScreen.register();
         // админ-панель с фикстурами всех вкладок (лобби/матч/карта), без пакетов
         UiGallery.register(
                 "core.admin_panel",

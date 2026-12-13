@@ -24,7 +24,9 @@ public class PacketHandler {
     // (05.12.2026): «Соц-3» — ClanData.Mute/Motd/Settings/ApplyNote и ClanAdmin.Act в конце; старый клиент их не
     // шлёт — версия та же
     // 21 (11.12.2026): персонал — StaffData.Run в конце (панель F6 «Персонал», docs/STAFF_PLAN.md)
-    private static final String PROTOCOL_VERSION = "21";
+    // 22 (13.12.2026): чат PWP — ChatNet.Line (строка чата структурой) и ChatNet.Say (канал строки ввода) в конце;
+    // старый клиент не знает Line — версия выше
+    private static final String PROTOCOL_VERSION = "22";
     public static final SimpleChannel INSTANCE = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(CoreClientMod.MODID, "network"),
             () -> PROTOCOL_VERSION,
@@ -405,6 +407,14 @@ public class PacketHandler {
                         com.pwp.coreclient.network.data.ClanData.Emblem.class,
                         com.pwp.coreclient.network.data.ClanData.Emblem::encode,
                         com.pwp.coreclient.network.data.ClanData.Emblem::decode)
+                .s2c(
+                        com.pwp.coreclient.chat.ChatNet.Line.class,
+                        com.pwp.coreclient.chat.ChatNet.Line::encode,
+                        com.pwp.coreclient.chat.ChatNet.Line::decode)
+                .c2s(
+                        com.pwp.coreclient.chat.ChatNet.Say.class,
+                        com.pwp.coreclient.chat.ChatNet.Say::encode,
+                        com.pwp.coreclient.chat.ChatNet.Say::decode)
                 .nextId();
     }
 }

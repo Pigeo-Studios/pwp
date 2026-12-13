@@ -1,0 +1,625 @@
+{
+  "providers": [
+    {
+      "type": "bitmap",
+      "file": "pwpwarfare:gui/kits/none.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue000"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwp_cosmetics:patch/medic_1.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue100"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwp_cosmetics:patch/medic_2.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue101"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwp_cosmetics:patch/logi_1.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue102"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwp_cosmetics:patch/logi_2.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue103"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwp_cosmetics:patch/lead_1.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue104"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwp_cosmetics:patch/lead_2.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue105"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwp_cosmetics:patch/shield.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue106"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwp_cosmetics:patch/star.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue107"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwp_cosmetics:patch/flag.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue108"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwp_cosmetics:patch/beta.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue109"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwp_cosmetics:patch/ny_tree.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue10a"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwp_cosmetics:patch/ny_snowflake.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue10b"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwp_cosmetics:patch/ny_gift.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue10c"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwp_cosmetics:patch/ny_star.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue10d"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwp_cosmetics:patch/medic_3.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue10e"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwp_cosmetics:patch/logi_3.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue10f"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwp_cosmetics:patch/lead_3.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue110"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwp_cosmetics:patch/at_1.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue111"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwp_cosmetics:patch/at_2.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue112"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwp_cosmetics:patch/at_3.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue113"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwp_cosmetics:patch/aa_1.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue114"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwp_cosmetics:patch/build_1.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue115"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwp_cosmetics:patch/build_2.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue116"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwp_cosmetics:patch/build_3.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue117"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwp_cosmetics:patch/fob_1.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue118"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwp_cosmetics:patch/fob_2.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue119"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwp_cosmetics:patch/fob_3.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue11a"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwp_cosmetics:patch/rally_1.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue11b"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwp_cosmetics:patch/defend_1.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue11c"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwp_cosmetics:patch/defend_2.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue11d"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwp_cosmetics:patch/defend_3.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue11e"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwp_cosmetics:patch/capture_1.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue11f"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwp_cosmetics:patch/capture_2.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue120"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwp_cosmetics:patch/capture_3.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue121"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwp_cosmetics:patch/transport_1.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue122"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwp_cosmetics:patch/transport_2.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue123"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwp_cosmetics:patch/crew_1.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue124"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwp_cosmetics:patch/crew_2.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue125"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwp_cosmetics:patch/crew_3.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue126"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwp_cosmetics:patch/marks_1.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue127"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwp_cosmetics:patch/streak_1.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue128"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwp_cosmetics:patch/streak_2.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue129"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwp_cosmetics:patch/days_1.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue12a"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwp_cosmetics:patch/days_2.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue12b"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwp_cosmetics:patch/days_3.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue12c"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwp_cosmetics:patch/hours_1.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue12d"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwp_cosmetics:patch/hours_2.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue12e"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwp_cosmetics:patch/allroles.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue12f"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwp_cosmetics:patch/dove.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue130"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwpwarfare:gui/kits/rifleman.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue200"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwpwarfare:gui/kits/assault.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue201"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwpwarfare:gui/kits/officer.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue202"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwpwarfare:gui/kits/medic.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue203"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwpwarfare:gui/kits/grenadier.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue204"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwpwarfare:gui/kits/lat.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue205"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwpwarfare:gui/kits/hat.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue206"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwpwarfare:gui/kits/lmg.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue207"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwpwarfare:gui/kits/hmg.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue208"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwpwarfare:gui/kits/marksman.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue209"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwpwarfare:gui/kits/sniper.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue20a"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwpwarfare:gui/kits/sapper.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue20b"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwpwarfare:gui/kits/scout.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue20c"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwpwarfare:gui/kits/anti_air.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue20d"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwpwarfare:gui/kits/drone_operator.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue20e"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwpwarfare:gui/kits/mechanic.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue20f"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwpwarfare:gui/kits/mechanic_officer.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue210"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwpwarfare:gui/kits/pilot.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue211"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "pwpwarfare:gui/kits/pilot_officer.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "\ue212"
+      ]
+    }
+  ]
+}

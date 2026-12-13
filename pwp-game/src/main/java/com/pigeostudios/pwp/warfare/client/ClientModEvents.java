@@ -97,6 +97,11 @@ public class ClientModEvents {
                 com.pigeostudios.pwp.warfare.network.ClientDataHandler::handleData);
         // экран итогов (этап 5 беты): вклад, лучшие по ролям, отсчёт до лобби
         MatchEndClient.init();
+        // чат PWP (pwp-core ClientChat): канал «отряд» в Tab — только когда есть свой отряд
+        com.pwp.coreclient.chat.ClientChat.squadProbe = () -> {
+            var p = net.minecraft.client.Minecraft.getInstance().player;
+            return p != null && ClientData.mySquad(p.getGameProfile().getName()) != null;
+        };
         // Тест-стенд UI (/pwpui): фикстуры экранов warfare — только в dev или с -Dpwp.uitest=true
         if (com.pwp.coreclient.gui.devtest.UiGallery.enabled()) {
             com.pigeostudios.pwp.warfare.client.gui.devtest.WarfareUiFixtures.registerAll();

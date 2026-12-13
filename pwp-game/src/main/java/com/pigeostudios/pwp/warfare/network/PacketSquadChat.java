@@ -1,18 +1,17 @@
 package com.pigeostudios.pwp.warfare.network;
 
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
+import com.pwp.api.chat.ChatChannel;
 import com.pwp.api.util.PlayerFeedback;
+import com.pwp.coreserver.chat.ChatLines;
 import java.util.List;
 import java.util.function.Supplier;
-import net.minecraft.ChatFormatting;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.network.NetworkEvent.Context;
 
-// Пакет чата: общий (ALL), командный (TEAM) и отрядный (SQUAD)
-// Позволяет игрокам общаться в различных каналах
+// Маршрут чата матча: общий (ALL), командный (TEAM) и отрядный (SQUAD). Сам пакет — старый путь (не шлётся
+// клиентом с волны 3: строка ввода и чат меню K шлют ChatNet.Say), оставлен ради порядка регистрации канала.
 public class PacketSquadChat {
     private final String message;
     private final int mode;
@@ -41,72 +40,52 @@ public class PacketSquadChat {
         ctx.get().setPacketHandled(true);
     }
 
-    // Отправляет сообщение в соответствующий канал: mode 0-ALL, 1-TEAM, 2-SQUAD
+    /** Строка ввода (Tab-канал, {@code ChatNet.Say}) → тот же маршрут. */
+    public static void route(ServerPlayer sender, String message, ChatChannel channel) {
+        processChat(sender, message, channel == ChatChannel.TEAM ? 1 : channel == ChatChannel.SQUAD ? 2 : 0);
+    }
+
+    /** Отряд отправителя (по нику) или null. */
+    public static WarfareWorldData.Squad squadOf(ServerPlayer p) {
+        WarfareWorldData data = WarfareWorldData.get(p.serverLevel().getServer().overworld());
+        String name = p.getScoreboardName();
+        for (WarfareWorldData.Squad s : data.squadRegistry.squads) {
+            if (s.members.contains(name)) return s;
+        }
+        return null;
+    }
+
+    // Отправляет сообщение в соответствующий канал: mode 0-ALL, 1-TEAM, 2-SQUAD. Кому — как раньше; строка —
+    // структурой через ChatLines (pwp-core): клиент сам рисует аватарку, плашку канала, тег и ник цветом стороны.
     public static void processChat(ServerPlayer sender, String message, int mode) {
         // антиспам и фильтр мата — единая точка для всех каналов (этап 10c, pwp-core ChatGuard)
         message = com.pwp.coreserver.community.ChatGuard.filter(sender, message);
         if (message == null) return;
         com.pigeostudios.pwp.warfare.server.AfkTicker.touch(sender);
-        String senderName = sender.getScoreboardName();
-        // «[TAG] Ник» — тег клана в чате, как в Squad (кланы, docs/SOCIAL_PLAN.md)
-        MutableComponent shownName = Component.empty()
-                .withStyle(ChatFormatting.WHITE)
-                .append(com.pwp.coreserver.social.ClanService.taggedName(sender.getUUID(), senderName))
-                .append(": ");
         String senderTeam = sender.getTeam() != null ? sender.getTeam().getName() : "NEUTRAL";
         // без команды (лобби, только что зашёл) командного канала нет — пишем в общий, а не отказываем
         if (senderTeam.equals("NEUTRAL") && mode == 1) mode = 0;
         if (mode == 0) {
-            MutableComponent formattedMessage = Component.translatable("pwpwarfare.chat.prefix.all")
-                    .withStyle(ChatFormatting.LIGHT_PURPLE)
-                    .append(shownName.copy())
-                    .append(Component.literal(message).withStyle(ChatFormatting.LIGHT_PURPLE));
             // кто заблокировал отправителя (друзья, docs/SOCIAL_PLAN.md §6.2), его строк не видит
             for (ServerPlayer p : List.copyOf(sender.server.getPlayerList().getPlayers())) {
-                if (!blocked(p, sender)) p.sendSystemMessage(formattedMessage);
+                if (!blocked(p, sender)) ChatLines.send(p, ChatChannel.ALL, sender, message);
             }
         } else if (mode == 1) {
-            if (senderTeam.equals("NEUTRAL")) {
-                PlayerFeedback.deny(sender, "pwpwarfare.chat.no_team");
-                return;
-            }
-
-            MutableComponent formattedMessage = Component.translatable("pwpwarfare.chat.prefix.team")
-                    .withStyle(ChatFormatting.BLUE)
-                    .append(shownName.copy())
-                    .append(Component.literal(message).withStyle(ChatFormatting.BLUE));
-
             for (ServerPlayer p : sender.server.getPlayerList().getPlayers()) {
                 if (p.getTeam() != null && p.getTeam().getName().equalsIgnoreCase(senderTeam) && !blocked(p, sender)) {
-                    p.sendSystemMessage(formattedMessage);
+                    ChatLines.send(p, ChatChannel.TEAM, sender, message);
                 }
             }
         } else if (mode == 2) {
-            WarfareWorldData data =
-                    WarfareWorldData.get(sender.serverLevel().getServer().overworld());
-            WarfareWorldData.Squad playerSquad = null;
-
-            for (WarfareWorldData.Squad s : data.squadRegistry.squads) {
-                if (s.members.contains(senderName)) {
-                    playerSquad = s;
-                    break;
-                }
-            }
-
+            WarfareWorldData.Squad playerSquad = squadOf(sender);
             if (playerSquad == null) {
                 PlayerFeedback.deny(sender, "pwpwarfare.chat.no_squad");
                 return;
             }
-
-            MutableComponent formattedMessage = Component.translatable("pwpwarfare.chat.prefix.squad")
-                    .withStyle(ChatFormatting.GREEN)
-                    .append(shownName.copy())
-                    .append(Component.literal(message).withStyle(ChatFormatting.GREEN));
-
             for (String memberName : playerSquad.members) {
                 ServerPlayer member = sender.server.getPlayerList().getPlayerByName(memberName);
                 if (member != null && !blocked(member, sender)) {
-                    member.sendSystemMessage(formattedMessage);
+                    ChatLines.send(member, ChatChannel.SQUAD, sender, message);
                 }
             }
         }

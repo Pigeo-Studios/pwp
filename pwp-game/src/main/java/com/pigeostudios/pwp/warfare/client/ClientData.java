@@ -16,7 +16,6 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.Component;
 
 // Центральное хранилище клиентских данных, синхронизируемых с сервером
 // Содержит информацию об игроках, отрядах, точках захвата, хабах и маркерах
@@ -158,7 +157,6 @@ public class ClientData {
     public static long deployToggleClosedAt = 0L;
 
     public static int downedBleedoutDuration = 0;
-    public static List<Component> menuChatHistory = new ArrayList<>();
     public static List<ClientData.CaptureNotification> captureNotifications = new CopyOnWriteArrayList<>();
     public static Map<Integer, VehicleStatus> vehicleStatuses = new ConcurrentHashMap<>();
 
@@ -182,13 +180,6 @@ public class ClientData {
             mapScale = Math.max(0.5, mapScale / zoomFactor);
         } else {
             mapScale = Math.min(maxScaleLimit, mapScale * zoomFactor);
-        }
-    }
-
-    public static void addChatMessage(Component msg) {
-        menuChatHistory.add(0, msg);
-        if (menuChatHistory.size() > 50) {
-            menuChatHistory.remove(menuChatHistory.size() - 1);
         }
     }
 

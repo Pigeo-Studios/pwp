@@ -432,20 +432,29 @@ public final class ClanService {
             if (d == null) return;
             long id = d.get("id").getAsLong();
             SENT.add(id);
-            deliver(p.server, i.clanId(), Component.translatable("pwp_core.clan.chat.line", i.tag(), name, text));
+            for (ServerPlayer m : members(p.server, i.clanId()))
+                com.pwp.coreserver.chat.ChatLines.send(m, com.pwp.api.chat.ChatChannel.CLAN, online(p), text);
         });
     }
 
-    /** Строку чата клана (из ленты core) — в текст: обычная, из Discord ({@code ds}) или событие клана ({@code sys}). */
-    static Component line(String tag, String source, String name, String text) {
-        if ("sys".equals(source)) {
-            // «вид|кто|кого|число» — ClanRepository.history
-            return com.pwp.api.social.ClanFeedText.ofLine(text).copy().withStyle(ChatFormatting.GOLD);
+    /** Событие клана из ленты core ({@code sys}: «вид|кто|кого|число», {@code ClanRepository.history}) — системной строкой. */
+    static Component eventLine(String text) {
+        return com.pwp.api.social.ClanFeedText.ofLine(text).copy().withStyle(ChatFormatting.GOLD);
+    }
+
+    /** Свой автор мог выйти, пока core отвечал: строку всё равно доставить (без ссылки на ушедшего — тот же объект). */
+    private static ServerPlayer online(ServerPlayer p) {
+        ServerPlayer o = p.server.getPlayerList().getPlayer(p.getUUID());
+        return o != null ? o : p;
+    }
+
+    private static List<ServerPlayer> members(MinecraftServer server, long clanId) {
+        List<ServerPlayer> out = new ArrayList<>();
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+            Info i = INFO.get(p.getUUID());
+            if (i != null && i.clanId() == clanId) out.add(p);
         }
-        // из Discord — свой мат-фильтр сервера ещё раз (бот чистит, но правила сервера — здесь)
-        String shown = "ds".equals(source) ? ChatGuard.mask(text) : text;
-        return Component.translatable(
-                "ds".equals(source) ? "pwp_core.clan.chat.line_ds" : "pwp_core.clan.chat.line", tag, name, shown);
+        return out;
     }
 
     private static void deliver(MinecraftServer server, long clanId, Component line) {
@@ -488,14 +497,33 @@ public final class ClanService {
                 long id = m.get("id").getAsLong();
                 if (SENT.remove(id)) continue;
                 long clanId = m.get("clanId").getAsLong();
-                String tag = "";
+                Info clan = null;
                 for (Info i : INFO.values()) {
                     if (i.clanId() == clanId) {
-                        tag = i.tag();
+                        clan = i;
                         break;
                     }
                 }
-                deliver(server, clanId, line(tag, str(m, "source"), str(m, "name"), str(m, "text")));
+                String source = str(m, "source");
+                if ("sys".equals(source)) {
+                    // события клана — системная строка игры, ванильная
+                    deliver(server, clanId, eventLine(str(m, "text")));
+                    continue;
+                }
+                // строка игрока с другого сервера или из Discord — структурой, как свои (волна 3); из Discord — свой
+                // мат-фильтр сервера ещё раз (бот чистит, но правила сервера — здесь)
+                boolean ds = "ds".equals(source);
+                String text = ds ? ChatGuard.mask(str(m, "text")) : str(m, "text");
+                UUID from = ds ? null : parseUuid(str(m, "uuid"));
+                for (ServerPlayer to : members(server, clanId))
+                    com.pwp.coreserver.chat.ChatLines.sendRemote(
+                            to,
+                            com.pwp.api.chat.ChatChannel.CLAN,
+                            from,
+                            str(m, "name"),
+                            text,
+                            clan,
+                            ds ? com.pwp.coreclient.chat.ChatNet.FLAG_DISCORD : 0);
             }
             if (SENT.size() > 500) SENT.clear();
         });
@@ -504,5 +532,15 @@ public final class ClanService {
     static String str(JsonObject o, String k) {
         JsonElement e = o == null ? null : o.get(k);
         return e != null && e.isJsonPrimitive() ? e.getAsString() : "";
+    }
+
+    /** uuid из ленты core; битый/пустой — null (строка без профиля по клику). */
+    static UUID parseUuid(String s) {
+        if (s == null || s.length() != 36) return null;
+        try {
+            return UUID.fromString(s);
+        } catch (IllegalArgumentException e) {
+            return null; // заведомо битый ввод: строка просто без uuid
+        }
     }
 }

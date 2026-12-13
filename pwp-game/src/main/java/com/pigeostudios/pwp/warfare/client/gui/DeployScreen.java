@@ -19,7 +19,6 @@ import com.pigeostudios.pwp.warfare.network.PacketRequestCMD;
 import com.pigeostudios.pwp.warfare.network.PacketRequestKitMenu;
 import com.pigeostudios.pwp.warfare.network.PacketRespawnRequest;
 import com.pigeostudios.pwp.warfare.network.PacketSelectKit;
-import com.pigeostudios.pwp.warfare.network.PacketSquadChat;
 import com.pigeostudios.pwp.warfare.squad.SquadPackets;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import com.pwp.coreclient.gui.components.PWPContextMenu;
@@ -59,7 +58,7 @@ import net.minecraft.world.item.ItemStack;
  * без магических координат; затемнение мира — UIBackdrop, панели — стекло.
  *
  * <p>Логика прежняя: те же пакеты (PacketSelectKit/PacketRespawnRequest/SquadPackets.Create/
- * PacketSquadChat/PacketRequestCMD/маркеры и пути) с теми же аргументами в тех же случаях.
+ * ChatNet.Say/PacketRequestCMD/маркеры и пути) с теми же аргументами в тех же случаях.
  */
 public class DeployScreen extends Screen implements com.pwp.coreclient.ui.ScreenScale.Dense {
     private static final int TAB_TEAMS = 0;
@@ -67,7 +66,6 @@ public class DeployScreen extends Screen implements com.pwp.coreclient.ui.Screen
     private static final int TAB_RULES = 2;
     private static final String[] TAB_KEYS = {"teams", "deploy", "rules"};
     private static final WarfareIcon[] TAB_ICONS = {WarfareIcon.TEAM, WarfareIcon.DEPLOY, WarfareIcon.RULES};
-    private static final String[] CHAT_CHANNELS = {"ALL", "TEAM", "SQD"};
 
     /** Вся геометрия экрана на текущий размер. */
     private record Layout(
@@ -129,7 +127,6 @@ public class DeployScreen extends Screen implements com.pwp.coreclient.ui.Screen
     private EditBox squadInput, chatInput;
     private int mySquadId = -1;
     private int lastSquadCount;
-    private String chatChannel = "ALL";
 
     String selectedSpawn = "";
     String selectedKit = "Rifleman";
@@ -1256,25 +1253,19 @@ public class DeployScreen extends Screen implements com.pwp.coreclient.ui.Screen
         g.enableScissor(history.x(), history.y(), history.right(), history.bottom());
         int y = history.y();
         // строки чата переносятся по словам (как у Squad), не режутся «…»; рисуются только целые строки
+        // одна история с ванильным чатом (ClientChat, волна 3): строка — со своими цветами, аватаркой и тегом
+        java.util.List<Component> chatLines = com.pwp.coreclient.chat.ClientChat.history();
         outer:
-        for (int ci = 0; ci < ClientData.menuChatHistory.size(); ci++) {
-            Component msg = ClientData.menuChatHistory.get(ci);
-            for (String line : com.pigeostudios.pwp.warfare.client.gui.deploy.DeployText.lines(
-                    font, msg, Math.max(1, history.w()), 0)) {
+        for (int ci = 0; ci < chatLines.size(); ci++) {
+            Component msg = chatLines.get(ci);
+            for (net.minecraft.util.FormattedCharSequence line : font.split(msg, Math.max(1, history.w()))) {
                 if (y + font.lineHeight > history.bottom()) break outer;
-                UIDraw.text(
-                        g,
-                        font,
-                        Component.literal(line).withStyle(msg.getStyle()),
-                        history.x(),
-                        y,
-                        UIDraw.fade(PWPTheme.Text.MUTED, o),
-                        false);
+                g.drawString(font, line, history.x(), y, UIDraw.fade(PWPTheme.Text.MUTED, o), false);
                 y += font.lineHeight + 1;
             }
         }
         g.disableScissor();
-        // канал: ALL / TEAM / SQD — цвет по каналу, клик переключает
+        // канал — тот же, что у строки ввода T (ClientChat): цвет по каналу, клик или Tab — следующий
         int chColor = channelColor();
         float chH = hover.get("channel", channel.contains(mx, my));
         UIDraw.rect(g, channel, UIDraw.fade(Colors.withAlpha(chColor, WTheme.PILL_ALPHA + Math.round(0x30 * chH)), o));
@@ -1485,21 +1476,18 @@ public class DeployScreen extends Screen implements com.pwp.coreclient.ui.Screen
 
     private Rect channelRect(Rect input) {
         int w = 0;
-        for (String c : CHAT_CHANNELS) {
-            w = Math.max(
-                    w, font.width(Component.translatable("gui.pwpwarfare.deploy.chat.channel." + c.toLowerCase())));
+        for (com.pwp.api.chat.ChatChannel c : com.pwp.api.chat.ChatChannel.values()) {
+            if (c.selectable()) w = Math.max(w, font.width(com.pwp.coreclient.chat.ClientChat.label(c)));
         }
         return input.left(Math.min(input.w() / 2, w + 2 * Spacing.XS));
     }
 
     private Component channelLabel() {
-        return Component.translatable("gui.pwpwarfare.deploy.chat.channel." + chatChannel.toLowerCase());
+        return com.pwp.coreclient.chat.ClientChat.label(com.pwp.coreclient.chat.ClientChat.channel());
     }
 
     private int channelColor() {
-        return chatChannel.equals("ALL")
-                ? PWPTheme.Text.MUTED
-                : (chatChannel.equals("TEAM") ? PWPTheme.Colors.INFO : WTheme.STATUS_OK);
+        return com.pwp.coreclient.chat.ClientChat.color(com.pwp.coreclient.chat.ClientChat.channel());
     }
 
     /** EditBox без рамки внутри нарисованного поля: текст по вертикальному центру. */
@@ -2158,8 +2146,7 @@ public class DeployScreen extends Screen implements com.pwp.coreclient.ui.Screen
                 // переключатель канала чата
                 Rect input = l.chat().bottomStrip(WTheme.FIELD_H).inset(Spacing.XXS, 0, Spacing.XXS, Spacing.XXS);
                 if (channelRect(input).contains(mx, my)) {
-                    int chIdx = java.util.Arrays.asList(CHAT_CHANNELS).indexOf(chatChannel);
-                    chatChannel = CHAT_CHANNELS[(chIdx + 1) % CHAT_CHANNELS.length];
+                    if (!preview) com.pwp.coreclient.chat.ClientChat.cycle();
                     return true;
                 }
             }
@@ -2467,11 +2454,17 @@ public class DeployScreen extends Screen implements com.pwp.coreclient.ui.Screen
             createSquad();
             return true;
         }
+        // Tab в поле чата — следующий канал, как в ванильном чате (строка с «/» — без переключения)
+        if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_TAB
+                && chatInput.isFocused()
+                && com.pwp.api.chat.ChatChannel.tabSwitches(chatInput.getValue())) {
+            if (!preview) com.pwp.coreclient.chat.ClientChat.cycle();
+            return true;
+        }
         if (key == 257 && chatInput.isFocused()) {
             String msg = chatInput.getValue().trim();
             if (!msg.isEmpty()) {
-                int mode = chatChannel.equals("TEAM") ? 1 : (chatChannel.equals("SQD") ? 2 : 0);
-                send(new PacketSquadChat(msg, mode));
+                if (!preview) com.pwp.coreclient.chat.ClientChat.say(msg);
                 chatInput.setValue("");
             }
             chatInput.setFocused(false);

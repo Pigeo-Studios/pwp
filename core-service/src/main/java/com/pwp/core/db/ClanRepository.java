@@ -81,8 +81,11 @@ public final class ClanRepository {
             long id, long clanId, String tag, String clanName, String uuid, String name, String kind, String byName,
             long createdAt, String message) {}
 
-    /** Сообщение чата клана; {@code source} — пусто (игра) или {@code ds} (из Discord). */
-    public record Chat(long id, long clanId, String name, String text, long createdAt, String source) {}
+    /**
+     * Сообщение чата клана; {@code source} — пусто (игра) или {@code ds} (из Discord); {@code uuid} — автора (пусто у
+     * событий и строк из Discord) — аватарка и профиль по клику в игре.
+     */
+    public record Chat(long id, long clanId, String uuid, String name, String text, long createdAt, String source) {}
 
     public static final String INVITE = "invite";
     public static final String APPLY = "apply";
@@ -902,7 +905,7 @@ public final class ClanRepository {
 
     private static Chat chat(ResultSet rs) throws SQLException {
         return new Chat(
-                rs.getLong("id"), rs.getLong("clan_id"), rs.getString("name"), rs.getString("text"),
+                rs.getLong("id"), rs.getLong("clan_id"), rs.getString("uuid"), rs.getString("name"), rs.getString("text"),
                 rs.getLong("created_at"), rs.getString("source"));
     }
 

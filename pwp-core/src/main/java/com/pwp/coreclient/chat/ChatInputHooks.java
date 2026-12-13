@@ -1,0 +1,93 @@
+package com.pwp.coreclient.chat;
+
+import com.pwp.api.chat.ChatChannel;
+import com.pwp.coreclient.gui.theme.PWPTheme;
+import com.pwp.coreclient.mixin.ChatScreenAccessor;
+import com.pwp.coreclient.social.ClientClan;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.network.chat.Component;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.ClientChatEvent;
+import net.minecraftforge.client.event.ClientChatReceivedEvent;
+import net.minecraftforge.client.event.ScreenEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import org.lwjgl.glfw.GLFW;
+
+/**
+ * Строка ввода ванильного чата (T): плашка канала слева от поля, Tab — следующий канал (строка с «/» — ванильное
+ * дополнение команд), Enter — в выбранный канал ({@link ClientChat#say}). Системные строки игры — в общую историю.
+ */
+@Mod.EventBusSubscriber(
+        modid = com.pwp.api.PwpCoreMod.MODID,
+        value = Dist.CLIENT,
+        bus = Mod.EventBusSubscriber.Bus.FORGE)
+public final class ChatInputHooks {
+    private ChatInputHooks() {}
+
+    /** Плашка одной ширины на все каналы: поле не прыгает при Tab. */
+    static int plateWidth(Font font) {
+        int w = 0;
+        for (ChatChannel ch : ChatChannel.values()) {
+            if (ch.selectable()) w = Math.max(w, font.width(ClientChat.label(ch)));
+        }
+        return w + 8;
+    }
+
+    @SubscribeEvent
+    public static void onInit(ScreenEvent.Init.Post e) {
+        if (!(e.getScreen() instanceof ChatScreen cs)) return;
+        EditBox input = ((ChatScreenAccessor) cs).pwp$input();
+        if (input == null) return;
+        int pw = plateWidth(Minecraft.getInstance().font);
+        input.setX(4 + pw);
+        input.setWidth(cs.width - 4 - pw);
+        // клан канала ещё не знаем (экран «Клан» не открывали) — спросить, к следующему Tab он будет
+        if (!ClientClan.state().loaded()) ClientClan.request();
+    }
+
+    @SubscribeEvent
+    public static void onRender(ScreenEvent.Render.Post e) {
+        if (!(e.getScreen() instanceof ChatScreen cs)) return;
+        drawPlate(e.getGuiGraphics(), Minecraft.getInstance().font, cs.height, ClientChat.channel());
+    }
+
+    /** Плашка канала у низа экрана (её же рисует галерея {@code core.chat.input}). */
+    public static void drawPlate(GuiGraphics g, Font font, int height, ChatChannel ch) {
+        int pw = plateWidth(font);
+        int color = ClientChat.color(ch);
+        int x0 = 2, y0 = height - 14, x1 = 2 + pw, y1 = height - 2;
+        g.fill(x0, y0, x1, y1, PWPTheme.Colors.withAlpha(color, 0x55));
+        g.fill(x0, y1 - 1, x1, y1, color);
+        Component label = ClientChat.label(ch);
+        g.drawString(font, label, x0 + (pw - font.width(label)) / 2, height - 11, PWPTheme.Text.BODY, false);
+    }
+
+    @SubscribeEvent
+    public static void onKey(ScreenEvent.KeyPressed.Pre e) {
+        if (e.getKeyCode() != GLFW.GLFW_KEY_TAB || !(e.getScreen() instanceof ChatScreen cs)) return;
+        EditBox input = ((ChatScreenAccessor) cs).pwp$input();
+        if (input == null || !ChatChannel.tabSwitches(input.getValue())) return;
+        ClientChat.cycle();
+        e.setCanceled(true);
+    }
+
+    /** Enter в ванильном чате: не ванильный пакет чата, а «сказать» в выбранный канал. */
+    @SubscribeEvent
+    public static void onSend(ClientChatEvent e) {
+        String msg = e.getMessage();
+        if (msg == null || msg.isBlank() || msg.startsWith("/")) return;
+        e.setCanceled(true);
+        ClientChat.say(msg);
+    }
+
+    /** Ванильные (системные) строки — в общую историю, её рисует чат меню K. */
+    @SubscribeEvent
+    public static void onReceived(ClientChatReceivedEvent e) {
+        if (e.getMessage() != null) ClientChat.remember(e.getMessage());
+    }
+}

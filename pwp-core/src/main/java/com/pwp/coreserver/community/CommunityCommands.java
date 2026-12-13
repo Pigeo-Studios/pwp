@@ -234,8 +234,14 @@ public final class CommunityCommands {
                 .withStyle(ChatFormatting.RED)
                 .append(Component.literal(" " + name + ": ").withStyle(ChatFormatting.WHITE))
                 .append(Component.literal(text).withStyle(ChatFormatting.GOLD));
+        // персоналу — строкой чата PWP (канал «персонал», волна 3); консоли — текстом
+        ServerPlayer from = src.getPlayer();
         for (ServerPlayer p : src.getServer().getPlayerList().getPlayers()) {
-            if (PwpPermissions.has(p, StaffPerm.CHAT_STAFF)) p.sendSystemMessage(line);
+            if (!PwpPermissions.has(p, StaffPerm.CHAT_STAFF)) continue;
+            if (from != null) com.pwp.coreserver.chat.ChatLines.send(p, com.pwp.api.chat.ChatChannel.STAFF, from, text);
+            else
+                com.pwp.coreserver.chat.ChatLines.sendRemote(
+                        p, com.pwp.api.chat.ChatChannel.STAFF, null, name, text, null, 0);
         }
         src.getServer().sendSystemMessage(line);
         return 1;
