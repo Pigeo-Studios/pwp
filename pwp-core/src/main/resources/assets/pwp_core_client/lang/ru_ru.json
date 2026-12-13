@@ -1795,6 +1795,7 @@
   "pwp_core.lobby.sheet.mine": "Ваш голос",
   "pwp_core.lobby.sheet.leading": "Лидирует",
   "pwp_core.lobby.sheet.pick": "Выберите вариант",
+  "pwp_core.lobby.sheet.tie": "Ничья — решит жребий",
   "pwp_core.lobby.sheet.done": "Выбрано",
     "pwp_core.hub.social.title": "Сообщество",
     "pwp_core.hub.social.desc": "Пати, клан и друзья одним списком: кто где, позвать, написать, ответить на приглашения",

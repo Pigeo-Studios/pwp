@@ -1795,6 +1795,7 @@
   "pwp_core.lobby.sheet.mine": "Your vote",
   "pwp_core.lobby.sheet.leading": "Leading",
   "pwp_core.lobby.sheet.pick": "Pick an option",
+  "pwp_core.lobby.sheet.tie": "Tie: random pick",
   "pwp_core.lobby.sheet.done": "Chosen",
     "pwp_core.hub.social.title": "Community",
     "pwp_core.hub.social.desc": "Party, clan and friends in one list: who is where, invite, message, answer invites",

@@ -5,7 +5,6 @@ import com.pwp.api.match.Seeding;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Random;
 import java.util.Set;
@@ -113,24 +112,6 @@ public final class LayerPool {
             if (!warm.isEmpty()) return warm;
         }
         return votable(base, r);
-    }
-
-    /**
-     * Победитель голосования: больше всего голосов; ничья — раньше предложенный; голосов нет — первый вариант.
-     * null — вариантов нет.
-     */
-    public static String winner(Map<String, Integer> counts, List<String> offered) {
-        String best = null;
-        int bestVotes = 0;
-        for (String id : offered) {
-            int v = counts.getOrDefault(id, 0);
-            if (v > bestVotes) {
-                best = id;
-                bestVotes = v;
-            }
-        }
-        if (best != null) return best;
-        return offered.isEmpty() ? null : offered.get(0);
     }
 
     /** История: новый слой первым, без повторов подряд в списке, не длиннее {@link #HISTORY}. */

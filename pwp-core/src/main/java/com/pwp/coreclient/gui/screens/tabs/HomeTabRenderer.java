@@ -599,7 +599,9 @@ public class HomeTabRenderer implements LobbyTabView {
     /** Лидер голосования: режим — подписью режима, карта и фракции — как пришли. */
     private Component leadingLabel(String raw) {
         if (state.phase == LobbyStatePacket.PHASE_MODE_VOTE) return Component.literal(VoteTabRenderer.modeLabel(raw));
-        return Component.literal(raw);
+        // сервер шлёт id слоя — игроку имя карты (раньше на «Главной» было «лидирует takmachka_raas»)
+        String map = VoteTabRenderer.leadingMapName(state);
+        return Component.literal(map != null ? map : raw);
     }
 
     private Component leadersLive() {

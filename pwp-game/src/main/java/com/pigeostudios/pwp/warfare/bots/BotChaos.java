@@ -56,10 +56,12 @@ final class BotChaos {
                 String[] modes = LobbyMod.modeChoices();
                 if (modes.length > 0) LobbyMod.voteMode(bot.getUUID(), modes[RANDOM.nextInt(modes.length)]);
             } else if (factions && !FactionVotingManager.hasVoted(bot.getUUID())) {
-                var choices = FactionVotingManager.choices();
-                if (choices.size() >= 6) {
+                var cols = FactionVotingManager.columns();
+                if (!cols.team1().isEmpty() && !cols.team2().isEmpty()) {
                     FactionVotingManager.vote(
-                            bot.getUUID(), choices.get(RANDOM.nextInt(3)), choices.get(3 + RANDOM.nextInt(3)));
+                            bot.getUUID(),
+                            cols.team1().get(RANDOM.nextInt(cols.team1().size())),
+                            cols.team2().get(RANDOM.nextInt(cols.team2().size())));
                 }
             }
         }
