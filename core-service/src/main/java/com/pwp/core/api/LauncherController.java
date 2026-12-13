@@ -407,6 +407,17 @@ public class LauncherController {
             }
             Map<String, Object> out = new HashMap<>();
             out.put("kicks", kicks);
+            // муты чата (волна 3): тем же опросом — общие на все серверы и после перезапуска
+            List<String> uuids = new ArrayList<>();
+            for (BanCheckPlayer p : players) if (p.uuid != null && !p.uuid.isEmpty()) uuids.add(p.uuid);
+            List<Map<String, Object>> mutes = new ArrayList<>();
+            try {
+                for (Map.Entry<String, Long> m : ChatMuteController.activeFor(uuids).entrySet())
+                    mutes.add(Map.of("uuid", m.getKey(), "until", m.getValue()));
+            } catch (Exception e) {
+                log.warn("ban-check: муты чата не прочитаны: {}", e.getMessage());
+            }
+            out.put("mutes", mutes);
             if (requireLauncher) {
                 out.put("requireLauncher", true);
                 out.put("launcher", launcher);

@@ -4,6 +4,7 @@ import com.pwp.api.ServerRole;
 import com.pwp.api.chat.ChatFilter;
 import com.pwp.api.chat.ChatRate;
 import com.pwp.api.config.CommunitySettings;
+import com.pwp.api.moderation.ChatMute;
 import com.pwp.api.security.AccessLevel;
 import com.pwp.api.security.PwpPermissions;
 import com.pwp.api.time.GameClock;
@@ -41,10 +42,13 @@ public final class ChatGuard {
         if (message == null) return null;
         Long until = MUTED.get(player.getUUID());
         if (until != null) {
-            long left = until - GameClock.realMillis();
-            if (left > 0) {
+            long now = GameClock.realMillis();
+            if (ChatMute.active(until, now)) {
+                long left = ChatMute.minutesLeft(until, now);
                 player.displayClientMessage(
-                        Component.translatable("pwp_core.chat.muted", Math.max(1, (left + 59_999) / 60_000))
+                        (left < 0
+                                        ? Component.translatable("pwp_core.chat.muted_forever")
+                                        : Component.translatable("pwp_core.chat.muted", left))
                                 .withStyle(ChatFormatting.RED),
                         true);
                 return null;
@@ -85,16 +89,41 @@ public final class ChatGuard {
         return text == null || text.isEmpty() || !filter().apply(text).masked();
     }
 
-    /** Мут чата до момента (настенное время); живёт на этом сервере до рестарта (история — в core). */
+    /**
+     * Муты чата: метка «до» (настенное время, {@link ChatMute}: 0 — навсегда). Источник — core (волна 3): мут общий на
+     * все серверы и переживает перезапуск; сюда его кладёт опрос {@code BanEnforcer} ({@link #syncFromCore}) и сразу —
+     * действие персонала на этом сервере ({@link #apply}).
+     */
     private static final java.util.Map<java.util.UUID, Long> MUTED = new java.util.concurrent.ConcurrentHashMap<>();
+    /** Когда мут/снятие пришли действием: ответ опроса, ушедший раньше записи в core, их не откатывает. */
+    private static final java.util.Map<java.util.UUID, Long> TOUCHED = new java.util.concurrent.ConcurrentHashMap<>();
 
-    public static void mute(java.util.UUID player, int minutes) {
-        MUTED.put(player, GameClock.realMillis() + minutes * 60_000L);
+    static final long SYNC_GRACE_MS = 30_000;
+
+    /** Мут с меткой «до» из core (0 — навсегда) — сразу, не дожидаясь опроса. */
+    public static void apply(java.util.UUID player, long until) {
+        MUTED.put(player, until);
+        TOUCHED.put(player, GameClock.realMillis());
     }
 
-    /** Снять мут чата досрочно (действие персонала «unmute»). */
+    /** Снять мут чата досрочно (действие персонала «unmute»; в core снимает само действие). */
     public static boolean unmute(java.util.UUID player) {
+        TOUCHED.put(player, GameClock.realMillis());
         return MUTED.remove(player) != null;
+    }
+
+    /** Ответ опроса core: у опрошенных игроков мут ровно такой, как в базе (кроме только что тронутых действием). */
+    public static void syncFromCore(
+            java.util.Collection<java.util.UUID> polled, java.util.Map<java.util.UUID, Long> mutes) {
+        long now = GameClock.realMillis();
+        for (java.util.UUID id : polled) {
+            Long touched = TOUCHED.get(id);
+            if (touched != null && now - touched < SYNC_GRACE_MS) continue;
+            TOUCHED.remove(id);
+            Long until = mutes.get(id);
+            if (until != null) MUTED.put(id, until);
+            else MUTED.remove(id);
+        }
     }
 
     public static void forget(ServerPlayer player) {

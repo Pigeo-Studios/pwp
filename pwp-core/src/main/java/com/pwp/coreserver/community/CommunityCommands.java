@@ -126,40 +126,29 @@ public final class CommunityCommands {
                 })));
     }
 
+    /**
+     * {@code /pwpmute <игрок> <минут> [причина]} — то же действие персонала «Мут чата» ({@code StaffActions} «mute»):
+     * мут в базе core, право по сроку, ранг, журнал и история — там (волна 3: один путь мута вместо двух).
+     */
     private static int mute(
             CommandSourceStack src, com.mojang.brigadier.context.CommandContext<CommandSourceStack> ctx, String reason)
             throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         ServerPlayer t = net.minecraft.commands.arguments.EntityArgument.getPlayer(ctx, "player");
         int minutes = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "minutes");
-        String who = t.getGameProfile().getName() + " " + minutes + "m";
-        // срок — тоже право: короткий мут у помощника, долгий — у модератора; старшего по роли не заткнуть
-        StaffPerm perm = StaffPerm.forMute(minutes);
-        boolean self = src.getEntity() != null && src.getEntity().getUUID().equals(t.getUUID());
-        if (!PwpPermissions.has(src, perm)) {
-            src.sendFailure(Component.translatable("pwp_core.admin.error.no_permission"));
-            com.pwp.coreclient.network.data.AdminAudit.recordSource(
-                    src, "chat.mute", who, com.pwp.api.admin.AuditTrail.Result.DENIED, perm.id);
-            return 0;
-        }
-        if (!self && !PwpPermissions.level(src).outranks(PwpPermissions.level(t))) {
-            src.sendFailure(Component.translatable("pwp_core.admin.mod.error.rank"));
-            com.pwp.coreclient.network.data.AdminAudit.recordSource(
-                    src, "chat.mute", who, com.pwp.api.admin.AuditTrail.Result.DENIED, "rank");
-            return 0;
-        }
-        ChatGuard.mute(t.getUUID(), minutes);
-        t.sendSystemMessage(Component.translatable("pwp_core.chat.muted_you", minutes, reason.isEmpty() ? "-" : reason)
-                .withStyle(net.minecraft.ChatFormatting.RED));
-        com.pwp.coreclient.network.data.AdminAudit.recordSource(
-                src,
-                "chat.mute",
-                t.getGameProfile().getName() + " " + minutes + "m",
-                com.pwp.api.admin.AuditTrail.Result.OK,
-                null);
-        src.sendSuccess(
-                () -> Component.translatable(
-                        "pwp_core.chat.muted_ok", t.getGameProfile().getName(), minutes),
-                true);
+        java.util.Map<String, String> args = new java.util.LinkedHashMap<>();
+        args.put("target", t.getGameProfile().getName());
+        args.put("duration", minutes + "m");
+        args.put("reason", reason.isEmpty() ? "-" : reason);
+        com.pwp.api.staff.StaffActions.execute(src, "mute", args, (error, details) -> {
+            if (error == null)
+                src.sendSuccess(
+                        () -> Component.translatable(
+                                "pwp_core.staff.done",
+                                Component.translatable("pwp_core.staff.action.mute"),
+                                t.getGameProfile().getName()),
+                        true);
+            else src.sendFailure(Component.translatable(error));
+        });
         return 1;
     }
 

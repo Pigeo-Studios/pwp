@@ -60,6 +60,11 @@ public final class CoreStaffActions {
         return ERR_CORE;
     }
 
+    /** Право по сроку мута: «навсегда» и мусор (0) — старшее право ({@link StaffPerm#forMute}). */
+    static int muteMinutes(String duration) {
+        return (int) Math.min(Integer.MAX_VALUE, StaffPerm.durationMinutes(duration));
+    }
+
     public static StaffPerm grantPerm(String kind) {
         return switch (kind == null ? "" : kind) {
             case "coins", "xp" -> StaffPerm.GRANT_CURRENCY;
@@ -124,38 +129,65 @@ public final class CoreStaffActions {
                         Component.translatable("pwp_core.staff.notice.warn", ctx.text("reason", "-"))
                                 .withStyle(ChatFormatting.GOLD))));
 
+        // мут чата (волна 3): в базе core — общий на все серверы и после перезапуска; срок как у бана (BanDuration).
+        // Единственный путь мута: панель F6, /staff, кнопка «Мут чата» модерации и /pwpmute идут сюда.
         StaffActions.register(StaffAction.builder("mute", StaffPerm.CHAT_MUTE_SHORT)
                 .player()
-                .field(StaffField.number("minutes", 1, com.pwp.api.security.ModerationInput.MUTE_MINUTES_MAX))
+                .field(StaffField.duration("duration"))
                 .field(StaffField.template("template"))
                 .reason(false)
-                .permFor(a -> StaffPerm.forMute(parse(a.get("minutes"))))
+                .permFor(a -> StaffPerm.forMute(muteMinutes(a.get("duration"))))
                 .handle(ctx -> {
-                    int min = (int) ctx.number("minutes");
-                    return punish(
-                            ctx,
-                            "MUTE",
-                            min,
-                            () -> {
-                                ServerPlayer t = ctx.targetOnline();
-                                if (t != null) ChatGuard.mute(t.getUUID(), min);
-                            },
-                            Component.translatable("pwp_core.chat.muted_you", min, ctx.text("reason", "-"))
-                                    .withStyle(ChatFormatting.RED));
+                    String rank = rankError(ctx);
+                    if (rank != null) return err(rank);
+                    String duration = ctx.str("duration").toLowerCase(Locale.ROOT);
+                    String reason = ctx.text("reason", "-");
+                    long minutes = StaffPerm.durationMinutes(duration);
+                    return ctx.uuidOf(ctx.target()).thenCompose(uuid -> {
+                        if (uuid == null) return err(ERR_PLAYER);
+                        if (!CoreApi.isConfigured()) return err(ERR_CORE);
+                        return CoreApi.chatMute(uuid, duration, reason, ctx.actorUuid())
+                                .thenCompose(r -> {
+                                    String e = coreError(r);
+                                    if (e != null) return err(e);
+                                    JsonObject d = CoreApi.dataObject(r);
+                                    long until = d != null && d.has("until")
+                                            ? d.get("until").getAsLong()
+                                            : 0;
+                                    java.util.UUID id = java.util.UUID.fromString(uuid);
+                                    Component notice = minutes <= 0
+                                            ? Component.translatable("pwp_core.chat.muted_you_forever", reason)
+                                            : Component.translatable("pwp_core.chat.muted_you", minutes, reason);
+                                    return punish(
+                                            ctx,
+                                            "MUTE",
+                                            minutes <= 0 ? null : (int) Math.min(Integer.MAX_VALUE, minutes),
+                                            () -> ChatGuard.apply(id, until),
+                                            notice.copy().withStyle(ChatFormatting.RED));
+                                });
+                    });
                 }));
 
         StaffActions.register(StaffAction.builder("unmute", StaffPerm.CHAT_MUTE_SHORT)
                 .player()
-                .online()
                 .reason(true)
-                .handle(ctx -> {
-                    ServerPlayer t = ctx.targetOnline();
-                    if (t == null) return err(ERR_OFFLINE);
-                    ChatGuard.unmute(t.getUUID());
-                    t.sendSystemMessage(Component.translatable("pwp_core.staff.notice.unmute")
-                            .withStyle(ChatFormatting.GREEN));
-                    return ok();
-                }));
+                .handle(ctx -> ctx.uuidOf(ctx.target()).thenCompose(uuid -> {
+                    if (uuid == null) return err(ERR_PLAYER);
+                    if (!CoreApi.isConfigured()) return err(ERR_CORE);
+                    return CoreApi.chatUnmute(uuid).thenApply(r -> {
+                        String e = coreError(r);
+                        if (e != null) return e;
+                        java.util.UUID id = java.util.UUID.fromString(uuid);
+                        ctx.server().execute(() -> {
+                            ChatGuard.unmute(id);
+                            ServerPlayer t = ctx.targetOnline();
+                            if (t != null)
+                                t.sendSystemMessage(Component.translatable("pwp_core.staff.notice.unmute")
+                                        .withStyle(ChatFormatting.GREEN));
+                        });
+                        return null;
+                    });
+                })));
 
         StaffActions.register(StaffAction.builder("voice_mute", StaffPerm.VOICE_MUTE)
                 .player()

@@ -199,18 +199,23 @@ public final class ModerationAction {
                     Validate.optionalText("reason", reason, ModerationInput.TEXT_MAX));
         }
 
+        /** То же действие персонала «Мут чата» ({@code StaffActions} «mute», мут в базе core, волна 3). */
         @Override
         public void handle(ServerPlayer sender) {
-            run(
-                    sender,
-                    CHAT_MUTE,
-                    StaffPerm.forMute(minutes),
-                    target,
-                    true,
-                    "MUTE",
-                    reason,
-                    minutes,
-                    () -> ModerationInput.chatMute(target, minutes, reason));
+            if (!ModerationInput.validName(target)) {
+                com.pwp.api.util.PlayerFeedback.deny(sender, ERR_NAME);
+                return;
+            }
+            java.util.Map<String, String> args = new java.util.LinkedHashMap<>();
+            args.put("target", target);
+            args.put("duration", minutes + "m");
+            args.put("reason", reason == null || reason.isBlank() ? "-" : reason);
+            com.pwp.api.staff.StaffActions.execute(
+                    sender.createCommandSourceStack(), "mute", args, (error, details) -> {
+                        if (error == null)
+                            com.pwp.api.util.PlayerFeedback.info(sender, "pwp_core.staff.done_mute", target);
+                        else com.pwp.api.util.PlayerFeedback.deny(sender, error);
+                    });
         }
     }
 

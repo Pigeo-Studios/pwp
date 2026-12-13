@@ -835,6 +835,22 @@ public final class CoreApi {
 
     // ── Кланы (docs/SOCIAL_PLAN.md §2; ClanController core, только API-ключ сервера) ──
 
+    /** Мут чата в core (волна 3): срок как у бана ({@code 30m}, {@code 7d}, {@code perm}); ответ — {@code until}. */
+    public static CompletableFuture<JsonObject> chatMute(String uuid, String duration, String reason, String by) {
+        JsonObject o = new JsonObject();
+        o.addProperty("uuid", uuid);
+        o.addProperty("duration", duration);
+        o.addProperty("reason", reason == null ? "" : reason);
+        o.addProperty("by", by == null ? "" : by);
+        return post("/api/v1/chat/mute", o);
+    }
+
+    public static CompletableFuture<JsonObject> chatUnmute(String uuid) {
+        JsonObject o = new JsonObject();
+        o.addProperty("uuid", uuid);
+        return post("/api/v1/chat/unmute", o);
+    }
+
     /** Публичный профиль игрока и его клан (профиль в игре, волна 3) — тот же вид, что сайту. */
     public static CompletableFuture<JsonObject> playerPublic(String uuid) {
         return get("/api/v1/player/" + enc(uuid) + "/public");

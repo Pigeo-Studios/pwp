@@ -504,7 +504,8 @@ public class StaffTab implements AdminTab {
                         "reason",
                         Component.translatable("pwp_core.staff.tpl." + cat + ".reason")
                                 .getString());
-                if (s.kind() == PunishTemplates.Kind.MUTE) pre.put("minutes", String.valueOf(s.minutes()));
+                // мут — срок как у бана (волна 3: мут в базе core, BanDuration)
+                if (s.kind() == PunishTemplates.Kind.MUTE) pre.put("duration", s.banDuration());
                 if (s.kind() == PunishTemplates.Kind.BAN) pre.put("duration", s.banDuration());
                 openForm(a, pre);
             });
@@ -881,8 +882,8 @@ public class StaffTab implements AdminTab {
         JsonArray as = new JsonArray();
         as.add(fxAction("warn", "PLAYERS", false, false, "target:PLAYER", "template:TEMPLATE", "reason:TEXT"));
         as.add(fxAction("note", "PLAYERS", false, false, "target:PLAYER", "text:TEXT"));
-        as.add(fxAction("mute", "CHAT", false, false, "target:PLAYER", "minutes:NUMBER", "reason:TEXT"));
-        as.add(fxAction("unmute", "CHAT", false, true, "target:PLAYER", "reason:TEXT"));
+        as.add(fxAction("mute", "CHAT", false, false, "target:PLAYER", "duration:DURATION", "reason:TEXT"));
+        as.add(fxAction("unmute", "CHAT", false, false, "target:PLAYER", "reason:TEXT"));
         as.add(fxAction("kick", "PUNISH", true, true, "target:PLAYER", "reason:TEXT"));
         as.add(fxAction("ban", "PUNISH", true, false, "target:PLAYER", "duration:DURATION", "reason:TEXT"));
         as.add(fxAction("unban", "PUNISH", false, false, "target:PLAYER", "reason:TEXT"));

@@ -51,7 +51,10 @@ public class BanEnforcer {
             players.add(new PlayerRef(p.getStringUUID(), p.getGameProfile().getName(), safeIp(p)));
         }
         if (players.isEmpty()) return; // на сервере одни болванчики — спрашивать не о ком
-        ServerThread.thenOnServer(fetch(players), server, answer -> kickAll(server, answer));
+        ServerThread.thenOnServer(fetch(players), server, answer -> {
+            kickAll(server, answer);
+            syncMutes(players, answer);
+        });
     }
 
     @SubscribeEvent
@@ -64,7 +67,10 @@ public class BanEnforcer {
         joinedAt.put(player.getStringUUID(), GameClock.serverTicks(server));
         List<PlayerRef> one = new ArrayList<>();
         one.add(new PlayerRef(player.getStringUUID(), player.getGameProfile().getName(), safeIp(player)));
-        ServerThread.thenOnServer(fetch(one), server, answer -> kickAll(server, answer));
+        ServerThread.thenOnServer(fetch(one), server, answer -> {
+            kickAll(server, answer);
+            syncMutes(one, answer); // мут чата с другого сервера или до перезапуска — сразу при входе
+        });
         // ник в БД = ник в игре (профиль, лидеры, сайт); ответ не нужен, сбой — в лог CoreApi
         CoreApi.registerPlayer(player.getStringUUID(), player.getGameProfile().getName());
     }
@@ -100,6 +106,21 @@ public class BanEnforcer {
                             ? k.get("reason").getAsString()
                             : "";
                     a.bans.put(k.get("uuid").getAsString(), reason);
+                }
+            }
+            // муты чата (волна 3); старый core поля не шлёт — тогда муты не трогаем
+            if (data.has("mutes") && data.get("mutes").isJsonArray()) {
+                a.hasMutes = true;
+                for (JsonElement e : data.get("mutes").getAsJsonArray()) {
+                    JsonObject m = e.getAsJsonObject();
+                    if (!m.has("uuid") || !m.has("until")) continue;
+                    try {
+                        a.mutes.put(
+                                java.util.UUID.fromString(m.get("uuid").getAsString()),
+                                m.get("until").getAsLong());
+                    } catch (IllegalArgumentException ex) {
+                        CoreServerMod.log.warn("ban-check: битый uuid мута {}", m.get("uuid"));
+                    }
                 }
             }
             a.requireLauncher = data.has("requireLauncher")
@@ -177,7 +198,23 @@ public class BanEnforcer {
     }
 
     /** Ответ ban-check: uuid → причина бана; требуется ли лаунчер и состояние сессии по uuid. */
+    /** Муты чата опрошенных — как в core (волна 3). */
+    private static void syncMutes(List<PlayerRef> polled, Answer answer) {
+        if (!answer.hasMutes) return;
+        List<java.util.UUID> ids = new ArrayList<>();
+        for (PlayerRef r : polled) {
+            try {
+                ids.add(java.util.UUID.fromString(r.uuid));
+            } catch (IllegalArgumentException e) {
+                CoreServerMod.log.warn("ban-check: битый uuid {}", r.uuid);
+            }
+        }
+        com.pwp.coreserver.community.ChatGuard.syncFromCore(ids, answer.mutes);
+    }
+
     private static class Answer {
+        final Map<java.util.UUID, Long> mutes = new HashMap<>();
+        boolean hasMutes;
         final Map<String, String> bans = new HashMap<>();
         final Map<String, LauncherPresence.State> launcher = new HashMap<>();
         boolean requireLauncher;

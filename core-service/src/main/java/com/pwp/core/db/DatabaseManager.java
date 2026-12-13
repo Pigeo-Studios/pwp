@@ -182,6 +182,14 @@ public class DatabaseManager {
             + "items JSON NOT NULL, slot_skins JSON, "
             + "PRIMARY KEY (faction, kit_name))",
 
+            // мут чата (волна 3): общий на все серверы, until_ms 0 — навсегда; серверы узнают опросом ban-check
+            "CREATE TABLE IF NOT EXISTS chat_mutes ("
+            + "uuid VARCHAR(36) PRIMARY KEY, "
+            + "until_ms BIGINT NOT NULL, "
+            + "reason VARCHAR(256) NOT NULL DEFAULT '', "
+            + "muted_by VARCHAR(36) NOT NULL DEFAULT '', "
+            + "created_at BIGINT NOT NULL)",
+
             "CREATE TABLE IF NOT EXISTS voice_mutes ("
             + "uuid VARCHAR(36) PRIMARY KEY, "
             + "muted_by_uuid VARCHAR(36) NOT NULL, "
