@@ -133,7 +133,7 @@
   `SmallModeRules`, лёгкая дивизия — `DivisionPlan.sizeFor`. Списать тикеты (смерть, ФОБ, ралли, техника) — только через `MatchState.ticketCost`: в «Разминке» и на «Стрельбище» он даёт 0. ФОБ без грузовика и с запасом 500/500 — только если у
   команды нет площадки с машиной снабжения (`VehicleRegistry.teamHasLogistics`), не по режиму. Убыль тикетов —
   `TicketBleed`. Слот техники с `"surface": true` встаёт на рельеф (`VehicleSlot.onSurface`). Значок режима —
-  `ModeIcons` (PNG из `tools/generate_mode_icons.py`; новый режим — функция там же, тест `GameModesIconsTest`).
+  `ModeIcons` (PNG из `tools/generate_mode_icons.py`; новый режим — исходник в `tools/icon_src/modes`, тест `GameModesIconsTest`).
 - Сторож матча — `MatchWatchdog`; AFK — `AfkTicker`/`AfkWatch` (в «Разминке» кика нет); тимкилл — `TeamkillLadder`; закрепление техники — `VehicleClaim` (лимит на отряд), резерв слота площадки — `PadReserve`.
 - «Стрельбище» (`training`): раскладка — `modes.training` карты, трасса и мишени — блок `range` (`RangeConfig`, без
   него — автокольцо и ряд мишеней), правила — `RangeCourse`/`RangeTargets`, сервер — `RangeService` (мишени с меткой

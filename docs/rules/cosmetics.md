@@ -12,7 +12,7 @@
   «Косметика» (`CosmeticAdminScreen` → `CosmeticAdmin` → `/api/v1/admin/cosmetics/*`). Что видят другие — `CosmeticLooks`
   (сервер) в ответах, прошедших видимость (табло — только своей команде); рисовать — только `CosmeticBadges.draw`
   (рядом с ником — раскладка `NameBadgeFit`: ник не режется ради титула, не влезают — титул второй строкой).
-  Значки нашивок — `tools/generate_patch_icons.py` (список = `CosmeticRules.PATCH_ICONS`). Поле ввода в UI-ките — `UITextField`.
+  Значки нашивок — `tools/generate_patch_icons.py` собирает 16x16 из листов ChatGPT (`tools/icon_src/patches`, нарезка `slice_icon_groups.py`; кодом не рисовать) (список = `CosmeticRules.PATCH_ICONS`). Поле ввода в UI-ките — `UITextField`.
   Заработанное (контент — `docs/COSMETICS_CONTENT_PLAN.md`): предмет = строка `CosmeticRules.EARNED` с дорожкой
   `Track` (счётчик: уровень, мастерство, колонка `player_stats`, часы ролей, дни с матчами; подвиг за матч — `feats`,
   только бой от 10 людей без ботов); все счётчики игрока — core `CosmeticAwards.progress`, выдача идемпотентна и
