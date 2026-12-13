@@ -181,6 +181,10 @@ public final class StaffController {
             if (uuid == null) return;
             String path = ctx.path().replaceFirst("^/api/v1/admin/", "");
             int status = ctx.statusCode();
+            // хэндлер может уточнить строку: цель, подробности, итог (отказ по правилу при ответе 200 — DENIED)
+            String target = ctx.attribute("auditTarget");
+            String details = ctx.attribute("auditDetails");
+            String result = ctx.attribute("auditResult");
             StaffRepository.audit(new StaffRepository.AuditEntry(
                     System.currentTimeMillis(),
                     uuid,
@@ -188,9 +192,9 @@ public final class StaffController {
                     "web",
                     "",
                     "web." + method.toLowerCase() + " " + StaffRepository.clip(path, 80),
-                    targetOf(ctx),
-                    "",
-                    status < 300 ? "OK" : status == 403 ? "DENIED" : "FAILED"));
+                    target != null ? target : targetOf(ctx),
+                    details != null ? details : "",
+                    result != null ? result : status < 300 ? "OK" : status == 403 ? "DENIED" : "FAILED"));
         });
     }
 

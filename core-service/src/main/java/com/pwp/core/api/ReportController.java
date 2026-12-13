@@ -2,9 +2,15 @@ package com.pwp.core.api;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.pwp.api.moderation.TicketClaim;
 import com.pwp.api.moderation.TicketRules;
+import com.pwp.api.security.AccessLevel;
+import com.pwp.core.db.PlayerRepository;
 import com.pwp.core.db.ReportRepository;
 import com.pwp.core.model.ApiResponse;
+import com.pwp.core.model.Player;
+import com.pwp.core.staff.StaffAccess;
+import io.javalin.http.Context;
 import io.javalin.Javalin;
 import io.javalin.http.BadRequestResponse;
 import java.sql.SQLException;
@@ -26,8 +32,11 @@ import java.util.Set;
  *   <li>{@code POST /api/v1/reports/{id}/message} {uuid, name, text} — игрок дописывает в своё обращение
  *   <li>{@code GET  /api/v1/admin/reports?status=open|closed|all&after=&limit=&messages=1}
  *   <li>{@code POST /api/v1/admin/reports/{id}/close} {by, verdict?, reply?}
- *   <li>{@code POST /api/v1/admin/reports/resolve} {ids, by, verdict, reply} · {@code .../reply} {ids, by, text} ·
- *       {@code .../claim} {ids, by}
+ *   <li>{@code POST /api/v1/admin/reports/resolve} {ids, by, verdict, reply} · {@code .../reply} {ids, by, text}
+ *   <li>{@code POST /api/v1/admin/reports/claim} {ids, by, level?, release?, force?} — взять / отпустить / перехватить;
+ *       {@code .../escalate} {ids, by, level?, reason, force?} — передать на ступень выше. Правила — {@link TicketClaim};
+ *       отказ — error с кодом {@code ticket_*}. У сессии сайта исполнитель и уровень — из сессии, {@code by}/{@code
+ *       level} из тела берутся только у ключа (игровой сервер сам проверил право)
  *   <li>{@code GET  /api/v1/admin/reports/by-reporter/{uuid}} · {@code GET /api/v1/admin/reports/target/{uuid}}
  *   <li>{@code POST /api/v1/admin/inbox/claim} {uuids} — непрочитанные ответы игрокам онлайн
  * </ul>
@@ -82,7 +91,7 @@ public class ReportController {
             long id = id(ctx.pathParam("id"));
             JsonObject o = CommunityController.body(ctx.body().isBlank() ? "{}" : ctx.body());
             int n = ReportRepository.resolve(
-                    List.of(id), by(o), verdict(o, false),
+                    List.of(id), by(ctx, o), verdict(o, false),
                     TicketRules.clean(str(o, "reply"), TicketRules.TEXT_MAX), System.currentTimeMillis());
             ctx.json(n > 0 ? ApiResponse.ok("closed") : ApiResponse.error("report not found or already closed"));
         });
@@ -90,7 +99,7 @@ public class ReportController {
         app.post("/api/v1/admin/reports/resolve", ctx -> {
             JsonObject o = CommunityController.body(ctx.body());
             int n = ReportRepository.resolve(
-                    ids(o), by(o), verdict(o, true),
+                    ids(o), by(ctx, o), verdict(o, true),
                     TicketRules.clean(str(o, "reply"), TicketRules.TEXT_MAX), System.currentTimeMillis());
             ctx.json(ApiResponse.ok(Map.of("count", n)));
         });
@@ -99,23 +108,26 @@ public class ReportController {
             JsonObject o = CommunityController.body(ctx.body());
             String text = TicketRules.clean(str(o, "text"), TicketRules.TEXT_MAX);
             if (text.isEmpty()) throw new BadRequestResponse("empty text");
-            ctx.json(ApiResponse.ok(Map.of("count", ReportRepository.reply(ids(o), by(o), text, System.currentTimeMillis()))));
+            ctx.json(ApiResponse.ok(Map.of("count", ReportRepository.reply(ids(o), by(ctx, o), text, System.currentTimeMillis()))));
         });
 
+        // «Взять в работу» / «Отпустить» / «Перехватить» (tickets.reply): сайт и F6 — один путь, правила TicketClaim
         app.post("/api/v1/admin/reports/claim", ctx -> {
             JsonObject o = CommunityController.body(ctx.body());
-            String by = CommunityController.clip(str(o, "by"), 32);
-            ctx.json(ApiResponse.ok(Map.of("count", ReportRepository.claim(ids(o), by, System.currentTimeMillis()))));
+            String actor = actor(ctx, o);
+            // старый вызов по ключу без флага: пустой by — «отпустить» (право проверил игровой сервер)
+            boolean legacyRelease = StaffAccess.byKey(ctx) && actor.isEmpty() && !o.has("release");
+            boolean release = legacyRelease || bool(o, "release");
+            claimed(ctx, o, release ? ReportRepository.ClaimOp.RELEASE : ReportRepository.ClaimOp.TAKE, actor, "",
+                    legacyRelease || bool(o, "force"));
         });
 
-        // «Передать старшему» (tickets.escalate): помощник отдаёт дело модератору — метка в claimed_by,
-        // очередь старших на сайте и в F6 — по префиксу ReportRepository.ESCALATED
+        // «Передать выше» (tickets.escalate): на ступень выше исполнителя, с причиной — метка в claimed_by,
+        // очередь старших на сайте и в F6 — по префиксу TicketClaim.ESCALATED
         app.post("/api/v1/admin/reports/escalate", ctx -> {
             JsonObject o = CommunityController.body(ctx.body());
-            String by = CommunityController.clip(str(o, "by"), 24);
-            ctx.json(ApiResponse.ok(Map.of(
-                    "count",
-                    ReportRepository.claim(ids(o), ReportRepository.ESCALATED + by, System.currentTimeMillis()))));
+            claimed(ctx, o, ReportRepository.ClaimOp.ESCALATE, actor(ctx, o),
+                    TicketRules.clean(str(o, "reason"), TicketClaim.REASON_MAX), bool(o, "force"));
         });
 
         app.post("/api/v1/admin/inbox/claim", ctx -> {
@@ -133,6 +145,68 @@ public class ReportController {
                 throw new IllegalStateException(e);
             }
         });
+    }
+
+    /**
+     * Взять / отпустить / передать и ответ: что-то поменялось — {count, results}; всё отказано — error с кодом первого
+     * отказа ({@code ticket_taken}, {@code ticket_higher}…). Строку журнала сайта ({@code StaffController.install})
+     * дополняют номера обращений, что было и причина.
+     */
+    private static void claimed(Context ctx, JsonObject o, ReportRepository.ClaimOp op, String actor, String reason,
+            boolean force) throws SQLException {
+        List<Long> ids = ids(o);
+        if (actor.isEmpty() && op != ReportRepository.ClaimOp.RELEASE) throw new BadRequestResponse("no actor");
+        List<ReportRepository.ClaimOutcome> res =
+                ReportRepository.claim(ids, op, actor, level(ctx, o), reason, force, System.currentTimeMillis());
+        int count = 0;
+        TicketClaim.Result denied = null;
+        List<Map<String, Object>> results = new ArrayList<>();
+        StringBuilder before = new StringBuilder();
+        for (ReportRepository.ClaimOutcome r : res) {
+            if (r.result().changes()) count++;
+            else if (r.result() != TicketClaim.Result.ALREADY && denied == null) denied = r.result();
+            if (!r.before().isEmpty() && r.result().changes()) before.append(' ').append(r.id()).append('←').append(r.before());
+            results.add(Map.of("id", r.id(), "result", r.result().code(), "before", r.before()));
+        }
+        ctx.attribute(AUDIT_TARGET, CommunityController.clip("report:" + ids, 64));
+        ctx.attribute(AUDIT_DETAILS, CommunityController.clip(
+                op.name().toLowerCase(Locale.ROOT) + (force ? " force" : "") + before
+                        + (reason.isEmpty() ? "" : " · " + reason)
+                        + (count == 0 && denied != null ? " · " + denied.code() : ""),
+                250));
+        if (count == 0 && denied != null) {
+            ctx.attribute(AUDIT_RESULT, "DENIED");
+            ctx.json(ApiResponse.error(denied.code()));
+            return;
+        }
+        ctx.json(ApiResponse.ok(Map.of("count", count, "results", results)));
+    }
+
+    /** Атрибуты запроса для строки журнала сайта ({@code StaffController.install}). */
+    public static final String AUDIT_TARGET = "auditTarget";
+    public static final String AUDIT_DETAILS = "auditDetails";
+    public static final String AUDIT_RESULT = "auditResult";
+
+    /** Кто действует: у сессии — её ник (тело не слушаем), у ключа — {@code by} (игровой сервер подписал сам). */
+    private static String actor(Context ctx, JsonObject o) throws SQLException {
+        String session = ctx.attribute("adminUuid");
+        if (session != null) {
+            Player p = PlayerRepository.findByUuid(session);
+            return p == null || p.nickname == null ? "" : CommunityController.clip(p.nickname, 22);
+        }
+        return CommunityController.clip(str(o, "by"), 22);
+    }
+
+    /** Уровень исполнителя: сессии — из сессии; ключу — {@code level} из тела или null (не прислан). */
+    private static AccessLevel level(Context ctx, JsonObject o) {
+        if (!StaffAccess.byKey(ctx)) return StaffAccess.role(ctx);
+        String l = str(o, "level");
+        return l.isEmpty() ? null : AccessLevel.parse(l);
+    }
+
+    private static boolean bool(JsonObject o, String k) {
+        JsonElement e = o.get(k);
+        return e != null && e.isJsonPrimitive() && e.getAsJsonPrimitive().isBoolean() && e.getAsBoolean();
     }
 
     private static List<Map<String, Object>> view(List<ReportRepository.Report> rows, boolean withMessages)
@@ -155,6 +229,9 @@ public class ReportController {
             m.put("status", r.status);
             m.put("handledBy", r.handledBy);
             m.put("claimedBy", r.claimedBy);
+            m.put("claimedAt", r.claimedAt);
+            m.put("escalatedTo", r.escalatedTo);
+            m.put("escalateReason", r.escalateReason);
             m.put("verdict", r.verdict);
             m.put("hits", r.hits);
             m.put("createdAt", r.createdAt);
@@ -185,8 +262,9 @@ public class ReportController {
         return new ArrayList<>(ids);
     }
 
-    private static String by(JsonObject o) {
-        String by = CommunityController.clip(str(o, "by"), 32);
+    /** Подпись ответа и закрытия: ник сессии сайта (раньше сайт слал «web»), у ключа — {@code by}. */
+    private static String by(Context ctx, JsonObject o) throws SQLException {
+        String by = ctx.attribute("adminUuid") != null ? actor(ctx, o) : CommunityController.clip(str(o, "by"), 32);
         return by.isEmpty() ? "admin" : by;
     }
 

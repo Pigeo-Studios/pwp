@@ -296,6 +296,14 @@ public class DatabaseManager {
             }) {
                 try { s.execute(sql); } catch (Exception ignored) { migrationFailed(ignored); }
             }
+            // Миграция: кто ведёт обращение — когда взял, кому передано выше и почему (TicketClaim; сайт и F6)
+            for (String sql : new String[] {
+                "ALTER TABLE player_reports ADD COLUMN IF NOT EXISTS claimed_at BIGINT NOT NULL DEFAULT 0",
+                "ALTER TABLE player_reports ADD COLUMN IF NOT EXISTS escalated_to VARCHAR(16) NOT NULL DEFAULT ''",
+                "ALTER TABLE player_reports ADD COLUMN IF NOT EXISTS escalate_reason VARCHAR(200) NOT NULL DEFAULT ''"
+            }) {
+                try { s.execute(sql); } catch (Exception ignored) { migrationFailed(ignored); }
+            }
 
             // Миграция: параметры дивизии (фича 8 AAS) — лимит ФОБов, прибавка к сбросу, стартовые тикеты; 0 — по умолчанию
             for (String sql : new String[] {
@@ -631,6 +639,9 @@ public class DatabaseManager {
                 + "updated_at BIGINT NOT NULL DEFAULT 0, "
                 + "claimed_by VARCHAR(32) NOT NULL DEFAULT '', "
                 + "verdict VARCHAR(16) NOT NULL DEFAULT '', "
+                + "claimed_at BIGINT NOT NULL DEFAULT 0, "
+                + "escalated_to VARCHAR(16) NOT NULL DEFAULT '', "
+                + "escalate_reason VARCHAR(200) NOT NULL DEFAULT '', "
                 + "INDEX idx_reports_status (status, id), "
                 + "INDEX idx_reports_reporter (reporter_uuid, id), "
                 + "INDEX idx_reports_target (target_uuid))",

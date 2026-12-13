@@ -438,13 +438,15 @@ public final class CoreApi {
         return send("POST", "/api/v1/admin/grant", body, idemKey);
     }
 
-    /** «Передать старшему»: обращение {@code id} уходит в очередь модераторов. */
-    public static CompletableFuture<JsonObject> escalateReport(long id, String by) {
-        JsonObject o = new JsonObject();
-        com.google.gson.JsonArray ids = new com.google.gson.JsonArray();
-        ids.add(id);
-        o.add("ids", ids);
-        o.addProperty("by", by);
+    /**
+     * «Передать выше»: обращение {@code id} уходит на ступень выше уровня {@code level} исполнителя, с причиной
+     * (правила — {@code TicketClaim}, отказ — error {@code ticket_*}).
+     */
+    public static CompletableFuture<JsonObject> escalateReport(
+            long id, String by, com.pwp.api.security.AccessLevel level, String reason) {
+        JsonObject o = reportAction(java.util.List.of(id), by);
+        o.addProperty("level", level.name());
+        o.addProperty("reason", reason);
         return post("/api/v1/admin/reports/escalate", o);
     }
 
@@ -572,9 +574,23 @@ public final class CoreApi {
         return post("/api/v1/admin/reports/reply", o);
     }
 
-    /** «Беру в работу»; {@code by} пустой — отпустить. */
-    public static CompletableFuture<JsonObject> claimReports(Collection<Long> ids, String by) {
-        return post("/api/v1/admin/reports/claim", reportAction(ids, by));
+    /**
+     * «Беру в работу» ({@code release} — отпустить своё). Чужое взятое core не перехватывает и отвечает error
+     * {@code ticket_taken}; переданное выше — только уровню не ниже {@code escalated_to} ({@code TicketClaim}).
+     */
+    public static CompletableFuture<JsonObject> claimReports(
+            Collection<Long> ids, String by, com.pwp.api.security.AccessLevel level, boolean release) {
+        JsonObject o = reportAction(ids, by);
+        o.addProperty("level", level.name());
+        o.addProperty("release", release);
+        return post("/api/v1/admin/reports/claim", o);
+    }
+
+    /** Ответ core с отказом по правилу обращений ({@code ticket_*}) → ключ lang; иначе null. */
+    public static String ticketError(JsonObject resp) {
+        if (resp == null || !resp.has("error") || !resp.get("error").isJsonPrimitive()) return null;
+        String e = resp.get("error").getAsString();
+        return e.startsWith("ticket_") ? "pwp_core.admin.reports.err." + e : null;
     }
 
     private static JsonObject reportAction(Collection<Long> ids, String by) {

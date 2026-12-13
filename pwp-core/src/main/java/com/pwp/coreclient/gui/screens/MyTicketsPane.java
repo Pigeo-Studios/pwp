@@ -188,9 +188,12 @@ final class MyTicketsPane {
                     ? Component.translatable("pwp_core.community.state.closed")
                     : Component.translatable("pwp_core.ticket.verdict." + t.verdict());
         }
-        return t.claimedBy().isEmpty()
-                ? Component.translatable("pwp_core.community.state.waiting")
-                : Component.translatable("pwp_core.community.state.claimed", t.claimedBy());
+        if (t.claimedBy().isEmpty()) return Component.translatable("pwp_core.community.state.waiting");
+        // переданное выше — без ника передавшего и служебной метки
+        if (com.pwp.api.moderation.TicketClaim.escalated(t.claimedBy())) {
+            return Component.translatable("pwp_core.community.state.escalated");
+        }
+        return Component.translatable("pwp_core.community.state.claimed", t.claimedBy());
     }
 
     private Item current() {

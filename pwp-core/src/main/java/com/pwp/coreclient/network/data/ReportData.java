@@ -301,11 +301,14 @@ public final class ReportData {
         AdminAction.runLocal(sender, action, perm, details, () -> {
             ServerThread.thenForPlayer(call.get(), sender, (online, resp) -> {
                 if (!CoreApi.isSuccess(resp)) {
+                    // отказ по правилу (взял другой, передано выше) — с причиной; прочее — core недоступен
+                    String rule = CoreApi.ticketError(resp);
                     JsonObject o = new JsonObject();
                     o.addProperty("action", action);
                     o.addProperty("success", false);
-                    o.addProperty("error", AdminAction.ERR_CORE_DOWN);
+                    o.addProperty("error", rule != null ? rule : AdminAction.ERR_CORE_DOWN);
                     DataRequests.send(online, DataRequests.ACTION_RESULT, o.toString());
+                    if (rule != null) DataRequests.refresh(online, status);
                     return;
                 }
                 TicketInbox.soon();
@@ -333,14 +336,14 @@ public final class ReportData {
 
         @Override
         public void handle(ServerPlayer sender) {
-            String by = take ? sender.getGameProfile().getName() : "";
+            String by = sender.getGameProfile().getName();
             act(
                     sender,
                     ACTION_CLAIM,
                     StaffPerm.TICKETS_REPLY,
                     ids + (take ? " take" : " release"),
                     REPORTS_TYPE,
-                    () -> CoreApi.claimReports(ids, by));
+                    () -> CoreApi.claimReports(ids, by, PwpPermissions.level(sender), !take));
         }
     }
 

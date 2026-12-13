@@ -161,7 +161,8 @@ class ModeLayoutTest {
                 JsonObject m = e.getValue().getAsJsonObject();
                 if (m.has("pattern")) owned.put(m.get("pattern").getAsString().toLowerCase(), e.getKey());
             }
-            JsonArray pats = map.has("capturePointPatterns") ? map.getAsJsonArray("capturePointPatterns") : new JsonArray();
+            JsonArray pats =
+                    map.has("capturePointPatterns") ? map.getAsJsonArray("capturePointPatterns") : new JsonArray();
             for (String mode : List.of("aas", "raas")) {
                 JsonObject r = matchRoot(map, mode);
                 if (!r.has("capturePointPatternIndex")) continue;
@@ -171,7 +172,9 @@ class ModeLayoutTest {
                         .getAsString()
                         .toLowerCase();
                 String owner = owned.get(name);
-                assertTrue(owner == null || owner.equalsIgnoreCase(mode), cfg + " " + mode + " получил паттерн режима " + owner);
+                assertTrue(
+                        owner == null || owner.equalsIgnoreCase(mode),
+                        cfg + " " + mode + " получил паттерн режима " + owner);
             }
         }
     }

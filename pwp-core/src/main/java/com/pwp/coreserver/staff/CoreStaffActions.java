@@ -297,12 +297,17 @@ public final class CoreStaffActions {
                 .permFor(a -> grantPerm(a.get("kind")))
                 .handle(ctx -> grant(ctx, true)));
 
-        // помощник отдаёт обращение модератору (номер — из очереди «Обращения»)
+        // «Передать выше» (номер — из очереди «Обращения»): на ступень выше исполнителя, с причиной; тот же путь core,
+        // что у кнопки сайта (TicketClaim)
         StaffActions.register(StaffAction.builder("ticket_escalate", StaffPerm.TICKETS_ESCALATE)
                 .field(StaffField.number("ticket", 1, Long.MAX_VALUE / 2))
-                .reason(true)
-                .handle(ctx -> CoreApi.escalateReport(ctx.number("ticket"), ctx.actorName())
-                        .thenApply(CoreStaffActions::coreError)));
+                .reason(false)
+                .handle(ctx -> CoreApi.escalateReport(
+                                ctx.number("ticket"), ctx.actorName(), ctx.actorLevel(), ctx.text("reason", ""))
+                        .thenApply(r -> {
+                            String rule = CoreApi.ticketError(r);
+                            return rule != null ? rule : coreError(r);
+                        })));
 
         // «Создать»: титул или нашивка без кода — имена на языках идут в каталог, выдача видит предмет сразу
         List<String> rarities = new ArrayList<>();

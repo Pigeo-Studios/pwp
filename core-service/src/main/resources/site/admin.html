@@ -299,6 +299,16 @@ try { token = sessionStorage.getItem('pwpTok') || ''; } catch (e) {}
 $('tok').value = token;
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = String(text); if (cls) e.className = cls; return e; };
 const when = ms => ms ? new Date(typeof ms === 'string' ? ms.replace(' ', 'T') : ms).toLocaleString('ru-RU') : '—';
+// коды отказов core, которые человек должен понять (TicketClaim и др.)
+const ERR_RU = {
+  ticket_taken: 'Обращение уже взял другой — обновите список; перехват только явной кнопкой',
+  ticket_higher: 'Обращение передано уровню выше вашего',
+  ticket_not_yours: 'Отпустить можно только своё',
+  ticket_top: 'Выше передавать некому',
+  ticket_reason: 'Укажите причину передачи'
+};
+const LEVELS = ['PLAYER', 'HELPER', 'MODERATOR', 'ADMIN', 'OWNER'];
+const NEXT_UP = {HELPER: 'MODERATOR', MODERATOR: 'ADMIN', ADMIN: 'OWNER'};
 const REASONS = {teamkill: 'Тимкилл', grief: 'Гриф', cheat: 'Читы', toxic: 'Оскорбления', spam: 'Спам', afk: 'AFK', rules: 'Другое'};
 function say(text, ok) { const m = $('msg'); m.textContent = text; m.className = 'msg ' + (ok ? 'ok' : 'err'); }
 async function call(method, path, body) {
@@ -308,7 +318,7 @@ async function call(method, path, body) {
     if (r.status === 401) { say('Нет доступа: войдите заново', false); return null; }
     if (r.status === 403) { say('Нет права на это действие у вашей роли', false); return null; }
     const j = await r.json();
-    if (!j.success) { say(j.error || 'Ошибка', false); return null; }
+    if (!j.success) { say(ERR_RU[j.error] || j.error || 'Ошибка', false); return null; }
     return j.data === undefined ? {} : j.data;
   } catch (e) { say('core-service недоступен', false); return null; }
 }
@@ -346,6 +356,16 @@ function reportCard(group) {
     el('span', open ? 'открыта' : 'закрыта' + (VERDICTS[first.verdict] ? ': ' + VERDICTS[first.verdict] : ''), open ? 'err' : 'ok'),
     el('span', first.server + ' · ' + when(first.createdAt), 'muted'));
   card.append(head);
+  // кто ведёт: взял / передано выше (кем, кому, когда, почему) — TicketClaim
+  const holder = first.claimedBy || '';
+  const up = holder.startsWith('escalated:');
+  const waits = up ? (first.escalatedTo || 'MODERATOR') : '';
+  if (open && holder) {
+    card.append(el('div', up
+      ? 'Передано выше: ' + holder.slice('escalated:'.length) + ' → ' + (ROLE_RU[waits] || waits) + (first.claimedAt ? ' · ' + when(first.claimedAt) : '')
+      : 'Ведёт: ' + holder + (first.claimedAt ? ' · с ' + when(first.claimedAt) : ''), up ? 'err' : 'muted'));
+  }
+  if (open && first.escalateReason) card.append(el('div', 'Причина передачи' + (up ? '' : ' (' + (ROLE_RU[first.escalatedTo] || first.escalatedTo) + ')') + ': ' + first.escalateReason, 'muted'));
   const talk = [];
   for (const r of group) {
     const reason = help ? '' : (REASONS[r.reason] || r.reason);
@@ -367,6 +387,38 @@ function reportCard(group) {
     const input = replyBox(key, 'Ответ игроку (уйдёт по кнопке «Ответить» или вместе с решением)');
     card.append(input);
     const done = async (path, payload, text) => { if (await call('POST', path, payload)) { drafts.delete(key); say(text, true); loadReports(); } };
+    // взять / отпустить / перехватить и передать выше — тот же путь core, что у F6
+    const claimDone = async (path, payload, text) => {
+      const d = await call('POST', path, payload);
+      if (d) { say(d.count ? text : 'Без изменений', true); loadReports(); }
+    };
+    const mine = holder && !up && holder.toLowerCase() === ME.nick.toLowerCase();
+    if (can('tickets.reply')) {
+      let b;
+      if (!holder) { b = el('button', 'Взять в работу', 'acc'); b.onclick = () => claimDone('/api/v1/admin/reports/claim', {ids, by: ME.nick}, 'Взято: #' + first.id); }
+      else if (mine) { b = el('button', 'Отпустить'); b.onclick = () => claimDone('/api/v1/admin/reports/claim', {ids, by: ME.nick, release: true}, 'Отпущено: #' + first.id); }
+      else if (up) {
+        b = el('button', 'Взять в работу', 'acc');
+        if (LEVELS.indexOf(ME.level) < LEVELS.indexOf(waits)) { b.disabled = true; b.title = 'Ждёт: ' + (ROLE_RU[waits] || waits); }
+        b.onclick = () => claimDone('/api/v1/admin/reports/claim', {ids, by: ME.nick}, 'Взято: #' + first.id);
+      } else {
+        b = el('button', 'Перехватить у ' + holder, 'bad');
+        b.onclick = () => { if (confirm('Обращение ведёт ' + holder + '. Забрать себе? Это попадёт в журнал.')) claimDone('/api/v1/admin/reports/claim', {ids, by: ME.nick, force: true}, 'Перехвачено: #' + first.id); };
+      }
+      act.append(b);
+    }
+    if (can('tickets.escalate') && NEXT_UP[ME.level] && !(up && LEVELS.indexOf(waits) >= LEVELS.indexOf(NEXT_UP[ME.level]))) {
+      const b = el('button', 'Передать выше');
+      b.title = 'Кому: ' + ROLE_RU[NEXT_UP[ME.level]];
+      b.onclick = () => {
+        const other = holder && !up && !mine;
+        if (other && !confirm('Обращение ведёт ' + holder + '. Всё равно передать выше?')) return;
+        const reason = (prompt('Передать выше (' + ROLE_RU[NEXT_UP[ME.level]] + '). Причина:') || '').trim();
+        if (!reason) { say('Укажите причину передачи', false); return; }
+        claimDone('/api/v1/admin/reports/escalate', {ids, by: ME.nick, reason: reason.slice(0, 200), force: other}, 'Передано выше: #' + first.id);
+      };
+      act.append(b);
+    }
     const rep = el('button', 'Ответить', 'acc');
     rep.onclick = () => {
       const text = input.value.trim();
@@ -399,7 +451,7 @@ async function loadReports() {
   for (const r of d) { const k = key(r); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(r); }
   // «Моя очередь»: никем не взятые и взятые мной; «Передано старшим» — помеченные помощником
   const q = $('rQueue').value, claimed = g => g[0].claimedBy || '';
-  const pick = g => q === 'mine' ? (!claimed(g) || claimed(g) === ME.login) : q === 'up' ? claimed(g).startsWith('escalated:') : true;
+  const pick = g => q === 'mine' ? (!claimed(g) || claimed(g).toLowerCase() === ME.nick.toLowerCase()) : q === 'up' ? claimed(g).startsWith('escalated:') : true;
   const list = [...groups.values()].filter(pick).sort((a, b) => (b[0].kind === 'help') - (a[0].kind === 'help') || b.length - a.length);
   for (const group of list) box.append(reportCard(group));
 }
@@ -1126,13 +1178,14 @@ $('tCreate').onclick = async () => {
 };
 
 // ─────────────── персонал (docs/STAFF_PLAN.md §5–8): вход по паролю, разделы по правам, выдача, журнал, права
-let ME = {login: '', level: 'PLAYER', perms: []};
+let ME = {login: '', nick: '', level: 'PLAYER', perms: []};
 const can = perm => ME.perms.includes(perm);
 const ROLE_RU = {PLAYER: 'игрок', HELPER: 'помощник', MODERATOR: 'модератор', ADMIN: 'администратор', OWNER: 'владелец'};
 async function start() {
   const me = await call('GET', '/api/v1/admin/me');
   if (!me) return;
-  ME = {login: me.login || me.nickname || '', level: me.level || 'PLAYER', perms: me.perms || []};
+  // nick — как core подписывает «взял» и ответы (ник сессии), login — вход
+  ME = {login: me.login || me.nickname || '', nick: me.nickname || me.login || '', level: me.level || 'PLAYER', perms: me.perms || []};
   $('me').textContent = 'Вы: ' + (me.nickname || ME.login) + ' · ' + (ROLE_RU[ME.level] || ME.level);
   let first = null;
   document.querySelectorAll('.tabs button').forEach(b => {

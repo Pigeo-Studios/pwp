@@ -1,6 +1,8 @@
 package com.pwp.core.db;
 
+import com.pwp.api.moderation.TicketClaim;
 import com.pwp.api.moderation.TicketRules;
+import com.pwp.api.security.AccessLevel;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -35,6 +37,11 @@ public final class ReportRepository {
         public String status = "open";
         public String handledBy;
         public String claimedBy = "";
+        /** Когда взяли или передали выше (0 — никто). */
+        public long claimedAt;
+        /** Кому передано выше ({@link AccessLevel#name()}, пусто — никому) и почему. */
+        public String escalatedTo = "";
+        public String escalateReason = "";
         public String verdict = "";
         public int hits = 1;
         public long createdAt;
@@ -231,6 +238,9 @@ public final class ReportRepository {
                 r.status = rs.getString("status");
                 r.handledBy = rs.getString("handled_by");
                 r.claimedBy = rs.getString("claimed_by");
+                r.claimedAt = rs.getLong("claimed_at");
+                r.escalatedTo = rs.getString("escalated_to");
+                r.escalateReason = rs.getString("escalate_reason");
                 r.verdict = rs.getString("verdict");
                 r.hits = rs.getInt("hits");
                 r.createdAt = rs.getLong("created_at");
@@ -261,13 +271,18 @@ public final class ReportRepository {
         }
     }
 
-    /** Ответ модератора: в переписку каждого открытого обращения и авторам во «входящие». */
+    /**
+     * Ответ модератора: в переписку каждого открытого обращения и авторам во «входящие». Ничьё дело ответивший
+     * заодно берёт себе; чужое и переданное выше остаётся за прежним (молча не перехватывается — {@link TicketClaim}).
+     */
     public static int reply(Collection<Long> ids, String by, String text, long now) throws SQLException {
         int n = 0;
         try (Connection c = DatabaseManager.getConnection()) {
             for (Report r : open(c, ids)) {
                 insertMessage(c, r.id, by, true, text, now);
-                update(c, "UPDATE player_reports SET claimed_by = ?, updated_at = ? WHERE id = ?", by, now, r.id);
+                update(c, "UPDATE player_reports SET claimed_by = ?, claimed_at = ?, updated_at = ? "
+                        + "WHERE id = ? AND claimed_by = ''", by, now, now, r.id);
+                update(c, "UPDATE player_reports SET updated_at = ? WHERE id = ?", now, r.id);
                 inbox(c, r, by, "", text, now);
                 n++;
             }
@@ -296,17 +311,53 @@ public final class ReportRepository {
     }
 
     /** Метка «передано старшему» в {@code claimed_by}: {@code escalated:<кто передал>}. */
-    public static final String ESCALATED = "escalated:";
+    public static final String ESCALATED = TicketClaim.ESCALATED;
 
-    /** «Беру в работу» ({@code by} пустой — отпустить). */
-    public static int claim(Collection<Long> ids, String by, long now) throws SQLException {
-        int n = 0;
+    /** Что делают с обращением: взять, отпустить, передать выше. */
+    public enum ClaimOp {
+        TAKE,
+        RELEASE,
+        ESCALATE
+    }
+
+    /** Итог по одному обращению: правило {@link TicketClaim} и чья метка стояла до действия. */
+    public record ClaimOutcome(long id, TicketClaim.Result result, String before) {}
+
+    /**
+     * «Взять», «Отпустить», «Передать выше» — по правилам {@link TicketClaim}; меняются только обращения, где правило
+     * сказало OK. Синхронизировано и с прежней меткой в {@code WHERE}: двое, нажавшие разом, не перепишут друг друга.
+     * {@code level} — уровень исполнителя (null — вызов по ключу без уровня: взять можно, передать — модератору).
+     */
+    public static synchronized List<ClaimOutcome> claim(
+            Collection<Long> ids, ClaimOp op, String actor, AccessLevel level, String reason, boolean force, long now)
+            throws SQLException {
+        List<ClaimOutcome> out = new ArrayList<>();
         try (Connection c = DatabaseManager.getConnection()) {
             for (Report r : open(c, ids)) {
-                n += update(c, "UPDATE player_reports SET claimed_by = ?, updated_at = ? WHERE id = ?", by, now, r.id);
+                AccessLevel to = r.escalatedTo == null || r.escalatedTo.isEmpty() ? null : AccessLevel.parse(r.escalatedTo);
+                TicketClaim.State st = new TicketClaim.State(r.claimedBy, to);
+                TicketClaim.Result res = switch (op) {
+                    case TAKE -> TicketClaim.take(st, actor, level == null ? AccessLevel.OWNER : level, force);
+                    case RELEASE -> TicketClaim.release(st, actor, force);
+                    case ESCALATE -> TicketClaim.escalate(st, actor, level, reason, force);
+                };
+                if (res.changes()) {
+                    int changed = switch (op) {
+                        case TAKE -> update(c, "UPDATE player_reports SET claimed_by = ?, claimed_at = ?, updated_at = ? "
+                                + "WHERE id = ? AND claimed_by = ?", actor, now, now, r.id, st.claimedBy());
+                        case RELEASE -> update(c, "UPDATE player_reports SET claimed_by = '', claimed_at = 0, "
+                                + "updated_at = ? WHERE id = ? AND claimed_by = ?", now, r.id, st.claimedBy());
+                        case ESCALATE -> update(c, "UPDATE player_reports SET claimed_by = ?, claimed_at = ?, "
+                                + "escalated_to = ?, escalate_reason = ?, updated_at = ? WHERE id = ? AND claimed_by = ?",
+                                ESCALATED + actor, now, TicketClaim.target(level).name(), reason, now, r.id,
+                                st.claimedBy());
+                    };
+                    if (changed == 0) res = TicketClaim.Result.TAKEN;
+                }
+                out.add(new ClaimOutcome(r.id, res, st.claimedBy()));
             }
         }
-        return n;
+        return out;
     }
 
     private static List<Report> open(Connection c, Collection<Long> ids) throws SQLException {

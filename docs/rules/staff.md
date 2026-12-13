@@ -21,7 +21,11 @@
   склейка повторов — только `TicketRules` (pwp-logic `src/progress`, общие с core: одно открытое обращение автора на
   игрока). Очередь F6 → «Обращения» → «Жалобы» группирует `ReportCases` (одно дело на нарушителя), подсказка наказания —
   `ModerationAdvice`; ответы авторам — core `player_inbox` → `TicketInbox` (опрос на любом сервере). История
-  наказаний — `CoreApi.recordPunishment`.
+  наказаний — `CoreApi.recordPunishment`. Кто ведёт обращение («Взять», «Отпустить», «Перехватить», «Передать выше» с
+  причиной на ступень выше) — правила `TicketClaim` (pwp-logic, рядом с `TicketRules`), один путь core
+  `reports/claim|escalate` для сайта и F6; исполнитель сессии сайта — из сессии, не из тела; отказ — error `ticket_*`
+  (F6 — ключ `pwp_core.admin.reports.err.*`, сайт — `ERR_RU`); строку журнала сайта хэндлер уточняет атрибутами
+  `ReportController.AUDIT_*`.
 - Наблюдение модератора (трассеры, рамки, пути пуль, камера за игроком) — сервер `warfare/observe/ObserverService`
   (счётчики — `ShotBook`, pwp-logic), клиент `client/observe`. Позиции и пули шлются только при `viewerKey == ALL`
   и правах MODERATOR+: любой новый поток «всё про всех» — через ту же проверку, иначе это wallhack.
