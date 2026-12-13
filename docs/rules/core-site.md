@@ -53,5 +53,16 @@ HTTP к core, правила core, сайт и веб-модерация, соб
   тип `weeklyQuests` (карточка «Задания», плитка на «Главной» лобби), после матча — тип `matchProgress`.
 - Воронка новичка — только сервер: `FunnelEvents.record` (шаг раз за сессию лобби/за матч, пачкой в core); лобби —
   вход и голоса, матч — `MatchFunnel` (раз в секунду по состоянию). Метрики — `/api/v1/admin/metrics/funnel|retention`.
+- «Только через лаунчер»: `ban-check` (`LauncherController`, мод — `BanEnforcer` раз в 20 с и при входе) при
+  `anticheat.requireLauncher` отдаёт `requireLauncher` и `launcher: [{uuid, state}]` — состояние последней неистёкшей
+  сессии `anticheat_sessions` (`AnticheatController.launcherState`, время — `TIMESTAMPDIFF` в БД); правило свежести,
+  загрузки и отсрочки входа — `LauncherPresence` (pwp-logic `src/progress`), причины кика — `pwp_core.launcher.kick.*`.
+  `anticheat.enforceFiles`: `unknown-mod`/`tampered-mod` из `/files` отзывают сессию (`revoke_reason = files`). Обе
+  выключены по умолчанию (стенд, Prism). Игрока `anticheat/init` берёт из сессии (`AuthMiddleware.SESSION_UUID`).
+  Маршруты и настройки P5 (`p5/*`, `p5Enforce`, `p5Secret`) не используются.
+- Токен сессии — только заголовок `X-PWP-Access` или тело (`AuthMiddleware.sessionToken`); из адреса не принимается.
+  Проверка пароля — с паузой по аккаунту `LoginLockout` (вход, смена пароля, привязка Telegram); новый пароль —
+  `AccountRules.passwordError`, смена закрывает остальные сессии. Веб-модерация входит `access_token` из
+  `/auth/login`, 2FA — `/auth/verify-2fa`.
 - Java-агент никогда не кикает сам: репортит в core и кикает только по ответу `{action: kick}`. Seed-маркеры — телеметрия; кик — правила из БД с severity ≥ `anticheat.banSeverity` (по умолчанию 100 = только отчёты).
 - Эвристика нестандартных имён классов — только вне доверенных корней (`-Dac.trusted`).
