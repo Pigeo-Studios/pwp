@@ -119,8 +119,10 @@ public final class SquadActions {
             giveRadio(player);
         }
 
-        player.sendSystemMessage(Component.translatable("pwpwarfare.msg.squad.created", finalName)
-                .withStyle(ChatFormatting.GOLD));
+        player.displayClientMessage(
+                Component.translatable("pwpwarfare.msg.squad.created", finalName)
+                        .withStyle(ChatFormatting.GOLD),
+                true);
         onBecameLeader(player, data);
         PacketRequestKitMenu.sendKitMenu(player, data);
         com.pigeostudios.pwp.warfare.social.PartyMatch.onSquadChanged(player);
@@ -155,8 +157,10 @@ public final class SquadActions {
                 if (getPlayerSquad(pName, data) != null) leaveCurrentSquad(player, data);
                 s.members.add(pName);
                 updatePlayerTags(player, s.id, false);
-                player.sendSystemMessage(Component.translatable("pwpwarfare.msg.squad.joined", s.name)
-                        .withStyle(ChatFormatting.GREEN));
+                player.displayClientMessage(
+                        Component.translatable("pwpwarfare.msg.squad.joined", s.name)
+                                .withStyle(ChatFormatting.GREEN),
+                        true);
                 int hours = leaderHours(s);
                 if (hours >= 0 && !s.leader.equals(pName)) {
                     player.sendSystemMessage(
@@ -177,8 +181,10 @@ public final class SquadActions {
     public static void quickJoin(ServerPlayer player) {
         perform(player, (pl, d, n, t) -> {
             if (getPlayerSquad(n, d) != null) {
-                pl.sendSystemMessage(Component.translatable("pwpwarfare.squad.quick_join.already")
-                        .withStyle(ChatFormatting.YELLOW));
+                pl.displayClientMessage(
+                        Component.translatable("pwpwarfare.squad.quick_join.already")
+                                .withStyle(ChatFormatting.YELLOW),
+                        true);
                 return;
             }
             String dim = pl.level().dimension().location().toString();
@@ -250,8 +256,8 @@ public final class SquadActions {
     static void leave(
             ServerPlayer player, WarfareWorldData data, String pName, String pTeam, int squadId, String stringData) {
         leaveCurrentSquad(player, data);
-        player.sendSystemMessage(
-                Component.translatable("pwpwarfare.msg.squad.left").withStyle(ChatFormatting.YELLOW));
+        player.displayClientMessage(
+                Component.translatable("pwpwarfare.msg.squad.left").withStyle(ChatFormatting.YELLOW), true);
         PacketRequestKitMenu.sendKitMenu(player, data);
     }
 

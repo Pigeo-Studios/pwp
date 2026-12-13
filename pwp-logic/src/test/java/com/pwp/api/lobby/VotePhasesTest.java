@@ -21,13 +21,4 @@ class VotePhasesTest {
         assertFalse(VotePhases.accelerate(9, 10, VotePhases.ACCELERATED_SECONDS), "уже мало осталось");
         assertFalse(VotePhases.accelerate(0, 0, 60));
     }
-
-    @Test
-    void chatAnnouncesOnlySixtyAndThirty() {
-        org.junit.jupiter.api.Assertions.assertTrue(VotePhases.announceRemaining(60));
-        org.junit.jupiter.api.Assertions.assertTrue(VotePhases.announceRemaining(30));
-        for (int s : new int[] {120, 15, 10, 5, 4, 3, 2, 1, 0}) {
-            org.junit.jupiter.api.Assertions.assertFalse(VotePhases.announceRemaining(s));
-        }
-    }
 }

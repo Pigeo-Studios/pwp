@@ -30,9 +30,6 @@ public class VotingManager {
     private static boolean finished = false;
     private static String winner = null;
 
-    private static long lastTimerBroadcast = 0;
-    private static int lastBroadcastedRemaining = -1;
-
     /**
      * Начать голосование за карту. null — началось, иначе ключ причины отказа (раньше отказ был только в логе,
      * а команды/панель рапортовали успех — «молчащий» старт).
@@ -75,8 +72,6 @@ public class VotingManager {
         winner = null;
         votes.clear();
         voteStartTime = GameClock.realMillis();
-        lastTimerBroadcast = 0;
-        lastBroadcastedRemaining = -1;
         offered = List.copyOf(layers);
 
         if (layers.size() == 1) {
@@ -85,12 +80,7 @@ public class VotingManager {
             finishVoting();
             return null;
         }
-        net.minecraft.network.chat.MutableComponent list = Component.empty();
-        for (int i = 0; i < layers.size(); i++) {
-            if (i > 0) list.append("; ");
-            list.append(layerName(layers.get(i)));
-        }
-        LobbyMod.broadcastPwp(ChatFormatting.WHITE, "pwp_lobby.msg.layer_vote_started", list);
+        // одна строка: что идёт и где голосовать (варианты — в меню; раньше в чат шёл весь список слоёв)
         LobbyMod.serverBroadcast(Component.translatable("pwp_lobby.msg.map_vote_hint", LobbyMod.lobbyKey())
                 .withStyle(ChatFormatting.GRAY));
         LobbyMod.broadcastLobbyState();
@@ -198,21 +188,11 @@ public class VotingManager {
             accelerated = true;
             voteStartTime = now - (voteDurationSec - left) * 1000L;
             remaining = left;
-            LobbyMod.broadcastPwp(ChatFormatting.WHITE, "pwp_lobby.msg.almost_all_voted", remaining);
             LobbyMod.broadcastLobbyState();
             log.info("90% threshold reached, vote accelerated to {}s remaining", left);
         }
 
-        if (remaining != lastBroadcastedRemaining && now - lastTimerBroadcast > 1000) {
-            // в чат — только 60 и 30 с: таймер всегда виден в меню лобби и в HUD (раньше спам «5с, 4с, 3с…»)
-            if (com.pwp.api.lobby.VotePhases.announceRemaining(remaining)) {
-                if (remaining > 0) {
-                    LobbyMod.broadcastPwp(ChatFormatting.WHITE, "pwp_lobby.msg.map_vote_ends_in", remaining);
-                }
-                lastTimerBroadcast = now;
-                lastBroadcastedRemaining = remaining;
-            }
-        }
+        // таймер — в меню лобби и в HUD; в чат не пишем (раньше «закончится через 60/30 с»)
 
         if (elapsed >= voteDurationSec * 1000L) {
             finishVoting();
@@ -225,19 +205,8 @@ public class VotingManager {
         active = false;
 
         Map<String, Integer> counts = getVoteCounts();
-        int total = votes.size();
 
-        if (!counts.isEmpty()) {
-            Component results = LobbyMod.voteList(
-                    counts.entrySet().stream()
-                            .sorted(Map.Entry.<String, Integer>comparingByValue()
-                                    .reversed())
-                            .toList(),
-                    total,
-                    VotingManager::offeredName);
-            LobbyMod.broadcastPwp(ChatFormatting.WHITE, "pwp_lobby.msg.map_vote_results", results);
-        }
-
+        // итоги по вариантам — в меню лобби; в чат — только «Следующий бой: …»
         // ничья — жребий среди лидеров, без голосов — первый предложенный (VoteTally)
         winner = com.pwp.api.lobby.VoteTally.winner(counts, offeredIds(), new Random());
         com.pwp.api.match.layer.Layer layer = com.pwp.api.match.layer.LayerPool.find(offered, winner);
@@ -277,7 +246,6 @@ public class VotingManager {
         votes.clear();
         voteStartTime = 0;
         winner = null;
-        lastBroadcastedRemaining = -1;
         LobbyMod.broadcastLobbyState();
     }
 

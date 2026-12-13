@@ -174,8 +174,8 @@ public class BandageItem extends Item implements GeoItem {
         }
         DownedHandler.revivePlayer(target);
         MatchStatsTracker.get().recordRevive(player);
-        player.sendSystemMessage(
-                Component.translatable("pwp_medicine.msg.ally_revived").withStyle(ChatFormatting.GREEN));
+        player.displayClientMessage(
+                Component.translatable("pwp_medicine.msg.ally_revived").withStyle(ChatFormatting.GREEN), true);
         consume(stack, player, target);
     }
 

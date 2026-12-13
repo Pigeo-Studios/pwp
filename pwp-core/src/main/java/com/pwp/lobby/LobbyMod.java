@@ -47,9 +47,6 @@ public class LobbyMod {
     /** Слой цикла (выбран голосованием или админом); null — карта выбрана мимо слоёв (старый форс-старт). */
     private static com.pwp.api.match.layer.Layer pendingLayer = null;
 
-    private static long modeVoteLastTimerBroadcast = 0;
-    private static int modeVoteLastBroadcastedRemaining = -1;
-
     // Режимы голосования — из реестра GameModes (этап 7 ROADMAP): AAS/Invasion/RAAS + объявленные картой в modes
     // map_config («Микро», «Стрельбище»); «Стычки» в голосовании нет, «Разминку» ставит сидинг (1–5 игроков)
     private static String[] MODE_NAMES = {"aas", "invasion"};
@@ -588,18 +585,13 @@ public class LobbyMod {
         if (isMatchServer) return;
 
         String uuid = player.getStringUUID();
-        String name = player.getScoreboardName();
 
         MatchAllocator.playerJoined(uuid);
         com.pwp.lobby.party.PartyService.onJoin(player);
         // воронка (этап 7): вход в лобби — начало новой сессии игрока (болванчиков record() пропускает)
         com.pwp.coreserver.metrics.FunnelEvents.newSession(player.getUUID());
         com.pwp.coreserver.metrics.FunnelEvents.record(player.getUUID(), com.pwp.api.progress.Funnel.Step.LOBBY);
-        int online = MatchAllocator.getLobbyPlayerCount();
-
-        if (!com.pwp.api.bot.Bots.isBot(player)) {
-            broadcastPwp(ChatFormatting.WHITE, "pwp_lobby.msg.player_joined", name, online);
-        }
+        // «X зашёл в лобби» всем — убрано: после матча вся толпа возвращается разом, чат заливало (онлайн — в меню)
 
         // Сразу отправляем актуальное состояние новому игроку
         sendLobbyStateToPlayer(player);
@@ -1196,27 +1188,6 @@ public class LobbyMod {
         return Command.SINGLE_SUCCESS;
     }
 
-    /** Список «имя (N гол.[, P%])» через « | » для итогов голосований; total <= 0 — без процентов. */
-    public static MutableComponent voteList(List<Map.Entry<String, Integer>> entries, int total) {
-        return voteList(entries, total, Component::literal);
-    }
-
-    /** Список голосов «вариант N (x%) | …»; {@code name} — подпись варианта (слой — по частям, не id). */
-    public static MutableComponent voteList(
-            List<Map.Entry<String, Integer>> entries, int total, java.util.function.Function<String, Component> name) {
-        MutableComponent out = Component.empty();
-        for (int i = 0; i < entries.size(); i++) {
-            Map.Entry<String, Integer> e = entries.get(i);
-            if (i > 0) out.append(Component.literal(" | ").withStyle(ChatFormatting.DARK_GRAY));
-            out.append(name.apply(e.getKey()).copy().append(" ").withStyle(ChatFormatting.YELLOW));
-            Component cnt = total > 0
-                    ? Component.translatable("pwp_lobby.msg.vote.count_pct", e.getValue(), e.getValue() * 100 / total)
-                    : Component.translatable("pwp_lobby.msg.vote.count", e.getValue());
-            out.append(cnt.copy().withStyle(ChatFormatting.GRAY));
-        }
-        return out;
-    }
-
     /**
      * Слой выбран (голосованием, ротацией или админом): карта и режим известны — сервер поднимается сразу, фаза
      * режима пропускается (один вариант), стороны — голосованием или закреплены слоем. null — цикл продолжается.
@@ -1278,8 +1249,6 @@ public class LobbyMod {
         modeVoteWinner = null;
         modeVotes.clear();
         modeVoteStartTime = GameClock.realMillis();
-        modeVoteLastTimerBroadcast = 0;
-        modeVoteLastBroadcastedRemaining = -1;
 
         if (MODE_NAMES.length == 1) {
             // один режим (сидинг: «Разминка»/«Микро») — голосовать не за что, как с одной картой
@@ -1322,17 +1291,7 @@ public class LobbyMod {
         long elapsed = now - modeVoteStartTime;
         int remaining = modeVoteDurationSec - (int) (elapsed / 1000);
 
-        if (remaining != modeVoteLastBroadcastedRemaining && now - modeVoteLastTimerBroadcast > 1000) {
-            // в чат — только 60 и 30 с: таймер всегда виден в меню лобби и в HUD (раньше спам «5с, 4с, 3с…»)
-            if (com.pwp.api.lobby.VotePhases.announceRemaining(remaining)) {
-                if (remaining > 0) {
-                    broadcastPwp(ChatFormatting.WHITE, "pwp_lobby.msg.mode_vote_ends_in", remaining);
-                }
-                modeVoteLastTimerBroadcast = now;
-                modeVoteLastBroadcastedRemaining = remaining;
-            }
-        }
-
+        // таймер — в меню лобби и в HUD; в чат не пишем
         if (elapsed >= modeVoteDurationSec * 1000L) {
             finishModeVote();
         }
@@ -1349,17 +1308,7 @@ public class LobbyMod {
         // один режим (слой, сидинг) — голосования не было: строки «итоги режима» и «режим: …» в чате не нужны,
         // слой уже объявлен строкой «Следующий бой: …»
         boolean voted = MODE_NAMES.length > 1;
-        if (voted && !counts.isEmpty()) {
-            MutableComponent results = voteList(
-                    counts.entrySet().stream()
-                            .sorted(Map.Entry.<String, Integer>comparingByValue()
-                                    .reversed())
-                            .toList(),
-                    0,
-                    LobbyMod::modeName);
-            broadcastPwp(ChatFormatting.WHITE, "pwp_lobby.msg.mode_vote_results", results);
-        }
-
+        // итоги по вариантам — в меню лобби; в чат — только победитель
         // ничья — жребий среди лидеров; без голосов — первый предложенный режим (раньше всегда AAS)
         modeVoteWinner = com.pwp.api.lobby.VoteTally.winner(counts, offeredModes, new Random());
         if (modeVoteWinner == null) modeVoteWinner = "aas";
@@ -1458,9 +1407,8 @@ public class LobbyMod {
         if (own != null && (patternIndex < 0 || !own.equalsIgnoreCase(patternNames.get(patternIndex)))) {
             log.warn("Mode {}: pattern '{}' not found in {}", modeId, own, map.name);
         }
-        if (patternIndex >= 0) {
-            broadcastPwp(ChatFormatting.GRAY, "pwp_lobby.msg.pattern_chosen", patternNames.get(patternIndex));
-        }
+        // раскладка точек игроку не нужна в чате (увидит на карте) — только в лог
+        if (patternIndex >= 0) log.info("Pattern: {}", patternNames.get(patternIndex));
 
         String err = MatchAllocator.startMatch(
                 map,

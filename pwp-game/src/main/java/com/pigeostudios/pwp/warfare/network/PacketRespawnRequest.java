@@ -206,8 +206,10 @@ public record PacketRespawnRequest(String type) implements Net.C2S {
                     useCustomSpawn = true;
                     if (targetPos == null) {
                         targetPos = mainSpawns.get(currentDim);
-                        player.sendSystemMessage(Component.translatable("pwpwarfare.msg.spawn.rally_blocked")
-                                .withStyle(ChatFormatting.YELLOW));
+                        player.displayClientMessage(
+                                Component.translatable("pwpwarfare.msg.spawn.rally_blocked")
+                                        .withStyle(ChatFormatting.YELLOW),
+                                true);
                     } else {
                         spawnOwner = mySquad.rallyOwner;
                     }

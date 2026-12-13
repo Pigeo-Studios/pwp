@@ -112,8 +112,10 @@ public class PacketRequestCrateAmmo {
                                     crate.setMaterials(0);
                                 }
 
-                                player.sendSystemMessage(Component.translatable("pwpwarfare.msg.resupply.heavy_done")
-                                        .withStyle(ChatFormatting.GREEN));
+                                player.displayClientMessage(
+                                        Component.translatable("pwpwarfare.msg.resupply.heavy_done")
+                                                .withStyle(ChatFormatting.GREEN),
+                                        true);
                             }
                         }
                     }

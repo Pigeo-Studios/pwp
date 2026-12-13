@@ -103,9 +103,10 @@ public record PacketSelectKit(String kitName, Map<String, Integer> slotSelection
         KitUtil.syncMyKit(player);
         // Стейджинг (решение 1): живой в своём мейне получает кит сразу, стрельба в мейне и так закрыта
         if (com.pigeostudios.pwp.warfare.staging.StagingService.issueOnSelect(player, data)) {
-            player.sendSystemMessage(
+            player.displayClientMessage(
                     Component.translatable("pwpwarfare.message.kit_issued", KitAccess.displayName(kitName))
-                            .withStyle(ChatFormatting.GREEN));
+                            .withStyle(ChatFormatting.GREEN),
+                    true);
             return;
         }
         PacketHandler.sendToAllClients(player.serverLevel(), data);

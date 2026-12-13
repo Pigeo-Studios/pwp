@@ -269,8 +269,10 @@ public class InteractionEvents {
                             WarfareWorldData.KitInfo kit = data.effectiveKits(t).get(kitName);
                             if (kit != null) {
                                 if (ResupplyHandler.resupplyPlayer(sPlayer, kit, false)) {
-                                    sPlayer.sendSystemMessage(Component.translatable("pwpwarfare.msg.kit.resupplied")
-                                            .withStyle(ChatFormatting.GREEN));
+                                    sPlayer.displayClientMessage(
+                                            Component.translatable("pwpwarfare.msg.kit.resupplied")
+                                                    .withStyle(ChatFormatting.GREEN),
+                                            true);
                                     sPlayer.level()
                                             .playSound(
                                                     null,
@@ -281,8 +283,10 @@ public class InteractionEvents {
                                                     1.0F);
                                     WarfareData.of(sPlayer).putLong(WarfareKeys.LAST_MAIN_RESUPPLY, currentTime);
                                 } else {
-                                    sPlayer.sendSystemMessage(Component.translatable("pwpwarfare.msg.kit.full")
-                                            .withStyle(ChatFormatting.YELLOW));
+                                    sPlayer.displayClientMessage(
+                                            Component.translatable("pwpwarfare.msg.kit.full")
+                                                    .withStyle(ChatFormatting.YELLOW),
+                                            true);
                                 }
                             }
                         }

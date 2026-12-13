@@ -3,7 +3,8 @@ package com.pwp.api.lobby;
 /**
  * Длительности голосований лобби (этап 3 ROADMAP «быстрый старт»): карта 60 с, режим 30 с, стороны 30 с —
  * от входа в лобби до боя около двух минут (прежде 300 + 120 + 120 с). Голосовать не за что (одна карта,
- * один режим) — фаза пропускается; проголосовали все — конец досрочно ({@link VoteEarlyEnd}).
+ * один режим) — фаза пропускается; проголосовали все — конец досрочно ({@link VoteEarlyEnd}). Таймер — в меню
+ * лобби и в HUD, в чат не пишется.
  */
 public final class VotePhases {
     public static final int MAP_SECONDS = 60;
@@ -14,14 +15,6 @@ public final class VotePhases {
     public static final int ACCELERATED_SECONDS = 15;
 
     private VotePhases() {}
-
-    /**
-     * Объявлять ли в чат «голосование закончится через N с»: только за 60 и 30 с. Таймер всегда виден в меню лобби и
-     * в HUD; раньше чат забивали «10с, 5с, 4с, 3с…» (FINDINGS этапа 5 беты).
-     */
-    public static boolean announceRemaining(int remaining) {
-        return remaining == 60 || remaining == 30;
-    }
 
     /** Ускорить голосование за карту: 90% проголосовали и осталось больше {@link #ACCELERATED_SECONDS}. */
     public static boolean accelerate(int voted, int online, int remaining) {
