@@ -274,6 +274,12 @@ public class SiteController {
             int level = xp == null ? com.pwp.api.progress.LevelCurve.FIRST_LEVEL : xp.level;
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("nickname", p.nickname);
+            // превью видят все (мессенджеры): закрытый профиль (Privacy.PROFILE не «все») — без цифр боёв
+            if (com.pwp.core.db.PrivacyRepository.get(p.uuid).get(com.pwp.api.social.Privacy.Field.PROFILE)
+                    != com.pwp.api.social.Privacy.Audience.ALL) {
+                m.put("desc", "Уровень " + level + ". Подробности профиля игрок скрыл. Squad в Minecraft.");
+                return m;
+            }
             m.put("desc", "Уровень " + level + " · боёв " + s.matchesPlayed + " · побед " + s.wins + " · K/D "
                     + SitePages.kd(s.kills, s.deaths) + " · подъёмов " + s.revives + ". Squad в Minecraft.");
             return m;

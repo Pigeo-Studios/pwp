@@ -21,7 +21,9 @@ public final class PlayerProfiles {
         @Override
         public CompletableFuture<JsonObject> fetch(ServerPlayer p, JsonObject q) {
             String uuid = uuid(q);
-            return uuid == null ? CompletableFuture.completedFuture(null) : CoreApi.playerPublic(uuid);
+            return uuid == null
+                    ? CompletableFuture.completedFuture(null)
+                    : CoreApi.playerPublic(uuid, p.getUUID().toString());
         }
 
         @Override

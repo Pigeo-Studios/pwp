@@ -57,6 +57,13 @@ public final class PartyHub {
     public static volatile Lookup lookup = name -> null;
     public static volatile Blocks blocks = (a, b) -> false;
 
+    /** Приватность цели приглашения: код отказа ({@code privacy}) или null (шов для тестов). */
+    public interface Gate {
+        String inviteDeny(String actor, String target) throws Exception;
+    }
+
+    public static volatile Gate gate = (a, b) -> null;
+
     private static final PartyBook BOOK = new PartyBook();
     private static final Map<String, Long> REPORTED = new ConcurrentHashMap<>();
     /**
@@ -245,6 +252,11 @@ public final class PartyHub {
                 targetName = t[1];
                 if (blocks.blockedEither(actor, t[0])) {
                     deny = PartyBook.DENY + "blocked";
+                    break;
+                }
+                String closed = fromServer && bool(body, "bot") ? null : gate.inviteDeny(actor, t[0]);
+                if (closed != null) {
+                    deny = PartyBook.DENY + closed;
                     break;
                 }
                 boolean bot = fromServer && bool(body, "bot");

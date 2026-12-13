@@ -265,6 +265,7 @@ input:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px rgba(235,2
 .tile{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px 16px;min-width:0}
 .tile .k{font:700 11px/1.2 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
 .tile .v{font:700 28px/1.2 var(--mono);margin-top:6px;overflow:hidden;text-overflow:ellipsis}
+.tile>.ic{float:right;width:18px;height:18px;margin:-2px -4px 0 6px;color:var(--acc);opacity:.85}
 .empty{color:var(--muted);padding:28px;text-align:center;background:rgba(27,31,24,.9);border:1px dashed var(--line2);border-radius:10px}
 .chart{width:100%;height:auto;display:block}
 .chart .axis{stroke:var(--line2);stroke-width:1}
@@ -317,6 +318,7 @@ input:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px rgba(235,2
 .pick.on{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}.pick.lock{opacity:.45;cursor:not-allowed}.pick .lk{position:absolute;right:1px;bottom:0;font-size:10px}
 .fl{display:flex;flex-direction:column;gap:4px;margin:8px 0}.card select,.card textarea{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:7px 9px;font:inherit}.arow select{max-width:160px}.fl select,.fl input,.fl textarea{max-width:100%}.qrow{margin:8px 0}
 .metabs{margin-top:16px}
+.pseg{margin:8px 0 0}.pseg button{padding:7px 12px}.pfield{padding:14px 0;border-top:1px solid var(--line)}.pfield:first-of-type{border-top:0;padding-top:4px}.pfield h4{margin:0;font-size:16px}.pfield p{margin:2px 0 0}
 .btn.wait,.btn:disabled{opacity:.55;pointer-events:none}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--acc);padding:12px 18px;border-radius:8px;font:600 15px var(--sans);z-index:40;animation:pageIn .3s var(--ease);box-shadow:0 10px 30px rgba(0,0,0,.5)}
 
@@ -497,14 +499,14 @@ footer{border-top:1px solid var(--line);color:var(--muted);padding:34px 0 40px;f
 #home .hero::before{content:"";position:absolute;z-index:-1;top:0;bottom:-48px;left:50%;width:100vw;transform:translateX(-50%);
   background:linear-gradient(90deg,rgba(12,14,11,.9) 0%,rgba(12,14,11,.66) 36%,rgba(12,14,11,.06) 68%,rgba(12,14,11,.22) 100%),
     linear-gradient(180deg,rgba(12,14,11,.25) 55%,var(--bg) 100%),url(/img/hero.webp) 68% 40%/cover no-repeat}
-.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:14px}
-.tile{position:relative;isolation:isolate;aspect-ratio:16/11;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:var(--panel)}
-.tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;transition:transform .7s var(--ease)}
-.tile::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(10,12,9,0) 30%,rgba(10,12,9,.93) 100%)}
-.tile:hover img{transform:scale(1.05)}
-.tile .tx{position:absolute;left:20px;right:20px;bottom:16px}
-.tile h3{font-size:26px;margin:0 0 4px}
-.tile p{margin:0;color:#d9dbcf;font-size:14px;line-height:1.45}
+.ptiles{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:14px}
+.ptile{position:relative;isolation:isolate;aspect-ratio:16/11;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:var(--panel)}
+.ptile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;transition:transform .7s var(--ease)}
+.ptile::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(10,12,9,0) 30%,rgba(10,12,9,.93) 100%)}
+.ptile:hover img{transform:scale(1.05)}
+.ptile .tx{position:absolute;left:20px;right:20px;bottom:16px}
+.ptile h3{font-size:26px;margin:0 0 4px}
+.ptile p{margin:0;color:#d9dbcf;font-size:14px;line-height:1.45}
 .pagehead{position:relative;isolation:isolate;padding:68px 0 30px}
 .pagehead::before{content:"";position:absolute;z-index:-1;top:0;bottom:0;left:50%;width:100vw;transform:translateX(-50%);
   background:linear-gradient(90deg,rgba(12,14,11,.92) 0%,rgba(12,14,11,.6) 45%,rgba(12,14,11,.18) 100%),
@@ -516,7 +518,7 @@ footer{border-top:1px solid var(--line);color:var(--muted);padding:34px 0 40px;f
 #clans{--ph:url(/img/tile_squad.webp)}
 #top{--ph:url(/img/tile_vehicles.webp)}
 #me,#player{--ph:url(/img/bg_camp.webp)}
-@media (max-width:1000px){.tiles{grid-template-columns:1fr}#home .hero{min-height:0}}
+@media (max-width:1000px){.ptiles{grid-template-columns:1fr}#home .hero{min-height:0}}
 
 @media (max-width:1060px){
   .path{grid-template-columns:repeat(2,1fr)}
@@ -679,10 +681,10 @@ footer{border-top:1px solid var(--line);color:var(--muted);padding:34px 0 40px;f
 
     <div class="block">
       <div class="bhead reveal"><div><span class="kicker">почему PWP</span><h2 style="margin-top:10px">Тактика, а не кликер</h2></div></div>
-      <div class="tiles">
-        <div class="tile reveal"><img src="/img/tile_infantry.webp" alt="" loading="lazy" style="object-position:50% 35%"><div class="tx"><h3>Пехота</h3><p>Стрелок, медик, пулемётчик, гранатомётчик. Нок и подъём, деплой — только после смерти.</p></div></div>
-        <div class="tile reveal d1"><img src="/img/tile_vehicles.webp" alt="" loading="lazy" style="object-position:22% 50%"><div class="tx"><h3>Техника</h3><p>От грузовика снабжения до БТР, танков и вертолётов — по дивизиям фракций.</p></div></div>
-        <div class="tile reveal d2"><img src="/img/tile_squad.webp" alt="" loading="lazy" style="object-position:45% 50%"><div class="tx"><h3>Отряд</h3><p>Лидер, метки, ралли и ФОБы. Точку берут вместе — один в поле не воин.</p></div></div>
+      <div class="ptiles">
+        <div class="ptile reveal"><img src="/img/tile_infantry.webp" alt="" loading="lazy" style="object-position:50% 35%"><div class="tx"><h3>Пехота</h3><p>Стрелок, медик, пулемётчик, гранатомётчик. Нок и подъём, деплой — только после смерти.</p></div></div>
+        <div class="ptile reveal d1"><img src="/img/tile_vehicles.webp" alt="" loading="lazy" style="object-position:22% 50%"><div class="tx"><h3>Техника</h3><p>От грузовика снабжения до БТР, танков и вертолётов — по дивизиям фракций.</p></div></div>
+        <div class="ptile reveal d2"><img src="/img/tile_squad.webp" alt="" loading="lazy" style="object-position:45% 50%"><div class="tx"><h3>Отряд</h3><p>Лидер, метки, ралли и ФОБы. Точку берут вместе — один в поле не воин.</p></div></div>
       </div>
       <div class="grid3">
         <div class="card feat reveal"><span class="ico"><svg class="ic"><use href="#i-scale"/></svg></span><div><h3>Под любой онлайн</h3><p>1–5 игроков — разминка, с 6 — бой «Плацдарм» до 20, больше народу — большие режимы.</p></div></div>
@@ -1922,7 +1924,9 @@ async function loadTop(by, days) {
 // кланы (docs/SOCIAL_PLAN.md §2): рейтинг сезона и страница клана #clans/<ТЕГ> — без uuid, только ники
 const CLAN_ROLE = {LEADER: 'Глава', OFFICER: 'Офицер', MEMBER: 'Боец'};
 const CLAN_EVENT = {create: 'клан создан', join: 'вступил', leave: 'вышел', kick: 'исключён', promote: 'стал офицером', demote: 'больше не офицер',
-  transfer: 'стал главой', rename: 'новый тег', rename_denied: 'переименование отклонено', disband: 'клан распущен', admin_disband: 'клан распущен модератором', tournament: 'место в турнире'};
+  transfer: 'стал главой', rename: 'новый тег', rename_denied: 'переименование отклонено', disband: 'клан распущен', admin_disband: 'клан распущен модератором', tournament: 'место в турнире',
+  settings: 'изменил правила набора', privacy: 'изменил приватность клана:'};
+const CLAN_ROSTER_WORD = {ALL: 'состав видят все', CIRCLE: 'состав видят только бойцы'};
 function clanLink(tag, name) { const a = el('a', '[' + tag + '] ' + (name || '')); a.href = '#clans/' + encodeURIComponent(tag); return a; }
 async function loadClans(q) {
   $('clansList').hidden = false; $('clanOut').replaceChildren(); $('clansTitle').textContent = 'Кланы'; $('clansLead').hidden = false;
@@ -1981,7 +1985,8 @@ async function loadClan(tag) {
     }
     out.append(ap);
   }
-  out.append(t, hist);
+  if (c.rosterHidden) out.append(Object.assign(el('div', 'Состав и журнал клан открыл только своим бойцам.', 'empty'), {style: 'margin-top:14px'}));
+  else out.append(t, hist);
   if ((c.tournaments || []).length) {
     const tr = el('div', null, 'card'); tr.style.marginTop = '14px'; tr.append(el('h3', 'Турниры'));
     const ul2 = el('ul');
@@ -2115,6 +2120,7 @@ async function findPlayer(nick) {
   head.append(meBtn, share); card.append(head);
   if (p.title || p.patch || p.founder || p.verified) { const chips = el('div'); chips.style.marginTop = '8px'; if (p.verified) { const v = el('span', '✓ проверен', 'chip'); v.title = 'Аккаунт подтверждён в Telegram'; chips.append(v); } if (p.founder) chips.append(el('span', '★ Основатель', 'chip')); if (p.title) chips.append(el('span', p.title, 'chip')); if (p.patch) chips.append(el('span', 'нашивка: ' + p.patch, 'chip')); card.append(chips); }
   if (p.banned) card.append(el('div', 'Заблокирован', 'red'));
+  if (mine) { const pv = el('a', 'Приватность', 'btn sm'); pv.href = '#me/privacy'; meBtn.after(pv); }
   const meta = el('div', 'Место в топе по K/D: ' + (p.rankKd > 0 ? p.rankKd : p.verified ? '—' : 'после подтверждения аккаунта') + (p.firstJoin ? ' · в игре с ' + new Date(String(p.firstJoin).replace(' ', 'T')).toLocaleDateString('ru-RU') : '') + (p.favoriteRole ? ' · любимая роль: ' + roleName(p.favoriteRole) : ''), 'muted');
   meta.style.marginTop = '10px'; card.append(meta);
   // уровень с полосой
@@ -2122,10 +2128,16 @@ async function findPlayer(nick) {
   b2.append(el('div', 'Уровень ' + (p.level ?? 1) + ' · ' + fmt(p.xp ?? 0) + ' / ' + fmt(p.xpNext ?? 1000) + ' XP', 'muted'));
   const m = el('div', null, 'meter'); const mi = el('i'); m.append(mi); b2.append(m); card.append(b2);
   fill(mi, Math.round(100 * Math.max(0, Math.min(1, Number(p.levelProgress) || 0))) + '%');
+  // приватность профиля (core Privacy): цифры боёв и последние матчи игрок открыл не всем
+  if (p.hidden) {
+    const h = el('div', p.hiddenFor === 'CIRCLE' ? '🔒 Статистику и последние матчи игрок открыл только друзьям и клану.' : '🔒 Статистику и последние матчи игрок скрыл.', 'empty');
+    card.append(h); out.append(card); return;
+  }
   const st = el('div', null, 'tiles');
   const kda = p.kills + '/' + p.deaths + '/' + (p.assists ?? 0);
-  const items = [['K/D', Number(p.kd).toFixed(2)], ['У / С / П', kda], ['Подъёмы', p.revives], ['Захваты', p.captures], ['Подвоз', p.suppliesDelivered ?? 0], ['Матчи', p.matches], ['Победы', p.wins], ['Поражения', p.losses], ['Уничтожено техники', p.vehiclesDestroyed], ['Часов в игре', p.playtimeHours]];
-  for (const [k, v] of items) { const c = el('div', null, 'tile'); c.append(el('div', k, 'k'), el('div', v, 'v')); st.append(c); }
+  // значки — из листа сайта (#i-*), те же, что на «Статистике»
+  const items = [['K/D', Number(p.kd).toFixed(2), 'i-target'], ['У / С / П', kda, 'i-skull'], ['Подъёмы', p.revives, 'i-med'], ['Захваты', p.captures, 'i-flag'], ['Подвоз', p.suppliesDelivered ?? 0, 'i-truck'], ['Матчи', p.matches, 'i-swords'], ['Победы', p.wins, 'i-star'], ['Поражения', p.losses, 'i-scale'], ['Уничтожено техники', p.vehiclesDestroyed, 'i-box'], ['Часов в игре', p.playtimeHours, 'i-clock']];
+  for (const [k, v, ic] of items) { const c = el('div', null, 'tile'); const i = svg('svg', {class: 'ic', 'aria-hidden': 'true'}); i.append(svg('use', {href: '#' + ic})); c.append(i, el('div', k, 'k'), el('div', v ?? 0, 'v')); st.append(c); }
   card.append(st);
   // прогресс заданий — личное: только себе, из своей сессии (в публичном профиле его нет)
   const mq = mine ? await acc('me/quests') : null;
@@ -2717,7 +2729,7 @@ async function exchangeCode(code, sub) {
   if (r.ok && ME) signedAs(ME.nickname);
 }
 
-const ME_TABS = [['overview', 'Обзор'], ['arsenal', 'Арсенал'], ['community', 'Сообщество'], ['clan', 'Клан'], ['tickets', 'Обращения'], ['security', 'Безопасность']];
+const ME_TABS = [['overview', 'Обзор'], ['arsenal', 'Арсенал'], ['community', 'Сообщество'], ['clan', 'Клан'], ['privacy', 'Приватность'], ['tickets', 'Обращения'], ['security', 'Безопасность']];
 async function showMe(arg) {
   const out = $('meOut');
   if (arg === 'register' || arg === 'forgot') {
@@ -2754,7 +2766,7 @@ async function showMe(arg) {
   const body = el('div'); body.style.marginTop = '16px';
   out.append(head, tabs, body);
   body.append(el('div', 'загрузка…', 'muted'));
-  const draw = {overview: meOverview, arsenal: meArsenal, community: meCommunity, clan: meClan, tickets: meTickets, security: meSecurity}[meTab];
+  const draw = {overview: meOverview, arsenal: meArsenal, community: meCommunity, clan: meClan, privacy: mePrivacy, tickets: meTickets, security: meSecurity}[meTab];
   await draw(body);
 }
 const failed = (box, r) => box.replaceChildren(el('div', accErr(r && r.error), 'empty'));
@@ -2809,7 +2821,7 @@ async function meArsenal(box) {
 
 // ── «Сообщество» (волна 3Б): один макет с игрой и лаунчером — люди группами слева, карточка с делами справа
 // (docs/ui-mocks/community.md, вариант B); тексты отказов — копия ru_ru.json игры (SiteDenyTextsTest сверяет)
-const SOC_ERR = {"clan.account_not_verified":"Создать клан может только подтверждённый аккаунт — привяжите Telegram в личном кабинете на сайте","clan.few_days":"Для своего клана пока мало игровых дней","clan.no_coins":"Не хватает Coins на создание клана","clan.deputies_full":"Заместителей уже максимум","clan.outranked":"Это может только тот, кто старше игрока по роли","clan.need_leader":"Это может только глава клана","clan.recruit":"Новобранца можно повысить после первых суток в клане","clan.clan_frozen":"Клан заморожен модераторами — дождитесь их решения","clan.muted":"Офицеры клана временно закрыли вам чат клана","clan.low_level_join":"Ваш уровень ниже порога этого клана","clan.not_open":"Этот клан принимает только по заявке","clan.reason_required":"Укажите причину — её увидит глава клана","clan.target_leader":"К главе клана так нельзя: сначала смените главу","clan.no_permission":"Ваши права на сервере этого не позволяют","clan.color_locked":"Этот цвет откроется на уровне клана повыше","clan.chat_off":"Чат кланов выключен админом","clan.challenges_off":"Вызовы кланов выключены админом","clan.self_challenge":"Свой клан не вызвать","clan.challenge_active":"С этим кланом уже есть открытый вызов","clan.target_busy":"У того клана слишком много открытых вызовов","clan.challenge_gone":"Этот вызов уже закрыт","clan.few_teams":"Нужны составы обоих кланов","clan.already_started":"Матч уже начался","clan.bridge_off":"Мост с Discord выключен админом","clan.discord_not_linked":"Сначала привяжите Discord («Меню PWP» → «Привязать Discord»)","clan.not_linked":"Канал не связан с кланом","clan.blocked":"Нельзя: кто-то из вас заблокировал другого","clan.offline":"Сервер PWP не отвечает — попробуйте позже","clan.unknown":"Не получилось — попробуйте ещё раз","clan.bad_words":"Текст нарушает правила чата — выберите другой","clan.bad_tag":"Тег: 2–5 заглавных букв или цифр, без пробелов","clan.bad_name":"Название: 3–24 буквы, цифры, пробел, - или _","clan.already_in_clan":"Вы уже в клане — сначала выйдите из него","clan.cooldown":"С выхода из клана не прошло суток — подождите","clan.low_level":"Для создания клана мал уровень","clan.tag_taken":"Этот тег (или похожий) уже занят","clan.no_rights":"Ваша роль в клане этого не позволяет","clan.self":"Себя позвать нельзя","clan.target_in_clan":"Этот игрок уже в клане","clan.full":"В клане нет мест","clan.already_sent":"Уже отправлено — ждём ответа","clan.no_clan":"Клана с таким тегом нет","clan.closed":"Клан не набирает — попросите приглашение","clan.too_many_applications":"Слишком много заявок — дождитесь ответов","clan.expired":"Приглашение или заявка устарели","clan.not_member":"Вы не в клане","clan.kick_leader":"Главу исключить нельзя","clan.bad_target":"Выберите другого бойца","clan.leader_leave":"Сначала передайте главенство другому","clan.officers_full":"Офицеров уже максимум — уровень клана добавит мест","clan.rename_cooldown":"Переименовать можно раз в 30 дней","clan.same_name":"Это и есть текущие тег и название","clan.no_rename":"Переименования на модерации нет","clan.empty":"Пустое сообщение","clan.no_player":"Игрока с таким ником нет","clan.style_bad":"Такого вида тега нет","clan.style_locked":"Этот эффект или рамка ещё не открыты уровнем клана","clan.style_award":"Этот вид — награда сезона или турнира","clan.style_off":"Анимированные теги на сервере выключены","clan.emblem_bad":"Такого герба нет","clan.emblem_symbol_locked":"Этот символ ещё не открыт уровнем клана","clan.emblem_color_locked":"Этот цвет ещё не открыт уровнем клана","party.blocked":"Нельзя: кто-то из вас заблокировал другого","party.already_in_party":"Вы уже в пати","party.bot":"Болванчиков в пати не позвать","party.self":"Это вы","party.offline":"Игрок не в сети (ни в игре, ни в лаунчере, ни на сайте)","party.not_leader":"Это может только лидер пати","party.already_member":"Уже в вашей пати","party.full":"Пати заполнена","party.already_sent":"Приглашение уже отправлено — ждём ответа","party.expired":"Приглашение истекло","party.gone":"Этой пати уже нет","party.bad_code":"Пати с таким кодом нет — проверьте 6 знаков","party.no_party":"Вы не в пати","party.not_member":"Игрок не в вашей пати","party.not_lobby":"Пати собирают в лобби","party.not_queued":"Пати не в очереди матча","party.core_down":"Сервис пати сейчас недоступен — попробуйте через минуту","party.unknown":"Такого действия с пати нет","friend.offline":"Нет связи с сервером PWP — попробуйте позже","friend.unknown":"Не получилось — попробуйте ещё раз","friend.self":"Это вы","friend.bot":"Болванчиков в друзья не добавить","friend.not_found":"Игрока с таким ником нет — проверьте написание","friend.already_friends":"Вы уже друзья","friend.already_requested":"Заявка уже отправлена — ждём ответа","friend.blocked":"Нельзя: кто-то из вас заблокировал другого","friend.friends_full":"Список друзей полон — сначала удалите кого-то","friend.target_full":"У игрока полный список друзей","friend.requests_full":"У игрока слишком много заявок — попробуйте позже","friend.expired":"Заявка истекла","friend.no_request":"Такой заявки нет","friend.not_friends":"Вы не друзья","friend.not_blocked":"Игрок не заблокирован","friend.block_full":"Блок-лист полон (200)","friend.dm_off":"Личные сообщения выключены админом","friend.empty":"Пустое сообщение","friend.too_long":"Слишком длинное сообщение","friend.join_lobby_only":"К другу в матч — только из лобби","friend.friend_not_in_match":"Друг сейчас не в матче","chat.spam":"Слишком много сообщений — подождите пару секунд","chat.repeat":"Не повторяйте одно и то же сообщение"};
+const SOC_ERR = {"clan.account_not_verified":"Создать клан может только подтверждённый аккаунт — привяжите Telegram в личном кабинете на сайте","clan.few_days":"Для своего клана пока мало игровых дней","clan.no_coins":"Не хватает Coins на создание клана","clan.deputies_full":"Заместителей уже максимум","clan.outranked":"Это может только тот, кто старше игрока по роли","clan.need_leader":"Это может только глава клана","clan.recruit":"Новобранца можно повысить после первых суток в клане","clan.clan_frozen":"Клан заморожен модераторами — дождитесь их решения","clan.muted":"Офицеры клана временно закрыли вам чат клана","clan.low_level_join":"Ваш уровень ниже порога этого клана","clan.not_open":"Этот клан принимает только по заявке","clan.reason_required":"Укажите причину — её увидит глава клана","clan.target_leader":"К главе клана так нельзя: сначала смените главу","clan.no_permission":"Ваши права на сервере этого не позволяют","clan.color_locked":"Этот цвет откроется на уровне клана повыше","clan.chat_off":"Чат кланов выключен админом","clan.challenges_off":"Вызовы кланов выключены админом","clan.self_challenge":"Свой клан не вызвать","clan.challenge_active":"С этим кланом уже есть открытый вызов","clan.target_busy":"У того клана слишком много открытых вызовов","clan.challenge_gone":"Этот вызов уже закрыт","clan.few_teams":"Нужны составы обоих кланов","clan.already_started":"Матч уже начался","clan.bridge_off":"Мост с Discord выключен админом","clan.discord_not_linked":"Сначала привяжите Discord («Меню PWP» → «Привязать Discord»)","clan.not_linked":"Канал не связан с кланом","clan.blocked":"Нельзя: кто-то из вас заблокировал другого","clan.privacy":"Игрок принимает приглашения в клан не от всех (настройки приватности)","clan.offline":"Сервер PWP не отвечает — попробуйте позже","clan.unknown":"Не получилось — попробуйте ещё раз","clan.bad_words":"Текст нарушает правила чата — выберите другой","clan.bad_tag":"Тег: 2–5 заглавных букв или цифр, без пробелов","clan.bad_name":"Название: 3–24 буквы, цифры, пробел, - или _","clan.already_in_clan":"Вы уже в клане — сначала выйдите из него","clan.cooldown":"С выхода из клана не прошло суток — подождите","clan.low_level":"Для создания клана мал уровень","clan.tag_taken":"Этот тег (или похожий) уже занят","clan.no_rights":"Ваша роль в клане этого не позволяет","clan.self":"Себя позвать нельзя","clan.target_in_clan":"Этот игрок уже в клане","clan.full":"В клане нет мест","clan.already_sent":"Уже отправлено — ждём ответа","clan.no_clan":"Клана с таким тегом нет","clan.closed":"Клан не набирает — попросите приглашение","clan.too_many_applications":"Слишком много заявок — дождитесь ответов","clan.expired":"Приглашение или заявка устарели","clan.not_member":"Вы не в клане","clan.kick_leader":"Главу исключить нельзя","clan.bad_target":"Выберите другого бойца","clan.leader_leave":"Сначала передайте главенство другому","clan.officers_full":"Офицеров уже максимум — уровень клана добавит мест","clan.rename_cooldown":"Переименовать можно раз в 30 дней","clan.same_name":"Это и есть текущие тег и название","clan.no_rename":"Переименования на модерации нет","clan.empty":"Пустое сообщение","clan.no_player":"Игрока с таким ником нет","clan.style_bad":"Такого вида тега нет","clan.style_locked":"Этот эффект или рамка ещё не открыты уровнем клана","clan.style_award":"Этот вид — награда сезона или турнира","clan.style_off":"Анимированные теги на сервере выключены","clan.emblem_bad":"Такого герба нет","clan.emblem_symbol_locked":"Этот символ ещё не открыт уровнем клана","clan.emblem_color_locked":"Этот цвет ещё не открыт уровнем клана","party.blocked":"Нельзя: кто-то из вас заблокировал другого","party.privacy":"Игрок принимает приглашения в пати не от всех (настройки приватности)","party.already_in_party":"Вы уже в пати","party.bot":"Болванчиков в пати не позвать","party.self":"Это вы","party.offline":"Игрок не в сети (ни в игре, ни в лаунчере, ни на сайте)","party.not_leader":"Это может только лидер пати","party.already_member":"Уже в вашей пати","party.full":"Пати заполнена","party.already_sent":"Приглашение уже отправлено — ждём ответа","party.expired":"Приглашение истекло","party.gone":"Этой пати уже нет","party.bad_code":"Пати с таким кодом нет — проверьте 6 знаков","party.no_party":"Вы не в пати","party.not_member":"Игрок не в вашей пати","party.not_lobby":"Пати собирают в лобби","party.not_queued":"Пати не в очереди матча","party.core_down":"Сервис пати сейчас недоступен — попробуйте через минуту","party.unknown":"Такого действия с пати нет","friend.offline":"Нет связи с сервером PWP — попробуйте позже","friend.unknown":"Не получилось — попробуйте ещё раз","friend.self":"Это вы","friend.bot":"Болванчиков в друзья не добавить","friend.not_found":"Игрока с таким ником нет — проверьте написание","friend.already_friends":"Вы уже друзья","friend.already_requested":"Заявка уже отправлена — ждём ответа","friend.blocked":"Нельзя: кто-то из вас заблокировал другого","friend.privacy":"Игрок принимает заявки в друзья не от всех (настройки приватности)","friend.dm_privacy":"Игрок закрыл личные сообщения в настройках приватности","friend.friends_full":"Список друзей полон — сначала удалите кого-то","friend.target_full":"У игрока полный список друзей","friend.requests_full":"У игрока слишком много заявок — попробуйте позже","friend.expired":"Заявка истекла","friend.no_request":"Такой заявки нет","friend.not_friends":"Вы не друзья","friend.not_blocked":"Игрок не заблокирован","friend.block_full":"Блок-лист полон (200)","friend.dm_off":"Личные сообщения выключены админом","friend.empty":"Пустое сообщение","friend.too_long":"Слишком длинное сообщение","friend.join_lobby_only":"К другу в матч — только из лобби","friend.friend_not_in_match":"Друг сейчас не в матче","chat.spam":"Слишком много сообщений — подождите пару секунд","chat.repeat":"Не повторяйте одно и то же сообщение"};
 SOC_ERR['chat.muted'] = 'Чат для вас закрыт: действует мут.';
 SOC_ERR['chat.empty'] = 'Пустое сообщение.';
 const socErr = (area, e) => SOC_ERR[area + '.' + e] || SOC_ERR['chat.' + e] || SOC_ERR['friend.' + e] || accErr(e);
@@ -3155,7 +3167,7 @@ function noClan(box, d, act) {
 }
 
 function clanSettings(c, act, policyToo) {
-  const s = el('div', null, 'card'); s.style.marginTop = '12px'; s.append(el('h3', 'Набор и описание'));
+  const s = el('div', null, 'card'); s.style.marginTop = '12px'; s.append(el('h3', policyToo ? 'Набор, описание и приватность' : 'Описание'));
   const pol = el('select'); pol.setAttribute('aria-label', 'Набор в клан');
   CLAN_POLICY.forEach((t, i) => pol.append(new Option(t, i))); pol.value = c.policy;
   const lvl = el('input'); lvl.type = 'number'; lvl.min = 1; lvl.max = 100; lvl.value = c.minJoinLevel; lvl.setAttribute('aria-label', 'Минимальный уровень');
@@ -3169,6 +3181,15 @@ function clanSettings(c, act, policyToo) {
   const lab = (t, x) => { const l = el('label', null, 'fl'); l.append(el('span', t, 'muted small'), x); return l; };
   if (policyToo) s.append(lab('Набор', pol), lab('Минимальный уровень игрока', lvl));
   s.append(lab('Описание', desc), b);
+  // приватность клана (Privacy.clanRoster) — тот же переключатель, что в «Приватности» кабинета; сохраняется сразу
+  if (policyToo) {
+    const pv = el('div', null, 'pfield'); pv.style.marginTop = '10px'; pv.style.borderTop = '1px solid var(--line)'; pv.style.paddingTop = '12px';
+    pv.append(el('h4', 'Кто видит состав и журнал клана'),
+      el('p', 'Уровень, очки и место в рейтинге кланов видны всем; скрыть клан из рейтинга нельзя.', 'muted small'),
+      privChoice(['ALL', 'CIRCLE'], c.rosterPrivacy || 'ALL', {ALL: 'Все', CIRCLE: 'Только бойцы клана'},
+        v => act('edit', {roster: v}, 'Приватность клана сохранена')));
+    s.append(pv);
+  }
   return s;
 }
 
@@ -3220,7 +3241,7 @@ async function clanJournal() {
   acc('me/clan/journal').then(r => {
     ul.replaceChildren();
     if (!r.ok) { ul.append(el('li', clanErr(r.error), 'muted')); return; }
-    for (const h of r.data.entries || []) ul.append(el('li', date(h.at) + ' — ' + [h.actor, CLAN_EVENT[h.kind] || h.kind, h.target, h.detail].filter(Boolean).join(' ')));
+    for (const h of r.data.entries || []) ul.append(el('li', date(h.at) + ' — ' + [h.actor, CLAN_EVENT[h.kind] || h.kind, h.target, h.kind === 'privacy' ? CLAN_ROSTER_WORD[h.detail] || h.detail : h.detail].filter(Boolean).join(' ')));
     if (!(r.data.entries || []).length) ul.append(el('li', 'пока пусто', 'muted'));
   });
   return s;
@@ -3291,6 +3312,53 @@ async function meTickets(box) {
 
 const agentName = a => { const s = String(a || ''); const b = /Edg\//.test(s) ? 'Edge' : /OPR\//.test(s) ? 'Opera' : /YaBrowser/.test(s) ? 'Яндекс' : /Firefox\//.test(s) ? 'Firefox' : /Chrome\//.test(s) ? 'Chrome' : /Safari\//.test(s) ? 'Safari' : 'Браузер'; const os = /Android/.test(s) ? 'Android' : /iPhone|iPad/.test(s) ? 'iOS' : /Windows/.test(s) ? 'Windows' : /Mac OS/.test(s) ? 'macOS' : /Linux/.test(s) ? 'Linux' : ''; return b + (os ? ', ' + os : ''); };
 const when = ms => ms ? new Date(ms).toLocaleString('ru-RU', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}) : '—';
+// Приватность (pwp-logic Privacy): одни настройки для игры, лаунчера и сайта; проверяет core. Слова ответов — по полю
+const PRIV_WORD = {ALL: 'Все', CIRCLE: 'Друзья и клан', NOBODY: 'Никто'};
+const PRIV_FIELDS = [
+  ['profile', 'Кто видит статистику профиля', 'Цифры боёв, последние матчи, любимая роль. Ник, уровень, клан, значки и место в топе видны всем.'],
+  ['online', 'Кто видит, что вы в сети', 'Где именно (лобби, бой, карта) — только друзьям и клану. «Никто» — вы для всех не в сети.'],
+  ['friendRequests', 'Кто может позвать в друзья', 'Друзья друзей — те, с кем у вас есть общий друг.', {CIRCLE: 'Клан и друзья друзей'}],
+  ['messages', 'Кто может писать в личку', 'Личные сообщения — только между друзьями; можно закрыть и для них.', {CIRCLE: 'Друзья'}],
+  ['partyInvites', 'Кто может позвать в пати', ''],
+  ['clanInvites', 'Кто может позвать в клан', '']];
+// переключатель «Все / Друзья и клан / Никто»: тот же вид в кабинете и в настройках клана
+function privChoice(options, value, words, onPick) {
+  const g = el('div', null, 'tabs pseg'); g.setAttribute('role', 'radiogroup');
+  for (const o of options) {
+    const b = el('button', (words && words[o]) || PRIV_WORD[o] || o); b.type = 'button';
+    b.className = o === value ? 'on' : ''; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', o === value);
+    b.onclick = async () => {
+      if (o === value) return;
+      const ok = await onPick(o);
+      if (!ok) return;
+      value = o;
+      for (const x of g.children) { const on = x === b; x.className = on ? 'on' : ''; x.setAttribute('aria-checked', on); }
+    };
+    g.append(b);
+  }
+  return g;
+}
+async function mePrivacy(box) {
+  const r = await acc('me/privacy');
+  box.replaceChildren();
+  if (!r.ok) { failed(box, r); return; }
+  const c = el('div', null, 'card br'); c.append(el('h3', 'Приватность'));
+  c.append(el('p', 'Одни настройки для игры, лаунчера и сайта — меняются сразу везде.', 'muted small'));
+  for (const [key, title, hint, words] of PRIV_FIELDS) {
+    const f = el('div', null, 'pfield'); f.append(el('h4', title));
+    if (hint) f.append(el('p', hint, 'muted small'));
+    f.append(privChoice(r.data.options[key] || ['ALL', 'CIRCLE', 'NOBODY'], r.data.settings[key], words, async v => {
+      const x = await acc('me/privacy', {key, value: v});
+      toast(x.ok ? 'Сохранено' : accErr(x.error)); return x.ok;
+    }));
+    c.append(f);
+  }
+  const n = el('div', null, 'card'); n.append(el('h3', 'Что скрыть нельзя'));
+  n.append(el('p', 'Топы и рекорды: в них попадают только аккаунты, подтверждённые в Telegram, и уйти оттуда нельзя. Состав и итоги боя видят все, кто был в бою. Модераторы видят всё, когда разбирают жалобы.', 'muted'));
+  n.append(el('p', 'Кого не хотите видеть совсем — заблокируйте в «Сообществе»: блок закрывает заявки, личку и приглашения в обе стороны.', 'muted small'));
+  const two = el('div', null, 'two'); two.append(c, n); box.append(two);
+}
+
 async function meSecurity(box) {
   const r = await acc('me/sessions');
   box.replaceChildren();

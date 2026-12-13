@@ -93,8 +93,17 @@ public class PublicController {
             m.put("rankKd", rank > 0 ? rank : 0); // 0 — не в топе (непроверенный аккаунт или без статистики)
             m.put("verified", p.telegramId != null); // значок «проверен» (AccountTrust); номер Telegram не уходит
             m.put("avatar", PlayerRepository.avatar(p.uuid)); // волна 3: нашивка или пусто (картинка — /patch/<id>.png)
-            // чужим — только «в сети / не в сети» (WhereNow, волна 3Б); друзья видят место в кабинете
-            m.put("online", com.pwp.api.social.WhereNow.online(com.pwp.core.social.Presence.status(p.uuid, System.currentTimeMillis())));
+            // кто смотрит (вошёл на сайт — по cookie, бот и без входа — чужой): приватность профиля и «в сети»
+            String viewer = com.pwp.core.auth.WebAuth.optionalUuid(ctx);
+            com.pwp.api.social.Privacy.Settings ps = com.pwp.core.db.PrivacyRepository.get(p.uuid);
+            // всё открыто — связь не нужна (частый случай не трогает БД): чужому видно то же, что своему
+            com.pwp.api.social.Privacy.Relation rel = ps.get(com.pwp.api.social.Privacy.Field.PROFILE) == com.pwp.api.social.Privacy.Audience.ALL
+                            && ps.get(com.pwp.api.social.Privacy.Field.ONLINE) == com.pwp.api.social.Privacy.Audience.ALL
+                    ? com.pwp.api.social.Privacy.Relation.STRANGER
+                    : com.pwp.core.db.PrivacyRepository.relation(viewer, p.uuid);
+            // чужим — только «в сети / не в сети» (WhereNow, волна 3Б), и то если игрок не закрыл (Privacy.ONLINE)
+            m.put("online", com.pwp.api.social.WhereNow.online(
+                    com.pwp.core.social.Presence.shown(p.uuid, rel, System.currentTimeMillis())));
             m.put("banned", p.isBanned && !PlayerRepository.isBanExpired(p));
             m.put("suppliesDelivered", s == null ? 0 : s.suppliesDelivered);
             // командная игра за всё время — свои дела игрока, не текущий бой: врагу ничего не раскрывает
@@ -109,6 +118,7 @@ public class PublicController {
             } catch (java.sql.SQLException e) {
                 org.slf4j.LoggerFactory.getLogger(PublicController.class).warn("Клан игрока не прочитан: {}", e.getMessage());
             }
+            hideDetails(m, ps, rel);
             ctx.json(ApiResponse.ok(m));
         });
 
@@ -119,6 +129,18 @@ public class PublicController {
 
         // ссылки и расписание для главной сайта — из config.json → site (siteInfo)
         app.get("/api/v1/public/site", ctx -> ctx.json(ApiResponse.ok(siteInfo(com.pwp.core.CoreApplication.config.site))));
+    }
+
+    /**
+     * Приватность профиля ({@code Privacy.PROFILE}): не разрешено смотрящему — без статистики, последних матчей, роли
+     * и дат ({@code Privacy.PROFILE_DETAILS}), с пометкой {@code hidden} и тем, кому открыт ({@code hiddenFor}: CIRCLE /
+     * NOBODY). Ник, уровень, клан, значки и место в топе остаются: от топов не скрываются.
+     */
+    static void hideDetails(Map<String, Object> m, com.pwp.api.social.Privacy.Settings s, com.pwp.api.social.Privacy.Relation rel) {
+        if (com.pwp.api.social.Privacy.allows(s, com.pwp.api.social.Privacy.Field.PROFILE, rel)) return;
+        for (String k : com.pwp.api.social.Privacy.PROFILE_DETAILS) m.remove(k);
+        m.put("hidden", true);
+        m.put("hiddenFor", s.get(com.pwp.api.social.Privacy.Field.PROFILE).name());
     }
 
     /**

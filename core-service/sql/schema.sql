@@ -771,3 +771,11 @@ ALTER TABLE clan_requests ADD COLUMN message VARCHAR(80) NOT NULL DEFAULT '';
 -- вид клана (docs/CLAN_PARTY_STYLE_PLAN.md §4): то же, что sql/migration_add_clan_look.sql
 ALTER TABLE clans ADD COLUMN tag_style VARCHAR(40) NOT NULL DEFAULT '';
 ALTER TABLE clans ADD COLUMN emblem VARCHAR(40) NOT NULL DEFAULT '';
+
+-- приватность игрока и клана (pwp-logic Privacy): то же, что sql/migration_add_privacy.sql
+CREATE TABLE IF NOT EXISTS player_privacy (
+    uuid VARCHAR(36) PRIMARY KEY,
+    settings VARCHAR(160) NOT NULL,
+    updated_at BIGINT NOT NULL
+);
+ALTER TABLE clans ADD COLUMN roster_privacy TINYINT NOT NULL DEFAULT 0;

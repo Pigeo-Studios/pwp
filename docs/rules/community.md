@@ -80,6 +80,15 @@
   в журнал — `actor = moderation` и причина, ник модератора — только в аудит. Письма клана — `player_inbox` вида
   `clan` (`TicketInbox` → `pwp_core.clan.inbox.<вид>`). Событие `admin_*`/`mute`/`settings` в Discord не уходит
   (`ClanRepository.discordHidden`).
+- Приватность — одно правило `Privacy` (pwp-logic `src/progress`): ответы «все / свои (друзья и клан) / никто» на
+  профиль (цифры, матчи, роль; ник, уровень, клан, место в топе — всем), «в сети», заявки в друзья («свои» — ещё друзья
+  друзей), ЛС (друзья / никто), приглашения в пати и клан; клан — состав и журнал всем или только бойцам
+  (`clans.roster_privacy`). Проверяет только core: `PrivacyRepository.deny/allows` (настройки `player_privacy`, связь
+  друг/соклановец/друг друга) в `FriendRepository.request/dm`, клан `invite`, `PartyHub.gate`; «в сети» —
+  `Presence.put/shown` по `Privacy.Relation`; профиль — `PublicController.hideDetails`, `PlayerController.publicView(…,
+  viewer)` (игра шлёт `?viewer=`), превью `/p/`. Новый способ звать/писать/показывать человека — через них же. Маршруты
+  настроек — `PrivacyController` (сайт `/me/privacy`, лаунчер `/launcher/social/privacy`, игра `/social/privacy`); от
+  топов не скрываются (в топ и так только проверенные, `AccountTrust`).
 - «Баг или идея» — карточка `PWPFeedbackScreen` → `ProgressData.SendFeedback` → `FeedbackService.submit` (кулдаун,
   координаты, карта/режим через `FeedbackService.matchContext`, версии, хвост лога) → core `player_feedback` → боты
   (`reports_feed.poll_feedback`). Лог чистится дважды — `FeedbackRules` (pwp-logic): клиенту не доверяем.

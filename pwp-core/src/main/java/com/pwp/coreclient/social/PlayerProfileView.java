@@ -94,6 +94,21 @@ final class PlayerProfileView {
             ly += font.lineHeight + 2;
         }
         y = Math.max(y + AVATAR, ly) + PWPTheme.Spacing.SM;
+        // приватность профиля (core Privacy.PROFILE): цифры и ранги открыты не всем — вместо них одна строка
+        if (p.has("hidden")
+                && p.get("hidden").isJsonPrimitive()
+                && p.get("hidden").getAsBoolean()) {
+            UIDraw.text(
+                    g,
+                    font,
+                    UIDraw.ellipsize(font, Component.translatable("pwp_core.profile.hidden"), in.w()),
+                    in.x(),
+                    y,
+                    PWPTheme.Text.MUTED,
+                    false);
+            g.disableScissor();
+            return;
+        }
         // главные цифры: две колонки
         JsonObject st = p.has("stats") && p.get("stats").isJsonObject() ? p.getAsJsonObject("stats") : new JsonObject();
         int kills = num(st, "kills"), deaths = num(st, "deaths");

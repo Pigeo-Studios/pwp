@@ -872,8 +872,9 @@ public final class CoreApi {
     }
 
     /** Публичный профиль игрока и его клан (профиль в игре, волна 3) — тот же вид, что сайту. */
-    public static CompletableFuture<JsonObject> playerPublic(String uuid) {
-        return get("/api/v1/player/" + enc(uuid) + "/public");
+    /** Публичный профиль {@code uuid} глазами {@code viewer} (приватность профиля решает core). */
+    public static CompletableFuture<JsonObject> playerPublic(String uuid, String viewer) {
+        return get("/api/v1/player/" + enc(uuid) + "/public?viewer=" + enc(viewer == null ? "" : viewer));
     }
 
     public static CompletableFuture<JsonObject> clanMe(String uuid) {

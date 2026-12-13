@@ -170,8 +170,11 @@ def format_profile(p):
         out.append(f"⭐ Уровень {lvl}" + (f" ({int(round(float(prog) * 100))}% до следующего)" if prog is not None else ""))
     if p.get("founder") is True:
         out.append("🏅 Основатель — играл в бете")
-    out.append(f"⚔ Боёв: {p.get('matches', 0)} · побед: {p.get('wins', 0)} · K/D {p.get('kd', 0)}")
-    out.append(f"🩹 Подъёмов: {p.get('revives', 0)} · 🚩 захватов: {p.get('captures', 0)}")
+    if p.get("hidden") is True:  # приватность профиля (core Privacy): цифры боёв игрок открыл не всем
+        out.append("🔒 Статистику игрок скрыл в настройках приватности")
+    else:
+        out.append(f"⚔ Боёв: {p.get('matches', 0)} · побед: {p.get('wins', 0)} · K/D {p.get('kd', 0)}")
+        out.append(f"🩹 Подъёмов: {p.get('revives', 0)} · 🚩 захватов: {p.get('captures', 0)}")
     if p.get("favoriteRole"):
         out.append(f"🎖 Любимая роль: {e(p.get('favoriteRole'))}")
     qs = p.get("quests") or []

@@ -162,6 +162,22 @@ public final class WebAuth {
         return u;
     }
 
+    /**
+     * Кто вошёл на сайт — для публичных страниц, которым это важно (приватность профиля): uuid по cookie или пусто.
+     * Ничего не требует и не бросает; маршрутов кабинета не открывает.
+     */
+    public static String optionalUuid(Context ctx) {
+        String token = ctx.cookie(COOKIE);
+        if (token == null || token.isEmpty()) return "";
+        try {
+            Session s = store.find(token, System.currentTimeMillis());
+            return s == null ? "" : s.uuid();
+        } catch (Exception e) {
+            log.warn("Веб-сессия не прочитана", e);
+            return "";
+        }
+    }
+
     public static long sessionId(Context ctx) {
         Long id = ctx.attribute(SESSION_ID);
         return id == null ? 0 : id;

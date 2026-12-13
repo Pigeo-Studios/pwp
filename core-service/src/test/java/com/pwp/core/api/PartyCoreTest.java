@@ -38,6 +38,7 @@ class PartyCoreTest {
     String base;
     PartyController.Players oldPlayers;
     String blocked = "";
+    String closed = "";
     PartyController.ClanTag oldClanTag;
 
     @BeforeEach
@@ -50,6 +51,7 @@ class PartyCoreTest {
                 .map(e -> new String[] {e.getKey(), e.getValue()})
                 .orElse(null);
         PartyHub.blocks = (a, b) -> blocked.equals(a + b) || blocked.equals(b + a);
+        PartyHub.gate = (a, t) -> closed.equals(t) ? com.pwp.api.social.Privacy.DENY : null;
         oldPlayers = PartyController.players;
         oldClanTag = PartyController.clanTag;
         PartyController.players = uuid -> {
@@ -84,6 +86,7 @@ class PartyCoreTest {
         app.stop();
         PartyController.players = oldPlayers;
         PartyController.clanTag = oldClanTag;
+        PartyHub.gate = (a, t) -> null;
         com.pwp.core.social.Presence.appClose(B, com.pwp.core.social.Presence.App.LAUNCHER);
         com.pwp.core.social.Presence.appClose(C, com.pwp.core.social.Presence.App.SITE);
     }
@@ -160,6 +163,15 @@ class PartyCoreTest {
         assertEquals("blocked", post("/api/v1/me/party/invite", B, "{\"name\":\"Charlie\"}").get("error").getAsString());
         // A не в сети нигде
         assertEquals("offline", post("/api/v1/me/party/invite", B, "{\"name\":\"Alpha\"}").get("error").getAsString());
+    }
+
+    @Test
+    void privacyClosesInvites() throws Exception {
+        // C закрыл приглашения в пати (Privacy.PARTY_INVITES) — отказ с причиной, приглашения нет
+        closed = C;
+        assertEquals("privacy", post("/api/v1/me/party/invite", B, "{\"name\":\"Charlie\"}").get("error").getAsString());
+        closed = "";
+        assertTrue(ok(post("/api/v1/me/party/invite", B, "{\"name\":\"Charlie\"}")));
     }
 
     @Test

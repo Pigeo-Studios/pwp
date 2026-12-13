@@ -32,7 +32,7 @@ class ClanPresenceTest {
         Map<String, Object> me = new HashMap<>();
         me.put("clan", clan);
 
-        ClanController.withPresence(me, t + 1000);
+        ClanController.withPresence(me, "", t + 1000);
 
         assertEquals("LOBBY", members.get(0).get("status"));
         assertEquals("MATCH", members.get(1).get("status"));
@@ -44,8 +44,8 @@ class ClanPresenceTest {
     @Test
     void noClanIsUntouched() {
         Map<String, Object> me = new HashMap<>();
-        ClanController.withPresence(me, 0);
-        ClanController.withPresence(null, 0);
+        ClanController.withPresence(me, "", 0);
+        ClanController.withPresence(null, "", 0);
         assertFalse(me.containsKey("clan"));
     }
 }

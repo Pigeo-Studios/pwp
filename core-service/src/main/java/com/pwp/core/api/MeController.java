@@ -113,12 +113,14 @@ public class MeController {
         });
 
         friendRoutes(app, "/api/v1/me", WebAuth::uuid);
+        // приватность (Privacy): те же маршруты, что у лаунчера и игры
+        PrivacyController.personal(app, "/api/v1/me", WebAuth::uuid);
 
         // ── клан: вид с подсказкой кнопок (can/acts); дела — ClanController.cabinet, те же права, что в игре ──
         app.get("/api/v1/me/clan", ctx -> {
             long now = System.currentTimeMillis();
             Map<String, Object> me = ClanRepository.me(WebAuth.uuid(ctx), now);
-            ClanController.withPresence(me, now);
+            ClanController.withPresence(me, WebAuth.uuid(ctx), now);
             ClanController.withCan(me, WebAuth.uuid(ctx));
             ctx.json(ApiResponse.ok(me));
         });

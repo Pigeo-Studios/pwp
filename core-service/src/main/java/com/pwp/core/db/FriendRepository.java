@@ -181,6 +181,8 @@ public final class FriendRepository {
                     requests(c, "r.from_uuid = ?", f).size(),
                     !requests(c, "r.from_uuid = ? AND r.to_uuid = ?", f, t).isEmpty(),
                     cfg());
+            // приватность цели (Privacy.FRIEND_REQUESTS): встречная заявка выше — её цель уже сама позвала
+            if (deny == null) deny = PrivacyRepository.deny(f, t, com.pwp.api.social.Privacy.Field.FRIEND_REQUESTS);
             if (deny != null) return new Requested(deny, false, t, tn);
             ClanRepository.update(c, "DELETE FROM friend_requests WHERE from_uuid = ? AND to_uuid = ?", f, t);
             ClanRepository.update(
@@ -285,6 +287,9 @@ public final class FriendRepository {
         String clean = text == null ? "" : text.replaceAll("\\p{Cntrl}", " ").trim();
         try (Connection c = DatabaseManager.getConnection()) {
             String deny = FriendRules.dmDeny(areFriends(c, f, t), blockedEither(c, f, t), clean, cfg());
+            // приватность получателя (Privacy.MESSAGES): «никто» — ЛС закрыты и друзьям
+            if (deny == null && PrivacyRepository.deny(f, t, com.pwp.api.social.Privacy.Field.MESSAGES) != null)
+                deny = "dm_privacy";
             if (deny != null) return new Sent(deny, 0);
             long id;
             try (PreparedStatement ps = c.prepareStatement(

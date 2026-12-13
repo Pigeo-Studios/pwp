@@ -65,6 +65,8 @@ public final class PartyController {
             return p == null ? null : new String[] {p.uuid, p.nickname};
         };
         PartyHub.blocks = FriendRepository::blockedEither;
+        PartyHub.gate = (a, t) ->
+                com.pwp.core.db.PrivacyRepository.deny(a, t, com.pwp.api.social.Privacy.Field.PARTY_INVITES);
         routes(app);
         PartyHub.start();
     }
@@ -123,7 +125,7 @@ public final class PartyController {
      */
     static Map<String, Object> status(Player me, long now) throws Exception {
         Map<String, Object> m = new java.util.LinkedHashMap<>();
-        com.pwp.core.social.Presence.put(m, me.uuid, com.pwp.api.social.WhereNow.Viewer.CLOSE, now);
+        com.pwp.core.social.Presence.put(m, me.uuid, com.pwp.api.social.Privacy.Relation.SELF, now);
         m.remove("server");
         m.put("name", me.nickname);
         m.put("clan", clanTag.of(me.uuid));

@@ -30,11 +30,12 @@ public final class LauncherSocial {
     public static void register(Javalin app) {
         MeController.friendRoutes(app, PREFIX, LauncherSocial::uuid);
         OffGameChatController.register(app, PREFIX, LauncherSocial::uuid, "launcher");
+        PrivacyController.personal(app, PREFIX, LauncherSocial::uuid); // приватность — как на сайте и в игре
         // клан — коротко: свой клан и состав с «где», приглашения
         app.get(PREFIX + "/clan", ctx -> {
             long now = System.currentTimeMillis();
             Map<String, Object> me = ClanRepository.me(uuid(ctx), now);
-            ClanController.withPresence(me, now);
+            ClanController.withPresence(me, uuid(ctx), now);
             ctx.json(ApiResponse.ok(me));
         });
         // справочник гербов (формы, символы в порядке атласа, фоны, цвета) — лаунчер рисует герб клана по атласу

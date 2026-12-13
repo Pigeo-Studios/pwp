@@ -199,7 +199,12 @@ public final class SocialSchema {
                     + "decided_at BIGINT NOT NULL DEFAULT 0, "
                     + "INDEX idx_clan_challenges_from (from_clan, status), "
                     + "INDEX idx_clan_challenges_to (to_clan, status), "
-                    + "INDEX idx_clan_challenges_t (tournament_id))"
+                    + "INDEX idx_clan_challenges_t (tournament_id))",
+            // приватность игрока (Privacy.Settings.encode): нет строки — всё по умолчанию
+            "CREATE TABLE IF NOT EXISTS player_privacy ("
+                    + "uuid VARCHAR(36) PRIMARY KEY, "
+                    + "settings VARCHAR(160) NOT NULL, "
+                    + "updated_at BIGINT NOT NULL)"
         };
     }
 
@@ -229,7 +234,9 @@ public final class SocialSchema {
             "ALTER TABLE clans ADD COLUMN tag_style VARCHAR(40) NOT NULL DEFAULT ''",
             "ALTER TABLE clans ADD COLUMN emblem VARCHAR(40) NOT NULL DEFAULT ''",
             // откуда ЛС (волна 3Б): '' — игра, site — сайт, launcher — лаунчер
-            "ALTER TABLE direct_messages ADD COLUMN source VARCHAR(8) NOT NULL DEFAULT ''"
+            "ALTER TABLE direct_messages ADD COLUMN source VARCHAR(8) NOT NULL DEFAULT ''",
+            // приватность клана (Privacy.clanRoster): 0 — состав и события всем, 1 — только бойцам клана
+            "ALTER TABLE clans ADD COLUMN roster_privacy TINYINT NOT NULL DEFAULT 0"
         };
     }
 }

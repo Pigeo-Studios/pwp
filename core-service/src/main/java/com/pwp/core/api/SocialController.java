@@ -69,6 +69,8 @@ public class SocialController {
             ctx.json(deny != null ? ApiResponse.error(deny) : ApiResponse.ok(Map.of("values", SocialConfigStore.get().toMap())));
         });
 
+        PrivacyController.server(app); // приватность игрока из игры (по ключу)
+
         app.get("/api/v1/social/friends/{uuid}", ctx ->
                 ctx.json(ApiResponse.ok(friendsView(CommunityController.uuid(ctx.pathParam("uuid"))))));
 
@@ -273,7 +275,7 @@ public class SocialController {
                 @SuppressWarnings("unchecked")
                 Map<String, Object> f = (Map<String, Object>) e;
                 // друзьям — место (в т. ч. лаунчер/сайт), в бою — карта и режим (WhereNow, волна 3Б)
-                Presence.put(f, String.valueOf(f.get("uuid")), com.pwp.api.social.WhereNow.Viewer.CLOSE, now);
+                Presence.put(f, String.valueOf(f.get("uuid")), com.pwp.api.social.Privacy.Relation.FRIEND, now);
             }
         }
         SocialConfig cfg = SocialConfigStore.get();

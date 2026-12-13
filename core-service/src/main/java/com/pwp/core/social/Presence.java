@@ -102,6 +102,18 @@ public final class Presence {
         return null;
     }
 
+    /**
+     * Где человек для смотрящего с связью {@code rel}: его «в сети» закрыто ({@code Privacy.ONLINE}) — «не в сети»,
+     * иначе настоящее место (дальше его режет {@code WhereNow.shown}).
+     */
+    public static com.pwp.api.social.WhereNow.Status shown(String uuid, com.pwp.api.social.Privacy.Relation rel, long now) {
+        com.pwp.api.social.WhereNow.Status s = status(uuid, now);
+        if (s == com.pwp.api.social.WhereNow.Status.OFFLINE) return s;
+        boolean open = com.pwp.api.social.Privacy.allows(
+                com.pwp.core.db.PrivacyRepository.get(uuid), com.pwp.api.social.Privacy.Field.ONLINE, rel);
+        return open ? s : com.pwp.api.social.WhereNow.Status.OFFLINE;
+    }
+
     /** Где человек по одному правилу {@code WhereNow} (игра важнее лаунчера и сайта). */
     public static com.pwp.api.social.WhereNow.Status status(String uuid, long now) {
         Where w = of(uuid, now);
@@ -115,7 +127,18 @@ public final class Presence {
      * Строку из них собирает {@code StatusLine} у клиента.
      */
     public static void put(java.util.Map<String, Object> m, String uuid, com.pwp.api.social.WhereNow.Viewer viewer, long now) {
-        com.pwp.api.social.WhereNow.Status s = status(uuid, now);
+        put(m, uuid, viewer == com.pwp.api.social.WhereNow.Viewer.CLOSE
+                ? com.pwp.api.social.Privacy.Relation.FRIEND
+                : com.pwp.api.social.Privacy.Relation.STRANGER, now);
+    }
+
+    /**
+     * То же по связи смотрящего с человеком: сначала его приватность «в сети» ({@code Privacy.shownStatus} — не
+     * разрешено, значит «не в сети», без тегов), потом правило места {@code WhereNow}.
+     */
+    public static void put(java.util.Map<String, Object> m, String uuid, com.pwp.api.social.Privacy.Relation rel, long now) {
+        com.pwp.api.social.WhereNow.Viewer viewer = com.pwp.api.social.Privacy.viewer(rel);
+        com.pwp.api.social.WhereNow.Status s = shown(uuid, rel, now);
         m.put("status", com.pwp.api.social.WhereNow.shown(s, viewer).name());
         if (com.pwp.api.social.WhereNow.showsMatchDetails(s, viewer)) {
             Where w = of(uuid, now);

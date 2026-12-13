@@ -34,7 +34,8 @@ HTTP к core, правила core, сайт и веб-модерация, соб
   `/api/v1/me/events`. Клан из кабинета — `ClanController.cabinet` (`/api/v1/me/clan/<действие>` = те же `ACTS`, что у
   игры, плюс `journal` и `look`; права в ответе — `withCan`); эмблемы — `/clan-emblems.png` (атлас мода копирует
   сборка core). Картинки оформления (главная, плитки, шапки страниц `--ph`) — `GET /img/<имя>` из `site/img`
-  (имя `[a-z0-9_].webp|jpg|png`, `SiteController.SITE_IMG`); исходники — `docs/ui-mocks/site/v2/out`, картинки генерирует владелец. «Мой профиль» — тот, кто вошёл; чужие профили (`#player/<ник>`) — без входа. Прогресс заданий —
+  (имя `[a-z0-9_].webp|jpg|png`, `SiteController.SITE_IMG`); исходники — `docs/ui-mocks/site/v2/out`, картинки генерирует владелец. «Мой профиль» — тот, кто вошёл; чужие профили (`#player/<ник>`) — без входа (кто вошёл — `WebAuth.optionalUuid`:
+приватность профиля и клана, `docs/rules/community.md`); вкладка кабинета «Приватность» — `mePrivacy`, переключатель — `privChoice`. Прогресс заданий —
   личное: в публичном профиле его нет (только `founder`), владельцу — `/api/v1/me/quests`, боту и игре —
   `/api/v1/quests/{uuid}`; задания недели без данных игроков — `GET /api/v1/public/quests`. «Открыть сайт» из лаунчера —
   `POST /api/v1/launcher/web-code` → `<site.url>/#login/<код>` (код на минуту, один раз, во фрагменте; сайт стирает его

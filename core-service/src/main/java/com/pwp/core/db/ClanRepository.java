@@ -55,7 +55,8 @@ public final class ClanRepository {
             String frozenReason,
             long leaderWarnedAt,
             String tagStyle,
-            String emblem) {
+            String emblem,
+            int rosterPrivacy) {
         public int level() {
             return ClanLevels.level(xp);
         }
@@ -117,7 +118,17 @@ public final class ClanRepository {
                 rs.getString("frozen_reason"),
                 rs.getLong("leader_warned_at"),
                 str(rs, "tag_style"),
-                str(rs, "emblem"));
+                str(rs, "emblem"),
+                num(rs, "roster_privacy"));
+    }
+
+    /** Числовая колонка или 0 (старая БД до миграции приватности клана). */
+    private static int num(ResultSet rs, String col) {
+        try {
+            return rs.getInt(col);
+        } catch (SQLException e) {
+            return 0;
+        }
     }
 
     /** Строковая колонка или пусто (старая БД до миграции вида клана). */
@@ -735,6 +746,24 @@ public final class ClanRepository {
         }
     }
 
+    /**
+     * Приватность состава клана ({@code Privacy.clanRoster}): право — как у набора ({@code SET_POLICY}). Отказ — код
+     * ({@code bad_target} — нет такого ответа), иначе null. В журнал — событие {@code privacy} (ALL/CIRCLE).
+     */
+    public static synchronized String setRosterPrivacy(String uuid, String value, long now) throws SQLException {
+        com.pwp.api.social.Privacy.Audience a = com.pwp.api.social.Privacy.audience(value);
+        if (a == null || !com.pwp.api.social.Privacy.CLAN_ROSTER_OPTIONS.contains(a)) return "bad_target";
+        try (Connection c = DatabaseManager.getConnection()) {
+            long clanId = clanOf(c, uuid);
+            Role role = clanId == 0 ? null : roleOf(c, uuid, clanId);
+            String deny = ClanRules.deny(Action.SET_POLICY, role, null);
+            if (deny != null) return deny;
+            update(c, "UPDATE clans SET roster_privacy = ? WHERE id = ?", com.pwp.api.social.Privacy.clanRosterCode(a), clanId);
+            history(c, clanId, "privacy", nick(c, uuid), "", a.name(), now);
+            return null;
+        }
+    }
+
     /** Объявление клана (офицер+): пусто — снять. Строка в чат клана и в журнал. */
     public static synchronized String setMotd(String uuid, String text, long now) throws SQLException {
         try (Connection c = DatabaseManager.getConnection()) {
@@ -1008,6 +1037,8 @@ public final class ClanRepository {
         cj.put("tagStyle", shownStyle(clan).encode());
         cj.put("emblem", shownEmblem(clan).encode());
         cj.put("frozen", clan.frozen());
+        // приватность клана (Privacy.clanRoster): состав и события всем (ALL) или только бойцам (CIRCLE)
+        cj.put("rosterPrivacy", com.pwp.api.social.Privacy.clanRoster(clan.rosterPrivacy()).name());
         if (!clan.pendingTag().isEmpty()) {
             cj.put("pendingTag", clan.pendingTag());
             cj.put("pendingName", clan.pendingName());
@@ -1222,7 +1253,8 @@ public final class ClanRepository {
                 || kind.startsWith("admin_")
                 || kind.equals("mute")
                 || kind.equals("unmute")
-                || kind.equals("settings");
+                || kind.equals("settings")
+                || kind.equals("privacy");
     }
 
     /** Действующие муты клана: uuid → до (мс). */

@@ -389,6 +389,9 @@ class TelegramTest(unittest.TestCase):
         self.assertIn("Основатель", p)
         self.assertIn("4/10", p)
         self.assertIn("Игрок не найден", tg_commands.format_profile(None))
+        hidden = tg_commands.format_profile({"nickname": "Ivan", "level": 7, "hidden": True})
+        self.assertIn("скрыл", hidden)
+        self.assertNotIn("Боёв", hidden)
         q = tg_commands.format_quests({"quests": [{"kind": "kills", "target": 30, "rewardXp": 500, "rewardCoins": 50}]})
         self.assertIn("Убить 30 врагов", q)
 

@@ -235,7 +235,7 @@ public class ClanController {
             String uuid = CommunityController.uuid(ctx.pathParam("uuid"));
             long now = now();
             Map<String, Object> me = ClanRepository.me(uuid, now);
-            withPresence(me, now);
+            withPresence(me, uuid, now);
             ctx.json(ApiResponse.ok(me));
         });
 
@@ -274,9 +274,11 @@ public class ClanController {
                 return;
             }
             // заблокировал приглашающего (или тот его) — приглашение не дойдёт (docs/SOCIAL_PLAN.md §6.2)
+            // приватность цели (Privacy.CLAN_INVITES) — до записи приглашения
             String deny = com.pwp.core.db.FriendRepository.blockedEither(uuid, target.uuid)
                     ? "blocked"
-                    : ClanRepository.invite(uuid, target.uuid, now());
+                    : com.pwp.core.db.PrivacyRepository.deny(uuid, target.uuid, com.pwp.api.social.Privacy.Field.CLAN_INVITES);
+            if (deny == null) deny = ClanRepository.invite(uuid, target.uuid, now());
             reply(ctx, deny, Map.of("target", target.uuid, "name", target.nickname));
         });
 
@@ -337,6 +339,14 @@ public class ClanController {
             Integer policy = o.has("policy") && o.get("policy").isJsonPrimitive() ? o.get("policy").getAsInt() : null;
             Integer minLevel =
                     o.has("minLevel") && o.get("minLevel").isJsonPrimitive() ? o.get("minLevel").getAsInt() : null;
+            // приватность состава (Privacy.clanRoster) — отдельным полем, тем же действием «edit»
+            if (o.has("roster")) {
+                String deny = ClanRepository.setRosterPrivacy(uuid, str(o, "roster"), now());
+                if (deny != null || (desc == null && rec == null && policy == null && minLevel == null)) {
+                    reply(ctx, deny, Map.of());
+                    return;
+                }
+            }
             if (policy == null && minLevel == null) reply(ctx, ClanRepository.edit(uuid, desc, rec), Map.of());
             else reply(ctx, ClanRepository.settings(uuid, desc, policy, minLevel, now()), Map.of());
         });
@@ -504,6 +514,7 @@ public class ClanController {
                 return;
             }
             Object id = m.remove("internalId");
+            hideRoster(m, id, ""); // боту — как чужому: состав закрытого клана не показывать
             int online = 0;
             if (id instanceof Long l) {
                 long t = now();
@@ -606,8 +617,22 @@ public class ClanController {
             }
             Object id = m.remove("internalId");
             m.put("tournaments", id instanceof Long l ? com.pwp.core.db.TournamentRepository.clanHistory(l) : List.of());
+            hideRoster(m, id, com.pwp.core.auth.WebAuth.optionalUuid(ctx));
             ctx.json(ApiResponse.ok(m));
         });
+    }
+
+    /**
+     * Приватность клана ({@code Privacy.clanRosterShown}): «только бойцам» и смотрящий не в этом клане — без состава и
+     * событий (пометка {@code rosterHidden}); число бойцов, уровень и очки видны.
+     */
+    static void hideRoster(Map<String, Object> m, Object clanId, String viewer) throws java.sql.SQLException {
+        com.pwp.api.social.Privacy.Audience a = com.pwp.api.social.Privacy.audience(String.valueOf(m.get("rosterPrivacy")));
+        boolean member = clanId instanceof Long l && viewer != null && !viewer.isEmpty() && ClanRepository.clanOf(viewer) == l;
+        if (com.pwp.api.social.Privacy.clanRosterShown(a, member)) return;
+        m.remove("roster");
+        m.remove("history");
+        m.put("rosterHidden", true);
     }
 
     private static void reply(Context ctx, String deny, Map<String, ?> data) {
@@ -669,14 +694,18 @@ public class ClanController {
      * карта и режим. Видят только члены того же клана (это ответ {@code /clans/me}).
      */
     @SuppressWarnings("unchecked")
-    static void withPresence(Map<String, Object> me, long now) {
+    static void withPresence(Map<String, Object> me, String viewer, long now) {
         if (me == null || !(me.get("clan") instanceof Map<?, ?> clan)) return;
         if (!(clan.get("members") instanceof List<?> members)) return;
+        String self = com.pwp.api.social.FriendRules.norm(viewer);
         for (Object o : members) {
             if (!(o instanceof Map<?, ?> raw)) continue;
             Map<String, Object> m = (Map<String, Object>) raw;
-            com.pwp.core.social.Presence.put(
-                    m, String.valueOf(m.get("uuid")), com.pwp.api.social.WhereNow.Viewer.CLOSE, now);
+            String u = String.valueOf(m.get("uuid"));
+            // соклановцу — по приватности «в сети» бойца (Privacy.ONLINE), себе — всегда
+            com.pwp.core.social.Presence.put(m, u, com.pwp.api.social.FriendRules.norm(u).equals(self)
+                    ? com.pwp.api.social.Privacy.Relation.SELF
+                    : com.pwp.api.social.Privacy.Relation.CLANMATE, now);
             m.remove("server"); // соклановцам — как раньше: карта и режим, без имени сервера
         }
     }

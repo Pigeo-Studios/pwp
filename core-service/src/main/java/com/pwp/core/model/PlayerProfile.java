@@ -21,4 +21,9 @@ public class PlayerProfile {
     public String patch;
     /** Ранги ролей (фича 9 AAS): роль → секунды игры ей; уровень — RoleRank. */
     public java.util.Map<String, Long> roleTime;
+    /**
+     * Подробности скрыты приватностью владельца ({@code Privacy.PROFILE}): нет статистики, рангов ролей и дат; ник,
+     * уровень, значки и клан видны.
+     */
+    public Boolean hidden;
 }

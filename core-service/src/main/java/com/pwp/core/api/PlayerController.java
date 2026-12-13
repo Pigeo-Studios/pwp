@@ -46,7 +46,7 @@ public class PlayerController {
             } catch (java.sql.SQLException e) {
                 profile.roleTime = java.util.Map.of();
             }
-            ctx.json(ApiResponse.ok(isOtherSession(ctx, uuid) ? publicView(profile) : profile));
+            ctx.json(ApiResponse.ok(isOtherSession(ctx, uuid) ? publicView(profile, sessionUuid(ctx)) : profile));
         });
 
         app.post("/api/v1/player/create", ctx -> {
@@ -94,7 +94,7 @@ public class PlayerController {
             } catch (java.sql.SQLException e) {
                 profile.roleTime = java.util.Map.of();
             }
-            ctx.json(ApiResponse.ok(isOtherSession(ctx, uuid) ? publicView(profile) : profile));
+            ctx.json(ApiResponse.ok(isOtherSession(ctx, uuid) ? publicView(profile, sessionUuid(ctx)) : profile));
         });
 
         // Профиль игрока в игре (волна 3): только публичный вид (publicView — как сайту и чужой сессии) и клан.
@@ -119,7 +119,9 @@ public class PlayerController {
                 profile.roleTime = java.util.Map.of();
             }
             java.util.Map<String, Object> out = new java.util.LinkedHashMap<>();
-            out.put("profile", publicView(profile));
+            // кто смотрит — игровой сервер шлёт ?viewer=<uuid> (путь только по ключу): приватность профиля
+            String viewer = ctx.queryParam("viewer");
+            out.put("profile", publicView(profile, viewer == null ? "" : viewer));
             java.util.Map<String, Object> tag = com.pwp.core.db.ClanRepository.tagInfo(List.of(player.uuid))
                     .get(player.uuid);
             if (tag != null) {
@@ -198,6 +200,31 @@ public class PlayerController {
      * Чужой профиль — то, что и так видно в игре и на сайте: ник, статистика, уровень, надетое, титул, ранги ролей.
      * Без Coins, номера аккаунта, логина, доната, причины и срока бана и без всего инвентаря (только надетое).
      */
+    /** Владелец сессии лаунчера (пусто — не сессия). */
+    static String sessionUuid(io.javalin.http.Context ctx) {
+        String own = ctx.attribute(com.pwp.core.auth.AuthMiddleware.SESSION_UUID);
+        return own == null ? "" : own;
+    }
+
+    /** Публичный вид для смотрящего {@code viewer}: приватность профиля закрыта — без подробностей ({@link #hide}). */
+    static PlayerProfile publicView(PlayerProfile full, String viewer) {
+        PlayerProfile v = publicView(full);
+        String owner = full.player == null ? "" : full.player.uuid;
+        if (!com.pwp.core.db.PrivacyRepository.allows(viewer, owner, com.pwp.api.social.Privacy.Field.PROFILE)) hide(v);
+        return v;
+    }
+
+    /** Убрать подробности ({@code Privacy.PROFILE}): статистику, ранги ролей, даты входа. */
+    static void hide(PlayerProfile v) {
+        v.stats = null;
+        v.roleTime = null;
+        if (v.player != null) {
+            v.player.firstJoin = null;
+            v.player.lastJoin = null;
+        }
+        v.hidden = Boolean.TRUE;
+    }
+
     static PlayerProfile publicView(PlayerProfile full) {
         PlayerProfile v = new PlayerProfile();
         if (full.player != null) {
