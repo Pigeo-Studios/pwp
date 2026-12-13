@@ -130,6 +130,19 @@ public class SiteController {
             }
         });
 
+        // атлас гербов кланов — тот же, что у игры (ячейки 32 px: ряд 0 — формы, 1 — обводка, 2–5 — символы)
+        app.get("/clan-emblems.png", ctx -> {
+            try (java.io.InputStream in = SiteController.class.getResourceAsStream("/site/clan_emblems.png")) {
+                if (in == null) {
+                    ctx.status(404).result("not found");
+                    return;
+                }
+                ctx.header("Cache-Control", "public, max-age=86400");
+                ctx.header("X-Content-Type-Options", "nosniff");
+                ctx.contentType("image/png").result(in.readAllBytes());
+            }
+        });
+
         if (com.pwp.core.CoreApplication.config.site == null || com.pwp.core.CoreApplication.config.site.enabled) {
             app.get("/p/{nick}", SiteController::sharePlayer);
             app.get("/m/{id}", SiteController::shareMatch);

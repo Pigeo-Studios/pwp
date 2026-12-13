@@ -61,6 +61,175 @@ public class ClanController {
         return ClanAdminRepository.levelOf(str(o, "level"));
     }
 
+    /**
+     * Дело клана от имени {@code uuid}: игровой сервер даёт uuid в теле ({@code /api/v1/clans/<дело>}), кабинет сайта —
+     * из сессии ({@code /api/v1/me/clan/<дело>}, волна 3Б J). Обработчик один — права проверяют одни и те же
+     * {@code ClanRepository}/{@code ClanRules}/{@code ClanPermissions}, второго слоя правил нет.
+     */
+    @FunctionalInterface
+    interface Act {
+        void run(Context ctx, String uuid, JsonObject o) throws Exception;
+    }
+
+    /** Все дела по имени (заполняет конструктор). */
+    static final Map<String, Act> ACTS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Что из этого можно из кабинета сайта (вызовы клан на клан, Discord — в игре и у бота; чат — OffGameChat). */
+    static final Set<String> CABINET = Set.of(
+            "create", "invite", "apply", "answer", "member", "leave", "disband", "edit", "motd", "rename", "color",
+            "style", "emblem");
+
+    /** Опасное — из кабинета только с паролем: роспуск и передача главы. */
+    static boolean dangerous(String name, JsonObject o) {
+        return "disband".equals(name) || ("member".equals(name) && "transfer".equalsIgnoreCase(str(o, "action")));
+    }
+
+    private static void act(Javalin app, String name, Act a) {
+        ACTS.put(name, a);
+        app.post("/api/v1/clans/" + name, ctx -> {
+            JsonObject o = CommunityController.body(ctx.body());
+            a.run(ctx, CommunityController.uuid(str(o, "uuid")), o);
+        });
+    }
+
+    /** Проверка пароля кабинета (отказ уже записан в ответ — тогда false). */
+    @FunctionalInterface
+    public interface PasswordGate {
+        boolean ok(Context ctx, String uuid, JsonObject o) throws Exception;
+    }
+
+    /**
+     * Маршруты кабинета: {@code POST /api/v1/me/clan/<дело>} с uuid из сессии. uuid в теле игнорируется (чужой
+     * подставить нельзя); роспуск и передача главы — только с паролем.
+     */
+    public static void cabinet(Javalin app, java.util.function.Function<Context, String> uuidOf, PasswordGate password) {
+        for (String name : CABINET) {
+            app.post("/api/v1/me/clan/" + name, ctx -> {
+                String uuid = uuidOf.apply(ctx);
+                JsonObject o = CommunityController.body(ctx.body());
+                if (dangerous(name, o) && !password.ok(ctx, uuid, o)) return;
+                Act a = ACTS.get(name);
+                if (a == null) throw new io.javalin.http.NotFoundResponse();
+                a.run(ctx, uuid, o);
+            });
+        }
+        // журнал клана (право VIEW_JOURNAL проверяет репозиторий) и каталог вида для редактора тега и герба
+        app.get("/api/v1/me/clan/journal", ctx -> {
+            Map<String, Object> j = ClanRepository.journal(uuidOf.apply(ctx));
+            Object err = j.get("error");
+            ctx.json(err != null ? ApiResponse.error(err.toString()) : ApiResponse.ok(j));
+        });
+        app.get("/api/v1/me/clan/look", ctx -> {
+            int level = Params.intParam(ctx, "level", 1, 1, com.pwp.api.social.ClanLevels.MAX_LEVEL);
+            ctx.json(ApiResponse.ok(lookCatalog(level, com.pwp.core.db.SocialConfigStore.get())));
+        });
+    }
+
+    /**
+     * Что можно поставить клану этого уровня — для редактора вида на сайте: формы, символы (с уровнем открытия, порядок
+     * = атлас {@code clan_emblems.png}), фоны, цвета, эффекты и рамки тега. Замки считают те же {@code ClanEmblem},
+     * {@code TagStyle}, {@code ClanLevels}, {@code ClanPerks}, что проверяют сохранение.
+     */
+    static Map<String, Object> lookCatalog(int level, com.pwp.api.social.SocialConfig cfg) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("level", level);
+        m.put("shapes", com.pwp.api.social.ClanEmblem.SHAPES);
+        int open = com.pwp.api.social.ClanEmblem.symbolsUnlocked(level, cfg);
+        List<Map<String, Object>> symbols = new ArrayList<>();
+        List<String> all = com.pwp.api.social.ClanEmblem.SYMBOLS;
+        for (int i = 0; i < all.size(); i++) {
+            Map<String, Object> x = new LinkedHashMap<>();
+            x.put("id", all.get(i));
+            x.put("open", i < open);
+            x.put("level", com.pwp.api.social.ClanEmblem.symbolLevel(all.get(i)));
+            symbols.add(x);
+        }
+        m.put("symbols", symbols);
+        List<String> bgs = new ArrayList<>();
+        for (int c : com.pwp.api.social.ClanEmblem.BACKGROUNDS) bgs.add(String.format("#%06X", c));
+        m.put("backgrounds", bgs);
+        List<Map<String, Object>> colors = new ArrayList<>();
+        int[] tc = com.pwp.api.social.ClanLevels.TAG_COLORS;
+        for (int i = 0; i < tc.length; i++) {
+            final int idx = i;
+            Map<String, Object> x = new LinkedHashMap<>();
+            x.put("rgb", String.format("#%06X", com.pwp.api.social.ClanLevels.rgb(i)));
+            x.put("open", com.pwp.api.social.ClanLevels.colorAllowed(i, level, cfg));
+            x.put("level", unlockLevel(l -> com.pwp.api.social.ClanLevels.colorAllowed(idx, l, cfg)));
+            colors.add(x);
+        }
+        m.put("colors", colors);
+        List<Map<String, Object>> effects = new ArrayList<>();
+        for (com.pwp.api.social.TagStyle.Effect e : com.pwp.api.social.TagStyle.Effect.values()) {
+            if (e.award()) continue; // награды (сезон, кубок) не выбираются
+            Map<String, Object> x = new LinkedHashMap<>();
+            x.put("id", e.name());
+            x.put("open", e.perk() == null || com.pwp.api.social.ClanPerks.has(e.perk(), level, cfg));
+            x.put("level", e.perk() == null ? 1 : e.perk().level());
+            effects.add(x);
+        }
+        m.put("effects", effects);
+        List<Map<String, Object>> frames = new ArrayList<>();
+        for (com.pwp.api.social.TagStyle.Frame f : com.pwp.api.social.TagStyle.Frame.values()) {
+            Map<String, Object> x = new LinkedHashMap<>();
+            x.put("id", f.name());
+            x.put("open", f.open);
+            x.put("close", f.close);
+            x.put("unlocked", f.perk() == null || com.pwp.api.social.ClanPerks.has(f.perk(), level, cfg));
+            x.put("level", f.perk() == null ? 1 : f.perk().level());
+            frames.add(x);
+        }
+        m.put("frames", frames);
+        return m;
+    }
+
+    /**
+     * Подсказка кабинету, какие кнопки показать: {@code clan.can} — дела без цели, {@code members[].acts} — дела над
+     * бойцом. Считает тот же {@link ClanRules#deny}, что проверяет дело; решает всё равно сервер при нажатии.
+     */
+    @SuppressWarnings("unchecked")
+    static void withCan(Map<String, Object> me, String uuid) {
+        if (!(me.get("clan") instanceof Map<?, ?> raw)) return;
+        Map<String, Object> clan = (Map<String, Object>) raw;
+        ClanRules.Role role = ClanRules.Role.of(String.valueOf(clan.get("role")));
+        if (role == null) return;
+        List<String> can = new ArrayList<>();
+        for (ClanRules.Action a : List.of(
+                ClanRules.Action.INVITE,
+                ClanRules.Action.EDIT,
+                ClanRules.Action.RENAME,
+                ClanRules.Action.DISBAND,
+                ClanRules.Action.LEAVE,
+                ClanRules.Action.SET_MOTD,
+                ClanRules.Action.SET_POLICY,
+                ClanRules.Action.SET_COLOR,
+                ClanRules.Action.VIEW_JOURNAL)) if (ClanRules.deny(a, role, null) == null) can.add(a.name());
+        clan.put("can", can);
+        if (!(clan.get("members") instanceof List<?> members)) return;
+        for (Object o : members) {
+            if (!(o instanceof Map<?, ?> mr)) continue;
+            Map<String, Object> m = (Map<String, Object>) mr;
+            List<String> acts = new ArrayList<>();
+            ClanRules.Role target = ClanRules.Role.of(String.valueOf(m.get("role")));
+            if (target != null && !String.valueOf(m.get("uuid")).equalsIgnoreCase(uuid)) {
+                for (ClanRules.Action a : List.of(
+                        ClanRules.Action.PROMOTE,
+                        ClanRules.Action.DEMOTE,
+                        ClanRules.Action.MUTE,
+                        ClanRules.Action.UNMUTE,
+                        ClanRules.Action.KICK,
+                        ClanRules.Action.TRANSFER)) if (ClanRules.deny(a, role, target) == null) acts.add(a.name());
+            }
+            m.put("acts", acts);
+        }
+    }
+
+    /** Первый уровень клана, с которого условие верно (1…MAX_LEVEL), иначе MAX_LEVEL. */
+    static int unlockLevel(java.util.function.IntPredicate open) {
+        for (int l = 1; l <= com.pwp.api.social.ClanLevels.MAX_LEVEL; l++) if (open.test(l)) return l;
+        return com.pwp.api.social.ClanLevels.MAX_LEVEL;
+    }
+
     public ClanController(Javalin app) {
         app.get("/api/v1/clans/me/{uuid}", ctx -> {
             String uuid = CommunityController.uuid(ctx.pathParam("uuid"));
@@ -85,9 +254,7 @@ public class ClanController {
             ctx.json(ApiResponse.ok(ClanRepository.tags(uuids)));
         });
 
-        app.post("/api/v1/clans/create", ctx -> {
-            JsonObject o = CommunityController.body(ctx.body());
-            String uuid = CommunityController.uuid(str(o, "uuid"));
+        act(app, "create", (ctx, uuid, o) -> {
             PlayerRepository.ensurePlayerExists(uuid);
             // создать клан — только проверенный аккаунт (Telegram 1 к 1, AccountTrust); вступить может любой
             String trust = com.pwp.api.security.AccountTrust.deny(PlayerRepository.isVerified(uuid),
@@ -100,9 +267,7 @@ public class ClanController {
             ctx.json(r.deny() != null ? ApiResponse.error(r.deny()) : ApiResponse.ok(Map.of("id", r.id())));
         });
 
-        app.post("/api/v1/clans/invite", ctx -> {
-            JsonObject o = CommunityController.body(ctx.body());
-            String uuid = CommunityController.uuid(str(o, "uuid"));
+        act(app, "invite", (ctx, uuid, o) -> {
             Player target = CommunityController.byNickname(str(o, "target"));
             if (target == null) {
                 ctx.json(ApiResponse.error("no_player"));
@@ -115,18 +280,14 @@ public class ClanController {
             reply(ctx, deny, Map.of("target", target.uuid, "name", target.nickname));
         });
 
-        app.post("/api/v1/clans/apply", ctx -> {
-            JsonObject o = CommunityController.body(ctx.body());
-            String uuid = CommunityController.uuid(str(o, "uuid"));
+        act(app, "apply", (ctx, uuid, o) -> {
             PlayerRepository.ensurePlayerExists(uuid);
             String message = o.has("message") ? str(o, "message") : "";
             ClanRepository.Applied a = ClanRepository.apply(uuid, str(o, "tag"), message, level(uuid), now());
             reply(ctx, a.deny(), Map.of("joined", a.joined()));
         });
 
-        app.post("/api/v1/clans/answer", ctx -> {
-            JsonObject o = CommunityController.body(ctx.body());
-            String uuid = CommunityController.uuid(str(o, "uuid"));
+        act(app, "answer", (ctx, uuid, o) -> {
             long id = o.has("id") && o.get("id").isJsonPrimitive() ? o.get("id").getAsLong() : 0;
             boolean accept = o.has("accept") && o.get("accept").isJsonPrimitive() && o.get("accept").getAsBoolean();
             ClanRepository.Answered a = ClanRepository.answer(uuid, id, accept, now());
@@ -144,9 +305,7 @@ public class ClanController {
             ctx.json(ApiResponse.ok(m));
         });
 
-        app.post("/api/v1/clans/member", ctx -> {
-            JsonObject o = CommunityController.body(ctx.body());
-            String uuid = CommunityController.uuid(str(o, "uuid"));
+        act(app, "member", (ctx, uuid, o) -> {
             String target = CommunityController.uuid(str(o, "target"));
             ClanRules.Action action =
                     switch (str(o, "action").toLowerCase(Locale.ROOT)) {
@@ -162,19 +321,15 @@ public class ClanController {
             reply(ctx, ClanRepository.member(uuid, target, action, minutes, now()), Map.of("target", target));
         });
 
-        app.post("/api/v1/clans/leave", ctx -> {
-            String uuid = CommunityController.uuid(str(CommunityController.body(ctx.body()), "uuid"));
+        act(app, "leave", (ctx, uuid, o) -> {
             reply(ctx, ClanRepository.leave(uuid, now()), Map.of());
         });
 
-        app.post("/api/v1/clans/disband", ctx -> {
-            String uuid = CommunityController.uuid(str(CommunityController.body(ctx.body()), "uuid"));
+        act(app, "disband", (ctx, uuid, o) -> {
             reply(ctx, ClanRepository.disband(uuid, now()), Map.of());
         });
 
-        app.post("/api/v1/clans/edit", ctx -> {
-            JsonObject o = CommunityController.body(ctx.body());
-            String uuid = CommunityController.uuid(str(o, "uuid"));
+        act(app, "edit", (ctx, uuid, o) -> {
             String desc = o.has("description") ? str(o, "description") : null;
             Boolean rec = o.has("recruiting") && o.get("recruiting").isJsonPrimitive()
                     ? o.get("recruiting").getAsBoolean()
@@ -186,9 +341,7 @@ public class ClanController {
             else reply(ctx, ClanRepository.settings(uuid, desc, policy, minLevel, now()), Map.of());
         });
 
-        app.post("/api/v1/clans/motd", ctx -> {
-            JsonObject o = CommunityController.body(ctx.body());
-            String uuid = CommunityController.uuid(str(o, "uuid"));
+        act(app, "motd", (ctx, uuid, o) -> {
             reply(ctx, ClanRepository.setMotd(uuid, str(o, "text"), now()), Map.of());
         });
 
@@ -199,9 +352,7 @@ public class ClanController {
             ctx.json(err != null ? ApiResponse.error(err.toString()) : ApiResponse.ok(j));
         });
 
-        app.post("/api/v1/clans/rename", ctx -> {
-            JsonObject o = CommunityController.body(ctx.body());
-            String uuid = CommunityController.uuid(str(o, "uuid"));
+        act(app, "rename", (ctx, uuid, o) -> {
             reply(ctx, ClanRepository.rename(uuid, str(o, "tag"), str(o, "name"), now()), Map.of());
         });
 
@@ -254,44 +405,32 @@ public class ClanController {
             ctx.json(ApiResponse.ok(ClanRepository.tagInfo(uuids)));
         });
 
-        app.post("/api/v1/clans/color", ctx -> {
-            JsonObject o = CommunityController.body(ctx.body());
-            String uuid = CommunityController.uuid(str(o, "uuid"));
+        act(app, "color", (ctx, uuid, o) -> {
             int color = o.has("color") && o.get("color").isJsonPrimitive() ? o.get("color").getAsInt() : -1;
             reply(ctx, ClanRepository.setColor(uuid, color), Map.of());
         });
 
-        app.post("/api/v1/clans/style", ctx -> {
-            JsonObject o = CommunityController.body(ctx.body());
-            String uuid = CommunityController.uuid(str(o, "uuid"));
+        act(app, "style", (ctx, uuid, o) -> {
             reply(ctx, ClanRepository.setStyle(uuid, str(o, "style")), Map.of());
         });
 
-        app.post("/api/v1/clans/emblem", ctx -> {
-            JsonObject o = CommunityController.body(ctx.body());
-            String uuid = CommunityController.uuid(str(o, "uuid"));
+        act(app, "emblem", (ctx, uuid, o) -> {
             reply(ctx, ClanRepository.setEmblem(uuid, str(o, "emblem")), Map.of());
         });
 
-        app.post("/api/v1/clans/challenge", ctx -> {
-            JsonObject o = CommunityController.body(ctx.body());
-            String uuid = CommunityController.uuid(str(o, "uuid"));
+        act(app, "challenge", (ctx, uuid, o) -> {
             int size = o.has("teamSize") && o.get("teamSize").isJsonPrimitive() ? o.get("teamSize").getAsInt() : 5;
             reply(ctx, com.pwp.core.db.ClanChallenges.create(uuid, str(o, "tag"), size, now()), Map.of());
         });
 
-        app.post("/api/v1/clans/challenge/answer", ctx -> {
-            JsonObject o = CommunityController.body(ctx.body());
-            String uuid = CommunityController.uuid(str(o, "uuid"));
+        act(app, "challenge/answer", (ctx, uuid, o) -> {
             long id = o.has("id") && o.get("id").isJsonPrimitive() ? o.get("id").getAsLong() : 0;
             boolean accept = o.has("accept") && o.get("accept").isJsonPrimitive() && o.get("accept").getAsBoolean();
             com.pwp.core.db.ClanChallenges.Answered a = com.pwp.core.db.ClanChallenges.answer(uuid, id, accept, now());
             reply(ctx, a.deny(), Map.of("tournamentId", a.tournamentId()));
         });
 
-        app.post("/api/v1/clans/challenge/start", ctx -> {
-            JsonObject o = CommunityController.body(ctx.body());
-            String uuid = CommunityController.uuid(str(o, "uuid"));
+        act(app, "challenge/start", (ctx, uuid, o) -> {
             long id = o.has("id") && o.get("id").isJsonPrimitive() ? o.get("id").getAsLong() : 0;
             reply(ctx, com.pwp.core.db.ClanChallenges.start(uuid, id, now()), Map.of());
         });

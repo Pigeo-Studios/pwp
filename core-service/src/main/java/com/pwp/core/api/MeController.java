@@ -106,6 +106,13 @@ public class MeController {
         // переписки вне игры (волна 3Б): ЛС друзей и чат клана — те же правила, что у игры (OffGameChat)
         OffGameChatController.register(app, "/api/v1/me", WebAuth::uuid, "site");
 
+        // управление кланом из кабинета (волна 3Б J): те же дела, что в игре, uuid — из сессии; роспуск и передача
+        // главы — с паролем
+        ClanController.cabinet(app, WebAuth::uuid, (ctx, uuid, o) -> {
+            Player me = me(ctx);
+            return passwordOk(ctx, me, raw(o, "password"), "invalid login or password");
+        });
+
         app.post("/api/v1/me/friends/request", ctx -> {
             Player me = me(ctx);
             JsonObject o = CommunityController.body(ctx.body());
@@ -139,11 +146,12 @@ public class MeController {
         app.post("/api/v1/me/friends/unblock", ctx -> SocialController.reply(ctx,
                 com.pwp.core.db.FriendRepository.unblock(WebAuth.uuid(ctx), target(ctx))));
 
-        // ── клан (только чтение: правка — в игре, где права клана) ──
+        // ── клан: вид с подсказкой кнопок (can/acts); дела — ClanController.cabinet, те же права, что в игре ──
         app.get("/api/v1/me/clan", ctx -> {
             long now = System.currentTimeMillis();
             Map<String, Object> me = ClanRepository.me(WebAuth.uuid(ctx), now);
             ClanController.withPresence(me, now);
+            ClanController.withCan(me, WebAuth.uuid(ctx));
             ctx.json(ApiResponse.ok(me));
         });
 

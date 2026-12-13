@@ -302,6 +302,20 @@ input:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px rgba(235,2
 .arow .an{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis}.arow .sp{flex:1}.arow .chip{margin:0}
 .bubble{margin:8px 0;padding:10px 12px;border-radius:8px;background:var(--panel2);border:1px solid var(--line);max-width:640px}
 .bubble.staff{border-color:var(--khaki);margin-left:auto}
+.bubble.mine{border-color:var(--olive2);margin-left:auto}
+/* «Сообщество» (волна 3Б): список людей слева, карточка справа — как в игре (вариант B) */
+.soc{display:grid;grid-template-columns:minmax(230px,320px) 1fr;gap:14px;align-items:start}.soc>*{min-width:0}
+.socl{padding:12px}.sg{font:700 12px/1 var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--dim);margin:14px 0 6px}
+.prow{display:flex;align-items:center;gap:8px;width:100%;background:none;border:1px solid transparent;border-radius:6px;padding:6px 8px;color:var(--text);cursor:pointer;text-align:left;font:inherit;min-height:40px}
+.prow:hover{background:var(--panel2)}.prow.on{border-color:var(--acc);background:var(--panel2)}.prow .pn{font-weight:600;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.prow .pav{width:24px;height:24px;font-size:12px}.dot.busy{background:var(--acc)}.dot.off{background:var(--dim);opacity:.5}
+.strip{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;margin-bottom:10px;border-color:var(--acc)}.strip .sp{flex:1}.strip .an{font-weight:700}
+.dml{max-height:340px;overflow-y:auto;margin:6px 0 10px;padding-right:4px}
+.cban{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:14px}.cban .sp{flex:1}.emb{image-rendering:pixelated;flex:none}
+.ctag{font-weight:800}.ctag.grad{-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.picks{display:flex;flex-wrap:wrap;gap:6px}.pick{position:relative;min-width:40px;height:40px;padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--text);cursor:pointer;display:flex;align-items:center;justify-content:center}
+.pick.on{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}.pick.lock{opacity:.45;cursor:not-allowed}.pick .lk{position:absolute;right:1px;bottom:0;font-size:10px}
+.fl{display:flex;flex-direction:column;gap:4px;margin:8px 0}.card select,.card textarea{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:7px 9px;font:inherit}.arow select{max-width:160px}.fl select,.fl input,.fl textarea{max-width:100%}.qrow{margin:8px 0}
 .metabs{margin-top:16px}
 .btn.wait,.btn:disabled{opacity:.55;pointer-events:none}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--acc);padding:12px 18px;border-radius:8px;font:600 15px var(--sans);z-index:40;animation:pageIn .3s var(--ease);box-shadow:0 10px 30px rgba(0,0,0,.5)}
@@ -502,6 +516,7 @@ footer{border-top:1px solid var(--line);color:var(--muted);padding:34px 0 40px;f
   .hero{grid-template-columns:1fr;gap:30px;padding-top:36px}
   .gwrap{grid-template-columns:1fr}.gtoc{position:static;grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
 }
+@media (max-width:760px){.soc{grid-template-columns:1fr}}
 @media (max-width:620px){
   th,td{padding:9px 8px;font-size:14px}th{letter-spacing:.06em}
   body{font-size:15px}
@@ -1109,7 +1124,7 @@ function show(hash) {
     const nick = arg ? decodeURIComponent(arg) : getMe();
     if (nick) { $('pNick').value = nick; findPlayer(nick); }
   }
-  if (name === 'me') showMe(arg || '');
+  if (name === 'me') showMe(arg === 'community' && sub ? arg + '/' + sub : arg || '');
   reveal($(name));
   const behavior = REDUCED ? 'auto' : 'smooth';
   if (anchor) requestAnimationFrame(() => anchor.scrollIntoView({behavior, block: 'start'}));
@@ -1917,7 +1932,29 @@ async function loadClan(tag) {
   for (const h of c.history || []) { ul.append(el('li', date(h.at) + ' — ' + [h.actor, CLAN_EVENT[h.kind] || h.kind, h.target].filter(Boolean).join(' '))); }
   if (!(c.history || []).length) ul.append(el('li', 'пока пусто', 'muted'));
   hist.append(ul);
-  out.append(back, card, t, hist);
+  out.append(back, card);
+  // подать заявку (волна 3Б J) — вошедшему, если набор открыт; правила те же, что в игре (уровень, кулдаун, бан)
+  if (c.recruiting) {
+    if (ME === undefined || ME === null) await loadAccount();
+    const ap = el('div', null, 'card'); ap.style.marginTop = '14px'; ap.append(el('h3', 'Вступить в клан'));
+    if (!ME) { const a = el('a', 'Войдите, чтобы подать заявку', 'btn sm'); a.href = '#me'; ap.append(a); }
+    else if (ME.clan) ap.append(el('p', 'Вы уже в клане [' + ME.clan + ']: чтобы вступить сюда, сначала выйдите из своего.', 'muted'));
+    else {
+      const f = el('form', null, 'row'); f.style.maxWidth = '100%';
+      const i = el('input'); i.maxLength = 80; i.placeholder = 'О себе: роль, время игры (по желанию)'; i.setAttribute('aria-label', 'О себе');
+      const b = el('button', 'Подать заявку', 'btn acc'); f.append(i, b);
+      f.onsubmit = async e => {
+        e.preventDefault(); busy(b, true);
+        const x = await acc('me/clan/apply', {tag: c.tag, message: i.value.trim()}); busy(b, false);
+        if (!x.ok) { toast(socErr('clan', x.error)); return; }
+        toast(x.data && x.data.joined ? 'Вы вступили в клан [' + c.tag + ']' : 'Заявка отправлена — её рассмотрят офицеры клана');
+        f.replaceWith(el('p', x.data && x.data.joined ? 'Вы в клане.' : 'Заявка отправлена.', 'muted'));
+      };
+      ap.append(f);
+    }
+    out.append(ap);
+  }
+  out.append(t, hist);
   if ((c.tournaments || []).length) {
     const tr = el('div', null, 'card'); tr.style.marginTop = '14px'; tr.append(el('h3', 'Турниры'));
     const ul2 = el('ul');
@@ -2041,11 +2078,12 @@ async function findPlayer(nick) {
   share.onclick = async () => {
     copyLink(location.origin + '/p/' + encodeURIComponent(p.nickname), 'Ссылка на профиль');
   };
-  // «В друзья» — тому, кто вошёл, на чужом профиле (тот же /me, что в кабинете); написать — только в игре
+  // «В друзья» и «Написать» — тому, кто вошёл, на чужом профиле (тот же /me, что в кабинете); писать можно другу
   if (getMe() && !mine) {
     const add = el('button', 'В друзья', 'btn sm');
     add.onclick = async () => { const x = await acc('me/friends/request', {target: p.nickname}); toast(x.ok ? 'Заявка отправлена' : friendErr(x.error)); };
-    head.append(add);
+    const dm = el('a', 'Написать', 'btn sm'); dm.href = '#me/community/' + encodeURIComponent(p.nickname);
+    head.append(add, dm);
   }
   head.append(meBtn, share); card.append(head);
   if (p.title || p.patch || p.founder || p.verified) { const chips = el('div'); chips.style.marginTop = '8px'; if (p.verified) { const v = el('span', '✓ проверен', 'chip'); v.title = 'Аккаунт подтверждён в Telegram'; chips.append(v); } if (p.founder) chips.append(el('span', '★ Основатель', 'chip')); if (p.title) chips.append(el('span', p.title, 'chip')); if (p.patch) chips.append(el('span', 'нашивка: ' + p.patch, 'chip')); card.append(chips); }
@@ -2433,6 +2471,19 @@ function meEvents() {
   if (meStream || !window.EventSource || /[?&]nolive\b/.test(location.search)) return;
   meStream = new EventSource('/api/v1/me/events');
   meStream.addEventListener('reply', () => { toast('Модератор ответил на ваше обращение'); if (current === 'me' && meTab === 'tickets') showMe('tickets'); });
+  // сообщество (волна 3Б): событие несёт только «кто», полное — запросом
+  const data = e => { try { return JSON.parse(e.data) || {}; } catch (x) { return {}; } };
+  meStream.addEventListener('dm', e => {
+    const d = data(e);
+    if (current === 'me' && meTab === 'community' && socSel && dmReload && socSel.name === d.from) dmReload();
+    else toast('Новое сообщение от ' + (d.from || 'друга'));
+  });
+  meStream.addEventListener('clan', e => { if (current === 'me' && meTab === 'clan' && clanChatReload) clanChatReload(); else toast('Новое в чате клана — ' + (data(e).from || '')); });
+  meStream.addEventListener('party', e => {
+    const d = data(e);
+    if (d.kind === 'invite') toast((d.from || 'Друг') + ' зовёт вас в пати');
+    if (current === 'me' && meTab === 'community') showMe('community');
+  });
   meStream.onerror = () => { if (meStream && meStream.readyState === 2) meStream = null; };
 }
 
@@ -2589,7 +2640,7 @@ async function exchangeCode(code, sub) {
   if (r.ok && ME) signedAs(ME.nickname);
 }
 
-const ME_TABS = [['overview', 'Обзор'], ['arsenal', 'Арсенал'], ['friends', 'Друзья'], ['clan', 'Клан'], ['tickets', 'Обращения'], ['security', 'Безопасность']];
+const ME_TABS = [['overview', 'Обзор'], ['arsenal', 'Арсенал'], ['community', 'Сообщество'], ['clan', 'Клан'], ['tickets', 'Обращения'], ['security', 'Безопасность']];
 async function showMe(arg) {
   const out = $('meOut');
   if (arg === 'register' || arg === 'forgot') {
@@ -2600,6 +2651,9 @@ async function showMe(arg) {
   if (!ME) await loadAccount();
   out.replaceChildren();
   if (!ME) { $('meTitle').textContent = 'Аккаунт'; loginForm(out); return; }
+  if (arg === 'friends') arg = 'community'; // старая ссылка «Друзья»
+  // #me/community/<ник> — сразу карточка человека (кнопка «Написать» в профиле)
+  if (arg.startsWith('community/')) { socWant = decodeURIComponent(arg.slice(10)); arg = 'community'; }
   meTab = ME_TABS.some(t => t[0] === arg) ? arg : meTab;
   $('meTitle').textContent = 'Личный кабинет';
   const head = el('div', null, 'card br');
@@ -2623,7 +2677,7 @@ async function showMe(arg) {
   const body = el('div'); body.style.marginTop = '16px';
   out.append(head, tabs, body);
   body.append(el('div', 'загрузка…', 'muted'));
-  const draw = {overview: meOverview, arsenal: meArsenal, friends: meFriends, clan: meClan, tickets: meTickets, security: meSecurity}[meTab];
+  const draw = {overview: meOverview, arsenal: meArsenal, community: meCommunity, clan: meClan, tickets: meTickets, security: meSecurity}[meTab];
   await draw(body);
 }
 const failed = (box, r) => box.replaceChildren(el('div', accErr(r && r.error), 'empty'));
@@ -2676,57 +2730,442 @@ async function meArsenal(box) {
   }
 }
 
-const PRESENCE = {LOBBY: 'в лобби', MATCH: 'в бою', OFFLINE: 'не в игре'};
+// ── «Сообщество» (волна 3Б): один макет с игрой и лаунчером — люди группами слева, карточка с делами справа
+// (docs/ui-mocks/community.md, вариант B); тексты отказов — копия ru_ru.json игры (SiteDenyTextsTest сверяет)
+const SOC_ERR = {"clan.account_not_verified":"Создать клан может только подтверждённый аккаунт — привяжите Telegram в личном кабинете на сайте","clan.few_days":"Для своего клана пока мало игровых дней","clan.no_coins":"Не хватает Coins на создание клана","clan.deputies_full":"Заместителей уже максимум","clan.outranked":"Это может только тот, кто старше игрока по роли","clan.need_leader":"Это может только глава клана","clan.recruit":"Новобранца можно повысить после первых суток в клане","clan.clan_frozen":"Клан заморожен модераторами — дождитесь их решения","clan.muted":"Офицеры клана временно закрыли вам чат клана","clan.low_level_join":"Ваш уровень ниже порога этого клана","clan.not_open":"Этот клан принимает только по заявке","clan.reason_required":"Укажите причину — её увидит глава клана","clan.target_leader":"К главе клана так нельзя: сначала смените главу","clan.no_permission":"Ваши права на сервере этого не позволяют","clan.color_locked":"Этот цвет откроется на уровне клана повыше","clan.chat_off":"Чат кланов выключен админом","clan.challenges_off":"Вызовы кланов выключены админом","clan.self_challenge":"Свой клан не вызвать","clan.challenge_active":"С этим кланом уже есть открытый вызов","clan.target_busy":"У того клана слишком много открытых вызовов","clan.challenge_gone":"Этот вызов уже закрыт","clan.few_teams":"Нужны составы обоих кланов","clan.already_started":"Матч уже начался","clan.bridge_off":"Мост с Discord выключен админом","clan.discord_not_linked":"Сначала привяжите Discord («Меню PWP» → «Привязать Discord»)","clan.not_linked":"Канал не связан с кланом","clan.blocked":"Нельзя: кто-то из вас заблокировал другого","clan.offline":"Сервер PWP не отвечает — попробуйте позже","clan.unknown":"Не получилось — попробуйте ещё раз","clan.bad_words":"Текст нарушает правила чата — выберите другой","clan.bad_tag":"Тег: 2–5 заглавных букв или цифр, без пробелов","clan.bad_name":"Название: 3–24 буквы, цифры, пробел, - или _","clan.already_in_clan":"Вы уже в клане — сначала выйдите из него","clan.cooldown":"С выхода из клана не прошло суток — подождите","clan.low_level":"Для создания клана мал уровень","clan.tag_taken":"Этот тег (или похожий) уже занят","clan.no_rights":"Ваша роль в клане этого не позволяет","clan.self":"Себя позвать нельзя","clan.target_in_clan":"Этот игрок уже в клане","clan.full":"В клане нет мест","clan.already_sent":"Уже отправлено — ждём ответа","clan.no_clan":"Клана с таким тегом нет","clan.closed":"Клан не набирает — попросите приглашение","clan.too_many_applications":"Слишком много заявок — дождитесь ответов","clan.expired":"Приглашение или заявка устарели","clan.not_member":"Вы не в клане","clan.kick_leader":"Главу исключить нельзя","clan.bad_target":"Выберите другого бойца","clan.leader_leave":"Сначала передайте главенство другому","clan.officers_full":"Офицеров уже максимум — уровень клана добавит мест","clan.rename_cooldown":"Переименовать можно раз в 30 дней","clan.same_name":"Это и есть текущие тег и название","clan.no_rename":"Переименования на модерации нет","clan.empty":"Пустое сообщение","clan.no_player":"Игрока с таким ником нет","clan.style_bad":"Такого вида тега нет","clan.style_locked":"Этот эффект или рамка ещё не открыты уровнем клана","clan.style_award":"Этот вид — награда сезона или турнира","clan.style_off":"Анимированные теги на сервере выключены","clan.emblem_bad":"Такого герба нет","clan.emblem_symbol_locked":"Этот символ ещё не открыт уровнем клана","clan.emblem_color_locked":"Этот цвет ещё не открыт уровнем клана","party.blocked":"Нельзя: кто-то из вас заблокировал другого","party.already_in_party":"Вы уже в пати","party.bot":"Болванчиков в пати не позвать","party.self":"Это вы","party.offline":"Игрок не в сети (ни в игре, ни в лаунчере, ни на сайте)","party.not_leader":"Это может только лидер пати","party.already_member":"Уже в вашей пати","party.full":"Пати заполнена","party.already_sent":"Приглашение уже отправлено — ждём ответа","party.expired":"Приглашение истекло","party.gone":"Этой пати уже нет","party.bad_code":"Пати с таким кодом нет — проверьте 6 знаков","party.no_party":"Вы не в пати","party.not_member":"Игрок не в вашей пати","party.not_lobby":"Пати собирают в лобби","party.not_queued":"Пати не в очереди матча","party.core_down":"Сервис пати сейчас недоступен — попробуйте через минуту","party.unknown":"Такого действия с пати нет","friend.offline":"Нет связи с сервером PWP — попробуйте позже","friend.unknown":"Не получилось — попробуйте ещё раз","friend.self":"Это вы","friend.bot":"Болванчиков в друзья не добавить","friend.not_found":"Игрока с таким ником нет — проверьте написание","friend.already_friends":"Вы уже друзья","friend.already_requested":"Заявка уже отправлена — ждём ответа","friend.blocked":"Нельзя: кто-то из вас заблокировал другого","friend.friends_full":"Список друзей полон — сначала удалите кого-то","friend.target_full":"У игрока полный список друзей","friend.requests_full":"У игрока слишком много заявок — попробуйте позже","friend.expired":"Заявка истекла","friend.no_request":"Такой заявки нет","friend.not_friends":"Вы не друзья","friend.not_blocked":"Игрок не заблокирован","friend.block_full":"Блок-лист полон (200)","friend.dm_off":"Личные сообщения выключены админом","friend.empty":"Пустое сообщение","friend.too_long":"Слишком длинное сообщение","friend.join_lobby_only":"К другу в матч — только из лобби","friend.friend_not_in_match":"Друг сейчас не в матче","chat.spam":"Слишком много сообщений — подождите пару секунд","chat.repeat":"Не повторяйте одно и то же сообщение"};
+SOC_ERR['chat.muted'] = 'Чат для вас закрыт: действует мут.';
+SOC_ERR['chat.empty'] = 'Пустое сообщение.';
+const socErr = (area, e) => SOC_ERR[area + '.' + e] || SOC_ERR['chat.' + e] || SOC_ERR['friend.' + e] || accErr(e);
+const PRESENCE = {OFFLINE: 'не в сети', ONLINE: 'в сети', LAUNCHER: 'в лаунчере', SITE: 'на сайте', LOBBY: 'в лобби', MATCH: 'в бою', APP: 'вне игры'};
+const presenceText = x => (PRESENCE[x.status || x.presence] || '') + (x.map ? ' · ' + x.map + (x.mode ? ', ' + x.mode : '') : '');
+const dotOf = s => !s || s === 'OFFLINE' ? 'off' : (s === 'MATCH' ? 'busy' : 'on');
+const sbtn = (text, cls, fn) => { const x = el('button', text, 'btn sm' + (cls ? ' ' + cls : '')); x.type = 'button'; x.onclick = fn; return x; };
+let socSel = null; // выбранный в списке: {uuid, name}
+let socWant = ''; // ник из ссылки #me/community/<ник>
+let socOpenDm = null; // uuid открытой переписки — для живого обновления
 const FRIEND_ERR = {self: 'Нельзя добавить себя.', blocked: 'Этот игрок недоступен.', already: 'Уже в друзьях.', pending: 'Заявка уже отправлена.', limit: 'Список друзей полон.', not_found: 'Игрок не найден.'};
-const friendErr = e => FRIEND_ERR[e] || accErr(e);
-async function meFriends(box) {
-  const r = await acc('me/friends');
+const friendErr = e => FRIEND_ERR[e] || socErr('friend', e);
+
+async function meCommunity(box) {
+  const [fr, pa, cl] = await Promise.all([acc('me/friends'), acc('me/party'), acc('me/clan')]);
+  if (!fr.ok) { failed(box, fr); return; }
+  const d = fr.data, party = pa.ok ? pa.data : {}, clan = cl.ok && cl.data ? cl.data.clan : null;
+  const again = () => meCommunity(box);
+  const fAct = async (path, body, okText) => { const x = await acc('me/friends/' + path, body); if (!x.ok) { toast(friendErr(x.error)); return false; } if (okText) toast(okText); again(); return true; };
+  const pAct = async (action, body, okText) => { const x = await acc('me/party/' + action, body || {}); if (!x.ok) { toast(socErr('party', x.error)); return false; } if (okText) toast(okText); again(); return true; };
   box.replaceChildren();
-  if (!r.ok) { failed(box, r); return; }
-  const d = r.data;
-  const act = async (path, body, okText) => { const x = await acc('me/friends/' + path, body); if (!x.ok) { toast(friendErr(x.error)); return; } if (okText) toast(okText); meFriends(box); };
-  const add = el('form', null, 'row'); add.style.marginBottom = '14px';
-  const i = el('input'); i.placeholder = 'Ник друга'; i.maxLength = 16; i.setAttribute('aria-label', 'Ник друга');
-  const b = el('button', 'Добавить', 'btn acc'); add.append(i, b);
-  add.onsubmit = e => { e.preventDefault(); const n = i.value.trim(); if (n) act('request', {target: n}, 'Заявка отправлена'); };
-  box.append(add);
-  const list = (title, rows, render, empty) => {
-    const c = el('div', null, 'card'); c.style.marginTop = '12px'; c.append(el('h3', title + (rows.length ? ' · ' + rows.length : '')));
-    if (!rows.length) c.append(el('div', empty, 'muted small'));
-    for (const x of rows) { const row = el('div', null, 'arow'); render(row, x); c.append(row); }
-    box.append(c);
+  // полоса «ждут ответа»: приглашение в пати и заявки в друзья — сверху, как в игре
+  const wait = el('div');
+  if (party.invite) {
+    const s = el('div', null, 'card strip');
+    s.append(el('span', party.invite.from, 'an'), el('span', ' зовёт в пати (' + party.invite.size + ' чел.) · ещё ' + party.invite.seconds + ' с', 'muted'), el('span', null, 'sp'),
+      sbtn('Принять', 'acc', () => pAct('answer', {accept: true}, 'Вы в пати')), sbtn('Отклонить', '', () => pAct('answer', {accept: false})));
+    wait.append(s);
+  }
+  for (const x of d.incoming || []) {
+    const s = el('div', null, 'card strip');
+    s.append(avatarEl(x.avatar, x.name), el('span', x.name, 'an'), el('span', ' хочет в друзья', 'muted'), el('span', null, 'sp'),
+      sbtn('Принять', 'acc', () => fAct('answer', {from: x.uuid, accept: true}, 'Теперь вы друзья')), sbtn('Отклонить', '', () => fAct('answer', {from: x.uuid, accept: false})));
+    wait.append(s);
+  }
+  box.append(wait);
+  const grid = el('div', null, 'soc'); const left = el('div', null, 'card socl'); const right = el('div', null, 'card socc');
+  grid.append(left, right); box.append(grid);
+  // слева: добавить по нику и люди группами
+  const add = el('form', null, 'row'); add.style.marginBottom = '8px';
+  const ni = el('input'); ni.placeholder = 'Ник — в друзья'; ni.maxLength = 16; ni.setAttribute('aria-label', 'Ник игрока');
+  add.append(ni, el('button', 'Добавить', 'btn sm acc'));
+  add.onsubmit = e => { e.preventDefault(); const n = ni.value.trim(); if (n) fAct('request', {target: n}, 'Заявка отправлена'); };
+  left.append(add);
+  const people = new Map();
+  const group = (title, rows, emptyText) => {
+    left.append(el('div', title + (rows.length ? ' · ' + rows.length : ''), 'sg'));
+    if (!rows.length && emptyText) left.append(el('div', emptyText, 'muted small'));
+    for (const x of rows) {
+      people.set(x.uuid, x);
+      const b = el('button', null, 'prow' + (socSel && socSel.uuid === x.uuid ? ' on' : '')); b.type = 'button';
+      b.append(el('i', null, 'dot ' + dotOf(x.status || x.presence)), avatarEl(x.avatar, x.name), el('span', x.name, 'pn'), el('span', x.badge || presenceText(x), 'muted small'));
+      b.onclick = () => { socSel = {uuid: x.uuid, name: x.name}; again(); };
+      left.append(b);
+    }
   };
-  const btn = (text, cls, fn) => { const x = el('button', text, 'btn sm' + (cls ? ' ' + cls : '')); x.type = 'button'; x.onclick = fn; return x; };
-  if ((d.incoming || []).length) list('Заявки вам', d.incoming, (row, x) => row.append(playerLink(x.name), el('span', null, 'sp'),
-    btn('Принять', 'acc', () => act('answer', {from: x.uuid, accept: true}, 'Теперь вы друзья')), btn('Отклонить', '', () => act('answer', {from: x.uuid, accept: false}))), '');
-  list('Друзья', d.friends || [], (row, x) => row.append(playerLink(x.name), el('span', PRESENCE[x.status] || '', 'muted small'), el('span', null, 'sp'),
-    btn('Убрать', '', () => { if (confirm('Убрать ' + x.name + ' из друзей?')) act('remove', {target: x.uuid}); }),
-    btn('Блок', '', () => { if (confirm('Заблокировать ' + x.name + '? Он не сможет писать вам и звать в друзья.')) act('block', {target: x.name}); })), 'Пока никого — добавьте по нику.');
-  if ((d.outgoing || []).length) list('Ваши заявки', d.outgoing, (row, x) => row.append(playerLink(x.name), el('span', null, 'sp'), btn('Отменить', '', () => act('cancel', {target: x.uuid}))), '');
-  if ((d.blocked || []).length) list('Заблокированы', d.blocked, (row, x) => row.append(el('span', x.name), el('span', null, 'sp'), btn('Разблокировать', '', () => act('unblock', {target: x.uuid}))), '');
+  const p = party.party;
+  group('Пати', p ? (p.members || []).filter(m => !m.me).map(m => ({uuid: m.uuid, name: m.name, presence: m.presence, badge: m.leader ? 'лидер' : ''})) : [],
+    p ? 'В пати только вы — позовите друга.' : 'Пригласите друга в пати: выберите его и нажмите «В пати».');
+  if (clan) group('Клан в сети', (clan.members || []).filter(m => m.status && m.status !== 'OFFLINE' && m.name !== ME.nickname), 'Из клана сейчас никого нет.');
+  const friends = (d.friends || []).slice().sort((a, b) => (dotOf(a.status) === 'off') - (dotOf(b.status) === 'off') || a.name.localeCompare(b.name));
+  group('Друзья', friends, 'Пока никого — добавьте по нику выше.');
+  if ((d.outgoing || []).length) group('Ждут ответа', d.outgoing.map(x => ({...x, badge: 'заявка'})), '');
+  if (socWant) { for (const x of people.values()) if (x.name.toLowerCase() === socWant.toLowerCase()) socSel = {uuid: x.uuid, name: x.name}; socWant = ''; }
+  // справа: карточка выбранного или своя пати
+  if (socSel && people.has(socSel.uuid)) personCard(right, people.get(socSel.uuid), {d, p, clan, fAct, pAct});
+  else { socSel = null; socOpenDm = null; partyCard(right, p, pAct); }
+  if ((d.blocked || []).length) {
+    const bl = el('div', null, 'card'); bl.style.marginTop = '12px'; bl.append(el('h3', 'Заблокированы · ' + d.blocked.length));
+    for (const x of d.blocked) { const row = el('div', null, 'arow'); row.append(el('span', x.name), el('span', null, 'sp'), sbtn('Разблокировать', '', () => fAct('unblock', {target: x.uuid}))); bl.append(row); }
+    box.append(bl);
+  }
 }
 
-const ME_CLAN_ROLE = {LEADER: 'глава', DEPUTY: 'заместитель', OFFICER: 'офицер', MEMBER: 'боец'};
-async function meClan(box) {
-  const r = await acc('me/clan');
-  box.replaceChildren();
-  if (!r.ok) { failed(box, r); return; }
-  const c = r.data.clan;
-  if (!c) {
-    box.append(el('div', 'Вы не в клане. Вступить или создать клан — в игре: «Меню PWP» → «Сообщество» → «Кланы».', 'empty'));
-    const all = el('a', 'Все кланы', 'btn sm'); all.href = '#clans'; all.style.marginTop = '12px'; box.append(all);
+function partyCard(card, p, pAct) {
+  card.append(el('h3', 'Пати'));
+  if (!p) {
+    card.append(el('div', 'Вы не в пати. Пригласите друга в пати — выберите его слева и нажмите «В пати»; с пати вы попадаете в бой одной командой и одним отрядом.', 'empty'));
     return;
   }
-  const card = el('div', null, 'card br');
-  const h = el('div', null, 'phead'); h.append(el('h2', '[' + c.tag + '] ' + c.name), el('span', null, 'sp'));
-  const open = el('a', 'Страница клана', 'btn sm'); open.href = '#clans/' + encodeURIComponent(c.tag); h.append(open);
-  card.append(h, el('p', 'Вы — ' + (ME_CLAN_ROLE[c.role] || c.role) + ' · бойцов ' + c.memberCount + ' из ' + c.maxMembers + ' · очков сезона ' + fmt(c.points), 'muted'));
-  if (c.motd) card.append(el('p', '«' + c.motd + '»' + (c.motdBy ? ' — ' + c.motdBy : '')));
-  const list = el('div');
-  for (const m of c.members || []) { const row = el('div', null, 'arow'); row.append(playerLink(m.name), el('span', ME_CLAN_ROLE[m.role] || m.role, 'muted small'), el('span', null, 'sp'), el('span', PRESENCE[m.status] || '', 'muted small')); list.append(row); }
-  card.append(list, el('p', 'Управлять кланом — в игре: там права ролей клана.', 'muted small'));
-  box.append(card);
+  card.append(el('p', 'Код пати: ' + p.code + ' · ' + p.members.length + ' из ' + p.max, 'muted'));
+  const leader = p.members.some(m => m.me && m.leader);
+  for (const m of p.members) {
+    const row = el('div', null, 'arow');
+    row.append(el('i', null, 'dot ' + dotOf(m.presence)), el('span', m.name + (m.me ? ' (вы)' : ''), 'an'), el('span', m.leader ? 'лидер' : (PRESENCE[m.presence] || ''), 'muted small'), el('span', null, 'sp'));
+    if (leader && !m.me) row.append(sbtn('Сделать лидером', '', () => pAct('promote', {target: m.uuid})), sbtn('Исключить', '', () => pAct('kick', {target: m.uuid})));
+    card.append(row);
+  }
+  const inv = el('form', null, 'row'); inv.style.marginTop = '10px';
+  const i = el('input'); i.placeholder = 'Ник — позвать в пати'; i.maxLength = 16; i.setAttribute('aria-label', 'Ник для приглашения в пати');
+  inv.append(i, el('button', 'Позвать', 'btn sm acc'));
+  inv.onsubmit = e => { e.preventDefault(); const n = i.value.trim(); if (n) pAct('invite', {name: n}, 'Приглашение отправлено'); };
+  card.append(inv);
+  const acts = el('div', null, 'acts'); acts.style.marginTop = '10px';
+  acts.append(sbtn('Выйти из пати', '', () => pAct('leave', {}, 'Вы вышли из пати')));
+  if (leader) acts.append(sbtn('Распустить', '', () => { if (confirm('Распустить пати?')) pAct('disband', {}); }));
+  card.append(acts);
 }
+
+function personCard(card, x, ctx) {
+  const {d, p, fAct, pAct} = ctx;
+  const head = el('div', null, 'phead'); head.append(avatarEl(x.avatar, x.name), el('h3', x.name), el('span', null, 'sp'));
+  const prof = el('a', 'Профиль', 'btn sm'); prof.href = '#player/' + encodeURIComponent(x.name); head.append(prof);
+  card.append(head, el('div', presenceText(x) || ' ', 'muted small'));
+  const friend = (d.friends || []).some(f => f.uuid === x.uuid);
+  const inParty = p && p.members.some(m => m.uuid === x.uuid);
+  const leader = p && p.members.some(m => m.me && m.leader);
+  const acts = el('div', null, 'acts'); acts.style.margin = '10px 0';
+  if (!inParty) acts.append(sbtn('В пати', 'acc', () => pAct('invite', {name: x.name}, 'Приглашение отправлено')));
+  if (inParty && leader) acts.append(sbtn('Сделать лидером', '', () => pAct('promote', {target: x.uuid})), sbtn('Исключить из пати', '', () => pAct('kick', {target: x.uuid})));
+  if (friend) {
+    acts.append(sbtn('Убрать из друзей', '', () => { if (confirm('Убрать ' + x.name + ' из друзей?')) fAct('remove', {target: x.uuid}); }));
+    acts.append(sbtn('Блок', '', () => { if (confirm('Заблокировать ' + x.name + '? Он не сможет писать вам и звать в друзья и пати.')) fAct('block', {target: x.name}); }));
+  } else if (x.badge === 'заявка') acts.append(sbtn('Отменить заявку', '', () => fAct('cancel', {target: x.uuid})));
+  else acts.append(sbtn('В друзья', '', () => fAct('request', {target: x.name}, 'Заявка отправлена')));
+  card.append(acts);
+  if (friend && d.dm !== false) dmThread(card, x);
+  else { socOpenDm = null; if (!friend) card.append(el('div', 'Писать можно друзьям.', 'muted small')); }
+}
+
+// переписка с другом: история и строка ввода; правила — те же, что в игре (core OffGameChat)
+async function dmThread(card, x) {
+  socOpenDm = x.uuid;
+  const wrap = el('div', null, 'dm'); const list = el('div', null, 'dml'); list.append(el('div', 'загрузка…', 'muted small'));
+  const f = el('form', null, 'row'); const i = el('input'); i.maxLength = 200; i.placeholder = 'Сообщение для ' + x.name; i.setAttribute('aria-label', 'Сообщение');
+  const b = el('button', 'Отправить', 'btn sm acc'); f.append(i, b);
+  wrap.append(el('div', 'Переписка', 'sg'), list, f); card.append(wrap);
+  const load = async () => {
+    const r = await acc('me/dm/' + x.uuid);
+    if (socOpenDm !== x.uuid) return;
+    list.replaceChildren();
+    if (!r.ok) { list.append(el('div', socErr('friend', r.error), 'muted small')); return; }
+    if (!r.data.length) list.append(el('div', 'Сообщений пока нет — напишите первым.', 'muted small'));
+    for (const m of r.data) {
+      const bub = el('div', null, 'bubble' + (m.mine ? ' mine' : ''));
+      const src = m.source === 'site' ? ' · с сайта' : m.source === 'launcher' ? ' · из лаунчера' : '';
+      bub.append(el('div', (m.mine ? 'вы' : m.fromName) + ' · ' + when(m.at) + src, 'muted small'), el('div', m.text));
+      list.append(bub);
+    }
+    list.scrollTop = list.scrollHeight;
+  };
+  dmReload = load;
+  f.onsubmit = async e => {
+    e.preventDefault(); const text = i.value.trim(); if (!text) return;
+    busy(b, true); const r = await acc('me/dm', {to: x.uuid, text}); busy(b, false);
+    if (!r.ok) { toast(socErr('friend', r.error)); return; }
+    i.value = ''; load();
+  };
+  load();
+}
+let dmReload = null;
+
+// ── клан в кабинете (волна 3Б J): всё, что глава и офицеры делают в игре, — те же дела и права (core
+// ClanController.cabinet); кнопки по подсказке сервера (can / acts), решает сервер. Роспуск и передача главы — с паролем.
+const ME_CLAN_ROLE = {LEADER: 'глава', DEPUTY: 'заместитель', OFFICER: 'офицер', MEMBER: 'боец'};
+const CLAN_POLICY = ['Закрыт — только приглашения', 'По заявке — решают офицеры', 'Открыт — вступление сразу'];
+const CLAN_QUEST = {wins_together: 'Победы с соклановцами в отряде', squad_matches: 'Матчи с соклановцами в одном отряде', kills: 'Убийства бойцами клана', revives: 'Подъёмы бойцами клана', captures: 'Захваты точек бойцами клана', vehicles: 'Уничтоженная техника бойцами клана'};
+const MEMBER_ACT = {PROMOTE: 'Повысить', DEMOTE: 'Понизить', MUTE: 'Мут в чате', UNMUTE: 'Снять мут', KICK: 'Исключить', TRANSFER: 'Передать главу'};
+const clanErr = e => socErr('clan', e);
+// герб из атласа игры (/clan-emblems.png, ячейки 32): форма цветом фона, обводка и символ — цветом символа
+function emblemEl(code, size) {
+  const [shape, symbol, bg, fg] = String(code || 'shield:star:0:0').split(':');
+  const c = document.createElement('canvas'); c.width = c.height = size; c.className = 'emb';
+  const img = emblemEl.img || (emblemEl.img = Object.assign(new Image(), {src: '/clan-emblems.png'}));
+  const draw = () => {
+    const look = emblemEl.look; if (!look) return;
+    const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.clearRect(0, 0, size, size);
+    const si = look.shapes.indexOf(shape), yi = look.symbols.findIndex(s => s.id === symbol);
+    const tint = (sx, sy, color, d, off) => {
+      const t = document.createElement('canvas'); t.width = t.height = 32; const tg = t.getContext('2d');
+      tg.drawImage(img, sx * 32, sy * 32, 32, 32, 0, 0, 32, 32); tg.globalCompositeOperation = 'source-in'; tg.fillStyle = color; tg.fillRect(0, 0, 32, 32);
+      g.drawImage(t, off, off, d, d);
+    };
+    const fgc = (look.colors[+fg] || look.colors[0]).rgb;
+    tint(Math.max(0, si), 0, look.backgrounds[+bg] || look.backgrounds[0], size, 0);
+    tint(Math.max(0, si), 1, fgc, size, 0);
+    if (yi >= 0) tint(yi % 8, 2 + Math.floor(yi / 8), fgc, Math.round(size * 0.6), Math.round(size * 0.2));
+  };
+  if (img.complete) draw(); else img.addEventListener('load', draw, {once: true});
+  return c;
+}
+function tagEl(tag, style) {
+  const [eff, c1, c2, frame] = String(style || 'SOLID:0:0:SQUARE').split(':');
+  const look = emblemEl.look; const col = i => look && look.colors[+i] ? look.colors[+i].rgb : '#e8e2d4';
+  const fr = look && look.frames.find(f => f.id === frame) || {open: '[', close: ']'};
+  const s = el('span', fr.open + tag + fr.close, 'ctag');
+  s.style.color = col(c1);
+  if (eff !== 'SOLID' && look) { s.style.backgroundImage = 'linear-gradient(90deg,' + col(c1) + ',' + col(c2) + ')'; s.classList.add('grad'); }
+  return s;
+}
+
+async function meClan(box) {
+  const r = await acc('me/clan');
+  if (!r.ok) { failed(box, r); return; }
+  const c = r.data.clan;
+  const lk = await acc('me/clan/look?level=' + (c ? c.level || 1 : 1));
+  if (lk.ok) emblemEl.look = lk.data;
+  box.replaceChildren();
+  const again = () => meClan(box);
+  const act = async (name, body, okText) => {
+    const x = await acc('me/clan/' + name, body || {});
+    if (!x.ok) { toast(clanErr(x.error)); return false; }
+    if (okText) toast(okText); again(); return true;
+  };
+  if (!c) { noClan(box, r.data, act); return; }
+  const can = new Set(c.can || []);
+  // баннер (вариант C): герб, тег в его виде, уровень
+  const ban = el('div', null, 'card br cban');
+  ban.append(emblemEl(c.emblem, 72));
+  const bt = el('div'); const h = el('h2'); h.append(tagEl(c.tag, c.tagStyle), document.createTextNode(' ' + c.name)); bt.append(h);
+  bt.append(el('div', 'Вы — ' + (ME_CLAN_ROLE[c.role] || c.role) + ' · бойцов ' + c.memberCount + ' из ' + c.maxMembers + ' · очков сезона ' + fmt(c.points) + ' · ELO ' + c.elo, 'muted'));
+  if (c.levels) {
+    const m = el('div', null, 'meter'); const mi = el('i'); m.append(mi);
+    const span = c.nextLevelAt > 0 ? (c.xp - c.levelStart) / Math.max(1, c.nextLevelAt - c.levelStart) : 1;
+    bt.append(el('div', 'Уровень клана ' + c.level + (c.nextLevelAt > 0 ? ' · ' + fmt(c.xp) + ' / ' + fmt(c.nextLevelAt) + ' XP' : ' · максимальный'), 'small'), m);
+    fill(mi, Math.round(100 * Math.max(0, Math.min(1, span))) + '%');
+  }
+  if (c.frozen) bt.append(el('p', 'Клан заморожен модерацией' + (c.frozenReason ? ': ' + c.frozenReason : '') + '. Управление недоступно.', 'red'));
+  ban.append(bt, el('span', null, 'sp'));
+  const open = el('a', 'Страница клана', 'btn sm'); open.href = '#clans/' + encodeURIComponent(c.tag); ban.append(open);
+  box.append(ban);
+  const two = el('div', null, 'two'); const L = el('div'); const R = el('div'); two.append(L, R); box.append(two);
+  // объявление
+  const motd = el('div', null, 'card'); motd.append(el('h3', 'Объявление'));
+  motd.append(el('p', c.motd ? '«' + c.motd + '»' + (c.motdBy ? ' — ' + c.motdBy : '') : 'Объявления нет.', c.motd ? '' : 'muted'));
+  if (can.has('SET_MOTD')) motd.append(inlineForm('Новое объявление', 200, c.motd || '', v => act('motd', {text: v}, 'Объявление обновлено')));
+  L.append(motd);
+  // состав и дела над бойцом
+  const ros = el('div', null, 'card'); ros.style.marginTop = '12px';
+  ros.append(el('h3', 'Состав · офицеров ' + c.officers + ' из ' + c.maxOfficers + ' · заместителей ' + c.deputies + ' из ' + c.maxDeputies));
+  for (const m of c.members || []) {
+    const row = el('div', null, 'arow');
+    row.append(el('i', null, 'dot ' + dotOf(m.status)), playerLink(m.name), el('span', (ME_CLAN_ROLE[m.role] || m.role) + (m.recruit ? ' · новобранец' : '') + (m.mutedUntil > Date.now() ? ' · мут' : ''), 'muted small'), el('span', null, 'sp'));
+    const acts = (m.acts || []).filter(a => a !== (m.mutedUntil > Date.now() ? 'MUTE' : 'UNMUTE'));
+    if (acts.length) {
+      const sel = el('select'); sel.setAttribute('aria-label', 'Дело над ' + m.name); sel.append(new Option('Действие…', ''));
+      for (const a of acts) sel.append(new Option(MEMBER_ACT[a] || a, a));
+      sel.onchange = async () => {
+        const a = sel.value; sel.value = ''; if (!a) return;
+        const body = {action: a.toLowerCase(), target: m.uuid};
+        if (a === 'MUTE') { const min = prompt('Мут в чате клана для ' + m.name + ', минут (например 60):', '60'); if (!min) return; body.minutes = Math.max(1, parseInt(min, 10) || 60); }
+        if (a === 'KICK' && !confirm('Исключить ' + m.name + ' из клана?')) return;
+        if (a === 'TRANSFER') { const pw = prompt('Передать главу ' + m.name + '? Вы станете заместителем. Введите пароль от аккаунта:'); if (!pw) return; body.password = pw; }
+        act('member', body, 'Готово');
+      };
+      row.append(sel);
+    }
+    ros.append(row);
+  }
+  if (can.has('INVITE')) ros.append(inlineForm('Ник — пригласить в клан', 16, '', v => act('invite', {target: v}, 'Приглашение отправлено'), 'Пригласить'));
+  L.append(ros);
+  // заявки с «о себе»
+  if (c.requests) {
+    const rq = el('div', null, 'card'); rq.style.marginTop = '12px'; rq.append(el('h3', 'Заявки и приглашения · ' + c.requests.length));
+    if (!c.requests.length) rq.append(el('div', 'Новых заявок нет. Откройте набор в настройках — заявки появятся здесь.', 'muted small'));
+    for (const q of c.requests) {
+      const row = el('div', null, 'arow');
+      row.append(playerLink(q.name), el('span', q.kind === 'invite' ? 'приглашён (' + q.by + ')' : 'заявка', 'muted small'));
+      if (q.message) row.append(el('span', '«' + q.message + '»', 'small'));
+      row.append(el('span', null, 'sp'));
+      if (q.kind !== 'invite') row.append(sbtn('Принять', 'acc', () => act('answer', {id: q.id, accept: true}, q.name + ' в клане')), sbtn('Отклонить', '', () => act('answer', {id: q.id, accept: false})));
+      rq.append(row);
+    }
+    L.append(rq);
+  }
+  // справа: чат клана
+  R.append(clanChat(c));
+  // уровень и задания недели — только чтение
+  const qs = c.quests || {};
+  if (qs.enabled !== false && (qs.list || []).length) {
+    const qc = el('div', null, 'card'); qc.style.marginTop = '12px'; qc.append(el('h3', 'Задания клана на неделю'));
+    for (const q of qs.list) {
+      const row = el('div', null, 'qrow'); const m = el('div', null, 'meter'); const mi = el('i'); m.append(mi);
+      row.append(el('div', (CLAN_QUEST[q.id] || q.id) + ' — ' + q.progress + ' / ' + q.target, 'small'), m);
+      fill(mi, Math.round(100 * q.progress / Math.max(1, q.target)) + '%'); qc.append(row);
+    }
+    if (qs.endsAt) qc.append(el('div', 'Новые задания ' + untilText(qs.endsAt) + ' · за каждое ' + qs.rewardXp + ' XP клану', 'muted small'));
+    R.append(qc);
+  }
+  if (can.has('EDIT') || can.has('SET_POLICY')) R.append(clanSettings(c, act, can.has('SET_POLICY')));
+  if (can.has('SET_COLOR') && emblemEl.look) R.append(clanLook(c, act));
+  if (can.has('VIEW_JOURNAL')) R.append(clanJournal());
+  // уйти / распустить
+  const dz = el('div', null, 'card'); dz.style.marginTop = '12px'; dz.append(el('h3', 'Выход'));
+  const da = el('div', null, 'acts');
+  if (can.has('LEAVE')) da.append(sbtn('Выйти из клана', '', () => { if (confirm('Выйти из клана [' + c.tag + ']?')) act('leave', {}, 'Вы вышли из клана'); }));
+  else dz.append(el('p', 'Глава не может просто выйти: сначала передайте главу (в составе — «Действие…» → «Передать главу») или распустите клан.', 'muted small'));
+  if (can.has('DISBAND')) da.append(sbtn('Распустить клан', '', () => {
+    if (!confirm('Распустить клан [' + c.tag + ']? Состав, уровень и журнал пропадут.')) return;
+    const pw = prompt('Введите пароль от аккаунта, чтобы распустить клан:'); if (pw) act('disband', {password: pw}, 'Клан распущен');
+  }));
+  dz.append(da); R.append(dz);
+}
+
+function inlineForm(placeholder, max, value, send, button) {
+  const f = el('form', null, 'row'); f.style.marginTop = '8px';
+  const i = el('input'); i.placeholder = placeholder; i.maxLength = max; i.value = value; i.setAttribute('aria-label', placeholder);
+  const b = el('button', button || 'Сохранить', 'btn sm acc'); f.append(i, b);
+  f.onsubmit = async e => { e.preventDefault(); const v = i.value.trim(); if (!v && button) return; busy(b, true); await send(v); busy(b, false); };
+  return f;
+}
+
+function noClan(box, d, act) {
+  const two = el('div', null, 'two'); box.append(two);
+  const mine = el('div', null, 'card br'); mine.append(el('h3', 'Приглашения и ваши заявки'));
+  const reqs = d.requests || [];
+  if (!reqs.length) mine.append(el('div', 'Вы не в клане. Найдите клан в списке и подайте заявку на его странице — или создайте свой.', 'muted'));
+  for (const q of reqs) {
+    const row = el('div', null, 'arow'); row.append(clanLink(q.clanTag, q.clanName), el('span', q.kind === 'invite' ? 'зовут вас' : 'ваша заявка', 'muted small'), el('span', null, 'sp'));
+    if (q.kind === 'invite') row.append(sbtn('Вступить', 'acc', () => act('answer', {id: q.id, accept: true}, 'Вы в клане')), sbtn('Отклонить', '', () => act('answer', {id: q.id, accept: false})));
+    mine.append(row);
+  }
+  const all = el('a', 'Все кланы', 'btn sm'); all.href = '#clans'; all.style.marginTop = '10px'; mine.append(all);
+  // создать — по ClanRules.CreateNeeds, только проверенный аккаунт
+  const cr = el('div', null, 'card br'); cr.append(el('h3', 'Создать клан'));
+  const need = [];
+  if (!ME.telegram) need.push('подтвердите аккаунт в Telegram (Безопасность)');
+  if (d.level != null && d.minLevel != null && d.level < d.minLevel) need.push('уровень ' + d.minLevel + ' (у вас ' + d.level + ')');
+  if (d.minPlayDays > 0 && d.playDays < d.minPlayDays) need.push('игровых дней ' + d.minPlayDays + ' (у вас ' + d.playDays + ')');
+  if (d.price > 0) need.push('цена ' + fmt(d.price) + ' Coins' + (d.coins < d.price ? ' (у вас ' + fmt(d.coins) + ')' : ''));
+  if (d.cooldownMs > 0) need.push('новый клан — ' + untilText(Date.now() + d.cooldownMs));
+  if (need.length) cr.append(el('p', 'Нужно: ' + need.join(' · '), 'muted'));
+  const tag = field('Тег (2–5 символов)', 'text', {max: 5}); const nm = field('Название', 'text', {max: 32});
+  const b = el('button', 'Создать', 'btn acc'); b.type = 'button';
+  b.onclick = async () => { busy(b, true); await act('create', {tag: tag.input.value.trim(), name: nm.input.value.trim()}, 'Клан создан'); busy(b, false); };
+  cr.append(tag, nm, b);
+  two.append(mine, cr);
+}
+
+function clanSettings(c, act, policyToo) {
+  const s = el('div', null, 'card'); s.style.marginTop = '12px'; s.append(el('h3', 'Набор и описание'));
+  const pol = el('select'); pol.setAttribute('aria-label', 'Набор в клан');
+  CLAN_POLICY.forEach((t, i) => pol.append(new Option(t, i))); pol.value = c.policy;
+  const lvl = el('input'); lvl.type = 'number'; lvl.min = 1; lvl.max = 100; lvl.value = c.minJoinLevel; lvl.setAttribute('aria-label', 'Минимальный уровень');
+  const desc = el('textarea'); desc.maxLength = 200; desc.rows = 3; desc.value = c.description || ''; desc.setAttribute('aria-label', 'Описание клана');
+  const b = el('button', 'Сохранить', 'btn sm acc'); b.type = 'button';
+  b.onclick = async () => {
+    const body = {description: desc.value.trim()};
+    if (policyToo) { body.policy = +pol.value; body.minLevel = +lvl.value || 1; }
+    busy(b, true); await act('edit', body, 'Настройки сохранены'); busy(b, false);
+  };
+  const lab = (t, x) => { const l = el('label', null, 'fl'); l.append(el('span', t, 'muted small'), x); return l; };
+  if (policyToo) s.append(lab('Набор', pol), lab('Минимальный уровень игрока', lvl));
+  s.append(lab('Описание', desc), b);
+  return s;
+}
+
+// редактор вида: герб (форма, символ, фон, цвет) и тег (эффект, рамка, цвета); замки — по уровню клана
+function clanLook(c, act) {
+  const look = emblemEl.look;
+  const s = el('div', null, 'card'); s.style.marginTop = '12px'; s.append(el('h3', 'Вид клана'));
+  let [shape, symbol, bg, fg] = String(c.emblem || 'shield:star:0:0').split(':');
+  let [eff, c1, c2, frame] = String(c.tagStyle || 'SOLID:0:0:SQUARE').split(':');
+  const prev = el('div', null, 'cban'); s.append(prev);
+  const redraw = () => { prev.replaceChildren(emblemEl([shape, symbol, bg, fg].join(':'), 64), tagEl(c.tag, [eff, c1, c2, frame].join(':'))); };
+  const pick = (title, items, cur, label, set) => {
+    s.append(el('div', title, 'sg'));
+    const w = el('div', null, 'picks');
+    items.forEach((it, i) => {
+      const b = el('button', null, 'pick' + (String(it.key) === String(cur()) ? ' on' : '') + (it.open ? '' : ' lock')); b.type = 'button';
+      label(b, it, i); b.title = it.open ? '' : 'Откроется на уровне клана ' + it.level;
+      if (!it.open) b.append(el('span', '🔒' + it.level, 'lk'));
+      b.onclick = () => { if (!it.open) { toast('Откроется на уровне клана ' + it.level); return; } set(it.key); w.querySelectorAll('.pick').forEach(x => x.classList.remove('on')); b.classList.add('on'); redraw(); };
+      w.append(b);
+    });
+    s.append(w);
+  };
+  pick('Форма', look.shapes.map(x => ({key: x, open: true})), () => shape, (b, it) => b.append(emblemEl(it.key + ':' + symbol + ':' + bg + ':' + fg, 32)), v => { shape = v; });
+  pick('Символ', look.symbols.map(x => ({key: x.id, open: x.open, level: x.level})), () => symbol, (b, it) => b.append(emblemEl(shape + ':' + it.key + ':' + bg + ':' + fg, 32)), v => { symbol = v; });
+  pick('Фон', look.backgrounds.map((x, i) => ({key: i, open: true, rgb: x})), () => bg, (b, it) => { b.style.background = it.rgb; }, v => { bg = v; });
+  const colors = look.colors.map((x, i) => ({key: i, open: x.open, level: x.level, rgb: x.rgb}));
+  pick('Цвет символа', colors, () => fg, (b, it) => { b.style.background = it.rgb; }, v => { fg = v; });
+  pick('Эффект тега', look.effects.map(x => ({key: x.id, open: x.open, level: x.level})), () => eff, (b, it) => b.append(el('span', {SOLID: 'цвет', GRADIENT: 'градиент', PULSE: 'дыхание', SHIMMER: 'блик'}[it.key] || it.key)), v => { eff = v; });
+  pick('Рамка тега', look.frames.map(x => ({key: x.id, open: x.unlocked, level: x.level, f: x})), () => frame, (b, it) => b.append(el('span', it.f.open + c.tag + it.f.close)), v => { frame = v; });
+  pick('Цвет тега', colors, () => c1, (b, it) => { b.style.background = it.rgb; }, v => { c1 = v; });
+  pick('Второй цвет (градиент)', colors, () => c2, (b, it) => { b.style.background = it.rgb; }, v => { c2 = v; });
+  const b = el('button', 'Сохранить вид', 'btn acc'); b.type = 'button'; b.style.marginTop = '10px';
+  b.onclick = async () => {
+    busy(b, true);
+    const e1 = await acc('me/clan/emblem', {emblem: [shape, symbol, bg, fg].join(':')});
+    const e2 = e1.ok ? await acc('me/clan/style', {style: [eff, c1, c2, frame].join(':')}) : e1;
+    busy(b, false);
+    if (!e2.ok) { toast(clanErr(e2.error)); return; }
+    toast('Вид клана сохранён — в игре обновится в течение минуты');
+  };
+  s.append(b); redraw();
+  return s;
+}
+
+async function clanJournal() {
+  const s = el('div', null, 'card'); s.style.marginTop = '12px'; s.append(el('h3', 'Журнал клана'));
+  const ul = el('ul'); ul.append(el('li', 'загрузка…', 'muted')); s.append(ul);
+  acc('me/clan/journal').then(r => {
+    ul.replaceChildren();
+    if (!r.ok) { ul.append(el('li', clanErr(r.error), 'muted')); return; }
+    for (const h of r.data.entries || []) ul.append(el('li', date(h.at) + ' — ' + [h.actor, CLAN_EVENT[h.kind] || h.kind, h.target, h.detail].filter(Boolean).join(' ')));
+    if (!(r.data.entries || []).length) ul.append(el('li', 'пока пусто', 'muted'));
+  });
+  return s;
+}
+
+// чат клана: история и строка ввода — правила игры (core OffGameChat), в игре строка придёт с пометкой «сайт»
+function clanChat(c) {
+  const s = el('div', null, 'card'); s.append(el('h3', 'Чат клана'));
+  const list = el('div', null, 'dml'); list.append(el('div', 'загрузка…', 'muted small'));
+  const f = el('form', null, 'row'); const i = el('input'); i.maxLength = 200; i.placeholder = 'Сообщение клану'; i.setAttribute('aria-label', 'Сообщение клану');
+  const b = el('button', 'Отправить', 'btn sm acc'); f.append(i, b);
+  s.append(list, f);
+  const SRC = {site: ' · с сайта', launcher: ' · из лаунчера', ds: ' · Discord'};
+  const load = async () => {
+    const r = await acc('me/clan/chat');
+    list.replaceChildren();
+    if (!r.ok) { list.append(el('div', clanErr(r.error), 'muted small')); return; }
+    if (!r.data.length) list.append(el('div', 'В чате пока тихо — напишите первым.', 'muted small'));
+    for (const m of r.data) {
+      if (m.source === 'sys') { list.append(el('div', m.text, 'muted small')); continue; }
+      const bub = el('div', null, 'bubble' + (m.name === ME.nickname ? ' mine' : ''));
+      bub.append(el('div', m.name + ' · ' + when(m.at) + (SRC[m.source] || ''), 'muted small'), el('div', m.text));
+      list.append(bub);
+    }
+    list.scrollTop = list.scrollHeight;
+  };
+  clanChatReload = load;
+  f.onsubmit = async e => {
+    e.preventDefault(); const text = i.value.trim(); if (!text) return;
+    busy(b, true); const r = await acc('me/clan/chat', {text}); busy(b, false);
+    if (!r.ok) { toast(clanErr(r.error)); return; }
+    i.value = ''; load();
+  };
+  load();
+  return s;
+}
+let clanChatReload = null;
 
 const T_STATUS = {open: 'открыто', closed: 'закрыто', resolved: 'решено'};
 async function meTickets(box) {
