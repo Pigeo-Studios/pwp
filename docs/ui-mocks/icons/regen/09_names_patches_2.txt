@@ -1,0 +1,33 @@
+1;patch/medic_2.png;MEDIC 2;то же, ярус 2
+2;patch/medic_3.png;MEDIC 3;то же, ярус 3
+3;patch/ny_gift.png;NY GIFT;красный подарок с лентой — новый год
+4;patch/ny_snowflake.png;NY SNOW;снежинка на синем — новый год
+5;patch/ny_star.png;NY STAR;жёлтая звезда-крест на тёмно-синем — новый год
+6;patch/ny_tree.png;NY TREE;ёлка с огнями — новый год
+7;patch/rally_1.png;RALLY 1;зелёное укрытие с красным флажком — ралли
+8;patch/shield.png;SHIELD;белый щит с синим крестом
+9;patch/star.png;STAR;золотая звезда на тёмно-синем
+10;patch/streak_1.png;STREAK 1;жёлтая молния на фиолетовом — серия
+11;patch/streak_2.png;STREAK 2;то же, ярус 2
+12;patch/transport_1.png;TRANSPORT 1;колесо на серо-зелёном — транспорт
+13;patch/transport_2.png;TRANSPORT 2;то же, ярус 2
+14;rank/rank_1.png;RANK 1;один бронзовый шеврон
+15;rank/rank_2.png;RANK 2;два бронзовых шеврона
+16;rank/rank_3.png;RANK 3;три бронзовых шеврона
+17;rank/rank_4.png;RANK 4;четыре бронзовых шеврона
+18;rank/rank_5.png;RANK 5;серебряный шеврон и планка
+19;rank/rank_6.png;RANK 6;два серебряных шеврона и планка
+20;rank/rank_7.png;RANK 7;три серебряных шеврона и планка
+21;rank/rank_8.png;RANK 8;серебряный шеврон и две планки
+22;rank/rank_9.png;RANK 9;два серебряных шеврона и две планки
+23;rank/rank_10.png;RANK 10;три серебряных шеврона и две планки
+24;rank/rank_11.png;RANK 11;серебряная звезда
+25;rank/rank_12.png;RANK 12;две серебряные звезды
+26;rank/rank_13.png;RANK 13;золотая звезда
+27;rank/rank_14.png;RANK 14;две золотые звезды
+28;rank/rank_15.png;RANK 15;золотая звезда на планке
+29;rank/rank_16.png;RANK 16;две золотые звезды на планке
+30;rank/rank_17.png;RANK 17;золотая звезда над венком из точек
+31;rank/rank_18.png;RANK 18;две звезды над венком
+32;rank/rank_19.png;RANK 19;три звезды над венком
+33;rank/rank_20.png;RANK 20;звезда над венком в золотой рамке (высший)

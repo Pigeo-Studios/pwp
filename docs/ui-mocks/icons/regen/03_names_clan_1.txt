@@ -1,0 +1,44 @@
+1;ClanEmblem.SHAPES[0] shield — заливка (атлас ряд 0, ячейка 0);SHIELD FILL;форма щит с остриём вниз: сплошная заливка
+2;ClanEmblem.SHAPES[0] shield — обводка (атлас ряд 1, ячейка 0);SHIELD LINE;форма щит с остриём вниз: кольцо-обводка, тот же контур
+3;ClanEmblem.SHAPES[1] round — заливка (атлас ряд 0, ячейка 1);ROUND FILL;форма круг: сплошная заливка
+4;ClanEmblem.SHAPES[1] round — обводка (атлас ряд 1, ячейка 1);ROUND LINE;форма круг: кольцо-обводка, тот же контур
+5;ClanEmblem.SHAPES[2] diamond — заливка (атлас ряд 0, ячейка 2);DIAMOND FILL;форма ромб: сплошная заливка
+6;ClanEmblem.SHAPES[2] diamond — обводка (атлас ряд 1, ячейка 2);DIAMOND LINE;форма ромб: кольцо-обводка, тот же контур
+7;ClanEmblem.SHAPES[3] pennant — заливка (атлас ряд 0, ячейка 3);PENNANT FILL;форма вымпел с вырезом внизу: сплошная заливка
+8;ClanEmblem.SHAPES[3] pennant — обводка (атлас ряд 1, ячейка 3);PENNANT LINE;форма вымпел с вырезом внизу: кольцо-обводка, тот же контур
+9;ClanEmblem.SHAPES[4] chevron — заливка (атлас ряд 0, ячейка 4);CHEVRON FILL;форма щит-шеврон с вырезом сверху: сплошная заливка
+10;ClanEmblem.SHAPES[4] chevron — обводка (атлас ряд 1, ячейка 4);CHEVRON LINE;форма щит-шеврон с вырезом сверху: кольцо-обводка, тот же контур
+11;ClanEmblem.SHAPES[5] hex — заливка (атлас ряд 0, ячейка 5);HEX FILL;форма шестиугольник: сплошная заливка
+12;ClanEmblem.SHAPES[5] hex — обводка (атлас ряд 1, ячейка 5);HEX LINE;форма шестиугольник: кольцо-обводка, тот же контур
+13;ClanEmblem.SHAPES[6] square — заливка (атлас ряд 0, ячейка 6);SQUARE FILL;форма скруглённый квадрат: сплошная заливка
+14;ClanEmblem.SHAPES[6] square — обводка (атлас ряд 1, ячейка 6);SQUARE LINE;форма скруглённый квадрат: кольцо-обводка, тот же контур
+15;ClanEmblem.SHAPES[7] cross — заливка (атлас ряд 0, ячейка 7);CROSS FILL;форма крест с равными лучами: сплошная заливка
+16;ClanEmblem.SHAPES[7] cross — обводка (атлас ряд 1, ячейка 7);CROSS LINE;форма крест с равными лучами: кольцо-обводка, тот же контур
+17;ClanEmblem.SYMBOLS[0] star (атлас ряд 2, ячейка 0);STAR;звезда
+18;ClanEmblem.SYMBOLS[1] skull (атлас ряд 2, ячейка 1);SKULL;череп
+19;ClanEmblem.SYMBOLS[2] wings (атлас ряд 2, ячейка 2);WINGS;крылья
+20;ClanEmblem.SYMBOLS[3] crosshair (атлас ряд 2, ячейка 3);CROSSHAIR;прицельная сетка
+21;ClanEmblem.SYMBOLS[4] arrow (атлас ряд 2, ячейка 4);ARROW;стрелка вверх
+22;ClanEmblem.SYMBOLS[5] lightning (атлас ряд 2, ячейка 5);LIGHTNING;молния
+23;ClanEmblem.SYMBOLS[6] crown (атлас ряд 2, ячейка 6);CROWN;корона
+24;ClanEmblem.SYMBOLS[7] anchor (атлас ряд 2, ячейка 7);ANCHOR;якорь
+25;ClanEmblem.SYMBOLS[8] wolf (атлас ряд 3, ячейка 0);WOLF;голова волка анфас
+26;ClanEmblem.SYMBOLS[9] raven (атлас ряд 3, ячейка 1);RAVEN;ворон сидит боком
+27;ClanEmblem.SYMBOLS[10] bear (атлас ряд 3, ячейка 2);BEAR;голова медведя анфас
+28;ClanEmblem.SYMBOLS[11] eagle (атлас ряд 3, ячейка 3);EAGLE;голова орла в профиль
+29;ClanEmblem.SYMBOLS[12] snake (атлас ряд 3, ячейка 4);SNAKE;змея S-образно
+30;ClanEmblem.SYMBOLS[13] tank (атлас ряд 3, ячейка 5);TANK;танк сбоку
+31;ClanEmblem.SYMBOLS[14] helicopter (атлас ряд 3, ячейка 6);HELICOPTER;вертолёт сбоку
+32;ClanEmblem.SYMBOLS[15] rifle (атлас ряд 3, ячейка 7);RIFLE;винтовка по диагонали
+33;ClanEmblem.SYMBOLS[16] knife (атлас ряд 4, ячейка 0);KNIFE;нож по диагонали
+34;ClanEmblem.SYMBOLS[17] grenade (атлас ряд 4, ячейка 1);GRENADE;граната
+35;ClanEmblem.SYMBOLS[18] helmet (атлас ряд 4, ячейка 2);HELMET;каска со звездой
+36;ClanEmblem.SYMBOLS[19] flame (атлас ряд 4, ячейка 3);FLAME;пламя
+37;ClanEmblem.SYMBOLS[20] mountain (атлас ряд 4, ячейка 4);MOUNTAIN;горы со снежной шапкой
+38;ClanEmblem.SYMBOLS[21] oak (атлас ряд 4, ячейка 5);OAK;дуб
+39;ClanEmblem.SYMBOLS[22] sword (атлас ряд 4, ячейка 6);SWORD;меч остриём вверх
+40;ClanEmblem.SYMBOLS[23] axe (атлас ряд 4, ячейка 7);AXE;топор по диагонали
+41;ClanEmblem.SYMBOLS[24] compass (атлас ряд 5, ячейка 0);COMPASS;компас в круге
+42;ClanEmblem.SYMBOLS[25] tower (атлас ряд 5, ячейка 1);TOWER;башня с зубцами
+43;ClanEmblem.SYMBOLS[26] moon (атлас ряд 5, ячейка 2);MOON;месяц
+44;ClanEmblem.SYMBOLS[27] sun (атлас ряд 5, ячейка 3);SUN;солнце с лучами

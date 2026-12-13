@@ -1,0 +1,36 @@
+1;patch/aa_1.png;AA;белая мачта-ракета с лучами на синем — ПВО
+2;patch/allroles.png;ALL ROLES;жёлтая точка в белой решётке — все роли
+3;patch/at_1.png;AT 1;труба гранатомёта по диагонали, коричневый фон
+4;patch/at_2.png;AT 2;то же, ярус 2
+5;patch/at_3.png;AT 3;то же, ярус 3
+6;patch/beta.png;BETA;буква бета на фиолетовом — бета-тестер
+7;patch/build_1.png;BUILD 1;лопата на коричневом
+8;patch/build_2.png;BUILD 2;то же, ярус 2
+9;patch/build_3.png;BUILD 3;то же, ярус 3
+10;patch/capture_1.png;CAPTURE 1;синий флаг на древке
+11;patch/capture_2.png;CAPTURE 2;то же, ярус 2
+12;patch/capture_3.png;CAPTURE 3;то же, ярус 3
+13;patch/crew_1.png;CREW 1;зелёный танк сверху, белый люк
+14;patch/crew_2.png;CREW 2;то же, ярус 2
+15;patch/crew_3.png;CREW 3;то же, ярус 3
+16;patch/days_1.png;DAYS 1;календарь с галочками — дни игры
+17;patch/days_2.png;DAYS 2;то же, ярус 2
+18;patch/days_3.png;DAYS 3;то же, ярус 3
+19;patch/defend_1.png;DEFEND 1;серая зубчатая стена — оборона
+20;patch/defend_2.png;DEFEND 2;то же, ярус 2
+21;patch/defend_3.png;DEFEND 3;то же, ярус 3
+22;patch/dove.png;DOVE;белый голубь на тёмно-синем
+23;patch/flag.png;FLAG;жёлтый флаг на древке, серо-синий фон
+24;patch/fob_1.png;FOB 1;радиомачта с волнами на зелёном — ФОБ
+25;patch/fob_2.png;FOB 2;то же, ярус 2
+26;patch/fob_3.png;FOB 3;то же, ярус 3
+27;patch/hours_1.png;HOURS 1;песочные часы — часы игры
+28;patch/hours_2.png;HOURS 2;то же, ярус 2
+29;patch/lead_1.png;LEAD 1;жёлтый двойной шеврон — лидер отряда
+30;patch/lead_2.png;LEAD 2;белые шевроны, ярус 2
+31;patch/lead_3.png;LEAD 3;жёлтые три шеврона, ярус 3
+32;patch/logi_1.png;LOGI 1;деревянный ящик с крестом
+33;patch/logi_2.png;LOGI 2;то же, ярус 2
+34;patch/logi_3.png;LOGI 3;то же, ярус 3
+35;patch/marks_1.png;MARKS;перекрестье с красной точкой — меткость
+36;patch/medic_1.png;MEDIC 1;белый крест на зелёном

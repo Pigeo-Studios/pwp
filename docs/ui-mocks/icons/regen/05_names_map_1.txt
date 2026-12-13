@@ -1,0 +1,22 @@
+1;mask v_light.pgm (файл light_veh_g.png);LIGHT VEH;лёгкая машина (джип/MRAP); метка карты, вид сверху
+2;mask v_transport.pgm (файл transport_g.png);TRUCK;грузовик-транспорт, кабина и кузов; метка карты, вид сверху
+3;mask v_logistic.pgm (файл logistic_g.png);SUPPLY TRUCK;грузовик снабжения, ящик в кузове; метка карты, вид сверху
+4;mask v_apc.pgm (файл apc_g.png);WHEELED APC;колёсный БТР, клиновой нос; метка карты, вид сверху
+5;mask v_ifv.pgm (файл ifv_g.png);IFV;БМП на гусеницах с башней; метка карты, вид сверху
+6;mask v_tracked.pgm (файл tracked_ifv_g.png);TRACKED APC;гусеничный транспортёр без башни; метка карты, вид сверху
+7;mask v_tank.pgm (файл tank_g.png);TANK;танк, длинный ствол; метка карты, вид сверху
+8;mask v_aa.pgm (файл aaa_g.png);ANTI-AIR;ЗСУ: башня со спаренными стволами; метка карты, вид сверху
+9;mask v_motorbike.pgm (файл motorbike_g.png);MOTORBIKE;мотоцикл, руль поперёк; метка карты, вид сверху
+10;mask v_heli_transport.pgm (файл transport_helo_g.png);TRANSPORT HELI;транспортный вертолёт сверху; метка карты, вид сверху
+11;mask v_heli_attack.pgm (файл attack_helo_g.png);ATTACK HELI;ударный вертолёт с крылышками; метка карты, вид сверху
+12;mask v_drone.pgm (файл drone_g.png);DRONE;квадрокоптер сверху; метка карты, вид сверху
+13;mask m_infantry.pgm (файл infantry_g.png);INFANTRY;бюст бойца в каске — пехота
+14;mask m_mg.pgm (файл mg_g.png);MACHINE GUN;ручной пулемёт на сошках
+15;mask m_marksman.pgm (файл marksman_g.png);MARKSMAN;винтовка с оптикой
+16;mask m_lat.pgm (файл lat_g.png);LIGHT AT;лёгкий гранатомёт, труба
+17;mask m_hat.pgm (файл hat_g.png);HEAVY AT;РПГ наискось, крупная БЧ
+18;mask m_hmg.pgm (файл hmg_g.png);HEAVY MG;крупнокалиберный пулемёт на треноге
+19;m_atgm [без маски, рисуется кодом] (файл atgm_g.png);ATGM;ПТРК на треноге
+20;mask m_mortar.pgm (файл mortar_g.png);MORTAR;миномёт: труба под углом на плите
+21;m_fire_mission [без маски, рисуется кодом] (файл fire_mission_g.png);FIRE MISSION;огневая задача миномёту: прицел с разрывом
+22;mask m_mine.pgm (файл mine_g.png);MINE;противотанковая мина сбоку

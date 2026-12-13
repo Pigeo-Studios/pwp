@@ -1,0 +1,14 @@
+1;modes/aas_64.png;AAS;стрела вдоль трёх точек — AAS
+2;modes/raas_64.png;RAAS;кубик над тремя точками — RAAS
+3;modes/invasion_64.png;INVASION;щит и две стрелки — Invasion
+4;modes/skirmish_64.png;SKIRMISH;скрещенные стрела и кирка — Стычка
+5;modes/training_64.png;RANGE;мишень — Стрельбище
+6;modes/micro_64.png;OUTPOST;флаг на холме — Плацдарм
+7;modes/warmup_64.png;WARMUP;секундомер — Разминка
+8;divisions/air.png;AIR;вертолёт сбоку — авиация
+9;divisions/armored.png;ARMORED;танк сбоку — бронетанковая
+10;divisions/combined.png;COMBINED;танк со звездой над ним — общевойсковая
+11;divisions/infantry.png;INFANTRY;каска с полосой — пехотная
+12;divisions/logistics.png;LOGISTICS;грузовик с полосой — тыловая
+13;divisions/mechanized.png;MECHANIZED;БМП на гусеницах — механизированная
+14;divisions/motorized.png;MOTORIZED;колёсная бронемашина — мотострелковая (по картинке)

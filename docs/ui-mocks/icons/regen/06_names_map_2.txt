@@ -1,0 +1,21 @@
+1;mask o_move.pgm (файл marker_move.png);MOVE PIN;булавка — приказ «двигаться»
+2;mask o_attack.pgm (файл marker_attack.png);ATTACK;перекрестье — приказ «атаковать»
+3;mask o_defend.pgm (файл marker_defend.png);DEFEND;щит — приказ «оборонять»
+4;mask o_build.pgm (файл marker_build.png);BUILD;молоток — приказ «строить»
+5;mask o_eye.pgm (файл ping_eye.png);LOOK EYE;глаз — пинг «смотри сюда»
+6;mask o_art_request.pgm (файл artillery_request_marker.png);ART REQUEST;запрос арты: кольцо с разрывом
+7;mask o_supply_request.pgm (файл supply_request_marker.png);SUPPLY REQ;запрос снабжения: ящик с «!»
+8;o_uav_request [без маски, рисуется кодом] (файл uav_request_marker.png);UAV REQUEST;запрос разведки: квадрокоптер в кольце
+9;o_cas_request [без маски, рисуется кодом] (файл cas_request_marker.png);CAS REQUEST;запрос авиаудара: самолёт в кольце
+10;mask s_arrow.pgm (файл arrow_g.png);ENEMY ARROW;направление движения врага, стрелка вверх
+11;mask s_pointer.pgm (файл player_self_g.png);POINTER;наконечник-шеврон: игрок и маршруты
+12;mask s_flag.pgm (файл pickup_g.png);CAPTURE FLAG;флаг на древке — захват, подбор
+13;mask s_rally.pgm (файл rally_g.png);RALLY;вымпел на древке в кольце — ралли
+14;mask s_fob.pgm (файл fob_g.png);FOB RADIO;рация с антенной и волнами — ФОБ
+15;mask s_hab.pgm (файл hab_g.png);HAB;купол из мешков со входом — спавн-укрытие
+16;mask s_ammo.pgm (файл ammo_g.png);AMMO CRATE;ящик с тремя патронами
+17;mask s_repair.pgm (файл repair_g.png);WRENCH;гаечный ключ — ремонт
+18;mask sym_fob.pgm (файл hub_icon.png);SYM FOB;символ плашки: палатка с мачтой (плашку рисует код)
+19;mask sym_rally.pgm (файл rally_icon.png);SYM RALLY;символ плашки: вымпел
+20;mask sym_main.pgm (файл main_base.png);SYM MAIN;символ плашки: башня с зубцами и воротами
+21;mask sym_station.pgm (файл vehicle_station.png);SYM STATION;символ плашки: ключ над колесом

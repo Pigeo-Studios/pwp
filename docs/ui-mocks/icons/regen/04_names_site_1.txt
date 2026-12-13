@@ -1,0 +1,21 @@
+1;index.html #i-tg;TELEGRAM;бумажный самолётик — Telegram (бренд)
+2;index.html #i-dl;DOWNLOAD;стрелка вниз в лоток — скачать
+3;index.html #i-play;PLAY;треугольник — играть
+4;index.html #i-vote;VOTE;квадрат с галочкой — голосование
+5;index.html #i-squad;SQUAD;два человека — отряд
+6;index.html #i-flag;FLAG;флаг на древке
+7;index.html #i-truck;TRUCK;грузовик — техника
+8;index.html #i-scale;STATS BARS;четыре растущих столбика — статистика
+9;index.html #i-star;STAR;звезда — рейтинг
+10;index.html #i-box;BOX;объёмный ящик — снабжение, пакет
+11;index.html #i-ds;DISCORD;маска — Discord (бренд)
+12;index.html #i-bot;BOT;голова робота — бот
+13;index.html #i-clock;CLOCK;часы — время
+14;index.html #i-swords;SWORDS;скрещённые мечи — бой
+15;index.html #i-arrow;ARROW;стрелка вправо — далее
+16;index.html #i-menu;MENU;три полосы — меню
+17;index.html #i-target;TARGET;мишень с засечками — цель
+18;index.html #i-med;MEDIC;квадрат с плюсом — медик
+19;index.html #i-skull;SKULL;череп — убийства, смерть
+20;index.html #i-pulse;PULSE;линия пульса — онлайн
+21;index.html #i-user;USER;человек — профиль, игрок

@@ -1,0 +1,39 @@
+1;kits/officer.png;OFFICER;звезда — командир отряда
+2;kits/mechanic_officer.png;CREW CMDR;руль со звездой — командир экипажа
+3;kits/pilot_officer.png;PILOT CMDR;вертолёт сверху со звездой — командир пилотов
+4;kits/medic.png;MEDIC;крест — медик
+5;kits/assault.png;ASSAULT;двойной шеврон вверх — штурмовик
+6;kits/grenadier.png;GRENADIER;ручная граната — гранатомётчик
+7;kits/sniper.png;SNIPER;прицельная сетка с кольцом — снайпер
+8;kits/scout.png;SCOUT;бинокль — разведчик
+9;kits/mechanic.png;MECHANIC;руль — механик техники
+10;kits/anti_air.png;ANTI-AIR;ракета вверх с хвостом — ПВО
+11;kits/none.png;NO ROLE;перечёркнутый круг — роль не выбрана
+12;kits/rifleman.png;RIFLEMAN;ПРОИЗВОДНАЯ от m_infantry: бюст бойца в каске
+13;kits/lmg.png;LMG;ПРОИЗВОДНАЯ от m_mg: ручной пулемёт
+14;kits/marksman.png;MARKSMAN;ПРОИЗВОДНАЯ от m_marksman: винтовка с оптикой
+15;kits/hmg.png;HMG;ПРОИЗВОДНАЯ от m_hmg: тяжёлый пулемёт
+16;kits/lat.png;LAT;ПРОИЗВОДНАЯ от m_lat: лёгкий гранатомёт
+17;kits/hat.png;HAT;ПРОИЗВОДНАЯ от m_hat: тяжёлый РПГ
+18;kits/sapper.png;SAPPER;ПРОИЗВОДНАЯ от m_mine: мина сбоку
+19;kits/pilot.png;PILOT;ПРОИЗВОДНАЯ от v_heli_transport: вертолёт сверху
+20;kits/drone_operator.png;DRONE OP;ПРОИЗВОДНАЯ от v_drone: квадрокоптер
+21;pwp_medicine/bleeding_icon;BLEED DROP;красная капля — своё кровотечение (HUD медицины); цветной (красный)
+22;pwp_medicine/bleeding_target;BLEED TARGET;белая капля — кровотечение у цели (HUD); белый
+23;pwp_medicine/medkit_icon;CADUCEUS;жезл со змеями и крыльями — аптечка (HUD); белый
+24;pwpwarfare/minimap_tickets;TICKETS;билет с буквой — тикеты на карте и HUD; белый
+25;pwpwarfare/voice_icon;VOICE;динамик с волнами — говорит в голосе (HUD отряда); белый
+26;pwpwarfare/voice_icon_radio;VOICE RADIO;звезда 17 px — голос по рации (список отряда); белый
+27;pwpwarfare/voice_icon_star;VOICE SPARK;четырёхлучевая искра 8 px — метка в голосе; белый
+28;pwpwarfare/heartbeat;HEARTBEAT;красный круг с линией пульса (ссылок в коде нет); цветной (красный, тёмная линия)
+29;pwpwarfare/medic_plus;MEDIC PLUS;белый круг с красным крестом (ссылок нет); цветной (белый + красный)
+30;pwpwarfare/capture_arrow;CAP ARROW;шеврон вправо с чёрной обводкой (ссылок нет); белый с чёрной обводкой
+31;pwpwarfare/squad_lock;SQUAD LOCK;замок на серо-зелёном — отряд закрыт (ссылок нет); цветной (белый + серо-зелёный)
+32;pwpwarfare/arrow_up;ARROW UP;галочка-стрелка вверх (ссылок нет); белый
+33;pwpwarfare/arrow_down;ARROW DOWN;галочка-стрелка вниз (ссылок нет); белый
+34;pwpwarfare/build_icon;BUILD TILE;серая плитка-кнопка «строить» (ссылок нет); цветной (серый 3 тона + белый)
+35;pwpwarfare/dig_icon;DIG TILE;серая плитка-кнопка «копать» (ссылок нет); цветной (серый 3 тона + белый)
+36;pwpwarfare/mats_icon;HAMMER;молоток — материалы стройки (ссылок нет); белый
+37;pwpwarfare/shovel_icon;SHOVEL;лопата с кучками земли (ссылок нет); белый
+38;pwpwarfare/icon_confirm;CHECK;толстая галочка — подтвердить (ссылок нет); белый
+39;pwpwarfare/icon_rotate;ROTATE;круговая стрелка — повернуть (ссылок нет); белый

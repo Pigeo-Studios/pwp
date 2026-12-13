@@ -1,0 +1,62 @@
+1;WarfareIcon.SPAWN_MAIN;HOME BASE;дом — спавн на главной базе
+2;WarfareIcon.SPAWN_RALLY;RALLY FLAG;флаг на кольце — спавн на ралли
+3;WarfareIcon.SPAWN_FOB;FOB TENT;палатка с мачтой — спавн на ФОБе
+4;WarfareIcon.LOCK;LOCK;замок — закрыто, недоступно
+5;WarfareIcon.CLOCK;CLOCK;часы — таймер, время
+6;WarfareIcon.MAP;MAP;сложенная карта — раздел карты
+7;WarfareIcon.SQUAD;SQUAD;три человека — отряд
+8;WarfareIcon.CHAT;CHAT;речевой пузырь — чат
+9;WarfareIcon.RULES;RULES;лист со строками — правила, текст
+10;WarfareIcon.TEAM;TEAM;два бойца-блока — команда
+11;WarfareIcon.TICKET;TICKET;билет с перфорацией — тикеты команды
+12;WarfareIcon.DEPLOY;DEPLOY;стрелка вниз в лоток — выход в бой
+13;WarfareIcon.PERSON;PERSON;бюст человека — игрок, профиль
+14;WarfareIcon.BACKPACK;BACKPACK;рюкзак — снаряжение, кит
+15;WarfareIcon.COMPASS;COMPASS;круг со стрелкой — компас
+16;WarfareIcon.TARGET;TARGET;мишень — цель, стрельбище
+17;WarfareIcon.WALL;BRICK WALL;кирпичная стена — постройка
+18;WarfareIcon.WIRE;BARBED WIRE;спираль колючей проволоки
+19;WarfareIcon.SHIELD;SHIELD;щит — оборона, защита
+20;WarfareIcon.GUN;RIFLE;автомат сбоку — оружие
+21;WarfareIcon.CRATE;CRATE;ящик со снабжением
+22;WarfareIcon.RADIO;RADIO;рация с антенной
+23;WarfareIcon.MARKER;MAP PIN;булавка — метка на карте
+24;WarfareIcon.PATH;PATH;пунктирный путь со стрелкой
+25;WarfareIcon.EDIT;PENCIL;карандаш — правка
+26;WarfareIcon.PLUS;PLUS;плюс — добавить
+27;WarfareIcon.MINUS;MINUS;минус — убрать
+28;WarfareIcon.STAR;STAR;звезда — избранное, командир
+29;WarfareIcon.GRID;GRID 3X3;сетка карты 3 на 3
+30;WarfareIcon.LAYERS;LAYERS;стопка слоёв — слои карты
+31;WarfareIcon.TRASH;TRASH;корзина — удалить
+32;WarfareIcon.VEHICLE;TRUCK;грузовик сбоку — техника
+33;WarfareIcon.MOUSE_LEFT;MOUSE LEFT;мышь, левая кнопка — подсказка ЛКМ
+34;WarfareIcon.MOUSE_RIGHT;MOUSE RIGHT;мышь, правая кнопка — подсказка ПКМ
+35;WarfareIcon.HAMMER;HAMMER;молоток — очки стройки ФОБа
+36;WarfareIcon.AMMO;3 ROUNDS;три патрона — боеприпасы ФОБа
+37;WarfareIcon.SHOVEL;SHOVEL;лопата в земле — копать, строить
+38;WarfareIcon.WRENCH;WRENCH;гаечный ключ — ремонт
+39;WarfareIcon.FLAG;FLAG;флаг на древке — точка захвата
+40;WarfareIcon.EYE;EYE;глаз — наблюдение, пинг
+41;WarfareIcon.MORTAR;MORTAR;миномёт на плите — радиалка стройки
+42;WarfareIcon.ATGM;ATGM;ПТРК на треноге — радиалка стройки
+43;WarfareIcon.REB;JAMMER;РЭБ: мачта на коробе, волны
+44;WarfareIcon.REB_MINI;MINI JAMMER;мини-РЭБ: малый блок, антенна
+45;WarfareIcon.BUNKER;BUNKER;бункер: купол со щелью
+46;WarfareIcon.EMBRASURE;EMBRASURE;зубчатая стена, ствол в бойнице
+47;WarfareIcon.WALL_WIRE;WALL+WIRE;стена с колючкой сверху
+48;WarfareIcon.WALL_1X1;WALL 1X1;один блок с квадратной дыркой
+49;WarfareIcon.WALL_2X2;WALL 2X2;сетка 2 на 2 блока
+50;WarfareIcon.WALL_3X3;WALL 3X3;сетка 3 на 3 блока
+51;WarfareIcon.VEHICLE_STATION;VEH STATION;ангар с ключом — станция техники
+52;WarfareIcon.UAV;DRONE;квадрокоптер — дрон разведки
+53;WarfareIcon.ARTILLERY;ARTILLERY;падающий снаряд и разрыв — артналёт
+54;WarfareIcon.CAS;JET CAS;самолёт сверху — штурмовик
+55;WarfareIcon.M2;HMG M2;пулемёт на треноге, короб
+56;WarfareIcon.AGS;GRENADE GUN;АГС на треноге, барабан
+57;WarfareIcon.GROUP_COMMAND;GRP COMMAND;шестиугольник с вырезом-звездой
+58;WarfareIcon.GROUP_DIRECT;GRP DIRECT;шестиугольник, вырез: два шеврона
+59;WarfareIcon.GROUP_FIRE;GRP FIRE;шестиугольник, вырез: разрыв
+60;WarfareIcon.GROUP_SPECIALIST;GRP SPECIAL;шестиугольник, вырез: молния
+61;WarfareIcon.FLAG_ENEMY;ENEMY FLAG;ромб с флагом — вражеская точка
+62;WarfareIcon.HAB;HAB;купол из мешков со входом — HAB
