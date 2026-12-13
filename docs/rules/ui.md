@@ -15,6 +15,10 @@
 - HUD — только зоны `Hud.zones()`/`HudZones` (перекрытий нет по построению, тест на разрешения); гейт `WHud.hudVisible()`.
   Ванильный чат рисуется на z+50: `Hud.onChatPost` сбрасывает глубину, HUD PWP — поверх чата (рисовать после `CHAT_PANEL`);
   низ чата — над HP/БК (`HudZones.chatBottom`).
+- Строку чата собирает клиент (`ClientChat.format`) и кладёт в ванильный `ChatComponent`; аватарка — глиф шрифта
+  `pwp_core_client:avatar` (`AvatarGlyphs`, файл шрифта — `tools/generate_avatar_font.py`, тест сверяет со списками
+  нашивок и ролей); вне чата — `AvatarIcon.draw`. Плашка канала и Tab в строке ввода — `ChatInputHooks`; канал и
+  история — `ClientChat` (общие с чатом меню K). Фикстуры: `core.chat.lines`, `core.chat.input`, `core.profile`.
 - Подсказка-текст в HUD — `WHud.hintPlate` (перенос строк), не `stackPlate` с `null`-значением (режет троеточием).
   Отказ `PlayerFeedback` (экшенбар → `FeedbackMessageBlock`) переносится в ширину низа-центра, /title ужимает `TitleFit`.
   Табло (тильда «`», Ё; Tab — боковая карта) — колонки только через `ScoreboardLayout` (pwp-logic, тест на окнах и GUI 2/3/4); про врага `ScoreboardData`

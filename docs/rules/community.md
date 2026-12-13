@@ -4,7 +4,18 @@
 Общие правила (сборка, конвенции кода, «не трогать», graphify) — в корневом `AGENTS.md`; этот файл — точки
 входа области. Нашёл новую точку входа — допиши сюда коротко; устаревшее удаляй.
 
-- Чат — только через `ChatGuard.filter` (`ChatText.clean`: без `§` и управляющих, ≤ 256; фильтр `config/pwp_chat_filter.txt` + антиспам + мут `/pwpmute`); новый канал чата обязан идти через него.
+- Чат — только через `ChatGuard.filter` (`ChatText.clean`: без `§` и управляющих, ≤ 256; фильтр `config/pwp_chat_filter.txt` + антиспам + мут); новый канал чата обязан идти через него.
+- Строка чата игрока — только `ChatLines.send/sendRemote` (S2C `ChatNet.Line`, сеть core v22): канал `ChatChannel`
+  (номер на проводе — новые только в конец), кем автор читателю — `ChatRelation`, аватарка — `Avatar.choose`
+  (pwp-logic `src/progress`; врагу в бою — нейтральная). Ввод — C2S `ChatNet.Say` → `ChatLines.say`; бой
+  (все/команда/отряд) — хук `ChatLines.matchChat` = `PacketSquadChat.route` (pwp-game). Системные строки — ванильные.
+- Мут чата — в core (`chat_mutes`, `ChatMuteController`, срок `BanDuration`, правило `ChatMute`): выдаёт и снимает
+  только действие персонала «mute»/«unmute» (`CoreStaffActions`; `/pwpmute` и «Мут чата» F6 идут в него же);
+  серверы узнают о мутах опросом `ban-check` (`BanEnforcer` → `ChatGuard.syncFromCore`).
+- Профиль игрока в игре — режим `SocialHubScreen.profile(...)` (из «Сообщества» — «Профиль», из чата — клик по нику
+  → клиентская команда `/pwpplayer <uuid> <ник>`); данные — `DataRequests` `playerProfile` (`PlayerProfiles` →
+  core `GET /player/{uuid}/public`, только публичный вид). Сайт и лаунчер — поле `avatar` и `GET /patch/<значок>.png`
+  (PNG кладёт сборка core из текстур мода).
 - Пати, кланы, турниры — `docs/SOCIAL_PLAN.md`. Пати: правила `PartyBook`/`PartyRules` (pwp-logic `src/api`), лобби
   `PartyService` (книга в памяти, файл `lobby_parties.json` в матчи, присутствие по `match_online.json`), матч
   `PartyMatch`; в очередь пати встаёт одной записью (`JoinQueue`). Кланы: `ClanRules` (`src/progress`, общие с core),

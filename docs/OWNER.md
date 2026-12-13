@@ -73,7 +73,7 @@
    оставляет пустым); в `bots\config.py` — `SITE_URL`, `TG_REPORTS_CHAT_ID`, `DISCORD_REPORTS_CHANNEL_ID`, токены.
 8. Боты: `py -3 bots\tg_profile.py --apply`; `py -3 bots\discord_setup.py` (сухой прогон) → `--apply --posts`; в BotFather — `/setprivacy` → Disable.
 9. Правила и политика данных: закрыть три «[решить]» в [`RULES_DRAFT.md`](RULES_DRAFT.md) и [`PRIVACY_DRAFT.md`](PRIVACY_DRAFT.md),
-   опубликовать. Мут чата сейчас живёт только до перезапуска сервера — решить: чинить или написать в правилах.
+   опубликовать. Мут чата хранится в core (13.12): общий на все серверы, перезапуск его не снимает.
 10. Прогнать минимум проверки: цикл лобби → матч → лобби три раза; разделы 0, 1, S, A, C, «Экраны», N, AL
     [`TEST_CHECKLIST.md`](TEST_CHECKLIST.md); 60–99 ботов при MSPT < 40.
 11. «Только через лаунчер» на боевом core (`config.json` → `anticheat`): `"requireLauncher": true` — без живой сессии
