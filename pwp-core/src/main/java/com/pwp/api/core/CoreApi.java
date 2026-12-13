@@ -835,6 +835,26 @@ public final class CoreApi {
 
     // ── Кланы (docs/SOCIAL_PLAN.md §2; ClanController core, только API-ключ сервера) ──
 
+    /** Опрос зеркала пати лобби (волна 3Б): кто у лобби на месте, ревизия зеркала; ответ — снимок или ревизия. */
+    public static CompletableFuture<JsonObject> partyState(java.util.List<String> present, int since) {
+        JsonObject o = new JsonObject();
+        com.google.gson.JsonArray a = new com.google.gson.JsonArray();
+        for (String u : present) a.add(u);
+        o.add("present", a);
+        o.addProperty("since", since);
+        return post("/api/v1/party/state", o);
+    }
+
+    /** Действие игрока над пати в core: {@code extra} — цель, код, ответ. */
+    public static CompletableFuture<JsonObject> partyAction(
+            String actor, String actorName, String action, JsonObject extra) {
+        JsonObject o = extra == null ? new JsonObject() : extra.deepCopy();
+        o.addProperty("actor", actor);
+        o.addProperty("actorName", actorName);
+        o.addProperty("action", action);
+        return post("/api/v1/party/action", o);
+    }
+
     /** Мут чата в core (волна 3): срок как у бана ({@code 30m}, {@code 7d}, {@code perm}); ответ — {@code until}. */
     public static CompletableFuture<JsonObject> chatMute(String uuid, String duration, String reason, String by) {
         JsonObject o = new JsonObject();

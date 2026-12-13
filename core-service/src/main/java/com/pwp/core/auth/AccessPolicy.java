@@ -34,6 +34,7 @@ public final class AccessPolicy {
             p("POST /api/v1/launcher/(ban|unban|warn|ban-check)"),
             p("POST /api/v1/(voicemute|voiceunmute)"),
             p("POST /api/v1/chat/(mute|unmute)"),
+            p("POST /api/v1/party/(state|action)"),
             p("POST /api/v1/rewards/config/update"),
             p("POST /api/v1/skins/(save|delete)"),
             p("POST /api/v1/cases/(save|open)"),

@@ -11,12 +11,13 @@ import java.util.Map;
 import java.util.Random;
 
 /**
- * Книга пати лобби ({@code docs/SOCIAL_PLAN.md} §1): кто с кем, лидер, код, приглашения, кто где. Живёт в памяти
- * лобби (матчи — на той же машине, им уходит файл {@code lobby_parties.json}). Решает сервер, клиент только просит.
+ * Книга пати ({@code docs/SOCIAL_PLAN.md} §1): кто с кем, лидер, код, приглашения, кто где. Источник правды — core
+ * (волна 3Б: пати есть и вне игры — в лаунчере и на сайте); лобби держит зеркало ({@link #load}) из опроса core и
+ * пишет матчам файл {@code lobby_parties.json}. Решает core, клиент только просит.
  *
- * <p>Игроки — строки uuid; время — тики сервера ({@code GameClock.serverTicks}). Отказ — ключ lang
+ * <p>Игроки — строки uuid; время — тики (20 в секунду; в core — {@code millis / 50}). Отказ — ключ lang
  * {@code pwp_core.party.deny.<код>}, успех — {@code null}. Каждое изменение поднимает {@link #revision()} — по нему
- * лобби понимает, что пора разослать состав и переписать файл матчам.
+ * core сохраняет книгу, а лобби понимает, что пора разослать состав и переписать файл матчам.
  */
 public final class PartyBook {
     /** Размер пати — как отряд в Squad ({@code SquadPick.MAX_MEMBERS}; тест держит равенство). */
@@ -34,11 +35,12 @@ public final class PartyBook {
 
     public static final String DENY = "pwp_core.party.deny.";
 
-    /** Где участник. */
+    /** Где участник; {@code APP} — в сети вне игры (лаунчер, сайт): на связи, в матч с пати не идёт. */
     public enum Presence {
         LOBBY,
         MATCH,
-        OFFLINE
+        OFFLINE,
+        APP
     }
 
     /** Участник пати. */
@@ -420,5 +422,72 @@ public final class PartyBook {
 
     private void changed() {
         revision++;
+    }
+
+    // ───────────────────────────── снимок (core ↔ лобби) ─────────────────────────────
+
+    /** Снимок книги: core хранит его в базе и раздаёт серверам; {@code now} — тик core в момент снимка. */
+    public record Snapshot(
+            int revision, int nextId, long now, int maxSize, List<PartyData> parties, List<InviteData> invites) {}
+
+    public record PartyData(int id, String code, String leader, List<MemberData> members) {}
+
+    public record MemberData(String id, String name, Presence presence, long offlineSince) {}
+
+    public record InviteData(String to, int partyId, String inviterName, long expiresAt) {}
+
+    public synchronized Snapshot snapshot(long now) {
+        List<PartyData> ps = new ArrayList<>();
+        for (Party p : parties.values()) {
+            List<MemberData> ms = new ArrayList<>();
+            for (Member m : p.members.values()) ms.add(new MemberData(m.id, m.name, m.presence, m.offlineSince));
+            ps.add(new PartyData(p.id, p.code, p.leader, ms));
+        }
+        List<InviteData> is = new ArrayList<>();
+        for (Map.Entry<String, Invite> e : invites.entrySet()) {
+            Invite i = e.getValue();
+            if (!i.expired(now)) is.add(new InviteData(e.getKey(), i.partyId(), i.inviterName(), i.expiresAt()));
+        }
+        return new Snapshot(revision, nextId, now, maxSize, ps, is);
+    }
+
+    /**
+     * Заменить книгу снимком. Время снимка переводится в свои тики ({@code localNow}): у зеркала лобби часы свои,
+     * приглашение «ещё 40 с» остаётся «ещё 40 с». Битые записи (пустой uuid, пати без лидера-участника) пропускаются.
+     */
+    public synchronized void load(Snapshot s, long localNow) {
+        parties.clear();
+        byMember.clear();
+        byCode.clear();
+        invites.clear();
+        long shift = localNow - s.now();
+        for (PartyData pd : s.parties() == null ? List.<PartyData>of() : s.parties()) {
+            if (pd == null || pd.members() == null || pd.members().isEmpty()) continue;
+            Party p = new Party(pd.id());
+            p.code = pd.code();
+            for (MemberData md : pd.members()) {
+                if (md == null || md.id() == null || md.id().isEmpty() || byMember.containsKey(md.id())) continue;
+                Member m = new Member(md.id(), md.name() == null ? "" : md.name());
+                m.presence = md.presence() == null ? Presence.OFFLINE : md.presence();
+                m.offlineSince = md.offlineSince() + shift;
+                p.members.put(m.id, m);
+                byMember.put(m.id, p.id);
+            }
+            if (p.members.isEmpty()) continue;
+            p.leader = p.members.containsKey(pd.leader())
+                    ? pd.leader()
+                    : p.members.keySet().iterator().next();
+            parties.put(p.id, p);
+            if (p.code != null) byCode.put(p.code, p.id);
+        }
+        for (InviteData i : s.invites() == null ? List.<InviteData>of() : s.invites()) {
+            if (i == null || i.to() == null || !parties.containsKey(i.partyId())) continue;
+            invites.put(i.to(), new Invite(i.partyId(), i.inviterName(), i.expiresAt() + shift));
+        }
+        nextId = Math.max(
+                s.nextId(),
+                parties.keySet().stream().mapToInt(Integer::intValue).max().orElse(0) + 1);
+        if (s.maxSize() >= 2) maxSize = Math.min(MAX_SIZE, s.maxSize());
+        revision = s.revision();
     }
 }

@@ -121,6 +121,7 @@ public class CoreApplication {
         new DivisionController(app);
         new VoiceMuteController(app);
         new com.pwp.core.api.ChatMuteController(app);
+        new com.pwp.core.api.PartyController(app);
         new AuthController(app, config);
         new com.pwp.core.api.AccountController(app); // аккаунт без Telegram (волна 2)
         // вход на сайт и личный кабинет (волна 2): cookie веб-сессии — Secure по настройке account.cookieSecure

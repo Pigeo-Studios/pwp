@@ -182,6 +182,9 @@ public class DatabaseManager {
             + "items JSON NOT NULL, slot_skins JSON, "
             + "PRIMARY KEY (faction, kit_name))",
 
+            // пати (волна 3Б): одна книга на игру, лаунчер и сайт — снимок PartyBook в JSON (PartyHub)
+            "CREATE TABLE IF NOT EXISTS party_state (id INT PRIMARY KEY, data MEDIUMTEXT NOT NULL, updated_at BIGINT NOT NULL)",
+
             // мут чата (волна 3): общий на все серверы, until_ms 0 — навсегда; серверы узнают опросом ban-check
             "CREATE TABLE IF NOT EXISTS chat_mutes ("
             + "uuid VARCHAR(36) PRIMARY KEY, "

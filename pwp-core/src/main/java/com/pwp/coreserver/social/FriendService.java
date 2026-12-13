@@ -350,6 +350,13 @@ public final class FriendService {
                         "info");
                 DataRequests.refresh(t, TYPE);
             }
+            case "party_invite" -> {
+                // приглашение в пати из core (волна 3Б): лобби говорит само по своему зеркалу, здесь — матч
+                if (com.pwp.lobby.party.PartyService.enabled()) return;
+                ReportService.notice(t, Component.translatable("pwp_core.party.toast.invited", who), "info");
+                t.sendSystemMessage(Component.translatable("pwp_core.party.chat.invited", who)
+                        .withStyle(ChatFormatting.YELLOW));
+            }
             case "accepted" -> {
                 ReportService.notice(
                         t,

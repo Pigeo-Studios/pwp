@@ -3,19 +3,19 @@ package com.pwp.lobby.party;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.pwp.api.bot.Bots;
+import com.pwp.api.core.CoreApi;
 import com.pwp.api.lobby.MatchHandoff;
 import com.pwp.api.social.PartyBook;
 import com.pwp.api.social.PartyBook.Party;
-import com.pwp.api.social.PartyBook.Presence;
+import com.pwp.api.social.PartyJson;
 import com.pwp.api.time.GameClock;
+import com.pwp.api.util.ServerThread;
 import com.pwp.coreclient.network.data.DataRequests;
 import com.pwp.coreserver.community.ReportService;
 import com.pwp.lobby.ServerManager;
 import com.pwp.lobby.match.MatchAllocator;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.UUID;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -24,13 +24,16 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.server.ServerLifecycleHooks;
 
 /**
- * Пати на лобби ({@code docs/SOCIAL_PLAN.md} §1). Книга — {@link PartyBook} в памяти лобби; матчи узнают состав из
- * {@link MatchHandoff#PARTIES_FILE}, лобби узнаёт «кто в матче» из {@link MatchHandoff#ONLINE_FILE}. Состояние для
- * GUI — тип данных {@link #TYPE}, сервер сам шлёт его, когда что-то поменялось.
+ * Пати на лобби ({@code docs/SOCIAL_PLAN.md} §1). Источник правды — core (волна 3Б: пати есть и в лаунчере, и на
+ * сайте): книга {@link PartyBook} здесь — зеркало из опроса {@code /api/v1/party/state} (раз в 2 с и сразу после
+ * действия), действия уходят в {@code /api/v1/party/action}. Core недоступен — зеркало остаётся последним известным:
+ * собранные пати не рассыпаются, очередь и переброс в матч работают. Матчи узнают состав из
+ * {@link MatchHandoff#PARTIES_FILE}. Состояние для GUI — тип данных {@link #TYPE}, сервер сам шлёт его, когда что-то
+ * поменялось.
  *
  * <p>Болванчики пати не получают ({@code Bots.partyAllowed}; тест-флаг «болванчики в пати» вкладки «Боты» пускает
- * их и сам принимает за них приглашение). На матч-сервере сервис выключен — пакеты пати
- * получают отказ «только в лобби».
+ * их: лобби называет их core «у меня на месте» и само принимает за них приглашение). Ответ на приглашение работает и
+ * с матч-сервера (core знает пати и там); остальное — только в лобби.
  */
 public final class PartyService {
     /** Тип данных GUI: состояние пати игрока, приглашение, онлайн лобби. */
@@ -38,8 +41,8 @@ public final class PartyService {
 
     public static final String K = "pwp_core.party.";
 
-    /** Файл онлайна матча старше — не верим (матч завис или выключен). */
-    private static final long ONLINE_MAX_AGE_MS = 30_000;
+    /** Опрос core: раз в 2 с (тиков лобби). */
+    private static final int POLL_TICKS = 40;
 
     private static final PartyBook BOOK = new PartyBook();
     private static boolean enabled;
@@ -47,6 +50,10 @@ public final class PartyService {
     private static int sentRevision = -1;
     private static String sentMatches = "";
     private static boolean pushAll;
+    private static boolean polling;
+    private static boolean pollSoon;
+    /** Приглашения, о которых уже сказали (кому → от кого и куда). */
+    private static final java.util.Map<String, String> TOLD = new java.util.HashMap<>();
 
     private PartyService() {}
 
@@ -59,6 +66,7 @@ public final class PartyService {
         return enabled;
     }
 
+    /** Зеркало книги core (только чтение: очередь, голос пати, команды). */
     public static PartyBook book() {
         return BOOK;
     }
@@ -71,36 +79,21 @@ public final class PartyService {
 
     public static void onJoin(ServerPlayer p) {
         if (!enabled || !Bots.partyAllowed(p)) return;
-        BOOK.rename(p.getStringUUID(), p.getGameProfile().getName());
-        BOOK.presence(p.getStringUUID(), Presence.LOBBY, now());
         pushAll = true; // онлайн лобби у всех поменялся
+        pollSoon = true; // core узнает, что он здесь, а он — свою пати
     }
 
     public static void onLeave(ServerPlayer p) {
         if (!enabled || !Bots.partyAllowed(p)) return;
-        // ушёл с лобби: в матч (файл онлайна матча вернёт MATCH в течение 5 с) или из игры
-        BOOK.presence(p.getStringUUID(), Presence.OFFLINE, now());
         pushAll = true;
+        pollSoon = true;
     }
 
     /** Раз в тик лобби. */
-    private static int limitsVersion = -1;
-
     public static void tick() {
         if (!enabled) return;
         ticks++;
-        int cfgVersion = com.pwp.coreserver.social.SocialSettings.version();
-        if (cfgVersion != limitsVersion) {
-            // лимиты пати — из настроек сообщества админа (docs/SOCIAL_PLAN.md §6.6)
-            limitsVersion = cfgVersion;
-            com.pwp.api.social.SocialConfig c = com.pwp.coreserver.social.SocialSettings.get();
-            BOOK.limits(
-                    c.get(com.pwp.api.social.SocialConfig.PARTY_MAX),
-                    c.get(com.pwp.api.social.SocialConfig.PARTY_INVITE_SEC) * 20L,
-                    c.get(com.pwp.api.social.SocialConfig.PARTY_OFFLINE_MIN) * 1200L);
-        }
-        if (ticks % 100 == 0) refreshPresence();
-        if (ticks % 20 == 0) BOOK.tick(now());
+        if (pollSoon || ticks % POLL_TICKS == 0) poll(null);
         String matches = matchesKey();
         boolean revisionChanged = BOOK.revision() != sentRevision;
         if (revisionChanged || !matches.equals(sentMatches)) {
@@ -114,26 +107,57 @@ public final class PartyService {
         }
     }
 
-    /** Кто из пати в матче: по файлам онлайна живых матчей; остальные не в лобби — «не в сети». */
-    private static void refreshPresence() {
+    /**
+     * Опрос core: кто у лобби на месте (болванчики под флагом тоже) и ревизия зеркала; пришёл снимок — зеркало
+     * заменяется. Сбой — зеркало как было. {@code then} — на главном потоке после ответа (успех или нет).
+     */
+    private static void poll(Runnable then) {
         MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
-        if (server == null) return;
-        Set<String> inMatch = new HashSet<>();
-        for (MatchAllocator.MatchInfo mi : MatchAllocator.getActiveMatches().values()) {
-            inMatch.addAll(ServerManager.readOnline(mi.serverId, ONLINE_MAX_AGE_MS));
+        if (!enabled || server == null || !CoreApi.isConfigured()) {
+            // матч-сервер зеркала не держит и «у меня на месте» core не называет (там это матч, не лобби)
+            if (then != null) then.run();
+            return;
         }
-        long now = now();
-        for (Party party : BOOK.parties()) {
-            for (PartyBook.Member m : party.members()) {
-                if (server.getPlayerList().getPlayer(UUID.fromString(m.id)) != null) {
-                    BOOK.presence(m.id, Presence.LOBBY, now);
-                } else if (inMatch.contains(m.id)) {
-                    BOOK.presence(m.id, Presence.MATCH, now);
-                } else {
-                    BOOK.presence(m.id, Presence.OFFLINE, now);
-                }
+        if (polling && then == null) return;
+        polling = true;
+        pollSoon = false;
+        List<String> present = new ArrayList<>();
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+            if (Bots.partyAllowed(p)) present.add(p.getStringUUID());
+        }
+        ServerThread.thenOnServer(CoreApi.partyState(present, BOOK.revision()), server, resp -> {
+            polling = false;
+            JsonObject d = CoreApi.isSuccess(resp) ? CoreApi.dataObject(resp) : null;
+            PartyBook.Snapshot snap = d == null ? null : PartyJson.read(d);
+            if (snap != null) {
+                BOOK.load(snap, now());
+                tellNewInvites(server);
             }
+            if (then != null) then.run();
+        });
+    }
+
+    /** Новое приглашение игроку в лобби: тост и строка (с других серверов скажет лента друзей). */
+    private static void tellNewInvites(MinecraftServer server) {
+        long now = now();
+        java.util.Map<String, String> live = new java.util.HashMap<>();
+        for (ServerPlayer p : List.copyOf(server.getPlayerList().getPlayers())) {
+            PartyBook.Invite inv = BOOK.inviteOf(p.getStringUUID(), now);
+            if (inv == null) continue;
+            String key = inv.partyId() + ":" + inv.inviterName();
+            live.put(p.getStringUUID(), key);
+            if (key.equals(TOLD.get(p.getStringUUID()))) continue;
+            if (Bots.isBot(p)) {
+                // тест «болванчики в пати» (вкладка «Боты»): болванчик принимает приглашение сам
+                answer(p, true);
+                continue;
+            }
+            ReportService.notice(p, Component.translatable(K + "toast.invited", inv.inviterName()), "info");
+            p.sendSystemMessage(Component.translatable(K + "chat.invited", inv.inviterName())
+                    .withStyle(ChatFormatting.YELLOW));
         }
+        TOLD.clear();
+        TOLD.putAll(live);
     }
 
     private static String matchesKey() {
@@ -236,112 +260,149 @@ public final class PartyService {
         return false;
     }
 
+    /**
+     * Действие — в core; ответ — игроку, потом свежий снимок и {@code onOk} (строки участникам по новому составу).
+     * Core недоступен — отказ с причиной, зеркало не трогаем.
+     */
+    private static void act(
+            ServerPlayer p, String action, JsonObject extra, String okKey, Object[] args, Runnable onOk) {
+        if (!CoreApi.isConfigured()) {
+            reply(p, K + "deny.core_down", null);
+            return;
+        }
+        ServerThread.thenForPlayer(
+                CoreApi.partyAction(p.getStringUUID(), p.getGameProfile().getName(), action, extra),
+                p,
+                (online, resp) -> {
+                    String deny = resp == null
+                            ? K + "deny.core_down"
+                            : CoreApi.isSuccess(resp) ? null : PartyBook.DENY + error(resp);
+                    reply(online, deny, okKey, args);
+                    if (deny == null) poll(onOk);
+                });
+    }
+
+    private static String error(JsonObject resp) {
+        String e = resp.has("error") && resp.get("error").isJsonPrimitive()
+                ? resp.get("error").getAsString()
+                : "";
+        return e.matches("[a-z_]{1,32}") ? e : "core_down";
+    }
+
+    private static JsonObject obj(String... kv) {
+        JsonObject o = new JsonObject();
+        for (int i = 0; i + 1 < kv.length; i += 2) o.addProperty(kv[i], kv[i + 1]);
+        return o;
+    }
+
+    private static final Object[] NO_ARGS = new Object[0];
+
     public static void create(ServerPlayer p) {
         if (!guard(p)) return;
-        reply(p, BOOK.create(p.getStringUUID(), p.getGameProfile().getName()), K + "ok.created");
+        act(p, "create", obj(), K + "ok.created", NO_ARGS, null);
     }
 
     public static void invite(ServerPlayer p, String targetName) {
         if (!guard(p)) return;
         ServerPlayer target = p.server.getPlayerList().getPlayerByName(targetName);
-        if (target != null && com.pwp.coreserver.social.FriendService.blockedEither(p.getUUID(), target.getUUID())) {
-            // блок-лист друзей: ни приглашений, ни заявок (docs/SOCIAL_PLAN.md §6.2)
-            reply(p, K + "deny.blocked", K + "ok.invited", targetName);
-            return;
+        JsonObject extra = obj("name", targetName);
+        if (target != null) {
+            // на этом лобби: uuid как есть (болванчик в базе не живёт), флаг «болванчик без тест-флага»
+            extra.addProperty("target", target.getStringUUID());
+            extra.addProperty("name", target.getGameProfile().getName());
+            extra.addProperty("bot", !Bots.partyAllowed(target));
         }
-        String deny = BOOK.invite(
-                p.getStringUUID(),
-                p.getGameProfile().getName(),
-                target == null ? "?" + targetName : target.getStringUUID(),
-                target != null,
-                target != null && !Bots.partyAllowed(target),
-                now());
-        reply(p, deny, K + "ok.invited", targetName);
-        if (deny == null && target != null && Bots.isBot(target)) {
-            // тест «болванчики в пати» (вкладка «Боты»): болванчик принимает приглашение сам
-            answer(target, true);
-            return;
-        }
-        if (deny == null && target != null) {
-            ReportService.notice(
-                    target,
-                    Component.translatable(
-                            K + "toast.invited", p.getGameProfile().getName()),
-                    "info");
-            target.sendSystemMessage(Component.translatable(
-                            K + "chat.invited", p.getGameProfile().getName())
-                    .withStyle(ChatFormatting.YELLOW));
-        }
+        // блок друзей, «не в сети», полная пати — решает core (тот же PartyBook и блок-лист друзей)
+        act(p, "invite", extra, K + "ok.invited", new Object[] {targetName}, null);
     }
 
+    /** Ответ на приглашение — и с матч-сервера: пати живёт в core. */
     public static void answer(ServerPlayer p, boolean accept) {
-        if (!guard(p)) return;
-        if (!accept) {
-            BOOK.decline(p.getStringUUID());
-            reply(p, null, null);
-            return;
-        }
-        String deny = BOOK.accept(p.getStringUUID(), p.getGameProfile().getName(), now());
-        reply(p, deny, K + "ok.joined");
-        if (deny == null)
-            tellParty(p, K + "chat.member_joined", p.getGameProfile().getName());
+        if (Bots.isBot(p) && !Bots.partyAllowed(p)) return;
+        JsonObject extra = new JsonObject();
+        extra.addProperty("accept", accept);
+        String name = p.getGameProfile().getName();
+        act(
+                p,
+                "answer",
+                extra,
+                accept ? K + "ok.joined" : null,
+                NO_ARGS,
+                accept ? () -> tellParty(p.getStringUUID(), K + "chat.member_joined", name) : null);
     }
 
     public static void joinByCode(ServerPlayer p, String code) {
         if (!guard(p)) return;
-        String deny = BOOK.joinByCode(p.getStringUUID(), p.getGameProfile().getName(), code);
-        reply(p, deny, K + "ok.joined");
-        if (deny == null)
-            tellParty(p, K + "chat.member_joined", p.getGameProfile().getName());
+        String name = p.getGameProfile().getName();
+        act(
+                p,
+                "join",
+                obj("code", code == null ? "" : code),
+                K + "ok.joined",
+                NO_ARGS,
+                () -> tellParty(p.getStringUUID(), K + "chat.member_joined", name));
     }
 
     public static void leave(ServerPlayer p) {
         if (!guard(p)) return;
         Party party = BOOK.partyOf(p.getStringUUID());
-        String deny = BOOK.leave(p.getStringUUID());
-        reply(p, deny, K + "ok.left");
-        if (deny == null && party != null)
-            tellMembers(party, K + "chat.member_left", p.getGameProfile().getName());
+        List<String> ids = party == null ? List.of() : party.memberIds();
+        String name = p.getGameProfile().getName();
+        act(
+                p,
+                "leave",
+                obj(),
+                K + "ok.left",
+                NO_ARGS,
+                () -> tellIds(ids, p.getStringUUID(), K + "chat.member_left", name));
     }
 
     public static void kick(ServerPlayer p, String targetId) {
         if (!guard(p)) return;
         Party party = BOOK.partyOf(p.getStringUUID());
         PartyBook.Member m = party == null ? null : party.member(targetId);
-        String deny = BOOK.kick(p.getStringUUID(), targetId);
-        reply(p, deny, K + "ok.kicked", m == null ? "?" : m.name);
-        if (deny == null && m != null) {
-            ServerPlayer t = online(targetId);
-            if (t != null) ReportService.notice(t, Component.translatable(K + "toast.kicked"), "info");
-        }
+        act(
+                p,
+                "kick",
+                obj("target", targetId == null ? "" : targetId),
+                K + "ok.kicked",
+                new Object[] {m == null ? "?" : m.name},
+                () -> {
+                    ServerPlayer t = online(targetId);
+                    if (t != null) ReportService.notice(t, Component.translatable(K + "toast.kicked"), "info");
+                });
     }
 
     public static void promote(ServerPlayer p, String targetId) {
         if (!guard(p)) return;
         Party party = BOOK.partyOf(p.getStringUUID());
         PartyBook.Member m = party == null ? null : party.member(targetId);
-        String deny = BOOK.promote(p.getStringUUID(), targetId);
-        reply(p, deny, null);
-        if (deny == null && party != null && m != null) tellMembers(party, K + "chat.new_leader", m.name);
+        String name = m == null ? "?" : m.name;
+        act(
+                p,
+                "promote",
+                obj("target", targetId == null ? "" : targetId),
+                null,
+                NO_ARGS,
+                () -> tellParty(p.getStringUUID(), K + "chat.new_leader", name));
     }
 
     public static void newCode(ServerPlayer p) {
         if (!guard(p)) return;
-        reply(p, BOOK.newCode(p.getStringUUID()), K + "ok.new_code");
+        act(p, "code", obj(), K + "ok.new_code", NO_ARGS, null);
     }
 
     public static void disband(ServerPlayer p) {
         if (!guard(p)) return;
         Party party = BOOK.partyOf(p.getStringUUID());
         List<String> ids = party == null ? List.of() : party.memberIds();
-        String deny = BOOK.disband(p.getStringUUID());
-        reply(p, deny, K + "ok.disbanded");
-        if (deny == null) {
+        act(p, "disband", obj(), K + "ok.disbanded", NO_ARGS, () -> {
             for (String id : ids) {
                 ServerPlayer t = online(id);
-                if (t != null && t != p) ReportService.notice(t, Component.translatable(K + "toast.disbanded"), "info");
+                if (t != null && !id.equals(p.getStringUUID()))
+                    ReportService.notice(t, Component.translatable(K + "toast.disbanded"), "info");
             }
-        }
+        });
     }
 
     /** «По одному»: запись пати в очереди матча распадается на одиночные с теми же местами. */
@@ -426,14 +487,16 @@ public final class PartyService {
         }
     }
 
-    private static void tellParty(ServerPlayer about, String key, Object... args) {
-        Party party = BOOK.partyOf(about.getStringUUID());
-        if (party != null) tellMembers(party, key, args);
+    private static void tellParty(String about, String key, Object... args) {
+        Party party = BOOK.partyOf(about);
+        if (party != null) tellIds(party.memberIds(), null, key, args);
     }
 
-    private static void tellMembers(Party party, String key, Object... args) {
+    /** Строка участникам на этом сервере ({@code except} — кроме него). */
+    private static void tellIds(List<String> ids, String except, String key, Object... args) {
         Component line = Component.translatable(key, args).withStyle(ChatFormatting.AQUA);
-        for (String id : party.memberIds()) {
+        for (String id : ids) {
+            if (id.equals(except)) continue;
             ServerPlayer t = online(id);
             if (t != null) t.sendSystemMessage(line);
         }

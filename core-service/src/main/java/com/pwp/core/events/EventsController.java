@@ -51,7 +51,7 @@ public final class EventsController {
         app.before(PUBLIC_PATH, this::limit);
         app.before(LAUNCHER_PATH, this::limit);
         app.before(ME_PATH, this::limit);
-        app.sse(PUBLIC_PATH, c -> open(c, null));
+        app.sse(PUBLIC_PATH, c -> open(c, null, null));
         for (String personal : new String[] {LAUNCHER_PATH, ME_PATH}) {
             app.sse(personal, c -> {
                 String uuid = uuidOf.apply(c.ctx());
@@ -59,7 +59,13 @@ public final class EventsController {
                     c.close(); // ключ сервера, а не сессия игрока: личного потока нет
                     return;
                 }
-                open(c, uuid);
+                // где человек вне игры (волна 3Б): поток открыт — «в лаунчере» / «на сайте»
+                // (у SseClient один onClose — закрытие места делает open вместе с отпиской)
+                var where = personal.equals(ME_PATH)
+                        ? com.pwp.core.social.Presence.App.SITE
+                        : com.pwp.core.social.Presence.App.LAUNCHER;
+                com.pwp.core.social.Presence.appOpen(uuid, where);
+                open(c, uuid, () -> com.pwp.core.social.Presence.appClose(uuid, where));
             });
         }
 
@@ -79,9 +85,12 @@ public final class EventsController {
         if (hub.check(ip.apply(ctx)) != EventHub.Open.OK) throw new TooManyRequestsResponse("too many event streams");
     }
 
-    private void open(SseClient c, String uuid) {
+    private void open(SseClient c, String uuid, Runnable onClose) {
         EventHub.Sink sink = sink(c);
-        c.onClose(() -> hub.unsubscribe(sink));
+        c.onClose(() -> {
+            hub.unsubscribe(sink);
+            if (onClose != null) onClose.run();
+        });
         String last = c.ctx().header("Last-Event-ID");
         EventHub.Open o = hub.subscribe(sink, ip.apply(c.ctx()), uuid, last, snapshot == null ? null : snapshot.get());
         if (o != EventHub.Open.OK) {

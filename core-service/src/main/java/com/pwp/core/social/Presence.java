@@ -69,11 +69,45 @@ public final class Presence {
         return out;
     }
 
+    /** Где вне игры (волна 3Б): открыт личный поток событий лаунчера или сайта. */
+    public enum App {
+        LAUNCHER,
+        SITE
+    }
+
+    /** Открытые личные потоки: uuid → сколько по каждому месту (вкладок сайта бывает несколько). */
+    private static final Map<String, int[]> APPS = new ConcurrentHashMap<>();
+
+    public static void appOpen(String uuid, App app) {
+        APPS.compute(norm(uuid), (k, v) -> {
+            int[] c = v == null ? new int[App.values().length] : v;
+            c[app.ordinal()]++;
+            return c;
+        });
+    }
+
+    public static void appClose(String uuid, App app) {
+        APPS.computeIfPresent(norm(uuid), (k, v) -> {
+            v[app.ordinal()] = Math.max(0, v[app.ordinal()] - 1);
+            for (int n : v) if (n > 0) return v;
+            return null;
+        });
+    }
+
+    /** В лаунчере или на сайте (лаунчер — первым); null — ни там, ни там. */
+    public static App app(String uuid, long now) {
+        int[] c = APPS.get(norm(uuid));
+        if (c == null) return null;
+        for (App a : App.values()) if (c[a.ordinal()] > 0) return a;
+        return null;
+    }
+
     /** Только для тестов. */
     static void clear() {
         WHERE.clear();
         BY_SERVER.clear();
         SEEN.clear();
+        APPS.clear();
     }
 
     private static String norm(String u) {
