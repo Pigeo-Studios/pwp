@@ -56,6 +56,8 @@ public final class CoreUiFixtures {
         com.pwp.coreclient.gui.devtest.mock.CommunityMockScreen.register();
         // макеты «Чат и кто здесь» в меню лобби (docs/ui-mocks/lobby-chat.md) — до выбора варианта владельцем
         com.pwp.coreclient.gui.devtest.mock.LobbyChatMock.register();
+        // макеты «красивый чат» (docs/ui-mocks/chat-style.md) — до выбора варианта владельцем
+        com.pwp.coreclient.gui.devtest.mock.ChatStyleMock.register();
         // чат PWP (волна 3): строки всех каналов и строка ввода с плашкой канала
         ChatPreviewScreen.register();
         // профиль игрока (волна 3): слева профиль, справа действия «Сообщества»
