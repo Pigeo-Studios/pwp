@@ -863,7 +863,7 @@ RADMIN_SCRIPT = REPO / "tools" / "radmin" / "pwp-radmin.ps1"
 if RADMIN_SCRIPT.is_file():
     JOB_DEFS += [
         {"id": "radmin_on", "group": "Radmin (временно)", "title": "Включить игру через Radmin",
-         "desc": "Адрес Radmin в лобби, шаблоне и core, правила брандмауэра только на Radmin (окно UAC). "
+         "desc": "Адрес Radmin в лобби, шаблоне и core, проверка аккаунтов (вход только через лаунчер), брандмауэр (окно UAC). "
                  "Потом «Остановить всё» → «Запустить всё». tools\\radmin\\pwp-radmin.ps1 -On", "icon": "shield"},
         {"id": "radmin_off", "group": "Radmin (временно)", "title": "Выключить Radmin",
          "desc": "Вернуть настройки как были, удалить правила брандмауэра (окно UAC), затем перезапустить стенд. -Off",
