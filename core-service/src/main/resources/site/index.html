@@ -643,7 +643,7 @@ footer{border-top:1px solid var(--line);color:var(--muted);padding:34px 0 40px;f
         <p class="lead">Командный тактический шутер: отряды с лидером, точки и тикеты, медики, ФОБы и техника.
           Побеждает команда, которая договаривается, а не самый быстрый кликер.</p>
         <div class="cta">
-          <a class="btn acc xl" id="playBtn" data-link="botUrl" data-keep="1" data-default="#start" href="#start"><svg class="ic"><use href="#i-play"/></svg><span>Играть бесплатно</span></a>
+          <a class="btn acc xl" id="playBtn" href="#me/register"><svg class="ic"><use href="#i-play"/></svg><span>Играть бесплатно</span></a>
         </div>
         <div class="hstatus" id="heroStatus" role="status"><i class="dot"></i><span>Связь с сервером…</span></div>
         <div class="alt">Уже есть аккаунт? <a data-link="launcherUrl" href="https://github.com/Pigeo-Studios/Pwpfiles/releases/latest">Скачать лаунчер</a> · <a href="#me">Войти</a> · <a href="#guides">Гайды</a></div>
@@ -654,8 +654,8 @@ footer{border-top:1px solid var(--line);color:var(--muted);padding:34px 0 40px;f
         </div>
       </div>
       <ol class="qsteps reveal" aria-label="Как начать: три шага">
-        <li><span class="n">01</span><div><b>Аккаунт в Telegram-боте</b><span>логин и пароль — за минуту, восстановишь там же</span></div>
-          <a class="btn sm acc" data-link="botUrl" data-fallback="telegramUrl" data-default="#start" href="#start"><span>Открыть бота</span></a></li>
+        <li><span class="n">01</span><div><b>Аккаунт</b><span>ник и пароль — здесь или в лаунчере, за минуту</span></div>
+          <a class="btn sm acc" href="#me/register"><span>Создать аккаунт</span></a></li>
         <li><span class="n">02</span><div><b>Лаунчер</b><span>сам ставит Minecraft 1.20.1, Forge и моды</span></div>
           <a class="btn sm" data-link="launcherUrl" href="https://github.com/Pigeo-Studios/Pwpfiles/releases/latest">Скачать</a></li>
         <li><span class="n">03</span><div><b>«Играть» в лаунчере</b><span>сервер подключится сам — IP не нужен</span></div>
@@ -716,7 +716,7 @@ footer{border-top:1px solid var(--line);color:var(--muted);padding:34px 0 40px;f
       <div class="socials-grid" id="socialCards">
         <a class="card social ds reveal" data-link="discordUrl" href="#" hidden><span class="ico"><svg class="ic"><use href="#i-ds"/></svg></span><h3>Discord</h3><p>Голосовые каналы, сбор на бой, гайды, апелляции.</p><span class="go">Вступить <svg class="ic"><use href="#i-arrow"/></svg></span></a>
         <a class="card social tg reveal d1" data-link="telegramUrl" href="#" hidden><span class="ico"><svg class="ic"><use href="#i-tg"/></svg></span><h3>Telegram-канал</h3><p>Новости, обновления и внеплановые сессии — коротко.</p><span class="go">Подписаться <svg class="ic"><use href="#i-arrow"/></svg></span></a>
-        <a class="card social bot reveal d2" data-link="botUrl" href="#" hidden><span class="ico"><svg class="ic"><use href="#i-bot"/></svg></span><h3>Бот PWP</h3><p>Регистрация, вход, восстановление пароля, статус сервера.</p><span class="go">Открыть <svg class="ic"><use href="#i-arrow"/></svg></span></a>
+        <a class="card social bot reveal d2" data-link="botUrl" href="#" hidden><span class="ico"><svg class="ic"><use href="#i-bot"/></svg></span><h3>Бот PWP</h3><p>Подтверждение аккаунта, код входа, новый пароль, уведомления о боях.</p><span class="go">Открыть <svg class="ic"><use href="#i-arrow"/></svg></span></a>
       </div>
     </div>
 
@@ -732,9 +732,8 @@ footer{border-top:1px solid var(--line);color:var(--muted);padding:34px 0 40px;f
       <p class="lead">Всё по шагам: где завести аккаунт, что скачать, куда нажать в лобби и что делать в первом бою.</p></div>
     <ol class="path">
       <li class="step reveal"><span class="n">01</span><span class="ico"><svg class="ic"><use href="#i-user"/></svg></span>
-        <h3>Аккаунт</h3><p>Здесь, на сайте, или в лаунчере: ник и пароль — минута, Telegram не нужен. Сохрани код восстановления — он вернёт аккаунт, если забудешь пароль. Можно и через Telegram-бота.</p>
-        <a class="btn acc" href="#me/register"><svg class="ic"><use href="#i-user"/></svg><span>Создать аккаунт</span></a>
-        <a class="btn" data-link="botUrl" data-fallback="telegramUrl" data-keep="1" href="#" hidden><svg class="ic"><use href="#i-bot"/></svg><span>Через бота</span></a></li>
+        <h3>Аккаунт</h3><p>Здесь, на сайте, или в лаунчере: ник и пароль — минута, Telegram не нужен. Сохрани код восстановления — он вернёт аккаунт, если забудешь пароль. Telegram привязывается потом, в личном кабинете: он подтверждает аккаунт.</p>
+        <a class="btn acc" href="#me/register"><svg class="ic"><use href="#i-user"/></svg><span>Создать аккаунт</span></a></li>
       <li class="step reveal d1"><span class="n">02</span><span class="ico"><svg class="ic"><use href="#i-dl"/></svg></span>
         <h3>Лаунчер</h3><p>Скачай и запусти. Лаунчер сам поставит Minecraft 1.20.1, Forge и моды PWP и будет обновлять их. Лицензия Minecraft не нужна.</p>
         <a class="btn" data-link="launcherUrl" href="https://github.com/Pigeo-Studios/Pwpfiles/releases/latest"><svg class="ic"><use href="#i-dl"/></svg>Скачать лаунчер</a></li>
@@ -982,7 +981,7 @@ const SCHEDULE = 'Каждый вечер 19:00–23:00 МСК · пт–вс д
 // FAQ новичка (docs/SITE_CONTENT.md §8): первые четыре — и на главной
 const FAQ = [
   ['Сколько стоит и нужна ли лицензия Minecraft?', 'Бесплатно. Лицензия не нужна: вход через аккаунт PWP в лаунчере.'],
-  ['Где регистрироваться?', 'В Telegram-боте PWP: логин, почта, пароль. Потом этим логином и паролем — в лаунчер.'],
+  ['Где регистрироваться?', 'Здесь, на сайте («Создать аккаунт»), или прямо в лаунчере: ник и пароль, Telegram не нужен. Привязать Telegram можно потом — аккаунт станет подтверждённым.'],
   ['Какой IP у сервера?', 'Не нужен — лаунчер подключает к серверу сам, после кнопки «Играть».'],
   ['Нас мало — игра будет?', '1–5 игроков — разминка на одной точке, с 6 — бой «Плацдарм» до 20 игроков, больше народу — большие режимы. На главной видно, сколько не хватает до боя.'],
   ['Когда открыт сервер?', SCHEDULE + '. Открыт ли он прямо сейчас — на главной. Внеплановые сессии — в новостях, Discord и Telegram.'],
@@ -2455,12 +2454,15 @@ const ERR_ACC = {
   password_is_nick: 'Пароль не должен совпадать с ником.', 'login already taken': 'Этот ник уже занят — придумайте другой.',
   'invalid login or password': 'Неверный ник или пароль.', 'old password is incorrect': 'Текущий пароль не подходит.',
   'privacy policy not accepted': 'Нужно согласиться с правилами и политикой данных.',
-  'registration closed': 'Регистрация на сайте сейчас закрыта — зарегистрируйтесь в Telegram-боте.',
+  'registration closed': 'Регистрация на сайте сейчас закрыта — аккаунт можно завести в Telegram-боте PWP.',
   too_many_from_ip_hour: 'С вашего адреса уже заводили аккаунты в этот час — попробуйте позже.',
   too_many_from_ip_day: 'С вашего адреса сегодня уже заводили много аккаунтов — попробуйте завтра.',
   too_many_on_device: 'На этом компьютере уже есть аккаунт PWP. Один игрок — один аккаунт. Если это ошибка — напишите в поддержку.',
   linked_to_banned: 'Регистрация закрыта: адрес или компьютер связаны с заблокированным аккаунтом. Если это ошибка — напишите в поддержку.',
   account_not_verified: 'Это доступно только подтверждённому аккаунту — привяжите Telegram в личном кабинете.',
+  challenge_required: 'Проверка защиты от ботов не прошла — нажмите ещё раз.', challenge_invalid: 'Проверка защиты от ботов не прошла — нажмите ещё раз.',
+  challenge_expired: 'Форма была открыта слишком долго — нажмите ещё раз.', challenge_used: 'Проверка защиты от ботов не прошла — нажмите ещё раз.',
+  challenge_unsolved: 'Проверка защиты от ботов не прошла — нажмите ещё раз.',
   'password required': 'Введите пароль от аккаунта — без него это действие недоступно.',
   'invalid login or recovery code': 'Ник или код восстановления не подходят.',
   'invalid or expired code': 'Код не подошёл или устарел.', 'uuid and code required': 'Введите код из Telegram.',
@@ -2585,6 +2587,50 @@ function loginForm(out) {
   nick.input.focus();
 }
 
+// Защита регистрации от ботов (RegistrationPow в core): задача GET /account/challenge — подобрать nonce, чтобы
+// SHA-256(salt + ':' + nonce) начинался с bits нулевых бит. Берётся при открытии формы и решается в фоне кусками
+// по ~20 мс, пока игрок пишет ник и пароль; без воркера — CSP страницы не пускает blob:-скрипты.
+const POW_K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+  0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+  0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+  0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+// первое 32-битное слово SHA-256 строки ASCII до 55 байт (один блок) — нулевых бит больше 24 core не просит
+function powH0(str, W) {
+  const L = str.length;
+  W.fill(0, 0, 16);
+  for (let i = 0; i < L; i++) W[i >> 2] |= str.charCodeAt(i) << (24 - (i & 3) * 8);
+  W[L >> 2] |= 0x80 << (24 - (L & 3) * 8);
+  W[15] = L * 8;
+  for (let i = 16; i < 64; i++) {
+    const x = W[i - 15], y = W[i - 2];
+    W[i] = (W[i - 16] + ((x >>> 7 | x << 25) ^ (x >>> 18 | x << 14) ^ (x >>> 3)) + W[i - 7] + ((y >>> 17 | y << 15) ^ (y >>> 19 | y << 13) ^ (y >>> 10))) | 0;
+  }
+  let a = 0x6a09e667 | 0, b = 0xbb67ae85 | 0, c = 0x3c6ef372 | 0, d = 0xa54ff53a | 0, e = 0x510e527f | 0, f = 0x9b05688c | 0, g = 0x1f83d9ab | 0, h = 0x5be0cd19 | 0;
+  for (let i = 0; i < 64; i++) {
+    const t1 = (h + ((e >>> 6 | e << 26) ^ (e >>> 11 | e << 21) ^ (e >>> 25 | e << 7)) + ((e & f) ^ (~e & g)) + POW_K[i] + W[i]) | 0;
+    const t2 = (((a >>> 2 | a << 30) ^ (a >>> 13 | a << 19) ^ (a >>> 22 | a << 10)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+    h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+  }
+  return (0x6a09e667 + a) | 0;
+}
+async function solvePow(salt, bits) {
+  const W = new Int32Array(64), pre = salt + ':';
+  for (let n = 0; ; ) {
+    const t = performance.now();
+    while (performance.now() - t < 20) {
+      for (const end = n + 2048; n < end; n++) if (Math.clz32(powH0(pre + n, W)) >= bits) return String(n);
+    }
+    await new Promise(r => setTimeout(r, 0));
+  }
+}
+// задача и её решение {challenge, nonce}; null — core недоступен
+async function powTask() {
+  const r = await acc('account/challenge');
+  if (!r.ok || !r.data) return null;
+  const bits = Number(r.data.bits) || 0;
+  return {challenge: r.data.challenge, nonce: bits > 0 ? await solvePow(String(r.data.salt), Math.min(bits, 24)) : '0'};
+}
+
 function registerForm(out) {
   const f = formCard('Создать аккаунт', 'Ник — он же логин и имя в игре: латиница, цифры и «_», 3–16 символов. Telegram не нужен — привязать его можно потом.');
   const nick = field('Ник', 'text', {max: 16, ac: 'username'}), pass = field('Пароль (от 8 символов)', 'password', {max: 128, ac: 'new-password'}), pass2 = field('Пароль ещё раз', 'password', {max: 128, ac: 'new-password'});
@@ -2600,6 +2646,7 @@ function registerForm(out) {
     if (r.ok) hint.textContent = r.data.available ? 'Ник свободен ✓' : (r.data.error ? accErr(r.data.error) : 'Этот ник уже занят');
   };
   f.append(nick, hint, pass, pass2, agree, f.msg, btn, links);
+  let pow = powTask(); // решается, пока игрок заполняет форму
   f.onsubmit = async e => {
     e.preventDefault(); say(f, '');
     const login = nick.input.value.trim();
@@ -2607,7 +2654,9 @@ function registerForm(out) {
     if (pass.input.value !== pass2.input.value) { say(f, 'Пароли не совпали'); return; }
     if (!agree.box.checked) { say(f, accErr('privacy policy not accepted')); return; }
     busy(btn, true);
-    const r = await acc('web/register', {login, password: pass.input.value, acceptPrivacy: true});
+    const send = async () => { const p = await pow; pow = powTask(); return acc('web/register', {login, password: pass.input.value, acceptPrivacy: true, ...(p || {})}); };
+    let r = await send();
+    if (!r.ok && /^challenge_/.test(String(r.error || ''))) r = await send(); // задача устарела — одна попытка с новой
     busy(btn, false);
     if (!r.ok) { say(f, accErr(r.error)); return; }
     pass.input.value = pass2.input.value = '';

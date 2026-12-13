@@ -40,7 +40,7 @@ def welcome_text(name, links):
     raw = (TEXTS / "tg_welcome.md").read_text(encoding="utf-8").strip()
     bot = str((links or {}).get("botUrl") or "").strip()
     if not bot.startswith(("http://", "https://")):
-        raw = raw.replace("Начни с бота: {botUrl} — регистрация и ссылки. ", "Ссылки на игру: /links. ")
+        raw = raw.replace("Аккаунт — в лаунчере или на сайте, подтверждение — в боте: {botUrl}. ", "Ссылки на игру: /links. ")
     return raw.replace("{name}", name or "боец").replace("{botUrl}", bot)
 
 

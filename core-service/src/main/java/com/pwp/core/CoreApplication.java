@@ -327,6 +327,11 @@ public class CoreApplication {
         public boolean cookieSecure = true;
         /** true — authlib принимает только игровой токен ({@code GameTokens}); старые лаунчеры не войдут в игру. */
         public boolean gameTokenOnly = false;
+        /**
+         * Защита регистрации на сайте и в лаунчере от ботов — сложность задачи {@code RegistrationPow} (бит нулей
+         * SHA-256, до 24); 0 — без задачи (старые лаунчеры без неё не зарегистрируют).
+         */
+        public int powBits = com.pwp.api.security.RegistrationPow.DEFAULT_BITS;
 
         public com.pwp.api.security.AccountLimits.Limits limits() {
             return new com.pwp.api.security.AccountLimits.Limits(perIpHour, perIpDay, perDevice);

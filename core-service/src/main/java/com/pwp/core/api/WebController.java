@@ -49,6 +49,11 @@ public class WebController {
     public WebController(Javalin app) {
         app.post("/api/v1/web/register", ctx -> {
             JsonObject o = CommunityController.body(ctx.body());
+            String pow = com.pwp.core.auth.RegistrationChallenge.verify(o);
+            if (pow != null) {
+                ctx.json(ApiResponse.error(pow));
+                return;
+            }
             Accounts.Created r = Accounts.register(str(o, "login"), raw(o, "password"), null, bool(o, "acceptPrivacy"),
                     null, Accounts.VIA_SITE, ClientIp.of(ctx), "");
             if (r.error() != null) {

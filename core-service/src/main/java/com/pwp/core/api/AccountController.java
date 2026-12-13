@@ -4,6 +4,7 @@ import com.google.gson.JsonObject;
 import com.pwp.core.auth.AccountRules;
 import com.pwp.core.auth.Accounts;
 import com.pwp.core.auth.ClientIp;
+import com.pwp.core.auth.RegistrationChallenge;
 import com.pwp.core.db.AccountRepository;
 import com.pwp.core.db.PlayerRepository;
 import com.pwp.core.model.ApiResponse;
@@ -16,8 +17,11 @@ import java.util.Map;
  *
  * <ul>
  *   <li>{@code GET  /api/v1/account/check-nick?login=} — свободен ли ник {available, error?}
- *   <li>{@code POST /api/v1/account/register} {login, password, acceptPrivacy, hwid} — лаунчер: аккаунт и код
- *       восстановления {uuid, login, recoveryCode}
+ *   <li>{@code GET  /api/v1/account/challenge} — задача защиты от ботов {challenge, salt, bits, expiresIn}
+ *       ({@link RegistrationChallenge}): найти {@code nonce}, чтобы SHA-256 от {@code salt:nonce} начинался с
+ *       {@code bits} нулевых бит, и прислать {challenge, nonce} в регистрации (сайт и лаунчер)
+ *   <li>{@code POST /api/v1/account/register} {login, password, acceptPrivacy, hwid, challenge, nonce} — лаунчер:
+ *       аккаунт и код восстановления {uuid, login, recoveryCode}
  *   <li>{@code POST /api/v1/account/recover} {login, code, newPassword} — новый пароль по коду; все входы
  *       закрываются, ответ — новый код {recoveryCode}
  *   <li>{@code POST /api/v1/auth/tg/link} {code, telegramId} — только бот: привязать Telegram по коду из ссылки
@@ -37,8 +41,20 @@ public class AccountController {
             ctx.json(ApiResponse.ok(Map.of("available", !taken)));
         });
 
+        app.get("/api/v1/account/challenge", ctx -> {
+            com.pwp.api.security.RegistrationPow.Challenge c = RegistrationChallenge.issue();
+            ctx.header("Cache-Control", "no-store");
+            ctx.json(ApiResponse.ok(Map.of("challenge", c.token(), "salt", c.salt(), "bits", c.bits(),
+                    "expiresIn", com.pwp.api.security.RegistrationPow.TTL_MS / 1000)));
+        });
+
         app.post("/api/v1/account/register", ctx -> {
             JsonObject o = CommunityController.body(ctx.body());
+            String pow = RegistrationChallenge.verify(o);
+            if (pow != null) {
+                ctx.json(ApiResponse.error(pow));
+                return;
+            }
             Accounts.Created r = Accounts.register(str(o, "login"), raw(o, "password"), null, bool(o, "acceptPrivacy"),
                     null, Accounts.VIA_LAUNCHER, ClientIp.of(ctx), clip(str(o, "hwid"), 64));
             if (r.error() != null) {

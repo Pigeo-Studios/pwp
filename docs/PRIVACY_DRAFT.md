@@ -15,8 +15,8 @@
 
 | Данные | Где хранится (таблица / файл) | Зачем | Откуда |
 |---|---|---|---|
-| Логин, e-mail, хеш пароля (bcrypt), ник | `players` (`login`, `email`, `password_hash`, `nickname`) | аккаунт, вход, восстановление | регистрация в лаунчере/боте |
-| Telegram ID | `players.telegram_id` | регистрация обязательна через Telegram, 2FA, подтверждение нового IP, восстановление | бот Telegram |
+| Логин, e-mail, хеш пароля (bcrypt), ник | `players` (`login`, `email`, `password_hash`, `nickname`) | аккаунт, вход, восстановление | регистрация на сайте, в лаунчере или в боте |
+| Telegram ID | `players.telegram_id` | необязательная привязка (подтверждение аккаунта), 2FA, подтверждение нового IP, восстановление | бот Telegram |
 | Discord ID | `discord_links` | привязка Discord, роль на сервере, оповещения | `/link` у бота |
 | UUID игрока | все таблицы | идентификатор аккаунта | генерируется core |
 | IP-адрес | `players.last_ip`, `sessions.ip`, `player_logs.ip`, `twofa_codes.ip`, `trusted_ips`, `ip_confirmations`, `hwid_history.ip`, `ip_blocks` | защита аккаунта (новый IP — подтверждение), лимиты запросов, баны | каждое подключение к core |

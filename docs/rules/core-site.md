@@ -46,7 +46,10 @@ HTTP к core, правила core, сайт и веб-модерация, соб
   расписания — `config.json → site` → `GET /api/v1/public/site` (наружу только `http(s)`). Регистрация — одна (`Accounts.register`): сайт `/api/v1/web/register`, лаунчер `/api/v1/account/register` (с HWID),
   Telegram-бот `/auth/register`; `telegram_id` необязателен (2FA и подтверждение IP без Telegram не включаются — игроку
   причина). Лимиты по IP и устройству — `AccountLimits` (pwp-logic, числа — `config.json → account`), бронь до bcrypt —
-  `RegistrationGate`. Мультиаккаунт — одно правило `MultiAccount` (pwp-logic) и одна служба `MultiAccounts` (core):
+  `RegistrationGate`. Защита от ботов (вместо внешней капчи) — задача proof-of-work `RegistrationPow` (pwp-logic, тест):
+  `GET /api/v1/account/challenge` → сайт (`powTask`/`powH0`) и лаунчер (`auth/pow.rs`) решают в фоне, сайт и лаунчер
+  присылают `{challenge, nonce}`; проверка и одноразовость — `RegistrationChallenge.verify` до любых шагов регистрации;
+  сложность — `account.powBits` (0 — выкл.). Бот Telegram задачу не решает (его барьер — сам Telegram). Мультиаккаунт — одно правило `MultiAccount` (pwp-logic) и одна служба `MultiAccounts` (core):
   регистрация, `anticheat/init` (отказ `code = multi_account`), `ban-check` (только пометка); связи модератору —
   `MultiAccounts.linked` (карточка, право `anticheat.view`), исключение — `multiaccount_exemptions`. Проверенный аккаунт
   (Telegram 1 к 1) — `AccountTrust` (pwp-logic): код `account_not_verified`, топы — `PlayerRepository.RANKED` и

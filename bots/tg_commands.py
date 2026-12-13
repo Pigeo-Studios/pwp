@@ -185,7 +185,7 @@ def format_links(s, site_url=""):
     if s is None:
         return DOWN
     rows = [("🎮 Лаунчер", s.get("launcherUrl")), ("🌐 Сайт", site_url), ("💬 Discord", s.get("discordUrl")),
-            ("📢 Канал", s.get("telegramUrl")), ("🤖 Регистрация", s.get("botUrl"))]
+            ("📢 Канал", s.get("telegramUrl")), ("🤖 Бот PWP", s.get("botUrl"))]
     out = ["🔗 <b>Ссылки PWP</b>"]
     for label, url in rows:
         url = str(url or "").strip()

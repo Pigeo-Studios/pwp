@@ -27,7 +27,7 @@
     {"key": "player", "name": "🎮 Игрок", "aliases": ["Игрок"], "color": "#8FBF5A", "hoist": true, "config_key": "DISCORD_LINKED_ROLE_ID",
      "permissions": ["attach_files", "embed_links", "connect", "speak", "use_vad", "stream", "use_external_emojis",
                      "send_voice_messages"],
-     "_how": "бот после /link (аккаунт привязан — значит зарегистрирован через Telegram-бота)"},
+     "_how": "бот после /link (аккаунт привязан — значит он есть в PWP)"},
     {"key": "notify_news", "name": "🔔 Новости", "color": "#9CA3AF", "self_assign": true, "permissions": []},
     {"key": "notify_updates", "name": "🛠 Обновления", "color": "#9CA3AF", "self_assign": true, "permissions": []},
     {"key": "notify_events", "name": "🎯 Ивенты", "color": "#9CA3AF", "self_assign": true, "permissions": []},
