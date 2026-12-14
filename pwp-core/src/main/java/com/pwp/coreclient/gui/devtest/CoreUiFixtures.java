@@ -58,6 +58,7 @@ public final class CoreUiFixtures {
         com.pwp.coreclient.gui.devtest.mock.LobbyChatMock.register();
         // чат PWP (волна 3): строки всех каналов и строка ввода с плашкой канала
         ChatPreviewScreen.register();
+        ChatHudPreview.register();
         // профиль игрока (волна 3): слева профиль, справа действия «Сообщества»
         UiGallery.register(
                 "core.profile",
