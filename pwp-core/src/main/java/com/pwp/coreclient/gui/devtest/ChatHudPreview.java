@@ -44,11 +44,14 @@ public final class ChatHudPreview {
         }
     }
 
-    /** Чат там же, где его рисует HUD без PWP-сдвига (Forge: {@code height - 48}). */
-    private static void renderChat(GuiGraphics g, int height, int mx, int my) {
+    /**
+     * Чат там же, где его рисует HUD без PWP-сдвига: ваниль сама ставит низ на {@code guiHeight - 40}, Forge
+     * поднимает ещё на 8 (низ на {@code height - 48}).
+     */
+    private static void renderChat(GuiGraphics g, int mx, int my) {
         Minecraft mc = Minecraft.getInstance();
         g.pose().pushPose();
-        g.pose().translate(0, height - 48, 0);
+        g.pose().translate(0, -8, 0);
         mc.gui.getChat().render(g, mc.gui.getGuiTicks(), mx, my);
         g.pose().popPose();
     }
@@ -66,7 +69,7 @@ public final class ChatHudPreview {
         @Override
         public void render(GuiGraphics g, int mx, int my, float pt) {
             PWPRotatingBackground.renderImage(g, 0, 0, width, height);
-            renderChat(g, height, mx, my);
+            renderChat(g, mx, my);
         }
 
         @Override
@@ -92,9 +95,19 @@ public final class ChatHudPreview {
         }
 
         @Override
+        public void resize(Minecraft mc, int w, int h) {
+            try {
+                super.resize(mc, w, h);
+            } catch (NullPointerException e) {
+                // смена масштаба шутером: ваниль после init обновляет подсказки команд — им нужен сервер
+                LOG.debug("[PWPUI] чат в галерее без сервера (resize): {}", e.toString());
+            }
+        }
+
+        @Override
         public void render(GuiGraphics g, int mx, int my, float pt) {
             PWPRotatingBackground.renderImage(g, 0, 0, width, height);
-            renderChat(g, height, mx, my);
+            renderChat(g, mx, my);
             super.render(g, mx, my, pt);
         }
 
