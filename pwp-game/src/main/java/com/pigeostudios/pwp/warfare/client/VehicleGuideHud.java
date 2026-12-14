@@ -48,6 +48,7 @@ public final class VehicleGuideHud {
     private static long shownAt;
     private static KeyMapping changeSeat;
     private static KeyMapping engine;
+    private static KeyMapping dismount;
 
     private VehicleGuideHud() {}
 
@@ -141,9 +142,16 @@ public final class VehicleGuideHud {
                             ? changeSeat
                             : (changeSeat = byName(mc, "key.superbwarfare.change_seat"));
                     case ENGINE -> engine != null ? engine : (engine = byName(mc, "key.fcp.engine_toggle"));
-                    case DISMOUNT -> mc.options.keyShift;
+                        // у техники SBW своя клавиша выхода (по умолчанию не Shift) — подсказка берёт её
+                    case DISMOUNT -> dismount != null
+                            ? dismount
+                            : (dismount = orElse(byName(mc, "key.superbwarfare.dismount"), mc.options.keyShift));
                 };
         return k == null ? Component.literal("?") : KeyNames.of(k);
+    }
+
+    private static KeyMapping orElse(KeyMapping k, KeyMapping fallback) {
+        return k != null ? k : fallback;
     }
 
     private static KeyMapping byName(Minecraft mc, String name) {
