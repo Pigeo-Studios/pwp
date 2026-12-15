@@ -29,6 +29,8 @@ public final class ChatLines {
     }
 
     public static volatile MatchChat matchChat = null;
+    /** Канал пати (лобби: {@code PartyService.chat}); null — пати на этом сервере нет. */
+    public static volatile java.util.function.BiConsumer<ServerPlayer, String> partyChat = null;
     /** Один отряд (pwp-game); по умолчанию — нет. */
     public static volatile BiPredicate<ServerPlayer, ServerPlayer> sameSquad = (a, b) -> false;
     /** Роль кита в бою (pwp-game, {@code CURRENT_KIT}); пусто — без роли. */
@@ -38,6 +40,11 @@ public final class ChatLines {
     public static void say(ServerPlayer sender, ChatChannel channel, String text) {
         switch (channel) {
             case CLAN -> ClanService.chat(sender, text);
+            case PARTY -> {
+                var party = partyChat;
+                if (party != null) party.accept(sender, text);
+                else com.pwp.api.util.PlayerFeedback.deny(sender, "pwp_core.party.deny.no_party");
+            }
             case ALL, TEAM, SQUAD -> {
                 MatchChat m = matchChat;
                 if (m != null) m.say(sender, text, channel);

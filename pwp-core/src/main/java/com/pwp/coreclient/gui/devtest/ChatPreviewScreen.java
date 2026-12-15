@@ -104,29 +104,44 @@ public final class ChatPreviewScreen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        g.fill(0, 0, width, height, 0xFF2B3A2F); // «мир» за чатом
+        com.pwp.coreclient.gui.screens.PWPRotatingBackground.renderImage(g, 0, 0, width, height); // «мир»
+        // вид «лента» (ChatPanel): панель тона темы под строками, канал — полоса слева, как в живом HUD-чате
         int chatW = Math.min(320, width - 8);
         int bottom = input ? height - 16 * 4 - 8 : height - 40;
         List<FormattedCharSequence> rows = new ArrayList<>();
+        List<Integer> stripes = new ArrayList<>();
         for (ChatNet.Line l : lines(UiGallery.longStrings())) {
             boolean mention = l.text().contains("@Me");
-            rows.addAll(font.split(ClientChat.format(l, mention), chatW - 4));
+            int stripe = ClientChat.tag(l, mention).indicatorColor() | 0xFF000000;
+            for (FormattedCharSequence r : font.split(ClientChat.format(l, mention, false), chatW - 4)) {
+                rows.add(r);
+                stripes.add(stripe);
+            }
         }
+        int bg = com.pwp.coreclient.ui.hud.ChatPanel.lineBackground(0x7F000000, 0.5, input);
         int y = bottom - rows.size() * 9;
-        g.fill(2, y - 2, 2 + chatW, bottom, 0x80000000);
-        for (FormattedCharSequence r : rows) {
-            g.drawString(font, r, 4, y, PWPTheme.Text.BODY, true);
+        for (int i = 0; i < rows.size(); i++) {
+            g.fill(0, y, chatW + 8, y + 9, bg);
+            g.fill(0, y, com.pwp.coreclient.ui.hud.ChatPanel.STRIPE_W, y + 9, stripes.get(i));
+            g.drawString(font, rows.get(i), 4, y + 1, PWPTheme.Text.BODY, true);
             y += 9;
         }
         if (input) {
             // строка ввода каждого канала (Tab по кругу); нижняя — как на экране
-            ChatChannel[] chans = {ChatChannel.ALL, ChatChannel.TEAM, ChatChannel.SQUAD, ChatChannel.CLAN};
+            ChatChannel[] chans = {
+                ChatChannel.ALL, ChatChannel.TEAM, ChatChannel.SQUAD, ChatChannel.PARTY, ChatChannel.CLAN
+            };
+            int right = com.pwp.coreclient.ui.hud.ChatPanel.inputRight(chatW, width, 160);
+            int bar = com.pwp.coreclient.ui.hud.ChatPanel.INPUT_ALPHA << 24 | com.pwp.coreclient.ui.hud.ChatPanel.TONE;
             for (int i = 0; i < chans.length; i++) {
                 int h = height - (chans.length - 1 - i) * 16;
-                g.fill(2, h - 14, width - 2, h - 2, 0x80000000);
+                g.fill(2, h - 14, right, h - 2, bar);
+                g.fill(2, h - 3, right, h - 2, ClientChat.color(chans[i]) | 0xFF000000);
                 ChatInputHooks.drawPlate(g, font, h, chans[i]);
                 int x = 4 + 8 + plateText();
-                g.drawString(font, i == 3 ? "/msg Alpha" : "@Alpha прикрой", x, h - 11, PWPTheme.Text.BODY, false);
+                g.drawString(font, i == 4 ? "/msg Alpha" : "@Alpha прикрой", x, h - 11, PWPTheme.Text.BODY, false);
+                Component hint = Component.translatable("pwp_core.chat.tab_hint");
+                g.drawString(font, hint, right - font.width(hint) - 4, h - 11, PWPTheme.Text.MUTED, false);
             }
         }
     }

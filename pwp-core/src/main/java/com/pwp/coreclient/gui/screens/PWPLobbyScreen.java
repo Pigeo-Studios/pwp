@@ -99,6 +99,35 @@ public class PWPLobbyScreen extends Screen {
     }
 
     /**
+     * Панель сбоку от разделов (макеты «чат и кто здесь», {@code docs/ui-mocks/lobby-chat.md}): забирает часть области
+     * разделов в {@link #layout} и рисует себя поверх. Только превью; после выбора варианта — живая реализация.
+     */
+    public interface SidePanel {
+        /** Разметка: {@code content} — область разделов; вернуть, что остаётся разделам. */
+        Rect layout(Rect content, int screenW, int screenH);
+
+        void render(GuiGraphics g, int mx, int my, float pt);
+
+        default boolean mouseClicked(double mx, double my, int button) {
+            return false;
+        }
+    }
+
+    private SidePanel side;
+
+    /** Превью лобби с панелью макета ({@link SidePanel}). */
+    public static PWPLobbyScreen preview(
+            LobbyStatePacket state,
+            java.util.function.Supplier<com.google.gson.JsonObject> leaderboard,
+            java.util.function.Function<String, com.google.gson.JsonObject> profile,
+            LobbyTab tab,
+            SidePanel side) {
+        PWPLobbyScreen s = preview(state, leaderboard, profile, tab);
+        s.side = side;
+        return s;
+    }
+
+    /**
      * Экран лобби для тест-стенда UI ({@code /pwpui}): действия уходят в {@link LobbyBackend#PREVIEW}
      * (в сеть ничего не отправляется), лидеры/профиль — из переданных фикстур (null — «пусто»),
      * автооткрытие/статика экземпляра не трогаются.
@@ -274,9 +303,12 @@ public class PWPLobbyScreen extends Screen {
         // Ключ по worldPath — у каждой карты своя иконка (mapName всегда "preview")
         String key = prefix + Integer.toHexString(worldPath.hashCode());
         if (imageCache.containsKey(key)) return imageCache.get(key);
+        // worldPath — путь на диске СЕРВЕРА: icon.png рядом есть только на стенде (клиент и сервер на одном ПК).
+        // У игрока — картинка карты из мода (та же, что у тактической карты), иначе превью не было бы никогда
         if (!Files.exists(Paths.get(worldPath, "icon.png"))) {
-            imageCache.put(key, null); // не проверять диск каждый кадр
-            return null;
+            ResourceLocation bundled = bundledMap(worldPath);
+            imageCache.put(key, bundled); // не проверять диск каждый кадр
+            return bundled;
         }
         try (FileInputStream in =
                 new FileInputStream(Paths.get(worldPath, "icon.png").toFile())) {
@@ -291,6 +323,18 @@ public class PWPLobbyScreen extends Screen {
             imageCache.put(key, null); // битый файл не перечитывать каждый кадр
             return null;
         }
+    }
+
+    /**
+     * Картинка карты из ресурсов мода ({@code pwpwarfare:textures/gui/maps/<карта>.png}) по имени папки карты —
+     * последней части серверного пути (разделители и Windows, и Linux). Нет такой — null.
+     */
+    private static ResourceLocation bundledMap(String worldPath) {
+        String[] parts = worldPath.replace('\\', '/').split("/");
+        String id = parts.length == 0 ? "" : parts[parts.length - 1].toLowerCase(java.util.Locale.ROOT);
+        if (!ResourceLocation.isValidPath(id) || id.isEmpty()) return null;
+        ResourceLocation rl = new ResourceLocation("pwpwarfare", "textures/gui/maps/" + id + ".png");
+        return Minecraft.getInstance().getResourceManager().getResource(rl).isPresent() ? rl : null;
     }
 
     @Override
@@ -344,6 +388,7 @@ public class PWPLobbyScreen extends Screen {
         }
         int cx = body.x() + railW + Spacing.MD;
         content = Rect.of(cx, body.y(), body.right() - cx, body.h());
+        if (side != null) content = side.layout(content, width, height);
         for (LobbyTabView v : views()) v.layout(content);
     }
 
@@ -414,6 +459,7 @@ public class PWPLobbyScreen extends Screen {
         layer.render(gui, mouseX, mouseY, partialTick, width, height);
         view().render(gui, mouseX, mouseY, partialTick);
         renderTabSwitchFade(gui, now);
+        if (side != null) side.render(gui, mouseX, mouseY, partialTick);
         // этап 5: состояние подготовки матч-сервера — справа в подвале
         PWPChrome.footer(
                 gui,
@@ -456,6 +502,7 @@ public class PWPLobbyScreen extends Screen {
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
         if (System.currentTimeMillis() - Math.max(openTime, clickGuardFrom) < OPEN_FADE_MS) return false;
+        if (side != null && side.mouseClicked(mx, my, button)) return true;
         if (layer.mouseClicked(mx, my, button)) return true;
         if (view().mouseClicked(mx, my, button)) return true;
         return super.mouseClicked(mx, my, button);

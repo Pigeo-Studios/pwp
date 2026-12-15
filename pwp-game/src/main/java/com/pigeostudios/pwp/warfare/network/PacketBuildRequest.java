@@ -526,9 +526,10 @@ public class PacketBuildRequest {
                                         mortar.setTeam(team);
                                     }
 
-                                    player.sendSystemMessage(
+                                    player.displayClientMessage(
                                             Component.translatable("pwpwarfare.msg.build.mortar_placed")
-                                                    .withStyle(ChatFormatting.GREEN));
+                                                    .withStyle(ChatFormatting.GREEN),
+                                            true);
                                 }
                             }
                         } else if (msg.structureId == 20 || msg.structureId == 21) {
@@ -559,8 +560,10 @@ public class PacketBuildRequest {
                                         tow.setTeam(team);
                                     }
 
-                                    player.sendSystemMessage(Component.translatable("pwpwarfare.msg.build.tow_placed")
-                                            .withStyle(ChatFormatting.GREEN));
+                                    player.displayClientMessage(
+                                            Component.translatable("pwpwarfare.msg.build.tow_placed")
+                                                    .withStyle(ChatFormatting.GREEN),
+                                            true);
                                 }
                             }
                         } else if (msg.structureId == 24 || msg.structureId == 25) {
@@ -604,8 +607,10 @@ public class PacketBuildRequest {
                                         reb.setTeam(team);
                                     }
 
-                                    player.sendSystemMessage(Component.translatable("pwpwarfare.msg.build.reb_placed")
-                                            .withStyle(ChatFormatting.GREEN));
+                                    player.displayClientMessage(
+                                            Component.translatable("pwpwarfare.msg.build.reb_placed")
+                                                    .withStyle(ChatFormatting.GREEN),
+                                            true);
                                 }
                             }
                         }
@@ -654,9 +659,10 @@ public class PacketBuildRequest {
                 instanceof com.pigeostudios.pwp.warfare.block.AGSConstructionBlockEntity be) {
             be.setTeam(team);
         }
-        player.sendSystemMessage(
+        player.displayClientMessage(
                 Component.translatable(m2 ? "pwpwarfare.msg.build.m2_placed" : "pwpwarfare.msg.build.ags_placed")
-                        .withStyle(ChatFormatting.GREEN));
+                        .withStyle(ChatFormatting.GREEN),
+                true);
     }
 
     /** Каркас установки Frontline Combat Pack (АГС-17, «Корнет», ДШК): проверки те же, что у остальных установок. */
@@ -686,10 +692,12 @@ public class PacketBuildRequest {
         if (!isCreative) consumeMaterials(level, pos, team, cost);
         if (!level.setBlock(pos, FcpEmplacements.blockState(kind, facing, true), 3)) return;
         FcpEmplacements.setTeam(level, pos, team);
-        player.sendSystemMessage(Component.translatable(
-                        "pwpwarfare.msg.build.fcp_placed",
-                        Component.translatable("gui.pwpwarfare.radial.item." + structure.id()))
-                .withStyle(ChatFormatting.GREEN));
+        player.displayClientMessage(
+                Component.translatable(
+                                "pwpwarfare.msg.build.fcp_placed",
+                                Component.translatable("gui.pwpwarfare.radial.item." + structure.id()))
+                        .withStyle(ChatFormatting.GREEN),
+                true);
     }
 
     private static boolean canPlaceAt(ServerLevel level, BlockPos pos) {

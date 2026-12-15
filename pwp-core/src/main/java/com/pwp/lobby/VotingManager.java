@@ -30,10 +30,6 @@ public class VotingManager {
     private static boolean finished = false;
     private static String winner = null;
 
-    private static long lastTimerBroadcast = 0;
-    private static long lastLeaderBroadcast = 0;
-    private static int lastBroadcastedRemaining = -1;
-
     /**
      * Начать голосование за карту. null — началось, иначе ключ причины отказа (раньше отказ был только в логе,
      * а команды/панель рапортовали успех — «молчащий» старт).
@@ -76,9 +72,6 @@ public class VotingManager {
         winner = null;
         votes.clear();
         voteStartTime = GameClock.realMillis();
-        lastTimerBroadcast = 0;
-        lastLeaderBroadcast = 0;
-        lastBroadcastedRemaining = -1;
         offered = List.copyOf(layers);
 
         if (layers.size() == 1) {
@@ -87,14 +80,9 @@ public class VotingManager {
             finishVoting();
             return null;
         }
-        net.minecraft.network.chat.MutableComponent list = Component.empty();
-        for (int i = 0; i < layers.size(); i++) {
-            if (i > 0) list.append("; ");
-            list.append(layerName(layers.get(i)));
-        }
-        LobbyMod.broadcastPwp(ChatFormatting.WHITE, "pwp_lobby.msg.layer_vote_started", list);
-        LobbyMod.serverBroadcast(
-                Component.translatable("pwp_lobby.msg.map_vote_hint").withStyle(ChatFormatting.GRAY));
+        // одна строка: что идёт и где голосовать (варианты — в меню; раньше в чат шёл весь список слоёв)
+        LobbyMod.serverBroadcast(Component.translatable("pwp_lobby.msg.map_vote_hint", LobbyMod.lobbyKey())
+                .withStyle(ChatFormatting.GRAY));
         LobbyMod.broadcastLobbyState();
         log.info("Voting started: {} layers, {} seconds", layers.size(), voteDurationSec);
         return null;
@@ -139,25 +127,29 @@ public class VotingManager {
         return out;
     }
 
-    /** Голос за слой; {@code idOrMap} — id слоя или имя карты (старое {@code /votemap}: первый слой карты). */
-    public static boolean vote(UUID playerUuid, String idOrMap) {
-        if (!active || finished) return false;
+    /**
+     * Голос за слой; {@code idOrMap} — id слоя или имя карты (старое {@code /votemap}: первый слой карты). null —
+     * принят, иначе ключ причины отказа (игроку — {@code PlayerFeedback.deny}).
+     */
+    public static String vote(UUID playerUuid, String idOrMap) {
+        if (!active || finished) return "pwp_lobby.msg.cmd.vote_inactive";
         String mapName = resolve(idOrMap);
-        if (mapName == null) return false;
+        if (mapName == null) return "pwp_lobby.msg.cmd.vote_unknown";
         String current = votes.get(playerUuid);
-        if (mapName.equals(current)) return false;
+        if (mapName.equals(current)) return "pwp_lobby.msg.cmd.vote_same";
         votes.put(playerUuid, mapName);
         com.pwp.coreserver.metrics.FunnelEvents.record(playerUuid, com.pwp.api.progress.Funnel.Step.VOTE);
         LobbyMod.noteVote(playerUuid);
         lastVoteAt = GameClock.realMillis();
-
-        int total = votes.size();
-        int online = MatchAllocator.getLobbyPlayerCount();
-        if (total % 5 == 0 || total == online) {
-            broadcastLeader();
-        }
+        // счёт голосов — в меню лобби и HUD; в чат не пишем (чат лобби — для людей, раньше «лидирует …» каждые
+        // 5 голосов и каждые 20 с)
         LobbyMod.broadcastLobbyState();
-        return true;
+        return null;
+    }
+
+    /** Игрок вышел из лобби — его голос больше не в счёт (раньше оставался и решал исход, сбивал «все проголосовали»). */
+    public static void removeVoter(UUID playerUuid) {
+        if (votes.remove(playerUuid) != null) LobbyMod.broadcastLobbyState();
     }
 
     /** id предложенного слоя по id или по имени карты; null — такого варианта нет. */
@@ -196,50 +188,15 @@ public class VotingManager {
             accelerated = true;
             voteStartTime = now - (voteDurationSec - left) * 1000L;
             remaining = left;
-            LobbyMod.broadcastPwp(ChatFormatting.WHITE, "pwp_lobby.msg.almost_all_voted", remaining);
             LobbyMod.broadcastLobbyState();
             log.info("90% threshold reached, vote accelerated to {}s remaining", left);
         }
 
-        if (remaining != lastBroadcastedRemaining && now - lastTimerBroadcast > 1000) {
-            // в чат — только 60 и 30 с: таймер всегда виден в меню лобби и в HUD (раньше спам «5с, 4с, 3с…»)
-            if (com.pwp.api.lobby.VotePhases.announceRemaining(remaining)) {
-                if (remaining > 0) {
-                    LobbyMod.broadcastPwp(ChatFormatting.WHITE, "pwp_lobby.msg.map_vote_ends_in", remaining);
-                }
-                lastTimerBroadcast = now;
-                lastBroadcastedRemaining = remaining;
-            }
-        }
-
-        if (now - lastLeaderBroadcast > 20000 && votes.size() >= 2) {
-            broadcastLeader();
-            lastLeaderBroadcast = now;
-        }
+        // таймер — в меню лобби и в HUD; в чат не пишем (раньше «закончится через 60/30 с»)
 
         if (elapsed >= voteDurationSec * 1000L) {
             finishVoting();
         }
-    }
-
-    private static void broadcastLeader() {
-        if (!active || votes.isEmpty()) return;
-        Map<String, Integer> counts = getVoteCounts();
-        String leader = counts.entrySet().stream()
-                .max(Map.Entry.comparingByValue())
-                .map(Map.Entry::getKey)
-                .orElse(null);
-        if (leader == null) return;
-        int total = votes.size();
-        int online = MatchAllocator.getLobbyPlayerCount();
-        Component stats = LobbyMod.voteList(
-                counts.entrySet().stream()
-                        .sorted(Map.Entry.<String, Integer>comparingByValue().reversed())
-                        .limit(3)
-                        .toList(),
-                0,
-                VotingManager::offeredName);
-        LobbyMod.broadcastPwp(ChatFormatting.WHITE, "pwp_lobby.msg.vote_stats", stats, total, online);
     }
 
     private static void finishVoting() {
@@ -248,22 +205,10 @@ public class VotingManager {
         active = false;
 
         Map<String, Integer> counts = getVoteCounts();
-        int total = votes.size();
 
-        if (!counts.isEmpty()) {
-            Component results = LobbyMod.voteList(
-                    counts.entrySet().stream()
-                            .sorted(Map.Entry.<String, Integer>comparingByValue()
-                                    .reversed())
-                            .toList(),
-                    total,
-                    VotingManager::offeredName);
-            LobbyMod.broadcastPwp(ChatFormatting.WHITE, "pwp_lobby.msg.map_vote_results", results);
-        }
-
-        // ничья — раньше предложенный слой, без голосов — первый (LayerPool.winner)
-        winner = com.pwp.api.match.layer.LayerPool.winner(
-                counts, offered.stream().map(com.pwp.api.match.layer.Layer::id).toList());
+        // итоги по вариантам — в меню лобби; в чат — только «Следующий бой: …»
+        // ничья — жребий среди лидеров, без голосов — первый предложенный (VoteTally)
+        winner = com.pwp.api.lobby.VoteTally.winner(counts, offeredIds(), new Random());
         com.pwp.api.match.layer.Layer layer = com.pwp.api.match.layer.LayerPool.find(offered, winner);
 
         if (layer != null) {
@@ -280,11 +225,11 @@ public class VotingManager {
     }
 
     public static Map<String, Integer> getVoteCounts() {
-        Map<String, Integer> counts = new HashMap<>();
-        for (String vote : votes.values()) {
-            counts.merge(vote, 1, Integer::sum);
-        }
-        return counts;
+        return com.pwp.api.lobby.VoteTally.count(votes.values(), offeredIds());
+    }
+
+    private static List<String> offeredIds() {
+        return offered.stream().map(com.pwp.api.match.layer.Layer::id).toList();
     }
 
     /** Подпись варианта по id слоя (в чате — «Такмачка · RAAS · Рассвет», не id). */
@@ -301,7 +246,6 @@ public class VotingManager {
         votes.clear();
         voteStartTime = 0;
         winner = null;
-        lastBroadcastedRemaining = -1;
         LobbyMod.broadcastLobbyState();
     }
 
@@ -333,12 +277,8 @@ public class VotingManager {
         return (int) votes.values().stream().filter(v -> v.equals(layerId)).count();
     }
 
+    /** Лидер голосования (id слоя): единственный; ничья или голосов нет — null (экран не обещает не того). */
     public static String getLeadingMap() {
-        if (votes.isEmpty()) return null;
-        Map<String, Integer> counts = getVoteCounts();
-        return counts.entrySet().stream()
-                .max(Map.Entry.comparingByValue())
-                .map(Map.Entry::getKey)
-                .orElse(null);
+        return com.pwp.api.lobby.VoteTally.leader(getVoteCounts(), offeredIds());
     }
 }

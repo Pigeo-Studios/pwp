@@ -428,6 +428,26 @@ public class VoteTabRenderer implements LobbyTabView {
         }
     }
 
+    /**
+     * Индекс варианта-лидера голосования за слой: сервер шлёт id слоя ({@code VotingManager.getLeadingMap}), старый
+     * сервер и фикстуры — имя карты. Нет лидера (ничья, голосов нет) — -1.
+     */
+    static int leadingIndex(LobbyStatePacket st) {
+        if (st == null || !notBlank(st.leadingName)) return -1;
+        int i = indexOf(st.layerIds, st.leadingName);
+        if (i < 0) i = indexOf(st.mapDisplayNames, st.leadingName);
+        if (i < 0) i = indexOf(st.mapNames, st.leadingName);
+        return i;
+    }
+
+    /** Лидер голосования за слой словами (имя карты, не id слоя); нет лидера — null. */
+    static String leadingMapName(LobbyStatePacket st) {
+        int i = leadingIndex(st);
+        if (i < 0) return null;
+        String n = at(st.mapDisplayNames, i);
+        return notBlank(n) ? n : at(st.mapNames, i);
+    }
+
     /** Подпись режима с сервера (id или англ. имя) → перевод {@code pwp_core.mode.<id>}; не нашли — как есть. */
     static String modeLabel(String raw) {
         if (raw == null || raw.isBlank()) return "";
@@ -729,8 +749,7 @@ public class VoteTabRenderer implements LobbyTabView {
                     : state == SlotState.DONE
                             ? Math.max(indexOf(st.mapNames, st.resultMap), indexOf(st.mapDisplayNames, st.resultMap))
                             : -1;
-            if (now && idx < 0) idx = indexOf(st.mapDisplayNames, st.leadingName);
-            if (now && idx < 0) idx = argmax(st.voteCounts);
+            if (now && idx < 0) idx = leadingIndex(st);
             if (idx >= 0) {
                 String n = at(st.mapDisplayNames, idx);
                 value = Component.literal(notBlank(n) ? n : at(st.mapNames, idx));
@@ -740,7 +759,7 @@ public class VoteTabRenderer implements LobbyTabView {
             }
         } else if (which == 1) {
             if (now) {
-                int idx = votMode >= 0 ? votMode : argmax(st.modeVoteCounts);
+                int idx = votMode >= 0 ? votMode : uniqueMax(st.modeVoteCounts);
                 modeId = at(st.modeNames, idx);
             } else if (state == SlotState.DONE) {
                 modeId = st.resultMode;
@@ -751,8 +770,8 @@ public class VoteTabRenderer implements LobbyTabView {
                 f1 = at(st.team1Factions, votF1);
                 f2 = at(st.team2Factions, votF2);
             } else if (now) {
-                f1 = at(st.team1Factions, argmax(st.team1Votes));
-                f2 = at(st.team2Factions, argmax(st.team2Votes));
+                f1 = at(st.team1Factions, uniqueMax(st.team1Votes));
+                f2 = at(st.team2Factions, uniqueMax(st.team2Votes));
             } else if (state == SlotState.DONE) {
                 f1 = st.resultF1;
                 f2 = st.resultF2;
@@ -764,10 +783,13 @@ public class VoteTabRenderer implements LobbyTabView {
         if (next) {
             detail = Component.translatable("pwp_core.lobby.sheet.next");
         } else if (now) {
+            // голоса есть, а лидера нет — ничья: сервер тянет жребий среди лидеров (VoteTally)
             detail = Component.translatable(
                     mine
                             ? "pwp_core.lobby.sheet.mine"
-                            : value != null ? "pwp_core.lobby.sheet.leading" : "pwp_core.lobby.sheet.pick");
+                            : value != null
+                                    ? "pwp_core.lobby.sheet.leading"
+                                    : st.totalVotes > 0 ? "pwp_core.lobby.sheet.tie" : "pwp_core.lobby.sheet.pick");
             detailColor = mine ? Colors.TEXT_ACCENT : PWPTheme.Text.MUTED;
         } else {
             detail = Component.translatable("pwp_core.lobby.sheet.done");
@@ -848,11 +870,24 @@ public class VoteTabRenderer implements LobbyTabView {
         return -1;
     }
 
-    private static int argmax(int[] a) {
+    /**
+     * Единственный вариант с наибольшим (ненулевым) числом голосов; ничья или голосов нет — -1: на ничьей сервер
+     * тянет жребий ({@code VoteTally}), и экран не должен называть лидером первого по списку.
+     */
+    private static int uniqueMax(int[] a) {
         int best = -1;
+        boolean tie = false;
         if (a == null) return best;
-        for (int i = 0; i < a.length; i++) if (best < 0 || a[i] > a[best]) best = i;
-        return best;
+        for (int i = 0; i < a.length; i++) {
+            if (a[i] <= 0) continue;
+            if (best < 0 || a[i] > a[best]) {
+                best = i;
+                tie = false;
+            } else if (a[i] == a[best]) {
+                tie = true;
+            }
+        }
+        return tie ? -1 : best;
     }
 
     /** Мой голос в текущей фазе словами (карта / режим / «сторона против стороны»); не голосовал — null. */

@@ -47,9 +47,6 @@ public class LobbyMod {
     /** Слой цикла (выбран голосованием или админом); null — карта выбрана мимо слоёв (старый форс-старт). */
     private static com.pwp.api.match.layer.Layer pendingLayer = null;
 
-    private static long modeVoteLastTimerBroadcast = 0;
-    private static int modeVoteLastBroadcastedRemaining = -1;
-
     // Режимы голосования — из реестра GameModes (этап 7 ROADMAP): AAS/Invasion/RAAS + объявленные картой в modes
     // map_config («Микро», «Стрельбище»); «Стычки» в голосовании нет, «Разминку» ставит сидинг (1–5 игроков)
     private static String[] MODE_NAMES = {"aas", "invasion"};
@@ -588,29 +585,34 @@ public class LobbyMod {
         if (isMatchServer) return;
 
         String uuid = player.getStringUUID();
-        String name = player.getScoreboardName();
 
         MatchAllocator.playerJoined(uuid);
         com.pwp.lobby.party.PartyService.onJoin(player);
         // воронка (этап 7): вход в лобби — начало новой сессии игрока (болванчиков record() пропускает)
         com.pwp.coreserver.metrics.FunnelEvents.newSession(player.getUUID());
         com.pwp.coreserver.metrics.FunnelEvents.record(player.getUUID(), com.pwp.api.progress.Funnel.Step.LOBBY);
-        int online = MatchAllocator.getLobbyPlayerCount();
-
-        if (!com.pwp.api.bot.Bots.isBot(player)) {
-            broadcastPwp(ChatFormatting.WHITE, "pwp_lobby.msg.player_joined", name, online);
-        }
+        // «X зашёл в лобби» всем — убрано: после матча вся толпа возвращается разом, чат заливало (онлайн — в меню)
 
         // Сразу отправляем актуальное состояние новому игроку
         sendLobbyStateToPlayer(player);
         broadcastLobbyState();
 
+        // идущее голосование — только вошедшему (раньше каждый вход писал всем «идёт голосование» в чат)
         if (VotingManager.isActive()) {
-            broadcastPwp(ChatFormatting.GRAY, "pwp_lobby.msg.map_vote_running", VotingManager.getRemainingSeconds());
+            player.sendSystemMessage(pwpMsg(
+                    ChatFormatting.GRAY,
+                    "pwp_lobby.msg.map_vote_running",
+                    VotingManager.getRemainingSeconds(),
+                    lobbyKey()));
         } else if (modeVoteActive) {
-            broadcastPwp(ChatFormatting.GRAY, "pwp_lobby.msg.mode_vote_running", getModeVoteRemainingSeconds());
+            player.sendSystemMessage(pwpMsg(
+                    ChatFormatting.GRAY, "pwp_lobby.msg.mode_vote_running", getModeVoteRemainingSeconds(), lobbyKey()));
         } else if (FactionVotingManager.isActive()) {
-            broadcastPwp(ChatFormatting.GRAY, "pwp_lobby.msg.faction_vote_running");
+            player.sendSystemMessage(pwpMsg(
+                    ChatFormatting.GRAY,
+                    "pwp_lobby.msg.faction_vote_running",
+                    FactionVotingManager.getRemainingSeconds(),
+                    lobbyKey()));
         }
 
         // Автозапуск голосования: автостарт + свободное лобби + minPlayers (раньше minPlayers тут не
@@ -621,9 +623,21 @@ public class LobbyMod {
         }
     }
 
+    /** Клавиша меню лобби у игрока ({@code LobbyHud.LOBBY_KEY}) — клиент сам подставит свою привязку. */
+    public static Component lobbyKey() {
+        return Component.keybind("key.pwp_core.lobby_menu").withStyle(ChatFormatting.YELLOW);
+    }
+
     @SubscribeEvent
     public void onPlayerLeave(PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
+            // голос вышедшего не в счёт: раньше он решал исход и сбивал «проголосовали все» (досрочный конец без
+            // тех, кто ещё не голосовал)
+            UUID id = player.getUUID();
+            VotingManager.removeVoter(id);
+            modeVotes.remove(id);
+            FactionVotingManager.removeVoter(id);
+            CYCLE_VOTERS.remove(id);
             MatchAllocator.playerLeft(player.getStringUUID());
             com.pwp.lobby.party.PartyService.onLeave(player);
             broadcastLobbyState();
@@ -1016,6 +1030,8 @@ public class LobbyMod {
                     return Command.SINGLE_SUCCESS;
                 }));
 
+        // голоса приходят из меню лобби (клик по карточке шлёт команду) и вручную: ответ — плашкой над хотбаром
+        // (PlayerFeedback), не строкой чата на каждый клик; отказ — с причиной
         dispatcher.register(Commands.literal("votemap")
                 .then(Commands.argument("name", com.mojang.brigadier.arguments.StringArgumentType.word())
                         .suggests((ctx, builder) -> {
@@ -1026,28 +1042,9 @@ public class LobbyMod {
                         })
                         .executes(ctx -> {
                             String mapName = ctx.getArgument("name", String.class);
-                            if (MapRegistry.get(mapName) == null) {
-                                ctx.getSource()
-                                        .sendFailure(Component.translatable("pwp_lobby.msg.cmd.unknown_map", mapName));
-                                return 0;
-                            }
-                            if (!VotingManager.isActive()) {
-                                ctx.getSource().sendFailure(Component.translatable("pwp_lobby.msg.cmd.vote_inactive"));
-                                return 0;
-                            }
                             ServerPlayer player = ctx.getSource().getPlayerOrException();
-                            if (!VotingManager.vote(player.getUUID(), mapName)) {
-                                ctx.getSource()
-                                        .sendFailure(Component.translatable("pwp_lobby.msg.cmd.vote_rejected")
-                                                .withStyle(ChatFormatting.RED));
-                                return 0;
-                            }
-                            ctx.getSource()
-                                    .sendSuccess(
-                                            () -> Component.translatable("pwp_lobby.msg.cmd.voted_for", mapName)
-                                                    .withStyle(ChatFormatting.GREEN),
-                                            false);
-                            return Command.SINGLE_SUCCESS;
+                            return voteReply(
+                                    player, VotingManager.vote(player.getUUID(), mapName), layerLabel(mapName));
                         })));
 
         // голос за слой (клиент шлёт из карточки голосования; /votemap <карта> — голос за первый слой карты)
@@ -1059,26 +1056,8 @@ public class LobbyMod {
                         })
                         .executes(ctx -> {
                             String id = ctx.getArgument("id", String.class);
-                            if (!VotingManager.isActive()) {
-                                ctx.getSource().sendFailure(Component.translatable("pwp_lobby.msg.cmd.vote_inactive"));
-                                return 0;
-                            }
                             ServerPlayer player = ctx.getSource().getPlayerOrException();
-                            if (!VotingManager.vote(player.getUUID(), id)) {
-                                ctx.getSource()
-                                        .sendFailure(Component.translatable("pwp_lobby.msg.cmd.vote_rejected")
-                                                .withStyle(ChatFormatting.RED));
-                                return 0;
-                            }
-                            var layer = com.pwp.api.match.layer.LayerPool.find(VotingManager.getOffered(), id);
-                            ctx.getSource()
-                                    .sendSuccess(
-                                            () -> Component.translatable(
-                                                            "pwp_lobby.msg.cmd.voted_for",
-                                                            layer != null ? VotingManager.layerName(layer) : id)
-                                                    .withStyle(ChatFormatting.GREEN),
-                                            false);
-                            return Command.SINGLE_SUCCESS;
+                            return voteReply(player, VotingManager.vote(player.getUUID(), id), layerLabel(id));
                         })));
 
         dispatcher.register(Commands.literal("votemode")
@@ -1091,19 +1070,8 @@ public class LobbyMod {
                         })
                         .executes(ctx -> {
                             String modeName = ctx.getArgument("mode", String.class);
-                            if (!modeVoteActive) {
-                                ctx.getSource()
-                                        .sendFailure(Component.translatable("pwp_lobby.msg.cmd.mode_vote_inactive"));
-                                return 0;
-                            }
                             ServerPlayer player = ctx.getSource().getPlayerOrException();
-                            voteMode(player.getUUID(), modeName);
-                            ctx.getSource()
-                                    .sendSuccess(
-                                            () -> Component.translatable("pwp_lobby.msg.cmd.voted_for", modeName)
-                                                    .withStyle(ChatFormatting.GREEN),
-                                            false);
-                            return Command.SINGLE_SUCCESS;
+                            return voteReply(player, voteMode(player.getUUID(), modeName), modeName(modeName));
                         })));
 
         dispatcher.register(Commands.literal("votefaction")
@@ -1112,22 +1080,38 @@ public class LobbyMod {
                                 .executes(ctx -> {
                                     String blue = ctx.getArgument("blue", String.class);
                                     String red = ctx.getArgument("red", String.class);
-                                    if (!FactionVotingManager.isActive()) {
-                                        ctx.getSource()
-                                                .sendFailure(Component.translatable(
-                                                        "pwp_lobby.msg.cmd.faction_vote_inactive"));
-                                        return 0;
-                                    }
                                     ServerPlayer player = ctx.getSource().getPlayerOrException();
-                                    FactionVotingManager.vote(player.getUUID(), blue, red);
-                                    ctx.getSource()
-                                            .sendSuccess(
-                                                    () -> Component.translatable(
-                                                                    "pwp_lobby.msg.cmd.voted_for_factions", blue, red)
-                                                            .withStyle(ChatFormatting.GREEN),
-                                                    false);
-                                    return Command.SINGLE_SUCCESS;
+                                    return voteReply(
+                                            player,
+                                            FactionVotingManager.vote(player.getUUID(), blue, red),
+                                            Component.translatable(
+                                                    "pwp_core.lobby.versus", factionName(blue), factionName(red)));
                                 }))));
+    }
+
+    /** Ответ на голос плашкой: принят — «Ваш голос: …», нет — причина. */
+    private static int voteReply(ServerPlayer player, String err, Component choice) {
+        if (err != null) {
+            com.pwp.api.util.PlayerFeedback.deny(player, err);
+            return 0;
+        }
+        com.pwp.api.util.PlayerFeedback.info(player, "pwp_lobby.msg.cmd.voted_for", choice);
+        return Command.SINGLE_SUCCESS;
+    }
+
+    /** Подпись варианта голосования за слой по id слоя или имени карты. */
+    private static Component layerLabel(String idOrMap) {
+        for (var l : VotingManager.getOffered()) {
+            if (l.id().equalsIgnoreCase(idOrMap) || l.map().equalsIgnoreCase(idOrMap)) {
+                return VotingManager.layerName(l);
+            }
+        }
+        return Component.literal(idOrMap);
+    }
+
+    /** Имя фракции игроку ({@code pwp_core.faction.<id>}, нет ключа — id). */
+    private static Component factionName(String id) {
+        return Component.translatableWithFallback("pwp_core.faction." + id, id);
     }
 
     /**
@@ -1204,27 +1188,6 @@ public class LobbyMod {
         return Command.SINGLE_SUCCESS;
     }
 
-    /** Список «имя (N гол.[, P%])» через « | » для итогов голосований; total <= 0 — без процентов. */
-    public static MutableComponent voteList(List<Map.Entry<String, Integer>> entries, int total) {
-        return voteList(entries, total, Component::literal);
-    }
-
-    /** Список голосов «вариант N (x%) | …»; {@code name} — подпись варианта (слой — по частям, не id). */
-    public static MutableComponent voteList(
-            List<Map.Entry<String, Integer>> entries, int total, java.util.function.Function<String, Component> name) {
-        MutableComponent out = Component.empty();
-        for (int i = 0; i < entries.size(); i++) {
-            Map.Entry<String, Integer> e = entries.get(i);
-            if (i > 0) out.append(Component.literal(" | ").withStyle(ChatFormatting.DARK_GRAY));
-            out.append(name.apply(e.getKey()).copy().append(" ").withStyle(ChatFormatting.YELLOW));
-            Component cnt = total > 0
-                    ? Component.translatable("pwp_lobby.msg.vote.count_pct", e.getValue(), e.getValue() * 100 / total)
-                    : Component.translatable("pwp_lobby.msg.vote.count", e.getValue());
-            out.append(cnt.copy().withStyle(ChatFormatting.GRAY));
-        }
-        return out;
-    }
-
     /**
      * Слой выбран (голосованием, ротацией или админом): карта и режим известны — сервер поднимается сразу, фаза
      * режима пропускается (один вариант), стороны — голосованием или закреплены слоем. null — цикл продолжается.
@@ -1286,8 +1249,6 @@ public class LobbyMod {
         modeVoteWinner = null;
         modeVotes.clear();
         modeVoteStartTime = GameClock.realMillis();
-        modeVoteLastTimerBroadcast = 0;
-        modeVoteLastBroadcastedRemaining = -1;
 
         if (MODE_NAMES.length == 1) {
             // один режим (сидинг: «Разминка»/«Микро») — голосовать не за что, как с одной картой
@@ -1298,27 +1259,22 @@ public class LobbyMod {
 
         String modeList = String.join(", ", MODE_DISPLAY_NAMES);
         broadcastPwp(ChatFormatting.WHITE, "pwp_lobby.msg.mode_vote_started", modeList);
-        serverBroadcast(Component.translatable("pwp_lobby.msg.mode_vote_hint").withStyle(ChatFormatting.GRAY));
+        serverBroadcast(Component.translatable("pwp_lobby.msg.mode_vote_hint", lobbyKey())
+                .withStyle(ChatFormatting.GRAY));
         broadcastLobbyState();
     }
 
-    public static void voteMode(UUID playerUuid, String modeName) {
-        if (!modeVoteActive || modeVoteFinished) return;
-        boolean valid = false;
-        for (String m : MODE_NAMES) {
-            if (m.equals(modeName)) {
-                valid = true;
-                break;
-            }
-        }
-        if (!valid) return;
-        String current = modeVotes.get(playerUuid);
-        if (modeName.equals(current)) return;
+    /** Голос за режим; null — принят, иначе ключ причины отказа. */
+    public static String voteMode(UUID playerUuid, String modeName) {
+        if (!modeVoteActive || modeVoteFinished) return "pwp_lobby.msg.cmd.mode_vote_inactive";
+        if (!Arrays.asList(MODE_NAMES).contains(modeName)) return "pwp_lobby.msg.cmd.vote_unknown";
+        if (modeName.equals(modeVotes.get(playerUuid))) return "pwp_lobby.msg.cmd.vote_same";
         modeVotes.put(playerUuid, modeName);
         com.pwp.coreserver.metrics.FunnelEvents.record(playerUuid, com.pwp.api.progress.Funnel.Step.VOTE);
         noteVote(playerUuid);
         modeLastVoteAt = GameClock.realMillis();
         broadcastLobbyState();
+        return null;
     }
 
     private static long modeLastVoteAt;
@@ -1335,17 +1291,7 @@ public class LobbyMod {
         long elapsed = now - modeVoteStartTime;
         int remaining = modeVoteDurationSec - (int) (elapsed / 1000);
 
-        if (remaining != modeVoteLastBroadcastedRemaining && now - modeVoteLastTimerBroadcast > 1000) {
-            // в чат — только 60 и 30 с: таймер всегда виден в меню лобби и в HUD (раньше спам «5с, 4с, 3с…»)
-            if (com.pwp.api.lobby.VotePhases.announceRemaining(remaining)) {
-                if (remaining > 0) {
-                    broadcastPwp(ChatFormatting.WHITE, "pwp_lobby.msg.mode_vote_ends_in", remaining);
-                }
-                modeVoteLastTimerBroadcast = now;
-                modeVoteLastBroadcastedRemaining = remaining;
-            }
-        }
-
+        // таймер — в меню лобби и в HUD; в чат не пишем
         if (elapsed >= modeVoteDurationSec * 1000L) {
             finishModeVote();
         }
@@ -1356,25 +1302,19 @@ public class LobbyMod {
         modeVoteFinished = true;
         modeVoteActive = false;
 
-        Map<String, Integer> counts = new HashMap<>();
-        for (String vote : modeVotes.values()) {
-            counts.merge(vote, 1, Integer::sum);
-        }
+        List<String> offeredModes = Arrays.asList(MODE_NAMES);
+        Map<String, Integer> counts = com.pwp.api.lobby.VoteTally.count(modeVotes.values(), offeredModes);
 
-        if (!counts.isEmpty()) {
-            MutableComponent results = voteList(
-                    counts.entrySet().stream()
-                            .sorted(Map.Entry.<String, Integer>comparingByValue()
-                                    .reversed())
-                            .toList(),
-                    0);
-            broadcastPwp(ChatFormatting.WHITE, "pwp_lobby.msg.mode_vote_results", results);
-        }
+        // один режим (слой, сидинг) — голосования не было: строки «итоги режима» и «режим: …» в чате не нужны,
+        // слой уже объявлен строкой «Следующий бой: …»
+        boolean voted = MODE_NAMES.length > 1;
+        // итоги по вариантам — в меню лобби; в чат — только победитель
+        // ничья — жребий среди лидеров; без голосов — первый предложенный режим (раньше всегда AAS)
+        modeVoteWinner = com.pwp.api.lobby.VoteTally.winner(counts, offeredModes, new Random());
+        if (modeVoteWinner == null) modeVoteWinner = "aas";
 
-        // без голосов — первый предложенный режим (раньше всегда AAS, даже если его не предлагали)
-        modeVoteWinner = com.pwp.api.lobby.VotePhases.modeWinner(counts, Arrays.asList(MODE_NAMES));
-
-        broadcastPwp(ChatFormatting.GREEN, "pwp_lobby.msg.mode_winner", modeVoteWinner.toUpperCase());
+        // имя режима, не id (раньше в чат шло «MICRO» вместо «Плацдарм»)
+        if (voted) broadcastPwp(ChatFormatting.GREEN, "pwp_lobby.msg.mode_winner", modeName(modeVoteWinner));
         recordResult("MODE", modeVoteWinner, counts.getOrDefault(modeVoteWinner, 0));
         broadcastLobbyState();
 
@@ -1467,9 +1407,8 @@ public class LobbyMod {
         if (own != null && (patternIndex < 0 || !own.equalsIgnoreCase(patternNames.get(patternIndex)))) {
             log.warn("Mode {}: pattern '{}' not found in {}", modeId, own, map.name);
         }
-        if (patternIndex >= 0) {
-            broadcastPwp(ChatFormatting.GRAY, "pwp_lobby.msg.pattern_chosen", patternNames.get(patternIndex));
-        }
+        // раскладка точек игроку не нужна в чате (увидит на карте) — только в лог
+        if (patternIndex >= 0) log.info("Pattern: {}", patternNames.get(patternIndex));
 
         String err = MatchAllocator.startMatch(
                 map,
@@ -1519,6 +1458,11 @@ public class LobbyMod {
         }
         broadcastLobbyState();
         return any;
+    }
+
+    /** Имя режима игроку (клиент переводит {@code pwp_core.mode.<id>}; нет ключа — id крупно). */
+    static Component modeName(String id) {
+        return Component.translatableWithFallback("pwp_core.mode." + id, id.toUpperCase(java.util.Locale.ROOT));
     }
 
     /** Режимы идущего голосования (сервис болванчиков голосует из них). */

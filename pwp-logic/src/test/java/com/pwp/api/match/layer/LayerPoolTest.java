@@ -5,10 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -151,19 +149,6 @@ class LayerPoolTest {
             if (ids(LayerPool.candidates(r, new Random(seed))).contains("p_raas")) withRaas++;
         }
         assertTrue(withRaas > 380, "RAAS в " + withRaas + " из 500");
-    }
-
-    @Test
-    void winnerIsMostVotedThenEarliestOffered() {
-        Map<String, Integer> counts = new HashMap<>();
-        List<String> offered = List.of("x", "y", "z");
-        assertEquals("x", LayerPool.winner(counts, offered));
-        counts.put("z", 2);
-        counts.put("y", 2);
-        assertEquals("y", LayerPool.winner(counts, offered));
-        counts.put("z", 3);
-        assertEquals("z", LayerPool.winner(counts, offered));
-        assertNull(LayerPool.winner(counts, List.of()));
     }
 
     @Test

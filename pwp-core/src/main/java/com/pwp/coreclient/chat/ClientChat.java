@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.function.BooleanSupplier;
+import net.minecraft.client.GuiMessageTag;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
@@ -50,13 +51,19 @@ public final class ClientChat {
         return ClientClan.state().clan() != null;
     }
 
+    /** В пати и пати работает здесь (лобби) — канал «Пати». */
+    public static boolean hasParty() {
+        var st = com.pwp.coreclient.social.ClientParty.state();
+        return st.lobby() && st.inParty();
+    }
+
     public static List<ChatChannel> available() {
-        return ChatChannel.selectable(hasTeam(), squadProbe.getAsBoolean(), hasClan());
+        return ChatChannel.selectable(hasTeam(), squadProbe.getAsBoolean(), hasParty(), hasClan());
     }
 
     /** Канал, в который сейчас уйдёт строка: выбранный, если он есть, иначе по умолчанию (в бою — команда). */
     public static ChatChannel channel() {
-        return ChatChannel.effective(chosen, hasTeam(), squadProbe.getAsBoolean(), hasClan());
+        return ChatChannel.effective(chosen, hasTeam(), squadProbe.getAsBoolean(), hasParty(), hasClan());
     }
 
     /** Tab: следующий доступный (выбор помнится до выхода из игры). */
@@ -75,7 +82,7 @@ public final class ClientChat {
         return switch (ch) {
             case ALL -> PWPTheme.Text.MUTED;
             case TEAM -> TeamColors.friendly();
-            case SQUAD -> TeamColors.squad();
+            case SQUAD, PARTY -> TeamColors.squad();
             case CLAN -> PWPTheme.Colors.INFO;
             case DM_IN, DM_OUT -> PWPTheme.Colors.ACCENT;
             case STAFF -> PWPTheme.Text.DANGER;
@@ -105,25 +112,54 @@ public final class ClientChat {
         Minecraft mc = Minecraft.getInstance();
         String me = mc.player == null ? "" : mc.player.getGameProfile().getName();
         boolean mention = !line.nick().equalsIgnoreCase(me) && ChatMentions.mentions(line.text(), me);
-        Component c = format(line, mention);
-        mc.gui.getChat().addMessage(c);
-        remember(c);
+        // HUD-чат — «лентой»: канал — цветная полоса строки (метка), без «[КАНАЛ]»; история меню K и деплоя полосы
+        // не рисует — там строка с плашкой канала
+        mc.gui.getChat().addMessage(format(line, mention, false), null, tag(line, mention));
+        remember(format(line, mention, true));
         if (mention) UISound.mention();
     }
 
-    /** Строка чата из пакета (её же собирает галерея {@code core.chat.lines}). */
+    /** Строка чата с плашкой «[КАНАЛ]» — для истории меню K и деплоя. */
     public static Component format(ChatNet.Line line, boolean mention) {
+        return format(line, mention, true);
+    }
+
+    /**
+     * Метка строки HUD-чата: её цвет ванильный чат рисует полосой слева от строки — это и есть канал (вид «лента»,
+     * {@code ChatPanel}); упоминание меня — полоса акцентом. Наведение на полосу в открытом чате — имя канала.
+     */
+    public static GuiMessageTag tag(ChatNet.Line line, boolean mention) {
+        ChatChannel ch = ChatChannel.byId(line.channel());
+        int color = mention ? PWPTheme.Colors.ACCENT : color(ch);
+        return new GuiMessageTag(rgb(color), null, plate(line, ch), "PWP");
+    }
+
+    private static Component plate(ChatNet.Line line, ChatChannel ch) {
+        return (line.flags() & ChatNet.FLAG_DISCORD) != 0
+                ? Component.translatable("pwp_core.chat.channel.clan_ds")
+                : label(ch);
+    }
+
+    /**
+     * Строка чата из пакета (её же собирает галерея {@code core.chat.lines}). {@code withPlate} — с «[КАНАЛ]» и «▌»
+     * упоминания (история); без — для HUD-чата, где канал и упоминание показывает полоса ({@link #tag}).
+     */
+    public static Component format(ChatNet.Line line, boolean mention, boolean withPlate) {
         ChatChannel ch = ChatChannel.byId(line.channel());
         ChatRelation rel = ChatRelation.byId(line.relation());
         int nickColor = nickColor(rel);
         MutableComponent out = Component.empty();
-        if (mention) out.append(Component.literal("▌").withStyle(s -> s.withColor(rgb(PWPTheme.Colors.ACCENT))));
+        if (mention && withPlate) {
+            out.append(Component.literal("▌").withStyle(s -> s.withColor(rgb(PWPTheme.Colors.ACCENT))));
+        }
         out.append(AvatarIcon.of(Avatar.parse(line.avatar()), nickColor));
         out.append(" ");
-        Component plate = (line.flags() & ChatNet.FLAG_DISCORD) != 0
-                ? Component.translatable("pwp_core.chat.channel.clan_ds")
-                : label(ch);
-        out.append(Component.literal("[").append(plate).append("] ").withStyle(s -> s.withColor(rgb(color(ch)))));
+        if (withPlate) {
+            out.append(Component.literal("[")
+                    .append(plate(line, ch))
+                    .append("] ")
+                    .withStyle(s -> s.withColor(rgb(color(ch)))));
+        }
         if (!line.tag().isEmpty()) {
             out.append(tag(TagStyle.parse(line.tagStyle(), 0xFFFFFF), line.tag()));
             out.append(" ");
@@ -139,7 +175,9 @@ public final class ClientChat {
         // откуда строка, если не из игры (волна 3Б): «· сайт», «· лаунчер»
         String from = (line.flags() & ChatNet.FLAG_SITE) != 0
                 ? "site"
-                : (line.flags() & ChatNet.FLAG_LAUNCHER) != 0 ? "launcher" : null;
+                : (line.flags() & ChatNet.FLAG_LAUNCHER) != 0
+                        ? "launcher"
+                        : !withPlate && (line.flags() & ChatNet.FLAG_DISCORD) != 0 ? "discord" : null;
         if (from != null)
             out.append(Component.literal(" · ")
                     .append(Component.translatable("pwp_core.chat.from." + from))

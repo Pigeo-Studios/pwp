@@ -4,6 +4,7 @@ import com.pwp.api.chat.ChatChannel;
 import com.pwp.coreclient.gui.theme.PWPTheme;
 import com.pwp.coreclient.mixin.ChatScreenAccessor;
 import com.pwp.coreclient.social.ClientClan;
+import com.pwp.coreclient.ui.hud.ChatPanel;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -45,15 +46,54 @@ public final class ChatInputHooks {
         if (input == null) return;
         int pw = plateWidth(Minecraft.getInstance().font);
         input.setX(4 + pw);
-        input.setWidth(cs.width - 4 - pw);
+        // поле — шириной с чат (вид «лента», ChatPanel), подсказка «Tab — канал» справа в той же строке
+        Font font = Minecraft.getInstance().font;
+        Component hint = tabHint(font, inputRight(cs.width) - 4 - pw);
+        int hintW = hint == null ? 0 : font.width(hint) + 8;
+        input.setWidth(Math.max(40, inputRight(cs.width) - 4 - pw - hintW));
         // клан канала ещё не знаем (экран «Клан» не открывали) — спросить, к следующему Tab он будет
         if (!ClientClan.state().loaded()) ClientClan.request();
+    }
+
+    /** Правый край строки ввода: ширина чата на экране ({@link ChatPanel#inputRight}). */
+    public static int inputRight(int screenW) {
+        var chat = Minecraft.getInstance().gui.getChat();
+        int w = (int) Math.ceil(chat.getWidth() * chat.getScale());
+        return ChatPanel.inputRight(w, screenW, 160);
+    }
+
+    /** Фон строки ввода — тон панели чата. */
+    public static int inputBackground() {
+        return ChatPanel.INPUT_ALPHA << 24 | ChatPanel.TONE;
+    }
+
+    /** Подсказка Tab по ширине строки ввода ({@link ChatPanel#tabHint}): полная, «Tab» или никакой (null). */
+    private static Component tabHint(Font font, int space) {
+        Component full = Component.translatable("pwp_core.chat.tab_hint");
+        Component brief = Component.translatable("pwp_core.chat.tab_hint_short");
+        return switch (ChatPanel.tabHint(space, font.width(full) + 8, font.width(brief) + 8)) {
+            case FULL -> full;
+            case SHORT -> brief;
+            case NONE -> null;
+        };
     }
 
     @SubscribeEvent
     public static void onRender(ScreenEvent.Render.Post e) {
         if (!(e.getScreen() instanceof ChatScreen cs)) return;
-        drawPlate(e.getGuiGraphics(), Minecraft.getInstance().font, cs.height, ClientChat.channel());
+        GuiGraphics g = e.getGuiGraphics();
+        Font font = Minecraft.getInstance().font;
+        ChatChannel ch = ClientChat.channel();
+        int right = inputRight(cs.width);
+        // полоса канала под всей строкой ввода — тем же цветом, что полоса строк этого канала
+        g.fill(2, cs.height - 3, right, cs.height - 2, ClientChat.color(ch) | 0xFF000000);
+        drawPlate(g, font, cs.height, ch);
+        Component hint = tabHint(font, right - 4 - plateWidth(font));
+        // строка с «/» — команда: Tab там ванильный, подсказку не показываем
+        EditBox input = ((ChatScreenAccessor) cs).pwp$input();
+        if (hint != null && (input == null || ChatChannel.tabSwitches(input.getValue()))) {
+            g.drawString(font, hint, right - font.width(hint) - 4, cs.height - 11, PWPTheme.Text.MUTED, false);
+        }
     }
 
     /** Плашка канала у низа экрана (её же рисует галерея {@code core.chat.input}). */

@@ -464,7 +464,6 @@ public class MatchAllocator {
         if (cycleMatch != null && cycleMap != null && cycleMap.name.equals(map.name) && !cycle.delivered()) {
             cycleSettings = s;
             applySettingsToInfo(cycleMatch, s);
-            LobbyMod.broadcastPwp(ChatFormatting.WHITE, "pwp_lobby.msg.settings_chosen", blueFaction, redFaction, mode);
             LobbyMod.broadcastLobbyState();
             return null; // доставка — на ближайшем шаге цикла (DELIVER_SETTINGS)
         }
@@ -764,7 +763,7 @@ public class MatchAllocator {
                 log.error("Failed to write stop signal for match {}: {}", serverId, e.getMessage());
             }
         }
-        LobbyMod.broadcastPwp(ChatFormatting.WHITE, "pwp_lobby.msg.match_stopping", mi.displayName);
+        // «Остановка матча …» не пишем: следом придёт «Матч … завершён»
         LobbyMod.broadcastLobbyState();
     }
 

@@ -110,9 +110,10 @@ public class PacketRequestAmmo {
                                         }
                                         ResupplyHandler.tryApplyPendingKit(player, data);
                                         if (!player.isCreative()) hub.consumeAmmo(pc);
-                                        player.sendSystemMessage(
+                                        player.displayClientMessage(
                                                 Component.translatable("pwpwarfare.msg.resupply.kit_new", pc)
-                                                        .withStyle(ChatFormatting.GREEN));
+                                                        .withStyle(ChatFormatting.GREEN),
+                                                true);
                                         return;
                                     }
                                     // как в Squad: без кулдауна, цена по роли, частично — если боеприпасов мало
@@ -209,8 +210,10 @@ public class PacketRequestAmmo {
                                 hub.setCooldown(msg.type, cooldownTime);
                             }
 
-                            player.sendSystemMessage(Component.translatable("pwpwarfare.msg.resupply.done", cost)
-                                    .withStyle(ChatFormatting.GREEN));
+                            player.displayClientMessage(
+                                    Component.translatable("pwpwarfare.msg.resupply.done", cost)
+                                            .withStyle(ChatFormatting.GREEN),
+                                    true);
                             player.level().sendBlockUpdated(msg.pos, hub.getBlockState(), hub.getBlockState(), 3);
                         }
                     }

@@ -9,7 +9,10 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Болванчики не оставляют следов: ни playerdata/статистики/достижений на диске, ни «зашёл/вышел» в чате. */
+/**
+ * Болванчики не оставляют следов: ни playerdata/статистики/достижений на диске, ни «зашёл/вышел» в чате. Заодно —
+ * ванильный шум в чате всех ({@link com.pwp.api.chat.ChatNoise}: «зашёл/вышел», «получил достижение»).
+ */
 @Mixin(PlayerList.class)
 public abstract class BotPlayerListMixin {
     @Inject(method = "save", at = @At("HEAD"), cancellable = true)
@@ -22,6 +25,13 @@ public abstract class BotPlayerListMixin {
             at = @At("HEAD"),
             cancellable = true)
     private void pwp$quietBots(Component message, boolean overlay, CallbackInfo ci) {
-        if (Bots.quiet()) ci.cancel();
+        if (Bots.quiet()) {
+            ci.cancel();
+            return;
+        }
+        if (message.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents t
+                && com.pwp.api.chat.ChatNoise.dropBroadcast(t.getKey(), overlay)) {
+            ci.cancel();
+        }
     }
 }

@@ -120,8 +120,10 @@ public class PacketRadioAction {
 
                     if (trySpawnRally(player, currentLevel, team, playerSquad, data)) {
                         playerSquad.nextRallyAvailableTick = currentGameTime + 6000L;
-                        player.sendSystemMessage(Component.translatable("pwpwarfare.msg.radio.rally_deployed")
-                                .withStyle(ChatFormatting.GREEN));
+                        player.displayClientMessage(
+                                Component.translatable("pwpwarfare.msg.radio.rally_deployed")
+                                        .withStyle(ChatFormatting.GREEN),
+                                true);
                     } else {
                         playerSquad.nextRallyAvailableTick = currentGameTime + 300L;
                     }
@@ -255,8 +257,8 @@ public class PacketRadioAction {
             }
             data.setDirty();
             PacketHandler.sendToAllClients(level, data);
-            player.sendSystemMessage(
-                    Component.translatable("pwpwarfare.msg.radio.fob_placed").withStyle(ChatFormatting.GREEN));
+            player.displayClientMessage(
+                    Component.translatable("pwpwarfare.msg.radio.fob_placed").withStyle(ChatFormatting.GREEN), true);
         } else if (actionId == 22) {
             placeBlueprint(
                     level,
@@ -298,10 +300,12 @@ public class PacketRadioAction {
                 tow.setTeam(pTeam);
             }
 
-            player.sendSystemMessage(Component.translatable(
-                            "pwpwarfare.msg.radio.blueprint_placed",
-                            Component.translatable("pwpwarfare.msg.radio.structure." + name))
-                    .withStyle(ChatFormatting.GREEN));
+            player.displayClientMessage(
+                    Component.translatable(
+                                    "pwpwarfare.msg.radio.blueprint_placed",
+                                    Component.translatable("pwpwarfare.msg.radio.structure." + name))
+                            .withStyle(ChatFormatting.GREEN),
+                    true);
         }
     }
 

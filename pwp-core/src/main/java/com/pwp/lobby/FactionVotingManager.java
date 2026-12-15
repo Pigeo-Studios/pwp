@@ -6,6 +6,10 @@ import com.pwp.lobby.maps.MapRegistry;
 import com.pwp.lobby.match.MatchAllocator;
 import java.util.*;
 
+/**
+ * Голосование лобби за стороны: две колонки фракций, голос — по одной в каждой. Колонки и итог — {@link
+ * com.pwp.api.lobby.SideVote} (колонки считаются отдельно, ничья — жребий; вариантов меньше шести — пополам).
+ */
 public class FactionVotingManager {
 
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(FactionVotingManager.class);
@@ -16,6 +20,7 @@ public class FactionVotingManager {
     private static final int durationSec = com.pwp.api.lobby.VotePhases.FACTION_SECONDS;
     private static String mapName;
     private static List<String> availableFactions = new ArrayList<>();
+    private static com.pwp.api.lobby.SideVote.Columns columns = com.pwp.api.lobby.SideVote.columns(List.of());
     private static final Map<UUID, String[]> votes = new HashMap<>();
 
     public static boolean hasVoted(java.util.UUID uuid) {
@@ -26,9 +31,9 @@ public class FactionVotingManager {
         return votes.get(uuid);
     }
 
-    /** Фракции идущего голосования: первые три — за синих, следующие три — за красных. */
-    public static List<String> choices() {
-        return List.copyOf(availableFactions);
+    /** Колонки идущего голосования (сервис болванчиков голосует из них). */
+    public static com.pwp.api.lobby.SideVote.Columns columns() {
+        return columns;
     }
 
     public static boolean isActive() {
@@ -52,24 +57,44 @@ public class FactionVotingManager {
         availableFactions = new ArrayList<>(com.pwp.api.match.layer.FactionRotation.forVote(
                 available, LobbyLayers.reload().factionHistory()));
         Collections.shuffle(availableFactions);
+        columns = com.pwp.api.lobby.SideVote.columns(availableFactions);
         votes.clear();
+        if (!columns.needsVote()) {
+            // по одному варианту в колонке — голосовать не за что, как с одной картой или режимом
+            log.info("Faction vote skipped: {} vs {}", columns.team1(), columns.team2());
+            finishFactionVote();
+            return;
+        }
         LobbyMod.broadcastLobbyState();
-        LobbyMod.broadcastPwp(net.minecraft.ChatFormatting.WHITE, "pwp_lobby.msg.faction_vote_started", durationSec);
+        LobbyMod.broadcastPwp(
+                net.minecraft.ChatFormatting.WHITE,
+                "pwp_lobby.msg.faction_vote_started",
+                durationSec,
+                LobbyMod.lobbyKey());
     }
 
-    public static void vote(UUID uuid, String blueFaction, String redFaction) {
-        if (!active || finished) return;
-        if (availableFactions.size() < 6) return;
-        if (!availableFactions.subList(0, 3).contains(blueFaction)) return;
-        if (!availableFactions.subList(3, 6).contains(redFaction)) return;
+    /** Голос за стороны; null — принят, иначе ключ причины отказа. */
+    public static String vote(UUID uuid, String blueFaction, String redFaction) {
+        if (!active || finished) return "pwp_lobby.msg.cmd.faction_vote_inactive";
+        if (!columns.valid(blueFaction, redFaction)) return "pwp_lobby.msg.cmd.vote_unknown";
+        String[] current = votes.get(uuid);
+        if (current != null && current[0].equals(blueFaction) && current[1].equals(redFaction)) {
+            return "pwp_lobby.msg.cmd.vote_same";
+        }
         votes.put(uuid, new String[] {blueFaction, redFaction});
         com.pwp.coreserver.metrics.FunnelEvents.record(uuid, com.pwp.api.progress.Funnel.Step.VOTE);
         LobbyMod.noteVote(uuid);
         lastVoteAt = GameClock.realMillis();
         LobbyMod.broadcastLobbyState();
+        return null;
     }
 
     private static long lastVoteAt;
+
+    /** Игрок вышел из лобби — его голос не в счёт. */
+    public static void removeVoter(UUID uuid) {
+        if (votes.remove(uuid) != null && active) LobbyMod.broadcastLobbyState();
+    }
 
     public static void tick() {
         if (!active || finished) return;
@@ -100,30 +125,13 @@ public class FactionVotingManager {
         finished = true;
         active = false;
 
-        if (availableFactions == null || availableFactions.size() < 2) {
+        String[] result = columns.result(votes.values(), new Random());
+        if (result[0] == null || result[1] == null) {
             log.warn("Faction vote finished but not enough factions available");
             LobbyMod.broadcastLobbyState();
             return;
         }
-
-        if (votes.isEmpty()) {
-            List<String> shuffled = new ArrayList<>(availableFactions);
-            Collections.shuffle(shuffled);
-            startMatch(shuffled.get(0), shuffled.get(1));
-            return;
-        }
-
-        Map<String, Integer> pairCounts = new HashMap<>();
-        for (String[] pair : votes.values()) {
-            String key = pair[0] + "|" + pair[1];
-            pairCounts.merge(key, 1, Integer::sum);
-        }
-        String winner = pairCounts.entrySet().stream()
-                .max(Map.Entry.comparingByValue())
-                .map(Map.Entry::getKey)
-                .orElse(availableFactions.get(0) + "|" + availableFactions.get(1));
-        String[] parts = winner.split("\\|");
-        startMatch(parts[0], parts[1]);
+        startMatch(result[0], result[1]);
     }
 
     private static void startMatch(String blue, String red) {
@@ -139,34 +147,27 @@ public class FactionVotingManager {
     // ====== Геттеры для state-пакета ======
 
     public static String[] getTeam1Factions() {
-        if (availableFactions.size() < 3) return new String[0];
-        return availableFactions.subList(0, 3).toArray(new String[3]);
+        return columns.team1().toArray(new String[0]);
     }
 
     public static String[] getTeam2Factions() {
-        if (availableFactions.size() < 6) return new String[0];
-        return availableFactions.subList(3, 6).toArray(new String[3]);
+        return columns.team2().toArray(new String[0]);
     }
 
     public static int[] getTeam1Votes() {
-        int[] t1v = new int[3];
-        if (availableFactions.size() < 6) return t1v;
-        for (String[] pair : votes.values()) {
-            for (int i = 0; i < 3; i++) {
-                if (pair[0].equals(availableFactions.get(i))) t1v[i]++;
-            }
-        }
-        return t1v;
+        return countColumn(columns.team1(), 0);
     }
 
     public static int[] getTeam2Votes() {
-        int[] t2v = new int[3];
-        if (availableFactions.size() < 6) return t2v;
+        return countColumn(columns.team2(), 1);
+    }
+
+    private static int[] countColumn(List<String> column, int side) {
+        int[] out = new int[column.size()];
         for (String[] pair : votes.values()) {
-            for (int i = 0; i < 3; i++) {
-                if (pair[1].equals(availableFactions.get(3 + i))) t2v[i]++;
-            }
+            int i = column.indexOf(pair[side]);
+            if (i >= 0) out[i]++;
         }
-        return t2v;
+        return out;
     }
 }
