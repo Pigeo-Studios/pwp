@@ -186,4 +186,18 @@ class HolidayServiceTest {
         EventTokens.Line l = HolidayService.line(m, p);
         assertEquals(1 + 2 + 1 + 1 + 1 + 2, EventTokens.deeds(EventTokens.Config.DEFAULT, l));
     }
+
+    @Test
+    void oldDefaultGreetingIsReplacedOwnIsKept() {
+        HolidayConfig c = HolidayDefaults.newYear2026();
+        assertNull(HolidayDefaults.refreshGreeting(HolidayService.GSON.toJson(c)));
+
+        c.greeting.put("ru", HolidayDefaults.OLD_NY_GREETING);
+        String fresh = HolidayDefaults.refreshGreeting(HolidayService.GSON.toJson(c));
+        assertNotNull(fresh);
+        assertNull(HolidayDefaults.refreshGreeting(fresh));
+
+        c.greeting.put("ru", "Своё приветствие");
+        assertNull(HolidayDefaults.refreshGreeting(HolidayService.GSON.toJson(c)));
+    }
 }

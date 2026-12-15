@@ -4,7 +4,7 @@
     {
       "caseId": "knife_case_cs",
       "name": "Ножевой кейс",
-      "description": "Ножи и их окраски: от классического до ★ M9 «Сапфир». Шансы — на экране кейса.",
+      "description": "Ножи и окраски для них.",
       "price": 400,
       "base": "cs2_wt:bayonet",
       "items": [

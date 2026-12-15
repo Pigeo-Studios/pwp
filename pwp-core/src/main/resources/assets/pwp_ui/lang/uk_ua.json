@@ -70,7 +70,7 @@
   "pwp_ui.sg.page.cells": "Комірки",
   "pwp_ui.sg.page.text": "Текст",
   "pwp_ui.sg.page.fields": "Поля",
-  "pwp_ui.lobby.home.tip.vote": "Відкриє вкладку «Голосування»: мапа, режим і сторони наступного матчу",
-  "pwp_ui.lobby.home.tip.join": "Підключитися до поточного матчу; якщо місць немає — станете в чергу",
+  "pwp_ui.lobby.home.tip.vote": "Мапа, режим і сторони наступного матчу",
+  "pwp_ui.lobby.home.tip.join": "У поточний матч; немає місць — у чергу",
   "pwp_ui.lobby.home.tip.hub": "Усі екрани PWP: загін, арсенал, завдання, налаштування, звернення"
 }

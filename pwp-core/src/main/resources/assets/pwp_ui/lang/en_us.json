@@ -70,7 +70,7 @@
   "pwp_ui.sg.page.cells": "Cells",
   "pwp_ui.sg.page.text": "Text",
   "pwp_ui.sg.page.fields": "Fields",
-  "pwp_ui.lobby.home.tip.vote": "Opens the «Vote» tab: map, mode and sides of the next match",
-  "pwp_ui.lobby.home.tip.join": "Join the running match; if it is full, you join the queue",
+  "pwp_ui.lobby.home.tip.vote": "Map, mode and sides of the next match",
+  "pwp_ui.lobby.home.tip.join": "Join the match; if full, you queue",
   "pwp_ui.lobby.home.tip.hub": "All PWP screens: squad, arsenal, quests, settings, tickets"
 }

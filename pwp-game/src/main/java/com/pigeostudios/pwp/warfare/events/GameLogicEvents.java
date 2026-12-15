@@ -837,7 +837,8 @@ public class GameLogicEvents {
                                 lockedUI = true;
                                 long totalSeconds = (point.lockedUntilTick - GameClock.worldTicks(level)) / 20L;
                                 nextObjectiveForPlayer =
-                                        String.format("LOCKED: %dм %dс", totalSeconds / 60L, totalSeconds % 60L);
+                                        // «@м:сс» — точка на таймере: HUD покажет «Откроется через», а не «Нужно: …»
+                                        String.format("@%d:%02d", totalSeconds / 60L, totalSeconds % 60L);
                             } else if (!canCapture(point, teamKey, data)) {
                                 lockedUI = true;
                                 nextObjectiveForPlayer = findRequiredPointName(point, teamKey, data);

@@ -13,5 +13,5 @@
   "pwp_medicine.msg.medkit_required": "Нужна аптечка",
   "pwp_medicine.msg.no_bandage_needed": "Игроку не нужен бинт",
   "pwp_medicine.msg.ally_revived": "Союзник поднят!",
-  "pwp_medicine.msg.target_bleeding": "Нельзя лечить: цель истекает кровью!"
+  "pwp_medicine.msg.target_bleeding": "Сначала перевяжите бинтом"
 }

@@ -52,14 +52,34 @@ public final class HolidayDefaults {
         return items;
     }
 
+    /** Прежнее приветствие по умолчанию — по нему узнаём запись, которую владелец не правил. */
+    static final String OLD_NY_GREETING =
+            "С наступающим, бойцы! Снег, перемирие в полночь и «Снежинки» за командную игру.";
+
+    private static Map<String, String> newYearGreeting() {
+        return texts("«Снежинки» за матчи и новогодние награды.",
+                "«Сніжинки» за матчі та новорічні нагороди.",
+                "Snowflakes for matches and New Year rewards.");
+    }
+
+    /**
+     * Уже созданная запись с прежним приветствием по умолчанию получает новое; своё приветствие владельца не трогаем.
+     *
+     * @return новые настройки или {@code null}, если менять нечего
+     */
+    static String refreshGreeting(String json) {
+        HolidayConfig c = HolidayService.GSON.fromJson(json, HolidayConfig.class);
+        if (c == null || c.greeting == null || !OLD_NY_GREETING.equals(c.greeting.get("ru"))) return null;
+        c.greeting = newYearGreeting();
+        return HolidayService.GSON.toJson(c);
+    }
+
     /** Настройки Нового года 2026/27 по плану (§5.1): даты, валюта «Снежинки», магазин, дорожка, цель, перемирие. */
     static HolidayConfig newYear2026() {
         HolidayCalendar.Window w = HolidayCalendar.defaults(HolidayCalendar.Kind.NEWYEAR, 2026);
         HolidayConfig c = new HolidayConfig();
         c.title = texts("Зимний фронт", "Зимовий фронт", "Winter Front");
-        c.greeting = texts("С наступающим, бойцы! Снег, перемирие в полночь и «Снежинки» за командную игру.",
-                "З прийдешнім, бійці! Сніг, перемир'я опівночі й «Сніжинки» за командну гру.",
-                "Happy holidays, soldiers! Snow, a midnight truce and Snowflakes for teamwork.");
+        c.greeting = newYearGreeting();
         c.teaser = w.teaser().toString();
         for (HolidayCalendar.Span s : w.live()) c.live.add(new HolidayConfig.Span(s.start().toString(), s.end().toString()));
         c.afterglowUntil = w.afterglowUntil().toString();
@@ -135,6 +155,11 @@ public final class HolidayDefaults {
             if (HolidayRepository.insertIfAbsent(NY, HolidayCalendar.Kind.NEWYEAR.id(),
                     HolidayService.GSON.toJson(newYear2026()), now)) {
                 LOG.info("Праздники: заготовка {} создана (выключена — включает владелец в пульте)", NY);
+            } else {
+                for (HolidayRepository.EventRow r : HolidayRepository.all()) {
+                    String fresh = NY.equals(r.eventId) ? refreshGreeting(r.config) : null;
+                    if (fresh != null) HolidayRepository.upsert(r.eventId, r.kind, r.enabled, fresh, now);
+                }
             }
         } catch (Exception e) {
             LOG.warn("Праздники: заготовка {} не создана: {}", NY, e.getMessage());

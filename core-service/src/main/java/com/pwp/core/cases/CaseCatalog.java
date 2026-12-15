@@ -102,7 +102,7 @@ public final class CaseCatalog {
                         + "VALUES (?, ?, ?, ?, TRUE)")) {
             ps.setString(1, WEAPON_CASE);
             ps.setString(2, "Оружейный кейс «Отделки»");
-            ps.setString(3, "Одна отделка — на все твои стволы. ★ — анимированные, реже любого ножа. Шансы — на экране кейса.");
+            ps.setString(3, "Отделка применяется ко всем твоим стволам. ★ — анимированные.");
             ps.setInt(4, 400);
             ps.executeUpdate();
         }
