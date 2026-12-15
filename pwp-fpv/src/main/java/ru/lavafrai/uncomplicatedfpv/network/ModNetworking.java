@@ -1,8 +1,10 @@
 package ru.lavafrai.uncomplicatedfpv.network;
 
+import java.util.Optional;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
+import net.minecraftforge.network.NetworkDirection;
 import net.minecraftforge.network.NetworkRegistry;
 import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.network.PacketDistributor.TargetPoint;
@@ -34,31 +36,36 @@ public final class ModNetworking {
                 ExitDroneControlPacket.class,
                 ExitDroneControlPacket.Companion::encode,
                 ExitDroneControlPacket.Companion::decode,
-                ExitDroneControlPacket.Companion::handle);
+                ExitDroneControlPacket.Companion::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
         channel.registerMessage(
                 INSTANCE.nextId(),
                 OpenRadioScreenPacket.class,
                 OpenRadioScreenPacket::encode,
                 OpenRadioScreenPacket::new,
-                OpenRadioScreenPacket::handle);
+                OpenRadioScreenPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         channel.registerMessage(
                 INSTANCE.nextId(),
                 LaunchShahedPacket.class,
                 LaunchShahedPacket::encode,
                 LaunchShahedPacket::new,
-                LaunchShahedPacket::handle);
+                LaunchShahedPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
         channel.registerMessage(
                 INSTANCE.nextId(),
                 StartShahedSoundPacket.class,
                 StartShahedSoundPacket::encode,
                 StartShahedSoundPacket::new,
-                StartShahedSoundPacket::handle);
+                StartShahedSoundPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         channel.registerMessage(
                 INSTANCE.nextId(),
                 StopShahedSoundPacket.class,
                 StopShahedSoundPacket::encode,
                 StopShahedSoundPacket::new,
-                StopShahedSoundPacket::handle);
+                StopShahedSoundPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
     }
 
     public static final void requestExitDroneControl() {

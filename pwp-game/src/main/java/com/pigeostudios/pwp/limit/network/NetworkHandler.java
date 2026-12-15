@@ -1,5 +1,7 @@
 package com.pigeostudios.pwp.limit.network;
 
+import java.util.Optional;
+import net.minecraftforge.network.NetworkDirection;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 /**
@@ -18,7 +20,8 @@ public final class NetworkHandler {
                 LimitsConfigPacket.class,
                 LimitsConfigPacket::encode,
                 LimitsConfigPacket::decode,
-                LimitsConfigPacket::handle);
+                LimitsConfigPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         return id;
     }
 }

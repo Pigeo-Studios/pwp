@@ -79,6 +79,17 @@ public final class MapMarks {
     /** Точек в одном пути не больше (защита от битого пакета). */
     public static final int PATH_MAX_POINTS = 256;
 
+    /**
+     * Живых меток и путей одного автора не больше: каждая уходит всей команде, а лидер с макросом заливал карту и сеть
+     * (проверка безопасности 13.12). Новая сверх предела снимает самую старую того же автора.
+     */
+    public static final int MAX_MARKS_PER_PLAYER = 12, MAX_PATHS_PER_PLAYER = 8;
+
+    /** Сколько самых старых записей автора снять перед новой: {@code own} — его живых сейчас. */
+    public static int overflow(int own, int max) {
+        return Math.max(0, own + 1 - max);
+    }
+
     /** Ставить метки, пути и приказы может только лидер отряда или звена (командир — лидер отряда-штаба). */
     public static boolean canPlace(boolean squadLeader, boolean fireteamLeader) {
         return squadLeader || fireteamLeader;

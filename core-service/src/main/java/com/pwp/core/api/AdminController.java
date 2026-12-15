@@ -181,6 +181,8 @@ public class AdminController {
             try (var c = com.pwp.core.db.DatabaseManager.getConnection();
                  var ps = c.prepareStatement("UPDATE players SET login = NULL, email = NULL, password_hash = NULL, telegram_id = NULL WHERE uuid = ?")) {
                 ps.setString(1, pl.uuid); ps.executeUpdate();
+                // входы удалённого аккаунта гаснут сразу: лаунчер, сайт, игровые токены (проверка безопасности 13.12)
+                com.pwp.core.auth.Accounts.closeAllSessions(pl);
             } catch (Exception e) {
                 ctx.json(ApiResponse.error("delete failed")); return;
             }

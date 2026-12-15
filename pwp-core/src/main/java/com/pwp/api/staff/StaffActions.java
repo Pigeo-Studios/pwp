@@ -79,8 +79,9 @@ public final class StaffActions {
         }
         StaffPerm need = a.permFor(args);
         if (!PwpPermissions.has(source, need)) {
-            AdminAudit.recordSource(source, action, details, AuditTrail.Result.DENIED, need.id);
-            LOG.warn("Персонал: {} без права {} — {}", source.getTextName(), need.id, action);
+            if (AdminAudit.recordSource(source, action, details, AuditTrail.Result.DENIED, need.id)) {
+                LOG.warn("Персонал: {} без права {} — {}", source.getTextName(), need.id, action);
+            }
             reply.accept(
                     ERR_DENIED,
                     need.id + "|"

@@ -42,7 +42,7 @@ HTTP к core, правила core, сайт и веб-модерация, соб
   из адреса до обмена; `#login/<код>/<вкладка>` открывает вкладку кабинета). Тест — `WebSessionTest`.
   Игре — игровой токен, не токен сессии лаунчера: выдаёт `/launcher/server-token` (`PlayerRepository.createGameToken`,
   `auth_tokens`, сутки со скольжением, ≤ 7 дней), принимает только authlib через `GameTokens.uuidFor` (токен сессии —
-  пока `account.gameTokenOnly` = false); маршрутов аккаунта он не открывает (тест `GameTokenTest`). Новый маршрут
+  только при `account.gameTokenOnly` = false; по умолчанию true); маршрутов аккаунта он не открывает (тест `GameTokenTest`). Новый маршрут
   authlib — тоже через `GameTokens`. Шапка лаунчера — `GET /api/v1/launcher/account`. Текст новости — абзацы и пункты «- …», ссылки; сайт рисует их DOM-ом.
   Разделы и тексты сайта — `docs/SITE_CONTENT.md`; ссылки (лаунчер, Discord, Telegram-канал, бот регистрации `botUrl`) и текст
   расписания — `config.json → site` → `GET /api/v1/public/site` (наружу только `http(s)`). Регистрация — одна (`Accounts.register`): сайт `/api/v1/web/register`, лаунчер `/api/v1/account/register` (с HWID),
@@ -96,6 +96,8 @@ HTTP к core, правила core, сайт и веб-модерация, соб
   выключены по умолчанию (стенд, Prism). Игрока `anticheat/init` берёт из сессии (`AuthMiddleware.SESSION_UUID`).
   Маршруты и настройки P5 (`p5/*`, `p5Enforce`, `p5Secret`) не используются.
 - Токен сессии — только заголовок `X-PWP-Access` или тело (`AuthMiddleware.sessionToken`); из адреса не принимается.
+  В БД токены входа (`sessions.token/access_token/refresh_token`, `auth_tokens.token`) — только `TokenHash.of(...)`
+  (SHA-256): новый запрос с токеном в SQL — тоже через него.
   Проверка пароля — с паузой по аккаунту `LoginLockout` (вход, смена пароля, привязка Telegram); новый пароль —
   `AccountRules.passwordError`, смена закрывает остальные сессии. Веб-модерация входит `access_token` из
   `/auth/login`, 2FA — `/auth/verify-2fa`.

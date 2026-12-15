@@ -103,6 +103,19 @@ public final class MarkerManager {
                 p.getUUID(),
                 GameClock.worldTicks(p.serverLevel()),
                 team);
+        // предел живых меток автора: лишние — самые старые (список в порядке постановки)
+        int drop = MapMarks.overflow(
+                (int) marks.stream()
+                        .filter(o -> p.getUUID().equals(o.ownerUUID))
+                        .count(),
+                MapMarks.MAX_MARKS_PER_PLAYER);
+        for (Iterator<MapMarker> it = marks.iterator(); drop > 0 && it.hasNext(); ) {
+            MapMarker old = it.next();
+            if (!p.getUUID().equals(old.ownerUUID)) continue;
+            it.remove();
+            sendToTeam(old.ownerTeam, new PacketRemoveMarker(old.id));
+            drop--;
+        }
         marks.add(m);
         sendToTeam(team, new PacketSyncMarker(m));
         StaffLog.markAdded(p, side.wire, icon, pos);
@@ -153,6 +166,16 @@ public final class MarkerManager {
             if (drop) sendToTeam(old.team(), new PacketRemovePath(old.id()));
             return drop;
         });
+        // предел живых путей автора (squadNum приходит от клиента — без предела путей было сколько угодно)
+        int drop = MapMarks.overflow(
+                (int) paths.stream().filter(o -> owner.equals(o.owner())).count(), MapMarks.MAX_PATHS_PER_PLAYER);
+        for (Iterator<StoredPath> it = paths.iterator(); drop > 0 && it.hasNext(); ) {
+            StoredPath old = it.next();
+            if (!owner.equals(old.owner())) continue;
+            it.remove();
+            sendToTeam(old.team(), new PacketRemovePath(old.id()));
+            drop--;
+        }
         StoredPath path = new StoredPath(id, owner, team, type, squadNum, List.copyOf(points), now);
         paths.add(path);
         sendToTeam(team, sync(path));

@@ -6,7 +6,6 @@ import com.mojang.logging.LogUtils;
 import com.pigeostudios.pwp.warfare.menu.KitEditorMenu;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import com.pwp.api.core.CoreApi;
-import com.pwp.api.security.PwpPermissions;
 import com.pwp.api.util.RequestGuard;
 import com.pwp.api.util.ServerThread;
 import java.util.*;
@@ -129,8 +128,9 @@ public class PacketSaveFactionKit {
     public static void handle(PacketSaveFactionKit msg, Supplier<Context> ctx) {
         ctx.get().enqueueWork(() -> {
             ServerPlayer player = ctx.get().getSender();
+            // право редакторов (CONTENT_KITS) и аудит — как у остальных редакторов (проверка безопасности 13.12)
             if (player != null
-                    && PwpPermissions.isAdmin(player)
+                    && EditorAudit.allowed(player, "factionKit.save", msg.faction + "/" + msg.kitName)
                     && player.containerMenu instanceof KitEditorMenu menu) {
                 WarfareWorldData data = WarfareWorldData.get(player.serverLevel());
 
@@ -189,7 +189,11 @@ public class PacketSaveFactionKit {
                         player,
                         () -> CoreApi.saveFactionKit(msg.faction, msg.kitName, kitPayload),
                         (online, saveResult) -> {
-                            if (!CoreApi.isSuccess(saveResult)) {
+                            String what = msg.faction + "/" + msg.kitName;
+                            if (CoreApi.isSuccess(saveResult)) {
+                                EditorAudit.ok(online, "factionKit.save", what);
+                            } else {
+                                EditorAudit.failed(online, "factionKit.save", what, "core");
                                 LogUtils.getLogger()
                                         .warn("Core API save failed for faction kit {}/{}", msg.faction, msg.kitName);
                                 online.displayClientMessage(

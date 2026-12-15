@@ -5,6 +5,16 @@
 входа области. Нашёл новую точку входа — допиши сюда коротко; устаревшее удаляй.
 
 - Новый пакет — сеть v2: record `Net.C2S` (с `validate()`) / `Net.S2C`, регистрация через `Net.Registrar` **в конец** канала. Один пакет = одно действие. Большие строки S→C — `Payloads.writeLarge`.
+- Старый `registerMessage` (pwp-game, pwp-core, косметика, лимиты, pwp-fpv) — только с направлением
+  `Optional.of(NetworkDirection.PLAY_TO_SERVER|PLAY_TO_CLIENT)`: Forge проверяет его до `decode`, без него клиент шлёт
+  серверу S→C-пакет и сервер его разбирает (массив длиной из пакета, клиентские кэши на сервере). Без направления —
+  только пакеты, что ходят в обе стороны (`PacketRemoveMarker`, `PacketRemovePath`). C→S-обработчик не верит ни одному
+  числу/id клиента: право, владение, дистанция, `Float.isFinite`, пределы — на сервере (пример — `LaunchShahedPacket`).
+- Бюджет пакетов игрока — `PacketFloodGuard` (правило `PacketBudget`, pwp-logic): v2 считает `Net.handleC2S`, старый
+  C→S `registerMessage` — только с обработчиком `PacketFloodGuard.guard(...)`. Пакет, что рассылает состояние многим
+  (отряды, голосования, метки) или пишет в core, — в `markCostly` при регистрации канала (4 в секунду).
+- Сервер без проверки аккаунтов (`online-mode=false`, стенд) пускает только с 127.0.0.1 — `OfflineLoginGuard`
+  (правило `OfflineLogin`, pwp-logic). Игра с другими людьми — `online-mode=true` + authlib-injector.
 - Каналы `pwpwarfare:main` и `pwp_core_client:network`: удаление/перестановка/новый пакет, без которого старый клиент сломается, — поднять `PROTOCOL_VERSION`.
 - Данные для GUI — тип в `DataRequests.register`, не новый пакет.
 - Все `Packet*` warfare обязаны быть в `PacketHandler.register()` (иначе краш при первой отправке).

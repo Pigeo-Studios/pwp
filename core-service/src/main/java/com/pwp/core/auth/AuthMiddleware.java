@@ -27,6 +27,12 @@ public class AuthMiddleware {
     /** Лимит открытых путей аккаунта ({@code /api/v1/account/*}) на IP в минуту. */
     static final int ACCOUNT_PER_MINUTE = 30;
 
+    /** authlib с одного адреса в минуту (вход в игру — пара запросов; игровые серверы с этой машины — без лимита). */
+    static final int AUTHLIB_PER_MINUTE = 120;
+
+    /** Запросы агента античита по launch-токену с одного адреса в минуту (heartbeat — 2, детекты — единицы). */
+    static final int LAUNCH_TOKEN_PER_MINUTE = 300;
+
     private static final String[] PUBLIC_PATHS = {
         "/api/v1/health",
         "/api/v1/auth/login",
@@ -66,6 +72,19 @@ public class AuthMiddleware {
         }
     }
 
+    /**
+     * {@code /authlib/*} идёт мимо {@link #handle} (он висит на {@code /api/*}): маленькое тело и лимит по адресу.
+     * Каждый join/validate — запросы в БД с пулом в 10 соединений, без лимита поток пустышек закрывал вход в игру.
+     * Игровые серверы спрашивают hasJoined/profile с этой же машины напрямую — их не считаем.
+     */
+    public static void authlib(Context ctx) {
+        limitBody(ctx);
+        if (ClientIp.isLocalDirect(ctx)) return;
+        if (!checkIpRateLimit("authlib:" + ClientIp.group(ctx), AUTHLIB_PER_MINUTE)) {
+            throw new TooManyRequestsResponse("Rate limit exceeded");
+        }
+    }
+
     public static void handle(Context ctx, CoreApplication.ApiConfig apiConfig) {
         String path = ctx.path();
         limitBody(ctx);
@@ -91,7 +110,7 @@ public class AuthMiddleware {
         // Публичное API сайта (этап 10d/13): без ключа, но со своим лимитом по IP — раньше публичные пути
         // возвращались до любой проверки и не ограничивались вовсе
         if (path.startsWith("/api/v1/public/")) {
-            if (!checkIpRateLimit("public:" + ClientIp.of(ctx), PUBLIC_PER_MINUTE)) {
+            if (!checkIpRateLimit("public:" + ClientIp.group(ctx), PUBLIC_PER_MINUTE)) {
                 throw new TooManyRequestsResponse("Rate limit exceeded");
             }
             return;
@@ -100,10 +119,7 @@ public class AuthMiddleware {
         // Public endpoints — no auth required (rate limit only)
         // публичные пути с записью или памятью на каждый запрос — с лимитом по IP (логи лаунчера писали БД без
         // предела, join authlib растил кэш)
-        if (path.startsWith("/api/v1/launcher/logs") && !checkIpRateLimit("logs:" + ClientIp.of(ctx), 20)) {
-            throw new TooManyRequestsResponse("Rate limit exceeded");
-        }
-        if (path.startsWith("/authlib/") && !checkIpRateLimit("authlib:" + ClientIp.of(ctx), 120)) {
+        if (path.startsWith("/api/v1/launcher/logs") && !checkIpRateLimit("logs:" + ClientIp.group(ctx), 20)) {
             throw new TooManyRequestsResponse("Rate limit exceeded");
         }
         for (String p : PUBLIC_PATHS) {
@@ -119,6 +135,12 @@ public class AuthMiddleware {
         if (path.startsWith("/api/v1/launcher/anticheat/")
                 && !path.startsWith("/api/v1/launcher/anticheat/artifact/")) {
             String launchToken = ctx.header("X-Launch-Token");
+            // до запроса в БД: launch-токен есть у любого игрока, а без лимита агент слал detect/files без предела
+            // (проверка безопасности 13.12, docs/SECURITY_REVIEW.md)
+            if (launchToken != null
+                    && !checkIpRateLimit("launch:" + ClientIp.group(ctx), LAUNCH_TOKEN_PER_MINUTE)) {
+                throw new TooManyRequestsResponse("Rate limit exceeded");
+            }
             if (launchToken != null && validLaunchToken(launchToken)) {
                 ctx.attribute(AUTH_KIND, "launchToken");
                 return;
@@ -145,7 +167,7 @@ public class AuthMiddleware {
 
         // IP-based rate limiting (сессии лаунчера; IP — настоящий, из X-Forwarded-For от Caddy)
         String ip = ClientIp.of(ctx);
-        if (!checkIpRateLimit(ip, 300)) {
+        if (!checkIpRateLimit(ClientIp.group(ctx), 300)) {
             log.warn("IP rate limit exceeded: {}", ip);
             throw new TooManyRequestsResponse("Rate limit exceeded");
         }
@@ -406,6 +428,10 @@ public class AuthMiddleware {
         try {
             String fromHeader = headerToken(ctx);
             if (fromHeader != null) return secretByAccess.secret(fromHeader);
+            // токен в теле — только у маленьких запросов: иначе аноним с любым X-PWP-Sign заставлял core читать и
+            // разбирать до 64 МБ (общий предел ради кадров античита) до всякой проверки
+            long len = ctx.contentLength();
+            if (len < 0 || len > SMALL_BODY_BYTES) return null;
             String body = ctx.body();
             if (body != null && !body.isBlank()) {
                 JsonObject json = GSON.fromJson(body, JsonObject.class);

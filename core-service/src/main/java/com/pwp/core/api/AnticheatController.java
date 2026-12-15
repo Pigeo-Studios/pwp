@@ -349,14 +349,22 @@ public class AnticheatController {
 
         // ── Скриншот от агента (base64 BMP → JPEG + БД) ──
         app.post("/api/v1/launcher/anticheat/screenshot", ctx -> {
+            // до чтения тела (кадр — до десятков МБ): игрок по launch-токену из заголовка и открытая заявка на его
+            // кадр; без заявки тело не разбирается (проверка безопасности 13.12)
+            String headerToken = ctx.header("X-Launch-Token");
+            String headerUuid = headerToken == null || headerToken.isEmpty() ? null : findUuidByLaunchToken(headerToken);
+            if (headerUuid == null || !hasOpenShotRequest(headerUuid)) {
+                ctx.status(403).json(ApiResponse.error("screenshot not requested"));
+                return;
+            }
             ShotReq req = parseBody(ctx, ShotReq.class);
             if (req == null) {
                 ctx.status(400).json(ApiResponse.error("invalid body"));
                 return;
             }
             String playerUuid = null;
-            if (req.launchToken != null && !req.launchToken.isEmpty()) {
-                playerUuid = findUuidByLaunchToken(req.launchToken);
+            if (headerToken.equals(req.launchToken)) {
+                playerUuid = headerUuid;
                 touchHeartbeat(req.launchToken);
             }
             if (req.data == null || req.data.isEmpty()) {
@@ -815,6 +823,21 @@ public class AnticheatController {
     }
 
     /** Открытый запрос кадра этого игрока: {requested_by, reason} или null. */
+    /** Есть ли у игрока хоть одна неисполненная заявка на кадр (проверка до чтения тела). */
+    private static boolean hasOpenShotRequest(String playerUuid) {
+        try (Connection c = DatabaseManager.getConnection();
+             PreparedStatement ps = c.prepareStatement(
+                 "SELECT 1 FROM anticheat_screenshot_requests WHERE player_uuid = ? AND fulfilled_at IS NULL LIMIT 1")) {
+            ps.setString(1, playerUuid);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        } catch (Exception e) {
+            log.warn("screenshot request lookup failed: {}", e.getMessage());
+            return false;
+        }
+    }
+
     private static String[] openShotRequest(String id, String playerUuid) {
         try (Connection c = DatabaseManager.getConnection();
              PreparedStatement ps = c.prepareStatement(

@@ -131,6 +131,15 @@ class MapMarksTest {
     }
 
     @Test
+    void authorLimitDropsOldest() {
+        assertEquals(0, MapMarks.overflow(0, MapMarks.MAX_MARKS_PER_PLAYER));
+        assertEquals(0, MapMarks.overflow(MapMarks.MAX_MARKS_PER_PLAYER - 1, MapMarks.MAX_MARKS_PER_PLAYER));
+        assertEquals(1, MapMarks.overflow(MapMarks.MAX_MARKS_PER_PLAYER, MapMarks.MAX_MARKS_PER_PLAYER));
+        // после смены правил на лету (меньший предел) — снимается сразу весь лишек
+        assertEquals(5, MapMarks.overflow(12, 8));
+    }
+
+    @Test
     void marksLiveFiveMinutes() {
         assertEquals(20L * 60 * 5, MapMarks.Kind.MARK.life);
     }
