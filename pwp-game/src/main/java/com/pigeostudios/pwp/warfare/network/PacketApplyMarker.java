@@ -1,10 +1,16 @@
 package com.pigeostudios.pwp.warfare.network;
 
+import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
 import com.pigeostudios.pwp.warfare.data.state.WarfareData;
 import com.pigeostudios.pwp.warfare.data.state.WarfareKeys;
 import com.pigeostudios.pwp.warfare.item.SupplyTruckMarkerItem;
 import com.pigeostudios.pwp.warfare.item.VehicleMarkerItem;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
+import com.pwp.api.admin.AuditTrail;
+import com.pwp.api.security.PwpPermissions;
+import com.pwp.api.security.StaffPerm;
+import com.pwp.api.util.PlayerFeedback;
+import com.pwp.coreclient.network.data.AdminAudit;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
@@ -42,6 +48,24 @@ public class PacketApplyMarker {
                 ItemStack stack = player.getMainHandItem();
                 WarfareWorldData data = WarfareWorldData.get(level);
                 if (target != null && player.distanceTo(target) < 10.0F) {
+                    boolean marker = stack.getItem() instanceof VehicleMarkerItem
+                            || stack.getItem() instanceof SupplyTruckMarkerItem;
+                    if (!marker) return;
+                    // маркер — инструмент настройки карты (модификатор спавнера техники): право персонала по таблице,
+                    // цель — только машина SBW/FCP (не игрок, не моб, не остов)
+                    String details = target.getType().toShortString() + " " + target.getStringUUID() + " "
+                            + stack.getItem().getDescriptionId();
+                    if (!PwpPermissions.has(player, StaffPerm.VEHICLES)) {
+                        AdminAudit.record(
+                                player, "vehicle.mark", details, AuditTrail.Result.DENIED, StaffPerm.VEHICLES.id);
+                        PlayerFeedback.deny(player, "pwpwarfare.msg.no_permission");
+                        return;
+                    }
+                    if (!(target instanceof VehicleEntity)
+                            || com.pigeostudios.pwp.warfare.events.VehicleLossEvents.isWreck(target)) {
+                        PlayerFeedback.deny(player, "pwpwarfare.msg.marker.not_vehicle");
+                        return;
+                    }
                     String team = "";
                     String type = "";
                     int penalty = 0;
@@ -94,6 +118,7 @@ public class PacketApplyMarker {
                                 spawnerPos,
                                 tPenalty));
                         PacketHandler.sendToAllClients(level, data);
+                        AdminAudit.record(player, "vehicle.mark", details, AuditTrail.Result.OK, "");
                     }
                 }
             }

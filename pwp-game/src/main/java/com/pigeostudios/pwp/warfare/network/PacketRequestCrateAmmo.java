@@ -116,7 +116,13 @@ public class PacketRequestCrateAmmo {
                                         .withStyle(ChatFormatting.GREEN));
                             }
                         }
+                    } else {
+                        // далеко от ящика (дальше 8 блоков) — причина, а не тишина
+                        PlayerFeedback.deny(player, "pwpwarfare.msg.build.too_far");
                     }
+                } else {
+                    // ящик успели разобрать/уничтожить, пока было открыто меню
+                    PlayerFeedback.deny(player, "pwpwarfare.msg.crate.gone");
                 }
             }
         });

@@ -4,6 +4,7 @@ import com.pigeostudios.pwp.warfare.data.state.WarfareData;
 import com.pigeostudios.pwp.warfare.data.state.WarfareKeys;
 import com.pigeostudios.pwp.warfare.events.KitUtil;
 import com.pigeostudios.pwp.warfare.server.FactionDataLoader;
+import com.pigeostudios.pwp.warfare.server.PacketThrottle;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import com.pwp.api.net.Net;
 import com.pwp.api.net.Validate;
@@ -73,8 +74,15 @@ public record PacketSelectKit(String kitName, Map<String, Integer> slotSelection
         return null;
     }
 
+    /**
+     * Выбор кита рассылает синхронизацию всем — антиспам: пачка 6 (вариант → «взять роль» → возрождение идут подряд),
+     * дальше один за 0,5 с.
+     */
+    private static final PacketThrottle SPAM = new PacketThrottle(6, 500);
+
     @Override
     public void handle(ServerPlayer player) {
+        if (!SPAM.allow(player)) return;
         WarfareWorldData data = WarfareWorldData.get(player.serverLevel());
         Map<String, WarfareWorldData.KitInfo> kits = KitAccess.teamKits(player, data);
         WarfareWorldData.KitInfo kit = kits != null ? kits.get(kitName) : null;

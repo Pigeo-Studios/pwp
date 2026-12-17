@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Supplier;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.network.NetworkEvent.Context;
@@ -29,13 +30,18 @@ public class PacketPasteTeam {
         });
     }
 
+    /** Китов в одной вставке команды не больше (у команды их десятки). */
+    static final int MAX_KITS = 256;
+
     public static PacketPasteTeam decode(FriendlyByteBuf buf) {
-        String t = buf.readUtf();
-        int size = buf.readInt();
+        String t = buf.readUtf(PacketSaveKit.MAX_ID);
+        // китов команды не больше MAX_KITS; одна квота NBT на весь пакет (а не 2 МБ на каждый кит)
+        int size = PacketSaveKit.readCount(buf, MAX_KITS);
         Map<String, CompoundTag> map = new HashMap<>();
+        NbtAccounter quota = new NbtAccounter(2_097_152L);
 
         for (int i = 0; i < size; i++) {
-            map.put(buf.readUtf(), buf.readNbt());
+            map.put(buf.readUtf(PacketSaveKit.MAX_ID), buf.readNbt(quota));
         }
 
         return new PacketPasteTeam(t, map);

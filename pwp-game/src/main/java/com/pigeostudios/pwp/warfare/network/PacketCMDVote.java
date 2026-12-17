@@ -2,6 +2,7 @@ package com.pigeostudios.pwp.warfare.network;
 
 import com.pigeostudios.pwp.warfare.data.state.WarfareData;
 import com.pigeostudios.pwp.warfare.data.state.WarfareKeys;
+import com.pigeostudios.pwp.warfare.server.PacketThrottle;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import com.pwp.api.util.PlayerFeedback;
 import java.util.function.Supplier;
@@ -25,6 +26,9 @@ public class PacketCMDVote {
     public static PacketCMDVote decode(FriendlyByteBuf buf) {
         return new PacketCMDVote(buf.readBoolean());
     }
+
+    /** Голос рассылается всем — антиспам: пачка 4, дальше раз в секунду. */
+    private static final PacketThrottle SPAM = new PacketThrottle(4, 1000);
 
     // Обрабатывает голос: проверяет, является ли игрок лидером отряда,
     // и записывает голос за или против кандидата в командиры
@@ -50,6 +54,10 @@ public class PacketCMDVote {
                     PlayerFeedback.deny(player, "pwpwarfare.msg.cmd_vote.self");
                     return;
                 }
+                var votes = isBlue ? data.squadRegistry.blueCmdVotes : data.squadRegistry.redCmdVotes;
+                // тот же голос — состояние не меняется, рассылать нечего
+                if (Boolean.valueOf(msg.agree).equals(votes.get(player.getUUID()))) return;
+                if (!SPAM.allow(player)) return;
                 if (isBlue) {
                     data.squadRegistry.blueCmdVotes.put(player.getUUID(), msg.agree);
                 } else {

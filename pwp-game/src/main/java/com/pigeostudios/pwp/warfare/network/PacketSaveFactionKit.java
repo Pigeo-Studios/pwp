@@ -6,7 +6,7 @@ import com.mojang.logging.LogUtils;
 import com.pigeostudios.pwp.warfare.menu.KitEditorMenu;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import com.pwp.api.core.CoreApi;
-import com.pwp.api.security.PwpPermissions;
+import com.pwp.api.util.PlayerFeedback;
 import com.pwp.api.util.RequestGuard;
 import com.pwp.api.util.ServerThread;
 import java.util.*;
@@ -90,11 +90,11 @@ public class PacketSaveFactionKit {
     }
 
     public static PacketSaveFactionKit decode(FriendlyByteBuf buf) {
-        String f = buf.readUtf();
-        String k = buf.readUtf();
-        String t = buf.readUtf();
-        String cat = buf.readUtf();
-        String desc = buf.readUtf();
+        String f = buf.readUtf(PacketSaveKit.MAX_ID);
+        String k = buf.readUtf(PacketSaveKit.MAX_ID);
+        String t = buf.readUtf(PacketSaveKit.MAX_ID);
+        String cat = buf.readUtf(PacketSaveKit.MAX_ID);
+        String desc = buf.readUtf(PacketSaveKit.MAX_DESC);
         boolean l = buf.readBoolean();
         int mt = buf.readInt();
         int ms = buf.readInt();
@@ -112,12 +112,13 @@ public class PacketSaveFactionKit {
         }
 
         Map<Integer, List<String>> skins = new HashMap<>();
-        int skinCount = buf.readInt();
+        // лимиты чтения: слотов кита 49, скинов на слот — не больше MAX_SKINS_PER_SLOT (битый пакет не раздует память)
+        int skinCount = PacketSaveKit.readCount(buf, 49);
         for (int i = 0; i < skinCount; i++) {
             int slot = buf.readInt();
-            int listSize = buf.readInt();
+            int listSize = PacketSaveKit.readCount(buf, PacketSaveKit.MAX_SKINS_PER_SLOT);
             List<String> ids = new ArrayList<>();
-            for (int j = 0; j < listSize; j++) ids.add(buf.readUtf());
+            for (int j = 0; j < listSize; j++) ids.add(buf.readUtf(PacketSaveKit.MAX_ID));
             skins.put(slot, ids);
         }
 
@@ -129,9 +130,14 @@ public class PacketSaveFactionKit {
     public static void handle(PacketSaveFactionKit msg, Supplier<Context> ctx) {
         ctx.get().enqueueWork(() -> {
             ServerPlayer player = ctx.get().getSender();
-            if (player != null
-                    && PwpPermissions.isAdmin(player)
-                    && player.containerMenu instanceof KitEditorMenu menu) {
+            if (player == null) return;
+            // право — по таблице StaffPerm (CONTENT_KITS), отказ — в аудит и игроку
+            String what = msg.faction + "/" + msg.kitName;
+            if (!EditorAudit.allowed(player, "factionKit.save", what)) {
+                PlayerFeedback.deny(player, "pwpwarfare.msg.no_permission");
+                return;
+            }
+            if (player.containerMenu instanceof KitEditorMenu menu) {
                 WarfareWorldData data = WarfareWorldData.get(player.serverLevel());
 
                 JsonArray itemsArray = new JsonArray();
@@ -189,7 +195,10 @@ public class PacketSaveFactionKit {
                         player,
                         () -> CoreApi.saveFactionKit(msg.faction, msg.kitName, kitPayload),
                         (online, saveResult) -> {
-                            if (!CoreApi.isSuccess(saveResult)) {
+                            if (CoreApi.isSuccess(saveResult)) {
+                                EditorAudit.ok(online, "factionKit.save", what);
+                            } else {
+                                EditorAudit.failed(online, "factionKit.save", what, "core_save_failed");
                                 LogUtils.getLogger()
                                         .warn("Core API save failed for faction kit {}/{}", msg.faction, msg.kitName);
                                 online.displayClientMessage(

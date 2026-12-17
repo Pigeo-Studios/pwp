@@ -244,6 +244,12 @@ public final class Shahed136Entity extends Entity implements GeoEntity {
         this.ownerUUID = uuid;
     }
 
+    /** Кто поставил Шахед ({@code null} — неизвестно, например призван командой). */
+    @Nullable
+    public final UUID getOwnerUUID() {
+        return this.ownerUUID;
+    }
+
     @Override
     public boolean hurt(@NotNull DamageSource source, float amount) {
         if (this.isInvulnerableTo(source)) {

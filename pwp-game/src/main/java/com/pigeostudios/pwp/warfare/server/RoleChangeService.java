@@ -36,6 +36,9 @@ public final class RoleChangeService {
 
     private static final int MAX_KIT_NAME = 64;
 
+    /** Смена роли рассылает синхронизацию всем — антиспам: пачка 3, дальше раз в секунду. */
+    private static final PacketThrottle SPAM = new PacketThrottle(3, 1000);
+
     /** Запрос «сменить роль на kit». */
     public record Change(String kit) implements Net.C2S {
         public static void encode(Change m, FriendlyByteBuf b) {
@@ -135,6 +138,12 @@ public final class RoleChangeService {
     static void change(ServerPlayer p, String kitName) {
         if (!p.isAlive() || WarfareData.of(p).getBoolean(WarfareKeys.IS_DOWNED) || p.isSpectator()) return;
         if (p.getTeam() == null) return;
+        // пауза матча: замороженный игрок роль не меняет (как и всё прочее)
+        if (com.pigeostudios.pwp.warfare.events.MatchPauseGuard.isFrozen(p)) {
+            PlayerFeedback.deny(p, "pwpwarfare.pause.denied");
+            return;
+        }
+        if (!SPAM.allow(p)) return;
         String team = p.getTeam().getName().toUpperCase();
         WarfareWorldData data = WarfareWorldData.get(p.serverLevel());
         Map<String, WarfareWorldData.KitInfo> kits = KitAccess.teamKits(p, data);
