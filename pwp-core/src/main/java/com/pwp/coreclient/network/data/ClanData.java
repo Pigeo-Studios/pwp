@@ -491,6 +491,27 @@ public final class ClanData {
         }
     }
 
+    /** Выбрать контракт недели ({@code ClanContracts}, офицер+): вид — id из вариантов недели; право проверяет core. */
+    public record Contract(String kind) implements Net.C2S {
+        public static void encode(Contract m, FriendlyByteBuf b) {
+            b.writeUtf(m.kind, 16);
+        }
+
+        public static Contract decode(FriendlyByteBuf b) {
+            return new Contract(b.readUtf(16));
+        }
+
+        @Override
+        public String validate() {
+            return com.pwp.api.social.ClanContracts.Kind.byId(kind) == null ? "kind: нет такого контракта" : null;
+        }
+
+        @Override
+        public void handle(ServerPlayer sender) {
+            act(sender, "contract", obj("kind", kind));
+        }
+    }
+
     /** Политика набора ({@code ClanJoinPolicy.Policy}, номер) и минимальный уровень (заместитель+). */
     public record Settings(int policy, int minLevel) implements Net.C2S {
         public static void encode(Settings m, FriendlyByteBuf b) {

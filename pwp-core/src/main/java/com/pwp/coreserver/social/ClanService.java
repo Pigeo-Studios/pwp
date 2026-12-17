@@ -52,6 +52,7 @@ public final class ClanService {
             "edit",
             "settings",
             "motd",
+            "contract",
             "rename",
             "color",
             "style",

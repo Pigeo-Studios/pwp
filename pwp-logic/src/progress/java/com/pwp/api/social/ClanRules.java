@@ -121,7 +121,9 @@ public final class ClanRules {
         /** Привязать/отвязать канал Discord. */
         DISCORD,
         /** Полный журнал клана. */
-        VIEW_JOURNAL
+        VIEW_JOURNAL,
+        /** Выбрать контракт недели ({@link ClanContracts}). */
+        CONTRACT
     }
 
     // ───────────────────────────── тег и имя ─────────────────────────────
