@@ -3,20 +3,32 @@ package com.pigeostudios.pwp.warfare.server;
 import com.google.gson.JsonObject;
 import com.pigeostudios.pwp.warfare.data.state.WarfareData;
 import com.pigeostudios.pwp.warfare.data.state.WarfareKeys;
+import com.pigeostudios.pwp.warfare.kit.FactionDataCache;
 import com.pigeostudios.pwp.warfare.network.PacketHandler;
 import com.pigeostudios.pwp.warfare.network.PacketRespawnRequest;
 import com.pigeostudios.pwp.warfare.network.ResupplyHandler;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
+import com.pwp.api.bot.Bots;
 import com.pwp.api.core.CoreApi;
+import com.pwp.api.security.AccessLevel;
+import com.pwp.api.security.PwpPermissions;
 import com.pwp.api.time.GameClock;
 import com.pwp.api.util.Backoff;
 import com.pwp.api.util.ServerThread;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.time.ZoneId;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.ChatFormatting;
+import net.minecraft.Util;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -27,6 +39,7 @@ import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.loading.FMLPaths;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -36,6 +49,10 @@ import org.slf4j.LoggerFactory;
  * <p>Пока киты команды не загружены, деплой игроков этой команды ждёт: запрос запоминается,
  * игрок видит «Загрузка китов…», после загрузки запрос выполняется автоматически. Ошибка
  * загрузки (core-service недоступен) логируется, попытка повторяется через {@link #RETRY_TICKS}.
+ *
+ * <p>Запас на отказ core ({@link FactionDataCache}): каждый удачный ответ пишется в {@code config/pwp-cache/}
+ * (атомарно: временный файл + перенос); не ответил core, а данных ещё нет — применяется последний запас (WARN в лог,
+ * строка персоналу в сети), повторы к core идут дальше, и свежий ответ заменяет запас.
  *
  * <p>Если загрузка не запускалась (лобби, мир без core-service) — киты считаются готовыми
  * (используются NBT-киты мира, как раньше).
@@ -56,8 +73,16 @@ public final class FactionDataLoader {
 
     private enum Kind {
         KITS,
-        VEHICLES
+        VEHICLES;
+
+        /** Вид в имени файла запаса. */
+        String file() {
+            return name().toLowerCase(java.util.Locale.ROOT);
+        }
     }
+
+    /** Папка запаса данных фракций (в папке сервера). */
+    private static final String CACHE_DIR = "pwp-cache";
 
     /** Состояние загрузки одного ресурса одной команды (главный поток). */
     private static final class Slot {
@@ -66,6 +91,12 @@ public final class FactionDataLoader {
         boolean inFlight;
         long nextAttemptTick;
         int attempts;
+        /** Применён запас из файла (core не ответил): данные есть, повторы к core идут. */
+        boolean fromCache;
+        /** Когда сохранён применённый запас (мс). */
+        long cachedAt;
+        /** Запас уже читали за этот матч: нет файла или испорчен — не перечитывать на каждом повторе. */
+        boolean cacheTried;
 
         Slot(String faction) {
             this.faction = faction;
@@ -132,6 +163,8 @@ public final class FactionDataLoader {
                 e.addProperty("ready", s.ready);
                 e.addProperty("attempts", s.attempts);
                 e.addProperty("inFlight", s.inFlight);
+                e.addProperty("fromCache", s.fromCache);
+                if (s.fromCache) e.addProperty("cachedAt", s.cachedAt);
                 t.add(kind.name().toLowerCase(java.util.Locale.ROOT), e);
             });
             o.add(team.name(), t);
@@ -139,12 +172,12 @@ public final class FactionDataLoader {
         return o;
     }
 
-    /** true — киты команды можно использовать (загружены или загрузка не требуется). */
+    /** true — киты команды можно использовать (загружены, взяты из запаса или загрузка не требуется). */
     public static boolean kitsReady(String team) {
         Team t = parse(team);
         if (t == null) return true;
         Map<Kind, Slot> m = SLOTS.get(t);
-        return m == null || m.get(Kind.KITS).ready;
+        return m == null || m.get(Kind.KITS).ready || m.get(Kind.KITS).fromCache;
     }
 
     /**
@@ -264,53 +297,166 @@ public final class FactionDataLoader {
             slot.inFlight = false;
             // Матч перезапущен, пока шёл запрос — ответ устарел
             if (SLOTS.get(team) == null || SLOTS.get(team).get(kind) != slot) return;
-            if (response == null
-                    || !response.has("data")
-                    || !response.get("data").isJsonArray()) {
-                long delay = Backoff.delay(slot.attempts, RETRY_TICKS, RETRY_MAX_TICKS);
-                slot.nextAttemptTick = GameClock.serverTicks(server) + delay;
-                // громко — только на попытках 1, 2, 4, 8…; остальные — debug (раньше ERROR каждые 10 с)
-                if (Backoff.loud(slot.attempts)) {
-                    LOG.warn(
-                            "{} фракции {} ({}) не загружены из core-service (попытка {}), повтор через {} с",
+            FactionDataCache.Choice choice =
+                    FactionDataCache.choose(response, slot.fromCache || slot.cacheTried, () -> {
+                        slot.cacheTried = true;
+                        return readCache(slot.faction, kind);
+                    });
+            switch (choice.source()) {
+                case FRESH -> {
+                    apply(target, team, kind, response);
+                    boolean wasCache = slot.fromCache;
+                    slot.ready = true;
+                    slot.fromCache = false;
+                    saveCache(slot.faction, kind, response);
+                    LOG.info(
+                            "{} фракции {} загружены для команды {}: {} шт.",
                             kind,
                             slot.faction,
                             team,
-                            slot.attempts,
-                            delay / 20);
-                } else {
-                    LOG.debug("{} фракции {} ({}): попытка {} неудачна", kind, slot.faction, team, slot.attempts);
+                            response.getAsJsonArray("data").size());
+                    if (wasCache) {
+                        LOG.info("{} фракции {} ({}): запас заменён свежими данными core", kind, slot.faction, team);
+                        notifyStaff(server, Component.translatable("pwpwarfare.msg.faction_cache.fresh", slot.faction));
+                    }
+                    if (kind == Kind.KITS) flushDeploys(server, team);
                 }
-                return;
-            }
-            WarfareWorldData current = WarfareWorldData.get(target);
-            if (kind == Kind.KITS) {
-                current.loadKitsFromApi(team.name(), response);
-            } else {
-                current.loadFactionVehiclesFromApi(team.name(), response);
-                current.applyDivisions(
-                        team.name(),
-                        response.has("divisions") && response.get("divisions").isJsonArray()
-                                ? response.getAsJsonArray("divisions")
-                                : new com.google.gson.JsonArray());
-                // пул пришёл (в т.ч. после смены фракции в F6 посреди ожидания или боя) — разложить площадки
-                // заново: раскладка ожидания делается раз за матч и осталась бы по старой фракции. Стоящая
-                // техника доживает; площадка с той же машиной таймер не сбрасывает (applyConfigVehicleSpawner).
-                if (com.pwp.api.match.GameModes.orAas(current.match.gameMode).vehicles()) {
-                    current.fillVehicleSpawnersFromFactionDefaults(target);
+                case CACHE -> {
+                    retryLater(server, team, kind, slot);
+                    if (!applyCache(server, target, team, kind, slot, choice.entry())) return;
+                    if (kind == Kind.KITS) flushDeploys(server, team);
                 }
+                case KEEP, NONE -> retryLater(server, team, kind, slot);
             }
-            current.setDirty();
-            PacketHandler.sendToAllClients(target, current);
-            slot.ready = true;
-            LOG.info(
-                    "{} фракции {} загружены для команды {}: {} шт.",
+        });
+    }
+
+    /** Применить ответ core (свежий или запас) к миру матча и разослать клиентам. */
+    private static void apply(ServerLevel target, Team team, Kind kind, JsonObject response) {
+        WarfareWorldData current = WarfareWorldData.get(target);
+        if (kind == Kind.KITS) {
+            current.loadKitsFromApi(team.name(), response);
+        } else {
+            current.loadFactionVehiclesFromApi(team.name(), response);
+            current.applyDivisions(
+                    team.name(),
+                    response.has("divisions") && response.get("divisions").isJsonArray()
+                            ? response.getAsJsonArray("divisions")
+                            : new com.google.gson.JsonArray());
+            // пул пришёл (в т.ч. после смены фракции в F6 посреди ожидания или боя) — разложить площадки
+            // заново: раскладка ожидания делается раз за матч и осталась бы по старой фракции. Стоящая
+            // техника доживает; площадка с той же машиной таймер не сбрасывает (applyConfigVehicleSpawner).
+            if (com.pwp.api.match.GameModes.orAas(current.match.gameMode).vehicles()) {
+                current.fillVehicleSpawnersFromFactionDefaults(target);
+            }
+        }
+        current.setDirty();
+        PacketHandler.sendToAllClients(target, current);
+    }
+
+    /** Core не ответил — следующая попытка по Backoff (громко в лог — только на попытках 1, 2, 4, 8…). */
+    private static void retryLater(MinecraftServer server, Team team, Kind kind, Slot slot) {
+        long delay = Backoff.delay(slot.attempts, RETRY_TICKS, RETRY_MAX_TICKS);
+        slot.nextAttemptTick = GameClock.serverTicks(server) + delay;
+        // громко — только на попытках 1, 2, 4, 8…; остальные — debug (раньше ERROR каждые 10 с)
+        if (Backoff.loud(slot.attempts)) {
+            LOG.warn(
+                    "{} фракции {} ({}) не загружены из core-service (попытка {}{}), повтор через {} с",
                     kind,
                     slot.faction,
                     team,
-                    response.getAsJsonArray("data").size());
-            if (kind == Kind.KITS) flushDeploys(server, team);
-        });
+                    slot.attempts,
+                    slot.fromCache ? ", работаем на запасе" : "",
+                    delay / 20);
+        } else {
+            LOG.debug("{} фракции {} ({}): попытка {} неудачна", kind, slot.faction, team, slot.attempts);
+        }
+    }
+
+    /** Применить запас; испорченный (не разобрался миром) — WARN, работаем без него. true — применён. */
+    private static boolean applyCache(
+            MinecraftServer server, ServerLevel target, Team team, Kind kind, Slot slot, FactionDataCache.Entry entry) {
+        String date = FactionDataCache.dateText(entry.savedAt(), ZoneId.systemDefault());
+        try {
+            apply(target, team, kind, entry.response());
+        } catch (RuntimeException e) {
+            LOG.warn("{} фракции {} ({}): запас от {} не применён — ждём core", kind, slot.faction, team, date, e);
+            return false;
+        }
+        slot.fromCache = true;
+        slot.cachedAt = entry.savedAt();
+        LOG.warn(
+                "{} фракции {} ({}): core-service недоступен — взяты из запаса от {} ({} шт.), повторы к core идут",
+                kind,
+                slot.faction,
+                team,
+                date,
+                entry.response().getAsJsonArray("data").size());
+        notifyStaff(server, Component.translatable("pwpwarfare.msg.faction_cache." + kind.file(), slot.faction, date));
+        return true;
+    }
+
+    /** Строка всем модераторам на сервере (боты — мимо). */
+    private static void notifyStaff(MinecraftServer server, Component msg) {
+        Component line = msg.copy().withStyle(ChatFormatting.GOLD);
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+            if (Bots.isBot(p) || !PwpPermissions.has(p, AccessLevel.MODERATOR)) continue;
+            p.sendSystemMessage(line);
+        }
+    }
+
+    private static Path cacheFile(String faction, Kind kind) {
+        return FMLPaths.CONFIGDIR.get().resolve(CACHE_DIR).resolve(FactionDataCache.fileName(faction, kind.file()));
+    }
+
+    /** Запас с диска (главный поток, разово при отказе core); нет файла или он испорчен — null (испорчен — WARN). */
+    private static FactionDataCache.Entry readCache(String faction, Kind kind) {
+        Path f = cacheFile(faction, kind);
+        if (!Files.isRegularFile(f)) return null;
+        try {
+            return FactionDataCache.read(Files.readString(f, StandardCharsets.UTF_8), faction, kind.file());
+        } catch (IOException e) {
+            LOG.warn("Запас {} фракции {}: не прочитан {}", kind, faction, f, e);
+        } catch (IllegalArgumentException e) {
+            LOG.warn("Запас {} фракции {}: файл {} испорчен ({}) — не используется", kind, faction, f, e.getMessage());
+        }
+        return null;
+    }
+
+    /**
+     * Сохранить удачный ответ core в запас. Текст собирается здесь (ответ — изменяемый JsonObject), пишется в фоне:
+     * во временный файл рядом и переносом поверх — при сбое посреди записи старый запас цел.
+     */
+    private static void saveCache(String faction, Kind kind, JsonObject response) {
+        String text = FactionDataCache.write(faction, kind.file(), response, System.currentTimeMillis());
+        Path f = cacheFile(faction, kind);
+        Util.ioPool().execute(() -> writeAtomically(f, text));
+    }
+
+    private static void writeAtomically(Path f, String text) {
+        Path tmp = null;
+        try {
+            Files.createDirectories(f.getParent());
+            tmp = Files.createTempFile(f.getParent(), f.getFileName().toString(), ".tmp");
+            Files.writeString(tmp, text, StandardCharsets.UTF_8);
+            try {
+                Files.move(tmp, f, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } catch (AtomicMoveNotSupportedException e) {
+                LOG.debug("Запас {}: атомарный перенос не поддержан — обычный", f, e);
+                Files.move(tmp, f, StandardCopyOption.REPLACE_EXISTING);
+            }
+            tmp = null;
+        } catch (IOException | RuntimeException e) {
+            LOG.warn("Запас данных фракции не записан: {}", f, e);
+        } finally {
+            if (tmp != null) {
+                try {
+                    Files.deleteIfExists(tmp);
+                } catch (IOException e) {
+                    LOG.warn("Не удалён временный файл запаса {}", tmp, e);
+                }
+            }
+        }
     }
 
     /**

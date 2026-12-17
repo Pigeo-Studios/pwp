@@ -109,7 +109,7 @@ public final class WarfareHints {
     }
 
     /**
-     * Обучение новичка (этап 5 ROADMAP): по подсказке на шаг, приоритет выше всех прочих (100+), «Обучение N/5»
+     * Обучение новичка (этап 5 ROADMAP): по подсказке на шаг, приоритет выше всех прочих (100+), «Обучение N/11»
      * в тексте. Шаг ведёт {@link TutorialClient}; подсказка повторяется, пока шаг не выполнен (как обычные).
      */
     private static void registerTutorial() {
@@ -144,13 +144,25 @@ public final class WarfareHints {
                 false,
                 () -> TutorialClient.showing(Tutorial.Step.CAPTURE) && inWorldNoScreen(),
                 () -> step(Tutorial.Step.CAPTURE, k(ModKeyBindings.OPEN_MAP_KEY)));
-        // шаги-пояснения боя (этап 5 беты): медик и нок, метки лидера, ралли, снабжение
+        // шаги-пояснения боя (этап 5 беты): рация, медик и нок, бинт, метки лидера, ралли, снабжение
+        Hints.register(
+                "tutorial.radio",
+                105,
+                false,
+                () -> TutorialClient.showing(Tutorial.Step.RADIO) && inWorldNoScreen(),
+                () -> step(Tutorial.Step.RADIO, k(ModKeyBindings.SQUAD_PTT_KEY)));
         Hints.register(
                 "tutorial.medic",
                 104,
                 false,
                 () -> TutorialClient.showing(Tutorial.Step.MEDIC) && inWorldNoScreen(),
                 () -> step(Tutorial.Step.MEDIC));
+        Hints.register(
+                "tutorial.bandage",
+                104,
+                false,
+                () -> TutorialClient.showing(Tutorial.Step.BANDAGE) && inWorldNoScreen(),
+                () -> step(Tutorial.Step.BANDAGE, k(Minecraft.getInstance().options.keyUse)));
         Hints.register(
                 "tutorial.marks",
                 103,
@@ -177,7 +189,7 @@ public final class WarfareHints {
                 () -> Component.translatable("gui.pwpwarfare.tutorial.done"));
     }
 
-    /** «Обучение N/5 · текст шага». */
+    /** «Обучение N/11 · текст шага». */
     private static Component step(Tutorial.Step s, Object... args) {
         return Component.translatable(
                 "gui.pwpwarfare.tutorial.prefix",

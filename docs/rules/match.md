@@ -39,6 +39,10 @@
   `WarfareWorldData.activeDivision` даёт null и площадки команды ждут), экран `DivisionVoteScreen`.
 - Киты и лимиты в бою — только `WarfareWorldData.effectiveKits` и `KitAccess.rule` (киты фракции + `kits`/`limits`
   дивизии); `blueKits`/`redKits` напрямую — только редактор. Свой кит дивизии: `kits = [{ base = "<файл кита>", … }]`.
+- Киты, техника и дивизии фракций из core — `FactionDataLoader`; удачный ответ пишется в запас `config/pwp-cache`
+  (правило «свежий / запас / ждать» — `FactionDataCache`, pwp-logic): core лёг — матч берёт запас, повторы к core идут.
+- Обучение первого матча — шаги `Tutorial` (pwp-logic); прогресс хранится по имени шага (`Step.fromSaved`) — новый шаг
+  не включает обучение заново у прошедших.
 - Запросы поддержки (арта, разведка, сброс, CAS) — одна очередь по отрядам `MatchState.artRequests` (`SupportRequests`,
   сервер `SupportRequestService`: 60 с на ответ, подтверждение — та же способность командира с её кулдауном, тост отряду);
   журнал персонала (метки, пути, запросы, деплой) — `StaffLog` → `logs/pwp-staff.log` (строка — `StaffLogLine`); звуки связи — `ClientRadioSounds`
