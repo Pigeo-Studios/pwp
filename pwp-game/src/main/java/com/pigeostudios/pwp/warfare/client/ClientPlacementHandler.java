@@ -480,7 +480,8 @@ public class ClientPlacementHandler {
                                 && (hub.getTeam().equalsIgnoreCase(playerTeam)
                                         || hub.getTeam().equals("NEUTRAL"))) {
                             isInRange = true;
-                            totalMaterials += hub.getMaterials();
+                            // запас стройки — из синка ФОБов своей команды (в теге блока рации его нет)
+                            totalMaterials += hubInfo.materials;
                         }
                     }
                 }

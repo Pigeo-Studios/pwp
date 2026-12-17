@@ -111,6 +111,12 @@ public class AmmoBagBlock extends Block implements EntityBlock {
         if (level.isClientSide) {
             DistExecutor.unsafeRunWhenOn(
                     Dist.CLIENT, () -> () -> com.pigeostudios.pwp.warfare.client.ClientHooks.openAmmoBagMenu(pos));
+        } else if (player instanceof ServerPlayer sp
+                && level.getBlockEntity(pos) instanceof AmmoBagBlockEntity bag
+                && com.pigeostudios.pwp.warfare.match.TeamVisibility.visible(
+                        bag.team(), com.pigeostudios.pwp.warfare.network.PacketHandler.viewerKey(sp))) {
+            // хозяин мешка (можно ли забрать) — только своему, открывшему меню; в общем теге блока его нет
+            bag.sendOwnerTo(sp);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }

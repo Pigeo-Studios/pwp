@@ -33,6 +33,11 @@ public final class PlayerRoleTime {
         BY_PLAYER.put(player, m);
     }
 
+    /** Игрок вышел: значок нужен только онлайн-бойцу, при следующем входе профиль загрузится заново. */
+    public static void forget(UUID player) {
+        if (player != null) BY_PLAYER.remove(player);
+    }
+
     /**
      * Ранг игрока на роли кита {@code kitName} для значка у ника: уровень {@link RoleRank}, если он не ниже
      * {@link RoleRank#BADGE_FROM}; иначе 0 (значка нет, данных нет).

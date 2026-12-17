@@ -23,8 +23,8 @@ public class AuthController {
     private static final Logger log = LoggerFactory.getLogger(AuthController.class);
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final Pattern EMAIL_PATTERN = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
+    /** Все лимиты запросов (вход, проверки, 2FA, «забыл пароль» — по префиксу ключа), с чисткой старых окон. */
     private static final ConcurrentHashMap<String, RateBucket> loginBuckets = new ConcurrentHashMap<>();
-    private static final ConcurrentHashMap<String, RateBucket> resetBuckets = new ConcurrentHashMap<>();
 
     /** Игрок по логину. Шов для тестов. */
     interface Lookup {

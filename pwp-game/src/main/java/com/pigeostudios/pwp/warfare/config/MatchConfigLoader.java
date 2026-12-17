@@ -14,6 +14,11 @@ public class MatchConfigLoader {
     private static final Logger LOGGER = LoggerFactory.getLogger(MatchConfigLoader.class);
 
     public static void load(ServerLevel level) {
+        // ванильное «X убит Y» уходит ВСЕМ (видимость смертей у команд — ALWAYS): врагу ник и момент гибели —
+        // разведданные. На матче выключено всегда, и без match_config.json тоже (у мира по умолчанию — вкл)
+        boolean match = com.pwp.api.ServerRole.isMatchServer();
+        if (match)
+            level.getGameRules().getRule(GameRules.RULE_SHOWDEATHMESSAGES).set(false, level.getServer());
         Path path = Path.of("match_config.json");
         if (!Files.exists(path)) {
             LOGGER.warn("match_config.json not found, using defaults");
@@ -43,7 +48,15 @@ public class MatchConfigLoader {
         gr.getRule(GameRules.RULE_DOENTITYDROPS).set(!config.rules.disableEntityDrops, level.getServer());
         gr.getRule(GameRules.RULE_DOMOBLOOT).set(!config.rules.disableEntityDrops, level.getServer());
         gr.getRule(GameRules.RULE_DOFIRETICK).set(!config.rules.disableFireSpread, level.getServer());
-        gr.getRule(GameRules.RULE_SHOWDEATHMESSAGES).set(config.rules.showDeathMessages, level.getServer());
+        // на матче флаг карты включает только своё сообщение о добивании своей команде (DownedHandler,
+        // hideDeathMessages ниже), ванильное остаётся выключенным (выше)
+        if (!match) {
+            gr.getRule(GameRules.RULE_SHOWDEATHMESSAGES).set(config.rules.showDeathMessages, level.getServer());
+        } else if (config.rules.showDeathMessages) {
+            LOGGER.warn(
+                    "match_config.json: showDeathMessages=true — ванильные сообщения о смерти на матче не включаются"
+                            + " (видны врагу); остаётся только сообщение о добивании своей команде");
+        }
         gr.getRule(GameRules.RULE_COMMANDBLOCKOUTPUT).set(!config.rules.commandFeedback, level.getServer());
         gr.getRule(GameRules.RULE_SENDCOMMANDFEEDBACK).set(!config.rules.commandFeedback, level.getServer());
         gr.getRule(GameRules.RULE_SPECTATORSGENERATECHUNKS)

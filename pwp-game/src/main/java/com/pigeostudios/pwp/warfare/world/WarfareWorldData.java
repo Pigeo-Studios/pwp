@@ -49,26 +49,27 @@ public class WarfareWorldData extends SavedData {
                 mapsDir = java.nio.file.Paths.get("..", "maps");
             }
             if (java.nio.file.Files.isDirectory(mapsDir)) {
-                java.nio.file.Files.list(mapsDir)
-                        .filter(java.nio.file.Files::isDirectory)
-                        .forEach(dir -> {
-                            java.nio.file.Path cfg = dir.resolve("map_config.json");
-                            if (java.nio.file.Files.exists(cfg)) {
-                                try {
-                                    String content = new String(java.nio.file.Files.readAllBytes(cfg));
-                                    int idx = content.indexOf("\"image\"");
-                                    if (idx != -1) {
-                                        int start = content.indexOf('"', idx + 7) + 1;
-                                        int end = content.indexOf('"', start);
-                                        if (start > 0 && end > start) {
-                                            images.add(content.substring(start, end));
-                                        }
+                // поток каталога держит дескриптор ОС — закрывать
+                try (java.util.stream.Stream<java.nio.file.Path> dirs = java.nio.file.Files.list(mapsDir)) {
+                    dirs.filter(java.nio.file.Files::isDirectory).forEach(dir -> {
+                        java.nio.file.Path cfg = dir.resolve("map_config.json");
+                        if (java.nio.file.Files.exists(cfg)) {
+                            try {
+                                String content = new String(java.nio.file.Files.readAllBytes(cfg));
+                                int idx = content.indexOf("\"image\"");
+                                if (idx != -1) {
+                                    int start = content.indexOf('"', idx + 7) + 1;
+                                    int end = content.indexOf('"', start);
+                                    if (start > 0 && end > start) {
+                                        images.add(content.substring(start, end));
                                     }
-                                } catch (Exception ignored) {
-                                    PWP_LOG.warn("WarfareWorldData.getAvailableMapImages: исключение", ignored);
                                 }
+                            } catch (Exception ignored) {
+                                PWP_LOG.warn("WarfareWorldData.getAvailableMapImages: исключение", ignored);
                             }
-                        });
+                        }
+                    });
+                }
             }
         } catch (Exception ignored) {
             PWP_LOG.warn("WarfareWorldData.getAvailableMapImages: исключение", ignored);

@@ -28,6 +28,7 @@ public final class ClientBootstrap {
         // последним: вход, отменённый чужим слушателем, в список не попадает
         MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST, ClientDroneIndex::onJoin);
         MinecraftForge.EVENT_BUS.addListener(ClientDroneIndex::onLeave);
+        MinecraftForge.EVENT_BUS.addListener(ClientDroneIndex::onLoggingOut);
         MinecraftForge.EVENT_BUS.addListener(AddonDroneExteriorSoundHandler::onClientTick);
         MinecraftForge.EVENT_BUS.addListener(ShahedSoundHandler::onClientTick);
         MinecraftForge.EVENT_BUS.addListener(DroneEffects::onClientTick);

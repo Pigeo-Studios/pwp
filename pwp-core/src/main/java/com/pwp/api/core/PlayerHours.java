@@ -9,7 +9,7 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * Часы игрока на сервере ({@code stats.playtimeSeconds} профиля core) — для строки «Командир отряда: N ч на сервере».
  * Отдельного запроса нет: кэш заполняет загрузка профиля при входе ({@code CosmeticService.loadForPlayer}, тот же
- * ответ core). Кэш на время жизни сервера матча; core был недоступен — часов нет, строка просто не показывается.
+ * ответ core). Кэш — пока игрок на сервере ({@link #forget} при выходе); core был недоступен — часов нет, строка просто не показывается.
  * Боты сюда не попадают: их профиль не грузится.
  */
 public final class PlayerHours {
@@ -28,6 +28,11 @@ public final class PlayerHours {
                 || !secs.isJsonPrimitive()
                 || !secs.getAsJsonPrimitive().isNumber()) return;
         SECONDS.put(player, Math.max(0L, secs.getAsLong()));
+    }
+
+    /** Игрок вышел: часы нужны только онлайн-лидеру, при следующем входе профиль загрузится заново. */
+    public static void forget(UUID player) {
+        if (player != null) SECONDS.remove(player);
     }
 
     /** Полных часов на сервере или -1, если неизвестно (core недоступен, бот, профиль ещё не загружен). */

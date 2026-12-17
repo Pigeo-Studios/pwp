@@ -46,6 +46,15 @@ public final class TeamVisibility {
         return visible(ownerTeam, viewerKey) ? tickets : HIDDEN_TICKETS;
     }
 
+    /**
+     * Значение команды {@code ownerTeam} в общем пакете состояния матча (ралли есть/заблокировано, убыль тикетов,
+     * отряд командира, голосование за командира): своим и наблюдателю — {@code value}, врагу — {@code hidden} (то же,
+     * что клиент видит, когда у команды этого нет: {@code false}, {@code -1}, пустая строка/карта).
+     */
+    public static <T> T teamValue(String ownerTeam, T value, T hidden, String viewerKey) {
+        return visible(ownerTeam, viewerKey) ? value : hidden;
+    }
+
     /** Надпись тикетов на клиенте: скрытые — прочерк, безлимит («Разминка», «Стрельбище») — «∞», а не «9999». */
     public static String ticketsText(int tickets) {
         if (tickets == HIDDEN_TICKETS) return "—";

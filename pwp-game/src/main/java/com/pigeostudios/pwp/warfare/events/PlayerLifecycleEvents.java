@@ -167,19 +167,6 @@ public final class PlayerLifecycleEvents {
             }
 
             newPlayer.connection.send(new ClientboundPlayerAbilitiesPacket(newPlayer.getAbilities()));
-            pendingRespawnLocations.remove(newPlayer.getUUID());
-            pendingTeams.remove(newPlayer.getUUID());
-
-            BlockPos spawnPos = pendingSpawnPositions.remove(newPlayer.getUUID());
-            if (spawnPos != null) {
-                newPlayer.teleportTo(
-                        newPlayer.serverLevel(),
-                        spawnPos.getX() + 0.5,
-                        spawnPos.getY(),
-                        spawnPos.getZ() + 0.5,
-                        newPlayer.getYRot(),
-                        0.0F);
-            }
 
             ServerLevel level = newPlayer.serverLevel();
             WarfareWorldData data = WarfareWorldData.get(level);
@@ -370,6 +357,10 @@ public final class PlayerLifecycleEvents {
             com.pigeostudios.pwp.warfare.server.TacticalActions.forget(player);
             com.pigeostudios.pwp.warfare.server.DragService.forget(player);
             com.pigeostudios.pwp.warfare.server.MapSyncService.forget(player.getUUID());
+            // часы и ранги ролей из профиля core — только для онлайна (лидер, список отряда, таблица); вход грузит
+            // профиль заново
+            com.pwp.api.core.PlayerHours.forget(player.getUUID());
+            com.pwp.api.core.PlayerRoleTime.forget(player.getUUID());
             ServerLevel level = player.serverLevel();
             WarfareWorldData data = WarfareWorldData.get(level);
             // убранный болванчик не «вышел из боя»: без тикета, отряд и кит — как до старта

@@ -967,19 +967,20 @@ RENDER.db = (el, setCleanup) => {
     const qIn = h("input", { class: "input", placeholder: "содержит…", value: view.q, style: { width: "200px" }, onkeydown: e => { if (e.key === "Enter") apply(); } });
     const apply = () => { view.col = colSel.value; view.q = qIn.value; view.offset = 0; openTable(name); };
     const masked = d.columns.some(c => c.masked);
+    const revealable = d.columns.some(c => c.masked && !c.secret); // секреты (хэши, токены, коды) не показываются никогда
     const pages = Math.max(1, Math.ceil(d.total / d.limit)), page = Math.floor(d.offset / d.limit) + 1;
     const nav = (delta) => { view.offset = Math.max(0, Math.min((pages - 1) * d.limit, d.offset + delta * d.limit)); openTable(name); };
     const thead = h("tr", {}, d.columns.map(c => h("th", { title: c.type + (c.key ? " · " + c.key : ""), onclick: () => { view.desc = view.order === c.name ? !view.desc : false; view.order = c.name; openTable(name); } },
       h("span", { html: (c.masked ? icon("lock", "") : "") + esc(c.name) + (view.order === c.name ? (view.desc ? " ↓" : " ↑") : "") }), h("span", { class: "ty", text: c.type }))));
     const rows = d.rows.map((r, i) => h("tr", { style: { animationDelay: Math.min(i, 30) * 12 + "ms" } }, r.map((v, j) => h("td", {
-      class: v === null ? "null" : d.columns[j].masked && !view.reveal ? "masked" : "", text: v === null ? "NULL" : v, title: v && v.length > 40 ? v.slice(0, 500) : null,
+      class: v === null ? "null" : d.columns[j].masked && (!view.reveal || d.columns[j].secret) ? "masked" : "", text: v === null ? "NULL" : v, title: v && v.length > 40 ? v.slice(0, 500) : null,
       ondblclick: () => v && modal((box, done) => box.append(h("h3", { text: d.columns[j].name }), h("pre", { class: "json", text: v }), h("div", { class: "acts" }, h("button", { class: "btn primary", onclick: () => done() }, "Закрыть"))), { wide: true }),
     }))));
     viewer.replaceChildren(
       h("div", { class: "row wrap", style: { marginBottom: "12px" } }, h("div", { class: "svc-name mono", text: name }), h("span", { class: "chip", text: `${d.total.toLocaleString("ru-RU")} строк` }), h("span", { class: "sp" }),
         colSel, qIn, h("button", { class: "btn sm", html: icon("search") + "Найти", onclick: apply }),
-        masked ? h("button", { class: "btn sm" + (view.reveal ? " danger" : ""), html: icon(view.reveal ? "lock" : "eye") + (view.reveal ? "Скрыть" : "Показать скрытое"), onclick: async () => {
-          if (!view.reveal && !await confirmBox("Показать скрытые колонки?", "Пароли (хэши), токены, IP, почта и коды станут видны на экране. Не делайте этого при записи экрана или стриме.", "Показать", true)) return;
+        revealable ? h("button", { class: "btn sm" + (view.reveal ? " danger" : ""), html: icon(view.reveal ? "lock" : "eye") + (view.reveal ? "Скрыть" : "Показать скрытое"), onclick: async () => {
+          if (!view.reveal && !await confirmBox("Показать скрытые колонки?", "IP, HWID и почта игроков станут видны на экране, показ запишется в журнал панели. Пароли, токены и коды не показываются никогда. Не делайте этого при записи экрана или стриме.", "Показать", true)) return;
           view.reveal = !view.reveal; openTable(name);
         } }) : null),
       h("div", { class: "table-wrap", style: { maxHeight: "calc(100vh - 470px)", minHeight: "200px" } }, h("table", { class: "t" }, h("thead", {}, thead), h("tbody", {}, rows))),

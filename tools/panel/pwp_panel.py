@@ -14,8 +14,10 @@ PWP Панель — локальная веб-панель управления
 
 Безопасность: слушает только 127.0.0.1; каждый запрос API несёт токен из страницы (заголовок X-PWP-Token) —
 чужой сайт в браузере не может ни прочитать токен, ни послать запрос с заголовком без CORS; заголовок Host
-проверяется (защита от DNS-rebinding). Секреты (пароли, ключи API, токены) в браузер не уходят никогда: в формах и
-в «как текст» вместо них — «скрыто», при записи подставляется прежнее значение.
+проверяется (защита от DNS-rebinding). Секреты (пароли и их хэши, соль, ключи API, токены, cookie, коды) в браузер
+не уходят никогда: в формах и в «как текст» вместо них — «скрыто», при записи подставляется прежнее значение; в
+таблицах БД такие колонки всегда «••••••», поиск по ним закрыт. Личные данные игроков в таблицах БД (IP, HWID,
+почта) скрыты так же, «Показать скрытое» открывает только их, и каждый показ пишется в журнал панели (panel.log).
 
 Запуск вручную: py -3 tools/panel/pwp_panel.py [--port 8765] [--auto] [--status]
 """
@@ -23,6 +25,7 @@ import argparse
 import ctypes
 import datetime as dt
 import gzip
+import hmac
 import json
 import logging
 import os
@@ -1087,7 +1090,10 @@ def start_job(kind, opts):
 
 # ===================================================================== база данных
 class Db:
-    SENSITIVE = re.compile(r"(pass|hash|salt|token|secret|hwid|(^|_)ip(_|$)|ip_addr|email|api_?key|(^|_)code$|cookie)", re.I)
+    # секреты — в браузер не уходят никогда, даже с «Показать скрытое» (и поиск по ним закрыт: LIKE — подбор)
+    SECRET = re.compile(r"(pass|hash|salt|token|secret|api_?key|(^|_)code$|cookie)", re.I)
+    # личные данные игроков — скрыты, «Показать скрытое» открывает с записью в журнал панели
+    PERSONAL = re.compile(r"(hwid|(^|_)ip(_|$)|ip_addr|email)", re.I)
 
     @staticmethod
     def query(sql, db=None, timeout=20):
@@ -1151,28 +1157,36 @@ class Db:
         if col and q not in (None, ""):
             if col not in names:
                 raise RuntimeError("Нет такой колонки")
+            if cls.SECRET.search(col):
+                raise RuntimeError("Поиск по скрытой колонке недоступен")
             where = f" WHERE `{col}` LIKE {cls.esc('%' + q + '%')}"
         ob = ""
-        if order and order in names:
+        # по скрытой колонке не сортируем: порядок строк выдаёт сравнение скрытых значений
+        if order and order in names and not cls.SECRET.search(order):
             ob = f" ORDER BY `{order}` {'DESC' if desc else 'ASC'}"
         limit = max(1, min(500, int(limit)))
         offset = max(0, int(offset))
         total = int(cls.query(f"SELECT COUNT(*) AS c FROM `{name}`{where}", DB_NAME)[0]["c"])
         rows = cls.query(f"SELECT * FROM `{name}`{where}{ob} LIMIT {limit} OFFSET {offset}", DB_NAME)
-        masked = [n for n in names if cls.SENSITIVE.search(n)]
+        secret = {n for n in names if cls.SECRET.search(n)}
+        masked = [n for n in names if n in secret or cls.PERSONAL.search(n)]
+        shown = {n for n in masked if n not in secret} if reveal else set()
+        if shown:
+            LOG.warning("БД: показаны личные колонки %s.%s (строки %d–%d%s)", name, ",".join(sorted(shown)),
+                        offset + 1, offset + len(rows), f", отбор по {col}" if where else "")
         data = []
         for r in rows:
             line = []
             for n in names:
                 v = r.get(n)
-                if v is not None and n in masked and not reveal:
+                if v is not None and n in masked and n not in shown:
                     v = "••••••"
                 elif v is not None and len(v) > 2000:
                     v = v[:2000] + "…"
                 line.append(v)
             data.append(line)
-        return {"columns": [{"name": c["Field"], "type": c["Type"], "key": c["Key"], "masked": c["Field"] in masked}
-                            for c in cols], "rows": data, "total": total, "offset": offset, "limit": limit}
+        return {"columns": [{"name": c["Field"], "type": c["Type"], "key": c["Key"], "masked": c["Field"] in masked,
+                             "secret": c["Field"] in secret} for c in cols], "rows": data, "total": total, "offset": offset, "limit": limit}
 
     @staticmethod
     def backups():
@@ -2374,7 +2388,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, {"app": "pwp-panel"})
         if not path.startswith("/api/"):
             return self.send(404, {"error": "нет такой страницы"})
-        if self.headers.get("X-PWP-Token") != TOKEN:
+        # сравнение за постоянное время (байтами: в заголовке может прийти не-ASCII)
+        if not hmac.compare_digest((self.headers.get("X-PWP-Token") or "").encode("utf-8"), TOKEN.encode("utf-8")):
             return self.send(403, {"error": "нет токена — откройте панель заново"})
         LAST_SEEN[0] = time.time()
         body = {}

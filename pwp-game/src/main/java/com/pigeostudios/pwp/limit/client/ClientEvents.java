@@ -22,6 +22,7 @@ import net.minecraftforge.fml.common.Mod;
         value = {Dist.CLIENT})
 public class ClientEvents {
     // Хранилище времени последнего прыжка для каждого игрока (UUID -> время в мс)
+    // CLEANUP: клиент, ключ только UUID локального игрока — одна запись, растёт не с числом игроков
     public static final HashMap<UUID, Long> sprintJumpCooldown = new HashMap();
 
     @SubscribeEvent

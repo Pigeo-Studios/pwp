@@ -27,7 +27,7 @@ import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.network.PacketDistributor;
 
 /**
- * Визуалы основателя («демон»): у владельца сервера (OWNER) в креативе — крылья, нимб, печать под ногами и
+ * Визуалы основателя («демон»): у владельца сервера (OWNER) в креативе, кроме матч-серверов, — крылья, нимб, печать под ногами и
  * частицы (рисует клиент, {@code FounderFxClient}), а ник в списке игроков (тильда) горит переливом адского огня.
  * Кто горит — правило {@link FounderFx#active}; сервер раз в полсекунды пересчитывает и, если список изменился,
  * рассылает его всем ({@link FounderFxPacket}). Вышел из креатива — визуалы гаснут, играет как все.
@@ -67,8 +67,11 @@ public final class FounderService {
 
     private static void recompute(MinecraftServer server) {
         Set<UUID> now = new LinkedHashSet<>();
+        // на матче визуалов нет: владелец в креативе там — наблюдатель, а список (UUID всем) и перелив ника в списке
+        // игроков сообщали бы обеим командам, что за боем смотрят (как SupportFxService — эффекты только в лобби)
+        boolean match = com.pwp.api.ServerRole.isMatchServer();
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
-            if (FounderFx.active(PwpPermissions.has(p, AccessLevel.OWNER), p.isCreative(), Bots.isBot(p)))
+            if (!match && FounderFx.active(PwpPermissions.has(p, AccessLevel.OWNER), p.isCreative(), Bots.isBot(p)))
                 now.add(p.getUUID());
         }
         if (now.equals(ACTIVE)) return;

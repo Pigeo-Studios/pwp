@@ -38,9 +38,14 @@ public class PacketPlacePing {
     /** Пинг рассылает отряды всем игрокам: пачка 5, дальше один за 0,3 с. */
     private static final PacketThrottle SPAM = new PacketThrottle(5, 300);
 
-    /** Когда боец последний раз ставил «Наблюдать» (тики мира); в памяти, чистится при выходе из матча с миром. */
+    /** Когда боец последний раз ставил «Наблюдать» (тики мира); в памяти, вышедшего забывает {@link #forget}. */
     private static final java.util.Map<java.util.UUID, Long> OBSERVE_AT =
             new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Игрок вышел с сервера — забыть его метку «Наблюдать». */
+    public static void forget(java.util.UUID player) {
+        OBSERVE_AT.remove(player);
+    }
 
     private static boolean observe(ServerPlayer player, WarfareWorldData.Squad s, BlockPos target, long time) {
         Long last = OBSERVE_AT.get(player.getUUID());

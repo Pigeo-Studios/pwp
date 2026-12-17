@@ -7,7 +7,10 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 
-/** Снабжение ФОБа: пункты — {@link SupplyRadialScreen}; материалы и кулдауны установок — из хаба. */
+/**
+ * Снабжение ФОБа: пункты — {@link SupplyRadialScreen}; запасы — из синка ФОБов своей команды ({@code
+ * ClientData.hubAt}), кулдауны установок — из блока рации (сервер шлёт их открывшему меню, {@code HubBlock.use}).
+ */
 public class HubRadialScreen extends SupplyRadialScreen {
     private final BlockPos hubPos;
     private HubBlockEntity hub;
@@ -29,7 +32,14 @@ public class HubRadialScreen extends SupplyRadialScreen {
     @Override
     protected int materials() {
         // снабжение у ФОБа тратит боеприпасы (стройка — отдельный пул)
-        return hub == null ? 0 : hub.getAmmo();
+        var info = com.pigeostudios.pwp.warfare.client.ClientData.hubAt(hubPos);
+        return info == null ? 0 : info.ammo;
+    }
+
+    /** Очки стройки ФОБа (синк своей команды). */
+    private int buildPoints() {
+        var info = com.pigeostudios.pwp.warfare.client.ClientData.hubAt(hubPos);
+        return info == null ? 0 : info.materials;
     }
 
     @Override
@@ -69,8 +79,7 @@ public class HubRadialScreen extends SupplyRadialScreen {
 
     @Override
     protected Component centerInfo() {
-        return Component.translatable(
-                "gui.pwpwarfare.radial.fob_points", hub == null ? 0 : hub.getMaterials(), materials());
+        return Component.translatable("gui.pwpwarfare.radial.fob_points", buildPoints(), materials());
     }
 
     /** Запас ФОБа над диском (Squad A_1850: красная фишка патронов, жёлтая стройки, полоса от вместимости). */
@@ -85,7 +94,7 @@ public class HubRadialScreen extends SupplyRadialScreen {
                         com.pigeostudios.pwp.warfare.client.gui.ui.WTheme.HUD_DANGER),
                 new Chip(
                         com.pigeostudios.pwp.warfare.client.gui.ui.WarfareIcon.HAMMER,
-                        hub == null ? 0 : hub.getMaterials(),
+                        buildPoints(),
                         cap,
                         com.pwp.coreclient.gui.theme.PWPTheme.Colors.ACCENT));
     }

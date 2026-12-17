@@ -49,6 +49,20 @@ class TeamVisibilityTest {
     }
 
     @Test
+    void enemyTeamStateIsBlank() {
+        // ралли, убыль, командир и голосование за него: своим и наблюдателю — как есть, врагу — «у команды этого нет»
+        assertEquals(true, TeamVisibility.teamValue("BLUE", true, false, "BLUE"));
+        assertEquals(false, TeamVisibility.teamValue("RED", true, false, "BLUE"));
+        assertEquals(3, TeamVisibility.teamValue("RED", 3, -1, "RED"));
+        assertEquals(-1, TeamVisibility.teamValue("RED", 3, -1, "BLUE"));
+        assertEquals(-1, TeamVisibility.teamValue("BLUE", 3, -1, TeamVisibility.NONE));
+        assertEquals("Ivan", TeamVisibility.teamValue("BLUE", "Ivan", "", TeamVisibility.ALL));
+        assertEquals("", TeamVisibility.teamValue("BLUE", "Ivan", "", "RED"));
+        // ник без команды (нейтральный) виден всем — как и прежде в списке китов
+        assertEquals("medic", TeamVisibility.teamValue(null, "medic", null, "RED"));
+    }
+
+    @Test
     void onlyStaffObserversSeeEverything() {
         // модератор в спектаторе — всё; наказанный тимкиллер в спектаторе — только своя команда
         assertEquals(TeamVisibility.ALL, TeamVisibility.viewerKey("Blue", true, true));

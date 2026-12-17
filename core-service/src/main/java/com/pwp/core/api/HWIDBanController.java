@@ -112,6 +112,7 @@ public class HWIDBanController {
         // ── Check HWID by player UUID ─────────────────────
         app.get("/api/v1/admin/player-hwid", ctx -> {
             AdminController.verifyAdmin(ctx);
+            boolean priv = com.pwp.core.staff.PersonalFields.allowed(ctx);
             String uuid = ctx.queryParam("uuid");
             if (uuid == null) {
                 ctx.json(ApiResponse.error("uuid required"));
@@ -127,7 +128,8 @@ public class HWIDBanController {
                         Map<String, Object> h = new HashMap<>();
                         h.put("hwid", rs.getString("hwid"));
                         h.put("pc_name", rs.getString("pc_name"));
-                        h.put("ip", rs.getString("ip"));
+                        // punish.hwid даёт HWID (им банят), но не адрес: IP — только с player.private
+                        com.pwp.core.staff.PersonalFields.put(h, "ip", rs.getString("ip"), priv);
                         h.put("flags", rs.getInt("flags"));
                         h.put("created_at", rs.getString("created_at"));
                         history.add(h);

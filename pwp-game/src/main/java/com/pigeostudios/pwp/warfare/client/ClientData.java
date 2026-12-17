@@ -44,6 +44,19 @@ public class ClientData {
     }
 
     public static List<WarfareWorldData.HubInfo> clientHubs = new ArrayList<>();
+
+    /**
+     * ФОБ из синка своей команды по позиции рации, null — чужой или ещё не пришёл. Запасы стройки и патронов —
+     * отсюда: в теге блока рации их нет (его получает и враг).
+     */
+    public static WarfareWorldData.HubInfo hubAt(net.minecraft.core.BlockPos pos) {
+        if (clientHubs == null || pos == null) return null;
+        for (WarfareWorldData.HubInfo h : clientHubs) {
+            if (pos.equals(h.pos)) return h;
+        }
+        return null;
+    }
+
     public static List<WarfareWorldData.VehicleStationInfo> clientvehicleStations = new ArrayList<>();
     public static String BLUE_FACTION = "none";
     public static String RED_FACTION = "none";

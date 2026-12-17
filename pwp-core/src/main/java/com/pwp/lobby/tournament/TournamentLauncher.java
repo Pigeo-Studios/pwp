@@ -59,7 +59,9 @@ public final class TournamentLauncher {
     /** Пары, которые сейчас берутся/подняты: «tid:idx». */
     private static final Set<String> BUSY = ConcurrentHashMap.newKeySet();
 
-    private static final Map<String, Long> HINTED = new HashMap<>();
+    /** Когда пара последний раз получила подсказку «ждём» («tid:idx»); запись старше {@link #HINT_MS} не нужна. */
+    private static final Map<String, Long> HINTED = new ConcurrentHashMap<>();
+
     private static long nextPoll;
     private static boolean inFlight;
 
@@ -250,7 +252,9 @@ public final class TournamentLauncher {
     /** Сервер матча закрыт (итог отправлен или упал): отметку «идёт» снять — пара вернётся, если итога нет. */
     public static void onMatchEnded(int serverId) {
         Running r = RUNNING.remove(serverId);
-        if (r != null) release(r.roster());
+        if (r == null) return;
+        HINTED.remove(key(r.roster().tournamentId(), r.roster().match()));
+        release(r.roster());
     }
 
     private static void release(TournamentRoster roster) {
@@ -329,6 +333,8 @@ public final class TournamentLauncher {
     }
 
     private static void hint(String k, long now, List<ServerPlayer> a, List<ServerPlayer> b, Component text) {
+        // устаревшие отметки (пара сыграна, турнир снят) — как отсутствующие: чистим, чтобы не копились
+        HINTED.values().removeIf(t -> now - t >= HINT_MS);
         Long last = HINTED.get(k);
         if (last != null && now - last < HINT_MS) return;
         HINTED.put(k, now);

@@ -100,7 +100,9 @@ public class CaseAdminScreen extends Screen {
     private boolean loading = true;
     private boolean ok = true;
     private volatile JsonObject last;
-    private boolean listening;
+    /** Слушатель ответов поставлен (один на запуск клиента; экран он не держит — ответ идёт открытому). */
+    private static boolean listening;
+
     private int capLines = 1;
     private Rect summaryR = Rect.of(0, 0, 0, 0);
     private Rect itemsR = summaryR;
@@ -139,19 +141,31 @@ public class CaseAdminScreen extends Screen {
 
     private void request() {
         loading = true;
-        if (!listening) {
-            listening = true;
-            ClientDataResponses.listen((type, json) -> {
-                if (!CaseAdmin.TYPE.equals(type)) return;
-                try {
-                    last = JsonParser.parseString(json).getAsJsonObject();
-                } catch (RuntimeException e) {
-                    LOG.warn("Админ кейсов: не разобран ответ", e);
-                    last = new JsonObject();
-                }
-            });
-        }
+        listen();
         PacketHandler.INSTANCE.sendToServer(new DataRequest(CaseAdmin.TYPE, ""));
+    }
+
+    /**
+     * Ответы сервера — открытому экрану админа кейсов (слушатель ставится один раз за запуск клиента и экран не
+     * захватывает: закрытые экраны не копятся в списке слушателей).
+     */
+    private static void listen() {
+        if (listening) return;
+        listening = true;
+        ClientDataResponses.listen((type, json) -> {
+            if (!CaseAdmin.TYPE.equals(type)) return;
+            JsonObject parsed;
+            try {
+                parsed = JsonParser.parseString(json).getAsJsonObject();
+            } catch (RuntimeException e) {
+                LOG.warn("Админ кейсов: не разобран ответ", e);
+                parsed = new JsonObject();
+            }
+            JsonObject o = parsed;
+            Minecraft.getInstance().execute(() -> {
+                if (Minecraft.getInstance().screen instanceof CaseAdminScreen s && !s.preview) s.last = o;
+            });
+        });
     }
 
     private Draft draft() {

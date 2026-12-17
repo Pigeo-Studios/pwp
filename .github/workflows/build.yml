@@ -37,6 +37,11 @@ jobs:
         shell: bash
         run: python tools/pwp_content.py check
 
+      # утечки: секреты в git/логах, Files-потоки, широковещательные пакеты (белый список tools/netleak_allow.txt)
+      - name: Проверка утечек
+        shell: bash
+        run: python tools/check_leaks.py
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

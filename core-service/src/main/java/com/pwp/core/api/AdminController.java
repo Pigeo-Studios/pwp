@@ -46,8 +46,10 @@ public class AdminController {
             Map<String, Object> m = new HashMap<>();
             m.put("uuid", pl.uuid); m.put("login", pl.login); m.put("nickname", pl.nickname);
             // почта, Telegram и IP — только с правом player.private (помощнику и модератору — нет)
-            boolean priv = com.pwp.core.staff.StaffAccess.has(ctx, com.pwp.api.security.StaffPerm.PLAYER_PRIVATE);
-            if (priv) { m.put("email", maskEmail(pl.email)); m.put("telegram_id", pl.telegramId); m.put("last_ip", pl.lastIp); }
+            boolean priv = com.pwp.core.staff.PersonalFields.allowed(ctx);
+            com.pwp.core.staff.PersonalFields.put(m, "email", maskEmail(pl.email), priv);
+            com.pwp.core.staff.PersonalFields.put(m, "telegram_id", pl.telegramId, priv);
+            com.pwp.core.staff.PersonalFields.put(m, "last_ip", pl.lastIp, priv);
             m.put("role", pl.role); m.put("is_banned", pl.isBanned); m.put("ban_reason", pl.banReason);
             m.put("registered_at", pl.firstJoin); m.put("last_login", pl.lastJoin);
             m.put("2fa_enabled", pl.launcher2faEnabled); m.put("privacy_accepted", pl.privacyPolicyAccepted);
@@ -159,7 +161,10 @@ public class AdminController {
             verifyAdmin(ctx);
             int limit = parseInt(ctx.queryParam("limit"), 20);
             int offset = parseInt(ctx.queryParam("offset"), 0);
-            ctx.json(ApiResponse.ok(PlayerRepository.getLogs(Math.min(limit, 100), offset)));
+            List<PlayerRepository.LogEntry> logs = PlayerRepository.getLogs(Math.min(limit, 100), offset);
+            // staff.audit — модератор; IP в журнале — только с player.private (null Gson не пишет — ключа нет)
+            if (!com.pwp.core.staff.PersonalFields.allowed(ctx)) for (PlayerRepository.LogEntry e : logs) e.ip = null;
+            ctx.json(ApiResponse.ok(logs));
         });
 
         app.post("/api/v1/admin/broadcast", ctx -> {
@@ -268,6 +273,7 @@ public class AdminController {
         // ── Список банов (актуальное состояние: последняя запись по игроку) ──
         app.get("/api/v1/admin/anticheat/bans", ctx -> {
             verifyAdmin(ctx);
+            boolean priv = com.pwp.core.staff.PersonalFields.allowed(ctx);
             List<Map<String, Object>> items = new ArrayList<>();
             String sql = "SELECT p.uuid, p.nickname, ph.type, ph.reason, ph.created_at, ph.expires_at "
                 + "FROM punishment_history ph "
@@ -303,7 +309,9 @@ public class AdminController {
                     Map<String, Object> m = new HashMap<>();
                     m.put("kind", "hwid");
                     m.put("uuid", null);
-                    m.put("nickname", rs.getString("hwid"));
+                    // строка HWID-бана: сам HWID — только с player.private (anticheat.view — модератор);
+                    // без права ника нет, сайт покажет «—»
+                    m.put("nickname", priv ? rs.getString("hwid") : null);
                     m.put("type", "BAN");
                     m.put("reason", rs.getString("reason"));
                     m.put("created_at", String.valueOf(rs.getTimestamp("created_at")));
@@ -348,7 +356,7 @@ public class AdminController {
                         m.put("id", rs.getLong("id"));
                         m.put("player_uuid", rs.getString("player_uuid"));
                         m.put("nickname", rs.getString("nickname"));
-                        m.put("launch_token", rs.getString("launch_token"));
+                        m.put("launch_token", com.pwp.core.staff.PersonalFields.tokenPrefix(rs.getString("launch_token")));
                         m.put("source", rs.getString("source"));
                         m.put("type", rs.getString("type"));
                         m.put("signature", rs.getString("signature"));
@@ -580,6 +588,7 @@ public class AdminController {
 
         app.get("/api/v1/admin/anticheat/sessions", ctx -> {
             verifyAdmin(ctx);
+            boolean priv = com.pwp.core.staff.PersonalFields.allowed(ctx);
             List<Map<String, Object>> items = new ArrayList<>();
             String sql = "SELECT s.launch_token, s.hwid, s.last_heartbeat, s.created_at, s.expires_at, p.nickname "
                 + "FROM anticheat_sessions s LEFT JOIN players p ON p.uuid = s.player_uuid "
@@ -589,8 +598,9 @@ public class AdminController {
                  var rs = ps.executeQuery()) {
                 while (rs.next()) {
                     Map<String, Object> m = new HashMap<>();
-                    m.put("launch_token", rs.getString("launch_token"));
-                    m.put("hwid", rs.getString("hwid"));
+                    m.put("launch_token", com.pwp.core.staff.PersonalFields.tokenPrefix(rs.getString("launch_token")));
+                    // anticheat.view — модератор; сам HWID — только с player.private
+                    com.pwp.core.staff.PersonalFields.put(m, "hwid", rs.getString("hwid"), priv);
                     m.put("nickname", rs.getString("nickname"));
                     m.put("last_heartbeat", rs.getTimestamp("last_heartbeat") == null ? null : String.valueOf(rs.getTimestamp("last_heartbeat")));
                     m.put("created_at", String.valueOf(rs.getTimestamp("created_at")));
@@ -635,6 +645,7 @@ public class AdminController {
             int limit = Math.min(parseInt(ctx.queryParam("limit"), 50), 200);
             int offset = Math.max(parseInt(ctx.queryParam("offset"), 0), 0);
             String q = ctx.queryParam("q");
+            boolean priv = com.pwp.core.staff.PersonalFields.allowed(ctx);
             List<Map<String, Object>> items = new ArrayList<>();
             String sql = "SELECT p.uuid, nickname, login, role, is_banned, ban_reason, banned_until, last_ip, hwid, "
                 + "first_join, last_join, s.until_1, s.until_2, s.until_3 FROM players p "
@@ -673,8 +684,9 @@ public class AdminController {
                         }
                         m.put("is_banned", isBanned);
                         m.put("ban_reason", isBanned ? rs.getString("ban_reason") : null);
-                        m.put("last_ip", rs.getString("last_ip"));
-                        m.put("hwid", rs.getString("hwid"));
+                        // IP и HWID — только с правом player.private, как в карточке (помощнику и модератору — нет)
+                        com.pwp.core.staff.PersonalFields.put(m, "last_ip", rs.getString("last_ip"), priv);
+                        com.pwp.core.staff.PersonalFields.put(m, "hwid", rs.getString("hwid"), priv);
                         m.put("support_tier", com.pwp.api.support.SupportRules.tier(
                                 new long[] {rs.getLong("until_1"), rs.getLong("until_2"), rs.getLong("until_3")},
                                 System.currentTimeMillis()));
@@ -711,7 +723,7 @@ public class AdminController {
                         m.put("is_banned", rs.getBoolean("is_banned"));
                         m.put("ban_reason", rs.getString("ban_reason"));
                         m.put("banned_until", rs.getTimestamp("banned_until") == null ? null : String.valueOf(rs.getTimestamp("banned_until")));
-                        if (com.pwp.core.staff.StaffAccess.has(ctx, com.pwp.api.security.StaffPerm.PLAYER_PRIVATE)) m.put("hwid", hwid);
+                        com.pwp.core.staff.PersonalFields.put(m, "hwid", hwid, com.pwp.core.staff.PersonalFields.allowed(ctx));
                         m.put("first_join", rs.getTimestamp("first_join") == null ? null : String.valueOf(rs.getTimestamp("first_join")));
                         m.put("last_join", rs.getTimestamp("last_join") == null ? null : String.valueOf(rs.getTimestamp("last_join")));
                     }

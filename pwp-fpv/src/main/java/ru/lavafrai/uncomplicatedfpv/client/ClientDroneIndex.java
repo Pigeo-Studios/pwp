@@ -9,10 +9,12 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.event.entity.EntityLeaveLevelEvent;
 import org.jetbrains.annotations.NotNull;
 import ru.lavafrai.uncomplicatedfpv.entity.AddonDroneEntity;
+import ru.lavafrai.uncomplicatedfpv.entity.RebRegistry;
 import ru.lavafrai.uncomplicatedfpv.entity.Shahed136Entity;
 
 /**
@@ -41,6 +43,18 @@ public final class ClientDroneIndex {
         Entity entity = event.getEntity();
         if (entity instanceof AddonDroneEntity drone) DRONES.remove(drone);
         else if (entity instanceof Shahed136Entity shahed) SHAHEDS.remove(shahed);
+    }
+
+    /**
+     * Выход из игры: списки держат сущности (а через них — весь прежний клиентский мир), пока их не отбросит
+     * следующий снимок; чистим сразу. Заодно — клиентские миры реестра глушилок.
+     */
+    public static void onLoggingOut(@NotNull ClientPlayerNetworkEvent.LoggingOut event) {
+        DRONES.clear();
+        SHAHEDS.clear();
+        DRONE_SNAPSHOT.clear();
+        SHAHED_SNAPSHOT.clear();
+        RebRegistry.forgetClientLevels();
     }
 
     /** Живые дроны текущего мира. Список общий и переиспользуется: не хранить и не менять. */

@@ -69,9 +69,8 @@ import org.slf4j.LoggerFactory;
 // Основной обработчик игровой логики
 // Управляет захватом точек, тикетами, возрождением, защитными зонами и артиллерией
 public class GameLogicEvents {
-    public static final Map<UUID, String> pendingRespawnLocations = new HashMap<>();
-    public static final Map<UUID, String> pendingTeams = new HashMap<>();
-    public static final Map<UUID, BlockPos> pendingSpawnPositions = new HashMap<>();
+    // CLEANUP: записей не добавляется нигде (только ResupplyHandler делает remove) — остаток старого механизма, не
+    // растёт
     public static final Map<UUID, Map<Integer, CompoundTag>> PERSISTENT_NBT_STORAGE = new HashMap<>();
     static final Map<String, Boolean> lastBlueBlockedMap = new HashMap<>();
     static final Map<String, Boolean> lastRedBlockedMap = new HashMap<>();
@@ -788,6 +787,7 @@ public class GameLogicEvents {
     private record SentPoint(PacketSyncPoint msg, long tick) {}
 
     // ServerPlayer пересоздаётся при респавне и уходе — слабые ключи чистятся сами; только серверный поток
+    // CLEANUP: WeakHashMap по ServerPlayer — запись уходит вместе с объектом игрока при выходе
     private static final Map<ServerPlayer, SentPoint> LAST_POINT_SYNC = new java.util.WeakHashMap<>();
 
     /** Шлёт состояние точки, только если оно сменилось или прошла секунда с прошлой такой же отправки. */
@@ -1039,6 +1039,7 @@ public class GameLogicEvents {
         String dimKey = level.dimension().location().toString();
         changed |= validateRallies(level, data.structures.blueRallies);
         changed |= validateRallies(level, data.structures.redRallies);
+        changed |= HubBlockEntity.takeSupplyDirty(dimKey);
         for (WarfareWorldData.HubInfo hub : data.structures.hubs) {
             if (hub.constructed && hub.dimension != null && hub.dimension.equals(dimKey) && level.isLoaded(hub.pos)) {
                 // спавн выключают рация ниже 75 % / горящая, нет целого спавн-бункера, враги рядом (FobSpawn, Squad)

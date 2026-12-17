@@ -592,11 +592,17 @@ public class PacketHandler {
         }
     }
 
-    private static Map<String, String> getPlayerKitsMap() {
+    /**
+     * Ник → кит для зрителя {@code viewer}: только своя команда (и игроки без команды), наблюдателю — все. Клиент
+     * читает карту для своих отрядов (K, HUD отряда) и запасного скина; скин врага в поле зрения приходит отдельно —
+     * {@link #broadcastPlayerSkin} по трекингу.
+     */
+    private static Map<String, String> getPlayerKitsMap(String viewer) {
         Map<String, String> pKits = new HashMap<>();
         MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
         if (server != null) {
             for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+                if (!TeamVisibility.visible(p.getTeam() != null ? p.getTeam().getName() : null, viewer)) continue;
                 String current = WarfareData.of(p).getString(WarfareKeys.CURRENT_KIT);
                 String pending = WarfareData.of(p).getString(WarfareKeys.PENDING_KIT);
                 String displayKit = !pending.isEmpty() ? pending : current;
@@ -658,8 +664,13 @@ public class PacketHandler {
         sendByViewer(targets, key -> createSyncPacket(data, blueBleed, redBleed, bBlocked, rBlocked, key));
     }
 
-    /** Ключ видимости, с которым игроку в последний раз уходил SyncGameData. */
+    /** Ключ видимости, с которым игроку в последний раз уходил SyncGameData (вышедшего забывает {@link #forget}). */
     private static final Map<UUID, String> syncedAs = new HashMap<>();
+
+    /** Игрок вышел — забыть его ключ видимости (иначе карта растёт с каждым новым игроком за жизнь сервера). */
+    public static void forget(UUID player) {
+        syncedAs.remove(player);
+    }
 
     /**
      * Сменил ли кто-то команду или режим наблюдателя после последней синхронизации: пакет шлётся только при
@@ -777,8 +788,34 @@ public class PacketHandler {
         return out;
     }
 
+    /**
+     * Скин бойца (фракция + кит → текстура): своей команде и наблюдателю — всегда, врагу — только тем, кто его сейчас
+     * видит (трекинг); вошедшему в обзор позже досылает {@code VisibilityEvents.onStartTracking}. Раньше уходил всем —
+     * кит каждого врага в любой точке карты.
+     */
     public static void broadcastPlayerSkin(ServerPlayer targetPlayer) {
-        if (targetPlayer == null) return;
+        PacketSyncPlayerSkin packet = playerSkin(targetPlayer);
+        if (packet == null) return;
+        MinecraftServer server = targetPlayer.server;
+        String team = targetPlayer.getTeam() != null ? targetPlayer.getTeam().getName() : null;
+        Packet<?> vp = INSTANCE.toVanillaPacket(packet, NetworkDirection.PLAY_TO_CLIENT);
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+            if (p.connection != null && (p == targetPlayer || TeamVisibility.visible(team, viewerKey(p)))) {
+                p.connection.send(vp);
+            }
+        }
+        // враги в обзоре: повтор своим (они тоже трекают) безвреден — скин идемпотентен
+        INSTANCE.send(PacketDistributor.TRACKING_ENTITY.with(() -> targetPlayer), packet);
+    }
+
+    /** Скин {@code target} одному игроку (вошёл в обзор). */
+    public static void sendPlayerSkin(ServerPlayer target, ServerPlayer to) {
+        PacketSyncPlayerSkin packet = playerSkin(target);
+        if (packet != null && to.connection != null) INSTANCE.send(PacketDistributor.PLAYER.with(() -> to), packet);
+    }
+
+    private static PacketSyncPlayerSkin playerSkin(ServerPlayer targetPlayer) {
+        if (targetPlayer == null) return null;
         UUID uuid = targetPlayer.getUUID();
         String faction = "none";
         Team team = targetPlayer.getTeam();
@@ -800,8 +837,7 @@ public class PacketHandler {
         }
         String kit = WarfareData.of(targetPlayer).getString(WarfareKeys.CURRENT_KIT);
         if (kit.isEmpty()) kit = "Unassigned";
-        PacketSyncPlayerSkin packet = new PacketSyncPlayerSkin(uuid, faction, kit);
-        INSTANCE.send(PacketDistributor.ALL.noArg(), packet);
+        return new PacketSyncPlayerSkin(uuid, faction, kit);
     }
 
     private static PacketSyncGameData createSyncPacket(
@@ -833,13 +869,14 @@ public class PacketHandler {
                 TeamVisibility.tickets("RED", data.match.redTickets, viewer),
                 blueCount,
                 redCount,
-                hasBlue,
-                hasRed,
-                blueBleed,
-                redBleed,
+                // ралли есть/заблокировано, убыль тикетов — только своей команде (врагу — «нет»)
+                TeamVisibility.teamValue("BLUE", hasBlue, false, viewer),
+                TeamVisibility.teamValue("RED", hasRed, false, viewer),
+                TeamVisibility.teamValue("BLUE", blueBleed, false, viewer),
+                TeamVisibility.teamValue("RED", redBleed, false, viewer),
                 data.match.respawnTimer,
-                bBlocked,
-                rBlocked,
+                TeamVisibility.teamValue("BLUE", bBlocked, false, viewer),
+                TeamVisibility.teamValue("RED", rBlocked, false, viewer),
                 (Boolean) WarfareConfig.HUB_SPAWN_COSTS_MATERIALS.get(),
                 (Integer) WarfareConfig.HUB_SPAWN_MATERIAL_COST.get(),
                 data.match.mapCenterX,
@@ -862,23 +899,24 @@ public class PacketHandler {
                 data.match.blueSpawns,
                 data.match.redSpawns,
                 data.match.neutralSpawns,
-                getPlayerKitsMap(),
+                getPlayerKitsMap(viewer),
                 visibleTo(data.markers.activeMarkers, m -> m.team, viewer),
                 data.match.voteActive,
                 data.match.voteTimer,
                 data.match.votes,
-                data.squadRegistry.blueCMDId,
-                data.squadRegistry.redCMDId,
-                data.squadRegistry.blueCmdVoteActive,
-                data.squadRegistry.blueCmdCandidateName,
-                data.squadRegistry.blueCmdCandidateId,
-                data.squadRegistry.blueCmdVoteTimer,
-                data.squadRegistry.blueCmdVotes,
-                data.squadRegistry.redCmdVoteActive,
-                data.squadRegistry.redCmdCandidateName,
-                data.squadRegistry.redCmdCandidateId,
-                data.squadRegistry.redCmdVoteTimer,
-                data.squadRegistry.redCmdVotes,
+                // командир и голосование за него — только своей команде (врагу — «командира нет, голосования нет»)
+                TeamVisibility.teamValue("BLUE", data.squadRegistry.blueCMDId, -1, viewer),
+                TeamVisibility.teamValue("RED", data.squadRegistry.redCMDId, -1, viewer),
+                TeamVisibility.teamValue("BLUE", data.squadRegistry.blueCmdVoteActive, false, viewer),
+                TeamVisibility.teamValue("BLUE", data.squadRegistry.blueCmdCandidateName, "", viewer),
+                TeamVisibility.teamValue("BLUE", data.squadRegistry.blueCmdCandidateId, -1, viewer),
+                TeamVisibility.teamValue("BLUE", data.squadRegistry.blueCmdVoteTimer, 0, viewer),
+                TeamVisibility.teamValue("BLUE", data.squadRegistry.blueCmdVotes, Map.<UUID, Boolean>of(), viewer),
+                TeamVisibility.teamValue("RED", data.squadRegistry.redCmdVoteActive, false, viewer),
+                TeamVisibility.teamValue("RED", data.squadRegistry.redCmdCandidateName, "", viewer),
+                TeamVisibility.teamValue("RED", data.squadRegistry.redCmdCandidateId, -1, viewer),
+                TeamVisibility.teamValue("RED", data.squadRegistry.redCmdVoteTimer, 0, viewer),
+                TeamVisibility.teamValue("RED", data.squadRegistry.redCmdVotes, Map.<UUID, Boolean>of(), viewer),
                 visibleTo(data.match.activeStrikes, st -> st.team, viewer),
                 blueArt != null ? blueArt.pos : BlockPos.ZERO,
                 redArt != null ? redArt.pos : BlockPos.ZERO,

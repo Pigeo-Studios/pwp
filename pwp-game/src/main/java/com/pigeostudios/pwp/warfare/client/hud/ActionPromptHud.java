@@ -143,16 +143,15 @@ public final class ActionPromptHud {
                 m.title = Component.translatable(
                         enemy ? K + "fob_burning_enemy" : K + "fob_burning", hub.bleedSecondsLeft());
         } else if (be instanceof HubBlockEntity hub && built && !enemy) {
-            Component t = Component.translatable(K + "fob_points", hub.getMaterials(), hub.getAmmo());
+            // запасы — из синка ФОБов своей команды (в теге блока рации их нет — его получает и враг)
+            var info = com.pigeostudios.pwp.warfare.client.ClientData.hubAt(bh.getBlockPos());
+            Component t = Component.translatable(
+                    K + "fob_points", info == null ? 0 : info.materials, info == null ? 0 : info.ammo);
             if (hub.getHealthPercent() < 100)
                 t = t.copy().append("  ").append(Component.translatable(K + "fob_health", hub.getHealthPercent()));
             // как в Squad: рация сама спавна не даёт — у ФОБа без спавн-бункера подсказка его поставить (FobSpawn)
-            for (var info : com.pigeostudios.pwp.warfare.client.ClientData.clientHubs) {
-                if (info.pos.equals(bh.getBlockPos()) && info.habNeeded && info.habPos == null) {
-                    t = t.copy().append("  ").append(Component.translatable(K + "fob_no_hab"));
-                    break;
-                }
-            }
+            if (info != null && info.habNeeded && info.habPos == null)
+                t = t.copy().append("  ").append(Component.translatable(K + "fob_no_hab"));
             if (m.title == null || keepTitle) m.title = t;
         } else if (m.title == null || keepTitle) {
             m.title = enemy

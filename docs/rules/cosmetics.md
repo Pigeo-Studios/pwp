@@ -63,6 +63,6 @@
   мод шлёт `roleSeconds` в записи матча (не ботов) → core `player_role_time` (`RoleTimeRepository`), профиль и
   `arsenal` отдают `roleTime`; на сервере — `PlayerRoleTime.badge`, в строке игрока — поле `rank` (только своей
   команде), рисует `CosmeticBadges.draw/rank`; значки — `tools/generate_rank_icons.py`.
-- Визуалы основателя («демон»: крылья, нимб, печать, частицы, перелив ника на табло) — только OWNER в креативе (`FounderFx`,
+- Визуалы основателя («демон»: крылья, нимб, печать, частицы, перелив ника на табло) — только OWNER в креативе и не на матч-сервере (`FounderFx`,
   pwp-logic); кто горит — сервер `FounderService` → `FounderFxPacket`, рисует клиент (`FounderLayer`, `FounderFxClient`).
   Крылья — Icarus с разрешения автора, авторы в `textures/founder/CREDITS.md`; текстуры — `tools/generate_founder_fx.py`.

@@ -684,6 +684,14 @@ def balance_table() -> int:
     return 0
 
 
+def check_leaks():
+    """Утечки: секреты, логи, Files-потоки, широковещание, статики (tools/check_leaks.py)."""
+    sys.path.insert(0, str(ROOT / "tools"))
+    import check_leaks as cl
+
+    cl.run_for_doctor(err, warn)
+
+
 def main():
     if "--displays" in sys.argv:
         return list_displays()
@@ -699,6 +707,7 @@ def main():
     check_divisions(pools)
     check_maps(kit_roles, pools)
     check_layers(kit_roles)
+    check_leaks()
 
     print(f"Фракции: киты {dict(kit_roles)}; пулы техники {{{', '.join(f'{k}: {len(v)}' for k, v in sorted(pools.items()))}}}")
     def show(tag, bucket):

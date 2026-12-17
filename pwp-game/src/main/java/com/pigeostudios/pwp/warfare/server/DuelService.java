@@ -125,6 +125,14 @@ public final class DuelService {
         return p.getStringUUID();
     }
 
+    /**
+     * Ники ушедших, на которых больше не ссылается ни одна комната: вышедший посреди боя остаётся в книге до итога,
+     * снимаем после конца боя или закрытия комнаты.
+     */
+    private static void pruneNames(MinecraftServer server) {
+        NAMES.keySet().removeIf(id -> player(server, id) == null && hall.roomOf(id) == null);
+    }
+
     private static ServerPlayer player(MinecraftServer server, String id) {
         try {
             return server.getPlayerList().getPlayer(UUID.fromString(id));
@@ -203,6 +211,7 @@ public final class DuelService {
         if (out != null) clearOffer(p.server, out);
         DuelHall.Room r = hall.close(me);
         if (r != null && r.guest() != null) tell(p.server, r.guest(), M + "room_closed", p.getScoreboardName());
+        pruneNames(p.server);
         PlayerFeedback.info(p, M + "closed_room");
     }
 
@@ -581,6 +590,7 @@ public final class DuelService {
         }
         clearItems(level, r);
         hall.finish(r);
+        pruneNames(server);
         startReady(server, now);
     }
 
@@ -741,6 +751,9 @@ public final class DuelService {
             p.moveTo(at[0], at[1], at[2], (float) at[3], 0F);
             if (l.event() != null) handle(server, r, hall.match(r), l.event(), now);
         }
+        // ник ушедшего нужен, только пока на него ссылается комната (итог боя, полоса счёта); вызовы и место гостя
+        // уход уже снял, в «Реванш» ник лежит строкой — иначе книга ников росла бы с каждым заходившим
+        if (hall.roomOf(me) == null) NAMES.remove(me);
     }
 
     /** Вошёл в закрытой комнатке без дуэли (лобби упало посреди боя) — в хаб, кит дуэли забрать. */

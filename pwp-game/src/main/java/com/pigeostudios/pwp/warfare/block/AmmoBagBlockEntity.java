@@ -13,7 +13,9 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * Мешок с патронами стрелка (как в Squad): хозяин, команда и запас очков боеприпасов ({@link FobSupply#BAG_POINTS}).
- * Состояние уходит клиенту (меню показывает запас и можно ли забрать). Действия — {@code AmmoBagService}.
+ * Клиенту в общем теге — команда и запас (меню показывает запас); хозяин — только своей команде при открытии меню
+ * ({@link #sendOwnerTo}): общий тег получает всякий, кто прогрузил чанк, и враг узнавал бы, чей мешок. Действия —
+ * {@code AmmoBagService}.
  */
 public class AmmoBagBlockEntity extends BlockEntity {
     private UUID owner;
@@ -64,14 +66,25 @@ public class AmmoBagBlockEntity extends BlockEntity {
     @Override
     public void load(CompoundTag tag) {
         super.load(tag);
-        owner = tag.hasUUID("Owner") ? tag.getUUID("Owner") : null;
+        // хозяина нет в общем теге клиенту — не затирать пришедшего раньше полным тегом (на сервере BE свежий: то же)
+        if (tag.hasUUID("Owner")) owner = tag.getUUID("Owner");
         team = tag.getString("Team");
         points = tag.contains("Points") ? tag.getInt("Points") : FobSupply.BAG_POINTS;
     }
 
+    /** Общий тег клиенту (и врагу): команда и запас, без хозяина. */
     @Override
     public CompoundTag getUpdateTag() {
-        return saveWithoutMetadata();
+        CompoundTag tag = new CompoundTag();
+        tag.putString("Team", team);
+        tag.putInt("Points", points);
+        return tag;
+    }
+
+    /** Полный тег (с хозяином — «забрать может только он») игроку своей команды, открывшему меню мешка. */
+    public void sendOwnerTo(net.minecraft.server.level.ServerPlayer player) {
+        if (player.connection == null) return;
+        player.connection.send(ClientboundBlockEntityDataPacket.create(this, be -> be.saveWithoutMetadata()));
     }
 
     @Override

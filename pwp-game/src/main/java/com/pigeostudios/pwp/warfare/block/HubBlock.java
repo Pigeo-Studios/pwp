@@ -91,6 +91,12 @@ public class HubBlock extends BaseEntityBlock {
 
             if (level.isClientSide) {
                 DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ClientHooks.openHubMenu(pos));
+            } else if (player instanceof net.minecraft.server.level.ServerPlayer sp
+                    && com.pigeostudios.pwp.warfare.match.TeamVisibility.visible(
+                            hub.getTeam(), com.pigeostudios.pwp.warfare.network.PacketHandler.viewerKey(sp))) {
+                // кулдауны установок для меню — только открывшему своему (в общем теге блока их нет); игрок в
+                // креативе проходит проверку команды выше, но чужие запасы без права наблюдателя не получает
+                hub.sendTeamData(sp);
             }
 
             return InteractionResult.SUCCESS;

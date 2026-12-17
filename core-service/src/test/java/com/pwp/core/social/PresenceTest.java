@@ -40,6 +40,37 @@ class PresenceTest {
     }
 
     @Test
+    void oldRecordsAreForgottenOnHeartbeat() {
+        String b = "bbbbbbbb-0000-0000-0000-000000000002";
+        long t = System.currentTimeMillis();
+        Presence.heartbeat("match_7", "map", "aas", List.of(A), List.of("Alpha"), t);
+        assertEquals(1, Presence.seenCount());
+        // сервер матча закрылся, через сутки с лишним другой сервер шлёт heartbeat — старое забыто
+        long later = t + Presence.FORGET_MS + Presence.SWEEP_EVERY_MS + 1;
+        Presence.heartbeat("lobby", "", "", List.of(b), List.of("Beta"), later);
+        assertEquals(1, Presence.seenCount());
+        assertNull(Presence.of(A, later));
+        assertNotNull(Presence.of(b, later));
+        // вернулся — снова «в сети» в лобби
+        Presence.heartbeat("lobby", "", "", List.of(A, b), List.of("Alpha", "Beta"), later + 1000);
+        assertTrue(Presence.of(A, later + 1000).lobby());
+    }
+
+    @Test
+    void sweepNotMoreOftenThanInterval() {
+        long t = System.currentTimeMillis();
+        long s = t + Presence.FORGET_MS + 1;
+        Presence.heartbeat("x", "", "", List.of(), null, s); // первая чистка — сразу (пусто)
+        Presence.heartbeat("lobby", "", "", List.of(A), null, t); // запись старше суток относительно s
+        // с прошлой чистки прошло меньше интервала — не чистим, запись пока живёт
+        Presence.heartbeat("y", "", "", List.of(), null, s + 1);
+        assertEquals(1, Presence.seenCount());
+        // интервал прошёл — забыта
+        Presence.heartbeat("y", "", "", List.of(), null, s + Presence.SWEEP_EVERY_MS);
+        assertEquals(0, Presence.seenCount());
+    }
+
+    @Test
     void eventsRing() {
         long before = SocialEvents.last();
         SocialEvents.direct("request", A, "Alpha", "b", 1);

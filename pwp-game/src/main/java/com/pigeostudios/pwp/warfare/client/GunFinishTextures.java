@@ -65,8 +65,22 @@ public final class GunFinishTextures {
         }
     }
 
-    /** Родные пиксели текстуры (ARGB). */
-    private record Src(int[] argb, int w, int h) {}
+    /** Родные пиксели текстуры (ARGB) и когда их последний раз брали ({@code Util.getMillis}). */
+    private static final class Src {
+        final int[] argb;
+        final int w, h;
+        long lastUsed;
+
+        Src(int[] argb, int w, int h) {
+            this.argb = argb;
+            this.w = w;
+            this.h = h;
+        }
+
+        long bytes() {
+            return (long) argb.length * 4;
+        }
+    }
 
     private static final Map<ResourceLocation, Live> LIVE = new HashMap<>();
     /** Те же живые текстуры по порядку — перерисовка по кругу ({@link #liveCursor}). */
@@ -148,7 +162,16 @@ public final class GunFinishTextures {
     /** Запекать узор в текстуру ({@code gunFinishBake}); выкл — прежний путь, цвет кубика целиком. */
     public static volatile java.util.function.BooleanSupplier bakeEnabled = () -> true;
 
-    private static final Map<ResourceLocation, Src> SOURCES = new HashMap<>();
+    /** Родные пиксели по текстуре — в порядке обращения (LRU: первым идёт давно не нужный). */
+    private static final Map<ResourceLocation, Src> SOURCES = new java.util.LinkedHashMap<>(16, 0.75f, true);
+    /**
+     * Потолок оперативной памяти под родные пиксели ({@link #SOURCES}): одна текстура — до 16 МБ. Сверх потолка уходят
+     * давно не нужные; взятые за последние {@link #KEEP_MS} не трогаем (их читают каждый кадр — иначе перечитывание
+     * текстуры на каждом кадре), понадобится снова — прочтётся заново.
+     */
+    private static final long SOURCES_BUDGET_BYTES = 64L << 20;
+
+    private static long sourcesBytes;
 
     private static final Set<String> FAILED = new HashSet<>();
     /** Огромную текстуру не перекрашиваем (защита от рывка кадра). */
@@ -345,11 +368,22 @@ public final class GunFinishTextures {
         for (Map.Entry<String, Entry> x : all) {
             if (cacheBytes <= BUDGET_BYTES * 3 / 4) break;
             Entry e = x.getValue();
-            if (now - e.lastUsed < KEEP_MS || LIVE.containsKey(e.rl)) continue;
+            if (now - e.lastUsed < KEEP_MS) continue;
+            // анимированная (★) тоже уходит, если давно не рисовалась: сначала из перерисовки, потом из видеопамяти
+            Live live = LIVE.remove(e.rl);
+            if (live != null) forgetLive(live);
             tm.release(e.rl);
             CACHE.remove(x.getKey());
             cacheBytes -= e.bytes;
         }
+    }
+
+    /** Убрать живую текстуру из круга перерисовки, не сбив курсор {@link #liveCursor} с очередной. */
+    private static void forgetLive(Live live) {
+        int i = LIVE_ORDER.indexOf(live);
+        if (i < 0) return;
+        LIVE_ORDER.remove(i);
+        if (i < liveCursor) liveCursor--;
     }
 
     /** Статичная текстура: залита в видеопамять один раз, копии пикселей в оперативной памяти нет. */
@@ -413,8 +447,10 @@ public final class GunFinishTextures {
                 if (old != null) LIVE_ORDER.remove(old);
                 LIVE_ORDER.add(live);
             }
-            CACHE.put(key, new Entry(rl, (long) src.w * src.h * 4));
+            Entry prev = CACHE.put(key, new Entry(rl, (long) src.w * src.h * 4));
+            if (prev != null) cacheBytes -= prev.bytes;
             cacheBytes += (long) src.w * src.h * 4;
+            evict(); // только что созданная рисуется сейчас — KEEP_MS её бережёт
             return rl;
         } catch (RuntimeException e) {
             LogOnce.warn(LOG, "gunFinish." + key, "Отделка " + f.id() + " для " + original + " не построена", e);
@@ -432,6 +468,7 @@ public final class GunFinishTextures {
         PENDING.clear();
         generation++;
         SOURCES.clear();
+        sourcesBytes = 0;
         LIVE.clear();
         LIVE_ORDER.clear();
         liveCursor = 0;
@@ -474,7 +511,10 @@ public final class GunFinishTextures {
     /** Родные пиксели текстуры (запоминаются до перезагрузки ресурсов); null — не прочитать. */
     private static Src source(ResourceLocation original) {
         Src known = SOURCES.get(original);
-        if (known != null) return known;
+        if (known != null) {
+            known.lastUsed = net.minecraft.Util.getMillis();
+            return known;
+        }
         NativeImage img = read(original);
         if (img == null) return null;
         try {
@@ -487,10 +527,28 @@ public final class GunFinishTextures {
                 }
             }
             Src s = new Src(argb, w, h);
-            SOURCES.put(original, s);
+            s.lastUsed = net.minecraft.Util.getMillis();
+            Src old = SOURCES.put(original, s);
+            if (old != null) sourcesBytes -= old.bytes();
+            sourcesBytes += s.bytes();
+            evictSources(s.lastUsed);
             return s;
         } finally {
             img.close();
+        }
+    }
+
+    /**
+     * Сверх {@link #SOURCES_BUDGET_BYTES} — убрать давно не нужные родные пиксели (с начала порядка обращения).
+     * Фоновое запекание держит свой {@link Src} само, ему уход из кэша не мешает.
+     */
+    private static void evictSources(long now) {
+        if (sourcesBytes <= SOURCES_BUDGET_BYTES) return;
+        for (var it = SOURCES.values().iterator(); it.hasNext() && sourcesBytes > SOURCES_BUDGET_BYTES; ) {
+            Src s = it.next();
+            if (now - s.lastUsed < KEEP_MS) break; // дальше по порядку — только свежее
+            it.remove();
+            sourcesBytes -= s.bytes();
         }
     }
 

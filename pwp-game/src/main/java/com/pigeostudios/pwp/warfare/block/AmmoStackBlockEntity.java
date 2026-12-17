@@ -75,10 +75,12 @@ public class AmmoStackBlockEntity extends BlockEntity {
         }
     }
 
+    /**
+     * Клиенту патроны в коробках не нужны (их читает только сервер: снять коробку, подрыв стопки; число коробок — в
+     * состоянии блока): общий тег получает всякий, кто прогрузил чанк, — пустой. Диск — полный {@link #saveAdditional}.
+     */
     public CompoundTag getUpdateTag() {
-        CompoundTag tag = new CompoundTag();
-        this.saveAdditional(tag);
-        return tag;
+        return new CompoundTag();
     }
 
     public Packet<ClientGamePacketListener> getUpdatePacket() {

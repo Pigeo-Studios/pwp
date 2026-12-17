@@ -245,7 +245,10 @@ public class DownedHandler {
         String victimName = player.getScoreboardName();
         String killerName = WarfareData.of(player).getString(WarfareKeys.KNOCKED_BY);
         ServerLevel level = player.serverLevel();
-        boolean showMessages = level.getGameRules().getBoolean(GameRules.RULE_SHOWDEATHMESSAGES);
+        // на матче ванильный gamerule всегда выключен (MatchConfigLoader: «X убит Y» уходит и врагу) — своё сообщение
+        // о добивании (только своей команде) там решает флаг карты showDeathMessages (hideDeathMessages)
+        boolean showMessages = com.pwp.api.ServerRole.isMatchServer()
+                || level.getGameRules().getBoolean(GameRules.RULE_SHOWDEATHMESSAGES);
         if (showMessages) {
             WarfareWorldData wd = WarfareWorldData.get(level);
             if (!wd.match.hideDeathMessages) {

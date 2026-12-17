@@ -5,6 +5,7 @@ import com.pigeostudios.pwp.warfare.build.FobDamage;
 import com.pigeostudios.pwp.warfare.build.FobRadio;
 import com.pigeostudios.pwp.warfare.client.ClientHooks;
 import com.pigeostudios.pwp.warfare.config.WarfareConfig;
+import com.pigeostudios.pwp.warfare.match.TeamVisibility;
 import com.pigeostudios.pwp.warfare.network.PacketHandler;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import com.pwp.api.time.GameClock;
@@ -17,6 +18,8 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -269,6 +272,7 @@ public class HubBlockEntity extends BlockEntity {
         }
 
         this.setChanged();
+        this.sendTeamData();
     }
 
     // Возвращает количество строительных материалов
@@ -282,7 +286,6 @@ public class HubBlockEntity extends BlockEntity {
         this.setChanged();
         if (this.level != null && !this.level.isClientSide) {
             this.syncHubMaterials();
-            this.level.sendBlockUpdated(this.worldPosition, this.getBlockState(), this.getBlockState(), 3);
         }
     }
 
@@ -293,7 +296,6 @@ public class HubBlockEntity extends BlockEntity {
         this.setChanged();
         if (this.level != null && !this.level.isClientSide) {
             this.syncHubMaterials();
-            this.level.sendBlockUpdated(this.worldPosition, this.getBlockState(), this.getBlockState(), 3);
         }
     }
 
@@ -306,7 +308,6 @@ public class HubBlockEntity extends BlockEntity {
         this.setChanged();
         if (this.level != null && !this.level.isClientSide) {
             this.syncHubMaterials();
-            this.level.sendBlockUpdated(this.worldPosition, this.getBlockState(), this.getBlockState(), 3);
         }
     }
 
@@ -315,8 +316,19 @@ public class HubBlockEntity extends BlockEntity {
         this.setChanged();
         if (this.level != null && !this.level.isClientSide) {
             this.syncHubMaterials();
-            this.level.sendBlockUpdated(this.worldPosition, this.getBlockState(), this.getBlockState(), 3);
         }
+    }
+
+    /**
+     * Запасы ФОБа — в реестр и клиентам своей команды через SyncGameData ({@code HubInfo.materials/ammo}, фильтр по
+     * команде): в общий тег блока, который получает всякий, кто прогрузил чанк, они не идут ({@link #getUpdateTag}).
+     */
+    /** Измерения, где запасы ФОБа изменились после последнего синка (снимает секундный validateAndSync). */
+    private static final java.util.Set<String> SUPPLY_DIRTY = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /** true — запасы ФОБа в измерении изменились с прошлого вызова; флаг снимается. */
+    public static boolean takeSupplyDirty(String dimKey) {
+        return SUPPLY_DIRTY.remove(dimKey);
     }
 
     private void syncHubMaterials() {
@@ -324,9 +336,14 @@ public class HubBlockEntity extends BlockEntity {
             WarfareWorldData data = WarfareWorldData.get(serverLevel);
             for (WarfareWorldData.HubInfo h : data.structures.hubs) {
                 if (h.pos.equals(this.worldPosition)) {
+                    boolean changed = h.materials != this.constructionMaterials || h.ammo != this.ammoPoints;
                     h.materials = this.constructionMaterials;
                     h.ammo = this.ammoPoints;
                     data.setDirty();
+                    // клиентам — секундным GameLogicEvents.validateAndSync, а не сразу: пополнение и спавн у ФОБа
+                    // меняют запасы почти каждый тик, а SyncGameData — полный пакет всем
+                    if (changed)
+                        SUPPLY_DIRTY.add(serverLevel.dimension().location().toString());
                     break;
                 }
             }
@@ -365,7 +382,8 @@ public class HubBlockEntity extends BlockEntity {
         }
 
         if (!level.isClientSide && needsSync) {
-            level.sendBlockUpdated(pos, state, state, 3);
+            // кулдауны установок — только своей команде (общий тег их не несёт)
+            entity.sendTeamData();
         }
 
         if (level.isClientSide) {
@@ -701,13 +719,41 @@ public class HubBlockEntity extends BlockEntity {
         this.bleedUntil = tag.getLong("BleedUntil");
     }
 
+    /**
+     * Общий тег клиенту — его получает всякий, кто прогрузил чанк, и враг тоже (мимо фильтра ФОБов в SyncGameData).
+     * Только то, что видно глазом или нужно всем для подсказок у прицела: команда, ход стройки и разбора (стадия видна
+     * моделью), прочность (по ней же стадия износа) и горение (огонь и дым видны). Запасы стройки и патронов —
+     * своей команде через SyncGameData ({@code HubInfo}), кулдауны установок — {@link #sendTeamData}. Диск — полный
+     * {@link #saveAdditional}.
+     */
     public CompoundTag getUpdateTag() {
         CompoundTag tag = new CompoundTag();
-        this.saveAdditional(tag);
+        tag.putInt("BuildProgress", this.currentProgress);
+        tag.putString("TeamOwner", this.teamOwner);
+        tag.putInt("DismantleProgress", this.dismantleProgress);
+        tag.putInt("HealthPercent", this.healthPercent);
+        tag.putLong("BleedUntil", this.bleedUntil);
         return tag;
     }
 
     public Packet<ClientGamePacketListener> getUpdatePacket() {
         return ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    /** Полный тег (с кулдаунами установок) одному игроку: свой открыл меню ФОБа ({@code HubBlock.use}). */
+    public void sendTeamData(ServerPlayer player) {
+        if (player.connection == null) return;
+        player.connection.send(ClientboundBlockEntityDataPacket.create(this, be -> be.saveWithoutMetadata()));
+    }
+
+    /**
+     * Полный тег своей команде (и модератору-наблюдателю) из тех, у кого чанк рации прогружен: кулдауны установок
+     * сменились. Клиент берёт из пакета только пришедшие ключи ({@link #load}), общий тег их не затирает.
+     */
+    private void sendTeamData() {
+        if (!(this.level instanceof ServerLevel sl)) return;
+        for (ServerPlayer p : sl.getChunkSource().chunkMap.getPlayers(new ChunkPos(this.worldPosition), false)) {
+            if (TeamVisibility.visible(this.teamOwner, PacketHandler.viewerKey(p))) this.sendTeamData(p);
+        }
     }
 }

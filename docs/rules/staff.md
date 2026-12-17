@@ -24,6 +24,9 @@
 - Наказание/действие над игроком — ранг цели через `TargetRank` (в сети → кэш профилей → core, офлайн тоже; core лёг —
   отказ), правило — `TargetRankRules` (pwp-logic). Прямые `/pwpwarfare *` игрока пишет в аудит `CommandAudit`; команду,
   запущенную самой панелью, оборачивать в `AdminAudit.withoutCommandAudit` (без дубля). Повторы к core — `CoreApi.retryAsync`.
+- Личные данные игрока (IP, HWID, почта, Telegram, Discord) в ответах `/api/v1/admin/*` — только через core
+  `PersonalFields.put` (право `player.private`, иначе поля нет вовсе); токены сессий — `PersonalFields.tokenPrefix`.
+  Голый `put` личного поля ловит тест `PersonalFieldsAccessTest`.
 - Обращения (жалобы и «позвать админа») — `ReportService.report/help/followUp/auto` → core `ReportController`. Антиспам и
   склейка повторов — только `TicketRules` (pwp-logic `src/progress`, общие с core: одно открытое обращение автора на
   игрока). Очередь F6 → «Обращения» → «Жалобы» группирует `ReportCases` (одно дело на нарушителя), подсказка наказания —

@@ -52,20 +52,18 @@ public class PacketVehicleDriveRequest {
     public static void handleRequest(ServerPlayer player, int vehicleId) {
         ServerLevel level = player.serverLevel();
         Entity vehicle = level.getEntity(vehicleId);
-        if (vehicle == null) return;
+        // дальняя (не перед игроком и не та, в которой сидит) — тот же молчаливый отказ, что «машины нет»: иначе
+        // ответ «вражеская»/«далеко» по любому id раскрывал бы технику и её сторону в любой точке карты
+        if (vehicle == null || (player.getVehicle() != vehicle && player.distanceTo(vehicle) > REACH)) return;
         if (!WarfareData.of(vehicle).contains(WarfareKeys.VEHICLE_TEAM)) return;
         if (com.pigeostudios.pwp.warfare.server.Emplacements.is(vehicle)) return;
-        // своя машина и рядом (или уже в ней): чужую и далёкую лидеру не предлагаем
+        // своя машина (рядом — проверено выше): чужую лидеру не предлагаем
         String vTeam = WarfareData.of(vehicle).getString(WarfareKeys.VEHICLE_TEAM);
         boolean ownOrNeutral = vTeam.isEmpty()
                 || com.pigeostudios.pwp.warfare.util.Teams.NEUTRAL.equalsIgnoreCase(vTeam)
                 || (player.getTeam() != null && player.getTeam().getName().equalsIgnoreCase(vTeam));
         if (!ownOrNeutral) {
             PlayerFeedback.deny(player, "pwpwarfare.msg.vehicle.enemy");
-            return;
-        }
-        if (player.getVehicle() != vehicle && player.distanceTo(vehicle) > REACH) {
-            PlayerFeedback.deny(player, "pwpwarfare.vehicle_menu.error.far");
             return;
         }
 

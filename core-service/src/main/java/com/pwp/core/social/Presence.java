@@ -26,6 +26,18 @@ public final class Presence {
     private static final Map<String, Long> SEEN = new ConcurrentHashMap<>();
     /** Запуск core: первые {@link #STALE_MS} все «входят» разом — тостов «друг в сети» не шлём. */
     private static final long STARTED = System.currentTimeMillis();
+    /**
+     * Записи старше суток забываются ({@link #sweep}): для них {@code of} и «вошёл в игру» и так считают игрока не в
+     * сети (порог {@link #STALE_MS} много меньше), а без чистки память растёт с каждым когда-либо заходившим.
+     */
+    static final long FORGET_MS = 24L * 60 * 60 * 1000;
+    /** Чистка — не чаще раза в столько (из heartbeat'а). */
+    static final long SWEEP_EVERY_MS = 10L * 60 * 1000;
+    /** Когда сервер последний раз прислал heartbeat — для чистки {@link #BY_SERVER} от закрытых серверов матчей. */
+    private static final Map<String, Long> SERVER_SEEN = new ConcurrentHashMap<>();
+
+    private static final java.util.concurrent.atomic.AtomicLong LAST_SWEEP =
+            new java.util.concurrent.atomic.AtomicLong(Long.MIN_VALUE);
 
     private Presence() {}
 
@@ -54,6 +66,28 @@ public final class Presence {
                 if (w != null && server.equals(w.server())) WHERE.remove(u);
             }
         }
+        SERVER_SEEN.put(server, now);
+        long last = LAST_SWEEP.get();
+        if ((last == Long.MIN_VALUE || now - last >= SWEEP_EVERY_MS) && LAST_SWEEP.compareAndSet(last, now)) sweep(now);
+    }
+
+    /**
+     * Забыть всё, что не обновлялось дольше {@link #FORGET_MS}: отметки «видели», места и списки замолчавших серверов.
+     * Поведение не меняется — такая запись и так значит «не в сети» и «следующий заход — вход в игру».
+     */
+    static void sweep(long now) {
+        SEEN.values().removeIf(t -> now - t > FORGET_MS);
+        WHERE.values().removeIf(w -> now - w.seen() > FORGET_MS);
+        SERVER_SEEN.entrySet().removeIf(e -> {
+            if (now - e.getValue() <= FORGET_MS) return false;
+            BY_SERVER.remove(e.getKey());
+            return true;
+        });
+    }
+
+    /** Только для тестов: сколько отметок «видели» в памяти. */
+    static int seenCount() {
+        return SEEN.size();
     }
 
     /** Где игрок или null (не в сети). */
@@ -165,6 +199,8 @@ public final class Presence {
         WHERE.clear();
         BY_SERVER.clear();
         SEEN.clear();
+        SERVER_SEEN.clear();
+        LAST_SWEEP.set(Long.MIN_VALUE);
         APPS.clear();
     }
 

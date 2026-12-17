@@ -176,9 +176,11 @@ public final class LookPromptHud {
         if (state.is(ModBlocks.HUB_BLOCK.get())) {
             if (be instanceof HubBlockEntity hub) fobHealth = hub.getHealthPercent();
             if (!built) return own ? LookPrompt.Target.OWN_BLUEPRINT : LookPrompt.Target.ENEMY_STRUCTURE;
-            if (be instanceof HubBlockEntity hub && own) {
-                materials = hub.getMaterials();
-                ammo = hub.getAmmo();
+            // запасы — из синка ФОБов своей команды (в теге блока их нет)
+            var info = own ? com.pigeostudios.pwp.warfare.client.ClientData.hubAt(pos) : null;
+            if (info != null) {
+                materials = info.materials;
+                ammo = info.ammo;
             }
             return own ? LookPrompt.Target.OWN_FOB : LookPrompt.Target.ENEMY_FOB;
         }
