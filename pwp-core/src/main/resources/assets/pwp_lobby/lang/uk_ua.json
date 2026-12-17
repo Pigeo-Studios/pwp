@@ -80,5 +80,6 @@
     "pwp_lobby.msg.queue_position": "Черга в матч: %s з %s",
     "pwp_lobby.msg.queue_joined": "Матч заповнений (%2$s/%3$s) — ви %1$s-й у черзі, перенесемо автоматично",
     "pwp_lobby.msg.layer_vote_started": "Голосування за шар: %s",
-    "pwp_lobby.msg.layer_winner": "Наступний бій: %s"
+    "pwp_lobby.msg.layer_winner": "Наступний бій: %s",
+    "pwp_lobby.msg.queue_match_gone": "Матч, у черзі якого ви стояли, закінчився — натисніть «Грати» знову"
 }

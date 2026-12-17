@@ -80,5 +80,6 @@
     "pwp_lobby.msg.queue_position": "Queue to the match: %s of %s",
     "pwp_lobby.msg.queue_joined": "The match is full (%2$s/%3$s) — you are #%1$s in the queue, we will move you automatically",
     "pwp_lobby.msg.layer_vote_started": "Layer vote: %s",
-    "pwp_lobby.msg.layer_winner": "Next match: %s"
+    "pwp_lobby.msg.layer_winner": "Next match: %s",
+    "pwp_lobby.msg.queue_match_gone": "The match you were queued for has ended — press Play again"
 }

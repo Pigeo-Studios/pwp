@@ -80,5 +80,6 @@
     "pwp_lobby.msg.queue_position": "Очередь в матч: %s из %s",
     "pwp_lobby.msg.queue_joined": "Матч заполнен (%2$s/%3$s) — вы %1$s-й в очереди, перенесём автоматически",
     "pwp_lobby.msg.layer_vote_started": "Голосование за слой: %s",
-    "pwp_lobby.msg.layer_winner": "Следующий бой: %s"
+    "pwp_lobby.msg.layer_winner": "Следующий бой: %s",
+    "pwp_lobby.msg.queue_match_gone": "Матч, в очередь которого вы встали, закончился — нажмите «Играть» снова"
 }
