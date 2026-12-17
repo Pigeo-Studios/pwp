@@ -177,6 +177,8 @@
     {"key": "cat_staff", "name": "🛡 МОДЕРАЦИЯ", "aliases": ["админ"], "channels": [
       {"key": "reports", "name": "🚨・жалобы", "type": "text", "access": "staff", "config_key": "DISCORD_REPORTS_CHANNEL_ID",
        "topic": "Жалобы и «Баг или идея» из игры — пересылает бот; разбор — F6 → «Обращения»"},
+      {"key": "screenshots", "name": "📸・кадры", "type": "text", "access": "staff", "config_key": "DISCORD_SCREENSHOTS_CHANNEL_ID",
+       "topic": "Кадры экрана от лаунчера (запрос с веб-модерации или правило античита) — пересылает бот"},
       {"key": "staff_chat", "name": "🛠・модераторская", "aliases": ["moderator-only"], "type": "text", "access": "staff"},
       {"key": "voice_staff", "name": "🔊 Штаб", "type": "voice", "access": "staff"},
       {"key": "staff_commands", "name": "📋・команды", "aliases": ["команды"], "type": "text", "access": "staff"},
