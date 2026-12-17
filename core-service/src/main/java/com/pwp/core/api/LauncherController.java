@@ -19,11 +19,6 @@ import java.sql.ResultSet;
 import java.util.*;
 
 public class LauncherController {
-    /** Лимиты публичного /launcher/logs. */
-    private static final long MAX_LOG_BODY_BYTES = 2L * 1024 * 1024;
-
-    private static final int MAX_LOG_ENTRIES = 500;
-
 
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(LauncherController.class);
@@ -265,47 +260,6 @@ public class LauncherController {
                 "nickname", pl.nickname,
                 "role", pl.role
             )));
-        });
-
-        // ── Upload launcher logs ────────────────────────────
-        app.post("/api/v1/launcher/logs", ctx -> {
-            // публичный эндпоинт: ограничиваем размер тела и число записей (раньше — до 64 МБ и без лимита)
-            // chunked-тело приходит без Content-Length (-1): мерим само тело
-            if (ctx.contentLength() > MAX_LOG_BODY_BYTES
-                    || (ctx.contentLength() < 0 && ctx.bodyAsBytes().length > MAX_LOG_BODY_BYTES)) {
-                ctx.status(413).json(ApiResponse.error("logs too large"));
-                return;
-            }
-            LogUploadReq req = ctx.bodyAsClass(LogUploadReq.class);
-            if (req.logs == null || req.logs.isEmpty()) {
-                ctx.json(ApiResponse.error("logs required"));
-                return;
-            }
-            String uuid = null;
-            if (req.sessionToken != null) {
-                uuid = PlayerRepository.findSessionPlayer(req.sessionToken);
-            }
-            String finalUuid = uuid;
-            String sql = "INSERT INTO launcher_logs (account_uuid, level, message) VALUES (?, ?, ?)";
-            try (Connection c = DatabaseManager.getConnection();
-                 PreparedStatement ps = c.prepareStatement(sql)) {
-                for (var entry : req.logs.subList(0, Math.min(req.logs.size(), MAX_LOG_ENTRIES))) {
-                    if (entry == null) continue;
-                    ps.setString(1, finalUuid);
-                    String level = entry.level != null ? entry.level : "INFO";
-                    if (level.length() > 8) level = level.substring(0, 8);
-                    ps.setString(2, level);
-                    String msg = entry.message != null ? entry.message : "";
-                    if (msg.length() > 2000) msg = msg.substring(0, 2000);
-                    ps.setString(3, msg);
-                    ps.addBatch();
-                }
-                ps.executeBatch();
-            } catch (Exception e) {
-                ctx.json(ApiResponse.error("log upload failed"));
-                return;
-            }
-            ctx.json(ApiResponse.ok("logs received"));
         });
 
         // ── File download serving ──────────────────────────
@@ -798,16 +752,6 @@ public class LauncherController {
 
     private static class HwidCheckReq {
         public String hwid;
-    }
-
-    private static class LogUploadReq {
-        public String sessionToken;
-        public List<LogEntry> logs;
-    }
-
-    private static class LogEntry {
-        public String level;
-        public String message;
     }
 
     public static class BanReq {
