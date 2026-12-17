@@ -1,5 +1,6 @@
 package com.pwp.api.moderation;
 
+import com.pwp.api.security.AccessLevel;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -35,7 +36,58 @@ public final class ReportCases {
             String claimedBy,
             String verdict,
             String handledBy,
-            List<Message> messages) {
+            List<Message> messages,
+            long claimedAt,
+            String escalatedTo,
+            String escalateReason) {
+
+        public Ticket {
+            claimedBy = claimedBy == null ? "" : claimedBy;
+            escalatedTo = escalatedTo == null ? "" : escalatedTo;
+            escalateReason = escalateReason == null ? "" : escalateReason;
+        }
+
+        /** Без «кто ведёт» (свои обращения игрока, обращения этого сервера без core). */
+        public Ticket(
+                long id,
+                String kind,
+                String server,
+                String reporterUuid,
+                String reporter,
+                String targetUuid,
+                String target,
+                String reason,
+                String details,
+                int hits,
+                long createdAt,
+                long updatedAt,
+                String status,
+                String claimedBy,
+                String verdict,
+                String handledBy,
+                List<Message> messages) {
+            this(
+                    id,
+                    kind,
+                    server,
+                    reporterUuid,
+                    reporter,
+                    targetUuid,
+                    target,
+                    reason,
+                    details,
+                    hits,
+                    createdAt,
+                    updatedAt,
+                    status,
+                    claimedBy,
+                    verdict,
+                    handledBy,
+                    messages,
+                    0L,
+                    "",
+                    "");
+        }
 
         public boolean help() {
             return TicketRules.HELP.equals(kind);
@@ -87,8 +139,36 @@ public final class ReportCases {
         }
 
         public String claimedBy() {
-            for (Ticket t : tickets) if (!t.claimedBy().isEmpty()) return t.claimedBy();
+            Ticket t = holder();
+            return t == null ? "" : t.claimedBy();
+        }
+
+        /** Обращение дела, которое кто-то ведёт (или передал выше); null — никто. */
+        private Ticket holder() {
+            for (Ticket t : tickets) if (!t.claimedBy().isEmpty()) return t;
+            return null;
+        }
+
+        /** Когда взято или передано выше (0 — неизвестно). */
+        public long claimedAt() {
+            Ticket t = holder();
+            return t == null ? 0L : t.claimedAt();
+        }
+
+        /** Причина последней передачи выше: сначала у того, что ведут, иначе у любого обращения дела. */
+        public String escalateReason() {
+            Ticket t = holder();
+            if (t != null && !t.escalateReason().isEmpty()) return t.escalateReason();
+            for (Ticket x : tickets) if (!x.escalateReason().isEmpty()) return x.escalateReason();
             return "";
+        }
+
+        /** Кто ведёт дело — в виде правил {@link TicketClaim}. */
+        public TicketClaim.State claimState() {
+            Ticket t = holder();
+            if (t == null) return new TicketClaim.State("", null);
+            AccessLevel to = t.escalatedTo().isBlank() ? null : AccessLevel.parse(t.escalatedTo());
+            return new TicketClaim.State(t.claimedBy(), to);
         }
 
         public long firstAt() {
@@ -123,6 +203,48 @@ public final class ReportCases {
             for (int w : worst.values()) sum += w;
             return sum;
         }
+    }
+
+    /** Кнопка «кто ведёт» у дела: взять, отпустить, перехватить чужое или ждать старшего уровня. */
+    public enum Take {
+        TAKE,
+        RELEASE,
+        TAKE_OVER,
+        WAITS
+    }
+
+    /**
+     * Что можно сделать с делом в строке «кто ведёт» (F6, как кнопки сайта).
+     *
+     * @param take кнопка взятия
+     * @param escalateTo кому уйдёт «Передать выше»; null — кнопки нет (нет права, выше некому, уже ждёт не ниже)
+     * @param escalateForce передать можно только явным перехватом: дело ведёт другой
+     */
+    public record Controls(Take take, AccessLevel escalateTo, boolean escalateForce) {}
+
+    /**
+     * Правила {@link TicketClaim} для исполнителя {@code me} уровня {@code level}; {@code mayEscalate} — есть право
+     * {@code tickets.escalate}. Сервер всё равно проверяет сам — это только видимость кнопок.
+     */
+    public static Controls controls(Case c, String me, AccessLevel level, boolean mayEscalate) {
+        TicketClaim.State s = c.claimState();
+        Take take =
+                switch (TicketClaim.take(s, me, level, false)) {
+                    case ALREADY -> Take.RELEASE;
+                    case HIGHER -> Take.WAITS;
+                    case TAKEN -> Take.TAKE_OVER;
+                    default -> Take.TAKE;
+                };
+        AccessLevel to = null;
+        boolean force = false;
+        if (mayEscalate && level != null && level.isStaff() && TicketClaim.target(level) != null) {
+            TicketClaim.Result r = TicketClaim.escalate(s, me, level, "?", false);
+            if (r == TicketClaim.Result.OK || r == TicketClaim.Result.TAKEN) {
+                to = TicketClaim.target(level);
+                force = r == TicketClaim.Result.TAKEN;
+            }
+        }
+        return new Controls(take, to, force);
     }
 
     public static int weight(String reason) {

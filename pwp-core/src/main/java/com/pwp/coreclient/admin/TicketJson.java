@@ -51,7 +51,10 @@ public final class TicketJson {
                     str(t, "claimedBy"),
                     str(t, "verdict"),
                     str(t, "handledBy"),
-                    messages));
+                    messages,
+                    num(t, "claimedAt"),
+                    str(t, "escalatedTo"),
+                    str(t, "escalateReason")));
         }
         return out;
     }
@@ -67,6 +70,12 @@ public final class TicketJson {
         if (min < 60) return Component.translatable("pwp_core.ticket.ago.min", min);
         if (min < 24 * 60) return Component.translatable("pwp_core.ticket.ago.hour", min / 60);
         return Component.translatable("pwp_core.ticket.ago.day", min / (24 * 60));
+    }
+
+    /** «только что» / «5 мин назад»: когда что-то случилось. */
+    public static Component agoBack(long at) {
+        long min = at <= 0 ? 0 : Math.max(0, (System.currentTimeMillis() - at) / 60_000L);
+        return min < 1 ? ago(at) : Component.translatable("pwp_core.ticket.ago.back", ago(at));
     }
 
     static String str(JsonObject o, String k) {
