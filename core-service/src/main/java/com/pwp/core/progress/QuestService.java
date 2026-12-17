@@ -1,5 +1,6 @@
 package com.pwp.core.progress;
 
+import com.pwp.api.progress.FirstBattle;
 import com.pwp.api.progress.FounderAward;
 import com.pwp.api.progress.LevelCurve;
 import com.pwp.api.progress.WeeklyQuests;
@@ -71,8 +72,64 @@ public final class QuestService {
             } catch (Exception e) {
                 LOG.warn("Задания: игрок {} не обновлён: {}", p.uuid, e.getMessage());
             }
+            if (p.bot) continue;
+            try {
+                applyFirstBattle(p.uuid, line(m, p), now);
+            } catch (Exception e) {
+                LOG.warn("«Первый бой»: игрок {} не обновлён: {}", p.uuid, e.getMessage());
+            }
         }
         return out;
+    }
+
+    /** Сыграно матчей по статистике ({@code player_stats}, без разминки); нет строки — 0. */
+    static int matchesPlayed(String uuid) throws Exception {
+        com.pwp.core.model.PlayerStats s = com.pwp.core.db.PlayerRepository.getStats(uuid);
+        return s == null ? 0 : s.matchesPlayed;
+    }
+
+    /**
+     * Задание новичка «Первый бой» ({@link FirstBattle}): шаги — из записи матча (статистика этого матча приходит
+     * позже, поэтому «новичок» — по матчам до него), титул — один раз; не выданный из-за сбоя титул догоняет
+     * следующий матч. true — выполнено этим матчем.
+     */
+    static boolean applyFirstBattle(String uuid, MatchLine line, long now) throws Exception {
+        Map<String, Integer> progress = ProgressRepository.questProgress(uuid, FirstBattle.STORE_WEEK);
+        if (FirstBattle.done(progress)) {
+            if (!ProgressRepository.hasItem(uuid, FirstBattle.TITLE_ID)) {
+                CosmeticAwards.grantQuestReward(uuid, FirstBattle.TITLE_ID);
+            }
+            return false;
+        }
+        if (!FirstBattle.newbie(matchesPlayed(uuid))) return false;
+        List<FirstBattle.Update> updates = FirstBattle.apply(progress, line);
+        for (FirstBattle.Update u : updates) {
+            if (u.changed()) ProgressRepository.saveQuest(uuid, FirstBattle.STORE_WEEK, u.step().id(), 1, 1, now, now);
+        }
+        boolean just = FirstBattle.justDone(updates);
+        if (just) CosmeticAwards.grantQuestReward(uuid, FirstBattle.TITLE_ID);
+        return just;
+    }
+
+    /**
+     * «Первый бой» для карточки «Задания»: {@code {done, steps: [{id, done}], reward}}; не новичку — null (блока
+     * нет). Выполненное показывается отмеченным, пока игрок новичок.
+     */
+    static Map<String, Object> firstBattle(String uuid) throws Exception {
+        if (!FirstBattle.newbie(matchesPlayed(uuid))) return null;
+        Map<String, Integer> progress = ProgressRepository.questProgress(uuid, FirstBattle.STORE_WEEK);
+        List<Map<String, Object>> steps = new ArrayList<>();
+        for (FirstBattle.Step s : FirstBattle.Step.values()) {
+            Map<String, Object> st = new LinkedHashMap<>();
+            st.put("id", s.id());
+            st.put("done", FirstBattle.has(progress, s));
+            steps.add(st);
+        }
+        Map<String, Object> o = new LinkedHashMap<>();
+        o.put("done", FirstBattle.done(progress));
+        o.put("steps", steps);
+        o.put("reward", FirstBattle.TITLE_ID);
+        return o;
     }
 
     private static Outcome applyPlayer(
@@ -127,6 +184,8 @@ public final class QuestService {
         LevelCurve.Level lvl = xp == null ? new LevelCurve.Level(1, 0) : new LevelCurve.Level(xp.level, xp.xp);
         o.put("level", level(lvl));
         o.put("founder", ProgressRepository.hasItem(uuid, FounderAward.ITEM_ID));
+        Map<String, Object> first = firstBattle(uuid);
+        if (first != null) o.put("firstBattle", first);
         return o;
     }
 

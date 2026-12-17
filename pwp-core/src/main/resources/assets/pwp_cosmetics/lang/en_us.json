@@ -57,6 +57,8 @@
     "pwp_cosmetics.how.logistics": "Logistics: deliver %s supplies to your FOBs",
     "pwp_cosmetics.how.leader": "Leader: %s wins while leading a squad",
     "pwp_cosmetics.how.quest": "Weekly quest reward",
+    "pwp_cosmetics.how.first_battle": "Complete the \"First Battle\" task",
+    "pwp_cosmetics.title_text.title_first_battle": "First Battle",
     "pwp_cosmetics.how.price": "For %s Coins",
     "pwp_cosmetics.how.special": "Special reward — events and beta",
     "pwp_cosmetics.how.progress": "Now: %s of %s",

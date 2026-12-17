@@ -163,6 +163,9 @@ public final class CosmeticRules {
         STREAK("streak", Theme.COMBAT, Src.STAT, "best_kill_streak", 1),
         WIN_STREAK("win_streak", Theme.COMBAT, Src.STAT, "best_win_streak", 1),
         MATCHES("matches", Theme.SERVICE, Src.STAT, "matches_played", 1),
+        /** Задание новичка «Первый бой» ({@code FirstBattle}); выдаёт core при записи матча. */
+        // не от счётчиков (как турнир): выдаёт core при записи матча
+        FIRST_BATTLE("first_battle", Theme.SERVICE, Src.TOURNAMENT, "", 1),
         DAYS("days", Theme.SERVICE, Src.DAYS, "", 1),
         HOURS("hours", Theme.SERVICE, Src.ROLE_HOURS, "*", 1),
         ROLES_5("roles_5", Theme.SERVICE, Src.ROLES_AT_RANK, "5", 1),
@@ -315,6 +318,7 @@ public final class CosmeticRules {
             title("tp_saboteur", "RARE", Track.RALLY_KILLS, 50),
             // стаж и универсальность
             title("age_conscript", "COMMON", Track.MATCHES, 1),
+            title("first_battle", "COMMON", Track.FIRST_BATTLE, 1),
             title("age_500_battles", "EPIC", Track.MATCHES, 500),
             title("age_ever_present", "LEGENDARY", Track.MATCHES, 1000),
             patch("days_1", "COMMON", Track.DAYS, 30),

@@ -57,6 +57,8 @@
     "pwp_cosmetics.how.logistics": "Логіст: довезіть %s постачання у свої ФОБи",
     "pwp_cosmetics.how.leader": "Лідер: %s перемог, ведучи загін",
     "pwp_cosmetics.how.quest": "Нагорода завдання тижня",
+    "pwp_cosmetics.how.first_battle": "Виконайте завдання «Перший бій»",
+    "pwp_cosmetics.title_text.title_first_battle": "Перший бій",
     "pwp_cosmetics.how.price": "За %s Coins",
     "pwp_cosmetics.how.special": "Особлива нагорода — події та бета",
     "pwp_cosmetics.how.progress": "Зараз: %s з %s",
