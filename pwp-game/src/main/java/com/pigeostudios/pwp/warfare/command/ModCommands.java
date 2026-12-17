@@ -464,7 +464,7 @@ public class ModCommands {
                                                                                                                                                                                                         .player())
                                                                                                                                                                                         .executes(
                                                                                                                                                                                                 ctx ->
-                                                                                                                                                                                                        joinTeam(
+                                                                                                                                                                                                        teamJoin(
                                                                                                                                                                                                                 (CommandSourceStack)
                                                                                                                                                                                                                         ctx
                                                                                                                                                                                                                                 .getSource(),

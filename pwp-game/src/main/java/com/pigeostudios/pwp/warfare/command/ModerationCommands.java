@@ -8,7 +8,10 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.pigeostudios.pwp.warfare.events.DownedHandler;
 import com.pigeostudios.pwp.warfare.voicechat.WarfareVoicechatPlugin;
+import com.pwp.api.chat.ChatText;
 import com.pwp.api.core.CoreApi;
+import com.pwp.api.security.ModerationInput;
+import com.pwp.api.staff.TargetRank;
 import com.pwp.api.util.ServerThread;
 import java.util.UUID;
 import net.minecraft.ChatFormatting;
@@ -29,7 +32,31 @@ import net.minecraft.sounds.SoundSource;
 public final class ModerationCommands {
     private ModerationCommands() {}
 
-    static int issueWarning(CommandSourceStack source, ServerPlayer target, String message) {
+    /**
+     * Цель не старше исполнителя (консоль — всегда, себя — можно): модератор не предупреждает, не мутит и не
+     * переводит админа. Отказ — ответом команды.
+     */
+    static boolean outranks(CommandSourceStack source, ServerPlayer target) {
+        if (TargetRank.outranks(source, target)) return true;
+        source.sendFailure(Component.translatable(TargetRank.ERR_RANK));
+        return false;
+    }
+
+    /** Текст игрока одной строкой: без §-кодов, управляющих и невидимых символов, не длиннее поля панели. */
+    static String clean(String text) {
+        String t = ChatText.line(text, ModerationInput.TEXT_MAX);
+        return t.isEmpty() ? "-" : t;
+    }
+
+    /** {@code /pwpwarfare teamjoin}: перевод игрока в команду — тоже только младшего. */
+    static int teamJoin(CommandSourceStack source, String teamName, ServerPlayer player) {
+        if (!outranks(source, player)) return 0;
+        return joinTeam(source, teamName, player);
+    }
+
+    static int issueWarning(CommandSourceStack source, ServerPlayer target, String rawMessage) {
+        if (!outranks(source, target)) return 0;
+        String message = clean(rawMessage);
         target.connection.send(new ClientboundSetTitlesAnimationPacket(10, 140, 20));
         target.connection.send(
                 new ClientboundSetSubtitleTextPacket(Component.literal(message).withStyle(ChatFormatting.YELLOW)));
@@ -46,12 +73,21 @@ public final class ModerationCommands {
         return 1;
     }
 
-    static int voiceMutePlayer(CommandSourceStack source, ServerPlayer target, int minutes, String reason) {
+    /**
+     * Срок — 1…{@link ModerationInput#MUTE_MINUTES_MAX} минут, как у пакета панели и действия персонала; без срока
+     * ({@code minutes} ≤ 0) — наибольший, не «навсегда».
+     */
+    static int voiceMutePlayer(CommandSourceStack source, ServerPlayer target, int rawMinutes, String rawReason) {
         ServerPlayer admin = source.getPlayer();
         if (admin == null) {
             source.sendFailure(Component.translatable("pwpwarfare.msg.admin_cmd.players_only"));
             return 0;
         }
+        if (!outranks(source, target)) return 0;
+        int minutes = rawMinutes <= 0
+                ? ModerationInput.MUTE_MINUTES_MAX
+                : Math.min(rawMinutes, ModerationInput.MUTE_MINUTES_MAX);
+        String reason = rawReason == null || rawReason.isBlank() ? "" : clean(rawReason);
         ServerThread.thenOnServer(
                 CoreApi.voiceMute(
                         target.getUUID().toString(),
@@ -99,6 +135,7 @@ public final class ModerationCommands {
     }
 
     static int voiceUnmutePlayer(CommandSourceStack source, ServerPlayer target) {
+        if (!outranks(source, target)) return 0;
         ServerThread.thenOnServer(
                 CoreApi.voiceUnmute(target.getUUID().toString()),
                 source.getServer(),

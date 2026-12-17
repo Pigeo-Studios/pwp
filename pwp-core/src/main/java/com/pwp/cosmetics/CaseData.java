@@ -121,8 +121,7 @@ public final class CaseData {
                     sender,
                     // core идемпотентен по requestId: при обрыве повторяем ТЕМ ЖЕ id (ответ потерян после оплаты —
                     // повтор вернёт уже выпавшее, а не откроет и не спишет второй раз)
-                    () -> java.util.concurrent.CompletableFuture.supplyAsync(
-                            () -> new CoreApi.Retry(12_000).await(() -> CoreApi.openCase(uuid, caseId, requestId))),
+                    () -> CoreApi.retryAsync(12_000, () -> CoreApi.openCase(uuid, caseId, requestId)),
                     (online, resp) -> {
                         JsonObject data = CoreApi.isSuccess(resp) ? CoreApi.dataObject(resp) : null;
                         if (data == null) {

@@ -21,6 +21,9 @@
   показ — `CatalogNames`), без Java и ключей lang. Веб-модерация — те же права: вход по паролю, разделы по `/admin/me`.
 - Админ-действие — только через `AdminAction.runLocal/run` (иначе его нет в аудит-логе `logs/pwp-admin-audit.log`).
 - Админ-команда (консоль/op) — запись `AdminAudit.recordSource(src, …)`. Строка-ответ сервера в пакете — ключ lang, клиент показывает `I18n.get`.
+- Наказание/действие над игроком — ранг цели через `TargetRank` (в сети → кэш профилей → core, офлайн тоже; core лёг —
+  отказ), правило — `TargetRankRules` (pwp-logic). Прямые `/pwpwarfare *` игрока пишет в аудит `CommandAudit`; команду,
+  запущенную самой панелью, оборачивать в `AdminAudit.withoutCommandAudit` (без дубля). Повторы к core — `CoreApi.retryAsync`.
 - Обращения (жалобы и «позвать админа») — `ReportService.report/help/followUp/auto` → core `ReportController`. Антиспам и
   склейка повторов — только `TicketRules` (pwp-logic `src/progress`, общие с core: одно открытое обращение автора на
   игрока). Очередь F6 → «Обращения» → «Жалобы» группирует `ReportCases` (одно дело на нарушителя), подсказка наказания —

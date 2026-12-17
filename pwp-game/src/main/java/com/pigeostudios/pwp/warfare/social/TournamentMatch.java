@@ -144,8 +144,7 @@ public final class TournamentMatch {
             return;
         }
         // итог турнира — единственный раз за матч: при обрыве повторяем (до 60 с, экран итогов дольше не живёт)
-        java.util.concurrent.CompletableFuture.supplyAsync(() -> new CoreApi.Retry(60_000)
-                        .await(() -> CoreApi.tournamentResult(r.tournamentId(), r.match(), winner, "server")))
+        CoreApi.retryAsync(60_000, () -> CoreApi.tournamentResult(r.tournamentId(), r.match(), winner, "server"))
                 .whenComplete((resp, ex) -> {
                     if (ex != null || !CoreApi.isSuccess(resp)) {
                         LOG.warn(

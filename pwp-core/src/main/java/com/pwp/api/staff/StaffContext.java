@@ -1,13 +1,9 @@
 package com.pwp.api.staff;
 
-import com.google.gson.JsonObject;
-import com.mojang.authlib.GameProfile;
-import com.pwp.api.core.CoreApi;
 import com.pwp.api.security.AccessLevel;
 import com.pwp.api.security.ModerationInput;
 import com.pwp.api.security.PwpPermissions;
 import java.util.Map;
-import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.server.MinecraftServer;
@@ -85,33 +81,26 @@ public final class StaffContext {
     }
 
     /**
-     * uuid по нику: в сети → кэш профилей сервера → core (поиск аккаунта). Не найден — null в ответе. Колбэк
-     * обработчика — уже не на главном потоке, если пошёл в core: игровой мир из него не трогать.
+     * uuid по нику без учёта регистра: в сети → кэш профилей сервера → core (поиск аккаунта). Не найден — null в
+     * ответе. Колбэк обработчика — уже не на главном потоке, если пошёл в core: игровой мир из него не трогать.
      */
     public CompletableFuture<String> uuidOf(String name) {
-        ServerPlayer p = online(name);
-        if (p != null) return CompletableFuture.completedFuture(p.getStringUUID());
-        var cache = server().getProfileCache();
-        if (cache != null) {
-            Optional<GameProfile> gp = cache.get(name);
-            if (gp.isPresent() && gp.get().getId() != null) {
-                return CompletableFuture.completedFuture(gp.get().getId().toString());
-            }
-        }
-        if (!CoreApi.isConfigured()) return CompletableFuture.completedFuture(null);
-        return CoreApi.staffFindUser(name).thenApply(r -> {
-            if (!CoreApi.isSuccess(r) || !r.has("data") || !r.get("data").isJsonObject()) return null;
-            JsonObject d = r.getAsJsonObject("data");
-            return d.has("uuid") && d.get("uuid").isJsonPrimitive()
-                    ? d.get("uuid").getAsString()
-                    : null;
-        });
+        return TargetRank.uuidOf(server(), name);
     }
 
-    /** Наказать цель можно, если исполнитель старше (консоль — всегда); офлайн-цель — по роли из кэша сервера. */
+    /**
+     * Цель по uuid не старше исполнителя (вне сети — роль из core, при сомнении отказ): null — можно, иначе ключ
+     * отказа. Вызов и ответ — на серверном потоке.
+     */
+    public CompletableFuture<String> rankError(String uuid) {
+        return TargetRank.check(source, uuid, target());
+    }
+
+    /**
+     * Цель в сети младше исполнителя (консоль — всегда, сам себя — да, цели нет — нет). Офлайн-цель — только
+     * {@link #rankError(String)}.
+     */
     public boolean outranks(ServerPlayer target) {
-        if (target == null || actor() == null) return true;
-        if (target.getUUID().equals(actor().getUUID())) return true;
-        return actorLevel().outranks(PwpPermissions.level(target));
+        return TargetRank.outranks(source, target);
     }
 }

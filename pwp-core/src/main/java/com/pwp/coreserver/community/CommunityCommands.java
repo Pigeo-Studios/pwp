@@ -62,7 +62,7 @@ public final class CommunityCommands {
         // примерить вид ствола (админ, этап 11): ствол в руке получает GunDisplayId — затем «Меню PWP» → Админ →
         // «Каталог скинов» → «Новый» с этим стволом в руке сохраняет скин ствола
         d.register(Commands.literal("pwpskin")
-                .requires(s -> s.hasPermission(2))
+                .requires(s -> PwpPermissions.has(s, StaffPerm.CATALOG_EDIT))
                 .then(Commands.literal("try")
                         .then(Commands.argument(
                                         "display", net.minecraft.commands.arguments.ResourceLocationArgument.id())

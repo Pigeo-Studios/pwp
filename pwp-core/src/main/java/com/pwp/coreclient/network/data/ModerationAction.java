@@ -304,8 +304,9 @@ public final class ModerationAction {
             if (server.getCommands().getDispatcher().getRoot().getChild(root) == null) return ERR_UNAVAILABLE;
             LOG.info("Модерация: {} выполняет /{}", sender.getGameProfile().getName(), command);
             String victimUuid = victim.getStringUUID();
-            int result = server.getCommands()
-                    .performPrefixedCommand(sender.createCommandSourceStack().withPermission(4), command);
+            // журнал — запись этого действия (runLocal); аудит прямых команд её не дублирует
+            int result = AdminAudit.withoutCommandAudit(() -> server.getCommands()
+                    .performPrefixedCommand(sender.createCommandSourceStack().withPermission(4), command));
             if (result <= 0) return ERR_FAILED;
             // история наказаний (этап 10a): видна в карточке игрока F6 на любом сервере
             if (historyType != null) {

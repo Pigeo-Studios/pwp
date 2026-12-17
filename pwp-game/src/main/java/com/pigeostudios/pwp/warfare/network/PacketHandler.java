@@ -628,7 +628,7 @@ public class PacketHandler {
         return TeamVisibility.viewerKey(
                 team,
                 p.isSpectator() || p.isCreative(),
-                com.pwp.api.security.PwpPermissions.has(p, com.pwp.api.security.AccessLevel.MODERATOR));
+                com.pwp.api.security.PwpPermissions.has(p, com.pwp.api.security.StaffPerm.OBSERVE));
     }
 
     /**

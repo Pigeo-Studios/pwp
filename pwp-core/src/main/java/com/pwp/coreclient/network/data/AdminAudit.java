@@ -40,7 +40,29 @@ public final class AdminAudit {
      */
     private static final com.pwp.api.util.RateLimiter DENIED = new com.pwp.api.util.RateLimiter(10_000);
 
+    /** Идёт внутренний вызов команды, уже записанный своим действием (панель F6, {@code /pwp staff}). */
+    private static final ThreadLocal<Boolean> INTERNAL_COMMAND = ThreadLocal.withInitial(() -> Boolean.FALSE);
+
     private AdminAudit() {}
+
+    /**
+     * Выполнить команду от имени персонала без второй записи аудитом прямых команд: действие уже пишет журнал само
+     * ({@link AdminAction#runLocal}, {@code StaffActions.execute}).
+     */
+    public static <T> T withoutCommandAudit(java.util.function.Supplier<T> body) {
+        boolean was = INTERNAL_COMMAND.get();
+        INTERNAL_COMMAND.set(Boolean.TRUE);
+        try {
+            return body.get();
+        } finally {
+            INTERNAL_COMMAND.set(was);
+        }
+    }
+
+    /** true — команда запущена изнутри записанного действия ({@link #withoutCommandAudit}), аудит команд её пропускает. */
+    public static boolean commandAuditMuted() {
+        return INTERNAL_COMMAND.get();
+    }
 
     /**
      * Записать действие {@code actor}. {@code error} — ключ/текст ошибки или null/"" при успехе. false — повторный отказ

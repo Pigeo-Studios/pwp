@@ -9,6 +9,7 @@ import com.pwp.api.security.PwpPermissions;
 import com.pwp.api.security.StaffPerm;
 import com.pwp.api.social.ClanAdminRules;
 import com.pwp.api.social.ClanRules;
+import com.pwp.api.staff.TargetRank;
 import com.pwp.coreserver.social.ClanService;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.network.FriendlyByteBuf;
@@ -17,8 +18,10 @@ import net.minecraft.server.level.ServerPlayer;
 /**
  * Модерация кланов в игре («Меню PWP» → Админ → «Кланы», {@code docs/CLAN_ROLES_PLAN.md} §3): типы данных
  * {@link #SEARCH} (поиск по тегу/имени) и {@link #CARD} (карточка клана: состав, журнал, тексты, заморозка) —
- * MODERATOR+, и {@link Act} — одно действие {@link ClanAdminRules.Op}. Уровень на действие — {@link
- * ClanAdminRules#required}, права и аудит — {@link AdminAction#run}; core проверяет уровень и причину ещё раз.
+ * по праву {@link StaffPerm#CLANS_MODERATE}, и {@link Act} — одно действие {@link ClanAdminRules.Op}: право {@link
+ * StaffPerm#CLANS_MODERATE}, для действий старше модератора ещё и уровень {@link ClanAdminRules#required}; над бойцом
+ * (исключение, мут, роль) — только младшим исполнителя ({@link TargetRank}). Аудит — {@link AdminAction#run}; core
+ * проверяет уровень и причину ещё раз.
  */
 public final class ClanAdmin {
     public static final String SEARCH = "adminClanSearch";
@@ -58,6 +61,21 @@ public final class ClanAdmin {
                 return d != null ? d.toString() : "{\"error\":true}";
             }
         });
+    }
+
+    /** Действия над бойцом клана, где он — наказываемый: цель должна быть младше исполнителя. */
+    static boolean punishesMember(ClanAdminRules.Op op) {
+        return op == ClanAdminRules.Op.KICK || op == ClanAdminRules.Op.MUTE || op == ClanAdminRules.Op.SET_ROLE;
+    }
+
+    /**
+     * Уровень правил кланов для исполнителя: право {@link StaffPerm#CLANS_MODERATE} — не ниже модератора (владелец мог
+     * опустить право ниже роли), старше — по роли; без права — null.
+     */
+    static ClanAdminRules.Level levelFor(ServerPlayer p) {
+        if (!PwpPermissions.has(p, StaffPerm.CLANS_MODERATE)) return null;
+        ClanAdminRules.Level l = levelOf(PwpPermissions.level(p));
+        return l == null ? ClanAdminRules.Level.MODERATOR : l;
     }
 
     /** {@code AccessLevel} модератора → уровень правил кланов (null — не модератор). */
@@ -145,8 +163,8 @@ public final class ClanAdmin {
             String action = ACTION_PREFIX + o.id();
             String details = "#" + id + (target.isEmpty() ? "" : " " + target) + (role.isEmpty() ? "" : " " + role)
                     + (tag.isEmpty() ? "" : " " + tag) + " — " + reason;
-            // сервер сводит свой уровень к уровню правил; core проверит его и причину ещё раз
-            ClanAdminRules.Level level = levelOf(PwpPermissions.level(sender));
+            // сервер сводит своё право и уровень к уровню правил; core проверит его и причину ещё раз
+            ClanAdminRules.Level level = levelFor(sender);
             JsonObject body = new JsonObject();
             body.addProperty("id", id);
             body.addProperty("op", o.id());
@@ -160,7 +178,11 @@ public final class ClanAdmin {
             if (o == ClanAdminRules.Op.RESTORE) body.addProperty("leaderName", name);
             body.addProperty("by", sender.getGameProfile().getName());
             body.addProperty("level", level == null ? "" : level.name());
-            AdminAction.run(sender, action, details, required(o), () -> CoreApi.adminClanAction(body)
+            // цель-боец не старше исполнителя (вне сети — роль из core, при сомнении отказ); затем запрос
+            java.util.function.Supplier<CompletableFuture<JsonObject>> call = () -> (punishesMember(o)
+                            ? TargetRank.check(sender.createCommandSourceStack(), target, null)
+                            : CompletableFuture.<String>completedFuture(null))
+                    .thenCompose(deny -> deny == null ? CoreApi.adminClanAction(body) : refused(deny))
                     .whenComplete((r, e) -> sender.server.execute(() -> {
                         if (CoreApi.isSuccess(r)) ClanService.afterModeration(sender.server, id, target);
                         ServerPlayer online = sender.server.getPlayerList().getPlayer(sender.getUUID());
@@ -169,7 +191,22 @@ public final class ClanAdmin {
                             q.addProperty("id", id);
                             DataRequests.refresh(online, CARD, q);
                         }
-                    })));
+                    }));
+            // базовое право — CLANS_MODERATE; действие старше модератора — ещё и уровень по лестнице правил кланов
+            if (ClanAdminRules.required(o) == ClanAdminRules.Level.MODERATOR
+                    || !PwpPermissions.has(sender, StaffPerm.CLANS_MODERATE)) {
+                AdminAction.run(sender, action, details, StaffPerm.CLANS_MODERATE, call);
+            } else {
+                AdminAction.run(sender, action, details, required(o), call);
+            }
         }
+    }
+
+    /** Отказ сервера в виде ответа core: аудит и ответ игроку — как у отказа core (ключ lang в {@code error}). */
+    private static CompletableFuture<JsonObject> refused(String key) {
+        JsonObject r = new JsonObject();
+        r.addProperty("success", false);
+        r.addProperty("error", key);
+        return CompletableFuture.completedFuture(r);
     }
 }

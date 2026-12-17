@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Function;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -87,33 +88,43 @@ public final class CoreStaffActions {
         });
     }
 
-    /** Цель в сети старше исполнителя — нельзя (офлайн-цель проверит core по роли). */
-    private static String rankError(StaffContext ctx) {
-        ServerPlayer t = ctx.targetOnline();
-        return t != null && !ctx.outranks(t) ? ERR_RANK : null;
+    /**
+     * Цель по нику (без учёта регистра) не старше исполнителя: в сети — по её уровню, вне сети — op и роль из core
+     * (core не ответил — отказ). {@code then} получает uuid проверенной цели и выполняется на серверном потоке.
+     */
+    private static CompletableFuture<String> withTarget(
+            StaffContext ctx, Function<String, CompletableFuture<String>> then) {
+        return ctx.uuidOf(ctx.target())
+                .thenComposeAsync(
+                        uuid -> {
+                            if (uuid == null) return err(ERR_PLAYER);
+                            return ctx.rankError(uuid).thenCompose(rank -> rank != null ? err(rank) : then.apply(uuid));
+                        },
+                        ctx.server());
     }
 
-    /** Наказание с записью в историю core (номер дела). */
+    /** Наказание с проверкой цели и записью в историю core (номер дела). */
     private static CompletableFuture<String> punish(
             StaffContext ctx, String type, Integer minutes, Runnable effect, Component notice) {
-        String rank = rankError(ctx);
-        if (rank != null) return err(rank);
+        return withTarget(ctx, uuid -> record(ctx, uuid, type, minutes, effect, notice));
+    }
+
+    /** Цель уже проверена: эффект и уведомление — на серверном потоке, затем запись в историю core. */
+    private static CompletableFuture<String> record(
+            StaffContext ctx, String uuid, String type, Integer minutes, Runnable effect, Component notice) {
         String name = ctx.target();
         String reason = ctx.text("reason", "-");
         String category = ctx.str("template");
-        return ctx.uuidOf(name).thenCompose(uuid -> {
-            if (uuid == null) return err(ERR_PLAYER);
-            return ctx.server()
-                    .submit(() -> {
-                        if (effect != null) effect.run();
-                        if (notice != null) tell(ctx, name, notice);
-                        return uuid;
-                    })
-                    .thenCompose(u -> CoreApi.isConfigured()
-                            ? CoreApi.recordPunishment(u, type, reason, ctx.actorUuid(), minutes, category)
-                                    .thenApply(r -> (String) null)
-                            : ok());
-        });
+        return ctx.server()
+                .submit(() -> {
+                    if (effect != null) effect.run();
+                    if (notice != null) tell(ctx, name, notice);
+                    return uuid;
+                })
+                .thenCompose(u -> CoreApi.isConfigured()
+                        ? CoreApi.recordPunishment(u, type, reason, ctx.actorUuid(), minutes, category)
+                                .thenApply(r -> (String) null)
+                        : ok());
     }
 
     public static void register() {
@@ -138,13 +149,10 @@ public final class CoreStaffActions {
                 .reason(false)
                 .permFor(a -> StaffPerm.forMute(muteMinutes(a.get("duration"))))
                 .handle(ctx -> {
-                    String rank = rankError(ctx);
-                    if (rank != null) return err(rank);
                     String duration = ctx.str("duration").toLowerCase(Locale.ROOT);
                     String reason = ctx.text("reason", "-");
                     long minutes = StaffPerm.durationMinutes(duration);
-                    return ctx.uuidOf(ctx.target()).thenCompose(uuid -> {
-                        if (uuid == null) return err(ERR_PLAYER);
+                    return withTarget(ctx, uuid -> {
                         if (!CoreApi.isConfigured()) return err(ERR_CORE);
                         return CoreApi.chatMute(uuid, duration, reason, ctx.actorUuid())
                                 .thenCompose(r -> {
@@ -158,8 +166,9 @@ public final class CoreStaffActions {
                                     Component notice = minutes <= 0
                                             ? Component.translatable("pwp_core.chat.muted_you_forever", reason)
                                             : Component.translatable("pwp_core.chat.muted_you", minutes, reason);
-                                    return punish(
+                                    return record(
                                             ctx,
+                                            uuid,
                                             "MUTE",
                                             minutes <= 0 ? null : (int) Math.min(Integer.MAX_VALUE, minutes),
                                             () -> ChatGuard.apply(id, until),
@@ -247,11 +256,10 @@ public final class CoreStaffActions {
                 .dangerous()
                 .permFor(a -> StaffPerm.forBan(StaffPerm.durationMinutes(a.get("duration"))))
                 .handle(ctx -> {
-                    String rank = rankError(ctx);
-                    if (rank != null) return err(rank);
                     String reason = ctx.text("reason", "-");
                     String duration = ctx.str("duration").toLowerCase(Locale.ROOT);
-                    return CoreApi.banPlayer(ctx.target(), reason, duration, ctx.actorUuid(), ctx.str("template"))
+                    return withTarget(ctx, uuid -> CoreApi.banPlayer(
+                                    ctx.target(), reason, duration, ctx.actorUuid(), ctx.str("template"))
                             .thenApply(r -> {
                                 String e = coreError(r);
                                 if (e == null) {
@@ -264,7 +272,7 @@ public final class CoreStaffActions {
                                     });
                                 }
                                 return e;
-                            });
+                            }));
                 }));
 
         StaffActions.register(StaffAction.builder("unban", StaffPerm.PUNISH_REVOKE)
@@ -431,18 +439,23 @@ public final class CoreStaffActions {
 
     /** Существующая команда мода от имени исполнителя (её нет на этом сервере — «недоступно»). */
     private static CompletableFuture<String> command(StaffContext ctx, String command) {
-        String rank = rankError(ctx);
-        if (rank != null) return err(rank);
         String root = command.substring(0, command.indexOf(' '));
         var dispatcher = ctx.server().getCommands().getDispatcher();
         if (dispatcher.getRoot().getChild(root) == null) return err(ERR_UNAVAILABLE);
-        int r = ctx.server().getCommands().performPrefixedCommand(ctx.source().withPermission(4), command);
-        return r > 0 ? ok() : err("pwp_core.admin.mod.error.failed");
+        return withTarget(ctx, uuid -> {
+            // журнал — запись staff.<id> из StaffActions; аудит прямых команд (CommandEvent) её не дублирует
+            int r = com.pwp.coreclient.network.data.AdminAudit.withoutCommandAudit(() -> ctx.server()
+                    .getCommands()
+                    .performPrefixedCommand(ctx.source().withPermission(4), command));
+            return r > 0 ? ok() : err("pwp_core.admin.mod.error.failed");
+        });
     }
 
     /** Роль персонала: снять или выдать старшего — staff.roles; цель-старший тоже защищён правом. */
     private static CompletableFuture<String> setRole(StaffContext ctx) {
         String role = ctx.str("role");
+        // право — на серверном потоке, до запросов (колбэки ниже идут на потоке HTTP)
+        boolean senior = PwpPermissions.has(ctx.source(), StaffPerm.STAFF_ROLES);
         return ctx.uuidOf(ctx.target()).thenCompose(uuid -> {
             if (uuid == null) return err(ERR_PLAYER);
             return CoreApi.staffPlayerCard(uuid).thenCompose(card -> {
@@ -451,8 +464,7 @@ public final class CoreStaffActions {
                                 && card.getAsJsonObject("data").has("role")
                         ? card.getAsJsonObject("data").get("role").getAsString()
                         : "user";
-                if (AccessLevel.fromRole(current).atLeast(AccessLevel.ADMIN)
-                        && !PwpPermissions.has(ctx.source(), StaffPerm.STAFF_ROLES)) {
+                if (AccessLevel.fromRole(current).atLeast(AccessLevel.ADMIN) && !senior) {
                     return err(ERR_RANK);
                 }
                 return CoreApi.setRole(uuid, role).thenApply(r -> {

@@ -7,6 +7,7 @@ import com.pwp.api.admin.AuditTrail;
 import com.pwp.api.core.CoreApi;
 import com.pwp.api.security.PwpPermissions;
 import com.pwp.api.security.StaffPerm;
+import com.pwp.api.staff.TargetRank;
 import com.pwp.api.util.ServerThread;
 import com.pwp.coreclient.network.data.AdminAudit;
 import net.minecraft.ChatFormatting;
@@ -15,6 +16,7 @@ import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 
 public class BanCommand {
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(BanCommand.class);
     static final String ACTION = "ban";
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
@@ -51,15 +53,25 @@ public class BanCommand {
             AdminAudit.recordSource(source, ACTION, details, AuditTrail.Result.DENIED, perm.id);
             return 0;
         }
-        var victim = source.getServer().getPlayerList().getPlayerByName(target);
-        if (victim != null
-                && !PwpPermissions.level(source).outranks(PwpPermissions.level(victim))
-                && !(source.getEntity() != null
-                        && victim.getUUID().equals(source.getEntity().getUUID()))) {
-            source.sendFailure(Component.translatable("pwp_core.admin.mod.error.rank"));
-            AdminAudit.recordSource(source, ACTION, details, AuditTrail.Result.DENIED, "rank");
-            return 0;
-        }
+        // цель не старше: в сети — по уровню, вне сети — op и роль из core (core не ответил — отказ); ответ — на
+        // серверном потоке
+        TargetRank.checkName(source, target).whenComplete((rank, ex) -> {
+            if (ex != null) LOG.warn("/pwpban: проверка старшинства цели {} упала", target, ex);
+            source.getServer().execute(() -> {
+                String deny = ex != null ? TargetRank.ERR_CORE : rank;
+                if (deny != null) {
+                    source.sendFailure(Component.translatable(deny));
+                    AdminAudit.recordSource(source, ACTION, details, AuditTrail.Result.DENIED, deny);
+                    return;
+                }
+                sendBan(source, target, duration, reason, details);
+            });
+        });
+        return 1;
+    }
+
+    private static void sendBan(
+            CommandSourceStack source, String target, String duration, String reason, String details) {
         ServerThread.thenOnServer(CoreApi.banPlayer(target, reason, duration), source.getServer(), json -> {
             if (json == null) {
                 source.sendFailure(Component.translatable("pwp_core.ban.failed_core"));
@@ -77,6 +89,5 @@ public class BanCommand {
                 AdminAudit.recordSource(source, ACTION, details, AuditTrail.Result.OK, null);
             }
         });
-        return 1;
     }
 }

@@ -107,6 +107,11 @@ public final class StaffData {
                             return d != null && d.has("uuid") ? d.get("uuid").getAsString() : null;
                         });
                 boolean seeNotes = PwpPermissions.has(p, StaffPerm.PLAYER_CARD);
+                // права и ник — здесь, на серверном потоке: колбэки ниже идут на потоке HTTP, игрока там не трогаем
+                boolean canAc = PwpPermissions.has(p, StaffPerm.ANTICHEAT_VIEW);
+                boolean canPriv = PwpPermissions.has(p, StaffPerm.PLAYER_PRIVATE);
+                boolean here = online != null;
+                String shownName = here ? online.getGameProfile().getName() : name;
                 return uuidF.thenCompose(uuid -> {
                     if (uuid == null) {
                         JsonObject nf = new JsonObject();
@@ -120,13 +125,12 @@ public final class StaffData {
                     return CompletableFuture.allOf(card, pun, notes).thenApply(v -> {
                         JsonObject o = new JsonObject();
                         o.addProperty("uuid", uuid);
-                        o.addProperty(
-                                "name", online != null ? online.getGameProfile().getName() : name);
-                        o.addProperty("here", online != null);
+                        o.addProperty("name", shownName);
+                        o.addProperty("here", here);
                         JsonObject c = CoreApi.dataObject(card.join());
                         // core отвечает серверу по ключу (всё); игроку-персоналу — только по его правам
-                        if (c != null && !PwpPermissions.has(p, StaffPerm.ANTICHEAT_VIEW)) c.remove("linked_accounts");
-                        if (c != null && !PwpPermissions.has(p, StaffPerm.PLAYER_PRIVATE)) c.remove("hwid");
+                        if (c != null && !canAc) c.remove("linked_accounts");
+                        if (c != null && !canPriv) c.remove("hwid");
                         o.add("card", c == null ? new JsonObject() : c);
                         o.add("punishments", arrayOf(pun.join()));
                         o.add("notes", arrayOf(notes.join()));

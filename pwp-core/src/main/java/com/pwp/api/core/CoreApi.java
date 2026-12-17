@@ -42,7 +42,15 @@ public final class CoreApi {
     private static final Gson GSON = new Gson();
     private static final Duration TIMEOUT = Duration.ofSeconds(5);
 
-    private static final ExecutorService EXECUTOR = Executors.newFixedThreadPool(4, new DaemonFactory());
+    private static final ExecutorService EXECUTOR = Executors.newFixedThreadPool(4, new DaemonFactory("pwp-core-api-"));
+
+    /**
+     * Ожидания {@link Retry} (спят между повторами до минуты) — свой пул: не HTTP-пул выше (он отвечает на запросы)
+     * и не общий {@code ForkJoinPool.commonPool} (его делят все моды и параллельные стримы).
+     */
+    private static final ExecutorService RETRY_EXECUTOR =
+            Executors.newFixedThreadPool(4, new DaemonFactory("pwp-core-retry-"));
+
     private static final HttpClient HTTP =
             HttpClient.newBuilder().connectTimeout(TIMEOUT).executor(EXECUTOR).build();
 
@@ -118,6 +126,12 @@ public final class CoreApi {
             }
             return r;
         }
+    }
+
+    /** Запрос с повторами {@link Retry} в фоне (пул ожиданий, не commonPool): можно звать с любого потока. */
+    public static CompletableFuture<JsonObject> retryAsync(
+            long budgetMs, java.util.function.Supplier<CompletableFuture<JsonObject>> call) {
+        return CompletableFuture.supplyAsync(() -> new Retry(budgetMs).await(call), RETRY_EXECUTOR);
     }
 
     // ====== PLAYER ======
@@ -1196,10 +1210,15 @@ public final class CoreApi {
 
     private static final class DaemonFactory implements java.util.concurrent.ThreadFactory {
         private final AtomicInteger counter = new AtomicInteger();
+        private final String prefix;
+
+        DaemonFactory(String prefix) {
+            this.prefix = prefix;
+        }
 
         @Override
         public Thread newThread(Runnable r) {
-            Thread t = new Thread(r, "pwp-core-api-" + counter.incrementAndGet());
+            Thread t = new Thread(r, prefix + counter.incrementAndGet());
             t.setDaemon(true);
             return t;
         }
