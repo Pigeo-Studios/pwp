@@ -84,6 +84,7 @@ public final class ScoreboardData {
                 e.addProperty("assists", s == null ? 0 : s.assists);
                 e.addProperty("downed", WarfareData.of(p).getBoolean(WarfareKeys.IS_DOWNED));
                 com.pwp.cosmetics.CosmeticLooks.write(e, com.pwp.cosmetics.CosmeticLooks.of(p.getUUID()));
+                com.pwp.api.security.Supporters.write(e, p.getUUID()); // значок «Поддержка PWP» (docs/SUPPORT.md)
                 // ранг текущей роли (фича 9 AAS) — как титул, только своей команде
                 int rank = com.pwp.api.core.PlayerRoleTime.badge(
                         p.getUUID(), WarfareData.of(p).getString(WarfareKeys.CURRENT_KIT));

@@ -20,7 +20,6 @@ public class Player {
     public String firstJoin;
     public String lastJoin;
     public transient String lastIp;
-    public String donateTier;
     public String role;
     public boolean isBanned;
     public String banReason;

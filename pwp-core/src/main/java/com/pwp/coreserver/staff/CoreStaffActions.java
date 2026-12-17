@@ -38,7 +38,7 @@ public final class CoreStaffActions {
     public static final String ERR_UNAVAILABLE = "pwp_core.admin.mod.error.unavailable";
 
     /** Виды выдачи; право — {@link #grantPerm}. */
-    public static final List<String> GRANT_KINDS = List.of("cosmetic", "coins", "xp", "donor");
+    public static final List<String> GRANT_KINDS = List.of("cosmetic", "coins", "xp", "support");
 
     public static final List<String> ROLES = List.of("user", "helper", "moderator", "admin", "owner");
 
@@ -68,7 +68,7 @@ public final class CoreStaffActions {
     public static StaffPerm grantPerm(String kind) {
         return switch (kind == null ? "" : kind) {
             case "coins", "xp" -> StaffPerm.GRANT_CURRENCY;
-            case "donor" -> StaffPerm.GRANT_DONOR;
+            case "support" -> StaffPerm.GRANT_SUPPORT;
             default -> StaffPerm.GRANT_COSMETIC;
         };
     }
@@ -338,7 +338,7 @@ public final class CoreStaffActions {
 
         StaffActions.register(StaffAction.builder("revoke", StaffPerm.GRANT_COSMETIC)
                 .player()
-                .field(StaffField.choice("kind", List.of("cosmetic", "donor")))
+                .field(StaffField.choice("kind", List.of("cosmetic", "support")))
                 .field(StaffField.catalog("item", true))
                 .reason(false)
                 .dangerous()
@@ -479,6 +479,13 @@ public final class CoreStaffActions {
         long amount = ctx.number("amount");
         if (kind.equals("cosmetic") && item.isEmpty()) return err("pwp_core.staff.error.item");
         if ((kind.equals("coins") || kind.equals("xp")) && amount == 0) return err("pwp_core.staff.error.amount");
+        // «Поддержка PWP»: item — ступень 1…3, amount — месяцы (docs/SUPPORT.md)
+        if (kind.equals("support")
+                && !com.pwp.api.support.SupportRules.validTier((int) com.pwp.api.util.Parse.intOr(item, 0)))
+            return err("pwp_core.staff.error.support_tier");
+        if (kind.equals("support")
+                && !com.pwp.api.support.SupportRules.validMonths((int) Math.max(-1, Math.min(99, amount))))
+            return err("pwp_core.staff.error.support_months");
         return ctx.uuidOf(ctx.target()).thenCompose(uuid -> {
             if (uuid == null) return err(ERR_PLAYER);
             JsonObject b = new JsonObject();
@@ -499,8 +506,21 @@ public final class CoreStaffActions {
             // игрок в сети: титул/нашивку и скины перечитать сразу, иначе отозванный титул видят до перезахода
             return done.thenApply(error -> {
                 if (error == null && kind.equals("cosmetic")) reloadLook(ctx, uuid);
+                if (error == null && kind.equals("support")) reloadSupport(ctx, uuid);
                 return error;
             });
+        });
+    }
+
+    /** Игрок в сети: ступень поддержки перечитать сразу (значок, очередь, эффекты лобби), не ждать 2 мин. */
+    private static void reloadSupport(StaffContext ctx, String uuid) {
+        ctx.server().execute(() -> {
+            try {
+                ServerPlayer p = ctx.server().getPlayerList().getPlayer(java.util.UUID.fromString(uuid));
+                if (p != null) com.pwp.coreclient.network.AccessSync.refresh(p);
+            } catch (IllegalArgumentException e) {
+                LOG.warn("Персонал: битый uuid {} после выдачи поддержки", uuid, e);
+            }
         });
     }
 

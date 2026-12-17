@@ -7,7 +7,7 @@ import com.google.gson.JsonParser;
 import com.pwp.api.cosmetics.CatalogNames;
 import com.pwp.api.cosmetics.CosmeticRules;
 import com.pwp.api.security.StaffPerm;
-import com.pwp.core.anticheat.AnticheatPolicy;
+import com.pwp.api.support.SupportRules;
 import com.pwp.core.db.CosmeticProgressRepository;
 import com.pwp.core.db.CurrencyRepository;
 import com.pwp.core.db.DatabaseManager;
@@ -19,6 +19,7 @@ import com.pwp.core.model.ApiResponse;
 import com.pwp.core.model.Player;
 import com.pwp.core.model.SkinDefinition;
 import com.pwp.core.progress.CosmeticAwards;
+import com.pwp.core.support.SupportService;
 import io.javalin.Javalin;
 import io.javalin.http.BadRequestResponse;
 import io.javalin.http.Context;
@@ -36,17 +37,17 @@ import java.util.regex.Pattern;
  * Выдача без кода (docs/STAFF_PLAN.md §6): одна форма «Выдать» в игре и на сайте.
  *
  * <ul>
- *   <li>{@code GET /api/v1/admin/grant/catalog} — что можно выдать: предметы каталога с именами на языках, тиры;
- *   <li>{@code POST /api/v1/admin/grant} {kind cosmetic|coins|xp|donor, target (uuid|ник), item?, amount?, reason,
+ *   <li>{@code GET /api/v1/admin/grant/catalog} — что можно выдать: предметы каталога с именами на языках;
+ *   <li>{@code POST /api/v1/admin/grant} {kind cosmetic|coins|xp|support, target (uuid|ник), item?, amount?, reason,
  *       by?} — повтор с тем же {@code Idempotency-Key} не начисляет второй раз ({@code Idempotency.PATHS});
- *   <li>{@code POST /api/v1/admin/revoke} {kind cosmetic|donor, target, item?, reason} — предмет уходит мягко
+ *   <li>{@code POST /api/v1/admin/revoke} {kind cosmetic|support, target, item?, amount?, reason} — предмет уходит мягко
  *       ({@code salvaged_at}, история цела, надетое снимается); повторная выдача возвращает тот же экземпляр;
  *   <li>{@code POST /api/v1/admin/grant/item} {skinId, slotType, rarity, names {name:{ru,en,uk}, desc:{…}},
  *       modelPath?, priceCoins?} — «Создать»: предмет каталога с именами без ключей lang, сразу в выдаче.
  * </ul>
  *
- * Право — по виду: предмет — {@code grant.cosmetic}, Coins/XP — {@code grant.currency}, донат-тир —
- * {@code grant.donor}, создание — {@code catalog.edit} (маршруты — {@link StaffRoutes}). Причина обязательна; она
+ * Право — по виду: предмет — {@code grant.cosmetic}, Coins/XP — {@code grant.currency}, «Поддержка PWP» (item —
+ * ступень 1…3, amount — месяцы, {@code docs/SUPPORT.md}) — {@code grant.support}, создание — {@code catalog.edit} (маршруты — {@link StaffRoutes}). Причина обязательна; она
  * пишется в журнал игрока ({@code LogRepository}), действие сессии — в журнал персонала фильтром
  * {@link StaffController#install}, действие сервера PWP — его копией журнала.
  */
@@ -72,8 +73,9 @@ public final class GrantController {
             }
             Map<String, Object> o = new LinkedHashMap<>();
             o.put("items", items);
-            o.put("tiers", AnticheatPolicy.DONATE_TIERS);
-            o.put("kinds", List.of("cosmetic", "coins", "xp", "donor"));
+            o.put("supportMaxMonths", SupportRules.MAX_GRANT_MONTHS);
+            o.put("supportTiers", SupportRules.TIERS);
+            o.put("kinds", List.of("cosmetic", "coins", "xp", "support"));
             ctx.json(ApiResponse.ok(o));
         });
 
@@ -122,19 +124,18 @@ public final class GrantController {
                     log(uuid, "STAFF_GRANT", amount, kind, "", reason, by);
                     ctx.json(ApiResponse.ok(Map.of("uuid", uuid, "amount", amount)));
                 }
-                case "donor" -> {
-                    String tier;
-                    try {
-                        tier = AnticheatPolicy.donateTierForDb(str(b, "item"));
-                    } catch (IllegalArgumentException e) {
-                        ctx.json(ApiResponse.error("pwp_core.staff.error.item"));
+                case "support" -> {
+                    int months = months(b);
+                    int tier = tier(str(b, "item"));
+                    if (months == 0 || tier == 0) {
+                        ctx.json(ApiResponse.error(months == 0 ? "pwp_core.staff.error.amount" : "pwp_core.staff.error.item"));
                         return;
                     }
-                    setTier(uuid, tier);
-                    log(uuid, "STAFF_GRANT", 0, kind, tier == null ? "NONE" : tier, reason, by);
-                    ctx.json(ApiResponse.ok(Map.of("uuid", uuid, "tier", tier == null ? "NONE" : tier)));
+                    SupportRules.State s = SupportService.grant(uuid, tier, months, System.currentTimeMillis());
+                    log(uuid, "STAFF_GRANT", months, kind, "tier" + tier, reason, by);
+                    ctx.json(ApiResponse.ok(Map.of("uuid", uuid, "until", s.untilMs(), "months", s.months())));
                 }
-                default -> throw new BadRequestResponse("kind: cosmetic|coins|xp|donor");
+                default -> throw new BadRequestResponse("kind: cosmetic|coins|xp|support");
             }
         });
 
@@ -164,12 +165,18 @@ public final class GrantController {
                     log(uuid, "STAFF_REVOKE", 0, kind, item, reason, by);
                     ctx.json(ApiResponse.ok(Map.of("uuid", uuid, "revoked", n)));
                 }
-                case "donor" -> {
-                    setTier(uuid, null);
-                    log(uuid, "STAFF_REVOKE", 0, kind, "NONE", reason, by);
-                    ctx.json(ApiResponse.ok(Map.of("uuid", uuid, "tier", "NONE")));
+                case "support" -> {
+                    int months = months(b);
+                    int tier = tier(str(b, "item"));
+                    if (months == 0 || tier == 0) {
+                        ctx.json(ApiResponse.error(months == 0 ? "pwp_core.staff.error.amount" : "pwp_core.staff.error.item"));
+                        return;
+                    }
+                    SupportRules.State s = SupportService.revoke(uuid, tier, months, System.currentTimeMillis());
+                    log(uuid, "STAFF_REVOKE", months, kind, "tier" + tier, reason, by);
+                    ctx.json(ApiResponse.ok(Map.of("uuid", uuid, "until", s.untilMs(), "months", s.months())));
                 }
-                default -> throw new BadRequestResponse("kind: cosmetic|donor");
+                default -> throw new BadRequestResponse("kind: cosmetic|support");
             }
         });
 
@@ -212,7 +219,7 @@ public final class GrantController {
     static StaffPerm permFor(String kind) {
         return switch (kind == null ? "" : kind) {
             case "coins", "xp" -> StaffPerm.GRANT_CURRENCY;
-            case "donor" -> StaffPerm.GRANT_DONOR;
+            case "support" -> StaffPerm.GRANT_SUPPORT;
             case "cosmetic" -> StaffPerm.GRANT_COSMETIC;
             default -> throw new BadRequestResponse("kind");
         };
@@ -262,13 +269,25 @@ public final class GrantController {
         return items.size();
     }
 
-    private static void setTier(String uuid, String tier) throws Exception {
-        try (Connection c = DatabaseManager.getConnection();
-                PreparedStatement ps = c.prepareStatement("UPDATE players SET donate_tier = ? WHERE uuid = ?")) {
-            ps.setString(1, tier);
-            ps.setString(2, uuid);
-            ps.executeUpdate();
+    /** Ступень поддержки из {@code item} («1»…«3»); иное — 0 (ошибка ввода). */
+    static int tier(String item) {
+        try {
+            int t = Integer.parseInt(item == null ? "" : item.trim());
+            return SupportRules.validTier(t) ? t : 0;
+        } catch (NumberFormatException e) {
+            return 0;
         }
+    }
+
+    /** Месяцы поддержки из {@code amount}: 1…{@link SupportRules#MAX_GRANT_MONTHS}, иначе 0 (ошибка ввода). */
+    static int months(JsonObject b) {
+        long a;
+        try {
+            a = b.has("amount") && b.get("amount").isJsonPrimitive() ? b.get("amount").getAsLong() : 0;
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+        return SupportRules.validMonths((int) Math.max(Integer.MIN_VALUE, Math.min(Integer.MAX_VALUE, a))) ? (int) a : 0;
     }
 
     private static void log(String uuid, String op, long amount, String kind, String item, String reason, String by) {

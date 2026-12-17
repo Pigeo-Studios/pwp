@@ -54,6 +54,19 @@ public final class CoreUiSettings {
                     "core.backdrop_fx", INTERFACE, "pwp_core.ui_settings.backdrop_fx", true)
             .tooltip("pwp_core.ui_settings.backdrop_fx.tip");
 
+    /**
+     * Эффекты «Поддержки PWP» в лобби (след, шлейф, крылья — {@code SupportPerks}): у всех, только свои, ничьи. В
+     * людном лобби чужие эффекты — шум и кадры; выключатель — с первого дня.
+     */
+    public static final UiSettings.Choice<com.pwp.api.cosmetics.SupportPerks.Show> SUPPORT_FX = UiSettings.choice(
+                    "core.support_fx",
+                    INTERFACE,
+                    "pwp_core.ui_settings.support_fx",
+                    com.pwp.api.cosmetics.SupportPerks.Show.class,
+                    com.pwp.api.cosmetics.SupportPerks.Show.ALL,
+                    "pwp_core.ui_settings.support_fx.")
+            .tooltip("pwp_core.ui_settings.support_fx.tip");
+
     /** Тихий щелчок при наведении мыши на кнопки PWP ({@code UISound.hover}); клик по кнопке звучит всегда. */
     public static final UiSettings.Toggle HOVER_SOUND = UiSettings.toggle(
                     "core.hover_sound", INTERFACE, "pwp_core.ui_settings.hover_sound", true)

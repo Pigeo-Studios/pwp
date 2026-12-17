@@ -27,7 +27,7 @@ public class PacketHandler {
     // 22 (13.12.2026): чат PWP — ChatNet.Line (строка чата структурой) и ChatNet.Say (канал строки ввода) в конце;
     // старый клиент не знает Line — версия выше
     // (13.12.2026): «Ищу пати» — PartyData.Lfg в конце; старый клиент его не шлёт — версия та же
-    private static final String PROTOCOL_VERSION = "22";
+    private static final String PROTOCOL_VERSION = "23";
     public static final SimpleChannel INSTANCE = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(CoreClientMod.MODID, "network"),
             () -> PROTOCOL_VERSION,
@@ -420,6 +420,29 @@ public class PacketHandler {
                         com.pwp.coreclient.network.data.PartyData.Lfg.class,
                         com.pwp.coreclient.network.data.PartyData.Lfg::encode,
                         com.pwp.coreclient.network.data.PartyData.Lfg::decode)
+                .nextId();
+        // 23 (13.12.2026): «Поддержка PWP» — у кого эффекты лобби и какой ступени, пейнтбол лобби (docs/SUPPORT.md;
+        // стреляют предметом лобби — обычный ПКМ игры, своего C→S нет)
+        id = new Net.Registrar(INSTANCE, id)
+                .s2c(
+                        com.pwp.cosmetics.support.SupportFxPacket.class,
+                        com.pwp.cosmetics.support.SupportFxPacket::encode,
+                        com.pwp.cosmetics.support.SupportFxPacket::decode)
+                .s2c(
+                        com.pwp.cosmetics.support.PaintballPackets.Shot.class,
+                        com.pwp.cosmetics.support.PaintballPackets.Shot::encode,
+                        com.pwp.cosmetics.support.PaintballPackets.Shot::decode)
+                .s2c(
+                        com.pwp.cosmetics.support.PaintballPackets.Hit.class,
+                        com.pwp.cosmetics.support.PaintballPackets.Hit::encode,
+                        com.pwp.cosmetics.support.PaintballPackets.Hit::decode)
+                .nextId();
+        // (16.12.2026): контракт клана недели — ClanData.Contract в конце; старый клиент его не шлёт — версия та же
+        id = new Net.Registrar(INSTANCE, id)
+                .c2s(
+                        com.pwp.coreclient.network.data.ClanData.Contract.class,
+                        com.pwp.coreclient.network.data.ClanData.Contract::encode,
+                        com.pwp.coreclient.network.data.ClanData.Contract::decode)
                 .nextId();
     }
 }

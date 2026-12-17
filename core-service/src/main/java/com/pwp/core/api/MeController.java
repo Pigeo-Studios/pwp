@@ -52,6 +52,8 @@ import org.mindrot.jbcrypt.BCrypt;
  *   <li>{@code POST /api/v1/me/password} {oldPassword, newPassword} · {@code /recovery-code} {password} ·
  *       {@code /telegram} (ссылка на бота с кодом) · {@code /2fa} {enabled}
  *   <li>{@code GET  /api/v1/me/events} — личные события (SSE, {@code EventsController}): ответ модератора и др.
+ *   <li>{@code GET  /api/v1/me/support} — «Поддержка PWP»: срок, стаж, ступени; {@code POST /api/v1/me/support/wall}
+ *       {on} — показывать ли ник на стене благодарности ({@code docs/SUPPORT.md})
  * </ul>
  */
 public class MeController {
@@ -59,6 +61,17 @@ public class MeController {
 
     public MeController(Javalin app) {
         app.get("/api/v1/me", ctx -> ctx.json(ApiResponse.ok(profile(me(ctx)))));
+
+        // ── «Поддержка PWP» (docs/SUPPORT.md): свой статус и согласие на стену благодарности ──
+        app.get("/api/v1/me/support", ctx -> ctx.json(ApiResponse.ok(
+                com.pwp.core.support.SupportService.playerView(WebAuth.uuid(ctx), System.currentTimeMillis()))));
+        app.post("/api/v1/me/support/wall", ctx -> {
+            String uuid = WebAuth.uuid(ctx);
+            boolean on = bool(CommunityController.body(ctx.body()), "on");
+            com.pwp.core.support.SupportRepository.setWall(uuid, on, System.currentTimeMillis());
+            com.pwp.core.support.SupportService.invalidate();
+            ctx.json(ApiResponse.ok(Map.of("onWall", on)));
+        });
 
         app.get("/api/v1/me/quests", ctx ->
                 ctx.json(ApiResponse.ok(QuestService.current(WebAuth.uuid(ctx), System.currentTimeMillis()))));

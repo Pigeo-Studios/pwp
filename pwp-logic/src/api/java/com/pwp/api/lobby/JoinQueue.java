@@ -6,8 +6,10 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Очередь в полный матч (этап 10 ROADMAP). Игроки с приоритетом (модераторы и выше — резервные слоты) идут
- * вперёд остальных, внутри группы — по времени входа. Позиция считается от 1. Время — мс вызывающего.
+ * Очередь в полный матч (этап 10 ROADMAP). Ступени ({@link #STAFF} → {@link #SUPPORTER} → {@link #REGULAR}):
+ * персонал (модераторы и выше) идёт первым и один занимает резервные слоты сверх лимита; поддерживающие проект
+ * ({@code docs/SUPPORT.md}) — сразу за персоналом, но только на общие места; внутри ступени — по времени входа.
+ * Позиция считается от 1. Время — мс вызывающего.
  *
  * <p>Пати ({@code docs/SOCIAL_PLAN.md} §1.4) — одна запись размера N: её пускают, только когда свободно ≥ N общих
  * мест, а обычные игроки за ней ждут (не обгоняют, иначе пати не дождётся никогда). Приоритетные за ней берут
@@ -15,19 +17,46 @@ import java.util.Map;
  */
 public final class JoinQueue {
 
-    private record Entry(boolean priority, long since, int size) {}
+    /** Обычный игрок. */
+    public static final int REGULAR = 0;
+    /** Поддерживает проект: вперёд обычных, только общие места. */
+    public static final int SUPPORTER = 1;
+    /** Персонал: первым, резервные слоты. */
+    public static final int STAFF = 2;
+
+    private record Entry(int rank, long since, int size) {
+        boolean staff() {
+            return rank >= STAFF;
+        }
+    }
 
     private final Map<String, Entry> entries = new LinkedHashMap<>();
 
-    /** Встать в очередь (повторно — позиция сохраняется, приоритет обновляется). Возвращает позицию. */
+    /** Ступень очереди: персонал — {@link #STAFF}, иначе поддерживает — {@link #SUPPORTER}, иначе {@link #REGULAR}. */
+    public static int rank(boolean staff, boolean supporter) {
+        return staff ? STAFF : supporter ? SUPPORTER : REGULAR;
+    }
+
+    /** Встать в очередь: {@code priority} — персонал ({@link #STAFF}), иначе {@link #REGULAR}. */
     public synchronized int join(String id, boolean priority, long nowMs) {
-        return join(id, priority, nowMs, 1);
+        return join(id, priority ? STAFF : REGULAR, nowMs, 1);
+    }
+
+    /** Встать в очередь со ступенью (повторно — позиция по времени сохраняется, ступень обновляется). Позиция. */
+    public synchronized int join(String id, int rank, long nowMs) {
+        return join(id, rank, nowMs, 1);
     }
 
     /** Встать записью из {@code size} мест (пати); повторно — место и время сохраняются, размер обновляется. */
     public synchronized int join(String id, boolean priority, long nowMs, int size) {
+        return join(id, priority ? STAFF : REGULAR, nowMs, size);
+    }
+
+    /** То же со ступенью {@code rank} ({@link #REGULAR}…{@link #STAFF}). */
+    public synchronized int join(String id, int rank, long nowMs, int size) {
         Entry e = entries.get(id);
-        entries.put(id, new Entry(priority, e == null ? nowMs : e.since, Math.max(1, size)));
+        int r = Math.max(REGULAR, Math.min(STAFF, rank));
+        entries.put(id, new Entry(r, e == null ? nowMs : e.since, Math.max(1, size)));
         return position(id);
     }
 
@@ -44,7 +73,7 @@ public final class JoinQueue {
     public synchronized boolean split(String groupId, List<String> ids) {
         Entry e = entries.remove(groupId);
         if (e == null) return false;
-        for (String id : ids) entries.putIfAbsent(id, new Entry(e.priority, e.since, 1));
+        for (String id : ids) entries.putIfAbsent(id, new Entry(e.rank, e.since, 1));
         return true;
     }
 
@@ -84,7 +113,7 @@ public final class JoinQueue {
 
     /**
      * Свободно {@code publicFree} обычных слотов и {@code reservedFree} резервных: кого пустить. Пущенные
-     * из очереди удаляются. Приоритетные сначала занимают резерв, потом общие слоты.
+     * из очереди удаляются. Персонал сначала занимает резерв, потом общие слоты; поддерживающие — только общие.
      */
     public synchronized List<String> admit(int publicFree, int reservedFree) {
         List<String> out = new ArrayList<>();
@@ -94,7 +123,7 @@ public final class JoinQueue {
         boolean blocked = false;
         for (String k : ordered()) {
             Entry e = entries.get(k);
-            if (e.priority && e.size == 1 && res > 0) {
+            if (e.staff() && e.size == 1 && res > 0) {
                 res--;
                 out.add(k);
             } else if (!blocked && pub >= e.size) {
@@ -119,13 +148,14 @@ public final class JoinQueue {
     }
 
     private List<String> ordered() {
-        List<String> prio = new ArrayList<>();
-        List<String> rest = new ArrayList<>();
-        // LinkedHashMap хранит порядок первого входа; since не меняется при повторном join
+        // ступень по убыванию, внутри — время первого входа (since не меняется при повторном join)
+        List<String> out = new ArrayList<>();
         entries.entrySet().stream()
-                .sorted((a, b) -> Long.compare(a.getValue().since, b.getValue().since))
-                .forEach(e -> (e.getValue().priority ? prio : rest).add(e.getKey()));
-        prio.addAll(rest);
-        return prio;
+                .sorted((a, b) -> {
+                    int r = Integer.compare(b.getValue().rank, a.getValue().rank);
+                    return r != 0 ? r : Long.compare(a.getValue().since, b.getValue().since);
+                })
+                .forEach(e -> out.add(e.getKey()));
+        return out;
     }
 }

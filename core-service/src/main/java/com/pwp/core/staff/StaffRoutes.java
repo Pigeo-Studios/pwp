@@ -47,6 +47,7 @@ public final class StaffRoutes {
     private static final List<Rule> RULES = List.of(
             // свой профиль, права и сводка смены — любому персоналу
             lvl("GET me", AccessLevel.HELPER),
+            lvl("POST logout", AccessLevel.HELPER),
             lvl("GET staff/(permissions|templates|summary)", AccessLevel.HELPER),
             r("POST staff/permissions", StaffPerm.STAFF_PERMS),
             r("GET (staff/audit|audit|logs)", StaffPerm.STAFF_AUDIT),
@@ -69,10 +70,10 @@ public final class StaffRoutes {
             r("POST anticheat(/.*)?", StaffPerm.ANTICHEAT_MANAGE),
             // роли и аккаунты: роль цели хэндлер уточняет (staff.roles для админа и владельца)
             r("POST set-role", StaffPerm.STAFF_ROLES_JUNIOR),
-            r("POST set-donate-tier", StaffPerm.GRANT_DONOR),
             r("POST delete-account", StaffPerm.SERVER_ACCOUNTS),
             r("POST broadcast", StaffPerm.CHAT_BROADCAST),
-            // выдача: вид хэндлер уточняет (монеты, роль, донат)
+            // выдача: вид хэндлер уточняет (монеты, предмет, поддержка)
+            r("(GET|POST) support(/.*)?", StaffPerm.GRANT_SUPPORT),
             r("POST grant/item", StaffPerm.CATALOG_EDIT),
             r("(GET|POST) (grant|grant/catalog|revoke|cosmetics/grant|cosmetics/grant-beta)", StaffPerm.GRANT_COSMETIC),
             r("(GET|POST) (cosmetics/item|cases|cases/save|catalog(/.*)?)", StaffPerm.CATALOG_EDIT),

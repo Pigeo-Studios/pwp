@@ -93,4 +93,19 @@ class JoinQueueTest {
         assertEquals(3, q.position("solo"));
         assertEquals(List.of("a"), q.admit(1, 0));
     }
+
+    @Test
+    void supporterGoesAfterStaffBeforeRegular() {
+        JoinQueue q = new JoinQueue();
+        q.join("a", JoinQueue.REGULAR, 0);
+        q.join("fan", JoinQueue.SUPPORTER, 10);
+        q.join("mod", JoinQueue.STAFF, 20);
+        q.join("fan2", JoinQueue.rank(false, true), 30);
+        assertEquals(List.of("mod", "fan", "fan2", "a"), q.ids());
+        // резерв — только персоналу: поддерживающий его не занимает
+        assertEquals(List.of("mod"), q.admit(0, 3));
+        assertEquals(List.of("fan"), q.admit(1, 3));
+        assertEquals(JoinQueue.STAFF, JoinQueue.rank(true, true));
+        assertEquals(JoinQueue.REGULAR, JoinQueue.rank(false, false));
+    }
 }

@@ -64,7 +64,10 @@ public class MatchAllocator {
 
     // ====== Очередь в полный матч и резервные слоты (этап 10b) ======
 
-    /** Очередь на матч (serverId → очередь). Приоритет — модераторы и выше (резервные слоты). */
+    /**
+     * Очередь на матч (serverId → очередь). Ступени — {@link com.pwp.api.lobby.JoinQueue#rank}: персонал (резервные
+     * слоты), за ним «Поддержка PWP» (только общие места, {@code docs/SUPPORT.md}), остальные.
+     */
     private static final Map<Integer, com.pwp.api.lobby.JoinQueue> QUEUES = new ConcurrentHashMap<>();
 
     private static final long QUEUE_MAX_WAIT_MS = 15 * 60_000L;
@@ -103,6 +106,7 @@ public class MatchAllocator {
             return;
         }
         boolean prio = staff(player);
+        int rank = com.pwp.api.lobby.JoinQueue.rank(prio, com.pwp.api.security.Supporters.active(player));
         boolean free = prio ? publicFree(mi) > 0 || reservedFree(mi) > 0 : publicFree(mi) > 0;
         // перед ним никого (или он уже первый) — пускаем
         boolean first = q.size() == 0 || q.position(player.getStringUUID()) == 1;
@@ -112,7 +116,7 @@ public class MatchAllocator {
             connectPlayerToMatch(player, mi, TransferHosts.resolveTransferHost(player));
             return;
         }
-        int pos = q.join(player.getStringUUID(), prio, GameClock.realMillis());
+        int pos = q.join(player.getStringUUID(), rank, GameClock.realMillis());
         player.sendSystemMessage(
                 Component.translatable("pwp_lobby.msg.queue_joined", pos, mi.playerCount, mi.maxPlayers)
                         .withStyle(ChatFormatting.YELLOW),

@@ -111,6 +111,7 @@ public class CoreApplication {
         new MatchController(app);
         new ShopController(app);
         new DonationController(app);
+        new com.pwp.core.support.SupportController(app); // «Поддержка PWP» (docs/SUPPORT.md)
         new SkinController(app);
         new SkinV2Controller(app);
         new CaseController(app);
@@ -387,6 +388,8 @@ public class CoreApplication {
         public String discordUrl = "https://discord.gg/f7tTWRGvje";
         public String telegramUrl = "https://t.me/PROJECTWARFAREPIGEO";
         public String botUrl = "";
+        /** Страница сбора «Поддержать PWP» (сервис подписок; {@code docs/SUPPORT.md}); пусто — кнопки нет. */
+        public String supportUrl = "";
         public String schedule = "";
         /** Адрес сайта для страниц-превью {@code /p/<ник>} (Open Graph): {@code https://…}; пусто — из запроса. */
         public String url = "";

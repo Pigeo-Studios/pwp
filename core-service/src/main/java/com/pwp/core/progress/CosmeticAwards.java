@@ -50,6 +50,8 @@ public final class CosmeticAwards {
                     CosmeticRules.Earned e = CosmeticRules.earned(id);
                     if (e != null && grantEarned(p.uuid, e, SOURCE_FEAT)) granted.add(id);
                 }
+                // месяц с закрытой целью сбора — награда всем, кто в нём сыграл (docs/SUPPORT.md)
+                granted.addAll(com.pwp.core.support.SupportService.matchReward(p.uuid, now));
                 if (!granted.isEmpty()) out.put(p.uuid, granted);
             } catch (Exception e) {
                 LOG.warn("Косметика: игрок {} не обновлён: {}", p.uuid, e.getMessage());
@@ -95,10 +97,12 @@ public final class CosmeticAwards {
     /** Снимок всех счётчиков игрока (уровень, мастерство, статистика, часы ролей, дни с матчами). */
     public static CosmeticRules.Progress progress(String uuid) throws Exception {
         XpRepository.XpData xp = XpRepository.get(uuid);
+        Map<String, Long> stats = stats(com.pwp.core.db.PlayerRepository.getStats(uuid));
+        stats.put(CosmeticRules.SUPPORT_MONTHS, com.pwp.core.support.SupportService.months(uuid));
         return new CosmeticRules.Progress(
                 xp == null ? 1 : xp.level,
                 CosmeticProgressRepository.mastery(uuid),
-                stats(com.pwp.core.db.PlayerRepository.getStats(uuid)),
+                stats,
                 com.pwp.core.db.RoleTimeRepository.byPlayer(uuid),
                 CosmeticProgressRepository.playDays(uuid));
     }
