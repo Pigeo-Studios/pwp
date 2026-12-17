@@ -66,7 +66,10 @@ public final class CosmeticLooks {
         for (JsonElement e : cosmetics) {
             if (!e.isJsonObject()) continue;
             JsonObject c = e.getAsJsonObject();
-            if (!c.has("equipped") || !c.get("equipped").getAsBoolean()) continue;
+            // null/объект вместо булева (битый ответ core) — как «не надето», а не исключение
+            if (!c.has("equipped")
+                    || !c.get("equipped").isJsonPrimitive()
+                    || !c.get("equipped").getAsBoolean()) continue;
             String id = str(c, "skinId");
             String slot = str(c, "slotType");
             SkinCatalog.Def def = defs == null ? null : defs.get(id);

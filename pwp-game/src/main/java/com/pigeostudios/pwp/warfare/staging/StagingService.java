@@ -112,6 +112,10 @@ public final class StagingService {
         int[] c = counts(player);
         String target = TeamBalance.resolve(requested, c[0], c[1]);
         String current = teamOf(player);
+        // истёкшие метки смены — то же, что их отсутствие (switchSecondsLeft = 0): чистим, чтобы карта не росла до
+        // рестарта. При выходе не чистим — иначе перезаход снимал бы кулдаун
+        long nowMs = com.pwp.api.time.GameClock.realMillis();
+        LAST_SWITCH.values().removeIf(t -> TeamBalance.switchSecondsLeft(t, nowMs) == 0);
         int cooldownLeft = player.isCreative()
                 ? 0
                 : TeamBalance.switchSecondsLeft(
@@ -129,6 +133,13 @@ public final class StagingService {
             cooldownLeft = 0;
         }
         String result = "pwpwarfare.team.result." + v.name().toLowerCase(java.util.Locale.ROOT);
+        // как в Squad: раненый команду не меняет — сначала сдаться или дождаться подъёма (иначе истекал кровью за
+        // новую команду, а подъём и волочение прежних союзников продолжались)
+        boolean downedDeny = v == TeamBalance.Verdict.OK && downed(player) && !player.isCreative();
+        if (downedDeny) {
+            result = "pwpwarfare.team.result.downed";
+            com.pwp.api.util.PlayerFeedback.deny(player, result);
+        }
         // пати (docs/SOCIAL_PLAN.md §1.5): команда пати переполнена — ждать места, баланс не трогаем
         com.pigeostudios.pwp.warfare.social.PartyMatch.clearWait(player);
         if (v == TeamBalance.Verdict.FULL
@@ -140,7 +151,7 @@ public final class StagingService {
         }
         // секунды кулдауна смены клиенту: отказ — сколько осталось, смена в бою — новый полный (меню K покажет причину)
         int cooldownForClient = v == TeamBalance.Verdict.COOLDOWN ? cooldownLeft : 0;
-        if (v == TeamBalance.Verdict.OK) {
+        if (v == TeamBalance.Verdict.OK && !downedDeny) {
             if (TeamBalance.startsCooldown(current, data.match.isGameStarted)) {
                 LAST_SWITCH.put(player.getUUID(), com.pwp.api.time.GameClock.realMillis());
                 if (!player.isCreative()) cooldownForClient = TeamBalance.SWITCH_COOLDOWN_SECONDS;
@@ -158,7 +169,7 @@ public final class StagingService {
             applyTeam(player, data, target);
             result = RESULT_JOINED;
         }
-        boolean ok = v == TeamBalance.Verdict.OK || v == TeamBalance.Verdict.SAME;
+        boolean ok = (v == TeamBalance.Verdict.OK && !downedDeny) || v == TeamBalance.Verdict.SAME;
         String shown = target != null ? target : teamOf(player);
         PacketHandler.INSTANCE.send(
                 PacketDistributor.PLAYER.with(() -> player),
@@ -362,8 +373,7 @@ public final class StagingService {
     }
 
     public static String formatTime(int secs) {
-        int s = Math.max(0, secs);
-        return String.format("%d:%02d", s / 60, s % 60);
+        return com.pwp.api.util.TimeFmt.mss(secs);
     }
 
     /** Клавиши для текста сервера: клиент подставит свои через keybind-компонент. */

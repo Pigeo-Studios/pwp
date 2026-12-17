@@ -546,8 +546,7 @@ public class LobbyAdminTab implements AdminTab {
 
         Component phase = Component.translatable("pwp_core.admin.lobby.phase." + phaseId());
         int remaining = num("remaining");
-        Component timer =
-                remaining > 0 ? Component.literal(String.format("%d:%02d", remaining / 60, remaining % 60)) : null;
+        Component timer = remaining > 0 ? Component.literal(com.pwp.api.util.TimeFmt.mss(remaining)) : null;
         int timerW = timer == null ? 0 : font.width(timer);
         // крупно, если влезает; иначе обычным размером
         int scale = font.width(phase) * 2 + timerW * 2 + Spacing.MD <= w ? 2 : 1;

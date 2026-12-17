@@ -189,7 +189,7 @@ public final class LayerSkyService {
      * разрешает, иначе поднимает очки с причиной; поднял — ПНВ выключен.
      */
     private static void syncHelmets(MinecraftServer server) {
-        for (ServerPlayer p : List.copyOf(server.getPlayerList().getPlayers())) {
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
             ItemStack helmet = NvgHelmets.worn(p);
             if (helmet.isEmpty()) continue;
             boolean down = NvgHelmets.down(helmet);

@@ -2,6 +2,7 @@ package com.pigeostudios.pwp.warfare.network;
 
 import com.pigeostudios.pwp.warfare.menu.KitEditorMenu;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
+import io.netty.handler.codec.DecoderException;
 import java.util.*;
 import java.util.function.Supplier;
 import net.minecraft.network.FriendlyByteBuf;
@@ -72,11 +73,24 @@ public class PacketSaveKit {
         }
     }
 
+    /** Лимиты чтения пакета: имена и id, описание, скинов на слот. */
+    static final int MAX_ID = 256, MAX_DESC = 4096, MAX_SKINS_PER_SLOT = 1024;
+
+    /**
+     * Счётчик списка из пакета: вне {@code [0, max]} — битый пакет, отказ чтения целиком (а не обрезка: недочитанный
+     * хвост сдвинул бы следующие поля).
+     */
+    static int readCount(FriendlyByteBuf buf, int max) {
+        int n = buf.readInt();
+        if (n < 0 || n > max) throw new DecoderException("Счётчик " + n + " вне [0, " + max + "]");
+        return n;
+    }
+
     public static PacketSaveKit decode(FriendlyByteBuf buf) {
-        String t = buf.readUtf();
-        String k = buf.readUtf();
-        String cat = buf.readUtf();
-        String desc = buf.readUtf();
+        String t = buf.readUtf(MAX_ID);
+        String k = buf.readUtf(MAX_ID);
+        String cat = buf.readUtf(MAX_ID);
+        String desc = buf.readUtf(MAX_DESC);
         boolean l = buf.readBoolean();
         int mt = buf.readInt();
         int ms = buf.readInt();
@@ -94,12 +108,13 @@ public class PacketSaveKit {
         }
 
         Map<Integer, List<String>> skins = new HashMap<>();
-        int skinCount = buf.readInt();
+        // лимиты чтения: слотов кита 49, скинов на слот — не больше MAX_SKINS_PER_SLOT (битый пакет не раздует память)
+        int skinCount = readCount(buf, 49);
         for (int i = 0; i < skinCount; i++) {
             int slot = buf.readInt();
-            int listSize = buf.readInt();
+            int listSize = readCount(buf, MAX_SKINS_PER_SLOT);
             List<String> ids = new ArrayList<>();
-            for (int j = 0; j < listSize; j++) ids.add(buf.readUtf());
+            for (int j = 0; j < listSize; j++) ids.add(buf.readUtf(MAX_ID));
             skins.put(slot, ids);
         }
 

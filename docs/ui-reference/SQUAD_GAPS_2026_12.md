@@ -1,6 +1,6 @@
 # Новые разрывы с Squad (поиск 10.12.2026)
 
-Что не записано в `SQUAD_PARITY.md`, `ui-reference/SQUAD_GAPS.md`, `UI_BEHAVIOR_GAPS.md`, `AAS_FEATURES.md`, и чего нет в коде
+Что не записано в `SQUAD_PARITY.md`, `UI_BEHAVIOR_GAPS.md`, `AAS_FEATURES.md`, и чего нет в коде
 (grep по `pwp-game`, `pwp-logic`, `pwp-core`). Только то, что подтверждает источник. Если источники расходятся, это сказано в
 строке. Значения сообщества — не данные Offworld, перед внедрением сверять в игре.
 

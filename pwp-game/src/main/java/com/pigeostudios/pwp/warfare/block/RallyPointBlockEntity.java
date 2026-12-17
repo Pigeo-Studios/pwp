@@ -65,6 +65,23 @@ public class RallyPointBlockEntity extends BlockEntity {
             if (GameClock.worldTicks(level) >= this.expiryTick) {
                 this.isDecay = true;
                 level.removeBlock(pos, false);
+                return;
+            }
+        }
+        // ралли без отряда (отряд опустел/распущен/удалён админом или командой): раз в секунду — как истечение,
+        // без тикетов. Отряд держит ралли, только если его rallyPos — этот блок (id мог достаться новому отряду)
+        if (this.squadId != -1 && level instanceof ServerLevel sl && GameClock.worldTicks(level) % 20L == 0L) {
+            WarfareWorldData data = WarfareWorldData.get(sl);
+            boolean owned = false;
+            for (WarfareWorldData.Squad s : data.squadRegistry.squads) {
+                if (s.id == this.squadId) {
+                    owned = pos.equals(s.rallyPos);
+                    break;
+                }
+            }
+            if (!owned) {
+                this.isDecay = true;
+                level.removeBlock(pos, false);
             }
         }
     }
@@ -85,11 +102,14 @@ public class RallyPointBlockEntity extends BlockEntity {
         super.saveAdditional(tag);
         tag.putInt("SquadID", this.squadId);
         tag.putBoolean("IsDecay", this.isDecay);
+        // срок ралли — в worldTicks (переживает рестарт), иначе после перезапуска ралли не истекало
+        tag.putLong("ExpiryTick", this.expiryTick);
     }
 
     public void load(CompoundTag tag) {
         super.load(tag);
         this.squadId = tag.getInt("SquadID");
         this.isDecay = tag.getBoolean("IsDecay");
+        this.expiryTick = tag.contains("ExpiryTick") ? tag.getLong("ExpiryTick") : -1L;
     }
 }

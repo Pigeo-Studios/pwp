@@ -20,6 +20,7 @@ import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.TagParser;
 import net.minecraft.network.chat.Component;
@@ -49,7 +50,6 @@ public class SkinEditorScreen extends AdminFormScreen {
     private static final int INV_ROWS = 4;
     private static final int SLOT = 18;
 
-    private final SkinListScreen parent;
     private EditBox nameBox;
     private UIButton slotButton;
     private String slotType = "PRIMARY";
@@ -71,9 +71,9 @@ public class SkinEditorScreen extends AdminFormScreen {
 
     private Rect gridR = Rect.of(0, 0, 0, 0);
 
-    public SkinEditorScreen(SkinListScreen parent) {
-        super(Component.translatable("gui.pwpwarfare.skin_editor.add"));
-        this.parent = parent;
+    /** {@code parent} — список скинов, к которому вернуться (тот же объект); {@code null} — в игру. */
+    public SkinEditorScreen(Screen parent) {
+        super(Component.translatable("gui.pwpwarfare.skin_editor.add"), parent);
     }
 
     public void editExisting(String skinId, String name, String st, String wt, String r, String registryName) {
@@ -325,8 +325,9 @@ public class SkinEditorScreen extends AdminFormScreen {
                 : Component.literal(e);
     }
 
+    /** «Отмена», сохранено, удалено: к списку (он сам перезапросит данные при возврате). Тест-стенд — на месте. */
     private void close() {
         if (preview) return;
-        Minecraft.getInstance().setScreen(new SkinListScreen());
+        backIfShown();
     }
 }

@@ -12,6 +12,7 @@ import com.pwp.coreclient.ui.UIDraw;
 import com.pwp.coreclient.ui.UIIcon;
 import com.pwp.coreclient.ui.UILayer;
 import com.pwp.coreclient.ui.UIMath;
+import com.pwp.coreclient.ui.UINav;
 import com.pwp.coreclient.ui.UIWidget;
 import com.pwp.coreclient.ui.layout.Fit;
 import com.pwp.coreclient.ui.layout.Flow;
@@ -38,8 +39,11 @@ import net.minecraft.network.chat.Component;
  *
  * <p>Поля — ванильные {@link EditBox} без рамки поверх «колодца» {@link WDraw#field}; позиции
  * пересчитываются каждый кадр (прокрутка), поле вне видимой области скрыто и не кликается.
+ *
+ * <p>Возврат ({@link UINav}): Esc и {@link #onClose()} ведут к родителю из конструктора (тот же объект списка — его
+ * поиск и прокрутка целы), без родителя — в игру. Подпись кнопки возврата — {@link UINav#backLabel}.
  */
-public abstract class AdminFormScreen extends Screen {
+public abstract class AdminFormScreen extends Screen implements UINav.Child {
     private static final long STATUS_MS = 3500;
 
     /** Строка формы: высота, раскладка в прямоугольник (видима ли), рисование. */
@@ -75,9 +79,35 @@ public abstract class AdminFormScreen extends Screen {
     private final long openedAt = System.currentTimeMillis();
     /** Тест-стенд UI: действия с сетью/диском не выполняются (наследник проверяет). */
     protected boolean preview;
+    /** Куда вернуться (список, из которого открыли); {@code null} — в игру. */
+    private final Screen parent;
 
     protected AdminFormScreen(Component title) {
+        this(title, null);
+    }
+
+    protected AdminFormScreen(Component title, Screen parent) {
         super(title);
+        this.parent = parent;
+    }
+
+    @Override
+    public Screen navParent() {
+        return parent;
+    }
+
+    /** Esc и кнопки «Назад»/«Отмена»: к родителю, без родителя — в игру. */
+    @Override
+    public void onClose() {
+        UINav.back(this);
+    }
+
+    /**
+     * Вернуться после ответа сервера (сохранено/удалено): только если форма всё ещё на экране — пока шёл запрос,
+     * игрок мог уйти по Esc, и ответ не должен перебить уже открытый экран.
+     */
+    protected final void backIfShown() {
+        if (Minecraft.getInstance().screen == this) onClose();
     }
 
     /** Описать форму: section/text/number/toggle/cycle/info/custom/action. */

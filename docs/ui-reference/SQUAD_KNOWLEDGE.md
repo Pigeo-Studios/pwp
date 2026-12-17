@@ -6,7 +6,7 @@
 - **[вики]** — вики Squad или официальные патч-ноты, прочитано в этой работе;
 - **[знаю]** — мои общие знания об игре, **в этой работе не проверялись**; брать как гипотезу.
 
-Подробности по интерфейсу — [SQUAD_UI.md](SQUAD_UI.md), кнопки — [SQUAD_BUTTONS.md](SQUAD_BUTTONS.md), пробелы — [SQUAD_GAPS.md](SQUAD_GAPS.md).
+Подробности по интерфейсу — [SQUAD_UI.md](SQUAD_UI.md), кнопки — [SQUAD_BUTTONS.md](SQUAD_BUTTONS.md), пробелы — [SQUAD_GAPS_2026_12.md](SQUAD_GAPS_2026_12.md).
 
 ---
 

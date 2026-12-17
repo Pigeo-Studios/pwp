@@ -30,12 +30,18 @@ public final class VehicleAbandonService {
     /** Машины, о которых команду уже предупредили (сбрасывается, когда машина перестала быть брошенной). */
     private static final java.util.Set<UUID> WARNED = new java.util.HashSet<>();
 
-    /** Машины, возвращённые в пул, пока их чанк был выгружен: при загрузке не появляются (площадка уже выставила новую). */
-    private static final java.util.Set<UUID> UNLOADED_RETURNED = new java.util.HashSet<>();
+    /**
+     * Машины, возвращённые в пул, пока их чанк был выгружен: при загрузке не появляются (площадка уже выставила новую).
+     * Значение — тик сервера возврата: запись старше {@link #UNLOADED_RETURNED_KEEP_TICKS} (дольше любого матча)
+     * забывается, иначе набор рос бы на долгоживущем сервере.
+     */
+    private static final Map<UUID, Long> UNLOADED_RETURNED = new HashMap<>();
+
+    private static final long UNLOADED_RETURNED_KEEP_TICKS = 20L * 60 * 60 * 3;
 
     /** Из {@code EntityJoinLevelEvent}: true — сущность — уже возвращённая в пул машина, в мир её не пускать. */
     public static boolean rejectReturned(Entity e) {
-        return !UNLOADED_RETURNED.isEmpty() && UNLOADED_RETURNED.remove(e.getUUID());
+        return !UNLOADED_RETURNED.isEmpty() && UNLOADED_RETURNED.remove(e.getUUID()) != null;
     }
 
     @net.minecraftforge.eventbus.api.SubscribeEvent
@@ -47,6 +53,10 @@ public final class VehicleAbandonService {
     }
 
     public static void tick(ServerLevel level, WarfareWorldData data) {
+        if (!UNLOADED_RETURNED.isEmpty()) {
+            long serverNow = GameClock.serverTicks(level.getServer());
+            UNLOADED_RETURNED.values().removeIf(at -> serverNow - at > UNLOADED_RETURNED_KEEP_TICKS);
+        }
         int seconds = WarfareConfig.VEHICLE_ABANDON_MINUTES.get() * 60;
         if (seconds <= 0) {
             SINCE.clear();
@@ -112,7 +122,7 @@ public final class VehicleAbandonService {
         data.vehicles.markedVehicles.removeIf(v -> v.uuid.equals(rec.uuid));
         data.removeApprovedDrivers(rec.uuid);
         if (e != null) VehicleActionService.removeQuietly(e); // без тикетов и без высыпанного груза
-        else UNLOADED_RETURNED.add(rec.uuid); // уберётся при загрузке чанка (onJoin)
+        else UNLOADED_RETURNED.put(rec.uuid, GameClock.serverTicks(level.getServer())); // уберётся в onJoin
         data.setDirty();
         PacketHandler.sendToAllClients(level, data);
         tellTeam(

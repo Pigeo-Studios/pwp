@@ -5,6 +5,8 @@ import discord
 from discord.ext import commands
 import config
 import reports_feed
+import screenshot_feed
+import io
 import seeding_call
 import news_feed
 import community_ids
@@ -48,6 +50,24 @@ async def api_get(path):
         headers = H
         r = await _http().get(url, headers=headers)
         return r.json()
+    except Exception as e:
+        log.warning("[Discord] GET %s: %s", path, e)
+        return None
+
+async def api_get_bytes(path, limit):
+    """Двоичный ответ core (картинка) или None; больше limit байт — тоже None (не скачиваем в память целиком)."""
+    try:
+        async with _http().stream("GET", f"{API_BASE}{path}", headers=H, timeout=30) as r:
+            if r.status_code != 200:
+                log.warning("[Discord] GET %s: HTTP %s", path, r.status_code)
+                return None
+            buf = bytearray()
+            async for chunk in r.aiter_bytes():
+                buf += chunk
+                if len(buf) > limit:
+                    log.warning("[Discord] GET %s: больше %s байт", path, limit)
+                    return None
+            return bytes(buf)
     except Exception as e:
         log.warning("[Discord] GET %s: %s", path, e)
         return None
@@ -892,6 +912,37 @@ async def reports_loop():
         await asyncio.sleep(30)
 
 
+async def screenshots_loop():
+    """Кадры экрана от лаунчера (запрос модератора с веб-модерации или правило античита) → канал модераторов.
+    Канал — DISCORD_SCREENSHOTS_CHANNEL_ID, не задан — канал жалоб; оба пусты — выключено. См. screenshot_feed.py."""
+    await bot.wait_until_ready()
+    channel_id = (community_ids.cfg_id(config, "DISCORD_SCREENSHOTS_CHANNEL_ID")
+                  or community_ids.cfg_id(config, "DISCORD_REPORTS_CHANNEL_ID"))
+    if not channel_id:
+        log.warning("[DS] нет DISCORD_SCREENSHOTS_CHANNEL_ID и DISCORD_REPORTS_CHANNEL_ID — кадры в Discord не пересылаются")
+        return
+    while not bot.is_closed():
+        try:
+            ch = bot.get_channel(channel_id)
+            if ch:
+                for r in await screenshot_feed.poll_new("discord", api_get):
+                    text = screenshot_feed.format_text(r, _site_url())
+                    img = await api_get_bytes(f"/api/v1/admin/anticheat/screenshots/{int(r.get('id', 0))}/image",
+                                              screenshot_feed.MAX_FILE_BYTES)
+                    if img is None:
+                        await _send_retry(ch, text + "\n(картинку не удалось приложить — смотри веб-модерацию)")
+                        continue
+                    try:
+                        await ch.send(text, file=discord.File(io.BytesIO(img), filename=f"pwp_shot_{int(r.get('id', 0))}.jpg"),
+                                      allowed_mentions=discord.AllowedMentions.none())
+                    except discord.HTTPException as e:
+                        log.warning("[DS] кадр #%s не отправлен: %s", r.get("id"), e)
+                        await _send_retry(ch, text + "\n(картинку не удалось приложить — смотри веб-модерацию)")
+        except Exception as e:
+            log.error("[DS] screenshots loop error: %s", e)
+        await asyncio.sleep(screenshot_feed.POLL_SECONDS)
+
+
 async def seeding_call_loop():
     """Призыв «нас уже N из M» в config.DISCORD_CALL_CHANNEL_ID (пусто/0 — выключено). Этап 9 беты."""
     await bot.wait_until_ready()
@@ -1104,6 +1155,7 @@ async def start(shared_state):
     asyncio.create_task(news_post_loop())
     asyncio.create_task(tournament_loop())
     asyncio.create_task(reports_loop())
+    asyncio.create_task(screenshots_loop())
     asyncio.create_task(seeding_call_loop())
     asyncio.create_task(process_commands())
     asyncio.create_task(update_dashboard_loop())

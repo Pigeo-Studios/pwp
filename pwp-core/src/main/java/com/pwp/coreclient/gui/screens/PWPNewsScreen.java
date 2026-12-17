@@ -13,6 +13,7 @@ import com.pwp.coreclient.ui.UIButton;
 import com.pwp.coreclient.ui.UIDraw;
 import com.pwp.coreclient.ui.UIIcon;
 import com.pwp.coreclient.ui.UILayer;
+import com.pwp.coreclient.ui.UINav;
 import com.pwp.coreclient.ui.layout.Fit;
 import com.pwp.coreclient.ui.layout.Flow;
 import com.pwp.coreclient.ui.layout.Rect;
@@ -46,6 +47,8 @@ public class PWPNewsScreen extends Screen {
     private String error;
     private double scroll;
     private int contentH;
+    /** Данные запрашиваются один раз на экземпляр, не в каждом init() (ресайз, возврат). */
+    private boolean requested;
 
     public PWPNewsScreen(Screen parent) {
         super(Component.translatable("pwp_core.news.title"));
@@ -77,7 +80,10 @@ public class PWPNewsScreen extends Screen {
         layer.clear();
         Minecraft mc = Minecraft.getInstance();
         if (mc.getConnection() != null) {
-            com.pwp.coreclient.network.PacketHandler.INSTANCE.sendToServer(new DataRequest(NewsData.TYPE, ""));
+            if (!requested) {
+                requested = true;
+                com.pwp.coreclient.network.PacketHandler.INSTANCE.sendToServer(new DataRequest(NewsData.TYPE, ""));
+            }
         } else {
             items = new JsonArray();
             error = "pwp_core.news.offline";
@@ -91,7 +97,7 @@ public class PWPNewsScreen extends Screen {
         Rect[] v = Flow.column(body, Spacing.SM, Flow.Justify.START, Flow.flex(1), actionH);
         panel = v[0];
         int bw = Math.min(Spacing.BUTTON_WIDTH, v[1].w());
-        layer.add(new UIButton(Component.translatable("pwp_core.ui_settings.done"), this::onClose)
+        layer.add(new UIButton(UINav.backLabel(parent), this::onClose)
                         .style(UIButton.Style.ACCENT)
                         .icon(UIIcon.CHECK))
                 .setBounds(Rect.of(v[1].right() - bw, v[1].y(), bw, v[1].h()));

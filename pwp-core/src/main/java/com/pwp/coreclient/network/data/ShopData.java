@@ -62,8 +62,9 @@ public final class ShopData {
         JsonObject inv = r == null ? null : obj(r, "owned");
         if (inv != null && inv.has("data") && inv.get("data").isJsonArray()) {
             for (JsonElement e : inv.getAsJsonArray("data")) {
-                if (e.isJsonObject() && e.getAsJsonObject().has("skinId")) {
-                    owned.add(e.getAsJsonObject().get("skinId").getAsString());
+                if (e.isJsonObject()) {
+                    String id = str(e.getAsJsonObject(), "skinId");
+                    if (!id.isEmpty()) owned.add(id);
                 }
             }
         }
@@ -71,14 +72,14 @@ public final class ShopData {
         JsonObject bal = r == null ? null : obj(r, "balance");
         if (bal != null && bal.has("data") && bal.get("data").isJsonObject()) {
             JsonObject d = bal.getAsJsonObject("data");
-            if (d.has("coins")) coins = d.get("coins").getAsLong();
-            else if (d.has("balance")) coins = d.get("balance").getAsLong();
+            if (d.has("coins")) coins = num(d, "coins", -1);
+            else if (d.has("balance")) coins = num(d, "balance", -1);
         }
         if (shop != null && shop.has("data") && shop.get("data").isJsonArray()) {
             for (JsonElement e : shop.getAsJsonArray("data")) {
                 if (!e.isJsonObject()) continue;
                 JsonObject s = e.getAsJsonObject();
-                int price = s.has("priceCoins") ? s.get("priceCoins").getAsInt() : 0;
+                int price = (int) num(s, "priceCoins", 0);
                 if (price <= 0) continue; // только за реальные деньги — в игре не показываем
                 JsonObject it = new JsonObject();
                 String id = str(s, "skinId");
@@ -121,9 +122,10 @@ public final class ShopData {
                     () -> CoreApi.shopBuy(sender.getStringUUID(), skinId),
                     (online, resp) -> {
                         boolean ok = CoreApi.isSuccess(resp);
+                        // ошибка core — ключ lang; нет ответа или ошибка не строкой — «core недоступен», не тишина
                         String error = resp != null
                                         && resp.has("error")
-                                        && !resp.get("error").isJsonNull()
+                                        && resp.get("error").isJsonPrimitive()
                                 ? "pwp_core.shop.error."
                                         + resp.get("error").getAsString().replace(' ', '_')
                                 : AdminAction.ERR_CORE_DOWN;
@@ -142,5 +144,16 @@ public final class ShopData {
 
     private static String str(JsonObject o, String k) {
         return o.has(k) && o.get(k).isJsonPrimitive() ? o.get(k).getAsString() : "";
+    }
+
+    /** Число поля (число или строка с числом); иначе (объект, null, мусор) — {@code def}. */
+    private static long num(JsonObject o, String k, long def) {
+        JsonElement e = o.get(k);
+        if (e == null || !e.isJsonPrimitive()) return def;
+        try {
+            return e.getAsLong();
+        } catch (NumberFormatException ex) {
+            return def; // заведомо битый ответ core: поле как отсутствующее
+        }
     }
 }

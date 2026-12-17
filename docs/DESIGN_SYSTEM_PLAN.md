@@ -46,7 +46,7 @@ PiP, в `docs/screenshots/` стрельбище и справочник тех�
 | `PWPTheme.Spacing` | XXS=2 и дальше | правило «4→8→16→24» в документе, в коде есть 2 |
 | `WTheme`/`HudTheme` | поверх `PWPTheme` | норма |
 | `ui/*` (UIButton, UICard, UITabs, UIToast…) | 33 класса, основной кит | норма |
-| `gui/components/*` (PWPButton, PWPCard, PWPPanel, PWPScrollPanel, PWPSkeleton, RoundedRect…) | **старый** кит, живёт рядом | дубли кита; `PWPSkeleton` и `RoundedRect` нужны, но не в `ui/`. Новый код должен брать только `ui/`; старый — переезд по мере правки экранов |
+| `gui/components/*` (PWPButton, PWPCard, PWPSkeleton, RoundedRect…) | **старый** кит, живёт рядом | дубли кита; `PWPSkeleton` и `RoundedRect` нужны, но не в `ui/`. Новый код должен брать только `ui/`; старый — переезд по мере правки экранов |
 | `gui/animations/Easing` | 15+ кривых | используют лишь `PWPLoadingScreen`, `PWPDisconnectedScreen` |
 | `UIIcon` | 33 значка: PLAY, PROFILE, SETTINGS, QUIT, WARNING, BACK, CHAT, BUG, COIN, STAR, MAP, NEWS, SHIELD, формы, погода, VEHICLE… | см. §4.4 |
 | `UISound` | click/back/open/hover | норма |
@@ -275,7 +275,7 @@ Java при этом остаётся ручной (`PWPTheme`), генерир�
 | `UITimeline` | лента событий (клан, обращение) | `UIChat` для переписки |
 | `UIMotion` | см. §3.5 | `Easing` |
 
-Убрать/слить: `gui/components/PWPButton|PWPCard|PWPPanel` → в экранах заменить на `UIButton|UICard|UIPanel` по мере правки.
+Убрать/слить: `gui/components/PWPButton|PWPCard` → в экранах заменить на `UIButton|UICard` по мере правки.
 Не ломать публичное API кита.
 
 ### 3.4 Тон текста и словарь (lang, 3 языка)

@@ -47,6 +47,8 @@ public class DownedHandler {
         // хозяин мины/C4 — и когда он уже погиб (сам урон тогда приходит без атакующего)
         ServerPlayer culprit = com.pigeostudios.pwp.warfare.util.DamageOwner.of(
                 event.getSource(), event.getEntity().getServer());
+        // дуэль в лобби: урон соперника проходит, нока и статистики нет — смерть ведёт DuelService
+        if (com.pigeostudios.pwp.warfare.server.DuelService.duelHit(event.getEntity(), culprit)) return;
         if (!event.getEntity().level().isClientSide && event.getEntity() instanceof ServerPlayer && culprit != null) {
             WarfareWorldData data =
                     WarfareWorldData.get((ServerLevel) event.getEntity().level());
@@ -496,6 +498,9 @@ public class DownedHandler {
         WarfareData.of(player).remove(WarfareKeys.DOWNED_TICK);
         WarfareData.of(player).remove(WarfareKeys.KNOCKED_DISTANCE);
         WarfareData.of(player).remove(WarfareKeys.GIVING_UP);
+        // кто положил — только для этого нока: иначе следующий нок без стрелка (падение) засчитался бы старому стрелку
+        WarfareData.of(player).remove(WarfareKeys.KNOCKED_BY);
+        WarfareData.of(player).remove(WarfareKeys.KNOCKED_BY_STRIKE);
         WarfareData.of(player).putLong(WarfareKeys.LAST_REVIVE_TIME, GameClock.worldTicks(player.level()));
         player.setHealth(2.0F);
         player.setPose(Pose.STANDING);

@@ -127,16 +127,19 @@ public class VotingManager {
         return out;
     }
 
-    /**
-     * Голос за слой; {@code idOrMap} — id слоя или имя карты (старое {@code /votemap}: первый слой карты). null —
-     * принят, иначе ключ причины отказа (игроку — {@code PlayerFeedback.deny}).
-     */
-    public static String vote(UUID playerUuid, String idOrMap) {
-        if (!active || finished) return "pwp_lobby.msg.cmd.vote_inactive";
+    /** Голос за слой; {@code idOrMap} — id слоя или имя карты (старое {@code /votemap}: первый слой карты). */
+    public static boolean vote(UUID playerUuid, String idOrMap) {
+        VoteResult r = voteResult(playerUuid, idOrMap);
+        return r == VoteResult.ACCEPTED || r == VoteResult.CHANGED;
+    }
+
+    /** Как {@link #vote}, но с причиной: принят, сменён, повтор, нет такого варианта, голосование закрыто. */
+    public static VoteResult voteResult(UUID playerUuid, String idOrMap) {
+        if (!active || finished) return VoteResult.CLOSED;
         String mapName = resolve(idOrMap);
-        if (mapName == null) return "pwp_lobby.msg.cmd.vote_unknown";
+        if (mapName == null) return VoteResult.INVALID;
         String current = votes.get(playerUuid);
-        if (mapName.equals(current)) return "pwp_lobby.msg.cmd.vote_same";
+        if (mapName.equals(current)) return VoteResult.SAME;
         votes.put(playerUuid, mapName);
         com.pwp.coreserver.metrics.FunnelEvents.record(playerUuid, com.pwp.api.progress.Funnel.Step.VOTE);
         LobbyMod.noteVote(playerUuid);
@@ -144,12 +147,7 @@ public class VotingManager {
         // счёт голосов — в меню лобби и HUD; в чат не пишем (чат лобби — для людей, раньше «лидирует …» каждые
         // 5 голосов и каждые 20 с)
         LobbyMod.broadcastLobbyState();
-        return null;
-    }
-
-    /** Игрок вышел из лобби — его голос больше не в счёт (раньше оставался и решал исход, сбивал «все проголосовали»). */
-    public static void removeVoter(UUID playerUuid) {
-        if (votes.remove(playerUuid) != null) LobbyMod.broadcastLobbyState();
+        return current == null ? VoteResult.ACCEPTED : VoteResult.CHANGED;
     }
 
     /** id предложенного слоя по id или по имени карты; null — такого варианта нет. */
@@ -247,6 +245,15 @@ public class VotingManager {
         voteStartTime = 0;
         winner = null;
         LobbyMod.broadcastLobbyState();
+    }
+
+    /**
+     * Снять голос вышедшего игрока, пока голосование идёт: иначе он считается и в итоге, и в досрочном конце
+     * «90 %» ({@link com.pwp.api.lobby.VoteEarlyEnd}). true — голос был; состояние рассылает вызывающий.
+     */
+    public static boolean removeVote(UUID playerUuid) {
+        if (!active || finished) return false;
+        return votes.remove(playerUuid) != null;
     }
 
     public static boolean hasVoted(java.util.UUID uuid) {

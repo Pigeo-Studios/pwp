@@ -1,7 +1,6 @@
 package com.pwp.coreclient.ui;
 
 import com.pwp.coreclient.gui.theme.PWPTheme;
-import com.pwp.coreclient.ui.layout.Rect;
 import java.util.Locale;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -100,14 +99,5 @@ public final class UIType {
         if (s == 1) UIDraw.text(g, font, text, x, y, c, shadow);
         else UIDraw.textScaled(g, font, text, x, y, s, c, shadow);
         return font.width(text) * s;
-    }
-
-    /** Текст роли по центру прямоугольника (по обеим осям); нечётный остаток — вверх-влево (свод, раздел 20). */
-    public static void drawCentered(
-            GuiGraphics g, Font font, Component text, Role role, Rect r, int screenH, int color, float a) {
-        int s = scale(role, screenH);
-        int w = font.width(text) * s;
-        int h = (font.lineHeight - 1) * s;
-        draw(g, font, text, role, r.x() + (r.w() - w) / 2, r.y() + (r.h() - h) / 2, screenH, color, a);
     }
 }

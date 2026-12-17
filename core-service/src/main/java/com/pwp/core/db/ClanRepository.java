@@ -1005,7 +1005,7 @@ public final class ClanRepository {
             cj.put("renameCooldownMs", ClanRules.cooldownLeft(clan.renamedAt(), now, cfg().clanRenameCooldownMs()));
             cj.put("maxOfficers", ClanLevels.officers(clan.level(), cfg()));
             cj.put("colorsUnlocked", ClanLevels.colorsUnlocked(clan.level(), cfg()));
-            cj.put("quests", ClanProgress.questsJson(c, clan, now));
+            cj.put("contract", ClanProgress.contractJson(c, clan, now));
             cj.put("feed", feed(c, clanId, 20));
             cj.put("discord", ClanDiscord.linked(c, clanId));
             cj.put("challenges", ClanChallenges.forClan(c, clanId, now));
@@ -1022,8 +1022,14 @@ public final class ClanRepository {
         cj.put("description", clan.description());
         cj.put("recruiting", clan.recruiting());
         cj.put("createdAt", clan.createdAt());
-        cj.put("points", seasonPoints(c, clan.id(), now));
+        int points = seasonPoints(c, clan.id(), now);
+        int active = ClanProgress.activeCount(c, clan.id(), now);
+        cj.put("points", points);
         cj.put("memberCount", memberCount(c, clan.id()));
+        // лига и рейтинг — по активным бойцам (docs/QUESTS_CLANS_SEASONS_PLAN.md §7.2)
+        cj.put("active", active);
+        cj.put("league", com.pwp.api.social.ClanActivity.league(active).id());
+        cj.put("rating", com.pwp.api.social.ClanActivity.rating(points, active));
         cj.put("maxMembers", slots(clan));
         SocialConfig cfg = cfg();
         int level = clan.level();
@@ -1033,6 +1039,7 @@ public final class ClanRepository {
         cj.put("levelStart", ClanLevels.levelStart(level));
         cj.put("nextLevelAt", ClanLevels.nextLevelAt(level));
         cj.put("elo", clan.elo());
+        cj.put("stars", ClanLevels.stars(prestigeXp(c, clan.id())));
         cj.put("tagColor", clan.tagColor());
         cj.put("tagStyle", shownStyle(clan).encode());
         cj.put("emblem", shownEmblem(clan).encode());
@@ -1080,12 +1087,12 @@ public final class ClanRepository {
     public static List<Map<String, Object>> list(String query, int limit, long now) throws SQLException {
         List<Map<String, Object>> out = new ArrayList<>();
         String q = query == null ? "" : query.trim();
-        String sql = "SELECT c.id, c.tag, c.name, c.recruiting, c.created_at, c.xp, c.elo, c.tag_color, "
+        String sql = "SELECT c.*, "
                 + "(SELECT COUNT(*) FROM clan_members m WHERE m.clan_id = c.id) AS members, "
                 + "COALESCE((SELECT SUM(p.points) FROM clan_points p WHERE p.clan_id = c.id AND p.created_at > ?), 0) AS pts "
                 + "FROM clans c WHERE c.disbanded = 0 "
                 + (q.isEmpty() ? "" : "AND (c.tag LIKE ? OR c.name LIKE ?) ")
-                + "ORDER BY pts DESC, members DESC, c.id LIMIT ?";
+                + "ORDER BY pts DESC, members DESC, c.id";
         try (Connection c = DatabaseManager.getConnection();
                 PreparedStatement ps = c.prepareStatement(sql)) {
             int i = 1;
@@ -1093,28 +1100,54 @@ public final class ClanRepository {
             if (!q.isEmpty()) {
                 String like = "%" + q.replace("%", "").replace("_", "") + "%";
                 ps.setString(i++, like);
-                ps.setString(i++, like);
+                ps.setString(i, like);
             }
-            ps.setInt(i, Math.max(1, Math.min(limit, 200)));
+            Map<Long, Integer> activeOf = ClanProgress.activeByClan(c, now, 0);
             try (ResultSet rs = ps.executeQuery()) {
-                int place = 0;
                 while (rs.next()) {
                     Map<String, Object> x = new LinkedHashMap<>();
-                    x.put("place", ++place);
+                    int pts = rs.getInt("pts");
+                    int active = activeOf.getOrDefault(rs.getLong("id"), 0);
                     x.put("tag", rs.getString("tag"));
                     x.put("name", rs.getString("name"));
                     x.put("members", rs.getInt("members"));
-                    x.put("points", rs.getInt("pts"));
+                    x.put("points", pts);
+                    // рейтинг — очки сезона на активного бойца, лига — по числу активных (ClanActivity)
+                    x.put("active", active);
+                    x.put("league", com.pwp.api.social.ClanActivity.league(active).id());
+                    x.put("rating", com.pwp.api.social.ClanActivity.rating(pts, active));
+                    x.put("stars", ClanLevels.stars(rs.getLong("prestige_xp")));
                     x.put("recruiting", rs.getInt("recruiting") != 0);
                     x.put("createdAt", rs.getLong("created_at"));
                     x.put("level", ClanLevels.level(rs.getLong("xp")));
                     x.put("elo", rs.getInt("elo"));
                     x.put("tagColor", rs.getInt("tag_color"));
+                    // вид как на странице клана: сайт рисует герб и тег в рейтинге
+                    Clan clan = clan(rs);
+                    x.put("maxMembers", slots(clan));
+                    x.put("tagStyle", shownStyle(clan).encode());
+                    x.put("emblem", shownEmblem(clan).encode());
                     out.add(x);
                 }
             }
         }
-        return out;
+        out.sort(java.util.Comparator.comparingInt((Map<String, Object> x) -> (Integer) x.get("rating"))
+                .reversed()
+                .thenComparing(java.util.Comparator.comparingInt((Map<String, Object> x) -> (Integer) x.get("points"))
+                        .reversed()));
+        List<Map<String, Object>> top = new ArrayList<>(out.subList(0, Math.min(out.size(), Math.max(1, Math.min(limit, 200)))));
+        for (int p = 0; p < top.size(); p++) top.get(p).put("place", p + 1);
+        return top;
+    }
+
+    /** Опыт престижа клана ({@link ClanLevels#stars}). */
+    static long prestigeXp(Connection c, long clanId) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("SELECT prestige_xp FROM clans WHERE id = ?")) {
+            ps.setLong(1, clanId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getLong(1) : 0;
+            }
+        }
     }
 
     /** Публичная страница клана: состав (ники и роли), очки, журнал. Без uuid. */
@@ -1243,7 +1276,7 @@ public final class ClanRepository {
     /** События журнала, которые идут и в чат клана системной строкой ({@code source = sys}). */
     static final Set<String> SYSTEM_LINES = Set.of(
             "join", "leave", "kick", "promote", "promote_deputy", "transfer", "leader_auto_transfer", "motd",
-            "level_up", "quest_done", "challenge_sent", "challenge_got", "challenge_accepted", "challenge_declined",
+            "level_up", "quest_done", "contract_chosen", "contract_tier", "prestige_star", "challenge_sent", "challenge_got", "challenge_accepted", "challenge_declined",
             "challenge_won", "challenge_lost", "discord_linked", "tournament", "admin_kick", "admin_role",
             "admin_set_leader", "admin_freeze", "admin_unfreeze", "admin_rename");
 

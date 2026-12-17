@@ -32,7 +32,12 @@ import org.lwjgl.glfw.GLFW;
  */
 @OnlyIn(Dist.CLIENT)
 public final class LobbyHud {
-    /** Дефолт J: свободна в ванили и в наших модах (K — деплой, M — карта, L — достижения). */
+    /**
+     * Дефолт J — общая с меню техники pwp-game ({@code VEHICLE_MENU_KEY}): в лобби меню техники открывается только в
+     * машине или глядя на неё (танкодром), иначе — меню лобби; в матче меню лобби нет. Свой {@code KeyConflictContext}
+     * подсветку в «Управлении» не снял бы: Forge 47.3.0 {@code KeyMapping.same} при разных контекстах сравнивает
+     * клавишу.
+     */
     public static final KeyMapping LOBBY_KEY = new KeyMapping(
             "key.pwp_core.lobby_menu",
             KeyConflictContext.IN_GAME,
@@ -174,7 +179,9 @@ public final class LobbyHud {
 
     private static void onClientTick(TickEvent.ClientTickEvent e) {
         if (e.phase != TickEvent.Phase.END) return;
-        // consumeClick срабатывает только без открытого экрана; закрытие тем же ключом — в PWPLobbyScreen
+        // consumeClick срабатывает только без открытого экрана; закрытие тем же ключом — в PWPLobbyScreen.
+        // Меню техники на той же J открывается раньше (InputEvent.Key при нажатии) — тогда экран уже есть и меню
+        // лобби не открывается
         while (LOBBY_KEY.consumeClick()) {
             if (Minecraft.getInstance().screen == null) openLobby();
         }
@@ -184,6 +191,7 @@ public final class LobbyHud {
         last = null;
         lastAt = 0L;
         prevPhase = -1;
+        PWPLobbyScreen.resetSession();
     }
 
     private static void onScreenRenderPost(ScreenEvent.Render.Post e) {

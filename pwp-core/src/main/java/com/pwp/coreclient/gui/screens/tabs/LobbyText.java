@@ -19,7 +19,7 @@ public final class LobbyText {
     public static String clock(int seconds) {
         int s = Math.max(0, seconds);
         if (s >= 3600) return String.format("%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60);
-        return String.format("%d:%02d", s / 60, s % 60);
+        return com.pwp.api.util.TimeFmt.mss(s);
     }
 
     /** Флаг фракции (текстуры pwp-warfare, 64x36); null — нет id. */

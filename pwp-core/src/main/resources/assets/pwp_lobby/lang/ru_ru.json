@@ -29,11 +29,12 @@
     "pwp_lobby.msg.cmd.unknown_map": "Неизвестная карта: %s",
     "pwp_lobby.msg.cmd.vote_inactive": "Голосование не активно",
     "pwp_lobby.msg.cmd.voted_for": "Ваш голос: %s",
-    "pwp_lobby.msg.cmd.vote_unknown": "Такого варианта нет в этом голосовании",
-    "pwp_lobby.msg.cmd.vote_same": "Вы уже голосуете за этот вариант",
     "pwp_lobby.msg.cmd.mode_vote_inactive": "Голосование за режим не активно",
     "pwp_lobby.msg.cmd.faction_vote_inactive": "Голосование за фракции не активно",
     "pwp_lobby.msg.cmd.voted_for_factions": "Голос отдан за %s / %s",
+    "pwp_lobby.msg.cmd.vote_invalid": "Нет такого варианта",
+    "pwp_lobby.msg.cmd.vote_same": "Ваш голос уже учтён",
+    "pwp_lobby.msg.cmd.vote_changed": "Голос изменён",
     "pwp_lobby.msg.status.title": "Статус сервера:",
     "pwp_lobby.msg.status.matches": "Матчей: %s/%s",
     "pwp_lobby.msg.status.autostart": "Авто-старт: %s",
@@ -65,5 +66,6 @@
     "pwp_lobby.msg.queue_expired": "Ожидание 15 минут — вы вышли из очереди. Встаньте снова из меню лобби",
     "pwp_lobby.msg.queue_position": "Очередь в матч: %s из %s",
     "pwp_lobby.msg.queue_joined": "Матч заполнен (%2$s/%3$s) — вы %1$s-й в очереди, перенесём автоматически",
-    "pwp_lobby.msg.layer_winner": "Следующий бой: %s"
+    "pwp_lobby.msg.layer_winner": "Следующий бой: %s",
+    "pwp_lobby.msg.queue_match_gone": "Матч, в очередь которого вы встали, закончился — нажмите «Играть» снова"
 }

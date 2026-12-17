@@ -3,7 +3,6 @@ package com.pwp.core.anticheat;
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -30,9 +29,6 @@ public final class AnticheatPolicy {
     /** Вердикты модератора по детекту; null в БД — «не разобран». */
     public static final Set<String> VERDICTS = Set.of("false-positive", "confirmed");
 
-    /** Донат-тиры; NONE в БД — NULL. */
-    public static final List<String> DONATE_TIERS = List.of("NONE", "SILVER", "GOLD", "PLATINUM");
-
     private static final SecureRandom RNG = new SecureRandom();
     private static final char[] ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789".toCharArray();
 
@@ -56,13 +52,6 @@ public final class AnticheatPolicy {
 
     public static boolean validShotId(String id) {
         return id != null && id.matches("[A-Za-z0-9-]{1,40}");
-    }
-
-    /** Донат-тир для БД: null — снять (NONE); IllegalArgumentException — неизвестный. */
-    public static String donateTierForDb(String tier) {
-        String t = tier == null ? "NONE" : tier.trim().toUpperCase(Locale.ROOT);
-        if (!DONATE_TIERS.contains(t)) throw new IllegalArgumentException("unknown tier");
-        return t.equals("NONE") ? null : t;
     }
 
     /** Кто запросил кадр — для аудита: «rule:<сигнатура>» или uuid модератора / «api-key». */

@@ -171,10 +171,15 @@ public final class CosmeticService {
             WeaponSkinService.clear(playerUuid);
             CosmeticLooks.put(playerUuid, CosmeticLooks.fromCosmetics(loaded.cosmetics, loaded.defs));
             for (JsonElement e : loaded.cosmetics) {
+                // битая запись core (не объект, null вместо поля) — пропускаем её, а не всю экипировку
+                if (!e.isJsonObject()) continue;
                 JsonObject c = e.getAsJsonObject();
-                if (!c.has("equipped") || !c.get("equipped").getAsBoolean()) continue;
+                if (!c.has("equipped")
+                        || !c.get("equipped").isJsonPrimitive()
+                        || !c.get("equipped").getAsBoolean()) continue;
+                if (!c.has("skinId") || !c.get("skinId").isJsonPrimitive()) continue;
                 String skinId = c.get("skinId").getAsString();
-                SkinCatalog.Def def = loaded.defs.get(skinId);
+                SkinCatalog.Def def = loaded.defs == null ? null : loaded.defs.get(skinId);
                 com.pwp.api.cosmetics.WeaponSkin w = def == null ? null : def.weapon();
                 if (w != null) WeaponSkinService.put(playerUuid, w);
                 com.pwp.api.cosmetics.KnifeSkin k = def == null ? null : def.knife();

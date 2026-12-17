@@ -99,7 +99,7 @@ class LayoutTest(unittest.TestCase):
 
     def test_config_keys_are_ones_bots_read(self):
         keys = {r.get("config_key") for r in LAYOUT["roles"]} | {ch.get("config_key") for _, ch in ds.iter_channels(LAYOUT)}
-        self.assertTrue({"DISCORD_NEWS_POST_CHANNEL_ID", "DISCORD_CALL_CHANNEL_ID", "DISCORD_REPORTS_CHANNEL_ID",
+        self.assertTrue({"DISCORD_NEWS_POST_CHANNEL_ID", "DISCORD_CALL_CHANNEL_ID", "DISCORD_REPORTS_CHANNEL_ID", "DISCORD_SCREENSHOTS_CHANNEL_ID",
                          "DISCORD_LINKED_ROLE_ID", "SCHEDULER_CHANNEL_ID"} <= keys)
 
     def test_status_names_match_discord_bot(self):

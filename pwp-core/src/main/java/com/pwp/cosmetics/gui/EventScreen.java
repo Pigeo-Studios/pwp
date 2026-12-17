@@ -17,6 +17,7 @@ import com.pwp.coreclient.progress.InfoBlock;
 import com.pwp.coreclient.ui.UIButton;
 import com.pwp.coreclient.ui.UIIcon;
 import com.pwp.coreclient.ui.UILayer;
+import com.pwp.coreclient.ui.UINav;
 import com.pwp.coreclient.ui.UIScrollArea;
 import com.pwp.coreclient.ui.UIToast;
 import com.pwp.coreclient.ui.layout.Fit;
@@ -139,6 +140,25 @@ public class EventScreen extends Screen {
         return o;
     }
 
+    /** Как часто карточка «Праздник» в «Меню PWP» переспрашивает, идёт ли событие, мс. */
+    private static final long HUB_REFRESH_MS = 60_000L;
+
+    private static long hubAskedAt;
+
+    /**
+     * Видна ли карточка «Праздник» в «Меню PWP»: только пока идёт событие (в любой фазе — и «Ночной рынок» после).
+     * Ответа ещё нет или он старше {@link #HUB_REFRESH_MS} — спрашивает сервер (не чаще раза в минуту); карточка
+     * появится при следующей раскладке меню (смена раздела, повторное открытие). Core недоступен — не видна.
+     */
+    public static boolean hubVisible() {
+        long now = GameClock.realMillis();
+        if (now - hubAskedAt >= HUB_REFRESH_MS) {
+            hubAskedAt = now;
+            request();
+        }
+        return event() != null;
+    }
+
     static void request() {
         if (Minecraft.getInstance().getConnection() == null) return;
         if (!listening) {
@@ -181,7 +201,7 @@ public class EventScreen extends Screen {
         blocks.add(new InfoBlock(() -> Component.translatable("pwp_cosmetics.event.quests"), this::questRows));
         int bw = Math.min(Spacing.BUTTON_WIDTH, w / 3);
         Rect[] foot = Flow.row(v[2], Spacing.SM, Flow.Justify.START, Flow.flex(1), bw);
-        layer.add(new UIButton(Component.translatable("pwp_core.ui_settings.done"), this::onClose)
+        layer.add(new UIButton(UINav.backLabel(parent), this::onClose)
                         .style(UIButton.Style.ACCENT)
                         .icon(UIIcon.CHECK))
                 .setBounds(foot[1]);

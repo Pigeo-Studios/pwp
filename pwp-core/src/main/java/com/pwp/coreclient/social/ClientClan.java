@@ -110,10 +110,43 @@ public final class ClientClan {
         }
     }
 
-    /** Задание клана недели: цель на весь клан ({@code ClanQuests}). */
-    public record Quest(String id, int target, int progress) {
-        public boolean done() {
-            return progress >= target;
+    /** Вариант контракта недели ({@code ClanContracts}): вид, цели трёх ступеней, прогресс клана. */
+    public record ContractOption(String id, int bronze, int silver, int gold, int progress) {
+        /** Взятая ступень: 0 — нет, 1 — бронза, 2 — серебро, 3 — золото. */
+        public int tier() {
+            if (progress >= gold) return 3;
+            if (progress >= silver) return 2;
+            if (progress >= bronze) return 1;
+            return 0;
+        }
+
+        /** Цель следующей ступени (на золоте — золото). */
+        public int nextTarget() {
+            return switch (tier()) {
+                case 0 -> bronze;
+                case 1 -> silver;
+                default -> gold;
+            };
+        }
+    }
+
+    /**
+     * Контракт клана недели: включён ли, варианты, выбранный ({@code chosen} пусто — ещё не выбран), кто выбрал
+     * (пусто при выбранном — выбран сам), награды ступеней и активные бойцы недели.
+     */
+    public record Contract(
+            boolean enabled,
+            List<ContractOption> options,
+            String chosen,
+            String chosenBy,
+            List<Integer> rewards,
+            int active,
+            long endsAt) {
+        public static final Contract NONE = new Contract(false, List.of(), "", "", List.of(300, 600, 1000), 0, 0);
+
+        public ContractOption chosenOption() {
+            for (ContractOption o : options) if (o.id().equals(chosen)) return o;
+            return null;
         }
     }
 
@@ -138,16 +171,36 @@ public final class ClientClan {
             int tagColor,
             int maxOfficers,
             int colorsUnlocked,
-            boolean questsOn,
-            int questXp,
-            List<Quest> quests,
+            Contract contract,
             List<FeedLine> feed,
             boolean discord,
             List<ChallengeRow> challenges,
             String tagStyle,
-            String emblem) {
+            String emblem,
+            int active,
+            String league,
+            int rating,
+            int stars) {
         public static final Progress NONE = new Progress(
-                false, 0, 1, 0, -1, 1000, 0, 2, 1, false, 200, List.of(), List.of(), false, List.of(), "", "");
+                false,
+                0,
+                1,
+                0,
+                -1,
+                1000,
+                0,
+                2,
+                1,
+                Contract.NONE,
+                List.of(),
+                false,
+                List.of(),
+                "",
+                "",
+                0,
+                "zveno",
+                0,
+                0);
 
         /** Вид тега (core уже отдал разрешённый уровнем; старый core — один цвет {@code tagColor}). */
         public com.pwp.api.social.TagStyle style() {
@@ -358,6 +411,14 @@ public final class ClientClan {
         version++;
     }
 
+    /** Выход с сервера: клан, рейтинг и журнал — заново с нового сервера (другой аккаунт не видит чужого). */
+    public static void reset() {
+        state = EMPTY;
+        list = List.of();
+        journal = List.of();
+        version++;
+    }
+
     public static void request() {
         if (Minecraft.getInstance().getConnection() == null) return;
         PacketHandler.INSTANCE.sendToServer(new DataRequest(TYPE, ""));
@@ -446,13 +507,27 @@ public final class ClientClan {
     }
 
     private static Progress progress(JsonObject c) {
-        List<Quest> quests = new ArrayList<>();
-        JsonObject q =
-                c.has("quests") && c.get("quests").isJsonObject() ? c.getAsJsonObject("quests") : new JsonObject();
-        for (JsonElement e : arr(q, "list")) {
+        JsonObject q = c.has("contract") && c.get("contract").isJsonObject()
+                ? c.getAsJsonObject("contract")
+                : new JsonObject();
+        List<ContractOption> options = new ArrayList<>();
+        for (JsonElement e : arr(q, "options")) {
             JsonObject x = e.getAsJsonObject();
-            quests.add(new Quest(str(x, "id"), Math.max(1, num(x, "target")), num(x, "progress")));
+            int b = Math.max(1, num(x, "bronze"));
+            int s = Math.max(b, num(x, "silver"));
+            options.add(new ContractOption(str(x, "id"), b, s, Math.max(s, num(x, "gold")), num(x, "progress")));
         }
+        List<Integer> rewards = new ArrayList<>();
+        for (JsonElement e : arr(q, "rewards")) rewards.add(e.getAsInt());
+        if (rewards.size() < 3) rewards = List.of(300, 600, 1000);
+        Contract contract = new Contract(
+                bool(q, "enabled"),
+                options,
+                str(q, "chosen"),
+                str(q, "chosenBy"),
+                rewards,
+                num(q, "active"),
+                lng(q, "endsAt"));
         List<FeedLine> feed = new ArrayList<>();
         for (JsonElement e : arr(c, "feed")) {
             JsonObject x = e.getAsJsonObject();
@@ -480,14 +555,16 @@ public final class ClientClan {
                 num(c, "tagColor"),
                 num(c, "maxOfficers"),
                 Math.max(1, num(c, "colorsUnlocked")),
-                bool(q, "enabled"),
-                q.has("rewardXp") ? num(q, "rewardXp") : 200,
-                quests,
+                contract,
                 feed,
                 bool(c, "discord"),
                 ch,
                 str(c, "tagStyle"),
-                str(c, "emblem"));
+                str(c, "emblem"),
+                num(c, "active"),
+                c.has("league") ? str(c, "league") : "zveno",
+                num(c, "rating"),
+                num(c, "stars"));
     }
 
     private static Manage manage(JsonObject c) {
@@ -601,23 +678,34 @@ public final class ClientClan {
                         2,
                         3,
                         5,
-                        true,
-                        200,
+                        new Contract(
+                                true,
+                                List.of(
+                                        new ContractOption("wins_together", 2, 4, 6, 3),
+                                        new ContractOption("revives", 20, 40, 60, 47),
+                                        new ContractOption("fobs", 3, 6, 9, 2)),
+                                // длинные строки — контракт ещё не выбран: видно кнопки «Взять» офицера
+                                longNames ? "" : "revives",
+                                longNames ? "" : "PIGEO",
+                                List.of(300, 600, 1000),
+                                4,
+                                System.currentTimeMillis() + 3L * 86_400_000),
                         List.of(
-                                new Quest("wins_together", 3, 2),
-                                new Quest("revives", 40, 40),
-                                new Quest("captures", 15, 6)),
-                        List.of(
+                                new FeedLine("contract_tier", "", "", "revives:silver"),
+                                new FeedLine("contract_chosen", "PIGEO", "", "revives"),
                                 new FeedLine("level_up", "", "", "3"),
                                 new FeedLine("challenge_won", "", "RU1", "+16"),
-                                new FeedLine("join", "Sapper", "", ""),
-                                new FeedLine("quest_done", "", "", "revives")),
+                                new FeedLine("join", "Sapper", "", "")),
                         true,
                         List.of(
                                 new ChallengeRow(31, true, "SPN", 1010, 5, "PENDING", 0),
                                 new ChallengeRow(32, false, "RU1", 1066, 10, "ACCEPTED", 7)),
                         "SHIMMER:2:4:ANGLE",
-                        "shield:wolf:1:2"),
+                        "shield:wolf:1:2",
+                        4,
+                        "zveno",
+                        18,
+                        0),
                 new Manage(
                         longNames
                                 ? "Тренировка в пятницу в 20:00, голос обязателен, сбор в лобби у таблицы отрядов заранее"

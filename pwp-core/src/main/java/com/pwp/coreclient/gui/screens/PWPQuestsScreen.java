@@ -1,7 +1,10 @@
 package com.pwp.coreclient.gui.screens;
 
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.pwp.api.cosmetics.CosmeticRules;
+import com.pwp.api.progress.FirstBattle;
 import com.pwp.api.time.GameClock;
 import com.pwp.coreclient.gui.theme.PWPTheme;
 import com.pwp.coreclient.gui.theme.PWPTheme.Spacing;
@@ -10,6 +13,7 @@ import com.pwp.coreclient.progress.ProgressClient;
 import com.pwp.coreclient.ui.UIButton;
 import com.pwp.coreclient.ui.UIIcon;
 import com.pwp.coreclient.ui.UILayer;
+import com.pwp.coreclient.ui.UINav;
 import com.pwp.coreclient.ui.UIScrollArea;
 import com.pwp.coreclient.ui.layout.Fit;
 import com.pwp.coreclient.ui.layout.Flow;
@@ -25,7 +29,8 @@ import net.minecraftforge.api.distmarker.OnlyIn;
 
 /**
  * Карточка «Задания» в «Меню PWP» (этап 6 беты): уровень и XP до следующего, три задания недели с прогрессом и
- * наградой, сколько осталось до новой недели, титул «Основатель». Данные — тип {@code weeklyQuests} (сервер → core),
+ * наградой, сколько осталось до новой недели, титул «Основатель». Новичку первым — «Первый бой» ({@link FirstBattle}):
+ * блок есть, только пока core присылает {@code firstBattle}. Данные — тип {@code weeklyQuests} (сервер → core),
  * экран только показывает. Тест-стенд: {@code /pwpui open core.quests}.
  */
 @OnlyIn(Dist.CLIENT)
@@ -34,6 +39,9 @@ public class PWPQuestsScreen extends Screen {
     private final boolean preview;
     private final UILayer layer = new UILayer();
     private final List<InfoBlock> blocks = new ArrayList<>();
+    /** «Первый бой» новичка — над остальными, только когда данные его несут. */
+    private InfoBlock firstBlock;
+
     private UIScrollArea area;
     private Rect panel = Rect.of(0, 0, 0, 0);
     private int seenVersion = -1;
@@ -64,6 +72,17 @@ public class PWPQuestsScreen extends Screen {
         lvl.addProperty("cost", 4000);
         d.add("level", lvl);
         d.addProperty("founder", true);
+        JsonObject first = new JsonObject();
+        JsonArray steps = new JsonArray();
+        for (FirstBattle.Step s : FirstBattle.Step.values()) {
+            JsonObject st = new JsonObject();
+            st.addProperty("id", s.id());
+            st.addProperty("done", s != FirstBattle.Step.CAPTURE);
+            steps.add(st);
+        }
+        first.add("steps", steps);
+        first.addProperty("done", false);
+        d.add("firstBattle", first);
         ProgressClient.weekly = d;
         ProgressClient.weeklyState = ProgressClient.State.OK;
         ProgressClient.version++;
@@ -98,13 +117,14 @@ public class PWPQuestsScreen extends Screen {
         panel = v[0];
         area = layer.add(new UIScrollArea());
         area.setBounds(panel);
+        firstBlock = new InfoBlock(() -> Component.translatable("pwp_core.quests.first_battle"), this::firstRows);
         blocks.add(new InfoBlock(() -> Component.translatable("pwp_core.quests.level"), this::levelRows));
         blocks.add(new InfoBlock(() -> Component.translatable("pwp_core.quests.week"), this::questRows));
         blocks.add(new InfoBlock(() -> Component.translatable("pwp_core.quests.founder"), this::founderRows));
         layoutBlocks();
         int bw = Math.min(Spacing.BUTTON_WIDTH, w / 3);
         Rect[] foot = Flow.row(v[1], Spacing.SM, Flow.Justify.START, Flow.flex(1), bw);
-        layer.add(new UIButton(Component.translatable("pwp_core.ui_settings.done"), this::onClose)
+        layer.add(new UIButton(UINav.backLabel(parent), this::onClose)
                         .style(UIButton.Style.ACCENT)
                         .icon(UIIcon.CHECK))
                 .setBounds(foot[1]);
@@ -113,11 +133,14 @@ public class PWPQuestsScreen extends Screen {
     /** Блоки друг под другом в прокрутке; высота каждого — по его строкам. */
     private void layoutBlocks() {
         area.clear();
+        List<InfoBlock> shown = new ArrayList<>(blocks.size() + 1);
+        if (firstBattle() != null) shown.add(firstBlock);
+        shown.addAll(blocks);
         int total = 0;
-        for (InfoBlock b : blocks) total += b.measure(panel.w()) + Spacing.SM;
+        for (InfoBlock b : shown) total += b.measure(panel.w()) + Spacing.SM;
         int cw = area.contentWidth(total);
         int y = 0;
-        for (InfoBlock b : blocks) {
+        for (InfoBlock b : shown) {
             int h = b.measure(cw);
             area.place(b, Rect.of(0, y, cw, h));
             y += h + Spacing.SM;
@@ -146,6 +169,51 @@ public class PWPQuestsScreen extends Screen {
             rows.add(InfoBlock.Row.text(ProgressClient.weekLeft(d.get("endsAt").getAsLong(), GameClock.realMillis())));
         }
         rows.add(InfoBlock.Row.text(Component.translatable("pwp_core.quests.hint")));
+        return rows;
+    }
+
+    /** Блок «Первый бой» из данных core; нет — null (игрок не новичок или старый core). */
+    private static JsonObject firstBattle() {
+        JsonObject d = ProgressClient.weekly;
+        if (d == null || !d.has("firstBattle") || !d.get("firstBattle").isJsonObject()) return null;
+        return d.getAsJsonObject("firstBattle");
+    }
+
+    private static boolean flag(JsonObject o, String k) {
+        return o.has(k) && o.get(k).isJsonPrimitive() && o.get(k).getAsBoolean();
+    }
+
+    /** Шаги с отметкой «выполнено», затем награда — титул «Первый бой». */
+    private List<InfoBlock.Row> firstRows() {
+        JsonObject f = firstBattle();
+        if (f == null) return stateRows();
+        boolean done = flag(f, "done");
+        Component title = Component.translatable(CosmeticRules.titleKey(FirstBattle.TITLE_ID));
+        List<InfoBlock.Row> rows = new ArrayList<>();
+        if (!done) rows.add(InfoBlock.Row.accent(Component.translatable("pwp_core.quests.first_battle.hint"), null));
+        JsonArray steps = f.has("steps") && f.get("steps").isJsonArray() ? f.getAsJsonArray("steps") : new JsonArray();
+        for (JsonElement e : steps) {
+            if (!e.isJsonObject()) continue;
+            JsonObject st = e.getAsJsonObject();
+            FirstBattle.Step s =
+                    FirstBattle.Step.byId(st.has("id") ? st.get("id").getAsString() : "");
+            if (s == null) continue;
+            boolean ok = flag(st, "done");
+            int color = ok ? PWPTheme.Colors.SUCCESS_LIGHT : PWPTheme.Styles.Progress.FILL_XP;
+            rows.add(new InfoBlock.Row(
+                    Component.translatable(s.langKey()),
+                    ok
+                            ? Component.translatable("pwp_core.quest.done")
+                            : Component.translatable("pwp_core.quest.progress", 0, 1),
+                    ok ? PWPTheme.Colors.SUCCESS_LIGHT : PWPTheme.Text.BODY,
+                    ok ? 1F : 0F,
+                    -1F,
+                    color));
+        }
+        rows.add(
+                done
+                        ? InfoBlock.Row.accent(Component.translatable("pwp_core.quests.first_battle.done", title), null)
+                        : InfoBlock.Row.text(Component.translatable("pwp_core.quests.first_battle.reward", title)));
         return rows;
     }
 

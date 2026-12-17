@@ -50,12 +50,23 @@ public class ModCommands {
             "voicemute", StaffPerm.VOICE_MUTE,
             "voiceunmute", StaffPerm.VOICE_MUTE,
             "teamjoin", StaffPerm.MATCH_TEAM,
+            "clearteamkill", StaffPerm.MATCH_TEAM,
+            // старое написание с опечаткой — алиас: на него ссылается ModerationInput и привычка персонала
             "cleartenkill", StaffPerm.MATCH_TEAM);
 
     /**
      * Право источника: игрок — по таблице {@link StaffPerm}, не игрок (консоль, командный блок) — по op, как раньше
      * (консоль — op 4).
      */
+    /** Подкоманда снятия тимкилл-счётчика: основное имя {@code clearteamkill} и алиас с опечаткой {@code cleartenkill}. */
+    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> clearTeamkillNode(
+            String name) {
+        return Commands.literal(name)
+                .then(Commands.argument("target", EntityArgument.player())
+                        .executes(ctx -> clearTeamkill(
+                                (CommandSourceStack) ctx.getSource(), EntityArgument.getPlayer(ctx, "target"))));
+    }
+
     private static boolean may(CommandSourceStack s, StaffPerm perm) {
         return s.getEntity() instanceof Player ? PwpPermissions.has(s, perm) : s.hasPermission(2);
     }
@@ -867,11 +878,8 @@ public class ModCommands {
                                                         (CommandSourceStack) ctx.getSource(),
                                                         StringArgumentType.getString(ctx, "team"),
                                                         StringArgumentType.getString(ctx, "faction")))))))
-                .then(Commands.literal("cleartenkill")
-                        .then(Commands.argument("target", EntityArgument.player())
-                                .executes(ctx -> clearTeamkill(
-                                        (CommandSourceStack) ctx.getSource(),
-                                        EntityArgument.getPlayer(ctx, "target")))))
+                .then(clearTeamkillNode("clearteamkill"))
+                .then(clearTeamkillNode("cleartenkill"))
                 .then(Commands.literal("votestart")
                         .then(Commands.argument("active", BoolArgumentType.bool())
                                 .executes(ctx -> {

@@ -3,6 +3,7 @@ package com.pigeostudios.pwp.warfare.network;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.pwp.api.core.CoreApi;
+import com.pwp.api.util.PlayerFeedback;
 import com.pwp.api.util.RequestGuard;
 import com.pwp.api.util.ServerThread;
 import java.util.function.Supplier;
@@ -83,63 +84,65 @@ public class PacketSaveFactionVehicle {
     public static void handle(PacketSaveFactionVehicle msg, Supplier<Context> ctx) {
         ctx.get().enqueueWork(() -> {
             ServerPlayer player = ctx.get().getSender();
-            // право редакторов (CONTENT_KITS) и аудит — как у остальных редакторов (проверка безопасности 13.12)
-            if (player != null
-                    && EditorAudit.allowed(player, "factionVehicle.save", msg.faction + "/" + msg.vehicleName)) {
-                JsonArray itemsArray = new JsonArray();
-                for (int i = 0; i < 33; i++) {
-                    ItemStack stack = msg.inventory[i];
-                    if (!stack.isEmpty()) {
-                        JsonObject itemJson = new JsonObject();
-                        itemJson.addProperty("slot", i);
-                        JsonObject itemData = new JsonObject();
-                        ResourceLocation registryName = ForgeRegistries.ITEMS.getKey(stack.getItem());
-                        itemData.addProperty("id", registryName != null ? registryName.toString() : "minecraft:air");
-                        itemData.addProperty("Count", stack.getCount());
-                        if (stack.hasTag()) {
-                            try {
-                                itemData.add("tag", PacketSaveFactionKit.nbtToJson(stack.getTag()));
-                            } catch (Exception ignored) {
-                                PWP_LOG.warn("PacketSaveFactionVehicle.handle: исключение", ignored);
-                            }
+            if (player == null) return;
+            // право — по таблице StaffPerm (CONTENT_KITS), отказ — в аудит и игроку
+            String what = msg.faction + "/" + msg.vehicleName;
+            if (!EditorAudit.allowed(player, "factionVehicle.save", what)) {
+                PlayerFeedback.deny(player, "pwpwarfare.msg.no_permission");
+                return;
+            }
+            JsonArray itemsArray = new JsonArray();
+            for (int i = 0; i < 33; i++) {
+                ItemStack stack = msg.inventory[i];
+                if (!stack.isEmpty()) {
+                    JsonObject itemJson = new JsonObject();
+                    itemJson.addProperty("slot", i);
+                    JsonObject itemData = new JsonObject();
+                    ResourceLocation registryName = ForgeRegistries.ITEMS.getKey(stack.getItem());
+                    itemData.addProperty("id", registryName != null ? registryName.toString() : "minecraft:air");
+                    itemData.addProperty("Count", stack.getCount());
+                    if (stack.hasTag()) {
+                        try {
+                            itemData.add("tag", PacketSaveFactionKit.nbtToJson(stack.getTag()));
+                        } catch (Exception ignored) {
+                            PWP_LOG.warn("PacketSaveFactionVehicle.handle: исключение", ignored);
                         }
-                        itemJson.add("item", itemData);
-                        itemsArray.add(itemJson);
                     }
+                    itemJson.add("item", itemData);
+                    itemsArray.add(itemJson);
                 }
+            }
 
-                JsonObject payload = new JsonObject();
-                payload.addProperty("vehicleName", msg.vehicleName);
-                payload.addProperty("displayName", msg.displayName);
-                payload.addProperty("vehicleId", msg.vehicleId);
-                payload.addProperty("yaw", msg.yaw);
-                payload.addProperty("respawnTime", msg.respawnTime);
-                payload.addProperty("initialTime", msg.initialTime);
-                payload.addProperty("category", msg.category);
-                payload.addProperty("inventory", itemsArray.toString());
+            JsonObject payload = new JsonObject();
+            payload.addProperty("vehicleName", msg.vehicleName);
+            payload.addProperty("displayName", msg.displayName);
+            payload.addProperty("vehicleId", msg.vehicleId);
+            payload.addProperty("yaw", msg.yaw);
+            payload.addProperty("respawnTime", msg.respawnTime);
+            payload.addProperty("initialTime", msg.initialTime);
+            payload.addProperty("category", msg.category);
+            payload.addProperty("inventory", itemsArray.toString());
 
-                boolean started = ServerThread.guardedForPlayer(
-                        GUARD,
-                        "saveFactionVehicle",
-                        player,
-                        () -> CoreApi.saveFactionVehicle(msg.faction, msg.vehicleName, payload),
-                        (online, resp) -> {
-                            String what = msg.faction + "/" + msg.vehicleName;
-                            if (!CoreApi.isSuccess(resp)) {
-                                EditorAudit.failed(online, "factionVehicle.save", what, "core");
-                                online.displayClientMessage(
-                                        Component.translatable("pwpwarfare.msg.save.vehicle_failed")
-                                                .withStyle(net.minecraft.ChatFormatting.RED),
-                                        true);
-                            } else {
-                                EditorAudit.ok(online, "factionVehicle.save", what);
-                                online.displayClientMessage(
-                                        Component.translatable("gui.pwpwarfare.faction_vehicle.saved"), true);
-                            }
-                        });
-                if (!started) {
-                    player.displayClientMessage(Component.translatable("pwpwarfare.msg.save.in_progress"), true);
-                }
+            boolean started = ServerThread.guardedForPlayer(
+                    GUARD,
+                    "saveFactionVehicle",
+                    player,
+                    () -> CoreApi.saveFactionVehicle(msg.faction, msg.vehicleName, payload),
+                    (online, resp) -> {
+                        if (!CoreApi.isSuccess(resp)) {
+                            EditorAudit.failed(online, "factionVehicle.save", what, "core_save_failed");
+                            online.displayClientMessage(
+                                    Component.translatable("pwpwarfare.msg.save.vehicle_failed")
+                                            .withStyle(net.minecraft.ChatFormatting.RED),
+                                    true);
+                        } else {
+                            EditorAudit.ok(online, "factionVehicle.save", what);
+                            online.displayClientMessage(
+                                    Component.translatable("gui.pwpwarfare.faction_vehicle.saved"), true);
+                        }
+                    });
+            if (!started) {
+                player.displayClientMessage(Component.translatable("pwpwarfare.msg.save.in_progress"), true);
             }
         });
         ctx.get().setPacketHandled(true);

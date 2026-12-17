@@ -561,12 +561,41 @@ public class LobbyMod {
         return pkt;
     }
 
+    /**
+     * Тот же пакет повторяем раз в 2 с: клиент считает себя в лобби, пока пакет свежее LobbyHud.LOBBY_STALE_MS
+     * (5 с) — повтор должен быть заметно чаще порога, иначе HUD лобби «моргает» (и при TPS ниже 20 тоже).
+     */
+    private static final long LOBBY_STATE_RESEND_TICKS = 40L;
+
+    private record SentState(byte[] bytes, long tick) {}
+
+    // слабые ключи: ServerPlayer уходит при выходе/переносе; только серверный поток
+    private static final java.util.Map<ServerPlayer, SentState> LAST_LOBBY_STATE = new java.util.WeakHashMap<>();
+
     public static void broadcastLobbyState() {
         var server = ServerLifecycleHooks.getCurrentServer();
         if (server == null) return;
-        // Пакет персональный — каждый игрок получает свой голос в my*Vote
+        long now = com.pwp.api.time.GameClock.serverTicks();
+        // Пакет персональный — каждый игрок получает свой голос в my*Vote. Раньше уходил каждому раз в секунду
+        // целиком (карты, слои, матчи) — теперь только если байты сменились
         server.getPlayerList().getPlayers().forEach(p -> {
             LobbyStatePacket pkt = buildStatePacket(false, p.getUUID());
+            io.netty.buffer.ByteBuf raw = io.netty.buffer.Unpooled.buffer();
+            byte[] bytes;
+            try {
+                LobbyStatePacket.encode(pkt, new net.minecraft.network.FriendlyByteBuf(raw));
+                bytes = new byte[raw.readableBytes()];
+                raw.readBytes(bytes);
+            } finally {
+                raw.release();
+            }
+            SentState last = LAST_LOBBY_STATE.get(p);
+            if (last != null
+                    && now - last.tick() < LOBBY_STATE_RESEND_TICKS
+                    && java.util.Arrays.equals(last.bytes(), bytes)) {
+                return;
+            }
+            LAST_LOBBY_STATE.put(p, new SentState(bytes, now));
             PacketHandler.INSTANCE.send(PacketDistributor.PLAYER.with(() -> p), pkt);
         });
     }
@@ -634,9 +663,9 @@ public class LobbyMod {
             // голос вышедшего не в счёт: раньше он решал исход и сбивал «проголосовали все» (досрочный конец без
             // тех, кто ещё не голосовал)
             UUID id = player.getUUID();
-            VotingManager.removeVoter(id);
-            modeVotes.remove(id);
-            FactionVotingManager.removeVoter(id);
+            VotingManager.removeVote(id);
+            if (modeVoteActive && !modeVoteFinished) modeVotes.remove(id);
+            FactionVotingManager.removeVote(id);
             CYCLE_VOTERS.remove(id);
             MatchAllocator.playerLeft(player.getStringUUID());
             com.pwp.lobby.party.PartyService.onLeave(player);
@@ -1044,7 +1073,10 @@ public class LobbyMod {
                             String mapName = ctx.getArgument("name", String.class);
                             ServerPlayer player = ctx.getSource().getPlayerOrException();
                             return voteReply(
-                                    player, VotingManager.vote(player.getUUID(), mapName), layerLabel(mapName));
+                                    player,
+                                    VotingManager.voteResult(player.getUUID(), mapName),
+                                    layerLabel(mapName),
+                                    "pwp_lobby.msg.cmd.vote_inactive");
                         })));
 
         // голос за слой (клиент шлёт из карточки голосования; /votemap <карта> — голос за первый слой карты)
@@ -1057,7 +1089,11 @@ public class LobbyMod {
                         .executes(ctx -> {
                             String id = ctx.getArgument("id", String.class);
                             ServerPlayer player = ctx.getSource().getPlayerOrException();
-                            return voteReply(player, VotingManager.vote(player.getUUID(), id), layerLabel(id));
+                            return voteReply(
+                                    player,
+                                    VotingManager.voteResult(player.getUUID(), id),
+                                    layerLabel(id),
+                                    "pwp_lobby.msg.cmd.vote_inactive");
                         })));
 
         dispatcher.register(Commands.literal("votemode")
@@ -1071,7 +1107,11 @@ public class LobbyMod {
                         .executes(ctx -> {
                             String modeName = ctx.getArgument("mode", String.class);
                             ServerPlayer player = ctx.getSource().getPlayerOrException();
-                            return voteReply(player, voteMode(player.getUUID(), modeName), modeName(modeName));
+                            return voteReply(
+                                    player,
+                                    voteMode(player.getUUID(), modeName),
+                                    modeName(modeName),
+                                    "pwp_lobby.msg.cmd.mode_vote_inactive");
                         })));
 
         dispatcher.register(Commands.literal("votefaction")
@@ -1085,18 +1125,25 @@ public class LobbyMod {
                                             player,
                                             FactionVotingManager.vote(player.getUUID(), blue, red),
                                             Component.translatable(
-                                                    "pwp_core.lobby.versus", factionName(blue), factionName(red)));
+                                                    "pwp_core.lobby.versus", factionName(blue), factionName(red)),
+                                            "pwp_lobby.msg.cmd.faction_vote_inactive");
                                 }))));
     }
 
     /** Ответ на голос плашкой: принят — «Ваш голос: …», нет — причина. */
-    private static int voteReply(ServerPlayer player, String err, Component choice) {
-        if (err != null) {
-            com.pwp.api.util.PlayerFeedback.deny(player, err);
-            return 0;
+    /**
+     * Ответ игроку на голос — плашкой над хотбаром, не строкой чата: принят — «Ваш голос: …», смена и повтор —
+     * подсказка, нет варианта или голосование закрыто ({@code closedKey}) — отказ с причиной.
+     */
+    private static int voteReply(ServerPlayer player, VoteResult r, Component choice, String closedKey) {
+        switch (r) {
+            case ACCEPTED -> com.pwp.api.util.PlayerFeedback.info(player, "pwp_lobby.msg.cmd.voted_for", choice);
+            case CHANGED -> com.pwp.api.util.PlayerFeedback.info(player, "pwp_lobby.msg.cmd.vote_changed");
+            case SAME -> com.pwp.api.util.PlayerFeedback.info(player, "pwp_lobby.msg.cmd.vote_same");
+            case INVALID -> com.pwp.api.util.PlayerFeedback.deny(player, "pwp_lobby.msg.cmd.vote_invalid");
+            case CLOSED -> com.pwp.api.util.PlayerFeedback.deny(player, closedKey);
         }
-        com.pwp.api.util.PlayerFeedback.info(player, "pwp_lobby.msg.cmd.voted_for", choice);
-        return Command.SINGLE_SUCCESS;
+        return r == VoteResult.ACCEPTED || r == VoteResult.CHANGED ? Command.SINGLE_SUCCESS : 0;
     }
 
     /** Подпись варианта голосования за слой по id слоя или имени карты. */
@@ -1264,17 +1311,18 @@ public class LobbyMod {
         broadcastLobbyState();
     }
 
-    /** Голос за режим; null — принят, иначе ключ причины отказа. */
-    public static String voteMode(UUID playerUuid, String modeName) {
-        if (!modeVoteActive || modeVoteFinished) return "pwp_lobby.msg.cmd.mode_vote_inactive";
-        if (!Arrays.asList(MODE_NAMES).contains(modeName)) return "pwp_lobby.msg.cmd.vote_unknown";
-        if (modeName.equals(modeVotes.get(playerUuid))) return "pwp_lobby.msg.cmd.vote_same";
+    /** Голос за режим: принят, сменён, повтор, нет такого варианта, голосование закрыто. */
+    public static VoteResult voteMode(UUID playerUuid, String modeName) {
+        if (!modeVoteActive || modeVoteFinished) return VoteResult.CLOSED;
+        if (!Arrays.asList(MODE_NAMES).contains(modeName)) return VoteResult.INVALID;
+        String current = modeVotes.get(playerUuid);
+        if (modeName.equals(current)) return VoteResult.SAME;
         modeVotes.put(playerUuid, modeName);
         com.pwp.coreserver.metrics.FunnelEvents.record(playerUuid, com.pwp.api.progress.Funnel.Step.VOTE);
         noteVote(playerUuid);
         modeLastVoteAt = GameClock.realMillis();
         broadcastLobbyState();
-        return null;
+        return current == null ? VoteResult.ACCEPTED : VoteResult.CHANGED;
     }
 
     private static long modeLastVoteAt;

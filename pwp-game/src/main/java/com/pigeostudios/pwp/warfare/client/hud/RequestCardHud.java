@@ -63,6 +63,12 @@ public final class RequestCardHud {
                 title = Component.translatable("pwp_ui_game.request.invite", invite.squadName());
                 sub = Component.translatable("pwp_ui_game.request.invite_sub", invite.inviter(), invite.secondsLeft());
             }
+            case DUEL -> {
+                var duel = com.pigeostudios.pwp.warfare.client.ClientDuel.pending();
+                if (duel == null) return Rect.of(0, 0, 0, 0);
+                title = duelTitle(duel);
+                sub = duelSub(duel);
+            }
             case CMD_VOTE -> {
                 title = Component.translatable(K + "cmd", m.cmdCandidate);
                 sub = m.cmdSelf
@@ -75,6 +81,21 @@ public final class RequestCardHud {
             }
         }
         return draw(g, font, z, z.left(), title, sub, yes, no);
+    }
+
+    /** Заголовок карточки приглашения на дуэль: «Ник зовёт на дуэль · Комната». */
+    public static Component duelTitle(com.pigeostudios.pwp.warfare.client.ClientDuel.Pending d) {
+        return Component.translatable("gui.pwpwarfare.duel.request", d.from(), d.roomName());
+    }
+
+    /** Под заголовком: твоя роль против роли хозяина, до скольких побед, секунды на ответ. */
+    public static Component duelSub(com.pigeostudios.pwp.warfare.client.ClientDuel.Pending d) {
+        return Component.translatable(
+                "gui.pwpwarfare.duel.request_sub",
+                com.pigeostudios.pwp.warfare.network.KitAccess.displayName(d.kitB()),
+                com.pigeostudios.pwp.warfare.network.KitAccess.displayName(d.kitA()),
+                d.wins(),
+                d.secondsLeft());
     }
 
     /** Карточка в стеке {@code st} (слева в середине: от якоря средней группы). */

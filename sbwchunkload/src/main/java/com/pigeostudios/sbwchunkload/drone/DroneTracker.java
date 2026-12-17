@@ -5,9 +5,12 @@ import com.pigeostudios.sbwchunkload.config.ChunkLoadingConfig;
 import com.pigeostudios.sbwchunkload.corridor.ChunkRasterizer;
 import com.pigeostudios.sbwchunkload.ticket.ChunkTicketManager;
 import java.util.Arrays;
+import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
@@ -50,7 +53,15 @@ public final class DroneTracker {
      *  на земле до взлёта) не рвёт трек, а лежащая «тушка» не держит чанки. */
     private static final int GROUND_GRACE_UPDATES = 10;
 
+    /** Grace для дрона в воздухе, чей оператор вышел или мёртв: дольше, чем pwp-fpv ждёт до обрыва связи
+     *  (100 тиков), чтобы дрон успел упасть в прогруженных чанках; потом тикеты отпускаются. */
+    private static final int ORPHAN_GRACE_UPDATES = 30;
+
     private static final long[] EMPTY = new long[0];
+
+    /** Все живые дроны серверных миров (независимо от трека): ведётся Join/Leave, чтобы
+     *  страховочный скан не обходил все сущности уровня. */
+    private static final Set<Entity> ALL_DRONES = ConcurrentHashMap.newKeySet();
 
     /** entityId -> состояние дрона. */
     private static final ConcurrentMap<Integer, DroneTrackState> TRACKED = new ConcurrentHashMap<>();
@@ -64,11 +75,14 @@ public final class DroneTracker {
     }
 
     /** Мгновенная регистрация дрона при появлении в мире (Forge-событие, не миксин). */
-    @SubscribeEvent
+    // последним: вход, отменённый чужим слушателем, не регистрируем (иначе дрон навсегда в ALL_DRONES)
+    @SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.LOWEST)
     public static void onEntityJoinLevel(EntityJoinLevelEvent event) {
+        if (event.isCanceled()) return;
         if (!(event.getLevel() instanceof ServerLevel level)) return;
         Entity entity = event.getEntity();
         if (!(entity instanceof DroneEntity) || entity.level() != level) return;
+        ALL_DRONES.add(entity);
         register(entity, level);
     }
 
@@ -78,6 +92,7 @@ public final class DroneTracker {
         if (!(event.getLevel() instanceof ServerLevel)) return;
         Entity entity = event.getEntity();
         if (!(entity instanceof DroneEntity)) return;
+        ALL_DRONES.remove(entity);
         DroneTrackState state = TRACKED.remove(entity.getId());
         if (state != null) {
             release(state, entity.getServer() != null ? entity.getServer().getTickCount() : 0);
@@ -111,11 +126,7 @@ public final class DroneTracker {
             }
             return;
         }
-        if (tick % SCAN_INTERVAL_TICKS == 0) {
-            for (ServerLevel level : event.getServer().getAllLevels()) {
-                discover(level);
-            }
-        }
+        if (tick % SCAN_INTERVAL_TICKS == 0) discover();
         if (tick % ChunkLoadingConfig.DRONE_INTERVAL.get() != 0) return;
 
         TRACKED.entrySet().removeIf(entry -> {
@@ -126,9 +137,12 @@ public final class DroneTracker {
                 release(state, tick);
                 return true;
             }
-            // Контролируемый дрон трекается всегда; бесхозный на земле — только grace.
-            if (entity.onGround() && !isControlled(entity)) {
-                if (state.groundTicks() >= GROUND_GRACE_UPDATES) {
+            // Контролируемый дрон трекается всегда; бесхозный на земле или брошенный оператором — только grace.
+            boolean controlled = isControlled(entity);
+            boolean orphan = !controlled && isOrphan(entity);
+            if (!controlled && (entity.onGround() || orphan)) {
+                int grace = entity.onGround() ? GROUND_GRACE_UPDATES : ORPHAN_GRACE_UPDATES;
+                if (state.groundTicks() >= grace) {
                     release(state, tick);
                     return true;
                 }
@@ -141,15 +155,20 @@ public final class DroneTracker {
         });
     }
 
-    /** Страховочный скан: дроны в воздухе, ещё не в треке (например, взлёт после grace). */
-    private static void discover(ServerLevel level) {
+    /** Страховочный скан: дроны в воздухе, ещё не в треке (например, взлёт после grace). Идёт по набору
+     *  дронов из Join/Leave, а не по всем сущностям уровня. */
+    private static void discover() {
         int limit = ChunkLoadingConfig.MAX_TRACKED_DRONES.get();
         if (TRACKED.size() >= limit) return;
-        for (Entity entity : level.getEntities().getAll()) {
+        for (Entity entity : ALL_DRONES) {
             if (TRACKED.size() >= limit) return;
-            if (entity instanceof DroneEntity
-                    && !entity.isRemoved()
+            if (entity.isRemoved()) {
+                ALL_DRONES.remove(entity);
+                continue;
+            }
+            if (entity.level() instanceof ServerLevel level
                     && (!entity.onGround() || isControlled(entity))
+                    && !isOrphan(entity)
                     && !TRACKED.containsKey(entity.getId())) {
                 register(entity, level);
             }
@@ -172,13 +191,30 @@ public final class DroneTracker {
         state.setHeld(ChunkTicketManager.of(level).applyCorridor(level, state.held(), corridor, tick));
     }
 
-    /** Дрон под активным управлением (монитор привязан, CONTROLLER заполнен). */
+    /** Дрон под управлением: CONTROLLER — игрок, и он в сети и жив (вышедший/мёртвый оператор чанки не держит). */
     private static boolean isControlled(Entity entity) {
-        if (entity instanceof DroneEntity de) {
-            String c = de.getEntityData().get(DroneEntity.CONTROLLER);
-            return c != null && !c.isEmpty() && !c.equals("undefined") && !c.equals("none");
+        UUID id = controllerId(entity);
+        if (id == null || entity.getServer() == null) return false;
+        ServerPlayer operator = entity.getServer().getPlayerList().getPlayer(id);
+        return operator != null && operator.isAlive();
+    }
+
+    /** CONTROLLER указывает на игрока, но того нет в сети или он мёртв — дрон брошен. */
+    private static boolean isOrphan(Entity entity) {
+        return controllerId(entity) != null && !isControlled(entity);
+    }
+
+    /** UUID игрока из {@link DroneEntity#CONTROLLER}; {@code null} — «none»/«undefined»/пусто. */
+    private static UUID controllerId(Entity entity) {
+        if (!(entity instanceof DroneEntity de)) return null;
+        String c = de.getEntityData().get(DroneEntity.CONTROLLER);
+        if (c == null || c.length() != 36) return null;
+        try {
+            return UUID.fromString(c);
+        } catch (IllegalArgumentException e) {
+            LOGGER.debug("[sbwchunkload] drone #{}: controller is not a UUID: {}", entity.getId(), c);
+            return null;
         }
-        return false;
     }
 
     private static void release(DroneTrackState state, int tick) {

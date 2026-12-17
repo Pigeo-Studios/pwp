@@ -10,13 +10,13 @@ import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 import net.minecraftforge.event.TickEvent.ClientTickEvent;
 import net.minecraftforge.event.TickEvent.Phase;
 import org.jetbrains.annotations.NotNull;
+import ru.lavafrai.uncomplicatedfpv.client.ClientDroneIndex;
 import ru.lavafrai.uncomplicatedfpv.entity.AddonDroneEntity;
 
 /** Звук моторов чужих дронов снаружи (свой управляемый — изнутри, см. {@code AddonDroneEntity.ClientAudio}). */
@@ -39,8 +39,7 @@ public final class AddonDroneExteriorSoundHandler {
         long now = level.getGameTime();
         String controlledId = controlledDroneId(mc);
         SEEN.clear();
-        for (Entity entity : level.entitiesForRendering()) {
-            if (!(entity instanceof AddonDroneEntity drone)) continue;
+        for (AddonDroneEntity drone : ClientDroneIndex.drones()) {
             if (drone.isRemoved()
                     || !drone.isAlive()
                     || drone.onGround()

@@ -88,6 +88,8 @@ public class RoleChangeScreen extends Screen {
     private boolean preview;
     /** Тест-стенд: пункт, наведённый «как будто мышью», пока мышь не двигали. */
     private int previewHover = -1;
+    /** Первый показ уже был (анимация открытия и запрос ролей). */
+    private boolean shown;
 
     /** @param paid источник платит боеприпасами (ФОБ, ящик, машина с запасом) — в карточке цена роли */
     public RoleChangeScreen(RoleSource.Kind source, boolean paid) {
@@ -110,6 +112,9 @@ public class RoleChangeScreen extends Screen {
     @Override
     protected void init() {
         super.init();
+        // init зовётся и на ресайз: анимация открытия и запрос ролей — только при первом показе
+        if (shown) return;
+        shown = true;
         open.snap(0F);
         open.to(1F);
         if (!preview) PacketHandler.INSTANCE.sendToServer(new PacketRequestKitMenu());

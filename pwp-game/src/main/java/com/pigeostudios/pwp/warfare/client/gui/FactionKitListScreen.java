@@ -12,6 +12,7 @@ import com.pigeostudios.pwp.warfare.network.PacketOpenFactionKitEditor;
 import com.pwp.coreclient.network.data.DataRequest;
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 /**
@@ -26,13 +27,17 @@ public class FactionKitListScreen extends CardGridScreen {
     private boolean requested;
 
     public FactionKitListScreen(String faction) {
-        super(Component.translatable("gui.pwpwarfare.faction_kit_list.title_format", faction.toUpperCase()));
+        this(faction, null);
+    }
+
+    public FactionKitListScreen(String faction, Screen parent) {
+        super(Component.translatable("gui.pwpwarfare.faction_kit_list.title_format", faction.toUpperCase()), parent);
         this.faction = faction;
     }
 
+    /** При открытии и при возврате из редактора кита — свежий список; ресайз запрос не повторяет. */
     @Override
-    protected void init() {
-        super.init();
+    protected void onShown() {
         ClientData.factionKitsData = null;
         requested = true;
         com.pwp.coreclient.network.PacketHandler.INSTANCE.sendToServer(
@@ -76,10 +81,10 @@ public class FactionKitListScreen extends CardGridScreen {
     protected List<Card> cards() {
         List<Card> out = new ArrayList<>();
         for (String kitName : kitNames) {
-            out.add(Card.of(
-                            kitName,
-                            Component.literal(DeployData.getDisplayName(kitName)),
-                            () -> PacketHandler.INSTANCE.sendToServer(new PacketOpenFactionKitEditor(faction, kitName)))
+            out.add(Card.of(kitName, Component.literal(DeployData.getDisplayName(kitName)), () -> {
+                        KitEditorScreen.returnTo(this);
+                        PacketHandler.INSTANCE.sendToServer(new PacketOpenFactionKitEditor(faction, kitName));
+                    })
                     .image(KitListScreen.kitIcon(kitName), 1F)
                     .icon(WarfareIcon.PERSON));
         }

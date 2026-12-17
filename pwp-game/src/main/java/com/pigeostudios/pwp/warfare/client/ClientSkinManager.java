@@ -52,10 +52,6 @@ public class ClientSkinManager {
         applySkinNow(playerUUID);
     }
 
-    public static void clearPlayer(UUID playerUUID) {
-        skinAssignments.remove(playerUUID);
-    }
-
     public static void applySkinNow(UUID playerUUID) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;

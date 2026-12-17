@@ -270,7 +270,7 @@ public final class StaffController {
         return by == null || by.isBlank() ? "api-key" : "key:" + StaffRepository.clip(by, 32);
     }
 
-    static String actorName(Context ctx, String by) {
+    public static String actorName(Context ctx, String by) {
         String uuid = adminUuid(ctx);
         if (uuid != null) return nameOf(uuid);
         return by == null ? "" : StaffRepository.clip(by, 32);

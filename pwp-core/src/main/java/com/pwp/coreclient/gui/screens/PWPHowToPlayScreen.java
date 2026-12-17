@@ -6,6 +6,7 @@ import com.pwp.coreclient.ui.UIButton;
 import com.pwp.coreclient.ui.UIDraw;
 import com.pwp.coreclient.ui.UIIcon;
 import com.pwp.coreclient.ui.UILayer;
+import com.pwp.coreclient.ui.UINav;
 import com.pwp.coreclient.ui.UIScrollArea;
 import com.pwp.coreclient.ui.layout.Fit;
 import com.pwp.coreclient.ui.layout.Flow;
@@ -143,7 +144,7 @@ public class PWPHowToPlayScreen extends Screen {
                         .style(UIButton.Style.DARK)
                         .icon(UIIcon.KEYBOARD))
                 .setBounds(Rect.of(v[1].x(), v[1].y(), bw, v[1].h()));
-        layer.add(new UIButton(Component.translatable("pwp_core.ui_settings.done"), this::onClose)
+        layer.add(new UIButton(UINav.backLabel(parent), this::onClose)
                         .style(UIButton.Style.ACCENT)
                         .icon(UIIcon.CHECK))
                 .setBounds(Rect.of(v[1].right() - bw, v[1].y(), bw, v[1].h()));

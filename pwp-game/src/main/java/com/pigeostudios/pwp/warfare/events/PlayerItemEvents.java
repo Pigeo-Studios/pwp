@@ -167,9 +167,10 @@ public final class PlayerItemEvents {
                 ServerPlayer player = (ServerPlayer) event.player;
                 Entity vehicle = player.getVehicle();
                 if (vehicle == null) {
-                    WarfareData.of(player).remove(WarfareKeys.DRIVE_KICK_TIMER);
-                    WarfareData.of(player).remove(WarfareKeys.BOARDING_GRACE);
-                    WarfareData.of(player).remove(WarfareKeys.LAST_VEHICLE_ID);
+                    WarfareData pd = WarfareData.of(player);
+                    if (pd.contains(WarfareKeys.DRIVE_KICK_TIMER)) pd.remove(WarfareKeys.DRIVE_KICK_TIMER);
+                    if (pd.contains(WarfareKeys.BOARDING_GRACE)) pd.remove(WarfareKeys.BOARDING_GRACE);
+                    if (pd.contains(WarfareKeys.LAST_VEHICLE_ID)) pd.remove(WarfareKeys.LAST_VEHICLE_ID);
                 } else {
                     int lastVehicleId = WarfareData.of(player).getInt(WarfareKeys.LAST_VEHICLE_ID);
                     if (lastVehicleId != vehicle.getId()) {
@@ -299,7 +300,21 @@ public final class PlayerItemEvents {
             if (WarfareData.of(entity).contains(WarfareKeys.VEHICLE_TEAM)) {
                 team = WarfareData.of(entity).getString(WarfareKeys.VEHICLE_TEAM);
             } else {
-                Player owner = serverLevel.getNearestPlayer(entity, 10.0);
+                // владелец — из самой мины SBW (OwnableEntity, NBT «Owner»), а не ближайший игрок: перезагрузка чанка
+                // не переназначает мину тому, кто случайно стоит рядом. Без владельца — ближайший живой боец (не
+                // наблюдатель/креатив). Команда пишется в мину один раз.
+                Player owner;
+                if (entity instanceof net.minecraft.world.entity.OwnableEntity ownable
+                        && ownable.getOwnerUUID() != null) {
+                    owner = serverLevel.getServer().getPlayerList().getPlayer(ownable.getOwnerUUID());
+                } else {
+                    owner = serverLevel.getNearestPlayer(
+                            entity.getX(),
+                            entity.getY(),
+                            entity.getZ(),
+                            10.0,
+                            net.minecraft.world.entity.EntitySelector.NO_CREATIVE_OR_SPECTATOR);
+                }
                 if (owner != null && owner.getTeam() != null) {
                     team = owner.getTeam().getName().toUpperCase();
                     WarfareData.of(entity).putString(WarfareKeys.VEHICLE_TEAM, team);

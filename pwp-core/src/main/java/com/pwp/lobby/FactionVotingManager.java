@@ -23,6 +23,12 @@ public class FactionVotingManager {
     private static com.pwp.api.lobby.SideVote.Columns columns = com.pwp.api.lobby.SideVote.columns(List.of());
     private static final Map<UUID, String[]> votes = new HashMap<>();
 
+    /** Снять голос вышедшего игрока, пока голосование идёт. true — голос был; состояние рассылает вызывающий. */
+    public static boolean removeVote(UUID uuid) {
+        if (!active || finished) return false;
+        return votes.remove(uuid) != null;
+    }
+
     public static boolean hasVoted(java.util.UUID uuid) {
         return votes.containsKey(uuid);
     }
@@ -73,28 +79,21 @@ public class FactionVotingManager {
                 LobbyMod.lobbyKey());
     }
 
-    /** Голос за стороны; null — принят, иначе ключ причины отказа. */
-    public static String vote(UUID uuid, String blueFaction, String redFaction) {
-        if (!active || finished) return "pwp_lobby.msg.cmd.faction_vote_inactive";
-        if (!columns.valid(blueFaction, redFaction)) return "pwp_lobby.msg.cmd.vote_unknown";
-        String[] current = votes.get(uuid);
-        if (current != null && current[0].equals(blueFaction) && current[1].equals(redFaction)) {
-            return "pwp_lobby.msg.cmd.vote_same";
-        }
+    /** Голос за стороны: принят, сменён, повтор, нет такого варианта, голосование закрыто. */
+    public static VoteResult vote(UUID uuid, String blueFaction, String redFaction) {
+        if (!active || finished) return VoteResult.CLOSED;
+        if (!columns.valid(blueFaction, redFaction)) return VoteResult.INVALID;
+        String[] prev = votes.get(uuid);
+        if (prev != null && prev[0].equals(blueFaction) && prev[1].equals(redFaction)) return VoteResult.SAME;
         votes.put(uuid, new String[] {blueFaction, redFaction});
         com.pwp.coreserver.metrics.FunnelEvents.record(uuid, com.pwp.api.progress.Funnel.Step.VOTE);
         LobbyMod.noteVote(uuid);
         lastVoteAt = GameClock.realMillis();
         LobbyMod.broadcastLobbyState();
-        return null;
+        return prev == null ? VoteResult.ACCEPTED : VoteResult.CHANGED;
     }
 
     private static long lastVoteAt;
-
-    /** Игрок вышел из лобби — его голос не в счёт. */
-    public static void removeVoter(UUID uuid) {
-        if (votes.remove(uuid) != null && active) LobbyMod.broadcastLobbyState();
-    }
 
     public static void tick() {
         if (!active || finished) return;

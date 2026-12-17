@@ -41,12 +41,33 @@ public class PacketVehicleDriveRequest {
         ctx.get().setPacketHandled(true);
     }
 
+    /** Дальше — не машина «перед тобой» (как {@code VehicleActionService.MAX_DIST}). */
+    private static final double REACH = 8.0;
+
+    /** Новый запрос лидеру — не чаще раза в 10 с на игрока (в памяти, тики сервера: «до»). */
+    private static final long REQUEST_COOLDOWN_TICKS = 200;
+
+    private static final java.util.Map<java.util.UUID, Long> REQUEST_UNTIL = new java.util.HashMap<>();
+
     public static void handleRequest(ServerPlayer player, int vehicleId) {
         ServerLevel level = player.serverLevel();
         Entity vehicle = level.getEntity(vehicleId);
         if (vehicle == null) return;
         if (!WarfareData.of(vehicle).contains(WarfareKeys.VEHICLE_TEAM)) return;
         if (com.pigeostudios.pwp.warfare.server.Emplacements.is(vehicle)) return;
+        // своя машина и рядом (или уже в ней): чужую и далёкую лидеру не предлагаем
+        String vTeam = WarfareData.of(vehicle).getString(WarfareKeys.VEHICLE_TEAM);
+        boolean ownOrNeutral = vTeam.isEmpty()
+                || com.pigeostudios.pwp.warfare.util.Teams.NEUTRAL.equalsIgnoreCase(vTeam)
+                || (player.getTeam() != null && player.getTeam().getName().equalsIgnoreCase(vTeam));
+        if (!ownOrNeutral) {
+            PlayerFeedback.deny(player, "pwpwarfare.msg.vehicle.enemy");
+            return;
+        }
+        if (player.getVehicle() != vehicle && player.distanceTo(vehicle) > REACH) {
+            PlayerFeedback.deny(player, "pwpwarfare.vehicle_menu.error.far");
+            return;
+        }
 
         String vType = WarfareData.of(vehicle).getString(WarfareKeys.VEHICLE_TYPE);
         if (!com.pigeostudios.pwp.warfare.vehicles.CrewRules.isSpecialist(vType)) return;
@@ -96,6 +117,16 @@ public class PacketVehicleDriveRequest {
             PlayerFeedback.deny(player, "pwpwarfare.msg.drive.leader_offline");
             return;
         }
+
+        // кулдаун на сам запрос (не только после отказа лидера): чат лидера не заспамить
+        long now = GameClock.serverTicks(level.getServer());
+        Long until = REQUEST_UNTIL.get(player.getUUID());
+        if (until != null && until > now) {
+            PlayerFeedback.deny(player, "pwpwarfare.msg.vehicle.request_cooldown", (until - now + 19) / 20L);
+            return;
+        }
+        if (REQUEST_UNTIL.size() > 256) REQUEST_UNTIL.values().removeIf(t -> t <= now);
+        REQUEST_UNTIL.put(player.getUUID(), now + REQUEST_COOLDOWN_TICKS);
 
         Component approveCmd = Component.translatable("pwpwarfare.msg.drive.approve_button")
                 .withStyle(style -> style.withColor(ChatFormatting.GREEN)

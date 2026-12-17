@@ -278,9 +278,19 @@ public class VehicleStationBlockEntity extends BlockEntity {
         AABB area = new AABB(pos).inflate(10.0);
         List<Player> nearbyPlayers = level.getEntitiesOfClass(Player.class, area);
 
+        // Машина — один раз за шаг, сколько бы её экипажа ни стояло рядом (раньше чинилась и пополнялась ×N);
+        // плашку видит каждый член экипажа.
+        java.util.Map<Entity, List<Player>> crews = new java.util.LinkedHashMap<>();
         for (Player p : nearbyPlayers) {
-            Entity vehicle = p.getVehicle();
-            if (vehicle == null || com.pigeostudios.pwp.warfare.events.VehicleLossEvents.isWreck(vehicle)) {
+            if (p.getVehicle() == null) continue;
+            crews.computeIfAbsent(p.getRootVehicle(), v -> new java.util.ArrayList<>())
+                    .add(p);
+        }
+
+        for (java.util.Map.Entry<Entity, List<Player>> crewEntry : crews.entrySet()) {
+            Entity vehicle = crewEntry.getKey();
+            List<Player> crew = crewEntry.getValue();
+            if (com.pigeostudios.pwp.warfare.events.VehicleLossEvents.isWreck(vehicle)) {
                 continue; // остов не чинится и не пополняется
             }
 
@@ -298,19 +308,19 @@ public class VehicleStationBlockEntity extends BlockEntity {
 
             if (vTeam == null || vTeam.isBlank()) {
                 sendActionBar(
-                        p, Component.translatable("pwpwarfare.message.station_no_vehicle_team"), ChatFormatting.RED);
+                        crew, Component.translatable("pwpwarfare.message.station_no_vehicle_team"), ChatFormatting.RED);
                 continue;
             }
 
             vTeam = vTeam.trim();
             if (!stationHasTeam) {
-                sendActionBar(p, Component.translatable("pwpwarfare.message.station_no_team"), ChatFormatting.RED);
+                sendActionBar(crew, Component.translatable("pwpwarfare.message.station_no_team"), ChatFormatting.RED);
                 continue;
             }
 
             if (!vTeam.equalsIgnoreCase(entity.teamOwner)) {
                 sendActionBar(
-                        p,
+                        crew,
                         Component.translatable("pwpwarfare.message.station_wrong_team", entity.teamOwner),
                         ChatFormatting.RED);
                 continue;
@@ -322,7 +332,7 @@ public class VehicleStationBlockEntity extends BlockEntity {
                     : nearestHub(level, pos, entity.teamOwner);
             boolean free = pool == null && com.pigeostudios.pwp.warfare.events.MainZoneFireGuard.inAnyMainZone(vehicle);
             if (pool == null && !free) {
-                sendActionBar(p, Component.translatable("pwpwarfare.message.station_no_fob"), ChatFormatting.RED);
+                sendActionBar(crew, Component.translatable("pwpwarfare.message.station_no_fob"), ChatFormatting.RED);
                 continue;
             }
             boolean repaired = repair(vehicle, pool, free);
@@ -333,7 +343,7 @@ public class VehicleStationBlockEntity extends BlockEntity {
             boolean canRearm = free || pool.getAmmo() >= REARM_STEP_COST;
             if (!canRearm) {
                 sendActionBar(
-                        p,
+                        crew,
                         Component.translatable(
                                 repaired
                                         ? "pwpwarfare.message.station_repairing"
@@ -389,24 +399,25 @@ public class VehicleStationBlockEntity extends BlockEntity {
             if (shownMax != -1) {
                 if (shownCurrent < shownMax) {
                     sendActionBar(
-                            p,
+                            crew,
                             Component.translatable("pwpwarfare.message.station_resupplying", shownCurrent, shownMax),
                             ChatFormatting.YELLOW);
                     continue;
                 }
-                sendActionBar(p, Component.translatable("pwpwarfare.message.station_ammo_full"), ChatFormatting.GREEN);
+                sendActionBar(
+                        crew, Component.translatable("pwpwarfare.message.station_ammo_full"), ChatFormatting.GREEN);
                 continue;
             }
 
             if (didAmmoUpdate || repairedMags[0] || repaired) {
                 sendActionBar(
-                        p,
+                        crew,
                         Component.translatable("pwpwarfare.message.station_resupplying_generic"),
                         ChatFormatting.YELLOW);
                 continue;
             }
 
-            sendActionBar(p, Component.translatable("pwpwarfare.message.station_ammo_full"), ChatFormatting.GREEN);
+            sendActionBar(crew, Component.translatable("pwpwarfare.message.station_ammo_full"), ChatFormatting.GREEN);
         }
     }
 
@@ -561,24 +572,10 @@ public class VehicleStationBlockEntity extends BlockEntity {
         if (this.dismantleMultiplier >= 1.0F)
             com.pigeostudios.pwp.warfare.stats.BuildCredit.dismantledByOwnTeam(level, pos);
         if (this.dismantleMultiplier >= 1.0F && level instanceof ServerLevel serverLevel) {
-            WarfareWorldData data = WarfareWorldData.get(serverLevel);
-            BlockPos nearestHub = null;
-            double nearestDist = Double.MAX_VALUE;
-
-            for (WarfareWorldData.HubInfo h : data.structures.hubs) {
-                if (h.team.equalsIgnoreCase(this.teamOwner)
-                        && level.getBlockEntity(h.pos) instanceof HubBlockEntity hub) {
-                    double dist = h.pos.distSqr(pos);
-                    if (dist < nearestDist) {
-                        nearestDist = dist;
-                        nearestHub = h.pos;
-                    }
-                }
-            }
-
-            if (nearestHub != null && level.getBlockEntity(nearestHub) instanceof HubBlockEntity hub) {
-                hub.addMaterials(this.dismantleRefund());
-            }
+            // возврат — только построенному ФОБу своей команды в радиусе стройки и в том же измерении, иначе никуда
+            HubBlockEntity hub =
+                    com.pigeostudios.pwp.warfare.server.LogisticsService.nearbyFob(serverLevel, pos, this.teamOwner);
+            if (hub != null) hub.addMaterials(this.dismantleRefund());
         }
 
         level.destroyBlock(pos, false);
@@ -586,6 +583,11 @@ public class VehicleStationBlockEntity extends BlockEntity {
 
     private static void sendActionBar(Player player, Component msg, ChatFormatting color) {
         player.displayClientMessage(msg.copy().withStyle(color), true);
+    }
+
+    /** Плашка всему экипажу машины у станции. */
+    private static void sendActionBar(List<Player> crew, Component msg, ChatFormatting color) {
+        for (Player player : crew) sendActionBar(player, msg, color);
     }
 
     private void handleSoundClient() {

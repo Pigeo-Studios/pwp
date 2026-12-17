@@ -23,6 +23,11 @@ public interface LobbyTabView {
         return false;
     }
 
+    /** Клавиша, пока вкладка открыта и поле ввода без фокуса; true — обработана. */
+    default boolean keyPressed(int key, int scan, int mods) {
+        return false;
+    }
+
     /** Вкладку только что показали (сброс анимации входа). */
     default void onShow() {}
 }

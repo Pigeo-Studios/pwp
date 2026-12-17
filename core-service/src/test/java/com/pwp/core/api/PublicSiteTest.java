@@ -9,7 +9,8 @@ import org.junit.jupiter.api.Test;
 
 /** Публичные ссылки сайта: только эти поля и только http(s)-ссылки. */
 class PublicSiteTest {
-    private static final Set<String> KEYS = Set.of("launcherUrl", "discordUrl", "telegramUrl", "botUrl", "schedule");
+    private static final Set<String> KEYS = Set.of(
+            "launcherUrl", "discordUrl", "telegramUrl", "botUrl", "supportUrl", "schedule");
 
     @Test
     void onlyPublicFields() {
@@ -17,6 +18,7 @@ class PublicSiteTest {
         assertEquals(KEYS, m.keySet(), "ничего, кроме ссылок и расписания");
         assertEquals("https://t.me/PROJECTWARFAREPIGEO", m.get("telegramUrl"));
         assertEquals("", m.get("botUrl"), "бота вписывает владелец");
+        assertEquals("", m.get("supportUrl"), "сервис сбора вписывает владелец (docs/SUPPORT.md)");
         assertEquals(KEYS, PublicController.siteInfo(null).keySet(), "без секции site — значения по умолчанию");
     }
 

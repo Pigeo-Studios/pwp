@@ -6,7 +6,7 @@
 **Подробно по двум самым сложным местам и по «видно, но не открывали»:**
 [SQUAD_KIT_MENU.md](SQUAD_KIT_MENU.md) (роль, ствол, боец) · [SQUAD_MAP_DETAIL.md](SQUAD_MAP_DETAIL.md) (карта) ·
 [SQUAD_VISIBLE.md](SQUAD_VISIBLE.md) (всё, что попало в кадр, но куда не заходили) ·
-[SQUAD_BUILD_LOGISTICS.md](SQUAD_BUILD_LOGISTICS.md) (постройки и логистика) · [SQUAD_GAPS.md](SQUAD_GAPS.md) (что могли забыть) ·
+[SQUAD_BUILD_LOGISTICS.md](SQUAD_BUILD_LOGISTICS.md) (постройки и логистика) · [SQUAD_GAPS_2026_12.md](SQUAD_GAPS_2026_12.md) (что могли забыть) ·
 [UI_STYLE.md](UI_STYLE.md) (токены стиля, измеренные цвета) · [SQUAD_BUTTONS.md](SQUAD_BUTTONS.md) (все кнопки Squad по экранам) ·
 [SQUAD_KNOWLEDGE.md](SQUAD_KNOWLEDGE.md) (всё, что известно о Squad, с пометкой надёжности и глоссарием).
 

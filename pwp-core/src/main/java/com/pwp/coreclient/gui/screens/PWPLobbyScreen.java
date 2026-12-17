@@ -265,6 +265,15 @@ public class PWPLobbyScreen extends Screen {
     }
 
     /**
+     * Выход с сервера: забыть фазы прошлого лобби. Иначе номер фазы, закрытой на прошлом сервере, глушил
+     * автопоказ меню в той же фазе после переподключения.
+     */
+    public static void resetSession() {
+        closedPhase = -1;
+        lastSeenPhase = -1;
+    }
+
+    /**
      * Открыть лобби явно (клавиша «Меню лобби», кнопка в паузе, старт голосования) с
      * последним состоянием из {@link LobbyStatePacket}; снимает «игрок закрыл в этой фазе».
      */
@@ -277,6 +286,9 @@ public class PWPLobbyScreen extends Screen {
 
     @Override
     public boolean keyPressed(int key, int scan, int mod) {
+        // клавиши вкладки (цифры 1–9 в голосовании) — если не печатаем в поле ввода
+        if (!(getFocused() instanceof net.minecraft.client.gui.components.EditBox) && view().keyPressed(key, scan, mod))
+            return true;
         // та же клавиша «Меню лобби» закрывает экран (если не печатаем в поле ввода)
         if (!preview
                 && com.pwp.coreclient.lobby.LobbyHud.LOBBY_KEY.matches(key, scan)
@@ -289,13 +301,6 @@ public class PWPLobbyScreen extends Screen {
 
     private boolean isMinecraftScreenInvalid() {
         return Minecraft.getInstance().screen != this;
-    }
-
-    public static void resetInstance() {
-        instance = null;
-        imageCache.clear();
-        lastSeenPhase = -1;
-        closedPhase = -1;
     }
 
     public static ResourceLocation getTexture(String mapName, String worldPath, String prefix) {

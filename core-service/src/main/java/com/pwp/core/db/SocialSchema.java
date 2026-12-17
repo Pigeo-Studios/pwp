@@ -200,6 +200,30 @@ public final class SocialSchema {
                     + "INDEX idx_clan_challenges_from (from_clan, status), "
                     + "INDEX idx_clan_challenges_to (to_clan, status), "
                     + "INDEX idx_clan_challenges_t (tournament_id))",
+            // активность бойцов (ClanActivity): засчитанный матч человека; хранится KEEP_MS, чистит ClanProgress
+            "CREATE TABLE IF NOT EXISTS clan_member_matches ("
+                    + "uuid VARCHAR(36) NOT NULL, "
+                    + "match_id BIGINT NOT NULL, "
+                    + "created_at BIGINT NOT NULL, "
+                    + "PRIMARY KEY (uuid, match_id), "
+                    + "INDEX idx_cmm_time (created_at))",
+            // опыт клана с матчей за неделю (недельный потолок ClanLevels.weekMatchCap)
+            "CREATE TABLE IF NOT EXISTS clan_week_xp ("
+                    + "clan_id BIGINT NOT NULL, "
+                    + "week VARCHAR(10) NOT NULL, "
+                    + "match_xp INT NOT NULL DEFAULT 0, "
+                    + "PRIMARY KEY (clan_id, week))",
+            // контракт клана недели (ClanContracts): снимок активных на неделю, выбор, оплаченная ступень;
+            // прогресс вариантов — в clan_quest_progress (kind = вид контракта)
+            "CREATE TABLE IF NOT EXISTS clan_contracts ("
+                    + "clan_id BIGINT NOT NULL, "
+                    + "week VARCHAR(10) NOT NULL, "
+                    + "active INT NOT NULL DEFAULT 0, "
+                    + "kind VARCHAR(16) NOT NULL DEFAULT '', "
+                    + "chosen_by VARCHAR(32) NOT NULL DEFAULT '', "
+                    + "chosen_at BIGINT NOT NULL DEFAULT 0, "
+                    + "paid TINYINT NOT NULL DEFAULT 0, "
+                    + "PRIMARY KEY (clan_id, week))",
             // приватность игрока (Privacy.Settings.encode): нет строки — всё по умолчанию
             "CREATE TABLE IF NOT EXISTS player_privacy ("
                     + "uuid VARCHAR(36) PRIMARY KEY, "
@@ -236,7 +260,10 @@ public final class SocialSchema {
             // откуда ЛС (волна 3Б): '' — игра, site — сайт, launcher — лаунчер
             "ALTER TABLE direct_messages ADD COLUMN source VARCHAR(8) NOT NULL DEFAULT ''",
             // приватность клана (Privacy.clanRoster): 0 — состав и события всем, 1 — только бойцам клана
-            "ALTER TABLE clans ADD COLUMN roster_privacy TINYINT NOT NULL DEFAULT 0"
+            "ALTER TABLE clans ADD COLUMN roster_privacy TINYINT NOT NULL DEFAULT 0",
+            // престиж после последнего уровня (ClanLevels.stars) и «вызов изменил рейтинг» (ChallengeRules.rated)
+            "ALTER TABLE clans ADD COLUMN prestige_xp BIGINT NOT NULL DEFAULT 0",
+            "ALTER TABLE clan_challenges ADD COLUMN rated TINYINT NOT NULL DEFAULT 0"
         };
     }
 }

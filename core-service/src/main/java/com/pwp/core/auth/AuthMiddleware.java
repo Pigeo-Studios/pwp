@@ -39,7 +39,6 @@ public class AuthMiddleware {
         "/api/v1/auth/verify-2fa",
         "/api/v1/launcher/version",
         "/api/v1/launcher/manifest",
-        "/api/v1/launcher/logs",
         "/api/v1/launcher/anticheat/artifact/",
         "/api/v1/launcher/p5/",
         "/api/v1/admin/",
@@ -117,11 +116,8 @@ public class AuthMiddleware {
         }
 
         // Public endpoints — no auth required (rate limit only)
-        // публичные пути с записью или памятью на каждый запрос — с лимитом по IP (логи лаунчера писали БД без
-        // предела, join authlib растил кэш)
-        if (path.startsWith("/api/v1/launcher/logs") && !checkIpRateLimit("logs:" + ClientIp.group(ctx), 20)) {
-            throw new TooManyRequestsResponse("Rate limit exceeded");
-        }
+        // authlib ограничивает свой before-обработчик (authlib), он не под /api/*. Логи лаунчер в core не шлёт:
+        // игрок копирует их и сам присылает в Discord/Telegram
         for (String p : PUBLIC_PATHS) {
             if (path.startsWith(p)) return;
         }

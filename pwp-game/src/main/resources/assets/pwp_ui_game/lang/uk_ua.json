@@ -108,6 +108,7 @@
   "gui.pwpwarfare.keyhelp.squad_list": "Список загону на екрані",
   "pwp_ui_game.downed.tip.give_up": "До відродження, без підйому. Натисніть ще раз (3 с)",
   "pwp_ui_game.downed.tip.call_medic": "Медики побачать, де ви. Повтор через 15 с",
+  "pwp_ui_game.downed.tip.give_up_hold": "Або утримуйте %s 1 с",
   "pwp_ui_game.team_select.next": "Далі",
   "pwp_ui_game.team_select.next_tip": "Вступити в команду «%s»",
   "pwp_ui_game.team_select.next_need": "Оберіть сторону",
@@ -115,6 +116,7 @@
   "pwp_ui_game.team_select.starts_in": "До старту: %s",
   "pwp_ui_game.team_select.full_counts": "«%1$s»: %2$s, «%3$s»: %4$s. Оберіть іншу або «Авто»",
   "pwp_ui_game.team_select.card_tip": "Клац — обрати, подвійний клац або %s — вступити",
+  "pwp_ui_game.team_select.keys": "← → — вибір · %s — підтвердити",
   "pwp_ui_game.victory.tab.summary": "Підсумок",
   "pwp_ui_game.victory.tab.contribution": "Внесок і прогрес",
   "pwp_ui_game.victory.lobby_in": "Лобі через %s",
@@ -123,5 +125,14 @@
   "pwp_ui_game.victory.my_score": "Твої очки: %s",
   "pwp_ui_game.victory.side_won": "Перемога",
   "pwp_ui_game.victory.side_lost": "Поразка",
-  "pwp_ui_game.victory.continue_tip": "Перехід у лобі за таймером (Esc — те саме)"
+  "pwp_ui_game.victory.continue_tip": "Перехід у лобі за таймером (Esc — те саме)",
+  "pwp_ui_game.victory.squad.title": "Твій загін",
+  "pwp_ui_game.victory.squad.invite": "Покликати загін у паті",
+  "pwp_ui_game.victory.squad.invite_tip": "У лобі їм одразу прийдуть запрошення до твоєї паті",
+  "pwp_ui_game.victory.squad.armed": "Покличемо в лобі",
+  "pwp_ui_game.victory.tip.praise": "Чудовий бій — так тримати!",
+  "pwp_ui_game.victory.tip.join_squad": "Вступай до загону: там ралі, лідер і рація",
+  "pwp_ui_game.victory.tip.revive": "Піднімай товаришів бинтом — будь-хто може",
+  "pwp_ui_game.victory.tip.objective": "Заходь на точку — так команда отримує тікети",
+  "pwp_ui_game.victory.tip.stick_together": "Тримайся загону — сам гинеш частіше"
 }

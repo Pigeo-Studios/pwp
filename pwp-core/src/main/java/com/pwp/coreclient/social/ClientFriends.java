@@ -121,6 +121,13 @@ public final class ClientFriends {
         version++;
     }
 
+    /** Выход с сервера: друзья и переписка — заново с нового сервера (другой аккаунт не видит чужого). */
+    public static void reset() {
+        state = EMPTY;
+        chat = new Chat("", List.of());
+        version++;
+    }
+
     public static void request() {
         if (Minecraft.getInstance().getConnection() == null) return;
         PacketHandler.INSTANCE.sendToServer(new DataRequest(TYPE, ""));

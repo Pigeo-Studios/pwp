@@ -28,7 +28,7 @@ import org.slf4j.LoggerFactory;
 public final class KeyDefaultsMigration {
     private static final Logger LOG = LoggerFactory.getLogger(KeyDefaultsMigration.class);
     /** Версия правки: новая правка — новое число (флаг хранит последнюю применённую). */
-    private static final String VERSION = "7";
+    private static final String VERSION = "8";
 
     private static boolean done;
 
@@ -51,47 +51,15 @@ public final class KeyDefaultsMigration {
         try {
             String applied = Files.isRegularFile(flag) ? Files.readString(flag).trim() : "";
             if (VERSION.equals(applied)) return;
+            // только шаги новее применённой версии: иначе каждое повышение версии заново переносило бы клавиши,
+            // которые игрок после прошлых шагов сам вернул (шпаргалку на H и т.п.)
+            int from = appliedVersion(applied);
             boolean changed = false;
-            KeyMapping list = find(mc, "key.playerlist");
-            InputConstants.Key tab = InputConstants.getKey("key.keyboard.tab");
-            if (!"1".equals(applied) && list != null && list.getKey().equals(tab)) {
-                // карта с Tab на Caps Lock больше не переносится: с версии 6 Tab — быстрая карта, табло — тильда
-                changed |= move(find(mc, "key.taczaddon.switch_gun.desc"), tab, InputConstants.UNKNOWN);
-            }
-            KeyMapping freeLook = find(mc, "key.pwpwarfare.free_look");
-            if (freeLook != null && !freeLook.isUnbound()) {
-                InputConstants.Key alt = freeLook.getKey();
-                changed |= move(find(mc, "key.leaningornot.left_alt"), alt, InputConstants.UNKNOWN);
-                changed |= move(find(mc, "key.superbwarfare.dismount"), alt, InputConstants.getKey("key.keyboard.f"));
-            }
-            // шпаргалка PWP уходит с H (там запуск мотора FCP, осмотр TaCZ) на F4
-            changed |= move(
-                    find(mc, "key.pwpwarfare.help"),
-                    InputConstants.getKey("key.keyboard.h"),
-                    InputConstants.getKey("key.keyboard.f4"));
-            // версия 3: в самолёте J перехватывали «Настройки барражирования» SBW — меню техники PWP не открывалось
-            KeyMapping vehicleMenu = find(mc, "key.pwpwarfare.vehicle_menu");
-            if (vehicleMenu != null && !vehicleMenu.isUnbound()) {
-                InputConstants.Key l = InputConstants.getKey("key.keyboard.l");
-                changed |= move(find(mc, "key.advancements"), l, InputConstants.UNKNOWN);
-                changed |= move(find(mc, "key.superbwarfare.loiter_config"), vehicleMenu.getKey(), l);
-            }
-            // версия 4: K (меню отряда и роли) перехватывало переключение шейдеров Iris
-            KeyMapping squadMenu = find(mc, "key.pwpwarfare.open_squad_menu");
-            if (squadMenu != null && !squadMenu.isUnbound()) {
-                changed |= move(find(mc, "iris.keybind.toggleShaders"), squadMenu.getKey(), InputConstants.UNKNOWN);
-            }
-            // и M (карта PWP) открывала ещё и голосовой чат / тактическую карту SBW
-            KeyMapping map = find(mc, "key.pwpwarfare.open_map");
-            if (map != null && !map.isUnbound()) {
-                changed |= move(
-                        find(mc, "key.mute_microphone"), map.getKey(), InputConstants.getKey("key.keyboard.comma"));
-                changed |=
-                        move(find(mc, "key.superbwarfare.toggle_tactical_map"), map.getKey(), InputConstants.UNKNOWN);
-            }
-            changed |= version5(mc);
-            changed |= version6(mc);
-            changed |= version7(mc);
+            if (from < 4) changed |= versions1to4(mc, applied);
+            if (from < 5) changed |= version5(mc);
+            if (from < 6) changed |= version6(mc);
+            if (from < 7) changed |= version7(mc);
+            if (from < 8) changed |= version8(mc);
             if (changed) {
                 KeyMapping.resetMapping();
                 mc.options.save();
@@ -101,6 +69,57 @@ public final class KeyDefaultsMigration {
         } catch (Exception ex) {
             LOG.warn("Правка клавиш по умолчанию не применилась", ex);
         }
+    }
+
+    /** Номер применённой версии из флага; пусто или мусор — 0 (все шаги). */
+    static int appliedVersion(String applied) {
+        try {
+            return applied.isEmpty() ? 0 : Integer.parseInt(applied);
+        } catch (NumberFormatException e) {
+            LOG.warn("Флаг правки клавиш не число: «{}» — применяю все шаги", applied);
+            return 0;
+        }
+    }
+
+    /** Версии 1–4: Tab, левый Alt, шпаргалка, J в самолёте, K и Iris, M и голосовой чат. */
+    private static boolean versions1to4(Minecraft mc, String applied) {
+        boolean changed = false;
+        KeyMapping list = find(mc, "key.playerlist");
+        InputConstants.Key tab = InputConstants.getKey("key.keyboard.tab");
+        if (!"1".equals(applied) && list != null && list.getKey().equals(tab)) {
+            // карта с Tab на Caps Lock больше не переносится: с версии 6 Tab — быстрая карта, табло — тильда
+            changed |= move(find(mc, "key.taczaddon.switch_gun.desc"), tab, InputConstants.UNKNOWN);
+        }
+        KeyMapping freeLook = find(mc, "key.pwpwarfare.free_look");
+        if (freeLook != null && !freeLook.isUnbound()) {
+            InputConstants.Key alt = freeLook.getKey();
+            changed |= move(find(mc, "key.leaningornot.left_alt"), alt, InputConstants.UNKNOWN);
+            changed |= move(find(mc, "key.superbwarfare.dismount"), alt, InputConstants.getKey("key.keyboard.f"));
+        }
+        // шпаргалка PWP уходит с H (там запуск мотора FCP, осмотр TaCZ) на F4
+        changed |= move(
+                find(mc, "key.pwpwarfare.help"),
+                InputConstants.getKey("key.keyboard.h"),
+                InputConstants.getKey("key.keyboard.f4"));
+        // версия 3: в самолёте J перехватывали «Настройки барражирования» SBW — меню техники PWP не открывалось
+        KeyMapping vehicleMenu = find(mc, "key.pwpwarfare.vehicle_menu");
+        if (vehicleMenu != null && !vehicleMenu.isUnbound()) {
+            InputConstants.Key l = InputConstants.getKey("key.keyboard.l");
+            changed |= move(find(mc, "key.advancements"), l, InputConstants.UNKNOWN);
+            changed |= move(find(mc, "key.superbwarfare.loiter_config"), vehicleMenu.getKey(), l);
+        }
+        // версия 4: K (меню отряда и роли) перехватывало переключение шейдеров Iris
+        KeyMapping squadMenu = find(mc, "key.pwpwarfare.open_squad_menu");
+        if (squadMenu != null && !squadMenu.isUnbound()) {
+            changed |= move(find(mc, "iris.keybind.toggleShaders"), squadMenu.getKey(), InputConstants.UNKNOWN);
+        }
+        // и M (карта PWP) открывала ещё и голосовой чат / тактическую карту SBW
+        KeyMapping map = find(mc, "key.pwpwarfare.open_map");
+        if (map != null && !map.isUnbound()) {
+            changed |= move(find(mc, "key.mute_microphone"), map.getKey(), InputConstants.getKey("key.keyboard.comma"));
+            changed |= move(find(mc, "key.superbwarfare.toggle_tactical_map"), map.getKey(), InputConstants.UNKNOWN);
+        }
+        return changed;
     }
 
     /**
@@ -130,6 +149,30 @@ public final class KeyDefaultsMigration {
         InputConstants.Key i = InputConstants.getKey("key.keyboard.i");
         changed |= move(find(mc, "key.pwpwarfare.squad_list"), InputConstants.UNKNOWN, i);
         changed |= move(find(mc, "key.pointblack.inspect"), i, InputConstants.UNKNOWN);
+        return changed;
+    }
+
+    /**
+     * Версия 8 (17.12): клавиши по умолчанию без двух действий. «Фокус» — с левого Alt (там свободный обзор, он
+     * сбрасывает чужие привязки своей клавиши) на левый Ctrl: бег, как Shift в Squad (при прицеливании TaCZ не бежит).
+     * «Режиссёр» — с нампада 0–3 (прямая рация командиров) на знаки нампада. Переносится только старая привязка.
+     */
+    private static boolean version8(Minecraft mc) {
+        boolean changed = false;
+        InputConstants.Key alt = InputConstants.getKey("key.keyboard.left.alt");
+        KeyMapping freeLook = find(mc, "key.pwpwarfare.free_look");
+        if (freeLook != null && freeLook.getKey().equals(alt)) {
+            changed |= move(find(mc, "key.pwpwarfare.focus"), alt, InputConstants.getKey("key.keyboard.left.control"));
+        }
+        String[][] director = {
+            {"key.pwpwarfare.director_action", "key.keyboard.keypad.1", "key.keyboard.keypad.add"},
+            {"key.pwpwarfare.director_reset", "key.keyboard.keypad.2", "key.keyboard.keypad.subtract"},
+            {"key.pwpwarfare.director_camera", "key.keyboard.keypad.3", "key.keyboard.keypad.multiply"},
+            {"key.pwpwarfare.director_screen", "key.keyboard.keypad.0", "key.keyboard.keypad.divide"}
+        };
+        for (String[] d : director) {
+            changed |= move(find(mc, d[0]), InputConstants.getKey(d[1]), InputConstants.getKey(d[2]));
+        }
         return changed;
     }
 

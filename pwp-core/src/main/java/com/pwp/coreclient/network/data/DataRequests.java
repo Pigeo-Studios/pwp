@@ -36,6 +36,13 @@ public final class DataRequests {
 
     private static final Gson GSON = new Gson();
     private static final RequestGuard GUARD = new RequestGuard(300);
+    /**
+     * Разные параметры одного типа (два профиля подряд) — не один слот: страж выше — по типу И параметрам (тот же
+     * запрос дважды за 300 мс — отбой, как раньше), а это ведро держит прежний средний темп на тип — 1 за 300 мс,
+     * пачкой до 6 (клиент не может обойти антиспам, перебирая параметры).
+     */
+    private static final com.pwp.api.util.BurstLimiter TYPE_RATE =
+            new com.pwp.api.util.BurstLimiter(6, 300, com.pwp.api.time.GameClock::realMillis);
     /** Некорректные параметры — клиентский ввод: в лог не чаще раза в 10 с на игрока, без стека. */
     private static final RateLimiter BAD_PARAMS_LOG = new RateLimiter(10_000);
     /** Страница лидерборда: [1, MAX_PAGE]. */
@@ -64,6 +71,12 @@ public final class DataRequests {
 
     static {
         register(AdminInfo.TYPE, AdminInfo.HANDLER);
+        // владелец поменял таблицу прав — персоналу в сети новые права сразу (вкладки F6, карточки «Меню PWP»)
+        com.pwp.api.security.StaffPermsSync.onChange(server -> {
+            for (ServerPlayer p : java.util.List.copyOf(server.getPlayerList().getPlayers())) {
+                if (com.pwp.api.security.PwpPermissions.level(p).isStaff()) refresh(p, AdminInfo.TYPE);
+            }
+        });
         register(ModerationAction.PLAYERS_TYPE, ModerationAction.PLAYERS);
         register(ServerAdmin.TYPE, ServerAdmin.DATA);
         register("profile", (p, q) -> CoreApi.loadPlayer(p.getStringUUID()));
@@ -113,10 +126,19 @@ public final class DataRequests {
             return;
         }
         JsonObject params = parse(player, type, paramsJson);
-        ServerThread.guardedForPlayer(GUARD, type, player, () -> handler.fetch(player, params), (online, response) -> {
-            String json = handler.toJson(online, params, unrejected(response));
-            send(online, type, json);
-        });
+        if (!TYPE_RATE.tryAcquire(player.getStringUUID() + "|" + type)) return;
+        ServerThread.guardedForPlayer(
+                GUARD, guardKey(type, params), player, () -> handler.fetch(player, params), (online, response) -> {
+                    String json = handler.toJson(online, params, unrejected(response));
+                    send(online, type, json);
+                });
+    }
+
+    /** Ключ стража: тип + параметры (длинные — по хэшу, чтобы ключ не раздувал память). */
+    static String guardKey(String type, JsonObject params) {
+        String p = params == null || params.size() == 0 ? "" : params.toString();
+        if (p.length() > 96) p = p.substring(0, 64) + "#" + Integer.toHexString(p.hashCode());
+        return p.isEmpty() ? type : type + "|" + p;
     }
 
     /**

@@ -25,6 +25,9 @@ public final class ClientBootstrap {
         MinecraftForge.EVENT_BUS.addListener(DroneHudVisibility::onClientTick);
         MinecraftForge.EVENT_BUS.addListener(RebSignalVisualization.INSTANCE::registerCommands);
         MinecraftForge.EVENT_BUS.addListener(RebSignalVisualization.INSTANCE::onRenderLevelStage);
+        // последним: вход, отменённый чужим слушателем, в список не попадает
+        MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST, ClientDroneIndex::onJoin);
+        MinecraftForge.EVENT_BUS.addListener(ClientDroneIndex::onLeave);
         MinecraftForge.EVENT_BUS.addListener(AddonDroneExteriorSoundHandler::onClientTick);
         MinecraftForge.EVENT_BUS.addListener(ShahedSoundHandler::onClientTick);
         MinecraftForge.EVENT_BUS.addListener(DroneEffects::onClientTick);

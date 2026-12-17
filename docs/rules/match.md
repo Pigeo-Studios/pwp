@@ -39,6 +39,10 @@
   `WarfareWorldData.activeDivision` даёт null и площадки команды ждут), экран `DivisionVoteScreen`.
 - Киты и лимиты в бою — только `WarfareWorldData.effectiveKits` и `KitAccess.rule` (киты фракции + `kits`/`limits`
   дивизии); `blueKits`/`redKits` напрямую — только редактор. Свой кит дивизии: `kits = [{ base = "<файл кита>", … }]`.
+- Киты, техника и дивизии фракций из core — `FactionDataLoader`; удачный ответ пишется в запас — общую `config/pwp-cache` лобби (путь матчу — переменная `MatchLaunch.FACTION_CACHE_ENV` от `ServerManager`; папка матча удаляется; техника без дивизий хороший запас не перетирает)
+  (правило «свежий / запас / ждать» — `FactionDataCache`, pwp-logic): core лёг — матч берёт запас, повторы к core идут.
+- Обучение первого матча — шаги `Tutorial` (pwp-logic); прогресс хранится по имени шага (`Step.fromSaved`) — новый шаг
+  не включает обучение заново у прошедших.
 - Запросы поддержки (арта, разведка, сброс, CAS) — одна очередь по отрядам `MatchState.artRequests` (`SupportRequests`,
   сервер `SupportRequestService`: 60 с на ответ, подтверждение — та же способность командира с её кулдауном, тост отряду);
   журнал персонала (метки, пути, запросы, деплой) — `StaffLog` → `logs/pwp-staff.log` (строка — `StaffLogLine`); звуки связи — `ClientRadioSounds`
@@ -151,7 +155,8 @@
 - Раскачка прицела (усталость, подавление, ранение) — одна кривая `AimSway` (pwp-logic), применяет `AimSwayClient`
   каждый кадр по настоящему взгляду (TaCZ стреляет по повороту на сервере). Не крутить камеру в `ComputeCameraAngles`
   и не вешать `CONFUSION`: картинка расходится с направлением пули.
-  «Фокус» (задержка дыхания при прицеливании, клавиша `FOCUS_KEY`, как Shift в Squad) — `Focus` (pwp-logic) +
+  «Фокус» (задержка дыхания при прицеливании, клавиша `FOCUS_KEY` — левый Ctrl, бег: как Shift в Squad; TaCZ при
+  прицеливании не бежит) — `Focus` (pwp-logic) +
   `FocusClient`: режет раскачку от усталости и ранения (не подавление), приближение — множитель FOV кадра.
 - «Наблюдать» — пинг любого бойца отряда в общий пинг отряда: `MapMarks.observeWait/observeReplaces`, `PacketPlacePing.observe`.
 - Выход с сервера посреди боя — смерть (`LeaveRules`, `PlayerLifecycleEvents.onPlayerLoggedOut`).

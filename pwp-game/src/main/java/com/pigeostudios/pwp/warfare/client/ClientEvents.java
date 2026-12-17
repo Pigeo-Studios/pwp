@@ -109,19 +109,22 @@ public class ClientEvents {
                     ClientSkinManager.applyAllSkins();
                 }
 
-                if (WarfareData.of(mc.player).getBoolean(WarfareKeys.IS_DOWNED) && mc.player.isAlive()) {
+                // убитый LocalPlayer (удалён: KILLED) до возрождения — без capability: данные не читать
+                boolean hasData = !mc.player.isRemoved();
+                boolean downed = hasData && WarfareData.of(mc.player).getBoolean(WarfareKeys.IS_DOWNED);
+                if (downed && mc.player.isAlive()) {
                     mc.player.setDeltaMovement(0.0, mc.player.getDeltaMovement().y, 0.0);
                     if (mc.screen == null) {
                         mc.setScreen(new DownedScreen());
                     }
-                } else if (WarfareData.of(mc.player).contains(WarfareKeys.DOWNED_YAW)) {
+                } else if (hasData && WarfareData.of(mc.player).contains(WarfareKeys.DOWNED_YAW)) {
                     WarfareData.of(mc.player).remove(WarfareKeys.DOWNED_YAW);
                     WarfareData.of(mc.player).remove(WarfareKeys.DOWNED_PITCH);
                 }
 
                 // «чем убит» (этап 10) — пока мёртв или в ноке; поднялся/возродился — сброс
                 ClientDeathInfo.tick(!mc.player.isDeadOrDying()
-                        && !WarfareData.of(mc.player).getBoolean(WarfareKeys.IS_DOWNED)
+                        && !downed
                         && !ClientData.awaitingRespawn
                         && !ClientData.deployRequested);
                 // Респавн завершился — игрок ожил: сбрасываем защиту от экрана смерти
@@ -446,7 +449,9 @@ public class ClientEvents {
     public static void onComputeCameraAngles(ComputeCameraAngles event) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player != null) {
-            boolean isDowned = WarfareData.of(mc.player).getBoolean(WarfareKeys.IS_DOWNED) && mc.player.isAlive();
+            boolean isDowned = !mc.player.isRemoved()
+                    && WarfareData.of(mc.player).getBoolean(WarfareKeys.IS_DOWNED)
+                    && mc.player.isAlive();
             if (isDowned) {
                 if (!wasDownedLastFrame) {
                     initialPitchOnFall = event.getPitch();

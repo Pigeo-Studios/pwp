@@ -207,6 +207,7 @@ public class PacketBuildRequest {
                                 sendBlockedMessage(player);
                                 return;
                             }
+                            if (deniedInEnemyMain(player, level, team, isCreative, parts)) return;
 
                             if (!isCreative && !hasMaterials(level, parts.get(0), team, cost)) {
                                 sendNoMaterialsMessage(player, cost);
@@ -267,6 +268,8 @@ public class PacketBuildRequest {
                                 sendBlockedMessage(player);
                                 return;
                             }
+                            if (deniedInEnemyMain(player, level, team, isCreative, wallParts)
+                                    || deniedInEnemyMain(player, level, team, isCreative, wireParts)) return;
 
                             if (!isCreative && !hasMaterials(level, msg.pos, team, cost)) {
                                 sendNoMaterialsMessage(player, cost);
@@ -343,6 +346,8 @@ public class PacketBuildRequest {
                                 sendBlockedMessage(player);
                                 return;
                             }
+                            if (deniedInEnemyMain(player, level, team, isCreative, wallParts)
+                                    || deniedInEnemyMain(player, level, team, isCreative, slabParts)) return;
 
                             if (!isCreative && !hasMaterials(level, msg.pos, team, cost)) {
                                 sendNoMaterialsMessage(player, cost);
@@ -406,6 +411,7 @@ public class PacketBuildRequest {
                                 sendBlockedMessage(player);
                                 return;
                             }
+                            if (deniedInEnemyMain(player, level, team, isCreative, wallParts)) return;
 
                             if (!isCreative && !hasMaterials(level, msg.pos, team, cost)) {
                                 sendNoMaterialsMessage(player, cost);
@@ -483,14 +489,14 @@ public class PacketBuildRequest {
                                 return;
                             }
 
-                            if (!isCreative) {
-                                consumeMaterials(level, msg.pos, team, cost);
-                            }
-
                             BlockState state = (BlockState) ((Block) ModBlocks.VEHICLE_STATION_BLOCK.get())
                                     .defaultBlockState()
                                     .setValue(VehicleStationBlock.FACING, facing);
-                            level.setBlock(msg.pos, state, 3);
+                            // материалы — только за поставленный блок
+                            if (!level.setBlock(msg.pos, state, 3)) return;
+                            if (!isCreative) {
+                                consumeMaterials(level, msg.pos, team, cost);
+                            }
                             WarfareWorldData data = WarfareWorldData.get(level);
                             data.structures.vehicleStations.removeIf(s -> s.pos.equals(msg.pos));
                             data.structures.vehicleStations.add(new WarfareWorldData.VehicleStationInfo(
@@ -512,16 +518,15 @@ public class PacketBuildRequest {
                             if (!isCreative && !hasMaterials(level, msg.pos, team, cost)) {
                                 sendNoMaterialsMessage(player, cost);
                             } else {
-                                if (!isCreative) {
-                                    consumeMaterials(level, msg.pos, team, cost);
-                                }
-
                                 BlockState state =
                                         (BlockState) ((BlockState) ((Block) ModBlocks.MORTAR_CONSTRUCTION_BLOCK.get())
                                                         .defaultBlockState()
                                                         .setValue(MortarConstructionBlock.FACING, facing))
                                                 .setValue(MortarConstructionBlock.VALID, true);
                                 if (level.setBlock(msg.pos, state, 3)) {
+                                    if (!isCreative) {
+                                        consumeMaterials(level, msg.pos, team, cost);
+                                    }
                                     if (level.getBlockEntity(msg.pos) instanceof MortarConstructionBlockEntity mortar) {
                                         mortar.setTeam(team);
                                     }
@@ -546,16 +551,15 @@ public class PacketBuildRequest {
                             if (!isCreative && !hasMaterials(level, msg.pos, team, cost)) {
                                 sendNoMaterialsMessage(player, cost);
                             } else {
-                                if (!isCreative) {
-                                    consumeMaterials(level, msg.pos, team, cost);
-                                }
-
                                 BlockState state =
                                         (BlockState) ((BlockState) ((Block) ModBlocks.TOW_CONSTRUCTION_BLOCK.get())
                                                         .defaultBlockState()
                                                         .setValue(TOWConstructionBlock.FACING, facing))
                                                 .setValue(TOWConstructionBlock.VALID, true);
                                 if (level.setBlock(msg.pos, state, 3)) {
+                                    if (!isCreative) {
+                                        consumeMaterials(level, msg.pos, team, cost);
+                                    }
                                     if (level.getBlockEntity(msg.pos) instanceof TOWConstructionBlockEntity tow) {
                                         tow.setTeam(team);
                                     }
@@ -592,10 +596,6 @@ public class PacketBuildRequest {
                             if (!isCreative && !hasMaterials(level, msg.pos, team, cost)) {
                                 sendNoMaterialsMessage(player, cost);
                             } else {
-                                if (!isCreative) {
-                                    consumeMaterials(level, msg.pos, team, cost);
-                                }
-
                                 BlockState state = (BlockState)
                                         ((BlockState) ((BlockState) ((Block) ModBlocks.REB_CONSTRUCTION_BLOCK.get())
                                                                 .defaultBlockState()
@@ -603,6 +603,9 @@ public class PacketBuildRequest {
                                                         .setValue(RebConstructionBlock.VALID, true))
                                                 .setValue(RebConstructionBlock.MINI, mini);
                                 if (level.setBlock(msg.pos, state, 3)) {
+                                    if (!isCreative) {
+                                        consumeMaterials(level, msg.pos, team, cost);
+                                    }
                                     if (level.getBlockEntity(msg.pos) instanceof RebConstructionBlockEntity reb) {
                                         reb.setTeam(team);
                                     }
@@ -639,7 +642,6 @@ public class PacketBuildRequest {
             sendNoMaterialsMessage(player, structure.cost);
             return;
         }
-        if (!isCreative) consumeMaterials(level, pos, team, structure.cost);
         boolean m2 = structure == Structure.M2;
         BlockState state = m2
                 ? ModBlocks.M2_CONSTRUCTION_BLOCK
@@ -653,6 +655,7 @@ public class PacketBuildRequest {
                         .setValue(com.pigeostudios.pwp.warfare.block.AGSConstructionBlock.FACING, facing)
                         .setValue(com.pigeostudios.pwp.warfare.block.AGSConstructionBlock.VALID, true);
         if (!level.setBlock(pos, state, 3)) return;
+        if (!isCreative) consumeMaterials(level, pos, team, structure.cost); // только за поставленный каркас
         if (level.getBlockEntity(pos) instanceof com.pigeostudios.pwp.warfare.block.M2ConstructionBlockEntity be) {
             be.setTeam(team);
         } else if (level.getBlockEntity(pos)
@@ -689,8 +692,8 @@ public class PacketBuildRequest {
             sendNoMaterialsMessage(player, cost);
             return;
         }
-        if (!isCreative) consumeMaterials(level, pos, team, cost);
         if (!level.setBlock(pos, FcpEmplacements.blockState(kind, facing, true), 3)) return;
+        if (!isCreative) consumeMaterials(level, pos, team, cost); // только за поставленный каркас
         FcpEmplacements.setTeam(level, pos, team);
         player.displayClientMessage(
                 Component.translatable(
@@ -702,6 +705,22 @@ public class PacketBuildRequest {
 
     private static boolean canPlaceAt(ServerLevel level, BlockPos pos) {
         return level.getBlockState(pos).canBeReplaced();
+    }
+
+    /**
+     * Многоблочная постройка: {@code StructureRules} проверил мейн врага только в точке прицела — каждая клетка тоже не
+     * в нём (иначе стена «краем» заходила в чужой мейн). Отказ — с причиной.
+     */
+    private static boolean deniedInEnemyMain(
+            ServerPlayer player, ServerLevel level, String team, boolean creative, List<BlockPos> parts) {
+        if (creative) return false;
+        for (BlockPos p : parts) {
+            if (com.pigeostudios.pwp.warfare.server.BuildConditions.inEnemyMain(level, p, team)) {
+                PlayerFeedback.deny(player, StructureRules.ENEMY_MAIN);
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -720,22 +739,26 @@ public class PacketBuildRequest {
             PlayerFeedback.deny(player, "pwpwarfare.msg.build.hab_need_fob");
             return;
         }
+        List<BlockPos> cells = new ArrayList<>();
         for (int[] c : com.pigeostudios.pwp.warfare.build.FobSpawn.habFootprint()) {
-            if (!canPlaceAt(level, pos.offset(c[0], c[1], c[2]))) {
+            BlockPos cell = pos.offset(c[0], c[1], c[2]);
+            if (!canPlaceAt(level, cell)) {
                 sendBlockedMessage(player);
                 return;
             }
+            cells.add(cell);
         }
+        if (deniedInEnemyMain(player, level, team, creative, cells)) return;
         int cost = Structure.HAB.cost;
         if (!creative && !hasMaterials(level, pos, team, cost)) {
             sendNoMaterialsMessage(player, cost);
             return;
         }
-        if (!creative) consumeMaterials(level, pos, team, cost);
 
         BlockState state =
                 ((Block) ModBlocks.HAB_BLOCK.get()).defaultBlockState().setValue(VehicleStationBlock.FACING, facing);
-        level.setBlock(pos, state, 3);
+        if (!level.setBlock(pos, state, 3)) return;
+        if (!creative) consumeMaterials(level, pos, team, cost); // только за поставленный бункер
         data.structures.habs.removeIf(s -> s.pos.equals(pos));
         data.structures.habs.add(new WarfareWorldData.VehicleStationInfo(
                 pos, team, level.dimension().location().toString()));
@@ -847,6 +870,7 @@ public class PacketBuildRequest {
                 return;
             }
         }
+        if (deniedInEnemyMain(player, level, team, player.isCreative(), parts)) return;
 
         if (!player.isCreative() && !hasMaterials(level, parts.get(0), team, cost)) {
             sendNoMaterialsMessage(player, cost);

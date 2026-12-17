@@ -717,24 +717,35 @@ public class GameLogicEvents {
 
     static List<MapPlayerInfo> buildPlayerInfo(List<ServerPlayer> players, WarfareWorldData data) {
         List<MapPlayerInfo> infoList = new ArrayList<>();
+        if (players.isEmpty()) return infoList;
+
+        // ник → первый отряд реестра, где он состоит (как прежний перебор отрядов с break): один проход вместо
+        // «игроки × отряды × члены» раз в 4 тика
+        Map<String, WarfareWorldData.Squad> squadOf = new HashMap<>();
+        for (WarfareWorldData.Squad s : data.squadRegistry.squads) {
+            for (String m : s.members) squadOf.putIfAbsent(m, s);
+        }
+        // имя команды в верхнем регистре — одно на команду, не на игрока
+        Map<String, String> teamUpper = new HashMap<>();
 
         for (ServerPlayer p : players) {
             String pName = p.getScoreboardName();
-            String pTeam = p.getTeam() != null ? p.getTeam().getName().toUpperCase() : "NEUTRAL";
-            int squadId = WarfareData.of(p).getInt(WarfareKeys.SQUAD_ID);
+            String pTeam = p.getTeam() != null
+                    ? teamUpper.computeIfAbsent(p.getTeam().getName(), String::toUpperCase)
+                    : "NEUTRAL";
+            WarfareData wd = WarfareData.of(p);
+            int squadId = wd.getInt(WarfareKeys.SQUAD_ID);
             if (squadId == 0) {
                 squadId = -1;
             }
 
-            boolean isLeader = WarfareData.of(p).getBoolean(WarfareKeys.IS_SQUAD_LEADER);
+            boolean isLeader = wd.getBoolean(WarfareKeys.IS_SQUAD_LEADER);
 
-            for (WarfareWorldData.Squad s : data.squadRegistry.squads) {
-                if (s.members.contains(pName)) {
-                    squadId = s.id;
-                    if (s.leader.equals(pName)) {
-                        isLeader = true;
-                    }
-                    break;
+            WarfareWorldData.Squad s = squadOf.get(pName);
+            if (s != null) {
+                squadId = s.id;
+                if (s.leader.equals(pName)) {
+                    isLeader = true;
                 }
             }
 
@@ -747,8 +758,8 @@ public class GameLogicEvents {
                 seatIdx = vehicle.getPassengers().indexOf(p);
             }
 
-            boolean downed = WarfareData.of(p).getBoolean(WarfareKeys.IS_DOWNED);
-            long shout = WarfareData.of(p).getLong(WarfareKeys.LAST_MEDIC_SHOUT_TIME_MS);
+            boolean downed = wd.getBoolean(WarfareKeys.IS_DOWNED);
+            long shout = wd.getLong(WarfareKeys.LAST_MEDIC_SHOUT_TIME_MS);
             infoList.add(new MapPlayerInfo(
                     pName,
                     p.getUUID(),
@@ -768,16 +779,47 @@ public class GameLogicEvents {
         return infoList;
     }
 
+    /** «Вне точки» — раньше уходил каждому игроку каждый тик (20 пакетов/с на игрока, в лобби тоже). */
+    private static final PacketSyncPoint POINT_CLEAR =
+            new PacketSyncPoint(false, "", "", 0.0F, false, "", false, "NONE", 0);
+    /** Повтор того же состояния не чаще раза в секунду — на случай, если клиент сбросил своё. */
+    private static final long POINT_RESEND_TICKS = 20L;
+
+    private record SentPoint(PacketSyncPoint msg, long tick) {}
+
+    // ServerPlayer пересоздаётся при респавне и уходе — слабые ключи чистятся сами; только серверный поток
+    private static final Map<ServerPlayer, SentPoint> LAST_POINT_SYNC = new java.util.WeakHashMap<>();
+
+    /** Шлёт состояние точки, только если оно сменилось или прошла секунда с прошлой такой же отправки. */
+    private static void sendPointSync(ServerPlayer player, PacketSyncPoint msg) {
+        long now = GameClock.serverTicks();
+        SentPoint last = LAST_POINT_SYNC.get(player);
+        if (last != null && last.msg().sameAs(msg) && now - last.tick() < POINT_RESEND_TICKS) return;
+        LAST_POINT_SYNC.put(player, new SentPoint(msg, now));
+        PacketHandler.INSTANCE.send(PacketDistributor.PLAYER.with(() -> player), msg);
+    }
+
     @SubscribeEvent
     public static void onWorldTick(LevelTickEvent event) {
         if (!event.level.isClientSide && event.phase == Phase.END) {
             ServerLevel level = (ServerLevel) event.level;
             WarfareWorldData data = WarfareWorldData.get(level);
             if (data.match.isPaused) return;
+            List<ServerPlayer> levelPlayers = level.players();
+            // захват — только пока идёт бой: не до старта, не после победы и не в подготовке «Вторжения» (как в
+            // Squad — точки стоят, убыли тикетов тоже нет). Плашку точки у стоящих в зоне гасим
+            if (!data.match.isGameStarted || data.match.invasionSetupActive) {
+                for (ServerPlayer player : levelPlayers) sendPointSync(player, POINT_CLEAR);
+                return;
+            }
             Set<UUID> playersInPreciseZones = new HashSet<>();
 
             for (WarfareWorldData.CapturePoint point : data.match.capturePoints) {
-                List<ServerPlayer> playersInBox = level.getEntitiesOfClass(ServerPlayer.class, point.area);
+                // игроков уровня ≤100 — дешевле, чем запрос сущностей по секциям на каждую точку каждый тик
+                List<ServerPlayer> playersInBox = new ArrayList<>();
+                for (ServerPlayer p : levelPlayers) {
+                    if (p.getBoundingBox().intersects(point.area)) playersInBox.add(p);
+                }
                 int blueOnPointLiving = 0;
                 int redOnPointLiving = 0;
 
@@ -845,8 +887,8 @@ public class GameLogicEvents {
                             }
                         }
 
-                        PacketHandler.INSTANCE.send(
-                                PacketDistributor.PLAYER.with(() -> p),
+                        sendPointSync(
+                                p,
                                 new PacketSyncPoint(
                                         true,
                                         point.name,
@@ -909,8 +951,8 @@ public class GameLogicEvents {
                     if (isPointActive) {
                         for (ServerPlayer player : level.players()) {
                             if (!playersInPreciseZones.contains(player.getUUID())) {
-                                PacketHandler.INSTANCE.send(
-                                        PacketDistributor.PLAYER.with(() -> player),
+                                sendPointSync(
+                                        player,
                                         new PacketSyncPoint(
                                                 false,
                                                 point.name,
@@ -929,9 +971,7 @@ public class GameLogicEvents {
 
             for (ServerPlayer player : level.players()) {
                 if (!playersInPreciseZones.contains(player.getUUID())) {
-                    PacketHandler.INSTANCE.send(
-                            PacketDistributor.PLAYER.with(() -> player),
-                            new PacketSyncPoint(false, "", "", 0.0F, false, "", false, "NONE", 0));
+                    sendPointSync(player, POINT_CLEAR);
                 }
             }
         }
@@ -1127,6 +1167,9 @@ public class GameLogicEvents {
     }
 
     public static void checkGameOver(ServerLevel level, WarfareWorldData data) {
+        // бой не идёт или уже окончен (executeVictory снимает isGameStarted): снос ФОБа/ралли, потеря техники или
+        // захват после победы не дают второй победы. Админская победа — forceVictory, мимо этой проверки
+        if (!data.match.isGameStarted) return;
         if (data.match.blueTickets <= 0) {
             data.match.blueTickets = 0;
             executeVictory(level, data, false);

@@ -44,7 +44,7 @@ import org.slf4j.LoggerFactory;
  * водит, как чинить. Данные — тип {@link VehicleGuideData#TYPE}. Тест-стенд: {@code /pwpui} → {@code warfare.vehicles}.
  */
 @OnlyIn(Dist.CLIENT)
-public class VehicleGuideScreen extends Screen {
+public class VehicleGuideScreen extends Screen implements com.pwp.coreclient.ui.UINav.Child {
     private static final Logger LOG = LoggerFactory.getLogger(VehicleGuideScreen.class);
     private static final int TILE = 44;
     private static JsonObject data;
@@ -53,6 +53,9 @@ public class VehicleGuideScreen extends Screen {
 
     private final Screen parent;
     private final boolean preview;
+    /** Данные уже запрошены: init зовётся и на ресайз — запрос один раз за показ (ui.md). */
+    private boolean requested;
+
     private final UILayer layer = new UILayer();
     private UIScrollArea area;
     private Rect panel = Rect.of(0, 0, 0, 0);
@@ -107,7 +110,8 @@ public class VehicleGuideScreen extends Screen {
 
     @Override
     protected void init() {
-        if (!preview) {
+        if (!preview && !requested) {
+            requested = true;
             listen();
             com.pwp.coreclient.network.PacketHandler.INSTANCE.sendToServer(
                     new DataRequest(VehicleGuideData.TYPE, "{}"));
@@ -127,7 +131,7 @@ public class VehicleGuideScreen extends Screen {
         layoutBlocks();
         int bw = Math.min(Spacing.BUTTON_WIDTH, w / 3);
         Rect[] foot = Flow.row(v[1], Spacing.SM, Flow.Justify.START, Flow.flex(1), bw);
-        layer.add(new UIButton(Component.translatable("pwp_core.ui_settings.done"), this::onClose)
+        layer.add(new UIButton(com.pwp.coreclient.ui.UINav.backLabel(parent), this::onClose)
                         .style(UIButton.Style.ACCENT)
                         .icon(UIIcon.CHECK))
                 .setBounds(foot[1]);
@@ -319,6 +323,11 @@ public class VehicleGuideScreen extends Screen {
 
     @Override
     public void onClose() {
-        Minecraft.getInstance().setScreen(parent);
+        com.pwp.coreclient.ui.UINav.back(this);
+    }
+
+    @Override
+    public Screen navParent() {
+        return parent;
     }
 }

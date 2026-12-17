@@ -41,7 +41,7 @@ import java.util.Set;
  *   <li>{@code POST /api/v1/clans/chat} {uuid, name, text} · {@code GET /api/v1/clans/chat/{clanId}} — история
  *   <li>{@code GET  /api/v1/clans/chat-feed?clans=1,2&after=N} — новые сообщения (опрос серверов)
  *   <li>админ: {@code GET /api/v1/admin/clans/renames}, {@code POST /api/v1/admin/clans/{id}/rename} {approve, by},
- *       {@code POST /api/v1/admin/clans/disband} {tag, by}
+ *       {@code POST /api/v1/admin/clans/disband} {tag, by, level?} — уровень как у {@code op=disband} (ADMIN)
  *   <li>модерация кланов: {@code GET /api/v1/admin/clans/search?q=}, {@code GET /api/v1/admin/clans/card/{id}},
  *       {@code POST /api/v1/admin/clans/action} {id, op ({@code ClanAdminRules.Op}), reason, target?, role?, minutes?,
  *       tag?, name?, on?, leaderName?, by?, level?}
@@ -77,7 +77,7 @@ public class ClanController {
     /** Что из этого можно из кабинета сайта (вызовы клан на клан, Discord — в игре и у бота; чат — OffGameChat). */
     static final Set<String> CABINET = Set.of(
             "create", "invite", "apply", "answer", "member", "leave", "disband", "edit", "motd", "rename", "color",
-            "style", "emblem");
+            "style", "emblem", "contract");
 
     /** Опасное — из кабинета только с паролем: роспуск и передача главы. */
     static boolean dangerous(String name, JsonObject o) {
@@ -203,7 +203,8 @@ public class ClanController {
                 ClanRules.Action.SET_MOTD,
                 ClanRules.Action.SET_POLICY,
                 ClanRules.Action.SET_COLOR,
-                ClanRules.Action.VIEW_JOURNAL)) if (ClanRules.deny(a, role, null) == null) can.add(a.name());
+                ClanRules.Action.VIEW_JOURNAL,
+                ClanRules.Action.CONTRACT)) if (ClanRules.deny(a, role, null) == null) can.add(a.name());
         clan.put("can", can);
         if (!(clan.get("members") instanceof List<?> members)) return;
         for (Object o : members) {
@@ -353,6 +354,11 @@ public class ClanController {
 
         act(app, "motd", (ctx, uuid, o) -> {
             reply(ctx, ClanRepository.setMotd(uuid, str(o, "text"), now()), Map.of());
+        });
+
+        // контракт недели (ClanContracts): офицер выбирает один из трёх вариантов
+        act(app, "contract", (ctx, uuid, o) -> {
+            reply(ctx, com.pwp.core.db.ClanProgress.choose(uuid, str(o, "kind"), now()), Map.of());
         });
 
         app.get("/api/v1/clans/journal/{uuid}", ctx -> {
@@ -585,6 +591,12 @@ public class ClanController {
 
         app.post("/api/v1/admin/clans/disband", ctx -> {
             JsonObject o = CommunityController.body(ctx.body());
+            // тот же уровень, что у clans/action с op=disband (ClanAdminRules): модератору роспуск не положен
+            ClanAdminRules.Level level = adminLevel(ctx, o);
+            if (level == null || !level.atLeast(ClanAdminRules.required(ClanAdminRules.Op.DISBAND))) {
+                reply(ctx, "no_permission", Map.of());
+                return;
+            }
             ClanRepository.Clan clan = ClanRepository.byTag(str(o, "tag"));
             boolean ok = clan != null
                     && ClanRepository.adminDisband(clan.id(), CommunityController.clip(str(o, "by"), 32), now());
@@ -620,6 +632,11 @@ public class ClanController {
             hideRoster(m, id, com.pwp.core.auth.WebAuth.optionalUuid(ctx));
             ctx.json(ApiResponse.ok(m));
         });
+
+        // каталог вида (цвета, рамки тега, формы и символы герба) — чтобы гость видел гербы и теги в рейтинге;
+        // замки уровня тут не нужны: показываемый вид клану уже посчитали shownStyle/shownEmblem
+        app.get("/api/v1/public/clan-look", ctx -> ctx.json(ApiResponse.ok(
+                lookCatalog(com.pwp.api.social.ClanLevels.MAX_LEVEL, com.pwp.core.db.SocialConfigStore.get()))));
     }
 
     /**

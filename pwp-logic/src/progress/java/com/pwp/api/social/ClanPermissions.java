@@ -28,7 +28,7 @@ public final class ClanPermissions {
     public static String deny(Action action, Role actor, Role target) {
         if (actor == null) return "not_member";
         return switch (action) {
-            case INVITE, SET_MOTD, VIEW_JOURNAL -> actor.atLeast(Role.OFFICER) ? null : "no_rights";
+            case INVITE, SET_MOTD, VIEW_JOURNAL, CONTRACT -> actor.atLeast(Role.OFFICER) ? null : "no_rights";
             case EDIT, SET_POLICY, SET_COLOR, DISCORD -> actor.atLeast(Role.DEPUTY) ? null : "no_rights";
             case RENAME, DISBAND -> actor == Role.LEADER ? null : "no_rights";
             case LEAVE -> actor == Role.LEADER ? "leader_leave" : null;

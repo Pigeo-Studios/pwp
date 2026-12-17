@@ -18,8 +18,19 @@ public final class ClanLevels {
     public static final int CHALLENGE_LOSS_XP = 50;
     /** Опыт за очко турнира ({@link ClanRules#tournamentPoints}). */
     public static final int TOURNAMENT_XP_PER_POINT = 10;
-    /** Задание клана недели. */
-    public static final int QUEST_XP = 200;
+    /**
+     * Недельный потолок опыта клана с матчей бойцов ({@code docs/QUESTS_CLANS_SEASONS_PLAN.md} §7.2): {@value
+     * #WEEK_CAP_BASE} + {@value #WEEK_CAP_PER_ACTIVE} на активного бойца. Действует до последнего уровня: большой клан
+     * растёт быстрее малого, но не в разы. Контракт, вызовы и турниры потолком не режутся.
+     */
+    public static final int WEEK_CAP_BASE = 300;
+
+    public static final int WEEK_CAP_PER_ACTIVE = 40;
+
+    /** Опыт на звезду престижа после последнего уровня и сколько звёзд всего. */
+    public static final int PRESTIGE_STEP = 5000;
+
+    public static final int MAX_STARS = 5;
 
     /** Уровень, с которого открываются цвета тега: 4 цвета, 8 цветов, золотой. */
     public static final int COLORS_4_LEVEL = 3;
@@ -127,6 +138,33 @@ public final class ClanLevels {
     public static int eloGain(int winner, int loser, int k) {
         double expected = 1.0 / (1.0 + Math.pow(10.0, (loser - winner) / 400.0));
         return Math.max(1, (int) Math.round(k * (1.0 - expected)));
+    }
+
+    /** Потолок опыта с матчей за неделю для клана с {@code active} активными бойцами. */
+    public static int weekMatchCap(int active) {
+        return WEEK_CAP_BASE + WEEK_CAP_PER_ACTIVE * Math.max(0, active);
+    }
+
+    /**
+     * Сколько из {@code gain} опыта с матча клан получит: до последнего уровня — не больше остатка недельного потолка
+     * ({@code earnedThisWeek} — уже получено с матчей за неделю), на последнем уровне — всё (идёт в престиж).
+     */
+    public static int matchXpAllowed(long clanXp, int earnedThisWeek, int gain, int active) {
+        if (gain <= 0) return 0;
+        if (level(clanXp) >= MAX_LEVEL) return gain;
+        return Math.max(0, Math.min(gain, weekMatchCap(active) - Math.max(0, earnedThisWeek)));
+    }
+
+    /** Часть начисления {@code gain}, ушедшая выше начала последнего уровня (идёт в опыт престижа). */
+    public static long prestigeGain(long before, long gain) {
+        long top = THRESHOLDS[MAX_LEVEL - 1];
+        long b = Math.max(0, before), g = Math.max(0, gain);
+        return Math.max(0, b + g - top) - Math.max(0, b - top);
+    }
+
+    /** Звёзд престижа (0–{@value #MAX_STARS}) при опыте престижа {@code prestigeXp}. */
+    public static int stars(long prestigeXp) {
+        return (int) Math.min(MAX_STARS, Math.max(0, prestigeXp) / PRESTIGE_STEP);
     }
 
     /** Стартовый рейтинг клана. */

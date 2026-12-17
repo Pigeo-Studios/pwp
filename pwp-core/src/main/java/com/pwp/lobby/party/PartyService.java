@@ -150,7 +150,18 @@ public final class PartyService {
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
             if (Bots.partyAllowed(p)) present.add(p.getStringUUID());
         }
-        ServerThread.thenOnServer(CoreApi.partyState(present, BOOK.revision()), server, resp -> {
+        java.util.concurrent.CompletableFuture<JsonObject> req = CoreApi.partyState(present, BOOK.revision());
+        // future упал (сбой цепочки): thenOnServer колбэк не зовёт — флаг снять и then выполнить здесь,
+        // на главном потоке, иначе опрос залипал до перезапуска лобби
+        req.whenComplete((r, err) -> {
+            if (err != null) {
+                server.execute(() -> {
+                    polling = false;
+                    if (then != null) then.run();
+                });
+            }
+        });
+        ServerThread.thenOnServer(req, server, resp -> {
             polling = false;
             JsonObject d = CoreApi.isSuccess(resp) ? CoreApi.dataObject(resp) : null;
             PartyBook.Snapshot snap = d == null ? null : PartyJson.read(d);

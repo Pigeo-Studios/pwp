@@ -7,7 +7,6 @@ import com.pwp.coreclient.network.PacketHandler;
 import com.pwp.coreclient.network.data.ClientDataResponses;
 import com.pwp.coreclient.network.data.DataRequest;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.client.Minecraft;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -20,8 +19,20 @@ public final class ClientProfiles {
     private static final Logger LOG = LoggerFactory.getLogger(ClientProfiles.class);
     public static final String TYPE = "playerProfile";
 
-    /** Ответ: {@code profile} (публичный вид), {@code clan} (tag, name, color, style) или {@code error}. */
-    private static final Map<String, JsonObject> CACHE = new ConcurrentHashMap<>();
+    /** Сколько чужих профилей помнить: давно не открытые вытесняются (раньше карта росла без предела). */
+    static final int CACHE_MAX = 128;
+
+    /**
+     * Ответ: {@code profile} (публичный вид), {@code clan} (tag, name, color, style) или {@code error}. LRU по
+     * обращениям ({@code accessOrder}), доступ — под замком карты.
+     */
+    private static final Map<String, JsonObject> CACHE =
+            java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<String, JsonObject>(16, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, JsonObject> eldest) {
+                    return size() > CACHE_MAX;
+                }
+            });
 
     private static volatile int version;
     private static boolean listening;
@@ -56,6 +67,12 @@ public final class ClientProfiles {
 
     public static int version() {
         return version;
+    }
+
+    /** Выход с сервера: профили — заново (приватность могла смениться, другой аккаунт — другой зритель). */
+    public static void clear() {
+        CACHE.clear();
+        version++;
     }
 
     /** Фикстура галереи {@code core.profile}: клан, «проверен», титул, цифры и три ранга. */

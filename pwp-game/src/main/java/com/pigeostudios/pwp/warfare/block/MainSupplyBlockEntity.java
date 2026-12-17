@@ -6,6 +6,7 @@ import com.pigeostudios.pwp.warfare.data.state.WarfareKeys;
 import com.pigeostudios.pwp.warfare.network.PacketHandler;
 import com.pigeostudios.pwp.warfare.network.PacketVehicleStatus;
 import com.pwp.api.time.GameClock;
+import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -66,16 +67,19 @@ public class MainSupplyBlockEntity extends BlockEntity {
                 }
 
                 AABB searchArea = new AABB(pos).inflate(15.0);
-                List<Entity> nearbyEntities = level.getEntitiesOfClass(Entity.class, searchArea);
-                nearbyEntities.sort((e1, e2) -> {
-                    boolean p1HasPlayer = e1.getPassengers().stream().anyMatch(px -> px instanceof Player);
-                    boolean p2HasPlayer = e2.getPassengers().stream().anyMatch(px -> px instanceof Player);
-                    if (p1HasPlayer && !p2HasPlayer) {
-                        return -1;
+                // сначала машины с игроком внутри, внутри групп — прежний порядок (то же, что устойчивая сортировка
+                // по этому признаку); признак считается раз на сущность, а не в каждом сравнении
+                List<Entity> found = level.getEntitiesOfClass(Entity.class, searchArea);
+                List<Entity> nearbyEntities = new ArrayList<>(found.size());
+                List<Entity> withoutPlayer = new ArrayList<>();
+                for (Entity e : found) {
+                    if (hasPlayerPassenger(e)) {
+                        nearbyEntities.add(e);
                     } else {
-                        return !p1HasPlayer && p2HasPlayer ? 1 : 0;
+                        withoutPlayer.add(e);
                     }
-                });
+                }
+                nearbyEntities.addAll(withoutPlayer);
                 long currentTime = GameClock.worldTicks(level);
 
                 for (Entity vehicle : nearbyEntities) {
@@ -185,6 +189,13 @@ public class MainSupplyBlockEntity extends BlockEntity {
         } else {
             handler.insertItem(slot, stack, false);
         }
+    }
+
+    private static boolean hasPlayerPassenger(Entity vehicle) {
+        for (Entity passenger : vehicle.getPassengers()) {
+            if (passenger instanceof Player) return true;
+        }
+        return false;
     }
 
     private static void sendVehicleStatus(Entity vehicle, int kind, int secondsLeft) {

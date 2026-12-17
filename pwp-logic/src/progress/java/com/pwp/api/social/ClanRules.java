@@ -121,7 +121,9 @@ public final class ClanRules {
         /** Привязать/отвязать канал Discord. */
         DISCORD,
         /** Полный журнал клана. */
-        VIEW_JOURNAL
+        VIEW_JOURNAL,
+        /** Выбрать контракт недели ({@link ClanContracts}). */
+        CONTRACT
     }
 
     // ───────────────────────────── тег и имя ─────────────────────────────
@@ -204,9 +206,8 @@ public final class ClanRules {
     }
 
     private static String oneLine(String raw, int max) {
-        if (raw == null) return "";
-        String t = raw.replace('\n', ' ').replace('\r', ' ').trim();
-        return t.length() > max ? t.substring(0, max) : t;
+        // переводы строк — пробел; §-коды и невидимые символы — прочь (как в чате)
+        return com.pwp.api.chat.ChatText.line(raw, max);
     }
 
     // ───────────────────────────── права ─────────────────────────────

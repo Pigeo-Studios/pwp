@@ -10,7 +10,6 @@ import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockState;
@@ -45,8 +44,7 @@ public final class DroneEffects {
         if (mc.options.particles().get() == ParticleStatus.MINIMAL) return;
         Vec3 camera = mc.gameRenderer.getMainCamera().getPosition();
         boolean decreased = mc.options.particles().get() == ParticleStatus.DECREASED;
-        for (Entity entity : level.entitiesForRendering()) {
-            if (!(entity instanceof AddonDroneEntity drone) || drone.isRemoved()) continue;
+        for (AddonDroneEntity drone : ClientDroneIndex.drones()) {
             if (drone.distanceToSqr(camera) > RANGE_SQR) continue;
             boolean airborne = !drone.onGround();
             Boolean was = WAS_AIRBORNE.put(drone, airborne);

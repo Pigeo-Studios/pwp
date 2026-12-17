@@ -111,10 +111,7 @@ public final class WTheme {
     public static final int ICON_SMALL = 8;
 
     public static final int ICON_ROW = 12;
-    /** Вкладки верхней полосы: поле слева/справа от подписи и толщина подчёркивания. */
-    public static final int TAB_PAD = Spacing.MD;
 
-    public static final int TAB_UNDERLINE = 2;
     /** Тонкая полоса прогресса (таймер деплоя, припасы). */
     public static final int BAR_H = 2;
     /** Ширина полосы прокрутки. */
@@ -125,32 +122,12 @@ public final class WTheme {
     public static final int EMPTY_HINT_LINES = 3;
 
     // ------------------------------------------------------------ деплой
-    public static final float DEPLOY_SQUADS_WEIGHT = 22;
-    public static final float DEPLOY_CENTER_WEIGHT = 34;
-    public static final float DEPLOY_RIGHT_WEIGHT = 44;
-    /** Доля центральной колонки под сетку ролей (остальное — точки спавна). */
-    public static final float DEPLOY_ROLES_FRACTION = 0.56F;
     /** Нижняя часть колонки отрядов: строка «создать отряд» + чат. */
     public static final int DEPLOY_CHAT_MIN_H = 48;
 
-    public static final float DEPLOY_CHAT_FRACTION = 0.34F;
-    public static final int ROLE_CELL_MIN = 30;
-    public static final int ROLE_CELL_MAX = 46;
-    public static final int ROLE_COLS_MAX = 6;
-    public static final int SPAWN_CARD_H = 30;
-    public static final int SPAWN_CARD_H_LARGE = 36;
-    /** Строки снаряжения: подпись слота, плашка предмета, альтернатива. */
-    public static final int SLOT_LABEL_H = 10;
-
-    public static final int SLOT_BAR_H = 20;
-    public static final int SLOT_ALT_H = 16;
     public static final int SLOT_GAP = 3;
     public static final int ITEM_SIZE = 16;
-    /** Кнопка деплоя: ширина (доля и пределы). */
-    public static final float DEPLOY_BUTTON_FRACTION = 0.2F;
 
-    public static final int DEPLOY_BUTTON_MIN_W = 96;
-    public static final int DEPLOY_BUTTON_MAX_W = 180;
     /** Флаг фракции 64x36 в шапке. */
     public static final int FLAG_W = 24;
 
@@ -161,30 +138,11 @@ public final class WTheme {
     public static final int PORTRAIT_SCALE_MAX = 120;
 
     // ------------------------------------------------------------ деплой «как в Squad» (с 17.11.2026)
-    /** Колонки вкладки деплоя: отряды | карта + точки | роли + снаряжение. */
-    public static final float DEPLOY_SQ_SQUADS_WEIGHT = 20;
-
-    public static final float DEPLOY_SQ_MAP_WEIGHT = 44;
-    public static final float DEPLOY_SQ_RIGHT_WEIGHT = 36;
-    /** Доля колонки карты под список точек спавна (под картой). */
-    public static final float DEPLOY_SQ_SPAWNS_FRACTION = 0.27F;
-    /** Доля правой колонки под сетку ролей (остальное — снаряжение + кукла). */
-    public static final float DEPLOY_SQ_ROLES_FRACTION = 0.48F;
-    /** Крупная кнопка деплоя справа внизу. */
-    public static final float DEPLOY_CTA_FRACTION = 0.24F;
 
     public static final int DEPLOY_CTA_MIN_W = 130;
     public static final int DEPLOY_CTA_MAX_W = 240;
     /** Ширина контента деплоя, с которой есть колонка отрядов с чатом (иначе — две колонки). */
     public static final int DEPLOY_WIDE_MIN_W = 560;
-    /** Ширина ячейки шага внизу деплоя, меньше которой показывается только текущий шаг. */
-    public static final int DEPLOY_STEP_CELL_MIN_W = 110;
-    /** Высота центральной колонки, с которой под картой есть список точек спавна. */
-    public static final int DEPLOY_SPAWNS_MIN_CENTER_H = 170;
-    /** Высота правой колонки, с которой под ролями есть панель снаряжения. */
-    public static final int DEPLOY_LOADOUT_MIN_RIGHT_H = 180;
-    /** Ширина низа правой колонки, с которой рядом со снаряжением есть кукла. */
-    public static final int DEPLOY_PORTRAIT_MIN_W = 150;
     /** Точки спавна на карте деплоя: радиус кольца, выбранной, зона клика (px). */
     public static final int DEPLOY_SPAWN_RING_R = 8;
 
@@ -206,8 +164,6 @@ public final class WTheme {
     public static final float PORTRAIT_DEFAULT_YAW = 25F;
 
     public static final float PORTRAIT_DRAG_DEG_PER_PX = 1.4F;
-    /** Шаги потока деплоя внизу: кружок номера шага. */
-    public static final int DEPLOY_STEP_DOT = 10;
 
     public static int DEPLOY_STEP_DONE = Colors.SUCCESS_LIGHT;
     public static final int DEPLOY_STEP_TODO = Colors.WARNING;
@@ -250,29 +206,11 @@ public final class WTheme {
     public static final int TIMER_FILL = Colors.ACCENT;
 
     // ------------------------------------------------------------ радиалки
-    /** Внешний радиус: доля меньшей стороны экрана с пределами. */
-    public static final float RADIAL_OUTER_FRACTION = 0.3F;
 
-    public static final int RADIAL_OUTER_MIN = 64;
-    public static final int RADIAL_OUTER_MAX = 150;
-    /** Внутренний радиус = внешний × доля. */
-    public static final float RADIAL_INNER_RATIO = 0.38F;
-    /** Мёртвая зона в центре (px), как у прежних радиалок. */
-    public static final int RADIAL_DEADZONE = 10;
-    /** Зазор между секторами (градусы), рост наведённого сектора, толщина акцентной кромки. */
-    public static final double RADIAL_GAP_DEG = 1.5;
-
-    public static final int RADIAL_GROW = 4;
     public static final int RADIAL_EDGE = 2;
-    public static final int RADIAL_CENTER_INSET = 3;
-    /** Ширина кольца, с которой иконки пунктов рисуются 24px. */
-    public static final int RADIAL_BIG_ICON_MIN = 52;
 
     // ---- радиальное меню 2 «как Squad» (этап 0.6; диаметры — PWPTheme.Styles.Radial.DIAMETER_H/INNER_DIAMETER_H)
-    /** Наименьший внешний радиус (тесное окно) и поле до края экрана. */
-    public static final int RADIAL2_OUTER_MIN = 56;
 
-    public static final int RADIAL2_EDGE = Spacing.SM;
     /** Значок в секторе: крупный при толщине кольца не меньше {@link #RADIAL2_BIG_RING}. */
     public static final int RADIAL2_ICON = 16;
 
@@ -282,13 +220,7 @@ public final class WTheme {
     public static final int RADIAL2_RING_W = 2;
 
     public static final double RADIAL2_RING_GAP_DEG = 3.0;
-    /** Подсказка сбоку: ширина, зазор от кольца, строк описания. */
-    public static final int RADIAL2_HINT_W = 150;
 
-    public static final int RADIAL2_HINT_GAP = Spacing.MD;
-    public static final int RADIAL2_HINT_LINES = 6;
-    /** Строк подписи в центре. */
-    public static final int RADIAL2_CENTER_LINES = 3;
     /** Бейдж «папка» на значке подуровня: ширина/высота. */
     public static final int RADIAL2_FOLDER_W = 7;
 
@@ -299,10 +231,6 @@ public final class WTheme {
     public static final int RADIAL2_BACK_R = 8;
     public static final int RADIAL2_BACK_ICON = 12;
 
-    public static final int RADIAL_SCRIM_TOP = 0x5005070A;
-    public static final int RADIAL_SCRIM_BOTTOM = 0x8005070A;
-    public static final int RADIAL_RING_SHADOW = 0x66000000;
-    /** Цвета категорий тактических маркеров/приказов. */
     /** Толщина полосы прогресса удержания пункта радиалки (запуск мотора). */
     public static final int RADIAL_HOLD_W = 3;
 
@@ -419,14 +347,6 @@ public final class WTheme {
     public static final int MAP_SIDE_MIN_W = 96;
     public static final int MAP_LEFT_MAX_W = 220;
     public static final int MAP_RIGHT_MAX_W = 190;
-    /** Сетка тактических маркеров. */
-    public static final float MARKER_PANEL_FRACTION = 0.6F;
-
-    public static final int MARKER_PANEL_MIN_W = 200;
-    public static final int MARKER_PANEL_MAX_W = 460;
-    public static final int MARKER_CARD_MIN_W = 72;
-    public static final int MARKER_CARD_H = 56;
-    public static final int MARKER_COLS_MAX = 5;
 
     // ------------------------------------------------------------ сетки карточек
     public static final int CARD_MIN_W = 92;
@@ -462,8 +382,6 @@ public final class WTheme {
     public static final int CTX_BG = 0xE00A0C10;
 
     public static final int CTX_CMD = 0xFFFFCC00;
-    /** Слот предпросмотра кита (16 + рамка). */
-    public static final int PREVIEW_SLOT = 18;
     /** Редкость скинов (как в прежнем списке скинов). */
     public static final int RARITY_COMMON = 0xFF6A6D73;
 
@@ -556,10 +474,6 @@ public final class WTheme {
     public static final int HUD_PLATE_PAD_Y = HudTheme.PAD_Y;
     public static final int HUD_LABEL = HudTheme.LABEL;
     public static final int HUD_VALUE = HudTheme.VALUE;
-    public static final int HUD_BAR_TRACK = HudTheme.BAR_TRACK;
-    public static final int HUD_BAR_FILL = Colors.ACCENT;
-    public static final int HUD_BAR_TICK = HudTheme.BAR_TICK;
-    public static final int HUD_BAR_BORDER = HudTheme.BAR_BORDER;
     /** Обводка текста поверх мира (компас, подписи у прицела). */
     public static final int HUD_TEXT_OUTLINE = 0xFF000000;
     /** Иконка в счётчике/плашке HUD и зазор до текста. */
@@ -761,12 +675,7 @@ public final class WTheme {
 
     public static int DEATH_LINE = Colors.DANGER;
     public static final int DEATH_SUB = PWPTheme.Text.MUTED;
-    /** Заголовок — роль «событие» (UIType), прежний масштаб оставлен для совместимости. */
-    public static final int DEATH_TITLE_SCALE = 2;
-    /** Акцентная линия под заголовком: ширина и толщина. */
-    public static final int DEATH_LINE_W = 120;
 
-    public static final int DEATH_LINE_H = 2;
     /** Экран сокращён (решение владельца №6): 0,7 с заголовок, 0,5 с фейд, затем меню деплоя с причиной смерти. */
     public static final long DEATH_HOLD_MS = 700L;
 
@@ -779,8 +688,6 @@ public final class WTheme {
     public static final int SCOREBOARD_BAND_ALPHA = 0xCC;
     /** Подложка строки основателя в креативе (тлеющий уголь). */
     public static final int SCOREBOARD_FOUNDER_BG = 0x2AD8180E;
-    /** Дополнительный шаг после строки со значками второй строкой (нашивка/титул под ником). */
-    public static final int SCOREBOARD_BADGE_STEP = 4;
 
     // ------------------------------------------------------------ места в технике у HUD SBW (низ-лево, рисует SBW)
     /** Оценка высоты блока мест SBW для подъёма чата: строка, лишние строки (полосы скорости), поле, предел мест. */
@@ -798,6 +705,4 @@ public final class WTheme {
     public static final int VICTORY_LOSE_DEGREE = 0xFFF2D6CE;
     /** Лента и подсветка поражения (сейчас литерал LOSE_COLOR в VictoryScreen). */
     public static final int VICTORY_LOSE_BAND = 0xFF5A1D17;
-    /** Превью тест-стенда: цикл (заголовок → фейд → пауза), деплой не открывается. */
-    public static final long DEATH_PREVIEW_CYCLE_MS = 3500L;
 }

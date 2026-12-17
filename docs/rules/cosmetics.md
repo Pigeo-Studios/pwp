@@ -4,6 +4,7 @@
 Общие правила (сборка, конвенции кода, «не трогать», graphify) — в корневом `AGENTS.md`; этот файл — точки
 входа области. Нашёл новую точку входа — допиши сюда коротко; устаревшее удаляй.
 
+- Значок «Поддержки PWP» у ника — `CosmeticBadges.support` по полю `support` строки игрока (`Supporters.write`); картинки `textures/support/badge_N.png` и крылья `wings_3.png` — из картинок владельца (`tools/icon_src/support`) генератором `tools/generate_support_icons.py` (плоская палитра PWP; нет картинки — не рисуется). Титулы стажа — дорожка `Track.SUPPORT` (`Src.SUPPORT`, ключ `support_months` кладёт core), награда за цель сбора — `Track.SUPPORT_GOAL`. Устройство — `docs/SUPPORT.md`.
 - Скины стволов — `WeaponSkin` (`slotType=WEAPON`, `weaponTag=GunId`, `modelPath=display:<id>`) → `WeaponSkinService` ставит TaCZ `GunDisplayId` + `PwpSkin`. GunId скин не меняет никогда; предмет кита скин не подменяет (свой display — `docs/WEAPON_SKINS.md`).
 - Косметика (этап 8, без денег): правила — `CosmeticRules` (`pwp-logic/src/progress`, общие с core: титулы/нашивки за уровень и
   мастерство, «как получить», цены по редкости, проверка админ-формы); выдача — core `CosmeticAwards` (запись матча, XP,

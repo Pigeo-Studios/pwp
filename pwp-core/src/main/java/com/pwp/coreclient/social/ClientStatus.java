@@ -42,6 +42,11 @@ public final class ClientStatus {
                         str(o, "mode")));
     }
 
+    /** Выход с сервера: теги людей — заново из ответов нового сервера. */
+    public static void clear() {
+        TAGS.clear();
+    }
+
     /** Теги для фикстур галереи. */
     static void fixture(String uuid, boolean lfg, int size, int max, String mode) {
         TAGS.put(uuid.toLowerCase(Locale.ROOT), new Tags(lfg, size, max, mode));

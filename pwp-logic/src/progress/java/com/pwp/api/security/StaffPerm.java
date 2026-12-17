@@ -58,7 +58,8 @@ public enum StaffPerm {
     // --- экономика и выдача ---
     GRANT_COSMETIC(Group.ECONOMY, "grant.cosmetic", AccessLevel.ADMIN),
     GRANT_CURRENCY(Group.ECONOMY, "grant.currency", AccessLevel.ADMIN),
-    GRANT_DONOR(Group.ECONOMY, "grant.donor", AccessLevel.OWNER),
+    /** «Поддержка PWP»: статус «+N мес.» и цель сбора ({@code docs/SUPPORT.md}) — деньги, поэтому владелец. */
+    GRANT_SUPPORT(Group.ECONOMY, "grant.support", AccessLevel.OWNER),
     CATALOG_EDIT(Group.ECONOMY, "catalog.edit", AccessLevel.ADMIN),
 
     // --- контент ---

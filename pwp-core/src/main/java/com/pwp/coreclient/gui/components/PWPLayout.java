@@ -33,10 +33,6 @@ public class PWPLayout {
                 screenWidth, CONTENT_WIDTH_RATIO, CONTENT_MIN, Math.min(CONTENT_MAX, screenWidth - 2 * Spacing.MD));
     }
 
-    public static int gridColumns(int contentWidth, int gap, int cardWidth) {
-        return Grid.columnsFor(contentWidth, cardWidth, gap, Integer.MAX_VALUE);
-    }
-
     public static void renderHeader(GuiGraphics gui, String title, int screenWidth) {
         renderHeader(gui, title, screenWidth, PWPTheme.Spacing.MD);
     }

@@ -2,6 +2,8 @@ package com.pigeostudios.pwp.warfare.training;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import com.pigeostudios.pwp.warfare.duel.DuelDesign;
+import com.pigeostudios.pwp.warfare.duel.DuelRules;
 import com.pigeostudios.pwp.warfare.training.LobbyRange.Area;
 import com.pigeostudios.pwp.warfare.training.LobbyRange.Lane;
 import com.pigeostudios.pwp.warfare.training.LobbyRange.Material;
@@ -25,7 +27,9 @@ class LobbyRangeTest {
     void atRangeMatchesZones() {
         for (Zone z : Zone.values()) {
             double[] at = R.spawn(z);
-            assertEquals(z != Zone.HUB, LobbyRange.atRange(at[0], at[2]), "точка переноса: " + z);
+            assertEquals(
+                    z == Zone.INFANTRY || z == Zone.TANKS, LobbyRange.atRange(at[0], at[2]), "точка переноса: " + z);
+            assertEquals(z != Zone.HUB, LobbyRange.quiet(at[0], at[2]), "тихо на стрельбищах: " + z);
         }
         // каждая клетка: «на стрельбище» ровно там, где зона пехоты или танкодрома
         for (Area a : R.areas())
@@ -209,6 +213,120 @@ class LobbyRangeTest {
         assertFalse(LobbyRange.inTankZone(0.5, -LobbyRange.HUB_HALF - 5), "у входа в хаб");
         double[] t = R.spawn(Zone.TANKS);
         assertTrue(LobbyRange.inTankZone(t[0], t[2]));
+    }
+
+    // ------------------------------------------------------------ дуэльные комнатки
+
+    private static final long[] SEEDS = {0, 1, 7, 42, -5, 123456789L, Long.MAX_VALUE, 2024};
+
+    @Test
+    void duelSlotsFarApartAndFindable() {
+        assertTrue(LobbyRange.duelMinX() > 16 * LobbyRange.VIEW_DISTANCE, "арены за прорисовкой хаба");
+        assertTrue(LobbyRange.duelMinX() > LobbyRange.infMaxX() + 16 * LobbyRange.VIEW_DISTANCE / 2);
+        assertTrue(LobbyRange.DUEL_SLOTS >= DuelRules.MAX_ROOMS, "у каждой комнаты свой слот");
+        int h = LobbyRange.DUEL_HALF;
+        java.util.Set<Long> centers = new java.util.HashSet<>();
+        for (int s = 0; s < LobbyRange.DUEL_SLOTS; s++) {
+            int cx = LobbyRange.duelCenterX(s), cz = LobbyRange.duelCenterZ(s);
+            centers.add(((long) cx << 32) ^ (cz & 0xffffffffL));
+            assertEquals(s, LobbyRange.duelRoomAt(cx + 0.5, cz + 0.5));
+            assertEquals(s, LobbyRange.duelRoomAt(cx - h + 0.1, cz + h + 0.9), "угол пола");
+            assertEquals(s, LobbyRange.duelRoomAt(cx + h + 1.5, cz - h - 0.5), "стена — ещё арена");
+            assertEquals(-1, LobbyRange.duelRoomAt(cx + h + 2.5, cz), "за стеной — уже нет");
+            assertEquals(-1, LobbyRange.duelRoomAt(cx, cz - h - 2.5));
+            assertNull(R.zoneAt(cx, cz), "арены не в зонах стрельбища");
+            assertNull(R.materialAt(cx, G, cz), "общая починка арены не трогает");
+            assertTrue(LobbyRange.quiet(cx, cz));
+            assertFalse(LobbyRange.atRange(cx, cz), "арена — не стрельбище");
+        }
+        assertEquals(LobbyRange.DUEL_SLOTS, centers.size());
+        assertTrue(LobbyRange.DUEL_STEP > 2 * (h + 2) + 4, "между аренами зазор");
+        assertEquals(-1, LobbyRange.duelRoomAt(0.5, 0.5), "хаб");
+        assertEquals(-1, LobbyRange.duelRoomAt(LobbyRange.DUEL_X0 - 1000, LobbyRange.DUEL_Z0));
+    }
+
+    @Test
+    void everyDesignAndSeedFairAndPlayable() {
+        int h = LobbyRange.DUEL_HALF;
+        int slot = 5;
+        int cx = LobbyRange.duelCenterX(slot), cz = LobbyRange.duelCenterZ(slot);
+        for (DuelDesign d : DuelDesign.values())
+            for (long seed : SEEDS) {
+                DuelDesign t = d.theme(seed);
+                String tag = d + "/" + seed;
+                assertNotEquals(DuelDesign.GENERATED, t, "материалы — готового дизайна");
+                // стены кругом, без прохода
+                for (int k = -h - 1; k <= h + 1; k++)
+                    for (int y = G + 1; y <= G + LobbyRange.DUEL_WALL_H; y++) {
+                        assertEquals(t.wall, R.duelMaterialAt(slot, d, seed, cx + k, y, cz - h - 1), tag);
+                        assertEquals(t.wall, R.duelMaterialAt(slot, d, seed, cx + k, y, cz + h + 1), tag);
+                        assertEquals(t.wall, R.duelMaterialAt(slot, d, seed, cx - h - 1, y, cz + k), tag);
+                        assertEquals(t.wall, R.duelMaterialAt(slot, d, seed, cx + h + 1, y, cz + k), tag);
+                    }
+                int[][] covers = d.covers(seed);
+                assertTrue(covers.length >= 4, tag + ": есть укрытия");
+                for (int[] c : covers) {
+                    assertTrue(c[4] >= 1 && LobbyRange.DUEL_WALL_H - c[4] >= 3, tag + ": с укрытия не перепрыгнуть");
+                    assertTrue(
+                            c[0] >= -h + 1 && c[2] <= h - 1 && c[1] >= -h + 1 && c[3] <= h - 1,
+                            tag + ": укрытие не вплотную к стене");
+                }
+                // одинаково у обеих сторон (поворот на 180° вокруг центра)
+                for (int dx = -h; dx <= h; dx++)
+                    for (int dz = -h; dz <= h; dz++) {
+                        assertEquals(d.coverHeight(dx, dz, seed), d.coverHeight(-dx, -dz, seed), tag);
+                        assertEquals(
+                                R.duelMaterialAt(slot, d, seed, cx + dx, G + 1, cz + dz),
+                                R.duelMaterialAt(slot, d, seed, cx - dx, G + 1, cz - dz));
+                    }
+                double[] a = R.duelSpawn(slot, 0), b = R.duelSpawn(slot, 1);
+                for (double[] sp : new double[][] {a, b}) {
+                    int x = (int) Math.floor(sp[0]), z = (int) Math.floor(sp[2]);
+                    assertEquals(slot, LobbyRange.duelRoomAt(sp[0], sp[2]));
+                    assertEquals(G + 1, sp[1], 1e-9);
+                    assertEquals(t.floor, R.duelMaterialAt(slot, d, seed, x, G, z), tag + ": под ногами пол");
+                    for (int dx = -1; dx <= 1; dx++)
+                        for (int dz = -1; dz <= 1; dz++)
+                            for (int y = G + 1; y <= G + 2; y++)
+                                assertEquals(
+                                        Material.AIR,
+                                        R.duelMaterialAt(slot, d, seed, x + dx, y, z + dz),
+                                        tag + ": вокруг места пусто");
+                }
+                assertTrue(a[2] < b[2], "хозяин — у южного торца");
+                assertEquals(0, a[3], 1e-9);
+                assertEquals(180, b[3], 1e-9);
+                // с места на место по оси не простреливается: укрытие на высоте глаз (≈ G + 2.6)
+                boolean blocked = false;
+                int x = (int) Math.floor(a[0]);
+                for (int z = (int) Math.floor(a[2]) + 1; z < (int) Math.floor(b[2]); z++)
+                    if (R.duelMaterialAt(slot, d, seed, x, G + 2, z) == t.cover) blocked = true;
+                assertTrue(blocked, tag + ": с места на место не простреливается");
+            }
+        assertEquals(DuelDesign.WAREHOUSE, DuelDesign.byId("нет такого"));
+        assertEquals(DuelDesign.RUINS, DuelDesign.byId("ruins"));
+        assertEquals(DuelDesign.values().length - 1, DuelDesign.fixed().length);
+    }
+
+    @Test
+    void generatedLayoutFollowsSeed() {
+        DuelDesign g = DuelDesign.GENERATED;
+        assertArrayEquals(g.covers(42), g.covers(42), "то же зерно — та же планировка");
+        java.util.Set<String> layouts = new java.util.HashSet<>();
+        for (long seed = 0; seed < 30; seed++) layouts.add(java.util.Arrays.deepToString(g.covers(seed)));
+        assertTrue(layouts.size() >= 25, "зёрна дают разные планировки: " + layouts.size());
+        assertArrayEquals(
+                DuelDesign.RUINS.covers(1), DuelDesign.RUINS.covers(99), "готовый дизайн от зерна не зависит");
+    }
+
+    @Test
+    void arenaShapesStayInsideItsSlot() {
+        for (int s = 0; s < LobbyRange.DUEL_SLOTS; s++)
+            for (LobbyRange.Shape sh : R.duelRoomShapes(s, DuelDesign.GENERATED, s)) {
+                int cx = LobbyRange.duelCenterX(s), cz = LobbyRange.duelCenterZ(s), e = LobbyRange.DUEL_HALF + 1;
+                assertTrue(sh.minX() >= cx - e && sh.maxX() <= cx + e && sh.minZ() >= cz - e && sh.maxZ() <= cz + e);
+                assertTrue(sh.minY() >= R.fieldMinY() && sh.maxY() <= R.fieldMaxY());
+            }
     }
 
     // ------------------------------------------------------------ мир

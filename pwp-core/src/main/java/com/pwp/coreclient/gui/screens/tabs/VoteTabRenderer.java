@@ -300,6 +300,7 @@ public class VoteTabRenderer implements LobbyTabView {
         for (int i = 0; i < n; i++) {
             final int idx = i;
             VoteCard c = new VoteCard(() -> select(idx));
+            c.digit(idx + 1);
             if (phase == Phase.MAP) c.icon(UIIcon.MAP); // нет превью карты — значок, а не пустое место
             cards.add(grid.place(c, cells[i]));
         }
@@ -317,6 +318,7 @@ public class VoteTabRenderer implements LobbyTabView {
         for (int i = 0; i < n; i++) {
             final int idx = i;
             VoteCard c = new VoteCard(() -> select(idx));
+            c.digit(idx + 1);
             cards.add(grid.place(c, Rect.of(0, i * (cardH + gap), w, cardH)));
         }
     }
@@ -336,6 +338,7 @@ public class VoteTabRenderer implements LobbyTabView {
             for (int r = 0; r < 3; r++) {
                 final int t = team, row = r;
                 VoteCard c = new VoteCard(() -> selectFaction(t, row));
+                c.digit(t * 3 + row + 1);
                 cards.add(grid.place(c, rows[r]));
             }
         }
@@ -1156,6 +1159,25 @@ public class VoteTabRenderer implements LobbyTabView {
         return layer.mouseReleased(mx, my, button);
     }
 
+    /**
+     * Цифры 1–9 — голос за карточку по порядку (номер — в углу карточки): как клик по ней. Пока печатают в поле — не
+     * перехватываем.
+     */
+    @Override
+    public boolean keyPressed(int key, int scan, int mods) {
+        if (com.pwp.coreclient.ui.UITextField.hasFocus() || mods != 0) return false;
+        if (key < org.lwjgl.glfw.GLFW.GLFW_KEY_1 || key > org.lwjgl.glfw.GLFW.GLFW_KEY_9) return false;
+        int idx = key - org.lwjgl.glfw.GLFW.GLFW_KEY_1;
+        if (idx >= cards.size()
+                || !cards.get(idx).isEnabled()
+                || !cards.get(idx).isVisible()) return false;
+        com.pwp.coreclient.ui.UISound.click();
+        if (phase == Phase.MAP || phase == Phase.MODE) select(idx);
+        else if (phase == Phase.FACTION) selectFaction(idx / 3, idx % 3);
+        else return false;
+        return true;
+    }
+
     @Override
     public boolean mouseScrolled(double mx, double my, double delta) {
         return layer.mouseScrolled(mx, my, delta);
@@ -1190,6 +1212,25 @@ public class VoteTabRenderer implements LobbyTabView {
             skyTime = time;
             skyTimeColor = timeColor;
             skyWeather = weather;
+        }
+
+        /** Номер карточки для клавиш 1–9 (0 — без номера). */
+        private int digit;
+
+        void digit(int digit) {
+            this.digit = digit >= 1 && digit <= 9 ? digit : 0;
+        }
+
+        /** Номер клавиши — рамкой в левом верхнем углу, поверх содержимого. */
+        @Override
+        public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+            super.render(g, mouseX, mouseY, partialTick);
+            if (digit <= 0 || opacity <= 0.01F) return;
+            Rect b = bounds();
+            int s = com.pwp.coreclient.ui.hud.HudTheme.PROMPT_KEY;
+            if (b.w() < 4 * s || b.h() < s + 2) return;
+            com.pwp.coreclient.ui.hud.HudPrompt.key(
+                    g, font(), b.x() + 1, b.y() + 1, Component.literal(String.valueOf(digit)), enabled, opacity);
         }
 
         void votes(int votes, boolean mine) {

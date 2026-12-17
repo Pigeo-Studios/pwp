@@ -11,6 +11,7 @@ import com.pwp.coreclient.gui.theme.PWPTheme;
 import com.pwp.coreclient.gui.theme.PWPTheme.Spacing;
 import com.pwp.coreclient.ui.UIBackdrop;
 import com.pwp.coreclient.ui.UILayer;
+import com.pwp.coreclient.ui.UINav;
 import com.pwp.coreclient.ui.UITabs;
 import com.pwp.coreclient.ui.layout.Align;
 import com.pwp.coreclient.ui.layout.Fit;
@@ -18,6 +19,7 @@ import com.pwp.coreclient.ui.layout.Rect;
 import java.util.List;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import javax.annotation.Nullable;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -29,7 +31,7 @@ import net.minecraft.network.chat.Component;
  * {@link LeaderTabRenderer}): один вид и одна вёрстка на оба места. Данные — DataRequest
  * profile / leaderboard (в тест-стенде — фикстуры через {@link #preview}).
  */
-public class StatsScreen extends Screen {
+public class StatsScreen extends Screen implements UINav.Child {
     private static final String[] TAB_KEYS = {"pwp_core.stats.tab.mine", "pwp_core.lobby.tab.leaders"};
 
     private final ProfileTabRenderer profile = new ProfileTabRenderer();
@@ -43,10 +45,30 @@ public class StatsScreen extends Screen {
 
     private String uuid;
 
+    /** Экран-родитель: Esc и возврат ведут к нему; {@code null} — открыт командой, возврат в игру. */
+    @Nullable
+    private final Screen parent;
+
     public StatsScreen() {
+        this(null);
+    }
+
+    public StatsScreen(@Nullable Screen parent) {
         super(Component.translatable("pwp_core.stats.title"));
         var player = Minecraft.getInstance().player;
         uuid = player != null ? player.getStringUUID() : null;
+        this.parent = parent;
+    }
+
+    @Override
+    @Nullable
+    public Screen navParent() {
+        return parent;
+    }
+
+    @Override
+    public void onClose() {
+        UINav.back(this);
     }
 
     /** Тест-стенд UI: без запросов на сервер, данные из фикстур (null — пустые состояния). */

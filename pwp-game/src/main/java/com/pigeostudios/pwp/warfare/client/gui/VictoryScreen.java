@@ -7,12 +7,16 @@ import com.google.gson.JsonParser;
 import com.pigeostudios.pwp.warfare.client.ClientData;
 import com.pigeostudios.pwp.warfare.client.MatchEndClient;
 import com.pigeostudios.pwp.warfare.client.MatchNames;
+import com.pigeostudios.pwp.warfare.client.SquadRegroupClient;
 import com.pigeostudios.pwp.warfare.client.gui.ui.WDraw;
 import com.pigeostudios.pwp.warfare.client.gui.ui.WarfareIcon;
 import com.pigeostudios.pwp.warfare.match.VictoryDegree;
 import com.pigeostudios.pwp.warfare.network.PacketOpenVictoryScreen;
 import com.pigeostudios.pwp.warfare.sound.ModSounds;
 import com.pigeostudios.pwp.warfare.stats.MatchStatsTracker;
+import com.pigeostudios.pwp.warfare.stats.MatchTip;
+import com.pigeostudios.pwp.warfare.stats.SquadRegroup;
+import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import com.pwp.api.progress.LevelCurve;
 import com.pwp.coreclient.gui.animations.Easing;
 import com.pwp.coreclient.gui.theme.PWPTheme;
@@ -23,7 +27,6 @@ import com.pwp.coreclient.progress.ProgressClient;
 import com.pwp.coreclient.ui.UIBackdrop;
 import com.pwp.coreclient.ui.UIButton;
 import com.pwp.coreclient.ui.UIDraw;
-import com.pwp.coreclient.ui.UIIcon;
 import com.pwp.coreclient.ui.UILayer;
 import com.pwp.coreclient.ui.UIMath;
 import com.pwp.coreclient.ui.UIScrollArea;
@@ -110,6 +113,20 @@ public class VictoryScreen extends Screen {
     private final ContributionReelView reel = new ContributionReelView(Minecraft.getInstance().font);
     /** Превью галереи: застыть на моменте сцены («top», «total», «out»); null — живая сцена. */
     private String reelMoment;
+    /**
+     * Бойцы своего отряда без себя — снимок на открытии итогов (потом отряды могут распасться): блок «Твой отряд» и
+     * «Позвать отряд в пати» ({@link SquadRegroupClient}). Пусто — блока нет.
+     */
+    private List<String> squadMates;
+    /** Был в отряде к концу боя — для совета {@link MatchTip}. */
+    private boolean inSquad;
+    /** Превью {@code /pwpui}: пакетов не шлём. */
+    private boolean preview;
+    /** «Позвать отряд» нажата — кнопка остаётся «позовём в лобби» и при перестройке экрана. */
+    private boolean squadInvited;
+
+    private InfoBlock squadBlock;
+    private UIButton inviteButton;
 
     public VictoryScreen(
             String winnerName,
@@ -144,6 +161,15 @@ public class VictoryScreen extends Screen {
         // итоги прошлого матча (второй матч подряд) не показываем: новые придут с сервера следом
         MatchEndClient.reset();
         ProgressClient.resetMatch();
+        // свой отряд — по синхронизированным отрядам (данные игрока на клиент не приходят)
+        Minecraft mc = Minecraft.getInstance();
+        String me = mc.player != null
+                ? mc.player.getGameProfile().getName()
+                : mc.getUser().getName();
+        WarfareWorldData.Squad sq = ClientData.mySquad(me);
+        this.inSquad = sq != null;
+        this.squadMates = sq == null ? List.of() : SquadRegroup.targets(sq.members, me);
+        this.squadInvited = SquadRegroupClient.armed();
     }
 
     /** Исход для этого игрока и степень победы (с сервера); звук — победы или поражения. */
@@ -191,6 +217,10 @@ public class VictoryScreen extends Screen {
                 .getAsJsonObject();
         ProgressClient.version++;
         ClientData.onMatchRewards(1175, 160, 4);
+        preview = true;
+        inSquad = true;
+        squadInvited = false;
+        squadMates = List.of("Steve", "Alex_Sniper", "Truck", "Lead", "Medic_Kate");
         return this;
     }
 
@@ -274,8 +304,9 @@ public class VictoryScreen extends Screen {
         int countdownW = font.width(Component.translatable("pwp_ui_game.victory.lobby_in", "0:00")) + 2;
         int verdictW = font.width(verdictText());
         int myScoreW = font.width(Component.translatable("pwp_ui_game.victory.my_score", "0000")) + 2;
+        // вместо значка — рамка клавиши Enter (UIButton.keyHint)
         int continueW = font.width(Component.translatable("gui.pwpwarfare.victory.continue"))
-                + Spacing.ICON_SIZE
+                + com.pwp.coreclient.ui.hud.HudPrompt.keyWidth(font, enterKey())
                 + 4 * Spacing.SM;
         return VictoryLayout.compute(
                 width,
@@ -303,11 +334,22 @@ public class VictoryScreen extends Screen {
         blocks.add(new InfoBlock(() -> Component.translatable("pwp_core.victory.best"), this::bestRows));
         blocks.add(new InfoBlock(() -> Component.translatable("pwp_core.victory.level"), this::levelRows));
         blocks.add(new InfoBlock(() -> Component.translatable("pwp_core.victory.quests"), this::questRows));
+        squadBlock = null;
+        inviteButton = null;
+        if (!squadMates.isEmpty()) {
+            squadBlock =
+                    new InfoBlock(() -> Component.translatable("pwp_ui_game.victory.squad.title"), this::squadRows);
+            inviteButton = new UIButton(inviteLabel(), this::onInviteSquad).style(UIButton.Style.OUTLINE);
+            inviteButton.tooltip(new UITooltip.Content(
+                    Component.translatable("pwp_ui_game.victory.squad.invite"),
+                    List.of(Component.translatable("pwp_ui_game.victory.squad.invite_tip"))));
+            inviteButton.setEnabled(!squadInvited);
+        }
         layoutBlocks();
         continueButton =
                 layer.add(new UIButton(Component.translatable("gui.pwpwarfare.victory.continue"), this::onContinue)
                         .style(UIButton.Style.ACCENT)
-                        .icon(UIIcon.PLAY));
+                        .keyHint(enterKey()));
         continueButton.tooltip(new UITooltip.Content(
                 Component.translatable("gui.pwpwarfare.victory.continue"),
                 List.of(Component.translatable("pwp_ui_game.victory.continue_tip"))));
@@ -315,7 +357,10 @@ public class VictoryScreen extends Screen {
         continueButton.setEnabled(false);
     }
 
-    /** Две колонки, если влезают (вклад и уровень слева, лучшие и задания справа), иначе одна. */
+    /**
+     * Две колонки, если влезают (вклад и уровень слева, лучшие и задания справа; «Твой отряд» — под более короткой),
+     * иначе одна («Твой отряд» — сразу под «Мой вклад»).
+     */
     private void layoutBlocks() {
         area.clear();
         int gap = Spacing.SM;
@@ -324,13 +369,20 @@ public class VictoryScreen extends Screen {
             int cw = (bodyR.w() - gap) / 2;
             int left = blocks.get(0).measure(cw) + gap + blocks.get(2).measure(cw);
             int right = blocks.get(1).measure(cw) + gap + blocks.get(3).measure(cw);
-            int full = area.contentWidth(Math.max(left, right));
+            boolean squadRight = right <= left;
+            int squad = squadBlock != null ? gap + squadHeight(cw) : 0;
+            int full = area.contentWidth(Math.max(left + (squadRight ? 0 : squad), right + (squadRight ? squad : 0)));
             cw = (full - gap) / 2;
-            placeColumn(0, cw, 0, 2);
-            placeColumn(cw + gap, cw, 1, 3);
+            int leftBottom = placeColumn(0, cw, 0, 2);
+            int rightBottom = placeColumn(cw + gap, cw, 1, 3);
+            if (squadBlock != null) {
+                if (squadRight) placeSquad(cw + gap, rightBottom + gap, cw);
+                else placeSquad(0, leftBottom + gap, cw);
+            }
         } else {
             int total = 0;
             for (InfoBlock b : blocks) total += b.measure(bodyR.w()) + gap;
+            if (squadBlock != null) total += squadHeight(bodyR.w()) + gap;
             int cw = area.contentWidth(total);
             int y = 0;
             for (InfoBlock b : blocks) {
@@ -338,21 +390,62 @@ public class VictoryScreen extends Screen {
                 if (b == blocks.get(0)) mineLocal = Rect.of(0, y, cw, h);
                 area.place(b, Rect.of(0, y, cw, h));
                 y += h + gap;
+                if (b == blocks.get(0) && squadBlock != null) y = placeSquad(0, y, cw) + gap;
             }
         }
         dataKey = dataKey();
     }
 
+    /** Высота блока «Твой отряд» с кнопкой внизу. */
+    private int squadHeight(int w) {
+        return squadBlock.measure(w) + VictoryLayout.BUTTON_H + Spacing.SM;
+    }
+
+    /** «Твой отряд»: строки блока и под ними внутри той же панели — «Позвать отряд в пати». Возвращает низ. */
+    private int placeSquad(int x, int y, int w) {
+        int h = squadHeight(w);
+        area.place(squadBlock, Rect.of(x, y, w, h));
+        int bh = VictoryLayout.BUTTON_H;
+        area.place(inviteButton, Rect.of(x + Spacing.SM, y + h - Spacing.SM - bh, Math.max(0, w - 2 * Spacing.SM), bh));
+        return y + h;
+    }
+
+    /** Бойцы отряда одной строкой (перенос, без «…»). */
+    private List<InfoBlock.Row> squadRows() {
+        return List.of(new InfoBlock.Row(
+                Component.literal(String.join(", ", squadMates)), null, PWPTheme.Text.BODY, -1F, -1F, 0));
+    }
+
+    private Component inviteLabel() {
+        return Component.translatable(
+                squadInvited ? "pwp_ui_game.victory.squad.armed" : "pwp_ui_game.victory.squad.invite");
+    }
+
+    /**
+     * «Позвать отряд в пати»: приглашения уйдут из лобби (пати принимает только лобби, решает сервер по правилам
+     * пати) — здесь лишь запомнить, кого звать.
+     */
+    private void onInviteSquad() {
+        if (squadInvited || squadMates.isEmpty()) return;
+        if (!preview) SquadRegroupClient.arm(squadMates);
+        squadInvited = true;
+        if (inviteButton != null) {
+            inviteButton.label(inviteLabel());
+            inviteButton.setEnabled(false);
+        }
+    }
+
     /** Где блок «Мой вклад» в контенте прокрутки — цель полёта карточек сцены вклада. */
     private Rect mineLocal = Rect.of(0, 0, 0, 0);
 
-    private void placeColumn(int x, int w, int first, int second) {
+    /** Колонка из двух блоков; возвращает низ второго. */
+    private int placeColumn(int x, int w, int first, int second) {
         int h1 = blocks.get(first).measure(w);
         if (first == 0) mineLocal = Rect.of(x, 0, w, h1);
         area.place(blocks.get(first), Rect.of(x, 0, w, h1));
-        area.place(
-                blocks.get(second),
-                Rect.of(x, h1 + Spacing.SM, w, blocks.get(second).measure(w)));
+        int h2 = blocks.get(second).measure(w);
+        area.place(blocks.get(second), Rect.of(x, h1 + Spacing.SM, w, h2));
+        return h1 + Spacing.SM + h2;
     }
 
     /** Меняется, когда пришли новые данные (итоги, награды, прогресс) — блоки перекладываются. */
@@ -383,10 +476,48 @@ public class VictoryScreen extends Screen {
         return o != null && o.has(k) && o.get(k).isJsonPrimitive() ? o.get(k).getAsLong() : 0;
     }
 
-    /** Мой вклад: очки по категориям, итог, K/D/A, XP и Coins. */
+    /** Совет «что делать лучше» по своим данным матча ({@link MatchTip}); NONE — строки нет. */
+    private MatchTip.Tip tip() {
+        JsonObject s = MatchEndClient.summary;
+        JsonObject me = obj(s, "me");
+        boolean best = false;
+        if (s != null && s.has("best") && s.get("best").isJsonArray()) {
+            for (JsonElement e : s.getAsJsonArray("best")) {
+                JsonObject b = e.isJsonObject() ? e.getAsJsonObject() : null;
+                if (b != null && b.has("me") && b.get("me").getAsBoolean()) best = true;
+            }
+        }
+        return MatchTip.choose(new MatchTip.Stats(
+                matchDurationSec,
+                myScore(),
+                (int) (me != null ? num(me, "kills") : matchKills + matchVehicleKills),
+                (int) (me != null ? num(me, "deaths") : matchDeaths),
+                matchRevives,
+                matchCaptures,
+                (int) catCount(me, "defend"),
+                inSquad,
+                best));
+    }
+
+    /** Счётчик категории очков из итогов ({@code me.cats}); нет — 0. */
+    private static long catCount(JsonObject me, String id) {
+        if (me == null || !me.has("cats") || !me.get("cats").isJsonArray()) return 0;
+        for (JsonElement e : me.getAsJsonArray("cats")) {
+            JsonObject c = e.isJsonObject() ? e.getAsJsonObject() : null;
+            if (c != null && c.has("id") && id.equals(c.get("id").getAsString())) return num(c, "count");
+        }
+        return 0;
+    }
+
+    /** Мой вклад: совет, очки по категориям, итог, K/D/A, XP и Coins. */
     private List<InfoBlock.Row> mineRows() {
         List<InfoBlock.Row> rows = new ArrayList<>();
+        MatchTip.Tip tip = tip();
+        if (tip != MatchTip.Tip.NONE) {
+            rows.add(InfoBlock.Row.accent(Component.translatable("pwp_ui_game.victory.tip." + tip.id()), null));
+        }
         JsonObject me = obj(MatchEndClient.summary, "me");
+        int head = rows.size();
         if (me != null && me.has("cats")) {
             for (JsonElement e : me.getAsJsonArray("cats")) {
                 JsonObject c = e.getAsJsonObject();
@@ -396,7 +527,7 @@ public class VictoryScreen extends Screen {
                 rows.add(InfoBlock.Row.kv(
                         label, Component.translatable("pwp_core.victory.points", signed(num(c, "points")))));
             }
-            if (rows.isEmpty()) rows.add(InfoBlock.Row.text(Component.translatable("pwp_core.victory.no_points")));
+            if (rows.size() == head) rows.add(InfoBlock.Row.text(Component.translatable("pwp_core.victory.no_points")));
         } else {
             rows.add(InfoBlock.Row.text(pending()));
         }
@@ -569,11 +700,17 @@ public class VictoryScreen extends Screen {
     }
 
     private static Component clock(int secs) {
-        return Component.literal(String.format("%d:%02d", secs / 60, secs % 60));
+        return Component.literal(com.pwp.api.util.TimeFmt.mss(secs));
     }
 
     private boolean stuck() {
         return System.currentTimeMillis() > deadline() + STUCK_GRACE_MS;
+    }
+
+    /** Подпись клавиши Enter на кнопке «В лобби» — через KeyNames, как у переназначаемых. */
+    private static Component enterKey() {
+        return com.pwp.coreclient.ui.KeyNames.of(
+                com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM.getOrCreate(GLFW.GLFW_KEY_ENTER));
     }
 
     private void onContinue() {
@@ -693,6 +830,10 @@ public class VictoryScreen extends Screen {
         float blocksA = contribution ? reel.blocksAlpha(now) : 0F;
         area.setAppearance(content * blocksA, 0, 0);
         for (InfoBlock b : blocks) b.setAppearance(content * blocksA, 0, 0);
+        if (squadBlock != null) {
+            squadBlock.setAppearance(content * blocksA, 0, 0);
+            inviteButton.setAppearance(content * blocksA, 0, 0);
+        }
         if (content >= 1F && !continueButton.isEnabled()) continueButton.setEnabled(true);
         continueButton.setAppearance(content, 0, 0);
         layer.render(g, mx, my, pt, width, height);
@@ -1096,7 +1237,12 @@ public class VictoryScreen extends Screen {
             reel.skip();
             return true;
         }
-        // Esc — как «Продолжить»: не в пустой мир, а «Возвращаемся в лобби…»
+        // Enter — главное действие «В лобби» (как кнопка: пока она недоступна или идёт возврат — ничего)
+        if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
+            if (continueButton != null && (leaving ? stuck() : continueButton.isEnabled())) onContinue();
+            return true;
+        }
+        // Esc — как «В лобби»: не в пустой мир, а «Возвращаемся в лобби…»
         if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
             if (leaving && stuck()) super.onClose();
             else leaving = true;

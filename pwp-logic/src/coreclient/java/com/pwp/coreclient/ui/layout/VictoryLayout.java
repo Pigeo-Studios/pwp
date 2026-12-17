@@ -3,7 +3,7 @@ package com.pwp.coreclient.ui.layout;
 /**
  * Раскладка итогов матча ({@code VictoryScreen}, вкладка «Сводка») «как Squad» — шаблон Д свода (SQUAD_UI.md §20,
  * кадры {@code F_4204_end_summary}, {@code F_4237_end_scoreboard}; UI_SPEC UI-37). Экран чужой сессии — здесь только
- * геометрия, подключение описано в отчёте этапа 4 (UI_PROGRESS).
+ * геометрия, подключение — в VictoryScreen.
  *
  * <pre>
  *            [СВОДКА] [ВКЛАД] [ТАБЛО] [ПРОГРЕСС]                       лобби через 0:29     y 7–10 %

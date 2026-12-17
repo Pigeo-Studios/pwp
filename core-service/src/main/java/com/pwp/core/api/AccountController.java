@@ -82,15 +82,14 @@ public class AccountController {
             }
             String code = str(o, "code");
             // код одноразовый и гаснет при любом исходе; Telegram уже у другого аккаунта — игрок видит причину и берёт
-            // в кабинете новую ссылку
-            Player other = PlayerRepository.findByTelegramId(tg);
+            // в кабинете новую ссылку (исключение — владелец/админ со своим альтом, TelegramShare)
             String uuid = AccountRepository.redeemCode(AccountRepository.CODE_TG, code, System.currentTimeMillis());
             Player pl = uuid == null ? null : PlayerRepository.findByUuid(uuid);
             if (pl == null) {
                 ctx.json(ApiResponse.error("invalid or expired code"));
                 return;
             }
-            if (other != null && !other.uuid.equals(pl.uuid)) {
+            if (!PlayerRepository.canLinkTelegram(pl, tg)) {
                 ctx.json(ApiResponse.error("telegram already linked to another account"));
                 return;
             }

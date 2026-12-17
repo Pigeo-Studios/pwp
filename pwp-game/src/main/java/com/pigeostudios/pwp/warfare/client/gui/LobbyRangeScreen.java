@@ -54,7 +54,7 @@ import org.slf4j.LoggerFactory;
  * {@code warfare.lobby_range}.
  */
 @OnlyIn(Dist.CLIENT)
-public class LobbyRangeScreen extends Screen {
+public class LobbyRangeScreen extends Screen implements com.pwp.coreclient.ui.UINav.Child {
     private static final Logger LOG = LoggerFactory.getLogger(LobbyRangeScreen.class);
     private static final int TILE_MIN_W = 100;
     private static final int TILE_H = 74;
@@ -79,6 +79,9 @@ public class LobbyRangeScreen extends Screen {
 
     private final Screen parent;
     private final boolean preview;
+    /** Данные уже запрошены: init зовётся и на ресайз — запрос один раз за показ (ui.md). */
+    private boolean requested;
+
     private final UILayer layer = new UILayer();
     private UIScrollArea area;
     private Rect hintRect = Rect.of(0, 0, 0, 0);
@@ -148,7 +151,8 @@ public class LobbyRangeScreen extends Screen {
 
     @Override
     protected void init() {
-        if (!preview) {
+        if (!preview && !requested) {
+            requested = true;
             listen();
             com.pwp.coreclient.network.PacketHandler.INSTANCE.sendToServer(
                     new DataRequest(LobbyRangeService.TYPE, "{}"));
@@ -200,7 +204,7 @@ public class LobbyRangeScreen extends Screen {
                 Flow.row(v[5], Spacing.SM, Flow.Justify.START, bw, Flow.flex(1), Math.min(Spacing.BUTTON_WIDTH, w / 4));
         layer.add(stripBtn).setBounds(foot[0]);
         statusRect = foot[1];
-        layer.add(new UIButton(Component.translatable("pwp_core.ui_settings.done"), this::onClose)
+        layer.add(new UIButton(com.pwp.coreclient.ui.UINav.backLabel(parent), this::onClose)
                         .style(UIButton.Style.ACCENT)
                         .icon(UIIcon.CHECK))
                 .setBounds(foot[2]);
@@ -707,6 +711,11 @@ public class LobbyRangeScreen extends Screen {
 
     @Override
     public void onClose() {
-        Minecraft.getInstance().setScreen(parent);
+        com.pwp.coreclient.ui.UINav.back(this);
+    }
+
+    @Override
+    public Screen navParent() {
+        return parent;
     }
 }

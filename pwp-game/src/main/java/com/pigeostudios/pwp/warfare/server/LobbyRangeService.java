@@ -175,8 +175,8 @@ public final class LobbyRangeService {
     @SubscribeEvent
     public static void onStarted(ServerStartedEvent e) {
         if (!active()) return;
-        // «тихое стрельбище»: кто на пехоте или танкодроме, того лобби не дёргает (LobbyQuiet)
-        com.pwp.api.lobby.LobbyPresence.install(p -> plan != null && LobbyRange.atRange(p.getX(), p.getZ()));
+        // «тихое стрельбище»: кто на пехоте, танкодроме или в дуэльной комнатке, того лобби не дёргает (LobbyQuiet)
+        com.pwp.api.lobby.LobbyPresence.install(p -> plan != null && LobbyRange.quiet(p.getX(), p.getZ()));
         try {
             prepare(e.getServer().overworld());
         } catch (RuntimeException ex) {
@@ -240,22 +240,32 @@ public final class LobbyRangeService {
         List<Entity> old = new ArrayList<>();
         for (Entity en : level.getAllEntities()) if (en.getTags().contains(LABEL_TAG)) old.add(en);
         old.forEach(Entity::discard);
-        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        for (LobbyRange.Area a : r.areas()) {
-            for (LobbyRange.Shape sh : a.shapes()) {
-                BlockState state = block(sh.material()).defaultBlockState();
-                for (int x = sh.minX(); x <= sh.maxX(); x++)
-                    for (int z = sh.minZ(); z <= sh.maxZ(); z++)
-                        for (int y = sh.minY(); y <= sh.maxY(); y++) {
-                            if (!sh.has(x, y, z)) continue;
-                            pos.set(x, y, z);
-                            if (level.getBlockState(pos) == state) continue;
-                            // без обновления соседей: тысячи блоков за тик, физика (песок, вода) не нужна
-                            level.setBlock(pos, state, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
-                        }
-            }
-        }
+        for (LobbyRange.Area a : r.areas()) for (LobbyRange.Shape sh : a.shapes()) place(level, sh);
         for (LobbyRange.Label l : r.labels()) spawnLabel(level, l);
+    }
+
+    private static void place(ServerLevel level, LobbyRange.Shape sh) {
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        BlockState state = block(sh.material()).defaultBlockState();
+        for (int x = sh.minX(); x <= sh.maxX(); x++)
+            for (int z = sh.minZ(); z <= sh.maxZ(); z++)
+                for (int y = sh.minY(); y <= sh.maxY(); y++) {
+                    if (!sh.has(x, y, z)) continue;
+                    pos.set(x, y, z);
+                    if (level.getBlockState(pos) == state) continue;
+                    // без обновления соседей: тысячи блоков за тик, физика (песок, вода) не нужна
+                    level.setBlock(pos, state, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+                }
+    }
+
+    /**
+     * Поставить арену слота {@code slot} в дизайне хозяина дуэльной комнаты ({@link DuelService}): когда комнату
+     * создали или сменили вид и перед каждым боем (заодно чинит побитое). Совпадающие блоки не трогаются.
+     */
+    static void buildArena(
+            ServerLevel level, int slot, com.pigeostudios.pwp.warfare.duel.DuelDesign design, long seed) {
+        if (plan == null) return;
+        for (LobbyRange.Shape sh : plan.duelRoomShapes(slot, design, seed)) place(level, sh);
     }
 
     private static Block block(LobbyRange.Material m) {
@@ -274,6 +284,19 @@ public final class LobbyRangeService {
             case PAD -> Blocks.GRAY_CONCRETE;
             case TRACK -> Blocks.PACKED_MUD;
             case POST -> Blocks.RED_CONCRETE;
+            case ARENA_FLOOR -> Blocks.SMOOTH_STONE;
+            case ARENA_WALL -> Blocks.POLISHED_DEEPSLATE;
+            case ARENA_FLOOR_MOSS -> Blocks.MOSSY_COBBLESTONE;
+            case ARENA_FLOOR_DARK -> Blocks.POLISHED_BLACKSTONE;
+            case ARENA_FLOOR_SAND -> Blocks.SMOOTH_SANDSTONE;
+            case ARENA_WALL_RUIN -> Blocks.CRACKED_STONE_BRICKS;
+            case ARENA_WALL_CONCRETE -> Blocks.GRAY_CONCRETE;
+            case ARENA_WALL_SAND -> Blocks.CUT_SANDSTONE;
+            case COVER -> Blocks.SPRUCE_PLANKS;
+            case COVER_STONE -> Blocks.COBBLESTONE;
+            case COVER_CONCRETE -> Blocks.LIGHT_GRAY_CONCRETE;
+            case COVER_SAND -> Blocks.SANDSTONE;
+            case COVER_CONTAINER -> Blocks.CYAN_TERRACOTTA;
         };
     }
 
@@ -569,6 +592,35 @@ public final class LobbyRangeService {
         return o;
     }
 
+    /** Кит роли {@code kitName} фракции {@code faction} из загруженных или null (дуэли — {@link DuelService}). */
+    static WarfareWorldData.KitInfo kitInfo(String faction, String kitName) {
+        Map<String, WarfareWorldData.KitInfo> kits = KITS.get(faction);
+        return kits == null ? null : kits.get(kitName);
+    }
+
+    /** Киты загружены из core. */
+    static boolean kitsReady() {
+        return !KITS.isEmpty();
+    }
+
+    /** Фракции и их роли (без техники) — для меню дуэлей. */
+    static JsonArray kitFactions() {
+        JsonArray factions = new JsonArray();
+        for (var f : KITS.entrySet()) {
+            JsonObject fo = new JsonObject();
+            fo.addProperty("id", f.getKey());
+            JsonArray kits = new JsonArray();
+            for (WarfareWorldData.KitInfo k : f.getValue().values()) {
+                JsonObject ko = new JsonObject();
+                ko.addProperty("name", k.name);
+                kits.add(ko);
+            }
+            fo.add("kits", kits);
+            factions.add(fo);
+        }
+        return factions;
+    }
+
     // ================================================================ снаряжение
 
     /** Выдать кит фракции и бесконечный ящик патронов (инвентарь лобби заменяется). */
@@ -577,7 +629,7 @@ public final class LobbyRangeService {
             PlayerFeedback.deny(p, "pwpwarfare.lobby_range.lobby_only");
             return;
         }
-        if (p.isSpectator()) return;
+        if (p.isSpectator() || DuelService.denyInDuel(p)) return;
         if (cooling(p)) return;
         Map<String, WarfareWorldData.KitInfo> kits = KITS.get(faction);
         WarfareWorldData.KitInfo kit = kits == null ? null : kits.get(kitName);
@@ -599,7 +651,7 @@ public final class LobbyRangeService {
             PlayerFeedback.deny(p, "pwpwarfare.lobby_range.lobby_only");
             return;
         }
-        if (cooling(p)) return;
+        if (DuelService.denyInDuel(p) || cooling(p)) return;
         p.getInventory().clearContent();
         ResupplyHandler.clearCurios(p);
         WarfareData.of(p).remove(WarfareKeys.CURRENT_KIT);
@@ -633,7 +685,7 @@ public final class LobbyRangeService {
             PlayerFeedback.deny(p, "pwpwarfare.lobby_range.lobby_only");
             return;
         }
-        if (p.isSpectator() || moving(p)) return;
+        if (p.isSpectator() || DuelService.denyInDuel(p) || moving(p)) return;
         if (p.isPassenger()) p.stopRiding();
         double[] at = plan.spawn(zone);
         p.teleportTo(p.serverLevel(), at[0], at[1], at[2], (float) at[3], 0F);
@@ -680,7 +732,7 @@ public final class LobbyRangeService {
             PlayerFeedback.deny(p, "pwpwarfare.lobby_range.lobby_only");
             return;
         }
-        if (p.isSpectator() || moving(p)) return;
+        if (p.isSpectator() || DuelService.denyInDuel(p) || moving(p)) return;
         FactionVehicleData data = VEHICLES.getOrDefault(faction, Map.of()).get(name);
         if (data == null) {
             PlayerFeedback.deny(

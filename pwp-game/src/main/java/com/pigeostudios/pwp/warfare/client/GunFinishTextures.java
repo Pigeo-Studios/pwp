@@ -52,6 +52,8 @@ public final class GunFinishTextures {
         final GunFinish finish;
         final int wear;
         long lastUsed;
+        /** Когда последний раз перерисована ({@code Util.getMillis}). */
+        long lastPaint;
 
         Live(DynamicTexture tex, int[] src, int w, int h, GunFinish finish, int wear) {
             this.tex = tex;
@@ -67,12 +69,23 @@ public final class GunFinishTextures {
     private record Src(int[] argb, int w, int h) {}
 
     private static final Map<ResourceLocation, Live> LIVE = new HashMap<>();
-    /** Не виден дольше — не перерисовываем (CPU не тратим на стволы, которых не видно). */
-    private static final long IDLE_MS = 2000;
-    /** Каждые столько тиков клиента (2 = 10 кадров в секунду). */
-    private static final int EVERY_TICKS = 2;
+    /** Те же живые текстуры по порядку — перерисовка по кругу ({@link #liveCursor}). */
+    private static final java.util.List<Live> LIVE_ORDER = new java.util.ArrayList<>();
+    /**
+     * Не рисовалась дольше — не перерисовываем. Иконка видимого слота запрашивается каждый кадр, так что порог с запасом
+     * выше кадра даже на 5 FPS; закрыл инвентарь — перерисовка встаёт через 0,4 с (было 2 с).
+     */
+    private static final long IDLE_MS = 400;
+    /** Кадр анимации — не чаще раза в столько мс (10 кадров в секунду, как раньше раз в 2 тика). */
+    private static final long PAINT_MS = 100;
+    /**
+     * Пикселей на перерисовку за тик клиента (запас копится не больше чем на 2 тика). Обычная иконка слота — десятки
+     * тысяч пикселей: несколько ★ в хотбаре идут на прежних 10 кадрах; огромная текстура — реже, кадр не рвётся.
+     */
+    private static final long PIXELS_PER_TICK = 64 * 1024;
 
-    private static int tickCounter;
+    private static long paintCredit;
+    private static int liveCursor;
     private static final Logger LOG = LoggerFactory.getLogger(GunFinishTextures.class);
     /** Готовая текстура в кэше: сколько весит в видеопамяти и когда последний раз рисовалась. */
     private static final class Entry {
@@ -88,6 +101,29 @@ public final class GunFinishTextures {
     }
 
     private static final Map<String, Entry> CACHE = new HashMap<>();
+
+    /** Ключ иконки ({@link #forStack}) без строк: по нему — готовая строка ключа {@link #CACHE}. */
+    private record IconKey(GunFinish f, ResourceLocation original, int wear) {}
+
+    /**
+     * Ключ 3D-текстуры ({@link #neutralFor}) без строк. Модель — по {@code identityHashCode}, как в строковом ключе;
+     * {@code bakeFinish == null} — не запекание (тогда seed и nt не участвуют).
+     */
+    private record ModelKey(
+            char variant,
+            int modelId,
+            boolean lod,
+            String gunId,
+            ResourceLocation original,
+            int wear,
+            GunFinish bakeFinish,
+            int seed,
+            boolean noTint) {}
+
+    /** Строки ключей, собранные раньше: рендер ствола не склеивает строку каждый кадр. Сброс — {@link #clear}. */
+    private static final Map<Object, String> KEY_STRINGS = new HashMap<>();
+    /** Предохранитель роста памятки ключей (это лишь кэш строк — сброс ничего не ломает). */
+    private static final int KEY_STRINGS_MAX = 8192;
     /**
      * Потолок видеопамяти под текстуры отделок: запечённая текстура своя на каждую пару «ствол × отделка × износ × узор
      * экземпляра», в матче на сотню игроков их набегают сотни. Сверх потолка уходят давно не рисовавшиеся.
@@ -146,10 +182,17 @@ public final class GunFinishTextures {
         boolean bake = bakeEnabled.getAsBoolean() && !f.animated && !GunFinishRender.DEBUG_PARTS;
         boolean tintOk = !GunFinishRender.tintBroken();
         if (!bake && !tintOk) return original; // кубики не красятся — серую основу показывать нельзя
-        String variant = GunFinishRender.DEBUG_PARTS ? "D" : f.wrap() ? "W" : "N";
-        String key = variant + "|" + System.identityHashCode(model) + (refModel != null ? "|lod" : "") + "|" + gunId
-                + "|" + original + "|" + wear
-                + (bake ? "|B|" + f.id() + "|" + ctx.seed() + (tintOk ? "" : "|nt") : "");
+        char variant = GunFinishRender.DEBUG_PARTS ? 'D' : f.wrap() ? 'W' : 'N';
+        String key = modelKey(new ModelKey(
+                variant,
+                System.identityHashCode(model),
+                refModel != null,
+                gunId,
+                original,
+                wear,
+                bake ? f : null,
+                bake ? ctx.seed() : 0,
+                bake && !tintOk));
         if (FAILED.contains(key)) return original;
         try {
             Src src = source(original);
@@ -190,6 +233,24 @@ public final class GunFinishTextures {
             FAILED.add(key);
             return original;
         }
+    }
+
+    /** Строка ключа {@link #CACHE} для 3D-текстуры — склеивается один раз на сочетание. */
+    private static String modelKey(ModelKey k) {
+        String s = KEY_STRINGS.get(k);
+        if (s != null) return s;
+        s = k.variant() + "|" + k.modelId() + (k.lod() ? "|lod" : "") + "|" + k.gunId() + "|" + k.original() + "|"
+                + k.wear()
+                + (k.bakeFinish() != null
+                        ? "|B|" + k.bakeFinish().id() + "|" + k.seed() + (k.noTint() ? "|nt" : "")
+                        : "");
+        rememberKey(k, s);
+        return s;
+    }
+
+    private static void rememberKey(Object k, String s) {
+        if (KEY_STRINGS.size() >= KEY_STRINGS_MAX) KEY_STRINGS.clear();
+        KEY_STRINGS.put(k, s);
     }
 
     /** План, карта материалов и узор считаются в фоновом потоке; в видеопамять текстура уходит на потоке рендера. */
@@ -312,7 +373,12 @@ public final class GunFinishTextures {
         GunFinish f = GunFinish.of(stack.getTag().getString(GunFinish.TAG));
         if (f == null) return original;
         int wear = Math.max(0, Math.min(999, stack.getTag().getInt(GunFinish.WEAR_TAG))) / 25 * 25;
-        String key = "P|" + f.id() + "|" + original + "|" + wear;
+        IconKey ik = new IconKey(f, original, wear);
+        String key = KEY_STRINGS.get(ik);
+        if (key == null) {
+            key = "P|" + f.id() + "|" + original + "|" + wear;
+            rememberKey(ik, key);
+        }
         Entry done = CACHE.get(key);
         if (done != null) {
             done.lastUsed = net.minecraft.Util.getMillis();
@@ -342,7 +408,10 @@ public final class GunFinishTextures {
                         f,
                         wear);
                 live.lastUsed = net.minecraft.Util.getMillis();
-                LIVE.put(rl, live);
+                live.lastPaint = live.lastUsed;
+                Live old = LIVE.put(rl, live);
+                if (old != null) LIVE_ORDER.remove(old);
+                LIVE_ORDER.add(live);
             }
             CACHE.put(key, new Entry(rl, (long) src.w * src.h * 4));
             cacheBytes += (long) src.w * src.h * 4;
@@ -364,6 +433,10 @@ public final class GunFinishTextures {
         generation++;
         SOURCES.clear();
         LIVE.clear();
+        LIVE_ORDER.clear();
+        liveCursor = 0;
+        paintCredit = 0;
+        KEY_STRINGS.clear();
         FAILED.clear();
         GunFinishParts.clear();
     }
@@ -430,19 +503,27 @@ public final class GunFinishTextures {
         }
     }
 
-    /** Анимация ★ на иконках: видимые недавно текстуры перерисовываются и заливаются в GPU. */
+    /**
+     * Анимация ★ на иконках: видимые недавно текстуры перерисовываются и заливаются в GPU. Только поток клиента (он же
+     * поток рендера). По кругу и в пределах {@link #PIXELS_PER_TICK}: каждая видимая — не чаще {@link #PAINT_MS}.
+     */
     @net.minecraftforge.eventbus.api.SubscribeEvent
     public static void onClientTick(net.minecraftforge.event.TickEvent.ClientTickEvent e) {
-        if (e.phase != net.minecraftforge.event.TickEvent.Phase.END || LIVE.isEmpty()) return;
-        if (++tickCounter % EVERY_TICKS != 0) return;
+        if (e.phase != net.minecraftforge.event.TickEvent.Phase.END || LIVE_ORDER.isEmpty()) return;
+        paintCredit = Math.min(paintCredit + PIXELS_PER_TICK, 2 * PIXELS_PER_TICK);
         long ms = net.minecraft.Util.getMillis();
         double t = ms / 1000.0;
-        for (Live live : LIVE.values()) {
-            if (ms - live.lastUsed > IDLE_MS) continue;
+        int n = LIVE_ORDER.size();
+        for (int i = 0; i < n && paintCredit > 0; i++) {
+            if (liveCursor >= n) liveCursor = 0;
+            Live live = LIVE_ORDER.get(liveCursor++);
+            if (ms - live.lastUsed > IDLE_MS || ms - live.lastPaint < PAINT_MS) continue;
             NativeImage img = live.tex.getPixels();
             if (img == null) continue;
             paint(img, live.src, live.w, live.h, live.finish, t, live.wear);
             live.tex.upload();
+            live.lastPaint = ms;
+            paintCredit -= (long) live.w * live.h;
         }
     }
 

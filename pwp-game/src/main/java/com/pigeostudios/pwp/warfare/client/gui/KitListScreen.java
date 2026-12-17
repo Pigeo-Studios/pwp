@@ -14,6 +14,7 @@ import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 
@@ -26,7 +27,11 @@ public class KitListScreen extends CardGridScreen {
     private final String team;
 
     public KitListScreen(String team) {
-        super(Component.translatable("gui.pwpwarfare.kit_list.title_format", team));
+        this(team, null);
+    }
+
+    public KitListScreen(String team, Screen parent) {
+        super(Component.translatable("gui.pwpwarfare.kit_list.title_format", team), parent);
         this.team = team;
     }
 
@@ -56,10 +61,10 @@ public class KitListScreen extends CardGridScreen {
         List<Card> out = new ArrayList<>();
         int accent = team.equals("BLUE") ? WTheme.TEAM_BLUE : WTheme.TEAM_RED;
         for (String kitName : WarfareWorldData.KIT_NAMES) {
-            out.add(Card.of(
-                            kitName,
-                            Component.literal(DeployData.getDisplayName(kitName)),
-                            () -> PacketHandler.INSTANCE.sendToServer(new PacketOpenKitEditor(team, kitName)))
+            out.add(Card.of(kitName, Component.literal(DeployData.getDisplayName(kitName)), () -> {
+                        KitEditorScreen.returnTo(this);
+                        PacketHandler.INSTANCE.sendToServer(new PacketOpenKitEditor(team, kitName));
+                    })
                     .image(kitIcon(kitName), 1F)
                     .icon(WarfareIcon.PERSON)
                     .accent(accent)

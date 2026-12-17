@@ -59,7 +59,8 @@ public class DatabaseManager {
             + "uuid VARCHAR(36) PRIMARY KEY, nickname VARCHAR(64) NOT NULL,"
             + "login VARCHAR(32) UNIQUE, email VARCHAR(255) UNIQUE,"
             + "password_hash VARCHAR(255),"
-            + "telegram_id BIGINT UNIQUE,"
+            // не UNIQUE: владелец/админ держит на своём Telegram и альт (TelegramShare); игрокам 1 к 1 проверяет core
+            + "telegram_id BIGINT,"
             + "hwid VARCHAR(255) DEFAULT NULL,"
             + "privacy_policy_accepted BOOLEAN NOT NULL DEFAULT FALSE,"
             + "launcher_2fa_enabled BOOLEAN NOT NULL DEFAULT FALSE,"
@@ -256,6 +257,8 @@ public class DatabaseManager {
             for (String sql : AccountRepository.TABLES) {
                 try { s.execute(sql); } catch (Exception e) { migrationFailed(e); }
             }
+            // старая схема создавала UNIQUE-индекс «telegram_id»; поиск идёт по idx_players_telegram (TelegramShare)
+            try { s.execute("ALTER TABLE players DROP INDEX telegram_id"); } catch (Exception e) { migrationFailed(e); }
             // код восстановления пароля (bcrypt; сам код показывается игроку один раз)
             migrateAddColumn(s, "players", "recovery_hash",
                     "ALTER TABLE players ADD COLUMN IF NOT EXISTS recovery_hash VARCHAR(100) DEFAULT NULL");
@@ -495,12 +498,6 @@ public class DatabaseManager {
                 + "flags INT NOT NULL DEFAULT 0, "
                 + "created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, "
                 + "FOREIGN KEY (account_uuid) REFERENCES players(uuid) ON DELETE CASCADE)",
-
-                "CREATE TABLE IF NOT EXISTS launcher_logs ("
-                + "id INT AUTO_INCREMENT PRIMARY KEY, account_uuid VARCHAR(36) DEFAULT NULL, "
-                + "level VARCHAR(8) NOT NULL DEFAULT 'INFO', message TEXT NOT NULL, "
-                + "created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, "
-                + "FOREIGN KEY (account_uuid) REFERENCES players(uuid) ON DELETE SET NULL)",
 
                 "CREATE TABLE IF NOT EXISTS auth_tokens ("
                 + "id BIGINT AUTO_INCREMENT PRIMARY KEY, "
@@ -753,6 +750,10 @@ public class DatabaseManager {
                 try { s.execute(sql); } catch (Exception e) { migrationFailed(e); }
             }
             for (String sql : SocialSchema.migrations()) {
+                try { s.execute(sql); } catch (Exception e) { migrationFailed(e); }
+            }
+            // «Поддержка PWP» (docs/SUPPORT.md, sql/migration_add_support.sql)
+            for (String sql : com.pwp.core.support.SupportRepository.tables()) {
                 try { s.execute(sql); } catch (Exception e) { migrationFailed(e); }
             }
             // «Баг или идея»: текст до 2000 символов (было VARCHAR(600)) и лимит частоты по uuid (FeedbackLimits)

@@ -38,15 +38,19 @@ public final class MarkerManager {
     private static final List<MapMarker> marks = new ArrayList<>();
     private static final List<StoredPath> paths = new ArrayList<>();
 
+    /** Живых меток одного автора не больше: новая сверх лимита снимает его самую старую (как в Squad). */
+    static final int MARKS_PER_AUTHOR = 12;
+
+    /** Антиспам: меток — пачка 6, дальше одна за 0,5 с; путей — пачка 3, дальше один за секунду. */
+    private static final PacketThrottle MARK_SPAM = new PacketThrottle(6, 500);
+
+    private static final PacketThrottle PATH_SPAM = new PacketThrottle(3, 1000);
+
     // ───── Кто ─────
 
     /** Ставить метки, пути и приказы — лидер отряда или звена ({@link MapMarks#canPlace}), по реестру отрядов сервера. */
     public static boolean canPlace(ServerPlayer p) {
-        // мёртвый, раненый, наблюдатель и замороженный паузой команде ничего не рисуют
-        if (p.isDeadOrDying()
-                || p.isSpectator()
-                || com.pigeostudios.pwp.warfare.util.Downed.is(p)
-                || com.pigeostudios.pwp.warfare.events.MatchPauseGuard.isFrozen(p)) return false;
+        if (stateDenyKey(p) != null) return false;
         String name = p.getScoreboardName();
         WarfareWorldData data = WarfareWorldData.get(p.serverLevel());
         for (WarfareWorldData.Squad s : data.squadRegistry.squads) {
@@ -54,6 +58,17 @@ public final class MarkerManager {
             return MapMarks.canPlace(name.equals(s.leader), name.equals(s.bravoLeader) || name.equals(s.charlieLeader));
         }
         return false;
+    }
+
+    /**
+     * Мёртвый, раненый, наблюдатель и замороженный паузой команде ничего не рисуют (метки, пути, пинги): причина
+     * отказа (ключ lang) или {@code null} — состояние позволяет.
+     */
+    public static String stateDenyKey(ServerPlayer p) {
+        if (com.pigeostudios.pwp.warfare.events.MatchPauseGuard.isFrozen(p)) return "pwpwarfare.pause.denied";
+        if (p.isDeadOrDying() || p.isSpectator() || com.pigeostudios.pwp.warfare.util.Downed.is(p))
+            return "pwpwarfare.msg.marker.cant_now";
+        return null;
     }
 
     /** Командир команды {@code team}: лидер её отряда-штаба. */
@@ -89,10 +104,14 @@ public final class MarkerManager {
             PlayerFeedback.deny(p, "pwpwarfare.msg.marker.no_team");
             return;
         }
-        if (category == null || icon == null || category.length() > 32 || icon.length() > 32) return;
+        if (category == null || icon == null || category.length() > 32 || icon.length() > 32 || pos == null) return;
         MapMarks.Side side = MapMarks.side(category, isCommander(p, team));
         // значок — из списка своей стороны (MapMarks): чужое — битый пакет
         if (!MapMarks.iconAllowed(side, icon)) return;
+        // за границей мира метке не место — битый пакет
+        if (!p.serverLevel().getWorldBorder().isWithinBounds(pos)) return;
+        if (!MARK_SPAM.allow(p)) return;
+        dropOldestOverLimit(p.getUUID());
         // время меток — тики мира: метки сохраняются в SavedData, а клиент считает возраст по level.getGameTime()
         MapMarker m = new MapMarker(
                 UUID.randomUUID(),
@@ -119,6 +138,20 @@ public final class MarkerManager {
         marks.add(m);
         sendToTeam(team, new PacketSyncMarker(m));
         StaffLog.markAdded(p, side.wire, icon, pos);
+    }
+
+    /** Лимит {@link #MARKS_PER_AUTHOR}: перед новой меткой снять самые старые метки автора сверх лимита. */
+    private static void dropOldestOverLimit(UUID author) {
+        int own = 0;
+        for (MapMarker m : marks) if (author.equals(m.ownerUUID)) own++;
+        // список — в порядке постановки: первые найденные — самые старые
+        for (Iterator<MapMarker> it = marks.iterator(); own >= MARKS_PER_AUTHOR && it.hasNext(); ) {
+            MapMarker m = it.next();
+            if (!author.equals(m.ownerUUID)) continue;
+            it.remove();
+            own--;
+            sendToTeam(m.ownerTeam, new PacketRemoveMarker(m.id));
+        }
     }
 
     /** Снять метку: автор или командир ({@link MapMarks#canRemove}). */
@@ -155,6 +188,18 @@ public final class MarkerManager {
         String team = teamOf(p);
         if (team.isEmpty() || id == null || points == null || points.size() < 2) return;
         if (points.size() > MapMarks.PATH_MAX_POINTS) return;
+        // точки — конечные и в границе мира, длина — по правилу карты (клиент проверяет то же, иначе — битый пакет)
+        var border = p.serverLevel().getWorldBorder();
+        double length = 0;
+        PathPoint prev = null;
+        for (PathPoint pt : points) {
+            if (pt == null || !Double.isFinite(pt.x) || !Double.isFinite(pt.z) || !border.isWithinBounds(pt.x, pt.z))
+                return;
+            if (prev != null) length += Math.hypot(pt.x - prev.x, pt.z - prev.z);
+            prev = pt;
+        }
+        if (!MapMarks.pathLengthOk(length)) return;
+        if (!PATH_SPAM.allow(p)) return;
         String type = MapMarks.pathType(requestedType, isCommander(p, team));
         if (type == null || findPath(id) != null) return;
         long now = GameClock.worldTicks(p.serverLevel());

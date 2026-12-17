@@ -17,6 +17,11 @@
   (правило `OfflineLogin`, pwp-logic). Игра с другими людьми — `online-mode=true` + authlib-injector.
 - Каналы `pwpwarfare:main` и `pwp_core_client:network`: удаление/перестановка/новый пакет, без которого старый клиент сломается, — поднять `PROTOCOL_VERSION`.
 - Данные для GUI — тип в `DataRequests.register`, не новый пакет.
+- C→S пакет, после которого сервер рассылает всем (синхронизация, отряды, голос), — антиспам `PacketThrottle`
+  (pwp-game `server`, пачка + пополнение — `BurstLimiter`, pwp-logic): отказ `pwpwarfare.msg.too_fast`, ботов не режет.
+  Пакет-выбор (кит, раскладка) не отбрасывать — потеряется последний выбор: сохранять всегда, ограничивать только
+  рассылку с отложенной последней (`KitSelectTail`), `PacketThrottle` — лишь от флуда.
+  Серверный луч на дальность (пинг) — не грузить чанки: `RayChunks.loadedFraction` + `level.hasChunk`.
 - Все `Packet*` warfare обязаны быть в `PacketHandler.register()` (иначе краш при первой отправке).
 - Состояние матча (SyncGameData, отряды, нок, игроки на карте) — только через `PacketHandler.sendSync/sendToAllClients/syncSquadsAll/syncSquadsTo/syncDowned`, `MapSyncService` и `PacketHandler.viewerKey` → `TeamVisibility`. Прямой `send(ALL, …)` таких пакетов — мап-хак.
 - «Видит всё» — только модератор-наблюдатель (`viewerKey(team, spectator||creative, MODERATOR+)`). Не проверять `isSpectator()||isCreative()` напрямую.

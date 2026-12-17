@@ -5,7 +5,10 @@ import com.google.gson.JsonObject;
 import com.pwp.api.core.CoreApi;
 import com.pwp.api.time.GameClock;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
 import net.minecraft.server.MinecraftServer;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.server.ServerStartedEvent;
@@ -38,12 +41,27 @@ public final class StaffPermsSync {
         if (GameClock.serverTicks(server) % REFRESH_TICKS == 0) refresh();
     }
 
+    private static final List<Consumer<MinecraftServer>> LISTENERS = new CopyOnWriteArrayList<>();
+
+    /**
+     * Слушатель смены таблицы (на серверном потоке): клиенты прячут вкладки и карточки по правам — без этого
+     * персонал в сети видел бы старые права до смены роли или перезахода.
+     */
+    public static void onChange(Consumer<MinecraftServer> listener) {
+        LISTENERS.add(listener);
+    }
+
     /** Перечитать сейчас (после правки в панели «Права»). */
     public static void refresh() {
         if (!CoreApi.isConfigured()) return;
         CoreApi.staffPermissions().thenAccept(r -> {
             Map<String, String> raw = parse(r);
-            if (raw != null) StaffPermTable.install(StaffPermTable.of(raw));
+            if (raw == null) return;
+            StaffPermTable next = StaffPermTable.of(raw);
+            boolean changed = !next.overrides().equals(StaffPermTable.current().overrides());
+            StaffPermTable.install(next);
+            MinecraftServer server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+            if (changed && server != null) server.execute(() -> LISTENERS.forEach(l -> l.accept(server)));
         });
     }
 

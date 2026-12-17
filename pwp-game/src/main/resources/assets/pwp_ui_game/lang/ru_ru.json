@@ -108,6 +108,7 @@
   "gui.pwpwarfare.keyhelp.squad_list": "Список отряда на экране",
   "pwp_ui_game.downed.tip.give_up": "К возрождению, без подъёма. Нажмите ещё раз (3 с)",
   "pwp_ui_game.downed.tip.call_medic": "Медики увидят, где вы. Повтор через 15 с",
+  "pwp_ui_game.downed.tip.give_up_hold": "Или удерживайте %s 1 с",
   "pwp_ui_game.team_select.next": "Дальше",
   "pwp_ui_game.team_select.next_tip": "Вступить в команду «%s»",
   "pwp_ui_game.team_select.next_need": "Выберите сторону",
@@ -115,6 +116,7 @@
   "pwp_ui_game.team_select.starts_in": "До старта: %s",
   "pwp_ui_game.team_select.full_counts": "«%1$s»: %2$s, «%3$s»: %4$s. Выберите другую или «Авто»",
   "pwp_ui_game.team_select.card_tip": "Щелчок — выбрать, двойной щелчок или %s — вступить",
+  "pwp_ui_game.team_select.keys": "← → — выбор · %s — подтвердить",
   "pwp_ui_game.victory.tab.summary": "Сводка",
   "pwp_ui_game.victory.tab.contribution": "Вклад и прогресс",
   "pwp_ui_game.victory.lobby_in": "Лобби через %s",
@@ -123,5 +125,14 @@
   "pwp_ui_game.victory.my_score": "Ваши очки: %s",
   "pwp_ui_game.victory.side_won": "Победа",
   "pwp_ui_game.victory.side_lost": "Поражение",
-  "pwp_ui_game.victory.continue_tip": "Переход в лобби по таймеру (Esc — то же)"
+  "pwp_ui_game.victory.continue_tip": "Переход в лобби по таймеру (Esc — то же)",
+  "pwp_ui_game.victory.squad.title": "Твой отряд",
+  "pwp_ui_game.victory.squad.invite": "Позвать отряд в пати",
+  "pwp_ui_game.victory.squad.invite_tip": "В лобби им сразу придут приглашения в твою пати",
+  "pwp_ui_game.victory.squad.armed": "Позовём в лобби",
+  "pwp_ui_game.victory.tip.praise": "Отличный бой — так держать!",
+  "pwp_ui_game.victory.tip.join_squad": "Вступай в отряд: там ралли, лидер и рация",
+  "pwp_ui_game.victory.tip.revive": "Поднимай товарищей бинтом — любой боец может",
+  "pwp_ui_game.victory.tip.objective": "Заходи на точку — так команда получает тикеты",
+  "pwp_ui_game.victory.tip.stick_together": "Держись отряда — в одиночку гибнешь чаще"
 }

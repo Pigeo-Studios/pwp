@@ -118,6 +118,24 @@ Attached is the CURRENT icon sheet of the game: 36 low-resolution icons in a 6 b
 Attached is the CURRENT icon sheet of the game: 33 low-resolution icons in a 6 by 6 grid, each with its number and name under it. It is the reference for WHAT each icon means and WHERE it sits, so there are no mismatches. Redraw all 33 icons as one new high-quality sheet, all in one consistent flat vector style (bold, slightly angular, consistent weight, clean smooth shapes, no pixelated jagged look, readable when shrunk). Hard rules: ONE square image, flat mid-gray background #4A4C52, a strict 6 by 6 grid of equal cells, the same order as the reference row by row (cell 1 top-left), every icon keeps the same meaning as in the reference, each icon centered in its cell with equal padding and never touching the cell edges, same visual size for all icons. Do NOT draw the numbers, names, captions, grid lines or any text inside or outside the icons. Cells 34 to 36 stay empty. Cells 1 to 13 are the remaining small square badges (in the game 16 by 16 pixels, also chat avatars): rounded-square plate with a thick frame and ONE large flat symbol, no text, readable at 16 pixels; KEEP plate, symbol and frame colors as in the reference (frame: copper tier 1, silver tier 2, gold tier 3): 1 and 2 are a white cross on green, 3 is a red gift box with a ribbon, 4 is a white snowflake on blue, 5 is a yellow star-cross on dark navy, 6 is a Christmas tree with lights, 7 is a green shelter with a red flag, 8 is a white shield with a blue cross, 9 is a yellow star on navy, 10 and 11 are a yellow lightning bolt on purple, 12 and 13 are a wheel on grey-green. Cells 14 to 33 are the RANK LADDER 1 to 20: each is a near-black rounded-square plate with a symbol, and the richness of the sign must visibly GROW from 14 to 33. Colors: bronze #C77F3E, silver #C9CED4, gold #F2C230. 14 to 17 are one, two, three and four bronze chevrons; 18 is one silver chevron over a bar; 19 two silver chevrons over a bar; 20 three silver chevrons over a bar; 21 one silver chevron over two bars; 22 two chevrons over two bars; 23 three chevrons over two bars; 24 one silver star; 25 two silver stars; 26 one gold star; 27 two gold stars; 28 one gold star over a bar; 29 two gold stars over a bar; 30 one gold star above a laurel wreath drawn as an arc of dots; 31 two gold stars above the wreath; 32 three gold stars above the wreath; 33 one big gold star above the wreath inside a copper rounded frame (the top rank, the most prestigious looking).
 ```
 
+## 10 — «Поддержка PWP»: значки ступеней и крылья (`docs/SUPPORT.md`)
+
+Вне общей очереди: цветные, без листа-образца. Каждое — отдельная картинка в новом чате (стиль белых силуэтов тут не нужен).
+
+Значки у ника (один лист 3×1, потом нарезать на `badge_1.png`, `badge_2.png`, `badge_3.png`, по 64×64):
+
+```
+One image, 3 square cells in a row on a transparent background, no text. Military rank-style badges for a tactical game, flat vector look, crisp edges, readable at 16 px: cell 1 — one brass chevron on an olive rounded shield; cell 2 — two brass chevrons on an olive rounded shield with a thin brass rim; cell 3 — three brass chevrons with a small star above on a dark olive shield with a bright brass rim. Same size and style in all cells, centered.
+```
+
+Крылья «Гвардии» (`wings_3.png`, 48×32, пиксель-арт):
+
+```
+Pixel art, 48x32 pixels, transparent background. ONE right wing seen from behind, like a military aviation badge wing: the left edge of the image is the joint at the spine (about one third from the top), the wing extends to the right, the top edge is the leading edge. Brass and olive feathers in 3 clear rows, darker outline, clean silhouette, no gradients, no anti-aliasing blur. Not bat or demon wings, no halo, no fire.
+```
+
+Сохранить в `pwp-core/src/main/resources/assets/pwp_cosmetics/textures/support/`. Пока файла нет, значка и крыльев в игре нет (без «шахматки»).
+
 ## Что НЕ отдавать на свободную перерисовку (см. отчёт)
 
 Эти значки в листы не включены (рисуются кодом по правилам): `s_disc` (`player_circle`, `circle`), `s_diamond` (`player_diamond`) — форма «свой — круг, враг — ромб» (`docs/COLORBLIND.md` §2, `TeamColors.drawShape`); `o_rhombus` (`squad_rhombus`, ромб отряда с номером от кода); `o_medic` (`medic_plus` на карте, белый круг с красным крестом); обёртка `enemy_diamond` (вражеские `_r` — тот же силуэт в ромбе, делает генератор); карты ролей `map_icons/roles/`. Значок 61 листа 01 (`FLAG_ENEMY`) и ромбы заданы жёстко: он обязан остаться ромбом. Флаги фракций — настоящие флаги, не трогаем. Картинки Squad ChatGPT не даём (`docs/ui-mocks/markers/PROMPTS.md`).

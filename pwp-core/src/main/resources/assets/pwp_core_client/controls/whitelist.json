@@ -133,6 +133,7 @@
         {"id": "key.inventory", "category": "interface", "order": 20},
         {"id": "key.playerlist", "category": "interface", "order": 30},
         {"id": "key.pwp_core.lobby_menu", "category": "interface", "order": 40},
+        {"id": "key.pwp_core.hub", "category": "interface", "order": 45},
         {"id": "key.screenshot", "category": "interface", "order": 50, "advanced": true},
         {"id": "key.fullscreen", "category": "interface", "order": 60, "advanced": true},
         {"id": "iris.keybind.shaderPackSelection", "category": "interface", "order": 70, "advanced": true},

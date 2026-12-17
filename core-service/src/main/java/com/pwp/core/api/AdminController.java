@@ -174,7 +174,14 @@ public class AdminController {
             DeleteAccountReq req = ctx.bodyAsClass(DeleteAccountReq.class);
             Player pl = null;
             if (req.uuid != null) pl = PlayerRepository.findByUuid(req.uuid);
-            else if (req.telegramId > 0) pl = PlayerRepository.findByTelegramId(req.telegramId);
+            else if (req.telegramId > 0) {
+                // на Telegram владельца бывает несколько аккаунтов (TelegramShare) — тогда только по uuid
+                var all = PlayerRepository.findAllByTelegramId(req.telegramId);
+                if (all.size() > 1) {
+                    ctx.json(ApiResponse.error("several accounts on this telegram, pass uuid")); return;
+                }
+                pl = all.isEmpty() ? null : all.get(0);
+            }
             if (pl == null) {
                 ctx.json(ApiResponse.error("player not found")); return;
             }
@@ -241,6 +248,16 @@ public class AdminController {
                 "level", level.name(),
                 "perms", perms
             )));
+        });
+
+        // ── Выход из веб-модерации: гасит саму сессию (строку sessions), а не только токен в браузере ──
+        app.post("/api/v1/admin/logout", ctx -> {
+            verifyAdmin(ctx);
+            if (ctx.attribute("adminUuid") != null) {
+                // verifyAdmin уже проверил заголовок «Bearer <токен>»
+                PlayerRepository.deleteSession(ctx.header("Authorization").substring("Bearer ".length()));
+            }
+            ctx.json(ApiResponse.ok(Map.of()));
         });
 
         // ── Список банов (актуальное состояние: последняя запись по игроку) ──
@@ -614,10 +631,11 @@ public class AdminController {
             int offset = Math.max(parseInt(ctx.queryParam("offset"), 0), 0);
             String q = ctx.queryParam("q");
             List<Map<String, Object>> items = new ArrayList<>();
-            String sql = "SELECT uuid, nickname, login, role, is_banned, ban_reason, banned_until, last_ip, hwid, "
-                + "donate_tier, first_join, last_join FROM players";
+            String sql = "SELECT p.uuid, nickname, login, role, is_banned, ban_reason, banned_until, last_ip, hwid, "
+                + "first_join, last_join, s.until_1, s.until_2, s.until_3 FROM players p "
+                + "LEFT JOIN player_support s ON s.uuid = p.uuid";
             if (q != null && !q.isEmpty()) {
-                sql += " WHERE nickname LIKE ? OR login LIKE ? OR uuid LIKE ?";
+                sql += " WHERE nickname LIKE ? OR login LIKE ? OR p.uuid LIKE ?";
             }
             sql += " ORDER BY last_join DESC LIMIT ? OFFSET ?";
             try (var c = com.pwp.core.db.DatabaseManager.getConnection();
@@ -651,7 +669,9 @@ public class AdminController {
                         m.put("ban_reason", isBanned ? rs.getString("ban_reason") : null);
                         m.put("last_ip", rs.getString("last_ip"));
                         m.put("hwid", rs.getString("hwid"));
-                        m.put("donate_tier", rs.getString("donate_tier"));
+                        m.put("support_tier", com.pwp.api.support.SupportRules.tier(
+                                new long[] {rs.getLong("until_1"), rs.getLong("until_2"), rs.getLong("until_3")},
+                                System.currentTimeMillis()));
                         m.put("first_join", rs.getTimestamp("first_join") == null ? null : String.valueOf(rs.getTimestamp("first_join")));
                         m.put("last_join", rs.getTimestamp("last_join") == null ? null : String.valueOf(rs.getTimestamp("last_join")));
                         items.add(m);
@@ -664,36 +684,7 @@ public class AdminController {
             ctx.json(ApiResponse.ok(items));
         });
 
-        // ── Донат-тир (NONE снимает) ──
-        app.post("/api/v1/admin/set-donate-tier", ctx -> {
-            verifyAdmin(ctx);
-            DonateTierReq req = ctx.bodyAsClass(DonateTierReq.class);
-            String tier;
-            try {
-                tier = AnticheatPolicy.donateTierForDb(req == null ? null : req.tier);
-            } catch (IllegalArgumentException e) {
-                ctx.status(400).json(ApiResponse.error("unknown tier"));
-                return;
-            }
-            if (req == null || req.uuid == null || req.uuid.isBlank()) {
-                ctx.status(400).json(ApiResponse.error("uuid required"));
-                return;
-            }
-            try (var c = com.pwp.core.db.DatabaseManager.getConnection();
-                 var ps = c.prepareStatement("UPDATE players SET donate_tier = ? WHERE uuid = ?")) {
-                ps.setString(1, tier);
-                ps.setString(2, req.uuid.trim());
-                if (ps.executeUpdate() == 0) { ctx.status(404).json(ApiResponse.error("player not found")); return; }
-            } catch (Exception e) {
-                log.warn("set donate tier failed", e);
-                ctx.json(ApiResponse.error("set donate tier failed"));
-                return;
-            }
-            log.info("donate tier: player={} tier={} by={}", req.uuid, tier, adminName(ctx));
-            ctx.json(ApiResponse.ok(Map.of("uuid", req.uuid.trim(), "tier", tier == null ? "NONE" : tier)));
-        });
-
-        // ── Карточка игрока для веб-модерации: роль, бан, HWID, донат-тир, игра сейчас, счётчики
+        // ── Карточка игрока для веб-модерации: роль, бан, HWID, поддержка, игра сейчас, счётчики
         //    античита. Списки (наказания, жалобы, баги, детекты, кадры) — свои эндпоинты. ──
         app.get("/api/v1/admin/player/{uuid}/card", ctx -> {
             verifyAdmin(ctx);
@@ -702,7 +693,7 @@ public class AdminController {
             try (var c = com.pwp.core.db.DatabaseManager.getConnection()) {
                 String hwid = null;
                 try (var ps = c.prepareStatement("SELECT uuid, nickname, login, role, is_banned, ban_reason, banned_until, "
-                        + "hwid, donate_tier, first_join, last_join FROM players WHERE uuid = ?")) {
+                        + "hwid, first_join, last_join FROM players WHERE uuid = ?")) {
                     ps.setString(1, uuid);
                     try (var rs = ps.executeQuery()) {
                         if (!rs.next()) { ctx.status(404).json(ApiResponse.error("player not found")); return; }
@@ -715,11 +706,20 @@ public class AdminController {
                         m.put("ban_reason", rs.getString("ban_reason"));
                         m.put("banned_until", rs.getTimestamp("banned_until") == null ? null : String.valueOf(rs.getTimestamp("banned_until")));
                         if (com.pwp.core.staff.StaffAccess.has(ctx, com.pwp.api.security.StaffPerm.PLAYER_PRIVATE)) m.put("hwid", hwid);
-                        m.put("donate_tier", rs.getString("donate_tier"));
                         m.put("first_join", rs.getTimestamp("first_join") == null ? null : String.valueOf(rs.getTimestamp("first_join")));
                         m.put("last_join", rs.getTimestamp("last_join") == null ? null : String.valueOf(rs.getTimestamp("last_join")));
                     }
                 }
+                // «Поддержка PWP»: срок и стаж (docs/SUPPORT.md)
+                com.pwp.api.support.SupportRules.State sup = com.pwp.core.support.SupportRepository.get(uuid);
+                long nowMs = System.currentTimeMillis();
+                m.put("support", Map.of(
+                        "until", sup.untilMs(),
+                        "untils", new long[] {sup.until1(), sup.until2(), sup.until3()},
+                        "tier", sup.tier(nowMs),
+                        "active", sup.active(nowMs),
+                        "daysLeft", com.pwp.api.support.SupportRules.daysLeft(sup.untilMs(), nowMs),
+                        "months", sup.months()));
                 boolean hwidBanned = false;
                 if (hwid != null && !hwid.isEmpty()) {
                     try (var ps = c.prepareStatement("SELECT 1 FROM hwid_bans WHERE hwid = ? "
@@ -945,6 +945,5 @@ public class AdminController {
     public static class DeleteAccountReq { public String uuid; public long telegramId; }
     public static class VerdictReq { public String verdict; public String by; }
     public static class ShotRequestReq { public String uuid; public String reason; public String by; }
-    public static class DonateTierReq { public String uuid; public String tier; }
     public static class SigReq { public String kind; public String pattern; public String matchType; public String hash; public int severity; }
 }

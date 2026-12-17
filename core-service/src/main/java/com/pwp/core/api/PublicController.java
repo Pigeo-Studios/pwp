@@ -93,6 +93,8 @@ public class PublicController {
             m.put("rankKd", rank > 0 ? rank : 0); // 0 — не в топе (непроверенный аккаунт или без статистики)
             m.put("verified", p.telegramId != null); // значок «проверен» (AccountTrust); номер Telegram не уходит
             m.put("avatar", PlayerRepository.avatar(p.uuid)); // волна 3: нашивка или пусто (картинка — /patch/<id>.png)
+            // значок «Поддерживает PWP» со ступенью (docs/SUPPORT.md) — как значок в игре, виден всем; срок и стаж не уходят
+            m.put("supporter", com.pwp.core.support.SupportService.state(p.uuid).tier(System.currentTimeMillis()));
             // кто смотрит (вошёл на сайт — по cookie, бот и без входа — чужой): приватность профиля и «в сети»
             String viewer = com.pwp.core.auth.WebAuth.optionalUuid(ctx);
             com.pwp.api.social.Privacy.Settings ps = com.pwp.core.db.PrivacyRepository.get(p.uuid);
@@ -155,6 +157,7 @@ public class PublicController {
         m.put("discordUrl", safeUrl(s.discordUrl));
         m.put("telegramUrl", safeUrl(s.telegramUrl));
         m.put("botUrl", safeUrl(s.botUrl));
+        m.put("supportUrl", safeUrl(s.supportUrl));
         String schedule = s.schedule == null ? "" : s.schedule.trim();
         m.put("schedule", schedule.length() > 200 ? schedule.substring(0, 200) : schedule);
         return m;

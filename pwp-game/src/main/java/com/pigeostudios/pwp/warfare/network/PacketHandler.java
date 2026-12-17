@@ -48,7 +48,8 @@ public class PacketHandler {
     // 32 (07.12.2026) — стрельбище в лобби: взять/сдать снаряжение (LobbyRangePackets)
     // 33 (07.12.2026) — имена техники на карте: id сущности и подпись пула в PacketSyncSpawners (VehicleNames)
     // 34 (11.12.2026) — спавн-бункер ФОБа: HAB и причина «спавна нет» у ФОБа в SyncGameData (FobSpawn)
-    private static final String PROTOCOL_VERSION = "34";
+    // 35 (13.12.2026) — дуэли в лобби: вызов, ответ, очередь, сдача и вызов вызванному (DuelPackets)
+    private static final String PROTOCOL_VERSION = "35";
 
     public static final SimpleChannel INSTANCE = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("pwpwarfare:main"),
@@ -574,6 +575,8 @@ public class PacketHandler {
         id = com.pigeostudios.pwp.warfare.server.LobbyRangePackets.register(INSTANCE, id);
         // 10.12.2026: прямая рация командира отряда (нампад) — только C2S
         id = DirectVoicePacket.register(INSTANCE, id);
+        // 35 (13.12.2026): дуэли 1 на 1 в комнатках лобби (DuelService)
+        id = com.pigeostudios.pwp.warfare.server.DuelPackets.register(INSTANCE, id);
     }
 
     private static String getFactionName(String currentFaction, boolean isBlue) {

@@ -4,6 +4,7 @@ import com.pigeostudios.pwp.warfare.data.state.WarfareData;
 import com.pigeostudios.pwp.warfare.data.state.WarfareKeys;
 import com.pigeostudios.pwp.warfare.events.KitUtil;
 import com.pigeostudios.pwp.warfare.server.FactionDataLoader;
+import com.pigeostudios.pwp.warfare.server.PacketThrottle;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import com.pwp.api.net.Net;
 import com.pwp.api.net.Validate;
@@ -11,10 +12,8 @@ import com.pwp.api.util.PlayerFeedback;
 import io.netty.handler.codec.DecoderException;
 import java.util.HashMap;
 import java.util.Map;
-import net.minecraft.ChatFormatting;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
@@ -73,8 +72,16 @@ public record PacketSelectKit(String kitName, Map<String, Integer> slotSelection
         return null;
     }
 
+    /**
+     * Только от флуда пакетами (человеку 20 выборов в секунду не набрать): выбор сохраняется на каждый пакет, иначе
+     * быстрая смена слотов перед «Возродиться» терялась и спавн шёл со старой раскладкой. Рассылку всем ограничивает
+     * {@link KitSelectTail} (пачка 6, дальше раз в 0,5 с, последняя — отложенно).
+     */
+    private static final PacketThrottle FLOOD = new PacketThrottle(40, 50);
+
     @Override
     public void handle(ServerPlayer player) {
+        if (!FLOOD.allow(player)) return;
         WarfareWorldData data = WarfareWorldData.get(player.serverLevel());
         Map<String, WarfareWorldData.KitInfo> kits = KitAccess.teamKits(player, data);
         WarfareWorldData.KitInfo kit = kits != null ? kits.get(kitName) : null;
@@ -101,18 +108,7 @@ public record PacketSelectKit(String kitName, Map<String, Integer> slotSelection
         WarfareData.of(player).put(WarfareKeys.SLOT_SELECTIONS, selTag);
         // Синхронизируем выбранный кит клиенту (ClientData.myCurrentKit)
         KitUtil.syncMyKit(player);
-        // Стейджинг (решение 1): живой в своём мейне получает кит сразу, стрельба в мейне и так закрыта
-        if (com.pigeostudios.pwp.warfare.staging.StagingService.issueOnSelect(player, data)) {
-            player.displayClientMessage(
-                    Component.translatable("pwpwarfare.message.kit_issued", KitAccess.displayName(kitName))
-                            .withStyle(ChatFormatting.GREEN),
-                    true);
-            return;
-        }
-        PacketHandler.sendToAllClients(player.serverLevel(), data);
-        boolean isReserved = !data.match.isGameStarted;
-        String key = isReserved ? "pwpwarfare.message.kit_reserved" : "pwpwarfare.message.kit_selected";
-        player.sendSystemMessage(
-                Component.translatable(key, KitAccess.displayName(kitName)).withStyle(ChatFormatting.YELLOW));
+        // выдача в мейне, рассылка всем и строка игроку — сейчас или отложенно по последнему выбору
+        KitSelectTail.run(player, kitName);
     }
 }

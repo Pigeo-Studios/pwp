@@ -103,7 +103,8 @@ public class AuthController {
             if (req.telegramId <= 0) {
                 ctx.json(ApiResponse.error("telegram_id is required")); return;
             }
-            Player pl = PlayerRepository.findByTelegramId(req.telegramId);
+            // на Telegram владельца бывает и альт (TelegramShare): бот присылает uuid выбранного в карточке аккаунта
+            Player pl = PlayerRepository.findByTelegramId(req.telegramId, req.uuid);
             if (pl == null) {
                 ctx.json(ApiResponse.error("player not found")); return;
             }
@@ -239,7 +240,7 @@ public class AuthController {
         // ── Confirm login from TG ─────────────────────────
         app.post("/api/v1/auth/confirm-login", ctx -> {
             ConfirmLoginReq req = ctx.bodyAsClass(ConfirmLoginReq.class);
-            Player pl = PlayerRepository.findByTelegramId(req.telegramId);
+            Player pl = PlayerRepository.findByTelegramId(req.telegramId, req.uuid);
             if (pl == null) {
                 ctx.json(ApiResponse.error("player not found")); return;
             }
@@ -282,11 +283,18 @@ public class AuthController {
             long tgId;
             try { tgId = Long.parseLong(ctx.queryParam("telegram_id")); }
             catch (Exception e) { ctx.json(ApiResponse.error("invalid telegram_id")); return; }
-            Player pl = PlayerRepository.findByTelegramId(tgId);
+            // ?uuid= — аккаунт, выбранный в боте, если на Telegram их несколько (TelegramShare); иначе главный
+            List<Player> all = PlayerRepository.findAllByTelegramId(tgId);
+            Player pl = PlayerRepository.findByTelegramId(tgId, ctx.queryParam("uuid"));
             if (pl == null) {
                 ctx.json(ApiResponse.error("player not found")); return;
             }
             Map<String, Object> m = new HashMap<>();
+            if (all.size() > 1) {
+                List<Map<String, Object>> accs = new ArrayList<>();
+                for (Player a : all) accs.add(Map.of("uuid", a.uuid, "nickname", a.nickname));
+                m.put("accounts", accs);
+            }
             m.put("uuid", pl.uuid);
             m.put("login", pl.login);
             m.put("email", maskEmail(pl.email));
@@ -424,8 +432,7 @@ public class AuthController {
             }
             com.pwp.core.auth.LoginGuard.succeeded(attempt);
             // Check if telegram already linked to another account
-            Player existing = PlayerRepository.findByTelegramId(req.telegramId);
-            if (existing != null && !existing.uuid.equals(pl.uuid)) {
+            if (!PlayerRepository.canLinkTelegram(pl, req.telegramId)) {
                 ctx.json(ApiResponse.error("telegram already linked to another account")); return;
             }
             String sql = "UPDATE players SET telegram_id = ? WHERE uuid = ?";
@@ -658,11 +665,11 @@ public class AuthController {
     private static class RateBucket { long windowStart; int count; RateBucket(long n) { windowStart = n; } }
 
     public static class RegisterReq { public String login, email, password; public long telegramId; public boolean acceptPrivacy; }
-    public static class TgSetPasswordReq { public long telegramId; public String newPassword; public boolean revokeSessions; }
+    public static class TgSetPasswordReq { public long telegramId; public String uuid; public String newPassword; public boolean revokeSessions; }
     public static class LoginReq { public String login, password; }
     public static class ReqUuid { public String uuid; }
     public static class Verify2faReq { public String uuid; public String code; }
-    public static class ConfirmLoginReq { public long telegramId; public String ip; }
+    public static class ConfirmLoginReq { public long telegramId; public String uuid; public String ip; }
     public static class ChangePasswordReq { public String uuid; public String oldPassword, newPassword; }
     public static class SetPasswordReq { public String uuid; public String newPassword; }
     public static class Toggle2faReq { public String uuid; public boolean enabled; public String password; }

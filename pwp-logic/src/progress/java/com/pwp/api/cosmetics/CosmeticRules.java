@@ -26,6 +26,8 @@ import java.util.regex.Pattern;
 public final class CosmeticRules {
     public static final String TITLE = "TITLE";
     public static final String PATCH = "PATCH";
+    /** Ключ стажа поддержки (мес.) в {@link Progress#stats()} — дорожка {@link Track#SUPPORT}. */
+    public static final String SUPPORT_MONTHS = "support_months";
     /** Скин ствола — то же, что {@code WeaponSkin.SLOT} (класс в {@code src/api}, core его не компилирует). */
     public static final String WEAPON = "WEAPON";
 
@@ -46,6 +48,9 @@ public final class CosmeticRules {
     public static final String SOURCE_QUEST = "QUEST";
     public static final String SOURCE_LEVEL = "LEVEL";
     public static final String SOURCE_MASTERY = "MASTERY";
+    /** Награда всем за закрытую цель сбора месяца ({@code SupportService}). */
+    public static final String SOURCE_SUPPORT = "SUPPORT";
+
     public static final Set<String> ADMIN_SOURCES = Set.of(SOURCE_ADMIN, SOURCE_BETA, SOURCE_EVENT);
 
     private static final Pattern SKIN_ID = Pattern.compile("[a-z0-9_]{3,48}");
@@ -94,7 +99,9 @@ public final class CosmeticRules {
         TEAMPLAY("teamplay"),
         SERVICE("service"),
         RARE("rare"),
-        TOURNAMENT("tournament");
+        TOURNAMENT("tournament"),
+        /** «Поддержка PWP»: стаж поддержки и награда за закрытую цель сбора ({@code docs/SUPPORT.md}). */
+        SUPPORT("support");
 
         public final String id;
 
@@ -118,6 +125,13 @@ public final class CosmeticRules {
         DAYS,
         /** Не от счётчиков: итог турнира. */
         TOURNAMENT,
+        /**
+         * Стаж «Поддержки PWP» в месяцах: core кладёт его в {@link Progress#stats()} под ключом дорожки (не колонка
+         * {@code player_stats}, а {@code player_support.months}).
+         */
+        SUPPORT,
+        /** Не от счётчиков: выдаёт core по событию (закрыта цель сбора месяца — {@code SupportService}). */
+        GRANT,
         /** Подвиг за один матч ({@link #feats}); прогресса нет. */
         FEAT
     }
@@ -163,10 +177,17 @@ public final class CosmeticRules {
         STREAK("streak", Theme.COMBAT, Src.STAT, "best_kill_streak", 1),
         WIN_STREAK("win_streak", Theme.COMBAT, Src.STAT, "best_win_streak", 1),
         MATCHES("matches", Theme.SERVICE, Src.STAT, "matches_played", 1),
+        /** Задание новичка «Первый бой» ({@code FirstBattle}); выдаёт core при записи матча. */
+        // не от счётчиков (как турнир): выдаёт core при записи матча
+        FIRST_BATTLE("first_battle", Theme.SERVICE, Src.TOURNAMENT, "", 1),
         DAYS("days", Theme.SERVICE, Src.DAYS, "", 1),
         HOURS("hours", Theme.SERVICE, Src.ROLE_HOURS, "*", 1),
         ROLES_5("roles_5", Theme.SERVICE, Src.ROLES_AT_RANK, "5", 1),
         ROLES_20("roles_20", Theme.SERVICE, Src.ROLES_AT_RANK, "20", 1),
+        /** Стаж поддержки в месяцах ({@link Src#SUPPORT}). */
+        SUPPORT("support", Theme.SUPPORT, Src.SUPPORT, SUPPORT_MONTHS, 1),
+        /** Сыграл в месяце, когда цель сбора закрыта; выдаёт core ({@code SupportService}). */
+        SUPPORT_GOAL("support_goal", Theme.SUPPORT, Src.GRANT, "", 1),
         FEAT("feat", Theme.RARE, Src.FEAT, "", 1);
 
         public final String id;
@@ -185,7 +206,7 @@ public final class CosmeticRules {
 
         /** У дорожки есть число «сейчас» (полоса прогресса); у турнира и подвигов — нет. */
         public boolean counted() {
-            return src != Src.TOURNAMENT && src != Src.FEAT;
+            return src != Src.TOURNAMENT && src != Src.FEAT && src != Src.GRANT;
         }
     }
 
@@ -315,6 +336,7 @@ public final class CosmeticRules {
             title("tp_saboteur", "RARE", Track.RALLY_KILLS, 50),
             // стаж и универсальность
             title("age_conscript", "COMMON", Track.MATCHES, 1),
+            title("first_battle", "COMMON", Track.FIRST_BATTLE, 1),
             title("age_500_battles", "EPIC", Track.MATCHES, 500),
             title("age_ever_present", "LEGENDARY", Track.MATCHES, 1000),
             patch("days_1", "COMMON", Track.DAYS, 30),
@@ -341,7 +363,13 @@ public final class CosmeticRules {
             feat("title_fn_minibus", "RARE", true),
             // турниры
             title("tournament_finalist", "EPIC", Track.TOURNAMENT, 1),
-            title("tournament_champion", "LEGENDARY", Track.TOURNAMENT, 2));
+            title("tournament_champion", "LEGENDARY", Track.TOURNAMENT, 2),
+            // «Поддержка PWP»: стаж (ступени — SupportRules.STAGES) и награда всем за закрытую цель сбора
+            title("support_1", "COMMON", Track.SUPPORT, 1),
+            title("support_3", "RARE", Track.SUPPORT, 3),
+            title("support_6", "EPIC", Track.SUPPORT, 6),
+            title("support_12", "LEGENDARY", Track.SUPPORT, 12),
+            title("support_goal", "RARE", Track.SUPPORT_GOAL, 1));
 
     /** Нашивки, которые есть в ассетах (свои пиксельные PNG 16×16); админ выбирает из них. Новые — в конец. */
     public static final List<String> PATCH_ICONS = List.of(
@@ -456,11 +484,11 @@ public final class CosmeticRules {
                         case "supplies" -> p.mastery().supplies();
                         default -> p.mastery().squadWins();
                     };
-                    case STAT -> Math.max(0, p.stats().getOrDefault(t.key, 0L));
+                    case STAT, SUPPORT -> Math.max(0, p.stats().getOrDefault(t.key, 0L));
                     case ROLE_HOURS -> roleSeconds(t.key, p.roleSeconds()) / 3600;
                     case ROLES_AT_RANK -> rolesAtRank(Integer.parseInt(t.key), p.roleSeconds());
                     case DAYS -> p.days();
-                    case TOURNAMENT, FEAT -> 0; // не от счётчиков
+                    case TOURNAMENT, FEAT, GRANT -> 0; // не от счётчиков
                 };
         return raw / t.div;
     }
@@ -563,6 +591,7 @@ public final class CosmeticRules {
         if (e != null && e.track() == Track.TOURNAMENT)
             return new How(e.threshold() >= 2 ? "tournament_win" : "tournament_final", 0);
         if (e != null && e.track() == Track.FEAT) return new How("feat", 0);
+        if (e != null && e.track() == Track.SUPPORT_GOAL) return new How("support_goal", 0);
         if (e != null) return new How(e.track().id, e.threshold());
         if (skinId != null && skinId.startsWith(QUEST_PREFIX)) return new How("quest", 0);
         if (priceCoins > 0) return new How("price", priceCoins);

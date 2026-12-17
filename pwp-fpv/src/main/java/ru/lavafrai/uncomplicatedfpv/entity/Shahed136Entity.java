@@ -244,6 +244,12 @@ public final class Shahed136Entity extends Entity implements GeoEntity {
         this.ownerUUID = uuid;
     }
 
+    /** Кто поставил Шахед ({@code null} — неизвестно, например призван командой). */
+    @Nullable
+    public final UUID getOwnerUUID() {
+        return this.ownerUUID;
+    }
+
     @Override
     public boolean hurt(@NotNull DamageSource source, float amount) {
         if (this.isInvulnerableTo(source)) {
@@ -548,21 +554,21 @@ public final class Shahed136Entity extends Entity implements GeoEntity {
             var13.removeAll(neededChunks);
 
             for (ChunkPos pos : var13) {
-                ChunkLoadManager.releaseChunk(serverLevel, pos);
+                ChunkLoadManager.release(serverLevel, pos, this.getId());
                 this.loadedChunks.remove(pos);
             }
 
+            // Тикет с таймаутом: продлеваем каждый тик, иначе истечёт сам (не сохраняется в мир).
             for (ChunkPos pos : neededChunks) {
-                if (this.loadedChunks.add(pos)) {
-                    ChunkLoadManager.forceChunk(serverLevel, pos);
-                }
+                this.loadedChunks.add(pos);
+                ChunkLoadManager.hold(serverLevel, pos, this.getId());
             }
         }
     }
 
     private final void unloadChunks(ServerLevel serverLevel) {
         for (ChunkPos pos : this.loadedChunks) {
-            ChunkLoadManager.releaseChunk(serverLevel, pos);
+            ChunkLoadManager.release(serverLevel, pos, this.getId());
         }
 
         this.loadedChunks.clear();

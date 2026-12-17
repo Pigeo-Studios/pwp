@@ -7,31 +7,41 @@ import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import com.pwp.api.moderation.ModerationAdvice;
 import com.pwp.api.moderation.ReportCases;
+import com.pwp.api.moderation.TicketClaim;
 import com.pwp.api.moderation.TicketRules;
+import com.pwp.api.security.AccessLevel;
+import com.pwp.api.security.StaffPerm;
 import com.pwp.coreclient.gui.theme.PWPTheme;
 import com.pwp.coreclient.gui.theme.PWPTheme.Spacing;
 import com.pwp.coreclient.gui.theme.PWPTheme.Styles;
 import com.pwp.coreclient.network.PacketHandler;
 import com.pwp.coreclient.network.data.ModerationAction;
 import com.pwp.coreclient.network.data.ReportData;
+import com.pwp.coreclient.network.data.StaffData;
 import com.pwp.coreclient.progress.InfoBlock;
+import com.pwp.coreclient.ui.UIAction;
 import com.pwp.coreclient.ui.UIButton;
 import com.pwp.coreclient.ui.UIChat;
-import com.pwp.coreclient.ui.UIChoice;
 import com.pwp.coreclient.ui.UIDraw;
 import com.pwp.coreclient.ui.UIModal;
 import com.pwp.coreclient.ui.UIScrollArea;
 import com.pwp.coreclient.ui.UIScrollList;
 import com.pwp.coreclient.ui.UITextField;
+import com.pwp.coreclient.ui.UITooltip;
 import com.pwp.coreclient.ui.layout.Flow;
 import com.pwp.coreclient.ui.layout.Rect;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 import org.slf4j.Logger;
@@ -48,7 +58,10 @@ public class ReportsTab implements AdminTab {
     private static final Logger LOG = LoggerFactory.getLogger(ReportsTab.class);
     private static final int POLL_TICKS = 100;
     private static final int ROW_H = 24;
-    private static final int TEMPLATES = 5;
+    /** Готовые ответы: ключ lang + номер из {@link ReportCases#replyTemplates}. */
+    private static final String TEMPLATE_KEY = "pwp_core.ticket.template.";
+    /** Действие реестра персонала «Передать выше» ({@code CoreStaffActions}). */
+    private static final String ESCALATE_ACTION = "ticket_escalate";
 
     private final List<ReportCases.Case> cases = new ArrayList<>();
     private List<String> online = new ArrayList<>();
@@ -58,9 +71,27 @@ public class ReportsTab implements AdminTab {
     private String selectedKey = "";
     private String lastJson = "";
     private int ticks;
-    private int template = -1;
+    /** Галерея /pwpui: один раз открыть выпадашку готовых ответов, чтобы её было видно на снимке. */
+    private boolean showTemplatesOnce;
+
     private Host host;
     private AdminBackend backend;
+
+    /** Своя роль и права от сервера ({@link StaffData#ACTIONS}): какие кнопки «кто ведёт» показать. */
+    private AccessLevel role;
+
+    private final Set<String> perms = new HashSet<>();
+    /** Для какого уровня уже спросили права (сменился уровень — спросить снова). */
+    private AccessLevel askedFor;
+    /** Вместо строки ответа — ввод причины «Передать выше». */
+    private boolean escalating;
+    /**
+     * «Передать выше» дела из нескольких обращений: действие {@code ticket_escalate} — по одному обращению, а
+     * {@code StaffActions} пропускает одно действие игрока раз в 400 мс, — шлём по очереди, не чаще раза в 10 тиков.
+     */
+    private final java.util.ArrayDeque<JsonObject> escalateQueue = new java.util.ArrayDeque<>();
+
+    private int escalateCooldown;
 
     /** История выбранного: для кого пришла и что в ней. */
     private String targetUuid = "";
@@ -72,14 +103,18 @@ public class ReportsTab implements AdminTab {
     private final UIChat chat = new UIChat();
     private final UITextField reply =
             new UITextField(Component.translatable("pwp_core.admin.reports.reply_hint"), TicketRules.TEXT_MAX);
+    private final UITextField reason =
+            new UITextField(Component.translatable("pwp_core.admin.reports.escalate_reason"), TicketClaim.REASON_MAX);
 
     public ReportsTab() {
         reply.onEnter(this::sendReply);
+        reason.onEnter(this::sendEscalate);
     }
 
     public ReportsTab(JsonObject preset) {
         this();
         accept(preset);
+        showTemplatesOnce = true;
     }
 
     /** Общая вкладка: данные нужны и пока эта половина не показана. */
@@ -97,6 +132,11 @@ public class ReportsTab implements AdminTab {
         JsonObject o = new JsonObject();
         o.addProperty("source", "core");
         o.addProperty("me", "ModerMax");
+        o.addProperty("role", AccessLevel.MODERATOR.name());
+        JsonArray perms = new JsonArray();
+        perms.add(StaffPerm.TICKETS_REPLY.id);
+        perms.add(StaffPerm.TICKETS_ESCALATE.id);
+        o.add("perms", perms);
         JsonArray online = new JsonArray();
         online.add("Griefer_1");
         online.add("Kate");
@@ -134,6 +174,18 @@ public class ReportsTab implements AdminTab {
             JsonArray talk = new JsonArray();
             talk.add(said);
             arr.get(0).getAsJsonObject().add("messages", talk);
+            // кто ведёт: помощь — у себя, на Griefer_1 — у другого, на ToxicGuy — передано выше
+            JsonObject help = arr.get(0).getAsJsonObject();
+            help.addProperty("claimedBy", "ModerMax");
+            help.addProperty("claimedAt", System.currentTimeMillis() - 300_000L);
+            JsonObject other = arr.get(1).getAsJsonObject();
+            other.addProperty("claimedBy", "Kate_Mod");
+            other.addProperty("claimedAt", System.currentTimeMillis() - 900_000L);
+            JsonObject up = arr.get(4).getAsJsonObject();
+            up.addProperty("claimedBy", TicketClaim.ESCALATED + "Helper_Ann");
+            up.addProperty("claimedAt", System.currentTimeMillis() - 1_200_000L);
+            up.addProperty("escalatedTo", AccessLevel.ADMIN.name());
+            up.addProperty("escalateReason", "Нужен бан, а у меня нет прав");
         }
         o.add("tickets", arr);
         return o;
@@ -152,6 +204,18 @@ public class ReportsTab implements AdminTab {
     @Override
     public void tick() {
         if (backend == null || backend.preview()) return;
+        if (escalateCooldown > 0) escalateCooldown--;
+        if (escalateCooldown == 0 && !escalateQueue.isEmpty()) {
+            JsonObject args = escalateQueue.poll();
+            escalateCooldown = 10;
+            backend.perform(
+                    StaffData.ACTION_PREFIX + ESCALATE_ACTION,
+                    () -> PacketHandler.INSTANCE.sendToServer(new StaffData.Run(ESCALATE_ACTION, args.toString())));
+        }
+        if (askedFor != AdminPanel.level()) {
+            askedFor = AdminPanel.level();
+            backend.request(StaffData.ACTIONS, "");
+        }
         if (++ticks >= POLL_TICKS) {
             ticks = 0;
             JsonObject q = new JsonObject();
@@ -174,6 +238,9 @@ public class ReportsTab implements AdminTab {
             } else if (ReportData.TARGET_TYPE.equals(type)) {
                 acceptTarget(JsonParser.parseString(json).getAsJsonObject());
                 if (host != null) host.relayout();
+            } else if (StaffData.ACTIONS.equals(type)) {
+                acceptStaff(JsonParser.parseString(json).getAsJsonObject());
+                if (host != null) host.relayout();
             }
         } catch (JsonParseException | IllegalStateException | UnsupportedOperationException e) {
             LOG.warn("ReportsTab: битый ответ {}", type, e);
@@ -184,9 +251,31 @@ public class ReportsTab implements AdminTab {
         source = TicketJson.str(o, "source");
         me = TicketJson.str(o, "me");
         online = TicketJson.strings(o, "online");
+        if (o.has("role")) acceptStaff(o);
         cases.clear();
         cases.addAll(ReportCases.group(TicketJson.tickets(o)));
         if (current() == null) select(cases.isEmpty() ? null : cases.get(0));
+    }
+
+    private void acceptStaff(JsonObject o) {
+        if (o.has("error")) return;
+        role = AccessLevel.parse(TicketJson.str(o, "role"));
+        perms.clear();
+        perms.addAll(TicketJson.strings(o, "perms"));
+    }
+
+    /** Уровень для правил кнопок: от сервера, пока не пришёл — из сведений панели. */
+    private AccessLevel level() {
+        return role != null ? role : AdminPanel.level();
+    }
+
+    /** Право по списку сервера; список ещё не пришёл — кнопку не прячем, решит сервер. */
+    private boolean may(StaffPerm perm) {
+        return role == null || perms.contains(perm.id);
+    }
+
+    private ReportCases.Controls controls(ReportCases.Case c) {
+        return ReportCases.controls(c, me, level(), role != null && may(StaffPerm.TICKETS_ESCALATE));
     }
 
     private void acceptTarget(JsonObject o) {
@@ -216,7 +305,8 @@ public class ReportsTab implements AdminTab {
         String key = c == null ? "" : c.key();
         if (!key.equals(selectedKey)) {
             reply.value("");
-            template = -1;
+            escalating = false;
+            reason.value("");
         }
         selectedKey = key;
         String uuid = c == null ? "" : c.subjectUuid();
@@ -309,7 +399,10 @@ public class ReportsTab implements AdminTab {
                         c.reporters(),
                         TicketJson.ago(c.lastAt()));
         if (!c.claimedBy().isEmpty()) {
-            sub = Component.translatable("pwp_core.admin.reports.row_claimed", c.claimedBy())
+            TicketClaim.State st = c.claimState();
+            sub = (st.escalated()
+                            ? Component.translatable("pwp_core.admin.reports.waits", roleName(st.waitsFor()))
+                            : Component.translatable("pwp_core.admin.reports.row_claimed", c.claimedBy()))
                     .append(" · ")
                     .append(sub);
         }
@@ -344,7 +437,23 @@ public class ReportsTab implements AdminTab {
         int y = v[1].y();
         boolean here = online.contains(c.subject());
         Rect line = Rect.of(r.x(), y, r.w(), bh);
-        row(host, line, who(c, here), claim(c, actionable));
+        ReportCases.Controls ctl = controls(c);
+        boolean canEscalate = actionable && ctl.escalateTo() != null;
+        if (!canEscalate) escalating = false;
+        List<UIButton> first = new ArrayList<>(List.of(who(c, here)));
+        UIButton claim = claim(c, actionable, ctl);
+        first.add(claim);
+        UIButton up = canEscalate ? escalate(ctl) : null;
+        if (up != null) first.add(up);
+        row(host, line, first.toArray(UIButton[]::new));
+        claimTooltip(claim, c, ctl);
+        if (up != null) {
+            up.tooltip(UITooltip.Content.of(
+                    ctl.escalateForce()
+                            ? Component.translatable("pwp_core.admin.reports.row_claimed", c.claimedBy())
+                            : Component.translatable(
+                                    "pwp_core.admin.reports.escalate_to", roleName(ctl.escalateTo()))));
+        }
         if (!c.open()) return;
         y += bh + Spacing.XXS;
         if (!c.help()) {
@@ -357,22 +466,11 @@ public class ReportsTab implements AdminTab {
                     punish(c, here, "ban_1d", () -> new ModerationAction.Ban(c.subject(), "1d", why(c))));
             y += bh + Spacing.XXS;
         }
-        Rect[] input = Flow.row(
-                Rect.of(r.x(), y, r.w(), bh), Spacing.XS, Flow.Justify.START, Flow.flex(1), Math.max(96, r.w() / 3));
-        reply.setBounds(input[0]);
-        reply.setEnabled(actionable);
-        host.add(reply);
-        UIChoice templates = new UIChoice(
-                () -> template < 0
-                        ? Component.translatable("pwp_core.admin.reports.template")
-                        : Component.translatable("pwp_core.admin.reports.template_n", template + 1, TEMPLATES),
-                d -> {
-                    template = template < 0 ? 0 : Math.floorMod(template + d, TEMPLATES);
-                    reply.value(Component.translatable("pwp_core.ticket.template." + (template + 1))
-                            .getString());
-                });
-        templates.setEnabled(actionable);
-        place(host, templates, input[1]);
+        if (escalating) {
+            initReason(host, Rect.of(r.x(), y, r.w(), bh));
+        } else {
+            initReply(host, Rect.of(r.x(), y, r.w(), bh), actionable);
+        }
         y += bh + Spacing.XXS;
 
         List<UIButton> end = new ArrayList<>();
@@ -386,6 +484,61 @@ public class ReportsTab implements AdminTab {
             end.add(resolve(c, actionable, TicketRules.Verdict.UNCLEAR));
         }
         row(host, Rect.of(r.x(), y, r.w(), bh), end.toArray(UIButton[]::new));
+    }
+
+    /** Строка «Передать выше»: причина, «Передать выше» и «Отмена». */
+    private void initReason(Host host, Rect line) {
+        int bw = Math.max(72, line.w() / 5);
+        Rect[] p = Flow.row(line, Spacing.XS, Flow.Justify.START, Flow.flex(1), bw, bw);
+        reason.setBounds(p[0]);
+        host.add(reason);
+        UIButton go = button("escalate", this::sendEscalate).style(UIButton.Style.ACCENT);
+        go.tooltip(UITooltip.Content.of(go.label()));
+        place(host, go, p[1]);
+        UIButton cancel = new UIButton(Component.translatable("pwp_core.ui.cancel"), () -> {
+                    escalating = false;
+                    reason.value("");
+                    host.relayout();
+                })
+                .style(UIButton.Style.DARK);
+        place(host, cancel, p[2]);
+    }
+
+    private void initReply(Host host, Rect line, boolean actionable) {
+        Rect[] input = Flow.row(line, Spacing.XS, Flow.Justify.START, Flow.flex(1), Math.max(96, line.w() / 3));
+        reply.setBounds(input[0]);
+        reply.setEnabled(actionable);
+        host.add(reply);
+        ReportCases.Case c = current();
+        boolean help = c != null && c.help();
+        Rect at = input[1];
+        UIButton templates = button("template", () -> host.showMenu(at, templateMenu(help, line.w())));
+        templates.tooltip(UITooltip.Content.of(templates.label()));
+        templates.setEnabled(actionable);
+        place(host, templates, at);
+        if (showTemplatesOnce && actionable && host.preview()) {
+            showTemplatesOnce = false;
+            host.showMenu(at, templateMenu(help, line.w()));
+        }
+    }
+
+    /**
+     * Готовые ответы делу: выбор вставляет текст в поле ответа (не отправляет), дальше его можно дописать. Текст — на
+     * языке модератора (ответ хранится строкой). Номера без ключа в lang пропускаем, чтобы не вставить сам ключ.
+     */
+    private List<UIAction> templateMenu(boolean help, int maxW) {
+        Font font = Minecraft.getInstance().font;
+        int labelW = Math.max(Spacing.BUTTON_WIDTH, maxW - 2 * Spacing.SM);
+        List<UIAction> out = new ArrayList<>();
+        for (int n : ReportCases.replyTemplates(help)) {
+            String key = TEMPLATE_KEY + n;
+            if (!I18n.exists(key)) continue;
+            out.add(UIAction.of(UIDraw.ellipsize(font, Component.translatable(key), labelW), () -> {
+                reply.value(Component.translatable(key).getString());
+                reply.focus();
+            }));
+        }
+        return out;
     }
 
     /** Сверху сводка по делу (прокручивается, не больше двух пятых), под ней переписка всех жалоб дела. */
@@ -441,8 +594,28 @@ public class ReportsTab implements AdminTab {
                     Component.translatable("pwp_core.admin.reports.advice." + step.key())));
         }
         if (c.open() && !c.claimedBy().isEmpty()) {
+            TicketClaim.State st = c.claimState();
+            // кто ведёт или кому передано, кем и когда — как карточка сайта
+            MutableComponent value = st.escalated()
+                    ? Component.translatable(
+                            "pwp_core.admin.reports.escalated_value",
+                            TicketClaim.escalatedBy(c.claimedBy()),
+                            roleName(st.waitsFor()))
+                    : Component.literal(c.claimedBy());
+            if (c.claimedAt() > 0) {
+                value.append(" · ")
+                        .append(Component.translatable(
+                                "pwp_core.admin.reports.claimed_ago", TicketJson.agoBack(c.claimedAt())));
+            }
             rows.add(InfoBlock.Row.kv(
-                    Component.translatable("pwp_core.admin.reports.claimed"), Component.literal(c.claimedBy())));
+                    Component.translatable(
+                            st.escalated() ? "pwp_core.admin.reports.escalated" : "pwp_core.admin.reports.claimed"),
+                    value));
+        }
+        if (c.open() && !c.escalateReason().isEmpty()) {
+            rows.add(InfoBlock.Row.kv(
+                    Component.translatable("pwp_core.admin.reports.escalate_reason"),
+                    Component.literal(c.escalateReason())));
         }
         if ("local".equals(source)) rows.add(InfoBlock.Row.text(sourceLine()));
         return rows;
@@ -466,15 +639,78 @@ public class ReportsTab implements AdminTab {
         return new UIButton[] {watch, tp};
     }
 
-    private UIButton claim(ReportCases.Case c, boolean actionable) {
-        boolean mine = !me.isEmpty() && me.equals(c.claimedBy());
+    /**
+     * «Взять в работу» / «Отпустить» по правилам {@link TicketClaim}. Чужое взятое и переданное выше уровня — кнопка
+     * неактивна с причиной в подсказке (перехвату нужен флаг {@code force} в {@link ReportData.Claim} — его пока нет).
+     */
+    private UIButton claim(ReportCases.Case c, boolean actionable, ReportCases.Controls ctl) {
+        boolean release = ctl.take() == ReportCases.Take.RELEASE;
         UIButton b = button(
-                mine ? "release" : "claim",
+                release ? "release" : "claim",
                 () -> backend.perform(
                         ReportData.ACTION_CLAIM,
-                        () -> PacketHandler.INSTANCE.sendToServer(new ReportData.Claim(c.ids(), !mine))));
-        b.setEnabled(actionable);
+                        () -> PacketHandler.INSTANCE.sendToServer(new ReportData.Claim(c.ids(), !release))));
+        boolean allowed = release || ctl.take() == ReportCases.Take.TAKE;
+        b.setEnabled(actionable && allowed && may(StaffPerm.TICKETS_REPLY));
         return b;
+    }
+
+    /** Почему взять нельзя: ведёт другой / ждёт старшего уровня. */
+    private void claimTooltip(UIButton b, ReportCases.Case c, ReportCases.Controls ctl) {
+        if (ctl.take() == ReportCases.Take.TAKE_OVER) {
+            b.tooltip(
+                    UITooltip.Content.of(Component.translatable("pwp_core.admin.reports.row_claimed", c.claimedBy())));
+        } else if (ctl.take() == ReportCases.Take.WAITS) {
+            b.tooltip(UITooltip.Content.of(Component.translatable(
+                    "pwp_core.admin.reports.waits", roleName(c.claimState().waitsFor()))));
+        }
+    }
+
+    /**
+     * «Передать выше»: открывает ввод причины вместо строки ответа. Чужое взятое — только перехватом, его в F6 нет:
+     * кнопка неактивна.
+     */
+    private UIButton escalate(ReportCases.Controls ctl) {
+        UIButton b = button("escalate", () -> {
+            escalating = !escalating;
+            if (!escalating) reason.value("");
+            host.relayout();
+            if (escalating) reason.focus();
+        });
+        b.selected(escalating);
+        b.setEnabled(!ctl.escalateForce());
+        return b;
+    }
+
+    /**
+     * Передать дело выше: каждое обращение дела — действием реестра персонала {@code ticket_escalate} (тот же путь core,
+     * что у сайта и «Персонал» → номер дела; право, причина и журнал — на сервере).
+     */
+    private void sendEscalate() {
+        ReportCases.Case c = current();
+        if (c == null || !escalating || !c.open() || !c.ids().stream().allMatch(id -> id > 0)) return;
+        String text = reason.value().trim();
+        if (text.isEmpty()) {
+            reason.focus();
+            return;
+        }
+        for (long id : c.ids()) {
+            JsonObject args = new JsonObject();
+            args.addProperty("ticket", Long.toString(id));
+            args.addProperty("reason", text);
+            escalateQueue.add(args);
+        }
+        escalating = false;
+        reason.value("");
+        ticks = POLL_TICKS - 30 - 10 * escalateQueue.size(); // обновить список после всей очереди
+        if (host != null) host.relayout();
+    }
+
+    /** Название уровня персонала («Модератор») — ключи вкладки «Персонал». */
+    private static Component roleName(AccessLevel level) {
+        String id =
+                level == null || !level.isStaff() ? "moderator" : level.name().toLowerCase(Locale.ROOT);
+        return Component.translatable("pwp_core.staff.role." + id);
     }
 
     private UIButton punish(ReportCases.Case c, boolean here, String id, Supplier<Object> packet) {
@@ -543,12 +779,6 @@ public class ReportsTab implements AdminTab {
 
     private UIButton button(String id, Runnable action) {
         return new UIButton(Component.translatable("pwp_core.admin.reports." + id), action).style(UIButton.Style.DARK);
-    }
-
-    private void row(Host host, Rect r, UIButton[] buttons, UIButton more) {
-        UIButton[] all = java.util.Arrays.copyOf(buttons, buttons.length + 1);
-        all[buttons.length] = more;
-        row(host, r, all);
     }
 
     private static void row(Host host, Rect r, UIButton... buttons) {

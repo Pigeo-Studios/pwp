@@ -17,6 +17,8 @@ import net.minecraft.server.level.ServerPlayer;
 public final class FriendData {
     private static final RateLimiter GUARD = new RateLimiter(400);
     private static final int MAX_DM = 256;
+    /** «Слишком часто — подождите» (готовый ключ lang). */
+    private static final String BUSY_KEY = "pwp_core.admin.error.busy";
 
     private FriendData() {}
 
@@ -53,8 +55,16 @@ public final class FriendData {
     private static final java.util.Map<java.util.UUID, String> LAST_CHAT =
             new java.util.concurrent.ConcurrentHashMap<>();
 
+    /** Выход игрока: последний собеседник больше не нужен (карта не растёт). */
+    public static void forget(java.util.UUID player) {
+        LAST_CHAT.remove(player);
+    }
+
     private static void act(ServerPlayer p, String action, JsonObject body) {
-        if (!GUARD.tryAcquire(p.getStringUUID() + ":friend:" + action)) return;
+        if (!GUARD.tryAcquire(p.getStringUUID() + ":friend:" + action)) {
+            com.pwp.api.util.PlayerFeedback.deny(p, BUSY_KEY);
+            return;
+        }
         FriendService.action(p, action, body);
     }
 
@@ -189,7 +199,10 @@ public final class FriendData {
 
         @Override
         public void handle(ServerPlayer sender) {
-            if (!GUARD.tryAcquire(sender.getStringUUID() + ":friend:dm")) return;
+            if (!GUARD.tryAcquire(sender.getStringUUID() + ":friend:dm")) {
+                com.pwp.api.util.PlayerFeedback.deny(sender, BUSY_KEY);
+                return;
+            }
             FriendService.dm(sender, to, toName, text);
         }
     }
@@ -211,7 +224,10 @@ public final class FriendData {
 
         @Override
         public void handle(ServerPlayer sender) {
-            if (!GUARD.tryAcquire(sender.getStringUUID() + ":friend:join")) return;
+            if (!GUARD.tryAcquire(sender.getStringUUID() + ":friend:join")) {
+                com.pwp.api.util.PlayerFeedback.deny(sender, BUSY_KEY);
+                return;
+            }
             FriendService.joinFriend(sender, friend);
         }
     }

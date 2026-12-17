@@ -136,6 +136,9 @@ public class PWPClanScreen extends SocialScreen {
     private Rect levelRect = Rect.of(0, 0, 0, 0);
 
     private Rect questsRect = Rect.of(0, 0, 0, 0);
+    /** Высота строки варианта контракта (с кнопкой «Взять» — выше). */
+    private int contractRowH = ROW_H;
+
     private Rect colorsRect = Rect.of(0, 0, 0, 0);
     private final UIChat chatView = new UIChat();
 
@@ -741,11 +744,31 @@ public class PWPClanScreen extends SocialScreen {
     private void buildProgress(Rect r, ClientClan.Clan c, int bh) {
         Font font = Minecraft.getInstance().font;
         ClientClan.Progress pr = c.progress();
+        ClientClan.Contract ct = pr.contract();
         int lh = font.lineHeight + Spacing.XS;
-        levelRect = Rect.of(r.x(), r.y(), r.w(), lh * 2 + 6);
+        levelRect = Rect.of(r.x(), r.y(), r.w(), lh * 3 + 6);
         int y = levelRect.bottom() + Spacing.SM;
-        int qh = pr.questsOn() ? lh * (1 + Math.max(1, pr.quests().size())) : lh;
+        // контракт недели: шапка, три варианта, подсказка; офицеру до выбора — «Взять» у каждого варианта
+        boolean pick = ct.enabled() && ct.chosen().isEmpty() && c.officer();
+        contractRowH = pick ? Math.max(lh, bh + 2) : lh + 4;
+        int qh = ct.enabled() ? lh + ct.options().size() * contractRowH + lh : lh;
         questsRect = Rect.of(r.x(), y, r.w(), qh);
+        if (pick) {
+            int bw = Math.max(50, Math.min(Spacing.BUTTON_WIDTH * 2 / 3, r.w() / 6));
+            int ry = y + lh;
+            for (ClientClan.ContractOption o : ct.options()) {
+                String kind = o.id();
+                add(
+                        new UIButton(
+                                        Component.translatable("pwp_core.clan.contract.choose"),
+                                        () -> send(
+                                                new com.pwp.coreclient.network.data.ClanData.Contract(kind),
+                                                "contract " + kind))
+                                .style(UIButton.Style.ACCENT),
+                        Rect.of(r.right() - bw, ry + (contractRowH - bh) / 2, bw, bh));
+                ry += contractRowH;
+            }
+        }
         y = questsRect.bottom() + Spacing.SM;
         // низкое окно: ленте нет места — не рисуем её за панелью (события клана видны в «Чате»)
         if (r.bottom() - y - lh < ROW_H) return;
@@ -794,52 +817,109 @@ public class PWPClanScreen extends SocialScreen {
         Component perks = Component.translatable(
                 "pwp_core.clan.perks", c.maxMembers(), pr.maxOfficers(), pr.colorsUnlocked(), pr.elo());
         UIDraw.text(g, font, UIDraw.ellipsize(font, perks, room), tx, by + 7, PWPTheme.Text.MUTED, false);
+        // лига и рейтинг — по активным бойцам; звёзды престижа — после последнего уровня
+        Component league = Component.translatable(
+                "pwp_core.clan.league_line",
+                Component.translatable("pwp_core.clan.league." + pr.league()),
+                pr.rating(),
+                pr.active());
+        if (pr.stars() > 0)
+            league = Component.translatable("pwp_core.clan.stars", "★".repeat(pr.stars()))
+                    .append(" · ")
+                    .append(league);
+        UIDraw.text(
+                g,
+                font,
+                UIDraw.ellipsize(font, league, room),
+                tx,
+                by + 7 + font.lineHeight + 2,
+                pr.stars() > 0 ? Colors.ACCENT : PWPTheme.Text.MUTED,
+                false);
+        drawContract(g, font, c, pr.contract());
+    }
+
+    /** Цвет ступени контракта: бронза, серебро, золото. */
+    private static final int[] TIER_RGB = {0, Colors.TIER_BRONZE, Colors.TIER_SILVER, Colors.TIER_GOLD};
+
+    private void drawContract(GuiGraphics g, Font font, ClientClan.Clan c, ClientClan.Contract ct) {
         Rect q = questsRect;
         int lh = font.lineHeight + Spacing.XS;
-        if (!pr.questsOn()) {
+        if (!ct.enabled()) {
             UIDraw.text(
                     g,
                     font,
-                    Component.translatable("pwp_core.clan.quests_off"),
+                    Component.translatable("pwp_core.clan.contract.off"),
                     q.x(),
                     q.y(),
                     PWPTheme.Text.MUTED,
                     false);
             return;
         }
+        List<Integer> rw = ct.rewards();
         UIDraw.text(
                 g,
                 font,
-                UIDraw.ellipsize(font, Component.translatable("pwp_core.clan.quests_head", pr.questXp()), q.w()),
+                UIDraw.ellipsize(
+                        font,
+                        Component.translatable("pwp_core.clan.contract.head", rw.get(0), rw.get(1), rw.get(2)),
+                        q.w()),
                 q.x(),
                 q.y(),
                 PWPTheme.Text.HEADING,
                 false);
+        boolean pick = ct.chosen().isEmpty() && c.officer();
+        int btnRoom = pick ? Math.max(50, Math.min(Spacing.BUTTON_WIDTH * 2 / 3, q.w() / 6)) + Spacing.SM : 0;
         int y = q.y() + lh;
-        int barW = Math.min(90, q.w() / 4);
-        for (ClientClan.Quest x : pr.quests()) {
-            Component name = Component.translatable("pwp_core.clan.quest." + x.id());
-            Component count = Component.literal(Math.min(x.progress(), x.target()) + "/" + x.target());
+        int barW = Math.min(90, q.w() / 5);
+        for (ClientClan.ContractOption o : ct.options()) {
+            boolean chosen = o.id().equals(ct.chosen());
+            boolean dim = !ct.chosen().isEmpty() && !chosen;
+            int ty = y + (contractRowH - font.lineHeight) / 2 + 1;
+            int tier = o.tier();
+            // три метки ступеней: залитая — взята
+            int dx = q.x();
+            for (int t = 1; t <= 3; t++) {
+                int col = tier >= t ? TIER_RGB[t] : 0x55FFFFFF;
+                g.fill(dx, ty + 1, dx + 5, ty + 6, dim ? 0x33FFFFFF : col);
+                dx += 7;
+            }
+            Component name = Component.translatable("pwp_core.clan.contract." + o.id());
+            if (chosen) name = Component.translatable("pwp_core.clan.contract.mark", name);
+            Component count = Component.literal(
+                            Math.min(o.progress(), o.nextTarget()) + "/" + o.nextTarget() + (tier > 0 ? " · " : ""))
+                    .append(
+                            tier > 0
+                                    ? Component.translatable("pwp_core.clan.contract.tier." + tier)
+                                    : Component.empty());
             int cw = font.width(count);
+            int right = q.right() - btnRoom;
             UIDraw.text(
                     g,
                     font,
-                    UIDraw.ellipsize(font, name, q.w() - barW - cw - 3 * Spacing.SM),
-                    q.x(),
-                    y,
-                    x.done() ? Colors.SUCCESS_LIGHT : PWPTheme.Text.BODY,
+                    UIDraw.ellipsize(font, name, right - dx - barW - cw - 3 * Spacing.SM),
+                    dx + 2,
+                    ty,
+                    dim ? PWPTheme.Text.MUTED : chosen ? PWPTheme.Text.HEADING : PWPTheme.Text.BODY,
                     false);
-            int bx = q.right() - barW - cw - Spacing.SM;
-            g.fill(bx, y + 3, bx + barW, y + 6, 0x66000000);
-            g.fill(
-                    bx,
-                    y + 3,
-                    bx + Math.round(barW * Math.min(1F, x.progress() / (float) x.target())),
-                    y + 6,
-                    x.done() ? Colors.SUCCESS_LIGHT : Colors.ACCENT);
-            UIDraw.text(g, font, count, q.right() - cw, y, PWPTheme.Text.MUTED, false);
-            y += lh;
+            int bx = right - barW - cw - Spacing.SM;
+            float part = Math.min(1F, o.progress() / (float) Math.max(1, o.nextTarget()));
+            g.fill(bx, ty + 3, bx + barW, ty + 6, 0x66000000);
+            if (!dim) g.fill(bx, ty + 3, bx + Math.round(barW * part), ty + 6, tier >= 3 ? TIER_RGB[3] : Colors.ACCENT);
+            UIDraw.text(g, font, count, right - cw, ty, PWPTheme.Text.MUTED, false);
+            y += contractRowH;
         }
+        Component hint;
+        if (!ct.chosen().isEmpty())
+            hint = ct.chosenBy().isEmpty()
+                    ? Component.translatable("pwp_core.clan.contract.chosen_auto")
+                    : Component.translatable("pwp_core.clan.contract.chosen_by", ct.chosenBy());
+        else
+            hint = Component.translatable(
+                    c.officer() ? "pwp_core.clan.contract.pick_hint" : "pwp_core.clan.contract.wait_hint");
+        hint = Component.translatable("pwp_core.clan.contract.active", ct.active())
+                .append(" · ")
+                .append(hint);
+        UIDraw.text(g, font, UIDraw.ellipsize(font, hint, q.w()), q.x(), y + 2, PWPTheme.Text.MUTED, false);
     }
 
     // ───────────────────────────── вызовы (Соц-2) ─────────────────────────────

@@ -37,6 +37,9 @@
   получает их сам. Режимы и проверка — `docs/COLORBLIND.md`.
 - Подписи на картах — через `map/LabelPlacer` (`reset` → `block` иконок → `place`), а не голым `drawString`.
 - Экраны с `EditBox`: Esc обрабатывать до делегирования в поле. Экраны в превью (`/pwpui`, `-Dpwp.uitest=true`) не шлют пакетов — сеть через слой «источник данных».
+- Экран с возвратом — `UINav.Child`; Esc и кнопка ведут к родителю (`UINav.back`), подпись — `UINav.backLabel`; запрос
+  данных — один раз, не в каждом `init()` (сетки — `CardGridScreen.onShown`: открытие и возврат, не ресайз).
+  Редактор кита (серверное меню) — `KitEditorScreen.returnTo(список)` перед пакетом открытия.
 - Снимки «до/после» всей галереи — `UiGalleryShooter` (`-Dpwp.uitest.shoot=all|<префиксы>`, `-Dpwp.uitest.shoot.combos=ru_ru:3,en_us:3`,
   `-Dpwp.uitest.shoot.dir`, `-Dpwp.uitest.shoot.quit`; кадры в `screenshots/<dir>/<язык>/`), разбор — `docs/UI_AUDIT.md`. В JvmArgs Prism значение — в кавычках
   (иначе Prism режет по запятым).
@@ -51,6 +54,12 @@
   Все маски значков карты теперь из листов ChatGPT (`docs/ui-mocks/icons/regen/out/05,06`); роли китов без маски (командиры, медик,
   штурмовик, граната, снайпер, разведчик, механик, ПВО, none) — `tools/icon_src/kits/*.png` из листа `out/02` (`tools/slice_kit_sheet.py`).
 - Клавиши — `KeyMapping` (переназначаемые); важная клавиша — в `assets/pwp_core_client/controls/whitelist.json`.
+- Клавиша по умолчанию — одно действие. Делить можно, только если условие в коде разводит контексты: J — меню техники
+  (в машине или глядя на неё, `VehicleRadialScreen.onKey`), иначе в лобби — меню лобби (`LobbyHud`); левый Ctrl — бег,
+  при прицеливании — «Фокус». Свой `KeyConflictContext` красную подсветку не снимает (Forge 47.3.0 `KeyMapping.same`
+  при разных контекстах сравнивает клавишу). Нампад 0–9 — прямая рация, левый Alt — только свободный обзор (сбрасывает
+  чужие привязки своей клавиши). Сменил клавишу по умолчанию — новая версия `KeyDefaultsMigration` (иначе у
+  установленных клиентов останется старая из options.txt).
 - Клавиша в подсказке — только `KeyNames.of(KeyMapping)` (латиница по коду GLFW, мышь — ЛКМ/ПКМ), не `getTranslatedKeyMessage`.
 - Точка мира на экране — `ScreenProjection` с FOV кадра `RenderedFov.get()`, не `options.fov()`.
 - Рисуешь в мире поверх всего (`RenderLevelStageEvent`) — как `WorldMarkersHud`: PoseStack камеры снять в `AFTER_WEATHER`,

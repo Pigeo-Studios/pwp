@@ -4,6 +4,8 @@
 # --accept-eula — вы принимаете Minecraft EULA (https://aka.ms/MinecraftEULA), пишется eula=true.
 # Пишет: user_jvm_args.txt (память, authlib-injector) и authlib-injector.jar, config/pwpcore.txt, pwp-server.json,
 # голос, server.properties лобби, core/config.json, настройки планировщика и ботов. Повторный запуск безопасен.
+# От root ещё — /etc/pwp/health.env для оповещений healthcheck.sh: токен Telegram-бота (TELEGRAM_TOKEN) и чат
+# владельца (первый из ADMIN_IDS) из bots/config.py; --health-chat <id> — другой чат. Заполненное не перезаписывает.
 set -euo pipefail
 
 ROOT="${PWP_ROOT:-/opt/pwp}"
@@ -16,17 +18,81 @@ die() { echo "ОШИБКА: $*" >&2; exit 1; }
 args=("$@")
 domain=""
 accept_eula=""
+health_chat=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --domain) domain="${2:?после --domain нужен домен}"; shift 2 ;;
     --accept-eula) accept_eula=1; shift ;;
+    --health-chat) health_chat="${2:?после --health-chat нужен id чата Telegram}"; shift 2 ;;
     *) die "неизвестный параметр: $1" ;;
   esac
 done
 [[ "$domain" =~ ^[A-Za-z0-9.-]+$ ]] || die "нужен --domain <домен или IP без порта>"
+[ -z "$health_chat" ] || [[ "$health_chat" =~ ^-?[0-9]+$ ]] || die "--health-chat — число (id чата Telegram)"
+
+# health_env <bots/config.py> <файл>: токен и чат для healthcheck.sh; значения в лог не печатаются
+health_env() {
+  BOTS_CONFIG="$1" HEALTH_ENV="$2" HEALTH_CHAT="$health_chat" PYTHONIOENCODING=utf-8 "$PYTHON" - <<'PY'
+import ast
+import os
+from pathlib import Path
+
+env_path = Path(os.environ["HEALTH_ENV"])
+values = {"PWP_HEALTH_TG_TOKEN": "", "PWP_HEALTH_TG_CHAT": ""}
+lines = []
+if env_path.is_file():
+    for line in env_path.read_text(encoding="utf-8").splitlines():
+        key, sep, value = line.partition("=")
+        if sep and key in values:
+            values[key] = value.strip()
+        else:
+            lines.append(line)
+found = {}
+config = Path(os.environ["BOTS_CONFIG"])
+if config.is_file():
+    try:  # только разбор литералов: config.py не исполняется
+        tree = ast.parse(config.read_text(encoding="utf-8-sig"))
+    except (SyntaxError, ValueError) as e:
+        print("   ВНИМАНИЕ: не разобрать", config, "-", type(e).__name__)
+        tree = ast.Module(body=[], type_ignores=[])
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+            try:
+                found[node.targets[0].id] = ast.literal_eval(node.value)
+            except ValueError:
+                pass
+token = found.get("TELEGRAM_TOKEN")
+admins = found.get("ADMIN_IDS")
+if not values["PWP_HEALTH_TG_TOKEN"] and isinstance(token, str):
+    values["PWP_HEALTH_TG_TOKEN"] = token.strip()
+if os.environ.get("HEALTH_CHAT"):
+    values["PWP_HEALTH_TG_CHAT"] = os.environ["HEALTH_CHAT"]
+elif not values["PWP_HEALTH_TG_CHAT"] and isinstance(admins, (list, tuple)) and admins:
+    values["PWP_HEALTH_TG_CHAT"] = str(admins[0]).strip()
+env_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+tmp = env_path.with_name(env_path.name + ".tmp")
+old_umask = os.umask(0o077)
+try:
+    body = [l for l in lines if l.strip()] or ["# оповещения healthcheck.sh (configure.sh); заполненное не перезаписывается"]
+    body += [f"{k}={v}" for k, v in values.items()]
+    tmp.write_text("\n".join(body) + "\n", encoding="utf-8", newline="\n")
+finally:
+    os.umask(old_umask)
+os.chmod(tmp, 0o600)
+tmp.replace(env_path)
+missing = [k for k, v in values.items() if not v]
+if missing:
+    print("   ВНИМАНИЕ:", env_path, "- пусто:", ", ".join(missing),
+          "(нужны TELEGRAM_TOKEN и ADMIN_IDS в bots/config.py или --health-chat <id>); тревоги — только в журнал")
+else:
+    print("  ", env_path, "- оповещения в Telegram включены")
+PY
+}
 
 # файлы серверов принадлежат pwp: от root перезапускаемся под ним
 if [ "$(id -u)" -eq 0 ] && [ -z "${PWP_ROOT:-}" ]; then
+  echo "== Оповещения (healthcheck.sh)"
+  health_env /opt/pwp/bots/config.py /etc/pwp/health.env || echo "   ВНИМАНИЕ: /etc/pwp/health.env не записан" >&2
   script="$(readlink -f "$0")"
   cd /opt/pwp # из /root пользователь pwp не читает текущий каталог
   exec runuser -u pwp -- bash "$script" "${args[@]}"

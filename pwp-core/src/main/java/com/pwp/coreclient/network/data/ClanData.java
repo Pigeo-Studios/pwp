@@ -64,7 +64,11 @@ public final class ClanData {
     }
 
     private static void act(ServerPlayer p, String action, JsonObject body) {
-        if (!GUARD.tryAcquire(p.getStringUUID() + ":clan:" + action)) return;
+        if (!GUARD.tryAcquire(p.getStringUUID() + ":clan:" + action)) {
+            // как у друзей (FriendData): отказ с причиной, а не тишина
+            com.pwp.api.util.PlayerFeedback.deny(p, "pwp_core.admin.error.busy");
+            return;
+        }
         ClanService.action(p, action, body);
     }
 
@@ -484,6 +488,27 @@ public final class ClanData {
         @Override
         public void handle(ServerPlayer sender) {
             act(sender, "motd", obj("text", text));
+        }
+    }
+
+    /** Выбрать контракт недели ({@code ClanContracts}, офицер+): вид — id из вариантов недели; право проверяет core. */
+    public record Contract(String kind) implements Net.C2S {
+        public static void encode(Contract m, FriendlyByteBuf b) {
+            b.writeUtf(m.kind, 16);
+        }
+
+        public static Contract decode(FriendlyByteBuf b) {
+            return new Contract(b.readUtf(16));
+        }
+
+        @Override
+        public String validate() {
+            return com.pwp.api.social.ClanContracts.Kind.byId(kind) == null ? "kind: нет такого контракта" : null;
+        }
+
+        @Override
+        public void handle(ServerPlayer sender) {
+            act(sender, "contract", obj("kind", kind));
         }
     }
 

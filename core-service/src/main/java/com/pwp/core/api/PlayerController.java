@@ -136,13 +136,19 @@ public class PlayerController {
             ctx.json(ApiResponse.ok(out));
         });
 
-        // Роль игрока (user/support/admin/owner) — для уровня доступа в игре (PwpPermissions), без профиля
+        // Роль игрока (user/support/admin/owner) — для уровня доступа в игре (PwpPermissions), без профиля;
+        // supportUntil — «Поддержка PWP»: сроки ступеней [до1, до2, до3] (мс, 0 — нет): значок у ника, место в очереди,
+        // эффекты лобби; действующую ступень мод считает сам по своим часам (docs/SUPPORT.md); supportFree — «Всем всё»
+        // (ступень эффектов лобби для каждого, 0 — выключено)
         app.get("/api/v1/player/{uuid}/role", ctx -> {
             String uuid = ctx.pathParam("uuid");
             Player player = PlayerRepository.findByUuid(uuid);
             if (player == null) throw new NotFoundResponse();
             ctx.json(ApiResponse.ok(java.util.Map.of(
-                    "uuid", player.uuid, "role", player.role == null ? "user" : player.role)));
+                    "uuid", player.uuid,
+                    "role", player.role == null ? "user" : player.role,
+                    "supportUntil", com.pwp.core.support.SupportService.untils(player.uuid),
+                    "supportFree", com.pwp.core.support.SupportService.freeTier())));
         });
 
         app.get("/api/v1/leaderboard", ctx -> {

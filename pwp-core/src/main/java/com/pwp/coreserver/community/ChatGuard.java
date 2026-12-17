@@ -118,6 +118,11 @@ public final class ChatGuard {
 
     public static void forget(ServerPlayer player) {
         RATE.forget(player.getStringUUID());
+        // муты и метки действий — по давности, не по выходу: действующий мут перезаход не снимает (опрос core
+        // вернул бы его лишь через цикл), истёкший и старая метка поведения не меняют — только память
+        long now = GameClock.realMillis();
+        TOUCHED.values().removeIf(t -> now - t >= SYNC_GRACE_MS);
+        MUTED.values().removeIf(until -> !ChatMute.active(until, now));
     }
 
     /** Перечитать список (после правки файла админом). Возвращает число правил. */

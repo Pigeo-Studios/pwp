@@ -81,12 +81,6 @@ public final class UISound {
         return now;
     }
 
-    /** Сбросить «тишину после открытия» — экран зовёт в {@code init}, если хочет звук наведения сразу. */
-    public static void screenOpened() {
-        lastScreen = Minecraft.getInstance().screen;
-        screenSince = Util.getMillis();
-    }
-
     private static float jitter(float base, float spread) {
         return base + (ThreadLocalRandom.current().nextFloat() * 2F - 1F) * spread;
     }

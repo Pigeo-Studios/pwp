@@ -10,6 +10,7 @@ import com.pwp.coreclient.network.data.DataRequest;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 /**
@@ -24,7 +25,12 @@ public class FactionVehicleSelectScreen extends CardGridScreen {
     private boolean preview;
 
     public FactionVehicleSelectScreen() {
-        super(Component.translatable("gui.pwpwarfare.faction_vehicle_select.title"));
+        this(null);
+    }
+
+    /** {@code parent} — куда вернуть Esc («Меню PWP»); {@code null} — в игру. */
+    public FactionVehicleSelectScreen(Screen parent) {
+        super(Component.translatable("gui.pwpwarfare.faction_vehicle_select.title"), parent);
     }
 
     /** Тест-стенд UI: список фракций из фикстуры, без запроса на сервер. */
@@ -80,7 +86,7 @@ public class FactionVehicleSelectScreen extends CardGridScreen {
         List<Card> out = new ArrayList<>();
         for (String faction : factions) {
             Card c = Card.of(faction, Component.literal(faction.toUpperCase()), () -> {
-                        if (!preview) Minecraft.getInstance().setScreen(new FactionVehicleListScreen(faction));
+                        if (!preview) Minecraft.getInstance().setScreen(new FactionVehicleListScreen(faction, this));
                     })
                     .subtitle(Component.translatable("gui.pwpwarfare.faction_vehicle_select.hint"))
                     .icon(WarfareIcon.TEAM);

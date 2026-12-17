@@ -16,7 +16,6 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
 public class KitEditorMenu extends AbstractContainerMenu {
-    public static final int MAX_KIT_SLOTS = 49;
     public final Container kitInventory;
     public final String faction;
     public final String team;

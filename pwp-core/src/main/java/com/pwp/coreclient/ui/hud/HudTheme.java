@@ -153,10 +153,9 @@ public final class HudTheme {
     public static final int CHIP_BUILD = 0xFFF8D227;
     public static final int CHIP_TEXT_DARK = 0xFF14120A;
     public static final int CHIP_TEXT_LIGHT = PWPTheme.Text.PRIMARY;
-    /** Подложка HUD-списка: чёрный 0,45 (свод, раздел 5); строка 10. */
+    /** Подложка HUD-списка: чёрный 0,45 (свод, раздел 5) */
     public static final int LIST_BG = 0x73000000;
 
-    public static final int LIST_ROW_H = 10;
     /** Подсказка-срочное (перевязка) — оранжевый #E37520. */
     public static final int URGENT_HINT = 0xFFE37520;
 

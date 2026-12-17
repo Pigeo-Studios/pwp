@@ -108,6 +108,7 @@
   "gui.pwpwarfare.keyhelp.squad_list": "Squad list on screen",
   "pwp_ui_game.downed.tip.give_up": "Skip to respawn, no revive. Click again (3 s)",
   "pwp_ui_game.downed.tip.call_medic": "Medics see where you are. Repeat in 15 s",
+  "pwp_ui_game.downed.tip.give_up_hold": "Or hold %s for 1 s",
   "pwp_ui_game.team_select.next": "Continue",
   "pwp_ui_game.team_select.next_tip": "Join «%s»",
   "pwp_ui_game.team_select.next_need": "Pick a side first",
@@ -115,6 +116,7 @@
   "pwp_ui_game.team_select.starts_in": "Starts in: %s",
   "pwp_ui_game.team_select.full_counts": "«%1$s»: %2$s, «%3$s»: %4$s. Pick the other or «Auto»",
   "pwp_ui_game.team_select.card_tip": "Click to select, double-click or %s to join",
+  "pwp_ui_game.team_select.keys": "← → — choose · %s — confirm",
   "pwp_ui_game.victory.tab.summary": "Summary",
   "pwp_ui_game.victory.tab.contribution": "Contribution & progress",
   "pwp_ui_game.victory.lobby_in": "Lobby in %s",
@@ -123,5 +125,14 @@
   "pwp_ui_game.victory.my_score": "Your score: %s",
   "pwp_ui_game.victory.side_won": "Victory",
   "pwp_ui_game.victory.side_lost": "Defeat",
-  "pwp_ui_game.victory.continue_tip": "Lobby transfer is on a timer (Esc does the same)"
+  "pwp_ui_game.victory.continue_tip": "Lobby transfer is on a timer (Esc does the same)",
+  "pwp_ui_game.victory.squad.title": "Your squad",
+  "pwp_ui_game.victory.squad.invite": "Invite squad to party",
+  "pwp_ui_game.victory.squad.invite_tip": "In the lobby they'll get invites to your party",
+  "pwp_ui_game.victory.squad.armed": "Will invite in lobby",
+  "pwp_ui_game.victory.tip.praise": "Great game — keep it up!",
+  "pwp_ui_game.victory.tip.join_squad": "Join a squad: rally, leader and radio",
+  "pwp_ui_game.victory.tip.revive": "Revive teammates with a bandage — anyone can",
+  "pwp_ui_game.victory.tip.objective": "Get on the point — that's how your team earns tickets",
+  "pwp_ui_game.victory.tip.stick_together": "Stay with your squad — alone you die more"
 }

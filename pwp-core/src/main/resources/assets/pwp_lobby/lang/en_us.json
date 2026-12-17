@@ -29,11 +29,12 @@
     "pwp_lobby.msg.cmd.unknown_map": "Unknown map: %s",
     "pwp_lobby.msg.cmd.vote_inactive": "Voting is not active",
     "pwp_lobby.msg.cmd.voted_for": "Your vote: %s",
-    "pwp_lobby.msg.cmd.vote_unknown": "That option is not in this vote",
-    "pwp_lobby.msg.cmd.vote_same": "You are already voting for this option",
     "pwp_lobby.msg.cmd.mode_vote_inactive": "Mode voting is not active",
     "pwp_lobby.msg.cmd.faction_vote_inactive": "Faction voting is not active",
     "pwp_lobby.msg.cmd.voted_for_factions": "Voted for %s / %s",
+    "pwp_lobby.msg.cmd.vote_invalid": "No such option",
+    "pwp_lobby.msg.cmd.vote_same": "Your vote is already counted",
+    "pwp_lobby.msg.cmd.vote_changed": "Vote changed",
     "pwp_lobby.msg.status.title": "Server status:",
     "pwp_lobby.msg.status.matches": "Matches: %s/%s",
     "pwp_lobby.msg.status.autostart": "Auto-start: %s",
@@ -65,5 +66,6 @@
     "pwp_lobby.msg.queue_expired": "You waited 15 minutes — left the queue. Join again from the lobby menu",
     "pwp_lobby.msg.queue_position": "Queue to the match: %s of %s",
     "pwp_lobby.msg.queue_joined": "The match is full (%2$s/%3$s) — you are #%1$s in the queue, we will move you automatically",
-    "pwp_lobby.msg.layer_winner": "Next match: %s"
+    "pwp_lobby.msg.layer_winner": "Next match: %s",
+    "pwp_lobby.msg.queue_match_gone": "The match you were queued for has ended — press Play again"
 }

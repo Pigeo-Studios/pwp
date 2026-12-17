@@ -117,7 +117,7 @@ public final class QuickMapHud {
                 flag,
                 tickets,
                 blue ? WTheme.TEAM_BLUE : WTheme.TEAM_RED,
-                Component.literal(String.format("%d:%02d", elapsed / 60, elapsed % 60)));
+                Component.literal(com.pwp.api.util.TimeFmt.mss(elapsed)));
         MapChrome.infoRow(g, font, q.info(), info, java.util.List.of(), -1, -1);
 
         if (renderer == null) {

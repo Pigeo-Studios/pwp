@@ -13,7 +13,6 @@ import com.pwp.coreclient.network.data.DataRequests;
 import com.pwp.coreserver.community.ChatGuard;
 import com.pwp.coreserver.community.ReportService;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -49,8 +48,8 @@ public final class FriendService {
     private static final Map<UUID, Set<String>> FRIENDS = new ConcurrentHashMap<>();
     /** Кого игрок заблокировал (uuid строчными). */
     private static final Map<UUID, Set<String>> BLOCKED = new ConcurrentHashMap<>();
-    /** id ЛС, уже показанных получателю на этом сервере (опрос их пропускает). */
-    private static final Set<Long> SENT = Collections.newSetFromMap(new ConcurrentHashMap<>());
+    /** ЛС получателю на этом сервере: показ ответом на отправку или лентой — что раньше, второе не дублирует. */
+    private static final com.pwp.api.chat.EchoDedupe SENT = new com.pwp.api.chat.EchoDedupe();
 
     private static long nextFeed;
     private static long feedUntil;
@@ -231,8 +230,12 @@ public final class FriendService {
                     0);
             ServerPlayer t =
                     target == null ? null : online.server.getPlayerList().getPlayer(target);
-            if (t != null && d != null && d.has("id")) {
-                SENT.add(d.get("id").getAsLong());
+            // лента могла принести это ЛС получателю раньше ответа — тогда оно уже показано
+            if (t != null
+                    && d != null
+                    && d.has("id")
+                    && d.get("id").isJsonPrimitive()
+                    && SENT.claimOwn(d.get("id").getAsLong())) {
                 deliverDm(t, online, online.getUUID(), name, text);
             }
             DataRequests.refresh(online, CHAT_TYPE);
@@ -313,7 +316,7 @@ public final class FriendService {
             if (d.has("dms") && d.get("dms").isJsonArray()) {
                 for (JsonElement e : d.getAsJsonArray("dms")) {
                     JsonObject m = e.getAsJsonObject();
-                    if (SENT.remove(m.get("id").getAsLong())) continue;
+                    if (!SENT.claimFeed(m.get("id").getAsLong())) continue;
                     ServerPlayer t = player(server, str(m, "to"));
                     if (t != null) {
                         UUID from = parse(str(m, "from"));
@@ -334,7 +337,6 @@ public final class FriendService {
                 for (JsonElement e : d.getAsJsonArray("events")) event(server, e.getAsJsonObject(), reload);
                 if (!reload.isEmpty()) reloadRelations(server, new ArrayList<>(reload));
             }
-            if (SENT.size() > 500) SENT.clear();
         });
     }
 

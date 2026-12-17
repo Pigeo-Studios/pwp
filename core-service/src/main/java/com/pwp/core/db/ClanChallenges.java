@@ -254,10 +254,16 @@ public final class ClanChallenges {
             throws SQLException {
         Challenge ch = byTournament(c, tid);
         if (ch == null) return false;
+        int gain = 0;
         if (ch.state() == State.ACCEPTED && winnerTeamClan > 0 && loserTeamClan > 0) {
-            ClanProgress.challengeResult(c, winnerTeamClan, loserTeamClan, now);
+            gain = ClanProgress.challengeResult(c, winnerTeamClan, loserTeamClan, now);
         }
-        ClanRepository.update(c, "UPDATE clan_challenges SET status = 'DONE', decided_at = ? WHERE id = ?", now, ch.id());
+        ClanRepository.update(
+                c,
+                "UPDATE clan_challenges SET status = 'DONE', decided_at = ?, rated = ? WHERE id = ?",
+                now,
+                gain > 0 ? 1 : 0,
+                ch.id());
         return true;
     }
 

@@ -149,6 +149,8 @@ public class DeployScreen extends Screen implements com.pwp.coreclient.ui.Screen
     /** Тест-стенд UI: данные уже лежат в DeployData, пакеты не отправляются. */
     private final boolean preview;
 
+    private boolean divisionRequested;
+
     public DeployScreen() {
         this(false);
     }
@@ -387,7 +389,10 @@ public class DeployScreen extends Screen implements com.pwp.coreclient.ui.Screen
         mapNeedsInit = true;
         updateDeployButton();
         // имя дивизии для шапки (тип данных divisionMatchup, без тикетов врага)
-        if (!preview && Minecraft.getInstance().getConnection() != null) requestDivision();
+        if (!divisionRequested && !preview && Minecraft.getInstance().getConnection() != null) {
+            divisionRequested = true; // один раз на экземпляр: init() зовётся и при ресайзе
+            requestDivision();
+        }
     }
 
     // ══════════════════ ЛЕЙАУТ ══════════════════
@@ -569,7 +574,7 @@ public class DeployScreen extends Screen implements com.pwp.coreclient.ui.Screen
     }
 
     private static String mmss(int s) {
-        return String.format("%02d:%02d", s / 60, s % 60);
+        return com.pwp.api.util.TimeFmt.mmss(s);
     }
 
     @Override
@@ -1913,8 +1918,30 @@ public class DeployScreen extends Screen implements com.pwp.coreclient.ui.Screen
             return Component.translatable("gui.pwpwarfare.deploy.hint.wait", mmss(sec));
         }
         colorOut[0] = WTheme.DEPLOY_STEP_DONE;
+        // клавиша Enter — та же кнопка (keyPressed → deployReady), подпись через KeyNames
         return Component.translatable(
-                "gui.pwpwarfare.deploy.hint.ready", Component.translatable("gui.pwpwarfare.deploy.button.respawn"));
+                "gui.pwpwarfare.deploy.hint.ready",
+                Component.translatable("gui.pwpwarfare.deploy.button.respawn"),
+                com.pwp.coreclient.ui.KeyNames.of(com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM.getOrCreate(
+                        org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER)));
+    }
+
+    /**
+     * Состояние «Готово: нажмите Возродиться» ({@link #deployHint}): мёртв, роль доступна и не «смотришь ≠ взял», точка
+     * выбрана и не заблокирована, таймер возрождения вышел. Только тогда Enter жмёт главную кнопку.
+     */
+    private boolean deployReady() {
+        var p = Minecraft.getInstance().player;
+        if (p == null || selectSpawnBtn == null || !selectSpawnBtn.isEnabled()) return false;
+        boolean dead = p.isDeadOrDying() || ClientData.DOWNED_PLAYERS.contains(p.getId());
+        if (!dead) return false;
+        var rb = roleButton(true);
+        if (rb == com.pigeostudios.pwp.warfare.match.RoleView.Button.UNAVAILABLE
+                || rb == com.pigeostudios.pwp.warfare.match.RoleView.Button.SWITCH) return false;
+        var kit = kitRecord();
+        if (kit.isPresent() && !kit.get().available()) return false;
+        DeployData.SpawnPoint sp = spawnById(selectedSpawn);
+        return sp != null && !SpawnPanel.blocked(sp) && secondsLeft() <= 0;
     }
 
     /**
@@ -2483,6 +2510,17 @@ public class DeployScreen extends Screen implements com.pwp.coreclient.ui.Screen
         }
         if ((key == 257 || key == 335) && marks.drawing()) {
             marks.confirm();
+            return true;
+        }
+        // Enter — «Возродиться», когда деплой готов (поля ввода и рисование пути разобраны выше; открытые окна и меню
+        // поверх карты Enter не отдают)
+        if ((key == 257 || key == 335)
+                && !loadout.windowOpen()
+                && !mapCtx.visible
+                && !contextMenu.isVisible()
+                && deployReady()) {
+            updateDeployButton();
+            if (selectSpawnBtn.isEnabled()) doDeploy();
             return true;
         }
         return super.keyPressed(key, scan, mod);

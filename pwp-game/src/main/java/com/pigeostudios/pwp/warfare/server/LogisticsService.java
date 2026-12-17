@@ -76,6 +76,28 @@ public final class LogisticsService {
     }
 
     /**
+     * Построенный ФОБ своей команды в радиусе стройки от блока, в том же измерении (куда идёт возврат материалов при
+     * разборе постройки). null — нет: возврата нет.
+     */
+    public static HubBlockEntity nearbyFob(ServerLevel level, net.minecraft.core.BlockPos pos, String team) {
+        if (team == null) return null;
+        WarfareWorldData data = WarfareWorldData.get(level);
+        double r = WarfareConfig.HUB_BUILD_RADIUS.get();
+        String dim = level.dimension().location().toString();
+        HubBlockEntity best = null;
+        double bestD = r * r;
+        for (WarfareWorldData.HubInfo h : data.structures.hubs) {
+            if (!h.constructed || !team.equalsIgnoreCase(h.team) || !dim.equals(h.dimension)) continue;
+            double d = h.pos.distSqr(pos);
+            if (d <= bestD && level.getBlockEntity(h.pos) instanceof HubBlockEntity hub) {
+                best = hub;
+                bestD = d;
+            }
+        }
+        return best;
+    }
+
+    /**
      * Что можно сделать с грузовиком здесь: [выгрузить (у своего ФОБа, и недостроенного), забрать с ФОБа (только
      * достроенного), загрузить на мейне].
      */

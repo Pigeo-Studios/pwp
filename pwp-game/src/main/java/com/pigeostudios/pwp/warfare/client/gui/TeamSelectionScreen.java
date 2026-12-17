@@ -203,6 +203,20 @@ public class TeamSelectionScreen extends Screen {
                     false);
             y += step;
         }
+        // клавиши — одной строкой под кнопками, в нижнем поле экрана: «← → — выбор · Enter — подтвердить»
+        int keysTop = lay.next().bottom();
+        if (height - keysTop >= font.lineHeight + 1) {
+            Component keys = UIDraw.ellipsize(
+                    font,
+                    Component.translatable(
+                            "pwp_ui_game.team_select.keys",
+                            com.pwp.coreclient.ui.KeyNames.of(
+                                    com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM.getOrCreate(
+                                            GLFW.GLFW_KEY_ENTER))),
+                    Math.max(0, lay.next().right() - lay.auto().x()));
+            int ky = keysTop + (height - keysTop - font.lineHeight) / 2 + 1;
+            UIDraw.text(g, font, keys, width / 2 - font.width(keys) / 2, ky, PWPTheme.Text.CAPTION, false);
+        }
 
         nextButton.setEnabled(selected >= 0);
         nextButton.tooltip(

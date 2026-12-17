@@ -59,6 +59,10 @@ public class ColorVisionScreen extends Screen {
 
     private final Screen parent;
     private final boolean firstRun;
+    /** Выбор при открытии: Esc сохраняет выбор, только если он изменён. */
+    private final ColorVision initialVision;
+
+    private final TeamShape.Mode initialShapes;
     private final UILayer layer = new UILayer();
     private ColorVision selected;
     private TeamShape.Mode shapes;
@@ -77,6 +81,8 @@ public class ColorVisionScreen extends Screen {
         ColorVision shot = TeamColors.forcedVision();
         this.selected = shot != null ? shot : CoreUiSettings.COLOR_VISION.get();
         this.shapes = CoreUiSettings.TEAM_SHAPES.get();
+        this.initialVision = selected;
+        this.initialShapes = shapes;
     }
 
     /** Первый запуск: вместо главного меню — вопрос (один раз). Галерея UI и стрельба снимков — без вопроса. */
@@ -243,6 +249,11 @@ public class ColorVisionScreen extends Screen {
 
     @Override
     public void onClose() {
+        // Esc при изменённом выборе сохраняет его, как кнопка «Готово»; при неизменённом — просто назад.
+        if (selected != initialVision || shapes != initialShapes) {
+            save();
+            return;
+        }
         TeamColors.endPreview();
         Minecraft.getInstance().setScreen(parent);
     }

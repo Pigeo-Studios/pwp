@@ -64,7 +64,10 @@ public class MatchAllocator {
 
     // ====== Очередь в полный матч и резервные слоты (этап 10b) ======
 
-    /** Очередь на матч (serverId → очередь). Приоритет — модераторы и выше (резервные слоты). */
+    /**
+     * Очередь на матч (serverId → очередь). Ступени — {@link com.pwp.api.lobby.JoinQueue#rank}: персонал (резервные
+     * слоты), за ним «Поддержка PWP» (только общие места, {@code docs/SUPPORT.md}), остальные.
+     */
     private static final Map<Integer, com.pwp.api.lobby.JoinQueue> QUEUES = new ConcurrentHashMap<>();
 
     private static final long QUEUE_MAX_WAIT_MS = 15 * 60_000L;
@@ -122,6 +125,7 @@ public class MatchAllocator {
             return;
         }
         boolean prio = staff(player);
+        int rank = com.pwp.api.lobby.JoinQueue.rank(prio, com.pwp.api.security.Supporters.active(player));
         boolean free = prio ? publicFree(mi) > 0 || reservedFree(mi) > 0 : publicFree(mi) > 0;
         // перед ним никого (или он уже первый) — пускаем
         boolean first = q.size() == 0 || q.position(player.getStringUUID()) == 1;
@@ -131,7 +135,7 @@ public class MatchAllocator {
             connectPlayerToMatch(player, mi, TransferHosts.resolveTransferHost(player));
             return;
         }
-        int pos = q.join(player.getStringUUID(), prio, GameClock.realMillis());
+        int pos = q.join(player.getStringUUID(), rank, GameClock.realMillis());
         player.sendSystemMessage(
                 Component.translatable("pwp_lobby.msg.queue_joined", pos, mi.playerCount, mi.maxPlayers)
                         .withStyle(ChatFormatting.YELLOW),
@@ -183,6 +187,26 @@ public class MatchAllocator {
         return false;
     }
 
+    /**
+     * Сообщение записи очереди: ключ пати ({@code party:<id>}) — её участникам в лобби, иначе UUID игрока. Ключ пати
+     * через {@code UUID.fromString} ронял тик лобби.
+     */
+    private static void tellQueued(MinecraftServer server, String id, String key) {
+        int pid = com.pwp.lobby.party.PartyService.partyIdOf(id);
+        List<String> who = pid >= 0 ? com.pwp.lobby.party.PartyService.lobbyMembers(pid) : List.of(id);
+        for (String member : who) {
+            UUID uuid;
+            try {
+                uuid = UUID.fromString(member);
+            } catch (IllegalArgumentException ex) {
+                log.warn("Очередь в матч: битый ключ {}", member, ex);
+                continue;
+            }
+            ServerPlayer p = server.getPlayerList().getPlayer(uuid);
+            if (p != null) p.sendSystemMessage(Component.translatable(key).withStyle(ChatFormatting.YELLOW), false);
+        }
+    }
+
     /** Раз в секунду: пустить из очередей, сколько есть мест; раз в 10 с — напомнить позицию. */
     private static void tickQueues() {
         if (++queueTicks % 20 != 0) return;
@@ -194,11 +218,12 @@ public class MatchAllocator {
             com.pwp.api.lobby.JoinQueue q = e.getValue();
             if (mi == null || mi.phase != MatchPhase.PLAYING) {
                 QUEUES.remove(e.getKey());
+                // матч закончился или пропал — ожидающим сказать, а не снести очередь молча
+                for (String id : q.ids()) tellQueued(server, id, "pwp_lobby.msg.queue_match_gone");
                 continue;
             }
             for (String gone : q.expire(GameClock.realMillis(), QUEUE_MAX_WAIT_MS)) {
-                ServerPlayer p = server.getPlayerList().getPlayer(UUID.fromString(gone));
-                if (p != null) p.sendSystemMessage(Component.translatable("pwp_lobby.msg.queue_expired"), false);
+                tellQueued(server, gone, "pwp_lobby.msg.queue_expired");
             }
             // размер записи пати = её участники в лобби сейчас (кто-то ушёл/пришёл); никого — запись снимается
             for (String id : q.ids()) {

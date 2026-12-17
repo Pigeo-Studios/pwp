@@ -78,9 +78,27 @@ public class ModerationTab implements AdminTab {
     private static final String[] MUTE = {"5m", "15m", "30m", "1h", "1d"};
     private static final int[] MUTE_MINUTES = {5, 15, 30, 60, 1440};
 
-    /** Кнопка мода: {@code send} получает ник цели и шлёт свой пакет. */
+    /**
+     * Кнопка мода: {@code send} получает ник цели и шлёт свой пакет. {@code perm} — право, которое проверяет сервер
+     * (видимость по нему, как у вкладок F6); {@code null} — по уровню {@code min}.
+     */
     public record ExtraAction(
-            String id, String labelKey, UIIcon icon, boolean confirm, AccessLevel min, Consumer<String> send) {}
+            String id,
+            String labelKey,
+            UIIcon icon,
+            boolean confirm,
+            AccessLevel min,
+            com.pwp.api.security.StaffPerm perm,
+            Consumer<String> send) {
+        public ExtraAction(
+                String id, String labelKey, UIIcon icon, boolean confirm, AccessLevel min, Consumer<String> send) {
+            this(id, labelKey, icon, confirm, min, null, send);
+        }
+
+        boolean visible(AccessLevel level) {
+            return perm != null ? AdminPanel.can(perm) : level.atLeast(min);
+        }
+    }
 
     private static final List<ExtraAction> EXTRA = new CopyOnWriteArrayList<>();
 
@@ -708,7 +726,7 @@ public class ModerationTab implements AdminTab {
         List<UIButton> extra = new ArrayList<>();
         extra.add(webButton());
         for (ExtraAction a : EXTRA) {
-            if (!actions.contains(a.id()) || !level.atLeast(a.min())) continue;
+            if (!actions.contains(a.id()) || !a.visible(level)) continue;
             extra.add(extraButton(a));
         }
         if (!extra.isEmpty()) {

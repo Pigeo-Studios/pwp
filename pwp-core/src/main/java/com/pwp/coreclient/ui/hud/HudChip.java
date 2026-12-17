@@ -34,10 +34,4 @@ public final class HudChip {
                 com.pwp.coreclient.ui.UIDraw.fade(tc, a),
                 false);
     }
-
-    /** Подложка HUD-списка (чёрный 0,45) на {@code rows} строк по {@link HudTheme#LIST_ROW_H}. */
-    public static void listBg(GuiGraphics g, int x, int y, int w, int rows, float a) {
-        if (a <= 0F || rows <= 0) return;
-        g.fill(x, y, x + w, y + rows * HudTheme.LIST_ROW_H, com.pwp.coreclient.ui.UIDraw.fade(HudTheme.LIST_BG, a));
-    }
 }

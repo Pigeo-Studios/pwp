@@ -92,6 +92,7 @@ public final class MatchSummary {
             // Титул и нашивка лучших — на итогах матча их видят все (бой окончен, позиция не раскрывается)
             com.pwp.cosmetics.CosmeticLooks.write(
                     x, com.pwp.cosmetics.CosmeticLooks.of(java.util.UUID.fromString(p.uuid())));
+            com.pwp.api.security.Supporters.write(x, java.util.UUID.fromString(p.uuid()));
             x.addProperty("team", p.team());
             x.addProperty("value", p.value());
             x.addProperty("me", p.uuid().equals(ps.uuid));

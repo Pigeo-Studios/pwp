@@ -42,6 +42,10 @@ public final class TutorialClient {
     private static long stepSince = System.currentTimeMillis();
     /** Игрок был в ноке, пока шло обучение (шаг «медик» засчитан). */
     private static boolean sawDowned;
+    /** Игрок зажимал рацию (отряд, командиры, прямая), пока шло обучение (шаг «рация» засчитан). */
+    private static boolean spokeRadio;
+    /** Игрок начинал перевязку бинтом — себя или подъём товарища (шаг «бинт» засчитан). */
+    private static boolean usedBandage;
     /** Дальше этого от спавна своего мейна — точно вне мейна (страховка, если состояние зоны не пришло). */
     private static final double FAR_FROM_MAIN = 200.0;
 
@@ -84,7 +88,7 @@ public final class TutorialClient {
 
     @SubscribeEvent
     public static void onClientTick(TickEvent.ClientTickEvent e) {
-        if (e.phase != TickEvent.Phase.END || ++tickCounter % 10 != 0) return;
+        if (e.phase != TickEvent.Phase.END) return;
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer p = mc.player;
         if (p == null || mc.level == null) return;
@@ -92,8 +96,17 @@ public final class TutorialClient {
             owner = p.getUUID();
             tutorial = new Tutorial(loadStep(owner));
             justFinished = false;
+            spokeRadio = false;
+            usedBandage = false;
             stepSince = System.currentTimeMillis();
         }
+        // короткое нажатие рации и начало перевязки ловим каждый тик: раз в 10 тиков их можно пропустить
+        if (active()) {
+            if (RadioPtt.active) spokeRadio = true;
+            if (p.isUsingItem() && p.getUseItem().getItem() instanceof com.pigeostudios.pwp.medicine.item.BandageItem)
+                usedBandage = true;
+        }
+        if (++tickCounter % 10 != 0) return;
         if (!active()) {
             stepSince = System.currentTimeMillis(); // время пояснения идёт только пока оно показывается
             return;
@@ -142,7 +155,9 @@ public final class TutorialClient {
                 onPoint,
                 screenFree ? (int) ((System.currentTimeMillis() - stepSince) / 1000L) : 0,
                 sawDowned,
-                !ClientData.activeMarkers.isEmpty());
+                !ClientData.activeMarkers.isEmpty(),
+                spokeRadio,
+                usedBandage);
     }
 
     // ───────────────────────────── файл прогресса ─────────────────────────────
@@ -166,11 +181,8 @@ public final class TutorialClient {
     private static Step loadStep(UUID id) {
         JsonElement e = readAll().get(id.toString());
         if (e == null || !e.isJsonPrimitive()) return Step.TEAM;
-        try {
-            return Step.valueOf(e.getAsString());
-        } catch (IllegalArgumentException ex) {
-            return Step.TEAM;
-        }
+        // по имени шага: новые шаги в середине порядка не включают обучение заново у прошедших
+        return Step.fromSaved(e.getAsString());
     }
 
     private static void saveStep(UUID id, Step step) {

@@ -35,10 +35,12 @@ import org.slf4j.LoggerFactory;
 public final class DirectorClient {
     private static final Logger LOG = LoggerFactory.getLogger(DirectorClient.class);
 
-    public static final KeyMapping ACTION_KEY = key("director_action", GLFW.GLFW_KEY_KP_1);
-    public static final KeyMapping RESET_KEY = key("director_reset", GLFW.GLFW_KEY_KP_2);
-    public static final KeyMapping CAMERA_KEY = key("director_camera", GLFW.GLFW_KEY_KP_3);
-    public static final KeyMapping SCREEN_KEY = key("director_screen", GLFW.GLFW_KEY_KP_0);
+    // Нампад 0–9 — прямая рация командиров (ModKeyBindings.DIRECT_PTT_KEYS, как в Squad); клавиши «Режиссёра» —
+    // знаки нампада: на цифрах каждый выход в прямой эфир давал бы тост «нет доступа», а у админа — ещё и дубль/экран
+    public static final KeyMapping ACTION_KEY = key("director_action", GLFW.GLFW_KEY_KP_ADD);
+    public static final KeyMapping RESET_KEY = key("director_reset", GLFW.GLFW_KEY_KP_SUBTRACT);
+    public static final KeyMapping CAMERA_KEY = key("director_camera", GLFW.GLFW_KEY_KP_MULTIPLY);
+    public static final KeyMapping SCREEN_KEY = key("director_screen", GLFW.GLFW_KEY_KP_DIVIDE);
 
     /** Последнее состояние; пустое — ещё не пришло. */
     private static JsonObject state = new JsonObject();

@@ -39,6 +39,11 @@ public final class MapTracks {
 
     private static final MapPositionBook BOOK = new MapPositionBook();
     private static final Map<Integer, MapTrack> TRACKS = new HashMap<>();
+    /**
+     * Игроки в прорисовке по UUID — одна карта на все кадры (только поток рендера): наполняется в начале
+     * {@link #apply} и очищается в конце, ссылки на сущности между кадрами не держит.
+     */
+    private static final Map<UUID, Player> NEAR = new HashMap<>();
 
     /** Ростер со снимком: кто есть кто + все позиции заново. */
     public static void onRoster(List<MapPlayerInfo> roster, List<Change> snapshot) {
@@ -76,9 +81,20 @@ public final class MapTracks {
 
     private static void apply(Minecraft mc, float partial) {
         long now = System.nanoTime();
-        Map<UUID, Player> near = new HashMap<>();
-        if (mc.level != null) for (Player p : mc.level.players()) near.put(p.getUUID(), p);
+        Map<UUID, Player> near = NEAR;
+        near.clear();
+        // ростера нет (лобби, до первого пакета) — сущности не перебираем
+        if (mc.level != null && !ClientData.mapPlayers.isEmpty())
+            for (Player p : mc.level.players()) near.put(p.getUUID(), p);
+        try {
+            applyPlayers(near, partial, now);
+        } finally {
+            near.clear();
+        }
+        applyVehicles(mc, partial, now);
+    }
 
+    private static void applyPlayers(Map<UUID, Player> near, float partial, long now) {
         for (MapPlayerInfo info : ClientData.mapPlayers.values()) {
             MapPositionBook.Pos pos = BOOK.get(info.mapId);
             if (pos != null) info.isDowned = (pos.flags() & MapSync.FLAG_DOWNED) != 0;
@@ -96,7 +112,9 @@ public final class MapTracks {
                 info.rot = t.yaw(now);
             }
         }
+    }
 
+    private static void applyVehicles(Minecraft mc, float partial, long now) {
         if (ClientData.clientVehicles == null) return;
         for (WarfareWorldData.VehicleRecord r : ClientData.clientVehicles) {
             Entity ent = mc.level != null && r.netId >= 0 ? mc.level.getEntity(r.netId) : null;

@@ -64,7 +64,7 @@ public final class ClientStaging {
     }
 
     public static String mmss(int s) {
-        return String.format("%d:%02d", s / 60, s % 60);
+        return com.pwp.api.util.TimeFmt.mss(s);
     }
 
     public static boolean hasTeam() {

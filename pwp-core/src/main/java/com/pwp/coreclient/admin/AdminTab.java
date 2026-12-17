@@ -1,8 +1,10 @@
 package com.pwp.coreclient.admin;
 
+import com.pwp.coreclient.ui.UIAction;
 import com.pwp.coreclient.ui.UIModal;
 import com.pwp.coreclient.ui.UIWidget;
 import com.pwp.coreclient.ui.layout.Rect;
+import java.util.List;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraftforge.api.distmarker.Dist;
@@ -50,6 +52,9 @@ public interface AdminTab {
         void relayout();
 
         void showModal(UIModal modal);
+
+        /** Выпадающий список под (или над) {@code at} — контекстное меню слоя экрана; выбор закрывает его. */
+        default void showMenu(Rect at, List<UIAction> actions) {}
 
         AdminBackend backend();
 

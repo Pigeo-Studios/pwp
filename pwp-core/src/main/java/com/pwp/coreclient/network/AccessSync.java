@@ -25,7 +25,8 @@ import org.slf4j.LoggerFactory;
  * {@link AccessLevelPacket}. При входе — сразу по op, затем асинхронно роль из core-service
  * ({@link CoreApi#getPlayerRole}, колбэк через {@link ServerThread#thenForPlayer}) и повторная отправка, если
  * уровень изменился. Смена op ловится опросом раз в 2 с, смена роли в БД — перезапросом раз в 2 мин.
- * core-service недоступен — работает только op (роль не кэшируется).
+ * core-service недоступен — работает только op (роль не кэшируется). Тем же ответом приходят сроки «Поддержки PWP»
+ * ({@link com.pwp.api.security.Supporters}).
  */
 @Mod.EventBusSubscriber(modid = com.pwp.api.PwpCoreMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class AccessSync {
@@ -55,6 +56,7 @@ public final class AccessSync {
         UUID id = event.getEntity().getUUID();
         SENT.remove(id);
         PwpPermissions.forget(id);
+        com.pwp.api.security.Supporters.forget(id);
     }
 
     /** Хвост WARN/ERROR для вкладки «Сервер» админ-панели (один аппендер на процесс). */
@@ -92,8 +94,14 @@ public final class AccessSync {
         PacketHandler.INSTANCE.send(PacketDistributor.PLAYER.with(() -> player), new AccessLevelPacket(level.name()));
     }
 
+    /** Перечитать роль и «Поддержку PWP» из core сейчас (после выдачи персоналом). */
+    public static void refresh(ServerPlayer player) {
+        if (player != null && !com.pwp.api.bot.Bots.isBot(player)) fetchRole(player);
+    }
+
     private static void fetchRole(ServerPlayer player) {
         ServerThread.thenForPlayer(CoreApi.getPlayerRole(player.getStringUUID()), player, (online, resp) -> {
+            com.pwp.api.security.Supporters.fromRole(online.getUUID(), resp);
             AccessLevel role = parseRole(resp);
             if (role == null) {
                 LOG.debug(

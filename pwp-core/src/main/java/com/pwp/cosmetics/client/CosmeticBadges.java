@@ -186,17 +186,20 @@ public final class CosmeticBadges {
     }
 
     /**
-     * То же по JSON строки игрока ({@code rank}, {@code title}, {@code titleName}, {@code patch}): ранг роли (фича 9
-     * AAS) — первым, затем нашивка и титул.
+     * То же по JSON строки игрока ({@code support}, {@code rank}, {@code title}, {@code titleName}, {@code patch}):
+     * значок «Поддержка PWP» — первым, затем ранг роли (фича 9 AAS), нашивка и титул.
      */
     public static int draw(GuiGraphics g, Font font, int x, int y, JsonObject player, int maxW, int color) {
         if (player == null) return 0;
         int used = 0;
-        int rank = rankOf(player);
         int size = font.lineHeight;
-        if (rank > 0 && maxW >= size) {
-            rank(g, rank, x, y - 1, size);
-            used = size;
+        int support = supportOf(player);
+        if (support > 0 && maxW >= size && support(g, support, x, y - 1, size)) used = size;
+        int rank = rankOf(player);
+        if (rank > 0 && maxW >= used + (used == 0 ? 0 : GAP) + size) {
+            int rx = x + (used == 0 ? 0 : used + GAP);
+            rank(g, rank, rx, y - 1, size);
+            used = rx - x + size;
         }
         int start = used == 0 ? 0 : used + GAP;
         int rest = draw(
@@ -212,12 +215,48 @@ public final class CosmeticBadges {
         return rest == 0 ? used : start + rest;
     }
 
-    /** Ширина значков строки игрока: ранг роли, нашивка, титул. */
+    /** Ширина значков строки игрока: поддержка, ранг роли, нашивка, титул. */
     public static int width(Font font, JsonObject player) {
         if (player == null) return 0;
-        int rest = width(font, str(player, "title"), str(player, "titleName"), str(player, "patch"));
-        int rank = rankOf(player) > 0 ? font.lineHeight : 0;
-        return rank == 0 ? rest : rank + (rest == 0 ? 0 : GAP + rest);
+        int w = width(font, str(player, "title"), str(player, "titleName"), str(player, "patch"));
+        if (rankOf(player) > 0) w = font.lineHeight + (w == 0 ? 0 : GAP + w);
+        int s = supportOf(player);
+        if (s > 0 && supportTextureReady(s)) w = font.lineHeight + (w == 0 ? 0 : GAP + w);
+        return w;
+    }
+
+    /** Ступень «Поддержки PWP» из строки игрока (0 — значка нет). */
+    public static int supportOf(JsonObject player) {
+        if (player == null || !player.has("support") || !player.get("support").isJsonPrimitive()) return 0;
+        int t = player.get("support").getAsInt();
+        return com.pwp.api.support.SupportRules.validTier(t) ? t : 0;
+    }
+
+    /** Значок ступени: {@code textures/support/badge_<N>.png} (генерация по листу, {@code docs/SUPPORT.md}). */
+    public static ResourceLocation supportTexture(int tier) {
+        return new ResourceLocation("pwp_cosmetics", "textures/support/badge_" + tier + ".png");
+    }
+
+    private static final java.util.Map<Integer, Boolean> SUPPORT_READY = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Картинка значка лежит в ассетах (пока владелец её не сгенерировал — значка нет, а не «шахматка»). */
+    static boolean supportTextureReady(int tier) {
+        return SUPPORT_READY.computeIfAbsent(tier, t -> net.minecraft.client.Minecraft.getInstance()
+                .getResourceManager()
+                .getResource(supportTexture(t))
+                .isPresent());
+    }
+
+    /** Значок ступени квадратом {@code size}; нет картинки — false и ничего не рисуется. */
+    public static boolean support(GuiGraphics g, int tier, int x, int y, int size) {
+        if (!com.pwp.api.support.SupportRules.validTier(tier) || size <= 0 || !supportTextureReady(tier)) return false;
+        ResourceLocation tex = supportTexture(tier);
+        net.minecraft.client.Minecraft.getInstance()
+                .getTextureManager()
+                .getTexture(tex)
+                .setFilter(true, false);
+        UIDraw.image(g, tex, Rect.of(x, y, size, size), 0xFFFFFFFF);
+        return true;
     }
 
     /** Уровень ранга роли из строки игрока (0 — значка нет). */

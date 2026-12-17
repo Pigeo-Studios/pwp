@@ -387,11 +387,6 @@ public final class CoreApi {
         return get("/api/v1/staff/permissions");
     }
 
-    /** Таблица прав с отметками для панели «Права». */
-    public static CompletableFuture<JsonObject> staffPermissionTable() {
-        return get("/api/v1/admin/staff/permissions");
-    }
-
     /** Переопределить право ({@code role} пусто — вернуть умолчание). */
     public static CompletableFuture<JsonObject> setStaffPermission(String perm, String role, String by) {
         return post("/api/v1/admin/staff/permissions", map("perm", perm, "role", role, "by", by));
@@ -443,11 +438,6 @@ public final class CoreApi {
 
     public static CompletableFuture<JsonObject> addStaffNote(String uuid, String text, String by) {
         return post("/api/v1/admin/player/" + enc(uuid) + "/notes", map("text", text, "by", by));
-    }
-
-    /** Следующая ступень шаблона по истории игрока. */
-    public static CompletableFuture<JsonObject> staffSuggest(String uuid, String template) {
-        return get("/api/v1/admin/player/" + enc(uuid) + "/suggest?template=" + enc(template));
     }
 
     /** Поиск аккаунта по нику/логину (для карточки офлайн-игрока). */
@@ -896,14 +886,6 @@ public final class CoreApi {
         return get("/api/v1/clans/list?q=" + enc(query == null ? "" : query));
     }
 
-    public static CompletableFuture<JsonObject> clanTags(java.util.Collection<String> uuids) {
-        JsonObject o = new JsonObject();
-        JsonArray a = new JsonArray();
-        for (String u : uuids) a.add(u);
-        o.add("uuids", a);
-        return post("/api/v1/clans/tags", o);
-    }
-
     /** Действие клана: {@code create|invite|apply|answer|member|leave|disband|edit|rename|chat}; тело с {@code uuid}. */
     public static CompletableFuture<JsonObject> clanAction(String action, JsonObject body) {
         return post("/api/v1/clans/" + action, body);
@@ -925,11 +907,6 @@ public final class CoreApi {
             b.append(id);
         }
         return get("/api/v1/clans/chat-feed?after=" + after + "&clans=" + b);
-    }
-
-    /** Цвета тегов и теги кланов по uuid: {@code {uuid: {t, c}}}. */
-    public static CompletableFuture<JsonObject> clanTagInfo(java.util.Collection<String> uuids) {
-        return post("/api/v1/clans/tag-info", uuidsBody(uuids));
     }
 
     // ── Сообщество: настройки, друзья, ЛС (docs/SOCIAL_PLAN.md §6; SocialController core) ──

@@ -93,6 +93,14 @@ public final class ClientDataResponses {
                 }
                 case DataRequests.ACTION_RESULT: {
                     JsonObject json = GSON.fromJson(data, JsonObject.class);
+                    // свой слушатель действия (по ключу) — первым; общий слот — как прежде
+                    String action = json != null
+                                    && json.has("action")
+                                    && json.get("action").isJsonPrimitive()
+                            ? json.get("action").getAsString()
+                            : null;
+                    java.util.function.Consumer<JsonObject> keyed = ClientResponseCache.actionListener(action);
+                    if (keyed != null) keyed.accept(json);
                     if (ClientResponseCache.actionResultListener != null) {
                         ClientResponseCache.actionResultListener.accept(json);
                     }

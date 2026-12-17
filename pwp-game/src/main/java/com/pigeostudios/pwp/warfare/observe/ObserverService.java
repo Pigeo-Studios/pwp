@@ -94,6 +94,19 @@ public final class ObserverService {
         }
     }
 
+    /** Последний предмет в руке игрока и его JSON-имя: тот же предмет с теми же тегами — имя не сериализуем заново. */
+    private record HeldName(ItemStack stack, String json) {}
+
+    private static final java.util.Map<UUID, HeldName> HELD_NAMES = new ConcurrentHashMap<>();
+
+    private static String heldJson(UUID id, ItemStack held) {
+        HeldName c = HELD_NAMES.get(id);
+        if (c != null && ItemStack.isSameItemSameTags(c.stack(), held)) return c.json();
+        String json = Component.Serializer.toJson(held.getHoverName());
+        HELD_NAMES.put(id, new HeldName(held.copy(), json));
+        return json;
+    }
+
     private static ObserverPackets.Entry entry(ServerPlayer p) {
         ShotBook.Stats s = BOOK.stats(p.getUUID());
         int flags = 0;
@@ -102,7 +115,7 @@ public final class ObserverService {
         if (s.suspicious()) flags |= ObserverPackets.SUSPICIOUS;
         if (Bots.isBot(p)) flags |= ObserverPackets.BOT;
         ItemStack held = p.getMainHandItem();
-        String heldJson = held.isEmpty() ? "" : Component.Serializer.toJson(held.getHoverName());
+        String heldJson = held.isEmpty() ? "" : heldJson(p.getUUID(), held);
         if (heldJson.length() > 500) heldJson = "";
         String kit = KitUtil.getEffectiveKit(p);
         if (kit == null || kit.length() > 64) kit = "";
@@ -204,11 +217,13 @@ public final class ObserverService {
     @SubscribeEvent
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         SUBSCRIBERS.remove(event.getEntity().getUUID());
+        HELD_NAMES.remove(event.getEntity().getUUID());
     }
 
     @SubscribeEvent
     public static void onStopped(ServerStoppedEvent event) {
         SUBSCRIBERS.clear();
+        HELD_NAMES.clear();
         BOOK.clear();
     }
 

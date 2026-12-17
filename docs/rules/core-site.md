@@ -18,12 +18,24 @@ HTTP к core, правила core, сайт и веб-модерация, соб
   Страницы сайта сверх статистики — `SiteController` (правила — `SitePages`, SQL — `SiteRepository`, тест `SitePagesTest`):
   топ за период `/public/leaders`, бои `/public/matches`, `/public/match/{id}`, гайды `/public/guides[?q=]`/`guide/{id}`
   (`guide/*.md` кладёт в jar `processResources`), превью для мессенджеров `/p/<ник>`, `/m/<id>`, `/n/<id>` (OG-мета,
-  адрес — `config.json → site.url`). Снимки сайта — `tools/site_shots.ps1` (`?nolive` глушит SSE, `-Frame` — телефон).
-  Модерация одна — `/admin/moderation`: жалобы, баны, **античит** (детекты с фильтрами и вердиктом, кадры, сигнатуры,
-  сессии, HWID-баны) и **карточка игрока** (`/api/v1/admin/player/{uuid}/card`, донат-тир, наказания, жалобы, баги);
+  адрес — `config.json → site.url`; картинка — `/img/hero.webp`), `/robots.txt` и `/sitemap.xml` (`SitePages.robots/sitemap`).
+  Снимки сайта — `tools/site_shots.ps1` (`?nolive` глушит SSE, `-Frame` — телефон).
+  Разделы сайта связаны строкой соседей `SUBNAV` (Онлайн·Бои·Статистика·Топ, Кланы·Турниры, Правила·Вопросы·Банлист·
+  Поддержать, Как начать·Гайды), подстраница подсвечивает пункт меню родителя — `NAV_PARENT`; новый раздел — туда же.
+  Загрузчик страницы — с `fresh('<ключ>')`: поздний ответ прошлого вызова не рисуется; якорь — через `safeDec`.
+  Неизвестный якорь — раздел `#lost` («Связь потеряна»), не главная.
+  Живой слой (пасхалки, находки, снег, персонажи) — блок `// ===== живой слой` в `index.html`: каждая фишка под `funSafe`,
+  клавиши не ловятся в полях ввода, «Тихий режим» (футер, `html.quiet`, класс `.fun`) глушит снег, звук и полёты;
+  состояние — только `localStorage pwp.fun.v1`. Новая находка — строка в `FUN_SECRETS` (подсказку видно в `#bunker`),
+  команда поиска `/…` — в `funCommand`. Снег — тема сезона `particles = snow` в фазе `live`. Персонажи (`FUN_ACTORS`:
+  голубь, БТР) — только из сгенерированных картинок `site/img/fun_*.webp` (детали техники — нарезкой одного эталона, см. `docs/ideas/site-fun-ideas.md` §13); нет файла — персонажа нет, кодом не рисуем.
+  Гербы и теги кланов для всех — каталог `/api/v1/public/clan-look`; список `/public/clans` несёт `emblem`, `tagStyle`, `maxMembers`.
+  Модерация одна — `/admin/moderation` (выход гасит сессию — `POST /api/v1/admin/logout`): жалобы, баны, **античит** (детекты с фильтрами и вердиктом, кадры, сигнатуры,
+  сессии, HWID-баны) и **карточка игрока** (`/api/v1/admin/player/{uuid}/card`, поддержка, наказания, жалобы, баги);
   ссылки `#ac`, `#player/<uuid>`, `#find/<ник>` (F6 — `ModerationSite`, пульт — `OPENABLE`). Правила античита в core —
   `AnticheatPolicy`: серьёзность — из правила БД (клиенту — потолок 9), кадр экрана агент снимает только по запросу
   (`anticheat_screenshot_requests` — он же аудит: правило при кике или модератор с причиной).
+  «Поддержка PWP» (`docs/SUPPORT.md`): `SupportController` (`/api/v1/public/support`, `/api/v1/admin/support`, `/admin/support/goal`, `/admin/support/free` — «Всем всё», таблица `support_config`, `freeTier` в ответе `/admin/support`, `supportFree` в `/player/{uuid}/role`), `SupportService`, выдача — `GrantController` вид `support`, сроки моду — `supportUntil` в `/player/{uuid}/role`, кабинет `/me/support`, `/me/support/wall`, `site.supportUrl` в `/public/site`.
   Аккаунт на сайте (волна 2): веб-сессия — `WebAuth` (cookie `pwp_web` HttpOnly+SameSite=Strict, Secure по
   `account.cookieSecure`; в базе только хэш, `web_sessions`, 30 дней со скольжением — `WebAccess`), вход/регистрация/обмен
   кода лаунчера/выход — `WebController` (`/api/v1/web/*`), личный кабинет — `MeController` (`/api/v1/me/*`: uuid только из
@@ -54,7 +66,9 @@ HTTP к core, правила core, сайт и веб-модерация, соб
   сложность — `account.powBits` (0 — выкл.). Бот Telegram задачу не решает (его барьер — сам Telegram). Мультиаккаунт — одно правило `MultiAccount` (pwp-logic) и одна служба `MultiAccounts` (core):
   регистрация, `anticheat/init` (отказ `code = multi_account`), `ban-check` (только пометка); связи модератору —
   `MultiAccounts.linked` (карточка, право `anticheat.view`), исключение — `multiaccount_exemptions`. Проверенный аккаунт
-  (Telegram 1 к 1) — `AccountTrust` (pwp-logic): код `account_not_verified`, топы — `PlayerRepository.RANKED` и
+  (Telegram 1 к 1) — `AccountTrust` (pwp-logic); исключение — альты владельца/админа на их Telegram (`TelegramShare`:
+  `canLink`, главный аккаунт — `pick`; в core `PlayerRepository.findAllByTelegramId`/`canLinkTelegram`, маршруты бота
+  берут `uuid` выбранного аккаунта; в базе `telegram_id` без UNIQUE): код `account_not_verified`, топы — `PlayerRepository.RANKED` и
   `PublicStatsRepository.RANKED_NICK`, награда за привязку — `TrustReward.grant` в каждом месте записи `telegram_id`.
   Код восстановления — только bcrypt-хэш (`players.recovery_hash`),
   «Забыли пароль» — `/api/v1/account/recover` (через `LoginGuard`, закрывает все входы, выдаёт новый код). Привязка

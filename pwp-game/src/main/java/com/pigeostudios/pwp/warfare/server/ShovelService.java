@@ -49,6 +49,8 @@ public final class ShovelService {
 
     static void dig(ServerPlayer p, BlockPos pos) {
         if (!(p.getMainHandItem().getItem() instanceof EntrenchingToolItem)) return; // битый ввод — молча
+        // мёртвый, раненый, наблюдатель не копает — молча, как PacketBuildRequest (меню у них закрыто)
+        if (p.isSpectator() || p.isDeadOrDying() || com.pigeostudios.pwp.warfare.util.Downed.is(p)) return;
         if (MatchPauseGuard.isFrozen(p)) {
             PlayerFeedback.deny(p, "pwpwarfare.pause.denied");
             return;
@@ -56,6 +58,8 @@ public final class ShovelService {
         ServerLevel level = p.serverLevel();
         if (!level.isLoaded(pos) || p.getEyePosition().distanceToSqr(pos.getCenter()) > REACH_SQ) return;
         long now = GameClock.serverTicks(p.server);
+        // метка нужна только в том же тике: прошлые — как их отсутствие, карта не растёт до рестарта
+        LAST_TICK.values().removeIf(t -> t != now);
         Long last = LAST_TICK.put(p.getUUID(), now);
         if (last != null && last == now) return;
         BlockState state = level.getBlockState(pos);

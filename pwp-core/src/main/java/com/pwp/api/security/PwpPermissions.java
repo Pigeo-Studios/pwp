@@ -3,6 +3,7 @@ package com.pwp.api.security;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 
 /**
@@ -61,6 +62,12 @@ public final class PwpPermissions {
 
     /** Уровень op 0–4 (ванильный permission level). */
     public static int opLevel(Player player) {
+        // у ServerPlayer ванильный hasPermissions(n) = server.getProfilePermissions(профиль) >= n (Entity +
+        // ServerPlayer.getPermissionLevel, 1.20.1) — один запрос вместо до четырёх; зажим 0–4 даёт тот же ответ,
+        // что перебор 4..1. Не кэшируем: выданный op действует сразу
+        if (player instanceof ServerPlayer sp && sp.server != null) {
+            return Math.max(0, Math.min(4, sp.server.getProfilePermissions(sp.getGameProfile())));
+        }
         for (int lvl = 4; lvl >= 1; lvl--) if (player.hasPermissions(lvl)) return lvl;
         return 0;
     }

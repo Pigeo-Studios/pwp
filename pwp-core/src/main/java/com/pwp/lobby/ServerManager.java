@@ -305,6 +305,8 @@ public class ServerManager {
                     pb.environment()
                             .put("JDK_JAVA_OPTIONS", (jdkOpts + " -Dforge.readTimeout=" + READ_TIMEOUT_SEC).trim());
                 }
+                // запас китов/техники фракций — общая папка лобби: папка матча удаляется после матча вместе с ним
+                pb.environment().putIfAbsent(com.pwp.api.lobby.MatchLaunch.FACTION_CACHE_ENV, factionCacheDir());
 
                 if (instance.stopped) {
                     log.info("Match server {} cancelled before launch", serverId);
@@ -377,21 +379,11 @@ public class ServerManager {
                     continue;
                 }
                 log.warn("Server {} process died prematurely (exitCode={})", si.serverId, exitCode);
-                // Read last lines of match server log for diagnostics
+                // Хвост лога матча для разбора — в очереди уборки, не на главном потоке (раньше latest.log читался
+                // целиком прямо в тике). Очередь одна с удалением папки (cleanUp), поэтому лог читается до удаления.
                 Path logFile = si.directory.resolve("logs/latest.log");
-                if (Files.exists(logFile)) {
-                    try (BufferedReader br = new BufferedReader(new FileReader(logFile.toFile()))) {
-                        java.util.List<String> lines = br.lines().toList();
-                        int start = Math.max(0, lines.size() - 30);
-                        for (int i = start; i < lines.size(); i++) {
-                            log.warn("MATCH_LOG[{}]: {}", si.serverId, lines.get(i));
-                        }
-                    } catch (Exception ignored) {
-                        log.warn("ServerManager.tick: исключение", ignored);
-                    }
-                } else {
-                    log.warn("MATCH_LOG[{}]: logs/latest.log not found", si.serverId);
-                }
+                int serverId = si.serverId;
+                cleanupExecutor.submit(() -> logTail(serverId, logFile));
                 si.failed = true;
                 si.error = "process died (exit=" + exitCode + ")";
             }
@@ -500,25 +492,6 @@ public class ServerManager {
     }
 
     /**
-     * Онлайн матча ({@link MatchHandoff#ONLINE_FILE}): uuid игроков; файл старше {@code maxAgeMs} или от прошлого
-     * матча в этой папке — пустой список.
-     */
-    public static java.util.List<String> readOnline(int serverId, long maxAgeMs) {
-        ServerInstance si = servers.get(serverId);
-        if (si == null || si.process == null) return java.util.List.of();
-        Path f = si.directory.resolve(MatchHandoff.ONLINE_FILE);
-        if (!Files.isRegularFile(f)) return java.util.List.of();
-        try {
-            long modified = Files.getLastModifiedTime(f).toMillis();
-            if (modified < si.createdAt || GameClock.realMillis() - modified > maxAgeMs) return java.util.List.of();
-            return MatchHandoff.onlineFromJson(
-                    com.google.gson.JsonParser.parseString(Files.readString(f)).getAsJsonObject());
-        } catch (IOException | RuntimeException e) {
-            return java.util.List.of(); // переписывается прямо сейчас — прочтём в следующий раз
-        }
-    }
-
-    /**
      * Убить процесс со всем деревом. Матч запущен через {@code cmd} → {@code run.bat} → {@code java} (Linux —
      * {@code bash} → {@code java}): голый {@code destroy()} гасил только обёртку, а java матча жила дальше —
      * держала порт, папку и гигабайты памяти, и следующие матчи не стартовали (robocopy failed: 9).
@@ -579,6 +552,37 @@ public class ServerManager {
                 cleanupExecutor.submit(() -> cleanUp(si));
             }
         });
+    }
+
+    /** Байт с конца latest.log, которых хватает на {@link #TAIL_LINES} строк (с запасом на стектрейсы). */
+    private static final int TAIL_BYTES = 64 * 1024;
+
+    private static final int TAIL_LINES = 30;
+
+    /** Последние строки лога упавшего матча — в лог лобби (MATCH_LOG). Читает только хвост файла. */
+    private static void logTail(int serverId, Path logFile) {
+        if (!Files.exists(logFile)) {
+            log.warn("MATCH_LOG[{}]: logs/latest.log not found", serverId);
+            return;
+        }
+        try (RandomAccessFile raf = new RandomAccessFile(logFile.toFile(), "r")) {
+            long len = raf.length();
+            long from = Math.max(0, len - TAIL_BYTES);
+            byte[] buf = new byte[(int) (len - from)];
+            raf.seek(from);
+            raf.readFully(buf);
+            // кодировка — как у прежнего FileReader (по умолчанию платформы)
+            String[] lines = new String(buf, java.nio.charset.Charset.defaultCharset()).split("\\r?\\n", -1);
+            // начали не с начала файла — первая строка обрезана; хвостовой перевод строки даёт пустой элемент
+            int first = from > 0 ? 1 : 0;
+            int end = lines.length;
+            if (end > first && lines[end - 1].isEmpty()) end--;
+            for (int i = Math.max(first, end - TAIL_LINES); i < end; i++) {
+                log.warn("MATCH_LOG[{}]: {}", serverId, lines[i]);
+            }
+        } catch (IOException e) {
+            log.warn("MATCH_LOG[{}]: не прочитан {}", serverId, logFile, e);
+        }
     }
 
     private static void cleanUp(ServerInstance si) {
@@ -719,6 +723,19 @@ public class ServerManager {
     }
 
     // --- private helpers ---
+
+    /**
+     * Абсолютная папка запаса данных фракций для матчей — {@code config/pwp-cache} лобби: переживает матчи (их папки
+     * удаляются) и общая для всех; создаёт её матч при первой записи.
+     */
+    private static String factionCacheDir() {
+        return net.minecraftforge.fml.loading.FMLPaths.CONFIGDIR
+                .get()
+                .resolve("pwp-cache")
+                .toAbsolutePath()
+                .normalize()
+                .toString();
+    }
 
     private static void writeSBWServerConfig(Path serverDir, String levelName, MatchConfig.Superbwarfare cfg)
             throws IOException {

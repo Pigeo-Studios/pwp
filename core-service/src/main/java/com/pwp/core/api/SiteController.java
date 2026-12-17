@@ -168,6 +168,10 @@ public class SiteController {
             app.get("/p/{nick}", SiteController::sharePlayer);
             app.get("/m/{id}", SiteController::shareMatch);
             app.get("/n/{id}", SiteController::shareNews);
+            app.get("/robots.txt", ctx -> ctx.header("Cache-Control", "public, max-age=86400")
+                    .contentType("text/plain; charset=utf-8").result(SitePages.robots(base(ctx))));
+            app.get("/sitemap.xml", ctx -> ctx.header("Cache-Control", "public, max-age=86400")
+                    .contentType("application/xml; charset=utf-8").result(SitePages.sitemap(base(ctx))));
         }
     }
 

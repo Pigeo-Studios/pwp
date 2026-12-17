@@ -211,7 +211,8 @@ public final class SitePages {
                 + "<meta property=\"og:title\" content=\"" + t + "\">"
                 + "<meta property=\"og:description\" content=\"" + d + "\">"
                 + "<meta property=\"og:url\" content=\"" + u + "\">"
-                + "<meta name=\"twitter:card\" content=\"summary\">"
+                + "<meta property=\"og:image\" content=\"" + esc(base + "/img/hero.webp") + "\">"
+                + "<meta name=\"twitter:card\" content=\"summary_large_image\">"
                 + "<meta name=\"theme-color\" content=\"#111310\">"
                 + "<link rel=\"canonical\" href=\"" + u + "\">"
                 + "<meta http-equiv=\"refresh\" content=\"0;url=" + go + "\">"
@@ -237,6 +238,20 @@ public final class SitePages {
     }
 
     /** Адрес сайта для превью: {@code http(s)://host} без хвостового «/», иначе — из заголовков запроса. */
+    /**
+     * robots.txt: поисковикам — сайт и превью, без модерации и API; карта сайта — главная (страницы сайта — якоря
+     * одной страницы, отдельных адресов у них нет).
+     */
+    public static String robots(String base) {
+        return "User-agent: *\nDisallow: /admin/\nDisallow: /api/\nAllow: /\n\nSitemap: " + base + "/sitemap.xml\n";
+    }
+
+    /** sitemap.xml: одна главная — разделы сайта живут на ней по якорям. */
+    public static String sitemap(String base) {
+        return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">"
+                + "<url><loc>" + esc(base + "/") + "</loc><changefreq>daily</changefreq></url></urlset>\n";
+    }
+
     public static String base(String configured, String scheme, String host) {
         String c = PublicController.safeUrl(configured);
         if (!c.isEmpty()) return c.endsWith("/") ? c.substring(0, c.length() - 1) : c;

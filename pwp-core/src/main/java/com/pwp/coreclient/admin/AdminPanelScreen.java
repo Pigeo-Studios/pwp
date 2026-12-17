@@ -8,7 +8,9 @@ import com.pwp.coreclient.gui.screens.PWPPauseScreen;
 import com.pwp.coreclient.gui.theme.PWPTheme;
 import com.pwp.coreclient.gui.theme.PWPTheme.Spacing;
 import com.pwp.coreclient.network.data.DataRequests;
+import com.pwp.coreclient.ui.UIAction;
 import com.pwp.coreclient.ui.UIButton;
+import com.pwp.coreclient.ui.UIContextMenu;
 import com.pwp.coreclient.ui.UIDraw;
 import com.pwp.coreclient.ui.UIIcon;
 import com.pwp.coreclient.ui.UILayer;
@@ -215,6 +217,16 @@ public class AdminPanelScreen extends Screen implements AdminTab.Host {
     @Override
     public void showModal(UIModal modal) {
         layer.showModal(modal, width, height);
+    }
+
+    @Override
+    public void showMenu(Rect at, List<UIAction> actions) {
+        UIContextMenu menu = layer.contextMenu();
+        menu.openAt(at.x(), at.bottom(), width, height, actions);
+        // правым краем к кнопке; вниз не влезло — над кнопкой, а не поверх неё и строки под ней
+        int x = Math.max(Spacing.XS, Math.min(at.right() - menu.width(), width - menu.width() - Spacing.XS));
+        int y = menu.y() < at.bottom() && at.y() - menu.height() >= Spacing.XS ? at.y() - menu.height() : menu.y();
+        menu.setBounds(x, y, menu.width(), menu.height());
     }
 
     @Override

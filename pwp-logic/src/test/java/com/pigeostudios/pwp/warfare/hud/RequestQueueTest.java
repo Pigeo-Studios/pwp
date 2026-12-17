@@ -22,4 +22,13 @@ class RequestQueueTest {
         assertEquals(0, RequestQueue.waiting(false, true, false, false));
         assertEquals(0, RequestQueue.waiting(false, false, false, false));
     }
+
+    @Test
+    void duelAfterSquadInviteBeforeVotes() {
+        assertEquals(Kind.INVITE, RequestQueue.top(false, true, true, true, true));
+        assertEquals(Kind.DUEL, RequestQueue.top(false, false, true, true, true));
+        assertEquals(Kind.CMD_VOTE, RequestQueue.top(false, false, false, true, true));
+        assertEquals(1, RequestQueue.waiting(false, true, true, false, false));
+        assertEquals(0, RequestQueue.waiting(false, false, true, false, false));
+    }
 }

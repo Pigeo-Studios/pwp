@@ -3,8 +3,6 @@ package com.pwp.core.anticheat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
@@ -50,14 +48,6 @@ class AnticheatPolicyTest {
         assertEquals("rule:cheat.dll", AnticheatPolicy.ruleRequester("cheat.dll"));
         assertTrue(AnticheatPolicy.ruleRequester("x".repeat(500)).length() <= 64);
         assertEquals("rule:", AnticheatPolicy.ruleRequester(null));
-    }
-
-    @Test
-    void donateTiers() {
-        assertNull(AnticheatPolicy.donateTierForDb("NONE"));
-        assertNull(AnticheatPolicy.donateTierForDb(null));
-        assertEquals("GOLD", AnticheatPolicy.donateTierForDb(" gold "));
-        assertThrows(IllegalArgumentException.class, () -> AnticheatPolicy.donateTierForDb("DIAMOND"));
     }
 
     @Test

@@ -120,6 +120,28 @@ class CardsTest(unittest.TestCase):
         self.assertNotIn(cards.ADMIN, callbacks(cards.menu("n")))
         self.assertIn(cards.ADMIN, callbacks(cards.menu("n", is_admin=True)))
 
+    def test_menu_switch_row_only_with_several_accounts(self):
+        # альты владельца/админа на одном Telegram (core TelegramShare): кнопка смены — только когда есть на что
+        self.assertNotIn(cards.SWITCH, callbacks(cards.menu("Pigeo")))
+        self.assertIn(cards.SWITCH, callbacks(cards.menu("Pigeo", switch_to="AnquineNFT")))
+
+    def test_next_account_cycles(self):
+        from auth_handlers import bot
+        s = sess.UserSession(1)
+        s.uuid = "a"
+        self.assertIsNone(bot.next_account(s))
+        s.accounts = [{"uuid": "a", "nickname": "Pigeo"}, {"uuid": "b", "nickname": "AnquineNFT"}]
+        self.assertEqual("b", bot.next_account(s)["uuid"])
+        s.uuid = "b"
+        self.assertEqual("a", bot.next_account(s)["uuid"])
+
+    def test_picked_account_survives_restart(self):
+        s = sess.UserSession(1)
+        s.picked_uuid = "b"
+        r = sess.UserSession(1)
+        r.restore(s.to_json())
+        self.assertEqual("b", r.picked_uuid)
+
     def test_access_has_no_logout(self):
         cb = callbacks(cards.access(False))
         self.assertIn("acc:newpass", cb)

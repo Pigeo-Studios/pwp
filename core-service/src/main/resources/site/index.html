@@ -258,6 +258,11 @@ td a{color:var(--text);font-weight:600;text-decoration:none}td a:hover{color:var
 .tabs button{background:none;border:0;color:var(--muted);padding:8px 14px;border-radius:6px;cursor:pointer;font:600 14px/1 var(--sans);transition:background .2s,color .2s}
 .tabs button:hover{color:var(--text)}
 .tabs button.on{color:#1a1006;background:var(--acc)}
+.subnav{display:flex;gap:4px;flex-wrap:wrap;width:max-content;max-width:100%;margin-top:18px;padding:4px;background:var(--panel);border:1px solid var(--line);border-radius:8px}
+.subnav a{color:var(--muted);padding:8px 14px;border-radius:6px;font:600 14px/1 var(--sans);text-decoration:none;transition:background .2s,color .2s}
+.subnav a:hover{color:var(--text)}.subnav a.on{color:#1a1006;background:var(--acc)}
+.cname{display:flex;align-items:center;gap:8px}.cname .emb{flex:none;image-rendering:pixelated}
+tr.me td{background:rgba(235,203,53,.08)}tr.me td:first-child{box-shadow:inset 3px 0 0 var(--acc)}
 input{background:var(--panel2);border:1px solid var(--line2);color:var(--text);padding:13px 14px;border-radius:var(--r);font:500 16px var(--mono);min-width:0;flex:1;transition:border-color .2s}
 input:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px rgba(235,203,53,.18)}
 .row{display:flex;gap:8px;max-width:520px}
@@ -586,11 +591,51 @@ footer{border-top:1px solid var(--line);color:var(--muted);padding:34px 0 40px;f
   *,*::before,*::after{animation:none!important;transition:none!important}
   .reveal{opacity:1;transform:none}
 }
+/* ===== живой слой: пасхалки, находки, сезонный снег, персонажи из картинок (тихий режим — html.quiet) ===== */
+::selection{background:rgba(235,203,53,.32);color:#fff}
+#funSnow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:29}
+html.quiet .fun{display:none!important}
+.ffind{position:fixed;right:16px;bottom:84px;z-index:41;display:flex;flex-direction:column;gap:4px;max-width:calc(100% - 32px);padding:10px 14px;border-radius:8px;border:1px solid var(--acc);background:rgba(20,22,17,.96);color:var(--text);text-decoration:none;box-shadow:0 10px 30px rgba(0,0,0,.5);animation:pageIn .3s var(--ease)}
+.ffind b{font:700 11px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--acc)}
+.ffind:hover{color:var(--text);border-color:var(--acc2)}
+@media (max-width:640px){.ffind{bottom:auto;top:70px;right:12px}}
+.fterm{position:fixed;left:50%;top:76px;transform:translateX(-50%);width:min(620px,calc(100% - 24px));z-index:35;background:rgba(10,12,9,.97);border:1px solid var(--olive2);border-radius:8px;box-shadow:0 20px 50px rgba(0,0,0,.6);font:13px/1.6 var(--mono);color:#b9d98a;padding:12px 16px 14px}
+.fterm .th{display:flex;justify-content:space-between;align-items:center;gap:10px;color:var(--muted);font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-bottom:8px}
+.fterm .th button{background:none;border:0;color:var(--muted);font:inherit;letter-spacing:inherit;cursor:pointer;padding:6px 2px}
+.fterm .th button:hover{color:var(--text)}
+.fterm pre{margin:0;white-space:pre-wrap;word-break:break-word;font:inherit;max-height:55vh;overflow:auto}
+.fterm .cur{display:inline-block;width:.6em;background:#b9d98a;animation:fblink 1s steps(1) infinite}
+@keyframes fblink{50%{opacity:0}}
+header.classified::after{content:"CLASSIFIED";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-5deg);font:22px/1 var(--stencil);letter-spacing:.3em;color:#e0483e;border:3px solid #e0483e;padding:6px 14px 4px;border-radius:4px;background:rgba(17,19,16,.9);pointer-events:none;animation:pageIn .2s var(--ease)}
+header.classified .logo span{color:#e0483e}
+body.alert::after{content:"";position:fixed;inset:0;z-index:60;pointer-events:none;border:4px solid #e0483e;box-shadow:inset 0 0 90px rgba(224,72,62,.35);animation:falert .5s steps(2) 6}
+@keyframes falert{50%{opacity:.2}}
+#live{cursor:pointer;user-select:none}
+.live.jam{color:#e0483e;border-color:#e0483e;animation:fjam .1s steps(2) 12}
+@keyframes fjam{50%{transform:translateX(2px)}}
+footer{position:relative}
+.fgrid{position:absolute;left:0;top:0;z-index:2;pointer-events:none;font:700 11px/1 var(--mono);letter-spacing:.1em;color:var(--acc);background:rgba(17,19,16,.92);border:1px solid var(--line2);padding:5px 7px;border-radius:3px;white-space:nowrap}
+.fquiet{display:block;background:none;border:0;padding:0;margin-top:10px;color:var(--dim);font:13px var(--sans);cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
+.fquiet:hover{color:var(--text)}
+.fsector{margin-top:10px;font:700 12px var(--mono);letter-spacing:.08em;color:var(--acc)}
+.fsec .frow{display:flex;gap:12px;align-items:baseline;padding:10px 0;border-top:1px solid var(--line)}
+.fsec .frow:first-child{border-top:0}
+.fsec .frow b{min-width:0}
+.fsec .ok{font:700 11px var(--mono);letter-spacing:.08em;color:var(--acc);flex:none;width:72px}
+.fsec .no{font:700 11px var(--mono);letter-spacing:.08em;color:var(--dim);flex:none;width:72px}
+.froad{position:fixed;left:0;right:0;bottom:0;height:220px;overflow:hidden;pointer-events:none;z-index:28}
+.fcar{position:absolute;left:0;bottom:6px;pointer-events:auto;cursor:pointer;will-change:transform}
+.frig,.fbody{position:relative}
+.fcar img{position:absolute;display:block;user-select:none;-webkit-user-drag:none}
+.fcar img.hull{position:relative;width:100%}
+.fbird{position:fixed;left:0;z-index:28;cursor:pointer;will-change:transform}
+.fbird img{display:block;user-select:none;-webkit-user-drag:none}
 </style>
 </head>
 <body>
 <a class="skip" href="#main">К содержимому</a>
 <canvas id="terrain" aria-hidden="true"></canvas>
+<canvas id="funSnow" class="fun" aria-hidden="true" hidden></canvas>
 <!-- значки (свои, без внешних библиотек) -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-tg" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M18.27 20.58C18.25 20.54 18.12 20.44 17.75 20.2C17.48 20.02 17.07 19.75 16.76 19.53C16.67 19.46 16.47 19.35 16.34 19.28C16.2 19.21 16.02 19.1 15.94 19.04C15.59 18.79 15.42 18.68 15.16 18.54C15.02 18.47 14.81 18.34 14.71 18.28C14.62 18.21 14.46 18.1 14.37 18.04C14.28 17.98 14.13 17.88 14.03 17.81C13.72 17.59 13.2 17.35 13.1 17.37C13.05 17.39 12.83 17.56 12.62 17.77C12.41 17.97 12.18 18.17 12.11 18.2C12.05 18.24 11.79 18.46 11.54 18.7C11.29 18.95 11.03 19.17 10.98 19.2C10.92 19.23 10.76 19.36 10.63 19.48C10.26 19.82 10.05 19.72 10.22 19.3C10.26 19.18 10.27 19 10.27 18.4C10.27 17.73 10.28 17.63 10.35 17.47C10.41 17.31 10.42 17.2 10.42 16.61C10.42 15.95 10.42 15.93 10.52 15.63L10.63 15.33L11.56 14.39C12.08 13.88 12.52 13.4 12.56 13.33C12.65 13.15 12.72 13.08 12.88 13C13.06 12.91 14.68 11.3 14.81 11.1C14.93 10.89 15.3 10.5 15.45 10.42C15.62 10.33 15.8 10.15 15.88 9.99C15.96 9.83 16.18 9.62 16.35 9.54C16.53 9.45 17.53 8.44 17.56 8.32C17.65 7.95 17.26 7.94 16.73 8.31C16.63 8.38 16.48 8.49 16.39 8.55C16.3 8.61 16.14 8.71 16.05 8.78C15.95 8.85 15.74 8.97 15.6 9.05C15.45 9.13 15.25 9.25 15.15 9.32C15.05 9.39 14.89 9.49 14.8 9.55C14.72 9.61 14.56 9.72 14.46 9.79C14.36 9.86 14.16 9.98 14.01 10.06C13.87 10.14 13.66 10.26 13.56 10.33C13.47 10.4 13.31 10.5 13.22 10.56C13.13 10.62 12.98 10.73 12.88 10.8C12.78 10.86 12.58 10.99 12.43 11.07C12.28 11.14 12.08 11.27 11.98 11.33C11.88 11.4 11.73 11.51 11.64 11.57C11.55 11.63 11.4 11.73 11.3 11.8C11.2 11.87 11.01 11.99 10.87 12.06C10.73 12.13 10.56 12.23 10.49 12.29C10.42 12.34 10.32 12.41 10.26 12.45C10.2 12.48 10.07 12.56 9.97 12.63C9.87 12.7 9.72 12.8 9.63 12.86C9.54 12.92 9.38 13.03 9.29 13.1C9.19 13.17 8.99 13.28 8.86 13.35C8.72 13.42 8.54 13.53 8.46 13.59C7.58 14.22 7.55 14.23 6.8 13.98C6.5 13.88 6.19 13.77 6.11 13.73C6.03 13.69 5.38 13.46 4.66 13.22C3.95 12.99 3.3 12.76 3.22 12.72C3.14 12.67 2.88 12.58 2.65 12.5C2.14 12.34 2.03 12.28 1.83 12.1C1.75 12.03 1.64 11.94 1.59 11.92C1.51 11.88 1.5 11.86 1.5 11.65C1.5 11.33 1.72 11.11 2.15 10.99C2.24 10.97 2.39 10.91 2.49 10.86C2.58 10.81 2.85 10.71 3.08 10.63C3.31 10.56 3.58 10.46 3.68 10.41C3.78 10.36 3.93 10.3 4.02 10.27C4.1 10.25 4.27 10.19 4.38 10.13C4.49 10.07 4.65 10.01 4.74 9.99C4.82 9.96 4.98 9.9 5.08 9.85C5.17 9.8 5.44 9.7 5.67 9.63C5.9 9.55 6.17 9.45 6.27 9.4C6.37 9.35 6.52 9.29 6.61 9.27C6.69 9.24 6.86 9.18 6.97 9.12C7.08 9.07 7.24 9 7.33 8.98C7.41 8.96 7.57 8.9 7.66 8.85C7.76 8.8 8.03 8.69 8.26 8.62C8.49 8.55 8.76 8.44 8.86 8.39C8.95 8.34 9.11 8.28 9.19 8.26C9.28 8.24 9.45 8.17 9.55 8.12C9.66 8.06 9.83 8 9.91 7.97C10 7.95 10.15 7.89 10.25 7.84C10.35 7.79 10.71 7.66 11.07 7.54C11.42 7.43 11.78 7.29 11.88 7.24C11.98 7.19 12.13 7.13 12.22 7.11C12.3 7.09 12.47 7.02 12.58 6.97C12.69 6.91 12.85 6.85 12.94 6.82C13.02 6.8 13.18 6.74 13.27 6.69C13.37 6.64 13.64 6.54 13.87 6.46C14.1 6.39 14.37 6.29 14.47 6.24C14.56 6.19 14.72 6.13 14.8 6.1C14.89 6.08 15.05 6.02 15.14 5.97C15.24 5.92 15.51 5.82 15.74 5.74C15.97 5.67 16.24 5.57 16.34 5.52C16.43 5.47 16.59 5.41 16.67 5.38C16.76 5.36 16.92 5.3 17.01 5.25C17.11 5.2 17.38 5.1 17.61 5.02C17.84 4.95 18.1 4.85 18.18 4.81C18.27 4.76 18.53 4.67 18.76 4.59C18.99 4.52 19.26 4.42 19.36 4.37C19.45 4.32 19.61 4.26 19.69 4.23C19.78 4.21 19.95 4.14 20.05 4.09C20.16 4.03 20.33 3.97 20.41 3.95C20.5 3.92 20.66 3.86 20.77 3.8C20.88 3.75 21.05 3.68 21.13 3.66C21.35 3.6 21.55 3.49 21.58 3.43C21.61 3.33 22.23 3.35 22.26 3.44C22.27 3.48 22.33 3.54 22.39 3.58L22.5 3.64L22.5 4.16C22.5 4.62 22.49 4.68 22.43 4.76C22.38 4.82 22.36 4.91 22.36 5.01C22.36 5.1 22.32 5.26 22.28 5.37C22.24 5.5 22.21 5.67 22.21 5.82C22.21 5.98 22.19 6.13 22.14 6.25C22.1 6.35 22.07 6.51 22.07 6.61C22.07 6.7 22.04 6.87 22 6.97C21.96 7.07 21.92 7.23 21.92 7.33C21.92 7.42 21.89 7.58 21.85 7.68C21.81 7.79 21.78 7.95 21.78 8.04C21.78 8.14 21.75 8.3 21.71 8.4C21.67 8.5 21.64 8.67 21.64 8.76C21.64 8.86 21.6 9.02 21.57 9.12C21.52 9.24 21.49 9.39 21.49 9.55C21.49 9.72 21.47 9.87 21.42 9.99C21.38 10.09 21.35 10.22 21.35 10.27C21.35 10.33 21.32 10.46 21.28 10.56C21.24 10.66 21.21 10.82 21.21 10.92C21.21 11.02 21.17 11.18 21.13 11.28C21.09 11.38 21.06 11.54 21.06 11.64C21.06 11.74 21.03 11.9 20.99 12C20.95 12.1 20.92 12.26 20.92 12.36C20.92 12.46 20.89 12.62 20.85 12.72C20.81 12.82 20.77 12.98 20.77 13.08C20.77 13.18 20.74 13.34 20.7 13.44C20.66 13.54 20.63 13.7 20.63 13.8C20.63 13.9 20.6 14.06 20.56 14.16C20.52 14.26 20.49 14.42 20.49 14.52C20.49 14.61 20.45 14.78 20.41 14.88C20.37 14.98 20.34 15.11 20.34 15.16C20.34 15.22 20.31 15.35 20.27 15.45C20.23 15.55 20.2 15.71 20.2 15.81C20.2 15.91 20.17 16.07 20.13 16.17C20.09 16.27 20.05 16.43 20.05 16.53C20.05 16.63 20.02 16.79 19.98 16.89C19.94 16.99 19.91 17.15 19.91 17.25C19.91 17.35 19.88 17.51 19.84 17.61C19.8 17.71 19.77 17.87 19.77 17.97C19.77 18.07 19.73 18.23 19.7 18.33C19.66 18.43 19.62 18.59 19.62 18.69C19.62 18.79 19.59 18.95 19.55 19.05C19.51 19.15 19.48 19.31 19.48 19.41C19.48 19.5 19.45 19.67 19.41 19.77C19.37 19.87 19.34 20 19.34 20.07C19.34 20.15 19.29 20.25 19.21 20.37C19.14 20.47 19.08 20.57 19.08 20.59C19.08 20.65 18.29 20.64 18.27 20.58Z"/></symbol>
@@ -627,9 +672,9 @@ footer{border-top:1px solid var(--line);color:var(--muted);padding:34px 0 40px;f
     <a href="#news" data-s="news">Новости</a>
     <a href="#online" data-s="online">Онлайн</a>
     <a href="#top" data-s="top">Топ</a>
-    <a href="#clans" data-s="clans">Кланы</a>
-    <a href="#tournaments" data-s="tournaments">Турниры</a>
     <a href="#stats" data-s="stats">Статистика</a>
+    <a href="#clans" data-s="clans">Кланы</a>
+    <a href="#rules" data-s="rules">Правила</a>
     <a href="#me" data-s="me" class="me"><svg class="ic"><use href="#i-user"/></svg><span id="navMe">Войти</span></a>
   </nav>
 </div></header>
@@ -741,7 +786,7 @@ footer{border-top:1px solid var(--line);color:var(--muted);padding:34px 0 40px;f
         <a class="btn" data-link="launcherUrl" href="https://github.com/Pigeo-Studios/Pwpfiles/releases/latest"><svg class="ic"><use href="#i-dl"/></svg>Скачать лаунчер</a></li>
       <li class="step reveal d2"><span class="n">03</span><span class="ico"><svg class="ic"><use href="#i-play"/></svg></span>
         <h3>«Играть»</h3><p>Войди в лаунчере своим ником и паролем и нажми «Играть». Сервер подключится сам. Открыт по вечерам — расписание на главной.</p>
-        <a class="btn" href="#home"><svg class="ic"><use href="#i-clock"/></svg>Открыт ли сейчас</a></li>
+        <a class="btn" href="#front"><svg class="ic"><use href="#i-clock"/></svg>Открыт ли сейчас</a></li>
       <li class="step reveal d3"><span class="n">04</span><span class="ico"><svg class="ic"><use href="#i-vote"/></svg></span>
         <h3>Лобби</h3><p>Голосование: карта → режим → стороны. Матч-сервер поднимется сам и перенесёт всех. Мало народу — разминка, с 6 игроков — бой.</p>
         <a class="btn" href="#start-fight"><svg class="ic"><use href="#i-arrow"/></svg>Дальше — бой</a></li>
@@ -805,6 +850,7 @@ footer{border-top:1px solid var(--line);color:var(--muted);padding:34px 0 40px;f
   <!-- ===================== НОВОСТИ ===================== -->
   <section id="news" class="page">
     <div class="pagehead"><h1>Новости</h1><p class="lead">Обновления, события и тех. работы. Те же новости — в лаунчере, в игре, в Discord и Telegram.</p></div>
+    <div class="tabs" id="newsTabs" role="group" aria-label="Вид новостей"><button data-tag="" class="on">Все</button><button data-tag="update">Обновления</button><button data-tag="event">События</button><button data-tag="news">Новости</button><button data-tag="maintenance">Тех. работы</button></div>
     <div id="newsList" class="news"></div>
   </section>
 
@@ -812,20 +858,38 @@ footer{border-top:1px solid var(--line);color:var(--muted);padding:34px 0 40px;f
   <section id="online" class="page">
     <div class="pagehead"><h1>Онлайн</h1><p class="lead" id="onlineTotal">загрузка…</p></div>
     <div class="grid" id="servers"></div>
+    <div class="two sblock">
+      <div class="card br reveal"><div class="chead"><b>Скоро</b><span class="sp"></span><span class="muted small">МСК</span></div>
+        <div id="soonOnline"><span class="muted">загрузка…</span></div></div>
+      <div class="card br reveal d1"><div class="chead"><b>Последние бои</b><span class="sp"></span><a class="more" href="#match">Все бои <svg class="ic"><use href="#i-arrow"/></svg></a></div>
+        <div class="tbl"><table><thead><tr><th>Бой</th><th>Где</th><th>Итог</th></tr></thead><tbody id="onlineRecent"></tbody></table></div></div>
+    </div>
+    <div class="card br sblock reveal" id="health"><div class="chead"><b>Состояние серверов</b><span class="sp"></span>
+      <span class="muted small" id="healthCap">загрузка…</span></div>
+      <div class="hostbar" id="hostBox"></div>
+      <div class="srvgrid" id="srvBox"></div>
+      <p class="muted small hnote">TPS — тиков в секунду (норма 20; ниже 18 — просадка, ниже 15 — лаг). MSPT — мс на тик (норма до 50).
+        Стабильность — доля замеров за час с TPS ≥ 18. График — час: линия — минимум TPS за минуту, пунктир — память.</p></div>
   </section>
 
   <!-- ===================== КЛАНЫ ===================== -->
   <section id="clans" class="page">
     <div class="pagehead"><h1 id="clansTitle">Кланы</h1><p class="lead" id="clansLead">Рейтинг сезона — очки за последние 30 дней: матчи вдвоём и больше в одной команде и места в турнирах.
-      Клан создают и зовут в него в игре: «Меню PWP» → «Клан».</p></div>
+      Создать клан и позвать бойцов — в игре («Меню PWP» → «Клан») или в <a href="#me/clan">личном кабинете</a>.</p></div>
     <div id="clansList"><form class="row" id="cForm"><label class="sr" for="cQuery">Тег или название</label><input id="cQuery" placeholder="Тег или название" maxlength="24" autocomplete="off"><button class="btn acc">Найти</button></form>
-      <div class="tbl"><table><thead><tr><th>#</th><th>Клан</th><th>Бойцов</th><th>Очки сезона</th><th>Набор</th></tr></thead><tbody id="clansBody"></tbody></table></div></div>
+      <label class="chk" style="margin:0 0 12px;color:var(--muted)"><input type="checkbox" id="cOpen"> только с открытым набором</label>
+      <div class="tbl"><table><thead><tr><th>#</th><th>Клан</th><th>Ур.</th><th>ELO</th><th>Бойцов</th><th title="Очки сезона на активного бойца; лига — по числу активных">Рейтинг</th><th>Набор</th></tr></thead><tbody id="clansBody"></tbody></table></div></div>
     <div id="clanOut"></div>
   </section>
 
   <section id="tournaments" class="page">
     <div class="pagehead"><h1 id="tourTitle">Турниры</h1><p class="lead" id="tourLead">Кубки кланов и сборных. Заявка и свой матч — в игре: «Меню PWP → Турниры». Сетка на странице турнира обновляется сама.</p></div>
-    <div id="tourList"><div class="tbl"><table><thead><tr><th>Турнир</th><th>Статус</th><th>Формат</th><th>Команд</th><th>Старт</th><th>Чемпион</th></tr></thead><tbody id="tourBody"></tbody></table></div></div>
+    <div id="tourList"><div class="tbl"><table><thead><tr><th>Турнир</th><th>Статус</th><th>Формат</th><th>Команд</th><th>Старт</th><th>Чемпион</th></tr></thead><tbody id="tourBody"></tbody></table></div>
+      <div class="grid3 sblock">
+        <div class="card"><h3>Кто играет</h3><p class="muted">Кланы и сборные. Нет клана — найди в <a href="#clans">рейтинге кланов</a> тот, где открыт набор, или собери свой.</p></div>
+        <div class="card"><h3>Как попасть</h3><p class="muted">Заявку подаёт глава клана в игре: <kbd class="sm">Esc</kbd> → «Меню PWP» → «Турниры». Сетка здесь обновляется сама.</p></div>
+        <div class="card"><h3>Что даёт</h3><p class="muted">Места в турнире — очки сезона клана и награды. Анонсы — в <a href="#news">новостях</a>, в блоке «Скоро» и в боте.</p></div>
+      </div></div>
     <div id="tourOut"></div>
   </section>
 
@@ -847,15 +911,10 @@ footer{border-top:1px solid var(--line);color:var(--muted);padding:34px 0 40px;f
       <div class="tabs" id="statDays" role="tablist" aria-label="Период"><button data-days="7">7 дней</button><button data-days="30" class="on">30 дней</button></div></div>
 
     <div class="sumband reveal" id="sumBand"></div>
-    <div class="intel reveal" id="intel"><span class="tag">ФАКТЫ</span><span class="txt" id="intelText" aria-live="polite"></span>
+    <div class="card br sblock reveal"><div class="chead"><b>Лучшие за период</b><span class="sp"></span><a class="more" id="statTopMore" href="#top/30">Весь топ <svg class="ic"><use href="#i-arrow"/></svg></a></div>
+      <div class="tbl"><table><thead><tr><th>#</th><th>Игрок</th><th>Очки</th><th>K/D</th><th>Подъёмы</th><th>Захваты</th><th>Бои</th></tr></thead><tbody id="statTop"></tbody></table></div></div>
+    <div class="intel reveal" id="intel"><span class="tag">ФАКТЫ</span><span class="txt" id="intelText"></span>
       <button class="btn sm ghost" id="intelNext" aria-label="Следующий факт">ещё</button></div>
-
-    <div class="card br sblock reveal" id="health"><div class="chead"><b>Состояние серверов</b><span class="sp"></span>
-      <span class="muted small" id="healthCap">загрузка…</span></div>
-      <div class="hostbar" id="hostBox"></div>
-      <div class="srvgrid" id="srvBox"></div>
-      <p class="muted small hnote">TPS — тиков в секунду (норма 20; ниже 18 — просадка, ниже 15 — лаг). MSPT — мс на тик (норма до 50).
-        Стабильность — доля замеров за час с TPS ≥ 18. График — час: линия — минимум TPS за минуту, пунктир — память.</p></div>
 
     <div class="card br sblock reveal"><div class="chead"><b>Активность по дням</b><span class="sp"></span>
       <span class="legend"><i class="lg-m"></i>бои <i class="lg-p"></i>бойцы</span></div>
@@ -917,7 +976,7 @@ footer{border-top:1px solid var(--line);color:var(--muted);padding:34px 0 40px;f
     <div class="pagehead"><h1>Правила</h1><p class="lead">Основные правила сервера.</p></div>
     <ol class="rules reveal">
       <li><b>Уважай игроков</b><span>Без оскорблений, травли и угроз — в чате, голосе, никах. Чат проходит фильтр и антиспам.</span></li>
-      <li><b>Без читов</b><span>Вход только через лаунчер PWP: лишний или изменённый мод не пустит в игру. Баг, дающий преимущество, — сообщи модераторам.</span></li>
+      <li><b>Без читов</b><span>Играй через лаунчер PWP. Читы, лишние и изменённые моды запрещены — античит их ищет. Баг, дающий преимущество, — сообщи модераторам.</span></li>
       <li><b>Играй за команду</b><span>Слушай лидера отряда, не саботируй. Взял роль или технику — используй для команды.</span></li>
       <li><b>Не убивай своих</b><span>Тимкиллы считаются автоматически: 5 за матч — 5 минут в мейне и жалоба модераторам, 8 — временный бан.</span></li>
       <li><b>Не стой AFK</b><span>Без движения 10 минут — кик, за минуту предупредим. В разминке не кикает.</span></li>
@@ -925,6 +984,26 @@ footer{border-top:1px solid var(--line);color:var(--muted);padding:34px 0 40px;f
       <li><b>Видишь нарушителя — жалуйся</b><span>В игре: <kbd class="sm">Esc</kbd> → «Меню PWP» → «Жалоба». Модераторы видят жалобы со всех серверов.</span></li>
     </ol>
     <div class="note">Полные правила с наказаниями и порядком обжалования — скоро. Не согласен с наказанием — напиши в Discord, канал апелляций. <a href="#bans">Банлист</a></div>
+  </section>
+
+  <!-- ===================== ПОДДЕРЖАТЬ (docs/SUPPORT.md) ===================== -->
+  <section id="support" class="page">
+    <div class="pagehead"><h1>Поддержать PWP</h1><p class="lead">Сервер живёт на взносы игроков. Скинулся — сервер работает для всех, а тебе спасибо: значок, эффекты в лобби и место в очереди. Силы в бою это не даёт.</p></div>
+    <div class="card reveal" id="supGoalBox">
+      <h3>Сбор на сервер в этом месяце</h3>
+      <div class="season" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:8px"><span id="supGoalText" class="muted">загрузка…</span><span class="bar" style="min-width:200px"><i id="supGoalFill" style="width:0"></i></span></div>
+      <p class="muted" id="supGoalNote" style="margin-top:10px" hidden>Цель закрыта — каждый, кто сыграл в этом месяце, получает титул «Держим сервер».</p>
+      <a class="btn" data-link="supportUrl" href="#" hidden style="margin-top:6px">Поддержать</a>
+      <p class="muted small" id="supNoUrl" hidden>Способ перевода скоро появится — объявим в новостях и каналах PWP.</p>
+    </div>
+    <div class="grid3 reveal" style="margin-top:14px">
+      <div class="card"><h3>Союзник</h3><ul class="muted"><li>Значок у ника в игре и на сайте</li><li>Место в очереди сразу за модераторами</li><li>Дымовой след в лобби</li><li>Титулы за стаж поддержки</li></ul></div>
+      <div class="card"><h3>Ветеран</h3><ul class="muted"><li>Всё, что у Союзника</li><li>Полёт в лобби</li><li>Цветной сигнальный шлейф в полёте</li></ul></div>
+      <div class="card"><h3>Гвардия</h3><ul class="muted"><li>Всё, что у Ветерана</li><li>Крылья в лобби: машут в полёте, складываются на земле</li><li>Латунный шлейф и искры при взлёте</li></ul></div>
+    </div>
+    <div class="note">Эффекты — только в лобби. В бою все равны. Кому мешают чужие эффекты — «Настройки PWP» → «Эффекты поддержки в лобби».</div>
+    <div class="card reveal" style="margin-top:14px"><h3>Спасибо</h3><p class="muted" id="supCount"></p><div id="supWall" class="muted"></div>
+      <p class="muted" style="margin-top:10px">Попасть сюда — по желанию: личный кабинет → «Приватность».</p></div>
   </section>
 
   <!-- ===================== FAQ ===================== -->
@@ -935,16 +1014,32 @@ footer{border-top:1px solid var(--line);color:var(--muted);padding:34px 0 40px;f
 
   <!-- ===================== БАНЛИСТ ===================== -->
   <section id="bans" class="page">
-    <div class="pagehead"><h1>Банлист</h1><p class="lead">Активные баны. Не согласен — напиши в Discord, канал апелляций.</p></div>
+    <div class="pagehead"><h1>Банлист</h1><p class="lead">Активные баны. За что банят — в <a href="#rules">правилах</a>. Не согласен — напиши в Discord, канал апелляций.</p></div>
     <div class="tbl"><table><thead><tr><th>Игрок</th><th>Причина</th><th>С</th><th>До</th></tr></thead><tbody id="banBody"></tbody></table></div>
+  </section>
+
+  <!-- ===================== НЕТ ТАКОГО РАЗДЕЛА ===================== -->
+  <section id="lost" class="page">
+    <div class="pagehead"><h1>Связь потеряна</h1><p class="lead">Позывной <span class="mono" id="lostCode"></span> не отвечает: такого раздела на сайте нет. Возможно, ссылка устарела или в ней опечатка.</p></div>
+    <div class="card br"><h3>Куда дальше</h3>
+      <div class="cta" style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px"><a class="btn acc" href="#home">На главную</a><a class="btn ghost" href="#guides">Гайды</a><a class="btn ghost" href="#online">Онлайн</a><a class="btn ghost" href="#top">Топ</a></div>
+    </div>
+  </section>
+
+  <!-- ===================== БУНКЕР (тайник: находки на сайте) ===================== -->
+  <section id="bunker" class="page">
+    <div class="pagehead"><h1>Бункер штаба</h1><p class="lead">Сюда добираются те, кто смотрит внимательнее остальных. Здесь — твои находки на сайте. Они хранятся только в этом браузере.</p></div>
+    <div class="card br"><h3 id="bunkerCount"></h3><div class="fsec" id="bunkerList"></div></div>
   </section>
 </main>
 
 <footer><div class="wrap foot">
   <div><a class="logo" href="#home" style="font-size:20px">P<span>W</span>P</a>
-    <small>Pigeo Studios · неофициальный проект, не связан с Mojang и Microsoft</small></div>
+    <small>Pigeo Studios · неофициальный проект, не связан с Mojang и Microsoft</small>
+    <button class="fquiet" id="funQuiet" type="button" aria-pressed="false">Тихий режим: выкл</button>
+    <div class="fsector" id="funSector" hidden>Сектор обнаружен. <a href="#bunker">Вход в бункер →</a></div></div>
   <div class="links">
-    <a href="#start">Как начать</a><a href="#guides">Гайды</a><a href="#faq">FAQ</a><a href="#rules">Правила</a><a href="#bans">Банлист</a>
+    <a href="#start">Как начать</a><a href="#guides">Гайды</a><a href="#faq">FAQ</a><a href="#rules">Правила</a><a href="#bans">Банлист</a><a href="#support">Поддержать</a>
     <a data-link="discordUrl" href="#" hidden>Discord</a><a data-link="telegramUrl" href="#" hidden>Telegram</a>
     <a data-link="launcherUrl" href="https://github.com/Pigeo-Studios/Pwpfiles/releases/latest">Лаунчер</a>
   </div>
@@ -955,9 +1050,16 @@ footer{border-top:1px solid var(--line);color:var(--muted);padding:34px 0 40px;f
 const $ = id => document.getElementById(id);
 // lastFail: 'net' — нет связи с сервером, 'http' — сервер ответил ошибкой (жив, упал один запрос)
 let lastFail = null;
+// зависший сервер не должен держать «загрузка…» вечно — через 15 с запрос считается сбоем связи
+const timeoutSignal = () => (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) ? AbortSignal.timeout(15000) : undefined;
+// поколение загрузчика: поздний ответ прошлого вызова не рисуем поверх свежего (быстрые клики, смена страницы)
+const GEN = {};
+const fresh = key => { const g = GEN[key] = (GEN[key] || 0) + 1; return () => GEN[key] === g; };
+// кривой %-код в адресе (#player/%) не должен ронять весь скрипт
+const safeDec = s => { try { return decodeURIComponent(s); } catch (e) { return String(s); } };
 const api = async p => {
   let r;
-  try { r = await fetch('/api/v1/public/' + p); } catch (e) { lastFail = 'net'; return null; }
+  try { r = await fetch('/api/v1/public/' + p, {signal: timeoutSignal()}); } catch (e) { lastFail = 'net'; return null; }
   try { const j = await r.json(); if (j && j.success) return j.data; } catch (e) { /* не JSON — ошибка сервера */ }
   lastFail = 'http'; return null;
 };
@@ -965,11 +1067,13 @@ const api = async p => {
 const downText = () => lastFail === 'http' ? 'Не удалось загрузить — обнови страницу чуть позже' : 'Сервер недоступен';
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = String(text); if (cls) e.className = cls; return e; };
 const date = ms => ms ? new Date(ms).toLocaleDateString('ru-RU') : 'навсегда';
+// ступени «Поддержки PWP» (docs/SUPPORT.md) — выше всех вызовов: профиль и кабинет рисуются при первом route()
+const SUPPORT_TIERS = {1: 'Союзник', 2: 'Ветеран', 3: 'Гвардия'};
 const REDUCED = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const MODES = {aas: 'Наступление', raas: 'RAAS', invasion: 'Вторжение', skirmish: 'Стычка', micro: 'Плацдарм', warmup: 'Разминка', training: 'Стрельбище'};
 const ROLES = {rifleman: 'Стрелок', medic: 'Медик', officer: 'Офицер', squadleader: 'Офицер', lat: 'Лёгкий ПТ', hat: 'Тяжёлый ПТ', lmg: 'Пулемётчик', hmg: 'Тяжёлый пулемётчик', grenadier: 'Гренадёр', marksman: 'Марксман', sniper: 'Снайпер', sapper: 'Сапёр', scout: 'Разведчик', assault: 'Штурмовик', antiair: 'ПВО', droneoperator: 'Оператор дронов', mechanic: 'Механик', mechanicofficer: 'Командир экипажа', pilot: 'Пилот', pilotofficer: 'Командир пилотов'};
 // имена карт — как gui.pwpwarfare.map.name.<id> в игре; неизвестная — id с заглавной
-const MAPS = {takmachka: 'Такмачка'};
+const MAPS = {takmachka: 'Такмачка', krutoy_yar: 'Крутой Яр', zarechye: 'Заречье', novoselki: 'Новосёлки'};
 const mapName = m => { const k = String(m || '').toLowerCase(); return MAPS[k] || (!k || k === '?' ? '—' : k.charAt(0).toUpperCase() + k.slice(1)); };
 const modeName = m => MODES[String(m || '').toLowerCase()] || m || '';
 const roleName = r => ROLES[String(r || '').toLowerCase().replace(/[^a-z]/g, '')] || r || '—';
@@ -1096,7 +1200,7 @@ function radarInit() {
     clearTimeout(radarClickTimer); radarClickTimer = setTimeout(() => { radarClicks = 0; }, 1500);
     if (++radarClicks < 5) return;
     radarClicks = 0; r.classList.add('creeper');
-    toast('Радар засёк крипера. Без паники: он просто хочет обняться.');
+    toast('Радар засёк крипера. Без паники: он просто хочет обняться.'); funFound('creeper');
     setTimeout(() => r.classList.remove('creeper'), 4000);
   });
   radarBlips(3);
@@ -1123,6 +1227,20 @@ const setMenu = open => { nav.classList.toggle('open', open); burger.setAttribut
 burger.onclick = () => setMenu(!nav.classList.contains('open'));
 document.addEventListener('keydown', e => { if (e.key === 'Escape') setMenu(false); });
 
+// соседние разделы: связанные страницы — в один клик, строкой под заголовком; подстраница подсвечивает пункт меню родителя
+const SUBNAV = [
+  [['online', 'Онлайн'], ['match', 'Бои'], ['stats', 'Статистика'], ['top', 'Топ']],
+  [['clans', 'Кланы'], ['tournaments', 'Турниры']],
+  [['rules', 'Правила'], ['faq', 'Вопросы'], ['bans', 'Банлист'], ['support', 'Поддержать']],
+  [['start', 'Как начать'], ['guides', 'Гайды']]
+];
+const NAV_PARENT = {match: 'stats', tournaments: 'clans', faq: 'rules', bans: 'rules', support: 'rules', player: 'top'};
+for (const group of SUBNAV) for (const [id] of group) {
+  const head = document.querySelector('#' + id + ' .pagehead'); if (!head) continue;
+  const nav = el('div', null, 'subnav'); nav.setAttribute('role', 'navigation'); nav.setAttribute('aria-label', 'Соседние разделы');
+  for (const [to, label] of group) { const a = el('a', label); a.href = '#' + to; if (to === id) { a.className = 'on'; a.setAttribute('aria-current', 'page'); } nav.append(a); }
+  head.append(nav);
+}
 // разделы по якорю: #раздел, #player/<ник>, #start-fight (якорь внутри раздела «Как начать»)
 let current = '';
 const TITLE = document.title;
@@ -1132,27 +1250,33 @@ function show(hash) {
   let anchor = null;
   const target = name && document.getElementById(name);
   if (target && !target.classList.contains('page')) { anchor = target; const sec = target.closest('section.page'); name = sec ? sec.id : 'home'; }
-  if (!document.getElementById(name) || !document.getElementById(name).classList.contains('page')) name = 'home';
+  if (!document.getElementById(name) || !document.getElementById(name).classList.contains('page')) {
+    // неизвестный раздел — не молча на главную, а «Связь потеряна» с адресом, который не открылся
+    if (name) { $('lostCode').textContent = '#' + safeDec(String(hash)).slice(0, 40); name = 'lost'; } else name = 'home';
+  }
   const changed = name !== current; current = name;
   document.title = TITLE; // страница гайда или матча поставит свой
   document.querySelectorAll('section.page').forEach(s => s.classList.toggle('on', s.id === name));
-  document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('on', a.dataset.s === name));
+  document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('on', a.dataset.s === (NAV_PARENT[name] || name)));
   setMenu(false);
-  if (name === 'news') loadNews($('newsList'), 20, false, arg ? Number(arg) || 0 : 0);
-  if (name === 'guides') loadGuide(arg ? decodeURIComponent(arg) : '');
+  if (name === 'news') loadNews($('newsList'), 40, false, arg ? Number(arg) || 0 : 0);
+  if (name === 'guides') loadGuide(arg ? safeDec(arg) : '');
   if (name === 'match') loadMatch(arg ? Number(arg) || 0 : 0);
-  if (name === 'online') loadOnline();
-  if (name === 'top') loadTop(currentBy, topDays);
-  if (name === 'clans') { if (arg) loadClan(decodeURIComponent(arg)); else loadClans(''); }
+  if (name === 'online') { loadOnline(); loadHealth(); loadMatchList('onlineRecent', 15); }
+  if (name === 'top') loadTop(currentBy, arg !== undefined && arg !== '' ? Number(arg) || 0 : topDays);
+  if (name === 'clans') { if (arg) loadClan(safeDec(arg)); else loadClans(''); }
   tourId = name === 'tournaments' && arg ? Number(arg) || 0 : 0;
   if (name === 'tournaments') { if (tourId) loadTournament(tourId); else loadTournaments(); }
   if (name === 'bans') loadBans();
-  if (name === 'stats') { loadStats(statDays); loadHealth(); }
+  if (name === 'support') loadSupport();
+  if (name === 'stats') loadStats(statDays);
   if (name === 'player') {
-    const nick = arg ? decodeURIComponent(arg) : getMe();
+    const nick = arg ? safeDec(arg) : getMe();
     if (nick) { $('pNick').value = nick; findPlayer(nick); }
   }
   if (name === 'me') showMe(arg === 'community' && sub ? arg + '/' + sub : arg || '');
+  if (name === 'lost') funFound('lost');
+  if (name === 'bunker') { funFound('bunker'); renderBunker(); funStatic(.5); }
   reveal($(name));
   const behavior = REDUCED ? 'auto' : 'smooth';
   if (anchor) requestAnimationFrame(() => anchor.scrollIntoView({behavior, block: 'start'}));
@@ -1193,13 +1317,25 @@ function newsBody(body) {
   flushP(); flushL();
   return box;
 }
+let newsTag = '';
+$('newsTabs').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  newsTag = b.dataset.tag;
+  $('newsTabs').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+  loadNews($('newsList'), 40, false, 0);
+};
 async function loadNews(box, limit, compact, focus) {
+  const ok = fresh('news:' + box.id);
   const d = await api('news?limit=' + limit);
+  if (!ok()) return;
   box.replaceChildren();
   if (!d) { box.append(failBox(() => loadNews(box, limit, compact, focus))); return; }
   if (!d.length) { box.append(el('div', 'Новостей пока нет — анонсы и обновления появятся здесь, в Discord и Telegram.', 'empty')); return; }
+  let shown = 0;
   for (const n of d) {
     const tag = TAGS[n.tag] ? n.tag : 'news';
+    if (!compact && newsTag && tag !== newsTag) continue;
+    shown++;
     const a = el('article', null, tag + (n.pinned ? ' pin' : ''));
     const head = el('div');
     if (Date.now() - n.createdAt < 3 * 86400000) head.append(el('span', 'новое', 'new'));
@@ -1215,6 +1351,7 @@ async function loadNews(box, limit, compact, focus) {
     }
     box.append(a);
   }
+  if (!shown) box.append(el('div', 'Таких новостей пока нет.', 'empty'));
   if (focus) {
     const t = document.getElementById('news-' + focus);
     if (t) { t.classList.add('hl'); requestAnimationFrame(() => t.scrollIntoView({behavior: REDUCED ? 'auto' : 'smooth', block: 'start'})); }
@@ -1237,6 +1374,7 @@ const SEASON_PHASE = {teaser: 'скоро', live: 'идёт', break: 'перер
 async function loadSeason() {
   const box = $('season'), d = await api('season');
   const ev = d && d.event;
+  seasonSnow = !!(ev && ev.phase === 'live' && ev.theme && ev.theme.particles === 'snow'); funSnowApply();
   if (!ev || !SEASON_PHASE[ev.phase]) { box.hidden = true; return; }
   box.replaceChildren();
   if (/^#[0-9a-fA-F]{6}$/.test((ev.theme && ev.theme.accent) || '')) box.style.setProperty('--season', ev.theme.accent);
@@ -1258,7 +1396,7 @@ async function loadSeason() {
 let siteLinks = null;
 async function loadSite() {
   const s = await api('site');
-  if (!s) return;
+  if (!s) { loadSoon(); return; }
   document.querySelectorAll('[data-link]').forEach(a => {
     let url = s[a.dataset.link] || '';
     if (!url && a.dataset.fallback && s[a.dataset.fallback]) {
@@ -1269,7 +1407,8 @@ async function loadSite() {
     else if (a.dataset.default) { a.href = a.dataset.default; a.removeAttribute('target'); a.hidden = false; }
     else if (a.dataset.link !== 'launcherUrl') a.hidden = true;
   });
-  siteLinks = s;
+  siteLinks = s; setNavMe();
+  $('supNoUrl').hidden = /^https?:\/\//.test(s.supportUrl || '');
   if (s.schedule) $('schedText').textContent = s.schedule;
   loadSoon();
 }
@@ -1298,6 +1437,7 @@ function renderHeroStatus() {
     const g = sd && sd.goal;
     rest = ' · ' + players(online) + ' в сети' + (g && g.kind !== 'NONE' && g.need > 0 ? ' · до боя не хватает ' + players(g.need) : ' — заходи!');
   } else rest = ' · ' + ($('schedText').textContent || SCHEDULE);
+  if (new Date().getHours() < 5) rest += ' · ночная вахта';
   box.append(dot, b, el('span', rest));
 }
 function renderFront() {
@@ -1379,8 +1519,10 @@ const placeCell = n => { const td = el('td'); td.append(el('span', n, 'place' + 
 function emptyRow(body, text, cols) { const tr = el('tr'); const td = el('td', text, 'muted'); td.colSpan = cols; tr.append(td); body.append(tr); }
 
 async function loadHomeTop() {
-  const body = $('homeTop'); body.replaceChildren();
+  const ok = fresh('homeTop'), body = $('homeTop');
   const d = await api('top?by=kills&limit=5');
+  if (!ok()) return;
+  body.replaceChildren();
   if (!d || !d.length) { emptyRow(body, d ? 'Пока пусто.' : downText(), 5); return; }
   for (const p of d) {
     const tr = el('tr'); const name = el('td'); name.append(playerLink(p.nickname));
@@ -1858,7 +2000,9 @@ async function loadStats(days) {
   const changedDays = days !== statDays;
   statDays = days;
   document.querySelectorAll('#statDays button').forEach(b => b.classList.toggle('on', Number(b.dataset.days) === days));
+  const ok = fresh('stats');
   const d = await api('stats?days=' + days);
+  if (!ok()) return; // пока шёл ответ, выбрали другой период
   if (!d) { $('statsNote').textContent = 'Статистика недоступна: сервер не отвечает.'; return; }
   const key = days + JSON.stringify(Object.assign({}, d, {online: 0, peak: 0}));
   if (key === statsKey) return; // ничего не изменилось — графики не перерисовываем
@@ -1882,8 +2026,21 @@ async function loadStats(days) {
   drawRecords(d.records);
   drawRecent(d.recent);
   drawAllTime(d);
+  loadStatTop(days);
   intelFacts = buildIntel(d); if (changedDays || !intelTimer) intelIdx = 0;
   typeIntel();
+}
+async function loadStatTop(days) {
+  const ok = fresh('statTop'), body = $('statTop');
+  const d = await api('leaders?days=' + days + '&by=score&limit=5');
+  if (!ok()) return;
+  body.replaceChildren(); $('statTopMore').href = '#top/' + days;
+  if (!d || !d.length) { emptyRow(body, d ? 'За период боёв нет' : downText(), 7); return; }
+  for (const p of d) {
+    const tr = el('tr'); const name = el('td'); name.append(playerLink(p.nickname));
+    tr.append(placeCell(p.place), name, el('td', fmt(p.score), 'num on'), el('td', Number(p.kd).toFixed(2), 'num'), el('td', fmt(p.revives), 'num'), el('td', fmt(p.captures), 'num'), el('td', fmt(p.matches), 'num'));
+    body.append(tr);
+  }
 }
 $('statDays').onclick = e => { if (e.target.dataset.days) loadStats(Number(e.target.dataset.days)); };
 
@@ -1902,16 +2059,22 @@ async function loadTop(by, days) {
   const legacy = topDays === 0 && ['kd', 'kills', 'wins', 'playtime'].includes(by);
   const cols = legacy ? TOP_COLS.all : TOP_COLS.period;
   const hr = el('tr'); for (const [t] of cols) hr.append(el('th', t)); $('topHead').replaceChildren(hr);
-  const body = $('topBody'); body.replaceChildren();
+  const ok = fresh('top'), body = $('topBody'); body.replaceChildren();
   const d = await api(legacy ? 'top?by=' + by + '&limit=50' : 'leaders?days=' + topDays + '&by=' + by + '&limit=50');
+  if (!ok()) return;
+  body.replaceChildren();
   if (!d) { const tr = el('tr'), td = el('td'); td.colSpan = cols.length; td.append(failBox(() => loadTop(by, topDays))); tr.append(td); body.append(tr); return; }
   if (!d.length) { emptyRow(body, topDays ? 'За этот период боёв нет.' : 'Пока пусто.', cols.length); return; }
+  const me = getMe() && getMe().toLowerCase();
+  let meFound = false;
   for (const p of d) {
     const tr = el('tr'); const name = el('td'); name.append(playerLink(p.nickname));
+    if (me && String(p.nickname).toLowerCase() === me) { tr.className = 'me'; meFound = true; }
     tr.append(placeCell(p.place), name);
     for (const [, k] of cols.slice(2)) tr.append(el('td', k === 'kd' ? Number(p.kd).toFixed(2) : fmt(p[k]), 'num' + (k === by ? ' on' : '')));
     body.append(tr);
   }
+  if (me && !meFound) { const tr = el('tr'); const td = el('td', null, 'muted'); td.colSpan = cols.length; const a = el('a', 'свой профиль'); a.href = '#player/' + encodeURIComponent(getMe()); td.append('Вас в этом списке нет — свои цифры смотри в разделе «', a, '».'); tr.append(td); body.append(tr); }
 }
 
 // кланы (docs/SOCIAL_PLAN.md §2): рейтинг сезона и страница клана #clans/<ТЕГ> — без uuid, только ники
@@ -1923,29 +2086,75 @@ const CLAN_ROSTER_WORD = {ALL: 'состав видят все', CIRCLE: 'сос
 function clanLink(tag, name) { const a = el('a', '[' + tag + '] ' + (name || '')); a.href = '#clans/' + encodeURIComponent(tag); return a; }
 async function loadClans(q) {
   $('clansList').hidden = false; $('clanOut').replaceChildren(); $('clansTitle').textContent = 'Кланы'; $('clansLead').hidden = false;
-  const body = $('clansBody'); body.replaceChildren();
+  const ok = fresh('clans'), body = $('clansBody'); body.replaceChildren();
   const d = await api('clans' + (q ? '?q=' + encodeURIComponent(q) : ''));
-  if (!d || !d.length) { emptyRow(body, d ? (q ? 'Ничего не нашлось' : 'Кланов пока нет — создай первый в игре') : downText(), 5); return; }
-  for (const c of d) {
-    const tr = el('tr'); const nm = el('td'); nm.append(clanLink(c.tag, c.name));
-    tr.append(placeCell(c.place), nm, el('td', c.members, 'num'), el('td', fmt(c.points), 'num'), el('td', c.recruiting ? 'открыт' : '—'));
+  if (!ok()) return;
+  body.replaceChildren();
+  if (!d || !d.length) { emptyRow(body, d ? (q ? 'Ничего не нашлось' : 'Кланов пока нет — создай первый в игре или в личном кабинете') : downText(), 7); return; }
+  await loadClanLook();
+  if (!ok()) return;
+  const rows = $('cOpen') && $('cOpen').checked ? d.filter(c => c.recruiting) : d;
+  if (!rows.length) { emptyRow(body, 'С открытым набором кланов нет — попроси приглашение у знакомого клана', 7); return; }
+  for (const c of rows) {
+    const tr = el('tr'); const nm = el('td'); nm.className = 'cname';
+    nm.append(emblemEl(c.emblem, 22), tagEl(c.tag, c.tagStyle), el('span', ' ' + (c.name || '')));
+    const mine = ME && ME.clan === c.tag;
+    if (mine) tr.className = 'me';
+    tr.append(placeCell(c.place), nm, el('td', (c.level ?? 1) + (c.stars ? ' ' + '★'.repeat(c.stars) : ''), 'num'), el('td', c.elo ?? '—', 'num'), el('td', c.members + (c.maxMembers ? ' / ' + c.maxMembers : ''), 'num'),
+      el('td', fmt(c.rating ?? c.points) + (c.league ? ' · ' + (CLAN_LEAGUE[c.league] || c.league) : ''), 'num'), el('td', c.recruiting ? 'открыт' : '—', c.recruiting ? 'w' : 'muted'));
+    goRow(tr, '#clans/' + encodeURIComponent(c.tag));
     body.append(tr);
   }
 }
+// каталог вида кланов (цвета, рамки тега, формы герба): публичный — для всех; старый core — из кабинета
+async function loadClanLook() {
+  if (emblemEl.look) return;
+  if (!loadClanLook.p) loadClanLook.p = (async () => {
+    const d = await api('clan-look');
+    if (d) { emblemEl.look = d; return; }
+    if (ME) { const lk = await acc('me/clan/look?level=10'); if (lk.ok) emblemEl.look = lk.data; }
+  })().finally(() => { loadClanLook.p = null; });
+  await loadClanLook.p;
+}
 $('cForm').onsubmit = e => { e.preventDefault(); loadClans($('cQuery').value.trim()); };
+$('cOpen').onchange = () => loadClans($('cQuery').value.trim());
 async function loadClan(tag) {
   $('clansList').hidden = true; $('clansLead').hidden = true;
-  const out = $('clanOut'); out.replaceChildren();
+  const ok = fresh('clans'), out = $('clanOut'); out.replaceChildren();
   const c = await api('clan/' + encodeURIComponent(tag));
+  if (!ok()) return;
   const back = el('a', '← Все кланы'); back.href = '#clans'; back.className = 'more';
   if (!c) { $('clansTitle').textContent = 'Клан'; out.append(back, el('div', 'Клана [' + tag + '] нет или он распущен.', 'empty')); return; }
+  await loadClanLook();
+  if (!ok()) return;
   $('clansTitle').textContent = '[' + c.tag + '] ' + c.name;
+  document.title = '[' + c.tag + '] ' + c.name + ' — кланы PWP';
   const card = el('div', null, 'card br'); card.style.marginTop = '14px';
-  if (c.description) card.append(el('p', c.description));
-  const facts = el('p', null, 'muted');
-  facts.textContent = 'Бойцов: ' + c.memberCount + ' из ' + c.maxMembers + ' · очки сезона: ' + fmt(c.points) + ' · за матчи: ' + fmt(c.matchPoints)
-    + ' · за турниры: ' + fmt(c.tournamentPoints) + ' · набор ' + (c.recruiting ? 'открыт' : 'закрыт') + ' · с ' + date(c.createdAt);
-  card.append(facts);
+  const head = el('div', null, 'phead');
+  const h = el('h2'); h.append(tagEl(c.tag, c.tagStyle), document.createTextNode(' ' + c.name));
+  head.append(emblemEl(c.emblem, 64), h, el('span', null, 'sp'));
+  if (ME && ME.clan === c.tag) { const m = el('a', 'Управлять в кабинете', 'btn sm acc'); m.href = '#me/clan'; head.append(m); }
+  const share = el('button', 'Ссылка на клан', 'btn sm'); share.type = 'button';
+  share.onclick = () => copyLink(location.origin + '/#clans/' + encodeURIComponent(c.tag), 'Ссылка на клан'); head.append(share);
+  card.append(head);
+  const chips = el('div'); chips.style.marginTop = '8px';
+  chips.append(el('span', 'уровень ' + (c.level ?? 1), 'chip'), el('span', c.recruiting ? 'набор открыт' : 'набор закрыт', 'chip'), el('span', 'основан ' + date(c.createdAt), 'chip'));
+  if (c.frozen) chips.append(el('span', 'заморожен модераторами', 'chip red'));
+  card.append(chips);
+  if (c.description) { const p = el('p', c.description); p.style.marginTop = '12px'; card.append(p); }
+  if (c.levels !== false && c.nextLevelAt) {
+    const lv = el('div'); lv.style.margin = '14px 0 4px';
+    const span = Math.max(1, c.nextLevelAt - (c.levelStart || 0)), got = Math.max(0, (c.xp || 0) - (c.levelStart || 0));
+    lv.append(el('div', 'Уровень ' + (c.level ?? 1) + ' · опыт клана ' + fmt(c.xp || 0) + ' / ' + fmt(c.nextLevelAt) + ' — растёт за совместные бои и турниры', 'muted'));
+    const m = el('div', null, 'meter'); const mi = el('i'); m.append(mi); lv.append(m); card.append(lv);
+    fill(mi, Math.round(100 * Math.min(1, got / span)) + '%');
+  }
+  const tiles = el('div', null, 'tiles'); tiles.style.marginTop = '14px';
+  for (const [k, v] of [['Бойцов', c.memberCount + ' / ' + c.maxMembers], ['Очки сезона', fmt(c.points)], ['За бои', fmt(c.matchPoints)], ['За турниры', fmt(c.tournamentPoints)], ['ELO', c.elo ?? 1000]]) {
+    const tl = el('div', null, 'tile'); tl.append(el('div', k, 'k'), el('div', v, 'v')); tiles.append(tl);
+  }
+  card.append(tiles);
+  card.append(el('p', 'Очки сезона — за последние 30 дней: бои, где двое и больше бойцов клана в одной команде, и места в турнирах. По ним — место в рейтинге кланов.', 'muted small'));
   const t = el('div', null, 'tbl'); const tbl = el('table'); const th = el('thead'); const hr = el('tr');
   hr.append(el('th', 'Боец'), el('th', 'Роль'), el('th', 'В клане с')); th.append(hr);
   const tb = el('tbody');
@@ -1979,7 +2188,7 @@ async function loadClan(tag) {
     out.append(ap);
   }
   if (c.rosterHidden) out.append(Object.assign(el('div', 'Состав и журнал клан открыл только своим бойцам.', 'empty'), {style: 'margin-top:14px'}));
-  else out.append(t, hist);
+  else { const two = el('div', null, 'two'); two.style.marginTop = '14px'; const rc = el('div', null, 'card'); rc.append(el('h3', 'Состав'), t); hist.style.marginTop = '0'; two.append(rc, hist); out.append(two); }
   if ((c.tournaments || []).length) {
     const tr = el('div', null, 'card'); tr.style.marginTop = '14px'; tr.append(el('h3', 'Турниры'));
     const ul2 = el('ul');
@@ -2039,11 +2248,12 @@ function drawBracket(t, names) {
   if (gf) wrap.append(gf);
   return wrap;
 }
-async function loadTournament(id) {
+async function loadTournament(id, auto) {
   $('tourList').hidden = true; $('tourLead').hidden = true;
   const out = $('tourOut');
   const t = await api('tournament/' + id);
   if (tourId !== id) return; // ушли со страницы, пока грузилось
+  if (auto && !t) return; // автоопрос: разовый сбой — оставляем то, что уже на экране
   out.replaceChildren();
   const back = el('a', '← Все турниры'); back.href = '#tournaments'; back.className = 'more';
   if (!t) { $('tourTitle').textContent = 'Турнир'; out.append(back, el('div', 'Турнира нет или он ещё не объявлен.', 'empty')); return; }
@@ -2078,7 +2288,7 @@ async function loadTournament(id) {
   if (!(t.events || []).length) ul.append(el('li', 'пока пусто', 'muted'));
   ev.append(ul); out.append(ev);
 }
-setInterval(() => { if (current === 'tournaments' && tourId) loadTournament(tourId); }, 20000);
+setInterval(() => { if (current === 'tournaments' && tourId) loadTournament(tourId, true); }, 20000);
 
 const RESULT = {win: 'Победа', loss: 'Поражение', draw: 'Ничья'};
 // аватарка (волна 3): нашивка — картинка из текстур игры (GET /patch/<значок>.png), иначе первая буква ника
@@ -2090,7 +2300,9 @@ function avatarEl(code, nick) {
 async function findPlayer(nick) {
   const out = $('pOut'); out.replaceChildren();
   if (!/^[A-Za-z0-9_]{1,16}$/.test(nick)) { out.append(el('div', 'Ник — латиница, цифры и _, до 16 символов', 'empty')); out.firstChild.style.marginTop = '16px'; return; }
+  const ok = fresh('player');
   const p = await api('player/' + encodeURIComponent(nick));
+  if (!ok()) return;
   if (!p) { const e = el('div', 'Игрок «' + nick + '» не найден. Ник — как в игре; статистика появляется после первого матча.', 'empty'); e.style.marginTop = '16px'; out.append(e); return; }
   const card = el('div', null, 'card br'); card.style.marginTop = '18px'; card.style.animation = REDUCED ? '' : 'pageIn .4s var(--ease)';
   const head = el('div', null, 'phead');
@@ -2111,10 +2323,16 @@ async function findPlayer(nick) {
     head.append(add, dm);
   }
   head.append(meBtn, share); card.append(head);
-  if (p.title || p.patch || p.founder || p.verified) { const chips = el('div'); chips.style.marginTop = '8px'; if (p.verified) { const v = el('span', '✓ проверен', 'chip'); v.title = 'Аккаунт подтверждён в Telegram'; chips.append(v); } if (p.founder) chips.append(el('span', '★ Основатель', 'chip')); if (p.title) chips.append(el('span', p.title, 'chip')); if (p.patch) chips.append(el('span', 'нашивка: ' + p.patch, 'chip')); card.append(chips); }
+  if (p.title || p.patch || p.founder || p.verified || p.supporter) { const chips = el('div'); chips.style.marginTop = '8px'; if (p.verified) { const v = el('span', '✓ проверен', 'chip'); v.title = 'Аккаунт подтверждён в Telegram'; chips.append(v); } if (p.founder) chips.append(el('span', '★ Основатель', 'chip')); if (p.supporter) { const s = el('a', 'Поддерживает PWP · ' + (SUPPORT_TIERS[p.supporter] || ''), 'chip'); s.href = '#support'; chips.append(s); } if (p.title) chips.append(el('span', p.title, 'chip')); if (p.patch) chips.append(el('span', 'нашивка: ' + p.patch, 'chip')); card.append(chips); }
   if (p.banned) card.append(el('div', 'Заблокирован', 'red'));
   if (mine) { const pv = el('a', 'Приватность', 'btn sm'); pv.href = '#me/privacy'; meBtn.after(pv); }
-  const meta = el('div', 'Место в топе по K/D: ' + (p.rankKd > 0 ? p.rankKd : p.verified ? '—' : 'после подтверждения аккаунта') + (p.firstJoin ? ' · в игре с ' + new Date(String(p.firstJoin).replace(' ', 'T')).toLocaleDateString('ru-RU') : '') + (p.favoriteRole ? ' · любимая роль: ' + roleName(p.favoriteRole) : ''), 'muted');
+  const meta = el('div', null, 'muted');
+  const rank = el('a', 'место в топе по K/D: ' + (p.rankKd > 0 ? p.rankKd : p.verified ? '—' : 'после подтверждения аккаунта')); rank.href = '#top/0';
+  meta.append(rank);
+  if (p.firstJoin) meta.append(' · в игре с ' + new Date(String(p.firstJoin).replace(' ', 'T')).toLocaleDateString('ru-RU'));
+  if (p.lastJoin && !p.online) meta.append(' · был в игре ' + new Date(String(p.lastJoin).replace(' ', 'T')).toLocaleDateString('ru-RU'));
+  if (p.online) meta.append(' · ', el('span', 'сейчас в игре', 'w'));
+  if (p.favoriteRole && roleName(p.favoriteRole) !== '—') { const fr = el('a', roleName(p.favoriteRole)); fr.href = '#guides'; fr.onclick = e => { e.preventDefault(); location.hash = '#guides'; $('gQuery').value = roleName(p.favoriteRole); searchGuides(roleName(p.favoriteRole)); }; meta.append(' · любимая роль: ', fr); }
   meta.style.marginTop = '10px'; card.append(meta);
   // уровень с полосой
   const b2 = el('div'); b2.style.margin = '16px 0';
@@ -2132,8 +2350,17 @@ async function findPlayer(nick) {
   const items = [['K/D', Number(p.kd).toFixed(2), 'i-target'], ['У / С / П', kda, 'i-skull'], ['Подъёмы', p.revives, 'i-med'], ['Захваты', p.captures, 'i-flag'], ['Подвоз', p.suppliesDelivered ?? 0, 'i-truck'], ['Матчи', p.matches, 'i-swords'], ['Победы', p.wins, 'i-star'], ['Поражения', p.losses, 'i-scale'], ['Уничтожено техники', p.vehiclesDestroyed, 'i-box'], ['Часов в игре', p.playtimeHours, 'i-clock']];
   for (const [k, v, ic] of items) { const c = el('div', null, 'tile'); const i = svg('svg', {class: 'ic', 'aria-hidden': 'true'}); i.append(svg('use', {href: '#' + ic})); c.append(i, el('div', k, 'k'), el('div', v ?? 0, 'v')); st.append(c); }
   card.append(st);
+  const tp = p.teamPlay || {};
+  const team = [['ФОБов построено', tp.fobsBuilt], ['Ралли поставлено', tp.ralliesPlaced], ['Деплоев на мои точки', tp.spawnsOn], ['Защит точек', tp.defends], ['Перевозок', tp.transports], ['Помощь против техники', tp.vehicleAssists]];
+  if (team.some(([, v]) => v)) {
+    card.append(el('h2', 'Командная игра', 'psec'));
+    const tt = el('div', null, 'tiles');
+    for (const [k, v] of team) { const c = el('div', null, 'tile'); c.append(el('div', k, 'k'), el('div', fmt(v || 0), 'v')); tt.append(c); }
+    card.append(tt);
+  }
   // прогресс заданий — личное: только себе, из своей сессии (в публичном профиле его нет)
   const mq = mine ? await acc('me/quests') : null;
+  if (!ok()) return;
   if (mq && mq.ok && (mq.data.quests || []).length) {
     card.append(el('h2', 'Задания недели', 'psec'));
     const q = el('div'); renderQuests(q, mq.data.quests); card.append(q);
@@ -2160,7 +2387,7 @@ $('pForm').onsubmit = e => { e.preventDefault(); const n = $('pNick').value.trim
 
 // «Мой профиль» — тот, кто вошёл (веб-сессия); без входа чужие профили открываются как раньше
 const getMe = () => ME ? ME.nickname : '';
-function toast(text) { const t = el('div', text, 'toast'); t.setAttribute('role', 'status'); document.body.append(t); setTimeout(() => t.remove(), 2600); }
+function toast(text) { document.querySelectorAll('.toast').forEach(x => x.remove()); const t = el('div', text, 'toast'); t.setAttribute('role', 'status'); document.body.append(t); setTimeout(() => t.remove(), 2600); }
 const QUESTS = {matches: 'Сыграть %s матчей (от 5 минут)', kills: 'Убить %s врагов', captures: 'Захватить %s точек', revives: 'Поднять %s союзников', logistics: 'Набрать %s очков логистики (подвоз и стройка)'};
 function untilText(ms) {
   const h = Math.max(0, Math.round((ms - Date.now()) / 3600000));
@@ -2218,9 +2445,9 @@ async function loadHomeMe() {
 
 // строка таблицы — ссылка (клик и Enter)
 function goRow(tr, hash) {
-  tr.classList.add('go'); tr.tabIndex = 0;
+  tr.classList.add('go'); tr.tabIndex = 0; tr.setAttribute('role', 'link');
   tr.onclick = e => { if (!e.target.closest('a')) location.hash = hash; };
-  tr.onkeydown = e => { if (e.key === 'Enter') location.hash = hash; };
+  tr.onkeydown = e => { if (e.target === tr && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); location.hash = hash; } };
 }
 
 // ===== гайды (guide/*.md → GET /api/v1/public/guides, /guide/{id}) =====
@@ -2293,12 +2520,15 @@ async function guideToc(activeId) {
   return true;
 }
 async function loadGuide(id) {
-  const out = $('gOut');
-  if (!(await guideToc(id)) || !guideIndex.length) { out.replaceChildren(el('div', guideIndex ? 'Гайдов пока нет' : downText(), 'muted')); return; }
+  const ok = fresh('guide'), out = $('gOut');
+  const tocOk = await guideToc(id);
+  if (!ok()) return;
+  if (!tocOk || !guideIndex.length) { out.replaceChildren(el('div', guideIndex ? 'Гайдов пока нет' : downText(), 'muted')); return; }
   const gid = id || guideIndex[0].id;
   if (!id) $('gToc').querySelector('a') && $('gToc').querySelector('a').classList.add('on');
   out.replaceChildren(el('span', 'загрузка…', 'muted'));
   const g = await api('guide/' + encodeURIComponent(gid));
+  if (!ok()) return;
   out.replaceChildren();
   if (!g) { out.append(failBox(() => loadGuide(id))); return; }
   out.append(guideDom(g.text));
@@ -2308,8 +2538,10 @@ async function searchGuides(q) {
   const out = $('gOut');
   q = q.trim();
   if (!q) { loadGuide(''); return; }
+  const ok = fresh('guide');
   out.replaceChildren(el('span', 'ищем…', 'muted'));
   const d = await api('guides?q=' + encodeURIComponent(q));
+  if (!ok()) return;
   out.replaceChildren();
   if (!d) { out.append(failBox(() => searchGuides(q))); return; }
   out.append(el('h2', d.length ? 'Найдено: ' + d.length : 'Ничего не нашлось'));
@@ -2320,15 +2552,20 @@ $('gForm').onsubmit = e => { e.preventDefault(); searchGuides($('gQuery').value)
 
 // ===== страница матча (GET /api/v1/public/match/{id}) =====
 const SIDE = {BLUE: ['Синие', 'blue'], RED: ['Красные', 'red']};
-async function loadMatchList() {
-  const body = $('mRecent'); body.replaceChildren();
-  const d = await api('matches?limit=15');
+async function loadMatchList(bodyId, limit) {
+  bodyId = bodyId || 'mRecent';
+  const ok = fresh('matchList:' + bodyId), body = $(bodyId);
+  const d = await api('matches?limit=' + (limit || 15));
+  if (!ok()) return;
+  body.replaceChildren();
   if (!d) { emptyRow(body, downText(), 6); return; }
   if (!d.length) { emptyRow(body, 'Боёв пока не было — первый бой появится здесь.', 6); return; }
-  for (const g of d) {
+  for (const g of bodyId === 'mRecent' ? d : d.filter(g => g.players > 0).slice(0, 5)) {
     const tr = el('tr'); const w = WIN[String(g.winner || '').toLowerCase()] || WIN[g.winner] || WIN.draw; const res = el('td'); res.append(el('span', w[0], 'pill ' + w[1]));
-    tr.append(el('td', '#' + g.id + ' · ' + ago(g.savedAt, String(g.endedAt || '').slice(0, 10))), el('td', modeName(g.mode)), el('td', mapName(g.map)), res,
+    const when = el('td', '#' + g.id + ' · ' + ago(g.savedAt, String(g.endedAt || '').slice(0, 10)));
+    if (bodyId === 'mRecent') tr.append(when, el('td', modeName(g.mode)), el('td', mapName(g.map)), res,
       el('td', g.durationSeconds ? Math.round(g.durationSeconds / 60) + ' мин' : '—', 'num'), el('td', g.players, 'num'));
+    else tr.append(when, el('td', mapName(g.map) + ' · ' + modeName(g.mode)), res); // узкая карточка: три колонки
     goRow(tr, '#match/' + g.id);
     body.append(tr);
   }
@@ -2337,8 +2574,10 @@ async function loadMatch(id) {
   const out = $('mOut'); out.replaceChildren();
   loadMatchList();
   if (!id) { $('mTitle').textContent = 'Бои'; $('mLead').textContent = 'Выбери бой — увидишь итог, составы и лучшего бойца.'; return; }
+  const ok = fresh('match');
   $('mTitle').textContent = 'Бой #' + id; $('mLead').textContent = 'загрузка…';
   const m = await api('match/' + id);
+  if (!ok() || current !== 'match') return;
   if (!m) { $('mLead').textContent = lastFail === 'http' ? 'Бой не найден — разминки и стрельбище в историю не идут.' : downText(); return; }
   const side = SIDE[String(m.winner || '').toUpperCase()];
   $('mTitle').textContent = mapName(m.map) + ' — ' + (side ? 'победа: ' + side[0].toLowerCase() : 'ничья');
@@ -2423,6 +2662,7 @@ async function loadSoon() {
   ul.append(li);
   box.append(ul);
   if (!list.length) box.append(el('p', 'Ивенты и турниры объявляем заранее — подпишись на канал или включи уведомления в боте.', 'muted small'));
+  const copy = $('soonOnline'); if (copy) copy.replaceChildren(...[...box.childNodes].map(n => n.cloneNode(true)));
 }
 
 // ===== живые события core (SSE /api/v1/public/events): онлайн, сбор, бой, новости — без перезагрузки =====
@@ -2487,13 +2727,21 @@ async function acc(path, body) {
   const opt = {credentials: 'same-origin', headers: {}};
   if (body !== undefined) { opt.method = 'POST'; opt.headers['Content-Type'] = 'application/json'; opt.headers['X-PWP-Web'] = '1'; opt.body = JSON.stringify(body); }
   let r;
+  opt.signal = timeoutSignal();
   try { r = await fetch('/api/v1/' + path, opt); } catch (e) { return {ok: false, error: '', status: 0}; }
   let j = null;
   try { j = await r.json(); } catch (e) { /* не JSON */ }
   if (r.status === 401 && path.startsWith('me')) { ME = null; setNavMe(); return {ok: false, error: 'not_logged_in', status: 401}; }
   return {ok: !!(j && j.success), data: j && j.data, error: j && j.error, status: r.status};
 }
-const setNavMe = () => { $('navMe').textContent = ME ? ME.nickname : 'Войти'; };
+const setNavMe = () => {
+  $('navMe').textContent = ME ? ME.nickname : 'Войти';
+  const b = $('playBtn'); if (!b) return;
+  b.querySelector('span').textContent = ME ? 'Скачать лаунчер и играть' : 'Играть бесплатно';
+  if (ME) { b.href = (siteLinks && /^https?:\/\//.test(siteLinks.launcherUrl || '')) ? siteLinks.launcherUrl : LAUNCHER_URL; b.target = '_blank'; b.rel = 'noopener'; }
+  else { b.href = '#me/register'; b.removeAttribute('target'); }
+};
+const LAUNCHER_URL = 'https://github.com/Pigeo-Studios/Pwpfiles/releases/latest';
 async function loadAccount() {
   const r = await acc('me');
   ME = r.ok ? r.data : null;
@@ -2517,7 +2765,8 @@ function meEvents() {
   meStream.addEventListener('party', e => {
     const d = data(e);
     if (d.kind === 'invite') toast((d.from || 'Друг') + ' зовёт вас в пати');
-    if (current === 'me' && meTab === 'community') showMe('community');
+    const typing = document.activeElement && document.activeElement.closest && document.activeElement.closest('#meOut') && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName) && document.activeElement.value;
+    if (current === 'me' && meTab === 'community' && !typing) showMe('community');
   });
   meStream.onerror = () => { if (meStream && meStream.readyState === 2) meStream = null; };
 }
@@ -2666,6 +2915,7 @@ function registerForm(out) {
     if (!r.ok) { say(f, accErr(r.error)); return; }
     pass.input.value = pass2.input.value = '';
     out.replaceChildren(recoveryCard(r.data.recoveryCode, 'Аккаунт ' + r.data.nickname + ' создан', async () => { await loadAccount(); location.hash = '#me'; }));
+    loadAccount().then(loadHomeMe);
     toast('Аккаунт создан — вы вошли');
   };
   out.append(f);
@@ -2703,7 +2953,7 @@ function signedAs(nick) {
   const t = el('div'); t.append(el('div', 'Вы вошли как', 'muted small'), el('div', nick, 'big'));
   t.lastChild.style.cssText = 'font-size:22px;font-weight:700';
   const out = el('button', 'Это не я — выйти', 'btn sm'); out.type = 'button';
-  out.onclick = async () => { await acc('web/logout', {}); ME = null; bar.remove(); setNavMe(); if (meStream) { meStream.close(); meStream = null; } loadHomeMe(); showMe(''); toast('Вы вышли'); };
+  out.onclick = async () => { await acc('web/logout', {}); ME = null; bar.remove(); setNavMe(); if (meStream) { meStream.close(); meStream = null; } loadHomeQuests().then(loadHomeMe); showMe(''); toast('Вы вышли'); };
   const ok = el('button', 'Понятно', 'btn sm acc'); ok.type = 'button'; ok.onclick = () => bar.remove();
   bar.append(t, out, ok); document.body.append(bar);
   setTimeout(() => bar.remove(), 15000);
@@ -2735,7 +2985,7 @@ async function showMe(arg) {
   if (!ME) { $('meTitle').textContent = 'Аккаунт'; loginForm(out); return; }
   if (arg === 'friends') arg = 'community'; // старая ссылка «Друзья»
   // #me/community/<ник> — сразу карточка человека (кнопка «Написать» в профиле)
-  if (arg.startsWith('community/')) { socWant = decodeURIComponent(arg.slice(10)); arg = 'community'; }
+  if (arg.startsWith('community/')) { socWant = safeDec(arg.slice(10)); arg = 'community'; }
   meTab = ME_TABS.some(t => t[0] === arg) ? arg : meTab;
   $('meTitle').textContent = 'Личный кабинет';
   const head = el('div', null, 'card br');
@@ -2745,7 +2995,7 @@ async function showMe(arg) {
   ph.append(el('span', null, 'sp'));
   const pub = el('a', 'Публичный профиль', 'btn sm'); pub.href = '#player/' + encodeURIComponent(ME.nickname);
   const out2 = el('button', 'Выйти', 'btn sm'); out2.type = 'button';
-  out2.onclick = async () => { await acc('web/logout', {}); ME = null; setNavMe(); if (meStream) { meStream.close(); meStream = null; } loadHomeMe(); showMe(''); toast('Вы вышли'); };
+  out2.onclick = async () => { await acc('web/logout', {}); ME = null; setNavMe(); if (meStream) { meStream.close(); meStream = null; } loadHomeQuests().then(loadHomeMe); showMe(''); toast('Вы вышли'); };
   ph.append(pub, out2); head.append(ph);
   const m = el('div', null, 'meter'); const mi = el('i'); m.append(mi);
   head.append(el('div', 'Уровень ' + (ME.level ?? 1) + ' · ' + fmt(ME.xp) + ' / ' + fmt(ME.xpNext) + ' XP · ' + fmt(ME.coins) + ' Coins', 'muted'), m);
@@ -2814,7 +3064,7 @@ async function meArsenal(box) {
 
 // ── «Сообщество» (волна 3Б): один макет с игрой и лаунчером — люди группами слева, карточка с делами справа
 // (docs/ui-mocks/community.md, вариант B); тексты отказов — копия ru_ru.json игры (SiteDenyTextsTest сверяет)
-const SOC_ERR = {"clan.account_not_verified":"Создать клан может только подтверждённый аккаунт — привяжите Telegram в личном кабинете на сайте","clan.few_days":"Для своего клана пока мало игровых дней","clan.no_coins":"Не хватает Coins на создание клана","clan.deputies_full":"Заместителей уже максимум","clan.outranked":"Это может только тот, кто старше игрока по роли","clan.need_leader":"Это может только глава клана","clan.recruit":"Новобранца можно повысить после первых суток в клане","clan.clan_frozen":"Клан заморожен модераторами — дождитесь их решения","clan.muted":"Офицеры клана временно закрыли вам чат клана","clan.low_level_join":"Ваш уровень ниже порога этого клана","clan.not_open":"Этот клан принимает только по заявке","clan.reason_required":"Укажите причину — её увидит глава клана","clan.target_leader":"К главе клана так нельзя: сначала смените главу","clan.no_permission":"Ваши права на сервере этого не позволяют","clan.color_locked":"Этот цвет откроется на уровне клана повыше","clan.chat_off":"Чат кланов выключен админом","clan.challenges_off":"Вызовы кланов выключены админом","clan.self_challenge":"Свой клан не вызвать","clan.challenge_active":"С этим кланом уже есть открытый вызов","clan.target_busy":"У того клана слишком много открытых вызовов","clan.challenge_gone":"Этот вызов уже закрыт","clan.few_teams":"Нужны составы обоих кланов","clan.already_started":"Матч уже начался","clan.bridge_off":"Мост с Discord выключен админом","clan.discord_not_linked":"Сначала привяжите Discord («Меню PWP» → «Привязать Discord»)","clan.not_linked":"Канал не связан с кланом","clan.blocked":"Нельзя: кто-то из вас заблокировал другого","clan.privacy":"Игрок принимает приглашения в клан не от всех (настройки приватности)","clan.offline":"Сервер PWP не отвечает — попробуйте позже","clan.unknown":"Не получилось — попробуйте ещё раз","clan.bad_words":"Текст нарушает правила чата — выберите другой","clan.bad_tag":"Тег: 2–5 заглавных букв или цифр, без пробелов","clan.bad_name":"Название: 3–24 буквы, цифры, пробел, - или _","clan.already_in_clan":"Вы уже в клане — сначала выйдите из него","clan.cooldown":"С выхода из клана не прошло суток — подождите","clan.low_level":"Для создания клана мал уровень","clan.tag_taken":"Этот тег (или похожий) уже занят","clan.no_rights":"Ваша роль в клане этого не позволяет","clan.self":"Себя позвать нельзя","clan.target_in_clan":"Этот игрок уже в клане","clan.full":"В клане нет мест","clan.already_sent":"Уже отправлено — ждём ответа","clan.no_clan":"Клана с таким тегом нет","clan.closed":"Клан не набирает — попросите приглашение","clan.too_many_applications":"Слишком много заявок — дождитесь ответов","clan.expired":"Приглашение или заявка устарели","clan.not_member":"Вы не в клане","clan.kick_leader":"Главу исключить нельзя","clan.bad_target":"Выберите другого бойца","clan.leader_leave":"Сначала передайте главенство другому","clan.officers_full":"Офицеров уже максимум — уровень клана добавит мест","clan.rename_cooldown":"Переименовать можно раз в 30 дней","clan.same_name":"Это и есть текущие тег и название","clan.no_rename":"Переименования на модерации нет","clan.empty":"Пустое сообщение","clan.no_player":"Игрока с таким ником нет","clan.style_bad":"Такого вида тега нет","clan.style_locked":"Этот эффект или рамка ещё не открыты уровнем клана","clan.style_award":"Этот вид — награда сезона или турнира","clan.style_off":"Анимированные теги на сервере выключены","clan.emblem_bad":"Такого герба нет","clan.emblem_symbol_locked":"Этот символ ещё не открыт уровнем клана","clan.emblem_color_locked":"Этот цвет ещё не открыт уровнем клана","party.blocked":"Нельзя: кто-то из вас заблокировал другого","party.privacy":"Игрок принимает приглашения в пати не от всех (настройки приватности)","party.already_in_party":"Вы уже в пати","party.bot":"Ботов в пати не позвать","party.self":"Это вы","party.offline":"Игрок не в сети","party.not_leader":"Это может только лидер пати","party.already_member":"Уже в вашей пати","party.full":"Пати заполнена","party.already_sent":"Приглашение уже отправлено — ждём ответа","party.expired":"Приглашение истекло","party.gone":"Этой пати уже нет","party.bad_code":"Пати с таким кодом нет — проверьте 6 знаков","party.no_party":"Вы не в пати","party.not_member":"Игрок не в вашей пати","party.not_lobby":"Пати собирают в лобби","party.not_queued":"Пати не в очереди матча","party.core_down":"Сервис пати сейчас недоступен — попробуйте через минуту","party.unknown":"Такого действия с пати нет","friend.offline":"Нет связи с сервером PWP — попробуйте позже","friend.unknown":"Не получилось — попробуйте ещё раз","friend.self":"Это вы","friend.bot":"Ботов в друзья не добавить","friend.not_found":"Игрока с таким ником нет — проверьте написание","friend.already_friends":"Вы уже друзья","friend.already_requested":"Заявка уже отправлена — ждём ответа","friend.blocked":"Нельзя: кто-то из вас заблокировал другого","friend.privacy":"Игрок принимает заявки в друзья не от всех (настройки приватности)","friend.dm_privacy":"Игрок закрыл личные сообщения в настройках приватности","friend.friends_full":"Список друзей полон — сначала удалите кого-то","friend.target_full":"У игрока полный список друзей","friend.requests_full":"У игрока слишком много заявок — попробуйте позже","friend.expired":"Заявка истекла","friend.no_request":"Такой заявки нет","friend.not_friends":"Вы не друзья","friend.not_blocked":"Игрок не заблокирован","friend.block_full":"Блок-лист полон (200)","friend.dm_off":"Личные сообщения выключены админом","friend.empty":"Пустое сообщение","friend.too_long":"Слишком длинное сообщение","friend.join_lobby_only":"К другу в матч — только из лобби","friend.friend_not_in_match":"Друг сейчас не в матче","chat.spam":"Слишком много сообщений — подождите пару секунд","chat.repeat":"Не повторяйте одно и то же сообщение"};
+const SOC_ERR = {"clan.account_not_verified":"Создать клан может только подтверждённый аккаунт — привяжите Telegram в личном кабинете на сайте","clan.few_days":"Для своего клана пока мало игровых дней","clan.no_coins":"Не хватает Coins на создание клана","clan.deputies_full":"Заместителей уже максимум","clan.outranked":"Это может только тот, кто старше игрока по роли","clan.need_leader":"Это может только глава клана","clan.recruit":"Новобранца можно повысить после первых суток в клане","clan.clan_frozen":"Клан заморожен модераторами — дождитесь их решения","clan.muted":"Офицеры клана временно закрыли вам чат клана","clan.low_level_join":"Ваш уровень ниже порога этого клана","clan.not_open":"Этот клан принимает только по заявке","clan.reason_required":"Укажите причину — её увидит глава клана","clan.target_leader":"К главе клана так нельзя: сначала смените главу","clan.no_permission":"Ваши права на сервере этого не позволяют","clan.color_locked":"Этот цвет откроется на уровне клана повыше","clan.chat_off":"Чат кланов выключен админом","clan.challenges_off":"Вызовы кланов выключены админом","clan.self_challenge":"Свой клан не вызвать","clan.challenge_active":"С этим кланом уже есть открытый вызов","clan.target_busy":"У того клана слишком много открытых вызовов","clan.challenge_gone":"Этот вызов уже закрыт","clan.few_teams":"Нужны составы обоих кланов","clan.already_started":"Матч уже начался","clan.bridge_off":"Мост с Discord выключен админом","clan.discord_not_linked":"Сначала привяжите Discord («Меню PWP» → «Привязать Discord»)","clan.not_linked":"Канал не связан с кланом","clan.blocked":"Нельзя: кто-то из вас заблокировал другого","clan.privacy":"Игрок принимает приглашения в клан не от всех (настройки приватности)","clan.offline":"Сервер PWP не отвечает — попробуйте позже","clan.unknown":"Не получилось — попробуйте ещё раз","clan.bad_words":"Текст нарушает правила чата — выберите другой","clan.bad_tag":"Тег: 2–5 заглавных букв или цифр, без пробелов","clan.bad_name":"Название: 3–24 буквы, цифры, пробел, - или _","clan.already_in_clan":"Вы уже в клане — сначала выйдите из него","clan.cooldown":"С выхода из клана не прошло суток — подождите","clan.low_level":"Для создания клана мал уровень","clan.tag_taken":"Этот тег (или похожий) уже занят","clan.no_rights":"Ваша роль в клане этого не позволяет","clan.self":"Себя позвать нельзя","clan.target_in_clan":"Этот игрок уже в клане","clan.full":"В клане нет мест","clan.already_sent":"Уже отправлено — ждём ответа","clan.no_clan":"Клана с таким тегом нет","clan.closed":"Клан не набирает — попросите приглашение","clan.too_many_applications":"Слишком много заявок — дождитесь ответов","clan.expired":"Приглашение или заявка устарели","clan.not_member":"Вы не в клане","clan.kick_leader":"Главу исключить нельзя","clan.bad_target":"Выберите другого бойца","clan.leader_leave":"Сначала передайте главенство другому","clan.officers_full":"Офицеров уже максимум — уровень клана добавит мест","clan.rename_cooldown":"Переименовать можно раз в 30 дней","clan.same_name":"Это и есть текущие тег и название","clan.no_rename":"Переименования на модерации нет","clan.empty":"Пустое сообщение","clan.no_player":"Игрока с таким ником нет","clan.style_bad":"Такого вида тега нет","clan.style_locked":"Этот эффект или рамка ещё не открыты уровнем клана","clan.style_award":"Этот вид — награда сезона или турнира","clan.style_off":"Анимированные теги на сервере выключены","clan.emblem_bad":"Такого герба нет","clan.emblem_symbol_locked":"Этот символ ещё не открыт уровнем клана","clan.emblem_color_locked":"Этот цвет ещё не открыт уровнем клана","party.blocked":"Нельзя: кто-то из вас заблокировал другого","party.privacy":"Игрок принимает приглашения в пати не от всех (настройки приватности)","party.already_in_party":"Вы уже в пати","party.bot":"Ботов в пати не позвать","party.self":"Это вы","party.offline":"Игрок не в сети","party.not_leader":"Это может только лидер пати","party.already_member":"Уже в вашей пати","party.full":"Пати заполнена","party.already_sent":"Приглашение уже отправлено — ждём ответа","party.expired":"Приглашение истекло","party.gone":"Этой пати уже нет","party.bad_code":"Пати с таким кодом нет — проверьте 6 знаков","party.no_party":"Вы не в пати","party.not_member":"Игрок не в вашей пати","party.not_lobby":"Пати собирают в лобби","party.not_queued":"Пати не в очереди матча","party.core_down":"Сервис пати сейчас недоступен — попробуйте через минуту","party.unknown":"Такого действия с пати нет","friend.offline":"Нет связи с сервером PWP — попробуйте позже","friend.unknown":"Не получилось — попробуйте ещё раз","friend.self":"Это вы","friend.bot":"Ботов в друзья не добавить","friend.not_found":"Игрока с таким ником нет — проверьте написание","friend.already_friends":"Вы уже друзья","friend.already_requested":"Заявка уже отправлена — ждём ответа","friend.blocked":"Нельзя: кто-то из вас заблокировал другого","friend.privacy":"Игрок принимает заявки в друзья не от всех (настройки приватности)","friend.dm_privacy":"Игрок закрыл личные сообщения в настройках приватности","friend.friends_full":"Список друзей полон — сначала удалите кого-то","friend.target_full":"У игрока полный список друзей","friend.requests_full":"У игрока слишком много заявок — попробуйте позже","friend.expired":"Заявка истекла","friend.no_request":"Такой заявки нет","friend.not_friends":"Вы не друзья","friend.not_blocked":"Игрок не заблокирован","friend.block_full":"Блок-лист полон (200)","friend.dm_off":"Личные сообщения выключены админом","friend.empty":"Пустое сообщение","friend.too_long":"Слишком длинное сообщение","friend.join_lobby_only":"К другу в матч — только из лобби","friend.friend_not_in_match":"Друг сейчас не в матче","chat.spam":"Слишком много сообщений — подождите пару секунд","chat.repeat":"Не повторяйте одно и то же сообщение","clan.contract_chosen":"Контракт на эту неделю уже выбран","clan.bad_contract":"Такого контракта на этой неделе нет","clan.contracts_off":"Контракты кланов выключены админом"};
 SOC_ERR['chat.muted'] = 'Чат для вас закрыт: действует мут.';
 SOC_ERR['chat.empty'] = 'Пустое сообщение.';
 const socErr = (area, e) => SOC_ERR[area + '.' + e] || SOC_ERR['chat.' + e] || SOC_ERR['friend.' + e] || accErr(e);
@@ -2986,7 +3236,9 @@ let dmReload = null;
 // ClanController.cabinet); кнопки по подсказке сервера (can / acts), решает сервер. Роспуск и передача главы — с паролем.
 const ME_CLAN_ROLE = {LEADER: 'глава', DEPUTY: 'заместитель', OFFICER: 'офицер', MEMBER: 'боец'};
 const CLAN_POLICY = ['Закрыт — только приглашения', 'По заявке — решают офицеры', 'Открыт — вступление сразу'];
-const CLAN_QUEST = {wins_together: 'Победы с соклановцами в отряде', squad_matches: 'Матчи с соклановцами в одном отряде', kills: 'Убийства бойцами клана', revives: 'Подъёмы бойцами клана', captures: 'Захваты точек бойцами клана', vehicles: 'Уничтоженная техника бойцами клана'};
+const CLAN_CONTRACT = {wins_together: 'Победы вместе', squad_matches: 'Матчи отрядом', revives: 'Подъёмы бойцами клана', captures: 'Захваты точек', fobs: 'ФОБы', defends: 'Оборона точек', logistics: 'Логистика: подвоз и стройка'};
+const CLAN_LEAGUE = {zveno: 'Звено', vzvod: 'Взвод', rota: 'Рота'};
+const CONTRACT_TIER = {1: 'бронза', 2: 'серебро', 3: 'золото'};
 const MEMBER_ACT = {PROMOTE: 'Повысить', DEMOTE: 'Понизить', MUTE: 'Мут в чате', UNMUTE: 'Снять мут', KICK: 'Исключить', TRANSFER: 'Передать главу'};
 const clanErr = e => socErr('clan', e);
 // герб из атласа игры (/clan-emblems.png, ячейки 32): форма цветом фона, обводка и символ — цветом символа
@@ -3097,16 +3349,25 @@ async function meClan(box) {
   }
   // справа: чат клана
   R.append(clanChat(c));
-  // уровень и задания недели — только чтение
-  const qs = c.quests || {};
-  if (qs.enabled !== false && (qs.list || []).length) {
-    const qc = el('div', null, 'card'); qc.style.marginTop = '12px'; qc.append(el('h3', 'Задания клана на неделю'));
-    for (const q of qs.list) {
-      const row = el('div', null, 'qrow'); const m = el('div', null, 'meter'); const mi = el('i'); m.append(mi);
-      row.append(el('div', (CLAN_QUEST[q.id] || q.id) + ' — ' + q.progress + ' / ' + q.target, 'small'), m);
-      fill(mi, Math.round(100 * q.progress / Math.max(1, q.target)) + '%'); qc.append(row);
+  // контракт недели (ClanContracts): три варианта, офицер выбирает один; ступени бронза / серебро / золото
+  const ct = c.contract || {};
+  if (ct.enabled && (ct.options || []).length) {
+    const rw = ct.rewards || [300, 600, 1000];
+    const qc = el('div', null, 'card'); qc.style.marginTop = '12px'; qc.append(el('h3', 'Контракт клана на неделю'));
+    qc.append(el('div', 'Опыт клану: бронза ' + rw[0] + ' · серебро ' + rw[1] + ' · золото ' + rw[2] + ' · цели — на ' + (ct.active || 0) + ' активных бойцов (3+ матча за 14 дней)', 'muted small'));
+    for (const o of ct.options) {
+      const tier = o.progress >= o.gold ? 3 : o.progress >= o.silver ? 2 : o.progress >= o.bronze ? 1 : 0;
+      const next = tier === 0 ? o.bronze : tier === 1 ? o.silver : o.gold;
+      const chosen = ct.chosen === o.id, dim = ct.chosen && !chosen;
+      const row = el('div', null, 'qrow'); if (dim) row.style.opacity = '.5';
+      const m = el('div', null, 'meter'); const mi = el('i'); m.append(mi);
+      const head = el('div', null, 'arow');
+      head.append(el('span', (chosen ? '▶ ' : '') + (CLAN_CONTRACT[o.id] || o.id) + ' — ' + Math.min(o.progress, next) + ' / ' + next + (tier ? ' · ' + CONTRACT_TIER[tier] : ''), 'small'));
+      if (!ct.chosen && can.has('CONTRACT')) { head.append(el('span', null, 'sp'), sbtn('Взять', 'acc', () => act('contract', {kind: o.id}, 'Контракт недели выбран'))); }
+      row.append(head, m); fill(mi, Math.round(100 * Math.min(1, o.progress / Math.max(1, next))) + '%'); qc.append(row);
     }
-    if (qs.endsAt) qc.append(el('div', 'Новые задания ' + untilText(qs.endsAt) + ' · за каждое ' + qs.rewardXp + ' XP клану', 'muted small'));
+    const who = ct.chosen ? (ct.chosenBy ? 'Выбрал ' + ct.chosenBy : 'Выбран сам: первым дошёл до бронзы') : 'Не выбран: контрактом станет первый, что дойдёт до бронзы. Прогресс до выбора не теряется.';
+    qc.append(el('div', who + (ct.endsAt ? ' · новый контракт ' + untilText(ct.endsAt) : ''), 'muted small'));
     R.append(qc);
   }
   if (can.has('EDIT') || can.has('SET_POLICY')) R.append(clanSettings(c, act, can.has('SET_POLICY')));
@@ -3346,6 +3607,18 @@ async function mePrivacy(box) {
     }));
     c.append(f);
   }
+  // «Поддержка PWP» (docs/SUPPORT.md): свой статус и согласие на стену благодарности
+  const sp = await acc('me/support');
+  if (sp.ok) {
+    const d = sp.data, f = el('div', null, 'pfield'); f.append(el('h4', 'Стена благодарности'));
+    f.append(el('p', d.active ? 'Вы поддерживаете PWP: ' + (SUPPORT_TIERS[d.tier] || '') + ', ещё ' + d.daysLeft + ' дн. Стаж — ' + d.months + ' мес.'
+      : d.months ? 'Стаж поддержки — ' + d.months + ' мес. Спасибо!' : 'Поддержите сервер — и ник можно будет показать на странице «Поддержать».', 'muted small'));
+    f.append(privChoice(['ON', 'OFF'], d.onWall ? 'ON' : 'OFF', {ON: 'Показывать мой ник', OFF: 'Не показывать'}, async v => {
+      const x = await acc('me/support/wall', {on: v === 'ON'});
+      toast(x.ok ? 'Сохранено' : accErr(x.error)); return x.ok;
+    }));
+    c.append(f);
+  }
   const n = el('div', null, 'card'); n.append(el('h3', 'Что скрыть нельзя'));
   n.append(el('p', 'Топы и рекорды: в них попадают только аккаунты, подтверждённые в Telegram, и уйти оттуда нельзя. Состав и итоги боя видят все, кто был в бою. Модераторы видят всё, когда разбирают жалобы.', 'muted'));
   n.append(el('p', 'Кого не хотите видеть совсем — заблокируйте в «Сообществе»: блок закрывает заявки, личку и приглашения в обе стороны.', 'muted small'));
@@ -3364,7 +3637,7 @@ async function meSecurity(box) {
   if (!ME.telegram || ME.twofa) tg.append(tp);
   if (!ME.telegram) {
     const b = el('button', 'Подтвердить в Telegram', 'btn acc'); b.type = 'button';
-    b.onclick = async () => { const x = await acc('me/telegram', {password: tp.input.value}); tp.input.value = ''; if (!x.ok) { toast(accErr(x.error)); return; } window.open(x.data.url, '_blank', 'noopener'); toast('Нажмите «Старт» в боте — ссылка работает 15 минут'); };
+    b.onclick = async () => { const x = await acc('me/telegram', {password: tp.input.value}); tp.input.value = ''; if (!x.ok) { toast(accErr(x.error)); return; } if (!/^https:\/\/t\.me\//.test(String(x.data.url || ''))) { toast('Не получилось — попробуйте позже'); return; } window.open(x.data.url, '_blank', 'noopener'); toast('Нажмите «Старт» в боте — ссылка работает 15 минут'); };
     tg.append(b);
   }
   const fa = check('Код входа из Telegram при входе с нового адреса (2FA)'); fa.box.checked = !!ME.twofa; fa.box.disabled = !ME.telegram;
@@ -3413,6 +3686,7 @@ async function meSecurity(box) {
 $('hSearch').onsubmit = e => {
   e.preventDefault();
   const nick = $('hNick').value.trim();
+  if (nick.startsWith('/')) { $('hNick').value = ''; funCommand(nick); return; } // полевой терминал: /help
   if (!/^[A-Za-z0-9_]{1,16}$/.test(nick)) { toast('Ник — латиница, цифры и _, до 16 символов'); return; }
   $('hNick').value = ''; $('hNick').blur();
   location.hash = '#player/' + encodeURIComponent(nick);
@@ -3420,11 +3694,398 @@ $('hSearch').onsubmit = e => {
 document.querySelectorAll('#topTabs button').forEach(b => b.onclick = () => loadTop(b.dataset.by, topDays));
 document.querySelectorAll('#topDays button').forEach(b => b.onclick = () => loadTop(currentBy, Number(b.dataset.days)));
 
+// «Поддержать PWP» (docs/SUPPORT.md): цель месяца, стена благодарности (ники — только с согласия)
+async function loadSupport() {
+  const d = await api('support');
+  const text = $('supGoalText'), fill = $('supGoalFill'), wall = $('supWall');
+  wall.replaceChildren();
+  if (!d) { text.textContent = downText(); return; }
+  const g = d.goal || {};
+  text.textContent = g.targetCents ? '€' + g.raised + ' из €' + g.target + (g.reached ? ' — цель закрыта, спасибо!' : '') : 'Цель месяца ещё не объявлена';
+  fill.style.width = Math.round(100 * (g.fraction || 0)) + '%';
+  $('supGoalNote').hidden = !g.reached;
+  $('supCount').textContent = d.supporters ? 'Сейчас поддерживают: ' + d.supporters : 'Стань первым, кто поддержит сервер в этом месяце.';
+  for (const w of d.wall || []) {
+    const a = el('a', w.name + (w.tier ? ' · ' + SUPPORT_TIERS[w.tier] : '') + ' · ' + w.months + ' мес.', 'chip');
+    a.href = '#player/' + encodeURIComponent(w.name);
+    wall.append(a);
+  }
+}
+
 async function loadBans() {
-  const body = $('banBody'); body.replaceChildren();
+  const ok = fresh('bans'), body = $('banBody');
   const d = await api('bans');
+  if (!ok()) return;
+  body.replaceChildren();
   if (!d || !d.length) { emptyRow(body, d ? 'Активных банов нет' : downText(), 4); return; }
   for (const b of d) { const tr = el('tr'); tr.append(el('td', b.nickname), el('td', b.reason || '—'), el('td', date(b.createdAt)), el('td', date(b.expiresAt))); body.append(tr); }
+}
+
+// ===== живой слой: пасхалки, находки, тихий режим, снег, персонажи (docs/ideas/site-fun-ideas.md §10–11) =====
+// Каждая фишка — своя функция под funSafe: поломка одной не роняет сайт. Клавиши не ловим в полях ввода.
+// Движется только transform/opacity; при REDUCED и «тихом режиме» — без движения, снега и звука. Текст — textContent.
+// Состояние — один ключ localStorage pwp.fun.v1, только для показа: ничего серверного на нём не строим.
+const FUN_KEY = 'pwp.fun.v1';
+const funState = (() => { try { const s = JSON.parse(localStorage.getItem(FUN_KEY) || '{}'); return s && s.v === 1 ? s : {v: 1}; } catch (e) { return {v: 1}; } })();
+funState.found = funState.found && typeof funState.found === 'object' ? funState.found : {};
+const funSave = () => { try { localStorage.setItem(FUN_KEY, JSON.stringify(funState)); } catch (e) { console.warn('pwp.fun: localStorage недоступен', e); } };
+const funQuiet = () => !!funState.quiet;
+const funCanMove = () => !REDUCED && !funQuiet() && !document.hidden;
+function funSafe(name, f) { try { f(); } catch (e) { console.warn('pwp.fun: ' + name, e); } }
+// находки: id, название, подсказка в бункере
+const FUN_SECRETS = [
+  ['creeper', 'Крипер на радаре', 'Радар на главной не любит, когда его часто тыкают'],
+  ['classified', 'Особый допуск', 'Логотип PWP знает больше, чем показывает'],
+  ['channel', 'Закрытый канал', 'Индикатор LIVE в шапке можно настойчиво позвать'],
+  ['terminal', 'Полевой терминал', 'Поиск игрока понимает команды со слэшем'],
+  ['lost', 'Потерянная связь', 'Попробуй открыть раздел, которого нет'],
+  ['konami', 'Старый код', 'Очень старый код. Только клавиатура, только стрелки и две буквы'],
+  ['medic', 'Позывной «Медик»', 'Слово, которое поднимает бойцов'],
+  ['fob', 'Передовая база', 'Три буквы, без которых отряд не закрепится'],
+  ['radio', 'Эфир', 'Настройся на частоту штаба'],
+  ['ghost', 'Призрак', 'Неизвестный отряд выходит на связь по одному слову'],
+  ['night', 'Ночная вахта', 'Загляни на сайт глубокой ночью'],
+  ['bunker', 'Бункер штаба', 'Ты уже здесь']
+];
+const funFoundCount = () => FUN_SECRETS.filter(s => funState.found[s[0]]).length;
+function funFound(id) {
+  const s = FUN_SECRETS.find(x => x[0] === id);
+  if (!s || funState.found[id]) return false;
+  funState.found[id] = Date.now(); funSave();
+  document.querySelectorAll('.ffind').forEach(x => x.remove());
+  const b = el('a', null, 'ffind'); b.href = '#bunker';
+  b.append(el('b', 'Находка ' + funFoundCount() + ' из ' + FUN_SECRETS.length), el('span', s[1]));
+  document.body.append(b); setTimeout(() => b.remove(), 4500);
+  return true;
+}
+function renderBunker() {
+  const list = $('bunkerList'); list.replaceChildren();
+  $('bunkerCount').textContent = 'Найдено ' + funFoundCount() + ' из ' + FUN_SECRETS.length;
+  for (const [id, name, hint] of FUN_SECRETS) {
+    const at = funState.found[id], row = el('div', null, 'frow');
+    if (at) row.append(el('span', 'найдено', 'ok'), el('b', name), el('span', new Date(at).toLocaleDateString('ru-RU'), 'muted small'));
+    else row.append(el('span', '???', 'no'), el('span', hint, 'muted'));
+    list.append(row);
+  }
+  const reset = el('button', 'Забыть находки', 'btn sm ghost'); reset.type = 'button'; reset.style.marginTop = '14px';
+  reset.onclick = () => { if (!confirm('Стереть все находки в этом браузере?')) return; funState.found = {bunker: Date.now()}; funSave(); renderBunker(); };
+  list.append(reset);
+}
+
+// радиопомехи без файла: белый шум → полосовой фильтр → огибающая, в конце — короткий «бип» конца связи
+let funAudio = null;
+function funStatic(sec) {
+  // звук — только после действия человека на странице (автозапуск браузер всё равно заглушит)
+  if (funQuiet() || (navigator.userActivation && !navigator.userActivation.hasBeenActive)) return;
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    funAudio = funAudio || new AC();
+    const ac = funAudio, dur = sec || .45, len = Math.floor(ac.sampleRate * dur);
+    if (ac.state === 'suspended') ac.resume().catch(e => console.warn('pwp.fun: звук не разрешён', e));
+    const buf = ac.createBuffer(1, len, ac.sampleRate), ch = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * (.55 + .45 * Math.sin(i / 70));
+    const src = ac.createBufferSource(); src.buffer = buf;
+    const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1700; bp.Q.value = .9;
+    const g = ac.createGain(), t = ac.currentTime;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.16, t + .03); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+    src.connect(bp).connect(g).connect(ac.destination); src.start(t);
+    const o = ac.createOscillator(), og = ac.createGain(); o.frequency.value = 1050;
+    og.gain.setValueAtTime(0, t + dur); og.gain.linearRampToValueAtTime(.07, t + dur + .01); og.gain.setValueAtTime(.07, t + dur + .07); og.gain.linearRampToValueAtTime(0, t + dur + .09);
+    o.connect(og).connect(ac.destination); o.start(t + dur); o.stop(t + dur + .1);
+  } catch (e) { console.warn('pwp.fun: звук', e); }
+}
+
+// полевой терминал: команды со слэшем в поиске игрока (/help)
+let funTermBox = null;
+function funTermClose() { if (funTermBox) { funTermBox.remove(); funTermBox = null; } }
+function funTerm(lines) {
+  funTermClose();
+  const box = el('div', null, 'fterm'); box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Полевой терминал');
+  const th = el('div', null, 'th'), x = el('button', 'закрыть ✕'); x.type = 'button'; x.onclick = funTermClose;
+  th.append(el('span', 'PWP // полевой терминал'), x);
+  const pre = el('pre'); pre.setAttribute('aria-live', 'polite'); box.append(th, pre); document.body.append(box); funTermBox = box;
+  let i = 0;
+  const next = () => { if (funTermBox !== box) return; if (i >= lines.length) { pre.append(el('span', ' ', 'cur')); return; } pre.append(String(lines[i++]) + '\n'); setTimeout(next, REDUCED ? 0 : 60); };
+  next();
+}
+async function funStatus() {
+  funFound('terminal');
+  funTerm(['> status', 'Связь со штабом…']);
+  const [on, st, ms, se] = await Promise.all([api('online'), api('stats?days=30'), api('matches?limit=1'), api('season')]);
+  if (!funTermBox) return;
+  const L = ['> status', 'Время: ' + new Date().toLocaleTimeString('ru-RU', {hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Moscow'}) + ' МСК'];
+  if (!on) L.push('Серверы: нет связи');
+  else {
+    const sv = on.servers || [];
+    L.push('Серверы: ' + (sv.length ? sv.length + ' на связи' : 'выключены · ' + ($('schedText').textContent || SCHEDULE)));
+    for (const s of sv) L.push('  · ' + s.name + (s.map ? ' — ' + mapName(s.map) + ', ' + modeName(s.mode) : '') + ': ' + players(s.online || 0));
+    L.push('В сети: ' + players(on.online || 0));
+  }
+  if (st) L.push('За 30 дней: ' + battles((st.summary && st.summary.matches) || 0) + ' · рекорд онлайна: ' + players(st.peak || 0));
+  const m = ms && ms[0];
+  if (m) L.push('Последний бой: #' + m.id + ' · ' + mapName(m.map) + ', ' + modeName(m.mode) + ' · ' + ago(m.savedAt, String(m.endedAt || '').slice(0, 10)));
+  const ev = se && se.event, nx = se && se.next;
+  if (ev && SEASON_PHASE[ev.phase]) L.push('Событие: ' + ((ev.title && ev.title.ru) || 'праздник') + ' — ' + SEASON_PHASE[ev.phase]);
+  else if (nx && /^\d{4}-\d{2}-\d{2}$/.test(nx.start || '')) {
+    const days = Math.ceil((new Date(nx.start + 'T00:00:00+03:00') - Date.now()) / 86400000);
+    if (days > 0) L.push('Следующее событие: через ' + days + ' ' + plural(days, 'день', 'дня', 'дней'));
+  }
+  L.push('Находок на сайте: ' + funFoundCount() + ' из ' + FUN_SECRETS.length + ' · /bunker', '', 'Конец связи.');
+  funTerm(L);
+}
+// секретные слова: набрать на клавиатуре где угодно (не в поле ввода) или /слово в поиске
+const FUN_WORDS = {
+  medic: () => { toast('Бинт наложен. Поднять бойца бинтом может любой, аптечкой — медик.'); funFound('medic'); },
+  fob: () => { toast('ФОБ построен. Без снабжения это просто ящик в поле.'); funFound('fob'); },
+  radio: () => { funStatic(.6); toast('Эфир чист. Штаб на приёме.'); funFound('radio'); },
+  ghost: () => { funStatic(.25); toast('…неизвестный отряд на связи. Позывной не опознан. Конец связи.'); funFound('ghost'); }
+};
+let snowManual = null;
+function funCommand(raw) {
+  const c = raw.slice(1).trim().toLowerCase();
+  if (c === 'status' || c === 's') { funStatus(); return; }
+  if (c === 'help' || c === '?' || c === '') {
+    funFound('terminal');
+    funTerm(['> help', '/status — сводка с фронта', '/bunker — бункер штаба: твои находки', '/quiet — тихий режим: без снега, звука и полётов', '/clear — закрыть терминал', '', 'Есть и другие слова. Их знают те, кто слушает эфир.']);
+    return;
+  }
+  if (c === 'clear' || c === 'exit') { funTermClose(); return; }
+  if (c === 'bunker') { funTermClose(); location.hash = '#bunker'; return; }
+  if (c === 'quiet') { funSetQuiet(!funQuiet()); return; }
+  if (c === 'snow') { snowManual = !(snowManual === null ? seasonSnow : snowManual); funSnowApply(); toast(snowManual ? (funQuiet() || REDUCED ? 'Снег не пойдёт: включён тихий режим' : 'Пошёл снег') : 'Снег кончился'); return; }
+  if (c === 'pigeo' || c === 'pigeon') { funPigeon(true).then(ok => { if (!ok) toast(funQuiet() ? 'Тихий режим: разведчик не летает' : 'Разведчик сейчас на задании'); }); return; }
+  if (c === 'sudo' || c === 'root' || c === 'admin') { funTerm(['> ' + c, 'Доступ запрещён.', 'Вас видят.']); return; }
+  if (FUN_WORDS[c]) { FUN_WORDS[c](); return; }
+  funTerm(['> ' + c.slice(0, 20), 'Команда не опознана. Список — /help']);
+}
+function funKonami() {
+  document.body.classList.add('alert'); funStatic(.3);
+  toast('+30 жизней. Шутка: жизнь в PWP по-прежнему одна.'); funFound('konami');
+  setTimeout(() => document.body.classList.remove('alert'), 3200);
+}
+function funKeys() {
+  const KONAMI = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'KeyB', 'KeyA'];
+  let seq = [], word = '';
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') funTermClose();
+    const t = e.target;
+    if (e.ctrlKey || e.metaKey || e.altKey || (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))) return;
+    // e.code — физическая клавиша: слово «medic» срабатывает и на русской раскладке
+    const code = String(e.code || '');
+    seq.push(code); if (seq.length > KONAMI.length) seq.shift();
+    if (seq.join() === KONAMI.join()) { seq = []; funKonami(); return; }
+    if (/^Key[A-Z]$/.test(code)) {
+      word = (word + code.slice(3).toLowerCase()).slice(-12);
+      for (const w in FUN_WORDS) if (word.endsWith(w)) { word = ''; funSafe(w, FUN_WORDS[w]); break; }
+    } else if (!/^(Shift|Caps)/.test(code)) word = '';
+  });
+}
+// пять быстрых кликов по логотипу — «гриф секретности» на шапке
+function funLogo() {
+  const logo = document.querySelector('header .logo'); let n = 0, t = 0;
+  logo.addEventListener('click', () => {
+    clearTimeout(t); t = setTimeout(() => { n = 0; }, 1500);
+    if (++n < 5) return;
+    n = 0;
+    const h = document.querySelector('header'); h.classList.add('classified');
+    toast('Допуск подтверждён. Добро пожаловать, командир.'); funFound('classified');
+    setTimeout(() => h.classList.remove('classified'), 1800);
+  });
+}
+// клик по LIVE — рекорд онлайна; пять подряд — «закрытый канал»
+function funLive() {
+  const live = $('live'); let n = 0, t = 0, peak = null;
+  live.addEventListener('click', async () => {
+    clearTimeout(t); t = setTimeout(() => { n = 0; }, 1500);
+    if (++n >= 5) {
+      n = 0; live.classList.add('jam'); funStatic(.35);
+      toast('Закрытый канал: подключение отклонено.'); funFound('channel');
+      setTimeout(() => live.classList.remove('jam'), 1400);
+      return;
+    }
+    if (n !== 1) return;
+    if (peak === null) { const s = await api('stats?days=30'); peak = s ? Number(s.peak) || 0 : -1; }
+    if (n === 1) toast(peak >= 0 ? 'Рекорд онлайна PWP: ' + players(peak) : 'Связь со штабом пропала');
+  });
+}
+// свёрнутая вкладка зовёт обратно: реальный онлайн, без эмодзи; при возврате — заголовок как был
+function funTabTitle() {
+  let saved = null, away = null;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      if (funQuiet()) return;
+      const n = lastOnline ? Number(lastOnline.online) || 0 : 0;
+      saved = document.title; away = n > 0 ? 'В бою: ' + players(n) + ' · PWP' : 'Отряд ждёт вас · PWP';
+      document.title = away;
+    } else if (saved !== null) { if (document.title === away) document.title = saved; saved = null; }
+  });
+}
+// особые даты — одна плашка в день (праздники ведёт сезон из core, тут только мелочи)
+function funCalendar() {
+  const d = new Date(), key = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+  let msg = '';
+  if (d.getDay() === 5 && d.getDate() === 13) msg = 'Пятница, 13-е. Повышенная активность неизвестных сил — держитесь отряда.';
+  else if (d.getMonth() === 3 && d.getDate() === 1) msg = 'Разведка докладывает: криперы подписали перемирие. Не верьте разведке.';
+  if (!msg || funState.day === key) return;
+  funState.day = key; funSave();
+  setTimeout(() => toast(msg), 2500);
+}
+// футер — тактическая карта: под курсором «Квадрат C-7» (только мышь)
+function funGrid() {
+  if (!window.matchMedia || !matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+  const foot = document.querySelector('footer'), tag = el('span', null, 'fgrid fun'); tag.hidden = true; foot.append(tag);
+  let raf = 0, last = null;
+  foot.addEventListener('pointermove', e => {
+    last = e;
+    if (raf) return;
+    raf = requestAnimationFrame(() => {
+      raf = 0;
+      const r = foot.getBoundingClientRect(), x = last.clientX - r.left, y = last.clientY - r.top;
+      const col = 'ABCDEFGHIJK'[Math.max(0, Math.min(10, Math.floor(x / r.width * 11)))], row = 1 + Math.max(0, Math.min(9, Math.floor(y / r.height * 10)));
+      tag.textContent = 'Квадрат ' + col + '-' + row;
+      tag.style.transform = 'translate(' + Math.round(Math.min(x + 14, r.width - 120)) + 'px,' + Math.round(Math.max(4, y - 30)) + 'px)';
+      tag.hidden = false;
+    });
+  });
+  foot.addEventListener('pointerleave', () => { tag.hidden = true; });
+}
+// докрутил до самого низа и задержался — вход в бункер
+function funSector() {
+  const foot = document.querySelector('footer'), line = $('funSector');
+  if (!('IntersectionObserver' in window)) return;
+  let t = 0;
+  new IntersectionObserver(es => {
+    for (const e of es) { clearTimeout(t); if (e.isIntersecting && window.scrollY > 300) t = setTimeout(() => { line.hidden = false; }, 3000); }
+  }, {threshold: .9}).observe(foot);
+}
+function funConsole() {
+  console.log('%cPWP', 'font:700 28px Impact,sans-serif;letter-spacing:.2em;color:#ebcb35');
+  console.log('Читаешь консоль? Секретов в коде сайта нет, а вот пасхалок хватает. Начни с /help в поиске игрока.');
+}
+function funSetQuiet(q) {
+  funState.quiet = q; funSave();
+  document.documentElement.classList.toggle('quiet', q);
+  funQuietBtn(); funSnowApply();
+  toast(q ? 'Тихий режим: без снега, звука и полётов' : 'Эффекты снова включены');
+}
+function funQuietBtn() { const b = $('funQuiet'); b.textContent = 'Тихий режим: ' + (funQuiet() ? 'вкл' : 'выкл'); b.setAttribute('aria-pressed', String(funQuiet())); }
+
+// сезонный снег: тема события particles = snow (core: holiday) или /snow; при REDUCED и тихом режиме — нет
+let seasonSnow = false, snowOn = false, snowRaf = 0;
+function funSnowApply() { funSafe('снег', () => funSnow((snowManual === null ? seasonSnow : snowManual) && !REDUCED && !funQuiet())); }
+function funSnow(on) {
+  const c = $('funSnow');
+  if (!on) { snowOn = false; cancelAnimationFrame(snowRaf); c.hidden = true; return; }
+  if (snowOn) return;
+  snowOn = true; c.hidden = false;
+  const ctx = c.getContext('2d');
+  let w = 0, h = 0;
+  const size = () => { const dpr = Math.min(2, window.devicePixelRatio || 1); w = innerWidth; h = innerHeight; c.width = w * dpr; c.height = h * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); };
+  size();
+  if (!c.dataset.sized) { c.dataset.sized = '1'; addEventListener('resize', () => { if (snowOn) size(); }); }
+  const flakes = Array.from({length: Math.min(90, Math.round(w / 14))}, () => ({x: Math.random() * w, y: Math.random() * h, r: .8 + Math.random() * 2, s: .35 + Math.random() * .9, d: Math.random() * 6.28}));
+  let last = performance.now();
+  const step = t => {
+    if (!snowOn) return;
+    const k = Math.min(50, t - last) / 16.7; last = t;
+    ctx.clearRect(0, 0, w, h); ctx.fillStyle = 'rgba(235,240,228,.7)'; ctx.beginPath();
+    for (const f of flakes) {
+      f.y += f.s * k; f.d += .012 * k; f.x += Math.sin(f.d) * .35 * k;
+      if (f.y > h + 4) { f.y = -4; f.x = Math.random() * w; }
+      ctx.moveTo(f.x + f.r, f.y); ctx.arc(f.x, f.y, f.r, 0, 6.283);
+    }
+    ctx.fill();
+    snowRaf = requestAnimationFrame(step);
+  };
+  snowRaf = requestAnimationFrame(step);
+}
+
+// ===== персонажи из картинок владельца: вырезная анимация (§11) =====
+// Файлы кладутся в core-service/src/main/resources/site/img (имя [a-z0-9_].webp). Нет основной картинки — персонаж
+// не выходит: код ничего не рисует сам. *At — [левый край % ширины, ширина % ширины, низ % высоты]; подгоняются под файлы.
+const FUN_ACTORS = {
+  pigeon: {img: 'fun_pigeon.webp', img2: '', h: 84, dur: 9, flap: 170, every: [180, 420]}, // img2 — второй кадр взмаха (fun_pigeon_down.webp), пока нет
+  btr: {
+    hull: 'fun_btr_hull.webp', wheel: 'fun_btr_wheel.webp', turret: 'fun_btr_turret.webp', smoke: 'fun_smoke.webp',
+    w: 260, dur: 16, every: [240, 540], flip: false, // flip — если на картинке машина смотрит влево
+    // [left %, width %, bottom %] от корпуса; числа сняты с нарезки эталона (docs/ideas/site-fun-ideas.md §13)
+    wheelsAt: [[9.64, 17.51, 0.1], [31.72, 17.51, -0.05], [52.58, 17.51, -0.27], [72.42, 17.51, -0.34]],
+    turretAt: [22.3, 53, 70.5],
+    smokeAt: [-9, 16, 30]
+  }
+};
+const funImgCache = new Map();
+function funImg(name) {
+  if (!name) return Promise.resolve(null);
+  const url = /^(data|blob):/.test(name) ? name : '/img/' + name;
+  if (!funImgCache.has(url)) funImgCache.set(url, new Promise(res => { const i = new Image(); i.onload = () => res(url); i.onerror = () => res(null); i.src = url; }));
+  return funImgCache.get(url);
+}
+function funPart(url, cls) { const i = document.createElement('img'); i.src = url; i.alt = ''; i.draggable = false; if (cls) i.className = cls; return i; }
+async function funPigeon(force) {
+  const a = FUN_ACTORS.pigeon, [url, url2] = await Promise.all([funImg(a.img), funImg(a.img2)]);
+  if (!url || !funCanMove() || (!force && current === 'me')) return false;
+  if (document.querySelector('.fbird')) return true;
+  const bird = el('div', null, 'fbird fun'), img = funPart(url); img.style.height = a.h + 'px'; bird.append(img);
+  bird.style.top = Math.round(80 + Math.random() * Math.max(40, innerHeight * .3)) + 'px';
+  bird.setAttribute('aria-hidden', 'true');
+  document.body.append(bird);
+  const fly = bird.animate([{transform: 'translateX(' + -a.h * 2 + 'px)'}, {transform: 'translateX(' + (innerWidth + a.h) + 'px)'}], {duration: a.dur * 1000, easing: 'linear'});
+  img.animate([{transform: 'translateY(0)'}, {transform: 'translateY(-10px)'}], {duration: 700, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out'});
+  // взмах — подмена кадра, а не деформация
+  const flap = url2 ? setInterval(() => { img.src = img.src.endsWith(url2) ? url : url2; }, a.flap) : 0;
+  fly.onfinish = () => { clearInterval(flap); bird.remove(); };
+  bird.onclick = () => { toast('Разведчик доложил: в сети ' + players(lastOnline ? Number(lastOnline.online) || 0 : 0) + '.'); fly.playbackRate = 3; };
+  return true;
+}
+async function funBtr(force) {
+  const a = FUN_ACTORS.btr;
+  const [hull, wheel, turret, smoke] = await Promise.all([a.hull, a.wheel, a.turret, a.smoke].map(funImg));
+  if (!hull || !wheel || !funCanMove() || (!force && current === 'me')) return false;
+  if (document.querySelector('.froad')) return true;
+  const W = Math.round(Math.min(a.w, innerWidth * .5)), turn = a.flip ? -360 : 360;
+  const road = el('div', null, 'froad fun'), car = el('div', null, 'fcar'), rig = el('div', null, 'frig'), body = el('div', null, 'fbody');
+  road.setAttribute('aria-hidden', 'true'); car.style.width = W + 'px';
+  const put = (node, g) => { node.style.left = g[0] + '%'; node.style.width = g[1] + '%'; node.style.bottom = g[2] + '%'; return node; };
+  body.append(funPart(hull, 'hull'));
+  if (turret) {
+    const t = put(funPart(turret), a.turretAt); t.style.transformOrigin = '50% 100%'; body.append(t);
+    t.animate([{transform: 'rotate(-2deg)'}, {transform: 'rotate(3deg)'}], {duration: 2600, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out'});
+  }
+  body.animate([{transform: 'translateY(0)'}, {transform: 'translateY(1.5px)'}], {duration: 380, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out'});
+  rig.append(body);
+  // оборот колеса T = π·d / v — иначе машина «скользит»
+  const v = (innerWidth + 2 * W) / a.dur;
+  for (const g of a.wheelsAt) {
+    const wh = put(funPart(wheel), g); rig.append(wh);
+    wh.animate([{transform: 'rotate(0deg)'}, {transform: 'rotate(' + turn + 'deg)'}], {duration: Math.PI * (W * g[1] / 100) / v * 1000, iterations: Infinity});
+  }
+  if (smoke) for (let k = 0; k < 3; k++) {
+    const s = put(funPart(smoke), a.smokeAt); s.style.opacity = '0'; rig.append(s);
+    s.animate([{opacity: 0, transform: 'translate(0,0) scale(.5)'}, {opacity: .75, offset: .25}, {opacity: 0, transform: 'translate(-28px,-26px) scale(1.5)'}], {duration: 1800, delay: k * 600, iterations: Infinity, easing: 'ease-out'});
+  }
+  if (a.flip) rig.style.transform = 'scaleX(-1)';
+  car.append(rig); road.append(car); document.body.append(road);
+  const drive = car.animate([{transform: 'translateX(' + -W + 'px)'}, {transform: 'translateX(' + innerWidth + 'px)'}], {duration: a.dur * 1000, easing: 'linear'});
+  drive.onfinish = () => road.remove();
+  car.onclick = () => toast('Снабжение едет на ФОБ. Не стой на дороге!');
+  return true;
+}
+// выход по таймеру; нет картинки — больше не пробуем (запрос за ней был один)
+function funSchedule(key, run) {
+  const [a, b] = FUN_ACTORS[key].every;
+  setTimeout(async () => {
+    const ok = await run().catch(e => { console.warn('pwp.fun: ' + key, e); return false; });
+    if (ok || await funImg(FUN_ACTORS[key].img || FUN_ACTORS[key].hull)) funSchedule(key, run);
+  }, (a + Math.random() * (b - a)) * 1000);
+}
+function funInit() {
+  document.documentElement.classList.toggle('quiet', funQuiet());
+  funQuietBtn(); $('funQuiet').onclick = () => funSetQuiet(!funQuiet());
+  for (const [n, f] of [['клавиши', funKeys], ['логотип', funLogo], ['LIVE', funLive], ['вкладка', funTabTitle], ['календарь', funCalendar],
+    ['сетка', funGrid], ['сектор', funSector], ['консоль', funConsole]]) funSafe(n, f);
+  funSchedule('pigeon', funPigeon); funSchedule('btr', funBtr);
+  if (new Date().getHours() < 5) setTimeout(() => funFound('night'), 1500);
 }
 
 drawTerrain();
@@ -3442,11 +4103,13 @@ loadOnline();
 loadSeeding();
 loadHomeTop();
 liveEvents();
+funSafe('живой слой', funInit);
 setInterval(() => {
+  if (current === 'stats') loadStats(statDays); // живой поток статистику не шлёт
+  if (current === 'online') loadHealth();
   if (liveStream && current !== 'online') return; // живой поток держит главную в курсе
   loadOnline();
   if (current === 'home') { loadSeeding(); loadSeason(); }
-  if (current === 'stats') loadStats(statDays);
 }, 30000);
 </script>
 </body>

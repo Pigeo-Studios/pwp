@@ -167,10 +167,16 @@ public final class ReportService {
         ServerThread.thenOnServer(CoreApi.sendReport(r), server, resp -> {
             ServerPlayer p = authorId == null ? null : server.getPlayerList().getPlayer(authorId);
             if (CoreApi.isSuccess(resp)) {
-                boolean merged = resp.getAsJsonObject("data")
-                        .get("result")
-                        .getAsString()
-                        .equals(TicketRules.Decision.MERGE.code());
+                // core записал обращение; неполный ответ (нет data/result) — как новое, а не NPE и тишина игроку
+                JsonObject data = CoreApi.dataObject(resp);
+                if (data == null || !data.has("result") || !data.get("result").isJsonPrimitive())
+                    LOG.warn("Обращение записано, но ответ core неполный: {}", resp);
+                boolean merged = data != null
+                        && data.has("result")
+                        && data.get("result").isJsonPrimitive()
+                        && TicketRules.Decision.MERGE
+                                .code()
+                                .equals(data.get("result").getAsString());
                 accepted(server, r, p, merged);
             } else if (resp != null
                     && resp.has("error")
@@ -294,8 +300,12 @@ public final class ReportService {
     }
 
     public static void forget(ServerPlayer p) {
-        LAST_REPORT.remove(p.getStringUUID());
-        LAST_HELP.remove(p.getStringUUID());
+        // кулдауны жалоб и просьб о помощи на выходе НЕ стираем (перезаход обходил бы паузу) — чистим по давности
+        long now = GameClock.realMillis();
+        long reportCd = Math.max(0, ServerRole.settings().community().reportCooldownSeconds() * 1000L);
+        LAST_REPORT.values().removeIf(t -> now - t >= reportCd);
+        LAST_HELP.values().removeIf(t -> now - t >= HELP_COOLDOWN_MS);
+        LEFT.values().removeIf(l -> now - l.at() > LEFT_MS);
         if (!Bots.isBot(p)) {
             String name = p.getGameProfile().getName();
             LEFT.put(name, new Left(p.getUUID(), name, GameClock.realMillis()));

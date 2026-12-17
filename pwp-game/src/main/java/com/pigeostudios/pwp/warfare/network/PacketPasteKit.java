@@ -27,7 +27,8 @@ public class PacketPasteKit {
     }
 
     public static PacketPasteKit decode(FriendlyByteBuf buf) {
-        return new PacketPasteKit(buf.readUtf(), buf.readUtf(), buf.readNbt());
+        // имена — с лимитом длины; readNbt() сам ограничен квотой NBT 2 МБ
+        return new PacketPasteKit(buf.readUtf(PacketSaveKit.MAX_ID), buf.readUtf(PacketSaveKit.MAX_ID), buf.readNbt());
     }
 
     // Загружает NBT-данные кита и сохраняет их в мире
