@@ -9,6 +9,7 @@ import com.pwp.coreclient.progress.InfoBlock;
 import com.pwp.coreclient.ui.UIButton;
 import com.pwp.coreclient.ui.UIIcon;
 import com.pwp.coreclient.ui.UILayer;
+import com.pwp.coreclient.ui.UINav;
 import com.pwp.coreclient.ui.UIScrollArea;
 import com.pwp.coreclient.ui.layout.Fit;
 import com.pwp.coreclient.ui.layout.Flow;
@@ -59,7 +60,7 @@ public class RoleRanksScreen extends Screen {
         area.place(block, Rect.of(0, 0, cw, block.measure(cw)));
         int bw = Math.min(Spacing.BUTTON_WIDTH, w / 3);
         Rect[] foot = Flow.row(v[1], Spacing.SM, Flow.Justify.START, Flow.flex(1), bw);
-        layer.add(new UIButton(Component.translatable("pwp_core.ui_settings.done"), this::onClose)
+        layer.add(new UIButton(UINav.backLabel(parent), this::onClose)
                         .style(UIButton.Style.ACCENT)
                         .icon(UIIcon.CHECK))
                 .setBounds(foot[1]);

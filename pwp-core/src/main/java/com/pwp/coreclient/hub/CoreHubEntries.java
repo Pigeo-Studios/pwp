@@ -53,7 +53,7 @@ public final class CoreHubEntries {
                 null);
 
         // ПРОФИЛЬ
-        PwpHub.register(PwpHub.Section.PROFILE, "stats", 10, UIIcon.PROFILE, p -> new StatsScreen(), null, null);
+        PwpHub.register(PwpHub.Section.PROFILE, "stats", 10, UIIcon.PROFILE, p -> new StatsScreen(p), null, null);
         // Арсенал и Магазин — одна витрина: «Магазин» открывает её на вкладке «Купить»
         PwpHub.register(PwpHub.Section.PROFILE, "arsenal", 20, UIIcon.SPECIALIST, SkinInventoryScreen::new, null, null);
         // «Мой вид»: титул, нашивка, ранги ролей — отдельно от оружия (раньше вперемешку в Арсенале)

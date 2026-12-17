@@ -16,6 +16,7 @@ import com.pwp.coreclient.ui.UIButton;
 import com.pwp.coreclient.ui.UIDraw;
 import com.pwp.coreclient.ui.UIIcon;
 import com.pwp.coreclient.ui.UILayer;
+import com.pwp.coreclient.ui.UINav;
 import com.pwp.coreclient.ui.UIScrollArea;
 import com.pwp.coreclient.ui.UIScrollList;
 import com.pwp.coreclient.ui.UITabs;
@@ -146,7 +147,7 @@ public class PWPCommunityScreen extends Screen {
         // внизу только «Готово», как у «Бага или идеи»: магазин и привязка Discord — карточки «Профиля» в «Меню PWP»
         int bw = Math.min(Spacing.BUTTON_WIDTH, w / 3);
         add(
-                new UIButton(Component.translatable("pwp_core.ui_settings.done"), this::onClose)
+                new UIButton(UINav.backLabel(parent), this::onClose)
                         .style(UIButton.Style.ACCENT)
                         .icon(UIIcon.CHECK),
                 Flow.row(v[1], Spacing.SM, Flow.Justify.START, Flow.flex(1), bw)[1]);
