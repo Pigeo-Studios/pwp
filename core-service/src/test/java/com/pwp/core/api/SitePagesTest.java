@@ -116,6 +116,16 @@ class SitePagesTest {
         assertTrue(html.contains("a &amp; b"));
         assertTrue(html.contains("og:url\" content=\"https://pwp.example/p/X\""));
         assertTrue(html.contains("url=https://pwp.example/#player/X"));
+        assertTrue(html.contains("og:image\" content=\"https://pwp.example/img/hero.webp\""));
+    }
+
+    @Test
+    void robotsHidesModerationAndApi() {
+        String r = SitePages.robots("https://pwp.example");
+        assertTrue(r.contains("Disallow: /admin/"));
+        assertTrue(r.contains("Disallow: /api/"));
+        assertTrue(r.contains("Sitemap: https://pwp.example/sitemap.xml"));
+        assertTrue(SitePages.sitemap("https://pwp.example").contains("<loc>https://pwp.example/</loc>"));
     }
 
     @Test

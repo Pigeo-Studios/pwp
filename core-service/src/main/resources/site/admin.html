@@ -7,13 +7,25 @@
 <title>PWP Модерация</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=JetBrains+Mono:wght@500;700&display=optional" rel="stylesheet">
 <style>
 /* та же тактическая палитра, что у главной сайта (этап 11) */
 :root{/* акцент и смысловые цвета — как в игре: PWPTheme.ACCENT, TeamPalette successLight/dangerText */--bg:#121411;--panel:#1c2019;--panel2:#232821;--line:#343a2e;--text:#e3e4d8;--muted:#9a9f8c;--acc:#ebcb35;--olive:#5f6b3a;--olive2:#7d8a4c;--khaki:#b9a97a;--ok:#5daa35;--bad:#e2594a;--mono:"JetBrains Mono",ui-monospace,Consolas,monospace}
 *{box-sizing:border-box}
+/* полоса прокрутки всегда занимает место: страница не сдвигается вбок при смене вкладки */
+html{scrollbar-gutter:stable}
 body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-.wrap{max-width:1100px;margin:0 auto;padding:16px}
+/* шапка (вход/кто я) сверху, меню разделов слева, раздел справа; меню и шапка не уезжают при прокрутке */
+.top{position:sticky;top:0;z-index:6;background:rgba(18,20,17,.96);border-bottom:1px solid var(--line);backdrop-filter:blur(4px)}
+.top .in{max-width:1400px;margin:0 auto;padding:10px 16px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.top h1{margin:0;font-size:20px;white-space:nowrap}
+.top .row{flex:1}
+body.authed .login{display:none}
+.who{display:none;margin-left:auto;gap:10px;align-items:center}
+body.authed .who{display:flex}
+.shell{max-width:1400px;margin:0 auto;padding:16px;display:grid;grid-template-columns:200px minmax(0,1fr);gap:20px}
+main{min-height:calc(100vh - 90px)}
+main h2{font:400 22px/1.2 "Black Ops One",Impact,sans-serif;letter-spacing:.05em;margin:0 0 12px}
 h1,h3{font-family:"Black Ops One",Impact,sans-serif;font-weight:400;letter-spacing:.05em}
 h1{font-size:24px;margin:4px 0 14px}
 .fbars{display:grid;gap:6px;margin:10px 0}
@@ -32,17 +44,36 @@ input,select,textarea{background:var(--panel2);border:1px solid var(--line);colo
 button{background:var(--panel2);border:1px solid var(--line);color:var(--text);padding:7px 12px;border-radius:6px;cursor:pointer;font:inherit}
 button.acc{background:var(--acc);border-color:var(--acc);color:#14120a;font-weight:600}
 button.bad{border-color:var(--bad);color:#ffb3ad}
-.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0}
-.tabs button.on{border-color:var(--acc)}
+.tabs{position:sticky;top:70px;align-self:start;display:flex;flex-direction:column;gap:2px}
+.tabs .ng{font:700 11px/1 var(--mono);letter-spacing:.14em;color:var(--khaki);text-transform:uppercase;margin:12px 0 4px 10px}
+.tabs .ng:first-child{margin-top:0}
+.tabs button{text-align:left;background:transparent;border:0;border-left:3px solid transparent;border-radius:0 6px 6px 0;padding:8px 12px}
+.tabs button:hover{background:var(--panel)}
+.tabs button.on{background:var(--panel2);border-left-color:var(--acc);color:#fff}
+@media (max-width:900px){
+  .shell{grid-template-columns:1fr}
+  .tabs{position:static;flex-direction:row;overflow-x:auto;padding-bottom:4px}
+  .tabs .ng{display:none}
+  .tabs button{white-space:nowrap;border-left:0;border-bottom:3px solid transparent;border-radius:6px 6px 0 0}
+  .tabs button.on{border-bottom-color:var(--acc)}
+}
+/* полоса загрузки — поверх, место не занимает */
+#busy{position:fixed;top:0;left:0;height:2px;width:0;background:var(--acc);z-index:30;opacity:0;transition:width .4s ease,opacity .3s}
+#busy.on{opacity:1;width:70%;transition:width 6s cubic-bezier(.1,.6,.2,1),opacity .1s}
 table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line)}
 th,td{padding:7px 9px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 th{color:var(--muted);background:var(--panel2);font-weight:600}
-.tbl{overflow-x:auto}
+.tbl{overflow:auto;max-height:70vh}
+.tbl thead th{position:sticky;top:0;z-index:1}
 .muted{color:var(--muted)}
-.msg{margin:10px 0;min-height:20px}
+.msg{position:fixed;right:18px;bottom:18px;z-index:25;max-width:440px;padding:10px 14px;border-radius:8px;background:var(--panel2);border:1px solid var(--line);border-left:3px solid var(--muted);box-shadow:0 6px 24px rgba(0,0,0,.45);opacity:0;transform:translateY(8px);pointer-events:none;transition:opacity .2s,transform .2s}
+.msg.show{opacity:1;transform:none;pointer-events:auto}
+.msg.ok{border-left-color:var(--ok)}.msg.err{border-left-color:var(--bad)}
 .ok{color:var(--ok)}.err{color:var(--bad)}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin-bottom:10px}
 section{display:none}section.on{display:block}
+/* «Выдать» — карточки в две колонки на широком экране (короче страница) */
+@media (min-width:1250px){section.grid2.on{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start}section.grid2 .card{margin:0}section.grid2 .wide{grid-column:1/-1}}
 .bubble{margin:4px 0;padding:6px 10px;border-radius:8px;max-width:80%;width:fit-content;background:var(--panel2);white-space:pre-wrap;overflow-wrap:anywhere}
 .bubble.staff{margin-left:auto;background:#24342a}
 .sub{display:flex;gap:6px;margin:6px 0 10px;flex-wrap:wrap}
@@ -66,9 +97,10 @@ a.pl{color:var(--acc);cursor:pointer;text-decoration:underline}
 </style>
 </head>
 <body>
-<div class="wrap">
+<div id="busy"></div>
+<header class="top"><div class="in">
   <h1>PWP · модерация</h1>
-  <div class="row">
+  <div class="row login">
     <input id="lLogin" placeholder="логин" size="14" autocomplete="username">
     <input id="lPass" type="password" placeholder="пароль" size="14" autocomplete="current-password">
     <input id="l2fa" placeholder="код из Telegram" size="10" style="display:none" autocomplete="one-time-code">
@@ -76,23 +108,33 @@ a.pl{color:var(--acc);cursor:pointer;text-decoration:underline}
     <span class="muted">или</span>
     <input id="tok" type="password" placeholder="API-ключ / токен" size="22" autocomplete="off">
     <button id="go">По ключу</button>
-    <span class="muted" id="me">Помощник, модератор и админ видят свои разделы. Вход хранится только в этой вкладке.</span>
+    <span class="muted">Помощник, модератор и админ видят свои разделы. Вход хранится только в этой вкладке.</span>
   </div>
-  <div class="tabs">
+  <div class="who"><span class="muted" id="me"></span><button id="logout">Выйти</button></div>
+</div></header>
+<div class="msg" id="msg" role="status" aria-live="polite"></div>
+<div class="shell">
+  <nav class="tabs" aria-label="Разделы">
+    <div class="ng">Обращения</div>
     <button data-t="reports" data-p="tickets.view" class="on">Жалобы</button>
-    <button data-t="ac" data-p="anticheat.view">Античит</button>
+    <button data-t="feedback" data-p="tickets.bugs">Баги и идеи</button>
+    <div class="ng">Игроки</div>
     <button data-t="players" data-p="player.card">Игроки</button>
     <button data-t="bans" data-p="punish.ban.temp">Баны</button>
-    <button data-t="grant" data-p="grant.cosmetic">Выдать</button>
-    <button data-t="staff" data-p="player.card">Персонал</button>
-    <button data-t="backup" data-p="server.backup">Бэкап БД</button>
-    <button data-t="news" data-p="news">Новости</button>
-    <button data-t="feedback" data-p="tickets.bugs">Баги и идеи</button>
-    <button data-t="metrics" data-p="server.metrics">Метрики</button>
+    <button data-t="ac" data-p="anticheat.view">Античит</button>
+    <div class="ng">Экономика</div>
+    <button data-t="grant" data-p="grant.cosmetic">Выдать и поддержка</button>
+    <div class="ng">Сообщество</div>
     <button data-t="clans" data-p="clans.moderate">Кланы</button>
     <button data-t="tours" data-p="tournament.judge">Турниры</button>
-  </div>
-  <div class="msg" id="msg"></div>
+    <button data-t="news" data-p="news">Новости</button>
+    <div class="ng">Сервер</div>
+    <button data-t="staff" data-p="player.card">Персонал</button>
+    <button data-t="metrics" data-p="server.metrics">Метрики</button>
+    <button data-t="backup" data-p="server.backup">Бэкап БД</button>
+  </nav>
+  <main>
+  <h2 id="secTitle">Жалобы</h2>
 
   <section id="reports" class="on">
     <div class="row"><select id="rStatus"><option value="open">Открытые</option><option value="closed">Закрытые</option><option value="all">Все</option></select>
@@ -157,7 +199,7 @@ a.pl{color:var(--acc);cursor:pointer;text-decoration:underline}
 
   <section id="players">
     <div class="row"><input id="pQ" placeholder="ник, логин или uuid" size="30"><button class="acc" id="pFind">Найти</button></div>
-    <div class="tbl" style="margin-top:10px"><table><thead><tr><th>Игрок</th><th>Роль</th><th>Бан</th><th>Донат</th><th>Последний вход</th></tr></thead><tbody id="pBody"></tbody></table></div>
+    <div class="tbl" style="margin-top:10px"><table><thead><tr><th>Игрок</th><th>Роль</th><th>Бан</th><th>Поддержка</th><th>Последний вход</th></tr></thead><tbody id="pBody"></tbody></table></div>
     <div id="pCard" style="margin-top:12px"></div>
   </section>
 
@@ -175,20 +217,38 @@ a.pl{color:var(--acc);cursor:pointer;text-decoration:underline}
     <div class="tbl" style="margin-top:10px"><table><thead><tr><th>Игрок</th><th>Статус</th><th>Причина</th><th>С</th><th>До</th><th></th></tr></thead><tbody id="bBody"></tbody></table></div>
   </section>
 
-  <section id="grant">
+  <section id="grant" class="grid2">
     <div class="card"><h3>Выдать или забрать</h3>
       <div class="row">
         <input id="gTarget" placeholder="ник или uuid" size="22">
-        <select id="grKind"><option value="cosmetic">Предмет каталога</option><option value="coins">Coins</option><option value="xp">XP</option><option value="donor">Донат-тир</option></select>
+        <select id="grKind"><option value="cosmetic">Предмет каталога</option><option value="coins">Coins</option><option value="xp">XP</option><option value="support">Поддержка PWP</option></select>
         <select id="gItem"></select>
         <input id="gAmount" type="number" placeholder="сколько" size="8" style="display:none">
         <input id="gReason" placeholder="причина (обязательно)" size="28" maxlength="200">
         <button class="acc" id="gGo">Выдать</button>
         <button class="bad" id="gTake">Забрать</button>
       </div>
-      <div class="muted">Повтор той же выдачи в ту же минуту не начислит второй раз. Всё — в журнале персонала и игрока.</div>
+      <div class="muted">Повтор той же выдачи в ту же минуту не начислит второй раз. Всё — в журнале персонала и игрока.
+        «Поддержка PWP»: ступень и месяцы; «Забрать» с теми же числами отменяет ошибочную выдачу.</div>
     </div>
-    <div class="card"><h3>Создать предмет</h3>
+    <div class="card wide" id="supCard" style="display:none;order:3"><h3>Сбор на сервер</h3>
+      <div id="supGoal" class="muted">загрузка…</div>
+      <div class="row">
+        <input id="supTarget" type="number" min="0" step="1" placeholder="цель, €" size="8">
+        <input id="supAdd" type="number" step="0.01" placeholder="поступило, €" size="10">
+        <input id="supReward" placeholder="награда всем (id, пусто — «Держим сервер»)" size="30" maxlength="64">
+        <button class="acc" id="supSave">Сохранить</button>
+      </div>
+      <div class="muted">Цель — на текущий месяц. «Поступило» прибавляется к собранному. Цель закрыта — награду получат все, кто сыграл в этом месяце.</div>
+      <div class="row" style="margin-top:10px">
+        <b>Всем всё</b>
+        <select id="supFree"><option value="0">выключено</option><option value="1">всем «Союзник»</option><option value="2">всем «Ветеран»</option><option value="3">всем «Гвардия»</option></select>
+        <button id="supFreeGo">Применить</button>
+      </div>
+      <div class="muted">Тест или праздник: эффекты лобби этой ступени (след, полёт, пейнтбол, крылья, высадка) — каждому. Значок у ника и место в очереди не даёт. Лобби подхватит за 2 минуты (или после перезахода).</div>
+      <div class="tbl" style="margin-top:10px"><table><thead><tr><th>Игрок</th><th>Ступень</th><th>До</th><th>Стаж</th><th>На стене</th></tr></thead><tbody id="supBody"></tbody></table></div>
+    </div>
+    <div class="card" style="order:2"><h3>Создать предмет</h3>
       <div class="row">
         <input id="cId" placeholder="id: title_veteran" size="18" maxlength="64">
         <select id="cSlot"><option value="TITLE">Титул</option><option value="PATCH">Нашивка</option></select>
@@ -204,7 +264,7 @@ a.pl{color:var(--acc);cursor:pointer;text-decoration:underline}
       </div>
       <div class="muted">Предмет сразу появится в выдаче и в игре — без сборки и ключей перевода.</div>
     </div>
-    <div class="card"><h3>Каталог</h3><div id="gCat" class="muted">—</div></div>
+    <div class="card wide" style="order:4"><h3>Каталог</h3><div id="gCat" class="muted" style="max-height:45vh;overflow:auto">—</div></div>
   </section>
 
   <section id="staff">
@@ -289,6 +349,7 @@ a.pl{color:var(--acc);cursor:pointer;text-decoration:underline}
     <div class="tbl" style="margin-top:6px"><table><thead><tr><th></th><th>Когорта</th><th>Вернулись</th><th>Доля</th></tr></thead><tbody id="mRet"></tbody></table></div>
     <div class="muted" id="mNew"></div>
   </section>
+  </main>
 </div>
 <div class="lb" id="lb"><img id="lbImg" alt="кадр"><div class="info" id="lbInfo"></div><div class="row" id="lbAct"></div></div>
 <script>
@@ -308,7 +369,8 @@ const ERR_RU = {
   ticket_reason: 'Укажите причину передачи',
   account_not_verified: 'Аккаунт не подтверждён в Telegram: роль персонала — только подтверждённому',
   'reason required': 'Укажите причину',
-  'device unknown': 'Устройство игрока неизвестно: он ещё не входил через лаунчер'
+  'device unknown': 'Устройство игрока неизвестно: он ещё не входил через лаунчер',
+  'hwid bans load failed': 'HWID-баны не загрузились (ошибка базы core)'
 };
 const LEVELS = ['PLAYER', 'HELPER', 'MODERATOR', 'ADMIN', 'OWNER'];
 const NEXT_UP = {HELPER: 'MODERATOR', MODERATOR: 'ADMIN', ADMIN: 'OWNER'};
@@ -316,25 +378,80 @@ const REASONS = {teamkill: 'Тимкилл', grief: 'Гриф', cheat: 'Читы
 // «Связанные аккаунты» (MultiAccounts.linked): как связаны и откуда
 const LINK_HOW = {device: 'устройство', ip: 'адрес'};
 const LINK_SRC = {hwid_history: 'входы', anticheat: 'античит', registration: 'регистрация', login: 'входы'};
-function say(text, ok) { const m = $('msg'); m.textContent = text; m.className = 'msg ' + (ok ? 'ok' : 'err'); }
-async function call(method, path, body) {
+// сообщение — всплывающее внизу справа (страницу не двигает), гаснет само: успех — 3.5 с, ошибка — 7 с
+let sayTimer = 0;
+function say(text, ok) {
+  const m = $('msg');
+  clearTimeout(sayTimer);
+  if (!text) { m.classList.remove('show'); return; }
+  m.textContent = text; m.className = 'msg show ' + (ok ? 'ok' : 'err');
+  sayTimer = setTimeout(() => m.classList.remove('show'), ok ? 3500 : 7000);
+}
+$('msg').onclick = () => say('');
+// полоса загрузки сверху, пока идёт хоть один запрос (короткие — без мигания)
+let inflight = 0, busyTimer = 0;
+function busy(d) {
+  inflight = Math.max(0, inflight + d);
+  const b = $('busy');
+  if (inflight > 0 && !busyTimer && !b.classList.contains('on')) busyTimer = setTimeout(() => { busyTimer = 0; if (inflight > 0) b.classList.add('on'); }, 150);
+  if (inflight === 0) { clearTimeout(busyTimer); busyTimer = 0; b.classList.remove('on'); }
+}
+// errs — свои подписи кодов отказа раздела (кланы): «Отказ: …»
+async function call(method, path, body, errs) {
   if (!token) { say('Введите ключ', false); return null; }
+  busy(1);
   try {
     const r = await fetch(path, { method, headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
-    if (r.status === 401) { say('Нет доступа: войдите заново', false); return null; }
+    // сессия кончилась или отозвана — выходим тем же путём, что кнопка «Выйти»
+    if (r.status === 401) { logout('Сессия закончилась: войдите заново', true); return null; }
     if (r.status === 403) { say('Нет права на это действие у вашей роли', false); return null; }
     const j = await r.json();
-    if (!j.success) { say(ERR_RU[j.error] || j.error || 'Ошибка', false); return null; }
+    if (!j.success) { say(errs && errs[j.error] ? 'Отказ: ' + errs[j.error] : ERR_RU[j.error] || j.error || 'Ошибка', false); return null; }
     return j.data === undefined ? {} : j.data;
   } catch (e) { say('core-service недоступен', false); return null; }
+  finally { busy(-1); }
 }
+// поколения загрузчиков: ответ, пришедший после более нового запроса того же раздела, не рисуется
+const gen = {reports: 0, det: 0, news: 0, player: 0, clan: 0, tour: 0};
+// выход: сначала отозвать сессию на сервере (не вышло — всё равно выходим), потом забыть токен и перезагрузить
+let leaving = false;
+// dead — сессия уже мертва (401): гасить на сервере нечего, а лишний 401 засчитался бы как неудачный вход
+function logout(note, dead) {
+  if (leaving) return;
+  leaving = true;
+  const t = token; token = '';
+  try { sessionStorage.removeItem('pwpTok'); if (note) sessionStorage.setItem('pwpBye', note); } catch (e) {}
+  const done = () => { location.hash = ''; location.reload(); };
+  if (!t || dead) { done(); return; }
+  const ctl = new AbortController();
+  setTimeout(() => ctl.abort(), 3000);
+  fetch('/api/v1/admin/logout', { method: 'POST', headers: { 'Authorization': 'Bearer ' + t }, signal: ctl.signal, keepalive: true })
+    .catch(() => null).finally(done);
+}
+try { const bye = sessionStorage.getItem('pwpBye'); if (bye) { sessionStorage.removeItem('pwpBye'); say(bye, false); } } catch (e) {}
 
-document.querySelector('.tabs').onclick = e => {
-  const t = e.target.dataset.t; if (!t) return;
+// разделы: одна точка переключения; вкладка — в адресе (#grant: обновление страницы и «Назад» её помнят),
+// прокрутка каждого раздела запоминается и возвращается
+const scrollOf = {};
+let curTab = 'reports';
+function openTab(t, load = true) {
+  const btn = document.querySelector('.tabs [data-t=' + t + ']');
+  if (!btn) return;
+  scrollOf[curTab] = window.scrollY;
+  curTab = t;
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
-  document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === t));
-  ({reports: loadReports, ac: loadAc, players: () => {}, bans: loadBans, grant: loadGrant, staff: loadStaff, backup: loadBackup, news: loadNews, feedback: loadFeedback, metrics: loadMetrics, clans: loadClans, tours: loadTours})[t]();
+  document.querySelectorAll('main > section').forEach(s => s.classList.toggle('on', s.id === t));
+  $('secTitle').textContent = btn.textContent;
+  say('');
+  if (!/^#(player|find)\//.test(location.hash) && location.hash !== '#' + t) history.replaceState(null, '', '#' + t);
+  window.scrollTo(0, scrollOf[t] || 0);
+  if (load) ({reports: loadReports, ac: loadAc, players: () => {}, bans: loadBans, grant: loadGrant, staff: loadStaff, backup: loadBackup, news: loadNews, feedback: loadFeedback, metrics: loadMetrics, clans: loadClans, tours: loadTours})[t]();
+}
+document.querySelector('.tabs').onclick = e => {
+  const t = e.target.dataset && e.target.dataset.t; if (!t) return;
+  openTab(t);
 };
+$('logout').onclick = () => logout();
 $('go').onclick = () => { token = $('tok').value.trim(); try { sessionStorage.setItem('pwpTok', token); } catch (e) {} say('', true); start(); };
 
 const VERDICTS = {action: 'Меры приняты', clean: 'Нет нарушения', unclear: 'Мало данных', answered: 'Помогли', rejected: 'Отклонено'};
@@ -438,16 +555,18 @@ function reportCard(group) {
       act.append(b);
     }
   } else if (first.handledBy) act.append(el('span', 'закрыл ' + first.handledBy, 'muted'));
-  if (!help) {
+  if (!help && can('punish.ban.temp')) {
     const ban = el('button', 'Бан', 'bad');
-    ban.onclick = () => { $('bUuid').value = first.targetUuid || ''; $('bReason').value = (REASONS[first.reason] || first.reason) + ' (жалоба #' + first.id + ')'; document.querySelector('.tabs [data-t=bans]').click(); };
+    ban.onclick = () => banForm(first.targetUuid, (REASONS[first.reason] || first.reason) + ' (жалоба #' + first.id + ')', first.target);
     act.append(ban);
   }
   card.append(act);
   return card;
 }
 async function loadReports() {
+  const g = ++gen.reports;
   const d = await call('GET', '/api/v1/admin/reports?messages=1&limit=200&status=' + $('rStatus').value);
+  if (g !== gen.reports) return;
   const box = $('rList'); box.replaceChildren();
   if (!d) return;
   if (!d.length) { box.append(el('div', 'Жалоб нет', 'muted')); return; }
@@ -473,7 +592,7 @@ async function loadBans() {
   if (!items.length) { const tr = el('tr'); const td = el('td', 'Пусто', 'muted'); td.colSpan = 6; tr.append(td); body.append(tr); return; }
   for (const b of items) {
     const tr = el('tr'); const act = el('td');
-    if (b.type === 'BAN' && b.uuid) {
+    if (b.type === 'BAN' && b.uuid && can('punish.revoke')) {
       const un = el('button', 'Разбанить'); un.onclick = async () => { if (!confirm('Разбанить ' + b.nickname + '?')) return; if (await call('POST', '/api/v1/admin/unban', { uuid: b.uuid })) { say(b.nickname + ' разбанен', true); loadBans(); } };
       act.append(un);
     }
@@ -486,7 +605,8 @@ $('bGo').onclick = async () => {
   const uuid = $('bUuid').value.trim(), reason = $('bReason').value.trim(), duration = $('bDur').value;
   if (!/^[0-9a-fA-F-]{32,36}$/.test(uuid)) { say('Нужен uuid игрока (из жалобы)', false); return; }
   if (!reason) { say('Укажите причину', false); return; }
-  if (!confirm('Забанить ' + uuid + ' на ' + duration + '?')) return;
+  const who = banWho.uuid === uuid && banWho.nick ? banWho.nick + ' (' + uuid + ')' : uuid;
+  if (!confirm('Забанить ' + who + ' на ' + duration + '?')) return;
   if (await call('POST', '/api/v1/admin/ban', { uuid, reason, duration })) { say('Забанен', true); loadBans(); }
 };
 
@@ -505,9 +625,11 @@ $('bkLoad').onclick = loadBackup;
 $('bkRun').onclick = async () => { if (await call('POST', '/api/v1/admin/backup/run')) { say('Бэкап запущен — обновите через минуту', true); } };
 
 // новости (этап 17b): POST — новая, PUT /{id} — правка или скрыть/показать; удаления нет
-let editing = 0;
+let editing = 0, editingPublished = true;
 function newsForm(n) {
   editing = n ? n.id : 0;
+  // правка не меняет видимость: скрытая новость остаётся скрытой (показать — кнопкой «Показать»)
+  editingPublished = n ? !!n.published : true;
   $('nTitle').value = n ? n.title : ''; $('nBody').value = n ? n.body : ''; $('nTag').value = n ? n.tag : 'news';
   $('nImg').value = n ? (n.imageUrl || '') : ''; $('nPin').checked = !!(n && n.pinned);
   $('nStart').value = n && n.startsAt ? new Date(n.startsAt - new Date(n.startsAt).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '';
@@ -522,7 +644,9 @@ startRow();
 const newsBody = published => ({ title: $('nTitle').value, body: $('nBody').value, tag: $('nTag').value, imageUrl: $('nImg').value.trim(), pinned: $('nPin').checked, published,
   startsAt: $('nTag').value === 'event' && $('nStart').value ? new Date($('nStart').value).getTime() : 0 });
 async function loadNews() {
+  const g = ++gen.news;
   const d = await call('GET', '/api/v1/admin/news');
+  if (g !== gen.news) return;
   const body = $('nBody2'); body.replaceChildren();
   if (!d) return;
   if (!d.length) { const tr = el('tr'); const td = el('td', 'Новостей нет', 'muted'); td.colSpan = 5; tr.append(td); body.append(tr); return; }
@@ -539,7 +663,7 @@ async function loadNews() {
 $('nNew').onclick = () => newsForm(null);
 $('nSave').onclick = async () => {
   if (!$('nTitle').value.trim() || !$('nBody').value.trim()) { say('Нужны заголовок и текст', false); return; }
-  const ok = editing ? await call('PUT', '/api/v1/admin/news/' + editing, newsBody(true)) : await call('POST', '/api/v1/admin/news', newsBody(true));
+  const ok = editing ? await call('PUT', '/api/v1/admin/news/' + editing, newsBody(editingPublished)) : await call('POST', '/api/v1/admin/news', newsBody(true));
   if (ok) { say(editing ? 'Сохранено' : 'Опубликовано', true); newsForm(null); loadNews(); }
 };
 
@@ -665,7 +789,12 @@ function playerLink(name, uuid) {
   if (!uuid) return el('span', name || '—', 'muted');
   const a = el('a', name || uuid.slice(0, 8), 'pl'); a.onclick = () => openPlayer(uuid); return a;
 }
-function banForm(uuid, reason) { $('bUuid').value = uuid || ''; $('bReason').value = reason || ''; document.querySelector('.tabs [data-t=bans]').click(); }
+// кого подставили в форму бана (ник — для подтверждения; uuid сверяется: поле могли переписать руками)
+let banWho = {uuid: '', nick: ''};
+function banForm(uuid, reason, nick) {
+  banWho = {uuid: uuid || '', nick: nick || ''};
+  $('bUuid').value = uuid || ''; $('bReason').value = reason || ''; document.querySelector('.tabs [data-t=bans]').click();
+}
 let acPane = 'det';
 const AC_LOAD = () => ({det: loadDetections, shots: loadShots, sigs: loadSigs, sess: loadSessions, hwid: loadHwid});
 $('acSub').onclick = e => {
@@ -695,7 +824,9 @@ async function loadDetections() {
   add('player', $('dPlayer').value.trim()); add('type', $('dType').value.trim()); add('source', $('dSource').value);
   add('verdict', $('dVerdict').value); add('sinceHours', $('dSince').value);
   if (+$('dSev').value > 0) q.set('minSeverity', $('dSev').value);
+  const g = ++gen.det;
   const d = await call('GET', '/api/v1/admin/anticheat/detections?' + q);
+  if (g !== gen.det) return;
   const body = $('dBody'); body.replaceChildren();
   if (!d) return;
   $('dCount').textContent = d.total ? 'Найдено: ' + d.total + ' · показаны ' + (dOffset + 1) + '–' + (dOffset + d.items.length) : '';
@@ -714,14 +845,17 @@ async function loadDetections() {
         say('Детект #' + x.id + ': ' + (verdict ? VERD[verdict][0] : 'вердикт снят'), true); loadDetections();
       }
     };
-    if (!x.verdict) {
-      const fp = el('button', 'Ложное'); fp.onclick = () => setV('false-positive');
-      const cf = el('button', 'Подтвердить'); cf.onclick = () => setV('confirmed'); cf.style.marginLeft = '4px';
-      act.append(fp, cf);
-    } else { const un = el('button', 'Снять вердикт'); un.onclick = () => setV(''); act.append(un); }
-    if (x.player_uuid) {
+    // вердикт — POST anticheat/* (anticheat.manage): без права кнопок нет, иначе 403
+    if (can('anticheat.manage')) {
+      if (!x.verdict) {
+        const fp = el('button', 'Ложное'); fp.onclick = () => setV('false-positive');
+        const cf = el('button', 'Подтвердить'); cf.onclick = () => setV('confirmed'); cf.style.marginLeft = '4px';
+        act.append(fp, cf);
+      } else { const un = el('button', 'Снять вердикт'); un.onclick = () => setV(''); act.append(un); }
+    }
+    if (x.player_uuid && can('punish.ban.temp')) {
       const b = el('button', 'Бан', 'bad'); b.style.marginLeft = '4px';
-      b.onclick = () => banForm(x.player_uuid, 'Античит: ' + x.type + ' (детект #' + x.id + ')');
+      b.onclick = () => banForm(x.player_uuid, 'Античит: ' + x.type + ' (детект #' + x.id + ')', x.nickname);
       act.append(b);
     }
     tr.append(el('td', when(x.created_at)), pl, el('td', x.type), sig, sev, el('td', SOURCES[x.source] || x.source), v, act);
@@ -750,8 +884,11 @@ function openShot(x, url) {
   const act = $('lbAct'); act.replaceChildren();
   if (x.player_uuid) {
     const card = el('button', 'Карточка игрока'); card.onclick = () => { closeShot(); openPlayer(x.player_uuid); };
-    const ban = el('button', 'Бан', 'bad'); ban.onclick = () => { closeShot(); banForm(x.player_uuid, 'Античит: кадр #' + x.id); };
-    act.append(card, ban);
+    act.append(card);
+    if (can('punish.ban.temp')) {
+      const ban = el('button', 'Бан', 'bad'); ban.onclick = () => { closeShot(); banForm(x.player_uuid, 'Античит: кадр #' + x.id, x.nickname); };
+      act.append(ban);
+    }
   }
   const close = el('button', 'Закрыть'); close.onclick = closeShot; act.append(close);
   $('lb').classList.add('on');
@@ -802,7 +939,7 @@ async function loadSigs() {
       if (!confirm('Удалить сигнатуру «' + (g.pattern || g.hash) + '»?')) return;
       if (await call('POST', '/api/v1/admin/anticheat/signatures/' + g.id + '/delete')) { say('Удалено', true); loadSigs(); }
     };
-    act.append(tg, del);
+    if (can('anticheat.manage')) act.append(tg, del);
     tr.append(el('td', g.kind || '—'), el('td', g.matchType === 'hash' ? g.hash : g.pattern), el('td', g.matchType),
       el('td', g.severity, 'sev' + (g.severity >= 100 ? ' hi' : '')), el('td', g.enabled ? 'да' : 'нет', g.enabled ? 'ok' : 'muted'), act);
     body.append(tr);
@@ -853,21 +990,24 @@ async function banHwid(hwid, reason) {
 }
 $('hBan').onclick = async () => { if (await banHwid($('hHwid').value.trim(), $('hReason').value.trim())) loadHwid(); };
 
-// ===== Игроки: поиск и карточка (роль, баны, HWID, донат, жалобы, баги, античит) =====
-const TIERS = ['NONE', 'SILVER', 'GOLD', 'PLATINUM'];
+// ===== Игроки: поиск и карточка (роль, баны, HWID, поддержка, жалобы, баги, античит) =====
+// «Поддержка PWP» (docs/SUPPORT.md): ступени 1…3
+const SUPPORT_TIERS = {1: 'Союзник', 2: 'Ветеран', 3: 'Гвардия'};
+const supportName = t => SUPPORT_TIERS[t] || '—';
 const ROLES = ['user', 'helper', 'moderator', 'admin', 'owner'];
 async function findPlayers() {
   const q = $('pQ').value.trim();
   const d = await call('GET', '/api/v1/admin/players?limit=50' + (q ? '&q=' + encodeURIComponent(q) : ''));
   const body = $('pBody'); body.replaceChildren();
-  if (!d) return;
-  if (!d.length) { tableEmpty(body, 5, 'Никого не нашли'); return; }
+  if (!d) return null;
+  if (!d.length) { tableEmpty(body, 5, 'Никого не нашли'); return d; }
   for (const p of d) {
     const tr = el('tr'); const name = el('td'); name.append(playerLink(p.nickname || p.login, p.uuid));
     tr.append(name, el('td', p.role || 'player'), el('td', p.is_banned ? 'бан' + (p.ban_reason ? ': ' + p.ban_reason : '') : '—', p.is_banned ? 'err' : 'muted'),
-      el('td', p.donate_tier || '—'), el('td', when(p.last_join)));
+      el('td', p.support_tier ? supportName(p.support_tier) : '—'), el('td', when(p.last_join)));
     body.append(tr);
   }
+  return d;
 }
 $('pFind').onclick = findPlayers;
 $('pQ').onkeydown = e => { if (e.key === 'Enter') findPlayers(); };
@@ -877,32 +1017,38 @@ function kv(rows) {
   for (const [k, v] of rows) { g.append(el('div', k, 'k')); g.append(v instanceof Node ? v : el('div', v == null || v === '' ? '—' : v)); }
   return g;
 }
+// роли, которые может назначить вошедший (как set-role в core): помощника и модератора — staff.roles.junior,
+// админа и владельца — staff.roles; снять старшего (админа, владельца) — тоже staff.roles
+const roleSenior = r => r === 'admin' || r === 'owner';
+const canAssign = r => can(roleSenior(r) ? 'staff.roles' : 'staff.roles.junior');
 async function openPlayer(uuid) {
-  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === 'players'));
-  document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === 'players'));
+  const g = ++gen.player;
+  const stale = () => g !== gen.player;
+  openTab('players', false);
   dropBlobs();
   const box = $('pCard'); box.replaceChildren(el('div', 'загрузка…', 'muted'));
   const p = await call('GET', '/api/v1/admin/player/' + encodeURIComponent(uuid) + '/card');
+  if (stale()) return;
   box.replaceChildren();
   if (!p) return;
   const main = block(p.nickname || p.login || uuid);
-  const tier = el('select'); for (const t of TIERS) { const o = el('option', t); o.value = t; tier.append(o); }
-  tier.value = p.donate_tier || 'NONE';
-  tier.onchange = async () => {
-    if (await call('POST', '/api/v1/admin/set-donate-tier', {uuid: p.uuid, tier: tier.value})) { say('Донат-тир: ' + tier.value, true); p.donate_tier = tier.value === 'NONE' ? null : tier.value; }
-    else tier.value = p.donate_tier || 'NONE';
-  };
-  const role = el('select'); for (const r of ROLES) { const o = el('option', r); o.value = r; role.append(o); }
-  role.value = ROLES.includes(p.role) ? p.role : (p.role === 'support' ? 'moderator' : 'user');
-  role.disabled = !can('staff.roles.junior'); tier.disabled = !can('grant.donor');
+  const sup = p.support || {};
+  const supText = sup.active ? supportName(sup.tier) + ', ещё ' + sup.daysLeft + ' дн.' + (sup.months ? ', стаж ' + sup.months + ' мес.' : '')
+    : (sup.months ? 'не действует, стаж ' + sup.months + ' мес.' : '—');
+  const curRole = () => ROLES.includes(p.role) ? p.role : (p.role === 'support' ? 'moderator' : 'user');
+  const role = el('select');
+  // в списке — текущая роль и только те, что вошедший может назначить; старшего без staff.roles не трогаем
+  for (const r of ROLES) if (r === curRole() || canAssign(r)) { const o = el('option', r); o.value = r; role.append(o); }
+  role.value = curRole();
+  role.disabled = !can('staff.roles.junior') || (roleSenior(curRole()) && !can('staff.roles')) || role.options.length < 2;
   role.onchange = async () => {
     if (confirm('Роль ' + (p.nickname || p.login) + ': ' + role.value + '?') && await call('POST', '/api/v1/admin/set-role', {uuid: p.uuid, role: role.value})) { say('Роль: ' + role.value, true); p.role = role.value; }
-    else role.value = ROLES.includes(p.role) ? p.role : 'user';
+    else role.value = curRole();
   };
   main.append(kv([
     ['uuid', p.uuid], ['Логин', p.login], ['Роль', role],
     ['Статус', p.is_banned ? 'забанен' + (p.ban_reason ? ': ' + p.ban_reason : '') + (p.banned_until ? ' до ' + when(p.banned_until) : ' навсегда') : 'не забанен'],
-    ['HWID', (p.hwid || '—') + (p.hwid_banned ? ' (забанен)' : '')], ['Донат-тир', tier],
+    ['HWID', (p.hwid || '—') + (p.hwid_banned ? ' (забанен)' : '')], ['Поддержка', supText],
     ['В игре сейчас', p.in_game ? 'да' : 'нет'], ['Первый вход', when(p.first_join)], ['Последний вход', when(p.last_join)],
     ['Античит', p.detections + ' детектов (не разобрано ' + p.detections_open + '), кадров ' + p.screenshots]
   ]));
@@ -911,7 +1057,7 @@ async function openPlayer(uuid) {
     const un = el('button', 'Разбанить');
     un.onclick = async () => { if (!confirm('Разбанить ' + p.nickname + '?')) return; if (await call('POST', '/api/v1/admin/unban', {uuid: p.uuid})) { say('Разбанен', true); openPlayer(p.uuid); } };
     act.append(un);
-  } else if (!p.is_banned && can('punish.ban.temp')) { const b = el('button', 'Бан', 'bad'); b.onclick = () => banForm(p.uuid, ''); act.append(b); }
+  } else if (!p.is_banned && can('punish.ban.temp')) { const b = el('button', 'Бан', 'bad'); b.onclick = () => banForm(p.uuid, '', p.nickname || p.login); act.append(b); }
   if (p.hwid && !p.hwid_banned && can('punish.hwid')) {
     const hb = el('button', 'Бан по HWID', 'bad');
     hb.onclick = async () => { const r = prompt('Причина бана по HWID'); if (r && await banHwid(p.hwid, r.trim())) openPlayer(p.uuid); };
@@ -923,8 +1069,12 @@ async function openPlayer(uuid) {
   if (can('player.warn')) { const w = el('button', 'Предупредить'); w.onclick = () => warnForm(p); act.append(w); }
   if (can('grant.cosmetic')) { const g = el('button', 'Выдать…'); g.onclick = () => { $('gTarget').value = p.nickname || p.uuid; document.querySelector('.tabs [data-t=grant]').click(); }; act.append(g); }
   main.append(act); box.append(main);
-  box.append(await templatesBlock(p));
-  box.append(await notesBlock(p));
+  const tpl = await templatesBlock(p);
+  if (stale()) return;
+  box.append(tpl);
+  const notes = await notesBlock(p);
+  if (stale()) return;
+  box.append(notes);
 
   const id = encodeURIComponent(p.uuid);
   // запросы — только разделов, на которые у роли есть право (иначе 403 и красная плашка помощнику)
@@ -937,7 +1087,9 @@ async function openPlayer(uuid) {
     opt('tickets.bugs', '/api/v1/admin/feedback/by-player/' + id),
     opt('anticheat.view', '/api/v1/admin/anticheat/detections?limit=30&player=' + id),
     opt('anticheat.view', '/api/v1/admin/anticheat/screenshots?limit=24&uuid=' + id)]);
+  if (stale()) return;
   const links = await opt('anticheat.view', '/api/v1/admin/anticheat/linked/' + id);
+  if (stale()) return;
 
   const bp = block('Наказания');
   if (pun && pun.length) {
@@ -1013,11 +1165,10 @@ function linkedBlock(p, links) {
 }
 // из F6: #find/<ник> — найти игрока; один точный — сразу карточка
 async function findByNick(nick) {
-  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === 'players'));
-  document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === 'players'));
+  openTab('players', false);
   $('pQ').value = nick;
-  await findPlayers();
-  const d = await call('GET', '/api/v1/admin/players?limit=5&q=' + encodeURIComponent(nick));
+  // тот же ответ, что нарисовал таблицу, — второй запрос не нужен
+  const d = await findPlayers();
   const exact = (d || []).filter(p => (p.nickname || '').toLowerCase() === nick.toLowerCase());
   if (exact.length === 1) openPlayer(exact[0].uuid);
 }
@@ -1027,7 +1178,11 @@ function fromHash() {
   const m = /^#player\/([0-9a-fA-F-]{32,36})$/.exec(location.hash);
   if (!token) return false;
   if (m) { openPlayer(m[1]); return true; }
-  if (location.hash === '#ac') { document.querySelector('.tabs [data-t=ac]').click(); return true; }
+  const t = /^#([a-z]+)$/.exec(location.hash);
+  if (t && document.querySelector('.tabs [data-t=' + t[1] + ']')) {
+    const b = document.querySelector('.tabs [data-t=' + t[1] + ']');
+    if (b.style.display !== 'none') { if (curTab !== t[1] || !document.getElementById(t[1]).classList.contains('on')) openTab(t[1]); return true; }
+  }
   const f = /^#find\/([A-Za-z0-9_]{1,16})$/.exec(location.hash);
   if (f) { findByNick(f[1]); return true; }
   return false;
@@ -1053,11 +1208,17 @@ async function loadClans() {
   }
 }
 $('cLoad').onclick = loadClans;
+// уровень модерации кланов (ClanAdminRules в core): сессия — по роли, ключ API — владелец
+const clanLevel = l => LEVELS.indexOf(ME.level) >= LEVELS.indexOf(l);
 $('cDisband').onclick = async () => {
   const tag = $('cTag').value.trim();
   if (!tag) { say('Укажите тег', false); return; }
   if (!confirm('Распустить клан [' + tag + ']? Бойцы останутся без клана, журнал сохранится.')) return;
-  if (await call('POST', '/api/v1/admin/clans/disband', { tag, by: modName() })) { say('Клан распущен', true); $('cTag').value = ''; }
+  const b = $('cDisband'); b.disabled = true;
+  try {
+    // level — только для входа ключом API (как в cmAct); сессии core берёт уровень из её роли
+    if (await call('POST', '/api/v1/admin/clans/disband', { tag, by: modName(), level: 'OWNER' }, C_DENY)) { say('Клан распущен', true); $('cTag').value = ''; }
+  } finally { b.disabled = false; }
 };
 
 // модерация клана (docs/CLAN_ROLES_PLAN.md §3): поиск → карточка → действие; право — ClanAdminRules в core
@@ -1067,7 +1228,7 @@ const C_DENY = {no_permission: 'не хватает уровня (нужен ADM
   tag_taken: 'тег занят', bad_tag: 'тег: 2–5 букв или цифр', bad_name: 'неподходящее название', target_in_clan: 'игрок уже в клане',
   no_player: 'игрок не найден', no_rename: 'заявки на переименование нет'};
 const C_ROLE = {LEADER: 'Глава', DEPUTY: 'Заместитель', OFFICER: 'Офицер', MEMBER: 'Боец'};
-let cmClan = 0;
+let cmClan = 0, cmBusy = false;
 async function cmSearch() {
   const d = await call('GET', '/api/v1/admin/clans/search?q=' + encodeURIComponent($('cmQ').value.trim()));
   const box = $('cmList'); box.replaceChildren();
@@ -1082,18 +1243,24 @@ async function cmSearch() {
 async function cmAct(op, extra, ask) {
   const reason = ($('cmReason') || {}).value || '';
   if (op !== 'decide_rename' && reason.trim().length < 3) { say('Укажите причину (от 3 знаков)', false); return; }
-  if (ask && !confirm(ask)) return;
+  if (cmBusy || (ask && !confirm(ask))) return;
   const body = Object.assign({ id: cmClan, op, reason: reason.trim(), by: modName(), level: 'OWNER' }, extra || {});
-  const r = await fetch('/api/v1/admin/clans/action', { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-    .then(x => x.json()).catch(() => null);
-  if (!r) { say('core-service недоступен', false); return; }
-  if (!r.success) { say('Отказ: ' + (C_DENY[r.error] || r.error || 'ошибка'), false); return; }
+  // пока запрос идёт, кнопки карточки выключены: без двойного кика и роспуска
+  cmBusy = true;
+  const btns = [...$('cmCard').querySelectorAll('button')].filter(b => !b.disabled);
+  btns.forEach(b => { b.disabled = true; });
+  let r;
+  try { r = await call('POST', '/api/v1/admin/clans/action', body, C_DENY); }
+  finally { cmBusy = false; btns.forEach(b => { b.disabled = false; }); }
+  if (!r) return;
   say('Готово — клан получил сообщение', true);
   cmOpen(cmClan);
 }
 async function cmOpen(id) {
-  cmClan = id;
+  const g = ++gen.clan;
   const c = await call('GET', '/api/v1/admin/clans/card/' + id);
+  if (g !== gen.clan) return;
+  cmClan = id;
   const box = $('cmCard'); box.replaceChildren();
   if (!c) return;
   const head = el('div'); head.append(el('b', '[' + c.tag + '] ' + c.name), document.createTextNode(' · уровень ' + c.level + ' · бойцов ' + c.members.length));
@@ -1104,12 +1271,16 @@ async function cmOpen(id) {
   if (c.description) box.append(el('div', 'Описание: ' + c.description, 'muted'));
   if (c.motd) box.append(el('div', 'Объявление: ' + c.motd + ' (' + c.motdBy + ')', 'muted'));
   const reason = el('input'); reason.id = 'cmReason'; reason.placeholder = 'причина — её увидит глава'; reason.size = 40; reason.maxLength = 64;
-  const row1 = el('div'); row1.className = 'row'; row1.style.marginTop = '8px'; row1.append(reason); box.append(row1);
+  const row1 = el('div'); row1.className = 'row'; row1.style.marginTop = '8px'; row1.append(reason);
+  // действия — от модератора (ClanAdminRules); ниже (право clans.moderate опущено владельцем) — только просмотр
+  const mod = clanLevel('MODERATOR');
+  if (mod) box.append(row1);
   const row2 = el('div'); row2.className = 'row'; row2.style.marginTop = '6px';
   const btn = (text, cls, fn) => { const b = el('button', text, cls); b.onclick = fn; row2.append(b, document.createTextNode(' ')); };
   if (c.disbanded) {
     const nick = el('input'); nick.placeholder = 'ник нового главы'; nick.maxLength = 16; row2.append(nick, document.createTextNode(' '));
-    btn('Восстановить (OWNER)', 'acc', () => cmAct('restore', { leaderName: nick.value.trim() }, 'Восстановить клан? Прежний состав не вернётся.'));
+    if (clanLevel('OWNER')) btn('Восстановить (OWNER)', 'acc', () => cmAct('restore', { leaderName: nick.value.trim() }, 'Восстановить клан? Прежний состав не вернётся.'));
+    else nick.remove();
   } else {
     btn('Сбросить тексты', '', () => cmAct('reset_text'));
     btn('Сбросить цвет', '', () => cmAct('reset_color'));
@@ -1118,25 +1289,30 @@ async function cmOpen(id) {
       btn('Принять имя', 'acc', () => cmAct('decide_rename', { on: true }));
       btn('Отклонить имя', 'bad', () => cmAct('decide_rename', { on: false }));
     }
-    const tag = el('input'); tag.placeholder = 'тег'; tag.size = 6; tag.maxLength = 5;
-    const name = el('input'); name.placeholder = 'название'; name.size = 18; name.maxLength = 24;
-    row2.append(tag, document.createTextNode(' '), name, document.createTextNode(' '));
-    btn('Переименовать (ADMIN)', '', () => cmAct('force_rename', { tag: tag.value.trim(), name: name.value.trim() }));
-    btn('Распустить (ADMIN)', 'bad', () => cmAct('disband', {}, 'Распустить клан [' + c.tag + ']? Бойцы останутся без клана, журнал сохранится.'));
+    if (clanLevel('ADMIN')) {
+      const tag = el('input'); tag.placeholder = 'тег'; tag.size = 6; tag.maxLength = 5;
+      const name = el('input'); name.placeholder = 'название'; name.size = 18; name.maxLength = 24;
+      row2.append(tag, document.createTextNode(' '), name, document.createTextNode(' '));
+      btn('Переименовать (ADMIN)', '', () => cmAct('force_rename', { tag: tag.value.trim(), name: name.value.trim() }));
+      btn('Распустить (ADMIN)', 'bad', () => cmAct('disband', {}, 'Распустить клан [' + c.tag + ']? Бойцы останутся без клана, журнал сохранится.'));
+    }
   }
-  box.append(row2);
+  if (mod) box.append(row2);
   if (!c.disbanded) {
     const t = el('table'); const tb = el('tbody');
     for (const m of c.members) {
       const tr = el('tr'); const act = el('td');
       const add = (text, cls, fn) => { const b = el('button', text, cls); b.onclick = fn; act.append(b, document.createTextNode(' ')); };
       const muted = m.mutedUntil > Date.now();
-      if (m.role !== 'LEADER') {
+      if (mod && m.role !== 'LEADER') {
         add('Исключить', 'bad', () => cmAct('kick', { target: m.uuid }, 'Исключить ' + m.name + '?'));
-        for (const r of ['MEMBER', 'OFFICER', 'DEPUTY']) if (r !== m.role) add(C_ROLE[r], '', () => cmAct('set_role', { target: m.uuid, role: r }));
-        add('Главой', 'acc', () => cmAct('set_leader', { target: m.uuid }, 'Сделать ' + m.name + ' главой клана?'));
+        // роль и глава — ADMIN (ClanAdminRules.required)
+        if (clanLevel('ADMIN')) {
+          for (const r of ['MEMBER', 'OFFICER', 'DEPUTY']) if (r !== m.role) add(C_ROLE[r], '', () => cmAct('set_role', { target: m.uuid, role: r }));
+          add('Главой', 'acc', () => cmAct('set_leader', { target: m.uuid }, 'Сделать ' + m.name + ' главой клана?'));
+        }
       }
-      add(muted ? 'Снять мут' : 'Мут на час', '', () => cmAct('mute', { target: m.uuid, minutes: muted ? 0 : 60 }));
+      if (mod) add(muted ? 'Снять мут' : 'Мут на час', '', () => cmAct('mute', { target: m.uuid, minutes: muted ? 0 : 60 }));
       tr.append(el('td', m.name), el('td', C_ROLE[m.role] || m.role), el('td', muted ? 'мут до ' + when(m.mutedUntil) : ''), act);
       tb.append(tr);
     }
@@ -1181,7 +1357,9 @@ async function loadTours() {
   }
 }
 async function openTour(id) {
+  const g = ++gen.tour;
   const t = await call('GET', '/api/v1/admin/tournaments/' + id);
+  if (g !== gen.tour) return;
   const out = $('tOut'); out.replaceChildren();
   if (!t) return;
   const names = {}; for (const tm of t.teamList || []) names[tm.id] = tm.name;
@@ -1224,13 +1402,34 @@ async function start() {
   // nick — как core подписывает «взял» и ответы (ник сессии), login — вход
   ME = {login: me.login || me.nickname || '', nick: me.nickname || me.login || '', level: me.level || 'PLAYER', perms: me.perms || []};
   $('me').textContent = 'Вы: ' + (me.nickname || ME.login) + ' · ' + (ROLE_RU[ME.level] || ME.level);
+  document.body.classList.add('authed');
   let first = null;
   document.querySelectorAll('.tabs button').forEach(b => {
     const ok = !b.dataset.p || can(b.dataset.p);
     b.style.display = ok ? '' : 'none';
     if (ok && !first) first = b;
   });
-  if (!fromHash() && first) first.click();
+  // подпись группы меню прячется, если в группе не осталось доступных разделов
+  for (const g of document.querySelectorAll('.tabs .ng')) {
+    let n = g.nextElementSibling, any = false;
+    while (n && !n.classList.contains('ng')) { if (n.style.display !== 'none') any = true; n = n.nextElementSibling; }
+    g.style.display = any ? '' : 'none';
+  }
+  applyPerms();
+  if (!fromHash() && first) openTab(first.dataset.t);
+}
+// кнопки и поля статической разметки по правам роли (сервер всё равно проверит; так нет 403 на ровном месте)
+function applyPerms() {
+  const show = (node, ok) => { if (node) node.style.display = ok ? '' : 'none'; };
+  // античит: запрос кадра и новая сигнатура — POST anticheat/* (anticheat.manage); HWID-баны — punish.hwid
+  show($('sReq').closest('.card'), can('anticheat.manage'));
+  show($('gAdd').closest('.card'), can('anticheat.manage'));
+  const hw = document.querySelector('#acSub [data-s=hwid]');
+  show(hw, can('punish.hwid'));
+  // бан дольше недели и навсегда — punish.ban.perm (StaffPerm.forBan)
+  if (!can('punish.ban.perm')) for (const o of [...$('bDur').options]) if (o.value === '30d' || o.value === 'perm') o.remove();
+  // роспуск клана по тегу — ADMIN (как op disband в clans/action)
+  show($('cDisband').closest('.card'), clanLevel('ADMIN'));
 }
 // Вход паролем: сессия персонала — access_token из /auth/login (её ищет verifyAdminToken в sessions; authToken —
 // другой, игровой). С 2FA: первый «Войти» шлёт код в Telegram и запоминает, чей он; второй — сразу /auth/verify-2fa
@@ -1316,11 +1515,12 @@ async function notesBlock(p) {
   return b;
 }
 
-// «Выдать»: каталог из core (имена на языках), предмет / Coins / XP / донат-тир
+// «Выдать»: каталог из core (имена на языках), предмет / Coins / XP / «Поддержка PWP» (ступень + месяцы)
 let CATALOG = null;
 const catName = it => (it.names && it.names.name && (it.names.name.ru || it.names.name.en || it.names.name.uk)) || it.name || it.id;
 async function loadGrant() {
   CATALOG = await call('GET', '/api/v1/admin/grant/catalog');
+  loadSupport();
   const box = $('gCat'); box.replaceChildren();
   if (!CATALOG) return;
   fillItems();
@@ -1332,10 +1532,11 @@ async function loadGrant() {
 }
 function fillItems() {
   const kind = $('grKind').value, sel = $('gItem'); sel.replaceChildren();
-  $('gAmount').style.display = kind === 'coins' || kind === 'xp' ? '' : 'none';
-  sel.style.display = kind === 'cosmetic' || kind === 'donor' ? '' : 'none';
-  $('gTake').style.display = kind === 'cosmetic' || kind === 'donor' ? '' : 'none';
-  const list = kind === 'donor' ? (CATALOG && CATALOG.tiers || []).map(t => ({id: t, label: t}))
+  $('gAmount').style.display = kind === 'coins' || kind === 'xp' || kind === 'support' ? '' : 'none';
+  $('gAmount').placeholder = kind === 'support' ? 'месяцев (1–' + (CATALOG && CATALOG.supportMaxMonths || 12) + ')' : 'сколько';
+  sel.style.display = kind === 'cosmetic' || kind === 'support' ? '' : 'none';
+  $('gTake').style.display = kind === 'cosmetic' || kind === 'support' ? '' : 'none';
+  const list = kind === 'support' ? Object.entries(SUPPORT_TIERS).map(([id, name]) => ({id, label: id + ' · ' + name}))
     : (CATALOG && CATALOG.items || []).map(it => ({id: it.id, label: catName(it) + ' (' + it.id + ')'}));
   for (const x of list) { const o = el('option', x.label); o.value = x.id; sel.append(o); }
 }
@@ -1344,8 +1545,9 @@ async function grant(path) {
   const kind = $('grKind').value, reason = $('gReason').value.trim(), target = $('gTarget').value.trim();
   if (!target || !reason) { say('Нужны игрок и причина', false); return; }
   const body = {kind, target, reason, item: $('gItem').value};
-  if (kind === 'coins' || kind === 'xp') body.amount = Number($('gAmount').value) || 0;
-  if (path.endsWith('revoke') && !confirm('Забрать у ' + target + ': ' + (body.item || kind) + '?')) return;
+  if (kind === 'coins' || kind === 'xp' || kind === 'support') body.amount = Number($('gAmount').value) || 0;
+  const what = kind === 'support' ? supportName(body.item) + ', ' + body.amount + ' мес.' : (body.item || kind);
+  if (path.endsWith('revoke') && !confirm('Забрать у ' + target + ': ' + what + '?')) return;
   try {
     const r = await fetch(path, {method: 'POST', headers: {Authorization: 'Bearer ' + token, 'Content-Type': 'application/json',
       'Idempotency-Key': 'web-grant:' + [ME.login, target, kind, body.item, body.amount || 0, Math.floor(Date.now() / 60000)].join(':').replace(/[^A-Za-z0-9._:-]/g, '_').slice(0, 120)},
@@ -1353,8 +1555,64 @@ async function grant(path) {
     if (r.status === 403) { say('Нет права на этот вид выдачи', false); return; }
     const j = await r.json();
     say(j.success ? (path.endsWith('revoke') ? 'Забрано' : 'Выдано') + ': ' + target : (j.error || 'Ошибка'), j.success);
+    if (j.success && kind === 'support') loadSupport();
   } catch (e) { say('core-service недоступен', false); }
 }
+
+// «Сбор на сервер» (docs/SUPPORT.md): цель месяца, поступления, кто поддерживает
+const SUP_ERR = {'pwp_core.support.error.month': 'Неверный месяц', 'pwp_core.support.error.target': 'Неверная цель',
+  'pwp_core.support.error.raised': 'Неверная сумма', 'pwp_core.support.error.reward': 'Нет такого предмета для награды'};
+async function loadSupport() {
+  const card = $('supCard');
+  if (!can('grant.support')) { card.style.display = 'none'; return; }
+  card.style.display = '';
+  const d = await call('GET', '/api/v1/admin/support');
+  if (!d) return;
+  const g = d.goal || {};
+  $('supGoal').textContent = g.targetCents ? 'Месяц ' + g.month + ': €' + g.raised + ' из €' + g.target + (g.reached ? ' — цель закрыта' : '')
+    + ' · поддерживают сейчас: ' + d.supporters : 'Месяц ' + g.month + ': цель не задана · поддерживают сейчас: ' + d.supporters;
+  $('supTarget').value = g.targetCents ? Math.round(g.targetCents / 100) : '';
+  $('supReward').value = g.reward && g.reward !== 'title_support_goal' ? g.reward : '';
+  $('supFree').value = String(d.freeTier || 0);
+  const body = $('supBody'); body.replaceChildren();
+  if (!(d.list || []).length) { tableEmpty(body, 5, 'Пока никто'); return; }
+  for (const r of d.list) {
+    const tr = el('tr'); const name = el('td'); name.append(playerLink(r.name, r.uuid));
+    tr.append(name, el('td', r.active ? supportName(r.tier) : 'истекла', r.active ? '' : 'muted'),
+      el('td', r.active ? new Date(r.until).toLocaleDateString('ru-RU') + ' (' + r.daysLeft + ' дн.)' : '—'),
+      el('td', r.months + ' мес.'), el('td', r.onWall ? 'да' : 'нет', 'muted'));
+    body.append(tr);
+  }
+}
+$('supSave').onclick = async () => {
+  const body = {};
+  const t = $('supTarget').value.trim(), a = $('supAdd').value.trim();
+  if (t !== '') body.targetCents = Math.round(Number(t) * 100);
+  if (a !== '') body.addCents = Math.round(Number(a) * 100);
+  body.reward = $('supReward').value.trim();
+  if (body.addCents && !confirm('Прибавить к собранному €' + a + '?')) return;
+  try {
+    const r = await fetch('/api/v1/admin/support/goal', {method: 'POST', headers: {Authorization: 'Bearer ' + token, 'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+    if (r.status === 403) { say('Нет права «Поддержка PWP»', false); return; }
+    const j = await r.json();
+    if (!j.success) { say(SUP_ERR[j.error] || j.error || 'Ошибка', false); return; }
+    say('Сбор: €' + (j.data.raisedCents / 100) + ' из €' + (j.data.targetCents / 100) + (j.data.rewarded ? ' · награда выдана ' + j.data.rewarded + ' игрокам' : ''), true);
+    $('supAdd').value = '';
+    loadSupport();
+  } catch (e) { say('core-service недоступен', false); }
+};
+$('supFreeGo').onclick = async () => {
+  const tier = Number($('supFree').value);
+  if (!confirm(tier ? 'Открыть всем эффекты лобби ступени «' + supportName(tier) + '»?' : 'Выключить «Всем всё»?')) return;
+  try {
+    const r = await fetch('/api/v1/admin/support/free', {method: 'POST', headers: {Authorization: 'Bearer ' + token, 'Content-Type': 'application/json'}, body: JSON.stringify({tier})});
+    if (r.status === 403) { say('Нет права «Поддержка PWP»', false); return; }
+    const j = await r.json();
+    if (!j.success) { say(j.error || 'Ошибка', false); return; }
+    say(tier ? 'Всем всё: «' + supportName(tier) + '» — лобби подхватит за 2 мин' : 'Всем всё выключено', true);
+    loadSupport();
+  } catch (e) { say('core-service недоступен', false); }
+};
 $('gGo').onclick = () => grant('/api/v1/admin/grant');
 $('gTake').onclick = () => grant('/api/v1/admin/revoke');
 $('cGo').onclick = async () => {
