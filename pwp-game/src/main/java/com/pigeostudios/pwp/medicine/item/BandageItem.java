@@ -273,6 +273,16 @@ public class BandageItem extends Item implements GeoItem {
         clearRevive(pStack);
     }
 
+    /**
+     * Любая остановка использования (Forge), в том числе смена слота посреди перевязки — тогда {@link #releaseUsing}
+     * не вызывается: метки цели снимаем, иначе бинт с меткой не складывается в стопку с остальными.
+     */
+    @Override
+    public void onStopUsing(ItemStack stack, LivingEntity entity, int count) {
+        if (isReviving(stack) && entity instanceof ServerPlayer player) ReviveFeedback.stop(player);
+        clearRevive(stack);
+    }
+
     @OnlyIn(Dist.CLIENT)
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
         controllers.add(new AnimationController[] {

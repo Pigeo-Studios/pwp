@@ -146,6 +146,7 @@ public final class MatchAdmin {
         // одна точка паузы: при снятии сроки матча сдвигаются на её длину; паузу перемирия админ забирает себе
         com.pigeostudios.pwp.warfare.events.MatchPauseGuard.setPaused(level, !data.match.isPaused);
         com.pigeostudios.pwp.warfare.events.TruceService.onAdminPause();
+        // синк склеивается до начала следующего тика (MatchSyncBatch); на паузе флаг убыли в нём — false
         PacketHandler.sendToAllClients(level, data);
         Scoreboard scoreboard = level.getScoreboard();
         PlayerTeam blueTeam = scoreboard.getPlayerTeam("Blue");

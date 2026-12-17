@@ -1141,6 +1141,9 @@ public class GameLogicEvents {
                 pos -> level.isLoaded(pos) ? !(level.getBlockState(pos).getBlock() instanceof RallyPointBlock) : false);
     }
 
+    /**
+     * Враги в радиусе — блокировка ралли и ФОБа. Как при захвате и в Squad: лежащий раненый (нок) не блокирует.
+     */
     public static int getEnemyCount(ServerLevel level, BlockPos pos, String allyTeamName, int radius) {
         AABB checkArea = new AABB(pos).inflate(radius);
         List<ServerPlayer> enemies = level.getEntitiesOfClass(ServerPlayer.class, checkArea);
@@ -1149,7 +1152,8 @@ public class GameLogicEvents {
         for (ServerPlayer p : enemies) {
             if (!p.isSpectator()
                     && p.getTeam() != null
-                    && !p.getTeam().getName().equalsIgnoreCase(allyTeamName)) {
+                    && !p.getTeam().getName().equalsIgnoreCase(allyTeamName)
+                    && !WarfareData.of(p).getBoolean(WarfareKeys.IS_DOWNED)) {
                 count++;
             }
         }
@@ -1158,32 +1162,32 @@ public class GameLogicEvents {
     }
 
     public static int getEnemyCount(ServerLevel level, BlockPos pos, String allyTeamName) {
-        AABB checkArea = new AABB(pos).inflate(40.0);
-        List<ServerPlayer> enemies = level.getEntitiesOfClass(ServerPlayer.class, checkArea);
-        int count = 0;
-
-        for (ServerPlayer p : enemies) {
-            if (!p.isSpectator()
-                    && p.getTeam() != null
-                    && !p.getTeam().getName().equalsIgnoreCase(allyTeamName)) {
-                count++;
-            }
-        }
-
-        return count;
+        return getEnemyCount(level, pos, allyTeamName, 40);
     }
 
     public static void checkGameOver(ServerLevel level, WarfareWorldData data) {
         // бой не идёт или уже окончен (executeVictory снимает isGameStarted): снос ФОБа/ралли, потеря техники или
         // захват после победы не дают второй победы. Админская победа — forceVictory, мимо этой проверки
         if (!data.match.isGameStarted) return;
-        if (data.match.blueTickets <= 0) {
-            data.match.blueTickets = 0;
-            executeVictory(level, data, false);
-        } else if (data.match.redTickets <= 0) {
-            data.match.redTickets = 0;
-            executeVictory(level, data, true);
+        // обе на нуле в одной пачке списаний — не «синие всегда проигрывают», а меньший минус/больше точек/жребий
+        int blueOwned = 0;
+        int redOwned = 0;
+        if (data.match.blueTickets <= 0 && data.match.redTickets <= 0) {
+            for (var point : data.match.capturePoints) {
+                if ("BLUE".equalsIgnoreCase(point.owner)) blueOwned++;
+                else if ("RED".equalsIgnoreCase(point.owner)) redOwned++;
+            }
         }
+        var winner = com.pigeostudios.pwp.warfare.match.TicketOutcome.decide(
+                data.match.blueTickets,
+                data.match.redTickets,
+                blueOwned,
+                redOwned,
+                level.getRandom().nextBoolean());
+        if (winner == com.pigeostudios.pwp.warfare.match.TicketBleed.Side.NONE) return;
+        data.match.blueTickets = Math.max(0, data.match.blueTickets);
+        data.match.redTickets = Math.max(0, data.match.redTickets);
+        executeVictory(level, data, winner == com.pigeostudios.pwp.warfare.match.TicketBleed.Side.BLUE);
     }
 
     /** Принудительная победа (админ-панель): тот же путь, что окончание тикетов. */

@@ -14,7 +14,9 @@ import org.slf4j.LoggerFactory;
  * мигнула) получает сохранённый ответ, не выполняя запрос второй раз. Без заголовка всё как раньше.
  *
  * <p>Ключ резервируется ДО выполнения (INSERT в таблицу с PRIMARY KEY, строка «в работе» — {@code status = 0}):
- * параллельный запрос с тем же ключом не выполняется, а ждёт до {@link #WAIT_MS} готовый ответ; не дождался — 409.
+ * параллельный запрос с тем же ключом не выполняется, а ждёт до {@link #WAIT_MS} готовый ответ; не дождался — 503
+ * с {@code Retry-After} («в работе, повтори»): мод повторяет 503 в пределах своего бюджета, а 409 счёл бы отказом и
+ * бросил запись матча/награду.
  * Хранится только успешный ответ (200 и {@code "success":true}); после ошибки резерв снимается, и повтор выполнится
  * заново. Резерв, брошенный упавшим запросом, через {@link #STALE_MS} забирает следующий повтор.
  *
@@ -77,12 +79,23 @@ public final class Idempotency {
         void release(String key) throws Exception;
     }
 
+    /** Через сколько секунд повторить запрос, ответ на который ещё «в работе» (заголовок {@code Retry-After}). */
+    static final int RETRY_AFTER_S = 2;
+
+    /** Участвует ли запрос (метод, путь, заголовок) — дёшево, без чтения тела. */
+    public static boolean participates(String method, String path, String header) {
+        if (!"POST".equalsIgnoreCase(method) || header == null || path == null) return false;
+        return PATHS.contains(normPath(path)) && KEY.matcher(header).matches();
+    }
+
+    private static String normPath(String path) {
+        return path.endsWith("/") ? path.substring(0, path.length() - 1) : path;
+    }
+
     /** Область ключа или null — запрос не участвует (не тот метод/путь, нет или мусорный заголовок). */
     public static String scopedKey(String method, String path, String header, String subject) {
-        if (!"POST".equalsIgnoreCase(method) || header == null) return null;
-        String p = path.endsWith("/") ? path.substring(0, path.length() - 1) : path;
-        if (!PATHS.contains(p) || !KEY.matcher(header).matches()) return null;
-        return p + "|" + (subject == null ? "-" : subject) + "|" + header;
+        if (!participates(method, path, header)) return null;
+        return normPath(path) + "|" + (subject == null ? "-" : subject) + "|" + header;
     }
 
     /** Ключ в базе: SHA-256 области (колонка VARCHAR(200), а область с uuid и ключом бывает длиннее). */
@@ -130,8 +143,10 @@ public final class Idempotency {
                 LOG.warn("Idempotency: ключ не прочитан — запрос выполнится", e);
                 return;
             }
+            // первый ещё выполняется: 503 + Retry-After — «повтори позже», а не деловой отказ (409 мод не повторяет)
             ctx.attribute(REPLAYED, true);
-            ctx.status(409).json(com.pwp.core.model.ApiResponse.error("request with this Idempotency-Key in progress"));
+            ctx.header("Retry-After", String.valueOf(RETRY_AFTER_S));
+            ctx.status(503).json(com.pwp.core.model.ApiResponse.error("request with this Idempotency-Key in progress"));
             ctx.skipRemainingHandlers();
         });
         app.after("/api/*", ctx -> {
@@ -152,7 +167,10 @@ public final class Idempotency {
 
     private static String key(Context ctx) {
         if (ctx.method() != HandlerType.POST) return null;
-        String scoped = scopedKey("POST", ctx.path(), ctx.header(HEADER), subject(ctx));
+        String header = ctx.header(HEADER);
+        // сначала метод/путь/заголовок: тело (до 64 МБ у кадров античита) читаем и разбираем только у участников
+        if (!participates("POST", ctx.path(), header)) return null;
+        String scoped = scopedKey("POST", ctx.path(), header, subject(ctx));
         return scoped == null ? null : storageKey(scoped);
     }
 

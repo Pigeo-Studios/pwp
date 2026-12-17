@@ -237,6 +237,9 @@ public final class StagingService {
         player.setGameMode(GameType.SURVIVAL);
         PacketHandler.broadcastPlayerSkin(player);
         PacketHandler.sendToAllClients(player.serverLevel(), data);
+        // самому игроку — сразу: общий синк склеивается до конца тика (MatchSyncBatch), а TeamResult уходит раньше —
+        // экран деплоя строился бы на данных прежней команды (ФОБы новой не видны до обновления экрана)
+        com.pigeostudios.pwp.warfare.events.MatchSyncBatch.sendNow(player, data);
         PacketHandler.syncSquadsAll(data.squadRegistry.squads);
         String dim = player.level().dimension().location().toString();
         BlockPos spawn =

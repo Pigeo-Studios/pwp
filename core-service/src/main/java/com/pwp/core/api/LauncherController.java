@@ -452,7 +452,11 @@ public class LauncherController {
                 // без adminUuid (консоль сервера по ключу) — как раньше
                 if (req.adminUuid != null && !req.adminUuid.isBlank()) {
                     com.pwp.core.model.Player actor = PlayerRepository.findByUuid(req.adminUuid.trim());
-                    String deny = banRankDenial(actor != null, actor == null ? null : actor.role, targetRole);
+                    // уровень исполнителя, проверенный сервером (op + роль), — только от игрового сервера по ключу API;
+                    // сессии и прочие — только роль в БД
+                    boolean byServer = "apiKey".equals(ctx.attribute(com.pwp.core.auth.AuthMiddleware.AUTH_KIND));
+                    String deny = banRankDenial(
+                            actor != null, actor == null ? null : actor.role, byServer ? req.adminLevel : null, targetRole);
                     if (deny != null) {
                         log.warn("Бан {} от {} отклонён: {}", uuid, req.adminUuid, deny);
                         ctx.status(403).json(ApiResponse.error(deny));
@@ -770,11 +774,18 @@ public class LauncherController {
 
     /**
      * Проверка ранга для бана от имени персонала: null — можно; иначе причина. Лестница — {@code AccessLevel.outranks}
-     * (как {@code StaffAccess.requireOutranks}): только строго младшего, владелец — потолок.
+     * (как {@code StaffAccess.requireOutranks}): только строго младшего, владелец — потолок. {@code serverLevel} —
+     * уровень исполнителя, который мод посчитал сам ({@code AccessLevel.combine(op, роль)}): передавать только для
+     * запроса игрового сервера по ключу API (доверенный), иначе null; берётся max с ролью в БД — op без роли в БД
+     * не получает отказ.
      */
-    static String banRankDenial(boolean actorFound, String actorRole, String targetRole) {
-        if (!actorFound) return "admin not found";
+    static String banRankDenial(boolean actorFound, String actorRole, String serverLevel, String targetRole) {
+        boolean claimed = serverLevel != null && !serverLevel.isBlank();
+        if (!actorFound && !claimed) return "admin not found";
         com.pwp.api.security.AccessLevel actor = com.pwp.api.security.AccessLevel.fromRole(actorRole);
+        if (claimed) {
+            actor = com.pwp.api.security.AccessLevel.max(actor, com.pwp.api.security.AccessLevel.parse(serverLevel));
+        }
         if (!actor.isStaff()) return "not staff";
         if (!actor.outranks(com.pwp.api.security.AccessLevel.fromRole(targetRole))) {
             return "target rank is not lower than yours";
@@ -787,6 +798,8 @@ public class LauncherController {
         public String reason;
         public String duration; // "30m", "2h", "7d", "perm"
         public String adminUuid;
+        /** Уровень исполнителя по серверу ({@code AccessLevel.name()}); учитывается только по ключу API. */
+        public String adminLevel;
         /** Категория шаблона наказаний (PunishTemplates), необязательно. */
         public String category;
     }

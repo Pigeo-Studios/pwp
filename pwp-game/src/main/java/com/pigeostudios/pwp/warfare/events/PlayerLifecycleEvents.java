@@ -386,11 +386,12 @@ public final class PlayerLifecycleEvents {
                         team.equalsIgnoreCase("BLUE") || team.equalsIgnoreCase("RED"),
                         com.pigeostudios.pwp.warfare.staging.StagingService.inOwnMain(player, data));
                 if (dies) {
+                    // и на паузе: выход из боя — смерть, как вне паузы (урон паузы её не отменяет)
                     if (WarfareData.of(player).getBoolean(WarfareKeys.IS_DOWNED)) {
-                        DownedHandler.forceGiveUp(player);
+                        DownedHandler.forceGiveUp(player, true);
                     } else {
                         WarfareData.of(player).putBoolean(WarfareKeys.GIVING_UP, true);
-                        player.kill();
+                        MatchPauseGuard.killThroughPause(player);
                     }
                 }
                 return;

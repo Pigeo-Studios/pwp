@@ -220,9 +220,27 @@ public final class MatchPauseGuard {
         if (e.getEntity() != null) cancelIfFrozen(e, e.getEntity());
     }
 
-    /** На паузе урона нет ни у кого (взрывы, снаряды в полёте, падение). */
+    /** Игрок, которого сейчас убивает {@link #killThroughPause} (только серверный поток, только на время вызова). */
+    private static UUID killingThroughPause;
+
+    /**
+     * Смерть сквозь паузу — только выход из боя: вышедший (живым или в ноке) погибает и на паузе, как вне её
+     * ({@code PlayerLifecycleEvents.onPlayerLoggedOut}). Вне паузы — обычный {@code kill()}. Серверный поток.
+     */
+    public static void killThroughPause(ServerPlayer player) {
+        killingThroughPause = player.getUUID();
+        try {
+            player.kill();
+        } finally {
+            killingThroughPause = null;
+        }
+    }
+
+    /** На паузе урона нет ни у кого (взрывы, снаряды в полёте, падение), кроме смерти вышедшего из боя. */
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onLivingAttack(LivingAttackEvent e) {
+        if (killingThroughPause != null
+                && killingThroughPause.equals(e.getEntity().getUUID())) return;
         if (e.getEntity().level() instanceof ServerLevel level && isPaused(level)) e.setCanceled(true);
     }
 }

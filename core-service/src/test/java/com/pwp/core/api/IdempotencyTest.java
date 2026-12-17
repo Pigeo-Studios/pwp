@@ -112,6 +112,10 @@ class IdempotencyTest {
         assertNull(Idempotency.scopedKey("POST", "/api/v1/xp/add", null, "s"));
         assertNull(Idempotency.scopedKey("POST", "/api/v1/xp/add", "short", "s"));
         assertNull(Idempotency.scopedKey("POST", "/api/v1/xp/add", "bad key with spaces", "s"));
+        // участие решается без тела: чужой путь (кадр античита) тело не разбирает
+        assertTrue(Idempotency.participates("POST", "/api/v1/xp/add/", "m-1:u-2:xp"));
+        assertFalse(Idempotency.participates("POST", "/api/v1/anticheat/frame", "m-1:u-2:xp"));
+        assertFalse(Idempotency.participates("GET", "/api/v1/xp/add", "m-1:u-2:xp"));
         // в базе — хэш области: 64 символа при любой длине ключа
         String longScope = Idempotency.scopedKey("POST", "/api/v1/admin/grant", "x".repeat(120), "a:" + "f".repeat(36) + ":nick");
         assertEquals(64, Idempotency.storageKey(longScope).length());
@@ -162,7 +166,7 @@ class IdempotencyTest {
     }
 
     @Test
-    void stillRunningAfterWaitIs409() throws Exception {
+    void stillRunningAfterWaitIs503WithRetryAfter() throws Exception {
         Idempotency.WAIT_MS = 200;
         gate = new CountDownLatch(1);
         ExecutorService pool = Executors.newSingleThreadExecutor();
@@ -170,7 +174,9 @@ class IdempotencyTest {
             Future<HttpResponse<String>> first = pool.submit(() -> post("match-10:player-1:xp", "{}", null));
             awaitPending();
             HttpResponse<String> second = post("match-10:player-1:xp", "{}", null);
-            assertEquals(409, second.statusCode(), second.body());
+            // «в работе» — 503 + Retry-After: мод повторяет, а не бросает запись (409 счёл бы отказом)
+            assertEquals(503, second.statusCode(), second.body());
+            assertEquals(String.valueOf(Idempotency.RETRY_AFTER_S), second.headers().firstValue("Retry-After").orElse(""));
             gate.countDown();
             assertEquals(200, first.get(10, TimeUnit.SECONDS).statusCode());
             assertEquals(100, credited.get());

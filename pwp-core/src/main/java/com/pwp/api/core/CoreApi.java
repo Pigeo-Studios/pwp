@@ -100,8 +100,9 @@ public final class CoreApi {
      * Повторы с общим бюджетом времени (на матч — меньше экрана итогов): core лёг целиком — первые запросы потратят
      * бюджет, остальные пойдут по одному разу, а не по 17 с на каждого игрока. Повторять можно только запросы с
      * ключом повтора ({@code Idempotency-Key}) или без побочных эффектов: иначе повтор начислит второй раз.
-     * Ответ null — сеть, тайм-аут, 5xx, 429; деловой отказ {@code success:false} (и 4xx — {@link #fromHttp}) не
-     * повторяется. Только фоновый поток.
+     * Ответ null — сеть, тайм-аут, 5xx (в том числе 503 «тот же ключ ещё в работе»), 429; деловой отказ
+     * {@code success:false} (и 4xx — {@link #fromHttp}) не повторяется, кроме 409 «в работе» от старого core
+     * ({@link #retryable}). Только фоновый поток.
      */
     public static final class Retry {
         private final long deadline;
@@ -112,7 +113,7 @@ public final class CoreApi {
 
         public JsonObject await(java.util.function.Supplier<CompletableFuture<JsonObject>> call) {
             JsonObject r = CoreApi.await(call.get());
-            for (int i = 0; r == null && i < RETRY_DELAYS_MS.length; i++) {
+            for (int i = 0; retryable(r) && i < RETRY_DELAYS_MS.length; i++) {
                 long wait = Math.min(RETRY_DELAYS_MS[i], deadline - System.currentTimeMillis());
                 if (wait <= 0) break;
                 try {
@@ -126,6 +127,16 @@ public final class CoreApi {
             }
             return r;
         }
+    }
+
+    /**
+     * Повторять ли ответ: null (core недоступен, 5xx — и 503 «запрос с этим ключом ещё в работе») или 409 «в работе»
+     * от core до перехода на 503 — первый запрос ещё начисляет, повтор получит его сохранённый ответ.
+     */
+    static boolean retryable(JsonObject r) {
+        if (r == null) return true;
+        if (httpStatus(r) != 409 || !r.has("error") || !r.get("error").isJsonPrimitive()) return false;
+        return r.get("error").getAsString().contains("in progress");
     }
 
     /** Запрос с повторами {@link Retry} в фоне (пул ожиданий, не commonPool): можно звать с любого потока. */
@@ -174,9 +185,13 @@ public final class CoreApi {
         return post("/api/v1/launcher/ban", map("target", target, "reason", reason, "duration", duration));
     }
 
-    /** Бан из панели персонала: кто банит и категория шаблона (номер дела — поле {@code case} ответа). */
+    /**
+     * Бан из панели персонала: кто банит, его уровень по этому серверу ({@code AccessLevel.name()}: op + роль — core
+     * знает только роль в БД, op без роли получил бы отказ по рангу) и категория шаблона (номер дела — поле
+     * {@code case} ответа).
+     */
     public static CompletableFuture<JsonObject> banPlayer(
-            String target, String reason, String duration, String adminUuid, String category) {
+            String target, String reason, String duration, String adminUuid, String adminLevel, String category) {
         return post(
                 "/api/v1/launcher/ban",
                 map(
@@ -188,6 +203,8 @@ public final class CoreApi {
                         duration,
                         "adminUuid",
                         adminUuid == null ? "" : adminUuid,
+                        "adminLevel",
+                        adminLevel == null ? "" : adminLevel,
                         "category",
                         category == null ? "" : category));
     }

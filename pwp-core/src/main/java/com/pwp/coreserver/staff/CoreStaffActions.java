@@ -258,8 +258,11 @@ public final class CoreStaffActions {
                 .handle(ctx -> {
                     String reason = ctx.text("reason", "-");
                     String duration = ctx.str("duration").toLowerCase(Locale.ROOT);
+                    // уровень исполнителя — как его видит мод (op + роль); core учтёт его только от сервера по ключу
+                    String actorLevel =
+                            ctx.actor() == null ? null : ctx.actorLevel().name();
                     return withTarget(ctx, uuid -> CoreApi.banPlayer(
-                                    ctx.target(), reason, duration, ctx.actorUuid(), ctx.str("template"))
+                                    ctx.target(), reason, duration, ctx.actorUuid(), actorLevel, ctx.str("template"))
                             .thenApply(r -> {
                                 String e = coreError(r);
                                 if (e == null) {

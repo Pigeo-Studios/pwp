@@ -49,6 +49,12 @@ public class DownedScreen extends Screen {
     private static final int RING_DOTS = 96;
 
     private final long screenOpenTime;
+    /**
+     * Начало отсчёта крови по часам без пауз матча ({@code ClientData.PAUSE_CLOCK}): на паузе сервер нок держит —
+     * таймер стоит, а не уходит в ноль по настенному времени.
+     */
+    private final long bleedStart;
+
     private long lastMedicCallTime;
     private final UILayer layer = new UILayer();
     private UIButton callMedicButton;
@@ -70,6 +76,7 @@ public class DownedScreen extends Screen {
     public DownedScreen() {
         super(Component.translatable("gui.pwpwarfare.downed.title"));
         screenOpenTime = System.currentTimeMillis();
+        bleedStart = com.pigeostudios.pwp.warfare.client.ClientData.PAUSE_CLOCK.now(screenOpenTime);
     }
 
     /** Тест-стенд UI: кнопки ничего не отправляют, таймер — {@code maxSeconds}. */
@@ -200,7 +207,8 @@ public class DownedScreen extends Screen {
         UIDraw.rect(g, panel, Colors.withAlpha(0x0B0D10, 0xC8));
         UIDraw.outline(g, panel, Colors.withAlpha(0xFFFFFF, 0x50));
 
-        long remaining = Math.max(0, maxSeconds() - (now - screenOpenTime) / 1000);
+        long bled = com.pigeostudios.pwp.warfare.client.ClientData.PAUSE_CLOCK.now(now) - bleedStart;
+        long remaining = Math.max(0, maxSeconds() - bled / 1000);
         float pct = Math.min(1F, remaining / (float) Math.max(1, maxSeconds()));
 
         // поднимают — об этом вместо «ближайший союзник», чтобы не сдаться посреди подъёма

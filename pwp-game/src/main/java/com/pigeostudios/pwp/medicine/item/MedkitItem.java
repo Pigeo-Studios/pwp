@@ -107,6 +107,12 @@ public class MedkitItem extends Item implements GeoItem {
         Patient.forget(stack);
     }
 
+    /** Любая остановка использования, в том числе смена слота (без {@link #releaseUsing}): метку цели снять. */
+    @Override
+    public void onStopUsing(ItemStack stack, LivingEntity entity, int count) {
+        Patient.forget(stack);
+    }
+
     @OnlyIn(Dist.CLIENT)
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
         controllers.add(new AnimationController[] {

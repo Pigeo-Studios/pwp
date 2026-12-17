@@ -14,7 +14,8 @@ import net.minecraft.server.level.ServerPlayer;
  * один пакет с итоговым состоянием (GameLogicEvents.onServerTick). Вызов не с серверного потока — сразу, как раньше.
  *
  * <p>Флаги убыли тикетов и заблокированных ралли — всегда текущие по измерению (GameLogicEvents.last*Map), а не
- * {@code false}, как раньше слали все рассылки, кроме проверки раз в секунду (плашка убыли мигала).
+ * {@code false}, как раньше слали все рассылки, кроме проверки раз в секунду (плашка убыли мигала). На паузе тикеты
+ * не убывают — флаг убыли {@code false} (иначе синк самой постановки паузы зажигал плашку на всю паузу).
  */
 public final class MatchSyncBatch {
     // ServerLevel не переопределяет equals — ключ по экземпляру; только серверный поток
@@ -36,8 +37,8 @@ public final class MatchSyncBatch {
         PacketHandler.sendSync(
                 level.players(),
                 data,
-                bleed(level, true),
-                bleed(level, false),
+                bleed(level, data, true),
+                bleed(level, data, false),
                 blocked(level, true),
                 blocked(level, false));
     }
@@ -48,8 +49,8 @@ public final class MatchSyncBatch {
         PacketHandler.sendSync(
                 List.of(player),
                 data,
-                bleed(level, true),
-                bleed(level, false),
+                bleed(level, data, true),
+                bleed(level, data, false),
                 blocked(level, true),
                 blocked(level, false));
     }
@@ -67,7 +68,8 @@ public final class MatchSyncBatch {
         return level.dimension().location().toString();
     }
 
-    private static boolean bleed(ServerLevel level, boolean blue) {
+    private static boolean bleed(ServerLevel level, WarfareWorldData data, boolean blue) {
+        if (data != null && data.match.isPaused) return false;
         return (blue ? GameLogicEvents.lastBlueBleedMap : GameLogicEvents.lastRedBleedMap)
                 .getOrDefault(dimKey(level), false);
     }

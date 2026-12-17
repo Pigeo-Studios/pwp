@@ -220,7 +220,15 @@ public class DownedHandler {
      * игрок жив, не в ноке и с висящим «сдаётся»). true — игрок погиб.
      */
     public static boolean forceGiveUp(ServerPlayer player) {
-        if (MatchPauseGuard.isPaused(player.serverLevel())) {
+        return forceGiveUp(player, false);
+    }
+
+    /**
+     * То же; {@code leaving} — игрок выходит из боя (выход с сервера): смерть засчитывается и на паузе, как вне её
+     * ({@link MatchPauseGuard#killThroughPause}), иначе вышедший на паузе раненый не погибал.
+     */
+    public static boolean forceGiveUp(ServerPlayer player, boolean leaving) {
+        if (!leaving && MatchPauseGuard.isPaused(player.serverLevel())) {
             PlayerFeedback.deny(player, "pwpwarfare.pause.denied");
             return false;
         }
@@ -273,7 +281,8 @@ public class DownedHandler {
         WarfareData.of(player).putBoolean(WarfareKeys.GIVING_UP, true);
         WarfareData.of(player).putBoolean(WarfareKeys.IS_DOWNED, false);
         PacketHandler.syncDowned(player, false);
-        player.kill();
+        if (leaving) MatchPauseGuard.killThroughPause(player);
+        else player.kill();
         if (player.isAlive()) {
             // смерть отменили (урон закрыт событием) — вернуть нок как был
             WarfareData.of(player).remove(WarfareKeys.GIVING_UP);
