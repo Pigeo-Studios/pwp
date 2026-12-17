@@ -43,6 +43,17 @@ public final class CombatRules {
     /** Медик может поднять дальше этого расстояния (блоков) — канал рвётся. */
     public static final double REVIVE_MAX_DISTANCE = 3.0;
 
+    /**
+     * Лечение союзника бинтом или аптечкой рвётся дальше этого расстояния (блоков, ноги к ногам). Больше досягаемости
+     * луча (3 блока от глаз): цель, выбранная на краю луча, не теряется на первом же тике.
+     */
+    public static final double HEAL_MAX_DISTANCE = 4.0;
+
+    /** Союзник ещё в досягаемости лечения ({@code distanceSq} — квадрат расстояния). */
+    public static boolean healInRange(double distanceSq) {
+        return distanceSq <= HEAL_MAX_DISTANCE * HEAL_MAX_DISTANCE;
+    }
+
     /** Сколько перевязывать раненого бинтом: это может любой боец своей команды (8 с). */
     public static final int BANDAGE_REVIVE_TICKS = 160;
 

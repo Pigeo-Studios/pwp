@@ -16,6 +16,9 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.event.entity.living.LivingDamageEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.living.LivingEvent;
+import net.minecraftforge.event.entity.living.MobEffectEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
@@ -47,7 +50,8 @@ public class EventHandler {
                         flag3.put(uuid, true);
                     }
                 } else {
-                    flag3.put(uuid, false);
+                    // нет записи = false: карта держит только тех, кто сейчас при смерти
+                    flag3.remove(uuid);
                 }
                 // Слабость в зависимости от уровня ХП
                 if (hp <= 6.0f) {
@@ -112,6 +116,31 @@ public class EventHandler {
                 victim.removeEffect(ModEffects.BLEEDING.get());
             }
             BLEEDING_SOURCES.remove(victim.getUUID());
+        }
+    }
+
+    // Выход игрока: записи по нему больше не нужны (иначе карты растут за весь аптайм сервера)
+    @SubscribeEvent
+    public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
+        UUID id = event.getEntity().getUUID();
+        flag3.remove(id);
+        BLEEDING_SOURCES.remove(id);
+    }
+
+    // Кровотечение кончилось само — источник больше не нужен
+    @SubscribeEvent
+    public static void onBleedingExpired(MobEffectEvent.Expired event) {
+        MobEffectInstance inst = event.getEffectInstance();
+        if (inst != null && !event.getEntity().level().isClientSide && inst.getEffect() == ModEffects.BLEEDING.get()) {
+            BLEEDING_SOURCES.remove(event.getEntity().getUUID());
+        }
+    }
+
+    // Кровотечение сняли (бинт, нок, молоко). LOWEST — после тех, кто мог отменить снятие
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onBleedingRemoved(MobEffectEvent.Remove event) {
+        if (!event.getEntity().level().isClientSide && event.getEffect() == ModEffects.BLEEDING.get()) {
+            BLEEDING_SOURCES.remove(event.getEntity().getUUID());
         }
     }
 }

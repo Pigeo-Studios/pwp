@@ -313,6 +313,13 @@ public class DownedHandler {
                                 true);
                         return;
                     }
+                    // раненого тащат — сначала пусть отпустят (как у бинта)
+                    if (com.pigeostudios.pwp.warfare.server.DragService.isDragged(target)) {
+                        PlayerFeedback.deny(medic, "pwpwarfare.revive.cancelled");
+                        return;
+                    }
+                    // сквозь стену не поднимают: честный клиент так не нацелится — без сообщения
+                    if (!com.pigeostudios.pwp.warfare.util.LineOfSight.clear(medic, target)) return;
                     ReviveChannel cur = REVIVES.get(medic.getUUID());
                     if (cur != null && cur.target.equals(target.getUUID())) return; // уже поднимает
                     REVIVES.put(
@@ -566,10 +573,12 @@ public class DownedHandler {
                     ForgeRegistries.ITEMS.getValue(new ResourceLocation((String) WarfareConfig.REVIVE_ITEM.get()));
             ItemStack held = medic.getItemInHand(e.getValue().hand());
             boolean stateOk = WarfareData.of(target).getBoolean(WarfareKeys.IS_DOWNED)
+                    && !com.pigeostudios.pwp.warfare.server.DragService.isDragged(target)
                     && medic.isAlive()
                     && !WarfareData.of(medic).getBoolean(WarfareKeys.IS_DOWNED)
                     && medic.level() == target.level()
-                    && held.getItem() == reviveItem;
+                    && held.getItem() == reviveItem
+                    && com.pigeostudios.pwp.warfare.util.LineOfSight.clear(medic, target);
             long elapsed = now - e.getValue().startTick();
             switch (CombatRules.reviveStep(elapsed, required, medic.distanceToSqr(target), stateOk)) {
                 case CONTINUE -> {

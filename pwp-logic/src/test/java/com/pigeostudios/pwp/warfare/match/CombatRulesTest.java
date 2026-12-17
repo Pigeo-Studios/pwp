@@ -52,4 +52,13 @@ class CombatRulesTest {
         assertEquals(40, CombatRules.revivePercent(40, 100));
         assertEquals(100, CombatRules.revivePercent(500, 100));
     }
+
+    @Test
+    void healRange() {
+        assertTrue(CombatRules.healInRange(0));
+        assertTrue(CombatRules.healInRange(16));
+        assertFalse(CombatRules.healInRange(16.01));
+        // досягаемость луча (3 блока) всегда внутри
+        assertTrue(CombatRules.healInRange(9));
+    }
 }

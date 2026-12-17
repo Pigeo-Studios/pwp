@@ -6,11 +6,13 @@ import com.pigeostudios.pwp.medicine.item.client.BandageRenderer;
 import com.pigeostudios.pwp.medicine.sound.ModSounds;
 import com.pigeostudios.pwp.medicine.util.ClientUtils;
 import com.pigeostudios.pwp.warfare.events.DownedHandler;
+import com.pigeostudios.pwp.warfare.events.MatchPauseGuard;
 import com.pigeostudios.pwp.warfare.match.CombatRules;
 import com.pigeostudios.pwp.warfare.server.DragService;
 import com.pigeostudios.pwp.warfare.server.ReviveFeedback;
 import com.pigeostudios.pwp.warfare.stats.MatchStatsTracker;
 import com.pigeostudios.pwp.warfare.util.Downed;
+import com.pigeostudios.pwp.warfare.util.LineOfSight;
 import com.pwp.api.util.PlayerFeedback;
 import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
@@ -24,15 +26,10 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.EntityHitResult;
-import net.minecraft.world.phys.HitResult;
-import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 import net.minecraftforge.client.extensions.common.IClientItemExtensions;
@@ -47,11 +44,14 @@ import software.bernie.geckolib.util.GeckoLibUtil;
 /**
  * Бинт: лечит себя или союзника и поднимает раненого. Поднять бинтом может любой боец своей команды
  * ({@link CombatRules#BANDAGE_REVIVE_TICKS}), аптечкой — только медик ({@code DownedHandler}).
- * Цель подъёма запоминается в начале перевязки: взгляд по ходу её не меняет.
+ * Цель подъёма и перевязки запоминается в начале: взгляд по ходу её не меняет ({@link Patient}). Врага бинт не
+ * лечит и не поднимает.
  */
 public class BandageItem extends Item implements GeoItem {
     private static final String REVIVING_TAG = "Reviving";
     private static final String TARGET_TAG = "ReviveTarget";
+    /** Перевязка сорвалась: цель ушла, умерла или упала в нок — бинт цел. */
+    static final String HEAL_CANCELLED = "pwp_medicine.msg.heal_cancelled";
 
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache((GeoAnimatable) this);
 
@@ -71,8 +71,9 @@ public class BandageItem extends Item implements GeoItem {
     }
 
     public InteractionResultHolder<ItemStack> use(Level pLevel, Player pPlayer, InteractionHand pUsedHand) {
-        Player target = this.getTargetPlayer(pPlayer);
-        Player toHeal = target != null ? target : pPlayer;
+        Player target = Patient.look(pPlayer);
+        // враг — не цель (как в Squad): бинт на врага не действует, перевязываем себя
+        Player toHeal = target != null && Patient.allied(pPlayer, target) ? target : pPlayer;
         if (target != null && Downed.is(target)) {
             if (!pLevel.isClientSide
                     && (pPlayer.getTeam() == null || !pPlayer.getTeam().isAlliedTo(target.getTeam()))) {
@@ -105,6 +106,7 @@ public class BandageItem extends Item implements GeoItem {
         }
         // метки прерванного подъёма (сменил слот) не должны растянуть обычную перевязку
         clearRevive(pPlayer.getItemInHand(pUsedHand));
+        Patient.remember(pPlayer.getItemInHand(pUsedHand), toHeal);
         pLevel.playSound(
                 null,
                 pPlayer.getX(),
@@ -120,7 +122,26 @@ public class BandageItem extends Item implements GeoItem {
 
     @Override
     public void onUseTick(Level level, LivingEntity user, ItemStack stack, int remainingTicks) {
-        if (level.isClientSide || !(user instanceof ServerPlayer player) || !isReviving(stack)) return;
+        if (level.isClientSide || !(user instanceof ServerPlayer player)) return;
+        if (MatchPauseGuard.isFrozen(player)) {
+            // пауза матча: перевязка и подъём не идут, бинт цел
+            boolean reviving = isReviving(stack);
+            player.stopUsingItem();
+            clearRevive(stack);
+            if (reviving) ReviveFeedback.stop(player);
+            PlayerFeedback.deny(player, "pwpwarfare.pause.denied");
+            return;
+        }
+        if (!isReviving(stack)) {
+            // цель перевязки — с начала: ушла, умерла, упала в нок — отмена без траты бинта
+            Player patient = Patient.recall(player, stack);
+            if (patient == null || (patient != player && Downed.is(patient))) {
+                player.stopUsingItem();
+                clearRevive(stack);
+                PlayerFeedback.deny(player, HEAL_CANCELLED);
+            }
+            return;
+        }
         long elapsed = CombatRules.BANDAGE_REVIVE_TICKS - remainingTicks;
         ServerPlayer target = reviveTarget(player, stack);
         switch (reviveStep(player, target, elapsed)) {
@@ -149,17 +170,19 @@ public class BandageItem extends Item implements GeoItem {
             clearRevive(pStack);
             return pStack;
         }
-        if (!pLevel.isClientSide && pEntityLiving instanceof Player player) {
-            Player target = this.getTargetPlayer(player);
-            // раненого обычной перевязкой не поднять: подъём начинают прямо на нём
-            Player toHeal = target != null && !Downed.is(target) ? target : player;
+        if (!pLevel.isClientSide && pEntityLiving instanceof ServerPlayer player) {
+            // цель запомнена в начале перевязки; раненого обычной перевязкой не поднять — подъём начинают на нём
+            Player toHeal = Patient.recall(player, pStack);
+            Patient.forget(pStack);
+            if (toHeal == null || (toHeal != player && Downed.is(toHeal))) {
+                PlayerFeedback.deny(player, HEAL_CANCELLED);
+                return pStack;
+            }
             float currentHealth = toHeal.getHealth();
             if (currentHealth < 14.0f) {
                 float healed = Math.min(14.0f, currentHealth + 6.0f) - currentHealth;
                 toHeal.setHealth(currentHealth + healed);
-                if (player instanceof ServerPlayer sp) {
-                    MatchStatsTracker.get().recordHealing(sp, toHeal, currentHealth, toHeal.getHealth());
-                }
+                MatchStatsTracker.get().recordHealing(player, toHeal, currentHealth, toHeal.getHealth());
             }
             consume(pStack, player, toHeal);
         }
@@ -215,7 +238,8 @@ public class BandageItem extends Item implements GeoItem {
                 && player.level() == target.level()
                 && player.getTeam() != null
                 && target.getTeam() != null
-                && player.getTeam().isAlliedTo(target.getTeam());
+                && player.getTeam().isAlliedTo(target.getTeam())
+                && LineOfSight.clear(player, target);
         return CombatRules.reviveStep(
                 elapsed, CombatRules.BANDAGE_REVIVE_TICKS, target == null ? 0 : player.distanceToSqr(target), stateOk);
     }
@@ -228,6 +252,7 @@ public class BandageItem extends Item implements GeoItem {
     }
 
     private static void startRevive(ItemStack stack, Player target) {
+        Patient.forget(stack);
         stack.getOrCreateTag().putBoolean(REVIVING_TAG, true);
         stack.getOrCreateTag().putUUID(TARGET_TAG, target.getUUID());
     }
@@ -236,28 +261,16 @@ public class BandageItem extends Item implements GeoItem {
         return stack.getTag() != null && stack.getTag().getBoolean(REVIVING_TAG);
     }
 
+    /** Снять все метки цели: подъёма и перевязки. */
     private static void clearRevive(ItemStack stack) {
         stack.removeTagKey(REVIVING_TAG);
         stack.removeTagKey(TARGET_TAG);
+        Patient.forget(stack);
     }
 
     public void releaseUsing(ItemStack pStack, Level pLevel, LivingEntity pEntityLiving, int pTimeCharged) {
         if (isReviving(pStack) && pEntityLiving instanceof ServerPlayer player) ReviveFeedback.stop(player);
         clearRevive(pStack);
-    }
-
-    private Player getTargetPlayer(Player player) {
-        Vec3 eyePos = player.getEyePosition();
-        Vec3 lookVec = player.getLookAngle();
-        Vec3 reachVec = eyePos.add(lookVec.scale(3.0));
-        AABB aabb = player.getBoundingBox().inflate(3.0);
-        // последний параметр — КВАДРАТ расстояния: с 3.0 бинт «видел» цель лишь на 1,7 блока
-        HitResult hit = ProjectileUtil.getEntityHitResult(
-                player, eyePos, reachVec, aabb, entity -> entity instanceof Player, 3.0 * 3.0);
-        if (hit instanceof EntityHitResult entityHitResult && entityHitResult.getEntity() instanceof Player target) {
-            return target;
-        }
-        return null;
     }
 
     @OnlyIn(Dist.CLIENT)
@@ -278,6 +291,8 @@ public class BandageItem extends Item implements GeoItem {
     public InteractionResult interactLivingEntity(
             ItemStack pStack, Player pPlayer, LivingEntity pInteractionTarget, InteractionHand pUsedHand) {
         if (pInteractionTarget instanceof Player target) {
+            // сквозь стену не лечат и не поднимают: честный клиент так не нацелится — без сообщения
+            if (!LineOfSight.clear(pPlayer, target)) return InteractionResult.PASS;
             if (Downed.is(target)) {
                 if (!pPlayer.level().isClientSide
                         && (pPlayer.getTeam() == null || !pPlayer.getTeam().isAlliedTo(target.getTeam()))) {
@@ -285,7 +300,7 @@ public class BandageItem extends Item implements GeoItem {
                         PlayerFeedback.deny(sp, "pwp_medicine.msg.cannot_revive_enemy");
                     return InteractionResult.FAIL;
                 }
-                startRevive(pStack, target);
+                startRevive(pPlayer.getItemInHand(pUsedHand), target);
                 pPlayer.level()
                         .playSound(
                                 null,
@@ -299,6 +314,8 @@ public class BandageItem extends Item implements GeoItem {
                 pPlayer.startUsingItem(pUsedHand);
                 return InteractionResult.SUCCESS;
             }
+            // враг — не цель (как в Squad): дальше обычное use() — перевязка себя
+            if (!Patient.allied(pPlayer, target)) return InteractionResult.PASS;
             if (target.getHealth() >= 14.0f && !target.hasEffect(ModEffects.BLEEDING.get())) {
                 if (!pPlayer.level().isClientSide) {
                     if (pPlayer instanceof ServerPlayer sp)
@@ -306,7 +323,8 @@ public class BandageItem extends Item implements GeoItem {
                 }
                 return InteractionResult.FAIL;
             }
-            clearRevive(pStack);
+            clearRevive(pPlayer.getItemInHand(pUsedHand));
+            Patient.remember(pPlayer.getItemInHand(pUsedHand), target);
             pPlayer.level()
                     .playSound(
                             null,

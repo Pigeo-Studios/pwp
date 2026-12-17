@@ -13,5 +13,6 @@
   "pwp_medicine.msg.medkit_required": "A medkit is required",
   "pwp_medicine.msg.no_bandage_needed": "This player doesn't need a bandage",
   "pwp_medicine.msg.ally_revived": "Ally revived!",
-  "pwp_medicine.msg.target_bleeding": "Bandage first"
+  "pwp_medicine.msg.target_bleeding": "Bandage first",
+  "pwp_medicine.msg.heal_cancelled": "Treatment interrupted"
 }
