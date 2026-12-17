@@ -768,6 +768,26 @@ public class GameLogicEvents {
         return infoList;
     }
 
+    /** «Вне точки» — раньше уходил каждому игроку каждый тик (20 пакетов/с на игрока, в лобби тоже). */
+    private static final PacketSyncPoint POINT_CLEAR =
+            new PacketSyncPoint(false, "", "", 0.0F, false, "", false, "NONE", 0);
+    /** Повтор того же состояния не чаще раза в секунду — на случай, если клиент сбросил своё. */
+    private static final long POINT_RESEND_TICKS = 20L;
+
+    private record SentPoint(PacketSyncPoint msg, long tick) {}
+
+    // ServerPlayer пересоздаётся при респавне и уходе — слабые ключи чистятся сами; только серверный поток
+    private static final Map<ServerPlayer, SentPoint> LAST_POINT_SYNC = new java.util.WeakHashMap<>();
+
+    /** Шлёт состояние точки, только если оно сменилось или прошла секунда с прошлой такой же отправки. */
+    private static void sendPointSync(ServerPlayer player, PacketSyncPoint msg) {
+        long now = GameClock.serverTicks();
+        SentPoint last = LAST_POINT_SYNC.get(player);
+        if (last != null && last.msg().sameAs(msg) && now - last.tick() < POINT_RESEND_TICKS) return;
+        LAST_POINT_SYNC.put(player, new SentPoint(msg, now));
+        PacketHandler.INSTANCE.send(PacketDistributor.PLAYER.with(() -> player), msg);
+    }
+
     @SubscribeEvent
     public static void onWorldTick(LevelTickEvent event) {
         if (!event.level.isClientSide && event.phase == Phase.END) {
@@ -775,9 +795,14 @@ public class GameLogicEvents {
             WarfareWorldData data = WarfareWorldData.get(level);
             if (data.match.isPaused) return;
             Set<UUID> playersInPreciseZones = new HashSet<>();
+            List<ServerPlayer> levelPlayers = level.players();
 
             for (WarfareWorldData.CapturePoint point : data.match.capturePoints) {
-                List<ServerPlayer> playersInBox = level.getEntitiesOfClass(ServerPlayer.class, point.area);
+                // игроков уровня ≤100 — дешевле, чем запрос сущностей по секциям на каждую точку каждый тик
+                List<ServerPlayer> playersInBox = new ArrayList<>();
+                for (ServerPlayer p : levelPlayers) {
+                    if (p.getBoundingBox().intersects(point.area)) playersInBox.add(p);
+                }
                 int blueOnPointLiving = 0;
                 int redOnPointLiving = 0;
 
@@ -844,8 +869,8 @@ public class GameLogicEvents {
                             }
                         }
 
-                        PacketHandler.INSTANCE.send(
-                                PacketDistributor.PLAYER.with(() -> p),
+                        sendPointSync(
+                                p,
                                 new PacketSyncPoint(
                                         true,
                                         point.name,
@@ -908,8 +933,8 @@ public class GameLogicEvents {
                     if (isPointActive) {
                         for (ServerPlayer player : level.players()) {
                             if (!playersInPreciseZones.contains(player.getUUID())) {
-                                PacketHandler.INSTANCE.send(
-                                        PacketDistributor.PLAYER.with(() -> player),
+                                sendPointSync(
+                                        player,
                                         new PacketSyncPoint(
                                                 false,
                                                 point.name,
@@ -928,9 +953,7 @@ public class GameLogicEvents {
 
             for (ServerPlayer player : level.players()) {
                 if (!playersInPreciseZones.contains(player.getUUID())) {
-                    PacketHandler.INSTANCE.send(
-                            PacketDistributor.PLAYER.with(() -> player),
-                            new PacketSyncPoint(false, "", "", 0.0F, false, "", false, "NONE", 0));
+                    sendPointSync(player, POINT_CLEAR);
                 }
             }
         }

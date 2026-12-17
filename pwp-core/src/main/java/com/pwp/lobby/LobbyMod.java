@@ -564,12 +564,38 @@ public class LobbyMod {
         return pkt;
     }
 
+    /** Тот же пакет повторяем не чаще раза в 5 с — на случай, если клиент сбросил своё состояние. */
+    private static final long LOBBY_STATE_RESEND_TICKS = 100L;
+
+    private record SentState(byte[] bytes, long tick) {}
+
+    // слабые ключи: ServerPlayer уходит при выходе/переносе; только серверный поток
+    private static final java.util.Map<ServerPlayer, SentState> LAST_LOBBY_STATE = new java.util.WeakHashMap<>();
+
     public static void broadcastLobbyState() {
         var server = ServerLifecycleHooks.getCurrentServer();
         if (server == null) return;
-        // Пакет персональный — каждый игрок получает свой голос в my*Vote
+        long now = com.pwp.api.time.GameClock.serverTicks();
+        // Пакет персональный — каждый игрок получает свой голос в my*Vote. Раньше уходил каждому раз в секунду
+        // целиком (карты, слои, матчи) — теперь только если байты сменились
         server.getPlayerList().getPlayers().forEach(p -> {
             LobbyStatePacket pkt = buildStatePacket(false, p.getUUID());
+            io.netty.buffer.ByteBuf raw = io.netty.buffer.Unpooled.buffer();
+            byte[] bytes;
+            try {
+                LobbyStatePacket.encode(pkt, new net.minecraft.network.FriendlyByteBuf(raw));
+                bytes = new byte[raw.readableBytes()];
+                raw.readBytes(bytes);
+            } finally {
+                raw.release();
+            }
+            SentState last = LAST_LOBBY_STATE.get(p);
+            if (last != null
+                    && now - last.tick() < LOBBY_STATE_RESEND_TICKS
+                    && java.util.Arrays.equals(last.bytes(), bytes)) {
+                return;
+            }
+            LAST_LOBBY_STATE.put(p, new SentState(bytes, now));
             PacketHandler.INSTANCE.send(PacketDistributor.PLAYER.with(() -> p), pkt);
         });
     }

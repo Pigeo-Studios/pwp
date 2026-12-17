@@ -743,8 +743,7 @@ public class DroneDeploymentEvents {
     private static void tickIdleDespawn(ServerLevel level, int tick) {
         int threshold = WarfareConfig.DRONE_IDLE_DESPAWN_TICKS.get();
         for (Entity e : level.getEntities().getAll()) {
-            ResourceLocation eid = ForgeRegistries.ENTITY_TYPES.getKey(e.getType());
-            if (eid == null || !DRONE_ITEMS.contains(eid.toString())) continue;
+            if (!isDroneType(e.getType())) continue;
 
             // Дрон-зомби: установка не завершилась (игрок вышел/умер при деплое),
             // а флаг E_DEPLOYING вечно защищал дрон от деспауна и делал его
@@ -788,8 +787,7 @@ public class DroneDeploymentEvents {
 
     private static void tickChunkFallback(ServerLevel level, int tick) {
         for (Entity e : level.getEntities().getAll()) {
-            ResourceLocation eid = ForgeRegistries.ENTITY_TYPES.getKey(e.getType());
-            if (eid == null || !DRONE_ITEMS.contains(eid.toString())) continue;
+            if (!isDroneType(e.getType())) continue;
             if (WarfareData.of(e).getBoolean(E_DEPLOYING)) continue;
             if (!isDroneControlled(e)) continue;
 
@@ -825,6 +823,17 @@ public class DroneDeploymentEvents {
     }
 
     // ===== Хелперы =====
+
+    // раз в секунду обходятся все сущности уровня (в бою — тысячи): ключ реестра строкой — один раз на тип
+    private static final java.util.Map<net.minecraft.world.entity.EntityType<?>, Boolean> DRONE_TYPES =
+            new java.util.IdentityHashMap<>();
+
+    private static boolean isDroneType(net.minecraft.world.entity.EntityType<?> type) {
+        return DRONE_TYPES.computeIfAbsent(type, t -> {
+            ResourceLocation eid = ForgeRegistries.ENTITY_TYPES.getKey(t);
+            return eid != null && DRONE_ITEMS.contains(eid.toString());
+        });
+    }
 
     private static boolean isDroneEntity(String id) {
         for (String d : DRONE_ENTITY_IDS) {

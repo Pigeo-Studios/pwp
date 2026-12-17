@@ -197,9 +197,23 @@ public final class VehicleLossEvents {
         return null;
     }
 
+    /** getHealth() по классу — ищется один раз (раньше getMethod каждый тик на каждую машину); null — нет метода. */
+    private static final ClassValue<java.lang.reflect.Method> HEALTH_METHOD = new ClassValue<>() {
+        @Override
+        protected java.lang.reflect.Method computeValue(Class<?> type) {
+            try {
+                return type.getMethod("getHealth");
+            } catch (NoSuchMethodException e) {
+                return null;
+            }
+        }
+    };
+
     static float getVehicleHealth(Entity entity) {
+        java.lang.reflect.Method getHealth = HEALTH_METHOD.get(entity.getClass());
+        if (getHealth == null) return Float.MAX_VALUE;
         try {
-            Object result = entity.getClass().getMethod("getHealth").invoke(entity);
+            Object result = getHealth.invoke(entity);
             if (result instanceof Float health) {
                 return health;
             }

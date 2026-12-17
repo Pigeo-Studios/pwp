@@ -41,6 +41,20 @@ public class PacketSyncPoint {
         this.captureRate = captureRate;
     }
 
+    /** То же содержимое — повтор клиенту ничего не меняет (обработчик идемпотентен). */
+    public boolean sameAs(PacketSyncPoint o) {
+        return o != null
+                && isInside == o.isInside
+                && Float.compare(progress, o.progress) == 0
+                && isLocked == o.isLocked
+                && isContested == o.isContested
+                && captureRate == o.captureRate
+                && name.equals(o.name)
+                && owner.equals(o.owner)
+                && nextObjective.equals(o.nextObjective)
+                && capturingTeam.equals(o.capturingTeam);
+    }
+
     public static void encode(PacketSyncPoint msg, FriendlyByteBuf buf) {
         buf.writeBoolean(msg.isInside);
         buf.writeUtf(msg.name);
