@@ -5,6 +5,7 @@ import com.pigeostudios.sbwchunkload.config.ChunkLoadingConfig;
 import com.pigeostudios.sbwchunkload.corridor.ChunkRasterizer;
 import com.pigeostudios.sbwchunkload.ticket.ChunkTicketManager;
 import java.util.Arrays;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import net.minecraft.server.level.ServerLevel;
@@ -52,6 +53,10 @@ public final class DroneTracker {
 
     private static final long[] EMPTY = new long[0];
 
+    /** Все живые дроны серверных миров (независимо от трека): ведётся Join/Leave, чтобы
+     *  страховочный скан не обходил все сущности уровня. */
+    private static final Set<Entity> ALL_DRONES = ConcurrentHashMap.newKeySet();
+
     /** entityId -> состояние дрона. */
     private static final ConcurrentMap<Integer, DroneTrackState> TRACKED = new ConcurrentHashMap<>();
 
@@ -69,6 +74,7 @@ public final class DroneTracker {
         if (!(event.getLevel() instanceof ServerLevel level)) return;
         Entity entity = event.getEntity();
         if (!(entity instanceof DroneEntity) || entity.level() != level) return;
+        ALL_DRONES.add(entity);
         register(entity, level);
     }
 
@@ -78,6 +84,7 @@ public final class DroneTracker {
         if (!(event.getLevel() instanceof ServerLevel)) return;
         Entity entity = event.getEntity();
         if (!(entity instanceof DroneEntity)) return;
+        ALL_DRONES.remove(entity);
         DroneTrackState state = TRACKED.remove(entity.getId());
         if (state != null) {
             release(state, entity.getServer() != null ? entity.getServer().getTickCount() : 0);
@@ -111,11 +118,7 @@ public final class DroneTracker {
             }
             return;
         }
-        if (tick % SCAN_INTERVAL_TICKS == 0) {
-            for (ServerLevel level : event.getServer().getAllLevels()) {
-                discover(level);
-            }
-        }
+        if (tick % SCAN_INTERVAL_TICKS == 0) discover();
         if (tick % ChunkLoadingConfig.DRONE_INTERVAL.get() != 0) return;
 
         TRACKED.entrySet().removeIf(entry -> {
@@ -141,14 +144,18 @@ public final class DroneTracker {
         });
     }
 
-    /** Страховочный скан: дроны в воздухе, ещё не в треке (например, взлёт после grace). */
-    private static void discover(ServerLevel level) {
+    /** Страховочный скан: дроны в воздухе, ещё не в треке (например, взлёт после grace). Идёт по набору
+     *  дронов из Join/Leave, а не по всем сущностям уровня. */
+    private static void discover() {
         int limit = ChunkLoadingConfig.MAX_TRACKED_DRONES.get();
         if (TRACKED.size() >= limit) return;
-        for (Entity entity : level.getEntities().getAll()) {
+        for (Entity entity : ALL_DRONES) {
             if (TRACKED.size() >= limit) return;
-            if (entity instanceof DroneEntity
-                    && !entity.isRemoved()
+            if (entity.isRemoved()) {
+                ALL_DRONES.remove(entity);
+                continue;
+            }
+            if (entity.level() instanceof ServerLevel level
                     && (!entity.onGround() || isControlled(entity))
                     && !TRACKED.containsKey(entity.getId())) {
                 register(entity, level);

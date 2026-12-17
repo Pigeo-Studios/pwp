@@ -1,6 +1,7 @@
 package ru.lavafrai.uncomplicatedfpv.client.sound;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import net.minecraft.client.Minecraft;
@@ -14,6 +15,7 @@ import net.minecraftforge.event.TickEvent.ClientTickEvent;
 import net.minecraftforge.event.TickEvent.Phase;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import ru.lavafrai.uncomplicatedfpv.client.ClientDroneIndex;
 import ru.lavafrai.uncomplicatedfpv.entity.Shahed136Entity;
 import ru.lavafrai.uncomplicatedfpv.registry.ModSounds;
 
@@ -55,16 +57,17 @@ public final class ShahedSoundHandler {
         }
         long now = level.getGameTime();
         for (Controller controller : CONTROLLERS.values()) controller.seenThisTick = false;
+        List<Shahed136Entity> shaheds = ClientDroneIndex.shaheds();
+        Map<UUID, Shahed136Entity> byUuid = new HashMap<>();
+        for (Shahed136Entity shahed : shaheds) byUuid.put(shahed.getUUID(), shahed);
         for (Map.Entry<UUID, Controller> e : CONTROLLERS.entrySet()) {
-            Shahed136Entity shahed = e.getValue().findEntity(level, e.getKey());
+            Shahed136Entity shahed = e.getValue().findEntity(level, e.getKey(), byUuid);
             if (shahed != null) e.getValue().updateFromEntity(shahed, now);
         }
-        for (Entity entity : level.entitiesForRendering()) {
-            if (entity instanceof Shahed136Entity shahed) {
-                Controller controller = CONTROLLERS.computeIfAbsent(shahed.getUUID(), id -> new Controller());
-                controller.bindEntity(shahed.getId());
-                controller.updateFromEntity(shahed, now);
-            }
+        for (Shahed136Entity shahed : shaheds) {
+            Controller controller = CONTROLLERS.computeIfAbsent(shahed.getUUID(), id -> new Controller());
+            controller.bindEntity(shahed.getId());
+            controller.updateFromEntity(shahed, now);
         }
         CONTROLLERS.values().removeIf(controller -> controller.shouldRemove(now));
     }
@@ -86,16 +89,13 @@ public final class ShahedSoundHandler {
         }
 
         @Nullable
-        Shahed136Entity findEntity(ClientLevel level, UUID shahedId) {
+        Shahed136Entity findEntity(ClientLevel level, UUID shahedId, Map<UUID, Shahed136Entity> byUuid) {
             if (entityId >= 0
                     && level.getEntity(entityId) instanceof Shahed136Entity shahed
                     && shahed.getUUID().equals(shahedId)) {
                 return shahed;
             }
-            for (Entity entity : level.entitiesForRendering()) {
-                if (entity instanceof Shahed136Entity shahed && shahed.getUUID().equals(shahedId)) return shahed;
-            }
-            return null;
+            return byUuid.get(shahedId);
         }
 
         private void ensureEngine(Minecraft mc) {
