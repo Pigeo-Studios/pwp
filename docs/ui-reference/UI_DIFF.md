@@ -3,13 +3,13 @@
 Составлено 02.12.2026 офлайн-работником: только чтение кода и кадров, игру не запускал, код не менял.
 Цель — показать владельцу **все различия раскладки**, а не «цвета»: для каждого экрана, у которого есть образец Squad, —
 таблица «элемент · Squad (где, размер, подпись) · PWP (где, размер, подпись) · расхождение · приоритет».
-Оценка по чек-листу [UI_STYLE.md](UI_STYLE.md) §7 и статус по [UI_PROGRESS.md](UI_PROGRESS.md) — в сводке ниже.
+Оценка по чек-листу [UI_STYLE.md](UI_STYLE.md) §7 и статус по [docs/ROADMAP.md](../ROADMAP.md) — в сводке ниже.
 
 ## 0. Как читать и чему верить
 
 **Источники Squad:** [SQUAD_UI.md](SQUAD_UI.md), [SQUAD_BUTTONS.md](SQUAD_BUTTONS.md), [SQUAD_KIT_MENU.md](SQUAD_KIT_MENU.md),
 [SQUAD_MAP_DETAIL.md](SQUAD_MAP_DETAIL.md), [SQUAD_BUILD_LOGISTICS.md](SQUAD_BUILD_LOGISTICS.md), [SQUAD_VISIBLE.md](SQUAD_VISIBLE.md),
-[SQUAD_GAPS.md](SQUAD_GAPS.md) и сами кадры `squad-frames/` (смотрел `A_0450_hud`, `A_0820_deploy`, `A_1850_vehicle_radial`, `A_2535_team_select`,
+[SQUAD_GAPS_2026_12.md](SQUAD_GAPS_2026_12.md) и сами кадры `squad-frames/` (смотрел `A_0450_hud`, `A_0820_deploy`, `A_1850_vehicle_radial`, `A_2535_team_select`,
 `B_0021_downed`, `B_0102_main_menu`, `C_0056_request_popup`, `C_0222_map_overlay`, `D_0358_driver_hud`, `F_0141_next_round`, `F_0444_staging_seats`,
 `F_0655_tab_scoreboard`, `F_4204_end_summary`, `F_4329_loading`, `F_4356_deploy_empty`, `G_0252_sl_radial_root`, `G_1153_map_marker_menu`,
 `J_0019_role_loadout_full`). Подписи Squad даны по-русски по глоссарию `SQUAD_KNOWLEDGE` §13, оригинальные английские подписи — в обратных кавычках.
@@ -311,7 +311,7 @@ PWP: **по коду** `DeployLayout` + `DeployScreen` (рабочее дере�
 | K8 | Лента «+N XP · причина» | нет (XP не показывается) | `ClientXpToast` в ленте `HudZones.feed()` (низ-центр) | лишнее (решение №8: оставить мелко) | P3 |
 | K9 | Тосты | одно уведомление сверху по центру | `UIToast`: справа сверху столбиком (кадр 33: три плашки x 85,5–99,4 %, y 1–14 %), на меню K — над картой (`UIToast.slot`) | другое место | P2 |
 | K10 | Отказ действия (`PlayerFeedback`) | красный текст в чате/сверху | ярус `feedback` над хотбаром (низ-центр, 16 ед.) | другое место | P3 |
-| K11 | Ники над головами | по наведению, отряд зелёным, команда синим, врагам никогда | `HIDE_FOR_OTHER_TEAMS`, `NEVER` (AGENTS); кадра нет | образца нет (SQUAD_GAPS №1: «только вики») | P3 |
+| K11 | Ники над головами | по наведению, отряд зелёным, команда синим, врагам никогда | `HIDE_FOR_OTHER_TEAMS`, `NEVER` (AGENTS); кадра нет | образца нет (SQUAD_GAPS_2026_12 №1: «только вики») | P3 |
 | K12 | Центр экрана | **пуст** | пуст (кольцо дрона/канала — по событию) | совпадает | P3 |
 
 ### 5.4 Техника
@@ -372,7 +372,7 @@ PWP: **по коду** `DeployLayout` + `DeployScreen` (рабочее дере�
 
 ## 8. Смерть — UI-36
 
-Squad: **экрана смерти нет** (SQUAD_UI §17 п.6, SQUAD_GAPS: «не встретились»): `GIVE UP` ведёт сразу в деплой. Решение владельца №6 принято (сократить).
+Squad: **экрана смерти нет** (SQUAD_UI §17 п.6, SQUAD_GAPS_2026_12: «не встретились»): `GIVE UP` ведёт сразу в деплой. Решение владельца №6 принято (сократить).
 
 | № | Элемент | Squad | PWP | Расхождение | P |
 |---|---|---|---|---|---|

@@ -28,7 +28,6 @@ core-service/config.local.json
 
 # Game server instances
 match_*/
-server-template/run/
 
 # Environment
 .env
@@ -43,7 +42,6 @@ changelog.txt
 bots/channels.json
 bots/commands/
 bots/.env
-core-service/sql/migration_add_accounts.sql
 
 # Bytecode cache (all languages)
 __pycache__/
@@ -56,19 +54,10 @@ bots/.scheduler_*
 
 # Bot tokens
 bots/config.py
-bots/channels.json
 bots/dashboard.json
-bots/commands/
-
-# Server template libraries
-server-template/libraries/
-server-template/run.bat
-server-template/run.sh
-server-template/user_jvm_args.txt
-server-template/forge-installer.jar.log
-server-template/eula.txt
 
 # состояние ленты жалоб ботов (этап 10)
+bots/*_state.json
 bots/reports_state.json
 bots/seeding_call_state.json
 bots/news_feed_state.json
@@ -84,9 +73,6 @@ core-service/config.json
 
 # Шедулер: настоящий конфиг с ключами — только локально (пример — config.example.json)
 pwp-scheduler/config.json
-
-# Кадры экранов «было/стало» (игровой работник), в git не идут
-/screens/
 
 # Кадры интерфейсов Squad для справочника UI (чужие материалы, в git не идут)
 docs/ui-reference/squad-frames/

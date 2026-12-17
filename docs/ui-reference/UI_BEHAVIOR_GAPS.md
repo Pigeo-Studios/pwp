@@ -7,7 +7,7 @@
 
 **Источники Squad** (сокращения в таблицах): SB — [SQUAD_BUTTONS](SQUAD_BUTTONS.md), SU — [SQUAD_UI](SQUAD_UI.md), KM —
 [SQUAD_KIT_MENU](SQUAD_KIT_MENU.md), MD — [SQUAD_MAP_DETAIL](SQUAD_MAP_DETAIL.md), BL — [SQUAD_BUILD_LOGISTICS](SQUAD_BUILD_LOGISTICS.md),
-SV — [SQUAD_VISIBLE](SQUAD_VISIBLE.md), SK — [SQUAD_KNOWLEDGE](SQUAD_KNOWLEDGE.md), SG — [SQUAD_GAPS](SQUAD_GAPS.md). Пометки надёжности
+SV — [SQUAD_VISIBLE](SQUAD_VISIBLE.md), SK — [SQUAD_KNOWLEDGE](SQUAD_KNOWLEDGE.md), SG — [SQUAD_GAPS_2026_12](SQUAD_GAPS_2026_12.md). Пометки надёжности
 Squad — как в SB: ✅ кадр · 📖 вики · ❔ вывод по виду. «Не описано» — в документах Squad поведения нет (кадров/вики не нашли); оценка помечена «~».
 Кадры `squad-frames/` повторно не открывали: поведение берём из текстов справочника.
 
