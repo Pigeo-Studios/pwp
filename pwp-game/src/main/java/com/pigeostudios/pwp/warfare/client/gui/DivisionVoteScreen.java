@@ -38,7 +38,7 @@ import org.slf4j.LoggerFactory;
  * {@code warfare.divisionvote}.
  */
 @OnlyIn(Dist.CLIENT)
-public class DivisionVoteScreen extends Screen {
+public class DivisionVoteScreen extends Screen implements com.pwp.coreclient.ui.UINav.Child {
     private static final Logger LOG = LoggerFactory.getLogger(DivisionVoteScreen.class);
     private static JsonObject data;
     private static int version;
@@ -163,7 +163,7 @@ public class DivisionVoteScreen extends Screen {
         details.setBounds(cols[1]);
         int bw = Math.min(Spacing.BUTTON_WIDTH, w / 3);
         Rect[] foot = Flow.row(v[1], Spacing.SM, Flow.Justify.START, Flow.flex(1), bw);
-        done = new UIButton(Component.translatable("pwp_core.ui_settings.done"), this::onClose)
+        done = new UIButton(com.pwp.coreclient.ui.UINav.backLabel(parent), this::onClose)
                 .style(UIButton.Style.ACCENT)
                 .icon(UIIcon.CHECK);
         layer.add(done).setBounds(foot[1]);
@@ -295,6 +295,11 @@ public class DivisionVoteScreen extends Screen {
 
     @Override
     public void onClose() {
-        Minecraft.getInstance().setScreen(parent);
+        com.pwp.coreclient.ui.UINav.back(this);
+    }
+
+    @Override
+    public Screen navParent() {
+        return parent;
     }
 }

@@ -569,7 +569,7 @@ public class VictoryScreen extends Screen {
     }
 
     private static Component clock(int secs) {
-        return Component.literal(String.format("%d:%02d", secs / 60, secs % 60));
+        return Component.literal(com.pwp.api.util.TimeFmt.mss(secs));
     }
 
     private boolean stuck() {

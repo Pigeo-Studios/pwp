@@ -780,7 +780,7 @@ public class DirectorScreen extends Screen {
             int cy = statusBox.y() + statusBox.h() / 2;
             g.fill(x, cy - 3, x + 6, cy + 3, dot);
             long sec = num(s, "rollSec");
-            Component rec = Component.translatable(K + "take.rec", String.format("%d:%02d", sec / 60, sec % 60));
+            Component rec = Component.translatable(K + "take.rec", com.pwp.api.util.TimeFmt.mss(sec));
             UIDraw.text(g, font, rec, x + 10, y, 0xFFFF6B6B, false);
             return;
         }

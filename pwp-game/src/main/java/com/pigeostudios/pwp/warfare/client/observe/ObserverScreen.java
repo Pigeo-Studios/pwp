@@ -32,7 +32,7 @@ import net.minecraftforge.api.distmarker.OnlyIn;
  * внизу. Всё проверяет сервер.
  */
 @OnlyIn(Dist.CLIENT)
-public class ObserverScreen extends Screen {
+public class ObserverScreen extends Screen implements com.pwp.coreclient.ui.UINav.Child {
     private static final int ROW_H = 14;
 
     private record Row(String name, ObserverPackets.Entry data) {}
@@ -115,8 +115,7 @@ public class ObserverScreen extends Screen {
         stop.setEnabled(ObserverClient.observing());
         add(stop, foot[1]);
         add(
-                new UIButton(Component.translatable("pwp_core.ui_settings.done"), this::onClose)
-                        .style(UIButton.Style.ACCENT),
+                new UIButton(com.pwp.coreclient.ui.UINav.backLabel(parent), this::onClose).style(UIButton.Style.ACCENT),
                 foot[2]);
     }
 
@@ -240,6 +239,11 @@ public class ObserverScreen extends Screen {
 
     @Override
     public void onClose() {
-        Minecraft.getInstance().setScreen(parent);
+        com.pwp.coreclient.ui.UINav.back(this);
+    }
+
+    @Override
+    public Screen navParent() {
+        return parent;
     }
 }

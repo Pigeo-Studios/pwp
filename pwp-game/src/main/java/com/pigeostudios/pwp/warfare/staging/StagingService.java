@@ -362,8 +362,7 @@ public final class StagingService {
     }
 
     public static String formatTime(int secs) {
-        int s = Math.max(0, secs);
-        return String.format("%d:%02d", s / 60, s % 60);
+        return com.pwp.api.util.TimeFmt.mss(secs);
     }
 
     /** Клавиши для текста сервера: клиент подставит свои через keybind-компонент. */

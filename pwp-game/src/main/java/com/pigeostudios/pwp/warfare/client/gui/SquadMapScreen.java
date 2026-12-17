@@ -521,7 +521,7 @@ public class SquadMapScreen extends Screen {
     private static Component matchClock() {
         long elapsed =
                 ClientData.matchStartTime > 0 ? (System.currentTimeMillis() - ClientData.matchStartTime) / 1000 : 0;
-        return Component.literal(String.format("%d:%02d", elapsed / 60, elapsed % 60));
+        return Component.literal(com.pwp.api.util.TimeFmt.mss(elapsed));
     }
 
     /** Квадрат с «клавиатурой», как «C4-7» в Squad. */
@@ -818,7 +818,7 @@ public class SquadMapScreen extends Screen {
         long elapsed =
                 ClientData.matchStartTime > 0 ? (System.currentTimeMillis() - ClientData.matchStartTime) / 1000 : 0;
         Component tk = Component.literal(com.pigeostudios.pwp.warfare.match.TeamVisibility.ticketsText(tickets));
-        Component timer = Component.literal(String.format("%d:%02d", elapsed / 60, elapsed % 60));
+        Component timer = Component.literal(com.pwp.api.util.TimeFmt.mss(elapsed));
         int fw = flag != null ? WTheme.FLAG_W + Spacing.SM : 0;
         int total = fw
                 + WTheme.ICON_ROW
