@@ -61,6 +61,11 @@ public class RallyPointBlockEntity extends BlockEntity {
     }
 
     public void checkExpiry(Level level, BlockPos pos) {
+        // пауза матча: ралли не истекает (срок сдвинет MatchPauseGuard при снятии паузы)
+        if (level instanceof ServerLevel paused
+                && com.pigeostudios.pwp.warfare.events.MatchPauseGuard.isPaused(paused)) {
+            return;
+        }
         if (this.expiryTick != -1L) {
             if (GameClock.worldTicks(level) >= this.expiryTick) {
                 this.isDecay = true;

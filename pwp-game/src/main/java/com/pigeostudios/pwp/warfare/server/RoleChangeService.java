@@ -6,7 +6,6 @@ import com.pigeostudios.pwp.warfare.build.RoleSource;
 import com.pigeostudios.pwp.warfare.data.state.WarfareData;
 import com.pigeostudios.pwp.warfare.data.state.WarfareKeys;
 import com.pigeostudios.pwp.warfare.entity.SupplyCrateEntity;
-import com.pigeostudios.pwp.warfare.events.MainZoneFireGuard;
 import com.pigeostudios.pwp.warfare.network.KitAccess;
 import com.pigeostudios.pwp.warfare.network.KitReasonText;
 import com.pigeostudios.pwp.warfare.network.PacketHandler;
@@ -106,7 +105,10 @@ public final class RoleChangeService {
     }
 
     static Source findSource(ServerPlayer p, WarfareWorldData data, String team) {
-        if (MainZoneFireGuard.inAnyMainZone(p)) return new Source(RoleSource.Kind.MAIN);
+        // только свой мейн: во вражеском (до гибели от зоны) роль не меняют
+        if (com.pigeostudios.pwp.warfare.staging.StagingService.inOwnMain(p, data)) {
+            return new Source(RoleSource.Kind.MAIN);
+        }
         ServerLevel level = p.serverLevel();
         String dim = level.dimension().location().toString();
         double r2 = REACH * REACH;

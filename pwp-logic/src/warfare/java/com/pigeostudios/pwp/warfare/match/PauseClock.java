@@ -20,4 +20,9 @@ public final class PauseClock {
     public long now(long serverTick) {
         return serverTick - pausedTicks;
     }
+
+    /** Сколько всего простояли на паузе (в единицах, которыми отмечали тики). */
+    public long pausedTotal() {
+        return pausedTicks;
+    }
 }

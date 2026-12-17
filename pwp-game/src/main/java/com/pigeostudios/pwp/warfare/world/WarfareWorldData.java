@@ -568,6 +568,34 @@ public class WarfareWorldData extends SavedData {
         setDirty();
     }
 
+    /**
+     * Пауза матча длиной {@code dt} тиков кончилась в {@code now} (тики мира): абсолютные сроки матча, ещё не истёкшие к
+     * её началу, сдвигаются на её длину ({@link com.pigeostudios.pwp.warfare.match.PauseSpan#shift}). Зовёт только
+     * {@code MatchPauseGuard} при снятии паузы; новая абсолютная метка матча — сюда же.
+     */
+    public void shiftDeadlines(long now, long dt) {
+        if (dt <= 0) return;
+        for (WarfareWorldData.Squad s : this.squadRegistry.squads) {
+            s.rallyExpiryTick = com.pigeostudios.pwp.warfare.match.PauseSpan.shift(s.rallyExpiryTick, now, dt);
+            s.nextRallyAvailableTick =
+                    com.pigeostudios.pwp.warfare.match.PauseSpan.shift(s.nextRallyAvailableTick, now, dt);
+            s.pingExpiry = com.pigeostudios.pwp.warfare.match.PauseSpan.shift(s.pingExpiry, now, dt);
+            s.bravoPingExpiry = com.pigeostudios.pwp.warfare.match.PauseSpan.shift(s.bravoPingExpiry, now, dt);
+            s.charliePingExpiry = com.pigeostudios.pwp.warfare.match.PauseSpan.shift(s.charliePingExpiry, now, dt);
+            for (WarfareWorldData.SquadMarker m :
+                    new WarfareWorldData.SquadMarker[] {s.marker, s.bravoMarker, s.charlieMarker}) {
+                if (m != null) m.expiryTick = com.pigeostudios.pwp.warfare.match.PauseSpan.shift(m.expiryTick, now, dt);
+            }
+        }
+        for (WarfareWorldData.MapMarker m : this.markers.activeMarkers) {
+            m.expiryTick = com.pigeostudios.pwp.warfare.match.PauseSpan.shift(m.expiryTick, now, dt);
+        }
+        for (WarfareWorldData.CapturePoint p : this.match.capturePoints) {
+            p.lockedUntilTick = com.pigeostudios.pwp.warfare.match.PauseSpan.shift(p.lockedUntilTick, now, dt);
+        }
+        setDirty();
+    }
+
     public WarfareWorldData() {
         for (String name : KIT_NAMES) {
             this.blueKits.put(name, new WarfareWorldData.KitInfo(name));
@@ -1239,6 +1267,8 @@ public class WarfareWorldData extends SavedData {
         public String type;
         public String team;
         public long expiryTick;
+        /** Отряд, чей запрос поддержки отмечает метка (-1 — не запрос / старый мир); только сервер, клиенту не уходит. */
+        public int squadId = -1;
 
         public MapMarker(BlockPos pos, String type, String team, long expiryTick) {
             this.pos = pos;
@@ -1253,15 +1283,18 @@ public class WarfareWorldData extends SavedData {
             tag.putString("Type", this.type);
             tag.putString("Team", this.team);
             tag.putLong("Expiry", this.expiryTick);
+            if (this.squadId >= 0) tag.putInt("Squad", this.squadId);
             return tag;
         }
 
         public static WarfareWorldData.MapMarker load(CompoundTag tag) {
-            return new WarfareWorldData.MapMarker(
+            WarfareWorldData.MapMarker m = new WarfareWorldData.MapMarker(
                     BlockPos.of(tag.getLong("Pos")),
                     tag.getString("Type"),
                     tag.getString("Team"),
                     tag.getLong("Expiry"));
+            m.squadId = tag.contains("Squad") ? tag.getInt("Squad") : -1;
+            return m;
         }
     }
 

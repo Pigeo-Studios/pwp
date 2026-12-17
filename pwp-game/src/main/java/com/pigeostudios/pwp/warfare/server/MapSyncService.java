@@ -145,7 +145,8 @@ public final class MapSyncService {
             } else {
                 visible = new ArrayList<>();
                 for (MapPlayerInfo i : all) if (key.equalsIgnoreCase(i.team)) visible.add(i);
-                visible.addAll(CommanderAbilities.revealedFor(key, all, now));
+                visible.addAll(CommanderAbilities.revealedFor(
+                        key, all, com.pigeostudios.pwp.warfare.events.MatchPauseGuard.matchTicks(level.getServer())));
             }
             Map<Integer, Pos> positions = new LinkedHashMap<>();
             List<RosterEntry> roster = new ArrayList<>(visible.size());

@@ -204,7 +204,9 @@ public class DownedHandler {
                 player.setDeltaMovement(0.0, player.getDeltaMovement().y, 0.0);
                 long downedTick = WarfareData.of(player).getLong(WarfareKeys.DOWNED_TICK);
                 long maxDownedTicks = ((Integer) WarfareConfig.MAX_DOWNED_TIME_SECONDS.get()).intValue() * 20L;
-                if (GameClock.worldTicks(player.level()) - downedTick >= maxDownedTicks) {
+                // пауза: кровь не идёт — начало нока сдвинет MatchPauseGuard при снятии паузы
+                if (!MatchPauseGuard.isPaused(player.serverLevel())
+                        && GameClock.worldTicks(player.level()) - downedTick >= maxDownedTicks) {
                     forceGiveUp(player);
                 }
             }
@@ -212,8 +214,16 @@ public class DownedHandler {
         }
     }
 
-    // Принудительная смерть игрока (истечение крови или сдача)
-    public static void forceGiveUp(ServerPlayer player) {
+    /**
+     * Принудительная смерть лежачего (истечение крови или сдача). На паузе матча урона нет ({@link MatchPauseGuard}) —
+     * смерть не наступает, игрок остаётся в ноке. Если {@code kill()} всё же отменили, нок восстанавливается (иначе
+     * игрок жив, не в ноке и с висящим «сдаётся»). true — игрок погиб.
+     */
+    public static boolean forceGiveUp(ServerPlayer player) {
+        if (MatchPauseGuard.isPaused(player.serverLevel())) {
+            PlayerFeedback.deny(player, "pwpwarfare.pause.denied");
+            return false;
+        }
         player.level()
                 .playSound(
                         null,
@@ -264,6 +274,17 @@ public class DownedHandler {
         WarfareData.of(player).putBoolean(WarfareKeys.IS_DOWNED, false);
         PacketHandler.syncDowned(player, false);
         player.kill();
+        if (player.isAlive()) {
+            // смерть отменили (урон закрыт событием) — вернуть нок как был
+            WarfareData.of(player).remove(WarfareKeys.GIVING_UP);
+            WarfareData.of(player).putBoolean(WarfareKeys.IS_DOWNED, true);
+            if (killerName != null && !killerName.isEmpty()) {
+                WarfareData.of(player).putString(WarfareKeys.KNOCKED_BY, killerName);
+            }
+            PacketHandler.syncDowned(player, true);
+            return false;
+        }
+        return true;
     }
 
     @SubscribeEvent

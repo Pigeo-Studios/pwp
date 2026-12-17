@@ -23,6 +23,13 @@ public final class MatchWatchdogTicker {
     private static MatchWatchdog watchdog;
     /** Ещё несколько минут разминки после того, как набралось на бой (один раз за матч). */
     private static final com.pwp.api.match.WarmupCountdown WARMUP = new com.pwp.api.match.WarmupCountdown();
+    /** Сколько матч простоял на паузе (настенные мс): лимит длины боя паузу не считает. */
+    private static final com.pigeostudios.pwp.warfare.match.PauseClock PAUSED_MS =
+            new com.pigeostudios.pwp.warfare.match.PauseClock();
+    /** Начало боя, для которого запомнена база пауз, и сама база (пауза до этого боя ему не прибавляется). */
+    private static long pauseBaseFor = Long.MIN_VALUE;
+
+    private static long pauseBase;
 
     private MatchWatchdogTicker() {}
 
@@ -36,6 +43,8 @@ public final class MatchWatchdogTicker {
         }
         ServerLevel level = server.overworld();
         WarfareWorldData data = WarfareWorldData.get(level);
+        long nowMs = GameClock.realMillis();
+        PAUSED_MS.tick(nowMs, data.match.isPaused);
         if (!MatchShutdown.returningToLobby()
                 && !LobbyHandoff.isAwaitingSettings()
                 && com.pwp.api.match.GameModes.isWarmup(data.match.gameMode)
@@ -44,13 +53,23 @@ public final class MatchWatchdogTicker {
         }
         MatchStatsTracker tracker = MatchStatsTracker.get();
         boolean battle = data.match.isGameStarted && tracker.isActive();
+        long startedAt = 0;
+        if (battle) {
+            // лимит матча на паузе не идёт: начало боя сдвигается на простой после него
+            long s = tracker.getStartedAt();
+            if (s != pauseBaseFor) {
+                pauseBaseFor = s;
+                pauseBase = PAUSED_MS.pausedTotal();
+            }
+            startedAt = s + (PAUSED_MS.pausedTotal() - pauseBase);
+        }
         MatchWatchdog.Action action = watchdog.step(new MatchWatchdog.Input(
-                GameClock.realMillis(),
+                nowMs,
                 com.pwp.api.bot.Bots.realCount(server),
                 LobbyHandoff.isAwaitingSettings(),
                 MatchShutdown.returningToLobby(),
                 battle,
-                battle ? tracker.getStartedAt() : 0));
+                startedAt));
         switch (action) {
             case NONE -> {}
             case SHUTDOWN_EMPTY, SHUTDOWN_NO_SHOW -> {

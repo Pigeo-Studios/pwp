@@ -41,6 +41,9 @@ public final class TruceService {
     /** Ключ момента, на который поставлена пауза (null — пауза не наша). */
     private static String pausedBy;
 
+    /** Админ переключал паузу во время нашей: конец перемирия её не снимает (пауза теперь админа). */
+    private static boolean adminTookOver;
+
     private static final Set<String> WARNED = new HashSet<>();
     private static final Set<String> STARTED = new HashSet<>();
 
@@ -81,17 +84,30 @@ public final class TruceService {
         if (pausedBy != null) {
             String was = pausedBy;
             pausedBy = null;
-            if (data.match.isPaused) setPaused(level, data, false);
+            boolean admin = adminTookOver;
+            adminTookOver = false;
+            if (data.match.isPaused && !admin) setPaused(level, data, false);
             tellAll(server, Component.translatable("pwp_core.truce.end"));
             LOG.info("Праздники: перемирие {} окончено", was);
         }
     }
 
     private static void setPaused(ServerLevel level, WarfareWorldData data, boolean paused) {
-        data.match.isPaused = paused;
-        MatchPauseGuard.clearAnchors();
-        data.setDirty();
+        MatchPauseGuard.setPaused(level, paused);
         PacketHandler.sendToAllClients(level, data);
+    }
+
+    /**
+     * Админ переключил паузу ({@code MatchAdmin.togglePause}): если сейчас перемирие держит паузу, она становится
+     * админской — по концу перемирия не снимается, а снятая админом не ставится заново до конца этого перемирия.
+     */
+    public static void onAdminPause() {
+        if (pausedBy != null) adminTookOver = true;
+    }
+
+    /** Идёт ли сейчас момент перемирия (по расписанию события core). */
+    public static boolean truceActive() {
+        return TruceSchedule.active(SeasonState.moments(), GameClock.realMillis()) != null;
     }
 
     /** Поздравление всем на сервере (общий момент, не дела команды — не {@code tellTeam}). */

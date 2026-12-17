@@ -9,7 +9,6 @@ import com.pigeostudios.pwp.warfare.network.MapPlayerInfo;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import com.pwp.api.net.Net;
 import com.pwp.api.net.Validate;
-import com.pwp.api.time.GameClock;
 import com.pwp.api.util.LogOnce;
 import com.pwp.api.util.PlayerFeedback;
 import java.util.ArrayList;
@@ -41,7 +40,8 @@ import org.slf4j.LoggerFactory;
  *   <li>Артналёт — удар {@code ArtilleryTicker} по точке; подтверждение запроса лидера отряда идёт сюда же.
  * </ul>
  *
- * <p>Состояние для меню (командир ли, сколько до готовности) — тип данных {@link #DATA_TYPE}.
+ * <p>Состояние для меню (командир ли, сколько до готовности) — тип данных {@link #DATA_TYPE}. Кулдауны, разведка
+ * и очередь ракет CAS идут по часам матча без пауз ({@link #clock}): на паузе всё стоит.
  */
 public final class CommanderAbilities {
     private static final Logger LOG = LoggerFactory.getLogger(CommanderAbilities.class);
@@ -62,6 +62,11 @@ public final class CommanderAbilities {
     private static final List<Blast> BLASTS = new ArrayList<>();
 
     private CommanderAbilities() {}
+
+    /** Часы способностей — тики матча без пауз (на паузе кулдауны, разведка и подлёт CAS стоят). */
+    private static long clock(MinecraftServer server) {
+        return com.pigeostudios.pwp.warfare.events.MatchPauseGuard.matchTicks(server);
+    }
 
     /** Данные для меню командира: {commander, abilities:{UAV:сек,…}} (0 — готова). */
     public static final String DATA_TYPE = "commanderState";
@@ -88,7 +93,7 @@ public final class CommanderAbilities {
         WarfareWorldData data = WarfareWorldData.get(p.serverLevel());
         o.addProperty("commander", (team.equals("BLUE") || team.equals("RED")) && isCommander(p, data, team));
         com.google.gson.JsonObject ab = new com.google.gson.JsonObject();
-        long now = GameClock.serverTicks(p.server);
+        long now = clock(p.server);
         for (CommanderRules.Ability a : CommanderRules.Ability.values()) {
             ab.addProperty(a.name(), (COOLDOWNS.remaining(team, a, now) + 19) / 20);
         }
@@ -99,7 +104,10 @@ public final class CommanderAbilities {
     /** GO: артиллерия не доступна с первой секунды (стартовая задержка по режиму). */
     public static synchronized void onBattleStart(MinecraftServer server, String modeId) {
         COOLDOWNS.reset();
-        long now = GameClock.serverTicks(server);
+        // разведка и ракеты прошлого боя (рестарт матча) в новый бой не переходят
+        REVEALS.clear();
+        BLASTS.clear();
+        long now = clock(server);
         for (String team : new String[] {"BLUE", "RED"}) {
             COOLDOWNS.arm(team, CommanderRules.Ability.ARTILLERY, now, CommanderRules.artilleryStartTicks(modeId));
         }
@@ -111,7 +119,8 @@ public final class CommanderAbilities {
 
     /**
      * Враги, раскрытые разведкой команды {@code team}, из полного списка игроков карты — обезличенные
-     * ({@link MapPlayerInfo#anonymous}): только позиция и команда.
+     * ({@link MapPlayerInfo#anonymous}): только позиция и команда. {@code now} — тики матча без пауз
+     * ({@code MatchPauseGuard.matchTicks}).
      */
     public static synchronized List<MapPlayerInfo> revealedFor(String team, List<MapPlayerInfo> all, long now) {
         List<Reveal> active = new ArrayList<>();
@@ -184,11 +193,15 @@ public final class CommanderAbilities {
         // пауза матча (MatchPauseGuard): всё замерло — артналёт/снабжение тоже
         if (com.pigeostudios.pwp.warfare.events.MatchPauseGuard.isPaused(level)) return "pwpwarfare.cmd.error.paused";
         if (!isCommander(p, data, team)) return "pwpwarfare.cmd.error.not_commander";
+        // как в Squad: вызывает живой командир на месте — мёртвый, раненый или наблюдатель не может
+        if (!p.isAlive() || p.isSpectator() || WarfareData.of(p).getBoolean(WarfareKeys.IS_DOWNED)) {
+            return "pwpwarfare.cmd.error.not_alive";
+        }
         String where = CommanderRules.callDenyReason(
                 com.pigeostudios.pwp.warfare.staging.StagingService.inOwnMain(p, data),
                 nearestHabDistSq(p, data, team));
         if (where != null) return where;
-        long now = GameClock.serverTicks(p.server);
+        long now = clock(p.server);
         long left = COOLDOWNS.remaining(team, a, now);
         if (left > 0) {
             PlayerFeedback.deny(p, "pwpwarfare.cmd.error.cooldown", (left + 19) / 20);
@@ -230,7 +243,7 @@ public final class CommanderAbilities {
         double[][] targets = a == CommanderRules.Ability.CAS
                 ? CommanderRules.casLine(x + 0.5, z + 0.5, casYaw, a.radius, CAS_SHELLS)
                 : new double[][] {{x + 0.5, z + 0.5}};
-        fire(p, level, data, team, a, x, z, casYaw, targets, GameClock.serverTicks(p.server), defaultArtillery(x, z));
+        fire(p, level, data, team, a, x, z, casYaw, targets, clock(p.server), defaultArtillery(x, z));
         return null;
     }
 
@@ -310,7 +323,8 @@ public final class CommanderAbilities {
     private static void onTick(TickEvent.ServerTickEvent e) {
         if (e.phase != TickEvent.Phase.END) return;
         MinecraftServer server = e.getServer();
-        long now = GameClock.serverTicks(server);
+        // часы матча на паузе стоят: разведка не гаснет, ракеты CAS из очереди не летят
+        long now = clock(server);
         synchronized (CommanderAbilities.class) {
             REVEALS.removeIf(r -> r.until < now);
             for (Iterator<Blast> it = BLASTS.iterator(); it.hasNext(); ) {

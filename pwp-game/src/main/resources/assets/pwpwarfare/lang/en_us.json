@@ -1765,6 +1765,7 @@
     "pwpwarfare.msg.vehicle.claim_limit": "Squad vehicle limit reached: %s",
     "gui.pwpwarfare.hud.engine.hint": "Engine off. Hold [%2$s] or [%1$s] → \"Start engine\"",
     "pwpwarfare.cmd.error.paused": "The match is paused",
+    "pwpwarfare.cmd.error.not_alive": "Commander abilities are unavailable while dead or wounded",
     "pwpwarfare.msg.vehicle.before_start": "Vehicles can be driven once the match starts",
     "pwpwarfare.msg.pad.not_found": "No vehicle slot of your team here",
     "pwpwarfare.msg.pad.leaders_only": "Only squad leaders and the commander reserve vehicle slots",

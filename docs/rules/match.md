@@ -24,6 +24,9 @@
   PWP, которой там жить (снаряд удара, ящик сброса), — метка `WarfareKeys.MAIN_ZONE_EXEMPT` при создании.
 - Пауза матча — `MatchPauseGuard` (всё замерло на сервере; тик матча пропускается, но видимость — MapSync и досылка
   сменившим команду — идёт: `GameLogicEvents.syncWhilePaused`; заголовок паузы снимает `ClientboundClearTitlesPacket`); огонь блокируется через `MainZoneFireGuard.isFireBlocked` (мейн-зона и пауза).
+  Ставить/снимать паузу — только `MatchPauseGuard.setPaused` (админ, перемирие `TruceService`). **Новая абсолютная
+  метка матча («до тика N») — сдвигать при паузе**: мир — в `WarfareWorldData.shiftDeadlines`, данные игрока — в
+  `MatchPauseGuard.resumed` (правило сдвига — `PauseSpan`, pwp-logic); кулдауны в памяти — сразу по `matchTicks`.
 - Смена роли живым — `RoleChangeService` (+ `RoleSource`); мешок патронов — `AmmoBagService` (100 очков, цена предмета —
   `AmmoBagCost`, выдача — `ResupplyHandler.refillFromBag`); полевой ремонт ключом SBW — до потолка категории `FieldRepair`
   (`SbwRepairToolCapMixin`, обновил SBW — проверь `RepairToolItem.onRayHitEntity`); станция техники — `VehicleStationBlockEntity` (ремонт за стройку, БК за патроны; одна на ФОБ, как в Squad — `PacketBuildRequest.stationAtFob`); брошенная техника — `VehicleAbandonService`.

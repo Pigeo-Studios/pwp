@@ -143,9 +143,9 @@ public final class MatchAdmin {
     /** Переключить паузу; возвращает новое состояние (true — пауза). */
     public static boolean togglePause(ServerLevel level) {
         WarfareWorldData data = WarfareWorldData.get(level);
-        data.match.isPaused = !data.match.isPaused;
-        com.pigeostudios.pwp.warfare.events.MatchPauseGuard.clearAnchors();
-        data.setDirty();
+        // одна точка паузы: при снятии сроки матча сдвигаются на её длину; паузу перемирия админ забирает себе
+        com.pigeostudios.pwp.warfare.events.MatchPauseGuard.setPaused(level, !data.match.isPaused);
+        com.pigeostudios.pwp.warfare.events.TruceService.onAdminPause();
         PacketHandler.sendToAllClients(level, data);
         Scoreboard scoreboard = level.getScoreboard();
         PlayerTeam blueTeam = scoreboard.getPlayerTeam("Blue");

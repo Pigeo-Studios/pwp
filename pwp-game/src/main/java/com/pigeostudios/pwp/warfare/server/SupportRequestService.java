@@ -25,7 +25,8 @@ import net.minecraftforge.network.PacketDistributor;
 /**
  * Очередь запросов поддержки у командира ({@link SupportRequests}): лидер отряда просит арту, разведку, сброс или
  * удар; командир отвечает на самый старый (плашка в {@code SideHud}); не ответил за 60 с — запрос гаснет. Запросы
- * хранятся в {@code MatchState.artRequests} (сохраняются с миром), перерывы отрядов — в памяти по серверным тикам.
+ * хранятся в {@code MatchState.artRequests} (сохраняются с миром), перерывы отрядов — в памяти по часам матча без пауз
+ * ({@code MatchPauseGuard.matchTicks}).
  */
 public final class SupportRequestService {
     private SupportRequestService() {}
@@ -48,7 +49,7 @@ public final class SupportRequestService {
         WarfareWorldData data = WarfareWorldData.get(level);
         String team = player.getTeam().getName().toUpperCase();
         int squadId = WarfareData.of(player).getInt(WarfareKeys.SQUAD_ID);
-        long now = GameClock.serverTicks(player.server);
+        long now = com.pigeostudios.pwp.warfare.events.MatchPauseGuard.matchTicks(player.server);
         int cd = SupportRequests.cooldownSeconds(now, COOLDOWN.getOrDefault(key(team, squadId), 0L));
         if (cd > 0) {
             PlayerFeedback.deny(player, "pwpwarfare.msg.marker.artillery_wait", cd);
@@ -72,8 +73,10 @@ public final class SupportRequestService {
         request.squadId = squadId;
         request.kind = kind;
         requests.add(request);
-        data.markers.activeMarkers.add(new WarfareWorldData.MapMarker(
-                pos, kind.markerType, team, GameClock.worldTicks(level) + MapMarks.Kind.ART_REQUEST.life));
+        var marker = new WarfareWorldData.MapMarker(
+                pos, kind.markerType, team, GameClock.worldTicks(level) + MapMarks.Kind.ART_REQUEST.life);
+        marker.squadId = squadId;
+        data.markers.activeMarkers.add(marker);
         StaffLog.request(player, kind.name().toLowerCase(java.util.Locale.ROOT), pos);
 
         int cmdId = team.equals("BLUE") ? data.squadRegistry.blueCMDId : data.squadRegistry.redCMDId;
@@ -159,7 +162,9 @@ public final class SupportRequestService {
             SupportRequests.Outcome outcome) {
         removeMarker(data, team, request);
         MinecraftServer server = level.getServer();
-        COOLDOWN.put(key(team, request.squadId), SupportRequests.cooldownUntil(GameClock.serverTicks(server)));
+        COOLDOWN.put(
+                key(team, request.squadId),
+                SupportRequests.cooldownUntil(com.pigeostudios.pwp.warfare.events.MatchPauseGuard.matchTicks(server)));
         var toast = new PacketNotification(
                 SupportRequests.toastKey(outcome, request.kind),
                 outcome == SupportRequests.Outcome.ACCEPTED ? (byte) 0 : (byte) 1);
@@ -170,10 +175,14 @@ public final class SupportRequestService {
         }
     }
 
-    /** Снять с карты метку именно этого запроса (у других отрядов — свои). */
+    /**
+     * Снять с карты метку именно этого запроса — по отряду заказчика (два отряда могли попросить в одну точку); метка
+     * из старого мира без отряда — по точке.
+     */
     public static void removeMarker(WarfareWorldData data, String team, WarfareWorldData.ArtStrikeRequest r) {
-        data.markers.activeMarkers.removeIf(
-                m -> SupportRequests.ofMarker(m.type) != null && m.team.equals(team) && m.pos.equals(r.pos));
+        data.markers.activeMarkers.removeIf(m -> SupportRequests.ofMarker(m.type) != null
+                && m.team.equals(team)
+                && (m.squadId >= 0 ? m.squadId == r.squadId : m.pos.equals(r.pos)));
     }
 
     /** Новый бой: перерывы отрядов сброшены. */

@@ -130,11 +130,21 @@ public record PacketRespawnRequest(String type) implements Net.C2S {
         DIED_AT.put(player.getUUID(), com.pigeostudios.pwp.warfare.events.MatchPauseGuard.matchTicks(player.server));
     }
 
-    /** Забыть игрока в антиспаме и таймере возрождения (выход с сервера). */
+    /** Метка смерти старше этого (тики матча) таймеру возрождения уже не нужна — чистится при выходах. */
+    private static final long DIED_AT_STALE_TICKS = 20L * 60 * 30;
+
+    /**
+     * Забыть игрока в антиспаме (выход с сервера). Метку смерти не забываем: перезаход не обнуляет таймер
+     * возрождения; она снимается деплоем, а устаревшие (старше {@link #DIED_AT_STALE_TICKS}) — здесь же.
+     */
     public static void forget(java.util.UUID player) {
         GUARD.forget(player);
-        DIED_AT.remove(player);
         WAVE_BLOCKED.remove(player);
+        net.minecraft.server.MinecraftServer server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+        if (server != null) {
+            long now = com.pigeostudios.pwp.warfare.events.MatchPauseGuard.matchTicks(server);
+            DIED_AT.values().removeIf(t -> now - t > DIED_AT_STALE_TICKS);
+        }
     }
 
     /**
@@ -165,10 +175,8 @@ public record PacketRespawnRequest(String type) implements Net.C2S {
             boolean useCustomSpawn = false;
             // владелец ралли/ФОБа, на котором появился боец (очко «союзник появился на твоём»), "" — мейн
             String spawnOwner = "";
-            String team = "NEUTRAL";
-            if (player.getTeam() != null) {
-                team = player.getTeam().getName().equalsIgnoreCase("Blue") ? "BLUE" : "RED";
-            }
+            // BLUE/RED по scoreboard-команде; без команды или в прочей — NEUTRAL (раньше всё не-синее шло в RED)
+            String team = com.pigeostudios.pwp.warfare.util.Teams.orNeutral(player);
 
             boolean isBlue = team.equals("BLUE");
             Map<String, BlockPos> mainSpawns = isBlue
@@ -294,6 +302,8 @@ public record PacketRespawnRequest(String type) implements Net.C2S {
                 }
                 // журнал персонала: кто где появился (logs/pwp-staff.log)
                 com.pigeostudios.pwp.warfare.server.StaffLog.deploy(player, type, targetPos);
+                // возродился — метка смерти больше не нужна (следующую поставит следующая смерть)
+                DIED_AT.remove(player.getUUID());
             } else {
                 PlayerFeedback.deny(player, "pwpwarfare.msg.spawn.unavailable");
             }

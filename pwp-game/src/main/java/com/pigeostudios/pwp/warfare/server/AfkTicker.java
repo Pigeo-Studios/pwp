@@ -37,6 +37,12 @@ public final class AfkTicker {
         String matchMode = com.pigeostudios.pwp.warfare.world.WarfareWorldData.get(server.overworld()).match.gameMode;
         if (com.pwp.api.match.GameModes.isWarmup(matchMode)) return;
         long now = GameClock.realMillis();
+        // пауза матча (админ) и перемирие: двигаться нельзя или незачем — AFK не копится, отсчёт с конца паузы
+        if (com.pigeostudios.pwp.warfare.world.WarfareWorldData.get(server.overworld()).match.isPaused
+                || com.pigeostudios.pwp.warfare.events.TruceService.truceActive()) {
+            for (ServerPlayer p : server.getPlayerList().getPlayers()) WATCH.touch(p.getStringUUID(), now);
+            return;
+        }
         // копия: disconnect() на серверном потоке сразу убирает игрока из списка (executeBlocking →
         // handleDisconnection), обход живого списка дал бы ConcurrentModificationException
         for (ServerPlayer p : java.util.List.copyOf(server.getPlayerList().getPlayers())) {

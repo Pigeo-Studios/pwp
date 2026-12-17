@@ -1765,6 +1765,7 @@
     "pwpwarfare.msg.vehicle.claim_limit": "Ліміт техніки загону: %s",
     "gui.pwpwarfare.hud.engine.hint": "Мотор заглушено. Тримайте [%2$s] або [%1$s] → «Запустити двигун»",
     "pwpwarfare.cmd.error.paused": "Матч на паузі",
+    "pwpwarfare.cmd.error.not_alive": "Мертвим і пораненим здібності командира недоступні",
     "pwpwarfare.msg.vehicle.before_start": "Водити техніку можна після початку матчу",
     "pwpwarfare.msg.pad.not_found": "Тут немає слота техніки вашої команди",
     "pwpwarfare.msg.pad.leaders_only": "Резервувати слоти техніки можуть лідери загонів і командир",

@@ -43,13 +43,72 @@ public final class MatchPauseGuard {
     private static final com.pigeostudios.pwp.warfare.match.PauseClock CLOCK =
             new com.pigeostudios.pwp.warfare.match.PauseClock();
 
+    /** Текущая пауза (серверные тики): при снятии абсолютные метки матча сдвигаются на её длину. */
+    private static final com.pigeostudios.pwp.warfare.match.PauseSpan SPAN =
+            new com.pigeostudios.pwp.warfare.match.PauseSpan();
+
     @SubscribeEvent
     public static void onServerTick(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.START) return;
         net.minecraft.server.MinecraftServer server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
         if (server == null) return;
         ServerLevel level = server.overworld();
-        CLOCK.tick(GameClock.serverTicks(server), level != null && isPaused(level));
+        boolean paused = level != null && isPaused(level);
+        long now = GameClock.serverTicks(server);
+        CLOCK.tick(now, paused);
+        // пауза из сохранения мира (рестарт на паузе) или снятая мимо setPaused (рестарт матча) — отрезок всё равно
+        // отмечается, сроки сдвигаются
+        if (paused) SPAN.begin(now);
+        else if (SPAN.active() && level != null) resumed(level, SPAN.end(now));
+    }
+
+    /**
+     * Поставить или снять паузу матча — единственная точка (админ — {@code MatchAdmin.togglePause}, перемирие —
+     * {@link TruceService}). При снятии абсолютные метки матча (ралли, приказы, пинги, замки точек, нок, ограничение
+     * тимкиллера) сдвигаются на длину паузы — иначе истекли бы, пока все стояли. Рассылку клиентам делает вызывающий.
+     */
+    public static void setPaused(ServerLevel level, boolean paused) {
+        WarfareWorldData data = WarfareWorldData.get(level);
+        long now = GameClock.serverTicks(level.getServer());
+        data.match.isPaused = paused;
+        if (paused) SPAN.begin(now);
+        else if (SPAN.active()) resumed(level, SPAN.end(now));
+        clearAnchors();
+        data.setDirty();
+    }
+
+    /** Пауза длиной {@code dt} тиков снята: сдвинуть сроки мира и игроков, разослать отряды. */
+    private static void resumed(ServerLevel level, long dt) {
+        if (dt <= 0) return;
+        WarfareWorldData data = WarfareWorldData.get(level);
+        long worldNow = GameClock.worldTicks(level);
+        data.shiftDeadlines(worldNow, dt);
+        // блок ралли истекает сам по своей копии срока — держим её равной сроку отряда
+        for (WarfareWorldData.Squad s : data.squadRegistry.squads) {
+            if (s.rallyPos != null
+                    && s.rallyExpiryTick > 0
+                    && level.isLoaded(s.rallyPos)
+                    && level.getBlockEntity(s.rallyPos)
+                            instanceof com.pigeostudios.pwp.warfare.block.RallyPointBlockEntity rbe) {
+                rbe.setExpiryTick(s.rallyExpiryTick);
+            }
+        }
+        // сроки игроков в WarfareData (тики мира): начало нока и ограничение тимкиллера; вышедшим — не сдвигаются
+        for (ServerPlayer p : level.getServer().getPlayerList().getPlayers()) {
+            var wd = com.pigeostudios.pwp.warfare.data.state.WarfareData.of(p);
+            long pNow = GameClock.worldTicks(p.level());
+            if (wd.getBoolean(com.pigeostudios.pwp.warfare.data.state.WarfareKeys.IS_DOWNED)) {
+                // начало нока — не срок, а точка отсчёта: сдвигается всегда, пока игрок лежит
+                long downed = wd.getLong(com.pigeostudios.pwp.warfare.data.state.WarfareKeys.DOWNED_TICK);
+                wd.putLong(com.pigeostudios.pwp.warfare.data.state.WarfareKeys.DOWNED_TICK, downed + dt);
+            }
+            long restricted = wd.getLong(com.pigeostudios.pwp.warfare.data.state.WarfareKeys.BASE_RESTRICTED_UNTIL);
+            long shifted = com.pigeostudios.pwp.warfare.match.PauseSpan.shift(restricted, pNow, dt);
+            if (shifted != restricted) {
+                wd.putLong(com.pigeostudios.pwp.warfare.data.state.WarfareKeys.BASE_RESTRICTED_UNTIL, shifted);
+            }
+        }
+        com.pigeostudios.pwp.warfare.network.PacketHandler.syncSquadsAll(data.squadRegistry.squads);
     }
 
     /** Тики матча без пауз — для ожиданий, которые пауза замораживает (возрождение). */

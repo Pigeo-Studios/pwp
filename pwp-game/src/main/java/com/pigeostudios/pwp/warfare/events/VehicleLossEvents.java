@@ -273,7 +273,8 @@ public final class VehicleLossEvents {
             WarfareData.of(entity).remove(WarfareKeys.TICKET_PENALTY);
             boolean markerRemoved = data.vehicles.markedVehicles.removeIf(v -> v.uuid.equals(entity.getUUID()));
             data.removeApprovedDrivers(entity.getUUID());
-            if (penalty > 0 && data.match.blueTickets > 0 && data.match.redTickets > 0) {
+            // тикеты за остов — только в бою (как потеря бойца в processEntityLoss): в ожидании и после победы — нет
+            if (penalty > 0 && data.match.isGameStarted && data.match.blueTickets > 0 && data.match.redTickets > 0) {
                 boolean ticketsChanged = false;
                 if (vTeam.equalsIgnoreCase("BLUE")) {
                     data.match.blueTickets = Math.max(0, data.match.blueTickets - penalty);
