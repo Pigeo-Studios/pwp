@@ -73,11 +73,18 @@ public class VehicleRadialScreen extends WarfareRadialScreen {
         if (e.getAction() != 1 || mc.screen != null || mc.player == null) return;
         if (!ModKeyBindings.VEHICLE_MENU_KEY.matches(e.getKey(), e.getScanCode())) return;
         if (com.pigeostudios.pwp.warfare.client.gui.ui.WarfareRadialScreen.justClosedByKey()) return;
+        // В лобби та же клавиша — меню лобби (LobbyHud.LOBBY_KEY): оно открывается в конце тика, только если экрана
+        // нет, то есть меню техники не открылось. Контексты не пересекаются: техника — в машине или глядя на неё
+        // (танкодром), иначе меню лобби; игрок в прицеле (хаб) — не техника, его клавиша отдаётся меню лобби.
+        boolean lobby = com.pwp.coreclient.lobby.LobbyHud.isOnLobby();
         Entity target = mc.player.getVehicle();
-        if (target == null && mc.hitResult instanceof EntityHitResult hit) target = hit.getEntity();
+        if (target == null
+                && mc.hitResult instanceof EntityHitResult hit
+                && !(lobby && hit.getEntity() instanceof net.minecraft.world.entity.player.Player))
+            target = hit.getEntity();
         if (target == null) {
-            // пешком без техники перед собой — не молчать: что сделать (в лобби та же клавиша — меню лобби)
-            if (!com.pwp.coreclient.lobby.LobbyHud.isOnLobby()) {
+            // пешком без техники перед собой — не молчать: что сделать (в лобби — меню лобби)
+            if (!lobby) {
                 mc.player.displayClientMessage(
                         net.minecraft.network.chat.Component.translatable(
                                         "gui.pwpwarfare.vehicle_menu.no_vehicle",

@@ -49,6 +49,12 @@
   Все маски значков карты теперь из листов ChatGPT (`docs/ui-mocks/icons/regen/out/05,06`); роли китов без маски (командиры, медик,
   штурмовик, граната, снайпер, разведчик, механик, ПВО, none) — `tools/icon_src/kits/*.png` из листа `out/02` (`tools/slice_kit_sheet.py`).
 - Клавиши — `KeyMapping` (переназначаемые); важная клавиша — в `assets/pwp_core_client/controls/whitelist.json`.
+- Клавиша по умолчанию — одно действие. Делить можно, только если условие в коде разводит контексты: J — меню техники
+  (в машине или глядя на неё, `VehicleRadialScreen.onKey`), иначе в лобби — меню лобби (`LobbyHud`); левый Ctrl — бег,
+  при прицеливании — «Фокус». Свой `KeyConflictContext` красную подсветку не снимает (Forge 47.3.0 `KeyMapping.same`
+  при разных контекстах сравнивает клавишу). Нампад 0–9 — прямая рация, левый Alt — только свободный обзор (сбрасывает
+  чужие привязки своей клавиши). Сменил клавишу по умолчанию — новая версия `KeyDefaultsMigration` (иначе у
+  установленных клиентов останется старая из options.txt).
 - Клавиша в подсказке — только `KeyNames.of(KeyMapping)` (латиница по коду GLFW, мышь — ЛКМ/ПКМ), не `getTranslatedKeyMessage`.
 - Точка мира на экране — `ScreenProjection` с FOV кадра `RenderedFov.get()`, не `options.fov()`.
 - Рисуешь в мире поверх всего (`RenderLevelStageEvent`) — как `WorldMarkersHud`: PoseStack камеры снять в `AFTER_WEATHER`,
