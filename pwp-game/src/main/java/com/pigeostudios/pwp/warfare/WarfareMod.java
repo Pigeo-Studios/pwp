@@ -95,6 +95,8 @@ public class WarfareMod {
             // редкий дроп кейса в матче — строка своей команде (и модератору-наблюдателю), не всем на сервере
             com.pwp.cosmetics.CaseData.matchAnnouncer = (p, msg) -> PacketHandler.tellTeam(
                     p.server, p.getTeam() == null ? "" : p.getTeam().getName().toUpperCase(java.util.Locale.ROOT), msg);
+            // игрушки лобби (сесть, пейнтбол, хлопушка) в дуэли не выдаются: инвентарь лобби отложен до конца боя
+            com.pwp.lobby.gadget.LobbyGadgets.pauseWhen(com.pigeostudios.pwp.warfare.server.DuelService::inDuel);
             // Типы запросов данных warfare — в единой системе core-client
             com.pigeostudios.pwp.warfare.network.WarfareDataRequests.register();
             // админ-панель: тип adminMatch + разделы match/map
@@ -106,6 +108,7 @@ public class WarfareMod {
             com.pigeostudios.pwp.warfare.server.DivisionVoteService.registerData();
             com.pigeostudios.pwp.warfare.server.VehicleGuideData.register();
             com.pigeostudios.pwp.warfare.server.LobbyRangeService.register();
+            com.pigeostudios.pwp.warfare.server.DuelService.register();
             com.pigeostudios.pwp.warfare.stats.ScoreboardData.register();
             // чат PWP (pwp-core ChatLines): «все/команда/отряд», отряд и роль для аватарки
             com.pwp.coreserver.chat.ChatLines.matchChat = com.pigeostudios.pwp.warfare.network.PacketSquadChat::route;

@@ -47,6 +47,8 @@ public class DownedHandler {
         // хозяин мины/C4 — и когда он уже погиб (сам урон тогда приходит без атакующего)
         ServerPlayer culprit = com.pigeostudios.pwp.warfare.util.DamageOwner.of(
                 event.getSource(), event.getEntity().getServer());
+        // дуэль в лобби: урон соперника проходит, нока и статистики нет — смерть ведёт DuelService
+        if (com.pigeostudios.pwp.warfare.server.DuelService.duelHit(event.getEntity(), culprit)) return;
         if (!event.getEntity().level().isClientSide && event.getEntity() instanceof ServerPlayer && culprit != null) {
             WarfareWorldData data =
                     WarfareWorldData.get((ServerLevel) event.getEntity().level());

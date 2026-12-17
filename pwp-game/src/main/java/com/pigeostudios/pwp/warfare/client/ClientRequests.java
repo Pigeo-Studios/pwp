@@ -15,8 +15,8 @@ import net.minecraftforge.api.distmarker.OnlyIn;
 /**
  * Общие клавиши «принять / отклонить» для всех запросов (PageUp / PageDown по умолчанию — {@code ART_CONFIRM_KEY} /
  * {@code ART_DENY_KEY}; решение владельца №5, как в Squad). Отвечают верхнему запросу очереди {@link RequestQueue}:
- * арта командиру, приглашение в отряд, голосование за командира, «готовы» за старт. Пакеты — прежние (новых нет),
- * права и сроки проверяет сервер.
+ * арта командиру, приглашение в отряд, приглашение на дуэль (лобби), голосование за командира, «готовы» за старт.
+ * Права и сроки проверяет сервер.
  */
 @OnlyIn(Dist.CLIENT)
 public final class ClientRequests {
@@ -25,7 +25,7 @@ public final class ClientRequests {
     private static final SideHud.Model MODEL = new SideHud.Model();
 
     /**
-     * Флаги очереди: арта, приглашение, голосование за командира (не кандидат и ещё не голосовал), «готовы» (ещё не
+     * Флаги очереди: арта, приглашение, дуэль, голосование за командира (не кандидат и ещё не голосовал), «готовы» (ещё не
      * голосовал) — проголосованное уходит из очереди, чтобы клавиша досталась следующему запросу.
      */
     private static boolean[] flags(Minecraft mc) {
@@ -38,6 +38,7 @@ public final class ClientRequests {
         return new boolean[] {
             MODEL.art,
             ClientSquadInvite.pending() != null,
+            ClientDuel.pending() != null,
             MODEL.cmd && !MODEL.cmdSelf && !cmdVoted,
             MODEL.vote && !startVoted
         };
@@ -47,14 +48,14 @@ public final class ClientRequests {
     public static RequestQueue.Kind top(Minecraft mc) {
         if (mc.player == null || mc.level == null) return null;
         boolean[] f = flags(mc);
-        return RequestQueue.top(f[0], f[1], f[2], f[3]);
+        return RequestQueue.top(f[0], f[1], f[2], f[3], f[4]);
     }
 
     /** Сколько запросов ждут за верхним. */
     public static int waiting(Minecraft mc) {
         if (mc.player == null || mc.level == null) return 0;
         boolean[] f = flags(mc);
-        return RequestQueue.waiting(f[0], f[1], f[2], f[3]);
+        return RequestQueue.waiting(f[0], f[1], f[2], f[3], f[4]);
     }
 
     /**
@@ -67,6 +68,7 @@ public final class ClientRequests {
         switch (k) {
             case ART -> PacketHandler.INSTANCE.sendToServer(new PacketConfirmArtStrike(yes));
             case INVITE -> ClientSquadInvite.answer(yes);
+            case DUEL -> ClientDuel.answer(yes);
             case CMD_VOTE -> {
                 PacketHandler.INSTANCE.sendToServer(new PacketCMDVote(yes));
                 mc.player.displayClientMessage(

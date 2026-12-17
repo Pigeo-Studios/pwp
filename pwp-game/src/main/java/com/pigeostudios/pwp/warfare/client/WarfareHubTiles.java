@@ -51,6 +51,17 @@ final class WarfareHubTiles {
                 return Component.translatable("gui.pwpwarfare.lobby_range.live.infantry");
             return null;
         });
+        PwpHub.tile("duels").live(WarfareHubTiles::duelsLine);
+    }
+
+    /** Плитка «Дуэли»: живое приглашение, бой, иначе — описание. */
+    private static Component duelsLine() {
+        var inv = com.pigeostudios.pwp.warfare.client.ClientDuel.pending();
+        if (inv != null) return Component.translatable("gui.pwpwarfare.duel.live.invite", inv.from());
+        var p = Minecraft.getInstance().player;
+        if (p != null && com.pigeostudios.pwp.warfare.training.LobbyRange.duelRoomAt(p.getX(), p.getZ()) >= 0)
+            return Component.translatable("gui.pwpwarfare.duel.live.fight");
+        return null;
     }
 
     /** Мёртвому и раненому деплой важнее всего; живому без снаряжения — важен; в бою — просто главный. */

@@ -157,6 +157,8 @@ public class HomeTabRenderer implements LobbyTabView {
 
         PwpHub.Entry range = hubEntry("lobby_range");
         if (range != null) addHub(es, styles, sizes, clicks, range, HubBento.Size.WIDE);
+        PwpHub.Entry duels = hubEntry("duels");
+        if (duels != null) addHub(es, styles, sizes, clicks, duels, HubBento.Size.SMALL);
         PwpHub.Entry quests = hubEntry("quests");
         if (quests != null) addHub(es, styles, sizes, clicks, quests, HubBento.Size.SMALL);
         PwpHub.Entry party = hubEntry("party");
@@ -255,7 +257,8 @@ public class HomeTabRenderer implements LobbyTabView {
     /** Подпись набора видимых карточек: появилась пати или стрельбище — раскладка заново. */
     private String visibleKey() {
         StringBuilder b = new StringBuilder();
-        for (String id : new String[] {"lobby_range", "quests", "party"}) b.append(hubEntry(id) != null ? '1' : '0');
+        for (String id : new String[] {"lobby_range", "duels", "quests", "party"})
+            b.append(hubEntry(id) != null ? '1' : '0');
         return b.toString();
     }
 

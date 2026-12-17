@@ -1,5 +1,6 @@
 package com.pigeostudios.pwp.warfare.training;
 
+import com.pigeostudios.pwp.warfare.duel.DuelDesign;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -10,7 +11,11 @@ import java.util.List;
  * <ul>
  *   <li><b>хаб</b> — площадка вокруг места появления, тут ждут матч, никто не стреляет и не ездит;
  *   <li><b>пехотное стрельбище</b> — к северу (+Z), стрельба от хаба: 16 дорожек 25–200 м и две движущиеся мишени;
- *   <li><b>танкодром</b> — к югу (−Z): площадки машин, трасса-кольцо на время, корпуса-мишени на 100–200 м.
+ *   <li><b>танкодром</b> — к югу (−Z): площадки машин, трасса-кольцо на время, корпуса-мишени на 100–200 м;
+ *   <li><b>дуэльные арены</b> — слоты далеко к востоку (+X, за прорисовкой хаба): закрытые комнатки 1 на 1. Слот
+ *       строится процедурно, когда игрок создал дуэльную комнату, — в выбранном хозяином дизайне ({@link DuelDesign},
+ *       «Случайная» — укрытия по зерну); попасть — только дуэлью ({@code DuelService}), пешком не зайти. В зоны
+ *       ({@link #areas()}) не входят: строит и чинит их {@code DuelService}.
  * </ul>
  *
  * Здесь — вся раскладка от высоты земли: блоки по зонам ({@link #areas()}), мишени, трасса, площадки, подписи, точки
@@ -71,6 +76,26 @@ public final class LobbyRange {
     public static final int TRACK_HALF = 5;
     /** Машина дальше этого от края танкодрома — убирается (на хаб и на рубеж пехоты не заезжают). */
     public static final int TANK_LEAVE_MARGIN = 8;
+
+    // ---------------------------------------------------------------- дуэльные арены (далеко к востоку)
+    /** Слотов-арен: у каждой дуэльной комнаты своя (столько комнат может быть разом). */
+    public static final int DUEL_SLOTS = 16;
+    /** Слоты сеткой: столько в ряд по x. */
+    public static final int DUEL_COLS = 4;
+    /** Полуширина арены внутри стен: пол от −HALF до +HALF вокруг центра (поле 27×27 блоков). */
+    public static final int DUEL_HALF = 13;
+    /** Высота стен (без крыши: в лобби день, сверху светло; с укрытия не перепрыгнуть — они ниже на 3). */
+    public static final int DUEL_WALL_H = 6;
+    /**
+     * Центр первого слота и шаг сетки (между стенами — зазор). Далеко от хаба и стрельбищ (просьба владельца 13.12): за
+     * прорисовкой лобби, стрельба там не слышна и не видна.
+     */
+    public static final int DUEL_X0 = 700;
+
+    public static final int DUEL_Z0 = -75;
+    public static final int DUEL_STEP = 50;
+    /** Точки появления — на столько блоков от центра к торцам (лицом друг к другу). */
+    public static final int DUEL_SPAWN = 11;
 
     // ---------------------------------------------------------------- общее
     /** Сколько блоков воздуха расчищать над землёй. */
@@ -138,7 +163,33 @@ public final class LobbyRange {
         /** Колея трассы. */
         TRACK,
         /** Столб ворот трассы. */
-        POST
+        POST,
+        /** Пол дуэльной арены: светлый камень (склад). */
+        ARENA_FLOOR,
+        /** Пол: замшелый булыжник (руины). */
+        ARENA_FLOOR_MOSS,
+        /** Пол: тёмный (коридоры, контейнеры). */
+        ARENA_FLOOR_DARK,
+        /** Пол: песчаник (пустыня). */
+        ARENA_FLOOR_SAND,
+        /** Стена арены: тёмный сланец. */
+        ARENA_WALL,
+        /** Стена: потрескавшийся кирпич (руины). */
+        ARENA_WALL_RUIN,
+        /** Стена: бетон (коридоры). */
+        ARENA_WALL_CONCRETE,
+        /** Стена: резной песчаник (пустыня). */
+        ARENA_WALL_SAND,
+        /** Укрытие: ящики (доски). */
+        COVER,
+        /** Укрытие: булыжник. */
+        COVER_STONE,
+        /** Укрытие: бетон. */
+        COVER_CONCRETE,
+        /** Укрытие: песчаник. */
+        COVER_SAND,
+        /** Укрытие: контейнер (крашеный металл). */
+        COVER_CONTAINER
     }
 
     /** Фигура из блоков; порядок в зоне важен — позднее перекрывает раннее. */
@@ -317,6 +368,11 @@ public final class LobbyRange {
         return tankMaxX();
     }
 
+    /** Самый западный край арен (с запасом вокруг стен). */
+    public static int duelMinX() {
+        return DUEL_X0 - DUEL_HALF - 4;
+    }
+
     public static int maxDistance() {
         int m = 0;
         for (int d : DISTANCES) m = Math.max(m, d);
@@ -418,6 +474,79 @@ public final class LobbyRange {
                 && x < tankMaxX() + 1 + TANK_LEAVE_MARGIN
                 && z >= tankMinZ() - TANK_LEAVE_MARGIN
                 && z < tankMaxZ() + 1 + TANK_LEAVE_MARGIN;
+    }
+
+    // ================================================================ дуэльные комнатки
+
+    /** Центр слота-арены по x (блок). */
+    public static int duelCenterX(int slot) {
+        return DUEL_X0 + DUEL_STEP * (slot % DUEL_COLS);
+    }
+
+    /** Центр слота-арены по z (блок). */
+    public static int duelCenterZ(int slot) {
+        return DUEL_Z0 + DUEL_STEP * (slot / DUEL_COLS);
+    }
+
+    /** Слот-арена, в которой точка (внутри стен, сами стены — тоже), или −1. Дуэлянт вне своей — ушёл из дуэли. */
+    public static int duelRoomAt(double x, double z) {
+        int col = (int) Math.floor((x - DUEL_X0 + DUEL_STEP / 2.0) / DUEL_STEP);
+        int row = (int) Math.floor((z - DUEL_Z0 + DUEL_STEP / 2.0) / DUEL_STEP);
+        if (col < 0 || col >= DUEL_COLS || row < 0 || row * DUEL_COLS >= DUEL_SLOTS) return -1;
+        int slot = row * DUEL_COLS + col;
+        if (slot >= DUEL_SLOTS) return -1;
+        double dx = x - duelCenterX(slot), dz = z - duelCenterZ(slot);
+        boolean in = dx >= -DUEL_HALF - 1 && dx < DUEL_HALF + 2 && dz >= -DUEL_HALF - 1 && dz < DUEL_HALF + 2;
+        return in ? slot : -1;
+    }
+
+    /**
+     * Точка появления стороны {@code side} (0 — хозяин, у южного торца, лицом на север; 1 — соперник, у северного,
+     * лицом на юг): {x, y, z, yaw}.
+     */
+    public double[] duelSpawn(int slot, int side) {
+        double x = duelCenterX(slot) + 0.5;
+        int cz = duelCenterZ(slot);
+        return side == 0
+                ? new double[] {x, groundY + 1, cz - DUEL_SPAWN + 0.5, 0}
+                : new double[] {x, groundY + 1, cz + DUEL_SPAWN + 0.5, 180};
+    }
+
+    /**
+     * Фигуры арены слота {@code slot} в дизайне {@code design} (зерно {@code seed} — для «Случайной»): воздух внутри,
+     * пол, стены кругом без прохода, укрытия — одинаковые у обеих сторон. Сервер ставит по ним блоки, когда создана
+     * комната или начинается бой (заодно чинит побитое).
+     */
+    public List<Shape> duelRoomShapes(int slot, DuelDesign design, long seed) {
+        DuelDesign t = design.theme(seed);
+        int g = groundY;
+        int h = DUEL_HALF, top = g + DUEL_WALL_H;
+        int cx = duelCenterX(slot), cz = duelCenterZ(slot);
+        List<Shape> s = new ArrayList<>();
+        s.add(new Box(cx - h, g + 1, cz - h, cx + h, g + CLEAR_HEIGHT, cz + h, Material.AIR));
+        s.add(new Box(cx - h - 1, g, cz - h - 1, cx + h + 1, g, cz + h + 1, t.floor));
+        s.add(new Box(cx - h - 1, g + 1, cz - h - 1, cx + h + 1, top, cz - h - 1, t.wall));
+        s.add(new Box(cx - h - 1, g + 1, cz + h + 1, cx + h + 1, top, cz + h + 1, t.wall));
+        s.add(new Box(cx - h - 1, g + 1, cz - h - 1, cx - h - 1, top, cz + h + 1, t.wall));
+        s.add(new Box(cx + h + 1, g + 1, cz - h - 1, cx + h + 1, top, cz + h + 1, t.wall));
+        for (int[] c : design.covers(seed))
+            s.add(new Box(cx + c[0], g + 1, cz + c[1], cx + c[2], g + c[4], cz + c[3], t.cover));
+        return s;
+    }
+
+    /** Из чего блок арены (последняя накрывшая фигура); вне арены — null. Для проверок и превью. */
+    public Material duelMaterialAt(int slot, DuelDesign design, long seed, int x, int y, int z) {
+        Material m = null;
+        for (Shape sh : duelRoomShapes(slot, design, seed)) if (sh.has(x, y, z)) m = sh.material();
+        return m;
+    }
+
+    /**
+     * «Тихое» лобби ({@code com.pwp.api.lobby.LobbyQuiet}): игрок на стрельбище или в дуэльной комнатке — меню само не
+     * всплывает, в матч без голоса не перебрасывает.
+     */
+    public static boolean quiet(double x, double z) {
+        return atRange(x, z) || duelRoomAt(x, z) >= 0;
     }
 
     // ================================================================ точки переноса

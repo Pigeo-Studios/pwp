@@ -40,7 +40,7 @@ public final class WarfareHubEntries {
         // «тихое стрельбище» (LobbyQuiet): на пехоте и танкодроме меню лобби само не всплывает
         LobbyHud.setRangeCheck(() -> {
             var p = Minecraft.getInstance().player;
-            return p != null && com.pigeostudios.pwp.warfare.training.LobbyRange.atRange(p.getX(), p.getZ());
+            return p != null && com.pigeostudios.pwp.warfare.training.LobbyRange.quiet(p.getX(), p.getZ());
         });
         PwpHub.register(
                 PwpHub.Section.PLAY,
@@ -91,6 +91,15 @@ public final class WarfareHubEntries {
                 25,
                 UIIcon.DIRECT_COMBAT,
                 p -> new com.pigeostudios.pwp.warfare.client.gui.LobbyRangeScreen(p),
+                LobbyHud::isOnLobby,
+                null);
+        // дуэли 1 на 1 в лобби: своя комната с настройками, приглашения, бой на своей арене (DuelService)
+        PwpHub.register(
+                PwpHub.Section.PLAY,
+                "duels",
+                26,
+                UIIcon.STAR,
+                p -> new com.pigeostudios.pwp.warfare.client.gui.DuelScreen(p),
                 LobbyHud::isOnLobby,
                 null);
 
