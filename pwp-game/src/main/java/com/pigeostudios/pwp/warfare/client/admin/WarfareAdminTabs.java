@@ -3,6 +3,7 @@ package com.pigeostudios.pwp.warfare.client.admin;
 import com.pigeostudios.pwp.warfare.admin.PlayerAdminPackets;
 import com.pigeostudios.pwp.warfare.network.PacketHandler;
 import com.pwp.api.security.AccessLevel;
+import com.pwp.api.security.StaffPerm;
 import com.pwp.coreclient.admin.AdminPanel;
 import com.pwp.coreclient.admin.ModerationTab;
 import com.pwp.coreclient.gui.devtest.UiGallery;
@@ -11,7 +12,11 @@ import com.pwp.coreclient.ui.UIIcon;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 
-/** Вкладки warfare в админ-панели core-client: «Матч» и «Карта» (ADMIN+, раздел сервера match/map). */
+/**
+ * Вкладки warfare в админ-панели core-client: «Матч», «Дивизии», «Боты», «Карта» — по праву серверного обработчика
+ * (adminMatch — {@code match.control}, adminDivisions — {@code content.kits}, adminBots — {@code bots}) и разделу
+ * сервера match/map.
+ */
 @OnlyIn(Dist.CLIENT)
 public final class WarfareAdminTabs {
     private WarfareAdminTabs() {}
@@ -78,9 +83,10 @@ public final class WarfareAdminTabs {
                 "match",
                 "pwpwarfare.admin.tab.match",
                 20,
-                AccessLevel.ADMIN,
+                StaffPerm.MATCH_CONTROL,
                 c -> new MatchAdminTab(
-                        c.atLeast(AccessLevel.OWNER),
+                        // «Сохранить навсегда» — server.persist (MatchAdminPackets)
+                        c.can(StaffPerm.SERVER_PERSIST),
                         c.preview() ? AdminMatchData.fixture(UiGallery.emptyData()) : null),
                 c -> c.has(AdminInfo.FEATURE_MATCH));
         // этап 6d: редактор состава дивизий фракций матча
@@ -88,21 +94,22 @@ public final class WarfareAdminTabs {
                 "divisions",
                 "pwpwarfare.admin.tab.divisions",
                 30,
-                AccessLevel.ADMIN,
+                StaffPerm.CONTENT_KITS,
                 c -> new DivisionAdminTab(c.preview() ? DivisionAdminTab.fixture(UiGallery.emptyData()) : null),
                 c -> c.has(AdminInfo.FEATURE_MATCH));
         AdminPanel.registerTab(
                 "bots",
                 "pwpwarfare.admin.tab.bots",
                 45,
-                AccessLevel.ADMIN,
+                StaffPerm.BOTS,
                 c -> new BotAdminTab(),
                 c -> c.has(AdminInfo.FEATURE_MATCH));
         AdminPanel.registerTab(
                 "map",
                 "pwpwarfare.admin.tab.map",
                 40,
-                AccessLevel.ADMIN,
+                // данные — тот же adminMatch
+                StaffPerm.MATCH_CONTROL,
                 c -> new MapAdminTab(c.preview() ? AdminMatchData.fixture(UiGallery.emptyData()) : null),
                 c -> c.has(AdminInfo.FEATURE_MAP));
     }

@@ -6,6 +6,8 @@ import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.pwp.api.security.AccessLevel;
+import com.pwp.api.security.StaffPerm;
+import com.pwp.api.security.StaffPermTable;
 import com.pwp.coreclient.gui.devtest.UiGallery;
 import com.pwp.coreclient.gui.screens.PWPPauseScreen;
 import com.pwp.coreclient.network.data.AdminInfo;
@@ -13,6 +15,7 @@ import com.pwp.coreclient.network.data.ClientDataResponses;
 import com.pwp.coreclient.ui.UIToast;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
@@ -42,9 +45,11 @@ import org.slf4j.LoggerFactory;
  * и при смене op/роли) и ответом {@code adminInfo}. Ниже HELPER — ни кнопок, ни клавиши. Это только
  * скрытие UI: каждое действие сервер проверяет заново.
  *
- * <p>Реестр вкладок: моды регистрируют {@link #registerTab} (id, ключ заголовка, порядок, минимальный
- * уровень, фабрика, условие по разделам сервера). Встроенные: «Модерация» (MODERATOR), «Лобби» (ADMIN,
- * только лобби-сервер); warfare — «Матч»/«Карта» (ADMIN).
+ * <p>Реестр вкладок: моды регистрируют {@link #registerTab} (id, ключ заголовка, порядок, право {@link StaffPerm}
+ * серверного обработчика вкладки или минимальный уровень, фабрика, условие по разделам сервера). Права игрока
+ * ({@link #can}) приходят в ответе {@code adminInfo} по действующей таблице сервера — вкладку прячем по тому же
+ * праву, что проверит сервер. Встроенные: «Модерация» (MODERATOR), «Лобби» ({@code lobby.control}, только
+ * лобби-сервер); warfare — «Матч»/«Карта» ({@code match.control}).
  */
 @OnlyIn(Dist.CLIENT)
 public final class AdminPanel {
@@ -61,11 +66,25 @@ public final class AdminPanel {
     /** Повторный запрос adminInfo не чаще (мс). */
     private static final long REFRESH_MS = 2000L;
 
-    /** Что известно о сервере и игроке при построении вкладок. */
-    public record Context(AccessLevel level, Set<String> features, boolean preview) {
+    /**
+     * Что известно о сервере и игроке при построении вкладок. {@code perms} — права игрока по таблице сервера
+     * (ответ {@code adminInfo}); null — умолчания {@link StaffPerm#defaultRole} для уровня (превью, старый ответ).
+     */
+    public record Context(AccessLevel level, Set<String> features, boolean preview, Set<StaffPerm> perms) {
         public Context {
             features = Set.copyOf(features);
             level = level == null ? AccessLevel.PLAYER : level;
+            perms = perms == null ? defaultPerms(level) : Set.copyOf(perms);
+        }
+
+        /** Без прав с сервера: права — по умолчаниям таблицы для уровня. */
+        public Context(AccessLevel level, Set<String> features, boolean preview) {
+            this(level, features, preview, null);
+        }
+
+        /** Есть ли у игрока право (то же, что проверит сервер). */
+        public boolean can(StaffPerm perm) {
+            return perms.contains(perm);
         }
 
         public boolean has(String feature) {
@@ -90,6 +109,9 @@ public final class AdminPanel {
 
     private static AccessLevel level = AccessLevel.PLAYER;
     private static Set<String> features = Set.of();
+    /** Права игрока по таблице сервера ({@code adminInfo.perms}); до ответа — умолчания для уровня. */
+    private static Set<StaffPerm> perms = Set.of();
+
     private static boolean openOnReply;
     private static long lastRefresh;
 
@@ -110,6 +132,26 @@ public final class AdminPanel {
             Predicate<Context> visibleIf) {
         TABS.removeIf(t -> t.id().equals(id));
         TABS.add(new TabSpec(id, titleKey, order, minLevel, factory, visibleIf == null ? c -> true : visibleIf));
+    }
+
+    /**
+     * Вкладка по праву: видна, если у игрока есть {@code perm} (то, что проверяет серверный обработчик вкладки) и
+     * выполнено {@code visibleIf}. Ниже помощника права нет никогда — уровень HELPER.
+     */
+    public static void registerTab(
+            String id,
+            String titleKey,
+            int order,
+            StaffPerm perm,
+            Function<Context, AdminTab> factory,
+            Predicate<Context> visibleIf) {
+        registerTab(
+                id,
+                titleKey,
+                order,
+                AccessLevel.HELPER,
+                factory,
+                c -> c.can(perm) && (visibleIf == null || visibleIf.test(c)));
     }
 
     /** Видимые вкладки для контекста, по порядку. */
@@ -148,36 +190,40 @@ public final class AdminPanel {
                 AccessLevel.HELPER,
                 c -> c.preview() ? new StaffTab(StaffTab.fixture(UiGallery.emptyData())) : new StaffTab(),
                 null);
+        // очередь adminReports — tickets.view (ReportData)
         registerTab(
                 "reports",
                 "pwp_core.admin.tab.reports",
                 15,
-                AccessLevel.HELPER,
+                StaffPerm.TICKETS_VIEW,
                 AdminPanel::tickets,
                 c -> c.has(AdminInfo.FEATURE_MODERATION));
+        // «Сервер» (ServerAdmin): метрики — server.metrics, объявление — chat.broadcast; журнал сервер отдаёт только
+        // вместе с метриками и при staff.audit
         registerTab(
                 "server",
                 "pwp_core.admin.tab.server",
                 50,
-                AccessLevel.MODERATOR,
+                AccessLevel.HELPER,
                 c -> new ServerAdminTab(
-                        c.atLeast(AccessLevel.ADMIN),
+                        c.can(StaffPerm.SERVER_METRICS) && c.can(StaffPerm.STAFF_AUDIT),
                         c.preview() ? ServerAdminTab.fixture(UiGallery.emptyData()) : null),
-                null);
+                c -> c.can(StaffPerm.SERVER_METRICS) || c.can(StaffPerm.CHAT_BROADCAST));
+        // adminLobby — lobby.control; «Сохранить навсегда» — server.persist (AdminAction)
         registerTab(
                 "lobby",
                 "pwp_core.admin.tab.lobby",
                 30,
-                AccessLevel.ADMIN,
+                StaffPerm.LOBBY_CONTROL,
                 c -> new LobbyAdminTab(
-                        c.atLeast(AccessLevel.OWNER),
+                        c.can(StaffPerm.SERVER_PERSIST),
                         c.preview() ? LobbyAdminTab.fixture(UiGallery.emptyData()) : null),
                 c -> c.has(AdminInfo.FEATURE_LOBBY));
     }
 
-    /** «Обращения»: жалобы и помощь — помощникам и выше, баги и идеи (там связь игроков) — ADMIN+. */
+    /** «Обращения»: жалобы и помощь — {@code tickets.view}, баги и идеи (там связь игроков) — {@code tickets.bugs}. */
     private static AdminTab tickets(Context c) {
-        boolean admin = c.atLeast(AccessLevel.ADMIN);
+        boolean admin = c.can(StaffPerm.TICKETS_BUGS);
         if (!c.preview()) return new TicketsTab(new ReportsTab(), admin ? new FeedbackTab() : null);
         boolean empty = UiGallery.emptyData();
         return new TicketsTab(
@@ -198,6 +244,17 @@ public final class AdminPanel {
         return features;
     }
 
+    /** Есть ли у игрока право (по ответу сервера; только скрытие UI — сервер проверяет сам). */
+    public static boolean can(StaffPerm perm) {
+        return perms.contains(perm);
+    }
+
+    /** Права по умолчаниям таблицы для уровня (пока сервер не прислал свои). */
+    static Set<StaffPerm> defaultPerms(AccessLevel level) {
+        List<StaffPerm> granted = StaffPermTable.defaults().granted(level);
+        return granted.isEmpty() ? Set.of() : Set.copyOf(EnumSet.copyOf(granted));
+    }
+
     /** Открывашка редактора карты (ставит warfare, этап 3): parent → экран редактора. */
     private static volatile java.util.function.Function<Screen, Screen> mapEditor;
 
@@ -205,10 +262,10 @@ public final class AdminPanel {
         mapEditor = opener;
     }
 
-    /** Редактор доступен: мод его зарегистрировал, уровень ADMIN+ и сервер объявил раздел «Карта». */
+    /** Редактор доступен: мод его зарегистрировал, есть право {@code content.maps} и сервер объявил раздел «Карта». */
     public static boolean mapEditorAvailable() {
         return mapEditor != null
-                && level.atLeast(AccessLevel.ADMIN)
+                && can(StaffPerm.CONTENT_MAPS)
                 && features.contains(com.pwp.coreclient.network.data.AdminInfo.FEATURE_MAP);
     }
 
@@ -233,7 +290,8 @@ public final class AdminPanel {
     public static void open(Screen parent) {
         Minecraft mc = Minecraft.getInstance();
         if (hasAccess() && !features.isEmpty()) {
-            mc.setScreen(new AdminPanelScreen(parent, new Context(level, features, false), AdminBackend.NETWORK));
+            mc.setScreen(
+                    new AdminPanelScreen(parent, new Context(level, features, false, perms), AdminBackend.NETWORK));
             return;
         }
         openOnReply = true;
@@ -247,6 +305,8 @@ public final class AdminPanel {
         if (next == level) return;
         boolean hadAccess = hasAccess();
         level = next;
+        // до ответа adminInfo — права по умолчанию для нового уровня
+        perms = defaultPerms(level);
         // разделы зависят от уровня — перезапросить
         lastRefresh = 0L;
         if (hasAccess()) refresh();
@@ -283,6 +343,7 @@ public final class AdminPanel {
     private static void reset() {
         level = AccessLevel.PLAYER;
         features = Set.of();
+        perms = Set.of();
         openOnReply = false;
         lastRefresh = 0L;
         // «вышли недавно» вкладки «Игроки» — про прошлый сервер
@@ -320,10 +381,22 @@ public final class AdminPanel {
                 for (JsonElement e : o.getAsJsonArray("features")) f.add(e.getAsString());
             }
             features = Set.copyOf(f);
+            if (o.has("perms") && o.get("perms").isJsonArray()) {
+                Set<StaffPerm> p = EnumSet.noneOf(StaffPerm.class);
+                for (JsonElement e : o.getAsJsonArray("perms")) {
+                    // неизвестный id (сервер новее клиента) — пропустить
+                    StaffPerm perm = StaffPerm.byId(e.getAsString());
+                    if (perm != null) p.add(perm);
+                }
+                perms = Set.copyOf(p);
+            } else {
+                perms = defaultPerms(level);
+            }
         } catch (JsonParseException | IllegalStateException | UnsupportedOperationException e) {
             LOG.warn("AdminPanel: битый ответ adminInfo", e);
             level = AccessLevel.PLAYER;
             features = Set.of();
+            perms = Set.of();
         }
     }
 }

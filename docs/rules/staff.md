@@ -10,6 +10,10 @@
   переопределения владельца — core `staff_permissions` (`StaffPermTable`, мод перечитывает `StaffPermsSync`); маршрут
   `/api/v1/admin/*` → право — `StaffRoutes` (без строки — ADMIN). Проверка — на сервере в каждом пакете; `isCreative()`
   правом не является. Модель и таблица «роль → что может → где» — `docs/STAFF_PLAN.md`.
+- Видимость в клиенте — по тем же правам, не по роли: сервер отдаёт права игрока в `adminInfo.perms` (`AdminInfo.build`,
+  с переопределениями владельца), клиент спрашивает `AdminPanel.can(StaffPerm)`; вкладка F6 —
+  `registerTab(…, StaffPerm, …)`, админ-карточка «Меню PWP» — условием `AdminPanel.can`. Новая вкладка/карточка — то
+  право, что проверяет её серверный обработчик (иначе кнопка есть, а сервер откажет).
 - Действие персонала (наказание, выдача, заметка…) — одна регистрация `StaffActions.register(StaffAction)` (поля
   `StaffField`, право, `permFor`): из неё сами F6 «Персонал» (`StaffTab`), `/pwp staff <id>`, `/pwp help` и журнал
   (копия в core `staff_audit`). Выдача и отзыв — core `GrantController` (`/admin/grant`, `/revoke`, причина и

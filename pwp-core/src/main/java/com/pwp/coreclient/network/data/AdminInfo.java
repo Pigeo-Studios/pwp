@@ -4,6 +4,8 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.pwp.api.security.AccessLevel;
 import com.pwp.api.security.PwpPermissions;
+import com.pwp.api.security.StaffPerm;
+import com.pwp.api.security.StaffPermTable;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.CompletableFuture;
@@ -11,7 +13,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
- * Тип {@code adminInfo}: уровень доступа игрока + какие разделы админ-панели есть на этом сервере. Уровень
+ * Тип {@code adminInfo}: уровень доступа игрока, его права {@link StaffPerm} ({@code perms}) + какие разделы
+ * админ-панели есть на этом сервере. Уровень
  * клиенту приходит и пакетом {@code AccessLevelPacket}; это лишь скрытие UI — каждое действие сервер
  * проверяет заново ({@link PwpPermissions#has}).
  *
@@ -57,6 +60,11 @@ public final class AdminInfo {
         JsonArray arr = new JsonArray();
         if (level.isStaff()) new TreeSet<>(features).forEach(arr::add);
         o.add("features", arr);
+        // права по действующей таблице сервера (с переопределениями владельца) — клиент прячет по ним вкладки и
+        // карточки «Меню PWP»; игроку список пуст (право ниже помощника не опускается)
+        JsonArray perms = new JsonArray();
+        for (StaffPerm p : StaffPermTable.current().granted(level)) perms.add(p.id);
+        o.add("perms", perms);
         return o;
     }
 }

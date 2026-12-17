@@ -1,6 +1,6 @@
 package com.pwp.coreclient.hub;
 
-import com.pwp.api.security.AccessLevel;
+import com.pwp.api.security.StaffPerm;
 import com.pwp.coreclient.PlayerData;
 import com.pwp.coreclient.admin.AdminPanel;
 import com.pwp.coreclient.gui.StatsScreen;
@@ -219,16 +219,18 @@ public final class CoreHubEntries {
                     AdminPanel.openMapEditor(p);
                     return null;
                 },
-                () -> AdminPanel.level().atLeast(AccessLevel.ADMIN) && AdminPanel.mapEditorAvailable(),
+                // content.maps (MapEditorPackets) + раздел «Карта» сервера
+                AdminPanel::mapEditorAvailable,
                 null);
         // этап 8 беты: каталог косметики с ценой в Coins и выдача (игроку, всем участникам беты); права — сервер
+        // (CosmeticAdmin: «Сохранить» — catalog.edit, «Выдать» — grant.cosmetic)
         PwpHub.register(
                 PwpHub.Section.ADMIN,
                 "cosmetics_admin",
                 65,
                 UIIcon.SPECIALIST,
                 com.pwp.cosmetics.gui.CosmeticAdminScreen::new,
-                () -> AdminPanel.level().atLeast(AccessLevel.ADMIN),
+                () -> AdminPanel.can(StaffPerm.CATALOG_EDIT) || AdminPanel.can(StaffPerm.GRANT_COSMETIC),
                 null);
         // настройки сообщества (docs/SOCIAL_PLAN.md §6.6): пати, кланы, друзья, Discord — значения в core для всех
         // серверов
@@ -238,16 +240,16 @@ public final class CoreHubEntries {
                 67,
                 UIIcon.SLIDERS,
                 com.pwp.coreclient.social.SocialConfigScreen::new,
-                () -> AdminPanel.level().atLeast(AccessLevel.ADMIN),
+                () -> AdminPanel.can(StaffPerm.SOCIAL_CONFIG),
                 null);
-        // модерация кланов (docs/CLAN_ROLES_PLAN.md §3): MODERATOR+, кнопки сверх уровня серые с подсказкой
+        // модерация кланов (docs/CLAN_ROLES_PLAN.md §3): clans.moderate, кнопки сверх уровня серые с подсказкой
         PwpHub.register(
                 PwpHub.Section.ADMIN,
                 "clan_admin",
                 68,
                 UIIcon.SHIELD,
                 com.pwp.coreclient.social.ClanAdminScreen::new,
-                () -> AdminPanel.level().atLeast(AccessLevel.MODERATOR),
+                () -> AdminPanel.can(StaffPerm.CLANS_MODERATE),
                 null);
         // кейсы: содержимое из каталога списком, ступень и вес кнопками, проценты сразу (без ввода id)
         PwpHub.register(
@@ -256,7 +258,7 @@ public final class CoreHubEntries {
                 66,
                 UIIcon.STAR,
                 com.pwp.cosmetics.gui.CaseAdminScreen::new,
-                () -> AdminPanel.level().atLeast(AccessLevel.ADMIN),
+                () -> AdminPanel.can(StaffPerm.CATALOG_EDIT),
                 null);
         // ОФОРМЛЕНИЕ ПЛИТОК (05.12): размер, обложка, «живая строка», место на «Главной»
         PwpHub.tile("lobby").size(HubBento.Size.WIDE).hero(() -> 50);
