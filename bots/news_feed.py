@@ -22,6 +22,7 @@
 Каналы — config.py: TG_NEWS_CHAT_ID (иначе TG_CALL_CHAT_ID), DISCORD_NEWS_POST_CHANNEL_ID (иначе NEWS_CHANNEL_ID,
 иначе DISCORD_CALL_CHANNEL_ID); 0 или пусто везде — рассылка выключена. SITE_URL — ссылка «Читать на сайте».
 """
+import logging
 import state_file
 import html
 import re
@@ -128,6 +129,41 @@ def pending(items, state, flag, now_ms):
         out.append(n)
     out.sort(key=lambda n: int(n.get("createdAt") or 0))  # старые раньше: в канале порядок как в ленте
     return out
+
+
+log = logging.getLogger(__name__)
+
+MAX_SEND_FAILS = 5  # столько неудачных отправок одного элемента подряд — пропускаем его, иначе очередь стоит
+MIN_FAIL_SECONDS = 600  # и не раньше, чем через 10 мин от первой неудачи: короткий сбой сети ленту не прореживает
+
+
+def send_failed(state, key, err, what, now=None):
+    """Отправка элемента не удалась: счёт в state["fails"] ({ключ: [неудач, время первой]}). True — неудач не меньше
+    MAX_SEND_FAILS и с первой прошло MIN_FAIL_SECONDS: элемент пропустить (лог); False — повторить на следующем
+    опросе. Общая для лент новостей, турниров и отсчёта открытия."""
+    now = time.time() if now is None else now
+    fails = state.setdefault("fails", {})
+    rec = fails.get(str(key))
+    try:
+        n, first = int(rec[0]) + 1, float(rec[1])
+    except (TypeError, ValueError, IndexError, KeyError):
+        n, first = 1, now
+    if n < MAX_SEND_FAILS or now - first < MIN_FAIL_SECONDS:
+        fails[str(key)] = [n, first]
+        return False
+    fails.pop(str(key), None)
+    if not fails:
+        state.pop("fails", None)
+    log.error("[feed] %s %s не отправлен(а) %d раз подряд — пропускаю: %s", what, key, n, err)
+    return True
+
+
+def send_ok(state, key):
+    fails = state.get("fails")
+    if fails:
+        fails.pop(str(key), None)
+        if not fails:
+            state.pop("fails", None)
 
 
 def mark_sent(state, nid):
@@ -255,9 +291,20 @@ async def tick(bot_key, fetch, send, flag, now_ms=None, state_path=STATE):
     _save(state_path, all_state)
     done = 0
     for n in todo:
-        await send(n)  # упала отправка — исключение наверх, новость не помечается и уйдёт в следующий раз
-        mark_sent(state, int(n["id"]))
+        nid = int(n["id"])
+        try:
+            await send(n)
+        except Exception as e:
+            # упала отправка — исключение наверх, новость уйдёт в следующий раз; MAX_SEND_FAILS раз — пропускаем
+            gave_up = send_failed(state, nid, e, "новость")
+            all_state[bot_key] = state
+            if not gave_up:
+                _save(state_path, all_state)
+                raise
+        else:
+            send_ok(state, nid)
+            done += 1
+        mark_sent(state, nid)
         all_state[bot_key] = state
         _save(state_path, all_state)
-        done += 1
     return done

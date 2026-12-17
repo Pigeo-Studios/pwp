@@ -82,17 +82,24 @@ async def api_post(path, body):
         log.warning("[Discord] POST %s: %s", path, e)
         return None
 
+_READY_DONE = False
+
 @bot.event
 async def on_ready():
+    # on_ready приходит на каждом новом сеансе шлюза (переподключение) — настройку делаем один раз на процесс
+    global _READY_DONE
     log.info("[Discord] %s ready on %s guild(s)", bot.user, len(bot.guilds))
+    if _READY_DONE:
+        return
     dump_channels()
     bot.dash_data = {}
     if DATA_FILE.exists():
         try: bot.dash_data = json.loads(DATA_FILE.read_text(encoding="utf-8"))
-        except: pass
+        except Exception as e: log.warning("[Discord] %s: %s", DATA_FILE.name, e)
     await ensure_channels()
     try: await bot.tree.sync()
-    except: pass
+    except Exception as e: log.warning("[Discord] tree.sync: %s", e)
+    _READY_DONE = True
 
 def dump_channels():
     data = {}
@@ -608,7 +615,8 @@ async def _save_news_text(text: str):
             title = title[end_bracket + 1:].strip()[:80]
     if cat == "other":
         lower = title.lower()
-        if any(w in lower for w in ["обновление", "update", "патч", "v"]):
+        # «v» — только как номер версии (v1.2) по границе слова: подстрока «v» была в «server», «event» и т. п.
+        if any(w in lower for w in ["обновление", "update", "патч"]) or _re.search(r"\bv\d", lower):
             cat = "update"
         elif any(w in lower for w in ["ивент", "event", "событие", "акция"]):
             cat = "event"
@@ -621,7 +629,8 @@ async def _save_news_text(text: str):
     if NEWS_FILE.exists():
         try:
             news = json.loads(NEWS_FILE.read_text(encoding="utf-8"))
-        except:
+        except Exception as e:
+            log.warning("[News] %s: %s", NEWS_FILE.name, e)
             news = []
     if not isinstance(news, list):
         news = []
@@ -698,6 +707,9 @@ async def _poll_news_channel():
 
 async def _news_poll_loop():
     """Periodically poll Discord for new news."""
+    if not config.NEWS_CHANNEL_ID:
+        log.info("[News] NEWS_CHANNEL_ID не задан — опрос старой ленты выключен")
+        return
     await asyncio.sleep(10)
     while True:
         try:
@@ -1148,18 +1160,36 @@ async def clan_bridge_loop():
         await asyncio.sleep(clan_bridge.POLL_SECONDS)
 
 
+_LOOP_TASKS = {}  # имя → задача фонового цикла (ссылка держит задачу от сборщика мусора)
+
+
+def _ensure_loops(shared_state):
+    """Завести фоновые циклы, которых нет или которые завершились: циклы «while not bot.is_closed()» выходят,
+    пока бот закрыт между перезапусками, — их заводим заново; живые не трогаем (иначе будет по два)."""
+    factories = {
+        "reminders": reminders_loop, "clan_bridge": clan_bridge_loop, "countdown": countdown_loop,
+        "news_post": news_post_loop, "tournament": tournament_loop, "reports": reports_loop,
+        "screenshots": screenshots_loop, "seeding_call": seeding_call_loop, "commands": process_commands,
+        "dashboard": update_dashboard_loop, "match": update_match_loop,
+        "scheduler": lambda: update_scheduler_loop(shared_state), "news_poll": _news_poll_loop,
+    }
+    for name, factory in factories.items():
+        t = _LOOP_TASKS.get(name)
+        if t is None or t.done():
+            _LOOP_TASKS[name] = asyncio.create_task(factory())
+
+
 async def start(shared_state):
-    asyncio.create_task(reminders_loop())
-    asyncio.create_task(clan_bridge_loop())
-    asyncio.create_task(countdown_loop())
-    asyncio.create_task(news_post_loop())
-    asyncio.create_task(tournament_loop())
-    asyncio.create_task(reports_loop())
-    asyncio.create_task(screenshots_loop())
-    asyncio.create_task(seeding_call_loop())
-    asyncio.create_task(process_commands())
-    asyncio.create_task(update_dashboard_loop())
-    asyncio.create_task(update_match_loop())
-    asyncio.create_task(update_scheduler_loop(shared_state))
-    asyncio.create_task(_news_poll_loop())
-    await bot.start(config.DISCORD_TOKEN)
+    """Запуск бота; run.py повторяет вызов после падения (неверный токен, закрытие шлюза).
+    Фоновые циклы живут через перезапуски, бот после close() возвращается в «открытое» состояние."""
+    if bot.is_closed():
+        # close() сбрасывает loop в MISSING, а login() заново его не ставит — вернуть текущий цикл.
+        # _async_setup_hook не зовём: он подменил бы событие готовности, на котором ждут фоновые циклы.
+        bot.clear()
+        bot.loop = asyncio.get_running_loop()
+    _ensure_loops(shared_state)
+    try:
+        await bot.start(config.DISCORD_TOKEN)
+    finally:
+        if not bot.is_closed():
+            await bot.close()

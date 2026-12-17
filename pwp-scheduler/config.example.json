@@ -6,6 +6,7 @@
   "status_dir": "../bots",
   "start_command": "",
   "stop_command": "",
+  "soft_stop_command": "",
   "check_interval": 5,
   "schedule": {
     "monday":    [{ "start": "19:00", "end": "23:00" }],

@@ -13,9 +13,13 @@
 - строки, пришедшие из Discord, core в ленту не отдаёт — эха нет;
 - всё выключается настройками админа в игре («Меню PWP» → Админ → «Сообщество» → Discord).
 """
+import logging
 import state_file
-import re
 from pathlib import Path
+
+from reports_feed import discord_escape
+
+log = logging.getLogger(__name__)
 
 STATE = Path(__file__).parent.resolve() / "clan_bridge_state.json"
 POLL_SECONDS = 5
@@ -66,9 +70,6 @@ def contract_detail(kind, detail):
     return f"{text} · {TIERS.get(tier, tier)}" if tier else text
 
 
-_MENTION = re.compile(r"@(everyone|here)", re.IGNORECASE)
-
-
 def load_state(path=STATE):
     return state_file.load(path)
 
@@ -78,11 +79,11 @@ def save_state(data, path=STATE):
 
 
 def safe(text):
-    """Текст для Discord: без массовых упоминаний, без разметки-ломалок, не длиннее MAX_TEXT."""
-    t = (text or "").replace("\n", " ").strip()
-    t = _MENTION.sub(lambda m: "@​" + m.group(1), t)
+    """Текст для Discord: без упоминаний, разметка и ссылки «[текст](адрес)» — буквально, не длиннее MAX_TEXT
+    знаков исходного текста (режем до экранирования, чтобы «\\» не оторвался от своего знака)."""
+    t = str(text or "").replace("\n", " ").strip()
     t = t.replace("`", "'")
-    return t[:MAX_TEXT]
+    return discord_escape(t[:MAX_TEXT])
 
 
 def chat_line(msg, tag):
@@ -112,6 +113,15 @@ def from_discord(text):
     return t[:MAX_TEXT]
 
 
+async def _send_one(send, channel_id, text):
+    try:
+        await send(channel_id, text)
+        return True
+    except Exception as e:
+        log.warning("[DS] мост кланов: не отправлено в канал %s: %s", channel_id, e)
+        return False
+
+
 async def tick(api_get, send, channels, state_path=STATE):
     """Один опрос ленты. channels — {clanId: (channelId, tag)}; send(channelId, text) — корутина."""
     st = load_state(state_path)
@@ -123,16 +133,16 @@ async def tick(api_get, send, channels, state_path=STATE):
     d = r.get("data") or {}
     sent = 0
     if after_chat >= 0 and after_hist >= 0:
+        # сбой отправки одного сообщения (нет прав в канале, канал удалён) не останавливает остальные и не держит
+        # курсор: иначе вся пачка уходит повторно на каждом опросе (дубли в остальных каналах)
         for m in d.get("chat") or []:
             ch = channels.get(int(m.get("clanId", 0)))
-            if ch:
-                await send(ch[0], chat_line(m, ch[1]))
+            if ch and await _send_one(send, ch[0], chat_line(m, ch[1])):
                 sent += 1
         for ev in d.get("history") or []:
             ch = channels.get(int(ev.get("clanId", 0)))
             text = event_line(ev)
-            if ch and text:
-                await send(ch[0], text)
+            if ch and text and await _send_one(send, ch[0], text):
                 sent += 1
     st["chat"] = int(d.get("lastChat", after_chat))
     st["history"] = int(d.get("lastHistory", after_hist))

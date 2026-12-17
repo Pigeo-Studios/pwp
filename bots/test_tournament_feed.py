@@ -4,6 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import news_feed
 import tournament_feed
 
 
@@ -41,6 +42,30 @@ class TickTest(unittest.TestCase):
             api.events += [ev(3, "team", "WOLF"), ev(4, "live", "WOLF — RAVN"), ev(5, "finished", "WOLF")]
             self.assertEqual((2, [4, 5]), self.run_tick(api, st))
             self.assertEqual((0, []), self.run_tick(api, st))
+
+    def test_stuck_event_skipped_after_max_fails(self):
+        with tempfile.TemporaryDirectory() as d:
+            st = Path(d) / "s.json"
+            api = FakeApi([ev(1, "registration")])
+            self.run_tick(api, st)
+            api.events += [ev(2, "running"), ev(3, "finished", "WOLF")]
+            sent = []
+
+            async def send(e):
+                if e["id"] == 2:
+                    raise RuntimeError("отвергнуто")
+                sent.append(e["id"])
+
+            old = news_feed.MIN_FAIL_SECONDS
+            news_feed.MIN_FAIL_SECONDS = 0
+            try:
+                for _ in range(news_feed.MAX_SEND_FAILS - 1):
+                    with self.assertRaises(RuntimeError):
+                        asyncio.run(tournament_feed.tick("tg", api, send, st))
+                self.assertEqual(1, asyncio.run(tournament_feed.tick("tg", api, send, st)))
+                self.assertEqual([3], sent)
+            finally:
+                news_feed.MIN_FAIL_SECONDS = old
 
     def test_core_down_keeps_state(self):
         with tempfile.TemporaryDirectory() as d:

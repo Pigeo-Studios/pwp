@@ -182,6 +182,10 @@ jvm_args "$template" "$match_xms" "$match_xmx"
 
 echo "== server.properties лобби"
 props="$lobby/server.properties"
+# в файле пароль RCON: создаём и переписываем (set_prop: .tmp → mv) сразу с правами 600, а не 644 до chmod в конце
+saved_umask="$(umask)"
+umask 077
+[ -f "$props" ] && chmod 600 "$props"
 if [ ! -f "$props" ]; then
   # мир лобби — плоский: на нём мод строит стрельбище (LobbyRange). Без построек: плоский мир без
   # structure_overrides включает ВСЕ наборы построек, и постройки модов висят в небе над площадкой
@@ -205,6 +209,7 @@ if ! grep -qE '^rcon\.password=.+' "$props"; then
   set_prop "$props" rcon.password "$(head -c 24 /dev/urandom | base64 | tr -d '/+=\n')"
 fi
 chmod 600 "$props"
+umask "$saved_umask"
 
 echo "== pwp-server.json, core, планировщик, боты"
 DOMAIN="$domain" ROOT_DIR="$ROOT" CORE_KEY="$core_key" DB_PASSWORD="$db_password" MAX_MATCHES="$max_matches" \

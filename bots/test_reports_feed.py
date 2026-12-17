@@ -45,6 +45,15 @@ class FormatFeedbackTest(unittest.TestCase):
 
 
 
+class EscapeTest(unittest.TestCase):
+    def test_discord_markdown_and_links_literal(self):
+        out = reports_feed.discord_escape("[a](http://x) _i_ *b* ~s~ |p| >q #h `c` \\ @everyone")
+        self.assertEqual("\\[a\\]\\(http://x\\) \\_i\\_ \\*b\\* \\~s\\~ \\|p\\| \\>q \\#h \\`c\\` \\\\ @\u200beveryone", out)
+
+    def test_html_mode_unchanged(self):
+        self.assertEqual("&lt;b&gt; [a](x)", reports_feed._esc("<b> [a](x)", True))
+
+
 class HelpRequestText(unittest.TestCase):
     def test_help_has_no_target(self):
         r = {"id": 3, "kind": "help", "reporter": "Kate", "server": "lobby", "details": "застряла", "reason": "help"}

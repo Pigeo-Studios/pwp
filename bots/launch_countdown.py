@@ -153,11 +153,22 @@ async def tick(bot_key, at, send, links=None, now=None, state_path=STATE, texts=
         return None
     if callable(links):  # ссылки дорого спрашивать каждую минуту — только когда есть что слать
         links = await links()
-    await send(fill(posts[key], at, links or {}))  # упала — исключение наверх, веха уйдёт на следующем опросе
+    sent = key
+    try:
+        await send(fill(posts[key], at, links or {}))
+    except Exception as e:
+        # упала — исключение наверх, веха уйдёт на следующем опросе; MAX_SEND_FAILS раз подряд — веху пропускаем
+        if not news_feed.send_failed(st, key, e, "веха отсчёта"):
+            all_state[bot_key] = st
+            _save(state_path, all_state)
+            raise
+        sent = None
+    else:
+        news_feed.send_ok(st, key)
     st["sent"] = sorted(set(st["sent"]) | {key})
     all_state[bot_key] = st
     _save(state_path, all_state)
-    return key
+    return sent
 
 
 def main(argv=None):

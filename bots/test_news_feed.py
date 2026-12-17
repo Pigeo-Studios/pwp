@@ -86,6 +86,43 @@ class TickTest(unittest.TestCase):
             self.assertEqual([2], got)
             self.assertEqual(0, asyncio.run(news_feed.tick("tg", fetch, ok, "notifyTg", now_ms=5000, state_path=path)))
 
+    def test_stuck_item_skipped_after_max_fails(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "s.json"
+            items = []
+
+            async def fetch():
+                return items
+
+            asyncio.run(news_feed.tick("ds", fetch, None, "notifyDiscord", now_ms=1000, state_path=path))
+            items += [item(2, 2000), item(3, 3000)]
+            got = []
+
+            async def send(n):
+                if n["id"] == 2:
+                    raise RuntimeError("embed отвергнут")
+                got.append(n["id"])
+
+            old = news_feed.MIN_FAIL_SECONDS
+            news_feed.MIN_FAIL_SECONDS = 0
+            try:
+                for _ in range(news_feed.MAX_SEND_FAILS - 1):
+                    with self.assertRaises(RuntimeError):
+                        asyncio.run(news_feed.tick("ds", fetch, send, "notifyDiscord", state_path=path))
+                self.assertEqual([], got)  # пока не сдались — очередь стоит, порядок не нарушен
+                self.assertEqual(1, asyncio.run(news_feed.tick("ds", fetch, send, "notifyDiscord", state_path=path)))
+                self.assertEqual([3], got)
+                self.assertEqual(0, asyncio.run(news_feed.tick("ds", fetch, send, "notifyDiscord", state_path=path)))
+            finally:
+                news_feed.MIN_FAIL_SECONDS = old
+
+    def test_short_outage_does_not_skip(self):
+        st = {}
+        for _ in range(news_feed.MAX_SEND_FAILS + 2):
+            self.assertFalse(news_feed.send_failed(st, 7, "сеть", "новость", now=1000.0))
+        self.assertTrue(news_feed.send_failed(st, 7, "сеть", "новость", now=1000.0 + news_feed.MIN_FAIL_SECONDS))
+        self.assertNotIn("fails", st)
+
     def test_core_down_keeps_state(self):
         with tempfile.TemporaryDirectory() as d:
             path = Path(d) / "s.json"

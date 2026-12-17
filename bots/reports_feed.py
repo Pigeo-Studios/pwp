@@ -6,6 +6,7 @@ core-service хранит жалобы в player_reports; боты раз в 30 
 поэтому после рестарта старые жалобы повторно не приходят. На первом запуске
 отправляются только жалобы, пришедшие после старта (историю не вываливаем).
 """
+import re
 import state_file
 from pathlib import Path
 
@@ -129,8 +130,18 @@ def _contact(packed):
     return f"Discord {nick}" if kind == "ds" else ""
 
 
+# разметка Discord: жирный/курсив/зачёркнутый/спойлер, цитата «>», заголовок «#», ссылка «[текст](адрес)», код
+_DISCORD_MD = re.compile(r"([\\*_~|>#\[\]()`])")
+
+
+def discord_escape(s):
+    """Текст игрока для Markdown Discord: разметка — буквально, «@» с пробелом нулевой ширины (ни @everyone,
+    ни <@id> не сработают)."""
+    return _DISCORD_MD.sub(r"\\\1", str(s or "")).replace("@", "@\u200b")
+
+
 def _esc(s, html):
     s = str(s or "")
     if html:
         return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-    return s.replace("*", "\\*").replace("_", "\\_").replace("`", "\\`").replace("@", "@​")
+    return discord_escape(s)

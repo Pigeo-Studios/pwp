@@ -14,6 +14,7 @@ import reminders
 import time
 from urllib.parse import quote as _quote
 import tournament_feed
+from telegram.error import BadRequest, NetworkError, RetryAfter, TimedOut
 from auth_handlers.bot import (handle_callback, handle_message, handle_command_start, handle_command_myid,
                            handle_command_login, handle_command_logout, handle_command_register,
                            handle_command_password, handle_command_notify)
@@ -280,6 +281,26 @@ async def _error_handler(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     except Exception as e:
         log.error("[TG] обработчик ошибок сам упал: %s", e)
 
+CMD_RETRY_SECONDS = 3600  # временная ошибка отправки: файл core ждёт повтора не дольше часа
+
+
+def _cmd_failed(f, e, temporary):
+    """Команда core не отправилась: при временной ошибке (сеть, лимит) файл оставляем до следующего опроса,
+    иначе (или если файл старше CMD_RETRY_SECONDS) — удаляем, чтобы не повторять вечно."""
+    try:
+        age = time.time() - f.stat().st_mtime
+    except OSError:
+        return
+    if temporary and age < CMD_RETRY_SECONDS:
+        log.warning("[TG] cmd %s: временная ошибка, повтор позже: %s", f.name, e)
+        return
+    log.error("[TG] cmd %s: %s", f.name, e)
+    try:
+        f.unlink()
+    except OSError as ue:
+        log.warning("[TG] cmd %s: не удалить: %s", f.name, ue)
+
+
 async def process_commands():
     hb_ticks = 0
     while True:
@@ -301,18 +322,28 @@ async def process_commands():
                     await app.bot.send_message(chat_id=int(data["chat_id"]), text=data["text"],
                                                parse_mode="HTML", reply_markup=kb)
                 f.unlink()
+            except (TimedOut, RetryAfter) as e:
+                _cmd_failed(f, e, temporary=True)
+            except NetworkError as e:
+                # BadRequest — тоже NetworkError, но повтор его не исправит
+                _cmd_failed(f, e, temporary=not isinstance(e, BadRequest))
             except Exception as e:
-                log.error("[TG] cmd error: %s", e)
-                f.unlink()
+                _cmd_failed(f, e, temporary=False)
         hb_ticks += 1
         if hb_ticks >= 30:
             hb_ticks = 0
             await _bot_heartbeat()
         await asyncio.sleep(config.POLL_INTERVAL)
 
-async def start(shared_state=None):
-    global SHARED
-    SHARED = shared_state
+_HANDLERS_ADDED = False
+
+
+def _add_handlers():
+    """Обработчики — один раз на процесс: run.py после падения зовёт start() повторно."""
+    global _HANDLERS_ADDED
+    if _HANDLERS_ADDED:
+        return
+    _HANDLERS_ADDED = True
     private, groups = filters.ChatType.PRIVATE, filters.ChatType.GROUPS
     # аккаунт — только в личке; в группе те же команды отвечают «в личке» со ссылкой на бота
     for name, fn in (("start", handle_command_start), ("register", handle_command_register),
@@ -338,26 +369,51 @@ async def start(shared_state=None):
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND & private, handle_message))
     app.add_error_handler(_error_handler)
 
-    await app.initialize()
-    await app.start()
 
-    # Drop stale getUpdates connections from any killed process
-    await app.bot.delete_webhook(drop_pending_updates=True)
-    await asyncio.sleep(0.5)
+async def start(shared_state=None):
+    global SHARED
+    SHARED = shared_state
+    _add_handlers()
 
-    await app.updater.start_polling()
-
-    me = await app.bot.get_me()
-    log.info("[Telegram] @%s (Pigeo Studios) ready", me.username)
-    # описание и меню команд бот при старте больше не трогает: py tg_profile.py (сухой прогон) → --apply
-
+    loops = []
     try:
-        await asyncio.gather(process_commands(), notify_loop(), reports_loop(), seeding_call_loop(), news_loop(),
-                             tournament_loop(), countdown_loop(), reminders_loop(), news_dm_loop(), match_loop())
+        await app.initialize()
+        await app.start()
+
+        # Drop stale getUpdates connections from any killed process
+        await app.bot.delete_webhook(drop_pending_updates=True)
+        await asyncio.sleep(0.5)
+
+        await app.updater.start_polling()
+
+        me = await app.bot.get_me()
+        log.info("[Telegram] @%s (Pigeo Studios) ready", me.username)
+        # описание и меню команд бот при старте больше не трогает: py tg_profile.py (сухой прогон) → --apply
+
+        # задачи, а не голые корутины: при падении одной остальные отменяем, иначе после повтора start() их станет две
+        loops = [asyncio.create_task(c) for c in (
+            process_commands(), notify_loop(), reports_loop(), seeding_call_loop(), news_loop(),
+            tournament_loop(), countdown_loop(), reminders_loop(), news_dm_loop(), match_loop())]
+        await asyncio.gather(*loops)
     finally:
-        await app.updater.stop()
-        await app.stop()
+        for t in loops:
+            t.cancel()
+        await _stop_app()
+
+
+async def _stop_app():
+    """Остановить то, что успело запуститься (повтор start() после падения начнёт с initialize())."""
+    for name, running, stop in (("updater", app.updater.running, app.updater.stop),
+                                ("app", app.running, app.stop)):
+        if running:
+            try:
+                await stop()
+            except Exception as e:
+                log.warning("[TG] остановка %s: %s", name, e)
+    try:
         await app.shutdown()
+    except Exception as e:
+        log.warning("[TG] shutdown: %s", e)
 
 async def _api_get(path):
     try:

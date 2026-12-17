@@ -57,6 +57,28 @@ class TickTest(unittest.TestCase):
             # повтор — ничего нового
             self.assertEqual([], self.run_tick(api, channels, st))
 
+    def test_send_failure_does_not_block_others(self):
+        with tempfile.TemporaryDirectory() as d:
+            st = Path(d) / "s.json"
+            api = FakeApi()
+            channels = {1: (111, "ВДВ"), 2: (222, "RU1")}
+            self.run_tick(api, channels, st)
+            api.chat = [{"id": 11, "clanId": 1, "name": "A", "text": "раз"},
+                        {"id": 12, "clanId": 2, "name": "B", "text": "два"}]
+            sent = []
+
+            async def send(ch, text):
+                if ch == 111:
+                    raise RuntimeError("403 Forbidden")
+                sent.append((ch, text))
+
+            self.assertEqual(1, asyncio.run(clan_bridge.tick(api, send, channels, st)))
+            self.assertEqual(222, sent[0][0])
+            sent.clear()
+            # курсор сдвинулся: повтор не шлёт ту же пачку
+            self.assertEqual(0, asyncio.run(clan_bridge.tick(api, send, channels, st)))
+            self.assertEqual([], sent)
+
     def test_api_down_keeps_state(self):
         with tempfile.TemporaryDirectory() as d:
             st = Path(d) / "s.json"
@@ -94,6 +116,18 @@ class TextTest(unittest.TestCase):
         self.assertIn("сам", clan_bridge.event_line({"kind": "contract_chosen", "detail": "fobs"}))
         self.assertIn("Захваты · золото", clan_bridge.event_line({"kind": "contract_tier", "detail": "captures:gold"}))
         self.assertIn("2 из 5", clan_bridge.event_line({"kind": "prestige_star", "detail": "2"}))
+
+    def test_safe_escapes_markdown_and_links(self):
+        t = clan_bridge.safe("[жми](https://evil.example) **b** ~~s~~ ||x|| > q # h @here <@123>")
+        self.assertNotIn("[жми](", t)
+        self.assertIn("\\[жми\\]\\(https://evil.example\\)", t)
+        for raw in ("**", "~~", "||"):
+            self.assertNotIn(raw, t)
+        self.assertNotIn("@here", t)
+        self.assertNotIn("<@123", t)
+        # режем по исходному тексту: экранирование не оставляет «\\» без своего знака
+        cut = clan_bridge.safe("а" * (clan_bridge.MAX_TEXT - 1) + "*хвост")
+        self.assertTrue(cut.endswith("\\*"))
 
     def test_card(self):
         t = clan_bridge.card_text({"tag": "ВДВ", "name": "Голуби", "level": 3, "elo": 1032, "points": 40,

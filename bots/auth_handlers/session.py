@@ -146,6 +146,8 @@ def save(path=None):
     for uid, s in _sessions.items():
         if s.state == State.MAIN and not s.panel_id:
             continue
+        if s.updated and now - s.updated > KEEP_SECONDS:
+            continue  # заброшенный шаг: при загрузке его всё равно забудем — не тащим в файл
         s.updated = s.updated or now
         data[str(uid)] = s.to_json()
     try:

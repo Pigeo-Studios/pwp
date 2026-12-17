@@ -36,12 +36,13 @@ async def poll_new(bot_key, api_get):
     return sorted((r for r in items if int(r.get("id", 0)) > int(last)), key=lambda r: int(r.get("id", 0)))
 
 
-def requester(r):
-    """Кто запросил кадр: ник модератора или правило античита («rule:<сигнатура>»)."""
+def requester(r, esc=lambda s: s):
+    """Кто запросил кадр: ник модератора или правило античита («rule:<сигнатура>»). esc — экранирование
+    пришедших строк (ника, сигнатуры); свои скобки вокруг сигнатуры — разметка подписи, их не трогаем."""
     by = str(r.get("requested_by") or "").strip()
     if by.startswith("rule:"):
-        return "правило античита" + (f" ({by[5:]})" if by[5:] else "")
-    return by or "—"
+        return "правило античита" + (f" ({esc(by[5:])})" if by[5:] else "")
+    return esc(by) if by else "—"
 
 
 def format_text(r, site=""):
@@ -50,7 +51,7 @@ def format_text(r, site=""):
     line = f"📸 Кадр #{r.get('id')}: **{_esc(nick, False)}**"
     if r.get("width") and r.get("height"):
         line += f" · {r.get('width')}×{r.get('height')}"
-    line += f"\nЗапросил: {_esc(requester(r), False)}"
+    line += f"\nЗапросил: {requester(r, lambda s: _esc(s, False))}"
     reason = str(r.get("reason") or "").strip()
     if reason:
         line += f"\nПричина: {_esc(reason, False)}"

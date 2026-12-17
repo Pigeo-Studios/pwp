@@ -14,6 +14,7 @@ SITE_URL — ссылка на страницу турнира с живой с�
 """
 import state_file
 import html
+import news_feed
 from pathlib import Path
 import theme
 
@@ -104,8 +105,19 @@ async def tick(bot_key, api_get, send, state_path=STATE):
             except (KeyError, TypeError, ValueError):
                 continue
             if not first and line(ev):
-                await send(ev)  # упала отправка — исключение наверх, событие уйдёт в следующий раз
-                done += 1
+                try:
+                    await send(ev)
+                except Exception as e:
+                    # упала отправка — исключение наверх, событие уйдёт в следующий раз;
+                    # MAX_SEND_FAILS раз подряд — пропускаем (курсор идёт дальше), иначе лента стоит
+                    gave_up = news_feed.send_failed(state, eid, e, "событие турнира")
+                    all_state[bot_key] = state
+                    if not gave_up:
+                        _save(state_path, all_state)
+                        raise
+                else:
+                    news_feed.send_ok(state, eid)
+                    done += 1
             after = max(after, eid)
             state["after"] = after
             all_state[bot_key] = state

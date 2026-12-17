@@ -1,4 +1,4 @@
-import asyncio, subprocess, os
+import asyncio, subprocess, os, time
 from pathlib import Path
 import config
 from shared_state import SharedState
@@ -111,6 +111,36 @@ async def scheduler_status_loop(shared: SharedState):
             log.warning("[run] scheduler_status.json: %s", e)
         await asyncio.sleep(5)
 
+RETRY_MIN_SECONDS = 5
+RETRY_MAX_SECONDS = 300
+BAD_TOKEN_RETRY_SECONDS = 900  # неверный токен сам не исправится — не долбим API, но и не падаем
+STABLE_SECONDS = 600  # бот проработал столько — следующий сбой считаем новым, пауза снова короткая
+
+
+async def run_forever(name, start, fatal_types=(), sleep=asyncio.sleep, clock=time.monotonic):
+    """Держать бота живым: падение одного не роняет другого и весь процесс (systemd не упрётся в StartLimitBurst).
+    Повтор с растущей паузой; ошибка из fatal_types (неверный токен) — пауза подольше."""
+    delay = RETRY_MIN_SECONDS
+    while True:
+        started = clock()
+        try:
+            await start()
+            log.warning("[run] %s: бот остановился без ошибки — перезапуск", name)
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:
+            if clock() - started > STABLE_SECONDS:
+                delay = RETRY_MIN_SECONDS
+            if fatal_types and isinstance(e, fatal_types):
+                log.error("[run] %s: неверный токен или доступ (%s) — повтор через %d с", name,
+                          type(e).__name__, BAD_TOKEN_RETRY_SECONDS)
+                await sleep(BAD_TOKEN_RETRY_SECONDS)
+                continue
+            log.exception("[run] %s упал — повтор через %d с", name, delay)
+        await sleep(delay)
+        delay = min(delay * 2, RETRY_MAX_SECONDS)
+
+
 async def main():
     await ensure_infrastructure()
 
@@ -119,11 +149,14 @@ async def main():
 
     if config.DISCORD_TOKEN:
         import discord_bot
-        tasks.append(discord_bot.start(shared))
+        import discord
+        tasks.append(run_forever("Discord", lambda: discord_bot.start(shared),
+                                 (discord.LoginFailure, discord.PrivilegedIntentsRequired)))
 
     if config.TELEGRAM_TOKEN:
         import telegram_bot
-        tasks.append(telegram_bot.start(shared))
+        from telegram.error import InvalidToken
+        tasks.append(run_forever("Telegram", lambda: telegram_bot.start(shared), (InvalidToken,)))
 
     if len(tasks) == 1:
         log.error("No tokens set. Add TELEGRAM_TOKEN and/or DISCORD_TOKEN to .env")
@@ -137,4 +170,7 @@ if __name__ == "__main__":
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
         stream=sys.stdout,
     )
+    # httpx на INFO пишет каждый запрос с полным URL, а у Telegram токен — в пути (/bot<токен>/getUpdates)
+    for noisy in ("httpx", "httpcore"):
+        logging.getLogger(noisy).setLevel(logging.WARNING)
     asyncio.run(main())

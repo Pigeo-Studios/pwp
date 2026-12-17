@@ -1,4 +1,8 @@
+import asyncio
+import html
 import logging
+
+from telegram.error import RetryAfter
 
 from .base import Screen, btn, row, back_kb, back_cancel_kb, back_row
 from ..utils import api_call, api_get, admin_headers
@@ -68,7 +72,8 @@ class AdminScreen(Screen):
             return self._ban(session, text, ctx)
         if session.state == State.ADMIN_BROADCAST:
             session.admin_broadcast = text; session.state = State.ADMIN_BROADCAST_PREVIEW
-            return (f"📢 <b>Предпросмотр рассылки</b>\n\n{text}",
+            # текст админа — как есть, не разметка: в предпросмотре и в рассылке экранируем одинаково
+            return (f"📢 <b>Предпросмотр рассылки</b>\n\n{html.escape(text)}",
                     [row(btn("✅ Отправить", "admin:broadcast_send"), btn("✏️ Изменить", "admin:broadcast")),
                      row(btn("❌ Отмена", "nav:cancel"))])
         return None
@@ -176,9 +181,22 @@ class AdminScreen(Screen):
         if r.get("success"):
             ids = r["data"].get("telegram_ids", [])
             count = 0
+            body = f"📢 <b>Рассылка</b>\n\n{html.escape(session.admin_broadcast)}"
             for tid in ids:
-                try: await ctx.bot.send_message(tid, f"📢 <b>Рассылка</b>\n\n{session.admin_broadcast}", parse_mode="HTML"); count += 1
-                except Exception as e:
-                    log.warning("рассылка: не доставлено %s: %s", tid, e)
+                for attempt in (1, 2):
+                    try:
+                        await ctx.bot.send_message(tid, body, parse_mode="HTML")
+                        count += 1
+                    except RetryAfter as e:
+                        # лимит Telegram: ждём, сколько велено, и пробуем этого же адресата ещё раз
+                        wait = e.retry_after.total_seconds() if hasattr(e.retry_after, "total_seconds") else float(e.retry_after)
+                        log.warning("рассылка: лимит Telegram, пауза %.0f с", wait)
+                        await asyncio.sleep(wait + 1)
+                        if attempt == 1:
+                            continue
+                    except Exception as e:
+                        log.warning("рассылка: не доставлено %s: %s", tid, e)
+                    break
+                await asyncio.sleep(0.05)  # ~20 сообщений в секунду — ниже общего лимита бота (30/с)
             return f"✅ Разослано {count} пользователям.", back_kb()
         return f"❌ {r.get('error','')}", back_kb()
