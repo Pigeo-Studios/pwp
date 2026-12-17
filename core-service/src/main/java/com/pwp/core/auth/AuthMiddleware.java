@@ -49,25 +49,46 @@ public class AuthMiddleware {
         "/launcher/files/"
     };
 
-    /** Потолок тела запросов входа и аккаунта: им хватает килобайт, а общий предел core — 64 МБ (кадры античита). */
+    /** Потолок тела запросов входа и аккаунта: им хватает килобайт (общий — {@link #BODY_BYTES}). */
     public static final long SMALL_BODY_BYTES = 32 * 1024;
     private static final String[] SMALL_BODY_PATHS = {
         "/api/v1/auth/", "/api/v1/account/", "/api/v1/web/", "/api/v1/me", "/authlib/"
     };
 
+    /** Общий потолок тела остальных путей {@code /api/*}: JSON запросов — килобайты, киты фракции — ~80 КБ. */
+    public static final long BODY_BYTES = 256 * 1024;
+
+    /** Запись матча: ~1 КБ на игрока, за матч заходит и больше сотни — запас вчетверо от общего потолка. */
+    public static final long MATCH_BODY_BYTES = 1024 * 1024;
+
+    /** Единственный большой путь — кадр экрана античита (base64 BMP); его потолок — {@code maxRequestSize} core. */
+    static final String BIG_BODY_PATH = "/api/v1/launcher/anticheat/screenshot";
+
+    /** Агент античита (клиент из другого репо): тело без длины (chunked) не отклоняется, потолок длины — тот же. */
+    private static final String AGENT_PATH = "/api/v1/launcher/anticheat/";
+
     /**
-     * Маленькое тело для входа, аккаунта, сайта и authlib (проверка безопасности 13.12, п. 2): длиннее
-     * {@link #SMALL_BODY_BYTES} или без длины (chunked) — 413 до чтения тела.
+     * Потолок тела до его чтения: вход, аккаунт, сайт и authlib — {@link #SMALL_BODY_BYTES} (проверка безопасности
+     * 13.12, п. 2), запись матча — {@link #MATCH_BODY_BYTES}, остальное — {@link #BODY_BYTES}; кадр античита — без
+     * своего потолка. Длиннее или без длины (chunked) — 413.
      */
     public static void limitBody(Context ctx) {
         String path = ctx.path();
+        if (path.startsWith(BIG_BODY_PATH)) return;
+        long limit = BODY_BYTES;
+        boolean small = false;
         for (String p : SMALL_BODY_PATHS) {
-            if (!path.startsWith(p)) continue;
-            long len = ctx.contentLength();
-            if (len > SMALL_BODY_BYTES || (len < 0 && ctx.header("Transfer-Encoding") != null)) {
-                throw new io.javalin.http.ContentTooLargeResponse("request body too large");
+            if (path.startsWith(p)) {
+                limit = SMALL_BODY_BYTES;
+                small = true;
+                break;
             }
-            return;
+        }
+        if (!small && path.startsWith("/api/v1/match/save")) limit = MATCH_BODY_BYTES;
+        long len = ctx.contentLength();
+        boolean chunked = len < 0 && ctx.header("Transfer-Encoding") != null;
+        if (len > limit || (chunked && (small || !path.startsWith(AGENT_PATH)))) {
+            throw new io.javalin.http.ContentTooLargeResponse("request body too large");
         }
     }
 

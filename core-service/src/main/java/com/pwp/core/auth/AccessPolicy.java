@@ -3,8 +3,11 @@ package com.pwp.core.auth;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Locale;
+import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -29,7 +32,7 @@ public final class AccessPolicy {
             p("POST /api/v1/xp/add"),
             p("POST /api/v1/cosmetics/grant"),
             p("POST /api/v2/skins/grant"),
-            // владение скином не проверяет (проверка безопасности 13.12); вызывающих нет — только сервер
+            // вызывающих нет — только сервер; формат и владение скином проверяет сам SkinV2Controller
             p("POST /api/v2/skins/(bind|unbind)"),
             p("POST /api/v1/player/(ban|save|create)"),
             p("POST /api/v1/match/save"),
@@ -55,6 +58,9 @@ public final class AccessPolicy {
             p("POST /api/v1/discord/(code|link)"),
             // аккаунт через Telegram-бота: регистрация, новый пароль, отвязка и подтверждение IP — только бот
             p("POST /api/v1/auth/(register|unlink-telegram|confirm-ip|confirm-login)"),
+            // привязка Telegram по логину и паролю (старый аккаунт): telegramId присылает бот, сессия игрока подставила бы
+            // любой и получила «проверенный» статус и TrustReward без владения Telegram
+            p("POST /api/v1/auth/link-telegram"),
             p("POST /api/v1/auth/tg/.+"),
             // этап 7 беты: «Баг или идея» и события воронки пишут только игровые серверы
             p("POST /api/v1/feedback"),
@@ -124,11 +130,12 @@ public final class AccessPolicy {
         if (serverOnly(m, path)) return "server only";
         if (m.equals("OPTIONS")) return null;
         String owner = norm(sessionUuid);
-        if (m.equals("GET") || m.equals("HEAD")) return readDeny(path, owner);
-        Matcher pm = UUID_IN_PATH.matcher(path);
-        while (pm.find()) {
-            if (!norm(pm.group(1)).equals(owner)) return "foreign uuid";
-        }
+        // маршрут Javalin выбирает по сырому пути, а pathParam отдаёт хэндлеру раскодированным: uuid сверяем по
+        // раскодированному, иначе «%30f8…» или «…%2D…» проходил мимо проверки чужого uuid
+        String decoded = decodePath(path);
+        if (decoded == null) return "bad path";
+        if (m.equals("GET") || m.equals("HEAD")) return readDeny(path, decoded, owner);
+        if (foreignUuidInPath(decoded, owner)) return "foreign uuid";
         if (body != null && !body.isBlank() && body.trim().startsWith("{")) {
             JsonObject json;
             try {
@@ -147,13 +154,47 @@ public final class AccessPolicy {
         return null;
     }
 
-    private static String readDeny(String path, String owner) {
+    private static String readDeny(String path, String decoded, String owner) {
+        // белый список — по сырому пути: по нему же Javalin выбирает маршрут (литералы пути не раскодируются)
         if (!matchesAny(SESSION_READ, path)) return "session read not allowed";
-        Matcher pm = UUID_IN_PATH.matcher(path);
-        while (pm.find()) {
-            if (!norm(pm.group(1)).equals(owner) && !matchesAny(PUBLIC_PLAYER_VIEW, path)) return "foreign uuid";
-        }
+        if (foreignUuidInPath(decoded, owner) && !matchesAny(PUBLIC_PLAYER_VIEW, path)) return "foreign uuid";
         return null;
+    }
+
+    /**
+     * Есть ли в раскодированном пути uuid не владельца: и подстрока вида uuid, и целый сегмент, который принимает
+     * {@link UUID#fromString} (он мягче: «f8fad5b-…» без ведущего нуля — тот же uuid, а регэксп его не видит).
+     */
+    static boolean foreignUuidInPath(String decoded, String owner) {
+        Matcher pm = UUID_IN_PATH.matcher(decoded);
+        while (pm.find()) {
+            if (!norm(pm.group(1)).equals(owner)) return true;
+        }
+        for (String seg : decoded.split("/")) {
+            String s = seg.trim();
+            if (s.chars().filter(ch -> ch == '-').count() != 4 || s.length() > 36) continue;
+            UUID parsed;
+            try {
+                parsed = UUID.fromString(s);
+            } catch (IllegalArgumentException e) {
+                continue; // сегмент с дефисами, но не uuid (имя кита и т. п.)
+            }
+            if (!norm(parsed.toString()).equals(owner)) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Путь с раскодированными {@code %XX} (как pathParam у Javalin: «+» остаётся «+»); null — битая кодировка.
+     */
+    static String decodePath(String path) {
+        if (path == null) return "";
+        if (path.indexOf('%') < 0) return path;
+        try {
+            return URLDecoder.decode(path.replace("+", "%2B"), StandardCharsets.UTF_8);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 
     private static boolean matchesAny(List<Pattern> rules, String path) {

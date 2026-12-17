@@ -425,8 +425,9 @@ public class LauncherController {
                 String hwid = null;
                 String lastIp = null;
                 Long telegramId = null;
+                String targetRole = null;
 
-                String lookupSql = "SELECT uuid, nickname, hwid, last_ip, telegram_id FROM players WHERE uuid = ? OR nickname = ?";
+                String lookupSql = "SELECT uuid, nickname, hwid, last_ip, telegram_id, role FROM players WHERE uuid = ? OR nickname = ?";
                 try (PreparedStatement ps = c.prepareStatement(lookupSql)) {
                     ps.setString(1, req.target);
                     ps.setString(2, req.target);
@@ -437,6 +438,7 @@ public class LauncherController {
                             hwid = rs.getString("hwid");
                             lastIp = rs.getString("last_ip");
                             telegramId = rs.getLong("telegram_id");
+                            targetRole = rs.getString("role");
                         }
                     }
                 }
@@ -444,6 +446,18 @@ public class LauncherController {
                 if (uuid == null) {
                     ctx.json(ApiResponse.error("player not found"));
                     return;
+                }
+
+                // бан от имени персонала (панель мода): только младшего по роли — модератор не банит офлайн-админа;
+                // без adminUuid (консоль сервера по ключу) — как раньше
+                if (req.adminUuid != null && !req.adminUuid.isBlank()) {
+                    com.pwp.core.model.Player actor = PlayerRepository.findByUuid(req.adminUuid.trim());
+                    String deny = banRankDenial(actor != null, actor == null ? null : actor.role, targetRole);
+                    if (deny != null) {
+                        log.warn("Бан {} от {} отклонён: {}", uuid, req.adminUuid, deny);
+                        ctx.status(403).json(ApiResponse.error(deny));
+                        return;
+                    }
                 }
 
                 // Ban account
@@ -752,6 +766,20 @@ public class LauncherController {
 
     private static class HwidCheckReq {
         public String hwid;
+    }
+
+    /**
+     * Проверка ранга для бана от имени персонала: null — можно; иначе причина. Лестница — {@code AccessLevel.outranks}
+     * (как {@code StaffAccess.requireOutranks}): только строго младшего, владелец — потолок.
+     */
+    static String banRankDenial(boolean actorFound, String actorRole, String targetRole) {
+        if (!actorFound) return "admin not found";
+        com.pwp.api.security.AccessLevel actor = com.pwp.api.security.AccessLevel.fromRole(actorRole);
+        if (!actor.isStaff()) return "not staff";
+        if (!actor.outranks(com.pwp.api.security.AccessLevel.fromRole(targetRole))) {
+            return "target rank is not lower than yours";
+        }
+        return null;
     }
 
     public static class BanReq {

@@ -7,6 +7,8 @@ HTTP к core, правила core, сайт и веб-модерация, соб
 - HTTP к core — только `CoreApi`. На главном потоке сервера не ждать: `ServerThread.thenOnServer`; с игроком — `thenForPlayer` (игрок ищется заново по UUID); из пакета игрока — `guardedForPlayer` + `RequestGuard`. `CoreApi.await` — только в фоне.
 - Адрес core в модах — `http://127.0.0.1:8080`, не `localhost` (на Windows резолвится в `::1`).
 - В core: `/api/v1/admin/*` проверяет один `verifyAdmin` (сессия admin/owner или API-ключ); изменения экономики/матча/модерации/контента — в `AccessPolicy.SERVER_ONLY`; сессия меняет только свой uuid; `/api/v1/public/*` — без ключа, без uuid/IP/портов. IP клиента — `ClientIp.of(ctx)`.
+  uuid в пути сверяется по раскодированному пути (`%2D` не обходит); тело — общий лимит 256 КБ (`AuthMiddleware`,
+  исключения — там же), тело без длины — 413. Наказание с `adminUuid` — исполнитель строго старше цели (`requireOutranks`).
   Сессия лаунчера читает только белый список `AccessPolicy.SESSION_READ` (про чужого — `PUBLIC_PLAYER_VIEW`; новый GET
   для лаунчера — туда; «Сообщество» лаунчера — `/api/v1/launcher/social/*` целиком (справочник гербов — `clan/look`, позвать в клан — `clan/invite`, атлас —
   публичный `/clan-emblems.png`, его тянет Rust лаунчера), uuid только из сессии:

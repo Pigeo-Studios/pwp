@@ -389,7 +389,14 @@ public class AnticheatController {
             if (LAST_SHOT.size() > 10_000) LAST_SHOT.entrySet().removeIf(e -> nowMs - e.getValue() > SHOT_MIN_INTERVAL_MS);
             try {
                 byte[] bmp = java.util.Base64.getMimeDecoder().decode(req.data);
-                java.awt.image.BufferedImage img = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(bmp));
+                java.awt.image.BufferedImage img;
+                try {
+                    img = readShot(bmp);
+                } catch (ShotTooLarge e) {
+                    insertDetection(playerUuid, req.launchToken, "agent", "screenshot-error", e.getMessage(), "", 7);
+                    ctx.json(ApiResponse.error("image too large"));
+                    return;
+                }
                 if (img == null) {
                     insertDetection(playerUuid, req.launchToken, "agent", "screenshot-error", "не удалось декодировать кадр", "", 7);
                     ctx.json(ApiResponse.error("decode failed"));
@@ -458,7 +465,8 @@ public class AnticheatController {
                 ctx.json(verifyResponse(false, "Сессия не подтверждена", "no active session"));
                 return;
             }
-            boolean ok = challenge.isEmpty() || constantTimeEquals(hmacHex(challenge, accessToken), proof);
+            // пустой challenge — отказ: раньше он пропускал без всякого доказательства
+            boolean ok = !challenge.isEmpty() && constantTimeEquals(hmacHex(challenge, accessToken), proof);
             if (ok) {
                 log.info("P5 verify OK: {}", playerName);
                 ctx.json(Map.of("allow", true, "reason", "ok"));
@@ -495,6 +503,39 @@ public class AnticheatController {
     }
 
     // ── P5 helpers ──
+
+    /** Предел стороны кадра античита: экран игрока, больше — подделка или «бомба» (BMP с RLE раздувается при чтении). */
+    static final int MAX_SHOT_SIDE = 4096;
+
+    /** Кадр больше {@link #MAX_SHOT_SIDE} — отказ до раскодирования пикселей. */
+    static final class ShotTooLarge extends Exception {
+        ShotTooLarge(int w, int h) {
+            super("кадр " + w + "x" + h + " больше " + MAX_SHOT_SIDE + "x" + MAX_SHOT_SIDE);
+        }
+    }
+
+    /**
+     * Читает кадр, сперва сверив размеры из заголовка ({@link javax.imageio.ImageReader#getWidth}) — пиксели не
+     * раскодируются, пока размер не проверен. null — формат не распознан.
+     */
+    static java.awt.image.BufferedImage readShot(byte[] data) throws java.io.IOException, ShotTooLarge {
+        try (javax.imageio.stream.ImageInputStream in =
+                javax.imageio.ImageIO.createImageInputStream(new java.io.ByteArrayInputStream(data))) {
+            if (in == null) return null;
+            java.util.Iterator<javax.imageio.ImageReader> readers = javax.imageio.ImageIO.getImageReaders(in);
+            if (!readers.hasNext()) return null;
+            javax.imageio.ImageReader reader = readers.next();
+            try {
+                reader.setInput(in, true, true);
+                int w = reader.getWidth(0);
+                int h = reader.getHeight(0);
+                if (w <= 0 || h <= 0 || w > MAX_SHOT_SIDE || h > MAX_SHOT_SIDE) throw new ShotTooLarge(w, h);
+                return reader.read(0);
+            } finally {
+                reader.dispose();
+            }
+        }
+    }
 
     private static Map<String, Object> verifyResponse(boolean allow, String reason, String logDetail) {
         boolean enforce = CoreApplication.config.anticheat.p5Enforce;

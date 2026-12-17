@@ -45,6 +45,8 @@ class TransportLimitsTest {
         app.before("/authlib/*", AuthMiddleware::authlib);
         app.post("/api/v1/players/x", ctx -> ctx.result("ok"));
         app.post("/api/v1/launcher/anticheat/detect", ctx -> ctx.result("ok"));
+        app.post("/api/v1/launcher/anticheat/screenshot", ctx -> ctx.result("ok"));
+        app.post("/api/v1/match/save", ctx -> ctx.result("ok"));
         app.get("/authlib/session/minecraft/hasJoined", ctx -> ctx.status(204));
         app.start(0);
         http = HttpClient.newHttpClient();
@@ -82,6 +84,19 @@ class TransportLimitsTest {
                 .header("X-PWP-Sign", System.currentTimeMillis() + ":abc"));
         assertEquals(401, small.statusCode());
         assertEquals(List.of("small-token"), lookups);
+    }
+
+    @Test
+    void bodyOverGeneralLimitIsRejectedExceptAnticheatShot() throws Exception {
+        String big = "{\"pad\":\"" + "x".repeat((int) AuthMiddleware.BODY_BYTES) + "\"}";
+        // общий потолок — 413 до подписи и до чтения тела
+        assertEquals(413, send(post("/api/v1/players/x", big, "10.43.0.1")).statusCode());
+        // запись матча — свой потолок побольше: дошла до проверки подписи (401), а не 413
+        assertEquals(401, send(post("/api/v1/match/save", big, "10.43.0.2")).statusCode());
+        String huge = "{\"pad\":\"" + "x".repeat((int) AuthMiddleware.MATCH_BODY_BYTES) + "\"}";
+        assertEquals(413, send(post("/api/v1/match/save", huge, "10.43.0.3")).statusCode());
+        // кадр античита — единственный большой путь (дальше — проверка launch-токена)
+        assertEquals(401, send(post("/api/v1/launcher/anticheat/screenshot", huge, "10.43.0.4")).statusCode());
     }
 
     @Test

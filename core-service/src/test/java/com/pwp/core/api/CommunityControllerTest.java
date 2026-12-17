@@ -94,6 +94,24 @@ class CommunityControllerTest {
     }
 
     @Test
+    void linkCodeGuessesAreLimitedPerDiscordId() {
+        LinkCodes c = new LinkCodes(new SecureRandom());
+        String code = c.issue(A, 0);
+        String wrong = code.equals("000000") ? "000001" : "000000";
+        for (int i = 0; i < LinkCodes.MAX_FAILS; i++) assertNull(c.redeem(wrong, "111111", 0));
+        assertTrue(c.locked("111111", 0), "три неверных — заперт");
+        assertNull(c.redeem(code, "111111", 0), "запертому и верный код не гасится");
+        assertEquals(A, c.redeem(code, "222222", 0), "код цел: другой вводящий гасит его");
+        assertFalse(c.locked("111111", LinkCodes.TTL_MS + 1), "срок вышел — снова можно");
+        // верный код сбрасывает счёт
+        String next = c.issue(B, 0);
+        assertNull(c.redeem(wrong, "333333", 0));
+        assertNull(c.redeem(wrong, "333333", 0));
+        assertEquals(B, c.redeem(next, "333333", 0));
+        assertFalse(c.locked("333333", 0));
+    }
+
+    @Test
     void backupScheduleAndRotation() {
         String db = "pwp_core";
         LocalDateTime night = LocalDateTime.of(2026, 11, 26, 4, 10);

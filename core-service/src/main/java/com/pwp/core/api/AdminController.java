@@ -110,6 +110,11 @@ public class AdminController {
         app.post("/api/v1/admin/set-role", ctx -> {
             // Allow setting role with API key (used by bot for bootstrap)
             SetRoleReq req = ctx.bodyAsClass(SetRoleReq.class);
+            // сперва право (хоть какое-то на роли), потом поиск: иначе без права по ответу видно, есть ли uuid
+            if (!com.pwp.core.staff.StaffAccess.has(ctx, com.pwp.api.security.StaffPerm.STAFF_ROLES_JUNIOR)
+                    && !com.pwp.core.staff.StaffAccess.has(ctx, com.pwp.api.security.StaffPerm.STAFF_ROLES)) {
+                com.pwp.core.staff.StaffAccess.require(ctx, com.pwp.api.security.StaffPerm.STAFF_ROLES_JUNIOR);
+            }
             if (PlayerRepository.findByUuid(req.uuid) == null) {
                 ctx.json(ApiResponse.error("user not found")); return;
             }
@@ -635,14 +640,15 @@ public class AdminController {
                 + "first_join, last_join, s.until_1, s.until_2, s.until_3 FROM players p "
                 + "LEFT JOIN player_support s ON s.uuid = p.uuid";
             if (q != null && !q.isEmpty()) {
-                sql += " WHERE nickname LIKE ? OR login LIKE ? OR p.uuid LIKE ?";
+                sql += " WHERE nickname LIKE ? ESCAPE '!' OR login LIKE ? ESCAPE '!' OR p.uuid LIKE ? ESCAPE '!'";
             }
             sql += " ORDER BY last_join DESC LIMIT ? OFFSET ?";
             try (var c = com.pwp.core.db.DatabaseManager.getConnection();
                  var ps = c.prepareStatement(sql)) {
                 int idx = 1;
                 if (q != null && !q.isEmpty()) {
-                    String like = "%" + q + "%";
+                    // «%» и «_» в запросе — буквы, а не шаблон (иначе «_» находит всех)
+                    String like = "%" + com.pwp.core.anticheat.AnticheatPolicy.escapeLike(q) + "%";
                     ps.setString(idx++, like);
                     ps.setString(idx++, like);
                     ps.setString(idx++, like);

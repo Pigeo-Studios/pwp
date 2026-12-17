@@ -42,6 +42,9 @@ public class CommunityController {
 
     static final LinkCodes CODES = new LinkCodes(new SecureRandom());
 
+    /** Попыток {@code /discord/link} с одного discordId в минуту. */
+    static final int LINK_PER_MINUTE = 5;
+
     public CommunityController(Javalin app) {
         app.post("/api/v1/punishments", ctx -> {
             JsonObject o = body(ctx.body());
@@ -77,7 +80,15 @@ public class CommunityController {
             JsonObject o = body(ctx.body());
             String discordId = str(o, "discordId");
             if (!DISCORD_ID.matcher(discordId).matches()) throw new BadRequestResponse("bad discordId");
-            String uuid = CODES.redeem(str(o, "code"), System.currentTimeMillis());
+            // бот ходит с ключом — лимит по IP его не держит: перебор 6 цифр ограничен по discordId (5 в минуту,
+            // после трёх неверных подряд — заперт на срок кода)
+            long now = System.currentTimeMillis();
+            if (!com.pwp.core.auth.AuthMiddleware.checkIpRateLimit("discord-link:" + discordId, LINK_PER_MINUTE)
+                    || CODES.locked(discordId, now)) {
+                ctx.status(429).json(ApiResponse.error("too many attempts"));
+                return;
+            }
+            String uuid = CODES.redeem(str(o, "code"), discordId, now);
             if (uuid == null) {
                 ctx.json(ApiResponse.error("code invalid or expired"));
                 return;

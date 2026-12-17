@@ -113,7 +113,7 @@ public final class AnticheatPolicy {
     }
 
     /** Экранирует % _ ! для LIKE ... ESCAPE '!'. */
-    static String escapeLike(String s) {
+    public static String escapeLike(String s) {
         return s.replace("!", "!!").replace("%", "!%").replace("_", "!_");
     }
 

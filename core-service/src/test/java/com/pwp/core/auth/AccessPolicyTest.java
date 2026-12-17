@@ -86,6 +86,45 @@ class AccessPolicyTest {
     }
 
     @Test
+    void linkTelegramIsBotOnly() {
+        // telegramId в теле присылает бот (ключ API); сессия лаунчера подставила бы любой и стала «проверенной»
+        assertTrue(AccessPolicy.serverOnly("POST", "/api/v1/auth/link-telegram"));
+        assertTrue(AccessPolicy.serverOnly("POST", "/api/v1/auth/link-telegram/"));
+        assertEquals("server only", AccessPolicy.denyReason("POST", "/api/v1/auth/link-telegram",
+                "{\"login\":\"me\",\"password\":\"x\",\"telegramId\":42}", ME));
+        assertTrue(AccessPolicy.serverOnly("POST", "/api/v1/auth/unlink-telegram"));
+    }
+
+    @Test
+    void encodedForeignUuidInPathIsDenied() {
+        // Javalin раскодирует pathParam: «%30» = «0», «%2D» = «-», «%61» = «a» — тот же чужой uuid
+        String enc0 = "/api/v1/things/%37" + OTHER.substring(1);
+        String encDash = "/api/v1/things/" + OTHER.replaceFirst("-", "%2D");
+        String encHex = "/api/v1/things/" + OTHER.replace("e", "%65");
+        assertEquals("foreign uuid", AccessPolicy.denyReason("POST", enc0, null, ME));
+        assertEquals("foreign uuid", AccessPolicy.denyReason("DELETE", encDash, null, ME));
+        assertEquals("foreign uuid", AccessPolicy.denyReason("POST", encHex, null, ME));
+        // чтение: кошелёк чужого в кодировке — тоже отказ; публичный вид — можно
+        assertEquals("foreign uuid",
+                AccessPolicy.denyReason("GET", "/api/v1/currency/" + OTHER.replace("7c9e", "%37c9e"), null, ME));
+        assertEquals("foreign uuid",
+                AccessPolicy.denyReason("GET", "/api/v1/xp/" + OTHER.replace("-", "%2d"), null, ME));
+        assertNull(AccessPolicy.denyReason("GET", "/api/v1/player/" + OTHER.replace("-", "%2D"), null, ME));
+        // свой uuid в кодировке — можно
+        assertNull(AccessPolicy.denyReason("GET", "/api/v1/xp/" + ME.replace("-", "%2D"), null, ME));
+        assertNull(AccessPolicy.denyReason("POST", "/api/v1/things/" + ME.replace("0f8f", "%30f8f"), null, ME));
+        // мягкая форма UUID.fromString (без ведущих нулей) регэкспу не видна — ловит разбор сегмента
+        assertEquals("foreign uuid",
+                AccessPolicy.denyReason("POST", "/api/v1/things/f8fad5b-d9cb-469f-a165-70867728950e", null, OTHER));
+        assertEquals("foreign uuid",
+                AccessPolicy.denyReason("GET", "/api/v1/xp/%2Bf8fad5b-d9cb-469f-a165-70867728950e", null, OTHER));
+        // битая кодировка — отказ, а не пропуск
+        assertEquals("bad path", AccessPolicy.denyReason("POST", "/api/v1/things/%zz", null, ME));
+        // сегмент с дефисами, но не uuid — как раньше
+        assertNull(AccessPolicy.denyReason("POST", "/api/v1/kits/x-y-z-w-q", null, ME));
+    }
+
+    @Test
     void sessionReadsAreWhitelisted() {
         // лаунчер: свои пути, публичное API, справочники
         assertNull(AccessPolicy.denyReason("GET", "/api/v1/launcher/progress", null, ME));

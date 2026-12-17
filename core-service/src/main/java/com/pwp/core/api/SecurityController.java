@@ -23,6 +23,12 @@ public class SecurityController {
 
     private static final Logger log = LoggerFactory.getLogger(SecurityController.class);
 
+    /** Заявка подтверждения IP принадлежит владельцу сессии (uuid без учёта регистра и дефисов). */
+    static boolean ownConfirmation(String sessionUuid, String owner) {
+        if (sessionUuid == null || owner == null) return false;
+        return sessionUuid.replace("-", "").equalsIgnoreCase(owner.replace("-", ""));
+    }
+
     public SecurityController(Javalin app, CoreApplication.Config config) {
 
         app.post("/api/v1/auth/verify-ip", ctx -> {
@@ -64,13 +70,20 @@ public class SecurityController {
         });
 
         app.get("/api/v1/auth/check-ip-confirm", ctx -> {
-            long id = Long.parseLong(ctx.queryParam("id"));
+            long id = Params.longOr(ctx.queryParam("id"), -1);
+            if (id <= 0) {
+                ctx.status(400).json(ApiResponse.error("id required"));
+                return;
+            }
+            // сессия лаунчера видит только свою заявку; ключ API (бот) — любую
+            boolean session = "session".equals(ctx.attribute(com.pwp.core.auth.AuthMiddleware.AUTH_KIND));
+            String sessionUuid = ctx.attribute(com.pwp.core.auth.AuthMiddleware.SESSION_UUID);
             try (Connection c = DatabaseManager.getConnection();
                  PreparedStatement ps = c.prepareStatement(
-                     "SELECT status FROM ip_confirmations WHERE id = ?")) {
+                     "SELECT status, player_uuid FROM ip_confirmations WHERE id = ?")) {
                 ps.setLong(1, id);
                 try (ResultSet rs = ps.executeQuery()) {
-                    if (rs.next()) {
+                    if (rs.next() && (!session || ownConfirmation(sessionUuid, rs.getString("player_uuid")))) {
                         String status = rs.getString("status");
                         if ("allow".equals(status)) {
                             ctx.json(new VerifyIpResp(true, null, null));
