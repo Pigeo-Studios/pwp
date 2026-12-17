@@ -140,6 +140,25 @@ public class EventScreen extends Screen {
         return o;
     }
 
+    /** Как часто карточка «Праздник» в «Меню PWP» переспрашивает, идёт ли событие, мс. */
+    private static final long HUB_REFRESH_MS = 60_000L;
+
+    private static long hubAskedAt;
+
+    /**
+     * Видна ли карточка «Праздник» в «Меню PWP»: только пока идёт событие (в любой фазе — и «Ночной рынок» после).
+     * Ответа ещё нет или он старше {@link #HUB_REFRESH_MS} — спрашивает сервер (не чаще раза в минуту); карточка
+     * появится при следующей раскладке меню (смена раздела, повторное открытие). Core недоступен — не видна.
+     */
+    public static boolean hubVisible() {
+        long now = GameClock.realMillis();
+        if (now - hubAskedAt >= HUB_REFRESH_MS) {
+            hubAskedAt = now;
+            request();
+        }
+        return event() != null;
+    }
+
     static void request() {
         if (Minecraft.getInstance().getConnection() == null) return;
         if (!listening) {

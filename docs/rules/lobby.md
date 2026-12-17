@@ -25,6 +25,8 @@
   `GET /api/v1/public/seeding`, бот); пороги лобби уходят в core в heartbeat (`Heartbeat.seeding`). Призыв бота —
   `bots/seeding_call.py` (каналы `DISCORD_CALL_CHANNEL_ID`/`TG_CALL_CHAT_ID`, пусто — выключено).
 - Возврат в лобби после матча — только `MatchShutdown.schedule` (`MatchStatsTracker.scheduleServerShutdown` зовёт его).
+  Шаги и сроки — `LobbyReturn` (pwp-logic `src/warfare`): проверка, что лобби отвечает, повтор переброса, при
+  недоступном лобби — ожидание с отсчётом и кик с причиной по пределу 120 с.
   Сроки (экран итогов, halt, сколько лобби ждёт после `stop.signal`) — только `MatchStopTiming` (pwp-logic): лобби ждёт
   дольше, чем матч показывает итоги. Имя матча в heartbeat — `MatchServerName` (имя папки `match_NN`). Папку снятого
   матча лобби удаляет в фоне, в очереди подготовки (`ServerManager.stopServer`) — на главном потоке это ~6 с зависания.

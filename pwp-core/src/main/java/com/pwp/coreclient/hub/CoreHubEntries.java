@@ -93,14 +93,15 @@ public final class CoreHubEntries {
                 com.pwp.coreclient.gui.screens.PWPQuestsScreen::new,
                 CoreHubEntries::online,
                 null);
-        // праздничные события: валюта, магазин дня (как в Valorant), дорожка, задания (docs/HOLIDAY_EVENTS_PLAN.md)
+        // праздничные события: валюта, магазин дня (как в Valorant), дорожка, задания (docs/HOLIDAY_EVENTS_PLAN.md);
+        // без события карточки нет — как «Магазин» и «Кейсы» вне сети (раньше открывался пустой экран «события нет»)
         PwpHub.register(
                 PwpHub.Section.PROFILE,
                 "event",
                 14,
                 UIIcon.STAR,
                 com.pwp.cosmetics.gui.EventScreen::new,
-                CoreHubEntries::online,
+                () -> online() && com.pwp.cosmetics.gui.EventScreen.hubVisible(),
                 null);
 
         // СООБЩЕСТВО
