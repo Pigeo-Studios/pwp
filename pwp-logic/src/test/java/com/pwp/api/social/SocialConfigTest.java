@@ -2,7 +2,6 @@ package com.pwp.api.social;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -93,41 +92,6 @@ class SocialConfigTest {
         assertEquals(16, ClanLevels.eloGain(1000, 1000, 32));
         assertTrue(ClanLevels.eloGain(1000, 1400, 32) > ClanLevels.eloGain(1400, 1000, 32));
         assertTrue(ClanLevels.eloGain(2000, 0, 32) >= 1);
-    }
-
-    @Test
-    void clanQuestsStableAndDistinct() {
-        LocalDate w = LocalDate.of(2026, 12, 7);
-        List<ClanQuests.Quest> a = ClanQuests.forWeek(w, 5, 12);
-        assertEquals(a, ClanQuests.forWeek(w, 5, 12));
-        assertEquals(3, a.stream().map(ClanQuests.Quest::kind).distinct().count());
-        for (ClanQuests.Quest q : a) assertEquals(q.kind().perFive * 3, q.target());
-        assertEquals(1, ClanQuests.scale(1));
-        assertEquals(2, ClanQuests.scale(6));
-        assertEquals(6, ClanQuests.scale(500));
-        // разные недели дают не один и тот же набор всегда
-        Set<List<ClanQuests.Kind>> sets = new HashSet<>();
-        for (int i = 0; i < 10; i++)
-            sets.add(ClanQuests.forWeek(w.plusWeeks(i), 5, 1).stream()
-                    .map(ClanQuests.Quest::kind)
-                    .toList());
-        assertTrue(sets.size() > 2);
-    }
-
-    @Test
-    void clanQuestsApply() {
-        List<ClanQuests.Quest> qs = List.of(
-                new ClanQuests.Quest(ClanQuests.Kind.KILLS, 10),
-                new ClanQuests.Quest(ClanQuests.Kind.WINS_TOGETHER, 1));
-        ClanQuests.ClanMatch m = new ClanQuests.ClanMatch(
-                true, true, List.of(new ClanQuests.Line(4, 0, 0, 0), new ClanQuests.Line(8, 1, 0, 0)));
-        List<ClanQuests.Update> u = ClanQuests.apply(qs, Map.of("kills", 3), m);
-        assertEquals(10, u.get(0).after());
-        assertTrue(u.get(0).justDone());
-        assertTrue(u.get(1).justDone());
-        List<ClanQuests.Update> again = ClanQuests.apply(qs, Map.of("kills", 10, "wins_together", 1), m);
-        assertFalse(again.get(0).justDone());
-        assertFalse(again.get(1).justDone());
     }
 
     @Test

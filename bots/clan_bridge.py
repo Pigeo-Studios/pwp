@@ -34,6 +34,9 @@ EVENTS = {
     "motd": "📌 Объявление от {actor}: {detail}",
     "level_up": "🎉 Клан достиг уровня {detail}!",
     "quest_done": "✅ Задание клана недели выполнено",
+    "contract_chosen": "📜 Контракт недели: {detail} ({actor})",
+    "contract_tier": "🎖️ Контракт клана: {detail}",
+    "prestige_star": "⭐ Звезда престижа клана: {detail} из 5",
     "challenge_sent": "⚔️ Вызов клану [{target}] отправлен",
     "challenge_got": "⚔️ Клан [{target}] бросил нам вызов — ответ в игре: «Клан» → «Вызовы»",
     "challenge_accepted": "🤝 Вызов с [{target}] принят — собираем состав",
@@ -43,6 +46,25 @@ EVENTS = {
     "tournament": "🏅 Турнир: место {target}",
     "discord_linked": "🔗 Канал связан с кланом ({actor})",
 }
+
+# контракт клана (ClanContracts): вид и ступень из detail «вид» или «вид:ступень»
+CONTRACTS = {
+    "wins_together": "Победы вместе", "squad_matches": "Матчи отрядом", "revives": "Подъёмы",
+    "captures": "Захваты", "fobs": "ФОБы", "defends": "Оборона", "logistics": "Логистика",
+}
+TIERS = {"bronze": "бронза", "silver": "серебро", "gold": "золото"}
+# лиги кланов по активным бойцам (ClanActivity.League)
+LEAGUES = {"zveno": "Звено", "vzvod": "Взвод", "rota": "Рота"}
+
+
+def contract_detail(kind, detail):
+    """Detail события контракта человеку: «Подъёмы» или «Подъёмы · золото»; иначе как есть."""
+    if kind not in ("contract_chosen", "contract_tier"):
+        return detail
+    name, _, tier = (detail or "").partition(":")
+    text = CONTRACTS.get(name, name)
+    return f"{text} · {TIERS.get(tier, tier)}" if tier else text
+
 
 _MENTION = re.compile(r"@(everyone|here)", re.IGNORECASE)
 
@@ -73,10 +95,12 @@ def event_line(ev):
     tpl = EVENTS.get(ev.get("kind"))
     if not tpl:
         return None
+    kind = ev.get("kind")
+    actor = safe(ev.get("actor")) or ("сам: первым дошёл до бронзы" if kind == "contract_chosen" else "?")
     return tpl.format(
-        actor=safe(ev.get("actor")) or "?",
+        actor=actor,
         target=safe(ev.get("target")) or "?",
-        detail=safe(ev.get("detail")),
+        detail=safe(contract_detail(kind, ev.get("detail"))),
     )
 
 
@@ -135,8 +159,11 @@ def card_text(d):
     """Карточка клана для /clan: уровень, рейтинг, бойцы и кто в сети."""
     lines = [f"**[{safe(d.get('tag'))}] {safe(d.get('name'))}**"]
     if d.get("level"):
-        lines.append(f"Уровень {d.get('level')} · рейтинг {d.get('elo', 1000)} · очки сезона {d.get('points', 0)}")
-    lines.append(f"Бойцов: {d.get('memberCount', 0)} · в сети: {d.get('online', 0)}")
+        stars = " " + "★" * int(d.get("stars") or 0) if d.get("stars") else ""
+        lines.append(f"Уровень {d.get('level')}{stars} · Elo {d.get('elo', 1000)} · очки сезона {d.get('points', 0)}")
+    league = LEAGUES.get(d.get("league") or "", "")
+    rating = f" · лига «{league}», рейтинг {d.get('rating', 0)}" if league else ""
+    lines.append(f"Бойцов: {d.get('memberCount', 0)} (активных {d.get('active', 0)}) · в сети: {d.get('online', 0)}{rating}")
     if d.get("description"):
         lines.append(safe(d.get("description")))
     lines.append("Набор открыт" if d.get("recruiting") else "Набор закрыт")

@@ -97,6 +97,12 @@ public final class CoreUiFixtures {
         UiGallery.register(
                 "core.clan",
                 () -> com.pwp.coreclient.social.PWPClanScreen.preview(true, UiGallery.longStrings(), null));
+        // контракт клана недели (docs/QUESTS_CLANS_SEASONS_PLAN.md §4.4): выбран и «офицер выбирает»
+        UiGallery.register(
+                "core.clan.progress", () -> com.pwp.coreclient.social.PWPClanScreen.preview(true, false, "PROGRESS"));
+        UiGallery.register(
+                "core.clan.progress.pick",
+                () -> com.pwp.coreclient.social.PWPClanScreen.preview(true, true, "PROGRESS"));
         UiGallery.register(
                 "core.clan.chat", () -> com.pwp.coreclient.social.PWPClanScreen.preview(true, false, "CHAT"));
         UiGallery.register(

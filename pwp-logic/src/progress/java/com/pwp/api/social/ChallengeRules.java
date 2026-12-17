@@ -58,6 +58,17 @@ public final class ChallengeRules {
         return null;
     }
 
+    /**
+     * Меняет ли вызов рейтинг Elo: только первый завершённый вызов пары кланов за неделю
+     * ({@code docs/QUESTS_CLANS_SEASONS_PLAN.md} §4.4) — на малом онлайне одна пара может вызывать друг друга снова и
+     * снова, а поддавками накручивать рейтинг. Повторный вызов даёт опыт, но не рейтинг.
+     *
+     * @param ratedThisWeek сколько вызовов этой пары уже изменили рейтинг на этой неделе
+     */
+    public static boolean rated(int ratedThisWeek) {
+        return ratedThisWeek <= 0;
+    }
+
     /** Истёк ли вызов без ответа. */
     public static boolean expired(State state, long createdAt, long now, long ttlMs) {
         return state == State.PENDING && now - createdAt >= ttlMs;

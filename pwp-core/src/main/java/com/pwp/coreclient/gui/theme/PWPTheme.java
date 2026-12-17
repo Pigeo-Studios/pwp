@@ -114,6 +114,11 @@ public class PWPTheme {
         public static final int RARITY_EPIC = 0xFF7A4A8A;
         public static final int RARITY_LEGENDARY = 0xFFEBCB35;
         public static final int RARITY_MYTHIC = 0xFFA23124;
+        /** Ступени контракта клана и приказов: бронза, серебро, золото. */
+        public static final int TIER_BRONZE = 0xFFC0803F;
+
+        public static final int TIER_SILVER = 0xFFC8CDD2;
+        public static final int TIER_GOLD = 0xFFFFC83D;
 
         // --- Градиенты ---
         public static final int GRADIENT_BG_START = BACKGROUND_GRADIENT_START;

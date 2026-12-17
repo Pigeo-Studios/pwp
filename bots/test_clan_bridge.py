@@ -89,6 +89,12 @@ class TextTest(unittest.TestCase):
         self.assertIsNone(clan_bridge.event_line({"kind": "rename"}))
         self.assertIn("[SPN]", clan_bridge.event_line({"kind": "challenge_won", "target": "SPN", "detail": "+16"}))
 
+    def test_contract_events(self):
+        self.assertIn("Подъёмы (PIGEO)", clan_bridge.event_line({"kind": "contract_chosen", "actor": "PIGEO", "detail": "revives"}))
+        self.assertIn("сам", clan_bridge.event_line({"kind": "contract_chosen", "detail": "fobs"}))
+        self.assertIn("Захваты · золото", clan_bridge.event_line({"kind": "contract_tier", "detail": "captures:gold"}))
+        self.assertIn("2 из 5", clan_bridge.event_line({"kind": "prestige_star", "detail": "2"}))
+
     def test_card(self):
         t = clan_bridge.card_text({"tag": "ВДВ", "name": "Голуби", "level": 3, "elo": 1032, "points": 40,
                                    "memberCount": 12, "online": 4, "recruiting": True})

@@ -75,7 +75,7 @@ public class MatchController {
     }
 
     /**
-     * Кланы: очки сезона ({@code ClanRules.matchPoints}), опыт и задания недели ({@code ClanProgress}); разминка и
+     * Кланы: очки сезона ({@code ClanRules.matchPoints}), опыт, активность и контракт недели ({@code ClanProgress}); разминка и
      * стрельбище не идут ({@code StatModes}).
      */
     static void addClanPoints(MatchResult match, long matchId, long now) {
@@ -88,10 +88,11 @@ public class MatchController {
                     p.team.toUpperCase(java.util.Locale.ROOT),
                     p.squadId,
                     p.score,
-                    p.kills,
                     p.revives,
                     p.captures,
-                    p.vehicleKills));
+                    p.fobsBuilt,
+                    p.defends,
+                    p.logisticsPoints));
         }
         try {
             com.pwp.core.db.ClanProgress.applyMatch(lines, match.winner == null ? "" : match.winner, matchId, now);

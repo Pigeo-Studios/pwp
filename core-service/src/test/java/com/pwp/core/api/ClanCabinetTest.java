@@ -140,6 +140,20 @@ class ClanCabinetTest {
     }
 
     @Test
+    void adminDisbandByTagNeedsAdminLevel() throws Exception {
+        // роспуск по тегу — тот же уровень, что op=disband в clans/action: модератору отказ до любых запросов к базе
+        // (уровень без сессии — поле level, как у игрового сервера; не прислан — модератор)
+        assertEquals(
+                "no_permission",
+                post("/api/v1/admin/clans/disband", LEADER, "{\"tag\":\"ABC\",\"level\":\"MODERATOR\"}")
+                        .get("error")
+                        .getAsString());
+        assertEquals(
+                "no_permission",
+                post("/api/v1/admin/clans/disband", LEADER, "{\"tag\":\"ABC\"}").get("error").getAsString());
+    }
+
+    @Test
     void cabinetHasNoChallengesOrDiscord() throws Exception {
         HttpRequest r = HttpRequest.newBuilder(URI.create(base + "/api/v1/me/clan/challenge"))
                 .POST(HttpRequest.BodyPublishers.ofString("{}"))

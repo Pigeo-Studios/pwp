@@ -66,8 +66,11 @@
   `FriendService` + `FriendData`, экран `PWPFriendsScreen`; онлайн и «где друг» — из heartbeat (`Heartbeat.players`,
   без ботов). Блок (`FriendService.blocks/blockedEither`) обязан уважать любой новый способ писать или звать игрока.
   События клана — системные строки `clan_chat` (`source = sys`, `вид|кто|кого|число`), текст — `ClanFeedText`;
-  новое событие — в `ClanRepository.SYSTEM_LINES` + lang `pwp_core.clan.feed.<вид>`. Уровень/задания/вызовы клана —
-  `ClanLevels`/`ClanQuests`/`ChallengeRules`; бонус «вместе» к XP — `TogetherBonus` (конец матча). Мост с Discord —
+  новое событие — в `ClanRepository.SYSTEM_LINES` + lang `pwp_core.clan.feed.<вид>`. Уровень/контракт/вызовы клана —
+  `ClanLevels` (недельный потолок опыта с матчей, звёзды престижа)/`ClanContracts` (контракт недели, выбор — действие
+  `CONTRACT`, пакет `ClanData.Contract` → core `ClanProgress.choose`)/`ChallengeRules` (Elo — раз в неделю на пару);
+  активные бойцы, лиги и рейтинг — `ClanActivity` (core `clan_member_matches`, `ClanProgress.activeCount`); баланс —
+  тест-симуляция `ClanBalanceTest`, план — `docs/QUESTS_CLANS_SEASONS_PLAN.md`; бонус «вместе» к XP — `TogetherBonus` (конец матча). Мост с Discord —
   `bots/clan_bridge.py` (опрос ленты core, каналы от `/pwp-clan link`).
 - Вид клана (`docs/CLAN_PARTY_STYLE_PLAN.md` §4): тег — `TagStyle`, герб — `ClanEmblem` (pwp-logic `src/progress`,
   что показывать при упавшем уровне — `shown`); core — колонки `clans.tag_style`/`emblem`, `/api/v1/clans/style|emblem`
