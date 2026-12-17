@@ -69,14 +69,35 @@ public final class ScopeFramebufferPrototype {
         return rendering;
     }
 
+    /** PWP: второй проход идёт для линзы от бедра (без прицеливания), а не для прицеливания. */
+    private static boolean hipPass;
+
+    /** Частицы во втором проходе: выключены настройкой или (от бедра) {@code hipParticles}. */
+    public static boolean skipParticles() {
+        return rendering && (!PrototypeConfig.PIP_PARTICLES.get() || hipPass && !PrototypeConfig.HIP_PARTICLES.get());
+    }
+
+    /** Блоки-сущности во втором проходе: выключены настройкой или (от бедра) {@code hipBlockEntities}. */
+    public static boolean skipBlockEntities() {
+        return rendering
+                && (!PrototypeConfig.PIP_BLOCK_ENTITIES.get() || hipPass && !PrototypeConfig.HIP_BLOCK_ENTITIES.get());
+    }
+
+    /** PWP: набор модов за игру не меняется — спросить ModList один раз, а не каждый кадр. */
+    private static final class Mods {
+        static final boolean EMBEDDIUM = ModList.get().isLoaded("embeddium");
+        // Embeddium declares a Rubidium compatibility stub in its own JAR.
+        static final boolean RUBIDIUM = ModList.get().isLoaded("rubidium");
+        static final boolean ACCELERATED_RENDERING = ModList.get().isLoaded("acceleratedrendering");
+    }
+
     static boolean compatibleRenderer() {
         return Minecraft.getInstance().options.graphicsMode().get() != GraphicsStatus.FABULOUS
                 && OculusCompat.allowsPip()
                 && DhScopeContext.supported()
-                && (!ModList.get().isLoaded("embeddium") || EmbeddiumCompat.supportedVersion())
-                // Embeddium declares a Rubidium compatibility stub in its own JAR.
-                && (!ModList.get().isLoaded("rubidium") || EmbeddiumCompat.supportedVersion())
-                && !ModList.get().isLoaded("acceleratedrendering");
+                && (!Mods.EMBEDDIUM || EmbeddiumCompat.supportedVersion())
+                && (!Mods.RUBIDIUM || EmbeddiumCompat.supportedVersion())
+                && !Mods.ACCELERATED_RENDERING;
     }
 
     // A missing ADS frame must not briefly reinstate TaCZ's shrinking circle mask.
@@ -197,16 +218,17 @@ public final class ScopeFramebufferPrototype {
         boolean shaderPass = OculusCompat.shadersActive();
         String settings = main.width + ":" + main.height + ":" + width + ":" + height + ":" + shaderPass
                 + ":" + PrototypeConfig.PIP_MAX_FPS.get() + ":" + PrototypeConfig.PIP_ENTITIES.get()
-                + ":" + PrototypeConfig.PIP_BLOCK_ENTITIES.get() + ":" + PrototypeConfig.PIP_PARTICLES.get();
+                + ":" + PrototypeConfig.PIP_BLOCK_ENTITIES.get() + ":" + PrototypeConfig.PIP_PARTICLES.get()
+                + ":" + PrototypeConfig.HIP_MAX_FPS.get() + ":" + PrototypeConfig.HIP_PARTICLES.get()
+                + ":" + PrototypeConfig.HIP_BLOCK_ENTITIES.get();
         if (!settings.equals(cacheSettings) || cacheLevel != mc.level) cached = false;
         if (cacheLevel != mc.level) DhTemporalState.invalidate();
         cacheSettings = settings;
         cacheLevel = mc.level;
         long now = System.nanoTime();
-        // PWP: от бедра линза маленькая — обновляем реже (hipMaxFps)
-        int maxFps = HipLens.enabled() && progress < .5f
-                ? PrototypeConfig.HIP_MAX_FPS.get()
-                : PrototypeConfig.PIP_MAX_FPS.get();
+        // PWP: от бедра линза маленькая — обновляем реже (hipMaxFps), без частиц и блоков-сущностей
+        boolean hip = HipLens.enabled() && progress < .5f;
+        int maxFps = hip ? PrototypeConfig.HIP_MAX_FPS.get() : PrototypeConfig.PIP_MAX_FPS.get();
         if (!PipPerformanceRules.due(cached, now, lastWorldTime, maxFps)) {
             ready = true; // Only reuse the world image, never the current-frame lens mask/foreground.
             return;
@@ -235,6 +257,7 @@ public final class ScopeFramebufferPrototype {
         // DH's own AA setting controls TAA; shader packs retain their own AA path.
         DhTemporalState.prepare(
                 !shaderPass, context + ":" + settings + ":" + scopeProjection.m00() + ":" + scopeProjection.m11(), now);
+        hipPass = hip;
         rendering = true;
         long metricStart = RenderMetrics.begin();
         GpuRenderMetrics.beginWorld();

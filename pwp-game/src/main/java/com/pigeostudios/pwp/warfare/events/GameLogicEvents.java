@@ -75,6 +75,9 @@ public class GameLogicEvents {
     public static final Map<UUID, Map<Integer, CompoundTag>> PERSISTENT_NBT_STORAGE = new HashMap<>();
     static final Map<String, Boolean> lastBlueBlockedMap = new HashMap<>();
     static final Map<String, Boolean> lastRedBlockedMap = new HashMap<>();
+    // убыль тикетов, ушедшая клиентам последней (по измерению): SyncGameData — только при смене, не каждую секунду
+    static final Map<String, Boolean> lastBlueBleedMap = new HashMap<>();
+    static final Map<String, Boolean> lastRedBleedMap = new HashMap<>();
     static final Logger LOGGER = LoggerFactory.getLogger(GameLogicEvents.class);
 
     /** Матч окончен и сервер уходит в лобби (экран победы) — админ-рестарт в это время запрещён. */
@@ -126,6 +129,8 @@ public class GameLogicEvents {
 
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent event) {
+        // SyncGameData, помеченный между тиками (пакеты игроков) или после этого обработчика, — в начале тика
+        if (event.phase == Phase.START) MatchSyncBatch.flush();
         if (event.phase == Phase.END) {
             MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
             if (server != null) {
@@ -136,6 +141,8 @@ public class GameLogicEvents {
                     com.pigeostudios.pwp.warfare.match.MainZoneGuard.tick(level, data);
                     boolean blueIsBleeding = false;
                     boolean redIsBleeding = false;
+                    // тикеты сняты убылью в этом тике — клиенту нужен синк (раньше его давала рассылка каждую секунду)
+                    boolean bleedTicked = false;
                     if (data.match.isPaused) {
                         syncWhilePaused(level, data, globalTick);
                         continue;
@@ -374,22 +381,8 @@ public class GameLogicEvents {
                         }
                     }
 
-                    if (globalTick % 20 == 0) {
-                        int rallyRadius = (Integer) WarfareConfig.RALLY_BLOCK_RADIUS.get();
-                        int rallyEnemiesRequired = (Integer) WarfareConfig.RALLY_BLOCK_ENEMY_COUNT.get();
-
-                        for (WarfareWorldData.Squad squad : data.squadRegistry.squads) {
-                            if (squad.rallyPos != null) {
-                                int enemies = getEnemyCount(level, squad.rallyPos, squad.team, rallyRadius);
-                                boolean currentlyBlocked = enemies >= rallyEnemiesRequired;
-                                if (squad.isRallyBlocked != currentlyBlocked) {
-                                    squad.isRallyBlocked = currentlyBlocked;
-                                    data.setDirty();
-                                    PacketHandler.syncSquadsAll(data.squadRegistry.squads);
-                                }
-                            }
-                        }
-                    }
+                    // блокировку ралли врагами (раз в секунду) считает validateAndSync ниже — один обход на тик
+                    // (раньше тот же обход шёл дважды, и первый — по ралли любого измерения)
 
                     if (globalTick % 400 == 0 && (Boolean) WarfareConfig.REQUIRE_OFFICER_FOR_SL.get()) {
                         // Как в Squad: лидер отряда — только с ролью лидера. Раньше лидеру без Офицера через 2 мин
@@ -627,6 +620,7 @@ public class GameLogicEvents {
                                 }
 
                                 if (changed) {
+                                    bleedTicked = true;
                                     checkGameOver(level, data);
                                     data.setDirty();
                                 }
@@ -636,7 +630,10 @@ public class GameLogicEvents {
 
                     if (globalTick % 20 == 0) {
                         validateAndSync(
-                                level, PacketHandler.viewersChanged(level.players()), blueIsBleeding, redIsBleeding);
+                                level,
+                                bleedTicked || PacketHandler.viewersChanged(level.players()),
+                                blueIsBleeding,
+                                redIsBleeding);
                     }
 
                     if (globalTick % com.pigeostudios.pwp.warfare.server.VehiclePadService.PERIOD == 0) {
@@ -660,8 +657,9 @@ public class GameLogicEvents {
                                 info.hasSpawnedOnce = spawner.hasSpawnedOnce;
                             }
                         }
-                        // таймеры техники — только своей команде (наблюдателю — все)
-                        PacketHandler.syncSpawners(level.players(), data.vehicles.spawnerInfos);
+                        // таймеры техники — только своей команде (наблюдателю — все); только сменившийся список
+                        // (новому игроку, сменившему команду, — сразу)
+                        PacketHandler.syncSpawnersIfChanged(level.players(), data.vehicles.spawnerInfos);
                     }
 
                     // запросы поддержки без ответа командира гаснут (SupportRequests, 60 с)
@@ -675,6 +673,8 @@ public class GameLogicEvents {
             com.pigeostudios.pwp.warfare.server.MatchWatchdogTicker.tick(server);
             // кик за AFK (этап 10a, community.afkKickMinutes)
             com.pigeostudios.pwp.warfare.server.AfkTicker.tick(server);
+            // один SyncGameData на измерение за тик (MatchSyncBatch)
+            MatchSyncBatch.flush();
         }
     }
 
@@ -949,27 +949,25 @@ public class GameLogicEvents {
                     boolean isPointActive =
                             point.progress > 0.0F && point.progress < 1.0F || !point.capturingTeam.equals("NONE");
                     if (isPointActive) {
-                        for (ServerPlayer player : level.players()) {
-                            if (!playersInPreciseZones.contains(player.getUUID())) {
-                                sendPointSync(
-                                        player,
-                                        new PacketSyncPoint(
-                                                false,
-                                                point.name,
-                                                point.owner,
-                                                point.progress,
-                                                false,
-                                                "",
-                                                isContested,
-                                                point.capturingTeam,
-                                                0));
-                            }
+                        // одинаков для всех вне зоны — собрать один раз на точку
+                        PacketSyncPoint outside = new PacketSyncPoint(
+                                false,
+                                point.name,
+                                point.owner,
+                                point.progress,
+                                false,
+                                "",
+                                isContested,
+                                point.capturingTeam,
+                                0);
+                        for (ServerPlayer player : levelPlayers) {
+                            if (!playersInPreciseZones.contains(player.getUUID())) sendPointSync(player, outside);
                         }
                     }
                 }
             }
 
-            for (ServerPlayer player : level.players()) {
+            for (ServerPlayer player : levelPlayers) {
                 if (!playersInPreciseZones.contains(player.getUUID())) {
                     sendPointSync(player, POINT_CLEAR);
                 }
@@ -1080,15 +1078,19 @@ public class GameLogicEvents {
             }
         }
 
-        Boolean cachedBlue = lastBlueBlockedMap.getOrDefault(dimKey, false);
-        Boolean cachedRed = lastRedBlockedMap.getOrDefault(dimKey, false);
+        boolean cachedBlue = lastBlueBlockedMap.getOrDefault(dimKey, false);
+        boolean cachedRed = lastRedBlockedMap.getOrDefault(dimKey, false);
+        // убыль — только при смене флага (раньше полный пакет всем каждую секунду всё время перевеса); снятые
+        // тикеты досылает forceSend (bleedTicked в onServerTick)
+        boolean cachedBlueBleed = lastBlueBleedMap.getOrDefault(dimKey, false);
+        boolean cachedRedBleed = lastRedBleedMap.getOrDefault(dimKey, false);
         if (forceSend
                 || changed
                 || anySquadStatusChanged
                 || teamBlueBlocked != cachedBlue
                 || teamRedBlocked != cachedRed
-                || blueBleed
-                || redBleed) {
+                || blueBleed != cachedBlueBleed
+                || redBleed != cachedRedBleed) {
             sendSyncPacket(level, data, blueBleed, redBleed, teamBlueBlocked, teamRedBlocked);
             if (anySquadStatusChanged) {
                 PacketHandler.syncSquadsAll(data.squadRegistry.squads);
@@ -1112,6 +1114,11 @@ public class GameLogicEvents {
             com.pigeostudios.pwp.warfare.server.MapSyncService.tick(
                     level, data, buildPlayerInfo(level.players(), data));
         }
+        // на паузе тикеты не убывают — плашка убыли гаснет (как раньше: синк паузы слал false), а после паузы
+        // смена флага в validateAndSync включит её снова
+        String pausedDim = level.dimension().location().toString();
+        lastBlueBleedMap.remove(pausedDim);
+        lastRedBleedMap.remove(pausedDim);
         if (globalTick % 20 == 0 && PacketHandler.viewersChanged(level.players())) {
             String dimKey = level.dimension().location().toString();
             sendSyncPacket(
@@ -1382,17 +1389,12 @@ public class GameLogicEvents {
         level.getServer().getPlayerList().broadcastSystemMessage(text.copy().withStyle(color), false);
     }
 
+    /** Полный SyncGameData всем в измерении — склеенный до конца тика (MatchSyncBatch), флаги — текущие. */
     static void sendSyncPacket(ServerLevel level, WarfareWorldData data) {
-        sendSyncPacket(level, data, false, false);
+        MatchSyncBatch.request(level, data);
     }
 
-    static void sendSyncPacket(ServerLevel level, WarfareWorldData data, boolean blueBleed, boolean redBleed) {
-        String dimKey = level.dimension().location().toString();
-        boolean bBlocked = lastBlueBlockedMap.getOrDefault(dimKey, false);
-        boolean rBlocked = lastRedBlockedMap.getOrDefault(dimKey, false);
-        sendSyncPacket(level, data, blueBleed, redBleed, bBlocked, rBlocked);
-    }
-
+    /** Запомнить флаги убыли и ралли измерения и пометить его к рассылке (MatchSyncBatch). */
     static void sendSyncPacket(
             ServerLevel level,
             WarfareWorldData data,
@@ -1400,8 +1402,13 @@ public class GameLogicEvents {
             boolean redBleed,
             boolean bBlocked,
             boolean rBlocked) {
+        String dimKey = level.dimension().location().toString();
+        lastBlueBleedMap.put(dimKey, blueBleed);
+        lastRedBleedMap.put(dimKey, redBleed);
+        lastBlueBlockedMap.put(dimKey, bBlocked);
+        lastRedBlockedMap.put(dimKey, rBlocked);
         // единая сборка и рассылка по командам — PacketHandler (тут была копия createSyncPacket)
-        PacketHandler.sendSync(level.players(), data, blueBleed, redBleed, bBlocked, rBlocked);
+        MatchSyncBatch.request(level, data);
     }
 
     static boolean canCapture(WarfareWorldData.CapturePoint target, String team, WarfareWorldData data) {

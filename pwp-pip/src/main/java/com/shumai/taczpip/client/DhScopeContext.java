@@ -20,7 +20,12 @@ public final class DhScopeContext implements AutoCloseable {
     }
 
     public static boolean loaded() {
-        return ModList.get().isLoaded("distanthorizons");
+        return Loaded.DH;
+    }
+
+    /** PWP: набор модов за игру не меняется — ModList один раз, а не каждый кадр. */
+    private static final class Loaded {
+        static final boolean DH = ModList.get().isLoaded("distanthorizons");
     }
 
     public static boolean supported() {

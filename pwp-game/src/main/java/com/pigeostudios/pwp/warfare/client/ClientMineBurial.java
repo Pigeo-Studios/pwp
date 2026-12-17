@@ -4,9 +4,9 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.pigeostudios.pwp.warfare.build.MineBurial;
 import com.pigeostudios.pwp.warfare.server.MineBurialService;
-import java.util.HashSet;
+import java.util.HashMap;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -39,22 +39,49 @@ import org.joml.Matrix4f;
 public final class ClientMineBurial {
     private ClientMineBurial() {}
 
-    private static final Set<Integer> BURIED = new HashSet<>();
+    /**
+     * Кэш прикопанной мины: вид и клочки не меняются (тип сущности, UUID), текстура и оттенок грунта под миной —
+     * раз в {@link #GROUND_REFRESH_TICKS} (раньше всё это — каждый кадр: реестр, список клочков, квады модели).
+     */
+    private static final class Burial {
+        boolean resolved;
+        MineBurial.Kind kind;
+        List<MineBurial.Patch> patches;
+        boolean groundKnown;
+        long groundAt;
+        boolean groundAir;
+        TextureAtlasSprite sprite;
+        int color = -1;
+
+        MineBurial.Kind kind(Entity e) {
+            if (!resolved) {
+                resolved = true;
+                kind = MineBurialService.kindOf(e);
+                if (kind != null) patches = MineBurial.patches(kind, e.getUUID().getLeastSignificantBits());
+            }
+            return kind;
+        }
+    }
+
+    private static final Map<Integer, Burial> BURIED = new HashMap<>();
     private static final double DRAW_DISTANCE_SQ = 64 * 64;
     private static final float PX = 1F / 16F;
+    private static final long GROUND_REFRESH_TICKS = 20L;
 
     public static void add(int entityId) {
-        BURIED.add(entityId);
+        BURIED.put(entityId, new Burial());
     }
 
     public static boolean isBuried(Entity e) {
-        return BURIED.contains(e.getId());
+        return BURIED.containsKey(e.getId());
     }
 
     /** На сколько опустить картинку сущности; 0 — не прикопанная мина. */
     public static float sink(Entity e) {
-        if (BURIED.isEmpty() || !isBuried(e)) return 0F;
-        MineBurial.Kind kind = MineBurialService.kindOf(e);
+        if (BURIED.isEmpty()) return 0F;
+        Burial b = BURIED.get(e.getId());
+        if (b == null) return 0F;
+        MineBurial.Kind kind = b.kind(e);
         return kind == null ? 0F : kind.sink();
     }
 
@@ -76,29 +103,45 @@ public final class ClientMineBurial {
         Vec3 camera = event.getCamera().getPosition();
         MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
         RenderType type = RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS);
-        for (int id : BURIED) {
-            Entity mine = mc.level.getEntity(id);
+        long now = mc.level.getGameTime();
+        for (Map.Entry<Integer, Burial> entry : BURIED.entrySet()) {
+            Entity mine = mc.level.getEntity(entry.getKey());
             if (mine == null || mine.position().distanceToSqr(camera) > DRAW_DISTANCE_SQ) continue;
-            MineBurial.Kind kind = MineBurialService.kindOf(mine);
-            if (kind != null) draw(mc, event.getPoseStack(), buffers.getBuffer(type), mine, kind, camera);
+            Burial b = entry.getValue();
+            if (b.kind(mine) != null) draw(mc, event.getPoseStack(), buffers.getBuffer(type), mine, b, camera, now);
         }
         buffers.endBatch(type);
     }
 
-    private static void draw(
-            Minecraft mc, PoseStack pose, VertexConsumer out, Entity mine, MineBurial.Kind kind, Vec3 camera) {
+    /** Текстура и оттенок грунта под миной — в кэш мины (раз в секунду). */
+    private static void refreshGround(Minecraft mc, Entity mine, Burial b, long now) {
+        b.groundKnown = true;
+        b.groundAt = now;
         BlockPos below = BlockPos.containing(mine.getX(), mine.getY() - 0.1, mine.getZ());
         BlockState ground = mc.level.getBlockState(below);
-        if (ground.isAir()) return;
+        b.groundAir = ground.isAir();
+        if (b.groundAir) return;
         var model = mc.getBlockRenderer().getBlockModel(ground);
         List<BakedQuad> up = model.getQuads(ground, Direction.UP, RandomSource.create(42L));
-        TextureAtlasSprite sprite =
-                up.isEmpty() ? model.getParticleIcon() : up.get(0).getSprite();
+        b.sprite = up.isEmpty() ? model.getParticleIcon() : up.get(0).getSprite();
         int color = -1;
         if (!up.isEmpty() && up.get(0).isTinted()) {
             color = mc.getBlockColors()
                     .getColor(ground, mc.level, below, up.get(0).getTintIndex());
         }
+        b.color = color;
+    }
+
+    private static void draw(
+            Minecraft mc, PoseStack pose, VertexConsumer out, Entity mine, Burial b, Vec3 camera, long now) {
+        // время мира могут перевести назад — тогда тоже обновить
+        if (!b.groundKnown || now - b.groundAt >= GROUND_REFRESH_TICKS || now < b.groundAt) {
+            refreshGround(mc, mine, b, now);
+        }
+        if (b.groundAir) return;
+        MineBurial.Kind kind = b.kind;
+        TextureAtlasSprite sprite = b.sprite;
+        int color = b.color;
         int light = LevelRenderer.getLightColor(mc.level, mine.blockPosition());
 
         pose.pushPose();
@@ -107,7 +150,7 @@ public final class ClientMineBurial {
         Matrix3f normal = pose.last().normal();
         float y = kind.top() + 0.1F * PX;
         int layer = 0;
-        for (MineBurial.Patch patch : MineBurial.patches(kind, mine.getUUID().getLeastSignificantBits())) {
+        for (MineBurial.Patch patch : b.patches) {
             // соседние клочки перекрываются: чуть разная высота, чтобы не мерцали
             float h = y + (layer++) * 0.0004F;
             float x0 = patch.x() - patch.half();

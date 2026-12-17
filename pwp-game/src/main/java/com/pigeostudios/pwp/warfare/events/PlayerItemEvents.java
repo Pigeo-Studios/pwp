@@ -162,44 +162,44 @@ public final class PlayerItemEvents {
 
     @SubscribeEvent
     public static void onPlayerTickDriveCheck(PlayerTickEvent event) {
-        if (event.phase == Phase.END && !event.player.level().isClientSide) {
-            if ((Boolean) WarfareConfig.REQUIRE_SPECIALIST_TO_DRIVE.get()) {
-                ServerPlayer player = (ServerPlayer) event.player;
-                Entity vehicle = player.getVehicle();
-                if (vehicle == null) {
-                    WarfareData pd = WarfareData.of(player);
-                    if (pd.contains(WarfareKeys.DRIVE_KICK_TIMER)) pd.remove(WarfareKeys.DRIVE_KICK_TIMER);
-                    if (pd.contains(WarfareKeys.BOARDING_GRACE)) pd.remove(WarfareKeys.BOARDING_GRACE);
-                    if (pd.contains(WarfareKeys.LAST_VEHICLE_ID)) pd.remove(WarfareKeys.LAST_VEHICLE_ID);
-                } else {
-                    int lastVehicleId = WarfareData.of(player).getInt(WarfareKeys.LAST_VEHICLE_ID);
-                    if (lastVehicleId != vehicle.getId()) {
-                        WarfareData.of(player).putInt(WarfareKeys.LAST_VEHICLE_ID, vehicle.getId());
-                        WarfareData.of(player).putInt(WarfareKeys.BOARDING_GRACE, 0);
-                        WarfareData.of(player).remove(WarfareKeys.DRIVE_KICK_TIMER);
-                    } else {
-                        if (vehicle.getFirstPassenger() != player) {
-                            WarfareData.of(player).remove(WarfareKeys.DRIVE_KICK_TIMER);
-                        } else if (!player.isCreative() && !player.isSpectator()) {
-                            String vType = WarfareData.of(vehicle).getString(WarfareKeys.VEHICLE_TYPE);
-                            if (vType.isEmpty() || vType.equals("DEFAULT")) {
-                                WarfareData.of(player).remove(WarfareKeys.DRIVE_KICK_TIMER);
-                                return;
-                            }
-                            String pKit = KitUtil.getEffectiveKit(player);
-                            if (!com.pigeostudios.pwp.warfare.vehicles.CrewRules.hasCorrectKit(vType, pKit)) {
-                                player.stopRiding();
-                                player.displayClientMessage(
-                                        Component.translatable("pwpwarfare.msg.vehicle.crew_kit_required")
-                                                .withStyle(ChatFormatting.RED),
-                                        true);
-                            } else {
-                                WarfareData.of(player).remove(WarfareKeys.DRIVE_KICK_TIMER);
-                            }
-                        }
-                    }
-                }
-            }
+        // каждый тик каждого игрока: ранний выход и одна выборка capability вместо до шести
+        if (event.phase != Phase.END || event.player.level().isClientSide) return;
+        if (!(Boolean) WarfareConfig.REQUIRE_SPECIALIST_TO_DRIVE.get()) return;
+        ServerPlayer player = (ServerPlayer) event.player;
+        WarfareData pd = WarfareData.of(player);
+        Entity vehicle = player.getVehicle();
+        if (vehicle == null) {
+            if (pd.contains(WarfareKeys.DRIVE_KICK_TIMER)) pd.remove(WarfareKeys.DRIVE_KICK_TIMER);
+            if (pd.contains(WarfareKeys.BOARDING_GRACE)) pd.remove(WarfareKeys.BOARDING_GRACE);
+            if (pd.contains(WarfareKeys.LAST_VEHICLE_ID)) pd.remove(WarfareKeys.LAST_VEHICLE_ID);
+            return;
+        }
+        int lastVehicleId = pd.getInt(WarfareKeys.LAST_VEHICLE_ID);
+        if (lastVehicleId != vehicle.getId()) {
+            pd.putInt(WarfareKeys.LAST_VEHICLE_ID, vehicle.getId());
+            pd.putInt(WarfareKeys.BOARDING_GRACE, 0);
+            pd.remove(WarfareKeys.DRIVE_KICK_TIMER);
+            return;
+        }
+        if (vehicle.getFirstPassenger() != player) {
+            pd.remove(WarfareKeys.DRIVE_KICK_TIMER);
+            return;
+        }
+        if (player.isCreative() || player.isSpectator()) return;
+        String vType = WarfareData.of(vehicle).getString(WarfareKeys.VEHICLE_TYPE);
+        if (vType.isEmpty() || vType.equals("DEFAULT")) {
+            pd.remove(WarfareKeys.DRIVE_KICK_TIMER);
+            return;
+        }
+        String pKit = KitUtil.getEffectiveKit(player);
+        if (!com.pigeostudios.pwp.warfare.vehicles.CrewRules.hasCorrectKit(vType, pKit)) {
+            player.stopRiding();
+            player.displayClientMessage(
+                    Component.translatable("pwpwarfare.msg.vehicle.crew_kit_required")
+                            .withStyle(ChatFormatting.RED),
+                    true);
+        } else {
+            pd.remove(WarfareKeys.DRIVE_KICK_TIMER);
         }
     }
 

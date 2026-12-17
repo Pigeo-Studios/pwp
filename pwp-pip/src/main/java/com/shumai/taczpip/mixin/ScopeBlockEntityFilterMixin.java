@@ -1,6 +1,5 @@
 package com.shumai.taczpip.mixin;
 
-import com.shumai.taczpip.PrototypeConfig;
 import com.shumai.taczpip.client.ScopeFramebufferPrototype;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
 import org.spongepowered.asm.mixin.Mixin;
@@ -17,6 +16,6 @@ public abstract class ScopeBlockEntityFilterMixin {
             remap = false,
             require = 1)
     private void taczpip$filter(CallbackInfo ci) {
-        if (ScopeFramebufferPrototype.isRenderingWorld() && !PrototypeConfig.PIP_BLOCK_ENTITIES.get()) ci.cancel();
+        if (ScopeFramebufferPrototype.skipBlockEntities()) ci.cancel();
     }
 }

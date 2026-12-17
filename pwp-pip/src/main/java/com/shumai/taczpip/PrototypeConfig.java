@@ -49,6 +49,8 @@ public final class PrototypeConfig {
     public static final ForgeConfigSpec.DoubleValue HIP_OPENING;
     public static final ForgeConfigSpec.IntValue HIP_MAX_FPS;
     public static final ForgeConfigSpec.BooleanValue PIP_ENTITIES, PIP_BLOCK_ENTITIES, PIP_PARTICLES;
+    // PWP: от бедра линза маленькая — второй проход без частиц и блоков-сущностей (сундуки, таблички…)
+    public static final ForgeConfigSpec.BooleanValue HIP_PARTICLES, HIP_BLOCK_ENTITIES;
 
     static {
         ForgeConfigSpec.Builder builder = new ForgeConfigSpec.Builder();
@@ -187,10 +189,12 @@ public final class PrototypeConfig {
                 .translation("tacz_pip_scope.config.pipMaxFps")
                 .defineInRange(
                         "pipMaxFps", 0, 0, 240); // PWP: по умолчанию каждый кадр — 30 давало рваную линзу при повороте
+        // PWP: от бедра — 30 к/с по умолчанию (второй проход мира каждый кадр ради маленькой линзы); прицеливание
+        // (pipMaxFps) не трогаем — там 30 давало рваную картинку
         HIP_MAX_FPS = builder.comment(
                         "Maximum scope world updates per second without aiming (hip lens). Zero is unlimited.")
                 .translation("tacz_pip_scope.config.hipMaxFps")
-                .defineInRange("hipMaxFps", 0, 0, 240);
+                .defineInRange("hipMaxFps", 30, 0, 240);
         PIP_ENTITIES = builder.comment("Render entities inside the scope. Disabling also hides players and mobs.")
                 .translation("tacz_pip_scope.config.pipEntities")
                 .define("pipEntities", true);
@@ -200,6 +204,10 @@ public final class PrototypeConfig {
         PIP_PARTICLES = builder.comment("Render particles inside the scope.")
                 .translation("tacz_pip_scope.config.pipParticles")
                 .define("pipParticles", true);
+        HIP_PARTICLES = builder.comment("Render particles inside the scope without aiming (hip lens).")
+                .define("hipParticles", false);
+        HIP_BLOCK_ENTITIES = builder.comment("Render block entities inside the scope without aiming (hip lens).")
+                .define("hipBlockEntities", false);
         builder.pop();
         SPEC = builder.build();
     }

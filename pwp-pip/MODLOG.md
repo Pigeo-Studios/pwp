@@ -26,6 +26,10 @@
    линзы, иначе линза чёрная. Тело ствола внутри линзы — только в ADS (`aimingProgress() > .95`).
 8. Частота линзы по умолчанию — каждый кадр (`pipMaxFps = 0`; было 30 — рвано). Настройки игроку — вкладка «Графика»
    настроек интерфейса PWP (`PipScopeSettings` в pwp-game пишет этот конфиг через `ConfigTracker`).
+9. Линза от бедра дешевле (17.12.2026): `hipMaxFps` по умолчанию 30 (PWP при «как игра» пишет 30, явный предел — как
+   есть), во втором проходе от бедра нет частиц и блоков-сущностей (`hipParticles`/`hipBlockEntities` = false,
+   `ScopeFramebufferPrototype.skipParticles/skipBlockEntities`). Прицеливание не тронуто (каждый кадр, всё рисуется).
+   `ModList.isLoaded` (embeddium/rubidium/acceleratedrendering/oculus/DH) — один раз, не каждый кадр.
 
 ## Обновил TaCZ — сверь
 `BedrockAttachmentModel.renderOcularAndDivision/renderTempPart`, `BedrockGunModel.render` (вызов

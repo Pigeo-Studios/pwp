@@ -9,6 +9,8 @@ import com.pigeostudios.pwp.warfare.network.PacketDroneDeployState;
 import com.pigeostudios.pwp.warfare.network.PacketHandler;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import com.pwp.api.time.GameClock;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
@@ -277,8 +279,11 @@ public class DroneDeploymentEvents {
 
         if (tick % 20L == 0L) {
             for (ServerLevel level : event.getServer().getAllLevels()) {
-                tickIdleDespawn(level, tick);
-                tickChunkFallback(level, tick);
+                // один обход всех сущностей уровня на оба прохода (раньше — два полных обхода в секунду)
+                List<Entity> drones = collectDrones(level);
+                if (drones.isEmpty()) continue;
+                tickIdleDespawn(level, tick, drones);
+                tickChunkFallback(level, tick, drones);
             }
         }
     }
@@ -740,10 +745,19 @@ public class DroneDeploymentEvents {
 
     // ===== Авто-деспаун брошенных дронов + чанк-страховка =====
 
-    private static void tickIdleDespawn(ServerLevel level, int tick) {
-        int threshold = WarfareConfig.DRONE_IDLE_DESPAWN_TICKS.get();
+    /** Дроны уровня — снимок одного обхода сущностей (в бою их тысячи, дронов — единицы). */
+    private static List<Entity> collectDrones(ServerLevel level) {
+        List<Entity> out = new ArrayList<>();
         for (Entity e : level.getEntities().getAll()) {
-            if (!isDroneType(e.getType())) continue;
+            if (isDroneType(e.getType())) out.add(e);
+        }
+        return out;
+    }
+
+    private static void tickIdleDespawn(ServerLevel level, int tick, List<Entity> drones) {
+        int threshold = WarfareConfig.DRONE_IDLE_DESPAWN_TICKS.get();
+        for (Entity e : drones) {
+            if (e.isRemoved()) continue;
 
             // Дрон-зомби: установка не завершилась (игрок вышел/умер при деплое),
             // а флаг E_DEPLOYING вечно защищал дрон от деспауна и делал его
@@ -785,9 +799,10 @@ public class DroneDeploymentEvents {
         }
     }
 
-    private static void tickChunkFallback(ServerLevel level, int tick) {
-        for (Entity e : level.getEntities().getAll()) {
-            if (!isDroneType(e.getType())) continue;
+    private static void tickChunkFallback(ServerLevel level, int tick, List<Entity> drones) {
+        for (Entity e : drones) {
+            // снесённый проходом деспауна раньше и так выпадал из обхода уровня
+            if (e.isRemoved()) continue;
             if (WarfareData.of(e).getBoolean(E_DEPLOYING)) continue;
             if (!isDroneControlled(e)) continue;
 

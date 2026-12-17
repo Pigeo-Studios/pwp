@@ -75,17 +75,48 @@ public final class PaintballClient {
         }
     }
 
-    private record BlockSplat(
-            BlockPos pos,
-            Direction face,
-            double u,
-            double v,
-            float size,
-            float rot,
-            int variant,
-            int color,
-            long born,
-            boolean mine) {}
+    private static final class BlockSplat {
+        final BlockPos pos;
+        final Direction face;
+        final double u;
+        final double v;
+        final float size;
+        final float rot;
+        final int variant;
+        final int color;
+        final long born;
+        final boolean mine;
+        /** Свет перед гранью — раз в {@link #LIGHT_REFRESH_MS}, а не каждый кадр на каждую кляксу. */
+        int light;
+
+        boolean lit;
+        long lightAt;
+
+        BlockSplat(
+                BlockPos pos,
+                Direction face,
+                double u,
+                double v,
+                float size,
+                float rot,
+                int variant,
+                int color,
+                long born,
+                boolean mine) {
+            this.pos = pos;
+            this.face = face;
+            this.u = u;
+            this.v = v;
+            this.size = size;
+            this.rot = rot;
+            this.variant = variant;
+            this.color = color;
+            this.born = born;
+            this.mine = mine;
+        }
+    }
+
+    private static final long LIGHT_REFRESH_MS = 1000L;
 
     record BodySplat(Paintball.BodySplat at, float rot, int variant, int color, long born, boolean mine) {}
 
@@ -299,13 +330,17 @@ public final class PaintballClient {
             float a = Paintball.alpha(s.born, Paintball.BLOCK_LIFE_MS, now);
             if (a <= 0) continue;
             Vector3f[] ax = axes(s.face);
-            Vector3f nrm = new Vector3f(s.face.getStepX(), s.face.getStepY(), s.face.getStepZ());
+            Vector3f nrm = FACE_NORMALS[s.face.ordinal()];
             double off = 0.004 + 0.0004 * (i % 10);
             double ox = s.pos.getX() + (s.face.getStepX() > 0 ? 1 : 0) + nrm.x * off;
             double oy = s.pos.getY() + (s.face.getStepY() > 0 ? 1 : 0) + nrm.y * off;
             double oz = s.pos.getZ() + (s.face.getStepZ() > 0 ? 1 : 0) + nrm.z * off;
-            int light = LevelRenderer.getLightColor(level, s.pos.relative(s.face));
-            quad(vc, m, n, ox, oy, oz, ax[0], ax[1], s.u, s.v, s.size / 2F, s.rot, s.variant, s.color, a, light, nrm);
+            if (!s.lit || now - s.lightAt >= LIGHT_REFRESH_MS || now < s.lightAt) {
+                s.light = LevelRenderer.getLightColor(level, s.pos.relative(s.face));
+                s.lit = true;
+                s.lightAt = now;
+            }
+            quad(vc, m, n, ox, oy, oz, ax[0], ax[1], s.u, s.v, s.size / 2F, s.rot, s.variant, s.color, a, s.light, nrm);
         }
         float partial = e.getPartialTick();
         Vec3 eye = e.getCamera().getPosition();
@@ -327,8 +362,8 @@ public final class PaintballClient {
                     0,
                     0,
                     0,
-                    new Vector3f(1, 0, 0),
-                    new Vector3f(0, 1, 0),
+                    AXIS_X,
+                    AXIS_Y,
                     0,
                     0,
                     0.07F,
@@ -337,7 +372,7 @@ public final class PaintballClient {
                     b.kind == Paintball.CONFETTI ? 0xF4F1E8 : b.color,
                     1F,
                     net.minecraft.client.renderer.LightTexture.FULL_BRIGHT,
-                    new Vector3f(0, 0, 1));
+                    AXIS_Z);
             pose.popPose();
         }
         pose.popPose();
@@ -366,8 +401,8 @@ public final class PaintballClient {
         float cs = (float) Math.cos(Math.toRadians(rotDeg)), sn = (float) Math.sin(Math.toRadians(rotDeg));
         float r = ((color >> 16) & 255) / 255F, g = ((color >> 8) & 255) / 255F, b = (color & 255) / 255F;
         float u0 = variant / (float) (Paintball.VARIANTS + 1), u1 = (variant + 1) / (float) (Paintball.VARIANTS + 1);
-        float[][] corners = {{-1, -1, u0, 1}, {1, -1, u1, 1}, {1, 1, u1, 0}, {-1, 1, u0, 0}};
-        for (float[] c : corners) {
+        for (float[] c : CORNERS) {
+            float cu = c[2] == 0 ? u0 : u1;
             float du = (c[0] * cs - c[1] * sn) * half, dv = (c[0] * sn + c[1] * cs) * half;
             double pu = u + du, pv = v + dv;
             float x = (float) (ox + au.x * pu + av.x * pv);
@@ -375,7 +410,7 @@ public final class PaintballClient {
             float z = (float) (oz + au.z * pu + av.z * pv);
             vc.vertex(m, x, y, z)
                     .color(r, g, b, alpha)
-                    .uv(c[2], c[3])
+                    .uv(cu, c[3])
                     .overlayCoords(OverlayTexture.NO_OVERLAY)
                     .uv2(light)
                     .normal(n, nrm.x, nrm.y, nrm.z)
@@ -418,11 +453,31 @@ public final class PaintballClient {
     // ── оси граней ──
 
     /** Оси грани (u, v) в мире. */
+    // общие только для чтения (каждый кадр на каждую кляксу раньше создавались заново) — не менять на месте
+    private static final Vector3f AXIS_X = new Vector3f(1, 0, 0);
+
+    private static final Vector3f AXIS_Y = new Vector3f(0, 1, 0);
+    private static final Vector3f AXIS_Z = new Vector3f(0, 0, 1);
+    private static final Vector3f[] AXES_Y = {AXIS_X, AXIS_Z};
+    private static final Vector3f[] AXES_Z = {AXIS_X, AXIS_Y};
+    private static final Vector3f[] AXES_X = {AXIS_Z, AXIS_Y};
+    /** Нормаль грани по {@code Direction.ordinal()}. */
+    private static final Vector3f[] FACE_NORMALS = new Vector3f[Direction.values().length];
+
+    static {
+        for (Direction d : Direction.values()) {
+            FACE_NORMALS[d.ordinal()] = new Vector3f(d.getStepX(), d.getStepY(), d.getStepZ());
+        }
+    }
+
+    /** Углы квадрата: знаки по u и v, столбец текстуры (0 — u0, 1 — u1), строка v. */
+    private static final float[][] CORNERS = {{-1, -1, 0, 1}, {1, -1, 1, 1}, {1, 1, 1, 0}, {-1, 1, 0, 0}};
+
     private static Vector3f[] axes(Direction face) {
         return switch (face.getAxis()) {
-            case Y -> new Vector3f[] {new Vector3f(1, 0, 0), new Vector3f(0, 0, 1)};
-            case Z -> new Vector3f[] {new Vector3f(1, 0, 0), new Vector3f(0, 1, 0)};
-            case X -> new Vector3f[] {new Vector3f(0, 0, 1), new Vector3f(0, 1, 0)};
+            case Y -> AXES_Y;
+            case Z -> AXES_Z;
+            case X -> AXES_X;
         };
     }
 

@@ -20,8 +20,13 @@ public final class OculusCompat {
                 .orElse(false);
     }
 
+    /** PWP: набор модов за игру не меняется — ModList один раз, а не каждый кадр. */
+    private static final class Loaded {
+        static final boolean OCULUS = ModList.get().isLoaded("oculus");
+    }
+
     public static boolean allowsPip() {
-        if (!ModList.get().isLoaded("oculus")) return true;
+        if (!Loaded.OCULUS) return true;
         if (!supportedVersion() || !EmbeddiumCompat.supportedVersion() || unavailable) return false;
         try {
             if (shaderPackInUse == null) {
@@ -40,7 +45,7 @@ public final class OculusCompat {
     }
 
     public static boolean shadersActive() {
-        if (!ModList.get().isLoaded("oculus") || !allowsPip()) return false;
+        if (!Loaded.OCULUS || !allowsPip()) return false;
         try {
             return Boolean.TRUE.equals(shaderPackInUse.invoke(api));
         } catch (ReflectiveOperationException error) {

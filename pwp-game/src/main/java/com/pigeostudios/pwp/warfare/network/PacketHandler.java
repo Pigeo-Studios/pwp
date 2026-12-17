@@ -611,9 +611,12 @@ public class PacketHandler {
         return pKits;
     }
 
-    // Отправляет пакет SyncGameData всем игрокам в указанном измерении
+    /**
+     * SyncGameData всем игрокам измерения: склеивается до конца тика (один пакет на измерение за тик), флаги
+     * убыли и ралли — текущие ({@code events.MatchSyncBatch}).
+     */
     public static void sendToAllClients(ServerLevel level, WarfareWorldData data) {
-        sendSync(level.players(), data, false, false, false, false);
+        com.pigeostudios.pwp.warfare.events.MatchSyncBatch.request(level, data);
     }
 
     // ------------------------------------------------------------ рассылка по командам (как в Squad)
@@ -682,8 +685,52 @@ public class PacketHandler {
 
     /** Площадки/спавнеры техники с таймерами — только своей команды (наблюдателю — все), как в Squad. */
     public static void syncSpawners(Collection<ServerPlayer> targets, List<WarfareWorldData.SpawnerInfo> spawners) {
+        sendSpawners(targets, spawners, false);
+    }
+
+    /**
+     * То же, но игроку — только если его видимый список изменился с прошлой отправки (раньше — всем раз в секунду
+     * без проверки). Новый игрок, респавн с новым id, смена команды — получают сразу.
+     */
+    public static void syncSpawnersIfChanged(
+            Collection<ServerPlayer> targets, List<WarfareWorldData.SpawnerInfo> spawners) {
+        sendSpawners(targets, spawners, true);
+    }
+
+    /** Байты видимого списка спавнеров, ушедшие игроку последними; слабые ключи — как LAST_POINT_SYNC. */
+    private static final Map<ServerPlayer, byte[]> spawnersSent = new java.util.WeakHashMap<>();
+
+    private static void sendSpawners(
+            Collection<ServerPlayer> targets, List<WarfareWorldData.SpawnerInfo> spawners, boolean onlyChanged) {
         List<WarfareWorldData.SpawnerInfo> copy = new ArrayList<>(spawners);
-        sendByViewer(targets, key -> new PacketSyncSpawners(visibleTo(copy, s -> s.team, key)));
+        // на ключ видимости — одна сборка: содержимое (для сравнения) и готовый vanilla-пакет
+        Map<String, byte[]> bytesByKey = new HashMap<>();
+        Map<String, Packet<?>> packetByKey = new HashMap<>();
+        for (ServerPlayer p : targets) {
+            if (p.connection == null) continue;
+            String key = viewerKey(p);
+            byte[] now = bytesByKey.computeIfAbsent(key, k -> spawnerBytes(visibleTo(copy, s -> s.team, k)));
+            if (onlyChanged && java.util.Arrays.equals(now, spawnersSent.get(p))) continue;
+            Packet<?> vp = packetByKey.computeIfAbsent(
+                    key,
+                    k -> INSTANCE.toVanillaPacket(
+                            new PacketSyncSpawners(visibleTo(copy, s -> s.team, k)), NetworkDirection.PLAY_TO_CLIENT));
+            p.connection.send(vp);
+            spawnersSent.put(p, now);
+        }
+    }
+
+    private static byte[] spawnerBytes(List<WarfareWorldData.SpawnerInfo> visible) {
+        net.minecraft.network.FriendlyByteBuf buf =
+                new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+        try {
+            PacketSyncSpawners.encode(new PacketSyncSpawners(visible), buf);
+            byte[] out = new byte[buf.readableBytes()];
+            buf.readBytes(out);
+            return out;
+        } finally {
+            buf.release();
+        }
     }
 
     public static void syncSquadsTo(ServerPlayer player, List<WarfareWorldData.Squad> squads) {

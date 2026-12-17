@@ -26,6 +26,8 @@ public final class PipScopeSettings {
 
     /** Частота обновления картинки в линзе: как игра или ограничение кадров в секунду. */
     private static final List<String> FPS_OPTIONS = List.of("game", "120", "60", "30");
+    /** Частота линзы от бедра при выборе «как игра» (ключ {@code hipMaxFps} мода прицелов). */
+    private static final int HIP_DEFAULT_FPS = 30;
 
     /** Группы эффектов стекла: одна настройка игроку — несколько ключей конфига мода. */
     private static final List<String> EDGE_KEYS =
@@ -141,7 +143,9 @@ public final class PipScopeSettings {
         set(spec, "eyeboxEffect", softEdge.get());
         set(spec, "performance.pipResolution", Math.round(quality.get() * 100F));
         set(spec, "performance.pipMaxFps", maxFps);
-        set(spec, "performance.hipMaxFps", maxFps);
+        // от бедра «как игра» — 30 к/с: линза маленькая, второй проход мира каждый кадр ради неё дорог; явный
+        // предел игрока — как есть. Прицеливание (pipMaxFps) — каждый кадр (30 давало рваную картинку)
+        set(spec, "performance.hipMaxFps", maxFps == 0 ? HIP_DEFAULT_FPS : maxFps);
     }
 
     private static ForgeConfigSpec spec() {

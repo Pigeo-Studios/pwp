@@ -127,6 +127,9 @@ public final class PlayerLifecycleEvents {
                 WarfareData.of(player).remove(WarfareKeys.PENDING_KIT);
             }
             KitUtil.syncMyKit(player);
+            // вошедшему — сразу (состояние матча до отрядов и подготовки), остальным (счёт игроков, киты) —
+            // склеенным пакетом в конце тика: десять входов за тик — одна рассылка, а не десять
+            MatchSyncBatch.sendNow(player, data);
             sendSyncPacket(level, data);
             PacketHandler.syncSquadsTo(player, data.squadRegistry.squads);
             PacketHandler.syncDowned(player, false);
