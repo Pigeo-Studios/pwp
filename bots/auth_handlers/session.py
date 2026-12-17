@@ -37,7 +37,7 @@ TEXT_STATES = {State.REG_NICK, State.REG_OWN, State.REG_REPEAT, State.NEW_OWN, S
 SECRET_STATES = {State.REG_OWN, State.REG_REPEAT, State.NEW_OWN, State.NEW_REPEAT, State.LEGACY_PASS}
 ADMIN_STATES = {State.ADMIN, State.ADMIN_SEARCH, State.ADMIN_BAN_REASON, State.ADMIN_BROADCAST,
                 State.ADMIN_BROADCAST_PREVIEW}
-_PERSIST = ("state", "panel_id", "reg_nick", "legacy_login", "stolen", "updated")
+_PERSIST = ("state", "panel_id", "reg_nick", "legacy_login", "stolen", "updated", "picked_uuid")
 
 
 class UserSession:
@@ -56,6 +56,9 @@ class UserSession:
         self.role = "user"
         self.twofa_enabled = False
         self.authorized = False
+        # на Telegram владельца/админа бывает несколько аккаунтов (core TelegramShare): выбранный в карточке и список
+        self.picked_uuid = ""
+        self.accounts = []  # [{uuid, nickname}] — только когда их больше одного
         # админ-экран
         self.admin_uuid = ""
         self.admin_broadcast = ""
@@ -93,6 +96,7 @@ class UserSession:
         self.legacy_login = str(d.get("legacy_login") or "")
         self.stolen = bool(d.get("stolen"))
         self.updated = float(d.get("updated") or 0)
+        self.picked_uuid = str(d.get("picked_uuid") or "")
         # пароль после перезапуска потерян — просим ввести заново, а не «повторить» пустоту
         if self.state == State.REG_REPEAT:
             self.state = State.REG_OWN

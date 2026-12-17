@@ -100,7 +100,10 @@ async def profile_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         await _reply(update, "Напишите ник: /profile Ivan_Medic")
         return
     if nick is None:  # свой профиль — если аккаунт зарегистрирован через этого бота
-        me = await _api_get(f"/api/v1/auth/profile-by-tg?telegram_id={update.effective_user.id}")
+        from auth_handlers.session import get_session  # аккаунт, выбранный в карточке (альты владельца)
+        picked = get_session(update.effective_user.id).picked_uuid
+        me = await _api_get(f"/api/v1/auth/profile-by-tg?telegram_id={update.effective_user.id}"
+                            + (f"&uuid={_quote(picked)}" if picked else ""))
         nick = ((me or {}).get("data") or {}).get("nickname") if me and me.get("success") else None
         if not nick:
             await _reply(update, "Напишите ник: /profile Ivan_Medic\nСвой профиль без ника — после регистрации: /start")

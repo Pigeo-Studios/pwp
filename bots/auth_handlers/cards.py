@@ -21,6 +21,7 @@ LINKS = "go:links"
 RULES = "go:rules"
 PRIVACY = "go:privacy"
 LEGACY = "go:legacy"
+SWITCH = "go:switch"  # следующий аккаунт на этом Telegram (альты владельца/админов)
 ADMIN = "screen:admin"
 CANCEL = "nav:cancel"
 PW_DELETE = "pw:del"
@@ -174,7 +175,7 @@ def profile_summary(p):
     return " · ".join(parts)
 
 
-def menu(nick, summary="", online=None, is_admin=False):
+def menu(nick, summary="", online=None, is_admin=False, switch_to=None):
     text = f"👤 <b>{e(nick)}</b>\n"
     if summary:
         text += f"{summary}\n"
@@ -184,6 +185,8 @@ def menu(nick, summary="", online=None, is_admin=False):
             [("🟢 Онлайн", ONLINE), ("🎯 Задания", QUESTS)],
             [("🔔 Уведомления", NOTIFY), ("🔐 Пароль и вход", ACCESS)],
             [("🔗 Ссылки и правила", LINKS)]]
+    if switch_to:
+        rows.append([(f"🔁 Сменить аккаунт → {switch_to}", SWITCH)])
     if is_admin:
         rows.append([("⚙️ Админ", ADMIN)])
     return text, rows

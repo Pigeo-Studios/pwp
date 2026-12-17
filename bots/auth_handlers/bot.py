@@ -33,15 +33,22 @@ async def public(path):
 
 
 async def load_account(session):
-    """Аккаунт по Telegram из core; False — не привязан (или core молчит)."""
-    r = await api_get(f"/api/v1/auth/profile-by-tg?telegram_id={session.uid}")
+    """Аккаунт по Telegram из core; False — не привязан (или core молчит).
+
+    На Telegram владельца/админа бывает несколько аккаунтов: берётся выбранный кнопкой «Сменить аккаунт»
+    (`picked_uuid`), иначе core отдаёт главный."""
+    from urllib.parse import quote
+    pick = f"&uuid={quote(session.picked_uuid)}" if session.picked_uuid else ""
+    r = await api_get(f"/api/v1/auth/profile-by-tg?telegram_id={session.uid}{pick}")
     d = r.get("data") if r.get("success") else None
     if not d:
         session.authorized = False
         session.uuid = session.nickname = ""
         session.role = "user"
+        session.accounts = []
         return False
     session.authorized = True
+    session.accounts = [a for a in (d.get("accounts") or []) if a.get("uuid")]
     session.uuid = d.get("uuid", "")
     session.nickname = d.get("nickname") or d.get("login") or ""
     session.role = d.get("role", "user")
@@ -61,7 +68,17 @@ async def home_card(session):
         return cards.welcome(online)
     from urllib.parse import quote
     prof = await public(f"/api/v1/public/player/{quote(session.nickname)}") if session.nickname else None
-    return cards.menu(session.nickname, cards.profile_summary(await _with_quests(session, prof)), online, is_admin(session))
+    return cards.menu(session.nickname, cards.profile_summary(await _with_quests(session, prof)), online, is_admin(session),
+                      switch_to=(next_account(session) or {}).get("nickname"))
+
+
+def next_account(session):
+    """Следующий аккаунт на этом Telegram (по кругу) или None, если он один."""
+    accs = session.accounts
+    if len(accs) < 2:
+        return None
+    i = next((k for k, a in enumerate(accs) if a.get("uuid") == session.uuid), -1)
+    return accs[(i + 1) % len(accs)]
 
 
 async def _my_quests(session):
@@ -242,6 +259,13 @@ async def _callback(update, ctx, session, q):
 
     if data in (NAV_HOME, NAV_CANCEL, NAV_BACK, cards.HOME):
         session.reset()
+        return await show(session, ctx, await home_card(session), msg=msg)
+
+    if data == cards.SWITCH:
+        session.reset()
+        nxt = next_account(session)
+        if nxt:
+            session.picked_uuid = nxt["uuid"]
         return await show(session, ctx, await home_card(session), msg=msg)
 
     if data == cards.CREATE:
@@ -486,7 +510,8 @@ async def _register(session, ctx, password, generated, msg=None):
 async def _set_password(session, ctx, password, generated, msg=None):
     stolen = session.stolen
     r = await api_call("/api/v1/auth/tg/set-password",
-                       {"telegramId": session.uid, "newPassword": password, "revokeSessions": stolen})
+                       {"telegramId": session.uid, "uuid": session.uuid or session.picked_uuid, "newPassword": password,
+                        "revokeSessions": stolen})
     if not r.get("success"):
         session.state = State.NEW_OWN
         return await show(session, ctx, cards.own_password(error=rules.translate_error(r.get("error")),

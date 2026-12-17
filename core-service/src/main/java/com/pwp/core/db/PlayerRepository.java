@@ -271,16 +271,46 @@ public class PlayerRepository {
 
     // ── Account methods ──────────────────────────────
 
+    /** Главный аккаунт на Telegram ({@link com.pwp.api.security.TelegramShare#pick}); на Telegram их бывает несколько. */
     public static Player findByTelegramId(long telegramId) throws SQLException {
-        String sql = "SELECT * FROM players WHERE telegram_id = ?";
+        return findByTelegramId(telegramId, null);
+    }
+
+    /** {@code wantedUuid}, если он привязан к этому Telegram, иначе главный аккаунт; ничего — null. */
+    public static Player findByTelegramId(long telegramId, String wantedUuid) throws SQLException {
+        List<Player> all = findAllByTelegramId(telegramId);
+        List<com.pwp.api.security.TelegramShare.Account> accs = new ArrayList<>();
+        for (Player p : all) accs.add(new com.pwp.api.security.TelegramShare.Account(p.uuid, p.role));
+        var chosen = com.pwp.api.security.TelegramShare.pick(accs, wantedUuid);
+        if (chosen == null) return null;
+        for (Player p : all) if (p.uuid.equals(chosen.uuid())) return p;
+        return null;
+    }
+
+    /** Все аккаунты на Telegram — по дате регистрации (обычно один; альты — только у владельца/админов). */
+    public static List<Player> findAllByTelegramId(long telegramId) throws SQLException {
+        String sql = "SELECT * FROM players WHERE telegram_id = ? ORDER BY first_join, uuid";
+        List<Player> list = new ArrayList<>();
         try (Connection c = DatabaseManager.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setLong(1, telegramId);
             try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) return mapPlayer(rs);
+                while (rs.next()) list.add(mapPlayer(rs));
             }
         }
-        return null;
+        return list;
+    }
+
+    /**
+     * Можно ли привязать Telegram к {@code pl}: свободен, уже его или на нём владелец/админ ({@link
+     * com.pwp.api.security.TelegramShare#canLink}).
+     */
+    public static boolean canLinkTelegram(Player pl, long telegramId) throws SQLException {
+        List<com.pwp.api.security.TelegramShare.Account> others = new ArrayList<>();
+        for (Player p : findAllByTelegramId(telegramId)) {
+            if (!p.uuid.equals(pl.uuid)) others.add(new com.pwp.api.security.TelegramShare.Account(p.uuid, p.role));
+        }
+        return com.pwp.api.security.TelegramShare.canLink(others, pl.role);
     }
 
     public static Player findByLogin(String login) throws SQLException {
@@ -1122,7 +1152,6 @@ public class PlayerRepository {
         p.firstJoin = rs.getString("first_join");
         p.lastJoin = rs.getString("last_join");
         p.lastIp = rs.getString("last_ip");
-        p.donateTier = rs.getString("donate_tier");
         p.role = rs.getString("role");
         p.isBanned = rs.getBoolean("is_banned");
         p.banReason = rs.getString("ban_reason");
