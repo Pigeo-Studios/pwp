@@ -257,6 +257,9 @@ public class PWPLobbyScreen extends Screen {
 
     @Override
     public boolean keyPressed(int key, int scan, int mod) {
+        // клавиши вкладки (цифры 1–9 в голосовании) — если не печатаем в поле ввода
+        if (!(getFocused() instanceof net.minecraft.client.gui.components.EditBox) && view().keyPressed(key, scan, mod))
+            return true;
         // та же клавиша «Меню лобби» закрывает экран (если не печатаем в поле ввода)
         if (!preview
                 && com.pwp.coreclient.lobby.LobbyHud.LOBBY_KEY.matches(key, scan)

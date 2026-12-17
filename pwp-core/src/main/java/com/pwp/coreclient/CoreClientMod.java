@@ -38,6 +38,8 @@ public class CoreClientMod {
             com.pwp.coreclient.hints.CoreHints.register();
             // «Меню PWP» (этап 11): одно место для всех экранов
             com.pwp.coreclient.hub.CoreHubEntries.register();
+            // клавиша «Меню PWP» (по умолчанию не назначена)
+            com.pwp.coreclient.hub.HubKey.init(FMLJavaModLoadingContext.get().getModEventBus());
             // обращения: тосты о новых и об ответах, данные экрана «Сообщество»
             com.pwp.coreclient.gui.screens.TicketNotices.init();
             // этапы 5–7 беты: кэш заданий/уровня, прогресс после матча, ответ «Баг или идея»

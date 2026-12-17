@@ -23,7 +23,6 @@ import com.pwp.coreclient.progress.ProgressClient;
 import com.pwp.coreclient.ui.UIBackdrop;
 import com.pwp.coreclient.ui.UIButton;
 import com.pwp.coreclient.ui.UIDraw;
-import com.pwp.coreclient.ui.UIIcon;
 import com.pwp.coreclient.ui.UILayer;
 import com.pwp.coreclient.ui.UIMath;
 import com.pwp.coreclient.ui.UIScrollArea;
@@ -274,8 +273,9 @@ public class VictoryScreen extends Screen {
         int countdownW = font.width(Component.translatable("pwp_ui_game.victory.lobby_in", "0:00")) + 2;
         int verdictW = font.width(verdictText());
         int myScoreW = font.width(Component.translatable("pwp_ui_game.victory.my_score", "0000")) + 2;
+        // вместо значка — рамка клавиши Enter (UIButton.keyHint)
         int continueW = font.width(Component.translatable("gui.pwpwarfare.victory.continue"))
-                + Spacing.ICON_SIZE
+                + com.pwp.coreclient.ui.hud.HudPrompt.keyWidth(font, enterKey())
                 + 4 * Spacing.SM;
         return VictoryLayout.compute(
                 width,
@@ -307,7 +307,7 @@ public class VictoryScreen extends Screen {
         continueButton =
                 layer.add(new UIButton(Component.translatable("gui.pwpwarfare.victory.continue"), this::onContinue)
                         .style(UIButton.Style.ACCENT)
-                        .icon(UIIcon.PLAY));
+                        .keyHint(enterKey()));
         continueButton.tooltip(new UITooltip.Content(
                 Component.translatable("gui.pwpwarfare.victory.continue"),
                 List.of(Component.translatable("pwp_ui_game.victory.continue_tip"))));
@@ -574,6 +574,12 @@ public class VictoryScreen extends Screen {
 
     private boolean stuck() {
         return System.currentTimeMillis() > deadline() + STUCK_GRACE_MS;
+    }
+
+    /** Подпись клавиши Enter на кнопке «В лобби» — через KeyNames, как у переназначаемых. */
+    private static Component enterKey() {
+        return com.pwp.coreclient.ui.KeyNames.of(
+                com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM.getOrCreate(GLFW.GLFW_KEY_ENTER));
     }
 
     private void onContinue() {
@@ -1096,7 +1102,12 @@ public class VictoryScreen extends Screen {
             reel.skip();
             return true;
         }
-        // Esc — как «Продолжить»: не в пустой мир, а «Возвращаемся в лобби…»
+        // Enter — главное действие «В лобби» (как кнопка: пока она недоступна или идёт возврат — ничего)
+        if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
+            if (continueButton != null && (leaving ? stuck() : continueButton.isEnabled())) onContinue();
+            return true;
+        }
+        // Esc — как «В лобби»: не в пустой мир, а «Возвращаемся в лобби…»
         if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
             if (leaving && stuck()) super.onClose();
             else leaving = true;

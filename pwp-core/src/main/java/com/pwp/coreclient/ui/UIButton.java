@@ -48,6 +48,9 @@ public class UIButton extends UIWidget {
     protected Style style = Style.PRIMARY;
     protected Runnable onPress;
     protected UIIcon icon;
+    /** Рамка клавиши перед подписью («[Enter] В лобби»), null — нет; см. {@link #keyHint}. */
+    protected Component keyHint;
+
     protected Align align = Align.CENTER;
     protected boolean selected;
     protected boolean pressed;
@@ -97,6 +100,20 @@ public class UIButton extends UIWidget {
         return this;
     }
 
+    /**
+     * Клавиша кнопки — рамка клавиши ({@code HudPrompt.key}) перед подписью вместо значка. Подпись клавиши — только
+     * {@link KeyNames#of}; null — убрать.
+     */
+    public UIButton keyHint(Component key) {
+        this.keyHint = key;
+        return this;
+    }
+
+    /** Ширина места под рамку клавиши с отступом до подписи (0 — клавиши нет). */
+    private int keyBlock() {
+        return keyHint == null ? 0 : com.pwp.coreclient.ui.hud.HudPrompt.keyWidth(font(), keyHint) + Spacing.SM;
+    }
+
     /** START — подпись слева (меню), CENTER — по центру. */
     public UIButton align(Align align) {
         this.align = align == Align.END ? Align.END : (align == Align.START ? Align.START : Align.CENTER);
@@ -142,7 +159,8 @@ public class UIButton extends UIWidget {
         int w = font().width(label)
                 + Styles.Control.SQUAD_BUTTON_PAD
                 + (align == Align.CENTER ? 0 : Spacing.ACCENT_BAR_SELECTED);
-        if (icon != null) w += Spacing.ICON_SIZE + Spacing.SM;
+        if (keyHint != null) w += keyBlock();
+        else if (icon != null) w += Spacing.ICON_SIZE + Spacing.SM;
         return w;
     }
 
@@ -184,7 +202,8 @@ public class UIButton extends UIWidget {
     /** Ширина «по контенту»: иконка + подпись + поля. */
     public int preferredWidth() {
         int w = font().width(label) + 2 * Spacing.MD + Spacing.ACCENT_BAR_SELECTED;
-        if (icon != null) w += Spacing.ICON_SIZE + Spacing.SM;
+        if (keyHint != null) w += keyBlock();
+        else if (icon != null) w += Spacing.ICON_SIZE + Spacing.SM;
         return w;
     }
 
@@ -432,6 +451,10 @@ public class UIButton extends UIWidget {
      * уступает ей место (раньше на GUI 3 оставалась иконка и «Исключ…»).
      */
     protected void renderContent(GuiGraphics g, int textColor) {
+        if (keyHint != null) {
+            renderKeyContent(g, textColor);
+            return;
+        }
         var font = font();
         int pad = Spacing.SM + (align == Align.CENTER ? 0 : Spacing.ACCENT_BAR_SELECTED);
         Rect inner = bounds().inset(pad, 0, Spacing.SM, 0).translate(0, contentShift);
@@ -480,6 +503,28 @@ public class UIButton extends UIWidget {
         }
         // тень — только у прежних стилей; «как Squad» на панели текст без тени (свод, раздел 3)
         UIDraw.text(g, font, shown, startX + iconBlock, textY, textColor, style != Style.ACCENT && !squadStyle());
+    }
+
+    /** Содержимое с клавишей: рамка клавиши + подпись одной строкой (с «…»), блок по выравниванию. */
+    private void renderKeyContent(GuiGraphics g, int textColor) {
+        var font = font();
+        int pad = Spacing.SM + (align == Align.CENTER ? 0 : Spacing.ACCENT_BAR_SELECTED);
+        Rect inner = bounds().inset(pad, 0, Spacing.SM, 0).translate(0, contentShift);
+        int capW = com.pwp.coreclient.ui.hud.HudPrompt.keyWidth(font, keyHint);
+        int block = capW + Spacing.SM;
+        // подпись не влезает вместе с клавишей — клавиша уступает место (смысл подписи важнее)
+        boolean showKey = label == null || font.width(label) + block <= inner.w();
+        int keyW = showKey ? block : 0;
+        Component shown = label == null ? Component.empty() : UIDraw.ellipsize(font, label, inner.w() - keyW);
+        labelCut = label != null && font.width(label) > inner.w() - keyW;
+        int startX = inner.x() + align.offset(inner.w(), keyW + font.width(shown));
+        if (showKey) {
+            int s = com.pwp.coreclient.ui.hud.HudTheme.PROMPT_KEY;
+            com.pwp.coreclient.ui.hud.HudPrompt.key(
+                    g, font, startX, inner.y() + (height - s) / 2, keyHint, enabled, opacity);
+        }
+        int textY = inner.y() + (height - font.lineHeight) / 2 + 1;
+        UIDraw.text(g, font, shown, startX + keyW, textY, textColor, style != Style.ACCENT && !squadStyle());
     }
 
     @Override

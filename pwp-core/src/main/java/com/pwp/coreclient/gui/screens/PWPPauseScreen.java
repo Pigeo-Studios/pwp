@@ -83,11 +83,16 @@ public class PWPPauseScreen extends Screen {
                 .style(UIButton.Style.ACCENT)
                 .icon(UIIcon.PLAY));
         // всё остальное — одно место: «Меню PWP» (этап 11; раньше здесь было 11 кнопок)
-        buttons.add(new UIButton(
+        UIButton hub = new UIButton(
                         Component.translatable("pwp_core.pause.hub"),
                         () -> mc.setScreen(preview ? PWPHubScreen.preview() : new PWPHubScreen(this)))
                 .style(UIButton.Style.DARK)
-                .icon(UIIcon.MODS));
+                .icon(UIIcon.MODS);
+        // назначил клавишу «Меню PWP» — она на кнопке вместо значка
+        if (!com.pwp.coreclient.hub.HubKey.KEY.isUnbound()) {
+            hub.keyHint(com.pwp.coreclient.ui.KeyNames.of(com.pwp.coreclient.hub.HubKey.KEY));
+        }
+        buttons.add(hub);
         // только на лобби-сервере (пришёл LobbyStatePacket): меню голосования/матчей — самое частое действие
         if (!preview && com.pwp.coreclient.lobby.LobbyHud.isOnLobby()) {
             buttons.add(new UIButton(Component.translatable("pwp_core.pause.lobby"), () -> {

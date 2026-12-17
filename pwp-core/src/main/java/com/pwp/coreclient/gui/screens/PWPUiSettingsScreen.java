@@ -116,7 +116,9 @@ public class PWPUiSettingsScreen extends Screen {
         // действия снизу
         int aw = Math.min(Spacing.SETTING_ACTION_MAX_W, (actions.w() - 3 * pad) / 4);
         Rect[] a = Flow.row(actions, pad, Flow.Justify.START, aw, aw, Flow.flex(1), aw, aw);
-        layer.add(new UIButton(Component.translatable("pwp_core.ui_settings.reset_category"), this::resetCategory)
+        layer.add(new UIButton(
+                                Component.translatable("pwp_core.ui_settings.reset_category"),
+                                this::confirmResetCategory)
                         .style(UIButton.Style.DARK)
                         .icon(UIIcon.BACK))
                 .setBounds(a[0]);
@@ -229,6 +231,24 @@ public class PWPUiSettingsScreen extends Screen {
 
     private void resetCategory() {
         if (!categories.isEmpty()) UiSettings.resetCategory(categories.get(selected));
+    }
+
+    /** Сброс раздела — с подтверждением, как «Сбросить всё»; некритично — Enter подтверждает. */
+    private void confirmResetCategory() {
+        if (categories.isEmpty()) return;
+        Component name = Component.translatable(categories.get(selected).titleKey());
+        layer.showModal(
+                new UIModal(
+                                Component.translatable("pwp_core.ui_settings.reset_category"),
+                                Component.translatable("pwp_core.ui_settings.reset_category.confirm", name))
+                        .button(Component.translatable("pwp_core.ui.cancel"), UIButton.Style.DARK, null)
+                        .button(
+                                Component.translatable("pwp_core.ui_settings.reset_category"),
+                                UIButton.Style.ACCENT,
+                                this::resetCategory)
+                        .enterConfirms(true),
+                width,
+                height);
     }
 
     private void confirmResetAll() {

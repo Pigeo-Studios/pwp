@@ -33,6 +33,8 @@ public class PWPPartyScreen extends SocialScreen {
     private static final Logger LOG = LoggerFactory.getLogger(PWPPartyScreen.class);
     private static final int ROW_H = 16;
     private static final int POLL_TICKS = 100;
+    /** Окно подтверждения опасного действия (исключить, распустить) — как в {@code PWPClanScreen}. */
+    private static final long CONFIRM_MS = 3000;
 
     private final UITextField nick = new UITextField(Component.translatable("pwp_core.party.nick_hint"), 16);
     private final UITextField code = new UITextField(Component.translatable("pwp_core.party.code_hint"), 9);
@@ -44,6 +46,8 @@ public class PWPPartyScreen extends SocialScreen {
     private Rect rightHead = Rect.of(0, 0, 0, 0);
     private Rect emptyRect = Rect.of(0, 0, 0, 0);
     private int ticks;
+    private String confirmKey = "";
+    private long confirmUntil;
 
     public PWPPartyScreen(Screen parent) {
         this(parent, false);
@@ -75,6 +79,36 @@ public class PWPPartyScreen extends SocialScreen {
     public void added() {
         super.added();
         if (!preview) ClientParty.request();
+    }
+
+    /** Опасное действие — второй щелчок в течение 3 с (кнопка показывает «Ещё раз»), как в {@code PWPClanScreen}. */
+    private void confirm(String key, Runnable run) {
+        long now = net.minecraft.Util.getMillis();
+        if (key.equals(confirmKey) && now < confirmUntil) {
+            confirmUntil = 0;
+            confirmKey = "";
+            run.run();
+        } else {
+            confirmKey = key;
+            confirmUntil = now + CONFIRM_MS;
+            status(Component.translatable("pwp_core.clan.confirm_hint"), false);
+        }
+        rebuildWidgets();
+    }
+
+    private boolean confirming(String key) {
+        return key.equals(confirmKey) && net.minecraft.Util.getMillis() < confirmUntil;
+    }
+
+    @Override
+    public void tick() {
+        // окно подтверждения истекло — кнопка снова с обычной подписью
+        if (!confirmKey.isEmpty() && net.minecraft.Util.getMillis() >= confirmUntil) {
+            confirmKey = "";
+            // поле ввода с фокусом не сбивать пересборкой — подпись вернётся при следующей
+            if (!UITextField.hasFocus()) rebuildWidgets();
+        }
+        super.tick();
     }
 
     @Override
@@ -218,10 +252,21 @@ public class PWPPartyScreen extends SocialScreen {
                                     .icon(UIIcon.STAR),
                             a[0])
                     .setEnabled(other);
+            String kickKey = sel == null ? "kick" : "kick:" + sel.id();
             add(
-                            new UIButton(Component.translatable("pwp_core.party.kick"), () -> {
-                                        if (sel != null) send(new PartyData.Kick(sel.id()), "kick " + sel.name());
-                                    })
+                            new UIButton(
+                                            Component.translatable(
+                                                    confirming(kickKey)
+                                                            ? "pwp_core.clan.confirm"
+                                                            : "pwp_core.party.kick"),
+                                            () -> {
+                                                if (sel != null)
+                                                    confirm(
+                                                            kickKey,
+                                                            () -> send(
+                                                                    new PartyData.Kick(sel.id()),
+                                                                    "kick " + sel.name()));
+                                            })
                                     .style(UIButton.Style.DANGER)
                                     .icon(UIIcon.CLOSE),
                             a[1])
@@ -244,8 +289,9 @@ public class PWPPartyScreen extends SocialScreen {
         if (leader) {
             add(
                     new UIButton(
-                                    Component.translatable("pwp_core.party.disband"),
-                                    () -> send(new PartyData.Disband(), "disband"))
+                                    Component.translatable(
+                                            confirming("disband") ? "pwp_core.clan.confirm" : "pwp_core.party.disband"),
+                                    () -> confirm("disband", () -> send(new PartyData.Disband(), "disband")))
                             .style(UIButton.Style.DANGER),
                     b[1]);
         }
@@ -382,7 +428,13 @@ public class PWPPartyScreen extends SocialScreen {
         Font font = Minecraft.getInstance().font;
         if (!s.lobby() && !preview) {
             UIDraw.emptyState(
-                    g, font, emptyRect, UIIcon.PROFILE, Component.translatable("pwp_core.party.only_lobby"), null, 1F);
+                    g,
+                    font,
+                    emptyRect,
+                    UIIcon.PROFILE,
+                    Component.translatable("pwp_core.party.only_lobby"),
+                    Component.translatable("pwp_core.party.only_lobby_how"),
+                    1F);
             return;
         }
         if (s.hasInvite()) {

@@ -23,6 +23,9 @@ public class UIModal extends UIWidget {
     private final List<UIButton> buttons = new ArrayList<>();
     private final UIAnim open = new UIAnim(0F, Animations.DURATION_NORMAL, UIAnim.EASE_OUT_CUBIC);
     private Runnable onClose;
+    /** Enter жмёт последнюю (главную, справа) кнопку; по умолчанию выключено — разрушительное Enter не подтверждает. */
+    private boolean enterConfirms;
+
     private int screenW;
     private int screenH;
 
@@ -43,6 +46,15 @@ public class UIModal extends UIWidget {
         return this;
     }
 
+    /**
+     * Enter подтверждает — жмёт последнюю добавленную кнопку (действие справа), на ней рамка клавиши. Только для
+     * некритичных подтверждений (сброс настроек); удаление, выход, наказание — без этого флага.
+     */
+    public UIModal enterConfirms(boolean on) {
+        this.enterConfirms = on;
+        return this;
+    }
+
     public UIModal onClose(Runnable onClose) {
         this.onClose = onClose;
         return this;
@@ -59,6 +71,11 @@ public class UIModal extends UIWidget {
                 + lines.size() * (font().lineHeight + Spacing.XXS)
                 + Spacing.BUTTON_HEIGHT;
         setBounds((screenW - w) / 2, (screenH - h) / 2, w, h);
+        if (enterConfirms && !buttons.isEmpty()) {
+            buttons.get(buttons.size() - 1)
+                    .keyHint(KeyNames.of(
+                            com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM.getOrCreate(GLFW.GLFW_KEY_ENTER)));
+        }
         layoutButtons();
         open.snap(0F);
         open.to(1F);
@@ -75,7 +92,11 @@ public class UIModal extends UIWidget {
         int[] ws = new int[n];
         int sum = 0;
         for (int i = 0; i < n; i++) {
-            ws[i] = Math.max(Spacing.BUTTON_WIDTH, font().width(buttons.get(i).label()) + 2 * Spacing.LG);
+            UIButton b = buttons.get(i);
+            int key = b.keyHint == null
+                    ? 0
+                    : com.pwp.coreclient.ui.hud.HudPrompt.keyWidth(font(), b.keyHint) + Spacing.SM;
+            ws[i] = Math.max(Spacing.BUTTON_WIDTH, font().width(b.label()) + 2 * Spacing.LG + key);
             sum += ws[i];
         }
         int room = Math.max(n, avail - gap * (n - 1));
@@ -136,6 +157,15 @@ public class UIModal extends UIWidget {
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (!visible) return false;
         if (keyCode == GLFW.GLFW_KEY_ESCAPE) close();
+        else if (enterConfirms
+                && (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER)
+                && !buttons.isEmpty()) {
+            UIButton main = buttons.get(buttons.size() - 1);
+            if (main.isEnabled() && main.onPress != null) {
+                UISound.click();
+                main.onPress.run();
+            }
+        }
         return true;
     }
 }
