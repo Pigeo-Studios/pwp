@@ -58,6 +58,7 @@ public final class VehiclePadService {
             boolean occupied = !loaded || (!isAlive && occupied(level, pad));
             PadTimer.Action a = pad.timer.step(now, active, isAlive, occupied, pad.initialSec, pad.respawnSec);
             if (a == PadTimer.Action.SPAWN) {
+                clearWrecks(level, pad); // новая машина не встаёт в остов (он площадку не занимает)
                 Entity spawned = VehicleSpawning.spawn(
                         level, pad.pos, pad.yaw, pad.vehicleId, pad.inventory::get, pad.category, pad.skin);
                 pad.timer.spawned(); // не вышло (нет сущности) — повтор по таймеру респавна, лог в VehicleSpawning
@@ -69,23 +70,46 @@ public final class VehiclePadService {
 
     /** На площадке техника или живой игрок (не наблюдатель) — выезд ждёт. */
     static boolean occupied(ServerLevel level, VehiclePad pad) {
+        List<Entity> found = level.getEntities((Entity) null, padBox(pad), VehiclePadService::blocksPad);
+        return !found.isEmpty();
+    }
+
+    /** Остовы на площадке перед выставлением — убрать без последствий боя (потеря уже учтена). */
+    private static void clearWrecks(ServerLevel level, VehiclePad pad) {
+        List<Entity> wrecks = level.getEntities(
+                (Entity) null,
+                padBox(pad),
+                e -> e.isAlive()
+                        && (com.pigeostudios.pwp.warfare.events.VehicleLossEvents.isWreck(e)
+                                || e instanceof com.atsuishio.superbwarfare.entity.vehicle.TurretWreckEntity));
+        for (Entity wreck : wrecks) {
+            wreck.ejectPassengers();
+            VehicleActionService.removeQuietly(wreck);
+        }
+    }
+
+    private static AABB padBox(VehiclePad pad) {
         int h = pad.size.half;
-        AABB box = new AABB(
+        return new AABB(
                 pad.pos.getX() + 0.5 - h,
                 pad.pos.getY(),
                 pad.pos.getZ() + 0.5 - h,
                 pad.pos.getX() + 0.5 + h,
                 pad.pos.getY() + 1 + pad.size.height,
                 pad.pos.getZ() + 0.5 + h);
-        List<Entity> found = level.getEntities((Entity) null, box, VehiclePadService::blocksPad);
-        return !found.isEmpty();
     }
 
-    /** Занимают площадку игроки (не творческий/наблюдатель) и техника (MISC: машины, лодки); мобы и предметы — нет. */
+    /**
+     * Занимают площадку игроки (не творческий/наблюдатель) и техника (MISC: машины, лодки); мобы и предметы — нет.
+     * Остов SBW (и отлетевшая башня) — не препятствие: он жив как сущность, но перед выставлением его убирает
+     * {@link #clearWrecks}, а без выставления — {@code VehicleLossEvents.settleWrecks} через минуту.
+     */
     private static boolean blocksPad(Entity e) {
         if (!e.isAlive() || e.isSpectator()) return false;
         if (e instanceof Player p) return !p.isCreative();
         if (e.getType().getCategory() != MobCategory.MISC) return false;
+        if (com.pigeostudios.pwp.warfare.events.VehicleLossEvents.isWreck(e)
+                || e instanceof com.atsuishio.superbwarfare.entity.vehicle.TurretWreckEntity) return false;
         return !(e instanceof ItemEntity
                 || e instanceof ExperienceOrb
                 || e instanceof Projectile

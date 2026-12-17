@@ -151,13 +151,16 @@ public class HubBlock extends BaseEntityBlock {
                         hub.getTeam(),
                         Component.translatable("pwpwarfare.msg.fob.structures_lost", lost),
                         ChatFormatting.YELLOW);
+            // штраф и конец матча — только в идущем бою: снос рации до старта, после конца или при сбросе мира
+            // тикеты не трогает
+            boolean battle = data.match.isGameStarted && data.match.blueTickets > 0 && data.match.redTickets > 0;
             if ((Boolean) state.getValue(CONSTRUCTED)) {
                 String hubTeam = hub.getTeam();
                 if (!hub.wasDismantled && !hubTeam.equals("NEUTRAL")) {
                     // врагу, разрушившему ФОБ, — только «+XP» (тикеты ему не видны)
                     com.pigeostudios.pwp.warfare.stats.MatchStatsTracker.get()
                             .recordStructureKilled(serverLevel, pos, hubTeam, true);
-                    int penalty = data.match.ticketCost(WarfareConfig.FOB_DESTROY_PENALTY.get());
+                    int penalty = battle ? data.match.ticketCost(WarfareConfig.FOB_DESTROY_PENALTY.get()) : 0;
                     if (penalty > 0 && hubTeam.equalsIgnoreCase("BLUE")) {
                         data.match.blueTickets = Math.max(0, data.match.blueTickets - penalty);
                         tellTeam(
@@ -177,7 +180,7 @@ public class HubBlock extends BaseEntityBlock {
             }
 
             GameLogicEvents.checkSirenManual(serverLevel, data);
-            GameLogicEvents.checkGameOver(serverLevel, data);
+            if (battle) GameLogicEvents.checkGameOver(serverLevel, data);
             data.setDirty();
             PacketHandler.sendToAllClients(serverLevel, data);
         }

@@ -110,6 +110,12 @@ public abstract class AddonDroneEntity extends DroneEntity {
     @Nullable
     private UUID cachedControllerUuid;
 
+    /** Сколько тиков подряд оператора нет в мире или он мёртв (связь держится {@link #OPERATOR_ABSENT_TICKS}). */
+    private int operatorAbsentTicks;
+
+    /** Оператор вышел/умер дольше этого — дрон теряет связь и свободен для другого оператора. */
+    private static final int OPERATOR_ABSENT_TICKS = 100;
+
     protected AddonDroneEntity(@NotNull EntityType<? extends DroneEntity> type, @NotNull Level level) {
         super(type, level);
         this.entityData.define(OPERATOR_POS_X, 0.0F);
@@ -473,6 +479,8 @@ public abstract class AddonDroneEntity extends DroneEntity {
         super.baseTick();
         if (!(level() instanceof ServerLevel server)) return;
         ServerPlayer controller = controllerPlayer(server);
+        if (dropAbsentOperator(server, controller)) return;
+        if (!isPlayerId(entityData.get(DroneEntity.CONTROLLER))) controller = null; // привязку только что сняли
         if (controller != null) {
             ItemStack held = controller.getMainHandItem();
             CompoundTag tag = held.getTag();
@@ -502,6 +510,33 @@ public abstract class AddonDroneEntity extends DroneEntity {
             }
         }
         updateOperatorPosition();
+    }
+
+    /**
+     * Оператор вышел из сети или мёртв дольше {@link #OPERATOR_ABSENT_TICKS}: иначе CONTROLLER остаётся, дрон летит по
+     * последним вводам, держит чанки и другой оператор его не возьмёт. В воздухе — обычный обрыв связи (падение),
+     * на земле — только снять привязку (FPV при обрыве на земле взорвался бы). Живой оператор с монитором в кармане
+     * связь держит, как в SBW. {@code true} — дрон обработал обрыв и тик дальше не нужен.
+     */
+    private boolean dropAbsentOperator(ServerLevel server, @Nullable ServerPlayer controller) {
+        if (!isPlayerId(entityData.get(DroneEntity.CONTROLLER)) || (controller != null && controller.isAlive())) {
+            operatorAbsentTicks = 0;
+            return false;
+        }
+        if (++operatorAbsentTicks < OPERATOR_ABSENT_TICKS) return false;
+        operatorAbsentTicks = 0;
+        if (!onGround()) {
+            entityData.set(SIGNAL_LOST, true);
+            return enterSignalLostState(null);
+        }
+        resetControlInputs();
+        entityData.set(DroneEntity.LINKED, false);
+        entityData.set(DroneEntity.CONTROLLER, "none");
+        controlSession = null;
+        operatorPosition = null;
+        updateOperatorPosition();
+        unlinkAllLinkedMonitors(server);
+        return false;
     }
 
     // ---- полёт ----

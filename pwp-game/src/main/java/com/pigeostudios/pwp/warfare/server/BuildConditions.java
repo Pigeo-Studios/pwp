@@ -28,7 +28,7 @@ public final class BuildConditions {
         return new StructureRules.Facts(inEnemyMain(level, pos, team), countNearFob(level, pos, team, s), creative);
     }
 
-    static boolean inEnemyMain(ServerLevel level, BlockPos pos, String team) {
+    public static boolean inEnemyMain(ServerLevel level, BlockPos pos, String team) {
         Vec3 c = Vec3.atCenterOf(pos);
         for (WarfareWorldData.MainProtectionZone z : WarfareWorldData.get(level).structures.mainZones) {
             if (!z.team.equalsIgnoreCase(team) && z.isInside(c)) return true;
@@ -59,25 +59,27 @@ public final class BuildConditions {
         BlockPos center = fobCenter(level, pos, team, radius);
         double r2 = (double) radius * radius;
         return switch (s) {
+                // вражеская станция рядом лимит своей команды не занимает
             case VEHICLE_STATION -> (int) WarfareWorldData.get(level).structures.vehicleStations.stream()
                     .filter(v -> v.pos != null && v.pos.distSqr(center) <= r2)
+                    .filter(v -> sameTeamOrNone(v.team, team))
                     .count();
             case HAB -> (int) WarfareWorldData.get(level).structures.habs.stream()
                     .filter(h -> h.pos != null && h.team != null && h.team.equalsIgnoreCase(team))
                     .filter(h -> h.pos.distSqr(center) <= r2)
                     .count();
-            case MORTAR -> blocks(level, center, radius, ModBlocks.MORTAR_CONSTRUCTION_BE.get())
+            case MORTAR -> blocks(level, center, radius, team, ModBlocks.MORTAR_CONSTRUCTION_BE.get())
                     + entities(level, center, radius, team, "mortar");
-            case TOW -> blocks(level, center, radius, ModBlocks.TOW_CONSTRUCTION_BE.get())
+            case TOW -> blocks(level, center, radius, team, ModBlocks.TOW_CONSTRUCTION_BE.get())
                     + entities(level, center, radius, team, "tow");
-            case M2 -> blocks(level, center, radius, ModBlocks.M2_CONSTRUCTION_BE.get())
+            case M2 -> blocks(level, center, radius, team, ModBlocks.M2_CONSTRUCTION_BE.get())
                     + ownEntities(
                             level,
                             center,
                             radius,
                             team,
                             com.pigeostudios.pwp.warfare.entity.ModEntities.M2_BROWNING.get());
-            case AGS -> blocks(level, center, radius, ModBlocks.AGS_CONSTRUCTION_BE.get())
+            case AGS -> blocks(level, center, radius, team, ModBlocks.AGS_CONSTRUCTION_BE.get())
                     + ownEntities(
                             level, center, radius, team, com.pigeostudios.pwp.warfare.entity.ModEntities.AGS_30.get());
             case FCP_AGS, FCP_ATGM, FCP_MG -> fcpCount(level, center, radius, team, s);
@@ -104,9 +106,9 @@ public final class BuildConditions {
                 if (!level.hasChunk(cx, cz)) continue;
                 for (var be : level.getChunk(cx, cz).getBlockEntities().values()) {
                     if (be.getType() == type
-                            && be.getBlockState().hasProperty(FcpEmplacements.FCP)
-                            && be.getBlockState().getValue(FcpEmplacements.FCP)
-                            && be.getBlockPos().distSqr(center) <= r2) count++;
+                            && isFcpFrame(be)
+                            && be.getBlockPos().distSqr(center) <= r2
+                            && sameTeamOrNone(teamOf(be), team)) count++;
                 }
             }
         }
@@ -116,7 +118,8 @@ public final class BuildConditions {
         return count;
     }
 
-    private static int blocks(ServerLevel level, BlockPos center, int radius, BlockEntityType<?> type) {
+    /** Каркасы своей команды у ФОБа; каркасы установок FCP (флаг {@code fcp}) — не M2/АГС/ТОУ, их считает {@link #fcpCount}. */
+    private static int blocks(ServerLevel level, BlockPos center, int radius, String team, BlockEntityType<?> type) {
         int count = 0;
         double r2 = (double) radius * radius;
         ChunkPos min = new ChunkPos(center.offset(-radius, 0, -radius));
@@ -125,7 +128,10 @@ public final class BuildConditions {
             for (int cz = min.z; cz <= max.z; cz++) {
                 if (!level.hasChunk(cx, cz)) continue;
                 for (var be : level.getChunk(cx, cz).getBlockEntities().values()) {
-                    if (be.getType() == type && be.getBlockPos().distSqr(center) <= r2) count++;
+                    if (be.getType() == type
+                            && !isFcpFrame(be)
+                            && be.getBlockPos().distSqr(center) <= r2
+                            && sameTeamOrNone(teamOf(be), team)) count++;
                 }
             }
         }
@@ -136,6 +142,25 @@ public final class BuildConditions {
         EntityType<?> type = ForgeRegistries.ENTITY_TYPES.getValue(new ResourceLocation("superbwarfare", sbwId));
         if (type == null) return 0;
         return ownEntities(level, center, radius, team, type);
+    }
+
+    private static boolean isFcpFrame(net.minecraft.world.level.block.entity.BlockEntity be) {
+        return be.getBlockState().hasProperty(FcpEmplacements.FCP)
+                && be.getBlockState().getValue(FcpEmplacements.FCP);
+    }
+
+    /** Команда каркаса установки; {@code null} — блок-сущность без команды. */
+    private static String teamOf(net.minecraft.world.level.block.entity.BlockEntity be) {
+        if (be instanceof com.pigeostudios.pwp.warfare.block.M2ConstructionBlockEntity m) return m.getTeam();
+        if (be instanceof com.pigeostudios.pwp.warfare.block.AGSConstructionBlockEntity a) return a.getTeam();
+        if (be instanceof com.pigeostudios.pwp.warfare.block.TOWConstructionBlockEntity t) return t.getTeam();
+        if (be instanceof com.pigeostudios.pwp.warfare.block.MortarConstructionBlockEntity m) return m.getTeam();
+        return null;
+    }
+
+    /** Без метки команды (или «NEUTRAL») — считается, как у {@link #ownEntities}; чужая — нет. */
+    private static boolean sameTeamOrNone(String owner, String team) {
+        return owner == null || owner.isEmpty() || owner.equals("NEUTRAL") || owner.equalsIgnoreCase(team);
     }
 
     /** Установки своей команды у ФОБа: вражеская (поставленная рядом) лимит не занимает; без метки команды — считается. */

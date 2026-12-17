@@ -15,7 +15,9 @@
   слотов своих ролей по кругу). Скин машины — поле `skin` пула (SkinId SBW/FCP) → `VehicleSpawning.applySkin`.
 - Уничтоженная машина SBW остаётся остовом (`isAlive`, флаг `isWreck`): проверка — `VehicleLossEvents.isWreck`, не
   `isAlive`; метку снимает `settleWrecks` (каждый тик), остов не чинят и не пополняют; груз и лут обломков стирает
-  `SbwVehicleWreckMixin` (обновил SBW — проверь, что подбитая машина ничего не роняет).
+  `SbwVehicleWreckMixin` (обновил SBW — проверь, что подбитая машина ничего не роняет). Остов площадку не занимает
+  (`VehiclePadService.blocksPad`; перед выставлением его убирает `clearWrecks`) и сам убирается через минуту
+  (`VehicleLossEvents.WRECK_REMOVE_TICKS`, `removeQuietly`). Станция чинит/пополняет машину раз за шаг, не по членам экипажа.
 - Убрать машину без последствий боя (админ, возврат брошенной) — `VehicleActionService.removeQuietly`: голый `discard()` = `DISCARDED`, снимает тикеты и высыпает груз.
 - Совместимость со SBW 0.8.9.2: vvp — `VvpCompat`, DragonRise — `DamageModifierCompatMixin`; обновляешь SBW, vvp или DragonRise — проверь урон по их машинам.
 - Дроны uncomplicated-fpv — свой модуль `pwp-fpv` (оригинальный jar не ставить: тот же modid, деплой-скрипты его

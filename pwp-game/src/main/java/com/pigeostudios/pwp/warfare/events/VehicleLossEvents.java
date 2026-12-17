@@ -50,6 +50,9 @@ public final class VehicleLossEvents {
                         }
                     }
                     processEntityLoss(entity);
+                    // машина или мина ушла насовсем — её id метки карты больше не нужен (выгрузка чанка сюда не
+                    // попадает: у неё причина UNLOADED_TO_CHUNK)
+                    com.pigeostudios.pwp.warfare.server.MapSyncService.forget(entity.getUUID());
                 }
             }
         }
@@ -151,8 +154,18 @@ public final class VehicleLossEvents {
         return getVehicleHealth(entity) <= 0.0F;
     }
 
+    /** Остов убирается через столько тиков после гибели: иначе он навсегда держит площадку «занято». */
+    static final long WRECK_REMOVE_TICKS = 20L * 60;
+
+    /** Остов, не найденный в мире (чанк выгружен) так долго после срока, забывается. */
+    private static final long WRECK_FORGET_TICKS = 20L * 600;
+
+    /** UUID остова → тик сервера ({@link com.pwp.api.time.GameClock#serverTicks}), когда его убрать. */
+    private static final java.util.Map<java.util.UUID, Long> WRECK_REMOVE_AT = new java.util.HashMap<>();
+
     /** Машины с карты, ставшие остовом: потеря (тикеты, статистика), метка снимается, площадка запускает таймер. */
     static void settleWrecks(ServerLevel level, WarfareWorldData data) {
+        removeOldWrecks(level);
         List<Entity> wrecks = new ArrayList<>();
         for (WarfareWorldData.VehicleRecord record : data.vehicles.markedVehicles) {
             Entity vehicle = level.getEntity(record.uuid);
@@ -161,7 +174,9 @@ public final class VehicleLossEvents {
                 wrecks.add(vehicle);
             }
         }
+        long now = com.pwp.api.time.GameClock.serverTicks(level.getServer());
         for (Entity wreck : wrecks) {
+            WRECK_REMOVE_AT.putIfAbsent(wreck.getUUID(), now + WRECK_REMOVE_TICKS);
             if (!WarfareData.of(wreck).contains(WarfareKeys.TICKET_PENALTY)) {
                 // потеря уже учтена, а метка осталась
                 data.vehicles.markedVehicles.removeIf(v -> v.uuid.equals(wreck.getUUID()));
@@ -176,6 +191,21 @@ public final class VehicleLossEvents {
             }
             processWreckLoss(wreck, data, level);
         }
+    }
+
+    /** Остовы, чей срок вышел, — убрать без последствий боя (потеря уже учтена, метки нет). */
+    private static void removeOldWrecks(ServerLevel level) {
+        if (WRECK_REMOVE_AT.isEmpty()) return;
+        long now = com.pwp.api.time.GameClock.serverTicks(level.getServer());
+        WRECK_REMOVE_AT.entrySet().removeIf(e -> {
+            if (now < e.getValue()) return false;
+            Entity wreck = level.getEntity(e.getKey());
+            if (wreck == null) return now - e.getValue() > WRECK_FORGET_TICKS; // другой мир или чанк выгружен
+            if (wreck.isRemoved() || !isWreck(wreck)) return true;
+            wreck.ejectPassengers();
+            com.pigeostudios.pwp.warfare.server.VehicleActionService.removeQuietly(wreck);
+            return true;
+        });
     }
 
     /** Кто добил: метка {@code LAST_DAMAGER}, иначе последний источник урона самой машины. */

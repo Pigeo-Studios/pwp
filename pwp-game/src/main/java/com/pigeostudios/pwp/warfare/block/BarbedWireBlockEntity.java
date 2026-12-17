@@ -3,7 +3,6 @@ package com.pigeostudios.pwp.warfare.block;
 import com.pigeostudios.pwp.warfare.build.BuildStages;
 import com.pigeostudios.pwp.warfare.build.StructureFire;
 import com.pigeostudios.pwp.warfare.config.WarfareConfig;
-import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import com.pwp.api.time.GameClock;
 import java.util.ArrayList;
 import java.util.List;
@@ -329,24 +328,10 @@ public class BarbedWireBlockEntity extends BlockEntity {
     private void returnMaterials(Level level, BlockPos pos) {
         if (this.dismantleMultiplier >= 1.0F && level instanceof ServerLevel serverLevel) {
             int refund = 12;
-            WarfareWorldData data = WarfareWorldData.get(serverLevel);
-            BlockPos nearestHub = null;
-            double nearestDist = Double.MAX_VALUE;
-
-            for (WarfareWorldData.HubInfo h : data.structures.hubs) {
-                if (h.team.equalsIgnoreCase(this.teamOwner)
-                        && level.getBlockEntity(h.pos) instanceof HubBlockEntity hub) {
-                    double dist = h.pos.distSqr(pos);
-                    if (dist < nearestDist) {
-                        nearestDist = dist;
-                        nearestHub = h.pos;
-                    }
-                }
-            }
-
-            if (nearestHub != null && level.getBlockEntity(nearestHub) instanceof HubBlockEntity hub) {
-                hub.addMaterials(refund);
-            }
+            // возврат — только построенному ФОБу своей команды в радиусе стройки и в том же измерении, иначе никуда
+            HubBlockEntity hub =
+                    com.pigeostudios.pwp.warfare.server.LogisticsService.nearbyFob(serverLevel, pos, this.teamOwner);
+            if (hub != null) hub.addMaterials(refund);
         }
     }
 
