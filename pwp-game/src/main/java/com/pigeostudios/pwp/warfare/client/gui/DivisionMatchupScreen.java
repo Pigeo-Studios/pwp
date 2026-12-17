@@ -36,7 +36,7 @@ import org.slf4j.LoggerFactory;
  * параметры врага сервер не присылает. Тест-стенд: {@code /pwpui} → {@code warfare.divisions}.
  */
 @OnlyIn(Dist.CLIENT)
-public class DivisionMatchupScreen extends Screen {
+public class DivisionMatchupScreen extends Screen implements com.pwp.coreclient.ui.UINav.Child {
     private static final Logger LOG = LoggerFactory.getLogger(DivisionMatchupScreen.class);
     private static JsonObject data;
     private static int version;
@@ -44,6 +44,9 @@ public class DivisionMatchupScreen extends Screen {
 
     private final Screen parent;
     private final boolean preview;
+    /** Данные запрошены один раз на экземпляр (init() зовётся и при ресайзе, и при возврате из голосования). */
+    private boolean requested;
+
     private final UILayer layer = new UILayer();
     private final List<InfoBlock> blocks = new ArrayList<>();
     private UIScrollArea area;
@@ -102,7 +105,8 @@ public class DivisionMatchupScreen extends Screen {
 
     @Override
     protected void init() {
-        if (!preview) {
+        if (!preview && !requested) {
+            requested = true;
             listen();
             com.pwp.coreclient.network.PacketHandler.INSTANCE.sendToServer(new DataRequest(DivisionMatchup.TYPE, "{}"));
         }
@@ -130,7 +134,7 @@ public class DivisionMatchupScreen extends Screen {
                 .style(UIButton.Style.PRIMARY);
         layer.add(vote).setBounds(Rect.of(foot[1].x() - bw - Spacing.SM, foot[1].y(), bw, foot[1].h()));
         vote.setVisible(voting());
-        layer.add(new UIButton(Component.translatable("pwp_core.ui_settings.done"), this::onClose)
+        layer.add(new UIButton(com.pwp.coreclient.ui.UINav.backLabel(parent), this::onClose)
                         .style(UIButton.Style.ACCENT)
                         .icon(UIIcon.CHECK))
                 .setBounds(foot[1]);
@@ -257,6 +261,11 @@ public class DivisionMatchupScreen extends Screen {
 
     @Override
     public void onClose() {
-        Minecraft.getInstance().setScreen(parent);
+        com.pwp.coreclient.ui.UINav.back(this);
+    }
+
+    @Override
+    public Screen navParent() {
+        return parent;
     }
 }

@@ -149,6 +149,8 @@ public class DeployScreen extends Screen implements com.pwp.coreclient.ui.Screen
     /** Тест-стенд UI: данные уже лежат в DeployData, пакеты не отправляются. */
     private final boolean preview;
 
+    private boolean divisionRequested;
+
     public DeployScreen() {
         this(false);
     }
@@ -387,7 +389,10 @@ public class DeployScreen extends Screen implements com.pwp.coreclient.ui.Screen
         mapNeedsInit = true;
         updateDeployButton();
         // имя дивизии для шапки (тип данных divisionMatchup, без тикетов врага)
-        if (!preview && Minecraft.getInstance().getConnection() != null) requestDivision();
+        if (!divisionRequested && !preview && Minecraft.getInstance().getConnection() != null) {
+            divisionRequested = true; // один раз на экземпляр: init() зовётся и при ресайзе
+            requestDivision();
+        }
     }
 
     // ══════════════════ ЛЕЙАУТ ══════════════════
