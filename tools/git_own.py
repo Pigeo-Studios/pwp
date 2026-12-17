@@ -6,7 +6,7 @@
     py -3 tools/git_own.py snap путь [путь...]   # перед правкой: снимок текущего состояния (с чужими правками)
     ... правишь ...
     py -3 tools/git_own.py stage путь [путь...]  # в индекс: HEAD + (снимок → сейчас); чужое остаётся в рабочей копии
-    py -3 tools/git_own.py drop [путь...]        # забыть снимки (без путей — все)
+    py -3 tools/git_own.py drop <путь...> | --all  # забыть снимки своих файлов (--all — все, и чужих работников)
     git commit ...
 
 Файл без снимка — отказ (не угадываем, что твоё; если всё в нём твоё — обычный `git add`).
@@ -133,6 +133,10 @@ def cmd_stage(root: Path, paths: list[str]) -> int:
 def cmd_drop(root: Path, paths: list[str]) -> int:
     d = snap_dir()
     if not paths:
+        # без путей — ничего: общий снимок держат и другие сессии/работники, стирать всё — только явно --all
+        print("укажи файлы (или --all — удалить ВСЕ снимки, в том числе чужих работников)")
+        return 2
+    if paths == ["--all"]:
         if d.exists():
             for f in sorted(d.rglob("*"), reverse=True):
                 f.unlink() if f.is_file() else f.rmdir()

@@ -125,5 +125,14 @@
   "pwp_ui_game.victory.my_score": "Твои очки: %s",
   "pwp_ui_game.victory.side_won": "Победа",
   "pwp_ui_game.victory.side_lost": "Поражение",
-  "pwp_ui_game.victory.continue_tip": "Сервер сам перенесёт всех в лобби по таймеру. До переноса экран покажет отсчёт; Esc — то же самое."
+  "pwp_ui_game.victory.continue_tip": "Сервер сам перенесёт всех в лобби по таймеру. До переноса экран покажет отсчёт; Esc — то же самое.",
+  "pwp_ui_game.victory.squad.title": "Твой отряд",
+  "pwp_ui_game.victory.squad.invite": "Позвать отряд в пати",
+  "pwp_ui_game.victory.squad.invite_tip": "В лобби им сразу придут приглашения в твою пати",
+  "pwp_ui_game.victory.squad.armed": "Позовём в лобби",
+  "pwp_ui_game.victory.tip.praise": "Отличный бой — так держать!",
+  "pwp_ui_game.victory.tip.join_squad": "Вступай в отряд: там ралли, лидер и рация",
+  "pwp_ui_game.victory.tip.revive": "Поднимай товарищей бинтом — любой боец может",
+  "pwp_ui_game.victory.tip.objective": "Заходи на точку — так команда получает тикеты",
+  "pwp_ui_game.victory.tip.stick_together": "Держись отряда — в одиночку гибнешь чаще"
 }

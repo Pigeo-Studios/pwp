@@ -125,5 +125,14 @@
   "pwp_ui_game.victory.my_score": "Твої очки: %s",
   "pwp_ui_game.victory.side_won": "Перемога",
   "pwp_ui_game.victory.side_lost": "Поразка",
-  "pwp_ui_game.victory.continue_tip": "Сервер сам перенесе всіх до лобі за таймером. До перенесення екран покаже відлік; Esc — те саме."
+  "pwp_ui_game.victory.continue_tip": "Сервер сам перенесе всіх до лобі за таймером. До перенесення екран покаже відлік; Esc — те саме.",
+  "pwp_ui_game.victory.squad.title": "Твій загін",
+  "pwp_ui_game.victory.squad.invite": "Покликати загін у паті",
+  "pwp_ui_game.victory.squad.invite_tip": "У лобі їм одразу прийдуть запрошення до твоєї паті",
+  "pwp_ui_game.victory.squad.armed": "Покличемо в лобі",
+  "pwp_ui_game.victory.tip.praise": "Чудовий бій — так тримати!",
+  "pwp_ui_game.victory.tip.join_squad": "Вступай до загону: там ралі, лідер і рація",
+  "pwp_ui_game.victory.tip.revive": "Піднімай товаришів бинтом — будь-хто може",
+  "pwp_ui_game.victory.tip.objective": "Заходь на точку — так команда отримує тікети",
+  "pwp_ui_game.victory.tip.stick_together": "Тримайся загону — сам гинеш частіше"
 }

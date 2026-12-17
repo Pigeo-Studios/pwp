@@ -125,5 +125,14 @@
   "pwp_ui_game.victory.my_score": "Your score: %s",
   "pwp_ui_game.victory.side_won": "Victory",
   "pwp_ui_game.victory.side_lost": "Defeat",
-  "pwp_ui_game.victory.continue_tip": "The server moves everyone to the lobby when the timer ends. Until then this screen shows the countdown; Esc does the same."
+  "pwp_ui_game.victory.continue_tip": "The server moves everyone to the lobby when the timer ends. Until then this screen shows the countdown; Esc does the same.",
+  "pwp_ui_game.victory.squad.title": "Your squad",
+  "pwp_ui_game.victory.squad.invite": "Invite squad to party",
+  "pwp_ui_game.victory.squad.invite_tip": "In the lobby they'll get invites to your party",
+  "pwp_ui_game.victory.squad.armed": "Will invite in lobby",
+  "pwp_ui_game.victory.tip.praise": "Great game — keep it up!",
+  "pwp_ui_game.victory.tip.join_squad": "Join a squad: rally, leader and radio",
+  "pwp_ui_game.victory.tip.revive": "Revive teammates with a bandage — anyone can",
+  "pwp_ui_game.victory.tip.objective": "Get on the point — that's how your team earns tickets",
+  "pwp_ui_game.victory.tip.stick_together": "Stay with your squad — alone you die more"
 }
