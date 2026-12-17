@@ -396,9 +396,26 @@ public class MatchStatsTracker {
         return Float.MAX_VALUE;
     }
 
+    /** getLastDamageSource по классу машины — поиск метода раз на класс, не на каждый опрос (null — метода нет). */
+    private static final ClassValue<java.lang.reflect.Method> LAST_DAMAGE_SOURCE = new ClassValue<>() {
+        @Override
+        protected java.lang.reflect.Method computeValue(Class<?> type) {
+            try {
+                return type.getMethod("getLastDamageSource");
+            } catch (NoSuchMethodException e) {
+                return null;
+            }
+        }
+    };
+
     private static ServerPlayer lastCulprit(Entity v, MinecraftServer server) {
         try {
-            Object src = v.getClass().getMethod("getLastDamageSource").invoke(v);
+            java.lang.reflect.Method getter = LAST_DAMAGE_SOURCE.get(v.getClass());
+            // как раньше getMethod: нет метода — то же исключение в тот же журнал
+            if (getter == null) {
+                throw new NoSuchMethodException(v.getClass().getName() + ".getLastDamageSource()");
+            }
+            Object src = getter.invoke(v);
             if (src instanceof net.minecraft.world.damagesource.DamageSource ds) {
                 return com.pigeostudios.pwp.warfare.util.DamageOwner.of(ds, server);
             }

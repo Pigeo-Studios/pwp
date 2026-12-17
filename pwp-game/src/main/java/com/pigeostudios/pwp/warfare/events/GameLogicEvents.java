@@ -717,24 +717,35 @@ public class GameLogicEvents {
 
     static List<MapPlayerInfo> buildPlayerInfo(List<ServerPlayer> players, WarfareWorldData data) {
         List<MapPlayerInfo> infoList = new ArrayList<>();
+        if (players.isEmpty()) return infoList;
+
+        // ник → первый отряд реестра, где он состоит (как прежний перебор отрядов с break): один проход вместо
+        // «игроки × отряды × члены» раз в 4 тика
+        Map<String, WarfareWorldData.Squad> squadOf = new HashMap<>();
+        for (WarfareWorldData.Squad s : data.squadRegistry.squads) {
+            for (String m : s.members) squadOf.putIfAbsent(m, s);
+        }
+        // имя команды в верхнем регистре — одно на команду, не на игрока
+        Map<String, String> teamUpper = new HashMap<>();
 
         for (ServerPlayer p : players) {
             String pName = p.getScoreboardName();
-            String pTeam = p.getTeam() != null ? p.getTeam().getName().toUpperCase() : "NEUTRAL";
-            int squadId = WarfareData.of(p).getInt(WarfareKeys.SQUAD_ID);
+            String pTeam = p.getTeam() != null
+                    ? teamUpper.computeIfAbsent(p.getTeam().getName(), String::toUpperCase)
+                    : "NEUTRAL";
+            WarfareData wd = WarfareData.of(p);
+            int squadId = wd.getInt(WarfareKeys.SQUAD_ID);
             if (squadId == 0) {
                 squadId = -1;
             }
 
-            boolean isLeader = WarfareData.of(p).getBoolean(WarfareKeys.IS_SQUAD_LEADER);
+            boolean isLeader = wd.getBoolean(WarfareKeys.IS_SQUAD_LEADER);
 
-            for (WarfareWorldData.Squad s : data.squadRegistry.squads) {
-                if (s.members.contains(pName)) {
-                    squadId = s.id;
-                    if (s.leader.equals(pName)) {
-                        isLeader = true;
-                    }
-                    break;
+            WarfareWorldData.Squad s = squadOf.get(pName);
+            if (s != null) {
+                squadId = s.id;
+                if (s.leader.equals(pName)) {
+                    isLeader = true;
                 }
             }
 
@@ -747,8 +758,8 @@ public class GameLogicEvents {
                 seatIdx = vehicle.getPassengers().indexOf(p);
             }
 
-            boolean downed = WarfareData.of(p).getBoolean(WarfareKeys.IS_DOWNED);
-            long shout = WarfareData.of(p).getLong(WarfareKeys.LAST_MEDIC_SHOUT_TIME_MS);
+            boolean downed = wd.getBoolean(WarfareKeys.IS_DOWNED);
+            long shout = wd.getLong(WarfareKeys.LAST_MEDIC_SHOUT_TIME_MS);
             infoList.add(new MapPlayerInfo(
                     pName,
                     p.getUUID(),
