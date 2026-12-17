@@ -19,9 +19,9 @@ import com.pwp.coreclient.network.data.ModerationAction;
 import com.pwp.coreclient.network.data.ReportData;
 import com.pwp.coreclient.network.data.StaffData;
 import com.pwp.coreclient.progress.InfoBlock;
+import com.pwp.coreclient.ui.UIAction;
 import com.pwp.coreclient.ui.UIButton;
 import com.pwp.coreclient.ui.UIChat;
-import com.pwp.coreclient.ui.UIChoice;
 import com.pwp.coreclient.ui.UIDraw;
 import com.pwp.coreclient.ui.UIModal;
 import com.pwp.coreclient.ui.UIScrollArea;
@@ -39,6 +39,7 @@ import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraftforge.api.distmarker.Dist;
@@ -57,7 +58,8 @@ public class ReportsTab implements AdminTab {
     private static final Logger LOG = LoggerFactory.getLogger(ReportsTab.class);
     private static final int POLL_TICKS = 100;
     private static final int ROW_H = 24;
-    private static final int TEMPLATES = 5;
+    /** Готовые ответы: ключ lang + номер из {@link ReportCases#replyTemplates}. */
+    private static final String TEMPLATE_KEY = "pwp_core.ticket.template.";
     /** Действие реестра персонала «Передать выше» ({@code CoreStaffActions}). */
     private static final String ESCALATE_ACTION = "ticket_escalate";
 
@@ -69,7 +71,9 @@ public class ReportsTab implements AdminTab {
     private String selectedKey = "";
     private String lastJson = "";
     private int ticks;
-    private int template = -1;
+    /** Галерея /pwpui: один раз открыть выпадашку готовых ответов, чтобы её было видно на снимке. */
+    private boolean showTemplatesOnce;
+
     private Host host;
     private AdminBackend backend;
 
@@ -110,6 +114,7 @@ public class ReportsTab implements AdminTab {
     public ReportsTab(JsonObject preset) {
         this();
         accept(preset);
+        showTemplatesOnce = true;
     }
 
     /** Общая вкладка: данные нужны и пока эта половина не показана. */
@@ -300,7 +305,6 @@ public class ReportsTab implements AdminTab {
         String key = c == null ? "" : c.key();
         if (!key.equals(selectedKey)) {
             reply.value("");
-            template = -1;
             escalating = false;
             reason.value("");
         }
@@ -505,17 +509,36 @@ public class ReportsTab implements AdminTab {
         reply.setBounds(input[0]);
         reply.setEnabled(actionable);
         host.add(reply);
-        UIChoice templates = new UIChoice(
-                () -> template < 0
-                        ? Component.translatable("pwp_core.admin.reports.template")
-                        : Component.translatable("pwp_core.admin.reports.template_n", template + 1, TEMPLATES),
-                d -> {
-                    template = template < 0 ? 0 : Math.floorMod(template + d, TEMPLATES);
-                    reply.value(Component.translatable("pwp_core.ticket.template." + (template + 1))
-                            .getString());
-                });
+        ReportCases.Case c = current();
+        boolean help = c != null && c.help();
+        Rect at = input[1];
+        UIButton templates = button("template", () -> host.showMenu(at, templateMenu(help, line.w())));
+        templates.tooltip(UITooltip.Content.of(templates.label()));
         templates.setEnabled(actionable);
-        place(host, templates, input[1]);
+        place(host, templates, at);
+        if (showTemplatesOnce && actionable && host.preview()) {
+            showTemplatesOnce = false;
+            host.showMenu(at, templateMenu(help, line.w()));
+        }
+    }
+
+    /**
+     * Готовые ответы делу: выбор вставляет текст в поле ответа (не отправляет), дальше его можно дописать. Текст — на
+     * языке модератора (ответ хранится строкой). Номера без ключа в lang пропускаем, чтобы не вставить сам ключ.
+     */
+    private List<UIAction> templateMenu(boolean help, int maxW) {
+        Font font = Minecraft.getInstance().font;
+        int labelW = Math.max(Spacing.BUTTON_WIDTH, maxW - 2 * Spacing.SM);
+        List<UIAction> out = new ArrayList<>();
+        for (int n : ReportCases.replyTemplates(help)) {
+            String key = TEMPLATE_KEY + n;
+            if (!I18n.exists(key)) continue;
+            out.add(UIAction.of(UIDraw.ellipsize(font, Component.translatable(key), labelW), () -> {
+                reply.value(Component.translatable(key).getString());
+                reply.focus();
+            }));
+        }
+        return out;
     }
 
     /** Сверху сводка по делу (прокручивается, не больше двух пятых), под ней переписка всех жалоб дела. */

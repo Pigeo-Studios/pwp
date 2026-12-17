@@ -247,6 +247,20 @@ public final class ReportCases {
         return new Controls(take, to, force);
     }
 
+    /** Готовые ответы жалобе: «смотрю», итоги разбора, «нужны доказательства/подробности», «передано», «это баг». */
+    private static final List<Integer> REPORT_REPLIES = List.of(1, 2, 3, 6, 4, 5, 7, 8);
+
+    /** Просьбе о помощи — без «меры приняты», «нарушения не нашли» и «нужны доказательства»; есть «готово». */
+    private static final List<Integer> HELP_REPLIES = List.of(1, 9, 4, 5, 7, 8);
+
+    /**
+     * Номера готовых ответов F6 «Обращения» для дела (ключ lang {@code pwp_core.ticket.template.<n>}, порядок — как в
+     * выпадашке). Ответ вставляется в поле и уходит игроку текстом на языке модератора.
+     */
+    public static List<Integer> replyTemplates(boolean help) {
+        return help ? HELP_REPLIES : REPORT_REPLIES;
+    }
+
     public static int weight(String reason) {
         return switch (reason == null ? "" : reason) {
             case "cheat" -> 5;

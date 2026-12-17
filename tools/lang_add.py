@@ -19,6 +19,7 @@ spec.json:
 from __future__ import annotations
 
 import json
+import time
 import re
 import sys
 from pathlib import Path
@@ -34,6 +35,18 @@ def common_prefix(a: str, b: str) -> int:
             break
         n += 1
     return n
+
+
+def write_retry(path: Path, data: bytes) -> None:
+    """Запись с повтором: файл на миг держит сборка/IDE/другая сессия (Windows — OSError 22/13)."""
+    for attempt in range(10):
+        try:
+            path.write_bytes(data)
+            return
+        except OSError:
+            if attempt == 9:
+                raise
+            time.sleep(0.3)
 
 
 def insert(path: Path, key: str, value: str, check: bool) -> str:
@@ -62,7 +75,7 @@ def insert(path: Path, key: str, value: str, check: bool) -> str:
     if not check:
         text = nl.join(lines)
         json.loads(text)  # не сломали JSON
-        path.write_bytes(text.encode("utf-8"))
+        write_retry(path, text.encode("utf-8"))
     return f"{path.name}: {key} — {where}"
 
 
