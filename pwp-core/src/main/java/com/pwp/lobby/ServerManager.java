@@ -377,21 +377,11 @@ public class ServerManager {
                     continue;
                 }
                 log.warn("Server {} process died prematurely (exitCode={})", si.serverId, exitCode);
-                // Read last lines of match server log for diagnostics
+                // Хвост лога матча для разбора — в очереди уборки, не на главном потоке (раньше latest.log читался
+                // целиком прямо в тике). Очередь одна с удалением папки (cleanUp), поэтому лог читается до удаления.
                 Path logFile = si.directory.resolve("logs/latest.log");
-                if (Files.exists(logFile)) {
-                    try (BufferedReader br = new BufferedReader(new FileReader(logFile.toFile()))) {
-                        java.util.List<String> lines = br.lines().toList();
-                        int start = Math.max(0, lines.size() - 30);
-                        for (int i = start; i < lines.size(); i++) {
-                            log.warn("MATCH_LOG[{}]: {}", si.serverId, lines.get(i));
-                        }
-                    } catch (Exception ignored) {
-                        log.warn("ServerManager.tick: исключение", ignored);
-                    }
-                } else {
-                    log.warn("MATCH_LOG[{}]: logs/latest.log not found", si.serverId);
-                }
+                int serverId = si.serverId;
+                cleanupExecutor.submit(() -> logTail(serverId, logFile));
                 si.failed = true;
                 si.error = "process died (exit=" + exitCode + ")";
             }
@@ -560,6 +550,37 @@ public class ServerManager {
                 cleanupExecutor.submit(() -> cleanUp(si));
             }
         });
+    }
+
+    /** Байт с конца latest.log, которых хватает на {@link #TAIL_LINES} строк (с запасом на стектрейсы). */
+    private static final int TAIL_BYTES = 64 * 1024;
+
+    private static final int TAIL_LINES = 30;
+
+    /** Последние строки лога упавшего матча — в лог лобби (MATCH_LOG). Читает только хвост файла. */
+    private static void logTail(int serverId, Path logFile) {
+        if (!Files.exists(logFile)) {
+            log.warn("MATCH_LOG[{}]: logs/latest.log not found", serverId);
+            return;
+        }
+        try (RandomAccessFile raf = new RandomAccessFile(logFile.toFile(), "r")) {
+            long len = raf.length();
+            long from = Math.max(0, len - TAIL_BYTES);
+            byte[] buf = new byte[(int) (len - from)];
+            raf.seek(from);
+            raf.readFully(buf);
+            // кодировка — как у прежнего FileReader (по умолчанию платформы)
+            String[] lines = new String(buf, java.nio.charset.Charset.defaultCharset()).split("\\r?\\n", -1);
+            // начали не с начала файла — первая строка обрезана; хвостовой перевод строки даёт пустой элемент
+            int first = from > 0 ? 1 : 0;
+            int end = lines.length;
+            if (end > first && lines[end - 1].isEmpty()) end--;
+            for (int i = Math.max(first, end - TAIL_LINES); i < end; i++) {
+                log.warn("MATCH_LOG[{}]: {}", serverId, lines[i]);
+            }
+        } catch (IOException e) {
+            log.warn("MATCH_LOG[{}]: не прочитан {}", serverId, logFile, e);
+        }
     }
 
     private static void cleanUp(ServerInstance si) {

@@ -18,6 +18,12 @@ public class FactionVotingManager {
     private static List<String> availableFactions = new ArrayList<>();
     private static final Map<UUID, String[]> votes = new HashMap<>();
 
+    /** Снять голос вышедшего игрока, пока голосование идёт. true — голос был; состояние рассылает вызывающий. */
+    public static boolean removeVote(UUID uuid) {
+        if (!active || finished) return false;
+        return votes.remove(uuid) != null;
+    }
+
     public static boolean hasVoted(java.util.UUID uuid) {
         return votes.containsKey(uuid);
     }
@@ -121,12 +127,22 @@ public class FactionVotingManager {
             String key = pair[0] + "|" + pair[1];
             pairCounts.merge(key, 1, Integer::sum);
         }
-        String winner = pairCounts.entrySet().stream()
-                .max(Map.Entry.comparingByValue())
-                .map(Map.Entry::getKey)
-                .orElse(availableFactions.get(0) + "|" + availableFactions.get(1));
+        // ничья — первая по порядку предложенных пар (синие × красные), как LayerPool.winner у карты;
+        // раньше max по HashMap решал ничью хешем ключа
+        String winner = com.pwp.api.match.layer.LayerPool.winner(pairCounts, offeredPairs());
+        if (winner == null) winner = availableFactions.get(0) + "|" + availableFactions.get(1);
         String[] parts = winner.split("\\|");
         startMatch(parts[0], parts[1]);
+    }
+
+    /** Пары «синие|красные» в порядке показа: первые три фракции — синим, следующие три — красным. */
+    private static List<String> offeredPairs() {
+        List<String> pairs = new ArrayList<>();
+        if (availableFactions.size() < 6) return pairs;
+        for (int b = 0; b < 3; b++) {
+            for (int r = 3; r < 6; r++) pairs.add(availableFactions.get(b) + "|" + availableFactions.get(r));
+        }
+        return pairs;
     }
 
     private static void startMatch(String blue, String red) {

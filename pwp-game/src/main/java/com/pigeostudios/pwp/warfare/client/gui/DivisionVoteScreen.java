@@ -59,6 +59,8 @@ public class DivisionVoteScreen extends Screen implements com.pwp.coreclient.ui.
     private int laidOutFor = -1;
     private int optionCount = -1;
     private int ticks;
+    /** Первый показ уже был: запрос данных и сброс — не на каждый ресайз. */
+    private boolean opened;
 
     public DivisionVoteScreen(Screen parent) {
         this(parent, false);
@@ -113,7 +115,11 @@ public class DivisionVoteScreen extends Screen implements com.pwp.coreclient.ui.
 
     @Override
     protected void init() {
-        if (!preview) {
+        // данные — один раз при открытии (дальше их обновляет tick): на ресайз init зовётся снова, и прежний
+        // сброс data = null гасил экран до ответа сервера. Сброс нужен только при открытии — data общая
+        // для всех экранов, ответ прошлого голосования («active»: false) закрыл бы новый экран сразу
+        if (!preview && !opened) {
+            opened = true;
             listen();
             data = null;
             request();

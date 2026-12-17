@@ -311,6 +311,15 @@ public class VotingManager {
         LobbyMod.broadcastLobbyState();
     }
 
+    /**
+     * Снять голос вышедшего игрока, пока голосование идёт: иначе он считается и в итоге, и в досрочном конце
+     * «90 %» ({@link com.pwp.api.lobby.VoteEarlyEnd}). true — голос был; состояние рассылает вызывающий.
+     */
+    public static boolean removeVote(UUID playerUuid) {
+        if (!active || finished) return false;
+        return votes.remove(playerUuid) != null;
+    }
+
     public static boolean hasVoted(java.util.UUID uuid) {
         return votes.containsKey(uuid);
     }

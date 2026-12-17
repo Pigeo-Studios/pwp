@@ -77,7 +77,13 @@ public final class TournamentLauncher {
         if (inFlight || now < nextPoll || !CoreApi.isConfigured()) return;
         nextPoll = now + POLL_MS;
         inFlight = true;
-        ServerThread.thenOnServer(CoreApi.tournamentsPending(), server, resp -> {
+        java.util.concurrent.CompletableFuture<JsonObject> req = CoreApi.tournamentsPending();
+        // future упал: thenOnServer колбэк не зовёт — снять «запрос идёт» на главном потоке, иначе опрос встаёт
+        // навсегда
+        req.whenComplete((r, err) -> {
+            if (err != null) server.execute(() -> inFlight = false);
+        });
+        ServerThread.thenOnServer(req, server, resp -> {
             inFlight = false;
             JsonArray list = CoreApi.isSuccess(resp) ? CoreApi.dataArray(resp) : null;
             if (list == null) return;
@@ -121,7 +127,12 @@ public final class TournamentLauncher {
             return;
         }
         BUSY.add(k);
-        ServerThread.thenOnServer(CoreApi.tournamentClaim(tid, idx, "lobby"), server, resp -> {
+        java.util.concurrent.CompletableFuture<JsonObject> claim = CoreApi.tournamentClaim(tid, idx, "lobby");
+        // future упал: пару отпустить (на главном потоке, как и успешный ответ), иначе она занята до перезапуска
+        claim.whenComplete((r, err) -> {
+            if (err != null) server.execute(() -> BUSY.remove(k));
+        });
+        ServerThread.thenOnServer(claim, server, resp -> {
             JsonObject d = CoreApi.isSuccess(resp) ? CoreApi.dataObject(resp) : null;
             TournamentRoster roster = TournamentRoster.fromClaim(d);
             if (roster == null) {

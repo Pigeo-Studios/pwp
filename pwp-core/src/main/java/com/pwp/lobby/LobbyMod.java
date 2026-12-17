@@ -655,6 +655,10 @@ public class LobbyMod {
         if (event.getEntity() instanceof ServerPlayer player) {
             MatchAllocator.playerLeft(player.getStringUUID());
             com.pwp.lobby.party.PartyService.onLeave(player);
+            // голос вышедшего не в счёт: ни в итоге, ни в досрочном конце «90 %» (VoteEarlyEnd)
+            VotingManager.removeVote(player.getUUID());
+            if (modeVoteActive && !modeVoteFinished) modeVotes.remove(player.getUUID());
+            FactionVotingManager.removeVote(player.getUUID());
             broadcastLobbyState();
         }
     }

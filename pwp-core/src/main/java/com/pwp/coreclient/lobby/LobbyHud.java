@@ -191,6 +191,7 @@ public final class LobbyHud {
         last = null;
         lastAt = 0L;
         prevPhase = -1;
+        PWPLobbyScreen.resetSession();
     }
 
     private static void onScreenRenderPost(ScreenEvent.Render.Post e) {

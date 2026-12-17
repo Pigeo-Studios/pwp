@@ -44,6 +44,8 @@ public class TacticalRadialScreen extends WarfareRadialScreen {
     private final int vehicleId;
     /** Тест-стенд: роль задаётся фикстурой, а не данными клиента. */
     private TacticalRose.Context fixedContext;
+    /** Способности командира уже запрошены при открытии. */
+    private boolean requested;
 
     public TacticalRadialScreen(BlockPos target, int vehicleId) {
         super(Component.translatable("gui.pwpwarfare.tactical.title"));
@@ -83,7 +85,11 @@ public class TacticalRadialScreen extends WarfareRadialScreen {
     @Override
     protected void init() {
         super.init();
-        if (!isPreview() && context().commander()) CommanderClient.request();
+        // init зовётся и на ресайз — способности командира запрашиваются один раз за показ
+        if (!isPreview() && !requested && context().commander()) {
+            requested = true;
+            CommanderClient.request();
+        }
     }
 
     /** Роль игрока по данным клиента (для показа; права проверяет сервер). */

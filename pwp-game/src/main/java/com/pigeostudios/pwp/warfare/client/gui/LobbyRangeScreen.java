@@ -79,6 +79,9 @@ public class LobbyRangeScreen extends Screen implements com.pwp.coreclient.ui.UI
 
     private final Screen parent;
     private final boolean preview;
+    /** Данные уже запрошены: init зовётся и на ресайз — запрос один раз за показ (ui.md). */
+    private boolean requested;
+
     private final UILayer layer = new UILayer();
     private UIScrollArea area;
     private Rect hintRect = Rect.of(0, 0, 0, 0);
@@ -148,7 +151,8 @@ public class LobbyRangeScreen extends Screen implements com.pwp.coreclient.ui.UI
 
     @Override
     protected void init() {
-        if (!preview) {
+        if (!preview && !requested) {
+            requested = true;
             listen();
             com.pwp.coreclient.network.PacketHandler.INSTANCE.sendToServer(
                     new DataRequest(LobbyRangeService.TYPE, "{}"));

@@ -68,6 +68,8 @@ public class DirectorScreen extends Screen {
     private UITextField sceneName;
     private int seen = -1;
     private int ticks;
+    /** Данные уже запрошены при открытии. */
+    private boolean requested;
 
     public DirectorScreen(Screen parent) {
         super(Component.translatable("pwp_core.hub.director.title"));
@@ -95,7 +97,12 @@ public class DirectorScreen extends Screen {
 
     @Override
     protected void init() {
-        if (!DirectorClient.preview) DirectorClient.request();
+        // init зовётся и на ресайз, и на каждую смену вкладки/выбора (rebuildWidgets): запрос — один раз за показ,
+        // дальше данные обновляет опрос в tick
+        if (!DirectorClient.preview && !requested) {
+            requested = true;
+            DirectorClient.request();
+        }
         layer.clear();
         UITextField.clearFocus();
         Fit.Density d = PWPChrome.density(width, height);
