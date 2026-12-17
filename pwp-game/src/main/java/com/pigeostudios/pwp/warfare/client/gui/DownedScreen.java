@@ -43,8 +43,8 @@ public class DownedScreen extends Screen {
     private static final long GIVE_UP_CONFIRM_MS = 3000L;
     /** Сколько держать клавишу «Сдаться» (как удержание «Give up» в Squad). */
     private static final long GIVE_UP_HOLD_MS = 1000L;
-    /** Клавиша удержания «Сдаться» — G (give up), латиницей по коду GLFW, от раскладки не зависит. */
-    private static final int GIVE_UP_KEY = GLFW.GLFW_KEY_G;
+    /** Клавиша удержания «Сдаться» — X (не G/B/нампад — рация: зажатая по привычке не должна сдавать раненого). */
+    private static final int GIVE_UP_KEY = GLFW.GLFW_KEY_X;
     /** Точек на окружности кольца (на 1080p кольцо ≈ 75 px — 96 точек дают сплошную линию). */
     private static final int RING_DOTS = 96;
 
@@ -56,6 +56,11 @@ public class DownedScreen extends Screen {
     private long giveUpArmedUntil;
     /** Начало удержания клавиши «Сдаться» (мс), 0 — не держат. */
     private long giveUpHoldStart;
+    /**
+     * Клавиша «Сдаться» была зажата до открытия экрана (рация на G, автоповтор): удержание не считается, пока её не
+     * отпустят — иначе нок посреди передачи по рации сдавал через секунду.
+     */
+    private boolean giveUpKeyBlocked;
 
     private DownedLayout.Result lay;
     private boolean preview;
@@ -101,6 +106,7 @@ public class DownedScreen extends Screen {
 
         giveUpArmedUntil = 0L;
         giveUpHoldStart = 0L;
+        giveUpKeyBlocked = giveUpKeyDown();
         giveUpButton = new KeyButton(Component.translatable("gui.pwpwarfare.downed.give_up"), giveUpKey, this::giveUp)
                 .style(UIButton.Style.DARK);
         giveUpButton.tooltip(new UITooltip.Content(
@@ -135,6 +141,11 @@ public class DownedScreen extends Screen {
         onClose();
     }
 
+    /** Клавиша «Сдаться» зажата сейчас (состояние окна GLFW, не события). */
+    private static boolean giveUpKeyDown() {
+        return InputConstants.isKeyDown(Minecraft.getInstance().getWindow().getWindow(), GIVE_UP_KEY);
+    }
+
     /** Подпись постоянной клавиши экрана (Enter, G) — через {@link KeyNames}, как у переназначаемых. */
     private static Component fixedKey(int glfwKey) {
         return KeyNames.of(InputConstants.Type.KEYSYM.getOrCreate(glfwKey));
@@ -164,6 +175,11 @@ public class DownedScreen extends Screen {
             giveUpButton
                     .label(Component.translatable("gui.pwpwarfare.downed.give_up"))
                     .style(UIButton.Style.DARK);
+        }
+        // отпускание потерялось (Alt-Tab, окно без фокуса) — клавиша уже не зажата: удержание сброшено
+        if ((giveUpHoldStart > 0L || giveUpKeyBlocked) && !giveUpKeyDown()) {
+            giveUpHoldStart = 0L;
+            giveUpKeyBlocked = false;
         }
         if (giveUpHoldStart > 0L && now - giveUpHoldStart >= GIVE_UP_HOLD_MS) {
             giveUpHoldStart = 0L;
@@ -311,8 +327,9 @@ public class DownedScreen extends Screen {
             return true;
         }
         if (key == GIVE_UP_KEY) {
-            // автоповтор клавиши тоже приходит сюда — отсчёт удержания с первого нажатия
-            if (giveUpHoldStart == 0L) giveUpHoldStart = System.currentTimeMillis();
+            // автоповтор клавиши тоже приходит сюда — отсчёт с первого нажатия при открытом экране; зажатая до
+            // открытия (автоповтор без нажатия) не считается до отпускания
+            if (!giveUpKeyBlocked && giveUpHoldStart == 0L) giveUpHoldStart = System.currentTimeMillis();
             return true;
         }
         return super.keyPressed(key, scan, mods);
@@ -322,6 +339,7 @@ public class DownedScreen extends Screen {
     public boolean keyReleased(int key, int scan, int mods) {
         if (key == GIVE_UP_KEY) {
             giveUpHoldStart = 0L;
+            giveUpKeyBlocked = false;
             return true;
         }
         return super.keyReleased(key, scan, mods);

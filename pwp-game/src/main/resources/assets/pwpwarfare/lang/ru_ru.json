@@ -1102,6 +1102,7 @@
     "pwpwarfare.match.lobby_retry": "Лобби недоступно — повтор через %s с",
     "pwpwarfare.match.lobby_unavailable": "Лобби пока недоступно — ждём его до %s с, потом сервер матча закроется. Не выходите: перебросим сами.",
     "pwpwarfare.match.lobby_unavailable_kick": "Матч окончен, но лобби не отвечает. Зайдите снова через лаунчер через пару минут.",
+    "pwpwarfare.match.lobby_not_moved_kick": "Матч окончен, но перенести вас в лобби не удалось. Зайдите в лобби снова через лаунчер.",
     "gui.pwpwarfare.victory.stat.assists": "Ассисты",
     "gui.pwpwarfare.victory.stat.xp": "Получено XP",
     "gui.pwpwarfare.victory.stat.coins": "Получено монет",

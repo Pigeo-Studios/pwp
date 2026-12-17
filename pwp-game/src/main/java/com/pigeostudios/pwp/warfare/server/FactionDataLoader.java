@@ -10,16 +10,20 @@ import com.pigeostudios.pwp.warfare.network.ResupplyHandler;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
 import com.pwp.api.bot.Bots;
 import com.pwp.api.core.CoreApi;
+import com.pwp.api.lobby.MatchLaunch;
 import com.pwp.api.security.AccessLevel;
 import com.pwp.api.security.PwpPermissions;
 import com.pwp.api.time.GameClock;
 import com.pwp.api.util.Backoff;
+import com.pwp.api.util.LogOnce;
 import com.pwp.api.util.ServerThread;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.time.ZoneId;
 import java.util.EnumMap;
@@ -50,8 +54,8 @@ import org.slf4j.LoggerFactory;
  * игрок видит «Загрузка китов…», после загрузки запрос выполняется автоматически. Ошибка
  * загрузки (core-service недоступен) логируется, попытка повторяется через {@link #RETRY_TICKS}.
  *
- * <p>Запас на отказ core ({@link FactionDataCache}): каждый удачный ответ пишется в {@code config/pwp-cache/}
- * (атомарно: временный файл + перенос); не ответил core, а данных ещё нет — применяется последний запас (WARN в лог,
+ * <p>Запас на отказ core ({@link FactionDataCache}): каждый удачный ответ пишется в папку запаса
+ * ({@link #cacheDir}: общая {@code config/pwp-cache/} лобби, переживает матчи; атомарно: временный файл + перенос); не ответил core, а данных ещё нет — применяется последний запас (WARN в лог,
  * строка персоналу в сети), повторы к core идут дальше, и свежий ответ заменяет запас.
  *
  * <p>Если загрузка не запускалась (лобби, мир без core-service) — киты считаются готовыми
@@ -406,7 +410,27 @@ public final class FactionDataLoader {
     }
 
     private static Path cacheFile(String faction, Kind kind) {
-        return FMLPaths.CONFIGDIR.get().resolve(CACHE_DIR).resolve(FactionDataCache.fileName(faction, kind.file()));
+        return cacheDir().resolve(FactionDataCache.fileName(faction, kind.file()));
+    }
+
+    /**
+     * Папка запаса: общая папка лобби из {@link MatchLaunch#FACTION_CACHE_ENV} (папка матча удаляется после матча —
+     * запас в ней не дожил бы до следующего), иначе {@code config/pwp-cache} этого сервера.
+     */
+    private static Path cacheDir() {
+        String shared = System.getenv(MatchLaunch.FACTION_CACHE_ENV);
+        if (shared != null && !shared.isBlank()) {
+            try {
+                return Paths.get(shared.trim());
+            } catch (InvalidPathException e) {
+                LogOnce.warn(
+                        LOG,
+                        "faction-cache-env",
+                        "Запас данных фракций: неверный путь в " + MatchLaunch.FACTION_CACHE_ENV + " — беру config",
+                        e);
+            }
+        }
+        return FMLPaths.CONFIGDIR.get().resolve(CACHE_DIR);
     }
 
     /** Запас с диска (главный поток, разово при отказе core); нет файла или он испорчен — null (испорчен — WARN). */
@@ -428,9 +452,36 @@ public final class FactionDataLoader {
      * во временный файл рядом и переносом поверх — при сбое посреди записи старый запас цел.
      */
     private static void saveCache(String faction, Kind kind, JsonObject response) {
+        // пул техники без дивизий — запрос дивизий к core не удался: хороший запас с дивизиями им не перетирать
+        boolean noDivisions = kind == Kind.VEHICLES && !hasDivisions(response);
         String text = FactionDataCache.write(faction, kind.file(), response, System.currentTimeMillis());
         Path f = cacheFile(faction, kind);
-        Util.ioPool().execute(() -> writeAtomically(f, text));
+        Util.ioPool().execute(() -> {
+            if (noDivisions && cachedWithDivisions(f, faction, kind)) {
+                LOG.info(
+                        "Запас {} фракции {}: ответ core без дивизий — прежний запас с дивизиями оставлен",
+                        kind,
+                        faction);
+                return;
+            }
+            writeAtomically(f, text);
+        });
+    }
+
+    private static boolean hasDivisions(JsonObject response) {
+        return response.has("divisions") && response.get("divisions").isJsonArray();
+    }
+
+    /** Лежащий запас годен и с дивизиями (фон, перед перезаписью). Нет файла или испорчен — false. */
+    private static boolean cachedWithDivisions(Path f, String faction, Kind kind) {
+        if (!Files.isRegularFile(f)) return false;
+        try {
+            return hasDivisions(FactionDataCache.read(Files.readString(f, StandardCharsets.UTF_8), faction, kind.file())
+                    .response());
+        } catch (IOException | IllegalArgumentException e) {
+            LOG.debug("Запас {}: прежний файл не прочитан — перезаписываю", f, e);
+            return false;
+        }
     }
 
     private static void writeAtomically(Path f, String text) {

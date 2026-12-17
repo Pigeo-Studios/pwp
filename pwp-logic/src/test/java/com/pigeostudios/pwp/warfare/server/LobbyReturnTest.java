@@ -38,6 +38,25 @@ class LobbyReturnTest {
     }
 
     @Test
+    void newcomerAfterOthersRanOutGetsOwnTransfer() {
+        // трое уже получили по 3 переброса и всё ещё здесь, вошёл новичок: проверка и его переброс, не общий кик
+        assertEquals(Step.PROBE, LobbyReturn.beforeProbe(4, 3L * AFTER_TRANSFER, 0));
+        assertTrue(LobbyReturn.exhausted(LobbyReturn.MAX_TRANSFERS));
+        assertFalse(LobbyReturn.exhausted(0));
+        assertFalse(LobbyReturn.exhausted(LobbyReturn.MAX_TRANSFERS - 1));
+        // у новичка кончились свои — теперь кик
+        assertEquals(Step.KICK, LobbyReturn.beforeProbe(1, 6L * AFTER_TRANSFER, LobbyReturn.MAX_TRANSFERS));
+    }
+
+    @Test
+    void kickReasonDependsOnLastProbe() {
+        // лобби отвечало, переброс не увёл — не «лобби недоступно»
+        assertEquals(LobbyReturn.KICK_NOT_MOVED, LobbyReturn.kickKey(true));
+        assertEquals(LobbyReturn.KICK_LOBBY_UNAVAILABLE, LobbyReturn.kickKey(false));
+        assertNotEquals(LobbyReturn.KICK_NOT_MOVED, LobbyReturn.KICK_LOBBY_UNAVAILABLE);
+    }
+
+    @Test
     void unreachableLobbyRetriesUntilCapThenKicks() {
         long elapsed = 0;
         int probes = 0;

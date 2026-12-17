@@ -15,9 +15,12 @@ import java.net.Socket;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -64,7 +67,12 @@ public final class MatchShutdown {
     private static boolean returning = false;
     private static long returnStart;
     private static long nextCheck;
-    private static int transfers;
+    /** Раз слали переброс (для журнала и болванчиков). */
+    private static int rounds;
+    /** Перебросы каждого человека: вошедший посреди возврата получает свои, а не кик по общему счёту. */
+    private static final Map<UUID, Integer> TRANSFERS = new HashMap<>();
+    /** Последняя проверка лобби прошла — причина кика «переброс не увёл», а не «лобби недоступно». */
+    private static boolean lastProbeOk;
     /** Последний шаг — «ждать лобби»: раз в секунду экшенбар с отсчётом. */
     private static boolean waiting;
     /** Строка в чат «лобби недоступно, ждём до N с» — один раз за возврат. */
@@ -103,7 +111,9 @@ public final class MatchShutdown {
                 returning = true;
                 returnStart = GameClock.serverTicks(target);
                 nextCheck = returnStart;
-                transfers = 0;
+                rounds = 0;
+                TRANSFERS.clear();
+                lastProbeOk = false;
                 waiting = false;
                 warned = false;
                 kicked = false;
@@ -142,6 +152,7 @@ public final class MatchShutdown {
             if (!probe.isDone()) return;
             Probe result = probe.isCompletedExceptionally() ? new Probe(false, "проверка упала") : probe.join();
             probe = null;
+            lastProbeOk = result.reachable();
             LobbyReturn.Step step = LobbyReturn.afterProbe(result.reachable());
             if (step == LobbyReturn.Step.TRANSFER) {
                 waiting = false;
@@ -178,34 +189,77 @@ public final class MatchShutdown {
             halt(server, "Возврат в лобби: лобби так и не ответило, оставшиеся кикнуты, сервер останавливается");
             return;
         }
-        switch (LobbyReturn.beforeProbe(people.size(), elapsed, transfers)) {
+        switch (LobbyReturn.beforeProbe(people.size(), elapsed, fewestTransfers(people))) {
             case HALT -> halt(server, "Возврат в лобби: игроки перенесены, сервер останавливается");
             case KICK -> {
+                String key = LobbyReturn.kickKey(lastProbeOk);
                 LOGGER.warn(
-                        "Возврат в лобби: {} чел. не ушли (переброс {} раз, ждали {} с) — кик с причиной",
+                        "Возврат в лобби: {} чел. не ушли (переброс {} раз, ждали {} с) — кик с причиной {}",
                         people.size(),
-                        transfers,
-                        LobbyReturn.secondsCeil(elapsed));
+                        rounds,
+                        LobbyReturn.secondsCeil(elapsed),
+                        key);
                 // по копии списка: disconnect на серверном потоке убирает игрока сразу
                 for (ServerPlayer p : people) {
-                    p.connection.disconnect(Component.translatable("pwpwarfare.match.lobby_unavailable_kick"));
+                    p.connection.disconnect(Component.translatable(key));
                 }
                 kicked = true;
                 waiting = false;
                 nextCheck = now + HALT_AFTER_KICK_TICKS;
             }
-            default -> probe = lobbySignalled
-                    ? CompletableFuture.completedFuture(new Probe(true, ""))
-                    : probeLobby(lobbyHosts(people), WarfareConfig.LOBBY_PORT.get());
+            default -> {
+                // у кого свои перебросы кончились — кик (переброс слали только после ответа лобби); остальным —
+                // проверка
+                List<ServerPlayer> left = kickExhausted(people);
+                probe = lobbySignalled
+                        ? CompletableFuture.completedFuture(new Probe(true, ""))
+                        : probeLobby(lobbyHosts(left), WarfareConfig.LOBBY_PORT.get());
+            }
         }
     }
 
-    /** Переброс всех в лобби (как раньше: каждому — его адрес по {@link TransferHosts}). */
+    /** Наименьшее число перебросов среди людей на матче (не получавшему ещё ни одного — 0). */
+    private static int fewestTransfers(List<ServerPlayer> people) {
+        int fewest = Integer.MAX_VALUE;
+        for (ServerPlayer p : people) fewest = Math.min(fewest, TRANSFERS.getOrDefault(p.getUUID(), 0));
+        return fewest == Integer.MAX_VALUE ? 0 : fewest;
+    }
+
+    /** Кикнуть тех, чьи перебросы кончились (лобби отвечало, а они всё ещё здесь); вернуть остальных. */
+    private static List<ServerPlayer> kickExhausted(List<ServerPlayer> people) {
+        List<ServerPlayer> left = new ArrayList<>();
+        // people — копия: disconnect на серверном потоке убирает игрока сразу
+        for (ServerPlayer p : people) {
+            if (LobbyReturn.exhausted(TRANSFERS.getOrDefault(p.getUUID(), 0))) {
+                LOGGER.warn(
+                        "Возврат в лобби: {} не ушёл после {} перебросов — кик",
+                        p.getGameProfile().getName(),
+                        LobbyReturn.MAX_TRANSFERS);
+                p.connection.disconnect(Component.translatable(LobbyReturn.KICK_NOT_MOVED));
+            } else {
+                left.add(p);
+            }
+        }
+        return left;
+    }
+
+    /**
+     * Переброс всех в лобби (как раньше: каждому — его адрес по {@link TransferHosts}). Человеку — пока не кончились его
+     * {@link LobbyReturn#MAX_TRANSFERS} перебросов; строка «возврат в лобби» — с его первым перебросом.
+     */
     private static void transferAll(MinecraftServer server) {
         int lobbyPort = WarfareConfig.LOBBY_PORT.get();
-        boolean first = transfers == 0;
-        transfers++;
+        boolean firstRound = rounds == 0;
+        rounds++;
         for (ServerPlayer player : new ArrayList<>(server.getPlayerList().getPlayers())) {
+            boolean first = firstRound;
+            if (!Bots.isBot(player)) {
+                int done = TRANSFERS.getOrDefault(player.getUUID(), 0);
+                // свои перебросы кончились — кик на следующей проверке
+                if (LobbyReturn.exhausted(done)) continue;
+                TRANSFERS.put(player.getUUID(), done + 1);
+                first = done == 0;
+            }
             // Локальные игроки получают LAN-адрес лобби, внешние — домен
             String lobbyHost = TransferHosts.resolveTransferHost(player);
             if (first) {

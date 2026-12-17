@@ -305,6 +305,8 @@ public class ServerManager {
                     pb.environment()
                             .put("JDK_JAVA_OPTIONS", (jdkOpts + " -Dforge.readTimeout=" + READ_TIMEOUT_SEC).trim());
                 }
+                // запас китов/техники фракций — общая папка лобби: папка матча удаляется после матча вместе с ним
+                pb.environment().putIfAbsent(com.pwp.api.lobby.MatchLaunch.FACTION_CACHE_ENV, factionCacheDir());
 
                 if (instance.stopped) {
                     log.info("Match server {} cancelled before launch", serverId);
@@ -721,6 +723,19 @@ public class ServerManager {
     }
 
     // --- private helpers ---
+
+    /**
+     * Абсолютная папка запаса данных фракций для матчей — {@code config/pwp-cache} лобби: переживает матчи (их папки
+     * удаляются) и общая для всех; создаёт её матч при первой записи.
+     */
+    private static String factionCacheDir() {
+        return net.minecraftforge.fml.loading.FMLPaths.CONFIGDIR
+                .get()
+                .resolve("pwp-cache")
+                .toAbsolutePath()
+                .normalize()
+                .toString();
+    }
 
     private static void writeSBWServerConfig(Path serverDir, String levelName, MatchConfig.Superbwarfare cfg)
             throws IOException {

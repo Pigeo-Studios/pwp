@@ -4,8 +4,9 @@ package com.pigeostudios.pwp.warfare.server;
  * Возврат людей в лобби после матча — правило шагов и сроков (сервер — {@code MatchShutdown}). Матч-сервер не
  * закрывается, пока на нём есть люди и переброс ещё может удаться: перед перебросом проверяет, отвечает ли лобби;
  * лобби молчит — ждёт и повторяет каждые {@link #RETRY_SECONDS}, игроку пишет причину и срок; кто после переброса
- * всё ещё на матче — получает переброс повторно (до {@link #MAX_TRANSFERS} раз). Верхний предел ожидания —
- * {@link #MAX_WAIT_SECONDS} с первой проверки, потом оставшихся кикают с понятной причиной и сервер останавливается.
+ * всё ещё на матче — получает переброс повторно (до {@link #MAX_TRANSFERS} раз; счёт у каждого свой: вошедший посреди
+ * возврата получает свои перебросы, а не кик по чужому счёту). Верхний предел ожидания — {@link #MAX_WAIT_SECONDS} с
+ * первой проверки, потом оставшихся кикают с понятной причиной ({@link #kickKey}) и сервер останавливается.
  *
  * <p>Раньше переброс шёл вслепую по таймеру: лежащее лобби — клиент сам отключался от матча и получал «не удалось
  * подключиться», а через 2 с halt выкидывал оставшихся без объяснений.
@@ -25,6 +26,10 @@ public final class LobbyReturn {
      * loopback доходит до него без NAT. Это не адрес переброса — его по-прежнему даёт {@code TransferHosts}.
      */
     public static final String LOOPBACK = "127.0.0.1";
+    /** Кик: лобби не отвечает (последняя проверка не прошла). */
+    public static final String KICK_LOBBY_UNAVAILABLE = "pwpwarfare.match.lobby_unavailable_kick";
+    /** Кик: лобби отвечает, но переброс не увёл игрока (его перебросы кончились или вышел срок). */
+    public static final String KICK_NOT_MOVED = "pwpwarfare.match.lobby_not_moved_kick";
 
     /** Шаг возврата. */
     public enum Step {
@@ -51,12 +56,26 @@ public final class LobbyReturn {
      *
      * @param people люди на матче (без болванчиков)
      * @param elapsedTicks тиков с первой проверки
-     * @param transfers сколько раз уже слали переброс
+     * @param fewestTransfers наименьшее число перебросов среди людей на матче (вошедшему после начала возврата — 0):
+     *     пока хоть у кого-то перебросы не кончились, лобби проверяют дальше
      */
-    public static Step beforeProbe(int people, long elapsedTicks, int transfers) {
+    public static Step beforeProbe(int people, long elapsedTicks, int fewestTransfers) {
         if (people <= 0) return Step.HALT;
-        if (transfers >= MAX_TRANSFERS || elapsedTicks >= maxWaitTicks()) return Step.KICK;
+        if (exhausted(fewestTransfers) || elapsedTicks >= maxWaitTicks()) return Step.KICK;
         return Step.PROBE;
+    }
+
+    /** Перебросы игрока кончились: он всё ещё здесь после {@link #MAX_TRANSFERS} — кик ({@link #KICK_NOT_MOVED}). */
+    public static boolean exhausted(int transfers) {
+        return transfers >= MAX_TRANSFERS;
+    }
+
+    /**
+     * Причина кика (ключ lang): последняя проверка лобби прошла — лобби живо, игрока не увёл переброс; не прошла (или
+     * не было ни одной) — лобби недоступно.
+     */
+    public static String kickKey(boolean lobbyAnswered) {
+        return lobbyAnswered ? KICK_NOT_MOVED : KICK_LOBBY_UNAVAILABLE;
     }
 
     /** Ответ проверки: лобби отвечает — переброс, нет — ждать. */

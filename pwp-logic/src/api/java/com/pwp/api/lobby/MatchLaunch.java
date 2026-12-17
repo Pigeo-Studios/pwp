@@ -34,6 +34,14 @@ public final class MatchLaunch {
     /** Переменная окружения лобби: 1 — матчи на Windows без окон консоли ({@link #windowsHeadless()}). */
     public static final String HEADLESS_ENV = "PWP_HEADLESS_MATCHES";
 
+    /**
+     * Переменная окружения матча: абсолютная папка запаса данных фракций ({@code FactionDataLoader}), общая для всех
+     * матчей лобби. Папка матча — одноразовая копия шаблона и удаляется после матча, поэтому запас в ней не дожил бы
+     * до следующего; лобби ставит переменную при запуске (свою {@code config/pwp-cache}). Нет переменной (матч поднят
+     * не лобби) — запас в {@code config/pwp-cache} самого сервера.
+     */
+    public static final String FACTION_CACHE_ENV = "PWP_FACTION_CACHE_DIR";
+
     /** Значение {@link #HEADLESS_ENV} включает режим без окон. */
     public static boolean headless(String envValue) {
         return "1".equals(envValue == null ? null : envValue.trim());

@@ -6,6 +6,8 @@ Wants=network-online.target
 [Service]
 Type=oneshot
 User=pwp
+# журнал systemd: падение службы («Failed with result») отличить от штатного выхода с перезапуском
+SupplementaryGroups=systemd-journal
 # токен бота и чат владельца (root, 600; пишет configure.sh); нет файла — тревоги только в журнал
 EnvironmentFile=-/etc/pwp/health.env
 # состояние тревоги между проверками: /var/lib/pwp-health/state

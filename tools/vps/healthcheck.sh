@@ -5,7 +5,9 @@
 # ПК владельца забирал копию БД (pull-backup.ps1 ставит метку backups/.pulled-by-pc) не позже 48 ч назад.
 # Без спама: сообщение — когда плохо две проверки подряд, когда добавилась новая беда, когда снова хорошо
 # (две проверки подряд) и напоминание раз в 6 ч, пока плохо. Падение с перезапуском от systemd — отдельное
-# сообщение, не чаще раза в 30 мин на службу. Состояние — в файле (StateDirectory службы).
+# сообщение, не чаще раза в 30 мин на службу; перезапуск после штатного выхода (лобби с Restart=always после `stop`
+# в консоли, код 0) — не падение: сбой ищется в журнале systemd («Failed with result», служба — в группе
+# systemd-journal). Состояние — в файле (StateDirectory службы).
 # Токен и чат — из /etc/pwp/health.env (пишет configure.sh из bots/config.py); в лог и в командную строку не попадают.
 # Тишина на обслуживание: touch /opt/pwp/health.mute — 3 часа ни проверок, ни сообщений.
 set -uo pipefail
@@ -81,20 +83,48 @@ running_for() { # сколько секунд служба в состоянии
   fi
 }
 
+# журнал systemd читается (root или группа systemd-journal/adm — SupplementaryGroups в pwp-health.service)
+journal_ok=""
+if [ "$(id -u)" = 0 ] || id -nG 2>/dev/null | grep -qwE 'systemd-journal|adm'; then
+  journal_ok=1
+fi
+
+# failures_since <служба> <с, epoch>: сколько раз служба завершилась сбоем (код ≠ успех, сигнал, таймаут);
+# «?» — журнал не прочитать (тогда любой перезапуск считается падением, как раньше)
+failures_since() {
+  local out
+  if [ -z "$journal_ok" ] || ! out="$(journalctl -q --no-pager -o cat -u "$1" --since "@$2" 2>/dev/null)"; then
+    echo "?"
+    return
+  fi
+  grep -c "Failed with result" <<<"$out"
+}
+
 # check_unit <служба> <имя для человека>: 0 — запущена
 check_unit() {
-  local unit="$1" label="$2" st n prev
+  local unit="$1" label="$2" st n prev fails
   st="$(systemctl is-active "$unit" 2>/dev/null)"
-  # перезапуски после падения: systemd считает их в NRestarts (явный start/restart обнуляет)
+  # перезапуски systemd считает в NRestarts (явный start/restart обнуляет); с Restart=always сюда попадает и
+  # штатный выход с кодом 0 — падением считается только сбой по журналу
   n="$(systemctl show -p NRestarts --value "$unit" 2>/dev/null)"
   if [[ "$n" =~ ^[0-9]+$ ]]; then
     prev="${S[restarts_$unit]:-}"
     if ! [[ "$prev" =~ ^[0-9]+$ ]] || [ "$n" -lt "$prev" ]; then
       S["restarts_$unit"]="$n"
-    elif [ "$n" -gt "$prev" ] && [ $((now - ${S[crashnote_$unit]:-0})) -ge "$CRASH_GAP_SEC" ]; then
-      notes+=("— $label падал(о) и перезапущен(о) systemd: $((n - prev)) раз — journalctl -u $unit -n 200")
-      pending["restarts_$unit"]="$n"
-      pending["crashnote_$unit"]="$now"
+      S["restartsat_$unit"]="$now"
+    elif [ "$n" -gt "$prev" ]; then
+      fails="$(failures_since "$unit" "${S[restartsat_$unit]:-$((now - CRASH_GAP_SEC))}")"
+      if [ "$fails" = 0 ]; then
+        # только штатные выходы (stop из консоли, рестарт по расписанию) — не беда, молча
+        S["restarts_$unit"]="$n"
+        S["restartsat_$unit"]="$now"
+      elif [ $((now - ${S[crashnote_$unit]:-0})) -ge "$CRASH_GAP_SEC" ]; then
+        [[ "$fails" =~ ^[0-9]+$ ]] || fails=$((n - prev))
+        notes+=("— $label падал(о) и перезапущен(о) systemd: $fails раз — journalctl -u $unit -n 200")
+        pending["restarts_$unit"]="$n"
+        pending["restartsat_$unit"]="$now"
+        pending["crashnote_$unit"]="$now"
+      fi
     fi
   fi
   if [ "$st" != active ]; then
