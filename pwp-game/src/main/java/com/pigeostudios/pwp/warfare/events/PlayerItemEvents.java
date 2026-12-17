@@ -167,9 +167,10 @@ public final class PlayerItemEvents {
                 ServerPlayer player = (ServerPlayer) event.player;
                 Entity vehicle = player.getVehicle();
                 if (vehicle == null) {
-                    WarfareData.of(player).remove(WarfareKeys.DRIVE_KICK_TIMER);
-                    WarfareData.of(player).remove(WarfareKeys.BOARDING_GRACE);
-                    WarfareData.of(player).remove(WarfareKeys.LAST_VEHICLE_ID);
+                    WarfareData pd = WarfareData.of(player);
+                    if (pd.contains(WarfareKeys.DRIVE_KICK_TIMER)) pd.remove(WarfareKeys.DRIVE_KICK_TIMER);
+                    if (pd.contains(WarfareKeys.BOARDING_GRACE)) pd.remove(WarfareKeys.BOARDING_GRACE);
+                    if (pd.contains(WarfareKeys.LAST_VEHICLE_ID)) pd.remove(WarfareKeys.LAST_VEHICLE_ID);
                 } else {
                     int lastVehicleId = WarfareData.of(player).getInt(WarfareKeys.LAST_VEHICLE_ID);
                     if (lastVehicleId != vehicle.getId()) {
