@@ -1,6 +1,7 @@
 package com.pigeostudios.pwp.warfare.network;
 
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
+import com.pwp.api.util.PlayerFeedback;
 import java.util.function.Supplier;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
@@ -29,11 +30,13 @@ public class PacketVoteAction {
             ServerPlayer player = ctx.get().getSender();
             if (player != null && player.getTeam() != null) {
                 WarfareWorldData data = WarfareWorldData.get(player.serverLevel());
-                if (data.match.voteActive) {
-                    data.match.votes.put(player.getUUID(), msg.agree);
-                    data.setDirty();
-                    PacketHandler.sendToAllClients(player.serverLevel(), data);
+                if (!data.match.voteActive) {
+                    PlayerFeedback.deny(player, "pwpwarfare.msg.admin_cmd.no_vote");
+                    return;
                 }
+                data.match.votes.put(player.getUUID(), msg.agree);
+                data.setDirty();
+                PacketHandler.sendToAllClients(player.serverLevel(), data);
             }
         });
         ctx.get().setPacketHandled(true);

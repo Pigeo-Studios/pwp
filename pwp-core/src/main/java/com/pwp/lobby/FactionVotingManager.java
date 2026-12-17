@@ -57,16 +57,19 @@ public class FactionVotingManager {
         LobbyMod.broadcastPwp(net.minecraft.ChatFormatting.WHITE, "pwp_lobby.msg.faction_vote_started", durationSec);
     }
 
-    public static void vote(UUID uuid, String blueFaction, String redFaction) {
-        if (!active || finished) return;
-        if (availableFactions.size() < 6) return;
-        if (!availableFactions.subList(0, 3).contains(blueFaction)) return;
-        if (!availableFactions.subList(3, 6).contains(redFaction)) return;
+    public static VoteResult vote(UUID uuid, String blueFaction, String redFaction) {
+        if (!active || finished) return VoteResult.CLOSED;
+        if (availableFactions.size() < 6) return VoteResult.INVALID;
+        if (!availableFactions.subList(0, 3).contains(blueFaction)) return VoteResult.INVALID;
+        if (!availableFactions.subList(3, 6).contains(redFaction)) return VoteResult.INVALID;
+        String[] prev = votes.get(uuid);
+        if (prev != null && prev[0].equals(blueFaction) && prev[1].equals(redFaction)) return VoteResult.SAME;
         votes.put(uuid, new String[] {blueFaction, redFaction});
         com.pwp.coreserver.metrics.FunnelEvents.record(uuid, com.pwp.api.progress.Funnel.Step.VOTE);
         LobbyMod.noteVote(uuid);
         lastVoteAt = GameClock.realMillis();
         LobbyMod.broadcastLobbyState();
+        return prev == null ? VoteResult.ACCEPTED : VoteResult.CHANGED;
     }
 
     private static long lastVoteAt;

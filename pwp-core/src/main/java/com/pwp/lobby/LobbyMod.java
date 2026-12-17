@@ -1065,10 +1065,7 @@ public class LobbyMod {
                                 return 0;
                             }
                             ServerPlayer player = ctx.getSource().getPlayerOrException();
-                            if (!VotingManager.vote(player.getUUID(), mapName)) {
-                                ctx.getSource()
-                                        .sendFailure(Component.translatable("pwp_lobby.msg.cmd.vote_rejected")
-                                                .withStyle(ChatFormatting.RED));
+                            if (!voteFeedback(player, VotingManager.voteResult(player.getUUID(), mapName))) {
                                 return 0;
                             }
                             ctx.getSource()
@@ -1093,10 +1090,7 @@ public class LobbyMod {
                                 return 0;
                             }
                             ServerPlayer player = ctx.getSource().getPlayerOrException();
-                            if (!VotingManager.vote(player.getUUID(), id)) {
-                                ctx.getSource()
-                                        .sendFailure(Component.translatable("pwp_lobby.msg.cmd.vote_rejected")
-                                                .withStyle(ChatFormatting.RED));
+                            if (!voteFeedback(player, VotingManager.voteResult(player.getUUID(), id))) {
                                 return 0;
                             }
                             var layer = com.pwp.api.match.layer.LayerPool.find(VotingManager.getOffered(), id);
@@ -1126,7 +1120,7 @@ public class LobbyMod {
                                 return 0;
                             }
                             ServerPlayer player = ctx.getSource().getPlayerOrException();
-                            voteMode(player.getUUID(), modeName);
+                            if (!voteFeedback(player, voteMode(player.getUUID(), modeName))) return 0;
                             ctx.getSource()
                                     .sendSuccess(
                                             () -> Component.translatable("pwp_lobby.msg.cmd.voted_for", modeName)
@@ -1148,7 +1142,8 @@ public class LobbyMod {
                                         return 0;
                                     }
                                     ServerPlayer player = ctx.getSource().getPlayerOrException();
-                                    FactionVotingManager.vote(player.getUUID(), blue, red);
+                                    if (!voteFeedback(player, FactionVotingManager.vote(player.getUUID(), blue, red)))
+                                        return 0;
                                     ctx.getSource()
                                             .sendSuccess(
                                                     () -> Component.translatable(
@@ -1331,8 +1326,8 @@ public class LobbyMod {
         broadcastLobbyState();
     }
 
-    public static void voteMode(UUID playerUuid, String modeName) {
-        if (!modeVoteActive || modeVoteFinished) return;
+    public static VoteResult voteMode(UUID playerUuid, String modeName) {
+        if (!modeVoteActive || modeVoteFinished) return VoteResult.CLOSED;
         boolean valid = false;
         for (String m : MODE_NAMES) {
             if (m.equals(modeName)) {
@@ -1340,14 +1335,27 @@ public class LobbyMod {
                 break;
             }
         }
-        if (!valid) return;
+        if (!valid) return VoteResult.INVALID;
         String current = modeVotes.get(playerUuid);
-        if (modeName.equals(current)) return;
+        if (modeName.equals(current)) return VoteResult.SAME;
         modeVotes.put(playerUuid, modeName);
         com.pwp.coreserver.metrics.FunnelEvents.record(playerUuid, com.pwp.api.progress.Funnel.Step.VOTE);
         noteVote(playerUuid);
         modeLastVoteAt = GameClock.realMillis();
         broadcastLobbyState();
+        return current == null ? VoteResult.ACCEPTED : VoteResult.CHANGED;
+    }
+
+    /** Ответ игроку на голос: причина (не принят/смена/повтор) — в экшенбар; true — первый голос, нужна строка «голос отдан». */
+    private static boolean voteFeedback(ServerPlayer player, VoteResult r) {
+        switch (r) {
+            case CHANGED -> com.pwp.api.util.PlayerFeedback.info(player, "pwp_lobby.msg.cmd.vote_changed");
+            case SAME -> com.pwp.api.util.PlayerFeedback.info(player, "pwp_lobby.msg.cmd.vote_same");
+            case INVALID -> com.pwp.api.util.PlayerFeedback.deny(player, "pwp_lobby.msg.cmd.vote_invalid");
+            case CLOSED -> com.pwp.api.util.PlayerFeedback.deny(player, "pwp_lobby.msg.cmd.vote_inactive");
+            default -> {}
+        }
+        return r == VoteResult.ACCEPTED;
     }
 
     private static long modeLastVoteAt;

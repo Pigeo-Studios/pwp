@@ -2353,6 +2353,8 @@
     "pwpwarfare.support.kind.supply": "supply drop",
     "pwpwarfare.support.kind.cas": "air strike",
     "pwpwarfare.msg.marker.support_requested": "Support request (%s): grid %s",
+    "pwpwarfare.msg.cmd_vote.not_leader": "Only squad leaders can vote for commander",
+    "pwpwarfare.msg.cmd_vote.self": "You can't vote for yourself",
     "pwpwarfare.support.toast.accepted.artillery": "Commander approved your artillery request",
     "pwpwarfare.support.toast.accepted.uav": "Commander approved your UAV request",
     "pwpwarfare.support.toast.accepted.supply": "Commander approved your supply drop",

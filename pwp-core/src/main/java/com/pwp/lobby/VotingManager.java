@@ -141,11 +141,17 @@ public class VotingManager {
 
     /** Голос за слой; {@code idOrMap} — id слоя или имя карты (старое {@code /votemap}: первый слой карты). */
     public static boolean vote(UUID playerUuid, String idOrMap) {
-        if (!active || finished) return false;
+        VoteResult r = voteResult(playerUuid, idOrMap);
+        return r == VoteResult.ACCEPTED || r == VoteResult.CHANGED;
+    }
+
+    /** Как {@link #vote}, но с причиной: принят, сменён, повтор, нет такого варианта, голосование закрыто. */
+    public static VoteResult voteResult(UUID playerUuid, String idOrMap) {
+        if (!active || finished) return VoteResult.CLOSED;
         String mapName = resolve(idOrMap);
-        if (mapName == null) return false;
+        if (mapName == null) return VoteResult.INVALID;
         String current = votes.get(playerUuid);
-        if (mapName.equals(current)) return false;
+        if (mapName.equals(current)) return VoteResult.SAME;
         votes.put(playerUuid, mapName);
         com.pwp.coreserver.metrics.FunnelEvents.record(playerUuid, com.pwp.api.progress.Funnel.Step.VOTE);
         LobbyMod.noteVote(playerUuid);
@@ -157,7 +163,7 @@ public class VotingManager {
             broadcastLeader();
         }
         LobbyMod.broadcastLobbyState();
-        return true;
+        return current == null ? VoteResult.ACCEPTED : VoteResult.CHANGED;
     }
 
     /** id предложенного слоя по id или по имени карты; null — такого варианта нет. */

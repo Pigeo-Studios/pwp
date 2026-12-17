@@ -3,6 +3,7 @@ package com.pigeostudios.pwp.warfare.network;
 import com.pigeostudios.pwp.warfare.data.state.WarfareData;
 import com.pigeostudios.pwp.warfare.data.state.WarfareKeys;
 import com.pigeostudios.pwp.warfare.world.WarfareWorldData;
+import com.pwp.api.util.PlayerFeedback;
 import java.util.function.Supplier;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
@@ -34,20 +35,28 @@ public class PacketCMDVote {
                 WarfareWorldData data = WarfareWorldData.get(player.serverLevel());
                 String team = player.getTeam().getName().toUpperCase();
                 boolean isBlue = team.equals("BLUE");
-                if (WarfareData.of(player).getBoolean(WarfareKeys.IS_SQUAD_LEADER)) {
-                    if (isBlue) {
-                        if (data.squadRegistry.blueCmdVoteActive
-                                && !player.getScoreboardName().equals(data.squadRegistry.blueCmdCandidateName)) {
-                            data.squadRegistry.blueCmdVotes.put(player.getUUID(), msg.agree);
-                        }
-                    } else if (data.squadRegistry.redCmdVoteActive
-                            && !player.getScoreboardName().equals(data.squadRegistry.redCmdCandidateName)) {
-                        data.squadRegistry.redCmdVotes.put(player.getUUID(), msg.agree);
-                    }
-
-                    data.setDirty();
-                    PacketHandler.sendToAllClients(player.serverLevel(), data);
+                if (!WarfareData.of(player).getBoolean(WarfareKeys.IS_SQUAD_LEADER)) {
+                    PlayerFeedback.deny(player, "pwpwarfare.msg.cmd_vote.not_leader");
+                    return;
                 }
+                boolean active = isBlue ? data.squadRegistry.blueCmdVoteActive : data.squadRegistry.redCmdVoteActive;
+                if (!active) {
+                    PlayerFeedback.deny(player, "pwpwarfare.msg.admin_cmd.no_vote");
+                    return;
+                }
+                String candidate =
+                        isBlue ? data.squadRegistry.blueCmdCandidateName : data.squadRegistry.redCmdCandidateName;
+                if (player.getScoreboardName().equals(candidate)) {
+                    PlayerFeedback.deny(player, "pwpwarfare.msg.cmd_vote.self");
+                    return;
+                }
+                if (isBlue) {
+                    data.squadRegistry.blueCmdVotes.put(player.getUUID(), msg.agree);
+                } else {
+                    data.squadRegistry.redCmdVotes.put(player.getUUID(), msg.agree);
+                }
+                data.setDirty();
+                PacketHandler.sendToAllClients(player.serverLevel(), data);
             }
         });
         ctx.get().setPacketHandled(true);
