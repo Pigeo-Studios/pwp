@@ -69,6 +69,8 @@ public final class Emplacements {
 
     static void dig(ServerPlayer p, int entityId) {
         if (!(p.getMainHandItem().getItem() instanceof EntrenchingToolItem)) return; // битый ввод — молча
+        // мёртвый, раненый, наблюдатель не копает — молча, как PacketBuildRequest (меню у них закрыто)
+        if (p.isSpectator() || p.isDeadOrDying() || com.pigeostudios.pwp.warfare.util.Downed.is(p)) return;
         if (MatchPauseGuard.isFrozen(p)) {
             PlayerFeedback.deny(p, "pwpwarfare.pause.denied");
             return;
@@ -77,6 +79,7 @@ public final class Emplacements {
         Entity e = level.getEntity(entityId);
         if (!is(e) || !e.isAlive() || p.getEyePosition().distanceToSqr(e.position()) > REACH_SQ) return;
         long now = GameClock.serverTicks(p.server);
+        prune(now);
         Long last = LAST_PLAYER_TICK.put(p.getUUID(), now);
         if (last != null && last == now) return;
         String team = p.getTeam() != null ? p.getTeam().getName() : "NEUTRAL";
@@ -118,6 +121,15 @@ public final class Emplacements {
         } else {
             PlayerFeedback.info(p, enemy ? "pwpwarfare.emplacement.destroyed" : "pwpwarfare.emplacement.removed");
         }
+    }
+
+    /**
+     * Убрать устаревшие записи (установка исчезла, игрок ушёл): прогресс старше 40 тиков и так считается с нуля, а
+     * метка игрока нужна только в том же тике — без них поведение то же, карты не растут до рестарта.
+     */
+    private static void prune(long now) {
+        PROGRESS.values().removeIf(pr -> now - pr.lastTick() > 40);
+        LAST_PLAYER_TICK.values().removeIf(t -> now - t > 40);
     }
 
     /** Вернуть стройку в ближайший свой достроенный ФОБ в радиусе стройки; false — ФОБа рядом нет. */

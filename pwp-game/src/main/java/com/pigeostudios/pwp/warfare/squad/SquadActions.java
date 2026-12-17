@@ -140,6 +140,11 @@ public final class SquadActions {
             ServerPlayer player, WarfareWorldData data, String pName, String pTeam, int squadId, boolean invited) {
         for (WarfareWorldData.Squad s : data.squadRegistry.squads) {
             if (s.id == squadId && s.team.equalsIgnoreCase(pTeam)) {
+                // уже в этом отряде: выход ниже удалил бы отряд из реестра (единственный боец) и сбросил кит
+                if (s.members.contains(pName)) {
+                    PlayerFeedback.info(player, "pwpwarfare.squad.quick_join.already");
+                    return;
+                }
                 // отказ — плашкой над хотбаром (видна и в меню K), с подсказкой, что сделать
                 if (s.isLocked && !invited && !player.isCreative()) {
                     PlayerFeedback.deny(player, "pwpwarfare.msg.squad.locked");
@@ -274,6 +279,19 @@ public final class SquadActions {
             boolean isKickingOfflineLeader = targetName.equals(targetSquad.leader)
                     && targetEntity == null
                     && targetSquad.members.contains(pName);
+            // раньше отказ был молчаливым: игрок жал «Исключить» и ничего не происходило
+            if (!isLeaderKicking && !isKickingOfflineLeader) {
+                PlayerFeedback.deny(
+                        player,
+                        targetSquad.leader.equals(pName) && targetName.equals(pName)
+                                ? "pwpwarfare.msg.squad.kick_self"
+                                : "pwpwarfare.msg.squad.leader_required");
+                return;
+            }
+            if (!targetSquad.members.contains(targetName)) {
+                PlayerFeedback.deny(player, "pwpwarfare.msg.squad.kick_not_member");
+                return;
+            }
             if ((isLeaderKicking || isKickingOfflineLeader) && targetSquad.members.remove(targetName)) {
                 // исключённый уходит и из звена (раньше оставался командиром звена)
                 passFireteamLead(player.server, targetSquad, targetName);
@@ -313,6 +331,8 @@ public final class SquadActions {
                 PacketHandler.tellTeam(
                         player.server, targetSquad.team, text.copy().withStyle(ChatFormatting.YELLOW));
             }
+        } else {
+            PlayerFeedback.deny(player, "pwpwarfare.msg.squad.invite.squad_gone");
         }
     }
 
@@ -322,13 +342,12 @@ public final class SquadActions {
         WarfareWorldData.Squad mySquad = getPlayerSquad(pName, data);
         if (mySquad != null && mySquad.leader.equals(pName)) {
             String targetName = stringData;
-            if (mySquad.members.contains(targetName)) {
+            // повысить себя — нечего менять (раньше лидер снимал с себя роль лидера и тут же получал её снова)
+            if (mySquad.members.contains(targetName) && !targetName.equals(pName)) {
                 removeRadio(player);
-                if (!pTeam.equalsIgnoreCase("Blue")) {
-                    ;
-                }
-
                 mySquad.leader = targetName;
+                // новый командир отряда не остаётся командиром/бойцом звена — звено следующему (как при уходе)
+                leaderLeavesFireteam(player.server, mySquad);
                 updatePlayerTags(player, mySquad.id, false);
                 onSteppedDown(player);
                 ServerPlayer target = player.server.getPlayerList().getPlayerByName(targetName);

@@ -496,6 +496,9 @@ public class DownedHandler {
         WarfareData.of(player).remove(WarfareKeys.DOWNED_TICK);
         WarfareData.of(player).remove(WarfareKeys.KNOCKED_DISTANCE);
         WarfareData.of(player).remove(WarfareKeys.GIVING_UP);
+        // кто положил — только для этого нока: иначе следующий нок без стрелка (падение) засчитался бы старому стрелку
+        WarfareData.of(player).remove(WarfareKeys.KNOCKED_BY);
+        WarfareData.of(player).remove(WarfareKeys.KNOCKED_BY_STRIKE);
         WarfareData.of(player).putLong(WarfareKeys.LAST_REVIVE_TIME, GameClock.worldTicks(player.level()));
         player.setHealth(2.0F);
         player.setPose(Pose.STANDING);

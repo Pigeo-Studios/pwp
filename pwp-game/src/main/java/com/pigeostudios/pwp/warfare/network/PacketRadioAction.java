@@ -22,7 +22,6 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -54,6 +53,27 @@ public class PacketRadioAction {
             if (player != null) {
                 ServerLevel currentLevel = player.serverLevel();
                 WarfareWorldData data = WarfareWorldData.get(currentLevel);
+                // как в PacketBuildRequest: пауза, смерть, нок, наблюдатель — рацией не пользуются (клиенту не
+                // доверять: меню могло остаться открытым). Рация в руке не нужна — лидер ставит ралли и ФОБ из
+                // тактической радиалки без неё, как в Squad (право — только лидерство ниже)
+                if (com.pigeostudios.pwp.warfare.events.MatchPauseGuard.isFrozen(player)) {
+                    PlayerFeedback.deny(player, "pwpwarfare.pause.denied");
+                    return;
+                }
+                if (player.isSpectator()) return;
+                if (!player.isAlive() || player.isDeadOrDying()) {
+                    PlayerFeedback.deny(player, "pwpwarfare.take_kit.dead");
+                    return;
+                }
+                if (com.pigeostudios.pwp.warfare.util.Downed.is(player)) {
+                    PlayerFeedback.deny(player, "pwpwarfare.msg.radio.downed");
+                    return;
+                }
+                // как в Squad: ралли и ФОБ — после старта боя (в подготовке «Вторжения» бой уже идёт)
+                if (!data.match.isGameStarted && !player.isCreative()) {
+                    PlayerFeedback.deny(player, "pwpwarfare.msg.match.not_started");
+                    return;
+                }
                 String pName = player.getScoreboardName();
                 WarfareWorldData.Squad playerSquad = null;
                 boolean isLeader = false;
@@ -85,9 +105,13 @@ public class PacketRadioAction {
                     }
                 }
 
-                ItemStack stack = player.getMainHandItem();
                 long currentGameTime = GameClock.worldTicks(currentLevel);
                 if (msg.actionId == 0) {
+                    // креатив проходит проверки выше и без отряда — ралли без отряда не бывает
+                    if (playerSquad == null) {
+                        PlayerFeedback.deny(player, "pwpwarfare.msg.radio.need_squad");
+                        return;
+                    }
                     long lastUse = playerSquad.nextRallyAvailableTick;
                     if (currentGameTime < lastUse && !player.isCreative()) {
                         long timeLeft = (lastUse - currentGameTime) / 20L;
@@ -186,7 +210,10 @@ public class PacketRadioAction {
                 long near = need == 0
                         ? 0
                         : level.getEntitiesOfClass(ServerPlayer.class, new AABB(targetPos).inflate(r)).stream()
-                                .filter(p -> p != player && !p.isSpectator() && p.isAlive())
+                                .filter(p -> p != player
+                                        && !p.isSpectator()
+                                        && p.isAlive()
+                                        && !com.pigeostudios.pwp.warfare.util.Downed.is(p))
                                 .filter(p -> squadId != 0
                                         && WarfareData.of(p).getInt(WarfareKeys.SQUAD_ID) == squadId
                                         && p.getTeam() == player.getTeam())
@@ -334,7 +361,8 @@ public class PacketRadioAction {
         int squadMatesNearby = 0;
 
         for (ServerPlayer p : level.getEntitiesOfClass(ServerPlayer.class, squadBox)) {
-            if (p != player && !p.isSpectator()) {
+            // как в Squad: считаются только живые и не раненые бойцы отряда
+            if (p != player && !p.isSpectator() && p.isAlive() && !com.pigeostudios.pwp.warfare.util.Downed.is(p)) {
                 int otherSquadId = WarfareData.of(p).getInt(WarfareKeys.SQUAD_ID);
                 if (playerSquadId != 0 && otherSquadId == playerSquadId) {
                     squadMatesNearby++;

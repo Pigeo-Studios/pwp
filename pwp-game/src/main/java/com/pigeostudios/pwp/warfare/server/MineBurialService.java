@@ -86,11 +86,17 @@ public final class MineBurialService {
 
     static void dig(ServerPlayer p, int entityId) {
         if (!(p.getMainHandItem().getItem() instanceof EntrenchingToolItem)) return; // битый ввод — молча
+        // мёртвый, раненый, наблюдатель не копает — молча, как PacketBuildRequest (меню у них закрыто)
+        if (p.isSpectator() || p.isDeadOrDying() || com.pigeostudios.pwp.warfare.util.Downed.is(p)) return;
         ServerLevel level = p.serverLevel();
         Entity mine = level.getEntity(entityId);
         if (mine == null || !mine.isAlive() || kindOf(mine) == null) return;
         if (p.getEyePosition().distanceToSqr(mine.position()) > REACH_SQ) return;
         long now = GameClock.serverTicks(p.server);
+        // устаревшие записи (мина исчезла, игрок ушёл) — как их отсутствие: прогресс после паузы > GAP_TICKS и так
+        // с нуля, а «fresh» для last == null то же, что для now - last > GAP_TICKS
+        PROGRESS.values().removeIf(pr -> now - pr.lastTick() > GAP_TICKS);
+        LAST_PLAYER_TICK.values().removeIf(t -> now - t > GAP_TICKS);
         Long last = LAST_PLAYER_TICK.put(p.getUUID(), now);
         if (last != null && last == now) return;
         // причину отказа — один раз на удержание, а не каждый тик

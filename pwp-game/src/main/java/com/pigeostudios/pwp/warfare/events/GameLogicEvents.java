@@ -805,8 +805,14 @@ public class GameLogicEvents {
             ServerLevel level = (ServerLevel) event.level;
             WarfareWorldData data = WarfareWorldData.get(level);
             if (data.match.isPaused) return;
-            Set<UUID> playersInPreciseZones = new HashSet<>();
             List<ServerPlayer> levelPlayers = level.players();
+            // захват — только пока идёт бой: не до старта, не после победы и не в подготовке «Вторжения» (как в
+            // Squad — точки стоят, убыли тикетов тоже нет). Плашку точки у стоящих в зоне гасим
+            if (!data.match.isGameStarted || data.match.invasionSetupActive) {
+                for (ServerPlayer player : levelPlayers) sendPointSync(player, POINT_CLEAR);
+                return;
+            }
+            Set<UUID> playersInPreciseZones = new HashSet<>();
 
             for (WarfareWorldData.CapturePoint point : data.match.capturePoints) {
                 // игроков уровня ≤100 — дешевле, чем запрос сущностей по секциям на каждую точку каждый тик
@@ -1160,6 +1166,9 @@ public class GameLogicEvents {
     }
 
     public static void checkGameOver(ServerLevel level, WarfareWorldData data) {
+        // бой не идёт или уже окончен (executeVictory снимает isGameStarted): снос ФОБа/ралли, потеря техники или
+        // захват после победы не дают второй победы. Админская победа — forceVictory, мимо этой проверки
+        if (!data.match.isGameStarted) return;
         if (data.match.blueTickets <= 0) {
             data.match.blueTickets = 0;
             executeVictory(level, data, false);
