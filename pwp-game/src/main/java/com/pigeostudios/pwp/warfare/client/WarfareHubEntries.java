@@ -62,7 +62,7 @@ public final class WarfareHubEntries {
                 "map",
                 30,
                 UIIcon.MAP,
-                p -> new SquadMapScreen(),
+                p -> new SquadMapScreen(p),
                 WarfareHubEntries::inMatch,
                 () -> ModKeyBindings.OPEN_MAP_KEY);
         // наша дивизия против вражеской (фича 8 AAS): и до старта боя, и в бою
@@ -117,7 +117,7 @@ public final class WarfareHubEntries {
                 "kits_faction",
                 30,
                 UIIcon.SUPPORT,
-                p -> new FactionSelectScreen(),
+                p -> new FactionSelectScreen(p),
                 WarfareHubEntries::admin,
                 null);
         PwpHub.register(
@@ -125,7 +125,7 @@ public final class WarfareHubEntries {
                 "kits_team",
                 40,
                 UIIcon.SUPPORT,
-                p -> new KitTeamSelectScreen(),
+                p -> new KitTeamSelectScreen(p),
                 WarfareHubEntries::admin,
                 null);
         PwpHub.register(
@@ -133,7 +133,7 @@ public final class WarfareHubEntries {
                 "vehicles",
                 50,
                 UIIcon.FIRE_SUPPORT,
-                p -> new FactionVehicleSelectScreen(),
+                p -> new FactionVehicleSelectScreen(p),
                 WarfareHubEntries::admin,
                 null);
         PwpHub.register(
@@ -141,7 +141,7 @@ public final class WarfareHubEntries {
                 "skins_catalog",
                 60,
                 UIIcon.PROFILE,
-                p -> new SkinListScreen(),
+                p -> new SkinListScreen(p),
                 WarfareHubEntries::admin,
                 null);
     }

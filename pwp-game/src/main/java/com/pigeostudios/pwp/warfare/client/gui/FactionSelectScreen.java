@@ -10,6 +10,7 @@ import com.pwp.coreclient.network.data.DataRequest;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 /**
@@ -22,7 +23,12 @@ public class FactionSelectScreen extends CardGridScreen {
     private boolean requested;
 
     public FactionSelectScreen() {
-        super(Component.translatable("gui.pwpwarfare.faction_select.title"));
+        this(null);
+    }
+
+    /** {@code parent} — куда вернуть Esc («Меню PWP»); {@code null} — в игру. */
+    public FactionSelectScreen(Screen parent) {
+        super(Component.translatable("gui.pwpwarfare.faction_select.title"), parent);
     }
 
     @Override
@@ -72,7 +78,7 @@ public class FactionSelectScreen extends CardGridScreen {
         for (String faction : factions) {
             var flag = TeamRoster.flag(faction);
             Card c = Card.of(faction, Component.literal(faction.toUpperCase()), () -> Minecraft.getInstance()
-                            .setScreen(new FactionKitListScreen(faction)))
+                            .setScreen(new FactionKitListScreen(faction, this)))
                     .icon(WarfareIcon.TEAM);
             if (flag != null
                     && Minecraft.getInstance()

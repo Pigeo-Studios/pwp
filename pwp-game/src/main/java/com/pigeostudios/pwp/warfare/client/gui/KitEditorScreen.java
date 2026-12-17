@@ -11,14 +11,17 @@ import com.pigeostudios.pwp.warfare.network.PacketSaveKit;
 import com.pwp.api.util.Parse;
 import com.pwp.coreclient.gui.theme.PWPTheme;
 import com.pwp.coreclient.gui.theme.PWPTheme.Spacing;
+import com.pwp.coreclient.ui.ScreenScale;
 import com.pwp.coreclient.ui.UIButton;
 import com.pwp.coreclient.ui.UIDraw;
 import com.pwp.coreclient.ui.UIIcon;
 import com.pwp.coreclient.ui.UILayer;
 import com.pwp.coreclient.ui.layout.Align;
 import com.pwp.coreclient.ui.layout.Rect;
+import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
@@ -33,8 +36,28 @@ import net.minecraft.world.inventory.Slot;
  * 0-8, над 1–4 — назначение), броня 164, справа — варианты для деплоя по рядам «Ствол», «Вторичка»/«Спец»,
  * «Гранаты» ({@link KitAltSlots}: у слота своё назначение, метки ставятся при сохранении), инвентарь игрока
  * 180..254, легенда снизу.
+ *
+ * <p>Плотный экран ({@link ScreenScale.Dense}, пакет {@code com.pigeostudios.} — {@code ScreenScale.isPwp}): панель
+ * 256×286 при GUI 4 на 1080p (270 px по высоте) не влезает, с потолком GUI 2 — влезает.
+ *
+ * <p>Возврат: редактор открывает сервер (меню серверное), родителя ему не передать конструктором — список китов
+ * кладёт себя в {@link #returnTo} перед пакетом открытия, редактор забирает его при создании, Esc ведёт обратно.
  */
-public class KitEditorScreen extends AbstractContainerScreen<KitEditorMenu> {
+public class KitEditorScreen extends AbstractContainerScreen<KitEditorMenu> implements ScreenScale.Dense {
+    /**
+     * Держатель «куда вернуться» (клиентский поток). Не протухает: (1) редактор забирает и обнуляет его сразу при
+     * создании, а не при закрытии, — следующий редактор, открытый не из списка (командой), его уже не увидит;
+     * (2) сервер может молча не открыть редактор (нет прав, кита нет) — тогда держатель старше
+     * {@link #RETURN_TTL_MS} и игнорируется; (3) список держится по ссылке только до этого момента.
+     */
+    private static Screen pendingReturn;
+
+    private static long pendingAt;
+    /** Ответ сервера на «открыть редактор» приходит за доли секунды; 10 с — с запасом на лаг. */
+    private static final long RETURN_TTL_MS = 10_000L;
+
+    /** Список, из которого открыли редактор; {@code null} — Esc ведёт в игру, как раньше. */
+    private final Screen returnScreen;
 
     private EditBox descBox, maxTeamBox, maxSquadBox, minPlayersBox;
     private boolean keepContainerOpen;
@@ -60,10 +83,27 @@ public class KitEditorScreen extends AbstractContainerScreen<KitEditorMenu> {
 
     public KitEditorScreen(KitEditorMenu menu, Inventory inv, Component title) {
         super(menu, inv, title);
+        Screen r = pendingReturn;
+        boolean fresh = r != null && Util.getMillis() - pendingAt <= RETURN_TTL_MS;
+        pendingReturn = null;
+        this.returnScreen = fresh ? r : null;
         this.imageWidth = WTheme.KIT_EDITOR_W;
         this.imageHeight = WTheme.KIT_EDITOR_H;
         this.inventoryLabelY = 1000;
         this.titleLabelY = 1000;
+    }
+
+    /** Список китов перед отправкой пакета открытия редактора: после закрытия вернуться к нему. */
+    public static void returnTo(Screen list) {
+        pendingReturn = list;
+        pendingAt = Util.getMillis();
+    }
+
+    /** Esc/инвентарь: закрыть контейнер на сервере (как раньше), затем — к списку, из которого открыли. */
+    @Override
+    public void onClose() {
+        super.onClose();
+        if (returnScreen != null && minecraft != null && minecraft.screen == null) minecraft.setScreen(returnScreen);
     }
 
     @Override

@@ -16,10 +16,12 @@ import com.pwp.coreclient.network.data.DataRequest;
 import com.pwp.coreclient.ui.UIButton;
 import com.pwp.coreclient.ui.UIDraw;
 import com.pwp.coreclient.ui.UIIcon;
+import com.pwp.coreclient.ui.UINav;
 import com.pwp.coreclient.ui.layout.Rect;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
@@ -62,7 +64,12 @@ public class FactionVehicleEditorScreen extends AdminFormScreen {
     private Rect invR = modR;
 
     public FactionVehicleEditorScreen(String faction, String vehicleName) {
-        super(Component.translatable("gui.pwpwarfare.faction_vehicle_editor.title", faction.toUpperCase()));
+        this(faction, vehicleName, null);
+    }
+
+    /** {@code parent} — список техники, к которому вернуться (тот же объект); {@code null} — в игру. */
+    public FactionVehicleEditorScreen(String faction, String vehicleName, Screen parent) {
+        super(Component.translatable("gui.pwpwarfare.faction_vehicle_editor.title", faction.toUpperCase()), parent);
         this.faction = faction;
         this.editVehicleName = vehicleName;
         this.isNew = vehicleName == null || vehicleName.isEmpty();
@@ -137,11 +144,7 @@ public class FactionVehicleEditorScreen extends AdminFormScreen {
         custom(VEH_ROWS * SLOT + Spacing.XS, this::renderVehicleInv);
         custom(4 * SLOT + Spacing.SM, this::renderPlayerInv);
 
-        action(
-                Component.translatable("gui.pwpwarfare.faction_vehicle_editor.back"),
-                UIButton.Style.GHOST,
-                UIIcon.BACK,
-                this::back);
+        action(UINav.backLabel(navParent()), UIButton.Style.GHOST, UIIcon.BACK, this::back);
         action(
                 Component.translatable("gui.pwpwarfare.faction_vehicle_editor.save"),
                 UIButton.Style.ACCENT,
@@ -218,13 +221,14 @@ public class FactionVehicleEditorScreen extends AdminFormScreen {
                 initialTime,
                 category,
                 vehicleInv));
-        Minecraft.getInstance().setScreen(new FactionVehicleListScreen(faction));
+        // к тому же списку: он перезапросит пул при возврате (CardGridScreen.onShown)
+        onClose();
     }
 
+    /** Кнопка возврата; тест-стенд — на месте. */
     private void back() {
         if (preview) return;
-        setCursor(ItemStack.EMPTY);
-        Minecraft.getInstance().setScreen(new FactionVehicleListScreen(faction));
+        onClose();
     }
 
     // ================================================================ инвентари
@@ -385,6 +389,7 @@ public class FactionVehicleEditorScreen extends AdminFormScreen {
         else localCursor = stack;
     }
 
+    /** Esc, «Назад», после сохранения: курсор-предмет не уносить с экрана, затем к родителю (UINav). */
     @Override
     public void onClose() {
         setCursor(ItemStack.EMPTY);

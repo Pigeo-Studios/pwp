@@ -12,6 +12,7 @@ import com.pwp.coreclient.network.data.DataRequest;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 
@@ -34,7 +35,11 @@ public class FactionVehicleListScreen extends CardGridScreen {
     public record VehicleEntry(String vehicleName, String displayName, String vehicleId, String category) {}
 
     public FactionVehicleListScreen(String faction) {
-        super(Component.translatable("gui.pwpwarfare.faction_vehicle_list.title", faction.toUpperCase()));
+        this(faction, null);
+    }
+
+    public FactionVehicleListScreen(String faction, Screen parent) {
+        super(Component.translatable("gui.pwpwarfare.faction_vehicle_list.title", faction.toUpperCase()), parent);
         this.faction = faction;
     }
 
@@ -47,10 +52,13 @@ public class FactionVehicleListScreen extends CardGridScreen {
         return s;
     }
 
+    /**
+     * При открытии и при возврате из редактора (после сохранения) — свежий пул; поиск и прокрутка остаются, пока
+     * идёт запрос, видна прежняя сетка. Ресайз запрос не повторяет.
+     */
     @Override
-    protected void init() {
-        super.init();
-        if (!preview && !requested && loading) {
+    protected void onShown() {
+        if (!preview) {
             requested = true;
             ClientData.factionVehiclesData = null;
             com.pwp.coreclient.network.PacketHandler.INSTANCE.sendToServer(
@@ -142,7 +150,7 @@ public class FactionVehicleListScreen extends CardGridScreen {
 
     private void open(String vehicleName) {
         if (preview) return;
-        Minecraft.getInstance().setScreen(new FactionVehicleEditorScreen(faction, vehicleName));
+        Minecraft.getInstance().setScreen(new FactionVehicleEditorScreen(faction, vehicleName, this));
     }
 
     private void delete(String vehicleName) {

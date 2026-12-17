@@ -6,6 +6,7 @@ import com.pwp.coreclient.gui.theme.PWPTheme.Spacing;
 import com.pwp.coreclient.ui.UIBackdrop;
 import com.pwp.coreclient.ui.UIDraw;
 import com.pwp.coreclient.ui.UIMath;
+import com.pwp.coreclient.ui.UINav;
 import com.pwp.coreclient.ui.UITooltip;
 import com.pwp.coreclient.ui.layout.Align;
 import com.pwp.coreclient.ui.layout.Grid;
@@ -26,9 +27,13 @@ import net.minecraftforge.api.distmarker.OnlyIn;
  *
  * <p>Наследник отдаёт список {@link Card} ({@link #cards()}, каждый кадр) — геометрия, ввод и
  * рисование здесь, без магических координат.
+ *
+ * <p>Возврат ({@link UINav}): Esc ведёт к родителю из конструктора (тот же объект — его поиск и прокрутка целы),
+ * без родителя — в игру. Данные наследник грузит в {@link #onShown()}: при открытии и при каждом возврате из
+ * дочернего экрана, но не при ресайзе окна.
  */
 @OnlyIn(Dist.CLIENT)
-public abstract class CardGridScreen extends Screen {
+public abstract class CardGridScreen extends Screen implements UINav.Child {
     /** Мелкое действие в углу карточки (иконка + подсказка). */
     public record Action(WarfareIcon icon, Component tooltip, Runnable run) {
         /** run == null — действие недоступно (рисуется приглушённым, клик игнорируется). */
@@ -114,10 +119,40 @@ public abstract class CardGridScreen extends Screen {
     private final AnimMap select = new AnimMap(PWPTheme.Animations.DURATION_NORMAL);
     private Object hoveredKey;
     private long hoverSince;
+    private final Screen parent;
 
     protected CardGridScreen(Component title) {
-        super(title);
+        this(title, null);
     }
+
+    /** {@code parent} — куда вести Esc; {@code null} — в игру (открыто командой). */
+    protected CardGridScreen(Component title, Screen parent) {
+        super(title);
+        this.parent = parent;
+    }
+
+    @Override
+    public Screen navParent() {
+        return parent;
+    }
+
+    @Override
+    public void onClose() {
+        UINav.back(this);
+    }
+
+    /**
+     * {@code setScreen} зовёт {@code added()} при открытии и при возврате из дочернего экрана, а ресайз окна —
+     * только {@code init()}: запрос данных здесь не повторяется на каждый ресайз.
+     */
+    @Override
+    public void added() {
+        super.added();
+        onShown();
+    }
+
+    /** Экран показан (первое открытие или возврат к нему): место для запроса свежих данных. */
+    protected void onShown() {}
 
     protected abstract List<Card> cards();
 

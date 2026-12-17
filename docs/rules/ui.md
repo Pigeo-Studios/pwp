@@ -32,6 +32,9 @@
   получает их сам. Режимы и проверка — `docs/COLORBLIND.md`.
 - Подписи на картах — через `map/LabelPlacer` (`reset` → `block` иконок → `place`), а не голым `drawString`.
 - Экраны с `EditBox`: Esc обрабатывать до делегирования в поле. Экраны в превью (`/pwpui`, `-Dpwp.uitest=true`) не шлют пакетов — сеть через слой «источник данных».
+- Экран с возвратом — `UINav.Child`; Esc и кнопка ведут к родителю (`UINav.back`), подпись — `UINav.backLabel`; запрос
+  данных — один раз, не в каждом `init()` (сетки — `CardGridScreen.onShown`: открытие и возврат, не ресайз).
+  Редактор кита (серверное меню) — `KitEditorScreen.returnTo(список)` перед пакетом открытия.
 - Снимки «до/после» всей галереи — `UiGalleryShooter` (`-Dpwp.uitest.shoot=all|<префиксы>`, `-Dpwp.uitest.shoot.combos=ru_ru:3,en_us:3`,
   `-Dpwp.uitest.shoot.dir`, `-Dpwp.uitest.shoot.quit`; кадры в `screenshots/<dir>/<язык>/`), разбор — `docs/UI_AUDIT.md`. В JvmArgs Prism значение — в кавычках
   (иначе Prism режет по запятым).

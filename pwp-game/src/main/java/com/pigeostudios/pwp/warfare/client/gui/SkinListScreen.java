@@ -12,6 +12,7 @@ import com.pwp.coreclient.network.data.DataRequest;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 /**
@@ -29,17 +30,31 @@ public class SkinListScreen extends CardGridScreen {
     }
 
     public SkinListScreen() {
-        super(Component.translatable("gui.pwpwarfare.skin_list.title"));
+        this(null);
     }
 
+    /** {@code parent} — куда вернуть Esc («Меню PWP»); {@code null} — в игру. */
+    public SkinListScreen(Screen parent) {
+        super(Component.translatable("gui.pwpwarfare.skin_list.title"), parent);
+    }
+
+    /**
+     * При открытии и при возврате из редактора — свежий список; уже загруженная сетка видна, пока идёт запрос.
+     * Ресайз окна запрос не повторяет (раньше {@code init} слал его на каждый ресайз).
+     */
     @Override
-    protected void init() {
-        super.init();
-        if (!requested) loadSkins();
+    protected void onShown() {
+        if (skins.isEmpty()) loading = true;
+        request();
     }
 
+    /** Кнопка «Обновить» и после удаления: с заглушкой загрузки. */
     public void loadSkins() {
         loading = true;
+        request();
+    }
+
+    private void request() {
         requested = true;
         ClientData.skinsData = null;
         com.pwp.coreclient.network.PacketHandler.INSTANCE.sendToServer(new DataRequest("skins", ""));
