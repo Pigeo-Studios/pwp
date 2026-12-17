@@ -40,6 +40,8 @@ public final class PlayerAdminPackets {
     public static final String DISMOUNT = "player.dismount";
     /** Снять командира команды (как AdminDemoteCommander в Squad): отряд остаётся, командования у команды нет. */
     public static final String DEMOTE_CMD = "player.demoteCommander";
+    /** Назначить командиром (кнопка к {@code /pwpwarfare makecmd}): отряд лидера-цели становится командным. */
+    public static final String PROMOTE_CMD = "player.promoteCommander";
 
     static final String E = "pwpwarfare.admin.player.error.";
     static final String ERR_OFFLINE = "pwp_core.admin.mod.error.offline";
@@ -53,7 +55,15 @@ public final class PlayerAdminPackets {
     /** commonSetup warfare: поля игрока и объявление кнопок. */
     public static void registerData() {
         for (String id : new String[] {
-            RESET_KIT, RESET_COOLDOWNS, GIVE_LEADER, TAKE_LEADER, SQUAD_KICK, SQUAD_DISBAND, DISMOUNT, DEMOTE_CMD
+            RESET_KIT,
+            RESET_COOLDOWNS,
+            GIVE_LEADER,
+            TAKE_LEADER,
+            SQUAD_KICK,
+            SQUAD_DISBAND,
+            DISMOUNT,
+            DEMOTE_CMD,
+            PROMOTE_CMD
         }) {
             ModerationAction.declareAction(id);
         }
@@ -195,6 +205,48 @@ public final class PlayerAdminPackets {
         return null;
     }
 
+    /**
+     * Назначить командиром: отряд цели становится командным (CMD) её команды, как {@code /pwpwarfare makecmd}. Цель —
+     * лидер отряда (командир в Squad — лидер командного отряда). Прежний командир снимается; идущее голосование
+     * команды за командира отменяется — иначе его итог перезапишет назначение.
+     */
+    static String promoteCommander(ServerPlayer admin, ServerPlayer t) {
+        WarfareWorldData data = WarfareWorldData.get(t.serverLevel());
+        WarfareWorldData.Squad s = SquadActions.getPlayerSquad(t.getScoreboardName(), data);
+        if (s == null) return ERR_NO_SQUAD;
+        if (!s.leader.equals(t.getScoreboardName())) return ERR_NOT_LEADER;
+        boolean blue = "BLUE".equalsIgnoreCase(s.team);
+        if (!blue && !"RED".equalsIgnoreCase(s.team)) return E + "no_team";
+        com.pigeostudios.pwp.warfare.world.SquadRegistry reg = data.squadRegistry;
+        int oldId = blue ? reg.blueCMDId : reg.redCMDId;
+        if (oldId == s.id) return E + "already_commander";
+        for (WarfareWorldData.Squad old : reg.squads) {
+            if (old.id != oldId) continue;
+            ServerPlayer oldLeader = t.server.getPlayerList().getPlayerByName(old.leader);
+            if (oldLeader != null) notifyTarget(oldLeader, "pwpwarfare.admin.player.commander_demoted_you");
+            break;
+        }
+        if (blue) {
+            reg.blueCMDId = s.id;
+            reg.blueCmdVoteActive = false;
+            reg.blueCmdVotes.clear();
+        } else {
+            reg.redCMDId = s.id;
+            reg.redCmdVoteActive = false;
+            reg.redCmdVotes.clear();
+        }
+        data.setDirty();
+        String team = blue ? "BLUE" : "RED";
+        PacketHandler.tellTeam(
+                t.server,
+                team,
+                Component.translatable("pwpwarfare.msg.cmd.assigned", team, t.getScoreboardName())
+                        .withStyle(ChatFormatting.GREEN));
+        PacketHandler.syncSquadsAll(reg.squads);
+        PacketHandler.sendToAllClients(t.serverLevel(), data);
+        return null;
+    }
+
     /** Высадить из техники (зависшая/захваченная машина, AFK водитель). */
     static String dismount(ServerPlayer admin, ServerPlayer t) {
         if (t.getVehicle() == null) return E + "not_in_vehicle";
@@ -295,7 +347,7 @@ public final class PlayerAdminPackets {
 
         @Override
         public String validate() {
-            String v = Validate.oneOf("action", action, SQUAD_KICK, SQUAD_DISBAND, DISMOUNT, DEMOTE_CMD);
+            String v = Validate.oneOf("action", action, SQUAD_KICK, SQUAD_DISBAND, DISMOUNT, DEMOTE_CMD, PROMOTE_CMD);
             return v != null ? v : Validate.text("target", target, 16);
         }
 
@@ -305,6 +357,7 @@ public final class PlayerAdminPackets {
                 case SQUAD_KICK -> squadKick(s, t);
                 case SQUAD_DISBAND -> squadDisband(s, t);
                 case DEMOTE_CMD -> demoteCommander(s, t);
+                case PROMOTE_CMD -> promoteCommander(s, t);
                 default -> dismount(s, t);
             });
         }

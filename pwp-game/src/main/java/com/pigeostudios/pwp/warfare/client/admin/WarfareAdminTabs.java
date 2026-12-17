@@ -73,6 +73,13 @@ public final class WarfareAdminTabs {
                 UIIcon.CLOSE,
                 true,
                 n -> new PlayerAdminPackets.PlayerOp(PlayerAdminPackets.DEMOTE_CMD, n));
+        // кнопка к /pwpwarfare makecmd: право и проверки (лидер отряда, команда) — на сервере
+        addPlayerAction(
+                PlayerAdminPackets.PROMOTE_CMD,
+                "promote_commander",
+                UIIcon.CHECK,
+                true,
+                n -> new PlayerAdminPackets.PlayerOp(PlayerAdminPackets.PROMOTE_CMD, n));
         addPlayerAction(
                 PlayerAdminPackets.DISMOUNT,
                 "dismount",
