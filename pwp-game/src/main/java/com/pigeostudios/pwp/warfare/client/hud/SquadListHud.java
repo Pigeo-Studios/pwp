@@ -99,8 +99,40 @@ public final class SquadListHud {
     private static int orderSignature;
     private static List<SquadListOrder.Entry> order = List.of();
 
-    /** Заполнить модель из данных клиента для {@code mc.player}. */
+    // ------------------------------------------------------------ наполнение не чаще раза в тик (50 мс)
+    /** Модель наполняется заново не чаще, чем раз в столько мс (тик клиента): голос и нок — с точностью до тика. */
+    private static final long FILL_MS = 50;
+
+    private static Model filledModel;
+    /** Мир и игрок прошлого наполнения — по identityHashCode: ссылку на старый мир после выхода не держим. */
+    private static int filledLevel;
+
+    private static int filledPlayer;
+    private static long filledAt;
+    /** Ники нокнутых в прорисовке — на одно наполнение (одна проходка вместо поиска по игрокам на каждую строку). */
+    private static final java.util.Set<String> DOWNED_NAMES = new java.util.HashSet<>();
+
+    /**
+     * Заполнить модель из данных клиента для {@code mc.player}. Вызывается каждый кадр, наполняет не чаще раза в тик:
+     * та же модель, тот же мир и игрок и меньше {@link #FILL_MS} — остаётся прошлое наполнение. Смена мира (выход с
+     * сервера, переброс) или игрока — наполнение сразу.
+     */
     public static void fromClient(Model m, Minecraft mc) {
+        long nowMs = net.minecraft.Util.getMillis();
+        int level = System.identityHashCode(mc.level), player = System.identityHashCode(mc.player);
+        if (m == filledModel
+                && level == filledLevel
+                && player == filledPlayer
+                && nowMs - filledAt < FILL_MS
+                && nowMs >= filledAt) return;
+        filledModel = m;
+        filledLevel = level;
+        filledPlayer = player;
+        filledAt = nowMs;
+        fill(m, mc);
+    }
+
+    private static void fill(Model m, Minecraft mc) {
         m.shown = false;
         m.count = 0;
         Player me = mc.player;
@@ -113,7 +145,8 @@ public final class SquadListHud {
                                         * (31 * (31 * String.valueOf(sq.leader).hashCode() + sq.members.hashCode())
                                                 + sq.bravoMembers.hashCode())
                                 + sq.charlieMembers.hashCode())
-                + (String.valueOf(sq.bravoLeader) + "|" + sq.charlieLeader).hashCode()
+                + 31 * java.util.Objects.hashCode(sq.bravoLeader)
+                + java.util.Objects.hashCode(sq.charlieLeader)
                 + myName.hashCode();
         if (sig != orderSignature || order.isEmpty()) {
             orderSignature = sig;
@@ -130,6 +163,10 @@ public final class SquadListHud {
         m.number = SquadUIHelper.displayNumber(sq);
         m.squadName = sq.name == null ? "" : sq.name;
         long now = System.currentTimeMillis();
+        DOWNED_NAMES.clear();
+        for (Integer id : ClientData.DOWNED_PLAYERS) {
+            if (mc.level.getEntity(id) instanceof Player p) DOWNED_NAMES.add(p.getScoreboardName());
+        }
         for (SquadListOrder.Entry e : order) {
             Row r = m.add();
             if (r == null) break;
@@ -139,17 +176,13 @@ public final class SquadListHud {
             r.self = e.self();
             String kit = ClientData.playerKits.get(e.name());
             r.kit = kit == null ? "" : kit;
-            r.state = state(mc, e.name(), now);
+            r.state = state(e.name(), now);
         }
+        DOWNED_NAMES.clear();
     }
 
-    private static int state(Minecraft mc, String name, long now) {
-        for (Player p : mc.level.players()) {
-            if (p.getScoreboardName().equals(name)) {
-                if (ClientData.DOWNED_PLAYERS.contains(p.getId())) return STATE_DOWNED;
-                break;
-            }
-        }
+    private static int state(String name, long now) {
+        if (DOWNED_NAMES.contains(name)) return STATE_DOWNED;
         Long radio = ClientData.RADIO_SPEAKERS.get(name);
         if (radio != null && now - radio <= WTheme.SIDE_VOICE_TIMEOUT_MS) return STATE_RADIO;
         Long squad = ClientData.SQUAD_SPEAKERS.get(name);
@@ -198,9 +231,7 @@ public final class SquadListHud {
                                 instanceof com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity v
                 ? z.sbwVehicleHud(v.getMaxPassengers()).y()
                 : Integer.MAX_VALUE;
-        String title = m.squadName.isEmpty()
-                ? Component.translatable(K + "unnamed", m.number).getString()
-                : m.squadName.toUpperCase(java.util.Locale.ROOT);
+        String title = title(m);
         // на больших окнах список крупнее (строка ≈ 2,1 % высоты, как у Squad); не влез крупным — масштаб HUD
         float ls = SquadListLayout.listScale(
                 z.height(),
@@ -247,8 +278,13 @@ public final class SquadListHud {
         int green = PWPTheme.Meaning.SQUAD_OWN;
         g.fill(pad + 1, 0, pad + badge - 1, badge, green);
         g.fill(pad, 1, pad + badge, badge - 1, green);
-        String num = Integer.toString(m.number);
-        HudDraw.text(g, font, num, pad + (badge - font.width(num) + 1) / 2, 1, 0xFF0B0B0B, false);
+        if (m.number != numValue || font != numFont) {
+            numValue = m.number;
+            numFont = font;
+            numText = Integer.toString(m.number);
+            numWidth = font.width(numText);
+        }
+        HudDraw.text(g, font, numText, pad + (badge - numWidth + 1) / 2, 1, 0xFF0B0B0B, false);
         int tx = SquadListLayout.HEADER_TEXT_X;
         for (int li = 0; li < titleLines.size(); li++)
             HudDraw.text(g, font, titleLines.get(li), tx, 1 + li * SquadListLayout.HEADER_LINE, green, true);
@@ -310,6 +346,30 @@ public final class SquadListHud {
     private String titleKey = "";
     private int titleWidth = -1;
     private List<String> titleCache = List.of();
+
+    // кэш шапки: строка имени отряда (перевод «без имени» и капс) и номер с шириной — пересборка при смене входа
+    private String titleSrc;
+    private int titleNumber;
+    private String titleLang;
+    private String titleText = "";
+    private int numValue = Integer.MIN_VALUE;
+    private Font numFont;
+    private String numText = "";
+    private int numWidth;
+
+    /** Имя отряда для шапки: перевод и капс — только при смене имени, номера или языка. */
+    private String title(Model m) {
+        String lang = Minecraft.getInstance().getLanguageManager().getSelected();
+        if (!m.squadName.equals(titleSrc) || m.number != titleNumber || !lang.equals(titleLang)) {
+            titleSrc = m.squadName;
+            titleNumber = m.number;
+            titleLang = lang;
+            titleText = m.squadName.isEmpty()
+                    ? Component.translatable(K + "unnamed", m.number).getString()
+                    : m.squadName.toUpperCase(java.util.Locale.ROOT);
+        }
+        return titleText;
+    }
 
     /** Имя отряда в шапку: одна строка, не влезло — две по словам (вторая — с «…», только если не влезло и так). */
     private List<String> titleLines(Font font, String title, int width) {

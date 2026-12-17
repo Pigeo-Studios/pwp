@@ -29,6 +29,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.client.event.RenderGuiOverlayEvent;
 import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
 import net.minecraftforge.common.MinecraftForge;
@@ -51,6 +52,9 @@ import org.slf4j.LoggerFactory;
 public final class ScoreboardOverlay {
     private static final Logger LOG = LoggerFactory.getLogger(ScoreboardOverlay.class);
     private static JsonObject state;
+    /** Разобранный {@link #state}: строки команд и их порядок — один раз на приход данных (null — данных нет). */
+    private static Board board;
+
     private static int ticks;
 
     /** Почти непрозрачное затемнение (Squad: мир едва виден). */
@@ -76,15 +80,39 @@ public final class ScoreboardOverlay {
                 false,
                 RenderGuiOverlayEvent.Pre.class,
                 ScoreboardOverlay::onOverlay);
+        // выход с сервера: табло прошлого сервера (и все кэши строк) не переезжает на следующий
+        MinecraftForge.EVENT_BUS.addListener(ScoreboardOverlay::onLogout);
         ClientDataResponses.listen((type, json) -> {
             if (!ScoreboardData.TYPE.equals(type)) return;
             try {
                 JsonObject o = JsonParser.parseString(json).getAsJsonObject();
-                Minecraft.getInstance().execute(() -> state = o);
+                Minecraft.getInstance().execute(() -> setState(o));
             } catch (RuntimeException e) {
                 LOG.warn("Табло: битый ответ", e);
             }
         });
+    }
+
+    private static void onLogout(ClientPlayerNetworkEvent.LoggingOut e) {
+        setState(null);
+    }
+
+    /** Новые данные табло: разбор в {@link Board} здесь, а не в каждом кадре; кэши раскладки сбрасываются. */
+    private static void setState(JsonObject o) {
+        Board b = null;
+        if (o != null) {
+            try {
+                b = new Board(o);
+            } catch (RuntimeException e) {
+                LOG.warn("Табло: битый ответ", e);
+                return; // прежние данные остаются на экране
+            }
+        }
+        state = o;
+        board = b;
+        GROUPED[0] = null;
+        GROUPED[1] = null;
+        metricsBoard = null;
     }
 
     /** Табло матча сейчас на экране (Tab в матче): HUD верха и боков под ним не рисуется. */
@@ -122,54 +150,188 @@ public final class ScoreboardOverlay {
                 e.getWindow().getGuiScaledHeight());
     }
 
-    private record Row(
-            String name,
-            String squad,
-            int squadId,
-            boolean leader,
-            String role,
-            int revives,
-            int score,
-            int ping,
-            boolean downed,
-            JsonObject raw) {
+    /**
+     * Строка бойца — разобрана из JSON один раз на приход данных. Перевод роли и обрезки «…» кэшируются в строке: ключ
+     * — язык, шрифт и ширина (смена языка, масштаба GUI или окна — пересчёт); строка живёт до следующего ответа.
+     */
+    private static final class Row {
+        private final String name;
+        private final String squad;
+        private final int squadId;
+        private final boolean leader;
+        private final String role;
+        private final int revives;
+        private final int score;
+        private final int ping;
+        private final boolean downed;
         /** Ник с тегом клана «[TAG] Ник» — как в Squad, тег видят обе команды. */
-        String tagged() {
-            String clan = str(raw, "clan");
-            return clan.isEmpty() ? name : "[" + clan + "] " + name;
+        final String tagged;
+        /** То же с тегом цветом клана (цвет открывается уровнем клана, ClanLevels). */
+        final Component taggedText;
+
+        final boolean founder;
+        final int rank;
+        final com.pwp.api.social.Avatar avatar;
+        final String revivesText;
+        final String scoreText;
+        final String pingText;
+
+        private String roleLang;
+        private String roleText;
+        private Font nameFont;
+        private int nameW = Integer.MIN_VALUE;
+        private Component nameFit;
+        private Font roleFont;
+        private int roleW = Integer.MIN_VALUE;
+        private String roleFitLang;
+        private Component roleFit;
+
+        Row(JsonObject p) {
+            name = str(p, "name");
+            squad = str(p, "squad");
+            squadId = num(p, "squadId");
+            leader = p.has("leader") && p.get("leader").getAsBoolean();
+            role = str(p, "role");
+            revives = num(p, "revives");
+            score = num(p, "score");
+            ping = p.has("ping") ? num(p, "ping") : -1;
+            downed = p.has("downed") && p.get("downed").getAsBoolean();
+            String clan = str(p, "clan");
+            tagged = clan.isEmpty() ? name : "[" + clan + "] " + name;
+            if (clan.isEmpty()) taggedText = Component.literal(name);
+            else {
+                int rgb = p.has("clanColor") && p.get("clanColor").isJsonPrimitive()
+                        ? p.get("clanColor").getAsInt()
+                        : -1;
+                Component tag = Component.literal("[" + clan + "] ");
+                if (rgb > 0) tag = tag.copy().withStyle(st -> st.withColor(rgb));
+                taggedText = tag.copy().append(Component.literal(name));
+            }
+            founder = p.has("founder");
+            rank = com.pwp.cosmetics.client.CosmeticBadges.rankOf(p);
+            avatar = com.pwp.api.social.Avatar.choose(
+                    p.has("patch") ? p.get("patch").getAsString() : "", role, true, false);
+            revivesText = String.valueOf(revives);
+            scoreText = String.valueOf(score);
+            pingText = ping < 0 ? "—" : String.valueOf(ping);
         }
 
-        /** То же с тегом цветом клана (цвет открывается уровнем клана, ClanLevels). */
-        Component taggedText() {
-            String clan = str(raw, "clan");
-            if (clan.isEmpty()) return Component.literal(name);
-            int rgb = raw.has("clanColor") && raw.get("clanColor").isJsonPrimitive()
-                    ? raw.get("clanColor").getAsInt()
-                    : -1;
-            Component tag = Component.literal("[" + clan + "] ");
-            if (rgb > 0) tag = tag.copy().withStyle(st -> st.withColor(rgb));
-            return tag.copy().append(Component.literal(name));
+        String name() {
+            return name;
+        }
+
+        String squad() {
+            return squad;
+        }
+
+        int squadId() {
+            return squadId;
+        }
+
+        boolean leader() {
+            return leader;
+        }
+
+        String role() {
+            return role;
+        }
+
+        int revives() {
+            return revives;
+        }
+
+        int score() {
+            return score;
+        }
+
+        int ping() {
+            return ping;
+        }
+
+        boolean downed() {
+            return downed;
+        }
+
+        /** Имя роли игроку — перевод на текущий язык (пересчёт при смене языка). */
+        String roleName(String lang) {
+            if (!lang.equals(roleLang)) {
+                roleLang = lang;
+                roleText = ScoreboardOverlay.roleName(this);
+            }
+            return roleText;
+        }
+
+        /** Ник с тегом, обрезанный «…» в {@code w}. */
+        Component nameFit(Font font, int w) {
+            if (com.pwp.coreclient.ui.UIAudit.ON) return UIDraw.ellipsize(font, taggedText, w);
+            if (font != nameFont || w != nameW) {
+                nameFont = font;
+                nameW = w;
+                nameFit = UIDraw.ellipsize(font, taggedText, w);
+            }
+            return nameFit;
+        }
+
+        /** Роль, обрезанная «…» в {@code w}. */
+        Component roleFit(Font font, int w, String lang) {
+            if (com.pwp.coreclient.ui.UIAudit.ON) return UIDraw.ellipsize(font, Component.literal(roleName(lang)), w);
+            if (font != roleFont || w != roleW || !lang.equals(roleFitLang)) {
+                roleFont = font;
+                roleW = w;
+                roleFitLang = lang;
+                roleFit = UIDraw.ellipsize(font, Component.literal(roleName(lang)), w);
+            }
+            return roleFit;
+        }
+    }
+
+    /** Ответ табло, разобранный один раз: строки команд в порядке сервера и по алфавиту (список врага). */
+    private static final class Board {
+        final List<Row> blue;
+        final List<Row> red;
+        final List<Row> blueByName;
+        final List<Row> redByName;
+
+        Board(JsonObject o) {
+            blue = parse(o, "BLUE");
+            red = parse(o, "RED");
+            blueByName = byName(blue);
+            redByName = byName(red);
+        }
+
+        List<Row> rows(String team) {
+            return team.equals("BLUE") ? blue : red;
+        }
+
+        List<Row> byName(String team) {
+            return team.equals("BLUE") ? blueByName : redByName;
+        }
+
+        private static List<Row> parse(JsonObject o, String team) {
+            List<Row> out = new ArrayList<>();
+            if (!o.has(team) || !o.get(team).isJsonArray()) return List.of();
+            for (JsonElement el : o.getAsJsonArray(team)) out.add(new Row(el.getAsJsonObject()));
+            return List.copyOf(out);
+        }
+
+        private static List<Row> byName(List<Row> rows) {
+            List<Row> sorted = new ArrayList<>(rows);
+            sorted.sort(Comparator.comparing(Row::name, String.CASE_INSENSITIVE_ORDER));
+            return List.copyOf(sorted);
         }
     }
 
     private static List<Row> rows(String team) {
-        List<Row> out = new ArrayList<>();
-        if (state == null || !state.has(team) || !state.get(team).isJsonArray()) return out;
-        for (JsonElement el : state.getAsJsonArray(team)) {
-            JsonObject p = el.getAsJsonObject();
-            out.add(new Row(
-                    str(p, "name"),
-                    str(p, "squad"),
-                    num(p, "squadId"),
-                    p.has("leader") && p.get("leader").getAsBoolean(),
-                    str(p, "role"),
-                    num(p, "revives"),
-                    num(p, "score"),
-                    p.has("ping") ? num(p, "ping") : -1,
-                    p.has("downed") && p.get("downed").getAsBoolean(),
-                    p));
-        }
-        return out;
+        return board == null ? List.of() : board.rows(team);
+    }
+
+    private static List<Row> rowsByName(String team) {
+        return board == null ? List.of() : board.byName(team);
+    }
+
+    /** Текущий язык клиента — ключ кэшей переводов. */
+    private static String lang() {
+        return Minecraft.getInstance().getLanguageManager().getSelected();
     }
 
     /**
@@ -210,7 +372,7 @@ public final class ScoreboardOverlay {
         List<Row> other = rows(enemy);
 
         int lh = font.lineHeight;
-        ScoreboardLayout.Metrics m = metrics(font, own, other);
+        ScoreboardLayout.Metrics m = metrics(font);
         int timerW = timerWidth(font, h);
         ScoreboardLayout.Frame f = ScoreboardLayout.frame(
                 w, h, lh, UIType.lineHeight(font, UIType.Role.TITLE, h), timerW, ScoreboardLayout.minDetailed(m));
@@ -240,14 +402,14 @@ public final class ScoreboardOverlay {
                         g,
                         font,
                         f.leftList(),
-                        own,
+                        rowsByName(myTeam),
                         m,
                         ScoreboardLayout.fitRow(f.leftList().h(), minRow, prefRow, own.size()));
         if (observer) {
             drawSquads(g, font, f.rightList(), other, enemy, me, m, minRow, prefRow);
         } else {
             // враг — той же высотой строки, что своя колонка (строки двух колонок на одной сетке)
-            drawBrief(g, font, f.rightList(), other, m, rowH);
+            drawBrief(g, font, f.rightList(), rowsByName(enemy), m, rowH);
         }
         drawBand(g, font, f.leftBand(), myTeam, own.size(), leftFull);
         drawBand(g, font, f.rightBand(), enemy, other.size(), observer);
@@ -415,19 +577,9 @@ public final class ScoreboardOverlay {
             ScoreboardLayout.Metrics m,
             int minRow,
             int prefRow) {
-        List<Row> sorted = new ArrayList<>(rows);
-        sorted.sort(Comparator.comparingInt((Row r) -> squadOrder(r.squadId(), team))
-                .thenComparingInt(Row::squadId)
-                .thenComparing(r -> !r.leader())
-                .thenComparing(Comparator.comparingInt(Row::score).reversed()));
-        Map<Integer, List<Row>> bySquad = new LinkedHashMap<>();
-        for (Row r : sorted)
-            bySquad.computeIfAbsent(r.squadId(), k -> new ArrayList<>()).add(r);
-        List<List<Row>> groups = new ArrayList<>(bySquad.values());
-        List<ScoreboardLayout.Squad> plan = new ArrayList<>();
-        for (List<Row> gr : groups)
-            plan.add(new ScoreboardLayout.Squad(
-                    gr.size(), gr.stream().anyMatch(r -> r.name().equals(me))));
+        Grouped gd = grouped(rows, team, me);
+        List<List<Row>> groups = gd.groups;
+        List<ScoreboardLayout.Squad> plan = gd.plan;
         ScoreboardLayout.Plan p = ScoreboardLayout.plan(list.h(), minRow, prefRow, plan);
         int rowH = p.rowH();
         if (rows.isEmpty()) {
@@ -446,7 +598,8 @@ public final class ScoreboardOverlay {
                     members,
                     team,
                     plan.get(i).mine(),
-                    c);
+                    c,
+                    gd.sums[i]);
             y += rowH;
             for (int j = 0; j < p.membersShown()[i]; j++) {
                 drawPlayer(g, font, Rect.of(list.x(), y, list.w(), rowH), members.get(j), me, c, m);
@@ -457,6 +610,75 @@ public final class ScoreboardOverlay {
         return rowH;
     }
 
+    /** Отряды команды по порядку для {@link #drawSquads}: группы, план раскладки и суммы очков. */
+    private static final class Grouped {
+        List<Row> rows;
+        String team;
+        String me;
+        /** Отряды команды (id) и их место в списке отрядов на момент сборки — сверяются каждый кадр. */
+        int[] squadIds;
+
+        int[] orders;
+        List<List<Row>> groups;
+        List<ScoreboardLayout.Squad> plan;
+        String[] sums;
+    }
+
+    /** Кэш групп: [0] — синие, [1] — красные (у наблюдателя рисуются обе). Сброс — {@link #setState}. */
+    private static final Grouped[] GROUPED = new Grouped[2];
+
+    /**
+     * Группы отрядов: пересборка только при новых данных, другом нике или смене порядка отрядов (командир, роспуск —
+     * {@link #squadOrder} сверяется по разу на отряд, а не на каждое сравнение сортировки).
+     */
+    private static Grouped grouped(List<Row> rows, String team, String me) {
+        int slot = team.equals("BLUE") ? 0 : 1;
+        Grouped gd = GROUPED[slot];
+        if (gd != null && gd.rows == rows && gd.team.equals(team) && gd.me.equals(me)) {
+            boolean same = true;
+            for (int i = 0; i < gd.squadIds.length && same; i++)
+                same = squadOrder(gd.squadIds[i], team) == gd.orders[i];
+            if (same) return gd;
+        }
+        gd = new Grouped();
+        gd.rows = rows;
+        gd.team = team;
+        gd.me = me;
+        Map<Integer, Integer> order = new LinkedHashMap<>();
+        for (Row r : rows) order.computeIfAbsent(r.squadId(), id -> squadOrder(id, team));
+        gd.squadIds = new int[order.size()];
+        gd.orders = new int[order.size()];
+        int k = 0;
+        for (Map.Entry<Integer, Integer> e : order.entrySet()) {
+            gd.squadIds[k] = e.getKey();
+            gd.orders[k++] = e.getValue();
+        }
+        List<Row> sorted = new ArrayList<>(rows);
+        sorted.sort(Comparator.comparingInt((Row r) -> order.get(r.squadId()))
+                .thenComparingInt(Row::squadId)
+                .thenComparing(r -> !r.leader())
+                .thenComparing(Comparator.comparingInt(Row::score).reversed()));
+        Map<Integer, List<Row>> bySquad = new LinkedHashMap<>();
+        for (Row r : sorted)
+            bySquad.computeIfAbsent(r.squadId(), x -> new ArrayList<>()).add(r);
+        gd.groups = new ArrayList<>(bySquad.values());
+        gd.plan = new ArrayList<>();
+        gd.sums = new String[gd.groups.size()];
+        for (int i = 0; i < gd.groups.size(); i++) {
+            List<Row> gr = gd.groups.get(i);
+            boolean mine = false;
+            int sum = 0;
+            for (Row r : gr) {
+                mine |= r.name().equals(me);
+                sum += r.score();
+            }
+            gd.plan.add(new ScoreboardLayout.Squad(gr.size(), mine));
+            gd.sums[i] = String.valueOf(sum);
+        }
+        GROUPED[slot] = gd;
+        return gd;
+    }
+
     /** Строка отряда: квадрат с номером (свой отряд — зелёный), название, численность, «КМД»; под «очки» — сумма. */
     private static void drawSquadHead(
             GuiGraphics g,
@@ -465,7 +687,8 @@ public final class ScoreboardOverlay {
             List<Row> members,
             String team,
             boolean mine,
-            ScoreboardLayout.Columns c) {
+            ScoreboardLayout.Columns c,
+            String sum) {
         int id = members.get(0).squadId();
         UIDraw.rect(g, Rect.of(row.x(), row.y() + 1, row.w(), row.h() - 1), SQUAD_ROW_BG);
         int sq = Math.max(font.lineHeight + 1, row.h() - 4);
@@ -498,16 +721,8 @@ public final class ScoreboardOverlay {
         int ty = textY(row, font);
         text(g, font, shown, nx, ty, mine ? Colors.SUCCESS_LIGHT : PWPTheme.Text.PRIMARY);
         text(g, font, tail, nx + font.width(shown), ty, PWPTheme.Text.SECONDARY);
-        int sum = members.stream().mapToInt(Row::score).sum();
         // ширина колонки очков = от её левого края до пинга без зазора
-        right(
-                g,
-                font,
-                String.valueOf(sum),
-                row.x() + c.scoreX(),
-                c.pingX() - GAP - c.scoreX(),
-                ty,
-                PWPTheme.Text.SECONDARY);
+        right(g, font, sum, row.x() + c.scoreX(), c.pingX() - GAP - c.scoreX(), ty, PWPTheme.Text.SECONDARY);
     }
 
     /** Строка бойца своей команды: SL · ник · ранг · роль · ранен · оживления · очки · пинг (без У/С — решение №4). */
@@ -520,8 +735,7 @@ public final class ScoreboardOverlay {
             ScoreboardLayout.Columns c,
             ScoreboardLayout.Metrics m) {
         boolean mine = r.name().equals(me);
-        JsonObject raw = r.raw();
-        boolean founder = raw.has("founder");
+        boolean founder = r.founder;
         if (founder) UIDraw.rect(g, row, WTheme.SCOREBOARD_FOUNDER_BG);
         else if (mine) UIDraw.rect(g, row, ME_ROW_BG);
         int ty = textY(row, font);
@@ -536,40 +750,30 @@ public final class ScoreboardOverlay {
                     PWPTheme.Text.SECONDARY);
         int nameColor = mine ? PWPTheme.Colors.TEXT_ACCENT : r.downed() ? PWPTheme.Text.DANGER : PWPTheme.Text.PRIMARY;
         // аватарка (Avatar, как в чате): нашивка, иначе значок роли цветом стороны — табло своей команды
-        com.pwp.api.social.Avatar avatar = com.pwp.api.social.Avatar.choose(
-                raw.has("patch") ? raw.get("patch").getAsString() : "", r.role(), true, false);
         int aw = com.pwp.coreclient.chat.AvatarIcon.draw(
                 g,
                 font,
-                avatar,
+                r.avatar,
                 x + c.nameX(),
                 ty,
                 mine
                         ? com.pwp.coreclient.gui.theme.TeamColors.squad()
                         : com.pwp.coreclient.gui.theme.TeamColors.friendly());
-        Component name = UIDraw.ellipsize(font, r.taggedText(), Math.max(1, c.nameW() - aw));
+        Component name = r.nameFit(font, Math.max(1, c.nameW() - aw));
         if (founder) {
             // основатель в креативе: ник переливом адского огня (FounderFx)
             name = com.pwp.cosmetics.client.founder.FounderText.shimmer(name.getString(), System.currentTimeMillis());
         }
         text(g, font, name, x + c.nameX() + aw, ty, nameColor);
-        int rank = com.pwp.cosmetics.client.CosmeticBadges.rankOf(raw);
+        int rank = r.rank;
         if (c.badgeX() >= 0 && rank > 0)
             com.pwp.cosmetics.client.CosmeticBadges.rank(
                     g, rank, x + c.badgeX(), row.y() + (row.h() - m.badge()) / 2, m.badge());
-        if (c.showRole())
-            text(
-                    g,
-                    font,
-                    UIDraw.ellipsize(font, Component.literal(roleName(r)), c.roleW()),
-                    x + c.roleX(),
-                    ty,
-                    PWPTheme.Text.SECONDARY);
+        if (c.showRole()) text(g, font, r.roleFit(font, c.roleW(), lang()), x + c.roleX(), ty, PWPTheme.Text.SECONDARY);
         if (r.downed()) cross(g, x + c.stateX(), row.y() + (row.h() - m.state()) / 2, m.state());
-        if (c.revivesX() >= 0)
-            right(g, font, String.valueOf(r.revives()), x + c.revivesX(), m.num(), ty, PWPTheme.Text.BODY);
-        right(g, font, String.valueOf(r.score()), x + c.scoreX(), m.num(), ty, PWPTheme.Text.PRIMARY);
-        drawPing(g, font, r.ping(), x + c.pingX(), m.ping(), ty);
+        if (c.revivesX() >= 0) right(g, font, r.revivesText, x + c.revivesX(), m.num(), ty, PWPTheme.Text.BODY);
+        right(g, font, r.scoreText, x + c.scoreX(), m.num(), ty, PWPTheme.Text.PRIMARY);
+        drawPing(g, font, r, x + c.pingX(), m.ping(), ty);
     }
 
     /** Значок «ранен» — красный крест в колонке состояния (цвет не единственный носитель: и ник красный). */
@@ -580,15 +784,16 @@ public final class ScoreboardOverlay {
         UIDraw.rect(g, Rect.of(x, y + mid, size, t), PWPTheme.Text.DANGER);
     }
 
-    /** Враг (или игрок без команды): ники по алфавиту и пинг — порядок не выдаёт, кто как играет. */
+    /**
+     * Враг (или игрок без команды): ники по алфавиту и пинг — порядок не выдаёт, кто как играет. {@code sorted} — уже
+     * по алфавиту ({@link Board#byName}).
+     */
     private static int drawBrief(
-            GuiGraphics g, Font font, Rect list, List<Row> rows, ScoreboardLayout.Metrics m, int rowH) {
-        if (rows.isEmpty()) {
+            GuiGraphics g, Font font, Rect list, List<Row> sorted, ScoreboardLayout.Metrics m, int rowH) {
+        if (sorted.isEmpty()) {
             empty(g, font, list, rowH);
             return rowH;
         }
-        List<Row> sorted = new ArrayList<>(rows);
-        sorted.sort(Comparator.comparing(Row::name, String.CASE_INSENSITIVE_ORDER));
         ScoreboardLayout.EnemyPlan p = ScoreboardLayout.enemyPlan(list.h(), list.w(), rowH, sorted.size(), m);
         ScoreboardLayout.Columns c = ScoreboardLayout.brief(p.subW(), m);
         for (int i = 0; i < p.shown(); i++) {
@@ -597,14 +802,8 @@ public final class ScoreboardOverlay {
             Rect row = Rect.of(list.x() + p.subX(sub, 2 * m.gap()), list.y() + line * rowH, p.subW(), rowH);
             Row r = sorted.get(i);
             int ty = textY(row, font);
-            text(
-                    g,
-                    font,
-                    UIDraw.ellipsize(font, r.taggedText(), c.nameW()),
-                    row.x() + c.nameX(),
-                    ty,
-                    PWPTheme.Text.PRIMARY);
-            drawPing(g, font, r.ping(), row.x() + c.pingX(), m.ping(), ty);
+            text(g, font, r.nameFit(font, c.nameW()), row.x() + c.nameX(), ty, PWPTheme.Text.PRIMARY);
+            drawPing(g, font, r, row.x() + c.pingX(), m.ping(), ty);
         }
         if (p.hidden() > 0 && p.perColumn() > 0) {
             int i = p.shown();
@@ -675,14 +874,38 @@ public final class ScoreboardOverlay {
      * Замеры шрифта для раскладки: ник — самый длинный в списках, не шире 16 символов; меньше 13 символов ник не
      * ужимается, пока есть что прятать; роль — самая длинная, от 8 до 18 «W».
      */
-    private static ScoreboardLayout.Metrics metrics(Font font, List<Row> own, List<Row> other) {
+    private static ScoreboardLayout.Metrics metrics(Font font) {
+        String lang = lang();
+        if (metrics != null && metricsBoard == boardKey() && metricsFont == font && lang.equals(metricsLang))
+            return metrics;
+        metricsBoard = boardKey();
+        metricsFont = font;
+        metricsLang = lang;
+        metrics = metrics(font, rows("BLUE"), rows("RED"), lang);
+        return metrics;
+    }
+
+    // кэш замеров: новые данные ({@link #setState}), шрифт или язык — пересчёт; от окна и GUI замеры не зависят
+    // (ширины в единицах шрифта, масштаб плотного экрана — в render)
+    private static ScoreboardLayout.Metrics metrics;
+    private static Object metricsBoard;
+    private static Font metricsFont;
+    private static String metricsLang;
+    /** Ключ «нет данных» для кэша замеров (board == null). */
+    private static final Object NO_BOARD = new Object();
+
+    private static Object boardKey() {
+        return board == null ? NO_BOARD : board;
+    }
+
+    private static ScoreboardLayout.Metrics metrics(Font font, List<Row> own, List<Row> other, String lang) {
         int cap = font.width("[WWWWW] " + "0".repeat(16));
         int nick = font.width("0".repeat(8));
         int role = font.width("WWWW");
         for (List<Row> list : List.of(own, other)) {
             for (Row r : list) {
-                nick = Math.max(nick, font.width(r.tagged()));
-                role = Math.max(role, font.width(roleName(r)));
+                nick = Math.max(nick, font.width(r.tagged));
+                role = Math.max(role, font.width(r.roleName(lang)));
             }
         }
         nick = Math.min(nick, cap);
@@ -709,8 +932,8 @@ public final class ScoreboardOverlay {
         return n > 0 ? n : Integer.MAX_VALUE - 1;
     }
 
-    private static void drawPing(GuiGraphics g, Font font, int ping, int x, int w, int y) {
-        right(g, font, ping < 0 ? "—" : String.valueOf(ping), x, w, y, pingColor(ping));
+    private static void drawPing(GuiGraphics g, Font font, Row r, int x, int w, int y) {
+        right(g, font, r.pingText, x, w, y, pingColor(r.ping()));
     }
 
     private static int pingColor(int ping) {
@@ -763,6 +986,6 @@ public final class ScoreboardOverlay {
 
     /** Для превью: подставить данные. */
     public static void setPreviewState(JsonObject o) {
-        state = o;
+        setState(o);
     }
 }
