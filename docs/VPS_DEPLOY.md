@@ -22,7 +22,7 @@
 | `/etc/caddy/Caddyfile` | домен → `127.0.0.1:8080` |
 
 Службы systemd: `pwp-core`, `pwp-lobby` (+ `pwp-lobby.socket` — консоль), `pwp-bots`, `pwp-scheduler`,
-`pwp-backup.timer`, `caddy`, `mariadb`.
+`pwp-backup.timer`, `pwp-health.timer` (проверка и оповещения), `caddy`, `mariadb`.
 
 Порты наружу: SSH, 80, 443, TCP 25565–25575, UDP 24454–24470. Закрыты: 8080 (core), 3306 (БД), 35575 (RCON).
 
@@ -144,6 +144,7 @@ ssh root@<IP> "bash /usr/local/lib/pwp/configure.sh --domain <домен> --acce
 | `core/config.json` | `server.host=127.0.0.1`, `server.publicHost` (скины), `database.*`, `api.keys`, `launcher.filesDir`, `anticheat.screenshotDir`, `anticheat.artifactsDir` (по умолчанию в коде — пути чужого Windows-ПК) |
 | `pwp-scheduler/config.json` | из примера: расписание вечеров для объявлений |
 | `bots/config.py` (в конце файла) | `CORE_API_URL`, `CORE_API_KEY`, `LAUNCHER_FILES_DIR`, `GAME_ADDRESS`, `SITE_URL` этого сервера |
+| `/etc/pwp/health.env` (root, 600) | токен бота и чат владельца для оповещений (раздел 10) |
 
 Адрес (`publicHost`, `server.publicHost`, `GAME_ADDRESS`) читает только сборка, где адрес вынесен в настройки (шаг 5 из
 `BETA_PREP.md`). Со сборкой без этой правки лобби перебросит игроков на старый зашитый адрес. Поле `lanHost` на VPS
@@ -255,7 +256,22 @@ ssh root@<IP> "bash /usr/local/lib/pwp/restore-check.sh /tmp/check.sql.gz && rm 
 gzip -dc <файл>.sql.gz | mysql -uroot pwp_core
 ```
 
-## 10. Внешний мониторинг
+## 10. Оповещения и внешний мониторинг
+
+**Оповещения с самого сервера.** `pwp-health.timer` раз в минуту запускает `healthcheck.sh` и пишет владельцу в
+Telegram от бота PWP, если: не работает `pwp-core`, `pwp-lobby` или `pwp-bots` (если включена); core не отвечает или не
+видит БД; лобби не принимает игроков на своём порту (`server-port`); последнему дампу больше 26 ч; диск занят больше
+85 %; ПК не забирал копию БД больше 48 ч (метку `backups/.pulled-by-pc` ставит `pull-backup.ps1`). Падение, после
+которого systemd сам поднял службу, — отдельное сообщение. В каждой строке — команда, чем посмотреть.
+
+- Без спама: тревога — после двух плохих проверок подряд, затем только новая беда, напоминание раз в 6 ч и
+  «снова в порядке».
+- Куда слать — `/etc/pwp/health.env`: `configure.sh` берёт `TELEGRAM_TOKEN` и первый из `ADMIN_IDS` из `bots/config.py`
+  (другой чат — `--health-chat <id>`; боту нужно один раз написать `/start`). Заполненное не перезаписывает.
+- Обслуживание без тревог: `touch /opt/pwp/health.mute` — 3 часа тишины; `rm /opt/pwp/health.mute` — сразу назад.
+- Посмотреть: `journalctl -u pwp-health -n 20`; проверить сразу — `systemctl start pwp-health`.
+
+Машина целиком (выключилась, сеть) сама о себе не напишет — для этого внешний сервис ниже.
 
 Сервис вне вашего сервера (например, UptimeRobot, бесплатного тарифа обычно хватает), два монитора с письмом или
 Telegram-уведомлением:
@@ -307,5 +323,6 @@ ssh root@<IP> "systemctl restart pwp-core pwp-lobby pwp-bots pwp-scheduler"
 с настоящим core.
 
 **Не проверено: на Linux ничего не запускалось** — `setup.sh`, службы systemd, консоль-FIFO и остановка настоящего
-Forge-сервера, Caddy, боты и планировщик, `shellcheck` не прогонялся. Первую развёртку делать с запасом времени и
+Forge-сервера, Caddy, боты и планировщик, `shellcheck` не прогонялся. `healthcheck.sh` (17.12) проверен только в Git
+Bash с поддельными `systemctl`/`curl`: настоящая отправка в Telegram и таймер не запускались. Первую развёртку делать с запасом времени и
 пройти раздел 12.

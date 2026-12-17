@@ -1,0 +1,15 @@
+[Unit]
+Description=PWP: проверка серверов и оповещение владельца в Telegram
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=pwp
+# токен бота и чат владельца (root, 600; пишет configure.sh); нет файла — тревоги только в журнал
+EnvironmentFile=-/etc/pwp/health.env
+# состояние тревоги между проверками: /var/lib/pwp-health/state
+StateDirectory=pwp-health
+Environment=LANG=C.UTF-8
+ExecStart=/usr/local/lib/pwp/healthcheck.sh
+TimeoutStartSec=60

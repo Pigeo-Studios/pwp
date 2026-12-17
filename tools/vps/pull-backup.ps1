@@ -33,4 +33,7 @@ if ($file -match "-(\d{8})-(\d{4})\.sql\.gz$") {
     $age = ([datetime]::UtcNow - $at).TotalHours
     if ($age -gt $MaxAgeHours) { throw "Свежего дампа нет: последнему $([int]$age) ч — смотрите systemctl status pwp-backup" }
 }
+# метка на сервере «ПК забрал целую копию»: старше 48 ч — healthcheck.sh пришлёт владельцу тревогу
+ssh -o BatchMode=yes $Target "touch /opt/pwp/backups/.pulled-by-pc"
+if ($LASTEXITCODE -ne 0) { Write-Warning "Копия цела, но метку на сервере не поставить (ssh: код $LASTEXITCODE) — через 48 ч придёт тревога" }
 Write-Host "Копия: $file ($([int]((Get-Item $file).Length / 1KB)) КБ)"

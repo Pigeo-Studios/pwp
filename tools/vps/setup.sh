@@ -121,11 +121,12 @@ SQL
 
 echo "== Скрипты и службы"
 install -d -m 755 "$LIB"
-for s in lobby-start.sh lobby-stop.sh wait-core.sh backup.sh configure.sh init-db.sh db-manifest.sh restore-check.sh; do
+for s in lobby-start.sh lobby-stop.sh wait-core.sh backup.sh configure.sh init-db.sh db-manifest.sh restore-check.sh \
+  healthcheck.sh; do
   install -m 755 "$HERE/$s" "$LIB/$s"
 done
 for u in pwp-core.service pwp-lobby.service pwp-lobby.socket pwp-backup.service pwp-backup.timer \
-  pwp-bots.service pwp-scheduler.service; do
+  pwp-bots.service pwp-scheduler.service pwp-health.service pwp-health.timer; do
   install -m 644 "$HERE/$u" "/etc/systemd/system/$u"
 done
 
@@ -149,8 +150,9 @@ echo "   памяти ${mem_gb} ГБ, лобби с матчами — не бо
 
 systemctl daemon-reload
 # пока файлов нет, службы не стартуют (ConditionPathExists) и не крутятся в перезапусках
-systemctl enable pwp-core pwp-lobby pwp-bots pwp-scheduler pwp-backup.timer
-systemctl start pwp-backup.timer
+systemctl enable pwp-core pwp-lobby pwp-bots pwp-scheduler pwp-backup.timer pwp-health.timer
+# проверка раз в минуту; сообщения в Telegram — когда configure.sh запишет /etc/pwp/health.env
+systemctl start pwp-backup.timer pwp-health.timer
 
 echo "== Файрвол"
 # лобби 25565, матчи 25566–25575, голос (UDP) 24454–24470, сайт 80/443, SSH.
