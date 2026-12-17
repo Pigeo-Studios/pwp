@@ -262,13 +262,6 @@ public class PWPLobbyScreen extends Screen {
         return Minecraft.getInstance().screen != this;
     }
 
-    public static void resetInstance() {
-        instance = null;
-        imageCache.clear();
-        lastSeenPhase = -1;
-        closedPhase = -1;
-    }
-
     public static ResourceLocation getTexture(String mapName, String worldPath, String prefix) {
         if (worldPath == null || worldPath.isEmpty()) return null;
         // Ключ по worldPath — у каждой карты своя иконка (mapName всегда "preview")

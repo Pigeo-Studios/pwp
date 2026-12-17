@@ -68,7 +68,6 @@ public class ClientData {
     public static boolean voteActive = false;
     public static int voteTimer = 0;
     public static Map<UUID, Boolean> votes = new HashMap<>();
-    public static float voteTransition = 0.0F;
     public static boolean blueReady = false;
     public static boolean redReady = false;
     public static boolean droneDeployActive = false;
@@ -130,7 +129,6 @@ public class ClientData {
     public static boolean redRallyBlocked = false;
     public static boolean blueBleeding = false;
     public static boolean redBleeding = false;
-    public static long teamScreenLastClosed = 0L;
     public static long matchStartTime = 0L;
     public static List<PacketOpenPlayerKitMenu.KitDTO> availableKits = new ArrayList<>();
     public static boolean teamSelectSent = false;

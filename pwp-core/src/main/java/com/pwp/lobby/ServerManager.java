@@ -500,25 +500,6 @@ public class ServerManager {
     }
 
     /**
-     * Онлайн матча ({@link MatchHandoff#ONLINE_FILE}): uuid игроков; файл старше {@code maxAgeMs} или от прошлого
-     * матча в этой папке — пустой список.
-     */
-    public static java.util.List<String> readOnline(int serverId, long maxAgeMs) {
-        ServerInstance si = servers.get(serverId);
-        if (si == null || si.process == null) return java.util.List.of();
-        Path f = si.directory.resolve(MatchHandoff.ONLINE_FILE);
-        if (!Files.isRegularFile(f)) return java.util.List.of();
-        try {
-            long modified = Files.getLastModifiedTime(f).toMillis();
-            if (modified < si.createdAt || GameClock.realMillis() - modified > maxAgeMs) return java.util.List.of();
-            return MatchHandoff.onlineFromJson(
-                    com.google.gson.JsonParser.parseString(Files.readString(f)).getAsJsonObject());
-        } catch (IOException | RuntimeException e) {
-            return java.util.List.of(); // переписывается прямо сейчас — прочтём в следующий раз
-        }
-    }
-
-    /**
      * Убить процесс со всем деревом. Матч запущен через {@code cmd} → {@code run.bat} → {@code java} (Linux —
      * {@code bash} → {@code java}): голый {@code destroy()} гасил только обёртку, а java матча жила дальше —
      * держала порт, папку и гигабайты памяти, и следующие матчи не стартовали (robocopy failed: 9).

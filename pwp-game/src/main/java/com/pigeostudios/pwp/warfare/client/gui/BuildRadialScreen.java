@@ -79,12 +79,6 @@ public class BuildRadialScreen extends WarfareRadialScreen {
         return h == null ? -1 : h.materials;
     }
 
-    /** Боеприпасы ближайшего своего ФОБа в радиусе стройки; -1 — не у ФОБа. */
-    public static int nearFobAmmo() {
-        WarfareWorldData.HubInfo h = nearFob();
-        return h == null ? -1 : h.ammo;
-    }
-
     /** Ближайший свой ФОБ в радиусе стройки (null — нет). */
     public static WarfareWorldData.HubInfo nearFob() {
         var p = Minecraft.getInstance().player;

@@ -9,8 +9,6 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.TagParser;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -129,33 +127,5 @@ public final class SkinCatalog {
         st.getOrCreateTag().putString(com.pwp.api.cosmetics.KnifeSkin.MELEE_TAG, KNIFE_BASE);
         st.getOrCreateTag().putString(com.pwp.api.cosmetics.KnifeSkin.DISPLAY_TAG, displayId);
         return st;
-    }
-
-    /**
-     * Иконка старого скина-предмета для экрана (SNBT {@code {...}} или id предмета {@code mod:item}). С этапа 8
-     * скин НЕ заменяет предмет кита — это только картинка; вид ствола меняет {@link WeaponSkinService}.
-     */
-    public static ItemStack buildItem(String skinId, String modelPath) {
-        if (modelPath == null || modelPath.isEmpty()) return ItemStack.EMPTY;
-        // скин ствола (display TaCZ) — не предмет; иконку рисует экран арсенала сам
-        if (modelPath.startsWith(com.pwp.api.cosmetics.WeaponSkin.DISPLAY_PREFIX)) return ItemStack.EMPTY;
-        if (modelPath.startsWith(com.pwp.api.cosmetics.KnifeSkin.MELEE_PREFIX)) {
-            return knifeStack(modelPath.substring(com.pwp.api.cosmetics.KnifeSkin.MELEE_PREFIX.length()));
-        }
-        if (modelPath.startsWith("{")) {
-            try {
-                CompoundTag tag = TagParser.parseTag(modelPath);
-                return ItemStack.of(tag);
-            } catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) {
-                LOG.warn("Скин {}: некорректный SNBT в modelPath", skinId, e);
-                return ItemStack.EMPTY;
-            }
-        }
-        if (modelPath.contains(":")) {
-            ResourceLocation id = ResourceLocation.tryParse(modelPath);
-            Item item = id != null ? ForgeRegistries.ITEMS.getValue(id) : null;
-            if (item != null) return new ItemStack(item);
-        }
-        return ItemStack.EMPTY;
     }
 }

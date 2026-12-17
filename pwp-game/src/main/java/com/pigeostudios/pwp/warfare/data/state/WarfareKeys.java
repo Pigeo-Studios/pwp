@@ -59,7 +59,6 @@ public final class WarfareKeys {
     public static final WarfareKey<Long> MAIN_ZONE_EXIT_TICK = reg(WarfareKey.longKey(PREFIX + "MainZoneExitTick"));
     public static final WarfareKey<Boolean> IN_MAIN_ZONE = reg(WarfareKey.bool(PREFIX + "InMainZone"));
     public static final WarfareKey<Long> BLOCK_MSG_TICK = reg(WarfareKey.longKey(PREFIX + "BlockMsgTick"));
-    public static final WarfareKey<Integer> CRATE_TIMER = reg(WarfareKey.integer(PREFIX + "CrateTimer"));
 
     // ===== Техника (сущности техники; часть — у игроков-водителей) =====
     public static final WarfareKey<String> VEHICLE_TEAM = reg(WarfareKey.string(PREFIX + "VehicleTeam"));

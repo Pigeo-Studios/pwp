@@ -205,13 +205,6 @@ public final class PwpHub {
         return TILES.computeIfAbsent(id, k -> new Tile());
     }
 
-    /** Все видимые карточки всех разделов по порядку разделов. */
-    public static List<Entry> visibleAll() {
-        List<Entry> out = new ArrayList<>();
-        for (Section s : Section.values()) out.addAll(visible(s));
-        return out;
-    }
-
     /** Все карточки раздела без проверки видимости — только превью галереи (снимки всего меню без сервера). */
     public static List<Entry> all(Section s) {
         List<Entry> out = new ArrayList<>();

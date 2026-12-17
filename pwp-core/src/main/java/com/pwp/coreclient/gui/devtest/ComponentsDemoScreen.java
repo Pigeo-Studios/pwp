@@ -5,16 +5,13 @@ import com.pwp.coreclient.gui.components.PWPCard;
 import com.pwp.coreclient.gui.components.PWPContextMenu;
 import com.pwp.coreclient.gui.components.PWPLayout;
 import com.pwp.coreclient.gui.components.PWPMatchCard;
-import com.pwp.coreclient.gui.components.PWPPanel;
 import com.pwp.coreclient.gui.components.PWPProgressBar;
-import com.pwp.coreclient.gui.components.PWPScrollPanel;
 import com.pwp.coreclient.gui.components.PWPSkeleton;
 import com.pwp.coreclient.gui.screens.PWPRotatingBackground;
 import com.pwp.coreclient.gui.theme.PWPTheme;
 import com.pwp.coreclient.gui.theme.PWPTheme.Spacing;
 import com.pwp.coreclient.ui.UIButton;
 import com.pwp.coreclient.ui.UICard;
-import com.pwp.coreclient.ui.UIDraw;
 import com.pwp.coreclient.ui.UIIcon;
 import com.pwp.coreclient.ui.UILayer;
 import com.pwp.coreclient.ui.UIProgressBar;
@@ -34,7 +31,6 @@ public class ComponentsDemoScreen extends Screen {
     private final UILayer layer = new UILayer();
     private final PWPProgressBar legacyBar = new PWPProgressBar();
     private final PWPContextMenu menu = new PWPContextMenu();
-    private final PWPScrollPanel scroll = new PWPScrollPanel(0, 0, 0, 0);
     private final long openMs = System.currentTimeMillis();
     private Rect[] cells = new Rect[0];
 
@@ -54,9 +50,9 @@ public class ComponentsDemoScreen extends Screen {
         // низ сетки — над разделителем и подписью подвала (раньше скролл-панель «Строка 1» уходила под подпись «ПКМ…»)
         Rect area = Rect.of(Spacing.SM, 28, width - 2 * Spacing.SM, height - 28 - Spacing.LG - Spacing.SM);
         int cols = Grid.columnsFor(area.w(), 160, Spacing.SM, 4);
-        int rows = (8 + cols - 1) / cols;
+        int rows = (7 + cols - 1) / cols;
         int cellH = Math.max(56, (area.h() - (rows - 1) * Spacing.SM) / rows);
-        cells = Grid.cells(area, 8, cols, cellH, Spacing.SM);
+        cells = Grid.cells(area, 7, cols, cellH, Spacing.SM);
 
         // 0: легаси-кнопки (ванильные виджеты)
         Rect[] b = Flow.column(cells[0].inset(Spacing.XS), Spacing.XXS, Flow.Justify.START, 18, 18, 18, 18, 18);
@@ -121,26 +117,20 @@ public class ComponentsDemoScreen extends Screen {
         UIProgressBar bar = new UIProgressBar(0, 0, 0, 0).progress(0.4F, false);
         bar.setBounds(cells[4].inset(Spacing.XS).bottomStrip(Spacing.VOTE_BAR_H));
         layer.add(bar);
-        // 7: скролл-панель
-        scroll.setBounds(cells[7].x(), cells[7].y(), cells[7].w(), cells[7].h());
-        scroll.setContentHeight(30 * 12);
     }
 
     @Override
     public void render(GuiGraphics g, int mx, int my, float pt) {
         PWPRotatingBackground.render(g, 0, 0, width, height);
-        var font = PWPTheme.Fonts.display();
         long age = System.currentTimeMillis() - openMs;
         PWPLayout.renderHeader(g, text("COMPONENTS"), width, PWPTheme.Spacing.SM);
-        if (cells.length < 8) return;
+        if (cells.length < 7) return;
         // 3: PWPCard 4 состояния
         Rect[] c = Flow.row(cells[3].inset(Spacing.XS), Spacing.XS, Flow.Justify.START, -1, -1, -1, -1);
         PWPCard.State[] states = PWPCard.State.values();
         for (int i = 0; i < 4; i++) PWPCard.render(g, c[i].x(), c[i].y(), c[i].w(), c[i].h(), states[i]);
-        // 4: PWPPanel + прогресс
+        // 4: легаси-прогресс
         Rect p = cells[4].inset(Spacing.XS);
-        PWPPanel.renderWithTitle(
-                g, p.x(), p.y(), p.w(), p.h() - Spacing.LG, text("PWPPanel"), PWPTheme.Colors.TEXT_ACCENT);
         legacyBar.render(g, p.x() + Spacing.SM, p.y() + 30, p.w() - 2 * Spacing.SM, 4, age);
         PWPProgressBar.renderPulse(g, p.x() + Spacing.SM, p.y() + 40, p.w() - 2 * Spacing.SM, 4, age);
         // 5: PWPMatchCard
@@ -164,9 +154,8 @@ public class ComponentsDemoScreen extends Screen {
                 null,
                 false,
                 m.contains(mx, my));
-        // 6: скелетон + легаси-панель с акцентом
+        // 6: скелетон
         Rect s = cells[6].inset(Spacing.XS);
-        PWPPanel.render(g, s.x(), s.y(), s.w(), s.h(), PWPPanel.Variant.ACCENT_BORDER, true);
         PWPSkeleton.renderCard(
                 g,
                 s.x() + Spacing.SM,
@@ -174,26 +163,8 @@ public class ComponentsDemoScreen extends Screen {
                 s.w() - 2 * Spacing.SM,
                 Math.min(46, s.h() - 2 * Spacing.SM),
                 age);
-        // 7: скролл-панель со строками
-        Rect sc = cells[7];
-        PWPPanel.render(g, sc.x(), sc.y(), sc.w(), sc.h(), PWPPanel.Variant.SURFACE_DIM);
-        scroll.enableScissor(g);
-        int off = (int) scroll.getScrollOffset();
-        for (int i = 0; i < 30; i++) {
-            int y = sc.y() + i * 12 - off;
-            UIDraw.text(
-                    g,
-                    font,
-                    Component.literal(text("Строка") + " " + (i + 1)),
-                    sc.x() + Spacing.SM,
-                    y + 2,
-                    PWPTheme.Text.BODY,
-                    false);
-        }
-        scroll.disableScissor(g);
-        scroll.renderScrollbar(g);
         PWPLayout.renderDivider(g, Spacing.SM, height - Spacing.LG, width - 2 * Spacing.SM);
-        PWPLayout.renderFooter(g, text("ПКМ — контекстное меню, колесо — прокрутка"), width, height);
+        PWPLayout.renderFooter(g, text("ПКМ — контекстное меню"), width, height);
 
         super.render(g, mx, my, pt);
         layer.render(g, mx, my, pt, width, height);
@@ -210,28 +181,14 @@ public class ComponentsDemoScreen extends Screen {
             menu.show((int) mx, (int) my, List.of(text("Открыть"), text("Переименовать"), text("Удалить")), i -> {});
             return true;
         }
-        if (scroll.mouseClicked(mx, my, button)) return true;
         if (layer.mouseClicked(mx, my, button)) return true;
         return super.mouseClicked(mx, my, button);
     }
 
     @Override
-    public boolean mouseDragged(double mx, double my, int button, double dx, double dy) {
-        if (scroll.mouseDragged(mx, my, button, dx, dy)) return true;
-        return super.mouseDragged(mx, my, button, dx, dy);
-    }
-
-    @Override
     public boolean mouseReleased(double mx, double my, int button) {
-        scroll.mouseReleased(mx, my, button);
         layer.mouseReleased(mx, my, button);
         return super.mouseReleased(mx, my, button);
-    }
-
-    @Override
-    public boolean mouseScrolled(double mx, double my, double delta) {
-        if (scroll.mouseScrolled(mx, my, delta) != 0) return true;
-        return super.mouseScrolled(mx, my, delta);
     }
 
     @Override

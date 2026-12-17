@@ -13,13 +13,10 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
-import net.minecraftforge.registries.ForgeRegistries;
 
 /**
  * HUD-кит матча (этап 1 редизайна HUD): общий гейт видимости, зоны экрана и примитивы HUD. Всё
@@ -31,8 +28,6 @@ import net.minecraftforge.registries.ForgeRegistries;
 @OnlyIn(Dist.CLIENT)
 public final class WHud {
     private WHud() {}
-
-    private static final ResourceLocation SBW_MONITOR = new ResourceLocation("superbwarfare", "monitor");
 
     // ================================================================ гейт
 
@@ -55,20 +50,6 @@ public final class WHud {
     public static boolean coveredByScreen(net.minecraft.client.gui.screens.Screen s) {
         if (s == null || !com.pwp.coreclient.ui.hud.HudV2.on()) return false;
         return !(s instanceof net.minecraft.client.gui.screens.ChatScreen) && !(s instanceof WarfareRadialScreen);
-    }
-
-    /**
-     * Игрок смотрит через монитор SBW на FPV-дрон (та же проверка, что {@code FPVState.isInFPV} в
-     * pwp-drone; warfare от pwp-drone не зависит). Пока НЕ подключено к гейту: скрывать ли наш HUD
-     * в FPV — решение этапов 2–5 после проверки в игре.
-     */
-    public static boolean droneFpvActive() {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null) return false;
-        ItemStack stack = mc.player.getMainHandItem();
-        if (stack.isEmpty() || !SBW_MONITOR.equals(ForgeRegistries.ITEMS.getKey(stack.getItem()))) return false;
-        CompoundTag tag = stack.getTag();
-        return tag != null && tag.getBoolean("Using") && tag.getBoolean("Linked");
     }
 
     /**
@@ -386,15 +367,6 @@ public final class WHud {
 
     // ================================================================ полоса
 
-    /**
-     * Полоса с делениями: трек, заливка доли {@code frac} (0..1) цветом {@code fill}, деления на
-     * {@code segments} частей (≤1 — без делений), рамка 1px.
-     */
-    public static void segmentBar(
-            GuiGraphics g, int x, int y, int w, int h, float frac, int segments, int fill, float o) {
-        HudDraw.bar(g, x, y, w, h, frac, -1F, segments, fill, o);
-    }
-
     /** Рамка 1px снаружи области {@code x,y,w,h}. */
     public static void border(GuiGraphics g, int x, int y, int w, int h, int color) {
         if (Colors.alpha(color) == 0) return;
@@ -445,20 +417,6 @@ public final class WHud {
     /** Ширина «иконка + число». */
     public static int iconCountWidth(Font font, String count) {
         return WTheme.HUD_ICON + WTheme.HUD_ICON_GAP + (count == null ? 0 : font.width(count));
-    }
-
-    /**
-     * Иконка атласа warfare и число справа, оба цветом {@code color}; иконка по вертикали по центру
-     * строки текста. Возвращает ширину.
-     */
-    public static int iconCount(
-            GuiGraphics g, Font font, WarfareIcon icon, int x, int y, String count, int color, float o) {
-        int c = UIDraw.fade(color, o);
-        if (Colors.alpha(c) < 4) return iconCountWidth(font, count);
-        int is = WTheme.HUD_ICON;
-        icon(g, icon, x, y + (font.lineHeight - is) / 2, is, c);
-        text(g, font, count, x + is + WTheme.HUD_ICON_GAP, y, c, true);
-        return iconCountWidth(font, count);
     }
 
     /** Иконка атласа warfare с тинтом — без лямбды ({@code WDraw.icon} аллоцирует на вызов). */

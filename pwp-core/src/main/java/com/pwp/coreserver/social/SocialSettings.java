@@ -35,11 +35,6 @@ public final class SocialSettings {
         return version;
     }
 
-    /** Перечитать сейчас (после правки админом). */
-    public static void refreshSoon() {
-        nextRefresh = 0;
-    }
-
     /** Разобрать ответ core {@code {values: {...}}} (и GET, и POST правки отдают его). */
     public static void accept(JsonObject data) {
         if (data == null || !data.has("values") || !data.get("values").isJsonObject()) return;

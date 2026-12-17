@@ -88,13 +88,6 @@ public final class Hints {
         HINTS.add(new Hint(id, priority, once, when, text));
     }
 
-    /** Сбросить «уже показано» (кнопка не нужна: удалить файл; метод — для тест-стенда). */
-    public static synchronized void resetSeen() {
-        STATE.seen.clear();
-        STATE.dirty = true;
-        save();
-    }
-
     private static void onRegisterOverlays(RegisterGuiOverlaysEvent e) {
         e.registerAboveAll("pwp_hints", (gui, g, pt, w, h) -> {
             if (Minecraft.getInstance().screen == null && !Minecraft.getInstance().options.hideGui)
