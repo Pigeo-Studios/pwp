@@ -1677,6 +1677,7 @@
     "pwp_core.admin.feedback.title": "Bugs & ideas",
     "pwp_core.chat.status": "%s: %s",
     "pwp_core.chat.you": "You",
+    "pwp_core.chat.vanilla_closed": "This command is disabled: private messages — PWP Menu → Friends, chat — T key",
     "pwp_core.feedback.staff_message": "[Bug/idea %s] %s: %s (F6 → Tickets)",
     "pwp_core.feedback.tab.write": "Write",
     "pwp_core.feedback.contact_type.tg": "Telegram",

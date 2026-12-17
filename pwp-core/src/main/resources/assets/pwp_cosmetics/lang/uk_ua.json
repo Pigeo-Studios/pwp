@@ -205,6 +205,7 @@
     "pwp_cosmetics.caseadmin.footer": "Гравці бачать ті самі шанси. Розпилення тримай ≤ 25 %.",
     "pwp_cosmetics.case.error.id": "Невірний id кейса",
     "pwp_cosmetics.case.error.name": "Назва — від 1 до 64 символів",
+    "pwp_cosmetics.case.error.timeout": "Сервер не відповів. Якщо Coins списано — випале вже в «Арсеналі»",
     "pwp_cosmetics.filter.FINISH": "Оздоблення",
     "pwp_cosmetics.slot.FINISH": "Оздоблення стволів",
     "pwp_cosmetics.hint.finish": "Одне оздоблення на всі твої стволи: візерунок поверх рідної текстури; шкода та сама",

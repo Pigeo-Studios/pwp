@@ -98,9 +98,8 @@ public final class TicketRules {
         return Decision.CREATE;
     }
 
-    /** Текст без управляющих символов, не длиннее {@code max}. */
+    /** Текст одной строкой: управляющие — пробел, §-коды и невидимые символы — прочь, не длиннее {@code max}. */
     public static String clean(String s, int max) {
-        String t = s == null ? "" : s.replaceAll("\\p{Cntrl}", " ").trim();
-        return t.length() > max ? t.substring(0, max) : t;
+        return com.pwp.api.chat.ChatText.line(s, max);
     }
 }

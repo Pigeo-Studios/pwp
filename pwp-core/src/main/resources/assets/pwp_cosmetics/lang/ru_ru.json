@@ -205,6 +205,7 @@
     "pwp_cosmetics.caseadmin.footer": "Игроки видят те же шансы. Распыление держи ≤ 25 %.",
     "pwp_cosmetics.case.error.id": "Неверный id кейса",
     "pwp_cosmetics.case.error.name": "Название — от 1 до 64 символов",
+    "pwp_cosmetics.case.error.timeout": "Сервер не ответил. Если Coins списаны — выпавшее уже в «Арсенале»",
     "pwp_cosmetics.filter.FINISH": "Отделки",
     "pwp_cosmetics.slot.FINISH": "Отделка стволов",
     "pwp_cosmetics.hint.finish": "Одна отделка на все твои стволы: узор поверх родной текстуры; урон тот же",

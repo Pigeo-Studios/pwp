@@ -45,6 +45,17 @@ public final class FeedbackService {
 
     private FeedbackService() {}
 
+    /**
+     * Выход игрока: метки кулдаунов — по давности, не по выходу (перезаход паузу не обходит); прошедшие — прочь,
+     * чтобы карты не росли.
+     */
+    public static void forget(ServerPlayer p) {
+        long now = GameClock.realMillis();
+        long cd = FeedbackLimits.COOLDOWN_MINUTES * 60_000L;
+        LAST.values().removeIf(t -> now - t >= cd);
+        LAST_MESSAGE.values().removeIf(t -> now - t >= MESSAGE_COOLDOWN_MS);
+    }
+
     public static void submit(ServerPlayer p, String kind, String text, String clientLog, String contact) {
         String k = kind == null ? "" : kind.toLowerCase(Locale.ROOT);
         String err = FeedbackRules.textError(k, text);

@@ -4,7 +4,11 @@
 Общие правила (сборка, конвенции кода, «не трогать», graphify) — в корневом `AGENTS.md`; этот файл — точки
 входа области. Нашёл новую точку входа — допиши сюда коротко; устаревшее удаляй.
 
-- Чат — только через `ChatGuard.filter` (`ChatText.clean`: без `§` и управляющих, ≤ 256; фильтр `config/pwp_chat_filter.txt` + антиспам + мут); новый канал чата обязан идти через него.
+- Чат — только через `ChatGuard.filter` (`ChatText.clean`: без `§`, управляющих и невидимых — нулевой ширины, смена
+  направления, пустой Брайль; ≤ 256; фильтр `config/pwp_chat_filter.txt` + антиспам + мут); новый канал чата обязан идти
+  через него. Текст одной строкой (описание/объявление клана, «о себе», обращения) — `ChatText.line`. Ванильные `/msg /tell
+  /w /me /teammsg /tm` игрокам закрыты (`VanillaChatCommands`, право `CHAT_STAFF`). Своя строка, приходящая и ответом core,
+  и лентой (чат клана, ЛС), — один показ через `EchoDedupe`.
 - Строка не из игры (сайт, лаунчер, Discord) — только core `OffGameChat.check` (тот же `ChatText`/`ChatRate`/`ChatFilter`
   из pwp-logic `src/progress`, мут из `chat_mutes`, свой `config/pwp_chat_filter.txt` core). Маскируем на входе в PWP,
   показ не маскирует. Откуда строка — колонка `source` (`direct_messages`, `clan_chat`: site/launcher/ds), в игре —

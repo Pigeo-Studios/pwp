@@ -67,6 +67,7 @@ public final class SkinCatalog {
             Map<String, Def> d = new HashMap<>();
             Map<String, String> map = new HashMap<>();
             for (JsonElement e : arr) {
+                if (!e.isJsonObject()) continue; // битая запись каталога — пропускаем, а не роняем весь каталог
                 JsonObject s = e.getAsJsonObject();
                 String id = str(s, "skinId");
                 if (id.isEmpty()) continue;
@@ -96,7 +97,7 @@ public final class SkinCatalog {
     }
 
     private static String str(JsonObject o, String k) {
-        return o.has(k) && !o.get(k).isJsonNull() ? o.get(k).getAsString() : "";
+        return o.has(k) && o.get(k).isJsonPrimitive() ? o.get(k).getAsString() : "";
     }
 
     /**

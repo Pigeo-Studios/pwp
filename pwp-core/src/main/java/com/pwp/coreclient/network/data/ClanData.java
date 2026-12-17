@@ -64,7 +64,11 @@ public final class ClanData {
     }
 
     private static void act(ServerPlayer p, String action, JsonObject body) {
-        if (!GUARD.tryAcquire(p.getStringUUID() + ":clan:" + action)) return;
+        if (!GUARD.tryAcquire(p.getStringUUID() + ":clan:" + action)) {
+            // как у друзей (FriendData): отказ с причиной, а не тишина
+            com.pwp.api.util.PlayerFeedback.deny(p, "pwp_core.admin.error.busy");
+            return;
+        }
         ClanService.action(p, action, body);
     }
 

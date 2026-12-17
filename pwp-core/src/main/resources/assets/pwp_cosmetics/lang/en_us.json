@@ -205,6 +205,7 @@
     "pwp_cosmetics.caseadmin.footer": "Players see the same odds. Keep salvage ≤ 25%.",
     "pwp_cosmetics.case.error.id": "Bad case id",
     "pwp_cosmetics.case.error.name": "Enter a name up to 64 characters",
+    "pwp_cosmetics.case.error.timeout": "The server did not respond. If Coins were spent, the item is already in your Arsenal",
     "pwp_cosmetics.filter.FINISH": "Finishes",
     "pwp_cosmetics.slot.FINISH": "Gun finish",
     "pwp_cosmetics.hint.finish": "One finish for all your guns: a pattern over the original texture; damage stays the same",

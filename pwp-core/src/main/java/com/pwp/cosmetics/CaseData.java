@@ -78,15 +78,17 @@ public final class CaseData {
                 ? null
                 : r.getAsJsonObject("balance");
         JsonObject bd = bal == null ? null : CoreApi.dataObject(bal);
-        if (bd != null && bd.has("coins")) coins = bd.get("coins").getAsLong();
-        else if (bd != null && bd.has("balance")) coins = bd.get("balance").getAsLong();
+        if (bd != null && bd.has("coins")) coins = num(bd, "coins", -1);
+        else if (bd != null && bd.has("balance")) coins = num(bd, "balance", -1);
         out.addProperty("coins", coins);
         JsonArray list = new JsonArray();
         if (arr != null) {
             for (JsonElement e : arr) {
                 if (!e.isJsonObject()) continue;
                 JsonObject c = e.getAsJsonObject();
-                if (c.has("valid") && !c.get("valid").getAsBoolean()) continue; // битый кейс не показываем
+                // битый кейс не показываем (и «valid» не булево — тоже битый)
+                if (c.has("valid")
+                        && !(c.get("valid").isJsonPrimitive() && c.get("valid").getAsBoolean())) continue;
                 list.add(c);
             }
         }
@@ -176,6 +178,17 @@ public final class CaseData {
         }
     }
 
+    /** Число поля (число или строка с числом); иначе (объект, null, мусор) — {@code def}. */
+    private static long num(JsonObject o, String k, long def) {
+        JsonElement e = o.get(k);
+        if (e == null || !e.isJsonPrimitive()) return def;
+        try {
+            return e.getAsLong();
+        } catch (NumberFormatException ex) {
+            return def; // заведомо битый ответ core: поле как отсутствующее
+        }
+    }
+
     /** Ключ lang ошибки core ({@code pwp_cosmetics.*}) или запасной; core не ответил — «нет связи». */
     static String error(JsonObject resp, String fallback) {
         if (resp == null) return AdminAction.ERR_CORE_DOWN;
@@ -194,7 +207,7 @@ public final class CaseData {
         Component item = Component.translatableWithFallback(
                         "pwp.melee." + skinId, DataRequests.str(data, "name", skinId))
                 .withStyle(s -> s.withColor(grade.color & 0xFFFFFF).withBold(grade.star()));
-        int serial = data.has("serial") ? data.get("serial").getAsInt() : 0;
+        int serial = (int) num(data, "serial", 0);
         Component msg = Component.translatable(
                 "pwp_cosmetics.case.announce", opener.getDisplayName(), item, serial > 0 ? "#" + serial : "");
         if (ServerRole.isMatchServer()) {

@@ -358,6 +358,14 @@ public final class ClientClan {
         version++;
     }
 
+    /** Выход с сервера: клан, рейтинг и журнал — заново с нового сервера (другой аккаунт не видит чужого). */
+    public static void reset() {
+        state = EMPTY;
+        list = List.of();
+        journal = List.of();
+        version++;
+    }
+
     public static void request() {
         if (Minecraft.getInstance().getConnection() == null) return;
         PacketHandler.INSTANCE.sendToServer(new DataRequest(TYPE, ""));

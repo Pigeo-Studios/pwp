@@ -28,6 +28,8 @@ public class CoreServerMod {
             FMLJavaModLoadingContext.get().getModEventBus().addListener(this::commonSetup);
             MinecraftForge.EVENT_BUS.addListener(this::onRegisterCommands);
             MinecraftForge.EVENT_BUS.addListener(this::onLogout);
+            // ванильные /msg, /me, /teammsg… мимо ChatGuard: запасной отказ, если дерево команд не закрылось
+            MinecraftForge.EVENT_BUS.addListener(com.pwp.coreserver.community.VanillaChatCommands::onCommand);
             com.pwp.coreserver.community.ReservedSlots.init();
             // действия персонала: панель F6 «Персонал», /pwp staff, журнал (docs/STAFF_PLAN.md §5)
             com.pwp.coreserver.staff.CoreStaffActions.register();
@@ -64,6 +66,8 @@ public class CoreServerMod {
         com.pwp.coreserver.community.CommunityCommands.register(event.getDispatcher());
         com.pwp.coreserver.social.ClanCommands.register(event.getDispatcher());
         com.pwp.coreserver.staff.StaffCommands.register(event.getDispatcher());
+        // ЛС и чат — только через PWP (мут, фильтр, антиспам): ванильные команды чата игрокам закрыты
+        com.pwp.coreserver.community.VanillaChatCommands.lock(event.getDispatcher());
         log.info("Ban/Unban + report/a/link/pwpchat commands registered");
     }
 
@@ -71,7 +75,12 @@ public class CoreServerMod {
         if (event.getEntity() instanceof net.minecraft.server.level.ServerPlayer p) {
             com.pwp.coreserver.community.ChatGuard.forget(p);
             com.pwp.coreserver.community.ReportService.forget(p);
+            com.pwp.coreserver.community.FeedbackService.forget(p);
+            com.pwp.coreclient.network.data.FriendData.forget(p.getUUID());
         }
+        // все стражи запросов к core (CaseData, CosmeticService, ShopData, AdminAction, DataRequests, /link…) — по
+        // давности: отработавшие метки прочь, идущий кулдаун остаётся (перезаход его не обходит)
+        com.pwp.api.util.RequestGuard.sweepAll();
     }
 
     private static String loadApiKey() {

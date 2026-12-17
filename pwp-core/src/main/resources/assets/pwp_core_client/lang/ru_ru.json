@@ -1677,6 +1677,7 @@
     "pwp_core.admin.feedback.title": "Баги и идеи",
     "pwp_core.chat.status": "%s: %s",
     "pwp_core.chat.you": "Вы",
+    "pwp_core.chat.vanilla_closed": "Эта команда закрыта: личные сообщения — «Меню PWP» → «Друзья», чат — клавиша T",
     "pwp_core.feedback.staff_message": "[Баг/идея %s] %s: %s (F6 → Обращения)",
     "pwp_core.feedback.tab.write": "Написать",
     "pwp_core.feedback.contact_type.tg": "Telegram",

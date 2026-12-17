@@ -55,6 +55,11 @@ public final class FriendData {
     private static final java.util.Map<java.util.UUID, String> LAST_CHAT =
             new java.util.concurrent.ConcurrentHashMap<>();
 
+    /** Выход игрока: последний собеседник больше не нужен (карта не растёт). */
+    public static void forget(java.util.UUID player) {
+        LAST_CHAT.remove(player);
+    }
+
     private static void act(ServerPlayer p, String action, JsonObject body) {
         if (!GUARD.tryAcquire(p.getStringUUID() + ":friend:" + action)) {
             com.pwp.api.util.PlayerFeedback.deny(p, BUSY_KEY);

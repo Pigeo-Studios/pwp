@@ -116,15 +116,15 @@ public class CaseScreen extends Screen {
 
         @Override
         public void open(String caseId, BiConsumer<Boolean, String> done) {
-            ClientResponseCache.actionResultListener = json -> {
-                if (json == null
-                        || !json.has("action")
-                        || !CaseData.ACTION_OPEN.equals(json.get("action").getAsString())) return;
-                ClientResponseCache.actionResultListener = null;
+            // свой слот по ключу действия: другой экран не перезапишет слушателя, пока кейс открывается
+            ClientResponseCache.onAction(CaseData.ACTION_OPEN, json -> {
+                ClientResponseCache.onAction(CaseData.ACTION_OPEN, null);
                 boolean ok = json.has("success") && json.get("success").getAsBoolean();
-                String err = json.has("error") ? json.get("error").getAsString() : "";
+                String err = json.has("error") && json.get("error").isJsonPrimitive()
+                        ? json.get("error").getAsString()
+                        : "";
                 Minecraft.getInstance().execute(() -> done.accept(ok, err));
-            };
+            });
             PacketHandler.INSTANCE.sendToServer(new CaseData.Open(caseId));
         }
 
@@ -162,6 +162,12 @@ public class CaseScreen extends Screen {
         RESULT
     }
 
+    /**
+     * Сколько ждать «что выпало» после «Открыть». Сервер повторяет запрос к core до 12 с (CaseData.Open, тот же
+     * requestId) — ждём дольше, иначе бросили бы экран, когда кейс ещё открывается.
+     */
+    static final long OPEN_TIMEOUT_MS = 20_000L;
+
     private final Screen parent;
     private final Source source;
     private final UILayer layer = new UILayer();
@@ -177,6 +183,10 @@ public class CaseScreen extends Screen {
     private long reelSeed;
     private long reelStart;
     private int lastTick = -1;
+    /** Когда нажали «Открыть» (для таймаута WAITING). */
+    private long waitingSince;
+    /** Ожидание сорвалось по таймауту: опоздавший итог всё равно показать (Coins уже списаны). */
+    private boolean timedOut;
 
     private Rect gridR = Rect.of(0, 0, 0, 0);
     private Rect panelR = gridR;
@@ -385,6 +395,8 @@ public class CaseScreen extends Screen {
     private void open(CaseView cv) {
         if (phase == Phase.WAITING || phase == Phase.REEL) return;
         phase = Phase.WAITING;
+        waitingSince = GameClock.realMillis();
+        timedOut = false;
         relayout();
         source.open(cv.id(), (success, err) -> {
             if (!success) {
@@ -456,7 +468,18 @@ public class CaseScreen extends Screen {
             relayout();
         }
         JsonObject opened = source.pollOpened();
-        if (opened != null && phase == Phase.WAITING) startReel(opened);
+        if (opened != null && (phase == Phase.WAITING || (timedOut && phase == Phase.BROWSE))) {
+            timedOut = false;
+            startReel(opened);
+        } else if (phase == Phase.WAITING && GameClock.realMillis() - waitingSince > OPEN_TIMEOUT_MS) {
+            // «что выпало» не пришло: не висим на «Открываем…» — назад к кейсам, баланс — заново
+            phase = Phase.BROWSE;
+            timedOut = true;
+            UIToast.show(Component.translatable("pwp_cosmetics.case.error.timeout"), UIToast.Kind.ERROR);
+            loading = true;
+            source.request();
+            relayout();
+        }
         if (phase == Phase.REEL) {
             double t = reelT();
             int tile = CaseReel.tileAt(CaseReel.offset(t, reelSeed));

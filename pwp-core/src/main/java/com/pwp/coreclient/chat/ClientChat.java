@@ -101,6 +101,11 @@ public final class ClientChat {
         while (HISTORY_LINES.size() > HISTORY) HISTORY_LINES.remove(HISTORY_LINES.size() - 1);
     }
 
+    /** Выход с сервера: история чата меню K — как ванильный чат, с чистого листа. */
+    public static void clearHistory() {
+        HISTORY_LINES.clear();
+    }
+
     static void receive(ChatNet.Line line) {
         Minecraft mc = Minecraft.getInstance();
         String me = mc.player == null ? "" : mc.player.getGameProfile().getName();

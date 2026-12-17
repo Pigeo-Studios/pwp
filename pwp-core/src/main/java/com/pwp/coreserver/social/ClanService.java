@@ -11,7 +11,6 @@ import com.pwp.coreclient.network.data.DataRequests;
 import com.pwp.coreserver.community.ChatGuard;
 import com.pwp.coreserver.community.ReportService;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -76,8 +75,8 @@ public final class ClanService {
     }
 
     private static final Map<UUID, Info> INFO = new ConcurrentHashMap<>();
-    /** id своих сообщений, уже показанных на этом сервере (опрос их пропускает). */
-    private static final Set<Long> SENT = Collections.newSetFromMap(new ConcurrentHashMap<>());
+    /** Свои сообщения: показ ответом на отправку или лентой — что раньше, второе не дублирует. */
+    private static final com.pwp.api.chat.EchoDedupe SENT = new com.pwp.api.chat.EchoDedupe();
 
     private static long nextFeed;
     private static boolean feedInFlight;
@@ -429,11 +428,16 @@ public final class ClanService {
                 return;
             }
             JsonObject d = CoreApi.dataObject(resp);
-            if (d == null) return;
+            if (d == null || !d.has("id") || !d.get("id").isJsonPrimitive()) return;
             long id = d.get("id").getAsLong();
-            SENT.add(id);
-            for (ServerPlayer m : members(p.server, i.clanId()))
-                com.pwp.coreserver.chat.ChatLines.send(m, com.pwp.api.chat.ChatChannel.CLAN, online(p), text);
+            // лента могла принести эту строку раньше ответа — тогда она уже показана
+            if (!SENT.claimOwn(id)) return;
+            ServerPlayer author = online(p);
+            for (ServerPlayer m : members(p.server, i.clanId())) {
+                // заблокировавший автора его строк не видит (как в бою — PacketSquadChat.blocked)
+                if (m != author && FriendService.blocks(m.getUUID(), author.getUUID())) continue;
+                com.pwp.coreserver.chat.ChatLines.send(m, com.pwp.api.chat.ChatChannel.CLAN, author, text);
+            }
         });
     }
 
@@ -495,7 +499,7 @@ public final class ClanService {
             for (JsonElement e : d.getAsJsonArray("messages")) msgs.add(e.getAsJsonObject());
             for (JsonObject m : msgs) {
                 long id = m.get("id").getAsLong();
-                if (SENT.remove(id)) continue;
+                if (!SENT.claimFeed(id)) continue;
                 long clanId = m.get("clanId").getAsLong();
                 Info clan = null;
                 for (Info i : INFO.values()) {
@@ -515,7 +519,9 @@ public final class ClanService {
                 boolean ds = "ds".equals(source);
                 String text = str(m, "text");
                 UUID from = ds ? null : parseUuid(str(m, "uuid"));
-                for (ServerPlayer to : members(server, clanId))
+                for (ServerPlayer to : members(server, clanId)) {
+                    // заблокировавший автора его строк не видит
+                    if (from != null && FriendService.blocks(to.getUUID(), from)) continue;
                     com.pwp.coreserver.chat.ChatLines.sendRemote(
                             to,
                             com.pwp.api.chat.ChatChannel.CLAN,
@@ -524,8 +530,8 @@ public final class ClanService {
                             text,
                             clan,
                             com.pwp.coreclient.chat.ChatNet.sourceFlag(source));
+                }
             }
-            if (SENT.size() > 500) SENT.clear();
         });
     }
 
