@@ -10,7 +10,8 @@
   Регистрация — `/auth/register` по ключу бота (`acceptPrivacy` тем же запросом; тот же `Accounts.register`, что у сайта
   и лаунчера), новый пароль — `/auth/tg/set-password` (без админа), Telegram игрок не отвязывает. Аккаунт с сайта или
   из лаунчера привязывает Telegram ссылкой `?start=link_<код>` из кабинета → `_link_telegram` → `/auth/tg/link`
-  (карточка `cards.tg_linked`). Прогресс заданий игрока — `/api/v1/quests/<uuid>` по ключу (`_my_quests`): в
+  (карточка `cards.tg_linked`). Несколько аккаунтов на Telegram (альты владельца/админа, core `TelegramShare`) —
+  кнопка `cards.SWITCH` в меню, выбор — `session.picked_uuid`, его `uuid` уходит в `profile-by-tg` и `tg/set-password`. Прогресс заданий игрока — `/api/v1/quests/<uuid>` по ключу (`_my_quests`): в
   публичном профиле его больше нет. Тексты команд игроков — `tg_commands.py`, Discord берёт те же через
   `to_markdown`; напоминания об ивентах — `reminders.py` (одна книга на оба бота, `due(…, "tg:"|"ds:")`, без `await`
   между чтением и записью); подписки в личку — `subs.KINDS` (+ тихие часы `subs.quiet`). Сообщения core игроку (2FA, новый IP, бан) — только `BotOutbox`
@@ -21,6 +22,9 @@
   экскурс и вики — страницы `guide/*.md` (поле `pages`: серия сообщений бота, `#имя-канала` → ссылка, правка на месте;
   в Discord руками не править — правка файла и `--apply --posts`; `--replace-old` удаляет чужие сообщения только в
   каналах с `replace_old`). Каналы сервера — все в раскладке (старые имена — `aliases`). Тесты ботов —
-  из `bots/`: `py -3 -m unittest test_community test_news_feed test_seeding_call test_reports_feed test_clan_bridge test_tournament_feed test_game_address test_tg_account test_tg_flow test_theme test_state_file test_reminders`.
+  из `bots/`: `py -3 -m unittest test_community test_news_feed test_seeding_call test_reports_feed test_screenshot_feed test_clan_bridge test_tournament_feed test_game_address test_tg_account test_tg_flow test_theme test_state_file test_reminders`.
   Цвета сообщений ботов — только `bots/theme.py` (`embed_color(вид)`, = PWPTheme/TeamPalette; `test_theme` ловит литералы).
+  Кадры экрана от лаунчера (запрос с веб-модерации или правило античита) — `screenshot_feed.py` → `screenshots_loop`
+  в `discord_bot.py`: картинкой в `DISCORD_SCREENSHOTS_CHANNEL_ID` («📸・кадры», доступ `staff` = право `anticheat.view`),
+  не задан — в канал жалоб; курсор — `screenshot_state.json`. В открытые каналы кадры не слать.
   Файлы состояния ботов (что отправлено, ID) — только `bots/state_file.py` (`load`/`save`: битый файл — `{}`, запись через `.tmp`).

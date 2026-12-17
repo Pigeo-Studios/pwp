@@ -51,7 +51,8 @@
 11. **На VPS с людьми**: профиль `spark` матча на 90 игроков, `view-distance` после профиля, таймаут входа на слабых ПК.
 
 Отложено решением владельца: ночь, ПНВ и фонари (`NightShelf`; Open Lights убран везде 07.12). Планы на потом —
-[`HOLIDAY_EVENTS_PLAN.md`](HOLIDAY_EVENTS_PLAN.md), [`SOCIAL_PLAN.md`](SOCIAL_PLAN.md) §5/§7 (турнир из игры, bo3,
+[`HOLIDAY_EVENTS_PLAN.md`](HOLIDAY_EVENTS_PLAN.md), [`QUESTS_CLANS_SEASONS_PLAN.md`](QUESTS_CLANS_SEASONS_PLAN.md)
+(баланс клана, приказы недели, «Операция» между праздниками; 11 вопросов владельцу в §9; §0.1 — «чтобы пользовались»), [`SOCIAL_PLAN.md`](SOCIAL_PLAN.md) §5/§7 (турнир из игры, bo3,
 «попроситься в пати»), [`DESIGN_SYSTEM_PLAN.md`](DESIGN_SYSTEM_PLAN.md) (единые слова выхода, этапы 2–4),
 [`UI_AUDIT.md`](UI_AUDIT.md) §8.
 
@@ -89,6 +90,8 @@
 
 ## Ждёт владельца
 
+- **«Поддержка PWP»** (`docs/SUPPORT.md`): выбрать сервис сбора и вписать `site.supportUrl` в
+  `core-service/config.json` (без него на сайте нет кнопки «Поддержать»).
 - **Ветки и рабочие копии (уборка 13.12, владелец: «ты решаешь»).** Слиты в `main`: `beta-transfer-timeout` и
   `map-krutoy-yar` (генератор `tools/mapgen` и карты «Заречье», «Крутой Яр», «Новосёлки»; миры карт ещё положить на
   сервер). Слитые ветки без рабочих копий — теги `archive/<ветка>`, удалены; убраны четыре отработавшие копии.

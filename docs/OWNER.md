@@ -71,7 +71,7 @@
 7. Вписать то, чего скрипты знать не могут: в `config.json` core — `site.botUrl`, `site.url` (без них в кабинете
    сайта нет ссылки привязки Telegram, а «Открыть сайт» из лаунчера не знает адреса) и ссылки сайта,
    `api.adminTelegramIds`, `beta.founderUntil` (последний день беты, иначе «Основатель» не выдаётся — `configure.sh`
-   оставляет пустым); в `bots\config.py` — `SITE_URL`, `TG_REPORTS_CHAT_ID`, `DISCORD_REPORTS_CHANNEL_ID`, токены.
+   оставляет пустым); в `bots\config.py` — `SITE_URL`, `TG_REPORTS_CHAT_ID`, `DISCORD_REPORTS_CHANNEL_ID` (и по желанию `DISCORD_SCREENSHOTS_CHANNEL_ID` — кадры экрана от лаунчера; иначе они идут в канал жалоб), токены.
 8. Боты: `py -3 bots\tg_profile.py --apply`; `py -3 bots\discord_setup.py` (сухой прогон) → `--apply --posts`; в BotFather — `/setprivacy` → Disable.
 9. Правила и политика данных: закрыть три «[решить]» в [`RULES_DRAFT.md`](RULES_DRAFT.md) и [`PRIVACY_DRAFT.md`](PRIVACY_DRAFT.md),
    опубликовать. Мут чата хранится в core (13.12): общий на все серверы, перезапуск его не снимает.
