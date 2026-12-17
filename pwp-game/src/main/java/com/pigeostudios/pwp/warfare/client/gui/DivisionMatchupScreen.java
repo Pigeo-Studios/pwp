@@ -103,13 +103,20 @@ public class DivisionMatchupScreen extends Screen implements com.pwp.coreclient.
         return new DivisionMatchupScreen(null, true);
     }
 
+    /** Показ экрана (из setScreen, не при ресайзе): свежие данные — и при возврате из голосования. */
     @Override
-    protected void init() {
-        if (!preview && !requested) {
+    public void added() {
+        super.added();
+        if (preview) return;
+        if (!requested) {
             requested = true;
             listen();
-            com.pwp.coreclient.network.PacketHandler.INSTANCE.sendToServer(new DataRequest(DivisionMatchup.TYPE, "{}"));
         }
+        com.pwp.coreclient.network.PacketHandler.INSTANCE.sendToServer(new DataRequest(DivisionMatchup.TYPE, "{}"));
+    }
+
+    @Override
+    protected void init() {
         layer.clear();
         blocks.clear();
         Fit.Density d = PWPChrome.density(width, height);

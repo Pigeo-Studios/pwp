@@ -69,8 +69,10 @@ public final class DroneTracker {
     }
 
     /** Мгновенная регистрация дрона при появлении в мире (Forge-событие, не миксин). */
-    @SubscribeEvent
+    // последним: вход, отменённый чужим слушателем, не регистрируем (иначе дрон навсегда в ALL_DRONES)
+    @SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.LOWEST)
     public static void onEntityJoinLevel(EntityJoinLevelEvent event) {
+        if (event.isCanceled()) return;
         if (!(event.getLevel() instanceof ServerLevel level)) return;
         Entity entity = event.getEntity();
         if (!(entity instanceof DroneEntity) || entity.level() != level) return;

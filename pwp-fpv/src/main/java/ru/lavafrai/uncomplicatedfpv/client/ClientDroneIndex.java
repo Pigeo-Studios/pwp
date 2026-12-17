@@ -30,7 +30,7 @@ public final class ClientDroneIndex {
     private ClientDroneIndex() {}
 
     public static void onJoin(@NotNull EntityJoinLevelEvent event) {
-        if (!event.getLevel().isClientSide()) return;
+        if (event.isCanceled() || !event.getLevel().isClientSide()) return;
         Entity entity = event.getEntity();
         if (entity instanceof AddonDroneEntity drone) DRONES.add(drone);
         else if (entity instanceof Shahed136Entity shahed) SHAHEDS.add(shahed);

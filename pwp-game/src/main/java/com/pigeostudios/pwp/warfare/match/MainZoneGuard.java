@@ -91,7 +91,8 @@ public final class MainZoneGuard {
             if (data.match.isGameStarted) {
                 label207:
                 for (WarfareWorldData.MainProtectionZone zone : data.structures.mainZones) {
-                    // предметы, снаряды и опыт зона не убивает — не тянуть их в цикл (их в бою тысячи)
+                    // выброшенные предметы цикл не трогает — не тянуть их в него (их в бою тысячи); снаряды,
+                    // мины и гранаты врага цикл стирает — их не фильтровать
                     List<Entity> entitiesInZone = level.getEntities((Entity) null, zone.area, MainZoneGuard::isGuarded);
                     Iterator zoneEntities = entitiesInZone.iterator();
 
@@ -251,9 +252,6 @@ public final class MainZoneGuard {
     }
 
     private static boolean isGuarded(Entity e) {
-        return !(e instanceof net.minecraft.world.entity.item.ItemEntity)
-                && !(e instanceof net.minecraft.world.entity.projectile.Projectile)
-                && !(e instanceof net.minecraft.world.entity.ExperienceOrb)
-                && !(e instanceof net.minecraft.world.entity.AreaEffectCloud);
+        return !(e instanceof net.minecraft.world.entity.item.ItemEntity);
     }
 }

@@ -564,8 +564,11 @@ public class LobbyMod {
         return pkt;
     }
 
-    /** Тот же пакет повторяем не чаще раза в 5 с — на случай, если клиент сбросил своё состояние. */
-    private static final long LOBBY_STATE_RESEND_TICKS = 100L;
+    /**
+     * Тот же пакет повторяем раз в 2 с: клиент считает себя в лобби, пока пакет свежее LobbyHud.LOBBY_STALE_MS
+     * (5 с) — повтор должен быть заметно чаще порога, иначе HUD лобби «моргает» (и при TPS ниже 20 тоже).
+     */
+    private static final long LOBBY_STATE_RESEND_TICKS = 40L;
 
     private record SentState(byte[] bytes, long tick) {}
 
