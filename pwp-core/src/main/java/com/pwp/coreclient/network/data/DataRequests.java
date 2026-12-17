@@ -64,6 +64,12 @@ public final class DataRequests {
 
     static {
         register(AdminInfo.TYPE, AdminInfo.HANDLER);
+        // владелец поменял таблицу прав — персоналу в сети новые права сразу (вкладки F6, карточки «Меню PWP»)
+        com.pwp.api.security.StaffPermsSync.onChange(server -> {
+            for (ServerPlayer p : java.util.List.copyOf(server.getPlayerList().getPlayers())) {
+                if (com.pwp.api.security.PwpPermissions.level(p).isStaff()) refresh(p, AdminInfo.TYPE);
+            }
+        });
         register(ModerationAction.PLAYERS_TYPE, ModerationAction.PLAYERS);
         register(ServerAdmin.TYPE, ServerAdmin.DATA);
         register("profile", (p, q) -> CoreApi.loadPlayer(p.getStringUUID()));

@@ -81,6 +81,13 @@ public class ReportsTab implements AdminTab {
     private AccessLevel askedFor;
     /** Вместо строки ответа — ввод причины «Передать выше». */
     private boolean escalating;
+    /**
+     * «Передать выше» дела из нескольких обращений: действие {@code ticket_escalate} — по одному обращению, а
+     * {@code StaffActions} пропускает одно действие игрока раз в 400 мс, — шлём по очереди, не чаще раза в 10 тиков.
+     */
+    private final java.util.ArrayDeque<JsonObject> escalateQueue = new java.util.ArrayDeque<>();
+
+    private int escalateCooldown;
 
     /** История выбранного: для кого пришла и что в ней. */
     private String targetUuid = "";
@@ -192,6 +199,14 @@ public class ReportsTab implements AdminTab {
     @Override
     public void tick() {
         if (backend == null || backend.preview()) return;
+        if (escalateCooldown > 0) escalateCooldown--;
+        if (escalateCooldown == 0 && !escalateQueue.isEmpty()) {
+            JsonObject args = escalateQueue.poll();
+            escalateCooldown = 10;
+            backend.perform(
+                    StaffData.ACTION_PREFIX + ESCALATE_ACTION,
+                    () -> PacketHandler.INSTANCE.sendToServer(new StaffData.Run(ESCALATE_ACTION, args.toString())));
+        }
         if (askedFor != AdminPanel.level()) {
             askedFor = AdminPanel.level();
             backend.request(StaffData.ACTIONS, "");
@@ -660,13 +675,11 @@ public class ReportsTab implements AdminTab {
             JsonObject args = new JsonObject();
             args.addProperty("ticket", Long.toString(id));
             args.addProperty("reason", text);
-            backend.perform(
-                    StaffData.ACTION_PREFIX + ESCALATE_ACTION,
-                    () -> PacketHandler.INSTANCE.sendToServer(new StaffData.Run(ESCALATE_ACTION, args.toString())));
+            escalateQueue.add(args);
         }
         escalating = false;
         reason.value("");
-        ticks = POLL_TICKS - 30;
+        ticks = POLL_TICKS - 30 - 10 * escalateQueue.size(); // обновить список после всей очереди
         if (host != null) host.relayout();
     }
 

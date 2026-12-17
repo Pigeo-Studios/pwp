@@ -29,6 +29,8 @@ public final class WarfareAdminTabs {
                 icon,
                 confirm,
                 AccessLevel.ADMIN,
+                // сервер проверяет MATCH_CONTROL (PlayerAdminPackets.run) — видимость по тому же праву
+                com.pwp.api.security.StaffPerm.MATCH_CONTROL,
                 name -> PacketHandler.INSTANCE.sendToServer(packet.apply(name))));
     }
 
