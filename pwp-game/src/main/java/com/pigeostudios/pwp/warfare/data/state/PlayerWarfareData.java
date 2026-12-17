@@ -57,7 +57,17 @@ public final class PlayerWarfareData extends WarfareData {
         PlayerWarfareData data = player.getCapability(CAPABILITY).orElse(null);
         if (data == null) data = BY_PLAYER.get(player);
         if (data == null) {
-            LogOnce.warn(LOG, "no-cap", "У игрока нет capability PlayerWarfareData — данные не сохранятся", null);
+            // встречено на клиенте после респавна (17.12.2026), причина не найдена чтением — стек покажет, кто зовёт
+            LogOnce.warn(
+                    LOG,
+                    "no-cap",
+                    "У игрока нет capability PlayerWarfareData — данные не сохранятся ("
+                            + player.getClass().getSimpleName()
+                            + ", "
+                            + (player.level().isClientSide ? "клиент" : "сервер")
+                            + (player.isRemoved() ? ", удалён: " + player.getRemovalReason() : "")
+                            + ")",
+                    new IllegalStateException("кто запросил данные"));
             data = new PlayerWarfareData();
             data.migrated = true;
             return data;
