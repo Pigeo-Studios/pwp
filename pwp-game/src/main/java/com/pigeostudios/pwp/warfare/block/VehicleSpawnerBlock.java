@@ -92,6 +92,8 @@ public class VehicleSpawnerBlock extends BaseEntityBlock {
         if (!level.isClientSide) {
             if (PwpPermissions.isAdmin(player)) {
                 if (level.getBlockEntity(pos) instanceof VehicleSpawnerBlockEntity spawner) {
+                    // Экран настройки читает поля блока: полный тег до открытия (общий несёт только команду)
+                    spawner.sendTeamData((ServerPlayer) player);
                     NetworkHooks.openScreen((ServerPlayer) player, spawner, pos);
                 }
             } else {

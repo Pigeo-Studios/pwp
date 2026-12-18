@@ -63,12 +63,8 @@ public class AuthController {
             ctx.json(ApiResponse.ok(Map.of("available", !taken)));
         });
 
-        app.get("/api/v1/auth/check-email", ctx -> {
-            checkRateLimit(com.pwp.core.auth.ClientIp.group(ctx), "check", 30, config);
-            String email = ctx.queryParam("email");
-            boolean taken = email != null && PlayerRepository.findByEmail(email) != null;
-            ctx.json(ApiResponse.ok(Map.of("available", !taken)));
-        });
+        // Проверки «почта занята» нет: никто её не звал, а она давала перебор чужих почт (почта необязательна,
+        // занятость проверяет сама регистрация).
 
         // ── Register ──────────────────────────────────────
         app.post("/api/v1/auth/register", ctx -> {

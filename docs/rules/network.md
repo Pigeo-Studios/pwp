@@ -28,7 +28,8 @@
 - Ники над головой: `HIDE_FOR_OTHER_TEAMS` (врагу никогда), `hideNametags` → `NEVER`.
 - Тег блока клиенту (`getUpdateTag`) уходит всем, кто прогрузил чанк, и врагу — мимо `TeamVisibility`: только то, что
   видно глазом (команда, стадия, прочность, горение). Запасы ФОБа — `HubInfo` в SyncGameData, кулдауны установок и хозяин
-  мешка — полным тегом своему (`HubBlockEntity.sendTeamData`, `AmmoBagBlockEntity.sendOwnerTo`); `load` берёт такие
+  мешка, таймер и груз спавнера техники — полным тегом своему (`HubBlockEntity.sendTeamData`,
+  `AmmoBagBlockEntity.sendOwnerTo`, `VehicleSpawnerBlockEntity.sendTeamData` + `VisibilityEvents.onChunkWatch`); `load` берёт такие
   ключи только если они пришли. Скин врага (кит) — по трекингу (`broadcastPlayerSkin` + `VisibilityEvents`), карта китов,
   ралли, убыль, командир и голосование за него в SyncGameData — только своей команде (`TeamVisibility.teamValue`).
   Ванильные сообщения о смерти на матче выключены всегда (`MatchConfigLoader`).

@@ -232,7 +232,7 @@ public class PlayerRepository {
                 "ps.matches_played, ps.current_win_streak, ps.best_win_streak, " +
                 "ps.survival_time, ps.shots_fired, ps.shots_hit, ps.revives, " +
                 MatchPlayerColumns.careerSelect("ps") + ", " +
-                "pc.coins, px.level, px.prestige, px.xp, " +
+                "px.level, px.prestige, px.xp, " +
                 "ct.skin_id AS title_id, st.name AS title_name, cp.skin_id AS patch_id, sp.model_path AS patch_model " +
                 "FROM players p " +
                 "JOIN player_stats ps ON p.uuid = ps.uuid " +
@@ -253,7 +253,7 @@ public class PlayerRepository {
                     pp.player.uuid = rs.getString("uuid");
                     pp.player.nickname = rs.getString("nickname");
                     pp.stats = mapStats(rs);
-                    pp.coins = rs.getLong("coins");
+                    // монеты чужих игроков в лидерах не отдаём (coins = 0): кошелёк — только в своём профиле
                     pp.level = rs.getInt("level");
                     pp.prestige = rs.getInt("prestige");
                     pp.xp = rs.getLong("xp");
