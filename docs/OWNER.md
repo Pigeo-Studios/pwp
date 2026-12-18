@@ -86,6 +86,10 @@
 13. Снаружи закрыты порты 8080, 3306 и RCON; в Caddy закрыть `/api/v1/admin/*`, если веб-модерация извне не нужна.
 14. Проверить из России: открывается ли Telegram-бот без VPN и качаются ли файлы.
 15. Копия кода и `Pwpfiles` вне системного диска.
+15а. Выпустить новую `anticheat.dll` (кадр античита — только окно игры, `pwp-launcher` `4cf7621`):
+    `anticheat-native\build.ps1 -JdkRoot <JDK17>` → `out\anticheat.dll` в `Pwpfiles\anticheat`, её SHA-256 — в
+    `anticheat\artifacts.json` → `node scripts\sign-file.mjs <путь>\artifacts.json` → залить Pwpfiles. И перезапустить
+    core: `p5Secret` из открытой истории очищен в `core-config.json` 18.12, старый ключ живёт до перезапуска.
 
 16. Аккаунты на сайте и в лаунчере (`config.json` → `account`, всё необязательно — значения по умолчанию в скобках):
     `openRegistration` (true — регистрация на сайте и в лаунчере; false — только бот), `perIpHour` (3) и `perIpDay`
