@@ -158,10 +158,7 @@ public final class Shahed136Entity extends Entity implements GeoEntity {
 
     @NotNull
     public final Vec3 getTargetPos() {
-        return new Vec3(
-                this.targetX,
-                this.targetY,
-                this.targetZ);
+        return new Vec3(this.targetX, this.targetY, this.targetZ);
     }
 
     public final void setTargetPos(double x, double y, double z) {
@@ -563,10 +560,7 @@ public final class Shahed136Entity extends Entity implements GeoEntity {
         if (!this.level().isClientSide && this.isLaunched()) {
             DoubleValue var10000 = ServerConfig.SHAHED136_MAX_DISTANCE;
             Double maxDistance = var10000.get();
-            Vec3 startPos = new Vec3(
-                    this.targetX,
-                    this.targetY,
-                    this.targetZ);
+            Vec3 startPos = new Vec3(this.targetX, this.targetY, this.targetZ);
             if (this.position().distanceTo(startPos) > maxDistance * 2.0) {
                 this.explode();
             }

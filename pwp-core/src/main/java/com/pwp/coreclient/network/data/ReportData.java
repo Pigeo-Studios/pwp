@@ -41,8 +41,20 @@ public final class ReportData {
      * это не положено. Только белый список: новое служебное поле в core игроку не уйдёт.
      */
     private static final java.util.Set<String> MINE_FIELDS = java.util.Set.of(
-            "id", "kind", "server", "reporter", "target", "reason", "details", "status", "claimedBy", "verdict",
-            "createdAt", "updatedAt", "closedAt", "messages");
+            "id",
+            "kind",
+            "server",
+            "reporter",
+            "target",
+            "reason",
+            "details",
+            "status",
+            "claimedBy",
+            "verdict",
+            "createdAt",
+            "updatedAt",
+            "closedAt",
+            "messages");
 
     static JsonArray mineView(JsonArray tickets) {
         JsonArray out = new JsonArray();
@@ -56,6 +68,7 @@ public final class ReportData {
         }
         return out;
     }
+
     public static final String TARGETS_TYPE = "reportTargets";
     public static final String HISTORY_TYPE = "adminPlayerHistory";
     public static final String ACTION_CLAIM = "report.claim";
