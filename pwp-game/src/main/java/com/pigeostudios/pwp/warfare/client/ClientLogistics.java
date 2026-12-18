@@ -40,6 +40,17 @@ public final class ClientLogistics {
         receivedAt = System.currentTimeMillis();
     }
 
+    /** Выход с сервера: груз прошлого грузовика не показывать (id сущностей на новом сервере переиспользуются). */
+    public static void clear() {
+        entityId = -1;
+        build = 0;
+        ammo = 0;
+        cap = 0;
+        where = WHERE_FIELD;
+        busy = false;
+        receivedAt = 0L;
+    }
+
     /** Плашки груза сейчас на экране (свежие данные этого грузовика) — своя подсказка у ФОБа уже есть. */
     public static boolean showing(Minecraft mc) {
         if (mc.player == null || System.currentTimeMillis() - receivedAt > 3000) return false;

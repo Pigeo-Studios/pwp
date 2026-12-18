@@ -565,8 +565,8 @@ public class WarfareWorldData extends SavedData {
     }
 
     public void removeApprovedDrivers(UUID vehicleUUID) {
-        this.vehicles.approvedDrivers.remove(vehicleUUID);
-        setDirty();
+        // зовётся и на уход каждой пули/предмета (VehicleLossEvents) — «грязно» только при реальном удалении
+        if (this.vehicles.approvedDrivers.remove(vehicleUUID) != null) setDirty();
     }
 
     /**

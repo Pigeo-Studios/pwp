@@ -23,6 +23,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.resources.language.I18n;
+import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.api.distmarker.Dist;
@@ -37,16 +38,143 @@ import net.minecraftforge.api.distmarker.OnlyIn;
 public final class VehicleLegend {
     private final AnimMap hover = new AnimMap();
 
-    /** Группа легенды: категория пула (площадки 16b) или, у старых спавнеров, тип по маркеру. */
-    private record Group(String team, String type, String category, int alive, int total, boolean allSpawned) {
+    /**
+     * Группа легенды: категория пула (площадки 16b) или, у старых спавнеров, тип по маркеру. Ключ, ключ наведения,
+     * подписи и номера держащих отрядов посчитаны один раз — пересчёт только при новых списках с сервера.
+     */
+    private static final class Group {
+        private final String team;
+        private final String type;
+        private final String category;
+        private final int alive;
+        private final int total;
+        private final boolean allSpawned;
+        private final String key;
+        private final String hoverKey;
+        private final Component label;
+        private final Component count;
+        /** Номера держащих отрядов (зависят и от списка отрядов — см. {@link #refreshHolders}). */
+        private List<Integer> holders = List.of();
+        /** Бейдж «1,3» перед счётчиком; null — машины группы никто не держит. */
+        private Component holdText;
+
+        Group(String team, String type, String category, int alive, int total, boolean allSpawned) {
+            this.team = team;
+            this.type = type;
+            this.category = category;
+            this.alive = alive;
+            this.total = total;
+            this.allSpawned = allSpawned;
+            this.key = category.isEmpty() ? type : category;
+            this.hoverKey = team + key;
+            String k = VehicleCategory.langKey(category);
+            this.label = k != null && I18n.exists(k) ? Component.translatable(k) : Component.literal(type);
+            this.count = Component.literal(alive + "/" + total);
+        }
+
+        String team() {
+            return team;
+        }
+
+        String type() {
+            return type;
+        }
+
+        String category() {
+            return category;
+        }
+
+        int alive() {
+            return alive;
+        }
+
+        int total() {
+            return total;
+        }
+
+        boolean allSpawned() {
+            return allSpawned;
+        }
+
         String key() {
-            return category.isEmpty() ? type : category;
+            return key;
         }
 
         Component label() {
-            String k = VehicleCategory.langKey(category);
-            return k != null && I18n.exists(k) ? Component.translatable(k) : Component.literal(type);
+            return label;
         }
+    }
+
+    // ── кэш групп: списки площадок и техники сервер присылает новыми целиком — сверяем по экземпляру
+    private static List<WarfareWorldData.SpawnerInfo> cachedSpawners;
+    private static List<WarfareWorldData.VehicleRecord> cachedVehicles;
+    private static Language cachedLang;
+    private static List<Group> cachedGroups = List.of();
+    private static boolean holdersValid;
+    // снимок отрядов (номер отряда = порядок id в команде и командир) — список отрядов меняется на месте
+    private static int[] sqIds = new int[0];
+    private static String[] sqTeams = new String[0];
+    private static String[] sqDims = new String[0];
+    private static int sqCmdBlue = Integer.MIN_VALUE;
+    private static int sqCmdRed = Integer.MIN_VALUE;
+
+    /** Группы с номерами держащих отрядов; пересчёт — только если сменились площадки, техника, отряды или язык. */
+    private static List<Group> cached() {
+        List<WarfareWorldData.SpawnerInfo> sp = ClientData.clientSpawners;
+        Language lang = Language.getInstance();
+        if (sp != cachedSpawners || lang != cachedLang) {
+            cachedSpawners = sp;
+            cachedLang = lang;
+            cachedGroups = groups();
+            holdersValid = false;
+        }
+        if (ClientData.clientVehicles != cachedVehicles) {
+            cachedVehicles = ClientData.clientVehicles;
+            holdersValid = false;
+        }
+        if (squadsChanged()) holdersValid = false;
+        if (!holdersValid) {
+            for (Group gr : cachedGroups) refreshHolders(gr);
+            holdersValid = true;
+        }
+        return cachedGroups;
+    }
+
+    private static void refreshHolders(Group gr) {
+        gr.holders = holders(gr);
+        if (gr.holders.isEmpty()) {
+            gr.holdText = null;
+            return;
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int n : gr.holders) sb.append(sb.length() == 0 ? "" : ",").append(n);
+        gr.holdText = Component.literal(sb.toString());
+    }
+
+    /** Сменились отряды (id, команда, измерение, порядок) или командиры — запоминает новый снимок. */
+    private static boolean squadsChanged() {
+        List<WarfareWorldData.Squad> l = ClientData.clientSquads;
+        boolean same = sqIds.length == l.size() && sqCmdBlue == ClientData.blueCMDId && sqCmdRed == ClientData.redCMDId;
+        for (int i = 0; same && i < l.size(); i++) {
+            WarfareWorldData.Squad q = l.get(i);
+            same = q.id == sqIds[i]
+                    && java.util.Objects.equals(q.team, sqTeams[i])
+                    && java.util.Objects.equals(q.dimension, sqDims[i]);
+        }
+        if (same) return false;
+        int n = l.size();
+        sqIds = new int[n];
+        sqTeams = new String[n];
+        sqDims = new String[n];
+        for (int i = 0; i < n; i++) {
+            WarfareWorldData.Squad q = l.get(i);
+            sqIds[i] = q.id;
+            sqTeams[i] = q.team;
+            sqDims[i] = q.dimension;
+        }
+        sqCmdBlue = ClientData.blueCMDId;
+        sqCmdRed = ClientData.redCMDId;
+        return true;
     }
 
     private static String keyOf(WarfareWorldData.SpawnerInfo s) {
@@ -145,7 +273,7 @@ public final class VehicleLegend {
         int y = area.y();
         String team = null;
         UITooltip.Content tip = null;
-        for (Group gr : groups()) {
+        for (Group gr : cached()) {
             if (!gr.team().equals(team)) {
                 team = gr.team();
                 boolean blue = team.equals("BLUE");
@@ -166,7 +294,7 @@ public final class VehicleLegend {
             y += rh + 1;
             if (r.y() > area.bottom()) continue;
             boolean over = area.contains(mx, my) && r.contains(mx, my);
-            float h = hover.get(gr.team() + gr.key(), over);
+            float h = hover.get(gr.hoverKey, over);
             if (h > 0.01F) UIDraw.rect(g, r, UIDraw.fade(WTheme.ROW_HOVER, h));
             String myTeam = Minecraft.getInstance().player != null
                             && Minecraft.getInstance().player.getTeam() != null
@@ -181,7 +309,7 @@ public final class VehicleLegend {
                     g,
                     0xFFFFFFFF,
                     () -> g.blit(icon, r.x() + Spacing.XXS, r.centerY() - is / 2, is, is, 0, 0, 16, 16, 16, 16));
-            Component cnt = Component.literal(gr.alive() + "/" + gr.total());
+            Component cnt = gr.count;
             int cw = font.width(cnt);
             int color = gr.alive() == 0
                     ? (gr.allSpawned() ? WTheme.STATUS_BAD : WTheme.TEAM_BLUE)
@@ -190,11 +318,8 @@ public final class VehicleLegend {
                     g, font, cnt, r.right() - cw - Spacing.XXS, r.centerY() - font.lineHeight / 2 + 1, color, false);
             // кто держит (номера отрядов) — бейджем перед счётчиком, как на значке карты
             int right = r.right() - cw - Spacing.XXS - Spacing.XS;
-            List<Integer> hold = holders(gr);
-            if (!hold.isEmpty()) {
-                StringBuilder sb = new StringBuilder();
-                for (int n : hold) sb.append(sb.length() == 0 ? "" : ",").append(n);
-                Component hc = Component.literal(sb.toString());
+            Component hc = gr.holdText;
+            if (hc != null) {
                 int hw = font.width(hc) + 4;
                 int bx = right - hw, by = r.centerY() - font.lineHeight / 2;
                 UIDraw.rect(g, Rect.of(bx - 1, by - 1, hw + 2, font.lineHeight + 2), WTheme.MAP_CLAIM_RING);

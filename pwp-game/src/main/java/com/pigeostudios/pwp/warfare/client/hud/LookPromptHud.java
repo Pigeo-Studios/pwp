@@ -47,7 +47,7 @@ import net.minecraftforge.registries.ForgeRegistries;
 @OnlyIn(Dist.CLIENT)
 public final class LookPromptHud {
     /** Статус техники приходит с сервера раз в секунду; старше — не показываем. */
-    private static final long STATUS_FRESH_MS = 5000L;
+    private static final long STATUS_FRESH_MS = ClientData.VEHICLE_STATUS_FRESH_MS;
 
     private static LookPrompt.Prompt prompt;
     private static int materials = -1;

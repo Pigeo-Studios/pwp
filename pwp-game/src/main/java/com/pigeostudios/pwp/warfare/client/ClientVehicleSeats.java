@@ -22,6 +22,8 @@ public final class ClientVehicleSeats {
     private ClientVehicleSeats() {}
 
     private static KeyMapping changeSeat;
+    // клавиши мода ищутся по имени один раз, и «нет такой» (мод не стоит) — тоже запоминается
+    private static boolean changeSeatLooked;
 
     public static void render(GuiGraphics g) {
         Minecraft mc = Minecraft.getInstance();
@@ -107,10 +109,10 @@ public final class ClientVehicleSeats {
         if (v.getFirstPassenger() == mc.player
                 && com.pigeostudios.pwp.warfare.vehicles.FcpEngine.state(v)
                         == com.pigeostudios.pwp.warfare.vehicles.FcpEngine.OFF) {
-            if (fcpEngine == null) fcpEngine = byName(mc, "key.fcp.engine_toggle");
-            if (fcpEngine != null)
+            KeyMapping engine = fcpEngineKey(mc);
+            if (engine != null)
                 keys.add(com.pwp.coreclient.ui.hud.HudPrompt.Row.of(
-                        com.pwp.coreclient.ui.KeyNames.of(fcpEngine), Component.translatable(V2 + "vkey.engine")));
+                        com.pwp.coreclient.ui.KeyNames.of(engine), Component.translatable(V2 + "vkey.engine")));
         }
         promptBlock(g, font, z, stack, keys, 1F);
 
@@ -208,6 +210,16 @@ public final class ClientVehicleSeats {
     }
 
     private static KeyMapping fcpEngine;
+    private static boolean fcpEngineLooked;
+
+    /** Клавиша FCP «Мотор» — ищется по имени один раз (FCP необязателен: null — мода нет). */
+    private static KeyMapping fcpEngineKey(Minecraft mc) {
+        if (!fcpEngineLooked) {
+            fcpEngine = byName(mc, "key.fcp.engine_toggle");
+            fcpEngineLooked = true;
+        }
+        return fcpEngine;
+    }
 
     /**
      * Водителю машины с заглушённым мотором FCP — как его запустить: клавиша FCP (удерживать) или пункт меню техники.
@@ -217,8 +229,8 @@ public final class ClientVehicleSeats {
         if (v.getFirstPassenger() != mc.player) return;
         if (com.pigeostudios.pwp.warfare.vehicles.FcpEngine.state(v)
                 != com.pigeostudios.pwp.warfare.vehicles.FcpEngine.OFF) return;
-        if (fcpEngine == null) fcpEngine = byName(mc, "key.fcp.engine_toggle");
-        Component hold = fcpEngine != null ? com.pwp.coreclient.ui.KeyNames.of(fcpEngine) : Component.literal("?");
+        KeyMapping engine = fcpEngineKey(mc);
+        Component hold = engine != null ? com.pwp.coreclient.ui.KeyNames.of(engine) : Component.literal("?");
         WHud.hintPlate(
                 g,
                 PWPTheme.Fonts.display(),
@@ -238,26 +250,43 @@ public final class ClientVehicleSeats {
      */
     private static void fobHint(GuiGraphics g, Minecraft mc, VehicleEntity v) {
         if (ClientLogistics.showing(mc)) return; // плашки груза уже подсказывают, что делать у ФОБа
-        WarfareWorldData.VehicleRecord rec = null;
-        for (var r : ClientData.clientVehicles) {
-            if (v.getUUID().equals(r.uuid)) {
-                rec = r;
-                break;
-            }
-        }
-        if (rec == null || !rec.truck) return;
         String team = mc.player.getTeam() == null ? "" : mc.player.getTeam().getName();
-        double r = com.pigeostudios.pwp.warfare.config.WarfareConfig.HUB_BUILD_RADIUS.get();
-        // недостроенный ФОБ тоже: как в Squad, логистику выгружают у радио сразу (забрать — только с достроенного)
-        boolean near = false;
-        boolean built = false;
-        for (var h : ClientData.clientHubs) {
-            if (h.team.equalsIgnoreCase(team) && h.pos.distToCenterSqr(v.position()) <= r * r) {
-                near = true;
-                built |= h.constructed;
+        int tick = ClientData.clientTickCounter;
+        if (!v.getUUID().equals(fobVehicle)
+                || ClientData.clientVehicles != fobVehicles
+                || ClientData.clientHubs != fobHubs
+                || !team.equals(fobTeam)
+                || tick - fobCheckedAt >= FOB_RECHECK_TICKS
+                || tick < fobCheckedAt) {
+            fobVehicle = v.getUUID();
+            fobVehicles = ClientData.clientVehicles;
+            fobHubs = ClientData.clientHubs;
+            fobTeam = team;
+            fobCheckedAt = tick;
+            fobRec = null;
+            fobNear = false;
+            fobBuilt = false;
+            for (var r : ClientData.clientVehicles) {
+                if (v.getUUID().equals(r.uuid)) {
+                    fobRec = r;
+                    break;
+                }
+            }
+            if (fobRec != null && fobRec.truck) {
+                double r = com.pigeostudios.pwp.warfare.config.WarfareConfig.HUB_BUILD_RADIUS.get();
+                // недостроенный ФОБ тоже: как в Squad, логистику выгружают у радио сразу (забрать — только с
+                // достроенного)
+                for (var h : ClientData.clientHubs) {
+                    if (h.team.equalsIgnoreCase(team) && h.pos.distToCenterSqr(v.position()) <= r * r) {
+                        fobNear = true;
+                        fobBuilt |= h.constructed;
+                    }
+                }
             }
         }
-        if (!near) return;
+        WarfareWorldData.VehicleRecord rec = fobRec;
+        if (rec == null || !rec.truck || !fobNear) return;
+        boolean built = fobBuilt;
         WHud.hintPlate(
                 g,
                 PWPTheme.Fonts.display(),
@@ -272,6 +301,18 @@ public final class ClientVehicleSeats {
                 1F);
     }
 
+    // подсказка у ФОБа: запись грузовика и «рядом свой ФОБ» — раз в FOB_RECHECK_TICKS по UUID машины (сразу — если
+    // сервер прислал новые списки техники/ФОБов или сменилась команда)
+    private static final int FOB_RECHECK_TICKS = 10;
+    private static java.util.UUID fobVehicle;
+    private static java.util.List<WarfareWorldData.VehicleRecord> fobVehicles;
+    private static java.util.List<WarfareWorldData.HubInfo> fobHubs;
+    private static String fobTeam;
+    private static int fobCheckedAt;
+    private static WarfareWorldData.VehicleRecord fobRec;
+    private static boolean fobNear;
+    private static boolean fobBuilt;
+
     private static KeyMapping byName(Minecraft mc, String name) {
         for (KeyMapping k : mc.options.keyMappings) if (name.equals(k.getName())) return k;
         return null;
@@ -279,13 +320,9 @@ public final class ClientVehicleSeats {
 
     /** Клавиша SBW «Сменить место (+Индекс)» — ищется по имени один раз (переназначаемая). */
     private static KeyMapping changeSeatKey(Minecraft mc) {
-        if (changeSeat == null) {
-            for (KeyMapping k : mc.options.keyMappings) {
-                if ("key.superbwarfare.change_seat".equals(k.getName())) {
-                    changeSeat = k;
-                    break;
-                }
-            }
+        if (!changeSeatLooked) {
+            changeSeat = byName(mc, "key.superbwarfare.change_seat");
+            changeSeatLooked = true;
         }
         return changeSeat;
     }

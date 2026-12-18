@@ -60,6 +60,8 @@ public class ClientEvents {
     private static float downedCameraProgress = 0.0F;
     private static float initialPitchOnFall = 0.0F;
     private static boolean wasDownedLastFrame = false;
+    /** Измерение прошлого тика — сменилось, статусы техники прошлого мира сбрасываются. */
+    private static net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> lastDimension;
 
     // При отключении от сервера сбрасываем метки и возвращаем Discord RPC в базовый статус.
     // Иначе тактические метки остаются в клиентском кэше и «переезжают» на следующий сервер.
@@ -76,6 +78,9 @@ public class ClientEvents {
         // чужая машина — со статусом прошлой; ники говоривших и скины прошлого матча копились бы за всю игру
         ClientData.DOWNED_PLAYERS.clear();
         ClientData.vehicleStatuses.clear();
+        // флаг мейн-зоны и груз грузовика — тоже от прошлого сервера: новый пришлёт свои пакеты
+        ClientSafetyState.inMainZone = false;
+        ClientLogistics.clear();
         ClientData.SQUAD_SPEAKERS.clear();
         ClientData.RADIO_SPEAKERS.clear();
         ClientSkinManager.clear();
@@ -95,6 +100,13 @@ public class ClientEvents {
         if (event.phase == Phase.END) {
             ClientData.clientTickCounter++;
             Minecraft mc = Minecraft.getInstance();
+            // статусы техники: раз в секунду — устаревшие, при смене измерения — все (id сущностей другого мира)
+            var dim = mc.level == null ? null : mc.level.dimension();
+            if (dim != lastDimension) {
+                if (lastDimension != null) ClientData.vehicleStatuses.clear();
+                lastDimension = dim;
+            }
+            if (ClientData.clientTickCounter % 20 == 0) ClientData.purgeVehicleStatuses(System.currentTimeMillis());
             if (mc.player != null) {
                 if (ClientData.voteActive && ClientData.voteTimer > 0 && mc.level.getGameTime() % 20L == 0L) {
                     ClientData.voteTimer--;

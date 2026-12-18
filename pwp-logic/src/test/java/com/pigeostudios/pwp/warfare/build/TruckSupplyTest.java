@@ -18,6 +18,16 @@ class TruckSupplyTest {
     }
 
     @Test
+    void unloadAllSwitchesToAmmoWhenBuildPoolFull() {
+        assertEquals(Boolean.TRUE, TruckSupply.unloadAllBuild(300, 200, 0, 0));
+        // пул стройки полон — дальше патроны, а не «готово» с грузом в машине
+        assertEquals(Boolean.FALSE, TruckSupply.unloadAllBuild(300, 200, FobSupply.CAP, 0));
+        assertEquals(Boolean.FALSE, TruckSupply.unloadAllBuild(0, 200, 0, 0));
+        assertEquals(null, TruckSupply.unloadAllBuild(300, 200, FobSupply.CAP, FobSupply.CAP));
+        assertEquals(null, TruckSupply.unloadAllBuild(0, 0, 0, 0));
+    }
+
+    @Test
     void loadLimitedByRoomAndSource() {
         assertEquals(250, TruckSupply.load(0, 0, 1000, Integer.MAX_VALUE));
         assertEquals(100, TruckSupply.load(500, 400, 1000, Integer.MAX_VALUE));

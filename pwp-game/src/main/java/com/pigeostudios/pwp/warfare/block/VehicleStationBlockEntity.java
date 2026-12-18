@@ -327,10 +327,8 @@ public class VehicleStationBlockEntity extends BlockEntity {
             }
 
             // как в Squad: ремонт — за стройку ФОБа, пополнение БК — за боеприпасы; в мейне бесплатно
-            HubBlockEntity pool = com.pigeostudios.pwp.warfare.events.MainZoneFireGuard.inAnyMainZone(vehicle)
-                    ? null
-                    : nearestHub(level, pos, entity.teamOwner);
-            boolean free = pool == null && com.pigeostudios.pwp.warfare.events.MainZoneFireGuard.inAnyMainZone(vehicle);
+            boolean free = com.pigeostudios.pwp.warfare.events.MainZoneFireGuard.inAnyMainZone(vehicle);
+            HubBlockEntity pool = free ? null : nearestHub(level, pos, entity.teamOwner);
             if (pool == null && !free) {
                 sendActionBar(crew, Component.translatable("pwpwarfare.message.station_no_fob"), ChatFormatting.RED);
                 continue;
@@ -404,8 +402,14 @@ public class VehicleStationBlockEntity extends BlockEntity {
                             ChatFormatting.YELLOW);
                     continue;
                 }
+                // БК полный, но корпус ещё чинится — так и сказать (раньше «боезапас полон» при идущем ремонте)
                 sendActionBar(
-                        crew, Component.translatable("pwpwarfare.message.station_ammo_full"), ChatFormatting.GREEN);
+                        crew,
+                        Component.translatable(
+                                repaired
+                                        ? "pwpwarfare.message.station_repairing_full"
+                                        : "pwpwarfare.message.station_ammo_full"),
+                        repaired ? ChatFormatting.YELLOW : ChatFormatting.GREEN);
                 continue;
             }
 

@@ -16,7 +16,7 @@ import net.minecraft.world.entity.Entity;
 
 /**
  * Брошенная техника возвращается в пул ({@link VehicleAbandon}): без экипажа, без игроков (своих и врагов) в радиусе
- * {@code vehicleAbandonRadius}, вне мейнов — через {@code vehicleAbandonMinutes}. Машина убирается без потери тикетов,
+ * {@code vehicleAbandonRadius}, вне мейнов и не у своей площадки — через {@code vehicleAbandonMinutes}. Машина убирается без потери тикетов,
  * площадка ({@link VehiclePadService}) видит пропажу и запускает таймер выезда. Машина в выгруженном чанке тоже
  * считается брошенной (там нет ни экипажа, ни своих) и не появляется при загрузке чанка ({@link #rejectReturned}). Команде — уведомление. Тик — раз в
  * секунду из {@code GameLogicEvents}, пока идёт бой.
@@ -75,8 +75,12 @@ public final class VehicleAbandonService {
             boolean crewed = e != null && !e.getPassengers().isEmpty();
             // любой игрок рядом (свой или враг — идёт бой) держит машину
             boolean playersNear = e != null && playersNear(level, e, r);
-            boolean inMain = e != null ? MainZoneFireGuard.inAnyMainZone(e) : unloadedSafe(data, rec);
-            long since = VehicleAbandon.since(SINCE.getOrDefault(rec.uuid, -1L), now, crewed, playersNear, inMain);
+            // в мейне или у своей площадки — не брошена (и загруженная: раньше машину, ждущую у площадки вне мейна,
+            // убирали и площадка уходила на таймер респавна)
+            boolean safe = e != null
+                    ? safeSpot(data, rec, e.getX(), e.getY(), e.getZ(), e)
+                    : safeSpot(data, rec, rec.x, rec.y, rec.z, null);
+            long since = VehicleAbandon.since(SINCE.getOrDefault(rec.uuid, -1L), now, crewed, playersNear, safe);
             if (VehicleAbandon.step(since, now, limit) == VehicleAbandon.Action.RETURN) {
                 returnToPool(level, data, rec, e);
                 continue;
@@ -88,7 +92,7 @@ public final class VehicleAbandonService {
                         rec.team,
                         net.minecraft.network.chat.Component.translatable(
                                         "pwpwarfare.msg.vehicle.abandoned_warn",
-                                        kind(rec),
+                                        name(data, rec, e),
                                         VehicleAbandon.secondsLeft(since, now, limit))
                                 .withStyle(net.minecraft.ChatFormatting.GOLD));
             }
@@ -99,11 +103,13 @@ public final class VehicleAbandonService {
         WARNED.retainAll(seen.keySet());
     }
 
-    /** Выгруженная машина по последней известной позиции: в мейне или стоит у своей площадки — не брошена. */
-    private static boolean unloadedSafe(WarfareWorldData data, WarfareWorldData.VehicleRecord rec) {
-        double dx = rec.x - (rec.spawnerPos.getX() + 0.5), dz = rec.z - (rec.spawnerPos.getZ() + 0.5);
+    /** Машина в мейне или стоит у своей площадки — не брошена; {@code e} — сущность (null — чанк выгружен). */
+    private static boolean safeSpot(
+            WarfareWorldData data, WarfareWorldData.VehicleRecord rec, double x, double y, double z, Entity e) {
+        double dx = x - (rec.spawnerPos.getX() + 0.5), dz = z - (rec.spawnerPos.getZ() + 0.5);
         if (VehicleAbandon.parkedAtPad(dx * dx + dz * dz)) return true;
-        var pos = new net.minecraft.world.phys.Vec3(rec.x, rec.y, rec.z);
+        if (e != null) return MainZoneFireGuard.inAnyMainZone(e);
+        var pos = new net.minecraft.world.phys.Vec3(x, y, z);
         for (var zone : data.structures.mainZones) if (zone.isInside(pos)) return true;
         return false;
     }
@@ -130,18 +136,34 @@ public final class VehicleAbandonService {
                 rec.team,
                 net.minecraft.network.chat.Component.translatable(
                                 "pwpwarfare.msg.vehicle.abandoned_returned",
-                                kind(rec),
+                                name(data, rec, e),
                                 WarfareConfig.VEHICLE_ABANDON_MINUTES.get())
                         .withStyle(net.minecraft.ChatFormatting.YELLOW));
     }
 
-    private static String kind(WarfareWorldData.VehicleRecord rec) {
-        return rec.type != null && !rec.type.isEmpty() ? rec.type : "?";
+    /**
+     * Имя машины в сообщении: перевод сущности (клиент переведёт на своём языке) → подпись пула площадки → тип метки.
+     * Ключ пула игроку не показывается (как {@code VehicleNames} на клиенте).
+     */
+    private static net.minecraft.network.chat.Component name(
+            WarfareWorldData data, WarfareWorldData.VehicleRecord rec, Entity e) {
+        if (e != null) return e.getType().getDescription();
+        var pad = rec.spawnerPos == null ? null : data.vehicles.padAt(rec.spawnerPos);
+        if (pad != null && pad.hasVehicle()) {
+            var rl = net.minecraft.resources.ResourceLocation.tryParse(pad.vehicleId.trim());
+            // у ENTITY_TYPES есть значение по умолчанию (свинья): неизвестный id — только через containsKey
+            if (rl != null && net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES.containsKey(rl)) {
+                var type = net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES.getValue(rl);
+                if (type != null) return type.getDescription();
+            }
+            if (!pad.displayName.isBlank()) return net.minecraft.network.chat.Component.literal(pad.displayName);
+        }
+        return net.minecraft.network.chat.Component.literal(rec.type != null && !rec.type.isEmpty() ? rec.type : "?");
     }
 
+    /** Строка о делах команды — своим и модератору-наблюдателю ({@link PacketHandler#tellTeam}). */
     private static void tellTeam(ServerLevel level, String team, net.minecraft.network.chat.Component msg) {
-        for (ServerPlayer p : new ArrayList<>(level.players())) {
-            if (p.getTeam() != null && p.getTeam().getName().equalsIgnoreCase(team)) p.sendSystemMessage(msg);
-        }
+        if (team == null || team.isEmpty()) return;
+        PacketHandler.tellTeam(level.getServer(), team, msg);
     }
 }

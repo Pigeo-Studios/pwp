@@ -49,6 +49,27 @@ public final class VehicleGuideHud {
     private static KeyMapping changeSeat;
     private static KeyMapping engine;
     private static KeyMapping dismount;
+    // клавиши ищутся по имени один раз, и «нет такой» (мод не стоит) — тоже запоминается
+    private static boolean changeSeatLooked;
+    private static boolean engineLooked;
+    /** С какого тика ждём запись машины от сервера (первая посадка); -1 — не ждём. */
+    private static long waitSince = -1;
+    /** Сколько ждать запись машины: у чужой/неотмеченной её не будет — тогда карточка без категории, как раньше. */
+    private static final long WAIT_RECORD_TICKS = 40;
+
+    // запись машины — по UUID, пока список техники тот же (сервер присылает новый список целиком)
+    private static UUID recId;
+    private static List<WarfareWorldData.VehicleRecord> recList;
+    private static WarfareWorldData.VehicleRecord recCached;
+
+    // строки карточки — пересобираются, только когда сменилось то, из чего они строятся
+    private static List<VehicleGuide.Line> cardLines = List.of();
+    private static WarfareWorldData.VehicleRecord cardRec;
+    private static int cardSeat = Integer.MIN_VALUE;
+    private static boolean cardFull;
+    private static String cardKit;
+    private static String cardMode;
+    private static boolean cardBuilt;
 
     private VehicleGuideHud() {}
 
@@ -60,6 +81,7 @@ public final class VehicleGuideHud {
         if (!(root instanceof com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity v)) {
             vehicle = null;
             seat = -2;
+            waitSince = -1;
             return;
         }
         long now = mc.level.getGameTime();
@@ -67,6 +89,12 @@ public final class VehicleGuideHud {
         WarfareWorldData.VehicleRecord rec = record(v.getUUID());
         String category = rec == null || rec.category == null ? "" : rec.category;
         if (!v.getUUID().equals(vehicle)) {
+            // запись машины ещё не пришла — вид по пустой категории посчитал бы посадку не тому виду: ждём
+            if (rec == null && WarfareUiSettings.VEHICLE_GUIDE.get()) {
+                if (waitSince < 0 || now < waitSince) waitSince = now;
+                if (now - waitSince < WAIT_RECORD_TICKS) return;
+            }
+            waitSince = -1;
             vehicle = v.getUUID();
             seat = mySeat;
             if (!WarfareUiSettings.VEHICLE_GUIDE.get()) {
@@ -92,7 +120,27 @@ public final class VehicleGuideHud {
         draw(g, mc, v, category, VehicleGuide.page(lines(rec, mySeat, full), now - shownAt), o);
     }
 
+    /** Строки карточки; та же машина, место, кит и режим — прошлый список, без пересборки. */
     private static List<VehicleGuide.Line> lines(WarfareWorldData.VehicleRecord rec, int mySeat, boolean full) {
+        String kit = ClientData.myCurrentKit;
+        String mode = ClientData.gameMode;
+        if (cardBuilt
+                && rec == cardRec
+                && mySeat == cardSeat
+                && full == cardFull
+                && java.util.Objects.equals(kit, cardKit)
+                && java.util.Objects.equals(mode, cardMode)) return cardLines;
+        cardLines = buildLines(rec, mySeat, full);
+        cardRec = rec;
+        cardSeat = mySeat;
+        cardFull = full;
+        cardKit = kit;
+        cardMode = mode;
+        cardBuilt = true;
+        return cardLines;
+    }
+
+    private static List<VehicleGuide.Line> buildLines(WarfareWorldData.VehicleRecord rec, int mySeat, boolean full) {
         String category = rec == null || rec.category == null ? "" : rec.category;
         String type = rec == null ? "" : rec.type;
         boolean kitOk = CrewRules.hasCorrectKit(type, ClientData.myCurrentKit);
@@ -138,10 +186,20 @@ public final class VehicleGuideHud {
         KeyMapping k =
                 switch (ref) {
                     case VEHICLE_MENU -> ModKeyBindings.VEHICLE_MENU_KEY;
-                    case CHANGE_SEAT -> changeSeat != null
-                            ? changeSeat
-                            : (changeSeat = byName(mc, "key.superbwarfare.change_seat"));
-                    case ENGINE -> engine != null ? engine : (engine = byName(mc, "key.fcp.engine_toggle"));
+                    case CHANGE_SEAT -> {
+                        if (!changeSeatLooked) {
+                            changeSeat = byName(mc, "key.superbwarfare.change_seat");
+                            changeSeatLooked = true;
+                        }
+                        yield changeSeat;
+                    }
+                    case ENGINE -> {
+                        if (!engineLooked) {
+                            engine = byName(mc, "key.fcp.engine_toggle");
+                            engineLooked = true;
+                        }
+                        yield engine;
+                    }
                         // у техники SBW своя клавиша выхода (по умолчанию не Shift) — подсказка берёт её
                     case DISMOUNT -> dismount != null
                             ? dismount
@@ -160,8 +218,18 @@ public final class VehicleGuideHud {
     }
 
     private static WarfareWorldData.VehicleRecord record(UUID id) {
-        for (var r : ClientData.clientVehicles) if (id.equals(r.uuid)) return r;
-        return null;
+        List<WarfareWorldData.VehicleRecord> list = ClientData.clientVehicles;
+        if (id.equals(recId) && list == recList) return recCached;
+        WarfareWorldData.VehicleRecord found = null;
+        for (var r : list)
+            if (id.equals(r.uuid)) {
+                found = r;
+                break;
+            }
+        recId = id;
+        recList = list;
+        recCached = found;
+        return found;
     }
 
     // ───────────────────────────── счётчик посадок ─────────────────────────────
@@ -199,7 +267,11 @@ public final class VehicleGuideHud {
 
     static void saveShown(VehicleGuide.Kind kind, int n) {
         JsonObject a = all();
-        a.addProperty(kind.id(), Math.min(n, 999));
+        int v = Math.min(n, 999);
+        // счётчик упёрся в потолок — файл тот же, не пишем его с потока рендера на каждой посадке
+        JsonElement old = a.get(kind.id());
+        if (old != null && old.isJsonPrimitive() && old.getAsJsonPrimitive().isNumber() && old.getAsInt() == v) return;
+        a.addProperty(kind.id(), v);
         try {
             Files.writeString(file(), a.toString(), StandardCharsets.UTF_8);
         } catch (IOException ex) {

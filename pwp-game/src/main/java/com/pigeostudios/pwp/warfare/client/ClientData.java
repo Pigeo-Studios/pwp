@@ -170,6 +170,16 @@ public class ClientData {
     public static int downedBleedoutDuration = 0;
     public static List<ClientData.CaptureNotification> captureNotifications = new CopyOnWriteArrayList<>();
     public static Map<Integer, VehicleStatus> vehicleStatuses = new ConcurrentHashMap<>();
+    /** Статус техники старше — устарел: не показывается (LookPromptHud) и вычищается из карты. */
+    public static final long VEHICLE_STATUS_FRESH_MS = 5000L;
+
+    /**
+     * Убрать устаревшие статусы техники: сервер шлёт KIND_NONE не всегда (машина пропала, вышел из зоны прогрузки) —
+     * без чистки записи по id сущностей копились за весь сеанс.
+     */
+    public static void purgeVehicleStatuses(long nowMillis) {
+        vehicleStatuses.values().removeIf(st -> nowMillis - st.receivedAt >= VEHICLE_STATUS_FRESH_MS);
+    }
 
     // Статус техники от сервера (PacketVehicleStatus). Клиент сам тикает таймер вниз.
     public static class VehicleStatus {

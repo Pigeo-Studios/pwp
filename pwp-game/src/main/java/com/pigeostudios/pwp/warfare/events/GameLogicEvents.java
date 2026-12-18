@@ -651,7 +651,9 @@ public class GameLogicEvents {
                             if (data.vehicles.pads.containsKey(info.pos)) continue;
                             info.isAlive = data.vehicles.markedVehicles.stream()
                                     .anyMatch(v -> v.spawnerPos != null && v.spawnerPos.equals(info.pos));
-                            if (level.getBlockEntity(info.pos) instanceof VehicleSpawnerBlockEntity spawner) {
+                            // выгруженный чанк не грузить ради таймера (getBlockEntity загружает чанк синхронно)
+                            if (level.isLoaded(info.pos)
+                                    && level.getBlockEntity(info.pos) instanceof VehicleSpawnerBlockEntity spawner) {
                                 info.targetSpawnTick = spawner.targetSpawnTick;
                                 info.hasSpawnedOnce = spawner.hasSpawnedOnce;
                             }

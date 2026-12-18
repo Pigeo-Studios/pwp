@@ -35,7 +35,8 @@ public final class VehicleLossEvents {
     public static void onEntityRemove(EntityLeaveLevelEvent event) {
         if (!event.getLevel().isClientSide) {
             Entity entity = event.getEntity();
-            if (!(entity instanceof LivingEntity)) {
+            // пули, снаряды, предметы, опыт уходят из мира сотнями в секунду — это не техника и не мина
+            if (!(entity instanceof LivingEntity) && !transient_(entity)) {
                 RemovalReason reason = entity.getRemovalReason();
                 if (reason != null && (reason == RemovalReason.KILLED || reason == RemovalReason.DISCARDED)) {
                     // Check if this was a tagged vehicle with a known last damager
@@ -56,6 +57,16 @@ public final class VehicleLossEvents {
                 }
             }
         }
+    }
+
+    /** Короткоживущая сущность (снаряд, предмет, опыт, облако, дисплей) — не техника: учёт потери не нужен. */
+    private static boolean transient_(Entity e) {
+        return e instanceof net.minecraft.world.entity.projectile.Projectile
+                || e instanceof net.minecraft.world.entity.item.ItemEntity
+                || e instanceof net.minecraft.world.entity.ExperienceOrb
+                || e instanceof net.minecraft.world.entity.AreaEffectCloud
+                || e instanceof net.minecraft.world.entity.Display
+                || e instanceof net.minecraft.world.entity.Marker;
     }
 
     static void processEntityLoss(Entity entity) {
@@ -166,14 +177,17 @@ public final class VehicleLossEvents {
     /** Машины с карты, ставшие остовом: потеря (тикеты, статистика), метка снимается, площадка запускает таймер. */
     static void settleWrecks(ServerLevel level, WarfareWorldData data) {
         removeOldWrecks(level);
-        List<Entity> wrecks = new ArrayList<>();
+        List<Entity> wrecks = null; // каждый тик: список — только когда остов нашёлся
         for (WarfareWorldData.VehicleRecord record : data.vehicles.markedVehicles) {
-            Entity vehicle = level.getEntity(record.uuid);
             // мины в списке меток — не техника, у них нет здоровья машины
-            if (vehicle != null && vehicle.isAlive() && !"Mine".equals(record.type) && destroyed(vehicle)) {
+            if ("Mine".equals(record.type)) continue;
+            Entity vehicle = level.getEntity(record.uuid);
+            if (vehicle != null && vehicle.isAlive() && destroyed(vehicle)) {
+                if (wrecks == null) wrecks = new ArrayList<>();
                 wrecks.add(vehicle);
             }
         }
+        if (wrecks == null) return;
         long now = com.pwp.api.time.GameClock.serverTicks(level.getServer());
         for (Entity wreck : wrecks) {
             WRECK_REMOVE_AT.putIfAbsent(wreck.getUUID(), now + WRECK_REMOVE_TICKS);

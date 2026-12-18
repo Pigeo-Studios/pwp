@@ -34,6 +34,18 @@ public final class TruckSupply {
         return Math.max(0, Math.min(have, room));
     }
 
+    /**
+     * «Выгрузить всё»: из какого запаса машины выгружать сейчас — сначала стройку, а если пул стройки ФОБа полон или
+     * стройки в машине нет — патроны. Раньше при полном пуле стройки выгрузка кончалась, и патроны оставались в машине.
+     *
+     * @return {@code true} — стройку, {@code false} — патроны, {@code null} — выгружать нечего или некуда
+     */
+    public static Boolean unloadAllBuild(int build, int ammo, int fobBuild, int fobAmmo) {
+        if (unload(build, fobBuild) > 0) return Boolean.TRUE;
+        if (unload(ammo, fobAmmo) > 0) return Boolean.FALSE;
+        return null;
+    }
+
     /** Стройка при раскладе {@code buildPercent} (остальное — боеприпасы); процент обрезается до 0..100. */
     public static int splitBuild(int capacity, int buildPercent) {
         int p = Math.max(0, Math.min(100, buildPercent));

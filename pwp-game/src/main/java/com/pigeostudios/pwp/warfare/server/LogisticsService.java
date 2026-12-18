@@ -301,7 +301,13 @@ public final class LogisticsService {
         HubBlockEntity fob = nearbyFob(t.level, v, team, unload);
         if (fob == null) return "pwpwarfare.msg.logistics.no_fob";
         if (unload) {
-            boolean buildPool = t.job == Job.UNLOAD_BUILD || (t.job == Job.UNLOAD_ALL && build(v) > 0);
+            boolean buildPool = t.job == Job.UNLOAD_BUILD;
+            if (t.job == Job.UNLOAD_ALL) {
+                // пул стройки ФОБа полон — дальше патроны (раньше выгрузка кончалась с патронами в машине)
+                Boolean b = TruckSupply.unloadAllBuild(build(v), ammo(v), fob.getMaterials(), fob.getAmmo());
+                if (b == null) return "pwpwarfare.msg.logistics.done";
+                buildPool = b;
+            }
             var key = buildPool ? WarfareKeys.VEHICLE_BUILD : WarfareKeys.VEHICLE_MATS;
             int n = Math.min(rate, TruckSupply.unload(d.getInt(key), buildPool ? fob.getMaterials() : fob.getAmmo()));
             if (n <= 0) return "pwpwarfare.msg.logistics.done";
