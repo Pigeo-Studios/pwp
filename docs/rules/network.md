@@ -48,3 +48,4 @@
   «Превышено время ожидания» при переходе лобби ↔ матч было не медленным входом, а гонкой Forge: сокет переставал
   читаться. Чинит `ConnectionReadResumeMixin` (явный `read()` после `Connection.setProtocol`) — не убирать, таймауты её
   не лечат; обновил Forge — проверь `setProtocol` и `sendPacket`.
+- Полный `SyncGameData` из событий матча склеивается — `MatchSyncBatch.request` (один пакет на измерение в конце тика), прямой `PacketHandler.sendToAllClients` из события не звать (подробнее — `docs/rules/match.md`).

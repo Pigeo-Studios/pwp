@@ -536,6 +536,12 @@ public final class PartyService {
         return party == null ? -1 : party.id;
     }
 
+    /** Игрок — лидер своей пати (без пати — false). */
+    public static boolean leads(ServerPlayer p) {
+        Party party = enabled ? BOOK.partyOf(p.getStringUUID()) : null;
+        return party != null && p.getStringUUID().equals(party.leader);
+    }
+
     // ───────────────────────────── внутреннее ─────────────────────────────
 
     private static ServerPlayer online(String id) {

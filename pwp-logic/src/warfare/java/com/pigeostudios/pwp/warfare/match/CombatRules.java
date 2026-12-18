@@ -85,4 +85,21 @@ public final class CombatRules {
         if (requiredTicks <= 0) return 100;
         return (int) Math.max(0, Math.min(100, elapsedTicks * 100 / requiredTicks));
     }
+
+    // ------------------------------------------------------------ пауза кровотечения при подъёме (как в Squad)
+    /**
+     * Сколько тиков после последнего шага канала подъёма кровь ещё стоит. Шаг приходит раз в 5 тиков ({@code
+     * ReviveFeedback.PERIOD_TICKS}); запас вдвое — на случай, если о срыве не сообщили (сменил слот, вышел).
+     */
+    public static final int BLEED_HOLD_TICKS = 10;
+
+    /**
+     * Кровь раненого стоит: его поднимают (последний шаг канала не старше {@link #BLEED_HOLD_TICKS}). Часы — тики
+     * матча без пауз; {@code lastReviveTick < 0} — никто не поднимает.
+     */
+    public static boolean bleedHeld(long lastReviveTick, long nowTicks) {
+        if (lastReviveTick < 0) return false;
+        long since = nowTicks - lastReviveTick;
+        return since >= 0 && since <= BLEED_HOLD_TICKS;
+    }
 }

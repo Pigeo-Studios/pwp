@@ -290,12 +290,55 @@ public final class VehicleActionService {
                 seat + 1);
     }
 
-    /** Сколько живых машин команды закреплено за отрядом (кроме {@code except}) — лимит {@code VehicleClaim}. */
+    /**
+     * Закрепление за распавшимся отрядом — снять (с замком), как в Squad. Номера отрядов переиспользуются
+     * ({@code SquadActions} берёт наименьший свободный): новый отряд с тем же номером получал чужую машину вместе с
+     * замком «только мой отряд» и лимитом закреплений. Зовётся из тика синхронизации записей техники.
+     */
+    public static void releaseOrphanClaim(WarfareWorldData data, Entity v) {
+        WarfareData d = WarfareData.of(v);
+        int claim = d.getInt(WarfareKeys.VEHICLE_CLAIM_SQUAD);
+        if (claim == 0) return;
+        String claimTeam = d.getString(WarfareKeys.VEHICLE_CLAIM_TEAM);
+        for (var s : data.squadRegistry.squads) {
+            if (s.id == claim && s.team.equalsIgnoreCase(claimTeam)) return;
+        }
+        d.remove(WarfareKeys.VEHICLE_CLAIM_SQUAD);
+        d.remove(WarfareKeys.VEHICLE_CLAIM_TEAM);
+        d.remove(WarfareKeys.VEHICLE_LOCKED);
+    }
+
+    /**
+     * Закрепления за распавшимися отрядами — снять сразу (отряд распался, распущен): номер отряда тут же может взять
+     * новый отряд, а тик записей техники снимал бы их только через 10 тиков. Машины во всех измерениях.
+     */
+    public static void releaseOrphanClaims(net.minecraft.server.MinecraftServer server, WarfareWorldData data) {
+        if (server == null || data == null) return;
+        for (var r : data.vehicles.markedVehicles) {
+            if (r.claimSquad == 0) continue;
+            for (net.minecraft.server.level.ServerLevel level : server.getAllLevels()) {
+                Entity v = level.getEntity(r.uuid);
+                if (v == null) continue;
+                releaseOrphanClaim(data, v);
+                r.claimSquad = WarfareData.of(v).getInt(WarfareKeys.VEHICLE_CLAIM_SQUAD);
+                break;
+            }
+        }
+    }
+
+    /**
+     * Сколько машин команды держит отряд: закреплённые живые (кроме {@code except}) и резервы площадок ({@code
+     * PadReserve}) — общий лимит {@code VehicleClaim.MAX_PER_SQUAD}.
+     */
     public static int claimsOf(WarfareWorldData data, String team, int squad, UUID except) {
         if (squad == 0) return 0;
         int n = 0;
         for (var r : data.vehicles.markedVehicles) {
             if (r.claimSquad == squad && r.team != null && r.team.equalsIgnoreCase(team) && !r.uuid.equals(except)) n++;
+        }
+        // резерв слота — тоже «машина за отрядом» (раньше отряд держал 2 закрепления и ещё резервы сверху)
+        for (var pad : data.vehicles.pads.values()) {
+            if (pad.reservedSquad == squad && pad.team != null && pad.team.equalsIgnoreCase(team)) n++;
         }
         return n;
     }
@@ -524,8 +567,9 @@ public final class VehicleActionService {
             var spawner = WarfareData.of(v).contains(WarfareKeys.SPAWNER_POS)
                     ? net.minecraft.core.BlockPos.of(WarfareData.of(v).getLong(WarfareKeys.SPAWNER_POS))
                     : null;
-            if (spawner != null) {
-                var loadout = VehiclePadService.loadout(level, spawner);
+            // loadout == null — слота нет или чанк старого блока-спавнера выгружен: только ремонт (раньше NPE)
+            var loadout = spawner == null ? null : VehiclePadService.loadout(level, spawner);
+            if (loadout != null) {
                 v.getCapability(net.minecraftforge.common.capabilities.ForgeCapabilities.ITEM_HANDLER)
                         .ifPresent(h -> {
                             if (!(h instanceof net.minecraftforge.items.IItemHandlerModifiable m)) return;

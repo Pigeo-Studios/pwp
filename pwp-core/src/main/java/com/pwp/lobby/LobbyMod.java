@@ -216,6 +216,21 @@ public class LobbyMod {
         stopVotesQuietly();
     }
 
+    /**
+     * Голосования кончились, а матч собрать не из чего (стороны не определились, карта пропала): снять цикл и
+     * предпрогретый сервер, сказать лобби, авто-цикл — после паузы. Без этого сервер ждал настроек без срока
+     * ({@code LobbyCycle} в фазе голосований таймаута не имеет), а новое голосование не начиналось.
+     */
+    static void abandonCycle() {
+        pendingMapName = null;
+        pendingLayer = null;
+        modeVotes.clear();
+        MatchAllocator.cancelPreparing();
+        autoVoteNotBefore = com.pwp.api.time.GameClock.realMillis() + AUTO_VOTE_PAUSE_AFTER_FAIL_MS;
+        broadcastPwp(ChatFormatting.RED, "pwp_lobby.msg.no_winner");
+        broadcastLobbyState();
+    }
+
     private static void stopVotesQuietly() {
         if (VotingManager.isActive()) VotingManager.stopVoting();
         if (modeVoteActive) {
@@ -684,6 +699,11 @@ public class LobbyMod {
                     MatchAllocator.joinActiveMatch(player);
                     return Command.SINGLE_SUCCESS;
                 }))
+                // «Выйти из очереди» в полный матч: шлёт кнопка в строке очереди (чат), ответ — плашкой
+                .then(Commands.literal("queue").then(Commands.literal("leave").executes(ctx -> {
+                    MatchAllocator.leaveQueue(ctx.getSource().getPlayerOrException());
+                    return Command.SINGLE_SUCCESS;
+                })))
                 .then(Commands.literal("server")
                         .requires(s -> PwpPermissions.has(s, StaffPerm.LOBBY_CONTROL))
                         // /pwp server start — full voting cycle
@@ -742,6 +762,14 @@ public class LobbyMod {
                                                                 "pwp_lobby.msg.cmd.stop_vote_first"));
                                                 return 0;
                                             }
+                                            // при идущем матче голосование за режим не начнётся, а поднятый
+                                            // под карту сервер ждал бы настроек без срока
+                                            if (MatchAllocator.hasActiveMatch()) {
+                                                ctx.getSource()
+                                                        .sendFailure(Component.translatable(
+                                                                "pwp_lobby.msg.cmd.match_running"));
+                                                return 0;
+                                            }
                                             VotingManager.stopVoting();
                                             // Immediately finish map vote with forced map
                                             String err = onVoteFinished(mn);
@@ -792,6 +820,14 @@ public class LobbyMod {
                                                         ctx.getSource()
                                                                 .sendFailure(Component.translatable(
                                                                         "pwp_lobby.msg.cmd.stop_vote_first"));
+                                                        return 0;
+                                                    }
+                                                    // голосование за стороны при идущем матче не начнётся — сервер
+                                                    // предпрогрева повис бы без настроек
+                                                    if (MatchAllocator.hasActiveMatch()) {
+                                                        ctx.getSource()
+                                                                .sendFailure(Component.translatable(
+                                                                        "pwp_lobby.msg.cmd.match_running"));
                                                         return 0;
                                                     }
                                                     // Force map + mode: simulate vote results
@@ -1390,8 +1426,8 @@ public class LobbyMod {
                     startMatchAfterFactionVote(map, "usa", "russia");
                 }
             } else {
-                pendingMapName = null;
-                modeVotes.clear();
+                // карта пропала из реестра (правка map_config) — поднятый под неё сервер не держать
+                abandonCycle();
             }
         } else {
             pendingMapName = null;

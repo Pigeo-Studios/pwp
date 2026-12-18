@@ -153,7 +153,15 @@ public final class VehicleSpawning {
             living.setHealth(living.getMaxHealth());
         }
         WarfareData.of(entity).putLong(WarfareKeys.SPAWN_GRACE_TICK, GameClock.worldTicks(level));
-        level.addFreshEntity(entity);
+        if (!level.addFreshEntity(entity)) {
+            // вход в мир отменён (событие входа, повтор UUID): без отката запись «машина цела» держала бы площадку
+            // занятой до возврата «брошенной» (10 мин), а на карте висела бы несуществующая машина
+            worldData.vehicles.markedVehicles.remove(record);
+            worldData.setDirty();
+            PacketHandler.sendToAllClients(level, worldData);
+            LOG.warn("Машина «{}» на {} не вошла в мир (вход отменён)", vehicleId, origin);
+            return null;
+        }
         return entity;
     }
 }

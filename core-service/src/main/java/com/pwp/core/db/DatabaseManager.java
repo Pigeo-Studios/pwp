@@ -797,6 +797,13 @@ public class DatabaseManager {
             // этап 7 (D1/D7): когда матч записан в core — ended_at в match_history строкой времени сервера матча
             migrateAddColumn(s, "match_history", "saved_at",
                 "ALTER TABLE match_history ADD COLUMN saved_at BIGINT NOT NULL DEFAULT 0");
+            // ключ повтора записи матча (BACKEND_NORMALIZE_PLAN S7): новая колонка — у старых строк NULL, а NULL в
+            // UNIQUE не сталкиваются, так что индекс на живой БД встаёт без чистки. Не встал (дубли, права) —
+            // предупреждение и старт дальше: MatchRepository сверяет ключ запросом и без индекса
+            migrateAddColumn(s, "match_history", MatchHistorySchema.MATCH_KEY,
+                "ALTER TABLE match_history ADD COLUMN match_key VARCHAR(120) NULL DEFAULT NULL");
+            try { s.execute("ALTER TABLE match_history ADD UNIQUE KEY uq_match_history_key (match_key)"); }
+            catch (Exception e) { migrationFailed(e); }
             // ключ match_history: match_id (schema.sql и новые БД) или id (БД, созданные core до 30.11.2026)
             MatchHistorySchema.detect(c);
             // скины стволов (этап 11): role = GunId TaCZ ("cib:ak74", "maxstuff:m320t") — 32 символов мало;

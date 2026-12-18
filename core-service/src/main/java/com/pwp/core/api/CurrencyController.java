@@ -10,8 +10,14 @@ public class CurrencyController {
     public CurrencyController(Javalin app) {
         app.post("/api/v1/currency/add", ctx -> {
             AddRequest req = ctx.bodyAsClass(AddRequest.class);
+            // коды по смыслу (400 ввод, 404 нет игрока, 409 не хватает): вызывает только мод — отказ 4xx он читает
+            // как success:false с тем же текстом
+            if (req == null || req.uuid == null || req.uuid.isBlank()) {
+                ctx.status(400).json(ApiResponse.error("uuid is required"));
+                return;
+            }
             if (req.amount <= 0) {
-                ctx.json(ApiResponse.error("amount must be positive"));
+                ctx.status(400).json(ApiResponse.error("amount must be positive"));
                 return;
             }
             boolean ok = CurrencyRepository.add(req.uuid, req.amount);
@@ -21,14 +27,18 @@ public class CurrencyController {
                 long balance = CurrencyRepository.getBalance(req.uuid);
                 ctx.json(ApiResponse.ok(new BalanceResponse(balance)));
             } else {
-                ctx.json(ApiResponse.error("failed to add currency"));
+                ctx.status(404).json(ApiResponse.error("failed to add currency"));
             }
         });
 
         app.post("/api/v1/currency/spend", ctx -> {
             SpendRequest req = ctx.bodyAsClass(SpendRequest.class);
+            if (req == null || req.uuid == null || req.uuid.isBlank()) {
+                ctx.status(400).json(ApiResponse.error("uuid is required"));
+                return;
+            }
             if (req.amount <= 0) {
-                ctx.json(ApiResponse.error("amount must be positive"));
+                ctx.status(400).json(ApiResponse.error("amount must be positive"));
                 return;
             }
             boolean ok = CurrencyRepository.spend(req.uuid, req.amount);
@@ -38,7 +48,7 @@ public class CurrencyController {
                 long balance = CurrencyRepository.getBalance(req.uuid);
                 ctx.json(ApiResponse.ok(new BalanceResponse(balance)));
             } else {
-                ctx.json(ApiResponse.error("insufficient funds"));
+                ctx.status(409).json(ApiResponse.error("insufficient funds"));
             }
         });
 

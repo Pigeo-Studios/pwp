@@ -29,7 +29,8 @@ public class PacketHandler {
     // 22 (13.12.2026): чат PWP — ChatNet.Line (строка чата структурой) и ChatNet.Say (канал строки ввода) в конце;
     // старый клиент не знает Line — версия выше
     // (13.12.2026): «Ищу пати» — PartyData.Lfg в конце; старый клиент его не шлёт — версия та же
-    private static final String PROTOCOL_VERSION = "23";
+    // 24 (18.12.2026): ReportData.Claim — флаг force («Перехватить» в F6 «Обращения»), формат пакета изменился
+    private static final String PROTOCOL_VERSION = "24";
     public static final SimpleChannel INSTANCE = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(CoreClientMod.MODID, "network"),
             () -> PROTOCOL_VERSION,

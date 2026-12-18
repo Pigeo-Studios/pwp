@@ -219,18 +219,6 @@ public class NetworkController {
             data.put("changelog", CoreApplication.projectChangelog);
             ctx.json(ApiResponse.ok(data));
         });
-
-        app.get("/api/v1/admin/audit", ctx -> {
-            int limit = parseInt(ctx.queryParam("limit"), 50);
-            int after = parseInt(ctx.queryParam("after"), 0);
-            String action = ctx.queryParam("action");
-            try {
-                var logs = PlayerRepository.getLogs(Math.min(limit, 100), after);
-                ctx.json(ApiResponse.ok(logs));
-            } catch (SQLException e) {
-                ctx.json(ApiResponse.error("db error"));
-            }
-        });
     }
 
     /**

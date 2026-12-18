@@ -13,9 +13,9 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 
 /**
- * Вкладки warfare в админ-панели core-client: «Матч», «Дивизии», «Боты», «Карта» — по праву серверного обработчика
- * (adminMatch — {@code match.control}, adminDivisions — {@code content.kits}, adminBots — {@code bots}) и разделу
- * сервера match/map.
+ * Вкладки warfare в админ-панели core-client: «Матч», «Дивизии», «Боты», «Карта», «Голос» — по праву серверного
+ * обработчика (adminMatch — {@code match.control}, adminDivisions — {@code content.kits}, adminBots — {@code bots},
+ * voiceMutes — {@code voice.mute}) и разделу сервера match/map.
  */
 @OnlyIn(Dist.CLIENT)
 public final class WarfareAdminTabs {
@@ -106,6 +106,14 @@ public final class WarfareAdminTabs {
                 StaffPerm.CONTENT_KITS,
                 c -> new DivisionAdminTab(c.preview() ? DivisionAdminTab.fixture(UiGallery.emptyData()) : null),
                 c -> c.has(AdminInfo.FEATURE_MATCH));
+        // голосовые муты: список со снятием (данные voiceMutes и пакет снятия — право voice.mute, VoiceMuteAdmin)
+        AdminPanel.registerTab(
+                "voice",
+                "pwpwarfare.admin.tab.voice",
+                18,
+                StaffPerm.VOICE_MUTE,
+                c -> new VoiceMutesTab(c.preview() ? VoiceMutesTab.fixture(UiGallery.emptyData()) : null),
+                null);
         AdminPanel.registerTab(
                 "bots",
                 "pwpwarfare.admin.tab.bots",

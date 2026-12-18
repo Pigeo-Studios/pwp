@@ -336,6 +336,7 @@ public final class SquadActions {
                 // как в Squad: состав отряда — дело своей команды
                 PacketHandler.tellTeam(
                         player.server, targetSquad.team, text.copy().withStyle(ChatFormatting.YELLOW));
+                unlockIfTooSmall(player.server, data, targetSquad);
             }
         } else {
             PlayerFeedback.deny(player, "pwpwarfare.msg.squad.invite.squad_gone");
@@ -384,6 +385,13 @@ public final class SquadActions {
             ServerPlayer player, WarfareWorldData data, String pName, String pTeam, int squadId, String stringData) {
         WarfareWorldData.Squad mySquad = getPlayerSquad(pName, data);
         if (mySquad != null && mySquad.leader.equals(pName)) {
+            // как в Squad: закрыть можно от 3 бойцов (экипажи техники — исключение), открыть — всегда
+            String deny = com.pigeostudios.pwp.warfare.match.SquadLock.lockDenyReason(
+                    mySquad.isLocked, mySquad.members.size(), crewSquad(player.server, data, mySquad));
+            if (deny != null && !player.isCreative()) {
+                PlayerFeedback.deny(player, deny, com.pigeostudios.pwp.warfare.match.SquadLock.MIN_MEMBERS);
+                return;
+            }
             mySquad.isLocked = !mySquad.isLocked;
             String status =
                     mySquad.isLocked ? "pwpwarfare.msg.squad.status_locked" : "pwpwarfare.msg.squad.status_open";
@@ -391,6 +399,33 @@ public final class SquadActions {
             player.sendSystemMessage(Component.translatable("pwpwarfare.msg.squad.now", Component.translatable(status))
                     .withStyle(color));
         }
+    }
+
+    /**
+     * Отряд экипажа ({@link com.pigeostudios.pwp.warfare.match.SquadLock#crew}): лидер онлайн в роли «только лидер», не
+     * «Офицер» (командир экипажа или пилотов). Лидер офлайн — не экипаж.
+     */
+    static boolean crewSquad(MinecraftServer server, WarfareWorldData data, WarfareWorldData.Squad s) {
+        if (server == null || s == null || s.leader == null || s.leader.isEmpty()) return false;
+        ServerPlayer leader = server.getPlayerList().getPlayerByName(s.leader);
+        if (leader == null) return false;
+        String kit = com.pigeostudios.pwp.warfare.events.KitUtil.getEffectiveKit(leader);
+        var kits = com.pigeostudios.pwp.warfare.network.KitAccess.teamKits(leader, data);
+        boolean leaderOnly = kits != null
+                && kit != null
+                && com.pigeostudios.pwp.warfare.network.KitAccess.leaderOnly(kit, kits.get(kit));
+        return com.pigeostudios.pwp.warfare.match.SquadLock.crew(kit, leaderOnly);
+    }
+
+    /** Закрытый отряд стал меньше порога замка — открыть сам и сказать лидеру (как в Squad). */
+    static void unlockIfTooSmall(MinecraftServer server, WarfareWorldData data, WarfareWorldData.Squad s) {
+        if (s == null || !s.isLocked || s.members.isEmpty()) return;
+        if (!com.pigeostudios.pwp.warfare.match.SquadLock.autoUnlock(
+                s.isLocked, s.members.size(), crewSquad(server, data, s))) return;
+        s.isLocked = false;
+        ServerPlayer leader = server == null ? null : server.getPlayerList().getPlayerByName(s.leader);
+        PlayerFeedback.info(
+                leader, "pwpwarfare.msg.squad.auto_unlocked", com.pigeostudios.pwp.warfare.match.SquadLock.MIN_MEMBERS);
     }
 
     /** Действие отряда #6 (бывший PacketSquadAction action=6). */
@@ -515,6 +550,7 @@ public final class SquadActions {
             if (mySquad.id == data.squadRegistry.blueCMDId) data.squadRegistry.blueCMDId = -1;
             if (mySquad.id == data.squadRegistry.redCMDId) data.squadRegistry.redCMDId = -1;
             data.squadRegistry.squads.remove(mySquad);
+            com.pigeostudios.pwp.warfare.server.VehicleActionService.releaseOrphanClaims(player.server, data);
             player.sendSystemMessage(
                     Component.translatable("pwpwarfare.msg.squad.disbanded").withStyle(ChatFormatting.GOLD));
         }
@@ -663,11 +699,15 @@ public final class SquadActions {
                         }
                     }
                 }
+                unlockIfTooSmall(player.server, data, s);
                 break;
             }
         }
 
-        data.squadRegistry.squads.removeIf(sx -> sx.members.isEmpty());
+        boolean squadGone = data.squadRegistry.squads.removeIf(sx -> sx.members.isEmpty());
+        // закрепления техники за распавшимся отрядом — сразу, до того как его номер возьмёт новый отряд
+        if (squadGone)
+            com.pigeostudios.pwp.warfare.server.VehicleActionService.releaseOrphanClaims(player.server, data);
         WarfareData.of(player).putString(WarfareKeys.CURRENT_KIT, "Unassigned");
         WarfareData.of(player).putString(WarfareKeys.PENDING_KIT, "");
         player.getInventory().clearContent();

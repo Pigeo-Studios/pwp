@@ -92,6 +92,18 @@ HTTP к core, правила core, сайт и веб-модерация, соб
   шлют по нему). Подзаголовок «Что нового:» — одно правило в пульте (`NEWS_HEADING`), на сайте и в `news_feed.HEADING`;
   шаблоны новостей — `tools/panel/news_templates.json`.
 - Ключ `match_history` — `match_id` (schema.sql), в старых БД core — `id`: в SQL только `MatchHistorySchema.id()`.
+  Ключ повтора матча — `match_history.match_key` (UNIQUE, NULL у старых строк): `MatchRepository.saveMatch(match, key)`,
+  ключ — `matchKey` тела, иначе `Idempotency-Key`; повтор отдаёт тот же `matchId` с пустыми `players`/`event` и ничего
+  не начисляет (тест `MatchKeyTest`). Колонки нет (миграция не прошла) — `MatchHistorySchema.hasMatchKey()` false, пишем без ключа.
+- Коды ошибок `/api/*` — конверт `{success:false, error}` (`ApiErrors`; битый JSON тела — 400, не 500). 400/404/409 по
+  смыслу — только там, где все вызывающие это переживают (мод `CoreApi.fromHttp` читает 4xx кроме 408/429 как отказ с
+  тем же `error`; 5xx/408/429 — «core недоступен» и повтор): сейчас `xp`, `currency`, `player/load|create|save`,
+  `shop/buy`, `match/save` (тест `HttpCodesTest`). Не менять коды на путях лаунчера (`/launcher`, `/auth`, `/account`,
+  `/public`): Rust лаунчера не-2xx превращает в строку «HTTP N», 401 — в обновление токена. На `/admin/*` сайт
+  (`admin.html` `call`) на 401 выходит из сессии, на 403 пишет «нет права» без кода отказа — деловой отказ там не 401/403.
+- Перехват обращения — `POST /api/v1/admin/reports/claim` с `force: true` (и `.../escalate`): один путь сайта и игры;
+  по ключу исполнитель и уровень — `by`/`level` из тела (право `tickets.reply` проверил игровой сервер), строку журнала
+  по ключу пишет сам сервер (`/api/v1/staff/audit`), по сессии — `StaffController.install` («take force id←кто был»).
 - Новые таблицы — `CREATE TABLE IF NOT EXISTS` в `DatabaseManager` (+ `.sql` в `core-service/sql`). **Удалять таблицы/данные — только с «ок» владельца.** Импорт SQL с кириллицей — `cmd /c "mysql … < file.sql"`, не PowerShell-пайп.
 - Публичная статистика сайта — `PublicStats.aggregate` (сборка без SQL, тест `PublicStatsTest`, кэш 60 с) + `PublicStatsRepository`;
   uuid наружу не отдаётся, ник — только в рекордах. Новый график — поле в `aggregate`, рисунок — своя функция `draw*` сайта.
@@ -119,3 +131,7 @@ HTTP к core, правила core, сайт и веб-модерация, соб
   `/auth/login`, 2FA — `/auth/verify-2fa`.
 - Java-агент никогда не кикает сам: репортит в core и кикает только по ответу `{action: kick}`. Seed-маркеры — телеметрия; кик — правила из БД с severity ≥ `anticheat.banSeverity` (по умолчанию 100 = только отчёты).
 - Эвристика нестандартных имён классов — только вне доверенных корней (`-Dac.trusted`).
+- Таблица «Наказания» на странице «Правила» сайта — статический HTML в `index.html` (`#rules`), зеркало лестниц `PunishTemplates` (pwp-logic `api/moderation`, их берёт панель персонала): меняешь ступень — правь оба места и `docs/RULES_DRAFT.md`.
+- Привязка скина к оружию — `SkinV2Controller` (`/api/v2/skins/bind|unbind`): формат тега/id и владение скином проверяет core (не доверять клиенту), доступ — `AccessPolicy`. Коды привязки Discord — `LinkCodes` (только память, перебор запирает ввод).
+- Копии БД core — `BackupService` по `BackupPlan` (`/api/v1/admin/backup`, ручной запуск там же); серверные копии и проверка — `tools/vps/backup.sh`/`restore-check.sh` (`docs/VPS_DEPLOY.md`). Пакеты core: `api` (контроллеры, регистрация — `CoreApplication`), `auth`, `db` (`DatabaseManager` — схема, `*Repository`), `staff`, `social`, `events`, `holiday`, `anticheat`, `backup`.
+- Веб-модерация (`admin.html`): кнопки и вкладки — по `perms` из `GET /api/v1/admin/me` (та же таблица прав, что проверяет сервер), не по роли; загрузчик раздела — `setState/loading/failed` («Повторить» при ошибке) и `fresh(key)` от поздних ответов; вывод только `textContent`/DOM, `innerHTML` запрещён.

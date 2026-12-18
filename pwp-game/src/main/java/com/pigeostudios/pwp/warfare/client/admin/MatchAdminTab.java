@@ -172,6 +172,19 @@ public class MatchAdminTab implements AdminTab {
                         UIButton.Style.DARK,
                         UIIcon.PLAY,
                         () -> send(MatchAdminPackets.EXTEND_WAITING, new MatchAdminPackets.ExtendWaiting())))
+                // голосование «готовы» за старт (было только /pwpwarfare votestart); отказ в бою — с причиной
+                .value(Component.translatable("pwpwarfare.admin.match.vote"), this::voteText)
+                .buttons(
+                        action(
+                                "vote_start",
+                                UIButton.Style.DARK,
+                                UIIcon.PLAY,
+                                () -> send(MatchAdminPackets.START_VOTE, new MatchAdminPackets.StartVote(true))),
+                        action(
+                                "vote_stop",
+                                UIButton.Style.DARK,
+                                UIIcon.CLOSE,
+                                () -> send(MatchAdminPackets.START_VOTE, new MatchAdminPackets.StartVote(false))))
                 .buttons(
                         confirmed(
                                 "win_blue",
@@ -438,6 +451,13 @@ public class MatchAdminTab implements AdminTab {
                 "pwpwarfare.admin.match.phase." + data.str("phase", "IDLE").toLowerCase());
         int t = data.num("timer");
         return t > 0 ? Component.translatable("pwp_core.admin.lobby.phase.timer", p, t) : p;
+    }
+
+    /** Голосование за старт: «идёт» / «нет». */
+    private Component voteText() {
+        if (data == null) return Component.literal("—");
+        return Component.translatable(
+                data.flag("vote") ? "pwpwarfare.admin.match.vote.on" : "pwpwarfare.admin.match.vote.off");
     }
 
     private Component layoutText() {

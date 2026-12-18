@@ -144,19 +144,6 @@ public class AdminController {
             ctx.json(ApiResponse.ok("role changed to " + req.role));
         });
 
-        app.get("/api/v1/admin/pending-resets", ctx -> {
-            verifyAdmin(ctx);
-            ctx.json(ApiResponse.ok(PlayerRepository.findPendingResets()));
-        });
-
-        app.post("/api/v1/admin/resolve-reset", ctx -> {
-            verifyAdmin(ctx);
-            ResolveResetReq req = ctx.bodyAsClass(ResolveResetReq.class);
-            // кто решил — из проверенной сессии; по ключу — uuid из тела, только если это и правда админ
-            PlayerRepository.resolveReset(req.resetId, actorUuid(ctx, req.adminUuid), req.status);
-            ctx.json(ApiResponse.ok(Map.of("status", req.status)));
-        });
-
         app.get("/api/v1/admin/logs", ctx -> {
             verifyAdmin(ctx);
             int limit = parseInt(ctx.queryParam("limit"), 20);
@@ -963,7 +950,6 @@ public class AdminController {
     public static class BanReq { public String uuid; public String reason; public String duration; public String category; }
     public static class ReqUuid { public String uuid; }
     public static class SetRoleReq { public String uuid; public String role; }
-    public static class ResolveResetReq { public int resetId; public String adminUuid; public String status; }
     public static class BroadcastReq { public String adminUuid; public String message; }
     public static class DeleteAccountReq { public String uuid; public long telegramId; }
     public static class VerdictReq { public String verdict; public String by; }

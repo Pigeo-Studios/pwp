@@ -67,5 +67,15 @@
     "pwp_lobby.msg.queue_position": "Очередь в матч: %s из %s",
     "pwp_lobby.msg.queue_joined": "Матч заполнен (%2$s/%3$s) — вы %1$s-й в очереди, перенесём автоматически",
     "pwp_lobby.msg.layer_winner": "Следующий бой: %s",
-    "pwp_lobby.msg.queue_match_gone": "Матч, в очередь которого вы встали, закончился — нажмите «Играть» снова"
+    "pwp_lobby.msg.queue_match_gone": "Матч, в очередь которого вы встали, закончился — нажмите «Играть» снова",
+    "pwp_lobby.msg.queue_drop.ended": "Матч «%s» закончился — очередь в него снята",
+    "pwp_lobby.msg.queue_drop.stopping": "Матч «%s» останавливается и больше не принимает игроков — очередь снята",
+    "pwp_lobby.msg.queue_drop.crashed": "Матч «%s» прервался из-за сбоя сервера — очередь снята",
+    "pwp_lobby.msg.queue_left": "Вы вышли из очереди в матч",
+    "pwp_lobby.msg.queue_left_party": "%s вывел пати из очереди в матч",
+    "pwp_lobby.msg.queue_not_queued": "Вы не стоите в очереди в матч",
+    "pwp_lobby.msg.queue_not_leader": "Пати ждёт в очереди целиком — выйти из неё может только лидер",
+    "pwp_lobby.msg.queue_party_waiting": "Ваша пати уже в очереди: позиция %s из %s — перенесём всех вместе",
+    "pwp_lobby.msg.queue_leave_button": "[Выйти из очереди]",
+    "pwp_lobby.msg.queue_leave_hover": "Перестать ждать места в матче"
 }

@@ -103,7 +103,12 @@ public class DownedHandler {
                                 }
 
                                 event.setCanceled(true);
-                                if (event.getSource().getEntity() instanceof Player attackingPlayer) {
+                                // хозяин мины/C4 — DamageOwner (мина не Projectile, getEntity() не игрок): раньше нок
+                                // миной писался на прошлого обидчика или ни на кого — убийство и тимкилл мимо
+                                if (culprit != null) {
+                                    rememberKnocker(
+                                            player, culprit, event.getSource().getDirectEntity());
+                                } else if (event.getSource().getEntity() instanceof Player attackingPlayer) {
                                     rememberKnocker(
                                             player,
                                             attackingPlayer,
@@ -204,6 +209,12 @@ public class DownedHandler {
                 player.setDeltaMovement(0.0, player.getDeltaMovement().y, 0.0);
                 long downedTick = WarfareData.of(player).getLong(WarfareKeys.DOWNED_TICK);
                 long maxDownedTicks = ((Integer) WarfareConfig.MAX_DOWNED_TIME_SECONDS.get()).intValue() * 20L;
+                // как в Squad: пока раненого поднимают (аптечка или бинт), кровь стоит — начало нока сдвигается на
+                // тик (на паузе матча сдвиг делает MatchPauseGuard, здесь не трогаем)
+                if (!MatchPauseGuard.isPaused(player.serverLevel()) && beingRevived(player)) {
+                    downedTick++;
+                    WarfareData.of(player).putLong(WarfareKeys.DOWNED_TICK, downedTick);
+                }
                 // пауза: кровь не идёт — начало нока сдвинет MatchPauseGuard при снятии паузы
                 if (!MatchPauseGuard.isPaused(player.serverLevel())
                         && GameClock.worldTicks(player.level()) - downedTick >= maxDownedTicks) {
@@ -357,7 +368,8 @@ public class DownedHandler {
                     if (cur != null && cur.target.equals(target.getUUID())) return; // уже поднимает
                     REVIVES.put(
                             medic.getUUID(),
-                            new ReviveChannel(target.getUUID(), GameClock.serverTicks(medic.server), event.getHand()));
+                            new ReviveChannel(
+                                    target.getUUID(), MatchPauseGuard.matchTicks(medic.server), event.getHand()));
                     com.pigeostudios.pwp.warfare.server.ReviveFeedback.progress(medic, target, 0);
                 }
             }
@@ -431,9 +443,8 @@ public class DownedHandler {
             return;
         }
 
-        // как в Squad: случайный тимкилл — красная строка по центру и в чат, без титра на весь экран; титр —
-        // только последнее предупреждение перед ограничением и сама ступень ограничения
-        com.pwp.api.util.PlayerFeedback.deny(attacker, "pwpwarfare.teamkill.you_killed", victim.getScoreboardName());
+        // как в Squad: случайный тимкилл — красная строка по центру (уже показана в начале), без титра на весь
+        // экран; титр — только последнее предупреждение перед ограничением и сама ступень ограничения
         if (com.pigeostudios.pwp.warfare.match.TeamkillLadder.lastWarning(teamKills)) {
             sendTeamkillWarning(attacker, "pwpwarfare.message.teamkill_last_warning");
         }
@@ -564,11 +575,39 @@ public class DownedHandler {
         }
     }
 
-    // ===== Канал подъёма (в памяти: serverTicks; рестарт сервера = канал сброшен) =====
+    // ===== Канал подъёма (в памяти: MatchPauseGuard.matchTicks; рестарт сервера = канал сброшен) =====
 
     private record ReviveChannel(java.util.UUID target, long startTick, net.minecraft.world.InteractionHand hand) {}
 
     private static final java.util.Map<java.util.UUID, ReviveChannel> REVIVES = new java.util.HashMap<>();
+
+    /** Шаг подъёма любого способа: кого поднимают и когда (тик матча без пауз) — для паузы крови. */
+    private record RevivePing(java.util.UUID target, long at) {}
+
+    /** Поднимающий → его последний шаг подъёма. Пишет {@code ReviveFeedback} (аптечка и бинт шлют его оба). */
+    private static final java.util.Map<java.util.UUID, RevivePing> REVIVE_STEPS = new java.util.HashMap<>();
+
+    /** Шаг подъёма {@code target} (раз в {@code ReviveFeedback.PERIOD_TICKS}): кровь раненого стоит. */
+    public static void noteReviveStep(ServerPlayer reviver, ServerPlayer target) {
+        REVIVE_STEPS.put(
+                reviver.getUUID(), new RevivePing(target.getUUID(), MatchPauseGuard.matchTicks(reviver.server)));
+    }
+
+    /** Подъём окончен или сорвался — кровь снова идёт. */
+    public static void noteReviveStopped(ServerPlayer reviver) {
+        REVIVE_STEPS.remove(reviver.getUUID());
+    }
+
+    /** Раненого сейчас поднимают ({@link CombatRules#bleedHeld}); устаревшие шаги (срыв без «стоп») забываются. */
+    private static boolean beingRevived(ServerPlayer target) {
+        if (REVIVE_STEPS.isEmpty()) return false;
+        long now = MatchPauseGuard.matchTicks(target.server);
+        REVIVE_STEPS.values().removeIf(s -> !CombatRules.bleedHeld(s.at(), now));
+        for (RevivePing s : REVIVE_STEPS.values()) {
+            if (s.target().equals(target.getUUID())) return true;
+        }
+        return false;
+    }
 
     /** Раненого начали тащить — каналы подъёма на нём сбрасываются (медику — «прервано»). */
     public static void cancelRevivesOf(ServerPlayer target) {
@@ -590,7 +629,10 @@ public class DownedHandler {
     public static void onReviveTick(net.minecraftforge.event.TickEvent.ServerTickEvent event) {
         if (event.phase != Phase.END || REVIVES.isEmpty()) return;
         net.minecraft.server.MinecraftServer server = event.getServer();
-        long now = GameClock.serverTicks(server);
+        if (server.overworld() != null && MatchPauseGuard.isPaused(server.overworld())) return;
+        // часы матча без пауз: на паузе подъём стоит (раньше начатый до паузы канал дотикивал и поднимал раненого
+        // посреди замершего матча)
+        long now = MatchPauseGuard.matchTicks(server);
         long required = WarfareConfig.REVIVE_TIME_SECONDS.get() * 20L;
         var it = REVIVES.entrySet().iterator();
         while (it.hasNext()) {

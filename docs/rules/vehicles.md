@@ -17,7 +17,16 @@
   `isAlive`; метку снимает `settleWrecks` (каждый тик), остов не чинят и не пополняют; груз и лут обломков стирает
   `SbwVehicleWreckMixin` (обновил SBW — проверь, что подбитая машина ничего не роняет). Остов площадку не занимает
   (`VehiclePadService.blocksPad`; перед выставлением его убирает `clearWrecks`) и сам убирается через минуту
-  (`VehicleLossEvents.WRECK_REMOVE_TICKS`, `removeQuietly`). Станция чинит/пополняет машину раз за шаг, не по членам экипажа.
+  (`VehicleLossEvents.WRECK_REMOVE_TICKS`, `removeQuietly`). Станция чинит/пополняет машину раз за шаг, не по членам экипажа
+  и не по числу станций рядом (`VehicleStationBlockEntity.SERVED_AT`). Полевой ремонт ключом SBW — `FieldRepairService`
+  (потолок `FieldRepair`, остов не чинится).
+- Площадка ждёт, а на ней стоят свои (или их машина) — им плашка «площадка занята» (`VehiclePadService.tellBlockers`);
+  выставление, не вошедшее в мир (`addFreshEntity` = false), откатывает запись машины.
+- Закрепление: номера отрядов переиспользуются (`SquadActions` — наименьший свободный), поэтому закрепление за
+  распавшимся отрядом снимается с замком сразу при распаде (`VehicleActionService.releaseOrphanClaims` из
+  `SquadActions.leaveCurrentSquad`/`disband`; страховка — `releaseOrphanClaim` в тике записей техники `GameLogicEvents`).
+  Лимит `VehicleClaim.MAX_PER_SQUAD` — закрепления плюс резервы площадок: один счёт `VehicleActionService.claimsOf`
+  (пункт CLAIM, посадка водителем, резерв, выезд зарезервированной машины `applyReserve`).
 - Брошенная техника — `VehicleAbandonService` (правило `VehicleAbandon`): без экипажа и игроков рядом, вне мейна и не у
   своей площадки (`PAD_RADIUS`, и для выгруженного чанка) — в пул через `vehicleAbandonMinutes`; сообщения — `PacketHandler.tellTeam`.
 - Убрать машину без последствий боя (админ, возврат брошенной) — `VehicleActionService.removeQuietly`: голый `discard()` = `DISCARDED`, снимает тикеты и высыпает груз.
@@ -38,3 +47,6 @@
   нужен, место, ремонт; ключи `gui.pwpwarfare.vguide.*`), HUD — `VehicleGuideHud` (левая колонка, счётчик посадок
   `config/pwp_vehicle_guide.json`), справочник — карточка «Техника» (`VehicleGuideScreen`, тип `vehicleGuide`, только своя фракция).
 - Мотор FCP — только `FcpEngine` (рефлексия, FCP необязателен); раздел «Двигатель» меню J — правило `EngineMenu` (pwp-logic), сервер `EngineStartService` (удержание пункта = `WarfareRadialScreen.Entry.hold`).
+- Установка дрона: кулдаун у FPV и Mavic свой (`WarfareKeys.DRONE_DEPLOY_CD` / `DRONE_DEPLOY_CD_MAVIC`), отсчёт от старта установки; на лимите свой старый дрон, что лежит на земле без управления, списывается ради нового (мониторы отвязываются) — общий кулдаун и «забытый дрон блокирует установку» не возвращать (`DroneDeploymentEvents`).
+- Потеря связи и конец полёта — застывший кадр: экран `FeedLostScreen` (FPV — снег, Mavic — окно DJI «Связь потеряна»; «Выйти», Esc, пробел, Enter, сам через 20 с), кадр снимает `FeedLossEffect`. HUD: Mavic — `MavicHudOverlay` + `MavicTelemetryHudRenderer` (как DJI Fly), FPV — `DroneHudOverlay`.
+- Сигнал и РЭБ в `pwp-fpv` — `SignalPropagationEngine` + `DroneSignalRules` (ослабление блоками), станции РЭБ — `BaseRebEntity`/`RebEntity`/`RebMiniEntity` через `RebRegistry`; Шахед — `Shahed136Entity` (запуск `LaunchShahedPacket`, цель и оператор врагу не уходят). Ход форка и что сверять — `pwp-fpv/MODLOG.md`.

@@ -40,6 +40,21 @@ class StaffFieldTest {
     }
 
     @Test
+    void flagIsOptionalAndSkippableInCommand() {
+        StaffField f = StaffField.flag("force");
+        assertNull(f.check(""));
+        assertNull(f.check("yes"));
+        assertEquals("option", f.check("maybe"));
+        assertTrue(f.skips("Нужен"));
+        assertFalse(f.skips("yes"));
+        assertTrue(StaffField.on("yes"));
+        assertFalse(StaffField.on("no"));
+        assertFalse(StaffField.on(null));
+        // обязательный выбор не пропускается: ошибка поля, а не тихий сдвиг
+        assertFalse(StaffField.choice("kind", List.of("xp")).skips("gold"));
+    }
+
+    @Test
     void onlyTextIsGreedy() {
         assertTrue(StaffField.text("reason", true).greedy());
         assertFalse(StaffField.player("target").greedy());

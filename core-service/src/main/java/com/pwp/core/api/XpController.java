@@ -10,8 +10,13 @@ public class XpController {
     public XpController(Javalin app) {
         app.post("/api/v1/xp/add", ctx -> {
             AddXpRequest req = ctx.bodyAsClass(AddXpRequest.class);
+            // коды по смыслу (400 ввод, 404 нет игрока): вызывает только мод, он читает отказ 4xx как success:false
+            if (req == null || req.uuid == null || req.uuid.isBlank()) {
+                ctx.status(400).json(ApiResponse.error("uuid is required"));
+                return;
+            }
             if (req.amount <= 0) {
-                ctx.json(ApiResponse.error("amount must be positive"));
+                ctx.status(400).json(ApiResponse.error("amount must be positive"));
                 return;
             }
             XpRepository.XpData result = XpRepository.addXp(req.uuid, req.amount);
@@ -25,7 +30,7 @@ public class XpController {
             String uuid = ctx.pathParam("uuid");
             XpRepository.XpData data = XpRepository.get(uuid);
             if (data == null) {
-                ctx.json(ApiResponse.error("player not found"));
+                ctx.status(404).json(ApiResponse.error("player not found"));
             } else {
                 ctx.json(ApiResponse.ok(data));
             }

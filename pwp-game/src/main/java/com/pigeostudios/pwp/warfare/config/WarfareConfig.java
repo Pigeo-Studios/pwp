@@ -194,6 +194,11 @@ public class WarfareConfig {
     public static final IntValue WAITING_PHASE_SECONDS = BUILDER.comment(
                     "Waiting-for-players phase before the match countdown, seconds (was hardcoded 300)")
             .defineInRange("waitingPhaseSeconds", 300, 0, 3600);
+    // как PrepTimeSmallScale в Squad: малые режимы (SmallModeRules) ждут своё время, не дольше waitingPhaseSeconds
+    public static final IntValue WAITING_PHASE_SECONDS_SMALL = BUILDER.comment(
+                    "Waiting phase for small-scale modes (Skirmish, Bridgehead, Warmup), seconds; never longer than"
+                            + " waitingPhaseSeconds")
+            .defineInRange("waitingPhaseSecondsSmall", 90, 0, 3600);
     // этап 4 ROADMAP (25.11.2026): сторож матч-сервера — цикл лобби не встаёт из-за пустого/бесконечного матча
     public static final IntValue EMPTY_MATCH_SHUTDOWN_MINUTES = BUILDER.comment(
                     "Match server: shut down after everyone left for this many minutes (0 = never)")

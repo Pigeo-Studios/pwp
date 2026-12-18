@@ -87,13 +87,17 @@ public final class MainZoneGuard {
                 }
             }
 
-            // Phase 2: KILL enemies who enter main bases (runs when game started)
-            if (data.match.isGameStarted) {
+            // Phase 2: KILL enemies who enter main bases (runs when game started).
+            // На паузе не идёт: всё замерло, а kill() пауза отменяет (LivingAttackEvent) — отсчёт крутился вхолостую,
+            // титры «до смерти N с» повторялись каждые 10 с, а неживую технику врага стирало посреди паузы
+            if (data.match.isGameStarted && !data.match.isPaused) {
                 label207:
                 for (WarfareWorldData.MainProtectionZone zone : data.structures.mainZones) {
                     // выброшенные предметы цикл не трогает — не тянуть их в него (их в бою тысячи); снаряды,
-                    // мины и гранаты врага цикл стирает — их не фильтровать
-                    List<Entity> entitiesInZone = level.getEntities((Entity) null, zone.area, MainZoneGuard::isGuarded);
+                    // мины и гранаты врага цикл стирает — их не фильтровать. Зона — столб до неба (isInside), выборка
+                    // тоже: вертолёт и дрон над мейном не уходят от защиты высотой
+                    List<Entity> entitiesInZone =
+                            level.getEntities((Entity) null, zone.queryArea(), MainZoneGuard::isGuarded);
                     Iterator zoneEntities = entitiesInZone.iterator();
 
                     while (true) {
@@ -117,7 +121,8 @@ public final class MainZoneGuard {
                         }
 
                         if (entity instanceof ServerPlayer player) {
-                            if (!player.isCreative() && !player.isSpectator()) {
+                            // мёртвый (экран смерти) лежит в мире до возрождения — его не «убивать» повторно
+                            if (!player.isCreative() && !player.isSpectator() && player.isAlive()) {
                                 String pTeam = player.getTeam() != null
                                         ? player.getTeam().getName().toUpperCase()
                                         : "NEUTRAL";
@@ -146,8 +151,8 @@ public final class MainZoneGuard {
                                     WarfareData.of(player).remove(WarfareKeys.MAIN_ZONE_TIMER);
                                 }
                             }
-                        } else if (WarfareData.of(entity).contains(WarfareKeys.VEHICLE_TEAM)) {
-                            String vTeam = WarfareData.of(entity).getString(WarfareKeys.VEHICLE_TEAM);
+                        } else if (vehicleTeam(level, entity) != null) {
+                            String vTeam = vehicleTeam(level, entity);
                             if (!vTeam.equalsIgnoreCase("NEUTRAL") && !vTeam.isEmpty()) {
                                 if (vTeam.equalsIgnoreCase(zone.team)) {
                                     WarfareData.of(entity).remove(WarfareKeys.MAIN_ZONE_TIMER);
@@ -249,6 +254,22 @@ public final class MainZoneGuard {
                 }
             }
         }
+    }
+
+    /**
+     * Команда машины для защиты мейна: метка {@code VEHICLE_TEAM}, а у сущностей мода дронов без неё (дрон ещё
+     * устанавливается, Шахед) — команда хозяина онлайн: свой дрон в своём мейне не стирается, чужой — как вражеская
+     * техника (10 с). null — не техника (хозяин неизвестен или вышел — стирается, как раньше).
+     */
+    private static String vehicleTeam(ServerLevel level, Entity e) {
+        if (WarfareData.of(e).contains(WarfareKeys.VEHICLE_TEAM)) {
+            return WarfareData.of(e).getString(WarfareKeys.VEHICLE_TEAM);
+        }
+        if (!com.pigeostudios.pwp.warfare.util.DroneCompat.isDroneModEntity(e)) return null;
+        java.util.UUID owner = com.pigeostudios.pwp.warfare.util.DroneCompat.ownerOf(e);
+        ServerPlayer p =
+                owner == null ? null : level.getServer().getPlayerList().getPlayer(owner);
+        return p == null || p.getTeam() == null ? null : p.getTeam().getName();
     }
 
     private static boolean isGuarded(Entity e) {

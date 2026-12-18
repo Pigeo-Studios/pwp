@@ -26,6 +26,7 @@ class ApiErrorsTest {
         app.get("/api/v1/boom", ctx -> {
             throw new IllegalStateException("SELECT * FROM secret_table");
         });
+        app.post("/api/v1/parse", ctx -> ctx.json(ctx.bodyAsClass(java.util.Map.class)));
         app.get("/site/boom", ctx -> {
             throw new IllegalStateException("x");
         });
@@ -44,6 +45,12 @@ class ApiErrorsTest {
             assertFalse(boom.body().contains("secret_table"), "текст исключения не уходит клиенту");
 
             assertEquals(500, get(http, base + "/site/boom").statusCode());
+
+            // битое тело — 400 в конверте (мод не повторяет 4xx), а не 500
+            HttpResponse<String> bad = http.send(HttpRequest.newBuilder(URI.create(base + "/api/v1/parse"))
+                    .POST(HttpRequest.BodyPublishers.ofString("{not json")).build(), HttpResponse.BodyHandlers.ofString());
+            assertEquals(400, bad.statusCode());
+            assertTrue(bad.body().contains("\"success\":false"), bad.body());
         } finally {
             app.stop();
         }

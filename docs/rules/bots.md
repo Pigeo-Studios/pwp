@@ -28,3 +28,5 @@
   в `discord_bot.py`: картинкой в `DISCORD_SCREENSHOTS_CHANNEL_ID` («📸・кадры», доступ `staff` = право `anticheat.view`),
   не задан — в канал жалоб; курсор — `screenshot_state.json`. В открытые каналы кадры не слать.
   Файлы состояния ботов (что отправлено, ID) — только `bots/state_file.py` (`load`/`save`: битый файл — `{}`, запись через `.tmp`).
+- Telegram-чат игроков — `tg_chat_guard.py` (`TG_CHAT_ID`, 0 — выкл.): приветствие новичку и запрет ссылок первые часы; боту нужны права «Удалять сообщения». Метки входа `?start=<метка>` — `start_sources.py` (сводка `py start_sources.py`). Привязка Discord обычным сообщением — `discord_link.py`; роли-подписки, автороли по профилю и голосовые комнаты отрядов — чистые правила `community_rules.py` (тесты — `test_community`).
+- Расписание сервера — `pwp-scheduler/scheduler.py` (режимы `schedule`/`evening`/`always`, МСК; `config.json` не в git, образец — `config.example.json`, ключ — `PWP_CORE_KEY`): сам запускает и мягко гасит сервер по окнам, статус пишет в `bots/scheduler_status.json` (боты показывают «когда играем»). Новый режим — в `load_config`.

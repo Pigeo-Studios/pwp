@@ -333,6 +333,12 @@ public class VehicleStationBlockEntity extends BlockEntity {
                 sendActionBar(crew, Component.translatable("pwpwarfare.message.station_no_fob"), ChatFormatting.RED);
                 continue;
             }
+            // вторая своя станция рядом в тот же шаг машину не обслуживает (ремонт и БК не складываются, запас ФОБа
+            // не списывается дважды); отметка — только после проверок команды и ФОБа выше
+            long step = GameClock.worldTicks(level);
+            Long servedAt = SERVED_AT.get(vehicle);
+            if (servedAt != null && servedAt == step) continue;
+            SERVED_AT.put(vehicle, step);
             boolean repaired = repair(vehicle, pool, free);
 
             boolean didAmmoUpdate = false;
@@ -424,6 +430,12 @@ public class VehicleStationBlockEntity extends BlockEntity {
             sendActionBar(crew, Component.translatable("pwpwarfare.message.station_ammo_full"), ChatFormatting.GREEN);
         }
     }
+
+    /**
+     * Машина → тик мира, в который её уже обслужила станция (только серверный поток; слабые ключи — ушедшая из мира
+     * машина забывается сама).
+     */
+    private static final java.util.Map<Entity, Long> SERVED_AT = new java.util.WeakHashMap<>();
 
     /** Боеприпасы ФОБа за один шаг пополнения БК (раз в секунду, ~1% боекомплекта каждого слота). */
     static final int REARM_STEP_COST = 2;

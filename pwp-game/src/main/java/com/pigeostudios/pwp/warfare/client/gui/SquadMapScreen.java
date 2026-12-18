@@ -245,11 +245,10 @@ public class SquadMapScreen extends Screen {
                     g,
                     font,
                     map.artAim != null
-                            ? artHint()
-                            : Component.translatable(
-                                    map.casAim != null
-                                            ? "gui.pwpwarfare.map.cas_aim_hint"
-                                            : "gui.pwpwarfare.deploy.map.path_hint"),
+                            ? withFriendlies(artHint())
+                            : map.casAim != null
+                                    ? withFriendlies(Component.translatable("gui.pwpwarfare.map.cas_aim_hint"))
+                                    : Component.translatable("gui.pwpwarfare.deploy.map.path_hint"),
                     hint,
                     Align.CENTER,
                     WTheme.STATUS_OK,
@@ -564,8 +563,8 @@ public class SquadMapScreen extends Screen {
                         org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE));
         if (pendingAbility != null)
             return Component.translatable("pwp_ui_map.support.pick", supportName(pendingAbility), esc);
-        if (map.artAim != null) return artHint();
-        if (map.casAim != null) return Component.translatable("gui.pwpwarfare.map.cas_aim_hint");
+        if (map.artAim != null) return withFriendlies(artHint());
+        if (map.casAim != null) return withFriendlies(Component.translatable("gui.pwpwarfare.map.cas_aim_hint"));
         if (marks.drawing()) return Component.translatable("gui.pwpwarfare.deploy.map.path_hint");
         return null;
     }
@@ -1079,6 +1078,47 @@ public class SquadMapScreen extends Screen {
             return true;
         }
         return !ctx.visible && map.isMouseOver(mx, my) && map.mouseScrolled(mx, my, d);
+    }
+
+    /**
+     * Свои в зоне прицела удара — командиру до подтверждения (как в Squad видно, кто под ударом): к подсказке прицела
+     * красное «в зоне N своих». Позиции — из меток карты своей команды ({@code ClientData.mapPlayers}), без пакета.
+     */
+    private Component withFriendlies(Component hint) {
+        int n = friendliesInAim();
+        if (n <= 0) return hint;
+        return hint.copy()
+                .append(" · ")
+                .append(Component.translatable("gui.pwpwarfare.map.strike_friendlies", n)
+                        .withStyle(ChatFormatting.RED));
+    }
+
+    /** Сколько своих бойцов в зоне прицела артналёта (с запасом на осколки) или у линии авиаудара. */
+    private int friendliesInAim() {
+        LocalPlayer me = Minecraft.getInstance().player;
+        if (me == null || me.getTeam() == null || ClientData.mapPlayers == null) return 0;
+        String team = me.getTeam().getName();
+        com.pigeostudios.pwp.warfare.match.ArtilleryPlan.Zone art =
+                map.artAim != null ? SquadMapRenderer.artZone(map.artAim) : null;
+        double[][] cas = art == null && map.casAim != null
+                ? com.pigeostudios.pwp.warfare.match.CommanderRules.casLine(
+                        map.casAim[0],
+                        map.casAim[1],
+                        map.casAim[2],
+                        com.pigeostudios.pwp.warfare.match.CommanderRules.Ability.CAS.radius,
+                        6)
+                : null;
+        if (art == null && cas == null) return 0;
+        int n = 0;
+        for (var p : ClientData.mapPlayers.values()) {
+            if (p.team == null || !p.team.equalsIgnoreCase(team)) continue;
+            boolean in = art != null
+                    ? art.contains(p.x, p.z, com.pigeostudios.pwp.warfare.match.ArtilleryPlan.DANGER_MARGIN)
+                    : com.pigeostudios.pwp.warfare.match.CommanderRules.nearAny(
+                            cas, com.pigeostudios.pwp.warfare.match.CommanderRules.CAS_DANGER_RADIUS, p.x, p.z);
+            if (in) n++;
+        }
+        return n;
     }
 
     /** Подсказка прицела артналёта: форма, размер и клавиши. */

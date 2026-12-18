@@ -70,6 +70,8 @@ public class PacketHandler {
                 com.pigeostudios.pwp.warfare.staging.StagingPackets.QuickJoinSquad.class,
                 com.pigeostudios.pwp.warfare.server.VehiclePadService.Reserve.class,
                 com.pigeostudios.pwp.warfare.server.DivisionVoteService.Vote.class,
+                // голосование за старт из F6 — рассылает состояние матча всем
+                com.pigeostudios.pwp.warfare.admin.MatchAdminPackets.StartVote.class,
                 PacketVoteAction.class,
                 PacketCMDVote.class,
                 PacketTeamSelect.class,
@@ -577,6 +579,8 @@ public class PacketHandler {
         id = DirectVoicePacket.register(INSTANCE, id);
         // 35 (13.12.2026): дуэли 1 на 1 в комнатках лобби (DuelService)
         id = com.pigeostudios.pwp.warfare.server.DuelPackets.register(INSTANCE, id);
+        // 18.12.2026: F6 — голосование за старт кнопкой, снять голосовой мут (только C2S, старым клиентам не мешает)
+        id = com.pigeostudios.pwp.warfare.admin.MatchAdminPackets.registerTail(INSTANCE, id);
     }
 
     private static String getFactionName(String currentFaction, boolean isBlue) {

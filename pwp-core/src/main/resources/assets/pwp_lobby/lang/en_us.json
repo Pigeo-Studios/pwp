@@ -67,5 +67,15 @@
     "pwp_lobby.msg.queue_position": "Queue to the match: %s of %s",
     "pwp_lobby.msg.queue_joined": "The match is full (%2$s/%3$s) — you are #%1$s in the queue, we will move you automatically",
     "pwp_lobby.msg.layer_winner": "Next match: %s",
-    "pwp_lobby.msg.queue_match_gone": "The match you were queued for has ended — press Play again"
+    "pwp_lobby.msg.queue_match_gone": "The match you were queued for has ended — press Play again",
+    "pwp_lobby.msg.queue_drop.ended": "Match \"%s\" has ended — its queue was cleared",
+    "pwp_lobby.msg.queue_drop.stopping": "Match \"%s\" is stopping and no longer accepts players — queue cleared",
+    "pwp_lobby.msg.queue_drop.crashed": "Match \"%s\" was interrupted by a server failure — queue cleared",
+    "pwp_lobby.msg.queue_left": "You left the match queue",
+    "pwp_lobby.msg.queue_left_party": "%s took the party out of the match queue",
+    "pwp_lobby.msg.queue_not_queued": "You are not in a match queue",
+    "pwp_lobby.msg.queue_not_leader": "The party is queued as a whole — only the leader can leave the queue",
+    "pwp_lobby.msg.queue_party_waiting": "Your party is already queued: position %s of %s — everyone will be moved together",
+    "pwp_lobby.msg.queue_leave_button": "[Leave queue]",
+    "pwp_lobby.msg.queue_leave_hover": "Stop waiting for a slot in the match"
 }

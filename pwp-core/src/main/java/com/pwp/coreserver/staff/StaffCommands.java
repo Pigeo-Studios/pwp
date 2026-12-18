@@ -68,6 +68,8 @@ public final class StaffCommands {
             }
             int sp = rest.indexOf(' ');
             String tok = sp < 0 ? rest : rest.substring(0, sp);
+            // необязательный флажок можно не писать: слово не из его вариантов — следующему полю
+            if (f.skips(tok)) continue;
             rest = sp < 0 ? "" : rest.substring(sp + 1).trim();
             // «-» — пропустить необязательное поле (шаблон, предмет)
             if (!tok.equals("-")) out.put(f.name(), f.type() == StaffField.Type.LINE ? tok.replace('_', ' ') : tok);

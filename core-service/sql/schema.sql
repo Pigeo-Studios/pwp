@@ -218,7 +218,9 @@ CREATE TABLE match_history (
     winner VARCHAR(16),
     duration_seconds INT NOT NULL DEFAULT 0,
     started_at DATETIME NOT NULL,
-    ended_at DATETIME NOT NULL
+    ended_at DATETIME NOT NULL,
+    match_key VARCHAR(120) NULL DEFAULT NULL,
+    UNIQUE KEY uq_match_history_key (match_key)
 );
 
 CREATE TABLE match_players (

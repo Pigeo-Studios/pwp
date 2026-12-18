@@ -1249,9 +1249,20 @@ public class WarfareWorldData extends SavedData {
             return new WarfareWorldData.MainProtectionZone(tag.getString("Team"), tag.getString("Shape"), aabb);
         }
 
+        /** Верх зоны мейна для проверок: выше любой постройки и полёта (столб «до неба», как защищённая зона Squad). */
+        public static final double SKY_Y = 4096.0;
+
+        /**
+         * Внутри ли зоны. Сверху зона не ограничена: {@code maxY} из раскладки (обычно 200) раньше пропускал вертолёт и
+         * дрон над мейном — ни отсчёта смерти врагу, ни запрета огня; снизу — {@code minY}, как задано.
+         */
         public boolean isInside(Vec3 pos) {
+            if (pos.y < this.area.minY) return false;
             if (!"CYLINDER".equalsIgnoreCase(this.shape)) {
-                return this.area.contains(pos);
+                return pos.x >= this.area.minX
+                        && pos.x < this.area.maxX
+                        && pos.z >= this.area.minZ
+                        && pos.z < this.area.maxZ;
             }
 
             double centerX = (this.area.minX + this.area.maxX) / 2.0;
@@ -1259,7 +1270,12 @@ public class WarfareWorldData extends SavedData {
             double radius = (this.area.maxX - this.area.minX) / 2.0;
             double dx = pos.x - centerX;
             double dz = pos.z - centerZ;
-            return dx * dx + dz * dz <= radius * radius && pos.y >= this.area.minY && pos.y <= this.area.maxY;
+            return dx * dx + dz * dz <= radius * radius;
+        }
+
+        /** Рамка выборки сущностей зоны — та же, что {@link #isInside}: вверх до {@link #SKY_Y}. */
+        public AABB queryArea() {
+            return this.area.maxY >= SKY_Y ? this.area : this.area.setMaxY(SKY_Y);
         }
     }
 

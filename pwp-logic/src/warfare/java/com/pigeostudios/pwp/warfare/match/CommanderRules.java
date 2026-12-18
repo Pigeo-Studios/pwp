@@ -170,4 +170,18 @@ public final class CommanderRules {
         }
         return out;
     }
+
+    /** Радиус поражения одной ракеты авиаудара для предупреждения «в зоне N своих», блоков. Выбрано. */
+    public static final double CAS_DANGER_RADIUS = 10.0;
+
+    /** Точка ({@code px}, {@code pz}) не дальше {@code radius} от какого-либо разрыва {@code points} (пары x, z). */
+    public static boolean nearAny(double[][] points, double radius, double px, double pz) {
+        if (points == null) return false;
+        double r2 = radius * radius;
+        for (double[] p : points) {
+            double dx = px - p[0], dz = pz - p[1];
+            if (dx * dx + dz * dz <= r2) return true;
+        }
+        return false;
+    }
 }

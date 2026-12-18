@@ -127,7 +127,8 @@ public class FactionVotingManager {
         String[] result = columns.result(votes.values(), new Random());
         if (result[0] == null || result[1] == null) {
             log.warn("Faction vote finished but not enough factions available");
-            LobbyMod.broadcastLobbyState();
+            // раньше — просто return: предпрогретый сервер ждал настроек вечно, новое голосование не начиналось
+            LobbyMod.abandonCycle();
             return;
         }
         startMatch(result[0], result[1]);
@@ -135,7 +136,11 @@ public class FactionVotingManager {
 
     private static void startMatch(String blue, String red) {
         MapConfig map = MapRegistry.get(mapName);
-        if (map == null) return;
+        if (map == null) {
+            log.warn("Faction vote finished, but map {} is gone", mapName);
+            LobbyMod.abandonCycle();
+            return;
+        }
         LobbyMod.recordResult("F1", blue, (int)
                 votes.values().stream().filter(p -> p[0].equals(blue)).count());
         LobbyMod.recordResult("F2", red, (int)

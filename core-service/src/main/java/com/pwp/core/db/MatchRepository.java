@@ -7,15 +7,72 @@ import java.sql.*;
 
 public class MatchRepository {
 
+    /** Ключ повтора: тот же набор знаков и длина, что у {@code Idempotency-Key}; иное — ключа нет. */
+    private static final java.util.regex.Pattern KEY = java.util.regex.Pattern.compile("[A-Za-z0-9._:-]{8,120}");
+
+    /** Итог записи: {@code duplicate} — матч с этим ключом уже записан, ничего не добавлено (начислять нельзя). */
+    public record Saved(long matchId, boolean duplicate) {}
+
+    /** Ключ матча: из тела ({@code matchKey}), иначе заголовок {@code Idempotency-Key}; мусор и пусто — null. */
+    public static String matchKey(String bodyKey, String header) {
+        for (String k : new String[] {bodyKey, header}) {
+            if (k != null && KEY.matcher(k.trim()).matches()) return k.trim();
+        }
+        return null;
+    }
+
+    static String insertSql(boolean withKey) {
+        return "INSERT INTO match_history (map_name, mode, team_blue_score, team_red_score, "
+                + "winner, duration_seconds, started_at, ended_at" + (withKey ? ", " + MatchHistorySchema.MATCH_KEY : "")
+                + ") VALUES (?, ?, ?, ?, ?, ?, ?, ?" + (withKey ? ", ?" : "") + ")";
+    }
+
+    static String findByKeySql(String id) {
+        return "SELECT " + id + " FROM match_history WHERE " + MatchHistorySchema.MATCH_KEY + " = ?";
+    }
+
+    /** Без ключа — как раньше: каждый вызов — новая запись. */
     public static long saveMatch(MatchResult match) throws SQLException {
+        return saveMatch(match, null).matchId();
+    }
+
+    /**
+     * Запись матча и игроков одной транзакцией. С ключом (и колонкой {@code match_key} в БД) — не больше одной
+     * записи на ключ: уже есть — {@code duplicate} и прежний id; два одновременных запроса развязывает UNIQUE-индекс
+     * (второй получает «дубль» и читает запись первого).
+     */
+    public static Saved saveMatch(MatchResult match, String key) throws SQLException {
+        String k = MatchHistorySchema.hasMatchKey() ? key : null;
+        if (k != null) {
+            Long prev = findByKey(k);
+            if (prev != null) return new Saved(prev, true);
+        }
+        try {
+            return new Saved(insert(match, k), false);
+        } catch (SQLIntegrityConstraintViolationException e) {
+            // дубль ключа (1062): параллельный запрос записал первым; иное нарушение — ошибка как была
+            Long prev = k == null || e.getErrorCode() != 1062 ? null : findByKey(k);
+            if (prev == null) throw e;
+            return new Saved(prev, true);
+        }
+    }
+
+    private static Long findByKey(String key) throws SQLException {
+        try (Connection c = DatabaseManager.getConnection();
+                PreparedStatement ps = c.prepareStatement(findByKeySql(MatchHistorySchema.id()))) {
+            ps.setString(1, key);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getLong(1) : null;
+            }
+        }
+    }
+
+    private static long insert(MatchResult match, String key) throws SQLException {
         Connection c = DatabaseManager.getConnection();
         // setAutoCommit — внутри try: если он бросит, finally всё равно вернёт соединение в пул
         try {
             c.setAutoCommit(false);
-            PreparedStatement ps = c.prepareStatement(
-                    "INSERT INTO match_history (map_name, mode, team_blue_score, team_red_score, " +
-                            "winner, duration_seconds, started_at, ended_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                    Statement.RETURN_GENERATED_KEYS);
+            PreparedStatement ps = c.prepareStatement(insertSql(key != null), Statement.RETURN_GENERATED_KEYS);
             ps.setString(1, match.mapName);
             ps.setString(2, match.mode);
             ps.setInt(3, match.teamBlueScore);
@@ -24,6 +81,7 @@ public class MatchRepository {
             ps.setInt(6, match.durationSeconds);
             ps.setString(7, match.startedAt);
             ps.setString(8, match.endedAt);
+            if (key != null) ps.setString(9, key);
             ps.executeUpdate();
 
             ResultSet keys = ps.getGeneratedKeys();

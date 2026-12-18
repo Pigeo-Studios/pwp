@@ -20,13 +20,23 @@ public final class MatchHistorySchema {
     public static final String MATCH_ID = "match_id";
     public static final String LEGACY_ID = "id";
 
+    /** Колонка ключа повтора записи матча (UNIQUE): одна строка на ключ, повтор не задваивает матч и награды. */
+    public static final String MATCH_KEY = "match_key";
+
     private static volatile String idColumn = MATCH_ID;
+
+    /** Есть ли в БД колонка {@link #MATCH_KEY}: миграция не прошла — матч пишется без ключа, как раньше. */
+    private static volatile boolean hasMatchKey;
 
     private MatchHistorySchema() {}
 
     /** Колонка-ключ {@code match_history} текущей БД. */
     public static String id() {
         return idColumn;
+    }
+
+    public static boolean hasMatchKey() {
+        return hasMatchKey;
     }
 
     /** Выбор ключа по набору колонок таблицы: {@code match_id}, если есть; иначе {@code id}; пусто — {@code match_id}. */
@@ -50,6 +60,7 @@ public final class MatchHistorySchema {
             return;
         }
         idColumn = pick(cols);
-        LOG.info("match_history: ключ {}", idColumn);
+        hasMatchKey = cols.contains(MATCH_KEY);
+        LOG.info("match_history: ключ {}, ключ повтора {}", idColumn, hasMatchKey ? "есть" : "нет");
     }
 }

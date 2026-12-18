@@ -53,6 +53,8 @@ public final class MatchAdminPackets {
                 return MatchAdmin.toJson(p.serverLevel()).toString();
             }
         });
+        // голосовые муты F6 (тип voiceMutes): вкладка «Голос» — список со снятием
+        VoiceMuteAdmin.registerData();
     }
 
     private static void run(ServerPlayer sender, Object packet, String action, StaffPerm perm, Supplier<String> body) {
@@ -424,6 +426,37 @@ public final class MatchAdminPackets {
                     StaffPerm.MATCH_CONTROL,
                     () -> MatchAdmin.setDivision(s.serverLevel(), team, division));
         }
+    }
+
+    // ---------- 18.12.2026: голосование «готовы» за старт кнопкой (раньше — только /pwpwarfare votestart) ----------
+
+    public static final String START_VOTE = "match.startVote";
+
+    /** Включить ({@code active}) или остановить голосование «готовы» за старт ({@link MatchAdmin#setStartVote}). */
+    public record StartVote(boolean active) implements Net.C2S {
+        public static void encode(StartVote m, FriendlyByteBuf b) {
+            b.writeBoolean(m.active);
+        }
+
+        public static StartVote decode(FriendlyByteBuf b) {
+            return new StartVote(b.readBoolean());
+        }
+
+        @Override
+        public void handle(ServerPlayer s) {
+            run(s, this, START_VOTE, StaffPerm.MATCH_CONTROL, () -> MatchAdmin.setStartVote(s.serverLevel(), active));
+        }
+    }
+
+    /**
+     * 18.12.2026 — в самый конец канала: голосование за старт (вкладка «Матч») и голосовые муты ({@link
+     * VoiceMuteAdmin}). Только C→S — старому клиенту не мешает, версия канала та же.
+     */
+    public static int registerTail(net.minecraftforge.network.simple.SimpleChannel ch, int id) {
+        return new Net.Registrar(ch, id)
+                .c2s(StartVote.class, StartVote::encode, StartVote::decode)
+                .c2s(VoiceMuteAdmin.Unmute.class, VoiceMuteAdmin.Unmute::encode, VoiceMuteAdmin.Unmute::decode)
+                .nextId();
     }
 
     /** Протокол 8 (25.11.2026) — в конец канала, перед пакетом лимитов. */

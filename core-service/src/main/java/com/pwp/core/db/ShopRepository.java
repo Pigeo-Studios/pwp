@@ -56,6 +56,10 @@ public class ShopRepository {
             boolean auto = c.getAutoCommit();
             c.setAutoCommit(false);
             try {
+                // первым — блокировка кошелька игрока: две покупки разом (двойной клик, повтор) идут по очереди, и
+                // вторая уже видит предмет первой («already owned»). Без неё обе проходили проверку владения и
+                // списывали дважды. Блокирующее чтение первым ещё и не фиксирует снимок раньше времени (REPEATABLE READ)
+                lockWallet(c, uuid);
                 ShopItem item = null;
                 try (PreparedStatement ps = c.prepareStatement("SELECT * FROM shop_items WHERE skin_id = ? AND enabled = TRUE")) {
                     ps.setString(1, skinId);
@@ -108,6 +112,18 @@ public class ShopRepository {
                 throw e;
             } finally {
                 c.setAutoCommit(auto);
+            }
+        }
+    }
+
+    /** Блокировка строки кошелька до конца транзакции покупки (строки нет — списание ниже откажет). */
+    static final String LOCK_WALLET_SQL = "SELECT coins FROM player_currency WHERE uuid = ? FOR UPDATE";
+
+    private static void lockWallet(Connection c, String uuid) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement(LOCK_WALLET_SQL)) {
+            ps.setString(1, uuid);
+            try (ResultSet rs = ps.executeQuery()) {
+                rs.next();
             }
         }
     }

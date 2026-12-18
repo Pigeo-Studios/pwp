@@ -10,6 +10,35 @@ import net.minecraft.world.item.ItemStack;
 public final class DroneCompat {
     private DroneCompat() {}
 
+    /** Сущность мода дронов (FPV, Mavic, Шахед, РЭБ) — по неймспейсу типа, без ссылок на классы. */
+    public static boolean isDroneModEntity(Entity e) {
+        var key = net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES.getKey(e.getType());
+        return key != null && "uncomplicatedfpv".equals(key.getNamespace());
+    }
+
+    /**
+     * Хозяин дрона: метка установки PWP ({@code DRONE_OWNER}) или владелец Шахеда; null — неизвестен.
+     */
+    public static java.util.UUID ownerOf(Entity e) {
+        if (e instanceof ru.lavafrai.uncomplicatedfpv.entity.Shahed136Entity shahed && shahed.getOwnerUUID() != null) {
+            return shahed.getOwnerUUID();
+        }
+        var d = com.pigeostudios.pwp.warfare.data.state.WarfareData.of(e);
+        if (!d.contains(com.pigeostudios.pwp.warfare.data.state.WarfareKeys.DRONE_OWNER)) return null;
+        try {
+            return java.util.UUID.fromString(
+                    d.getString(com.pigeostudios.pwp.warfare.data.state.WarfareKeys.DRONE_OWNER));
+        } catch (IllegalArgumentException ex) {
+            // битая метка — хозяина нет, дрон как ничейный
+            com.pwp.api.util.LogOnce.warn(
+                    org.slf4j.LoggerFactory.getLogger(DroneCompat.class),
+                    "drone-owner",
+                    "Битая метка хозяина дрона",
+                    ex);
+            return null;
+        }
+    }
+
     /** Зарядить дрон боеприпасом через штатный UFPV-механизм (fake-player). */
     public static void quickLoadAttachment(Entity drone, ItemStack stack) {
         if (drone instanceof ru.lavafrai.uncomplicatedfpv.entity.AddonDroneEntity addon) {

@@ -85,6 +85,8 @@ public class ReportsTab implements AdminTab {
     private AccessLevel askedFor;
     /** Вместо строки ответа — ввод причины «Передать выше». */
     private boolean escalating;
+    /** Передача дела, которое ведёт другой, подтверждена (флажок {@code force} действия {@code ticket_escalate}). */
+    private boolean escalateForce;
     /**
      * «Передать выше» дела из нескольких обращений: действие {@code ticket_escalate} — по одному обращению, а
      * {@code StaffActions} пропускает одно действие игрока раз в 400 мс, — шлём по очереди, не чаще раза в 10 тиков.
@@ -134,8 +136,12 @@ public class ReportsTab implements AdminTab {
         o.addProperty("me", "ModerMax");
         o.addProperty("role", AccessLevel.MODERATOR.name());
         JsonArray perms = new JsonArray();
-        perms.add(StaffPerm.TICKETS_REPLY.id);
-        perms.add(StaffPerm.TICKETS_ESCALATE.id);
+        // права модератора по умолчанию (кнопки дела включаются по ним, как решит сервер)
+        for (StaffPerm p : new StaffPerm[] {
+            StaffPerm.TICKETS_VIEW, StaffPerm.TICKETS_REPLY, StaffPerm.TICKETS_ESCALATE, StaffPerm.TICKETS_RESOLVE,
+            StaffPerm.OBSERVE, StaffPerm.PLAYER_WARN, StaffPerm.CHAT_MUTE_SHORT, StaffPerm.PUNISH_KICK,
+            StaffPerm.PUNISH_BAN_TEMP
+        }) perms.add(p.id);
         o.add("perms", perms);
         JsonArray online = new JsonArray();
         online.add("Griefer_1");
@@ -306,6 +312,7 @@ public class ReportsTab implements AdminTab {
         if (!key.equals(selectedKey)) {
             reply.value("");
             escalating = false;
+            escalateForce = false;
             reason.value("");
         }
         selectedKey = key;
@@ -439,11 +446,14 @@ public class ReportsTab implements AdminTab {
         Rect line = Rect.of(r.x(), y, r.w(), bh);
         ReportCases.Controls ctl = controls(c);
         boolean canEscalate = actionable && ctl.escalateTo() != null;
-        if (!canEscalate) escalating = false;
+        if (!canEscalate) {
+            escalating = false;
+            escalateForce = false;
+        }
         List<UIButton> first = new ArrayList<>(List.of(who(c, here)));
         UIButton claim = claim(c, actionable, ctl);
         first.add(claim);
-        UIButton up = canEscalate ? escalate(ctl) : null;
+        UIButton up = canEscalate ? escalate(c, ctl) : null;
         if (up != null) first.add(up);
         row(host, line, first.toArray(UIButton[]::new));
         claimTooltip(claim, c, ctl);
@@ -460,10 +470,30 @@ public class ReportsTab implements AdminTab {
             row(
                     host,
                     Rect.of(r.x(), y, r.w(), bh),
-                    punish(c, here, "warn", () -> new ModerationAction.Warn(c.subject(), why(c))),
-                    punish(c, here, "chat_mute", () -> new ModerationAction.ChatMute(c.subject(), 30, why(c))),
-                    punish(c, here, "kick", () -> new ModerationAction.Kick(c.subject(), why(c))),
-                    punish(c, here, "ban_1d", () -> new ModerationAction.Ban(c.subject(), "1d", why(c))));
+                    punish(
+                            c,
+                            here,
+                            "warn",
+                            StaffPerm.PLAYER_WARN,
+                            () -> new ModerationAction.Warn(c.subject(), why(c))),
+                    punish(
+                            c,
+                            here,
+                            "chat_mute",
+                            StaffPerm.forMute(30),
+                            () -> new ModerationAction.ChatMute(c.subject(), 30, why(c))),
+                    punish(
+                            c,
+                            here,
+                            "kick",
+                            StaffPerm.PUNISH_KICK,
+                            () -> new ModerationAction.Kick(c.subject(), why(c))),
+                    punish(
+                            c,
+                            here,
+                            "ban_1d",
+                            StaffPerm.forBan(StaffPerm.durationMinutes("1d")),
+                            () -> new ModerationAction.Ban(c.subject(), "1d", why(c))));
             y += bh + Spacing.XXS;
         }
         if (escalating) {
@@ -497,6 +527,7 @@ public class ReportsTab implements AdminTab {
         place(host, go, p[1]);
         UIButton cancel = new UIButton(Component.translatable("pwp_core.ui.cancel"), () -> {
                     escalating = false;
+                    escalateForce = false;
                     reason.value("");
                     host.relayout();
                 })
@@ -507,14 +538,14 @@ public class ReportsTab implements AdminTab {
     private void initReply(Host host, Rect line, boolean actionable) {
         Rect[] input = Flow.row(line, Spacing.XS, Flow.Justify.START, Flow.flex(1), Math.max(96, line.w() / 3));
         reply.setBounds(input[0]);
-        reply.setEnabled(actionable);
+        reply.setEnabled(actionable && may(StaffPerm.TICKETS_REPLY));
         host.add(reply);
         ReportCases.Case c = current();
         boolean help = c != null && c.help();
         Rect at = input[1];
         UIButton templates = button("template", () -> host.showMenu(at, templateMenu(help, line.w())));
         templates.tooltip(UITooltip.Content.of(templates.label()));
-        templates.setEnabled(actionable);
+        templates.setEnabled(actionable && may(StaffPerm.TICKETS_REPLY));
         place(host, templates, at);
         if (showTemplatesOnce && actionable && host.preview()) {
             showTemplatesOnce = false;
@@ -634,23 +665,46 @@ public class ReportsTab implements AdminTab {
                 () -> backend.perform(
                         ModerationAction.TELEPORT,
                         () -> PacketHandler.INSTANCE.sendToServer(new ModerationAction.Teleport(c.subject()))));
-        watch.setEnabled(here);
-        tp.setEnabled(here);
+        // право — то же, что проверяет сервер (ModerationAction: observe), иначе кнопка есть, а сервер откажет
+        watch.setEnabled(here && may(StaffPerm.OBSERVE));
+        tp.setEnabled(here && may(StaffPerm.OBSERVE));
         return new UIButton[] {watch, tp};
     }
 
     /**
-     * «Взять в работу» / «Отпустить» по правилам {@link TicketClaim}. Чужое взятое и переданное выше уровня — кнопка
-     * неактивна с причиной в подсказке (перехвату нужен флаг {@code force} в {@link ReportData.Claim} — его пока нет).
+     * «Взять в работу» / «Отпустить» / «Перехватить» по правилам {@link TicketClaim}. Чужое взятое — «Перехватить» с
+     * подтверждением, как на сайте (флаг {@code force} в {@link ReportData.Claim}, core пишет перехват в журнал);
+     * переданное выше уровня — кнопка неактивна с причиной в подсказке.
      */
     private UIButton claim(ReportCases.Case c, boolean actionable, ReportCases.Controls ctl) {
         boolean release = ctl.take() == ReportCases.Take.RELEASE;
-        UIButton b = button(
-                release ? "release" : "claim",
-                () -> backend.perform(
-                        ReportData.ACTION_CLAIM,
-                        () -> PacketHandler.INSTANCE.sendToServer(new ReportData.Claim(c.ids(), !release))));
-        boolean allowed = release || ctl.take() == ReportCases.Take.TAKE;
+        boolean takeOver = ctl.take() == ReportCases.Take.TAKE_OVER;
+        UIButton b;
+        if (takeOver) {
+            Component label = Component.translatable("pwp_core.admin.reports.take_over");
+            b = new UIButton(
+                            label,
+                            () -> host.showModal(new UIModal(
+                                            label,
+                                            Component.translatable(
+                                                    "pwp_core.admin.reports.take_over_confirm", c.claimedBy()))
+                                    .button(Component.translatable("pwp_core.ui.cancel"), UIButton.Style.DARK, null)
+                                    .button(
+                                            label,
+                                            UIButton.Style.DANGER,
+                                            () -> backend.perform(
+                                                    ReportData.ACTION_CLAIM,
+                                                    () -> PacketHandler.INSTANCE.sendToServer(
+                                                            new ReportData.Claim(c.ids(), true, true))))))
+                    .style(UIButton.Style.DANGER);
+        } else {
+            b = button(
+                    release ? "release" : "claim",
+                    () -> backend.perform(
+                            ReportData.ACTION_CLAIM,
+                            () -> PacketHandler.INSTANCE.sendToServer(new ReportData.Claim(c.ids(), !release, false))));
+        }
+        boolean allowed = release || takeOver || ctl.take() == ReportCases.Take.TAKE;
         b.setEnabled(actionable && allowed && may(StaffPerm.TICKETS_REPLY));
         return b;
     }
@@ -667,19 +721,40 @@ public class ReportsTab implements AdminTab {
     }
 
     /**
-     * «Передать выше»: открывает ввод причины вместо строки ответа. Чужое взятое — только перехватом, его в F6 нет:
-     * кнопка неактивна.
+     * «Передать выше»: открывает ввод причины вместо строки ответа. Дело ведёт другой — сначала подтверждение, как на
+     * сайте, и передача уходит с флагом {@code force} действия {@code ticket_escalate}.
      */
-    private UIButton escalate(ReportCases.Controls ctl) {
+    private UIButton escalate(ReportCases.Case c, ReportCases.Controls ctl) {
         UIButton b = button("escalate", () -> {
-            escalating = !escalating;
-            if (!escalating) reason.value("");
-            host.relayout();
-            if (escalating) reason.focus();
+            if (!escalating && ctl.escalateForce()) {
+                Component label = Component.translatable("pwp_core.admin.reports.escalate");
+                host.showModal(new UIModal(
+                                label,
+                                Component.translatable("pwp_core.admin.reports.escalate_force_confirm", c.claimedBy()))
+                        .button(Component.translatable("pwp_core.ui.cancel"), UIButton.Style.DARK, null)
+                        .button(label, UIButton.Style.DANGER, () -> openReason(true)));
+                return;
+            }
+            if (escalating) {
+                escalating = false;
+                escalateForce = false;
+                reason.value("");
+                host.relayout();
+            } else {
+                openReason(false);
+            }
         });
         b.selected(escalating);
-        b.setEnabled(!ctl.escalateForce());
+        b.setEnabled(may(StaffPerm.TICKETS_ESCALATE));
         return b;
+    }
+
+    /** Показать ввод причины «Передать выше»; {@code force} — подтверждено, что дело ведёт другой. */
+    private void openReason(boolean force) {
+        escalating = true;
+        escalateForce = force;
+        if (host != null) host.relayout();
+        reason.focus();
     }
 
     /**
@@ -697,10 +772,13 @@ public class ReportsTab implements AdminTab {
         for (long id : c.ids()) {
             JsonObject args = new JsonObject();
             args.addProperty("ticket", Long.toString(id));
+            // дело ведёт другой — передача подтверждена (флажок действия; без него core ответит ticket_taken)
+            if (escalateForce) args.addProperty("force", "yes");
             args.addProperty("reason", text);
             escalateQueue.add(args);
         }
         escalating = false;
+        escalateForce = false;
         reason.value("");
         ticks = POLL_TICKS - 30 - 10 * escalateQueue.size(); // обновить список после всей очереди
         if (host != null) host.relayout();
@@ -713,7 +791,7 @@ public class ReportsTab implements AdminTab {
         return Component.translatable("pwp_core.staff.role." + id);
     }
 
-    private UIButton punish(ReportCases.Case c, boolean here, String id, Supplier<Object> packet) {
+    private UIButton punish(ReportCases.Case c, boolean here, String id, StaffPerm perm, Supplier<Object> packet) {
         Component label = Component.translatable("pwp_core.admin.reports." + id);
         UIButton b = new UIButton(
                         label,
@@ -731,7 +809,7 @@ public class ReportsTab implements AdminTab {
                                         () -> backend.perform(
                                                 "mod." + id, () -> PacketHandler.INSTANCE.sendToServer(packet.get())))))
                 .style(id.equals("warn") || id.equals("chat_mute") ? UIButton.Style.DARK : UIButton.Style.DANGER);
-        b.setEnabled(here);
+        b.setEnabled(here && may(perm));
         return b;
     }
 
@@ -742,7 +820,7 @@ public class ReportsTab implements AdminTab {
 
     private UIButton send(ReportCases.Case c, boolean actionable) {
         UIButton b = button("send", this::sendReply);
-        b.setEnabled(actionable);
+        b.setEnabled(actionable && may(StaffPerm.TICKETS_REPLY));
         return b;
     }
 
@@ -773,7 +851,8 @@ public class ReportsTab implements AdminTab {
                 v == TicketRules.Verdict.ACTION || v == TicketRules.Verdict.ANSWERED
                         ? UIButton.Style.ACCENT
                         : UIButton.Style.DARK);
-        b.setEnabled(actionable);
+        // закрыть дело — tickets.resolve (модератор), ответить — tickets.reply: помощник отвечает, но не закрывает
+        b.setEnabled(actionable && may(StaffPerm.TICKETS_RESOLVE));
         return b;
     }
 

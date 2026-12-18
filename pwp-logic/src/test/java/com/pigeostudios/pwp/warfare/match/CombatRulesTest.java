@@ -61,4 +61,15 @@ class CombatRulesTest {
         // досягаемость луча (3 блока) всегда внутри
         assertTrue(CombatRules.healInRange(9));
     }
+
+    @Test
+    void bleedStopsWhileRevived() {
+        assertFalse(CombatRules.bleedHeld(-1, 100), "никто не поднимает — кровь идёт");
+        assertTrue(CombatRules.bleedHeld(100, 100), "шаг канала в этот тик");
+        // между шагами (раз в 5 тиков) кровь стоит без разрывов
+        assertTrue(CombatRules.bleedHeld(100, 105));
+        assertTrue(CombatRules.bleedHeld(100, 100 + CombatRules.BLEED_HOLD_TICKS));
+        assertFalse(CombatRules.bleedHeld(100, 101 + CombatRules.BLEED_HOLD_TICKS), "подъём сорвался молча");
+        assertFalse(CombatRules.bleedHeld(100, 99), "метка из будущего (сброс часов) — не держит");
+    }
 }

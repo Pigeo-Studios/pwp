@@ -469,9 +469,9 @@ public class WarfareMod {
             }
             // Фаза ожидания (стейджинг, этап 4): таймер + голосование «готовы» сразу (решение 4)
             data.match.waitingActive = true;
-            // малый режим (малый онлайн) — ожидание не дольше 90 с (SmallModeRules)
+            // предстарт по размеру слоя, как в Squad: малый режим — своё время (SmallModeRules)
             data.match.waitingTimer = com.pigeostudios.pwp.warfare.match.SmallModeRules.waitingSeconds(
-                    mode, WarfareConfig.WAITING_PHASE_SECONDS.get());
+                    mode, WarfareConfig.WAITING_PHASE_SECONDS.get(), WarfareConfig.WAITING_PHASE_SECONDS_SMALL.get());
             data.match.voteActive = true;
             data.match.voteTimer = data.match.waitingTimer;
             data.match.blueReady = false;

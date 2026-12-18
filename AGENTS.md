@@ -43,7 +43,7 @@ PWP — «Squad в Minecraft» (Forge 1.20.1: сборка против 47.3.0, 
   проекцией — только в линзе, вокруг обычный FOV). Форк «TaCZ Enhanced PiP Scopes» (автор shumoi, разрешение,
   без упоминаний); пакет/конфиг как у оригинала, правки под TaCZ 1.2.0 и что сверять при обновлении — `pwp-pip/MODLOG.md`.
   Миксины без рефмапа (`remap = false`, имена mcp+SRG). Тепловизор/ПНВ TaCZ — родной рендер TaCZ.
-- `pwp-logic` — чистая логика без Minecraft (JUnit 5, `gradlew :pwp-logic:test` ~3 с). Не jar: `src/api`+`src/coreclient` компилируются в pwp-core, `src/warfare` — в pwp-game. Импорты `net.minecraft`/`net.minecraftforge`/`io.netty` там запрещены; Gson — compileOnly. **Новая логика с правилами — сюда, с тестами.**
+- `pwp-logic` — чистая логика без Minecraft (JUnit 5, `gradlew :pwp-logic:test` ~3 с). Не jar: `src/api`+`src/coreclient`+`src/progress` компилируются в pwp-core (`src/progress` — ещё и в core-service, одна формула), `src/warfare` — в pwp-game. Импорты `net.minecraft`/`net.minecraftforge`/`io.netty` там запрещены; Gson — compileOnly. **Новая логика с правилами — сюда, с тестами.**
 - `core-service` — HTTP API + MySQL (Javalin), свой Gradle (`core-service/gradlew shadowJar`), тесты `core-service/src/test`.
 - `bots/` (TG/Discord, `py run.py`), `pwp-scheduler/` (расписание сервера), `maps/` (карты, киты, техника, дивизии), `tools/` (генераторы, проверки, запуск), `guide/` (гайды игрокам).
 - **Неймспейсы не менялись при слиянии:** реестры `pwpwarfare:*`, `pwp_medicine:*`; ассеты/lang `pwp_core_client`, `pwp_lobby`, `pwp_cosmetics`, `pwp_medicine`, `pwpwarfare`. Строка `"pwp_core_client"` — неймспейс, не modid.

@@ -35,6 +35,31 @@ public final class ClientDeathInfo {
                 meters,
                 bearing);
         setAt = net.minecraft.Util.getMillis();
+        reported = false;
+    }
+
+    /** На этого убийцу-союзника уже пожаловались (одна жалоба на одну смерть). */
+    private static boolean reported;
+
+    /**
+     * Убит или ранен союзником (ник виден только при тимкилле — {@link DeathInfo#revealName}) и жалобы ещё не было:
+     * показать «Пожаловаться».
+     */
+    public static boolean canReportTeamkill() {
+        Info i = last;
+        return i != null && !i.killer().isEmpty() && !reported;
+    }
+
+    /**
+     * Жалоба на союзника, который убил: существующий пакет жалобы ({@code ReportData.Send}, причина «teamkill»); сервер
+     * сам проверяет ник, кулдаун и пишет итог плашкой.
+     */
+    public static void reportTeamkill() {
+        Info i = last;
+        if (i == null || i.killer().isEmpty() || reported) return;
+        reported = true;
+        com.pwp.coreclient.network.PacketHandler.INSTANCE.sendToServer(
+                new com.pwp.coreclient.network.data.ReportData.Send(i.killer(), "teamkill", ""));
     }
 
     public static void clear() {

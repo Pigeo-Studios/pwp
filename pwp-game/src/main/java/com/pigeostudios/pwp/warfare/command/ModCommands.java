@@ -884,18 +884,14 @@ public class ModCommands {
                         .then(Commands.argument("active", BoolArgumentType.bool())
                                 .executes(ctx -> {
                                     ServerLevel level = ((CommandSourceStack) ctx.getSource()).getLevel();
-                                    WarfareWorldData data = WarfareWorldData.get(level);
                                     boolean active = BoolArgumentType.getBool(ctx, "active");
-                                    data.match.voteActive = active;
-                                    if (active) {
-                                        data.match.voteTimer = (Integer) WarfareConfig.VOTE_AUTO_START_TIME.get() * 60;
-                                        data.match.votes.clear();
-                                        data.match.blueReady = false;
-                                        data.match.redReady = false;
+                                    // тот же путь, что кнопка F6 «Матч» (MatchAdminPackets.StartVote): в бою — отказ
+                                    String err =
+                                            com.pigeostudios.pwp.warfare.admin.MatchAdmin.setStartVote(level, active);
+                                    if (err != null) {
+                                        ((CommandSourceStack) ctx.getSource()).sendFailure(Component.translatable(err));
+                                        return 0;
                                     }
-
-                                    data.setDirty();
-                                    PacketHandler.sendToAllClients(level, data);
                                     String status = active
                                             ? "pwpwarfare.msg.admin_cmd.vote_started"
                                             : "pwpwarfare.msg.admin_cmd.vote_stopped";

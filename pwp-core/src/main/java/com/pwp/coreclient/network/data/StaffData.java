@@ -116,6 +116,8 @@ public final class StaffData {
                 boolean canPriv = PwpPermissions.has(p, StaffPerm.PLAYER_PRIVATE);
                 boolean here = online != null;
                 String shownName = here ? online.getGameProfile().getName() : name;
+                // «на этом сервере»: что персонал уже сделал с ним здесь (журнал в памяти) — тем, кому виден журнал
+                JsonArray local = PwpPermissions.has(p, StaffPerm.STAFF_AUDIT) ? localAbout(shownName) : null;
                 return uuidF.thenCompose(uuid -> {
                     if (uuid == null) {
                         JsonObject nf = new JsonObject();
@@ -142,6 +144,7 @@ public final class StaffData {
                         o.add("card", c == null ? new JsonObject() : c);
                         o.add("punishments", arrayOf(pun.join()));
                         o.add("notes", arrayOf(notes.join()));
+                        if (local != null) o.add("local", local);
                         if (card.join() == null) o.addProperty("coreDown", true);
                         return o;
                     });
@@ -194,6 +197,24 @@ public final class StaffData {
                 return dataOrError(r);
             }
         });
+    }
+
+    /** Последних записей журнала сервера об игроке в карточке. */
+    private static final int LOCAL_MAX = 6;
+
+    /** Удачные действия персонала над {@code name} на этом сервере, новые первыми ({@code AuditTrail.about}). */
+    private static JsonArray localAbout(String name) {
+        JsonArray out = new JsonArray();
+        for (com.pwp.api.admin.AuditTrail.Entry e :
+                com.pwp.api.admin.AuditTrail.about(AdminAudit.recent(AdminAudit.KEEP), name, LOCAL_MAX)) {
+            JsonObject o = new JsonObject();
+            o.addProperty("at", e.epochMs());
+            o.addProperty("actor", e.actor());
+            o.addProperty("action", e.action());
+            o.addProperty("details", e.details());
+            out.add(o);
+        }
+        return out;
     }
 
     private static String clip(String s, int max) {

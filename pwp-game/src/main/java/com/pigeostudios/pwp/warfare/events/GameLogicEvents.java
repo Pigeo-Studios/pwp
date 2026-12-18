@@ -329,6 +329,8 @@ public class GameLogicEvents {
                         for (WarfareWorldData.VehicleRecord record : data.vehicles.markedVehicles) {
                             Entity vEntity = level.getEntity(record.uuid);
                             if (vEntity != null && vEntity.isAlive()) {
+                                com.pigeostudios.pwp.warfare.server.VehicleActionService.releaseOrphanClaim(
+                                        data, vEntity);
                                 int claim = WarfareData.of(vEntity).getInt(WarfareKeys.VEHICLE_CLAIM_SQUAD);
                                 if (record.claimSquad != claim) {
                                     record.claimSquad = claim;
@@ -1153,7 +1155,9 @@ public class GameLogicEvents {
         int count = 0;
 
         for (ServerPlayer p : enemies) {
+            // мёртвый (экран смерти, тело в мире до возрождения) — не враг рядом
             if (!p.isSpectator()
+                    && p.isAlive()
                     && p.getTeam() != null
                     && !p.getTeam().getName().equalsIgnoreCase(allyTeamName)
                     && !WarfareData.of(p).getBoolean(WarfareKeys.IS_DOWNED)) {

@@ -15,6 +15,8 @@ import org.slf4j.LoggerFactory;
  * {@code POST /api/v1/match/save} (только сервер): матч и игроки в БД, затем — задания недели и «Основатель»
  * ({@link QuestService}, этап 6 беты). Ответ: {@code {matchId, players: {uuid: {quests, rewardXp, rewardCoins,
  * founder}}, event: {uuid: {tokens, balance, items, quests}}}} — сервер матча показывает прогресс на экране итогов. Сбой заданий матч не отменяет.
+ * Ключ матча ({@code matchKey} в теле или {@code Idempotency-Key}) — одна запись на ключ: повтор отвечает тем же
+ * {@code matchId} с пустыми {@code players}/{@code event} и ничего не начисляет ({@code MatchRepository.saveMatch}).
  */
 public class MatchController {
     private static final Logger LOG = LoggerFactory.getLogger(MatchController.class);
@@ -22,7 +24,17 @@ public class MatchController {
     public MatchController(Javalin app) {
         app.post("/api/v1/match/save", ctx -> {
             MatchResult match = ctx.bodyAsClass(MatchResult.class);
-            long matchId = MatchRepository.saveMatch(match);
+            // пустое тело — отказ 400, а не 500: мод 5xx повторяет до конца бюджета, 4xx — нет
+            if (match == null) throw new io.javalin.http.BadRequestResponse("match required");
+            MatchRepository.Saved saved = MatchRepository.saveMatch(
+                    match, MatchRepository.matchKey(match.matchKey, ctx.header(Idempotency.HEADER)));
+            long matchId = saved.matchId();
+            if (saved.duplicate()) {
+                // повтор уже записанного матча (ответ Idempotency истёк или не сохранился): награды второй раз не идут
+                LOG.info("Матч {} с тем же ключом уже записан — повтор без начислений", matchId);
+                ctx.json(ApiResponse.ok(new MatchSavedResponse(matchId, Map.of(), Map.of())));
+                return;
+            }
             long now = System.currentTimeMillis();
             try {
                 ProgressRepository.markMatchSaved(matchId, now);

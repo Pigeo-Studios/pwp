@@ -123,6 +123,8 @@ public class DeployScreen extends Screen implements com.pwp.coreclient.ui.Screen
     private UIButton quickJoinBtn, readyYesBtn, readyNoBtn, switchTeamBtn;
     /** Этап 10 беты: ответ на приглашение в отряд (плашка поверх карты). */
     private UIButton inviteYesBtn, inviteNoBtn;
+    /** «Пожаловаться» на плашке «чем убит» при тимкилле (существующая жалоба {@code ReportData.Send}). */
+    private UIButton reportTkBtn;
 
     private EditBox squadInput, chatInput;
     private int mySquadId = -1;
@@ -373,6 +375,11 @@ public class DeployScreen extends Screen implements com.pwp.coreclient.ui.Screen
                 .icon(UIIcon.CLOSE);
         inviteYesBtn.setVisible(false);
         inviteNoBtn.setVisible(false);
+        reportTkBtn = new UIButton(
+                        Component.translatable("pwp_core.social.menu.report"),
+                        com.pigeostudios.pwp.warfare.client.ClientDeathInfo::reportTeamkill)
+                .style(UIButton.Style.DARK);
+        reportTkBtn.setVisible(false);
         // Явный выход из меню (кроме Esc и повторного K) — живой/ждущий игрок не должен застревать
         closeBtn = new UIButton(Component.translatable("gui.pwpwarfare.deploy.button.close"), this::onClose)
                 .style(UIButton.Style.LINK);
@@ -804,6 +811,7 @@ public class DeployScreen extends Screen implements com.pwp.coreclient.ui.Screen
             chatInput.setVisible(false);
             inviteYesBtn.setVisible(false);
             inviteNoBtn.setVisible(false);
+            reportTkBtn.setVisible(false);
         }
         squadInput.render(g, mx, my, pt);
         chatInput.render(g, mx, my, pt);
@@ -1768,7 +1776,23 @@ public class DeployScreen extends Screen implements com.pwp.coreclient.ui.Screen
         }
         boolean dead = p != null && (p.isDeadOrDying() || ClientData.DOWNED_PLAYERS.contains(p.getId()));
         Component cause = dead ? com.pigeostudios.pwp.warfare.client.ClientDeathInfo.line() : null;
-        if (cause != null) {
+        // убит союзником — под строкой кнопка «Пожаловаться» (одна жалоба на смерть)
+        boolean report =
+                cause != null && !preview && com.pigeostudios.pwp.warfare.client.ClientDeathInfo.canReportTeamkill();
+        reportTkBtn.setVisible(report);
+        if (cause != null && report) {
+            int bh = WTheme.SMALL_BUTTON_H + Spacing.XXS;
+            Rect plate = Rect.of(map.centerX() - w / 2, y, w, lh + Spacing.XS + bh + 2 * Spacing.XS);
+            UIDraw.glass(g, plate, o, true);
+            UIDraw.accentBar(
+                    g, plate.x(), plate.y(), plate.h(), Spacing.ACCENT_BAR, UIDraw.fade(PWPTheme.Colors.DANGER, o));
+            Rect in = plate.inset(Spacing.SM, Spacing.XS, Spacing.SM, Spacing.XS);
+            com.pigeostudios.pwp.warfare.client.gui.deploy.DeployText.text(
+                    g, font, cause, in.top(lh), Align.CENTER, PWPTheme.Text.DANGER, false, o);
+            Rect[] b = Flow.row(in.bottomStrip(bh), Spacing.XS, Flow.Justify.START, Flow.flex(1));
+            reportTkBtn.setBounds(b[0]);
+            reportTkBtn.render(g, mx, my, 0F);
+        } else if (cause != null) {
             Rect plate = Rect.of(map.centerX() - w / 2, y, w, lh + 2 * Spacing.XS);
             UIDraw.glass(g, plate, o, true);
             UIDraw.accentBar(
@@ -2128,6 +2152,7 @@ public class DeployScreen extends Screen implements com.pwp.coreclient.ui.Screen
         if (activeTab == TAB_DEPLOY) {
             if (inviteYesBtn.isVisible() && inviteYesBtn.mouseClicked(mx, my, btn)) return true;
             if (inviteNoBtn.isVisible() && inviteNoBtn.mouseClicked(mx, my, btn)) return true;
+            if (reportTkBtn.isVisible() && reportTkBtn.mouseClicked(mx, my, btn)) return true;
             if (btn == 0 && isNarrow(l) && narrowToggle(l).contains(mx, my)) {
                 narrowSquads = !narrowSquads;
                 return true;
@@ -2405,6 +2430,7 @@ public class DeployScreen extends Screen implements com.pwp.coreclient.ui.Screen
         switchTeamBtn.mouseReleased(mx, my, btn);
         inviteYesBtn.mouseReleased(mx, my, btn);
         inviteNoBtn.mouseReleased(mx, my, btn);
+        reportTkBtn.mouseReleased(mx, my, btn);
         portrait.stopDrag();
         // отпустили бойца: зона под курсором или (без сдвига) меню бойца
         if (btn == 0 && SquadList.release(mx, my, contextMenu)) {

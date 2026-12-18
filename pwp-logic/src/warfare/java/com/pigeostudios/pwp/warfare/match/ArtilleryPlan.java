@@ -34,6 +34,12 @@ public final class ArtilleryPlan {
      */
     public static final int CREEP_LENGTH_MIN = 60, CREEP_LENGTH_MAX = 150;
 
+    /**
+     * Запас за краем зоны, в котором свой боец считается «в зоне удара» (осколки снаряда на краю), блоков. Выбрано,
+     * в Squad не опубликовано.
+     */
+    public static final int DANGER_MARGIN = 8;
+
     public static final byte CIRCLE = 0;
     public static final byte RECT = 1;
     /** Ползущий огонь: полоса разрывов шагает вперёд от залпа к залпу. */
@@ -163,6 +169,25 @@ public final class ArtilleryPlan {
         public double length() {
             double dx = ex - x, dz = ez - z;
             return Math.sqrt(dx * dx + dz * dz);
+        }
+
+        /**
+         * Точка ({@code px}, {@code pz}) в зоне поражения: внутри формы или не дальше {@code margin} блоков от края
+         * (осколки разрыва на краю). Для предупреждения командиру «в зоне N своих».
+         */
+        public boolean contains(double px, double pz, double margin) {
+            double m = Math.max(0, margin);
+            if (shape == CIRCLE) {
+                double dx = px - x, dz = pz - z, r = size + m;
+                return dx * dx + dz * dz <= r * r;
+            }
+            double len = length();
+            if (len < 1e-6) return false;
+            double ux = (ex - x) / len, uz = (ez - z) / len;
+            double rx = px - x, rz = pz - z;
+            double along = rx * ux + rz * uz;
+            double side = -rx * uz + rz * ux;
+            return along >= -m && along <= len + m && Math.abs(side) <= size / 2 + m;
         }
 
         /**

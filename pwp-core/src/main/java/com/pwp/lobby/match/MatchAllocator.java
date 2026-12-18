@@ -8,8 +8,10 @@ import com.pwp.api.core.CoreApi;
 import com.pwp.api.core.MatchPolicy;
 import com.pwp.api.lobby.LobbyCycle;
 import com.pwp.api.lobby.MatchHandoff;
+import com.pwp.api.lobby.MatchQueueRules;
 import com.pwp.api.lobby.MatchStopTiming;
 import com.pwp.api.time.GameClock;
+import com.pwp.api.util.PlayerFeedback;
 import com.pwp.api.util.ServerThread;
 import com.pwp.coreclient.network.ConnectToServerPacket;
 import com.pwp.coreclient.network.LobbyStatePacket;
@@ -25,7 +27,9 @@ import java.nio.file.Path;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.network.PacketDistributor;
@@ -119,6 +123,18 @@ public class MatchAllocator {
     /** Подключить сразу или поставить в очередь (с сообщением о позиции). Лидер пати ведёт всю пати. */
     private static void connectOrQueue(ServerPlayer player, MatchInfo mi) {
         com.pwp.api.lobby.JoinQueue q = QUEUES.computeIfAbsent(mi.serverId, k -> new com.pwp.api.lobby.JoinQueue());
+        int partyId = com.pwp.lobby.party.PartyService.partyIdFor(player);
+        if (partyId >= 0) {
+            String partyKey = com.pwp.lobby.party.PartyService.queueKey(partyId);
+            // участник пати, которая уже ждёт: он учтён в её записи — вторая запись заняла бы лишнее место
+            if (MatchQueueRules.joinCoveredByParty(
+                    q.contains(partyKey),
+                    com.pwp.lobby.party.PartyService.leads(player),
+                    q.contains(player.getStringUUID()))) {
+                PlayerFeedback.info(player, "pwp_lobby.msg.queue_party_waiting", q.position(partyKey), q.size());
+                return;
+            }
+        }
         List<ServerPlayer> group = com.pwp.lobby.party.PartyService.groupFor(player);
         if (group.size() > 1) {
             connectGroupOrQueue(group, q, mi, com.pwp.lobby.party.PartyService.partyIdFor(player));
@@ -138,8 +154,63 @@ public class MatchAllocator {
         int pos = q.join(player.getStringUUID(), rank, GameClock.realMillis());
         player.sendSystemMessage(
                 Component.translatable("pwp_lobby.msg.queue_joined", pos, mi.playerCount, mi.maxPlayers)
-                        .withStyle(ChatFormatting.YELLOW),
+                        .withStyle(ChatFormatting.YELLOW)
+                        .append(" ")
+                        .append(leaveButton()),
                 false);
+    }
+
+    /** Кнопка «[Выйти из очереди]» в строке чата: клик шлёт {@code /pwp queue leave} (новый пакет не нужен). */
+    private static Component leaveButton() {
+        return Component.translatable("pwp_lobby.msg.queue_leave_button").withStyle(s -> s.withColor(ChatFormatting.RED)
+                .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/pwp queue leave"))
+                .withHoverEvent(new HoverEvent(
+                        HoverEvent.Action.SHOW_TEXT, Component.translatable("pwp_lobby.msg.queue_leave_hover"))));
+    }
+
+    /**
+     * «Выйти из очереди» ({@code /pwp queue leave}, кнопка в строке очереди): своя запись — сразу; запись пати — только
+     * лидер, участникам в лобби — плашка. Не в очереди — отказ с причиной.
+     */
+    public static void leaveQueue(ServerPlayer player) {
+        String me = player.getStringUUID();
+        int partyId = com.pwp.lobby.party.PartyService.partyIdFor(player);
+        String partyKey = partyId >= 0 ? com.pwp.lobby.party.PartyService.queueKey(partyId) : null;
+        boolean solo = false;
+        boolean party = false;
+        for (com.pwp.api.lobby.JoinQueue q : QUEUES.values()) {
+            solo |= q.contains(me);
+            if (partyKey != null) party |= q.contains(partyKey);
+        }
+        switch (MatchQueueRules.leave(solo, party, com.pwp.lobby.party.PartyService.leads(player))) {
+            case SOLO -> {
+                QUEUES.values().forEach(q -> q.leave(me));
+                PlayerFeedback.info(player, "pwp_lobby.msg.queue_left");
+            }
+            case PARTY -> {
+                QUEUES.values().forEach(q -> q.leave(partyKey));
+                MinecraftServer server = player.getServer();
+                String name = player.getGameProfile().getName();
+                for (String member : com.pwp.lobby.party.PartyService.lobbyMembers(partyId)) {
+                    if (server == null) break;
+                    ServerPlayer m = server.getPlayerList().getPlayer(UUID.fromString(member));
+                    if (m != null) PlayerFeedback.info(m, "pwp_lobby.msg.queue_left_party", name);
+                }
+            }
+            case NOT_LEADER -> PlayerFeedback.deny(player, "pwp_lobby.msg.queue_not_leader");
+            case NOT_QUEUED -> PlayerFeedback.deny(player, "pwp_lobby.msg.queue_not_queued");
+        }
+    }
+
+    /**
+     * Снести очередь матча с причиной: каждому ожидающему — плашка и строка в чат (раньше очередь снималась молча
+     * или одной общей строкой). Очереди нет — ничего.
+     */
+    private static void dropQueue(int serverId, MatchQueueRules.Drop why, String matchName) {
+        com.pwp.api.lobby.JoinQueue q = QUEUES.remove(serverId);
+        MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+        if (q == null || server == null) return;
+        for (String id : q.ids()) tellQueued(server, id, why, matchName);
     }
 
     /**
@@ -165,7 +236,9 @@ public class MatchAllocator {
         for (ServerPlayer p : group) {
             p.sendSystemMessage(
                     Component.translatable("pwp_core.party.queue_joined", pos, n, mi.playerCount, mi.maxPlayers)
-                            .withStyle(ChatFormatting.YELLOW),
+                            .withStyle(ChatFormatting.YELLOW)
+                            .append(" ")
+                            .append(leaveButton()),
                     false);
         }
     }
@@ -191,7 +264,9 @@ public class MatchAllocator {
      * Сообщение записи очереди: ключ пати ({@code party:<id>}) — её участникам в лобби, иначе UUID игрока. Ключ пати
      * через {@code UUID.fromString} ронял тик лобби.
      */
-    private static void tellQueued(MinecraftServer server, String id, String key) {
+    private static void tellQueued(MinecraftServer server, String id, MatchQueueRules.Drop why, String matchName) {
+        String key = why.key();
+        Object arg = matchName == null ? "" : matchName;
         int pid = com.pwp.lobby.party.PartyService.partyIdOf(id);
         List<String> who = pid >= 0 ? com.pwp.lobby.party.PartyService.lobbyMembers(pid) : List.of(id);
         for (String member : who) {
@@ -203,7 +278,10 @@ public class MatchAllocator {
                 continue;
             }
             ServerPlayer p = server.getPlayerList().getPlayer(uuid);
-            if (p != null) p.sendSystemMessage(Component.translatable(key).withStyle(ChatFormatting.YELLOW), false);
+            if (p == null) continue;
+            // плашка — чтобы заметили сразу, строка в чате — чтобы причину можно было перечитать
+            PlayerFeedback.info(p, key, arg);
+            p.sendSystemMessage(Component.translatable(key, arg).withStyle(ChatFormatting.YELLOW), false);
         }
     }
 
@@ -216,14 +294,17 @@ public class MatchAllocator {
         for (Map.Entry<Integer, com.pwp.api.lobby.JoinQueue> e : QUEUES.entrySet()) {
             MatchInfo mi = activeMatches.get(e.getKey());
             com.pwp.api.lobby.JoinQueue q = e.getValue();
-            if (mi == null || mi.phase != MatchPhase.PLAYING) {
-                QUEUES.remove(e.getKey());
-                // матч закончился или пропал — ожидающим сказать, а не снести очередь молча
-                for (String id : q.ids()) tellQueued(server, id, "pwp_lobby.msg.queue_match_gone");
+            MatchQueueRules.Drop drop = MatchQueueRules.onTick(
+                    mi != null,
+                    mi != null && mi.phase == MatchPhase.PLAYING,
+                    mi != null && mi.phase == MatchPhase.ENDING);
+            if (drop != null) {
+                // матч закончился или пропал — ожидающим сказать причину, а не снести очередь молча
+                dropQueue(e.getKey(), drop, mi == null ? null : mi.displayName);
                 continue;
             }
             for (String gone : q.expire(GameClock.realMillis(), QUEUE_MAX_WAIT_MS)) {
-                tellQueued(server, gone, "pwp_lobby.msg.queue_expired");
+                tellQueued(server, gone, MatchQueueRules.Drop.EXPIRED, mi.displayName);
             }
             // размер записи пати = её участники в лобби сейчас (кто-то ушёл/пришёл); никого — запись снимается
             for (String id : q.ids()) {
@@ -689,13 +770,15 @@ public class MatchAllocator {
 
             if (!ServerManager.isAlive(mi.serverId)) {
                 // exit 0 после загрузки — матч-сервер остановился штатно (последний игрок вышел), не «ошибка»
-                if (ServerManager.stoppedNormally(mi.serverId)) {
+                boolean normal = ServerManager.stoppedNormally(mi.serverId);
+                if (normal) {
                     log.info("Match {} server stopped normally (exitCode=0), cleaning up", mi.serverId);
                     LobbyMod.broadcastPwp(ChatFormatting.GRAY, "pwp_lobby.msg.match_ended_empty", mi.displayName);
                 } else {
                     log.warn("Match {} server is dead, cleaning up", mi.serverId);
                     LobbyMod.broadcastPwp(ChatFormatting.RED, "pwp_lobby.msg.match_crashed", mi.displayName);
                 }
+                dropQueue(mi.serverId, MatchQueueRules.serverDied(normal), mi.displayName);
                 matchEnded(mi.serverId);
             }
         }
@@ -707,7 +790,7 @@ public class MatchAllocator {
 
         // Локальные игроки получают LAN-адрес сервера (NAT-loopback роутера
         // теряет обратные пакеты после первого соединения), внешние — домен
-        int moved = 0;
+        List<ServerPlayer> go = new ArrayList<>();
         int stayed = 0;
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             if (!lobbyPlayers.contains(player.getStringUUID())) continue;
@@ -717,15 +800,56 @@ public class MatchAllocator {
                 stayed++;
                 continue;
             }
-            connectPlayerToMatch(player, mi, TransferHosts.resolveTransferHost(player));
-            moved++;
+            go.add(player);
         }
+        int queued = queueOverflow(mi, go);
+        for (ServerPlayer player : go) connectPlayerToMatch(player, mi, TransferHosts.resolveTransferHost(player));
         log.info(
-                "Transferring {} players to match {} on port {} ({} stay at the range)",
-                moved,
+                "Transferring {} players to match {} on port {} ({} stay at the range, {} queued over the limit)",
+                go.size(),
                 mi.mapName,
                 mi.port,
-                stayed);
+                stayed,
+                queued);
+    }
+
+    /**
+     * В лобби больше желающих, чем мест матча (сбор во время голосований, «Плацдарм» до 20): лишних — в очередь матча,
+     * а не на матч-сервер, который откажет «сервер полон». Кого пустить — те же ступени, что у очереди
+     * ({@link com.pwp.api.lobby.JoinQueue#admit}: персонал в резерв, затем по порядку). Мест хватает — ничего не
+     * меняется. Убирает из {@code go} поставленных в очередь; возвращает их число.
+     */
+    private static int queueOverflow(MatchInfo mi, List<ServerPlayer> go) {
+        if (mi.maxPlayers <= 0 || go.size() <= mi.maxPlayers) return 0;
+        com.pwp.api.lobby.JoinQueue order = new com.pwp.api.lobby.JoinQueue();
+        Map<String, Integer> ranks = new HashMap<>();
+        for (int i = 0; i < go.size(); i++) {
+            ServerPlayer p = go.get(i);
+            int rank = com.pwp.api.lobby.JoinQueue.rank(staff(p), com.pwp.api.security.Supporters.active(p));
+            ranks.put(p.getStringUUID(), rank);
+            order.join(p.getStringUUID(), rank, i);
+        }
+        Set<String> admitted = new HashSet<>(order.admit(mi.maxPlayers, reservedSlots()));
+        long now = GameClock.realMillis();
+        // до heartbeat матча считаем занятыми места пущенных — иначе очередь пустила бы всех через секунду
+        mi.playerCount = admitted.size();
+        mi.onlineUpdatedAt = now;
+        com.pwp.api.lobby.JoinQueue q = QUEUES.computeIfAbsent(mi.serverId, k -> new com.pwp.api.lobby.JoinQueue());
+        int queued = 0;
+        for (Iterator<ServerPlayer> it = go.iterator(); it.hasNext(); ) {
+            ServerPlayer p = it.next();
+            if (admitted.contains(p.getStringUUID())) continue;
+            it.remove();
+            queued++;
+            int pos = q.join(p.getStringUUID(), ranks.get(p.getStringUUID()), now);
+            p.sendSystemMessage(
+                    Component.translatable("pwp_lobby.msg.queue_joined", pos, mi.playerCount, mi.maxPlayers)
+                            .withStyle(ChatFormatting.YELLOW)
+                            .append(" ")
+                            .append(leaveButton()),
+                    false);
+        }
+        return queued;
     }
 
     private static final long STOP_TIMEOUT_MS = MatchStopTiming.lobbyKillAfterMs();
@@ -779,6 +903,8 @@ public class MatchAllocator {
         }
         mi.phase = MatchPhase.ENDING;
         mi.stopRequestedAt = GameClock.realMillis();
+        // остановленный матч больше не пускает: ожидающим — причина сразу, не через секунду общей строкой
+        dropQueue(serverId, MatchQueueRules.Drop.STOPPING, mi.displayName);
         Path dir = ServerManager.getServerDirectory(serverId);
         if (dir != null) {
             try {
@@ -796,6 +922,7 @@ public class MatchAllocator {
         MatchInfo mi = activeMatches.remove(serverId);
         if (mi != null && mi.tournament) com.pwp.lobby.tournament.TournamentLauncher.onMatchEnded(serverId);
         if (mi != null) {
+            dropQueue(serverId, MatchQueueRules.Drop.ENDED, mi.displayName);
             ServerManager.stopServer(serverId);
             LobbyMod.broadcastPwp(ChatFormatting.WHITE, "pwp_lobby.msg.match_ended", mi.displayName);
             log.info("Match ended: {} on port {}", mi.mapName, mi.port);

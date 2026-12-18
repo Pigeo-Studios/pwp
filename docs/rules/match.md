@@ -20,8 +20,15 @@
   `WarfareWorldData.divisionParams(team)`; новое поле дивизии — TOML (`DIV_OPTIONAL` в `pwp_content.py`), колонка
   `faction_divisions`, `DivisionController`, `Division.toJson/fromJson`. «Наша против вражеской» — тип `divisionMatchup`
   (`DivisionMatchup`, без тикетов врага), карточка «Дивизии».
-- Мейн-зона (`MainZoneGuard`) стирает в мейне всё, кроме игроков, техники PWP, предметов и Display; служебная сущность
+- Мейн-зона (`MainZoneGuard`) стирает в мейне всё, кроме игроков, техники PWP (метка `VEHICLE_TEAM`; дроны мода
+  `uncomplicatedfpv` без метки — устанавливаемый, Шахед — по команде хозяина онлайн, `MainZoneGuard.vehicleTeam` +
+  `DroneCompat.ownerOf`), предметов и Display; служебная сущность
   PWP, которой там жить (снаряд удара, ящик сброса), — метка `WarfareKeys.MAIN_ZONE_EXEMPT` при создании.
+  Зона — столб до неба: `MainProtectionZone.isInside` (снизу `minY`, `maxY` раскладки не ограничивает), выборка
+  сущностей — `queryArea()`; своих проверок высоты зоны не заводить. На паузе охрана зоны не тикает. В мейне не
+  работают огонь, гранаты и ближний бой (`MainZoneFireGuard.onMeleeInMain`), ралли там не ставится (`trySpawnRally`).
+  Предстарт по размеру слоя, как в Squad: `waitingPhaseSeconds` / `waitingPhaseSecondsSmall` (Forge-TOML) →
+  `SmallModeRules.waitingSeconds(mode, standard, small)` (малый — не дольше обычного).
 - Пауза матча — `MatchPauseGuard` (всё замерло на сервере; тик матча пропускается, но видимость — MapSync и досылка
   сменившим команду — идёт: `GameLogicEvents.syncWhilePaused`; заголовок паузы снимает `ClientboundClearTitlesPacket`); огонь блокируется через `MainZoneFireGuard.isFireBlocked` (мейн-зона и пауза).
   Ставить/снимать паузу — только `MatchPauseGuard.setPaused` (админ, перемирие `TruceService`). **Новая абсолютная
@@ -39,7 +46,9 @@
   владельца 01.12), аптечкой — только медик (канал `DownedHandler.onReviveInteract`); правила — `CombatRules`.
   Ход подъёма всем рядом — `ReviveFeedback.progress/stop` (новый способ подъёма обязан слать их) → `ClientRevive`:
   поза на колене (`RevivePose`, миксин `RevivePoseMixin`), полоса у поднимающего и на экране раненого. Тому, кто
-  стоит над раненым, «позвать медика» не писать (решение владельца 01.12).
+  стоит над раненым, «позвать медика» не писать (решение владельца 01.12). Пока идёт подъём (любой способ — шаг
+  `ReviveFeedback.progress`), кровь раненого стоит: `DownedHandler.noteReviveStep` → `beingRevived` сдвигает
+  `DOWNED_TICK` на тик (окно — `CombatRules.bleedHeld`), таймер `DownedScreen` тоже стоит, пока `ClientRevive.of(я)`.
 - Голосование за дивизию — `DivisionVote` (pwp-logic) + `DivisionVoteService` (в ожидании; пока идёт —
   `WarfareWorldData.activeDivision` даёт null и площадки команды ждут), экран `DivisionVoteScreen`.
 - Киты и лимиты в бою — только `WarfareWorldData.effectiveKits` и `KitAccess.rule` (киты фракции + `kits`/`limits`
@@ -62,7 +71,7 @@
   аптечки), клиент — `ClientDrag`; тащащему стрелять нельзя через `MainZoneFireGuard.isFireBlocked`. Живого раненого
   двигает его клиент (`DragRules.followStep`), сервер лишь поправляет при отрыве: телепорт каждый тик ставит позицию
   без интерполяции — у игрока дёргается картинка. Проверка без второго клиента — приказ ботам «Тащить раненых» (F6).
-- Способности командира — `CommanderAbilities` (+ `CommanderRules`, готовность — тип данных `commanderState`); артналёт и подтверждение запроса лидера — одна способность. Удары — снаряды SBW по `StrikeArc` (`StrikeShells`), звук и дрон разведки — `AbilityEffects`; владелец снаряда — командир (`ActiveStrike.owner`), тимкилл ударом (`StrikeShells.isStrike`) — без лестницы; проверка без кулдауна — `/pwpwarfare strike <способность> <x> <z>`.
+- Способности командира — `CommanderAbilities` (+ `CommanderRules`, готовность — тип данных `commanderState`); артналёт и подтверждение запроса лидера — одна способность. Свои в зоне удара: прицел карты (`SquadMapScreen.withFriendlies`, по меткам своей команды `ClientData.mapPlayers`) — до подтверждения, сервер — плашка командиру после вызова (`ArtilleryPlan.Zone.contains` + `DANGER_MARGIN`, авиаудар — `CommanderRules.nearAny`). Удары — снаряды SBW по `StrikeArc` (`StrikeShells`), звук и дрон разведки — `AbilityEffects`; владелец снаряда — командир (`ActiveStrike.owner`), тимкилл ударом (`StrikeShells.isStrike`) — без лестницы; проверка без кулдауна — `/pwpwarfare strike <способность> <x> <z>`.
 - Таймер возрождения проверяет сервер (`PacketRespawnRequest`, `RespawnTimerMixin`) по часам матча без пауз —
   `MatchPauseGuard.matchTicks` (`PauseClock`, pwp-logic); новое «ждать N с в бою» — по ним же, не `serverTicks`.
 - Метки — одно правило `MapMarks` (pwp-logic `map`): кто ставит (SL/FTL, командир), цвет = сторона (враг — красная,
@@ -75,7 +84,9 @@
   Приказы и пинги — в мире и на карте (дальномер только у приказа), метки карты и «враг здесь» — только карта и компас;
   что рисовать в мире — `WorldMarks`, рендер — один `WorldMarkersHud` (мировые координаты, не HUD-проекция).
 - «Чем убит» — правило `DeathInfo` (pwp-logic, видимость: врагу без ника), сервер `DeathInfoService.send` (нок и смерть
-  без нока), клиент `ClientDeathInfo.line()` (нок, экран смерти, плашка над картой меню K). Своё убийство без стрелка
+  без нока), клиент `ClientDeathInfo.line()` (нок, экран смерти, плашка над картой меню K; убит союзником — «Огонь
+  союзника: ник» и кнопка «Пожаловаться» на плашке деплоя — существующая жалоба `ReportData.Send`, причина
+  `teamkill`, одна на смерть). Своё убийство без стрелка
   (как зона мейна — `DeathInfoService.killInEnemyMain`) — своя причина в конец `DeathInfo.Cause`, не «Ранение».
 - Кто нанёс урон — `DamageOwner.of` (warfare `util`), не `getSource().getEntity()`: мины и C4 SBW не `Projectile`, а
   хозяина-покойника SBW не находит. Новый заряд SBW — его id в `DamageOwner.CHARGES`.
@@ -144,6 +155,10 @@
   `TicketBleed`. Слот техники с `"surface": true` встаёт на рельеф (`VehicleSlot.onSurface`). Значок режима —
   `ModeIcons` (PNG из `tools/generate_mode_icons.py`; новый режим — исходник в `tools/icon_src/modes`, тест `GameModesIconsTest`).
 - Сторож матча — `MatchWatchdog`; AFK — `AfkTicker`/`AfkWatch` (в «Разминке» кика нет); тимкилл — `TeamkillLadder`; закрепление техники — `VehicleClaim` (лимит на отряд), резерв слота площадки — `PadReserve`.
+- Замок отряда — `SquadLock` (pwp-logic): закрыть от 3 бойцов, отряд экипажа (лидер в роли «только лидер», не
+  «Офицер») — исключение; меньше порога — открывается сам (`SquadActions.unlockIfTooSmall` при уходе и исключении).
+  Боец без отряда в бою — плашка «вступите в отряд» с клавишей меню K (`SquadNudgeService`, сроки — `SquadNudge`:
+  150 с, повтор 2 мин, без кика).
 - «Стрельбище» (`training`): раскладка — `modes.training` карты, трасса и мишени — блок `range` (`RangeConfig`, без
   него — автокольцо и ряд мишеней), правила — `RangeCourse`/`RangeTargets`, сервер — `RangeService` (мишени с меткой
   `RANGE_TARGET`: без команды, не в `markedVehicles`, сесть нельзя), пакеты `RangePackets` → `ClientRange` (рекорд у
@@ -153,8 +168,12 @@
   строки «кто говорит» — `WarfareVoicechatPlugin`.
   Прямая рация командира отряда (нампад 1–9 — командиру отряда с этим номером, 0 — командиру, как в Squad) —
   `DirectRadio` (pwp-logic) + `DirectVoicePacket` (только адресат; право и адресата сервер проверяет на каждом пакете голоса).
-- Ряд магазинов под блоком оружия TaCZ — `MagazineRow` (pwp-logic) + `MagazineHud` (запас — россыпь TaCZ, делённая на
-  ёмкость магазина; обновил TaCZ — сверь `IGun`/`IAmmoBox`/`AttachmentDataUtils`). Волны возрождения — `SpawnRules.waveTicks`
+- Магазины как в Squad: подсумок — `MagazinePouch` (pwp-logic; разбиение россыпи TaCZ на магазины, тег ствола
+  `PwpMags` — `MagazineAmmo`); перезарядка вставляет самый полный, вынутый возвращается со своими патронами —
+  `MagazineReload` через `TaczMagazineReloadMixin` (`ModernKineticGunScriptAPI.consumeAmmoFromPlayer`, только подача
+  `MAGAZINE`). HUD TaCZ (`tacz:tac_gun_hud_overlay`, цифры и строка версии) погашен в `limit/client/ClientEvents`;
+  вместо него `MagazineHud` (силуэт ствола, режим огня, ряд `MagazineRow`, без счёта патронов). Обновил TaCZ — сверь
+  `consumeAmmoFromPlayer`/`getNeededAmmoAmount`, id оверлея, `IGun`/`IAmmoBox`/`AttachmentDataUtils`. Волны возрождения — `SpawnRules.waveTicks`
   (ралли — 60 с, ФОБ — 20 с); цена смерти в тикетах — `DeathTickets` (командир вдвое дороже).
 - Выносливость одна — `Stamina` (pwp-logic): клиент `StaminaClient` (на нуле бег не включается — `SprintBlockMixin`, не гасить бег в конце тика: руки дёргаются), сервер `StaminaServer`. ParCool — только анимации и перелазы: его выносливость держит полной и полоску прячет `ParCoolStaminaOff`.
 - Раскачка прицела (усталость, подавление, ранение) — одна кривая `AimSway` (pwp-logic), применяет `AimSwayClient`
@@ -165,3 +184,6 @@
   `FocusClient`: режет раскачку от усталости и ранения (не подавление), приближение — множитель FOV кадра.
 - «Наблюдать» — пинг любого бойца отряда в общий пинг отряда: `MapMarks.observeWait/observeReplaces`, `PacketPlacePing.observe`.
 - Выход с сервера посреди боя — смерть (`LeaveRules`, `PlayerLifecycleEvents.onPlayerLoggedOut`).
+- Лечение — `com.pigeostudios.pwp.medicine`: бинт/аптечка `BandageItem`/`MedkitItem`; цель — только `Patient` (выбирается один раз в начале, хранится в теге предмета, враг не цель, взглядом не меняется), сквозь стены не лечат и не поднимают — `LineOfSight` (`warfare.util`), числа — `CombatRules`; кровотечение — `BleedingEffect`, конфиг `pwp_medicine-common.toml`. Новое лечение — через `Patient`, не прямым `heal`.
+- Прыжок с бега — клиент держит кулдаун (`limit.client.ClientEvents`), сервер проверяет `SprintJumpGuard` (pwp-logic `movement`) в `limit.ServerEvents`: настенное `realMillis`, не тики; запас на лаг, одно нарушение прощается, наказание со второго подряд.
+- Полный `SyncGameData` из событий матча — только `MatchSyncBatch.request` (измерение помечается, один пакет в конце тика из `GameLogicEvents.onServerTick`); `sendNow` — вход игрока и разовые случаи, не слать полный пакет из каждого события.

@@ -212,9 +212,16 @@ public final class ModerationAction {
             args.put("reason", reason == null || reason.isBlank() ? "-" : reason);
             com.pwp.api.staff.StaffActions.execute(
                     sender.createCommandSourceStack(), "mute", args, (error, details) -> {
-                        if (error == null)
+                        if (error == null) {
                             com.pwp.api.util.PlayerFeedback.info(sender, "pwp_core.staff.done_mute", target);
-                        else com.pwp.api.util.PlayerFeedback.deny(sender, error);
+                        } else {
+                            // отказ по праву/полю — с аргументами («нет права … — с роли …»), а не с пустыми %s
+                            Object[] errArgs = com.pwp.api.staff.StaffActions.errorArgs(error, details).stream()
+                                    .map(k -> (Object) net.minecraft.network.chat.Component.translatableWithFallback(
+                                            k, k.substring(k.lastIndexOf('.') + 1)))
+                                    .toArray();
+                            com.pwp.api.util.PlayerFeedback.deny(sender, error, errArgs);
+                        }
                     });
         }
     }

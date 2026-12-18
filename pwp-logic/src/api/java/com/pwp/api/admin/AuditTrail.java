@@ -89,6 +89,26 @@ public final class AuditTrail {
         return sb.toString();
     }
 
+    /**
+     * Что персонал уже сделал с игроком {@code name} (карточка F6 «Персонал», «на этом сервере»): только удачные
+     * записи, цель — первое слово деталей (так пишут реестр действий, пакеты панели и аудит команд), без учёта
+     * регистра; порядок — как во входе (у {@link #recent} — новые первыми), не больше {@code max}.
+     */
+    public static List<Entry> about(List<Entry> entries, String name, int max) {
+        List<Entry> out = new ArrayList<>();
+        if (entries == null || name == null || name.isBlank() || max <= 0) return out;
+        String who = name.strip();
+        for (Entry e : entries) {
+            if (out.size() >= max) break;
+            if (e == null || e.result() != Result.OK) continue;
+            String d = e.details();
+            int sp = d.indexOf(' ');
+            String first = sp < 0 ? d : d.substring(0, sp);
+            if (first.equalsIgnoreCase(who)) out.add(e);
+        }
+        return out;
+    }
+
     /** null → "", переводы строк и «|» → пробел (одна запись = одна строка файла), обрезка до FIELD_MAX. */
     static String clean(String s) {
         if (s == null) return "";

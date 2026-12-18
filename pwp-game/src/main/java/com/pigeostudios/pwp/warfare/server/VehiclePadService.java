@@ -63,6 +63,8 @@ public final class VehiclePadService {
                         level, pad.pos, pad.yaw, pad.vehicleId, pad.inventory::get, pad.category, pad.skin);
                 pad.timer.spawned(); // не вышло (нет сущности) — повтор по таймеру респавна, лог в VehicleSpawning
                 if (spawned != null) applyReserve(data, pad, spawned);
+            } else if (a == PadTimer.Action.BLOCKED && loaded) {
+                tellBlockers(level, pad);
             }
         }
         refreshInfos(data, alive);
@@ -72,6 +74,21 @@ public final class VehiclePadService {
     static boolean occupied(ServerLevel level, VehiclePad pad) {
         List<Entity> found = level.getEntities((Entity) null, padBox(pad), VehiclePadService::blocksPad);
         return !found.isEmpty();
+    }
+
+    /**
+     * Машина ждёт, а площадку держат свои (стоят на ней или оставили там машину): им — плашка «площадка занята —
+     * освободите её», иначе выезд молча не происходил. Чужим не говорим (раскрыло бы готовую к выезду машину).
+     */
+    private static void tellBlockers(ServerLevel level, VehiclePad pad) {
+        for (Entity e : level.getEntities((Entity) null, padBox(pad), VehiclePadService::blocksPad)) {
+            for (Entity rider : e instanceof Player ? List.of(e) : e.getPassengers()) {
+                if (rider instanceof net.minecraft.server.level.ServerPlayer sp
+                        && pad.team.equalsIgnoreCase(com.pigeostudios.pwp.warfare.util.Teams.of(sp))) {
+                    com.pwp.api.util.PlayerFeedback.info(sp, "gui.pwpwarfare.map.vehicle.pad_blocked_hint");
+                }
+            }
+        }
     }
 
     /** Остовы на площадке перед выставлением — убрать без последствий боя (потеря уже учтена). */
@@ -172,6 +189,10 @@ public final class VehiclePadService {
         int squad = pad.reservedSquad;
         pad.reservedSquad = 0;
         if (squad == 0 || squadOf(data, pad.team, squad) == null) return;
+        // лимит VehicleClaim — с учётом других резервов (командир раздаёт резервы без лимита): у предела машина
+        // выезжает свободной
+        if (!com.pigeostudios.pwp.warfare.vehicles.VehicleClaim.canClaimMore(
+                VehicleActionService.claimsOf(data, pad.team, squad, v.getUUID()))) return;
         com.pigeostudios.pwp.warfare.data.state.WarfareData.of(v)
                 .putInt(com.pigeostudios.pwp.warfare.data.state.WarfareKeys.VEHICLE_CLAIM_SQUAD, squad);
         com.pigeostudios.pwp.warfare.data.state.WarfareData.of(v)
@@ -205,10 +226,9 @@ public final class VehiclePadService {
         var wd = com.pigeostudios.pwp.warfare.data.state.WarfareData.of(p);
         int mySquad = wd.getInt(com.pigeostudios.pwp.warfare.data.state.WarfareKeys.SQUAD_ID);
         boolean leader = wd.getBoolean(com.pigeostudios.pwp.warfare.data.state.WarfareKeys.IS_SQUAD_LEADER);
+        // закрепления и резервы других площадок (этот слот считается, только если он уже наш — тогда клик снимает)
         int claims = VehicleActionService.claimsOf(data, team, mySquad, null);
-        for (VehiclePad other : data.vehicles.pads.values()) {
-            if (other != pad && other.reservedSquad == mySquad && other.team.equalsIgnoreCase(team)) claims++;
-        }
+        if (pad.reservedSquad == mySquad && mySquad != 0) claims--;
         var r = com.pigeostudios.pwp.warfare.vehicles.PadReserve.click(
                 pad.reservedSquad, squads, commander, mySquad, leader, claims);
         if (r.denied()) {

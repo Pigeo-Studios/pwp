@@ -55,6 +55,14 @@ public class DownedScreen extends Screen {
      */
     private final long bleedStart;
 
+    /**
+     * Сколько крови «не утекло», пока раненого поднимали (мс по тем же часам): сервер на время подъёма останавливает
+     * кровь (как в Squad, {@code DownedHandler.beingRevived}) — таймер на экране тоже стоит.
+     */
+    private long revivedMs;
+
+    private long lastBleedClock = -1L;
+
     private long lastMedicCallTime;
     private final UILayer layer = new UILayer();
     private UIButton callMedicButton;
@@ -207,14 +215,18 @@ public class DownedScreen extends Screen {
         UIDraw.rect(g, panel, Colors.withAlpha(0x0B0D10, 0xC8));
         UIDraw.outline(g, panel, Colors.withAlpha(0xFFFFFF, 0x50));
 
-        long bled = com.pigeostudios.pwp.warfare.client.ClientData.PAUSE_CLOCK.now(now) - bleedStart;
-        long remaining = Math.max(0, maxSeconds() - bled / 1000);
-        float pct = Math.min(1F, remaining / (float) Math.max(1, maxSeconds()));
-
         // поднимают — об этом вместо «ближайший союзник», чтобы не сдаться посреди подъёма
         var me = Minecraft.getInstance().player;
         ClientRevive.Revive revive = preview || me == null ? null : ClientRevive.of(me.getId());
         boolean reviving = revive != null || previewRevivePercent >= 0;
+
+        long bleedClock = com.pigeostudios.pwp.warfare.client.ClientData.PAUSE_CLOCK.now(now);
+        // пока поднимают — кровь стоит: время подъёма в отсчёт не идёт
+        if (revive != null && lastBleedClock >= 0L) revivedMs += Math.max(0L, bleedClock - lastBleedClock);
+        lastBleedClock = bleedClock;
+        long bled = bleedClock - bleedStart - revivedMs;
+        long remaining = Math.max(0, maxSeconds() - bled / 1000);
+        float pct = Math.min(1F, remaining / (float) Math.max(1, maxSeconds()));
         int revivePct = revive != null ? revive.percent() : Math.max(0, previewRevivePercent);
         String reviver = revive != null ? name(revive.reviver()) : "MedicMain";
 

@@ -14,7 +14,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * Метрики core-service и игровых серверов для дашборда ({@code /admin/dashboard}) — без внешних
+ * Метрики core-service и игровых серверов (страница-дашборд убрана 18.12 — вызывающих не было) — без внешних
  * зависимостей. Маршруты: число запросов, 5xx, p50/p95/max за последние {@link Route#WINDOW}
  * запросов. Пул Hikari, память JVM, аптайм. Серверы: последний heartbeat (онлайн, MSPT/TPS, heap).
  * Отдаёт {@code GET /api/v1/admin/metrics} (под общим verifyAdmin).

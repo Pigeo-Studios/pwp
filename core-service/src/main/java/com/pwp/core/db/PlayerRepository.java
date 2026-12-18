@@ -756,36 +756,6 @@ public class PlayerRepository {
         return -1;
     }
 
-    public static List<PasswordResetEntry> findPendingResets() throws SQLException {
-        List<PasswordResetEntry> list = new ArrayList<>();
-        String sql = "SELECT pr.*, p.nickname, p.login FROM password_resets pr JOIN players p ON pr.player_uuid = p.uuid WHERE pr.status = 'pending' ORDER BY pr.id DESC";
-        try (Connection c = DatabaseManager.getConnection();
-             Statement s = c.createStatement();
-             ResultSet rs = s.executeQuery(sql)) {
-            while (rs.next()) {
-                PasswordResetEntry e = new PasswordResetEntry();
-                e.id = rs.getInt("id");
-                e.playerUuid = rs.getString("player_uuid");
-                e.login = rs.getString("login");
-                e.status = rs.getString("status");
-                e.createdAt = rs.getString("created_at");
-                list.add(e);
-            }
-        }
-        return list;
-    }
-
-    public static void resolveReset(int id, String adminUuid, String status) throws SQLException {
-        String sql = "UPDATE password_resets SET admin_uuid = ?, status = ?, resolved_at = CURRENT_TIMESTAMP WHERE id = ?";
-        try (Connection c = DatabaseManager.getConnection();
-             PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setString(1, adminUuid);
-            ps.setString(2, status);
-            ps.setInt(3, id);
-            ps.executeUpdate();
-        }
-    }
-
     /** Последняя ОДОБРЕННАЯ заявка на сброс игрока (для set-password-after-reset). */
     public static PasswordResetEntry findApprovedReset(String uuid) throws SQLException {
         String sql = "SELECT pr.*, p.nickname, p.login FROM password_resets pr JOIN players p ON pr.player_uuid = p.uuid "

@@ -21,6 +21,8 @@ body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-a
 .top h1{margin:0;font-size:20px;white-space:nowrap}
 .top .row{flex:1}
 body.authed .login{display:none}
+/* до входа разделов не видно: меню и пустые разделы без входа только путают */
+body:not(.authed) .shell{display:none}
 .who{display:none;margin-left:auto;gap:10px;align-items:center}
 body.authed .who{display:flex}
 .shell{max-width:1400px;margin:0 auto;padding:16px;display:grid;grid-template-columns:200px minmax(0,1fr);gap:20px}
@@ -51,7 +53,8 @@ button.bad{border-color:var(--bad);color:#ffb3ad}
 .tabs button:hover{background:var(--panel)}
 .tabs button.on{background:var(--panel2);border-left-color:var(--acc);color:#fff}
 @media (max-width:900px){
-  .shell{grid-template-columns:1fr}
+  /* minmax(0,…) — широкая таблица листается в своей обёртке, а не раздвигает страницу за экран */
+  .shell{grid-template-columns:minmax(0,1fr)}
   .tabs{position:static;flex-direction:row;overflow-x:auto;padding-bottom:4px}
   .tabs .ng{display:none}
   .tabs button{white-space:nowrap;border-left:0;border-bottom:3px solid transparent;border-radius:6px 6px 0 0}
@@ -94,6 +97,26 @@ a.pl{color:var(--acc);cursor:pointer;text-decoration:underline}
 .sev.hi{color:var(--bad)}
 .tag{display:inline-block;padding:1px 7px;border:1px solid var(--line);border-radius:10px;font-size:12px}
 .tag.fp{border-color:var(--ok);color:var(--ok)}.tag.cf{border-color:var(--bad);color:#ffb3ad}
+/* фокус с клавиатуры виден везде; поле с ошибкой — красная рамка; кнопка на время запроса — тусклая */
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+[aria-invalid=true]{border-color:var(--bad)}
+button:disabled{opacity:.55;cursor:default}
+/* «загрузка…» и «не загрузилось — Повторить» на месте списка */
+.state{padding:8px 0}
+.state button{margin-left:8px}
+/* узкий экран (360–420 px): поля не шире экрана, длинные ники и названия кланов переносятся, таблицы листаются вбок */
+input,select,textarea{max-width:100%}
+.card,.kv>div,.bubble{overflow-wrap:anywhere}
+td{overflow-wrap:break-word}
+.msg{max-width:min(440px,calc(100vw - 36px))}
+@media (max-width:480px){
+  .top .in{padding:8px 10px;gap:10px}
+  .shell{padding:10px}
+  .kv{grid-template-columns:1fr}
+  .kv .k{margin-top:6px}
+  .bubble{max-width:100%}
+  .fbar{grid-template-columns:minmax(90px,30%) 1fr 90px}
+}
 </style>
 </head>
 <body>
@@ -351,7 +374,7 @@ a.pl{color:var(--acc);cursor:pointer;text-decoration:underline}
   </section>
   </main>
 </div>
-<div class="lb" id="lb"><img id="lbImg" alt="кадр"><div class="info" id="lbInfo"></div><div class="row" id="lbAct"></div></div>
+<div class="lb" id="lb" role="dialog" aria-modal="true" aria-label="Кадр античита"><img id="lbImg" alt="кадр"><div class="info" id="lbInfo"></div><div class="row" id="lbAct"></div></div>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
@@ -359,6 +382,37 @@ let token = '';
 try { token = sessionStorage.getItem('pwpTok') || ''; } catch (e) {}
 $('tok').value = token;
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = String(text); if (cls) e.className = cls; return e; };
+// состояние раздела на месте списка: «загрузка…» или «не загрузилось» с кнопкой «Повторить» (а не пустое место);
+// cols — строка таблицы (box — tbody)
+let lastErr = '';
+function setState(box, cols, text, retry) {
+  const n = el('div', text, 'muted state');
+  if (retry) { const b = el('button', 'Повторить'); b.onclick = retry; n.append(b); }
+  if (cols) { const tr = el('tr'), td = el('td'); td.colSpan = cols; td.append(n); tr.append(td); box.replaceChildren(tr); }
+  else box.replaceChildren(n);
+}
+const loading = (box, cols) => setState(box, cols, 'загрузка…');
+const failed = (box, cols, retry) => setState(box, cols, 'Не загрузилось' + (lastErr ? ': ' + lastErr : '') + '.', retry);
+// поле с ошибкой: текст в плашке, красная рамка и фокус; правка поля снимает рамку
+function fieldErr(input, text) {
+  say(text, false);
+  if (!input) return;
+  input.setAttribute('aria-invalid', 'true');
+  input.focus();
+  input.addEventListener('input', () => input.removeAttribute('aria-invalid'), {once: true});
+}
+// кнопка на время запроса выключена: двойной клик не шлёт второй раз
+function locked(btn, fn) {
+  return async function (e) {
+    if (btn.disabled) return;
+    btn.disabled = true;
+    try { return await fn.call(this, e); } finally { btn.disabled = false; }
+  };
+}
+// Enter в поле нажимает кнопку формы (выключенная кнопка не сработает)
+function enterTo(ids, btnId) {
+  for (const id of ids) $(id).addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $(btnId).click(); } });
+}
 const when = ms => ms ? new Date(typeof ms === 'string' ? ms.replace(' ', 'T') : ms).toLocaleString('ru-RU') : '—';
 // коды отказов core, которые человек должен понять (TicketClaim и др.)
 const ERR_RU = {
@@ -398,21 +452,28 @@ function busy(d) {
 }
 // errs — свои подписи кодов отказа раздела (кланы): «Отказ: …»
 async function call(method, path, body, errs) {
-  if (!token) { say('Введите ключ', false); return null; }
+  if (!token) { lastErr = 'нет входа'; say('Войдите паролем или по ключу', false); return null; }
   busy(1);
   try {
     const r = await fetch(path, { method, headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
     // сессия кончилась или отозвана — выходим тем же путём, что кнопка «Выйти»
     if (r.status === 401) { logout('Сессия закончилась: войдите заново', true); return null; }
-    if (r.status === 403) { say('Нет права на это действие у вашей роли', false); return null; }
-    const j = await r.json();
-    if (!j.success) { say(errs && errs[j.error] ? 'Отказ: ' + errs[j.error] : ERR_RU[j.error] || j.error || 'Ошибка', false); return null; }
+    if (r.status === 403) { lastErr = 'нет права у вашей роли'; say('Нет права на это действие у вашей роли', false); return null; }
+    // не JSON (413, 500 без тела, страница прокси) — это ответ сервера, а не «core недоступен»
+    let j;
+    try { j = await r.json(); } catch (e) { lastErr = 'ошибка сервера (' + r.status + ')'; say('Ошибка сервера: ответ ' + r.status, false); return null; }
+    if (!j || !j.success) {
+      const t = j && errs && errs[j.error] ? 'Отказ: ' + errs[j.error] : (j && (ERR_RU[j.error] || j.error)) || 'Ошибка';
+      lastErr = t; say(t, false); return null;
+    }
     return j.data === undefined ? {} : j.data;
-  } catch (e) { say('core-service недоступен', false); return null; }
+  } catch (e) { lastErr = 'core-service недоступен'; say('core-service недоступен — проверьте связь и нажмите «Повторить»', false); return null; }
   finally { busy(-1); }
 }
 // поколения загрузчиков: ответ, пришедший после более нового запроса того же раздела, не рисуется
 const gen = {reports: 0, det: 0, news: 0, player: 0, clan: 0, tour: 0};
+// то же для остальных загрузчиков: const ok = fresh('ключ'); … if (!ok()) return;
+const fresh = k => { const g = gen[k] = (gen[k] || 0) + 1; return () => gen[k] === g; };
 // выход: сначала отозвать сессию на сервере (не вышло — всё равно выходим), потом забыть токен и перезагрузить
 let leaving = false;
 // dead — сессия уже мертва (401): гасить на сервере нечего, а лишний 401 засчитался бы как неудачный вход
@@ -439,9 +500,14 @@ function openTab(t, load = true) {
   if (!btn) return;
   scrollOf[curTab] = window.scrollY;
   curTab = t;
-  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+  document.querySelectorAll('.tabs button').forEach(b => {
+    b.classList.toggle('on', b.dataset.t === t);
+    if (b.dataset.t === t) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  });
   document.querySelectorAll('main > section').forEach(s => s.classList.toggle('on', s.id === t));
   $('secTitle').textContent = btn.textContent;
+  // узкий экран: меню — лента с прокруткой вбок; открытый раздел подкручиваем в видимую часть
+  btn.scrollIntoView({block: 'nearest', inline: 'nearest'});
   say('');
   if (!/^#(player|find)\//.test(location.hash) && location.hash !== '#' + t) history.replaceState(null, '', '#' + t);
   window.scrollTo(0, scrollOf[t] || 0);
@@ -452,7 +518,11 @@ document.querySelector('.tabs').onclick = e => {
   openTab(t);
 };
 $('logout').onclick = () => logout();
-$('go').onclick = () => { token = $('tok').value.trim(); try { sessionStorage.setItem('pwpTok', token); } catch (e) {} say('', true); start(); };
+$('go').onclick = async () => {
+  const t = $('tok').value.trim();
+  if (!t) { fieldErr($('tok'), 'Вставьте API-ключ или токен'); return; }
+  token = t; try { sessionStorage.setItem('pwpTok', token); } catch (e) {} say('', true); await start();
+};
 
 const VERDICTS = {action: 'Меры приняты', clean: 'Нет нарушения', unclear: 'Мало данных', answered: 'Помогли', rejected: 'Отклонено'};
 // общее для жалоб и багов: реплика переписки (игрок слева, админ справа) и черновики ответов, переживающие обновление
@@ -507,14 +577,22 @@ function reportCard(group) {
   const act = el('div', null, 'row');
   if (open) {
     const key = 'r' + first.id;
+    // ответ — tickets.reply, решение — tickets.resolve (StaffRoutes): без права поля и кнопок нет, иначе 403
+    const canReply = can('tickets.reply'), canResolve = can('tickets.resolve');
     const input = replyBox(key, 'Ответ игроку (уйдёт по кнопке «Ответить» или вместе с решением)');
-    card.append(input);
-    const done = async (path, payload, text) => { if (await call('POST', path, payload)) { drafts.delete(key); say(text, true); loadReports(); } };
+    if (canReply || canResolve) card.append(input);
+    // пока запрос идёт, кнопки дела выключены: без двойного ответа и закрытия
+    const hold = async fn => {
+      const btns = [...act.querySelectorAll('button')].filter(b => !b.disabled);
+      btns.forEach(b => { b.disabled = true; });
+      try { return await fn(); } finally { btns.forEach(b => { b.disabled = false; }); }
+    };
+    const done = (path, payload, text) => hold(async () => { if (await call('POST', path, payload)) { drafts.delete(key); say(text, true); loadReports(); } });
     // взять / отпустить / перехватить и передать выше — тот же путь core, что у F6
-    const claimDone = async (path, payload, text) => {
+    const claimDone = (path, payload, text) => hold(async () => {
       const d = await call('POST', path, payload);
       if (d) { say(d.count ? text : 'Без изменений', true); loadReports(); }
-    };
+    });
     const mine = holder && !up && holder.toLowerCase() === ME.nick.toLowerCase();
     if (can('tickets.reply')) {
       let b;
@@ -542,18 +620,22 @@ function reportCard(group) {
       };
       act.append(b);
     }
-    const rep = el('button', 'Ответить', 'acc');
-    rep.onclick = () => {
-      const text = input.value.trim();
-      if (!text) { say('Напишите ответ', false); input.focus(); return; }
-      done('/api/v1/admin/reports/reply', {ids, by: 'web', text}, 'Ответ отправлен');
-    };
-    act.append(rep);
-    for (const v of help ? ['answered', 'rejected'] : ['action', 'clean', 'unclear']) {
-      const b = el('button', VERDICTS[v]);
-      b.onclick = () => done('/api/v1/admin/reports/resolve', {ids, by: 'web', verdict: v, reply: input.value.trim()}, 'Закрыто: ' + ids.length);
-      act.append(b);
+    if (canReply) {
+      const rep = el('button', 'Ответить', 'acc');
+      rep.onclick = () => {
+        const text = input.value.trim();
+        if (!text) { fieldErr(input, 'Напишите ответ'); return; }
+        done('/api/v1/admin/reports/reply', {ids, by: 'web', text}, 'Ответ отправлен');
+      };
+      act.append(rep);
     }
+    if (canResolve) {
+      for (const v of help ? ['answered', 'rejected'] : ['action', 'clean', 'unclear']) {
+        const b = el('button', VERDICTS[v]);
+        b.onclick = () => done('/api/v1/admin/reports/resolve', {ids, by: 'web', verdict: v, reply: input.value.trim()}, 'Закрыто: ' + ids.length);
+        act.append(b);
+      }
+    } else act.append(el('span', 'Закрыть может роль старше' + (can('tickets.escalate') ? ' — «Передать выше»' : ''), 'muted'));
   } else if (first.handledBy) act.append(el('span', 'закрыл ' + first.handledBy, 'muted'));
   if (!help && can('punish.ban.temp')) {
     const ban = el('button', 'Бан', 'bad');
@@ -565,11 +647,13 @@ function reportCard(group) {
 }
 async function loadReports() {
   const g = ++gen.reports;
+  const box = $('rList');
+  if (!box.childElementCount) loading(box);
   const d = await call('GET', '/api/v1/admin/reports?messages=1&limit=200&status=' + $('rStatus').value);
   if (g !== gen.reports) return;
-  const box = $('rList'); box.replaceChildren();
-  if (!d) return;
-  if (!d.length) { box.append(el('div', 'Жалоб нет', 'muted')); return; }
+  box.replaceChildren();
+  if (!d) { failed(box, 0, loadReports); return; }
+  if (!d.length) { box.append(el('div', 'Жалоб нет', 'muted state')); return; }
   // жалобы на одного игрока — одно дело; просьбы о помощи — сверху
   const key = r => r.kind === 'help' ? 'help:' + r.id : (r.targetUuid || r.target) + ':' + r.status;
   const groups = new Map();
@@ -579,17 +663,25 @@ async function loadReports() {
   const pick = g => q === 'mine' ? (!claimed(g) || claimed(g).toLowerCase() === ME.nick.toLowerCase()) : q === 'up' ? claimed(g).startsWith('escalated:') : true;
   const list = [...groups.values()].filter(pick).sort((a, b) => (b[0].kind === 'help') - (a[0].kind === 'help') || b.length - a.length);
   for (const group of list) box.append(reportCard(group));
+  // фильтр очереди мог убрать всё — не пустое место, а пояснение
+  if (!list.length) box.append(el('div', q === 'mine' ? 'В вашей очереди пусто' : 'Переданных старшим нет', 'muted state'));
 }
 $('rLoad').onclick = loadReports;
 $('rStatus').onchange = loadReports;
 $('rQueue').onchange = loadReports;
 
 async function loadBans() {
+  const body = $('bBody');
+  // список банов — GET anticheat/bans (право anticheat.view): без него — пояснение вместо 403
+  if (!can('anticheat.view')) { setState(body, 6, 'Список банов виден с правом «anticheat.view»; забанить можно и без него.'); return; }
+  const ok = fresh('bans');
+  loading(body, 6);
   const d = await call('GET', '/api/v1/admin/anticheat/bans');
-  const body = $('bBody'); body.replaceChildren();
-  if (!d) return;
+  if (!ok()) return;
+  body.replaceChildren();
+  if (!d) { failed(body, 6, loadBans); return; }
   const items = Array.isArray(d) ? d : (d.items || []);
-  if (!items.length) { const tr = el('tr'); const td = el('td', 'Пусто', 'muted'); td.colSpan = 6; tr.append(td); body.append(tr); return; }
+  if (!items.length) { tableEmpty(body, 6, 'Банов нет'); return; }
   for (const b of items) {
     const tr = el('tr'); const act = el('td');
     if (b.type === 'BAN' && b.uuid && can('punish.revoke')) {
@@ -603,17 +695,21 @@ async function loadBans() {
 $('bLoad').onclick = loadBans;
 $('bGo').onclick = async () => {
   const uuid = $('bUuid').value.trim(), reason = $('bReason').value.trim(), duration = $('bDur').value;
-  if (!/^[0-9a-fA-F-]{32,36}$/.test(uuid)) { say('Нужен uuid игрока (из жалобы)', false); return; }
-  if (!reason) { say('Укажите причину', false); return; }
+  if (!/^[0-9a-fA-F-]{32,36}$/.test(uuid)) { fieldErr($('bUuid'), 'Нужен uuid игрока (из жалобы или карточки игрока)'); return; }
+  if (!reason) { fieldErr($('bReason'), 'Укажите причину'); return; }
   const who = banWho.uuid === uuid && banWho.nick ? banWho.nick + ' (' + uuid + ')' : uuid;
   if (!confirm('Забанить ' + who + ' на ' + duration + '?')) return;
   if (await call('POST', '/api/v1/admin/ban', { uuid, reason, duration })) { say('Забанен', true); loadBans(); }
 };
 
 async function loadBackup() {
+  const box = $('bkInfo');
+  const ok = fresh('backup');
+  loading(box);
   const d = await call('GET', '/api/v1/admin/backup');
-  const box = $('bkInfo'); box.replaceChildren();
-  if (!d) { box.textContent = '—'; return; }
+  if (!ok()) return;
+  box.replaceChildren();
+  if (!d) { failed(box, 0, loadBackup); return; }
   box.append(el('div', d.enabled ? 'Ночной бэкап включён' : 'Бэкап выключен (backup.enabled=false)', d.enabled ? 'ok' : 'err'));
   box.append(el('div', 'Папка: ' + d.dir, 'muted'));
   box.append(el('div', 'Последний: ' + (d.lastFile || '—') + (d.lastAt ? ' · ' + when(d.lastAt) : '')));
@@ -645,10 +741,12 @@ const newsBody = published => ({ title: $('nTitle').value, body: $('nBody').valu
   startsAt: $('nTag').value === 'event' && $('nStart').value ? new Date($('nStart').value).getTime() : 0 });
 async function loadNews() {
   const g = ++gen.news;
+  const body = $('nBody2');
+  if (!body.childElementCount) loading(body, 5);
   const d = await call('GET', '/api/v1/admin/news');
   if (g !== gen.news) return;
-  const body = $('nBody2'); body.replaceChildren();
-  if (!d) return;
+  body.replaceChildren();
+  if (!d) { failed(body, 5, loadNews); return; }
   if (!d.length) { const tr = el('tr'); const td = el('td', 'Новостей нет', 'muted'); td.colSpan = 5; tr.append(td); body.append(tr); return; }
   for (const n of d) {
     const tr = el('tr'); const act = el('td');
@@ -662,7 +760,8 @@ async function loadNews() {
 }
 $('nNew').onclick = () => newsForm(null);
 $('nSave').onclick = async () => {
-  if (!$('nTitle').value.trim() || !$('nBody').value.trim()) { say('Нужны заголовок и текст', false); return; }
+  if (!$('nTitle').value.trim()) { fieldErr($('nTitle'), 'Нужен заголовок'); return; }
+  if (!$('nBody').value.trim()) { fieldErr($('nBody'), 'Нужен текст новости'); return; }
   const ok = editing ? await call('PUT', '/api/v1/admin/news/' + editing, newsBody(editingPublished)) : await call('POST', '/api/v1/admin/news', newsBody(true));
   if (ok) { say(editing ? 'Сохранено' : 'Опубликовано', true); newsForm(null); loadNews(); }
 };
@@ -702,10 +801,15 @@ function feedbackCard(f) {
   const act = el('div', null, 'row');
   const send = async status => {
     const reply = input.value.trim();
-    if (!status && !reply) { say('Напишите ответ', false); input.focus(); return; }
-    if (await call('POST', '/api/v1/admin/feedback/' + f.id + '/update', { by: 'web', status, reply })) {
-      drafts.delete('f' + f.id); say('#' + f.id + ': отправлено игроку', true); loadFeedback();
-    }
+    if (!status && !reply) { fieldErr(input, 'Напишите ответ'); return; }
+    // пока запрос идёт, кнопки карточки выключены: без двойного ответа
+    const btns = [...act.querySelectorAll('button')].filter(b => !b.disabled);
+    btns.forEach(b => { b.disabled = true; });
+    try {
+      if (await call('POST', '/api/v1/admin/feedback/' + f.id + '/update', { by: 'web', status, reply })) {
+        drafts.delete('f' + f.id); say('#' + f.id + ': отправлено игроку', true); loadFeedback();
+      }
+    } finally { btns.forEach(b => { b.disabled = false; }); }
   };
   const reply = el('button', 'Ответить', 'acc'); reply.onclick = () => send('');
   act.append(reply);
@@ -728,12 +832,17 @@ function feedbackCard(f) {
   return card;
 }
 async function loadFeedback() {
+  // быстрая смена фильтров: рисуется только ответ последнего запроса
+  const ok = fresh('feedback');
+  const box = $('fList');
+  if (!box.childElementCount) loading(box);
   const d = await call('GET', '/api/v1/admin/feedback?newest=1&limit=200&status=' + $('fStatus').value);
-  const box = $('fList'); box.replaceChildren();
-  if (!d) return;
+  if (!ok()) return;
+  box.replaceChildren();
+  if (!d) { failed(box, 0, loadFeedback); return; }
   const kind = $('fKind').value;
   const items = d.filter(f => !kind || f.kind === kind);
-  if (!items.length) { box.append(el('div', 'Сообщений нет', 'muted')); return; }
+  if (!items.length) { box.append(el('div', 'Сообщений нет', 'muted state')); return; }
   for (const f of items) box.append(feedbackCard(f));
 }
 $('fLoad').onclick = loadFeedback;
@@ -745,10 +854,16 @@ const STEPS = {lobby: 'Вход в лобби', vote: 'Голосование', 
 const pct = x => (Math.round(x * 1000) / 10) + '%';
 async function loadMetrics() {
   const days = Math.max(1, Math.min(365, parseInt($('mDays').value, 10) || 7));
+  const ok = fresh('metrics');
+  const fb = $('mFunnel'), bars = $('mFunnelBars');
+  loading(fb, 4);
   const f = await call('GET', '/api/v1/admin/metrics/funnel?days=' + days);
-  const fb = $('mFunnel'); fb.replaceChildren();
-  const bars = $('mFunnelBars'); bars.replaceChildren();
+  if (!ok()) return;
+  fb.replaceChildren(); bars.replaceChildren();
+  if (!f) failed(fb, 4, loadMetrics);
+  else if (!(f.steps || []).length) tableEmpty(fb, 4, 'За период данных нет');
   if (f) {
+    f.steps = f.steps || [];
     const base = f.steps.length ? f.steps[0].reached : 0;
     // столбчатая воронка: ширина — «по порядку» от лобби
     for (const s of f.steps) {
@@ -765,11 +880,14 @@ async function loadMetrics() {
     }
   }
   const r = await call('GET', '/api/v1/admin/metrics/retention?days=' + Math.max(days, 14));
+  if (!ok()) return;
   const rb = $('mRet'); rb.replaceChildren();
   const tiles = $('mRetTiles'); tiles.replaceChildren();
+  $('mNew').textContent = '';
+  if (!r) failed(rb, 4, loadMetrics);
   if (r) {
     for (const k of ['d1', 'd7']) {
-      const x = r[k]; const tr = el('tr');
+      const x = r[k] || {cohort: 0, returned: 0, rate: 0}; const tr = el('tr');
       const tile = el('div', null, 'rtile');
       tile.append(el('div', k.toUpperCase(), 'k'), el('div', x.cohort ? pct(x.rate) : '—', 'v'), el('div', x.returned + ' из ' + x.cohort, 'muted'));
       tiles.append(tile);
@@ -780,6 +898,7 @@ async function loadMetrics() {
   }
 }
 $('mLoad').onclick = loadMetrics;
+enterTo(['mDays'], 'mLoad');
 
 // ===== Античит: детекты, кадры, сигнатуры, сессии, HWID-баны (вывод только textContent) =====
 const SOURCES = {launcher: 'лаунчер', agent: 'агент', p5: 'P5'};
@@ -787,7 +906,9 @@ const VERD = {'false-positive': ['ложное', 'fp'], confirmed: ['подтв�
 function tableEmpty(body, cols, text) { const tr = el('tr'); const td = el('td', text || 'Пусто', 'muted'); td.colSpan = cols; tr.append(td); body.append(tr); }
 function playerLink(name, uuid) {
   if (!uuid) return el('span', name || '—', 'muted');
-  const a = el('a', name || uuid.slice(0, 8), 'pl'); a.onclick = () => openPlayer(uuid); return a;
+  // href — чтобы ссылка ловила фокус с клавиатуры (Tab, Enter); переход делает onclick
+  const a = el('a', name || uuid.slice(0, 8), 'pl'); a.href = '#player/' + uuid;
+  a.onclick = e => { e.preventDefault(); openPlayer(uuid); }; return a;
 }
 // кого подставили в форму бана (ник — для подтверждения; uuid сверяется: поле могли переписать руками)
 let banWho = {uuid: '', nick: ''};
@@ -805,7 +926,9 @@ $('acSub').onclick = e => {
   AC_LOAD()[s]();
 };
 async function loadAc() {
+  const ok = fresh('acStats');
   const st = await call('GET', '/api/v1/admin/anticheat/stats');
+  if (!ok()) return;
   const tiles = $('acTiles'); tiles.replaceChildren();
   if (st) {
     for (const [k, label] of [['detections_24h', 'Детекты 24 ч'], ['total_detections', 'Детекты всего'], ['active_sessions', 'Игр с античитом'], ['blacklist_count', 'Сигнатур вкл.']]) {
@@ -825,11 +948,14 @@ async function loadDetections() {
   add('verdict', $('dVerdict').value); add('sinceHours', $('dSince').value);
   if (+$('dSev').value > 0) q.set('minSeverity', $('dSev').value);
   const g = ++gen.det;
+  const body = $('dBody');
+  if (!body.childElementCount) loading(body, 8);
   const d = await call('GET', '/api/v1/admin/anticheat/detections?' + q);
   if (g !== gen.det) return;
-  const body = $('dBody'); body.replaceChildren();
-  if (!d) return;
-  $('dCount').textContent = d.total ? 'Найдено: ' + d.total + ' · показаны ' + (dOffset + 1) + '–' + (dOffset + d.items.length) : '';
+  body.replaceChildren();
+  if (!d) { failed(body, 8, loadDetections); return; }
+  d.items = d.items || [];
+  $('dCount').textContent = d.total ?'Найдено: ' + d.total + ' · показаны ' + (dOffset + 1) + '–' + (dOffset + d.items.length) : '';
   $('dPrev').disabled = dOffset === 0; $('dNext').disabled = dOffset + d.items.length >= d.total;
   if (!d.items.length) { tableEmpty(body, 8, 'Детектов нет'); return; }
   for (const x of d.items) {
@@ -865,6 +991,7 @@ async function loadDetections() {
 $('dLoad').onclick = () => { dOffset = 0; loadDetections(); };
 $('dPrev').onclick = () => { dOffset = Math.max(0, dOffset - D_LIMIT); loadDetections(); };
 $('dNext').onclick = () => { dOffset += D_LIMIT; loadDetections(); };
+enterTo(['dPlayer', 'dType', 'dSev'], 'dLoad');
 
 // кадры: картинка — через fetch с ключом (img src заголовок не несёт); blob-URL освобождаем при перерисовке
 const blobs = [];
@@ -892,6 +1019,8 @@ function openShot(x, url) {
   }
   const close = el('button', 'Закрыть'); close.onclick = closeShot; act.append(close);
   $('lb').classList.add('on');
+  // фокус — в окно кадра: Tab идёт по его кнопкам, Esc закрывает
+  close.focus();
 }
 function closeShot() { $('lb').classList.remove('on'); $('lbImg').removeAttribute('src'); }
 $('lb').onclick = e => { if (e.target.id === 'lb') closeShot(); };
@@ -906,29 +1035,41 @@ function renderShots(box, items) {
     box.append(b);
     shotUrl(x.id).then(u => {
       if (!u) return;
+      // список уже перерисовали (другой игрок, «Обновить») — картинка никому не нужна, память отдаём сразу
+      if (!b.isConnected) { URL.revokeObjectURL(u); return; }
       const img = el('img'); img.alt = 'кадр ' + x.id; img.loading = 'lazy'; img.src = u; ph.replaceWith(img);
       b.onclick = () => openShot(x, u);
     });
   }
 }
 async function loadShots() {
+  const ok = fresh('shots');
   dropBlobs();
+  const grid = $('sGrid');
+  loading(grid);
   const d = await call('GET', '/api/v1/admin/anticheat/screenshots?limit=60');
-  if (d) renderShots($('sGrid'), d);
+  if (!ok()) return;
+  if (d) renderShots(grid, d); else failed(grid, 0, loadShots);
 }
 $('sLoad').onclick = loadShots;
 async function requestShot(uuid, reason) {
-  if (!/^[0-9a-fA-F-]{32,36}$/.test(uuid)) { say('Нужен uuid игрока', false); return; }
-  if (!reason) { say('Укажите причину — она пишется в журнал', false); return; }
+  // поля формы «Запросить кадр» подсвечиваем, только когда запрос из неё (из карточки — prompt)
+  const fromForm = uuid === $('sUuid').value.trim();
+  if (!/^[0-9a-fA-F-]{32,36}$/.test(uuid)) { fieldErr(fromForm ? $('sUuid') : null, 'Нужен uuid игрока'); return; }
+  if (!reason) { fieldErr(fromForm ? $('sReason') : null, 'Укажите причину — она пишется в журнал'); return; }
   const r = await call('POST', '/api/v1/admin/anticheat/screenshot-request', {uuid, reason, by: 'web'});
   if (r) say(r.online ? 'Запрос отправлен: кадр придёт в течение минуты' : 'Запрос записан: игрок сейчас не в игре — кадр придёт, если он зайдёт в течение 10 минут', true);
 }
 $('sReq').onclick = () => requestShot($('sUuid').value.trim(), $('sReason').value.trim());
 
 async function loadSigs() {
+  const ok = fresh('sigs');
+  const body = $('gBody');
+  if (!body.childElementCount) loading(body, 6);
   const d = await call('GET', '/api/v1/admin/anticheat/signatures');
-  const body = $('gBody'); body.replaceChildren();
-  if (!d) return;
+  if (!ok()) return;
+  body.replaceChildren();
+  if (!d) { failed(body, 6, loadSigs); return; }
   if (!d.length) { tableEmpty(body, 6, 'Сигнатур нет'); return; }
   for (const g of d) {
     const tr = el('tr'); const act = el('td');
@@ -947,13 +1088,18 @@ async function loadSigs() {
 }
 $('gAdd').onclick = async () => {
   const body = {kind: $('gKind').value, matchType: $('gMatch').value, pattern: $('gPattern').value.trim(), hash: $('gHash').value.trim(), severity: parseInt($('gSev').value, 10) || 0};
+  if (body.matchType === 'hash' ? !body.hash : !body.pattern) { fieldErr($(body.matchType === 'hash' ? 'gHash' : 'gPattern'), body.matchType === 'hash' ? 'Нужен SHA-256' : 'Нужен шаблон'); return; }
   if (await call('POST', '/api/v1/admin/anticheat/signatures', body)) { say('Сигнатура сохранена', true); $('gPattern').value = ''; $('gHash').value = ''; loadSigs(); }
 };
 
 async function loadSessions() {
+  const ok = fresh('sess');
+  const body = $('eBody');
+  loading(body, 5);
   const d = await call('GET', '/api/v1/admin/anticheat/sessions');
-  const body = $('eBody'); body.replaceChildren();
-  if (!d) return;
+  if (!ok()) return;
+  body.replaceChildren();
+  if (!d) { failed(body, 5, loadSessions); return; }
   if (!d.length) { tableEmpty(body, 5, 'Сессий нет'); return; }
   for (const x of d) {
     const tr = el('tr');
@@ -964,9 +1110,13 @@ async function loadSessions() {
 $('eLoad').onclick = loadSessions;
 
 async function loadHwid() {
+  const ok = fresh('hwid');
+  const body = $('hBody');
+  loading(body, 5);
   const d = await call('GET', '/api/v1/admin/hwid-bans');
-  const body = $('hBody'); body.replaceChildren();
-  if (!d) return;
+  if (!ok()) return;
+  body.replaceChildren();
+  if (!d) { failed(body, 5, loadHwid); return; }
   const items = Array.isArray(d) ? d : (d.items || d.bans || []);
   if (!items.length) { tableEmpty(body, 5, 'HWID-банов нет'); return; }
   for (const b of items) {
@@ -982,8 +1132,10 @@ async function loadHwid() {
   }
 }
 async function banHwid(hwid, reason) {
-  if (!hwid) { say('Нужен HWID', false); return false; }
-  if (!reason) { say('Укажите причину', false); return false; }
+  // поля формы «Бан по HWID» подсвечиваем, только когда бан из неё (из карточки — prompt)
+  const fromForm = hwid === $('hHwid').value.trim();
+  if (!hwid) { fieldErr(fromForm ? $('hHwid') : null, 'Нужен HWID'); return false; }
+  if (!reason) { fieldErr(fromForm ? $('hReason') : null, 'Укажите причину'); return false; }
   if (!confirm('Забанить HWID ' + hwid + '?')) return false;
   if (await call('POST', '/api/v1/admin/hwid-ban', {hwid, reason})) { say('HWID забанен', true); return true; }
   return false;
@@ -997,9 +1149,13 @@ const supportName = t => SUPPORT_TIERS[t] || '—';
 const ROLES = ['user', 'helper', 'moderator', 'admin', 'owner'];
 async function findPlayers() {
   const q = $('pQ').value.trim();
+  const ok = fresh('find');
+  const body = $('pBody');
+  loading(body, 5);
   const d = await call('GET', '/api/v1/admin/players?limit=50' + (q ? '&q=' + encodeURIComponent(q) : ''));
-  const body = $('pBody'); body.replaceChildren();
-  if (!d) return null;
+  if (!ok()) return null;
+  body.replaceChildren();
+  if (!d) { failed(body, 5, findPlayers); return null; }
   if (!d.length) { tableEmpty(body, 5, 'Никого не нашли'); return d; }
   for (const p of d) {
     const tr = el('tr'); const name = el('td'); name.append(playerLink(p.nickname || p.login, p.uuid));
@@ -1010,6 +1166,7 @@ async function findPlayers() {
   return d;
 }
 $('pFind').onclick = findPlayers;
+setState($('pBody'), 5, 'Введите ник, логин или uuid и нажмите «Найти» (пустой поиск покажет первых 50)');
 $('pQ').onkeydown = e => { if (e.key === 'Enter') findPlayers(); };
 function block(title) { const c = el('div', null, 'card'); c.append(el('h3', title)); return c; }
 function kv(rows) {
@@ -1030,7 +1187,7 @@ async function openPlayer(uuid) {
   const p = await call('GET', '/api/v1/admin/player/' + encodeURIComponent(uuid) + '/card');
   if (stale()) return;
   box.replaceChildren();
-  if (!p) return;
+  if (!p) { failed(box, 0, () => openPlayer(uuid)); return; }
   const main = block(p.nickname || p.login || uuid);
   const sup = p.support || {};
   const supText = sup.active ? supportName(sup.tier) + ', ещё ' + sup.daysLeft + ' дн.' + (sup.months ? ', стаж ' + sup.months + ' мес.' : '')
@@ -1194,14 +1351,25 @@ if (token) start();
 // кланы (docs/SOCIAL_PLAN.md §2): переименования на модерации и роспуск за нарушение
 const modName = () => 'web-moderator';
 async function loadClans() {
+  const fr = fresh('clans');
+  const body = $('cBody');
+  if (!body.childElementCount) loading(body, 4);
   const d = await call('GET', '/api/v1/admin/clans/renames');
-  const body = $('cBody'); body.replaceChildren();
-  if (!d) return;
+  if (!fr()) return;
+  body.replaceChildren();
+  if (!d) { failed(body, 4, loadClans); return; }
   if (!d.length) { const tr = el('tr'); const td = el('td', 'Переименований нет', 'muted'); td.colSpan = 4; tr.append(td); body.append(tr); return; }
   for (const c of d) {
     const tr = el('tr'); const act = el('td');
-    const ok = el('button', 'Принять', 'acc'); ok.onclick = async () => { if (await call('POST', '/api/v1/admin/clans/' + c.id + '/rename', { approve: true, by: modName() })) { say('Принято', true); loadClans(); } };
-    const no = el('button', 'Отклонить', 'bad'); no.onclick = async () => { if (await call('POST', '/api/v1/admin/clans/' + c.id + '/rename', { approve: false, by: modName() })) { say('Отклонено', true); loadClans(); } };
+    const ok = el('button', 'Принять', 'acc'), no = el('button', 'Отклонить', 'bad');
+    // пока решение уходит, обе кнопки строки выключены
+    const decide = async (approve, text) => {
+      ok.disabled = no.disabled = true;
+      try { if (await call('POST', '/api/v1/admin/clans/' + c.id + '/rename', { approve, by: modName() })) { say(text, true); loadClans(); } }
+      finally { ok.disabled = no.disabled = false; }
+    };
+    ok.onclick = () => decide(true, 'Принято');
+    no.onclick = () => decide(false, 'Отклонено');
     act.append(ok, document.createTextNode(' '), no);
     tr.append(el('td', '[' + c.tag + '] ' + c.name), el('td', '[' + c.pendingTag + '] ' + c.pendingName), el('td', when(c.pendingAt)), act);
     body.append(tr);
@@ -1212,7 +1380,7 @@ $('cLoad').onclick = loadClans;
 const clanLevel = l => LEVELS.indexOf(ME.level) >= LEVELS.indexOf(l);
 $('cDisband').onclick = async () => {
   const tag = $('cTag').value.trim();
-  if (!tag) { say('Укажите тег', false); return; }
+  if (!tag) { fieldErr($('cTag'), 'Укажите тег'); return; }
   if (!confirm('Распустить клан [' + tag + ']? Бойцы останутся без клана, журнал сохранится.')) return;
   const b = $('cDisband'); b.disabled = true;
   try {
@@ -1230,9 +1398,13 @@ const C_DENY = {no_permission: 'не хватает уровня (нужен ADM
 const C_ROLE = {LEADER: 'Глава', DEPUTY: 'Заместитель', OFFICER: 'Офицер', MEMBER: 'Боец'};
 let cmClan = 0, cmBusy = false;
 async function cmSearch() {
+  const ok = fresh('cmSearch');
+  const box = $('cmList');
+  loading(box);
   const d = await call('GET', '/api/v1/admin/clans/search?q=' + encodeURIComponent($('cmQ').value.trim()));
-  const box = $('cmList'); box.replaceChildren();
-  if (!d) return;
+  if (!ok()) return;
+  box.replaceChildren();
+  if (!d) { failed(box, 0, cmSearch); return; }
   if (!d.length) { box.append(el('span', 'Ничего не найдено', 'muted')); return; }
   for (const c of d) {
     const b = el('button', '[' + c.tag + '] ' + c.name + ' · ' + c.members + (c.disbanded ? ' · распущен' : c.frozen ? ' · заморожен' : ''));
@@ -1242,7 +1414,7 @@ async function cmSearch() {
 }
 async function cmAct(op, extra, ask) {
   const reason = ($('cmReason') || {}).value || '';
-  if (op !== 'decide_rename' && reason.trim().length < 3) { say('Укажите причину (от 3 знаков)', false); return; }
+  if (op !== 'decide_rename' && reason.trim().length < 3) { fieldErr($('cmReason'), 'Укажите причину (от 3 знаков)'); return; }
   if (cmBusy || (ask && !confirm(ask))) return;
   const body = Object.assign({ id: cmClan, op, reason: reason.trim(), by: modName(), level: 'OWNER' }, extra || {});
   // пока запрос идёт, кнопки карточки выключены: без двойного кика и роспуска
@@ -1262,7 +1434,7 @@ async function cmOpen(id) {
   if (g !== gen.clan) return;
   cmClan = id;
   const box = $('cmCard'); box.replaceChildren();
-  if (!c) return;
+  if (!c) { failed(box, 0, () => cmOpen(id)); return; }
   const head = el('div'); head.append(el('b', '[' + c.tag + '] ' + c.name), document.createTextNode(' · уровень ' + c.level + ' · бойцов ' + c.members.length));
   box.append(head);
   if (c.disbanded) box.append(el('div', 'Распущен', 'muted'));
@@ -1333,25 +1505,30 @@ const T_STATUS = {DRAFT: 'Черновик', REGISTRATION: 'Регистраци
 const T_NEXT = {DRAFT: [['REGISTRATION', 'Открыть регистрацию']], REGISTRATION: [['LOCKED', 'Закрыть регистрацию (посев)'], ['DRAFT', 'В черновик']],
   LOCKED: [['RUNNING', 'Старт'], ['REGISTRATION', 'Вернуть регистрацию']], RUNNING: [], FINISHED: [], CANCELLED: []};
 const T_DENY = {few_teams: 'нужно хотя бы 2 полные команды', bad_status: 'на этом этапе нельзя', bad_title: 'название 1–48 знаков', next_played: 'следующий матч уже сыгран — сначала переиграйте его', bad_winner: 'победитель — одна из двух команд пары', bad_match: 'матч сейчас нельзя судить'};
-async function tCall(method, path, body) {
-  const r = await call(method, path, body);
-  const m = $('msg'); if (!r && m.textContent && T_DENY[m.textContent]) m.textContent = 'Отказ: ' + T_DENY[m.textContent];
-  return r;
-}
+// коды отказа турниров — тем же путём, что у кланов (errs в call), а не подменой текста плашки
+const tCall = (method, path, body) => call(method, path, body, T_DENY);
 async function setTourStatus(id, status) {
   if (status === 'CANCELLED' && !confirm('Отменить турнир? Это нельзя вернуть.')) return;
   if (await tCall('POST', '/api/v1/admin/tournaments/' + id + '/status', { status, by: modName() })) { say('Статус: ' + T_STATUS[status], true); loadTours(); }
 }
 async function loadTours() {
+  const ok = fresh('tours');
+  const body = $('tBody');
+  if (!body.childElementCount) loading(body, 4);
   const d = await call('GET', '/api/v1/admin/tournaments');
-  const body = $('tBody'); body.replaceChildren();
-  if (!d) return;
+  if (!ok()) return;
+  body.replaceChildren();
+  if (!d) { failed(body, 4, loadTours); return; }
   if (!d.length) { const tr = el('tr'); const td = el('td', 'Турниров нет', 'muted'); td.colSpan = 4; tr.append(td); body.append(tr); return; }
+  // статус и отмена — POST tournaments/* (tournament.manage); судья (tournament.judge) ставит только итоги матчей
+  const manage = can('tournament.manage');
   for (const t of d) {
     const tr = el('tr'); const act = el('td'); const nm = el('td');
     const a = el('a', t.title); a.href = '#'; a.onclick = e => { e.preventDefault(); openTour(t.id); }; nm.append(a);
-    for (const [to, label] of T_NEXT[t.status] || []) { const b = el('button', label, to === 'DRAFT' || to === 'REGISTRATION' && t.status === 'LOCKED' ? '' : 'acc'); b.onclick = () => setTourStatus(t.id, to); act.append(b, document.createTextNode(' ')); }
-    if (t.status !== 'FINISHED' && t.status !== 'CANCELLED') { const c = el('button', 'Отменить', 'bad'); c.onclick = () => setTourStatus(t.id, 'CANCELLED'); act.append(c); }
+    if (manage) {
+      for (const [to, label] of T_NEXT[t.status] || []) { const b = el('button', label, to === 'DRAFT' || to === 'REGISTRATION' && t.status === 'LOCKED' ? '' : 'acc'); b.onclick = () => setTourStatus(t.id, to); act.append(b, document.createTextNode(' ')); }
+      if (t.status !== 'FINISHED' && t.status !== 'CANCELLED') { const c = el('button', 'Отменить', 'bad'); c.onclick = () => setTourStatus(t.id, 'CANCELLED'); act.append(c); }
+    }
     tr.append(nm, el('td', T_STATUS[t.status] || t.status), el('td', t.teams + ' / ' + t.maxTeams), act);
     body.append(tr);
   }
@@ -1361,7 +1538,7 @@ async function openTour(id) {
   const t = await call('GET', '/api/v1/admin/tournaments/' + id);
   if (g !== gen.tour) return;
   const out = $('tOut'); out.replaceChildren();
-  if (!t) return;
+  if (!t) { failed(out, 0, () => openTour(id)); return; }
   const names = {}; for (const tm of t.teamList || []) names[tm.id] = tm.name;
   const card = el('div', null, 'card'); card.append(el('b', t.title + ' — ' + (T_STATUS[t.status] || t.status)));
   const teams = el('p', (t.teamList || []).map(tm => (tm.seed > 0 ? '#' + tm.seed + ' ' : '') + tm.name + ' (' + (tm.players || []).length + (tm.ready ? ', готова' : '') + ')').join(' · ') || 'Команд пока нет', 'muted');
@@ -1379,12 +1556,15 @@ async function openTour(id) {
     tr.append(el('td', '#' + (m.idx + 1) + ' ' + m.side + m.round), el('td', A + ' — ' + B), el('td', res), act);
     tb.append(tr);
   }
-  tbl.append(tb); card.append(tbl); out.append(card);
+  // сетка в обёртке с прокруткой: на узком экране листается вбок, а не вылезает за экран
+  const wrap = el('div', null, 'tbl'); wrap.append(tbl);
+  if (!tb.childElementCount) tableEmpty(tb, 4, 'Матчей пока нет — сетка появится после старта');
+  tbl.append(tb); card.append(wrap); out.append(card);
 }
 $('tLoad').onclick = loadTours;
 $('tCreate').onclick = async () => {
   const title = $('tTitle').value.trim();
-  if (!title) { say('Укажите название', false); return; }
+  if (!title) { fieldErr($('tTitle'), 'Укажите название'); return; }
   const start = $('tStart').value ? new Date($('tStart').value).getTime() : 0;
   const body = { title, description: $('tDesc').value.trim(), kind: $('tKind').value, format: $('tFormat').value, teamSize: Number($('tSize').value) || 5,
     maxTeams: Number($('tMax').value) || 16, map: $('tMap').value.trim(), mode: $('tMode').value, startsAt: start, by: modName() };
@@ -1430,21 +1610,31 @@ function applyPerms() {
   if (!can('punish.ban.perm')) for (const o of [...$('bDur').options]) if (o.value === '30d' || o.value === 'perm') o.remove();
   // роспуск клана по тегу — ADMIN (как op disband в clans/action)
   show($('cDisband').closest('.card'), clanLevel('ADMIN'));
+  // новый турнир — tournament.manage (судье — только итоги матчей)
+  show($('tCreate').closest('.card'), can('tournament.manage'));
+  // вид выдачи хэндлер core уточняет (GrantController): Coins/XP — grant.currency, поддержка — grant.support
+  const kindPerm = {cosmetic: 'grant.cosmetic', coins: 'grant.currency', xp: 'grant.currency', support: 'grant.support'};
+  for (const o of [...$('grKind').options]) if (kindPerm[o.value] && !can(kindPerm[o.value])) o.remove();
 }
 // Вход паролем: сессия персонала — access_token из /auth/login (её ищет verifyAdminToken в sessions; authToken —
 // другой, игровой). С 2FA: первый «Войти» шлёт код в Telegram и запоминает, чей он; второй — сразу /auth/verify-2fa
 // (повторный /auth/login выпустил бы новый код и погасил введённый)
 let pending2fa = null;
-const post = async (path, body) => (await fetch(path, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)})).json();
+// не JSON (страница ошибки, 429 без тела) — отказ с кодом ответа, а не «core недоступен»
+const post = async (path, body) => {
+  const res = await fetch(path, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+  try { return (await res.json()) || {success: false}; } catch (e) { return {success: false, error: 'Ошибка сервера: ответ ' + res.status}; }
+};
 $('lGo').onclick = async () => {
   const login = $('lLogin').value.trim(), password = $('lPass').value, code = $('l2fa');
   try {
     let r;
     if (pending2fa && pending2fa.login === login && code.value.trim()) {
       r = await post('/api/v1/auth/verify-2fa', {uuid: pending2fa.uuid, code: code.value.trim()});
-      if (!r.success) { say(r.error || 'Код не подошёл', false); code.focus(); return; }
+      if (!r.success) { fieldErr(code, r.error || 'Код не подошёл'); return; }
     } else {
-      if (!login || !password) { say('Введите логин и пароль', false); return; }
+      if (!login) { fieldErr($('lLogin'), 'Введите логин'); return; }
+      if (!password) { fieldErr($('lPass'), 'Введите пароль'); return; }
       r = await post('/api/v1/auth/login', {login, password});
       if (r.success && r.data && r.data['2fa_required']) {
         pending2fa = {login, uuid: r.data.uuid}; code.value = ''; code.style.display = '';
@@ -1455,9 +1645,14 @@ $('lGo').onclick = async () => {
     token = r.data.access_token; pending2fa = null;
     $('lPass').value = ''; code.value = ''; code.style.display = 'none';
     try { sessionStorage.setItem('pwpTok', token); } catch (e) {}
-    say('', true); start();
-  } catch (e) { say('core-service недоступен', false); }
+    say('', true); await start();
+  } catch (e) { say('core-service недоступен — проверьте связь и попробуйте ещё раз', false); }
 };
+// Enter в полях входа — «Войти»/«По ключу»; кнопки на время запроса выключены (без двойного входа и двух кодов 2FA)
+$('lGo').onclick = locked($('lGo'), $('lGo').onclick);
+$('go').onclick = locked($('go'), $('go').onclick);
+enterTo(['lLogin', 'lPass', 'l2fa'], 'lGo');
+enterTo(['tok'], 'go');
 
 // карточка игрока: следующая ступень по шаблонам и заметки персонала
 let TEMPLATES = null;
@@ -1519,10 +1714,15 @@ async function notesBlock(p) {
 let CATALOG = null;
 const catName = it => (it.names && it.names.name && (it.names.name.ru || it.names.name.en || it.names.name.uk)) || it.name || it.id;
 async function loadGrant() {
-  CATALOG = await call('GET', '/api/v1/admin/grant/catalog');
+  const ok = fresh('grant');
+  const box = $('gCat');
+  if (!CATALOG) loading(box);
+  const cat = await call('GET', '/api/v1/admin/grant/catalog');
+  if (!ok()) return;
+  CATALOG = cat;
   loadSupport();
-  const box = $('gCat'); box.replaceChildren();
-  if (!CATALOG) return;
+  box.replaceChildren();
+  if (!CATALOG) { failed(box, 0, loadGrant); return; }
   fillItems();
   const items = CATALOG.items || [];
   box.className = '';
@@ -1541,20 +1741,29 @@ function fillItems() {
   for (const x of list) { const o = el('option', x.label); o.value = x.id; sel.append(o); }
 }
 $('grKind').onchange = fillItems;
+// коды отказа выдачи (GrantController) — по-человечески
+const GRANT_ERR = {'pwp_core.staff.error.amount': 'Неверное количество (или у игрока не хватает Coins для списания)',
+  'pwp_core.staff.error.item': 'Нет такого предмета или ступени'};
 async function grant(path) {
   const kind = $('grKind').value, reason = $('gReason').value.trim(), target = $('gTarget').value.trim();
-  if (!target || !reason) { say('Нужны игрок и причина', false); return; }
+  if (!target) { fieldErr($('gTarget'), 'Укажите игрока: ник или uuid'); return; }
+  if (!reason) { fieldErr($('gReason'), 'Укажите причину — она пишется в журнал'); return; }
   const body = {kind, target, reason, item: $('gItem').value};
   if (kind === 'coins' || kind === 'xp' || kind === 'support') body.amount = Number($('gAmount').value) || 0;
+  // Coins можно списать минусом (core проверит баланс); XP и месяцы — только больше нуля
+  if (body.amount !== undefined && (kind === 'coins' ? body.amount === 0 : body.amount <= 0)) {
+    fieldErr($('gAmount'), kind === 'support' ? 'Сколько месяцев?' : kind === 'coins' ? 'Сколько Coins? (минус — списать)' : 'Сколько XP?'); return;
+  }
   const what = kind === 'support' ? supportName(body.item) + ', ' + body.amount + ' мес.' : (body.item || kind);
   if (path.endsWith('revoke') && !confirm('Забрать у ' + target + ': ' + what + '?')) return;
   try {
     const r = await fetch(path, {method: 'POST', headers: {Authorization: 'Bearer ' + token, 'Content-Type': 'application/json',
       'Idempotency-Key': 'web-grant:' + [ME.login, target, kind, body.item, body.amount || 0, Math.floor(Date.now() / 60000)].join(':').replace(/[^A-Za-z0-9._:-]/g, '_').slice(0, 120)},
       body: JSON.stringify(body)});
+    if (r.status === 401) { logout('Сессия закончилась: войдите заново', true); return; }
     if (r.status === 403) { say('Нет права на этот вид выдачи', false); return; }
-    const j = await r.json();
-    say(j.success ? (path.endsWith('revoke') ? 'Забрано' : 'Выдано') + ': ' + target : (j.error || 'Ошибка'), j.success);
+    const j = await r.json().catch(() => ({success: false, error: 'Ошибка сервера: ответ ' + r.status}));
+    say(j.success ? (path.endsWith('revoke') ? 'Забрано' : 'Выдано') + ': ' + target : (GRANT_ERR[j.error] || j.error || 'Ошибка'), j.success);
     if (j.success && kind === 'support') loadSupport();
   } catch (e) { say('core-service недоступен', false); }
 }
@@ -1566,8 +1775,10 @@ async function loadSupport() {
   const card = $('supCard');
   if (!can('grant.support')) { card.style.display = 'none'; return; }
   card.style.display = '';
+  const ok = fresh('support');
   const d = await call('GET', '/api/v1/admin/support');
-  if (!d) return;
+  if (!ok()) return;
+  if (!d) { failed($('supGoal'), 0, loadSupport); return; }
   const g = d.goal || {};
   $('supGoal').textContent = g.targetCents ? 'Месяц ' + g.month + ': €' + g.raised + ' из €' + g.target + (g.reached ? ' — цель закрыта' : '')
     + ' · поддерживают сейчас: ' + d.supporters : 'Месяц ' + g.month + ': цель не задана · поддерживают сейчас: ' + d.supporters;
@@ -1594,7 +1805,7 @@ $('supSave').onclick = async () => {
   try {
     const r = await fetch('/api/v1/admin/support/goal', {method: 'POST', headers: {Authorization: 'Bearer ' + token, 'Content-Type': 'application/json'}, body: JSON.stringify(body)});
     if (r.status === 403) { say('Нет права «Поддержка PWP»', false); return; }
-    const j = await r.json();
+    const j = await r.json().catch(() => ({success: false, error: 'Ошибка сервера: ответ ' + r.status}));
     if (!j.success) { say(SUP_ERR[j.error] || j.error || 'Ошибка', false); return; }
     say('Сбор: €' + (j.data.raisedCents / 100) + ' из €' + (j.data.targetCents / 100) + (j.data.rewarded ? ' · награда выдана ' + j.data.rewarded + ' игрокам' : ''), true);
     $('supAdd').value = '';
@@ -1607,7 +1818,7 @@ $('supFreeGo').onclick = async () => {
   try {
     const r = await fetch('/api/v1/admin/support/free', {method: 'POST', headers: {Authorization: 'Bearer ' + token, 'Content-Type': 'application/json'}, body: JSON.stringify({tier})});
     if (r.status === 403) { say('Нет права «Поддержка PWP»', false); return; }
-    const j = await r.json();
+    const j = await r.json().catch(() => ({success: false, error: 'Ошибка сервера: ответ ' + r.status}));
     if (!j.success) { say(j.error || 'Ошибка', false); return; }
     say(tier ? 'Всем всё: «' + supportName(tier) + '» — лобби подхватит за 2 мин' : 'Всем всё выключено', true);
     loadSupport();
@@ -1625,7 +1836,9 @@ $('cGo').onclick = async () => {
 // «Персонал»: смена, журнал, таблица прав
 const KIND_RU = {staff: 'действия в игре', report: 'обращения', web: 'через сайт', moderation: 'модерация'};
 async function loadStaff() {
+  const ok = fresh('staff');
   const sum = await call('GET', '/api/v1/admin/staff/summary');
+  if (!ok()) return;
   const me = $('sMe'); me.replaceChildren();
   me.append(el('div', 'Роль: ' + (ROLE_RU[ME.level] || ME.level) + ' · прав: ' + ME.perms.length));
   const day = sum && sum.last24h || {};
@@ -1639,9 +1852,13 @@ async function loadStaff() {
 }
 async function loadAudit() {
   const q = '?limit=200' + ($('sActor').value.trim() ? '&actor=' + encodeURIComponent($('sActor').value.trim()) : '') + ($('sTarget').value.trim() ? '&target=' + encodeURIComponent($('sTarget').value.trim()) : '');
+  const ok = fresh('audit');
+  const body = $('sBody');
+  loading(body, 6);
   const d = await call('GET', '/api/v1/admin/staff/audit' + q);
-  const body = $('sBody'); body.replaceChildren();
-  if (!d) return;
+  if (!ok()) return;
+  body.replaceChildren();
+  if (!d) { failed(body, 6, loadAudit); return; }
   if (!d.length) { tableEmpty(body, 6, 'Записей нет'); return; }
   for (const x of d) {
     const tr = el('tr');
@@ -1651,11 +1868,16 @@ async function loadAudit() {
   }
 }
 $('stLoad').onclick = loadAudit;
+enterTo(['sActor', 'sTarget'], 'stLoad');
 async function loadPerms() {
+  const ok = fresh('perms');
+  const body = $('sPerms');
+  if (!body.childElementCount) loading(body, 2);
   const d = await call('GET', '/api/v1/admin/staff/permissions');
-  const body = $('sPerms'); body.replaceChildren();
-  if (!d) return;
-  for (const p of d.perms) {
+  if (!ok()) return;
+  body.replaceChildren();
+  if (!d) { failed(body, 2, loadPerms); return; }
+  for (const p of d.perms || []) {
     const tr = el('tr');
     tr.append(el('td', p.id + (p.overridden ? ' (изменено)' : '')));
     const sel = el('select');
@@ -1670,6 +1892,21 @@ async function loadPerms() {
     const td = el('td'); td.append(sel); tr.append(td); body.append(tr);
   }
 }
+
+// ===== удобство форм: кнопки на время запроса выключены, Enter в поле — кнопка формы, подписи для чтеца экрана
+for (const id of ['bGo', 'gGo', 'gTake', 'cGo', 'nSave', 'sReq', 'gAdd', 'hBan', 'supSave', 'supFreeGo', 'tCreate', 'bkRun']) {
+  const b = $(id); b.onclick = locked(b, b.onclick);
+}
+enterTo(['bUuid', 'bReason'], 'bGo');
+enterTo(['sUuid', 'sReason'], 'sReq');
+enterTo(['hHwid', 'hReason'], 'hBan');
+enterTo(['cTag'], 'cDisband');
+// поле без <label> — подпись из подсказки; выпадающие списки — свои подписи
+for (const i of document.querySelectorAll('input[placeholder],textarea[placeholder]')) if (!i.hasAttribute('aria-label') && !i.closest('label')) i.setAttribute('aria-label', i.placeholder);
+const SELECT_RU = {rStatus: 'Статус жалоб', rQueue: 'Очередь', dSource: 'Источник', dVerdict: 'Вердикт', dSince: 'Период', gKind: 'Вид сигнатуры',
+  gMatch: 'Сравнение', bDur: 'Срок бана', grKind: 'Что выдать', gItem: 'Предмет', cSlot: 'Слот предмета', cRarity: 'Редкость', supFree: 'Всем всё',
+  nTag: 'Тег новости', fStatus: 'Статус', fKind: 'Баги или идеи', tKind: 'Вид турнира', tFormat: 'Формат', tMode: 'Режим'};
+for (const [id, label] of Object.entries(SELECT_RU)) if ($(id)) $(id).setAttribute('aria-label', label);
 </script>
 </body>
 </html>

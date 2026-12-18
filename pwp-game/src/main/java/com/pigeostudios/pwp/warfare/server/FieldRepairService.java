@@ -22,6 +22,11 @@ public final class FieldRepairService {
             v.heal(amount);
             return;
         }
+        // остов не чинят (docs/rules/vehicles.md): ключ поднимал ему здоровье, хотя потеря уже учтена и метки нет
+        if (com.pigeostudios.pwp.warfare.events.VehicleLossEvents.isWreck(v)) {
+            if (shooter instanceof ServerPlayer p) PlayerFeedback.deny(p, "pwpwarfare.vehicle_menu.error.wreck");
+            return;
+        }
         String category = category(level, v);
         float allowed = FieldRepair.allowed(category, v.getHealth(), v.getMaxHealth(), amount);
         if (allowed > 0) v.heal(allowed);

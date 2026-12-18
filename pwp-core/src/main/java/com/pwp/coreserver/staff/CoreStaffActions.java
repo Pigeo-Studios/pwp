@@ -357,12 +357,18 @@ public final class CoreStaffActions {
                 .handle(ctx -> grant(ctx, true)));
 
         // «Передать выше» (номер — из очереди «Обращения»): на ступень выше исполнителя, с причиной; тот же путь core,
-        // что у кнопки сайта (TicketClaim)
+        // что у кнопки сайта (TicketClaim); «force» — дело ведёт другой: передать всё равно (F6 спрашивает
+        // подтверждение, как сайт), в команде флажок можно не писать
         StaffActions.register(StaffAction.builder("ticket_escalate", StaffPerm.TICKETS_ESCALATE)
                 .field(StaffField.number("ticket", 1, Long.MAX_VALUE / 2))
+                .field(StaffField.flag("force"))
                 .reason(false)
                 .handle(ctx -> CoreApi.escalateReport(
-                                ctx.number("ticket"), ctx.actorName(), ctx.actorLevel(), ctx.text("reason", ""))
+                                ctx.number("ticket"),
+                                ctx.actorName(),
+                                ctx.actorLevel(),
+                                ctx.text("reason", ""),
+                                StaffField.on(ctx.str("force")))
                         .thenApply(r -> {
                             String rule = CoreApi.ticketError(r);
                             return rule != null ? rule : coreError(r);

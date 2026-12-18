@@ -487,9 +487,16 @@ public final class CoreApi {
      */
     public static CompletableFuture<JsonObject> escalateReport(
             long id, String by, com.pwp.api.security.AccessLevel level, String reason) {
+        return escalateReport(id, by, level, reason, false);
+    }
+
+    /** То же; {@code force} — передать дело, которое ведёт другой (явно, как «Перехватить»; core пишет это в журнал). */
+    public static CompletableFuture<JsonObject> escalateReport(
+            long id, String by, com.pwp.api.security.AccessLevel level, String reason, boolean force) {
         JsonObject o = reportAction(java.util.List.of(id), by);
         o.addProperty("level", level.name());
         o.addProperty("reason", reason);
+        if (force) o.addProperty("force", true);
         return post("/api/v1/admin/reports/escalate", o);
     }
 
@@ -623,9 +630,16 @@ public final class CoreApi {
      */
     public static CompletableFuture<JsonObject> claimReports(
             Collection<Long> ids, String by, com.pwp.api.security.AccessLevel level, boolean release) {
+        return claimReports(ids, by, level, release, false);
+    }
+
+    /** То же; {@code force} — «Перехватить» чужое взятое (как кнопка сайта; core пишет перехват в журнал). */
+    public static CompletableFuture<JsonObject> claimReports(
+            Collection<Long> ids, String by, com.pwp.api.security.AccessLevel level, boolean release, boolean force) {
         JsonObject o = reportAction(ids, by);
         o.addProperty("level", level.name());
         o.addProperty("release", release);
+        if (force) o.addProperty("force", true);
         return post("/api/v1/admin/reports/claim", o);
     }
 

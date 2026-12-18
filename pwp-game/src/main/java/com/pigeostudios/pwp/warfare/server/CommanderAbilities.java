@@ -318,6 +318,20 @@ public final class CommanderAbilities {
             if (o.getTeam() != null && o.getTeam().getName().equalsIgnoreCase(team)) o.sendSystemMessage(msg);
         }
         LOG.info("Командир {} ({}) применил {} в {}", p.getGameProfile().getName(), team, a, kp);
+        // свои под ударом: на карте прицел уже показал число; здесь — и для подтверждения запроса лидера без прицела
+        if (a == CommanderRules.Ability.ARTILLERY || a == CommanderRules.Ability.CAS) {
+            int own = 0;
+            for (ServerPlayer o : level.players()) {
+                if (o.isSpectator()
+                        || o.getTeam() == null
+                        || !o.getTeam().getName().equalsIgnoreCase(team)) continue;
+                boolean in = art != null && a == CommanderRules.Ability.ARTILLERY
+                        ? art.contains(o.getX(), o.getZ(), ArtilleryPlan.DANGER_MARGIN)
+                        : CommanderRules.nearAny(targets, CommanderRules.CAS_DANGER_RADIUS, o.getX(), o.getZ());
+                if (in) own++;
+            }
+            if (own > 0) PlayerFeedback.deny(p, "pwpwarfare.cmd.strike_friendlies", own);
+        }
     }
 
     private static void onTick(TickEvent.ServerTickEvent e) {

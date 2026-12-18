@@ -342,6 +342,17 @@ public class PacketRadioAction {
             ServerPlayer player, ServerLevel level, String team, WarfareWorldData.Squad squad, WarfareWorldData data) {
         BlockPos pos = player.blockPosition();
 
+        // как в Squad: в защищённой зоне мейна (своего и вражеского) ралли нет — иначе ралли на краю вражеского мейна
+        // давало спавн вплотную к нему (выбежать за 10 с отсчёта), а в своём — бесполезный второй мейн
+        if (!player.isCreative()) {
+            for (WarfareWorldData.MainProtectionZone z : data.structures.mainZones) {
+                if (z.isInside(Vec3.atBottomCenterOf(pos))) {
+                    PlayerFeedback.deny(player, "pwpwarfare.msg.radio.rally_in_main");
+                    return false;
+                }
+            }
+        }
+
         // малые режимы («Плацдарм»: точки в ~250 блоках) — ралли ближе к точкам (SmallModeRules)
         int minRally = com.pigeostudios.pwp.warfare.match.SmallModeRules.minRallyPointDistance(
                 data.match.gameMode, WarfareConfig.MIN_RALLY_POINT_DISTANCE.get());
@@ -361,7 +372,10 @@ public class PacketRadioAction {
         AABB enemyBox = new AABB(pos).inflate(checkRadius);
 
         for (ServerPlayer p : level.getEntitiesOfClass(ServerPlayer.class, enemyBox)) {
+            // мёртвый и раненый враг ралли не блокируют — как у уже стоящего ралли (GameLogicEvents.getEnemyCount)
             if (!p.isSpectator()
+                    && p.isAlive()
+                    && !com.pigeostudios.pwp.warfare.util.Downed.is(p)
                     && p.getTeam() != null
                     && !p.getTeam().getName().equalsIgnoreCase(team)) {
                 PlayerFeedback.deny(player, "pwpwarfare.msg.radio.enemies_near");

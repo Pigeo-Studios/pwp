@@ -16,14 +16,17 @@ public class PlayerController {
 
     public PlayerController(Javalin app, CoreApplication.Config config) {
         app.post("/api/v1/player/load", ctx -> {
-            String uuid = ctx.bodyAsClass(LoadRequest.class).uuid;
+            LoadRequest load = ctx.bodyAsClass(LoadRequest.class);
+            String uuid = load == null ? null : load.uuid;
+            // коды по смыслу (400 ввод, 404 нет игрока); сайт, боты и лаунчер этот путь не зовут, мод читает 4xx как
+            // success:false с тем же текстом
             if (uuid == null) {
-                ctx.json(ApiResponse.error("uuid is required"));
+                ctx.status(400).json(ApiResponse.error("uuid is required"));
                 return;
             }
             Player player = PlayerRepository.findByUuid(uuid);
             if (player == null) {
-                ctx.json(ApiResponse.error("player not found"));
+                ctx.status(404).json(ApiResponse.error("player not found"));
                 return;
             }
             PlayerStats stats = PlayerRepository.getStats(uuid);
@@ -51,8 +54,8 @@ public class PlayerController {
 
         app.post("/api/v1/player/create", ctx -> {
             CreateRequest req = ctx.bodyAsClass(CreateRequest.class);
-            if (req.uuid == null || req.nickname == null) {
-                ctx.json(ApiResponse.error("uuid and nickname are required"));
+            if (req == null || req.uuid == null || req.nickname == null) {
+                ctx.status(400).json(ApiResponse.error("uuid and nickname are required"));
                 return;
             }
             PlayerRepository.createOrUpdate(req.uuid, req.nickname);
@@ -61,8 +64,8 @@ public class PlayerController {
 
         app.post("/api/v1/player/save", ctx -> {
             SaveRequest req = ctx.bodyAsClass(SaveRequest.class);
-            if (req.uuid == null || req.stats == null) {
-                ctx.json(ApiResponse.error("uuid and stats are required"));
+            if (req == null || req.uuid == null || req.stats == null) {
+                ctx.status(400).json(ApiResponse.error("uuid and stats are required"));
                 return;
             }
             PlayerRepository.updateStats(req.uuid, req.stats);

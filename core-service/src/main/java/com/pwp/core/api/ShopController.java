@@ -18,12 +18,14 @@ public class ShopController {
             BuyRequest req = ctx.bodyAsClass(BuyRequest.class);
             if (req == null || req.uuid == null || req.skinId == null
                     || !req.uuid.matches("[0-9a-fA-F-]{32,36}") || !req.skinId.matches("[A-Za-z0-9_.:/-]{1,128}")) {
-                ctx.json(ApiResponse.error("bad request"));
+                ctx.status(400).json(ApiResponse.error("bad request"));
                 return;
             }
             ShopRepository.BuyResult r = ShopRepository.buyWithCoins(req.uuid, req.skinId);
             if (r.error != null) {
-                ctx.json(ApiResponse.error(r.error));
+                // нет товара — 404, остальное (уже есть, не за Coins, не хватает) — 409; мод читает текст отказа 4xx
+                // из поля error, как и раньше при 200
+                ctx.status("item not found".equals(r.error) ? 404 : 409).json(ApiResponse.error(r.error));
                 return;
             }
             com.pwp.core.db.LogRepository.log(req.uuid, "SHOP_BUY", 0,

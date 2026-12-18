@@ -353,15 +353,20 @@ public final class ReportData {
         });
     }
 
-    /** Взять дело в работу ({@code take}) или отпустить. */
-    public record Claim(List<Long> ids, boolean take) implements Net.C2S {
+    /**
+     * Взять дело в работу ({@code take}) или отпустить; {@code force} — «Перехватить» чужое взятое (клиент спросил
+     * подтверждение; правила — core {@code TicketClaim}, перехват пишется в журнал core). Право то же — tickets.reply,
+     * как у кнопки сайта.
+     */
+    public record Claim(List<Long> ids, boolean take, boolean force) implements Net.C2S {
         public static void encode(Claim m, FriendlyByteBuf b) {
             writeIds(b, m.ids);
             b.writeBoolean(m.take);
+            b.writeBoolean(m.force);
         }
 
         public static Claim decode(FriendlyByteBuf b) {
-            return new Claim(readIds(b), b.readBoolean());
+            return new Claim(readIds(b), b.readBoolean(), b.readBoolean());
         }
 
         @Override
@@ -376,9 +381,9 @@ public final class ReportData {
                     sender,
                     ACTION_CLAIM,
                     StaffPerm.TICKETS_REPLY,
-                    ids + (take ? " take" : " release"),
+                    ids + (take ? " take" : " release") + (force ? " force" : ""),
                     REPORTS_TYPE,
-                    () -> CoreApi.claimReports(ids, by, PwpPermissions.level(sender), !take));
+                    () -> CoreApi.claimReports(ids, by, PwpPermissions.level(sender), !take, force));
         }
     }
 

@@ -411,6 +411,7 @@ public class StaffTab implements AdminTab {
                     str(p, "reason"));
             f.text(() -> line, () -> PWPTheme.Text.BODY);
         }
+        appendLocal(f);
         JsonArray notes = card.has("notes") ? card.getAsJsonArray("notes") : new JsonArray();
         f.section(Component.translatable("pwp_core.staff.card.notes", notes.size()));
         for (int i = 0; i < Math.min(NOTES_MAX, notes.size()); i++) {
@@ -425,6 +426,38 @@ public class StaffTab implements AdminTab {
         appendLinked(f, c);
         appendActions(f, true, here);
         return f.build(r);
+    }
+
+    /**
+     * «На этом сервере»: что персонал уже сделал с игроком в этом матче/лобби (журнал сервера в памяти, право
+     * staff.audit — без него сервер блок не присылает). Двое модераторов не накажут дважды за одно и то же.
+     */
+    private void appendLocal(AdminForm f) {
+        if (!card.has("local") || !card.get("local").isJsonArray()) return;
+        JsonArray local = card.getAsJsonArray("local");
+        f.section(Component.translatable("pwp_core.staff.card.local", local.size()));
+        if (local.isEmpty()) {
+            f.text(() -> Component.translatable("pwp_core.staff.card.local_none"), () -> PWPTheme.Text.MUTED);
+            return;
+        }
+        for (JsonElement e : local) {
+            JsonObject o = e.getAsJsonObject();
+            String action = str(o, "action");
+            // действие реестра — его подписью, прочее (пакеты панели, команды) — как в журнале
+            Component what = action.startsWith("staff.")
+                    ? Component.translatableWithFallback(
+                            "pwp_core.staff.action." + action.substring("staff.".length()), action)
+                    : Component.literal(action);
+            String details = str(o, "details");
+            int sp = details.indexOf(' ');
+            Component line = Component.translatable(
+                    "pwp_core.staff.card.local_line",
+                    date(o.has("at") ? o.get("at").getAsLong() : 0),
+                    str(o, "actor"),
+                    what,
+                    sp < 0 ? "" : details.substring(sp + 1));
+            f.paragraph(() -> line, () -> PWPTheme.Text.BODY);
+        }
     }
 
     /**
@@ -595,7 +628,10 @@ public class StaffTab implements AdminTab {
         inputs.clear();
         for (FieldSpec fs : a.fields()) {
             String v = pre.getOrDefault(fs.name(), "");
-            if (v.isEmpty() && !fs.optional() && !fs.options().isEmpty())
+            // выбор — первым вариантом; у необязательного выбора (флажок «нет/да») тоже, иначе кнопка без подписи
+            if (v.isEmpty()
+                    && !fs.options().isEmpty()
+                    && (!fs.optional() || fs.type().equals("CHOICE")))
                 v = fs.options().get(0);
             values.put(fs.name(), v);
         }
@@ -921,6 +957,17 @@ public class StaffTab implements AdminTab {
             notes.add(n);
         }
         card.add("notes", notes);
+        // «На этом сервере» — журнал сервера по цели (StaffData.CARD, staff.audit)
+        JsonArray local = new JsonArray();
+        if (!empty) {
+            JsonObject l = new JsonObject();
+            l.addProperty("at", now - 240_000L);
+            l.addProperty("actor", "Kate_Mod");
+            l.addProperty("action", "staff.warn");
+            l.addProperty("details", "Griefer_1 template=teamkill reason=Тимкилл на мейне");
+            local.add(l);
+        }
+        card.add("local", local);
         o.add("card", card);
         JsonArray on = new JsonArray();
         for (String n : new String[] {"Alex_Sniper_Long", "Griefer_1", "Ivan", "Kate", "ModerMax", "Steve"}) on.add(n);

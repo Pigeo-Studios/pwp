@@ -65,6 +65,27 @@ public record StaffField(String name, Type type, long min, long max, List<String
         return new StaffField(name, Type.CHOICE, 0, 0, options, false);
     }
 
+    /**
+     * Флажок «да/нет» (необязательный выбор {@code no|yes}): в форме — переключатель (по умолчанию «нет»), в команде
+     * его можно пропустить — слово не из вариантов уходит следующему полю ({@code StaffCommands.parse}).
+     */
+    public static StaffField flag(String name) {
+        return new StaffField(name, Type.CHOICE, 0, 0, List.of("no", "yes"), true);
+    }
+
+    /**
+     * В команде слово {@code token} не для этого поля — поле пропускается, слово уходит следующему: только у
+     * необязательного выбора (флажок), иначе порядок полей строгий.
+     */
+    public boolean skips(String token) {
+        return optional && type == Type.CHOICE && !options.contains(token == null ? "" : token);
+    }
+
+    /** Флажок включён (значение поля {@link #flag}). */
+    public static boolean on(String raw) {
+        return "yes".equals(raw == null ? "" : raw.trim());
+    }
+
     public static StaffField template(String name) {
         return new StaffField(name, Type.TEMPLATE, 0, 0, null, true);
     }

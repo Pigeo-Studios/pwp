@@ -50,7 +50,7 @@ public final class StaffRoutes {
             lvl("POST logout", AccessLevel.HELPER),
             lvl("GET staff/(permissions|templates|summary)", AccessLevel.HELPER),
             r("POST staff/permissions", StaffPerm.STAFF_PERMS),
-            r("GET (staff/audit|audit|logs)", StaffPerm.STAFF_AUDIT),
+            r("GET (staff/audit|logs)", StaffPerm.STAFF_AUDIT),
             // игроки: поиск, карточка, история, заметки, предупреждение
             r("POST find-user", StaffPerm.PLAYER_CARD),
             r("GET (players|player/[^/]+/(card|punishments|notes|suggest))", StaffPerm.PLAYER_CARD),

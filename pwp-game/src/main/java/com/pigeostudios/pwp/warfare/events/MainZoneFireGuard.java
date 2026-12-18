@@ -123,6 +123,19 @@ public class MainZoneFireGuard {
         }
     }
 
+    // Ближний бой (нож, удар рукой/прикладом): как в Squad, оружие в мейне не работает — вражеский диверсант за 10 с
+    // отсчёта зоны резал бойцов в их мейне ножом. Только прямой удар (источник = сам игрок): мины, C4 и пули, чей
+    // хозяин сейчас в мейне, бьют как прежде (выстрелы из мейна закрыты onGunShoot/onEntityJoin)
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void onMeleeInMain(net.minecraftforge.event.entity.living.LivingAttackEvent event) {
+        if (!(event.getEntity() instanceof Player)) return;
+        if (!(event.getSource().getDirectEntity() instanceof ServerPlayer attacker)) return;
+        if (event.getSource().getEntity() != attacker || attacker == event.getEntity()) return;
+        if (!WarfareData.of(attacker).getBoolean(ZONE_STATE_TAG)) return;
+        event.setCanceled(true);
+        notifyBlocked(attacker);
+    }
+
     // Летящий боеприпас: все снаряды SBW и аддонов (FCP/VVP/DragonRise наследуют
     // базовые классы) + все снаряды pointblank (FCL-трубы). Не летящие предметы
     // (C4/Claymore/мины) не входят — это установка, а не стрельба.
@@ -166,6 +179,17 @@ public class MainZoneFireGuard {
     // При входе на сервер сразу отправляем актуальное состояние зоны
     @SubscribeEvent
     public static void onPlayerLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            boolean in = isInMainZone(player);
+            WarfareData.of(player).putBoolean(ZONE_STATE_TAG, in);
+            PacketHandler.INSTANCE.send(PacketDistributor.PLAYER.with(() -> player), new PacketMainZoneState(in));
+        }
+    }
+
+    // Возрождение: флаг зоны смерть сбрасывает (PlayerCloneRules), а тикер пересчитает лишь через ≤10 тиков —
+    // возродившийся в мейне успевал выстрелить или бросить гранату. Пересчитать сразу, как при входе
+    @SubscribeEvent
+    public static void onPlayerRespawn(PlayerEvent.PlayerRespawnEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             boolean in = isInMainZone(player);
             WarfareData.of(player).putBoolean(ZONE_STATE_TAG, in);

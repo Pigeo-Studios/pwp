@@ -68,7 +68,11 @@ public class PacketVehicleDriveRequest {
         }
 
         String vType = WarfareData.of(vehicle).getString(WarfareKeys.VEHICLE_TYPE);
-        if (!com.pigeostudios.pwp.warfare.vehicles.CrewRules.isSpecialist(vType)) return;
+        if (!com.pigeostudios.pwp.warfare.vehicles.CrewRules.isSpecialist(vType)) {
+            // не машина специалиста — разрешение лидера не нужно (раньше запрос молча пропадал)
+            PlayerFeedback.info(player, "pwpwarfare.msg.drive.not_needed");
+            return;
+        }
 
         String pKit = com.pigeostudios.pwp.warfare.events.KitUtil.getEffectiveKit(player);
         if (!com.pigeostudios.pwp.warfare.vehicles.CrewRules.hasCorrectKit(vType, pKit)) {

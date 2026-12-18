@@ -38,10 +38,13 @@ public final class ReviveFeedback {
     }
 
     public static void progress(ServerPlayer reviver, ServerPlayer target, int percent) {
+        // пока идёт подъём, кровь раненого стоит (как в Squad) — любой способ подъёма шлёт этот шаг
+        com.pigeostudios.pwp.warfare.events.DownedHandler.noteReviveStep(reviver, target);
         send(reviver, new Packet(reviver.getId(), target.getId(), percent));
     }
 
     public static void stop(ServerPlayer reviver) {
+        com.pigeostudios.pwp.warfare.events.DownedHandler.noteReviveStopped(reviver);
         send(reviver, new Packet(reviver.getId(), 0, -1));
     }
 

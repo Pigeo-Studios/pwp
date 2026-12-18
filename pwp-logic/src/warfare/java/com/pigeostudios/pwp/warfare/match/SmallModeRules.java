@@ -35,8 +35,17 @@ public final class SmallModeRules {
 
     /** Ожидание старта матча: в малом режиме — не дольше {@link #SMALL_WAITING_SECONDS}. */
     public static int waitingSeconds(String modeId, int configured) {
-        int c = Math.max(0, configured);
-        return GameModes.isSmall(modeId) ? Math.min(c, SMALL_WAITING_SECONDS) : c;
+        return waitingSeconds(modeId, configured, SMALL_WAITING_SECONDS);
+    }
+
+    /**
+     * Время предстарта по размеру слоя, как в Squad ({@code PrepTimeStandard} / {@code PrepTimeSmallScale}): обычный
+     * слой — {@code standard}, малый ({@link GameModes#isSmall}) — {@code smallScale}, но не дольше обычного (админ
+     * укоротил ожидание для проверки — малый не ждёт дольше). Отрицательное — 0.
+     */
+    public static int waitingSeconds(String modeId, int standard, int smallScale) {
+        int s = Math.max(0, standard);
+        return GameModes.isSmall(modeId) ? Math.min(s, Math.max(0, smallScale)) : s;
     }
 
     /**

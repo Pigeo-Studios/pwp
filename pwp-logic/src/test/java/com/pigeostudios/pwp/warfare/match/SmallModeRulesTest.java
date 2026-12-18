@@ -20,6 +20,24 @@ class SmallModeRulesTest {
     }
 
     @Test
+    void prepTimeBySizeOfLayer() {
+        // как в Squad: PrepTimeStandard / PrepTimeSmallScale — свои настройки
+        assertEquals(300, SmallModeRules.waitingSeconds("aas", 300, 60));
+        assertEquals(300, SmallModeRules.waitingSeconds("raas", 300, 60));
+        assertEquals(60, SmallModeRules.waitingSeconds("micro", 300, 60));
+        assertEquals(60, SmallModeRules.waitingSeconds("warmup", 300, 60));
+        assertEquals(120, SmallModeRules.waitingSeconds("micro", 300, 120));
+        // малый не ждёт дольше обычного (админ укоротил ожидание для проверки)
+        assertEquals(30, SmallModeRules.waitingSeconds("micro", 30, 90));
+        assertEquals(0, SmallModeRules.waitingSeconds("micro", 300, -1));
+        assertEquals(0, SmallModeRules.waitingSeconds("aas", -1, 90));
+        // старая форма — малый по умолчанию SMALL_WAITING_SECONDS
+        assertEquals(
+                SmallModeRules.waitingSeconds("micro", 300, SmallModeRules.SMALL_WAITING_SECONDS),
+                SmallModeRules.waitingSeconds("micro", 300));
+    }
+
+    @Test
     void fobWithoutTruckOnlyWithoutLogistics() {
         // как в Squad: есть грузовик снабжения — радио у грузовика, ФОБ с нуля (в любом режиме, и в «Плацдарме»)
         assertTrue(SmallModeRules.fobNeedsLogistics(true, true));

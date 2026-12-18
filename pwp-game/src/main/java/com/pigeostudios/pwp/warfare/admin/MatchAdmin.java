@@ -362,6 +362,30 @@ public final class MatchAdmin {
         return null;
     }
 
+    static final String ERR_NO_VOTE = E + "no_vote";
+
+    /**
+     * Голосование «готовы» за старт (как {@code /pwpwarfare votestart true|false}): включить — таймер из конфига,
+     * голоса и готовность команд с нуля; во время боя и отсчёта — отказ с причиной; выключить — только идущее.
+     */
+    public static String setStartVote(ServerLevel level, boolean active) {
+        WarfareWorldData data = WarfareWorldData.get(level);
+        if (active) {
+            if (data.match.isGameStarted) return ERR_ALREADY_STARTED;
+            if (data.match.countdownActive) return ERR_COUNTDOWN;
+            data.match.voteActive = true;
+            data.match.voteTimer = WarfareConfig.VOTE_AUTO_START_TIME.get() * 60;
+            data.match.votes.clear();
+            data.match.blueReady = false;
+            data.match.redReady = false;
+        } else {
+            if (!data.match.voteActive) return ERR_NO_VOTE;
+            data.match.voteActive = false;
+        }
+        sync(level, data);
+        return null;
+    }
+
     /** Продлить ожидание на {@link #EXTEND_SECONDS} (не выше {@code AdminInput.WAITING_MAX}). */
     public static String extendWaiting(ServerLevel level) {
         WarfareWorldData data = WarfareWorldData.get(level);
@@ -461,6 +485,8 @@ public final class MatchAdmin {
         o.addProperty("timer", Math.max(0, timer));
         o.addProperty("paused", m.isPaused);
         o.addProperty("waiting", m.waitingActive);
+        // идёт голосование «готовы» за старт — кнопка вкладки «Матч» «Остановить голосование»
+        o.addProperty("vote", m.voteActive);
         o.addProperty("mode", m.gameMode == null ? AdminInput.MODE_AAS : m.gameMode);
         o.addProperty("defender", m.invasionDefender == null ? "RED" : m.invasionDefender);
         o.addProperty("blueFaction", m.blueFaction);
