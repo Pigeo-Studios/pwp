@@ -44,6 +44,11 @@ public final class DroneCompat {
         return "NO_MONITOR";
     }
 
+    /** Оператор сейчас управляет дроном через монитор (не просто держит его привязанным). */
+    public static boolean isPiloted(Entity drone) {
+        return drone instanceof ru.lavafrai.uncomplicatedfpv.entity.AddonDroneEntity addon && addon.isBeingPiloted();
+    }
+
     /** Принудительный обрыв связи: монитор дисконнектится, дрон в fail-safe. */
     public static void forceSignalLoss(Entity drone) {
         if (drone instanceof ru.lavafrai.uncomplicatedfpv.entity.AddonDroneEntity addon) {

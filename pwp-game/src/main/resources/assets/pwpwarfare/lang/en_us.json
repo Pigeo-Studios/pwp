@@ -1174,6 +1174,7 @@
     "pwpwarfare.msg.drone.captured": "Trophy: enemy drone",
     "pwpwarfare.msg.drone.captured_by_enemy": "The enemy took your drone",
     "pwpwarfare.msg.drone.capture_linked": "The enemy drone is still linked — can't take it",
+    "pwpwarfare.msg.drone.old_retired": "Your old landed drone was retired for the new one",
     "pwpwarfare.msg.item.drop_disabled": "Can't drop items in a match",
     "pwpwarfare.msg.item.drop_heavy": "You can't drop heavy ammo during combat!",
     "pwpwarfare.msg.vehicle.crew_kit_required": "You need the Mechanic/Pilot role",

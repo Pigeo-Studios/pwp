@@ -117,6 +117,7 @@ public final class PlayerAdminPackets {
         d.remove(WarfareKeys.NEXT_SUPPLY_TIME);
         d.remove(WarfareKeys.LAST_RESPAWN_COMMAND);
         d.remove(WarfareKeys.DRONE_DEPLOY_CD);
+        d.remove(WarfareKeys.DRONE_DEPLOY_CD_MAVIC);
         notifyTarget(t, "pwpwarfare.admin.player.cooldowns_reset_you");
         return null;
     }

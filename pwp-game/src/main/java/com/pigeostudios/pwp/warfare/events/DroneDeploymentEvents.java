@@ -74,7 +74,6 @@ public class DroneDeploymentEvents {
     private static final WarfareKey<Double> P_DEPLOY_Y = WarfareKeys.DRONE_DEPLOY_Y;
     private static final WarfareKey<Double> P_DEPLOY_Z = WarfareKeys.DRONE_DEPLOY_Z;
     private static final WarfareKey<Integer> P_DEPLOY_ENTITY = WarfareKeys.DRONE_DEPLOY_ENTITY;
-    private static final WarfareKey<Long> P_CD_UNTIL = WarfareKeys.DRONE_DEPLOY_CD;
     // Канал перезарядки мавика дрон-подсумком
     private static final WarfareKey<String> P_RELOAD_TYPE = WarfareKeys.DRONE_RELOAD_TYPE;
     private static final WarfareKey<Long> P_RELOAD_START = WarfareKeys.DRONE_RELOAD_START;
@@ -169,7 +168,9 @@ public class DroneDeploymentEvents {
         // ВАЖНО: это НЕ тот же gameTime, что в P_DEPLOY_START — прогресс деплоя
         // считает elapsed от серверного tickCount (сессионно, чистится при логине).
         long now = GameClock.worldTicks(level);
-        long cdUntil = WarfareData.of(player).getLong(P_CD_UNTIL);
+        // Кулдаун у FPV и Mavic свой (раньше общий: поставил Mavic — FPV ждёт 45 с)
+        WarfareKey<Long> cdKey = cooldownKey(droneId);
+        long cdUntil = WarfareData.of(player).getLong(cdKey);
         if (!player.isCreative() && now < cdUntil) {
             long sec = (cdUntil - now) / 20L;
             player.displayClientMessage(
@@ -188,12 +189,32 @@ public class DroneDeploymentEvents {
         int activeType = 0;
         String ownerUuid = player.getStringUUID();
         String deployType = droneId;
+        // Свой старый дрон, что просто лежит на земле (не летит, им не управляют), — на лимите не мешает новому:
+        // раньше забытый где-то FPV держал лимит «1 на тип», и поставить новый было нельзя, пока не дойдёшь до старого.
+        Entity spareSameType = null;
+        Entity spareAny = null;
         for (Entity e : level.getEntities().getAll()) {
             if (!WarfareData.of(e).contains(E_OWNER)) continue;
             if (!ownerUuid.equals(WarfareData.of(e).getString(E_OWNER))) continue;
             activeTotal++;
             ResourceLocation eid = ForgeRegistries.ENTITY_TYPES.getKey(e.getType());
-            if (eid != null && eid.toString().equals(deployType)) activeType++;
+            boolean sameType = eid != null && eid.toString().equals(deployType);
+            if (sameType) activeType++;
+            boolean spare = e.onGround()
+                    && !WarfareData.of(e).getBoolean(E_DEPLOYING)
+                    && !com.pigeostudios.pwp.warfare.util.DroneCompat.isPiloted(e);
+            if (spare && sameType && spareSameType == null) spareSameType = e;
+            if (spare && spareAny == null) spareAny = e;
+        }
+        if (activeType >= WarfareConfig.DRONE_MAX_ACTIVE_PER_TYPE.get() && spareSameType != null) {
+            retireDrone(player, spareSameType);
+            activeType--;
+            activeTotal--;
+            if (spareAny == spareSameType) spareAny = null;
+        }
+        if (activeTotal >= WarfareConfig.DRONE_MAX_ACTIVE_PER_PLAYER.get() && spareAny != null) {
+            retireDrone(player, spareAny);
+            activeTotal--;
         }
         if (activeTotal >= WarfareConfig.DRONE_MAX_ACTIVE_PER_PLAYER.get()) {
             player.displayClientMessage(
@@ -253,7 +274,7 @@ public class DroneDeploymentEvents {
 
         // Кулдаун СЧИТАЕТСЯ ОТ СТАРТА установки (потеря дрона его не продлевает).
         if (!player.isCreative()) {
-            WarfareData.of(player).putLong(P_CD_UNTIL, now + WarfareConfig.DRONE_DEPLOY_CD_TICKS.get());
+            WarfareData.of(player).putLong(cdKey, now + WarfareConfig.DRONE_DEPLOY_CD_TICKS.get());
         }
 
         level.playSound(null, x, y, z, sound("pwpwarfare:drone_deploy_start"), SoundSource.PLAYERS, 1.0F, 1.0F);
@@ -342,6 +363,23 @@ public class DroneDeploymentEvents {
         if (elapsed >= total) {
             completeDeploy(player, drone, deployType, tick);
         }
+    }
+
+    /** Списать свой старый дрон на земле ради нового (на лимите): мониторы отвязываются, дрон исчезает. */
+    private static void retireDrone(ServerPlayer player, Entity drone) {
+        com.pigeostudios.pwp.warfare.util.DroneCompat.forceSignalLoss(drone);
+        drone.remove(Entity.RemovalReason.DISCARDED);
+        player.displayClientMessage(
+                net.minecraft.network.chat.Component.translatable("pwpwarfare.msg.drone.old_retired")
+                        .withStyle(net.minecraft.ChatFormatting.YELLOW),
+                false);
+    }
+
+    /** Ключ кулдауна по типу: FPV — свой, оба Mavic — общий. */
+    private static WarfareKey<Long> cooldownKey(String droneId) {
+        return "uncomplicatedfpv:fpv_drone".equals(droneId)
+                ? WarfareKeys.DRONE_DEPLOY_CD
+                : WarfareKeys.DRONE_DEPLOY_CD_MAVIC;
     }
 
     private static void cancelDeploy(

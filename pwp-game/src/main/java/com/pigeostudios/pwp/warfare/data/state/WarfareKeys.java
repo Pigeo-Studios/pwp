@@ -96,6 +96,9 @@ public final class WarfareKeys {
     public static final WarfareKey<Double> DRONE_DEPLOY_Z = reg(WarfareKey.doubleKey(PREFIX + "DroneDeployZ"));
     public static final WarfareKey<Integer> DRONE_DEPLOY_ENTITY = reg(WarfareKey.integer(PREFIX + "DroneDeployEntity"));
     public static final WarfareKey<Long> DRONE_DEPLOY_CD = reg(WarfareKey.longKey(PREFIX + "DroneDeployCd"));
+    /** Кулдаун установки Mavic — свой: поставил разведчика, ударный FPV не ждёт его кулдауна (FPV — {@link #DRONE_DEPLOY_CD}). */
+    public static final WarfareKey<Long> DRONE_DEPLOY_CD_MAVIC = reg(WarfareKey.longKey(PREFIX + "DroneDeployCdMavic"));
+
     public static final WarfareKey<String> DRONE_RELOAD_TYPE = reg(WarfareKey.string(PREFIX + "DroneReloadType"));
     public static final WarfareKey<Long> DRONE_RELOAD_START = reg(WarfareKey.longKey(PREFIX + "DroneReloadStart"));
     public static final WarfareKey<Double> DRONE_RELOAD_X = reg(WarfareKey.doubleKey(PREFIX + "DroneReloadX"));

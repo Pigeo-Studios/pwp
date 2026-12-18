@@ -1174,6 +1174,7 @@
     "pwpwarfare.msg.drone.captured": "Трофей: дрон противника",
     "pwpwarfare.msg.drone.captured_by_enemy": "Противник забрав ваш дрон",
     "pwpwarfare.msg.drone.capture_linked": "Дрон противника ще на зв'язку — не забрати",
+    "pwpwarfare.msg.drone.old_retired": "Старий дрон на землі списано — ставимо новий",
     "pwpwarfare.msg.item.drop_disabled": "У матчі предмети не викинути",
     "pwpwarfare.msg.item.drop_heavy": "Не можна викидати важкий БК під час бою!",
     "pwpwarfare.msg.vehicle.crew_kit_required": "Вам потрібна роль Механік/Пілот",

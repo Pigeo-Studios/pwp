@@ -42,7 +42,8 @@ public final class FeedLossEffect implements IGuiOverlay {
     @NotNull
     public static final FeedLossEffect INSTANCE = new FeedLossEffect();
 
-    private enum Style {
+    /** Вид картинки: аналоговые очки FPV или цифровой канал DJI. */
+    public enum Style {
         ANALOG,
         DIGITAL
     }
@@ -120,10 +121,18 @@ public final class FeedLossEffect implements IGuiOverlay {
     }
 
     private static void start(Minecraft mc, boolean destroyed) {
-        activeStyle = watchedStyle;
+        Style style = watchedStyle;
         startedNanos = System.nanoTime();
+        // Как в реале: последний кадр с камеры застывает и висит, пока оператор сам не «снимет очки» (кнопка «Выйти»).
+        // Открыт другой экран (чат, инвентарь) — не перебиваем его, а показываем короткий обрыв поверх.
+        if (mc.screen == null && frozenFrameValid) {
+            activeStyle = null;
+            mc.setScreen(new ru.lavafrai.uncomplicatedfpv.client.screen.FeedLostScreen(style, destroyed));
+        } else {
+            activeStyle = style;
+        }
         RandomSource random = RandomSource.create();
-        if (activeStyle == Style.ANALOG) {
+        if (style == Style.ANALOG) {
             play(mc, ModSounds.FPV_FEED_STATIC.get(), 0.9F, 0.95F + random.nextFloat() * 0.1F, random);
             if (!destroyed) play(mc, ModSounds.FPV_SIGNAL_LOST.get(), 0.9F, 1.0F, random);
         } else {
@@ -202,7 +211,7 @@ public final class FeedLossEffect implements IGuiOverlay {
     }
 
     /** Застывший кадр поверх экрана (прямой копией буфера: альфа кадра не мешает). {@code false} — кадра нет. */
-    private static boolean drawFrozenFrame(GuiGraphics graphics) {
+    public static boolean drawFrozenFrame(@NotNull GuiGraphics graphics) {
         TextureTarget copy = lastFrame;
         RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
         if (!frozenFrameValid || copy == null || copy.width != main.width || copy.height != main.height) return false;

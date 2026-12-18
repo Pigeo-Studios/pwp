@@ -428,6 +428,11 @@ public abstract class AddonDroneEntity extends DroneEntity {
         return operatorPosition;
     }
 
+    /** Оператор сейчас смотрит через монитор (идёт сессия управления). Только сервер. */
+    public boolean isBeingPiloted() {
+        return controlSession != null;
+    }
+
     public double getSignalQuality() {
         return Mth.clamp(entityData.get(SIGNAL_QUALITY), 0.0, 1.0);
     }
